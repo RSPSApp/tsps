@@ -14,7 +14,7 @@
  * - 4, 14, 24, 34, 48: a caption in the fade overlay; 12, 22, 32, 42, 54: the caption clears. The first caption fades the
  *   screen in ([0, 0, 0, 255, 30]), the others show at once. The camera pans at 4, 14, 24, 34 and 44.
  * - 54: the screen fades out again; 57: the cutscene ends, the camera resets, the tabs come back, the screen fades in and
- *   Jorral asks "If all goes well...".
+ *   Jorral asks "If all goes well...". The song stays silent until the player goes where another plays.
  *
  * The captions are the transcript's Narration lines, so the words stay the transcript's.
  */
@@ -24,15 +24,15 @@ const FADE_UID = (161 << 16) | 1;
 const FADE_INTERFACE = 174;
 const FADE_MESSAGE = (174 << 16) | 4;
 const FADE_SCRIPT = 948;
+const SCROLL = 153; // questscroll
 const FADE_OUT = [0, 255, 0, 0, 50];
 const FADE_IN = [0, 0, 0, 255, 50];
 const CAPTION_FADE_IN = [0, 0, 0, 255, 30];
 const CLEAR = [0, 255, 0, 255, 0];
 
-const SILENCE_TRACK = 147;
 const OUTPOST_JINGLE = 141; // "outpost cutscene"
 const SCENE_VARBITS = [["fov_clamp", 1], ["draw_distance_max_override", 1]];
-const SCENE_VARPS = [["option_areasounds_override", 30], ["areasounds_override", 1]];
+const SCENE_VARPS = [["option_areasounds_override", 25], ["areasounds_override", 1]];
 
 const FAST = { rate: 100, rate2: 100 };
 const SLOW = { rate: 5, rate2: 5 };
@@ -60,8 +60,10 @@ module.exports = function createMakingHistoryScenes(api) {
   const Scenes = createQuestScenes(api);
   /** Player -> the scene that holds them: { tour (whether the cutscene's controls and camera are on), hold (of their feet) }. */
   const playing = new Map();
-  /** Players whose fade overlay is up. */
+  /** Players whose fade overlay is up: clear once the screen is back, but there until the talk ends (577cff7c tick 1374). */
   const faded = new Set();
+  /** Those whose completion scroll it goes with (577cff7c tick 1647). */
+  const underScroll = new Set();
 
   /** Live re-opens the overlay with its caption each time, then runs the fade (script 948). */
   function sendFade(player, args, text = "") {
@@ -118,13 +120,8 @@ module.exports = function createMakingHistoryScenes(api) {
     setCutsceneInterface(player, true);
     player.setUntargetable(true);
     sendSceneVars(player, true);
-    player.getPacketSender().sendSong(SILENCE_TRACK).sendJingle(OUTPOST_JINGLE, 0);
-  }
-
-  function areaSong(player) {
-    const at = player.getLocation();
-    const track = api.core.Music?.areaTrackAt?.(at.getX(), at.getY(), at.getZ());
-    if (Number.isInteger(track)) player.getPacketSender().sendSong(track);
+    player.getSession().silenceMusic();
+    player.getPacketSender().sendJingle(OUTPOST_JINGLE, 0);
   }
 
   /** Plays the tour with these captions; the talk holds its empty box for TOUR_TICKS and goes on by itself. */
@@ -139,15 +136,8 @@ module.exports = function createMakingHistoryScenes(api) {
     at(LAST_FADE_TICK, () => sendFade(player, FADE_OUT));
     at(END_TICK, () => {
       release(player);
-      fadeIn(player);
-      areaSong(player);
+      sendFade(player, FADE_IN);
     });
-  }
-
-  // Ours: the overlay closes 3 ticks after this fade in; live keeps it until the talk ends (tick 98).
-  function fadeIn(player) {
-    faded.delete(player);
-    Scenes.fade(player, false);
   }
 
   /** The black screen; the talk itself waits PAUSE_TICKS. `atFadeIn` runs as the screen comes back. */
@@ -156,7 +146,7 @@ module.exports = function createMakingHistoryScenes(api) {
     sendFade(player, FADE_OUT);
     at(PAUSE_FADE_IN_TICK, () => {
       atFadeIn?.();
-      fadeIn(player);
+      sendFade(player, FADE_IN);
     });
     at(PAUSE_TICKS, () => release(player));
   }
@@ -164,16 +154,27 @@ module.exports = function createMakingHistoryScenes(api) {
   /** The talk is over, or its player gone: whatever still plays of its scenes stops, and its overlay goes. */
   function end(player) {
     release(player);
-    closeFade(player);
+    if (!underScroll.has(player)) closeFade(player);
+  }
+
+  /** The quest is about to complete: the overlay stays under the scroll. */
+  function completing(player) {
+    if (faded.has(player)) underScroll.add(player);
+  }
+
+  function scrollClosed({ player, interfaceId }) {
+    if (interfaceId === SCROLL && underScroll.delete(player)) closeFade(player);
   }
 
   function drop(player) {
     playing.delete(player);
     faded.delete(player);
+    underScroll.delete(player);
   }
 
+  api.onCustomEvent("interface:closed", scrollClosed);
   // Escape, the run orb, an emote or a side tab would close the talk the scene plays in.
   holdSceneClicks(api, (player) => playing.has(player), end);
 
-  return { TOUR_TICKS: END_TICK, PAUSE_TICKS, tour, pause, end, drop };
+  return { TOUR_TICKS: END_TICK, PAUSE_TICKS, tour, pause, end, closeFade, completing, drop };
 };

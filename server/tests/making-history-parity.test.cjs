@@ -342,6 +342,42 @@ for (const type of ["NORMAL", "TELE_TAB"]) for (const at of [0, 1, 2, 10, 56]) {
   });
 }
 const send = (f, packet) => f.connection.dispatch([packet]);
+test("577cff7c ticks 381-413, 98a0c03b, d189294a, d36f2685, 093cf5f9: no song comes back after the tour, and the clear overlay goes with the talk", async (t) => {
+  const f = await enter(t, "the tour of the outpost"), music = [], session = f.player.getSession();
+  const sendFrame = session.sendClientPacket.bind(session);
+  session.sendClientPacket = (frame) => {
+    if (frame[0] === 0x85 || frame[0] === 0x84) music.push(frame.toString("hex"));
+    return sendFrame(frame);
+  };
+  h.ticks(f, 57);
+  assert.ok(h.shown(f)?.text.startsWith("If all goes well"));
+  // option_areasounds_override: 25 on every account (577cff7c ticks 326 and 381).
+  assert.deepEqual(f.calls.filter((c) => c.name === "sendConfig" && c.args[0] === 5589).map((c) => c.args[1]), [25, 0]);
+  h.ticks(f, 6);
+  assert.deepEqual(music, ["8500930000000000000000", "84008d000000"]);
+  assert.equal(session.getCurrentMusicTrack(), -1);
+  assert.equal(fadeUp(f), true);
+  await h.continueLine(f);
+  await h.choose(f, "No.");
+  while (h.shown(f)) await h.continueLine(f);
+  h.ticks(f, 1);
+  assert.equal(fadeUp(f), false);
+});
+
+test("577cff7c ticks 1306-1374 and 1638-1647: the clear overlay goes as Jorral's letter comes, and with the scroll", async (t) => {
+  const f = actor(t, { at: beside(JORRAL), attributes: { ...ALL_TOLD, [BITS]: JOURNAL_GIVEN | SCROLL_GIVEN } });
+  await until(f, talkTo(JORRAL), "You've got that right!");
+  assert.equal(fadeUp(f), true);
+  await h.continueLine(f);
+  assert.deepEqual([count(f, I.LETTER_4), fadeUp(f)], [1, false]);
+  const g = await reach(t, "the finale");
+  await h.continueLine(g);
+  assert.deepEqual([h.stage(g), fadeUp(g)], [COMPLETE, true]);
+  await g.connection.dispatch([{ type: "interface_close" }]);
+  h.tick(g);
+  assert.equal(fadeUp(g), false);
+});
+
 /** Clicks that would close the talk's chat. */
 const HELD_CLICKS = {
   Escape: (f) => send(f, { type: "interface_close" }),

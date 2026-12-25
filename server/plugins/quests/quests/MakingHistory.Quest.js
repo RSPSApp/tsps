@@ -1024,6 +1024,7 @@ module.exports = function registerMakingHistoryQuest(api) {
       event.end = true;
       player.getInventory().deleteNumber(KING_LETTER, 1);
       removeKingLathas(player);
+      Scenes.completing(player);
       if (!quest.isComplete(player)) quest.complete(player);
       // The outpost becomes the museum (native objloc switch, set at the finale's fade in).
       player.getPacketSender().sendVarbit(VARBIT_MUSEUM, 1);
@@ -1098,7 +1099,10 @@ module.exports = function registerMakingHistoryQuest(api) {
       } else if (text.startsWith("It all makes sense now")) {
         setBit(player, BIT_FULL_STORY);
       } else if (text === "You've got that right!") {
-        event.after = () => giveJorralLetter(player);
+        event.after = () => {
+          giveJorralLetter(player);
+          Scenes.closeFade(player);
+        };
       } else if (text === FINALE_PAUSE_LINE && held(player, KING_LETTER) && !quest.isComplete(player)) {
         event.pauseTicks = Scenes.PAUSE_TICKS;
         event.after = () => Scenes.pause(player, () => player.getPacketSender().sendVarbit(VARBIT_MUSEUM, 1));

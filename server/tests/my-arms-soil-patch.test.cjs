@@ -38,3 +38,27 @@ test("the herb patch next to it takes nothing for the quest", async (t) => {
   assert.equal(count(f, DUNG), 1);
   assert.equal(h.stage(f), 110);
 });
+
+const HEAD = 5348, HANDLE = 5347, RAKE = 5341;
+for (const [source, target, spare] of [[HANDLE, HEAD, false], [HEAD, HANDLE, false], [HANDLE, HEAD, true]]) {
+  test(`repairing My Arm's rake once (source ${source}, spare rake ${spare})`, async (t) => {
+    const items = spare ? [HEAD, HANDLE, RAKE] : [HEAD, HANDLE];
+    const f = h.actor(t, { stage: 240, at: [2829, 3696, 0], items, done: DONE });
+    const useParts = {
+      type: "inventory_use_on", itemId: source, slot: items.indexOf(source),
+      target: { kind: "inventory", itemId: target, slot: items.indexOf(target) },
+    };
+    await h.dispatch(f, useParts);
+    assert.deepEqual([count(f, HEAD), count(f, HANDLE), count(f, RAKE)], [0, 0, spare ? 2 : 1]);
+    const repaired = f.tick;
+    await h.dispatch(f, useParts); // stale slots after the repair
+    assert.equal(count(f, RAKE), spare ? 2 : 1);
+    assert.equal(h.stage(f), 240);
+    const lines = f.messages.filter(m => m.text === "You reattach the rake head to the handle.");
+    const sounds = f.calls.filter(c => c.name === "sendSoundEffect" && c.args[0] === 2287);
+    assert.deepEqual({
+      lines: lines.map(m => [m.tick, m.type]),
+      sounds: sounds.map(c => [c.tick, ...c.args.slice(0, 3)]),
+    }, { lines: [[repaired, 105]], sounds: [[repaired, 2287, 1, 0]] });
+  });
+}

@@ -48,6 +48,7 @@
 module.exports = function registerMyArmsBigAdventureQuest(api) {
   const {
     CacheDefinitions,
+    ChatType,
     CountdownTask,
     Equipment,
     Item,
@@ -173,6 +174,7 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
   const TRIP_END_LINE = "Oh, he's gone. I hope he knows the way to Tai Bwo Wannai Village.";
   const BABY_ALIVE_LINE = "You're worried about that?";
   const GIANT_ALIVE_LINE = "Dat birdie behind you.";
+  const ATTACH_HANDLE_SOUND = 2287;
   const RAKE_REATTACH_MESSAGE = "You reattach the rake head to the handle.";
   const MANUAL_READ_MESSAGE =
     "The farming manual says to mix three buckets of camel dung and seven buckets of supercompost into the soil.";
@@ -627,8 +629,11 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
     event.handled = true;
     player.getInventory().deleteNumber(RAKE_HEAD_ITEM_ID, 1);
     player.getInventory().deleteNumber(RAKE_HANDLE_ITEM_ID, 1);
-    give(player, RAKE_ITEM_ID);
-    player.sendMessage(RAKE_REATTACH_MESSAGE);
+    // Both parts freed slots. A spare rake must not suppress the repaired one.
+    player.getInventory().adds(RAKE_ITEM_ID, 1);
+    const sender = player.getPacketSender();
+    sender.sendTypedMessage(ChatType.SPAM, RAKE_REATTACH_MESSAGE);
+    sender.sendSoundEffect(ATTACH_HANDLE_SOUND, 1, 0, 1);
   }
 
   /** Items used on My Arm: the planting sequence, the spade hand-in and the jokes. */

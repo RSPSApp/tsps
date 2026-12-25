@@ -19,7 +19,7 @@ const MESSAGEBOX = 229;
 let I;
 before(async () => {
   h.key = "family_crest";
-  await h.setup([[3280, 3403], [2818, 3448], [3300, 3279], [3286, 3213], [2980, 9808], [3280, 3502], [2722, 9690], [3089, 9934], [3222, 3218]],
+  await h.setup([[3280, 3403], [2818, 3448], [3300, 3279], [3286, 3213], [2980, 9808], [3280, 3502], [2722, 9690], [3089, 9934], [3222, 3218], [3272, 3185]],
     { definitions: true });
   I = h.core.ItemIdentifiers;
 });
@@ -702,4 +702,33 @@ test("the Wiki ('Any poison cure'): every dose of every poison cure heals Johnat
   }
   const [stage, left] = await used(ids.get("Attack potion(3)"));
   assert.deepEqual([stage, left], [S.JOHNATHON, 1]);
+});
+
+// --- The furnace ----------------------------------------------------------------------------------------------
+
+test("8a4df274 t1910-1915, t1923-1926, t1936-1939: the bar four ticks after the smelt begins, the necklace and ring two ticks after their click acts", async (t) => {
+  const f = actor(t, { at: [3277, 3185, 0], stage: S.BOOT, items: [I.PERFECT_GOLD_ORE, I.PERFECT_GOLD_BAR, I.RUBY, I.RUBY, I.RING_MOULD, I.NECKLACE_MOULD] });
+  for (let i = 0; i < 10 && f.player.busy(); i++) h.worldTick(f);
+  const FURNACE = 24009, used = (id) => f.connection.dispatch([{ type: "item_on_object", itemId: id, slot: f.player.getInventory().getSlotForItemId(id),
+    widgetId: 149 << 16, objectId: FURNACE, x: 3272, y: 3185 }]);
+  /** Ticks from the act's first animation to one more of the item. */
+  const wait = (id) => {
+    const had = count(f, id);
+    for (let i = 0; i < 12; i++) {
+      h.worldTick(f);
+      if (count(f, id) > had) return f.tick - f.animations.find((a) => a.id === 899).tick;
+    }
+    return null;
+  };
+  clear(f);
+  await used(I.PERFECT_GOLD_ORE);
+  assert.equal(wait(I.PERFECT_GOLD_BAR), 4, "t1911 -> t1915");
+  for (const [component, id] of [[26, I.PERFECT_NECKLACE], [11, I.PERFECT_RING]]) {
+    for (let i = 0; i < 6; i++) h.worldTick(f);
+    await used(I.PERFECT_GOLD_BAR);
+    for (let i = 0; i < 6 && f.player.getInterfaceId() !== 446; i++) h.worldTick(f);
+    clear(f);
+    await f.connection.dispatch([{ type: "widget_action", widgetId: (446 << 16) | component, groupId: 446, childId: component, buttonNum: 1 }]);
+    assert.equal(wait(id), 2, `${id}: t1924 -> t1926, t1937 -> t1939`);
+  }
 });

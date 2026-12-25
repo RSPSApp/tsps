@@ -252,3 +252,20 @@ test("walked or moved away from a snake that won't be charmed: no box (ours)", a
     }
   }
 });
+
+test("a charmed one: the player steps onto its tile and scoops it up (R1 t32309-32322; R2 t725-738)", async (t) => {
+  const f = actor(t, { stage: 17, at: FIELD, items: [[CHARM], [BEER], [BASKET]] });
+  pack(f).deleteNumber(BEER, 1); // a free slot before the basket's
+  const snake = h.spawn(f, SNAKE, [FIELD[0] + 1, FIELD[1], 0]);
+  rig(t, 0);
+  await useOnNpc(f, CHARM, snake);
+  assert.ok(until(f, () => f.animations.some(({ id }) => id === 1878), 6));
+  rigged = null;
+  const from = f.tick, there = tile(snake);
+  h.ticks(f, 9);
+  assert.deepEqual(tile(f.player), [FIELD[0], FIELD[1]]);
+  until(f, () => h.shown(f), 6);
+  assert.deepEqual([h.shown(f)?.text, f.tick - from], ["You successfully charm and capture the snake!", 13]);
+  assert.deepEqual(tile(f.player), there);
+  assert.deepEqual([slotOf(f, BASKET_FULL), pack(f).getAmount(BASKET)], [2, 0], "the full basket where the empty one was");
+});

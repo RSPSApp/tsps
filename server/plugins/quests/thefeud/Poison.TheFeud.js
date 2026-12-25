@@ -143,12 +143,15 @@ module.exports = function createPoison(api, ids, state, script, scenes, stay) {
     if (!npc.isRegistered() || !there()) return leave(npc);
     if (!carries(player, ITEM.BASKET)) return escape(player, npc, "You have nowhere to put the snake.");
     animate(npc, SEQ.SNAKE_CAUGHT);
+    const walks = open(player, player.getLocation(), npc.getLocation());
+    if (walks) player.getMovementQueue().reset().addSteps(npc.getLocation()); // onto its tile (rsprox.com 32902c15, t32319; 286705da, t735)
+    const over = stay.act(player, { tile: walks ? npc.getLocation() : player.getLocation() });
     core.TaskManager.submit(new core.CountdownTask(npc, CAUGHT_TICKS - CHARMED_TICKS, () => {
       release(npc);
-      if (!npc.isRegistered() || !there() || !carries(player, ITEM.BASKET)) return leave(npc);
+      const inventory = player.getInventory(), slot = inventory.getSlotForItemId(ITEM.BASKET);
+      if (!npc.isRegistered() || !over() || slot < 0) return leave(npc);
       animate(player, SEQ.SCOOP);
-      player.getInventory().deleteNumber(ITEM.BASKET, 1);
-      player.getInventory().adds(ITEM.BASKET_FULL, 1);
+      inventory.setItem(slot, new core.Item(ITEM.BASKET_FULL, 1)).refreshItems(); // in its slot (rsprox.com 32902c15, t32322; 286705da, t738)
       script.alone(player, npc.getId(), [statement("You successfully charm and capture the snake!")]);
       api.removeNpc(npc);
       core.TaskManager.submit(new core.NPCRespawnTask(npc, SNAKE_RESPAWN_TICKS));

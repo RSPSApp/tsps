@@ -179,12 +179,11 @@ function itemAction(event) {
   }
   const option = String(optionName ?? "").toLowerCase();
   const { player, item } = event;
-  // Rub's own rows ("Rub > Obor") carry the worn options' names and go straight there, as those do.
-  const lair = LAIRS.find((entry) => entry.wornOption === String(event.subOption ?? option).toLowerCase());
-  if (lair) teleport(player, item, lair);
-  else if (option === "charge") charge(player, item);
+  const lair = LAIRS.find((entry) => entry.wornOption === option);
+  if (option === "charge") charge(player, item);
   else if (option === "check") check(player, item);
   else if (option === "rub") rub(player, item);
+  else if (lair) teleport(player, item, lair);
   else return;
   event.handled = true;
 }

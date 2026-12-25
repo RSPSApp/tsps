@@ -12,7 +12,7 @@ const { Sailing } = require("../dist/game/content/sailing/Sailing");
 const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
 const { JsonPlayerPersistence } = require("../plugins/persistence/JsonPlayerPersistence.plugin");
 
-const BOTTLE = 31874;
+const BOTTLE = 31874, HEADY_BEER = 31861;
 const APPROVAL = 72; // varbit misc_approval, 0 to 127
 const DOCK = [3068, 2987], MISCELLANIA = [2534, 3862];
 const DAY = 24 * 60 * 60 * 1000;
@@ -34,9 +34,9 @@ async function login(t, save, at) {
 }
 
 /** A player aboard a raft with bottles; `save`: logged in from it at the dock, instead of a new one. */
-async function aboard(t, { approval, mode, quests = RULER, bottles = 1, save }) {
+async function aboard(t, { approval, mode, quests = RULER, bottles = 1, drink = "Bottle of the endless night", save }) {
   const s = save ? await login(t, save, DOCK)
-    : await scenario(t, { at: DOCK, quests, skills: { sailing: 50 }, inventory: Array(bottles).fill("Bottle of the endless night") });
+    : await scenario(t, { at: DOCK, quests, skills: { sailing: 50 }, inventory: Array(bottles).fill(drink) });
   if (mode) s.player.setAttribute("ironman:mode", mode);
   if (approval !== undefined) PluginManager.emitCustomEvent("miscellania:set-approval", { player: s.player, value: approval });
   Sailing.giveBoat(s.player, "raft", "the_pandemonium");
@@ -49,8 +49,8 @@ async function aboard(t, { approval, mode, quests = RULER, bottles = 1, save }) 
     approval: () => read.getVarbit(APPROVAL),
     said: (line) => read.getChat().some((entry) => (entry.message ?? entry.text) === line),
     /** Drinks one: the warning, Yes, and on to the tick it is gone. */
-    async drink() {
-      const bottles = () => read.getInventory().filter((item) => item.id === BOTTLE);
+    async drink(id = BOTTLE) {
+      const bottles = () => read.getInventory().filter((item) => item.id === id);
       const before = bottles().length;
       write.useItem(bottles()[0].slot, "Drink");
       for (let tick = 0; tick < 12 && bottles().length === before; tick++) {
@@ -154,6 +154,40 @@ for (const [what, [cut, left]] of Object.entries(CUTS)) {
     }
   });
 }
+
+test("a server stop on any tick of the scene saves the night with the player, once, whether the server then goes down or on", async (t) => {
+  for (const [from, to] of [[100, 76], [10, 32]]) {
+    for (let tick = 0; tick <= 5; tick++) {
+      const s = await aboard(t, { approval: from });
+      await s.drink();
+      await s.ticks(tick);
+      // As Server.shutdown does: the plugins are told, then every player is saved; nobody logs out first.
+      PluginManager.emitServerShutdown({ timestamp: Date.now() });
+      const save = saved(s);
+      // A stop whose saves fail is called off, and the world goes on.
+      await s.ticks(10);
+      assert.equal(s.approval(), to, `the world goes on, from ${from}, stopped ${tick} ticks after the drink`);
+      const back = await login(t, save, DOCK);
+      assert.equal(back.sdk.client.read.getVarbit(APPROVAL), to, `from the save, from ${from}, stopped ${tick} ticks after the drink`);
+    }
+  }
+});
+
+test("a server stop before the heady beer's heads, three ticks after the drink, saves the player with them, once", async (t) => {
+  for (let tick = 0; tick <= 3; tick++) {
+    const s = await aboard(t, { drink: "Bottle of headless unicornman's heady beer" });
+    const heads = () => s.sdk.client.read.getInventory().filter((item) => /^Ensouled .* head$/.test(item.name)).length;
+    await s.drink(HEADY_BEER);
+    await s.ticks(tick);
+    assert.equal(heads(), tick < 3 ? 0 : 28);
+    PluginManager.emitServerShutdown({ timestamp: Date.now() });
+    assert.equal(s.player.getInventory().getFreeSlots(), 0, `stopped ${tick} ticks after the drink`);
+    // Called off: the world goes on, with room again.
+    s.player.getInventory().resetItems();
+    await s.ticks(10);
+    assert.equal(s.player.getInventory().getFreeSlots(), 28, "not given again");
+  }
+});
 
 test("a second bottle can't be drunk before the first night is over, and takes its own", async (t) => {
   const s = await aboard(t, { approval: 100, bottles: 2 });

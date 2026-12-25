@@ -3,6 +3,7 @@ const common = require('./Common.Charting');
 const Stats = require('./DrinkStats.Charting');
 const Travel = require('./DrinkTravel.Charting');
 const Camera = require('../../../interface/CameraShake.plugin');
+const { settleAtShutdown } = require('../../../quests/QuestShutdown');
 const COOKED_FISH = require('../../data/cooking.json').cookables.filter(row => row.fish).map(row => row.cooked);
 const states = new Map();
 let nextToken = 1;
@@ -38,6 +39,9 @@ function end(s) {
 }
 function cleanup({ player }) { for (const s of [...entries(player).values()])
     end(s); }
+/** At a server stop: what the player's scenes still owe for a drink that is gone (`owed`, which pays once). */
+function settle(player) { for (const s of entries(player).values())
+    s.owed?.(); }
 function later(s, ticks, fn) {
     const { TaskManager, CountdownTask } = common.core();
     TaskManager.submit(new CountdownTask(s, ticks, () => { if (!alive(s))
@@ -258,10 +262,10 @@ function alcoSol(s) {
 // The night is over with the wake-up lines at +3, or when the scene is cut short before them: the bottle is gone either way.
 function endlessNight(s) {
     let remembered;
-    s.night = () => (remembered ??= Stats.night(s.player));
+    s.owed = () => (remembered ??= Stats.night(s.player));
     lock(s);
     fade(s, false, 50);
-    s.cleanup.push(s.night);
+    s.cleanup.push(s.owed);
     later(s, 3, () => fadeIn(s, 50));
     later(s, 5, () => end(s));
 }
@@ -280,6 +284,7 @@ function headyBeer(s) {
     fade(s, false, 50);
     s.cleanup.push(() => { if (minimapOff)
         out.sendVarbit(minimap, 0); });
+    s.owed = give;
     s.cleanup.push(give);
     later(s, 1, () => { minimapOff = true; out.sendVarbit(minimap, 2); });
     later(s, 3, give);
@@ -369,7 +374,7 @@ function apply(player, spot) {
         // These old recorded loss lines contradict the preserved-cargo safe-docking route.
         if (['slug_balm', 'sea_shandy'].includes(key) && line.startsWith('You abandon your boat')) continue;
         later(s, delay, () => {
-            if (key === 'endless_night' && line.startsWith('You remember spending') && !s.night())
+            if (key === 'endless_night' && line.startsWith('You remember spending') && !s.owed())
                 player.sendMessage("Try as you might, you can't remember what you did. You just know it was bad.");
             else
                 player.sendMessage(line);
@@ -418,6 +423,7 @@ function attach(api) {
     api.onInterfaceActionClick(holdInteraction);
     api.onPlayerLogout(cleanup);
     api.onPlayerBeforeDeath(cleanup);
+    settleAtShutdown(api, settle);
     api.onCustomEvent('sailing:left', leftBoat);
     api.onCustomEvent('sailing:guest-left', leftBoat);
     api.onCustomEvent('sailing:can-order-crew', canOrder);

@@ -1,6 +1,6 @@
 {
   "item": "Skills/Sailing",
-  "note": "2026-12-25, branch fix/giantsoul-rows-night-bottle: the bottle of the endless night takes 24 off Miscellania's approval three ticks after the drink, and the days still owed to the kingdom are paid right after it, as in rsprox 948 (rev 235, world 367, ticks 9687-9690: 32 to 8, then 12, 17, 23, 30 and 32). From the OSRS Wiki, not recorded: a value below 24 becomes 32, nothing without Throne of Miscellania, and the forgetful line for an Ultimate Ironman. Ours: no approval lost for them either, and a scene cut short takes the night then, once. Checked by server/tests/endless-night-bottle.test.cjs.",
+  "note": "2026-12-25, branch fix/giantsoul-rows-night-bottle: the bottle of the endless night takes 24 off Miscellania's approval three ticks after the drink, and the days still owed to the kingdom are paid right after it, as in rsprox 948 (rev 235, world 367, ticks 9687-9690: 32 to 8, then 12, 17, 23, 30 and 32). From the OSRS Wiki, not recorded: a value below 24 becomes 32, nothing without Throne of Miscellania, and the forgetful line for an Ultimate Ironman. Ours: no approval lost for them either, and a scene cut short, by a server stop too, takes the night then, once. Checked by server/tests/endless-night-bottle.test.cjs.",
   "implementedIn": [
     "server/plugins/skills/sailing/charting/DrinkStats.Charting.js",
     "server/plugins/skills/sailing/charting/DrinkScenes.Charting.js",

@@ -52,7 +52,9 @@ and the days still owed to the kingdom are paid after it, in the same tick (reco
 ordinary world 367, tick 9690: 32 to 8, then 12, 17, 23, 30 and 32). A value below 24 becomes 32
 (the Wiki, marked "citation needed"). Without Throne of Miscellania it takes nothing (the Wiki);
 that an Ultimate Ironman, who gets the same line there, loses nothing either is ours. So is what a
-scene cut short does: the night is taken then, once, without its line.
+scene cut short does: the night is taken then, once, without its line. A server stop saves the players
+without a logout, so the night, and the heady beer's ensouled heads, are settled before that save
+(`settleAtShutdown`, [player saves](player-saves.md)).
 
 Bank transfers retain metadata; rejected items are registered on the ground before their exact
 source slot is cleared. Ordinary charting tools reuse CargoHold's split-part/duplicate storage;

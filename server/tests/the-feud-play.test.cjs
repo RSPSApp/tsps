@@ -286,8 +286,9 @@ test("the whole quest, in the recording's order", async (t) => {
 
   lines = await f.talk(11888);
   assert.deepEqual([f.stage(), f.attr("given-jewels"), f.carried(I.JEWELS)], [16, 1, 0]);
-  assert.ok(lines.indexOf("Aw! You can count on me to find the traitor.") === lines.indexOf("You can count on me to find out.") + 1
-    && lines.includes("You can count on me to find out."), "t3290, t3294");
+  const found = lines.indexOf("You can count on me to find out.");
+  assert.deepEqual(lines.slice(found, found + 3), ["You can count on me to find out.", "You can count on me to find out.",
+    "Aw! You can count on me to find the traitor."], "rsprox.com 32902c15, t31620-31627");
   await f.talk(6138);
   assert.equal(f.attr("found-trait"), 1);
   await f.talk(11888);

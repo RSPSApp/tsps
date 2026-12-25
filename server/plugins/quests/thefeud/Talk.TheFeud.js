@@ -566,8 +566,9 @@ module.exports = function createTalk(api, ids, state, script, hooks) {
       return [statement("You hand Ali the Operator the jewels."), ...jobSteps(job)];
     })];
   }
+  /** The line is in two boxes (rsprox.com 32902c15, t31620 and t31623; 286705da, t388 and t391; fbaa54ea, t2320 and t2323). */
   const jobSteps = (job) => ahead(job.filter((step) => step.type !== "message"), "Aw! You can count on me",
-    advance(STAGE.JEWELS, STAGE.TRAITOR), playerSays("You can count on me to find out."));
+    advance(STAGE.JEWELS, STAGE.TRAITOR), playerSays("You can count on me to find out."), playerSays("You can count on me to find out."));
 
   function operator(event) {
     const { player } = event;

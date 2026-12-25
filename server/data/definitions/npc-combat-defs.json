@@ -45,6 +45,7 @@
     "4987": {"name": "Chronozon", "deathTicks": 6, "$comment": "rsprox.com 8a4df274 ticks 2829-2835, 4e067f43 ticks 4296-4302: demon_death_greater, then his going and his ashes. Other demons with the sequence take 5."},
     "100": {"name": "Rock Crab", "anims": {"attack": 1312, "block": 1313, "death": 1314}, "sounds": {"death": 719}},
     "102": {"name": "Rock Crab", "anims": {"attack": 1312, "block": 1313, "death": 1314}, "sounds": {"death": 722}},
+    "14125": {"name": "Golem guard", "anims": {"attack": 10776, "block": -1, "death": 10779}},
     "157": {"name": "Combat stone", "anims": {"attack": -1, "block": -1, "death": -1}, "respawn": 0},
     "319": {"name": "Corporeal Beast", "anims": {"attack": 1683, "block": 1677, "death": 1676}},
     "377": {"name": "Phosani's Nightmare", "anims": {"attack": -1, "block": -1, "death": -1}},

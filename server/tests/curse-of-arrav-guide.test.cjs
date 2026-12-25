@@ -1,8 +1,8 @@
 // Run after `yarn build`: node --test tests/curse-of-arrav-guide.test.cjs
 //
 // The Curse of Arrav as Quest Helper leads it: after each thing done, the "coa" varbit (11479) is the stage whose
-// step comes next (TheCurseOfArrav.java, loadSteps), and that step's target answers. No recording shows the varbit
-// before the end of the quest. Every plugin, the real map and real packets; the golem's death is the one event emitted.
+// step comes next (TheCurseOfArrav.java, loadSteps), and that step's target answers. Up to 20 the varbit is as recorded
+// (rsprox local capture 2026-12-25). Every plugin, the real map and real packets; the golem's death is the one event emitted.
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
@@ -14,7 +14,7 @@ const JAR_OIL = 30312, JAR_BERRIES = 30313, JAR_FULL = 30314, DWELLBERRIES = 212
 
 before(async () => {
   h.key = "curse_of_arrav";
-  await h.setup([[3850, 4578], [3892, 4714], [3505, 3037], [2807, 3859], [2811, 10266], [2757, 10258], [2850, 3871], [3341, 3516], [3560, 4552], [3590, 4568]],
+  await h.setup([[3850, 4578], [3892, 4714], [3740, 4700], [3505, 3037], [2807, 3859], [2811, 10266], [2757, 10258], [2850, 3871], [3341, 3516], [3560, 4552], [3590, 4568]],
     { definitions: true });
 });
 after(h.teardown);
@@ -47,16 +47,16 @@ test("the mastaba: levers, golem, shelves, mural and jar", async (t) => {
   stand(f, 3880, 4584);
   await click(f, 50353, [3880, 4585]);
   stand(f, 3893, 4553);
-  await click(f, 50205, [3894, 4553], ["Yes."]);
+  await click(f, 50204, [3894, 4553], ["Yes."]);
   assert.deepEqual([varbit(f, LEVER_SOUTH), varbit(f, COA)], [2, 6], "one lever");
   stand(f, 3893, 4598);
-  await click(f, 50205, [3894, 4598], ["Yes."]);
+  await click(f, 50203, [3894, 4598], ["Yes."]);
   assert.deepEqual([varbit(f, LEVER_NORTH), varbit(f, COA), h.stage(f)], [2, 10, 8], "both levers: the doors and the golem");
 
   stand(f, 3886, 4597);
   await click(f, 50211, [3885, 4597]);
   assert.ok(where(f)[0] < 3885 && where(f)[0] >= 3856, `in the golem's room, at ${where(f)}`);
-  const golem = npcAt(14125, 3865, 4595);
+  const golem = npcAt(14125, 3861, 4595);
   assert.ok(golem, "the golem guard stands there");
   h.PM.emitNpcDeath({ npc: golem, npcId: 14125, killer: f.player });
   assert.equal(varbit(f, COA), 12, "down the stairs");
@@ -64,11 +64,16 @@ test("the mastaba: levers, golem, shelves, mural and jar", async (t) => {
   stand(f, 3861, 4595);
   assert.equal(varbit(f, TILES_OFF), 0);
   await click(f, 55785, [3858, 4595]);
-  assert.deepEqual(where(f), [3892, 4714, 0]);
-  assert.deepEqual([varbit(f, TILES_OFF), varbit(f, COA)], [1, 12], "this copy's tiles are off: straight to the shelves");
+  assert.deepEqual([varbit(f, TILES_OFF), varbit(f, COA)], [0, 14], "the player's own copy, its tiles on: over them to the lever");
+  const copy = f.player.getPrivateArea(), lever = copy.sourceTile(3735, 4719, 0);
+  f.player.moveTo(copy.sourceTile(3735, 4718, 0));
+  h.ticks(f, 2);
+  await click(f, 55784, [lever.getX(), lever.getY()]);
+  assert.deepEqual(where(f), [3863, 4719, 0]);
+  assert.deepEqual([varbit(f, TILES_OFF), varbit(f, COA)], [1, 14], "this copy's tiles are off: straight to the shelves");
   stand(f, 3855, 4722);
   await click(f, 55796, [3853, 4722]);
-  assert.deepEqual([has(f, JAR_OIL), varbit(f, COA)], [1, 16], "the jar to fill");
+  assert.deepEqual([has(f, JAR_OIL), varbit(f, COA)], [1, 14], "the mural next");
   stand(f, 3852, 4688);
   await click(f, 55790, [3852, 4687]);
   assert.deepEqual([varbit(f, COA), h.stage(f)], [16, 14], "the dwellberries and the ring");
@@ -166,7 +171,7 @@ test("the heist: from Elias at the base to the pedestal", async (t) => {
 
 test("each saved stage logs in on the guide's next step", async (t) => {
   const f = actor(t, 0, [3505, 3036, 0]);
-  for (const [stage, coa] of [[0, 0], [2, 4], [4, 6], [6, 6], [8, 10], [10, 12], [12, 12], [14, 16], [16, 18], [18, 20], [20, 30], [30, 32], [32, 34],
+  for (const [stage, coa] of [[0, 0], [2, 4], [4, 6], [6, 6], [8, 10], [10, 12], [12, 14], [14, 14], [16, 18], [18, 20], [20, 30], [30, 32], [32, 34],
     [34, 36], [38, 38], [42, 42], [44, 44], [46, 48], [48, 52], [50, 52], [52, 54], [56, 58], [58, 60]]) {
     h.quest().setStage(f.player, stage);
     f.player.getPacketSender().sendVarbit(COA, 1);

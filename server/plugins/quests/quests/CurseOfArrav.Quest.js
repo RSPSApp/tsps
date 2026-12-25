@@ -15,7 +15,7 @@
  *   0  not started            2  accepted the quest (start hook)
  *   4  entered the Uzer Mastaba (Entry 50201)
  *   6  first lever pulled      8  both levers pulled (imposing doors unlocked)
- *   10 golem guard defeated    12 reached the mastaba lower level
+ *   10 golem guard defeated    12 reached the mastaba lower level (its varbit goes on when the recipe mural is read)
  *   14 canopic jar (oil) found 16 canopic jar filled (3 dwellberries + ring)
  *   18 showed the jar to Elias in the oasis
  *   20 entered the Trollweiss tunnels (rubble-mining stages 22-28 skipped)
@@ -30,8 +30,7 @@
  *   56 Elias brought the player back to the oasis; talking to him there finishes the quest
  *   58 complete
  *
- * The two mastaba-lever varbits (11481 north / 11482 south, also from varp 4498) match
- * QuestHelper's live mapping.
+ * The two mastaba-lever varbits (11481 north / 11482 south, also from varp 4498) are 0, 1 with the key turned, 2 pulled.
  *
  * Source: OSRS Wiki (The Curse of Arrav, Transcript:The Curse of Arrav,
  * Transcript:The Curse of Arrav/Journal); ids from the cache gameval dump:
@@ -39,18 +38,12 @@
  * 50508-50543, 55779-55796, varp 4498 / varbits 11479-11483.
  *
  * Gaps / approximations (no instance, mining, interface or transform support):
- * - the mastaba lever locs are placed without actions (50203/50204), so they are
- *   replaced with the pull-able lever (50205) at login; the pulled model and the
- *   per-player varbit transforms are not simulated, only the real varbits sent;
- * - the floor-tile puzzle is not simulated. The map has the lower level twice: at x 3719-3770 with
- *   the live tiles (50294-50297, each a Walk-to), at x 3847-3898 with the same tiles off (55801-55804).
- *   The stairs lead to the second, as recorded with 11483 = 1 (rsprox 3168), so whoever comes down
- *   them on the quest has 11483 set; otherwise Quest Helper sends them to the first. Its
- *   disable lever is the map multiloc 55784 (varbit 11483 "coa_floor_puzzle_disabled":
- *   0 shows Lever 50205 "Pull", 1 the pulled 50206); Pull sets 11483 and plays the
- *   Wiki transcript line (levels 20-28 are compressed:
+ * - the mastaba's upper floor is the shared map (live: the player's own copy); ../coa/Mastaba.CurseOfArrav.js has its
+ *   levers and doors, ../coa/Golem.CurseOfArrav.js the golem guard, ../coa/FloorPuzzle.CurseOfArrav.js the lower floor
+ *   with its coloured tiles;
+ * - levels 20-28 are compressed:
  *   the tunnel Cave 55779 is registered at the closed entrance 50583 and moves
- *   the player straight to the fort cellar, skipping the rubble maze);
+ *   the player straight to the fort cellar, skipping the rubble maze;
  * - the base trapdoor is registered (50689 is placed with no actions) and the
  *   sewer maze is compressed: the kitchen Pipe 50523 crosses straight to the
  *   corridor's Pipe 50526, by the storage room and the vault doors, and that one
@@ -81,6 +74,7 @@ module.exports = function registerCurseOfArravQuest(api) {
     StatementDialogue,
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript, loadTranscripts } = require("../QuestRuntime");
+  const { LEVER } = require("../coa/Mastaba.CurseOfArrav");
 
   const PAGE = "The Curse of Arrav";
   const START_HOOK = "quest:the-curse-of-arrav:start";
@@ -134,14 +128,8 @@ module.exports = function registerCurseOfArravQuest(api) {
   const CODE_KEY_ITEM_ID = ItemIdentifiers.CODE_KEY; // 30316
   const DECODER_STRIPS_ITEM_ID = ItemIdentifiers.DECODER_STRIPS; // 30317
 
-  // The two placed levers have no actions (null ids 50203 north / 50204 south); the
-  // pull-able loc is 50205. No identifiers are generated for the actionless pair.
-  const PLACED_NORTH_LEVER_OBJECT_ID = 50203;
-  const PLACED_SOUTH_LEVER_OBJECT_ID = 50204;
-  const LEVER_OBJECT_ID = ObjectIdentifiers.LEVER_68; // 50205, "Lever" Pull
   // The floor grid's lever is placed as the multiloc 55784 ("coa_mastaba_floor_puzzle_lever")
   // at 3735,4719 and 3863,4719; varbit 11483 picks 50205 (Pull) or 50206 (pulled, no ops).
-  // It shares 50205 with the mastaba levers, so it is told apart by the parent id.
   const FLOOR_PUZZLE_LEVER_OBJECT_ID = 55784;
   const TUNNEL_ENTRANCE_CLOSED_OBJECT_ID = 50583; // placed 4x4 "null", no actions
   const BASE_TRAPDOOR_CLOSED_OBJECT_ID = 50689; // placed "null", no actions
@@ -211,12 +199,17 @@ module.exports = function registerCurseOfArravQuest(api) {
   const BIT_LEVER_NORTH_PULLED = 1 << 7;
   const BIT_LEVER_SOUTH_PULLED = 1 << 8;
   const BIT_FLOOR_PUZZLE_DISABLED = 1 << 9;
+  const BIT_LEVER_NORTH_KEYED = 1 << 20;
+  const BIT_LEVER_SOUTH_KEYED = 1 << 21;
+  /** Set from "Yes." to the last line of Elias' first briefing; not saved, so a login sends 4. */
+  const BRIEFING_ATTRIBUTE = "curse-of-arrav:briefing";
+  const BRIEFING_LAST_LINE = "Good luck in there. I will meet you here once you are done.";
+  const TUNNELS_LINE = "The entrance is right on the top of Trollweiss."; // the start of it
 
   const BASE_ELIAS_TILE = { x: 3341, y: 3516 };
   const OASIS_ELIAS_TILE = { x: 3505, y: 3037 };
   const OASIS_LANDING = { x: 3505, y: 3036 }; // beside him, where "Elias then teleports the player and himself"
   const FORT_ARRAV_TILE = { x: 2856, y: 3871 };
-  const GOLEM_TILE = { x: 3865, y: 4595 };
   const BASE_INTERIOR_LANDING = { x: 3560, y: 4552 };
   const TUNNEL_CELLAR_LANDING = { x: 2811, y: 10266 };
   const FORT_LANDING = { x: 2850, y: 3871 };
@@ -280,11 +273,17 @@ module.exports = function registerCurseOfArravQuest(api) {
   ]);
 
   // Action / message step ids.
-  const ACTION_LEVER_FIRST_PULL = "dXNfnD"; // "You pull the lever."
-  const ACTION_LEVER_SECOND_PULL = "TfZ1WT"; // "...hear a click..."
   const ACTION_JAR_FOUND = "rMlrad"; // "You search the shelves and find an oil-filled canopic jar."
   const ACTION_RECIPE_MURAL = "BPu3RX"; // the dwellberries/ring diagram
-  const ACTION_JAR_SHOWN = "uv7vDM"; // "You show the canopic jar to Elias."
+  /** Messages recorded as item boxes (2026-12-25: t8900, t8987, t9280, t9343, t9350, t9523): message id -> its item and sound. */
+  const ITEM_BOXES = new Map([
+    ["gZ2O0O", { item: MASTABA_KEY_ITEM_ID, sound: 2582 }], // the two skeletons' "You search the skeleton and find a key."
+    ["8_s2SA", { item: MASTABA_KEY_2_ITEM_ID, sound: 2582 }],
+    [ACTION_JAR_FOUND, { item: CANOPIC_JAR_OIL_ITEM_ID, sound: 2582 }],
+    ["as-WlR", { item: CANOPIC_JAR_BERRIES_ITEM_ID, sound: 7793 }],
+    ["GxW0yK", { item: CANOPIC_JAR_FULL_ITEM_ID, sound: 7794 }],
+    ["uv7vDM", { item: CANOPIC_JAR_FULL_ITEM_ID }], // "You show the canopic jar to Elias."
+  ]);
   const ACTION_PLANS_GIVEN = "oRUl9x"; // "You give the plans to Elias."
   const ACTION_ELIAS_DEPARTS = "Umb_at"; // "Elias departs."
   const ACTION_TAPESTRY_FOUND = "wLnYFS"; // "You find some plans and a key behind the tapestry."
@@ -298,11 +297,8 @@ module.exports = function registerCurseOfArravQuest(api) {
   const ACTION_ARRAV_TOLD = "arrav-told"; // ours, after his last line
 
   const ACTION_IDS = new Set([
-    ACTION_LEVER_FIRST_PULL,
-    ACTION_LEVER_SECOND_PULL,
     ACTION_JAR_FOUND,
     ACTION_RECIPE_MURAL,
-    ACTION_JAR_SHOWN,
     ACTION_PLANS_GIVEN,
     ACTION_ELIAS_DEPARTS,
     ACTION_TAPESTRY_FOUND,
@@ -323,7 +319,6 @@ module.exports = function registerCurseOfArravQuest(api) {
   let quest;
   let worldInstalled = false;
   const baseEliasByPlayer = new Map();
-  const leverContext = new WeakMap();
 
   // ==========================================================================
   // Small helpers
@@ -437,15 +432,13 @@ module.exports = function registerCurseOfArravQuest(api) {
   function installWorld() {
     if (worldInstalled) return;
     worldInstalled = true;
-    // The placed levers (50203/50204) and entrances carry no actions in this cache;
+    // The placed entrances carry no actions in this cache;
     // put the working locs on their tiles (LocTeleports handles the rest).
-    replacePlacedObject(PLACED_NORTH_LEVER_OBJECT_ID, 3894, 4598, LEVER_OBJECT_ID, 4, 2);
-    replacePlacedObject(PLACED_SOUTH_LEVER_OBJECT_ID, 3894, 4553, LEVER_OBJECT_ID, 4, 2);
     replacePlacedObject(TUNNEL_ENTRANCE_CLOSED_OBJECT_ID, 2808, 3860, TUNNEL_CAVE_OBJECT_ID, 10, 1);
     replacePlacedObject(BASE_TRAPDOOR_CLOSED_OBJECT_ID, 3343, 3515, BASE_TRAPDOOR_OPEN_REPLACEMENT_ID, 10, 1);
     spawnIfMissing(OASIS_ELIAS_NPC_ID, OASIS_ELIAS_TILE);
     spawnIfMissing(ARRAV_NPC_ID, FORT_ARRAV_TILE);
-    spawnIfMissing(GOLEM_GUARD_NPC_ID, GOLEM_TILE);
+    FloorPuzzle.installScarabs();
   }
 
   /** The base Elias exists only for players on the heist (QuestHelper's stage 42+), until he brings them back. */
@@ -478,8 +471,8 @@ module.exports = function registerCurseOfArravQuest(api) {
     // 11483 = 1 at tick 0, pulled here or not; the other 15 (rev 242, no coa_message_read either) look like
     // stage-set accounts and get none of them.
     const finished = quest.isComplete(player);
-    sender.sendVarbit(VARBIT_LEVER_NORTH, hasBit(player, BIT_LEVER_NORTH_PULLED) || finished ? 2 : 0);
-    sender.sendVarbit(VARBIT_LEVER_SOUTH, hasBit(player, BIT_LEVER_SOUTH_PULLED) || finished ? 2 : 0);
+    sender.sendVarbit(VARBIT_LEVER_NORTH, finished ? LEVER.pulled : leverState(player, "north"));
+    sender.sendVarbit(VARBIT_LEVER_SOUTH, finished ? LEVER.pulled : leverState(player, "south"));
     sender.sendVarbit(VARBIT_FLOOR_PUZZLE_DISABLED, hasBit(player, BIT_FLOOR_PUZZLE_DISABLED) || finished ? 1 : 0);
   }
 
@@ -620,6 +613,7 @@ module.exports = function registerCurseOfArravQuest(api) {
       if (stage >= STAGE_JAR_FILLED && held(player, CANOPIC_JAR_FULL_ITEM_ID)) {
         return "fort-invasion-talking-to-elias";
       }
+      endBriefing(player); // whoever walked out on it isn't told again
       return "tomb-raiding-talking-to-elias-again";
     }
     if (stage < STAGE_TAPESTRY_SEARCHED) return "fort-invasion-talking-to-elias-again";
@@ -630,14 +624,24 @@ module.exports = function registerCurseOfArravQuest(api) {
       : "heart-heist-meeting-elias-at-the-base";
   }
 
-  function leverOf(event) {
-    const tile = objectTile(event);
-    return tile && tile.y >= 4570 ? "north" : "south";
+  function leverPulled(player, which) {
+    return hasBit(player, which === "north" ? BIT_LEVER_NORTH_PULLED : BIT_LEVER_SOUTH_PULLED);
   }
 
-  function leverKeyed(player, which) {
-    return which === "north" ? hasBit(player, BIT_LEVER_NORTH_PULLED) : hasBit(player, BIT_LEVER_SOUTH_PULLED);
+  /** As its varbit: 0, 1 with the key turned, 2 pulled. */
+  function leverState(player, which) {
+    if (leverPulled(player, which)) return LEVER.pulled;
+    return hasBit(player, which === "north" ? BIT_LEVER_NORTH_KEYED : BIT_LEVER_SOUTH_KEYED) ? LEVER.keyed : 0;
   }
+
+  function setLever(player, which, state) {
+    const north = which === "north", pulled = state === LEVER.pulled;
+    setBit(player, north ? (pulled ? BIT_LEVER_NORTH_PULLED : BIT_LEVER_NORTH_KEYED) : (pulled ? BIT_LEVER_SOUTH_PULLED : BIT_LEVER_SOUTH_KEYED));
+    player.getPacketSender().sendVarbit(north ? VARBIT_LEVER_NORTH : VARBIT_LEVER_SOUTH, state);
+    if (pulled) ensureStage(player, pulledLevers(player) >= 2 ? STAGE_DOORS_OPEN : STAGE_ONE_LEVER);
+  }
+
+  const leverKey = (which) => which === "north" ? MASTABA_KEY_ITEM_ID : MASTABA_KEY_2_ITEM_ID;
 
   function pulledLevers(player) {
     let count = 0;
@@ -664,31 +668,16 @@ module.exports = function registerCurseOfArravQuest(api) {
       case CONDITION_JAR_PARTIAL:
         return held(player, CANOPIC_JAR_BERRIES_ITEM_ID) || held(player, CANOPIC_JAR_FULL_ITEM_ID);
       // The mastaba levers
-      case CONDITION_LEVER_NO_KEY: {
-        const which = leverContext.get(player);
-        if (!which) return null;
-        if (leverKeyed(player, which)) return false;
+      // Only without the right key: Mastaba.CurseOfArrav.js plays the rest of the page's steps itself.
+      case CONDITION_LEVER_NO_KEY:
+        if (!Mastaba.leverAt(player)) return null;
         return !held(player, MASTABA_KEY_ITEM_ID) && !held(player, MASTABA_KEY_2_ITEM_ID);
-      }
-      case CONDITION_LEVER_WRONG_KEY: {
-        const which = leverContext.get(player);
-        if (!which) return null;
-        if (leverKeyed(player, which)) return false;
-        const needed = which === "north" ? MASTABA_KEY_ITEM_ID : MASTABA_KEY_2_ITEM_ID;
-        const other = which === "north" ? MASTABA_KEY_2_ITEM_ID : MASTABA_KEY_ITEM_ID;
-        return !held(player, needed) && held(player, other);
-      }
-      case CONDITION_LEVER_RIGHT_KEY: {
-        const which = leverContext.get(player);
-        if (!which) return null;
-        if (leverKeyed(player, which)) return false;
-        const needed = which === "north" ? MASTABA_KEY_ITEM_ID : MASTABA_KEY_2_ITEM_ID;
-        return held(player, needed);
-      }
-      case CONDITION_LEVER_USED: {
-        const which = leverContext.get(player);
-        return which ? leverKeyed(player, which) : null;
-      }
+      case CONDITION_LEVER_WRONG_KEY:
+        if (!Mastaba.leverAt(player)) return null;
+        return held(player, MASTABA_KEY_ITEM_ID) || held(player, MASTABA_KEY_2_ITEM_ID);
+      case CONDITION_LEVER_RIGHT_KEY:
+      case CONDITION_LEVER_USED:
+        return Mastaba.leverAt(player) ? false : null;
       case CONDITION_NO_LEVER_YET:
         return pulledLevers(player) === 0;
       case CONDITION_ONE_LEVER:
@@ -777,7 +766,25 @@ module.exports = function registerCurseOfArravQuest(api) {
         return;
       }
     }
+    if (quest.getStage(event.player) === STAGE_NOT_STARTED) event.player.setAttribute(BRIEFING_ATTRIBUTE, true);
     ensureStage(event.player, STAGE_STARTED);
+  }
+
+  function endBriefing(player) {
+    if (!player.getAttribute(BRIEFING_ATTRIBUTE)) return;
+    player.setAttribute(BRIEFING_ATTRIBUTE, null);
+    sendProgress(player);
+  }
+
+  /** Recorded 2026-12-25: 11479 goes to 4 (t8803) and to 20 (t9573) as Elias says these lines, not before. */
+  function handleDialogueLine(event) {
+    const { player, npcId, text } = event;
+    if (!player || npcId !== ELIAS_NPC_ID || typeof text !== "string") return;
+    if (text === BRIEFING_LAST_LINE) {
+      event.before = () => endBriefing(player);
+    } else if (text.startsWith(TUNNELS_LINE)) {
+      event.before = () => { if (quest.getStage(player) === STAGE_JAR_FILLED) ensureStage(player, STAGE_JAR_SHOWN); };
+    }
   }
 
   function handleDialogueChoice(event) {
@@ -788,27 +795,18 @@ module.exports = function registerCurseOfArravQuest(api) {
 
   function handleDialogueAction(event) {
     const { player, stepId, npcId } = event;
+    if (player) Mastaba.leverStep(player, stepId);
+    const found = player ? ITEM_BOXES.get(stepId) : null;
+    if (found) {
+      event.box = { items: [found.item] };
+      if (found.sound) player.getPacketSender().sendSound(found.sound, 1, 0);
+    } else if (event.kind === "message" && event.playing?.page === PAGE && event.playing.variant.startsWith("tomb-raiding-")) {
+      // Every one of the mastaba's messages recorded (2026-12-25 and rsprox 3168) is a box, not a chat line.
+      event.box = { statement: true };
+    }
     if (!player || !ACTION_IDS.has(stepId)) return;
     if (npcId !== undefined && !PAGE_NPC_IDS.has(npcId)) return;
     switch (stepId) {
-      case ACTION_LEVER_FIRST_PULL:
-      case ACTION_LEVER_SECOND_PULL: {
-        const which = leverContext.get(player);
-        if (!which) return;
-        if (leverKeyed(player, which)) return; // already turned this key
-        const keyId = which === "north" ? MASTABA_KEY_ITEM_ID : MASTABA_KEY_2_ITEM_ID;
-        if (!held(player, keyId)) return;
-        player.getInventory().deleteNumber(keyId, 1);
-        if (which === "north") {
-          setBit(player, BIT_LEVER_NORTH_PULLED);
-          player.getPacketSender().sendVarbit(VARBIT_LEVER_NORTH, 2);
-        } else {
-          setBit(player, BIT_LEVER_SOUTH_PULLED);
-          player.getPacketSender().sendVarbit(VARBIT_LEVER_SOUTH, 2);
-        }
-        ensureStage(player, pulledLevers(player) >= 2 ? STAGE_DOORS_OPEN : STAGE_ONE_LEVER);
-        return;
-      }
       case ACTION_JAR_FOUND:
         if (holdsAnyJar(player)) return;
         player.getInventory().adds(CANOPIC_JAR_OIL_ITEM_ID, 1);
@@ -816,9 +814,7 @@ module.exports = function registerCurseOfArravQuest(api) {
         return;
       case ACTION_RECIPE_MURAL:
         setBit(player, BIT_RECIPE_LEARNED);
-        return;
-      case ACTION_JAR_SHOWN:
-        ensureStage(player, STAGE_JAR_SHOWN);
+        sendProgress(player);
         return;
       case ACTION_PLANS_GIVEN:
         if (held(player, BASE_PLANS_ITEM_ID)) player.getInventory().deleteNumber(BASE_PLANS_ITEM_ID, 1);
@@ -908,24 +904,9 @@ module.exports = function registerCurseOfArravQuest(api) {
   function handleLever(event) {
     const { player } = event;
     event.handled = true;
-    leverContext.set(player, leverOf(event));
     if (!questActive(player)) return;
     if (quest.getStage(player) < STAGE_ENTERED_TOMB) return;
-    startPageTranscript(player, "tomb-raiding-pulling-the-lever");
-  }
-
-  /**
-   * The floor grid's lever. Wiki (The Curse of Arrav): "Pull the lever on the other side of the
-   * coloured tiles to disable them"; Transcript: "You pull the lever and hear a rumbling coming
-   * from the floor grid." The pulled child 50206 has no ops, so it answers once.
-   */
-  function handleFloorPuzzleLever(event) {
-    const { player } = event;
-    event.handled = true;
-    if (hasBit(player, BIT_FLOOR_PUZZLE_DISABLED)) return;
-    setBit(player, BIT_FLOOR_PUZZLE_DISABLED);
-    player.getPacketSender().sendVarbit(VARBIT_FLOOR_PUZZLE_DISABLED, 1);
-    startPageTranscript(player, "tomb-raiding-pulling-the-lever-after-the-floor-grid");
+    Mastaba.pullLever(player, event.objectId);
   }
 
   function handleSkeleton(event) {
@@ -941,7 +922,7 @@ module.exports = function registerCurseOfArravQuest(api) {
     if (key) {
       // Rsprox 3168 t6402-t6448: live goes by what is held, so a dropped one is found again.
       // A key that has turned its lever is spent.
-      if (held(player, key.itemId) || leverKeyed(player, key.lever) || quest.isComplete(player)) {
+      if (held(player, key.itemId) || leverState(player, key.lever) > 0 || quest.isComplete(player)) {
         player.sendMessage("You search the skeleton, but find nothing of interest.");
         return;
       }
@@ -966,10 +947,9 @@ module.exports = function registerCurseOfArravQuest(api) {
   function handleImposingDoors(event) {
     const { player } = event;
     event.handled = true;
-    const tile = objectTile(event);
     if (!questBegun(player)) return;
     if (pulledLevers(player) >= 2 || quest.isComplete(player)) {
-      if (tile) stepAcross(player, tile);
+      Mastaba.passDoors(player, event.object);
       return;
     }
     startPageTranscript(player, "tomb-raiding-opening-the-imposing-stone-doors-without-pulling-the-levers");
@@ -995,7 +975,10 @@ module.exports = function registerCurseOfArravQuest(api) {
     if (!variant) return;
     event.handled = true;
     if (!questActive(player)) return;
-    if (variant === RECIPE_MURAL_VARIANT) setBit(player, BIT_RECIPE_LEARNED);
+    if (variant === RECIPE_MURAL_VARIANT) {
+      setBit(player, BIT_RECIPE_LEARNED);
+      sendProgress(player);
+    }
     startPageTranscript(player, variant);
   }
 
@@ -1186,8 +1169,22 @@ module.exports = function registerCurseOfArravQuest(api) {
   function handleObjectInteraction(event) {
     const { player, objectId } = event;
     if (!player) return;
-    if (objectId === FLOOR_PUZZLE_LEVER_OBJECT_ID) return handleFloorPuzzleLever(event);
-    if (objectId === LEVER_OBJECT_ID) return handleLever(event);
+    if (FloorPuzzle.useStairs(player, objectId)) {
+      event.handled = true;
+      return;
+    }
+    if (objectId === FLOOR_PUZZLE_LEVER_OBJECT_ID) {
+      event.handled = true;
+      FloorPuzzle.pullLever(player);
+      return;
+    }
+    if (FloorPuzzle.TILE_IDS.has(objectId)) {
+      if (!FloorPuzzle.sceneOf(player)) return;
+      event.handled = true;
+      FloorPuzzle.step(player, event.object.getLocation());
+      return;
+    }
+    if (Mastaba.LEVERS[objectId]) return handleLever(event);
     if (SKELETON_OBJECT_IDS.has(objectId)) return handleSkeleton(event);
     if (objectId === IMPOSING_DOORS_OBJECT_ID) return handleImposingDoors(event);
     if (objectId === SHELVES_OBJECT_ID) return handleShelves(event);
@@ -1260,6 +1257,7 @@ module.exports = function registerCurseOfArravQuest(api) {
     refreshQuestList(player);
     sendLeverVarbits(player);
     syncBaseElias(player);
+    syncGolem(player);
   }
 
   function handleLogout({ player }) {
@@ -1268,31 +1266,45 @@ module.exports = function registerCurseOfArravQuest(api) {
       api.removeNpc(npc);
       baseEliasByPlayer.delete(player);
     }
+    Golem.remove(player);
   }
 
   function handleStageChanged(event) {
     if (event.key !== "curse_of_arrav" || !event.player) return;
     syncBaseElias(event.player);
+    syncGolem(event.player);
+  }
+
+  /** The golem guard is there for whoever has yet to beat it. */
+  function syncGolem(player) {
+    const at = player.getLocation();
+    const inside = at.getZ() === 0 && at.getX() >= MASTABA_ZONE.minX && at.getX() <= MASTABA_ZONE.maxX
+      && at.getY() >= MASTABA_ZONE.minY && at.getY() <= MASTABA_ZONE.maxY;
+    Golem.sync(player, inside && questActive(player) && quest.getStage(player) < STAGE_GOLEM_DEAD);
   }
 
   function handleMastabaEnter({ player }) {
     if (!player || !questActive(player)) return;
-    if (quest.getStage(player) < STAGE_STARTED) return;
     ensureStage(player, STAGE_ENTERED_TOMB);
+    syncGolem(player);
+  }
+
+  function handleMastabaExit({ player }) {
+    if (player) Golem.remove(player);
   }
 
   function handleLowerTombEnter({ player }) {
     if (!player || !questActive(player)) return;
     if (quest.getStage(player) < STAGE_GOLEM_DEAD) return;
     ensureStage(player, STAGE_LOWER_TOMB);
-    // The stairs lead to the copy of this level whose tiles are off (see the header).
-    if (hasBit(player, BIT_FLOOR_PUZZLE_DISABLED)) return;
-    setBit(player, BIT_FLOOR_PUZZLE_DISABLED);
-    player.getPacketSender().sendVarbit(VARBIT_FLOOR_PUZZLE_DISABLED, 1);
   }
 
   /** The stairs between the cellar and the fort (50508, 50509) are outside LocTeleports' captured set: claim them. */
   function handleClimbRequest(request) {
+    if (FloorPuzzle.useStairs(request.player, request.objectId)) {
+      request.handled = true;
+      return;
+    }
     if (request.objectId === FORT_STAIRS_DOWN_OBJECT_ID) {
       request.handled = true;
       api.emitCustomEvent("ladders:climbDown", {
@@ -1332,15 +1344,41 @@ module.exports = function registerCurseOfArravQuest(api) {
   // Ours have no rubble to mine in the tunnel (20-28), so it is sent as 30, up the cellar stairs. From 48 on the guide has the code
   // key and the vault's doors; 46 has only the way to them.
   const NEXT_PHASE = new Map([
-    [STAGE_STARTED, 4], [STAGE_ENTERED_TOMB, 6], [STAGE_DOORS_OPEN, 10], [STAGE_GOLEM_DEAD, 12], [STAGE_JAR_TAKEN, 16],
+    [STAGE_STARTED, 4], [STAGE_ENTERED_TOMB, 6], [STAGE_DOORS_OPEN, 10], [STAGE_GOLEM_DEAD, 12],
     [STAGE_JAR_FILLED, 18], [STAGE_JAR_SHOWN, 20], [STAGE_IN_TUNNELS, 30], [STAGE_AT_FORT, 32], [STAGE_ARRAV_MET, 34], [STAGE_TAPESTRY_SEARCHED, 36],
     [STAGE_INNER_DOOR_OPEN, 48], [STAGE_METAL_DOORS_OPEN, 52], [STAGE_GRAPPLED, 52], [STAGE_HEART_TAKEN, 54],
   ]);
-  function nativeProgress(stage) {
+  function nativeProgress(stage, player) {
     if (stage >= STAGE_COMPLETE) return 60;
+    if (stage === STAGE_STARTED && player?.getAttribute(BRIEFING_ATTRIBUTE)) return 2;
+    // Recorded 2026-12-25: 14 on the lower floor (t9188), 16 once the recipe mural is read (t9327), jar or no jar.
+    if (stage === STAGE_LOWER_TOMB || stage === STAGE_JAR_TAKEN) return player && hasBit(player, BIT_RECIPE_LEARNED) ? 16 : 14;
     // Quest Helper's 56 is the talk by the pedestal; its step for Elias at the oasis is 58.
     return stage >= STAGE_RESCUED ? 58 : NEXT_PHASE.get(stage) ?? stage;
   }
+
+  function sendProgress(player) {
+    player.getPacketSender().sendVarbit(VARBIT_COA, nativeProgress(quest.getStage(player), player));
+  }
+
+  const Golem = require("../coa/Golem.CurseOfArrav")(api);
+  const Mastaba = require("../coa/Mastaba.CurseOfArrav")(api, {
+    lever: leverState,
+    setLever,
+    hasKey: (player, which) => held(player, leverKey(which)),
+    takeKey: (player, which) => player.getInventory().deleteNumber(leverKey(which), 1),
+    play: (player, variant, select) => startTranscript(api, player, GOLEM_GUARD_NPC_ID, PAGE, variant, select),
+  });
+  const FloorPuzzle = require("../coa/FloorPuzzle.CurseOfArrav")(api, {
+    begun: questBegun,
+    disabled: (player) => hasBit(player, BIT_FLOOR_PUZZLE_DISABLED) || quest.isComplete(player),
+    disable: (player) => {
+      setBit(player, BIT_FLOOR_PUZZLE_DISABLED);
+      player.getPacketSender().sendVarbit(VARBIT_FLOOR_PUZZLE_DISABLED, 1);
+    },
+    arrived: (player) => handleLowerTombEnter({ player }),
+    play: startPageTranscript,
+  });
 
   quest = registerQuest(api, {
     combatNpcIds: () => [GOLEM_GUARD_NPC_ID],
@@ -1370,6 +1408,7 @@ module.exports = function registerCurseOfArravQuest(api) {
   api.onCustomEvent("npc-dialogue:hook", handleDialogueHook);
   api.onCustomEvent("npc-dialogue:action", handleDialogueAction);
   api.onCustomEvent("npc-dialogue:choice", handleDialogueChoice);
+  api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
   api.onCustomEvent("quest:stage-changed", handleStageChanged);
   api.onCustomEvent("door:toggle", handleDoorToggle);
   api.onCustomEvent("curse-of-arrav:inner-door", handleInnerDoor);
@@ -1381,6 +1420,7 @@ module.exports = function registerCurseOfArravQuest(api) {
   api.onItemOnItem(handleItemOnItem);
   api.onItemAction("Code key", { Read: readCodeKey });
   api.onZoneEnter(MASTABA_ZONE, handleMastabaEnter);
+  api.onZoneExit(MASTABA_ZONE, handleMastabaExit);
   api.onZoneEnter(LOWER_TOMB_ZONE, handleLowerTombEnter);
   require("../coa/SpearTraps.CurseOfArrav")(api);
 };

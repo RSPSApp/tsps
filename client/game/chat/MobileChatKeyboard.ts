@@ -81,7 +81,10 @@ export class MobileChatKeyboard {
         if (!this.canShow()) return;
         this.initToggle();
         this.ensureInput();
-        if (text !== undefined && text !== this.gameLine()) this.taker = { place: this.place(), text };
+        // Without a text it is a tap: the last box may have closed with its text left in. If it is still
+        // open, the next key finds it again.
+        if (text === undefined) this.taker = undefined;
+        else if (text !== this.gameLine()) this.taker = { place: this.place(), text };
         if (this.word === undefined) this.setField(this.gameLine());
         this.open = true;
         this.focusInput(false);
@@ -96,6 +99,7 @@ export class MobileChatKeyboard {
         if (!this.canShow()) return;
         this.initToggle();
         this.ensureInput();
+        if (this.taker?.varc !== undefined) this.taker = undefined; // as in show(), but a script's text may be there first
         this.setField(this.gameLine());
         this.open = true;
         this.focusInput(true);
@@ -206,8 +210,11 @@ export class MobileChatKeyboard {
             if (letter && !letters[i] && i >= before.length + to) lost++;
         }
         if (lost && to > from) {
-            // A full line takes as much of an insertion as fits, not at the cost of the text behind it.
-            yield* this.keysFor(next.slice(0, Math.max(from, to - lost)) + next.slice(to), word, true);
+            // A full line takes as much of an insertion as fits, not at the cost of the text behind it:
+            // the last letters it took make room.
+            let fits = to;
+            while (fits > from && lost > 0) if (letters[before.length + --fits]) lost--;
+            yield* this.keysFor(next.slice(0, fits) + next.slice(to), word, true);
             return;
         }
         added = letters.splice(before.length);

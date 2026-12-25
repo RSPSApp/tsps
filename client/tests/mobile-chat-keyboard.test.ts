@@ -184,6 +184,8 @@ async function phoneChat(run: (phone: {
     commit(): void;
     enter(): void;
     frame(): void;
+    /** How many keys the scripts have got. */
+    keys(): number;
     field(): string;
     line(): string;
 }) => void): Promise<void> {
@@ -199,7 +201,7 @@ async function phoneChat(run: (phone: {
         const vars = new Map<number, number | string>([[335, ""], [359, ""], [363, ""], [417, ""]]);
         const search: { text?: string } = {};
         const sent: string[] = [];
-        let group = 0, picked = "";
+        let group = 0, picked = "", keys = 0;
         /** What takes the keys: a prompt, and with it All Settings' search (varc 11); or that alone, the World Map's (190), or the chat. */
         const boxes = () => {
             const prompt = Number(vars.get(5) ?? -1) > 0 ? [359] : [];
@@ -220,6 +222,7 @@ async function phoneChat(run: (phone: {
         /** Scripts 73, 112, 1737 and 3876 with 74, and a dialogue option's 57. */
         const executeScriptListener = (_w: unknown, [script]: number[], { keyTyped, keyPressed }: any = {}) => {
             const char = String.fromCharCode(keyPressed);
+            keys++;
             if (script === 57) picked += keyTyped === 85 ? "<" : /[12]/.test(char) ? char : "";
             if (script === 73) for (const box of boxes()) {
                 const text = String(vars.get(box));
@@ -285,7 +288,7 @@ async function phoneChat(run: (phone: {
         run({
             keyboard, vars, search, sent, line, frame, change, word,
             open: (id) => { group = id; picked = ""; },
-            picked: () => picked,
+            picked: () => picked, keys: () => keys,
             compose: (text) => { for (let i = 1; i <= text.length; i++) { word(text.slice(0, i)); frame(); } },
             commit: () => { composed = undefined; composition("compositionend"); frame(); },
             edit: (value) => { change(value); frame(); },
@@ -347,6 +350,21 @@ test("characters the chat line can't take cost no others", () => phoneChat(({ ke
     edit(`${"x".repeat(70)} yew`);
     edit(`sell all ${"x".repeat(70)} yew`);
     assert.equal(line(), `sell a${"x".repeat(70)} yew`, "a full line loses nothing to words put in front");
+}));
+
+test("a long text put in front of a letter is cut to what fits, and entered only once", () => phoneChat(({ keyboard, vars, edit, keys, line }) => {
+    const put = (before: string, pasted: string, after: string, expected: string) => {
+        edit(before + after);
+        const start = keys();
+        edit(before + pasted + after);
+        assert.equal(line(), expected);
+        assert.ok(keys() - start < pasted.length + 50, `${keys() - start} keys`);
+    };
+    keyboard.show("");
+    put("h", "a".repeat(400), "i", `h${"a".repeat(78)}i`);
+    vars.set(5, 1).set(216, 12); // a name of 12 letters, without commas
+    keyboard.show("");
+    put("bob", "a,".repeat(200), "smith", "bobaaaasmith");
 }));
 
 test("a character refused in the middle leaves the caret where it is", () => phoneChat(({ keyboard, edit, frame, field, line }) => {
@@ -740,6 +758,40 @@ test("a search box takes the keys whatever the chat holds", () => phoneChat(({ k
     frame();
     assert.equal(field(), draft);
 }));
+
+test("before a key is pressed the field shows the line that is open now", () => phoneChat(({ keyboard, vars, type, frame, field, line }) => {
+    vars.set(335, "hi").set(190, 1).set(5, 0);
+    keyboard.show(""); // a script opens the World Map's empty search
+    assert.equal(field(), "");
+    type("bank");
+    vars.set(5, 1).set(216, 12).set(359, "Zezima");
+    frame();
+    assert.equal(field(), "Zezima", "a prompt opens over the search");
+    vars.set(5, 0);
+    frame();
+    assert.equal(field(), "bank", "and closes again");
+    vars.set(363, "").set(190, 0);
+    frame();
+    assert.deepEqual([field(), line()], ["hi", "hi"], "the search closes empty");
+}));
+
+for (const tap of ["show", "showFromGesture"] as const) {
+    test(`a tap on the chat (${tap}) starts from its line after a search closed with its text left in`, () => phoneChat(({ keyboard, vars, type, edit, frame, field, line }) => {
+        vars.set(335, "hi ").set(190, 1);
+        keyboard[tap]();
+        type("varock");
+        keyboard[tap]();
+        type("s");
+        edit(field().slice(0, -1));
+        assert.deepEqual([line(), field(), vars.get(335)], ["varock", "varock", "hi "], "the search is still open");
+        vars.set(190, 0);
+        frame();
+        keyboard[tap]();
+        assert.equal(field(), "hi ");
+        type("hey");
+        assert.deepEqual([line(), field(), vars.get(363)], ["hi hey", "hi hey", "varock"]);
+    }));
+}
 
 test("the box that takes the keys is found again after another had some", () => phoneChat(({ keyboard, vars, search, open, type, edit, change, enter, frame, field, line }) => {
     // A letter typed right after an amount's Enter still goes to the chat, and the next to the search behind it.

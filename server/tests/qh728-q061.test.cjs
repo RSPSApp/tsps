@@ -743,10 +743,19 @@ test("fresh stage 0 reaches completion through the units' handlers, every live s
   reached(205);
   give(p, I.HAMMER);
   give(p, I.STEEL_BAR, 2);
-  repair(12805, "Fix the chimney?");
+  // The player steps up to the furnace first, and the work starts four ticks after the answer.
+  const furnace = (title) => {
+    at(3526, 3210, 0);
+    click(p, 12805, "Inspect", [3527, 3209, 0]);
+    until(p, title);
+    choose(p, "Yes.");
+    tick(8);
+    p.getDialogueManager().reset?.();
+  };
+  furnace("Fix the chimney?");
   reached(210);
   give(p, I.COAL);
-  repair(12805, "Refuel the furnace?");
+  furnace("Refuel the furnace?");
   assert.equal(varbit(p, VARBIT.FURNACE), 2, "fuelled");
 
   // --- The blood tithe (220-280): the furnace lit, the Castle Drakan scene, the three chats, the fight.

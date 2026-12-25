@@ -79,6 +79,16 @@ const SCENES = {
     await until(f, () => h.shown(f), "the roof's box");
     await talkUntil(f, animated(3931), ["Yes."]);
   } },
+  "the chimney": { stage: 205, at: [3526, 3210, 0], items: () => [I.HAMMER, [I.STEEL_BAR, 2]], ticks: 6, boxless: true, start: async (f) => {
+    await click(f, 12805, 3527, 3209);
+    await until(f, () => h.shown(f), "the furnace's box");
+    await talkUntil(f, () => f.answered, ["Yes."]);
+  } },
+  "the coal": { stage: 210, at: [3526, 3210, 0], items: () => [I.COAL], ticks: 5, boxless: true, vars: { [VARBIT.FURNACE]: 1 }, start: async (f) => {
+    await click(f, 12805, 3527, 3209);
+    await until(f, () => h.shown(f), "the furnace's box");
+    await talkUntil(f, () => f.answered, ["Yes."]);
+  } },
   "Cornelius' new clothes": { stage: 190, at: [3496, 3211, 0], ticks: 3, start: (f) => talk(f, 6214, shows(/^Cornelius gets changed/), ["What should I do now?"]) },
   "the fire and the way to the castle": { stage: 210, at: [3526, 3209, 0], items: () => [I.TINDERBOX], vars: { [VARBIT.FURNACE]: 2 }, ticks: 14, start: async (f) => {
     await useOn(f, I.TINDERBOX, 12805, 3527, 3209);

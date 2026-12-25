@@ -23,7 +23,7 @@
  */
 module.exports = function attachStore(context) {
   const { api, state, common, held: Held, guarded, STAGE, VARBIT, PAGE } = context;
-  const { ItemIdentifiers: I, NpcIdentifiers: N, Skill, Item, StatementDialogue } = api.core;
+  const { ItemIdentifiers: I, NpcIdentifiers: N, Skill, Item, Location, PathFinder, StatementDialogue } = api.core;
   const { loadTranscripts } = require("../QuestRuntime");
 
   // ---------------------------------------------------------------------------
@@ -62,6 +62,11 @@ module.exports = function attachStore(context) {
   const FILL_COAL = 1709; // synth m2_fillcoal
   const HAMMER_DELAYS = [0, 20, 40];
   const REPAIR_TICKS = 2;
+  /** Where the player stands at the furnace, and what they face. */
+  const CHIMNEY = Object.freeze({ stand: [3527, 3211], face: [3527, 3201] });
+  const GRATE = Object.freeze({ stand: [3526, 3209], face: [3536, 3209] });
+  const STEP_UP_TICKS = 4;
+  const STEP_UP_MAX = 12;
   /** update_stat_v2 crafting +100 at t1325, t1341, t2046, t2060, t2179 (the Wiki gives no value). */
   const REPAIR_XP = 100;
 
@@ -147,21 +152,41 @@ module.exports = function attachStore(context) {
    * Live's repair: Yes plays the hammering, the result lands two ticks later (capture t1323 -> t1325) and the player is
    * held until then (`busy` 1). `varbit` is the repair's own: once it is set a stale menu's Yes does nothing.
    */
-  function repair(player, { varbit, hammer = HAMMER_WOOD, has, take, done, box }) {
+  function repair(player, { varbit, hammer = HAMMER_WOOD, at = null, has, take, done, box }) {
     if (state.get(player, varbit) || !has(player)) return;
-    const hold = Held.begin(player, () => common.anim(player, -1));
+    const hold = Held.begin(player, (logout) => !logout && common.anim(player, -1));
     if (!hold) return;
-    common.anim(player, PEST_REPAIR);
-    for (const delay of HAMMER_DELAYS) common.sound(player, hammer, delay);
-    Held.step(hold, REPAIR_TICKS, (p) => {
-      Held.finish(hold);
-      if (state.get(p, varbit) || !has(p)) return common.anim(p, -1);
-      take(p);
-      done(p);
-      common.anim(p, -1);
-      common.sound(p, BUILD);
-      p.getSkillManager().addExperiences(Skill.CRAFTING, REPAIR_XP);
-      box(p);
+    const work = () => {
+      common.anim(player, PEST_REPAIR);
+      for (const delay of HAMMER_DELAYS) common.sound(player, hammer, delay);
+      Held.step(hold, REPAIR_TICKS, (p) => {
+        Held.finish(hold);
+        if (state.get(p, varbit) || !has(p)) return common.anim(p, -1);
+        take(p);
+        done(p);
+        common.anim(p, -1);
+        common.sound(p, BUILD);
+        p.getSkillManager().addExperiences(Skill.CRAFTING, REPAIR_XP);
+        box(p);
+      });
+    };
+    if (at) stepUpTo(hold, at, work);
+    else work();
+  }
+
+  /** The held player walks to the furnace's side first; the work starts four ticks after the Yes (f46dc501 t5076-5080, t5101-5105), or as they get there. */
+  function stepUpTo(hold, { stand: [x, y], face }, work) {
+    const { player } = hold;
+    PathFinder.calculateWalkRoute(player, x, y);
+    let more = STEP_UP_MAX;
+    Held.step(hold, STEP_UP_TICKS, function arrived() {
+      const here = player.getLocation();
+      if (here.getX() === x && here.getY() === y) {
+        player.setPositionToFace(new Location(...face, 0));
+        return work();
+      }
+      if (--more < 0) Held.breakOff(hold); // Ours: no way there
+      else Held.step(hold, 1, arrived);
     });
   }
 
@@ -359,7 +384,7 @@ module.exports = function attachStore(context) {
     const has = (p) => hasHammer(p) && common.held(p, STEEL_BAR, 2);
     inspectThenAsk(player, TEXT.furnace, "Fix the chimney?", has, TEXT.noBars, (p) => repair(p, {
       varbit: VARBIT.FURNACE,
-      hammer: HAMMER_STEEL, has,
+      hammer: HAMMER_STEEL, at: CHIMNEY, has,
       take: (q) => q.getInventory().deleteNumber(STEEL_BAR, 2),
       done: (q) => { state.set(q, VARBIT.FURNACE, 1); state.advance(q, STAGE.FURNACE_FIXED); },
       box: (q) => common.itemBox(q, STEEL_BAR, TEXT.furnaceFixed),
@@ -374,20 +399,25 @@ module.exports = function attachStore(context) {
     return true;
   }
 
-  /** t2193: pickup-table anim, the coal goes, m2_fillcoal; t2194: 1980 = 2 and the coal box. No stage change. */
+  /** The walk, then t2193: pickup-table anim, the coal goes, m2_fillcoal; t2194: 1980 = 2 and the coal box. No stage change. */
   function refuel(player) {
     if (state.get(player, VARBIT.FURNACE) !== 1 || !common.held(player, COAL)) return;
-    // The coal is in from here on, whatever takes the player away in that tick.
-    const fuelled = () => state.set(player, VARBIT.FURNACE, 2);
+    // Once the coal is in, the furnace is fuelled whatever takes the player away in that tick.
+    let coalIn = false;
+    const fuelled = () => coalIn && state.set(player, VARBIT.FURNACE, 2);
     const hold = Held.begin(player, fuelled);
     if (!hold) return;
-    common.anim(player, PICKUP_TABLE);
-    player.getInventory().deleteNumber(COAL, 1);
-    common.sound(player, FILL_COAL);
-    Held.step(hold, 1, (p) => {
-      Held.finish(hold);
-      fuelled();
-      common.itemBox(p, COAL, TEXT.fuelled);
+    stepUpTo(hold, GRATE, () => {
+      if (!common.held(player, COAL)) return Held.finish(hold);
+      common.anim(player, PICKUP_TABLE);
+      player.getInventory().deleteNumber(COAL, 1);
+      coalIn = true;
+      common.sound(player, FILL_COAL);
+      Held.step(hold, 1, (p) => {
+        Held.finish(hold);
+        fuelled();
+        common.itemBox(p, COAL, TEXT.fuelled);
+      });
     });
   }
 

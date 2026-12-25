@@ -30307,66 +30307,411 @@
             "schemaVersion": 2,
             "targetMode": "normal",
             "searchHints": [
+              "varbit:1527",
+              "varbit:1531",
+              "varbit:1532",
+              "varbit:1535",
+              "varbit:1537",
               "text:The Hand in the Sand"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "993a78993dd11612912018b9ad21a78f43f209b9",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising The Hand in the Sand core flows, refusal/failure states, and logout/recovery edge cases."
+                "Drop each quest item in turn and ask for it again, also with one in the bank and with a full pack.",
+                "Start the quest with a full pack.",
+                "Ring the bell at 30, 40, 50, 80 to 110 and 140, and talk to Zavistic after the quest.",
+                "Ask Zavistic for more help a second time after his teleport.",
+                "Pick \"Talk to Betty about other matters.\" during the quest.",
+                "Rub the orb away from Sandy.",
+                "Open the quest journal at every step.",
+                "Log out, die or teleport during a talk, the teleport and the sandpit scene."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:2ac658b79cca4c9da1e29898d79450c2",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-13",
+                    "worldActivity": "normal world 464",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varbit 1527: 10 with the hand (t7273), 20, 30, 40, 50, 60 (t7882), 70, 80 (t8149), 90, 100, 110, 120, 130 (t8560), 140 (t8638), 150 and 160 (t9032); varbits 1528-1532 and 1535-1537 with their steps."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/2ac658b79cca4c9da1e29898d79450c2/?from=7273&to=9037"
+                  },
+                  {
+                    "id": "rsprox.com:5ae3cd40cd1f40a7bd3f26922771039e",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-16",
+                    "worldActivity": "normal world 309",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same quest from start to complete; 60, 80 and 130 on the same lines where read."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/5ae3cd40cd1f40a7bd3f26922771039e/?from=819&to=2504"
+                  },
+                  {
+                    "id": "rsprox.com:face14dfa3d440b9bcc2c6d26e89c002",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-21",
+                    "worldActivity": "normal world 389",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same quest from start to complete; 60, 80 and 130 on the same lines where read."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/face14dfa3d440b9bcc2c6d26e89c002/?from=25041&to=26786"
+                  },
+                  {
+                    "id": "rsprox.com:e774821bb21d452e887da2c39464725b",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-01",
+                    "worldActivity": "normal world 409",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same quest from start to complete; 60, 80 and 130 on the same lines where read."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e774821bb21d452e887da2c39464725b/?from=6765&to=8420"
+                  },
+                  {
+                    "id": "rsprox.com:79bdc9cc45784f14be0168f45b686b62",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 314",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same quest from start to complete; 60, 80 and 130 on the same lines where read."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/79bdc9cc45784f14be0168f45b686b62/?from=4348&to=5963"
+                  },
+                  {
+                    "id": "rsprox.com:16c1d6cf2fa84959841941cf644cad53",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 517",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same quest from start to complete; 60, 80 and 130 on the same lines where read."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/16c1d6cf2fa84959841941cf644cad53/?from=618&to=2478"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "No public recording shows a player refused. The levels (17 Thieving, 49 Crafting) and that neither can be boosted are from the Wiki; the message is ours.",
+                  "With a full pack at the start the quest does not start: ours, as the Wiki's transcript is marked incomplete there."
+                ],
+                "notes": "The saved stage is varbit 1527 and moves on the recorded line or box; 60, 80 and 130 come on the continue of Bert's, Betty's and Zavistic's line. The start looks at the player's own levels.",
+                "audit": {
+                  "ref": "docs/quests/hand-in-the-sand/README.md",
+                  "date": "2026-12-24"
+                }
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:2ac658b79cca4c9da1e29898d79450c2",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-13",
+                    "worldActivity": "normal world 464",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The talks of the whole route with their boxes, menus and chat heads."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/2ac658b79cca4c9da1e29898d79450c2/?from=7273&to=9037"
+                  },
+                  {
+                    "id": "rsprox.com:5ae3cd40cd1f40a7bd3f26922771039e",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-16",
+                    "worldActivity": "normal world 309",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same talks; the chat heads agree on every line these recordings share."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/5ae3cd40cd1f40a7bd3f26922771039e/?from=819&to=2504"
+                  },
+                  {
+                    "id": "rsprox.com:face14dfa3d440b9bcc2c6d26e89c002",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-21",
+                    "worldActivity": "normal world 389",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same talks; the chat heads agree on every line these recordings share."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/face14dfa3d440b9bcc2c6d26e89c002/?from=25041&to=26786"
+                  },
+                  {
+                    "id": "rsprox.com:e774821bb21d452e887da2c39464725b",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-01",
+                    "worldActivity": "normal world 409",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same talks; the chat heads agree on every line these recordings share."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e774821bb21d452e887da2c39464725b/?from=6765&to=8420"
+                  },
+                  {
+                    "id": "rsprox.com:79bdc9cc45784f14be0168f45b686b62",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 314",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same talks; the chat heads agree on every line these recordings share."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/79bdc9cc45784f14be0168f45b686b62/?from=4348&to=5963"
+                  },
+                  {
+                    "id": "rsprox.com:16c1d6cf2fa84959841941cf644cad53",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 517",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same talks; the chat heads agree on every line these recordings share."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/16c1d6cf2fa84959841941cf644cad53/?from=618&to=2478"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "Lines no recording reaches play the default chat head: every talk for a lost item, the second visits, the answers to a wrong or early visit, and Zavistic's words after the quest.",
+                  "No public recording picks \"Talk to Betty about other matters.\"; that it goes on with her standard page is ours.",
+                  "No public recording leaves a talk by a death, a teleport or a move, or loses an item during one. That the talk then ends and gives nothing is ours.",
+                  "Varbit 12393 (busy) is not sent through the talks and boxes.",
+                  "That his menu leaves \"Can you help me more?\" out after the one teleport the Wiki allows is ours."
+                ],
+                "notes": "104 recorded lines play the recorded chat head (server/plugins/quests/data/hand-in-the-sand-chatheads.json) and the boxes have live's words. A lost item is given again only when the player has none anywhere. The bell brings Zavistic from 20 on; the recordings ring it at 20, 60, 70, 120, 130 and 150, the other steps are from the Wiki's transcript.",
+                "audit": {
+                  "ref": "docs/quests/hand-in-the-sand/README.md",
+                  "date": "2026-12-24"
+                }
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:2ac658b79cca4c9da1e29898d79450c2",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-13",
+                    "worldActivity": "normal world 464",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The bell, the desk, the pockets, Zavistic's teleport (t8033-8037), the lens and the counter (t8101-8118), the coffee, the orb and the sandpit scene (t8593-8638)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/2ac658b79cca4c9da1e29898d79450c2/?from=7273&to=9037"
+                  },
+                  {
+                    "id": "rsprox.com:16c1d6cf2fa84959841941cf644cad53",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 517",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Betty's vial two ticks after the chat closes (t1485-1488); the scene left from (2597,3085) and back there (t1990, t2023); seven missed pockets before the first sand."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/16c1d6cf2fa84959841941cf644cad53/?from=618&to=2478"
+                  },
+                  {
+                    "id": "rsprox.com:5ae3cd40cd1f40a7bd3f26922771039e",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-16",
+                    "worldActivity": "normal world 309",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The scene left from (2598,3084) and back there (t2113, t2151)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/5ae3cd40cd1f40a7bd3f26922771039e/?from=819&to=2504"
+                  },
+                  {
+                    "id": "rsprox.com:79bdc9cc45784f14be0168f45b686b62",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 314",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same tile (t5592, t5628); three tall tales not believed before the fourth."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/79bdc9cc45784f14be0168f45b686b62/?from=4348&to=5963"
+                  },
+                  {
+                    "id": "rsprox.com:e774821bb21d452e887da2c39464725b",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-01",
+                    "worldActivity": "normal world 409",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The scene left from (2597,3085) and back there (t8011, t8047)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e774821bb21d452e887da2c39464725b/?from=6765&to=8420"
+                  },
+                  {
+                    "id": "rsprox.com:face14dfa3d440b9bcc2c6d26e89c002",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-21",
+                    "worldActivity": "normal world 389",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same steps."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/face14dfa3d440b9bcc2c6d26e89c002/?from=25041&to=26786"
+                  },
+                  {
+                    "id": "1698",
+                    "visibility": "public",
+                    "revision": 226,
+                    "captureDate": "2024-10-31",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "After the quest, during While Guthix Sleeps: 1527 at 160, 1532 at 6, 1535 at 2 and 1536 at 1 at login; Betty sells pink dye for 20 coins (t2788-t2792); the lens made from it takes varbit 1532 from 6 back to 4, with sound 2392 and its box (t2800), as here at that quest's stages 250 to 319."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/1698"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "The chances of a pickpocket and of a tall tale are ours (one in two each). In the six recordings 6 of 11 tales are believed.",
+                  "Zavistic strolls about the bell while the sandpit scene plays and is a tile or two from where he stood when it ends (2ac658b7 t8596, t8635); here he is back where he stood, and the tests ask only that he is by the bell.",
+                  "How long he stays at the bell is ours: 12 ticks after the chat closes (recorded: 12 to 16).",
+                  "The orb works within three tiles of Sandy's desk: ours, for the Wiki's \"beside\".",
+                  "That the serum's varbit never goes back during the quest is ours; only a lens made after it is recorded.",
+                  "That Betty asks for a vial again once the bottle and all that comes of it are gone is ours.",
+                  "No public recording leaves the teleport or the scene; that either ends at once is ours. The scene then keeps the runes and the bucket; the teleport's vial and varbit 1531 went on the continue before it (2ac658b7 t8033) and stay spent.",
+                  "No public recording leaves Betty in the two ticks before her vial; that the vial and its box then don't come is ours."
+                ],
+                "notes": "The bell, the teleport, the counter and the sandpit scene play with the recorded ticks. Betty sets the vial down (sequence 832, facing 3016,3259) two ticks after her talk closes, and the scene ends on the tile the player left.",
+                "audit": {
+                  "ref": "docs/quests/hand-in-the-sand/README.md",
+                  "date": "2026-12-24"
+                }
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:2ac658b79cca4c9da1e29898d79450c2",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-13",
+                    "worldActivity": "normal world 464",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "t9032: 160, varbits 1535 and 1536, jingle 152, item 6945 at zoom 400 and (78,128), the six reward lines, 9,000 Crafting and 1,000 Thieving XP; the rating box at t9037."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/2ac658b79cca4c9da1e29898d79450c2/?from=9004&to=9037"
+                  },
+                  {
+                    "id": "rsprox.com:5ae3cd40cd1f40a7bd3f26922771039e",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-16",
+                    "worldActivity": "normal world 309",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The completion message and jingle 152."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/5ae3cd40cd1f40a7bd3f26922771039e/?from=819&to=2504"
+                  },
+                  {
+                    "id": "rsprox.com:face14dfa3d440b9bcc2c6d26e89c002",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-21",
+                    "worldActivity": "normal world 389",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The completion message and jingle 152."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/face14dfa3d440b9bcc2c6d26e89c002/?from=25041&to=26786"
+                  },
+                  {
+                    "id": "rsprox.com:e774821bb21d452e887da2c39464725b",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-01",
+                    "worldActivity": "normal world 409",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The completion message and jingle 152."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e774821bb21d452e887da2c39464725b/?from=6765&to=8420"
+                  },
+                  {
+                    "id": "rsprox.com:79bdc9cc45784f14be0168f45b686b62",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 314",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The completion message and jingle 152."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/79bdc9cc45784f14be0168f45b686b62/?from=4348&to=5963"
+                  },
+                  {
+                    "id": "rsprox.com:16c1d6cf2fa84959841941cf644cad53",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 517",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The completion message and jingle 152."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/16c1d6cf2fa84959841941cf644cad53/?from=618&to=2478"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "The journal's text at each stage is our own; no public recording shows it.",
+                  "On the scroll's tick live also sends client script 4871, takes varp 456 to -50 and back, and sends client script 5931 (2ac658b7 t9032). The completion code all quests share sends none of the three: curing a disease sets varp 456 straight to 0, and clearing a bleed sends no script."
+                ],
+                "notes": "The scroll has the recorded item, zoom, place, jingle and lines. The code all quests share sends the recent-quests varps, run energy at 100%, song 147 (silence) and the rating box (interface 983). The guild's rune store waits for the quest (Wiki), and Bert's daily sand is the Ardougne Diary's.",
+                "audit": {
+                  "ref": "docs/quests/hand-in-the-sand/README.md",
+                  "date": "2026-12-24"
+                }
               }
             ]
           }

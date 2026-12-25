@@ -1648,6 +1648,7 @@ export class OsrsClient {
         this.mobileChatKeyboard = new MobileChatKeyboard({
             inputManager: this.inputManager,
             varManager: this.varManager,
+            getSearchText: () => this.customInterfaces?.getSearchText(),
         });
     }
 
@@ -2673,9 +2674,7 @@ export class OsrsClient {
         this.initWidgetInputController();
         this.initWidgetTransmitProcessor();
         this.initNotificationDisplay();
-        this.cs2Vm.context.showMobileKeyboard = (text, maxLength) => {
-            this.mobileChatKeyboard.show(text, maxLength);
-        };
+        this.cs2Vm.context.showMobileKeyboard = (text) => this.mobileChatKeyboard.show(text);
         this.cs2Vm.context.hideMobileKeyboard = () => this.mobileChatKeyboard.hide();
         // iOS permits keyboard focus in a user activation before the frame loop runs the script.
         const keyboardButtons = new KeyboardButtonProbe((id) => this.cs2Vm.context.loadScript(id));

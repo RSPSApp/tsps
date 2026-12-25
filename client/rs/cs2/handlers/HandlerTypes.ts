@@ -506,7 +506,7 @@ export interface HandlerContext {
     };
 
     /** Show the device soft-keyboard for chat / text entry (mobile_keyboardshow). */
-    showMobileKeyboard?: (text: string, maxLength: number) => void;
+    showMobileKeyboard?: (text: string) => void;
     /** Hide the device soft-keyboard (mobile_keyboardhide). */
     hideMobileKeyboard?: () => void;
 

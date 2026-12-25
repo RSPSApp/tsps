@@ -633,17 +633,16 @@ export function registerClientOps(handlers: HandlerMap): void {
     // Stack: pops 1 string (the line as it is) and 2 ints (its maximum length, then one revision 243 added)
     handlers.set(Opcodes.MOBILE_KEYBOARDSHOW, (ctx) => {
         const text = String(ctx.stringStack[--ctx.stringStackSize] ?? "");
-        ctx.intStackSize--;
-        const maxLength = ctx.intStack[--ctx.intStackSize] | 0;
-        ctx.showMobileKeyboard?.(text, maxLength);
+        ctx.intStackSize -= 2;
+        ctx.showMobileKeyboard?.(text);
     });
 
     // MOBILE_KEYBOARDSHOW2 (6523) - The same for a number, such as an amount
     // Stack: pops 1 string and 1 int (as 6522)
     handlers.set(Opcodes.MOBILE_KEYBOARDSHOW2, (ctx) => {
         const text = String(ctx.stringStack[--ctx.stringStackSize] ?? "");
-        const maxLength = ctx.intStack[--ctx.intStackSize] | 0;
-        ctx.showMobileKeyboard?.(text, maxLength);
+        ctx.intStackSize--;
+        ctx.showMobileKeyboard?.(text);
     });
 
     handlers.set(Opcodes.MOBILE_SETFPS, (ctx) => {

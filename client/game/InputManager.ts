@@ -226,6 +226,19 @@ export const ClickMode = {
     RIGHT: 2,
 } as const;
 
+/** A key for the widgets' onKey handlers. */
+export type KeyEvent = {
+    keyTyped: number;
+    keyPressed: number;
+    code: string;
+    /** Skips the chatbox's own typing listener (see KeyRemapper). */
+    chatBlocked?: true;
+    /** Reaches nothing but the text being typed (see MobileChatKeyboard). */
+    textOnly?: boolean;
+    /** Stands for the keys of an edit, which are worked out one by one as the game takes them. */
+    edit?: () => Iterable<KeyEvent>;
+};
+
 export interface InputKeyHandler {
     onKeyDown?(event: KeyboardEvent): boolean;
     onKeyUp?(event: KeyboardEvent): boolean;
@@ -457,12 +470,8 @@ export class InputManager {
 
     /** Map of held keys by code (for camera controls etc) */
     keys: Map<string, boolean> = new Map();
-    /**
-     * Key events queued this frame (for widget onKey handlers). `chatBlocked` keys skip the
-     * chatbox's own typing listener (see KeyRemapper); `textOnly` keys reach nothing but the text
-     * being typed (see MobileChatKeyboard).
-     */
-    keyEvents: { keyTyped: number; keyPressed: number; code: string; chatBlocked?: true; textOnly?: boolean }[] = [];
+    /** Key events queued this frame (for widget onKey handlers). */
+    keyEvents: KeyEvent[] = [];
     /** At most one: WASD camera's (All Settings > Controls). */
     keyRemapper?: KeyRemapper;
     /**
@@ -865,21 +874,9 @@ export class InputManager {
         this.keyUpCodes.length = 0;
     }
 
-    /**
-     * Inject a typed character for widget onKey handlers (mobile soft-keyboard bridge).
-     * Mirrors the keyTyped=-1 / keyPressed=charCode path used by real keydown events.
-     */
-    enqueueTypedChar(charCode: number, code: string = "Unidentified", textOnly = false): void {
-        const ch = charCode | 0;
-        if (ch < 32) return;
-        this.keyEvents.push({
-            keyTyped: -1,
-            keyPressed: ch,
-            code,
-            textOnly,
-        });
-        this.charQueue[this.writeIndex] = ch;
-        this.writeIndex = (this.writeIndex + 1) & 0x7f;
+    /** Queues an edit made on the mobile soft keyboard for widget onKey handlers. */
+    enqueueEdit(edit: () => Iterable<KeyEvent>): void {
+        this.keyEvents.push({ keyTyped: -1, keyPressed: 0, code: "Unidentified", edit });
         this.noteActivity();
         // Typed text (a paste, the mobile keyboard) is keyboard input.
         this.lastKeyTimeMs = this.lastInputTimeMs;
@@ -901,14 +898,13 @@ export class InputManager {
      * Inject an OSRS internal key press (Enter/Backspace/Escape/etc) for onKey handlers.
      * One-shot pulse — does not leave the key in a held state.
      */
-    enqueueOsrsKeyPress(osrsKeyCode: number, code: string = "Unidentified", textOnly = false): void {
+    enqueueOsrsKeyPress(osrsKeyCode: number, code: string = "Unidentified"): void {
         const key = osrsKeyCode | 0;
         if (key < 0) return;
         this.keyEvents.push({
             keyTyped: key,
             keyPressed: 0,
             code,
-            textOnly,
         });
         if (key >= 0 && key < this.osrsKeyState.length) {
             this.osrsKeyPressedThisFrame.add(key);

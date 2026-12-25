@@ -14,7 +14,7 @@ const MAX_GOSUB_DEPTH = 3;
  * Finds widgets whose tap opens the soft keyboard (CS2 mobile_keyboardshow). The script runs
  * in the frame loop, after the touch has ended, and iOS only shows the keyboard for a focus
  * made inside touchend; so the tap handler asks this whether the tapped widget will
- * show it, and focuses the input there. The script's own call then only sets the text and its maximum length.
+ * show it, and focuses the input there. The script's own call then only sets the text.
  */
 export class KeyboardButtonProbe {
     private readonly byScript = new Map<number, boolean>();

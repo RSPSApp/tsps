@@ -330,7 +330,7 @@ function clickDetails(player, slot) {
       primaryAction(player, party);
       return;
     }
-    if (member && party.raid?.hasMember(member)) {
+    if (member && party.raid?.keepsPlaceOf(member)) {
       player.sendMessage(`${Shared.displayName(member)} is inside the Archive.`);
     } else if (member) {
       member.sendMessage("You have been removed from the party.");

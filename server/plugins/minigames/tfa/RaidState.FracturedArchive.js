@@ -520,6 +520,11 @@ class Raid {
     return this.players.includes(player);
   }
 
+  /** Inside, or logged out in there: `rejoin` puts them back while the raid lasts. */
+  keepsPlaceOf(player) {
+    return this.hasMember(player) || this.away.has(player.getUsername());
+  }
+
   /** A member's or an outside spectator's HUD state. */
   viewState(player) {
     return this.members.get(player) ?? this.watchers.get(player) ?? null;

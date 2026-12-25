@@ -333,6 +333,28 @@ test("a leader in the lobby can't remove a member who is inside, who isn't told 
   assert.deepEqual([names(party.members), leader.lines, member.lines], [[leader.name, member.name], [`${member.name} is inside the Archive.`], []]);
 });
 
+test("nor one who has logged out inside: they are back in the raid as a member, and in the party after its wipe", async (t) => {
+  const { party, raid, clients: [first, leader, member, other] } = await partyInside(t, 4, 1);
+  await goIn(member);
+  await goIn(other);
+  raid.abandon(first.player);
+  world.ticks(6);
+  await click(leader, board, "Inspect");
+  await press(leader, "LIST_CONTENTS", Board.LIST_BUTTON.MY_PARTY);
+  await world.logout(member);
+  leader.lines.length = 0;
+  await press(leader, "DETAILS_BUTTONS", Board.DETAILS_BUTTON.KICK_FIRST + 1);
+  assert.deepEqual([names(party.members), leader.lines], [[leader.name, member.name, other.name], [`${member.name} is inside the Archive.`]]);
+
+  const back = await world.login(member.name);
+  world.ticks(2);
+  assert.deepEqual([raid.hasMember(back.player), party.has(back.player)], [true, true]);
+  raid.fail();
+  world.until(() => raid.over);
+  world.ticks(8);
+  assert.deepEqual([names(party.members), Parties.partyOf(back.player) === party], [[leader.name, member.name, other.name], true]);
+});
+
 test("\"Yes.\" at the door after the raid has ended says who must enter first", async (t) => {
   const { party, raid, clients: [first, leader, member] } = await partyInside(t, 3, 1);
   member.player.setAttribute("fractured-archive:skip-entry-warning", false);

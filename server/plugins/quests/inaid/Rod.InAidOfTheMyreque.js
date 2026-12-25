@@ -26,7 +26,7 @@ const { staying } = require("./Talk.InAidOfTheMyreque");
 module.exports = function attachRod(context) {
   const { api, state, common, held: Held, guarded, STAGE, VARBIT, PAGE } = context;
   const { ItemIdentifiers: I, ObjectIdentifiers: O, NpcIdentifiers: N, Location, Skill, Equipment } = api.core;
-  const { openBook, bookPagesFromSpreads, giveReward, loadTranscripts } = require("../QuestRuntime");
+  const { openBook, bookPagesFromSpreads, afterCompletionScroll, giveReward, loadTranscripts } = require("../QuestRuntime");
   const LIBRARY_BOOKS = require("../data/in-aid-of-the-myreque-books.json");
 
   // --- Ids (cache gamevals)
@@ -80,7 +80,6 @@ module.exports = function attachRod(context) {
   const WELL_ANIM = 832; // human_pickuptable, t4706
   const WELL_SOUND = 1658; // pool_plop
   const WELL_TICKS = 4; // t4710
-  const COMPLETED_SCROLL = 153;
 
   const DARKNESS_PAGE = "Darkness of Hallowvale";
   const DARKNESS_START = "starting-the-quest-talking-to-veliaf-hurtz";
@@ -91,8 +90,6 @@ module.exports = function attachRod(context) {
     [MODERN_DAY, "burgh_book_moderndaymorytania"],
   ].map(([itemId, key]) => [itemId, { title: LIBRARY_BOOKS[key].title, pages: bookPagesFromSpreads(LIBRARY_BOOKS[key].spreads) }]));
 
-  /** Players whose completion scroll leads on to Darkness of Hallowvale, with the Veliaf they spoke to. */
-  const continuingToDarkness = new WeakMap();
   /** Players whose Darkness of Hallowvale talk runs straight on from the hand-in (its "So what now?"). */
   const continuingTalk = new WeakSet();
   const DARKNESS_CONTINUING_CONDITION = "5iTY3c";
@@ -457,7 +454,8 @@ module.exports = function attachRod(context) {
     event.handled = true;
     event.end = true;
     if (!handedIn(player)) return;
-    continuingToDarkness.set(player, { npc: event.npc ?? null, still: staying(player) });
+    const { npc = null } = event, still = staying(player);
+    afterCompletionScroll(player, () => { if (still()) goOnWithDarkness(player, npc); });
     state.own(player, () => context.quest().complete(player));
   }
 
@@ -478,12 +476,8 @@ module.exports = function attachRod(context) {
     }
   }
 
-  /** The scroll closed (t4963): Veliaf goes on with Darkness of Hallowvale's "So what now?". */
-  function scrollClosed({ player, interfaceId }) {
-    if (interfaceId !== COMPLETED_SCROLL || !continuingToDarkness.has(player)) return;
-    const { npc, still } = continuingToDarkness.get(player);
-    continuingToDarkness.delete(player);
-    if (!still()) return; // teleported away or logged out over the scroll: he goes on when they talk to him again
+  /** The player has closed the scroll (t4963): Veliaf goes on with Darkness of Hallowvale's "So what now?". One who walks off talks to him again. */
+  function goOnWithDarkness(player, npc) {
     continuingTalk.add(player);
     common.play(player, VELIAF, DARKNESS_START, undefined, DARKNESS_PAGE, npc);
   }
@@ -523,5 +517,4 @@ module.exports = function attachRod(context) {
   api.onItemOnNpc(rodOnVeliaf);
   api.onNpcDialogueCondition(answerRodCondition);
   api.onCustomEvent("npc-dialogue:action", guarded(handleDialogueAction));
-  api.onCustomEvent("interface:closed", scrollClosed);
 };

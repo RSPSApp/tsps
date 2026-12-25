@@ -286,7 +286,7 @@ test("Veliaf at 400 sees an unenchanted rod", (t) => {
   assert.ok(seen.texts.some((text) => text.startsWith("Hmm, well it certainly looks very authentic. But there doesn't")), seen.texts.join(" | "));
 });
 
-test("the hand-in: the rod and 430 at its box, the rewards on the continue after 'Well...', then Darkness of Hallowvale", (t) => {
+test("the hand-in: the rod and 430 at its box, the rewards on the continue after 'Well...'", (t) => {
   const { p, seen } = player(t, "rodhandin", STAGE.ROD_BLESSED, { x: 3494, y: 9630, z: 0 });
   p.getInventory().setItem(7, new core.Item(I().ROD_OF_IVANDIS_10_, 1));
   const points = Number(p.getAttribute("quest.points")) || 0;
@@ -320,9 +320,7 @@ test("the hand-in: the rod and 430 at its box, the rewards on the continue after
   const model = (153 << 16) | 5; // rsprox.com f46dc501 t8400
   assert.deepEqual(seen.models.findLast(([id]) => id === model), [model, I().ROD_OF_IVANDIS_10_, 400]);
   assert.deepEqual(seen.positions.at(-1), [model, 78, 128]);
-  const before = seen.texts.length;
-  PM.emitInterfaceActionClick({ player: p, buttonId: (153 << 16) | 16, action: 1, handled: false });
-  assert.ok(seen.texts.slice(before).includes("So what now?"), seen.texts.slice(before).join(" | "));
+  // What follows its close is in-aid-of-the-myreque-edges.test.cjs, with the client's packets.
 });
 
 test("a wielded rod is not taken", (t) => {

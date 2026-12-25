@@ -89,6 +89,16 @@ module.exports = function registerWitchsHouseQuest(api) {
   const CHEESE_ITEM_ID = ItemIdentifiers.CHEESE;
   const GLOVES_ITEM_ID = ItemIdentifiers.LEATHER_GLOVES;
 
+  /** Wiki (Gate (witch's house)): the gloves that open it; Void knight gloves are recorded doing so (rsprox.net 3246 t2312, t2497). */
+  const INSULATING_GLOVES = new Set([
+    "BUNNY_PAWS", "CLUE_HUNTER_GLOVES", "CORMORANTS_GLOVE", "CORMORANTS_GLOVE_2", "EXPERT_MINING_GLOVES",
+    "FREMENNIK_GLOVES", "GHOSTLY_GLOVES", "GLOVES_OF_SILENCE", "GREY_GLOVES", "HAM_GLOVES", "HOLY_WRAPS",
+    "LEATHER_GLOVES", "MINING_GLOVES", "MOURNER_GLOVES", "ORNATE_GLOVES", "PENANCE_GLOVES", "PENANCE_GLOVES_2", "PURPLE_GLOVES",
+    "RED_GLOVES", "ROCK_SHELL_GLOVES", "SKELETAL_GLOVES", "SNOW_IMP_COSTUME_GLOVES_2", "SPINED_GLOVES",
+    "SPOOKIER_GLOVES", "SUPERIOR_MINING_GLOVES", "TEAL_GLOVES", "WHITE_GLOVES", "VOID_KNIGHT_GLOVES",
+    "VOID_KNIGHT_GLOVES_L_", "VOID_KNIGHT_GLOVES_OR_", "VOID_KNIGHT_GLOVES_L_OR_", "YELLOW_GLOVES", "ICE_GLOVES",
+  ].map((name) => ItemIdentifiers[name]));
+
   const FRONT_DOOR_LOC_ID = ObjectIdentifiers.DOOR_102;
   const BACK_DOOR_LOC_ID = ObjectIdentifiers.DOOR_103;
   const SHED_DOOR_LOC_ID = ObjectIdentifiers.DOOR_104;
@@ -268,8 +278,9 @@ module.exports = function registerWitchsHouseQuest(api) {
   const mouseByPlayer = new Map();
 
   const held = (player, itemId) => player.getInventory().getAmount(itemId) > 0;
-  const wearingGloves = (player) =>
-    player.getEquipment().get(api.core.Equipment.HANDS_SLOT)?.getId?.() === GLOVES_ITEM_ID;
+  /** A cormorant's glove is worn as a weapon, the rest on the hands. */
+  const wearingGloves = (player) => [api.core.Equipment.HANDS_SLOT, api.core.Equipment.WEAPON_SLOT]
+    .some((slot) => INSULATING_GLOVES.has(player.getEquipment().get(slot)?.getId?.()));
   /** In the pack, worn, the bank, a grave or Death's Office. One on the ground doesn't count: duplicates can be had (Wiki). */
   const keeps = (player, itemId) => ownsAnywhere(api, player, itemId, { ground: false });
   /** A death, a teleport or a forced move has the player. */
@@ -751,12 +762,12 @@ module.exports = function registerWitchsHouseQuest(api) {
     return true;
   }
 
-  /** Bare hands: the message, then a fifth of the player's Hitpoints a tick later (ticks 204-205). */
+  /** Without them: the message, then a fifth of the Hitpoints the player has (Wiki) a tick later (ticks 204-205). */
   function shock(player) {
     player.sendMessage("As your hands touch the gate you feel a shock.");
     Sounds.sendSound(player, new Sound(GATE_SHOCK_SOUND, 1, 0, 0));
-    const damage = Math.floor(player.getSkillManager().getMaxLevel(Skill.HITPOINTS) * GATE_SHOCK_FRACTION);
-    later(player, GATE_SHOCK_DELAY, () => {
+    const damage = Math.floor(player.getSkillManager().getCurrentLevel(Skill.HITPOINTS) * GATE_SHOCK_FRACTION);
+    soon(player, GATE_SHOCK_DELAY, () => {
       player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, HitMask.RED)]);
     });
   }

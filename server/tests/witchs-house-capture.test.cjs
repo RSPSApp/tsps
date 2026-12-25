@@ -279,3 +279,48 @@ test("the fountain's words before the diary is read (b02 t5831) and after (bbe t
     assert.equal(box(f), words);
   }
 });
+
+/** Wiki (Gate (witch's house)), with every form of them the cache lets a player wear. */
+const GLOVES = ["BUNNY_PAWS", "CLUE_HUNTER_GLOVES", "CORMORANTS_GLOVE", "CORMORANTS_GLOVE_2", "EXPERT_MINING_GLOVES", "FREMENNIK_GLOVES", "GHOSTLY_GLOVES", "GLOVES_OF_SILENCE",
+  "GREY_GLOVES", "HAM_GLOVES", "HOLY_WRAPS", "LEATHER_GLOVES", "MINING_GLOVES", "MOURNER_GLOVES", "ORNATE_GLOVES", "PENANCE_GLOVES", "PENANCE_GLOVES_2", "PURPLE_GLOVES", "RED_GLOVES",
+  "ROCK_SHELL_GLOVES", "SKELETAL_GLOVES", "SNOW_IMP_COSTUME_GLOVES_2", "SPINED_GLOVES", "SPOOKIER_GLOVES", "SUPERIOR_MINING_GLOVES", "TEAL_GLOVES", "WHITE_GLOVES", "VOID_KNIGHT_GLOVES",
+  "VOID_KNIGHT_GLOVES_L_", "VOID_KNIGHT_GLOVES_OR_", "VOID_KNIGHT_GLOVES_L_OR_", "YELLOW_GLOVES", "ICE_GLOVES"];
+const BY_GATE = [2903, 9874, 0];
+
+test("the gate: every glove on the Wiki's list, worn by its own Wear, opens it (void knight's: 3246 t2312, t2497)", async (t) => {
+  const f = actor(t, { at: BY_GATE, stage: 1 });
+  for (const skill of core.Skill.values?.() ?? Object.values(core.Skill).filter((s) => s?.getIndex)) f.player.getSkillManager().setMaxLevels(skill, 99, false).setCurrentLevels(skill, 99, false);
+  h.quest("wanted").setStage(f.player, h.quest("wanted").completionValue); // White gloves ask for it
+  const { ItemIdentifiers: I, Equipment } = core, equipment = f.player.getEquipment();
+  const wrong = [];
+  for (const name of GLOVES) {
+    const id = I[name];
+    f.player.getInventory().add(new core.Item(id, 1), false);
+    await send(f, { type: "inventory_action", itemId: id, slot: f.player.getInventory().getSlotForItemId(id), widgetId: 149 << 16, option: "Wear" });
+    go(f, 1);
+    const slot = [Equipment.HANDS_SLOT, Equipment.WEAPON_SLOT].find((at) => equipment.get(at)?.getId() === id);
+    if (slot === undefined) { wrong.push([name, "not worn", texts(f).at(-1)]); f.player.getInventory().deleteNumber(id, 1); continue; }
+    const shocks = says(f, "you feel a shock").length;
+    await clickLoc(f, GATE);
+    for (let i = 0; i < 4 && tile(f.player)[0] === 2903; i++) go(f);
+    if (says(f, "you feel a shock").length !== shocks || tile(f.player)[0] === 2903) wrong.push([name, "shocked"]);
+    go(f, 3);
+    equipment.setItem(slot, new core.Item(-1, 0));
+    teleTo(f, BY_GATE);
+    go(f, 2);
+  }
+  assert.deepEqual(wrong, []);
+});
+
+test("the gate's shock: its sound, then a fifth of the Hitpoints the player has (3246 t2504-2505)", async (t) => {
+  const f = actor(t, { at: BY_GATE, stage: 1 });
+  f.player.getEquipment().setItem(core.Equipment.HANDS_SLOT, new core.Item(core.ItemIdentifiers.BARROWS_GLOVES, 1));
+  f.player.setHitpoints(50);
+  await clickLoc(f, GATE);
+  until(f, () => says(f, "you feel a shock").length, "the shock");
+  assert.equal(f.player.getHitpoints(), 50);
+  assert.deepEqual(of(f, "sendSoundEffect", f.tick).map(([, id]) => id), [575]);
+  go(f, 2);
+  assert.equal(f.player.getHitpoints(), 40);
+  assert.equal(says(f, "you feel a shock").length, 1);
+});

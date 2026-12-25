@@ -18293,16 +18293,24 @@
             "schemaVersion": 2,
             "targetMode": "normal",
             "searchHints": [
-              "text:Rag and Bone Man I"
+              "text:Rag and Bone Man I",
+              "varp:714",
+              "npc:1259",
+              "npc:1260"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "aabb1f8b04a264c2348063c71174de25fdc4ad57",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record Rag and Bone Man I paths the local recording did not take: The answer to \"Could you remind me how to polish bones?\", partial hand-ins and Fortunato before and after the quest."
+                "After 18 November 2026: hand in only some of the bones, and ask \"Could you remind me how to polish bones?\" at the start of the second quest.",
+                "Talk to Fortunato before the quest and after it.",
+                "Polish on a range, and with a full pack.",
+                "Read the Wish-list during the first quest, and the journal once it is finished.",
+                "Log out, die and teleport during the talks and while polishing.",
+                "Kill something for a bone of the second quest and leave the bone lying until it goes."
               ]
             },
             "aspects": [
@@ -18310,7 +18318,7 @@
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
                 "state": "rsprox-partial",
-                "provenance": "seeded-from-docs",
+                "provenance": "audited",
                 "targetMode": "normal",
                 "rsprox": [
                   {
@@ -18324,17 +18332,82 @@
                       "Start on Yes and varp 714 through 1, 2, 3 and 4, with the talk varbits (I t292-t1451)."
                     ],
                     "excerptRef": "docs/quests/rag-and-bone-man-i/README.md"
+                  },
+                  {
+                    "id": "rsprox.com:2f5a28894bd54e37a3d1778795f5e321",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 518",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Start on Yes, and varp 714 through 1, 2, 3 and 4 with varbits 2044 (t438) and 2047 (t1230)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/2f5a28894bd54e37a3d1778795f5e321/?from=430&to=1640"
+                  },
+                  {
+                    "id": "rsprox.com:2b82125644cd40f6a8c1c3f1f4a25beb",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-19",
+                    "worldActivity": "normal world 473",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same moves on another account."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/2b82125644cd40f6a8c1c3f1f4a25beb/?from=440&to=1810"
+                  },
+                  {
+                    "id": "rsprox.com:ffc012360e5f4448b061a0bc83a72ef8",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-17",
+                    "worldActivity": "normal world 407",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varbit 2044 as help is offered (t5459), the greeting after a menu was left (t5481-5498), and the start."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/ffc012360e5f4448b061a0bc83a72ef8/?from=5455&to=5730"
+                  },
+                  {
+                    "id": "rsprox.com:9b261fadf99243998a5fdf87eefecd38",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-07",
+                    "worldActivity": "normal world 459",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "varp 714 to 1 on Yes (t11081) and 2 at \"Bye!\" (t11156)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/9b261fadf99243998a5fdf87eefecd38/?from=11070&to=11160"
+                  },
+                  {
+                    "id": "rsprox.com:66fe4088bd8142a8b1b607dc7731aa85",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-11",
+                    "worldActivity": "normal world 422",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same two moves (t9757, t9838)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/66fe4088bd8142a8b1b607dc7731aa85/?from=9750&to=9850"
                   }
                 ],
                 "uncovered": [
-                  "The refusal and the first menus were recorded; a logout partway was not."
-                ]
+                  "A logout partway: no public recording found.",
+                  "varp 716 also gains bit 2 as the bones are handed in (2f5a2889 t1593, 2b821256 t1749, 856ff56a t1241, 6d7bb68c t19049); the cache names no varbit there and it is not sent."
+                ],
+                "audit": {
+                  "ref": "docs/quests/rag-and-bone-man-i/README.md",
+                  "date": "2026-12-25"
+                }
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
                 "state": "rsprox-partial",
-                "provenance": "seeded-from-docs",
+                "provenance": "audited",
                 "targetMode": "normal",
                 "rsprox": [
                   {
@@ -18348,17 +18421,119 @@
                       "The opening talk, refusal, start, hints, unclean bones, completion and Fortunato (I t219-t1483)."
                     ],
                     "excerptRef": "docs/quests/rag-and-bone-man-i/README.md"
+                  },
+                  {
+                    "id": "rsprox.com:2f5a28894bd54e37a3d1778795f5e321",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 518",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The opening talk, the start, Fortunato asked, the hand-in, the end and the second quest's offer after the scroll, each with its line and head; the Sack's head animation -1 (t1624); Fortunato's shop on the tick his first quest talk ends (t1234)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/2f5a28894bd54e37a3d1778795f5e321/?from=400&to=1640"
+                  },
+                  {
+                    "id": "rsprox.com:2b82125644cd40f6a8c1c3f1f4a25beb",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-19",
+                    "worldActivity": "normal world 473",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same talks on another account; the Sack's head animation -1 (t435-536, t1787); the shop at t1386."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/2b82125644cd40f6a8c1c3f1f4a25beb/?from=440&to=1810"
+                  },
+                  {
+                    "id": "rsprox.com:856ff56a65f94e8398560e9fd974f94e",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-17",
+                    "worldActivity": "normal world 408",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The hand-in, the end, and the offer once the rating box is closed (t1281); Fortunato's shop on the tick his first quest talk ends (t347)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/856ff56a65f94e8398560e9fd974f94e/?from=340&to=1290"
+                  },
+                  {
+                    "id": "rsprox.com:6d7bb68cf2d04622b12402561fe85261",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-23",
+                    "worldActivity": "normal world 422",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The hand-in and the end."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/6d7bb68cf2d04622b12402561fe85261/?from=19030&to=19099"
+                  },
+                  {
+                    "id": "rsprox.com:ffc012360e5f4448b061a0bc83a72ef8",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-17",
+                    "worldActivity": "normal world 407",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The Sack's head animation -1 (t5465, t5472, t5504)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/ffc012360e5f4448b061a0bc83a72ef8/?from=5455&to=5510"
+                  },
+                  {
+                    "id": "rsprox.com:9b261fadf99243998a5fdf87eefecd38",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-07",
+                    "worldActivity": "normal world 459",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The Sack's head animation -1 (t11072-11115), and Fortunato's shop on the tick his first quest talk ends (t11973)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/9b261fadf99243998a5fdf87eefecd38/?from=11070&to=11980"
+                  },
+                  {
+                    "id": "rsprox.com:66fe4088bd8142a8b1b607dc7731aa85",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-11",
+                    "worldActivity": "normal world 422",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Fortunato's shop on the tick his first quest talk ends (t10659)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/66fe4088bd8142a8b1b607dc7731aa85/?from=10650&to=10665"
+                  },
+                  {
+                    "id": "rsprox.com:0dfe66b78941464883442034d6667bb0",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-22",
+                    "worldActivity": "normal world 352",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Fortunato's refill talk during the quest, and his shop on the tick \"Yes please.\" is continued (t7779)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/0dfe66b78941464883442034d6667bb0/?from=7764&to=7792"
                   }
                 ],
                 "uncovered": [
-                  "The answer to \"Could you remind me how to polish bones?\", partial hand-ins and Fortunato before and after the quest."
-                ]
+                  "The answer to \"Could you remind me how to polish bones?\", quest I's lines after handing in some of the bones, and Fortunato before and after the quest (the Wiki's transcript): no public recording found.",
+                  "A line continued after the player was moved away or on a forced move, or a box, window or prompt of something else over the talk: no public recording found; that the talk ends is ours."
+                ],
+                "audit": {
+                  "ref": "docs/quests/rag-and-bone-man-i/README.md",
+                  "date": "2026-12-25"
+                },
+                "notes": "The talks of both quests, Fortunato's before and after the first, and Bone Voyage's with the Odd Old Man have a chatbox owner of their own and end for a player who is moved away, dies, is teleporting or is on a forced move; their open line, box or menu, and the second quest's offer after the scroll, then do nothing. Another feature's box or menu over one ends it and closes or answers on its own continue; the bank or another main modal, a creation menu or other chatbox modal, or an amount or name prompt ends it and stays open (ours)."
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
                 "state": "rsprox-partial",
-                "provenance": "seeded-from-docs",
+                "provenance": "audited",
                 "targetMode": "normal",
                 "rsprox": [
                   {
@@ -18372,17 +18547,96 @@
                       "Pouring, adding and polishing with their messages, sounds and ticks (I t885-t1340; II t5279-t5476)."
                     ],
                     "excerptRef": "docs/quests/rag-and-bone-man-i/README.md"
+                  },
+                  {
+                    "id": "rsprox.com:2f5a28894bd54e37a3d1778795f5e321",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 518",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "All eight bones dropped, each its killer's alone with no public time, for 200 ticks (t608-966); pouring and adding; polishing at once by a player already at the fire (t1543), then every four ticks."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/2f5a28894bd54e37a3d1778795f5e321/?from=600&to=1575"
+                  },
+                  {
+                    "id": "rsprox.com:2b82125644cd40f6a8c1c3f1f4a25beb",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-19",
+                    "worldActivity": "normal world 473",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same for all eight (t646-1117), the goblin's three times; polishing at once (t1693)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/2b82125644cd40f6a8c1c3f1f4a25beb/?from=640&to=1725"
+                  },
+                  {
+                    "id": "rsprox.com:856ff56a65f94e8398560e9fd974f94e",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-17",
+                    "worldActivity": "normal world 408",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Polishing two ticks after the last step up to the fire (t1171-1173)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/856ff56a65f94e8398560e9fd974f94e/?from=1165&to=1206"
+                  },
+                  {
+                    "id": "rsprox.com:6d7bb68cf2d04622b12402561fe85261",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-23",
+                    "worldActivity": "normal world 422",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same (t18948-18950)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/6d7bb68cf2d04622b12402561fe85261/?from=18945&to=18985"
+                  },
+                  {
+                    "id": "rsprox.com:9b261fadf99243998a5fdf87eefecd38",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-07",
+                    "worldActivity": "normal world 459",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The giant rat's bone (t11264)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/9b261fadf99243998a5fdf87eefecd38/?from=11250&to=11269"
+                  },
+                  {
+                    "id": "rsprox.com:66fe4088bd8142a8b1b607dc7731aa85",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-11",
+                    "worldActivity": "normal world 422",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The giant rat's bone (t9948)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/66fe4088bd8142a8b1b607dc7731aa85/?from=9940&to=9949"
                   }
                 ],
                 "uncovered": [
-                  "Polishing on a range, a full inventory while polishing, and a potted bone's Empty option (not implemented)."
-                ]
+                  "Polishing on a range, a full inventory while polishing: no public recording found. A potted bone's Empty option is not implemented.",
+                  "Pouring, adding bones or polishing cut short by a walk, another action, a teleport, a forced move or an opening window: every recording stands still to the end; that each ends the batch is ours.",
+                  "How long the second quest's bones lie was not read; they keep the server's ordinary drop (300 ticks)."
+                ],
+                "audit": {
+                  "ref": "docs/quests/rag-and-bone-man-i/README.md",
+                  "date": "2026-12-25"
+                },
+                "notes": "The first quest's bones lie 200 ticks with no public time. Polishing starts two ticks after the last step up to the fire, or at once for a player already there; that a range waits the same is inferred. Walking off, another action, a teleport, a forced move, or a window, box or prompt that opens ends pouring, adding bones, the wait and the polishing; the pour menu pours nothing after a teleport or a move, or once anything has come over it or in its place (ours)."
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
                 "state": "rsprox-partial",
-                "provenance": "seeded-from-docs",
+                "provenance": "audited",
                 "targetMode": "normal",
                 "rsprox": [
                   {
@@ -18396,11 +18650,63 @@
                       "The journal in progress, the scroll, the rewards and the hand-over to the second quest (I t1236-t1455)."
                     ],
                     "excerptRef": "docs/quests/rag-and-bone-man-i/README.md"
+                  },
+                  {
+                    "id": "rsprox.com:2f5a28894bd54e37a3d1778795f5e321",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 518",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The end: varp 714 to 4 with the scroll, jingle, 1 Quest Point and the Cooking and Prayer XP."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/2f5a28894bd54e37a3d1778795f5e321/?from=1590&to=1640"
+                  },
+                  {
+                    "id": "rsprox.com:2b82125644cd40f6a8c1c3f1f4a25beb",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-19",
+                    "worldActivity": "normal world 473",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same on another account, and the journal in progress, all 18 lines (t578)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/2b82125644cd40f6a8c1c3f1f4a25beb/?from=570&to=1810"
+                  },
+                  {
+                    "id": "rsprox.com:856ff56a65f94e8398560e9fd974f94e",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-17",
+                    "worldActivity": "normal world 408",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same, with the scroll closed by its rating box (t1281)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/856ff56a65f94e8398560e9fd974f94e/?from=1241&to=1290"
+                  },
+                  {
+                    "id": "rsprox.com:6d7bb68cf2d04622b12402561fe85261",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-23",
+                    "worldActivity": "normal world 422",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/6d7bb68cf2d04622b12402561fe85261/?from=19049&to=19099"
                   }
                 ],
                 "uncovered": [
-                  "The finished journal and the first quest's Wish-list layout."
-                ]
+                  "The finished journal and the first quest's Wish-list layout: no public recording found."
+                ],
+                "audit": {
+                  "ref": "docs/quests/rag-and-bone-man-i/README.md",
+                  "date": "2026-12-25"
+                }
               }
             ]
           }

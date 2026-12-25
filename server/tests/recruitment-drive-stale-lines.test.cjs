@@ -151,18 +151,156 @@ for (const [name, { room, open, pick }] of Object.entries(PROMPTS)) {
   });
 }
 
-test("Ms. Hynn's amount prompt takes no answer once the player is moved", async (t) => {
+// ---- what waits for an answer without a chatbox: Ms. Hynn's amount prompt and Sir Ren's lock -------
+
+const slide = (f) => new h.core.ForceMovement(f.player.getLocation().clone(), new h.core.Location(0, 0, 0), 0, 30, 0, -1);
+/** Forced moves that are over again when the answer comes. */
+const SLIDES = {
+  "a forced move that has landed": (f) => {
+    h.core.TaskManager.submit(new h.core.ForceMovementTask(f.player, 1, slide(f)));
+    h.ticks(f, 2);
+  },
+  "a forced move that has ended in place": (f) => {
+    f.player.setForceMovement(slide(f));
+    h.core.TaskManager.submit(new h.core.CountdownTask({}, 1, () => f.player.setForceMovement(null)));
+    h.ticks(f, 2);
+  },
+  "a forced move over on the same tick": (f) => {
+    f.player.setForceMovement(slide(f));
+    f.player.setForceMovement(null);
+  },
+};
+/** Boxes and windows that have come and gone when the answer comes, or that have none of their own to take it. */
+const GONE_AGAIN = {
+  "a box closed again": (f) => {
+    const owner = {}, sender = f.player.getPacketSender();
+    sender.withChatboxOwner(owner, () => h.core.StatementDialogue.send(f.player, "An unrelated line."));
+    sender.closeChatboxFor(owner);
+  },
+  "another window": (f) => { f.player.getPacketSender().sendInterface(12); },
+};
+const INTERRUPTIONS = { ...AWAY, ...CLICKS, ...SLIDES, ...GONE_AGAIN, "a logout": (f) => { logout(f); f.player.setRegistered(false); } };
+// They close a chatbox, but leave a prompt and a window up.
+for (const click of ["the run orb", "an emote", "a side tab"]) delete INTERRUPTIONS[click];
+
+const amount = (f, value) => send(f, { type: "dialogue_amount", amount: value });
+
+/** With Ms. Hynn's husband and daughter riddle waiting for its number: 10. */
+async function atPrompt(t) {
   const random = Math.random;
-  Math.random = () => 0.21; // the husband and daughter: 10
+  Math.random = () => 0.21;
   t.after(() => { Math.random = random; });
-  const f = actor(t);
-  course().travel(f.player, orderFrom(ROOM.hynn));
-  h.ticks(f, 13);
-  await finishChat(f);
-  f.player.moveTo(new h.core.Location(2452, 4938, 0));
-  await f.connection.dispatch([{ type: "dialogue_amount", amount: 10 }]);
-  h.ticks(f, 3);
-  assert.equal(varbit(f, 665), 0, "not passed");
+  const f = await inRoom(t, orderFrom(ROOM.hynn));
+  if (!f.player.getEnteredAmountAction()) { // The fixture closes the prompt with the chat.
+    await h.talk(f, h.spawn(f, 4686, [at(f)[0], at(f)[1] + 1, 0]));
+    await finishChat(f);
+  }
+  assert.ok(f.player.getEnteredAmountAction(), "the prompt");
+  return f;
+}
+
+/** With Sir Ren's lock open and one letter off its word. */
+async function atLock(t) {
+  const f = await inRoom(t, orderFrom(ROOM.ren));
+  await send(f, { type: "object_option", id: 7323, x: 2446, y: 4956, clickType: 1 });
+  for (let i = 0; i < 14 && f.player.getInterfaceId() !== 285; i++) h.tick(f);
+  assert.equal(f.player.getInterfaceId(), 285, "the lock");
+  return f;
+}
+const press = (f, child) => send(f, { type: "widget_action", widgetId: (285 << 16) | child, groupId: 285, childId: child, buttonNum: 1, slot: -1, itemId: -1 });
+const ren = () => require("../plugins/quests/quests/RecruitmentDrive.Quest").instance.rooms.ren;
+const word = (f) => [...ren().WORDS[ren().state(f.player).word]].map((letter) => letter.charCodeAt(0) - 65);
+
+/** What waits, its right and its wrong answer, and the varbit that a right one sets. */
+const WAITING = {
+  "Ms. Hynn's amount prompt": { ready: atPrompt, passed: 665, answers: { right: (f) => amount(f, 10), wrong: (f) => amount(f, 3) } },
+  "Sir Ren's lock": { ready: atLock, passed: 663, refused: "a teleport spell", answers: { // no spell is cast with a window open
+    right: async (f) => {
+      const letters = ren().state(f.player)?.letters;
+      if (letters) letters.splice(0, 4, ...word(f));
+      await press(f, 56);
+    },
+    wrong: (f) => press(f, 56),
+    "a dial": (f) => press(f, 47),
+  } },
+};
+const standing = (f, passed) => [course().run(f.player)?.phase, course().passedCount(f.player), varbit(f, passed)];
+
+for (const [name, { ready, passed, refused, answers }] of Object.entries(WAITING)) {
+  test(`${name} takes its answer when nothing has come between`, async () => {
+    for (const [answer, after] of [["right", ["room", 1, 1]], ["wrong", ["failing", 0, 0]]]) await each(async (t) => {
+      const f = await ready(t);
+      h.ticks(f, 5);
+      await answers[answer](f);
+      assert.deepEqual(standing(f, passed), after, answer);
+    });
+  });
+
+  test(`${name}: another box over it ends it, stays as it is under a stale answer and takes its own continue`, async () => {
+    for (const [other, open] of Object.entries(BOXES)) for (const wait of [0, 1, 3]) for (const [answer, give] of Object.entries(answers)) await each(async (t) => {
+      const f = await ready(t), what = `${other}, ${answer} ${wait} ticks later`, from = f.messages.length;
+      open(f);
+      const own = box(f), dialogue = f.player.getDialogueManager().getCurrent();
+      h.ticks(f, wait);
+      await give(f);
+      assert.deepEqual(standing(f, passed), ["room", 0, 0], what);
+      assert.deepEqual(box(f), own, what);
+      assert.equal(f.player.getDialogueManager().getCurrent(), dialogue, what);
+      h.tick(f);
+      assert.deepEqual(box(f), own, what);
+      assert.notEqual(f.player.getInterfaceId(), 285, `${what}: the lock is still up`);
+      await answerBox(f, other, what);
+      await give(f);
+      h.ticks(f, 5);
+      assert.deepEqual(standing(f, passed), ["room", 0, 0], `${what}: once the box is gone`);
+      assert.ok(!f.messages.slice(from).some(({ text }) => /failed to solve/.test(text)), what);
+    });
+  });
+
+  test(`${name}: nothing it is left by, over again or not, lets a stale answer through`, async () => {
+    for (const [exit, leave] of Object.entries(INTERRUPTIONS)) for (const wait of exit === refused ? [] : [0, 2]) for (const [answer, give] of Object.entries(answers)) await each(async (t) => {
+      const f = await ready(t), what = `${exit}, ${answer} ${wait} ticks later`, from = f.messages.length;
+      await leave(f);
+      if (exit !== "a logout") h.ticks(f, wait);
+      const state = standing(f, passed), own = box(f);
+      if (exit in SLIDES || exit in GONE_AGAIN || exit in CLICKS) assert.deepEqual(state, ["room", 0, 0], what);
+      await give(f);
+      assert.deepEqual([standing(f, passed), box(f)], [state, own], what);
+      if (exit !== "a logout") h.ticks(f, 1);
+      assert.equal(varbit(f, passed), 0, what);
+      assert.notEqual(course().run(f.player)?.phase, "failing", what);
+      assert.ok(!f.messages.slice(from).some(({ text }) => /failed to solve/.test(text)), what);
+      if (exit === "another window") assert.equal(f.player.getInterfaceId(), 12, `${what}: the other window`);
+      else if (exit in SLIDES) assert.notEqual(f.player.getInterfaceId(), 285, `${what}: the lock is still up`);
+    });
+  });
+
+  test(`${name}: another prompt in its place gets the answer`, async () => {
+    for (const wait of [0, 2]) await each(async (t) => {
+      const f = await ready(t), got = [];
+      f.player.setEnteredAmountAction({ execute: (value) => got.push(value) });
+      f.player.getPacketSender().sendEnterAmountPrompt("How many?");
+      h.ticks(f, wait);
+      await answers.right(f);
+      if (name === "Sir Ren's lock") await amount(f, 10);
+      assert.deepEqual([got, standing(f, passed)], [[10], ["room", 0, 0]], `${wait}`);
+    });
+  });
+}
+
+test("a search that a forced move breaks off finds nothing, also when the move is over before it would", async () => {
+  for (const [exit, leave] of Object.entries(SLIDES)) await each(async (t) => {
+    const f = await inRoom(t, orderFrom(ROOM.cheevers));
+    f.player.getInventory().resetItems();
+    const crate = [...h.core.MapObjects.mapObjects.values()].flat().find((object) => object.getId() === 7348 && object.getLocation().getX() >= 2466 && object.getLocation().getX() <= 2480);
+    await send(f, { type: "object_option", id: 7348, x: crate.getLocation().getX(), y: crate.getLocation().getY(), clickType: 1 });
+    for (let i = 0; i < 14 && !/^You search/.test(f.messages.at(-1)?.text); i++) h.tick(f);
+    const what = `${exit}: ${JSON.stringify(f.messages.at(-1))}`;
+    assert.match(f.messages.at(-1).text, /^You search/, what);
+    await leave(f);
+    h.ticks(f, 5);
+    assert.ok(f.player.getInventory().isEmpty(), what);
+  });
 });
 
 test("a death in any room ends the run there with the room's items", async () => {

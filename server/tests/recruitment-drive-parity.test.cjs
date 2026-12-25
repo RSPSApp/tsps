@@ -188,14 +188,20 @@ test("the cargo is worn a tick after its sound (832a t5420-5421)", async (t) => 
   assert.equal(worn(f, 5609), true, "worn");
 });
 
+/** Opens Sir Ren's lock at the door. */
+async function openLock(f) {
+  await send(f, { type: "object_option", id: 7323, x: 2446, y: 4956, clickType: 1 });
+  for (let i = 0; i < 14 && f.player.getInterfaceId() !== 285; i++) h.tick(f);
+  assert.equal(f.player.getInterfaceId(), 285, "the lock");
+}
+
 test("Sir Ren's lock does not answer a player who is dying or teleporting, however the click comes (ours)", async () => {
   // The server drops most of their clicks before the quest hears them: these go straight to it.
   const press = (f, child) => h.PM.emitInterfaceActionClick({ player: f.player, buttonId: (285 << 16) | child, action: 1, groupId: 285, childId: child, handled: false });
   const LEAVING = { nothing: () => {}, "a death": (f) => f.player.setHitpoints(0), "a teleport": (f) => { f.player.isTeleportingReturn = () => true; } };
   for (const [name, leave] of Object.entries(LEAVING)) await each(async (t) => {
     const f = await inRoom(t, orderFrom(ROOM.ren)), room = Drive.instance.rooms.ren.state(f.player);
-    room.letters = [0, 0, 0, 0];
-    f.player.getPacketSender().sendInterface(285);
+    await openLock(f);
     leave(f);
     for (const child of [47, 52, 56]) press(f, child);
     const answered = name === "nothing";
@@ -251,13 +257,16 @@ test("Sir Ren's lock answers only while it is open, and leaves any other window 
   }
   assert.ok(!f.messages.some(({ text }) => /failed to solve/.test(text)));
   sender.sendInterfaceRemoval();
-  sender.sendInterface(285);
-  // Open, but its player is being moved.
+  await openLock(f);
+  // Open, but its player is being moved: it is over, also once the move is.
   f.player.setForceMovement(new h.core.ForceMovement(f.player.getLocation().clone(), new h.core.Location(1, 0, 0), 0, 30, 0, -1));
   for (const child of [47, 48, 49, 50, 51, 52, 53, 54, 56]) await press(child);
   f.player.setForceMovement(null);
+  for (const child of [47, 56]) await press(child);
   assert.deepEqual(room.letters, [0, 0, 0, 0]);
-  assert.deepEqual([f.player.getInterfaceId(), course().run(f.player).phase], [285, "room"]);
+  assert.deepEqual([f.player.getInterfaceId(), course().run(f.player).phase], [-1, "room"]);
+  h.tick(f);
+  await openLock(f);
   await press(47);
   assert.deepEqual(room.letters, [25, 0, 0, 0]);
   await press(56);

@@ -123,7 +123,8 @@ Ticks are the capture's.
   Ren's and Miss Cheevers' doors do the same.
 - **open** Ours: Sir Leye's weapons are owner-only ground items (live: public spawns).
 - **fixed** A death, a teleport or a move ends every talk, prompt and timed scene of the quest where it stands, and another
-  box opened over one stays up and takes its own continue. Ours: a move out of the grounds takes the room's items and gives the screen back.
+  box opened over one stays up and takes its own continue. Ms. Hynn's amount prompt and Sir Ren's lock end in the same way, also
+  after a forced move that is over again when the answer comes. Ours: a move out of the grounds takes the room's items and gives the screen back.
 - **open** Ours: with a full pack in Miss Cheevers' room nothing is taken and "You don't have enough inventory space." shows
   (no public recording).
 - **open** Ours: dying in Sir Leye's room ends the run with no message.

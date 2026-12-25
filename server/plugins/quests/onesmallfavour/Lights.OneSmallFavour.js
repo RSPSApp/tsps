@@ -10,7 +10,7 @@
  * his next line; it resets when the player's "I know one Ogre..." line is continued (t4973-4990).
  */
 module.exports = function attachLights(api, osf) {
-  const { STAGE, BIT, LIGHTS, ITEM, state, has, add, take } = osf;
+  const { STAGE, BIT, LIGHTS, ITEM, state, has, add, take, scenes } = osf;
 
   const SEMI_PRECIOUS = ["opal", "jade", "red topaz"];
   const COUNT_MESSAGES = [
@@ -102,13 +102,19 @@ module.exports = function attachLights(api, osf) {
     player.performAnimation(new api.core.Animation(PLACE_ANIMATION));
     const count = fixedCount(player);
     osf.boxes(player, [
-      { text: `You place the ${light.gem} in the landing light. It seems to look right.`, items: [itemId] },
+      { text: `You place the ${light.gem} in the landing light. It seems to look right.`, items: [itemId], then: () => settleLights(player) },
       { text: COUNT_MESSAGES[count - 1] },
     ]);
-    // t4963 sets 125 as the eighth light's box is continued; here it is set with the placement, so walking away
-    // from the box cannot leave every light fixed at 120.
-    if (count === LIGHTS.length) state.advance(player, STAGE.LIGHTS, STAGE.LIGHTS_FIXED);
+    if (count === LIGHTS.length) osf.whenChatCloses(player, () => settleLights(player));
     return true;
+  }
+
+  /**
+   * 125 comes as the eighth light's box is continued (t4963; 7f3bb30e t2941). Ours: a box left any other way, a logout and a login at 120 with
+   * every light fixed settle it too, for no light is left to fix then.
+   */
+  function settleLights(player) {
+    if (fixedCount(player) === LIGHTS.length) state.advance(player, STAGE.LIGHTS, STAGE.LIGHTS_FIXED);
   }
 
   function camera(player, { look, move }) {
@@ -126,13 +132,10 @@ module.exports = function attachLights(api, osf) {
     event.after = () => {
       after?.();
       state.setBit(player, BIT.ALL_LIGHTS);
-      // Busy while the camera sweeps (live's busy=1); the next line frees the player.
-      player.getMovementQueue().reset().setBlockMovement(true);
-      for (const [ticks, shot] of SWITCH_CAMERA) osf.later(player, ticks, () => camera(player, shot));
-      osf.later(player, SWITCH_PAUSE_TICKS, () => {
-        player.getMovementQueue().setBlockMovement(false);
-        osf.whenChatCloses(player, () => player.getPacketSender().sendCameraReset());
-      });
+      // Busy while the camera sweeps (live's busy=1), until his talk is over.
+      const scene = scenes.start(player, () => player.getPacketSender().sendCameraReset());
+      scenes.speak(player, scene);
+      for (const [ticks, shot] of SWITCH_CAMERA) scenes.later(player, scene, ticks, () => camera(player, shot));
     };
   }
 
@@ -142,7 +145,7 @@ module.exports = function attachLights(api, osf) {
     const after = event.after;
     event.after = () => {
       after?.();
-      event.player.getPacketSender().sendCameraReset();
+      scenes.stop(event.player, false);
     };
   }
 
@@ -157,4 +160,6 @@ module.exports = function attachLights(api, osf) {
   osf.chain("onLine", onLine);
   osf.chain("onAction", onAction);
   osf.chain("onItemOnObject", placeGem);
+  osf.chain("onLogout", settleLights);
+  osf.chain("onLogin", settleLights);
 };

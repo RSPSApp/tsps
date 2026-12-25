@@ -506,6 +506,44 @@ test("Phantuwti writes as the report's box shows and again as he hands it over (
   f.leave();
 });
 
+// ------------------------------------------------------------------ the lights
+
+const LIGHTS_BUT_ONE = (0xff << 1) | (0x7f << 9);
+const place = (f) => f.connection.dispatch([{ type: "item_on_object", itemId: SAPPHIRE, slot: slotOf(f, SAPPHIRE), widgetId: 149 << 16, objectId: SAPPHIRE_LIGHT, x: LIGHT[0], y: LIGHT[1] }]);
+const lastLight = async (t) => {
+  const f = player(t, { stage: 120, at: AT_LIGHT, items: [SAPPHIRE], attributes: { [MULTI]: LIGHTS_BUT_ONE } });
+  await place(f);
+  for (let i = 0; i < 5 && !h.shown(f); i++) h.tick(f);
+  assert.match(h.shown(f).text, /^You place the sapphire/);
+  return f;
+};
+
+test("125 comes as the eighth light's box is continued, with the count (7f3bb30e t2933-t2941)", async (t) => {
+  const f = await lastLight(t);
+  assert.equal(h.stage(f), 120);
+  await h.continueLine(f);
+  assert.deepEqual([h.stage(f), h.shown(f).text], [125, "You've fixed all the landing lights!"]);
+});
+
+test("the eighth light's box left by Escape or a logout settles 125 all the same", async (t) => {
+  const f = await lastLight(t);
+  await escape(f);
+  assert.equal(h.stage(f), 125);
+  const g = await lastLight(t);
+  h.PM.emitPlayerLogout({ player: g.player, username: g.player.getUsername() });
+  assert.equal(h.stage(g), 125);
+});
+
+test("another's lone box over a light's box, continued in the same tick, brings no count", async (t) => {
+  const f = await lastLight(t);
+  h.core.ItemStatementDialogue.send(f.player, I.LAMP, "Something else altogether.");
+  await h.continueLine(f);
+  assert.deepEqual([h.stage(f), h.shown(f)], [120, null], "not by that continue");
+  assert.equal(f.player.getPacketSender().getChatboxGroupId(), -1, "the click was the lone box's own, and closes it");
+  await escape(f);
+  assert.equal(h.stage(f), 125, "settled with the chat gone, as for a box left by Escape");
+});
+
 // ------------------------------------------------------------------ the vane
 
 /** Varp 417 as live has it from the lights on, and at the vane's end: every light, the camera, the vane mended and fixed. */

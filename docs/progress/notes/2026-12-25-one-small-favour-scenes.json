@@ -1,0 +1,8 @@
+{
+  "item": "Quests/One Small Favour",
+  "note": "2026-12-25, branch fix/one-small-favour-rsprox-parity: the sculpture's camera starts a tick after 2608,9834 (fc1f7ab9 t2779); the cast comes three ticks after the last step (c5626bac t25-t28), and the second one hits the wall (map animation 160, delay 96, height 144: c5626bac t196, 7f3bb30e t3980); Petra wanders and stays when her talk is left, to be talked to again (7f3bb30e t3984-t4022); 125 comes with the eighth light's own box (7f3bb30e t2941); clicks in a scene do nothing, and a teleport, a death, a logout, another chat or a window opened over it ends it with nothing left behind (ours). Verified by server/tests/one-small-favour-scenes.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/onesmallfavour/Scenes.OneSmallFavour.js",
+    "server/tests/one-small-favour-scenes.test.cjs"
+  ]
+}

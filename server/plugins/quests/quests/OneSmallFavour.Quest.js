@@ -21,11 +21,9 @@ module.exports = function registerOneSmallFavourQuest(api) {
   const State = require("../onesmallfavour/State.OneSmallFavour");
   const { buildJournal } = require("../onesmallfavour/Journal.OneSmallFavour");
   const createIds = require("../onesmallfavour/Ids.OneSmallFavour");
-  const { DialogueChainBuilder, ActionDialogue, StatementDialogue, ItemStatementDialogue, DoubleItemStatementDialogue,
-    PlayerDialogue } = api.core;
+  const { DialogueChainBuilder, ActionDialogue, StatementDialogue, ItemStatementDialogue, DoubleItemStatementDialogue } = api.core;
 
   const PAGE = "One Small Favour";
-  const CHATSHOCK = 571; // chatshock1 (t5451)
   const { NPC, ITEM, LOC } = createIds(api.core);
   const Scenes = createQuestScenes(api);
   let quest;
@@ -94,14 +92,6 @@ module.exports = function registerOneSmallFavourQuest(api) {
       entry.then?.();
       showBox(hold, list, index + 1);
     } })), owner);
-  }
-
-  /** A player line the player cannot continue (the first cast's shocked lines, t5451-5452), said overhead as well. */
-  function held(player, text) {
-    player.forceChat(text);
-    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ActionDialogue(0, {
-      execute: () => new PlayerDialogue(0, text, CHATSHOCK).sendHeld(player),
-    }, true)));
   }
 
   /**
@@ -177,7 +167,7 @@ module.exports = function registerOneSmallFavourQuest(api) {
 
   const osf = {
     NAME: PAGE, PAGE, STAGE: State.STAGE, BIT: State.BIT, LIGHTS: State.LIGHTS, NPC, ITEM, LOC,
-    state, has, owns, ownedCount, add, take, amount, lampsOwned, boxes, held, chain, optionNamed, isReferenceBranch, whenChatCloses,
+    state, has, owns, ownedCount, add, take, amount, lampsOwned, boxes, chain, optionNamed, isReferenceBranch, whenChatCloses,
     later: (player, ticks, fn) => Scenes.later(player, ticks, fn),
     markCurrentSave: (player) => player.setAttribute(State.SAVE_VERSION_ATTRIBUTE, State.SAVE_VERSION),
     get quest() { return quest; },
@@ -189,6 +179,7 @@ module.exports = function registerOneSmallFavourQuest(api) {
    */
   osf.holds = createHolds(api);
   osf.talks = createTalks(api, PAGE, osf.holds);
+  require("../onesmallfavour/Scenes.OneSmallFavour")(api, osf);
   require("../onesmallfavour/Dialogue.OneSmallFavour")(api, osf);
   require("../onesmallfavour/Lights.OneSmallFavour")(api, osf);
   require("../onesmallfavour/Petra.OneSmallFavour")(api, osf);

@@ -2102,7 +2102,7 @@ function pickup(player, npc, { auto = false } = {}) {
 
   if (player.getInventory().isFull()) {
     if (!auto) {
-      player.sendMessage("You don't have enough inventory space to pick up your follower."); // rsprox 1104, 3153
+      player.sendMessage("You don't have enough inventory space to pick up your follower."); // rsprox 3153 tick 278
       return true;
     }
     // A logout cannot leave the follower behind: OSRS banks a pet with no inventory room.

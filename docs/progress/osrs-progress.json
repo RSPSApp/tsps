@@ -28273,61 +28273,303 @@
             "schemaVersion": 2,
             "targetMode": "normal",
             "searchHints": [
-              "text:The Feud"
+              "varbit:334",
+              "npc:3533",
+              "npc:11888",
+              "loc:6276"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "26580dd49092b76fda6f8bebb51940b0fcdb4332",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
-            "wikiConflicts": [],
+            "wikiConflicts": [
+              "Every pocket gives 5 coins on the Wiki; the first one gives 3 in 32902c15 (t30716), 31fc40d3 (t3036) and 92150fad (t1230)."
+            ],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising The Feud core flows, refusal/failure states, and logout/recovery edge cases."
+                "Ask Ali Morrisane for the quest below 30 Thieving.",
+                "Hide behind the cactus and open the safe, and log out, teleport or walk away before each ends.",
+                "Knock out each of the three kinds of villager and wait for the words each wakes with.",
+                "After the urchin's distraction, try the pocket of a villager other than the one under the arrow, and of that one after the arrow has gone.",
+                "Leave during the Tough Guy's and the Bandit Champion's fights, come back and speak to their leaders.",
+                "Take the keys, the jewels and the reward with a full inventory.",
+                "Use the snake charm on a snake without a basket, and with one several times at different Agility levels."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:32902c15687f460da50b2f0ee1fc422e",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-22",
+                    "worldActivity": "normal world 615",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "varbit 334 at every change from 1 (t29893) to 28 (t33468): 1 to 18, then 22 to 28."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/32902c15687f460da50b2f0ee1fc422e/?from=29893&to=33468"
+                  },
+                  {
+                    "id": "rsprox.com:286705da8ec644fab64464fb0646a753",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 421",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same changes from 7 to 28."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/286705da8ec644fab64464fb0646a753/?from=0&to=1752"
+                  },
+                  {
+                    "id": "rsprox.com:fbaa54ea908c4aa683981e972b6369d3",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 490",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same changes from 10 to 28."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/fbaa54ea908c4aa683981e972b6369d3/?from=1734&to=3756"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                  "The refusal below 30 Thieving has no public recording.",
+                  "A login between two stages is covered by tests, not by a public recording.",
+                  "Live also sends busy (varbit 12393) around the talks and acts; ours does not."
                 ]
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:32902c15687f460da50b2f0ee1fc422e",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-22",
+                    "worldActivity": "normal world 615",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Every line and menu from Ali Morrisane's first words to his last, with the chat head of each; the third beer's answer (t30182), \"good will\" after the thug (t30380), the hag given the snake in her first talk (t32476-t32531)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/32902c15687f460da50b2f0ee1fc422e/?from=29816&to=33464"
+                  },
+                  {
+                    "id": "rsprox.com:286705da8ec644fab64464fb0646a753",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 421",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The lines from the Operator's pickpocketing job to the end, with their chat heads; the Operator's answer in two boxes (t388, t391)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/286705da8ec644fab64464fb0646a753/?from=0&to=1748"
+                  },
+                  {
+                    "id": "rsprox.com:fbaa54ea908c4aa683981e972b6369d3",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 490",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The lines from the blackjack to the end, with their chat heads."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/fbaa54ea908c4aa683981e972b6369d3/?from=1734&to=3753"
+                  },
+                  {
+                    "id": "rsprox.com:92150fad96c5444f91a2877889aa4589",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-17",
+                    "worldActivity": "normal world 535",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "\"goodwill\" in the camel idea after the Bandit (t944)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/92150fad96c5444f91a2877889aa4589/?from=944&to=944"
+                  },
+                  {
+                    "id": "rsprox.com:9f684417d73b4711b52816200cbd62cf",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 557",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "\"goodwill\" in the camel idea after the Bandit (t937)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/9f684417d73b4711b52816200cbd62cf/?from=937&to=937"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                  "Menu options no recording picks, a refused job and most repeated talks have no public recording; their words are the transcript's.",
+                  "What ends a talk when its player is moved, teleports or dies has no public recording.",
+                  "The Menaphite Leader's words after Beneath Cursed Sands were not built."
                 ]
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:32902c15687f460da50b2f0ee1fc422e",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-22",
+                    "worldActivity": "normal world 615",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Pockets of 3, 5 and 5 coins (t30716, t30849, t31278), each from over the villager, the arrow's 15 ticks (t30842-t30857), the knock-out, the cactus (t31404), the safe (t31447), the charmer's kit (t32076), three failed charms with the step to the snake (t32120-t32123, t32176-t32178, t32231-t32233), the charm (t32309-t32322), the poison (t32623-t32627) and both fighters (t32757, t33022) with their swings' sounds."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/32902c15687f460da50b2f0ee1fc422e/?from=30716&to=33048"
+                  },
+                  {
+                    "id": "rsprox.com:286705da8ec644fab64464fb0646a753",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 421",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same acts: arrow t39-t54, pocket t43-t45, villager t113-t121, cactus t224, safe t267, kit t690, charm t725-t738, poison t1114-t1118, fighters t1216 and t1420 with their swings' sounds."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/286705da8ec644fab64464fb0646a753/?from=0&to=1500"
+                  },
+                  {
+                    "id": "rsprox.com:fbaa54ea908c4aa683981e972b6369d3",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 490",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The third pocket (t2014), \"My head hurts.\" (t2021), the sauce and the dung (t2643-t2676), the poison (t3037-t3041) and both fighters (t3153, t3367) with their swings' sounds."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/fbaa54ea908c4aa683981e972b6369d3/?from=2021&to=3409"
+                  },
+                  {
+                    "id": "rsprox.com:31fc40d3fe4b4b9091796079efe93855",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-24",
+                    "worldActivity": "normal world 387",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The first pocket: the step onto the villager (t3034) and 3 coins (t3036); the second within the arrow's ticks (t3160-t3169)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/31fc40d3fe4b4b9091796079efe93855/?from=3034&to=3169"
+                  },
+                  {
+                    "id": "rsprox.com:92150fad96c5444f91a2877889aa4589",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-17",
+                    "worldActivity": "normal world 535",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The first pocket: the step onto the villager (t1228) and 3 coins (t1230)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/92150fad96c5444f91a2877889aa4589/?from=1228&to=1230"
+                  },
+                  {
+                    "id": "rsprox.com:6952933b25c347328eddd6818c1dc87c",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-17",
+                    "worldActivity": "normal world 521",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The second pocket within the arrow's ticks: the step onto the villager (t60) and 5 coins (t62)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/6952933b25c347328eddd6818c1dc87c/?from=51&to=62"
+                  },
+                  {
+                    "id": "rsprox.com:9a73aee775e04ed2b06b18d8efcc25be",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-23",
+                    "worldActivity": "normal world 410",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The unconscious villager's pocket (t991), \"Ow, my poor head.\" (t998), a failed charm with a basket (t1786-t1788)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/9a73aee775e04ed2b06b18d8efcc25be/?from=991&to=1788"
+                  }
+                ],
                 "uncovered": [
-                  "Task is marked in-progress in osrs-progress.json; remaining behaviour requires implementation and Wiki/RSProx verification."
+                  "That a villager's waking words go by the villager is inferred from four wakings.",
+                  "Whether another villager can be picked after the distraction, or the one under the arrow once it has gone, and how a fighter who was left comes back, have no public recording.",
+                  "The snake charm without a basket rests solely on 243/930113 (t4143), which main was built from and which can no longer be downloaded; no public recording has it.",
+                  "The camels wander and either may eat in the recordings; ours stand still and one eats.",
+                  "Live leaves the hint arrow's varbit (14192) set when a fighter dies; ours clears the arrow.",
+                  "Acts cut short by a teleport, a move, a death or a logout have no public recording."
                 ]
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:32902c15687f460da50b2f0ee1fc422e",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-22",
+                    "worldActivity": "normal world 615",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Jingle 152 and the scroll with the oak blackjack at zoom 400 and 78,128."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/32902c15687f460da50b2f0ee1fc422e/?from=33468&to=33478"
+                  },
+                  {
+                    "id": "rsprox.com:286705da8ec644fab64464fb0646a753",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 421",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/286705da8ec644fab64464fb0646a753/?from=1752&to=1755"
+                  },
+                  {
+                    "id": "rsprox.com:fbaa54ea908c4aa683981e972b6369d3",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 490",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "500 coins (t3674), the junk for 10 coins (t3750), stage 28 and the scroll (t3756)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/fbaa54ea908c4aa683981e972b6369d3/?from=3674&to=3756"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                  "The journal at the stages no recording opened it has our own words.",
+                  "A full inventory at the reward has no public recording.",
+                  "Live also sends varp 456 at completion; ours does not."
                 ]
               }
             ]

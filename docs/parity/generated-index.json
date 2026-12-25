@@ -1716,7 +1716,7 @@
       }
     },
     "Quests/The Feud": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-25",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/The_Feud",
         "revid": 15376145,
@@ -1724,13 +1724,13 @@
         "latestChangeDate": "2022-04-27"
       },
       "publicArchive": {
-        "query": "text:The Feud",
-        "totalHits": 0,
-        "qualifyingHits": 0,
-        "newestQualifyingId": null,
-        "newestQualifyingDate": null,
-        "newestQualifyingRevision": null,
-        "newestQualifyingWorldActivity": null
+        "query": "varbit:334 OR npc:3533 OR npc:11888 OR loc:6276",
+        "totalHits": 23,
+        "qualifyingHits": 11,
+        "newestQualifyingId": "3174",
+        "newestQualifyingDate": "2025-08-22",
+        "newestQualifyingRevision": 232,
+        "newestQualifyingWorldActivity": "-"
       }
     },
     "Quests/Fight Arena": {

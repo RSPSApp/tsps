@@ -77,6 +77,8 @@ prayer is on no public recording read.
 
 **Every talk, box, menu and question** of the quest ends when a teleport, a death or any other move takes the player out of it: the line or menu still on screen then gives, takes and starts nothing. One who chisels while walking may still answer where they stop. The chisel (or a pickaxe, for the statue's limbs) must still be there as the menu is answered (no public recording).
 
+**Another chat** that takes the place of a scene's own line, or opens during one, ends the scene as a move does, and stays as it is; one that opens on the way to a click's place leaves that click undone. The completion waits until no chat is up. What is said to someone who has since left (Lazim, who moves, or the boneguards) can still be read to its end (no public recording).
+
 **The rubble** holds five stones, the wall's three among them, and can be taken from after the quest too: 8067 goes to 5, the last with "You take the last block from the rubble." (rsprox.net 3021, rev 231, 3330-3406). The cache's sixth form has no option. A stone comes the tick after the click, to one who is still there; the finished wall takes no more.
 
 **What is lost** comes back only when it is nowhere: not in the pack or the bank, not on the ground as the player's own, not in their gravestone or at Death's Office. So for the statue's limbs and head, the sandstone blocks and what is carved from them, and the Camulet (no public recording). Asked for a Camulet on the ground or in a grave, Lazim answers as for one in the bank.

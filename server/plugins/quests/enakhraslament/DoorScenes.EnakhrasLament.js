@@ -12,13 +12,14 @@
  * last). The words are the transcript's; the heads' animations are the recording's. The player is drawn as the invisible
  * NPC while the scene is up.
  *
- * Any other way out (a logout, a death, a move) leaves the limb or head with the player, and fitting it plays the scene
+ * Any other way out (a logout, a death, a move, another chat) leaves the limb or head with the player, and fitting it plays the scene
  * again; the last scene plays again from Akthanakos's talk. One who dies in a scene is back on that tile at once, where
  * the death goes on as any other.
  * Ours: hidelocops has no sender here.
  */
 const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
 const { died } = require("../../world/Landing.js");
+const { createSceneChat } = require("./SceneChat.EnakhrasLament");
 
 const PAGE = "Enakhra's Lament";
 const EXIT_ATTRIBUTE = "enakhras-lament:scene-exit";
@@ -238,26 +239,19 @@ function createDoorScenes(api, { released = () => {} } = {}) {
     player.getPacketSender().sendJingle(jingle);
   }
 
-  function closeChat(player) {
-    const sender = player.getPacketSender();
-    const open = sender.getChatboxGroupId?.() ?? -1;
-    if (open >= 0) sender.closeInterface(open);
-    player.getDialogueManager().reset();
-  }
-
   /** A line without "Click here to continue". */
   function line(player, state, index, head, animation) {
     const { speaker, text } = state.lines[index];
     const component = (child) => (HEAD_GROUP << 16) | child;
-    const show = () => {
+    const show = () => state.chat.present(() => {
       const sender = player.getPacketSender();
       NpcDialogue.sendDialogueChatLine(player, speaker, text);
       sender.sendChatboxInterface(HEAD_GROUP).sendString(text, component(6)).sendString("", component(5))
         .sendInterfaceFlagsRange(component(5), -1, -1, 0);
       sender.sendNpcHeadOnInterface(head, component(2)).sendString(speaker, component(4));
       sender.sendInterfaceAnimation(component(2), animation);
-    };
-    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ActionDialogue(0, { execute: show }, true)));
+    });
+    state.chat.start(new DialogueChainBuilder().add(new ActionDialogue(0, { execute: show }, true)));
   }
 
   function apply(player, state, [, kind, ...args]) {
@@ -349,18 +343,19 @@ function createDoorScenes(api, { released = () => {} } = {}) {
     if (rumble) player.getPacketSender().sendSoundEffect(RUMBLE_SOUND, rumble, 0, 255);
     player.setNpcTransformationId(INVISIBLE_NPC);
     const byTick = Map.groupBy(events, ([tick]) => tick);
-    for (const [tick, due] of byTick) {
-      Scenes.later(state.scene, tick - OPEN_TICK, () => {
-        if (died(player)) return stop(player);
-        for (const event of due) if (playing.get(player) === state) apply(player, state, event);
-      });
-    }
+    const step = (tick) => Scenes.later(state.scene, 1, () => {
+      if (playing.get(player) !== state) return;
+      if (died(player) || state.chat.replaced()) return stop(player);
+      for (const event of byTick.get(tick) ?? []) if (playing.get(player) === state) apply(player, state, event);
+      if (playing.get(player) === state) step(tick + 1);
+    });
+    step(OPEN_TICK + 1);
   }
 
   function release(player, state) {
     player.setNpcTransformationId(VISIBLE);
     Scenes.cancel(player);
-    closeChat(player);
+    state.chat.close();
     Scenes.controls(player, false);
     if (died(player)) {
       // The death holds them until the respawn, and lets go itself.
@@ -372,7 +367,7 @@ function createDoorScenes(api, { released = () => {} } = {}) {
     released(player, state.seen === true);
   }
 
-  /** The player has died in it: nothing more of it plays. */
+  /** The player has died in it, or has another chat up: nothing more of it plays. */
   function stop(player) {
     const state = playing.get(player);
     if (!state) return;
@@ -396,9 +391,9 @@ function createDoorScenes(api, { released = () => {} } = {}) {
     if (playing.has(player) || died(player)) return false;
     const from = player.getLocation();
     const spec = SCENES[kind];
-    const state = { kind, spec, finished, scene: null, cast: {}, lines: linesOf(spec.variant), exit: [from.getX(), from.getY(), from.getZ()] };
+    const state = { kind, spec, finished, scene: null, cast: {}, chat: createSceneChat(player), lines: linesOf(spec.variant), exit: [from.getX(), from.getY(), from.getZ()] };
     playing.set(player, state);
-    closeChat(player);
+    player.getPacketSender().sendInterfaceRemoval(); // the talk that led to it
     Scenes.controls(player, true, true);
     sceneVars(player, true);
     Scenes.fade(player, true);
@@ -407,11 +402,11 @@ function createDoorScenes(api, { released = () => {} } = {}) {
     return true;
   }
 
-  /** The ticks the screen takes to go dark: one who is moved or killed in them is let go. */
+  /** The ticks the screen takes to go dark: one who is moved, killed or spoken to in them is let go. */
   function darken(player, state, from, tick) {
     Scenes.later(player, 1, () => {
       if (playing.get(player) !== state) return;
-      if (died(player) || !player.getLocation().equals(from)) return stop(player);
+      if (died(player) || !player.getLocation().equals(from) || state.chat.replaced()) return stop(player);
       if (tick === OPEN_TICK) open(player, state);
       else darken(player, state, from, tick + 1);
     });

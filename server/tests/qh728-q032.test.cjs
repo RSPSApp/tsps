@@ -293,6 +293,7 @@ function setup() {
     reset() { pendingDialogueChains.length = 0; },
     advance() {},
     getCurrent: () => null,
+    getOwner: () => undefined,
     isActive: () => chatActive,
   };
   const movementQueue = {

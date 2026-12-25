@@ -6,12 +6,14 @@
  * its spirit gives its thanks. What is left of it is climbed over. The second strikes three times while it talks to a
  * player whose Protect from Melee is up, and is freed three ticks after its last words.
  *
- * The player is held through each. One who logs out, dies or is moved away leaves things as they were: the spell can be
- * cast, or the talk had, again. Once the spirit has spoken it is free, and the player too when its line closes.
+ * The player is held through each. One who logs out, dies, is moved away or gets another chat leaves things as they were:
+ * the spell can be cast, or the talk had, again. Once the spirit has spoken it is free, and the player too when its line
+ * closes. One who climbs is on the other side from the start.
  * Ours: the way back north over the bones.
  */
 const { holdSceneClicks } = require("../QuestScenes");
 const { died } = require("../../world/Landing.js");
+const { chatUp, createSceneChat } = require("./SceneChat.EnakhrasLament");
 
 const BONEGUARD = 3570;
 const SPIRIT = { name: "Freed Spirit", head: 590, text: "Thank you, kind adventurer... Now I am free from my imprisonment, I no longer need these bones - take them, please, and bury what you can." };
@@ -35,11 +37,17 @@ function createBoneguards(api, { onSpiritFreed, onWon, onAkthanakosFreed }) {
   const playing = new Map();
   const varbit = (player, name, value) => player.getPacketSender().sendVarbit(api.core.CacheDefinitions.getVarbitId(name), value);
 
-  function end(player) {
+  /** `seen`: played to its end; otherwise what it has started stops. */
+  function end(player, seen = false) {
     const state = playing.get(player);
     if (!state) return;
     playing.delete(player);
     TaskManager.cancelTasks(state);
+    state.chat.close();
+    if (seen !== true) {
+      state.npc?.performAnimation(new Animation(-1));
+      if (state.movement && !died(player)) player.performAnimation(new Animation(-1));
+    }
     if (state.movement && player.getForceMovement() === state.movement) player.setForceMovement(null);
     // A death lets go of the player itself, at the respawn.
     player.getMovementQueue().reset().setBlockMovement(died(player));
@@ -47,7 +55,7 @@ function createBoneguards(api, { onSpiritFreed, onWon, onAkthanakosFreed }) {
   }
 
   const leftBehind = (player, state) => died(player) || !player.getLocation().equals(state.at)
-    || (state.last !== null && player.getDialogueManager().getCurrent() !== state.last);
+    || state.chat.replaced() || (state.spoken && !state.chat.up());
 
   /** The next tick and those after it, until something ends it: a player who died or was moved away is let go at once. */
   function wait(player, state, tick) {
@@ -60,10 +68,10 @@ function createBoneguards(api, { onSpiritFreed, onWon, onAkthanakosFreed }) {
     }));
   }
 
-  /** Holds the player and runs each [tick, step]; the last one ends it, or leaves its last line (`state.last`) to. */
+  /** Holds the player and runs each [tick, step]; the last one ends it, or leaves its last line (`state.spoken`) to. */
   function play(player, steps) {
     if (playing.has(player) || died(player)) return null;
-    const state = { at: player.getLocation().clone(), movement: null, last: null, steps: new Map(steps) };
+    const state = { at: player.getLocation().clone(), movement: null, npc: null, chat: createSceneChat(player), spoken: false, steps: new Map(steps) };
     playing.set(player, state);
     player.getMovementQueue().reset().setBlockMovement(true);
     wait(player, state, 1);
@@ -79,22 +87,24 @@ function createBoneguards(api, { onSpiritFreed, onWon, onAkthanakosFreed }) {
   /** Crumble Undead has struck it. */
   function crumble(player, npc) {
     play(player, [
-      [1, () => show(player, npc, SMALL_DEATH)],
+      [1, (state) => {
+        state.npc = npc;
+        show(player, npc, SMALL_DEATH);
+      }],
       [6, (state) => {
+        state.npc = null; // it has gone
         onSpiritFreed(player);
         player.sendMessage(SIGH);
-        state.last = new NpcDialogue(0, BONEGUARD, SPIRIT.text, SPIRIT.name, SPIRIT.head);
-        player.getDialogueManager().startDialogues(new DialogueChainBuilder()
-          .add(state.last)
-          .add(new ActionDialogue(1, { execute: () => {
-            player.getPacketSender().sendInterfaceRemoval();
-            end(player);
-          } })));
+        state.spoken = true;
+        state.chat.start(new DialogueChainBuilder()
+          .add(new NpcDialogue(0, BONEGUARD, SPIRIT.text, SPIRIT.name, SPIRIT.head))
+          .add(new ActionDialogue(1, { execute: () => end(player, true) })));
       }],
     ]);
   }
 
   function climbOver({ player, npc }) {
+    if (chatUp(player)) return; // it has opened on the way here
     const at = player.getLocation();
     const south = at.getY() > npc.getLocation().getY();
     // The tile beyond the bones, from beside them too (7471478c, 5104: from 3103,9309 to 3104,9306).
@@ -128,10 +138,12 @@ function createBoneguards(api, { onSpiritFreed, onWon, onAkthanakosFreed }) {
 
   /** Its last words are continued. */
   function freeAkthanakos(player, npc) {
-    if (!play(player, [[3, () => {
+    const state = play(player, [[3, () => {
       onAkthanakosFreed(player);
-      end(player);
-    }]])) return;
+      end(player, true);
+    }]]);
+    if (!state) return;
+    state.npc = npc;
     show(player, npc, LARGE_DEATH);
   }
 

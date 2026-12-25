@@ -7,11 +7,13 @@
  * Only the last line carries "Click here to continue"; the player is held until it is continued.
  *
  * The head is gone from the first tick, so nothing leaves the quest without it: a logout, a death or a move ends the
- * scene with the player in the temple's stage, and a login puts them where the fall would have. The player is let go on
- * the tick they are moved, and when the last line closes by any other way than its continue.
+ * scene with the player in the temple's stage, and a login puts them where the fall would have.
+ * The player is let go on the tick they are moved, when another chat opens, and when the last line closes by any other
+ * way than its continue.
  */
 const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
 const { died } = require("../../world/Landing.js");
+const { createSceneChat } = require("./SceneChat.EnakhrasLament");
 
 const PAGE = "Enakhra's Lament";
 const VARIANT = "starting-out-using-the-head-on-the-statue-after-confirming-it-with-lazim";
@@ -52,13 +54,6 @@ function createFallScene(api, { ground, landed, arrival, statue }) {
   const lines = () => (loadTranscripts(api)?.[PAGE]?.variants?.[VARIANT] ?? [])
     .filter((step) => typeof step.player === "string").map((step) => step.player);
 
-  function closeChat(player) {
-    const sender = player.getPacketSender();
-    const open = sender.getChatboxGroupId?.() ?? -1;
-    if (open >= 0) sender.closeInterface(open);
-    player.getDialogueManager().reset();
-  }
-
   function hold(player, on) {
     // A death lets go of the player itself, at the respawn.
     player.getMovementQueue().reset().setBlockMovement(on || died(player));
@@ -74,15 +69,17 @@ function createFallScene(api, { ground, landed, arrival, statue }) {
         lazim.setPositionToFace(player.getLocation());
         return lazim.performAnimation(new Animation(PUSH_ANIMATION));
       case "sound": return player.getPacketSender().sendSound(args[0], 1, 0);
-      case "anim": return player.performAnimation(new Animation(args[0]));
+      case "anim":
+        state.animated = true;
+        return player.performAnimation(new Animation(args[0]));
       case "faceStatue": return player.setPositionToFace(new Location(...statue));
-      case "closeChat": return closeChat(player);
+      case "closeChat": return state.chat.close();
       case "lazimGone": return player.getPacketSender().sendVarbit(whereIsLazim(), BESIDE_THE_WRECK);
       case "dark": return Scenes.fade(player, true);
       case "say": {
         const line = new PlayerDialogue(0, state.lines[args[0]], args[1]);
-        return player.getDialogueManager().startDialogues(new DialogueChainBuilder()
-          .add(new ActionDialogue(0, { execute: () => line.sendHeld(player) }, true)));
+        return state.chat.start(new DialogueChainBuilder()
+          .add(new ActionDialogue(0, { execute: () => state.chat.present(() => line.sendHeld(player)) }, true)));
       }
       case "land":
         state.fallen = true;
@@ -90,24 +87,22 @@ function createFallScene(api, { ground, landed, arrival, statue }) {
         player.moveTo(new Location(...arrival));
         return Scenes.fade(player, false);
       case "wake":
-        state.last = new PlayerDialogue(0, state.lines[args[0]], args[1]);
-        state.done = new ActionDialogue(1, { execute: () => end(player) });
-        return player.getDialogueManager().startDialogues(new DialogueChainBuilder()
-          .add(state.last)
-          .add(state.done));
+        state.awake = true;
+        return state.chat.start(new DialogueChainBuilder()
+          .add(new PlayerDialogue(0, state.lines[args[0]], args[1]))
+          .add(new ActionDialogue(1, { execute: () => end(player, true) })));
       default: throw new Error(`${PAGE}: unknown fall event ${kind}`);
     }
   }
 
-  /** The player is let go; one who was moved or killed on the way stays where they are, in the temple's stage. */
-  function end(player) {
+  /** The player is let go; one who was moved or killed on the way stays where they are, in the temple's stage. `seen`: to its end. */
+  function end(player, seen = false) {
     const state = playing.get(player);
     if (!state) return;
     playing.delete(player);
     Scenes.cancel(player);
-    // A chat that took the last line's place is not the scene's to close.
-    const open = player.getDialogueManager().getCurrent();
-    if (!state.last || !open || open === state.last || open === state.done) closeChat(player);
+    state.chat.close();
+    if (!seen && state.animated && !died(player)) player.performAnimation(new Animation(-1));
     if (!state.fallen) {
       landed(player);
       Scenes.closeFade(player);
@@ -117,7 +112,7 @@ function createFallScene(api, { ground, landed, arrival, statue }) {
 
   const leftBehind = (player, state) => died(player)
     || !player.getLocation().equals(state.fallen ? new Location(...arrival) : state.from)
-    || (state.last !== null && player.getDialogueManager().getCurrent() !== state.last);
+    || state.chat.replaced() || (state.awake && !state.chat.up());
 
   /** One tick of the fall, and the next: after the last event it waits for the last line. */
   function step(player, state, tick) {
@@ -130,9 +125,10 @@ function createFallScene(api, { ground, landed, arrival, statue }) {
   /** The approved head is fitted. False when the fall is on already. */
   function play(player, lazim) {
     if (playing.has(player) || died(player)) return false;
-    const state = { lazim, lines: lines(), from: player.getLocation().clone(), fallen: false, last: null };
+    const from = player.getLocation().clone();
+    const state = { lazim, lines: lines(), from, chat: createSceneChat(player), animated: false, fallen: false, awake: false };
     playing.set(player, state);
-    closeChat(player);
+    player.getPacketSender().sendInterfaceRemoval(); // Lazim's approval, whose continue this is
     hold(player, true);
     step(player, state, 0);
     return true;

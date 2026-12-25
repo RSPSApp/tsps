@@ -87,6 +87,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   const { died, aboard } = require("../../world/Landing.js");
   const { ownsAnywhere } = require("../OwnedItems.Quests");
   const { createTalkGuard, stays } = require("../enakhraslament/Talk.EnakhrasLament");
+  const { chatUp } = require("../enakhraslament/SceneChat.EnakhrasLament");
 
   const PAGE = "Enakhra's Lament";
   const START_YES = "Yes.";
@@ -1685,9 +1686,14 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     advanceTo(player, STAGE_IN_TEMPLE);
   }
 
-  /** Akthanakos and Enakhra have left for the north. */
+  /** Akthanakos and Enakhra have left for the north. The scroll waits for a chat the player has got into since. */
   function finishQuest(player) {
     if (!player.isRegistered() || quest.getStage(player) < STAGE_WALL_BUILT || quest.isComplete(player)) return;
+    if (doorScenes.isPlaying(player)) return; // seen again, and finished by that
+    if (chatUp(player) && !died(player)) {
+      TaskManager.submit(new CountdownTask(player, 1, () => finishQuest(player)));
+      return;
+    }
     // One who died in these two ticks has the scene again from Akthanakos.
     if (died(player)) sendQuestVarbit(player);
     else quest.complete(player);
@@ -1732,6 +1738,16 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   /** Either answer closes the question before it counts, and so does Escape, a walk, a teleport or a death. */
   function splitQuestionClosed({ player }) {
     if (askedToSplit.delete(player)) player.getPacketSender().sendVarbit(VARBIT_BUSY, 0);
+  }
+
+  /**
+   * For what the player walks to: the click closes the chat that is up, so one there on arrival has opened on the way. It
+   * stays, and nothing is used, taken or begun behind it.
+   */
+  function chatOnArrival(event) {
+    if (!chatUp(event.player)) return false;
+    event.handled = true;
+    return true;
   }
 
   function handleItemOnItem(event) {
@@ -1806,6 +1822,9 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   function handleItemOnObject(event) {
     const { player, objectId, itemId } = event;
     const statueId = shownObject(player, objectId);
+    const ours = isStatueObject(statueId) || statueId === FLAT_GROUND || FALLEN_STATUE_IDS.has(objectId) || isPedestal(statueId)
+      || WALL_IDS.has(objectId) || BRAZIERS_BY_TILE.has(tileKey(event.location));
+    if (ours && chatOnArrival(event)) return;
     if (statueId === FLAT_GROUND && itemId === SANDSTONE_BASE) {
       event.handled = true;
       if (quest.getStage(player) < STAGE_BASE_MADE || !has(player, SANDSTONE_BASE)) return;
@@ -1939,7 +1958,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
         // 4255 and 5347: Enakhra cries out the tick after.
         const stillThere = aboard(player);
         TaskManager.submit(new CountdownTask(player, 1, () => {
-          if (!player.isRegistered() || !stillThere()) return;
+          if (!player.isRegistered() || !stillThere() || chatUp(player)) return;
           startTranscript(api, player, ENAKHRA_NPC_ID, PAGE, "middle-floor-of-enakhra-s-temple-finishing-the-wall");
         }));
       }
@@ -1950,7 +1969,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     if (event.npcId !== PENTYN_NPC_ID) return;
     const { player, itemId } = event;
     event.handled = true;
-    if (quest.getStage(player) < STAGE_INNER_OPEN || hasBit(player, BIT_BLOOD)) return;
+    if (chatOnArrival(event) || quest.getStage(player) < STAGE_INNER_OPEN || hasBit(player, BIT_BLOOD)) return;
     const category = foodCategory(itemId);
     const accepted = category === "bread" || category === "pie" || category === "pizza"
       || category === "cake" || category === "potato-topping";
@@ -1997,6 +2016,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
         (action === "furnace" && hasBit(player, BIT_SMOKE)) ||
         (action === "ice" && hasBit(player, BIT_ICE))) return;
     const { npc, spell } = event;
+    if (chatOnArrival(event)) return;
     if (!npc || !event.consumeRunes()) return;
     event.handled = true;
     if (!landSpell(player, npc, spell)) return;
@@ -2064,7 +2084,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
 
   function takeSigil(event) {
     const sigil = SIGIL_PEDESTALS.get(event.objectId);
-    if (sigil === undefined) return;
+    if (sigil === undefined || chatOnArrival(event)) return;
     event.handled = true;
     const { player } = event;
     if (quest.getStage(player) < STAGE_IN_TEMPLE || has(player, sigil)) return;
@@ -2073,7 +2093,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   }
 
   function takeRubble(event) {
-    if (!RUBBLE.has(shownObject(event.player, event.objectId))) return;
+    if (!RUBBLE.has(shownObject(event.player, event.objectId)) || chatOnArrival(event)) return;
     event.handled = true;
     const { player } = event;
     if (quest.getStage(player) < STAGE_WALL_AGREED) return;
@@ -2092,6 +2112,10 @@ module.exports = function registerEnakhrasLamentQuest(api) {
       if (!player.isRegistered()) return;
       player.getPacketSender().sendVarbit(VARBIT_BUSY, 0);
       if (!stillThere()) return;
+      if (chatUp(player)) { // another chat: the stone stays
+        player.performAnimation(new Animation(-1));
+        return;
+      }
       const taken = attrNumber(player, ATTR_RUBBLE_TAKEN) + 1;
       if (taken > RUBBLE_STONES || !give(player, SANDSTONE_5KG, 1)) return;
       setAttrNumber(player, ATTR_RUBBLE_TAKEN, taken);
@@ -2101,7 +2125,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
 
   function investigateBrazier(event) {
     const brazier = BRAZIERS_BY_TILE.get(tileKey(event.location));
-    if (!brazier) return;
+    if (!brazier || chatOnArrival(event)) return;
     event.handled = true;
     const { player } = event;
     if (player.getSkillManager().getMaxLevel(Skill.FIREMAKING) < 45) return;
@@ -2110,7 +2134,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   }
 
   function passBarrier(event) {
-    if (event.objectId !== MAGIC_BARRIER) return;
+    if (event.objectId !== MAGIC_BARRIER || chatOnArrival(event)) return;
     event.handled = true;
     const { player } = event;
     if (quest.getStage(player) < STAGE_ELEMENTS_DONE) {
@@ -2147,7 +2171,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   /** Climb a temple sand pile: it unlocks that tunnel's surface entrance. */
   function climbSandPile(event) {
     const entrance = SAND_PILE_EXITS.get(tileKey(event.location));
-    if (!entrance) return;
+    if (!entrance || chatOnArrival(event)) return;
     event.handled = true;
     const { player } = event;
     if (quest.getStage(player) < STAGE_IN_TEMPLE) return;
@@ -2297,6 +2321,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     const { player, objectId, object } = request;
     if (!player || !object) return;
     const limbDoor = LIMB_DOORS.get(objectId);
+    if ((limbDoor || INNER_DOORS.has(objectId)) && chatOnArrival(request)) return;
     if (limbDoor) {
       request.handled = true;
       if (quest.getStage(player) < STAGE_IN_TEMPLE) return;

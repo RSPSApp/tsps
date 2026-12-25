@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Enakhra's Lament",
+  "note": "2026-12-24, branch fix/enakhras-lament-rsprox-parity: A scene or timed step of the quest ends, and does nothing more, when another chat takes the place of its own or has opened on the way to it, and leaves that chat as it is; the completion waits until it is closed. No public recording shows either. Verified by server/tests/enakhras-lament-other-chats.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/enakhraslament/SceneChat.EnakhrasLament.js",
+    "server/tests/enakhras-lament-other-chats.test.cjs"
+  ]
+}

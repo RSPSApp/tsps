@@ -1,0 +1,16 @@
+{
+  "item": "Combat, prayers & spellbooks/Accuracy & damage formulas",
+  "note": "2026-12-25, branch fix/immune-monsters-pay-no-experience: an attack these monsters can't be hurt by is a 0 as it is made and pays no damage experience (a spell still pays its own): the Warriors' Guild's cyclopes and animated armour (melee alone), Kamil and Fareed (fire and water spells alone of the spells), the Tanglefoot and its babies (magic secateurs), A Taste of Hope's Ranis Drakan and vyrewatch (the Ivandis flail), the dagannoth mother (the weakness of her colour) and the Mage Arena II followers (their own god's spell). What was in hand, and the mother's colour, as the hit was made decide, not as it lands. A spell at a Royal Titans wall pays no experience at all. The dragonfire shields' blast pays Defence for the damage it does, so nothing at these either. Verified by server/tests/immune-monsters-pay-no-experience.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/areas/warriors-guild/Cyclopes.WarriorsGuild.js",
+    "server/plugins/bosses/royaltitans/Minions.RoyalTitans.js",
+    "server/plugins/items/DragonfireShield.plugin.js",
+    "server/plugins/minigames/magearena/Followers.MageArena.js",
+    "server/plugins/quests/dt1/Bosses.DesertTreasureI.js",
+    "server/plugins/quests/dt1/SmokeDungeon.DesertTreasureI.js",
+    "server/plugins/quests/quests/FairytaleIGrowingPains.Quest.js",
+    "server/plugins/quests/quests/HorrorFromTheDeep.Quest.js",
+    "server/plugins/quests/quests/TasteOfHope.Quest.js",
+    "server/tests/immune-monsters-pay-no-experience.test.cjs"
+  ]
+}

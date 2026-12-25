@@ -46,8 +46,8 @@ module.exports = function createPoison(api, ids, state, script, scenes, stay) {
     if (free(player) < (flute || basket ? 1 : 2)) {
       return [npcSays("If it means that you'll leave me alone, I will happily give you my snake charming super starter kit, complete with flute and basket. But you're clearly over burdened as it is.")];
     }
+    if (!flute) player.getInventory().adds(ITEM.SNAKE_CHARM, 1); // the flute first (rsprox.com 32902c15, t32076)
     if (!basket) player.getInventory().adds(ITEM.BASKET, 1);
-    if (!flute) player.getInventory().adds(ITEM.SNAKE_CHARM, 1);
     if (flute) return [npcSays("Ah, I see you've lost your basket. Here you are, now leave me alone! You're ruining the show.")];
     if (basket) return [npcSays("Ah, I see you've lost your snake charming flute. Here you go, now leave me alone! You're distracting my punters... er, I mean, crowd.")];
     return [

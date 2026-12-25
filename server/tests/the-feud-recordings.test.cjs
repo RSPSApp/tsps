@@ -202,3 +202,10 @@ test("the safe opens as the box about the picture closes (R1 t31447; R2 t267)", 
   h.ticks(f, 3);
   assert.equal(f.player.getInterfaceId(), 330);
 });
+
+test("the charmer's kit: the flute, then the basket (R1 t32076; R2 t690)", async (t) => {
+  const f = actor(t, { stage: 17, at: [3355, 2954, 0], items: [[COINS, 5]] });
+  await useOnLoc(f, COINS, 6230, 3355, 2953);
+  await reach(f, "If you're that desperate to try");
+  assert.deepEqual([slotOf(f, CHARM), slotOf(f, BASKET)], [1, 2]);
+});

@@ -144,11 +144,14 @@ async function mineGems(t, f, rockId) {
   const rock = new core.GameObject(rockId, new core.Location(ROCK[0], ROCK[1], 0), 10, 0, null);
   core.ObjectManager.register(rock, true);
   t.after(() => core.ObjectManager.deregister(rock, true));
+  const typed = t.mock.method(f.p.getPacketSender(), "sendTypedMessage");
   t.mock.method(Math, "random", () => MINED_GEM);
   await send(f, { type: "object_option", id: rockId, x: ROCK[0], y: ROCK[1], action: "Mine" });
   ticks(f, 30);
-  const found = f.messages.filter((text) => text === "You just found a Diamond!").length;
-  assert.ok(found > 0, `control: a gem was found: ${JSON.stringify(f.messages)}`);
+  const line = "You just found a Diamond!";
+  assert.ok(!f.messages.includes(line), "no ordinary game message for a Mining gem");
+  const found = typed.mock.calls.filter(({ arguments: [type, text] }) => type === core.ChatType.SPAM && text === line).length;
+  assert.ok(found > 0, `expected a filterable diamond discovery`);
   return found;
 }
 

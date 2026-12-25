@@ -10,6 +10,7 @@ const RAMBLE = "The captain starts rambling on about his days as a salty sea dog
 let I;
 let N;
 before(async () => {
+  require("../plugins/skills/shootingstars/Noticeboard.ShootingStars").resetForTests(); // keeps the shared save file out of it
   h.key = "the_tourist_trap";
   await h.setup([[3285, 3032]]);
   I = h.core.ItemIdentifiers;

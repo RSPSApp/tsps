@@ -88,6 +88,7 @@ I found none of these being read on rsprox.net or rsprox.com (searched for their
 the book's font (497), 15 lines a page.
 
 - **Mount Karuulm diary** (indexed book, 680): [karuulm-notes.md](karuulm-notes.md).
+- **Waterlogged journal** (indexed book, 680): [medallion-of-the-deep.md](medallion-of-the-deep.md).
 - **Tattered request note, Guild history excerpt and Apatura's note** (the Hunter Guild's three papers, `hg_lore_1` to `hg_lore_3`;
   transcripts oldid=14609522, 14615148 and 14616231): each transcript has two pages, which fill the two pages of one spread of the
   book (392). Ours: that book, and the item's name as its title. How they are found is in [key-chests.md](key-chests.md).

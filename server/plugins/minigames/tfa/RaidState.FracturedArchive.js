@@ -1014,8 +1014,7 @@ class Raid {
     const sender = player.getPacketSender();
     sender.sendVarbit(Shared.id("varbit", "SPECTATE_MODE"), 1);
     sender.sendVarbit(Shared.id("varbit", "SPECTATE_SLOT"), 0);
-    sender.closeSubInterface(Shared.id("component", "SIDE_INVENTORY"));
-    sender.closeSubInterface(Shared.id("component", "SIDE_COMBAT"));
+    closeTabs(player);
     Shared.api().emitCustomEvent("boss-hud:hide", { player, fade: false, afterTicks: 0 });
   }
 
@@ -1237,10 +1236,20 @@ class Raid {
       member.dead = true;
       this.spectate(player, room);
     }
-    this.openHud(player);
+    // The others' panels have them back; their own comes with their game window (`showAfterLogin`).
+    this.refreshStatuses();
     // As for any arrival: the vault rolls the loot of a member who was away and shows them their chest.
     room.onArrive?.(player);
     return true;
+  }
+
+  /**
+   * What a member back from a logout sees of the raid. A login's game window is sent after `rejoin`, and again as they
+   * press Play on the welcome screen: it closes the panel and has every side tab, also those a spectator doesn't have.
+   */
+  showAfterLogin(player) {
+    this.openHud(player);
+    if (this.member(player).dead) closeTabs(player);
   }
 
   /** The raid's end, however it came: nothing that it built stays. */
@@ -1269,6 +1278,13 @@ const INVENTORY_INV = 93;
 const OTHER_INVENTORY = 32768;
 /** interface_invother_init. */
 const INVOTHER_INIT_SCRIPT = 158;
+
+/** A spectator has no inventory or combat tab. */
+function closeTabs(player) {
+  const sender = player.getPacketSender();
+  sender.closeSubInterface(Shared.id("component", "SIDE_INVENTORY"));
+  sender.closeSubInterface(Shared.id("component", "SIDE_COMBAT"));
+}
 
 /** The inventory and combat tabs back after spectating. */
 function restoreTabs(player) {

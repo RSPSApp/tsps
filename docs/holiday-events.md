@@ -74,7 +74,7 @@ planting and trapping are not refused as on live.
 | [2021](https://oldschool.runescape.wiki/w/2021_Halloween_event) | – | 706 | 1 NPC, 19 items, 13 varbits, 1 animation | no |
 | [2022](https://oldschool.runescape.wiki/w/2022_Halloween_event) | – | 333 | 13 NPCs, 119 objects, 46 items, 16 varbits | no |
 | [2023](https://oldschool.runescape.wiki/w/2023_Halloween_event) | Trick-or-treating Reloaded | 138 | 1 NPC, 13 items, 14 varbits, 1 animation | no |
-| [2024](https://oldschool.runescape.wiki/w/2024_Halloween_event) | Pumpkin by numbers | 195 | 7 NPCs, 294 objects, 142 items, 24 varbits, 9 animations | no |
+| [2024](https://oldschool.runescape.wiki/w/2024_Halloween_event) | Pumpkin by numbers | 195 | 7 NPCs, 294 objects, 142 items, 24 varbits, 9 animations | yes, switched off, [source](https://github.com/RSPSApp/tsps/blob/main/server/docs/halloween-2024-source.md) |
 | [2025](https://oldschool.runescape.wiki/w/2025_Halloween_event) | Spook-a-thon Decoration Contest | 131 | 1 NPC, 6 objects, 13 items, 12 varbits | yes, [source](https://github.com/RSPSApp/tsps/blob/main/server/docs/halloween-2025-source.md) |
 
 ### Easter
@@ -160,10 +160,10 @@ planting and trapping are not refused as on live.
 **First, live's next events.** One event per holiday is what live runs, its cache and transcript are fresh, recordings
 appear while it runs, and it unlocks all the older rewards. Nothing below adds a reward a player cannot already get.
 
-**Halloween 2024, Pumpkin by numbers, if a second event is wanted.** It is the only past event with all three sources: a
-complete transcript, its own NPCs, 294 objects, 24 varbits and 9 animations still in the running cache, and a public
-recording of someone playing it (rsprox.net 1686, revision 226, 24 October 2024). It takes place on an ordinary farm south
-of Falador, so it needs no private area. A maintainer has to choose when it runs, because live gives no date for it.
+**Halloween 2024, Pumpkin by numbers, is built but switched off**, because live has run it only once. It was the only past
+event with all three sources: a complete transcript, its people and scenery still in the running cache, and a public
+recording of someone playing it. When it runs is the server owner's choice: enable `halloween-2024` in `events.json` with a
+window of its own, or use `::forceevent halloween-2024 on`.
 
 **Not without a recording:**
 

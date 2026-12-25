@@ -1,0 +1,15 @@
+{
+  "meta": {
+    "about": "The nechryarch's chaotic death spawns (docs/superior-slayer-monsters.md). Recording rsprox.com f38486d9efdc421fb5dd1429e3c3a5f1 (a normal world) and rsprox.net 821 (an event world): the summon takes the place of an attack (bring_dead_nechryarch 7549, the nechryael's sound and portal), after two ordinary attacks, then after 6, 2 and 4. The three spawns are each on a tile of their own within two of the player and of the nechryarch, attack as they appear and every 3 ticks after; the shots start at cycle 4 and end at 56 and the hits show a tick later. Heights are in packet units, start, end and the sounds' delay in client cycles.",
+    "ours": "ordinaryAttacks: an even spread over the numbers recorded; firstAttacks is the one recorded first summon."
+  },
+  "animation": 7549,
+  "firstAttacks": 2,
+  "ordinaryAttacks": [2, 6],
+  "within": 2,
+  "spawns": ["CHAOTIC_DEATH_SPAWN", "CHAOTIC_DEATH_SPAWN_2", "CHAOTIC_DEATH_SPAWN_3"],
+  "shots": {
+    "ranged": {"spawn": "CHAOTIC_DEATH_SPAWN_2", "id": 1313, "start": 4, "end": 56, "angle": 40, "progress": 0, "startHeight": 50, "endHeight": 124},
+    "magic": {"spawn": "CHAOTIC_DEATH_SPAWN_3", "id": 1314, "start": 4, "end": 56, "angle": 40, "progress": 0, "startHeight": 50, "endHeight": 124, "sounds": {"hit": 156, "splash": 227}}
+  }
+}

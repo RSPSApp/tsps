@@ -27,6 +27,8 @@ const INSIDE_ATTRIBUTE = "house-robbery:inside";
 const LIFETIME_ATTRIBUTE = "house-robbery:lifetime";
 /** The most valuables taken from one house (captures: most_valuables). */
 const MOST_ATTRIBUTE = "house-robbery:most";
+/** Wiki (Rocky, Stealing valuables): the pet's base chance a theft, 1 in (this - Thieving level * 25). */
+const PET_BASE = 206777;
 const HINT_ARROW_SHOWN = 6;
 const NOTHING_INTERESTING = "Nothing interesting happens.";
 
@@ -546,6 +548,7 @@ function steal(player, visit, base, xp, line = true) {
     setVarbit(player, "mostValuables", visit.stolen);
   }
   player.getSkillManager().addExperiences(core.Skill.THIEVING, xp);
+  pluginApi.emitCustomEvent("pets:skilling-roll", { player, skill: core.Skill.THIEVING, petBase: PET_BASE, handled: false });
 }
 
 /**

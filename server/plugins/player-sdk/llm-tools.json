@@ -30,8 +30,8 @@
     "section": "Waits and composed clicks (the SDK's own)"
   },
   "actions_buildFurniture": {
-    "signature": "sdk.client.actions.buildFurniture(space, slot, { timeoutTicks = 20 } = {})",
-    "description": "In your own house in building mode: Build on the nearest `space` (a hotspot, such as /chair space/i, or a loc {x, y, id}), then pick row `slot` (1-based, as the furniture menu lists it). Waits until the piece stands there.",
+    "signature": "sdk.client.actions.buildFurniture(space, slot, { option = \"Build\", timeoutTicks = 20 } = {})",
+    "description": "In your own house in building mode: Build on the nearest `space` (a hotspot, such as /chair space/i, or a loc {x, y, id}), then pick row `slot` (1-based, as the furniture menu lists it). Waits until the piece stands there. `option` \"Upgrade\" on a standing piece makes the next one from it (a furniture row's `at.upgrades`).",
     "section": "Skilling"
   },
   "actions_buildRoom": {
@@ -501,7 +501,7 @@
   },
   "queries_canCast": {
     "signature": "sdk.client.queries.canCast(handle, spellName)",
-    "description": "Whether the player can cast a combat spell (by name) now: the spellbook it is in, the Magic level, and the runes and equipment the spell takes (a staff's runes count).",
+    "description": "Whether the player can cast a combat or teleport spell (by name) now: the spellbook it is in, the Magic level, and the runes and equipment the spell takes (a staff's runes count).",
     "section": "queries"
   },
   "queries_canPray": {

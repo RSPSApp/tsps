@@ -44,6 +44,7 @@ module.exports = function createState(api) {
       TINSAY: [N.TINSAY, N.TINSAY_2], // 4701, 4702
       TAMAYU: [N.TAMAYU, N.TAMAYU_2, N.TAMAYU_3, N.TAMAYU_4], // 4703-4706
       LUBUFU: N.LUBUFU, // 4707
+      LUBUFU_SPOT: N.FISHING_SPOT_62, // 4714, lubufu_karambwan
       HUNT_TAMAYU: 4705, // tbwt_tamayu_hunter
       HUNT_TAMAYU_VICTOR: 4706, // tbwt_tamayu_final_hunter
       SHAIKAHAN: 4708,

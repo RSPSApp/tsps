@@ -105,6 +105,7 @@ function createTalk(api, state, common, { STAGE, VARBIT, JARS, start, pyramid, c
     const after = "standard-dialogue-after-finishing-icthlarin-s-little-helper";
     if (CARPENTER.has(npcId)) return { page: "Carpenter", variant: after };
     if (EMBALMER.has(npcId)) return { page: "Embalmer", variant: after };
+    if (SIAMUN.has(npcId)) return { page: "Siamun", variant: after };
     return null; // the Sphinx answers in sphinxTalkTo
   }
 

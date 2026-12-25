@@ -218,6 +218,7 @@
     {"product":"bowl_oniontomugthanki","level":1,"ingredients":["cooked_ugthanki_meat","bowl_oniontomato"],"tools":["knife"]},
     {"product":"bowl_oniontomugthanki","level":1,"ingredients":["tomato","bowl_ugthankionion"],"tools":["knife"]},
     {"product":"bowl_oniontomugthanki","level":1,"ingredients":["onion","bowl_ugthankitomato"],"tools":["knife"]},
+    {"product":1885,"level":1,"xp":40,"ingredients":["bowl_oniontomugthanki","pitta_bread"],"failed":{"product":1883,"chance":[118,492]}},
     {"product":"bowl_spicytomato","level":1,"ingredients":["bowl_tomato",["spicespot",0]],"productSlot":"bowl_tomato","instant":true},
     {"product":"bowl_spicytomato","level":1,"ingredients":["bowl_tomato",["gnome_spice",0]],"productSlot":"bowl_tomato","instant":true},
     {"product":"bowl_spicymeat","level":1,"ingredients":["bowl_carne",["spicespot",0]],"productSlot":"bowl_carne","instant":true},
@@ -256,7 +257,8 @@
       {"input": "pot_of_not_garlic_butter", "name": "butter"},
       {"input": "pot_of_butter", "name": "butter"},
       {"input": "pot_of_cream", "name": "cream"},
-      {"input": "bucket_milk", "name": "milk", "returns": "bucket_empty"}
+      {"input": "bucket_milk", "name": "milk", "returns": "bucket_empty"},
+      {"input": "bottomless_milk_bucket_filled", "name": "milk", "usesOf": "bucket_milk"}
     ],
     "products": [
       {"input": "bucket_milk", "product": "pot_of_cream", "name": "cream", "level": 21, "xp": 18, "ticks": 10, "seq": "player_churns_milk_short"},

@@ -11,7 +11,8 @@ import { PendingHit } from "../hit/PendingHit";
 import { MagicSpellbook } from "../../../model/MagicSpellbook";
 
 const PROJECTILE_VISUAL_CONTEXT = "magic:projectile-visual";
-type ProjectileVisual = { target: Mobile; endCycleOffset: number; queued: boolean; soundQueued?: boolean };
+type ProjectileVisual = { target: Mobile; endCycleOffset: number; queued: boolean; soundQueued?: boolean; impact?: Graphic };
+const WAITING_PROJECTILE_CONTEXT = "magic:waiting-projectile";
 
 
 /**
@@ -82,8 +83,10 @@ export abstract class CombatSpell extends Spell {
 
     if (projectile) {
       const timing = typeof projectile.getTiming === "function" ? projectile.getTiming() : null;
-      projectile.sendProjectile();
       const context = Spell.getCastContext(cast, this);
+      // A spell whose projectile looks different on a splash waits for the roll, later this tick (launchProjectile).
+      if (context && this.projectileFollowsRoll()) context.data.set(WAITING_PROJECTILE_CONTEXT, projectile);
+      else projectile.sendProjectile();
       // Queue a standard cast's impact graphic for the end of its projectile on either target kind.
       // Other projectile profiles and independently timed/no-projectile spells keep their existing path.
       if (context && cast.isPlayer() && timing?.legacyMagic
@@ -93,6 +96,36 @@ export abstract class CombatSpell extends Spell {
         if (radius === 0) this.setProjectileVisual(context, castOn, timing.endCycleOffset);
       }
     }
+  }
+
+  /** Whether the projectile's look depends on the accuracy roll, so it's sent with the hit. */
+  protected projectileFollowsRoll(): boolean {
+    return false;
+  }
+
+  /**
+   * Sends a projectile that waited for the roll. "magic:projectile-look" lets content swap the travel graphic
+   * and the impact of this cast: `{ attacker, target, spell, accurate, projectileId, impact }`.
+   */
+  public launchProjectile(hit: PendingHit): void {
+    const context = hit.getSpellContext();
+    if (context?.spell !== this) return;
+    const projectile = context.data.get(WAITING_PROJECTILE_CONTEXT) as Projectile | undefined;
+    if (!projectile) return;
+    context.data.delete(WAITING_PROJECTILE_CONTEXT);
+    const look: { attacker: Mobile; target: Mobile; spell: CombatSpell; accurate: boolean; projectileId: number | null; impact: Graphic | null } =
+      { attacker: hit.getAttacker(), target: hit.getTarget(), spell: this, accurate: hit.isAccurate(), projectileId: null, impact: null };
+    PluginManager.emitCustomEvent("magic:projectile-look", look);
+    (look.projectileId == null ? projectile : projectile.withProjectileId(look.projectileId)).sendProjectile();
+    const visual = this.getProjectileVisual(context, hit.getTarget());
+    if (visual && look.impact) visual.impact = look.impact;
+  }
+
+  /** Sends a waiting projectile as it is: a scripted cast (`consumeRunes`) never rolls a hit. */
+  public launchUnrolledProjectile(caster: Mobile): void {
+    const data = Spell.getCastContext(caster, this)?.data;
+    (data?.get(WAITING_PROJECTILE_CONTEXT) as Projectile | undefined)?.sendProjectile();
+    data?.delete(WAITING_PROJECTILE_CONTEXT);
   }
 
   /** Has this cast's impact (or splash) graphic and sound queued for a projectile ending at `endCycleOffset`. */
@@ -146,7 +179,10 @@ export abstract class CombatSpell extends Spell {
     // the bloodbark top-up and the blood ancient sceptre's overheal scale the same base heal.
     const effect = { attacker: hit.getAttacker(), target: hit.getTarget(), spell: this, hit, damage: CombatSpell.wouldHaveDealt(hit), allowed: true, effectMultiplier: 1 };
     PluginManager.emitCustomEvent("magic:hit-effects", effect);
-    if (!effect.allowed) return;
+    if (!effect.allowed) {
+      hit.setSpellEffectApplied(false);
+      return;
+    }
     this.spellEffectOnHitCalc(effect.attacker, effect.target, effect.damage, effect.effectMultiplier);
     PluginManager.emitCustomEvent("magic:hit-effects-applied", effect);
   }

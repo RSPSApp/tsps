@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Enlightened Journey",
+  "note": "2026-12-24, branch fix/enlightened-journey-rsprox-parity: Taverley's music starts as the landing's fade closes, not on the arrival (rsprox bcc1c3e9 ticks 2690 and 2695, 55eb9510 ticks 2194 and 2198, 0dd7e0e5, 077a870d and ff1f4e0f the same). The balloon routes share this landing; their music is not compared. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/world/balloontransport/Controls.BalloonTransport.js",
+    "server/tests/enlightened-journey-rsprox-parity.test.cjs"
+  ]
+}

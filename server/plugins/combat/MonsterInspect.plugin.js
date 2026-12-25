@@ -56,6 +56,7 @@ function inspect(api, event) {
 }
 
 module.exports = {
+  EXPERIENCE,
   name: 'Monster Inspect',
   description: 'The Lunar Monster Inspect spell, which opens a monster\'s stats panel for 30.5 Magic XP.',
   register(api) {

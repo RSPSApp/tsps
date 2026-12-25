@@ -361,6 +361,46 @@ test("in a private instance: a boss task is the killer's alone, and a solo insta
   assert.equal(count(b), 19);
 });
 
+// Wiki, Boss Slayer: "an additional 5,000 Slayer experience regardless of task length"; Slayer § Changes: a partner gets it
+// only with a boss kill of their own.
+test("a finished boss task gives 5,000 Slayer XP more, to a partner only if they killed the boss themself", () => {
+  const xp = (p) => p.getSkillManager().getExperience(core.Skill.SLAYER);
+  const { bossId, npcId } = bossTarget();
+  const bossTask = (p, count) =>
+    State.update(p, { slayer_target_bossid: bossId }, { slayer_count: count, slayer_count_original: count, slayer_target: Data.BOSS_TASK_ID });
+  const killXp = (p) => {
+    const before = xp(p);
+    Tasks.npcKilled({ killer: p, npc: npcBeside(p, npcId), npcId });
+    return xp(p) - before;
+  };
+  const alone = player("bosssolo");
+  bossTask(alone, 2);
+  const ordinary = killXp(alone);
+  assert.ok(ordinary > 0);
+  assert.equal(count(alone), 1);
+  assert.equal(killXp(alone), ordinary + 5000);
+  assert.equal(count(alone), 0);
+
+  const [a, b] = [player("bosspair"), player("bossmate")];
+  pair(a, b);
+  sharedTask(a, b, 2);
+  bossTask(a, 2);
+  bossTask(b, 2);
+  const start = xp(b);
+  assert.equal(killXp(a), ordinary);
+  assert.equal(killXp(a), ordinary + 5000);
+  assert.deepEqual([count(a), count(b)], [0, 0], "both are done");
+  assert.equal(xp(b), start, "no kill of their own, no bonus");
+
+  sharedTask(a, b, 2);
+  bossTask(a, 2);
+  bossTask(b, 2);
+  assert.equal(killXp(b), ordinary);
+  const ownKill = xp(b);
+  assert.equal(killXp(a), ordinary + 5000);
+  assert.equal(xp(b), ownKill + 5000, "one kill of their own is enough");
+});
+
 /** A boss task and an attackable NPC that counts for it (Data.isBossNpc), as the death event hands it over. */
 function bossTarget() {
   const total = core.CacheDefinitions.getCounts().npcs;

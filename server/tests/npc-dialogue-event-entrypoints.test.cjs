@@ -680,12 +680,12 @@ test('What Lies Below: at 5 hitpoints there is no hint and the ring is too soon'
   assert.match(JSON.stringify(variant), /operates-the-ring-too-soon/, 'Zaff speaks of the failed attempt');
 });
 
-test('What Lies Below: at 4 hitpoints the hint shows once and the ring seals Surok, kept through a logout', async t => {
+test('What Lies Below: at 4 hitpoints the ring seals Surok without a hint, kept through a logout', async t => {
   const f = kingFight(t), { player, quest, king } = f;
   king.setHitpoints(7);
   f.hit(3);
   assert.equal(king.getHitpoints(), 4);
-  assert.equal(f.summonHints(), 1);
+  assert.equal(f.summonHints(), 0, 'the hint comes with the attack that leaves him on 1');
   await f.operateRing();
   // Zaff's last line starts the way out; the logout comes during that fade.
   const farewell = () => /^Thank you for your help/.test(player.getDialogueManager().getCurrent()?.getText?.() ?? '');

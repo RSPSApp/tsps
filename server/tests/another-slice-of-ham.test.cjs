@@ -222,6 +222,25 @@ test("the snipers: the open ground is under fire, the tower is not left, and bot
   assert.ok(core.ItemOnGroundManager.getGroundItem(f.player.getUsername(), I.ANCIENT_MACE, f.player.getLocation(), null), "the mace lies at the player's feet");
 });
 
+test("a player the snipers kill wakes at the respawn point, from the open ground and from the tower", (t) => {
+  for (const [x, y, z] of [[2439, 5417, 0], [2443, 5417, 2]]) {
+    const f = actor(t, [2960, 3500, 0], 6);
+    ticks(f, 3);
+    assert.equal(scene(f), "Another Slice of H.A.M. fight scene");
+    put(f, x, y, z);
+    ticks(f, 2);
+    assert.deepEqual(at(f), [x, y, z]);
+    f.player.setHitpoints(0);
+    f.player.appendDeath();
+    until(f, () => !copy(f), 20, "out of the copy");
+    const woke = xyz(f.player.getLocation());
+    assert.ok(Math.abs(woke[0] - 3222) <= 10 && Math.abs(woke[1] - 3218) <= 10, `woke at ${woke}`);
+    ticks(f, 5);
+    assert.deepEqual(xyz(f.player.getLocation()), woke, "and stays there");
+    assert.equal(stageOf(f), 6);
+  }
+});
+
 test("a lost mace costs 1,000 coins, also when the coins are what makes the room", async (t) => {
   const reclaim = async (f) => {
     talk(f, core.NpcIdentifiers.GENERAL_WARTFACE);

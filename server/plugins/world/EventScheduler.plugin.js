@@ -222,8 +222,8 @@ function grantOnce(api, request) {
     request.reason = "no-space";
     return;
   }
+  const unlocking = {player, items: unlock, accepted: false, added: []};
   if (unlock.length) {
-    const unlocking = {player, items: unlock, accepted: false};
     api.emitCustomEvent("holiday-rewards:unlock", unlocking);
     if (!unlocking.accepted) {
       request.reason = "unlock-refused";
@@ -235,6 +235,7 @@ function grantOnce(api, request) {
   player.setAttribute(COMPLETIONS_ATTRIBUTE, [...completions(player), key]);
   request.granted = true;
   request.reason = null;
+  request.announce?.(unlocking.added);
   api.emitCustomEvent("events:completion-recorded", { player, completion: key });
 }
 

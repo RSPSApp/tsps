@@ -1111,6 +1111,7 @@ module.exports = {
   lightingSuccessChance,
   // Tai Bwo Wannai Trio's jogre bones are lit on the same tiles as logs.
   canLightFireAt,
+  stepAwayFromFire,
   spawnFire,
   firemakingXpMultiplier,
   rollFireLifetimeTicks,

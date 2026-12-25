@@ -23,6 +23,7 @@ let products = null;
 let cannonballList = null;
 let spearList = null;
 let repairList = null;
+let sailingList = null;
 
 /** The anvil's product grid, interface "smithing". */
 function smithingInterface() {
@@ -117,6 +118,24 @@ function bluriteProducts() {
   }));
 }
 
+/** What Sailing needs from an anvil: { itemId, amount, level, xp, ticks, forge, inputs: [[itemId, amount]], members, quest }. */
+function sailingProducts() {
+  const item = (name) => {
+    const id = core.ItemIdentifiers[name];
+    if (!Number.isInteger(id)) throw new Error(`Smithing: unknown item ${name}`);
+    return id;
+  };
+  sailingList ??= data.sailing.map((entry) => ({
+    ...entry,
+    itemId: item(entry.item),
+    inputs: entry.inputs.map(([name, amount]) => [item(name), amount]),
+    forge: entry.forge === true,
+    members: true,
+    quest: "pandemonium",
+  }));
+  return sailingList;
+}
+
 /** Barbarian spears and hastas by bar: { barId, logId, level, xp, spearId, hastaId }. */
 function spears() {
   const objId = (name) => core.CacheDefinitions.getObjId(name);
@@ -165,5 +184,6 @@ module.exports = {
   cannonballs,
   repairs,
   bluriteProducts,
+  sailingProducts,
   spears,
 };

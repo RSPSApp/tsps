@@ -8,7 +8,8 @@
  * Not on the Wiki (to check against a capture): one party per chat-channel, made by a Recruit or above; the board lists 40;
  * the preferred size, combat level and skill total are only shown, never enforced; Challenge
  * Mode is a party setting that can't change once the party is inside; a leader leaving hands
- * the party to the highest-ranked raider who can kick, or else disbands it.
+ * the party to the highest-ranked raider who can kick, or else disbands it (a leader who only
+ * logs out keeps it while anyone is inside its raid).
  * rsprox captures 820, 843 and 3389: the party also has a scale (a number of players to scale the
  * raid by, 0 for none) and a map layout (Small, Large or Full; Challenge Mode is always Full).
  * The maker's last scale and layout are remembered for their next party.
@@ -90,6 +91,11 @@ function delist(party) {
   if (index >= 0) advertised.splice(index, 1);
 }
 
+/** Whether the party's leader is in its chat-channel, and so can still run or disband it. */
+function leaderInChannel(party) {
+  return party.members().some((member) => party.isLeader(member));
+}
+
 function disband(party) {
   delist(party);
   if (parties.get(party.channelKey) === party) parties.delete(party.channelKey);
@@ -138,4 +144,4 @@ function clear() {
   advertised.length = 0;
 }
 
-module.exports = { Party, partyOf, partyForChannel, create, advertise, delist, disband, appointLeader, all, listed, clear };
+module.exports = { Party, partyOf, partyForChannel, create, advertise, delist, leaderInChannel, disband, appointLeader, all, listed, clear };

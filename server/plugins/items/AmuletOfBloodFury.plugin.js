@@ -14,6 +14,8 @@ function initialize(api) {
   BLOOD_SHARD_ID = core.ItemIdentifiers.BLOOD_SHARD;
 }
 
+const BankCharges = require("./BankCharges");
+
 const BLOOD_FURY_META_KEY = "blood-fury";
 const BLOOD_FURY_CHARGES_PER_SHARD = 10000;
 const BLOOD_FURY_MAX_CHARGES = 30000;
@@ -259,6 +261,12 @@ function fillCharges(event) {
   event.handled = true;
 }
 
+const BANK_CHARGES = {
+  group: 4356, attribute: "bank-charges:amulet-of-blood-fury", max: BLOOD_FURY_MAX_CHARGES,
+  step: BLOOD_FURY_CHARGES_PER_SHARD, materials: [["BLOOD_SHARD", 1]],
+  read: bloodFuryCharges, write: setBloodFuryCharges,
+};
+
 module.exports = {
   name: "AmuletOfBloodFury",
   description: "Amulet of blood fury: made from a Blood shard and amulet of fury, 30,000 charges, heals from damage dealt with its proc graphic, counts down every 500 hits, with Check and Revert.",
@@ -269,6 +277,7 @@ module.exports = {
     api.onItemOnItem("Blood shard", "Amulet of blood fury", chargeFromShard, { noted: false });
     api.onItemAction("Amulet of blood fury", { Check: check, Revert: revert });
     api.onCustomEvent("item:fill-charges", fillCharges);
+    BankCharges.register(api, BANK_CHARGES);
     api.onCustomEvent("combat:hit-queued", onHitQueued);
     api.onCombatHitResolved(onHitResolved);
   },

@@ -19,7 +19,6 @@ const PHASE = Object.freeze({
  */
 const SUPPLY_DESPAWN_TICKS = 144000; // 24 hours of 0.6 s ticks.
 
-const activeMatches = new Set();
 const matchByPlayer = new WeakMap();
 let matchSerial = 0;
 let core = null;
@@ -89,7 +88,6 @@ class BarbarianAssaultMatch {
     for (const [player, role] of this.team) {
       this.players.set(player, this.createPlayerState(player, role));
     }
-    activeMatches.add(this);
     for (const player of this.players.keys()) matchByPlayer.set(player, this);
   }
 
@@ -119,7 +117,10 @@ class BarbarianAssaultMatch {
   start() {
     if (this.ended) return;
     this.phase = PHASE.WAVE;
-    for (const player of this.players.keys()) this.moveIntoArena(player);
+    for (const player of this.players.keys()) {
+      player.getPacketSender().sendInterfaceRemoval(); // whatever window they still had open at the Outpost
+      this.moveIntoArena(player);
+    }
     this.beginWave();
   }
 
@@ -299,14 +300,13 @@ class BarbarianAssaultMatch {
     return npc;
   }
 
+  /** The wave's strength, on this monster alone: its definition is every match's, on whatever wave that one is. */
   applyPenanceStats(npc, type, hp) {
-    const definition = npc.getDefinition();
     const combat = Math.max(1, 20 + this.wave * 6 + (type === "runner" ? 0 : 5));
-    definition.combatLevel = combat;
-    const stats = definition.getStats();
+    const stats = [...npc.getDefinition().getStats()];
     for (let i = 0; i < 3; i++) stats[i] = Math.max(1, combat - 10);
-    definition.setMaxHitpoints(Math.max(1, hp));
-    npc.setHitpoints(Math.max(1, hp));
+    npc.setCombatOverride({ stats });
+    npc.setMaxHitpoints(Math.max(1, hp)).setHitpoints(Math.max(1, hp));
   }
 
   setupTraps() {
@@ -318,11 +318,15 @@ class BarbarianAssaultMatch {
     for (const trap of this.traps) trap.object = this.placeObject(data.OBJECT.RUNNER_TRAP_2, trap.location);
   }
 
-  /** Swaps every map object on a tile for one match-owned object, remembering the originals. */
+  /**
+   * Swaps every map object on a tile for one match-owned object, remembering the originals.
+   * Every match stands on the same tiles, so an object in another instance is that one's.
+   */
   placeObject(id, at) {
     const originals = [];
     for (const object of this.core.World.getObjects()) {
-      if (object.getLocation().equals(at)) originals.push(object);
+      const area = object.getPrivateArea?.();
+      if ((!area || area === this.area) && object.getLocation().equals(at)) originals.push(object);
     }
     for (const original of originals) this.core.ObjectManager.deregister(original, false);
     const shape = originals[0];
@@ -471,7 +475,7 @@ class BarbarianAssaultMatch {
   }
 
   processHealer(npc) {
-    const runner = this.nearestNpc(npc.getLocation(), (other) => other.__baType === "runner" && other.getHitpoints() < this.maxHitpoints(other));
+    const runner = this.nearestNpc(npc.getLocation(), (other) => other.__baType === "runner" && other.getHitpoints() < other.getMaxHitpoints());
     if (runner && this.elapsedTicks >= (npc.__baNextAction ?? 0)) {
       const at = runner.getLocation();
       if (distance(npc.getLocation(), at) > 3) this.route(npc, at);
@@ -592,6 +596,7 @@ class BarbarianAssaultMatch {
         const spawn = this.spawnPenance("fighter", 30, this.arena.caves[0]);
         spawn.__baType = "queenspawn";
         spawn.setNpcTransformationId?.(data.NPC.QUEEN_SPAWN);
+        spawn.setCombatOverride(null); // It fights with the Queen spawn's own levels.
         this.npcMeta.set(spawn, { type: "queenspawn", hp: 30 });
       }
     }
@@ -622,10 +627,6 @@ class BarbarianAssaultMatch {
     poison.damage = Math.max(1, poison.damage - 1);
     this.damageNpc(npc, damage, null);
     if (poison.ticks <= 0) npc.__baPoison = null;
-  }
-
-  maxHitpoints(npc) {
-    return npc.getDefinition?.().getHitpoints?.() ?? npc.getHitpoints();
   }
 
   nearestPlayer(at) {
@@ -1434,7 +1435,6 @@ class BarbarianAssaultMatch {
     this.players.clear();
     this.team.clear();
     for (const player of finished) matchByPlayer.delete(player);
-    activeMatches.delete(this);
     try { this.area.destroy(); } catch { /* already destroyed */ }
     this.onFinished?.(this);
   }
@@ -1505,7 +1505,6 @@ module.exports = {
   BarbarianAssaultMatch,
   MatchArea,
   PHASE,
-  activeMatches,
   matchFor,
   createMatch(api, team, onFinished) {
     core = api.core;

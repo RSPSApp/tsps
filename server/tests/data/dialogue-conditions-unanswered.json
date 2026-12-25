@@ -253,22 +253,6 @@
     "If the player has not paid Andras 1,000,000 coins for permanent access:": 1
    }
   },
-  "Andros Mai": {
-   "quest": {
-    "With at least one Vet'ion kill:": 1,
-    "With no Vet'ion kills:": 1
-   },
-   "items": {
-    "If the player does not have enough coins:": 1,
-    "If the player has enough coins:": 1,
-    "With both in the inventory:": 1,
-    "With only Viggora's chainmace in the inventory:": 1,
-    "With only the Claws of Callisto in the inventory:": 1
-   },
-   "state": {
-    "If the player has Viggora's chainmace or the Claws of Callisto:": 1
-   }
-  },
   "Another Slice of H.A.M.": {
    "scene": {
     "If that was the sixth artefact handed in:": 6,
@@ -746,14 +730,6 @@
     "If the player is on a members world:": 1
    }
   },
-  "Bobawu": {
-   "refused": {
-    "If Monkey Madness II is not completed:": 1,
-    "If more than one lap has been completed:": 1,
-    "If no laps have been completed:": 1,
-    "If one lap has been completed:": 1
-   }
-  },
   "Bologa": {
    "own": {
     "If the player has at least level 50 Prayer while wearing a Zamorakian item and having 75,000 coins:": 1,
@@ -1151,17 +1127,6 @@
     "Otherwise:": 1
    }
   },
-  "Cobado": {
-   "refused": {
-    "If the player does not have an orange on their head:": 1,
-    "If the player has an orange on their head and all of the Varlamore tokens, and has not received the reward yet:": 1,
-    "If the player has an orange on their head, the purple token but not all of the other tokens, and has not received the blueberry muffin:": 1,
-    "If the player has an orange on their head:": 1
-   },
-   "items": {
-    "If the player hasn't received the one coin yet:": 1
-   }
-  },
   "Cold War": {
    "scene": {
     "If missing the hammer:": 1,
@@ -1283,19 +1248,7 @@
     "If Protect from Melee is active:": 1
    }
   },
-  "Dark Mage": {
-   "items": {
-    "If the Iban staff has full 120 charges left:": 1,
-    "If the player has at least 200,000 coins in inventory:": 1,
-    "If the player has less than 100,000 coins:": 1
-   }
-  },
   "Dark Mage (Abyss)": {
-   "refused": {
-    "If the player already has a Colossal pouch:": 1,
-    "If the player does not have a free inventory space:": 1,
-    "If the player has a free inventory space:": 1
-   },
    "scene": {
     "When given a reward casket:": 1,
     "When given another clue scroll:": 1,
@@ -1379,22 +1332,6 @@
     "If the player selects herbs:": 1,
     "If the player selects logs:": 1,
     "If the player selects ore:": 1
-   }
-  },
-  "Derse Venator": {
-   "quest": {
-    "With at least one Callisto kill:": 1,
-    "With no Callisto kills:": 1
-   },
-   "items": {
-    "If the player does not have enough coins:": 1,
-    "If the player has enough coins:": 1,
-    "With both in the inventory:": 1,
-    "With only Craw's bow in the inventory:": 1,
-    "With only the Fangs of Venenatis in the inventory:": 1
-   },
-   "state": {
-    "If the player has Craw's bow or the Fangs of Venenatis:": 1
    }
   },
   "Desert Treasure II - The Fallen Empire": {
@@ -1632,16 +1569,6 @@
    "quest": {
     "After The Giant Dwarf:": 1,
     "During The Giant Dwarf:": 1
-   }
-  },
-  "Dwarven Boatman (ore hauler)": {
-   "items": {
-    "If the player has 1 gold ore:": 1,
-    "If the player has no gold ore:": 1,
-    "If the player is wearing the Ring of Charos(a):": 1
-   },
-   "account": {
-    "If the player does not have sufficient bank space or is an Ultimate Ironman:": 1
    }
   },
   "Dwarven Ferryman": {
@@ -2150,12 +2077,6 @@
     "While waiting for a response by the player:": 1
    }
   },
-  "Geoff": {
-   "quest": {
-    "If the player has never trapped goats before:": 1,
-    "If the player has trapped goats before first speaking to Geoff:": 1
-   }
-  },
   "Ghommal": {
    "scene": {
     "If the player does not have free inventory space:": 1,
@@ -2367,12 +2288,6 @@
    "state": {
     "If the player is not the group's leader:": 1,
     "If the player is the group's leader:": 1
-   }
-  },
-  "Guard (Mountain Camp)": {
-   "quest": {
-    "If the player has done The Fremennik Trials:": 1,
-    "If the player has not done The Fremennik Trials:": 1
    }
   },
   "Guard Vemmeldo": {
@@ -3001,18 +2916,12 @@
    }
   },
   "Laidee Gnonock": {
-   "refused": {
-    "With a Slayer helmet:": 1,
-    "Without a Slayer helmet:": 1
-   },
    "scene": {
     "If the player does not have free inventory space:": 1,
     "If the player has one free inventory space:": 1
    },
    "state": {
-    "If the player has claimed the elite, master, or grandmaster rewards:": 1,
-    "If the player has claimed the rewards for any combat tier:": 1,
-    "If the player has unclaimed rewards:": 1
+    "If the player has claimed the rewards for any combat tier:": 1
    }
   },
   "Lammy Langle": {
@@ -3912,22 +3821,6 @@
     "If the player has paid the entry fee:": 1
    }
   },
-  "Phabelle Bile": {
-   "quest": {
-    "With at least one Venenatis kill:": 1,
-    "With no Venenatis kills:": 1
-   },
-   "items": {
-    "If the player does not have enough coins:": 1,
-    "If the player has enough coins:": 1,
-    "With both in the inventory:": 1,
-    "With only Thammaron's sceptre in the inventory:": 1,
-    "With only the Skull of Vet'ion in the inventory:": 1
-   },
-   "state": {
-    "If the player has Thammaron's sceptre or the Skull of Vet'ion:": 1
-   }
-  },
   "Pillory Guard": {
    "scene": {
     "If the player does not respond in time:": 1,
@@ -3988,11 +3881,6 @@
   "Prince Ali Rescue": {
    "scene": {
     "If the player has inventory space:": 2
-   },
-   "items": {
-    "If the player is carrying 101 or more coins:": 1,
-    "If the player is carrying 21-100 coins:": 1,
-    "If the player is carrying a pot of flour:": 1
    }
   },
   "Prince Itzla Arkan": {
@@ -4270,17 +4158,6 @@
   },
   "Ru Merald": {
    "scene": {
-    "If the gemstone crab is not nearby:": 1,
-    "The gemstone crab is nearby:": 1,
-    "The gemstone crab is north east:": 1,
-    "The gemstone crab is north west:": 1,
-    "The gemstone crab is north:": 1,
-    "The gemstone crab is south east:": 1,
-    "The gemstone crab is south west:": 1,
-    "The gemstone crab is south:": 1,
-    "While the gemstone crab is moving:": 1
-   },
-   "state": {
     "If the gemstone crab is not nearby:": 1,
     "The gemstone crab is nearby:": 1,
     "The gemstone crab is north east:": 1,
@@ -5226,12 +5103,6 @@
     "If the player reclaims one medallion:": 1
    }
   },
-  "The Collector": {
-   "items": {
-    "If the player does not have a collection log in their inventory or bank:": 1,
-    "If the player has a collection log in their inventory or bank:": 1
-   }
-  },
   "The Curse of Arrav": {
    "scene": {
     "If the player does not have a key:": 1,
@@ -5848,11 +5719,6 @@
    },
    "account": {
     "If the player is on a PvP world:": 1
-   }
-  },
-  "Yadech Strongarm": {
-   "state": {
-    "If the player has no tokens to claim:": 1
    }
   },
   "Yama": {

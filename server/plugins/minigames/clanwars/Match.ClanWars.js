@@ -486,6 +486,10 @@ function dyingStarts({ player, killer }) {
 function keepItems(event) {
   if (inBattle(event.player)) event.shouldDrop = false;
 }
+/** The Items Kept on Death screen's message. */
+function deathNotice(notice) {
+  if (inBattle(notice.player)) notice.place = C.DEATH_NOTICE;
+}
 function deathBegan({ player }) {
   if (inBattle(player)) Keeping.rememberForDeath(player);
   else Keeping.forgetDeath(player);
@@ -592,6 +596,7 @@ function attach(api) {
   api.onCustomEvent("bounty-hunter:weapon-area", allowBountyHunterWeapons);
   api.onCustomEvent("combat:safe-pvp", describeSafePvp);
   api.onShouldDropItemsOnDeath(keepItems);
+  api.onCustomEvent("items-kept-on-death:notice", deathNotice);
   api.onPlayerDeath(died);
   api.onCustomEvent("friends-chat:left", channelLeft);
   api.onPlayerDisconnect(gone);

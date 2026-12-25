@@ -1,0 +1,14 @@
+{
+  "item": "Quests/The Tourist Trap",
+  "note": "2026-12-24, branch review/tourist-trap-r3: a talk of the quest ends once its player was moved away or died; a line, menu or box continued after that gives, takes and starts nothing, and no talk starts a scene over a running one. Ours, as no recording shows a player leaving one. Verified by server/tests/tourist-trap-exits-*.test.cjs, which leave every talk and scene by every way out, and server/tests/tourist-trap-left-talks.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/touristtrap/Talks.TouristTrap.js",
+    "server/plugins/quests/touristtrap/Ana.TouristTrap.js",
+    "server/plugins/quests/touristtrap/WoodenCart.TouristTrap.js",
+    "server/plugins/quests/touristtrap/Tenti.TouristTrap.js",
+    "server/plugins/quests/touristtrap/Dart.TouristTrap.js",
+    "server/plugins/quests/quests/TouristTrap.Quest.js",
+    "server/tests/tourist-trap-exits.cjs",
+    "server/tests/tourist-trap-left-talks.test.cjs"
+  ]
+}

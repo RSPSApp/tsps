@@ -116,6 +116,50 @@ class LifecycleRecoveryTest {
             .map(e -> e.getVarpId() + "/" + e.getVarbitId() + "=" + e.getValue())
             .toList());
   }
+
+  @Test
+  void tasteOfHopeRecognisesTheCrateChainAndSavedChains() {
+    try (var engine = new BridgeEngine()) {
+      for (int chain : new int[] {32886, 22414}) {
+        var session = "flail-" + chain;
+        var req = BridgeTest.request(session, 1, "taste_of_hope");
+        var s = req.getAsJsonObject("snapshot");
+        s.addProperty("baseX", 3544);
+        s.addProperty("baseY", 9560);
+        s.add(
+            "localPlayer",
+            JsonParser.parseString("{\"name\":\"fixture\",\"x\":3600,\"y\":9610,\"plane\":0}"));
+        s.getAsJsonObject("questStates")
+            .addProperty(
+                "" + com.questhelper.questinfo.QuestHelperQuest.A_TASTE_OF_HOPE.getId(), "IN_PROGRESS");
+        s.getAsJsonObject("varbits")
+            .addProperty("" + com.questhelper.questinfo.QuestVarbits.QUEST_A_TASTE_OF_HOPE.getId(), 125);
+        s.add("inventory", JsonParser.parseString("[{\"id\":2963,\"quantity\":1}]"));
+        var result = engine.evaluate(req);
+        assertEquals("active", result.get("status").getAsString(), result.toString());
+        assertTrue(
+            result.getAsJsonObject("activeStep").get("text").toString().contains("crate for a chain"),
+            result.toString());
+
+        s.add(
+            "inventory",
+            JsonParser.parseString(
+                "[{\"id\":22435,\"quantity\":1},{\"id\":7639,\"quantity\":1},{\"id\":"
+                    + chain + ",\"quantity\":1}]"));
+        for (int tick = 2; tick <= 3; tick++) {
+          if (tick == 3) assertTrue(engine.closeSession(session));
+          req.addProperty("sequence", tick);
+          s.addProperty("tick", tick);
+          result = engine.evaluate(req);
+          assertEquals("active", result.get("status").getAsString(), result.toString());
+          assertTrue(
+              result.getAsJsonObject("activeStep").get("text").toString().contains("rod of ivandis"),
+              result.toString());
+        }
+      }
+    }
+  }
+
   @Test
   void crabQuestKnowsTheFlotsamByItsNewIds() {
     try (var engine = new BridgeEngine()) {

@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Dragon Slayer II",
-  "note": "2026-12-23, branch fix/ds2-bob-dream-steps: Bob the cat now shows by the Sphinx and then on Lunar Isle in the dream chapter; quest varbit 6104 stayed at 90, which hides him, until the player was inside the dream. Verified by server/tests/dragon-slayer-ii-bob.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/tests/dragon-slayer-ii-bob.test.cjs"
-  ]
-}

@@ -4179,6 +4179,19 @@ test('an addition plate’s 6561 is a synth on the player who stepped, for a ste
     'a synth 6561 on the player for each of the two steps, as live sends one per sum step (227/01852)');
 });
 
+test('the addition tablet reads its number in live’s colour form, which the RuneLite helper matches (Path of Scabaras)', (t) => {
+  const Scabaras = require('../plugins/minigames/toa/Scabaras.TombsOfAmascut');
+  const player = roomPlayer('reader', 3538, 5277);
+  const { room } = roomFixture(Scabaras, 'SCABARAS_PUZZLE', [player]);
+  Object.assign(room, { sumGoal: 31, canUse: () => true });
+  player.messages.length = 0;
+  room.readTablet(player);
+  assert.deepEqual(player.messages, ['The number @mes_hl_red@31</col> has been hastily chipped into the stone.'],
+    'live rev 243 (two raids: 31 and 34); the plugin strips tags and matches `The number @.*@(\\d+) has been...`');
+  const stripped = player.messages[0].replace(/<[^>]*>/g, '');
+  assert.ok(/^The number @.*@(\d+) has been hastily chipped into the stone\.$/.test(stripped), 'what the plugin’s pattern sees');
+});
+
 test('a matched pair plays 6561 at both its tiles, and the last pair sends no found_gem', (t) => {
   const Scabaras = require('../plugins/minigames/toa/Scabaras.TombsOfAmascut');
   const player = roomPlayer('matcher', 3571, 5274);

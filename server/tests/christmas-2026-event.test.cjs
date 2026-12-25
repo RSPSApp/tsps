@@ -15,6 +15,7 @@ const Progress = require("../plugins/world/seasonal/Progress.ChangeOfClaus");
 const Scene = require("../plugins/world/seasonal/Scene.ChangeOfClaus");
 const Actors = require("../plugins/world/seasonal/Actors.ChangeOfClaus");
 const Cutscene = require("../plugins/world/seasonal/Cutscene.ChangeOfClaus");
+const Pause = require("../plugins/world/seasonal/Pause.ChangeOfClaus");
 const archive = require("../plugins/world/seasonal/data/christmas-2026-archive.json");
 const data = require("../plugins/world/seasonal/data/christmas-2026-scene.json");
 
@@ -87,44 +88,58 @@ async function converse(f) {
     tick(2);
     seeNearbyNpcs(f.player);
     const current = f.player.getDialogueManager().getCurrent();
+    if (Pause.active(f.player)) continue;
     if (!current) return words;
     assert.equal(MultiChatboxPrompt.getPending(f.player), null, "this event asks no questions");
-    const sender = f.player.getPacketSender();
-    const group = [231, 217, 193, 229, 11].find(value => sender.isChatboxInterface(value));
     words.push(boxText(f, current));
-    await f.connection.dispatch([{ type: "dialogue_continue", widgetId: (group << 16) | 5, childIndex: -1 }]);
-    f.connection.processTurnPackets();
+    await next(f);
   }
   assert.fail("the conversation did not finish: " + words.slice(-4).join(" / "));
+}
+/** Continues the box on screen. */
+async function next(f) {
+  const sender = f.player.getPacketSender(), group = [231, 217, 193, 229, 11].find(value => sender.isChatboxInterface(value));
+  assert.ok(group, "a box is open");
+  await f.connection.dispatch([{ type: "dialogue_continue", widgetId: (group << 16) | 5, childIndex: -1 }]);
+  f.connection.processTurnPackets();
 }
 function boxText(f, current) {
   const text = current.getText?.() ?? current.text ?? current.lines ?? "";
   return (Array.isArray(text) ? text.join(" ") : String(text)).replace(/<br>/g, " ").replace(/\s+/g, " ");
 }
-async function talk(f, role) {
+function address(f, role) {
   const npc = Actors.get(role), at = npc.getLocation();
   f.player.setLocation(new core.Location(at.getX(), at.getY() - 1, 0));
   assert.ok(npc.getCurrentDefinition(f.player), role + " is there for this player");
   assert.ok(PM.emitNpcInteraction({ player: f.player, npc, clickType: 1, option: 1 }), "Talk-to " + role + " was handled");
+}
+async function talk(f, role) {
+  address(f, role);
   return converse(f);
 }
 async function use(f, symbol, role) {
+  put(f, symbol, role);
+  return converse(f);
+}
+function put(f, symbol, role) {
   const target = Actors.get(role), slot = f.player.getInventory().getSlotForItemId(id(symbol));
   const event = { player: f.player, target, definition: target.getCurrentDefinition(f.player), npcId: target.getId(), targetIndex: target.getIndex(),
     item: f.player.getInventory().get(slot), itemId: id(symbol), slot, interfaceId: 149, handled: false };
   PM.emitItemOnNpc(event);
-  return converse(f);
 }
 function placed(symbol) {
   const row = archive.objects.find(object => object.symbol === symbol);
   return core.ObjectManager.objectsAt(new core.Location(row.x, row.y, row.z)).find(object => Scene.symbolOf(object) === symbol);
 }
 async function click(f, symbol) {
+  press(f, symbol);
+  return converse(f);
+}
+function press(f, symbol) {
   const object = placed(symbol), at = object.getLocation();
   f.player.setLocation(new core.Location(at.getX(), at.getY() - 1, 0));
   assert.ok(PM.emitObjectInteraction({ player: f.player, object, objectId: object.getId(), clickType: 1, option: "Interact",
     location: { x: at.getX(), y: at.getY(), z: 0 }, handled: false }), symbol + " was handled");
-  return converse(f);
 }
 async function enterCode(f, code) {
   const action = f.player.getEnteredAmountAction();
@@ -262,14 +277,14 @@ test("the whole event runs through its own dialogue, once per account", async t 
   assert.ok((await use(f, "xmas26_magic_dust", "spider")).some(words => words.includes("Retreat! Retreat!")));
   assert.equal(state(f).stage, STAGE.RETREAT);
 
-  await talk(f, "square");
+  await talk(f, "start");
   assert.equal(state(f).stage, STAGE.COMPLETE);
   for (const symbol of data.rewards.items) assert.equal(holds(f, symbol), 1, symbol);
   for (const symbol of data.rewards.tradeables) assert.equal(holds(f, symbol), 2, symbol);
   tick(3);
   assert.equal(f.player.getInterfaceId(), core.CacheDefinitions.getInterfaceId("eventscroll"));
   f.player.getPacketSender().sendInterfaceRemoval();
-  assert.match((await talk(f, "square"))[1], /Don't expect this from me next year/);
+  assert.match((await talk(f, "start"))[1], /Don't expect this from me next year/);
   for (const symbol of data.rewards.tradeables) assert.equal(holds(f, symbol), 2, symbol + " only once");
 });
 
@@ -283,7 +298,7 @@ test("a full inventory never loses the letter, the presents, the dust or the rew
   f.player.getInventory().deleteAtSlot(0, 1);
   await talk(f, "decorating");
   assert.equal(holds(f, "xmas26_santas_letter"), 1);
-  f.player.getInventory().deleteAtSlot(1, 1);
+  // The letter goes as the box opens, so its slot takes one present.
   await click(f, "xmas26_present_box_multi");
   assert.deepEqual(await enterCode(f, JOLLY), ["You do not have enough space to take more presents."]);
   assert.equal(holds(f, "xmas26_present_1"), 1);
@@ -301,7 +316,7 @@ test("a full inventory never loses the letter, the presents, the dust or the rew
 
   const h = fixture(t, { stage: STAGE.RETREAT, decorations: 15, delivered: 7, dusted: 7, briefed: true });
   fill(h, 4);
-  assert.match((await talk(h, "square")).at(-1), /7<\/col> more free inventory slots/);
+  assert.match((await talk(h, "start")).at(-1), /7<\/col> more free inventory slots/);
   assert.equal(state(h).stage, STAGE.RETREAT);
   assert.equal(h.player.getInventory().getFreeSlots(), 4, "nothing is given in part");
 });
@@ -309,7 +324,7 @@ test("a full inventory never loses the letter, the presents, the dust or the rew
 test("a new account finishes without the tradeable rewards and collects them after 24 hours", async t => {
   lifetime = 2.5 * 3600;
   const f = fixture(t, { stage: STAGE.RETREAT, decorations: 15, delivered: 7, dusted: 7, briefed: true });
-  assert.match((await talk(f, "square")).at(-1), /play for 22 more hours/);
+  assert.match((await talk(f, "start")).at(-1), /play for 22 more hours/);
   assert.equal(state(f).stage, STAGE.COMPLETE);
   assert.equal(holds(f, "xmas26_wrapping_paper"), 1);
   assert.equal(holds(f, "cert_santa_hat"), 0);
@@ -318,11 +333,11 @@ test("a new account finishes without the tradeable rewards and collects them aft
   f.player.getPacketSender().sendInterfaceRemoval();
   lifetime = DAY;
   fill(f, 2);
-  assert.match((await talk(f, "square")).at(-1), /6<\/col> more free inventory slots/);
+  assert.match((await talk(f, "start")).at(-1), /6<\/col> more free inventory slots/);
   f.player.getInventory().resetItems();
-  assert.ok((await talk(f, "square")).includes("Here, take these..."));
+  assert.ok((await talk(f, "start")).includes("Here, take these..."));
   for (const symbol of data.rewards.tradeables) assert.equal(holds(f, symbol), 2, symbol);
-  assert.ok(!(await talk(f, "square")).includes("Here, take these..."));
+  assert.ok(!(await talk(f, "start")).includes("Here, take these..."));
   assert.equal(holds(f, "cert_santa_hat"), 2);
 });
 
@@ -347,10 +362,215 @@ test("logging out during the invasion saves the player in the house and plays it
   assert.equal(Cutscene.active(f.player), false);
 });
 
+/** What the player sees of a step: the fades, the minimap and the box that ends it, by the tick after the click. */
+function watch(t, f) {
+  const sender = f.player.getPacketSender(), seen = [];
+  let now = 0;
+  const note = text => seen.push(now + " " + text);
+  const { mountSubInterface: mount, sendVarbit: varbitOf } = sender;
+  t.mock.method(sender, "mountSubInterface", (uid, group, type, options) => {
+    const [script] = options?.postScripts ?? [];
+    if (script?.scriptId === 948) note(script.args[1] === 255 ? "fade out" : "fade in");
+    return mount.call(sender, uid, group, type, options);
+  });
+  t.mock.method(sender, "sendVarbit", (varbit, value) => { if (varbit === 6719) note("minimap " + value); return varbitOf.call(sender, varbit, value); });
+  const boxed = () => { const current = f.player.getDialogueManager().getCurrent(); return current ? boxText(f, current) : ""; };
+  return { seen, note, run(ticks, each = () => {}) {
+    let shown = boxed();
+    for (let n = 0; n < ticks; n++) {
+      now++;
+      tick();
+      const text = boxed();
+      if (text && text !== shown) note(text);
+      shown = text;
+      each();
+    }
+    return seen;
+  } };
+}
+
+test("a decoration box goes up behind a fade with the minimap dark, and the message comes two ticks later", async t => {
+  const f = fixture(t, { stage: STAGE.DECORATING }), other = fixture(t, { stage: STAGE.DECORATING }), w = watch(t, f);
+  press(f, "xmas26_decoration_box_multi_1");
+  assert.equal(varbit(f, "xmas26_decoration_1"), 0, "not before the screen is dark");
+  press(f, "xmas26_decoration_box_multi_1");
+  press(f, "xmas26_decoration_box_multi_2");
+  assert.deepEqual([...Actors.get("start").getCurrentDefinition(f.player).getActions()][0], "Talk-to");
+  PM.emitNpcInteraction({ player: f.player, npc: Actors.get("start"), clickType: 1, option: 1 });
+  let up = 0;
+  w.run(6, () => { if (!up && varbit(f, "xmas26_decoration_1")) { up = 1; w.note("box up"); assert.ok(Actors.get("decorating").getCurrentDefinition(f.player)); } });
+  assert.deepEqual(w.seen, ["0 fade out", "1 minimap 2", "2 minimap 0", "2 fade in", "2 box up", "4 You set up the decorations."]);
+  assert.equal(state(f).decorations, 1, "the clicks in between did nothing");
+  assert.equal(state(other).decorations, 0);
+  await converse(f);
+  assert.equal(Pause.active(f.player), false);
+  assert.deepEqual(await click(f, "xmas26_decoration_box_multi_2"), ["You set up the decorations."]);
+});
+
+test("the present box opens behind a fade: the letter goes with the code, the presents come with the message", async t => {
+  const f = fixture(t, { stage: STAGE.LETTER, decorations: 15 }), w = watch(t, f);
+  for (let n = 0; n < 2; n++) f.player.getInventory().addItem(new core.Item(id("xmas26_santas_letter"), 1));
+  await click(f, "xmas26_present_box_multi");
+  w.seen.length = 0;
+  f.player.getEnteredAmountAction().execute(JOLLY);
+  assert.equal(holds(f, "xmas26_santas_letter"), 0);
+  assert.equal(state(f).stage, STAGE.LETTER);
+  let open = false;
+  w.run(5, () => {
+    if (!open && state(f).stage === STAGE.PRESENTS) { open = true; w.note("open"); assert.equal(holds(f, "xmas26_present_1"), 0); }
+  });
+  assert.deepEqual(w.seen, ["0 fade out", "2 fade in", "2 open", "4 You take some presents from the box."]);
+  assert.equal(holds(f, "xmas26_present_1"), 1);
+  assert.ok(Actors.get("presentsBox").getCurrentDefinition(f.player));
+});
+
+test("the dust fells a minion among stars, which goes two ticks later, and the last takes the dust along", async t => {
+  const f = fixture(t, { stage: STAGE.INVASION, decorations: 15, delivered: 7, briefed: true });
+  f.player.getInventory().addItem(new core.Item(id("xmas26_magic_dust"), 1));
+  const sparkle = core.CacheDefinitions.getSpotanimId("gublinch_snow_spell");
+  // pyrefiend_death, spider_update_death and horror_crab_hide; the player's own is human_pickpocket.
+  const falls = { icefiend: 1580, spider: 5329, crab: 1314 }, SPRINKLE = 881, moves = [], sender = f.player.getPacketSender();
+  t.mock.method(f.player, "performAnimation", animation => moves.push(["player", animation.getId()]));
+  t.mock.method(sender, "sendNpcSpotAnimationSpecific", (npc, graphic) => { moves.push([Actors.role(npc), "stars " + graphic.getId()]); return sender; });
+  t.mock.method(sender, "sendNpcAnimationSpecific", (npc, animation) => { moves.push([Actors.role(npc), animation.getId()]); return sender; });
+  // Somebody else at the same step, whose minions all stay.
+  const other = fixture(t, { stage: STAGE.INVASION, decorations: 15, delivered: 7, briefed: true });
+  for (const method of ["sendNpcSpotAnimationSpecific", "sendNpcAnimationSpecific"]) t.mock.method(other.player.getPacketSender(), method, () => assert.fail("the dust is not theirs"));
+  const theirs = npc => { const { animation, graphics } = other.player.getSession().createNpcView(npc); return { animation, graphics }; };
+  for (const [index, role] of ["icefiend", "spider", "crab"].entries()) {
+    const npc = Actors.get(role), before = theirs(npc);
+    moves.length = 0;
+    put(f, "xmas26_magic_dust", role);
+    assert.deepEqual(moves, [], "the minion still speaks");
+    await next(f);
+    const played = [["player", SPRINKLE], [role, "stars " + sparkle], [role, falls[role]]];
+    assert.deepEqual(moves, played);
+    put(f, "xmas26_magic_dust", role);
+    const w = watch(t, f);
+    let gone = false;
+    w.run(4, () => { if (!gone && !npc.getCurrentDefinition(f.player)) { gone = true; w.note("gone " + holds(f, "xmas26_magic_dust")); } });
+    assert.deepEqual(w.seen.sort(), index < 2 ? ["2 gone 1"] : ["2 From the distance you hear shouting.", "2 gone 0"]);
+    assert.deepEqual(moves, played, "a second pinch meanwhile does nothing");
+    assert.deepEqual(theirs(npc), before, "nobody else sees any of it");
+    assert.ok(npc.getCurrentDefinition(other.player), "and it still stands there for them");
+  }
+  await converse(f);
+  assert.equal(state(f).stage, STAGE.RETREAT);
+  assert.equal(f.messages.at(-1), "The minions retreat! You should return to Anti-Santa.");
+  assert.ok(Actors.get("start").getCurrentDefinition(f.player), "Anti-Santa waits by the palace gate");
+  assert.ok(!Actors.get("square").getCurrentDefinition(f.player));
+});
+
+test("leaving in the middle of a step still does it, once, and lets the player go", async t => {
+  const steps = {
+    box: { from: { stage: STAGE.DECORATING }, begin: f => press(f, "xmas26_decoration_box_multi_1"), done: f => state(f).decorations === 1 },
+    presents: { from: { stage: STAGE.LETTER, decorations: 15 }, begin: async f => { await click(f, "xmas26_present_box_multi"); f.player.getEnteredAmountAction().execute(JOLLY); },
+      done: f => state(f).stage === STAGE.PRESENTS },
+    dust: { from: { stage: STAGE.INVASION, decorations: 15, delivered: 7, dusted: 6, briefed: true },
+      begin: async f => { f.player.getInventory().addItem(new core.Item(id("xmas26_magic_dust"), 1)); put(f, "xmas26_magic_dust", "icefiend"); await next(f); },
+      done: f => state(f).stage === STAGE.RETREAT && holds(f, "xmas26_magic_dust") === 0 },
+  };
+  const leave = {
+    logout: f => PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() }),
+    death: f => PM.emitCustomEvent("player:died", { player: f.player }),
+    "the event closing": () => setWindow(PM, "christmas-2026", false),
+  };
+  for (const [step, { from, begin, done }] of Object.entries(steps)) for (const [way, go] of Object.entries(leave)) for (const ticks of [0, 1, 3]) {
+    if (step === "dust" && ticks === 3) continue; // over by then
+    const f = fixture(t, from), name = `${step}, ${way} after ${ticks}`;
+    await begin(f);
+    tick(ticks);
+    assert.equal(Pause.active(f.player), true, name);
+    try {
+      go(f);
+      assert.equal(Pause.active(f.player), false, name);
+      assert.equal(done(f), true, name);
+      assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, name);
+      const after = JSON.stringify(state(f));
+      tick(6);
+      assert.equal(JSON.stringify(state(f)), after, name + ": nothing more happens");
+      assert.equal(holds(f, "xmas26_present_1"), 0, name);
+    } finally {
+      setWindow(PM, "christmas-2026", true);
+    }
+  }
+});
+
+test("the invasion is live's three shots with its cast, and gives the player their view back", async t => {
+  const f = fixture(t, { stage: STAGE.DELIVERED, decorations: 15, delivered: 7 }, new core.Location(3238, 3410, 0));
+  const sender = f.player.getPacketSender(), w = watch(t, f), cameras = [], view = f.player.getNpcViewDistance();
+  let now = 0, over = false;
+  const where = (x, y) => { const spot = f.player.getPrivateArea().toSource(new core.Location(x, y, 0)); return [spot.getX(), spot.getY()]; };
+  t.mock.method(sender, "sendCameraMoveTo", (x, y, height, rates) => { cameras.push([now, "from", ...where(x, y), height, rates.rate]); return sender; });
+  t.mock.method(sender, "sendCameraLookAt", (x, y, height) => { cameras.push([now, "at", ...where(x, y), height]); return sender; });
+  const api = PM.createApi("ChristmasTest");
+  assert.equal(Cutscene.start({ core, spawnNpc: api.spawnNpc, removeNpc: api.removeNpc }, f.player, () => { over = true; }), true);
+  const cast = () => [...core.World.getNpcs()].filter(npc => npc?.isRegistered() && npc.__questSceneOwner === f.player)
+    .map(npc => ({ name: npc.getCurrentDefinition(f.player)?.getName() ?? npc.getDefinition().getName(), at: where(npc.getLocation().getX(), npc.getLocation().getY()), npc }));
+  const paths = new Map();
+  for (now = 1; now <= 30; now++) {
+    w.run(1);
+    for (const { npc, at } of cast()) { npc.getMovementQueue().process(); if (!paths.has(npc)) paths.set(npc, [at]); }
+    for (const { npc, at } of cast()) paths.get(npc)[now] = at;
+    if (now === 10) assert.deepEqual([f.player.isAppearanceHidden(), f.player.getNpcViewDistance() >= data.cutscene.npcViewDistance], [true, true]);
+  }
+  assert.deepEqual(w.seen.filter(text => !text.includes("minimap")), ["0 fade out", "4 fade in", "24 fade out", "30 fade in"]);
+  assert.equal(over, true);
+  assert.deepEqual([f.player.isAppearanceHidden(), f.player.getNpcViewDistance()], [false, view]);
+  assert.deepEqual(cameras.map(row => row.join(" ")), [
+    "2 from 3255 3429 700 232", "2 at 3270 3429 0", "12 from 3279 3429 700 232", "12 at 3260 3429 0",
+    "18 from 3246 3428 400 232", "18 at 3270 3428 0", "18 from 3260 3428 400 4", "18 at 3270 3428 0",
+  ]);
+  assert.equal(paths.size, 8);
+  // A client draws 25 tiles around the player: the shots' ground and the whole cast are in it.
+  const [px, py] = data.cutscene.player, off = ([x, y]) => Math.max(Math.abs(x - px), Math.abs(y - py));
+  for (const path of paths.values()) for (const tile of path.slice(2, 30)) assert.ok(off(tile) <= data.cutscene.npcViewDistance, tile.join());
+  for (const { from, lookAt } of data.cutscene.shots) assert.ok(off(from) <= 25 && off(lookAt) <= 25, from.join());
+  const starts = [...paths.values()];
+  for (const path of starts) {
+    assert.deepEqual(path[4], path[2], "they wait until the fade is over");
+    assert.notDeepEqual(path[5], path[4], "all set off together");
+  }
+  // Where the videos' shots show them: tick, then the tile each of the eight stands on, in the data's order.
+  for (const [at, tiles] of [
+    [12, ["3268,3428", "3269,3434", "3271,3431", "3271,3428", "3272,3428", "3270,3430", "3271,3427", "3271,3424"]],
+    [13, ["3267,3428", "3268,3434", "3271,3432", "3271,3428", "3271,3427", "3269,3430", "3270,3427", "3271,3423"]],
+    [23, ["3257,3428", "3258,3434", "3263,3434", "3261,3428", "3271,3417", "3259,3430", "3260,3427", "3271,3417"]],
+  ]) assert.deepEqual(starts.map(path => path[at].join()), tiles, "tick " + at);
+});
+
+test("the start and the end of the event say and show what live does", async t => {
+  lifetime = DAY;
+  const red = text => `<col=ef1020>${text}</col>`, LINK = "<col=081190>A Change of Claus</col>";
+  const g = fixture(t);
+  await talk(g, "start");
+  assert.deepEqual(g.messages, ["You've started the Christmas event: " + LINK]);
+  const DONE = { stage: STAGE.RETREAT, decorations: 15, delivered: 7, dusted: 7, briefed: true };
+  const received = ["Wrapping paper", "Pyjama top", "Pyjama bottoms"].map(name => "You've received a holiday item: " + red(name));
+  const ending = ["You've completed the Christmas event: " + LINK, red("All current and previous Christmas event rewards have been unlocked at Diango in Draynor village.")];
+  const lastYear = ["Jad jumper", "Beer belly sweater", "Christmas dinner", "Lovley jubbly bib"].map(name => `You've unlocked a holiday item: ${red(name)} - collect it from Diango.`);
+  for (const [had, unlocks] of [[[], lastYear], [["xmas25_bib", "xmas25_christmas_dinner", "xmas25_beer_belly_sweater", "xmas25_contest_jumper"], []], [["xmas25_contest_jumper"], lastYear.slice(1)]]) {
+    const f = fixture(t, DONE), sender = f.player.getPacketSender(), sent = {};
+    f.player.setAttribute("holiday-rewards:unlocked", had);
+    const part = uid => ["event_title", "event_model", "event_type_model"].find(name => core.CacheDefinitions.getComponentId("eventscroll:" + name) === uid);
+    t.mock.method(sender, "sendJingle", jingle => { sent.jingle = jingle; return sender; });
+    t.mock.method(sender, "sendInterfaceColour", (uid, colour) => { sent[part(uid)] = colour; return sender; });
+    t.mock.method(sender, "sendItemOnInterfaces", (uid, item) => { sent[part(uid)] = item; return sender; });
+    await talk(f, "start");
+    const music = f.messages.filter(message => message.startsWith("You have unlocked a new music track"));
+    assert.deepEqual(f.messages, [...received, ...unlocks, ...music, ...ending]);
+    assert.ok(music.at(-1).endsWith("All the Trimmings"));
+    tick(3);
+    // 862332 packed as RGB555.
+    assert.deepEqual(sent, { jingle: 297, event_title: 16 << 10 | 4 << 5 | 6,
+      event_model: id("xmas26_sleepy_pyjamas_top"), event_type_model: id("santa_hat") });
+  }
+});
+
 test("Diango gives this year's and every earlier Christmas event's items back", async t => {
   lifetime = DAY;
   const f = fixture(t, { stage: STAGE.RETREAT, decorations: 15, delivered: 7, dusted: 7, briefed: true });
-  await talk(f, "square");
+  await talk(f, "start");
   const unlocked = f.player.getAttribute("holiday-rewards:unlocked");
   for (const symbol of [...data.rewards.items, "xmas25_bib", "xmas25_contest_jumper", "xmas24_dog_mask", "xmas_yoyo"]) assert.ok(unlocked.includes(symbol), symbol);
   const used = { player: f.player, completion: "christmas-2026" };
@@ -368,8 +588,12 @@ test("the event's items read, eat and stay out of the bank", async t => {
   };
   act("xmas26_present_1", "Read-tag");
   assert.equal(f.messages.at(-1), "To a boy in the south of Varrock.");
+  const lines = {}, send = f.player.getPacketSender().sendString;
+  f.player.getPacketSender().sendString = function (text, uid) { lines[uid] = text; return send.call(this, text, uid); };
   act("xmas26_santas_letter", "Read");
-  assert.equal(f.player.getInterfaceId(), core.CacheDefinitions.getInterfaceId("messagescroll2"));
+  assert.equal(f.player.getInterfaceId(), core.CacheDefinitions.getInterfaceId("messagescroll"));
+  assert.deepEqual(Array.from({ length: 15 }, (_, index) => lines[core.CacheDefinitions.getComponentId("messagescroll:messcroll" + (index + 1))]),
+    ["", "", "", ...data.letter.lines, "", "", "", ""]);
   for (const [symbol, allowed] of [["xmas26_magic_dust", false], ["xmas26_present_2", false], ["xmas26_santas_letter", false], ["xmas26_wrapping_paper", true]]) {
     assert.equal(PM.emitCanBankItem(f.player, new core.Item(id(symbol), 1)) !== false, allowed, symbol);
   }

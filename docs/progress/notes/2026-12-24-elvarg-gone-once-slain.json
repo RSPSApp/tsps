@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Dragon Slayer I",
+  "note": "2026-12-24, Elvarg's lair is empty for a character who has completed the quest, whether or not the kill itself was marked (an account setup or an old save leaves it unmarked), so Dragon Slayer II's Dallas Jones can be reached (Wiki: Crandor and Karamja Dungeon, she can only be defeated once). Verified by server/tests/elvarg-gone-once-slain.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/DragonSlayer.Quest.js",
+    "server/tests/elvarg-gone-once-slain.test.cjs"
+  ]
+}

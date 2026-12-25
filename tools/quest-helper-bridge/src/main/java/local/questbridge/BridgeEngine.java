@@ -401,6 +401,12 @@ public final class BridgeEngine implements AutoCloseable {
       try {
         shortestPath = services.config.useShortestPath();
         helper.init();
+        // Sailing replaced the quest chain (22414) with the ordinary chain. Saved chains still work.
+        if (key.equals("taste_of_hope")
+            && field(helper, "chain") instanceof ItemRequirement chain
+            && !chain.getAllIds().contains(32886)) {
+          chain.addAlternates(32886);
+        }
         helper.startUp(services.config);
         renumberNpcs();
         services.bus.register(helper);

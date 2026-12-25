@@ -506,8 +506,9 @@ function chopped({ player, logId, logAmount = 1 }) {
   if (player) count(player, "produce", itemName(logId), logAmount);
 }
 
-function crafted({ player, runeId, rolls, amountPerEssence }) {
-  if (player) count(player, "produce", itemName(runeId), (Number(rolls) || 1) * (Number(amountPerEssence) || 1));
+/** A combination craft makes one rune of each essence it `bound`; a bind that failed made none. */
+function crafted({ player, runeId, rolls, amountPerEssence, combination, bound }) {
+  if (player) count(player, "produce", itemName(runeId), combination ? Number(bound) || 0 : (Number(rolls) || 1) * (Number(amountPerEssence) || 1));
 }
 
 function hunted({ player, npcId, catches = 1 }) {
@@ -1139,11 +1140,12 @@ module.exports = function attach(api) {
   // A Lunar spell by its name ("spellbook swap"), as the `cast` kind names it.
   api.onCustomEvent("magic:lunar-cast", ({ player, name }) => player && name && count(player, "cast", name));
   // Essence crafted into runes, whatever the rune (`rc-essence`): the essence the craft used.
-  // A combination craft counts the essence it bound (`runeAmount` less a runic extract's runes), not what a failed bind lost.
-  api.onCustomEvent("runecrafting:success", ({ player, rolls, combination, runeAmount, extractRunes }) => {
+  // A combination craft counts the essence it bound, not what a failed bind lost. `exceptRunes`: runes a task doesn't take.
+  api.onCustomEvent("runecrafting:success", ({ player, runeId, rolls, combination, bound }) => {
     const type = player ? Common.leagueOf(player) : null;
-    const essence = combination ? Number(runeAmount) - (Number(extractRunes) || 0) : Number(rolls);
-    if (type !== null) countTasks(player, type, indexOf(type).events.get("rc-essence"), Math.max(0, essence || 0));
+    if (type === null) return;
+    const tasks = indexOf(type).events.get("rc-essence")?.filter((task) => !task.trigger.exceptRunes?.some((rune) => key(rune) === key(itemName(runeId))));
+    countTasks(player, type, tasks, Math.max(0, Number(combination ? bound : rolls) || 0));
   });
   api.onCustomEvent("magic:item-spell-cast", cast);
   api.onCustomEvent("firemaking:success", burnt);

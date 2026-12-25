@@ -26,7 +26,7 @@ Thieving.register({
   onCustomEvent: (name, handler) => handlers.set(name, [...(handlers.get(name) ?? []), handler]),
   emitCustomEvent: (name, request) => (handlers.get(name) ?? []).forEach((handler) => handler(request)),
   onObjectInteraction: (name, actions) => objectHooks.set(name, [...(objectHooks.get(name) ?? []), actions]),
-  persistAttribute() {}, onPlayerLogin() {}, onPlayerLogout() {}, onServerStartup() {},
+  persistAttribute() {}, onPlayerLogin() {}, onPlayerLogout() {}, onServerStartup() {}, onZoneEnter() {}, onZoneExit() {},
   onNpcDialogueVariant() {}, onNpcDialogueCondition() {}, onItemOnNpc() {},
   onNpcsInteraction() {}, onNpcInteraction() {}, onBeforeObjectInteraction() {}, onItemAction() {},
   log: () => {},

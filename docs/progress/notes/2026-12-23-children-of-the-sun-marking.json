@@ -1,0 +1,5 @@
+{
+  "item": "Quests/Children of the Sun",
+  "note": "2026-12-23, branch fix/children-of-the-sun-rsprox-parity: a guard is marked from up to three tiles off, without walking up to him, and stays where he is; he used to jump back to his post when marked, unmarked, and at Tobyn's briefing and the arrest. Sources: the public recordings in docs/quests/children-of-the-sun/README.md. Existing task statuses are unchanged.",
+  "implementedIn": ["server/tests/children-of-the-sun-marking.test.cjs"]
+}

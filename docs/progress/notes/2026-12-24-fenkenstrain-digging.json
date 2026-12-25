@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Creature of Fenkenstrain",
+  "note": "2026-12-24, branch fix/creature-of-fenkenstrain-rsprox-parity: digging an empty grave sets varbit 197 to 0, and \"... and you unearth ...\" is said in the chat only when its box is continued, not when another dig, a hit or a step closes it. From rsprox.com recordings f7b90a4870f943268c4ce094d791a998 (ticks 1283-1296) and 90c11a149529499885bd2ed3740537b8 (tick 898), revision 243, normal worlds. Verified by server/tests/creature-of-fenkenstrain-digging.test.cjs. Task statuses are unchanged.",
+  "implementedIn": [
+    "server/tests/creature-of-fenkenstrain-digging.test.cjs",
+    "server/tests/creature-of-fenkenstrain-harness.cjs"
+  ]
+}

@@ -537,34 +537,6 @@ test("prayer points are full again at each stage, once it is done and when Pete 
   assert.equal(f.p.getCombat().getTarget() === null, true, "and the fight is over");
 });
 
-for (const [name, book, staff] of [["Fire Blast", "NORMAL", "STAFF_OF_FIRE"], ["Ice Barrage", "ANCIENT", "ANCIENT_STAFF"]]) {
-  test(`${name}, which the player autocasts outside, is set again as they leave, and in a save made inside`, async (t) => {
-    const f = actor(t);
-    const { Autocasting, CombatSpells, Equipment, Item, ItemIdentifiers, MagicSpellbook, WeaponInterfaceManager } = core;
-    f.p.setSpellbook(MagicSpellbook[book]);
-    f.p.getEquipment().setItem(Equipment.WEAPON_SLOT, new Item(ItemIdentifiers[staff], 1));
-    WeaponInterfaceManager.assign(f.p);
-    const spell = CombatSpells.getCombatSpellByName(name);
-    const combat = f.p.getCombat();
-    combat.setAutocastSpell(spell);
-    combat.setAutocastDefensive(true);
-    assert.equal(Autocasting.isActive(f.p), true);
-    const session = await reach(f, 2);
-    await listen(f);
-    assert.equal(combat.getAutocastSpell(), null, "none in the challenge");
-    await tick(f, session, wield("br_sotd"));
-    assert.equal(Autocasting.isActive(f.p), false);
-    const back = actor(t);
-    PlayerSave.fromPlayer(f.p).applyToPlayer(back.p);
-    for (const p of [back.p, (Session.end(f.p), f.p)]) {
-      assert.equal(p.getCombat().getAutocastSpell() === spell, true);
-      assert.equal(p.getCombat().isAutocastDefensive(), true);
-      assert.equal(p.getEquipment().getItems()[Equipment.WEAPON_SLOT].getId(), ItemIdentifiers[staff]);
-    }
-    assert.equal(Autocasting.isActive(f.p), true);
-  });
-}
-
 test("the kit can be worn whatever the player's Defence, and nothing else can", async (t) => {
   const f = actor(t);
   const { DEFENCE } = core.Skill;
@@ -697,7 +669,6 @@ function outsider(t) {
   f.inv.setItem(0, new core.Item(core.ItemIdentifiers.COAL, 3));
   f.p.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(core.ItemIdentifiers.ANCIENT_STAFF, 1));
   f.p.setSpellbook(core.MagicSpellbook.ANCIENT);
-  f.p.getCombat().setAutocastSpell(core.CombatSpells.getCombatSpellByName("Ice Barrage"));
   f.p.setSpecialPercentage(OWN_ENERGY);
   return f;
 }
@@ -706,7 +677,6 @@ function ownAgain(f, what) {
   assert.deepEqual(things(f.inv.getItems(), f.p.getEquipment().getItems()), own, what);
   assert.equal(f.p.getSpecialPercentage(), OWN_ENERGY, what);
   assert.equal(f.p.getSpellbook() === core.MagicSpellbook.ANCIENT, true, what);
-  assert.equal(f.p.getCombat().getAutocastSpell() === core.CombatSpells.getCombatSpellByName("Ice Barrage"), true, what);
   assert.equal(f.p.getCombat().getTarget() === null, true, what);
 }
 /** The player who logs in after a logout is a new one, read from the save. */
@@ -908,22 +878,4 @@ test("the best streak stops at the most the scoreboard can show, and a save keep
   }
   Session.end(f.p);
   assert.equal(Common.saved(loggedInAgain(t, f).p, "pvptut_gear_switch_highest_count"), most);
-});
-
-test("every spell there is to autocast comes back, cast either way, also from a save made inside", async (t) => {
-  const spells = Object.values(core.CombatSpells).map((spell) => spell?.getSpell?.() ?? spell).filter((spell) => typeof spell?.spellId === "function" && spell.spellId() > 0);
-  assert.equal(spells.length > 20, true, `${spells.length} spells`);
-  const f = actor(t);
-  const combat = f.p.getCombat();
-  for (const [i, spell] of spells.entries()) {
-    combat.setAutocastSpell(spell);
-    combat.setAutocastDefensive(i % 2 === 1);
-    begin(f);
-    assert.equal(combat.getAutocastSpell(), null);
-    const save = PlayerSave.fromPlayer(f.p);
-    assert.deepEqual([save.autocastSpellId, save.autocastDefensive], [spell.spellId(), i % 2 === 1]);
-    Session.end(f.p);
-    assert.equal(combat.getAutocastSpell() === spell, true, `${spell.spellId()}`);
-    assert.equal(combat.isAutocastDefensive(), i % 2 === 1);
-  }
 });

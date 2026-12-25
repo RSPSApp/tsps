@@ -45,7 +45,9 @@ function supplySack(core, event) {
     : id === core.CacheDefinitions.getSpellByName("Teleport to Target")?.widgetId
       ? core.ItemIdentifiers.BLIGHTED_TELEPORT_SPELL_SACK : null;
   if (sackId === core.ItemIdentifiers.BLIGHTED_TELEPORT_SPELL_SACK && !allowsTeleportSack(core, player)) return;
-  if (sackId != null && player.getInventory().getAmount(sackId) > 0) event.items = [new core.Item(sackId, 1)];
+  if (sackId == null || player.getInventory().getAmount(sackId) === 0) return;
+  event.items = [new core.Item(sackId, 1)];
+  event.covered = []; // nothing is left for a staff to supply, or for sunfire runes to pay in its place
 }
 
 module.exports = {

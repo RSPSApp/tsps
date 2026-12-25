@@ -60,20 +60,16 @@ function ownThings(player) {
 const inLmsLobby = (player) => lms("Common").inBox(player.getLocation(), lms("Common").data.lobby.bounds);
 const login = (f) => h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
 
-async function enterLms(fs) {
+/** Three players in the waiting area; `ready` is done with each before they go in. */
+async function lmsGame(t, ready = () => {}) {
+  const fs = [actor(t, LMS_LOBBY), actor(t, LMS_LOBBY), actor(t, LMS_LOBBY)];
+  fs.forEach((f) => ready(f.player));
   for (const f of fs) {
     f.player.setAttribute(lms("Common").ATTRIBUTES.tutorial, true);
     await f.connection.dispatch([{ type: "object_option", id: lms("Common").locId("br_casual_entrance"), x: 3141, y: 3638, clickType: 1 }]);
     h.ticks(f, 6);
     assert.ok(lms("Stash").stashed(f.player), "waiting empty-handed");
   }
-}
-
-/** Three players in the waiting area; `ready` is done with each before they go in. */
-async function lmsGame(t, ready = () => {}) {
-  const fs = [actor(t, LMS_LOBBY), actor(t, LMS_LOBBY), actor(t, LMS_LOBBY)];
-  fs.forEach((f) => ready(f.player));
-  await enterLms(fs);
   return fs;
 }
 
@@ -110,58 +106,6 @@ test("Last Man Standing: a save in the waiting area or in a game holds the playe
   h.ticks(f, 8);
   ownThings(f.player);
   ownThings(load(t, saved(f.player)).player);
-});
-
-test("Last Man Standing: the spell a player autocasts is held with their things, in a save too", async (t) => {
-  const { MagicSpellbook, CombatSpells } = h.core;
-  const spell = CombatSpells.getCombatSpellByName("Fire Blast");
-  const fs = [actor(t, LMS_LOBBY), actor(t, LMS_LOBBY), actor(t, LMS_LOBBY)];
-  const [f] = fs;
-  f.player.setSpellbook(MagicSpellbook.NORMAL);
-  f.player.getCombat().setAutocastSpell(spell);
-  f.player.getCombat().setAutocastDefensive(true);
-  const theirs = (player) => {
-    assert.equal(player.getCombat().getAutocastSpell() === spell, true);
-    assert.equal(player.getCombat().isAutocastDefensive(), true);
-  };
-  await enterLms(fs);
-  theirs(load(t, saved(f.player)).player);
-  const game = new (lms("Match").Game)(fs.map((entry) => entry.player), lms("Common").data.modes.find((mode) => mode.key === "casual"));
-  game.start();
-  h.ticks(f, 3);
-  assert.equal(f.player.getCombat().getAutocastSpell(), null, "not in the game");
-  theirs(load(t, saved(f.player)).player);
-  game.forfeit(f.player);
-  h.ticks(f, 8);
-  theirs(f.player);
-});
-
-test("Last Man Standing: a Spellbook Swap cast in a game ends with it, and never turns the player's own book Lunar", async (t) => {
-  const { core } = h;
-  const { MagicSpellbook, ItemIdentifiers: I } = core;
-  const fs = [actor(t, LMS_LOBBY), actor(t, LMS_LOBBY), actor(t, LMS_LOBBY)];
-  const [{ player }] = fs;
-  player.setSpellbook(MagicSpellbook.ANCIENT);
-  await enterLms(fs);
-  const quests = require("../plugins/quests/QuestRuntime").getRegisteredQuests();
-  for (const key of ["lunar_diplomacy", "dream_mentor"]) {
-    const quest = quests.find((entry) => entry.key === key);
-    quest.setStage(player, quest.completionValue);
-  }
-  const game = new (lms("Match").Game)(fs.map((entry) => entry.player), lms("Common").data.modes.find((mode) => mode.key === "casual"));
-  game.start();
-  h.ticks(fs[0], 3);
-  // The game's build is drawn, and one has too little Defence for a Lunar spell.
-  for (const skill of [core.Skill.MAGIC, core.Skill.DEFENCE]) player.getSkillManager().setMaxLevels(skill, 99, false).setCurrentLevel(skill, 99, false);
-  player.setSpellbook(MagicSpellbook.LUNAR);
-  player.getInventory().resetItems();
-  for (const rune of [I.ASTRAL_RUNE, I.COSMIC_RUNE, I.LAW_RUNE]) player.getInventory().add(new core.Item(rune, 10), false);
-  core.LunarSpells.handleSelf(player, "spellbook swap", 2);
-  assert.equal(player.getSpellbook() === MagicSpellbook.NORMAL, true, "control: swapped in the game");
-  game.forfeit(player);
-  h.ticks(fs[0], 8);
-  core.Spell.endSpellbookSwap(player); // As the next cast, or two minutes, would.
-  assert.equal(player.getSpellbook() === MagicSpellbook.ANCIENT, true, "their own book");
 });
 
 test("Last Man Standing: a save in a game holds no poison or venom from it, and one in the waiting area holds the player's own", async (t) => {

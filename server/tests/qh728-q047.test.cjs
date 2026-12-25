@@ -174,7 +174,7 @@ function player() {
   const p = {
     attrs, configs, varbits, xp, messages, inventory, equipment, ground, index: nextIndex++,
     getAttribute: key => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value),
-    getInventory: () => inventory, getEquipment: () => equipment, getBank: tab => banks[tab],
+    getInventory: () => inventory, getEquipment: () => equipment, getBank: tab => banks[tab], getBanks: () => banks,
     getPacketSender: () => packet, getDialogueManager: () => manager,
     getSkillManager: () => ({ addExperiences: (skill, amount) => xp.push([skill.getIndex(), amount]), getMaxLevel: () => 99 }),
     getMovementQueue: () => ({ reset() { return this; }, addSteps(to) { location = to; return this; }, addCheckpoint(to) { location = to; return this; }, setBlockMovement() { return this; } }),
@@ -246,8 +246,8 @@ function plantRoute(h, p) {
   h.choice(p, N.LYRA, 'That\'s a deal - I\'ll grow a patch of onions for you.');
   h.itemOnObject(p, I.ONION_SEED, 8556, 3601, 3529);
   p.farmingPatches = [{ crop: 'ONION', x: 3601, y: 3529, z: 0, status: 'grown', plantedAt: Date.now() }];
-  assert.equal(h.answer(p, 'gwlRoy'), true, 'onions grown');
-  h.action(p, N.LYRA, '_FjB0S');
+  assert.equal(h.answer(p, 'wx_3LL'), true, 'onions grown');
+  h.action(p, N.LYRA, 'xtrEsF');
   assert.equal(p.varbits.get(968), 3);
   assert.equal(p.inventory.getAmount(I.ORCHID_SEED), 3);
   assert.equal(p.inventory.getAmount(I.ORCHID_SEED_2), 3);
@@ -257,8 +257,8 @@ function plantRoute(h, p) {
   h.choice(p, N.KRAGEN, 'That\'s a deal - I\'ll let you know when your cabbages are ready.');
   h.itemOnObject(p, I.CABBAGE_SEED, 8554, 2669, 3378);
   p.farmingPatches = [{ crop: 'CABBAGE', x: 2669, y: 3378, z: 0, status: 'grown', plantedAt: Date.now() }];
-  assert.equal(h.answer(p, 'jGaiJa'), true, 'cabbages grown');
-  h.action(p, N.KRAGEN, 'b3RCCp');
+  assert.equal(h.answer(p, '4pRyBG'), true, 'cabbages grown');
+  h.action(p, N.KRAGEN, '3TZclu');
   assert.equal(p.varbits.get(971), 3);
   assert.equal(p.inventory.getAmount(I.SNOWDROP_SEED), 4);
 

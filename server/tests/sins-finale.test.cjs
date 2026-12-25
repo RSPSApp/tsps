@@ -626,6 +626,7 @@ test("the kill is 132 at once; the escape, the hideout and completion at 138", a
   near(f.tick - out, 18, "134");
   until(f, () => one(f, 9535) && where(f)[1] > 9000, 14, "the hideout");
   near(f.tick - out, 28, "hideout rebuild");
+  assert.equal(f.player.heldPose, null, "no longer folded away by Ivan's teleport");
   assert.deepEqual(where(f), [3598, 9613, 0]);
   assert.deepEqual(where(f, one(f, 9535)), [3600, 9614, 0]);
   assert.deepEqual(where(f, one(f, 9526)), [3600, 9612, 0]);

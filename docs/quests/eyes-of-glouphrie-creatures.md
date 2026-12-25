@@ -36,8 +36,7 @@ has them, within two tiles. **None of the ten passes 1245 or 1251**, whose tiles
 - The sixth kill opens a message box instead of a chat line, and `eyeglo_quest` goes to 50.
 - A killed creature is back 19 ticks after it is removed (dcbee996 ticks 2644 to 2663, 458c9b60 2988 to 3007), for everyone else.
 - A creature that a ring of recoil or Vengeance kills counts for the player it was fighting. Ours: no public recording shows one.
-- What live sends on those ticks and is not sent here: the `busy` varbit (12393; dcbee996 2644-2651, 458c9b60 2988-2994) and the
-  recent-quest varp 6230, twice at each stage tick (dcbee996 2360 and 2644, 458c9b60 2698 and 2988).
+- What live sends on those ticks and is not sent here: the `busy` varbit (12393; dcbee996 2644-2651, 458c9b60 2988-2994).
 - **Inferred:** the spawn tiles of 1245 (top of the Grand Tree) and 1251 (entrance), from the middle of where each was seen, and of 1239 and
   1254, from the middle of a range that is five tiles each way; how far each wanders; that
   the other five return as King Narnode's does; and that Brimstail's talk about them comes first when Izzie is dead already.

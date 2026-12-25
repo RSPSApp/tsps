@@ -5,8 +5,19 @@ module.exports = function tower(shared) {
   const ObstacleRunner = require('../../skills/agility/ObstacleRunner.Agility');
   const { crossingFor } = require('../../objects/WallDoor.Doors');
   const STATE_ATTRIBUTE = 'the-heart-of-darkness:tower';
-  const JANUS = 13766, ITZLA = 13770, ITZLA_FIGHTER = 13771, ITZLA_HURT = 13772, ITZLA_OPPONENT = 13784, ITZLA_DOWN = 13785;
+  const JANUS = 13766, ITZLA = 13770, ITZLA_FIGHTER = 13771, ITZLA_READY = 13772, ITZLA_OPPONENT = 13784, ITZLA_DOWN = 13785;
   const STRONG_BRAWLERS = [13775, 13776];
+  // The second trial's sixteen stand at their posts from the start and step out wave by wave, in this order; [id, x, y, facing]
+  // (RSProx 1140 ticks 6431 to 6656). Half of them go for the player, half for the prince.
+  const BRAWLERS = [
+    [[13773, 1641, 3227, [1641, 3226]], [13774, 1642, 3226, [1642, 3225]], [13774, 1640, 3227, [1640, 3226]], [13773, 1639, 3226, [1639, 3225]]],
+    [[13773, 1646, 3221, [1645, 3221]], [13775, 1645, 3220, [1644, 3220]], [13776, 1646, 3222, [1645, 3222]], [13774, 1645, 3223, [1644, 3223]]],
+    [[13777, 1642, 3217, [1642, 3218]], [13776, 1641, 3216, [1641, 3217]], [13773, 1640, 3216, [1640, 3217]], [13778, 1639, 3217, [1639, 3218]]],
+    [[13775, 1637, 3217, [1638, 3218]], [13778, 1636, 3218, [1637, 3219]], [13777, 1636, 3225, [1637, 3224]], [13776, 1637, 3226, [1638, 3225]]],
+  ];
+  const SHOUTS = ['Brawlers attack!', "Don't go so easy on them this time, brawlers!", 'Conjurers, aid your brawlers!', "Let's see if you can handle this!"];
+  const HIT = 11553, TAKE_KNEE = 11554, STAND = 11555;
+  const ATTACK_ONLY = 0b00010, TALK_ONLY = 0b00001, HEAL_ONLY = 0b00100;
   const ASCENDED = [13767, 13768, 13769], ACOLYTES = [13780, 13781, 13782, 13783];
   const NAMES = ['Tenoch', 'Silia', 'Adrius', 'Eleuia'];
   const KEY = 29877, BOOK = 29878, POEM = 29879, SCRAPS = [29880, 29881, 29882], NOTE = 29883, BANDAGE = 29884;
@@ -86,7 +97,7 @@ module.exports = function tower(shared) {
       if (current === S.TRAITOR) return V.FOURTH;
       if (current >= S.YIELDED) return V.YIELDED;
     }
-    if ([ITZLA, ITZLA_FIGHTER, ITZLA_HURT].includes(npcId)) {
+    if ([ITZLA, ITZLA_FIGHTER, ITZLA_READY].includes(npcId)) {
       if (current === S.TRIAL_1) return held(player, NOTE) ? V.NOTE : state(player).readPoem ? V.TRANSLATE : V.HINT;
       if (current === S.TRIAL_2) return V.SECOND_ITZLA;
       if (current === S.SURVIVED) return V.SECOND_ITZLA_DONE;
@@ -136,15 +147,27 @@ module.exports = function tower(shared) {
       const plane = value < S.TRIAL_2 ? 1 : 2;
       const scene = Scenes.open(player, 'tower', [[1632, 1649, 3214, 3229, plane]], {
         multi: true, npcAggression: () => false,
-        canAttack: (attacker, target) => target?.__questSceneOwner === player || attacker?.__questSceneOwner === player ? null : false,
+        canAttack: (attacker, target) => {
+          // A brawler at his post, before his turn or beaten, is no target.
+          if (target?.__hodPost && !Scenes.get(player)?.fighters?.has(target)) return false;
+          return target?.__questSceneOwner === player || attacker?.__questSceneOwner === player ? null : false;
+        },
       });
       player.moveTo(new Location(1637, 3221, plane));
       scene.janus = Scenes.actor(scene, JANUS, [1644, 3225, plane], [1642, 3223]);
-      scene.itzla = Scenes.actor(scene, value === S.TRIAL_2 ? ITZLA_FIGHTER : ITZLA, [1638, 3220, plane], [1637, 3221]);
+      scene.itzla = value === S.TRIAL_2 ? Scenes.actor(scene, ITZLA_FIGHTER, [1640, 3221, plane], [1641, 3222]) : Scenes.actor(scene, ITZLA, [1638, 3220, plane], [1637, 3221]);
       scene.wave = -1;
       if (value < S.TRIAL_2) for (const [index, id] of ASCENDED.entries()) Scenes.actor(scene, id, [1637 + index * 3, 3225, plane]);
       if (value === S.TRIAL_3) scene.acolytes = ACOLYTES.map((id, i) => Scenes.actor(scene, id, [1637 + i * 2, 3223, plane], [1640, 3221]));
       if (value === S.TRIAL_2) {
+        scene.itzla?.setNpcTransformationId(ITZLA_READY);
+        scene.itzla?.setEnabledOps(TALK_ONLY);
+        scene.brawlers = BRAWLERS.map(wave => wave.map(([id, x, y, facing]) => {
+          const npc = Scenes.actor(scene, id, [x, y, plane], facing);
+          if (!npc) return null;
+          npc.__hodPost = { at: [x, y, plane], facing };
+          return npc.setEnabledOps(0);
+        }));
         scene.bandages = new Map();
         for (const tile of [[1645, 3218], [1645, 3219], [1645, 3224]]) Scenes.loc(scene, { id: MEDICAL_BOX, x: tile[0], y: tile[1], z: plane });
       }
@@ -366,31 +389,43 @@ module.exports = function tower(shared) {
     if (index === 4) {
       advance(player, S.SURVIVED);
       scene.itzla?.getCombat().reset();
+      Scenes.later(scene, 2, () => { for (const npc of scene.brawlers?.flat() ?? []) npc?.performAnimation(new Animation(STAND)); });
       play(player, JANUS, V.SECOND_DONE);
       return;
     }
-    const ids = [[13773, 13774, 13773, 13774], [13774, 13776, 13773, 13775], [13777, 13776, 13773, 13778], [13775, 13778, 13777, 13776]][index];
-    const origins = [
-      [[1639,3226],[1640,3227],[1641,3227],[1642,3226]],
-      [[1645,3223],[1646,3222],[1646,3221],[1645,3220]],
-      [[1642,3217],[1641,3216],[1640,3216],[1639,3217]],
-      [[1637,3217],[1636,3218],[1636,3225],[1637,3226]],
-    ];
-    scene.janus.forceChat(['Brawlers attack!', "Don't go so easy on them this time, brawlers!", 'Conjurers, aid your brawlers!', 'Brawlers attack!'][index]);
-    scene.pending = ids.map((id, i) => ({ id, target: i % 2 === 0 ? player : scene.itzla, at: origins[index][i] }));
-    Scenes.later(scene, index === 0 ? 3 : 6, () => {
+    scene.janus.forceChat(SHOUTS[index]);
+    scene.pending = (scene.brawlers?.[index] ?? []).filter(Boolean).map((npc, i) => ({ npc, target: i % 2 === 0 ? player : scene.itzla }));
+    Scenes.later(scene, index === 0 ? 5 : 8, () => {
       if (active(player) !== scene) return;
+      if (index === 0) {
+        scene.itzla.setNpcTransformationId(ITZLA_FIGHTER);
+        scene.itzla.setEnabledOps(HEAL_ONLY);
+      }
       const count = index === 3 ? 4 : 2;
       for (let i = 0; i < count; i++) reinforce(scene);
     });
   }
 
+  /** A beaten brawler walks back to his post and takes a knee there until the trial is over. */
+  function toPost(scene, npc, ticks = 12) {
+    const { at: [x, y], facing } = npc.__hodPost, { __hodTrial } = npc;
+    if (__hodTrial !== scene) return;
+    const tile = npc.getLocation();
+    if (ticks > 0 && (tile.getX() !== x || tile.getY() !== y)) {
+      if (!npc.getMovementQueue().isMovings()) Scenes.walk(npc, npc.__hodPost.at);
+      Scenes.later(scene, 1, () => toPost(scene, npc, ticks - 1));
+      return;
+    }
+    Scenes.face(npc, facing);
+    npc.performAnimation(new Animation(TAKE_KNEE));
+  }
+
   function reinforce(scene) {
     const next = scene.pending.shift();
     if (!next) return;
-    const npc = Scenes.actor(scene, next.id, [...next.at, 2]);
-    if (!npc) return;
+    const { npc } = next;
     npc.__hodTrial = scene;
+    npc.setEnabledOps(ATTACK_ONLY);
     scene.fighters.add(npc);
     npc.getCombat().attack(next.target);
     if (next.target === scene.itzla) scene.itzla.getCombat().attack(npc);
@@ -433,7 +468,7 @@ module.exports = function tower(shared) {
     const npc = event.target ?? event.npc;
     const scene = active(player);
     if (!scene || scene.itzla !== npc || itemId !== BANDAGE || !held(player, BANDAGE)) return false;
-    player.getInventory().deleteNumber(BANDAGE, 1); npc.heal(18); npc.setNpcTransformationId(ITZLA_FIGHTER); return true;
+    player.getInventory().deleteNumber(BANDAGE, 1); npc.heal(18); return true;
   }
 
   function beforeDeath(event) {
@@ -445,8 +480,10 @@ module.exports = function tower(shared) {
     npc.getCombat().reset();
     if (npc.__hodTrial) {
       scene.fighters.delete(npc);
-      npc.performAnimation(new Animation(11558));
-      Scenes.later(scene, 2, () => Scenes.removeActor(scene, npc));
+      npc.setEnabledOps(0);
+      npc.performAnimation(new Animation(HIT));
+      for (const fighter of [scene.owner, scene.itzla]) if (fighter?.getCombat().getTarget() === npc) fighter.getCombat().reset();
+      Scenes.later(scene, 2, () => toPost(scene, npc));
       if (scene.pending.length) reinforce(scene);
       else if (!scene.fighters.size) wave(scene.owner, scene.wave + 1);
     } else if (npc.__hodCompanion) {

@@ -29314,60 +29314,368 @@
             "searchHints": [
               "text:The Golem"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "2df3692cabb36eabd829a77e354d8210b8d3abbf",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
-            "wikiConflicts": [],
+            "docs": [
+              "docs/quests/the-golem/README.md"
+            ],
+            "wikiConflicts": [
+              "OSRS Wiki Transcript:The Golem has \"You steal a tiny key.\" for the curator's pocket; all four runs (rsprox.com db46b082 t1060) say \"You pick the curator's pocket and steal a key.\"",
+              "OSRS Wiki Transcript:The Golem has \"You crush the mushroom and pour the juice into a vial.\"; all four runs (rsprox.com db46b082 t1395) say \"You crush the mushroom and create some black dye.\"",
+              "OSRS Wiki Transcript:The Golem lists the curator's statuette option fourth; all four runs (rsprox.com db46b082 t1033) have it first."
+            ],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising The Golem core flows, refusal/failure states, and logout/recovery edge cases."
+                "Answer \"No.\" to the golem, use soft clay on it before the start, and talk to it before the repairs, after opening the portal and after the quest.",
+                "Ask Elissa her other questions, before the letter is read, after it, after the notes and after the quest; talk to her with the letter read and the quest not started.",
+                "Open the quest journal at every stage and after completion.",
+                "Open the display case without the key and with the statuette held, ask the curator about a lost statuette, and search the bookcase and pick the curator's pocket with the notes and the key in the bank.",
+                "Use the statuette on a full alcove, turn one once the door is open, and take the gems from the throne with and without a chisel and with a full pack.",
+                "Crush a mushroom without a vial, pick a second one, and use the pen on papyrus before seeing the skeleton.",
+                "Open the golem's skull and wait, log out and die with it open.",
+                "Teleport and log out with the program's last line and with the bookcase's search under way."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "docs/quests/the-golem/README.md",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:db46b08213964334883a408cc92786b7",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-11",
+                    "worldActivity": "normal world 516",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varbit 346: 1 with \"Yes.\" (t688), 2 with the fourth clay (t732), 3 on the curator's question (t1042), 4 the statuette in its alcove (t1298), 5 the statuettes turned (t1317), 6 through the door (t1329), 7 the golem's refusal (t1375), 10 as the golem's last line is continued (t1564). Varbit 353 to 1 (t1527, t1544) and back to 0 (t1538, t1566)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/db46b08213964334883a408cc92786b7/?from=680&to=1566"
+                  },
+                  {
+                    "id": "rsprox.com:27244c3571ca431f87a34e7dd54baf61",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-19",
+                    "worldActivity": "normal world 356",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varbit 347: 1 as the letter is read, the quest not started (t7100), 2 Elissa's library line (t7423), 3 the notes read (t7557). Varbits 348 to 1-4 (t7135-7171), 356 (t7246), 355 (t7775), 352, 350, 349 (t7875-7898), 346 to 1-7 and 10 (t7119-8019)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/27244c3571ca431f87a34e7dd54baf61/?from=7100&to=8066"
+                  },
+                  {
+                    "id": "rsprox.com:2f3fc822b4a345fd88cc7589a334cd2e",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-10-27",
+                    "worldActivity": "normal world 562",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 437: the letter read before the start (t16812), the start with it (t16828), and the same values to the end (t17829)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/2f3fc822b4a345fd88cc7589a334cd2e/?from=16812&to=17832"
+                  },
+                  {
+                    "id": "rsprox.com:f1a43838868e42339fcbd3f91e5d80e9",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-20",
+                    "worldActivity": "normal world 385",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same varbits, the letter read after the repairs (t1510-2357)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f1a43838868e42339fcbd3f91e5d80e9/?from=1510&to=2357"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "No public recording has a player below 20 Crafting or 25 Thieving: the refusals' words are ours.",
+                  "Busy (varbit 12393), set from the second tick of every talk and box, and client scripts 4871 and 5224 are shared by all quests and not sent; busy is sent for the letter, the notes and the display case."
+                ],
+                "notes": "Stages, side varbits and the order they are sent in are as recorded. The quest has no requirements to start; the Wiki's 20 Crafting and 25 Thieving are asked where they are used. Quest state survives a save and reload, but the open skull does not (ours)."
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "docs/quests/the-golem/README.md",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:27244c3571ca431f87a34e7dd54baf61",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-19",
+                    "worldActivity": "normal world 356",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The start, the last clay, \"How do I open the portal?\" (t7208-7222), Elissa and the letter (t7391-7417), the curator to \"I want to open a portal to the lair of an elder-demon.\" (t7706-7738), the demon's death (t7942-7958), the talk after it (t7974-7986) and the program (t8008-8015), with every head and row break."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/27244c3571ca431f87a34e7dd54baf61/?from=7112&to=8015"
+                  },
+                  {
+                    "id": "rsprox.com:2f3fc822b4a345fd88cc7589a334cd2e",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-10-27",
+                    "worldActivity": "normal world 562",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same talks, lines and heads."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/2f3fc822b4a345fd88cc7589a334cd2e/?from=16820&to=17825"
+                  },
+                  {
+                    "id": "rsprox.com:db46b08213964334883a408cc92786b7",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-11",
+                    "worldActivity": "normal world 516",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same lines and heads where it has the talk; the curator's menu (t1033)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/db46b08213964334883a408cc92786b7/?from=680&to=1561"
+                  },
+                  {
+                    "id": "rsprox.com:f1a43838868e42339fcbd3f91e5d80e9",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-20",
+                    "worldActivity": "normal world 385",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same lines and heads where it has the talk; the curator's menu (t1830)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f1a43838868e42339fcbd3f91e5d80e9/?from=1503&to=2352"
+                  },
+                  {
+                    "id": "rsprox.com:105a3ef2f012432689795ce221c7ac21",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-17",
+                    "worldActivity": "normal world 358",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The curator's news: \"Have you any interesting news?\" to \"Would I qualify then?\" with heads 588, 590, 554, 591, 554."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/105a3ef2f012432689795ce221c7ac21/?from=2474&to=2499"
+                  },
+                  {
+                    "id": "rsprox.com:f363cd11ee854661922f75cc57ffddb4",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-27",
+                    "worldActivity": "normal world 519",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same five lines and heads."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f363cd11ee854661922f75cc57ffddb4/?from=725&to=748"
+                  },
+                  {
+                    "id": "rsprox.com:28086fb81ab247509a24897526741bd2",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-11",
+                    "worldActivity": "normal world 333",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same five lines and heads."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/28086fb81ab247509a24897526741bd2/?from=10842&to=10884"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "No public recording: \"No.\", the golem before the repairs, with the portal open and after the quest, \"What makes you think you can defeat the demon?\", \"I'll get right on it.\", Elissa's other questions and her talks after the letter's, \"Well, I, er, just want it.\", the lost statuette, treasure and medallion. They follow the Wiki transcript with default heads.",
+                  "Our own, no public recording: Elissa has no letter option until the letter is read and the quest started.",
+                  "Our own, no public recording: a line continued or an option picked by a player who was moved away, teleports, died or left ends the talk and moves nothing on, and so does the Continue of another feature's box over a line; the curator then takes no rubies towards his medallion either."
+                ],
+                "notes": "Forty-three lines have their recorded heads, for this page only; the test checks each box the client is sent against its own list."
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "docs/quests/the-golem/README.md",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:db46b08213964334883a408cc92786b7",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-11",
+                    "worldActivity": "normal world 516",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The clay's boxes, animation 881 and sound 1850 (t699-732); the bookcase's find two ticks after its line (t979-981); the curator's pocket: the key (t1060) and nothing (t1063); the case's box two ticks after the statuette (t1089-1091); alcove, turns and door (t1298-1317); the doors both ways (t1329, t1333); mushroom, dye, pen and program (t1387-1470); the skull shutting by itself after 11 ticks and the refused program (t1527-1538)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/db46b08213964334883a408cc92786b7/?from=699&to=1550"
+                  },
+                  {
+                    "id": "rsprox.com:27244c3571ca431f87a34e7dd54baf61",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-19",
+                    "worldActivity": "normal world 356",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same steps; busy with the letter open (t7100-7105); the feather's slot 25, the pen in slot 7 (t7969)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/27244c3571ca431f87a34e7dd54baf61/?from=7135&to=8008"
+                  },
+                  {
+                    "id": "rsprox.com:2f3fc822b4a345fd88cc7589a334cd2e",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-10-27",
+                    "worldActivity": "normal world 562",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same steps; mushroom 3 and vial 11 make dye 3 (t16953), papyrus 10 makes program 6 (t17806)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/2f3fc822b4a345fd88cc7589a334cd2e/?from=16840&to=17818"
+                  },
+                  {
+                    "id": "rsprox.com:f1a43838868e42339fcbd3f91e5d80e9",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-20",
+                    "worldActivity": "normal world 385",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same steps; the program with the click (t2281)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f1a43838868e42339fcbd3f91e5d80e9/?from=1520&to=2342"
+                  },
+                  {
+                    "id": "rsprox.com:8904ca5819b044e3a71bbc038469772a",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 661",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Nothing more in the curator's pocket for a player who has The Golem complete (varbit 346 is 10 at t0) and has just taken the storeroom key 29906 of Ethically Acquired Antiquities, not this quest's key (t1077-1079)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/8904ca5819b044e3a71bbc038469772a/?from=1077&to=1079"
+                  },
+                  {
+                    "id": "1694",
+                    "visibility": "public",
+                    "revision": 226,
+                    "captureDate": "2024-10-31",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Revision 226.1, The Golem complete, in Land of the Goblins. Loc 6311 in the Goblin Cave, the same loc as in Uzer: with a full pack the mushroom falls at the player's feet with despawn 200, their own and never public, with animation 832, sound 2581 and the item box (t918-920); a second pick goes into slot 27 with the first still on the ground (t925); vial 17 and mushroom 27 make dye 17, no lower slot free (t928)."
+                    ]
+                  },
+                  {
+                    "id": "3232",
+                    "visibility": "public",
+                    "revision": 232,
+                    "captureDate": "2025-09-06",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Revision 232.1, The Golem complete. The bookcase's line (t1454) and, two ticks on, the notes in slot 22, the first free one, with the item box (t1456); the sixteen pages of the notes (t1613-1621). The bank and a house are not opened, so no copy owned elsewhere is shown."
+                    ]
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "No public recording: clay before the start, the case without the key or with the statuette taken, a full alcove, a locked statuette, the throne, a mushroom without a vial, the feather on papyrus, the pen before the skeleton is seen. They follow the Wiki.",
+                  "Entering the throne room, live sends the music unlock before \"You step into the portal.\"; ours after (the shared region music).",
+                  "Our own, no public recording: the notes, the key and the statuette are given again only to a player who owns none in the pack, bank, ground, grave or Death's Office; with a full pack they fall under the player as other rewards do, and no gems are taken.",
+                  "The curator's pocket before he has told of the display case has the Wiki's line, \"The curator doesn't seem to have anything of value.\": no public recording. With the key lost after the statuette is placed, the recorded line for an empty pocket is inferred.",
+                  "Our own, no public recording: the bookcase's find and the statuette's box do not come to a player who left, began a teleport or opened something else within their two ticks."
+                ],
+                "notes": "The dye is made by Land of the Goblins' plugin, for every player, and the mushrooms of both places are picked by shared code. The mushroom can be picked again with one held: the Wiki advises a second for Shadow of the Storm."
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "docs/quests/the-golem/README.md",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:db46b08213964334883a408cc92786b7",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-11",
+                    "worldActivity": "normal world 516",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The program taken, 1 quest point, jingle 152, the statuette at zoom 400 on 78,126, \"1 Quest Point\", \"1,000 Crafting XP\", \"1,000 Thieving XP\" and the rating box (t1564); the skull shut as the scroll closes (t1566)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/db46b08213964334883a408cc92786b7/?from=1564&to=1566"
+                  },
+                  {
+                    "id": "rsprox.com:27244c3571ca431f87a34e7dd54baf61",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-19",
+                    "worldActivity": "normal world 356",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same (t8019, t8066)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/27244c3571ca431f87a34e7dd54baf61/?from=8019&to=8066"
+                  },
+                  {
+                    "id": "rsprox.com:f1a43838868e42339fcbd3f91e5d80e9",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-20",
+                    "worldActivity": "normal world 385",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same (t2355, t2357)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f1a43838868e42339fcbd3f91e5d80e9/?from=2355&to=2357"
+                  },
+                  {
+                    "id": "rsprox.com:2f3fc822b4a345fd88cc7589a334cd2e",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-10-27",
+                    "worldActivity": "normal world 562",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same without the rating box, which revision 241 did not have (t17829, t17832)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/2f3fc822b4a345fd88cc7589a334cd2e/?from=17829&to=17832"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "No public recording opens the journal. Its lines at stages 2, 3, 4, 6 and 7 come from a revision 242 capture described on the quest's page; those at stage 1, between Elissa and the notes, at stage 3 before the statuette, at stage 5 and after the quest are ours.",
+                  "On the reward tick live also sends varp 456 to -50 and back and client script 5931; the shared completion code sends these only to a player who is diseased or bleeding."
+                ],
+                "notes": "Rewards are paid once, as the golem's last line is continued."
               }
             ]
           }

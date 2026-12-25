@@ -2784,6 +2784,7 @@ export class PluginManager {
       Barrows: require(`${combat}/Barrows`).Barrows,
       applyPrayerDrainModifiers: require(`${combat}/EquipmentEffects`).applyPrayerDrainModifiers,
       hitTargetOf: require(`${combat}/EquipmentEffects`).hitTargetOf,
+      withHitVictim: require(`${combat}/EquipmentEffects`).withHitVictim,
       CombatEquipment: require(`${combat}/CombatEquipment`).CombatEquipment,
       CombatRange: require(`${combat}/CombatRange`).CombatRange,
       CombatPosition: require(`${combat}/CombatPosition`).CombatPosition,

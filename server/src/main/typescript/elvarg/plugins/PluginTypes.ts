@@ -1785,6 +1785,7 @@ export interface PluginCoreApi {
   applyPrayerDrainModifiers(entity: any, amount: number, context?: any): number;
   /** Who an attacker's hit is judged against: an area hit's own victim while it is rolled, else the combat target. */
   hitTargetOf(attacker: any): any;
+  withHitVictim<T>(attacker: any, victim: any, build: () => T): T;
   CombatEquipment: any;
   CanAttackResponse: any;
   CombatType: any;

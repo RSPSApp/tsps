@@ -210,3 +210,62 @@ test("the closed cupboard with the magnet held opens and says so (3246 t3158-315
   assert.deepEqual(says(f, "You don't find anything else that you need."), [second[0]]);
   assert.deepEqual([cupboardShut(), box(f), count(f, MAGNET)], [false, null, 1]);
 });
+
+test("a player who leaves the cupboard or the mouse hole before the step comes gets nothing of it", async (t) => {
+  const walk = (x, y) => (f) => f.player.getMovementQueue().walkStep(x, y);
+  for (const [how, leave] of [["moved away", LEFT["moved away"]], ["walks off", walk(1, 0)]]) {
+    const f = actor(t, { at: BY_CUPBOARD, stage: 1 });
+    await shutCupboard(f);
+    const from = f.tick;
+    await clickLoc(f, CUPBOARD);
+    f.player.getSession().setTurnPacketProcessor(() => { f.connection.processTurnPackets(); if (of(f, "performAnimation", from).length) return; });
+    until(f, () => of(f, "performAnimation", from).length, "the reach");
+    leave(f);
+    if (how === "walks off") f.player.setLocation(new core.Location(2900, 9874, 0));
+    go(f, 3);
+    assert.deepEqual([count(f, MAGNET), stage(f), box(f), cupboardShut()], [0, 1, null, true], how);
+
+    const c = actor(t, { at: [2903, 3467, 0], stage: 2, items: [CHEESE] });
+    await useOnLoc(c, CHEESE, HOLE);
+    until(c, () => of(c, "performAnimation").length, "the reach at the hole");
+    if (how === "walks off") c.player.setLocation(new core.Location(2902, 3467, 0)); else leave(c);
+    go(c, 3);
+    assert.deepEqual([count(c, CHEESE), own(c).length, box(c)], [1, 0, null], how);
+  }
+});
+
+test("cheese on the hole: the mouse, the box and the sounds a tick after the reach (bbe t437-442)", async (t) => {
+  const f = actor(t, { at: [2903, 3467, 0], stage: 2, items: [CHEESE, CHEESE, MAGNET] });
+  await useOnLoc(f, CHEESE, HOLE);
+  until(f, () => of(f, "performAnimation").length, "the reach");
+  assert.deepEqual([of(f, "performAnimation")[0].slice(1), count(f, CHEESE), own(f).length], [[827, 5], 2, 0]);
+  go(f);
+  assert.deepEqual([count(f, CHEESE), own(f).map(home), box(f)], [1, [[2903, 3466]], "A mouse runs out of the hole."]);
+  assert.deepEqual(of(f, "sendSoundEffect", f.tick).map(([, ...s]) => s), [[2739, 0], [710, 10]]);
+  const [mouse] = own(f);
+  await useOn(f, MAGNET, mouse);
+  until(f, () => stage(f) === 3, "the back door");
+  assert.deepEqual(of(f, "sendSoundEffect", f.tick).map(([, ...s]) => s), [[2400, 10], [2940, 15]]);
+  assert.deepEqual([count(f, MAGNET), own(f).length], [0, 0]);
+  assert.equal(chatbox(f), 229, "bbe t442");
+  assert.match(box(f), /^You attach the magnet to the mouse's harness\./);
+});
+
+test("dropped cheese brings the mouse too; a player on its tile steps west and the box waits (4df t575-577)", async (t) => {
+  const f = actor(t, { at: ON_HOLE, stage: 2, items: [CHEESE] });
+  await drop(f, CHEESE);
+  go(f);
+  assert.deepEqual([of(f, "performAnimation").map(([, ...a]) => a), count(f, CHEESE)], [[[827, 5]], 1]);
+  go(f);
+  assert.deepEqual([count(f, CHEESE), own(f).map(home), tile(f.player), box(f)], [0, [[2903, 3466]], [2902, 3466], null]);
+  assert.deepEqual(of(f, "sendSoundEffect").map(([, ...s]) => s), [[2739, 0], [710, 10]], "no second drop sound");
+  go(f);
+  assert.equal(box(f), "A mouse runs out of the hole.");
+
+  for (const [why, start] of [["outside the room", { at: [2902, 3468, 0], stage: 2 }], ["before the quest", { at: ON_HOLE, stage: 0 }], ["after it", { at: ON_HOLE, stage: 7 }]]) {
+    const plain = actor(t, { ...start, items: [CHEESE] });
+    await drop(plain, CHEESE);
+    go(plain, 3);
+    assert.deepEqual([count(plain, CHEESE), own(plain).length], [0, 0], `${why} it is dropped like any other`);
+  }
+});

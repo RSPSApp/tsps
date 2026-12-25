@@ -144,6 +144,8 @@ module.exports = function registerWitchsHouseQuest(api) {
   const SHED_INSIDE_MIN_X = 2934;
 
   const MOUSE_TILE = { x: 2903, y: 3466, z: 0 };
+  /** The room with the hole and the back door. */
+  const MOUSE_ROOM = { minX: 2901, maxX: 2903, minY: 3466, maxY: 3467 };
   const EXPERIMENT_TILE = { x: 2935, y: 3462, z: 0 };
   /** It wanders the shed (2935,3462 -> 2934,3462 -> 2934,3464, ticks 657-662) until the glare. */
   const EXPERIMENT_WANDER_RADIUS = 2;
@@ -162,6 +164,9 @@ module.exports = function registerWitchsHouseQuest(api) {
   const GATE_SHOCK_DELAY = 1;
   const GATE_SHOCK_FRACTION = 0.2;
   const CUPBOARD_OPEN_DELAY = 1;
+  /** [sound, delay]: put_down and rat_attack as the mouse comes; lever and eyeglo_repair_machine as it takes the magnet (442). */
+  const CHEESE_SOUNDS = [[2739, 0], [710, 10]];
+  const MAGNET_SOUNDS = [[2400, 10], [2940, 15]];
   /** The mouse runs out a tick after the cheese goes down (307 -> 308). */
   const MOUSE_DELAY = 1;
   /** The glare drains 1 + 6% of the current Attack, Strength and Defence (78/75/71 -> 73/70/66, 72/69/65 -> 67/64/61). */
@@ -826,27 +831,61 @@ module.exports = function registerWitchsHouseQuest(api) {
     }
   }
 
-  /** Cheese on a mouse hole: the player bends down and the (owner-only) mouse runs out a tick later. */
-  function useCheeseOnHole(event) {
-    const { player } = event;
-    event.handled = true;
-    player.getInventory().deleteNumber(CHEESE_ITEM_ID, 1);
-    player.performAnimation(new Animation(PICKUP_FLOOR_ANIMATION));
-    later(player, MOUSE_DELAY, () => {
-      const tracked = mouseByPlayer.get(player);
-      if (tracked) api.removeNpc(tracked);
-      const mouse = api.spawnNpc({
-        id: MOUSE_NPC_ID,
-        x: MOUSE_TILE.x,
-        y: MOUSE_TILE.y,
-        z: MOUSE_TILE.z,
-        wanderRadius: 1,
-        owner: player,
-        ownerOnly: true,
-      });
-      if (mouse) mouseByPlayer.set(player, mouse);
-      startTranscript(api, player, BOY_NPC_ID, PAGE, "the-witch-s-house-after-dropping-cheese-in-front-of-the-mouse-hole");
+  /**
+   * Cheese on a mouse hole, or dropped beside it (4dfe341f t575, b02447e6 t5714, bf3f07c4 t17404): the player bends down,
+   * and a tick later the cheese is gone and the (owner-only) mouse is out.
+   */
+  function putCheeseDown(player) {
+    reach(player, PICKUP_FLOOR_ANIMATION, REACH_DELAY);
+    soon(player, MOUSE_DELAY, () => {
+      if (!held(player, CHEESE_ITEM_ID)) return;
+      player.getInventory().deleteNumber(CHEESE_ITEM_ID, 1);
+      bringOutMouse(player);
+      for (const [sound, delay] of CHEESE_SOUNDS) Sounds.sendSound(player, new Sound(sound, 1, delay, 0));
+      const box = () => startTranscript(api, player, BOY_NPC_ID, PAGE, "the-witch-s-house-after-dropping-cheese-in-front-of-the-mouse-hole");
+      if (!makeRoomForMouse(player)) box();
+      else soon(player, MOUSE_DELAY, box, () => inBounds(player.getLocation().getX(), player.getLocation().getY(), MOUSE_ROOM));
+    }, standing(player));
+  }
+
+  function bringOutMouse(player) {
+    const tracked = mouseByPlayer.get(player);
+    if (tracked) api.removeNpc(tracked);
+    const mouse = api.spawnNpc({
+      id: MOUSE_NPC_ID,
+      x: MOUSE_TILE.x,
+      y: MOUSE_TILE.y,
+      z: MOUSE_TILE.z,
+      wanderRadius: 1,
+      owner: player,
+      ownerOnly: true,
     });
+    if (mouse) mouseByPlayer.set(player, mouse);
+  }
+
+  /** A player on the mouse's own tile steps west as it comes, and their box waits a tick (4dfe341f t576-577). */
+  function makeRoomForMouse(player) {
+    const at = player.getLocation();
+    if (at.getX() !== MOUSE_TILE.x || at.getY() !== MOUSE_TILE.y) return false;
+    player.getMovementQueue().walkStep(-1, 0);
+    return true;
+  }
+
+  function useCheeseOnHole(event) {
+    event.handled = true;
+    putCheeseDown(event.player);
+  }
+
+  /** Wiki: "Drop your cheese or use it on the mouse hole." Before and after the quest it is dropped like any other. */
+  function dropCheese(event) {
+    const { player } = event;
+    const stage = quest.getStage(player), at = player.getLocation();
+    if (event.handled || event.itemId !== CHEESE_ITEM_ID || event.dropToGround === false) return;
+    if (stage < STAGE_STARTED || stage >= STAGE_COMPLETE) return;
+    if (at.getZ() !== 0 || !inBounds(at.getX(), at.getY(), MOUSE_ROOM)) return;
+    event.handled = true;
+    event.dropToGround = false;
+    putCheeseDown(player);
   }
 
   /** The shed key on the shed door opens it like Open with the key held. */
@@ -884,6 +923,7 @@ module.exports = function registerWitchsHouseQuest(api) {
     api.removeNpc(tracked);
     mouseByPlayer.delete(player);
     quest.setStage(player, STAGE_UNLOCKED_BACK_DOOR);
+    for (const [sound, delay] of MAGNET_SOUNDS) Sounds.sendSound(player, new Sound(sound, 1, delay, 0));
     startTranscript(api, player, BOY_NPC_ID, PAGE, "the-witch-s-house-using-a-magnet-on-the-mouse");
   }
 
@@ -1098,6 +1138,7 @@ module.exports = function registerWitchsHouseQuest(api) {
   api.onNpcBeforeDeath(handleExperimentBeforeDeath);
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.onItemOnNpc(handleItemOnNpc);
+  api.onItemDropPolicy(dropCheese);
   api.onItemAction(handleItemAction);
   api.onGroundItemPickup(handleBallPickup);
   // Wiki (Ball): the spell never reaches the one in the shed.

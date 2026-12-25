@@ -443,10 +443,11 @@ test('fresh stage 0 follows the mandatory route and completes on varp 226 = 7', 
   h.give(I.CHEESE, 1);
   h.setLocation(2903, 3467);
   h.onObject(I.CHEESE, 2870);
-  assert.equal(h.itemAmounts.get(I.CHEESE) ?? 0, 0);
+  assert.equal(h.itemAmounts.get(I.CHEESE), 1);
   assert.equal(h.animations.at(-1), 827);
   assert.ok(!h.spawned.some((npc) => npc.id === MOUSE), 'the mouse is not out yet');
   h.tick();
+  assert.equal(h.itemAmounts.get(I.CHEESE), 0);
   const mouse = h.spawned.find((npc) => npc.id === MOUSE);
   assert.ok(mouse, 'the mouse hole spawns the quest mouse');
   assertTranscript('the-witch-s-house-after-dropping-cheese-in-front-of-the-mouse-hole');

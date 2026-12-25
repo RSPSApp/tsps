@@ -4,7 +4,7 @@
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 const H = require("./horror-from-the-deep-harness.cjs");
-const { h, enter, play, npcFor, has, flags, fill, NPC, FLAG } = H;
+const { h, enter, play, npcFor, has, flags, fill, world, NPC, FLAG } = H;
 
 before(H.setup);
 after(() => h.teardown());
@@ -35,6 +35,34 @@ test("Rewards afterwards opens the prayerbooks", async (t) => {
   await h.talk(f, npcFor(f, NPC.JOSSIK), REWARDS);
   h.ticks(f, 3);
   assert.equal(f.player.getInterfaceId(), 302);
+});
+
+test("upstairs he walks about the room, and stands turned to a player who has the prayerbooks open", async (t) => {
+  // rsprox.net 4254 ticks 1-15 and 4255 ticks 62-95 (revision 239): between 2506,3638 and 2512,3642; still while 302 is open.
+  const f = enter(t, { stage: 10, flags: FLAG.BOOK, at: H.UPSTAIRS });
+  const npc = npcFor(f, NPC.JOSSIK);
+  const at = () => [npc.getLocation().getX(), npc.getLocation().getY()];
+  const walked = (ticks) => Array.from({ length: ticks }, () => { world(f); return at(); });
+  const seen = walked(600);
+  assert.deepEqual(seen.filter(([x, y]) => x < 2506 || x > 2512 || y < 3638 || y > 3642), []);
+  assert.ok(seen.some(([x]) => x < 2508) && seen.some(([x]) => x > 2510), "further than a tile from where he starts");
+  const { player } = f;
+  const opens = { "his option": () => h.talk(f, npc, REWARDS), "his talk": async () => { await h.talk(f, npc); await play(f, ["Have you found any more prayerbooks?"], () => player.getInterfaceId() === 302); } };
+  for (const [how, open] of Object.entries(opens)) {
+    const [x, y] = at(); // in the middle of a walk to the other side
+    npc.getMovementQueue().reset().addCheckpoint(new h.core.Location(x > 2509 ? 2506 : 2512, y > 3640 ? 3638 : 3642, 1));
+    H.moveTo(f, [npc.getLocation().getX(), npc.getLocation().getY() === 3638 ? 3639 : npc.getLocation().getY() - 1, 1]);
+    await open();
+    H.until(f, () => player.getInterfaceId() === 302, 10, world);
+    const stood = at();
+    assert.deepEqual(walked(80).filter((tile) => tile.join() !== stood.join()), [], how);
+    assert.equal(npc.getInteractingMobile(), player, how);
+    await f.connection.dispatch([{ type: "interface_close" }]);
+    const after = walked(80);
+    assert.notEqual(player.getInterfaceId(), 302);
+    assert.equal(npc.getInteractingMobile(), null, how);
+    assert.ok(after.some((tile) => tile.join() !== stood.join()), `${how}: he walks on`);
+  }
 });
 
 for (const option of [TALK, REWARDS]) {

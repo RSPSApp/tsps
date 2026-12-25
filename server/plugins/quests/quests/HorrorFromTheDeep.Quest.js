@@ -337,6 +337,8 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
   const scenesByPlayer = new Map();
   const lighthouseJossikByPlayer = new WeakMap();
   const JOSSIK_LIGHTHOUSE = { x: 2509, y: 3639, z: 1 };
+  /** The tiles he was seen on: rsprox.net 4254 ticks 1-15 and 4255 ticks 62-95 (revision 239, one normal world). */
+  const JOSSIK_LIGHTHOUSE_WALK = { minX: 2506, minY: 3638, maxX: 2512, maxY: 3642 };
 
   // A completed account has every step's flag (its login sends varbits 35-48 all as 1,
   // rsprox_transcripts/224/01512.txt), however the quest was completed: a Leagues quest pack or
@@ -561,9 +563,11 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
       z: JOSSIK_LIGHTHOUSE.z,
       owner: player,
       ownerOnly: true,
-      wanderRadius: 1,
+      wanderRadius: 3,
     });
-    if (npc) lighthouseJossikByPlayer.set(player, npc);
+    if (!npc) return;
+    npc.getMovementCoordinator?.().setWanderBounds(JOSSIK_LIGHTHOUSE_WALK);
+    lighthouseJossikByPlayer.set(player, npc);
   }
 
   function clearLighthouseJossik(player) {

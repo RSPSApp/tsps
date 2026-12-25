@@ -164,9 +164,10 @@ is not a whole-quest playthrough or a repair of the issue's other five visual re
     2517,4648 at tick 12; those landings were out of the player's view, so their tiles aren't recorded. In
     rsprox.com bddf4815 she lands on 2516,4643. Ours takes 2517,4653 or 2516,4643, an even pick.
 
-## Compared with five recordings (24 December 2026)
+## Compared with seven recordings (24 December 2026)
 
-Normal worlds on rsprox.com. The first four are whole runs, revision 243; the fifth has only the casket, revision 241.
+Normal worlds. The first four are whole runs, revision 243; the fifth has only the casket, revision 241; the last two only
+Jossik upstairs, revision 239.
 
 | Recording | World, date | Quest |
 | --- | --- | --- |
@@ -175,6 +176,8 @@ Normal worlds on rsprox.com. The first four are whole runs, revision 243; the fi
 | [062f9a696a544b7aaf2d622c1e1929ff](https://rsprox.com/recordings/062f9a696a544b7aaf2d622c1e1929ff) (local 1003193) | 394, 2026-12-16 | ticks 3076-4382 |
 | [bddf481588aa420ea6249abd7f2f843b](https://rsprox.com/recordings/bddf481588aa420ea6249abd7f2f843b) | 407, 2026-12-20 | ticks 881-2614 |
 | [c3e724855b63454b9477ec92b5ecc275](https://rsprox.com/recordings/c3e724855b63454b9477ec92b5ecc275) | 405, 2026-10-23 | ticks 6290-6328 |
+| rsprox.net 4254 | 367, 2026-06-24 | ticks 1-15 |
+| rsprox.net 4255 | 367, 2026-06-24 | ticks 54-95 |
 
 - **The mother's attacks.** Without Protect from Missiles she fires from up to ten tiles off, two hits a shot. With it on
   she walks in and bites; one that can't reach the player does nothing until the prayer goes off. Beside a player who prays
@@ -194,6 +197,10 @@ Normal worlds on rsprox.com. The first four are whole runs, revision 243; the fi
 - **The bookcase and the casket.** A book the player still has anywhere is not given again. A casket in the bank, a grave, at
   Death's Office or with a retrieval service has to be fetched, also when it was put there during the talk. Both are ours but
   for the bank, which is the Wiki's.
+- **Jossik upstairs** walks between (2506,3638) and (2512,3642), and stands turned to a player who has the prayerbooks open
+  (4254, 4255). He asks twice what the casket says, whether or not the player still has it; the exported dialogue asks once
+  of a player without it. That branch, with three heads that differ from ours (575, 569 and 569), was seen only in rsprox.net
+  90, a Leagues V world, so it is not counted as compared.
 - **Not sent** (shared code): `busy` with each talk, box, jump and ladder; client scripts 4871 at the start and the end and
   5931 at the end; varp 456's pulse at the end.
 - **Not recorded:** Larrissa inside the lighthouse, her answers about her cousin and the bridge, every refusal, the

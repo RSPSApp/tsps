@@ -155,7 +155,9 @@ module.exports = function registerFremennikTrialsQuest(api) {
 
   function handleConditionStep(event) {
     const fn = ctx.registry.conditionSteps.get(event.stepId);
-    if (fn && event.player && !talk.lost(event)) fn(event);
+    if (!fn || !event.player) return;
+    if (talk.lost(event)) event.end = true;
+    else fn(event);
   }
 
   function handleAction(event) {

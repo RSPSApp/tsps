@@ -12,6 +12,9 @@
  * - A lyre whose charges have run out (3690) is taken as a plain one is; the Wiki names only the plain one.
  * - "Ask about a permanent lyre enchantment." is left out of her menu, as the permanent lyre doesn't exist here yet.
  */
+const { isThere, placeOf } = require("../../world/LastClick");
+const { taken } = require("../../world/Landing");
+
 const PERMANENT_OPTION = "Ask about a permanent lyre enchantment.";
 /** Her menu's branch for each fish the player holds. */
 const FISH_STEPS = { shark: "2cvrfE", mantaRay: "ehMRZB", seaTurtle: "RASV7G", bassWithCharos: "2us9h1" };
@@ -105,8 +108,14 @@ module.exports = function attachFremennikTrialsAltar(api, ctx) {
 
   /** Her menu's fish, on the tick it is picked. */
   function presentFish(offering) {
-    return ({ player }) => {
+    return (event) => {
+      const { player } = event;
       if (!complete(player)) return;
+      // The Fremennik Exiles' talk has this menu too, and the Trials' talk guard does not follow that quest's page.
+      if (taken(player) || !isThere(player, placeOf(event))) {
+        event.end = true;
+        return;
+      }
       const slot = firstSlot(player, [offering.fish]);
       if (slot >= 0) offer(player, offering, slot, true);
     };

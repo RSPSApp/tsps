@@ -7,7 +7,7 @@ require("./helpers/clean-hook-log.cjs");
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 const lab = require("./helpers/fremennik-trials-interrupts.cjs");
-const { h, KEY, REGIONS, INTERRUPTIONS, clickObject, useOnObject, startTalk, each, actor, send, widget, clicks, trial, at } = lab;
+const { h, KEY, REGIONS, INTERRUPTIONS, clickObject, useOnObject, startTalk, each, actor, send, widget, clicks, trial, at, amount, carried } = lab;
 const { sweep } = require("./helpers/fremennik-trials-stale-talks.cjs");
 
 let N, I;
@@ -92,5 +92,39 @@ test("the lock turned to the answer: solved where it stands, and by nobody who w
     assert.equal(f.player.getInterfaceId() === LOCK, false, `${name}, ${wait} ticks: the lock is still open`);
     assert.ok(!f.messages.some(({ text }) => /riddle/.test(text)), name);
     assert.equal(trial(f, "SEER"), 1);
+  });
+});
+
+// ---- the altar's menu on another quest's page ----
+
+const EXILES = "the_fremennik_exiles", COMPONENTS = 50;
+/** An exile with V's sigil, the strung lyre and a shark, at the altar's menu, which that quest's own page plays. */
+async function altarMenu(t) {
+  const f = actor(t, { stage: 8, trials: { BARD: 2 }, at: BY_ALTAR, items: [I.LYRE, I.RAW_SHARK, I.V_SIGIL] });
+  h.quest(EXILES).setStage(f.player, COMPONENTS);
+  await clickObject(f, ALTAR);
+  h.tick(f);
+  for (let i = 0; i < 20 && !h.shown(f)?.text.includes("Raw shark."); i++) {
+    if (h.shown(f)?.who === "menu") await h.choose(f, h.shown(f).text.split("|").find((option) => /lyre/i.test(option)) ?? h.shown(f).text.split("|")[0]);
+    else await h.continueLine(f);
+  }
+  assert.ok(h.shown(f)?.text.includes("Raw shark."), h.shown(f)?.text);
+  return f;
+}
+test("a shark picked from the altar's menu on The Fremennik Exiles' page enchants the lyre there, and nothing from anywhere else", async () => {
+  await each(async (t) => {
+    const f = await altarMenu(t);
+    await h.choose(f, "Raw shark.");
+    h.ticks(f, 2);
+    assert.deepEqual([amount(f, I.LYRE), amount(f, I.RAW_SHARK)], [0, 0], "at the altar");
+  });
+  for (const [exit, interrupt] of Object.entries(INTERRUPTIONS)) await each(async (t) => {
+    const f = await altarMenu(t), index = h.shown(f).text.split("|").indexOf("Raw shark.") + 1;
+    interrupt(f);
+    await send(f, { type: "dialogue_continue", widgetId: h.MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex: index });
+    assert.equal(carried(f).filter((item) => [I.LYRE, I.RAW_SHARK].some((id) => item === `${id}x1`)).length, 2, exit);
+    h.ticks(f, 12);
+    if (exit !== "death") assert.deepEqual([amount(f, I.LYRE), amount(f, I.RAW_SHARK)], [1, 1], exit);
+    assert.equal(h.shown(f), null, `${exit}: ${h.shown(f)?.text}`);
   });
 });

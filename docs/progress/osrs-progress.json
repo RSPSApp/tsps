@@ -38949,7 +38949,7 @@
               "npc:5784",
               "seq:2046"
             ],
-            "verifiedCommit": "3c377dddadb831db013388d2802edcfbe55185d8",
+            "verifiedCommit": "f366577303b1c1b5db20e96f1c9f06759e964c63",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [
               "Weekly login reminders: Wiki Juna and Tears of Guthix Changes (23 June 2016) say players speak to Juna to enable reminders, but rev 243 normal-world recordings (609f0313 t0, 133b499a t18, d6035f9f t0, 303ae327 t21) show reminders enabled by default."
@@ -38962,7 +38962,9 @@
                 "Use Attract on a light creature without a sapphire lantern during the quest, and again after it but before While Guthix Sleeps opens the way down.",
                 "Cross the chasm back from the south shelf to the north ledge.",
                 "Mine the magical rocks without a pickaxe, below 20 Mining, with a full inventory, and after the quest.",
-                "Log out or teleport during the crossing."
+                "Log out, teleport or die during the crossing, and click Escape and the run orb on the way.",
+                "Teleport out of the chasm with the stone bowl in the pack.",
+                "Ask Juna for her story of the Tears and for a new story, during and after the quest."
               ]
             },
             "aspects": [
@@ -39008,11 +39010,25 @@
                       "The same start, with the menu at t19407."
                     ],
                     "excerptRef": "https://rsprox.com/recordings/162a4e1eb2d446bd91eed60a3a507608/?from=19407&to=19454"
+                  },
+                  {
+                    "id": "rsprox.com:effb000732a746e581cd5cf6c8002369",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-22",
+                    "worldActivity": "normal world 492",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "451 goes 1 to 2 with completion (t20598). 452 goes 1 to 3 as the first line of Juna's story of the light creatures is continued (t20358)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/effb000732a746e581cd5cf6c8002369/?from=20358&to=20598"
                   }
                 ],
                 "uncovered": [
                   "The refusal below 43 Quest Points has no public recording; ours is a system line.",
-                  "The stage after a logout is covered by unit tests, not by a public recording."
+                  "The stage after a logout is covered by unit tests, not by a public recording.",
+                  "452 as 2 and 4 when her stories of the Tears and of the cave goblins begin is inferred from the recorded 1 and 3; no public recording shows either change.",
+                  "Live also sends busy (varbit 12393) around her talks; ours does not send it."
                 ]
               },
               {
@@ -39030,7 +39046,8 @@
                     "worldActivity": "normal world 664",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "First meeting with no opening menu, the menus, the story box as a statement box, and the return with the bowl, every line as in our transcript."
+                      "First meeting with no opening menu, the menus, the story box as a statement box, and the return with the bowl, every line as in our transcript.",
+                      "The chat head of every line of the first meeting and of the return with the bowl (t378-t559)."
                     ],
                     "excerptRef": "https://rsprox.com/recordings/100229f78e154250b51397f255f5b133/?from=378&to=563"
                   },
@@ -39042,7 +39059,7 @@
                     "worldActivity": "normal world 483",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "The same lines with a story that Juna answers (Plague City)."
+                      "The same lines with a story that Juna answers (Biohazard, t13090-t13094)."
                     ],
                     "excerptRef": "https://rsprox.com/recordings/e03768d8c98049e08c10b6a57633a017/?from=13040&to=13239"
                   },
@@ -39069,12 +39086,109 @@
                       "The same lines with The Restless Ghost story and her reply."
                     ],
                     "excerptRef": "https://rsprox.com/recordings/38b2f7d246ef488aa4ae2ad3e9bb6ade/?from=4139&to=4338"
+                  },
+                  {
+                    "id": "rsprox.com:effb000732a746e581cd5cf6c8002369",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-22",
+                    "worldActivity": "normal world 492",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "\"But I don't know how to reach the cave!\" and her story of the light creatures, every line with its head (t20343-t20392), and the return with the bowl (t20581-t20594)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/effb000732a746e581cd5cf6c8002369/?from=20343&to=20594"
+                  },
+                  {
+                    "id": "rsprox.com:97d9f5be173a4026a085bbd28ea1b14d",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 336",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same talks and heads with the Troll Stronghold story (t530)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/97d9f5be173a4026a085bbd28ea1b14d/?from=495&to=679"
+                  },
+                  {
+                    "id": "rsprox.com:162a4e1eb2d446bd91eed60a3a507608",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-08",
+                    "worldActivity": "normal world 619",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same talks and heads with the Lost City story (t19420)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/162a4e1eb2d446bd91eed60a3a507608/?from=19369&to=19677"
+                  },
+                  {
+                    "id": "rsprox.com:117ff6dde52a4f38976fa5920a44c288",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 493",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The first meeting with the Eagles' Peak story (t15983), left before the bowl."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/117ff6dde52a4f38976fa5920a44c288/?from=15941&to=15995"
+                  },
+                  {
+                    "id": "rsprox.com:133b499ae8044347901765b0006857f2",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 573",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The first visit after the quest with the X Marks the Spot story: words and heads."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/133b499ae8044347901765b0006857f2/?from=14&to=45"
+                  },
+                  {
+                    "id": "rsprox.com:303ae32728ca472ebd5fcc4aed6c9c02",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 424",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same with the Witch's Potion story and her reply."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/303ae32728ca472ebd5fcc4aed6c9c02/?from=18&to=45"
+                  },
+                  {
+                    "id": "rsprox.com:8d9706716df346d59a2fd57bc9c27b09",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 490",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same with the Troll Romance story."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/8d9706716df346d59a2fd57bc9c27b09/?from=16&to=40"
+                  },
+                  {
+                    "id": "960",
+                    "visibility": "public",
+                    "revision": 235,
+                    "captureDate": "2025-11-26",
+                    "worldActivity": "normal world",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "A visit after the quest with the Rum Deal story and her reply: words and heads (t1701-t1705)."
+                    ],
+                    "excerptRef": "https://rsprox.net/recordings/960"
                   }
                 ],
                 "uncovered": [
-                  "cam_lookat 3228,9495 height 500 joins the start pan in two recordings (100229f7 t428, 97d9f5be t541) and is missing from the other five; ours sends none.",
-                  "The stories for quests not told in a public recording come from the Wiki transcript.",
-                  "Juna's words before the bowl is made, and for the magic stone used on her, have no public recording."
+                  "cam_lookat 3228,9495 height 500 joins the start pan in two recordings (100229f7 t428, 97d9f5be t541) and is missing from the other five that show the start; ours sends none.",
+                  "The stories for quests other than the eleven told in a public recording come from the Wiki transcript, with the default chat head.",
+                  "Her story of the Tears and of the cave goblins, \"Not now.\", the refusals, the reminders and the magic stone used on her have no public recording; words from the Wiki transcript, default chat head.",
+                  "A line or menu left on screen when a death, a teleport or another move takes the player away goes on to nothing, and the start's camera goes back a tick after her own box is gone, whatever other box is open by then (ours; no public recording continues one)."
                 ]
               },
               {
@@ -39092,7 +39206,8 @@
                     "worldActivity": "normal world 664",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "Juna asleep the tick after the player is 5 tiles away (t443), the climbs, the beam taken at 8 tiles (t462) and refused at 9 (t456), the crossing, the mining, the chisel and the south rocks."
+                      "Juna asleep the tick after the player is 5 tiles away (t443), the climbs, the beam taken at 8 tiles (t462) and refused at 9 (t456), the crossing, the mining, the chisel and the south rocks.",
+                      "The turn to the way across the tick before the float (t470) and the float's stance (2048) all the way over."
                     ],
                     "excerptRef": "https://rsprox.com/recordings/100229f78e154250b51397f255f5b133/?from=441&to=530"
                   },
@@ -39128,17 +39243,46 @@
                     "worldActivity": "normal world 619",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "The approach, crossing, mining, chisel and climb that the implementation is timed on; Juna asleep at t19479."
+                      "The approach, crossing, mining, chisel and climb that the implementation is timed on; Juna asleep at t19479.",
+                      "The back to the slope before the climbs down (t19354, t19638)."
                     ],
                     "excerptRef": "https://rsprox.com/recordings/162a4e1eb2d446bd91eed60a3a507608/?from=19477&to=19676"
+                  },
+                  {
+                    "id": "rsprox.com:55eb951085de40f1bdfe8a34ded7649e",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-10",
+                    "worldActivity": "normal world 543",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The crossing from 3231,9529: the turn at t5779, every stance 2048 from t5780 until the float-down at t5810, and the stone at t5812."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/55eb951085de40f1bdfe8a34ded7649e/?from=5774&to=5812"
+                  },
+                  {
+                    "id": "rsprox.com:effb000732a746e581cd5cf6c8002369",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-22",
+                    "worldActivity": "normal world 492",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The climbs down with the player's back to the slope the tick before (t20330, t20563), and the crossing with the turn at t20432."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/effb000732a746e581cd5cf6c8002369/?from=20327&to=20580"
                   }
                 ],
                 "uncovered": [
                   "The lantern walks the player until within 10 tiles, then a creature more than 8 tiles away is refused. The 10 is inferred from six recorded refusals (after a run in 97d9f5be t569-t571 and 117ff6dd t16031/t16039, in place in 100229f7 t456, 97d9f5be t575 and rsprox.net 1698 t6848); no public recording states it.",
                   "Known difference: at 117ff6dd t16046 live also ran 2 tiles for a creature 6 tiles away, probably to get it in sight. Ours does not ask for sight: the creature comes at once.",
                   "How near a player keeps Juna awake is only bounded: 3 tiles does, 5 does not. The 4 on main is our choice.",
-                  "The northbound crossing, the refusals for missing mining or chiselling tools, levels or space, and a logout mid-crossing have no public recording.",
-                  "Attract after the quest: no normal-world public recording. rsprox.net 3308 is public but a Grid Master world (rev 234, While Guthix Sleeps complete); it shows the refusal without the lantern (t171) and the travel menu a tick after the click (t436), both as on main. After this quest but before While Guthix Sleeps opens the way down Attract does nothing on main; no public recording shows that."
+                  "Attract after the quest: no normal-world public recording. rsprox.net 3308 is public but a Grid Master world (rev 234, While Guthix Sleeps complete); it shows the refusal without the lantern (t171) and the travel menu a tick after the click (t436), both as on main. After this quest but before While Guthix Sleeps opens the way down Attract does nothing on main; no public recording shows that.",
+                  "The northbound crossing and the refusals for missing mining or chiselling tools, levels or space have no public recording.",
+                  "A death, a teleport, a walk or a logout during the approach, the crossing, the swing or a climb: ours, no public recording shows one. A death ends each where the player stands; a teleport ends the approach, the swing and a climb before its slide, and is refused over the pool and on the slide; a logout over the pool saves the player on the far side, and one after a death where the respawn puts them.",
+                  "Escape, the run orb, an emote and the side tabs do nothing on the way across (ours). Live sends busy (varbit 12393) from the approach to the landing, so a walk may be refused in the approach too; ours lets the player walk off and the creature leaves them.",
+                  "Live turns the creature again as it grows and two ticks later, the same way; ours turns it once.",
+                  "Open: the Wiki (Stone bowl, Trivia) says teleporting or leaving the area with the bowl deletes it. No public recording shows it and it is not built; ours keeps the bowl."
                 ]
               },
               {
@@ -39156,7 +39300,7 @@
                     "worldActivity": "normal world 664",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "Completion on the last continue (t563): the bowl leaves, 1 Quest Point, the scroll with the stone bowl, 1,000 Crafting XP and access to the Tears of Guthix."
+                      "Completion on the last continue (t563): the bowl leaves, 1 Quest Point, jingle 152, and the scroll with the stone bowl at zoom 400, position 78,128, 1,000 Crafting XP and access to the Tears of Guthix."
                     ],
                     "excerptRef": "https://rsprox.com/recordings/100229f78e154250b51397f255f5b133/?from=559&to=569"
                   },
@@ -39183,11 +39327,48 @@
                       "The first weekly visit straight after the quest: Juna lets the player in with no new adventures."
                     ],
                     "excerptRef": "https://rsprox.com/recordings/133b499ae8044347901765b0006857f2/?from=12&to=63"
+                  },
+                  {
+                    "id": "rsprox.com:effb000732a746e581cd5cf6c8002369",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-22",
+                    "worldActivity": "normal world 492",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same at t20598, scroll and jingle included."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/effb000732a746e581cd5cf6c8002369/?from=20598&to=20598"
+                  },
+                  {
+                    "id": "rsprox.com:e03768d8c98049e08c10b6a57633a017",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-20",
+                    "worldActivity": "normal world 483",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same at t13398."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e03768d8c98049e08c10b6a57633a017/?from=13398&to=13398"
+                  },
+                  {
+                    "id": "rsprox.com:38b2f7d246ef488aa4ae2ad3e9bb6ade",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-18",
+                    "worldActivity": "normal world 356",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same at t4378."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/38b2f7d246ef488aa4ae2ad3e9bb6ade/?from=4378&to=4378"
                   }
                 ],
                 "uncovered": [
                   "The quest journal's text was not opened in any public recording.",
-                  "The weekly game itself is tracked under Minigames."
+                  "The weekly game itself is tracked under Minigames.",
+                  "With the scroll live also sends varp 456 (0, -50, 0) and scripts 5931, 917 and 4871; ours does not."
                 ]
               }
             ],

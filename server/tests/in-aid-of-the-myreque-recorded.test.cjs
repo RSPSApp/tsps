@@ -94,6 +94,24 @@ test("route 1: through Canifis, on its own ground, with two level 75 juvinates (
   h.ticks(f, 3);
   for (const juvinate of own(f, 4442)) { juvinate.setHitpoints(0); juvinate.appendDeath(); }
   await until(f, () => h.shown(f)?.text === "You manage to slay the last of the vampyre juvinates and continue on your journey.", "won");
+  h.ticks(f, 6);
+  assert.ok(h.shown(f), "the box waits for its continue (t7332-7335)");
+  const from = f.calls.length;
+  await send(f, answer(f));
+  let map = 0, icons = 0, there = 0;
+  for (let tick = 1; tick < 20 && !there; tick++) {
+    h.tick(f);
+    const calls = f.calls.slice(from);
+    if (!map && calls.some(({ name, args }) => name === "sendInterface" && args[0] === 53)) map = tick;
+    if (!icons && calls.some(({ name, args }) => name === "sendInterfaceAnimation" && args[1] === 3560)) icons = tick;
+    if (at(f)[0] === 3432 && at(f)[1] === 3484) there = tick;
+  }
+  assert.deepEqual([icons - map, there - icons], [3, 6], "t7336, t7339, t7345");
+  await until(f, () => /^Many thanks for bringing me/.test(h.shown(f)?.text ?? ""), "his thanks");
+  assert.equal(h.stage(f), 310);
+  await send(f, { type: "interface_close" });
+  h.tick(f);
+  assert.deepEqual([h.stage(f), varbit(f, VARBIT.HIDEOUT_NPCS)], [315, 1], "delivered as it closes (t7350)");
 });
 
 test("mackerel: Aurel's request names them as live does and notes the choice (2bfb1300 t5498)", async (t) => {

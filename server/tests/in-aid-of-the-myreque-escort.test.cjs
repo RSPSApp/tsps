@@ -520,6 +520,8 @@ test("healthy Ivan can finish route two without food; a repeated death cannot re
   kill(third);
   assert.equal(vb(f, VB.DEATHS), 3, "the same enemy is counted once");
   assert.equal(juvinates(f).length, 0);
+  tick(f);
+  await continueLine(f);
   ticks(f, 12);
   assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], [3432, 3484]);
   assert.equal(ownedNpcs(f, 4441).length, 1, "one arrival Ivan");
@@ -569,11 +571,14 @@ test("ambush with food: three deaths escape, the second leg, outside Paterdomus,
   assert.equal(ownedNpcs(f, 4441).length, 0);
   tick(f);
   assert.equal(shown(f).text, "You manage to escape from the rest of the vampyre juvinates and continue on your journey.");
+  ticks(f, 3);
+  assert.equal(shown(f)?.text, "You manage to escape from the rest of the vampyre juvinates and continue on your journey.", "it waits");
   const box = f.tick;
+  await continueLine(f);
   for (let i = 0; i < 12 && f.player.getLocation().getX() !== 3432; i++) tick(f);
   assert.ok(f.calls.some((c) => c.name === "sendInterfaceAnimation" && c.args[1] === 3562), "burgh_map_route2_pt2");
   assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], [3432, 3484]);
-  assert.ok(f.tick - box >= 9);
+  assert.ok(f.tick - box >= 6 && f.tick - box <= 8, `${f.tick - box} ticks from the continue`);
   tick(f);
   const [ivan] = ownedNpcs(f, 4441);
   assert.deepEqual([ivan.getLocation().getX(), ivan.getLocation().getY()], [3432, 3485]);
@@ -721,17 +726,19 @@ test("wrong stages: Ivan takes nothing before 290; the keyhole refuses the key b
   assert.equal(vb(f, VB.ROUTE), 0);
 });
 
-test("the arrival Ivan outside Paterdomus goes with a logout; a walked-off thanks plays again from him", async (t) => {
+test("the arrival Ivan outside Paterdomus goes with a logout; a thanks closed at its first line delivers him all the same", async (t) => {
   const f = actor(t, { stage: 310, vars: { [VB.FOOD]: 8 } });
   await startRoute2(f);
   ticks(f, 2);
   for (const juvinate of juvinates(f).slice(0, 3)) kill(juvinate);
+  tick(f);
+  await continueLine(f);
   for (let i = 0; i < 14 && ownedNpcs(f, 4441).length === 0; i++) tick(f);
   const [ivan] = ownedNpcs(f, 4441);
   assert.ok(ivan, "Ivan outside the temple");
-  f.player.getPacketSender().sendInterfaceRemoval(); // walked off mid-thanks
-  await talk(f, ivan);
-  assert.ok(shown(f).text.startsWith("Many thanks for bringing me safely to the temple."), "his thanks again, not 'Excuse me.'");
+  f.player.getPacketSender().sendInterfaceRemoval(); // closed mid-thanks (f46dc501 t7350)
+  tick(f);
+  assert.equal(stage(f), 315);
   PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
   assert.equal(ivan.isRegistered(), false, "no orphaned owner-only Ivan");
 });

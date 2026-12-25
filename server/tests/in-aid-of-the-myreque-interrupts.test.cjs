@@ -126,6 +126,11 @@ const SCENES = {
     await until(f, () => h.shown(f), "the talk");
     await talkUntil(f, shows(/^Gadderanks passes away/));
   } },
+  "the box after the last vampyre": { stage: 310, at: [3512, 9842, 0], ticks: 3, clicked: false, start: lastVampyre },
+  "the way out of the swamp": { stage: 310, at: [3512, 9842, 0], ticks: 11, boxless: true, alone: true, clicked: false, start: async (f) => {
+    await lastVampyre(f);
+    await send(f, answer(f));
+  } },
   "the enchantment": { stage: 400, at: [3493, 9630, 0], items: () => [I.SILVTHRILL_ROD_2, I.WATER_RUNE, I.COSMIC_RUNE], ticks: 9, boxless: true, undone: true, start: async (f) => {
     await enchant(f);
     await until(f, () => h.stage(f) === STAGE.ROD_ENCHANTED, "the cast", 2);

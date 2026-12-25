@@ -855,6 +855,9 @@ test("fresh stage 0 reaches completion through the units' handlers, every live s
   const juvinates = ownedNpcs(p, 4443);
   assert.equal(juvinates.length, 4, "the ambush");
   for (const juvinate of juvinates.slice(0, 3)) { juvinate.setHitpoints(0); juvinate.appendDeath(); }
+  tick();
+  until(p, "You manage to escape from the rest");
+  cont(p);
   for (let i = 0; i < 14 && p.getLocation().getX() !== 3432; i++) tick();
   assert.deepEqual(tile(p).slice(0, 2), [3432, 3484], "outside Paterdomus");
   until(p, "Not a problem. I need to chat to Drezel");

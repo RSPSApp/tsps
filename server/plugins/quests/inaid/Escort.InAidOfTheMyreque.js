@@ -134,17 +134,19 @@ module.exports = function attachEscort(context) {
     HIGHLIGHT_2_SCRIPT: 1470, // burgh_highlight_2
   });
   const uid = (child) => (MAP.GROUP << 16) | child;
+  /** From the second leg's animation to the arrival (2bfb1300 t8420-8426, f46dc501 t7339-7345). */
+  const LEG_TICKS = 6;
   /** Per route: the 2001 value, the two legs' icon animations (seq 3559-3562) and the juvinates. */
   const ROUTES = Object.freeze({
     1: { // f46dc501 t7208-7350: 2001 stays 0, both juvinates to kill
-      routeTaken: 0, legs: [3559, 3560], juvinate: NPC.JUVINATE_ROUTE_1, count: 2, escapeAt: 2,
+      routeTaken: 0, legs: [3559, 3560], juvinate: NPC.JUVINATE_ROUTE_1, count: 2, escapeAt: 2, legWait: 3, // f46dc501 t7336-7339
       message: "You decide to take the route through Canifis.",
       won: "You manage to slay the last of the vampyre juvinates and continue on your journey.",
       sourceChunk: [353, 572], bounds: [[2824, 2847, 4576, 4599, 0]], at: [2836, 4578, 0], ivan: [2836, 4577, 0],
       juvinates: [[2836, 4582, 0], [2836, 4581, 0]],
     },
     2: { // capture t3483, 4023
-      routeTaken: 1, legs: [3561, 3562], juvinate: NPC.JUVINATE_ROUTE_2, count: 4, escapeAt: 3,
+      routeTaken: 1, legs: [3561, 3562], juvinate: NPC.JUVINATE_ROUTE_2, count: 4, escapeAt: 3, legWait: 0, // 2bfb1300 t8420
       message: "You decide to take route 2.", won: null,
       sourceChunk: [356, 569], bounds: [[2848, 2871, 4552, 4575, 0]], at: [2859, 4554, 0], ivan: [2860, 4553, 0],
       juvinates: [[2860, 4557, 0]],
@@ -539,14 +541,14 @@ module.exports = function attachEscort(context) {
       if (inside && !taken(player)) player.moveTo(new Location(...AMBUSH.arrival));
     });
     if (!hold) return delivered(player);
-    Held.follow(hold, () => common.mesbox(player, ambush.route.won ?? escapedText(), () => Held.clear(hold)));
-    // The box closes by itself two ticks on (t4025); the map shows the second leg (t4027).
-    Held.step(hold, 2, () => Held.clear(hold));
-    Held.step(hold, 4, () => {
-      Held.window(hold, MAP.GROUP);
-      animateIcons(player, ambush.route.legs[1]);
-    });
-    Held.step(hold, 10, () => arrive(ambush, hold));
+    // The box waits for its continue (f46dc501 t7332-7336, 2bfb1300 t8415-8420); the map then shows the second leg.
+    Held.follow(hold, () => common.mesbox(player, ambush.route.won ?? escapedText(), () => {
+      if (Held.get(player) !== hold) return;
+      Held.clear(hold);
+      Held.step(hold, 1, () => Held.window(hold, MAP.GROUP));
+      Held.step(hold, 1 + ambush.route.legWait, () => animateIcons(player, ambush.route.legs[1]));
+      Held.step(hold, 1 + ambush.route.legWait + LEG_TICKS, () => arrive(ambush, hold));
+    }));
   }
 
   /** The owner-only Ivan outside Paterdomus until his thanks (t4034-4044), per player. */
@@ -569,14 +571,15 @@ module.exports = function attachEscort(context) {
     Held.moved(hold);
     // Ivan appears outside Paterdomus the tick after (t4034) and thanks the player.
     Held.step(hold, 1, () => {
-      Held.finish(hold);
       closeWindow(player, MAP.GROUP);
       const [x, y, z] = AMBUSH.arrivalIvan;
       const ivan = api.spawnNpc({ id: NPC.IVAN_AMBUSH, x, y, z, owner: player, ownerOnly: true, face: SOUTH });
-      if (!ivan) return;
+      if (!ivan) return Held.breakOff(hold);
       ivan.__skipDefaultRespawn = true;
       arrivalIvans.set(player, ivan);
-      playArrival(player, ivan);
+      // 315 as the thanks goes, however it does (f46dc501 t7350, closed by a click).
+      Held.follow(hold, () => playArrival(player, ivan));
+      Held.free(hold);
     });
   }
 
@@ -610,8 +613,6 @@ module.exports = function attachEscort(context) {
   function handleLogout({ player }) {
     if (!player) return;
     Scenes.cancel(player);
-    // Ours: Ivan has arrived, so he is delivered even with his thanks unplayed; he is not there at the next login.
-    if (arrivalIvans.has(player) && stage(player) === STAGE.ESCORT) delivered(player);
     removeArrivalIvan(player);
   }
 

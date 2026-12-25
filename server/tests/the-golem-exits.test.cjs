@@ -293,3 +293,117 @@ test("the case: gone after the statuette is out, its box doesn't follow; one sta
     if (label !== "death") assert.equal(count(f, I.STATUETTE), 1, label);
   }
 });
+
+// --- Windows, walks and the skull's clock ----------------------------------------------------------
+
+const EVERY_WAY = [...LEAVES, ...CLOSES, ["a side tab", (f) => send(f, SIDE_TAB), 1]];
+const BUSY = 12393;
+const varbit = (f, id) => packets(f).getVarbit(id);
+
+test("the letter's and the display case's windows: busy while up, and never after, by any way out", async (t) => {
+  const letter = async (f) => send(f, { type: "inventory_action", slot: slotOf(f, I.LETTER_2), itemId: I.LETTER_2, widgetId: 3214, option: "Read" });
+  const study = async (f) => h.dispatch(f, { ...CASE, clickType: 1 });
+  for (const [name, group, tile, open] of [["the letter", 220, [3489, 3093, 0], letter], ["the case", 534, [3257, 3452, 1], study]]) {
+    for (const [label, leave, ticks] of EVERY_WAY) {
+      const f = timedActor(t, tile, S.STATUETTE, { [LETTER]: 3 }, [I.LETTER_2]);
+      await open(f);
+      assert.equal(f.player.getInterfaceId(), group, name);
+      assert.equal(varbit(f, BUSY), 1, name);
+      await leave(f);
+      h.ticks(f, ticks);
+      if (label === "logging out") continue;
+      const up = f.player.getInterfaceId() === group;
+      if (label !== "the run orb" && label !== "an emote" && label !== "a side tab" && !label.startsWith("being moved")) assert.equal(up, false, `${name}, ${label}`);
+      if (!label.startsWith("a teleport")) assert.equal(varbit(f, BUSY), up ? 1 : 0, `${name}, ${label}`);
+      assert.equal(quest().getStage(f.player), S.STATUETTE);
+    }
+  }
+});
+
+test("walking up to the bookcase, the case, the alcove, the door or a statuette and turned away: nothing happens there", async (t) => {
+  const alcove = (id, x, y) => ({ type: "object_option", id, x, y, clickType: 1 });
+  const TARGETS = [
+    ["the bookcase", [3363, 3333, 0], S.PORTAL, { [LETTER]: 2 }, () => BOOKCASE],
+    ["the case", [3260, 3450, 1], S.STATUETTE, { [LETTER]: 3 }, () => CASE],
+    ["the empty alcove", [2721, 4892, 0], S.STATUETTE, { [LETTER]: 3, [RETRIEVED]: true },
+      (f) => ({ type: "item_on_object", itemId: I.STATUETTE, slot: slotOf(f, I.STATUETTE), widgetId: 149 << 16, objectId: 6306, x: 2725, y: 4896 })],
+    ["a statuette", [2721, 4892, 0], S.REPLACED, { [LETTER]: 3 }, () => alcove(6303, 2718, 4899)],
+    ["the temple door", [2721, 4900, 0], S.OPEN, { [LETTER]: 3 }, () => alcove(6310, 2720, 4912)],
+  ];
+  for (const [name, tile, value, attributes, packet] of TARGETS) {
+    const setOff = async () => {
+      const f = timedActor(t, tile, value, attributes, [I.DISPLAY_CABINET_KEY, ...(name === "the empty alcove" ? [I.STATUETTE] : [])]);
+      for (let i = 0; i < 10 && f.player.busy(); i++) h.tick(f);
+      const before = progress(f), from = at(f);
+      await f.connection.dispatch([packet(f)]);
+      h.tick(f);
+      assert.notDeepEqual(at(f), from, `${name}: on the way`);
+      return { f, before };
+    };
+    // Left alone, or with something pressed that doesn't stop a walk, they get there.
+    for (const [label, press] of [["nothing", () => {}], CLOSES[2], CLOSES[3], ["a side tab", (f) => send(f, SIDE_TAB)]]) {
+      const { f, before } = await setOff();
+      await press(f);
+      h.ticks(f, 16);
+      assert.notDeepEqual(progress(f), before, `${name}, ${label}: done`);
+    }
+    // A player who has logged out is ticked no more, and the walk with them; the harness would go on. One moved by a
+    // tile still walks there.
+    for (const [label, leave, ticks] of [...LEAVES.filter(([way]) => way !== "logging out" && way !== "being moved one tile"), CLOSES[0], CLOSES[1]]) {
+      const { f, before } = await setOff();
+      await leave(f);
+      h.ticks(f, ticks + 12);
+      const now = progress(f);
+      if (label === "death") now.pack = before.pack;
+      assert.deepEqual(now, before, `${name}, ${label}`);
+      nothingUp(f, `${name}, ${label}`);
+      if (label !== "death") assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, `${name}, ${label}`);
+    }
+  }
+});
+
+test("the open skull shuts after 11 ticks whatever the player does, but for a logout", async (t) => {
+  for (const [label, leave] of EVERY_WAY) {
+    const f = timedActor(t, UZER.tile, S.CONVINCE, {}, [I.STRANGE_IMPLEMENT]);
+    await uses(I.STRANGE_IMPLEMENT)(f, person(...UZER.npc));
+    h.ticks(f, 2);
+    assert.equal(varbit(f, HEAD_OPEN), 1, label);
+    await leave(f);
+    h.ticks(f, 20);
+    assert.equal(varbit(f, HEAD_OPEN), label === "logging out" ? 1 : 0, label);
+    assert.equal(quest().getStage(f.player), S.CONVINCE);
+  }
+});
+
+test("the completion scroll left by any way: the reward stands, once, and the skull shuts with the scroll", async (t) => {
+  for (const [label, leave] of EVERY_WAY) {
+    const f = timedActor(t, UZER.tile, S.CONVINCE, {}, [I.STRANGE_IMPLEMENT, I.GOLEM_PROGRAM]);
+    for (const id of [I.STRANGE_IMPLEMENT, I.GOLEM_PROGRAM]) { await uses(id)(f, person(...UZER.npc)); h.ticks(f, 2); }
+    for (let i = 0; i < 3; i++) await h.continueLine(f);
+    const paid = progress(f);
+    assert.deepEqual([paid.stage, paid.points, count(f, I.GOLEM_PROGRAM)], [S.COMPLETE, 1, 0], label);
+    await leave(f);
+    h.ticks(f, 20);
+    const now = progress(f);
+    assert.deepEqual([now.stage, now.points, now.xp], [paid.stage, paid.points, paid.xp], label);
+    if (label === "logging out") continue;
+    // Still up: the scroll itself, or the level-up box the reward held back until the scroll was gone.
+    for (let i = 0; i < 4 && (f.player.getInterfaceId() > 0 || packets(f).getChatboxGroupId() >= 0); i++) {
+      if (f.player.getInterfaceId() === 153) assert.equal(varbit(f, HEAD_OPEN), 1, label);
+      packets(f).sendInterfaceRemoval();
+      h.ticks(f, 2);
+    }
+    assert.equal(varbit(f, HEAD_OPEN), 0, label);
+  }
+});
+
+test("a talk opened at the end of a run or a walk goes on like any other", async (t) => {
+  for (const running of [true, false]) for (const [dx, dy] of [[-7, 0], [-6, -3], [-5, 1]]) {
+    const f = timedActor(t, [UZER.npc[1][0] + dx, UZER.npc[1][1] + dy, 0], S.UNSTARTED, {});
+    f.player.setRunning?.(running);
+    await h.talk(f, person(...UZER.npc));
+    await h.continueLine(f);
+    await h.choose(f, "Yes.");
+    assert.equal(quest().getStage(f.player), S.REPAIR, `${running} ${dx},${dy}`);
+  }
+});

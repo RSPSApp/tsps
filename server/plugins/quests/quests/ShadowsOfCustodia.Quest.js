@@ -20,10 +20,11 @@
  */
 
 const { died } = require("../../world/Landing");
+const createTalks = require("../shadowsofcustodia/Talk.ShadowsOfCustodia");
 
 module.exports = function registerShadowsOfCustodiaQuest(api) {
   const { Animation, ItemIdentifiers, Location, NpcIdentifiers, ObjectIdentifiers, Skill } = api.core;
-  const { registerQuest, refreshQuestList, startTranscript, loadTranscripts, questStartMessage } = require("../QuestRuntime");
+  const { registerQuest, refreshQuestList, loadTranscripts, questStartMessage } = require("../QuestRuntime");
   const { createQuestScenes } = require("../QuestScenes");
   const { talkMaySetOff } = require("../../world/LastClick");
   const { onTheWay } = require("../../world/Landing");
@@ -218,6 +219,9 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
   });
   let quest;
 
+  const Talk = createTalks(api, PAGE);
+  const { play, settled } = Talk;
+
   const held = (player, itemId, amount = 1) => player.getInventory().getAmount(itemId) >= amount;
   const holdsRod = (player) => [...FISHING_ROD_ITEM_IDS].some((id) => held(player, id));
   const flags = (player) => Number(player.getAttribute(FLAGS_ATTRIBUTE)) || 0;
@@ -367,7 +371,8 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
     if (quest.isComplete(player)) return "post-quest-dialogue-talking-to-captain-ariadna";
     if (stage >= STAGE.ANTOS_RETURNED) return "rescuing-antos-talking-to-antos-after-killing-the-strange-creatures";
     if (stage >= STAGE.TASKS_DONE) return "rescuing-antos-talking-to-captain-ariadna";
-    if (stage >= STAGE.BOYS_RETURNED) {
+    if (stage === STAGE.BOYS_RETURNED) return null;
+    if (stage >= STAGE.TASKS) {
       if (bowsMade(player) === 0) return "helping-around-town-talking-to-captain-ariadna";
       if (bowsMade(player) >= 2 || held(player, WILLOW_LONGBOW_ITEM_ID, LONGBOW_COST)) {
         return "helping-around-town-talking-to-captain-ariadna-talking-to-her-again";
@@ -388,7 +393,7 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
     if (stage >= STAGE.BOYS_TALKED) return "rescuing-antos-talking-to-etz-or-shas-talking-to-them-again";
     if (stage >= STAGE.TASKS_DONE && hasFlag(player, FLAG.PREBOYS_CHAT)) return "rescuing-antos-talking-to-etz-or-shas";
     if (stage >= STAGE.MOUNTAINS && stage < STAGE.BOYS_RETURNED) return "parents-anguish-talking-to-etz";
-    return "helping-around-town-attempting-to-climb-the-ladder";
+    return stage === STAGE.BOYS_RETURNED || stage === STAGE.TASKS ? "helping-around-town-attempting-to-climb-the-ladder" : null;
   }
 
   /** The steps of a variant from the first one `matches` on, to resume an interrupted conversation. */
@@ -420,8 +425,20 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
     const { player, npc, npcId } = event;
     const found = resumption(player, npcId);
     if (!found) return false;
-    startTranscript(api, player, npcId, PAGE, found[0], found[1], npc);
+    if (!Talk.busy(player)) play(player, npcId, found[0], found[1], npc);
     return true;
+  }
+
+  /** Whoever has a page of the quest's for the player says it as a talk of the quest's, with an owner. */
+  function questTalkTo(event) {
+    const { player, npc, npcId, definition, clickType } = event;
+    if (definition?.getActions?.()?.[clickType - 1]?.toLowerCase() !== "talk-to") return;
+    const variant = selectVariant({ npcId, player });
+    if (!variant || resumption(player, npcId)
+      || api.core.PluginManager.emitNpcDialogueVariant({ player, npc, npcId, definition }) !== variant) return;
+    event.handled = true;
+    if (Talk.busy(player)) return;
+    event.handled = play(player, npcId, variant, undefined, npc);
   }
 
   // ==========================================================================
@@ -540,7 +557,7 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
 
   function handleDialogueLine(event) {
     const { player, npcId } = event;
-    if (!player || !isQuestEvent(event)) return;
+    if (!player || !isQuestEvent(event) || Talk.endsAt(event)) return;
     const head = recordedHead(event);
     if (head !== undefined) event.expression = head;
     const speaker = speakerOf(event.step);
@@ -565,7 +582,7 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
     }
     // An older dump's "below" jump after this line finds nothing, which ended the hand-in here.
     if (text === "So you've got the bows. What now?" && hasLostJump(dumped("helping-around-town-talking-to-captain-ariadna"))) {
-      event.after = () => startTranscript(api, player, ARIADNA_NPC_ID, PAGE,
+      event.after = () => play(player, ARIADNA_NPC_ID,
         "helping-around-town-talking-to-captain-ariadna-talking-to-her-again", from(lineStarting("Well, not a lot really")), event.npc);
       return;
     }
@@ -578,7 +595,7 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
 
   function handleStartHook(event) {
     const { player, hook } = event;
-    if (hook !== START_HOOK) return;
+    if (hook !== START_HOOK || Talk.endsAt(event)) return;
     if (stageOf(player) !== STAGE.NOT_STARTED) return;
     if (!meetsRequirements(player)) {
       player.sendMessage("You do not meet all of the requirements to start Shadows of Custodia.");
@@ -595,7 +612,7 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
 
   function handleAction(event) {
     const { player, stepId } = event;
-    if (!player || !stepId || !isQuestEvent(event)) return;
+    if (!player || !isQuestEvent(event) || Talk.endsAt(event) || !stepId) return;
     switch (stepId) {
       case "Wu2PLA": // the notice board
         event.box = { items: [SCRIBBLED_NOTE_ITEM_ID, SCRIBBLED_NOTE_ITEM_ID] };
@@ -629,12 +646,12 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
       case "I09FpK": // "You take the two boys back to Auburnvale."
         if (!talkMaySetOff(event)) return;
         event.box = { statement: true, holdTicks: RETURN_BOX_TICKS };
-        carryHome(player, BOYS_LANDING, STAGE.BOYS_RETURNED);
+        carryHome(event, BOYS_LANDING, STAGE.BOYS_RETURNED);
         return;
       case "d0esGd": // "You take Antos back to Auburnvale."
         if (!talkMaySetOff(event)) return;
         event.box = { statement: true, holdTicks: RETURN_BOX_TICKS };
-        carryHome(player, ARIADNA_LANDING, STAGE.ANTOS_RETURNED);
+        carryHome(event, ARIADNA_LANDING, STAGE.ANTOS_RETURNED);
         return;
       case "atm-AZ":
       case "c3igWy": // "You give Captain Ariadna four willow longbows."
@@ -675,7 +692,8 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
   }
 
   /** The fade home: moved two ticks after the black screen, as the box gains its continue. */
-  function carryHome(player, landing, stage) {
+  function carryHome(event, landing, stage) {
+    const { player } = event;
     const aboard = onTheWay(player);
     Scenes.controls(player, true);
     Scenes.fade(player, true);
@@ -683,6 +701,7 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
       if (aboard()) {
         Scenes.end(player, false);
         player.moveTo(new Location(...landing));
+        Talk.carried(event);
         advance(player, stage);
         Scenes.controls(player, true);
       }
@@ -702,9 +721,9 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
     return String(event.definition?.getInteractions?.()?.[event.clickType - 1] ?? "");
   }
 
-  /** A page of the player's own lines, played as the quest's. */
+  /** A page of the player's own lines, played as the quest's; false when another chatbox is up. */
   function say(player, variant) {
-    startTranscript(api, player, AEMILIA_NPC_ID, PAGE, variant);
+    return !Talk.busy(player) && play(player, AEMILIA_NPC_ID, variant);
   }
 
   function handleObjectInteraction(event) {
@@ -723,12 +742,10 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
       else say(player, "parents-anguish-finding-the-fabric-inspecting-the-plank");
     } else if (PUDDLE_OBJECT_IDS.has(objectId) && action === "Inspect") {
       take();
-      say(player, "parents-anguish-finding-the-fabric-inspecting-a-puddle");
-      if (stage >= STAGE.WALL_INSPECTED) advance(player, STAGE.PUDDLE_INSPECTED);
+      if (say(player, "parents-anguish-finding-the-fabric-inspecting-a-puddle") && stage >= STAGE.WALL_INSPECTED) advance(player, STAGE.PUDDLE_INSPECTED);
     } else if (WALL_OBJECT_IDS.has(objectId) && action === "Inspect") {
       take();
-      say(player, "parents-anguish-finding-the-fabric-inspecting-the-wall");
-      if (stage >= STAGE.HOUSE_SEARCH) advance(player, STAGE.WALL_INSPECTED);
+      if (say(player, "parents-anguish-finding-the-fabric-inspecting-the-wall") && stage >= STAGE.HOUSE_SEARCH) advance(player, STAGE.WALL_INSPECTED);
     } else if (WALL_OBJECT_IDS.has(objectId) && action === "Reinforce") {
       take();
       reinforceWall(player);
@@ -834,7 +851,7 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
       player.sendMessage("You need to complete Shadows of Custodia to enter the Stalker Den.");
       return;
     }
-    if (entering.has(player)) return;
+    if (Talk.busy(player) || entering.has(player)) return;
     entering.add(player);
     // Live starts the crawl a tick after the player arrives at the cave mouth.
     player.getMovementQueue().reset().setBlockMovement(true);
@@ -879,10 +896,11 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
     if (npcId !== DEN_ANTOS_NPC_ID) return false;
     const stage = stageOf(player);
     if (stage < STAGE.BOYS_TALKED || stage >= STAGE.ANTOS_RETURNED) return false;
+    if (Talk.busy(player)) return true;
     if (hasFlag(player, FLAG.CREATURES_SLAIN)) {
-      startTranscript(api, player, npcId, PAGE, "rescuing-antos-talking-to-antos-after-killing-the-strange-creatures", undefined, npc);
+      play(player, npcId, "rescuing-antos-talking-to-antos-after-killing-the-strange-creatures", undefined, npc);
     } else if (!ambushes.has(player)) {
-      startTranscript(api, player, npcId, PAGE, "rescuing-antos-talking-to-antos", undefined, npc);
+      play(player, npcId, "rescuing-antos-talking-to-antos", undefined, npc);
     }
     return true;
   }
@@ -1049,8 +1067,15 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:action", handleAction);
+  api.onCustomEvent("npc-dialogue:action", Talk.hold);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
+  api.onCustomEvent("npc-dialogue:line", Talk.hold);
+  api.onCustomEvent("npc-dialogue:choice", Talk.check);
+  api.onCustomEvent("npc-dialogue:menu", Talk.check);
+  api.onCustomEvent("interface:opened", Talk.windowOpened);
+  api.onCustomEvent("player:input", Talk.answered);
+  api.onNpcInteraction(questTalkTo);
   api.onNpcInteraction("Aemilia", { "Talk-to": handleResumedTalk });
   api.onNpcInteraction("Francis", { "Talk-to": handleResumedTalk });
   api.onNpcInteraction("Captain Ariadna", { "Talk-to": handleResumedTalk });

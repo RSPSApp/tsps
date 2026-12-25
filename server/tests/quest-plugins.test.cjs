@@ -22670,19 +22670,13 @@ test('Prying Times before Pandemonium owns Steve after the prerequisite complete
 
 test('Shadows of Custodia: the current cache wall transform Inspects and Reinforces through the real object handler', () => {
   const runtime = require('../plugins/quests/QuestRuntime');
-  const originalStartTranscript = runtime.startTranscript;
   const transcripts = [];
-  runtime.startTranscript = (_api, _player, npcId, page, variant) => {
-    transcripts.push({ npcId, page, variant });
-    return true;
-  };
-  delete require.cache[require.resolve('../plugins/quests/quests/ShadowsOfCustodia.Quest')];
   const { api, handlers } = mockApi();
-  try {
-    require('../plugins/quests/quests/ShadowsOfCustodia.Quest')(api);
-  } finally {
-    runtime.startTranscript = originalStartTranscript;
-  }
+  api.onCustomEvent('npc-dialogue:start', request => {
+    transcripts.push(request.variant);
+    request.handled = true;
+  });
+  require('../plugins/quests/quests/ShadowsOfCustodia.Quest')(api);
   const quest = runtime.getRegisteredQuests().filter(entry => entry.key === 'shadows_of_custodia').at(-1);
   assert.ok(quest, 'real Shadows of Custodia registration');
 
@@ -22691,6 +22685,8 @@ test('Shadows of Custodia: the current cache wall transform Inspects and Reinfor
   const varbits = new Map();
   const packet = new Proxy({
     sendVarbit: (id, value) => { varbits.set(id, value); return packet; },
+    hasInputPrompt: () => false, getOpenSubInterfaces: () => [],
+    getChatboxGroupId: () => -1,
   }, { get: (target, key) => target[key] ?? (() => packet) });
   const player = {
     getAttribute: key => attributes.get(key),

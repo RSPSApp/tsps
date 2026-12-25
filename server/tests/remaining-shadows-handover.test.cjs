@@ -43,6 +43,7 @@ function harness() {
     onNpcInteraction: (name, actions) => { interactions[name] = actions; },
     onItemAction: (name, actions) => { itemActions[name] = actions; },
   }, { get: (target, key) => target[key] ?? ((...args) => (hooks[key] ??= []).push(args.find((x) => typeof x === 'function'))) });
+  require('../plugins/npcs/NpcDialogues.plugin').register(api);
   require('../plugins/quests/quests/ShadowsOfCustodia.Quest')(api);
   PluginManager.emitNpcDialogueCondition = (event) => {
     for (const fn of hooks.onNpcDialogueCondition ?? []) {
@@ -86,6 +87,8 @@ function player() {
     sendVarbit: (id, value) => { varbits.set(id, value); return packet; },
     getVarbit: (id) => varbits.get(id) ?? 0,
     getChatboxGroupId: () => -1,
+    hasInputPrompt: () => false, getOpenSubInterfaces: () => [], getChatboxOwner: () => undefined,
+    withChatboxOwner: (owner, present) => present(),
   }, { get: (t, key) => t[key] ?? (() => packet) });
   const count = (id) => items.filter((item) => item === id).length;
   const p = {

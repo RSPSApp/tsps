@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Shadows of Custodia",
+  "note": "2026-12-25, branch review/shadows-of-custodia-r2: a talk, menu or box of the quest ends when a death, a teleport or any other move takes the player out of it, or when another chat, window or prompt comes over it, which stays up; what is still on screen then moves nothing on. The quest's talks have an owner of their own (our own choice; no public recording leaves one). Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/shadowsofcustodia/Talk.ShadowsOfCustodia.js",
+    "server/tests/shadows-of-custodia-talk-exits.test.cjs"
+  ]
+}

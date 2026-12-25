@@ -9,7 +9,7 @@
  *   throw that catches (CATCH_LOW) gets one sting and 1.5 Hunter XP (killer wasps 2.5, Wiki); the second throw after the
  *   swarm stops is doubled (two stings, both XP drops), once a stop (11 of 57 still throws: 934, 939 ... 2065; Wiki
  *   "catch it twice when the swarm stops moving"); a swarm already still when Catch starts never doubles
- *   (2086-2088). The first catch plays swarm_appear (818), a doubled one after a moving one swarm_attack (819).
+ *   (2086-2088). The swarm's sound: flySound().
  * - After a while the swarm is enraged: its varbit goes to 2, swarm_buzz_2 (12856), the game's mesbox line and a
  *   message box "The wasps become enraged with you!", and catching stops (observed after 1 to 37 catches). The
  *   enraging throw still catches one sting, and can be the first throw of a Catch (1035, 1045).
@@ -25,6 +25,8 @@
  */
 const SWARM_APPEAR = 818;
 const SWARM_ATTACK = 819;
+/** Throws from one swarm sound to the next at the least (rsprox.com 40b873ba: 11 at t2866-2877, 10 at t2888 kept quiet). */
+const FLY_SOUND_THROWS = 11;
 const ENRAGE_SOUND = 12856;
 const SPRAY_SOUND = 1277;
 const NET_THROW = 6606;
@@ -101,6 +103,16 @@ function createWasps(api, common) {
   /** Whether this throw catches. */
   const caught = (player, swarm) => Hunter.chance(player, { npc: swarm.calm, level: swarm.level, low: CATCH_LOW, high: CATCH_HIGH });
 
+  /**
+   * The swarm's sound, either of the two: with a Catch's first sting (rsprox.com 40b873ba t2847, t2866, t2982), then with
+   * the first one FLY_SOUND_THROWS throws or more after the last sound (t2877, t2889 ... t2941), moving or still.
+   */
+  function flySound(player, session) {
+    if (session.count > 0 && session.sinceSound < FLY_SOUND_THROWS) return;
+    player.getPacketSender().sendSound(Math.random() < 0.5 ? SWARM_APPEAR : SWARM_ATTACK, 1, 0);
+    session.sinceSound = 0;
+  }
+
   function catchOnce(player, session) {
     const { swarm } = session;
     session.count++;
@@ -129,8 +141,7 @@ function createWasps(api, common) {
     if (thrown.get(player) === cycle) return;
     thrown.set(player, cycle);
     player.performAnimation(new Animation(NET_THROW));
-    const swarmMoved = session.moved;
-    session.moved = moved;
+    session.sinceSound++;
     if (!caught(player, swarm)) return;
     // An enraging throw still catches its one sting, and may be the first throw (1021, 1035, 1045, 1059, 2075:
     // a sting and its XP, swarm_buzz_2 only).
@@ -139,9 +150,7 @@ function createWasps(api, common) {
       stop(player);
       return enrage(player, swarm);
     }
-    const sender = player.getPacketSender();
-    if (session.count === 0) sender.sendSound(SWARM_APPEAR, 1, 0);
-    else if (!moved && swarmMoved) sender.sendSound(SWARM_ATTACK, 1, 0);
+    flySound(player, session);
     catchOnce(player, session);
     // The second throw after a swarm this Catch saw moving stops is doubled, once a stop (934, 939, ... 2065); a swarm
     // still from the start never doubles (2086-2088).
@@ -153,7 +162,7 @@ function createWasps(api, common) {
   function start(player, npc, swarm) {
     stop(player);
     if (!ready(player, swarm)) return;
-    const session = { npc, swarm, count: 0, last: null, moved: true, sawMove: false, still: 0, task: null };
+    const session = { npc, swarm, count: 0, sinceSound: 0, last: null, sawMove: false, still: 0, task: null };
     // Not keyed to the player: the interaction that started it resets the player's keyed tasks once its handler
     // returns. tick() ends it when the player's interaction leaves the swarm.
     player.setMobileInteraction?.(npc);

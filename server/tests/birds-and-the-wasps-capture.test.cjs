@@ -493,7 +493,7 @@ test("Catch: refusals without a net, without a hat, with a full inventory; with 
   h.ticks(f, 6);
   assert.ok(count(f, ITEM.STING) >= 4, `stings ${count(f, ITEM.STING)}`);
   assert.ok(f.animations.some((a) => a.id === 6606), "the net throw");
-  assert.ok(sounds(f).includes(818), "swarm_appear on the first catch");
+  assert.ok(sounds(f).includes(818) || sounds(f).includes(819), "the swarm on the first catch");
   assert.ok(xp(f, Skill.HUNTER) > xp0);
   const full = actor(t, "bea", 25, { vars: { 16841: 1 }, at: [3312, 3366, 0], items: Array.from({ length: 28 }, () => 1511) });
   equipped(full);

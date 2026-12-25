@@ -154,3 +154,33 @@ test("a catch is 1.5 Hunter XP, so the whole points shown go 1, 2, 1, 2 from one
   assert.equal(count(killers, ITEM.KILLER_STING), 2);
   assert.equal(xp(killers, Skill.HUNTER) - had, 5, "2.5 each");
 });
+
+test("the swarm sounds with a Catch's first sting and then with the first at least 11 throws after its last sound (t2866-2941)", async (t) => {
+  const f = catcher(t, { hunter: 99 });
+  let catching = true, sound = 0.4;
+  // Caught without enraging; the same number picks which of the two sounds.
+  rolls(t, () => (catching ? sound : 0.9));
+  await click(f, f.swarm);
+  h.ticks(f, 10);
+  assert.equal(throws(f), 11);
+  assert.deepEqual(sounds(f), [818], "ten throws after the sound: none");
+  h.tick(f);
+  assert.deepEqual(sounds(f), [818, 818], "the eleventh throw after it, the swarm still where it was");
+  sound = 0.6;
+  h.ticks(f, 10);
+  assert.equal(sounds(f).length, 2);
+  // At 11 throws the swarm slips away: its sound waits for the next sting.
+  f.player.getSkillManager().setCurrentLevel(Skill.HUNTER, 1, false);
+  catching = false;
+  h.ticks(f, 3);
+  assert.equal(sounds(f).length, 2, "no sound with a miss");
+  f.player.getSkillManager().setCurrentLevel(Skill.HUNTER, 99, false);
+  catching = true;
+  h.tick(f);
+  assert.deepEqual(sounds(f), [818, 818, 819]);
+  // A new Catch: its first sting sounds again at once (t2866, six throws after t2847).
+  f.player.setMobileInteraction(null);
+  h.ticks(f, 2);
+  await click(f, f.swarm);
+  assert.equal(sounds(f).length, 4);
+});

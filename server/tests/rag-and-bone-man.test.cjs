@@ -65,7 +65,7 @@ function actor(t, attributes = {}, items = []) {
   connection.player = p;
   p.getSession().setPlayer(p);
   p.getSession().setTurnPacketProcessor(() => connection.processTurnPackets());
-  const log = [], frames = [];
+  const log = [], heads = new Map(), frames = [];
   const sender = p.getPacketSender();
   const spy = (target, method, note) => {
     const real = target[method];
@@ -80,6 +80,7 @@ function actor(t, attributes = {}, items = []) {
   spy(sender, 'sendVarbit', (id, value) => [2044, 2047, 2048, 2049, 16875, 16876].includes(id) && ['varbit', id, value]);
   spy(sender, 'sendClientScript', (id, ...args) => id === 418 && ['script', id, ...args]);
   spy(sender, 'sendInterfaceScript', (id, args) => id === 2046 && ['script', id, ...args]);
+  spy(sender, 'sendInterfaceAnimation', (uid, id) => void heads.set(uid, id));
   spy(p.getSession(), 'sendClientPacket', (frame) => void frames.push(frame));
   const npcs = [];
   t.after(() => {
@@ -130,7 +131,7 @@ function actor(t, attributes = {}, items = []) {
         const kind = line.constructor.name;
         if (kind === 'PlayerDialogue') said.push(`ME: ${line.getText()}`);
         else if (kind === 'NpcDialogue') {
-          if (line.speakerName === 'Sack') assert.equal(line.getNpcId(), 1266, 'the sack has its own head');
+          if (line.speakerName === 'Sack') assert.deepEqual([line.getNpcId(), heads.get((231 << 16) | 2)], [1266, -1], 'the sack has its own head, and it is still');
           said.push(`${{ 'Odd Old Man': 'OOM', Sack: 'SACK', Fortunato: 'FORT' }[line.speakerName ?? core.NpcDefinition.forId(line.getNpcId()).getName()] ?? line.speakerName}: ${line.getText()}`);
         } else if (kind === 'DoubleItemStatementDialogue') said.push(`BOX ${line.getItemIds()}: ${line.getText()}`);
         else if (kind === 'ItemStatementDialogue') said.push(`BOX ${line.getItemId()}: ${line.getText()}`);

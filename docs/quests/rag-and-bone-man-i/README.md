@@ -60,6 +60,8 @@ plugin tick by tick; a tick below is given with the first eight letters of its r
   there for their killer alone, with no public time, for 200 ticks (2f5a2889 t608-t966, 2b821256 t646-t1117, 9b261fad
   t11264, 66fe4088 t9948). Quest II's keep the server's ordinary drop: 300 ticks, with 100 as its private time. Nobody else
   sees those either, since an untradeable drop is never shown to others. None of these recordings shows one fall.
+- **The sack.** Each of its lines has head 1266 with animation -1, no movement (2b821256 t435-t536, t1787; 2f5a2889 t1624;
+  ffc01236 t5465-t5504; 9b261fad t11072-t11115).
 
 ## Not in either recording
 

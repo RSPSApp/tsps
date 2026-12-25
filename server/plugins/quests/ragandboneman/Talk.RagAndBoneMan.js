@@ -45,7 +45,8 @@ const HINTS = [
 
 // Steps for the transcript runner. `after` runs as the line is continued, `run` in its place; `run` may return steps.
 const man = (text, expression, after) => ({ type: "line", speaker: "Odd Old Man", text, expression, after });
-const sack = (text = "Mumblemumble.", after = undefined) => ({ type: "line", speaker: "Sack", text, after });
+/** The sack has no face to move: every line of its own is sent with head animation -1 (2b821256 t435-t536, ffc01236 t5465). */
+const sack = (text = "Mumblemumble.", after = undefined) => ({ type: "line", speaker: "Sack", text, expression: -1, after });
 const fortunato = (text, expression, after) => ({ type: "line", speaker: "Fortunato", text, expression, after });
 const me = (text, expression = 588) => ({ player: text, expression });
 const menu = (options, prompt = "Select an option") => ({ type: "choice", prompt, options });

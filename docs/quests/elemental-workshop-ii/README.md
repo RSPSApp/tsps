@@ -65,6 +65,30 @@ the other `elemental_quest_2_*` varbits on varps 896/897, saved as they are. Sav
 | Workbench, mind bar + beaten book | the mind helmet four ticks on: completion, the note removed, Kandarin medium task, scroll "1 Quest Point", "7,500 Crafting XP", "7,500 Smithing XP", "Ability to make Mind", "Equipment", model 9733 (1450-1454), at zoom 400 and 78,128, with jingle 152, on the helmet's tick (rsprox.com `a1475de85bcb4b23befb314fd5aed33f` t1401, `f0b763e5aca74c989d1341cc686670be` t1672) |
 | After the quest, mind bar + both books | skillmulti Mind shield / Mind helmet; "Following the instructions in the book, you make a mind shield.", +30 XP (1464-1471) |
 
+## How long each machine holds the player
+
+From rsprox.com `a1475de85bcb4b23befb314fd5aed33f` (a), the same in `f0b763e5aca74c989d1341cc686670be` (b). While varbit busy
+(12393) is on, the player stands still and their clicks are dropped, the ones on the tick it goes off included (a t1072-1074). Ours: so are the pack's, the run orb's, an emote's
+and Escape's, which neither recording tries.
+
+| Step | Waits after the last step | Busy until (ticks after the pull or click) |
+| --- | --- | --- |
+| Crane: down, round, into and out of the lava | 2 ticks | +4 (a t741-745, t1077-1081, t1085-1089, t1090-1094) |
+| Crane: up off the track | 2 | +5 (a t1068-1073, t1114-1119) |
+| Cart lever | 2 | +1, the cart's first step (a t1123-1124) |
+| Press lever | 2 | +2, the blow and its box (a t1132-1134); the hammer is gone at +4 |
+| Tank door lever | 2 | +3 (a t1158-1161, t1177-1180) |
+| Corkscrew | 1 | out +2 (a t1164-1166), in +3 (a t1169-1172) |
+| Inlet / drain valve | 1 | +4 (a t1184-1188) / +3 (a t1207-1210) |
+| Fan lever | 2 | +1 and its box (a t1272-1273) |
+| Gantry stairs | 2 | +2 (a t760-762) |
+| Stairs 18598 and 18597 | 2 | - |
+| Extractor hat | 1 | +11 (a t1349-1360) |
+
+Live says busy with the action for a player who walked up, a tick after it for one who stood there (a t1090-1091, t1114-1115).
+What becomes of a machine whose player dies, teleports or is moved off half way is ours: the state it had reached stays, the
+rest doesn't happen, and the player is free.
+
 ## Recorded differences (the Wiki is followed unless noted)
 
 - The book's first line has a semicolon in the recording (tick 71).

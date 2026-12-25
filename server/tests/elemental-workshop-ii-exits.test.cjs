@@ -1,0 +1,77 @@
+// Run after `yarn build`: node --test tests/elemental-workshop-ii-exits.test.cjs
+// Elemental Workshop II's machines and extractor when their player dies, teleports, is moved or logs out at any tick of them. Ours:
+// no public recording has one cut short.
+const assert = require("node:assert/strict");
+const { test, before, after } = require("node:test");
+const e = require("./elemental-workshop-ii-harness.cjs");
+
+const { MACHINES, READY, EXITS, HAT, BESIDE_HAT, magic } = e;
+const VARPS = [896, 897].map((varp) => `quest.elemental_workshop_ii.varp${varp}`);
+const saved = (f) => VARPS.map((key) => f.p.getAttribute(key));
+let core;
+before(async () => { await e.start(); core = e.core; });
+after(e.stop);
+
+/** Every machine once for each tick it holds its player: the one whose `n` has come leaves. */
+for (const [exit, leave] of Object.entries(EXITS)) {
+  test(`${exit} at any tick of any machine lets the player go, keeps what it had reached and runs no later step`, async (t) => {
+    const cases = MACHINES.flatMap((machine) => Array.from({ length: e.heldFor(machine) }, (_, n) => ({ machine, n, id: `${machine[0]} +${n}` })));
+    const all = await e.crowd(t, cases.map(({ machine: [, , at, bits] }) => ({ at, bits })));
+    for (const [i, f] of all.entries()) await e.click(f, ...cases[i].machine[1]);
+    e.tickAll(all);
+    all.forEach((f, i) => assert.ok(e.on(f, f.clock).includes(e.started(cases[i].machine[4])), cases[i].id));
+    const left = new Map();
+    for (let n = 0; n <= 5; n++) {
+      for (const [i, f] of all.entries()) {
+        if (cases[i].n !== n) continue;
+        assert.equal(e.held(f), true, cases[i].id);
+        left.set(f, { varps: saved(f), clock: f.clock });
+        await leave(f);
+      }
+      e.tickAll(all.filter((f) => f.p.isRegistered()));
+    }
+    const here = all.filter((f) => f.p.isRegistered());
+    assert.equal(here.length, exit === "logout" ? 0 : all.length);
+    e.tickAll(here, 8);
+    for (const [i, f] of all.entries()) {
+      const { id } = cases[i], { varps, clock } = left.get(f);
+      assert.deepEqual(saved(f), varps, id);
+      if (exit === "logout") continue;
+      assert.deepEqual(f.log.filter(([tick, line]) => tick > clock && line.startsWith("box ")), [], id);
+      assert.equal(e.bit(f, "busy"), 0, id);
+      assert.equal(e.held(f), false, id);
+    }
+  });
+
+  test(`${exit} at any tick of the extractor's scene ends it: no later step, the hat back, the player free`, async (t) => {
+    const all = await e.crowd(t, Array.from({ length: 11 }, () => ({ stage: 9, bits: { ...READY, mind_jig: 1 }, at: BESIDE_HAT })));
+    for (const f of all) await e.click(f, ...HAT);
+    e.tickAll(all);
+    const state = (f) => [e.stage(f), e.bit(f, "mind_jig")];
+    const left = new Map();
+    for (const [n, f] of all.entries()) {
+      assert.equal(e.held(f), true, `+${n}`);
+      const lines = f.log.length;
+      left.set(f, { state: state(f), magic: magic(f), after: () => f.log.slice(lines).map(([, line]) => line) });
+      await leave(f);
+      left.get(f).move = exit === "a forced move" ? f.p.getForceMovement() : null;
+      e.tickAll(all.filter((other) => other.p.isRegistered()));
+    }
+    e.tickAll(all.filter((f) => f.p.isRegistered()), 14);
+    for (const [n, f] of all.entries()) {
+      const id = `+${n}`;
+      assert.deepEqual(state(f), left.get(f).state, id);
+      if (exit === "logout") continue;
+      assert.ok(magic(f) >= left.get(f).magic, id);
+      assert.equal(e.bit(f, "busy"), 0, id);
+      // The scene's own slide is over; the move that ended it is not, and goes on.
+      assert.equal(f.p.getForceMovement() ?? null, left.get(f).move, id);
+      // The chair's pose goes with the player; a death and a teleport have an animation of their own.
+      if (n > 0 && ["a forced move", "being moved"].includes(exit)) assert.ok(left.get(f).after().includes("anim -1"), `${id}: out of the chair's pose`);
+      assert.equal(e.held(f), false, id);
+      assert.ok(!f.log.some(([, line]) => line === "chat You feel magically weakened."), id);
+      const area = f.p.getPrivateArea();
+      if (area) assert.equal(core.MapObjects.getObjectsAt(e.tile(f, 1962, 5150, 0), area).filter((loc) => loc.getId() === HAT[0]).length, 1, id);
+    }
+  });
+}

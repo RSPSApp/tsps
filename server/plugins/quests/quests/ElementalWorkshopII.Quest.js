@@ -17,7 +17,6 @@
  * mind doors are server-swapped locs there, and the jig cart (multinpc 6285 on jig_state) is the
  * player's own, riding its 56-tile loop a tile a tick.
  */
-const { died } = require("../../world/Landing");
 const fs = require("fs");
 const path = require("path");
 const { createQuestScenes } = require("../QuestScenes");
@@ -33,6 +32,9 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
   const { registerQuest, refreshQuestList, openBook, bookPagesFromSpreads, questStartMessage, loadTranscripts } = require("../QuestRuntime");
   const { holdsHammer } = require("../../items/Hammers");
   const { afterArrival, ignoreInputWhenDue } = require("../../objects/ArriveDelay");
+  const { died } = require("../../world/Landing");
+  const Hold = require("../elementalworkshopii/Hold.ElementalWorkshopII")(api, { idle: (player) => player.getPacketSender().setBusyModal(false) });
+  const { hold, isHeld, away } = Hold;
   const I = api.core.ItemIdentifiers;
   const O = api.core.ObjectIdentifiers;
 
@@ -419,7 +421,7 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
     const [x, y] = cartTile(position);
     const next = CART_PATH[(STOP_INDEX[position] + 1) % CART_PATH.length];
     const cart = Scenes.actor(sc, CART_NPC, [x, y, 2], [next[0], next[1]]);
-    floors.set(player, { cart, cartMoving: false, craneBusy: false, pressBusy: false, doorBusy: false, valveBusy: false, extractor: false });
+    floors.set(player, { cart, cartMoving: false, blows: 0, extractor: false });
     return sc;
   }
 
@@ -438,17 +440,6 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
     else TaskManager.submit(new CountdownTask(player, ticks, () => { if (player.isRegistered?.() !== false) action(); }));
   }
 
-  /**
-   * Each [delay, action] runs `delay` ticks from now. Every delay counts from this tick: a task
-   * submitted from inside another one starts a tick late, so nested waits would drift.
-   */
-  function steps(player, list) {
-    for (const [delay, action] of list) {
-      if (delay === 0) action();
-      else later(player, delay, action);
-    }
-  }
-
   /** `tick(n)` every tick from the next one (n = 1, 2 ...) until it returns false; dies with the scene or player. */
   function everyTick(player, tick) {
     const key = scene(player) ?? player;
@@ -462,6 +453,27 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
     TaskManager.submit(task);
     return task;
   }
+
+  /**
+   * A machine's start: `run(busyAfter)`, unless one is still holding the player. A lever and most stairs wait out live's arrive
+   * delay, so they go two ticks after a player's last step (rsprox.com a1475de8 t739-741, t1130-1132, t758-760).
+   */
+  function atOnce(player, run) {
+    if (!isHeld(player) && !away(player)) run(1);
+  }
+
+  const onArrival = (player, run, ready) => Hold.onArrival(player, run, { ready });
+
+  /** The machines as their varbits have them, for one whose steps were cut short. */
+  function settle(player) {
+    if (!scene(player)) return;
+    showCrane(player);
+    showDoor(player);
+    showTank(player);
+  }
+
+  /** The machine's `steps`, the player busy until the last of them. */
+  const work = (player, busyAfter, steps) => hold(player, steps, { busyAfter, cut: () => settle(player) });
 
   /** A lever pull: the player's pull, the lever's own swing and its click (every lever, e.g. tick 498). */
   function pullLever(player, object) {
@@ -608,16 +620,20 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
   }
 
   function climbUpToWorkshop(player) {
-    if (!climbOnce(player)) return;
-    player.sendMessage(MESSAGE.climbUp);
-    Scenes.end(player, false);
-    player.moveTo(new Location(...WORKSHOP_LANDING));
+    onArrival(player, () => {
+      if (!climbOnce(player)) return;
+      player.sendMessage(MESSAGE.climbUp);
+      Scenes.end(player, false);
+      player.moveTo(new Location(...WORKSHOP_LANDING));
+    });
   }
 
   function climbToBasement(player) {
-    if (!climbOnce(player)) return;
-    player.sendMessage(MESSAGE.climbDown);
-    Scenes.place(player, BASEMENT_LANDING);
+    onArrival(player, () => {
+      if (!climbOnce(player)) return;
+      player.sendMessage(MESSAGE.climbDown);
+      Scenes.place(player, BASEMENT_LANDING);
+    });
   }
 
   function climbFromBasement(player) {
@@ -628,12 +644,14 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
 
   /** The gantry stairs (ticks 511-517): the reach, and two ticks later over the stairs, a plane up or down. */
   function climbGantry(player, object, up) {
-    if (!climbOnce(player)) return;
-    const at = object.getLocation();
-    const side = object.getFace() === 2 ? 1 : -1; // rotation 0 lands west going up, rotation 2 east
-    const dx = up ? side : -side;
-    animate(player, ANIM.reachForLadder);
-    later(player, 2, () => !died(player) && player.moveTo(new Location(at.getX() + dx, at.getY(), at.getZ() + (up ? 1 : -1))));
+    onArrival(player, (busyAfter) => {
+      if (!climbOnce(player)) return;
+      const at = object.getLocation();
+      const side = object.getFace() === 2 ? 1 : -1; // rotation 0 lands west going up, rotation 2 east
+      const dx = up ? side : -side;
+      animate(player, ANIM.reachForLadder);
+      hold(player, [[2, () => player.moveTo(new Location(at.getX() + dx, at.getY(), at.getZ() + (up ? 1 : -1)))]], { busyAfter });
+    });
   }
 
   function claimClimb(request) {
@@ -710,17 +728,20 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
    * resting in the lava heats a cool bar.
    */
   function raiseOrLower(player, object) {
+    onArrival(player, (busyAfter) => moveCrane(player, object, busyAfter));
+  }
+
+  function moveCrane(player, object, busyAfter) {
     const fl = floor(player);
-    if (!fl || fl.craneBusy) return;
-    fl.craneBusy = true;
+    if (!fl) return;
     pullLever(player, object);
     const position = machineValue(player, VARBIT.FIRE_POS);
-    const done = () => { showCrane(player); fl.craneBusy = false; };
+    const done = () => showCrane(player);
     const moveTo = (next, anim) => { setMachine(player, VARBIT.FIRE_POS, next); locAnim(player, CRANE_TILE, CRANE_IDS, anim); sound(player, SOUND.craneLower); };
     if (position === CRANE_POS.TRACK_UP) {
-      steps(player, [[1, () => moveTo(CRANE_POS.TRACK_DOWN, ANIM.craneLower)], [4, done]]);
+      work(player, busyAfter, [[1, () => moveTo(CRANE_POS.TRACK_DOWN, ANIM.craneLower)], [4, done]]);
     } else if (position === CRANE_POS.TRACK_DOWN) {
-      steps(player, [
+      work(player, busyAfter, [
         [1, () => {
           setMachine(player, VARBIT.FIRE_POS, CRANE_POS.TRACK_UP);
           const atCrane = machineValue(player, VARBIT.JIG_POS) === CART_STOP.CRANE && !fl.cartMoving;
@@ -740,33 +761,34 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
         [5, done],
       ]);
     } else if (position === CRANE_POS.LAVA_UP) {
-      steps(player, [[1, () => moveTo(CRANE_POS.LAVA_DOWN, ANIM.lavaLower)], [4, () => {
+      work(player, busyAfter, [[1, () => moveTo(CRANE_POS.LAVA_DOWN, ANIM.lavaLower)], [4, () => {
         if (machineValue(player, VARBIT.FIRE_STATE) === CLAW.COOL) setMachine(player, VARBIT.FIRE_STATE, CLAW.HOT);
         done();
       }]]);
     } else {
-      steps(player, [[1, () => moveTo(CRANE_POS.LAVA_UP, ANIM.lavaRaise)], [4, done]]);
+      work(player, busyAfter, [[1, () => moveTo(CRANE_POS.LAVA_UP, ANIM.lavaRaise)], [4, done]]);
     }
   }
 
   /** The rotate lever (ticks 748-754, 771-776): over the track <-> over the lava, the arm raised. */
   function rotate(player, object) {
-    const fl = floor(player);
-    if (!fl || fl.craneBusy) return;
+    onArrival(player, (busyAfter) => turnCrane(player, object, busyAfter));
+  }
+
+  function turnCrane(player, object, busyAfter) {
     const position = machineValue(player, VARBIT.FIRE_POS);
     if (position === CRANE_POS.TRACK_DOWN || position === CRANE_POS.LAVA_DOWN) {
       messageBox(player, line("into-the-workshop-rotating-the-claw-while-the-arm-is-down"));
       return;
     }
-    fl.craneBusy = true;
     pullLever(player, object);
-    steps(player, [
+    work(player, busyAfter, [
       [1, () => {
         setMachine(player, VARBIT.FIRE_POS, position === CRANE_POS.TRACK_UP ? CRANE_POS.LAVA_UP : CRANE_POS.TRACK_UP);
         locAnim(player, CRANE_TILE, CRANE_IDS, ANIM.craneRotate);
         sound(player, SOUND.craneTurn);
       }],
-      [4, () => { showCrane(player); fl.craneBusy = false; }],
+      [4, () => showCrane(player)],
     ]);
   }
 
@@ -795,23 +817,28 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
     return position === CART_STOP.CRANE && machineValue(player, VARBIT.FIRE_POS) === CRANE_POS.TRACK_DOWN;
   }
 
-  /** Ticks 798-815: the pull, then the next stop's jig_pos, the cart's rumble and its first step, a tile a tick. */
+  /**
+   * Ticks 798-815: the pull, then the next stop's jig_pos, the cart's rumble and its first step, a tile a tick. The player is
+   * free again with that first step (rsprox.com a1475de8 t1123-1124).
+   */
   function pullCartLever(player, object) {
     const fl = floor(player);
-    if (!fl || fl.cartMoving) return;
-    pullLever(player, object);
-    if (cartHeld(player)) return;
+    onArrival(player, (busyAfter) => {
+      pullLever(player, object);
+      work(player, busyAfter, [[1, () => { if (!cartHeld(player)) sendCart(player, fl); }]]);
+    }, () => fl && !fl.cartMoving);
+  }
+
+  function sendCart(player, fl) {
     fl.cartMoving = true;
     const from = machineValue(player, VARBIT.JIG_POS);
     const to = (from + 1) % 4;
     const start = STOP_INDEX[from];
     const end = STOP_INDEX[to] === 0 ? CART_PATH.length : STOP_INDEX[to];
     fl.cartStepsLeft = end - start;
-    everyTick(player, (n) => {
-      if (n === 1) {
-        setMachine(player, VARBIT.JIG_POS, to);
-        sound(player, SOUND.cartLoop);
-      }
+    setMachine(player, VARBIT.JIG_POS, to);
+    sound(player, SOUND.cartLoop);
+    const step = (n) => {
       const [x, y] = CART_PATH[(start + n) % CART_PATH.length];
       // Live moves it with a plain teleport (jump flag clear), which clients walk the cart over.
       if (fl.cart?.isRegistered?.()) fl.cart.teleportInView(tile(player, [x, y, 2]));
@@ -819,7 +846,9 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
       if (start + n < end) return true;
       fl.cartMoving = false;
       return false;
-    });
+    };
+    step(1);
+    everyTick(player, (n) => step(n + 1));
   }
 
   function placeBarOnCart(player) {
@@ -941,24 +970,29 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
    * down over the jig, a tick later the box and the hammer's blow, two ticks on it is gone.
    */
   function pullPress(player, object) {
+    onArrival(player, (busyAfter) => dropHammer(player, object, busyAfter));
+  }
+
+  function dropHammer(player, object, busyAfter) {
     const fl = floor(player);
-    if (!fl || fl.pressBusy) return;
+    if (!fl) return;
     pullLever(player, object);
-    const reply = (variant) => later(player, 1, () => messageBox(player, line(variant)));
+    const reply = (variant) => work(player, busyAfter, [[1, () => messageBox(player, line(variant))]]);
     if (pipes(player).length < 3) return reply("into-the-workshop-puling-the-press-lever-while-it-is-broken");
     if (!pipesSolved(player)) return reply("into-the-workshop-pulling-the-press-lever-with-the-junction-pipes-not-correctly-connected");
     // The hammer falls two ticks after the pull: the jig has to be under it by then. Live pulled while the
     // cart was two steps out and flattened the bar as it arrived (ticks 1091-1093).
     const arrivesInTime = () => machineValue(player, VARBIT.JIG_POS) === CART_STOP.PRESS && (!fl.cartMoving || (fl.cartStepsLeft ?? 0) <= 2);
     if (!arrivesInTime()) return reply("into-the-workshop-pulling-the-press-lever-at-the-wrong-time");
-    fl.pressBusy = true;
-    steps(player, [
+    // Up again three ticks after it came down, whatever has become of the player (tick 826); a later pull's is left alone.
+    const blow = ++fl.blows;
+    later(player, 4, () => { if (fl.blows === blow) removeLoc(player, HAMMER_TILE, HAMMER_IDS); });
+    work(player, busyAfter, [
       [1, () => setLoc(player, HAMMER_TILE, HAMMER_IDS, 18644, 10, 0)],
       [2, () => {
         if (fl.cartMoving || machineValue(player, VARBIT.JIG_POS) !== CART_STOP.PRESS) {
           // Ours: the cart left or isn't in yet; nothing is struck.
           removeLoc(player, HAMMER_TILE, HAMMER_IDS);
-          fl.pressBusy = false;
           messageBox(player, line("into-the-workshop-pulling-the-press-lever-at-the-wrong-time"));
           return;
         }
@@ -979,7 +1013,6 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
         sound(player, SOUND.press);
         messageBox(player, text);
       }],
-      [4, () => { removeLoc(player, HAMMER_TILE, HAMMER_IDS); fl.pressBusy = false; }],
     ]);
   }
 
@@ -994,24 +1027,26 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
 
   /** The door lever (ticks 850-854 open, 870-875 close): the door moves a tick after the pull, done two later. */
   function pullDoorLever(player, object) {
-    const fl = floor(player);
-    if (!fl || fl.doorBusy) return;
+    // Ours: with the rack out nothing happens; it has to come in first.
+    onArrival(player, (busyAfter) => moveDoor(player, object, busyAfter),
+      () => machineValue(player, VARBIT.WATER_LEVEL) || machineValue(player, VARBIT.WATER_DOOR) % 3 !== 2);
+  }
+
+  function moveDoor(player, object, busyAfter) {
     if (machineValue(player, VARBIT.WATER_LEVEL)) {
       messageBox(player, line("into-the-workshop-pulling-the-lever-while-the-tank-is-full"));
       return;
     }
     const door = machineValue(player, VARBIT.WATER_DOOR);
-    if (door % 3 === 2) return; // Ours: the rack is out; it has to come in first.
-    fl.doorBusy = true;
     pullLever(player, object);
     const opening = door % 3 === 0;
-    steps(player, [
+    work(player, busyAfter, [
       [1, () => {
         locAnim(player, TANK_DOOR_TILE, DOOR_IDS, opening ? ANIM.doorOpening : ANIM.doorClosing);
         sound(player, opening ? SOUND.doorOpen : SOUND.doorClose);
         if (!opening) sound(player, SOUND.valve, 5);
       }],
-      [3, () => { setDoor(player, door + (opening ? 1 : -1)); fl.doorBusy = false; }],
+      [3, () => setDoor(player, door + (opening ? 1 : -1))],
     ]);
   }
 
@@ -1020,21 +1055,24 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
    * swaps the bar between the cart and the rack at once and is back three ticks later.
    */
   function turnCorkscrew(player, object) {
+    atOnce(player, (busyAfter) => moveRack(player, object, busyAfter));
+  }
+
+  function moveRack(player, object, busyAfter) {
     const fl = floor(player);
-    if (!fl || fl.doorBusy) return;
+    if (!fl) return;
     const door = machineValue(player, VARBIT.WATER_DOOR);
     if (door % 3 === 0) {
       messageBox(player, line("into-the-workshop-turning-the-corkscrew-while-the-door-is-closer"));
       return;
     }
-    fl.doorBusy = true;
     animate(player, ANIM.corkscrew);
     if (object) player.getPacketSender().sendObjectAnimation(object, new Animation(ANIM.corkscrewLoc));
     sound(player, SOUND.screw, 10);
     if (door % 3 === 1) {
       locAnim(player, TANK_DOOR_TILE, DOOR_IDS, ANIM.rackOut);
       sound(player, SOUND.rack, 50);
-      steps(player, [[2, () => { setDoor(player, door + 1); fl.doorBusy = false; }]]);
+      work(player, busyAfter, [[2, () => setDoor(player, door + 1)]]);
       return;
     }
     const atTank = machineValue(player, VARBIT.JIG_POS) === CART_STOP.TANK && !fl.cartMoving;
@@ -1051,9 +1089,9 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
       extended = DOOR.EXTENDED;
     }
     setDoor(player, extended);
-    steps(player, [
+    work(player, busyAfter, [
       [1, () => { locAnim(player, TANK_DOOR_TILE, DOOR_IDS, ANIM.rackIn); sound(player, SOUND.rack, 10); }],
-      [3, () => { setDoor(player, extended - 1); fl.doorBusy = false; }],
+      [3, () => setDoor(player, extended - 1)],
     ]);
   }
 
@@ -1073,8 +1111,11 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
 
   /** Valves (ticks 878-910, 1164-1179): open/close lines, the tank's water and the cooling. */
   function turnValve(player, inlet) {
-    const fl = floor(player);
-    if (!fl || fl.valveBusy) return;
+    atOnce(player, (busyAfter) => runWater(player, inlet, busyAfter));
+  }
+
+  function runWater(player, inlet, busyAfter) {
+    if (!floor(player)) return;
     const varbit = inlet ? VARBIT.VALVE_1 : VARBIT.VALVE_2;
     const opening = machineValue(player, varbit) === 0;
     if (opening && machineValue(player, VARBIT.WATER_STATE) === 0) {
@@ -1087,7 +1128,6 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
     sound(player, SOUND.valve);
     const drain = machineValue(player, VARBIT.VALVE_2);
     const flowing = machineValue(player, VARBIT.VALVE_1);
-    const busyUntil = (delay, text) => { fl.valveBusy = true; steps(player, [[delay, () => { messageBox(player, text); fl.valveBusy = false; }]]); };
     if (inlet) {
       setMachine(player, VARBIT.WATER_LEVEL, opening ? 1 : 0);
       if (!opening || drain) {
@@ -1096,15 +1136,13 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
         return;
       }
       setLoc(player, TANK_TILE, TANK_IDS, 18660, 10, 0);
-      steps(player, [[1, () => startFilling(player)], [4, () => tankFilled(player)]]);
-      busyUntil(4, openLine);
+      work(player, busyAfter, [[1, () => startFilling(player)], [4, () => { tankFilled(player); messageBox(player, openLine); }]]);
       return;
     }
     if (opening) {
       if (flowing) locAnim(player, TANK_TILE, TANK_IDS, ANIM.tankEmpty);
       sound(player, SOUND.waterFlow);
-      steps(player, [[3, () => showTank(player)]]);
-      busyUntil(3, openLine);
+      work(player, busyAfter, [[3, () => { showTank(player); messageBox(player, openLine); }]]);
       return;
     }
     if (!flowing) {
@@ -1112,8 +1150,7 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
       return;
     }
     startFilling(player);
-    steps(player, [[3, () => tankFilled(player)]]);
-    busyUntil(3, closeLine);
+    work(player, busyAfter, [[3, () => { tankFilled(player); messageBox(player, closeLine); }]]);
   }
 
   // ==========================================================================
@@ -1151,32 +1188,36 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
 
   /** The fan lever (ticks 965-982): on, it blows (drying the bar at the tunnel) or sucks; off, it stops. */
   function pullFanLever(player, object) {
-    pullLever(player, object);
-    later(player, 1, () => {
-      const cogs = COG_TILES.map(([x, y, z, type]) => ({ at: [x, y, z], type }));
-      const animateCogs = (anims) => cogs.forEach((cog, i) => {
-        const object = MapObjects.getObjectsAt(tile(player, cog.at), scene(player)?.area).find((o) => o.getType() === cog.type);
-        if (object) player.getPacketSender().sendObjectAnimation(object, new Animation(anims[i]));
-      });
-      if (machineValue(player, VARBIT.AIR_STATE)) {
-        setMachine(player, VARBIT.AIR_STATE, 0);
-        setMachine(player, VARBIT.FAN_STATE, 0);
-        animateCogs([ANIM.cogsStop, ANIM.cogsStop, ANIM.cogsStop]);
-        messageBox(player, line("into-the-workshop-turning-off-the-fan"));
-        return;
-      }
-      const blowing = cogsCorrect(player);
-      setMachine(player, VARBIT.AIR_STATE, 1);
-      setMachine(player, VARBIT.FAN_STATE, blowing ? 1 : 2);
-      animateCogs([ANIM.cogsReverse, ANIM.cogs, ANIM.cogs]);
-      if (blowing && machineValue(player, VARBIT.JIG_POS) === CART_STOP.TUNNEL && !floor(player)?.cartMoving
-        && machineValue(player, VARBIT.JIG_STATE) === JIG.FLAT) {
-        setMachine(player, VARBIT.JIG_STATE, JIG.DRY);
-      }
-      const first = blowing ? line("into-the-workshop-turning-on-the-fan")
-        : line("into-the-workshop-trying-to-turn-on-the-fan-with-the-cogs-placed-incorrectly", 0);
-      messageBox(player, first, () => messageBox(player, line("into-the-workshop-trying-to-turn-on-the-fan-with-the-cogs-placed-incorrectly", 1)));
+    onArrival(player, (busyAfter) => {
+      pullLever(player, object);
+      work(player, busyAfter, [[1, () => turnFan(player)]]);
     });
+  }
+
+  function turnFan(player) {
+    const cogs = COG_TILES.map(([x, y, z, type]) => ({ at: [x, y, z], type }));
+    const animateCogs = (anims) => cogs.forEach((cog, i) => {
+      const object = MapObjects.getObjectsAt(tile(player, cog.at), scene(player)?.area).find((o) => o.getType() === cog.type);
+      if (object) player.getPacketSender().sendObjectAnimation(object, new Animation(anims[i]));
+    });
+    if (machineValue(player, VARBIT.AIR_STATE)) {
+      setMachine(player, VARBIT.AIR_STATE, 0);
+      setMachine(player, VARBIT.FAN_STATE, 0);
+      animateCogs([ANIM.cogsStop, ANIM.cogsStop, ANIM.cogsStop]);
+      messageBox(player, line("into-the-workshop-turning-off-the-fan"));
+      return;
+    }
+    const blowing = cogsCorrect(player);
+    setMachine(player, VARBIT.AIR_STATE, 1);
+    setMachine(player, VARBIT.FAN_STATE, blowing ? 1 : 2);
+    animateCogs([ANIM.cogsReverse, ANIM.cogs, ANIM.cogs]);
+    if (blowing && machineValue(player, VARBIT.JIG_POS) === CART_STOP.TUNNEL && !floor(player)?.cartMoving
+      && machineValue(player, VARBIT.JIG_STATE) === JIG.FLAT) {
+      setMachine(player, VARBIT.JIG_STATE, JIG.DRY);
+    }
+    const first = blowing ? line("into-the-workshop-turning-on-the-fan")
+      : line("into-the-workshop-trying-to-turn-on-the-fan-with-the-cogs-placed-incorrectly", 0);
+    messageBox(player, first, () => messageBox(player, line("into-the-workshop-trying-to-turn-on-the-fan-with-the-cogs-placed-incorrectly", 1)));
   }
 
   function repairPiping(player) {
@@ -1235,7 +1276,7 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
    */
   function operateHat(player) {
     const fl = floor(player);
-    if (!fl || fl.extractor || machineValue(player, VARBIT.MIND_JIG) !== 1) return;
+    if (!fl || isHeld(player) || away(player) || machineValue(player, VARBIT.MIND_JIG) !== 1) return;
     if (player.getSkillManager().getCurrentLevel(Skill.MAGIC) < MAGIC_DRAIN) {
       player.sendMessage(MESSAGE.extractorMagic);
       return;
@@ -1245,18 +1286,26 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
     const beside = player.getLocation().clone();
     const toSeat = new Location(seat.getX() - beside.getX(), seat.getY() - beside.getY());
     const toBeside = new Location(beside.getX() - seat.getX(), beside.getY() - seat.getY());
-    player.getMovementQueue().reset().setBlockMovement(true);
     Scenes.camera(player, [1957, 5143, 500], [1959, 5146, 300], { rate: 100, rate2: 100 });
-    steps(player, [
+    let slide = null;
+    const slideOver = (from, by, ticks, anim) => player.setForceMovement(slide = new ForceMovement(from, by, 0, ticks, 1, anim));
+    /** The scene's own slide is over; one that something else has started is left alone. */
+    const slid = () => { if (player.getForceMovement() === slide) player.setForceMovement(null); };
+    const free = () => {
+      slid();
+      player.getPacketSender().sendCameraReset();
+      fl.extractor = false;
+    };
+    hold(player, [
       // Tick 1371: on the chair in the same tick as the slide onto it.
       [1, () => {
         player.moveTo(seat);
-        player.setForceMovement(new ForceMovement(beside, toSeat, 0, 20, 1, ANIM.chair));
+        slideOver(beside, toSeat, 20, ANIM.chair);
         animate(player, ANIM.chair);
         sound(player, SOUND.mindControl);
       }],
       [2, () => {
-        player.setForceMovement(null);
+        slid();
         player.performGraphic(new Graphic(CHAIR_SPOTANIM));
         removeLoc(player, HAT_TILE, HAT_IDS);
       }],
@@ -1269,15 +1318,22 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
       }],
       [8, () => setLoc(player, HAT_TILE, HAT_IDS, EXTRACTOR_HAT, 10, 1)],
       // Tick 1379: back off in the same tick as the slide.
-      [9, () => { player.moveTo(beside); player.setForceMovement(new ForceMovement(seat, toBeside, 0, 30, 1, -1)); }],
-      [10, () => player.setForceMovement(null)],
+      [9, () => { player.moveTo(beside); slideOver(seat, toBeside, 30, -1); }],
+      [10, slid],
       [11, () => {
         player.sendMessage(line("into-the-workshop-making-the-mind-bar"));
-        player.getPacketSender().sendCameraReset();
-        player.getMovementQueue().setBlockMovement(false);
-        fl.extractor = false;
+        free();
       }],
-    ]);
+    ], {
+      busyAfter: 1,
+      // Moved off the chair: the scene lets go of them and the hat is back on it.
+      cut() {
+        // Out of the chair's pose. A death and a teleport have an animation of their own by now.
+        if (!died(player) && player.getHitpoints() > 0 && !player.isTeleportingReturn()) animate(player, -1);
+        free();
+        if (scene(player)) setLoc(player, HAT_TILE, HAT_IDS, EXTRACTOR_HAT, 10, 1);
+      },
+    });
   }
 
   function takeFromGun(player) {
@@ -1691,6 +1747,7 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
   api.onNpcInteraction(handleNpcInteraction);
   api.onItemAction(handleItemAction);
   api.onInterfaceActionClick(clickJunction);
+  Hold.register();
   api.onCustomEvent("interface:opened", cancelCrafting);
   api.onCustomEvent("player:interaction-cleared", cancelCrafting);
   api.onPlayerDisconnect(cancelCrafting);

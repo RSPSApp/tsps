@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Elemental Workshop II",
+  "note": "2026-12-25, branch fix/elemental-workshop-ii-rsprox-parity: each machine now holds its player (varbit busy, no walking, clicks dropped, the pack, the run orb, emotes and Escape too) for the ticks rsprox.com a1475de85bcb4b23befb314fd5aed33f and f0b763e5aca74c989d1341cc686670be show, and every lever, the gantry stairs and the stairs 18597 and 18598 wait two ticks after the last step. A death, teleport, forced move or logout half way lets the player go and runs no later step; before, the player could walk off while a machine ran, and a scene cut short went on without them.",
+  "implementedIn": [
+    "server/plugins/quests/elementalworkshopii/Hold.ElementalWorkshopII.js"
+  ]
+}

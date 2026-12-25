@@ -1,0 +1,206 @@
+// Run after `yarn build`: node --test tests/elemental-workshop-ii-machines.test.cjs
+// Elemental Workshop II's machines with real packets, tick by tick against the public rsprox.com recording
+// a1475de85bcb4b23befb314fd5aed33f. elemental-workshop-ii-exits.test.cjs has what cuts them short.
+const assert = require("node:assert/strict");
+const { test, before, after } = require("node:test");
+const e = require("./elemental-workshop-ii-harness.cjs");
+
+const { MACHINES, LEVERS, READY, pull, started, EXITS } = e;
+const { RAISE, CART, PRESS, DOOR_LEVER, CORKSCREW, INLET, FAN } = e.LOCS;
+let I, core;
+before(async () => { await e.start(); core = e.core; I = core.ItemIdentifiers; });
+after(e.stop);
+
+/** A message box is sent to the chatbox's log too. */
+const shown = (f, tick) => e.on(f, tick).filter((line, _, all) => !line.startsWith("open") && !(line.startsWith("chat") && all.includes(line.replace("chat", "box"))));
+
+for (const [name, loc, at, bits, table, held = Math.max(...Object.keys(table))] of MACHINES) {
+  test(`${name}: each tick as recorded, the player busy until it is done`, async (t) => {
+    const f = await e.below(t, { bits });
+    e.stand(f, ...at);
+    f.log.length = 0;
+    await e.click(f, ...loc);
+    const start = e.until(f, started(table), 4);
+    e.tick(f, 7);
+    for (let n = 0; n <= 6; n++) {
+      const want = [...(table[n] ?? [])];
+      if (n === 1 && held > 1) want.push("busy=1"); // standing: told a tick later (t1090-1091, t1114-1115)
+      if (n === held && held > 1) want.push("busy=0");
+      assert.deepEqual(shown(f, start + n), want.sort(), `+${n}`);
+    }
+    assert.equal(e.held(f), false);
+  });
+}
+
+test("every lever waits two ticks after the last step, busy from the pull; the corkscrew and the valves go at once", async (t) => {
+  for (const [name, loc, at, bits, table, held = Math.max(...Object.keys(table))] of MACHINES) {
+    const f = await e.below(t, { bits });
+    e.stand(f, ...(loc[2] > 5160 ? [1951, 5158] : [1956, 5152]));
+    f.log.length = 0;
+    await e.click(f, ...loc);
+    const start = e.until(f, started(table), 10);
+    assert.equal(start - e.lastStep(f), LEVERS.has(loc) ? 2 : 1, name);
+    assert.equal(e.on(f, start).includes("busy=1"), LEVERS.has(loc) && held > 0, `${name}: busy with the pull`);
+    e.tick(f, 7);
+    assert.equal(e.held(f), false, name);
+  }
+});
+
+test("a walk or a second pull while a machine holds them is dropped, on the tick it lets go too; the next click counts (t1072-1074)", async (t) => {
+  const f = await e.below(t, { bits: { ...READY, fire_pos: 1, jig_state: 1 } });
+  e.stand(f, 1953, 5149);
+  await e.click(f, ...RAISE);
+  const start = e.until(f, "anim 4909");
+  for (let n = 1; n <= 5; n++) {
+    await e.walk(f, 1954, 5148);
+    await e.click(f, ...RAISE);
+    e.tick(f);
+    assert.equal(e.where(f), "1953,5149,2", `+${n}`);
+  }
+  assert.ok(e.on(f, start + 5).includes("busy=0"));
+  await e.walk(f, 1954, 5148);
+  e.tick(f);
+  assert.equal(e.where(f), "1954,5148,2");
+  e.tick(f, 6);
+  assert.equal(f.log.filter(([, line]) => line === "anim 4909").length, 1, "one pull");
+});
+
+test("two clicks on one tick pull once", async (t) => {
+  for (const loc of [RAISE, CORKSCREW, INLET, CART]) {
+    const f = await e.below(t, { bits: { ...READY, water_door: loc === CORKSCREW ? 1 : 0 } });
+    e.stand(f, loc[1], loc[2] > 5155 ? 5160 : loc === CART ? 5150 : 5149);
+    f.log.length = 0;
+    await e.click(f, ...loc);
+    await e.click(f, ...loc);
+    e.tick(f, 9);
+    assert.equal(f.log.filter(([, line]) => /^(anim|valve_1=)/.test(line)).length, 1, `${loc[0]}`);
+  }
+});
+
+test("the gantry stairs hold the player for the climb (t760-762)", async (t) => {
+  const f = await e.below(t);
+  e.stand(f, 1952, 5149);
+  f.log.length = 0;
+  await e.click(f, 18610, 1949, 5149);
+  const start = e.until(f, "anim 828");
+  assert.equal(start - e.lastStep(f), 2);
+  assert.ok(e.on(f, start).includes("busy=1"));
+  await e.walk(f, 1952, 5149);
+  e.tick(f, 2);
+  assert.ok(e.on(f, start + 2).includes("busy=0"));
+  assert.equal(e.where(f), "1948,5149,3");
+});
+
+test("during a pull the run orb, the pack, an emote, a spell, a tab and Escape do nothing; after it they work", async (t) => {
+  const items = [[I.LEVER_SCHEMATIC], [I.SCROLL_3], [I.CRANE_SCHEMATIC], [I.BRONZE_DAGGER], [I.VARROCK_TELEPORT], [I.LAW_RUNE], [I.AIR_RUNE, 3], [I.FIRE_RUNE]];
+  const spell = core.CacheDefinitions.getSpellByName("Varrock Teleport").widgetId;
+  const button = (widgetId, slot = -1) => ({ type: "widget_action", widgetId, groupId: widgetId >>> 16, childId: widgetId & 0xffff, buttonNum: 1, slot, itemId: -1 });
+  const running = (f) => f.p.isRunningReturn();
+  /** What each does, sent as the client sends it, and how it shows. */
+  const CLICKS = {
+    "the run orb": [(f) => f.connection.dispatch([{ type: "varp_transmit", varpId: 173, value: running(f) ? 0 : 1 }], true), (f, was) => running(f) !== was.running],
+    "Read, the lever schematic": [(f) => e.pack(f, I.LEVER_SCHEMATIC, "Read"), (f) => f.p.getInterfaceId() === 466],
+    "Read, the note": [(f) => e.pack(f, I.SCROLL_3, "Read"), (f) => f.p.getInterfaceId() === 222],
+    "Read, the crane schematic": [(f) => e.pack(f, I.CRANE_SCHEMATIC, "Read"), (f) => e.mounted(f) === 229],
+    "Drop": [(f) => e.pack(f, I.BRONZE_DAGGER, "Drop"), (f) => f.p.getInventory().getAmount(I.BRONZE_DAGGER) === 0],
+    "Break": [(f) => e.pack(f, I.VARROCK_TELEPORT, "Break"), (f) => f.p.getInventory().getAmount(I.VARROCK_TELEPORT) === 0],
+    "an emote": [(f) => f.connection.dispatch([button((216 << 16) | 2, 0)], true), (f, was) => f.log.slice(was.lines).some(([, line]) => line.startsWith("anim"))],
+    "a teleport spell": [(f) => f.connection.dispatch([button(spell)], true), (f) => f.p.isTeleportingReturn() || !f.p.getPrivateArea()],
+  };
+  for (const [name, [send, did]] of Object.entries(CLICKS)) {
+    for (const held of [true, false]) {
+      const f = await e.below(t, { items, bits: { ...READY, fire_pos: 1, jig_state: 1 } });
+      e.stand(f, 1953, 5149);
+      if (held) {
+        await e.click(f, ...RAISE);
+        e.until(f, "busy=1");
+        await f.connection.dispatch([{ type: "interface_close" }], true);
+      }
+      const was = { running: running(f), lines: f.log.length }, slots = JSON.stringify(f.p.getInventory().getItems().map((item) => [item?.getId(), item?.getAmount()]));
+      await send(f);
+      e.tick(f, held ? 1 : 3);
+      assert.equal(did(f, was), !held, `${name}, ${held ? "held" : "free"}`);
+      if (!held) continue;
+      assert.deepEqual([f.p.getInterfaceId(), e.mounted(f), e.held(f), e.bit(f, "busy")], [-1, undefined, true, 1], name);
+      assert.equal(JSON.stringify(f.p.getInventory().getItems().map((item) => [item?.getId(), item?.getAmount()])), slots, name);
+      e.tick(f, 4);
+      assert.deepEqual([e.held(f), e.bit(f, "fire_state")], [false, 2], name);
+      assert.equal(did(f, was), false, `${name}, and nothing of it is left for later`);
+    }
+  }
+});
+
+test("a click whose arrive delay comes to nothing holds up no walk: moved away, or a lever that won't go", async (t) => {
+  const walks = async (f, id) => {
+    const at = f.p.getLocation();
+    await f.connection.dispatch([{ type: "move", worldX: at.getX() + 1, worldY: at.getY(), modifierFlags: 0 }]);
+    e.tick(f, 2);
+    assert.equal(f.p.getLocation().getX(), at.getX() + 1, id);
+  };
+  for (const [name, loc, from] of [["the crane", RAISE, [1954, 5149]], ["the cart", CART, [1954, 5150]], ["the press", PRESS, [1951, 5154]]]) {
+    const f = await e.below(t, { bits: READY });
+    e.stand(f, ...from);
+    await e.click(f, ...loc);
+    for (let i = 0; i < 4 && !f.p.getMovementQueue().didMovePreviousCycle(); i++) e.tick(f);
+    f.p.moveTo(new core.Location(3213, 3424, 0));
+    f.p.setNeedsPlacement(false);
+    await walks(f, `${name}: moved`);
+    assert.ok(!f.log.some(([, line]) => line === "anim 4909"), name);
+  }
+  // The tank's door with its rack out, and the cart's lever with the cart on its way.
+  const door = await e.below(t, { bits: { ...READY, water_door: 2 } });
+  e.stand(door, 1954, 5160);
+  await e.click(door, ...DOOR_LEVER);
+  e.tick(door);
+  const [x] = e.where(door).split(",");
+  await e.walk(door, Number(x), 5159);
+  e.tick(door);
+  assert.equal(e.where(door), `${x},5159,2`, "the door");
+  const cart = await e.below(t, { bits: READY });
+  e.stand(cart, 1953, 5150);
+  await e.click(cart, ...CART);
+  e.until(cart, "jig_pos=1");
+  await e.walk(cart, 1954, 5149);
+  e.tick(cart, 2);
+  await e.click(cart, ...CART);
+  for (let i = 0; i < 4 && !cart.p.getMovementQueue().didMovePreviousCycle(); i++) e.tick(cart);
+  const at = e.where(cart).split(",").map(Number);
+  await e.walk(cart, at[0], at[1] - 1);
+  e.tick(cart);
+  assert.equal(e.where(cart), `${at[0]},${at[1] - 1},2`, "the cart");
+});
+
+test("two players' machines run side by side, and one leaving stops neither the other's crane nor their cart", async (t) => {
+  const one = await e.below(t, { bits: READY });
+  const two = await e.below(t, { bits: { ...READY, fire_pos: 1, jig_state: 1 } });
+  e.stand(one, 1953, 5150);
+  two.clock = 0;
+  e.stand(two, 1953, 5149);
+  await e.click(one, ...CART);
+  await e.click(two, ...RAISE);
+  e.tick(one, 2);
+  assert.equal(e.held(one), false);
+  assert.equal(e.held(two), true);
+  e.logout(one);
+  e.tick(two, 5);
+  assert.equal(e.bit(two, "fire_state"), 2);
+  assert.equal(e.held(two), false);
+  assert.equal(e.bit(two, "jig_pos"), 0, "the first player's cart is their own");
+});
+
+const { HAT, magic, seated } = e;
+
+test("the extractor: each tick of its scene, the player busy from the second to the last (t1349-1360)", async (t) => {
+  const f = await seated(t);
+  await e.click(f, ...HAT);
+  const start = e.until(f, "busy=1") - 1;
+  e.tick(f, 12);
+  const table = {
+    1: ["anim 4884", "busy=1", "sound 3176"], 2: ["loc_del 1962,5150,0"], 3: ["loc_anim 1962,5148,0 shape 10: 4897", "sound 3173"],
+    7: ["main=10", "mind_jig=2"], 8: ["loc 1962,5150,0: 18690"], 11: ["busy=0", "chat You feel magically weakened."],
+  };
+  for (let n = 0; n <= 12; n++) assert.deepEqual(shown(f, start + n), table[n] ?? [], `+${n}`);
+  assert.equal(e.where(f), "1961,5150,0");
+  assert.equal(magic(f), 50);
+  assert.equal(e.held(f), false);
+});

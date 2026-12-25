@@ -19,7 +19,7 @@ const { scriptAction, PARAMS_ATTRIBUTE } = require("../player-sdk/runtime/Script
 const retryOf = (player) => require("../player-sdk/plan/Plan.PlayerSdk").retryOf(player.getUsername());
 const { worldServer, ATTR_BOT_OWNER } = require("../player-sdk/runtime/Queries.PlayerSdk");
 const { startObjectIndex } = require("../player-sdk/data/ObjectIndex.PlayerSdk");
-const { spawnBot, isScriptedBot, LOADED_ATTRIBUTE } = require("./Spawn.Bots");
+const { spawnBot, isScriptedBot, ownsAccount, LOADED_ATTRIBUTE } = require("./Spawn.Bots");
 
 /** Persisted player attributes: the pool a saved bot account belongs to (its script) and its traits (what a plan may pick it by). */
 const POOL_ATTRIBUTE = "bots:pool";
@@ -408,8 +408,9 @@ function turnHere(entry, nowMs) {
     if (!entry.asPlayer) host.api.emitCustomEvent?.("account:skip-onboarding", { player });
     for (const plan of entry.setup ?? []) applySetup(player, plan, host.api.core);
     // The end of a login, as a player's client gets it (NetworkBuilder.sendPlayerBootstrap): the quests and others send what this account
-    // is to be shown (who stands where, what is open). After the setup, which decides it.
-    host.api.emitCustomEvent?.("player:bootstrap-complete", { player, username: entry.username });
+    // is to be shown (who stands where, what is open). After the setup, which decides it. A bot can share its name with a player who is
+    // away, so what is kept by name (a clan, group storage) is not settled for one whose account isn't its own.
+    host.api.emitCustomEvent?.("player:bootstrap-complete", { player, username: entry.username, ownAccount: ownsAccount(player) });
     rememberLoadout(entry);
   }
   if (entry.held) return;

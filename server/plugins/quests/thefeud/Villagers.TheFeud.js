@@ -15,7 +15,10 @@ const POCKET_LEVEL = 30;
 const PET_BASE = 257211;
 /** The first pocket has 3 coins (rsprox.com 32902c15, t30716; 31fc40d3, t3036; 92150fad, t1230), and each after it 5. */
 const FIRST_POCKET = 3, POCKET = 5;
-/** The arrow over the villager, however soon the pocket is picked (rsprox.com 32902c15: t30842 to 30857, picked at 30849). */
+/**
+ * The arrow over the villager, however soon the pocket is picked (rsprox.com 32902c15: t30842 to 30857, picked at 30849).
+ * Ours: that he can be picked for as long; the Wiki only says the urchin has to be asked again once the moment has passed.
+ */
 const ARROW_TICKS = 15;
 const PICK_TICKS = 3; // the click at t1894, the pocket at t1897
 const CAUGHT_SAYS = 2; // t1927
@@ -47,6 +50,8 @@ module.exports = function createVillagers(api, ids, state, script, scenes, stay)
   /** npc -> the player who knocked it out. */
   const unconscious = new Map();
   const pocketing = new WeakSet();
+  /** player -> the villager the urchin has for them, and until when: { villager, until }. */
+  const distracted = new WeakMap();
   let random = Math.random;
 
   const isVillager = (npc, player) => NPC.VILLAGERS.has(npc.getContentId?.(player) ?? npc.getId());
@@ -75,8 +80,11 @@ module.exports = function createVillagers(api, ids, state, script, scenes, stay)
 
   // ------------------------------------------------------------------------------------------- Pickpocketing
 
+  const now = () => core.World.getProcessCycle();
   const skilled = (player) => player.getSkillManager().getCurrentLevel(core.Skill.THIEVING) >= POCKET_LEVEL;
   const room = (player) => player.getInventory().getFreeSlots() > 0 || player.getInventory().getAmount(ids.ITEM.COINS) > 0;
+  /** The Wiki's quest page: only the villager the urchin has distracted, and only while it lasts. */
+  const isDistracted = (player, npc) => distracted.get(player)?.villager === npc && now() < distracted.get(player).until;
 
   function pickpocket(event) {
     const { player, npc } = event;
@@ -100,7 +108,7 @@ module.exports = function createVillagers(api, ids, state, script, scenes, stay)
         if (there()) player.sendMessage("You fail to pick the villager's pocket.");
       });
     }
-    const works = out || stage === STAGE.POCKET_JOB || stage === STAGE.DISTRACTED;
+    const works = out || stage === STAGE.POCKET_JOB || (stage === STAGE.DISTRACTED && isDistracted(player, npc));
     if (works) {
       const steps = player.getMovementQueue();
       steps.reset();
@@ -158,7 +166,7 @@ module.exports = function createVillagers(api, ids, state, script, scenes, stay)
 
   // ------------------------------------------------------------------------------------------- The distraction
 
-  /** Stage 7 (t1942-1964). */
+  /** Stage 7 (t1942-1964), and 8 again when the moment has passed (the Wiki). */
   function distraction(event) {
     const steps = script.variant("picking-another-pocket-talking-to-a-street-urchin");
     const urchin = event.npc;
@@ -168,12 +176,18 @@ module.exports = function createVillagers(api, ids, state, script, scenes, stay)
         if (!villager) return [npcSays("Listen, you're crazy. I can't see anyone to distract."), END];
         state.set(player, "closestVillager", kindOf(villager));
         return [npcSays("Okay, I see them. Here I go!"), run((who) => {
-          if (!state.advance(who, STAGE.POCKET_ONE, STAGE.DISTRACTED)) return;
+          if (!state.advance(who, STAGE.POCKET_ONE, STAGE.DISTRACTED) && state.getStage(who) !== STAGE.DISTRACTED) return;
+          const moment = { villager, until: now() + ARROW_TICKS };
+          distracted.set(who, moment);
           urchin.forceChat(URCHIN_LINES[0]);
           villager.setPositionToFace(urchin.getLocation());
           villager.forceChat("Excuse me?");
           who.getPacketSender().sendEntityHint(villager);
-          scenes.later(who, ARROW_TICKS, () => who.getPacketSender().clearHintArrow());
+          scenes.later(who, ARROW_TICKS, () => {
+            if (distracted.get(who) !== moment) return; // asked again meanwhile: the arrow is the new one's
+            distracted.delete(who);
+            who.getPacketSender().clearHintArrow();
+          });
         })];
       })];
   }

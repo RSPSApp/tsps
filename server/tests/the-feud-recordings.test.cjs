@@ -148,6 +148,31 @@ test("the first two pockets: over the villager a tick on, 3 coins and then 5 (R1
   }
 });
 
+test("only the villager under the arrow, and only while it is there; the urchin does it again for nothing yet (R1 t30842-30849; R2 t39-45; R4 t3160-3169; R6 t51-62)", async (t) => {
+  const f = actor(t, { stage: 7, at: FIELD, items: [[COINS, 50]] });
+  const villager = h.spawn(f, VILLAGER, [FIELD[0] + 1, FIELD[1], 0]);
+  await distract(f, [FIELD[0], FIELD[1] - 1, 0]);
+  const other = h.spawn(f, VILLAGER, [FIELD[0], FIELD[1] + 1, 0]);
+  await click(f, other, 3);
+  h.ticks(f, 7);
+  assert.deepEqual([h.stage(f), pack(f).getAmount(COINS), f.player.getTimers().has(h.core.TimerKey.STUN)], [8, 50, true], "another one: caught");
+  f.player.getTimers().cancel(h.core.TimerKey.STUN);
+  h.core.World.getNpcs().remove(other);
+  h.ticks(f, 10);
+  await click(f, villager, 3);
+  h.ticks(f, 7);
+  assert.deepEqual([h.stage(f), pack(f).getAmount(COINS)], [8, 50], "the moment gone: caught");
+  f.player.getTimers().cancel(h.core.TimerKey.STUN);
+  await h.talk(f, f.npcs.find((npc) => npc.getId() === URCHIN));
+  await reach(f, "Okay, I see them. Here I go!");
+  await h.continueLine(f);
+  assert.deepEqual([h.stage(f), pack(f).getAmount(COINS)], [8, 50], "not a word about his money");
+  await click(f, villager, 3);
+  assert.ok(until(f, () => h.stage(f) === 9, 8));
+  assert.equal(pack(f).getAmount(COINS), 55);
+  for (const npc of f.npcs) h.core.World.getNpcs().remove(npc);
+});
+
 test("the arrow over the distracted villager stays 15 ticks, however soon the pocket is picked (R1 t30842-30857; R2 t39-54)", async (t) => {
   const f = actor(t, { stage: 7 });
   const villager = h.spawn(f, VILLAGER, [TOWN[0] + 2, TOWN[1], 0]);

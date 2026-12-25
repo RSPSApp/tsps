@@ -740,7 +740,7 @@ module.exports = function createTalk(api, ids, state, script, hooks) {
     const stage = stageOf(player);
     if (event.npcId !== NPC.URCHIN) return false;
     // Rogue Trader's errand with him has been answered already (RogueTrader registers first).
-    if (stage === STAGE.POCKET_ONE) return play(event, hooks.distraction(event));
+    if (stage === STAGE.POCKET_ONE || stage === STAGE.DISTRACTED) return play(event, hooks.distraction(event)); // his money comes after the pocket
     if (stage < STAGE.POCKET_ONE) {
       const early = stage === STAGE.NOT_STARTED ? variant("before-the-feud", "Street urchin") : variant("asking-the-locals-talking-to-a-street-urchin");
       const opening = early.slice(0, early.findIndex((step) => step.type === "choice"));

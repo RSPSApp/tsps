@@ -163,6 +163,16 @@ test("low on food it leaves, packs the same trip again from the bank and goes ba
   assert.deepEqual(trip, [5, 5]);
 });
 
+test("home hurt, it eats from the bank before it packs, so the trip starts well and with all its food", async (t) => {
+  const s = await scenario(t, { at: [3254, 3420], skills: { hitpoints: 99 }, inventory: [], bank: [["Shark", 20], ["Prayer potion(4)", 5]] });
+  s.player.setHitpoints(20);
+  const run = await s.run((sdk) => Supplies.restock(sdk, [{ name: "Prayer potion(4)", amount: 1 }, { name: "Shark", amount: 5 }]), { maxTicks: 100 });
+  assert.deepEqual(run.result, [], run.why);
+  const { hitpoints, maxHitpoints } = s.sdk.client.read.getPlayer();
+  assert.ok(hitpoints >= maxHitpoints * 0.8, `${hitpoints} of ${maxHitpoints}`);
+  assert.equal(s.sdk.client.read.countInventoryItems(/^shark$/i), 5);
+});
+
 test("after a death without its gear it stops and says so", async (t) => {
   const s = await scenario(t, { at: AT_THE_BARS, seed: 1, ...kitFor("learner") });
   let died = false;

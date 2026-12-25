@@ -14,6 +14,10 @@ const RESTORES = Object.freeze(["Prayer potion", "Super restore", "Sanfew serum"
 /** Drinks a boost again once the level is this close to the unboosted one. */
 const BOOST_LEFT = 3;
 const RESTORE_AT_RATIO = 0.3;
+/** Eats at the bank below this share of its hitpoints: food of the bank's, so the trip starts with all of its own. */
+const WELL_RATIO = 0.8;
+const MEAL = 8;
+const MEAL_TICKS = 40;
 
 const self = (sdk) => sdk.client.read.self();
 const bag = (sdk) => sdk.client.read.inventory(self(sdk));
@@ -79,13 +83,33 @@ function bankName(sdk, name) {
   return full !== name && inBank(full) ? full : null;
 }
 
+async function openEmpty(sdk) {
+  const opened = await sdk.client.actions.openBank();
+  if (!opened.success) throw new Error(`Could not open the bank: ${opened.message}`);
+  const stored = await sdk.client.actions.depositAll();
+  if (!stored.success) throw new Error(`Could not empty the inventory: ${stored.message}`);
+}
+
+/** With the bank open and an empty bag: when it came home hurt, eats the trip's food from the bank until it is well. */
+async function mealFirst(sdk, list) {
+  const { read, actions } = sdk.client;
+  const well = () => { const { hitpoints, maxHitpoints } = read.getPlayer(); return hitpoints >= maxHitpoints * WELL_RATIO; };
+  if (well()) return;
+  const food = read.getBankItems().find((item) => sdk.data.server.isFood(item.id) && list.some(({ name }) => name === item.name));
+  if (!food || !(await actions.withdrawItem(food.name, Math.min(MEAL, food.count)))?.success) return;
+  await actions.closeBank();
+  for (let tick = 0; tick < MEAL_TICKS && !well() && foodCount(sdk) > 0; tick++) {
+    eat(sdk);
+    await actions.waitForTicks(1);
+  }
+  await openEmpty(sdk);
+}
+
 /** At a bank: puts everything away and takes the trip's list out again. Returns the names that ran short. */
 async function restock(sdk, list) {
   const actions = sdk.client.actions;
-  const opened = await actions.openBank();
-  if (!opened.success) throw new Error(`Could not open the bank: ${opened.message}`);
-  const stored = await actions.depositAll();
-  if (!stored.success) throw new Error(`Could not empty the inventory: ${stored.message}`);
+  await openEmpty(sdk);
+  await mealFirst(sdk, list);
   const short = [];
   for (const { name, amount } of list) {
     const from = bankName(sdk, name);

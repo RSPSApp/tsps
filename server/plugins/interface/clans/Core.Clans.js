@@ -29,7 +29,6 @@ const RANK_ANYONE = -1;
 const NO_SLOT = 0xffff;
 const MAX_MEMBERS = 500; // Wiki: Clan
 
-const WORLD = 1; // presence is single-world (social-chat-and-following.md)
 /** Live's day count: 2026-01-07 is day 8715 (rsprox 3886 settings 8). */
 const RUNE_DAY_EPOCH_MS = Date.UTC(2002, 1, 27);
 const DAY_MS = 86400000;
@@ -92,6 +91,11 @@ function ironmanMode(player) {
 function setMembershipListeners(joined, left) {
   onJoined = joined;
   onLeft = left;
+}
+
+/** The home world and everyone's world: presence is single-world (social-chat-and-following.md). */
+function worldNumber() {
+  return core.GameConstants.WORLD_NUMBER;
 }
 
 function runeDay(now = Date.now()) {
@@ -205,7 +209,7 @@ function settingsSnapshot(clan) {
     banned: clan.banned ?? [],
     settings: [
       ...TITLE_SETTINGS.map((id) => ({ id, value: titleSetting(clan, id) })),
-      { id: HOME_WORLD_SETTING, value: WORLD },
+      { id: HOME_WORLD_SETTING, value: worldNumber() },
       { id: LAST_SEEN_DAY_SETTING, value: runeDay() },
       ...PERMISSION_ROWS.map((row) => ({ id: row.setting, value: permissionRank(clan, row.setting) + 2 })),
       { id: GUEST_RULES_SETTING, value: clan.values?.[GUEST_RULES_SETTING] ?? 0 },
@@ -215,7 +219,7 @@ function settingsSnapshot(clan) {
 }
 
 function channelUser({ name, rank }) {
-  return { name, rank, world: WORLD };
+  return { name, rank, world: worldNumber() };
 }
 
 function channelSnapshot(channel) {
@@ -326,7 +330,7 @@ function addGuestViewer(player, clan) {
   }
   viewers.add(player);
   send(player, core.encodeClanSettingsFull(LISTENED_CLAN, settingsSnapshot(clan)));
-  player.getPacketSender().sendVarbit(GUEST_CLAN_STATUS_VARBIT, CLAN_LOADED).sendVarbit(GUEST_HOME_WORLD_VARBIT, WORLD);
+  player.getPacketSender().sendVarbit(GUEST_CLAN_STATUS_VARBIT, CLAN_LOADED).sendVarbit(GUEST_HOME_WORLD_VARBIT, worldNumber());
 }
 
 function removeGuestViewer(player) {
@@ -351,7 +355,7 @@ function sendClan(player, clan) {
   player
     .getPacketSender()
     .sendVarbit(CLAN_STATUS_VARBIT, clan ? CLAN_LOADED : NO_CLAN)
-    .sendVarbit(HOME_WORLD_VARBIT, clan ? WORLD : 0)
+    .sendVarbit(HOME_WORLD_VARBIT, clan ? worldNumber() : 0)
     .sendVarbit(RECRUITER_VARBIT, clan?.inviting ? 1 : 0);
   // Join, leave, kick and disband all come through here; the worn motif follows the clan.
   player.getUpdateFlag?.()?.flag?.(core.Flag.APPEARANCE);
@@ -632,4 +636,5 @@ module.exports = {
   setTitles,
   settleOwnership,
   titleSetting,
+  worldNumber,
 };

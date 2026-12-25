@@ -111,7 +111,7 @@ function sendVars(cannon) {
   const values = [
     ["varp", Data.VARP.OWNED, at],
     ["varp", Data.VARP.OWNED_TEMP, at],
-    ["varbit", Data.VARBIT.WORLD, Data.WORLD],
+    ["varbit", Data.VARBIT.WORLD, core.GameConstants.WORLD_NUMBER % Data.WORLD_MODULUS],
     ["varbit", Data.VARBIT.SETUP_TIME, cannon.setupTime],
     ["varbit", Data.VARBIT.BROKEN, cannon.broken ? 1 : 0],
     ["varp", Data.VARP.STAGE, cannon.stage],

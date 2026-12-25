@@ -17,7 +17,7 @@ and item tables in `server/plugins/npcs/data/dorgesh-market.json`.
   councillors receive the same "May I have permission to sell food in the market?"
   option in their menu (Ur-lun, Ur-meg, Ur-pel) or after their transcript lines
   (Ur-taal, Ur-vass). Choosing it requires Death to the Dorgeshuun and grants
-  permission on this world (`WORLD_ID = 1`).
+  permission on this world (saved as `1`).
 - Permission is saved in the player attribute `dorgesh-market:last-world`. Varbit
   value 1 was recorded as Ur-tag and value 3 as Ur-vass (rsprox 1885 and 3192); the
   remaining values are assigned consistently in the plugin table.

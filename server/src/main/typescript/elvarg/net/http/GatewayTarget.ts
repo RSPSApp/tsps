@@ -20,7 +20,6 @@ export class GatewayTarget {
     private static readonly DEFAULT_HOST = "127.0.0.1";
     /** A bare host name or address: no scheme, port, path or spaces. */
     private static readonly HOST_PATTERN = /^[A-Za-z0-9.-]+$/;
-    private static readonly WORLD_ID = 1;
     private static readonly WORLD_FLAG_MEMBERS = 0x1;
 
     private static warnedHost: string | null = null;
@@ -100,7 +99,7 @@ export class GatewayTarget {
             "param=9=",
             "param=10=5",
             "param=11=",
-            `param=12=${GatewayTarget.WORLD_ID}`,
+            `param=12=${GameConstants.WORLD_NUMBER}`,
             "param=13=.runescape.com",
             "param=14=0",
             "param=15=0",
@@ -129,7 +128,7 @@ export class GatewayTarget {
         const flags = Buffer.alloc(4);
         flags.writeUInt32BE(((isMembersWorld() ? GatewayTarget.WORLD_FLAG_MEMBERS : 0) | type.flags) >>> 0, 0);
         const world = Buffer.concat([
-            Buffer.from([GatewayTarget.WORLD_ID >> 8, GatewayTarget.WORLD_ID & 0xff]),
+            Buffer.from([GameConstants.WORLD_NUMBER >> 8, GameConstants.WORLD_NUMBER & 0xff]),
             flags,
             Buffer.from(`${GatewayTarget.host()}\0`, "latin1"),
             Buffer.from(`${type.activity ?? "tsps"}\0`, "latin1"),

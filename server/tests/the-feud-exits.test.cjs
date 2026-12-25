@@ -578,3 +578,22 @@ for (const [name, act] of Object.entries(ACTS).filter(([, { boxes }]) => !boxes)
     }
   });
 }
+
+test("the beer poisoned and its player gone: the poison is a vial all the same, and nothing is said", async () => {
+  const drop = (f) => send(f, { type: "inventory_action", itemId: POISON, widgetId: 3214, option: "Drop",
+    slot: f.player.getInventory().getItems().findIndex((item) => item?.getId() === POISON) });
+  const ways = { "a move": AWAY["a move"], "a teleport spell": AWAY["a teleport spell"], "a forced movement": AWAY["a forced movement"], "a logout": ASIDE["a logout"], "the poison dropped": drop };
+  for (const [how, leave] of Object.entries(ways)) for (let on = 0; on < 4; on++) {
+    await each(async (t) => {
+      const f = actor(t, { stage: 22, at: [3355, 2957, 0], items: [POISON] });
+      await useOnLoc(f, POISON, 6246, 3356, 2957);
+      until(f, () => h.stage(f) === 23, 6);
+      h.ticks(f, on);
+      await leave(f);
+      if (how === "a logout") assert.equal(f.player.getInventory().getAmount(229), 1, `${how} on tick ${on}: before the save`);
+      h.ticks(f, 8);
+      assert.deepEqual([h.stage(f), f.player.getInventory().getAmount(POISON), f.player.getInventory().getAmount(229), state(f).floor], [23, 0, 1, 0], `${how} on tick ${on}`);
+      if (how !== "the poison dropped") assert.equal(f.messages.some(({ text }) => text === "You poison the drink."), false, how);
+    });
+  }
+});

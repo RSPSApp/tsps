@@ -2,7 +2,6 @@
  * Traitorous Ali's poison: the snake charmer's kit, catching a snake with it, and the drink outside the Asp & Snake
  * (recording 243/930113, revision 243: t3760-3813, t4100-4146, t4487-4492). The camel dung is UgthankiDung's.
  */
-const { giveReward } = require("../QuestRuntime");
 const { ownsAnywhere } = require("../OwnedItems.Quests");
 const { STAGE } = require("./State.TheFeud");
 const S = require("./Script.TheFeud");
@@ -26,6 +25,8 @@ module.exports = function createPoison(api, ids, state, script, scenes, stay) {
   let random = Math.random;
   /** Snakes somebody is playing to. */
   const charmed = new Set();
+  /** Players whose poison is being poured, its vial not empty yet. */
+  const pouring = new Set();
 
   const carries = (player, id) => player.getInventory().getAmount(id) > 0;
   const owns = (player, id) => ownsAnywhere(api, player, id);
@@ -195,14 +196,28 @@ module.exports = function createPoison(api, ids, state, script, scenes, stay) {
     packets.sendObjectAnimation(object, new core.Animation(SEQ.TABLE_POURING));
     sound(player, SOUND.POUR_POISON);
     state.advance(player, STAGE.POISON_MADE, STAGE.POISONED);
-    player.getInventory().deleteNumber(ITEM.POISON, 1);
-    giveReward(player, ITEM.VIAL, 1);
     const there = stay.act(player, { reach: 3, boxes: false });
+    pouring.add(player);
     scenes.later(player, POISONED_TICKS, () => {
+      emptied(player); // the beer has it, wherever they are now
       if (!there()) return;
       player.sendMessage("You poison the drink.");
       packets.sendObjectAnimation(object, new core.Animation(SEQ.TABLE_POURED));
     });
+  }
+
+  /** The poison is in the beer from the first tick on (the stage says so): its vial is empty, if they still have it. */
+  function emptied(player) {
+    if (!pouring.delete(player)) return;
+    const inventory = player.getInventory(), slot = inventory.getSlotForItemId(ITEM.POISON);
+    if (slot >= 0) inventory.setItem(slot, new core.Item(ITEM.VIAL, 1)).refreshItems();
+  }
+
+  /** Dropped while it is poured (ours): only the vial is left, and stays in the pack. */
+  function dropPoison(event) {
+    if (event.itemId !== ITEM.POISON || !pouring.has(event.player)) return;
+    event.handled = true;
+    emptied(event.player);
   }
 
   function takeBeer(event) {
@@ -211,5 +226,10 @@ module.exports = function createPoison(api, ids, state, script, scenes, stay) {
     event.player.sendMessage("I'm not going to rob a stranger's beer, I don't want their germs!"); // t4499
   }
 
-  return { charmer, coinOnBowl, fluteOnSnake, itemOnTable, takeBeer, _test: { setRandom: (fn) => { random = fn ?? Math.random; } } };
+  function register() {
+    api.onItemDropPolicy(dropPoison);
+    api.onPlayerLogout(({ player }) => emptied(player)); // before the save
+  }
+
+  return { register, charmer, coinOnBowl, fluteOnSnake, itemOnTable, takeBeer, _test: { setRandom: (fn) => { random = fn ?? Math.random; } } };
 };

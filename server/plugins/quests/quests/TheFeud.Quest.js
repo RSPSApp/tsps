@@ -188,6 +188,7 @@ module.exports = function registerTheFeudQuest(api) {
   api.onItemOnObject(poison.itemOnTable, { noted: false });
   api.onObjectInteraction("Table", { "Take-beer": poison.takeBeer });
   house.register();
+  poison.register();
   flute.register();
   fights.register();
   api.onPlayerLogin(login);

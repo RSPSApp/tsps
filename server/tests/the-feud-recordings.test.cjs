@@ -288,3 +288,14 @@ test("the hag, met with the snake already caught, takes it in the same talk (R1 
   assert.equal(h.shown(without), null);
   assert.equal(without.said.some(({ text }) => text.startsWith("Well then")), false);
 });
+
+test("the poison: poured at once, the vial in its place four ticks on (R1 t32623-32627; R2 t1114-1118)", async (t) => {
+  const f = actor(t, { stage: 22, at: [3355, 2957, 0], items: [[BEER], [POISON], [BEER]] });
+  await useOnLoc(f, POISON, 6246, 3356, 2957);
+  assert.ok(until(f, () => h.stage(f) === 23, 6));
+  const poured = f.tick;
+  assert.deepEqual([slotOf(f, POISON), pack(f).getAmount(VIAL)], [1, 0]);
+  assert.ok(until(f, () => pack(f).getAmount(VIAL) === 1, 8));
+  assert.deepEqual([f.tick - poured, slotOf(f, VIAL), pack(f).getAmount(POISON)], [4, 1, 0]);
+  assert.equal(f.messages.at(-1).text, "You poison the drink.");
+});

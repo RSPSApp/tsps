@@ -64,7 +64,7 @@ const run = (action) => ({ type: "action", text: "", run: action, owner: OWN_STE
 const box = (text, ...items) => ({ type: "message", text, box: items.length ? { items } : { statement: true } });
 
 function createTalk(api, common) {
-  const { CountdownTask, ItemIdentifiers, NpcIdentifiers, ShopManager, Skill, TaskManager } = api.core;
+  const { ItemIdentifiers, NpcIdentifiers, ShopManager, Skill } = api.core;
   const { questStartMessage } = require("../QuestRuntime");
   const { ownsAnywhere } = require("../OwnedItems.Quests");
   const { first, second, flag, setFlag } = common;
@@ -390,13 +390,9 @@ function createTalk(api, common) {
     if (second.stage(player) === 0) play(player, null, ODD_OLD_MAN, AFTER_FIRST_SCROLL);
   }
 
+  /** The talk closes and the shop opens on the continue's own tick (2f5a2889 t1234, 0dfe66b7 t7779). */
   function openWineShop(event) {
-    if (!finish(event)) return;
-    const { player } = event, serial = serialOf(player);
-    TaskManager.submit(new CountdownTask(player, 1, () => {
-      const up = player.getPacketSender().getChatboxGroupId() >= 0;
-      if (player.isRegistered() && !up && stillHere(player, serial)) ShopManager.open(player, WINE_SHOP, true);
-    }));
+    if (finish(event)) ShopManager.open(event.player, WINE_SHOP, true);
   }
 
   function talkToFortunato({ player, npc, npcId }) {
@@ -414,7 +410,7 @@ function createTalk(api, common) {
       fortunato("Wait... Did he send you?", 554),
       me("If by 'he' you mean the old man with the sack of bones, then yes.", 576),
       run((now) => setFlag(now, ATTRIBUTE.WINE, VARBIT.WINE)),
-      fortunato("Aaaah... say no more, friend. I have some in specially.", 567),
+      fortunato("Aaaah... say no more, friend. I have some in specially.", 567), OPEN_SHOP,
     ]);
   }
 

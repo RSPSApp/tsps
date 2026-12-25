@@ -62,6 +62,9 @@ plugin tick by tick; a tick below is given with the first eight letters of its r
   sees those either, since an untradeable drop is never shown to others. None of these recordings shows one fall.
 - **The sack.** Each of its lines has head 1266 with animation -1, no movement (2b821256 t435-t536, t1787; 2f5a2889 t1624;
   ffc01236 t5465-t5504; 9b261fad t11072-t11115).
+- **Fortunato.** His shop opens on the tick that "Aaaah... say no more, friend. I have some in specially." is continued
+  (2f5a2889 t1234, 2b821256 t1386, 856ff56a t347, 9b261fad t11973, 66fe4088 t10659), and on that of "Yes please."
+  (0dfe66b7 t7779, revision 242). Before and after the quest it opens on the continue too, as the Wiki's page leads to it.
 
 ## Not in either recording
 

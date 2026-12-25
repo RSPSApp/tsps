@@ -167,6 +167,7 @@ function actor(t, attributes = {}, items = []) {
 
 const nothingUp = (a) => ({ talk: a.p.getDialogueManager().isActive(), chat: a.p.getPacketSender().getChatboxGroupId(), menu: !!core.MultiChatboxPrompt.getPending(a.p) });
 const CLEAR = { talk: false, chat: -1, menu: false };
+const WINE_SHOP_PANEL = 300;
 const chat = (entries, type) => entries.filter((entry) => entry[0] === 'chat' && entry[1] === type).map((entry) => entry[2]);
 const byName = (names) => names.map((name) => I[name]);
 const II_NAMES = ['WOLF_BONE', 'BAT_WING', 'RAT_BONE', 'BABY_DRAGON_BONE', 'OGRE_RIBS', 'JOGRE_BONE', 'ZOGRE_BONE', 'MOGRE_BONE',
@@ -548,12 +549,27 @@ test('Fortunato is asked once, then offers a refill (I t1044-t1086)', async (t) 
   const first = await a.talk(fortunato);
   assert.equal(first.at(-1), 'FORT: Aaaah... say no more, friend. I have some in specially.');
   assert.equal(a.varbit(2047), 1);
+  assert.deepEqual([a.p.getInterfaceId(), nothingUp(a)], [WINE_SHOP_PANEL, CLEAR], 'the shop opens on the continue');
+  await a.now({ type: 'interface_close' });
+  assert.ok(a.p.getInterfaceId() <= 0);
   const refill = await a.talk(fortunato, ['Not today.']);
   assert.deepEqual(refill, ['FORT: Ah! Good afternoon to you. I take it you have come for a vinegar refill?', '[Yes please.|Not today.]',
     'ME: Not today.', 'FORT: Well, just remember I have some in stock for you when you want it.']);
+  assert.ok(a.p.getInterfaceId() <= 0);
   await a.talk(fortunato, ['Yes please.']);
+  assert.deepEqual([a.p.getInterfaceId(), nothingUp(a)], [WINE_SHOP_PANEL, CLEAR], 'and again');
   a.tick(2);
-  assert.ok(a.p.getInterfaceId() > 0, 'the wine shop opens');
+  assert.equal(a.p.getInterfaceId(), WINE_SHOP_PANEL, 'it stays');
+});
+
+test("Fortunato's own talks before and after quest I open the shop on the continue too", async (t) => {
+  for (const [stage, choice] of [[0, 'Yes, what are you selling?'], [2, 'Yes.']]) {
+    const a = actor(t, { [A.stageI]: stage });
+    a.p.moveTo(new core.Location(3085, 3250, 0));
+    a.tick();
+    await a.talk(a.npc(core.NpcIdentifiers.FORTUNATO, 3085, 3251), [choice]);
+    assert.deepEqual([a.p.getInterfaceId(), nothingUp(a)], [WINE_SHOP_PANEL, CLEAR], choice);
+  }
 });
 
 test('a recent wine thief still gets no talk from Fortunato before or after quest I', async (t) => {

@@ -800,13 +800,13 @@ module.exports = function registerEadgarsRuseQuest(api) {
   // Dialogue events
   // ---------------------------------------------------------------------------
 
-  /** "If the player has the requirements ..." leads to the offer; a boosted Herblore level will do (Wiki). */
+  /** "Yes." starts the quest; a boosted Herblore level will do (Wiki), but if it has run out by now the talk ends there. */
   function handleStartHook(event) {
     const { player, npcId, hook } = event;
     if (npcId !== SANFEW_NPC_ID || hook !== START_HOOK || Talk.endsAt(event)) return;
-    if (quest.getStage(player) < STAGE_STARTED && hasBaseRequirements(player) && hasHerblore(player)) {
-      quest.setStage(player, STAGE_STARTED);
-    }
+    if (quest.getStage(player) >= STAGE_STARTED) return;
+    if (hasBaseRequirements(player) && hasHerblore(player)) quest.setStage(player, STAGE_STARTED);
+    else event.end = true;
   }
 
   /** The talk goes no further: an item it needs has gone since it began. */

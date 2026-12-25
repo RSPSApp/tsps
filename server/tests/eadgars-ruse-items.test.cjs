@@ -89,6 +89,18 @@ test("the quest starts with a boosted Herblore level of 31, and not below it", a
   assert.equal(h.stage(boosted), 10);
 });
 
+test("a boost that runs out before \"Yes.\" ends the talk there: no \"I'll do it.\", and the quest is not started", async (t) => {
+  const f = player(t, { stage: 0, at: PLACES.SANFEW[0], herblore: 30 });
+  f.player.getSkillManager().setCurrentLevel(h.core.Skill.HERBLORE, 31, false);
+  await h.talk(f, h.spawn(f, h.core.NpcIdentifiers.SANFEW, PLACES.SANFEW[1]));
+  assert.equal((await play(f, WORK)).at(-1), "menu: Yes.|No.");
+  const level = () => f.player.getSkillManager().getCurrentLevel(h.core.Skill.HERBLORE);
+  for (let i = 0; i < 200 && level() > 30; i++) { h.PM.emitPlayerProcess({ player: f.player }); h.tick(f); }
+  assert.equal(level(), 30, "the game's own decay");
+  await goOn(f, 1);
+  assert.deepEqual([h.shown(f), h.stage(f)], [null, 0]);
+});
+
 // ---- Sanfew's menus
 
 test("Sanfew offers his serum only once Zogre Flesh Eaters is started", async (t) => {

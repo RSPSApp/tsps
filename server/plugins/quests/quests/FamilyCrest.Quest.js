@@ -21,7 +21,7 @@
  *   7  Boot's "High quality gold eh?..." (812)
  *   8  continuing the ring-and-necklace box (piece 779 comes with it, 1648)
  *   9  Johnathon's "The... poison... it is all... too much..." (2021)
- *  10  any antipoison on Johnathon (2032)
+ *  10  any poison cure on Johnathon (2032)
  *  11  continuing Dimintheis's "They can also be granted extra powers..." (3033)
  *
  * The sons stand in the world as nameless multi-NPCs (Avan 4983, Caleb 4986, Johnathon 4988) shown as
@@ -141,10 +141,12 @@ module.exports = function registerFamilyCrestQuest(api) {
 
   const FISH = [ItemIdentifiers.SHRIMPS, ItemIdentifiers.SALMON, ItemIdentifiers.TUNA, ItemIdentifiers.BASS, ItemIdentifiers.SWORDFISH];
 
-  const ANTIPOISONS = new Set([
-    ItemIdentifiers.ANTIPOISON_1_, ItemIdentifiers.ANTIPOISON_2_, ItemIdentifiers.ANTIPOISON_3_, ItemIdentifiers.ANTIPOISON_4_,
-    ItemIdentifiers.SUPERANTIPOISON_1_, ItemIdentifiers.SUPERANTIPOISON_2_, ItemIdentifiers.SUPERANTIPOISON_3_, ItemIdentifiers.SUPERANTIPOISON_4_,
-    ItemIdentifiers.SANFEW_SERUM_1_, ItemIdentifiers.SANFEW_SERUM_2_, ItemIdentifiers.SANFEW_SERUM_3_, ItemIdentifiers.SANFEW_SERUM_4_,
+  /** The Wiki's quest page: "Any poison cure", of any dose. Its Poison page lists these potions. */
+  const doses = (name, count) => Array.from({ length: count }, (_, n) => ItemIdentifiers[name.replace("#", n + 1)]);
+  const POISON_CURES = new Set([
+    ...["ANTIPOISON_#_", "SUPERANTIPOISON_#_", "ANTIDOTE_#_", "ANTIDOTE_#__3", "SANFEW_SERUM_#_", "ANTI_VENOM_#_", "ANTI_VENOM_#__3",
+      "EXTENDED_ANTI_VENOM_#_"].flatMap((name) => doses(name, 4)), // __3: antidote++ and anti-venom+
+    ...["ANTIPOISON_MIX_#_", "ANTI_POISON_SUPERMIX_#_", "ANTIDOTE_MIX_#_"].flatMap((name) => doses(name, 2)),
   ]);
   /** The antipoison going down Johnathon (synth 2401 "liquid", tick 2032). */
   const LIQUID_SOUND = 2401;
@@ -453,9 +455,9 @@ module.exports = function registerFamilyCrestQuest(api) {
     event.handled = true;
   }
 
-  /** Cure Johnathon with any antipoison: the potion goes, whatever its doses (tick 2032). */
+  /** Cure Johnathon with any poison cure: the potion goes, whatever its doses (tick 2032). */
   function handleItemOnNpc(event) {
-    if (!ANTIPOISONS.has(event.itemId)) return;
+    if (!POISON_CURES.has(event.itemId)) return;
     const npcId = event.npcId ?? event.target?.getId?.();
     if (!JOHNATHON_NPC_IDS.has(npcId)) return;
     const { player } = event;

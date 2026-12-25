@@ -671,3 +671,35 @@ test("a lost piece handed to a full pack lies at the player's feet, and is not l
     if (name === "Avan's lost piece") assert.equal(await answerTo(f, npc, AVANS_QUESTION), "I am still working on it.");
   }
 });
+
+// --- Johnathon's cure ---------------------------------------------------------------------------------------
+
+/** The potions of the Wiki's Poison page, by their cache names: every dose of each, and not their noted or other copies. */
+const CURES = { "Antipoison": 4, "Superantipoison": 4, "Antidote+": 4, "Antidote++": 4, "Sanfew serum": 4, "Anti-venom": 4, "Anti-venom+": 4,
+  "Extended anti-venom+": 4, "Antipoison mix": 2, "Anti-poison supermix": 2, "Antidote+ mix": 2 };
+
+test("the Wiki ('Any poison cure'): every dose of every poison cure heals Johnathon and goes; another potion doesn't", async (t) => {
+  const ids = new Map();
+  for (let id = 0; id < 30000; id++) {
+    const name = h.core.CacheDefinitions.getItem(id)?.name;
+    if (name && !ids.has(name)) ids.set(name, id);
+  }
+  const used = async (itemId) => {
+    const f = actor(t, { at: beside(NPC.JOHNATHON), stage: S.JOHNATHON, items: [itemId] });
+    const npc = h.spawn(f, ...NPC.JOHNATHON);
+    for (let i = 0; i < 10 && f.player.busy(); i++) h.tick(f);
+    await f.connection.dispatch([{ type: "item_on_npc", targetIndex: npc.getIndex(), itemId, slot: 0, widgetId: 149 << 16 }]);
+    for (let i = 0; i < 20 && !h.shown(f) && h.stage(f) === S.JOHNATHON; i++) h.tick(f);
+    if (h.stage(f) !== S.JOHNATHON && !h.shown(f)) h.tick(f);
+    return [h.stage(f), count(f, itemId), h.shown(f)?.text];
+  };
+  for (const [name, most] of Object.entries(CURES)) {
+    for (let dose = 1; dose <= most; dose++) {
+      const id = ids.get(`${name}(${dose})`);
+      assert.ok(id, `${name}(${dose})`);
+      assert.deepEqual(await used(id), [S.CURED, 0, "Ooooh... thank you... Wow! That's completely cured me!"], `${name}(${dose})`);
+    }
+  }
+  const [stage, left] = await used(ids.get("Attack potion(3)"));
+  assert.deepEqual([stage, left], [S.JOHNATHON, 1]);
+});

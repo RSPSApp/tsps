@@ -43,7 +43,7 @@ Every change comes as the player continues the line or box before the one it goe
 | 7 | continuing the player's "Hello. I'm in search of very high quality gold." (812, B 8253) |
 | 8 | continuing the ring-and-necklace box (1648): the jewellery goes, `avan_crest` (779) comes |
 | 9 | continuing "I am here to retrieve your fragment of the Fitzharmon family crest." (2021) |
-| 10 | any antipoison used on Johnathon (2032): the potion goes whatever its doses, synth 2401 |
+| 10 | any poison cure used on Johnathon (2032; every potion of the Wiki's Poison page, mixes too): the potion goes whatever its doses, synth 2401 |
 | 11 | continuing Dimintheis's "They can also be granted extra powers..." (3033): 1 quest point, 2,000 Mining, Smithing and Crafting XP, steel gauntlets, the jingle and the scroll ("Some Steel Gauntlets", "Gauntlet Skill Imbues") |
 
 The family crest leaves as its box is continued (3027), before the last five lines.

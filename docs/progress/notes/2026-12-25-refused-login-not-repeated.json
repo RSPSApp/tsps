@@ -1,0 +1,8 @@
+{
+  "item": "Client & interfaces/Login & world selection",
+  "note": "2026-12-25, branch fix/second-lost-connection: a login the server refused is not sent again by itself when the connection of the login screen drops (https://github.com/RSPSApp/tsps/issues/10370). The client kept the refused name and password for its automatic reconnect, so after \"already logged in\" and a second drop it logged in behind the login screen and the world stayed black. A lost connection while playing, and a login the server has not answered yet, are still retried. Checked by client/tests/webrtc-reconnect.test.ts and in Chromium and WebKit.",
+  "implementedIn": [
+    "client/network/serverConnection/handlers/authTick.ts",
+    "client/tests/webrtc-reconnect.test.ts"
+  ]
+}

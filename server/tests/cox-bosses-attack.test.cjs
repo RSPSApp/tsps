@@ -16,11 +16,12 @@ const VANGUARD_ATTACK = { [FORM.MELEE]: 7441, [FORM.RANGED]: 7446, [FORM.MAGIC]:
 
 before(() => cox.start());
 
-/** `size` raiders in a raid that has this room (a normal raid has only some of them). */
-async function raidWith(t, key, size, challenge) {
+/** `size` raiders in a raid that has this room (a normal raid has only some of them), in this version if given. */
+async function raidWith(t, key, size, challenge, variant) {
   const Layout = unit("Layout");
   let layout;
   while (!layout?.floors.flat().some((chunk) => chunk.room === key)) layout = challenge ? Layout.challengeLayout() : Layout.normalLayout();
+  if (variant !== undefined) layout.floors.flat().find((chunk) => chunk.room === key).variant = variant;
   const picked = t.mock.method(Layout, "forPool", () => layout);
   const made = await cox.party(t, size, { challenge });
   picked.mock.restore();
@@ -130,8 +131,7 @@ for (const challenge of [false, true]) {
     const lost = fight(clients, room.vanguards, 260, () => {
       if (room.stage === "fighting" && stage !== "fighting") {
         stands.push({ from: World.getProcessCycle(), at: room.vanguards.map((npc) => npc.getLocation().clone()) });
-        // The melee one may have wandered too far off to be back in 13 ticks.
-        for (const npc of room.vanguards) if (npc.__coxForm !== FORM.MELEE) assert.ok(npc.getLocation().equals(room.spots[npc.__coxSpot]), `${npc.__coxForm} walked its shell to its next spot`);
+        for (const npc of room.vanguards) assert.ok(npc.getLocation().equals(room.spots[npc.__coxSpot]), `${npc.__coxForm} walked its shell to its next spot`);
       }
       if (room.stage !== "fighting" && stage === "fighting") stands.at(-1).to = World.getProcessCycle();
       stage = room.stage;
@@ -176,6 +176,80 @@ for (const challenge of [false, true]) {
     assert.ok(raid.players.size === 3);
   });
 }
+
+test("a Guardian's swing strikes everyone beside it, each by their own roll and prayer, and nobody 2 tiles off", async (t) => {
+  const { raid, room, clients } = await raidWith(t, "GUARDIANS", 4, false);
+  const { PrayerHandler } = cox.core;
+  const [npc] = room.guardians;
+  const [row] = rowsOff(raid, room, npc, 2);
+  const others = beside(raid, room, npc).filter((tile) => !tile.equals(row[0]));
+  const [target, second, praying, off] = clients;
+  [row[0], others[0], others[1] ?? others[0], row[1]].forEach((tile, i) => { clients[i].player.setAutoRetaliate(false); cox.place(clients[i], tile); });
+  wear(target, DRAGON_PICKAXE);
+  const swung = animations(npc);
+  const struck = clients.map((client) => landings([client], npc));
+  await attack(target, npc);
+  const damage = clients.map(() => []);
+  for (let i = 0; i < 240; i++) {
+    const { player } = praying;
+    if (!PrayerHandler.isActivated(player, PrayerHandler.PROTECT_FROM_MELEE)) PrayerHandler.activatePrayerPrayerId(player, PrayerHandler.PROTECT_FROM_MELEE);
+    player.getSkillManager().setCurrentLevel(cox.core.Skill.PRAYER, 99, false);
+    const [loss] = [...fight(clients, [npc], 1).values(), [0, 0, 0, 0]];
+    if (swung.at(-1)?.tick === World.getProcessCycle() && swung.at(-1).id === MELEE) loss.forEach((amount, k) => damage[k].push(amount));
+  }
+  const swings = swung.filter(({ id }) => id === MELEE).map(({ tick }) => tick);
+  assert.ok(swings.length >= 25, `${swings.length} swings`);
+  assert.deepEqual(struck, [swings, swings, swings, []], "each swing once on each of the three beside it");
+  const hurt = damage.map((amounts) => amounts.filter((amount) => amount > 0).length);
+  assert.ok(hurt[0] > 0 && hurt[1] > 0 && damage[0].some((amount, i) => amount !== damage[1][i]), `rolls of their own: ${damage[0]} and ${damage[1]}`);
+  assert.deepEqual(hurt.slice(2), [0, 0], "none through the prayer, none 2 tiles off");
+  assert.ok(second.player.getHitpoints() === 99 && off.player.getHitpoints() === 99);
+});
+
+test("a melee Vanguard lured far away stands up on its spot all the same, and never walks through walls after it", async (t) => {
+  const { RegionManager } = cox.core;
+  let latest = 0;
+  for (const variant of [0, 1, 2]) {
+    const { raid, room, clients: [client], party } = await raidWith(t, "VANGUARD", 1, false, variant);
+    const { player } = client;
+    player.setAutoRetaliate(false);
+    cox.place(client, room.vanguards[0].getLocation().transform(-1, 1));
+    cox.until(() => room.stage === "fighting", 60);
+    const melee = room.vanguards.find((npc) => npc.__coxForm === FORM.MELEE);
+    // One spot of version 0 has a corner on blocked ground: standing there is no walk through a wall.
+    const inWalls = () => !melee.getLocation().equals(room.spots[melee.__coxSpot]) && [0, 1, 2].some((x) => [0, 1, 2].some((y) => RegionManager.blocked(melee.getLocation().transform(x, y), raid.map)));
+    const reached = new Map([[player.getLocation().toString(), player.getLocation().clone()]]);
+    for (const tile of reached.values()) for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const next = tile.transform(x, y);
+      if (!reached.has(next.toString()) && raid.roomAt(next) === room && RegionManager.canMovestart(tile, next, 1, 1, raid.map)) reached.set(next.toString(), next);
+    }
+    const wrong = [];
+    for (let shuffles = 0; shuffles < 10; shuffles++) {
+      // As far from the melee one's spots as the room goes, it after them; they shuffle when it is there or has had the time.
+      const away = (tile) => Math.min(...room.spots.map((spot) => spot.getDistance(tile)));
+      const far = [...reached.values()].sort((a, b) => away(b) - away(a)).slice(0, 12);
+      player.moveTo(far[shuffles % far.length]);
+      for (let i = 0; i < 30; i++) {
+        room.nextShuffle = Infinity;
+        fight([client], room.vanguards, 1);
+        if (inWalls()) wrong.push(`shuffle ${shuffles}: in a wall at ${melee.getLocation()}`);
+      }
+      room.nextShuffle = 0;
+      fight([client], room.vanguards, 1);
+      assert.equal(room.stage, "shuffling");
+      let ticks = 0;
+      for (; room.stage === "shuffling" && ticks < 60; ticks++) fight([client], room.vanguards, 1);
+      latest = Math.max(latest, ticks);
+      for (const npc of room.vanguards) if (!npc.getLocation().equals(room.spots[npc.__coxSpot])) wrong.push(`shuffle ${shuffles}: ${npc.__coxForm} ${npc.getLocation().getDistance(room.spots[npc.__coxSpot])} tiles off after ${ticks}`);
+    }
+    assert.deepEqual(wrong, [], `version ${variant}`);
+    cox.Parties.disband(party);
+    player.getForcedLogoutTimer().start(0);
+    player.requestLogout();
+    cox.ticks(6);
+  }
+  assert.ok(latest > 13 && latest < 40, `the longest took ${latest} ticks`);
+});
 
 test("a Guardian's stomp reaches 2 tiles off, not 3, and goes through Protect from Melee, which stops its swings", async (t) => {
   const { raid, room, clients: [client] } = await raidWith(t, "GUARDIANS", 1, false);

@@ -82,7 +82,7 @@ const ANIM = { RISE: 7428, HEAL: 7431 };
  */
 const COMBAT_XP = { [FORM.MELEE]: { normal: 1.075, challenge: 1.125 }, [FORM.MAGIC]: { normal: 1.275 } };
 const SWIRL = { HIGH: 57, LOW: 56, FROM: 0.5 };
-const TIMING = { BALANCE: 2, RISE: 5, FIRST_ATTACK: 5, HEAL: 4, STAND_UP: [9, 13], TRAMPLE: 3 };
+const TIMING = { BALANCE: 2, RISE: 5, FIRST_ATTACK: 5, HEAL: 4, STAND_UP: [9, 13], STAND_UP_LATEST: 40, TRAMPLE: 3 };
 const TOGETHER_TICKS = Math.floor(10 / 0.6);
 
 /** Cache tiles by version: the three spots' centres. */
@@ -177,6 +177,8 @@ class VanguardRoom extends Raid.Room {
     for (const npc of this.living()) {
       npc.__coxShell = false;
       npc.setFlag("combat:no-retaliate", false);
+      // Only its walk in the shell goes through walls (Shared.walkStraight).
+      npc.setFlag("movement:ignore-clipping", false);
       npc.getMovementQueue().setBlockMovement(npc.__coxForm !== FORM.MELEE);
       npc.__coxAttackFrom = this.raid.ticks + TIMING.FIRST_ATTACK;
     }
@@ -219,10 +221,13 @@ class VanguardRoom extends Raid.Room {
       });
     }
     this.standFrom = this.raid.ticks + Shared.random(...TIMING.STAND_UP);
-    this.standBy = this.raid.ticks + TIMING.STAND_UP[1];
+    this.standBy = this.raid.ticks + TIMING.STAND_UP_LATEST;
   }
 
-  /** On to their spots, and up once all are there: two of them are 10 tiles apart, walked in 10 ticks (843 t772-782). */
+  /**
+   * On to their spots, and up once all are there (Strategies): two of them are 10 tiles apart, walked in 10 ticks (843
+   * t772-782); a melee one lured far off takes longer. The latest they stand up is ours, for one that can't walk.
+   */
   walkOn() {
     let there = true;
     for (const npc of this.living()) {

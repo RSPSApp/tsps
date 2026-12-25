@@ -19,7 +19,8 @@
  *   near row (exact move over 10 client cycles, anim 1258, facing the way they are thrown), takes a hit
  *   from each living one on that tick (seen: 5, 7, 14, 15), and gets 38 points from each. The
  *   near row is safe to stand on.
- * - Melee: 1203 with sound 2533 (range 6), landing that tick. Stomp (about 1 in 4 up close, and
+ * - Melee: 1203 with sound 2533 (range 6), landing that tick on everyone beside the guardian (820: 39 of the 41 swings
+ *   with two or more there; Strategies: "a cleaving melee attack"). Stomp (about 1 in 4 up close, and
  *   always from further off): 4278 and sound 3188 (range 6); a rock falls (projectile 645 from a
  *   tile beside its target, 15 to 30 cycles, from height 900 to 25) as gfx 305 (30 cycles' delay),
  *   landing the next tick with sound 360 (range 6) on the 3x3 around the tile straight out from
@@ -222,11 +223,14 @@ class GuardiansRoom extends Raid.Room {
     return Shared.besideFootprint(npc, player.getLocation(), 2);
   }
 
+  /** The swing strikes everyone beside it, each by a roll and a prayer of their own; the rock falls by its target. */
   attack(npc, player) {
     if (this.adjacent(npc, player) && Shared.random(0, 3) !== 0) {
       Shared.animate(npc, ANIM.ATTACK);
       Shared.areaSound(this.raiders(), SOUND.ATTACK, npc.getLocation(), { range: 6 });
-      Shared.strike(npc, player, "melee", maxHitOf(npc), 0);
+      for (const raider of this.raiders()) {
+        if (raider.getHitpoints() > 0 && this.adjacent(npc, raider)) Shared.strike(npc, raider, "melee", maxHitOf(npc), 0);
+      }
       return;
     }
     this.stomp(npc, player);

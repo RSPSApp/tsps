@@ -236,6 +236,51 @@ test("an arrival's sinking canoe is shown to nearby players and removed for them
   assert.equal(has(far, removed), false);
 });
 
+test("a second arrival at the same station keeps its sinking canoe for its full three ticks, with no early or duplicate removal (same and different canoe type)", async (t) => {
+  for (const [firstType, secondType] of [[1, 1], [1, 2]]) {
+    const a = await riding(t, { station: champions, type: firstType, button: 7 });
+    const b = await riding(t, { station: champions, type: secondType, button: 7 });
+    const near = canoeist(t, { at: [3231, 3238], axes: [], station: lumbridgeStation });
+    const sinkId = (type) => core.CacheDefinitions.getLocId(`canoeing_${["log", "dugout", "catamaran", "waka"][type - 1]}_sinking`);
+    const [x, y, face] = lumbridgeStation.sink;
+    const addedA = Buffer.from(encodeLocAddChange(sinkId(firstType), x, y, 0, 10, face));
+    const addedB = Buffer.from(encodeLocAddChange(sinkId(secondType), x, y, 0, 10, face));
+    const removed = Buffer.from(encodeLocDel(x, y, 0, 10, face));
+    const count = (viewer, packet) => viewer.packets.filter((sent) => sent.equals(packet)).length;
+    const sunkAtTile = () => core.World.getObjects().filter((object) => object.getLocation().getX() === x && object.getLocation().getY() === y && object.getType() === 10);
+    // Each riding() takes two ticks, so the second player's destination is chosen two ticks after the first's.
+    tickAll([a, b, near], 10);
+    while (count(near, addedA) === 0) { assert.ok(a.tick < 40, "control: the first arrival"); tickAll([a, b, near]); }
+    assert.equal(count(near, addedB), firstType === secondType ? 1 : 0, "control: the second arrival is two ticks later");
+    const firstSinking = sunkAtTile();
+    assert.equal(firstSinking.length, 1, "control: the first sinking canoe is in the world");
+    tickAll([a, b, near]);
+    assert.equal(count(near, addedB), firstType === secondType ? 1 : 0, "one tick before the second arrival");
+    assert.equal(count(near, removed), 0);
+    const beforeSecond = count(near, addedB);
+    tickAll([a, b, near]);
+    assert.equal(count(near, addedB), beforeSecond + 1, "the second arrival replaces the first sinking canoe");
+    assert.equal(count(near, removed), 0, "the first canoe was replaced, not removed");
+    const secondSinking = sunkAtTile();
+    assert.equal(secondSinking.length, 1, "one sinking canoe in the world");
+    assert.notEqual(secondSinking[0], firstSinking[0], "the later arrival owns the world object");
+    assert.equal(secondSinking[0].getId(), sinkId(secondType));
+    // The first arrival's three-tick countdown is due now.
+    tickAll([a, b, near]);
+    assert.equal(count(near, removed), 0, "the first arrival's timer does not remove the second player's canoe");
+    assert.equal(count(a, removed), 0, "nor from the first traveller's client");
+    assert.equal(sunkAtTile()[0], secondSinking[0], "the second sinking canoe is still in the world");
+    tickAll([a, b, near]);
+    assert.equal(count(near, removed), 0, "still sinking two ticks after the second arrival");
+    tickAll([a, b, near]);
+    assert.equal(count(near, removed), 1, "removed once, three ticks after the second arrival");
+    assert.equal(count(a, removed), 1, "the first traveller sees one removal");
+    assert.equal(count(b, removed), 1, "the second traveller sees one removal");
+    assert.equal(sunkAtTile().length, 0, "gone from the world");
+    a.leave(); b.leave(); near.leave();
+  }
+});
+
 test("a ride cut short gives everything back: rowing or already on the landing, by a death, a teleport or a logout", async (t) => {
   for (const [ticks, where] of [[10, "rowing"], [28, "on the landing"]]) for (const cut of ["moved", "death", "teleport", "logout"]) {
     if (cut === "death" && ticks === 10) continue; // the scene lets nothing hit the player; a death there moves them, as "moved" does

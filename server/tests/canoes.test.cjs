@@ -21,6 +21,7 @@ const tasks = [];
 const events = [];
 const prompts = [];
 const worldPlayers = new Set();
+const worldObjects = new Set();
 let members = true;
 let tick = 0;
 class CountdownTask {
@@ -48,7 +49,7 @@ function until(done, max = 20) {
   for (let n = 0; n <= max; n++) { if (done()) return n; advance(1); }
   assert.fail(`not done after ${max} ticks`);
 }
-beforeEach(() => { worldPlayers.clear(); });
+beforeEach(() => { worldPlayers.clear(); worldObjects.clear(); });
 before(async () => {
   await CachePipeline.initialize(require("node:path").resolve(__dirname, ".."));
   const core = {
@@ -57,10 +58,22 @@ before(async () => {
     Boundary: class {},
     TaskManager: { submit: (task) => tasks.push(task), cancelTasks: (key) => { for (let i = tasks.length - 1; i >= 0; i--) if (tasks[i].key === key) tasks.splice(i, 1); } },
     WorldDefinition: { isMembersWorld: () => members },
-    World: { forEachNetworkPlayer: (visit) => { for (const other of worldPlayers) if (other.isRegistered()) visit(other); } },
+    World: {
+      forEachNetworkPlayer: (visit) => { for (const other of worldPlayers) if (other.isRegistered()) visit(other); },
+      getObjects: () => [...worldObjects],
+    },
     ObjectManager: {
-      register: (object, update) => { if (update) core.World.forEachNetworkPlayer((viewer) => viewer.getPacketSender().sendObject(object)); },
-      deregister: (object, update) => { if (update) core.World.forEachNetworkPlayer((viewer) => viewer.getPacketSender().sendObjectRemoval(object)); },
+      register: (object, update) => {
+        for (const other of [...worldObjects]) {
+          if (other.getType() === object.getType() && other.getLocation().equals(object.getLocation()) && other.getOwner() === object.getOwner()) worldObjects.delete(other);
+        }
+        worldObjects.add(object);
+        if (update) core.World.forEachNetworkPlayer((viewer) => viewer.getPacketSender().sendObject(object));
+      },
+      deregister: (object, update) => {
+        worldObjects.delete(object);
+        if (update) core.World.forEachNetworkPlayer((viewer) => viewer.getPacketSender().sendObjectRemoval(object));
+      },
     },
   };
   plugin.register({

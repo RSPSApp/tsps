@@ -35,7 +35,8 @@ does not move the player away from their normal respawn or logout position.
   chat message; sound 2731 plays with the push-in animation on the Float click and 2732 on
   arrival with the sinking canoe, which is removed three ticks later. The sinking canoe is a
   shared world loc: nearby players see it too (1723 shows another player's log sinking at
-  Lumbridge, 3239,3240), and it is removed for them as well. The shaping menu opens with
+  Lumbridge, 3239,3240); that it is removed for them three ticks later is inferred from the
+  shared loc (1723's removal tick was not re-read). The shaping menu opens with
   `toplevel_mainmodal_open` 3612928, 0; the travel maps with -1, -1.
 - [RSProx 1710](https://rsprox.net/download/1710), revision 227: Champions' Guild arrival
   3199,3344. [RSProx 1723](https://rsprox.net/download/1723), revision 227: Edgeville arrival
@@ -136,7 +137,7 @@ Raw recordings and decoded account details stay outside the repository.
 
 Run `yarn build` in `server`, then `node --test tests/canoes.test.cjs tests/canoes-packets.test.cjs`. Coverage includes all
 440 route/type pairs, current-cache identifiers, requirements, construction/XP, duplicate
-clicks, interruption, private rowing/arrival, logout recovery and stored-item metadata.
+clicks, interruption, private rowing, shared and overlapping arrival sinking canoes, logout recovery and stored-item metadata.
 Live checks on this worktree's agent MCP (49808) completed Edgeville Waka to Barbarian Village
 and Castle Wars log to Tree Gnome Village through native object options and widget packets.
 Both journeys reset station/type/cutscene/minimap state, released movement and allowed walking
@@ -169,3 +170,4 @@ eight stations, and keeping a canoe the player has elsewhere, are inference. Liv
 (`hidelocops`, 9bb0c6e2 1162 and 1189); the server has no such packet, and the player is held. No public recording shows a failed Chop-down attempt. The Wilderness confirmation uses the existing chatbox prompt with a
 one-way warning; the captured native Wilderness warning interface was unavailable.
 Assistant right-click storage works; generated NPC teaching transcripts are not rewritten.
+Two arrivals at one station within three ticks: the later sinking canoe replaces the earlier one and runs its own three ticks; no recording shows overlapping arrivals, so the replacement timer is ours. Nearby visibility and removal are shown by a Leagues V capture (1723) and inferred for normal worlds; no normal-world capture or Wiki page records another player's sinking canoe.

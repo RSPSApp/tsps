@@ -529,7 +529,9 @@ function arrive(player, job, to, type) {
   core.ObjectManager.register(sinking, true);
   player.getPacketSender().sendSound(ARRIVAL_SOUND, 1, 0);
   core.TaskManager.submit(new core.CountdownTask({}, 3, () => {
-    core.ObjectManager.deregister(sinking, true);
+    // A later arrival at the same station replaced this loc and owns its own countdown; removing it here
+    // would take down the other player's canoe early.
+    if (core.World.getObjects().includes(sinking)) core.ObjectManager.deregister(sinking, true);
   }));
 }
 

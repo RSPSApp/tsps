@@ -271,7 +271,19 @@ test("the cathedral entry: the camera at +3, the figure and title, then the figh
   assert.deepEqual(sent(f.record, "sendCameraMoveTo")[0].slice(1, 4), [2656, 6384, 500], "the camera move at +3");
   assert.deepEqual(sent(f.record, "sendCameraMoveTo")[0][4], { rate: 232, rate2: 100 });
   assert.deepEqual(sent(f.record, "sendCameraLookAt")[0].slice(1, 4), [2656, 6379, 498], "the camera look at +3");
-  assert.ok(sent(f.record, "sendCameraRotateToCoordinate").length >= 1, "the settled rotate of [15805]");
+  // [15805] sends the settled move and rotate with cycles=0; the encoder requires at least one, so
+  // they play as single-cycle commands. Encode the whole +3 sequence through the real packet encoder.
+  const settled = sent(f.record, "sendCameraMoveTo")[1];
+  assert.deepEqual(settled.slice(1, 4), [2656, 6380, 500], "the settled move at +3");
+  assert.deepEqual(settled[4], { cycles: 1, easing: "linear", ignoreTerrain: false }, "the captured 0 cycles play as one");
+  const rotate = sent(f.record, "sendCameraRotateToCoordinate")[0];
+  assert.deepEqual(rotate.slice(1), [2656, 6379, 498, 1, "linear"], "the settled rotate of [15805], as one cycle");
+  const encode = require("../dist/net/protocol/ClientProtocol");
+  for (const [name, ...args] of f.record.filter(([m]) => m.startsWith("sendCamera"))) {
+    const fn = { sendCameraMoveTo: encode.encodeCameraMoveTo, sendCameraLookAt: encode.encodeCameraLookAt,
+      sendCameraRotateToCoordinate: encode.encodeCameraRotateToCoordinate }[name];
+    if (fn) assert.ok(fn(...args).length > 0, `${name} encodes`);
+  }
   assert.deepEqual([f.player.location.x, f.player.location.y], [2656, 6376]);
   f.tick(6);
   const figure = f.npcs.find((npc) => npc.id === 12213);

@@ -1,5 +1,5 @@
 /** Wiki's Balance Elemental and quest demon encounters, with a checkpoint between them. */
-module.exports=function registerStone({api,quest,stage,advance,play,replace,strike}){
+module.exports=function registerStone({api,quest,stage,advance,play,replace,strike,ATTRIBUTES}){
  const {PrivateArea,Boundary,Location,Skill,Animation,Graphic,HitDamage,HitMask,CombatType,PrayerHandler,RegionManager,World}=api.core;
  const BALANCE=13528,INTRO=13530,MOVARIO=13569,DARVE=13571,LUCIEN=13526,IDRIA=13582,GUARDIAN=13577,DEMONS=[13601,13602];
  const STONE=53823,PLINTH=53826,STYLES=[CombatType.MELEE,CombatType.RANGED,CombatType.MAGIC];
@@ -7,10 +7,12 @@ module.exports=function registerStone({api,quest,stage,advance,play,replace,stri
  const ATTACKS=[11348,11354,11342],SPECIALS=[11349,11355,11343],TRANSITIONS=[[0,11351,11345],[11344,0,11338],[11339,11350,0]];
  const COMBAT_SKILLS=[Skill.ATTACK,Skill.STRENGTH,Skill.DEFENCE,Skill.RANGED,Skill.MAGIC,Skill.HITPOINTS,Skill.PRAYER];
  const sessions=new WeakMap(),demonStates=new WeakMap(),loc=(x,y)=>new Location(x,y,0),random=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+ const VISION_ATTRIBUTE='while-guthix-sleeps:stone-vision';if(ATTRIBUTES)ATTRIBUTES.push(VISION_ATTRIBUTE);else api.persistAttribute?.(VISION_ATTRIBUTE,null);
  const {createQuestScenes,holdSceneClicks}=require('../QuestScenes');
  const Scenes=createQuestScenes(api);
  const heldScenes=new WeakSet(),epilogues=new WeakSet();
-const EpiScenes=createQuestScenes(api,{onEnd:(player,scene)=>{if(scene?.name==='wgs-epilogue'&&!scene.finished){heldScenes.delete(player);epilogues.delete(player);try{EpiScenes.closeFade(player)}catch{}}}});
+ const epilogueByScene=new WeakMap(),epilogueByPlayer=new WeakMap();
+const EpiScenes=createQuestScenes(api,{onEnd:(player,scene)=>{if(scene?.name==='wgs-epilogue'&&!scene.finished){const run=epilogueByScene.get(scene);if(run)run.cancelled=true;heldScenes.delete(player);epilogues.delete(player);try{EpiScenes.closeFade(player)}catch{}}}});
  const senderOf=p=>{try{return p.getPacketSender()}catch{return null}};
  function camShot(p,[mx,my,mh],[lx,ly,lh],rates=Scenes.CAMERA_RATES){const s=senderOf(p);if(typeof s?.sendCameraMoveTo!=='function')return;s.sendCameraMoveTo(mx,my,mh,rates);s.sendCameraLookAt?.(lx,ly,lh,rates);}
  function camCycles(p,[x,y,h],cycles,easing='linear'){senderOf(p)?.sendCameraMoveTo?.(x,y,h,{cycles,easing,ignoreTerrain:true});}
@@ -58,7 +60,7 @@ const EpiScenes=createQuestScenes(api,{onEnd:(player,scene)=>{if(scene?.name==='
    this.pending.push({tick:this.ticks+(hp>375?2:1),style:this.style,special,changeAfter:this.attacks%4===3});
    this.attacks++;this.nextAttack=this.ticks+(hp<200?2:hp<550?5:6);
   }
-  postLeave(m,logout){if(m===this.player){release(m);for(const n of this.cast)api.removeNpc(n);sessions.delete(m);m.getMovementQueue().setBlockMovement(false);if(stage(m)>=850)for(const s of COMBAT_SKILLS)m.getSkillManager().setCurrentLevel(s,Math.min(m.getSkillManager().getCurrentLevel(s),m.getSkillManager().getMaxLevel(s)),true);if(logout)m.moveTo(new Location(3229,9527,2));}super.postLeave(m,logout);}
+  postLeave(m,logout){if(m===this.player){release(m);for(const n of this.cast)api.removeNpc(n);sessions.delete(m);m.getMovementQueue().setBlockMovement(false);if(!logout)try{m.setAttribute(VISION_ATTRIBUTE,null)}catch{}if(stage(m)>=850)for(const s of COMBAT_SKILLS)m.getSkillManager().setCurrentLevel(s,Math.min(m.getSkillManager().getCurrentLevel(s),m.getSkillManager().getMaxLevel(s)),true);if(logout)m.moveTo(new Location(3229,9527,2));}super.postLeave(m,logout);}
  }
  function enter({player:p}){
   if(stage(p)<800||stage(p)>=900||sessions.has(p))return;const a=new StoneArea(p);sessions.set(p,a);a.enter(p);p.moveTo(loc(4134,4380));replace(p,STONE,[4139,4383,0]);
@@ -96,7 +98,7 @@ const FAR_BOXES=[[4008,4020,4765,4785],[3295,3310,3880,3895],[3540,3555,10388,10
 const FAR_BOUNDARIES=FAR_BOXES.map(([minX,maxX,minY,maxY])=>new Boundary(minX,maxX,minY,maxY,0));
 function visionBoundaries(a,on){const bs=a.getBoundaries?.();if(!bs)return;for(const b of FAR_BOUNDARIES){const i=bs.indexOf(b);if(on&&i<0)bs.push(b);else if(!on&&i>=0)bs.splice(i,1);}}
 function visionStart(a){
- if(a.vision)return;a.vision=true;const p=a.player;hold(p,true);Scenes.fade(p,true);visionBoundaries(a,true);
+ if(a.vision)return;a.vision=true;const p=a.player;try{p.setAttribute(VISION_ATTRIBUTE,1)}catch{}hold(p,true);Scenes.fade(p,true);visionBoundaries(a,true);
  const far=spawn(a,13593,4013,4771);far.setPositionToFace?.(loc(4004,4771));
  a.visionActors=[far,spawn(a,13597,4133,4383),spawn(a,13596,4134,4381),spawn(a,13598,4134,4385),spawn(a,13594,4136,4383)].filter(Boolean);
  for(const n of a.visionActors.slice(1))n.setPositionToFace?.(loc(4139,4383));
@@ -106,7 +108,7 @@ function visionStart(a){
 function visionScene(a,move,look,at){const p=a.player;Scenes.fade(p,true);later(p,2,()=>{if(sessions.get(p)!==a)return;if(at)p.moveTo(loc(at[0],at[1]));camShot(p,move,look);Scenes.fade(p,false);});}
 function visionEnd(a){
  const p=a.player;Scenes.fade(p,true);
- later(p,1,()=>{if(sessions.get(p)!==a)return;p.moveTo(loc(4137,4383));visionBoundaries(a,false);release(p);for(const n of a.visionActors??[])remove(a,n);a.visionActors=[];a.vision=false;p.getMovementQueue?.().setBlockMovement?.(true);});
+ later(p,1,()=>{if(sessions.get(p)!==a)return;p.moveTo(loc(4137,4383));visionBoundaries(a,false);release(p);for(const n of a.visionActors??[])remove(a,n);a.visionActors=[];a.vision=false;try{p.setAttribute(VISION_ATTRIBUTE,null)}catch{}p.getMovementQueue?.().setBlockMovement?.(true);});
  later(p,2,()=>{if(sessions.get(p)===a)Scenes.fade(p,false);});
 }
  function touch({player:p,objectId,definition}){const id=definition?.id??objectId;if(id!==STONE||stage(p)!==820||!sessions.has(p))return false;const a=sessions.get(p);if(a.viewing)return true;a.viewing=true;p.getCombat().reset();p.getMovementQueue().setBlockMovement(true);play(p,MOVARIO,'into-the-chasm-touching-the-stone-of-jas');return true;}
@@ -164,11 +166,13 @@ function epilogueLine(e){
  function startEpilogue(p,after){
   if(epilogues.has(p))return;epilogues.add(p);hold(p,true);Scenes.fade(p,true);
   const scene=EpiScenes.open(p,'wgs-epilogue',[[1540,1585,5055,5110,0]],{},{at:[1571,5086,0]});
+  const run={finished:false,cancelled:false};epilogueByScene.set(scene,run);epilogueByPlayer.set(p,run);
   const tubeL=EpiScenes.actor(scene,13587,[1557,5101,0],[1557,5095]),tubeR=EpiScenes.actor(scene,13586,[1573,5101,0],[1573,5095]);
   const hatch=EpiScenes.loc(scene,{id:54052,x:1546,y:5093,type:10,face:3});
   EpiScenes.loc(scene,{id:29733,x:1558,y:5103,type:10,face:0});EpiScenes.loc(scene,{id:29733,x:1574,y:5103,type:10,face:0});
   let sithaph,strisath,sakirth;
   const at=(t,fn)=>later(p,t,()=>{if(EpiScenes.get(p)===scene)fn();});
+  const tail=(t,fn)=>later(p,t,()=>{if(run.finished&&!run.cancelled&&epilogueByPlayer.get(p)===run)fn();});
   at(3,()=>camShot(p,[1567,5062,710],[1567,5071,709]));
   at(5,()=>p.sendMessage?.('You have unlocked a new music track: <col=e00a19>The Kin</col>'));
   at(4,()=>Scenes.fade(p,false));
@@ -185,12 +189,18 @@ function epilogueLine(e){
   at(137,()=>{EpiScenes.actor(scene,13592,[1558,5103,0]);sakirth=EpiScenes.actor(scene,13584,[1559,5101,0],[1559,5095]);if(strisath)try{EpiScenes.walk(strisath,[1565,5099,0]);}catch{}});
   for(const[t,get,text]of[[146,()=>sakirth,'Zorgoth?'],[147,()=>sithaph,'Dead.'],[148,()=>strisath,'Then we are free at last!'],[149,()=>sakirth,'And a strength grows within us!'],[150,()=>sithaph,'The Stone has been uncovered. The mortals try to claim its power.'],[151,()=>sakirth,'Then let us bring terror and pain to them!'],[152,()=>strisath,'Yes! The dragonkin will rise once more!']])at(t,()=>get()?.forceChat?.([text]));
   at(153,()=>Scenes.fade(p,true,50,200));
-  at(155,()=>{scene.finished=true;EpiScenes.end(p,false);p.moveTo(loc(2989,3341));});
-  later(p,157,()=>Scenes.fade(p,false));
- later(p,159,()=>{epilogues.delete(p);heldScenes.delete(p);after?.();quest?.complete?.(p);});
+  at(155,()=>{scene.finished=true;run.finished=true;EpiScenes.end(p,false);p.moveTo(loc(2989,3341));});
+  tail(157,()=>Scenes.fade(p,false));
+ tail(159,()=>{epilogueByPlayer.delete(p);epilogues.delete(p);heldScenes.delete(p);after?.();quest?.complete?.(p);});
  }
  function idria({player:p,npcId}){if(npcId!==IDRIA||stage(p)!==880||!sessions.has(p))return false;play(p,npcId,'into-the-chasm-talking-to-idria-after-killing-the-tormented-demons');return true;}
-function login({player:p}){release(p);epilogues.delete(p);const l=p.getLocation();const far=FAR_BOXES.some(([minX,maxX,minY,maxY])=>l.getX()>=minX&&l.getX()<=maxX&&l.getY()>=minY&&l.getY()<=maxY);if(stage(p)<900&&l.getX()>=1540&&l.getX()<=1585&&l.getY()>=5055&&l.getY()<=5110)p.moveTo(loc(2989,3343));else if(stage(p)<900&&far||stage(p)<900&&l.getX()>=4096&&l.getX()<=4159&&l.getY()>=4352&&l.getY()<=4419)p.moveTo(new Location(3229,9527,2));}
+function login({player:p}){
+ release(p);epilogues.delete(p);const stale=epilogueByPlayer.get(p);if(stale)stale.cancelled=true;
+ const l=p.getLocation(),z=l.getZ(),inBox=([minX,maxX,minY,maxY])=>l.getX()>=minX&&l.getX()<=maxX&&l.getY()>=minY&&l.getY()<=maxY;
+ if(stage(p)===880&&z===0&&inBox([1540,1585,5055,5110]))p.moveTo(loc(2989,3343));
+ const marker=p.getAttribute?.(VISION_ATTRIBUTE);if(marker)try{p.setAttribute(VISION_ATTRIBUTE,null)}catch{}
+ if(marker&&z===0&&(FAR_BOXES.some(inBox)||inBox([4096,4159,4352,4419])))p.moveTo(new Location(3229,9527,2));
+}
 function logout({player:p}){try{Scenes.cancel(p)}catch{}try{if(EpiScenes.get(p))EpiScenes.end(p,true)}catch{}release(p);epilogues.delete(p);const a=sessions.get(p);if(a){for(const n of a.cast)api.removeNpc(n);sessions.delete(p);}}
 api.onPlayerLogout?.(logout);
  // shortcut: use the shared floor-loot death system at the rim until server deaths support gravestones.

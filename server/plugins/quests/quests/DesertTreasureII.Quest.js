@@ -3044,7 +3044,7 @@ module.exports = function registerDesertTreasureII(api) {
       const [mx, my] = xy([3036, 6437]);
       sender().sendCameraMoveTo?.(mx, my, 850, rates);
       const [lx, ly] = xy([3034, 6438]);
-      sender().sendCameraRotateToCoordinate?.(lx, ly, 849, 0, "linear");
+      sender().sendCameraRotateToCoordinate?.(lx, ly, 849, 1, "linear"); // captured as 0 cycles; the encoder needs at least one
       const [gx, gy] = xy([3035, 6447]);
       sender().sendCameraMoveTo?.(gx, gy, 850, { cycles: 500, easing: "linear", ignoreTerrain: true });
     });
@@ -3053,7 +3053,7 @@ module.exports = function registerDesertTreasureII(api) {
       const [mx, my] = xy([3039, 6434]);
       sender().sendCameraMoveTo?.(mx, my, 400, rates);
       const [lx, ly] = xy([3039, 6447]);
-      sender().sendCameraRotateToCoordinate?.(lx, ly, 0, 0, "linear");
+      sender().sendCameraRotateToCoordinate?.(lx, ly, 0, 1, "linear");
     });
     let sleeping = null;
     step(18, () => {

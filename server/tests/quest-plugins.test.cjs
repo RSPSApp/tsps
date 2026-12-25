@@ -12553,7 +12553,7 @@ test('DT2 asylum gate plays the captured pan and releases a player who leaves it
   // [10424-10425]: cutscene on, the pan north over the Duke in the copy's tiles.
   assert.equal(varbits.get(542), 1, 'asylum: cutscene_status on [10424]');
   assert.ok(packets.some(([m, x, y, h]) => m === 'sendCameraMoveTo' && x === 5164 && y === 6101 && h === 850), 'asylum: camera (3036,6437) h850 [10425]');
-  assert.ok(packets.some(([m, x, y, h, c]) => m === 'sendCameraRotateToCoordinate' && x === 5162 && y === 6102 && h === 849 && c === 0), 'asylum: looking at (3034,6438) [10425]');
+  assert.ok(packets.some(([m, x, y, h, c]) => m === 'sendCameraRotateToCoordinate' && x === 5162 && y === 6102 && h === 849 && c === 1), 'asylum: looking at (3034,6438), an instant turn sent as one cycle [10425]');
   assert.deepEqual(at(), [3039, 6448, 0], 'asylum: the player stands inside at the viewing tile [10424]');
   tick(15);
   assert.ok(queues.add.some(npc => npc.id === 12198), 'asylum: the sleeping Duke (12198) at [10440]');

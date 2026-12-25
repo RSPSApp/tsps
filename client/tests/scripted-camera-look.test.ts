@@ -304,6 +304,54 @@ assert.ok(Math.abs(speakerTurn.getYaw() - (facingHaig + 1024) % 2048) <= 2, "cam
 speakerTurn.rotateScriptedBy(0, -1024, 5, "ease_out_sine");
 speakerTurn.applySmoothing(100);
 assert.equal(speakerTurn.getYaw(), facingHaig, "and back");
+// cam_rotateby pitch: a pitch-only turn tilts the view (the recorded First Blood
+// -48 with yaw 0, after cam_unlock). The delta is in the same 2048-a-turn units
+// advanceScriptedLook derives the scene pitch from (atan2(dy, horizontal)), so
+// the target elevation -- and the scene pitch -- moves by exactly the delta,
+// keeping the look distance, over the given cycles with the given easing.
+const pitchTurn = new Camera(0, 0, 0, 256, 0);
+pitchTurn.setScriptedPitchUnlocked(true);
+pitchTurn.setScriptedPosition(0, 0, 0, 232, 100, () => 0);
+pitchTurn.setScriptedLook(0, 0, 10, 232, 100, () => 0);
+pitchTurn.applySmoothing(20);
+assert.equal(pitchTurn.getScenePitchAngle(), 0, "level unlocked look starts at pitch 0");
+pitchTurn.rotateScriptedBy(-48, 0, 5, "linear");
+pitchTurn.applySmoothing(40);
+assert.equal(pitchTurn.getScenePitchAngle(), -19, "cam_rotateby pitch tilts over its cycles");
+pitchTurn.applySmoothing(60);
+assert.equal(pitchTurn.getScenePitchAngle(), -48, "pitch-only cam_rotateby lands on the delta");
+assert.equal(pitchTurn.getYaw(), 0, "pitch-only cam_rotateby leaves yaw alone");
+// Combined pitch+yaw: both deltas land, the look distance is kept.
+const pitchYaw = new Camera(0, 0, 0, 256, 0);
+pitchYaw.setScriptedPitchUnlocked(true);
+pitchYaw.setScriptedPosition(0, 0, 0, 232, 100, () => 0);
+pitchYaw.setScriptedLook(0, 0, 10, 232, 100, () => 0);
+pitchYaw.applySmoothing(20);
+pitchYaw.rotateScriptedBy(48, 1024, 5, "linear");
+pitchYaw.applySmoothing(100);
+assert.equal(pitchYaw.getScenePitchAngle(), 48, "combined cam_rotateby pitches by its delta");
+assert.ok(Math.abs(pitchYaw.getYaw() - 1024) <= 2, "and yaws by its delta");
+// Locked pitch clamps to the client's 128..383 even through cam_rotateby.
+const lockedPitch = new Camera(0, -9, 0, 256, 0);
+lockedPitch.setScriptedPosition(0, -9, 0, 232, 100, () => -9);
+lockedPitch.setScriptedLook(0, 0, 10, 232, 100, () => 0);
+lockedPitch.applySmoothing(20);
+assert.equal(lockedPitch.getScenePitchAngle(), 238, "locked look starts at its derived pitch");
+lockedPitch.rotateScriptedBy(-48, 0, 5, "linear");
+lockedPitch.applySmoothing(100);
+assert.equal(lockedPitch.getScenePitchAngle(), 190, "locked pitch moves by the delta within the clamp");
+lockedPitch.rotateScriptedBy(-512, 0, 5, "linear");
+lockedPitch.applySmoothing(100);
+assert.equal(lockedPitch.getScenePitchAngle(), 128, "locked pitch stops at the 128 clamp");
+// Free camera (no scripted look): the pitch delta moves the control pitch.
+const freePitch = new Camera(0, 0, 0, 256, 0);
+const freeStart = freePitch.getScenePitchAngle();
+freePitch.rotateScriptedBy(-48, 0, 5, "linear");
+freePitch.applySmoothing(2000);
+assert.ok(Math.abs(freePitch.getScenePitchAngle() - (freeStart - 48)) <= 1, "free camera pitches by the delta");
+freePitch.rotateScriptedBy(-512, 0, 5, "linear");
+freePitch.applySmoothing(2000);
+assert.equal(freePitch.getScenePitchAngle(), 128, "free camera pitch stops at the clamp");
 // cam_moveto_arc (The Heart of Darkness's nagua pan): the camera swings about the centre, not across it.
 const arc = new Camera(0, 0, 0, 256, 0);
 arc.snapToPosition(10, -4, 0);

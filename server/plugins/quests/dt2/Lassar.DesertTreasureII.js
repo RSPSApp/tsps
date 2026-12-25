@@ -979,8 +979,8 @@ const CUTSCENE_CAMERA = { ticks: 3, move: [2656, 6384, 500], look: [2656, 6379, 
       const s = sender(p);
       s.sendCameraMoveTo?.(CUTSCENE_CAMERA.move[0], CUTSCENE_CAMERA.move[1], CUTSCENE_CAMERA.move[2], CUTSCENE_CAMERA.rates);
       s.sendCameraLookAt?.(CUTSCENE_CAMERA.look[0], CUTSCENE_CAMERA.look[1], CUTSCENE_CAMERA.look[2], CUTSCENE_CAMERA.rates);
-      s.sendCameraMoveTo?.(CUTSCENE_CAMERA.settledMove[0], CUTSCENE_CAMERA.settledMove[1], CUTSCENE_CAMERA.settledMove[2], { cycles: 0, easing: "linear", ignoreTerrain: false });
-      s.sendCameraRotateToCoordinate?.(CUTSCENE_CAMERA.look[0], CUTSCENE_CAMERA.look[1], CUTSCENE_CAMERA.look[2], 0, "linear");
+      s.sendCameraMoveTo?.(CUTSCENE_CAMERA.settledMove[0], CUTSCENE_CAMERA.settledMove[1], CUTSCENE_CAMERA.settledMove[2], { cycles: 1, easing: "linear", ignoreTerrain: false }); // captured as 0 cycles; the encoder needs at least one
+      s.sendCameraRotateToCoordinate?.(CUTSCENE_CAMERA.look[0], CUTSCENE_CAMERA.look[1], CUTSCENE_CAMERA.look[2], 1, "linear");
     });
     nextTicks(p, 4, () => fade(p, false));
     nextTicks(p, 9, () => {

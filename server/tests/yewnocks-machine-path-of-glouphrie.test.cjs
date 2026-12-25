@@ -70,11 +70,27 @@ test("the machine shows its three discs and starts on one disc and two of their 
   sender.sendCameraLookAt = (...args) => { looks.push(args.slice(0, 3)); return look(...args); };
   sender.sendCameraReset = (...args) => { resets.push(args); return reset(...args); };
   await click(f, 848, 26);
-  // RSProx 1694 t3309: the return establishing shot at the village, reset 20 ticks on.
-  assert.deepEqual(cameras[0], [2534, 3172, 200], "Dumpling's reveal");
-  assert.deepEqual(looks[0], [2534, 3168, 100]);
-  h.ticks(f, 20);
+  // RSProx 1694 t3309-3328: the return establishing shot at the village is the
+  // only camera command until the reset 20 ticks after activation -- no move
+  // or look intervenes (the old schedule replaced it at +3 and +6).
+  const held = () => {
+    assert.deepEqual(cameras, [[2534, 3172, 200]], "the return shot holds");
+    assert.deepEqual(looks, [[2534, 3168, 100]]);
+  };
+  held();
+  h.ticks(f, 3);
+  held();
+  h.ticks(f, 3);
+  held();
+  h.ticks(f, 13);
+  assert.equal(resets.length, 0, "still held before the recorded reset");
+  held();
+  h.ticks(f, 1);
   assert.equal(resets.length, 1, "camera released");
+  held();
+  h.ticks(f, 5);
+  assert.equal(resets.length, 1, "no second reset");
+  held();
   assert.equal(h.quest().getStage(f.player), 18);
   assert.deepEqual([VIOLET_TRIANGLE, RED_CIRCLE, YELLOW_PENTAGON].map((id) => amount(f, id)), [0, 0, 0]);
   assert.equal(f.player.getPacketSender().getVarbit(15288), 20, "live's stage for the creature found out");

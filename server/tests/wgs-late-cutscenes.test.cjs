@@ -181,3 +181,65 @@ test("logging out during the epilogue leaves the stage at 880 and returns the pl
   h.tick(f);
   assert.deepEqual(at(f), [2989, 3343, 0]);
 });
+
+test("dying during the epilogue leaves the stage at 880 past the original completion time", async (t) => {
+  const f = recordCamera(h.actor(t, { stage: 880, at: [2989, 3343, 0], done: ["dragon_slayer_ii"] }));
+  let afterCalls = 0;
+  const event = { player: f.player, text: "And the world will be safe once more.", after: () => afterCalls++ };
+  h.PM.emitCustomEvent("npc-dialogue:line", event);
+  event.after();
+  h.ticks(f, 20);
+  f.player.setHitpoints(0);
+  f.player.appendDeath();
+  for (let i = 0; i < 40 && at(f)[0] >= 1540 && at(f)[0] <= 1585 && at(f)[1] >= 5055 && at(f)[1] <= 5110; i++) h.tick(f);
+  const respawn = at(f);
+  assert.notDeepEqual(respawn, [1571, 5086, 0], "the death took the player out of the epilogue");
+  h.ticks(f, 170);
+  assert.equal(h.stage(f), 880, "the interrupted epilogue never completes the quest");
+  assert.equal(afterCalls, 0, "the line's own continue never runs for the interrupted scene");
+  assert.deepEqual(at(f), respawn, "the delayed completion does not move the player to Falador");
+});
+
+test("leaving the epilogue area leaves the stage at 880 past the original completion time", async (t) => {
+  const f = recordCamera(h.actor(t, { stage: 880, at: [2989, 3343, 0], done: ["dragon_slayer_ii"] }));
+  let afterCalls = 0;
+  const event = { player: f.player, text: "And the world will be safe once more.", after: () => afterCalls++ };
+  h.PM.emitCustomEvent("npc-dialogue:line", event);
+  event.after();
+  h.ticks(f, 20);
+  f.player.moveTo(new h.core.Location(2989, 3343, 0));
+  h.ticks(f, 5);
+  const away = at(f);
+  h.ticks(f, 165);
+  assert.equal(h.stage(f), 880, "the abandoned epilogue never completes the quest");
+  assert.equal(afterCalls, 0, "the line's own continue never runs for the abandoned scene");
+  assert.deepEqual(at(f), away);
+});
+
+test("ordinary logins inside the vision boxes keep their saved location, on any plane", async (t) => {
+  for (const saved of [[4013, 4777, 0], [3302, 3886, 0], [3545, 10392, 0], [4013, 4777, 1], [3302, 3886, 2], [3545, 10392, 1], [1571, 5086, 1]]) {
+    const f = h.actor(t, { stage: 0, at: saved });
+    h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername(), isNewAccount: false });
+    h.tick(f);
+    assert.deepEqual(at(f), saved, `an ordinary login saved at ${saved} stays there`);
+  }
+});
+
+test("a login saved inside an active vision recovers once, then ordinary logins stay put", async (t) => {
+  const f = recordCamera(h.actor(t, { stage: 820, at: [4134, 4380, 0] }));
+  h.PM.emitCustomEvent("wgs:approach-stone", { player: f.player });
+  await h.clickObject(f, 53823, [4139, 4383]);
+  for (let i = 0; i < 600 && at(f).join(",") !== "4013,4777,0"; i++) {
+    if (h.shown(f)) await h.continueLine(f); else h.tick(f);
+  }
+  assert.deepEqual(at(f), [4013, 4777, 0], "the vision carried the player to V");
+  assert.ok(f.player.getAttribute("while-guthix-sleeps:stone-vision"), "the recovery marker is recorded while the vision is active");
+  h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername(), isNewAccount: false });
+  h.tick(f);
+  assert.deepEqual(at(f), [3229, 9527, 2], "the interrupted vision is recovered at the chasm rim");
+  assert.ok(!f.player.getAttribute("while-guthix-sleeps:stone-vision"), "recovery consumes the marker");
+  f.player.setLocation(new h.core.Location(4013, 4777, 0));
+  h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername(), isNewAccount: false });
+  h.tick(f);
+  assert.deepEqual(at(f), [4013, 4777, 0], "a later ordinary login in the same box stays put");
+});

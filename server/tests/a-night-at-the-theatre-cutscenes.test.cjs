@@ -251,6 +251,80 @@ test("a memory keeps the lobby party and its fades survive leaving and re-enteri
     `the panel waits for the fade-in to close (mounted tick ${hudAfterFadeIn[0].tick}, fade-in tick ${fadeIn.tick})`);
 });
 
+/** Talks into the first memory and stops there, the scene playing. */
+async function intoFirstMemory(f) {
+  await talkHead(f, (shown) => {
+    if (shown?.text?.startsWith("Do you have them?")) return "stop";
+  });
+  assert.deepEqual(sourceTile(f), [3170, 4447, 0], "inside the first memory");
+}
+
+test("death in a memory applies the deferred lobby exit at respawn", async (t) => {
+  const f = actor(t, { stage: 10, items: [I.RANIS_HEAD] });
+  const party = Parties.create(f.player);
+  t.after(() => party.dispose());
+  await intoFirstMemory(f);
+  assert.equal(Parties.partyOf(f.player), party, "still in the party while the memory plays");
+  f.player.setHitpoints(0);
+  f.player.appendDeath();
+  for (let i = 0; i < 40; i++) h.tick(f);
+  assert.deepEqual(xyz(f.player.getLocation()), [3222, 3218, 0], "respawned outside Ver Sinhaza");
+  assert.equal(Parties.partyOf(f.player) === null, true, "the deferred exit removed the player from the party");
+  assert.ok(f.messages.some((m) => String(m.text).includes("You have left the lobby, so you have been removed from your party.")),
+    `the normal lobby-leave line was sent: ${JSON.stringify(f.messages)}`);
+  assert.equal(h.stage(f), 14, "the memory's closing step never ran");
+});
+
+test("death in a memory withdraws a lobby application at respawn", async (t) => {
+  const leader = actor(t, { stage: 10 });
+  const party = Parties.create(leader.player);
+  t.after(() => party.dispose());
+  const f = actor(t, { stage: 10, items: [I.RANIS_HEAD] });
+  party.apply(f.player);
+  await intoFirstMemory(f);
+  assert.equal(Parties.applicationOf(f.player), party, "still applied while the memory plays");
+  f.player.setHitpoints(0);
+  f.player.appendDeath();
+  for (let i = 0; i < 40; i++) h.tick(f);
+  assert.deepEqual(xyz(f.player.getLocation()), [3222, 3218, 0], "respawned outside Ver Sinhaza");
+  assert.equal(Parties.applicationOf(f.player) === null, true, "the deferred exit withdrew the application");
+});
+
+test("logout in a memory leaves the party, and logging back in does not restore it", async (t) => {
+  const f = actor(t, { stage: 10, items: [I.RANIS_HEAD] });
+  const party = Parties.create(f.player);
+  t.after(() => party.dispose());
+  await intoFirstMemory(f);
+  assert.equal(Parties.partyOf(f.player), party, "still in the party while the memory plays");
+  f.player.onLogout();
+  h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
+  for (let i = 0; i < 10; i++) h.tick(f);
+  assert.equal(Parties.partyOf(f.player) === null, true, "the logout left the party");
+  assert.ok(!f.messages.some((m) => String(m.text).includes("removed from your party")),
+    "no lobby-leave line is sent to a logged-out player");
+  const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
+  const back = actor(t, { stage: 0, at: AT });
+  PlayerSave.fromPlayer(f.player).applyToPlayer(back.player);
+  h.PM.emitPlayerLogin({ player: back.player, username: back.player.getUsername(), isNewAccount: false });
+  for (let i = 0; i < 10; i++) h.tick(back);
+  assert.deepEqual(xyz(back.player.getLocation()), AT, "back beside the Stranger, where the logout saved them");
+  assert.equal(Parties.partyOf(back.player) === null, true, "the party is not restored on login");
+  assert.equal(h.stage(back), 14, "the memory's closing step never ran");
+});
+
+test("a server move out of a memory returns the player to Ver Sinhaza and keeps the party", async (t) => {
+  const f = actor(t, { stage: 10, items: [I.RANIS_HEAD] });
+  const party = Parties.create(f.player);
+  t.after(() => party.dispose());
+  await intoFirstMemory(f);
+  // The server lifts the player out of the copy entirely (an admin move, not a walk).
+  f.player.moveTo(new core.Location(3222, 3218, 0));
+  for (let i = 0; i < 20; i++) h.tick(f);
+  assert.deepEqual(xyz(f.player.getLocation()), AT, "the ended memory puts them back beside the Stranger");
+  assert.equal(Parties.partyOf(f.player), party, "back in Ver Sinhaza, the party survives");
+  assert.ok(!f.messages.some((m) => String(m.text).includes("removed from your party")), "no lobby-leave removal line");
+});
+
 test("an interrupted fourth memory (stage 48) replays from the bark hand-in", async (t) => {
   const f = actor(t, { stage: 48 });
   let fourth = false, fifth = false;

@@ -1,6 +1,6 @@
 {
   "item": "Quests/Pandemonium",
-  "note": "2026-12-25, branch fix/quest-capture-cutscenes: the Port Sarim port master's ledger-table message (step GXKRAn) is now the captured object box on live (RSProx 3448 ticks 1438-1440): ledger table icon 32915, camera (3033,3192,380) looking at (3028,3194,80), hint arrow on the table at (3028,3194), fov clamp 3 and npc/loc/obj menus hidden, all restored when the box is continued from or walked away from (ticks 1439-1440).",
+  "note": "2026-12-25, branch fix/quest-capture-cutscenes: the Port Sarim port master's ledger-table message (step GXKRAn) is now the captured object box on live (RSProx 3448 ticks 1438-1440): ledger table icon 32915, camera (3033,3192,380) looking at (3028,3194,80), hint arrow on the table at (3028,3194), fov clamp varbit 4606 set to 3 (after shotView's 4) and npc/obj menus hidden via sendHideNpcOps/sendHideObjOps, all restored (varbit 0, npc/obj menus shown, camera reset, arrow cleared) when the box is continued from or walked away from (ticks 1439-1440). Location menus are not hidden: PacketSender has no sendHideLocOps, so the optional call in Pandemonium.Quest.js is a no-op.",
   "implementedIn": [
     "server/tests/pandemonium-recordings.test.cjs"
   ]

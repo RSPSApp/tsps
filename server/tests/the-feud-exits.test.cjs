@@ -360,7 +360,7 @@ const useOnLoc = (f, itemId, id, x, y) => h.dispatch(f, { type: "item_on_object"
   slot: f.player.getInventory().getItems().findIndex((item) => item?.getId() === itemId) });
 const until = (f, done, most = 25) => { for (let i = 0; i < most && !done(); i++) h.tick(f); };
 const ACTS = {
-  "hiding behind the cactus": { ticks: 4, boxes: true, ends: ["a step"], stage: 13, at: [3364, 2966, 0], async start(f) {
+  "hiding behind the cactus": { ticks: 1, boxes: true, ends: ["a step"], stage: 13, at: [3364, 2966, 0], async start(f) {
     wear(f, "HANDS_SLOT", GLOVES);
     wear(f, "HEAD_SLOT", DISGUISE);
     await clickLoc(f, 6277, 3363, 2967);

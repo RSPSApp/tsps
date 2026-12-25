@@ -180,3 +180,14 @@ test("a villager wakes with the words of their kind (R3 t2021; R7 t998; R1 t3128
     h.core.World.getNpcs().remove(villager);
   }
 });
+
+test("behind the cactus: the words as the player gets there, the box a tick on (R1 t31404-31405; R2 t224-225)", async (t) => {
+  const f = actor(t, { stage: 13, at: [3362, 2967, 0] });
+  wear(f, "HANDS_SLOT", GLOVES);
+  wear(f, "HEAD_SLOT", DISGUISE);
+  await f.connection.dispatch([{ type: "object_option", id: 6277, x: 3363, y: 2967, clickType: 1 }]);
+  assert.ok(until(f, () => f.animations.some(({ id }) => id === 1897), 2), "as they get there");
+  assert.equal(h.shown(f), null);
+  h.tick(f);
+  assert.deepEqual([h.shown(f)?.text, h.stage(f)], ["The coast is clear, nobody's home.", 14]);
+});

@@ -11,7 +11,6 @@ const { statement, run } = S;
 
 const CACTUS_TILE = Object.freeze({ x: 3363, y: 2967 });
 const DOOR = Object.freeze({ x: 3370, ys: [2970, 2971] });
-const HIDE_TICKS = 3; // t2665 to t2668
 const COMBINATION = Object.freeze([1, 1, 2, 3, 5, 8]);
 /** A digit pressed sooner after the last accepted one than this is ignored (t2747 and 2749 were, 2748 and 2751 not). */
 const TURN_TICKS = 3;
@@ -64,12 +63,10 @@ module.exports = function createHouse(api, ids, state, script, scenes, stay) {
     }
     player.setPositionToFace(new core.Location(CACTUS_TILE.x, CACTUS_TILE.y, 0));
     const hiding = stay.act(player);
-    scenes.later(player, HIDE_TICKS, () => {
-      if (!hiding()) return;
-      player.forceChat("I better be careful, this cactus is prickly!");
-      player.performAnimation(new core.Animation(SEQ.CACTUS));
-    });
-    scenes.later(player, HIDE_TICKS + 1, () => {
+    // As they get there, and the box on the next tick (rsprox.com 32902c15, t31404).
+    player.forceChat("I better be careful, this cactus is prickly!");
+    player.performAnimation(new core.Animation(SEQ.CACTUS));
+    scenes.later(player, 1, () => {
       if (!hiding()) return;
       state.advance(player, STAGE.BURGLARY, STAGE.STAKED_OUT);
       boxes(player, statement("The coast is clear, nobody's home."));

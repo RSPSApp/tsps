@@ -267,7 +267,6 @@ test("the whole quest, in the recording's order", async (t) => {
   said(f.log, "The coast is clear, nobody's home.");
   assert.equal(f.stage(), 14);
   f.useOn(I.KEYS, 6240, 3370, 2970);
-  f.turn(2);
   assert.equal(f.attr("mayors-door"), 1);
   f.player.getMovementQueue().reset(); // this test's player never walks: a step still waiting would keep the safe shut
   f.operate(6275, 3367, 2966, 0, "Search");
@@ -481,7 +480,6 @@ test("a delay cut short: nothing is given for an act that was left", async (t) =
   hider.wear(core.Equipment.HANDS_SLOT, I.LEATHER_GLOVES);
   hider.wear(core.Equipment.HEAD_SLOT, I.DESERT_DISGUISE);
   hider.operate(6277, 3363, 2967, 0, "Hide-behind");
-  hider.turn(1);
   hider.player.setLocation(new core.Location(3222, 3218, 0));
   hider.turn(6);
   assert.equal(hider.stage(), 13);

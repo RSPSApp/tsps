@@ -36,6 +36,9 @@ const LOC = {
   WAYS_UP: new Set([13878, 13901, 13904, 13932, 13879]), // each room's own way back to the surface
   SIGN: 14001,
 };
+/** What the rooms left behind, cleared as the quest ends (rsprox ef167fcf tick 4241). */
+const ROOM_VARBITS = [VARBIT.FEAR_HOLE, ...[0, 1, 2, 3, 4].map((door) => VARBIT.CONFUSION_DOOR + door), VARBIT.FEAR_KILLS, VARBIT.HOPE_KILLS,
+  ...[0, 1, 2].map((head) => VARBIT.TOLNA_HEAD_DEAD + head)];
 /** A confusing door's multi-loc forms: base 13907 shows 13913 closed and 13914 open, and so on. */
 const FIRST_DOOR = 13907;
 const FIRST_DOOR_FORM = 13913;
@@ -278,6 +281,7 @@ module.exports = function registerSoulsBaneQuest(api) {
     giveReward(player, ItemIdentifiers.COINS, 499);
     player.getSkillManager().addExperiences(Skill.DEFENCE, 500);
     player.getSkillManager().addExperiences(Skill.HITPOINTS, 500);
+    for (const id of ROOM_VARBITS) S.setVarbit(player, id, 0);
     syncSurface(player);
   }
 
@@ -298,8 +302,14 @@ module.exports = function registerSoulsBaneQuest(api) {
       { skillId: Skill.HITPOINTS.getIndex(), amount: 500, label: "Hitpoints" },
     ],
     rewardItemId: ItemIdentifiers.COINS,
+    // The scroll and its jingle, the same in rsprox 00053d5d (tick 3379) and ef167fcf (tick 4241).
     rewardItemLabel: "500 Coins",
     otherRewards: ["Access to Tolna's Rift"],
+    rewardOrder: ["other", "xp", "item"],
+    scrollItemId: ItemIdentifiers.ANGER_SWORD,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
+    completionJingleId: 152,
     buildJournal: (player) => buildJournal(stage(player)),
     onReward: grantReward,
   });

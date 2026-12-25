@@ -18,12 +18,24 @@ Wiki's [quest page](https://oldschool.runescape.wiki/w/A_Soul%27s_Bane) and
 [transcript](https://oldschool.runescape.wiki/w/Transcript:A_Soul%27s_Bane). The code is in
 `server/plugins/quests/soulsbane/`, wired by `quests/SoulsBane.Quest.js`.
 
+## Recordings
+
+Two public recordings play the whole quest, both revision 243 on normal worlds, and agree wherever both show a thing:
+
+- rsprox.com [00053d5d](https://rsprox.com/recordings/00053d5da5cb4fbdbfb6a77609269945/?from=336&to=535) (13 December 2026, world 503), ticks 336-3381;
+- rsprox.com [ef167fcf](https://rsprox.com/recordings/ef167fcf0e574c6e8a2779b2f3f738b0/?from=1652&to=1851) (20 December 2026, world 524), ticks 1652-4243.
+
+Where they differ from the recording of the rebuild (`ASoulsBane.bin`) or the Wiki, the two public ones are followed. Not sent,
+though they show it: `busy` (varbit 12393) in every talk, menu and scene; scripts 5931, 917 and 4871; varp 456 at the completion.
+
 ## Stages
 
-Varbit 2011 (`soulbane_prog`, varp 709): 1 accepted, 2 room of anger, 3 anger done, 4 room of fear, 5 fear done,
-6 room of confusion, 7 confusion done, 8 room of hopelessness, 9 bridge of hope, 10 Tolna, 11 Tolna is human,
-12 back at the surface, 13 complete. A room left unfinished starts again; a finished one leads on. A room's closing
-scene that was not watched to the end plays when its way out is used (varbit 2560).
+Varbit 2011 (`soulbane_prog`, varp 709): 1 accepted, 2 room of anger, 3 anger done, 4 room of fear, 5 fear done, 6 room of
+confusion, 7 confusion done, 8 room of hopelessness, 9 bridge of hope, 10 Tolna, 11 Tolna is human, 12 back at the surface, 13
+complete. The quest starts with the player's "Don't worry. I'll investigate.", three lines after the answer, and the message
+"You've started a new quest: A Soul's Bane" comes with it (00053d5d tick 395, ef167fcf tick 1714). A room left unfinished starts
+again; a finished one leads on. A room's closing scene that was not watched to the end plays when its way out is used (varbit
+2560).
 
 ## Findings
 
@@ -32,8 +44,16 @@ scene that was not watched to the end plays when its way out is used (varbit 256
   the bar counts the damage dealt, to 1,500.
 - **fixed** The cut scenes, memories and their voices, cameras, sounds and jingles were missing or approximate.
 - **fixed** The 39 training beasts stood outside the rift's map. They now stand in the caves the rope leads to.
-- **fixed** A click during a cut scene could leave the player held for good. As the Wiki warns, it now puts them out at the rift,
-  and the scene plays again.
+- **fixed** A click during a cut scene could leave the player held for good. As the Wiki warns, one that closes the scene's box now
+  puts them out at the rift, and the scene plays again. Another box that takes its place ends the scene too, and stays. Ours (no
+  public recording): that a death, a teleport or a move from elsewhere ends any scene on that tick, and that a line or question
+  still on screen after one answers nobody. In a forced move that is from its start; a cut scene's player is put out once it has
+  landed. A talk or question is over as well when another box, a main interface or an input prompt comes over it: that stays, and
+  the next continue is its own.
+- **checked** In a room, a player who clicks away from the last line gets the memory it leads to all the same (00053d5d ticks 869
+  and 1947, ef167fcf tick 2608). The player is held from the last kill on.
+- **fixed** The cut scenes' ticks, cameras, looks and heads, the player's walk to the heads (ef167fcf ticks 3991-3998) and up the path
+  as the last one fades (ticks 4121-4123), and the scroll: the anger sword, zoom 400 at 78,128, jingle 152 (tick 4241).
 - **checked** The rage bar (varbit 2036) counts a killing hit in full, beyond what the monster had left of its 200 hitpoints.
   From the recording:
 
@@ -48,6 +68,9 @@ scene that was not watched to the end plays when its way out is used (varbit 256
   | 845 | unicorn | 1082 to 1126 | 191 | 235 |
   | 894 | unicorn | 1306 to 1340 | 180 | 214 |
 
+  A kill counts, and is replaced, on the tick after its last hit, in every room. A slain bear leaves a unicorn at 3014,5228 and a slain
+  unicorn a bear at 3023,5244 (six bears, seven unicorns). Ours (no public recording): that rats and goblins trade places the same way.
+
   The player left after the first two, which reset the bar. It filled at 1,517 on the seventh monster of the second visit,
   within the Wiki's 7-8 kills.
 - **fixed** Tolna's heads waited to be attacked when the player was over twice their level (46) or had built up
@@ -58,10 +81,20 @@ scene that was not watched to the end plays when its way out is used (varbit 256
 - **checked** The heads' lines in the chamber's cut scene ("Why should I speak to you?" and the rest) have no chathead:
   the recording shows each in a message box (interface 229, ticks 3139-3198), and the Wiki's transcript gives them no
   speaker.
-- **open** Two of the six holes' reaper landing tiles are inferred: the recording's player never found one there.
-- **open** Wiki and recording differ on Tolna's ranged head: the recording's shots are 6 ticks apart, the Wiki says 5.
-  The Wiki's speeds are used for all three heads.
-- **open** The Wiki gives the heads 37 hitpoints in one table and 80 in another; they have the cache's 37.
+- **checked** A round of confusion beasts stands in new places each time: three are drawn at random, and the other two take the
+  corners between the real one and the first illusion (all eleven rounds). None stands on a tile of another, as in all eleven.
+  The box they are drawn from, x 3049-3066 and y 5189-5204, is that of the outermost recorded places.
+- **checked** A hopeless creature shoots first in its first form, whatever the player's level (00053d5d tick 2781, ef167fcf tick 3664).
+  Risen again it lets go of the player, whose own click is spent too, and does nothing until it is hit (00053d5d ticks 2735-2742).
+- **checked** Tolna's heads: the east one shoots every 6 ticks (34 of 34; the Wiki says 5), the south one every 8 (4 of 4,
+  00053d5d ticks 3215-3231 and ef167fcf ticks 4072-4088; the Wiki says 7) and the north one every 20. The south and north ones
+  reach ten tiles and leave a player twelve tiles off alone (ef167fcf ticks 4015-4023); the south one shoots nobody until its
+  first hit has landed, and then after 4 ticks. Their bites, which no public recording shows, keep the Wiki's speeds.
+- **open** The burst of rage: the recordings end three of its six loose shots on one tile, with flight
+  times that fit other tiles. The tiles are followed; the times are the engine's.
+- **open** The landing tile of the second hole's reaper (13892) is inferred: no recorded player found one there.
+- **open** The Wiki gives the heads 37 hitpoints in one table and 80 in another; they have the recordings' 37
+  (varbit 6100, ef167fcf tick 4023).
 - **open** The Wiki's transcript has a stray "What's that?" after the room of fear's memory. The recording does not show it,
   and it is left out.
 - **open** The journal's lines for the room of confusion's task, between two rooms and on completion were not in the

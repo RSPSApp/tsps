@@ -146,7 +146,179 @@ for (const [scene, [from, options, play, expected]] of Object.entries(SCENES)) {
   }));
 }
 
+/** Every line of speech in the two recordings and the head it is spoken with; the player's start with "you: ". */
+const HEADS = {
+  "you: Hi there.": 567,
+  "Hello.": 610,
+  "you: What's this big hole in the ground all about?": 554,
+  "Oh I wish I knew for sure... All I do know is that it opened seemingly by itself a few months ago. It was first discovered by the students over at the digsite, a few of which have gone down there but never returned.": 613,
+  "They told me about it straight away.": 610,
+  "you: So why is it important to you?": 554,
+  "A few reasons, but I think the situation is beyond help now.": 611,
+  "you: What situation? Maybe I can help.": 554,
+  "I suppose it wouldn't hurt to tell you. I'm waiting to see my son Tolna. Don't suppose you've seen him?": 611,
+  "you: Your son, Tolna? I don't know, what does he look like?": 554,
+  "I don't really know.": 610,
+  "you: You don't know what your own son looks like?": 554,
+  "No. You see, I haven't seen him for... for... 25 years now. He just ran away one day and never returned. I'm hoping he's down this rift as I know he headed in this direction. My husband went to look, but he hasn't": 613,
+  "returned for days.": 610,
+  "you: Would you like me to go down to look for your husband and son?": 555,
+  "You would do that? Oh thank you so much!": 571,
+  "you: Don't worry. I'll investigate.": 588,
+  "Thank you. You can use a rope to get into the rift, just attach it at the edge.": 611,
+  "you: No problem.": 588,
+  "Be careful.": 610,
+  "you: Wow! How did I do that? There's something truly mental about this place!": 572,
+  "Where are you going?": 588,
+  "I can't live with your rules any more, Mother.": 588,
+  "I'm tired of working hard for very little money. There's great wealth that's mine for the taking!": 589,
+  "But why? We're surviving perfectly fine on what we're earning.": 555,
+  "I'm tired of your pathetic outlook. Good bye.": 588,
+  "Tolna?": 610,
+  "TOLNA !!!": 571,
+  "you: Hmmm, no light sources. So why can I still see down here? This can't be just a simple dungeon.": 589,
+  "you: Phew, I don't feel so scared now. This feels like the figment of someone's imagination!": 589,
+  "you: Aha! The exit is now clear! This Tolna's mind really is a mess.": 589,
+  "Leave me... But I don't want to... How can you say that...": 597,
+  "I've done nothing wrong... Arrrghhh...": 571,
+  "you: A bridge of hope! Tolna should feel that help is at hand by now!": 589,
+  "Son! Is that you?": 571,
+  "Please speak to me! Tolna?": 571,
+  "What do you mean?": 571,
+  "You'll always be my son!": 571,
+  "There must be a way.": 588,
+  "Don't give up so easily!": 588,
+  "Sorry but your mother and I...": 588,
+  "...tried so hard to find you!": 588,
+  "you: Your father isn't lying.": 588,
+  "you: Tolna?": 554,
+  "Sorry? What happened?": 588,
+  "you: You've been trapped down here for years. I've come to rescue you on behalf of your parents.": 555,
+  "Oh yeah. I was looking for the legacy of a civilisation that used to live down here.": 589,
+  "Son!": 588,
+  "Father? Oh, I'm so sorry, can you ever forgive me?": 588,
+  "Don't worry, I'm just glad you're back to yourself. Are you OK?": 589,
+  "I'm fine, my memories are slowly returning. How's mother?": 589,
+  "She misses you dearly!": 588,
+  "Where is she?": 588,
+  "you: She's up at the surface waiting for you.": 588,
+  "Thank you traveller, I'm glad my wife and I never gave up hope. We should return to her and tell her the good news.": 590,
+  "Thank you so much. I truly owe you for your help.": 588,
+  "you: I'm just glad I could help.": 588,
+  "you: Hello Tolna.": 588,
+  "Hi. Thanks again for saving me, I'm so glad to be out of that horrible place. I was foolish to ignore my parents' warnings when I ran away that day. Luckily I've been able to patch things up with them so they've": 591,
+  "returned home with peace of mind.": 588,
+  "you: What exactly happened to you down there?": 588,
+  "I managed to find the remnants of the ancient civilisation that the stories talked about. It seems people used to worship a god there years ago in numbers far greater than a simple cult following. Sadly there is little": 591,
+  "remaining so I have nothing else to tell. As soon as I entered this area the ground swallowed me whole. I felt there was something watching, waiting. It's like there is some evil power under the ground that wanted me to": 591,
+  "suffer. As if it got some sort of empowerment from it. At least whatever it is, it doesn't want to reveal itself to the world yet...": 590,
+  "you: At least we have a warning. Did you manage to retrieve anything?": 589,
+  "Not really, just a few coins, which you're welcome to have.": 589,
+  "you: Thanks. So what are you going to do now?": 588,
+  "I've decided to keep open the rift. There is a part of it that is perfectly laid out for combat training and remnants of my subconscious remain in there. I want to show people the problems I have faced, so that they": 591,
+  "may learn from them. You're welcome to go down there and practice fighting any time.": 589,
+  "you: Thanks.": 588,
+};
+
+/** Plays a talk to its end. */
+async function talk(f, npc, pick) {
+  await h.talk(f, npc);
+  assert.ok(h.shown(f), `${npc.getId()} answers`);
+  for (let i = 0; i < 200 && h.shown(f); i++) {
+    if (h.shown(f).who === "menu") await h.choose(f, pick);
+    else await watchTick(f);
+  }
+}
+
+/** Fills the rage bar by hits with the right weapon, as the engine reports them. */
+function enrage(f) {
+  const unicorn = standing(f, 1061)[0];
+  f.player.getEquipment().setItem(h.core.Equipment.WEAPON_SLOT, new h.core.Item(7806, 1));
+  for (let i = 0; i < 60 && varbit(f, 2036) < 1500; i++) {
+    let damage = 9;
+    const splat = { getDamage: () => damage, setDamage: (value) => { damage = value; } };
+    h.PM.emitCustomEvent("combat:hit-queued", { player: f.player, target: unicorn, hit: { getHits: () => [splat], updateTotalDamage() {}, getTotalDamage: () => damage } });
+  }
+}
+
 const slay = (npc) => npc.setHitpoints(0);
+
+test("the whole quest: every line has its recorded head, and no other line is spoken", () => each(async (scope) => {
+  const f = visitor(scope, 0, { rope: false, items: [954] });
+  const launa = h.spawn(f, LAUNA, [3309, 3453, 0]);
+  await talk(f, launa, "Yes.");
+  assert.equal(h.stage(f), 1);
+  // rsprox 00053d5d tick 395 and ef167fcf tick 1714: with the line, and with varbit 2011.
+  const promise = f.trace.find(([, words]) => words === '"you: Don\'t worry. I\'ll investigate."')[0];
+  assert.deepEqual(f.messages.filter(({ text }) => text.includes("started a new quest")).map(({ tick: when, text }) => [when, text]),
+    [[promise, `You've started a new quest: ${h.QuestRuntime.questLink(f.player, "A Soul's Bane")}`]]);
+  const rope = f.player.getInventory().getItems().findIndex((item) => item?.getId() === 954);
+  await f.connection.dispatch([{ type: "item_on_object", objectId: 13968, x: 3310, y: 3452, itemId: 954, slot: rope, widgetId: 149 << 16 }]);
+  tick(f, 4);
+  await climbDown(f);
+  await watch(f, () => h.stage(f) === 2 && free(f));
+  enrage(f);
+  await watch(f, () => h.stage(f) === 3 && seen(f) && free(f));
+  await click(f, LOC.TUNNEL);
+  await watch(f, () => h.stage(f) === 4 && free(f));
+  for (let kill = 0; kill < 5; kill++) {
+    await click(f, LOC.HOLE + varbit(f, VARBIT.FEAR_HOLE));
+    await watch(f, () => standing(f, 1066).length === 1 && !f.player.getMovementQueue().isMovementBlocked());
+    slay(standing(f, 1066)[0]);
+    tick(f, 2);
+  }
+  await watch(f, () => h.stage(f) === 5 && seen(f) && free(f));
+  await click(f, LOC.LIT_HOLE);
+  await watch(f, () => h.stage(f) === 6 && free(f));
+  for (let kill = 0; kill < 5; kill++) {
+    slay(standing(f, 1067)[0]);
+    tick(f, 2);
+  }
+  await watch(f, () => h.stage(f) === 7 && seen(f) && free(f));
+  await click(f, LOC.LAST_DOOR);
+  await watch(f, () => h.stage(f) === 8 && free(f));
+  await watch(f, () => standing(f, 1072).length === 5);
+  for (let form = 0; form < 3; form++) {
+    for (const npc of standing(f, 1072 + form)) slay(npc);
+    tick(f, 2);
+  }
+  await watch(f, () => h.stage(f) === 9 && free(f));
+  await click(f, LOC.BRIDGE_EXIT);
+  await watch(f, () => h.stage(f) === 10 && free(f));
+  for (const id of [1076, 1077, 1075]) {
+    slay(standing(f, id)[0]);
+    tick(f, 2);
+  }
+  await watch(f, () => standing(f, 1057).length === 1);
+  tick(f, 14);
+  await talk(f, standing(f, 1057)[0]);
+  assert.equal(h.stage(f), 12);
+  assert.deepEqual(at(f), RIFT);
+  tick(f, 2);
+  await talk(f, h.spawn(f, TOLNA, [3309, 3453, 0]));
+  tick(f, 2);
+  assert.equal(h.stage(f), 13);
+  const spoken = {};
+  f.trace.forEach(([, words], index) => {
+    if (!words.startsWith("head ")) return;
+    const text = f.trace.slice(index).find(([, next]) => next.startsWith('"'))[1].slice(1, -1);
+    spoken[text] = Number(words.slice(5));
+  });
+  assert.deepEqual(spoken, HEADS);
+
+  // The scroll: rsprox 00053d5d tick 3379 and ef167fcf tick 4241.
+  const scroll = (child) => (153 << 16) | child;
+  const drawn = (name, uid) => f.calls.findLast((call) => call.name === name && call.args.includes(uid))?.args;
+  assert.deepEqual(drawn("sendItemOnInterfaces", scroll(5)), [scroll(5), 7806, 400]);
+  assert.deepEqual(drawn("sendInterfacePosition", scroll(5)), [scroll(5), 78, 128]);
+  assert.equal(drawn("sendString", scroll(4))[0], "You have completed A Soul's Bane!");
+  assert.deepEqual([9, 10, 11, 12, 13, 14, 15].map((child) => drawn("sendString", scroll(child))[0]),
+    ["1 Quest Point", "Access to Tolna's Rift", "500 Defence XP", "500 Hitpoints XP", "500 Coins", "", ""]);
+  assert.equal(f.trace.findLast(([, words]) => words.startsWith("jingle"))[1], "jingle 152");
+  assert.equal(f.player.getInventory().getAmount(995), 500);
+  for (const id of [2012, 2014, 2015, 2016, 2017, 2018, 2019, 2021, 2022, 2023, 2024]) assert.equal(varbit(f, id), 0, `varbit ${id} is cleared`);
+  assert.equal(varbit(f, 2034), 1);
+}));
 
 test("the player is walked to the heads a tile a tick, running or not, and the two side heads follow", () => each(async (scope) => {
   const f = visitor(scope, 9);
@@ -232,6 +404,32 @@ test("another overlay that has come in the place of the dark or of the reaper's 
     assertFree(f, what);
   });
 });
+
+test("the burst of rage sends its six loose shots where the recordings do", () => each(async (scope) => {
+  const f = visitor(scope, 2);
+  await climbDown(f);
+  await watch(f, () => free(f));
+  const beasts = standing(f, 1060, 1061, 1062, 1065).length;
+  enrage(f);
+  await watch(f, () => f.calls.some(({ name, args }) => name === "sendProjectile" && args[4] === 631));
+  const shots = f.calls.filter(({ name, args }) => name === "sendProjectile" && args[4] === 631);
+  assert.equal(shots.length, 6 + beasts);
+  // rsprox 00053d5d tick 858 and ef167fcf tick 2226. How long each flies is ours, and not checked.
+  assert.deepEqual(shots.slice(0, 6).map(({ args }) => f.tileOf(args[1])), ["3015,5230", "3024,5230", "3024,5221", "3015,5221", "3015,5221", "3015,5221"]);
+}));
+
+test("the player says the recorded words as each of the first four hopeless creatures stays down", () => each(async (scope) => {
+  const f = visitor(scope, 8);
+  await climbDown(f);
+  await watch(f, () => free(f));
+  const creatures = standing(f, 1072);
+  for (const creature of creatures.slice(0, 4)) for (let form = 0; form < 3; form++) {
+    slay(creature);
+    tick(f, 2);
+  }
+  assert.deepEqual(f.overhead.map(({ text }) => text), // rsprox 00053d5d ticks 2722-3052 and ef167fcf ticks 3557-3892
+    ["Is there any end to killing these monsters?", "This is hard work!", "I've almost killed them all now.", "Maybe if I kill one more?"]);
+}));
 
 test("the lit hole goes dark behind the player, and every kill draws the next hole", () => each(async (scope) => {
   const f = visitor(scope, 5);

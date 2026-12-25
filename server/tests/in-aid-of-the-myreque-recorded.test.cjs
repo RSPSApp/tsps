@@ -114,20 +114,27 @@ test("route 1: through Canifis, on its own ground, with two level 75 juvinates (
   assert.deepEqual([h.stage(f), varbit(f, VARBIT.HIDEOUT_NPCS)], [315, 1], "delivered as it closes (t7350)");
 });
 
-test("mackerel: Aurel's request names them as live does and notes the choice (2bfb1300 t5498)", async (t) => {
+test("mackerel: Aurel's request names them as live does and notes the choice; leaving before the crate draws it again (2bfb1300 t5498, Wiki)", async (t) => {
   const asked = new Set();
-  for (let i = 0; i < 60 && asked.size < 2; i++) {
+  for (let i = 0; i < 40 && asked.size < 2; i++) {
     const f = actor(t, { stage: 160, at: [3516, 3241, 0] });
-    await talk(f, 4445);
-    await toMenu(f);
-    await h.choose(f, "What should I do now?");
-    for (let n = 0; n < 5 && !/^I need 3/.test(h.shown(f)?.text ?? ""); n++) await h.continueLine(f);
-    const { text } = h.shown(f), mackerel = text === "I need 3 tinderboxes, 10 mackerel and 10 bronze axes.";
-    assert.ok(mackerel || text === "I need 3 tinderboxes, 10 snails of any type and 10 bronze axes.", text);
-    assert.equal(varbit(f, VARBIT.MACKEREL_ASKED), mackerel ? 1 : 0);
-    asked.add(text);
+    for (let again = 0; again < 3; again++) {
+      await talk(f, 4445);
+      await toMenu(f);
+      await h.choose(f, "What should I do now?");
+      for (let n = 0; n < 5 && !/^I need 3/.test(h.shown(f)?.text ?? ""); n++) await h.continueLine(f);
+      const { text } = h.shown(f), mackerel = text === "I need 3 tinderboxes, 10 mackerel and 10 bronze axes.";
+      assert.ok(mackerel || text === "I need 3 tinderboxes, 10 snails of any type and 10 bronze axes.", text);
+      assert.equal(varbit(f, VARBIT.MACKEREL_ASKED), mackerel ? 1 : 0);
+      asked.add(`${i}:${text}`);
+      await send(f, { type: "interface_close" });
+      h.ticks(f, 2);
+      assert.equal(h.stage(f), 160);
+    }
+    if ([...asked].filter((entry) => entry.startsWith(`${i}:`)).length === 2) return;
+    asked.clear();
   }
-  assert.equal(asked.size, 2, "both foods are asked for");
+  assert.fail("one player is never asked for the other food");
 });
 
 test("menus: the town's goodbyes, the greetings about the chest and the answers that go back (t2759-5039)", async (t) => {

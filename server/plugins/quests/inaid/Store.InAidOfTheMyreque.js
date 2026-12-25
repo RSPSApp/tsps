@@ -474,6 +474,7 @@ module.exports = function attachStore(context) {
     if (text === TEXT.agreed && npcId === AUREL && inRange(player, STAGE.CELLAR_CLEARED, STAGE.STORE_AGREED)) {
       request.before = () => state.advance(player, STAGE.STORE_AGREED);
     } else if (text === TEXT.stockLine && inRange(player, STAGE.WALL_FIXED, STAGE.STORE_STOCKED)) {
+      pendingFood.delete(player); // Wiki: leaving the talk between this line and the crate draws the food again
       const mackerel = foodChoice(player) === FOOD_MACKEREL;
       const asked = mackerel ? CRATE_MACKEREL.asked : CRATE_SNAILS.asked;
       request.before = () => state.set(player, VARBIT.MACKEREL_ASKED, mackerel ? 1 : 0); // with the line (2bfb1300 t5498)

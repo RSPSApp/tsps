@@ -1,0 +1,5 @@
+{
+  "item": "Quests/Spirits of the Elid",
+  "note": "2026-12-24, branch fix/spirits-of-the-elid-rsprox-parity: the rope is used on the root from where the player stands, and the scene walks them to the lasso as recorded, also with run off, without run energy, of which it takes none, and from 3374,3125, where it is thrown from 3371,3126 (rsprox.com 3bcd4d93, 090b2699, 3b14d17c and 79a10e32, revision 243). A use from any of those tiles ended in \"I can't reach that!\". Our own choice: from further off the player first walks to 3374,3126. Verified by server/tests/spirits-elid-root-lasso-step.test.cjs. Task statuses unchanged.",
+  "implementedIn": ["server/tests/spirits-elid-root-lasso-step.test.cjs", "server/tests/spirits-elid-rope-descent.test.cjs"]
+}

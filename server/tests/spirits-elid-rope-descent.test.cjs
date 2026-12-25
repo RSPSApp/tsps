@@ -108,10 +108,16 @@ test('a click from the bank pocket two tiles off is answered the same way', () =
   assert.deepEqual(event.destination, { x: 3372, y: 3130, z: 0 });
 });
 
-test('control: adjacent and distant clicks keep the ordinary walk (no destination override)', () => {
+test('the tiles the recordings use it from answer there too; from further off the player first walks to one of them', () => {
+  const h = setup();
+  for (const y of [3125, 3126, 3127, 3128]) assert.deepEqual(h.route(new Location(3374, y, 0)).destination, { x: 3374, y, z: 0 });
+  // It walked to the bank's pocket, 3372,3130, and ended there with "I can't reach that!".
+  assert.deepEqual(h.route(new Location(3371, 3120, 0)).destination, { x: 3374, y: 3126, z: 0 });
+});
+
+test('control: an adjacent click keeps the ordinary walk (no destination override)', () => {
   const h = setup();
   assert.equal(h.route(new Location(3370, 3131, 0)).destination, null, 'adjacent: walk as before');
-  assert.equal(h.route(new Location(3371, 3120, 0)).destination, null, 'twelve tiles off: walk as before');
 });
 
 test('behaviour: using the rope on the root descends from the bank and keeps the rope', () => {

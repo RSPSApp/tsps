@@ -34,6 +34,16 @@ spirits), [3199](https://rsprox.net/download/3199) (the crevice, with and withou
 
 Newest first.
 
+- **fixed (live capture, 2026-12-24)** The player's own way to the rope down the root. The use is answered where the player stands, and from the
+  next tick on the scene walks them to 3371,3129, a tile a tick and then at a run, whether their run is on or off; it takes no run energy (none of the four recordings drains any) and works without any. The lasso comes four ticks
+  after a use from 3374,3128 (3bcd4d93 ticks 980-984, 79a10e32 3487-3491) or 3374,3126 (090b2699 3067-3071), and five after one
+  from 3374,3125, which ends short: the rope is thrown, and the climb starts, at 3371,3126 (3b14d17c 8064-8073). A use from any of
+  these tiles used to walk to 3372,3130 and end with "I can't reach that!", and one with run off from 3372,3130 never got to the lasso.
+  - **Inferred:** a tick more for each tile beyond the first, for the tiles between the recorded ones.
+  - **Ours (no public recording):** from further off the player first walks to 3374,3126. A click made with the use still acts and may end the
+    descent; later ones do nothing.
+
+  Covered by `tests/spirits-elid-root-lasso-step.test.cjs` and `tests/spirits-elid-rope-descent.test.cjs`.
 - **fixed (2026-12-24)** Another chat opened while a channel is worked, its arrow flies or its player is held, or on the rope down the
   root, ends that step and is left alone; the step used to go on behind it. None of these steps has a box of its own, so none begins
   behind a chat opened on the way to it either. A channel whose water already runs stays clear, and rocks given up stop the pick's
@@ -55,7 +65,7 @@ Newest first.
 - **fixed (2026-12-24)** The rope down the root and what interrupts it. **Ours (no public recording):** all of this.
   - A player who dies on it is let go: the hold, the climb, the fade and the camera end with the killing blow. The scene is as
     short as a death, so the player used to be moved into the cave, or on to stage 25, while dying.
-  - From the lasso on the run orb, emotes, worn items, prayers, spells, drops and Escape do nothing.
+  - From two ticks after the use on the run orb, emotes, worn items, prayers, spells, drops and Escape do nothing.
   - A click made as the rope is used acts on the tick between, as before: a step away ends the descent, and now so does the rope
     dropped or a teleport cast, with no camera, no cave and no stage. Both used to go on.
 
@@ -175,8 +185,6 @@ Newest first.
 
   Covered by `tests/spirits-elid-capture.test.cjs` and `tests/spirits-elid-lake-door.test.cjs`.
 
-- **open** The rope on the root: 3b14d17c (ticks 8064-8073) throws the lasso from 3371,3126, having come from 3374,3125; the other
-  recordings, and this server, always from 3371,3129.
 - **open** Magic at the target (Wiki: "Attack it with Ranged or Magic"), and the Wiki's rule that no cannon is set up past the
   ancestral doors.
 

@@ -1180,9 +1180,11 @@ const chatGroup = (f) => f.player.getPacketSender().getChatboxGroupId();
 const continueLevel = (f) => f.connection.dispatch([{ type: "dialogue_continue", widgetId: (LEVEL_UP << 16) | 3, childIndex: -1 }]);
 
 test("no step begins behind a chat opened on the way to it, of any kind, and none by another box in its place", async (t) => {
+  const useRoot = (f) => f.connection.dispatch([{ type: "inventory_use_on", slot: 0, itemId: ROPE, target: { kind: "loc", id: 6382, x: 3369, y: 3132 } }]);
   const walks = [
     ["spikes", { stage: 27, at: [3365, 9542, 0], attributes: { [BITS]: GOLEMS_BEATEN } }, (f) => { level(f, "THIEVING", 37); return click(f, 10399, [3365, 9538]); }],
     ["rocks", { stage: 27, at: [3374, 9547, 0], items: [BRONZE_PICKAXE], attributes: { [BITS]: GOLEMS_BEATEN } }, (f) => { level(f, "MINING", 37); return click(f, 10396, [3378, 9547]); }],
+    ["rope", { stage: 20, at: [3380, 3123, 0], items: [ROPE] }, useRoot],
   ];
   for (const [name, options, start] of walks) {
     for (const [kind, open] of Object.entries(OTHER_CHATS)) {
@@ -1196,7 +1198,7 @@ test("no step begins behind a chat opened on the way to it, of any kind, and non
           h.tick(f);
           assert.ok(shown(), `${label}, tick ${i}`);
         }
-        assert.deepEqual([h.stage(f), f.player.getAttribute(BITS) || 0], [options.stage, options.attributes[BITS]], label);
+        assert.deepEqual([h.stage(f), f.player.getAttribute(BITS) || 0, tileOf(f)[1] > 9000], [options.stage, options.attributes?.[BITS] ?? 0, name !== "rope"], label);
         assert.deepEqual(free(f), [0, false, null], label);
         assert.deepEqual(said(f).filter((text) => !/Another chat|music/.test(text)), [], label);
       }

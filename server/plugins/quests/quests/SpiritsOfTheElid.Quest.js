@@ -162,17 +162,22 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
    * river "until you come to a waterfall ... use your rope on the root above the waterfall"),
    * and the Shortest Path plugin's "Use Rope -> Root" transport starts at 3371,3129, three
    * tiles from the root. Walk-to-object can only reach the bank's dead-end pocket, so a click
-   * from there is answered on the player's own tile; further off the ordinary walk runs first.
+   * from there is answered on the player's own tile, and so is one from the tiles the recordings use it from (3374,3125 to
+   * 3374,3128). From further off the player first walks to 3374,3126, as they click there (ours).
    */
   const ROOT_ROPE_USE_RANGE = 3;
+  const ROOT_USE_COLUMN = { x: 3374, fromY: 3125, toY: 3128 };
+  const ROOT_APPROACH_TILE = { x: 3374, y: 3126, z: 0 };
   /**
-   * Live steps the player onto 3371,3129 the tick after the rope is used and lassoes the root the
-   * tick after that (227/01788 ticks 5027-5029 from 3372,3129; 231/03019 ticks 53-55 from 3372,3130).
-   * Already there, the lasso still comes two ticks on (231/03019 ticks 571-573).
+   * From the tick after the use the scene takes the player to 3371,3129: a step a tick, running from the tick before the lasso,
+   * which comes a tick later for each tile beyond the first between them and that one. From 3374,3128 the lasso is four ticks after the use (3bcd4d93 t980-984, 79a10e32
+   * t3487-3491), from 3374,3126 too, with two steps still to run (090b2699 t3067-3071), from 3372,3129 and 3372,3130 two (227/01788
+   * ticks 5027-5029, 231/03019 ticks 53-55), and on the tile itself two as well (231/03019 ticks 571-573).
    */
   const ROOT_LASSO_TILE = new Location(3371, 3129, 0);
-  const ROOT_STEP_DELAY_TICKS = 1;
-  const ROOT_LASSO_DELAY_TICKS = 2;
+  /** From 3374,3125 the way ends short, at 3371,3126, and the rope is thrown there, five ticks on (3b14d17c t8064-8073). */
+  const ROOT_SOUTH_TILE = new Location(3374, 3125, 0);
+  const ROOT_SOUTH_LASSO_TILE = new Location(3371, 3126, 0);
   /**
    * The lasso (with synth 1258, both 30 cycles in) and, four ticks on, the climb down the rope; the fade
    * starts three ticks after the climb and the move into the cave comes four after that
@@ -911,30 +916,11 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
       // the movement queue on arrival, so a step already under way is put back.
       const pending = ropeDescents.get(player);
       if (pending) {
-        if (pending.stepping && !pending.tile && !player.getLocation().equals(ROOT_LASSO_TILE)) Scenes.walk(player, ROOT_LASSO_TILE);
+        if (pending.walking && !pending.tile) walkToLasso(player, pending, pending.running);
         return;
       }
       if (inChat(player)) return; // opened on the way here
-      const descent = { from: player.getLocation().clone() };
-      ropeDescents.set(player, descent);
-      player.getMovementQueue().reset();
-      // Until the lasso the player can still drop the rope or cast a teleport: no descent then (no public recording).
-      const mayDescend = (tile) => player.getLocation().equals(tile) && held(player, ROPE_ITEM_ID) && !died(player) && !player.isTeleportingReturn?.()
-        && !inChat(player);
-      Scenes.later(player, ROOT_STEP_DELAY_TICKS, () => {
-        if (ropeDescents.get(player) !== descent) return;
-        // Moved off (a teleport, a walk) before the step: no descent.
-        if (!mayDescend(descent.from)) return endRopeDescent(player, descent);
-        setBusy(player, descent, true);
-        if (descent.from.equals(ROOT_LASSO_TILE)) return;
-        descent.stepping = true;
-        Scenes.walk(player, ROOT_LASSO_TILE);
-      });
-      Scenes.later(player, ROOT_LASSO_DELAY_TICKS, () => {
-        if (ropeDescents.get(player) !== descent) return;
-        if (!mayDescend(ROOT_LASSO_TILE)) return endRopeDescent(player, descent);
-        playRopeDescent(player, descent);
-      });
+      approachRoot(player);
       player.sendMessage("You tie the rope to the root and climb down into the cave.");
       return;
     }
@@ -957,6 +943,56 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
    */
   const ropeDescents = new WeakMap();
 
+  /** A walk, or a run that costs no energy and needs none (none of the four recordings drains any), whatever the player's own run setting. */
+  function walkToLasso(player, descent, running) {
+    descent.walking = true;
+    descent.running = running;
+    if (player.getLocation().equals(descent.lassoTile)) return;
+    player.getMovementQueue().requestWalk(descent.lassoTile.clone(), running);
+    player.getMovementQueue().setScriptedRun(running);
+  }
+
+  /** The scripted run outlives the walk until it is taken back. */
+  const endScriptedRun = (player) => player.getMovementQueue().setScriptedRun?.(false);
+
+  const tilesBetween = (a, b) => Math.max(Math.abs(a.getX() - b.getX()), Math.abs(a.getY() - b.getY()));
+
+  /** From the use to the lasso: the scene's own walk (ROOT_LASSO_TILE). */
+  function approachRoot(player) {
+    const from = player.getLocation().clone(), serial = player.getTeleportSerial?.();
+    const lassoTile = from.equals(ROOT_SOUTH_TILE) ? ROOT_SOUTH_LASSO_TILE : ROOT_LASSO_TILE;
+    const lassoAt = Math.max(tilesBetween(from, ROOT_LASSO_TILE), 1) + 1;
+    const descent = { lassoTile };
+    ropeDescents.set(player, descent);
+    player.getMovementQueue().reset();
+    // A click made as the rope is used still acts, on the first tick: walking off, dropping the rope or casting a teleport ends it
+    // (no public recording).
+    const goesOn = () => !descent.left && player.getTeleportSerial?.() === serial && held(player, ROPE_ITEM_ID) && !died(player)
+      && !player.isTeleportingReturn?.() && !inChat(player);
+    // Two steps at most are left at the lasso, and run on that tick (090b2699 t3071).
+    const arrives = () => player.getLocation().equals(lassoTile) || (tilesBetween(player.getLocation(), lassoTile) <= 2
+      && player.getMovementQueue().getDestination?.()?.equals(lassoTile) === true);
+    const step = (tick) => {
+      if (ropeDescents.get(player) !== descent) return;
+      if (!goesOn() || (tick === 1 && !player.getLocation().equals(from)) || (tick === lassoAt && !arrives())) return endRopeDescent(player, descent);
+      if (tick === lassoAt) return playRopeDescent(player, descent);
+      if (tick === 1) setBusy(player, descent, true);
+      else descent.held = true;
+      const running = tick === lassoAt - 1;
+      if (tick === 1 || running) walkToLasso(player, descent, running);
+      Scenes.later(player, 1, () => step(tick + 1));
+    };
+    Scenes.later(player, 1, () => step(1));
+  }
+
+  /** A click elsewhere on the first tick leaves the root; one with the rope on it again, or in the bag, does not by itself. */
+  function handleRootInput({ player, packet }) {
+    const descent = ropeDescents.get(player);
+    if (!descent || descent.held || descent.tile) return;
+    const target = packet?.type === "inventory_use_on" ? packet.target?.id : packet?.type === "item_on_object" ? packet.objectId : null;
+    if (packet?.type !== "inventory_action" && target !== ROOT_OBJECT_ID) descent.left = true;
+  }
+
   function setBusy(player, descent, busy) {
     if (Boolean(descent.busy) === busy) return;
     descent.busy = busy;
@@ -973,11 +1009,13 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
   function endRopeDescent(player, descent) {
     if (ropeDescents.get(player) !== descent) return;
     ropeDescents.delete(player);
+    endScriptedRun(player);
+    if (descent.walking && !descent.still && !descent.left) player.getMovementQueue().reset(); // the scene's own walk ends with it
     setBusy(player, descent, false);
     clearClimb(player, descent);
     // Only the descent's own hold: a teleport under way keeps the player still itself.
     const queue = player.getMovementQueue();
-    if (descent.tile && queue.getBlockMovementGeneration?.() === descent.generation) queue.setBlockMovement(false);
+    if (descent.still && queue.getBlockMovementGeneration?.() === descent.generation) queue.setBlockMovement(false);
   }
 
   /**
@@ -1012,15 +1050,21 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     if (player.getLocation().equals(ROPE_CLIMB_TILE)) player.moveTo(ROOT_LASSO_TILE.clone());
   }
 
+  function holdStill(player, descent) {
+    const queue = player.getMovementQueue();
+    endScriptedRun(player);
+    queue.reset().setBlockMovement(true);
+    descent.still = true;
+    descent.generation = queue.getBlockMovementGeneration?.();
+  }
+
   /** Capture 1788: lasso, descent camera, climb, fade, teleport to (3349,9536), reset and theme. */
   function playRopeDescent(player, descent) {
-    const queue = player.getMovementQueue();
-    queue.reset().setBlockMovement(true);
-    descent.generation = queue.getBlockMovementGeneration?.();
+    if (player.getLocation().equals(descent.lassoTile)) holdStill(player, descent); // else the last steps come first
     player.performAnimation(new Animation(api.core.CacheDefinitions.getSeqId(ROPE_LASSO_SEQ), ROPE_LASSO_DELAY_CYCLES));
     Scenes.camera(player, [3368, 3134, 1175], [3372, 3130, 25], { rate: 1, rate2: 200 });
     player.getPacketSender().sendSound(ROPE_LASSO_SYNTH, 1, ROPE_LASSO_DELAY_CYCLES);
-    descent.tile = ROOT_LASSO_TILE;
+    descent.tile = descent.lassoTile;
     // Still there: a teleport during the descent leaves the player where they went, nothing half-open.
     const stillAtRoot = () => {
       if (ropeDescents.get(player) !== descent) return false;
@@ -1038,6 +1082,7 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     const step = () => {
       ticks++;
       if (!stillAtRoot()) return;
+      if (!descent.still) holdStill(player, descent);
       if (ticks === climbAt) climb(player, descent);
       else if (ticks === fadeAt) {
         // Live advances the quest here, the key already grabbed, just before the fade (227/01788 tick 5036: elidquest
@@ -1065,7 +1110,7 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
   function climb(player, descent) {
     const { dy, startCycles, endCycles, direction } = ROPE_CLIMB_EXACTMOVE;
     const climbSeq = api.core.CacheDefinitions.getSeqId(ROPE_CLIMB_SEQ);
-    descent.climb = new api.core.ForceMovement(ROOT_LASSO_TILE.clone(), new Location(0, dy, 0), startCycles, endCycles,
+    descent.climb = new api.core.ForceMovement(descent.lassoTile.clone(), new Location(0, dy, 0), startCycles, endCycles,
       direction, climbSeq);
     descent.tile = ROPE_CLIMB_TILE;
     player.moveTo(ROPE_CLIMB_TILE.clone());
@@ -1082,6 +1127,7 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     if (!player) return;
     const descent = ropeDescents.get(player);
     if (descent) {
+      endScriptedRun(player);
       setBusy(player, descent, false);
       clearClimb(player, descent);
     }
@@ -1167,7 +1213,10 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     const { player, objectId, sourceLocation, object, definition } = event;
     if (objectId !== ROOT_OBJECT_ID || !sourceLocation || !object || !definition) return;
     const distance = distanceToFootprint(sourceLocation, object, definition);
-    if (distance >= 2 && distance <= ROOT_ROPE_USE_RANGE) event.destination = { ...sourceLocation };
+    const { x, y } = sourceLocation;
+    const inColumn = x === ROOT_USE_COLUMN.x && y >= ROOT_USE_COLUMN.fromY && y <= ROOT_USE_COLUMN.toY;
+    if (inColumn || (distance >= 2 && distance <= ROOT_ROPE_USE_RANGE)) event.destination = { ...sourceLocation };
+    else if (distance > ROOT_ROPE_USE_RANGE) event.destination = { ...ROOT_APPROACH_TILE };
   }
 
   /** Who may walk through each door; Doors.plugin.js then opens it, walks them across and shuts it (rsprox 3bcd4d93). */
@@ -1852,6 +1901,8 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
   api.onCustomEvent("player:world-input", handleChannelInput);
   api.onCustomEvent("player:input", continueOwnLevelUp);
   api.onCustomEvent("level-up:announced", handleLevelAnnounced);
-  // On the rope from the lasso: a click made as the rope was used still acts, on the tick before, and may break it off.
-  holdSceneClicks(api, (player) => heldAtChannel.has(player) || Boolean(ropeDescents.get(player)?.tile));
+  api.onCustomEvent("player:world-input", handleRootInput);
+  // On the rope from the second tick on (approachRoot).
+  const onTheRope = (player) => Boolean(ropeDescents.get(player)?.held || ropeDescents.get(player)?.tile);
+  holdSceneClicks(api, (player) => heldAtChannel.has(player) || onTheRope(player));
 };

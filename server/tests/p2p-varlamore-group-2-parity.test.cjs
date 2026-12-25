@@ -532,7 +532,7 @@ test('MAG starts at 2, sets the deliveries at 4 and the spice box keypad takes t
   p.manager.advance(); assert.match(p.text, /^Kuani! You did it/); assert.equal(p.varbits.get(11183), 4); assert.equal(h.quest.getStage(p), 4);
 });
 
-test('MAG wolf den: private den with the alpha, one pack call, Exit asking during the fight and leaving at once after it, and Alba sorting the meat (stage 6)', () => {
+test('MAG wolf den: private den with the alpha, Exit asking during the fight and leaving at once after it, and Alba sorting the meat (stage 6)', () => {
   const { h, p } = mag(); h.quest.setStage(p, 4); p.attrs.set('meat-and-greet:vars', 4 << 7 | 1 << 11);
   talkMag(h, p, 'Alba', N.ALBA); h.continueUntil(p, () => p.text.startsWith("Okay, I'll head over there")); assert.equal(p.varbits.get(11184), 2);
   h.continueUntil(p, () => !p.manager.getCurrent());
@@ -549,16 +549,8 @@ test('MAG wolf den: private den with the alpha, one pack call, Exit asking durin
   h.namedObjects.get('Cave').Exit({ player: p });
   assert.equal(p.prompt.title, 'Are you sure you want to leave?'); h.choose(p, 'No.');
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [1486, 9502, 1]);
-  const resolved = target => h.hooks.onCombatHitResolved[0]({ target, attacker: p, hit: {} });
-  hp(alpha, 70, 100); resolved(alpha); assert.equal(h.npcs.some(npc => npc.id === 13813), false);
-  hp(alpha, 66, 100); resolved(alpha);
-  const pack = h.npcs.find(npc => npc.id === 13813); assert.ok(pack); assert.equal(pack.target, p); assert.equal(alpha.said, 'Aarrooooo!');
-  assert.ok(p.messages.includes('<col=e00a19>The dire wolf calls to its pack!'));
-  assert.equal(alpha.animations.includes(6559), false, '6559 is its attack, not part of the call');
-  assert.ok(p.log.some(row => row[0] === 'sendSound' && row[1] === 1736));
-  hp(alpha, 30, 100); resolved(alpha); assert.equal(h.npcs.filter(npc => npc.id === 13813).length, 1, 'one call');
-  hp(alpha, 0, 100); resolved(alpha); assert.equal(p.varbits.get(11184), 3); assert.equal(exitFrame().getOpFlags(), 1);
-  assert.equal(pack.said, 'Aarrooooo!'); h.tick(3); assert.equal(pack.removed, true);
+  // The pack and its calls run in the real engine: meat-and-greet-den.test.cjs.
+  hp(alpha, 0, 100); h.tick(1); assert.equal(p.varbits.get(11184), 3); assert.equal(exitFrame().getOpFlags(), 1);
   // After the kill Exit leaves at once, and a click during the crawl does nothing.
   h.namedObjects.get('Cave').Exit({ player: p });
   assert.equal(p.prompt, null, 'after the kill Exit does not ask');

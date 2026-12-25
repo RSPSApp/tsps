@@ -1,0 +1,10 @@
+{
+  "item": "Quests/Meat and Greet",
+  "note": "2026-12-25, branch fix/meat-and-greet-rsprox-parity: the dire wolf alpha calls by time, with its first swing 12 ticks or more after the player's arrival and again 36 later, not at two thirds of its hitpoints; each wolf comes two ticks later, runs past it and shoots (projectile 337, sound 652, up to 3 damage) every four ticks through Protect from Melee; when the alpha falls to anything, a recoil too, they run off two tiles a tick. The den is a multicombat area, and the alpha has its sounds (909, 912, 911). d53c688b24434f6e8f477502f0e8de91 t1582-1626, 8b105f45c5924287a09411ccef9d1f0d t6813-6896. An alpha kept off the player never calls: c610ddfe5d614d4bb1d40b25b10f4007 t4891-4969, ba7ba008e2e84947a5ee401cb30b2ea4 t838-919. Checked by server/tests/meat-and-greet-den.test.cjs.",
+  "implementedIn": [
+    "server/plugins/quests/quests/MeatAndGreet.Quest.js",
+    "server/scripts/npc-recorded-sounds.json",
+    "server/data/definitions/npc-combat-sounds.json",
+    "server/tests/meat-and-greet-den.test.cjs"
+  ]
+}

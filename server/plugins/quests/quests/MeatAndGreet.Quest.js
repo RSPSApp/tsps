@@ -37,13 +37,16 @@ module.exports = function registerMeatAndGreetQuest(api) {
     ItemIdentifiers,
     Location,
     MultiChatboxPrompt,
+    NPC,
     NpcIdentifiers,
     PendingHit,
     PrayerHandler,
     PrivateArea,
+    Projectile,
     Skill,
     StatementDialogue,
     TaskManager,
+    World,
   } = api.core;
   const { registerQuest, refreshQuestList, loadTranscripts, questStartMessage } = require("../QuestRuntime");
   const ownedCount = require("../meatandgreet/Kebabs.MeatAndGreet");
@@ -129,23 +132,37 @@ module.exports = function registerMeatAndGreetQuest(api) {
   const DEN_ENTRY_TILE = [1486, 9502, 1];
   const DEN_EXIT_TILE = [1499, 3130, 0];
   const ALPHA_TILE = [1477, 9501, 1];
-  const PACK_WOLF_TILE = [1485, 9500, 1];
+  const PACK_WOLF_TILE = [1485, 9502, 1];
+  /** Where a called wolf runs to shoot from, tile by tick: past the alpha, or beside the wolf already there. */
+  const PACK_WOLF_WALKS = [
+    [[1484, 9502], [1483, 9502], [1482, 9502], [1481, 9502], [1480, 9503]],
+    [[1484, 9502], [1483, 9502], [1482, 9503], [1481, 9504]],
+  ];
   // The instance Cave (54691) over the map's own (54690) at the den mouth, as captured: both
   // Exit and Quick-exit during the fight, Exit alone once the alpha falls.
   const DEN_EXIT_LOC = { id: 54691, x: 1487, y: 9501, z: 1, type: 10, face: 0 }; // direwolf_cave_exit_instance
   // Exit asks while the alpha lives (Wiki, Meat and Greet: "the Wolf Den requires confirmation").
   const LEAVE_PROMPT = "Are you sure you want to leave?";
-  const CAVE_EXIT_TILE = [1487, 9501, 1];
+  const FLEE_TILE = [1485, 9501, 1];
+  // The crawl as recorded each way (d53c688b24434f6e8f477502f0e8de91@1580/1634, 8b105f45c5924287a09411ccef9d1f0d@6811/6905):
+  // its sound with the animation, the minimap off a tick on, the move after two and the picture back after four.
   const CRAWL_ANIMATION = 11580;
-  // ponytail: one capture call at ~66% health; add a second when a longer fight shows one.
-  const PACK_CALL_FRACTION = 2 / 3;
   const CRAWL_SOUND = 2454;
   const CRAWL_SOUND_LOOPS = 3;
   const CRAWL_SOUND_DELAY = 4;
+  // The alpha calls with its first swing 12 ticks or more after the player's arrival, and again after 36 more, whatever its
+  // hitpoints: calls at +12 and +48 (8b105f45c5924287a09411ccef9d1f0d, at 93% and 71%) and +14 (d53c688b24434f6e8f477502f0e8de91 and
+  // rsprox.net 1695), and none with the swings at +8 to +11, +16 to +44 there or at +11 in c610ddfe5d614d4bb1d40b25b10f4007.
+  const FIRST_CALL_TICKS = 12;
+  const NEXT_CALL_TICKS = 36;
   // The alpha's call sounds 1736 (lycanthropy) in both captures; its sequence there is just its attack.
   const HOWL_SOUND = 1736;
   const BARK_SOUND = 652; // barklike: the alpha's growl and each pack wolf's shot
   const GROWL_RANGE = 15;
+  // A pack wolf's shot, as recorded: its lunge, the bark a little later and a scream that lands with the damage.
+  const PACK_WOLF_SHOT = {
+    animation: 6559, soundDelay: 4, soundRange: 12, projectile: 337, start: 20, perTile: 10, angle: 8, progress: 208, endHeight: 30 / 4, reach: 10,
+  };
 
   // The Colosseum advert and fight, in a private copy of the arena.
   const ARENA_BOUNDS = [1806, 1842, 3088, 3128, 0];
@@ -168,6 +185,7 @@ module.exports = function registerMeatAndGreetQuest(api) {
     speed: 5, shoutSpeed: 3, magicEvery: 4, thresholds: [0.5, 0.25],
   };
 
+  const CYCLES_PER_TICK = 30;
   const FADE_UID = (161 << 16) | 1;
   const CUTSCENE_STATUS_VARBIT = 542;
   const MINIMAP_STATE_VARBIT = 6719;
@@ -753,6 +771,10 @@ module.exports = function registerMeatAndGreetQuest(api) {
       super([new Boundary(minX, maxX, minY, maxY, z)]);
       this.owner = player;
     }
+    /** Both are multicombat areas: the indicator comes on in each (d53c688b24434f6e8f477502f0e8de91@1564-1646 and @2402-2493). */
+    isMulti() { return true; }
+    /** A called wolf runs to its place before it turns on the player, and turns on nobody as it flees. */
+    npcAggression(player, npc) { return npc.__packWalk && !npc.__packReady ? false : null; }
     postLeave(mobile, logout) {
       const scene = scenes.get(mobile);
       if (mobile === this.owner && scene?.area === this) {
@@ -843,7 +865,10 @@ module.exports = function registerMeatAndGreetQuest(api) {
     if (!scene) return;
     scenes.delete(player);
     TaskManager.cancelTasks(scene);
-    for (const npc of scene.actors.splice(0)) api.removeNpc(npc);
+    for (const npc of scene.actors.splice(0)) {
+      TaskManager.cancelTasks(npc);
+      if (npc.isRegistered()) api.removeNpc(npc);
+    }
     for (const loc of scene.locs.splice(0)) player.getPacketSender().sendObjectRemoval(loc);
     const area = scene.area;
     scene.area = null;
@@ -896,6 +921,9 @@ module.exports = function registerMeatAndGreetQuest(api) {
       // Both fighters open the fight themselves (rsprox 1695, ticks 8200 and 8608).
       later(scene, 2, () => growl(player, scene.alpha));
       later(scene, 3, () => scene.alpha?.getCombat().attack(player));
+      scene.pack = [];
+      scene.nextCall = World.getProcessCycle() + FIRST_CALL_TICKS;
+      watchAlpha(player, scene);
     });
     return true;
   }
@@ -1086,7 +1114,7 @@ module.exports = function registerMeatAndGreetQuest(api) {
   }
 
   // ==========================================================================
-  // Combat: the alpha's pack call and the minotaur
+  // Combat: the alpha's pack and the minotaur
   // ==========================================================================
 
   /** The provider builds a method per attack, so the fight's state lives on the minotaur. */
@@ -1140,18 +1168,25 @@ module.exports = function registerMeatAndGreetQuest(api) {
     }
   }
 
-  /** The alpha calls one pack wolf; the minotaur shouts at its thresholds. */
+  /** The den's scene while its alpha lives. */
+  function alphaScene(npc) {
+    const scene = scenes.get(npc?.__meatAndGreetOwner);
+    return scene && npc === scene.alpha && !scene.alphaDown ? scene : null;
+  }
+
+  /** An alpha kept off the player never swings, and so never calls (Wiki, Meat and Greet). */
+  function callWithSwing({ attacker }) {
+    const scene = alphaScene(attacker), now = World.getProcessCycle();
+    if (!scene || now < scene.nextCall) return;
+    scene.nextCall = now + NEXT_CALL_TICKS;
+    callPack(scene.owner, scene);
+  }
+
+  /** The minotaur shouts at its thresholds. */
   function handleHitResolved({ target }) {
-    if (!target?.isNpc?.()) return;
-    const owner = target.__meatAndGreetOwner;
-    const scene = owner ? scenes.get(owner) : null;
+    const scene = scenes.get(target?.__meatAndGreetOwner);
     if (!scene) return;
     const ratio = target.getHitpoints() / Math.max(1, target.getMaxHitpoints?.() ?? 1);
-    if (target === scene.alpha) {
-      if (target.getHitpoints() <= 0) alphaDown(owner, scene);
-      else if (!scene.packCalled && ratio <= PACK_CALL_FRACTION) callPack(owner, scene);
-      return;
-    }
     if (target === scene.minotaur && target.getHitpoints() > 0) {
       const fight = new QuestMinotaurCombat(target).state;
       scene.thresholds ??= [...MINOTAUR.thresholds];
@@ -1162,17 +1197,53 @@ module.exports = function registerMeatAndGreetQuest(api) {
     }
   }
 
+  /** The call goes with a swing of the alpha's own; the wolf it brings comes two ticks later, and sets off two after that. */
   function callPack(player, scene) {
-    scene.packCalled = true;
     player.sendMessage("<col=e00a19>The dire wolf calls to its pack!");
     scene.alpha.forceChat("Aarrooooo!");
     player.getPacketSender().sendSound(HOWL_SOUND, 1, 0);
-    const at = player.getLocation();
-    scene.pack = actor(player, scene, DIRE_WOLF_NPC_ID, PACK_WOLF_TILE, [at.getX(), at.getY()]);
-    scene.pack?.getCombat().attack(player);
+    later(scene, 2, () => {
+      if (scene.alphaDown) return;
+      const at = player.getLocation(), here = scene.pack.filter(alive);
+      const wolf = actor(player, scene, DIRE_WOLF_NPC_ID, PACK_WOLF_TILE, [at.getX(), at.getY()]);
+      if (!wolf) return;
+      const walk = PACK_WOLF_WALKS.find((tiles) => !here.some((other) => other.__packWalk === tiles)) ?? PACK_WOLF_WALKS.at(-1);
+      wolf.__packWalk = walk;
+      wolf.setFlag(NPC.WALK_THROUGH_NPCS_FLAG); // it comes up under the alpha and runs out past it
+      scene.pack.push(wolf);
+      walk.forEach(([x, y], step) => later(wolf, 2 + step, () => wolf.getMovementQueue().addStep(x, y)));
+      // The first shot comes two ticks after the last step.
+      later(wolf, 3 + walk.length, () => {
+        wolf.__packReady = true;
+        wolf.getCombat().attack(player);
+      });
+    });
   }
 
-  /** The alpha falls: the meat is sorted, the exit's Quick-exit closes and the pack wolf flees. */
+  function alive(npc) {
+    return npc.getHitpoints() > 0 && npc.isRegistered();
+  }
+
+  /** The alpha is down on the tick after its last hitpoint goes, whatever took it: a swing, a recoil or Vengeance. */
+  function watchAlpha(player, scene) {
+    later(scene, 1, () => {
+      if (scene.alpha && scene.alpha.getHitpoints() <= 0) alphaDown(player, scene);
+      else watchAlpha(player, scene);
+    });
+  }
+
+  /** Back to where it came in, two tiles a tick: straight along the den and only then across, as recorded. */
+  function flee(wolf) {
+    const [toX, toY] = FLEE_TILE, queue = wolf.getMovementQueue().reset();
+    let { x, y } = wolf.getLocation();
+    while (x !== toX || y !== toY) {
+      if (Math.abs(toX - x) <= Math.abs(toY - y)) y += Math.sign(toY - y);
+      x += Math.sign(toX - x);
+      queue.addStep(x, y);
+    }
+  }
+
+  /** The alpha falls: the meat is sorted, the exit's Quick-exit closes and the pack flees. */
   function alphaDown(player, scene) {
     if (scene.alphaDown) return;
     scene.alphaDown = true;
@@ -1182,15 +1253,34 @@ module.exports = function registerMeatAndGreetQuest(api) {
       scene.exit.getOpFlags = () => 1;
       player.getPacketSender().sendObject(scene.exit);
     }
-    const wolf = scene.pack;
-    if (!wolf || wolf.getHitpoints?.() <= 0) return;
-    wolf.getCombat().reset?.();
-    wolf.forceChat("Aarrooooo!");
-    wolf.getMovementQueue().addSteps(new Location(...CAVE_EXIT_TILE));
-    later(scene, 3, () => {
-      api.removeNpc(wolf);
-      scene.actors = scene.actors.filter((npc) => npc !== wolf);
-    });
+    for (const wolf of scene.pack.filter(alive)) {
+      TaskManager.cancelTasks(wolf);
+      wolf.__packReady = false;
+      wolf.getCombat().reset?.();
+      wolf.forceChat("Aarrooooo!");
+      wolf.setMovementSteps(2);
+      flee(wolf);
+      later(scene, 3, () => {
+        api.removeNpc(wolf);
+        scene.actors = scene.actors.filter((npc) => npc !== wolf);
+      });
+    }
+  }
+
+  /** A pack wolf stands off and barks at the player, through Protect from Melee. */
+  class PackWolfCombat extends CombatMethod {
+    type() { return CombatType.RANGED; }
+    attackDistance() { return PACK_WOLF_SHOT.reach; }
+    playsOwnAttackSound() { return true; }
+    end(npc, target) { return Projectile.arrivalCycles(npc, target, PACK_WOLF_SHOT.start, PACK_WOLF_SHOT.perTile); }
+    start(npc, target) {
+      const shot = PACK_WOLF_SHOT, at = npc.getLocation();
+      npc.performAnimation(new Animation(shot.animation));
+      target.getPacketSender?.().sendAreaSound(BARK_SOUND, at.getX(), at.getY(), at.getZ(), 1, shot.soundDelay, shot.soundRange);
+      Projectile.createProjectile(npc, target, shot.projectile, shot.start, this.end(npc, target), 0, shot.endHeight)
+        .withAngle(shot.angle).withProgress(shot.progress).sendProjectile();
+    }
+    hits(npc, target) { return [new PendingHit(npc, target, this, Math.floor(this.end(npc, target) / CYCLES_PER_TICK))]; }
   }
 
   function handleNpcDeath(event) {
@@ -1198,7 +1288,6 @@ module.exports = function registerMeatAndGreetQuest(api) {
     const scene = owner ? scenes.get(owner) : null;
     if (!scene) return;
     scene.actors = scene.actors.filter((npc) => npc !== event.npc);
-    if (event.npc === scene.alpha) alphaDown(owner, scene);
     if (event.npc === scene.minotaur && stage(owner) === STAGE_FIGHT) minotaurDefeated(owner);
   }
 
@@ -1392,6 +1481,8 @@ module.exports = function registerMeatAndGreetQuest(api) {
   api.onObjectInteraction("Cave", { Exit: leaveDen, "Quick-exit": leaveDen });
   api.onObjectInteraction("Gate", { Exit: leaveArena, "Quick-exit": leaveArena });
   api.registerNpcCombatMethodProvider([MINOTAUR_NPC_ID], QuestMinotaurCombat, { singleton: false });
+  api.registerNpcCombatMethodProvider([DIRE_WOLF_NPC_ID], PackWolfCombat, { singleton: false });
+  api.onCustomEvent("combat:attack-started", callWithSwing);
   api.onCombatHitResolved(handleHitResolved);
   api.onNpcDeath(handleNpcDeath);
   api.onCustomEvent("player:bootstrap-complete", syncVars);

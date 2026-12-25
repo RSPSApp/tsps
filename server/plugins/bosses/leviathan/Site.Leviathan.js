@@ -1,5 +1,6 @@
 const Common = require('./Common.Leviathan');
 const { Encounter } = require('./Encounter.Leviathan');
+const Model = require('./Model.Leviathan');
 const Records = require('./Records.Leviathan');
 // Revision241 cache locations, independently checked for Travel actions.
 const CAMP_BOAT = 49212, ISLAND_BOAT = 49213, SCAR_STONE = 49209;
@@ -206,10 +207,10 @@ function quickEscape({ player, objectId }) {
  */
 function boatFromArena(event) {
   if (event.objectId !== Common.ids.locs.boatLeave) return;
-  const session = sessionOf(event.player);
-  if (!session) return;
+  // The fight's own floor says who stands in the arena: its west side reaches further out than the tile climbed onto.
+  const hazards = sessionOf(event.player)?.fight?.hazards;
+  if (!hazards?.floor.has(Model.key(hazards.playerTile()))) return;
   const at = event.player.getLocation();
-  if (session.sourceTile(at)[0] < Common.data.site.arenaArrival[0]) return;
   event.destination = { x: at.getX(), y: at.getY(), z: at.getZ() };
 }
 function leave(player) {

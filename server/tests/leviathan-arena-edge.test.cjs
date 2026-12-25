@@ -65,3 +65,24 @@ for (const awakened of [false, true]) test(`the ${awakened ? "awakened" : "ordin
     assert.ok(v.rubble().includes(spot.join()), `a smoke boulder lies ${where}`);
   }
 });
+
+// Live's boat is the way out from the first kill on, through respawns (rsprox 1751).
+for (const [from, onto, respawn] of [[[2071, 6371], [2070, 6370]], [[2071, 6372], [2070, 6371]], [[2071, 6373], [2070, 6372], true]])
+  test(`a player shoved to ${onto} at the arena's west side can Travel from there ${respawn ? "once the boss is back" : "after the kill"}`, async (t) => {
+    const v = await visit(t, false), { fight, session, player } = v, { PathFinder } = require("../dist/game/model/movement/path/PathFinder");
+    const tile = session.tile(from), boat = session.tile([2065, 6371]);
+    fight.nextAttack = fight.tick + 100;
+    v.input(() => PathFinder.calculateWalkRoute(player, tile.getX(), tile.getY()));
+    v.until(() => v.at() === from.join(), 40, "the player walks there");
+    fight.roar();
+    v.until(() => v.at() === onto.join(), 9, "the roar's rock shoves the player west");
+    v.ticks(2);
+    v.lethalHit(fight.boss);
+    v.until(() => fight.rewarded, 12, "the kill counts");
+    if (respawn) v.until(() => session.fight !== fight, 32, "the next Leviathan rises");
+    assert.equal(v.at(), onto.join());
+    v.input(() => v.clickObject(49214, boat, "Travel"));
+    v.ticks(2);
+    assert.equal(session.ended, true, "the boat leaves");
+    assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [2063, 6435]);
+  });

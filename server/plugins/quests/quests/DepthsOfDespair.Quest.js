@@ -35,15 +35,12 @@
  * Cave objects (cache dump at 1639-1721, 9746-9849; RuneLite gameval names in
  * brackets): 31690 Cave [HOSIDIUSQUEST_CAVE_ENTRANCE] at 1644,3449, 31691 Sand
  * pile [CAVE_EXIT], 31692 Tunnel entrance [ROPE_TOP], 31693 Rope [ROPE_BOTTOM],
- * 31695/31696 Crevice [CRACKIN/CRACKOUT], 31697/31698 Rocks [ROCK/ROCK_SNAKE],
- * 31699 Stepping stone [STONE] and 31703 Chest at 1700,9753. The instanced part
+ * and 31703 Chest at 1700,9753. The crevice, stepping stones and rocks between them are Agility shortcuts
+ * (plugins/skills/data/agility-shortcuts.json). The instanced part
  * of the OSRS caves is a shared map here; Artur (7898) and the Sand Snake (7903)
  * are owner-only plugin spawns, so nobody else sees or fights them.
  *
  * Gaps/approximations:
- * - Crossing the stepping stones and climbing the rocks always succeed at the
- *   quest's 18 Agility requirement; the wiki's fall branches are answered but
- *   cannot be reached without the starting requirement.
  * - Palace/King variants of the family (A Kingdom Divided) are out of scope;
  *   the Lord is only shared with A Kingdom Divided in the stage ranges that
  *   quest actually owns him in, and with AKD unset the house spawns resolve to
@@ -158,11 +155,6 @@ module.exports = function registerDepthsOfDespairQuest(api) {
   const SAND_PILE_OBJECT_ID = ObjectIdentifiers.SAND_PILE_2; // 31691
   const TUNNEL_ENTRANCE_OBJECT_ID = ObjectIdentifiers.TUNNEL_ENTRANCE_2; // 31692
   const ROPE_OBJECT_ID = ObjectIdentifiers.ROPE_8; // 31693
-  const CREVICE_IN_OBJECT_ID = ObjectIdentifiers.CREVICE_31; // 31695
-  const CREVICE_OUT_OBJECT_ID = ObjectIdentifiers.CREVICE_32; // 31696
-  const UPPER_ROCKS_OBJECT_ID = ObjectIdentifiers.ROCKS_33; // 31697
-  const LOWER_ROCKS_OBJECT_ID = ObjectIdentifiers.ROCKS_34; // 31698
-  const STEPPING_STONE_OBJECT_ID = ObjectIdentifiers.STEPPING_STONE_38; // 31699
   const CHEST_OBJECT_ID = ObjectIdentifiers.CHEST_109; // 31703
 
   const ENVOY_PLACEHOLDER = "[top/middle/bottom] floor, [north/south] [eastern/western] bay";
@@ -180,14 +172,6 @@ module.exports = function registerDepthsOfDespairQuest(api) {
   const CAVE_SNAKE_TILE = { x: 1694, y: 9750 };
   const LOWER_CHAMBER_TILE = { x: 1678, y: 9748 };
   const UPPER_CAVE_TILE = { x: 1671, y: 9800 };
-  const CREVICE_SOUTH_TILE = { x: 1712, y: 9819 };
-  const CREVICE_NORTH_TILE = { x: 1711, y: 9825 };
-  const STONES_WEST_TILE = { x: 1701, y: 9800 };
-  const STONES_EAST_TILE = { x: 1709, y: 9800 };
-  const UPPER_ROCKS_WEST_TILE = { x: 1686, y: 9801 };
-  const UPPER_ROCKS_EAST_TILE = { x: 1690, y: 9801 };
-  const LOWER_ROCKS_WEST_TILE = { x: 1684, y: 9754 };
-  const LOWER_ROCKS_EAST_TILE = { x: 1692, y: 9752 };
 
   /**
    * The Envoy to Varlamore, page by page: the first two pages as recorded (rsprox.com d174517363d44f45a4cc72e23763a6b9 tick
@@ -273,10 +257,6 @@ module.exports = function registerDepthsOfDespairQuest(api) {
   function meetsRequirements(player) {
     if (player.getSkillManager().getMaxLevel(Skill.AGILITY) < AGILITY_REQUIREMENT) return false;
     return clientOfKourendComplete(player);
-  }
-
-  function canCross(player) {
-    return player.getSkillManager().getMaxLevel(Skill.AGILITY) >= AGILITY_REQUIREMENT;
   }
 
   function syncArturVisibility(player) {
@@ -395,12 +375,6 @@ module.exports = function registerDepthsOfDespairQuest(api) {
         return held(player, ROYAL_ACCORD_ITEM_ID);
       case "5rX0VQ":
         return player.getInventory().isFull();
-      case "EUo3pD":
-      case "ksSr_q":
-        return canCross(player);
-      case "XoOOyn":
-      case "sn3VWw":
-        return !canCross(player);
       default:
         return null;
     }
@@ -505,37 +479,6 @@ module.exports = function registerDepthsOfDespairQuest(api) {
     }
   }
 
-  function creviceDestination(player) {
-    return player.getLocation().getY() >= 9822 ? CREVICE_SOUTH_TILE : CREVICE_NORTH_TILE;
-  }
-
-  function stonesDestination(player) {
-    return player.getLocation().getX() > 1705 ? STONES_WEST_TILE : STONES_EAST_TILE;
-  }
-
-  /**
-   * The stepping stones are a water crossing, not a floor object that can be
-   * reached by walking onto its clipped tile. Let the normal Cross action run
-   * from either authored bank; its transcript owns the actual crossing.
-   */
-  function routeSteppingStone(event) {
-    if (event.objectId !== STEPPING_STONE_OBJECT_ID || event.clickType !== 1) return;
-    const source = event.sourceLocation;
-    const target = event.object?.getLocation?.();
-    if (!source || !target || source.z !== 0 || target.getZ() !== 0) return;
-    const bank = source.x > 1705 ? STONES_EAST_TILE : STONES_WEST_TILE;
-    const atStone = target.getY() === 9800 && [1704, 1706].includes(target.getX());
-    if (atStone) {
-      event.destination = { x: bank.x, y: bank.y, z: bank.z ?? 0 };
-    }
-  }
-
-  function rocksDestination(player, lower) {
-    const x = player.getLocation().getX();
-    if (lower) return x > 1687 ? LOWER_ROCKS_WEST_TILE : LOWER_ROCKS_EAST_TILE;
-    return x > 1688 ? UPPER_ROCKS_WEST_TILE : UPPER_ROCKS_EAST_TILE;
-  }
-
   /** Consumes the click's one-shot teleport; returns false when there is none. */
   function applyPendingMove(player) {
     const destination = pendingMoves.get(player);
@@ -549,9 +492,6 @@ module.exports = function registerDepthsOfDespairQuest(api) {
     const { player, stepId } = event;
     switch (stepId) {
       case "GL3IJy": // You climb down into the cave.
-      case "liq8sV": // You squeeze through the crevice.
-      case "oY3wLB": // You successfully make it to the other side.
-      case "0QAGMq": // You climb over the rocks.
       case "Y4ZprR": // You climb down the rope.
       case "aXacAX": // You climb up the rope.
       case "IAW0EN": // You climb up the sand pile.
@@ -602,23 +542,6 @@ module.exports = function registerDepthsOfDespairQuest(api) {
       case ROPE_OBJECT_ID:
         event.handled = true;
         startMoveTranscript(player, "the-envoy-to-varlamore-climbing-up-the-rope", UPPER_CAVE_TILE);
-        return;
-      case CREVICE_IN_OBJECT_ID:
-      case CREVICE_OUT_OBJECT_ID:
-        event.handled = true;
-        startMoveTranscript(player, "the-envoy-to-varlamore-entering-the-crevice", creviceDestination(player));
-        return;
-      case STEPPING_STONE_OBJECT_ID:
-        event.handled = true;
-        startMoveTranscript(player, "the-envoy-to-varlamore-crossing-the-stepping-stone", stonesDestination(player));
-        return;
-      case UPPER_ROCKS_OBJECT_ID:
-        event.handled = true;
-        startMoveTranscript(player, "the-envoy-to-varlamore-climbing-the-rocks", rocksDestination(player, false));
-        return;
-      case LOWER_ROCKS_OBJECT_ID:
-        event.handled = true;
-        startMoveTranscript(player, "the-envoy-to-varlamore-climbing-the-rocks", rocksDestination(player, true));
         return;
       case CHEST_OBJECT_ID:
         event.handled = true;
@@ -891,7 +814,6 @@ module.exports = function registerDepthsOfDespairQuest(api) {
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onObjectInteraction(handleObjectInteraction);
-  api.onObjectRoute(routeSteppingStone);
   api.onCustomEvent("ladders:climb", claimRopeClimb);
   api.onItemAction(handleItemAction);
   api.onItemOnItem(useLunchPageOnMemoirs);

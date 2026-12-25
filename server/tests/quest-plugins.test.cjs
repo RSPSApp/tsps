@@ -10316,6 +10316,7 @@ test('Desert Treasure II enters the Scar through the Catalytic Guardian and requ
       getUsername: () => 'dt2-scar-test', getDisplayName: () => 'dt2-scar-test',
       getBanks: () => [], getEquipment: () => divingGear ?? { getAmount: () => 0 },
       isPlayer: () => true, getAsPlayer() { return this; },
+      getTrading: () => ({ getState: () => core.TradeState.NONE, closeTrade() {} }),
       getLocation() { return { x: this.location.x, y: this.location.y, getX: () => this.location.x, getY: () => this.location.y, getZ: () => this.location.z ?? 0 }; },
       getInventory: () => ({
         getAmount: (id) => inventoryCounts.get(id) ?? 0,

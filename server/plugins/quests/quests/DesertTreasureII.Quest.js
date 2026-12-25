@@ -3299,22 +3299,62 @@ module.exports = function registerDesertTreasureII(api) {
       : "praefectus-classis-perseriya-talking-to-the-catalytic-guardian");
   }
 
+  /** The ride a player is on with the Guardian, from the fade until the black lifts. */
+  const rides = new WeakMap();
+
   /**
-   * The Guardian's ride. rsprox 1703 (rev 226): the first time the screen fades on tick 4856, "The Scar" shows and the rift takes
-   * the player on 4872; on the way back in it fades on 8235 and the rift takes them on 8238, without the title.
+   * The Guardian's ride. rsprox 1703 (rev 226): the first time the screen fades on tick 4856, "The Scar" stands on the black from
+   * 4861 to 4869 and the rift takes the player on 4872; on the way back in it fades on 8235 and the rift takes them on 8238,
+   * without the title. Both times the minimap goes on the tick after the fade (4857, 8236) and is back as the black lifts, two
+   * ticks after the landing (4874, 8240). That the player is held for just as long is ours: their two mouse clicks in that time
+   * (4871, 4874) led to no action, and the first one is on 4876.
    */
   function rideToTheScar(p, first) {
+    if (rides.has(p) || scarCampOf(p)) return;
+    endTrade(p);
     p.getMovementQueue?.().reset?.();
-    const stillComing = onTheWay(p);
     scarLive.fade(p, true);
-    if (first) showChapterTitle(p, "The Scar");
-    scarLive.later(p, first ? 16 : 3, () => {
-      // Teleported out or dead meanwhile: the rift takes nobody, and the screen opens.
-      if (!stillComing()) return scarLive.reopen(p);
-      p.setAttribute(SCAR_GUARDIAN_ACCEPTED, true); // dt2_scar 4 -> 6 on landing, tick 4872: who leaves on the way was never there
-      enterScar(p);
-      scarLive.fade(p, false);
-    });
+    const arrival = first ? 16 : 3;
+    let stillRiding = onTheWay(p);
+    const moments = {
+      1: () => holdRider(p, true),
+      [arrival]: () => {
+        p.setAttribute(SCAR_GUARDIAN_ACCEPTED, true); // dt2_scar 4 -> 6 on landing, tick 4872: who leaves on the way was never there
+        enterScar(p);
+        stillRiding = onTheWay(p); // asked anew: the rift's own move is not the player leaving
+      },
+    };
+    if (first) Object.assign(moments, { 3: () => coverScreen(p), 5: () => writeTitle(p, "The Scar"), 13: () => wipeTitle(p) });
+    let tick = 0;
+    // The task has its own key: a TaskManager.cancelTasks(player) elsewhere must not leave the player held under the black.
+    const ride = new (class extends api.core.Task {
+      constructor() { super(1, {}); }
+      execute() {
+        if (rides.get(p) !== this) return this.stop(); // logged out
+        tick++;
+        if (tick < arrival + 2 && stillRiding()) return moments[tick]?.();
+        // The black lifts; at once for a player taken elsewhere or dead meanwhile: no more title, and the rift takes nobody.
+        this.stop();
+        rides.delete(p);
+        holdRider(p, false);
+        uncoverScreen(p);
+      }
+    })();
+    rides.set(p, ride);
+    api.core.TaskManager.submit(ride);
+  }
+  function holdRider(p, held) {
+    scarLive.controls(p, held);
+    if (!held && died(p)) p.getMovementQueue().setBlockMovement(true); // until the respawn
+  }
+  /**
+   * The player's request to trade lapses as they ride: answered on the way, it would open a window that the hold keeps open. The
+   * talk's end has closed an open trade already; one that is still there is closed, which gives both offers back.
+   */
+  function endTrade(p) {
+    const trading = p.getTrading();
+    if (trading.getState() === api.core.TradeState.REQUESTED_TRADE) trading.resetAttributes();
+    else trading.closeTrade();
   }
 
   /** "Travel", which the Guardian shows once the player has come back from the Scar: the ride without the questions. */
@@ -4664,6 +4704,7 @@ module.exports = function registerDesertTreasureII(api) {
   }
   function handleLogout({ player: p }) {
     if (!p) return;
+    rides.delete(p);
     removeVaultPursuer(p);
     finale.handleLogout(p);
     const ownedActors = spawned.get(p);
@@ -5045,16 +5086,32 @@ module.exports = function registerDesertTreasureII(api) {
   const OVERLAY_ATMOSPHERE = (161 << 16) | 1;
   const TEXT_OVERLAY_GROUP = 837, TEXT_OVERLAY_COMPONENTS = [12, 4, 5, 6, 7, 8, 9, 10, 11];
   const TEXT_OVERLAY_FADE_IN = 7057, TEXT_OVERLAY_FADE_OUT = 7059;
+  const titleUid = (component) => (TEXT_OVERLAY_GROUP << 16) | component;
+  const titleScript = (p, script, ...args) => p.getPacketSender().sendClientScript?.(script, ...args);
+  /** The title's layer over the screen: black (component 1), with the text under a cover of its own (13). */
+  function coverScreen(p) {
+    p.getPacketSender().sendSubInterface?.(OVERLAY_ATMOSPHERE, TEXT_OVERLAY_GROUP, 1);
+    titleScript(p, TEXT_OVERLAY_FADE_IN, 0, 0, 0, 0, 0, titleUid(1));
+    titleScript(p, TEXT_OVERLAY_FADE_IN, 0, 0, 0, 0, 0, titleUid(13));
+  }
+  function writeTitle(p, text) {
+    TEXT_OVERLAY_COMPONENTS.forEach(component => p.getPacketSender().sendString(text, titleUid(component)));
+    titleScript(p, TEXT_OVERLAY_FADE_IN, 0, 0, 0, 255, 50, titleUid(13));
+  }
+  function wipeTitle(p) {
+    TEXT_OVERLAY_COMPONENTS.forEach(component => titleScript(p, TEXT_OVERLAY_FADE_OUT, 0, 255, 50, titleUid(component)));
+  }
+  /** Lifts the black of a ride, whichever layer it is on; nothing else that took the overlay meanwhile is touched. */
+  function uncoverScreen(p) {
+    const mount = p.getPacketSender().getSubInterfaceAt?.(OVERLAY_ATMOSPHERE);
+    if (mount?.groupId !== TEXT_OVERLAY_GROUP) return scarLive.reopen(p);
+    titleScript(p, TEXT_OVERLAY_FADE_IN, 0, 0, 0, 255, 50, titleUid(1));
+    nextTicks(p, 2, () => p.getPacketSender().closeSubInterfaceMount?.(mount));
+  }
   function showChapterTitle(p, text) {
-    const sender = p.getPacketSender();
-    const uid = (component) => (TEXT_OVERLAY_GROUP << 16) | component;
-    sender.sendSubInterface?.(OVERLAY_ATMOSPHERE, TEXT_OVERLAY_GROUP, 1);
-    sender.sendClientScript?.(TEXT_OVERLAY_FADE_IN, 0, 0, 0, 0, 0, uid(1));
-    sender.sendClientScript?.(TEXT_OVERLAY_FADE_IN, 0, 0, 0, 0, 0, uid(13));
-    TEXT_OVERLAY_COMPONENTS.forEach(component => sender.sendString(text, uid(component)));
-    sender.sendClientScript?.(TEXT_OVERLAY_FADE_IN, 0, 0, 0, 255, 50, uid(13));
-    nextTicks(p, 8, () => TEXT_OVERLAY_COMPONENTS.forEach(component =>
-      p.getPacketSender().sendClientScript?.(TEXT_OVERLAY_FADE_OUT, 0, 255, 50, uid(component))));
+    coverScreen(p);
+    writeTitle(p, text);
+    nextTicks(p, 8, () => wipeTitle(p));
     nextTicks(p, 13, () => p.getPacketSender().closeSubInterface?.(OVERLAY_ATMOSPHERE));
   }
   function doubleItemStatement(p, firstItemId, secondItemId, text) {
@@ -7807,7 +7864,7 @@ module.exports = function registerDesertTreasureII(api) {
     const vault = p.getAttribute(ATTR_VAULT_AREA);
     return vault instanceof AncientVaultArea && !vault.isDestroyed() && p.getPrivateArea?.() === vault;
   }
-  holdSceneClicks(api, (p) => inDt2Scene(p) && p.getDialogueManager?.().isActive?.() === true);
+  holdSceneClicks(api, (p) => rides.has(p) || (inDt2Scene(p) && p.getDialogueManager?.().isActive?.() === true));
 
   stranglewood = require("../dt2/Stranglewood.DesertTreasureII")(api, {
     I, N, inChapter, has, syncNativeProgress, markBossStarted, showChapterTitle, ghorrock, nextTicks, infection,

@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Scorpion Catcher",
+  "note": "2026-12-25, branch fix/scorpion-catcher-rsprox-parity: every talk of the quest (Thormac's, the Seer's, Peksa's, Velrak's and Abbot Langley's) and Thormac's enchanting screen end for a player who has died, teleported, been moved away or is in a forced move; before, continuing the box from anywhere started or finished the quest, gave the cage, the dusty key or the first hint, let the player join the order, opened Peksa's shop or enchanted a staff. Each talk has an owner, so another box or menu opened over it, also during the Seer's mirror, stays, takes its own Continue on the tick it comes or later, and moves nothing of the talk on. The Seer's own talk and Mourning's End Part I's are left as they were. Ours: no public recording continues such a box. Verified by server/tests/scorpion-catcher-talks-left.test.cjs; no client was opened.",
+  "implementedIn": [
+    "server/plugins/world/ScopedTalks.js",
+    "server/tests/scorpion-catcher-talks-left.test.cjs"
+  ]
+}

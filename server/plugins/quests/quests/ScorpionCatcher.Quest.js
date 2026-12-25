@@ -17,9 +17,10 @@
  * - The Seer's mirror scene plays with the chatbox closed, a message every 4 ticks (t880-892 / t345-357), and varp 76
  *   goes to 2 as he names the crack in the wall (t897 / t361).
  * - Old wall 2117 is walked through: an invisible wall stands in for it and leaf 1631 beside it for two ticks, with
- *   sound 62 (t1129-1131 / t832-834).
- * - A caught scorpion leaves the world on the tick of the message (t954, t1135, t1236 / t844, t984, t1164). How long it
- *   stays away was not recorded; the NPC definition's respawn time is used.
+ *   sound 62 (t1129-1131 / t832-834). It opens the tick after the player arrives, and they step through on that tick.
+ * - A caught scorpion leaves the world on the tick of the message (t954, t1135, t1236 / t844, t984, t1164), and the cage
+ *   that holds it takes the used cage's slot. How long it stays away was not recorded; the NPC definition's respawn
+ *   time is used.
  *
  * Stages: 0 unstarted, 1 started, 2 first hint known, 3 optional second
  * Seer detail, 4 complete. After the first hint the three scorpions may be
@@ -32,16 +33,23 @@
  * name, so the start gate is enforced here; Prayer is still not treated as a
  * substitute for it.
  *
- * Picking a scorpion up stings for 3 hitpoints (OSRS Wiki, "The first
- * scorpion"), and the post-quest battlestaff service uses the cache interface
- * 332 "thormac" ("What would you like to enchant?"), which lists one
- * "Enchant" button per elemental battlestaff.
+ * Every talk, and Thormac's enchanting screen, ends for a player who dies, teleports or is moved away, and a talk whose
+ * chat another box has taken (world/ScopedTalks.js; ours: no public recording continues such a line).
+ *
+ * Picking a scorpion up stings: the message, and a tick later 3 damage with the player's own hurt sound, wherever they
+ * stood, and no poison (rsprox.net 469, rev 233, t2625-2626, t2708-2709, t2712-2713; after the quest too).
+ *
+ * The post-quest battlestaff service uses the cache interface 332 "thormac" ("What would you like to enchant?"), which
+ * lists one "Enchant" button per elemental battlestaff.
  */
 module.exports = function registerScorpionCatcherQuest(api) {
   const { Skill, Item, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers } = api.core;
-  const { registerQuest, startTranscript, refreshQuestList } = require("../QuestRuntime");
+  const { questStartMessage, registerQuest, startTranscript, refreshQuestList } = require("../QuestRuntime");
   const { ownsAnywhere } = require("../OwnedItems.Quests");
   const PassThroughLoc = require("../../objects/PassThroughLoc");
+  const PlayerHitSounds = require("../../combat/PlayerHitSounds.plugin");
+  const { died } = require("../../world/Landing");
+  const { createTalks, gone } = require("../../world/ScopedTalks");
 
   const PAGE = "Scorpion Catcher";
 
@@ -78,6 +86,9 @@ module.exports = function registerScorpionCatcherQuest(api) {
   const HARD_ENCHANT_PRICE = 30000;
   const ELITE_ENCHANT_PRICE = 20000;
   const COINS = ItemIdentifiers.COINS;
+  /** Where his line on the price leaves it open; he names the player's own (Wiki: Thormac, 21 April 2016). */
+  const PRICE_BLANK = "[20,000 / 30,000 / 40,000]";
+  const THORMAC_PAGE = "Thormac";
   /** The interface's "Enchant" buttons, one per elemental battlestaff (cache script 330). */
   const ENCHANT_STAFF_BY_BUTTON = new Map([
     [3, ItemIdentifiers.SMOKE_BATTLESTAFF],
@@ -139,11 +150,15 @@ module.exports = function registerScorpionCatcherQuest(api) {
     [THIRD_SCORPION_NPC_ID, 4],
   ]);
 
+  /** The completion's jingle (t1352 / t1278). */
+  const COMPLETION_JINGLE = 154;
+
   const START_HOOK = "quest:scorpion-catcher:start";
   /** "finishing-up" ends with this action. */
   const COMPLETE_ACTION_ID = "QeBozC";
-  /** OSRS Wiki: picking a scorpion up stings for 3 hitpoints. */
+  /** Picking a scorpion up: 3 damage, the tick after its message (rsprox.net 469; Wiki: always 3). */
   const STING_DAMAGE = 3;
+  const STING_TICKS = 1;
   /** Thormac hands the cage over as he says this. */
   const CAGE_LINE = "If you go up to the village of Seers, to the North of here, one of them will be able to tell you where the scorpions are now.";
   /** The Seer looks into his mirror once this is continued. */
@@ -161,8 +176,10 @@ module.exports = function registerScorpionCatcherQuest(api) {
   const SEER_RETRIEVED_OPTION = "I've retrieved the scorpion from near the spiders.";
 
   let quest;
-  /** Players with Thormac's enchanting interface open. */
-  const enchanting = new WeakSet();
+  /** The guard every quest talk goes through, and Thormac's after it. */
+  const talks = createTalks(api, [PAGE, THORMAC_PAGE]);
+  /** Players with Thormac's enchanting interface open (or about to) -> their teleports so far. */
+  const enchanting = new WeakMap();
 
   const has = (player, itemId) => player.getInventory().getAmount(itemId) > 0;
 
@@ -229,11 +246,14 @@ module.exports = function registerScorpionCatcherQuest(api) {
     player.getSkillManager().addExperiences(Skill.STRENGTH, 6625);
   }
 
-  /** A hit the player takes, like the trap damage other quests apply. */
-  function sting(player, amount) {
-    const hit = api.core.HitDamage && new api.core.HitDamage(amount, api.core.HitMask.RED);
-    const queue = player.getCombat?.()?.getHitQueue?.();
-    if (hit && queue?.addPendingDamage) queue.addPendingDamage([hit]);
+  /** The scorpion's hit, with the player's own hurt sound. None for one who has died since the message. */
+  function sting(player) {
+    if (died(player)) return;
+    const { HitDamage, HitMask } = api.core;
+    const hit = new HitDamage(STING_DAMAGE, HitMask.RED).onApplied((dealt) => {
+      if (dealt > 0) PlayerHitSounds.playOwnHurtSound(player);
+    });
+    player.getCombat().getHitQueue().addPendingDamage([hit]);
   }
 
   function selectVariant({ npcId, player }) {
@@ -289,19 +309,21 @@ module.exports = function registerScorpionCatcherQuest(api) {
     if (quest.getStage(player) < STAGE_STARTED) {
       giveCage(player);
       quest.setStage(player, STAGE_STARTED);
+      player.sendMessage(questStartMessage(player, PAGE)); // with varp 76, before his reply shows (t751 / t272)
     }
   }
 
   /** The lines a live effect lands on (see the header's ticks). */
   function handleLine(event) {
     const { player, npcId, text } = event;
+    if (event.playing?.page === THORMAC_PAGE) event.text = text.replace(PRICE_BLANK, () => enchantPrice(player).toLocaleString("en-US"));
     if (event.playing?.page !== PAGE) return;
     if (npcId === THORMAC_NPC_ID && text === CAGE_LINE) {
       event.before = () => {
         if (giveCage(player)) player.sendMessage("Thormac gives you a cage.");
       };
     } else if (npcId === SEER_NPC_ID && text === MIRROR_LINE) {
-      event.after = () => lookIntoMirror(player);
+      event.after = () => lookIntoMirror(event);
       event.pauseTicks = MIRROR_MESSAGES.length * MIRROR_MESSAGE_TICKS;
     } else if (npcId === SEER_NPC_ID && text === FIRST_HINT_LINE) {
       event.before = () => {
@@ -310,18 +332,15 @@ module.exports = function registerScorpionCatcherQuest(api) {
     }
   }
 
-  /** The Seer's mirror: a message as the chatbox closes and one every 4 ticks, until the player leaves the conversation. */
-  function lookIntoMirror(player) {
+  /** The Seer's mirror: a message as the chatbox closes and one every 4 ticks, while the conversation goes on. */
+  function lookIntoMirror(event) {
+    const { player } = event;
     const [first, ...rest] = MIRROR_MESSAGES;
     player.sendMessage(first);
-    const current = () => player.getDialogueManager().getCurrent();
-    // The conversation's own pause is in place once this tick is over.
-    later(player, 1, () => {
-      const pause = current();
-      rest.forEach((message, index) => later(player, (index + 1) * MIRROR_MESSAGE_TICKS - 1, () => {
-        if (pause && current() === pause) player.sendMessage(message);
-      }));
-    });
+    const going = talks.going(event);
+    rest.forEach((message, index) => later(player, (index + 1) * MIRROR_MESSAGE_TICKS, () => {
+      if (going()) player.sendMessage(message);
+    }));
   }
 
   function handleAction(event) {
@@ -360,11 +379,11 @@ module.exports = function registerScorpionCatcherQuest(api) {
     if (!quest.isComplete(player)) return;
     event.handled = true;
     event.end = true;
-    enchanting.add(player);
+    enchanting.set(player, player.getTeleportSerial?.());
     // Ending the conversation closes its window on this tick, which would remove
     // an interface opened now. Open Thormac's screen once that close has finished.
     later(player, 1, () => {
-      if (!enchanting.has(player) || !quest.isComplete(player)) return;
+      if (!stillEnchanting(player) || !quest.isComplete(player)) return;
       const sender = player.getPacketSender();
       // A newer main interface takes priority over this deferred optional service.
       if (sender.getSubInterfaceAt(MAIN_MODAL_TARGET_UID)) {
@@ -373,6 +392,14 @@ module.exports = function registerScorpionCatcherQuest(api) {
       }
       sender.sendInterface(ENCHANT_INTERFACE);
     });
+  }
+
+  /** Whether the player is still with Thormac for his service; it ends for one who has died or been moved away. */
+  function stillEnchanting(player) {
+    if (!enchanting.has(player)) return false;
+    if (!gone(player) && enchanting.get(player) === player.getTeleportSerial?.()) return true;
+    enchanting.delete(player);
+    return false;
   }
 
   function enchantPrice(player) {
@@ -389,6 +416,11 @@ module.exports = function registerScorpionCatcherQuest(api) {
     const { player } = event;
     if (event.groupId !== ENCHANT_INTERFACE) return;
     if (!enchanting.has(player)) return;
+    if (!stillEnchanting(player)) {
+      event.handled = true;
+      player.getPacketSender().closeInterface(ENCHANT_INTERFACE);
+      return;
+    }
     const button = MYSTIC_STAFF_BY_BATTLESTAFF.has(event.itemId)
       ? event.itemId
       : ENCHANT_STAFF_BY_BUTTON.get(event.childId);
@@ -421,6 +453,14 @@ module.exports = function registerScorpionCatcherQuest(api) {
     }
   }
 
+  /** Thormac's talks and, while the quest has him, the Seer's: his own talk and Mourning's End Part I's are not this quest's. */
+  function talkOwned(event) {
+    const stage = quest.getStage(event.player);
+    const ours = event.npcId === THORMAC_NPC_ID
+      || (event.npcId === SEER_NPC_ID && stage >= STAGE_STARTED && stage < STAGE_COMPLETE);
+    if (ours) talks.play(event);
+  }
+
   /** A lost cage can be replaced by talking to Thormac again while in progress. */
   function handleThormacRecovery(event) {
     const { player, npcId, clickType, definition } = event;
@@ -428,7 +468,7 @@ module.exports = function registerScorpionCatcherQuest(api) {
     const action = definition?.getActions?.()?.[(clickType ?? 1) - 1];
     if (action && action !== "Talk-to") return;
     const stage = quest.getStage(player);
-    if (stage < STAGE_STARTED || stage >= STAGE_COMPLETE) return;
+    if (stage < STAGE_STARTED || stage >= STAGE_COMPLETE || gone(player)) return;
     giveCage(player);
   }
 
@@ -441,7 +481,7 @@ module.exports = function registerScorpionCatcherQuest(api) {
     const stage = quest.getStage(player);
     if (stage < STAGE_FIRST_HINT || stage >= STAGE_COMPLETE) return;
     event.handled = true;
-    startTranscript(api, player, npcId, PAGE, "second-and-third-scorpions-brotherly-love");
+    startTranscript(api, player, npcId, PAGE, "second-and-third-scorpions-brotherly-love", undefined, event.npc ?? null, { scoped: true });
   }
 
   /** Picking a scorpion up stings for 3 hitpoints; the cage is the way to catch it. */
@@ -452,7 +492,7 @@ module.exports = function registerScorpionCatcherQuest(api) {
     if (actions && actions[(clickType ?? 1) - 1] !== "Pick-up") return;
     event.handled = true;
     player.sendMessage("The scorpion stings you!");
-    sting(player, STING_DAMAGE);
+    later(player, STING_TICKS, () => sting(player));
   }
 
   function requiredStageForScorpion() {
@@ -477,8 +517,7 @@ module.exports = function registerScorpionCatcherQuest(api) {
     }
     const nextItemId = CAGE_ITEM_BY_MASK.get(currentMask | scorpionBit);
     if (nextItemId === undefined) return;
-    player.getInventory().deleteNumber(event.itemId, 1);
-    player.getInventory().adds(nextItemId, 1);
+    player.getInventory().setItem(event.slot, new Item(nextItemId, 1)).refreshItems();
     player.sendMessage("You catch a scorpion!");
     takeScorpion(event.target);
   }
@@ -502,6 +541,11 @@ module.exports = function registerScorpionCatcherQuest(api) {
     }
     event.handled = true;
     walkThroughSecretWall(player, event.object);
+  }
+
+  /** The search is answered before the tick's movement, so the wall opens and the player steps through on one tick. */
+  function routeSecretWall(event) {
+    if (event.objectId === SECRET_WALL_ID && event.clickType === 1) event.operateBeforeMovement = true;
   }
 
   /** Opens the wall for two ticks and walks the player through it, in or out (the header's captured sequence). */
@@ -554,6 +598,7 @@ module.exports = function registerScorpionCatcherQuest(api) {
     completionValue: STAGE_COMPLETE,
     questPoints: 1,
     xpRewards: [{ skillId: Skill.STRENGTH.getIndex(), amount: 6625, label: "Strength" }],
+    completionJingleId: COMPLETION_JINGLE,
     scrollItemId: ItemIdentifiers.SCORPION_CAGE_2,
     scrollItemZoom: 400,
     scrollItemPosition: [78, 128],
@@ -563,15 +608,18 @@ module.exports = function registerScorpionCatcherQuest(api) {
 
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
-  api.onCustomEvent("npc-dialogue:hook", handleStartHook);
-  api.onCustomEvent("npc-dialogue:line", handleLine);
-  api.onCustomEvent("npc-dialogue:action", handleAction);
-  api.onCustomEvent("npc-dialogue:choice", handleChoice);
+  talks.listen("npc-dialogue:hook", handleStartHook);
+  talks.listen("npc-dialogue:line", handleLine);
+  talks.listen("npc-dialogue:action", handleAction);
+  talks.listen("npc-dialogue:choice", handleChoice);
+  talks.holdAll();
   api.onNpcInteraction(handleThormacRecovery);
+  api.onNpcInteraction(talkOwned);
   api.onNpcInteraction(handlePeksa);
   api.onNpcInteraction(handleScorpionInteraction);
   api.onItemOnNpc(onCageOnScorpion);
   api.onObjectInteraction(handleSecretWall);
+  api.onObjectRoute(routeSecretWall);
   api.onPlayerLogin(handleLogin);
   api.onInterfaceActionClick(handleEnchantClick);
   api.onCustomEvent("interface:closed", handleInterfaceClosed);

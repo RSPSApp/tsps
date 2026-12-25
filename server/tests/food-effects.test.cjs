@@ -26,12 +26,11 @@ const customEvents = [];
 const NOT_FOOD = {
   "Handled by another plugin": ["Poisoned cheese", "White pearl", "Honey locust"],
   "Not plain food: a quest, event or minigame item with its own effect (Wiki)": [
-    "Abyssal potato", "Bologano fruit", "Bruised banana", "Cave nightshade",
-    "Chocolate strawberry", "Dwarven rock cake", "Fishlike thing", "Golovanova fruit",
-    "Infernal eel", "Jar of congealed blood", "Leechfin", "Leftovers", "Logavano fruit", "Melted easter egg", "Mint cake",
+    "Abyssal potato", "Bruised banana", "Cave nightshade",
+    "Chocolate strawberry", "Dwarven rock cake",
+    "Infernal eel", "Jar of congealed blood", "Leechfin", "Leftovers", "Melted easter egg", "Mint cake",
     "Mystery fruit", "Nightshade", "Poison karambwan", "Rock cake",
-    "Rotten apple", "Rotten potato", "Sacred eel", "Seaweed sandwich", "Shrunk ogleroot",
-    "Special super hot kebab", "Spicy stew", "Sweetcorn", "Tchiki nut paste",
+    "Rotten potato", "Spicy stew", "Sweetcorn", "Tchiki nut paste",
     "Servery cooked meat", "Servery meat pie", "Servery pineapple pizza", "Servery plain pizza",
     "Servery potato", "Servery stew",
   ],
@@ -135,12 +134,13 @@ function createPlayer({ hp = 50, maxHp = 99, at = new Location(3222, 3222, 0) } 
 }
 
 test("the data: every food and bite is an Eat item in the cache, and every Eat item is food or listed", () => {
-  const eatNames = new Set();
+  const eatNames = new Set(), options = new Map();
   const { items } = core.CacheDefinitions.getCounts();
   for (let itemId = 0; itemId < items; itemId++) {
     if (!core.CacheDefinitions.hasItem(itemId)) continue;
     const definition = core.CacheDefinitions.getItem(itemId);
     if (definition.noteTemplate >= 0 || definition.placeholderTemplate >= 0) continue;
+    options.set(definition.name, [...options.get(definition.name) ?? [], ...definition.inventoryActions ?? []]);
     if ((definition.inventoryActions ?? []).some(option => option === "Eat" || (option !== "Eat" && DATA.foods.some(food => food.name === definition.name && food.option === option)))) eatNames.add(definition.name);
   }
   const foodNames = new Set();
@@ -154,7 +154,10 @@ test("the data: every food and bite is an Eat item in the cache, and every Eat i
       assert.ok(Food._test.leftover(food, count - 1) > 0, `${food.name} leaves a ${food.leaves}`);
     }
   }
-  const listed = new Set(Object.values(NOT_FOOD).flat());
+  const listed = new Set([...Object.values(NOT_FOOD).flat(), ...Object.keys(DATA.inedible)]);
+  for (const [name, { option = "Eat" }] of Object.entries(DATA.inedible)) {
+    assert.ok(options.get(name).includes(option), `${name} has the option ${option}`);
+  }
   for (const name of listed) assert.ok(!foodNames.has(name), `${name} is both food and not food`);
   const missing = [...eatNames].filter((name) => !foodNames.has(name) && !listed.has(name));
   assert.deepEqual(missing, [], "Eat items with no food entry and no reason");

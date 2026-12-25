@@ -27,7 +27,7 @@ const DEATH_TICKS = 7;
 const FREEZE_GRAPHICS = new Map([[361, 8], [363, 16], [367, 24], [369, 32], [181, 8], [180, 16], [179, 24]]);
 const PROTECT_FROM_MAGIC_ICON = 2;
 const PLAYER_INTERACTION_OFFSET = 0x10000; // a face-entity index above this is a player (PlayerSession.PLAYER_INTERACTION_OFFSET)
-const cache = new WeakMap(); // observer -> { tick, scene }
+const cache = new WeakMap(); // observer -> { tick, decoded, syncs, scene }
 const steps = new WeakMap(); // observer -> the client's own last tiles
 
 function recentAnim(record, ids, ticks, now) {
@@ -132,8 +132,9 @@ function entryOf(core, record, now) {
 function clientScene(core, observer) {
   const tick = core.World.getProcessCycle?.() ?? 0;
   const cached = cache.get(observer);
-  if (cached && cached.tick === tick) return cached.scene;
   const decoded = ClientView.track(observer, core.World).scene;
+  // Something that reads during a tick, before this client is sent it, sees the last one: that must not be kept for the rest of the tick.
+  if (cached && cached.tick === tick && cached.decoded === decoded && cached.syncs === decoded.syncs) return cached.scene;
   const now = decoded.tick;
   const own = decoded.players.get(decoded.localIndex);
   const self = own ? entryOf(core, own, now) : null;
@@ -154,12 +155,13 @@ function clientScene(core, observer) {
     self.boat = boat ? { ...deckTileToWorld(boat, self.x, self.y), z: 0 } : null;
     let walked = steps.get(observer);
     if (!walked) steps.set(observer, (walked = []));
-    if (walked.at(-1)?.tick !== tick) walked.push({ tick, x: self.x, y: self.y, z: self.z });
+    if (walked.at(-1)?.tick === tick) walked.pop();
+    walked.push({ tick, x: self.x, y: self.y, z: self.z });
     while (walked.length > 4) walked.shift();
   }
   const byActor = new Map([...players, ...npcs].filter((entry) => entry.actor).map((entry) => [entry.actor, entry]));
   const scene = { tick, self, players, npcs, of: (actor) => byActor.get(actor) ?? null, steps: steps.get(observer) ?? [] };
-  cache.set(observer, { tick, scene });
+  cache.set(observer, { tick, decoded, syncs: decoded.syncs, scene });
   return scene;
 }
 

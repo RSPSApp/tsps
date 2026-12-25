@@ -84,7 +84,8 @@ The Wiki transcript states these lines; live words them differently, and the que
 - Each ringer gets their own Zavistic at the bell, seen and spoken to by them alone (the capture has one player; whether
   others see him is not recorded).
 - Bert's refusal when 17 Thieving or 49 Crafting is missing, on "Yes.": "You do not meet all of the requirements to start
-  The Hand in the Sand quest." The capture met the requirements.
+  The Hand in the Sand quest." The recordings met the requirements. The levels are the player's own: neither can be boosted
+  (Wiki).
 - A talk, box or menu ends for a player who has died, teleported or been moved since it opened: its continue gives
   nothing and moves nothing on. A forced move counts from its start, here and below. The bell's Zavistic doesn't come for one who has left or has another chat up by then.
 - A death, a teleport or a move ends the sandpit cutscene on that tick, with the runes and the bucket still there; so does

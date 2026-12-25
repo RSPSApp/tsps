@@ -832,12 +832,12 @@ module.exports = function registerHandInTheSandQuest(api) {
   // Dialogue hooks / actions
   // ==========================================================================
 
-  /** 17 Thieving and 49 Crafting, checked on Bert's "Yes."; the stage itself comes with the hand. */
+  /** 17 Thieving and 49 Crafting of the player's own (Wiki: neither is boostable), checked on Bert's "Yes."; the stage itself comes with the hand. */
   function meetsRequirements(player) {
     const skills = player.getSkillManager();
     return (
-      skills.getCurrentLevel(Skill.THIEVING) >= 17 &&
-      skills.getCurrentLevel(Skill.CRAFTING) >= 49
+      skills.getMaxLevel(Skill.THIEVING) >= 17 &&
+      skills.getMaxLevel(Skill.CRAFTING) >= 49
     );
   }
 

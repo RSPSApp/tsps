@@ -198,3 +198,17 @@ test("the sandpit scene's first box: live's words (t8605)", async (t) => {
   await h.clickObject(f, BELL, BELL_AT);
   assert.ok(said(await play(f), "The Wizard chants and your attention is taken to the sandpit where Bert found the hand."));
 });
+
+// --- The requirements are the player's own levels (Wiki: neither can be boosted) ---
+
+test("a boost to 17 Thieving or 49 Crafting doesn't start the quest, and a drained level doesn't stop it", async () => {
+  const { Skill } = { get Skill() { return h.core.Skill; } };
+  for (const [own, now, starts] of [[[16, 49], [20, 49], false], [[17, 48], [17, 53], false], [[17, 49], [5, 5], true]]) await each(async (t) => {
+    const f = await open(t, TALKS["the start"], { begin: false }), skills = f.player.getSkillManager();
+    [Skill.THIEVING, Skill.CRAFTING].forEach((skill, i) => skills.setMaxLevels(skill, own[i]).setCurrentLevel(skill, now[i], false));
+    await h.talk(f, f.npc);
+    await play(f, TALKS["the start"].picks);
+    assert.equal(h.stage(f), starts ? 10 : 0, `${own} at ${now}`);
+    assert.equal(amount(f, I.SANDY_HAND), starts ? 1 : 0);
+  });
+});

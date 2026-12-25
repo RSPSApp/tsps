@@ -404,3 +404,16 @@ test("once sent to Betty the player isn't offered the teleport again", async (t)
   await h.choose(f, options[2]);
   assert.ok(h.shown(f), "the others still answer");
 });
+
+// --- No more lenses once nothing needs one (Wiki, "Rose-tinted lens") ---
+
+test("a rose-tinted lens can be made until this quest and While Guthix Sleeps are both done", async () => {
+  for (const [stage, guthix, made] of [[70, true, true], [160, false, true], [160, true, false]]) await each(async (t) => {
+    const f = await open(t, { stage, npc: "BETTY", items: () => [I.PINK_DYE, I.LANTERN_LENS] }, { begin: false });
+    if (guthix) { const wgs = h.quest("while_guthix_sleeps"); wgs.setStage(f.player, wgs.completionValue); }
+    await used(f, I.PINK_DYE, { kind: "inventory", slot: slotOf(f, I.LANTERN_LENS) });
+    await play(f);
+    assert.deepEqual([amount(f, I.ROSE_TINTED_LENS), amount(f, I.PINK_DYE)], made ? [1, 0] : [0, 1], `${stage}, ${guthix}`);
+    assert.equal(messages(f).includes("You have no need for a rose-tinted lens right now."), !made);
+  });
+});

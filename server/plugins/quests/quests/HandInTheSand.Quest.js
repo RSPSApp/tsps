@@ -1663,6 +1663,13 @@ module.exports = function registerHandInTheSandQuest(api) {
         player.sendMessage("Nothing interesting happens.");
         return;
       }
+      // Wiki, "Rose-tinted lens": it can't be made once this quest and While Guthix Sleeps are both done.
+      const wgs = { player, key: "while_guthix_sleeps" };
+      api.emitCustomEvent("quest:is-complete", wgs);
+      if (quest.isComplete(player) && wgs.complete === true) {
+        player.sendMessage("You have no need for a rose-tinted lens right now.");
+        return;
+      }
       player.getInventory().deleteNumber(PINK_DYE, 1);
       player.getInventory().deleteNumber(LANTERN_LENS, 1);
       player.getInventory().adds(ROSE_TINTED_LENS, 1);

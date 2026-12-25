@@ -674,8 +674,8 @@ test('MAG marketing and the Colosseum: kebabs (12/14), Lelia eats one (16/18), t
   assert.deepEqual(p.log.filter(row => /^sendHide(Npc|Obj)Ops$/.test(row[0])).slice(-2).map(row => row[1]), [false, false], 'the fight shows ops again');
   h.tick(2); assert.equal(p.blocked, false); assert.equal(minotaur.target, p, 'it attacks unprompted (#8252)');
   assert.equal(guarded('player:world-input'), false, 'the fight is played with clicks'); assert.ok(openedTabs() >= 9, 'and with the side tabs back');
-  h.hooks.onNpcDeath[0]({ npc: minotaur, npcId: N.MINOTAUR_7, killer: p });
-  h.tick(1); assert.equal(h.quest.getStage(p), 22); h.tick(2);
+  h.hooks.onNpcDeathAnimation.forEach(fn => fn({ npc: minotaur, npcId: N.MINOTAUR_7 }));
+  h.tick(5); assert.equal(h.quest.getStage(p), 22); h.tick(2);
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [1820, 9484]); assert.equal(p.getArea(), null);
   h.tick(4); assert.match(p.text, /^You put on a good performance in there/);
   h.continueUntil(p, () => p.text.startsWith('Now, I need to get things ready')); assert.equal(h.quest.getStage(p), 24);
@@ -687,14 +687,15 @@ test('MAG marketing and the Colosseum: kebabs (12/14), Lelia eats one (16/18), t
 test("MAG minotaur: three melee swings then the Moo! magic, and each threshold's Moooooo! shout makes it a tick faster", () => {
   const { h } = mag();
   const Method = h.hooks.registerNpcCombatMethodProvider[0];
-  const minotaur = { animations: [], graphics: [], performAnimation: a => minotaur.animations.push(a.getId()), performGraphic: g => minotaur.graphics.push(g.id), forceChat: text => { minotaur.said = text; }, isPlayer: () => false };
+  const minotaur = { animations: [], graphics: [], getLocation: () => new core.Location(1824, 3112, 0), getHitpoints: () => minotaur.hitpoints ?? 100, getMaxHitpoints: () => 100, performAnimation: a => minotaur.animations.push(a.getId()), performGraphic: g => minotaur.graphics.push(g.id), forceChat: text => { minotaur.said = text; }, isPlayer: () => false };
   const target = player();
   // A fresh method per swing, as the provider builds them: the fight state stays on the NPC.
   const swing = () => { const method = new Method(minotaur); const speed = method.attackSpeed(minotaur); method.start(minotaur, target); return speed; };
   assert.deepEqual([swing(), swing(), swing()], [5, 5, 5]); assert.deepEqual(minotaur.animations, [11584, 11584, 11584]);
   h.tick(2); assert.equal(minotaur.said, undefined); h.tick(1); assert.equal(minotaur.said, 'Moo!', 'the warning half a cycle before the magic swing');
   assert.equal(swing(), 5); assert.equal(minotaur.animations.at(-1), 11585); assert.deepEqual(minotaur.graphics, [2950]);
-  minotaur.__minotaurFight.shouts++; assert.equal(swing(), 3); assert.equal(minotaur.animations.at(-1), 11586); assert.equal(minotaur.said, 'Moooooo!');
+  minotaur.hitpoints = 50; assert.equal(swing(), 5); assert.equal(minotaur.animations.at(-1), 11584, 'no shout at exactly half');
+  minotaur.hitpoints = 49; assert.equal(swing(), 3); assert.equal(minotaur.animations.at(-1), 11586); assert.equal(minotaur.said, 'Moooooo!');
   assert.equal(target.log.filter(row => row[0] === 'sendCameraShake').length, 3);
   assert.equal(swing(), 4, 'a tick faster after the shout');
   assert.deepEqual(target.log.filter(row => row[0] === 'sendSound').map(row => row[1]), [9707], 'the shout sound only: the magic swing has none of its own');

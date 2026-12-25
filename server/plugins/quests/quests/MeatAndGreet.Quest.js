@@ -28,6 +28,7 @@ module.exports = function registerMeatAndGreetQuest(api) {
     ActionDialogue,
     Animation,
     Boundary,
+    CombatFactory,
     CombatMethod,
     CombatType,
     CountdownTask,
@@ -176,13 +177,18 @@ module.exports = function registerMeatAndGreetQuest(api) {
   const EAT_ANIMATION = 829;
   const EAT_SOUND = 2393;
 
-  // Captured minotaur attacks: melee 11584, the "Moo!" magic 11585 (gfx 2950, impact 2951 or
-  // splash 85 two ticks later) every fourth swing, and the "Moooooo!" shouts (11586, sound 9707
-  // and a camera shake) at 50% and 25% hitpoints that make its attacks a tick faster. The magic
-  // swing has no sound of its own (8035 is the minotaur's defend growl on the player's hits).
+  // Recorded minotaur attacks (d53c688b24434f6e8f477502f0e8de91@2402-2484, 8b105f45c5924287a09411ccef9d1f0d@7783-7963, rsprox.net
+  // 1695@8608-8694): three melee swings (11584) and the "Moo!" magic (11585, gfx 2950), whose impact comes two ticks on, a hit (2951)
+  // or a splash (85) with its sound. Under 50% and 25% hitpoints, not at them (melee at exactly 25%:
+  // c610ddfe5d614d4bb1d40b25b10f4007@5876-5887; "Moo!" and magic at exactly 50%: rsprox.net 1695@8661-8671), it shouts "Moooooo!"
+  // (11586, sound 9707 and a camera shake): the count starts again, its attacks are a tick faster, and the magic follows every second
+  // melee swing. The swing after a magic one takes four ticks at its fastest (464c82fd0640467b905888cfb0ad4607@1120-1254). Not modelled:
+  // in every phase it can come sooner when the player hits it as it casts or a tick on. 8035 is its growl at the player's hits.
   const MINOTAUR = {
-    melee: 11584, magic: 11585, shout: 11586, cast: 2950, impact: 2951, splash: 85, shoutSound: 9707,
-    speed: 5, shoutSpeed: 3, magicEvery: 4, thresholds: [0.5, 0.25],
+    melee: 11584, magic: 11585, shout: 11586, cast: 2950, shoutSound: 9707,
+    hit: { graphic: 2951, sound: 219 }, splash: { graphic: 85, sound: 227 }, impactHeight: 120, impactTicks: 2, deathTicks: 4,
+    speed: 5, shoutSpeed: 3, magicSpeed: 4, meleeSwings: 3, meleeSwingsAfterShout: 2, thresholds: [0.5, 0.25],
+    warningSound: 370, warningRange: 30, warningSize: 15,
   };
 
   const CYCLES_PER_TICK = 30;
@@ -1033,7 +1039,8 @@ module.exports = function registerMeatAndGreetQuest(api) {
     }
     hold(player);
     fade(player, true);
-    controls(player, true);
+    player.getMovementQueue().reset().setBlockMovement(true);
+    later(scenes.get(player) ?? player, 1, () => minimapOff(player));
     later(scenes.get(player) ?? player, 2, () => {
       let scene = scenes.get(player);
       if (scene) {
@@ -1098,75 +1105,40 @@ module.exports = function registerMeatAndGreetQuest(api) {
   function minotaurDefeated(player) {
     const scene = scenes.get(player);
     if (!scene) return;
+    player.getPacketSender().sendCameraReset();
     later(scene, 1, () => {
       advance(player, STAGE_MINOTAUR_DEAD);
       fade(player, true);
-      controls(player, true);
+      player.getMovementQueue().reset().setBlockMovement(true);
     });
+    later(scene, 2, () => minimapOff(player));
     later(scene, 3, () => {
       endScene(player, false, true);
       player.moveTo(new Location(...LOBBY_TILE));
       face(player, [LOBBY_TILE[0], LOBBY_TILE[1] + 1]);
-      controls(player, true);
       later(player, 2, () => { fade(player, false); controls(player, false); });
-      later(player, 4, () => talks.play(player, LELIA_NPC_ID, PAGE, "guerilla-marketing-talking-to-lelia-after-killing-the-minotaur"));
+      later(player, 4, () => {
+        const lelia = stepToLelia(player);
+        talks.play(player, LELIA_NPC_ID, PAGE, "guerilla-marketing-talking-to-lelia-after-killing-the-minotaur", null, lelia);
+      });
     });
+  }
+
+  /** The player goes up to Lelia, a step away, as she speaks to them. */
+  function stepToLelia(player) {
+    const at = player.getLocation();
+    const lelia = [...World.getNpcs()].find((npc) => npc?.getId() === LELIA_NPC_ID && npc.getLocation().isWithinDistance(at, 5));
+    if (!lelia) return null;
+    lelia.setPositionToFace(at);
+    const to = lelia.getLocation(), away = (x, y) => Math.abs(to.getX() - x) + Math.abs(to.getY() - y);
+    const beside = [[0, 0], [0, 1], [1, 0], [0, -1], [-1, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]].find(([dx, dy]) => away(at.getX() + dx, at.getY() + dy) === 1);
+    if (beside && (beside[0] || beside[1])) player.getMovementQueue().walkStep(...beside);
+    return lelia;
   }
 
   // ==========================================================================
   // Combat: the alpha's pack and the minotaur
   // ==========================================================================
-
-  /** The provider builds a method per attack, so the fight's state lives on the minotaur. */
-  class QuestMinotaurCombat extends CombatMethod {
-    constructor(npc) {
-      super();
-      this.state = npc ? (npc.__minotaurFight ??= { swings: 0, speed: MINOTAUR.speed, shouts: 0, current: "melee" })
-        : { swings: 0, speed: MINOTAUR.speed, shouts: 0, current: "melee" };
-    }
-    /** What the next swing is; attackSpeed runs before start, so this must not change state. */
-    kind() {
-      const state = this.state;
-      if (state.shouts > 0) return "shout";
-      return state.swings % MINOTAUR.magicEvery === MINOTAUR.magicEvery - 1 ? "magic" : "melee";
-    }
-    type() { return this.state.current === "magic" ? CombatType.MAGIC : CombatType.MELEE; }
-    attackSpeed() { return this.kind() === "shout" ? MINOTAUR.shoutSpeed : this.state.speed; }
-    attackDistance() { return 1; }
-    start(npc, target) {
-      const state = this.state;
-      state.current = this.kind();
-      if (state.current === "shout") {
-        state.shouts--;
-        state.speed--;
-        npc.performAnimation(new Animation(MINOTAUR.shout));
-        npc.forceChat("Moooooo!");
-        const sender = target.getPacketSender?.();
-        sender?.sendSound(MINOTAUR.shoutSound, 1, 0);
-        if (sender) for (let axis = 0; axis < 3; axis++) CameraShake.send(sender, "combat", axis, 5, 0, 0);
-        later(npc, 2, () => target.getPacketSender?.().sendCameraReset());
-        return;
-      }
-      state.swings++;
-      if (state.current === "magic") {
-        npc.performAnimation(new Animation(MINOTAUR.magic));
-        npc.performGraphic(new Graphic(MINOTAUR.cast));
-        return;
-      }
-      npc.performAnimation(new Animation(MINOTAUR.melee));
-      // The "Moo!" warning comes half a cycle before the magic swing.
-      if (this.kind() === "magic") later(npc, state.speed - Math.floor(state.speed / 2), () => npc.forceChat("Moo!"));
-    }
-    hits(npc, target) {
-      const current = this.state.current;
-      if (current === "shout") return [];
-      if (current !== "magic") return [new PendingHit(npc, target, this, 0)];
-      const hit = new PendingHit(npc, target, this, 2);
-      const blocked = !hit.isAccurate() || PrayerHandler.isActivated(target, PrayerHandler.PROTECT_FROM_MAGIC);
-      target.performGraphic(new Graphic(blocked ? MINOTAUR.splash : MINOTAUR.impact, 60, 120));
-      return [hit];
-    }
-  }
 
   /** The den's scene while its alpha lives. */
   function alphaScene(npc) {
@@ -1180,21 +1152,6 @@ module.exports = function registerMeatAndGreetQuest(api) {
     if (!scene || now < scene.nextCall) return;
     scene.nextCall = now + NEXT_CALL_TICKS;
     callPack(scene.owner, scene);
-  }
-
-  /** The minotaur shouts at its thresholds. */
-  function handleHitResolved({ target }) {
-    const scene = scenes.get(target?.__meatAndGreetOwner);
-    if (!scene) return;
-    const ratio = target.getHitpoints() / Math.max(1, target.getMaxHitpoints?.() ?? 1);
-    if (target === scene.minotaur && target.getHitpoints() > 0) {
-      const fight = new QuestMinotaurCombat(target).state;
-      scene.thresholds ??= [...MINOTAUR.thresholds];
-      while (scene.thresholds.length && ratio <= scene.thresholds[0]) {
-        scene.thresholds.shift();
-        fight.shouts++;
-      }
-    }
   }
 
   /** The call goes with a swing of the alpha's own; the wolf it brings comes two ticks later, and sets off two after that. */
@@ -1283,12 +1240,87 @@ module.exports = function registerMeatAndGreetQuest(api) {
     hits(npc, target) { return [new PendingHit(npc, target, this, Math.floor(this.end(npc, target) / CYCLES_PER_TICK))]; }
   }
 
-  function handleNpcDeath(event) {
-    const owner = event.npc?.__meatAndGreetOwner;
-    const scene = owner ? scenes.get(owner) : null;
-    if (!scene) return;
-    scene.actors = scene.actors.filter((npc) => npc !== event.npc);
-    if (event.npc === scene.minotaur && stage(owner) === STAGE_FIGHT) minotaurDefeated(owner);
+  /** The minotaur's magic, resolved as it lands. */
+  class MinotaurMagic extends CombatMethod {
+    type() { return CombatType.MAGIC; }
+    start() {}
+    hits() { return []; }
+  }
+
+  /** The provider builds a method per attack, so the fight's state lives on the minotaur. */
+  class QuestMinotaurCombat extends CombatMethod {
+    constructor(npc) {
+      super();
+      this.state = (npc && npc.__minotaurFight) || { melees: 0, speed: MINOTAUR.speed, shouts: 0, current: "melee" };
+      if (npc) npc.__minotaurFight = this.state;
+    }
+    /** What the next swing is; attackSpeed runs before start, so this must not change state. A magic swing already due goes before a shout. */
+    kind(npc) {
+      const { melees, shouts } = this.state;
+      if (melees >= (shouts > 0 ? MINOTAUR.meleeSwingsAfterShout : MINOTAUR.meleeSwings)) return "magic";
+      const ratio = npc.getHitpoints() / Math.max(1, npc.getMaxHitpoints());
+      return ratio < MINOTAUR.thresholds[shouts] ? "shout" : "melee";
+    }
+    type() { return CombatType.MELEE; }
+    attackSpeed(npc) {
+      const kind = this.kind(npc);
+      if (kind === "shout") return MINOTAUR.shoutSpeed;
+      return kind === "magic" ? Math.max(MINOTAUR.magicSpeed, this.state.speed) : this.state.speed;
+    }
+    attackDistance() { return 1; }
+    start(npc, target) {
+      const state = this.state;
+      state.current = this.kind(npc);
+      if (state.current === "shout") return this.shout(npc, target);
+      if (state.current === "magic") return this.cast(npc, target);
+      state.melees++;
+      npc.performAnimation(new Animation(MINOTAUR.melee));
+      // The "Moo!" warning comes half a cycle before the magic swing.
+      if (this.kind(npc) === "magic") later(npc, state.speed - Math.floor(state.speed / 2), () => this.warn(npc, target));
+      return undefined;
+    }
+    shout(npc, target) {
+      Object.assign(this.state, { melees: 0, shouts: this.state.shouts + 1, speed: this.state.speed - 1 });
+      npc.performAnimation(new Animation(MINOTAUR.shout));
+      npc.forceChat("Moooooo!");
+      const sender = target.getPacketSender?.();
+      if (!sender) return;
+      sender.sendSound(MINOTAUR.shoutSound, 1, 0);
+      for (let axis = 0; axis < 3; axis++) CameraShake.send(sender, "combat", axis, 5, 0, 0);
+      later(npc, 2, () => sender.sendCameraReset());
+    }
+    warn(npc, target) {
+      if (!this.fighting(npc, target)) return;
+      const at = npc.getLocation();
+      npc.forceChat("Moo!");
+      target.getPacketSender?.().sendAreaSound(MINOTAUR.warningSound, at.getX(), at.getY(), at.getZ(), 1, 0, MINOTAUR.warningRange, MINOTAUR.warningSize);
+    }
+    /** Whether the fight still goes on: a swing's later half comes from the living, at the living. */
+    fighting(npc, target) {
+      return npc.getHitpoints() > 0 && npc.isRegistered?.() !== false && !died(target);
+    }
+    /** The bolt lands two ticks after the cast, and the prayer that counts is the one up then. */
+    cast(npc, target) {
+      this.state.melees = 0;
+      npc.performAnimation(new Animation(MINOTAUR.magic));
+      npc.performGraphic(new Graphic(MINOTAUR.cast));
+      later(npc, MINOTAUR.impactTicks, () => {
+        if (!this.fighting(npc, target) || scenes.get(target)?.minotaur !== npc) return;
+        const hit = new PendingHit(npc, target, new MinotaurMagic(), 0);
+        const blocked = !hit.isAccurate() || PrayerHandler.isActivated(target, PrayerHandler.PROTECT_FROM_MAGIC);
+        const { graphic, sound } = blocked ? MINOTAUR.splash : MINOTAUR.hit;
+        target.performGraphic(Graphic.atHeight(graphic, MINOTAUR.impactHeight));
+        target.getPacketSender().sendSound(sound, 1, 0);
+        if (!blocked) CombatFactory.addPendingHit(hit);
+      });
+    }
+    hits(npc, target) { return this.state.current === "melee" ? [new PendingHit(npc, target, this, 0)] : []; }
+  }
+
+  /** The minotaur falls, whoever or whatever has the kill (a recoil's is nobody's), and is gone as its animation ends. */
+  function minotaurFalls({ npc }) {
+    const owner = npc?.__meatAndGreetOwner, scene = scenes.get(owner);
+    if (scene && npc === scene.minotaur && stage(owner) === STAGE_FIGHT) later(scene, MINOTAUR.deathTicks, () => minotaurDefeated(owner));
   }
 
   // ==========================================================================
@@ -1483,8 +1515,7 @@ module.exports = function registerMeatAndGreetQuest(api) {
   api.registerNpcCombatMethodProvider([MINOTAUR_NPC_ID], QuestMinotaurCombat, { singleton: false });
   api.registerNpcCombatMethodProvider([DIRE_WOLF_NPC_ID], PackWolfCombat, { singleton: false });
   api.onCustomEvent("combat:attack-started", callWithSwing);
-  api.onCombatHitResolved(handleHitResolved);
-  api.onNpcDeath(handleNpcDeath);
+  api.onNpcDeathAnimation(minotaurFalls);
   api.onCustomEvent("player:bootstrap-complete", syncVars);
   api.onCustomEvent("gravestones:grave-location", graveInLobby);
   api.onCustomEvent("player:world-input", ignoreAdvertClicks);

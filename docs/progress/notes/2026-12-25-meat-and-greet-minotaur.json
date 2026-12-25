@@ -1,0 +1,9 @@
+{
+  "item": "Quests/Meat and Greet",
+  "note": "2026-12-25, branch fix/meat-and-greet-rsprox-parity: the minotaur's magic lands two ticks after its cast and the prayer up then counts; it has its sounds (219, 227) and the \"Moo!\" its own (370). It shouts under half and under a quarter of its hitpoints, not at them (rsprox.net 1695 t8661-8671, c610ddfe5d614d4bb1d40b25b10f4007 t5876-5887), and a dead one says nothing. A shout starts its count again, with the magic every third swing from then on and four ticks at the least after a magic one. It is gone four ticks after its death, also when a recoil takes it, and the way back, to Lelia's first line, has the recorded ticks. Known difference: live's swing after the magic is now and then a tick shorter (13 times in four recordings). d53c688b24434f6e8f477502f0e8de91 t2402-2495, 8b105f45c5924287a09411ccef9d1f0d t7783-7967, c610ddfe5d614d4bb1d40b25b10f4007 t5914-6014, 464c82fd0640467b905888cfb0ad4607 t767-1261. Checked by server/tests/meat-and-greet-minotaur.test.cjs.",
+  "implementedIn": [
+    "server/plugins/quests/quests/MeatAndGreet.Quest.js",
+    "server/data/definitions/npc-combat-defs.json",
+    "server/tests/meat-and-greet-minotaur.test.cjs"
+  ]
+}

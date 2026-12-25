@@ -1,0 +1,46 @@
+// Run after `yarn build`: node --test tests/in-aid-of-the-myreque-recorded.test.cjs
+//
+// In Aid of the Myreque as public recordings show it (docs/quests/in-aid-of-the-myreque/README.md lists them; ticks are
+// rsprox.com f46dc501's unless another is named). Real players, packets, maps and every plugin.
+const assert = require("node:assert/strict");
+const { before, after, test } = require("node:test");
+const { h, setup, actor, at, varbit, held, send, widget, answer, STAGE, VARBIT } = require("./helpers/in-aid-of-the-myreque-interrupts.cjs");
+
+let I;
+before(async () => {
+  await setup();
+  I = h.core.ItemIdentifiers;
+});
+after(h.teardown);
+
+const TITHE_OVER = { [VARBIT.BLOOD_TITHE]: 3 };
+const slotOf = (f, id) => f.player.getInventory().getItems().findIndex((item) => item?.getId() === id);
+const useOn = (f, itemId, objectId, x, y) => send(f, { type: "item_on_object", itemId, slot: slotOf(f, itemId), widgetId: 149 << 16, objectId, x, y });
+const own = (f, id) => [...h.core.World.getNpcs()].filter((npc) => npc?.isRegistered?.() && npc.getOwner?.() === f.player && npc.getId() === id);
+const sounds = (f) => f.calls.filter(({ name }) => name === "sendSound").map(({ args }) => args[0]);
+const said = (f) => f.messages.map((message) => message.text ?? message);
+async function until(f, done, what, limit = 40) {
+  for (let i = 0; i < limit && !done(); i++) h.tick(f);
+  assert.ok(done(), `${what}: ${h.shown(f)?.text}`);
+}
+async function talk(f, id) {
+  const here = f.player.getLocation();
+  const npc = h.spawn(f, id, [here.getX() + 1, here.getY(), here.getZ()]);
+  npc.getMovementQueue().setBlockMovement?.(true);
+  await h.talk(f, npc);
+}
+/** Continues lines until a menu or the end of the talk. */
+async function toMenu(f) {
+  for (let i = 0; i < 20 && h.shown(f) && h.shown(f).who !== "menu"; i++) await h.continueLine(f);
+  return h.shown(f)?.text.split("|") ?? null;
+}
+
+test("let-in: the first way through the gate after the food is 50 and the townspeople's box (t2788, 2bfb1300 t4250)", async (t) => {
+  const f = actor(t, { stage: 40, at: [3484, 3244, 0] });
+  await send(f, { type: "object_option", id: 12816, x: 3485, y: 3244, clickType: 1 });
+  await until(f, () => h.shown(f), "the box");
+  assert.equal(h.shown(f).text, "The townspeople allow you to enter, curious as to what you put in the chest.");
+  assert.equal(h.stage(f), STAGE.LET_IN);
+  h.ticks(f, 6);
+  assert.ok(at(f)[1] < 3244, `through the gate: ${at(f)}`);
+});

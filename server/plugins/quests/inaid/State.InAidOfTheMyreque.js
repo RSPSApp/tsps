@@ -17,6 +17,7 @@ const STAGE = Object.freeze({
   STARTED: 20, // Veliaf: "Exactly. Head down to Burgh de Rott..."
   FLORIN_TALKED: 30, // Florin's "attempting to enter" talk
   FOOD_PLACED: 40, // food used on the chest
+  LET_IN: 50, // first through the gate: "The townspeople allow you to enter..."
   TOLD_INN: 60, // Florin: "Well, there's the inn..."
   WALL_CLIMBED: 70, // first Climb-over of the inn's broken wall
   RUBBLE_MINED: 80, // pickaxe on the collapsed wall rubble

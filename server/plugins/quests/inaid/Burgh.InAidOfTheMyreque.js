@@ -178,6 +178,7 @@ module.exports = function attachBurgh(context) {
       + " it back onto the rubble pile.", // t1249
     emptyPrompt: "Empty your rubble onto the pile?", // t1251
     emptied: "You empty your rubble onto the pile.", // t1255
+    letIn: "The townspeople allow you to enter, curious as to what you put in the chest.", // f46dc501 t2788, 2bfb1300 t4250
     nothing: "Nothing interesting happens.", // t373, as live sent it after the chest's box
   });
   /** The plaster fragment's Read: six objectboxes with its model (t2757-2775, as the Wiki's Plaster fragment). */
@@ -468,7 +469,14 @@ module.exports = function attachBurgh(context) {
 
   function useGate(player, location) {
     if (stage(player) < STAGE.FOOD_PLACED) lockedGate(player);
-    else openGate(player, location.x);
+    else {
+      // The first way in after the food: 50 and its box on the tick the gate opens (f46dc501 t2788, 2bfb1300 t4250).
+      if (stage(player) === STAGE.FOOD_PLACED && player.getLocation().getY() >= GATE_TILES.y) {
+        state.advance(player, STAGE.LET_IN);
+        common.mesbox(player, LIVE_TEXT.letIn);
+      }
+      openGate(player, location.x);
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -538,7 +546,7 @@ module.exports = function attachBurgh(context) {
     if (!player || typeof text !== "string" || !ownsPage(request.pages)) return;
     if (stage(player) === STAGE.STARTED && text === TEXT.sweetTalk()) {
       request.before = () => state.advance(player, STAGE.FLORIN_TALKED);
-    } else if (stage(player) === STAGE.FOOD_PLACED && text === TEXT.inn()) {
+    } else if (inRange(player, STAGE.FOOD_PLACED, STAGE.TOLD_INN) && text === TEXT.inn()) {
       request.before = () => state.advance(player, STAGE.TOLD_INN);
     }
   }

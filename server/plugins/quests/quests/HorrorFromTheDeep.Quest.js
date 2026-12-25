@@ -40,6 +40,7 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
   } = api.core;
   const { registerQuest, refreshQuestList } = require("../QuestRuntime");
   const createTalks = require("../horrorfromthedeep/Talk.HorrorFromTheDeep");
+  const { ownsAnywhere } = require("../OwnedItems.Quests");
 
   const LARRISSA_NPC_IDS = new Set([NpcIdentifiers.LARRISSA, NpcIdentifiers.LARRISSA_2]);
   const JOSSIK_DUNGEON_ID = NpcIdentifiers.JOSSIK_2; // 4424, seated in the cave during the quest
@@ -552,7 +553,8 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
 
   function gunnjornVariant(player) {
     if (quest.getStage(player) !== STAGE_STARTED) return null;
-    if (hasItem(player, LIGHTHOUSE_KEY)) return null; // default Gunnjorn page
+    // His default page: the key is not lost, only banked or on the ground, or the door no longer needs it.
+    if (ownsAnywhere(api, player, LIGHTHOUSE_KEY) || hasFlag(player, FLAG_DOOR_UNLOCKED)) return null;
     return hasFlag(player, FLAG_KEY_GIVEN)
       ? "getting-the-key-after-obtaining-the-key"
       : "getting-the-key";
@@ -968,10 +970,15 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
     if (!player) return;
     if (Talk.endsAtStep(event)) return;
     if (npcId === GUNNJORN_NPC_ID && (stepId === "Wh6Z8x" || stepId === "fpqzrz")) {
-      if (!hasItem(player, LIGHTHOUSE_KEY)) {
-        player.getInventory().adds(LIGHTHOUSE_KEY, 1);
-        if (hasItem(player, LIGHTHOUSE_KEY)) setFlag(player, FLAG_KEY_GIVEN, true);
+      if (freeSlots(player) < 1 || ownsAnywhere(api, player, LIGHTHOUSE_KEY)) {
+        // Ours: the pack filled up while he talked, or the lost key turned up. No key, and he doesn't say "Here you go."
+        event.handled = true;
+        event.end = true;
+        if (freeSlots(player) < 1) player.getInventory().full?.();
+        return;
       }
+      player.getInventory().adds(LIGHTHOUSE_KEY, 1);
+      setFlag(player, FLAG_KEY_GIVEN, true);
       return;
     }
     if (npcId === JOSSIK_DUNGEON_ID && stepId === SPAWN_DAGANNOTH_ACTION_ID) {
@@ -1128,6 +1135,25 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
     return api.core.MapObjects?.get?.(LIGHTHOUSE_DOOR_ID, new Location(tile.x, tile.y, tile.z), null) ?? null;
   }
 
+  /**
+   * The key used on the front door (rsprox.com 1a591ab3cbb643cba9f693cd25873639 tick 907): it is used up, the door is
+   * unlocked for good, and with the bridge fixed the quest is on stage 2 at once, without a word with Larrissa.
+   */
+  function unlockLighthouse(player) {
+    player.getInventory().deleteNumber(LIGHTHOUSE_KEY, 1);
+    setFlag(player, FLAG_DOOR_UNLOCKED, true);
+    player.sendMessage("You unlock the Lighthouse front door.");
+    if (bridgesFixed(player) && quest.getStage(player) === STAGE_STARTED) quest.setStage(player, STAGE_ENTERED_LIGHTHOUSE);
+  }
+
+  function handleLighthouseKey(event) {
+    const { player, itemId, location } = event;
+    if (itemId !== LIGHTHOUSE_KEY || location?.x !== LIGHTHOUSE_DOOR_TILE.x || location?.y !== LIGHTHOUSE_DOOR_TILE.y) return;
+    if (hasFlag(player, FLAG_DOOR_UNLOCKED) || !hasItem(player, LIGHTHOUSE_KEY)) return;
+    event.handled = true;
+    unlockLighthouse(player);
+  }
+
   /** Whether the player may go in at stage 1, saying why not when they can't. */
   function mayEnterBeforeStage2(player) {
     if (!hasFlag(player, FLAG_DOOR_UNLOCKED)) {
@@ -1135,9 +1161,8 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
         player.sendMessage("This door is locked securely shut.");
         return false;
       }
-      // Transcript: "You unlock the Lighthouse front door." The capture keeps the key throughout.
-      setFlag(player, FLAG_DOOR_UNLOCKED, true);
-      player.sendMessage("You unlock the Lighthouse front door.");
+      // Ours: a click with the key in the pack uses it, as using it on the door does.
+      unlockLighthouse(player);
       return false;
     }
     if (!bridgesFixed(player)) {
@@ -1414,6 +1439,7 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
     if (BRIDGE_IDS.has(event.objectId)) return handleBridgePlank(event);
     if (LIGHTING_MECHANISM_IDS.has(event.objectId)) return handleLightingMechanism(event);
     if (STRANGE_WALL_MID_IDS.has(event.objectId)) return handleStrangeWall(event);
+    if (event.objectId === LIGHTHOUSE_DOOR_ID) return handleLighthouseKey(event);
   }
 
   function handleLogout({ player }) {

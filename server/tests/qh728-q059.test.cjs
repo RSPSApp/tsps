@@ -88,7 +88,8 @@ function setup({ barcrawl = true } = {}) {
     dialogues: [],
     getDialogueManager() { return { startDialogues: (chain) => player.dialogues.push(chain), isActive: () => false }; },
     getInventory: () => inventoryApi,
-    getEquipment: () => ({ getItems: () => [] }),
+    getEquipment: () => ({ getItems: () => [], getAmount: () => 0 }),
+    getBanks: () => [],
     getSkillManager: () => ({
       getMaxLevel: (skill) => skills.get(skill) ?? 99,
       addExperiences(skill, amount) {
@@ -156,6 +157,7 @@ function setup({ barcrawl = true } = {}) {
       return npc;
     },
     removeNpc(npc) { npc.removed = true; },
+    getItemOnGroundManager: () => ({ ownedBy: () => [] }),
   }, { get(target, key) { return target[key] ?? (() => {}); } });
 
   hooks.custom.set('quest:is-complete', [(request) => {
@@ -303,9 +305,10 @@ test('q059 mandatory handler route: start gate, bridge, key, door, light, wall, 
   h.setLocation(2509, 3635);
   h.object(4577, 2509, 3636);
   assert.ok(h.messages.includes('You unlock the Lighthouse front door.'));
-  assert.equal(h.inventory.get(I.LIGHTHOUSE_KEY), 1, 'the key is kept (capture HorrorFromTheDeep)');
+  assert.equal(h.inventory.get(I.LIGHTHOUSE_KEY), 0, 'the key is used up (rsprox.com 1a591ab3 tick 907)');
+  assert.equal(h.quest.getStage(h.player), 2, 'with the bridge fixed, stage 2 comes with it');
   h.object(4577, 2509, 3636);
-  assert.equal(h.quest.getStage(h.player), 2, 'with the bridge fixed the door enters the lighthouse');
+  assert.equal(h.quest.getStage(h.player), 2);
   // Into the lighthouse copy: its matching tile outside its doorway, then through it a tick later.
   assert.deepEqual(h.position(), [2445, 4595, 0]);
   h.process();
@@ -736,7 +739,7 @@ test('real Doors-first dispatch: the keyed doorway stays shut until stage 2, the
     h.quest.setStage(h.player, 1);
     h.action(h.core.NpcIdentifiers.GUNNJORN, 'Wh6Z8x');
     click();
-    assert.equal(h.inventory.get(h.core.ItemIdentifiers.LIGHTHOUSE_KEY), 1, 'the key is kept');
+    assert.equal(h.inventory.get(h.core.ItemIdentifiers.LIGHTHOUSE_KEY), 0, 'the key is used up');
     assert.deepEqual(h.position(), [2509, 3635, 0], 'unlocking alone does not skip the bridge gate');
     click();
     assert.equal(h.quest.getStage(h.player), 1);

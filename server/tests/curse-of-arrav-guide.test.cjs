@@ -1,7 +1,7 @@
 // Run after `yarn build`: node --test tests/curse-of-arrav-guide.test.cjs
 //
 // The Curse of Arrav as Quest Helper leads it: after each thing done, the "coa" varbit (11479) is the stage whose
-// step comes next (TheCurseOfArrav.java, loadSteps), and that step's target answers. Up to 20 the varbit is as recorded
+// step comes next (TheCurseOfArrav.java, loadSteps), and that step's target answers. Up to 42 the varbit is as recorded
 // (rsprox local capture 2026-12-25). Every plugin, the real map and real packets; the golem's death is the one event emitted.
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");

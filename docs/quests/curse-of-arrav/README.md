@@ -13,8 +13,8 @@ travel: travel_to
 
 # The Curse of Arrav
 
-The first third, from Elias at the Uzer Oasis through the Uzer Mastaba and back to him (varbit 11479 from 0 to 20), follows a complete live playthrough
-recorded with RSProx. The rest is as before: Trollweiss' tunnels, the sewer under Zemouregal's base, the vault's code and the fight with Arrav are
+From the start to the plan for the heist (varbit 11479 from 0 to 42: the Uzer Mastaba, the Trollweiss tunnels and Zemouregal's Fort), the quest follows a
+complete live playthrough recorded with RSProx. The rest is as before: the sewer under Zemouregal's base, the vault's code and the fight with Arrav are
 still shortened or left out (see the header of `CurseOfArrav.Quest.js`). It has not been played in a client since this change.
 
 ## Sources
@@ -25,6 +25,7 @@ still shortened or left out (see the header of `CurseOfArrav.Quest.js`). It has 
 - **Wiki:** [The Curse of Arrav](https://oldschool.runescape.wiki/w/The_Curse_of_Arrav), [Golem guard](https://oldschool.runescape.wiki/w/Golem_guard) and
   the quest's transcript; the RuneScape 3 Wiki's [Missing My Mummy](https://runescape.wiki/w/Missing_My_Mummy) for the floor puzzle, which this one is
   (its cache names are `mom2_*`).
+- **Quest Helper:** its rubble solvers (commit 06da90f, `RubbleSolverOne` to `RubbleSolverFour`) name the same pieces on the same tiles as the recording.
 
 ## Stages (varbit 11479, `coa`)
 
@@ -39,8 +40,17 @@ still shortened or left out (see the header of `CurseOfArrav.Quest.js`). It has 
 | 16 | the recipe mural is read; finding the jar changes nothing | t9327 |
 | 18 | the ring of life goes into the jar | t9350 |
 | 20 | Elias says "The entrance is right on the top of Trollweiss..." | t9573 |
+| 22 | into the tunnels | t9810 |
+| 24, 26, 28, 30 | the piece at the far end of each roadblock is cleared, whatever else is left of it | t9869, t10021, t10190, t10425 |
+| 32 | up the cellar's stairs into the fort | t10434 |
+| 34 | Arrav is gone, three ticks after his master calls him | t10462 |
+| 36 | the tapestry is searched | t10472 |
+| 38 | Elias takes the plans | t10719 |
+| 40 | he has shown the last view of the base | t10735 |
+| 42 | "Elias departs." | t10753 |
 
-The saved stages are unchanged (table in [native-quest-state-a.md](../native-quest-state-a.md)), and no save is migrated.
+No save is migrated (table in [native-quest-state-a.md](../native-quest-state-a.md)). The earlier saved stages keep their meaning; 22, 24, 26, 28, 29 and 40 are
+new. A saved 20 is a player who passed the tunnels when there was no rubble in them: it is still sent as 30, and nothing is left for them to mine.
 
 ## The mastaba
 
@@ -54,6 +64,13 @@ Code: `server/plugins/quests/coa/`, one file each, with the recorded ticks in it
 - **Floor puzzle** (`FloorPuzzle.CurseOfArrav.js`): the stairs lead to the player's own copy of the lower floor, with a new pattern each visit. Its lever moves
   them to the copy without tiles, where the stairs lead from then on.
 - **Spear traps** (`SpearTraps.CurseOfArrav.js`): [curse-of-arrav-spear-traps.md](../../curse-of-arrav-spear-traps.md).
+
+## The tunnels and the fort
+
+- **Tunnels** (`Tunnels.CurseOfArrav.js`): the player's own copy, with four roadblocks of rubble. Each mining takes one layer off, and a side can be mined
+  once. Some pieces cannot be mined, and five bring more rubble down to the east. Lamistard's four tablets lie there to be read.
+- **Fort** (`Fort.CurseOfArrav.js`): Arrav is there at 32 only. The door behind him shuts two ticks after it opens, and trying it first starts his talk.
+- **Plan** (`Plan.CurseOfArrav.js`): Elias goes through the plans over five views of the base, then leaves.
 
 Tests: `server/tests/curse-of-arrav-*.test.cjs`.
 
@@ -69,3 +86,13 @@ Tests: `server/tests/curse-of-arrav-*.test.cjs`.
   one the player crossed (t9266).
 - **open** Not recorded: a logout or a death on the puzzle floor (ours: the top of the stairs), and whether killed scarabs come back there (ours: not until the
   next visit).
+- **open** How often a swing clears rubble by level and pickaxe. At 88 Mining with a dragon pickaxe 41 of 63 clearings came on the first swing and 22 on the
+  second, so everyone gets that.
+- **open** Whether a roadblock starts again when the player leaves halfway. Quest Helper's lists suggest it; the recording has one visit.
+- **open** What the game says for mining fallen rubble (ours: the line of the pieces that cannot be mined) and without a pickaxe (ours: Mining's own).
+- **open** Not recorded: the stairs back down (50509), the way out (50585), and the tunnels once they are cleared (ours: the copy without rubble until
+  the quest is done, then the map itself).
+- **open** What Elias says to a player who left during the plan. Ours starts it again.
+- **open** Two camera turns are recorded with a duration of 0, which our protocol refuses; they are sent with 1.
+- **open** The words of three of the tablets are the Wiki's; only the granite one was read in the recording.
+- **open** Not built: the fort's bookcases (50506, 50507) and the Mahjarrat notes (30318), which only the Wiki describes.

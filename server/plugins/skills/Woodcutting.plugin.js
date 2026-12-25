@@ -1184,6 +1184,9 @@ function wearsWoodcuttingCape(player) {
   return stored.result === true;
 }
 
+/** Wiki (Bird nest): it "will despawn after 2 minutes"; live sends 200 with it (rsprox.com, revision 241, worlds 662 and 550). */
+const NEST_DESPAWN_TICKS = 200;
+
 /**
  * Returns true when a nest fell to the ground: under the player at the usual chance, unless the tree has its
  * own `chance` and `position`.
@@ -1211,8 +1214,8 @@ function maybeDropBirdNest(player, { chance: baseChance = 1 / BIRD_NEST_DROP_CHA
   const drop = { player, itemId: nestId, handled: false };
   pluginApi?.emitCustomEvent("woodcutting:nest-drop", drop);
   if (drop.handled) return false;
-  if (position) ItemOnGroundManager.registerLocation(player, new Item(nestId, 1), position);
-  else ItemOnGroundManager.registers(player, new Item(nestId, 1));
+  ItemOnGroundManager.registerLocation(player, new Item(nestId, 1), position ?? player.getLocation().clone(), undefined,
+    { despawnDelay: NEST_DESPAWN_TICKS });
   player.getPacketSender().sendSoundEffect(NEST_FALL_SOUND, 1, 0, 1);
   player.sendMessage("<col=ff0000>A bird's nest falls out of the tree.</col>");
   return true;

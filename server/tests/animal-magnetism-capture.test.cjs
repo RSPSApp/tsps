@@ -787,7 +787,7 @@ async function swing(t, { cut = 0.1, tile = 0, nest = 0, kind = 0 } = {}) {
   });
   const register = core.ItemOnGroundManager.registerLocation;
   const ground = t.mock.method(core.ItemOnGroundManager, "registerLocation", function (player, item, at, ...rest) {
-    fallen.push({ id: item.getId(), at: `${at.getX()},${at.getY()},${at.getZ()}`, position: at });
+    fallen.push({ id: item.getId(), at: `${at.getX()},${at.getY()},${at.getZ()}`, position: at, despawn: rest[1]?.despawnDelay });
     return register.call(this, player, item, at, ...rest);
   });
   await f.connection.dispatch([{ type: "npc_option", index: f.npc.getIndex(), clickType: 1 }]);
@@ -798,12 +798,29 @@ async function swing(t, { cut = 0.1, tile = 0, nest = 0, kind = 0 } = {}) {
   return { f, said, nest: fallen[0], twigs: count(f, I.UNDEAD_TWIGS) };
 }
 
+test("the blessed axe needs 35 Woodcutting and 18 Slayer, drained levels counting (Wiki: Undead tree)", async (t) => {
+  for (const [skill, level, line] of [
+    [Skill.WOODCUTTING, 34, "You need a Woodcutting level of 35 or more in order to cut this tree."],
+    [Skill.SLAYER, 17, "Your need a Slayer level of 18 or more in order to properly use the axe on these trees."],
+    [Skill.WOODCUTTING, 35, null], [Skill.SLAYER, 18, null],
+  ]) {
+    const f = actor(t, "tree", 180, { items: [I.BLESSED_AXE] });
+    f.player.getSkillManager().setCurrentLevel(skill, level, false);
+    const before = xp(f, Skill.WOODCUTTING), random = t.mock.method(Math, "random", () => 0.1);
+    await chop(f);
+    random.mock.restore();
+    assert.deepEqual([count(f, I.UNDEAD_TWIGS), xp(f, Skill.WOODCUTTING) - before], line ? [0, 0] : [1, 5], `${skill} ${level}`);
+    assert.equal(texts(f).includes(line), line != null);
+  }
+});
+
 test("a cut twig may bring a bird nest down: 1 in 268, beside the player or on the tree's tile (Wiki: Undead tree)", async (t) => {
   const [x, y] = AT.tree;
   // Seed, ring and the three eggs (Wiki: since Forestry, no empty ones).
   const nests = [22798, I.BIRD_NEST_5, I.BIRD_NEST, I.BIRD_NEST_2, I.BIRD_NEST_3];
 
   const under = await swing(t, { nest: 1 / 268 - 1e-6 });
+  assert.equal(under.nest.despawn, 200, "it lies there for 2 minutes (Wiki: Bird nest)");
   assert.ok(under.said && nests.includes(under.nest.id), "a nest on a roll under 1 in 268");
   assert.equal(under.twigs, 1, "the twig comes as well");
   const over = await swing(t, { nest: 1 / 268 + 1e-6 });

@@ -56,6 +56,8 @@ const VARIANT = {
   TREE_BOUNCE: "the-bark-has-bite-handing-the-magnet-to-ava-trying-to-chop-an-undead-tree-with-mithril-axe-or-better",
   TREE_MISS: "the-bark-has-bite-a-slayer-s-perspective-failing-to-chop-an-undead-tree",
   TREE_CUT: "the-bark-has-bite-a-slayer-s-perspective-successfully-chopping-an-undead-tree",
+  TREE_WOODCUTTING: "attempting-to-chop-without-35-woodcutting",
+  TREE_SLAYER: "attempting-to-chop-without-18-slayer",
   NOTES_SOLVED: "research-and-development-talking-to-ava-again-successfully-translating-the-notes",
   NO_PATTERN: "the-final-component-handing-in-the-notes-trying-to-combine-buttons-and-leather-without-a-pattern",
   NO_LEATHER: "the-final-component-handing-in-the-notes-trying-to-combine-buttons-with-pattern-without-hard-leather",
@@ -63,18 +65,23 @@ const VARIANT = {
   EQUIP_AMULET: "the-alive-undead-chickens-obtaining-the-amulet-trying-to-equip-the-crone-made-amulet",
 };
 
+/** The Undead tree's own Wiki page, for what it says to a player below either level. */
+const TREE_PAGE = "Undead tree";
+const TREE_WOODCUTTING_LEVEL = 35;
+const TREE_SLAYER_LEVEL = 18;
+
 function createItems(api, common, { random = () => Math.random() } = {}) {
   const { Animation, ChatType, CountdownTask, Direction, Equipment, Item, Location, NPC: NpcClass, NpcDefinition, TaskManager, World } = api.core;
   const { loadTranscripts } = require("../QuestRuntime");
   const { PAGE, STAGE, NPC, ITEM, Skill, has } = common;
 
-  /** The message steps of one of the page's variants, in order. */
-  function messages(variant) {
-    const steps = loadTranscripts(api)?.[PAGE]?.variants?.[variant];
-    if (!Array.isArray(steps)) throw new Error(`${PAGE}: no "${variant}" transcript`);
+  /** The message steps of one of a page's variants (the quest's own, unless named), in order. */
+  function messages(variant, page = PAGE) {
+    const steps = loadTranscripts(api)?.[page]?.variants?.[variant];
+    if (!Array.isArray(steps)) throw new Error(`${page}: no "${variant}" transcript`);
     return steps.filter((step) => step.type === "message").map((step) => step.text);
   }
-  const say = (player, variant) => messages(variant).forEach((text) => player.sendMessage(text));
+  const say = (player, variant, page) => messages(variant, page).forEach((text) => player.sendMessage(text));
   const spam = (player, variant) => messages(variant).forEach((text) => player.getPacketSender().sendTypedMessage(ChatType.SPAM, text));
   const sound = (player, id) => player.getPacketSender().sendSound(id, 1, 0);
   const holdsBlessedAxe = (player) => has(player, ITEM.BLESSED_AXE) || player.getEquipment().get(Equipment.WEAPON_SLOT)?.getId?.() === ITEM.BLESSED_AXE;
@@ -210,6 +217,10 @@ function createItems(api, common, { random = () => Math.random() } = {}) {
     if (chopped.get(player) === now) return;
     chopped.set(player, now);
     if (stage >= STAGE.TWIGS && holdsBlessedAxe(player)) {
+      // Wiki Undead_tree: "Chopping them requires a blessed axe [...], 35 Woodcutting, and 18 Slayer."
+      const skills = player.getSkillManager();
+      if (skills.getCurrentLevel(Skill.WOODCUTTING) < TREE_WOODCUTTING_LEVEL) return say(player, VARIANT.TREE_WOODCUTTING, TREE_PAGE);
+      if (skills.getCurrentLevel(Skill.SLAYER) < TREE_SLAYER_LEVEL) return say(player, VARIANT.TREE_SLAYER, TREE_PAGE);
       if (random() >= 0.5) {
         player.performAnimation(new Animation(SEQ.MISS));
         return spam(player, VARIANT.TREE_MISS);

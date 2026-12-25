@@ -130,7 +130,7 @@ None: where the Wiki states a value the capture agrees with it.
 Wiki ([Undead tree](https://oldschool.runescape.wiki/w/Undead_tree)): "There is approximately a 1/268 to receive
 a bird nest when chopping undead trees", an egg, seed or ring nest, landing "on a tile adjacent to the player,
 including ones not accessible, as well on the same tile as the tree". Each cut twig rolls it, and the twig comes
-as well. The quest asks Woodcutting for the roll (`woodcutting:roll-nest`). No recording of an undead tree has a
+as well. The axe needs 35 Woodcutting and 18 Slayer, by current level; the two refusals are the page's. The quest asks Woodcutting for the roll (`woodcutting:roll-nest`). No recording of an undead tree has a
 nest: five on rsprox.com cut 2 twigs at most each.
 
 ## Not covered

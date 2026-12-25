@@ -5,11 +5,11 @@
  * first cutscene, the killer wasps' by her third (Scenes).
  *
  * As the user's capture TheBirdsAndTheWasps (local 1002658, rev 243) has it (909-989, 1021, 2082-2084):
- * - Catch walks to the swarm and follows it; every tick the player is next to it they throw the net (seq 6606) and
- *   catch one sting, Hunter XP alternating 1 and 2 (killer wasps 2 and 3, Wiki); the second throw after the swarm
- *   stops is doubled (two stings, both XP drops), once a stop (11 of 57 still throws: 934, 939 ... 2065; Wiki "catch it
- *   twice when the swarm stops moving"); a swarm already still when Catch starts never doubles (2086-2088). The first catch plays swarm_appear (818), a doubled one after a
- *   moving one swarm_attack (819).
+ * - Catch walks to the swarm and follows it; every tick the player is next to it they throw the net (seq 6606), and a
+ *   throw that catches (CATCH_LOW) gets one sting, Hunter XP alternating 1 and 2 (killer wasps 2 and 3, Wiki); the
+ *   second throw after the swarm stops is doubled (two stings, both XP drops), once a stop (11 of 57 still throws: 934,
+ *   939 ... 2065; Wiki "catch it twice when the swarm stops moving"); a swarm already still when Catch starts never
+ *   doubles (2086-2088). The first catch plays swarm_appear (818), a doubled one after a moving one swarm_attack (819).
  * - After a while the swarm is enraged: its varbit goes to 2, swarm_buzz_2 (12856), the game's mesbox line and a
  *   message box "The wasps become enraged with you!", and catching stops (observed after 1 to 37 catches). The
  *   enraging throw still catches one sting, and can be the first throw of a Catch (1035, 1045).
@@ -29,10 +29,18 @@ const ENRAGE_SOUND = 12856;
 const SPRAY_SOUND = 1277;
 const NET_THROW = 6606;
 const ENRAGE_CHANCE = 16;
+/**
+ * CATCH_LOW = 127 fits one sample at Hunter 1 (50 catches in 100 throws, rsprox.com 40b873ba t2845-2987).
+ * Rates at levels 2-99 (CATCH_HIGH = 255) and all killer wasp rates are guesses. The other capture caught
+ * on all 114 throws at an unknown level.
+ */
+const CATCH_LOW = 127;
+const CATCH_HIGH = 255;
 
 function createWasps(api, common) {
   const { Animation, ChatType, ItemStatementDialogue, DialogueChainBuilder, PlayerDialogue, StatementDialogue, Task, TaskManager } = api.core;
   const { STAGE, NPC, ITEM, VARBITS, Skill } = common;
+  const Hunter = require("../../skills/hunter/Context.Hunter");
   const sessions = new Map();
   /** The world tick of each player's last net throw. */
   const thrown = new WeakMap();
@@ -90,6 +98,9 @@ function createWasps(api, common) {
     return true;
   }
 
+  /** Whether this throw catches. */
+  const caught = (player, swarm) => Hunter.chance(player, { npc: swarm.calm, level: swarm.level, low: CATCH_LOW, high: CATCH_HIGH });
+
   function catchOnce(player, session) {
     const { swarm } = session;
     const xp = swarm.xp[session.count++ % 2];
@@ -118,6 +129,9 @@ function createWasps(api, common) {
     if (thrown.get(player) === cycle) return;
     thrown.set(player, cycle);
     player.performAnimation(new Animation(NET_THROW));
+    const swarmMoved = session.moved;
+    session.moved = moved;
+    if (!caught(player, swarm)) return;
     // An enraging throw still catches its one sting, and may be the first throw (1021, 1035, 1045, 1059, 2075:
     // a sting and its XP, swarm_buzz_2 only).
     if (Math.floor(Math.random() * ENRAGE_CHANCE) === 0) {
@@ -127,8 +141,7 @@ function createWasps(api, common) {
     }
     const sender = player.getPacketSender();
     if (session.count === 0) sender.sendSound(SWARM_APPEAR, 1, 0);
-    else if (!moved && session.moved) sender.sendSound(SWARM_ATTACK, 1, 0);
-    session.moved = moved;
+    else if (!moved && swarmMoved) sender.sendSound(SWARM_ATTACK, 1, 0);
     catchOnce(player, session);
     // The second throw after a swarm this Catch saw moving stops is doubled, once a stop (934, 939, ... 2065); a swarm
     // still from the start never doubles (2086-2088).

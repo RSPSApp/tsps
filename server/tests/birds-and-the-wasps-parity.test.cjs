@@ -43,7 +43,7 @@ const count = (f, id) => f.player.getInventory().getAmount(id);
 const xp = (f, skill) => f.player.getSkillManager().getExperience(skill);
 const sounds = (f) => f.calls.filter((call) => call.name === "sendSoundEffect").map((call) => call.args[0]);
 const throws = (f) => f.animations.filter((entry) => entry.id === NET_THROW).length;
-const click = (f, npc) => f.connection.dispatch([{ type: "npc_option", index: npc.getIndex(), clickType: 1 }]);
+const click = (f, npc) => h.dispatch(f, { type: "npc_option", index: npc.getIndex(), clickType: 1 });
 
 /** Math.random answers `value(call)` until the test is over. */
 function rolls(t, value) {
@@ -76,4 +76,54 @@ test("each message box of the swarms writes its line in the chat once (t2851, t2
   f.player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(-1));
   await h.talk(f, f.swarm);
   assert.equal(boxLines(f, "You need to be holding an insect net to catch these wasps."), 1);
+});
+
+test("a throw does not always catch: about half do at Hunter 1 (50 of 100, t2845-2987)", async (t) => {
+  // The roll of every throw: just under and just over one in two.
+  for (const [roll, hunter, caught] of [[0.49, 1, true], [0.51, 1, false], [0.51, 99, true], [0.99, 99, true]]) {
+    const f = catcher(t, { hunter });
+    rolls(t, () => roll);
+    await click(f, f.swarm);
+    h.ticks(f, 6);
+    const thrown = throws(f);
+    assert.ok(thrown >= 5, `${thrown} throws at Hunter ${hunter}`);
+    assert.equal(count(f, ITEM.STING), caught ? thrown : 0, `a roll of ${roll} at Hunter ${hunter}`);
+  }
+});
+
+test("killer wasps stop when a Hunter boost expires and need a new Catch after boosting again", async (t) => {
+  const f = catcher(t, { stage: 55, id: NPC.KILLER_SWARM, form: VAR.KILLER_1, hunter: 11 });
+  const skills = f.player.getSkillManager();
+  skills.setCurrentLevel(Skill.HUNTER, 12, false);
+  let roll = 0.4;
+  rolls(t, () => roll);
+  await click(f, f.swarm);
+  assert.equal(count(f, ITEM.KILLER_STING), 1);
+  const had = xp(f, Skill.HUNTER);
+  f.player.setAttribute("potions:boost-cycle", core.World.getProcessCycle() * 600);
+  require("../plugins/items/Potions.plugin")._test.processBoostDecay(f.player);
+  assert.equal(skills.getCurrentLevel(Skill.HUNTER), 11);
+  h.tick(f);
+  assert.ok(f.messages.some(({ text }) => text.includes("Hunter level of at least 12")));
+  skills.setCurrentLevel(Skill.HUNTER, 12, false);
+  h.ticks(f, 2);
+  assert.deepEqual([throws(f), count(f, ITEM.KILLER_STING), xp(f, Skill.HUNTER)], [1, 1, had]);
+  roll = 0.9;
+  await click(f, f.swarm);
+  assert.equal(count(f, ITEM.KILLER_STING), 1, "the retry can miss");
+  roll = 0.4;
+  h.tick(f);
+  assert.equal(count(f, ITEM.KILLER_STING), 2);
+});
+
+test("a throw that misses gives no sting, no XP and no sound (t2845, t2964)", async (t) => {
+  const f = catcher(t);
+  rolls(t, () => 0.9);
+  const had = xp(f, Skill.HUNTER);
+  await click(f, f.swarm);
+  assert.equal(throws(f), 1);
+  assert.equal(count(f, ITEM.STING), 0);
+  assert.equal(xp(f, Skill.HUNTER), had);
+  assert.ok(!sounds(f).some((id) => id === SOUND.ENRAGE || SOUND.FLY.includes(id)), "no swarm sound");
+  assert.equal(h.shown(f), null);
 });

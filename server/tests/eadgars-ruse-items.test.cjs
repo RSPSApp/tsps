@@ -9,7 +9,12 @@ require("./helpers/clean-hook-log.cjs");
 const { h, PLACES, setup, id, leaveWorld, player, open, watch, goOn, pack, count, dropped, fill, play, useOnItem, useOnLoc } = require("./helpers/eadgars-ruse.cjs");
 const { INTERRUPTIONS, each, send, clicks } = require("./helpers/enlightened-journey-interrupts.cjs");
 
+const MESSAGE_BOX = 229, PLAYER_BOX = 217;
+const DRAWERS = [2852, 10049], AT_DRAWERS = [2852, 10050, 1], SPAM = 105;
 const BY_FIRE = [2890, 3676, 0];
+/** Real locs: Tegid's basket, Eadgar's fire and the fire on the way up Trollheim (bf3b46f2 t9856). */
+const BASKET = { tile: [2912, 3418], at: [2912, 3417, 0] }, STEW = { tile: [2893, 10075], at: [2892, 10075, 2] };
+const FIRE = { tile: [2848, 3677], at: [2849, 3676, 0] };
 let ground;
 
 before(async () => {
@@ -23,7 +28,44 @@ const herblore = (f) => f.player.getSkillManager().getExperience(h.core.Skill.HE
 const said = (f) => f.messages.map(({ text }) => text);
 const drop = (f, name) => h.dispatch(f, { type: "inventory_action", slot: f.player.getInventory().getSlotForItemId(id(name)), itemId: id(name), widgetId: 149 << 16, option: "Drop", optionIndex: 5 });
 
+const search = async (f) => {
+  await h.clickObject(f, 3816, DRAWERS, 1);
+  h.ticks(f, 4);
+  await f.connection.dispatch([{ type: "object_option", id: 3817, x: DRAWERS[0], y: DRAWERS[1], clickType: 2 }]);
+  for (let i = 0; i < 6 && !said(f).includes("You search the drawers..."); i++) h.tick(f);
+};
 const WORK = ["?Ask general questions.", "Have you any more work for me, to help reclaim the circle?"];
+
+// ---- Boxes
+
+test("the rack, the hatch, Sanfew's requirements and the laundry basket are message boxes", async (t) => {
+  const rack = await open(t, { stage: 30, on: "rack" });
+  assert.deepEqual([group(rack), h.shown(rack).text], [MESSAGE_BOX, "You look under the rack but find nothing."]);
+  const early = await open(t, { stage: 60, on: "rack" });
+  assert.deepEqual([group(early), h.shown(early).text], [MESSAGE_BOX, "You look under the rack and find the drunk parrot."]);
+  const lines = await play(early);
+  assert.match(lines[1], /^Parrot: (Polly wanna cracker!|Pieces of eight! Pieces of eight!|Who's a pretty boy then\?)$/);
+  assert.equal(lines[2], "player: I don't think it's done yet.");
+  assert.deepEqual([h.stage(early), pack(early)], [60, []]);
+
+  const hatch = await open(t, { stage: 30, on: "hatch", items: ["ALCO_CHUNKS", "PINEAPPLE_CHUNKS"] });
+  assert.deepEqual(hatch.watch.of("sendSound").map(({ args }) => args[0]).filter((sound) => sound === 1498), [1498], "the catch, t1286");
+  const pineapple = player(t, { stage: 30, at: [2610, 3287, 0], items: ["PINEAPPLE_CHUNKS"] });
+  await useOnLoc(pineapple, "PINEAPPLE_CHUNKS", { objectId: 4043, x: 2611, y: 3287 });
+  assert.deepEqual([group(pineapple), h.shown(pineapple).text, count(pineapple, "PINEAPPLE_CHUNKS")],
+    [MESSAGE_BOX, "You manage to attract a parrot, but it flies away when you try to catch it.", 0]);
+
+  const low = await open(t, { stage: 0, npc: "SANFEW", herblore: 30 });
+  assert.equal((await play(low, WORK)).at(-1), "StatementDialogue: You do not meet all of the requirements to start the Eadgar's Ruse quest.");
+  const boosted = player(t, { stage: 0, at: PLACES.SANFEW[0], herblore: 30 });
+  boosted.player.getSkillManager().setCurrentLevel(h.core.Skill.HERBLORE, 31, false);
+  await h.talk(boosted, h.spawn(boosted, h.core.NpcIdentifiers.SANFEW, PLACES.SANFEW[1]));
+  assert.ok((await play(boosted, WORK)).includes("StatementDialogue: Before starting this quest, be aware that one or more of your skill levels are lower than what is required to fully complete it."));
+
+  const basket = player(t, { stage: 70, at: BASKET.at });
+  await h.clickObject(basket, 4039, BASKET.tile);
+  assert.deepEqual([group(basket), h.shown(basket).text], [MESSAGE_BOX, "You search the laundry basket... It's full of dirty robes."]);
+});
 
 test("the quest starts with a boosted Herblore level of 31, and not below it", async (t) => {
   const low = await open(t, { stage: 0, npc: "SANFEW", herblore: 30 });
@@ -52,6 +94,38 @@ test("the potion gives 77 Herblore experience (t2661; the Wiki's 77.5), and a bo
   }
 });
 
+test("mixing it before Eadgar asks is the player's own thought", async (t) => {
+  const f = player(t, { stage: 70, at: BY_FIRE, items: ["GROUND_THISTLE", "RANARR_POTION_UNF_"] });
+  await useOnItem(f, "GROUND_THISTLE", "RANARR_POTION_UNF_");
+  assert.deepEqual([group(f), h.shown(f).text], [PLAYER_BOX, "Hmmm...perhaps I shouldn't try and mix these together. It might have unpredictable results..."]);
+  assert.deepEqual(pack(f), ["GROUND_THISTLE", "RANARR_POTION_UNF_"]);
+});
+
+test("drying and grinding are spam lines, as recorded (t2651, t2656)", async (t) => {
+  const f = player(t, { stage: 80, at: BY_FIRE, items: ["DRIED_THISTLE", "PESTLE_AND_MORTAR"] });
+  const seen = watch(f);
+  await useOnItem(f, "DRIED_THISTLE", "PESTLE_AND_MORTAR");
+  assert.deepEqual(seen.of("sendTypedMessage").map(({ args }) => args.slice(0, 2)), [[SPAM, "You grind the Troll Thistle."]]);
+  assert.deepEqual(pack(f), ["GROUND_THISTLE", "PESTLE_AND_MORTAR"]);
+
+  const drying = player(t, { stage: 80, at: FIRE.at, items: ["TROLL_THISTLE"] });
+  const heard = watch(drying);
+  await useOnLoc(drying, "TROLL_THISTLE", { objectId: 3769, x: FIRE.tile[0], y: FIRE.tile[1] });
+  assert.deepEqual(heard.of("sendTypedMessage").map(({ args }) => args.slice(0, 2)), [[SPAM, "You dry the troll thistle over the fire."]]);
+  assert.deepEqual(pack(drying), ["DRIED_THISTLE"]);
+});
+
+test("Eadgar's own fire dries and cooks nothing: the player leaves his stew alone, in words", async (t) => {
+  for (const item of ["TROLL_THISTLE", "RAW_CHICKEN", "LOGS", "TINDERBOX"]) {
+    const f = player(t, { stage: 80, at: STEW.at, items: [item] });
+    await useOnLoc(f, item, { objectId: 3775, x: STEW.tile[0], y: STEW.tile[1] });
+    assert.deepEqual([group(f), h.shown(f)?.text], [PLAYER_BOX, "I'd better not mess around with Eadgar's stew!"], item);
+    await goOn(f);
+    assert.ok(said(f).includes("You decide to leave Eadgar's stew alone."), item);
+    assert.deepEqual(pack(f), [item]);
+  }
+});
+
 // ---- Dropped
 
 test("a dropped parrot flies away and a dropped thistle withers; the ground thistle and the potion lie there", async (t) => {
@@ -64,6 +138,41 @@ test("a dropped parrot flies away and a dropped thistle withers; the ground this
     assert.equal(dropped(f, name).length, words ? 0 : 1, name);
     if (words) assert.ok(said(f).includes(words), name);
   }
+});
+
+// ---- The drawers
+
+test("the key comes the tick after \"You search the drawers...\" (t3350-3351)", async (t) => {
+  const f = player(t, { stage: 90, at: AT_DRAWERS });
+  await search(f);
+  assert.equal(count(f, "STOREROOM_KEY"), 0);
+  h.tick(f);
+  assert.equal(count(f, "STOREROOM_KEY"), 1);
+  assert.equal(said(f).at(-1), "You open the fake bottom of the drawer and find the storeroom key.");
+  const full = player(t, { stage: 90, at: AT_DRAWERS });
+  fill(full);
+  await search(full);
+  h.ticks(full, 3);
+  assert.equal(said(full).at(-1), "You open the fake bottom of the drawer and see a key, but don't have space to take it.");
+  assert.equal(count(full, "STOREROOM_KEY") + dropped(full, "STOREROOM_KEY").length, 0);
+});
+
+test("a search left on that tick finds nothing for who died, teleported, was moved or logged out; the other clicks change nothing", async () => {
+  for (const [name, leave] of Object.entries({ ...INTERRUPTIONS, "a logout": leaveWorld })) await each(async (t) => {
+    const f = player(t, { stage: 90, at: AT_DRAWERS });
+    await search(f);
+    leave(f);
+    h.ticks(f, 14);
+    assert.equal(count(f, "STOREROOM_KEY"), 0, name);
+    assert.ok(!said(f).includes("You open the fake bottom of the drawer and find the storeroom key."), name);
+  });
+  for (const name of ["a walk", "Escape", "the run orb", "an emote", "a prayer"]) await each(async (t) => {
+    const f = player(t, { stage: 90, at: AT_DRAWERS });
+    await search(f);
+    await send(f, clicks(f)[name]);
+    h.ticks(f, 2);
+    assert.equal(count(f, "STOREROOM_KEY"), 1, name);
+  });
 });
 
 // ---- The reward

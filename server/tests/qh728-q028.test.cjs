@@ -336,6 +336,7 @@ test("Eadgar's Ruse runs stage 0 to the cache completion value through the regis
 
   // The drawers swap to the open loc first; only the open drawers' Search (op 2) is the quest's.
   h.object(p, O.KITCHEN_DRAWERS_2, 'Search', undefined, undefined, 2);
+  h.tick(1); // the key comes a tick after the search
   assert.equal(p.items.get(I.STOREROOM_KEY), 1);
   h.object(p, O.STOREROOM_DOOR, 'Open');
   assert.equal(stage(), 100);

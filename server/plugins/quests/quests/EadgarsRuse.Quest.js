@@ -33,6 +33,7 @@ module.exports = function registerEadgarsRuseQuest(api) {
     loadTranscripts,
     getRegisteredQuests,
   } = require("../QuestRuntime");
+  const { onTheWay, taken } = require("../../world/Landing");
 
   const PAGE = "Eadgar's Ruse";
   const SANFEW_PAGE_VARIANT = "after-eadgar-s-ruse";
@@ -146,7 +147,7 @@ module.exports = function registerEadgarsRuseQuest(api) {
   const STOREROOM_DOOR_LOC_ID = ObjectIdentifiers.STOREROOM_DOOR; // 3810
   const GOUTWEED_CRATE_LOC_ID = ObjectIdentifiers.GOUTWEED_CRATE; // 3822
   const LAUNDRY_BASKET_LOC_ID = ObjectIdentifiers.LAUNDRY_BASKET; // 4039
-  const TROLL_STEW_LOC_ID = ObjectIdentifiers.TROLL_STEW; // 3824, Eadgar's fire
+  const EADGARS_FIRE_LOC_ID = ObjectIdentifiers.FIRE_2; // 3775, in his cave with the stew on it
   const AVIARY_HATCH_LOC_ID = ObjectIdentifiers.AVIARY_HATCH; // 4043
 
   const START_HOOK = "quest:eadgar-s-ruse:start";
@@ -159,6 +160,16 @@ module.exports = function registerEadgarsRuseQuest(api) {
   const RECEIVE_BURNT_MEAT_ACTION_ID = "fQ3BHD";
   /** "No. I lost it.": Eadgar hands over another. */
   const REPLACE_FAKE_MAN_ACTION_ID = "EraMq9";
+  const CAUGHT_PARROT_ACTION_ID = "ZoqeJ3";
+  /** Message steps that are message boxes: {{tbox}} on the Wiki, and recorded for the hatch and the rack. */
+  const BOX_ACTION_IDS = new Set([
+    CAUGHT_PARROT_ACTION_ID,
+    "0erfxs", // the parrot flies away
+    "SYM_6x", "4-GInF", "gbjdEu", // under the rack
+    "dK_W8L", // the laundry basket
+    "X2--j3", "1KAhT3", "iagKKh", // Sanfew's requirements
+  ]);
+
 
   const SUPPLIES_ATTRIBUTE = "quest.eadgars_ruse.supplies";
   const PETE_ATTRIBUTE = "quest.eadgars_ruse.pete";
@@ -193,6 +204,7 @@ module.exports = function registerEadgarsRuseQuest(api) {
   const GRIND_ANIMATION = 364;
   const MIX_ANIMATION = 363;
   const HERB_SOUND = 2608;
+  const CATCH_PARROT_SOUND = 1498; // ecddac52 t1286, bf3b46f2 t8369, 0938ca90 t4175
   const UNLOCK_SOUND = 1631; // ecddac52 t3381
   const KITCHEN_DRAWERS_OPEN_LOC_ID = ObjectIdentifiers.KITCHEN_DRAWERS_2; // 3817
   const DRAWERS_SEARCH_OP = 2;
@@ -208,6 +220,16 @@ module.exports = function registerEadgarsRuseQuest(api) {
       : inventory.isFull()
         ? 0
         : 28;
+  }
+
+  const spam = (player, text) => player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, text);
+
+  /** Runs `action` a tick later, unless a death, a teleport, a move or a logout has the player by then. */
+  function nextTick(player, action) {
+    const stillThere = onTheWay(player);
+    api.core.TaskManager.submit(new api.core.CountdownTask(player, 1, () => {
+      if (player.isRegistered?.() !== false && !taken(player) && stillThere()) action();
+    }));
   }
 
   function questStage(player, key) {
@@ -700,6 +722,11 @@ module.exports = function registerEadgarsRuseQuest(api) {
 
   function handleAction(event) {
     const { player, npcId, stepId } = event;
+    if (BOX_ACTION_IDS.has(stepId)) event.box = { statement: true };
+    if (stepId === CAUGHT_PARROT_ACTION_ID) {
+      player.getPacketSender().sendSound(CATCH_PARROT_SOUND, 1, 0);
+      return;
+    }
     if (stepId === COMPLETE_ACTION_ID && npcId === SANFEW_NPC_ID) {
       if (quest.getStage(player) < STAGE_STOREROOM_OPEN || quest.isComplete(player) || !held(player, GOUTWEED)) return;
       player.getInventory().deleteNumber(GOUTWEED, 1);
@@ -830,9 +857,9 @@ module.exports = function registerEadgarsRuseQuest(api) {
 
   function handleItemOnObject(event) {
     const { player, itemId, objectId } = event;
-    if (objectId === TROLL_STEW_LOC_ID) {
+    if (objectId === EADGARS_FIRE_LOC_ID) {
       event.handled = true;
-      player.sendMessage("You decide to leave Eadgar's stew alone.");
+      playVariant(player, EADGAR_NPC_ID, "returning-to-eadgar-with-supplies-using-any-item-on-eadgar-s-fire");
       return;
     }
     if (objectId === AVIARY_HATCH_LOC_ID) {
@@ -858,7 +885,7 @@ module.exports = function registerEadgarsRuseQuest(api) {
       player.getInventory().adds(DRIED_THISTLE, 1);
       player.performAnimation(new api.core.Animation(DRY_ANIMATION));
       player.getPacketSender().sendSound(DRY_SOUND, 1, 0);
-      player.sendMessage("You dry the troll thistle over the fire.");
+      spam(player, "You dry the troll thistle over the fire.");
     }
   }
 
@@ -890,7 +917,7 @@ module.exports = function registerEadgarsRuseQuest(api) {
       player.getInventory().adds(GROUND_THISTLE, 1);
       player.performAnimation(new api.core.Animation(GRIND_ANIMATION));
       player.getPacketSender().sendSound(HERB_SOUND, 1, 0);
-      player.sendMessage("You grind the Troll Thistle.");
+      spam(player, "You grind the Troll Thistle.");
       return;
     }
     if (pair(GROUND_THISTLE, RANARR_POTION_UNF)) {
@@ -902,7 +929,10 @@ module.exports = function registerEadgarsRuseQuest(api) {
   function mixTruthPotion(player) {
     const stage = quest.getStage(player);
     if (stage < STAGE_NEEDS_POTION) {
-      player.sendMessage("Hmmm...perhaps I shouldn't try and mix these together. It might have unpredictable results...");
+      // The player's own thought, not a message (Wiki dialogue data).
+      const { DialogueChainBuilder, PlayerDialogue } = api.core;
+      player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new PlayerDialogue(0,
+        "Hmmm...perhaps I shouldn't try and mix these together. It might have unpredictable results...")));
       return;
     }
     if (stage > STAGE_NEEDS_POTION) {
@@ -960,11 +990,10 @@ module.exports = function registerEadgarsRuseQuest(api) {
     if (stage === STAGE_NEEDS_PARROT_BACK) {
       player.getInventory().adds(DRUNK_PARROT, 1);
       quest.setStage(player, STAGE_GOT_PARROT_BACK);
-      const played = playVariant(player, PARROT_NPC_ID, "returning-to-eadgar-with-supplies-taking-the-parrot-from-under-the-rack");
-      if (!played) player.sendMessage("You look under the rack and find the drunk parrot.");
+      playVariant(player, PARROT_NPC_ID, "returning-to-eadgar-with-supplies-taking-the-parrot-from-under-the-rack");
       return;
     }
-    player.sendMessage("You look under the rack but find nothing.");
+    playVariant(player, PARROT_NPC_ID, "getting-started-searching-the-rack");
   }
 
   function keyBanked(player) {
@@ -973,19 +1002,21 @@ module.exports = function registerEadgarsRuseQuest(api) {
     return (player.getBank?.()?.getAmount?.(STOREROOM_KEY) ?? 0) > 0;
   }
 
-  /** LostCity [oploc2,eadgar_kitchen_drawers_open]: the key only at stage 90, and only one. */
+  /** The key only at stage 90, and only one, the tick after the search (ecddac52 t3350-3351, bf3b46f2 t10500-10501). */
   function searchDrawers(player) {
     player.sendMessage("You search the drawers...");
-    if (quest.getStage(player) !== STAGE_GOT_BURNT_MEAT || held(player, STOREROOM_KEY) || keyBanked(player)) {
-      player.sendMessage("You don't find anything.");
-      return;
-    }
-    if (freeSlots(player) < 1) {
-      player.sendMessage("You open the fake bottom of the drawer and see a key, but don't have space to take it.");
-      return;
-    }
-    player.getInventory().adds(STOREROOM_KEY, 1);
-    player.sendMessage("You open the fake bottom of the drawer and find the storeroom key.");
+    nextTick(player, () => {
+      if (quest.getStage(player) !== STAGE_GOT_BURNT_MEAT || held(player, STOREROOM_KEY) || keyBanked(player)) {
+        player.sendMessage("You don't find anything.");
+        return;
+      }
+      if (freeSlots(player) < 1) {
+        player.sendMessage("You open the fake bottom of the drawer and see a key, but don't have space to take it.");
+        return;
+      }
+      player.getInventory().adds(STOREROOM_KEY, 1);
+      player.sendMessage("You open the fake bottom of the drawer and find the storeroom key.");
+    });
   }
 
   /** LostCity [oploc1,eadgar_storeroomdoor]: true when the door was unlocked (and should open). */
@@ -1068,7 +1099,7 @@ module.exports = function registerEadgarsRuseQuest(api) {
       if (stage < STAGE_NEEDS_ITEMS || stage >= STAGE_COMPLETE ||
         supplies(player).clothes || held(player, DIRTY_ROBE)) return;
       event.handled = true;
-      player.sendMessage("You search the laundry basket... It's full of dirty robes.");
+      playVariant(player, TEGID_NPC_ID, "getting-started-searching-the-laundry-basket");
     }
   }
 

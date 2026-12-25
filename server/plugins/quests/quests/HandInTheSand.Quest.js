@@ -1273,6 +1273,12 @@ module.exports = function registerHandInTheSandQuest(api) {
 
   /** The hand-overs live makes on a line's continue, by the line's words: each returns whether it was made. */
   const HAND_OVERS = new Map([
+    // Ours (the Wiki's page lacks it, no public recording): with a full pack the quest doesn't start, as there is no room for the hand.
+    ["..... Nae, ye can 'ave the 'and as h'evidence.", (player) => {
+      if (freeSlots(player) > 0 || ownsTheHand(player)) return true;
+      player.sendMessage("You don't have enough inventory space.");
+      return false;
+    }],
     // Wiki: the Captain gives a lost hand back. The transcript's step for it stands behind an "unavailable" marker that ends
     // the talk, so it is given here and the talk ends; with a full pack his next line says why not.
     ["E're, you left this 'and in me beer!", (player) => {

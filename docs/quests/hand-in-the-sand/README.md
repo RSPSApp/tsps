@@ -83,6 +83,8 @@ The Wiki transcript states these lines; live words them differently, and the que
 - The Guard Captain's returned hand has no box: the Wiki names none, and no recording loses it.
 - An item gone from the pack while the lines before its hand-over played ends the talk there, and the stage stays; without
   the vial Zavistic doesn't send the player off, and his one teleport is kept.
+- With a full pack Bert's talk ends before the hand, with "You don't have enough inventory space.", and the quest isn't
+  started. The other hand-outs have the Wiki's refusals.
 - A quest item is given again only when the player has none anywhere: not carried, worn, banked, in a grave or on the
   ground. At 50 Bert copies his rota again and the scroll waits for both rotas. With the bottled water, the juice, the dye
   and the lens all gone, Betty asks for a vial again; the serum's varbit doesn't go back during the quest. After it a lens takes 1532

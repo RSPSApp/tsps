@@ -523,3 +523,19 @@ test("the lens gone while its walk to the doorway is made, the counter's box nev
   assert.deepEqual(await play(f), []);
   assert.deepEqual([f.player.getAttribute(T.SERUM), amount(f, I.TRUTH_SERUM)], [4, 0]);
 });
+
+// --- Bert's hand and a full pack (Ours: the Wiki's page is marked incomplete here, and no public recording has it) ---
+
+test("a full pack doesn't start the quest; the last free slot does", async (t) => {
+  const f = await open(t, TALKS["the start"], { begin: false }), { picks } = TALKS["the start"];
+  while (f.player.getInventory().getFreeSlots() > 0) give(f, I.SHARK);
+  await h.talk(f, f.npc);
+  const lines = await play(f, picks);
+  assert.equal(lines.at(-1).text, "..... Nae, ye can 'ave the 'and as h'evidence.");
+  assert.deepEqual([h.stage(f), amount(f, I.SANDY_HAND)], [0, 0]);
+  assert.ok(messages(f).includes("You don't have enough inventory space."));
+  f.player.getInventory().deleteNumber(I.SHARK, 1);
+  await h.talk(f, f.npc);
+  await play(f, picks);
+  assert.deepEqual([h.stage(f), amount(f, I.SANDY_HAND)], [10, 1]);
+});

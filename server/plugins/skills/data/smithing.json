@@ -147,6 +147,7 @@
     {
       "$comment": "https://oldschool.runescape.wiki/w/Lovakite_bar - only at the Lovakite furnace in Lovakengj.",
       "name": "Lovakite bar",
+      "members": true,
       "bar": "LOVAKITE_BAR",
       "level": 45,
       "xp": 20,
@@ -160,6 +161,7 @@
     },
     {
       "name": "'perfect' gold bar",
+      "members": true,
       "bar": "PERFECT_GOLD_BAR",
       "level": 40,
       "xp": 22.5,

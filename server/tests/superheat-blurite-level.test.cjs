@@ -31,10 +31,10 @@ function smith(t, smithing, done = ["the_knights_sword"]) {
   return f;
 }
 
-async function superheat(f) {
+async function superheat(f, ore = I.BLURITE_ORE) {
   const spell = core.CacheDefinitions.getSpellByName("Superheat Item");
   await f.connection.dispatch([{ type: "widget_target", sourceWidgetId: spell.widgetId, sourceItemId: spell.itemId, sourceSlot: -1,
-    targetWidgetId: 149 << 16, targetItemId: I.BLURITE_ORE, targetSlot: f.player.getInventory().getSlotForItemId(I.BLURITE_ORE) }]);
+    targetWidgetId: 149 << 16, targetItemId: ore, targetSlot: f.player.getInventory().getSlotForItemId(ore) }]);
   h.ticks(f, 2);
 }
 
@@ -79,5 +79,17 @@ test("a furnace still asks for 13", async (t) => {
     h.ticks(f, 12);
     assert.equal(f.messages.some((m) => m.text === "You need a Smithing level of 13 to smelt a blurite bar."), bars === 0);
     assert.equal(count(f, I.BLURITE_BAR), bars, `Smithing ${level}`);
+  }
+});
+
+test("every bar the Wiki marks members is refused by spell on a free world, with nothing used", async (t) => {
+  t.mock.method(core.WorldDefinition, "isMembersWorld", () => false);
+  for (const [ore, coal] of [[I.LOVAKITE_ORE, 2], [I.PERFECT_GOLD_ORE, 0]]) {
+    const f = smith(t, 60);
+    f.player.getInventory().adds(ore, 1);
+    if (coal) f.player.getInventory().adds(I.COAL, coal);
+    await superheat(f, ore);
+    assert.deepEqual([ore, I.COAL, I.NATURE_RUNE, I.FIRE_RUNE].map((id) => count(f, id)), [1, coal, 5, 20]);
+    assert.ok(f.messages.some((m) => m.text === "You need to be on a members world to smelt that bar."), JSON.stringify(f.messages));
   }
 });

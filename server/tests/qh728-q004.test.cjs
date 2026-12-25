@@ -82,8 +82,9 @@ function harness(name) {
       while (!predicate()) {
         assert.ok(limit-- > 0, `dialogue stalled at ${p.text}`);
         // A line's pauseTicks (Atza's pile) holds the chat on a timer: let it run, as the client can't continue it.
-        if (tasks.some(task => task.isRunning())) { h.tick(1); continue; }
-        assert.ok(p.manager.getCurrent(), `dialogue ended at ${p.text}`);
+        const current = p.manager.getCurrent();
+        if ((!current || current instanceof core.ActionDialogue) && tasks.some(task => task.isRunning())) { h.tick(1); continue; }
+        assert.ok(current, `dialogue ended at ${p.text}`);
         p.manager.advance();
       }
     },
@@ -101,6 +102,9 @@ function player() {
   const packet = new Proxy({
     sendVarbit(id, value) { varbits.set(id, value); return packet; }, getVarbit: id => varbits.get(id) ?? 0,
     getChatboxGroupId: () => -1,
+    // The chatbox a chain opens is its own, as PacketSender keeps it.
+    getChatboxOwner: () => p.manager.getOwner(), withChatboxOwner: (_owner, present) => present(),
+    hasModalInterface: () => false, getInterruptibleInterfaceOpens: () => 0,
     sendString(text, uid) { if ([6, 3, 2].some(child => [217, 231, 229, 193].some(group => uid === (group << 16 | child)))) p.text = text; log.push(['text', uid, text]); return packet; },
     sendInterfaceRemoval() { p.manager.reset(); p.prompt = null; return packet; },
   }, { get: (t, key) => t[key] ?? ((...args) => { log.push([key, ...args]); return packet; }) });

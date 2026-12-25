@@ -30,16 +30,18 @@
  */
 module.exports = function registerAtFirstLightQuest(api) {
   const {
-    Animation, CountdownTask, DialogueChainBuilder, Equipment, ItemStatementDialogue, NpcDefinition, ObjectDefinition,
-    Skill, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers, TaskManager,
+    Animation, DialogueChainBuilder, Equipment, ItemStatementDialogue, NpcDefinition, ObjectDefinition,
+    Skill, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers,
   } = api.core;
-  const { registerQuest, refreshQuestList, startTranscript, loadTranscripts, questStartMessage, giveReward } = require("../QuestRuntime");
+  const { registerQuest, refreshQuestList, loadTranscripts, questStartMessage, giveReward } = require("../QuestRuntime");
 
   const VARP_AT_FIRST_LIGHT = 4151;
   const STAGE_VARBIT = 9835;
 
   const PAGE = "At First Light";
   const START_HOOK = "quest:at-first-light:start";
+  /** Every talk the quest plays has an owner and ends when its player is taken out of it (Kiko's and Atza's own pages too). */
+  const talks = require("../atfirstlight/Talk.AtFirstLight")(api, { page: PAGE, ownPages: ["Atza", "Guild Hunter Kiko"] });
 
   const STAGE_STARTED = 1;
   const STAGE_VERITY = 2;
@@ -171,7 +173,6 @@ module.exports = function registerAtFirstLightQuest(api) {
   const ASSEMBLED_LINE = "All done!";
   const APATURA_DONE_LINE = "Actually... I think I'll just read the report.";
 
-  const playerTasks = new WeakMap();
   /** Players with a pick under way: a second click can't start another (a dropped leaf isn't held). */
   const picking = new WeakSet();
   let quest;
@@ -200,14 +201,6 @@ module.exports = function registerAtFirstLightQuest(api) {
 
   function stageOf(player) {
     return quest.getStage(player);
-  }
-
-  function later(player, ticks, callback) {
-    let key = playerTasks.get(player);
-    if (!key) { key = {}; playerTasks.set(player, key); }
-    TaskManager.submit(new CountdownTask(key, ticks, () => {
-      if (player.isRegistered?.() !== false) callback();
-    }));
   }
 
   function isQuestComplete(player, key) {
@@ -550,29 +543,29 @@ module.exports = function registerAtFirstLightQuest(api) {
     if (npcId !== ATZA_NPC_ID) return;
     const stage = stageOf(player);
     if (stage >= STAGE_COMPLETE) {
-      startTranscript(api, player, ATZA_NPC_ID, "Atza", "standard-dialogue-after-finishing-at-first-light");
+      talks.play(player, ATZA_NPC_ID, "Atza", "standard-dialogue-after-finishing-at-first-light");
     } else if (stage < STAGE_SAMPLE) {
-      startTranscript(api, player, ATZA_NPC_ID, "Atza", "standard-dialogue-before-at-first-light");
+      talks.play(player, ATZA_NPC_ID, "Atza", "standard-dialogue-before-at-first-light");
     } else if (stage >= STAGE_TRIMMED_FUR) {
       // The "talking to Atza again" variant carries the imported guards: t0t5aX only
       // replaces the trimmed fur while the bed is unrepaired and zL_kax points the
       // player back to Fox. The unconditional hand-out (KG819o) would give a second
       // trimmed fur once the bed repair has eaten the first one.
-      startTranscript(api, player, ATZA_NPC_ID, PAGE, "fox-tracking-talking-to-atza-after-setting-up-the-equipment-talking-to-atza-again");
+      talks.play(player, ATZA_NPC_ID, PAGE, "fox-tracking-talking-to-atza-after-setting-up-the-equipment-talking-to-atza-again");
     } else if (stage >= STAGE_SAMPLE_GIVEN) {
       const trapped = sub(player, "housetrapped");
       if (trapped === 2) {
         // The pile was assembled, but the trimmed fur hand-out never reached the
         // player (the conversation was cut short). Atza still has it to give.
-        startTranscript(api, player, ATZA_NPC_ID, PAGE, "fox-tracking-talking-to-atza-after-setting-up-the-equipment");
+        talks.play(player, ATZA_NPC_ID, PAGE, "fox-tracking-talking-to-atza-after-setting-up-the-equipment");
         return;
       }
       // The sample is in Atza's hands, so she has asked for the pile: the pile object
       // only opens once housetrapped is 1, which the interrupted hand-in never set.
       if (trapped === 0) setSub(player, "housetrapped", 1);
-      startTranscript(api, player, ATZA_NPC_ID, PAGE, "fox-tracking-talking-to-atza-after-she-asks-to-set-up-the-equipment");
+      talks.play(player, ATZA_NPC_ID, PAGE, "fox-tracking-talking-to-atza-after-she-asks-to-set-up-the-equipment");
     } else {
-      startTranscript(api, player, ATZA_NPC_ID, PAGE, "fox-tracking-talking-to-atza");
+      talks.play(player, ATZA_NPC_ID, PAGE, "fox-tracking-talking-to-atza");
     }
   }
 
@@ -584,30 +577,31 @@ module.exports = function registerAtFirstLightQuest(api) {
     if (stage >= STAGE_MOUSE && stage < STAGE_COMPLETE) {
       // The page puts only the pet message under SdFoGP and Kiko's line after it: a player who
       // can't understand cats gets the message alone (recording 1108 tick 18075), one who can his line.
-      startTranscript(api, player, KIKO_NPC_ID, PAGE, "a-missing-fox-petting-kiko",
+      talks.play(player, KIKO_NPC_ID, PAGE, "a-missing-fox-petting-kiko",
         understandsCats(player) ? undefined : (steps) => steps.filter((step) => step.id === "SdFoGP"));
       return;
     }
-    startTranscript(api, player, KIKO_NPC_ID, "Guild Hunter Kiko",
+    talks.play(player, KIKO_NPC_ID, "Guild Hunter Kiko",
       understandsCats(player) ? "petting-kiko-with-a-catspeak-amulet" : "petting-kiko-without-a-catspeak-amulet");
   }
 
   /**
-   * Apatura before the quest. Her first meeting is the quest variant's own greeting; once met
+   * Apatura until the quest is done. Before it, her first meeting is the quest variant's own greeting; once met
    * (afl_mastermet) she opens with her page's "Nilsal, hunter." / "Nilsal, Apatura." instead,
    * and "What do you do here?" leads back to the other two options (capture ticks 120-174).
    */
   function handleApaturaTalk(event) {
     const { player } = event;
-    if (event.npcId !== APATURA_NPC_ID || stageOf(player) !== 0) return false;
+    if (event.npcId !== APATURA_NPC_ID) return false;
     // Another plugin's variant comes first (the Hunter cape's enhancement, Teleports.SkillCapes.js): leave it the talk.
     // This relies on items/ registering before quests/ (PluginManager sorts plugin paths), as the variant order does.
     const ours = selectApaturaVariant(player);
+    if (ours === null) return false; // her own page
     const definition = event.definition ?? NpcDefinition.forId(APATURA_NPC_ID);
     const first = api.core.PluginManager.emitNpcDialogueVariant({ player, npc: event.npc ?? null, npcId: APATURA_NPC_ID, definition });
     if (first && first !== ours) return false;
     const met = sub(player, "masterMet") === 1;
-    startTranscript(api, player, APATURA_NPC_ID, PAGE, ours, (steps) => beforeQuestTalk(steps, met));
+    talks.play(player, APATURA_NPC_ID, PAGE, ours, stageOf(player) === 0 ? (steps) => beforeQuestTalk(steps, met) : undefined);
     return true;
   }
 
@@ -636,7 +630,7 @@ module.exports = function registerAtFirstLightQuest(api) {
       if (event.npcId !== npcId) return false;
       const variant = select(event.player);
       if (typeof variant !== "string") return false;
-      startTranscript(api, event.player, npcId, PAGE, variant);
+      talks.play(event.player, npcId, PAGE, variant);
       return true;
     };
   }
@@ -648,7 +642,7 @@ module.exports = function registerAtFirstLightQuest(api) {
     if (typeof variant !== "string") return false;
     event.handled = true;
     const recovered = variant === "fox-tracking-talking-to-fox-with-the-makeshift-poultice" && stageOf(player) >= STAGE_POULTICE;
-    startTranscript(api, player, FOX_NPC_ID, PAGE, variant, recovered ? fromRecovery : undefined);
+    talks.play(player, FOX_NPC_ID, PAGE, variant, recovered ? fromRecovery : undefined);
     return true;
   }
 
@@ -660,38 +654,37 @@ module.exports = function registerAtFirstLightQuest(api) {
   function pickLeaf(player, itemId, message) {
     if (stageOf(player) !== STAGE_FOX_FOUND) return;
     if (held(player, itemId)) {
-      startTranscript(api, player, FOX_NPC_ID, PAGE, itemId === SMOOTH_LEAF_ITEM_ID ? "fox-tracking-picking-the-leafy-bush" : "fox-tracking-picking-the-rough-looking-bush",
+      talks.play(player, FOX_NPC_ID, PAGE, itemId === SMOOTH_LEAF_ITEM_ID ? "fox-tracking-picking-the-leafy-bush" : "fox-tracking-picking-the-rough-looking-bush",
         (steps) => steps.filter((step) => step.type === "condition"));
       return;
     }
     if (picking.has(player)) return;
     picking.add(player);
     player.performAnimation(new Animation(PICK_ANIMATION));
-    later(player, 1, () => player.getPacketSender().sendSound(PICK_SOUND, 1, PICK_SOUND_DELAY));
-    later(player, PICK_TICKS, () => {
-      picking.delete(player);
-      if (held(player, itemId)) return;
+    talks.later(player, 1, () => player.getPacketSender().sendSound(PICK_SOUND, 1, PICK_SOUND_DELAY));
+    talks.later(player, PICK_TICKS, () => {
+      if (stageOf(player) !== STAGE_FOX_FOUND || held(player, itemId)) return;
       // Transcript:At First Light, both bush conditions' note "Goes to the ground with full inventory." (giveReward drops what won't fit).
       giveReward(player, itemId);
       player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0, itemId, message)));
-    });
+    }, () => picking.delete(player));
   }
 
   function checkCatBed(player) {
     const stage = stageOf(player);
     if (stage < STAGE_MOUSE || stage > STAGE_REPORT) return;
     if (sub(player, "bedCheck") === 1) {
-      startTranscript(api, player, KIKO_NPC_ID, PAGE, "a-missing-fox-using-a-wound-toy-mouse-on-kiko-or-the-cat-bed-checking-the-bed-again");
+      talks.play(player, KIKO_NPC_ID, PAGE, "a-missing-fox-using-a-wound-toy-mouse-on-kiko-or-the-cat-bed-checking-the-bed-again");
       return;
     }
     // A distracted Kiko lets the player straight at the bed, as captured.
     if (sub(player, "catDistract") === 1) {
-      startTranscript(api, player, KIKO_NPC_ID, PAGE, "a-missing-fox-checking-the-cat-bed",
+      talks.play(player, KIKO_NPC_ID, PAGE, "a-missing-fox-checking-the-cat-bed",
         (steps) => steps.flatMap((step) => (step.id === "xAmw_A" ? step.steps.filter((inner) => inner.type === "message") : [])));
       return;
     }
     // Holding the wound mouse without catspeak, the mouse goes as it does on Kiko: the box, not his line.
-    startTranscript(api, player, KIKO_NPC_ID, PAGE, "a-missing-fox-checking-the-cat-bed", understandsCats(player) ? undefined
+    talks.play(player, KIKO_NPC_ID, PAGE, "a-missing-fox-checking-the-cat-bed", understandsCats(player) ? undefined
       : (steps) => steps.map((step) => (step.id === "xAmw_A" ? { ...step, steps: step.steps.flatMap((inner) => (isKikoLine(inner) ? mouseWithoutCatspeak() : [inner])) } : step)));
   }
 
@@ -699,11 +692,14 @@ module.exports = function registerAtFirstLightQuest(api) {
   function setUpEquipment(player) {
     if (stageOf(player) !== STAGE_SAMPLE_GIVEN || sub(player, "housetrapped") !== 1) return;
     if (!hasTool(player, HAMMER_ITEM_IDS)) {
-      startTranscript(api, player, ATZA_NPC_ID, PAGE, "fox-tracking-setting-up-the-pile-of-equipment-without-a-hammer");
+      talks.play(player, ATZA_NPC_ID, PAGE, "fox-tracking-setting-up-the-pile-of-equipment-without-a-hammer");
       return;
     }
     buildAnimation(player);
-    later(player, ASSEMBLE_LINE_TICKS, () => startTranscript(api, player, ATZA_NPC_ID, PAGE, "fox-tracking-setting-up-the-pile-of-equipment"));
+    talks.later(player, ASSEMBLE_LINE_TICKS, () => {
+      if (stageOf(player) !== STAGE_SAMPLE_GIVEN || sub(player, "housetrapped") !== 1 || !hasTool(player, HAMMER_ITEM_IDS)) return;
+      talks.play(player, ATZA_NPC_ID, PAGE, "fox-tracking-setting-up-the-pile-of-equipment");
+    });
   }
 
   function handleObjectInteraction(event) {
@@ -754,7 +750,7 @@ module.exports = function registerAtFirstLightQuest(api) {
       // Without catspeak the repair ends on its message box: recording 1108 (Leagues VI) continues it at 18601 and the chat
       // closes at 18602. The transcript's unconditional Kiko line is a catspeak player's view, as its unconditional
       // "A mouse? Fantastic!" is (the normal-world local 1002820 shows the item box instead, tick 852).
-      startTranscript(api, player, KIKO_NPC_ID, PAGE, "finishing-up-repairing-kiko-s-bed", understandsCats(player) ? undefined
+      talks.play(player, KIKO_NPC_ID, PAGE, "finishing-up-repairing-kiko-s-bed", understandsCats(player) ? undefined
         : (steps) => steps.map((step) => (step.id === "QfBega" ? { ...step, steps: step.steps.filter((inner) => !isKikoLine(inner)) } : step)));
       return;
     }
@@ -773,11 +769,11 @@ module.exports = function registerAtFirstLightQuest(api) {
     take(player, WOUND_TOY_MOUSE_ITEM_ID);
     setSub(player, "catDistract", 1);
     if (!understands) {
-      startTranscript(api, player, KIKO_NPC_ID, PAGE, "a-missing-fox-using-a-wound-toy-mouse-on-kiko-or-the-cat-bed", withoutJump);
+      talks.play(player, KIKO_NPC_ID, PAGE, "a-missing-fox-using-a-wound-toy-mouse-on-kiko-or-the-cat-bed", withoutJump);
       return;
     }
     const steps = locate(variantSteps("a-missing-fox-checking-the-cat-bed"), "xAmw_A")?.steps ?? [];
-    startTranscript(api, player, KIKO_NPC_ID, PAGE, "a-missing-fox-checking-the-cat-bed", () => steps.filter((step) => step.type !== "message"));
+    talks.play(player, KIKO_NPC_ID, PAGE, "a-missing-fox-checking-the-cat-bed", () => steps.filter((step) => step.type !== "message"));
   }
 
   /**
@@ -821,14 +817,14 @@ module.exports = function registerAtFirstLightQuest(api) {
     if (ingredients.filter((itemId) => pair.has(itemId)).length < 2) return;
     event.handled = true;
     if (!ingredients.every((itemId) => held(player, itemId))) {
-      startTranscript(api, player, FOX_NPC_ID, PAGE, "fox-tracking-using-two-poultice-ingredients-together-without-the-third");
+      talks.play(player, FOX_NPC_ID, PAGE, "fox-tracking-using-two-poultice-ingredients-together-without-the-third");
       return;
     }
     for (const itemId of ingredients) player.getInventory().deleteNumber(itemId, 1);
     player.getInventory().adds(MAKESHIFT_POULTICE_ITEM_ID, 1);
     player.performAnimation(new Animation(POULTICE_ANIMATION));
     player.getPacketSender().sendSound(POULTICE_SOUND, 1, POULTICE_SOUND_DELAY);
-    startTranscript(api, player, FOX_NPC_ID, PAGE, "fox-tracking-using-two-poultice-ingredients-together-while-holding-all-three");
+    talks.play(player, FOX_NPC_ID, PAGE, "fox-tracking-using-two-poultice-ingredients-together-while-holding-all-three");
   }
 
   function handleItemOnNpc(event) {
@@ -838,29 +834,29 @@ module.exports = function registerAtFirstLightQuest(api) {
     if (npcId === FOX_NPC_ID) {
       if (itemId === MAKESHIFT_POULTICE_ITEM_ID && stage === STAGE_FOX_FOUND) {
         event.handled = true;
-        startTranscript(api, player, FOX_NPC_ID, PAGE, "fox-tracking-talking-to-fox-with-the-makeshift-poultice");
+        talks.play(player, FOX_NPC_ID, PAGE, "fox-tracking-talking-to-fox-with-the-makeshift-poultice");
         return;
       }
       if (itemId === TRIMMED_FUR_ITEM_ID && stage === STAGE_TRIMMED_FUR) {
         event.handled = true;
-        startTranscript(api, player, FOX_NPC_ID, PAGE, "fox-tracking-talking-to-fox");
+        talks.play(player, FOX_NPC_ID, PAGE, "fox-tracking-talking-to-fox");
       }
       return;
     }
     if (npcId === ATZA_NPC_ID && itemId === FUR_SAMPLE_ITEM_ID && stage === STAGE_SAMPLE) {
       event.handled = true;
-      startTranscript(api, player, ATZA_NPC_ID, PAGE, "fox-tracking-talking-to-atza");
+      talks.play(player, ATZA_NPC_ID, PAGE, "fox-tracking-talking-to-atza");
       return;
     }
     if (npcId === VERITY_NPC_ID && itemId === FOXS_REPORT_ITEM_ID && held(player, FOXS_REPORT_ITEM_ID)) {
       event.handled = true;
-      startTranscript(api, player, VERITY_NPC_ID, PAGE, "finishing-up-talking-to-verity");
+      talks.play(player, VERITY_NPC_ID, PAGE, "finishing-up-talking-to-verity");
       return;
     }
     if (npcId === KIKO_NPC_ID) {
       if (itemId === TOY_MOUSE_ITEM_ID) {
         event.handled = true;
-        startTranscript(api, player, KIKO_NPC_ID, PAGE, "a-missing-fox-using-an-unwound-toy-mouse-on-kiko");
+        talks.play(player, KIKO_NPC_ID, PAGE, "a-missing-fox-using-an-unwound-toy-mouse-on-kiko");
       } else if (itemId === WOUND_TOY_MOUSE_ITEM_ID) {
         event.handled = true;
         distractKiko(player);
@@ -871,7 +867,7 @@ module.exports = function registerAtFirstLightQuest(api) {
   function handleReadReport(event) {
     if (event.itemId !== FOXS_REPORT_ITEM_ID) return;
     event.handled = true;
-    startTranscript(api, event.player, FOX_NPC_ID, PAGE, "fox-tracking-reading-fox-s-report");
+    talks.play(event.player, FOX_NPC_ID, PAGE, "fox-tracking-reading-fox-s-report");
   }
 
   // ==========================================================================
@@ -1003,9 +999,10 @@ module.exports = function registerAtFirstLightQuest(api) {
 
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
-  api.onCustomEvent("npc-dialogue:hook", handleStartHook);
-  api.onCustomEvent("npc-dialogue:line", handleLine);
-  api.onCustomEvent("npc-dialogue:action", handleDialogueAction);
+  talks.listen("npc-dialogue:hook", handleStartHook);
+  talks.listen("npc-dialogue:line", handleLine);
+  talks.listen("npc-dialogue:action", handleDialogueAction);
+  talks.holdAll();
   api.onNpcInteraction(APATURA_NPC_NAME, { "Talk-to": handleApaturaTalk });
   api.onNpcInteraction(ATZA_NPC_NAME, { "Talk-to": handleAtzaTalk });
   api.onNpcInteraction(KIKO_NPC_NAME, { Pet: handlePetKiko });

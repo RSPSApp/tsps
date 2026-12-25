@@ -13,7 +13,7 @@
  *   26 July 2018 change). No recording of it was found, so there is no animation or sound.
  * - Purple sweets used on a ghast: nothing happens (rsprox 237/01149 tick 2130, "Nothing interesting happens.", the
  *   generic answer). The ghast-sweets league task is awarded when a ghast rots the sweets, by NatureSpirit.
- * Each but the Clueless scroll and the toad emits "novelty:used" { player, use }.
+ * Each but the Clueless scroll, the toad and the sweets emits "novelty:used" { player, use }.
  */
 const LIGHT = 13256; // Saradomin's light
 const LIGHT_ATTRIBUTE = "saradomins-light:consumed";

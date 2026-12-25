@@ -39,6 +39,7 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
     Location,
   } = api.core;
   const { registerQuest, refreshQuestList } = require("../QuestRuntime");
+  const createTalks = require("../horrorfromthedeep/Talk.HorrorFromTheDeep");
 
   const LARRISSA_NPC_IDS = new Set([NpcIdentifiers.LARRISSA, NpcIdentifiers.LARRISSA_2]);
   const JOSSIK_DUNGEON_ID = NpcIdentifiers.JOSSIK_2; // 4424, seated in the cave during the quest
@@ -153,6 +154,18 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
   const BASEMENT_LANDING = new Location(2519, 9995, 0);
   // The quest transcript page (npc-dialogues.json "Horror from the Deep") and its variants.
   const PAGE = "Horror from the Deep";
+  /** The quest's own talks: its page, and Jossik's about the casket on his. His others, Gunnjorn's and Larrissa's are not. */
+  const Talk = createTalks(({ startedOn, playing }) => startedOn != null
+    && (playing?.page === PAGE || (playing?.page === "Jossik" && playing.variant === "initial-dialogue-after-horror-from-the-deep")));
+  /** The talk the quest has for the player's state, with an owner of its own. */
+  function openTalk({ player, npc, npcId }) {
+    const request = { player, npc, npcId, handled: false };
+    api.emitCustomEvent("npc-dialogue:start", request);
+    return request.handled;
+  }
+  /** Plays one of the page's talks that no Talk-to begins, with an owner of its own. */
+  const play = (player, npcId, variant, select) =>
+    require("../QuestRuntime").startTranscript(api, player, npcId, PAGE, variant, select, null, { scoped: true });
   const MOTHER_KILLED_VARIANT = "upon-killing-the-dagannoth-mother";
   const DAGANNOTH_KILLED_VARIANT = "upon-killing-the-dagannoth-or-talking-to-jossik";
   const LADDER_BEFORE_REPAIR_VARIANT = "talking-to-larrissa-inside-the-lighthouse-attempting-to-climb-down-the-iron-ladder-before-fixing-the-lighthouse";
@@ -562,6 +575,7 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
    */
   function talkToGunnjorn(event) {
     const { player } = event;
+    if (event.npcId !== GUNNJORN_NPC_ID) return false;
     const variant = gunnjornVariant(player);
     if (!variant) return false;
     const roomy = freeSlots(player) >= 1;
@@ -573,6 +587,16 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
         roomy ? step.id !== "RSeXNc" && step.id !== "zQMARq" : step.id !== "Wh6Z8x" && step.id !== "fpqzrz"),
     });
     return true;
+  }
+
+  function talkToLarrissa(event) {
+    return LARRISSA_NPC_IDS.has(event.npcId) && !quest.isComplete(event.player) && openTalk(event);
+  }
+
+  function talkToJossik(event) {
+    const { player, npcId } = event;
+    if (!JOSSIK_NPC_IDS.has(npcId) || (quest.isComplete(player) && hasFlag(player, FLAG_BOOK_CLAIMED))) return false;
+    return jossikVariant(player, npcId) !== null && openTalk(event);
   }
 
   const inRealLighthouse = (x, y) => x >= 2500 && x <= 2520 && y >= 3630 && y <= 3655;
@@ -630,7 +654,7 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
     // Held while a boss arrives.
     if (scenesByPlayer.get(player)?.held) return;
     if (move.refuse === LADDER_BEFORE_REPAIR_VARIANT) {
-      require("../QuestRuntime").startTranscript(api, player, NpcIdentifiers.LARRISSA_2, PAGE, move.refuse);
+      play(player, NpcIdentifiers.LARRISSA_2, move.refuse);
       return;
     }
     if (move.refuse) {
@@ -692,7 +716,7 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
 
   function handleStartHook(event) {
     const { player, npcId, hook } = event;
-    if (!LARRISSA_NPC_IDS.has(npcId) || hook !== START_HOOK) return;
+    if (!LARRISSA_NPC_IDS.has(npcId) || hook !== START_HOOK || Talk.endsAtHook(event)) return;
     if (quest.getStage(player) >= STAGE_STARTED) return;
     if (!barcrawlComplete(player)) {
       event.end = true;
@@ -942,6 +966,7 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
   function handleAction(event) {
     const { player, npcId, stepId } = event;
     if (!player) return;
+    if (Talk.endsAtStep(event)) return;
     if (npcId === GUNNJORN_NPC_ID && (stepId === "Wh6Z8x" || stepId === "fpqzrz")) {
       if (!hasItem(player, LIGHTHOUSE_KEY)) {
         player.getInventory().adds(LIGHTHOUSE_KEY, 1);
@@ -1016,8 +1041,7 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
         owner.getPacketSender().sendEntityHintRemoval();
         // The variant's first two steps are the completion and the teleport, done here; the rest is the spoken lines, which
         // come as the scroll closes (rsprox.com bddf481588aa420ea6249abd7f2f843b tick 2614).
-        const { afterCompletionScroll, startTranscript } = require("../QuestRuntime");
-        afterCompletionScroll(owner, () => startTranscript(api, owner, JOSSIK_DUNGEON_ID, PAGE, MOTHER_KILLED_VARIANT,
+        require("../QuestRuntime").afterCompletionScroll(owner, () => play(owner, JOSSIK_DUNGEON_ID, MOTHER_KILLED_VARIANT,
           (steps) => steps.filter((step) => step.type !== "action")));
       }
       return;
@@ -1031,8 +1055,7 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
       // player's "Okay, now that the creature's dead..." (the variant's first line ends his basement talk).
       quest.setStage(player, STAGE_DEFEATED_DAGANNOTH);
       player.getPacketSender().sendEntityHintRemoval();
-      require("../QuestRuntime").startTranscript(api, player, JOSSIK_DUNGEON_ID, PAGE, DAGANNOTH_KILLED_VARIANT,
-        (steps) => steps.slice(1));
+      play(player, JOSSIK_DUNGEON_ID, DAGANNOTH_KILLED_VARIANT, (steps) => steps.slice(1));
     }
   }
 
@@ -1118,7 +1141,7 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
       return false;
     }
     if (!bridgesFixed(player)) {
-      require("../QuestRuntime").startTranscript(api, player, NpcIdentifiers.LARRISSA, PAGE, DOOR_BEFORE_BRIDGE_VARIANT);
+      play(player, NpcIdentifiers.LARRISSA, DOOR_BEFORE_BRIDGE_VARIANT);
       return false;
     }
     quest.setStage(player, STAGE_ENTERED_LIGHTHOUSE);
@@ -1355,7 +1378,7 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
         ? { ...option, steps: [{ type: "action", id: WALL_PLACE_ACTION_ID, text: "" }] }
         : option),
     });
-    require("../QuestRuntime").startTranscript(api, player, JOSSIK_DUNGEON_ID, PAGE, piece.variant, placeOnYes);
+    play(player, JOSSIK_DUNGEON_ID, piece.variant, placeOnYes);
   }
 
   function placeWallPiece(player) {
@@ -1438,10 +1461,15 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
   api.onCustomEvent("quest:stage-changed", handleStageChanged);
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
+  api.onNpcInteraction("Jossik", { "Talk-to": talkToJossik });
   api.onNpcInteraction("Gunnjorn", { "Talk-to": talkToGunnjorn });
+  api.onNpcInteraction("Larrissa", { "Talk-to": talkToLarrissa });
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:action", handleAction);
+  api.onCustomEvent("npc-dialogue:choice", Talk.holdChoice);
+  api.onCustomEvent("npc-dialogue:menu", Talk.holdMenu);
   api.onCustomEvent("npc-dialogue:line", handleLarrissaLine);
+  api.onCustomEvent("npc-dialogue:line", Talk.holdLine); // the last of them: it holds what the others set
   api.onCustomEvent("ladders:climb", handleLadderClaim);
   api.onNpcDeath(handleNpcDeath);
   api.onNpcImmune([...MOTHER_IDS], motherImmune);

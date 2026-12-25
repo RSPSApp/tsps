@@ -312,6 +312,8 @@ module.exports = function tower(shared) {
       { type: 'line', speaker: 'Forebearer Janus', text: 'Survive.' },
       { type: 'line', speaker: 'Forebearer Janus', text: 'Speak to me when you are ready to start.' },
     ]));
+    // RSProx 1140: varbit 11171 is set as the first word put to the prince is continued.
+    if (DIRECTIONS.includes(text.replace(/\.$/, ''))) trigger(text, S.TRIAL_1, () => change(player, { translated: 1 }));
     trigger('Then let the trial commence.', S.TRIAL_2, () => startWaves(player));
     if (text.startsWith('Welcome to your third trial.')) {
       trigger(text, S.SURVIVED, () => transition(player, S.TRIAL_3, JANUS, V.THIRD, steps => steps.find(step => step.type === 'choice').options.find(option => option.text === 'Yes.').steps.slice(2)));

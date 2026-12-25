@@ -320,23 +320,67 @@ test("the two other talks the transcript lacks", async (t) => {
 
 // ---- The stew
 
-test("Eadgar's stew costs the logs and heals 20 once his line is closed; without logs there is none", async (t) => {
-  const PICKS = ["What do you have to offer?", "I'd like some mountain goat stew, please."];
+const PICKS = ["What do you have to offer?", "I'd like some mountain goat stew, please."];
+const STEW_WORDS = ["You get a bowl of mountain goat stew.", "You eat the mountain goat stew.", "It heals some health."];
+/** Every stew message and its type ("game" for a plain one), by tick from `since`. */
+const stewSaid = (f, since) => f.messages.filter(({ text }) => STEW_WORDS.includes(text)).map(({ tick, text, type }) => [tick - since, type ?? "game", text]);
+
+/** At Eadgar's "Here you go! Enjoy!". */
+async function served(t, { stage = 110, items = ["LOGS"], hp = 60, picks = PICKS } = {}) {
+  const f = await open(t, { stage, npc: "EADGAR", items });
+  f.player.getSkillManager().setMaxLevels(h.core.Skill.HITPOINTS, 60, false);
+  f.player.setHitpoints(hp);
+  const left = [...picks];
+  for (let i = 0; i < 40 && h.shown(f)?.text !== "Here you go! Enjoy!"; i++) {
+    const line = h.shown(f);
+    await goOn(f, line.who === "menu" ? line.text.split("|").indexOf(left.shift()) + 1 : 1);
+  }
+  assert.equal(h.shown(f)?.text, "Here you go! Enjoy!");
+  return f;
+}
+
+test("Eadgar's stew: the logs go as his line opens, the bowl comes as it closes, and it is eaten two ticks on (rsprox.net 739 t848-852)", async (t) => {
   for (const stage of [0, 10, 30, 87, 100, 110]) {
-    const f = await open(t, { stage, npc: "EADGAR", items: ["LOGS", "LOGS"] });
-    f.player.getSkillManager().setMaxLevels(h.core.Skill.HITPOINTS, 60, false);
-    f.player.setHitpoints(15);
-    const picks = stage === 30 ? ["Okay, I'll be right back.", ...PICKS] : PICKS;
-    const lines = await play(f, picks);
+    const f = await served(t, { stage, hp: 15, items: ["LOGS", "LOGS"], picks: stage === 30 ? ["Okay, I'll be right back.", ...PICKS] : PICKS });
     f.player.getInventory().deleteNumber(id("FAKE_MAN"), 1); // stage 87's own
-    assert.equal(lines.at(-1), "Eadgar: Here you go! Enjoy!", `stage ${stage}`);
-    assert.deepEqual([pack(f), f.player.getHitpoints()], [["LOGS"], 35], `stage ${stage}`);
-    assert.deepEqual(said(f).slice(-3), ["You get a bowl of mountain goat stew.", "You eat the mountain goat stew.", "It heals some health."], `stage ${stage}`);
+    assert.deepEqual([pack(f), f.player.getHitpoints()], [["LOGS"], 15], `stage ${stage}: his line is up`);
+    const animated = f.animations.length;
+    const since = f.tick;
+    await goOn(f);
+    assert.equal(h.shown(f), null);
+    h.ticks(f, 5);
+    const [bowl] = stewSaid(f, 0);
+    assert.ok(bowl[0] - since <= 1, `${bowl[0] - since} ticks`);
+    assert.deepEqual(stewSaid(f, bowl[0]), [[0, "game", STEW_WORDS[0]], [2, SPAM, STEW_WORDS[1]], [2, SPAM, STEW_WORDS[2]]], `stage ${stage}`);
+    assert.deepEqual(f.animations.slice(animated).map(({ tick, id: animation }) => [tick - bowl[0], animation]), [[0, 829]]);
+    assert.deepEqual(f.watch.of("sendSound").filter(({ args }) => args[0] === 2393).map(({ tick }) => tick - bowl[0]), [0]);
+    assert.equal(f.player.getHitpoints(), 35, `stage ${stage}: 20 Hitpoints`);
     const none = await open(t, { stage, npc: "EADGAR" });
     none.player.setHitpoints(5);
-    assert.equal((await play(none, picks)).at(-1), "Eadgar: You don't have any logs! I may be mad, but I'm not stupid!", `stage ${stage}`);
+    assert.equal((await play(none, stage === 30 ? ["Okay, I'll be right back.", ...PICKS] : PICKS)).at(-1), "Eadgar: You don't have any logs! I may be mad, but I'm not stupid!", `stage ${stage}`);
     assert.equal(none.player.getHitpoints(), 5);
   }
+});
+
+test("Eadgar's stew at full Hitpoints says nothing of healing, and takes the logs in the first slot (rsprox.net 739 t848-852)", async (t) => {
+  for (const [items, kept] of [[["YEW_LOGS", "LOGS"], ["LOGS"]], [["LOGS", "YEW_LOGS"], ["YEW_LOGS"]], [["YEW_LOGS"], []]]) {
+    const f = await served(t, { items });
+    assert.deepEqual(pack(f), kept, String(items));
+    await goOn(f);
+    h.ticks(f, 5);
+    assert.deepEqual(stewSaid(f, 0).map(([, , text]) => text), STEW_WORDS.slice(0, 2), String(items));
+  }
+});
+
+test("Eadgar's stew: who dies, teleports, is moved or logs out before it is eaten is not healed by it", async () => {
+  for (const [name, leave] of Object.entries({ ...INTERRUPTIONS, "a logout": leaveWorld })) await each(async (t) => {
+    const f = await served(t, { hp: 15 });
+    await goOn(f);
+    leave(f);
+    const hp = f.player.getHitpoints();
+    h.ticks(f, 3);
+    assert.deepEqual([f.player.getHitpoints(), stewSaid(f, 0).length], [hp, 1], name);
+  });
 });
 
 // ---- The drawers

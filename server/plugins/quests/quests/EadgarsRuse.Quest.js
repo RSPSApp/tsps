@@ -174,7 +174,8 @@ module.exports = function registerEadgarsRuseQuest(api) {
   const RECEIVE_ROBE_ACTION_IDS = ["rn5F_V", "KTbe3V"];
   const TAKE_PARROT_ACTION_ID = "mWPmDR";
   const STEW_LOGS_ACTION_ID = "Ox8HBF";
-  const STEW_HEALS_ACTION_ID = "hlu8Ez";
+  /** "You get a bowl of mountain goat stew."; the eating follows from here (eatStew). */
+  const STEW_BOWL_ACTION_ID = "1ycke0";
   /** The transcript's "missing" talk: Eadgar while he waits for what the player hasn't done yet. */
   const MISSING_TALK_ACTION_ID = "K0qZqG";
   const CAUGHT_PARROT_ACTION_ID = "ZoqeJ3";
@@ -199,6 +200,9 @@ module.exports = function registerEadgarsRuseQuest(api) {
   const GREETINGS = ["Happiness in a bowl!", "You'll never want to leave!", "We don't serve trolls!", "Serving all day, every day!"];
   const STEW_OPTION = "I'd like some mountain goat stew, please.";
   const STEW_HEAL = 20; // Wiki: Eadgar
+  const EAT_ANIMATION = 829;
+  const EAT_SOUND = 2393;
+  const STEW_EATEN_TICKS = 2;
   const SERUM_OPTION = "Ask about Sanfew Serum.";
   const GENERAL_OPTION = "Ask general questions.";
   const WORK_OPTION = "Have you any more work for me, to help reclaim the circle?";
@@ -268,10 +272,10 @@ module.exports = function registerEadgarsRuseQuest(api) {
 
   const spam = (player, text) => player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, text);
 
-  /** Runs `action` a tick later, unless a death, a teleport, a move or a logout has the player by then. */
-  function nextTick(player, action) {
+  /** Runs `action` that many ticks later, unless a death, a teleport, a move or a logout has the player by then. */
+  function later(player, ticks, action) {
     const stillThere = onTheWay(player);
-    api.core.TaskManager.submit(new api.core.CountdownTask(player, 1, () => {
+    api.core.TaskManager.submit(new api.core.CountdownTask(player, ticks, () => {
       if (player.isRegistered?.() !== false && !taken(player) && stillThere()) action();
     }));
   }
@@ -322,6 +326,30 @@ module.exports = function registerEadgarsRuseQuest(api) {
     let amount = 0;
     for (const itemId of LOG_ITEM_IDS) amount += countItem(player, itemId);
     return amount;
+  }
+
+  /**
+   * The logs Eadgar takes for his stew: those in the first slot that has any. rsprox.net 739 t848 has yew logs taken from
+   * slot 4 with ordinary ones in slot 8. That any logs will do, and that the slot decides and not the kind, is ours.
+   */
+  function stewLogs(player) {
+    return player.getInventory().getItems().find((item) => LOG_ITEM_IDS.includes(item?.getId()))?.getId();
+  }
+
+  /**
+   * As his line closes the bowl comes with the eating, and it is eaten two ticks later (rsprox.net 739 t850-852). At full
+   * Hitpoints nothing is said of healing (the same); hurt, the line comes with the eating as for other food (ours).
+   */
+  function eatStew(player) {
+    player.sendMessage("You get a bowl of mountain goat stew.");
+    player.performAnimation(new api.core.Animation(EAT_ANIMATION));
+    player.getPacketSender().sendSound(EAT_SOUND, 1, 0);
+    later(player, STEW_EATEN_TICKS, () => {
+      spam(player, "You eat the mountain goat stew.");
+      const before = player.getHitpoints();
+      player.heal(STEW_HEAL);
+      if (player.getHitpoints() > before) spam(player, "It heals some health.");
+    });
   }
 
   function chickenWord(count) {
@@ -645,8 +673,8 @@ module.exports = function registerEadgarsRuseQuest(api) {
       return stage >= STAGE_PLAN_EXPLAINED;
     }
     if (value.includes("not yet given all the supplies")) return !suppliesGiven(player);
-    if (value.includes("does not have any logs")) return !held(player, ItemIdentifiers.LOGS);
-    if (value.includes("has a set of logs")) return held(player, ItemIdentifiers.LOGS);
+    if (value.includes("does not have any logs")) return stewLogs(player) === undefined;
+    if (value.includes("has a set of logs")) return stewLogs(player) !== undefined;
     if (value.includes("lost the parrot")) return !held(player, DRUNK_PARROT);
     if (value.includes("still has the parrot")) return held(player, DRUNK_PARROT);
     if (value.includes("still has the fake man")) return held(player, FAKE_MAN);
@@ -941,10 +969,13 @@ module.exports = function registerEadgarsRuseQuest(api) {
       quest.setStage(player, STAGE_GOT_BURNT_MEAT);
     },
     [STEW_LOGS_ACTION_ID]: (player) => {
-      player.getInventory().deleteNumber(ItemIdentifiers.LOGS, 1);
+      const logs = stewLogs(player);
+      if (logs === undefined) return true;
+      player.getInventory().deleteNumber(logs, 1);
     },
-    [STEW_HEALS_ACTION_ID]: (player) => {
-      player.heal(STEW_HEAL);
+    [STEW_BOWL_ACTION_ID]: (player) => {
+      eatStew(player);
+      return true;
     },
   };
   for (const id of RECEIVE_ROBE_ACTION_IDS) ACTIONS[id] = giveRobe;
@@ -1188,7 +1219,7 @@ module.exports = function registerEadgarsRuseQuest(api) {
   /** The key only at stage 90, and only one, the tick after the search (ecddac52 t3350-3351, bf3b46f2 t10500-10501). */
   function searchDrawers(player) {
     player.sendMessage("You search the drawers...");
-    nextTick(player, () => {
+    later(player, 1, () => {
       if (quest.getStage(player) !== STAGE_GOT_BURNT_MEAT || ownsAnywhere(api, player, STOREROOM_KEY)) {
         player.sendMessage("You don't find anything.");
         return;

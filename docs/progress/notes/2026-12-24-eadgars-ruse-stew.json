@@ -1,4 +1,4 @@
 {
   "item": "Quests/Eadgar's Ruse",
-  "note": "2026-12-24, branch fix/eadgars-ruse-rsprox-parity: Eadgar's mountain goat stew costs one set of logs and heals 20 Hitpoints (Wiki), from the quest's menus too. Verified by server/tests/eadgars-ruse-items.test.cjs. Task statuses unchanged."
+  "note": "2026-12-24, branch fix/eadgars-ruse-rsprox-parity: Eadgar's mountain goat stew costs one set of logs, yew logs too, from the quest's menus as well; the bowl comes with animation 829 and sound 2393 and is eaten two ticks later (rsprox.net 739 t848-852). It heals 20 Hitpoints (Wiki; no public recording). Verified by server/tests/eadgars-ruse-items.test.cjs. Task statuses unchanged."
 }

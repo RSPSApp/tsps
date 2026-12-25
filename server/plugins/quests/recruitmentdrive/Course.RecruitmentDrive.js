@@ -528,7 +528,10 @@ module.exports = function createCourse(api, hooks) {
     hooks.ObstacleRunner.run({ player }, [{ walk: [[openX, openY]] }]);
     // Held until the next observer speaks.
     hold(player, true);
+    const last = state.index >= state.order.length - 1;
     laterInside(player, 1, () => {
+      // The last room's varbits stay until Sir Tiffy speaks.
+      if (last) return;
       units.get(room.number)?.clear(player);
       clearItems(player);
       clearVarbits(player, SIDE_VARBITS.filter((id) => !RUN_VARBITS.includes(id)));
@@ -536,15 +539,11 @@ module.exports = function createCourse(api, hooks) {
     laterInside(player, 2, () => {
       sender.sendObjectRemoval(doorObject(DOOR_INACTIVE, openX, openY, openFace));
       sender.sendObject(doorObject(door.id, door.x, door.y, door.face));
+      // The run ends here as it does on an observer's last line: the fade with the door, Falador 3 ticks later.
+      if (last) finish(player);
     });
+    if (last) return;
     laterInside(player, 3, () => {
-      if (state.index >= state.order.length - 1) {
-        // Ours: no capture ends a run in a room whose exit door closes it (Sir Ren's, Miss
-        // Cheevers' or Sir Spishyus'); it ends as the observers' fifth-room line does.
-        state.phase = "room";
-        finish(player);
-        return;
-      }
       state.index++;
       teleport(player, currentRoom(player).landing);
       state.phase = "arriving";

@@ -85,8 +85,10 @@ Ticks are the capture's.
 
 - **open** Ours: a run lasts only the session. A player who logs in on the grounds is put by Sir
   Tiffy with the room's items gone (live has rd_roomlogout 2230; no capture logs out inside).
-- **open** Ours: no capture shows the run ending in Sir Ren's, Miss Cheevers' or Sir Spishyus'
-  room; their exit door then ends the run as the observers' line does.
+- **fixed** A run that ends in a room whose exit door closes it: the screen fades as the door is put back, 2 ticks after the
+  doorway, the player is by Sir Tiffy 3 ticks later and the room's varbits go as he speaks (rsprox.com
+  6b87f4f9a07440109b34a2a519bc0eb6 1822-1831 and 7e4359b12abe4d389fde4551c579c757 9913-9918, Sir Spishyus' room). Ours: Sir
+  Ren's and Miss Cheevers' doors do the same.
 - **open** Ours: Sir Leye's weapons are owner-only ground items (live: public spawns).
 - **open** Ours: dying in Sir Leye's room ends the run with no message.
 - **fixed** Sir Tiffy's "top-notch adventurer" and "So, are you ready to begin testing?" come

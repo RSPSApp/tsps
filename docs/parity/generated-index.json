@@ -600,7 +600,7 @@
       }
     },
     "Quests/Children of the Sun": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-24",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Children_of_the_Sun",
         "revid": 15431140,
@@ -608,12 +608,12 @@
         "latestChangeDate": "2024-01-17"
       },
       "publicArchive": {
-        "query": "text:Children of the Sun",
-        "totalHits": 4,
-        "qualifyingHits": 4,
-        "newestQualifyingId": "3456",
-        "newestQualifyingDate": "2025-11-20",
-        "newestQualifyingRevision": 235,
+        "query": "varbit:9632 OR varp:4075 OR npc:12644 OR npc:12646 OR npc:12648 OR npc:12650 OR npc:12661",
+        "totalHits": 1,
+        "qualifyingHits": 1,
+        "newestQualifyingId": "1637",
+        "newestQualifyingDate": "2024-10-20",
+        "newestQualifyingRevision": 226,
         "newestQualifyingWorldActivity": "-"
       }
     },

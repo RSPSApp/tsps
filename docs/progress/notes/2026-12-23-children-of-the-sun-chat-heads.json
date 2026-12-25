@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Children of the Sun",
+  "note": "2026-12-23, branch fix/children-of-the-sun-rsprox-parity: 114 lines of the quest's page (the player, Alina, Noah, Sergeant Tobyn, the guard, the bandits, Prince Itzla) carry the chat animation live sends with each, from the five public recordings listed in docs/quests/children-of-the-sun/README.md, which agree. The lines in no public recording keep the default head, but for \"Alright, I'll be back soon.\", which keeps the one it had. Live also holds varbit busy (12393) during the talks, which is not sent. Existing task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/data/children-of-the-sun-chatheads.json",
+    "server/tests/children-of-the-sun-chat-heads.test.cjs"
+  ]
+}

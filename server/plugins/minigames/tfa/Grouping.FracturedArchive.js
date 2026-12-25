@@ -31,6 +31,8 @@ const DETAILS_BUTTON = {
   KICK_FIRST: 10, MOVE_UP_FIRST: 18, MOVE_DOWN_FIRST: 26, ACCEPT_FIRST: 34, REJECT_FIRST: 41,
 };
 const DETAILS_BUTTON_LAST = 47;
+/** How long after a button has changed a click on it may still be meant for what it was (ours). */
+const SEEN_AFTER_TICKS = 2;
 /** The details screen's panels (10060's last argument): new parties open on the applicants. */
 const TAB = { MEMBERS: 0, APPLICANTS: 1 };
 const PAUSEBUTTON = 1 << 0;
@@ -40,6 +42,8 @@ const GROUPING_ACTIVITY = "Fractured Archive";
 const ATTR = {
   /** The party whose details the player has open (not saved). */
   VIEWING: "fractured-archive:viewing-party",
+  /** What the details screen's buttons stand for, since when, and the player's last click there (`noteShown`; not saved). */
+  SHOWN: "fractured-archive:details-shown",
   TAB: "fractured-archive:details-tab",
   /** The list's Friends/Clan Only filter (varbit 16380, which the row script reads). */
   FRIENDS_FILTER: "fractured-archive:friends-filter",
@@ -116,6 +120,7 @@ function rowText(party) {
 function openList(player) {
   const sender = player.getPacketSender();
   player.setAttribute(ATTR.VIEWING, null);
+  player.setAttribute(ATTR.SHOWN, null);
   refreshOverlay(player);
   sender.sendInterface(Shared.id("iface", "PARTY_LIST"));
   const listed = Parties.listed();
@@ -174,6 +179,7 @@ function openDetails(player, party) {
   const sender = player.getPacketSender();
   const rights = party.rightsOf(player);
   player.setAttribute(ATTR.VIEWING, party.id);
+  noteShown(player, party);
   sender.sendInterface(Shared.id("iface", "PARTY_DETAILS"));
   // Eight member rows, leader first: the footer counts applicants from the ninth row on.
   for (let index = 0; index < Shared.MAX_PARTY_SIZE; index++) {
@@ -187,6 +193,55 @@ function openDetails(player, party) {
   sender.sendClientScript(SCRIPT.PARTY_FOOTER, rights, party.preferredCompletions, party.mode, party.preferredSize,
     party.spectating ? 0 : 1, tab);
   sender.sendInterfaceFlagsRange(Shared.id("component", "DETAILS_BUTTONS"), 0, DETAILS_BUTTON_LAST, PAUSEBUTTON);
+}
+
+/**
+ * A click on the details screen carries only its button's number, and may be on its way as somebody leaves and the rows move
+ * up. So it is kept what the main button (by the viewer's rights) and each member's and applicant's row stand for, and since
+ * when: see `isLate`.
+ */
+function noteShown(player, party) {
+  const before = player.getAttribute(ATTR.SHOWN);
+  const known = before?.party === party.id ? before : null;
+  const nameAt = (players) => (_, row) => players[row]?.getUsername() ?? null;
+  const buttons = [
+    party.rightsOf(player),
+    ...Array.from({ length: Shared.MAX_PARTY_SIZE }, nameAt(party.members)),
+    ...Array.from({ length: Parties.APPLICANT_ROWS }, nameAt(party.applicants)),
+  ];
+  const shown = {
+    party: party.id,
+    click: known?.click ?? null,
+    buttons: buttons.map((is, index) => {
+      const was = known?.buttons[index];
+      // Straight from another party's screen, every button has changed. From the list, none has been shown before.
+      if (!was) return { is, changed: before ? Shared.cycle() : -Infinity };
+      if (was.is === is) return was;
+      // Someone new in an empty row changes nothing for a click on it: that was for whoever had it before.
+      return { is, changed: was.is === null ? was.changed : Shared.cycle() };
+    }),
+  };
+  player.setAttribute(ATTR.SHOWN, shown);
+  return shown;
+}
+
+/** Where `noteShown` keeps what this button stands for; -1 for one that can't pick the wrong player to add or remove. */
+function shownIndex(slot) {
+  if (slot === DETAILS_BUTTON.PRIMARY) return 0;
+  if (slot >= DETAILS_BUTTON.KICK_FIRST && slot < DETAILS_BUTTON.MOVE_UP_FIRST) return 1 + slot - DETAILS_BUTTON.KICK_FIRST;
+  if (slot < DETAILS_BUTTON.ACCEPT_FIRST || slot > DETAILS_BUTTON_LAST) return -1;
+  return 1 + Shared.MAX_PARTY_SIZE + (slot - DETAILS_BUTTON.ACCEPT_FIRST) % Parties.APPLICANT_ROWS;
+}
+
+/**
+ * Whether this click may have been sent before the player saw what its button stands for now. Their own last click having
+ * been on the same button, in an earlier tick, it wasn't: the client sends no second one before the screen is drawn again.
+ */
+function isLate({ buttons, click }, slot) {
+  const changed = buttons[shownIndex(slot)]?.changed ?? -Infinity;
+  const now = Shared.cycle();
+  if (now - changed > SEEN_AFTER_TICKS) return false;
+  return !(click?.slot === slot && click.tick >= changed && click.tick < now);
 }
 
 function viewedParty(player) {
@@ -221,6 +276,7 @@ function primaryAction(player, party) {
   } else if (rights === RIGHTS.CAN_APPLY) {
     if (Parties.partyOf(player)) {
       player.getPacketSender().sendInterfaceRemoval();
+      player.setAttribute(ATTR.SHOWN, null);
       Shared.options(player, "You are already in a party.",
         "Stay in my existing party.", () => openDetails(player, party),
         "Quit that one and apply to this one.", () => {
@@ -294,6 +350,15 @@ function clickDetails(player, slot) {
   const party = viewedParty(player);
   if (slot === DETAILS_BUTTON.BACK || !party) {
     openList(player);
+    return;
+  }
+  // Again here, for a change that hasn't drawn the screen.
+  const shown = noteShown(player, party);
+  const late = isLate(shown, slot);
+  shown.click = { slot, tick: Shared.cycle() };
+  if (late) {
+    player.sendMessage("The party has just changed. Check the list and try again.");
+    openDetails(player, party);
     return;
   }
   const leader = party.isLeader(player);

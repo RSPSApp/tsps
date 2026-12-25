@@ -62,3 +62,49 @@ for (const [source, target, spare] of [[HANDLE, HEAD, false], [HEAD, HANDLE, fal
     }, { lines: [[repaired, 105]], sounds: [[repaired, 2287, 1, 0]] });
   });
 }
+
+// Rev 243, eb4e408053f84799a9a0ba42c756d1dd, ticks 14203–14269.
+// Check the result of each hand-in, not the duration of My Arm's cutscenes.
+const PATCH = "my-arms-big-adventure:fake-patch", TOOLS = "my-arms-big-adventure:tools-given";
+const DIBBER = 5343, BUCKET = 1925, ULTRACOMPOST = 21483;
+async function handOver(f, slot, arm = h.spawn(f, 8411, [2829, 3695, 0])) {
+  await h.dispatch(f, {
+    type: "inventory_use_on", slot, itemId: f.player.getInventory().getItems()[slot].getId(),
+    target: { kind: "npc", id: arm.getIndex() },
+  });
+  h.ticks(f, 3);
+  return arm;
+}
+
+test("My Arm returns the repaired rake when the patch is raked", async t => {
+  const f = h.actor(t, { stage: 240, at: [2829, 3696, 0], items: [RAKE], done: DONE,
+    attributes: { "my-arms-big-adventure:rake-joke": true, [PATCH]: 2 } });
+  await handOver(f, 0);
+  assert.equal(f.player.getAttribute(PATCH), 6);
+  assert.equal(count(f, RAKE), 1);
+  assert.ok(!f.player.getAttribute(TOOLS));
+  assert.ok(!f.messages.some(m => m.text.includes("My Arm rakes")));
+});
+
+for (const compost of [SUPERCOMPOST, ULTRACOMPOST]) {
+  test(`My Arm returns an empty bucket in the offered slot even with a full backpack (${compost})`, async t => {
+    const items = [compost, compost, ...Array(26).fill(SPADE)];
+    const f = h.actor(t, { stage: 240, at: [2829, 3696, 0], items, done: DONE, attributes: { [PATCH]: 6 } });
+    const arm = await handOver(f, 1);
+    assert.equal(f.player.getAttribute(PATCH), 7);
+    assert.deepEqual(f.player.getInventory().getItems().slice(0, 2).map(item => item.getId()), [compost, BUCKET]);
+    assert.ok(!f.messages.some(m => m.text.includes("My Arm mixes")));
+    await handOver(f, 0, arm);
+    assert.equal(count(f, compost), 1, "no second dose on the treated patch");
+    assert.equal(count(f, BUCKET), 1);
+  });
+}
+
+test("My Arm returns the dibber after planting without recording another tool debt", async t => {
+  const f = h.actor(t, { stage: 240, at: [2829, 3696, 0], items: [DIBBER], done: DONE,
+    attributes: { "my-arms-big-adventure:tubers-given": true, [PATCH]: 8, [TOOLS]: 1 } });
+  await handOver(f, 0);
+  assert.equal(f.player.getAttribute(PATCH), 9);
+  assert.equal(count(f, DIBBER), 1);
+  assert.equal(f.player.getAttribute(TOOLS), 1, "keep a rake owed by an older save");
+});

@@ -179,8 +179,6 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
   const MANUAL_READ_MESSAGE =
     "The farming manual says to mix three buckets of camel dung and seven buckets of supercompost into the soil.";
   const RAKE_BREAK_MESSAGE = "My Arm breaks the rake! The head lands on the ground.";
-  const RAKE_DONE_MESSAGE = "My Arm rakes the weeds from the patch.";
-  const COMPOST_ADDED_MESSAGE = "My Arm mixes the supercompost into the soil.";
 
   // Attribute keys (persisted; mirror the sibling varbits on login).
   const DUNG_ATTRIBUTE = "my-arms-big-adventure:dung";
@@ -654,7 +652,7 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
       return;
     }
     if (itemId === SUPERCOMPOST_ITEM_ID || itemId === ULTRACOMPOST_ITEM_ID) {
-      giveCompost(player, itemId);
+      giveCompost(player, itemId, event.slot);
       return;
     }
     if (itemId === HARDY_GOUT_TUBERS_ITEM_ID || itemId === HARDY_GOUT_TUBER_ITEM_ID) {
@@ -697,13 +695,12 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
       player.sendMessage(RAKE_BREAK_MESSAGE);
       return;
     }
-    player.getInventory().deleteNumber(RAKE_ITEM_ID, 1);
-    addTool(player, TOOL_RAKE);
+    // My Arm hands the rake and dibber back within their respective actions.
+    // These hand-ins resolve instantly here, so leave each tool in its slot.
     setFakePatch(player, PATCH_RAKED);
-    player.sendMessage(RAKE_DONE_MESSAGE);
   }
 
-  function giveCompost(player, itemId) {
+  function giveCompost(player, itemId, slot) {
     if (fakePatch(player) >= PATCH_COMPOST) {
       play(player, "the-rocs-giving-my-arm-farming-items-giving-compost-after-the-patch-is-already-treated");
       return;
@@ -712,9 +709,10 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
       play(player, "the-rocs-giving-my-arm-farming-items-giving-an-irrelevant-item");
       return;
     }
-    player.getInventory().deleteNumber(itemId, 1);
+    const inventory = player.getInventory();
+    if (inventory.getItems()[slot]?.getId() !== itemId) return;
+    inventory.setItem(slot, new Item(BUCKET_ITEM_ID, 1)).refreshItems();
     setFakePatch(player, PATCH_COMPOST);
-    player.sendMessage(COMPOST_ADDED_MESSAGE);
   }
 
   function giveTubers(player, itemId) {
@@ -739,8 +737,6 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
       play(player, "the-rocs-giving-my-arm-farming-items-giving-rake-or-spade-after-weeding");
       return;
     }
-    player.getInventory().deleteNumber(SEED_DIBBER_ITEM_ID, 1);
-    addTool(player, TOOL_DIBBER);
     setFakePatch(player, PATCH_PLANTED);
     play(player, "the-rocs-after-my-arm-plants-the-gout-tubers");
   }
@@ -1227,7 +1223,7 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
     const skills = player.getSkillManager();
     skills.addExperiences(Skill.HERBLORE, HERBLORE_REWARD_XP);
     skills.addExperiences(Skill.FARMING, FARMING_REWARD_XP);
-    // My Arm returns the tools he borrowed near the end of the quest.
+    // Older saves can still be owed a rake or dibber as well as the spade.
     const tools = Number(player.getAttribute(TOOLS_ATTRIBUTE)) || 0;
     if (tools & TOOL_RAKE) give(player, RAKE_ITEM_ID);
     if (tools & TOOL_DIBBER) give(player, SEED_DIBBER_ITEM_ID);

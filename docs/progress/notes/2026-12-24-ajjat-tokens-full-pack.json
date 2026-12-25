@@ -1,0 +1,8 @@
+{
+  "item": "Minigames/Warriors' Guild",
+  "note": "2026-12-24, branch fix/ajjat-tokens-full-pack: Ajjat, asked for the tokens in his Talk-to with no room for them, now says \"You don't have space to carry them.\", as his Claim-Tokens option and the other staff do; before, he said \"Here you go, you've earned N tokens!\" and gave none. The tokens stayed and stay on the guild's ledger. Ours: that line in his talk, which his transcript doesn't cover. Verified by server/tests/warriors-guild-ajjat-tokens.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/areas/warriors-guild/Tokens.WarriorsGuild.js",
+    "server/tests/warriors-guild-ajjat-tokens.test.cjs"
+  ]
+}

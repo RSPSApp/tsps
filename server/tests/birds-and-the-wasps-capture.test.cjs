@@ -357,7 +357,8 @@ test("A scene left from the farm's east side still ends at the crate (774)", asy
   assert.equal(h.shown(f)?.text, "Every farmer fer 'emself!");
   await h.continueLine(f);
   await f.connection.dispatch([{ type: "varp_transmit", varpId: 173, value: 1 }]);
-  for (let i = 0; i < 12; i++) {
+  // As far as Bea's next line: with the scene over, a click on that is a walk like any other.
+  for (let i = 0; i < 9; i++) {
     const [x, y] = at(f);
     await f.connection.dispatch([{ type: "move", worldX: x + 12, worldY: y, modifierFlags: 0, run: false }]);
     h.tick(f);

@@ -184,3 +184,64 @@ test("the swarm sounds with a Catch's first sting and then with the first at lea
   await click(f, f.swarm);
   assert.equal(sounds(f).length, 4);
 });
+
+// --- Bea's scenes ---------------------------------------------------------------------------------------
+
+const AREA_SOUND = { OWN: 872, OVERRIDE: 5589, OVERRIDDEN: 5588 };
+const FADE_SCRIPT = 948;
+/** The line each scene starts from, the scene's last line, and Bea's first line after it. */
+const SCENES = [
+  { name: "wasps", stage: 20, vars: {}, items: [], start: "I'd be delighted!", last: "Every farmer fer 'emself!", next: "Wot kind o' bees turn inta wasps on transit!" },
+  { name: "birds", stage: 30, vars: {}, items: [], start: "We should probably go and find out what's going on...", last: "Well, this won' do at all.", next: "Birds really wasn't wot I was 'opin' to farm." },
+  { name: "killers", stage: 40, vars: {}, items: [], start: "Let's go get them set up then.", last: "Yeah, I reckon they are...", next: "This bee dealer is leaving a lot to be desired." },
+];
+
+/** A player beside Bea, talking, with `scene`'s first line up. Camera, fade and interface calls go to f.sent. */
+async function atScene(t, scene) {
+  const f = actor(t, scene.stage, { at: [BEA_AT[0] + 1, BEA_AT[1], 0], vars: scene.vars, items: scene.items });
+  f.bea = h.spawn(f, NPC.BEA, BEA_AT);
+  f.sent = [];
+  const sender = f.player.getPacketSender();
+  for (const name of ["mountSubInterface", "sendCameraReset", "sendCameraMoveTo"]) {
+    const original = sender[name].bind(sender);
+    sender[name] = (...args) => { f.sent.push({ tick: f.tick, name, args }); return original(...args); };
+  }
+  await h.talk(f, f.bea);
+  await reach(f, scene.start);
+  return f;
+}
+/** Continues every line, and waits through the held chatboxes, until `text` shows. */
+async function reach(f, text, limit = 200) {
+  for (let i = 0; i < limit; i++) {
+    const line = h.shown(f);
+    if (line?.text === text) return;
+    if (line?.text) await h.continueLine(f);
+    else h.tick(f);
+  }
+  assert.fail(`never reached "${text}": ${JSON.stringify(f.said.slice(-4))}`);
+}
+const lastTick = (f, name, match = () => true) => f.sent.findLast((call) => call.name === name && match(call.args))?.tick;
+/** The fades sent, out and in, each by its tick. */
+const fades = (f) => f.sent.filter((call) => call.args[3]?.postScripts?.[0]?.scriptId === FADE_SCRIPT).map((call) => call.tick);
+
+for (const scene of SCENES) {
+  test(`after the ${scene.name} scene the farm fades back in two ticks after the way back, and Bea goes on two after that (t2738-2742, t3093-3097, t3590-3594)`, async (t) => {
+    const f = await atScene(t, scene);
+    await reach(f, scene.last);
+    f.sent.length = 0;
+    await reach(f, scene.next);
+    const back = lastTick(f, "sendCameraReset");
+    const [, fadeIn, more] = fades(f);
+    assert.deepEqual([fadeIn - back, f.tick - back, more], [2, 4, undefined]);
+  });
+}
+
+test("the wasps' scene fades out as 'I'd be delighted!' is continued and opens two ticks later (t2700-2706)", async (t) => {
+  const f = await atScene(t, SCENES[0]);
+  f.sent.length = 0;
+  const from = f.tick + 1; // the tick that answers the continue
+  await reach(f, "Right, lets get these lil' fuzzy bumblers moved in.");
+  assert.deepEqual(fades(f).map((tick) => tick - from), [0, 4]);
+  assert.equal(lastTick(f, "sendCameraMoveTo") - from, 3);
+  assert.equal(f.tick - from, 6);
+});

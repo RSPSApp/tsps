@@ -12,6 +12,10 @@ module.exports = function registerANightAtTheTheatre(api) {
   const { registerQuest, startTranscript } = require("../QuestRuntime");
   const { createQuestScenes } = require("../QuestScenes");
   const Scenes = createQuestScenes(api, {});
+  // Ranis' memories and the final Verzik memory, staged in their Theatre rooms (101/1695 captures);
+  // the closing steps below still advance the stages they always did, so an interrupted memory
+  // leaves the stage where a closed conversation did and replays from the hand-in.
+  const Memories = require("./Scenes.ANightAtTheTheatre")(api);
   const PAGE = "A Night at the Theatre";
   // RSProx 1695 (rev 226.1) and 101 (rev 227): the native stage steps this plugin now also holds.
   const STAGE_GATE_UNLOCKED = 12, STAGE_NOTE_FOUND = 24, STAGE_NOTE_READ = 26, STAGE_ACID_GIVEN = 28, STAGE_BARK_CHOPPED = 46;
@@ -219,6 +223,7 @@ module.exports = function registerANightAtTheTheatre(api) {
   }
   function line(event) {
     const { player, text, npcId } = event;
+    Memories.onLine(player, text);
     const name = api.core.NpcDefinition.forId(npcId)?.getName?.();
     if (name !== "Mysterious Stranger" && name !== "Nature Spirit") return;
     const s = stage(player);
@@ -246,7 +251,9 @@ module.exports = function registerANightAtTheTheatre(api) {
     const name = api.core.NpcDefinition.forId(npcId)?.getName?.();
     if (name !== "Mysterious Stranger" && name !== "Daer Krand") return;
     const s = stage(player);
-    // 1695 ticks 9630, 9791, 10168, 10262 and 10798: these hand-outs and hand-overs are item boxes.
+    Memories.start(event);
+    Memories.mid(event);
+    Memories.end(event);
     if (event.kind === "message" && MESSAGE_BOX_ITEMS[stepId]) event.box = { items: [MESSAGE_BOX_ITEMS[stepId]] };
     if (stepId === "T6VA-h" && s < 14 && held(player, I.RANIS_HEAD)) { player.getInventory().deleteNumber(I.RANIS_HEAD, 1); advance(player, 14); }
     if (stepId === "evA_XO" && s === 14) advance(player, 20);

@@ -1,0 +1,212 @@
+// Run after a build: node --test --test-concurrency=1 tests/a-night-at-the-theatre-cutscenes.test.cjs
+//
+// A Night at the Theatre: Ranis' five memories and the final Verzik memory, as captured in
+// RSProx leagues-v/rsprox-101-rev227 (ticks 23870-23936, 24380-24447 and its sequel, 24776-24847
+// and its sequel, 27348-27453). Real Player, plugins, cache and map (quest-capture-harness): each
+// hand-in is talked through from the Mysterious Stranger at Ver Sinhaza, the memory plays with the
+// captured cameras in a copy of its Theatre room, and the player comes back beside her with the
+// stage the hand-in always ended at. One memory is interrupted mid-scene and must leave the stage
+// where the hand-in left it, camera and controls released.
+const assert = require("node:assert/strict");
+const { before, after, test } = require("node:test");
+const h = require("./quest-capture-harness.cjs");
+
+const STRANGER = 10875; // at Ver Sinhaza (3673,3223)
+const AT = [3672, 3223, 0];
+let core, I;
+
+before(async () => {
+  h.key = "a_night_at_the_theatre";
+  await h.setup([[3672, 3223], [3170, 4447], [3290, 4438], [3296, 4246], [3273, 4326], [3170, 4384], [3168, 4321], [3295, 5914]]);
+  core = h.core;
+  I = core.ItemIdentifiers;
+});
+after(() => h.teardown());
+
+function actor(t, options) {
+  const f = h.actor(t, { done: ["taste_of_hope"], at: AT, ...options });
+  const sender = f.player.getPacketSender();
+  f.cameras = [];
+  for (const name of ["sendCameraMoveTo", "sendCameraLookAt", "sendCameraReset", "sendSong"]) {
+    const original = sender[name].bind(sender);
+    sender[name] = (...args) => { f.cameras.push({ tick: f.tick, name, args }); return original(...args); };
+  }
+  h.spawn(f, STRANGER, [3673, 3223, 0]);
+  return f;
+}
+
+const xyz = (loc) => [loc.getX(), loc.getY(), loc.getZ()];
+/** Where the player stands, as the capture's source tile inside the copy. */
+const sourceTile = (f) => {
+  const area = f.player.getArea();
+  return xyz(typeof area?.toSource === "function" && area.contains?.(f.player.getLocation())
+    ? area.toSource(f.player.getLocation()) : f.player.getLocation());
+};
+const owned = (f, id) => [...core.World.getNpcs()].filter((npc) => npc?.getOwner?.() === f.player && (id === undefined || npc.getId() === id));
+const moves = (f) => f.cameras.filter((c) => c.name === "sendCameraMoveTo").map((c) => c.args);
+const looks = (f) => f.cameras.filter((c) => c.name === "sendCameraLookAt").map((c) => c.args);
+const away = (f) => f.player.getPacketSender().getVarbit(542) === 0 && f.cameras.some((c) => c.name === "sendCameraReset");
+
+/**
+ * Talks through one conversation: continues every line (the memory lines included), answers menus
+ * from `picks`, and ticks through the held moments between lines. `watch(shown)` may assert or
+ * return "stop" to end the drive early (the interruption).
+ */
+async function converse(f, picks = [], watch = null) {
+  const queue = [...picks];
+  // No line shows while a memory holds the chat (the longest held moment is the first
+  // memory's 22-tick intro), and none shows ever again once the chat has closed.
+  let idle = 0;
+  for (let i = 0; i < 900; i++) {
+    const shown = h.shown(f);
+    if (watch && watch(shown) === "stop") return;
+    if (!shown) { if (++idle > 60) return; h.tick(f); continue; }
+    idle = 0;
+    if (shown.who === "menu") {
+      const pick = queue.shift();
+      if (!pick) return;
+      await h.choose(f, pick);
+    } else {
+      await h.continueLine(f);
+    }
+  }
+  assert.fail(`conversation never ended; stage ${h.stage(f)}, said ${JSON.stringify(f.said.slice(-4))}`);
+}
+
+async function talkHead(f, watch) {
+  const npc = f.npcs[0];
+  await h.talk(f, npc);
+  await converse(f, ["I managed to recover Ranis' head.", "Nothing, thanks."], watch);
+}
+
+test("first memory: the Maiden's chamber (101 ticks 23870-23936), stage 14 -> 20", async (t) => {
+  const f = actor(t, { stage: 10, items: [I.RANIS_HEAD] });
+  let staged = false;
+  await talkHead(f, (shown) => {
+    if (shown?.text?.startsWith("Do you have them?")) {
+      staged = true;
+      assert.deepEqual(sourceTile(f), [3170, 4447, 0], "the player watches from the Maiden's chamber");
+      assert.ok(owned(f, 11177).length, "Ranis is in the room");
+      assert.ok(owned(f, 11173).length, "the Vyrewatch is in the room");
+      assert.ok(owned(f, 11183).length, "the Maiden is in the room");
+      assert.equal(f.player.getPacketSender().getVarbit(542), 1, "cutscene_status is on");
+    }
+  });
+  assert.ok(staged, "the first memory played");
+  assert.equal(h.stage(f), 20);
+  assert.equal(f.player.getInventory().getAmount(I.RANIS_HEAD), 0, "the head was handed over");
+  assert.deepEqual(xyz(f.player.getLocation()), AT, "back beside the Stranger");
+  // The captured opening shot: move (3182,4449) look (3162,4446), heights 1200/1100 at 232/100.
+  const first = moves(f).findIndex((args) => args[2] === 1200);
+  assert.ok(first >= 0, `opening camera sent: ${JSON.stringify(moves(f))}`);
+  assert.deepEqual([moves(f)[first][3].rate, moves(f)[first][3].rate2], [232, 100]);
+  const look = looks(f)[first];
+  assert.equal(look[2], 1100);
+  assert.deepEqual([moves(f)[first][0] - look[0], moves(f)[first][1] - look[1]], [20, 3], "the captured offset from the Maiden");
+  assert.ok(moves(f).some((args) => args[2] === 1290), "the close shot on Ranis and the Vyrewatch (3184,4449 -> 3184,4462 h390)");
+  assert.ok(away(f), "camera reset and cutscene_status off on the way out");
+});
+
+test("second and third memories: Bloat's and the nylocas chamber, stage 30 -> 35", async (t) => {
+  const f = actor(t, { stage: 30, items: [I.STRANGE_SPIDER_EGGS] });
+  let second = false, third = false;
+  await h.talk(f, f.npcs[0]);
+  await converse(f, ["I found some of those eggs.", "Nothing, thanks."], (shown) => {
+    if (shown?.text?.startsWith("Bloat?")) {
+      second = true;
+      assert.deepEqual(sourceTile(f), [3290, 4438, 0]);
+      assert.ok(owned(f, 11184).length, "Pestilent Bloat is lumbering");
+      assert.ok(owned(f, 11188).length, "the Athanatos waits at the east wall");
+    }
+    if (shown?.text?.startsWith("My my")) {
+      third = true;
+      assert.deepEqual(sourceTile(f), [3296, 4246, 0]);
+      assert.ok(owned(f, 11185).length, "the Vasilias has risen");
+    }
+  });
+  assert.ok(second && third, "both egg memories played");
+  assert.equal(h.stage(f), 35);
+  assert.deepEqual(xyz(f.player.getLocation()), AT);
+  assert.ok(moves(f).some((args) => args[2] === 1010), "Bloat's chamber opening height (3290,4457 -> 3290,4432 h10)");
+  assert.ok(moves(f).some((args) => args[2] === 740), "the nylocas chamber camera (3283,4248 -> 3298,4248 h440)");
+  assert.equal(looks(f).find((args) => args[2] === 10)?.[2], 10);
+  assert.ok(away(f));
+});
+
+test("fourth and fifth memories: Sotetseg's and Xarpus' chambers, stage 44 -> 56", async (t) => {
+  const f = actor(t, { stage: 44, items: [I.HESPORI_BARK] });
+  let fourth = false, fifth = false, bitten = false;
+  await h.talk(f, f.npcs[0]);
+  await converse(f, ["I found a hespori.", "Nothing, thanks."], (shown) => {
+    if (shown?.text?.startsWith("Power over the Shadow Realm")) {
+      fourth = true;
+      assert.deepEqual(sourceTile(f), [3273, 4326, 0]);
+      assert.ok(owned(f, 11186).length, "Sotetseg stalks the chamber");
+    }
+    if (shown?.text?.startsWith("The last King of the yarasa")) {
+      fifth = true;
+      assert.deepEqual(sourceTile(f), [3170, 4384, 1]);
+      assert.ok(owned(f, 11187).length, "Xarpus presides");
+    }
+    if (shown?.text?.startsWith("Ouch!")) bitten = true;
+  });
+  assert.ok(fourth && fifth && bitten, "both bark memories played, bite included");
+  assert.equal(h.stage(f), 56);
+  assert.deepEqual(xyz(f.player.getLocation()), AT);
+  assert.ok(moves(f).some((args) => args[2] === 610), "Sotetseg's chamber opening (3276,4318 -> 3282,4329 h430)");
+  assert.ok(moves(f).some((args) => args[2] === 780), "Xarpus' chamber opening (3170,4385 -> 3170,4396 h560)");
+  assert.ok(away(f));
+});
+
+test("final memory: Verzik explodes, the threshold, completion at stage 80", async (t) => {
+  const f = actor(t, { stage: 78 });
+  let chamber = false, exploded = false, threshold = false;
+  await h.talk(f, f.npcs[0]);
+  await converse(f, ["Did you manage to get any useful memories from Verzik?", "Nothing, thanks."], (shown) => {
+    if (shown?.text?.startsWith("Doctor... are you still there?")) {
+      chamber = true;
+      assert.deepEqual(sourceTile(f), [3168, 4321, 0]);
+      assert.ok(owned(f, 11179).length, "Verzik hangs from the ceiling");
+      assert.ok(owned(f, 11180).length, "Vulcan Orvoros is with her");
+    }
+    if (shown?.text?.startsWith("What...")) {
+      exploded = true;
+      assert.ok(owned(f, 11181).length, "the Nylocas Queen stands in her place");
+      assert.equal(owned(f, 11179).length, 0, "Verzik is gone");
+    }
+    if (shown?.text?.startsWith("Well this is weird.")) {
+      threshold = true;
+      assert.deepEqual(sourceTile(f), [3295, 5914, 1], "the mind threshold");
+      assert.ok(owned(f, 10877).length, "the Stranger is with the player");
+    }
+  });
+  // Completion can outrun the threshold's fade back by a tick or two; let it land.
+  for (let i = 0; i < 20 && xyz(f.player.getLocation()).join() !== AT.join(); i++) h.tick(f);
+  assert.ok(chamber && exploded && threshold, "the chamber, the explosion and the threshold all played");
+  assert.equal(h.stage(f), 80, "the quest completed");
+  assert.deepEqual(xyz(f.player.getLocation()), AT, "returned to Ver Sinhaza");
+  assert.ok(moves(f).some((args) => args[2] === 870), "the chamber opening (3168,4304 -> 3168,4318 h470)");
+  assert.ok(moves(f).some((args) => args[2] === 560), "the threshold camera (3286,5916 -> 3304,5916 h260)");
+  assert.ok(f.cameras.some((c) => c.name === "sendSong" && c.args[0] === 702), "Verzik's chamber music");
+  assert.ok(away(f));
+  assert.ok(f.player.getInventory().getAmount(I.ANTIQUE_LAMP_23) >= 1, "the reward lamps were claimed");
+});
+
+test("an interrupted memory releases the player at the hand-in stage", async (t) => {
+  const f = actor(t, { stage: 10, items: [I.RANIS_HEAD] });
+  await talkHead(f, (shown) => {
+    if (!shown?.text?.startsWith("Do you have them?")) return;
+    // The chat goes away under the playing memory: the scene must end, the camera and controls
+    // come back, and the stage stays where the hand-in left it (14), ready to talk again.
+    f.player.getDialogueManager().reset();
+    f.player.getPacketSender().sendInterfaceRemoval();
+    for (let i = 0; i < 20 && sourceTile(f)[0] !== AT[0]; i++) h.tick(f);
+    assert.deepEqual(xyz(f.player.getLocation()), AT, "let out beside the Stranger");
+    assert.equal(h.stage(f), 14, "the memory's closing step never ran");
+    assert.equal(f.player.getPacketSender().getVarbit(542), 0, "cutscene_status restored");
+    assert.ok(f.cameras.some((c) => c.name === "sendCameraReset"), "camera reset");
+    // Other quests keep their own per-player NPCs (the Myreque hideout's); only the scene's cast must be gone.
+    assert.equal(owned(f).filter((npc) => npc.__questSceneOwner === f.player).length, 0, "the scene's actors are gone");
+    return "stop";
+  });
+});

@@ -633,6 +633,44 @@ test("a channel takes level 37, boosts counted (Wiki)", async (t) => {
   }
 });
 
+test("a boost that runs out during the work stops it, held or not, with no water and no experience, and the channel can be worked again", async (t) => {
+  // [the skill, its varbit, the start, the ticks in on which the boost runs out, those too late to matter]
+  const works = [
+    ["THIEVING", 1450, () => actor(t, { stage: 27, at: [3365, 9539, 0], attributes: { [BITS]: GOLEMS_BEATEN } }), (f) => click(f, 10399, [3365, 9538]), [0, 1, 2], 3],
+    ["MINING", 1449, () => actor(t, { stage: 27, at: [3377, 9547, 0], items: [BRONZE_PICKAXE], attributes: { [BITS]: GOLEMS_BEATEN } }), (f) => click(f, 10396, [3378, 9547]), [1, 3, 5], null],
+    ["RANGED", 1451, () => archer(t), shoot, [0, 3, 5], 6],
+  ];
+  // The Potions plugin's own decay, a minute after the last, on this tick.
+  const runOut = (f) => { f.player.setAttribute("potions:boost-cycle", 1); h.PM.emitPlayerProcess({ player: f.player }); };
+  for (const [skill, bit, actorFor, start, waits, late] of works) {
+    const current = (f) => f.player.getSkillManager().getCurrentLevel(h.core.Skill[skill]);
+    for (const wait of [...waits, ...(late === null ? [] : [late])]) {
+      const f = actorFor(), label = `${skill}, out after ${wait}`, clears = wait === late;
+      level(f, skill, 36, 37);
+      await start(f);
+      h.ticks(f, wait);
+      const before = xp(f, skill), saidBefore = said(f).length;
+      runOut(f);
+      assert.equal(current(f), 36, label);
+      h.ticks(f, 14);
+      assert.deepEqual([varbit(f, bit), xp(f, skill) - before > 0, heard(f, WHIRR) !== null], clears ? [1, false, true] : [0, false, false], label);
+      assert.equal(heard(f, "The water flows into the hole.") !== null, clears, label);
+      assert.deepEqual([varbit(f, 12393) || 0, f.player.getMovementQueue().isMovementBlocked()], [0, false], label);
+      const refusals = said(f).slice(saidBefore).filter((text) => /^You need a \w+ level of at least 37 to clear this channel\.$/.test(text));
+      assert.equal(refusals.length, clears ? 0 : 1, `${label}: ${said(f)}`);
+      if (clears) continue;
+      if (skill === "MINING") assert.equal(f.animations.at(-1).id, h.core.Animation.DEFAULT_RESET_ANIMATION.getId(), label);
+      // Boosted again, the same work goes through.
+      level(f, skill, 36, 37);
+      f.animations.length = 0;
+      await start(f);
+      h.ticks(f, 14);
+      assert.deepEqual([varbit(f, bit), heard(f, WHIRR) !== null], [1, true], `${label}, again`);
+      assert.ok(xp(f, skill) - before >= 17.5, `${label}, again`);
+    }
+  }
+});
+
 // --- The shrine, the robes, the key and the shoes ---
 
 const NEEDLE = 1733, THREAD = 1734, TORN_TOP = 6788, TORN_BOTTOM = 6789, SHOES = 6790, SOLE = 6791, KNIFE = 946, STATUETTE = 6785;

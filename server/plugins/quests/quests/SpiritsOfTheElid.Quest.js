@@ -1459,6 +1459,10 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
   /** The spiked block of the southern room (3bcd4d93 t1092-1096). */
   function pickSpikes(player, room) {
     workAtChannel(player, (tick) => {
+      if (tick >= 1 && !skilledFor(player, room)) {
+        stopChannelWork({ player });
+        return true;
+      }
       if (tick === 1) {
         hold(player);
         player.sendMessage("You use your Thieving skills to remove the block without triggering the spikes.");
@@ -1488,6 +1492,10 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
         work.swinging = true;
         return false;
       }
+      if (!skilledFor(player, room)) {
+        stopChannelWork({ player });
+        return true;
+      }
       player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
       if (!mining.findBestPickaxe(player)) return true; // given up meanwhile
       player.getPacketSender().sendSound(ROCKS_SOUND, 1, 0);
@@ -1496,11 +1504,15 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     });
   }
 
-  function mayClearChannel(player, room) {
-    if (hasBit(player, room.channelBit) || !hasBit(player, room.golemBit)) return false;
+  /** Asked as the work starts and again as it takes effect: a boost can run out in between. */
+  function skilledFor(player, room) {
     if (player.getSkillManager().getCurrentLevel(room.skill) >= CHANNEL_LEVEL) return true;
     player.sendMessage(`You need a ${room.skillName} level of at least ${CHANNEL_LEVEL} to clear this channel.`);
     return false;
+  }
+
+  function mayClearChannel(player, room) {
+    return !hasBit(player, room.channelBit) && hasBit(player, room.golemBit) && skilledFor(player, room);
   }
 
   function handleChannelClear(event) {
@@ -1577,7 +1589,7 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
       }
       if (left > 1) return fly(left - 1);
       shotAtTarget.delete(player);
-      if (questActive(player) && !hasBit(player, room.channelBit)) floodChannel(player, room, "You manage to shoot down the target.");
+      if (questActive(player) && !hasBit(player, room.channelBit) && skilledFor(player, room)) floodChannel(player, room, "You manage to shoot down the target.");
       else ownLevelUps.delete(player);
     });
     fly(TARGET_DOWN_TICKS);

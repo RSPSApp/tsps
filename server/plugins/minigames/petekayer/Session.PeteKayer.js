@@ -29,9 +29,12 @@ const PROTECTED_SHARE = 0.6;
 /** modified_stats' third value, as pvptut_get_modified_stat_level reads it. */
 const RAISE = 0;
 const LOWER = 1;
+const SOUTH = 6;
 
 const stash = createStash({ source: Common, attribute: STASH_KEY, keepEffects: true });
 const sessions = new Map();
+/** The opponents a player fights as if they were players. */
+const opponents = new WeakSet();
 let ArenaClass = null;
 
 const sessionOf = (player) => sessions.get(player) ?? null;
@@ -193,7 +196,7 @@ function every(session) {
 }
 
 /** `tile` is one of the template's ([x, y]), or a location in this copy. */
-function spawn(session, npcId, tile, face) {
+function spawn(session, npcId, tile, face = SOUTH) {
   const at = Array.isArray(tile) ? session.area.at(tile) : tile;
   const npc = Common.api.spawnNpc({ id: npcId, x: at.getX(), y: at.getY(), z: 0, wanderRadius: 0, owner: session.player, ownerOnly: true, face });
   if (!npc) return null;
@@ -201,6 +204,30 @@ function spawn(session, npcId, tile, face) {
   session.area.add(npc);
   session.npcs.add(npc);
   return npc;
+}
+
+/** Someone to fight, by the cache's name for him. He doesn't hit back by himself, and his prayers work as a player's. */
+function opponent(session, name, tile) {
+  const npc = spawn(session, Common.core.CacheDefinitions.getNpcId(name), tile);
+  npc.setFlag("combat:no-retaliate", true);
+  opponents.add(npc);
+  return npc;
+}
+
+/** Pete: "your protection prayers will only reduce damage by 40%", and so do theirs; a monster's would block the hit. */
+function asBetweenPlayers({ target, hit: dealt }) {
+  if (opponents.has(target)) dealt.setProtectionShare(PROTECTED_SHARE);
+}
+
+/** Nor does one die the way a monster does, with its drops and kill counts. */
+function noMonstersDeath(event) {
+  if (opponents.has(event.npc)) event.preventDeath = true;
+}
+
+function ancientMagicks(player) {
+  const { ANCIENT } = Common.core.MagicSpellbook;
+  player.setSpellbook(ANCIENT);
+  player.getPacketSender().sendTabInterface(6, ANCIENT.getInterfaceId());
 }
 
 function despawn(session, npc) {
@@ -258,6 +285,16 @@ function neverDie(event) {
 /** The Items Kept on Death screen: a safe area. */
 function deathNotice(notice) {
   if (sessionOf(notice.player)) notice.safe = true;
+}
+
+/**
+ * Where nobody strikes the player there is nothing to start over for. But they aren't to be stuck at 0 hitpoints
+ * either, where the server takes no clicks.
+ */
+function recover(session) {
+  if (!session.fallen) return;
+  session.fallen = false;
+  refill(session.player);
 }
 
 /** What a fight leaves on a player, cleared before their own hitpoints come back: a reset keeps the hits still queued. */
@@ -373,6 +410,11 @@ function kitRunes(cost) {
   cost.items = cost.items.map((item) => (handsOut.has(copies.get(item.getId())) ? new Item(copies.get(item.getId()), item.getAmount()) : item));
 }
 
+/** What a challenge lends can be worn at any level: Gear Switching has armour that needs Defence, and leaves the player's as it is. */
+function anyLevel(query) {
+  if (sessionOf(query.wearer)?.handsOut?.has(query.definition.getId())) query.waived = true;
+}
+
 /** Nor to turn into coins: a league relic or perk can cast High Level Alchemy without the runes that are held outside. */
 function noAlchemy(policy) {
   if (sessionOf(policy.player)) policy.allowed = false;
@@ -388,6 +430,8 @@ function attachSession(api) {
   api.onCustomEvent("persistence:snapshot", snapshot);
   api.onCanGainExperience(noExperience);
   api.onPlayerBeforeDeath(neverDie);
+  api.onPlayerDealtDamage(asBetweenPlayers);
+  api.onNpcBeforeDeath(noMonstersDeath);
   api.onCustomEvent("items-kept-on-death:notice", deathNotice);
   api.onCanShop(noShops);
   api.onCanBank(noBanking);
@@ -395,9 +439,10 @@ function attachSession(api) {
   api.onCanTrade(noTrading);
   api.onCustomEvent("magic:alchemy-policy", noAlchemy);
   api.onCustomEvent("magic:spell-cost", kitRunes);
+  api.onCustomEvent("equipment:skill-requirement", anyLevel);
   shutRemoteSupplies(api, (player) => sessionOf(player) !== null);
   api.onNpcInteraction("Pete Kayer", { "Quick-exit": leaveChallenge, "Talk-to": talkInside });
 }
 
-module.exports = { attachSession, besidePete, start, end, spawn, despawn, PROTECTED_SHARE,
-  giveKit, swapKit, hit, refill, mend, free, beside, sessionOf, stashed: stash.stashed };
+module.exports = { attachSession, besidePete, start, end, spawn, opponent, despawn,
+  giveKit, swapKit, ancientMagicks, hit, refill, recover, mend, free, beside, sessionOf, stashed: stash.stashed };

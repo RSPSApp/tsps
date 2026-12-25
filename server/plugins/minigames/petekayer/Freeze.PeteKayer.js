@@ -25,12 +25,11 @@ const sameTile = (a, b) => a.getLocation().equals(b.getLocation());
 
 function begin(session) {
   const { player } = session;
-  const { CacheDefinitions, MagicSpellbook } = Common.core;
+  const { CacheDefinitions } = Common.core;
   Object.assign(session, { partners: [], flowers: [], hidden: 0, process });
   Session.giveKit(session);
   session.area.multi = true; // Pete: "draw them together", then "freeze them both"
-  player.setSpellbook(MagicSpellbook.ANCIENT);
-  player.getPacketSender().sendTabInterface(6, MagicSpellbook.ANCIENT.getInterfaceId());
+  Session.ancientMagicks(player);
   session.pete = Session.spawn(session, CacheDefinitions.getNpcId(data.arenaPete), data.arena.pete, SOUTH);
   startStage(session, 1);
   Talk.converse(session, stageOf(session).talk);

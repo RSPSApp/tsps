@@ -174,9 +174,11 @@ after it (2251-2257); on "Oh no..." it takes its form out of the cage, 3590 (233
 ## Music
 
 The tower's floors above the ground play Magic Magic Magic (235) from the first way in, Creature Cruelty (234), which
-the climb to the creation unlocks, from that climb on, and the yard's Work Work Work (237) once the mind is in order
-(rsprox.com f82409b7009a44c5a18eb9b3e21e8fa2 ticks 979-2148, 2159-2486 and 2620; 0aa6caa37b274465b89edc1f63b2a2e1 ticks 7237-7249, 7261-7575 and
-7682). After the quest they still play Work Work Work (Wiki: Work Work Work); its exception, another track after a login
+the climb to the creation unlocks, from that climb on, and the yard's Work Work Work (237) once the mind is in order and
+the player is down on the first floor: floors 3 and 2 keep Creature Cruelty on that way down
+(rsprox.com f82409b7009a44c5a18eb9b3e21e8fa2 ticks 979-2148, 2159-2612 and 2620; 0aa6caa37b274465b89edc1f63b2a2e1 ticks 6086-7249, 7261-7675 and
+7682). The ground floor has the yard's own throughout. Neither recording goes back up between that descent and the end of
+the quest: ours is Creature Cruelty on floors 2 and 3 until the scare, Work Work Work after it. After the quest they still play Work Work Work (Wiki: Work Work Work); its exception, another track after a login
 upstairs or a loop, is not built.
 
 ## The Homunculus
@@ -221,9 +223,9 @@ belong in osrsreboxed-db's dialogue corrections.
 ## Ours
 
 - The boots go only to a player who is still by 'No fingers' as his pocket is picked (no public recording). The attempt
-  itself is the shared Thieving code's, which does not ask: a player who has teleported, been moved or walked off by then
-  still gets a success's line and 8 xp, or a failure's stun. With a bonus on the chance (the Ardougne Diary's) the line can
-  still name the boots, though none are given.
+  itself is the shared Thieving code's: it gives nothing to a player who has died, teleported or been moved by then
+  (`docs/thieving.md`). One who has walked off still gets a success's line and 8 xp, or a failure's stun. With a bonus on the
+  chance (the Ardougne Diary's) the line can still name the boots, though none are given.
 - What comes some ticks after a click (a plant's or a crate's search, a machine's build, a puzzle's last move, the trapdoor;
   no public recording)
   comes only to a player who is alive and within two tiles of where they clicked: otherwise nothing is given, spent or moved

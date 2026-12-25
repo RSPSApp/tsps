@@ -1064,7 +1064,7 @@ module.exports = function registerTowerOfLifeQuest(api) {
     pickingBoots.set(request.player, { target: request.target, here: staying(request.player) });
   }
 
-  /** `thieving:loot`, a tick or more after the click: no boots for a player who has left him by then. The attempt itself still resolves. */
+  /** `thieving:loot`, a tick or more after the click: no boots for a player who has walked off by then, though the attempt itself still resolves. */
   function bootsLeft(event) {
     const attempt = pickingBoots.get(event.player);
     if (!event.loot?.some((item) => item.id === BOOTS_ITEM_ID) || !attempt || attempt.here()) return;

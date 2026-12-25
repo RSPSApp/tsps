@@ -2,10 +2,11 @@
  * Olaf's Quest (members).
  *
  * The words come from the "Olaf's Quest" transcript page. What each step does, when, and with which
- * ids comes from three rsprox recordings, cited below by tick:
+ * ids comes from these rsprox recordings, cited below by tick:
  *   OA https://rsprox.com/recordings/5c233a3a07df4e2fa5e7d38ec2bddf4c
  *   OB https://rsprox.com/recordings/262fc23ac5d74db8bb3016c683aefb16
  *   OL https://rsprox.com/recordings/9834b296c050474f88565f5f718f2e42
+ *   OE https://rsprox.com/recordings/e8d95320d9fb458fa9a45d11a81be8ae
  * "Ours" marks what none of them shows. The cavern itself is in olafsquest/Cavern.OlafsQuest.js.
  *
  * Stages (varbit 3534 "olaf_quest_var"): 10 asked for logs, 20 carvings made, 30 both presents
@@ -27,13 +28,14 @@ module.exports = function registerOlafsQuestQuest(api) {
     Skill,
     TaskManager,
   } = api.core;
-  const { registerQuest, refreshQuestList } = require("../QuestRuntime");
+  const { registerQuest, refreshQuestList, questStartMessage } = require("../QuestRuntime");
   const createScenes = require("../olafsquest/Scenes.OlafsQuest");
   const createCavern = require("../olafsquest/Cavern.OlafsQuest");
   const { isFoodItem } = require("../../items/Food.plugin.js");
   const woodcutting = require("../../skills/Woodcutting.plugin.js");
 
   const OLAF_NPC_ID = NpcIdentifiers.OLAF_HRADSON; // 4488
+  const PAGE = "Olaf's Quest";
   const VOLF_NPC_ID = NpcIdentifiers.VOLF_OLAFSON; // 4489
   const INGRID_NPC_ID = NpcIdentifiers.INGRID_HRADSON; // 4490
 
@@ -81,7 +83,7 @@ module.exports = function registerOlafsQuestQuest(api) {
   const STAGE_COMPLETE = 80;
 
   const WINDSWEPT_TREE_TILE = { x: 2748, y: 3734 };
-  /** The pit's floor: the recordings land within a tile of this (OA t2414, OB t11196). */
+  /** The pit's floor: the recordings land within a tile of this (OA t2421, OB t11145, OE t8242). */
   const CAVE_LANDING_TILE = { x: 2697, y: 10120 };
   /** Ours: no recording leaves by the cave mouth. */
   const CAVE_EXIT_TILE = { x: 2726, y: 3731 };
@@ -134,7 +136,30 @@ module.exports = function registerOlafsQuestQuest(api) {
   const GIVE_VOLF_LINE = "Right here. Enjoy!";
   const VOLF_THANKS_LINE =
     "Wait! Here, take this. I was going to have it for my lunch, but I suppose you can have it in payment.";
-  const PLANKS_LINE = "Just get the...fire burning. Use...these.";
+  const PLANKS_LINE = "Well, at least give me the map like you promised!";
+  /**
+   * Lines the transcript spaces otherwise than live does since revision 243 (OA t1791-2330, OB, OE). In revision 242
+   * (b2614bb21a4d4a9c917e44aaf5e3671b t21165-21653) they had no space after the dots, as the transcript.
+   */
+  const RECORDED_WORDS = new Map([
+    ["I've been sitting here ever since, trying to think of a way to make my family proud, and if you will help me...I think I have a way.",
+      "I've been sitting here ever since, trying to think of a way to make my family proud, and if you will help me... I think I have a way."],
+    ["...accident.", "... accident."],
+    ["Yes...great eyes...they run in the family.", "Yes... great eyes... they run in the family."],
+    ["Thanks! Enjoy your new...thing!", "Thanks! Enjoy your new... thing!"],
+    ["So...cold...need...fire.", "So... cold... need... fire."],
+    ["I won't...go...anywhere. I don't...care if I...freeze.", "I won't... go... anywhere. I don't... care if I... freeze."],
+    ["I'd rather...die...than suffer...the shame.", "I'd rather... die... than suffer... the shame."],
+    ["Just get the...fire burning. Use...these.", "Just get the... fire burning. Use... these."],
+    ["Too...cold...to...hear...whining.", "Too... cold... to... hear... whining."],
+    ["Well, okay...but could I have a little of that food first? I've had nothing but seaweed and biscuits for the past week.",
+      "Well, okay... but could I have a little of that food first? I've had nothing but seaweed and biscuits for the past week."],
+  ]);
+  /** Volf's first line between the Trials and this quest, on his own page (8178bcaa8c4b4d9f9894032732487ada t3598). */
+  const VOLF_GREETING = "Hello there. Enjoying the view?";
+  const VOLF_GREETING_HEAD = 588;
+  /** The player's head on the food option (OA t2338). */
+  const FOOD_OPTION_HEAD = 588;
   const FOOD_OPTION_TEXT = "Alright, here, have some food. Now give me the map.";
   const REFUSE_OPTION_TEXT = "Not a chance.";
   const ATE_LINE = "Oh... That was a banquet compared to the stuff I've been living off.";
@@ -269,7 +294,7 @@ module.exports = function registerOlafsQuestQuest(api) {
     return lines;
   }
 
-  /** The coins, then the rubies one by one; what does not fit lands under the player (OA t2775). */
+  /** The coins, then the rubies one by one; what does not fit lands under the player (OA t2774). */
   function grantReward(player) {
     player.getSkillManager().addExperiences(Skill.DEFENCE, 12000);
     const inventory = player.getInventory();
@@ -422,7 +447,7 @@ module.exports = function registerOlafsQuestQuest(api) {
     event.options = event.options.map((option) => option !== food ? option : {
       ...food,
       steps: [
-        { player: FOOD_OPTION_TEXT },
+        { player: FOOD_OPTION_TEXT, expression: FOOD_OPTION_HEAD },
         ...food.steps.filter((step) => step.type !== "jump"),
         ...refusal.steps.slice(shared + 1),
       ],
@@ -454,9 +479,11 @@ module.exports = function registerOlafsQuestQuest(api) {
   /** What happens as each line shows, and only for the speaker whose page it is on. */
   const LINE_EFFECTS = {
     [OLAF_NPC_ID]: {
-      // OA t1843
+      // OA t1843, OB t10522, OE t7746, b2614bb21a4d4a9c917e44aaf5e3671b t21212
       [START_LINE]: (player) => {
-        if (quest.getStage(player) < STAGE_STARTED) quest.setStage(player, STAGE_STARTED);
+        if (quest.getStage(player) >= STAGE_STARTED) return;
+        quest.setStage(player, STAGE_STARTED);
+        player.sendMessage(questStartMessage(player, "Olaf's Quest"));
       },
       // OA t1921
       [CARVED_LINE]: (player) => {
@@ -466,11 +493,11 @@ module.exports = function registerOlafsQuestQuest(api) {
         player.getInventory().forceAdd(player, new Item(CRUDER_CARVING_ITEM_ID, 1));
         quest.setStage(player, STAGE_LOGS_GIVEN);
       },
-      // OA t2282
+      // OA t2282, OE t8133: with the player's own line.
       [PLANKS_LINE]: (player) => {
         if (quest.getStage(player) !== STAGE_PRESENTS_DELIVERED) return;
-        player.getInventory().forceAdd(player, new Item(DAMP_PLANKS_ITEM_ID, 1));
         quest.setStage(player, STAGE_PLANKS_GIVEN);
+        player.getInventory().forceAdd(player, new Item(DAMP_PLANKS_ITEM_ID, 1));
       },
       // OA t2342
       [ATE_LINE]: takeFood,
@@ -483,11 +510,11 @@ module.exports = function registerOlafsQuestQuest(api) {
         thank(player, BIT_INGRID_OWES, OLAF_INGRID_VARBIT, BREAD_ITEM_ID),
     },
     [VOLF_NPC_ID]: {
-      // OA t2100, t2110: Olaf's fire dies down as his son takes the carving.
+      // The carving, the stage and then the embers: Olaf's fire dies down as his son takes it (OA t2100, OB t10879, OE t8025).
       [GIVE_VOLF_LINE]: (player) => {
         if (hasBit(player, BIT_VOLF_DELIVERED) || !held(player, CRUDER_CARVING_ITEM_ID)) return;
-        sendVarbit(player, OLAF_EMBERS_VARBIT, 1);
         giveCarving(player, CRUDER_CARVING_ITEM_ID, BIT_VOLF_DELIVERED, BIT_VOLF_OWES, OLAF_VOLF_VARBIT);
+        sendVarbit(player, OLAF_EMBERS_VARBIT, 1);
       },
       [VOLF_THANKS_LINE]: (player) =>
         thank(player, BIT_VOLF_OWES, OLAF_VOLF_VARBIT, SHARK_ITEM_ID),
@@ -495,8 +522,11 @@ module.exports = function registerOlafsQuestQuest(api) {
   };
 
   function handleLine(event) {
+    if (event.npcId === VOLF_NPC_ID && event.text === VOLF_GREETING) event.expression = VOLF_GREETING_HEAD;
+    if (event.playing?.page !== PAGE) return;
     const effect = LINE_EFFECTS[event.npcId]?.[event.text];
     if (effect) event.before = () => effect(event.player);
+    event.text = RECORDED_WORDS.get(event.text) ?? event.text;
   }
 
   function markPresentDelivered(player) {
@@ -584,7 +614,7 @@ module.exports = function registerOlafsQuestQuest(api) {
       return true;
     }
     if (scenes.isPlaying(player)) return true;
-    // OA t2414-2425, OB t11189-11199. Spade.plugin.js has played the dig and its sound already.
+    // OA t2414-2425, OB t11138-11149. Spade.plugin.js has played the dig and its sound already.
     let landed = false;
     const reachCave = () => {
       if (quest.getStage(player) < STAGE_IN_CAVE) quest.setStage(player, STAGE_IN_CAVE);
@@ -682,7 +712,7 @@ module.exports = function registerOlafsQuestQuest(api) {
     cavern.syncVarbits(player);
   }
 
-  api.persistAttribute(BITS_ATTRIBUTE);
+  api.persistAttribute(BITS_ATTRIBUTE, 0);
   const scenes = createScenes(api);
   const cavern = createCavern(api, {
     quest: () => quest,
@@ -710,7 +740,7 @@ module.exports = function registerOlafsQuestQuest(api) {
     completionValue: STAGE_COMPLETE,
     questPoints: 1,
     xpRewards: [{ skillId: Skill.DEFENCE.getIndex(), amount: 12000, label: "Defence" }],
-    // OA t2775, OB t11879, OL t847.
+    // OA t2774, OB t11879, OL t916, OE t8978.
     rewardText: ["1 Quest Point", "12,000 Defence XP", "20,000 Coins", "4 Rubies", "Brine Rat Cavern Access"],
     scrollItemId: ItemIdentifiers.KEY_12, // 11039
     scrollItemZoom: 400,

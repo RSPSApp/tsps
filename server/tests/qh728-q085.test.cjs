@@ -131,7 +131,8 @@ function setup() {
     getAttribute: (key) => attributes.get(key),
     setAttribute(key, value) { attributes.set(key, value); },
     getInventory: () => inventory,
-    getEquipment: () => ({ getItems: () => [] }),
+    getEquipment: () => ({ getItems: () => [], getAmount: () => 0 }),
+    getBanks: () => [],
     getPacketSender: () => sender,
     getSkillManager: () => ({
       getCurrentLevel: () => 99,
@@ -139,7 +140,7 @@ function setup() {
       getCombatLevel: () => 99,
       addExperiences(skill, amount) { xp.push([skill, amount]); },
     }),
-    getDialogueManager: () => ({ isActive: () => false }),
+    getDialogueManager: () => ({ isActive: () => false, getOwner: () => undefined, reset() {} }),
     getLocation: () => location,
     moveTo(value) { location = new core.Location(value.getX(), value.getY(), value.getZ()); },
     performAnimation() {},
@@ -225,12 +226,12 @@ function setup() {
     return null;
   };
   const action = (stepId, npcId = OLAF) => {
-    const event = { player, npcId, stepId, definition: { getId: () => npcId }, text: '', handled: false, end: false };
+    const event = { player, npcId, stepId, definition: { getId: () => npcId }, playing: { page: PAGE }, text: '', handled: false, end: false };
     api.emitCustomEvent('npc-dialogue:action', event);
     return event;
   };
   const line = (text, npcId = OLAF) => {
-    const event = { player, npcId, text };
+    const event = { player, npcId, text, step: { npc: text }, playing: { page: PAGE } };
     api.emitCustomEvent('npc-dialogue:line', event);
     event.before?.();
     return event;

@@ -541,7 +541,7 @@ module.exports = function createCavern(api, { quest, scenes, bits, stages }) {
   }
 
   api.persistAttribute(WALL_ATTRIBUTE, WALL_INITIAL);
-  api.persistAttribute(FALLS_ATTRIBUTE);
+  api.persistAttribute(FALLS_ATTRIBUTE, 0);
   api.onObjectInteraction("Picture wall", { Search: searchPictureWall });
   api.onObjectInteraction("Gate", { Open: clickGate });
   api.onObjectInteraction("Chest", { Open: openChest });

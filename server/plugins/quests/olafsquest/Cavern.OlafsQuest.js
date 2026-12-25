@@ -11,7 +11,7 @@
  */
 const PassThroughLoc = require("../../objects/PassThroughLoc");
 
-module.exports = function createCavern(api, { quest, scenes, bits, stages }) {
+module.exports = function createCavern(api, { quest, scenes, chats, bits, stages }) {
   const {
     CacheDefinitions,
     CountdownTask,
@@ -24,6 +24,7 @@ module.exports = function createCavern(api, { quest, scenes, bits, stages }) {
     MapObjects,
     NpcIdentifiers,
     ObjectIdentifiers,
+    Task,
     TaskManager,
     TimedObjectReplacementTask,
   } = api.core;
@@ -102,6 +103,49 @@ module.exports = function createCavern(api, { quest, scenes, bits, stages }) {
   const WALL_INITIAL = packDisks(Object.fromEntries(DISKS.map((disk) => [disk.key, disk.initial])));
   /** Players whose lever is still moving. */
   const pulling = new WeakSet();
+  /** Player -> the puzzle, wall or gate, they have in front of them: its window, its mount, where they opened it, the prompts then. */
+  const puzzles = new WeakMap();
+
+  /** Ends the puzzle and closes its own window, nothing that has come in its place or over it. */
+  function leavePuzzle(player) {
+    const puzzle = puzzles.get(player);
+    if (!puzzle) return;
+    puzzles.delete(player);
+    if (puzzle.mount) player.getPacketSender().closeSubInterfaceMount(puzzle.mount);
+    if (player.getInterfaceId() === puzzle.groupId) player.setInterfaceId(-1);
+  }
+
+  /**
+   * Whether the player still has the puzzle up and is still where they opened it. It ends for one taken away from it, and
+   * when a chatbox, window, creation menu or prompt has come over it (ours).
+   */
+  function atPuzzle(player, groupId) {
+    const puzzle = puzzles.get(player);
+    if (puzzle?.groupId !== groupId) return false;
+    const sender = player.getPacketSender();
+    const up = player.getInterfaceId() === groupId && sender.getSubInterfaceAt(chats.MAIN_MODAL) === puzzle.mount
+      && sender.getChatboxGroupId() < 0;
+    if (up && !chats.gone(player, puzzle.place) && !chats.prompted(player, puzzle.prompts) && !chats.creationMenuUp(player)) return true;
+    leavePuzzle(player);
+    return false;
+  }
+
+  /** Opens a puzzle's window and looks at it on every tick until it is gone. */
+  function openPuzzle(player, groupId) {
+    player.getPacketSender().sendInterface(groupId);
+    puzzles.set(player, {
+      groupId, mount: player.getPacketSender().getSubInterfaceAt(chats.MAIN_MODAL), place: chats.placeOf(player), prompts: chats.promptsOf(player),
+    });
+    const puzzle = puzzles.get(player);
+    const watch = new Task(1, puzzle, false);
+    watch.execute = () => { if (puzzles.get(player) !== puzzle || !atPuzzle(player, groupId)) watch.stop(); };
+    TaskManager.submit(watch);
+  }
+
+  /** "interface:opened": a window over the puzzle ends it on the spot. */
+  function coverPuzzle(event) {
+    if (puzzles.has(event.player) && chats.isWindow(event)) leavePuzzle(event.player);
+  }
 
   function diskState(player) {
     const packed = Number(player.getAttribute(WALL_ATTRIBUTE)) || WALL_INITIAL;
@@ -120,18 +164,18 @@ module.exports = function createCavern(api, { quest, scenes, bits, stages }) {
   function openWallPuzzle(player) {
     showDisks(player, diskState(player));
     player.getPacketSender()
-      .sendInterfaceScript(OPEN_SCRIPT_ID, WALL_OPEN_SCRIPT_ARGS)
-      .sendInterface(WALL_INTERFACE_ID);
+      .sendInterfaceScript(OPEN_SCRIPT_ID, WALL_OPEN_SCRIPT_ARGS);
+    openPuzzle(player, WALL_INTERFACE_ID);
   }
 
   function searchPictureWall(event) {
     const { player, object } = event;
     if (event.objectId !== PICTURE_WALL_ID || quest().getStage(player) < stages.IN_CAVE) return false;
-    // The text box shows at once, but the solved wall takes a tick more to swing (OA t2533-2535,
-    // OB t11290-11292, 9834b296c050474f88565f5f718f2e42 t736-738).
+    // The text box shows at once, but the solved wall takes a tick more to swing (OA t2533-2535, OB t11290-11292,
+    // OL t736-738).
     if (bits.has(player, bits.WALL_OPEN)) {
       scenes.play(player, { 1: () => walkThrough(player, object, PICTURE_WALL_OPEN_ID) });
-    } else scenes.textBox(player, WALL_TEXT, () => openWallPuzzle(player));
+    } else chats.textBox(player, WALL_TEXT, () => openWallPuzzle(player));
     return true;
   }
 
@@ -141,6 +185,7 @@ module.exports = function createCavern(api, { quest, scenes, bits, stages }) {
     if (event.action !== 1) return;
     event.handled = true;
     if (quest().getStage(player) < stages.IN_CAVE || bits.has(player, bits.WALL_OPEN) || pulling.has(player)) return;
+    if (!atPuzzle(player, WALL_INTERFACE_ID)) return;
     const sender = player.getPacketSender();
     const component = buttonId & 0xffff;
     pulling.add(player);
@@ -148,6 +193,7 @@ module.exports = function createCavern(api, { quest, scenes, bits, stages }) {
     scenes.sound(player, LEVER_SOUND);
     later(player, 1, () => {
       pulling.delete(player);
+      if (!atPuzzle(player, WALL_INTERFACE_ID)) return;
       const state = diskState(player);
       if (component !== CONFIRM_COMPONENT) {
         for (const key of LEVERS[component]) state[key] = (state[key] % 4) + 1;
@@ -160,7 +206,7 @@ module.exports = function createCavern(api, { quest, scenes, bits, stages }) {
         later(player, 1, () => {
           for (const disk of DISKS) varbit(player, disk.varbit, 0);
           player.setAttribute(WALL_ATTRIBUTE, WALL_INITIAL);
-          sender.closeInterface(WALL_INTERFACE_ID);
+          if (atPuzzle(player, WALL_INTERFACE_ID)) leavePuzzle(player);
         });
       }
       sender.sendInterfaceAnimation(buttonId, -1);
@@ -360,14 +406,15 @@ module.exports = function createCavern(api, { quest, scenes, bits, stages }) {
       player.sendMessage("The gate is locked. One of the skeletons here must carry a key."); // ours
       return;
     }
-    scenes.textBox(player, GATE_TEXT, () => {
+    chats.textBox(player, GATE_TEXT, () => {
+      if (!held(player, keyId)) return;
       const uid = (GATE_INTERFACE_ID << 16) | GATE_KEY_COMPONENT;
       gateByPlayer.set(player, { gate, keyId });
       player.getPacketSender()
         .sendInterfaceRawModel(uid, CacheDefinitions.getItem(keyId).model)
         .sendInterfaceAngle(uid, 500, 510, 247)
-        .sendInterfaceScript(OPEN_SCRIPT_ID, GATE_OPEN_SCRIPT_ARGS)
-        .sendInterface(GATE_INTERFACE_ID);
+        .sendInterfaceScript(OPEN_SCRIPT_ID, GATE_OPEN_SCRIPT_ARGS);
+      openPuzzle(player, GATE_INTERFACE_ID);
     });
   }
 
@@ -378,12 +425,13 @@ module.exports = function createCavern(api, { quest, scenes, bits, stages }) {
     event.handled = true;
     const attempt = gateByPlayer.get(player);
     if (!attempt || quest().getStage(player) < stages.IN_CAVE || bits.has(player, bits.GATE_OPEN)) return;
+    if (!atPuzzle(player, GATE_INTERFACE_ID)) return;
     // Ours: a wrong lock does nothing.
     if (LOCKS.get(buttonId & 0xffff) !== attempt.keyId || !held(player, attempt.keyId)) return;
     gateByPlayer.delete(player);
     player.getInventory().deleteNumber(attempt.keyId, 1);
     bits.set(player, bits.GATE_OPEN);
-    player.getPacketSender().closeInterface(GATE_INTERFACE_ID);
+    leavePuzzle(player);
     walkThrough(player, attempt.gate, GATE_OPEN_ID);
   }
 
@@ -548,6 +596,7 @@ module.exports = function createCavern(api, { quest, scenes, bits, stages }) {
   api.onCustomEvent("door:toggle", (request) => {
     if (!request.handled && clickGate(request)) request.handled = true;
   });
+  api.onCustomEvent("interface:opened", coverPuzzle);
   api.onInterfaceActionButton(WALL_BUTTONS, wallButton);
   api.onInterfaceActionButton(GATE_BUTTONS, gateButton);
   api.onPlayerLocationChange(stopRunning);

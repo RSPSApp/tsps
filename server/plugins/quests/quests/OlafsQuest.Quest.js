@@ -31,6 +31,7 @@ module.exports = function registerOlafsQuestQuest(api) {
   const { registerQuest, refreshQuestList, questStartMessage } = require("../QuestRuntime");
   const createScenes = require("../olafsquest/Scenes.OlafsQuest");
   const createCavern = require("../olafsquest/Cavern.OlafsQuest");
+  const createChats = require("../olafsquest/Chat.OlafsQuest");
   const { isFoodItem } = require("../../items/Food.plugin.js");
   const woodcutting = require("../../skills/Woodcutting.plugin.js");
 
@@ -112,7 +113,8 @@ module.exports = function registerOlafsQuestQuest(api) {
     "talking-to-olaf-after-the-presents-have-been-delivered-talking-to-olaf-again-after-getting-sven-s-last-map";
   const RECLAIM_MAP_VARIANT =
     "talking-to-olaf-after-the-presents-have-been-delivered-talking-to-olaf-again-after-getting-sven-s-last-map-reclaiming-back-the-map-if-lost";
-  // Condition step ids on the delivering-the-presents page.
+  // Condition step ids on the delivering-the-presents page. A run of conditions plays only its first true one, so the
+  // talk is put together here (selectSteps): Ingrid's half, then Volf's.
   const INGRID_NOT_DELIVERED_CONDITION_ID = "F3uj3T";
   const INGRID_DELIVERED_CONDITION_ID = "2OfZ4k";
   const VOLF_NOT_DELIVERED_CONDITION_ID = "5JJakl";
@@ -344,6 +346,21 @@ module.exports = function registerOlafsQuestQuest(api) {
     cavern.reset(player);
   }
 
+  /**
+   * Whether the quest has a talk for its three with this player: always with Olaf, with his wife and son while there is a
+   * carving to hand over and after it. Without it they are the villagers they were (ours: no public recording).
+   */
+  function hasTalk(player, npcId) {
+    if (npcId === OLAF_NPC_ID) return true;
+    const present = {
+      [INGRID_NPC_ID]: [BIT_INGRID_DELIVERED, CRUDE_CARVING_ITEM_ID],
+      [VOLF_NPC_ID]: [BIT_VOLF_DELIVERED, CRUDER_CARVING_ITEM_ID],
+    }[npcId];
+    const stage = quest.getStage(player);
+    if (!present || stage < STAGE_LOGS_GIVEN || quest.isComplete(player)) return false;
+    return stage > STAGE_LOGS_GIVEN || hasBit(player, present[0]) || held(player, present[1]);
+  }
+
   /** Which transcript variant each speaker plays, by quest stage. */
   function selectVariant({ npcId, player }) {
     forgetIfReset(player);
@@ -353,24 +370,24 @@ module.exports = function registerOlafsQuestQuest(api) {
     }
     const stage = quest.getStage(player);
     if (npcId === INGRID_NPC_ID) {
-      if (stage < STAGE_LOGS_GIVEN) {
+      if (quest.isComplete(player)) return "after-olaf-s-quest";
+      if (!hasTalk(player, npcId)) {
         return fremennikTrialsComplete(player)
           ? "after-the-fremennik-trials-but-before-olaf-s-quest"
           : "before-and-during-the-fremennik-trials";
       }
-      if (quest.isComplete(player)) return "after-olaf-s-quest";
       const delivering = hasBit(player, BIT_INGRID_DELIVERED)
         ? hasBit(player, BIT_INGRID_OWES)
         : stage === STAGE_LOGS_GIVEN && held(player, CRUDE_CARVING_ITEM_ID);
       return delivering ? INGRID_DELIVER_VARIANT : INGRID_AGAIN_VARIANT;
     }
     if (npcId === VOLF_NPC_ID) {
-      if (stage < STAGE_LOGS_GIVEN) {
+      if (quest.isComplete(player)) return "after-olaf-s-quest";
+      if (!hasTalk(player, npcId)) {
         return fremennikTrialsComplete(player)
           ? "after-the-fremennik-trials-but-before-olaf-s-quest"
           : "before-the-fremennik-trials";
       }
-      if (quest.isComplete(player)) return "after-olaf-s-quest";
       const delivering = hasBit(player, BIT_VOLF_DELIVERED)
         ? hasBit(player, BIT_VOLF_OWES)
         : stage === STAGE_LOGS_GIVEN && held(player, CRUDER_CARVING_ITEM_ID);
@@ -389,49 +406,22 @@ module.exports = function registerOlafsQuestQuest(api) {
     return null;
   }
 
-  /** Run an action once the player's chatbox is free (Making History's pattern). */
-  function afterDialogue(player, action, attempts = 40) {
-    TaskManager.submit(
-      new CountdownTask(player, 1, () => {
-        if (player.isRegistered() === false) return;
-        if (player.getDialogueManager().isActive() && attempts > 0) {
-          afterDialogue(player, action, attempts - 1);
-          return;
-        }
-        action();
-      })
-    );
+  /** Both halves of "So, how did my wife like her carving?", each as its present stands. */
+  function selectSteps(player, steps) {
+    const halves = steps.filter((step) => step.type === "condition" && answerCondition({ npcId: OLAF_NPC_ID, player, stepId: step.id }) !== null);
+    if (!halves.length) return steps;
+    return [
+      ...steps.slice(0, steps.indexOf(halves[0])),
+      ...halves.filter((step) => answerCondition({ npcId: OLAF_NPC_ID, player, stepId: step.id })).flatMap((step) => step.steps),
+    ];
   }
 
-  /** The two Volf conditions from Olaf's delivering variant, in wiki order. */
-  function selectVolfConditions(steps) {
-    return steps.filter(
-      (step) =>
-        step.type === "condition" &&
-        (step.id === VOLF_NOT_DELIVERED_CONDITION_ID || step.id === VOLF_DELIVERED_CONDITION_ID)
-    );
-  }
-
-  /**
-   * The dialogue runtime collapses a run of sibling conditions to the first true one,
-   * which would drop Volf's half of "So, how did my wife like her carving?". After the
-   * Ingrid half has played, replay just the Volf conditions as a follow-up.
-   */
-  function handleCondition({ player, npcId, stepId }) {
-    if (npcId !== OLAF_NPC_ID) return;
-    if (stepId !== INGRID_NOT_DELIVERED_CONDITION_ID && stepId !== INGRID_DELIVERED_CONDITION_ID) {
-      return;
-    }
-    afterDialogue(player, () => {
-      if (player.isRegistered?.() === false) return;
-      if (quest.getStage(player) !== STAGE_LOGS_GIVEN) return;
-      api.emitCustomEvent("npc-dialogue:start", {
-        player,
-        npcId: OLAF_NPC_ID,
-        variant: DELIVERING_VARIANT,
-        select: selectVolfConditions,
-      });
-    });
+  /** Their other talks are left to whoever has them. */
+  function talkTo(event) {
+    const { player } = event;
+    const npcId = event.npcId ?? event.npc?.getId();
+    if (!hasTalk(player, npcId)) return false;
+    return chats.talk({ player, npc: event.npc, npcId }, (steps) => selectSteps(player, steps));
   }
 
   /**
@@ -461,12 +451,15 @@ module.exports = function registerOlafsQuestQuest(api) {
     if (slot >= 0) inventory.deleteAtSlot(slot, 1); // without food he still gives the map
   }
 
+  /** False when the carving is no longer there to give. */
   function giveCarving(player, itemId, bit, owesBit, varbitId) {
-    if (hasBit(player, bit) || !held(player, itemId)) return;
+    if (hasBit(player, bit)) return true;
+    if (!held(player, itemId)) return false;
     player.getInventory().deleteNumber(itemId, 1);
     setBit(player, bit | owesBit);
     sendVarbit(player, varbitId, 1);
     markPresentDelivered(player);
+    return true;
   }
 
   function thank(player, owesBit, varbitId, itemId) {
@@ -476,7 +469,10 @@ module.exports = function registerOlafsQuestQuest(api) {
     player.getInventory().forceAdd(player, new Item(itemId, 1));
   }
 
-  /** What happens as each line shows, and only for the speaker whose page it is on. */
+  /**
+   * What happens as each line shows, and only for the speaker whose page it is on. False ends the talk there, before the
+   * line: what it hands over is gone.
+   */
   const LINE_EFFECTS = {
     [OLAF_NPC_ID]: {
       // OA t1843, OB t10522, OE t7746, b2614bb21a4d4a9c917e44aaf5e3671b t21212
@@ -487,11 +483,12 @@ module.exports = function registerOlafsQuestQuest(api) {
       },
       // OA t1921
       [CARVED_LINE]: (player) => {
-        if (quest.getStage(player) !== STAGE_STARTED || !held(player, WINDSWEPT_LOGS_ITEM_ID)) return;
+        if (quest.getStage(player) !== STAGE_STARTED || !held(player, WINDSWEPT_LOGS_ITEM_ID)) return false;
         player.getInventory().deleteNumber(WINDSWEPT_LOGS_ITEM_ID, 1);
         player.getInventory().forceAdd(player, new Item(CRUDE_CARVING_ITEM_ID, 1));
         player.getInventory().forceAdd(player, new Item(CRUDER_CARVING_ITEM_ID, 1));
         quest.setStage(player, STAGE_LOGS_GIVEN);
+        return true;
       },
       // OA t2282, OE t8133: with the player's own line.
       [PLANKS_LINE]: (player) => {
@@ -512,9 +509,11 @@ module.exports = function registerOlafsQuestQuest(api) {
     [VOLF_NPC_ID]: {
       // The carving, the stage and then the embers: Olaf's fire dies down as his son takes it (OA t2100, OB t10879, OE t8025).
       [GIVE_VOLF_LINE]: (player) => {
-        if (hasBit(player, BIT_VOLF_DELIVERED) || !held(player, CRUDER_CARVING_ITEM_ID)) return;
+        if (hasBit(player, BIT_VOLF_DELIVERED)) return true;
+        if (!held(player, CRUDER_CARVING_ITEM_ID)) return false;
         giveCarving(player, CRUDER_CARVING_ITEM_ID, BIT_VOLF_DELIVERED, BIT_VOLF_OWES, OLAF_VOLF_VARBIT);
         sendVarbit(player, OLAF_EMBERS_VARBIT, 1);
+        return true;
       },
       [VOLF_THANKS_LINE]: (player) =>
         thank(player, BIT_VOLF_OWES, OLAF_VOLF_VARBIT, SHARK_ITEM_ID),
@@ -670,7 +669,7 @@ module.exports = function registerOlafsQuestQuest(api) {
         sendVarbit(player, OLAF_EMBERS_VARBIT, 0);
         quest.setStage(player, STAGE_FIRE_LIT);
         scenes.sound(player, FIRE_SOUND);
-        scenes.textBox(player, "You managed to get the fire going!");
+        chats.textBox(player, "You managed to get the fire going!");
       },
     });
   }
@@ -687,7 +686,7 @@ module.exports = function registerOlafsQuestQuest(api) {
   }
 
   function handleLogout({ player }) {
-    scenes.cancel(player);
+    scenes.cancel(player, true);
     cavern.logout(player);
   }
 
@@ -714,9 +713,11 @@ module.exports = function registerOlafsQuestQuest(api) {
 
   api.persistAttribute(BITS_ATTRIBUTE, 0);
   const scenes = createScenes(api);
+  const chats = createChats(api, { page: PAGE, scenes });
   const cavern = createCavern(api, {
     quest: () => quest,
     scenes,
+    chats,
     stages: { IN_CAVE: STAGE_IN_CAVE },
     bits: {
       has: hasBit,
@@ -752,10 +753,11 @@ module.exports = function registerOlafsQuestQuest(api) {
 
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
-  api.onCustomEvent("npc-dialogue:action", handleAction);
-  api.onCustomEvent("npc-dialogue:condition", handleCondition);
-  api.onCustomEvent("npc-dialogue:menu", handleMenu);
+  chats.listen("npc-dialogue:action", handleAction);
+  chats.listen("npc-dialogue:menu", handleMenu);
   api.onCustomEvent("npc-dialogue:line", handleLine);
+  chats.attach();
+  for (const name of ["Olaf Hradson", "Ingrid Hradson", "Volf Olafson"]) api.onNpcInteraction(name, { "Talk-to": talkTo });
   api.onObjectInteraction("Windswept tree", { "Chop down": handleChop });
   api.onObjectInteraction("Cave", { Exit: handleCaveExit });
   api.onItemAction("Spade", { Dig: handleDig });

@@ -756,8 +756,9 @@ a blue 0. Ours: at 2 hitpoints it takes 1, as no recording touches at 2.
   at 50 and 82% at 99, linear, using the current level; 50/50 forwards or backwards; with
   several oubliettes the most expensive, then the last built; with none, up to twenty tiles
   away. The Dungeon page says the first-built oubliette on a tie, and Teleports says a random
-  dungeon tile with no oubliette; this follows the Teleport trap page. The save keeps no room
-  build order, so an equal-cost tie uses the last oubliette in the house grid. No recording
+  dungeon tile with no oubliette; this follows the Teleport trap page. Each room saves
+  its place in the build order (`built`), which moving, rotating and furnishing it keep. Ours: rooms
+  from before that count as the oldest, and tie by the last in the house grid. No recording
   covers a guest, a missing oubliette, or two oubliettes.
 - **Treasure chests** hold the owner's coins up to the chest's limit, added every 5 minutes;
   guests take them in challenge mode once the guardian is dead. From the user's rsprox capture

@@ -88,6 +88,12 @@ staff) follows two public rsprox.com recordings on normal worlds: 7746f46d (13 D
   was moved away from where it opened, died, logged out or began a teleport closes and does nothing more: no
   stage, item, fight or reward. The same holds for the lever's box and the staff's Guardian. Whoever is
   talked to must still be there too, but for Lucien's defeat: he is gone as its line can be continued.
+- **Another chat during a scene (ours: no public recording):** a dialogue, message box, menu or item box that
+  opens during the Fire Warrior's door, Lucien's defeat or the Guardian's words over the staff ends that scene
+  and stays on screen: no knock-back, completion or fight follows, and the camera is back. The scene can be had
+  again. Closing Lucien's line alone changes nothing. A box already up as he falls, such as a level-up from that
+  hit, gives way to his line; one already up on reaching the Fire Warrior's door or the staff's table waits for the
+  next click: the door stays shut and the Guardian silent. The fitted lever's last words go to the chat when another box is open.
 - **The completion scroll (rsprox.com fd848627 t3143):** a yew longbow at zoom 400, placed at 78,128,
   with jingle 153.
 

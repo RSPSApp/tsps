@@ -628,6 +628,16 @@ module.exports = function registerTempleOfIkovQuest(api) {
   const isQuestTalk = (event) => QUEST_NPC_IDS.has(event.npcId) && QUEST_PAGES.has(event.playing?.page)
     && event.step?.presentation !== "overhead" && !SCENE_STEP_IDS.has(event.stepId);
 
+  /**
+   * A chat that is not `owner`'s, whatever its kind: a dialogue, or a lone message box (229), menu (219) or item box (193).
+   * Without an `owner`, any chat. A scene of ours whose player has one stops there and leaves it be.
+   */
+  function hasOtherChat(player, owner) {
+    const manager = player.getDialogueManager(), sender = player.getPacketSender();
+    return (manager.isActive() && (!owner || manager.getOwner() !== owner))
+      || (sender.getChatboxGroupId() >= 0 && (!owner || sender.getChatboxOwner() !== owner));
+  }
+
   function endTalk(player) {
     player.getDialogueManager().reset();
     player.getPacketSender().sendInterfaceRemoval();
@@ -903,13 +913,20 @@ module.exports = function registerTempleOfIkovQuest(api) {
       return;
     }
     if (GUARDIAN_NPC_IDS.has(npcId) && GUARDIAN_ATTACK_STEP_IDS.has(stepId)) {
-      const npc = event.npc;
+      const npc = event.npc, overStaff = stepId === TAKE_STAFF_ACTION_ID;
       if (quest.getStage(player) < STAGE_STARTED || !player.isRegistered() || player.getHitpoints() <= 0 || !npc?.isRegistered()
         || api.core.World.getNpcs().get(npc.getIndex()) !== npc || npc.getId() !== npcId
         || (npc.getOwner() != null && npc.getOwner() !== player)
         || npc.getPrivateArea() !== player.getPrivateArea()
         || npc.getLocation().getZ() !== player.getLocation().getZ()
-        || (stepId === TAKE_STAFF_ACTION_ID && staffChallenges.get(player) !== player.getTeleportSerial())) return;
+        || (overStaff && (staffChallenges.get(player) !== player.getTeleportSerial()
+          || player.getPacketSender().getChatboxGroupId() >= 0))) {
+        if (!overStaff) return;
+        // His words are overhead: a box on screen is another's. The talk stops here, and the box stays.
+        event.handled = true;
+        player.getDialogueManager().reset();
+        return;
+      }
       event.handled = true;
       event.end = true;
       player.getPacketSender().sendInterfaceRemoval();
@@ -956,10 +973,11 @@ module.exports = function registerTempleOfIkovQuest(api) {
       }
       // Continuing Lucien's defeat line before the scripted completion completes it there.
       event.handled = true;
-      if (lucienDefeats.has(player)) {
-        lucienDefeats.delete(player);
-        completeByDefeat(player);
-      }
+      const defeat = lucienDefeats.get(player);
+      if (!defeat) return;
+      if (hasOtherChat(player, defeat.owner)) { defeat.task.stop(); return; }
+      lucienDefeats.delete(player);
+      completeByDefeat(player);
     }
   }
 
@@ -1000,6 +1018,7 @@ module.exports = function registerTempleOfIkovQuest(api) {
     if (refuseStaff(player, groundItem, "pickup")) { event.handled = true; return; }
     if (hasDefeatedGuardian(player)) return; // Continue through the ordinary physical transfer.
     event.handled = true;
+    if (hasOtherChat(player)) return; // opened on the way here: the staff waits for another click
     if (player.getInventory().getAddableAmount(groundItem.getItem()) < 1) {
       player.getInventory().full(); return;
     }
@@ -1074,11 +1093,14 @@ module.exports = function registerTempleOfIkovQuest(api) {
    * no death animation; a tick later his line opens without its continue, two ticks after that he
    * vanishes in smoke (human_smokepuff_tele_disappear, smokepuff sound), he is gone at +7 as the
    * line gains its continue, and the quest completes at +9 whether or not it was continued.
+   * Ours (no public recording): another chat opened meanwhile ends it there and stays, and he can be beaten again. One
+   * already up as he falls (a level-up from that hit) is no part of it: his line takes its place, as any talk does.
    */
   const LUCIEN_DEFEAT_LINE = "You have defeated me for now! I shall reappear in the North!";
   const LUCIEN_DEFEAT_LINE_HOLD_TICKS = 6;
   const LUCIEN_SMOKE_TICKS = 3;
   const LUCIEN_COMPLETE_TICKS = 9;
+  const LEVEL_UP_GROUP = 233; // levelup_display
   const lucienDefeats = new WeakMap();
 
   function lucienDefeatable(player) {
@@ -1093,30 +1115,34 @@ module.exports = function registerTempleOfIkovQuest(api) {
     if (!lucienDefeatable(killer) || lucienDefeats.has(killer)) return;
     // His defeat is played from here: gone at +7 as captured, even if he was walking (NPCDeathTask).
     event.animateAtOnce = true;
-    const defeat = { npc, teleportSerial: killer.getTeleportSerial() };
+    const defeat = { npc, teleportSerial: killer.getTeleportSerial(), owner: null, task: null };
     lucienDefeats.set(killer, defeat);
+    const manager = killer.getDialogueManager(), sender = killer.getPacketSender();
+    const opened = sender.getInterruptibleInterfaceOpens();
+    // Before his line only a chat opened since he fell counts, and not the next of that hit's level-ups.
+    const interrupted = () => hasOtherChat(killer, defeat.owner) && (defeat.owner !== null
+      || (sender.getInterruptibleInterfaceOpens() !== opened && !sender.isChatboxInterface(LEVEL_UP_GROUP)));
     let ticks = 0;
-    const task = new api.core.Task(1, killer, false), stop = task.stop.bind(task);
-    // Cut short (the player dead, moved away, teleporting or with their tasks cancelled): his line closes, and he can be beaten again.
+    const task = defeat.task = new api.core.Task(1, killer, false), stop = task.stop.bind(task);
+    // Cut short (the player dead, moved away, teleporting, in another chat or with their tasks cancelled): his own line closes, and he can be beaten again.
     task.stop = () => {
       stop();
       if (lucienDefeats.get(killer) !== defeat) return;
       lucienDefeats.delete(killer);
-      const manager = killer.getDialogueManager();
-      if (!defeat.owner || manager.getOwner() !== defeat.owner) return;
-      manager.reset();
-      killer.getPacketSender().sendInterfaceRemoval();
+      if (!defeat.owner) return;
+      sender.closeChatboxFor(defeat.owner);
+      if (manager.getOwner() === defeat.owner) manager.reset();
     };
     task.execute = () => {
       ticks++;
       if (lucienDefeats.get(killer) !== defeat || !lucienDefeatable(killer) || isAway(killer)
-        || killer.getTeleportSerial() !== defeat.teleportSerial) {
+        || killer.getTeleportSerial() !== defeat.teleportSerial || interrupted()) {
         task.stop();
         return;
       }
       if (ticks === 1) {
         startTranscript(api, killer, HOUSE_LUCIEN_NPC_ID, PAGE, "finishing-up-defeating-lucien", undefined, npc, { scoped: true });
-        defeat.owner = killer.getDialogueManager().getOwner();
+        defeat.owner = manager.getOwner() ?? {};
       }
       if (ticks === LUCIEN_SMOKE_TICKS && npc.isRegistered()) {
         // Capture tick 3167: the animation, a smokepuff map_anim on his tile and an area sound (range 10) everyone
@@ -1459,6 +1485,7 @@ module.exports = function registerTempleOfIkovQuest(api) {
     if (fireWarriorScenes.has(player)) return;
     const npc = fireWarriorByPlayer.get(player) ?? null;
     if (npc && announcedFireWarriors.has(npc)) return;
+    if (hasOtherChat(player)) return; // opened on the way here: the door waits for another click
     const scene = { npc, start: player.getLocation().clone(), area: player.getArea(),
       teleportSerial: player.getTeleportSerial(), task: null, played: false,
       over: false, camera: false, turnToDoor: false, knockback: null, knockedBack: false, resetIn: FIRE_WARRIOR_CAMERA_RESET_TICKS,
@@ -1477,12 +1504,16 @@ module.exports = function registerTempleOfIkovQuest(api) {
       constructor() { super(1, player); }
       execute() {
         if (scene.knockedBack) {
-          // They may walk by now. Only a death or a teleport brings the camera back before its time.
-          if (--scene.resetIn <= 0 || player.getHitpoints() <= 0
+          // They may walk by now. Only a death, a teleport or another chat brings the camera back before its time.
+          if (--scene.resetIn <= 0 || player.getHitpoints() <= 0 || hasOtherChat(player, scene.dialogueOwner)
             || player.getTeleportSerial() !== scene.teleportSerial) endFireWarriorScene(player, scene);
           return;
         }
-        if (!matchingFireWarriorScene(player, scene)) { endFireWarriorScene(player, scene); return; }
+        // Another chat, of any kind, ends the scene and stays: before his first line, over it or after it.
+        if (!matchingFireWarriorScene(player, scene) || hasOtherChat(player, scene.dialogueOwner)) {
+          endFireWarriorScene(player, scene);
+          return;
+        }
         if (!scene.npc) {
           scene.npc = ensureFireWarrior(player);
           if (scene.npc) playFireWarriorArrival(player, scene.npc);
@@ -1636,7 +1667,11 @@ module.exports = function registerTempleOfIkovQuest(api) {
       { wait: 1 }, { sound: LOCKED_SOUND },
       { wait: 1 }, { sound: LOCKED_SOUND },
       { wait: 1 },
-      { run: () => { if (player.isRegistered()) api.core.StatementDialogue.send(player, LEVER_PULL_TEXT); } },
+      { run: () => {
+        if (!player.isRegistered()) return;
+        if (hasOtherChat(player)) player.sendMessage(LEVER_PULL_TEXT); // the box would close it
+        else api.core.StatementDialogue.send(player, LEVER_PULL_TEXT);
+      } },
     ], { keepAnimation: true });
   }
 

@@ -25,9 +25,9 @@ const DATA = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "data", "elem
 
 module.exports = function registerElementalWorkshopIIQuest(api) {
   const {
-    Animation, Bank, CacheDefinitions, CountdownTask, CreationMenu, DialogueChainBuilder, ForceMovement,
+    Animation, Bank, CacheDefinitions, CountdownTask, ForceMovement,
     GameObject, Graphic, Item, ItemStatementDialogue, Location, MapObjects, NpcIdentifiers, ObjectManager,
-    OptionDialogue, PlayerDialogue, Skill, StatementDialogue, Task, TaskManager,
+    PlayerDialogue, Skill, StatementDialogue, Task, TaskManager,
   } = api.core;
   const { registerQuest, refreshQuestList, openBook, bookPagesFromSpreads, questStartMessage, loadTranscripts } = require("../QuestRuntime");
   const { holdsHammer } = require("../../items/Hammers");
@@ -35,6 +35,7 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
   const { died } = require("../../world/Landing");
   const Hold = require("../elementalworkshopii/Hold.ElementalWorkshopII")(api, { idle: (player) => player.getPacketSender().setBusyModal(false) });
   const { hold, isHeld, away } = Hold;
+  const Boxes = require("../elementalworkshopii/Boxes.ElementalWorkshopII")(api);
   const I = api.core.ItemIdentifiers;
   const O = api.core.ObjectIdentifiers;
 
@@ -312,30 +313,11 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
     return flat[index] ?? "";
   }
 
-  function messageBox(player, text, then) {
-    const chain = new DialogueChainBuilder().add(new StatementDialogue(0, text));
-    if (then) chain.add(new (api.core.ActionDialogue)(1, { execute: () => { player.getPacketSender().sendInterfaceRemoval(); then(); } }));
-    player.getDialogueManager().startDialogues(chain);
-  }
-
-  function itemBox(player, itemId, text, then) {
-    const chain = new DialogueChainBuilder().add(new ItemStatementDialogue(0, itemId, text));
-    if (then) chain.add(new (api.core.ActionDialogue)(1, { execute: () => { player.getPacketSender().sendInterfaceRemoval(); then(); } }));
-    player.getDialogueManager().startDialogues(chain);
-  }
-
-  function playerLine(player, text) {
-    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new PlayerDialogue(0, text)));
-  }
-
-  function menu(player, title, options, choose) {
-    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new OptionDialogue(0, {
-      executeOption(option) {
-        player.getPacketSender().sendInterfaceRemoval();
-        choose(Number(option));
-      },
-    }, ...options).setTitle(title)));
-  }
+  const messageBox = (player, text, then) => Boxes.show(player, new StatementDialogue(0, text), then);
+  const itemBox = (player, itemId, text, then) => Boxes.show(player, new ItemStatementDialogue(0, itemId, text), then);
+  const playerLine = (player, text) => Boxes.show(player, new PlayerDialogue(0, text));
+  /** What a machine says when it is done. Ours: anything that has opened meanwhile stays, and the machine says nothing. */
+  const report = (player, text, then) => { if (Boxes.clear(player)) messageBox(player, text, then); };
 
   // ==========================================================================
   // The machine floor instance
@@ -499,6 +481,15 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
   // Starting off: the bookcase, the book and the note
   // ==========================================================================
 
+  /** Whether the player has the first quest and the levels, as they ask and again as they answer. */
+  function mayStart(player) {
+    const skills = player.getSkillManager();
+    const refusal = !questComplete(player, "elemental_workshop_i") ? MESSAGE.needEw1
+      : skills.getCurrentLevel(Skill.MAGIC) < 20 || skills.getCurrentLevel(Skill.SMITHING) < 30 ? MESSAGE.needSkills : null;
+    if (refusal) player.sendMessage(refusal);
+    return !refusal;
+  }
+
   function searchBookcase(player) {
     if (stage(player) >= STAGE.STARTED) {
       if (has(player, BEATEN_BOOK) || quest.isComplete(player)) {
@@ -511,17 +502,9 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
       itemBox(player, BEATEN_BOOK, MESSAGE.oldBook);
       return;
     }
-    if (!questComplete(player, "elemental_workshop_i")) {
-      player.sendMessage(MESSAGE.needEw1);
-      return;
-    }
-    const skills = player.getSkillManager();
-    if (skills.getCurrentLevel(Skill.MAGIC) < 20 || skills.getCurrentLevel(Skill.SMITHING) < 30) {
-      player.sendMessage(MESSAGE.needSkills);
-      return;
-    }
-    menu(player, "Start the Elemental Workshop II quest?", ["Yes.", "No."], (option) => {
-      if (option !== 1 || stage(player) >= STAGE.STARTED || !roomFor(player, 1)) return;
+    if (!mayStart(player)) return;
+    Boxes.menu(player, "Start the Elemental Workshop II quest?", ["Yes.", "No."], (option) => {
+      if (option !== 1 || stage(player) >= STAGE.STARTED || !mayStart(player) || !roomFor(player, 1)) return;
       player.getInventory().adds(BEATEN_BOOK, 1);
       player.setAttribute(SCHEME_ATTRIBUTE, SCHEME);
       quest.setStage(player, STAGE.STARTED);
@@ -683,7 +666,7 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
   // ==========================================================================
 
   function searchSchematics(player) {
-    menu(player, "There are two schematics here...", ["Crane schematic", "Lever schematic"], (option) => {
+    Boxes.menu(player, "There are two schematics here...", ["Crane schematic", "Lever schematic"], (option) => {
       const itemId = option === 1 ? CRANE_SCHEMATIC : option === 2 ? LEVER_SCHEMATIC : null;
       if (!itemId || !roomFor(player, 1)) return;
       player.getInventory().adds(itemId, 1);
@@ -988,7 +971,7 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
     const fl = floor(player);
     if (!fl) return;
     pullLever(player, object);
-    const reply = (variant) => work(player, busyAfter, [[1, () => messageBox(player, line(variant))]]);
+    const reply = (variant) => work(player, busyAfter, [[1, () => report(player, line(variant))]]);
     if (pipes(player).length < 3) return reply("into-the-workshop-puling-the-press-lever-while-it-is-broken");
     if (!pipesSolved(player)) return reply("into-the-workshop-pulling-the-press-lever-with-the-junction-pipes-not-correctly-connected");
     // jig_pos says so from the cart lever on, with the cart still on its way: live flattened a bar four steps short of the
@@ -1015,7 +998,7 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
         }
         locAnim(player, HAMMER_TILE, HAMMER_IDS, ANIM.pressHammer);
         sound(player, SOUND.press);
-        messageBox(player, text);
+        report(player, text);
       }],
     ]);
   }
@@ -1140,13 +1123,13 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
         return;
       }
       setLoc(player, TANK_TILE, TANK_IDS, 18660, 10, 0);
-      work(player, busyAfter, [[1, () => startFilling(player)], [4, () => { tankFilled(player); messageBox(player, openLine); }]]);
+      work(player, busyAfter, [[1, () => startFilling(player)], [4, () => { tankFilled(player); report(player, openLine); }]]);
       return;
     }
     if (opening) {
       if (flowing) locAnim(player, TANK_TILE, TANK_IDS, ANIM.tankEmpty);
       sound(player, SOUND.waterFlow, 0, WATER_LOOPS);
-      work(player, busyAfter, [[3, () => { showTank(player); messageBox(player, openLine); }]]);
+      work(player, busyAfter, [[3, () => { showTank(player); report(player, openLine); }]]);
       return;
     }
     if (!flowing) {
@@ -1154,7 +1137,7 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
       return;
     }
     startFilling(player);
-    work(player, busyAfter, [[3, () => { tankFilled(player); messageBox(player, closeLine); }]]);
+    work(player, busyAfter, [[3, () => { tankFilled(player); report(player, closeLine); }]]);
   }
 
   // ==========================================================================
@@ -1190,7 +1173,7 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
     if (!takeUsed(player, itemId, itemSlot)) return;
     setMachine(player, pinVarbit, COG_ITEMS.indexOf(itemId));
     sound(player, SOUND.placeCog);
-    itemBox(player, itemId, line(`into-the-workshop-placing-cogs-on-the-shafts-${COG_LINES[itemId]}`));
+    if (Boxes.clear(player)) itemBox(player, itemId, line(`into-the-workshop-placing-cogs-on-the-shafts-${COG_LINES[itemId]}`));
   }
 
   function takeCog(player, pinVarbit) {
@@ -1226,7 +1209,7 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
       setMachine(player, VARBIT.AIR_STATE, 0);
       setMachine(player, VARBIT.FAN_STATE, 0);
       animateCogs([ANIM.cogsStop, ANIM.cogsStop, ANIM.cogsStop]);
-      messageBox(player, line("into-the-workshop-turning-off-the-fan"));
+      report(player, line("into-the-workshop-turning-off-the-fan"));
       return;
     }
     const blowing = cogsCorrect(player);
@@ -1239,7 +1222,7 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
     }
     const first = blowing ? line("into-the-workshop-turning-on-the-fan")
       : line("into-the-workshop-trying-to-turn-on-the-fan-with-the-cogs-placed-incorrectly", 0);
-    messageBox(player, first, () => messageBox(player, line("into-the-workshop-trying-to-turn-on-the-fan-with-the-cogs-placed-incorrectly", 1)));
+    report(player, first, () => messageBox(player, line("into-the-workshop-trying-to-turn-on-the-fan-with-the-cogs-placed-incorrectly", 1)));
   }
 
   function repairPiping(player) {
@@ -1437,14 +1420,13 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
       return;
     }
     const byProduct = new Map(list.map((recipe) => [recipe.product, recipe]));
-    const at = player.getLocation().clone();
-    const creation = new CreationMenu(list.length === 1 ? "How many would you like to smith?" : "What would you like to smith?", list.map((recipe) => recipe.product), {
-      execute: (itemId, amount) => {
-        const recipe = byProduct.get(itemId);
-        if (recipe && player.getLocation().equals(at)) startCrafting(player, recipe, Math.max(1, amount | 0), MENU_CRAFT_TICKS);
-      },
+    const title = list.length === 1 ? "How many would you like to smith?" : "What would you like to smith?";
+    Boxes.make(player, title, list.map((recipe) => recipe.product), (itemId, amount) => {
+      const recipe = byProduct.get(itemId);
+      // The hammer, the book or the bar may have gone since the menu opened.
+      if (!recipe || !holdsHammer(api.core, player) || !recipes(player).some((offered) => offered.product === recipe.product)) return;
+      startCrafting(player, recipe, Math.max(1, amount | 0), MENU_CRAFT_TICKS);
     }, { labels: list.map((recipe) => CacheDefinitions.getItem(recipe.product)?.name ?? ""), maxAmount: most, mode: 25 });
-    player.getPacketSender().sendCreationMenu(creation);
   }
 
   function craftLevelOk(player, recipe) {
@@ -1780,6 +1762,7 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
   api.onNpcInteraction(handleNpcInteraction);
   api.onItemAction(handleItemAction);
   api.onInterfaceActionClick(clickJunction);
+  Boxes.register();
   Hold.register();
   api.onCustomEvent("interface:opened", cancelCrafting);
   api.onCustomEvent("player:interaction-cleared", cancelCrafting);

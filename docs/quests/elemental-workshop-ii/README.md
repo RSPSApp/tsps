@@ -87,7 +87,8 @@ and Escape's, which neither recording tries.
 
 Live says busy with the action for a player who walked up, a tick after it for one who stood there (a t1090-1091, t1114-1115).
 What becomes of a machine whose player dies, teleports or is moved off half way is ours: the state it had reached stays, the
-rest doesn't happen, and the player is free.
+rest doesn't happen, and the player is free. A window, box, menu or prompt that something else opens while a machine runs stays: the
+machine goes on to its end and says nothing.
 
 ## Recorded differences (the Wiki is followed unless noted)
 
@@ -100,6 +101,14 @@ rest doesn't happen, and the player is free.
   - **The menu** also waits a tick for a player who has just walked up (a1475de8 last step t715, menu t717). It opens when there is a choice or more than one bar: with two bars and only the claw to make it asks "How many would you like to smith?" (f0b763e5 t897; the two bars came at t636 and t839). All six public uses with one bar (the four shields and the two mind helmets) go without it. Inferred: the menu for two bars and only a shield, the mind shield or a helmet (after the quest, two mind bars with the slashed book and no beaten book can make only the mind shield), and no menu for one bar and only the claw or the mind shield; the mind shield made without the menu follows the mind helmet's four ticks.
   - **Not modelled:** live has varbit busy (12393) on while the menu is open (a1475de8 t717-723, f0b763e5 t898-904) and while the scroll is (a1475de8 t1401-1403, f0b763e5 t1672-1673).
 - The bench's product goes to the first free slot (the helmet at 1454 into slot 8, freed at 1446, while the bar came from slot 9).
+
+## Boxes and menus
+
+Ours, as no public recording shows them: a Continue or a choice counts only while its box is still up and its player is where it
+found them. A death, a teleport, a forced move, another feature's box, a window, a creation menu or an input prompt ends the box
+and stays itself. The start asks for the first quest and the levels again as "Yes." is chosen. The
+workbench's make menu and the junction box go by the same rule: a choice left over makes nothing, the inlets work only with the box open
+and the player still at it, and one who has left it doesn't say "I hope I got that right.".
 
 ## Not modelled
 

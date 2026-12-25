@@ -75,3 +75,28 @@ for (const [exit, leave] of Object.entries(EXITS)) {
     }
   });
 }
+
+test("a window, box, menu or prompt opened while a machine runs stays: the machine finishes and says nothing", async (t) => {
+  const { PRESS, INLET, DRAIN, FAN } = e.LOCS;
+  const COVERS = { ...Object.fromEntries(Object.entries(e.FOREIGN).map(([group, send]) => [group, [send, (f) => e.mounted(f) === Number(group)]])), ...e.WINDOWS };
+  COVERS["an owned box"] = [(f) => {
+    f.owner = {};
+    f.p.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(new core.StatementDialogue(0, "Theirs.")).add(new core.StatementDialogue(1, "Theirs too.")), f.owner);
+  }, (f) => f.p.getPacketSender().getChatboxOwner() === f.owner && f.p.getDialogueManager().getOwner() === f.owner];
+  for (const [loc, done] of [[PRESS, { jig_state: 3 }], [INLET, { water_door: 6 }], [DRAIN, { valve_2: 1 }], [FAN, { air_state: 1, jig_state: 5 }]]) {
+    const [name, , at, bits, table] = MACHINES.find(([, from]) => from === loc);
+    for (const [cover, [show, isUp]] of Object.entries(COVERS)) {
+      const f = await e.below(t, { bits }), id = `${name}: ${cover}`;
+      e.stand(f, ...at);
+      f.log.length = 0;
+      await e.click(f, ...loc);
+      e.until(f, e.started(table), 4);
+      show(f);
+      e.tick(f, 6);
+      assert.ok(isUp(f), `${id} stays`);
+      assert.equal(e.held(f), false, id);
+      for (const [bit, value] of Object.entries(done)) assert.equal(e.bit(f, bit), value, `${id}: ${bit}`);
+      assert.ok(!f.log.some(([, line]) => /^box (You (pull|open)|The fan)/.test(line)), id);
+    }
+  }
+});

@@ -47,8 +47,11 @@ function struck(tile, mobile, reach = 1) {
 /** A hit of `damage`, `attacker`'s as far as it takes hitpoints. */
 function hurt(attacker, victim, damage) {
   const { HitDamage, HitMask } = ctx.core;
-  victim.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, damage > 0 ? HitMask.RED : HitMask.BLUE).setSource(attacker)
-    .onApplied((dealt) => victim.getCombat().addDamage(attacker, dealt))]);
+  const hit = new HitDamage(damage, damage > 0 ? HitMask.RED : HitMask.BLUE).setSource(attacker);
+  // A player's death names the killer as the blow lands, before onApplied.
+  if (victim.isNpc()) hit.onApplied((dealt) => victim.getCombat().addDamage(attacker, dealt));
+  else victim.getCombat().addDamage(attacker, Math.min(damage, victim.getHitpoints()));
+  victim.getCombat().getHitQueue().addPendingDamage([hit]);
 }
 
 /** The bolt lands on `tile`: the target if it is still there, and others content lets a splash hit. */

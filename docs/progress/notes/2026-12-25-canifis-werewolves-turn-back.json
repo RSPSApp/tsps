@@ -5,6 +5,7 @@
     "server/plugins/npcs/CanifisCitizens.plugin.js",
     "server/src/main/typescript/elvarg/game/content/combat/Combat.ts",
     "server/src/main/typescript/elvarg/game/content/combat/magic/ArceuusThralls.ts",
+    "server/src/main/typescript/elvarg/game/content/combat/magic/CombatSpells.ts",
     "server/plugins/combat/specials/AncientGodsword.SpecialAttack.js",
     "server/plugins/combat/specials/Shove.SpecialAttack.js",
     "server/plugins/modes/gridmaster/Weapons.GridMaster.js",

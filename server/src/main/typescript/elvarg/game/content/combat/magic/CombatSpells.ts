@@ -77,8 +77,11 @@ class ChargeSpell extends Spell {
 /** A grasp's bind (Wiki): its chance (doubled by Mark of Darkness), length, and target graphics. */
 type GraspBind = { chance: number; ticks: number; bound: number; unbound: number };
 
-/** Grasp binds rolled at the cast, applied when each hit lands (first in, first out). */
-const pendingBinds = new WeakMap<Mobile, boolean[]>();
+/**
+ * Grasp binds rolled at the cast, applied when each hit lands (first in, first out). A roll whose hit was dropped on its
+ * way goes with it: `generation` is the target's hit queue's as it was cast.
+ */
+const pendingBinds = new WeakMap<Mobile, { binds: boolean; generation: number }[]>();
 
 /** Wiki (the Grasp and Demonbane spell pages): Arceuus combat spells cast in 5 ticks, as the other books' do. */
 class CombatArceuusSpell extends CombatNormalSpell {
@@ -109,7 +112,7 @@ class CombatArceuusSpell extends CombatNormalSpell {
         const binds = Math.random() * 100 < (marked ? grasp.chance * 2 : grasp.chance);
         target.performGraphic(Graphic.delayed(binds ? grasp.bound : grasp.unbound, GRASP_IMPACT_DELAY));
         const queue = pendingBinds.get(target) ?? [];
-        queue.push(binds);
+        queue.push({ binds, generation: target.getCombat().getHitQueue().getIncomingGeneration() });
         pendingBinds.set(target, queue);
     }
 
@@ -117,8 +120,10 @@ class CombatArceuusSpell extends CombatNormalSpell {
     public finishCast(cast: Mobile, castOn: Mobile, accurate: boolean, damage: number): void {
         super.finishCast(cast, castOn, accurate, damage);
         if (!this.grasp || !accurate) return;
-        const binds = pendingBinds.get(castOn)?.shift() ?? false;
-        if (!binds) return;
+        const queue = pendingBinds.get(castOn) ?? [];
+        const generation = castOn.getCombat().getHitQueue().getIncomingGeneration();
+        while (queue.length > 0 && queue[0].generation !== generation) queue.shift();
+        if (!queue.shift()?.binds) return;
         const ticks = castOn.isPlayer() && hasArceuusWard(castOn) ? 1 : this.grasp.ticks;
         getCombatFactory().freeze(castOn, ticks * 0.6);
     }

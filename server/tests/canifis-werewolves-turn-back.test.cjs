@@ -413,6 +413,45 @@ for (const [name, { weapon, before, due, does }] of Object.entries(LATER)) {
   }
 }
 
+/** Ghostly Grasp's graphic when it binds its target, and when it doesn't (CombatSpells); it rolls that at the cast. */
+const GRASP = { true: 1857, false: 1858 };
+for (const binds of [true, false]) {
+  test(`a Grasp that ${binds ? "binds" : "doesn't bind"} and is on its way as it turns back leaves nothing: the next one goes by its own roll`, async (t) => {
+    const { s, wolf } = await werewolf(t, { skills: { hitpoints: 99, magic: 99 }, inventory: [["Chaos rune", 10], ["Air rune", 100]] });
+    const { player } = s;
+    PM.createApi("CanifisTurnBackTest").onCombatHitRoll((roll) => { if (roll.attacker === player) roll.forceAccurate = true; });
+    player.setSpellbook(s.core.MagicSpellbook.ARCEUUS);
+    const shown = [];
+    const performGraphic = wolf.performGraphic;
+    t.mock.method(wolf, "performGraphic", function (graphic) { shown.push(graphic.getId()); return performGraphic.call(this, graphic); });
+    let frozen = false;
+    const each = () => { frozen ||= wolf.getTimers().has(s.core.TimerKey.FREEZE); };
+    const roll = t.mock.method(Math, "random", () => (binds ? 0.0001 : 0.99)).mock;
+
+    move(s, player, FAR_AWAY);
+    player.getCombat().reset();
+    await s.until(WEREWOLF_TICKS - 5);
+    wolf.getMovementCoordinator().setRadius(0); // stands still
+    move(s, wolf, HOME);
+    move(s, player, north(4));
+    await s.until(WEREWOLF_TICKS - 2);
+    cast(s, "Ghostly Grasp");
+    await s.until(WEREWOLF_TICKS - 1);
+    assert.ok(wolf.getCombat().getHitQueue().hasPendingHitFrom(player), "on its way");
+    await s.step(1);
+    isCitizen(s, wolf, "499 ticks");
+    await staysCitizen(s, wolf, 10, "afterwards");
+    assert.deepEqual(shown, [GRASP[binds]]);
+
+    roll.mockImplementation(() => (binds ? 0.99 : 0.0001));
+    shown.length = 0;
+    cast(s, "Ghostly Grasp");
+    await s.step(6, each);
+    each();
+    assert.deepEqual([shown[0], frozen], [GRASP[!binds], !binds]);
+  });
+}
+
 test("only the end of a fight drops what is still to come: a hit queue cleared in between, as for a boss's next phase, doesn't", async (t) => {
   const { s, wolf } = await werewolf(t);
   const combat = wolf.getCombat();

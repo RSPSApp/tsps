@@ -1,14 +1,13 @@
 import { getClientConfig } from "./config/clientEnv";
 
-const serviceWorkerBase =
-    typeof process !== "undefined" && process.env ? process.env.PUBLIC_URL : "";
-// The host caches JS for a year; change the URL when updating the shell worker.
-const SERVICE_WORKER_URL = `${serviceWorkerBase ?? ""}/service-worker.js?v=5`;
+// The build writes process.env.* in as text; a browser has no `process` to ask for.
+const serviceWorkerBase = (process.env.PUBLIC_URL ?? "").replace(/\/$/, "");
+// The host caches JS for a year; change the URL when updating the worker.
+const SERVICE_WORKER_URL = `${serviceWorkerBase}/service-worker.js?v=6`;
 
 export function registerServiceWorker(): void {
     if (!getClientConfig().useServiceWorker) return;
-    const isProd = typeof process !== "undefined" && process.env?.NODE_ENV === "production";
-    if (!isProd) return;
+    if (process.env.NODE_ENV !== "production") return;
     if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
 
     window.addEventListener("load", () => {

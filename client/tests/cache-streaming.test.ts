@@ -13,22 +13,20 @@ import { parseContentRange, validatePartialContentResponse } from "../rs/cache/j
 import { PresenceBitset } from "../rs/cache/js5/PresenceBitset";
 import { rebuildGroundItemsForMap } from "../render/render/draw3";
 
-async function shellActivationPreservesGameAssets(): Promise<void> {
+async function serviceWorkerLeavesRequestsAndCachesAlone(): Promise<void> {
     const handlers = new Map<string, (event: any) => void>();
-    const deleted: string[] = [];
+    let claimed = 0;
+    // No `caches` in here: a worker that looks for them throws.
     runInNewContext(readFileSync(new URL("../public/service-worker.js", import.meta.url), "utf8"), {
         self: { addEventListener: (name: string, handler: (event: any) => void) => handlers.set(name, handler),
-            clients: { claim: async () => {} } },
-        caches: {
-            keys: async () => ["osrs-typescript-shell-v2", "osrs-typescript-shell-v3",
-                "osrs-typescript::cache::osrs-237", "another-app-cache"],
-            delete: async (key: string) => { deleted.push(key); return true; },
-        },
+            skipWaiting: async () => {}, clients: { claim: async () => { claimed++; } } },
     });
-    let completion: Promise<void> | undefined;
-    handlers.get("activate")!({ waitUntil: (promise: Promise<void>) => { completion = promise; } });
-    await completion;
-    assert.deepEqual(deleted, ["osrs-typescript-shell-v2"]);
+    const completions: Promise<void>[] = [];
+    for (const step of ["install", "activate"])
+        handlers.get(step)!({ waitUntil: (promise: Promise<void>) => completions.push(promise) });
+    await Promise.all(completions);
+    assert.equal(claimed, 1);
+    assert.equal(handlers.has("fetch"), false, "a fetch listener makes WebKit download the client again on every reload");
 }
 
 function contentRangeParsing(): void {
@@ -315,7 +313,7 @@ function clientScriptsStayCachedAcrossRedraws(): void {
 
 async function main(): Promise<void> {
     await cacheWritesUseOrdinaryByteChunks();
-    await shellActivationPreservesGameAssets();
+    await serviceWorkerLeavesRequestsAndCachesAlone();
     contentRangeParsing();
     exactRangeValidation();
     sectorPresenceTracking();

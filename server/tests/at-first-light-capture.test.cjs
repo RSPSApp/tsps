@@ -378,14 +378,16 @@ test("stage 5, Wolf before the poultice: the Wiki's 'I've found Fox...' sets afl
 
 // --- Atza ---------------------------------------------------------------------------------------
 
-test("t968-1037: Atza takes the sample (8), her chores line cries, the pile through 52976 builds on the click and after each player line, then the trimmed fur (9)", async (t) => {
+test("t968-1037: Atza takes the sample (8) without a sound, the pile through 52976 builds on the click and after each player line, then the trimmed fur (9)", async (t) => {
   const f = actor(t, { tile: TILE.ATZA, stage: 7, items: [[I.FUR_SAMPLE, 1], [I.HAMMER, 1]], attributes: { "at-first-light:stage-version": 1 } });
   const atza = npcAt(f, NPC.ATZA, [1698, 3062, 0]);
   const first = await play(f, () => h.talk(f, atza));
   assert.equal(stage(f), 8);
   assert.equal(varbit(f, VB.HOUSETRAPPED), 1);
   assert.equal(first.at(-1), "Atza: It's all in that pile on the floor there. You can work it out, I'm sure.");
-  assert.ok(sounds(f).some((s) => s.id === 3424), "tol_homonculus_crying on 'Oh... Fox usually helps me with my chores' (tick 992)");
+  assert.ok(first.some((line) => /Fox usually helps me with my chores/.test(line)));
+  // tol_homonculus_crying (3424) is a stamina potion running out: at 992 in the capture that was on this line by chance.
+  assert.deepEqual(sounds(f), [], "as the three public recordings have it");
 
   f.player.setLocation(new h.core.Location(1697, 3062, 0));
   clear(f);

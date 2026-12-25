@@ -125,7 +125,6 @@ module.exports = function registerAtFirstLightQuest(api) {
   const REPAIR_ANIMATION = 10794; // human_crafting [1251]
   const REPAIR_SOUND = 2591; // stiching [1251]
   const PET_ANIMATION = 827; // human_pickupfloor, on every Pet [326, 343, 385, 872, 1242]
-  const ATZA_CRYING_SOUND = 3424; // tol_homonculus_crying on Atza's chores line [992]
   const REPAIR_CRAFTING_XP = 10;
   const PICK_TICKS = 2;
   const ASSEMBLE_LINE_TICKS = 2;
@@ -163,7 +162,6 @@ module.exports = function registerAtFirstLightQuest(api) {
   const FOX_TRAPS_LINE = "Don't forget... your traps for the jerboa... they're boxy...";
   const FOX_SAMPLE_LINE = "Well, it's your lucky day! Take this sample to a woman called Atza in Outer Fortis. She'll have exactly what we need.";
   const ATZA_PILE_LINE = "It's all in that pile on the floor there. You can work it out, I'm sure.";
-  const ATZA_CHORES_LINE = "Oh... Fox usually helps me with my chores when he visits.";
   // The player's lines during the pile: once each is continued, the build animation and
   // sound play and Atza answers two ticks later (capture ticks 1017-1028).
   const ASSEMBLE_LINES = new Set(["Well, he actually got attacked on his way over here.", "Oh he'll be alright. He was on the mend when I left him."]);
@@ -478,7 +476,6 @@ module.exports = function registerAtFirstLightQuest(api) {
     }
     if (npcId === ATZA_NPC_ID) {
       if (stage === STAGE_SAMPLE_GIVEN && sub(player, "housetrapped") === 0) at(ATZA_PILE_LINE, () => setSub(player, "housetrapped", 1));
-      at(ATZA_CHORES_LINE, () => player.getPacketSender().sendSound(ATZA_CRYING_SOUND, 1, 0));
       if (stage === STAGE_SAMPLE_GIVEN && sub(player, "housetrapped") === 1 && ASSEMBLE_LINES.has(text)) {
         event.after = () => buildAnimation(player);
         event.pauseTicks = ASSEMBLE_LINE_TICKS;

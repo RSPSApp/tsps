@@ -85,8 +85,10 @@ run it with real packets, map and plugins.
   the animation (603-606). With a full inventory the leaf goes to the ground (Wiki).
 - **The poultice** (tail on a leaf): `human_grind` (10097) and `grind` (2608, delay 25) with the item
   box (712).
-- **Atza:** `tol_homonculus_crying` (3424) with her "Oh... Fox usually helps me with my chores"
-  (992). The pile (52976 at 1697,3063) builds (`human_poh_build` 3676 and `poh_build_wood` 938, both
+- **Atza:** her talk has no sound. `tol_homonculus_crying` (3424), which the capture has on her "Oh... Fox usually helps
+  me with my chores" (992), is a stamina potion running out: all three public recordings send it with "Your stamina
+  enhancement has expired." (08124a72 t745, 8c29c761 t730, 2355d097 t945) and nothing on her line (t1311, t1346, t1887).
+  The pile (52976 at 1697,3063) builds (`human_poh_build` 3676 and `poh_build_wood` 938, both
   delay 10) on the click and after each of the player's two lines; the chatbox closes and Atza
   answers two ticks after each build (1012-1028).
 - **The bed repair** (jerboa tail on 50878): `afl_bedrepair` and `afl` 11, then the message box,
@@ -111,7 +113,7 @@ run it with real packets, map and plugins.
   were missing; four lines lacked live's comma.
 - **fixed** Every chathead used one expression; the capture's expressions are in
   `plugins/quests/data/chathead-animations.json`.
-- **fixed** Kiko's Pet animation, the pick, grind, build, stitching and crying sounds, the pile's
+- **fixed** Kiko's Pet animation, the pick, grind, build and stitching sounds, the pile's
   two-tick builds, the stage-7 bed check box and the journal text.
 - **fixed** A full inventory refused a leaf with an invented message; the Wiki drops it.
 - **fixed** Post-quest Apatura played her 50-rumours note branch for everyone.
@@ -125,6 +127,7 @@ run it with real packets, map and plugins.
 - **fixed** Fox's sample, the trimmed fur and Fox's report were handed out again to a player who had them in the bank, in a
   grave, at Death's Office or on the ground. Ours, no public recording.
 - **fixed** The completion scroll drew the fur at zoom 1 with the unlock on one line, and played jingle 238.
+- **fixed** Atza's line about her chores played `tol_homonculus_crying` (3424), the sound of a stamina potion running out.
 - **open** Between the bed's repair and the end of the quest, Atza may have nothing to say: neither of the Wiki's two
   conditions holds once the fur is used up.
 - **open** Without catspeak, Kiko's "Do you mind? I'm trying to sleep here." (the bed before the mouse) and

@@ -80,7 +80,6 @@ const FIGHT = Object.freeze({
   bounds: [[3509, 3519, 3239, 3246, 0]],
   at: [3514, 3239, 0],
   exit: [3514, 3237, 0], // Ours: outside the store door, where an escape or a logout comes back
-  leave: [3512, 3241, 0], // t2599, after Gadderanks passes away
   gadderanks: [3513, 3241], gadderanksFace: [3514, 3240], // south-east
   juvinate1: [3513, 3240], juvinate1Face: [3514, 3239], // south-east
   juvinate2: [3515, 3242], juvinate2Face: [3515, 3241], // south
@@ -599,8 +598,9 @@ module.exports = function attachTithe(context) {
       if (fight) fight.finished = true;
       state.advance(player, STAGE.GADDERANKS_DEAD);
       state.set(player, VARBIT.BLOOD_TITHE, 2);
+      const at = Scenes.toSource(player); // out where they stood (f46dc501 t5688)
       endScene(player, "store-fight");
-      player.moveTo(tile(...FIGHT.leave));
+      player.moveTo(at);
       Held.moved(hold);
       Held.step(hold, 1, () => { // t2600
         Held.fade(hold, false);

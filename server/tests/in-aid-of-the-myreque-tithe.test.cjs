@@ -338,7 +338,7 @@ test("the wounded talk starts from the player's line; passing away: 280, 1981=2,
   tick(4);
   assert.equal(stageOf(player), STAGE.GADDERANKS_DEAD, "280 (t2599)");
   assert.equal(varbits.get(VARBIT.BLOOD_TITHE), 2);
-  assert.deepEqual(at(player), [3512, 3241], "out of the copy");
+  assert.deepEqual(at(player), [3514, 3239], "out of the copy, where they stood in it");
   assert.equal(player.getInventory().getAmount(GADDERHAMMER), 0);
   tick(1);
   assert.equal(text(player), "Gadderanks passes away.", "the box again (t2600)");

@@ -195,6 +195,7 @@ module.exports = function registerWitchsHouseQuest(api) {
   const NORA_SIGHT = 3;
   /** Catch (ticks 409-415, 513-519, 952-958, 1010-1016): shout, cast two ticks later, teleport four after that. */
   const CAUGHT_CAST_TICKS = 2;
+  const CAUGHT_HOLD_TICKS = 5;
   const CAUGHT_TELEPORT_TICKS = 6;
   const NORA_CAST_GRAPHIC = 108; // curse_casting, height 92
   const NORA_CAST_GRAPHIC_HEIGHT = 92;
@@ -583,7 +584,7 @@ module.exports = function registerWitchsHouseQuest(api) {
 
   function searchFountain(event) {
     const { player } = event;
-    if (caughtPlayers.has(player)) return;
+    if (caught.has(player)) return;
     if (keeps(player, SHED_KEY_ITEM_ID)) {
       objectBox(player, SHED_KEY_ITEM_ID, HAVE_SHED_KEY);
       return;
@@ -1014,7 +1015,8 @@ module.exports = function registerWitchsHouseQuest(api) {
   // --- Nora and the garden
 
   const noraPatrol = { direction: 1, wait: 0 };
-  const caughtPlayers = new WeakSet();
+  /** Player -> { hold }: caught, and the movement lock the catch itself has put on them, if any yet. */
+  const caught = new WeakMap();
 
   /**
    * Her own patrol, every tick: the area may never see her enter (she spawns inside it), so the
@@ -1090,17 +1092,7 @@ module.exports = function registerWitchsHouseQuest(api) {
     return !tilesBetween(to.getX(), to.getY(), from.getX(), from.getY()).some(([x, y]) => tallHedge(x, y, z));
   }
 
-  /** Out next to the Boy with the ball and the shed key taken; the stage stays (tick 958). */
-  function sendToBoy(player) {
-    if (!caughtPlayers.has(player)) return; // already finished by a logout mid-catch
-    caughtPlayers.delete(player);
-    player.getMovementQueue().setBlockMovement(false);
-    if (player.isRegistered?.() === false) return;
-    finishCatch(player);
-  }
-
-  function finishCatch(player) {
-    player.moveTo(new Location(CAUGHT_TILE.x, CAUGHT_TILE.y, CAUGHT_TILE.z));
+  function takeBallAndKey(player) {
     for (const itemId of [BALL_ITEM_ID, SHED_KEY_ITEM_ID]) {
       player.getInventory().deleteNumber(itemId, player.getInventory().getAmount(itemId));
     }
@@ -1124,16 +1116,52 @@ module.exports = function registerWitchsHouseQuest(api) {
     Sounds.playAreaSound({ soundId: NORA_HIT_SOUND, x: target.getX(), y: target.getY(), level: target.getZ(), delay: NORA_CURSE_END, radius: NORA_SOUND_RADIUS, source: npc });
   }
 
-  /** She stops for the whole catch and walks on the tick after the teleport. */
+  /**
+   * She stops for the whole catch and walks on the tick after the teleport. The player's own walk goes on past the
+   * curse (cc7613ae t18586-18590, 4dfe341f t668-671); it is held after the last step recorded.
+   */
   function catchPlayer(npc, player) {
-    caughtPlayers.add(player);
+    caught.set(player, { hold: null });
     noraPatrol.wait = CAUGHT_TELEPORT_TICKS;
     npc.getMovementQueue().reset();
-    player.getMovementQueue().setBlockMovement(true).reset();
     npc.setPositionToFace(player.getLocation());
     npc.forceChat("Stop! Thief!");
-    later(npc, CAUGHT_CAST_TICKS, () => castCurse(npc, player));
-    later(npc, CAUGHT_TELEPORT_TICKS, () => sendToBoy(player));
+    goOnWithCatch(npc, player, onTheWay(player), 1);
+  }
+
+  /** A tick of the catch at a time. A death, a teleport or a forced move takes the player out of her hands. */
+  function goOnWithCatch(npc, player, here, tick) {
+    const held = caught.get(player);
+    later({}, 1, () => {
+      if (caught.get(player) !== held) return;
+      if (leaving(player) || !here()) return endCatch(player);
+      if (tick === CAUGHT_CAST_TICKS) castCurse(npc, player);
+      if (tick === CAUGHT_HOLD_TICKS) {
+        const queue = player.getMovementQueue();
+        queue.setBlockMovement(true).reset();
+        held.hold = queue.getBlockMovementGeneration();
+      }
+      if (tick === CAUGHT_TELEPORT_TICKS) return putOut(player);
+      return goOnWithCatch(npc, player, here, tick + 1);
+    });
+  }
+
+  /**
+   * One rule for every end of a catch, ours but for her own teleport: whoever she has caught loses the ball and the shed
+   * key, by a death, a teleport, a forced move or a logout too, so no way out carries the ball past her. A lock that a
+   * death or a teleport has put on the player since is theirs to lift.
+   */
+  function endCatch(player) {
+    const held = caught.get(player), queue = player.getMovementQueue();
+    caught.delete(player);
+    takeBallAndKey(player);
+    if (held.hold === queue.getBlockMovementGeneration() && !taken(player)) queue.setBlockMovement(false);
+  }
+
+  /** Out next to the Boy; the stage stays (b02447e6 t6034). */
+  function putOut(player) {
+    endCatch(player);
+    player.moveTo(new Location(CAUGHT_TILE.x, CAUGHT_TILE.y, CAUGHT_TILE.z));
   }
 
   class WitchsGarden extends Area {
@@ -1146,32 +1174,22 @@ module.exports = function registerWitchsHouseQuest(api) {
       return "WitchsGarden";
     }
 
-
+    /** A player whom a death, a teleport or a forced move already has is not caught. */
     process(mobile) {
       if (!mobile.isNpc?.() || mobile.getId() !== NORA_NPC_ID) return;
       const npc = mobile.getAsNpc();
       walkNora(npc);
       for (const player of this.getPlayers()) {
-        if (caughtPlayers.has(player) || !noraHunts(player) || !noraSees(npc, player)) continue;
+        if (caught.has(player) || leaving(player) || !noraHunts(player) || !noraSees(npc, player)) continue;
         catchPlayer(npc, player);
         break;
       }
     }
   }
 
-  /**
-   * A logout or a server stop mid-catch still ends the catch before the save: the ball and the shed key are taken and
-   * the player is saved next to the Boy, as the teleport would have left them.
-   */
-  function endCatch(player) {
-    if (!caughtPlayers.delete(player)) return;
-    player.getMovementQueue().setBlockMovement(false);
-    finishCatch(player);
-  }
-
-  /** What a logout or a server stop settles before the save. */
+  /** What a logout or a server stop settles before the save: a catch ends by the Boy, unless something else has the player. */
   function settle(player) {
-    endCatch(player);
+    if (caught.has(player)) (leaving(player) ? endCatch : putOut)(player);
     beatExperiment(player);
   }
 

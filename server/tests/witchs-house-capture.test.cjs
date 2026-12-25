@@ -594,3 +594,176 @@ test("with no experiment there, one comes out in the Wiki's words", async (t) =>
   go(f, 3);
   assert.ok(says(f, "glares at you").length >= 1, "the next try gets the glare");
 });
+
+// --- Nora
+
+const witches = () => [...core.World.getNpcs()].filter((npc) => npc?.getId() === NORA);
+const removeWitches = () => { for (const npc of witches()) core.World.getNpcs().remove(npc); };
+const PLAYER_SYNC = 20, NPC_INFO = 21; // the server's packet ids (ServerPackets.ts)
+const shouts = (f) => f.frames.filter(([, frame]) => frame[0] === NPC_INFO && frame.includes("Stop! Thief!")).map(([tick]) => tick);
+
+/** The world's own witch, held on `x`: whether the player there gets her shout. */
+function looks(f, x, at) {
+  removeWitches();
+  const witch = h.spawn(f, NORA, [x, 3463, 0]);
+  witch.getMovementQueue().setBlockMovement(true);
+  teleTo(f, at);
+  go(f, 2); // one for the garden to have the player, one for her to look
+  return shouts(f).length > 0;
+}
+
+test("she sees whom the recordings show her seeing, and nobody else", (t) => {
+  // [player's tile, Nora's first and last x while they stood there within three tiles]: never a shout.
+  const unseen = [[[2901, 3463], 2904, 2904], [[2924, 3460], 2921, 2927], [[2933, 3463], 2930, 2930], [[2912, 3466], 2909, 2909], [[2913, 3466], 2910, 2916],
+    [[2920, 3466], 2917, 2923], [[2916, 3460], 2913, 2919], [[2902, 3460], 2904, 2905], [[2902, 3466], 2904, 2905], [[2915, 3460], 2915, 2918], [[2917, 3460], 2914, 2914],
+    [[2928, 3466], 2925, 2930], [[2926, 3466], 2923, 2929], [[2907, 3460], 2904, 2910], [[2927, 3466], 2924, 2930], [[2917, 3460], 2916, 2920], [[2921, 3466], 2922, 2922], [[2923, 3460], 2921, 2921]];
+  // b02 t6028, 4df t668 and t1066, cc7 t18586: her tile and theirs as that tick began.
+  const caught = [[[2914, 3460], 2912], [[2923, 3466], 2921], [[2914, 3460], 2914], [[2921, 3460], 2920]];
+  const wrong = [];
+  // One player for them all: nobody is caught until the last ones, who are players of their own.
+  const f = actor(t, { at: BY_BOY, stage: 5 });
+  for (const [at, from, to] of unseen) for (let x = from; x <= to; x++) if (looks(f, x, at)) wrong.push([at, x]);
+  for (const [at, x] of caught) {
+    const seen = actor(t, { at: BY_BOY, stage: 5 });
+    if (!looks(seen, x, at)) wrong.push(["missed", at, x]);
+    teleTo(seen, [3222, 3218]);
+    go(seen, 2);
+  }
+  assert.deepEqual(wrong, []);
+});
+
+/** The world's own witch, from the west end eastwards, and a player in her way. */
+async function caughtBy(t, options = {}) {
+  removeWitches();
+  const f = actor(t, { at: BY_BOY, stage: 6, items: [BALL, SHED_KEY, DOOR_KEY, ...(options.items ?? [])] });
+  f.witch = h.spawn(f, NORA, [2909, 3463, 0]);
+  go(f, 1);
+  teleTo(f, options.at ?? [2914, 3460]);
+  if (options.seen === false) return f;
+  until(f, () => shouts(f).length, "the shout", 25);
+  f.shout = f.tick;
+  return f;
+}
+
+test("a catch: the walk goes on, the curse on 2, out by the Boy on 6 without the ball and the shed key (cc7 t18586-18592)", async (t) => {
+  const f = await caughtBy(t);
+  await send(f, { type: "move", worldX: 2905, worldY: 3460, modifierFlags: 0, run: false });
+  const x = [];
+  const stood = tile(f.witch);
+  let cast;
+  for (let i = 1; i <= 5; i++) {
+    const at = tile(f.player);
+    go(f);
+    x.push(tile(f.player)[0]);
+    if (i === 2) cast = at;
+  }
+  assert.ok(x[3] < x[0], `still walking after the shout: ${x}`);
+  assert.equal(x[4], x[3], "held from the tick after the last step recorded");
+  assert.deepEqual([count(f, BALL), count(f, SHED_KEY)], [1, 1]);
+  assert.deepEqual(tile(f.witch), stood, "she stands still");
+
+  // The curse as the client gets it: her words and hands, what flies, what hits, and both sounds.
+  const sent = f.frames.filter(([tick]) => tick === f.shout + 2).map(([, frame]) => frame);
+  const has = (id, bytes) => sent.some((frame) => frame[0] === id && frame.includes(Buffer.from(bytes)));
+  assert.ok(has(NPC_INFO, "Klarata... Sepptento... Valkan!"), "her words");
+  assert.ok(has(NPC_INFO, [1, 128, 108, 0, 0, 0, 0, 92]), "graphic 108 at height 92 on her");
+  assert.ok(has(PLAYER_SYNC, [129, 0, 0, 110, 0, 100, 0, 124]), "graphic 110 with delay 100 at height 124 on the player");
+  const [witchX, witchY] = stood, one = (frame) => sent.filter((other) => other.equals(frame)).length;
+  const at = (px, py) => ({ x: px, y: py, level: 0 });
+  assert.equal(one(encodeProjectiles([{ projectileId: 109, source: at(witchX, witchY), target: at(...cast), sourceHeight: 124, endHeight: 124, slope: 16, startPos: 128,
+    startCycleOffset: 61, endCycleOffset: 100, targetActor: { kind: "player", index: f.player.getIndex() }, sourceActor: { kind: "npc", index: f.witch.getIndex() } }])), 1, "projectile 109");
+  assert.equal(one(encodeSound(127, { ...at(witchX, witchY), loops: 1, delay: 0, radius: 10 })), 1, "sound 127 from her");
+  assert.equal(one(encodeSound(126, { ...at(...cast), loops: 1, delay: 100, radius: 10 })), 1, "sound 126 on the player");
+
+  go(f);
+  assert.deepEqual([tile(f.player), count(f, BALL), count(f, SHED_KEY), count(f, DOOR_KEY), stage(f)], [[2929, 3456], 0, 0, 1, 6]);
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+  assert.deepEqual(shouts(f), [f.shout]);
+  go(f, 2);
+  assert.notDeepEqual(tile(f.witch), stood, "and walks on");
+});
+
+/** Every other way out of a catch, by the thing itself: how it starts, and where it leaves the player. */
+const spell = async (f) => {
+  const { widgetId } = core.CacheDefinitions.getSpellByName("Varrock Teleport");
+  await send(f, { type: "widget_action", widgetId, groupId: widgetId >>> 16, childId: widgetId & 65535, slot: -1, buttonNum: 1 });
+};
+const EXITS = {
+  "a teleport spell": { items: ["LAW_RUNE", "FIRE_RUNE", "AIR_RUNE", "AIR_RUNE", "AIR_RUNE"], start: spell, held: (p) => p.isTeleportingReturn(), away: true },
+  "a teleport tablet": { items: ["VARROCK_TELEPORT"], held: (p) => p.isTeleportingReturn(), away: true,
+    start: (f) => send(f, { type: "inventory_action", itemId: TABLET, slot: f.player.getInventory().getSlotForItemId(TABLET), widgetId: 149 << 16, option: "Break" }) },
+  "a death": { start: LEFT.dead, held: (p) => p.isDyingReturn(), away: true },
+  "a forced move": { start: LEFT["in a forced move"], held: (p) => p.getForceMovement() != null, away: false },
+};
+for (const [how, exit] of Object.entries(EXITS)) {
+  const items = (exit.items ?? []).map((name) => () => core.ItemIdentifiers[name]);
+  const start = (t, options) => caughtBy(t, { ...options, items: items.map((id) => id()) });
+
+  test(`${how} on any tick of a catch: the ball and the shed key are lost, and she lets go`, async (t) => {
+    for (let tick = 0; tick <= 5; tick++) {
+      const f = await start(t), queue = f.player.getMovementQueue();
+      go(f, tick);
+      const from = tile(f.player);
+      await exit.start(f);
+      if (exit.away) until(f, () => exit.held(f.player) || tile(f.player)[0] === 2929, `${how} begun`, 3);
+      // Begun too late: she has put them out first.
+      if (tile(f.player)[0] === 2929) { assert.ok(tick >= 4); assert.deepEqual([count(f, BALL), count(f, SHED_KEY)], [0, 0]); continue; }
+      go(f, 1);
+      assert.deepEqual([count(f, BALL), count(f, SHED_KEY), count(f, DOOR_KEY)], [0, 0, 1], `${how} on ${tick}`);
+      for (let i = 0; i < 15 && exit.held(f.player); i++) {
+        if (exit.away) assert.equal(queue.isMovementBlocked(), true, `${how} on ${tick}: its own hold stands`);
+        go(f);
+      }
+      assert.deepEqual(shouts(f).filter((at) => at > f.shout && exit.away), [], `${how} on ${tick}: no second catch`);
+      assert.equal(queue.isMovementBlocked(), false, `${how} on ${tick}: free again`);
+      if (exit.away) {
+        const landed = tile(f.player);
+        assert.ok(landed[0] > 2940 || landed[1] < 3440, `${how} on ${tick}: at ${landed}`);
+        go(f, 8);
+        assert.deepEqual([tile(f.player), stage(f)], [landed, 6], "and not fetched back");
+      } else assert.deepEqual(tile(f.player), [from[0], from[1] - 1], `${how} on ${tick}: where it was going`);
+    }
+  });
+
+  test(`${how} begun before she sees the player: no catch, and nothing lost`, async (t) => {
+    const f = await start(t, { seen: false });
+    removeWitches();
+    go(f, 2);
+    await exit.start(f);
+    until(f, () => exit.held(f.player), `${how} begun`, 3);
+    const witch = h.spawn(f, NORA, [2914, 3463, 0]); // where cc7 t18586 has her see such a player
+    witch.getMovementQueue().setBlockMovement(true);
+    for (let i = 0; i < 15 && exit.held(f.player); i++) {
+      assert.deepEqual([count(f, BALL), shouts(f)], [1, []]);
+      go(f);
+    }
+    assert.deepEqual([shouts(f), count(f, BALL), count(f, SHED_KEY)], [[], 1, 1]);
+  });
+}
+
+test("a logout in a catch: by the Boy without the ball, or left to the death or the teleport that has the player", async (t) => {
+  const leave = (f) => h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
+  for (let tick = 0; tick <= 5; tick++) {
+    const f = await caughtBy(t);
+    go(f, tick);
+    leave(f);
+    assert.deepEqual([tile(f.player), count(f, BALL), count(f, SHED_KEY)], [[2929, 3456], 0, 0], `on ${tick}`);
+    // A forced move ends with the logout, so that player is put out by the Boy too, and stays there.
+    const g = await caughtBy(t);
+    go(g, tick);
+    LEFT["in a forced move"](g);
+    leave(g);
+    go(g, 8);
+    assert.deepEqual([tile(g.player), count(g, BALL), count(g, SHED_KEY)], [[2929, 3456], 0, 0], `in a forced move on ${tick}`);
+    for (const how of ["dead", "in a teleport"]) {
+      const g = await caughtBy(t);
+      go(g, tick);
+      const at = tile(g.player);
+      LEFT[how](g);
+      leave(g);
+      assert.deepEqual([tile(g.player), count(g, BALL), count(g, SHED_KEY)], [at, 0, 0], `${how} on ${tick}`);
+      go(g, 8);
+      assert.notDeepEqual(tile(g.player), [2929, 3456]);
+    }
+  }
+});

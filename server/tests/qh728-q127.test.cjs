@@ -200,7 +200,7 @@ function setup({ combatLevel = 35 } = {}) {
   }, { get(target, key) { return key in target ? target[key] : () => sender; } });
 
   const attributes = new Map();
-  const movement = { blocked: false, setBlockMovement(value) { this.blocked = value; return this; }, reset() { return this; } };
+  const movement = { blocked: false, setBlockMovement(value) { this.blocked = value; return this; }, getBlockMovementGeneration: () => 0, reset() { return this; } };
   const player = {
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
@@ -854,7 +854,7 @@ test('a catch takes the ball and shed key, keeps the stage, and lands by the boy
   const area = garden(h);
   area.process(witch);
   assert.deepEqual(witch.said, ['Stop! Thief!']);
-  assert.equal(h.movement.blocked, true);
+  assert.equal(h.movement.blocked, false, 'their walk goes on for now');
   h.tick(2);
   assert.deepEqual(witch.said, ['Stop! Thief!', 'Klarata... Sepptento... Valkan!']);
   assert.ok(h.sounds.some((sound) => sound.soundId === 127));
@@ -864,6 +864,7 @@ test('a catch takes the ball and shed key, keeps the stage, and lands by the boy
   assert.equal(witch.x, 2924);
   h.tick(3);
   assert.deepEqual([h.getLocation().getX(), h.getLocation().getY()], [2921, 3460], 'not yet moved');
+  assert.equal(h.movement.blocked, true);
   h.tick();
   assert.deepEqual([h.getLocation().getX(), h.getLocation().getY()], [2929, 3456]);
   assert.equal(h.movement.blocked, false);

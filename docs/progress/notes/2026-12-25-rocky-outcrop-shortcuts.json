@@ -1,0 +1,4 @@
+{
+  "item": "World, NPCs & transport/Agility shortcuts",
+  "note": "2026-12-25, branch coverage/wiki-18-king-worm-molch-island-scene-20261225: the rocky outcrops at Anglers' Retreat (60126, 52 Agility) and Laguna Aurorae (60127/60128, 61 Agility) now cross as stepping-stone shortcuts. Their ends, water gaps and stepping stones come from the cache map and object placements (Wiki: Rocky outcrop (Anglers' Retreat), oldid=15161061, and Rocky outcrop (Laguna Aurorae), oldid=15161062, give only the levels and map pins); the movement is the stepping-stone hops macro, unverified because no recording exists. Verified by server/tests/dead-agility-shortcuts.test.cjs. Existing task statuses unchanged."
+}

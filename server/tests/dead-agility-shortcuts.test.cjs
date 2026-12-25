@@ -231,3 +231,27 @@ test("the Water Obelisk Island's swim is one way", async (t) => {
   assert.deepEqual(xyz(f.player), shore);
   assert.ok(f.messages.includes("I can't do that from here."));
 });
+
+/** Rocky outcrops at Anglers' Retreat and Laguna Aurorae: [what, object, clicked tile, level, from, to]. */
+const ROCKY_OUTCROPS = [
+  ["Anglers' Retreat to its chest islet", 60126, [2475, 2730], 52, [2475, 2726, 0], [2475, 2732, 0]],
+  ["Anglers' Retreat chest islet back", 60126, [2475, 2730], 52, [2475, 2732, 0], [2475, 2726, 0]],
+  ["Laguna Aurorae across the channel", 60127, [1151, 2804], 61, [1148, 2804, 0], [1157, 2804, 0]],
+  ["Laguna Aurorae channel back", 60127, [1154, 2804], 61, [1157, 2804, 0], [1148, 2804, 0]],
+  ["Laguna Aurorae to its chest island", 60128, [1142, 2803], 61, [1142, 2805, 0], [1142, 2801, 0]],
+  ["Laguna Aurorae chest island back", 60128, [1142, 2803], 61, [1142, 2801, 0], [1142, 2805, 0]],
+];
+for (const [what, id, at, level, from, to] of ROCKY_OUTCROPS) {
+  test(`Rocky outcrop: ${what} needs ${level} Agility and lands on the far bank`, async (t) => {
+    const f = actor(t, from);
+    agility(f, level - 1);
+    await click(f, id, at);
+    assert.deepEqual(xyz(f.player), from, "below the level stays put");
+    assert.equal(f.messages.filter((line) => line.includes(`Agility level of at least ${level}`)).length, 1, "one refusal");
+    agility(f, level);
+    await click(f, id, at);
+    assert.deepEqual(xyz(f.player), to);
+    assert.equal(canStand(to), true, "the landing can be stood on");
+    assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+  });
+}

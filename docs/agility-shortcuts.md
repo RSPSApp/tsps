@@ -139,7 +139,11 @@ The successful Zanaris squeeze's "You try to squeeze past." is spam too (5 of 5 
   and centre logs, which Regicide plays (rsprox.net 359, 1441, 2969). No recording of it going north
   was found, and Regicide's refusal is TSPS's wording.
 - **Rocky outcrops (Anglers' Retreat and Laguna Aurorae, 60126-60128):** the Wiki gives the levels (52 and
-  61), but nothing says where a crossing starts and ends. Not added.
+  61) and the object pages' map pins, but no crossing animation or timing. They are now added as
+  map-derived stepping-stone crossings (`hops`) between the land strips the cache map shows:
+  Anglers' Retreat 2475,2726 to 2475,2732 over the stones at 2475,2728 and 2475,2730; Laguna
+  Aurorae's channel 1148,2804 to 1157,2804 over 1151,2804 and 1154,2804; and its chest island
+  1142,2801 to 1142,2805 over 1142,2803. The ends, animation and timing are unverified (no capture).
 - **Wall (Darkmeyer):** recorded climbing up (39173, `human_reachforladder`, then a teleport to
   3595,3312 a tick later), but that half is on plane 1 and the other (39172) on plane 0; where the
   player stands needs another look. Not added.

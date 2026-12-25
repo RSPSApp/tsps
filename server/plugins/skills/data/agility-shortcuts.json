@@ -4910,6 +4910,30 @@
       "params": {"northY": 3331, "north": [3440,3331,0], "south": [3441,3329,0], "fall": [3439,3330,0], "fallOut": {"north": [[3438,3331,0],[3438,3332,0]], "south": [[3438,3328,0],[3438,3327,0]]}},
       "unverified": "the fall's damage range is the Wiki's 1-7 (captured hits 2-5)",
       "note": "rsprox captures 1638, local 1001447, 1001455, 1001895, 1001899 (rev 226-242); OSRS Wiki Bridge (Nature Grotto) for level, XP and the success chart"
+    },
+    {
+      "name": "Rocky outcrop (Anglers' Retreat)",
+      "object": 60126,
+      "level": 52,
+      "unverified": "the movement and both ends (no capture; ends, water and stepping stones from the cache map; the Wiki gives only the level and map pins)",
+      "between": {"ends": [[2475,2726,0],[2475,2732,0]], "via": [[2475,2728,0],[2475,2730,0]], "cross": [{"use": "hops", "args": ["...via", "to"]}]},
+      "note": "OSRS Wiki Rocky outcrop (Anglers' Retreat), oldid=15161061: level 52, map pins 2475,2728 and 2475,2730; cache placements of 60126 agree, and the land strips are 2475,2726 and 2475,2732"
+    },
+    {
+      "name": "Rocky outcrop (Laguna Aurorae, channel)",
+      "object": 60127,
+      "level": 61,
+      "unverified": "the movement and both ends (no capture; ends, water and stepping stones from the cache map; the Wiki gives only the level and map pins)",
+      "between": {"ends": [[1148,2804,0],[1157,2804,0]], "via": [[1151,2804,0],[1154,2804,0]], "cross": [{"use": "hops", "args": ["...via", "to"]}]},
+      "note": "OSRS Wiki Rocky outcrop (Laguna Aurorae), oldid=15161062: level 61, map pins 1151,2804 and 1154,2804; cache placements of 60127 agree, and the land strips are 1148,2804 and 1157,2804"
+    },
+    {
+      "name": "Rocky outcrop (Laguna Aurorae, chest island)",
+      "object": 60128,
+      "level": 61,
+      "unverified": "the movement and both ends (no capture; ends, water and stepping stone from the cache map; the Wiki gives only the level and map pin)",
+      "between": {"ends": [[1142,2801,0],[1142,2805,0]], "via": [[1142,2803,0]], "cross": [{"use": "hops", "args": ["...via", "to"]}]},
+      "note": "OSRS Wiki Rocky outcrop (Laguna Aurorae), oldid=15161062: level 61, map pin 1142,2803; cache placement of 60128 agrees, and the land strips are 1142,2801 and 1142,2805"
     }
   ]
 }

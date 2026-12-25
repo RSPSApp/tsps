@@ -25,6 +25,33 @@ const drop = (f, name) => h.dispatch(f, { type: "inventory_action", slot: f.play
 
 const WORK = ["?Ask general questions.", "Have you any more work for me, to help reclaim the circle?"];
 
+test("the quest starts with a boosted Herblore level of 31, and not below it", async (t) => {
+  const low = await open(t, { stage: 0, npc: "SANFEW", herblore: 30 });
+  await play(low, WORK);
+  assert.equal(h.stage(low), 0);
+
+  const boosted = player(t, { stage: 0, at: PLACES.SANFEW[0], herblore: 30 });
+  boosted.player.getSkillManager().setCurrentLevel(h.core.Skill.HERBLORE, 31, false);
+  await h.talk(boosted, h.spawn(boosted, h.core.NpcIdentifiers.SANFEW, PLACES.SANFEW[1]));
+  const lines = await play(boosted, [...WORK, "Yes."]);
+  assert.ok(lines.includes("Sanfew: Thank you, adventurer!"), JSON.stringify(lines));
+  assert.equal(h.stage(boosted), 10);
+});
+
+// ---- The thistle and the potion
+
+test("the potion gives 77 Herblore experience (t2661; the Wiki's 77.5), and a boosted level will do", async (t) => {
+  for (const [level, boost, made] of [[31, 31, true], [30, 31, true], [31, 30, false]]) {
+    const f = player(t, { stage: 80, at: BY_FIRE, herblore: level, items: ["GROUND_THISTLE", "RANARR_POTION_UNF_"] });
+    f.player.getSkillManager().setCurrentLevel(h.core.Skill.HERBLORE, boost, false);
+    const xp = herblore(f);
+    await useOnItem(f, "GROUND_THISTLE", "RANARR_POTION_UNF_");
+    assert.deepEqual(pack(f), made ? ["TROLL_POTION"] : ["GROUND_THISTLE", "RANARR_POTION_UNF_"], `${level}, now ${boost}`);
+    assert.equal(herblore(f) - xp, made ? 77 : 0, `${level}, now ${boost}`);
+    assert.ok(said(f).includes(made ? "You add the ground Troll Thistle to the potion." : "You need a Herblore level of 31 to mix this potion."));
+  }
+});
+
 // ---- Dropped
 
 test("a dropped parrot flies away and a dropped thistle withers; the ground thistle and the potion lie there", async (t) => {

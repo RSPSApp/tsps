@@ -93,6 +93,7 @@ module.exports = function registerEadgarsRuseQuest(api) {
   const TROLL_STRONGHOLD_COMPLETE = 50;
   const HERBLORE_LEVEL = 31;
   const REWARD_XP = 11000;
+  const TRUTH_POTION_XP = 77.5; // Wiki: Troll potion; 77 in the recordings
   const COMPLETION_JINGLE = 152;
 
   const GOUTWEED = ItemIdentifiers.GOUTWEED;
@@ -623,25 +624,10 @@ module.exports = function registerEadgarsRuseQuest(api) {
   // Dialogue events
   // ---------------------------------------------------------------------------
 
-  function meetsSkillRequirements(player) {
-    return player.getSkillManager().getMaxLevel(Skill.HERBLORE) >= HERBLORE_LEVEL;
-  }
-
-  function notifySkillRequirements(player) {
-    if (!meetsSkillRequirements(player)) {
-      player.sendMessage(
-        `You need a Herblore level of at least ${HERBLORE_LEVEL} to start this quest.`
-      );
-    }
-  }
-
+  /** "If the player has the requirements ..." leads to the offer; a boosted Herblore level will do (Wiki). */
   function handleStartHook({ player, npcId, hook }) {
     if (npcId !== SANFEW_NPC_ID || hook !== START_HOOK) return;
-    if (quest.getStage(player) < STAGE_STARTED) {
-      if (!meetsSkillRequirements(player)) {
-        notifySkillRequirements(player);
-        return;
-      }
+    if (quest.getStage(player) < STAGE_STARTED && hasBaseRequirements(player) && hasHerblore(player)) {
       quest.setStage(player, STAGE_STARTED);
     }
   }
@@ -909,20 +895,31 @@ module.exports = function registerEadgarsRuseQuest(api) {
     }
     if (pair(GROUND_THISTLE, RANARR_POTION_UNF)) {
       event.handled = true;
-      const stage = quest.getStage(player);
-      if (stage < STAGE_NEEDS_POTION) {
-        player.sendMessage("Hmmm...perhaps I shouldn't try and mix these together. It might have unpredictable results...");
-      } else if (stage > STAGE_NEEDS_POTION) {
-        player.sendMessage("You don't need to make any more.");
-      } else {
-        player.getInventory().deleteNumber(GROUND_THISTLE, 1);
-        player.getInventory().deleteNumber(RANARR_POTION_UNF, 1);
-        player.getInventory().adds(TROLL_POTION, 1);
-        player.performAnimation(new api.core.Animation(MIX_ANIMATION));
-        player.getPacketSender().sendSound(HERB_SOUND, 1, 0);
-        player.sendMessage("You add the ground Troll Thistle to the potion.");
-      }
+      mixTruthPotion(player);
     }
+  }
+
+  function mixTruthPotion(player) {
+    const stage = quest.getStage(player);
+    if (stage < STAGE_NEEDS_POTION) {
+      player.sendMessage("Hmmm...perhaps I shouldn't try and mix these together. It might have unpredictable results...");
+      return;
+    }
+    if (stage > STAGE_NEEDS_POTION) {
+      player.sendMessage("You don't need to make any more.");
+      return;
+    }
+    if (!hasHerblore(player)) {
+      player.sendMessage(`You need a Herblore level of ${HERBLORE_LEVEL} to mix this potion.`); // our words
+      return;
+    }
+    player.getInventory().deleteNumber(GROUND_THISTLE, 1);
+    player.getInventory().deleteNumber(RANARR_POTION_UNF, 1);
+    player.getInventory().adds(TROLL_POTION, 1);
+    player.getSkillManager().addExperiences(Skill.HERBLORE, TRUTH_POTION_XP);
+    player.performAnimation(new api.core.Animation(MIX_ANIMATION));
+    player.getPacketSender().sendSound(HERB_SOUND, 1, 0);
+    player.sendMessage("You add the ground Troll Thistle to the potion.");
   }
 
   function handleItemOnNpc(event) {

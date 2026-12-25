@@ -351,7 +351,7 @@ test("Eadgar's Ruse runs stage 0 to the cache completion value through the regis
   assert.equal(stage(), 110, 'Sanfew hand-in reaches the cache completion threshold');
   assert.equal(h.quest.isComplete(p), true);
   assert.equal(p.items.get(I.GOUTWEED), 0);
-  assert.deepEqual(p.xp, [[core.Skill.HERBLORE.getIndex(), 11000]]);
+  assert.deepEqual(p.xp, [[core.Skill.HERBLORE.getIndex(), 77.5], [core.Skill.HERBLORE.getIndex(), 11000]], 'the truth potion, then the reward');
   assert.equal(p.configs.get(335), 110, 'completion is mirrored to varp 335');
   assert.equal(p.attrs.get('quest.points'), 1);
 

@@ -167,6 +167,17 @@ test("the last kebab gone at Lelia's menu: no advert", async (t) => {
   assert.equal(f.player.getLocation().getY(), 9484);
 });
 
+test("Lelia, with the minotaur alive: the whole talk once, then the short one", async (t) => {
+  const heard = async (f) => { const from = f.said.length; await h.converse(f, () => h.talk(f, partners.get(13806)), ["I need to prepare first."]); return f.said.slice(from).map(({ text }) => text); };
+  const f = await begin({ ...TALKS["Lelia, out of the arena"], start: async () => {} });
+  t.after(() => f.leave());
+  const first = await heard(f), again = await heard(f);
+  assert.equal(first[0], "That minotaur tried to kill me!");
+  assert.deepEqual(again, ["Ready to go back in? If you don't deal with that minotaur, no one will want to buy those kebabs of yours.",
+    "I think so.|I need to prepare first.", "I need to prepare first.", "Well make it quick."]);
+  assert.equal(progress(f).back, true);
+});
+
 for (const slots of [[0, 3], [3, 0]]) test(`the test kebab clicked is the one eaten: slot ${slots[1]} of ${slots}`, async (t) => {
   const [other, clicked] = slots;
   const f = await begin({ ...TALKS["Vincens, the test kebab used on them"], items: [TEST_KEBAB, FILLER, FILLER, TEST_KEBAB], start: async () => {} });

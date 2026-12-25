@@ -103,6 +103,12 @@ module.exports = function registerMeatAndGreetQuest(api) {
   const RECIPE = { meat: 4, salad: 2, spice: 1, sauce: 3 };
   const WORDS = ["", "one", "two", "three", "four"];
 
+  // Lelia outside the arena with the minotaur still alive: the whole talk once, a short one from then on.
+  const BACK_VARIANT = "guerilla-marketing-talking-to-lelia-after-leaving-the-fortis-colosseum-but-before-killing-the-minotaur";
+  const BACK_AGAIN_VARIANT = "guerilla-marketing-talking-to-lelia-again-after-leaving-the-fortis-colosseum-but-before-killing-the-minotaur";
+  const SENT_BACK_LINE = "Because if you don't, no one will want to buy those kebabs of yours.";
+  const SENT_BACK_ATTRIBUTE = "meat-and-greet:sent-back";
+
   const VARS_ATTRIBUTE = "meat-and-greet:vars";
   const STAGE_VERSION_ATTRIBUTE = "meat-and-greet:stage-version";
   const FAILED_TEST_ATTRIBUTE = "meat-and-greet:failed-test";
@@ -358,7 +364,7 @@ module.exports = function registerMeatAndGreetQuest(api) {
     const current = stage(player);
     if (current === STAGE_KEBABS) return "guerilla-marketing";
     if (current === STAGE_LELIA_ATE || current === STAGE_ADVERT) return "guerilla-marketing-talking-to-leila-after-being-told-to-market-the-kebab";
-    if (current === STAGE_FIGHT) return "guerilla-marketing-talking-to-lelia-after-leaving-the-fortis-colosseum-but-before-killing-the-minotaur";
+    if (current === STAGE_FIGHT) return player.getAttribute(SENT_BACK_ATTRIBUTE) === true ? BACK_AGAIN_VARIANT : BACK_VARIANT;
     if (current === STAGE_MINOTAUR_DEAD) return "guerilla-marketing-talking-to-lelia-after-killing-the-minotaur";
     if (current === STAGE_TOLD) return "guerilla-marketing-talking-to-lelia-again-after-killing-the-minotaur";
     return null;
@@ -393,8 +399,9 @@ module.exports = function registerMeatAndGreetQuest(api) {
       return [steps[0], ...conditions.slice(0, -1), readyCheck(conditions.at(-1))];
     }
     if (variant === "making-the-ultimate-kebab-talking-to-emelio-after-receiving-the-two-test-kebabs") return oneLost(steps);
-    if (variant === "guerilla-marketing-talking-to-lelia-after-leaving-the-fortis-colosseum-but-before-killing-the-minotaur") {
-      return [...steps.slice(0, -1), {
+    if (variant === BACK_VARIANT || variant === BACK_AGAIN_VARIANT) {
+      const lines = variant === BACK_VARIANT ? steps.slice(0, -1) : [{ ...steps[0], steps: undefined }];
+      return [...lines, {
         type: "choice",
         options: [
           { text: "I think so.", steps: [{ player: "I think so." }, { type: "action", id: "mag:fight-again" }] },
@@ -589,6 +596,7 @@ module.exports = function registerMeatAndGreetQuest(api) {
     if (npcId === LELIA_NPC_ID) {
       if (current === STAGE_LELIA_ATE) at(ADVERT_LINE, () => advance(player, STAGE_ADVERT));
       if (current === STAGE_MINOTAUR_DEAD) at(TOLD_LINE, () => advance(player, STAGE_TOLD));
+      if (current === STAGE_FIGHT) at(SENT_BACK_LINE, () => player.setAttribute(SENT_BACK_ATTRIBUTE, true));
       if (current === STAGE_ADVERT && text === FIGHT_LINE) event.after = () => startFight(player, true);
     }
   }
@@ -1321,6 +1329,7 @@ module.exports = function registerMeatAndGreetQuest(api) {
   api.persistAttribute(VARS_ATTRIBUTE, 0);
   api.persistAttribute(STAGE_VERSION_ATTRIBUTE);
   api.persistAttribute(FAILED_TEST_ATTRIBUTE, false);
+  api.persistAttribute(SENT_BACK_ATTRIBUTE, false);
   api.persistAttribute(OLD_BITS_ATTRIBUTE);
   api.persistAttribute(OLD_RECIPE_ATTRIBUTE);
 

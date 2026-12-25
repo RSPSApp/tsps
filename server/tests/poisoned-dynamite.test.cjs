@@ -214,6 +214,24 @@ test("used on a monster: several can be on their way, and only the first to hurt
   assert.deepEqual([text(f), held(f)], [["That only works on something at full health."], 1], "a refusal takes nothing");
 });
 
+test("two that go off on one monster in the same tick: only one hurts it, and one that misses leaves the other its chance", async (t) => {
+  for (const [rolls, dealt] of [[[true, true], 1], [[false, true], 1], [[true, false], 1], [[false, false], 0]]) {
+    const f = player(t, { pots: 2, dice: 0.999 });
+    const answers = [...rolls];
+    core.AccuracyFormulasDpsCalc.rollAccuracy.mock.mockImplementation(() => answers.shift());
+    const giant = monster(f, N.HILL_GIANT, [3201, 3290, 0]);
+    const use = { type: "item_on_npc", targetIndex: giant.getIndex(), itemId: I.DYNAMITE_P_, slot: slot(f, I.DYNAMITE_P_), widgetId: 149 << 16 };
+    await f.connection.dispatch([use, { ...use, slot: use.slot + 1 }]);
+    ticks(f, 8);
+    assert.equal(held(f), 0, "both were used");
+    const blasts = giant.shown.filter(([, what]) => what[0] === BLAST).map(([tick]) => tick);
+    assert.deepEqual([blasts.length, new Set(blasts).size], [2, 1], "both go off in one tick");
+    assert.equal(giant.splats.length, dealt, `rolls ${rolls}`);
+    core.World.getNpcs().remove(giant);
+    t.mock.restoreAll();
+  }
+});
+
 test("a monster the poison kills more than a minute later is still the player's kill", async (t) => {
   const f = player(t);
   const giant = monster(f, N.HILL_GIANT, [3201, 3290, 0]);

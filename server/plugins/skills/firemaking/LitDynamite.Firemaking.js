@@ -205,7 +205,8 @@ function blastSound(player, tile) {
   core.Sounds.playAreaSound({ soundId: SOUND.blast, x: tile.getX(), y: tile.getY(), level: tile.getZ(), radius: BLAST_RADIUS, source: player });
 }
 
-const atFullHealth = (npc) => npc.getHitpoints() >= npc.getMaxHitpoints();
+/** Damage that is queued and lands later this tick counts as taken: of two blasts at once only one hurts (Wiki). */
+const atFullHealth = (npc) => npc.getHitpoints() >= npc.getMaxHitpoints() && !(npc.getCombat().getHitQueue().getQueuedDamage() > 0);
 
 /** A monster this player may attack now with what they wear, at full health. Some plugins tell the player why not. */
 function canHurt(player, npc) {

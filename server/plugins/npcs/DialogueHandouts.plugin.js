@@ -33,6 +33,7 @@
  */
 
 const { questNamed } = require("../quests/QuestRuntime");
+const { stillTalking } = require("./StillTalking");
 
 let pluginApi = null;
 const core = () => pluginApi.core;
@@ -153,6 +154,8 @@ const coinsBelow = (n) => (player) => coins(player) < n;
 const hasQuest = (player, name) => questNamed(name)?.isComplete(player) === true;
 /** Carried, worn or banked; a bank placeholder is not the item. */
 const owns = (player, ...keys) => core().Bank.owns(player, keys.map((key) => ids()[key]));
+/** Whole or decayed. */
+const ownsColossalPouch = (player) => owns(player, "COLOSSAL_POUCH", "COLOSSAL_POUCH_3");
 const spikeAndCoins = (key, price) => (player) => has(key)(player) && coins(player) >= price;
 const hunterKitTaken = (player) => player.getAttribute(HUNTER_KIT_ATTRIBUTE) === true;
 
@@ -171,7 +174,26 @@ const GUNNHILD_POOR = "Oh, I'm sorry, I don't have enough money.";
 const CHAT_HEAD = Object.freeze({ QUIZ_1: 554, CONFUSED_1: 575, NEUTRAL_1: 588, SHIFTY_1: 592, SAD_1: 610 });
 
 /**
- * Single-NPC hand-outs: page -> { conditions: step id -> answer(player), steps: step id -> what it does }.
+ * Draynor: "You mad old witch" costs 5 coins (21-100 carried), 20 (101+) or a pot of flour, gone as she first answers:
+ * rsprox 232/03198 (world 367): "Oh, you like to call a witch names do you?" and the 20 coins at 1754, the box at 1759.
+ */
+const AGGIE = {
+  conditions: {
+    "2FpbvQ": (p) => coins(p) >= 21 && coins(p) <= 100,
+    "b-i7IK": coinsAtLeast(101),
+    N62aqF: has("POT_OF_FLOUR"),
+  },
+  chosen: {
+    "2FpbvQ": { take: [["COINS", 5]] },
+    "b-i7IK": { take: [["COINS", 20]] },
+    N62aqF: { take: [["POT_OF_FLOUR", 1]] },
+  },
+  steps: {},
+};
+
+/**
+ * Single-NPC hand-outs: page -> { conditions: step id -> answer(player), steps: step id -> what it does,
+ * chosen: condition's step id -> what it does as its branch starts, with the branch's first line }.
  * A step `take`s and `give`s [ItemIdentifiers key, amount] pairs; `pay` is the coins it costs (nothing
  * happens without them) and `set` an attribute it records. A refused step (no coins or no room) ends the
  * conversation, so its thanks never play; `continueIfRefused` keeps a tail that is not about the item.
@@ -181,19 +203,10 @@ const CHAT_HEAD = Object.freeze({ QUIZ_1: 554, CONFUSED_1: 575, NEUTRAL_1: 588, 
  * `poor` is the player's own line when they can't `pay`, and `says` the box an action step shows (with `box`).
  */
 const SCRIPTED = new Map([
-  // Draynor: "You mad old witch" costs 5 coins (21-100 carried), 20 (101+) or a pot of flour.
-  ["Aggie", {
-    conditions: {
-      "2FpbvQ": (p) => coins(p) >= 21 && coins(p) <= 100,
-      "b-i7IK": coinsAtLeast(101),
-      N62aqF: has("POT_OF_FLOUR"),
-    },
-    steps: {
-      ZgmmGS: { take: [["COINS", 5]] },
-      EIPyFf: { take: [["COINS", 20]] },
-      KCH5mX: { take: [["POT_OF_FLOUR", 1]] },
-    },
-  }],
+  ["Aggie", AGGIE],
+  // These quests have their own copy of her talk, with the same steps.
+  ["Land of the Goblins", AGGIE],
+  ["Prince Ali Rescue", AGGIE],
   // Al Kharid: silk at 3 coins, or 2 after haggling. Paid on the "You buy some silk" box, not the later
   // receive step: rsprox 232/03169 (world 367): 2 gp, box and silk both at 4040; 3 gp, box 3945, coins and silk 3947.
   ["Silk trader", {
@@ -367,12 +380,21 @@ const SCRIPTED = new Map([
     conditions: { "6lki0i": coinsBelow(100), ezWCks: noRoomFor("YIN_YANG_AMULET", 100), CfWavq: canBuy("YIN_YANG_AMULET", 100) },
     steps: { XHjd3R: { pay: 100, give: [["YIN_YANG_AMULET", 1]], box: ["YIN_YANG_AMULET"] } },
   }],
-  // Abyss: another Abyssal book, free; the pouch lines are not built.
-  // The Wiki gives a replacement "if it is lost", so the option is offered only to someone with no book (carried, worn or banked).
+  // Abyss: another Abyssal book or small pouch, free. The Wiki gives a replacement "if lost", so each is offered only to
+  // someone without one (carried, worn or banked). A Colossal pouch's owner is offered the pouch and refused it (rsprox
+  // 1840 tick 9778 has the option in the menu).
   ["Dark Mage (Abyss)", {
-    offer: { "Can I have another Abyssal book?": (p) => !owns(p, "ABYSSAL_BOOK") },
-    conditions: { jN6foC: fullBag, "1YGw3u": (p) => !fullBag(p) },
-    steps: { lEu8nw: { give: [["ABYSSAL_BOOK", 1]] } },
+    whileTalking: true,
+    offer: {
+      "Can I have another Abyssal book?": (p) => !owns(p, "ABYSSAL_BOOK"),
+      "Can I have a new essence pouch?": (p) => ownsColossalPouch(p) || !owns(p, "SMALL_POUCH"),
+    },
+    conditions: {
+      jN6foC: fullBag, "1YGw3u": (p) => !fullBag(p),
+      // No room comes first, a Colossal pouch in it or not (rsprox 1850 tick 734).
+      "hYNoY-": (p) => ownsColossalPouch(p) && !fullBag(p), eYvhQV: fullBag, n0byFG: (p) => !ownsColossalPouch(p) && !fullBag(p),
+    },
+    steps: { lEu8nw: { give: [["ABYSSAL_BOOK", 1]] }, jCkMif: { give: [["SMALL_POUCH", 1]] } },
   }],
   // Great Kourend salt mine: a free spare spade to anyone without one.
   ["Konoo", {
@@ -574,6 +596,12 @@ function onLine(event) {
   if (chat && Object.hasOwn(chat, text)) event.expression = chat[text];
 }
 
+/** A condition's branch starts: its first line shows next. */
+function onChosen(event) {
+  const scripted = SCRIPTED.get(pageOf(event))?.chosen?.[event.stepId];
+  if (scripted && event.player) runScripted(event.player, scripted);
+}
+
 function onAction(event) {
   const { player, step } = event;
   const page = pageOf(event);
@@ -586,6 +614,11 @@ function onAction(event) {
   if (step.saysBox) { event.box = { items: step.saysBox.map((key) => ids()[key]) }; return; }
   const scripted = SCRIPTED.get(page)?.steps[step.id];
   if (scripted) {
+    // `whileTalking`: nothing for a player who has died or been moved away since, or once the NPC is gone.
+    if (SCRIPTED.get(page).whileTalking && !stillTalking(player, event.npc)) {
+      event.handled = event.end = true;
+      return;
+    }
     if (scripted.poor && coins(player) < scripted.pay) {
       event.handled = true;
       event.steps = [{ player: scripted.poor }, { type: "end" }];
@@ -623,7 +656,7 @@ module.exports = {
   name: "DialogueHandouts",
   description: "NPCs whose dialogue says they sell, give, take or heal (pubs, monks, traders, guides) actually do it.",
   coinTest,
-  _test: { PUBS, HEALS, SCRIPTED, coinTest, answerCondition, onAction, setApi: (api) => { pluginApi = api; } },
+  _test: { PUBS, HEALS, SCRIPTED, coinTest, answerCondition, onChosen, onAction, setApi: (api) => { pluginApi = api; } },
   register(api) {
     pluginApi = api;
     api.persistAttribute(HUNTER_KIT_ATTRIBUTE, false);
@@ -631,6 +664,7 @@ module.exports = {
     api.persistAttribute(KNIGHT_NOTES_ATTRIBUTE, false);
     api.onNpcDialogueVariant((event) => (event.npcId === SIR_GERRY_NPC && event.player?.getAttribute(KNIGHT_NOTES_ATTRIBUTE) === true ? SIR_GERRY_AFTER : null));
     api.onNpcDialogueCondition(answerCondition);
+    api.onCustomEvent("npc-dialogue:condition", onChosen);
     api.onCustomEvent("npc-dialogue:action", onAction);
     api.onCustomEvent("npc-dialogue:line", onLine);
     api.onCustomEvent("npc-dialogue:menu", onMenu);

@@ -1,9 +1,0 @@
-{
-  "item": "Quests/Biohazard",
-  "note": "2026-12-23, branch fix/biohazard-rsprox-parity: every line the public recordings show has its recorded chat head, and the mourner behind the headquarters' door shows his own (9009). Existing task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/Biohazard.Quest.js",
-    "server/plugins/quests/data/biohazard-chatheads.json",
-    "server/tests/biohazard-chat-heads.test.cjs"
-  ]
-}

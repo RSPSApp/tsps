@@ -38,7 +38,6 @@ const UNANSWERED = new Map([
   ['Bow string', 'the Spin Flax spell, not an item on an item'],
   ['Molten glass', 'the Superglass Make spell, not an item on an item'],
   ['Fishing Crane#Repaired', 'the crane is an object (FishingCrane.plugin.js)'],
-  ['Medallion of the Deep', "not done: it needs Sailing's waterlogged journal"],
 ]);
 
 before(async () => {

@@ -278,6 +278,7 @@ bit and 1 in 200, which a listener may unlock or shorten; the toggle-off always 
 ### Cave horrors
 
 Sources: Wiki [Cave horror](https://oldschool.runescape.wiki/w/Cave_horror),
+[Cave abomination](https://oldschool.runescape.wiki/w/Cave_abomination),
 [Witchwood icon](https://oldschool.runescape.wiki/w/Witchwood_icon) and
 [Magical melee](https://oldschool.runescape.wiki/w/Magical_melee); rsprox captures 4053 and 4066
 (Leagues VI), 3279 (an event world) and 1846 (Leagues V). `CaveHorror.Slayer.js`.
@@ -295,8 +296,16 @@ Sources: Wiki [Cave horror](https://oldschool.runescape.wiki/w/Cave_horror),
   attack. The kick is the horror's own attack animation (4234/4235 in the captures).
 - **Regular attacks are magical melee:** accuracy rolls against the player's Magic defence, and
   Protect from Melee blocks them (Wiki: Magical melee).
-- **Not built:** the Wiki says the scream also hits players standing beside the horror who are not
-  already in combat with it; no capture shows it. Cave abominations are not covered.
+- **The scream hits everyone beside the horror:** "any players standing next to the cave horror not already in combat
+  with it", even in a single-way area (Wiki). It is the same scream for them: a tenth of their base Hitpoints level, a
+  regular roll with the icon, 0 with Protect from Melee. Ours: "next to" counts corners, and it starts no fight with
+  them: no auto-retaliation, and their own fight goes on. I found no recording of it. Whatever spares the horror's target from
+  a hit spares them (a teleport under way, Spear Wall). Their hit is settled as the horror screams, before their clicks
+  of that tick, so a prayer or teleport clicked on that very tick is too late for them; the target's is in time.
+- **The cave abomination,** its superior (7401), has the same scream and magical melee (Wiki), but the icon nullifies its scream, for
+  its target and for anyone beside it; its other attack still gets through. It has the horror's animations and
+  sound (rsprox.net 75, ticks 35031-35084 and 35145-35207, and 4066). It attacks every 4 ticks (Wiki), after a scream too: seven
+  of nine waits after one in 75, a Leagues V world, where most of the ordinary horror's are 4 as well; the horror keeps its page's 5.
 
 ### Molanisks
 
@@ -354,8 +363,14 @@ captures show `spawnangle=south` at five of them), so the tile below each is its
 - **Its normal attacks** are ordinary: a player who took the helmet off mid-fight is not punished
   (Wiki: "Once it has started attacking normally, it can no longer grab the player's head,
   allowing a black mask to be used").
-- **Not built:** the `level_change` (combat level 49) update the transformation sends; the Wiki's
-  "killing one wall beast will respawn the others"; the 5-tick wait before the second grab in
+- **Coming back early** (Wiki): killing one brings back every other that is dead, as it leaves the
+  world; the one by the entrance (3162, 9574) comes back when a player enters the caves, by the rope or a
+  teleport. The rest wait out their ordinary respawn, the killed one included. A league world did it differently:
+  in rsprox.net 75 (Leagues V, revision 227) one beast is killed five times and is back on the very tick it is
+  removed each time (11848, 11899, 11949, 11992, 12035). No recording of a kill in the main game was found, so
+  the main game's rule is kept, and a league world here gives its usual faster respawn.
+- **Not built:** the Wiki's other way back, an uninterruptible animation begun while the beast dies, after which it
+  "will respawn instantly"; the `level_change` (combat level 49) update the transformation sends; the 5-tick wait before the second grab in
   recording 1000134 (the player stood in front from tick 835, repelled at 840), which no source
   explains.
 
@@ -407,10 +422,10 @@ the monster's unprotected damage and drains the listed stats.
   for 20-30, drains current Attack and Defence by 90% and the player shouts "Argh! My eyes!". Protected,
   its max hit is 6.
 - **Fever spider** (Wiki, Fever spider): without Slayer gloves it hits for 12.5% of the Hitpoints
-  level (the infobox's 1-12). Not done: the disease it also gives (Wiki, Disease: an 8 hitsplat that
-  falls by 1 every 1.5 minutes, draining a skill every 18 seconds) because player disease is not
-  modelled and the Wiki lists no messages for it. No recording shows an unprotected sourhog or
-  fever spider hit.
+  level (the infobox's 1-12) and diseases them for 40, five times the 8 the Wiki's Disease page gives.
+  rsprox.net 3034 (revision 231, a normal world) tick 64: the hit of 12, "You have become diseased!" and the
+  varp at 40 on one tick. Ours: a repeated hit puts the varp back to 40 without starting the 30-tick drain
+  over, or a spider's attacks would keep it from ever draining. No recording shows an unprotected sourhog hit.
 
 ### Bracelet of slaughter
 
@@ -500,6 +515,9 @@ its task-kill path now calls.
   Both numbers are asked first on `slayer:task-reward` { player, master, freeTasks, multiplier }
   (Mortimer's completions ask too): a listener may lower the free tasks or multiply the points
   (a league's tier passive, [server/docs/leagues.md](https://github.com/RSPSApp/tsps/blob/main/server/docs/leagues.md)).
+- **A Boss task** also gives 5,000 Slayer XP as it ends, however short it was
+  ([Wiki](https://oldschool.runescape.wiki/w/Boss_Slayer)), but not to a Slayer partner who killed no boss for it (Wiki, Slayer § Changes).
+  Ours: the completion line's XP stays what the kills gave. No recording on rsprox.net or rsprox.com shows a Boss task end.
 
 ### Other rules
 
@@ -654,9 +672,7 @@ screenshots; Wiki [Slayer § Slayer Partners](https://oldschool.runescape.wiki/w
 - **Not built:** showing how many kills a partner has on the current task; a partner's bracelets
   activating on a kill whose XP is split between the two (Wiki — tsps credits a kill to one player);
   the Slayer helper opening for a partner's kill (it redraws from the varps if already open; no
-  source says it opens). The changelog's "5,000 XP boss task bonus needs the player's own boss
-  kills" has nothing to act on: tsps doesn't pay that bonus yet. Offers don't check the target's
-  ignore list; no source says whether live does.
+  source says it opens). Offers don't check the target's ignore list; no source says whether live does.
 
 ## Captured messages (rsprox captures)
 
@@ -705,6 +721,12 @@ screenshots; Wiki [Slayer § Slayer Partners](https://oldschool.runescape.wiki/w
     "Nothing interesting happens.";
   - Disassemble: "You disassemble your Slayer helm." (spam, sound 2241), the mask, the components and
     the head;
+  - the Tztok, Vampyric and Tzkal colours come from Laidee Gnonock and Ghommal
+    ([combat-achievements.md](combat-achievements.md#a-slayer-helmets-look)), and have no head to give back;
+  - the Radiant colour is made with the Purifying sigil and 2,500 aether runes on an Oathplate helmet, any
+    imbued copy included, and Revert makes it Oathplate again (`OrnamentKits.plugin.js`); Disassemble gives
+    the demonic quill back with the components, never the runes (Wiki, Radiant slayer helmet). Ours: that
+    Revert stops at the Oathplate helmet;
   - the Soul Wars imbued mask makes the Soul Wars imbued helmet, and its recolours stay Soul Wars
     copies.
 - **Black mask Uncharge** (recording 2767, ticks 37-39): on Black mask (10) the chatbox asks
@@ -765,6 +787,12 @@ Konar's lines are the Wiki's.
 
 - **Below a master's requirements:** the master's line.
 - **Slayer helmet:** the full-inventory line for Disassemble.
+- **Preset copies** (untradeable, unbankable): "Preset items cannot be used for this." for a preset mask, part,
+  scroll of imbuing, recolour's head or helmet used on another item, for Disassemble on a preset helmet and for
+  Uncharge on a preset black mask (i), so none of them becomes a plain item. A preset black mask's imbue paid for
+  in Nightmare Zone points is still refunded; a preset helmet's stays spent, as it can't be taken apart. A clicked
+  preset scroll, head or helmet is always refused. For a clicked preset part or mask the plain copy may be used
+  instead, if there is one; otherwise it is refused too.
 - **Drains:** where the Wiki only says "greatly reduced", unprotected drains take 10% of the level
   per hit.
 - **Gem:** its Activate gives the same answer as Check (live opens the master's chat, recording
@@ -821,10 +849,6 @@ Streak (`slayer:kill-log-bases`), the boss log's model.
 
 - **Mortimer:** Partner Slayer's rules for his tasks; showing modifiers on the gem. His tips are
   the generic line, as for the other masters.
-- **Slayer helmet:** reinforced goggles in the helmet (assembling leaves them in the inventory, so
-  Disassemble gives none back); the Tztok, Vampyric and Tzkal recolours (Ghommal, Laidee Gnonock);
-  making, reverting and disassembling the Radiant helmet.
 - **Slayer helper:** the slayer ring's and helmet's Check (no rev 242 capture of them) don't open it.
-- **Equipment and monsters:** killerwatts, fever spiders, harpie bug swarms and mogres.
-  Zygomites don't regenerate. Slayer Partners don't show a partner's kill count (Slayer Partners
+- **Equipment and monsters:** zygomites don't regenerate. Slayer Partners don't show a partner's kill count (Slayer Partners
   above).

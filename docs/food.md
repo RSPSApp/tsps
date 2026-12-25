@@ -52,8 +52,10 @@ The full-plugin decoded Eat tests for same-name cabbage variants, energy restora
   your average banana."), Tchiki monkey nuts ("You eat the Tchiki monkey nuts. They taste nutty.")
   and stuffed snake ("You eat the stuffed snake—it's quite a meal! It tastes like chicken.") have
   their own eat lines. The Ugthanki kebab makes the player say "Yum!" "if any hitpoints were
-  restored when eaten"; the bad kebab (id 1883, same cache name) has its own row without it.
-  Papaya fruit restores 5% run energy (Wiki: Ugthanki kebab, Ugthanki kebab (bad), Papaya fruit).
+  restored when eaten". The bad kebab (id 1883, same cache name) has its own row without it: it
+  "will usually heal nothing when eaten, but sometimes heals for 9". Ours: one in four heals, and
+  one that doesn't sends only the eat line; the Wiki gives neither. Papaya fruit restores 5% run
+  energy (Wiki: Ugthanki kebab, Ugthanki kebab (bad), Papaya fruit).
 - **Kebabs at full Hitpoints (Wiki: Kebab, Varlamorian kebab):** the kebab's "It heals some
   health." outcome sends no line when eaten at full Hitpoints. The Varlamorian kebab says "You
   eat the kebab.", and its good and some-health outcomes say "It doesn't seem to do a lot."

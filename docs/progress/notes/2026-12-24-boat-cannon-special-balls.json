@@ -1,9 +1,0 @@
-{
-  "item": "Skills/Sailing",
-  "note": "2026-12-24, branch feat/boat-cannon-special-balls: boat cannons fire chainshot and incendiary cannonballs, from the pack or the cargo hold, for the player and the crew (types 9-22 of cache table 165). Both deal their metal's plain damage; chainshot halves the target's speed for 8 ticks, incendiary burns it for a fifth of the roll six times over 30 ticks, past flat armour and burn immunity (Wiki, Cannonball). Projectiles and impacts are the cache's. No recording found that fires either: ours are the order between balls of one tier, that a miss does neither, how the slowed creature moves and when the burn's hits come. Not built: fires on enemy decks.",
-  "implementedIn": [
-    "server/plugins/skills/sailing/seacombat/Effects.SeaCombat.js",
-    "server/plugins/combat/Burns.plugin.js",
-    "server/tests/sea-combat-special-balls.test.cjs"
-  ]
-}

@@ -9,12 +9,14 @@ const { HitDamage } = require("../../../src/main/typescript/elvarg/game/content/
 const { HitMask } = require("../../../src/main/typescript/elvarg/game/content/combat/hit/HitMask");
 const { RegionManager } = require("../../../src/main/typescript/elvarg/game/collision/RegionManager");
 const { findBestPickaxe } = require("../../skills/Mining.plugin");
+const Mine = require("./State.MotherlodeMine");
 const { ObjectManager, nearbyPlayers, scenePlayers, areaSound } = require("./World.MotherlodeMine");
 
 const ROCKFALLS = new Set([26679, 26680]);
 /** As captured: it's gone 2 ticks after the swing, for 10 XP (Wiki). */
 const MINE_TICKS = 2;
 const ROCKFALL_XP = 10;
+const NEEDS_PICKAXE = "You need a pickaxe to mine this rock.";
 const MINED_SOUND = 3600;
 /** Captured 78 ticks; OpenRune's (ISC) 80-100. */
 const RESPAWN_TICKS = [78, 100];
@@ -46,7 +48,7 @@ const NEIGHBOURS = [[0, 1], [1, 0], [0, -1], [-1, 0]];
 
 /** Rockfalls mined away: { object, collapsesAt, landsAt } */
 const cleared = [];
-/** player -> { object, minedAt } */
+/** player -> { object, minedAt, and Mine.workStart } */
 const miners = new Map();
 
 function random([min, max]) {
@@ -58,11 +60,11 @@ function mineRockfall({ player, object, objectId }, now) {
   if (!ROCKFALLS.has(objectId)) return false;
   const pickaxe = findBestPickaxe(player);
   if (!pickaxe) {
-    player.sendMessage("You need a pickaxe to mine this rock.");
+    player.sendMessage(NEEDS_PICKAXE);
     return;
   }
   player.performAnimation(pickaxe.animation);
-  miners.set(player, { object, minedAt: now + MINE_TICKS });
+  miners.set(player, { object, minedAt: now + MINE_TICKS, ...Mine.workStart(player) });
 }
 
 function clearRockfall(player, object, now) {
@@ -104,8 +106,14 @@ function land(entry) {
 
 function tick(now) {
   for (const [player, mining] of miners) {
-    if (!player.isRegistered?.() || player.getMovementQueue().size() > 0) {
+    if (!player.isRegistered?.() || player.getMovementQueue().size() > 0 || Mine.takenAway(player, mining)) {
       miners.delete(player);
+      continue;
+    }
+    if (!findBestPickaxe(player)) { // dropped since the click; ours, as a vein asks for it again
+      miners.delete(player);
+      player.sendMessage(NEEDS_PICKAXE);
+      player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
       continue;
     }
     if (now < mining.minedAt) continue;

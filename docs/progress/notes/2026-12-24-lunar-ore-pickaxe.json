@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Lunar Diplomacy",
-  "note": "2026-12-24, the lunar stalagmites are mined with a wielded pickaxe and with ornamented ones, as any rock is. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/LunarDiplomacy.Quest.js",
-    "server/tests/lunar-ore-pickaxe.test.cjs"
-  ]
-}

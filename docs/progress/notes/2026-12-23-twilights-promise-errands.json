@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Twilight's Promise",
+  "note": "2026-12-23, branch fix/twilights-promise-rsprox-parity: the citizen's pocket, the crypt gate and Velam's chest have live's animations and sounds, and the letter is found a tick after the chest is opened (rsprox.com 7c529e18b1744143a8164121b6fd38dc t787, t423, t1617-1620). Recordings: docs/quests/twilights-promise/README.md. Existing task statuses are unchanged.",
+  "implementedIn": [
+    "server/tests/twilights-promise-errands.test.cjs"
+  ]
+}

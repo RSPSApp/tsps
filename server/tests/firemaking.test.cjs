@@ -12,7 +12,7 @@ function emptyApi() {
     getObjectManager: () => ({ register() {}, deregister() {} }),
     getItemOnGroundManager: () => ({ registerLocation() {}, getGroundItem() {}, deregister() {} }),
     getWorld: () => ({ getObjects: () => [] }),
-    onCanUseItem() {}, onCustomEvent() {}, onPlayerDisconnect() {}, onItemOnItem() {}, onItemOnGroundItem() {},
+    onCanUseItem() {}, onCustomEvent() {}, onPlayerDisconnect() {}, onItemOnItem() {}, onItemOnGroundItem() {}, onItemOnNpc() {},
     onGroundItemClick() {}, onItemOnObject() {}, onObjectInteraction() {}, log() {} };
 }
 
@@ -140,8 +140,9 @@ test("lighting, tending and expiry move a log from inventory to fire to ashes", 
     emitCustomEvent: () => {},
     emitFiremakingBlocked: () => false,
     onPlayerDisconnect: (handler) => { hooks.disconnect = handler; },
-    onItemOnItem: (handler) => { hooks.itemOnItem ??= handler; }, // the logs' handler; poisoned dynamite has its own
-    onItemOnGroundItem: (handler) => { hooks.itemOnGroundItem = handler; },
+    onItemOnItem: (handler) => { hooks.itemOnItem ??= handler; }, // the logs' handler; dynamite has its own
+    onItemOnGroundItem: (handler) => { hooks.itemOnGroundItem ??= handler; }, // the logs' handler; dynamite has its own
+    onItemOnNpc: () => {},
     onGroundItemClick: (ids, clickType, handler) => { hooks.groundItemClick = { ids, clickType, handler }; },
     onItemOnObject: (item, _object, handler) => { hooks.itemOnObject = handler ?? item; },
     onObjectInteraction: (name, actions) => { hooks.objectInteraction = { name, actions }; },
@@ -246,17 +247,21 @@ async function campfireHarness(t) {
     }),
     getItemOnGroundManager: () => ({
       getGroundItem: (_owner, id, loc) => ground.find(g => g.item.getId() === id && g.loc.equals(loc)) ?? null,
-      registerLocation: (p, item, loc) => (item.getId() === core.ItemIdentifiers.ASHES ? ashes : ground).push({ item, loc }),
+      registerLocation(p, item, loc) {
+        const stack = { item, loc, isPendingRemoval: () => false };
+        (item.getId() === core.ItemIdentifiers.ASHES ? ashes : ground).push(stack);
+        return stack;
+      },
       deregister(g) {
         groundChanges.push({ cycle, kind: "ground-item-removed" });
         return ground.splice(ground.indexOf(g), 1);
       },
     }),
-    getWorld: () => ({ getObjects: () => [...objects] }),
+    getWorld: () => ({ getObjects: () => [...objects], getItems: () => ground }),
     onCanUseItem() {}, onCustomEvent() {}, emitCustomEvent() {}, emitFiremakingBlocked: () => false,
-    onPlayerDisconnect: h => hooks.disconnect = h, onItemOnGroundItem() {},
+    onPlayerDisconnect: h => { const others = hooks.disconnect; hooks.disconnect = (event) => { others?.(event); h(event); }; }, onItemOnGroundItem() {}, onItemOnNpc() {},
     onGroundItemClick: (_ids, _type, h) => hooks.groundLight = h,
-    onItemOnItem: h => hooks.combine ??= h, // the logs' handler; poisoned dynamite has its own
+    onItemOnItem: h => hooks.combine ??= h, // the logs' handler; dynamite has its own
     onItemOnObject: (item, _object, h) => hooks.use = h ?? item,
     onObjectInteraction: (name, actions) => { hooks[name] = actions; },
     log() {},
@@ -474,8 +479,9 @@ test("the player steps off the log with the animation reset, and the fire catche
 test("lighting an adjacent ground log uses the player's admitted position", async t => {
   const h = await campfireHarness(t);
   const tile = h.loc.clone().addX(1);
-  h.ground.push({ item: new core.Item(h.I.LOGS, 1), loc: tile });
-  const event = { player: h.player, groundItemId: h.I.LOGS,
+  const groundItem = { item: new core.Item(h.I.LOGS, 1), loc: tile, isPendingRemoval: () => false };
+  h.ground.push(groundItem);
+  const event = { player: h.player, groundItem, groundItemId: h.I.LOGS,
     location: { x: tile.getX(), y: tile.getY(), z: tile.getZ() }, handled: false };
   h.hooks.groundLight(event);
   assert.equal(event.handled, true, "adjacent ground log admitted");

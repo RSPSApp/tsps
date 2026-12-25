@@ -149,6 +149,42 @@ test("a paid lookup: 15 valuables for the next house to go (rsprox 1105 tick 108
   assert.equal(a.p.getAttribute(Crew._test.LAST_CHECKED_ATTRIBUTE), 2);
 });
 
+test("\"Yes, don't ask me again.\" pays once more each time without the question; \"Yes.\" goes on asking", async () => {
+  const thief = (valuables) => actor(LUCIA(), {
+    items: [[KEY(), 1], [VALUABLE(), valuables]],
+    attributes: { [Crew._test.URCHIN_INTRO_ATTRIBUTE]: true, [Crew._test.FREE_INFO_ATTRIBUTE]: true, [Crew._test.MET_ATTRIBUTE]: true },
+  });
+  const ask = async (a) => {
+    talkTo(a);
+    await a.choose("I could do with some information on houses.");
+    return (await a.waitForOptions())?.options ?? [];
+  };
+  for (const [answer, asksAgain] of [["Yes.", true], ["Yes, don't ask me again.", false]]) {
+    houseIs("caius", "vacant");
+    const a = thief(35);
+    assert.ok((await ask(a)).includes(answer));
+    await a.choose(answer);
+    assert.equal(a.count(VALUABLE()), 20);
+    assert.ok(said(a, "Looks like <col=990000>Caius</col> isn't home right now. Go quickly!"));
+    await a.playToEnd();
+    houseIs("victor", "vacant");
+    const options = await ask(a);
+    assert.equal(options.includes(answer), asksAgain, `${answer} ${options}`);
+    assert.equal(options.includes("Yes please."), !asksAgain, "on to the directions");
+    assert.equal(a.count(VALUABLE()), asksAgain ? 20 : 5);
+    if (asksAgain) continue;
+    assert.ok(said(a, "Looks like <col=990000>Victor</col> isn't home right now. Go quickly!"));
+    await a.playToEnd();
+    // Too few valuables for a third house: the usual refusal, and nothing is taken.
+    houseIs("lavinia", "vacant");
+    talkTo(a);
+    await a.choose("I could do with some information on houses.");
+    await a.playToEnd();
+    assert.ok(said(a, "You don't have any valuables worth my time."));
+    assert.equal(a.count(VALUABLE()), 5);
+  }
+});
+
 test("a stale urchin confirmation gives neither information nor task credit", async (t) => {
   for (const [reason, change, valuables, option] of [
     ["lost a valuable", (a) => a.p.getInventory().delete(VALUABLE(), 1), 14, "Yes."],
@@ -202,22 +238,32 @@ test("a Gladiator gets introductory intel for free and only the later confirmed 
   assert.equal(a.p.getAttribute(Crew._test.LAST_CHECKED_ATTRIBUTE), 2);
 });
 
-test("asked again about the same vacant house: 'Already forgotten?' only", async () => {
-  houseIs("caius", "vacant");
-  const a = actor(LUCIA(), {
-    items: [[KEY(), 1], [VALUABLE(), 20]],
-    attributes: {
-      [Crew._test.URCHIN_INTRO_ATTRIBUTE]: true, [Crew._test.FREE_INFO_ATTRIBUTE]: true, [Crew._test.MET_ATTRIBUTE]: true,
-      [Crew._test.LAST_CHECKED_ATTRIBUTE]: 3, [Crew._test.LAST_CHECKED_VACANCY_ATTRIBUTE]: HouseRobbery._test.cycle.vacancy,
-    },
-  });
-  talkTo(a);
-  await a.choose("I could do with some information on houses.");
-  await a.choose("Yes.");
-  await a.choose("I'll find my own way.");
-  await a.playToEnd();
-  assert.ok(said(a, "Already forgotten? Head over to <col=990000>Caius</col>'s house."), JSON.stringify(a.lines));
-  assert.ok(!said(a, "isn't home right now"));
+test("asked again about a house already told: free and unasked, with or without valuables (rsprox 1105 ticks 10430-10451)", async () => {
+  for (const [valuables, always] of [[0, false], [20, false], [20, true]]) {
+    houseIs("caius", "vacant");
+    const a = actor(LUCIA(), {
+      items: [[KEY(), 1], ...(valuables ? [[VALUABLE(), valuables]] : [])],
+      attributes: {
+        [Crew._test.URCHIN_INTRO_ATTRIBUTE]: true, [Crew._test.FREE_INFO_ATTRIBUTE]: true, [Crew._test.MET_ATTRIBUTE]: true,
+        [Crew._test.LAST_CHECKED_ATTRIBUTE]: 3, [Crew._test.LAST_CHECKED_VACANCY_ATTRIBUTE]: HouseRobbery._test.cycle.vacancy,
+        [Crew._test.DONT_ASK_ATTRIBUTE]: always,
+      },
+    });
+    const informed = [];
+    PM.createApi("UrchinRepeatTest").onCustomEvent("house-robbery:informed", (event) => { if (event.player === a.p) informed.push(event); });
+    for (let time = 0; time < 2; time++) {
+      a.lines.length = 0;
+      talkTo(a);
+      await a.choose("I could do with some information on houses.");
+      assert.deepEqual((await a.waitForOptions()).options, ["Yes please.", "I'll find my own way."], "no question about paying");
+      await a.choose("I'll find my own way.");
+      await a.playToEnd();
+      assert.ok(said(a, "Already forgotten? Head over to <col=990000>Caius's</col> house."), JSON.stringify(a.lines));
+      assert.ok(!said(a, "isn't home right now"));
+      assert.equal(a.count(VALUABLE()), valuables);
+    }
+    assert.deepEqual(informed, [], "nothing was paid for");
+  }
 });
 
 test("without keys, or with fewer than 15 valuables after the free one, the urchin turns the player away", async () => {
@@ -358,6 +404,23 @@ test("a lookup saved for an earlier vacancy (a relog, a restart) no longer count
   assert.equal(a.count(VALUABLE()), 5);
 });
 
+test("the free first lookup counts before the owner has left, too: asked again, still free", async () => {
+  houseIs("victor", "leaving-soon");
+  const a = actor(LUCIA(), { items: [[KEY(), 1]], attributes: { [Crew._test.URCHIN_INTRO_ATTRIBUTE]: true, [Crew._test.MET_ATTRIBUTE]: true } });
+  for (const status of ["leaving-soon", "leaving-soon", "vacant"]) {
+    // As the lock does: the vacancy an owner about to leave was told for is the one that begins.
+    if (status === "vacant") HouseRobbery._test.cycle.vacancy += 1;
+    houseIs("victor", status);
+    a.lines.length = 0;
+    talkTo(a);
+    await a.choose("I could do with some information on houses.");
+    await a.choose("I'll find my own way.");
+    await a.playToEnd();
+    assert.ok(said(a, status === "vacant" ? "Already forgotten? Head over to <col=990000>Victor's</col> house." : "I hear that <col=990000>Victor</col> might be leaving his house soon."), JSON.stringify(a.lines));
+    assert.equal(a.p.getAttribute(Crew._test.LAST_CHECKED_ATTRIBUTE), 2);
+  }
+});
+
 test("a lookup while the owner walks out still counts once they have locked up (the same vacancy)", async () => {
   const { cycle, houses } = HouseRobbery._test;
   const victor = houses.find((h) => h.key === "victor");
@@ -376,6 +439,14 @@ test("a lookup while the owner walks out still counts once they have locked up (
   await a.playToEnd();
   assert.ok(said(a, "I hear that <col=990000>Victor</col> might be leaving his house soon."), JSON.stringify(a.lines));
   assert.equal(a.count(VALUABLE()), 25);
+  // Asked again before they have left: the same line, for nothing.
+  a.lines.length = 0;
+  talkTo(a);
+  await a.choose("I could do with some information on houses.");
+  await a.choose("I'll find my own way.");
+  await a.playToEnd();
+  assert.ok(said(a, "I hear that <col=990000>Victor</col> might be leaving his house soon."), JSON.stringify(a.lines));
+  assert.equal(a.count(VALUABLE()), 25);
   // The lock: leaving() counts the vacancy and the owner is away.
   cycle.vacancy = 12;
   cycle.phase = "away";
@@ -384,11 +455,11 @@ test("a lookup while the owner walks out still counts once they have locked up (
   a.lines.length = 0;
   talkTo(a);
   await a.choose("I could do with some information on houses.");
-  await a.choose("Yes.");
   await a.choose("I'll find my own way.");
   await a.playToEnd();
-  assert.ok(said(a, "Already forgotten? Head over to <col=990000>Victor</col>'s house."), JSON.stringify(a.lines));
+  assert.ok(said(a, "Already forgotten? Head over to <col=990000>Victor's</col> house."), JSON.stringify(a.lines));
   assert.ok(!said(a, "isn't home right now"), "not told afresh");
+  assert.equal(a.count(VALUABLE()), 25, "paid for once");
 });
 
 test("breaking in spends what was told: asking again is paid for (rsprox 1105: last_checked 2 -> 0 with broke_in)", async () => {

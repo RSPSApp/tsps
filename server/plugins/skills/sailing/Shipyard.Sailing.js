@@ -479,21 +479,28 @@ function leaveOnMove(mobile, target) {
 }
 
 /**
- * A tool crate's Take-from: a tick after reaching it, the tool and an item box. Ours: a full
- * inventory is refused with the usual line; carrying one already doesn't stop another.
+ * A tool crate's Take-from: a tick after reaching it, the tool and an item box, or the box alone
+ * for a player who carries one (Wiki: Transcript:Crate of hammers, Crate of saws). Ours: a full
+ * inventory is refused with the usual line.
  */
 function takeTool({ player, location, definition }) {
   const crate = TOOL_CRATES[definition?.getName?.()];
   if (!crate || !location || !inShipyard(location)) return false;
+  const itemBox = (text) => player.getDialogueManager().startDialogues(
+    new DialogueChainBuilder().add(new ItemStatementDialogue(0, crate.item, text)));
   later(player, 1, () => {
-    if (player.getInventory().getFreeSlots() <= 0) {
-      player.getInventory().full();
+    const inventory = player.getInventory();
+    if (inventory.contains(crate.item)) {
+      itemBox(`The crate is full of ${crate.name}s, but you leave them as you already have one.`);
       return;
     }
-    player.getInventory().add(new Item(crate.item, 1));
+    if (inventory.getFreeSlots() <= 0) {
+      inventory.full();
+      return;
+    }
+    inventory.add(new Item(crate.item, 1));
     playSound(player, SOUND_TAKE_TOOL);
-    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
-      new ItemStatementDialogue(0, crate.item, `You take a ${crate.name} from the crate.`)));
+    itemBox(`You take a ${crate.name} from the crate.`);
   });
 }
 

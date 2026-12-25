@@ -398,5 +398,19 @@
     "regions": [
       "varlamore"
     ]
+  },
+  {
+    "name": "Wyrmscraig goat",
+    "npc": "WYRMSCRAIG_GOAT",
+    "level": 60,
+    "part": "WYRMSCRAIG_GOAT_HOOF",
+    "masters": [
+      0,
+      1,
+      4
+    ],
+    "regions": [
+      "none"
+    ]
   }
 ]

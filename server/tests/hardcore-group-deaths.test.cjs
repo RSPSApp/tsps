@@ -2,6 +2,7 @@
 // The deaths that count against a Hardcore group and on a Hardcore World but not against a Hardcore Ironman, and those
 // that count for nobody (Wiki, Hardcore Worlds 15437759 and Group Ironman Mode 15401984: the same two lists; Ironman Mode
 // 15430731). One real death in each place, on a Hardcore World, judged by all three.
+// And what the Items Kept on Death screen says in each (docs/items-kept-on-death.md, "The message over the items").
 // Lunar Diplomacy's Dream World is in dream-world-restrictions.test.cjs.
 // Real engine: every plugin loaded, real logins, World ticks and deaths.
 process.env.DISABLE_PLAYER_BOTS = "1";
@@ -16,6 +17,7 @@ const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
 const { World } = require("../dist/game/World");
+const openDeathScreen = require("./helpers/death-screen.cjs");
 const plugin = (file) => require(`../plugins/${file}`);
 
 const LISTED = plugin("modes/data/hardcore-group-deaths.json").plugins;
@@ -292,6 +294,26 @@ const ENDS = {
 };
 /** The two where a safe death still leaves a grave. */
 const LEAVES_A_GRAVE = ["FishingTrawler", "RandomEvents"];
+
+/** Recorded: Pest Control (rsprox 4030 t29) and a house (2530, 2770, 2843). */
+const SAFE_AREA = "You're in a <col=ff0000>safe area</col>.<br>If you die you will keep all the items you brought with you.";
+const HOUSE = "You're in a <col=ff0000>player-owned house</col>, which is a <col=ff0000>safe area</col>.<br>If you die you will keep all your items except the items you would lose on leaving the house via the portal.";
+
+for (const [name, enter] of Object.entries(PLACES)) {
+  test(`${name}: the Items Kept on Death screen says it is a safe area if a death there takes nothing`, (t) => {
+    const player = enter(t);
+    ticks(2);
+    const { message } = openDeathScreen(PM, player);
+    player.getPacketSender().sendInterfaceRemoval();
+    const { event } = die(t, player);
+    assert.equal(event.area.pluginName, name, "died there");
+    assert.equal(event.itemsLost, LEAVES_A_GRAVE.includes(name));
+    assert.equal(message, name === "Construction" ? HOUSE : event.itemsLost ? "" : SAFE_AREA);
+    goTo(player, LUMBRIDGE);
+    ticks(2);
+    assert.equal(openDeathScreen(PM, player).message.includes("safe area"), false, "nor outside it");
+  });
+}
 
 test("every place that can let a dying player go does so here", () => {
   assert.deepEqual([...Object.keys(ENDS), "Construction"].sort(), [...LISTED].sort());

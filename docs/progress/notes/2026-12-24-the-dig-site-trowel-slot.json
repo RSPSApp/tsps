@@ -1,0 +1,7 @@
+{
+  "item": "Quests/The Dig Site",
+  "note": "2026-12-24, branch fix/the-dig-site-rsprox-parity: the first exam's trowel goes into the pack before its certificate; they were the other way round. Recording f363cd11 (revision 243, normal world) tick 1691. Verified by server/tests/dig-site-recorded-scenes.test.cjs. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/digsite/Exams.DigSite.js"
+  ]
+}

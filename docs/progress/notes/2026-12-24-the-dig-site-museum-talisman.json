@@ -1,0 +1,7 @@
+{
+  "item": "Quests/The Dig Site",
+  "note": "2026-12-24, branch fix/the-dig-site-rsprox-parity: the Varrock Museum's talisman case fills (varbit 3644) as Terry takes the talisman; it waited for the end of the quest. Recording f363cd11 (revision 243, normal world) tick 3469: varp 1011 goes 0 to 2, and 2 to 3 at the end. Verified by server/tests/dig-site-recorded-scenes.test.cjs. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/digsite/State.DigSite.js"
+  ]
+}

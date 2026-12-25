@@ -9,6 +9,7 @@ const Rewards = require("./Rewards.ChangeOfClaus");
 const Cutscene = require("./Cutscene.ChangeOfClaus");
 const Pause = require("./Pause.ChangeOfClaus");
 const EventEnding = require("./EventEnding");
+const Room = require("./Room.SeasonalEvents");
 const { rewards: EVENT, dust: DUSTING } = require("./data/christmas-2026-scene.json");
 const PAGE = "2026 Christmas event";
 const SOURCE = require("../../../data/definitions/event-dialogues.json")[PAGE];
@@ -26,7 +27,7 @@ const HEADS = Object.freeze({
 });
 const DUST_VARIANTS = Object.freeze({ icefiend: "icefiend", spider: "spider-minion", crab: "crab-minion" });
 // The boxes the transcript marks as a plain text box; WNIdVs and tS5P_W show Angela's toy.
-const STATEMENTS = new Set(["9TJq-A", "r_KyMT", "9YbIQd", "o9nxty", "VZnZpr", "XYAIWn", "-vv5Mu", "muqz1b", "vv7YA_"]);
+const STATEMENTS = new Set(["9TJq-A", "r_KyMT", "9YbIQd", "o9nxty", "VZnZpr", "XYAIWn", "-vv5Mu", "vv7YA_"]);
 const TOY_CAT = "kittenobject_brown";
 const sessions = new WeakMap();
 
@@ -93,7 +94,7 @@ function finishedSteps(api, player, steps) {
   const lines = steps.filter(row => row.id !== "NvD2E5");
   if (!Rewards.tradeablesOwed(player)) return lines;
   if (!Rewards.eligibleForTradeables(api, player)) return [...lines, step("vv7YA_")];
-  if (Rewards.missingSlots(api, player, Rewards.due(api, player)) > 0) return [...lines, step("muqz1b")];
+  if (Rewards.shortage(api, player)) return [...lines, step("muqz1b")];
   return [...lines, ...step("NvD2E5").steps];
 }
 function talkToAntiSanta(api, player, npc) {
@@ -279,12 +280,7 @@ function action(api, event) {
     case "WNIdVs": case "tS5P_W":
       event.box = item(TOY_CAT);
       return;
-    case "muqz1b": {
-      const missing = Rewards.missingSlots(api, player, Rewards.due(api, player));
-      event.text = event.step.styled.replace("[X]", missing);
-      if (missing === 1) event.text = event.text.replace("slots", "slot");
-      return;
-    }
+    case "muqz1b": return Room.refuse(api, event, Rewards.shortage(api, player), "Christmas");
     case "vv7YA_": {
       const hours = Rewards.hoursLeft(api, player);
       event.text = event.text.replace("[X]", hours);

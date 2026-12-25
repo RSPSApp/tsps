@@ -26,6 +26,7 @@ test('normal natural progression replays the filmed late counts and seven-tick l
   h.move([2075, 6377]);
   t.mock.method(h.fight, 'orb', () => launches.push([h.fight.tick, h.fight.tier]));
   t.mock.method(h.fight, 'roar', () => {});
+  t.mock.method(h.fight.hazards, 'roar', () => {}); // nor the rocks a looped volley's end brings down
   h.step(160);
   const group = tier => launches.filter(([, n]) => n === tier).map(([tick]) => tick);
   assert.deepEqual(group(3), Array.from({length:12}, (_, n) => 69+n));

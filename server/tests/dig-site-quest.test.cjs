@@ -5,6 +5,7 @@
 // move off the older stage layout. Real plugins and Player; no client ran.
 process.env.DISABLE_PLAYER_BOTS = "1";
 const assert = require("node:assert/strict");
+require("./helpers/dig-site-suite.cjs");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
 require("../dist/Server").Server.installProductionPathResolver();
@@ -349,6 +350,8 @@ test("Terry takes only what he is shown, and the finale runs from invitation to 
   mix(f, I.NITROGLYCERIN, I.AMMONIUM_NITRATE);
   mix(f, I.MIXED_CHEMICALS, I.GROUND_CHARCOAL);
   mix(f, I.ARCENIA_ROOT, I.MIXED_CHEMICALS_2);
+  assert.equal(count(f, I.CHEMICAL_COMPOUND), 0, "made on the Continue of the player's line");
+  await play(f);
   assert.equal(count(f, I.CHEMICAL_COMPOUND), 1);
   // 243/920849 ticks 3885, 3893, 3899.
   assert.deepEqual(f.messages, ["You mix the nitrate powder into the liquid.", "It has produced a foul mixture.",
@@ -429,6 +432,7 @@ test("a lost stone tablet is back on its plinth", (t) => {
   assert.equal(count(f, I.STONE_TABLET), 1);
   assert.equal(shown(), 1);
   f.player.getInventory().deleteNumber(I.STONE_TABLET, 1);
+  f.player.setAttribute("dig-site:tablet-taken", undefined); // not saved: gone in a new session
   PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
   assert.equal(shown(), 0, "the tablet is back");
   take();
@@ -540,18 +544,14 @@ test("the Dig Site chest key item packet opens the chemical chest and permits Se
   t.mock.method(f.player.getPacketSender(), "sendSound", (id) => { sounds.push(id); return f.player.getPacketSender(); });
   t.mock.method(f.player, "performAnimation", (a) => { anims.push(a.getId()); });
   await f.use(I.CHEST_KEY_2);
-  // 243/920849 ticks 3741-3743 (and 923068, 923198, 923372): message and locked sound, then the
-  // opening animation and chest sound, then the open chest with the key gone.
+  // Standing by it (rsprox.com 996209c9 ticks 5656-5657): message, both sounds and the opening animation, then the
+  // open chest with the key gone. dig-site-recorded-scenes has the walk up to it.
   for (let i = 0; i < 12 && !f.messages.includes("You use the key in the chest."); i++) f.cycle();
   assert.ok(f.messages.includes("You use the key in the chest."));
-  assert.deepEqual(sounds, [2402]);
-  assert.deepEqual(anims, []);
-  assert.ok(f.chest(2361), "still shut on the message tick");
-  assert.equal(count(f, I.CHEST_KEY_2), 1);
-  f.cycle();
   assert.deepEqual(sounds, [2402, 52]);
   assert.deepEqual(anims, [536]);
-  assert.ok(f.chest(2361), "still shut on the animation tick");
+  assert.ok(f.chest(2361), "still shut on the message tick");
+  assert.equal(count(f, I.CHEST_KEY_2), 1);
   f.cycle();
   assert.ok(f.chest(2360), "key-on-chest opens the real map object");
   assert.equal(f.chest(2361), null, "the closed chest is replaced");
@@ -786,18 +786,18 @@ test("level-3 talisman slot becomes ten coins for owned, banked, delivered and f
   assert.equal(count(lost, I.ANCIENT_TALISMAN), 1, "lost/drop-tricked before hand-in remains recoverable");
 });
 
-test("level-3 soil preserves full-bag and coin-cap overflow without losing the selected reward", async (t) => {
+test("level-3 soil fills the last slot, and coins over the cap fall on the ground", async (t) => {
   const I = core.ItemIdentifiers;
   const ground = f => core.World.getItems().filter(pile => pile.getOwner() === f.player.getUsername());
   for (const [slot, initialCoins, expectedCoins, overflowId, overflowAmount] of [
-    [2, 0, 0, I.BELT_BUCKLE, 1],
     [12, 100, 110, null, 0],
     [12, 2147483645, 2147483647, I.COINS, 8],
   ]) {
     const f = level3Soil(t);
     t.mock.method(Math, "random", () => (slot + 0.5) / 20);
     if (initialCoins) f.player.getInventory().adds(I.COINS, initialCoins);
-    while (f.player.getInventory().getFreeSlots()) f.player.getInventory().adds(I.BRONZE_DAGGER, 1);
+    // A full pack digs nothing (f363cd11 tick 2668): the last slot stays free.
+    while (f.player.getInventory().getFreeSlots() > 1) f.player.getInventory().adds(I.BRONZE_DAGGER, 1);
     await f.use(); f.tick();
     assert.equal(count(f, I.COINS), expectedCoins);
     const piles = ground(f);

@@ -1,0 +1,9 @@
+{
+  "item": "Minigames/Guardians of the Rift",
+  "note": "2026-12-24, branch fix/rift-craft-full-inventory: Craft-rune with guardian essence no longer loses the guardian stone in a full inventory. One essence frees one slot, and the runes and the stone need two when neither is held; the craft is now refused with nothing spent, as at the ordinary altars and with the Rift's combination runes. The lantern's bonus runes count, so a stack at its limit loses none. With Rune-picking on, a rune pouch that holds the rune takes the runes (OSRS Wiki, Rune pouch), and the slot is left for the stone. Ours: the refusal and its line, because the OSRS Wiki doesn't say and no recording was found. Verified by server/tests/rift-combination-runes.test.cjs (real Craft-rune clicks on the Air and Cosmic Altars). Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/minigames/guardiansoftherift/Altars.GuardiansOfTheRift.js",
+    "server/plugins/skills/runecrafting/Lantern.Runecrafting.js",
+    "server/tests/rift-combination-runes.test.cjs"
+  ]
+}

@@ -19,11 +19,12 @@
  *   45    spoken to Boulder
  *   50    squeezed through the broken fence
  *   60    descended the hole into the cave
- *   65/70 crossed the water / stepping stone path made
+ *   65/70 past the narrow gap / stepping stone path made
  *   76    cave exit mined (the entrance loc transform turns clear at 76+)
  *   80    met Mother and heard the tribe out
- *   85    learned the Wise Old Man plan from My Arm outside
- *  110    asked the Wise Old Man for the favour
+ *   85    Mother heard the offers; My Arm is outside
+ *  110    learned the Wise Old Man plan from My Arm (Quest Helper: 85-105 My Arm, 110-115 the Wise Old Man)
+ *  115    asked the Wise Old Man for the favour
  *  120    he asked for a mahogany coffin and a reduced cadava potion
  *  122    coffin built
  *  127    potion received from the Apothecary
@@ -59,8 +60,8 @@
  *  - Wolfbone's burnt-meat reward for the post-quest note hand-in is not given
  *    (the transcript does not show it) and the reward scroll uses the runtime's
  *    standard wording rather than the quest's "You have Made Friends with My Arm!".
- *  - The fight with Mother starts by dousing the Fire of Domination; the prison
- *    escort upstairs is a move rather than a walk.
+ *  - Mother keeps one form until the Fire of Domination is out, rather than protecting
+ *    against the last style used; the prison escort upstairs is a move rather than a walk.
  */
 const Saws = require("../../items/Saws");
 const { createQuestScenes } = require("../QuestScenes");
@@ -132,8 +133,9 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
   ]);
   // Wiki (Mother; Protection prayers): he protects against the last style used until the Fire of Domination is
   // out, then only against Magic ('Once he has switched to Protect From Magic, you have successfully put out the
-  // fire'). The fight here starts with the fire out, so he is the Protect from Magic form (headicons_prayer 2).
-  const MOTHER_BATTLE_MAGIC_NPC_ID = NpcIdentifiers.MOTHER_5; // 8430
+  // fire'), and nothing hurts him while it burns. Here he keeps the first form until then.
+  const MOTHER_BATTLE_LIT_NPC_ID = NpcIdentifiers.MOTHER_3; // 8428
+  const MOTHER_BATTLE_MAGIC_NPC_ID = NpcIdentifiers.MOTHER_5; // 8430 (headicons_prayer 2)
   const SNOWFLAKE_NPC_ID = NpcIdentifiers.SNOWFLAKE; // 8431
   const SNOWFLAKE_NPC_IDS = new Set([
     SNOWFLAKE_NPC_ID,
@@ -226,7 +228,8 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
   const SQUEEZE_SOUND = 2489;
   const WEISS_ARRIVAL_LOCATION = new Location(2851, 3965, 0);
   const CLIFF2_LOCATION = new Location(2855, 3964, 0);
-  const CLIFF3_LOCATION = new Location(2856, 3962, 0);
+  // The near end of the ledge, inside Quest Helper's third cliff zone: where the tied rope is climbed to.
+  const CLIFF3_LOCATION = new Location(2853, 3961, 0);
   const CLIFF4_LOCATION = new Location(2858, 3961, 0);
   const CLIFF5_LOCATION = new Location(2858, 3958, 0);
   // Both ends of each climb between the shore and the town, for a player who has already made the way through.
@@ -241,21 +244,29 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
   ]);
   const ABOVE_WEISS_LOCATION = new Location(2858, 3952, 0);
   const SNEAK_LOCATION = new Location(2887, 3935, 0);
-  const CAVE_LOCATION = new Location(2705, 5795, 0);
-  const WATER_WEST_LOCATION = new Location(2714, 5781, 0);
-  const WATER_EAST_LOCATION = new Location(2733, 5781, 0);
+  const CAVE_LOCATION = new Location(2703, 5797, 0);
+  // Ours (no recording of the cave): its floor is six pieces, joined only by the gap and the water's edges. Each leads to the piece on
+  // its other side, by the axis it lies across: `near` is below or west of it, `far` above or east, from `farFrom` on
+  // (some of the edges are stood on themselves).
+  const CAVE_CROSSINGS = [
+    { axis: "y", line: 5794, farFrom: 5795, near: [2704, 5793], far: [2704, 5795] }, // the narrow gap
+    { axis: "x", line: 2710, farFrom: 2710, near: [2708, 5782], far: [2714, 5781] }, // the western shore
+    { axis: "x", line: 2730, farFrom: 2731, near: [2729, 5781], far: [2733, 5781] }, // the eastern shore
+    { axis: "y", line: 5792, farFrom: 5792, near: [2734, 5791], far: [2734, 5793] }, // the way on through the water
+    { axis: "y", line: 5808, farFrom: 5809, near: [2737, 5807], far: [2737, 5810] }, // the northern shore, by the cave exit
+  ];
   const CAVE_SHORE_LOCATION = new Location(2859, 3968, 0);
   const CAVE_FAR_SIDE_LOCATION = new Location(2854, 3941, 0);
   const FENCE_WEST_LOCATION = new Location(2865, 3938, 0);
   const WEISS_TOWN_LOCATION = new Location(2870, 3936, 0);
-  const THRONE_ROOM_LOCATION = new Location(2868, 3933, 0);
+  const THRONE_ROOM_LOCATION = new Location(2869, 3935, 0); // ours, as Mother's: open floor, clear of the barrel and the fire
   const PRISON_LOCATION = new Location(2852, 10333, 0);
   const PRISON_ODD_MUSHROOM_LOCATION = new Location(2852, 10332, 0);
   const PRISON_SNOWFLAKE_LOCATION = new Location(2851, 10335, 0);
   const PRISON_MY_ARM_LOCATION = new Location(2849, 10333, 0);
   const PRISON_WOM_LOCATION = new Location(2855, 10333, 0);
   const DKW_LOCATION = new Location(2852, 10330, 0);
-  const MOTHER_BATTLE_LOCATION = new Location(2873, 3932, 0);
+  const MOTHER_BATTLE_LOCATION = new Location(2873, 3936, 0);
 
   const PRISON_ZONE = { minX: 2830, maxX: 2858, minY: 10320, maxY: 10355, levels: [0] };
 
@@ -301,7 +312,8 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
   const STAGE_MINED = 76;
   const STAGE_MOTHER = 80;
   const STAGE_PLAN = 85;
-  const STAGE_WOM_ASKED = 110;
+  const STAGE_PLAN_TOLD = 110;
+  const STAGE_WOM_ASKED = 115;
   const STAGE_WOM_TASKS = 120;
   const STAGE_COFFIN_BUILT = 122;
   const STAGE_POTION = 127;
@@ -323,9 +335,13 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
   const STAGE_COMPLETE = 200;
   // What the client is sent where OSRS's value is not the stage's own. 5 is still the talk with Burntmeat, 10 My Arm on the roof,
   // 20 Larry, 25 Larry again, 30 his boat: the cache stands My Arm on the roof (8412) for 5-24 and by the boat (8413) for 25-34.
-  // Snowflake stands by her mother from 80, not 76.
+  // The cache's Tree by the ledge (33327) shows the rope from 45, where Quest Helper sends the player to Boulder; it has the broken
+  // fence from 50. Snowflake stands by her mother from 80, not 76. Quest Helper reads the notes at 195 and takes the player back
+  // to Snowflake at 196.
   const SENT_STAGES = Object.freeze({
-    [STAGE_STARTED]: 10, [STAGE_MY_ARM]: 20, [STAGE_LARRY]: 25, [STAGE_LARRY_AGAIN]: 30, [STAGE_MINED]: 80,
+    [STAGE_STARTED]: 10, [STAGE_MY_ARM]: 20, [STAGE_LARRY]: 25, [STAGE_LARRY_AGAIN]: 30,
+    [STAGE_ROPED]: 45, [STAGE_BOULDER]: 50, [STAGE_MINED]: 80,
+    [STAGE_NOTES]: 195, [STAGE_NOTES_READ]: 196,
   });
 
   // Persisted sub-state.
@@ -541,9 +557,14 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
     } else {
       removeTracked(player, "mfwma:dont-know-what");
     }
-    if (stage >= STAGE_FIRE_OUT && stage < STAGE_MOTHER_DEAD) {
-      const mother = ensureTracked(player, "mfwma:mother", { id: MOTHER_BATTLE_MAGIC_NPC_ID, ...MOTHER_BATTLE_LOCATION, wanderRadius: 0 });
-      mother?.setPrayerActive(PrayerHandler.PROTECT_FROM_MAGIC, true);
+    if (stage >= STAGE_DKW_DEAD && stage < STAGE_MOTHER_DEAD) {
+      const fireOut = stage >= STAGE_FIRE_OUT;
+      const id = fireOut ? MOTHER_BATTLE_MAGIC_NPC_ID : MOTHER_BATTLE_LIT_NPC_ID;
+      const before = trackedNpcs.get(player)?.get("mfwma:mother");
+      const at = (before?.getLocation() ?? MOTHER_BATTLE_LOCATION).clone();
+      if (before && before.getId() !== id) removeTracked(player, "mfwma:mother");
+      const mother = ensureTracked(player, "mfwma:mother", { id, ...at, wanderRadius: 0 });
+      if (fireOut) mother?.setPrayerActive(PrayerHandler.PROTECT_FROM_MAGIC, true);
     } else {
       removeTracked(player, "mfwma:mother");
     }
@@ -555,6 +576,7 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
 
   /** My Arm's shared "the Wise Old Man plan" scene: the first telling, then the recap. */
   function planVariant(player) {
+    advanceTo(player, STAGE_PLAN_TOLD);
     if (!planSeen(player)) {
       setPlanSeen(player, true);
       return "the-wise-dead-man-talking-to-my-arm-snowflake-or-odd-mushroom";
@@ -683,6 +705,11 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
     // end no source has him say anything, so he stays silent there.
     if (quest.isComplete(player)) return false;
     const stage = quest.getStage(player);
+    if (fightsBelow(player)) {
+      event.handled = true;
+      player.moveTo(backToTheFight(player)); // no source has what he says
+      return;
+    }
     if (stage < STAGE_ARRIVED || stage >= STAGE_BOULDER) return;
     event.handled = true;
     advanceTo(player, STAGE_BOULDER);
@@ -966,7 +993,9 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
   /** The cliff path in either direction: the far end of the climb from where the player stands. */
   function climbCliff(event) {
     const { player, objectId } = event;
-    if (!CLIFF_CLIMBS.has(objectId) || quest.getStage(player) < STAGE_MINED) return false;
+    // The rope stays on the tree: a player who came back to the shore climbs by it again.
+    const roped = ropeTied(player) && (objectId === ROPETRAIL_MULTI_OBJECT_ID || objectId === ROPE_TREE_MULTI_OBJECT_ID);
+    if (!CLIFF_CLIMBS.has(objectId) || (quest.getStage(player) < STAGE_MINED && !roped)) return false;
     event.handled = true;
     const [near, far] = CLIFF_CLIMBS.get(objectId);
     const at = player.getLocation();
@@ -1036,6 +1065,12 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
     event.destination = { x, y: 3941, z: 0 };
   }
 
+  /** The tree stands up on the ledge, out of reach of the shore: from below it is used from the foot of its trail. */
+  function approachRopeTree(event) {
+    if (event.objectId !== ROPE_TREE_MULTI_OBJECT_ID || event.sourceLocation.y < CLIFF2_LOCATION.getY()) return;
+    event.destination = { x: CLIFF2_LOCATION.getX(), y: CLIFF2_LOCATION.getY(), z: 0 };
+  }
+
   function descendHole(player) {
     if (quest.getStage(player) >= STAGE_MINED) {
       walkThroughCave(player, CAVE_SHORE_LOCATION);
@@ -1047,25 +1082,24 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
     startTranscript(api, player, SQUIRREL_NPC_ID, PAGE, "troll-diplomacy-home-invasion-descending-hole-after-evading-all-the-trolls");
   }
 
-  function crossWater(player) {
-    const stage = quest.getStage(player);
-    if (stage < STAGE_CAVE) return;
-    const crossings = waterCrossings(player);
-    if (crossings === 0) {
+  /** The narrow gap or a water's edge: to the piece of floor on its other side, with what the quest makes of getting there. */
+  function crossCave(player, object) {
+    if (quest.getStage(player) < STAGE_CAVE) return;
+    const at = object.getLocation(), from = player.getLocation();
+    const crossing = CAVE_CROSSINGS.find(({ axis, line }) => (axis === "x" ? at.getX() : at.getY()) === line);
+    if (!crossing) return;
+    const [x, y] = (crossing.axis === "x" ? from.getX() : from.getY()) >= crossing.farFrom ? crossing.near : crossing.far;
+    player.moveTo(new Location(x, y, 0));
+    // Quest Helper has 60 for the cave's first part only, and goes on past the gap at 65.
+    advanceTo(player, STAGE_WATER);
+    if (crossing.line === 5792 && y > 5792 && waterCrossings(player) === 0) {
       setWaterCrossings(player, 1);
-      advanceTo(player, STAGE_WATER);
-      player.moveTo(WATER_WEST_LOCATION);
       play(player, "troll-diplomacy-home-invasion-upon-walking-close-enough-to-the-cave-exit");
-      return;
     }
-    if (crossings === 1) {
-      setWaterCrossings(player, 2);
+    if (crossing.line === 5808 && y > 5808 && quest.getStage(player) < STAGE_STONES) {
       advanceTo(player, STAGE_STONES);
-      player.moveTo(WATER_EAST_LOCATION);
       play(player, "troll-diplomacy-home-invasion-upon-creating-a-long-enough-stepping-stone-path");
-      return;
     }
-    player.moveTo(player.getLocation().getX() > WATER_WEST_LOCATION.getX() + 10 ? WATER_WEST_LOCATION : WATER_EAST_LOCATION);
   }
 
   const inCave = new WeakSet();
@@ -1093,7 +1127,21 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
     Scenes.later(player, 3, () => faded && Scenes.fade(player, false));
   }
 
+  const fightsBelow = (player) => quest.getStage(player) >= STAGE_PRISON && quest.getStage(player) < STAGE_MOTHER_DEAD;
+
+  /** Where the fight stood when the player left or died, its bosses new: "start the fight with Mother from the beginning" (Wiki). */
+  function backToTheFight(player) {
+    removeTracked(player, "mfwma:dont-know-what");
+    removeTracked(player, "mfwma:mother");
+    syncPrisonNpcs(player);
+    return (quest.getStage(player) < STAGE_DKW_DEAD ? PRISON_LOCATION : THRONE_ROOM_LOCATION).clone();
+  }
+
   function mineCaveEntrance(player) {
+    if (fightsBelow(player)) {
+      walkThroughCave(player, backToTheFight(player));
+      return;
+    }
     if (quest.getStage(player) >= STAGE_MINED) {
       walkThroughCave(player, CAVE_FAR_SIDE_LOCATION);
       return;
@@ -1303,14 +1351,9 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
       descendHole(player);
       return;
     }
-    if (objectId === NARROW_GAP_OBJECT_ID) {
+    if (objectId === NARROW_GAP_OBJECT_ID || WATERS_EDGE_OBJECT_IDS.has(objectId) || objectId === WATERLINE_HINT_OBJECT_ID) {
       event.handled = true;
-      player.moveTo(CAVE_LOCATION);
-      return;
-    }
-    if (WATERS_EDGE_OBJECT_IDS.has(objectId) || objectId === WATERLINE_HINT_OBJECT_ID) {
-      event.handled = true;
-      crossWater(player);
+      crossCave(player, event.object);
       return;
     }
     if (objectId === CAVE_EXIT_BLOCKED_OBJECT_ID) {
@@ -1622,10 +1665,12 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
   api.onObjectInteraction("Boat", { Weiss: sailToWeiss, Iceberg: sailToIceberg });
   api.onCustomEvent("larry:coast-boat", boardLentBoat);
   api.onObjectRoute(approachHole);
+  api.onObjectRoute(approachRopeTree);
   api.onObjectInteraction(handleObjectInteraction);
   api.onCustomEvent("ladders:climb", climbCliff); // the rope: the ladders plugin would ask which way to climb
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.onItemAction("Weiss fire notes", { Read: readNotes });
+  api.onNpcImmune(MOTHER_BATTLE_LIT_NPC_ID, (event) => { event.immune = true; });
   api.onNpcDeath(handleNpcDeath);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);

@@ -3,6 +3,7 @@
 // Wiki 2026 Easter event, Rewards: Archibald; two noted Easter eggs with at least 25 hours
 // of play time; and every Easter reward from earlier years, reclaimable from Diango.
 const Progress = require("./Progress.EasterEvents");
+const Room = require("./Room.SeasonalEvents");
 const EVENT_KEY = "easter-2026";
 const COMPANION = "easter26_egg_companion";
 const RUNAWAY = "easter26_runaway_egg";
@@ -40,32 +41,21 @@ function rewards(api, player) {
   if (eligibleForRares(api, player)) rows.push({ ...RARE, id: itemId(api, RARE.symbol) });
   return rows;
 }
-/** Plans the grant on a copy of the inventory: the rewards, then handing over the runaway egg. */
+/** The rewards due for the runaway egg, and what keeps them out of the inventory while the egg is still in it. */
 function plan(api, player) {
-  const state = Progress.read(player), inventory = player.getInventory(), runaway = itemId(api, RUNAWAY);
-  if (!state.caught || state.complete || inventory.getAmount(runaway) < 1) return null;
-  const copy = new api.core.Inventory(player).setItems(inventory.getCopiedItems());
+  const state = Progress.read(player);
+  if (!state.caught || state.complete || player.getInventory().getAmount(itemId(api, RUNAWAY)) < 1) return null;
   const rows = rewards(api, player);
-  let missing = 0;
-  for (const row of rows) {
-    const reward = new api.core.Item(row.id, row.amount);
-    if (copy.getAddableAmount(reward) !== row.amount) { missing++; continue; }
-    copy.add(reward, false);
-  }
-  if (missing) return { missing, rows };
-  copy.deleteAtSlot(copy.getSlotForItemId(runaway), 1, false);
-  return { missing: 0, rows, items: copy.getItems() };
+  return { rows, short: Room.shortage(api, player, rows) };
 }
-function missingSlots(api, player) {
-  return plan(api, player)?.missing ?? 0;
-}
+function shortage(api, player) { return plan(api, player)?.short ?? null; }
 /** Any completed Easter event unlocks Rabbit Hop (Wiki: Rabbit Hop). The line is the one live sends in Halloween's event. */
 function unlockEmote(api, player, announce = true) {
   api.emitCustomEvent("emotes:unlock", { player, varbit: "emote_bunny_hop", announce });
 }
 function claim(api, player) {
   const next = plan(api, player);
-  if (!next || next.missing) return false;
+  if (!next || next.short) return false;
   // The plan above keeps Easter's own rule (rewards must fit before the runaway egg's slot
   // frees up); EventScheduler's grant then takes the egg, adds the rewards, unlocks Diango's
   // catalogue and records the once-per-account completion in one commit.
@@ -130,4 +120,4 @@ function importClaim(api, { player }) {
   unlockEmote(api, player, false);
 }
 
-module.exports = { EVENT_KEY, importClaim, UNLOCKS, RARE_PLAY_SECONDS, plan, missingSlots, claim, show, showNextTick, closeScroll, clear };
+module.exports = { EVENT_KEY, importClaim, UNLOCKS, RARE_PLAY_SECONDS, plan, shortage, claim, show, showNextTick, closeScroll, clear };

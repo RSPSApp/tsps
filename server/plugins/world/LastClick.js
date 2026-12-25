@@ -29,10 +29,14 @@ function stillOn(player, from, reach) {
  * For a talk, beside its `npc`, or on or next to the tile it began on (`from`): he may wander off while the player reads.
  * For a menu, or a talk nobody stands by, on the tile it was opened on (`from`). One of them is needed: nobody is there without.
  */
-function stillThere(player, { npc = null, from = null }) {
-  const there = npc ? npc.isRegistered() && (stillWith(player, npc) || (from && stillOn(player, from, 1)))
-    : from && stillOn(player, from, 0);
-  if (there) return true;
+function isThere(player, { npc = null, from = null }) {
+  return !!(npc ? npc.isRegistered() && (stillWith(player, npc) || (from && stillOn(player, from, 1)))
+    : from && stillOn(player, from, 0));
+}
+
+/** {@link isThere}, and the player is told when not. */
+function stillThere(player, place) {
+  if (isThere(player, place)) return true;
   player.sendMessage("I can't reach that!");
   return false;
 }
@@ -70,4 +74,4 @@ function tileOf(player) {
   return tile;
 }
 
-module.exports = { maySetOff, talkMaySetOff, stillThere, placeOf, tileOf };
+module.exports = { maySetOff, talkMaySetOff, isThere, stillThere, placeOf, tileOf };

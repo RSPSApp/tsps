@@ -508,6 +508,9 @@ module.exports = {
     api.onInterfaceActionClick(Screens.clickEvents);
     api.onInterfaceActionClick(Screens.clickForm);
     api.onInterfaceActionClick(Screens.clickHall);
+    api.onCustomEvent("player:appearance-customisations", (event) => {
+      event.customisations = Screens.appearanceCustomisations(event.player);
+    });
     api.onCustomEvent("player:varp-transmit", Screens.varpTransmitted);
     api.onPlayerLevelUp(Broadcasts.levelUp);
     api.onPlayerDeathDrops(Broadcasts.deathDrops);

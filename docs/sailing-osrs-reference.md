@@ -443,7 +443,7 @@ From a capture of building and removing a range on a sloop in the shipyard.
 5. sets the hotspot varbits and `facilities_unaltered` 0;
 6. replaces the placeholder with the facility's loc (range 59682) on the deck.
 
-Without a saw and a hammer, the same tick resets the customisation varbits, closes 939 and opens `objectbox_double` with the saw (8794) and hammer (2347): "You need a saw and a hammer in order to build a<br>facility." (rsprox 960). The yard's Crate of saws (59733) and Crate of hammers (59732) Take-from gives one a tick after reaching it, with sound 2582 and an item box "You take a saw from the crate." (rsprox 960, 3448, 3651).
+Without a saw and a hammer, the same tick resets the customisation varbits, closes 939 and opens `objectbox_double` with the saw (8794) and hammer (2347): "You need a saw and a hammer in order to build a<br>facility." (rsprox 960). The yard's Crate of saws (59733) and Crate of hammers (59732) Take-from gives one a tick after reaching it, with sound 2582 and an item box "You take a saw from the crate." (rsprox 960, 3448, 3651). A player who carries one gets only the box "The crate is full of saws, but you leave them as you already have one." ([Wiki](https://oldschool.runescape.wiki/w/Transcript:Crate_of_saws)).
 
 There's no message.
 
@@ -689,8 +689,13 @@ can be reclaimed from the hold when lost, without an earlier deposit. The new re
 path checks inventory, every bank tab and equipment; both captain's-log versions count
 as owned, and diving gear is checked per part. Existing withdrawals of explicitly stored
 copies retain their behavior. A full inventory and the existing current-duck-at-sea veto
-still refuse without consuming stored state. This change does not add the separate
-right-click Take all operation.
+still refuse without consuming stored state. There is no "Take all":
+the Wiki's Sea charting page mentions a right-click "Take all" for these tools, but the
+revision 243 client doesn't have one. Script 8877, which draws the tools (943:18), gives
+each only option 1, "Take"; no hold object and no other part of the window has it; and live
+enables only that option (`if_setevents_v2` com=943:18, 0 to 4, `[OP1]`: rsprox.com
+`de12e37fd309499aaeb451714b86cd9c` tick 322, normal world 378, and
+`f4cc2ba806c445faa5322ec1ed829fe5` tick 379, normal world 426).
 
 Active revision-242 script 9138 confirms the unlocks: captain's log always; spyglass needs
 varbit 18314 >= 50; duck also 18282 >= 40; crowbar also 18317 >= 20; diving gear also

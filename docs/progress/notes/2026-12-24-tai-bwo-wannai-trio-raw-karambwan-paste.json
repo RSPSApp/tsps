@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Tai Bwo Wannai Trio",
+  "note": "2026-12-24, branch fix/tai-bwo-wannai-trio-rsprox-parity: grinding a raw Karambwan says \"You grind the raw Karambwan to form a sticky paste.\" (rsprox.net 1653, revision 226, a normal world, t558, t560, t563). Verified by server/tests/tai-bwo-wannai-trio-rsprox-parity.test.cjs. Task statuses unchanged."
+}

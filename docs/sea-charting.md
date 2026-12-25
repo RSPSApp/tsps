@@ -125,8 +125,9 @@ click lets go of it (`facility_lockedin` 3->0, `player_at_helm` 1->0, `helm_stat
 - An item used on it: `Nothing interesting happens.` (core).
 - The Port Sarim task board (Inspect) and salvaging station (Sort-salvage) chart their task
   before doing what they do.
-- The crab statue on Wintumber Island also adds a Medallion fragment, with its collection log
-  line and an object box.
+- The crab statue on Wintumber Island also adds a [Medallion fragment](medallion-of-the-deep.md), with its collection log
+  line and an object box, and the crab dance emote. Both only on the island, not from a boat, and charting it again there
+  gives what is missing ([Wiki](https://oldschool.runescape.wiki/w/Wintumber_Island?oldid=15396919)).
 
 **Spyglass** (rsprox 3455, 3467 and others): Look-through near an uncharted view's hint marker.
 From the helm, the click lets go of it and the rest starts a tick later.
@@ -269,8 +270,8 @@ Fremennik Strait view, 2366,3890, is a typo for the marker's 2366,3777).
 - A mermaid's wrong answer (the Wiki): `I don't think that's right... You should try again.` and
   the riddle again. Under 38 Sailing (the Wiki): `I don't think you are practised enough to dive
   here. I don't want you getting swept away!` and `You need a Sailing level of 38 to dive here.`
-  Talk-to follows the Wiki's transcript. The Medallion of the deep (which also lets you dive) isn't
-  in our cache. Turtle Belt's riddle (no recording) is Selina's clue from the Wiki in the other
+  Talk-to follows the Wiki's transcript. The [Medallion of the Deep](medallion-of-the-deep.md) does in place of the helmet
+  and the apparatus (Wiki). Turtle Belt's riddle (no recording) is Selina's clue from the Wiki in the other
   clues' words. Mermaids are used from the deck within 12 tiles.
 - Charles with nothing owed or under an ocean's level: his transcript's lines. Get-training
   plays the same lines without the menu. `sailing_charting_tutor_met` is set once anything is

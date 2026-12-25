@@ -435,7 +435,7 @@ export class PlayerRenderer {
         if (!this.isFirstPersonArmsPlayer(pid, appearance)) {
             return appearance;
         }
-        return new PlayerAppearance(
+        const arms = new PlayerAppearance(
             appearance.gender,
             appearance.colors,
             appearance.kits,
@@ -445,6 +445,10 @@ export class PlayerRenderer {
             true,
             appearance.visualClockKey,
         );
+        appearance.colorTextureOverrides.forEach((override, slot) => {
+            if (override) arms.colorTextureOverrides[slot] = override;
+        });
+        return arms;
     }
 
     private isFirstPersonArmsPlayer(pid: number, appearance?: PlayerAppearance): boolean {

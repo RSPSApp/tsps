@@ -53,17 +53,15 @@
  *    a secretary or director (no source gives a message). Talking to another company's
  *    secretary with a task taken or on offer cancels it (-2 to the old company) and switches;
  *    the Wiki only says "Progress is not shared between companies".
- *  - The opening uses the Wiki's event order, dedicated cache151/152/172 and
- *    integrated model7023/sequence2138 in a private copy. Camera/reading times are
- *    authored, not captured retail choreography. Recordings3278/70 show optional
- *    Skip only; the current server's optional Skip policy is retained. Later
- *    statue/council scenes remain transcript prose.
+ *  - The opening is live's, from recordings (../giantdwarf/Opening.GiantDwarf.js). Recordings3278/70 show the
+ *    optional Skip only; the current server's optional Skip policy is retained.
+ *  - The Consortium's meeting and the statue after it remain transcript prose: every recorded player took the
+ *    minutes instead, so no source has the scene's cameras, places or timing.
  */
 module.exports = function registerGiantDwarfQuest(api) {
-  const { ActionDialogue, DialogueChainBuilder, Item, ItemIdentifiers, Location, MagicSpellbook,
-    NpcIdentifiers, ObjectIdentifiers, Skill, StatementDialogue } = api.core;
+  const { Item, ItemIdentifiers, Location, MagicSpellbook, NpcIdentifiers, ObjectIdentifiers, Skill } = api.core;
   const { registerQuest, startTranscript, loadTranscripts } = require("../QuestRuntime");
-  const { createQuestScenes } = require("../QuestScenes");
+  const { createOpening } = require("../giantdwarf/Opening.GiantDwarf");
   const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   const { aboard } = require("../../world/Landing");
   const { journal } = require("../giantdwarf/Journal.GiantDwarf");
@@ -74,23 +72,7 @@ module.exports = function registerGiantDwarfQuest(api) {
 
   const PAGE = "The Giant Dwarf";
   const FADE_UID = (161 << 16) | 1;
-  // Matching cache242: centered 512x334 mainmodal, separate from the ordinary chatbox.
-  const BOAT_SCENE_UID = (161 << 16) | 16;
-  const BOAT_STORY_GROUP = 151;
-  const BOAT_TITLES_GROUP = 152;
-  const BOAT_CRASH_GROUP = 172;
-  // Actual7023 skins/base205/7518 frames link both the boat assembly and statue
-  // breakup to this native sequence.172:2 is parchment and172:3 the planar map.
-  const BOAT_INTEGRATED_MODEL_UID = (BOAT_CRASH_GROUP << 16) | 4;
-  const BOAT_CRASH_SEQUENCE = 2138;
-  // 310 +65*7 +6*5 graphics cycles before the final20001 hold: nominal15.9s.
-  //27world ticks is our authored schedule, not observed retail/client timing.
-  const BOAT_CRASH_TICKS = 27;
-  const BOAT_GUARD_ID = NpcIdentifiers.BLACK_GUARD_BERSERKER;
   const BOAT_VELDABAN_ID = NpcIdentifiers.COMMANDER_VELDABAN;
-  const BOAT_TITLE_PARENTS = [0, 3, 6];
-  const BOAT_STORY_LINES = 9;
-  const BOAT_SCENE_RECOVERY_ATTRIBUTE = "giant-dwarf:boat-scene-exit";
 
   const BOATMAN_START_VARIANT = "starting-off-talking-to-dwarven-boatman";
   const VELDABAN_AGAIN_VARIANT = "starting-off-talking-to-veldaban-again-after-agreeing-to-help";
@@ -417,26 +399,6 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
   const BLACK_GUARD_HQ_TILE = new Location(2827, 10214, 0);
   const BLASIDAR_HOUSE_TILE = new Location(2907, 10206, 0);
 
-  // Current cache placement roots7031/7040/7042 all originate at2878,10177,
-  // type10/rotation0, effectiveplanes2/1/0. Use their concrete intact children
-  // privately instead of changing577/575 or the real city's quest state.
-  const BOAT_STATUE_PARTS = [
-    { id: ObjectIdentifiers.GIANT_DWARF_4, x: 2878, y: 10177, z: 2, type: 10, face: 0 },
-    { id: ObjectIdentifiers.GIANT_DWARF_12, x: 2878, y: 10177, z: 1, type: 10, face: 0 },
-    { id: ObjectIdentifiers.GIANT_DWARF_13, x: 2878, y: 10177, z: 0, type: 10, face: 0 },
-  ];
-  const BOAT_CITY_DOCK = [2888, 10226, 0];
-  const BOAT_GUARD_TILES = [[2887, 10226, 0], [2889, 10226, 0]];
-  const BOAT_SCENE_SOURCE_CHUNK = [350, 1266];
-  const BOAT_SCENE_CHUNKS = 13;
-  const BOAT_SCENE_BOUNDS = [[2800, 2903, 10128, 10231, 0]];
-  const BOAT_SAFE_EXIT = [2827, 10214, 0];
-  // Palace polygon/statue map pin from Wiki; views are authored inside the copied map.
-  const BOAT_PALACE_VIEW = [[2888, 10212, 1000], [2880, 10201, 400]];
-  const BOAT_CITY_VIEW = [[2854, 10217, 900], [2849, 10205, 200]];
-  const BOAT_STATUE_VIEW = [[2885, 10192, 1100], [2879, 10179, 500]];
-  const BOAT_DOCK_VIEW = [[2894, 10231, 700], [2888, 10226, 150]];
-
   const BETWEEN_A_ROCK = "between_a_rock";
   const KNIGHTS_SWORD = "the_knights_sword";
 
@@ -513,9 +475,10 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
   const meetingCompany = new WeakMap(); // player -> company id during the meeting
 
   let quest;
-  const BoatScenes = createQuestScenes(api, {
-    onEnd: onBoatSceneEnd,
-    recoveryAttribute: BOAT_SCENE_RECOVERY_ATTRIBUTE,
+  const Opening = createOpening(api, {
+    canPlay: (player) => stageOf(player) === STAGE_STARTED && !player.busy(),
+    lines: openingLines,
+    onHeadquarters: veldabanOffers,
   });
 
   // ==========================================================================
@@ -1184,10 +1147,6 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
   function handleLine(event) {
     const { player, npcId, text } = event;
     if (typeof text !== "string" || text.length === 0) return;
-    const boatScene = BoatScenes.get(player);
-    if (boatScene?.phase === "dock" && event.step?.presentation === "overhead" && text === "Halt!") {
-      event.actors = boatScene.guards;
-    }
     if (BOATMAN_NPC_IDS.has(npcId) && text === BOATMAN_RETURN_REPLY && stageOf(player) >= STAGE_STARTED) {
       // Keep the actual affirmative player line, and travel only once it is continued.
       const after = event.after;
@@ -1409,214 +1368,21 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
     });
   }
 
-  /** A held chain is replaced only by this scene's next canonical transcript phase. */
-  function boatSceneHold(scene) {
-    const player = scene.owner, sender = player.getPacketSender();
-    const owner = Object.freeze({});
-    scene.dialogueOwner = owner;
-    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
-      new ActionDialogue(0, { execute: () => sender.withChatboxOwner(owner,
-        () => StatementDialogue.send(player, "", false)) }, true)
-    ), owner);
-    scene.heldDialogue = player.getDialogueManager().getCurrent();
-  }
-
-  function closeBoatOverlay(scene) {
-    if (scene.overlay) scene.owner.getPacketSender().closeSubInterfaceMount(scene.overlay);
-    scene.overlay = null;
-  }
-
-  function boatOverlay(scene, group) {
-    if (!retainBoatScene(scene)) return false;
-    const sender = scene.owner.getPacketSender();
-    // Even a same-group reopen must really close/unload its old animation frames first.
-    closeBoatOverlay(scene);
-    const mounted = sender.mountSubInterface(BOAT_SCENE_UID, group, 1);
-    // interface:opened runs synchronously and may replace this mount or end the scene.
-    if (BoatScenes.get(scene.owner) !== scene) {
-      sender.closeSubInterfaceMount(mounted);
-      return false;
-    }
-    scene.overlay = mounted;
-    return retainBoatScene(scene);
-  }
-
-  function boatSceneTitle(scene, parent) {
-    if (!boatOverlay(scene, BOAT_TITLES_GROUP)) return false;
-    const sender = scene.owner.getPacketSender();
-    for (const layer of BOAT_TITLE_PARENTS) {
-      sender.sendInterfaceDisplayState((BOAT_TITLES_GROUP << 16) | layer, layer !== parent);
-    }
-    return true;
-  }
-
-  function boatSceneStory(scene, after) {
-    if (!boatOverlay(scene, BOAT_STORY_GROUP)) return;
-    const sender = scene.owner.getPacketSender();
-    for (let line = 0; line < BOAT_STORY_LINES; line++) {
-      sender.sendInterfaceDisplayState((BOAT_STORY_GROUP << 16) | line, true);
-      boatSceneLater(scene, line * 3 + 1, () => {
-        sender.sendInterfaceDisplayState((BOAT_STORY_GROUP << 16) | line, false);
-      });
-    }
-    // Authored reading time. Reveal the cache's hidden PARENTS, not just text children9..17.
-    boatSceneLater(scene, 32, after);
-  }
-
-  function resumeBoatTranscript(scene, stepId, npcId) {
-    if (!retainBoatScene(scene)) return;
+  /** The transcript's lines on the boat and on the dock, between the opening's stage directions. */
+  function openingLines() {
     const steps = loadTranscripts(api)?.[PAGE]?.variants?.[BOATMAN_START_VARIANT];
-    const tail = transcriptTailAfter(steps, stepId);
-    if (!tail) throw new Error(`Missing canonical Giant Dwarf scene continuation ${stepId}`);
-    const player = scene.owner, sender = player.getPacketSender();
-    const previousOwner = scene.dialogueOwner;
-    if (!startTranscript(api, player, npcId, PAGE, BOATMAN_START_VARIANT, () => tail, null, { scoped: true })) {
-      throw new Error(`Cannot resume Giant Dwarf scene continuation ${stepId}`);
-    }
-    const manager = player.getDialogueManager();
-    scene.dialogueOwner = manager.getOwner();
-    scene.heldDialogue = null;
-    if (!scene.dialogueOwner) throw new Error("Giant Dwarf scene transcript has no scoped owner");
-    // An initial timed overhead has not opened a new chatbox yet. Transfer only our
-    // preceding held presentation to its new canonical owner, never a foreign replacement.
-    if (manager.getCurrent() instanceof ActionDialogue && sender.getChatboxOwner() === previousOwner) {
-      sender.withChatboxOwner(scene.dialogueOwner, () => StatementDialogue.send(player, "", false));
-    }
+    const between = (from, to) => {
+      const tail = transcriptTailAfter(steps, from) ?? [];
+      return tail.slice(0, Math.max(0, tail.findIndex((step) => step.id === to)));
+    };
+    return { boat: between("RKXHvp", "2B7gDn"), dock: between("2B7gDn", "TWPrRb") };
   }
 
-  function onBoatSceneEnd(player, scene, logout) {
-    closeBoatOverlay(scene);
-    const manager = player.getDialogueManager(), sender = player.getPacketSender();
-    if (scene.dialogueOwner) {
-      sender.closeChatboxFor(scene.dialogueOwner);
-      // The visible chatbox may now belong to another feature while our old chain
-      // still exists. Stop that chain without closing the foreign presentation.
-      if (manager.getOwner() === scene.dialogueOwner) manager.reset();
-    }
-    // QuestScenes removes the private map/actors and restores controls/camera. A forced
-    // boundary exit must not leave a player just outside the destroyed allocation.
-    if (!scene.finished && !logout) player.moveTo(BLACK_GUARD_HQ_TILE.clone());
-    // The normal completion caller alone resumes Veldaban; interruption never offers a task.
-  }
-
-  function cancelBoatScene(player) {
-    BoatScenes.end(player, false);
-  }
-
-  function ownsBoatScene(scene) {
-    const player = scene.owner;
-    if (BoatScenes.get(player) !== scene) return false;
-    const manager = player.getDialogueManager(), sender = player.getPacketSender();
-    return !!scene.dialogueOwner && manager.isActive() && manager.getOwner() === scene.dialogueOwner
-      && (!scene.heldDialogue || manager.getCurrent() === scene.heldDialogue)
-      && sender.getChatboxGroupId() >= 0 && sender.getChatboxOwner() === scene.dialogueOwner
-      && (!scene.overlay || sender.getSubInterfaceAt(BOAT_SCENE_UID) === scene.overlay);
-  }
-
-  function retainBoatScene(scene) {
-    if (ownsBoatScene(scene)) return true;
-    // A stale callback must not cancel a different, newer scene.
-    if (BoatScenes.get(scene.owner) === scene) cancelBoatScene(scene.owner);
-    return false;
-  }
-
-  function boatSceneLater(scene, ticks, callback) {
-    BoatScenes.later(scene, ticks, () => {
-      // Global tasks run BEFORE area processing. Check before every deferred camera,
-      // widget/loc/actor write or transcript handoff, not merely at the end of the tick.
-      if (retainBoatScene(scene)) callback();
-    });
-  }
-
-  function boatSceneProcess(player, mobile) {
-    if (mobile !== player) return;
-    const scene = BoatScenes.get(player);
-    if (scene) retainBoatScene(scene);
-  }
-
-  function startBoatOpening(player) {
-    if (stageOf(player) !== STAGE_STARTED || BoatScenes.get(player) || player.busy()
-      || player.getPrivateArea?.() || player.getPacketSender().getSubInterfaceAt(BOAT_SCENE_UID)) return false;
-    const scene = BoatScenes.open(player, "giant-dwarf-boat", BOAT_SCENE_BOUNDS, {
-      barsFollowers: true, allowSummonPet: false, process: mobile => boatSceneProcess(player, mobile),
-    }, {
-      instance: { sourceChunk: BOAT_SCENE_SOURCE_CHUNK, size: BOAT_SCENE_CHUNKS },
-      at: BOAT_CITY_DOCK, exit: BOAT_SAFE_EXIT,
-    });
-    scene.phase = "palace";
-    BoatScenes.controls(player, true, true);
-    boatSceneHold(scene);
-    scene.statueParts = BOAT_STATUE_PARTS.map(part => BoatScenes.loc(scene, part));
-    BoatScenes.camera(player, ...BOAT_PALACE_VIEW);
-    if (!boatSceneTitle(scene, 0)) return false;
-    boatSceneLater(scene, 6, () => {
-      scene.phase = "story";
-      boatSceneStory(scene, () => {
-        scene.phase = "city";
-        BoatScenes.camera(player, ...BOAT_CITY_VIEW);
-        if (!boatSceneTitle(scene, 3)) return;
-        boatSceneLater(scene, 6, () => {
-          scene.phase = "statue";
-          BoatScenes.camera(player, ...BOAT_STATUE_VIEW);
-          if (!boatSceneTitle(scene, 6)) return;
-          boatSceneLater(scene, 6, () => {
-            if (!boatOverlay(scene, BOAT_CRASH_GROUP)) return;
-            scene.phase = "map";
-            // Fresh close/unload before mount, then pause in the same turn. Reusing
-            //2138 alone cannot reset client modelFrame/modelFrameCycle counters.
-            player.getPacketSender().sendInterfaceAnimation(BOAT_INTEGRATED_MODEL_UID, -1);
-            resumeBoatTranscript(scene, "RKXHvp", NpcIdentifiers.DWARVEN_BOATMAN_3);
-          });
-        });
-      });
-    });
-    return true;
-  }
-
-  function crashBoatOpening(player) {
-    const scene = BoatScenes.get(player);
-    if (!scene || scene.phase !== "map" || !retainBoatScene(scene)) return false;
-    scene.phase = "crash";
-    boatSceneHold(scene);
-    // The native integrated animation moves its boat and breaks its statue;
-    // moving the separate parchment/map widgets would move the wrong geometry.
-    player.getPacketSender().sendInterfaceAnimation(BOAT_INTEGRATED_MODEL_UID, BOAT_CRASH_SEQUENCE);
-    boatSceneLater(scene, BOAT_CRASH_TICKS, () => {
-      if (player.getPacketSender().getSubInterfaceAt(BOAT_SCENE_UID) !== scene.overlay) {
-        cancelBoatScene(player);
-        return;
-      }
-      // Remove only this copy's intact presentation after the native breakup.
-      // The real city and its quest-controlled transforms remain untouched.
-      for (const part of scene.statueParts.splice(0)) api.core.ObjectManager.deregister(part, true);
-      closeBoatOverlay(scene);
-      scene.phase = "dock";
-      BoatScenes.camera(player, ...BOAT_DOCK_VIEW);
-      scene.guards = BOAT_GUARD_TILES.map(at => BoatScenes.actor(scene, BOAT_GUARD_ID, at, BOAT_CITY_DOCK));
-      if (scene.guards.some(npc => !npc)) { cancelBoatScene(player); return; }
-      // World builds the owner's local NPC view after tasks and before flushing.
-      // Explicit overhead actors must already be in that view: speaking in this
-      // spawn callback would reject the guards and cancel an otherwise valid scene.
-      // Keep the held owner until the next tick; the guarded callback also refuses
-      // Escape, logout or a foreign presentation during this visibility boundary.
-      boatSceneLater(scene, 1, () => resumeBoatTranscript(scene, "2B7gDn", BOAT_GUARD_ID));
-    });
-    return true;
-  }
-
-  function finishBoatOpening(player) {
-    const scene = BoatScenes.get(player);
-    if (!scene || scene.phase !== "dock" || !retainBoatScene(scene)) return false;
-    scene.finished = true;
-    BoatScenes.end(player, false);
-    player.moveTo(BLACK_GUARD_HQ_TILE.clone());
-    const remainder = veldabanOfferRemainder(), sender = player.getPacketSender();
-    // A synchronous close hook may have opened another feature during teardown.
-    if (remainder && !player.getDialogueManager().isActive() && sender.getChatboxGroupId() < 0
-      && !sender.getSubInterfaceAt(BOAT_SCENE_UID)) {
-      startTranscript(api, player, BOAT_VELDABAN_ID, PAGE, BOATMAN_START_VARIANT, () => remainder);
-    }
-    return true;
+  /** The opening has played: Veldaban speaks, unless something else already has the player's screen. */
+  function veldabanOffers(player) {
+    const remainder = veldabanOfferRemainder();
+    if (!remainder || player.getDialogueManager().isActive() || player.getPacketSender().getChatboxGroupId() >= 0) return;
+    startTranscript(api, player, BOAT_VELDABAN_ID, PAGE, BOATMAN_START_VARIANT, () => remainder);
   }
 
   function handleAction(event) {
@@ -1625,11 +1391,7 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
       case "RV7CMp":
         if (!talkMaySetOff(event)) return;
         event.handled = true;
-        if (!startBoatOpening(player)) event.end = true;
-        return;
-      case "2B7gDn":
-        event.handled = true;
-        if (!crashBoatOpening(player)) event.end = true;
+        if (!Opening.play(player)) event.end = true;
         return;
       case "rbNSPj": {
         // Retain the existing optional Skip policy; it is not a universal retail-world claim.
@@ -1641,9 +1403,9 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
         if (remainder) event.steps = remainder;
         return;
       }
-      case "TWPrRb":
+      case "TWPrRb": // the arrival belongs to the opening, which plays its lines itself
         event.handled = true;
-        if (!finishBoatOpening(player)) event.end = true;
+        event.end = true;
         return;
       case "GVSGRf": {
         event.handled = true;

@@ -1,4 +1,4 @@
-const { hasKey, ownsStoredKey } = require("../../items/KeyAvailability");
+const { hasKey } = require("../../items/KeyAvailability");
 /**
  * Spirits of the Elid (members).
  *
@@ -15,8 +15,8 @@ const { hasKey, ownsStoredKey } = require("../../items/KeyAvailability");
  * tick 5036), 27 ancestral door opened, 30 lake door opened after the three
  * channels, 35 spirits told of the statuette, 40 mayor named the crevice,
  * 50 genie deal accepted, 55 sole traded for the statuette, 60 complete.
- * Lost key/shoes are re-placed on login and lost torn robes can be searched
- * again from the shrine cupboard.
+ * The key and the mayor's shoes are the world's own floor items (ground-items.json), and lost
+ * torn robes can be searched for again in the shrine cupboard.
  *
  * The seven side bits live in varbit 1445 "elid_shiratti", 1446-1448
  * "elid_black/white/greygolem", 1449-1451 "elid_mining/thieving/rangingchannel"
@@ -32,27 +32,20 @@ const { hasKey, ownsStoredKey } = require("../../items/KeyAvailability");
  * absent from the cache map, so the plugin places them itself).
  *
  * Source: https://oldschool.runescape.wiki/w/Spirits_of_the_Elid and its
- * quick guide (requirements 33 Magic / 37 Ranged / 37 Mining / 37 Thieving;
+ * quick guide (33 Magic / 37 Ranged / 37 Mining / 37 Thieving, not needed to start;
  * rewards 2 QP, 8,000 Prayer, 1,000 Thieving, 1,000 Magic XP, Robe of
  * Elidinis and the Nardah shrine). The golem/NPC ids come from the cache.
  *
  * Gaps/approximations:
- *  - The cache map's dungeon pockets are not all walkable-connected, so every
- *    door interaction moves the player across the doorway instead of swinging
- *    the leaves; the ancestral door needs the key, both robes equipped and
- *    (before completion) the ballad, and afterwards leads to the lake. The
- *    black golem door has no reachable adjacent tile at all, so quest-door
- *    clicks are routed to the player's own tile (handleObjectRoute) and the
- *    genie's crevice door crosses from the recorded click side. The cave exit
- *    is the cache map's own object at 3347,9533 beside the rope landing; the
- *    plugin places no exit on the lake shore.
+ *  - Every door is walked through and shuts behind the player (Doors.plugin.js holds their leaves); the ancestral
+ *    door needs the key, both robes worn and, before completion, the ballad.
  *  - Golem damage is filtered by the plugin to the captured stab/slash/crush
  *    styles; the monster definitions themselves have no weakness data.
  *  - The mining channel needs a usable pickaxe and 37 Mining, the thieving
- *    channel 37 Thieving and the ranging channel 37 Ranged (base levels).
+ *    channel 37 Thieving and the ranging channel 37 Ranged, boosts counted (Wiki).
  *  - The rope descent plays the captured camera, fade, landing tile and theme.
- *  - The crevice darkness warning uses the shared Darkness light-source check;
- *    no light source stops the climb instead of applying bug damage.
+ *  - The crevice takes the rope along and the climb up gives it back; the cavern is one of
+ *    Darkness.plugin.js's dark areas.
  *  - The key is telegrabbed as in OSRS; direct pickup says it is out of reach.
  *  - The plinth/statuette and the clearable channels are world objects, so a
  *    restart restores the cache map until the state is touched again.
@@ -62,7 +55,7 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     Animation,
     Equipment,
     GameObject,
-    Item,
+    Graphic,
     ItemIdentifiers,
     Location,
     NpcIdentifiers,
@@ -76,13 +69,17 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     RangedWeapon,
     Skill,
   } = api.core;
-  const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
-  const { createQuestScenes } = require("../QuestScenes");
-  const darkness = require("../../world/Darkness.plugin.js");
+  const { registerQuest, refreshQuestList, startTranscript, giveReward, questStartMessage } = require("../QuestRuntime");
+  const { ownsAnywhere } = require("../OwnedItems.Quests");
+  const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
   const mining = require("../../skills/Mining.plugin.js");
+  const darkness = require("../../world/Darkness.plugin.js");
+  const { aboard, died } = require("../../world/Landing");
+  const { stillThere } = require("../../world/LastClick");
 
   const Scenes = createQuestScenes(api);
   const PAGE = "Spirits of the Elid";
+  const CHATHEADS = require("../data/spirits-of-the-elid-chatheads.json");
   const START_HOOK = "quest:spirits-of-the-elid:start";
 
   const VARP_SPIRITS_OF_THE_ELID = 616;
@@ -128,7 +125,6 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
   const GREY_GOLEM_NPC_ID = NpcIdentifiers.GREY_GOLEM; // 4744
 
   const SPIRIT_NPC_IDS = new Set([NIRRIE_NPC_ID, TIRRIE_NPC_ID, HALLAK_NPC_ID]);
-  const GOLEM_NPC_IDS = new Set([BLACK_GOLEM_NPC_ID, WHITE_GOLEM_NPC_ID, GREY_GOLEM_NPC_ID]);
   const CHATTER_NPC_IDS = new Set([HABIBAH_NPC_ID, MESKHENET_NPC_ID, ZAHRA_NPC_ID]);
   /** Their own talk outside the quest's asking-around stages: [before the quest, after it] (ids of data/definitions/npc-dialogues.json). */
   const CHATTER_VARIANTS = new Map([
@@ -166,17 +162,22 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
    * river "until you come to a waterfall ... use your rope on the root above the waterfall"),
    * and the Shortest Path plugin's "Use Rope -> Root" transport starts at 3371,3129, three
    * tiles from the root. Walk-to-object can only reach the bank's dead-end pocket, so a click
-   * from there is answered on the player's own tile; further off the ordinary walk runs first.
+   * from there is answered on the player's own tile, and so is one from the tiles the recordings use it from (3374,3125 to
+   * 3374,3128). From further off the player first walks to 3374,3126, as they click there (ours).
    */
   const ROOT_ROPE_USE_RANGE = 3;
+  const ROOT_USE_COLUMN = { x: 3374, fromY: 3125, toY: 3128 };
+  const ROOT_APPROACH_TILE = { x: 3374, y: 3126, z: 0 };
   /**
-   * Live steps the player onto 3371,3129 the tick after the rope is used and lassoes the root the
-   * tick after that (227/01788 ticks 5027-5029 from 3372,3129; 231/03019 ticks 53-55 from 3372,3130).
-   * Already there, the lasso still comes two ticks on (231/03019 ticks 571-573).
+   * From the tick after the use the scene takes the player to 3371,3129: a step a tick, running from the tick before the lasso,
+   * which comes a tick later for each tile beyond the first between them and that one. From 3374,3128 the lasso is four ticks after the use (3bcd4d93 t980-984, 79a10e32
+   * t3487-3491), from 3374,3126 too, with two steps still to run (090b2699 t3067-3071), from 3372,3129 and 3372,3130 two (227/01788
+   * ticks 5027-5029, 231/03019 ticks 53-55), and on the tile itself two as well (231/03019 ticks 571-573).
    */
   const ROOT_LASSO_TILE = new Location(3371, 3129, 0);
-  const ROOT_STEP_DELAY_TICKS = 1;
-  const ROOT_LASSO_DELAY_TICKS = 2;
+  /** From 3374,3125 the way ends short, at 3371,3126, and the rope is thrown there, five ticks on (3b14d17c t8064-8073). */
+  const ROOT_SOUTH_TILE = new Location(3374, 3125, 0);
+  const ROOT_SOUTH_LASSO_TILE = new Location(3371, 3126, 0);
   /**
    * The lasso (with synth 1258, both 30 cycles in) and, four ticks on, the climb down the rope; the fade
    * starts three ticks after the climb and the move into the cave comes four after that
@@ -230,85 +231,61 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     ObjectIdentifiers.DOOR_248, // 10423
     ObjectIdentifiers.DOOR_249, // 10425 (mirror)
   ]);
-  // The lake's double doors stand on this row; north of it is the lake shore and
-  // south of it the golem corridor. Crossing follows the side the player clicked.
-  const LAKE_DOOR_TILE = new Location(3354, 9558, 0);
-  // The room before the ancestral doors (x 3349-3355, y 9536-9544) ends with the doors' own tiles: they close its north
-  // edge. The golem corridor beyond them reaches rows 9543 and 9544 too, further east (x 3363 on).
-  const inAncestralEntrance = (x, y) => x <= 3355 && y <= 9544;
   const ANCESTRAL_DOOR_IDS = new Set([
     ObjectIdentifiers.DOOR_250, // 10427
     ObjectIdentifiers.DOOR_251, // 10429 (mirror)
   ]);
+  // The rows and columns the doors close: whoever stands on the far side of one is on the way out.
+  const ANCESTRAL_DOOR_NORTH_Y = 9545;
   const CREVICE_DOOR_ID = ObjectIdentifiers.DOOR_252; // 10431, genie's door
-  const GOLEM_DOOR_IDS = new Set([
-    ObjectIdentifiers.DOOR_245, // 10419
-    ObjectIdentifiers.DOOR_246, // 10420
-    ObjectIdentifiers.DOOR_247, // 10421
-  ]);
+  const CREVICE_DOOR_NORTH_Y = 9313;
 
-  // The ancestral key sits on the shrine's wooden table (elid_wooden_table).
-  const ANCESTRAL_KEY_TILE = new Location(3432, 2928, 0);
-  // Owner-only and effectively non-expiring: 100000 ticks is about 16.7 game hours at 0.6 s, far beyond
-  // any one quest session, so the key does not age out while the player is still on the quest.
-  // The lifetime is a backstop only; ensureAncestralKey re-creates a missing key on login and the ballad step.
-  const ANCESTRAL_KEY_DESPAWN_TICKS = 100000;
-  const SHOES_TILE = new Location(3442, 2917, 0);
   // West of the ancestral door, where the rope lands the player.
   const DUNGEON_ENTRY_TILE = new Location(3349, 9536, 0);
-  // Past the ancestral door, at the white golem's door.
-  const GOLEM_CORRIDOR_TILE = new Location(3365, 9544, 0);
-  // Lake side of the ancestral door, used once the channels are clear.
-  const LAKE_ENTRY_TILE = new Location(3347, 9563, 0);
   const WATERFALL_SURFACE_TILE = ROOT_LASSO_TILE;
-  const CREVICE_SURFACE_TILE = new Location(3374, 2903, 0);
-  const CREVICE_FLOOR_TILE = new Location(3373, 9306, 0);
-  const CREVICE_DOOR_NORTH_TILE = new Location(3371, 9316, 0);
-  const CREVICE_DOOR_SOUTH_TILE = new Location(3371, 9311, 0);
 
+  // `spawns`: where the recordings place each golem, beside the player at its door.
   const WHITE_GOLEM_ROOM = {
     golemNpcId: WHITE_GOLEM_NPC_ID,
     doorId: ObjectIdentifiers.DOOR_246, // 10420
-    approach: new Location(3365, 9544, 0),
-    inside: new Location(3365, 9539, 0),
-    spawn: new Location(3364, 9544, 0),
+    isInside: (location) => location.getY() <= 9542,
+    spawns: [[3364, 9545], [3365, 9545], [3366, 9545]],
     channelTiles: [new Location(3365, 9538, 0)],
-    channelVariant: "the-waterfall-starting-the-water-flow-southern-room",
     channelObjectId: THIEVING_CHANNEL_OBJECT_ID,
     channelBit: null, // filled in below
     golemBit: null,
-    skill: "THIEVING",
+    skill: Skill.THIEVING,
+    skillName: "Thieving",
+    work: pickSpikes,
   };
   const GREY_GOLEM_ROOM = {
     golemNpcId: GREY_GOLEM_NPC_ID,
     doorId: ObjectIdentifiers.DOOR_247, // 10421
-    approach: new Location(3370, 9547, 0),
-    inside: new Location(3377, 9546, 0),
-    spawn: new Location(3371, 9547, 0),
+    isInside: (location) => location.getX() >= 3374,
+    spawns: [[3371, 9547], [3371, 9549]],
     channelTiles: [new Location(3378, 9547, 0)],
-    channelVariant: "the-waterfall-starting-the-water-flow-eastern-room",
     channelObjectId: MINING_CHANNEL_OBJECT_ID,
     channelBit: null,
     golemBit: null,
-    skill: "MINING",
+    skill: Skill.MINING,
+    skillName: "Mining",
+    work: mineRocks,
+    busyAfterWater: 1, // 3bcd4d93 t1171, t1172; 090b2699 t3502, t3503; 3b14d17c t8239, t8240
   };
   const BLACK_GOLEM_ROOM = {
     golemNpcId: BLACK_GOLEM_NPC_ID,
     doorId: ObjectIdentifiers.DOOR_245, // 10419
-    // The old north-west pocket is disconnected from the corridor. Keep the
-    // guardian and return tile on its reachable south approach.
-    approach: new Location(3370, 9553, 0),
-    inside: new Location(3375, 9555, 0),
-    spawn: new Location(3371, 9553, 0),
+    isInside: (location) => location.getX() >= 3372,
+    spawns: [[3369, 9555], [3370, 9555], [3370, 9556]],
     channelTiles: [
       new Location(3376, 9554, 0),
       new Location(3376, 9555, 0),
     ],
-    channelVariant: "the-waterfall-starting-the-water-flow-northern-room",
     channelNpcIds: RANGING_TARGET_NPC_IDS,
     channelBit: null,
     golemBit: null,
-    skill: "RANGED",
+    skill: Skill.RANGED,
+    skillName: "Ranged",
   };
 
   const BITS_ATTRIBUTE = "quest.spirits_of_the_elid.bits";
@@ -340,15 +317,19 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     [GREY_GOLEM_NPC_ID, { style: ATTACK_SLASH, name: "slash" }],
     [BLACK_GOLEM_NPC_ID, { style: ATTACK_CRUSH, name: "crush" }],
   ]);
-  const ROOM_BY_DOOR = new Map(ROOMS.map((room) => [room.doorId, room]));
+
+  const GOLEM_LEASH = 32;
+  const GOLEM_WARNING = "You may not pass!";
+  const GOLEM_SPOTANIM = 86;
+  const HINT_VARBIT = "current_hint_arrow"; // 14192
+  const HINT_NPC = 7;
+  const GOLEM_GONE_SOUND = 2400;
+  /** From a golem's death animation to its going (rsprox 3bcd4d93 t1080-1082, t1154-1156, t1242-1244). */
+  const GOLEM_DEATH_TICKS = 2;
 
   let quest;
-  const trackedGolems = new Map(); // "<username>:<doorId>" -> npc
-  /** Where each player clicked a quest door, captured before the walk: the black
-   * golem door and the crevice door have no walkable contact tile, and door:toggle
-   * fires after the walk (which can leave the player on the door tile itself). */
-  const doorClickSource = new WeakMap();
-  const itemOnGroundManager = api.getItemOnGroundManager();
+  /** npc -> { player, room, dying }: the golems standing at the doors. */
+  const golems = new Map();
 
   // ==========================================================================
   // Bits / stage helpers
@@ -364,6 +345,11 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
 
   function setBit(player, bit) {
     player.setAttribute(BITS_ATTRIBUTE, bits(player) | bit);
+    syncVarbits(player);
+  }
+
+  function clearBit(player, bit) {
+    player.setAttribute(BITS_ATTRIBUTE, bits(player) & ~bit);
     syncVarbits(player);
   }
 
@@ -392,14 +378,16 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     return top === ROBE_TOP_ITEM_ID && bottom === ROBE_BOTTOM_ITEM_ID;
   }
 
-  function hasRobePiece(player) {
-    return (
-      held(player, TORN_ROBE_TOP_ITEM_ID) ||
-      held(player, TORN_ROBE_BOTTOM_ITEM_ID) ||
-      held(player, ROBE_TOP_ITEM_ID) ||
-      held(player, ROBE_BOTTOM_ITEM_ID)
-    );
-  }
+  /** The robe pieces a search still gives: not one the player has, torn or mended, anywhere but on the floor (Wiki: the drop trick). */
+  const ROBE_PIECES = [
+    { stepId: "K9W0-m", torn: TORN_ROBE_TOP_ITEM_ID, mended: ROBE_TOP_ITEM_ID, sequence: "elid_robetop_crafting" }, // 2913
+    { stepId: "ETQ4NU", torn: TORN_ROBE_BOTTOM_ITEM_ID, mended: ROBE_BOTTOM_ITEM_ID, sequence: "elid_robebottoms_crafting" }, // 2914
+  ];
+  const missingRobes = (player) => ROBE_PIECES.filter(({ torn, mended }) =>
+    ![torn, mended].some((id) => ownsAnywhere(api, player, id, { ground: false })));
+
+  /** Banked, or in a grave, it is not lost; dropped, it is: the drop trick gets a second one (Wiki, Statuette). */
+  const hasStatuette = (player) => ownsAnywhere(api, player, STATUETTE_ITEM_ID, { ground: false });
 
   function allChannelsClear(player) {
     return ROOMS.every((room) => hasBit(player, room.channelBit));
@@ -416,28 +404,6 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
   function sameTile(location, tile) {
     const point = tileOf(location);
     return point.getX() === tile.getX() && point.getY() === tile.getY();
-  }
-
-  function roomForChannel(location) {
-    for (const room of ROOMS) {
-      if (room.channelTiles.some((tile) => sameTile(location, tile))) return room;
-    }
-    return null;
-  }
-
-  function replaceObject(object, newId) {
-    const location = object.getLocation();
-    ObjectManager.deregister(object, true);
-    ObjectManager.register(
-      new GameObject(
-        newId,
-        new Location(location.getX(), location.getY(), location.getZ()),
-        object.getType(),
-        object.getFace(),
-        object.getPrivateArea() ?? null
-      ),
-      true
-    );
   }
 
   // ==========================================================================
@@ -543,7 +509,7 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
       if (stage < STAGE_MAYOR) return "the-crevice-talking-to-awusah-the-mayor";
       if (stage < STAGE_GENIE_DEAL) return "the-crevice-talking-to-awusah-the-mayor-again";
       if (stage < STAGE_STATUETTE) return "sole-split-talking-to-the-mayor-again";
-      return "sole-split-talking-to-the-mayor-with-the-statuette";
+      return hasStatuette(player) ? "sole-split-talking-to-the-mayor-with-the-statuette" : "sole-split-talking-to-the-mayor-without-the-statuette";
     }
     if (npcId === GHASLOR_NPC_ID) {
       if (quest.isComplete(player)) return null;
@@ -552,7 +518,9 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     }
     if (npcId === SHIRATTI_NPC_ID) {
       if (quest.isComplete(player)) return null;
-      if (stage >= STAGE_STATUETTE) return "sole-split-talking-to-shiratti-with-the-statuette";
+      if (stage >= STAGE_STATUETTE) {
+        return hasStatuette(player) ? "sole-split-talking-to-shiratti-with-the-statuette" : "sole-split-talking-to-shiratti-without-the-statuette";
+      }
       if (stage >= STAGE_SPIRITS) return "the-crevice-talking-to-shiratti-the-custodian";
       return "starting-off-talking-to-shiratti-the-custodian";
     }
@@ -568,7 +536,7 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     if (npcId === GENIE_NPC_ID) {
       if (stage < STAGE_MAYOR) return null;
       if (stage >= STAGE_STATUETTE) {
-        return !quest.isComplete(player) && !held(player, STATUETTE_ITEM_ID)
+        return !quest.isComplete(player) && !hasStatuette(player)
           ? "sole-split-talking-to-the-genie-after-losing-the-statuette"
           : null;
       }
@@ -605,28 +573,95 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
   // Dialogue side effects
   // ==========================================================================
 
+  /** The quest's page, and the own pages of the people on it. Ali the Carter's own is his water sale, no part of the quest. */
+  const TALK_PAGES = new Set([PAGE, "Awusah the Mayor", "Ghaslor the Elder", "Shiratti the Custodian", "Genie (Spirits of the Elid)", "Nirrie", "Tirrie",
+    "Hallak", "Habibah", "Meskhenet", "Zahra", "Garai", "Nkuku", "Usi"]);
+  const ours = (event) => TALK_PAGES.has(event.playing?.page);
+
+  /** A talk, by the tile it began on (one object for all its events) -> its player's teleport serial then. */
+  const begun = new WeakMap();
+  /** Talks that have ended here: whatever they still send does nothing. */
+  const ended = new WeakSet();
+  /** player -> their last talk's tile, for a menu's event, which has none of its own. */
+  const lastTalk = new WeakMap();
+
+  /**
+   * Every line, menu, box and change of the quest's talks asks this first: whether the player has left it, moved from the one they
+   * talk to (or, with nobody there, as at the cupboard and the doors, been moved at all), or died. The talk then ends, opens
+   * nothing and changes nothing.
+   */
+  function leftTalk(event) {
+    const { player, npc, startedOn } = event;
+    const from = startedOn ?? lastTalk.get(player) ?? null;
+    const serial = player.getTeleportSerial?.();
+    if (startedOn) lastTalk.set(player, startedOn);
+    if (from && !begun.has(from)) begun.set(from, serial);
+    if (!startedOn || !ended.has(startedOn)) {
+      const there = npc ? stillThere(player, { npc, from }) : !from || begun.get(from) === serial;
+      if (there && !died(player)) return false;
+      if (startedOn) ended.add(startedOn);
+    }
+    event.handled = true;
+    event.end = true;
+    player.getDialogueManager().reset();
+    player.getPacketSender().sendInterfaceRemoval();
+    return true;
+  }
+
+  /** A line shows only to a player who is still there, and what follows it waits for the same as it is continued. */
+  function holdLine(event) {
+    if (!ours(event)) return;
+    if (leftTalk(event)) {
+      event.skip = true;
+      return;
+    }
+    const { after } = event;
+    event.after = () => {
+      if (!leftTalk(event)) after?.();
+    };
+  }
+
+  function holdMenu(event) {
+    if (ours(event)) leftTalk(event);
+  }
+
+  /**
+   * The lines on which live moves the quest on (rsprox 3bcd4d93 t1370, t1588), as they show: a talk's lines are prepared
+   * ahead, so the change waits in `before`, and one broken off earlier changes nothing.
+   */
+  function advanceAt(event, from, to) {
+    event.before = () => {
+      if (quest.getStage(event.player) === from && !leftTalk(event)) quest.setStage(event.player, to);
+    };
+  }
+
+  /** The quest's page, and the own pages of those whose recorded lines are said there. */
+  const HEAD_PAGES = new Set([PAGE, "Ghaslor the Elder", "Genie (Spirits of the Elid)", "Nirrie", "Tirrie", "Hallak", "Habibah"]);
+
+  /** The recorded chat heads of this page's lines, by speaker and words; an unrecorded line keeps the default head. */
+  function showRecordedHead(event) {
+    if (!HEAD_PAGES.has(event.playing?.page) || event.expression !== undefined) return;
+    const { step } = event;
+    // Their own pages write a line as { npc: words }, with no speaker.
+    event.expression = typeof step.player === "string" ? CHATHEADS.player[step.player]
+      : CHATHEADS[step.speaker ?? event.definition?.getName?.()]?.[step.text ?? step.npc];
+  }
+
   function handleDialogueLine(event) {
     const { player, npcId } = event;
     const text = String(event.text ?? "");
-    if (npcId === AWUSAH_NPC_ID && quest.getStage(player) === STAGE_SPIRITS) {
-      if (text.includes("deep crevice in the desert to the west")) {
-        quest.setStage(player, STAGE_MAYOR);
-        ensureShoes(player);
-      }
-      return;
-    }
-    if (SPIRIT_NPC_IDS.has(npcId) && quest.getStage(player) === STAGE_CHANNELS) {
-      if (text.includes("throw away a statuette of Elidinis")) {
-        quest.setStage(player, STAGE_SPIRITS);
-      }
-      return;
-    }
+    if (npcId === AWUSAH_NPC_ID && text.includes("deep crevice in the desert to the west")) return advanceAt(event, STAGE_SPIRITS, STAGE_MAYOR);
+    if (SPIRIT_NPC_IDS.has(npcId) && text.startsWith("Well that's all very interesting")) return advanceAt(event, STAGE_CHANNELS, STAGE_SPIRITS);
     if (npcId === SHIRATTI_NPC_ID && questActive(player) && !hasBit(player, BIT_SHIRATTI)) {
-      setBit(player, BIT_SHIRATTI);
+      event.before = () => {
+        if (!leftTalk(event)) setBit(player, BIT_SHIRATTI);
+      };
     }
   }
 
-  function handleDialogueChoice({ player, npcId, option }) {
+  function handleDialogueChoice(event) {
+    const { player, npcId, option } = event;
+    if (ours(event) && leftTalk(event)) return;
     if (npcId !== GENIE_NPC_ID) return;
     if (String(option).toLowerCase().includes("agree to the deal")) {
       setBit(player, BIT_DEAL_ACCEPTED);
@@ -636,32 +671,68 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     }
   }
 
+  /** A torn robe with no room for it lies at the player's feet for 200 ticks, and never shows to others (all 15 in 6c40d2b0, t1379-1590). */
+  const OWN_DROP = Object.freeze({ goesGlobal: false, despawnDelay: 200 });
+
+  /** Into the pack, or for a full one under the player as {@link OWN_DROP}. */
+  function giveOrDrop(player, itemId) {
+    if (player.getInventory().getFreeSlots() > 0) return giveReward(player, itemId);
+    api.getItemOnGroundManager().registerLocation(player, new api.core.Item(itemId, 1), player.getLocation().clone(), undefined, OWN_DROP);
+  }
+
+  const LOCK_STEP = "80XbSZ"; // "The ancestral key seems to fit the lock perfectly, ...", a box (rsprox.net 3023 t13)
+  const SOLES_STEP = "nEkjD7"; // "You remove the soles from the shoes."
+
   function handleDialogueAction(event) {
-    const { player, npcId, stepId, text } = event;
+    const { player, npcId, stepId } = event;
+    if (ours(event) && leftTalk(event)) return;
     if (stepId === "4JXIDh" && npcId === GHASLOR_NPC_ID) {
       // "Ghaslor hands you a scroll."
       event.handled = true;
-      if (!held(player, BALLAD_ITEM_ID)) player.getInventory().adds(BALLAD_ITEM_ID, 1);
+      // One each: not again while one is carried, banked or on the ground. With no room it falls at the player's feet, carried
+      // over from the cupboard's robes (6c40d2b0 t1379, t1392); no public recording shows either.
+      if (!ownsAnywhere(api, player, BALLAD_ITEM_ID)) {
+        event.box = { items: [BALLAD_ITEM_ID] };
+        giveOrDrop(player, BALLAD_ITEM_ID);
+      }
       if (quest.getStage(player) === STAGE_STARTED) quest.setStage(player, STAGE_BALLAD);
-      ensureAncestralKey(player);
-      if (text) player.sendMessage(text);
+      return;
+    }
+    const robe = ROBE_PIECES.find((piece) => piece.stepId === stepId);
+    if (robe) {
+      // Each piece comes with its own box (rsprox 3bcd4d93 t884, t889).
+      event.handled = true;
+      if (!missingRobes(player).includes(robe)) return;
+      event.box = { items: [robe.torn] };
+      giveOrDrop(player, robe.torn);
+      return;
+    }
+    if (stepId === SOLES_STEP) {
+      event.handled = true;
+      event.box = { items: [SOLE_ITEM_ID] };
+      return;
+    }
+    if (stepId === LOCK_STEP) {
+      event.handled = true;
+      event.box = { statement: true };
       return;
     }
     if (stepId === "CqbO1I" || stepId === "UDr1XL") {
-      // "You trade the sole for the statuette." The first deal advances to 55;
-      // the recorded lost-statuette conversation trades another sole at 55.
+      // "You trade the sole for the statuette." The first deal advances to 55; the recorded lost-statuette
+      // conversation trades another sole at 55. No sole, no trade: the talk ends there.
       event.handled = true;
       const stage = quest.getStage(player);
       const firstDeal = stepId === "CqbO1I" && stage === STAGE_GENIE_DEAL;
       const replacement = stepId === "UDr1XL" && stage >= STAGE_STATUETTE &&
-        !quest.isComplete(player) && !held(player, STATUETTE_ITEM_ID) &&
-        held(player, SOLE_ITEM_ID);
-      if (firstDeal || replacement) {
-        if (held(player, SOLE_ITEM_ID)) player.getInventory().deleteNumber(SOLE_ITEM_ID, 1);
-        if (!held(player, STATUETTE_ITEM_ID)) player.getInventory().adds(STATUETTE_ITEM_ID, 1);
-        if (firstDeal) quest.setStage(player, STAGE_STATUETTE);
+        !quest.isComplete(player) && !hasStatuette(player);
+      if ((!firstDeal && !replacement) || !held(player, SOLE_ITEM_ID)) {
+        event.end = true;
+        return;
       }
-      if (text) player.sendMessage(text);
+      player.getInventory().deleteNumber(SOLE_ITEM_ID, 1);
+      giveReward(player, STATUETTE_ITEM_ID);
+      if (firstDeal) quest.setStage(player, STAGE_STATUETTE);
+      event.box = { items: [STATUETTE_ITEM_ID] };
       return;
     }
     if (stepId === "G39MGw") {
@@ -674,40 +745,13 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     }
   }
 
-  /** Wiki: 37 Thieving, 37 Mining, 37 Ranged and 33 Magic. */
-  const REQUIRED_SKILLS = [
-    { skill: Skill.THIEVING, level: 37, label: "Thieving" },
-    { skill: Skill.MINING, level: 37, label: "Mining" },
-    { skill: Skill.RANGED, level: 37, label: "Ranged" },
-    { skill: Skill.MAGIC, level: 33, label: "Magic" },
-  ];
-
-  function missingSkillRequirements(player) {
-    const skills = player.getSkillManager();
-    return REQUIRED_SKILLS.filter((requirement) => skills.getMaxLevel(requirement.skill) < requirement.level);
-  }
-
-  function meetsSkillRequirements(player) {
-    return missingSkillRequirements(player).length === 0;
-  }
-
-  function notifySkillRequirements(player) {
-    for (const requirement of missingSkillRequirements(player)) {
-      player.sendMessage(
-        `You need a ${requirement.label} level of at least ${requirement.level} to start this quest.`
-      );
-    }
-  }
-
-  function handleStartHook({ player, npcId, hook }) {
+  /** Any level may start it: the quest's four skills are needed only where they are used (Wiki). */
+  function handleStartHook(event) {
+    const { player, npcId, hook } = event;
     if (npcId !== AWUSAH_NPC_ID || hook !== START_HOOK) return;
-    if (quest.getStage(player) === STAGE_NOT_STARTED) {
-      if (!meetsSkillRequirements(player)) {
-        notifySkillRequirements(player);
-        return;
-      }
-      quest.setStage(player, STAGE_STARTED);
-    }
+    if (quest.getStage(player) !== STAGE_NOT_STARTED || leftTalk(event)) return;
+    quest.setStage(player, STAGE_STARTED);
+    player.sendMessage(questStartMessage(player, PAGE)); // 3bcd4d93 t784
   }
 
   /**
@@ -737,27 +781,97 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
   // Items: robes, shoes, key, crevice, statuette
   // ==========================================================================
 
+  /** The level-up pop-up's "Click here to continue" (levelup_display, 233:3). */
+  const LEVEL_UP_CONTINUE = (233 << 16) | 3;
+  /**
+   * player -> the owner of every box the channel work under way brings by its own experience, from its start to its end: the level-up
+   * pop-up it opens, and what follows that one's Continue. No other box has it, one of the same skill's next level included.
+   */
+  const ownLevelUps = new WeakMap();
+
+  /** Experience a channel gives; a pop-up it opens is the work's own. */
+  function award(player, skill, amount) {
+    const owner = ownLevelUps.get(player);
+    owner.awarding = true;
+    player.getPacketSender().withChatboxOwner(owner, () => player.getSkillManager().addExperiences(skill, amount));
+    owner.awarding = false;
+  }
+
+  /** Runs `act` with each chat it opens, and each dialogue it starts, owned by `owner`: the dialogue's later boxes and redraws keep it. */
+  function ownedBy(player, owner, act) {
+    const manager = player.getDialogueManager(), own = Object.getOwnPropertyDescriptor(manager, "startDialogues"), start = manager.startDialogues;
+    manager.startDialogues = (chain, given) => start.call(manager, chain, given ?? owner);
+    try {
+      player.getPacketSender().withChatboxOwner(owner, act);
+    } finally {
+      delete manager.startDialogues;
+      if (own) Object.defineProperty(manager, "startDialogues", own);
+    }
+  }
+
+  /** Continue on the work's own pop-up: SkillLevelUp's next box (what the level unlocks, a second skill, the combat level) is the work's too. */
+  function continueOwnLevelUp(event) {
+    const { player, packet } = event;
+    if (event.handled || packet?.type !== "dialogue_continue" || packet.widgetId !== LEVEL_UP_CONTINUE || !inOwnLevelUp(player)) return;
+    event.handled = true;
+    const owner = ownLevelUps.get(player);
+    owner.continued = true;
+    ownedBy(player, owner, () => api.core.PluginManager.emitInterfaceActionClick({
+      player, buttonId: LEVEL_UP_CONTINUE, action: packet.childIndex, groupId: LEVEL_UP_CONTINUE >>> 16, childId: LEVEL_UP_CONTINUE & 0xffff, handled: false,
+    }));
+  }
+
+  /** A level from elsewhere queues behind the work's own pop-up: what Continue brings is then no longer surely the work's. */
+  function handleLevelAnnounced({ player }) {
+    const owner = ownLevelUps.get(player);
+    if (owner && !owner.awarding) owner.mixed = true;
+  }
+
+  /** Whether the chat shows the pop-up, or a box after it, of a level the work under way brought itself. */
+  function inOwnLevelUp(player) {
+    const owner = ownLevelUps.get(player);
+    return owner !== undefined && player.getPacketSender().getChatboxOwner() === owner && !(owner.mixed && owner.continued);
+  }
+
+  /** Whether anything is in the chatbox: a talk's line, a menu (219), an item box (193) or a lone message (229). */
+  const inChat = (player) => Boolean(player.getDialogueManager?.().getCurrent?.()) || player.getPacketSender().getChatboxGroupId?.() >= 0;
+
+  /**
+   * No timed step here has a box of its own (the work at a channel, the arrow in the air, the water running, the rope down the root):
+   * a chat, whenever it opened, has the player, so none begins behind one, and one under way ends and leaves that chat alone
+   * (ours; no public recording shows it). Only the level-up the work itself brings is no other chat.
+   */
+  const inAnotherChat = (player) => inChat(player) && !inOwnLevelUp(player);
+
+  const MEND_SOUND = 2591;
+  const MEND_XP = 4;
+
+  /** The box, the piece's own animation, the sound and 4 Crafting experience on the click's tick (3bcd4d93 t900, t914). */
+  function mendRobe(player, { torn, mended, sequence }) {
+    if (!held(player, torn)) return;
+    if (!held(player, THREAD_ITEM_ID)) {
+      player.sendMessage("You need some thread to repair the robe.");
+      return;
+    }
+    const { CacheDefinitions, DialogueChainBuilder, ItemStatementDialogue } = api.core;
+    player.getInventory().deleteNumber(torn, 1);
+    player.getInventory().adds(mended, 1);
+    // Thread wears out as it does on any leather.
+    api.emitCustomEvent("crafting:use-thread", { player, needleId: NEEDLE_ITEM_ID });
+    player.performAnimation(new Animation(CacheDefinitions.getSeqId(sequence)));
+    player.getPacketSender().sendSound(MEND_SOUND, 1, 0);
+    player.getSkillManager().addExperiences(Skill.CRAFTING, MEND_XP);
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0, mended, "You mend the robes.")));
+  }
+
   function handleItemOnItem(event) {
     const { player, usedItemId, usedWithItemId } = event;
     const ids = [usedItemId, usedWithItemId];
     if (ids.includes(NEEDLE_ITEM_ID)) {
-      const torn = ids.includes(TORN_ROBE_TOP_ITEM_ID)
-        ? TORN_ROBE_TOP_ITEM_ID
-        : ids.includes(TORN_ROBE_BOTTOM_ITEM_ID)
-          ? TORN_ROBE_BOTTOM_ITEM_ID
-          : 0;
-      if (!torn) return;
+      const robe = ROBE_PIECES.find((piece) => ids.includes(piece.torn));
+      if (!robe) return;
       event.handled = true;
-      if (!held(player, THREAD_ITEM_ID)) {
-        player.sendMessage("You need some thread to repair the robe.");
-        return;
-      }
-      player.getInventory().deleteNumber(torn, 1);
-      player.getInventory().deleteNumber(THREAD_ITEM_ID, 1);
-      player
-        .getInventory()
-        .adds(torn === TORN_ROBE_TOP_ITEM_ID ? ROBE_TOP_ITEM_ID : ROBE_BOTTOM_ITEM_ID, 1);
-      player.sendMessage("You repair the torn robe with your needle and thread.");
+      mendRobe(player, robe);
       return;
     }
     if (!ids.includes(SHOES_ITEM_ID)) return;
@@ -774,13 +888,14 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
       return;
     }
     player.getInventory().deleteNumber(SHOES_ITEM_ID, 1);
-    player.getInventory().adds(SOLE_ITEM_ID, 2);
+    giveReward(player, SOLE_ITEM_ID);
+    giveReward(player, SOLE_ITEM_ID);
     startTranscript(api, player, AWUSAH_NPC_ID, PAGE, "sole-split-cutting-the-mayor-s-shoes");
   }
 
   function handleItemOnNpc(event) {
     const { player, npcId, itemId } = event;
-    if (npcId !== AWUSAH_NPC_ID || itemId !== KNIFE_ITEM_ID) return;
+    if (npcId !== AWUSAH_NPC_ID || (itemId !== KNIFE_ITEM_ID && itemId !== FLETCHING_KNIFE_ITEM_ID)) return;
     if (quest.getStage(player) < STAGE_MAYOR) return;
     event.handled = true;
     startTranscript(api, player, AWUSAH_NPC_ID, PAGE, "sole-split-using-a-knife-on-awusah-the-mayor");
@@ -788,6 +903,7 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
 
   function handleItemOnObject(event) {
     const { player, itemId, objectId } = event;
+    if (useKeyOnAncestralDoor(event)) return;
     if (itemId === ROPE_ITEM_ID && objectId === ROOT_OBJECT_ID) {
       event.handled = true;
       if (!held(player, ROPE_ITEM_ID)) {
@@ -800,38 +916,17 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
       // the movement queue on arrival, so a step already under way is put back.
       const pending = ropeDescents.get(player);
       if (pending) {
-        if (pending.stepping && !pending.tile && !player.getLocation().equals(ROOT_LASSO_TILE)) Scenes.walk(player, ROOT_LASSO_TILE);
+        if (pending.walking && !pending.tile) walkToLasso(player, pending, pending.running);
         return;
       }
-      const descent = { from: player.getLocation().clone() };
-      ropeDescents.set(player, descent);
-      player.getMovementQueue().reset();
-      Scenes.later(player, ROOT_STEP_DELAY_TICKS, () => {
-        if (ropeDescents.get(player) !== descent) return;
-        // Moved off (a teleport, a walk) before the step: no descent.
-        if (!player.getLocation().equals(descent.from)) return endRopeDescent(player, descent);
-        setBusy(player, descent, true);
-        if (descent.from.equals(ROOT_LASSO_TILE)) return;
-        descent.stepping = true;
-        Scenes.walk(player, ROOT_LASSO_TILE);
-      });
-      Scenes.later(player, ROOT_LASSO_DELAY_TICKS, () => {
-        if (ropeDescents.get(player) !== descent) return;
-        if (!player.getLocation().equals(ROOT_LASSO_TILE)) return endRopeDescent(player, descent);
-        playRopeDescent(player, descent);
-      });
+      if (inChat(player)) return; // opened on the way here
+      approachRoot(player);
       player.sendMessage("You tie the rope to the root and climb down into the cave.");
       return;
     }
     if (itemId === ROPE_ITEM_ID && objectId === CREVICE_OBJECT_ID) {
       event.handled = true;
-      if (!held(player, ROPE_ITEM_ID)) {
-        player.sendMessage("You need a rope to climb down here.");
-        return;
-      }
-      player.getInventory().deleteNumber(ROPE_ITEM_ID, 1);
-      setBit(player, BIT_CREVICE_ROPED);
-      player.sendMessage("You tie the rope to the crevice.");
+      climbDownCrevice(player, event.object);
       return;
     }
     if (itemId === STATUETTE_ITEM_ID && PLINTH_OBJECT_IDS.has(objectId)) {
@@ -847,6 +942,56 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
    * from the step on (busy 12393 set at 227/01788 tick 5028, sent here too); the lasso holds them in place.
    */
   const ropeDescents = new WeakMap();
+
+  /** A walk, or a run that costs no energy and needs none (none of the four recordings drains any), whatever the player's own run setting. */
+  function walkToLasso(player, descent, running) {
+    descent.walking = true;
+    descent.running = running;
+    if (player.getLocation().equals(descent.lassoTile)) return;
+    player.getMovementQueue().requestWalk(descent.lassoTile.clone(), running);
+    player.getMovementQueue().setScriptedRun(running);
+  }
+
+  /** The scripted run outlives the walk until it is taken back. */
+  const endScriptedRun = (player) => player.getMovementQueue().setScriptedRun?.(false);
+
+  const tilesBetween = (a, b) => Math.max(Math.abs(a.getX() - b.getX()), Math.abs(a.getY() - b.getY()));
+
+  /** From the use to the lasso: the scene's own walk (ROOT_LASSO_TILE). */
+  function approachRoot(player) {
+    const from = player.getLocation().clone(), serial = player.getTeleportSerial?.();
+    const lassoTile = from.equals(ROOT_SOUTH_TILE) ? ROOT_SOUTH_LASSO_TILE : ROOT_LASSO_TILE;
+    const lassoAt = Math.max(tilesBetween(from, ROOT_LASSO_TILE), 1) + 1;
+    const descent = { lassoTile };
+    ropeDescents.set(player, descent);
+    player.getMovementQueue().reset();
+    // A click made as the rope is used still acts, on the first tick: walking off, dropping the rope or casting a teleport ends it
+    // (no public recording).
+    const goesOn = () => !descent.left && player.getTeleportSerial?.() === serial && held(player, ROPE_ITEM_ID) && !died(player)
+      && !player.isTeleportingReturn?.() && !inChat(player);
+    // Two steps at most are left at the lasso, and run on that tick (090b2699 t3071).
+    const arrives = () => player.getLocation().equals(lassoTile) || (tilesBetween(player.getLocation(), lassoTile) <= 2
+      && player.getMovementQueue().getDestination?.()?.equals(lassoTile) === true);
+    const step = (tick) => {
+      if (ropeDescents.get(player) !== descent) return;
+      if (!goesOn() || (tick === 1 && !player.getLocation().equals(from)) || (tick === lassoAt && !arrives())) return endRopeDescent(player, descent);
+      if (tick === lassoAt) return playRopeDescent(player, descent);
+      if (tick === 1) setBusy(player, descent, true);
+      else descent.held = true;
+      const running = tick === lassoAt - 1;
+      if (tick === 1 || running) walkToLasso(player, descent, running);
+      Scenes.later(player, 1, () => step(tick + 1));
+    };
+    Scenes.later(player, 1, () => step(1));
+  }
+
+  /** A click elsewhere on the first tick leaves the root; one with the rope on it again, or in the bag, does not by itself. */
+  function handleRootInput({ player, packet }) {
+    const descent = ropeDescents.get(player);
+    if (!descent || descent.held || descent.tile) return;
+    const target = packet?.type === "inventory_use_on" ? packet.target?.id : packet?.type === "item_on_object" ? packet.objectId : null;
+    if (packet?.type !== "inventory_action" && target !== ROOT_OBJECT_ID) descent.left = true;
+  }
 
   function setBusy(player, descent, busy) {
     if (Boolean(descent.busy) === busy) return;
@@ -864,9 +1009,13 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
   function endRopeDescent(player, descent) {
     if (ropeDescents.get(player) !== descent) return;
     ropeDescents.delete(player);
+    endScriptedRun(player);
+    if (descent.walking && !descent.still && !descent.left) player.getMovementQueue().reset(); // the scene's own walk ends with it
     setBusy(player, descent, false);
     clearClimb(player, descent);
-    player.getMovementQueue().setBlockMovement(false);
+    // Only the descent's own hold: a teleport under way keeps the player still itself.
+    const queue = player.getMovementQueue();
+    if (descent.still && queue.getBlockMovementGeneration?.() === descent.generation) queue.setBlockMovement(false);
   }
 
   /**
@@ -887,22 +1036,42 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     }));
   }
 
+  /** A teleport or a death on the way: the player stays where that leaves them, with the screen and the camera their own again. */
+  function breakOffDescent(player, descent) {
+    const climbed = Boolean(descent.climb);
+    endRopeDescent(player, descent);
+    if (climbed) player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
+    Scenes.closeFade(player);
+    player.getPacketSender().sendCameraReset();
+  }
+
+  /** Nobody can walk off the climb's tile: one left on it, by another chat or a logout, is put back where the rope was thrown. */
+  function leaveClimbTile(player) {
+    if (player.getLocation().equals(ROPE_CLIMB_TILE)) player.moveTo(ROOT_LASSO_TILE.clone());
+  }
+
+  function holdStill(player, descent) {
+    const queue = player.getMovementQueue();
+    endScriptedRun(player);
+    queue.reset().setBlockMovement(true);
+    descent.still = true;
+    descent.generation = queue.getBlockMovementGeneration?.();
+  }
+
   /** Capture 1788: lasso, descent camera, climb, fade, teleport to (3349,9536), reset and theme. */
   function playRopeDescent(player, descent) {
-    player.getMovementQueue().reset().setBlockMovement(true);
+    if (player.getLocation().equals(descent.lassoTile)) holdStill(player, descent); // else the last steps come first
     player.performAnimation(new Animation(api.core.CacheDefinitions.getSeqId(ROPE_LASSO_SEQ), ROPE_LASSO_DELAY_CYCLES));
     Scenes.camera(player, [3368, 3134, 1175], [3372, 3130, 25], { rate: 1, rate2: 200 });
     player.getPacketSender().sendSound(ROPE_LASSO_SYNTH, 1, ROPE_LASSO_DELAY_CYCLES);
-    descent.tile = ROOT_LASSO_TILE;
+    descent.tile = descent.lassoTile;
     // Still there: a teleport during the descent leaves the player where they went, nothing half-open.
     const stillAtRoot = () => {
       if (ropeDescents.get(player) !== descent) return false;
-      if (player.getLocation().equals(descent.tile)) return true;
-      const climbed = Boolean(descent.climb);
-      endRopeDescent(player, descent);
-      if (climbed) player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
-      Scenes.closeFade(player);
-      player.getPacketSender().sendCameraReset();
+      const there = player.getLocation().equals(descent.tile);
+      if (there && !inChat(player)) return true;
+      breakOffDescent(player, descent);
+      if (there) leaveClimbTile(player);
       return false;
     };
     const climbAt = ROPE_CLIMB_DELAY_TICKS;
@@ -913,6 +1082,7 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     const step = () => {
       ticks++;
       if (!stillAtRoot()) return;
+      if (!descent.still) holdStill(player, descent);
       if (ticks === climbAt) climb(player, descent);
       else if (ticks === fadeAt) {
         // Live advances the quest here, the key already grabbed, just before the fade (227/01788 tick 5036: elidquest
@@ -940,7 +1110,7 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
   function climb(player, descent) {
     const { dy, startCycles, endCycles, direction } = ROPE_CLIMB_EXACTMOVE;
     const climbSeq = api.core.CacheDefinitions.getSeqId(ROPE_CLIMB_SEQ);
-    descent.climb = new api.core.ForceMovement(ROOT_LASSO_TILE.clone(), new Location(0, dy, 0), startCycles, endCycles,
+    descent.climb = new api.core.ForceMovement(descent.lassoTile.clone(), new Location(0, dy, 0), startCycles, endCycles,
       direction, climbSeq);
     descent.tile = ROPE_CLIMB_TILE;
     player.moveTo(ROPE_CLIMB_TILE.clone());
@@ -957,10 +1127,12 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     if (!player) return;
     const descent = ropeDescents.get(player);
     if (descent) {
+      endScriptedRun(player);
       setBusy(player, descent, false);
       clearClimb(player, descent);
     }
     ropeDescents.delete(player);
+    shotAtTarget.delete(player); // Scenes.cancel drops its timer too
     Scenes.cancel(player);
     Scenes.closeFade(player);
     Scenes.controls(player, false);
@@ -999,82 +1171,31 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
   // Cupboards
   // ==========================================================================
 
-  function openCupboard(event) {
-    const { objectId } = event;
-    if (objectId === ObjectIdentifiers.CUPBOARD_35) {
-      event.handled = true;
-      replaceObject(event.object, ObjectIdentifiers.CUPBOARD_36);
-      return true;
-    }
-    if (objectId === ObjectIdentifiers.CUPBOARD_37) {
-      event.handled = true;
-      replaceObject(event.object, ObjectIdentifiers.CUPBOARD_38);
-      return true;
-    }
-    if (objectId === ObjectIdentifiers.CUPBOARD_39) {
-      event.handled = true;
-      replaceObject(event.object, ObjectIdentifiers.CUPBOARD_40);
-      return true;
-    }
-    return false;
-  }
+  const CUPBOARD_EMPTY = "You search the cupboard but find nothing."; // rsprox.net 333 and 3018 (docs/loc-teleports.md)
 
   function searchCupboard(event) {
     const { player, objectId } = event;
     if (!CUPBOARD_SEARCH_IDS.has(objectId)) return false;
     event.handled = true;
     if (!sameTile(event.location, CUPBOARD_WITH_ROBES_TILE)) {
-      player.sendMessage("You find nothing interesting.");
+      player.sendMessage(CUPBOARD_EMPTY);
       return true;
     }
-    if (hasRobePiece(player)) {
-      player.sendMessage("You find nothing interesting.");
+    const missing = missingRobes(player);
+    if (missing.length === 0 || quest.getStage(player) < STAGE_STARTED) {
+      player.sendMessage(CUPBOARD_EMPTY);
       return true;
     }
-    if (player.getInventory().getFreeSlots() < 2) {
-      player.sendMessage("You need two free inventory spaces.");
-      return true;
-    }
-    player.getInventory().adds(TORN_ROBE_TOP_ITEM_ID, 1);
-    player.getInventory().adds(TORN_ROBE_BOTTOM_ITEM_ID, 1);
-    replaceObject(event.object, ObjectIdentifiers.CUPBOARD_40);
-    startTranscript(api, player, SHIRATTI_NPC_ID, PAGE, "starting-off-searching-the-north-western-cupboard");
-    if (quest.getStage(player) < STAGE_BALLAD) quest.setStage(player, STAGE_BALLAD);
+    // Only what is missing: with the torn top in the bag a search gives the bottoms alone (79a10e32 t3402). With no room a
+    // piece falls at the player's feet, and the next search finds another (6c40d2b0 t1379, t1392).
+    startTranscript(api, player, SHIRATTI_NPC_ID, PAGE, "starting-off-searching-the-north-western-cupboard",
+      (steps) => steps.filter((step) => missing.some((piece) => piece.stepId === step.id)));
     return true;
-  }
-
-  function shutCupboard(event) {
-    const { objectId } = event;
-    if (objectId === ObjectIdentifiers.CUPBOARD_36) {
-      event.handled = true;
-      replaceObject(event.object, ObjectIdentifiers.CUPBOARD_35);
-      return true;
-    }
-    if (objectId === ObjectIdentifiers.CUPBOARD_38) {
-      event.handled = true;
-      replaceObject(event.object, ObjectIdentifiers.CUPBOARD_37);
-      return true;
-    }
-    if (objectId === ObjectIdentifiers.CUPBOARD_40) {
-      event.handled = true;
-      replaceObject(event.object, ObjectIdentifiers.CUPBOARD_39);
-      return true;
-    }
-    return false;
   }
 
   // ==========================================================================
   // Doors (the shared Doors plugin exposes door:toggle first)
   // ==========================================================================
-
-  function isQuestDoor(objectId) {
-    return (
-      LAKE_DOOR_IDS.has(objectId) ||
-      ANCESTRAL_DOOR_IDS.has(objectId) ||
-      GOLEM_DOOR_IDS.has(objectId) ||
-      objectId === CREVICE_DOOR_ID
-    );
-  }
 
   /** Tiles from `tile` to the loc's footprint, Chebyshev (0 on it). */
   function distanceToFootprint(tile, object, definition) {
@@ -1087,95 +1208,66 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     return Math.max(dx, dy);
   }
 
-  /**
-   * None of the black golem door's four neighbours is reachable on the cache
-   * collision map ((3371,9556) and (3373,9556) are standable but walled off,
-   * the two axis tiles are blocked), so walk-to-object never fires the click.
-   * Route every quest-door click to the tile the player is already on, as
-   * CurrentAffairs does for its aquariums, and remember that click position
-   * for door:toggle (which runs after the walk).
-   */
+  /** The east bank is two to three tiles from the root and cannot step closer: answered on the player's own tile. */
   function handleObjectRoute(event) {
     const { player, objectId, sourceLocation, object, definition } = event;
-    // The east bank is two to three tiles from the root and cannot step closer.
-    if (objectId === ROOT_OBJECT_ID && sourceLocation && object && definition) {
-      const distance = distanceToFootprint(sourceLocation, object, definition);
-      if (distance >= 2 && distance <= ROOT_ROPE_USE_RANGE) {
-        event.destination = { ...sourceLocation };
-        return;
-      }
-    }
-    if (!isQuestDoor(objectId)) return;
-    if (sourceLocation) {
-      doorClickSource.set(player, {
-        x: sourceLocation.x,
-        y: sourceLocation.y,
-        z: sourceLocation.z,
-        objectId,
-      });
-      event.destination = { x: sourceLocation.x, y: sourceLocation.y, z: sourceLocation.z };
-    }
+    if (objectId !== ROOT_OBJECT_ID || !sourceLocation || !object || !definition) return;
+    const distance = distanceToFootprint(sourceLocation, object, definition);
+    const { x, y } = sourceLocation;
+    const inColumn = x === ROOT_USE_COLUMN.x && y >= ROOT_USE_COLUMN.fromY && y <= ROOT_USE_COLUMN.toY;
+    if (inColumn || (distance >= 2 && distance <= ROOT_ROPE_USE_RANGE)) event.destination = { ...sourceLocation };
+    else if (distance > ROOT_ROPE_USE_RANGE) event.destination = { ...ROOT_APPROACH_TILE };
   }
+
+  /** Who may walk through each door; Doors.plugin.js then opens it, walks them across and shuts it (rsprox 3bcd4d93). */
+  const DOOR_GATES = new Map([
+    ...[...ANCESTRAL_DOOR_IDS].map((id) => [id, mayPassAncestralDoor]),
+    ...[...LAKE_DOOR_IDS].map((id) => [id, mayPassLakeDoor]),
+    ...ROOMS.map((room) => [room.doorId, (player) => mayPassGolemDoor(player, room)]),
+    [CREVICE_DOOR_ID, mayPassCreviceDoor],
+  ]);
 
   function handleDoorToggle(event) {
-    const { player, objectId } = event;
-    if (ANCESTRAL_DOOR_IDS.has(objectId)) {
-      event.handled = true;
-      useAncestralDoor(player);
-      return;
-    }
-    if (LAKE_DOOR_IDS.has(objectId)) {
-      event.handled = true;
-      openLakeDoor(player, objectId);
-      return;
-    }
-    if (GOLEM_DOOR_IDS.has(objectId)) {
-      event.handled = true;
-      openGolemDoor(player, ROOM_BY_DOOR.get(objectId));
-      return;
-    }
-    if (objectId === CREVICE_DOOR_ID) {
-      event.handled = true;
-      // The genie's door sits in a one-tile wall gap: crossing depends on the
-      // side the player clicked from, and the walk can leave them on the door
-      // tile (y=9312), so use the click-time tile, not the post-walk one.
-      const source = doorClickSource.get(player);
-      doorClickSource.delete(player);
-      const clickY = source?.objectId === objectId ? source.y : player.getLocation().getY();
-      player.moveTo(clickY > 9312 ? CREVICE_DOOR_SOUTH_TILE : CREVICE_DOOR_NORTH_TILE);
-      // The Desert Diary's visit is going in, before any talk (rsprox 227/1788 tick 5434).
-      if (clickY <= 9312) api.emitCustomEvent("diary:task", { player, diary: "desert", task: "visit-the-genie" });
-    }
+    const mayPass = DOOR_GATES.get(event.objectId);
+    if (mayPass && !mayPass(event.player)) event.handled = true;
   }
 
-  function openLakeDoor(player, objectId) {
+  /** The key used on the ancestral door opens it as a click does (3bcd4d93 t1010-1012). */
+  function useKeyOnAncestralDoor(event) {
+    if (event.itemId !== ANCESTRAL_KEY_ITEM_ID || !ANCESTRAL_DOOR_IDS.has(event.objectId)) return false;
+    event.handled = true;
+    if (mayPassAncestralDoor(event.player)) {
+      api.emitCustomEvent("door:open", { player: event.player, object: event.object, handled: false });
+    }
+    return true;
+  }
+
+  /** Going in is the Desert Diary's visit, before any talk (rsprox 227/1788 tick 5434; 3bcd4d93 t1669). */
+  function mayPassCreviceDoor(player) {
+    if (player.getLocation().getY() < CREVICE_DOOR_NORTH_Y) {
+      api.emitCustomEvent("diary:task", { player, diary: "desert", task: "visit-the-genie" });
+    }
+    return true;
+  }
+
+  function mayPassLakeDoor(player) {
+    const stage = quest.getStage(player);
+    if (stage >= STAGE_CHANNELS) return true;
     if (!allChannelsClear(player)) {
       player.sendMessage("The door is locked.");
-      return;
+      return false;
     }
-    const source = doorClickSource.get(player);
-    doorClickSource.delete(player);
-    const clickY = source?.objectId === objectId ? source.y : player.getLocation().getY();
-    // North of the doors is the lake shore; south is the golem corridor. The
-    // cache's pockets need a transition rather than a walk across the leaves.
-    player.moveTo(clickY > LAKE_DOOR_TILE.getY() ? GOLEM_CORRIDOR_TILE : LAKE_ENTRY_TILE);
-    if (quest.getStage(player) < STAGE_CHANNELS) quest.setStage(player, STAGE_CHANNELS);
+    quest.setStage(player, STAGE_CHANNELS);
+    return true;
   }
 
-  function useAncestralDoor(player) {
-    const source = doorClickSource.get(player);
-    doorClickSource.delete(player);
-    const at = player.getLocation();
-    if (!inAncestralEntrance(source?.x ?? at.getX(), source?.y ?? at.getY())) {
-      player.moveTo(DUNGEON_ENTRY_TILE);
-      return;
-    }
+  function mayPassAncestralDoor(player) {
+    if (player.getLocation().getY() >= ANCESTRAL_DOOR_NORTH_Y) return true;
     if (!hasKey(api, player, ANCESTRAL_KEY_ITEM_ID)) {
-      player.sendMessage("The door is locked.");
-      return;
+      player.sendMessage("The door appears to be locked."); // rsprox.net 3023 t308
+      return false;
     }
-    const questDone = quest.isComplete(player);
-    if (!wearingRobes(player) || (!questDone && !held(player, BALLAD_ITEM_ID))) {
+    if (!wearingRobes(player) || (!quest.isComplete(player) && !held(player, BALLAD_ITEM_ID))) {
       startTranscript(
         api,
         player,
@@ -1183,83 +1275,244 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
         PAGE,
         "the-waterfall-attempting-to-open-the-door-without-the-robes-of-elidinis-equipped"
       );
-      return;
+      return false;
     }
-    startTranscript(api, player, AWUSAH_NPC_ID, PAGE, "the-waterfall-opening-the-door-with-the-robes-equipped");
-    player.moveTo(
-      quest.getStage(player) >= STAGE_CHANNELS ? LAKE_ENTRY_TILE : GOLEM_CORRIDOR_TILE
-    );
+    player.sendMessage("You use your ancestral key to unlock the doors.");
     if (quest.getStage(player) < STAGE_DUNGEON) quest.setStage(player, STAGE_DUNGEON);
+    return true;
   }
 
-  function golemKeyFor(player, room) {
-    return `${player.getUsername()}:${room.doorId}`;
+  function golemOf(player, room) {
+    for (const [npc, fight] of golems) if (fight.player === player && fight.room === room && !fight.dying) return npc;
+    return null;
   }
 
-  function removeGolems({ player }) {
-    for (const room of ROOMS) {
-      const key = golemKeyFor(player, room);
-      const golem = trackedGolems.get(key);
-      if (golem) api.removeNpc(golem);
-      trackedGolems.delete(key);
-    }
+  /** The golem each player's hint arrow is on. */
+  const pointedAt = new WeakMap();
+
+  function hint(player, npc) {
+    const sender = player.getPacketSender();
+    if (npc) pointedAt.set(player, npc);
+    else pointedAt.delete(player);
+    sender.sendVarbit(api.core.CacheDefinitions.getVarbitId(HINT_VARBIT), npc ? HINT_NPC : 0);
+    if (npc) sender.sendEntityHint(npc);
+    else sender.sendEntityHintRemoval(false);
   }
 
-  function openGolemDoor(player, room) {
-    if (!room) return;
-    if (!hasBit(player, room.golemBit)) {
-      const key = golemKeyFor(player, room);
-      const existing = trackedGolems.get(key);
-      if (!existing || (existing.getHitpoints?.() ?? 0) <= 0) {
-        const npc = api.spawnNpc({
-          id: room.golemNpcId,
-          x: room.spawn.getX(),
-          y: room.spawn.getY(),
-          z: room.spawn.getZ(),
-          wanderRadius: 0,
-          owner: player,
-          ownerOnly: true,
-        });
-        if (npc) trackedGolems.set(key, npc);
-      }
-      startTranscript(
-        api,
-        player,
-        room.golemNpcId,
-        PAGE,
-        "the-waterfall-guardian-golem-attempting-to-open-a-door-before-defeating-the-golem"
-      );
+  /** Takes a golem out of the world, and its arrow with it: on to another of the player's that still stands, if there is one. */
+  function dismissGolem(npc) {
+    const fight = golems.get(npc);
+    if (!fight) return;
+    golems.delete(npc);
+    if (npc.isRegistered?.() !== false) api.removeNpc(npc);
+    if (pointedAt.get(fight.player) !== npc || fight.player.isRegistered?.() === false) return;
+    const [other] = [...golems].find(([, entry]) => entry.player === fight.player && !entry.dying) ?? [null];
+    hint(fight.player, other);
+  }
+
+  function dismissGolems({ player }) {
+    for (const [npc, fight] of [...golems]) if (fight.player === player) dismissGolem(npc);
+  }
+
+  function mayPassGolemDoor(player, room) {
+    if (hasBit(player, room.golemBit) || quest.getStage(player) >= STAGE_CHANNELS) return true;
+    if (room.isInside(player.getLocation())) return true;
+    summonGolem(player, room);
+    return false;
+  }
+
+  /**
+   * The guardian steps in: its warning overhead, a puff and the hint arrow on one tick, and it goes for the player (3bcd4d93
+   * t1027, t1111, t1191). A dying one counts for nothing: another comes (Wiki, Spirits of the Elid).
+   */
+  function summonGolem(player, room) {
+    const standing = golemOf(player, room);
+    if (standing) {
+      standing.forceChat(GOLEM_WARNING);
+      standing.getCombat().attack(player);
       return;
     }
-    const location = player.getLocation();
-    const inside = playerInsideRoom(room, location);
-    player.moveTo(inside ? room.approach : room.inside);
+    const [x, y] = room.spawns[Math.floor(Math.random() * room.spawns.length)];
+    const npc = api.spawnNpc({ id: room.golemNpcId, x, y, z: 0, wanderRadius: 0, owner: player, ownerOnly: true });
+    if (!npc) return;
+    golems.set(npc, { player, room, dying: false });
+    npc.forceChat(GOLEM_WARNING);
+    player.getPacketSender().sendGraphic(new Graphic(GOLEM_SPOTANIM), new Location(x, y, 0));
+    hint(player, npc);
+    npc.getCombat().attack(player);
+    Scenes.later(npc, 1, () => watchGolem(npc));
   }
 
-  function playerInsideRoom(room, location) {
-    const tile = tileOf(location);
-    if (room === WHITE_GOLEM_ROOM) return tile.getY() <= 9541;
-    if (room === GREY_GOLEM_ROOM) return tile.getX() >= 3375;
-    return tile.getX() >= 3374;
+  /** Each tick a golem stands: it goes when its player has left the corridor (a teleport, a death), or is gone itself. */
+  function watchGolem(npc) {
+    const fight = golems.get(npc);
+    if (!fight || fight.dying) return;
+    const at = fight.player.getLocation(), from = npc.getLocation();
+    const near = Math.max(Math.abs(at.getX() - from.getX()), Math.abs(at.getY() - from.getY())) <= GOLEM_LEASH
+      && at.getZ() === from.getZ() && !fight.player.getPrivateArea?.();
+    if (npc.isRegistered?.() === false || (!near && npc.getHitpoints() > 0)) return dismissGolem(npc);
+    Scenes.later(npc, 1, () => watchGolem(npc));
   }
 
   // ==========================================================================
   // Water channels
   // ==========================================================================
 
-  function clearChannel(player, room) {
-    if (hasBit(player, room.channelBit)) {
-      player.sendMessage("The channel is already clear.");
-      return;
+  const CHANNEL_LEVEL = 37;
+  const CHANNEL_XP = 17.5;
+  const WATER_SOUND = 1260;
+  const WHIRR_TICKS = 3;
+  /** Nobody is held whose arrow lands after they have left the room by a teleport. */
+  const CHANNEL_REACH = 8;
+  const SPIKES_ANIMATION = 832; // human_pickuptable
+  const SPIKES_SOUND = 2581;
+  const ROCKS_SOUND = 1257;
+  /** The pick swings on these ticks of the work, its message on the second (rsprox 090b2699 t3497-3502, 3b14d17c t8232-8239). */
+  const PICK_SWING_TICKS = new Set([0, 1, 2, 5]);
+  /** The rocks give way 5 to 7 ticks in: 6, 5 and 7 in the three recordings, taken as even chances. */
+  const ROCKS_MIN_TICKS = 5, ROCKS_TICK_CHOICES = 3;
+  /** A shot at the target counts six ticks on; it has 1 Hitpoint, worth the usual 4 Ranged experience at once. */
+  const TARGET_DOWN_TICKS = 6;
+  const TARGET_HIT_XP = 4;
+  /** Beside it the usual 4/3 Hitpoints a damage (3bcd4d93 t1251, 090b2699 t3278, 3b14d17c t8535). */
+  const TARGET_HITPOINTS_XP = TARGET_HIT_XP / 3;
+
+  /** player -> what they are doing at a channel; dropped by a click elsewhere, a step, a teleport, a death or a logout. */
+  const channelWork = new WeakMap();
+
+  function stopChannelWork({ player } = {}) {
+    if (!player) return;
+    // The pick swings on until it is told to stop; a death and a teleport have their own animation.
+    if (channelWork.get(player)?.swinging && player.isRegistered?.() !== false && !died(player) && !player.isTeleportingReturn?.()) {
+      player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
     }
-    if (!hasBit(player, room.golemBit)) {
-      player.sendMessage("You may not pass!");
-      return;
-    }
-    if (!hasChannelSkill(player, room)) return;
+    channelWork.delete(player);
+    ownLevelUps.delete(player);
+    release(player);
+  }
+
+  /**
+   * Players live holds at a channel until the machinery: from the block's line at the spikes, a tick after the water at the rocks,
+   * from the water at the target (busy 12393: 3bcd4d93 t1092-1096, t1172-1174, t1257-1260). Their clicks are dropped (t1094-1096: a weapon wielded only on t1097).
+   */
+  const heldAtChannel = new WeakMap();
+
+  function hold(player) {
+    if (heldAtChannel.has(player) || player.isTeleportingReturn?.()) return; // a teleport on its way has its own hold
+    const queue = player.getMovementQueue();
+    queue.reset().setBlockMovement(true);
+    heldAtChannel.set(player, { at: player.getLocation().clone(), generation: queue.getBlockMovementGeneration?.() });
+    player.getPacketSender().sendVarbit(api.core.CacheDefinitions.getVarbitId(BUSY_VARBIT), 1);
+  }
+
+  function release(player) {
+    const held = heldAtChannel.get(player);
+    if (!held) return;
+    heldAtChannel.delete(player);
+    const queue = player.getMovementQueue();
+    if (queue.getBlockMovementGeneration?.() === held.generation) queue.setBlockMovement(false);
+    player.getPacketSender().sendVarbit(api.core.CacheDefinitions.getVarbitId(BUSY_VARBIT), 0);
+  }
+
+  /** A click while held does nothing (holdSceneClicks); one before that ends the work. */
+  function handleChannelInput(event) {
+    if (!heldAtChannel.has(event.player)) stopChannelWork(event);
+  }
+
+  /** Runs `step(tick)` from now, each tick, until it answers true or the player is no longer at it: moved, dead or casting a teleport. */
+  function workAtChannel(player, step) {
+    const work = { at: player.getLocation().clone() };
+    channelWork.set(player, work);
+    const run = (tick) => {
+      if (channelWork.get(player) !== work) return;
+      if (player.getHitpoints() <= 0 || player.isTeleportingReturn?.() || !player.getLocation().equals(work.at)
+        || inAnotherChat(player)) return stopChannelWork({ player });
+      if (step(tick, work)) return channelWork.delete(player);
+      Scenes.later(player, 1, () => run(tick + 1));
+    };
+    run(0);
+  }
+
+  /** The water runs: the line, the bit, the sound and the experience on one tick, the machinery three ticks on. */
+  function floodChannel(player, room, message = null) {
+    if (!ownLevelUps.has(player)) ownLevelUps.set(player, {}); // a click has dropped the arrow's
+    if (message) player.sendMessage(message);
+    player.sendMessage("The water flows into the hole.");
     setBit(player, room.channelBit);
-    startTranscript(api, player, room.golemNpcId, PAGE, room.channelVariant);
-    player.moveTo(room.approach);
+    player.getPacketSender().sendSound(WATER_SOUND, 1, 0);
+    award(player, room.skill, CHANNEL_XP);
+    const at = player.getLocation().clone();
+    const besideChannel = room.isInside(at) && at.getZ() === 0
+      && room.channelTiles.some((tile) => Math.max(Math.abs(tile.getX() - at.getX()), Math.abs(tile.getY() - at.getY())) <= CHANNEL_REACH);
+    const wait = (left) => {
+      if (died(player) || inAnotherChat(player)) return stopChannelWork({ player }); // the machinery is not for the dying
+      // Moved off by a teleport: let go at once.
+      if (!player.getLocation().equals(at)) release(player);
+      else if (besideChannel && left === WHIRR_TICKS - (room.busyAfterWater ?? 0)) hold(player);
+      if (left > 0) return Scenes.later(player, 1, () => wait(left - 1));
+      stopChannelWork({ player });
+      player.sendMessage("You hear the whirr of machinery.");
+    };
+    wait(WHIRR_TICKS);
+  }
+
+  /** The spiked block of the southern room (3bcd4d93 t1092-1096). */
+  function pickSpikes(player, room) {
+    workAtChannel(player, (tick) => {
+      if (tick >= 1 && !skilledFor(player, room)) {
+        stopChannelWork({ player });
+        return true;
+      }
+      if (tick === 1) {
+        hold(player);
+        player.sendMessage("You use your Thieving skills to remove the block without triggering the spikes.");
+        player.performAnimation(new Animation(SPIKES_ANIMATION, 10));
+        player.getPacketSender().sendSound(SPIKES_SOUND, 1, 20);
+      }
+      if (tick < 2) return false;
+      floodChannel(player, room);
+      return true;
+    });
+  }
+
+  /** The rocks of the eastern room. */
+  function mineRocks(player, room) {
+    const pickaxe = mining.findBestPickaxe(player);
+    if (!pickaxe) {
+      player.sendMessage("You need a pickaxe to clear this channel.");
+      return;
+    }
+    const { ChatType } = api.core;
+    const done = ROCKS_MIN_TICKS + Math.floor(Math.random() * ROCKS_TICK_CHOICES);
+    workAtChannel(player, (tick, work) => {
+      if (tick === 1) player.getPacketSender().sendTypedMessage(ChatType.SPAM, "You swing your pick at the rock.");
+      if (tick < done) {
+        if (!PICK_SWING_TICKS.has(tick)) return false;
+        player.performAnimation(pickaxe.animation);
+        work.swinging = true;
+        return false;
+      }
+      if (!skilledFor(player, room)) {
+        stopChannelWork({ player });
+        return true;
+      }
+      player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
+      if (!mining.findBestPickaxe(player)) return true; // given up meanwhile
+      player.getPacketSender().sendSound(ROCKS_SOUND, 1, 0);
+      floodChannel(player, room, "You manage to clear the channel of rocks.");
+      return true;
+    });
+  }
+
+  /** Asked as the work starts and again as it takes effect: a boost can run out in between. */
+  function skilledFor(player, room) {
+    if (player.getSkillManager().getCurrentLevel(room.skill) >= CHANNEL_LEVEL) return true;
+    player.sendMessage(`You need a ${room.skillName} level of at least ${CHANNEL_LEVEL} to clear this channel.`);
+    return false;
+  }
+
+  function mayClearChannel(player, room) {
+    return !hasBit(player, room.channelBit) && hasBit(player, room.golemBit) && skilledFor(player, room);
   }
 
   function handleChannelClear(event) {
@@ -1271,7 +1524,9 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     );
     if (!room) return false;
     event.handled = true;
-    clearChannel(player, room);
+    if (channelWork.has(player) || inChat(player) || !mayClearChannel(player, room)) return true;
+    ownLevelUps.set(player, {});
+    room.work(player, room);
     return true;
   }
 
@@ -1283,11 +1538,14 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     event.range = 10;
   }
 
+  /** Players whose shot at the target is in the air. */
+  const shotAtTarget = new WeakMap();
+
   /** The northern room is cleared by shooting the ranging target, not an object. */
   function handleRangingTarget(event) {
     const { player, npcId, npc, clickType } = event;
     const room = ROOMS.find(
-      (candidate) => candidate.skill === "RANGED" && candidate.channelNpcIds?.has(npcId)
+      (candidate) => candidate.channelNpcIds?.has(npcId)
     );
     if (!room) return false;
     const action = npc?.getCurrentDefinition?.(player)?.getActions?.()[clickType - 1];
@@ -1314,41 +1572,109 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
       return false;
     }
     event.handled = true;
+    if (shotAtTarget.has(player) || inChat(player) || !mayClearChannel(player, room)) return true;
     method.start(player, npc);
-    clearChannel(player, room);
+    method.finished(player, npc); // pays for the arrow, which drops under the target
+    ownLevelUps.set(player, {});
+    award(player, Skill.HITPOINTS, TARGET_HITPOINTS_XP);
+    award(player, Skill.RANGED, TARGET_HIT_XP);
+    const shot = {};
+    shotAtTarget.set(player, shot);
+    const fly = (left) => Scenes.later(player, 1, () => {
+      if (shotAtTarget.get(player) !== shot) return;
+      if (inAnotherChat(player)) {
+        shotAtTarget.delete(player);
+        ownLevelUps.delete(player);
+        return;
+      }
+      if (left > 1) return fly(left - 1);
+      shotAtTarget.delete(player);
+      if (questActive(player) && !hasBit(player, room.channelBit) && skilledFor(player, room)) floodChannel(player, room, "You manage to shoot down the target.");
+      else ownLevelUps.delete(player);
+    });
+    fly(TARGET_DOWN_TICKS);
     return true;
   }
 
-  function hasChannelSkill(player, room) {
-    const skills = player.getSkillManager();
-    if (room.skill === "THIEVING") {
-      if (skills.getMaxLevel(Skill.THIEVING) < 37) {
-        player.sendMessage("You need a Thieving level of at least 37 to clear this channel.");
-        return false;
-      }
-      return true;
-    }
-    if (room.skill === "MINING") {
-      if (skills.getMaxLevel(Skill.MINING) < 37) {
-        player.sendMessage("You need a Mining level of at least 37 to clear this channel.");
-        return false;
-      }
-      if (!mining.findBestPickaxe(player)) {
-        player.sendMessage("You need a pickaxe to clear this channel.");
-        return false;
-      }
-      return true;
-    }
-    if (skills.getMaxLevel(Skill.RANGED) < 37) {
-      player.sendMessage("You need a Ranged level of at least 37 to shoot down the target.");
-      return false;
-    }
-    return true;
+  /** The killing blow lands seven ticks before onPlayerDeath; the arrow takes six and the rope's scenes are as short: all end here. */
+  function handleDeathBegan({ player }) {
+    const descent = ropeDescents.get(player);
+    if (descent) breakOffDescent(player, descent);
+    shotAtTarget.delete(player);
+    stopChannelWork({ player });
   }
 
   // ==========================================================================
   // Crevice, dungeon exit and the statuette
   // ==========================================================================
+
+  /** What is left of the quest goes with it: the statuette, the soles and the ballad (3bcd4d93 t1816), banked statuettes too (Wiki). */
+  function takeQuestItems(player) {
+    const inventory = player.getInventory();
+    for (const id of [STATUETTE_ITEM_ID, SOLE_ITEM_ID, BALLAD_ITEM_ID]) {
+      const amount = inventory.getAmount(id);
+      if (amount > 0) inventory.deleteNumber(id, amount);
+    }
+    for (const bank of player.getBanks?.() ?? []) {
+      const amount = bank?.getAmount(STATUETTE_ITEM_ID) ?? 0;
+      if (amount > 0) bank.deleteNumber(STATUETTE_ITEM_ID, amount);
+    }
+  }
+
+  const CREVICE_FLOOR_TILE = new Location(3374, 9305, 0);
+  const CREVICE_WARNING = 17; // cws_warning_17, "Elid Genie Cave" (570)
+
+  /**
+   * Down on the player's own rope, from a click or the rope used on the crevice: it hangs there until they climb back up. Without
+   * a light the warning screen comes first (rsprox.net 3199 t10383-10386).
+   */
+  function climbDownCrevice(player, object) {
+    if (!held(player, ROPE_ITEM_ID)) {
+      const { DialogueChainBuilder, StatementDialogue } = api.core;
+      player.getDialogueManager().startDialogues(new DialogueChainBuilder()
+        .add(new StatementDialogue(0, "That looks too steep to safely climb down with just your bare hands.")));
+      return;
+    }
+    const mayLand = aboard(player);
+    const descend = () => descendOnRope(player, object, mayLand);
+    if (!darkness.hasLightSource(player)) {
+      const warning = { player, warning: CREVICE_WARNING, proceed: descend };
+      api.emitCustomEvent("warning-screen:show", warning);
+      if (warning.handled) return;
+    }
+    descend();
+  }
+
+  /** The box, and the player lands as they continue it (3bcd4d93 t1654-1659, 090b2699 t3826-3830, 3b14d17c t8855-8861, 79a10e32 t4321-4326). */
+  function descendOnRope(player, object, mayLand) {
+    // Asked again after the warning screen, and as the box is continued: they may have left, died or dropped the rope.
+    const ready = () => mayLand() && held(player, ROPE_ITEM_ID);
+    if (!ready()) return;
+    const { ActionDialogue, DialogueChainBuilder, StatementDialogue } = api.core;
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder()
+      .add(new StatementDialogue(0, "You climb down the rope."))
+      .add(new ActionDialogue(1, { execute: () => {
+        // An action leaves the box before it up; live closes it as the player lands (3bcd4d93 t1659).
+        player.getDialogueManager().reset();
+        player.getPacketSender().sendInterfaceRemoval();
+        if (!ready()) return;
+        player.moveTo(CREVICE_FLOOR_TILE.clone());
+        if (!player.getLocation().equals(CREVICE_FLOOR_TILE)) return;
+        const at = object.getLocation();
+        api.emitCustomEvent("loc-teleports:arrived", { player, objectId: CREVICE_OBJECT_ID, location: { x: at.getX(), y: at.getY(), z: at.getZ() } });
+      } })));
+  }
+
+  /** The rope leaves the bag as the player lands (3bcd4d93 t1659) and is back in it at the top (t1771). LocTeleports plays the climb up. */
+  function handleRopeClimbed({ player, objectId }) {
+    if (objectId === CREVICE_OBJECT_ID && held(player, ROPE_ITEM_ID)) {
+      player.getInventory().deleteNumber(ROPE_ITEM_ID, 1);
+      setBit(player, BIT_CREVICE_ROPED);
+    } else if (objectId === CREVICE_ROPE_OBJECT_ID && hasBit(player, BIT_CREVICE_ROPED)) {
+      clearBit(player, BIT_CREVICE_ROPED);
+      giveReward(player, ROPE_ITEM_ID);
+    }
+  }
 
   function handleObjectInteraction(event) {
     const { player, objectId, clickType } = event;
@@ -1359,20 +1685,7 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     }
     if (objectId === CREVICE_OBJECT_ID && option === "climb-down") {
       event.handled = true;
-      if (!hasBit(player, BIT_CREVICE_ROPED)) {
-        player.sendMessage("You need to tie a rope to the crevice before climbing down.");
-        return;
-      }
-      if (!darkness.hasLightSource(player)) {
-        player.sendMessage("It is far too dark in there. I will need a light source.");
-        return;
-      }
-      player.moveTo(CREVICE_FLOOR_TILE);
-      return;
-    }
-    if (objectId === CREVICE_ROPE_OBJECT_ID && option === "climb") {
-      event.handled = true;
-      player.moveTo(CREVICE_SURFACE_TILE);
+      climbDownCrevice(player, event.object);
       return;
     }
     if (objectId === CAVE_EXIT_OBJECT_ID && option === "leave") {
@@ -1455,15 +1768,25 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     if (attacker?.isPlayer?.()) attacker.getAsPlayer().sendMessage(`You can only damage this golem with the ${weakness.name} attack style.`);
   }
 
-  function handleNpcDeath(event) {
-    const { killer, npcId } = event;
-    if (!killer || !GOLEM_NPC_IDS.has(npcId)) return;
-    const room = ROOMS.find((candidate) => candidate.golemNpcId === npcId);
-    if (!room) return;
-    trackedGolems.delete(golemKeyFor(killer, room));
-    if (!questActive(killer)) return;
-    setBit(killer, room.golemBit);
-    startTranscript(api, killer, npcId, PAGE, "the-waterfall-guardian-golem-after-defeating-a-golem");
+  /**
+   * A golem falls. The door is won by whose golem it was, not by a credited killer: only its own player can see or fight it, and
+   * a recoil or poison death has no hitter. A player who teleports or dies as it falls wins it too: ours, no public recording
+   * shows either.
+   */
+  function handleGolemDeath({ npc }) {
+    const fight = golems.get(npc);
+    if (!fight || fight.dying) return;
+    fight.dying = true;
+    Scenes.later(npc, GOLEM_DEATH_TICKS, () => {
+      if (golems.get(npc) !== fight) return;
+      dismissGolem(npc);
+      const { player, room } = fight;
+      if (player.isRegistered?.() === false || !questActive(player)) return;
+      player.sendMessage("You hear a click from one of the doors.");
+      player.sendMessage("The Golem disappears, but will be back to defend his door.");
+      setBit(player, room.golemBit);
+      player.getPacketSender().sendSound(GOLEM_GONE_SOUND, 1, 0);
+    });
   }
 
   // ==========================================================================
@@ -1484,48 +1807,6 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
       }
     }
     return false;
-  }
-
-  function ensureAncestralKey(player) {
-    const stage = quest.getStage(player);
-    if (stage < STAGE_BALLAD || stage >= STAGE_STATUETTE) return;
-    if (held(player, ANCESTRAL_KEY_ITEM_ID) || ownsStoredKey(api, player, ANCESTRAL_KEY_ITEM_ID)) return;
-    if (
-      itemOnGroundManager.getGroundItem(
-        player.getUsername(),
-        ANCESTRAL_KEY_ITEM_ID,
-        ANCESTRAL_KEY_TILE,
-        player.getPrivateArea() ?? null
-      )
-    ) {
-      return;
-    }
-    itemOnGroundManager.registerLocation(
-      player,
-      new Item(ANCESTRAL_KEY_ITEM_ID, 1),
-      ANCESTRAL_KEY_TILE,
-      player.getPrivateArea() ?? null,
-      { goesGlobal: false, despawnDelay: ANCESTRAL_KEY_DESPAWN_TICKS }
-    );
-  }
-
-  function ensureShoes(player) {
-    const stage = quest.getStage(player);
-    if (stage < STAGE_MAYOR || quest.isComplete(player)) return;
-    if (held(player, SHOES_ITEM_ID) || held(player, SOLE_ITEM_ID) || held(player, STATUETTE_ITEM_ID)) {
-      return;
-    }
-    if (
-      itemOnGroundManager.getGroundItem(
-        player.getUsername(),
-        SHOES_ITEM_ID,
-        SHOES_TILE,
-        player.getPrivateArea() ?? null
-      )
-    ) {
-      return;
-    }
-    itemOnGroundManager.registerLocation(player, new Item(SHOES_ITEM_ID, 1), SHOES_TILE);
   }
 
   // ==========================================================================
@@ -1554,8 +1835,7 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     migrateLegacyStage(player);
     refreshQuestList(player);
     syncVarbits(player);
-    ensureAncestralKey(player);
-    ensureShoes(player);
+    leaveClimbTile(player);
   }
 
   // ==========================================================================
@@ -1578,14 +1858,15 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
       { skillId: Skill.THIEVING.getIndex(), amount: 1000, label: "Thieving" },
       { skillId: Skill.MAGIC.getIndex(), amount: 1000, label: "Magic" },
     ],
-    scrollItemId: ROBE_TOP_ITEM_ID,
-    rewardItemLabel: "Robe of Elidinis",
-    otherRewards: [
-      "Access to the Elidinis Statuette in Nardah",
-      "Access to Nardah's fountain",
-    ],
+    // The scroll and its jingle as rsprox 3bcd4d93 t1816 sends them.
+    rewardText: ["2 Quest Points", "8,000 Prayer XP", "1,000 Thieving XP", "1,000 Magic XP", "Access to Nardah's Shrine"],
+    scrollItemId: STATUETTE_ITEM_ID,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
+    completionJingleId: 152,
     buildJournal,
     onReward(player) {
+      takeQuestItems(player);
       const skills = player.getSkillManager();
       skills.addExperiences(Skill.PRAYER, 8000);
       skills.addExperiences(Skill.THIEVING, 1000);
@@ -1595,11 +1876,15 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
 
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
+  api.onCustomEvent("npc-dialogue:menu", holdMenu);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
+  api.onCustomEvent("npc-dialogue:line", showRecordedHead);
+  api.onCustomEvent("npc-dialogue:line", holdLine); // last: it holds what the others set to follow the line
   api.onCustomEvent("npc-dialogue:choice", handleDialogueChoice);
   api.onCustomEvent("npc-dialogue:action", handleDialogueAction);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("door:toggle", handleDoorToggle);
+  api.onCustomEvent("loc-teleports:arrived", handleRopeClimbed);
   api.onItemOnItem(handleItemOnItem);
   api.onItemOnNpc(handleItemOnNpc);
   api.onItemOnObject(handleItemOnObject, { noted: false });
@@ -1610,12 +1895,8 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
   api.onObjectInteraction(handleObjectInteraction);
   api.onNpcRoute(handleRangingTargetRoute);
   api.onNpcInteraction(handleRangingTarget);
-  api.onObjectInteraction("Cupboard", {
-    Open: openCupboard,
-    Search: searchCupboard,
-    Shut: shutCupboard,
-  });
-  api.onNpcDeath(handleNpcDeath);
+  api.onObjectInteraction("Cupboard", { Search: searchCupboard });
+  api.onNpcDeathAnimation(handleGolemDeath);
   api.onNpcImmune([...GOLEM_WEAKNESS.keys()], golemImmune);
   api.onNpcHitModify(handleGolemHit);
   api.onNpcInteraction("Habibah", { "Talk-to": talkToChatter });
@@ -1623,6 +1904,17 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
   api.onNpcInteraction("Zahra", { "Talk-to": talkToChatter });
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleTransitionInterrupted);
-  api.onPlayerLogout(removeGolems);
+  api.onPlayerLogout(dismissGolems);
   api.onPlayerDeath(handleTransitionInterrupted);
+  api.onPlayerDeath(dismissGolems);
+  api.onCustomEvent("player:death-began", handleDeathBegan);
+  api.onPlayerDeath(stopChannelWork);
+  api.onPlayerLogout(stopChannelWork);
+  api.onCustomEvent("player:world-input", handleChannelInput);
+  api.onCustomEvent("player:input", continueOwnLevelUp);
+  api.onCustomEvent("level-up:announced", handleLevelAnnounced);
+  api.onCustomEvent("player:world-input", handleRootInput);
+  // On the rope from the second tick on (approachRoot).
+  const onTheRope = (player) => Boolean(ropeDescents.get(player)?.held || ropeDescents.get(player)?.tile);
+  holdSceneClicks(api, (player) => heldAtChannel.has(player) || onTheRope(player));
 };

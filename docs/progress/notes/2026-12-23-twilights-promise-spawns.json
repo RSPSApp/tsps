@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Twilight's Promise",
+  "note": "2026-12-23, branch fix/twilights-promise-rsprox-parity: Servius stands beside Itzla at the Teomat, facing north, until the attack, and Metzli, Nel and Mezan walk about (rsprox.com 7c529e18b1744143a8164121b6fd38dc t2269-2460, c01f812a6820446b8548e7fba08ddf07). Recordings: docs/quests/twilights-promise/README.md. Existing task statuses are unchanged.",
+  "implementedIn": [
+    "server/data/definitions/npc-spawns.json",
+    "server/tests/twilights-promise-walks.test.cjs"
+  ]
+}

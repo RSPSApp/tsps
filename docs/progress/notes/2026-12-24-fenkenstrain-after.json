@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Creature of Fenkenstrain",
+  "note": "2026-12-24, branch fix/creature-of-fenkenstrain-rsprox-parity: after the quest the star's memorial still opens into the cave and the shed opens without a key; completion clears both varbits (192, 200), and both were locked again. From rsprox.net recordings 370 (ticks 2130-2135, 2597-2602) and 369 (ticks 2619-2625, 3174-3177), revision 231, normal worlds. Verified by server/tests/creature-of-fenkenstrain-after.test.cjs. Task statuses are unchanged.",
+  "implementedIn": [
+    "server/tests/creature-of-fenkenstrain-after.test.cjs"
+  ]
+}

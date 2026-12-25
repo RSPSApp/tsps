@@ -1,0 +1,10 @@
+{
+  "item": "Raids/Chambers of Xeric",
+  "note": "2026-12-25, branch fix/chambers-entrance-death: the ticks between the click on Enter and the raid (4 at most, while it is built). A player who dies then stays where they fell, with their grave there, and one who teleports goes where the teleport takes them; neither is put in the raid. As a Reload puts its leader back in, the same holds. Their party is still theirs, and while anyone else is in, a leader's place is kept (ours). Clicking Enter again on the way changes nothing. A raid closes when the only one it is being built for logs out or leaves the channel. Begin waits for whoever is still in the fade, so that the raid's size counts only those who got in. A raider login puts back is let in as before. Verified by server/tests/cox-on-the-way-in.test.cjs (real logins, clicks and World ticks). Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/minigames/cox/RaidState.ChambersOfXeric.js",
+    "server/plugins/minigames/cox/Raid.ChambersOfXeric.js",
+    "server/plugins/minigames/cox/Lobby.ChambersOfXeric.js",
+    "server/tests/cox-on-the-way-in.test.cjs"
+  ]
+}

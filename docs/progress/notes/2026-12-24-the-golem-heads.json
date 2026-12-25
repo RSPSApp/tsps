@@ -1,0 +1,4 @@
+{
+  "item": "Quests/The Golem",
+  "note": "2026-12-24, branch fix/the-golem-rsprox-parity: the golem, Elissa, the curator and the player have their recorded chat heads on the quest's page (43 lines; before, only the curator's welcome had one set), and the golem's first line and its \"New instructions...\" are broken over two rows with a small \"task\", as in four whole runs on rsprox.com (2f3fc822b4a345fd88cc7589a334cd2e, db46b08213964334883a408cc92786b7, 27244c3571ca431f87a34e7dd54baf61, f1a43838868e42339fcbd3f91e5d80e9); the curator's news from three more. Verified box by box by server/tests/the-golem-capture.test.cjs. Task statuses unchanged."
+}

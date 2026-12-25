@@ -2,7 +2,7 @@
 
 Trees, axes and logs are `server/plugins/skills/Woodcutting.plugin.js`; units with their own rules sit in
 `server/plugins/skills/woodcutting/`. XP bonuses: [woodcutting-xp.md](woodcutting-xp.md); the guild:
-[woodcutting-guild.md](woodcutting-guild.md).
+[woodcutting-guild.md](woodcutting-guild.md); Vampyrium's sap trees: [bloodwood-trees.md](bloodwood-trees.md).
 
 ## Rolls and the skilling timer
 
@@ -22,6 +22,13 @@ Trees, axes and logs are `server/plugins/skills/Woodcutting.plugin.js`; units wi
   meanwhile rolls when it runs out: used on the tick of each log, 3-tick woodcutting. While the timer is still
   running a delay does nothing (Wiki: it is set "if the timer is not positive"), so a delay used partway through the
   axe's interval doesn't push the roll back and one already running is not extended. Tests: `server/tests/woodcutting-emote-interruption.test.cjs`.
+
+## Free worlds
+
+- A free world's trees are the normal tree, oak, willow, maple and yew (Wiki, Free-to-play). A tree whose log is a members' item is
+  refused there: "You need to be on a members' world to chop down this tree." (ours, no recording shows it). It matters for the two
+  magic trees by the Mage Training Arena, which stand on free land; the Wiki's
+  [Magic tree](https://oldschool.runescape.wiki/w/Magic_tree) page calls them members' as well.
 
 ## Not done
 

@@ -1,0 +1,5 @@
+{
+  "item": "Quests/Spirits of the Elid",
+  "note": "2026-12-23, branch fix/spirits-of-the-elid-rsprox-parity: the crevice is climbed on a carried rope that comes back with the player, as they continue its message (rsprox.com 3bcd4d93, 090b2699, 3b14d17c and 79a10e32, revision 243), after the warning screen without a light (rsprox.net 3199, revision 232), and the genie's cavern is a dark area instead of refusing a player without a light (Wiki, Light source). Verified by server/tests/spirits-elid-capture.test.cjs. Task statuses unchanged.",
+  "implementedIn": ["server/tests/spirits-elid-capture.test.cjs", "server/plugins/world/Darkness.plugin.js"]
+}

@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Eadgar's Ruse",
+  "note": "2026-12-24, branch fix/eadgars-ruse-rsprox-parity: Eadgar gives back a parrot lost after he was shown it, which used to end the quest for good; his two other missing talks (stages 15 and 85) are in; everything handed in at once goes on to the potion; his usual menu follows \"Anything else I can do for you?\"; he counts in words and greets in four ways (rsprox.com ecddac52ebfe4430917c02d771fcb34f t815, t1168-1172, t2533-2577; the Wiki's dialogue data at chisel.weirdgloop.org). Verified by server/tests/eadgars-ruse-items.test.cjs. Task statuses unchanged."
+}

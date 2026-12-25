@@ -1,6 +1,6 @@
 // Run after `yarn build`: node --test tests/deadman-pvp-flag-off.test.cjs
-// With DeadmanMode:enabled off (the default) the three Deadman PvP seams have no listener and the Wilderness and skull
-// rules are unchanged: only inside the Wilderness, 30 minutes, never held, attackable by the ordinary policy.
+// With DeadmanMode:enabled off (the default) the Deadman PvP seams have no listener (player:skull-hold only the Abyss's, in
+// Runecrafting.plugin.js, which holds no other skull) and the Wilderness and skull rules are unchanged: only inside the Wilderness, 30 minutes, never held, attackable by the ordinary policy.
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
@@ -32,8 +32,8 @@ function player(t, [x, y]) {
   return p;
 }
 
-test("flag off: nothing listens to the three Deadman PvP seams", () => {
-  for (const name of ["wilderness:attack-policy", "combat:pvp-skull", "player:skull-hold"]) {
+test("flag off: nothing listens to the Deadman PvP seams", () => {
+  for (const name of ["wilderness:attack-policy", "combat:pvp-skull"]) {
     assert.equal(PM.hasCustomEventListeners(name), false, name);
   }
 });

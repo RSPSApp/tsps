@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Eadgar's Ruse",
+  "note": "2026-12-24, branch fix/eadgars-ruse-rsprox-parity: Sanfew asks about his serum only once Zogre Flesh Eaters is started, and otherwise goes straight on; his offer of work and \"Actually, I don't need to speak to you.\" are one menu (rsprox.com ecddac52ebfe4430917c02d771fcb34f t415, t3752-3755). Verified by server/tests/eadgars-ruse-items.test.cjs. Task statuses unchanged."
+}

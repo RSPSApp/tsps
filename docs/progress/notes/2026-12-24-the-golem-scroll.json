@@ -1,0 +1,4 @@
+{
+  "item": "Quests/The Golem",
+  "note": "2026-12-24, branch fix/the-golem-rsprox-parity: the quest ends with jingle 152 (\"quest complete 1\") instead of 238, and the statuette is on the scroll at zoom 400 instead of 1, as in all four whole runs on rsprox.com (db46b08213964334883a408cc92786b7 tick 1564). The scroll's words, reward lines and the statuette's place matched already and are tested now. Verified by server/tests/the-golem-capture.test.cjs. Task statuses unchanged."
+}

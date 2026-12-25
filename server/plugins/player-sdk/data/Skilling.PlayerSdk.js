@@ -50,6 +50,7 @@ class QueriesDataSkilling {
    * outputs and what to click (DataServer.PlayerSdk.js reads the committed skill-methods.json that scripts/player-sdk-data.cjs exports). `{ skill, level }` keeps one skill and what that level allows.
    * `makes` is how many one action makes, on a row that makes more than one; where the number is random it is the least, and `makesMax` the most. Rune
    * and farming rows have neither: how many they give depends on level or luck.
+   * `spell` is a spell that must be active while the row is made (Magic Imbue for aether runes).
    * A combat row's `needs` is the Slayer gear its monster asks for (protection, an item to harm it, the attacks that hurt it, a finishing
    * item: scripts/player-sdk-skill-methods.cjs slayerNeeds), and a Slayer task row's `replacesTasks` whether its master replaces a task.
    */

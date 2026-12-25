@@ -1,0 +1,8 @@
+{
+  "item": "Skills/Hunter",
+  "note": "2026-12-24, branch fix/small-skill-gaps: emptying a bird house before it is ready asks first, then saves the clockwork and loses the house, its seeds and its catch; Reset and Build ask which logs to use when several kinds fit; Reset uses a carried bird house first (OSRS Wiki, Bird house trapping). The words are ours: I found no recording of either. Verified by server/tests/birdhouse-early-and-logs.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/hunter/Birdhouses.Hunter.js",
+    "server/tests/birdhouse-early-and-logs.test.cjs"
+  ]
+}

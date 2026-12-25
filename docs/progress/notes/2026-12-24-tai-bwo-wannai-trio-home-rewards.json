@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Tai Bwo Wannai Trio",
+  "note": "2026-12-24, branch fix/tai-bwo-wannai-trio-rsprox-parity: Tiadeche's 5,000 Fishing XP and Tinsay's 5,000 Cooking XP come with their item boxes, not once those are continued, and varp 321 goes to 7 with Tiadeche's (rsprox.com ec55f06b t3030, t3087, f4b5faa8 t3225). Verified by server/tests/tai-bwo-wannai-trio-rsprox-parity.test.cjs. Task statuses unchanged."
+}

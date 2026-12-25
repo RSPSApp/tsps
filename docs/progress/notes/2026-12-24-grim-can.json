@@ -1,7 +1,0 @@
-{
-  "implementedIn": [
-    "server/plugins/quests/quests/GrimTales.Quest.js"
-  ],
-  "item": "Quests/Grim Tales",
-  "note": "2026-12-24, branch fix/quests-grim-can: Gricoller's can waters the planted magic beans, one dose at a time. Verified by server/tests/grim-tales-stuck-points.test.cjs. Existing task statuses unchanged."
-}

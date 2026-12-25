@@ -9,7 +9,7 @@
     { "names": ["Basilisk", "Basilisk Youngling", "Basilisk Knight", "Basilisk Sentinel", "Monstrous basilisk", "Monstrous Basilisk", "Cockatrice", "Cockathrice", "Moonlight Cockatrice"], "protection": ["Mirror shield", "V's shield"], "drainPercent": 10, "drain": ["ATTACK", "STRENGTH", "DEFENCE", "RANGED", "MAGIC"] },
     { "names": ["Wall beast"], "protection": ["Spiny helmet", "Slayer helmet"], "grab": true, "hit": 18 },
     { "names": ["Sourhog"], "protection": ["Reinforced goggles", "Slayer helmet"], "hitRange": [20, 30], "drainPercent": 90, "drainOfCurrent": true, "drain": ["ATTACK", "DEFENCE"], "forceChat": "Argh! My eyes!" },
-    { "names": ["Fever spider"], "protection": ["Slayer gloves"], "hitHitpointsPercent": 12.5 }
+    { "names": ["Fever spider"], "protection": ["Slayer gloves"], "hitHitpointsPercent": 12.5, "disease": 40 }
   ],
   "_smokeDevilNote": "Smoke devils: no unprotected max is documented (protected max is 20), so unprotected hits stay accurate with the drain and prayers keep working (Wiki: Protect from Missiles negates them). Thermonuclear: the Wiki confirms unprotected hits land above its max 8 ('even more damage'); the 15 is Near-Reality's number, kept as a behavior-oracle estimate.",
   "_immune": "Monsters only some attacks hurt (Wiki, Kurask and Turoth): leaf-bladed melee weapons, broad arrows and bolts, and Magic Dart.",

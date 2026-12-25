@@ -1,0 +1,86 @@
+{
+  "marika": { "symbol": "hw24_marika", "x": 3043, "y": 3296, "face": "EAST", "faces": [3048, 3296] },
+  "crows": {
+    "symbol": "hw24_crow_multi", "wander": 4,
+    "homes": [[3051, 3295], [3062, 3292], [3051, 3291], [3056, 3294], [3057, 3289], [3048, 3288], [3063, 3287]]
+  },
+  "dog": { "symbol": "hw24_straydog", "x": 3036, "y": 3296, "face": "SOUTH", "faces": [3036, 3295] },
+  "examines": {
+    "hw24_marika": "An expert in tomatoes, growing pumpkins for a change.",
+    "hw24_marika_cutscene": "An expert in tomatoes, growing pumpkins for a change.",
+    "hw24_postie_pete": "Posts things.",
+    "hw24_ghost_cat": "MeoooOoOoOooOoOooo.",
+    "hw24_crow": "A farmer's enemy."
+  },
+  "colours": [
+    { "key": "beige", "name": "Beige" }, { "key": "white", "name": "White" }, { "key": "yellow", "name": "Yellow" },
+    { "key": "orange", "name": "Orange" }, { "key": "red", "name": "Red" }, { "key": "darkgreen", "name": "Dark green" },
+    { "key": "powdergrey", "name": "Powder grey" }
+  ],
+  "headFaces": ["ew", "evil", "derp", "woo", "yay", "oh", "grr", "sad", "meh"],
+  "pixels": [
+    { "wrong": "powdergrey", "right": "orange" }, { "wrong": "beige", "right": "white" },
+    { "wrong": "white", "right": "darkgreen" }, { "wrong": "orange", "right": "yellow" },
+    { "wrong": "orange", "right": "red" }, { "wrong": "orange", "right": "powdergrey" },
+    { "wrong": "red", "right": "darkgreen" }, { "wrong": "white", "right": "darkgreen" },
+    { "wrong": "powdergrey", "right": "red" }, { "wrong": "red", "right": "white" },
+    { "wrong": "beige", "right": "darkgreen" }, { "wrong": "powdergrey", "right": "orange" },
+    { "wrong": "red", "right": "orange" }, { "wrong": "yellow", "right": "darkgreen" },
+    { "wrong": "powdergrey", "right": "beige" }, { "wrong": "red", "right": "beige" }
+  ],
+  "harvest": {
+    "pick": { "seq": "human_pickupfloor", "sound": 2437, "tick": 1 }, "harvested": 2,
+    "throw": { "seqs": "human_throw_pumpkin_", "delay": 12, "sound": 9778, "tick": 3 },
+    "fly": { "seq": "human_throw_end", "sounds": [9781, 9774], "tick": 4, "height": 10, "start": 5, "perTile": 7, "angle": 15, "progress": 50 },
+    "catch": { "seq": "human_catch", "before": 20, "sound": 9814, "soundBefore": 8 },
+    "bin": { "seq": "hw24_marika_throw", "sound": 9801, "soundDelay": 40, "to": [0, 2], "start": 41, "end": 66, "angle": 15, "progress": 11 },
+    "shownAfter": 4, "restAfter": 2
+  },
+  "menus": {
+    "bin": { "title": "What would you like to take?", "mode": 29, "afterMode": 17 },
+    "carve": {
+      "title": "What face would you like to carve", "mode": 31,
+      "faces": [["ew", "Disgusted"], ["evil", "Evil"], ["derp", "Silly"], ["woo", "Happy"], ["yay", "Laughing"], ["oh", "Shocked"], ["grr", "Angry"], ["sad", "Sad"], ["meh", "Depressed"]]
+    },
+    "plant": { "title": "What would you like to plant?", "mode": 32 }
+  },
+  "carve": { "seq": "hw24_carve_pumpkin", "sound": 2449 },
+  "affix": { "sound": 2437, "walkTo": [3043, 3295] },
+  "plant": { "seq": "farming_seed_dibbing_nodib", "sounds": [[9779, 39], [9767, 55]], "walkTo": [3044, 3296], "restAfter": 1 },
+  "sounds": { "mew": 339, "grow": 9768 },
+  "heads": {
+    "chathap1": ["Hello!", "Count me in!", "Very good!", "There you are!", "Now go find those", "Great, that's the last", "Marika! I have your", "Perfect timing!", "Thank you!", "I love what you've done", "Nor that map.", "I'm [player name]", "Oooh, rewards?", "Of course! I will leave", "It's been a pleasure!"],
+    "chathap2": ["Good day! I'm Marika.", "My favourite thing", "Now we've cleared", "That looks great!", "Brilliant!", "This means we're ready", "My old friend Pete", "Could he make an exception", "You're making me blush.", "Aww, that's why", "Now we have the seeds", "Since you've kept it", "Second, you'll need", "Perfect! First, you won't", "Now we just need", "They don't make you", "You need to have a bit", "It seems so!", "But you shouldn't", "It did!"],
+    "chathap3": ["Unfortunately, no.", "Welp.", "Now you only need", "Well, [player name]", "[player name]! It WAS", "You too can look", "If you have a house", "If you want, you can", "You could place"],
+    "chathap4": ["That took seven"],
+    "chatquiz1": ["Yes! This field", "This field looks", "Oh? What's that", "There's just one problem.", "So what's next?", "Sounds like a good", "The crows are all", "Did we just fail", "On order? To be delivered to you? Is", "I would leave that", "Really? Can I get", "So how long do they", "I'm ready.", "Can you hear this?", "Yes! It sounded", "I can see something.", "Is it a cat?", "It looks like a ghost?", "Is it a ghost cat?", "It's coming to us!", "MeoOoo", "Me?", "You've been waiting", "And that worked?"],
+    "chatquiz2": ["As long as it keeps", "Could we just use", "What? No!"],
+    "chatquiz3": ["I haven't grown any", "Maybe I should take"],
+    "chatquiz4": ["I have a map here"],
+    "chatneu1": ["It'll be tricky", "It would appear so!"],
+    "chatneu2": ["Then maybe they", "No, it's not silly"],
+    "chatneu3": ["Not all variety", "We'll need to harvest", "If they have their"],
+    "chatneu4": ["There are crows", "All the spare"],
+    "chatsad1": ["Oh no!", "Oh, he's gone", "Is it you?", "No! Not you!", "Are you the one"],
+    "chatsad2": ["I lost someone", "Oh no, am I", "No... For my loved"],
+    "chatsad3": ["I thought that if"],
+    "chatlaugh2": ["You have to be quick"],
+    "chatlaugh3": ["You're not wrong."],
+    "chatshock1": ["Wait, wait!", "Months!"],
+    "chatscared2": ["A ghost cat? Oh no!"]
+  },
+  "rewards": {
+    "holiday": "Halloween",
+    "title": "Pumpkin by numbers",
+    "scroll": ["Carved pumpkin head", "Scarecrow shirt", "Scarecrow"],
+    "farewell": "The Old School team wishes you a Happy Halloween!",
+    "titleColour": "245924",
+    "model": { "symbol": "hw24_reward_pumpkin_orange_evil", "amount": 400 },
+    "typeModel": { "symbol": "hw19_pumpkin_lantern", "amount": 600 },
+    "jingle": 152,
+    "items": ["hw24_reward_pumpkin_beige_ew", "hw24_shirt", "hw24_scarecrow"],
+    "tradeables": ["cert_pumpkin", "cert_halloweenmask_red", "cert_halloweenmask_green", "cert_halloweenmask_blue"],
+    "tradeableAmount": 2,
+    "tradeablePlaySeconds": 86400
+  }
+}

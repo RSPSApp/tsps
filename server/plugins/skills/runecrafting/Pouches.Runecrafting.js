@@ -28,8 +28,10 @@
  *
  * Other plugins: "runecrafting:remove-guardian-essence" { player } empties guardian essence from
  * every pouch (it can't leave Guardians of the Rift), and "runecrafting:repair-pouches"
- * { player, repaired } repairs every decayed pouch.
+ * { player, banked, repaired } repairs every decayed pouch.
  */
+
+const { stillTalking } = require("../../npcs/StillTalking");
 
 const POUCHES_ATTRIBUTE = "runecrafting:pouches";
 
@@ -230,7 +232,7 @@ function fill(event) {
 }
 
 function fillFromBank(event) {
-  if (event.handled || event.op !== BANK_FILL_OP || !core.Bank.isOpen(event.player)) return;
+  if (event.handled || event.op !== BANK_FILL_OP || !(event.depositBox || core.Bank.isOpen(event.player))) return;
   if (event.player.getInventory().forSlot(event.slot) !== event.item) return;
   if (!pouchFor(event.item.getId())) return;
   // The bank's side op skips the item check the inventory's Fill has (ItemActionPacketListener): ask it here, so
@@ -343,7 +345,35 @@ function decay(player, pouch, state, stored) {
   player.sendMessage("Your pouch has decayed through use.");
 }
 
-/** "runecrafting:repair-pouches": every decayed pouch the player carries is whole again. */
+/** The player's bank tabs, without the search results' copy. */
+const bankTabs = (player) => player.getBanks().filter((bank, tab) => bank && tab !== core.Bank.BANK_SEARCH_TAB_INDEX);
+
+/** The decayed pouches of one kind in the bank. */
+function bankedDecayed(player, pouch) {
+  return bankTabs(player).flatMap((bank) => bank.getItems().filter((item) => item?.getId() === objId(pouch.degraded) && item.getAmount() > 0));
+}
+
+/** A decayed pouch in the bank is whole where it lies, or in its own placeholder if the bank has one, in any tab. */
+function repairBanked(player, pouch) {
+  const whole = objId(pouch.item);
+  const kept = bankTabs(player).find((bank) => bank.getItems().some((held) => held?.getId() === whole && held.getAmount() === 0));
+  let repaired = 0;
+  for (const bank of bankTabs(player)) {
+    for (const item of [...bank.getItems()]) {
+      if (item?.getId() !== objId(pouch.degraded) || item.getAmount() <= 0) continue;
+      repaired += item.getAmount();
+      if (kept) {
+        bank.removeSlot(bank.getItems().indexOf(item));
+        kept.add(new core.Item(whole, item.getAmount()), false);
+      } else {
+        item.setId(whole);
+      }
+    }
+  }
+  return repaired;
+}
+
+/** "runecrafting:repair-pouches" { player, banked }: every decayed pouch the player carries is whole again (`banked`: or has in the bank). */
 function repairPouches(request) {
   const { player } = request;
   const inventory = player.getInventory();
@@ -357,6 +387,7 @@ function repairPouches(request) {
       inventory.adds(objId(pouch.item), decayed);
       repaired += decayed;
     }
+    if (request.banked) repaired += repairBanked(player, pouch);
     if (decayed > 0 || state.decay) {
       state.decay = 0;
       save(player, pouch, state);
@@ -369,7 +400,7 @@ function repairPouches(request) {
 // ------------------------------------------------------------------ the Dark Mage's repairs
 
 /**
- * The Dark Mage in the Abyss repairs decayed pouches for free. Talk-to: rsprox_transcripts/227/01840.txt and
+ * The Dark Mage in the Abyss repairs decayed pouches for free, those in the bank too (Wiki). Talk-to: rsprox_transcripts/227/01840.txt and
  * 227/01850.txt update the inventory on his "Fine. A simple transfiguration spell..." line. Repairs plays his
  * transcript's right-click variant: the repair happens on its action step (ulwHnr), and the condition picks it.
  */
@@ -383,7 +414,8 @@ function isDarkMage(npcId) {
 
 function hasDecayed(player) {
   const inventory = player.getInventory();
-  return POUCHES.some((pouch) => pouch.degraded && inventory.contains(objId(pouch.degraded)));
+  return POUCHES.some((pouch) => pouch.degraded
+    && (inventory.contains(objId(pouch.degraded)) || bankedDecayed(player, pouch).length > 0));
 }
 
 function darkMageRepairs({ player, npcId, npc }) {
@@ -400,12 +432,18 @@ function darkMageCondition({ player, npcId, stepId }) {
   return null;
 }
 
-function darkMageAction({ player, npcId, stepId }) {
-  if (isDarkMage(npcId) && stepId === DARK_MAGE.REPAIR) repairPouches({ player, repaired: 0 });
+function darkMageMends({ player, npc }) {
+  if (stillTalking(player, npc)) repairPouches({ player, banked: true, repaired: 0 });
 }
 
-function darkMageLine({ player, npcId, text }) {
-  if (isDarkMage(npcId) && DARK_MAGE_REPAIR_LINE.test(text ?? "")) repairPouches({ player, repaired: 0 });
+function darkMageAction(action) {
+  if (isDarkMage(action.npcId) && action.stepId === DARK_MAGE.REPAIR) darkMageMends(action);
+}
+
+/** The repair is done as he says it, not while the player is still asking. */
+function darkMageLine(line) {
+  if (!isDarkMage(line.npcId) || !DARK_MAGE_REPAIR_LINE.test(line.text ?? "")) return;
+  line.before = () => darkMageMends(line);
 }
 
 /** "runecrafting:remove-guardian-essence": guardian essence can't leave the minigame. */
@@ -496,4 +534,4 @@ function attach(api) {
   api.onCustomEvent("npc-dialogue:line", darkMageLine);
 }
 
-module.exports = { attach, words, POUCHES_ATTRIBUTE, _test: { states, capacity, pouchFor } };
+module.exports = { attach, hasDecayed, words, POUCHES_ATTRIBUTE, _test: { states, capacity, pouchFor } };

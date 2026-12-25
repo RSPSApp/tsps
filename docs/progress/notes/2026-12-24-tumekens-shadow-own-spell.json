@@ -1,0 +1,9 @@
+{
+  "item": "Weapons & equipment/Powered staves",
+  "note": "2026-12-24, branch fix/tumekens-shadow-own-spell: Tumeken's shadow's passive is for its built-in spell only (Wiki, Tumeken's shadow, revision 15411592: \"exclusive to its built-in spell\"). A spellbook spell clicked with the staff in hand uses the worn magic attack and magic damage as they are, against a monster too, and ::maxhits lists it so; the Royal Titans' elementals, Crumble Undead at Vorkath's spawn and the 2020 Trailblazer League's Double Cast count it the same way. Monster Examine shows the staff's own spell's chance, whatever spell is still chosen from another staff. The cast that spends the last charge has the passive as well. The Demonic Pacts' magic damage nodes follow the same casts. Verified by server/tests/powered-staves-players.test.cjs, league-pacts-magic.test.cjs and league-relic-trailblazer-2020.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/items/TumekensShadow.plugin.js",
+    "server/plugins/modes/leaguepacts/Magic.LeaguePacts.js",
+    "server/tests/powered-staves-players.test.cjs"
+  ]
+}

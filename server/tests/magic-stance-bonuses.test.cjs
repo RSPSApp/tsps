@@ -24,7 +24,7 @@ function caster(fightType, { autocasting = false } = {}) {
         getSkillManager: () => ({ getCurrentLevel: () => 99 }),
         getFightType: () => fightType,
         getCombat: () => ({ getAutocastSpell: () => (autocasting ? {} : null), getSelectedSpell: () => null, getTarget: () => null }),
-        getEquipment: () => ({ getItems: () => new Array(14).fill({ getId: () => -1 }) }),
+        getEquipment: () => ({ hasStaffEquipped: () => autocasting, getItems: () => new Array(14).fill({ getId: () => -1 }) }),
         getBonusManager: () => ({
             getAttackBonus: () => [0, 0, 0, 0, 0],
             getDefenceBonus: () => [0, 0, 0, 0, 0],

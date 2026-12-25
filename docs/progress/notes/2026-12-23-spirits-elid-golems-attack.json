@@ -1,0 +1,5 @@
+{
+  "item": "Quests/Spirits of the Elid",
+  "note": "2026-12-23, branch fix/spirits-of-the-elid-rsprox-parity: each golem steps in beside the player with its warning, a puff and the hint arrow and attacks, and two ticks after it falls the door clicks, as rsprox.com recordings 3bcd4d93, 090b2699 and 3b14d17c (revision 243) show. Our own choices, with no public recording: it goes when its player leaves, dies or logs out, one already falling then still opens its door, and the arrow moves to another golem of the player's that still stands. Verified by server/tests/spirits-elid-capture.test.cjs. Task statuses unchanged.",
+  "implementedIn": ["server/tests/spirits-elid-capture.test.cjs"]
+}

@@ -1,0 +1,12 @@
+{
+  "item": "Combat, prayers & spellbooks/Death mechanics",
+  "note": "2026-12-24, branch fix/imbued-rings-pvp-death: an unprotected imbued ring lost on a PvP death becomes its plain form for the killer, and the victim is given back its Nightmare Zone points, Zeal Tokens or Scroll of imbuing. A charged ring of suffering keeps its charges and goes where any untradeable goes on such a death. Source: OSRS Wiki, Berserker ring (i), revision 15345632, and the other rings' pages. No recording was found. Checked by server/tests/imbued-ring-pvp-death.test.cjs, also with the Slayer helmet's plugin switched off (imbued-ring-pvp-death-alone.test.cjs).",
+  "implementedIn": [
+    "server/plugins/items/ScrollOfImbuing.plugin.js",
+    "server/plugins/items/ImbueRefunds.js",
+    "server/plugins/items/SlayerHelmet.plugin.js",
+    "server/tests/imbued-ring-pvp-death.test.cjs",
+    "server/tests/imbued-ring-pvp-death-alone.test.cjs",
+    "docs/items-kept-on-death.md"
+  ]
+}

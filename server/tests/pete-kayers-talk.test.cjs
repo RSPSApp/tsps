@@ -6,6 +6,7 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
 require("../dist/Server").Server.installProductionPathResolver();
+require("./helpers/isolated-plugin-runtime.cjs")("pete-kayers-talk");
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
@@ -103,7 +104,15 @@ function tick(f, times = 1) {
     f.p.setNeedsPlacement(false);
     f.p.getCombat().getHitQueue().process(++cycle);
     f.p.getTimers().process();
+    freeNpcSlots();
   }
+}
+
+/** The end of the server's own cycle: without it a removed NPC keeps its slot, and a long run has none left. */
+function freeNpcSlots() {
+  const removed = core.World.getRemoveNPCQueue();
+  while (removed.length > 0) core.World.getNpcs().remove(removed.shift());
+  core.World.getNpcs().releaseHeldSlots();
 }
 
 async function ask(f, npc, clickType) {
@@ -373,6 +382,37 @@ test("supplies that fit come even when an earlier challenge's don't", async (t) 
   await askForRewards(f, pete(t));
   assert.deepEqual(["blighted_mantaray", "blighted_4dose2restore"].map((name) => f.inv.getAmount(noted(name))), [0, 20]);
   assert.equal(f.messages.at(-1), data.noRoomMessage);
+});
+
+test("supplies a full stack can't take stay with Pete until it can", async (t) => {
+  const f = actor(t);
+  const npc = pete(t);
+  skilled(f);
+  finished(f, Prayer.NAME, Combo.NAME);
+  const MOST = 2147483647;
+  const [restore, manta, karambwan] = ["blighted_4dose2restore", "blighted_mantaray", "blighted_karambwan"].map(noted);
+  const held = () => [restore, manta, karambwan].map((item) => f.inv.getAmount(item));
+  const claimed = () => [Prayer.NAME, Combo.NAME].map((name) => Boolean(Common.saved(f.p, data.challenges[name].claimed)));
+  const have = (item, amount) => f.inv.setItem(f.inv.getSlotForItemId(item), new core.Item(item, amount));
+  f.inv.setItem(0, new core.Item(restore, MOST));
+  f.inv.setItem(1, new core.Item(karambwan, MOST - 49));
+  for (const restores of [MOST, MOST - 19]) {
+    have(restore, restores);
+    f.messages.length = 0;
+    await askForRewards(f, npc);
+    assert.deepEqual([held(), claimed()], [[restores, 0, MOST - 49], [false, false]], "all of a challenge's supplies or none");
+    assert.deepEqual(f.messages, [data.noRoomMessage]);
+  }
+  have(restore, MOST - 20);
+  f.messages.length = 0;
+  await askForRewards(f, npc);
+  assert.deepEqual([held(), claimed()], [[MOST, 0, MOST - 49], [true, false]]);
+  assert.deepEqual(f.messages, ["You receive 20x Blighted super restore(4).", data.noRoomMessage]);
+  have(karambwan, MOST - 50);
+  await askForRewards(f, npc);
+  assert.deepEqual([held(), claimed()], [[MOST, 100, MOST], [true, true]]);
+  await askForRewards(f, npc);
+  assert.deepEqual(await listen(f), words(REFUSED), "nothing left");
 });
 
 test("Reclaim-items: he never holds anything, because a challenge gives it all back", async (t) => {

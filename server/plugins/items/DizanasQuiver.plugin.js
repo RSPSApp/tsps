@@ -25,6 +25,7 @@ const { EquipmentRequirements } = require("../../src/main/typescript/elvarg/game
  */
 const { Ammunition, RangedWeapon } = require("../../src/main/typescript/elvarg/game/content/combat/ranged/RangedData");
 const { PluginManager } = require("../../src/main/typescript/elvarg/plugins/PluginManager");
+const BankCharges = require("./BankCharges");
 const { takeInto } = require("./TakeInto");
 
 const VARP = { AMOUNT: 4141, ITEM: 4142 };
@@ -775,7 +776,8 @@ function answerDeathCost(query) {
  * A Wilderness death's rules for a quiver it does not protect (Wiki, Dizana's quiver, Blessed Dizana's quiver, (mangled)).
  * Up to level 20 it breaks, and a player killer gets Perdu's repair cost. Above it an unlocked quiver is destroyed, and
  * a locked one is mangled, for 500,000 to the killer. A death to no player does the same to an unlocked quiver, without
- * the coins, and leaves a locked one alone, with its charges and ammo ((l); Death.BrokenItems keeps it).
+ * the coins, and leaves a locked one alone, with its charges and ammo ((l); Death.BrokenItems keeps it). Either way the
+ * broken quiver stays with its owner (staysWithOwner; Death.BrokenItems for a player's kill).
  * A blessed quiver has no charges to lose. One of the kept items does not break (Wiki,
  * Spindel/Strategies 15433868: the repair fee is due "if not a protected item in a PVP death"). Ours: it keeps its
  * charges and ammo too, also in a death to no player. The ammo still goes when an unprotected quiver is lost with it.
@@ -828,6 +830,20 @@ function answerLostToPvpKiller(query) {
 function answerNeverKept(query) {
   const id = query?.item?.getId?.();
   if (!query.playerKill && stageOf(id) && !isLocked(id) && Number(query.wildernessLevel) > 20) query.neverKept = true;
+}
+
+/**
+ * `gravestones:pvm-stays` { player, item, wildernessLevel, stays }: up to level 20 Wilderness the quiver a death to no
+ * player breaks "will remain in the player's inventory" (Wiki, Dizana's quiver, revision 15376019). Ours: so does one
+ * that was broken before, or a second death would send to the grave what the first one left. On the Items Kept on Death
+ * screen it is still whole.
+ */
+function staysWithOwner(query) {
+  const I = itemIdentifiers();
+  const id = query?.item?.getId?.();
+  const level = Number(query.wildernessLevel);
+  const broken = [I.DIZANAS_QUIVER_BROKEN_, I.BLESSED_DIZANAS_QUIVER_BROKEN_, I.DIZANAS_QUIVER_L_BROKEN_, I.BLESSED_DIZANAS_QUIVER_L_BROKEN_].includes(id);
+  if (level > 0 && level <= 20 && (broken || stageOf(id))) query.stays = true;
 }
 
 /**
@@ -891,6 +907,16 @@ function login({ player }) {
   sendAvaVarbit(player);
 }
 
+const BANK_CHARGES = {
+  group: 4354, attribute: "bank-charges:dizanas-quiver", max: MAX_CHARGES, materials: [["SUNFIRE_SPLINTERS", 1]],
+  read: itemCharges,
+  /** Splinters from the bank count towards the blessing as those used on it do. */
+  write(item, charges) {
+    item.setMetaValue(BLESSING_META, Math.min(BLESSING_COST, blessingProgress(item) + charges - itemCharges(item)));
+    setItemCharges(item, charges);
+  },
+};
+
 module.exports = {
   name: "DizanasQuiver",
   description: "Dizana's quiver: an extra ammunition slot with Fill, charges, Open, Empty and Uncharge, plus its death rules and the Shrine of Ralos blessing.",
@@ -908,9 +934,11 @@ module.exports = {
     api.onPlayerDeathItemDrop(deathItemDrop);
     api.onCustomEvent("items:lost-to-pvp-killer", answerLostToPvpKiller);
     api.onCustomEvent("items:never-kept-on-death", answerNeverKept);
+    api.onCustomEvent("gravestones:pvm-stays", staysWithOwner);
     api.onCustomEvent("broken-items:pvp-death", maxCapeDeathAmmo);
     api.onCustomEvent("broken-items:death-cost", answerDeathCost);
     api.onCustomEvent("item:fill-charges", fillCharges);
+    BankCharges.register(api, BANK_CHARGES);
     for (const quiver of QUIVER_NAMES) {
       api.onItemAction(quiver, { Open: openQuiver, Empty: emptyQuiver, Uncharge: uncharge, Check: checkQuiver });
       api.onItemOnObject(quiver, "Shrine of Ralos", blessAtShrine, { noted: false });

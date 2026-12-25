@@ -233,6 +233,28 @@ test("a parrot lost after Eadgar has seen it is his to give back, once, and with
   assert.equal(count(full, "DRUNK_PARROT") + dropped(full, "DRUNK_PARROT").length, 0);
 });
 
+test("a parrot fetched and then banked, dropped or in a grave is not lost: Eadgar waits for it, and makes no fake man", async (t) => {
+  for (const [where, put] of Object.entries(ELSEWHERE)) {
+    const f = player(t, { stage: 86, at: PLACES.EADGAR[0] });
+    put(f, "DRUNK_PARROT");
+    await h.talk(f, h.spawn(f, h.core.NpcIdentifiers.EADGAR, PLACES.EADGAR[1]));
+    assert.deepEqual((await play(f, ["No thanks, Eadgar."])).slice(0, 3), ["Eadgar: Did you get that parrot back?", "player: Not yet.", "Eadgar: Hurry up then."], where);
+    assert.deepEqual([h.stage(f), pack(f)], [86, []], where);
+  }
+  const lost = await open(t, { stage: 86, npc: "EADGAR" });
+  assert.match((await play(lost))[0], /You didn't lose your parrot did you\?/);
+  assert.deepEqual([h.stage(lost), pack(lost)], [87, ["FAKE_MAN"]]);
+});
+
+test("a parrot gone while Eadgar asks for it makes no fake man", async (t) => {
+  const f = await open(t, { stage: 86, npc: "EADGAR", items: ["DRUNK_PARROT"] });
+  await goOn(f);
+  assert.match(h.shown(f).text, /^Hand it here/);
+  f.player.getInventory().deleteNumber(id("DRUNK_PARROT"), 1);
+  await play(f);
+  assert.deepEqual([h.stage(f), pack(f)], [86, []]);
+});
+
 test("Tegid gives no second robe to someone who has one banked, dropped or in a grave", async (t) => {
   for (const [where, put] of Object.entries(ELSEWHERE)) {
     const f = player(t, { stage: 60, at: PLACES.TEGID[0] });

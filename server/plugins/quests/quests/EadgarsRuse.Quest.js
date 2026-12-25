@@ -553,6 +553,8 @@ module.exports = function registerEadgarsRuseQuest(api) {
       return "returning-to-eadgar-with-supplies-talking-to-eadgar-after-getting-the-fake-man";
     }
     if (stage >= STAGE_GOT_PARROT_BACK) {
+      // One in the bank or on the ground isn't lost: he asks for it as he does at stage 85 (ours, no public recording).
+      if (!held(player, DRUNK_PARROT) && ownsAnywhere(api, player, DRUNK_PARROT)) return WAITING_VARIANT;
       return "returning-to-eadgar-with-supplies-talking-to-eadgar-after-taking-the-parrot-out-from-the-rack";
     }
     if (stage >= STAGE_NEEDS_PARROT_BACK) return WAITING_VARIANT;
@@ -675,7 +677,7 @@ module.exports = function registerEadgarsRuseQuest(api) {
     if (value.includes("not yet given all the supplies")) return !suppliesGiven(player);
     if (value.includes("does not have any logs")) return stewLogs(player) === undefined;
     if (value.includes("has a set of logs")) return stewLogs(player) !== undefined;
-    if (value.includes("lost the parrot")) return !held(player, DRUNK_PARROT);
+    if (value.includes("lost the parrot")) return !ownsAnywhere(api, player, DRUNK_PARROT);
     if (value.includes("still has the parrot")) return held(player, DRUNK_PARROT);
     if (value.includes("still has the fake man")) return held(player, FAKE_MAN);
     if (value.includes("lost the fake man")) return !held(player, FAKE_MAN);
@@ -952,6 +954,7 @@ module.exports = function registerEadgarsRuseQuest(api) {
       quest.setStage(player, STAGE_GOT_PARROT_BACK);
     },
     [GIVE_PARROT_ACTION_ID]: (player) => {
+      if (!held(player, DRUNK_PARROT)) return true;
       player.getInventory().deleteNumber(DRUNK_PARROT, 1);
     },
     [RECEIVE_FAKE_MAN_ACTION_ID]: (player) => {

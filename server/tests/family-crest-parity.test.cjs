@@ -1,0 +1,324 @@
+// Run after `yarn build`: node --test tests/family-crest-parity.test.cjs
+//
+// Family Crest against the public normal-world recordings of revision 243 and 242 on rsprox.com, cited by their first
+// eight characters. docs/quests/family-crest/README.md has the table of them.
+// Real Player, PlayerSession and ClientConnection, plugins, cache and map: clicks are packets, ticks are World.process's.
+const assert = require("node:assert/strict");
+const { before, after, test } = require("node:test");
+require("./helpers/clean-hook-log.cjs");
+const h = require("./quest-capture-harness.cjs");
+const { HitQueue } = require("../dist/game/content/combat/hit/HitQueue");
+
+const S = { UNSTARTED: 0, DIMINTHEIS: 1, CALEB: 2, CALEB_PIECE: 3, SEEKING_AVAN: 4, GEM_TRADER: 5, AVAN: 6, BOOT: 7, AVAN_PIECE: 8,
+  JOHNATHON: 9, CURED: 10, COMPLETE: 11 };
+const NPC = { DIMINTHEIS: [4984, [3280, 3403]], CALEB: [4986, [2818, 3448]], AVAN: [4983, [3300, 3279]], GEM_TRADER: [2874, [3286, 3213]],
+  BOOT: [4985, [2980, 9808]], JOHNATHON: [4988, [3280, 3502, 1]], CHRONOZON: [4987, [3089, 9934]] };
+const FAR = [3222, 3218, 0];
+const MESSAGEBOX = 229;
+
+let I;
+before(async () => {
+  h.key = "family_crest";
+  await h.setup([[3280, 3403], [2818, 3448], [3300, 3279], [3286, 3213], [2980, 9808], [3280, 3502], [2722, 9690], [3089, 9934], [3222, 3218]],
+    { definitions: true });
+  I = h.core.ItemIdentifiers;
+});
+after(() => h.teardown());
+
+const count = (f, id) => f.player.getInventory().getAmount(id);
+/** Game messages; the music tracks of the places the tests move a player through aside. */
+const texts = (f) => f.messages.filter((m) => m.type === undefined).map((m) => String(m.text))
+  .filter((text) => !text.startsWith("You have unlocked a new music track"));
+const chatbox = (f) => f.player.getPacketSender().getChatboxGroupId();
+const clear = (f) => { f.calls.length = 0; f.messages.length = 0; f.animations.length = 0; };
+
+function actor(t, { at, stage = 0, items = [], level = 70 } = {}) {
+  const f = h.actor(t, { at, stage, done: [] });
+  const skills = f.player.getSkillManager(), { Skill } = h.core;
+  for (const skill of [Skill.MAGIC, Skill.MINING, Skill.SMITHING, Skill.CRAFTING, Skill.HITPOINTS]) {
+    skills.setMaxLevels(skill, level);
+    skills.setCurrentLevel(skill, level, false);
+  }
+  for (const id of items) f.player.getInventory().add(new h.core.Item(id, 1), false);
+  clear(f);
+  return f;
+}
+const beside = ([, [x, y, z = 0]]) => [x + 1, y, z];
+
+const TELEPORT_SUPPLIES = () => [I.LAW_RUNE, I.AIR_RUNE, I.FIRE_RUNE, I.VARROCK_TELEPORT];
+/** What the quest keeps of the player: stage, pack, experience, and what it has told them. */
+function kept(f) {
+  const skills = f.player.getSkillManager(), { Skill } = h.core;
+  return {
+    stage: h.stage(f),
+    pack: f.player.getInventory().getItems().filter((item) => item?.getId() > 0 && !TELEPORT_SUPPLIES().includes(item.getId())).map((item) => `${item.getId()}x${item.getAmount()}`).sort(),
+    xp: [Skill.MINING, Skill.SMITHING, Skill.CRAFTING].map((skill) => skills.getExperience(skill)),
+    told: texts(f),
+    attributes: ["family-crest:crest-handed", "family-crest:gauntlets"].map((key) => f.player.getAttribute(key)),
+  };
+}
+
+/** Continues the talk (answering menus with `picks`) until `at` shows: a piece of the line, box or menu entry. */
+async function until(f, npc, at, picks = []) {
+  const queue = [...picks];
+  await h.talk(f, npc);
+  for (let i = 0; i < 60; i++) {
+    const line = h.shown(f);
+    assert.ok(line, `the talk ended before "${at}"`);
+    if (line.text.includes(at)) return line;
+    if (line.who === "menu") await h.choose(f, queue.shift());
+    else await h.continueLine(f);
+  }
+  return assert.fail(`"${at}" never came`);
+}
+const goOn = (f, pick) => (pick ? h.choose(f, pick) : h.continueLine(f));
+
+// --- A talk its player has left ------------------------------------------------------------------------
+
+const CREST_PARTS = ["CREST_PART", "CREST_PART_2", "CREST_PART_3"];
+/** Every step that changes something: who, the stage, what is carried, the line or menu it hangs on, and the menu's answer. */
+const STEPS = [
+  ["the start", "DIMINTHEIS", S.UNSTARTED, [], "Yes.|No.", ["Why would a nobleman live in a dump like this?", "So where is this crest?"], "Yes."],
+  ["the fish list, 'Ok, I will get those.'", "CALEB", S.DIMINTHEIS, [], "Ok, I will get those.|", ["Are you Caleb Fitzharmon?", "So can I have your bit?"], "Ok, I will get those."],
+  ["the fish list, 'just give me the crest'", "CALEB", S.DIMINTHEIS, [], "Why don't you just give me the crest?", ["Are you Caleb Fitzharmon?", "So can I have your bit?"], null, "Why don't you just give me the crest?"],
+  ["the fish", "CALEB", S.CALEB, ["SHRIMPS", "SALMON", "TUNA", "BASS", "SWORDFISH"], "You exchange the fish"],
+  ["where Avan is", "CALEB", S.CALEB_PIECE, [], "Avan a while ago though.", ["Uh.. what happened to the rest of the crest?"]],
+  ["the Gem trader", "GEM_TRADER", S.SEEKING_AVAN, [], "Maybe we'll all get lucky", ["I'm in search of a man named Avan Fitzharmon."]],
+  ["Avan's errand", "AVAN", S.GEM_TRADER, [], "Unfortunately he has apparently returned", ["I'm looking for a man named Avan Fitzharmon."]],
+  ["Boot", "BOOT", S.AVAN, [], "Hello. I'm in search of very high quality gold.", ["Hello. I'm in search of very high quality gold."], null, "Hello. I'm in search of very high quality gold."],
+  ["the jewellery", "AVAN", S.BOOT, ["PERFECT_RING", "PERFECT_NECKLACE"], "You hand Avan the perfect gold"],
+  ["Johnathon", "JOHNATHON", S.AVAN_PIECE, [], "I am here to retrieve your fragment"],
+  ["the crest", "DIMINTHEIS", S.CURED, ["FAMILY_CREST"], "You hand the crest over"],
+  ["the crest in pieces", "DIMINTHEIS", S.CURED, CREST_PARTS, "You hand the crest pieces over"],
+  ["the reward", "DIMINTHEIS", S.CURED, ["FAMILY_CREST"], "They can also be granted extra powers"],
+  ["the lost gauntlets", "DIMINTHEIS", S.COMPLETE, [], "Here you go.", ["Other", "Yes please."]],
+  ["an imbue", "AVAN", S.COMPLETE, ["STEEL_GAUNTLETS"], "That sounds good, improve them for me.", ["That sounds good, improve them for me."], null, "That sounds good, improve them for me."],
+];
+
+/** Plays up to the step. `spoken`: the player's own line has the menu entry's words, so it is the one after the pick. */
+async function reach(t, [, who, stage, items, at, picks = [], , spoken]) {
+  const f = actor(t, { at: beside(NPC[who]), stage, items: items.map((name) => I[name]) });
+  const npc = h.spawn(f, ...NPC[who]);
+  await until(f, npc, at, picks);
+  if (spoken) await h.choose(f, spoken);
+  clear(f);
+  return { f, npc };
+}
+
+const give = (f, id, amount = 1) => f.player.getInventory().add(new h.core.Item(id, amount), false);
+const slotOf = (f, id) => f.player.getInventory().getSlotForItemId(id);
+/** What takes a player out of a talk, or away from a lever; the spell and the tablet by their clicks. */
+const WAYS_OUT = {
+  "moved away": (f) => f.player.moveTo(new h.core.Location(...FAR)),
+  dead: (f) => { f.player.setHitpoints(0); f.player.appendDeath(); },
+  "in a forced move": (f) => {
+    const { ForceMovement, Location } = h.core;
+    f.player.setForceMovement(new ForceMovement(f.player.getLocation().clone(), new Location(1, 0), 0, 60, 1, 819));
+  },
+  "casting a teleport": async (f) => {
+    for (const [id, amount] of [[I.LAW_RUNE, 1], [I.AIR_RUNE, 3], [I.FIRE_RUNE, 1]]) give(f, id, amount);
+    await f.connection.dispatch([{ type: "widget_action", widgetId: (218 << 16) | 26, groupId: 218, childId: 26, buttonNum: 1 }]);
+    f.connection.processTurnPackets();
+    assert.equal(f.player.isTeleportingReturn(), true, "the cast has begun");
+  },
+  "breaking a teleport tablet": async (f) => {
+    give(f, I.VARROCK_TELEPORT);
+    await f.connection.dispatch([{ type: "inventory_action", widgetId: 149 << 16, slot: slotOf(f, I.VARROCK_TELEPORT), itemId: I.VARROCK_TELEPORT, option: "Break" }]);
+    f.connection.processTurnPackets();
+    assert.equal(f.player.isTeleportingReturn(), true, "the tablet is broken");
+  },
+  "logged out": (f) => {
+    h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
+    f.player.setRegistered(false);
+  },
+};
+for (const step of STEPS) {
+  test(`a talk left behind: ${step[0]}`, async (t) => {
+    const { f } = await reach(t, step);
+    const was = kept(f);
+    await goOn(f, step[6]);
+    assert.notDeepEqual(kept(f), was, "the step changes something for a player who is there");
+    for (const [way, leave] of Object.entries(WAYS_OUT)) {
+      const { f: g } = await reach(t, step);
+      const before = kept(g);
+      await leave(g);
+      // The client's click is on its way as the player goes: the box it answers is the one that was up.
+      if (h.shown(g)) await goOn(g, step[6]);
+      assert.deepEqual({ ...kept(g), told: kept(g).told.filter((m) => m !== "Oh dear, you are dead!") }, before, way);
+      assert.equal(h.shown(g), null, `${way}: no line, box or menu comes after it`);
+    }
+  });
+}
+
+/**
+ * The client's answer to the box or menu that is up now, for whatever is up by then: in the turn that opened it (`sameTurn`), or as
+ * the packet of a later one.
+ */
+function answerNow(f, pick) {
+  const group = chatbox(f);
+  const packet = pick
+    ? { type: "dialogue_continue", widgetId: h.MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex: h.MultiChatboxPrompt.getPending(f.player).options.indexOf(pick) + 1 }
+    : { type: "dialogue_continue", widgetId: (group << 16) | ([231, 217].includes(group) ? 5 : group === 229 ? 4 : 0), childIndex: -1 };
+  return async (sameTurn) => {
+    await f.connection.dispatch([packet], sameTurn);
+    if (!sameTurn) h.tick(f);
+  };
+}
+
+/** Another feature's lone box, sent as features send one: over whatever is up, with nothing closed first. */
+const LONE_BOXES = {
+  229: (f) => h.core.StatementDialogue.send(f.player, "Something else entirely."),
+  193: (f) => h.core.ItemStatementDialogue.send(f.player, I.BRONZE_DAGGER, "Something else entirely."),
+  231: (f) => new h.core.NpcDialogue(0, NPC.BOOT[0], "Something else entirely.").send(f.player),
+  217: (f) => h.core.PlayerDialogue.send(f.player, "Something else entirely.", 588),
+};
+/** Two boxes their talks end on, one with a line to come, and a line: how each is come to from its step. */
+const DISPLACED = {
+  "Avan's imbue": ["an imbue", true],
+  "Johnathon's sweat": ["Johnathon", true, "Sweat is pouring"],
+  "the gauntlets given back": ["the lost gauntlets", true],
+  "the last line of the quest": ["the reward", false],
+};
+for (const [what, [name, box, words]] of Object.entries(DISPLACED)) {
+  test(`another's box over ${what}: continued, it ends the talk and stays`, async (t) => {
+    for (const [group, open] of Object.entries(LONE_BOXES)) {
+      for (const later of [0, 1]) {
+        const { f } = await reach(t, STEPS.find(([step]) => step === name));
+        if (box) await h.continueLine(f);
+        while (words && !h.shown(f).text.includes(words)) await h.continueLine(f);
+        const label = `${group}, ${later} ticks later`, before = kept(f);
+        open(f);
+        h.ticks(f, later);
+        assert.equal(chatbox(f), Number(group), `${label}: it is up`);
+        clear(f);
+        if (later) {
+          assert.equal(f.player.getDialogueManager().isActive(), false, `${label}: the talk is over by itself`);
+          await h.continueLine(f);
+          assert.deepEqual(kept(f), { ...before, told: [] }, `${label}: nothing comes of it`);
+          assert.equal(chatbox(f), -1, `${label}: the Continue is the box's own`);
+          assert.deepEqual(f.calls.filter((c) => c.name === "sendInterfaceRemoval"), [], label);
+          continue;
+        }
+        await answerNow(f)(true);
+        assert.deepEqual(kept(f), { ...before, told: [] }, `${label}: nothing comes of it`);
+        assert.equal(chatbox(f), Number(group), `${label}: it is still up`);
+        assert.deepEqual(f.calls.filter((c) => c.name === "sendInterfaceRemoval"), [], label);
+        assert.equal(h.shown(f), null, `${label}: the talk is over`);
+      }
+    }
+  });
+}
+
+const MAIN_MODAL = (161 << 16) | 16, CHAT_MODAL = (162 << 16) | 568;
+const mounted = (f, target) => f.player.getPacketSender().getSubInterfaceAt(target)?.groupId;
+/** Windows, opened by the calls features open them with: how, and whether it is still there. */
+const WINDOWS = {
+  "the bank": [(f) => f.player.getBank(0).open(), (f) => f.player.getInterfaceId() === 12 && mounted(f, MAIN_MODAL) === 12],
+  "a main modal": [(f) => f.player.getPacketSender().sendSubInterface(MAIN_MODAL, 259, 0), (f) => mounted(f, MAIN_MODAL) === 259],
+  "a creation menu": [(f) => {
+    f.picked = [];
+    f.player.getPacketSender().sendCreationMenu(new h.core.CreationMenu("How many?", [I.BRONZE_DAGGER], { execute: (...pick) => f.picked.push(pick) }));
+  }, (f) => mounted(f, CHAT_MODAL) === 270 && f.player.getCreationMenu() !== null && f.player.getPacketSender().getVarbit(10670) === 1],
+  "an amount prompt": [(f) => {
+    f.player.setEnteredAmountAction({ execute() {} });
+    f.player.getPacketSender().sendEnterAmountPrompt("How many?");
+  }, (f) => f.player.getEnteredAmountAction() !== null],
+  "a name prompt": [(f) => {
+    f.player.setEnteredSyntaxAction({ execute() {} });
+    f.player.getPacketSender().sendEnterInputPrompt("What name?");
+  }, (f) => f.player.getEnteredSyntaxAction() !== null],
+};
+/** Every step, and the boxes two talks end on. */
+const OPENED_OVER = [...STEPS.map((step) => [step[0], step, 0]),
+  ["Avan's imbue box", STEPS.find(([name]) => name === "an imbue"), 1], ["Johnathon's sweat box", STEPS.find(([name]) => name === "Johnathon"), 2]];
+for (const [what, step, further] of OPENED_OVER) {
+  test(`a window opened over a talk ends it and stays: ${what}`, async (t) => {
+    for (const [window, [open, isUp]] of Object.entries(WINDOWS)) {
+      for (const [later, moved] of [[0, false], [1, false], [0, true]]) {
+        const { f } = await reach(t, step);
+        for (let i = 0; i < further; i++) await h.continueLine(f);
+        const label = `${window}, ${later} ticks later${moved ? ", moved away" : ""}`, before = kept(f), answer = answerNow(f, further ? null : step[6]);
+        open(f);
+        if (moved) f.player.moveTo(new h.core.Location(...FAR));
+        h.ticks(f, later);
+        assert.ok(isUp(f), `${label}: it is up`);
+        if (later) assert.deepEqual([h.shown(f), chatbox(f)], [null, -1], `${label}: the talk is over by itself`);
+        clear(f);
+        await answer(!later);
+        assert.deepEqual(kept(f), { ...before, told: [] }, `${label}: nothing comes of the answer`);
+        assert.ok(isUp(f), `${label}: it is still up`);
+        assert.deepEqual([h.shown(f), chatbox(f)], [null, -1], `${label}: the talk is over`);
+        assert.deepEqual(f.calls.filter((c) => c.name === "sendInterfaceRemoval"), [], label);
+        if (window !== "a creation menu") continue;
+        await f.connection.dispatch([{ type: "dialogue_continue", widgetId: (270 << 16) | 15, childIndex: 3 }], true);
+        assert.deepEqual(f.picked, [[I.BRONZE_DAGGER, 3]], `${label}: its own answer still counts`);
+      }
+    }
+  });
+}
+
+test("Family Pest's own creation menu, in a talk this quest plays for it, is the talk's: the pairs and the box come", async (t) => {
+  const f = actor(t, { at: beside(NPC.AVAN), stage: S.COMPLETE, items: [I.GOLDSMITH_GAUNTLETS] });
+  h.quest("family_pest").setStage(f.player, 3);
+  const npc = h.spawn(f, ...NPC.AVAN);
+  await h.talk(f, npc, h.core.NpcDefinition.forId(387).getActions().indexOf("Gauntlets") + 1);
+  for (let i = 0; i < 12 && mounted(f, CHAT_MODAL) !== 270; i++) {
+    const line = h.shown(f);
+    if (line?.who === "menu") await h.choose(f, line.text.split("|")[0]);
+    else await h.continueLine(f);
+  }
+  assert.equal(mounted(f, CHAT_MODAL), 270);
+  h.ticks(f, 3);
+  assert.equal(mounted(f, CHAT_MODAL), 270, "it waits for its answer");
+  await f.connection.dispatch([{ type: "dialogue_continue", widgetId: (270 << 16) | 15, childIndex: 2 }]);
+  h.tick(f);
+  assert.equal(count(f, I.GOLDSMITH_GAUNTLETS), 3);
+  assert.equal(chatbox(f), 193, "the talk goes on");
+});
+
+test("the steps Family Pest's menus lead to, left behind: no gauntlets back and no imbue for a player moved away", async (t) => {
+  for (const [who, items, at, picks, id] of [
+    ["DIMINTHEIS", [], "Here you go.", ["Other", "Yes please."], I.STEEL_GAUNTLETS],
+    ["AVAN", [I.STEEL_GAUNTLETS], "That sounds good, improve them for me.", ["Gauntlets", "That sounds good, improve them for me."], I.GOLDSMITH_GAUNTLETS],
+  ]) {
+    for (const moved of [false, true]) {
+      const f = actor(t, { at: beside(NPC[who]), stage: S.COMPLETE, items });
+      h.quest("family_pest").setStage(f.player, 1);
+      await until(f, h.spawn(f, ...NPC[who]), at, picks);
+      if (h.shown(f).who === "menu") await h.choose(f, at);
+      if (moved) f.player.moveTo(new h.core.Location(...FAR));
+      await h.continueLine(f);
+      assert.equal(count(f, id), moved ? 0 : 1, `${who}, ${moved ? "moved away" : "there"}`);
+      assert.equal(chatbox(f), moved ? -1 : 193, `${who}: the box`);
+    }
+  }
+});
+
+test("a talk left behind: the hand-in is there again for a player who comes back", async (t) => {
+  const { f, npc } = await reach(t, STEPS.find(([name]) => name === "the reward"));
+  f.player.moveTo(new h.core.Location(...FAR));
+  await h.continueLine(f);
+  f.player.moveTo(new h.core.Location(...beside(NPC.DIMINTHEIS)));
+  h.ticks(f, 2);
+  await until(f, npc, "They can also be granted extra powers");
+  await h.continueLine(f);
+  assert.equal(h.stage(f), S.COMPLETE);
+  assert.equal(count(f, I.STEEL_GAUNTLETS), 1);
+});
+
+test("Dimintheis's talks of other quests still come first: Defender of Varrock's while it needs him, Family Pest's own while it is under way", async (t) => {
+  const after = async (key, stage) => {
+    const f = actor(t, { at: beside(NPC.DIMINTHEIS), stage: S.COMPLETE, items: [I.STEEL_GAUNTLETS] });
+    if (key) h.quest(key).setStage(f.player, stage);
+    const npc = h.spawn(f, ...NPC.DIMINTHEIS);
+    await h.talk(f, npc);
+    const first = h.shown(f).text;
+    await h.choose(f, "Other");
+    await h.continueLine(f);
+    return [first, h.shown(f).text];
+  };
+  assert.deepEqual(await after(), ["Have you got any quests for me?|Other", "Do you have any gauntlets for me?"]);
+  assert.deepEqual(await after("family_pest", 1), ["Family Pest|Other", "Do you have any gauntlets for me?"]);
+  assert.deepEqual(await after("defender_of_varrock", 48),
+    ["Have you got any quests for me?|Other", "Do you have any gauntlets for me?|I need your help with the zombie invasion."]);
+});

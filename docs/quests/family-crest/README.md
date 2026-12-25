@@ -85,6 +85,11 @@ The family crest leaves as its box is continued (3027), before the last five lin
   plain one (no recording holds both).
 - **Chat lines** break after a hyphen as well as at a space ("much in-<br>fighting", 168), so a page holds what
   live's holds (`ChatTextLayout`).
+- **Ours: a talk its player has left** (`Talk.FamilyCrest.js`; no public recording). The quest plays its own talks, each with an
+  owner. A player who is moved away (from the start of a forced move on), teleports, dies or logs out while a line, box or menu
+  is up gets nothing from continuing it: no line, stage, item or completion. Another box in the talk's place, over its last box
+  too, ends the talk and stays. So does a window opened over it: the bank or another main modal, a creation menu, or a prompt for
+  an amount or a name.
 
 ## Recorded differences and Ours
 

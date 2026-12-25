@@ -30,7 +30,7 @@
  */
 module.exports = function registerFamilyCrestQuest(api) {
   const { Skill, CombatType, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers } = api.core;
-  const { registerQuest, refreshQuestList, startTranscript, questNamed, questStartMessage } = require("../QuestRuntime");
+  const { registerQuest, refreshQuestList, questNamed, questStartMessage } = require("../QuestRuntime");
 
   const PAGE = "Family Crest";
 
@@ -137,6 +137,8 @@ module.exports = function registerFamilyCrestQuest(api) {
   ]);
   /** The antipoison going down Johnathon (synth 2401 "liquid", tick 2032). */
   const LIQUID_SOUND = 2401;
+
+  const talks = require("./Talk.FamilyCrest")({ api, pages: new Set([PAGE, "Dimintheis", "Caleb", "Avan", "Johnathon"]) });
 
   const page = (p, variant) => ({ page: p, variant });
   const has = (player, itemId, quantity = 1) => player.getInventory().getAmount(itemId) >= quantity;
@@ -269,6 +271,19 @@ module.exports = function registerFamilyCrestQuest(api) {
     }
 
     return null;
+  }
+
+  /**
+   * Talk-to with one of the quest's people: the quest's own playback of what `selectVariant` picks, so that the talk has an
+   * owner (Talk.FamilyCrest.js). Defender of Varrock and Family Pest have had the click before this for their own talks,
+   * and Family Pest answers for the family once it is done. Anything else is left to NpcDialogues.
+   */
+  function talkTo(event) {
+    const { player, npc, npcId } = event;
+    if (!DIMINTHEIS_NPC_IDS.has(npcId) && !sonOf(npcId) && npcId !== NpcIdentifiers.BOOT && npcId !== NpcIdentifiers.GEM_TRADER) return false;
+    if (questNamed("Family Pest")?.isComplete(player) === true) return false;
+    const picked = selectVariant({ npcId, player });
+    return picked ? talks.play(player, npcId, picked, undefined, npc) : false;
   }
 
   /** The pairs the player still owns, carried, worn or banked. */
@@ -427,7 +442,7 @@ module.exports = function registerFamilyCrestQuest(api) {
     player.getInventory().deleteNumber(event.itemId, 1);
     api.core.Sounds?.sendSound?.(player, new api.core.Sound(LIQUID_SOUND, 1, 0, 0));
     quest.setStage(player, STAGE_CURED_JOHNATHON);
-    startTranscript(api, player, npcId, PAGE, "johnathon-using-an-antipoison-on-johnathon", undefined, event.target ?? null);
+    talks.play(player, npcId, page(PAGE, "johnathon-using-an-antipoison-on-johnathon"), undefined, event.target ?? null);
     event.handled = true;
   }
 
@@ -437,8 +452,7 @@ module.exports = function registerFamilyCrestQuest(api) {
     if (!son) return;
     const pestComplete = questNamed("Family Pest")?.isComplete(event.player);
     const selected = pestComplete ? page(son, "standard-dialogue-after-completing-family-pest") : gauntletTalk(event.player, son);
-    event.handled = startTranscript(api, event.player, event.npcId, selected.page, selected.variant,
-      pestComplete ? undefined : gauntletSteps(selected), event.npc ?? null);
+    event.handled = talks.play(event.player, event.npcId, selected, pestComplete ? undefined : gauntletSteps(selected), event.npc ?? null);
   }
 
   /** Wiki (Gold rocks, Witchaven version): the gold rocks of the Witchaven Dungeon. */
@@ -601,14 +615,16 @@ module.exports = function registerFamilyCrestQuest(api) {
   /** The sons imbue the gauntlets: free for plain steel ones, 25,000 coins to change an imbued pair. */
   function handleGauntletImbue(event) {
     const { player, stepId } = event;
+    // Both steps also play on Family Pest's page, whose talks are its own.
     if (stepId === GAUNTLETS_RETURNED_MESSAGE_ID && DIMINTHEIS_NPC_IDS.has(event.npcId)) {
+      if (talks.ended(event)) return;
       const lost = Number(player.getAttribute(GAUNTLETS_ATTRIBUTE)) || STEEL_GAUNTLETS;
       event.box = { items: [lost] };
       if (ownedGauntlets(player).length === 0) player.getInventory().adds(lost, 1);
       return;
     }
     const imbue = IMBUE_STEPS.get(stepId);
-    if (!imbue) return;
+    if (!imbue || talks.ended(event)) return;
     const inventory = player.getInventory();
     const source = (imbue.free ? [STEEL_GAUNTLETS] : GAUNTLETS.filter((id) => id !== imbue.target)).find((id) => has(player, id));
     const refuse = (message) => {
@@ -705,18 +721,23 @@ module.exports = function registerFamilyCrestQuest(api) {
   api.persistAttribute(CREST_HANDED_ATTRIBUTE, false);
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
-  api.onCustomEvent("npc-dialogue:hook", handleStartHook);
-  api.onCustomEvent("npc-dialogue:choice", handleChoice);
-  api.onCustomEvent("npc-dialogue:line", handleLine);
-  api.onCustomEvent("npc-dialogue:line", fillGauntletName);
-  api.onCustomEvent("npc-dialogue:menu", shapeMenu);
-  api.onCustomEvent("npc-dialogue:action", handleGauntletImbue);
-  api.onCustomEvent("npc-dialogue:action", handleDialogueAction);
+  talks.listen("npc-dialogue:hook", handleStartHook);
+  talks.listen("npc-dialogue:choice", handleChoice);
+  talks.listen("npc-dialogue:line", handleLine);
+  talks.listen("npc-dialogue:line", fillGauntletName);
+  talks.listen("npc-dialogue:menu", shapeMenu);
+  talks.listen("npc-dialogue:action", handleGauntletImbue);
+  talks.listen("npc-dialogue:action", handleDialogueAction);
+  talks.holdAll();
   api.onItemOnItem(handleItemOnItem);
   api.onItemOnNpc(handleItemOnNpc);
-  api.onNpcInteraction("Caleb", { Gauntlets: gauntletsOption });
-  api.onNpcInteraction("Avan", { Gauntlets: gauntletsOption });
-  api.onNpcInteraction("Johnathon", { Gauntlets: gauntletsOption });
+  api.onNpcInteraction("Dimintheis", { "Talk-to": talkTo });
+  api.onNpcInteraction("Caleb", { "Talk-to": talkTo, Gauntlets: gauntletsOption });
+  api.onNpcInteraction("Avan", { "Talk-to": talkTo, Gauntlets: gauntletsOption });
+  api.onNpcInteraction("Man", { "Talk-to": talkTo }); // Avan until he has said who he is
+  api.onNpcInteraction("Johnathon", { "Talk-to": talkTo, Gauntlets: gauntletsOption });
+  api.onNpcInteraction("Boot", { "Talk-to": talkTo });
+  api.onNpcInteraction("Gem trader", { "Talk-to": talkTo });
   api.onObjectInteraction(handleObjectInteraction);
   api.onCustomEvent("mining:ore-yield", handleOreYield);
   api.onCustomEvent("combat:hit-queued", handleHitQueued);

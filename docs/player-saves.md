@@ -158,6 +158,8 @@ A backend's `save` must return at once when `this.holdBack(player, reason)` is t
 
 A shutdown save stores players where they stand, without the logout steps, so nobody leaves their area or instance. A death or kill still running then counts for neither side. Content inside an instance must put a player right at their next login. What a logout ends without a hook of its own isn't restored at login: Tele Block and Vengeance (`PlayerSave.applyToPlayer`). A trip that only a logout would finish lands on `api.onServerShutdown` (`Ferries`, `MagicCarpets`), and must leave the player fit to play on in case the shutdown is cancelled. A quest step the player has already done or paid for is finished with `settleAtShutdown` (`plugins/quests/QuestShutdown.js`); an item a quest holds for the moment is added on `persistence:window-items`, so every save has it.
 
+Activities use the same two: a lit funeral pyre is finished, and a pet rock on a pressure pad or a walking clockwork toy is in every save.
+
 ## Recovery files
 
 A save can be refused for what it holds: an item amount that isn't a number, a missing skill level. That character's stored save then stays the previous one. When the server stops with such a character, everyone else is saved and the refused state is written to `data/saves/recovery/<time>-<random>.json` (beside the SQLite database, or beside the JSON backend's `characters` folder). It covers characters who are online and those whose logout save was refused. The log says `COULD NOT BE SAVED`, with the character and the file.

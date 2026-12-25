@@ -16,6 +16,8 @@
  * "shades-of-mortton:burning" for its stages.
  */
 const Common = require("./Common.ShadesOfMortton");
+const { hold } = require("../../interface/WindowItems");
+const { settleAtShutdown } = require("../../quests/QuestShutdown");
 
 const COINS = 995;
 const TINDERBOX = "tinderbox";
@@ -305,15 +307,19 @@ function light({ player, object }) {
     // "shades-of-mortton:burning" { player, remains, wood }: the fire has taken, the reward 4 ticks off ("...:cremated").
     Common.api.emitCustomEvent("shades-of-mortton:burning", { player, remains: remains.itemId, wood: wood.wood });
   };
-  Common.later(p().fireTicks, () => {
-    if (!current()) return;
-    graphicAt(Common.core.Graphic.delayed(p().graphics.fire, p().graphics.fireDelay), at, nearbyPlayers(at));
-    // A burner who has left or is dying keeps the animation they are in.
+  // The burner stands up, at the fire or as a server stop finishes the burn before it (finishLit). One who has left or
+  // is dying keeps the animation they are in.
+  use.standUp = () => {
     if (player.getLocation().equals(litFrom) && !(player.getHitpoints?.() <= 0)) {
       player.performAnimation?.(Common.core.Animation.DEFAULT_RESET_ANIMATION);
     }
-    play(player, "fire");
     sendPyreNumber(player, key, false);
+  };
+  Common.later(p().fireTicks, () => {
+    if (!current()) return;
+    graphicAt(Common.core.Graphic.delayed(p().graphics.fire, p().graphics.fireDelay), at, nearbyPlayers(at));
+    use.standUp();
+    play(player, "fire");
     use.payExperience();
     const source = { player, objId: remains.itemId, category: LOOT_CATEGORY_CREMATION };
     Common.api.emitCustomEvent("loot-tracker:add-obj-source", source);
@@ -348,21 +354,46 @@ function light({ player, object }) {
 }
 
 /**
+ * Finishes a burn at once, as its remains and logs are already used: the experience if not yet paid, the reward by
+ * `give(item)`, and the cremation for the quest and diary.
+ */
+function finishBurn(key, use, give) {
+  const { player } = use;
+  pyres.delete(key);
+  swap(use.object, Common.locId(EMPTY_PYRE));
+  use.payExperience?.();
+  const reward = raised(player, rewardFor(use.remains));
+  give(new Common.core.Item(reward.id, reward.amount));
+  Common.api.emitCustomEvent("shades-of-mortton:cremated", { player, remains: use.remains.itemId, wood: use.wood.wood, reward });
+}
+
+/**
  * A pyre its burner leaves is emptied for the next player. An unlit one's logs and remains are lost, as unlit
- * remains despawn (Wiki: Funeral Pyre). A lit one has already used them, so its burn is finished at once: the
- * experience if not yet paid, the reward into the pack, and the cremation for the quest and diary (logout saves
- * after this hook).
+ * remains despawn (Wiki: Funeral Pyre). A lit one is finished, its reward into the pack (logout saves after this hook).
  */
 function forget({ player }) {
   for (const [key, use] of pyres) {
     if (use.player !== player) continue;
+    if (use.burning && use.remains) {
+      finishBurn(key, use, (item) => player.getInventory().forceAdd(player, item));
+      continue;
+    }
     pyres.delete(key);
     swap(use.object, Common.locId(EMPTY_PYRE));
-    if (!use.burning || !use.remains) continue;
-    use.payExperience?.();
-    const reward = raised(player, rewardFor(use.remains));
-    player.getInventory().forceAdd(player, new Common.core.Item(reward.id, reward.amount));
-    Common.api.emitCustomEvent("shades-of-mortton:cremated", { player, remains: use.remains.itemId, wood: use.wood.wood, reward });
+  }
+}
+
+/**
+ * A server stop runs no logout, so a lit pyre is finished before its save. The floor goes with the server: what the pack
+ * has no room for waits for the next login, or comes a tick later if the stop is called off. An unlit pyre stays as it is:
+ * its logs and remains are lost with the server, as at a logout.
+ */
+function finishLit(player) {
+  for (const [key, use] of pyres) {
+    if (use.player !== player || !use.burning) continue;
+    if (!use.experienced) use.standUp();
+    finishBurn(key, use, (item) => hold(player, [item]));
+    Common.later(1, () => Common.api.emitCustomEvent("window-items:return", { player }));
   }
 }
 
@@ -374,6 +405,7 @@ function attachPyres(api) {
     if (name) api.onObjectInteraction(name, { Use: use, Light: light });
   }
   api.onPlayerLogout(forget);
+  settleAtShutdown(api, finishLit);
 }
 
 module.exports = { attachPyres, itemOnPyre, build, use, light, rewardFor, woods, pyres };

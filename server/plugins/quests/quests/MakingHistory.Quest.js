@@ -130,7 +130,8 @@ module.exports = function registerMakingHistoryQuest(api) {
   const KING_LETTER = ItemIdentifiers.LETTER_5; // 6757, "A sealed letter to Jorral"
   const SCROLL = ItemIdentifiers.SCROLL; // 6758
   const CHEST = ItemIdentifiers.CHEST; // 6759
-  const GHOSTSPEAK_AMULET = ItemIdentifiers.GHOSTSPEAK_AMULET; // 552
+  const GHOSTSPEAK_AMULETS = new Set([ItemIdentifiers.GHOSTSPEAK_AMULET, ItemIdentifiers.GHOSTSPEAK_AMULET_2]);
+  const MORYTANIA_LEGS = new Set([ItemIdentifiers.MORYTANIA_LEGS_2, ItemIdentifiers.MORYTANIA_LEGS_3, ItemIdentifiers.MORYTANIA_LEGS_4]);
   const SAPPHIRE_AMULET = ItemIdentifiers.SAPPHIRE_AMULET; // 1694
   const SAPPHIRE_AMULET_U = ItemIdentifiers.SAPPHIRE_AMULET_U_; // 1675
   const COINS = ItemIdentifiers.COINS; // 995
@@ -353,8 +354,10 @@ module.exports = function registerMakingHistoryQuest(api) {
     if (quest.isComplete(player)) api.emitCustomEvent("enchanted-key:sync", { player });
   }
 
+  /** The ghosts are understood with a ghostspeak amulet, or Morytania legs 2 or better (Wiki: Making History). */
   function wearingGhostspeak(player) {
-    return player.getEquipment().get(Equipment.AMULET_SLOT)?.getId?.() === GHOSTSPEAK_AMULET;
+    const worn = (slot) => player.getEquipment().get(slot)?.getId?.();
+    return GHOSTSPEAK_AMULETS.has(worn(Equipment.AMULET_SLOT)) || MORYTANIA_LEGS.has(worn(Equipment.LEG_SLOT));
   }
 
   function meetsRequirements(player) {
@@ -554,7 +557,7 @@ module.exports = function registerMakingHistoryQuest(api) {
     // Fallback for the indexed ghost ids if Talk-to ever reaches the generic
     // handler instead of the plugin's intercept: the fade page must stay reachable.
     if (quest.isComplete(player)) {
-      if (DROALAK_NPC_IDS.has(npcId)) return "post-quest-dialogue-talking-to-drolak";
+      if (DROALAK_NPC_IDS.has(npcId) && wearingGhostspeak(player)) return "post-quest-dialogue-talking-to-drolak";
       if (MELINA_NPC_IDS.has(npcId)) return "talking-to-droalak-talking-to-melina";
     }
     return null;

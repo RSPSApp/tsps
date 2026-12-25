@@ -751,3 +751,36 @@ test("the quest journal names the letter the player has", (t) => {
   assert.ok(page(WITH_REPLY, ["LETTER_5"]).includes("I should take King Lathas's letter back to Jorral."));
   assert.ok(page(WITH_REPLY, []).includes("I should ask King Lathas for another letter for Jorral."));
 });
+
+// --- The ghosts ---------------------------------------------------------------------------------------------
+
+test("post-quest Droalak stays without ghostspeak", async (t) => {
+  for (const id of [6128, 3494]) {
+    const f = actor(t, { at: beside(DROALAK), ghostspeak: false, stage: COMPLETE, attributes: ALL_TOLD });
+    const said = await h.converse(f, talkTo([id, DROALAK[1]]).bind(null, f));
+    assert.ok(!said.some((s) => /outpost|thank|Jorral/i.test(s)), JSON.stringify(said));
+    assert.equal(f.player.getAttribute(BITS) & 32, 0);
+  }
+});
+
+test("the enchanted ghostspeak amulet works at both ghosts", async (t) => {
+  for (const who of [DROALAK, MELINA]) {
+    const f = actor(t, { at: beside(who), ghostspeak: false, attributes: { [GHOST]: who === MELINA ? 1 : 0 }, items: ["SAPPHIRE_AMULET"] });
+    f.player.getEquipment().setItem(h.core.Equipment.AMULET_SLOT, new h.core.Item(4250, 1));
+    await talkTo(who)(f);
+    assert.equal(h.shown(f).who, "PLAYER");
+  }
+});
+
+test("Droalak and Melina are understood with Morytania legs 2 or better, as with the amulet (Wiki)", async (t) => {
+  const heard = async (who, legs, setup) => {
+    const f = actor(t, { at: beside(who), ghostspeak: false, ...setup });
+    if (legs) f.player.getEquipment().setItem(h.core.Equipment.LEG_SLOT, new h.core.Item(I[legs], 1));
+    return (await h.converse(f, () => h.talk(f, h.spawn(f, ...who))))[0];
+  };
+  for (const legs of ["MORYTANIA_LEGS_2", "MORYTANIA_LEGS_3", "MORYTANIA_LEGS_4"]) {
+    assert.equal(await heard(DROALAK, legs), "PLAYER: Hello. Are you Droalak?", legs);
+    assert.equal(await heard(MELINA, legs, { attributes: { [GHOST]: 1 }, items: ["SAPPHIRE_AMULET"] }), "PLAYER: If you don't mind me asking, are you Melina?", legs);
+  }
+  for (const legs of [null, "MORYTANIA_LEGS_1"]) assert.equal(await heard(DROALAK, legs), "Droalak: wooo wooo", String(legs));
+});

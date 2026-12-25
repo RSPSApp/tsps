@@ -333,6 +333,20 @@ for (const [label, [tile, npcId, npcTile], setup, picks, expected] of RECORDED_B
   });
 }
 
+test("NPC Contact's clay golem keeps its own head and name, whatever the quest has done to the one in Uzer", async (t) => {
+  const { choices, contactRandom } = require("../plugins/interface/npccontact/Random.NpcContact");
+  const f = actor(t, { stage: S.UNSTARTED });
+  const repaired = h.core.NpcIdentifiers.CLAY_GOLEM_3;
+  const order = choices(f.player);
+  const at = order.findIndex(([talk]) => talk.npc === "golem_fixed_golem");
+  let draws = 0;
+  const boxes = watchBoxes(t, f);
+  assert.equal(contactRandom(f.player, () => (draws++ ? 0 : (at + 0.5) / order.length)), true);
+  await h.continueLine(f);
+  assert.deepEqual(boxes.at(-1).filter((_, i) => i !== 1), ["Clay Golem", "Error! Perception mismatch (auditory/visual)."]);
+  assert.deepEqual(heads(f), [repaired]);
+});
+
 // --- The letter, Elissa and the notes ------------------------------------------------------------
 
 test("t113-117: Read on the letter (a world spawn) shows interface 220 and sets golem_b 1", async (t) => {

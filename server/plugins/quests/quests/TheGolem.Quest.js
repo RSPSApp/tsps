@@ -665,7 +665,8 @@ module.exports = function registerTheGolemQuest(api) {
       return;
     }
     if (!GOLEM_NPC_IDS.has(event.npcId)) return;
-    if (typeof event.step?.player !== "string") {
+    // NPC Contact's clay golem speaks from no page, under its own name (interface/npccontact/Random.NpcContact.js).
+    if (event.playing && typeof event.step?.player !== "string") {
       // Live's head is the multi-NPC itself and its name the form it shows (ticks 25, 51, 65).
       event.speakerId = GOLEM_NPC_ID;
       event.speakerName = golemName(player);

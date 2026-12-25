@@ -84,10 +84,16 @@ module.exports = function createVillagers(api, ids, state, script, scenes, stay)
     const stage = state.getStage(player);
     // The Wiki's quest page: it always fails until the Operator asks for it; after that pocket it needs a trick.
     const out = isUnconscious(npc);
-    const works = out || stage === STAGE.POCKET_JOB || stage === STAGE.DISTRACTED;
     player.setPositionToFace(npc.getLocation());
     pocketing.add(player);
     const there = stay.act(player, { reach: REACH, boxes: false });
+    if (out && stage > STAGE.KNOCKED_OUT && stage < STAGE.COMPLETE) { // one pocket is all the Operator asked for (rsprox.com 286705da, t116)
+      return void scenes.later(player, 1, () => {
+        pocketing.delete(player);
+        if (there()) player.sendMessage("You fail to pick the villager's pocket.");
+      });
+    }
+    const works = out || stage === STAGE.POCKET_JOB || stage === STAGE.DISTRACTED;
     if (works) {
       const steps = player.getMovementQueue();
       steps.reset();

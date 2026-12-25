@@ -143,3 +143,23 @@ test("the urchin's villager is kept by which of the three it is (R1 t30839: 1; R
     for (const npc of f.npcs) h.core.World.getNpcs().remove(npc);
   }
 });
+
+test("off the unconscious villager: over it, one pocket, and no second (R1 t31276-31278; R2 t113-116; R3 t2014-2016; R7 t991-993)", async (t) => {
+  const f = actor(t, { stage: 10, at: FIELD });
+  wear(f, "WEAPON_SLOT", BLACKJACK);
+  const villager = h.spawn(f, VILLAGER, [FIELD[0] + 1, FIELD[1], 0]);
+  rig(t, 0);
+  await click(f, villager, 5);
+  assert.ok(until(f, () => h.stage(f) === 11, 4));
+  rigged = null;
+  await click(f, villager, 3);
+  assert.ok(until(f, () => h.stage(f) === 12, 8));
+  assert.deepEqual(tile(f.player), tile(villager));
+  assert.equal(pack(f).getAmount(COINS), 5);
+  await click(f, villager, 3);
+  h.ticks(f, 3);
+  assert.equal(f.messages.at(-1).text, "You fail to pick the villager's pocket.");
+  h.ticks(f, 6);
+  assert.equal(pack(f).getAmount(COINS), 5);
+  assert.equal(f.player.getTimers().has(h.core.TimerKey.STUN), false, "it can't hit back");
+});

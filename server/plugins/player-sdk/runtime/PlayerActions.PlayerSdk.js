@@ -114,6 +114,11 @@ const PICK_LOCK_TICKS = 150;
 // A transport lands within this of where the route says (boats and stairs place loosely).
 const TRANSPORT_ARRIVE_REACH = 2;
 const TRANSPORT_WAIT_TICKS = 30;
+// A hop of so few tiles is clicked again once the player has stood idle where it starts this long: the crossing before it still held the player and
+// the click was dropped (Isafdar's thickets), or it was tried and failed (its traps).
+const HOP_TILES = 4;
+const HOP_IDLE_TICKS = 5;
+const HOP_TRIES = 3;
 // A web is cut by chance, one try a click: the walk up to it and the try, before the next click.
 const SLASH_WEB = "Slash Web";
 const WEB_CUT_TICKS = 6;
@@ -774,6 +779,23 @@ class PlayerActions {
     return fail(read.tick() >= deadline ? "timeout" : "blocked", `Did not get through ${clicked?.name ?? transport.menu}`, { clicked });
   }
 
+  /**
+   * Once the player has stood idle on `tile` for HOP_IDLE_TICKS within `ticks`: "tried" when it was seen to move or act first, "still" when
+   * the click did nothing at all. Null as soon as `over`, or when it never stood idle.
+   */
+  async _idleAt(tile, over, ticks) {
+    const { read, actions } = this.sdk.client;
+    let since = null, tried = false;
+    for (const until = read.tick() + ticks; read.tick() < until; await actions.waitForTicks(1)) {
+      if (over()) return null;
+      const now = read.getPlayer();
+      since = now.z === tile.z && chebyshev(now, tile) === 0 && (now.animation ?? -1) < 0 ? since ?? read.tick() : null;
+      if (since == null) tried = true;
+      else if (read.tick() - since >= HOP_IDLE_TICKS) return tried ? "tried" : "still";
+    }
+    return null;
+  }
+
   /** Click a planned transport and wait to land near where it goes. */
   async _takeTransport({ transport, arrive }, deadline, { stopOnQuestion = false } = {}) {
     if (transport.type === CHARTER_SHIPS) return this._charterTo(transport, arrive, deadline);
@@ -797,7 +819,20 @@ class PlayerActions {
       // A warning screen (Shantay Pass's desert) holds the click until it is answered. One this walk does not agree to is closed as before,
       // and a script that means to go answers it (answerWarning).
       const asks = () => this.sdk.client.queries.getWarning?.()?.question === true;
-      await this._waitUntil(() => landed() || onDeck() || !!this.sdk.client.read.getDialog() || asks(), ride);
+      const over = () => landed() || onDeck() || !!this.sdk.client.read.getDialog() || asks();
+      let ends = this.sdk.client.read.tick() + ride;
+      const left = () => Math.max(1, ends - this.sdk.client.read.tick());
+      if (from.z === arrive.z && chebyshev(from, arrive) <= HOP_TILES && !clicked.opensFirst && !/^open$/i.test(clicked.option)) {
+        let dropped = false; // a click that did nothing is made once more; a second one is the way's answer
+        for (let tries = 1; tries < HOP_TRIES; tries++) {
+          const idle = await this._idleAt(from, over, left());
+          if (!idle || (idle === "still" && dropped)) break;
+          dropped = idle === "still";
+          this.sdk.client.actions.clickTransport(transport);
+          ends = this.sdk.client.read.tick() + ride;
+        }
+      }
+      await this._waitUntil(over, left());
       if (asks()) {
         if (!this._agreesTo(this.sdk.client.queries.getWarning(), from, arrive)) {
           await this.dismissBlockingUI();

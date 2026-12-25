@@ -4,6 +4,7 @@
  * chamber of the player's own, the fight, her unstable ice and the kill. Each lives in
  * ./amoxliatl/. See docs/amoxliatl.md.
  */
+const Banks = require("./Banks.Bosses");
 const Common = require("./amoxliatl/Common.Amoxliatl");
 const Chamber = require("./amoxliatl/Chamber.Amoxliatl");
 const Fight = require("./amoxliatl/Fight.Amoxliatl");
@@ -22,6 +23,8 @@ function bossFight({ npcs, door, instance, arena, exits, spikes, pools, icicle }
   const across = instance.chunks * 8 - 1;
   return {
     npc: npcs.boss,
+    restingStyle: "magic",
+    bank: Banks.QUETZACALLI_GORGE,
     minions: [npcs.iceBlock],
     lair: { minX, maxX: minX + across, minY, maxY: minY + across, z: 0 },
     floor: {

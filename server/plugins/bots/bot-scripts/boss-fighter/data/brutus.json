@@ -2,12 +2,6 @@
   "id": "brutus",
   "name": "Brutus",
   "npc": "Brutus",
-  "restingStyle": "melee",
   "safeHitpoints": 40,
-  "bank": {
-    "x": 3208,
-    "y": 3220,
-    "z": 2
-  },
   "alwaysLoot": []
 }

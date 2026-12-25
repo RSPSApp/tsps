@@ -15,6 +15,7 @@
  * Not flagged members: Brutus is a free-to-play boss and the quest plugin that spawns him is unflagged too;
  * the Demonic form only exists through an abyssal potato, which needs Desert Treasure II.
  */
+const Banks = require("./Banks.Bosses");
 const IdesOfMilk = require("../quests/quests/IdesOfMilk.Quest");
 const DATA = require("./data/brutus.json");
 
@@ -69,6 +70,8 @@ function setup(api) {
 /** The fight's facts as a player can learn them, exported to sdk.data.server.bossFight (scripts/player-sdk-data.cjs). */
 const bossFight = {
   npc: "Brutus",
+  restingStyle: "melee",
+  bank: Banks.LUMBRIDGE_CASTLE,
   lair: IdesOfMilk.FIELD,
   // He turns to the player, snorts and stomps the tiles before him, or growls and charges.
   animations: {

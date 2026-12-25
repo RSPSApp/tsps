@@ -4,6 +4,7 @@
  * the Catacombs of Kourend, the fight with its awakened altars, spawns and dark ankou, the kill
  * and its Combat Achievements. Each lives in ./skotizo/. See docs/skotizo.md.
  */
+const Banks = require("./Banks.Bosses");
 const Common = require("./skotizo/Common.Skotizo");
 const Lair = require("./skotizo/Lair.Skotizo");
 const Fight = require("./skotizo/Fight.Skotizo");
@@ -19,8 +20,9 @@ function bossFight({ npcs, altars, locs, instance, arena, exit, combat }) {
   const across = instance.chunks * 8 - 1;
   return {
     npc: npcs.boss,
-    // Only the altars: his spawns and the ankou hit with melee alone, and he calls new spawns once all three are dead.
-    minions: Object.values(altars).filter(({ open }) => open).map(({ open }) => open),
+    restingStyle: "melee",
+    bank: Banks.KOUREND_CASTLE,
+    minions: [...Object.values(altars).map(({ open }) => open).filter(Boolean), npcs.minion, npcs.ankou],
     lair: { minX, maxX: minX + across, minY, maxY: minY + across, z: 0 },
     floor: { ...arena, z: 0 },
     projectiles: { [combat.magic.projectile]: { style: "magic" } },

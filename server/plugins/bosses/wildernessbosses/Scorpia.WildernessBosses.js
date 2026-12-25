@@ -10,6 +10,7 @@
  *   her 8 every 3 ticks (a curse) while within 3 tiles of her, despawns after 25 ticks without
  *   healing, and never comes back that fight.
  */
+const Banks = require("../Banks.Bosses");
 const Common = require("./Common.WildernessBosses");
 
 const SCORPIA = 6615;
@@ -191,6 +192,11 @@ function attach(pluginApi) {
 /** The fight's facts as a player can learn them, exported to sdk.data.server.bossFight (scripts/player-sdk-data.cjs). */
 const bossFight = {
   npc: SCORPIA,
+  restingStyle: "ranged",
+  bank: Banks.EDGEVILLE,
+  // Ours: the cave between its ways out, and where to wait for her.
+  lair: { minX: 3216, maxX: 3248, minY: 10328, maxY: 10356, z: 0 },
+  centre: [3233, 10338, 0],
   healers: [GUARDIAN],
   entrance: { object: CAVERN, tile: [...WAYS[0][3], 0], options: { public: ENTER_OPTION } },
   exit: { object: CREVICE, option: LEAVE_OPTION },

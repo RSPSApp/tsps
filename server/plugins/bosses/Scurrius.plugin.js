@@ -3,6 +3,7 @@
  * with its public room and private instances, the fight, the food piles, the kill count and loot,
  * Historian Aldo's spine trades, the sewer rat patrol, and Combat Achievements.
  */
+const Banks = require("./Banks.Bosses");
 const Common = require("./scurrius/Common.Scurrius");
 const Fight = require("./scurrius/Fight.Scurrius");
 const Lair = require("./scurrius/Lair.Scurrius");
@@ -21,6 +22,8 @@ function describeEncounters({ npcIds }) {
 const landsAfter = Fight.PROJECTILE.end / 30;
 const bossFight = {
   npc: Common.PUBLIC_ID,
+  restingStyle: "melee",
+  bank: Banks.VARROCK_EAST,
   minions: [Common.RAT_ID],
   lair: { ...Common.LAIR, z: 0 },
   floor: Common.FLOOR,

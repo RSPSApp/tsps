@@ -478,7 +478,7 @@ const REASONS = Object.freeze({
   "data.cache.varbitType": "cache: a varbit's bits in its varp as the client's cache holds them, which a client's Quest Helper hands the bridge",
   "data.cache.items": "cache: item ids by their identifier name, from the cache dump",
   "data.cache.objects": "cache: map object ids by their identifier name, from the cache dump",
-  "data.db.item": "db: an item's definition as the cache and the wiki give it (bonuses, slot, GE value, ranged ammunition)",
+  "data.db.item": "db: an item's definition as the cache and the wiki give it (bonuses, slot, GE value, ranged ammunition, what an antifire or a poison cure does)",
   "data.server.tickMs": "server: the engine's tick length, a server constant; to move to the cache or the db or be exported (N3)",
   "data.server.styles": "server: the three combat style names, a constant of the combat engine; to move to the cache or the db or be exported (N3)",
   "data.server.prayers": "server: the prayer ids of the game's prayer handler; to move to the cache or the db or be exported (N3)",

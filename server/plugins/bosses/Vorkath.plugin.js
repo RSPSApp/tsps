@@ -6,6 +6,7 @@
  * (Retrieval.Vorkath). Drops roll automatically from
  * data/definitions/npc-drops.json.
  */
+const Banks = require("./Banks.Bosses");
 const Shared = require("./vorkath/Shared.Vorkath");
 const Wake = require("./vorkath/Wake.Vorkath");
 const Combat = require("./vorkath/Combat.Vorkath");
@@ -28,6 +29,8 @@ const ROCKS = "Ice chunks";
 /** The fight's facts as a player can learn them, exported to sdk.data.server.bossFight (scripts/player-sdk-data.cjs). */
 const bossFight = {
   npc: Shared.AWAKE_ID,
+  restingStyle: "magic",
+  bank: Banks.SEERS_VILLAGE,
   minions: [Shared.SPAWN_ID],
   minionSpell: "Crumble Undead",
   lair: { ...Area.CRATER, z: 0 },

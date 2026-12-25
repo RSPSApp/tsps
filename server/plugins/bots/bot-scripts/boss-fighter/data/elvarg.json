@@ -2,12 +2,6 @@
   "id": "elvarg",
   "name": "Elvarg",
   "npc": "Elvarg",
-  "restingStyle": "melee",
   "safeHitpoints": 45,
-  "bank": {
-    "x": 3093,
-    "y": 3243,
-    "z": 0
-  },
   "alwaysLoot": []
 }

@@ -2,18 +2,16 @@
   "id": "skotizo",
   "name": "Skotizo",
   "npc": "Skotizo",
-  "restingStyle": "melee",
   "safeHitpoints": 45,
-  "bank": {
-    "x": 1612,
-    "y": 3681,
-    "z": 2
-  },
   "alwaysLoot": [
     "Dark totem base",
     "Dark totem middle",
     "Dark totem top",
     "Dark totem",
     "Ancient shard"
+  ],
+  "leaves": [
+    "Reanimated demon spawn",
+    "Dark Ankou"
   ]
 }

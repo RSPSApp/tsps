@@ -2,11 +2,9 @@
   "id": "chaos-fanatic",
   "name": "the Chaos Fanatic",
   "npc": "Chaos Fanatic",
-  "restingStyle": "magic",
   "safeHitpoints": 40,
-  "lair": { "minX": 2966, "maxX": 2994, "minY": 3834, "maxY": 3860, "z": 0 },
-  "centre": { "x": 2979, "y": 3841 },
-  "entrance": { "tile": { "x": 2979, "y": 3828, "z": 0 }, "inside": { "x": 2979, "y": 3840, "z": 0 } },
-  "bank": { "x": 3094, "y": 3492, "z": 0 },
-  "alwaysLoot": ["Odium shard 1", "Malediction shard 1"]
+  "alwaysLoot": [
+    "Odium shard 1",
+    "Malediction shard 1"
+  ]
 }

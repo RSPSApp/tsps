@@ -2,12 +2,6 @@
   "id": "count-draynor",
   "name": "Count Draynor",
   "npc": "Count Draynor",
-  "restingStyle": "melee",
   "safeHitpoints": 20,
-  "bank": {
-    "x": 3093,
-    "y": 3243,
-    "z": 0
-  },
   "alwaysLoot": []
 }

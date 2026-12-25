@@ -208,6 +208,19 @@ function applyAntifire(player, seconds, tier = DragonfireProtectionTier.ANTIFIRE
   player.getPacketSender().sendEffectTimer(seconds, EffectTimer.ANTIFIRE);
 }
 
+/** How long a dose of each keeps dragonfire off, and whether it stops it outright (Wiki); a mix does as its potion. */
+const ANTIFIRES = new Map([
+  ["Antifire potion", { seconds: 360 }], ["Extended antifire", { seconds: 720 }],
+  ["Super antifire", { seconds: 180, super: true }], ["Extended super antifire", { seconds: 360, super: true }],
+]);
+const antifireOf = (name) => ANTIFIRES.get(name) ?? ANTIFIRES.get(name.replace(/ mix$/, "")) ?? ANTIFIRES.get(name.replace(/ mix$/, " potion"));
+
+function antifire(name) {
+  const { seconds, super: stopsAll } = ANTIFIRES.get(name);
+  return stopsAll ? (player) => applyAntifire(player, seconds, DragonfireProtectionTier.SUPER_ANTIFIRE, "super antifire potion")
+    : (player) => applyAntifire(player, seconds);
+}
+
 const PRAYER_BONUS_WORN = [
   Items.RING_OF_THE_GODS_I_, Items.RING_OF_THE_GODS_I__2, Items.RING_OF_THE_GODS_I__3,
   Items.RING_OF_THE_GODS_I__4, Items.RING_OF_THE_GODS_I__5, Items.RING_OF_THE_GODS_I__6,
@@ -1753,22 +1766,22 @@ registerPotion({
 registerPotion({
   name: "Antifire potion",
   chains: [doseChain("ANTIFIRE_POTION_4_", "ANTIFIRE_POTION_3_", "ANTIFIRE_POTION_2_", "ANTIFIRE_POTION_1_")],
-  effect: (player) => applyAntifire(player, 360, DragonfireProtectionTier.ANTIFIRE, "antifire potion"),
+  effect: antifire("Antifire potion"),
 });
 registerPotion({
   name: "Extended antifire",
   chains: [doseChain("EXTENDED_ANTIFIRE_4_", "EXTENDED_ANTIFIRE_3_", "EXTENDED_ANTIFIRE_2_", "EXTENDED_ANTIFIRE_1_")],
-  effect: (player) => applyAntifire(player, 720, DragonfireProtectionTier.ANTIFIRE, "antifire potion"),
+  effect: antifire("Extended antifire"),
 });
 registerPotion({
   name: "Super antifire",
   chains: [doseChain("SUPER_ANTIFIRE_POTION_4_", "SUPER_ANTIFIRE_POTION_3_", "SUPER_ANTIFIRE_POTION_2_", "SUPER_ANTIFIRE_POTION_1_")],
-  effect: (player) => applyAntifire(player, 180, DragonfireProtectionTier.SUPER_ANTIFIRE, "super antifire potion"),
+  effect: antifire("Super antifire"),
 });
 registerPotion({
   name: "Extended super antifire",
   chains: [doseChain("EXTENDED_SUPER_ANTIFIRE_4_", "EXTENDED_SUPER_ANTIFIRE_3_", "EXTENDED_SUPER_ANTIFIRE_2_", "EXTENDED_SUPER_ANTIFIRE_1_")],
-  effect: (player) => applyAntifire(player, 360, DragonfireProtectionTier.SUPER_ANTIFIRE, "super antifire potion"),
+  effect: antifire("Extended super antifire"),
 });
 
 registerPotion({
@@ -1811,25 +1824,25 @@ registerPotion({
   name: "Antifire mix",
   chains: [doseChain("ANTIFIRE_MIX_2_", "ANTIFIRE_MIX_1_")],
   requiresFoodPermission: true,
-  effect: applyMix((player) => applyAntifire(player, 360, DragonfireProtectionTier.ANTIFIRE, "antifire potion")),
+  effect: applyMix(antifire("Antifire potion")),
 });
 registerPotion({
   name: "Extended antifire mix",
   chains: [doseChain("EXTENDED_ANTIFIRE_MIX_2_", "EXTENDED_ANTIFIRE_MIX_1_")],
   requiresFoodPermission: true,
-  effect: applyMix((player) => applyAntifire(player, 720, DragonfireProtectionTier.ANTIFIRE, "antifire potion")),
+  effect: applyMix(antifire("Extended antifire")),
 });
 registerPotion({
   name: "Super antifire mix",
   chains: [doseChain("SUPER_ANTIFIRE_MIX_2_", "SUPER_ANTIFIRE_MIX_1_")],
   requiresFoodPermission: true,
-  effect: applyMix((player) => applyAntifire(player, 180, DragonfireProtectionTier.SUPER_ANTIFIRE, "super antifire potion")),
+  effect: applyMix(antifire("Super antifire")),
 });
 registerPotion({
   name: "Extended super antifire mix",
   chains: [doseChain("EXTENDED_SUPER_ANTIFIRE_MIX_2_", "EXTENDED_SUPER_ANTIFIRE_MIX_1_")],
   requiresFoodPermission: true,
-  effect: applyMix((player) => applyAntifire(player, 360, DragonfireProtectionTier.SUPER_ANTIFIRE, "super antifire potion")),
+  effect: applyMix(antifire("Extended super antifire")),
 });
 registerPotion({
   name: "Stamina mix",
@@ -2697,6 +2710,19 @@ const CURE_POTIONS = new Map([
   ["Extended anti-venom+", 7],
 ]);
 
+const TICKS_PER_MINUTE = 100;
+
+/** The doses that keep dragonfire off or cure poison, as `{ itemId, antifireTicks, superAntifire }` or `{ itemId, curesPoison }`: sdk.data.db.item's `potion`. */
+function potionEffects() {
+  const effects = [];
+  for (const [itemId, { potion }] of POTION_BY_ITEM_ID) {
+    const fire = antifireOf(potion.name);
+    if (fire) effects.push({ itemId, antifireTicks: fire.seconds * TICKS_PER_MINUTE / 60, superAntifire: fire.super === true });
+    else if (CURE_POTIONS.get(potion.name) > 0) effects.push({ itemId, curesPoison: true });
+  }
+  return effects.sort((a, b) => a.itemId - b.itemId);
+}
+
 /**
  * Prefer the strongest potion, then the least-dosed vessel of that family,
  * keeping the first slot for a dose tie. Different equally strong families
@@ -2804,6 +2830,7 @@ module.exports = {
     registerCopy,
     cureFromHealthOrb,
   },
+  potionEffects,
   getPotionName(itemId) {
     return POTION_BY_ITEM_ID.get(itemId)?.potion?.name ?? null;
   },

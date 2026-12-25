@@ -1,3 +1,4 @@
+const Banks = require("./Banks.Bosses");
 const { DragonfireProtectionTier, emitDragonfireBreath, getDragonfireProtectionTier, sendDragonfireMessages } = require("../combat/DragonfireProtection");
 
 let pluginApi;
@@ -306,6 +307,8 @@ function describeEncounters({ npcIds }) {
 /** The fight's facts as a player can learn them, exported to sdk.data.server.bossFight (scripts/player-sdk-data.cjs). */
 const bossFight = {
   npc: "Elvarg",
+  restingStyle: "melee",
+  bank: Banks.DRAYNOR_VILLAGE,
   lair: LAIR,
   quest: "Dragon Slayer I",
   entrance: { object: "Wall", tile: OUTSIDE_TILE, options: { public: "Climb-over" } },

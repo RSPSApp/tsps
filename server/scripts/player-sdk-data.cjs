@@ -18,7 +18,7 @@ const BOSS_FIGHTS = [
   "bosses/ShellbaneGryphon.plugin",
   "bosses/Amoxliatl.plugin", "bosses/Skotizo.plugin",
   "bosses/Brutus.plugin", "bosses/CountDraynor.plugin", "bosses/Elvarg.plugin",
-  "bosses/ChaosFanatic.plugin", "bosses/CrazyArchaeologist.plugin", "bosses/DerangedArchaeologist.plugin", "bosses/GiantLairs.plugin", "bosses/GiantMole.plugin", "bosses/KingBlackDragon.plugin", "bosses/Kraken.plugin", "bosses/ThermonuclearSmokeDevil.plugin", "bosses/Sarachnis.plugin",
+  "bosses/ChaosElemental.plugin", "bosses/ChaosFanatic.plugin", "bosses/CrazyArchaeologist.plugin", "bosses/DerangedArchaeologist.plugin", "bosses/GiantLairs.plugin", "bosses/GiantMole.plugin", "bosses/KingBlackDragon.plugin", "bosses/Kraken.plugin", "bosses/ThermonuclearSmokeDevil.plugin", "bosses/Sarachnis.plugin",
   "bosses/Scurrius.plugin",
   "bosses/wildernessbosses/Scorpia.WildernessBosses",
 ];
@@ -92,9 +92,10 @@ async function build() {
     ...at,
     ...(at.object && { object: typeof at.object === "string" ? at.object : core.CacheDefinitions.getObject(at.object).name }),
     ...(at.tile && { tile: tile(at.tile) }),
+    ...(at.inside && { inside: tile(at.inside) }),
   };
   const bossFights = Object.fromEntries(BOSS_FIGHTS.flatMap((file) => req(file).bossFight).map(({ npc, entrance, ...fight }) => [npcName(npc), JSON.parse(JSON.stringify({
-    minions: [], projectiles: {}, fallingGraphics: {}, ...fight,
+    minions: [], projectiles: {}, fallingGraphics: {}, restingStyle: null, ...fight,
     ...(fight.minions && { minions: [...new Set(fight.minions.map(npcName))] }),
     ...(fight.healers && { healers: fight.healers.map(npcName) }),
     ...(entrance && { entrance: way(entrance) }),
@@ -102,11 +103,14 @@ async function build() {
     calledBy: way(fight.calledBy),
     haunts: fight.haunts?.map(tile),
     centre: fight.centre && tile(fight.centre),
+    bank: tile(fight.bank),
     ...(fight.arena && { arena: { ...fight.arena, way: way(fight.arena.way) } }),
   }))]).sort(([a], [b]) => (a < b ? -1 : 1)));
 
   const server = {
     bossFights,
+    // What a dose does that a player plans by, by item id (Potions' own tables): sdk.data.db.item's `potion`.
+    potionEffects: Object.fromEntries(req("items/Potions.plugin").potionEffects().map(({ itemId, ...effect }) => [itemId, effect])),
     presetsLoadButton: req("modes/pvp/Presets.PvpMode").loadButtonUid(),
     wildernessHotspots: req("areas/wilderness/Hotspots.Wilderness").wildernessHotspots(),
     agilityCourses,

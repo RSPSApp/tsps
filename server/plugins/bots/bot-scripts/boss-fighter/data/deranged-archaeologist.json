@@ -2,36 +2,7 @@
   "id": "deranged-archaeologist",
   "name": "the Deranged archaeologist",
   "npc": "Deranged archaeologist",
-  "restingStyle": "melee",
   "safeHitpoints": 60,
-  "lair": {
-    "minX": 3676,
-    "maxX": 3690,
-    "minY": 3701,
-    "maxY": 3713,
-    "z": 0
-  },
-  "centre": {
-    "x": 3683,
-    "y": 3706
-  },
-  "entrance": {
-    "tile": {
-      "x": 3682,
-      "y": 3715,
-      "z": 0
-    },
-    "inside": {
-      "x": 3682,
-      "y": 3711,
-      "z": 0
-    }
-  },
-  "bank": {
-    "x": 3766,
-    "y": 3899,
-    "z": 0
-  },
   "alwaysLoot": [
     "Unidentified small fossil",
     "Unidentified medium fossil",

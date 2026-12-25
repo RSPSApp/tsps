@@ -2,13 +2,7 @@
   "id": "kraken",
   "name": "the Kraken",
   "npc": "Kraken",
-  "restingStyle": null,
   "safeHitpoints": 45,
-  "bank": {
-    "x": 2329,
-    "y": 3689,
-    "z": 0
-  },
   "alwaysLoot": [
     "Kraken tentacle",
     "Trident of the seas (full)",

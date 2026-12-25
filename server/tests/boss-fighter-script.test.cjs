@@ -10,7 +10,7 @@ const Cues = require("../plugins/bots/bot-scripts/boss-fighter/Cues.BotScripts")
 const Supplies = require("../plugins/bots/bot-scripts/boss-fighter/Supplies.BotScripts");
 const { attackDue, newVisit, reasonToLeave } = require("../plugins/bots/bot-scripts/boss-fighter/Fight.BotScripts");
 const { skillOf } = require("../plugins/bots/bot-scripts/boss-fighter/Skill.BotScripts");
-const { bossTable } = require("../plugins/bots/bot-scripts/BossFighter.script");
+const { BOSSES, bossTable } = require("../plugins/bots/bot-scripts/BossFighter.script");
 const { DataServer } = require("../plugins/player-sdk/data/DataServer.PlayerSdk");
 const scurrius = bossTable({ server: DataServer, db: { monsters: () => [{ size: 3, attackTypes: [] }] } }, "scurrius");
 const Lair = require("../plugins/bosses/scurrius/Common.Scurrius");
@@ -32,6 +32,21 @@ test("the boss table names the game's own ids, tiles and minions", () => {
     assert.equal(scurrius.floor[edge], Lair.FLOOR[edge]);
   }
   assert.deepEqual([scurrius.entrance.tile.x, scurrius.entrance.tile.y], Lair.OUTSIDE_TILE.slice(0, 2));
+});
+
+test("a boss's own file holds only the player's choices: what the boss does is sdk.data's", () => {
+  const choices = new Set(["id", "name", "npc", "safeHitpoints", "alwaysLoot", "leaves"]);
+  for (const boss of Object.values(BOSSES)) {
+    assert.deepEqual(Object.keys(boss).filter((key) => !choices.has(key)), [], boss.id);
+    const fight = DataServer.bossFight(boss.npc);
+    for (const fact of ["lair", "entrance", "bank", "restingStyle"]) assert.notEqual(fight[fact], undefined, `${boss.id}: ${fact}`);
+    for (const name of boss.leaves ?? []) assert.ok(fight.minions.includes(name), `${boss.id} has a minion ${name}`);
+  }
+});
+
+test("Skotizo: sdk.data lists all his minions, and the script goes for his altars alone", () => {
+  assert.deepEqual(DataServer.bossFight("Skotizo").minions, ["Awakened Altar", "Reanimated demon spawn", "Dark Ankou"]);
+  assert.deepEqual(bossTable({ server: DataServer, db: { monsters: () => [{ size: 3, attackTypes: [] }] } }, "skotizo").minions, ["Awakened Altar"]);
 });
 
 test("cues: protects from the next attack to land, through its landing tick, then from melee again", () => {
@@ -194,6 +209,42 @@ test("restocking: a part-used potion comes back as a full one", () => {
   assert.equal(Supplies.bankName(sdk, "Prayer potion(2)"), "Prayer potion(4)");
   assert.equal(Supplies.bankName(sdk, "Shark"), "Shark");
   assert.equal(Supplies.bankName(sdk, "Lobster"), null);
+});
+
+/** Which of these a fresh player drank from when `act` was called once, whether it clicked and what it remembers. */
+async function drinks(t, inventory, act, prepare = () => {}) {
+  const s = await world(t, { at: [3254, 3420], skills: { hitpoints: 99 }, inventory });
+  await prepare(s);
+  const names = () => s.sdk.client.read.getInventory().map((item) => item.name);
+  const before = names();
+  const memory = {};
+  const clicked = act(s, memory);
+  await s.ticks(2);
+  const after = names();
+  return { clicked, memory, drunk: before.filter((name, slot) => after[slot] !== name) };
+}
+
+test("dragonfire: it drinks the one that stops it outright, else the longest, for as long as that dose lasts", async (t) => {
+  const act = ({ sdk }, memory) => Supplies.antifire(sdk, memory, 100);
+  const all = await drinks(t, ["Antifire potion(4)", "Extended antifire(4)", "Super antifire potion(4)"], act);
+  assert.deepEqual([all.drunk, all.memory.antifireUntil], [["Super antifire potion(4)"], 100 + 300 - 10]);
+  const plain = await drinks(t, ["Antifire potion(4)", "Extended antifire(4)"], act);
+  assert.deepEqual([plain.drunk, plain.memory.antifireUntil], [["Extended antifire(4)"], 100 + 1200 - 10]);
+  assert.deepEqual(await drinks(t, ["Prayer potion(4)"], act), { clicked: false, memory: {}, drunk: [] });
+});
+
+test("poison: once its health orb shows it, it drinks what cures it, a Sanfew serum last", async (t) => {
+  const act = ({ sdk }) => Supplies.curePoison(sdk);
+  const poisoned = async (s) => {
+    s.core.CombatFactory.poisonEntity(s.player, 6);
+    const orb = s.sdk.data.cache.varp("poison");
+    for (let tick = 0; tick < 60 && !(s.sdk.client.read.getVarp(orb) > 0); tick++) await s.ticks(1);
+  };
+  const drunk = async (inventory, prepare) => (await drinks(t, inventory, act, prepare)).drunk;
+  assert.deepEqual(await drunk(["Prayer potion(4)", "Sanfew serum(4)", "Superantipoison(4)"], poisoned), ["Superantipoison(4)"]);
+  assert.deepEqual(await drunk(["Prayer potion(4)", "Sanfew serum(4)"], poisoned), ["Sanfew serum(4)"]);
+  assert.deepEqual(await drunk(["Prayer potion(4)"], poisoned), []);
+  assert.deepEqual(await drunk(["Superantipoison(4)"]), [], "well");
 });
 
 // ---- Real fights -----------------------------------------------------------------------------------------------------------

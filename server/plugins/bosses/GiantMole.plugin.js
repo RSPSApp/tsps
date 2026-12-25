@@ -64,6 +64,7 @@
  * (the Wiki gives no chance for it).
  */
 
+const Banks = require("./Banks.Bosses");
 const Darkness = require("../world/Darkness.plugin");
 const { died } = require("../world/Landing");
 
@@ -146,6 +147,8 @@ const BURROW_LOCATIONS = [
 /** The fight's facts as a player can learn them, exported to sdk.data.server.bossFight (scripts/player-sdk-data.cjs). */
 const bossFight = {
   npc: GIANT_MOLE_ID,
+  restingStyle: "melee",
+  bank: Banks.FALADOR_WEST,
   lair: MOLE_LAIR,
   haunts: [[INSTANCE_BOSS_SPAWN.x, INSTANCE_BOSS_SPAWN.y], ...BURROW_LOCATIONS],
   // One of the hills in Falador Park (map loc 12202), which is dug from on top of it.

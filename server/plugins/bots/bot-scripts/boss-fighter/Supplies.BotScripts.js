@@ -15,9 +15,8 @@ const BOOSTS = Object.freeze({
 const RESTORES = Object.freeze(["Prayer potion", "Super restore", "Sanfew serum"]);
 /** Drinks a boost again once the level is this close to the unboosted one. */
 const BOOST_LEFT = 3;
-const CURES = Object.freeze(["Extended anti-venom+", "Anti-venom+", "Anti-venom", "Antipoison", "Superantipoison", "Antidote+", "Antidote++", "Sanfew serum"]);
-/** Dragonfire potions and how many ticks a dose lasts (Wiki), the strongest first. */
-const ANTIFIRES = Object.freeze([["Extended super antifire", 600], ["Super antifire", 300], ["Super antifire potion", 300], ["Extended antifire", 1200], ["Antifire potion", 600]]);
+/** The cure it drinks last: it restores prayer too. */
+const SPARED_CURE = "Sanfew serum";
 const ANTIFIRE_MARGIN = 10;
 const RESTORE_AT_RATIO = 0.3;
 /** Eats at the bank below this share of its hitpoints: food of the bank's, so the trip starts with all of its own. */
@@ -53,6 +52,16 @@ function drink(sdk, potions) {
   return false;
 }
 
+/** Clicks the first in `order` of the doses it carries whose effect (`sdk.data.db.item`'s `potion`) is `wanted`; that effect, or null. */
+function drinkFor(sdk, wanted, order) {
+  if (sdk.client.queries.onCooldown(self(sdk), "potion")) return null;
+  const doses = bag(sdk).flatMap((entry, slot) => {
+    const effect = entry && sdk.data.db.item(entry.id)?.potion;
+    return effect && wanted(effect) ? [{ slot, id: entry.id, effect }] : [];
+  }).sort(order);
+  return doses.length && use(sdk, doses[0].slot) ? doses[0].effect : null;
+}
+
 function restorePrayer(sdk) {
   const { prayerPoints, maxPrayerPoints } = sdk.client.read.getPlayer();
   return prayerPoints <= Math.floor(maxPrayerPoints * RESTORE_AT_RATIO) && drink(sdk, RESTORES);
@@ -72,16 +81,20 @@ function boost(sdk, style) {
  */
 function antifire(sdk, memory, tick) {
   if (tick < (memory.antifireUntil ?? -Infinity)) return false;
-  for (const [potion, ticks] of ANTIFIRES) {
-    if (!drink(sdk, [potion])) continue;
-    memory.antifireUntil = tick + ticks - ANTIFIRE_MARGIN;
-    return true;
-  }
-  return false;
+  // One that stops dragonfire outright first, then the one that lasts longest.
+  const drunk = drinkFor(sdk, ({ antifireTicks }) => antifireTicks > 0,
+    ({ effect: a }, { effect: b }) => b.superAntifire - a.superAntifire || b.antifireTicks - a.antifireTicks);
+  if (!drunk) return false;
+  memory.antifireUntil = tick + drunk.antifireTicks - ANTIFIRE_MARGIN;
+  return true;
 }
 
 /** Drinks a cure while the `poison` varp, which colours the health orb, says it is poisoned; true when it clicked. */
-const curePoison = (sdk) => sdk.client.read.getVarp(sdk.data.cache.varp("poison")) > 0 && drink(sdk, CURES);
+function curePoison(sdk) {
+  if (sdk.client.read.getVarp(sdk.data.cache.varp("poison")) <= 0) return false;
+  const spared = ({ id }) => Number(sdk.data.server.potionName(id) === SPARED_CURE);
+  return drinkFor(sdk, ({ curesPoison }) => curesPoison, (a, b) => spared(a) - spared(b)) !== null;
+}
 
 /** Puts back on what was knocked out of its hands or off its body; true when it clicked. */
 function wearAgain(sdk, names) {

@@ -11,6 +11,7 @@
  * The room refuses attacks off-task (Area.ThermonuclearSmokeDevil.js); rented private
  * instances are a follow-up, not implemented here.
  */
+const Banks = require("./Banks.Bosses");
 const Common = require("./thermonuclear/Common.ThermonuclearSmokeDevil");
 const Fight = require("./thermonuclear/Fight.ThermonuclearSmokeDevil");
 const Typeless = require("./thermonuclear/Typeless.ThermonuclearSmokeDevil");
@@ -20,6 +21,7 @@ const Entrance = require("./thermonuclear/Entrance.ThermonuclearSmokeDevil");
 /** The fight's facts as a player can learn them, exported to sdk.data.server.bossFight (scripts/player-sdk-data.cjs). */
 const bossFight = {
   npc: "Thermonuclear smoke devil",
+  bank: Banks.CASTLE_WARS,
   lair: { ...Common.LAIR, z: 0 },
   // Its spawn, out of sight of the crevice.
   centre: Common.DATA.spawnTile,

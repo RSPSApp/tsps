@@ -2,12 +2,6 @@
   "id": "shellbane-gryphon",
   "name": "the Shellbane gryphon",
   "npc": "Shellbane gryphon",
-  "restingStyle": "melee",
   "safeHitpoints": 45,
-  "bank": {
-    "x": 3182,
-    "y": 2418,
-    "z": 0
-  },
   "alwaysLoot": []
 }

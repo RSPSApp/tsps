@@ -1,6 +1,6 @@
 {
   "item": "Quests/The Fremennik Trials",
-  "note": "2026-12-24, branch fix/the-fremennik-trials-rsprox-parity: Steps that land some ticks after the click went on for a player who had died, teleported or been moved: climbing pulled them back into Peer's house, and searching, pouring, cutting and carving still paid. Ours: each looks at the player again as it lands, the cut and the carving at the level and the tool too, and the pipe takes one lit object for one click.",
+  "note": "2026-12-24, branch fix/the-fremennik-trials-rsprox-parity: Steps that land some ticks after the click went on for a player who had died, teleported or been moved: climbing pulled them back into Peer's house, and searching, pouring, cutting and carving still paid. Ours (no public recording): each looks at the player again as it lands, the cut and the carving at the level and the tool too, and the pipe takes one lit object for one click.",
   "implementedIn": [
     "server/plugins/quests/fremenniktrials/Bard.FremennikTrials.js",
     "server/plugins/quests/fremenniktrials/Reveller.FremennikTrials.js",

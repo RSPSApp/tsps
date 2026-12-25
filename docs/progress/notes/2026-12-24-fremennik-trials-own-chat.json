@@ -1,6 +1,6 @@
 {
   "item": "Quests/The Fremennik Trials",
-  "note": "2026-12-24, branch fix/the-fremennik-trials-rsprox-parity: Another talk, message box, menu or item box that opened in the Bard's performance, Manni's contest, Koschei's changes or the pass was taken for the scene's own: continuing it could win the vote, and leaving the performance left the lyre's animation (1321) looping. Ours (no public recording): each scene now follows its own chat only. Any other one ends it, untouched, with nothing advanced and the animation, camera, hold and varbit 12393 undone; Koschei stands by and goes on once it is closed. The bouncer, Peer, Swensen and Brundt's naming do not open over a chat that is already up, and level-ups wait for a scene's end.",
+  "note": "2026-12-24, branch fix/the-fremennik-trials-rsprox-parity: Another talk, message box, menu or item box that opened in the Bard's performance, Manni's contest, Koschei's changes or the pass was taken for the scene's own: continuing it could win the vote, and leaving the performance left the lyre's animation (1321) looping. Ours (no public recording): each scene now follows its own chat only. Any other one ends it, untouched, with nothing advanced and the animation, camera, hold and varbit 12393 undone; Koschei changes behind it, says no line and fights on, so no chat keeps him waiting. The bouncer, Peer, Swensen and Brundt's naming do not open over a chat that is already up, and level-ups wait for a scene's end. The same now holds for every talk and message box of the quest: one continued with another's box laid over it (a chat head's too) ends there, before a vote, an item or a door, and only the talk's own chatbox is closed, so a bank stays open. Koschei's change and the pass used to take down the last blow's level-up; now he changes behind it, and the pass counts at once and the kneeling waits until every pop-up is continued (no public recording). Talk-to is this quest's only where it has the talk for the player's quests, so the Fish monger robbed a moment ago still calls the guards.",
   "implementedIn": [
     "server/plugins/quests/fremenniktrials/Chat.FremennikTrials.js",
     "server/plugins/quests/fremenniktrials/State.FremennikTrials.js",
@@ -11,7 +11,13 @@
     "server/plugins/quests/fremenniktrials/Seer.FremennikTrials.js",
     "server/plugins/quests/fremenniktrials/Navigator.FremennikTrials.js",
     "server/plugins/quests/fremenniktrials/Name.FremennikTrials.js",
+    "server/plugins/quests/fremenniktrials/Altar.FremennikTrials.js",
+    "server/plugins/quests/fremenniktrials/Townsfolk.FremennikTrials.js",
+    "server/plugins/quests/quests/FremennikTrials.Quest.js",
     "server/tests/fremennik-trials-scene-chats.test.cjs",
-    "server/tests/fremennik-trials-completion.test.cjs"
+    "server/tests/fremennik-trials-completion.test.cjs",
+    "server/tests/fremennik-trials-stale-council.test.cjs",
+    "server/tests/fremennik-trials-stale-chain.test.cjs",
+    "server/tests/fremennik-trials-stale-places.test.cjs"
   ]
 }

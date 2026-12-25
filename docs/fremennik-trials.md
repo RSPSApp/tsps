@@ -24,7 +24,7 @@ share ("Great!", "Hello there!", ...) are in `PlayerHeads.FremennikTrials.js`, b
   message: each trial's own line says it, where live says it.
 - Every council member on Sigmund's trading chain opens with "Ask about the Merchant's trial | Ask about becoming a
   Fremennik" while it runs. The second option replays that member's own trial offer (the dump lost its jump).
-- Ours: a talk, menu, message box or lock left behind (the player died, is teleporting, was moved, or closed it) does
+- Ours: a talk, menu, message box or lock left behind (the player died, is teleporting, was or is being moved, or closed it) does
   nothing when its line is continued or its option picked: nothing starts, passes, is handed out, traded, sold or banked
   (`Talk.FremennikTrials.js`). Every timed step looks again at the player, the tile and the items on the tick it lands.
 - Ours (no public recording): a held scene has its own chat (`Chat.FremennikTrials.js`). Another talk, message box, menu or
@@ -32,7 +32,8 @@ share ("Great!", "Hello there!", ...) are in `PlayerHeads.FremennikTrials.js`, b
   (the bouncer, Peer, Swensen, Brundt's naming) does not open over a chat that is already up. Level-ups wait for a scene's end.
 - Ours (no public recording): every talk and message box of the quest, by Talk-to or by itself, has a chatbox owner of its own
   (`Talk.FremennikTrials.js`). Continued with another's box laid over it, it ends with nothing advanced, and the other's
-  box, a bank or any other window stays. An overhead line has no chatbox, so what follows it still comes.
+  box, a bank or any other window stays. An overhead line has no chatbox, so what follows it still comes. Talk-to is the
+  quest's only where the talk for the player's quests is one of its own: the Fish monger robbed a moment ago calls the guards.
 - Ours: a talk that takes something over several boxes looks for it again at the box that takes it, and ends there without
   the thanks when it is gone (the Merchant's links, Sigmund, Sigli, Lalli's sale, Askeladden on Waterbirth).
 
@@ -502,11 +503,14 @@ Live (rsprox 1002236 rev 242 t8254-9696; 1001646 rev 241 t2279-2722):
   with a random overhead from the data's random list, smokepuff 86 + area sound 1930 (range 10)
   on his tile, varbit 14192 = 7 and the NPC hint arrow. He attacks first (t8415).
 - Ours: no click of the client does anything in a form's change or in the pass; only the arena, and the balcony while the
-  pass lasts, are safe from death. Another chat that opens in a change lets the player go, and he stands by until it is
-  closed; one that opens in the pass ends it, with the vote kept.
-- Ours (no public recording): level-up pop-ups from the last blow are left alone. Koschei changes, and the player kneels,
-  once the last of them (every skill's and the combat level's) is continued. The pass counts at once, and nothing can
-  hit either of them while it waits.
+  pass lasts, are safe from death.
+- Ours (no public recording): another chat that opens in a change, or is open as it starts, stays up, and so do the last
+  blow's level-up pop-ups. The player is free, he changes behind it, says no line and fights on: no chat keeps him waiting.
+  A forced move also frees the player, and he goes on once it lands. Another chat that opens in the pass ends it.
+- Ours (no public recording): a pass cut short (another chat, a move, a logout) keeps the vote and lets the player go with
+  at least 1 HP; Hitpoints and prayer come back only at its end on the balcony.
+- Ours (no public recording): the pass counts at once, but the player kneels once the last level-up pop-up of the last blow
+  (every skill's and the combat level's) is continued. Nothing can hit either of them while it waits.
 - **Forms**: one NPC. At 0 HP (onNpcBeforeDeath, preventDeath) the player is locked (varbit
   12393, movement, combat); +1 seq 1057, transformation 3898/3899/3900, healed to 50/70/255;
   +2 the new form's chat line from data h5yzdR / mY4kck / Liuu-2. Form 4 with prayer > 0: the
@@ -540,7 +544,7 @@ Wiki only / Ours:
   "Oh dear, you are dead!", moved to 2666,3694,0, trial still started.
 - Ours: the arena ladder 4188 (no capture): the fight resets, seq 828, 2666,3694,0 a tick later.
 - Ours: leaving the arena any other way (teleport) or logging out removes Koschei; the trial stays
-  retryable and he comes back in form 1. A logout during the pass keeps the vote and restores HP.
+  retryable and he comes back in form 1. A logout during the pass keeps the vote.
 - Ours: the hut ladder before accepting the trial does nothing (no capture, no data line).
 - A raw sardine used on Thorvald while his trial runs: "I was only joking about the raw sardines
   outerlander." (data 57ztwd).

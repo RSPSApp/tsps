@@ -1,6 +1,6 @@
 {
   "item": "Quests/The Fremennik Trials",
-  "note": "2026-12-24, branch fix/the-fremennik-trials-rsprox-parity: A player moved or killed on the tick between a climb or a portal and its landing was pulled to the landing, and Swensen still spoke. They now stay where they are. The maze counts as finished with the exit ladder's landing, so nobody finishes it without leaving it.",
+  "note": "2026-12-24, branch fix/the-fremennik-trials-rsprox-parity: A player moved or killed on the tick between a climb or a portal and its landing was pulled to the landing, and Swensen still spoke. Ours (no public recording): they now stay where they are, and the maze counts as finished with the exit ladder's landing, so nobody finishes it without leaving it.",
   "implementedIn": [
     "server/plugins/quests/fremenniktrials/Navigator.FremennikTrials.js",
     "server/tests/fremennik-trials-navigator.test.cjs"

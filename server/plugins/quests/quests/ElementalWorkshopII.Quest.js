@@ -845,14 +845,12 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
     const to = (from + 1) % 4;
     const start = STOP_INDEX[from];
     const end = STOP_INDEX[to] === 0 ? CART_PATH.length : STOP_INDEX[to];
-    fl.cartStepsLeft = end - start;
     setMachine(player, VARBIT.JIG_POS, to);
     sound(player, SOUND.cartLoop);
     const step = (n) => {
       const [x, y] = CART_PATH[(start + n) % CART_PATH.length];
       // Live moves it with a plain teleport (jump flag clear), which clients walk the cart over.
       if (fl.cart?.isRegistered?.()) fl.cart.teleportInView(tile(player, [x, y, 2]));
-      fl.cartStepsLeft = end - (start + n);
       if (start + n < end) return true;
       fl.cartMoving = false;
       return false;
@@ -990,22 +988,15 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
     const reply = (variant) => work(player, busyAfter, [[1, () => messageBox(player, line(variant))]]);
     if (pipes(player).length < 3) return reply("into-the-workshop-puling-the-press-lever-while-it-is-broken");
     if (!pipesSolved(player)) return reply("into-the-workshop-pulling-the-press-lever-with-the-junction-pipes-not-correctly-connected");
-    // The hammer falls two ticks after the pull: the jig has to be under it by then. Live pulled while the
-    // cart was two steps out and flattened the bar as it arrived (ticks 1091-1093).
-    const arrivesInTime = () => machineValue(player, VARBIT.JIG_POS) === CART_STOP.PRESS && (!fl.cartMoving || (fl.cartStepsLeft ?? 0) <= 2);
-    if (!arrivesInTime()) return reply("into-the-workshop-pulling-the-press-lever-at-the-wrong-time");
+    // jig_pos says so from the cart lever on, with the cart still on its way: live flattened a bar four steps short of the
+    // press (rsprox.com a1475de8: the lever t1123, jig_pos t1124, the blow t1134).
+    if (machineValue(player, VARBIT.JIG_POS) !== CART_STOP.PRESS) return reply("into-the-workshop-pulling-the-press-lever-at-the-wrong-time");
     // Up again three ticks after it came down, whatever has become of the player (tick 826); a later pull's is left alone.
     const blow = ++fl.blows;
     later(player, 4, () => { if (fl.blows === blow) removeLoc(player, HAMMER_TILE, HAMMER_IDS); });
     work(player, busyAfter, [
       [1, () => setLoc(player, HAMMER_TILE, HAMMER_IDS, 18644, 10, 0)],
       [2, () => {
-        if (fl.cartMoving || machineValue(player, VARBIT.JIG_POS) !== CART_STOP.PRESS) {
-          // Ours: the cart left or isn't in yet; nothing is struck.
-          removeLoc(player, HAMMER_TILE, HAMMER_IDS);
-          messageBox(player, line("into-the-workshop-pulling-the-press-lever-at-the-wrong-time"));
-          return;
-        }
         const jig = machineValue(player, VARBIT.JIG_STATE);
         let text;
         if (jig === JIG.HOT) {
@@ -1239,8 +1230,8 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
     setMachine(player, VARBIT.AIR_STATE, 1);
     setMachine(player, VARBIT.FAN_STATE, blowing ? 1 : 2);
     animateCogs([ANIM.cogsReverse, ANIM.cogs, ANIM.cogs]);
-    if (blowing && machineValue(player, VARBIT.JIG_POS) === CART_STOP.TUNNEL && !floor(player)?.cartMoving
-      && machineValue(player, VARBIT.JIG_STATE) === JIG.FLAT) {
+    // As for the press: the bar dries with its cart still short of the tunnel (rsprox.com f0b763e5: jig_pos t1507, dry t1517).
+    if (blowing && machineValue(player, VARBIT.JIG_POS) === CART_STOP.TUNNEL && machineValue(player, VARBIT.JIG_STATE) === JIG.FLAT) {
       setMachine(player, VARBIT.JIG_STATE, JIG.DRY);
     }
     const first = blowing ? line("into-the-workshop-turning-on-the-fan")

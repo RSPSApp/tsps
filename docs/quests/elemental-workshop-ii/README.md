@@ -48,7 +48,7 @@ the other `elemental_quest_2_*` varbits on varps 896/897, saved as they are. Sav
 | Rotate lever 18621 | anim 4892, sound 3170, over the lava <-> over the track (750-754, 772-776) |
 | Claw on the lowered crane | fire_state 1, objectbox "You replace the broken claw.", sound 3179 (505) |
 | Cart lever 18620 | a tick after the pull jig_pos + sound 3167, the cart a tile a tick as an NPC `teleport` (jump flag clear, so clients glide it; its multinpc keeps the load): crane 1954,5147 -> press 1946,5155 (15 steps) -> tank 1953,5162 (13) -> wind tunnel 1961,5155 (14) -> crane (14) (801-1004) |
-| Press lever 18640, hot bar | a tick after the pull the hammer loc 18644 at 1946,5155, then earth_fixed 1, jig_state 3, the box, anim 4908, sound 3180; the hammer gone two ticks later (822-826). Again: "... but the bar has already been flattened." (1101) |
+| Press lever 18640, hot bar | a tick after the pull the hammer loc 18644 at 1946,5155, then earth_fixed 1, jig_state 3, the box, anim 4908, sound 3180; the hammer gone two ticks later (822-826). Again: "... but the bar has already been flattened." (1101). It strikes as soon as jig_pos is 1, the cart still on its way: a1475de8 t1134 with the cart four tiles short (also the recording's 1091-1093, two short) |
 | Junction box (18641) | interface 262, if2 = pipes left; click an inlet (if1), then its other end: the pair index (order a,b,c,1,2,3) in the next pipe varbit, the `_l` connection shown, sound 3179. The run fitted a-3, 1-2, b-c (5, 13, 6), the box closed with the player's "I hope I got that right." (523-536) |
 | Piping (3414) with the pipe | water_state 1, objectbox "You replace the section of broken pipe.", sound 3179 (660) |
 | Pins with cogs | cog varbits 1/2/3, objectbox "You put the small cog onto the shaft." etc., sound 3178 (704-714), from the tile west of the pin: at once there (a1475de8 t1047, f0b763e5 t1073-1074), a tick later with the step onto it for a player beside that tile (a1475de8 t857-858, t1027-1028; f0b763e5 t1107-1108, t1262-1263) |
@@ -56,7 +56,7 @@ the other `elemental_quest_2_*` varbits on varps 896/897, saved as they are. Sav
 | Corkscrew 18649 | seq 4905 + loc anims; out: two ticks later extended (858-861); in: swaps the bar between the cart and the rack at once, retracted three ticks later (864-868, 928-931) |
 | Inlet valve 18646 | open: valve_1 + water_level 1, the water loc, a tick later the fill anim, three later the tank full and a hot bar inside cooled, then "You open the valve." (881-885); close: "You close the valve.", the water gone (907) |
 | Drain valve 18647 | open: the empty anim, three ticks later "You open the valve." (894-897); closed with the inlet open: it fills (1170-1173) |
-| Fan lever 18663 | a tick after the pull air_state 1, fan_state 1, a cool flat bar dried, the cog anims, "The fan starts to blow." then "The machine starts rumbling."; off: "The machine grinds to a standstill." (966-980) |
+| Fan lever 18663 | a tick after the pull air_state 1, fan_state 1, a cool flat bar dried, the cog anims, "The fan starts to blow." then "The machine starts rumbling."; off: "The machine grinds to a standstill." (966-980). It dries the bar once jig_pos is 3, the cart three tiles short in f0b763e5 (t1507, t1517) |
 | Cart Take-from, dry bar | stage 7, objectbox "You take the primed bar." (1008) |
 | Mind door 18698 | stage 8 (first), both leaves open (18699/18701), sound 71 (1356) |
 | Primed bar on the gun 18725 | mind_jig 1, stage 9, objectbox "You place the primed bar under the device.", sound 3177 (1364) |

@@ -229,6 +229,31 @@ test("a player carried off between the click and the cog keeps the cog; of two i
   }
 });
 
+test("the press and the fan work on a cart still on its way (a1475de8 t1123-1134, f0b763e5 t1506-1517)", async (t) => {
+  const spot = (f) => { const at = e.cart(f).getLocation(); return f.p.getPrivateArea().toSource(at); };
+  const press = await e.below(t, { bits: { ...READY, jig_state: 2 } });
+  e.stand(press, 1953, 5150);
+  await e.click(press, ...CART);
+  const sent = e.until(press, "jig_pos=1");
+  await e.walk(press, 1951, 5153);
+  e.tick(press, 7);
+  await e.click(press, ...PRESS);
+  assert.equal(e.until(press, "jig_state=3") - sent, 10);
+  assert.deepEqual([spot(press).getX(), spot(press).getY()], [1946, 5151], "four tiles short of the press");
+  e.tick(press, 6);
+  assert.deepEqual([spot(press).getX(), spot(press).getY()], [1946, 5155], "and on to it");
+
+  const fan = await e.below(t, { bits: { ...READY, jig_pos: 2, jig_state: 4 } });
+  e.stand(fan, 1953, 5150);
+  await e.click(fan, ...CART);
+  const left = e.until(fan, "jig_pos=3");
+  await e.walk(fan, 1958, 5154);
+  e.tick(fan, 8);
+  await e.click(fan, ...FAN);
+  assert.equal(e.until(fan, "jig_state=5") - left, 10);
+  assert.deepEqual([spot(fan).getX(), spot(fan).getY()], [1961, 5158], "three tiles short of the tunnel");
+});
+
 const { HAT, magic, seated } = e;
 
 test("the extractor: each tick of its scene, the player busy from the second to the last (t1349-1360)", async (t) => {

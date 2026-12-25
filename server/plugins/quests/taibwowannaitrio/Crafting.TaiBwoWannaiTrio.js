@@ -20,7 +20,7 @@
  */
 module.exports = function attachCrafting(api, t) {
   const { ITEM, LOC } = t;
-  const { Skill, Location, Item, Animation, GameObject, ObjectManager, ItemOnGroundManager, Sounds, Sound, HitDamage, HitMask } = api.core;
+  const { Skill, Location, Item, Animation, GameObject, ObjectManager, ItemOnGroundManager, World, Sounds, Sound, HitDamage, HitMask } = api.core;
   const { lightingSuccessChance, canLightFireAt } = require("../../skills/firemaking/Logs.Firemaking");
 
   const NEED_FIREMAKING = "You need a firemaking level of 30 to burn Jogre bones. You could find some other way of burning them.";
@@ -87,7 +87,8 @@ module.exports = function attachCrafting(api, t) {
     // Where logs can't be lit ("You can't light a fire here."), neither can the bones (Firemaking's own check).
     if (!canLightFireAt(player, tile, area)) return;
     t.take(player, ITEM.JOGRE_BONES);
-    ItemOnGroundManager.registerLocation(player, new Item(ITEM.JOGRE_BONES, 1), tile, area);
+    // These very bones burn, not another player's lying there.
+    const bones = ItemOnGroundManager.registerLocation(player, new Item(ITEM.JOGRE_BONES, 1), tile, area);
     const attempt = { tile };
     lighting.set(player, attempt);
     const tryLight = () => {
@@ -96,8 +97,7 @@ module.exports = function attachCrafting(api, t) {
     };
     const roll = () => {
       if (lighting.get(player) !== attempt) return;
-      const ground = ItemOnGroundManager.getGroundItem(player.getUsername(), ITEM.JOGRE_BONES, tile, area);
-      if (!player.getLocation().equals(tile) || t.leaving(player) || !ground) {
+      if (!player.getLocation().equals(tile) || t.leaving(player) || bones.isPendingRemoval() || !World.getItems().includes(bones)) {
         lighting.delete(player); // walked off, died, teleporting, or the bones were picked up: they stay as they are
         return;
       }
@@ -107,7 +107,7 @@ module.exports = function attachCrafting(api, t) {
         return;
       }
       lighting.delete(player);
-      ItemOnGroundManager.deregister(ground);
+      ItemOnGroundManager.deregister(bones);
       step(player);
       // The XP with the roll, on the player's own timer; the fire itself on a world one.
       t.addXp(player, Skill.FIREMAKING, BONES_FIREMAKING_XP);

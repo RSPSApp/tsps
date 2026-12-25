@@ -1698,8 +1698,8 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   function handleItemOnNpc(event) {
     if (event.npcId !== PENTYN_NPC_ID) return;
     const { player, itemId } = event;
-    event.handled = true;
     if (quest.getStage(player) < STAGE_INNER_OPEN || hasBit(player, BIT_BLOOD)) return;
+    event.handled = true;
     const category = foodCategory(itemId);
     const accepted = category === "bread" || category === "pie" || category === "pizza"
       || category === "cake" || category === "potato-topping";

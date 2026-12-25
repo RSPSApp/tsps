@@ -102,16 +102,12 @@ function onItemOnGroundItem(event) {
   if (inventoryItemId !== core.ItemIdentifiers.TINDERBOX || groundItemId !== ITEM) return;
   event.handled = true;
   const tile = new core.Location(location.x, location.y, location.z);
-  player.getMovementQueue().walkToGroundItem(tile, () => {
-    const ground = api.getItemOnGroundManager();
-    const item = ground.getOperableGroundItem(player, ITEM, tile, ground.takeOperation(ITEM));
-    if (player.busy() || !item) return;
-    const permission = { player, groundItem: item, allow: true };
-    api.emitCustomEvent("ground-item:can-store", permission);
-    if (!permission.allow) return;
-    player.setPositionToFace(tile);
-    light(player, tile, item);
-  });
+  const ground = api.getItemOnGroundManager();
+  const item = ground.getOperableGroundItem(player, ITEM, tile, ground.takeOperation(ITEM));
+  if (!item) return;
+  const permission = { player, groundItem: item, allow: true };
+  api.emitCustomEvent("ground-item:can-store", permission);
+  if (permission.allow) light(player, tile, item);
 }
 
 /** Kneels at `tile` for `item`, lying there; without one, the inventory's is put down first and lit there, as a log is. */

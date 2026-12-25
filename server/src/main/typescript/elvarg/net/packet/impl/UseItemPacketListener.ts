@@ -1,4 +1,5 @@
 import { ObjectDefinition } from "../../../game/definition/ObjectDefinition";
+import { ItemOnGroundManager } from "../../../game/entity/impl/grounditem/ItemOnGroundManager";
 import { MapObjects } from "../../../game/entity/impl/object/MapObjects";
 import { World } from "../../../game/World";
 import { Location } from "../../../game/model/Location";
@@ -126,20 +127,36 @@ export class UseItemPacketListener {
       return;
     }
 
-    const inventoryItem = Number.isInteger(inventorySlot)
-      ? player.getInventory().getItems()[inventorySlot!]
-      : player.getInventory().getItems().find((it: any) => it && it.getId() === inventoryItemId);
+    const slot = Number.isInteger(inventorySlot)
+      ? inventorySlot!
+      : player.getInventory().getItems().findIndex((it: any) => it?.getId() === inventoryItemId);
+    const inventoryItem = player.getInventory().getItems()[slot];
     if (!inventoryItem || inventoryItem.getId() !== inventoryItemId || !this.canUse(player, inventoryItemId)) {
       return;
     }
 
-    PluginManager.emitItemOnGroundItem({
-      player,
-      inventoryItem,
-      inventoryItemId,
-      groundItemId,
-      location: { x, y, z: player.getLocation().getZ() },
-      handled: false,
+    const position = new Location(x, y, player.getLocation().getZ());
+    const floorItem = ItemOnGroundManager.getVisibleGroundItem(player, groundItemId, position);
+    if (!floorItem) return;
+    player.getSkillManager().stopSkillable();
+
+    player.getMovementQueue().walkToGroundItem(position, () => {
+      // As for an object: a trade or another window that opened on the way ends the use.
+      if (player.busy()) return;
+      // Either item can be gone by now: used up, moved, or taken by somebody else. No other one on the tile takes its place.
+      if (player.getInventory().getItems()[slot]?.getId() !== inventoryItemId
+          || !ItemOnGroundManager.canSee(player, floorItem)) return;
+      player.setPositionToFace(position);
+      const handled = PluginManager.emitItemOnGroundItem({
+        player,
+        inventoryItem,
+        inventoryItemId,
+        groundItemId,
+        location: { x, y, z: position.getZ() },
+        handled: false,
+      });
+      // rsprox.com 2a829bf8edd8456d8be2fd037d3ea0a7 ticks 10492-10493 (revision 242, normal world 368).
+      if (!handled) player.sendMessage("Nothing interesting happens.");
     });
   }
 
@@ -164,7 +181,7 @@ export class UseItemPacketListener {
       // The use stops when the item is no longer in its slot.
       if (player.getInventory().getItems()[slot]?.getId() !== itemId) return;
       player.setPositionToFace(target.getLocation());
-      PluginManager.emitItemOnPlayer({
+      const handled = PluginManager.emitItemOnPlayer({
         player,
         target,
         targetIndex,
@@ -174,6 +191,8 @@ export class UseItemPacketListener {
         slot,
         handled: false,
       });
+      // rsprox.com 04d3b813fcad449aaa8d0dda5b20a015 tick 806 (revision 241, normal world 305).
+      if (!handled) player.sendMessage("Nothing interesting happens.");
     });
   }
 
@@ -217,7 +236,7 @@ export class UseItemPacketListener {
       if (player.getInventory().getItems()[slot] !== item || item.getId() !== itemId ||
           item.getAmount() <= 0 || World.getNpcs().get(targetIndex) !== target || !target.canBeObservedBy(player)) return;
       player.setPositionToFace(target.getLocation());
-      PluginManager.emitItemOnNpc({
+      const handled = PluginManager.emitItemOnNpc({
         player,
         target,
         definition: target.getCurrentDefinition(player),
@@ -229,6 +248,8 @@ export class UseItemPacketListener {
         slot,
         handled: false,
       });
+      // rsprox 1637 tick 4405; Leagues V: 90 tick 3707, 102 tick 3187, 1846 tick 7427, 1885 tick 1639.
+      if (!handled) player.sendMessage("Nothing interesting happens.");
     }, routeEvent.range, routeEvent.ignoreProjectileClip === true, true);
   }
 

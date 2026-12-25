@@ -1,0 +1,367 @@
+// Run after `yarn build`: node --test tests/item-use-nothing-interesting.test.cjs
+// What the game says when an item used on an NPC, a player or an item on the floor does nothing, and that it says nothing more
+// when the use did something. A whole world: every plugin loaded, real Players, the native client packets and World.process ticks.
+process.env.DISABLE_PLAYER_BOTS = "1";
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const { before, after, test } = require("node:test");
+require("./helpers/isolated-plugin-runtime.cjs")("item-use-nothing-interesting");
+require("../dist/Server").Server.installProductionPathResolver();
+const { CachePipeline } = require("../dist/game/cache/CachePipeline");
+const { CacheDefinitions } = require("../dist/game/cache/CacheDefinitions");
+const { PluginManager: PM } = require("../dist/plugins/PluginManager");
+const { Player } = require("../dist/game/entity/impl/player/Player");
+const { PlayerSession } = require("../dist/net/PlayerSession");
+const { ClientConnection } = require("../dist/net/NetworkBuilder");
+const { MultiChatboxPrompt } = require("../dist/game/model/menu/MultiChatboxPrompt");
+const { questNamed } = require("../plugins/quests/QuestRuntime");
+
+const HOME = [3222, 3218, 0];
+const INVENTORY_WIDGET = 149 << 16;
+const NOTHING = "Nothing interesting happens.";
+const FULL_STACK = 2147483647;
+const plain = (text) => String([text].flat().join(" ")).replace(/<br>/g, " ").replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim();
+
+let core, I, N;
+before(async () => {
+  await CachePipeline.initialize(path.resolve(__dirname, ".."));
+  PM.loadFromDirectory(path.resolve(__dirname, "../plugins"));
+  core = PM.getCoreApi();
+  I = core.ItemIdentifiers;
+  N = core.NpcIdentifiers;
+  core.RegionManager.init();
+  PM.emitServerStartup({});
+});
+after(() => PM.emitServerShutdown({}));
+
+function actor(t, { at = HOME, items = [], stages = {}, attributes = {} } = {}) {
+  const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+  const p = new Player(new PlayerSession(channel));
+  p.setUsername(`lines${actor.count = (actor.count ?? 0) + 1}`);
+  p.setAttribute("bot-skip-persistence", true);
+  for (const [key, value] of Object.entries(attributes)) p.setAttribute(key, value);
+  core.RegionManager.loadMapFiles(at[0], at[1]);
+  p.setLocation(new core.Location(...at));
+  assert.ok(core.World.getPlayers().add(p), "in the world");
+  p.needsPlacement = false;
+  p.setRegistered(true);
+  const messages = [];
+  const sender = p.getPacketSender();
+  for (const name of ["sendMessage", "sendTypedMessage"]) {
+    const real = sender[name].bind(sender);
+    // Not the copy that a page of talk leaves in the chat history (MESBOX, DIALOGUE).
+    sender[name] = (...args) => { if (name === "sendMessage" || ![114, 115].includes(args[0])) messages.push(plain(args.at(-1))); return real(...args); };
+  }
+  PM.emitPlayerLogin({ player: p, username: p.getUsername() });
+  for (const [name, stage] of Object.entries(stages)) questNamed(name).setStage(p, stage);
+  const pack = p.getInventory();
+  items.forEach(([id, amount = 1, meta], slot) => pack.setItem(slot, new core.Item(id, amount, meta)));
+  const connection = new ClientConnection(channel);
+  connection.player = p;
+  p.getSession().setPlayer(p);
+  t.after(() => {
+    PM.emitPlayerLogout({ player: p, username: p.getUsername() });
+    core.TaskManager.cancelTasks(p.getIndex());
+    core.World.getPlayers().remove(p);
+    p.setRegistered(false);
+  });
+  const ticks = (count = 1) => {
+    for (let tick = 0; tick < count; tick++) {
+      connection.processTurnPackets();
+      core.World.process();
+      p.needsPlacement = false;
+    }
+  };
+  ticks(2);
+  messages.length = 0;
+  const f = {
+    p, messages, ticks,
+    held: (id) => pack.getAmount(id),
+    pack: () => pack.getItems().filter((item) => item?.getId() > 0).map((item) => [item.getId(), item.getAmount()]),
+    fill: () => { while (!pack.isFull()) pack.adds(I.LOGS, 1); },
+    /** `packets` in one tick, then the world runs `count` ticks. */
+    async send(packets, count = 1) { await connection.dispatch([packets].flat()); ticks(count); },
+    use(slot, target) {
+      const shared = { widgetId: INVENTORY_WIDGET, targetIndex: target.getIndex(), itemId: pack.getItems()[slot].getId(), slot };
+      return { type: target.isPlayer() ? "item_on_player" : "item_on_npc", ...shared };
+    },
+    useOnFloor(slot, floorItem) {
+      const at = floorItem.getPosition(), [x, y] = [at.getX(), at.getY()];
+      return { type: "item_on_ground", itemId: pack.getItems()[slot].getId(), slot, widgetId: INVENTORY_WIDGET, groundItemId: floorItem.getItem().getId(), x, y };
+    },
+    at: () => [p.getLocation().getX(), p.getLocation().getY()],
+    menu: () => MultiChatboxPrompt.getPending(p)?.options?.map(plain) ?? p.getDialogueManager().getCurrent()?.getOptions?.()?.map(plain),
+    page: () => { const page = p.getDialogueManager().getCurrent(); return page && plain(page.getText?.() ?? page.text); },
+    /** Reads the open talk to its end, or to the first menu that `choices` has no answer for; gives every page and menu. */
+    async read(...choices) {
+      const shown = [];
+      for (let page = 0; page < 60; page++) {
+        const menu = f.menu();
+        if (!menu && !f.page()) break;
+        shown.push(menu ? menu.join(" | ") : f.page());
+        let answer = -1;
+        if (menu) {
+          const choice = choices.shift();
+          if (!choice) break;
+          answer = menu.findIndex((option) => option.includes(choice)) + 1;
+          assert.ok(answer > 0, `${choice} in ${menu}`);
+        }
+        const group = sender.getChatboxGroupId();
+        const widgetId = menu ? MultiChatboxPrompt.OPTIONS_WIDGET_ID : ((group < 0 ? 231 : group) << 16) | (group === 231 || group === 217 ? 5 : 0);
+        await f.send({ type: "dialogue_continue", widgetId, childIndex: answer });
+      }
+      return shown;
+    },
+  };
+  return f;
+}
+
+function npcAt(t, id, at) {
+  core.RegionManager.loadMapFiles(at[0], at[1]);
+  const npc = core.NPC.create(id, new core.Location(...at));
+  npc.setScriptedMovement(true);
+  assert.equal(core.World.getNpcs().add(npc), true);
+  t.after(() => core.World.getNpcs().remove(npc));
+  return npc;
+}
+
+/** An item of the player's on the floor. */
+function floorAt(t, { p }, id, at) {
+  const item = core.ItemOnGroundManager.registerLocation(p, new core.Item(id, 1), new core.Location(...at));
+  t.after(() => { if (core.World.getItems().includes(item)) core.ItemOnGroundManager.deregister(item); });
+  return item;
+}
+
+test("an item that does nothing on an NPC or a player says so once, and nothing is used up", async (t) => {
+  const f = actor(t, { items: [[I.LOGS], [I.COINS, FULL_STACK]] });
+  const other = actor(t, { at: [3224, 3218, 0] });
+  const hans = npcAt(t, N.HANS, [3222, 3220, 0]);
+  const pack = f.pack();
+  for (const target of [hans, other.p]) {
+    for (const slot of [0, 1]) {
+      f.messages.length = 0;
+      await f.send(f.use(slot, target), 6);
+      assert.deepEqual(f.messages, [NOTHING]);
+    }
+  }
+  assert.deepEqual(f.pack(), pack);
+  assert.deepEqual(other.messages, [], "the other player reads nothing");
+});
+
+test("a use that never arrives says nothing", async (t) => {
+  const ways = {
+    "a step elsewhere": (f) => f.send({ type: "move", worldX: 3222, worldY: 3214, modifierFlags: 0, run: false }, 0),
+    "the item is gone": (f) => f.p.getInventory().deleteAtSlot(0, 1),
+    "the player died": (f) => f.p.setHitpoints(0),
+    "a teleport": (f) => f.p.moveTo(new core.Location(3208, 3220, 2)),
+    "the NPC left": (f, hans) => core.World.getNpcs().remove(hans),
+  };
+  for (const [name, leave] of Object.entries(ways)) {
+    const f = actor(t, { items: [[I.LOGS]] });
+    const hans = npcAt(t, N.HANS, [3222, 3225, 0]);
+    await f.send(f.use(0, hans), 1);
+    assert.ok(f.p.getMovementQueue().size() > 0, `${name}: still on the way`);
+    await leave(f, hans);
+    f.ticks(8);
+    assert.equal(f.messages.includes(NOTHING), false, name);
+  }
+});
+
+test("an item used on one on the floor: the player walks there, turns to it and reads once that nothing happens", async (t) => {
+  const f = actor(t, { items: [[I.LOGS]] });
+  const pot = floorAt(t, f, I.POT, [3222, 3214, 0]);
+  const click = f.useOnFloor(0, pot);
+  await f.send(click, 1);
+  assert.notDeepEqual(f.at(), [3222, 3214]);
+  assert.deepEqual(f.messages, [], "nothing before the player is there");
+  f.ticks(6);
+  assert.deepEqual([f.at(), f.messages.splice(0)], [[3222, 3214], [NOTHING]]);
+  const facing = f.p.getPositionToFace();
+  assert.deepEqual([facing.getX(), facing.getY()], [3222, 3214]);
+  assert.deepEqual([f.pack(), core.ItemOnGroundManager.exists(pot)], [[[I.LOGS, 1]], true]);
+  // Bull bones have no Take, and can still be used on.
+  const bones = floorAt(t, f, I.BULL_BONES, [3222, 3214, 0]);
+  await f.send(f.useOnFloor(0, bones), 1);
+  assert.deepEqual(f.messages, [NOTHING], "already on its tile");
+});
+
+test("a use on a floor item that never arrives says nothing", async (t) => {
+  const ways = {
+    "a step elsewhere": (f) => f.send({ type: "move", worldX: 3222, worldY: 3222, modifierFlags: 0, run: false }, 0),
+    "the item is gone": (f) => f.p.getInventory().deleteAtSlot(0, 1),
+    "the floor item is gone": (f, pot) => core.ItemOnGroundManager.deregister(pot),
+    "it is gone and another lies there": (f, pot) => { floorAt(t, f, I.POT, [3222, 3211, 0]); core.ItemOnGroundManager.deregister(pot); },
+    "the player died": (f) => f.p.setHitpoints(0),
+    "a teleport": (f) => f.p.moveTo(new core.Location(3208, 3220, 2)),
+  };
+  for (const [name, leave] of Object.entries(ways)) {
+    const f = actor(t, { items: [[I.LOGS]] });
+    const pot = floorAt(t, f, I.POT, [3222, 3211, 0]);
+    await f.send(f.useOnFloor(0, pot), 1);
+    assert.ok(f.p.getMovementQueue().size() > 0, `${name}: still on the way`);
+    await leave(f, pot);
+    f.ticks(10);
+    assert.equal(f.messages.includes(NOTHING), false, name);
+  }
+  const f = actor(t, { items: [[I.LOGS]] });
+  const pot = floorAt(t, f, I.POT, HOME);
+  await f.send({ ...f.useOnFloor(0, pot), groundItemId: I.JUG }, 2);
+  assert.deepEqual(f.messages, [], "no such item there");
+});
+
+test("a use that does something on a floor item has no second line", async (t) => {
+  const camper = actor(t, { items: [[I.TINDERBOX]] });
+  camper.p.getSkillManager().setMaxLevels(core.Skill.FIREMAKING, 1, false).setCurrentLevels(core.Skill.FIREMAKING, 1, false);
+  await camper.send(camper.useOnFloor(0, floorAt(t, camper, I.YEW_LOGS, [3222, 3215, 0])), 5);
+  assert.deepEqual([camper.at(), camper.messages.splice(0)], [[3222, 3215], ["You need a Firemaking level of 60 to burn Yew logs."]]);
+  await camper.send(camper.useOnFloor(0, floorAt(t, camper, I.LOGS, [3222, 3216, 0])), 2);
+  assert.deepEqual(camper.messages, ["You attempt to light the logs."]);
+
+  // Clock Tower: water on the red-hot cog is the quest's; once the cog is cool it does nothing.
+  const cog = (f) => floorAt(t, f, I.BLACK_COG, [3222, 3215, 0]);
+  for (const [stages, attributes, line] of [
+    [{}, {}, "You must speak to Brother Kojo to begin this quest."],
+    [{ "Clock Tower": 1 }, { "quest.clock_tower.bits": 1 }, NOTHING],
+  ]) {
+    const early = actor(t, { items: [[I.BUCKET_OF_WATER]], stages, attributes });
+    await early.send(early.useOnFloor(0, cog(early)), 5);
+    assert.deepEqual([early.messages, early.pack()], [[line], [[I.BUCKET_OF_WATER, 1]]]);
+  }
+  const helper = actor(t, { items: [[I.BUCKET_OF_WATER]], stages: { "Clock Tower": 1 } });
+  await helper.send(helper.useOnFloor(0, cog(helper)), 1);
+  assert.equal(helper.page(), undefined, "not from where the player stood");
+  helper.ticks(4);
+  assert.equal(helper.page(), "You pour water over the cog. It quickly cools down enough to take.");
+  assert.deepEqual([helper.at(), helper.messages.includes(NOTHING)], [[3222, 3215], false]);
+
+  // Zogre Flesh Eaters: Sithik's tea stands on his drawers, so the potion goes in from the tile beside them.
+  const guest = actor(t, { at: [2590, 3104, 1], items: [[I.STRANGE_POTION]], stages: { "Zogre Flesh Eaters": 4 } });
+  await guest.send(guest.useOnFloor(0, floorAt(t, guest, I.CUP_OF_TEA_8, [2593, 3103, 1])), 5);
+  assert.deepEqual([guest.at(), guest.page(), guest.messages, guest.held(I.STRANGE_POTION)],
+    [[2592, 3103], "You pour some of the potion into the cup. Zavistic said it may take some time to have an effect.", [], 0]);
+});
+
+test("an NPC that wants an item only at one point of a quest says at every other that nothing happens", async (t) => {
+  const npcNamed = (name) => Object.values(N).find((id) => Number.isInteger(id) && core.NpcDefinition.forId(id)?.getName?.() === name);
+  const NEXT_TO_HOME = [3223, 3218, 0], COTHON = [[1745, 3135, 0], [1746, 3135, 0]], BROAV_TILE = [[2518, 3247, 0], [2518, 3248, 0]];
+  const BROAV = 13518, DIRTY_SHIRT = 29521, WORKMAN = 3628, AFFLICTED = 1293, GUARD_DOG = 14236, UPASS_BOULDER = 4543;
+  const straw = Object.values(I).find((id) => CacheDefinitions.getItem(id)?.name === "Farmer's strawhat");
+  // [what, NPC, item, { quest stages, attributes, places, `first`: use one like it before }]
+  for (const [name, npcId, item, { stages, attributes, places = [HOME, NEXT_TO_HOME], first = false, meta } = {}] of [
+    ["Pentyn before his cage is open", N.PENTYN, I.LOGS],
+    ["Pentyn once he has eaten", N.PENTYN, I.BREAD, { stages: { "Enakhra's Lament": 14 }, first: true }],
+    ["My Arm before the farming", N.MY_ARM, I.LOGS, { stages: { "My Arm's Big Adventure": 40 } }],
+    ["Burntmeat, the fake man too late", N.BURNTMEAT, I.FAKE_MAN, { stages: { "Eadgar's Ruse": 110 } }],
+    ["the crew, the sails given back", npcNamed("Trader Crewmember"), I.SAILS, { stages: { "Ethically Acquired Antiquities": 38 }, places: COTHON }],
+    ["the guard dog, a second bone", GUARD_DOG, I.BONES, { stages: { "The Final Dawn": 15 }, first: true }],
+    ["Frodi at full approval", N.FISHERMAN_FRODI, I.RAW_LOBSTER, { stages: { "Throne of Miscellania": 90 }, attributes: { "throne-of-miscellania:approval": 127 } }],
+    ["a workman before the expert's letter", WORKMAN, I.INVITATION_LETTER],
+    ["an afflicted villager before the diary", AFFLICTED, I.SERUM_207_4_],
+    ["the broav, the trail found", BROAV, DIRTY_SHIRT, { attributes: { "while-guthix-sleeps:broav-trail": 1 }, places: BROAV_TILE }],
+    ["the boulder of the Underground Pass, not there yet", UPASS_BOULDER, I.PIECE_OF_RAILING],
+    ["Farmer Gricoller, a hat of a preset", npcNamed("Farmer Gricoller"), straw, { meta: { [core.Item.PRESET_META]: true } }],
+  ]) {
+    assert.ok(npcId > 0 && item > 0, name);
+    const f = actor(t, { at: places[0], items: first ? [[item, 1, meta], [item, 1, meta]] : [[item, 1, meta]], stages, attributes });
+    const npc = npcAt(t, npcId, places[1]);
+    npc.setOwner(f.p);
+    if (first) {
+      await f.send(f.use(1, npc), 3);
+      assert.equal(f.messages.includes(NOTHING), false, `${name}: the first one`);
+      assert.equal(f.held(item), 1, `${name}: the first one is taken`);
+      await f.read();
+      f.messages.length = 0;
+    }
+    const pack = f.pack();
+    await f.send(f.use(f.p.getInventory().getSlotForItemId(item), npc), 3);
+    assert.deepEqual([f.messages, f.page(), f.pack()], [[NOTHING], undefined, pack], name);
+  }
+});
+
+test("Tindel Marchant asks for his fee when a rusty weapon is used on him without 100 coins", async (t) => {
+  const TINDEL = 1358;
+  for (const [weapon, coins, expected] of [
+    [I.RUSTY_SWORD, 0, "Sorry my friend, but you don't seem to have enough money to cover my fee!"],
+    [I.RUSTY_SCIMITAR, 99, "Sorry my friend, but you don't seem to have enough money to cover my fee!"],
+    [I.RUSTY_SWORD, 100, null],
+  ]) {
+    const f = actor(t, { items: coins ? [[weapon], [I.COINS, coins]] : [[weapon]] });
+    const pack = f.pack();
+    await f.send(f.use(0, npcAt(t, TINDEL, [3223, 3218, 0])), 3);
+    if (expected) assert.deepEqual([f.messages, f.page(), f.pack()], [[], expected, pack]);
+    else assert.deepEqual([f.held(weapon), f.messages.includes(NOTHING)], [0, false]);
+  }
+});
+
+test("Scorpion Catcher: the cage used on a scorpion has its own line and no second one", async (t) => {
+  for (const [stage, cage, line, after] of [
+    [1, "SCORPION_CAGE", "You do not know where this scorpion belongs.", "SCORPION_CAGE"],
+    [2, "SCORPION_CAGE_2", "You've already caught this scorpion.", "SCORPION_CAGE_2"],
+    [2, "SCORPION_CAGE", "You catch a scorpion!", "SCORPION_CAGE_2"],
+  ]) {
+    const f = actor(t, { items: [[I[cage]]], stages: { "Scorpion Catcher": stage } });
+    await f.send(f.use(0, npcAt(t, N.KHARID_SCORPION, [3223, 3218, 0])), 3);
+    assert.deepEqual(f.messages, [line]);
+    assert.deepEqual(f.pack(), [[I[after], 1]]);
+  }
+});
+
+test("Big Chompy Bird Hunting: filled bellows on a toad say their own line, or start without one", async (t) => {
+  const TOAD = [2596, 2962, 0], BY_TOAD = [2597, 2962, 0];
+  const hunter = (...more) => actor(t, { at: BY_TOAD, items: [[I.OGRE_BELLOWS_3_], ...more], stages: { "Big Chompy Bird Hunting": 20 } });
+  const full = hunter();
+  full.fill();
+  await full.send(full.use(0, npcAt(t, N.SWAMP_TOAD, TOAD)), 2);
+  assert.deepEqual(full.messages, ["You need an empty inventory slot for the bloated toad."]);
+
+  const fighting = hunter();
+  t.mock.method(core.CombatFactory, "inCombat", (who) => who === fighting.p);
+  await fighting.send(fighting.use(0, npcAt(t, N.SWAMP_TOAD, TOAD)), 2);
+  assert.deepEqual(fighting.messages, ["You can't inflate a toad while in combat."]);
+
+  const catching = hunter();
+  const toad = npcAt(t, N.SWAMP_TOAD, TOAD);
+  await catching.send(catching.use(0, toad), 1);
+  // A second click while the first toad fills up.
+  await catching.send(catching.use(0, toad), 12);
+  assert.equal(catching.messages.includes(NOTHING), false, catching.messages.join(" / "));
+  assert.equal(catching.held(I.BLOATED_TOAD), 1);
+});
+
+test("a fishing explosive on the kraken's whirlpool says nothing, on a surfaced kraken once that nothing happens", async (t) => {
+  const f = actor(t, { items: [[I.FISHING_EXPLOSIVE], [I.FISHING_EXPLOSIVE_2]] });
+  const pool = npcAt(t, N.WHIRLPOOL_2, [3222, 3222, 0]);
+  await f.send(f.use(0, pool), 1);
+  assert.deepEqual([f.held(I.FISHING_EXPLOSIVE), f.messages], [0, []], "thrown");
+  await f.send(f.use(1, pool), 1);
+  assert.deepEqual([f.held(I.FISHING_EXPLOSIVE_2), f.messages], [1, []], "one throw at a time");
+
+  const second = actor(t, { items: [[I.FISHING_EXPLOSIVE]] });
+  await second.send(second.use(0, npcAt(t, N.KRAKEN, [3222, 3222, 0])), 2);
+  assert.deepEqual([second.held(I.FISHING_EXPLOSIVE), second.messages], [1, [NOTHING]]);
+});
+
+test("The Heart of Darkness: a bandage on Itzla in the second trial heals him without a line", async (t) => {
+  const BANDAGES = 29884, STAIRS = { id: 54369, x: 1635, y: 3221 };
+  const f = actor(t, { at: [1638, 3221, 0], stages: { "The Heart of Darkness": 36 } });
+  await f.send({ type: "object_option", ...STAIRS, clickType: 1 }, 12);
+  f.p.getInventory().setItem(0, new core.Item(BANDAGES));
+  const itzla = [...core.World.getNpcs()].find((npc) => npc?.isRegistered() && npc.getPrivateArea() === f.p.getPrivateArea()
+    && npc.getDefinition().getName() === "Prince Itzla Arkan");
+  itzla.setHitpoints(20);
+  f.messages.length = 0;
+  await f.send(f.use(0, itzla), 6);
+  assert.deepEqual([f.messages, f.held(BANDAGES)], [[], 0]);
+  assert.ok(itzla.getHitpoints() > 20, "healed");
+});
+
+test("a bond used on a player: a refusal is the only line", async (t) => {
+  const f = actor(t, { items: [[I.OLD_SCHOOL_BOND], [I.OLD_SCHOOL_BOND_UNTRADEABLE_]] });
+  const other = actor(t, { at: [3223, 3218, 0] });
+  other.fill();
+  await f.send(f.use(1, other.p), 2);
+  assert.deepEqual(f.messages.splice(0), ["You cannot donate an untradeable bond."]);
+  await f.send(f.use(0, other.p), 2);
+  assert.deepEqual(f.messages.splice(0), [`${other.p.getDisplayName()} does not have enough inventory space.`]);
+  assert.deepEqual(f.pack(), [[I.OLD_SCHOOL_BOND, 1], [I.OLD_SCHOOL_BOND_UNTRADEABLE_, 1]]);
+});

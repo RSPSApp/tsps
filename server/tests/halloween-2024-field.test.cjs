@@ -609,5 +609,5 @@ test("an onion is not for the dog", async t => {
   };
   assert.deepEqual(await use(id("onion")), ["I don't think people would be very happy if I did that."]);
   assert.equal(f.player.getInventory().getAmount(id("onion")), 1);
-  assert.deepEqual(await use(LOGS), []);
+  assert.deepEqual(await use(LOGS), ["Nothing interesting happens."]);
 });

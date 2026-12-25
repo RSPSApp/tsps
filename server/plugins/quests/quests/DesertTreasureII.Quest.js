@@ -3937,9 +3937,11 @@ module.exports = function registerDesertTreasureII(api) {
     const foods = [I.ARDER_MUSCA_POISON, I.ARDER_POWDER, I.MUSCA_POWDER];
     if (!inChapter(p, "sucellus") || !npc?.__dt2Sucellus || npc.getOwner?.() !== p
       || (event.itemId != null && (!foods.includes(event.itemId) || !has(p, event.itemId)))) return false;
-    event.handled = true;
     const arena = p.getAttribute(SUCELLUS_AREA)?.arena;
-    if (npc.__dt2SucellusAwake || !arena) return true;
+    const asleep = arena && !npc.__dt2SucellusAwake;
+    if (!asleep && event.itemId != null) return false;
+    event.handled = true;
+    if (!asleep) return true;
     const item = event.itemId ?? (has(p, foods[0]) ? foods[0]
       : p.getInventory().getItems().find((held) => held?.getAmount() > 0 && foods.includes(held.getId()))?.getId());
     if (item == null) return p.sendMessage("You don't have anything to feed him."), true;

@@ -202,6 +202,12 @@ happens." (Cooking's "You can't cook that." on a fire or range).
 `onItemOnNpc(handler, { fallback: true })` does the same for an item used on an NPC: a repairer's
 "Sorry friend, but I can't do anything with that." for an item no quest or repair took.
 
+An item used on an NPC, a player or an item on the floor that no handler took gets "Nothing interesting happens." from
+core. An `onItemOnNpc`, `onItemOnPlayer` or `onItemOnGroundItem` handler that did or said anything sets
+`event.handled = true`, or that line follows; one that has no use for the item at this point returns before it sets
+that, or the player reads nothing at all. Core walks the player to the floor item before `onItemOnGroundItem` runs, so
+its handlers don't walk themselves.
+
 `onObjectInteraction(name, actions, { fallback: true })` sorts after every object handler
 registered without it, whatever the load order: a family's plain answer that any plugin's own
 handler for the same name still beats (ScenerySearch's bookcases and sacks). Return false to

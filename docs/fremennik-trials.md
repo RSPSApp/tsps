@@ -304,6 +304,10 @@ rev 241, 1002250):
   past "Thanks!", with no game message (1002236 t6761-6779, 1001646 t2860-2866).
 - Flag `NAVIGATOR` (bit 7 of `quest.fremennik_trials.flags`) is set on the exit ladder and
   cleared on "Thanks!": a player who relogs before then, or an old save that finished the maze on
+- A tick after each landing on a portal the player walks one tile into the room by themselves: south after 4150 and
+  4153, east after 4151, west after 4152 and 4155, north after 4154, and inwards from a dead end's four portals. 4156
+  lands in mid-room, with no step (rsprox.com 6cbc3414 t2163-2197, b1a6e22d t5787-5819, d6aa7129 t6720-6762, 8178bcaa
+  t2792-2805).
   the old code, hears TyXhH2 on the next Talk-to Swensen and passes then.
 
 After passing, Swensen's talk opens with the player's "Hello!" (1002313 t6885).

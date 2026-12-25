@@ -34,15 +34,15 @@ const EXIT_LANDING = [2649, 3661, 0];
 const ROPE_LANDING = [2647, 3658, 0];
 const HOUSE_DOOR = { id: 4247, x: 2645, y: 3663 };
 const SEQ_LADDER = 828;
-/** Correct portals: placement, a tile in front, the captured landing (S-W-E-N-S-E-N). */
+/** Correct portals: placement, a tile in front, the captured landing (S-W-E-N-S-E-N) and the step off it. */
 const CORRECT = [
-  { id: 4150, at: [2631, 10002], from: [2631, 10003], to: [2642, 10018] },
-  { id: 4151, at: [2639, 10015], from: [2640, 10015], to: [2650, 10004] },
-  { id: 4152, at: [2656, 10004], from: [2655, 10004], to: [2668, 10015] },
-  { id: 4153, at: [2665, 10018], from: [2665, 10017], to: [2630, 10029] },
-  { id: 4154, at: [2630, 10023], from: [2630, 10024], to: [2653, 10034] },
-  { id: 4155, at: [2656, 10037], from: [2655, 10037], to: [2669, 10026] },
-  { id: 4156, at: [2666, 10029], from: [2666, 10028], to: [2665, 10038] },
+  { id: 4150, at: [2631, 10002], from: [2631, 10003], to: [2642, 10018], step: [0, -1] },
+  { id: 4151, at: [2639, 10015], from: [2640, 10015], to: [2650, 10004], step: [1, 0] },
+  { id: 4152, at: [2656, 10004], from: [2655, 10004], to: [2668, 10015], step: [-1, 0] },
+  { id: 4153, at: [2665, 10018], from: [2665, 10017], to: [2630, 10029], step: [0, -1] },
+  { id: 4154, at: [2630, 10023], from: [2630, 10024], to: [2653, 10034], step: [0, 1] },
+  { id: 4155, at: [2656, 10037], from: [2655, 10037], to: [2669, 10026], step: [-1, 0] },
+  { id: 4156, at: [2666, 10029], from: [2666, 10028], to: [2665, 10038], step: [0, 0] },
 ];
 const WRONG = 4157;
 /** Dead-end rooms: B1 D1 A2 C2 B3 C3 A4 B4, x/y ranges. */
@@ -251,7 +251,7 @@ test("the entrance ladder before accepting and after finishing plays the data's 
   assert.deepEqual(done.messages, []);
 });
 
-test("each correct portal lands on its captured tile, a tick after the player reaches it", async (t) => {
+test("each correct portal lands on its captured tile, a tick after the player reaches it, and the player steps off it the tick after", async (t) => {
   const f = actor(t, { navigator: 1, at: MAZE_START });
   for (const portal of CORRECT) {
     place(f, portal.from);
@@ -259,6 +259,12 @@ test("each correct portal lands on its captured tile, a tick after the player re
     const clicked = await use(f, { id: portal.id, x: portal.at[0], y: portal.at[1] });
     assert.deepEqual(here(f), [...portal.to, 0], `portal ${portal.id}`);
     assert.ok(f.tick - clicked >= 1, "not instant");
+    // rsprox.com 6cbc3414 t2163-2197, b1a6e22d t5787-5819, d6aa7129 t6720-6762: one tile into the room, by themselves.
+    const inside = [portal.to[0] + portal.step[0], portal.to[1] + portal.step[1], 0];
+    tick(f);
+    assert.deepEqual(here(f), inside, `portal ${portal.id}'s step`);
+    ticks(f, 3);
+    assert.deepEqual(here(f), inside, `one step only from ${portal.id}`);
   }
   assert.deepEqual(f.anims, [], "no seq");
   assert.deepEqual(f.messages.filter((m) => !m.includes("music track")), [], "no message");
@@ -279,6 +285,29 @@ test("wrong portals send the player to random dead-end rooms, not one fixed room
   }
   assert.ok(seen.size >= 4, `40 wrong portals reached ${seen.size} different dead-end rooms`);
   assert.deepEqual(f.anims, []);
+});
+
+test("every dead end's four portals are stepped off into its room on the next tick, walking or running (rsprox.com 8178bcaa t2792-2805)", async (t) => {
+  const f = actor(t, { navigator: 1, at: MAZE_START }), { random } = Math, sides = new Set();
+  t.after(() => { Math.random = random; });
+  for (const running of [false, true]) for (let pick = 0; pick < 32; pick++) {
+    place(f, [2629, 10005, 0]);
+    f.player.setRunning(running);
+    tick(f);
+    Math.random = () => (pick + 0.5) / 32;
+    await use(f, { id: WRONG, x: 2628, y: 10005 });
+    Math.random = random;
+    const [x, y] = here(f), room = DEAD_ENDS.find(([x1, x2, y1, y2]) => x >= x1 && x <= x2 && y >= y1 && y <= y2);
+    assert.ok(room, `${x},${y}`);
+    tick(f);
+    const [nx, ny] = here(f), dx = nx - x, dy = ny - y;
+    assert.equal(Math.abs(dx) + Math.abs(dy), 1, `one tile from ${x},${y}, to ${nx},${ny}`);
+    assert.ok(Math.abs(nx - (room[0] + room[1]) / 2) + Math.abs(ny - (room[2] + room[3]) / 2) < Math.abs(x - (room[0] + room[1]) / 2) + Math.abs(y - (room[2] + room[3]) / 2), `inwards from ${x},${y}`);
+    ticks(f, 3);
+    assert.deepEqual(here(f), [nx, ny, 0], "and no further");
+    sides.add(`${dx},${dy}`);
+  }
+  assert.deepEqual([...sides].sort(), ["-1,0", "0,-1", "0,1", "1,0"]);
 });
 
 test("the escape rope: seq 828, up to 2647,3658 the next tick, then Swensen's lines (1001646 t2809-2811)", async (t) => {

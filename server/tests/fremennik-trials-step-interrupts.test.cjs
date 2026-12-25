@@ -38,7 +38,7 @@ const STEPS = {
   "Peer's front door": () => [{ ...IN_HOUSE, at: [2631, 3667, 0] }, click([4165, 2631, 3667]), 5, stands([2631, 3666, 0])],
   "the maze's entrance": () => [{ ...MAZE, at: [2644, 3658, 0] }, click([4158, 2644, 3657]), 4, stands([2631, 10004, 0])],
   "the maze's first ladder": () => [{ ...MAZE, at: [2631, 10004, 0] }, click([4159, 2631, 10005]), 5, (f) => h.shown(f) !== null],
-  "the maze's portal": () => [{ ...MAZE, at: [2631, 10003, 0] }, click([4150, 2631, 10002]), 4, stands([2642, 10018, 0])],
+  "the maze's portal": () => [{ ...MAZE, at: [2631, 10003, 0] }, click([4150, 2631, 10002]), 5, stands([2642, 10017, 0])],
   "the maze's rope": () => [{ ...MAZE, at: [2654, 10026, 0] }, click([4161, 2655, 10027]), 5, (f) => h.shown(f) !== null],
   "the maze's exit": () => [{ ...MAZE, at: [2665, 10038, 0] }, click([4160, 2665, 10037]), 5, (f) => h.shown(f) !== null],
   "the swaying tree": () => [{ ...BARD, at: [2737, 3638, 0], items: [I.BRONZE_AXE], still: true }, click([4142, 2738, 3638]), 6, holds("BRANCH")],

@@ -11,7 +11,8 @@
  * - The entrance ladder (4158): seq 828 on arrival, the next tick down to 2631,10004 (1002236 t6717-6718).
  * - Portals: no seq, sound or message; the teleport one tick after the player reaches it (1002236
  *   t6720-6723). Correct portals land on the captured tiles; wrong ones on a random dead-end
- *   room's portal tile, which can be the room the player is in (1001646 t2792-2804).
+ *   room's portal tile, which can be the room the player is in (1001646 t2792-2804). A tick after either, the player
+ *   walks one tile into the room.
  * - The escape rope: seq 828, the next tick up to 2647,3658, then Swensen's "Decided you could not
  *   solve my labyrinth..." lines start on their own (1001646 t2807-2811, data branch N8Oic4).
  * - The exit ladder (4160): seq 828, the next tick up to 2649,3661, then "Outerlander! You have
@@ -58,20 +59,24 @@ module.exports = function attachFremennikTrialsNavigator(api, ctx) {
   const EXIT_LANDING = new Location(2649, 3661, 0); // rsprox 1002236 t6762
   const MAZE_BOX = [2625, 2671, 9999, 10044, 0];
 
-  /** Correct portal -> where it lands (rsprox 1002236, 1002250, 1001646: identical). */
+  /**
+   * Correct portal -> where it lands, and the step into the room the player then walks (identical in every recording:
+   * rsprox.com 6cbc3414 t2163-2197, b1a6e22d t5787-5819, d6aa7129 t6720-6762). The last lands in mid-room, with no step.
+   */
   const CORRECT_PORTALS = new Map([
-    [O.PORTAL, [2642, 10018]],
-    [O.PORTAL_29, [2650, 10004]],
-    [O.PORTAL_2, [2668, 10015]],
-    [O.PORTAL_3, [2630, 10029]],
-    [O.PORTAL_4, [2653, 10034]],
-    [O.PORTAL_5, [2669, 10026]],
-    [O.PORTAL_6, [2665, 10038]],
+    [O.PORTAL, [2642, 10018, 0, -1]],
+    [O.PORTAL_29, [2650, 10004, 1, 0]],
+    [O.PORTAL_2, [2668, 10015, -1, 0]],
+    [O.PORTAL_3, [2630, 10029, 0, -1]],
+    [O.PORTAL_4, [2653, 10034, 0, 1]],
+    [O.PORTAL_5, [2669, 10026, -1, 0]],
+    [O.PORTAL_6, [2665, 10038, 0, 0]],
   ]);
 
   /**
    * The dark dead-end rooms' portal tiles (S, W, E, N; cache placements). A wrong portal lands on
-   * one at random, which can be in the room the player is already in (rsprox 1001646 t2800).
+   * one at random, which can be in the room the player is already in (rsprox 1001646 t2800), and the player steps off
+   * it into the room as after the others (rsprox.com 8178bcaa t2792-2805).
    */
   const DEAD_END_TILES = [
     [2642, 10002], [2639, 10005], [2645, 10005], [2642, 10008], // B1
@@ -83,6 +88,9 @@ module.exports = function attachFremennikTrialsNavigator(api, ctx) {
     [2630, 10034], [2627, 10037], [2633, 10037], [2630, 10040], // A4
     [2642, 10036], [2639, 10039], [2645, 10039], [2642, 10042], // B4
   ];
+
+  /** The step off each of a dead end's four portals, in the order of its tiles above. */
+  const DEAD_END_STEPS = [[0, 1], [1, 0], [-1, 0], [0, -1]];
 
   const MAZE_OBJECTS = new Set([MAZE_ENTRANCE, START_LADDER, EXIT_LADDER, ESCAPE_ROPE, WRONG_PORTAL, ...CORRECT_PORTALS.keys()]);
 
@@ -186,13 +194,26 @@ module.exports = function attachFremennikTrialsNavigator(api, ctx) {
       () => ctx.setFlag(player, FLAG.NAVIGATOR, true));
   }
 
+  /** One of the dead ends' portals at random, with its step. */
+  function deadEnd() {
+    const index = Math.floor(Math.random() * DEAD_END_TILES.length);
+    return [...DEAD_END_TILES[index], ...DEAD_END_STEPS[index % DEAD_END_STEPS.length]];
+  }
+
   function usePortal(player, objectId) {
-    const tile = CORRECT_PORTALS.get(objectId) ?? DEAD_END_TILES[Math.floor(Math.random() * DEAD_END_TILES.length)];
+    const [x, y, dx, dy] = CORRECT_PORTALS.get(objectId) ?? deadEnd();
     moving.add(player);
     const inPortal = ctx.staying(player);
     ctx.later(player, TELEPORT_DELAY, () => {
       moving.delete(player);
-      if (inPortal()) player.moveTo(new Location(tile[0], tile[1], 0));
+      if (!inPortal()) return;
+      player.moveTo(new Location(x, y, 0));
+      if (!dx && !dy) return;
+      // Off the portal on the next tick, by itself. Ours: a walk of the player's own by then is followed instead.
+      ctx.laterStaying(player, 1, () => {
+        const queue = player.getMovementQueue();
+        if (queue.size() === 0) queue.addSteps(new Location(x + dx, y + dy, 0));
+      });
     });
   }
 

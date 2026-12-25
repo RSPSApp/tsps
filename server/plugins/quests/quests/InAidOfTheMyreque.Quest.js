@@ -278,6 +278,7 @@ module.exports = function registerInAidOfTheMyrequeQuest(api) {
   require("../inaid/Tithe.InAidOfTheMyreque")(context);
   require("../inaid/Escort.InAidOfTheMyreque")(context);
   require("../inaid/Rod.InAidOfTheMyreque")(context);
+  require("../inaid/Sounds.InAidOfTheMyreque")(context);
   context.words = require("../inaid/Words.InAidOfTheMyreque")(context); // after the units: their menus as they left them
   // After the units, so that what they set on an event waits for the check as well.
   Talk.holdAll();

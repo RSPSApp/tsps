@@ -241,6 +241,70 @@ test("fighters: the levels of the cache and the hits of the recordings (cache re
   assert.deepEqual([...definition.getStats().slice(0, 3), definition.getAttackSpeed(), definition.getMaxHit()], [60, 60, 60, 5, 8]);
 });
 
+/** A tick in which the player's own NPCs run their combat too, before the update, as World does. */
+function fightTick(f) {
+  const before = f.player.resetUpdating, npcs = [...h.core.World.getNpcs()].filter((npc) => npc?.isRegistered?.() && npc.getOwner?.() === f.player);
+  f.player.resetUpdating = function () {
+    for (const npc of npcs) if (npc.isRegistered()) npc.process();
+    const result = before.call(this);
+    for (const npc of npcs) npc.resetUpdating();
+    return result;
+  };
+  try { h.tick(f); } finally { f.player.resetUpdating = before; }
+}
+/** The area sounds of the fighters, by whose tile they come from. */
+function hear(f) {
+  const sender = f.player.getPacketSender(), original = sender.sendAreaSound.bind(sender), heard = [];
+  sender.sendAreaSound = (id, x, y, ...rest) => {
+    const npc = [...h.core.World.getNpcs()].find((other) => other?.isRegistered?.() && other.getOwner?.() === f.player && other.getLocation().getX() === x && other.getLocation().getY() === y);
+    heard.push(`${id} at ${npc?.getId() ?? "nobody"}`);
+    return original(id, x, y, ...rest);
+  };
+  return heard;
+}
+
+test("sounds: Ivan and the juvinates against each other in the swamp (f46dc501 t7285-7332, 2bfb1300 t8296-8413)", async (t) => {
+  const f = await mapFor(t);
+  f.player.setHitpoints(60);
+  await h.continueLine(f);
+  await send(f, widget(53, 23));
+  await send(f, widget(53, 38));
+  await until(f, () => own(f, 4442).length === 2, "the ambush");
+  const heard = hear(f), from = f.calls.length;
+  const wanted = ["2549 at 4441", "2571 at 4441", "879 at 4442"];
+  const struck = () => f.calls.slice(from).some(({ name, args }) => name === "sendSound" && args[0] === 884);
+  for (let i = 0; i < 150 && own(f, 4441).length && !(struck() && wanted.every((sound) => heard.includes(sound))); i++) {
+    f.player.setHitpoints(60);
+    fightTick(f);
+  }
+  for (const sound of wanted) assert.ok(heard.includes(sound), `${sound}: ${[...new Set(heard)]}`);
+  assert.ok(struck(), "a juvinate Ivan hits");
+});
+
+test("sounds: Veliaf and the store's vampyres (f46dc501 t5608-5609, 2bfb1300 t6886-6935)", async (t) => {
+  const f = actor(t, { stage: 230, at: [3514, 3240, 0], vars: { [VARBIT.BLOOD_TITHE]: 1, [VARBIT.GADDERANKS_CHAT]: 1, [VARBIT.JUVINATE_CHAT]: 1 } });
+  await talk(f, 4479);
+  for (let i = 0; i < 60 && !own(f, 4487).length; i++) { if (h.shown(f)) await h.continueLine(f); else h.tick(f); }
+  while (h.shown(f)) await h.continueLine(f);
+  h.ticks(f, 2);
+  const heard = hear(f), [first] = own(f, 4486);
+  first.setHitpoints(0);
+  first.appendDeath();
+  await until(f, () => own(f, 989).length, "Veliaf");
+  for (let i = 0; i < 80 && !(heard.includes("2565 at 989") && heard.some((sound) => /^(884 at 448[67]|513 at 4484)$/.test(sound))); i++) {
+    if (h.shown(f)) await h.continueLine(f);
+    f.player.setHitpoints(60);
+    fightTick(f);
+  }
+  assert.ok(heard.includes("2565 at 989"), [...new Set(heard)].join(", "));
+  assert.ok(heard.some((sound) => /^(884 at 448[67]|513 at 4484)$/.test(sound)), [...new Set(heard)].join(", "));
+});
+
+test("sounds: the vampyres' own against the player (f46dc501 t5593-5605, t7225-7275, 2bfb1300 t6886-6898)", () => {
+  const sounds = require("../data/definitions/npc-combat-sounds.json").npcs;
+  assert.deepEqual([sounds[4442], sounds[4487]], [{ attack: [[879, 0]], hit: [[884, 0]] }, { attack: [[879, 0]], hit: [[884, 0]] }]);
+});
+
 test("pet: Ivan does not leave while a pet follows, and none is with the player in the swamp (Wiki)", async (t) => {
   const f = actor(t, { stage: 310, at: [3512, 9842, 0], vars: TITHE_OVER, items: [I.CALLISTO_CUB] });
   await send(f, { type: "inventory_action", itemId: I.CALLISTO_CUB, slot: slotOf(f, I.CALLISTO_CUB), widgetId: 149 << 16, option: "Drop" });

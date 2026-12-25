@@ -16,7 +16,7 @@ module.exports = function createHynnRoom(api, course, ids) {
   const V_ENTER = "the-tests-ms-hynn-terprett-entering-the-room";
   const AFTER_PASS = "You certainly have the wits to be a Temple Knight. Pass on through the portal to find your next challenge.";
 
-  // In the transcript's order. `varbit`: rd_templock_2; the capture shows 5, 1 and 3, ours: 2 and 4.
+  // In the transcript's order. `varbit`: rd_templock_2, each of the five recorded.
   const RIDDLES = [
     { id: "I6CCMw", varbit: 5, amount: 0 }, // fingers on everything's left hand
     { id: "JkOLon", varbit: 1, amount: 10 }, // husband and daughter

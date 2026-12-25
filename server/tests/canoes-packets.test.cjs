@@ -17,7 +17,7 @@ const { TeleportType } = require("../dist/game/model/teleportation/TeleportType"
 const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
 const { stations } = require("../plugins/world/data/canoes.json");
 
-const { XPDROPS_ENABLED_ATTRIBUTE, encodeVarbit, encodeWidgetOpenSub } = require("../dist/net/protocol/ClientProtocol");
+const { XPDROPS_ENABLED_ATTRIBUTE, encodeVarbit, encodeWidgetOpenSub, encodeLocAddChange, encodeLocDel } = require("../dist/net/protocol/ClientProtocol");
 
 const champions = stations.find((station) => station.id === 2);
 const lumbridgeStation = stations.find((station) => station.id === 1);
@@ -94,20 +94,25 @@ function canoeist(t, { at, axes, woodcutting = 42, state = 0, station = champion
   return f;
 }
 
-/** One tick in World.process order. */
-function tick(f, count = 1) {
+/** One tick in World.process order, for one or several players. */
+function tickAll(fs, count = 1) {
   for (let n = 0; n < count; n++) {
-    f.tick++;
     core.World.processCycle++;
+    for (const f of fs) f.tick++;
     core.TaskManager.process();
-    f.connection.processTurnPackets();
-    AreaManager.process(f.player);
-    core.TaskManager.processWalkTo(f.player.getIndex());
-    f.player.getMovementQueue().process();
-    f.player.getSession().flushClient(core.World.processCycle);
-    f.player.resetUpdating();
+    for (const f of fs) {
+      f.connection.processTurnPackets();
+      AreaManager.process(f.player);
+      core.TaskManager.processWalkTo(f.player.getIndex());
+      f.player.getMovementQueue().process();
+    }
+    for (const f of fs) {
+      f.player.getSession().flushClient(core.World.processCycle);
+      f.player.resetUpdating();
+    }
   }
 }
+function tick(f, count = 1) { tickAll([f], count); }
 /** Sends the packet and plays the tick that acts on it. */
 async function send(f, packet) { await f.connection.dispatch([packet]); tick(f); }
 const click = (f, action, station = champions) => send(f, { type: "object_option", id: core.CacheDefinitions.getLocId(station.loc), x: station.tree[0], y: station.tree[1], action });
@@ -206,6 +211,29 @@ test("the XP drops close 2 ticks after the destination and open again on the arr
   tick(off, 29);
   assert.equal(held(off), false, "control: arrived");
   assert.equal(xpDropsUp(off), false, "a player who has them off gets none");
+});
+
+test("an arrival's sinking canoe is shown to nearby players and removed for them even if the traveller logs out (rsprox 1723 Lumbridge 3239,3240)", async (t) => {
+  const f = await riding(t, { station: champions, type: 1, button: 7 });
+  const near = canoeist(t, { at: [3231, 3238], axes: [], station: lumbridgeStation });
+  const far = canoeist(t, { at: [3128, 3503], axes: [], station: edgeville });
+  const sinkId = core.CacheDefinitions.getLocId("canoeing_log_sinking");
+  const [x, y, face] = lumbridgeStation.sink;
+  const added = Buffer.from(encodeLocAddChange(sinkId, x, y, 0, 10, face));
+  const removed = Buffer.from(encodeLocDel(x, y, 0, 10, face));
+  const has = (viewer, packet) => viewer.packets.some((sent) => sent.equals(packet));
+  tickAll([f, near, far], 28);
+  assert.equal(has(f, added), false, "control: the 28th tick is before the arrival");
+  tickAll([f, near, far]); // the 29th tick after the choice: arrival
+  assert.equal(has(f, added), true, "the traveller sees the sinking canoe");
+  assert.equal(has(near, added), true, "a nearby player sees another player's canoe sink");
+  assert.equal(has(far, added), false, "a player whose scene has no Lumbridge tile is not sent it");
+  tickAll([f, near, far], 2);
+  assert.equal(has(near, removed), false, "still sinking two ticks after the arrival");
+  f.leave();
+  tickAll([near, far]); // three ticks after the arrival
+  assert.equal(has(near, removed), true, "removed three ticks after the arrival for the nearby player");
+  assert.equal(has(far, removed), false);
 });
 
 test("a ride cut short gives everything back: rowing or already on the landing, by a death, a teleport or a logout", async (t) => {

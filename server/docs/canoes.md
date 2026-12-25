@@ -33,7 +33,9 @@ does not move the player away from their normal respawn or logout position.
   missing-tool messages.
 - Arrival feedback, every arrival in 1710, 1723, 3996, 4005 and 4045: the arrival line is a spam
   chat message; sound 2731 plays with the push-in animation on the Float click and 2732 on
-  arrival with the sinking canoe, which is removed three ticks later. The shaping menu opens with
+  arrival with the sinking canoe, which is removed three ticks later. The sinking canoe is a
+  shared world loc: nearby players see it too (1723 shows another player's log sinking at
+  Lumbridge, 3239,3240), and it is removed for them as well. The shaping menu opens with
   `toplevel_mainmodal_open` 3612928, 0; the travel maps with -1, -1.
 - [RSProx 1710](https://rsprox.net/download/1710), revision 227: Champions' Guild arrival
   3199,3344. [RSProx 1723](https://rsprox.net/download/1723), revision 227: Edgeville arrival
@@ -146,7 +148,7 @@ checked inside the enclave boundary. Server build and 20 focused/adjacent tests 
 
 Ferox and pond arrivals are adjacent cache-bank tiles checked for collision,
 not recorded OSRS landing coordinates. Ferox and pond sinking positions are likewise
-provisional. Live shows a sinking canoe to nearby players too; here only the traveller sees it.
+provisional.
 The rowing scene uses the captured source map, camera, west-facing rowing animation, the
 `fov_clamp`/`draw_distance_max_override` variables, the river sound (2728, 16 loops) and the
 captured scenery: four NPCs stepping north through the map one tile a tick, the three that reach

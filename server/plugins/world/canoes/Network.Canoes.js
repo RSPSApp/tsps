@@ -524,11 +524,12 @@ function arrive(player, job, to, type) {
   player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, `You arrive at ${to.name}.<br>Your canoe sinks into the water after the hard journey.`);
   const sinkId = core.CacheDefinitions.getLocId(`canoeing_${["log", "dugout", "catamaran", "waka"][type.id - 1]}_sinking`);
   const [x, y, face] = to.sink;
-  const sinking = new core.GameObject(sinkId, new core.Location(x, y, 0), 10, face);
-  player.getPacketSender().sendObject(sinking);
+  // A shared world loc for its three ticks: live shows another player's log sinking (rsprox 1723, Lumbridge 3239,3240).
+  const sinking = new core.GameObject(sinkId, new core.Location(x, y, 0), 10, face, null);
+  core.ObjectManager.register(sinking, true);
   player.getPacketSender().sendSound(ARRIVAL_SOUND, 1, 0);
   core.TaskManager.submit(new core.CountdownTask({}, 3, () => {
-    if (player.isRegistered()) player.getPacketSender().sendObjectRemoval(sinking);
+    core.ObjectManager.deregister(sinking, true);
   }));
 }
 

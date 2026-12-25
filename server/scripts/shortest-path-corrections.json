@@ -218,24 +218,6 @@
       "varbits": "4907=1"
     },
     {
-      "table": "ships",
-      "from": [3055, 3245, 0],
-      "to": [1824, 3691, 0],
-      "menu": "Port Piscarilius Veos",
-      "id": 8630,
-      "expectedVarbits": null,
-      "varbits": "4897=1"
-    },
-    {
-      "table": "ships",
-      "from": [3055, 3245, 0],
-      "to": [1504, 3399, 0],
-      "menu": "Land's End Veos",
-      "id": 8630,
-      "expectedVarbits": null,
-      "varbits": "4897=1"
-    },
-    {
       "table": "transports",
       "from": [3280, 3412, 0],
       "to": [1700, 3141, 0],
@@ -243,14 +225,6 @@
       "id": 12888,
       "expectedVarbits": null,
       "varbits": "9652>2"
-    },
-    {
-      "table": "ships",
-      "from": [3055, 3245, 0],
-      "to": [1824, 3691, 0],
-      "menu": "Talk-to Veos",
-      "id": 8630,
-      "added": { "varbits": "4897=0", "ticks": 6, "info": "Port Piscarilius" }
     },
     {
       "table": "transports",
@@ -1498,6 +1472,506 @@
       "menu": "Enter Tunnel",
       "id": 32169,
       "added": { "varbits": "6104>16", "ticks": 2 }
+    },
+    {
+      "table": "ships",
+      "from": [3055, 3245, 0],
+      "to": [1824, 3691, 0],
+      "menu": "Port Piscarilius Veos",
+      "id": 8630,
+      "expectedVarbits": null,
+      "varbits": "4897=1;12296<12"
+    },
+    {
+      "table": "ships",
+      "from": [3055, 3245, 0],
+      "to": [1504, 3399, 0],
+      "menu": "Land's End Veos",
+      "id": 8630,
+      "expectedVarbits": null,
+      "varbits": "4897=1;12296<12"
+    },
+    {
+      "table": "ships",
+      "from": [3055, 3245, 0],
+      "to": [1824, 3691, 0],
+      "menu": "Talk-to Veos",
+      "id": 8630,
+      "added": { "varbits": "4897=0;12296<12", "ticks": 6, "info": "Port Piscarilius" }
+    },
+    {
+      "table": "ships",
+      "from": [1824, 3691, 0],
+      "to": [3055, 3245, 0],
+      "menu": "Port Sarim Veos",
+      "id": 10726,
+      "expectedVarbits": null,
+      "varbits": "12296<12"
+    },
+    {
+      "table": "ships",
+      "from": [1824, 3691, 0],
+      "to": [1504, 3399, 0],
+      "menu": "Land's End Veos",
+      "id": 10726,
+      "expectedVarbits": null,
+      "varbits": "12296<12"
+    },
+    {
+      "table": "ships",
+      "from": [3055, 3245, 0],
+      "to": [1824, 3691, 0],
+      "menu": "Port Piscarilius Cabin Boy Herbert",
+      "id": 10933,
+      "added": { "varbits": "12296>11", "ticks": 6, "info": "Port Piscarilius" }
+    },
+    {
+      "table": "ships",
+      "from": [3055, 3245, 0],
+      "to": [1504, 3399, 0],
+      "menu": "Land's End Cabin Boy Herbert",
+      "id": 10933,
+      "added": { "varbits": "12296>11", "ticks": 6, "info": "Land's End" }
+    },
+    {
+      "table": "ships",
+      "from": [1824, 3691, 0],
+      "to": [3055, 3245, 0],
+      "menu": "Port Sarim Cabin Boy Herbert",
+      "id": 10932,
+      "added": { "varbits": "12296>11", "ticks": 6, "info": "Port Sarim" }
+    },
+    {
+      "table": "ships",
+      "from": [1824, 3691, 0],
+      "to": [1504, 3399, 0],
+      "menu": "Land's End Cabin Boy Herbert",
+      "id": 10932,
+      "added": { "varbits": "12296>11", "ticks": 6, "info": "Land's End" }
+    },
+    {
+      "table": "transports",
+      "from": [3659, 3507, 0],
+      "to": [3659, 3509, 0],
+      "menu": "Pay-toll(2-Ecto) Energy Barrier",
+      "id": 16105,
+      "removed": "the way out is free: Pass lets a player out before and after Ghosts Ahoy, and after it Pay-toll is gone"
+    },
+    {
+      "table": "transports",
+      "from": [3659, 3507, 0],
+      "to": [3659, 3509, 0],
+      "menu": "Pass Energy Barrier",
+      "id": 16105,
+      "added": { "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [3660, 3507, 0],
+      "to": [3660, 3509, 0],
+      "menu": "Pay-toll(2-Ecto) Energy Barrier",
+      "id": 16105,
+      "removed": "the way out is free: Pass lets a player out before and after Ghosts Ahoy, and after it Pay-toll is gone"
+    },
+    {
+      "table": "transports",
+      "from": [3660, 3507, 0],
+      "to": [3660, 3509, 0],
+      "menu": "Pass Energy Barrier",
+      "id": 16105,
+      "added": { "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [3653, 3486, 0],
+      "to": [3651, 3486, 0],
+      "menu": "Pay-toll(2-Ecto) Energy Barrier",
+      "id": 16105,
+      "removed": "the way out is free: Pass lets a player out before and after Ghosts Ahoy, and after it Pay-toll is gone"
+    },
+    {
+      "table": "transports",
+      "from": [3653, 3486, 0],
+      "to": [3651, 3486, 0],
+      "menu": "Pass Energy Barrier",
+      "id": 16105,
+      "added": { "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [3653, 3485, 0],
+      "to": [3651, 3485, 0],
+      "menu": "Pay-toll(2-Ecto) Energy Barrier",
+      "id": 16105,
+      "removed": "the way out is free: Pass lets a player out before and after Ghosts Ahoy, and after it Pay-toll is gone"
+    },
+    {
+      "table": "transports",
+      "from": [3653, 3485, 0],
+      "to": [3651, 3485, 0],
+      "menu": "Pass Energy Barrier",
+      "id": 16105,
+      "added": { "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [3669, 3454, 0],
+      "to": [3669, 3452, 0],
+      "menu": "Pay-toll(2-Ecto) Energy Barrier",
+      "id": 16105,
+      "removed": "the way out is free: Pass lets a player out before and after Ghosts Ahoy, and after it Pay-toll is gone"
+    },
+    {
+      "table": "transports",
+      "from": [3669, 3454, 0],
+      "to": [3669, 3452, 0],
+      "menu": "Pass Energy Barrier",
+      "id": 16105,
+      "added": { "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [3670, 3454, 0],
+      "to": [3670, 3452, 0],
+      "menu": "Pay-toll(2-Ecto) Energy Barrier",
+      "id": 16105,
+      "removed": "the way out is free: Pass lets a player out before and after Ghosts Ahoy, and after it Pay-toll is gone"
+    },
+    {
+      "table": "transports",
+      "from": [3670, 3454, 0],
+      "to": [3670, 3452, 0],
+      "menu": "Pass Energy Barrier",
+      "id": 16105,
+      "added": { "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [3666, 3237, 2],
+      "to": [3664, 3237, 3],
+      "menu": "Climb-up Roof",
+      "id": 32554,
+      "added": { "ticks": 4 }
+    },
+    {
+      "table": "transports",
+      "from": [3661, 3237, 3],
+      "to": [3659, 3237, 2],
+      "menu": "Climb-down Roof",
+      "id": 32555,
+      "added": { "ticks": 4 }
+    },
+    {
+      "table": "transports",
+      "from": [3641, 3235, 2],
+      "to": [3640, 3235, 1],
+      "menu": "Jump-off Roof",
+      "id": 32553,
+      "added": { "ticks": 4 }
+    },
+    {
+      "table": "transports",
+      "from": [3644, 3225, 1],
+      "to": [3644, 3224, 2],
+      "menu": "Climb-up Vent",
+      "id": 32551,
+      "added": { "ticks": 4 }
+    },
+    {
+      "table": "transports",
+      "from": [3644, 3214, 2],
+      "to": [3644, 3213, 1],
+      "menu": "Jump-off Roof",
+      "id": 32553,
+      "added": { "ticks": 4 }
+    },
+    {
+      "table": "transports",
+      "from": [3641, 3207, 1],
+      "to": [3643, 3207, 0],
+      "menu": "Jump-off Roof",
+      "id": 32553,
+      "added": { "ticks": 4 }
+    },
+    {
+      "table": "transports",
+      "from": [2578, 2840, 0],
+      "to": [2578, 2837, 1],
+      "menu": "Cross Gangplank",
+      "id": 31756,
+      "added": { "ticks": 3 }
+    },
+    {
+      "table": "transports",
+      "from": [2578, 2837, 1],
+      "to": [2578, 2840, 0],
+      "menu": "Cross Gangplank",
+      "id": 31756,
+      "added": { "ticks": 3 }
+    },
+    {
+      "table": "transports",
+      "from": [3502, 3432, 0],
+      "to": [3502, 3425, 0],
+      "menu": "Cross-bridge Tree",
+      "id": 5003,
+      "removed": "the tree is climbed onto the rope bridge, not over it: the bridge is walked along to the other tree"
+    },
+    {
+      "table": "transports",
+      "from": [3502, 3425, 0],
+      "to": [3502, 3432, 0],
+      "menu": "Cross-bridge Tree",
+      "id": 5003,
+      "removed": "the tree is climbed onto the rope bridge, not over it: the bridge is walked along to the other tree"
+    },
+    {
+      "table": "transports",
+      "from": [3503, 3431, 0],
+      "to": [3502, 3425, 0],
+      "menu": "Cross-bridge Tree",
+      "id": 5003,
+      "removed": "the tree is climbed onto the rope bridge, not over it: the bridge is walked along to the other tree"
+    },
+    {
+      "table": "transports",
+      "from": [3501, 3426, 0],
+      "to": [3502, 3432, 0],
+      "menu": "Cross-bridge Tree",
+      "id": 5003,
+      "removed": "the tree is climbed onto the rope bridge, not over it: the bridge is walked along to the other tree"
+    },
+    {
+      "table": "transports",
+      "from": [3502, 3425, 0],
+      "to": [3502, 3427, 0],
+      "menu": "Cross-bridge Tree",
+      "id": 5003,
+      "added": { "varbits": "3928=7", "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [3501, 3426, 0],
+      "to": [3502, 3427, 0],
+      "menu": "Cross-bridge Tree",
+      "id": 5003,
+      "added": { "varbits": "3928=7", "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [3502, 3432, 0],
+      "to": [3502, 3430, 0],
+      "menu": "Cross-bridge Tree",
+      "id": 5003,
+      "added": { "varbits": "3928=7", "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [3503, 3431, 0],
+      "to": [3502, 3430, 0],
+      "menu": "Cross-bridge Tree",
+      "id": 5003,
+      "added": { "varbits": "3928=7", "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [3502, 3427, 0],
+      "to": [3502, 3432, 0],
+      "menu": "Cross-bridge Tree",
+      "id": 5003,
+      "added": { "varbits": "3928=7", "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [3502, 3427, 0],
+      "to": [3502, 3425, 0],
+      "menu": "Cross-bridge Tree",
+      "id": 5003,
+      "added": { "varbits": "3928=7", "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [3502, 3428, 0],
+      "to": [3502, 3432, 0],
+      "menu": "Cross-bridge Tree",
+      "id": 5003,
+      "added": { "varbits": "3928=7", "ticks": 4 }
+    },
+    {
+      "table": "transports",
+      "from": [3502, 3428, 0],
+      "to": [3502, 3425, 0],
+      "menu": "Cross-bridge Tree",
+      "id": 5003,
+      "added": { "varbits": "3928=7", "ticks": 3 }
+    },
+    {
+      "table": "transports",
+      "from": [3502, 3429, 0],
+      "to": [3502, 3432, 0],
+      "menu": "Cross-bridge Tree",
+      "id": 5003,
+      "added": { "varbits": "3928=7", "ticks": 3 }
+    },
+    {
+      "table": "transports",
+      "from": [3502, 3429, 0],
+      "to": [3502, 3425, 0],
+      "menu": "Cross-bridge Tree",
+      "id": 5003,
+      "added": { "varbits": "3928=7", "ticks": 4 }
+    },
+    {
+      "table": "transports",
+      "from": [3502, 3430, 0],
+      "to": [3502, 3432, 0],
+      "menu": "Cross-bridge Tree",
+      "id": 5003,
+      "added": { "varbits": "3928=7", "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [3502, 3430, 0],
+      "to": [3502, 3425, 0],
+      "menu": "Cross-bridge Tree",
+      "id": 5003,
+      "added": { "varbits": "3928=7", "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1672, 9687, 0],
+      "to": [1678, 3246, 0],
+      "menu": "Climb-up Staircase",
+      "id": 56518,
+      "added": { "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [1678, 3246, 0],
+      "to": [1672, 9687, 0],
+      "menu": "Climb-down Stairs",
+      "id": 54518,
+      "added": { "varbits": "16663>4", "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [2847, 9636, 0],
+      "to": [2845, 9636, 0],
+      "menu": "Climb-over Wall",
+      "id": 25161,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [2847, 9635, 0],
+      "to": [2845, 9635, 0],
+      "menu": "Climb-over Wall",
+      "id": 25161,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [2845, 9636, 0],
+      "to": [2847, 9636, 0],
+      "menu": "Climb-over Wall",
+      "id": 25161,
+      "added": { "quests": "Dragon Slayer I", "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [2845, 9635, 0],
+      "to": [2847, 9635, 0],
+      "menu": "Climb-over Wall",
+      "id": 25161,
+      "added": { "quests": "Dragon Slayer I", "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1918, 4639, 0],
+      "to": [1915, 4639, 0],
+      "menu": "Walk-into Beam",
+      "id": 38848,
+      "added": { "varbits": "1103<60", "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [1918, 4640, 0],
+      "to": [1915, 4640, 0],
+      "menu": "Walk-into Beam",
+      "id": 38848,
+      "added": { "items": "6653=1", "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [1915, 4639, 0],
+      "to": [1918, 4639, 0],
+      "menu": "Walk-into Beam",
+      "id": 38848,
+      "added": { "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [1565, 3483, 0],
+      "to": [1567, 3483, 1],
+      "menu": "Climb-up Rope ladder",
+      "id": 28857,
+      "added": { "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [1565, 3493, 0],
+      "to": [1567, 3493, 1],
+      "menu": "Climb-up Rope ladder",
+      "id": 28857,
+      "added": { "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [1576, 3483, 0],
+      "to": [1574, 3483, 1],
+      "menu": "Climb-up Rope ladder",
+      "id": 28857,
+      "added": { "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [1576, 3493, 0],
+      "to": [1574, 3493, 1],
+      "menu": "Climb-up Rope ladder",
+      "id": 28857,
+      "added": { "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [1567, 3483, 1],
+      "to": [1565, 3483, 0],
+      "menu": "Climb-down Rope ladder",
+      "id": 28858,
+      "added": { "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [1567, 3493, 1],
+      "to": [1565, 3493, 0],
+      "menu": "Climb-down Rope ladder",
+      "id": 28858,
+      "added": { "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [1574, 3483, 1],
+      "to": [1576, 3483, 0],
+      "menu": "Climb-down Rope ladder",
+      "id": 28858,
+      "added": { "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [1574, 3493, 1],
+      "to": [1576, 3493, 0],
+      "menu": "Climb-down Rope ladder",
+      "id": 28858,
+      "added": { "ticks": 2 }
     }
   ]
 }

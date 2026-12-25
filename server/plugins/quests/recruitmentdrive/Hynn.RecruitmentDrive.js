@@ -26,6 +26,8 @@ module.exports = function createHynnRoom(api, course, ids) {
   ];
 
   const riddles = new WeakMap();
+  /** Player -> the way to end their amount prompt. */
+  const prompts = new WeakMap();
 
   function enter(player) {
     const riddle = Math.floor((ids.random ?? Math.random)() * RIDDLES.length);
@@ -36,7 +38,8 @@ module.exports = function createHynnRoom(api, course, ids) {
 
   function clear(player) {
     riddles.delete(player);
-    if (player.getEnteredAmountAction?.()?.riddle === true) player.setEnteredAmountAction(null);
+    prompts.get(player)?.();
+    prompts.delete(player);
   }
 
   function ask(player) {
@@ -52,15 +55,7 @@ module.exports = function createHynnRoom(api, course, ids) {
   }
 
   function askAmount(player, riddle) {
-    const serial = course.talks.mark(player);
-    player.setEnteredAmountAction({
-      acceptsZero: true,
-      riddle: true,
-      execute: (amount) => {
-        if (!course.talks.lost(player, serial)) answer(player, Number(amount) === riddle.amount);
-      },
-    });
-    player.getPacketSender().sendEnterAmountPrompt("Enter amount:");
+    prompts.set(player, course.talks.askAmount(player, "Enter amount:", (amount) => answer(player, amount === riddle.amount)));
   }
 
   function askChoice(player, riddle, choice) {

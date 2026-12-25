@@ -8,7 +8,8 @@
  * continue. Ours: no public recording continues such a line.
  *
  * Two kinds of talk: the rooms' own (`say`, `ask`, `hold`), and the transcripts of Sir Amik and Sir Tiffy (`listen`,
- * `holdAll`), whose events share `playing` and `startedOn`.
+ * `holdAll`), whose events share `playing` and `startedOn`. What waits for an answer without a chatbox of its own, Ms. Hynn's
+ * amount prompt and Sir Ren's lock, is followed in the same way (`awaitAnswer`).
  */
 const { died } = require("../../world/Landing");
 const RECORDED = require("./data/chatheads.json");
@@ -28,7 +29,7 @@ function recorded(speaker, text) {
 }
 
 module.exports = function createTalks(api) {
-  const { ActionDialogue, CountdownTask, DialogueChainBuilder, NpcDialogue, PlayerDialogue, StatementDialogue, TaskManager } = api.core;
+  const { ActionDialogue, CountdownTask, DialogueChainBuilder, Flag, NpcDialogue, PlayerDialogue, StatementDialogue, Task, TaskManager } = api.core;
   /** The chatbox owners of the rooms' talks. */
   const owners = new WeakSet();
   /** Player -> the rooms' talk that is up. */
@@ -59,9 +60,23 @@ module.exports = function createTalks(api) {
     return died(player) || (player.getHitpoints?.() ?? 1) <= 0 || player.isRegistered?.() === false;
   }
 
-  /** Something else is moving the player: they are taken away before they land. */
+  /** Something else is moving the player, or has on this tick: they are taken away before they land. */
   function forced(player) {
-    return player.getForceMovement?.() != null;
+    return player.getForceMovement?.() != null || player.getUpdateFlag?.().flagged(Flag.FORCED_MOVEMENT) === true;
+  }
+
+  /**
+   * Runs `look` on every tick from the next one until it returns false. One task throughout, so it comes before any that is
+   * submitted later: a forced move that starts after it is seen before the task that ends the move.
+   */
+  function everyTick(look) {
+    TaskManager.submit(new (class extends Task {
+      constructor() { super(1, {}, false); }
+      execute() {
+        let on = false;
+        try { on = look() !== false; } finally { if (!on) this.stop(); }
+      }
+    })());
   }
 
   function lost(player, serial) {
@@ -115,12 +130,12 @@ module.exports = function createTalks(api) {
 
   /** Looks at the talk's chat on every tick until it is over. Not the player's own task: a teleport would sweep that away. */
   function watch(player, talk) {
-    TaskManager.submit(new CountdownTask({}, 1, () => {
-      if (talk.over) return;
+    everyTick(() => {
+      if (talk.over) return false;
       const own = player.getPacketSender().getChatboxOwner() === talk.owner;
       if (!own || displaced(player, talk.owner) || lost(player, talk.serial)) end(player, talk, talk.onGone);
-      else watch(player, talk);
-    }));
+      return !talk.over;
+    });
   }
 
   /** The check before each line and at the end; a talk that fails it is over. */
@@ -173,6 +188,47 @@ module.exports = function createTalks(api) {
     }));
     player.getPacketSender().withChatboxOwner(talk.owner, () => api.sendMultiChatboxPrompt(player, title, ...guarded));
     watch(player, talk);
+  }
+
+  /**
+   * Follows something of the quest's that waits for the player's answer without a chatbox of its own: an amount prompt, a window.
+   * It is over for good once `isUp` says it is gone, another box, window or prompt has opened since (also one that has closed
+   * again), or the player is lost. `close(replaced)` then takes it down if it is still up, and must leave what has come in its
+   * place alone. Looked at on every tick, and by the caller as an answer comes: `goesOn`, and `end` once it is answered.
+   */
+  function awaitAnswer(player, isUp, close) {
+    const sender = player.getPacketSender(), serial = mark(player), opens = sender.getInterruptibleInterfaceOpens();
+    let over = false;
+    const end = () => {
+      if (over) return;
+      over = true;
+      if (isUp()) close(sender.getInterruptibleInterfaceOpens() !== opens);
+    };
+    const goesOn = () => {
+      if (!over && (!isUp() || sender.getInterruptibleInterfaceOpens() !== opens || lost(player, serial))) end();
+      return !over;
+    };
+    everyTick(goesOn);
+    return { goesOn, end };
+  }
+
+  /** The count prompt "Enter amount:". `then` gets the answer unless the prompt is over first. Returns the way to end it. */
+  function askAmount(player, title, then) {
+    const sender = player.getPacketSender();
+    let prompt;
+    const action = { acceptsZero: true, execute: (amount) => {
+      if (!prompt.goesOn()) return;
+      player.setEnteredAmountAction(null);
+      prompt.end();
+      then(Number(amount));
+    } };
+    player.setEnteredAmountAction(action);
+    sender.sendEnterAmountPrompt(title);
+    prompt = awaitAnswer(player, () => player.getEnteredAmountAction() === action, (replaced) => {
+      if (replaced) player.setEnteredAmountAction(null);
+      else sender.abortInputPrompt();
+    });
+    return prompt.end;
   }
 
   /**
@@ -261,13 +317,13 @@ module.exports = function createTalks(api) {
   function watchScript(player, talk) {
     if (talk.owner === undefined) return;
     scripts.set(talk.owner, talk);
-    const look = () => TaskManager.submit(new CountdownTask({}, 1, () => {
+    everyTick(() => {
       const up = player.getDialogueManager().getOwner() === talk.owner || player.getPacketSender().getChatboxOwner() === talk.owner;
-      if (!up) return;
-      if (stale(player, talk)) drop(player, talk);
-      else look();
-    }));
-    look();
+      if (!up) return false;
+      if (!stale(player, talk)) return true;
+      drop(player, talk);
+      return false;
+    });
   }
 
   /** Whether this event belongs to a talk of the quest that is over; it is ended there. */
@@ -319,7 +375,7 @@ module.exports = function createTalks(api) {
   }
 
   return {
-    PAGE, named, mark, carry, gone, forced, lost, free, say, ask, hold, holding, letGo, release, latestOwner, afterChat, finish,
+    PAGE, named, mark, carry, gone, forced, lost, free, everyTick, say, ask, askAmount, awaitAnswer, hold, holding, letGo, release, latestOwner, afterChat, finish,
     /** The quest's way to a dialogue event: silent for a talk that is over. */
     listen(name, handler) {
       api.onCustomEvent(name, (event) => {

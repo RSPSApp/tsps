@@ -9,6 +9,7 @@
 const { staying, onSpot, createTalkGuard } = require("./Talk.InAidOfTheMyreque");
 
 const PAGE = "In Aid of the Myreque";
+const DROP_TICKS = 200;
 /** burgh_villager and the rest, 4444 Elisabeta to 4471 Cornelius the banker; 4478 is Sorin once more. */
 const TOWNSPEOPLE = [4444, 4471], SECOND_SORIN = 4478;
 
@@ -29,6 +30,20 @@ function createCommon(api, state) {
   function freeSlots(player) {
     const inventory = player.getInventory();
     return typeof inventory.getFreeSlots === "function" ? inventory.getFreeSlots() : inventory.isFull() ? 0 : 28;
+  }
+
+  /** On the floor under the player as live leaves a quest's item: theirs alone, for 200 ticks (rsprox.net 365 and 3060). */
+  function dropOwnerOnly(player, itemId, amount = 1) {
+    api.core.ItemOnGroundManager.registerLocation(player, new api.core.Item(itemId, amount), player.getLocation().clone(),
+      player.getPrivateArea?.() ?? null, { goesGlobal: false, despawnDelay: DROP_TICKS });
+  }
+
+  /** Into the pack while there is room, or on the floor. */
+  function give(player, itemId, amount = 1) {
+    const inventory = player.getInventory();
+    const stackable = api.core.ItemDefinition.forId(itemId)?.isStackable?.() === true;
+    if ((stackable && inventory.getAmount(itemId) > 0) || freeSlots(player) > 0) inventory.add(new api.core.Item(itemId, amount));
+    else dropOwnerOnly(player, itemId, amount);
   }
 
   /**
@@ -143,7 +158,7 @@ function createCommon(api, state) {
   const cameraReset = (player) => player.getPacketSender().sendCameraReset();
 
   return {
-    PAGE, play, held, freeSlots, townsperson, replaceInSlot, chain, mesbox, itemBox, doubleBox, menu, confirm, later, atSpot, owns, Talk,
+    PAGE, play, held, freeSlots, give, townsperson, replaceInSlot, chain, mesbox, itemBox, doubleBox, menu, confirm, later, atSpot, owns, Talk,
     anim, gfx, sound, message, camera, cameraReset, fighter, state,
   };
 }

@@ -15,7 +15,7 @@
  *   scene actors (QuestScenes): Ivan 4441 and the juvinates. Its count is varbit 2000.
  */
 const { createQuestScenes, standsIn } = require("../QuestScenes");
-const { giveReward, loadTranscripts, questStartMessage } = require("../QuestRuntime");
+const { loadTranscripts, questStartMessage } = require("../QuestRuntime");
 const { taken } = require("../../world/Landing");
 const { staying, closeWindow } = require("./Talk.InAidOfTheMyreque");
 
@@ -829,7 +829,7 @@ module.exports = function attachEscort(context) {
         if (!ownsPage(event.pages)) return;
         if (stage(player) >= STAGE.DREZEL_NO_INFO) {
           state.advance(player, STAGE.LIBRARY_KEY);
-          if (!common.owns(player, ITEM.KEY)) giveReward(player, ITEM.KEY, 1);
+          if (!common.owns(player, ITEM.KEY)) common.give(player, ITEM.KEY);
         }
         event.box = { items: [ITEM.KEY] };
         return;
@@ -838,7 +838,7 @@ module.exports = function attachEscort(context) {
         return;
       case STEP.LOST_KEY_RECEIVE:
         if (!ownsPage(event.pages, DREZEL_PAGE)) return;
-        if (stage(player) >= STAGE.LIBRARY_KEY && !common.owns(player, ITEM.KEY)) giveReward(player, ITEM.KEY, 1);
+        if (stage(player) >= STAGE.LIBRARY_KEY && !common.owns(player, ITEM.KEY)) common.give(player, ITEM.KEY);
         event.handled = true;
         return;
       default:

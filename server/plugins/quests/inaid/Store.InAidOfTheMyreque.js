@@ -80,6 +80,7 @@ module.exports = function attachStore(context) {
   /** Which food Aurel asked for (the Wiki: randomly snails or mackerel, rerolled until the crate is handed over). */
   const CRATE_FOOD_ATTRIBUTE = "in-aid-of-the-myreque:crate-food";
   const pendingFood = new WeakMap();
+  const NO_SPACE = "You don't have enough inventory space.";
 
   const CITIZENS = [
     "Florin", "Vasile", "Razvan", "Luminata", "Elisabeta", "Teodor", "Gabriela", "Cornelius",
@@ -499,7 +500,7 @@ module.exports = function attachStore(context) {
           // Ours: no capture of a full bag; the stage stays so Aurel can be asked again.
           event.handled = true;
           event.end = true;
-          player.sendMessage("You don't have enough inventory space.");
+          player.sendMessage(NO_SPACE);
           return;
         }
         if (!common.held(player, CRATE)) player.getInventory().add(new Item(CRATE, 1));
@@ -531,7 +532,8 @@ module.exports = function attachStore(context) {
    */
   function onChosen({ player, stepId }) {
     if (stepId !== "IWXcv-" || !player || stage(player) !== STAGE.CRATE_GIVEN) return;
-    if (common.owns(player, CRATE) || common.freeSlots(player) < 1) return;
+    if (common.owns(player, CRATE)) return;
+    if (common.freeSlots(player) < 1) return player.sendMessage(NO_SPACE);
     player.getInventory().add(new Item(CRATE, 1));
   }
 

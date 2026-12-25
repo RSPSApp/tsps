@@ -4,7 +4,7 @@
 // ground or in a grave when a lost one is asked for, and a full pack. Real packets, every plugin, a real death.
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
-const { h, setup, actor, varbit, held, AWAY, each, STAGE, VARBIT } = require("./helpers/in-aid-of-the-myreque-interrupts.cjs");
+const { h, setup, actor, tileOf, send, varbit, held, AWAY, each, STAGE, VARBIT } = require("./helpers/in-aid-of-the-myreque-interrupts.cjs");
 const { TALKS, open, goOn } = require("./helpers/in-aid-of-the-myreque-talks.cjs");
 
 let I;
@@ -99,32 +99,54 @@ for (const [name, id] of Object.entries(AGAIN)) {
 
 const fill = (player) => { while (player.getInventory().getFreeSlots() > 0) player.getInventory().add(new h.core.Item(I.LOGS, 1), false); };
 const onFloor = (f, id) => h.core.ItemOnGroundManager.ownedBy(f.player.getUsername()).filter((item) => item.getItem().getId() === id);
+/** On the floor for the player alone, for 200 ticks (rsprox.net 365 and 3060). */
+function ownersAlone(f, id) {
+  const [item, ...more] = onFloor(f, id);
+  assert.ok(item && !more.length, `one on the floor: ${h.shown(f)?.text}`);
+  const { createdTick, privateUntilTick, expiresTick } = h.core.ItemOnGroundManager.getTiming(item);
+  assert.deepEqual([privateUntilTick, expiresTick - createdTick], [0, 200], "never public, gone after 200 ticks");
+  assert.ok(item.getPosition().equals(f.player.getLocation()));
+}
 const said = (f) => f.messages.map((message) => message.text ?? message);
 const NO_SPACE = "You don't have enough inventory space.";
 
 /** A full pack at each hand-out: nothing is lost and the quest can go on once there is room. */
-const GIVES = {
+const WAITS = {
   "Aurel's stock": [() => I.CRATE, STAGE.WALL_FIXED],
-  Drezel: [() => I.TEMPLE_LIBRARY_KEY, null],
-  "a waiting Gadderhammer": [() => I.GADDERHAMMER, null],
+  "a lost crate": [() => I.CRATE, STAGE.CRATE_GIVEN],
+  "a waiting Gadderhammer": [() => I.GADDERHAMMER, 280],
 };
-for (const [name, [id, stays]] of Object.entries(GIVES)) test(`${name}: a full pack loses nothing`, async (t) => {
-  const f = await open(t, TALKS[name], (player) => {
-    while (player.getInventory().getFreeSlots() > 0) player.getInventory().add(new h.core.Item(I.LOGS, 1), false);
-  });
+for (const [name, [id, stays]] of Object.entries(WAITS)) test(`${name}: with a full pack it waits, and says so`, async (t) => {
+  const f = await open(t, TALKS[name], fill);
   const pack = f.player.getInventory();
   assert.equal(pack.getItems().filter(Boolean).length, SLOTS);
   await play(f, TALKS[name]);
-  const ground = h.core.ItemOnGroundManager.ownedBy(f.player.getUsername()).filter((item) => item.getItem().getId() === id()).length;
-  assert.equal(held(f, id()), 0);
-  if (stays !== null) assert.equal(h.stage(f), stays);
-  if (ground) return;
-  f.player.getPacketSender().sendInterfaceRemoval();
+  assert.deepEqual([held(f, id()), onFloor(f, id()).length, h.stage(f)], [0, 0, stays]);
+  assert.ok(said(f).some((text) => /space/.test(text)), said(f).join("|"));
+  await send(f, { type: "interface_close" });
   pack.deleteNumber(I.LOGS, 2);
   const here = f.player.getLocation();
   await h.talk(f, h.spawn(f, TALKS[name][1].npc, [here.getX() + 1, here.getY(), here.getZ()]));
   await play(f, TALKS[name]);
   assert.equal(held(f, id()), 1, `asked again with room: ${h.shown(f)?.text}`);
+});
+
+for (const name of ["Drezel", "a lost library key"]) test(`${name}: with a full pack the key lies on the floor, the player's alone`, async (t) => {
+  const f = await open(t, TALKS[name], fill);
+  await play(f, TALKS[name]);
+  assert.equal(held(f, I.TEMPLE_LIBRARY_KEY), 0);
+  ownersAlone(f, I.TEMPLE_LIBRARY_KEY);
+  assert.equal(h.stage(f), STAGE.LIBRARY_KEY);
+});
+
+test("the library's books: with a full pack they lie on the floor, the player's alone (rsprox.net 365)", async (t) => {
+  const f = actor(t, { stage: STAGE.LIBRARY_OPEN, at: [3354, 9900, 0] });
+  fill(f.player);
+  const [x, y] = tileOf(12767, [3354, 9900, 0]);
+  await send(f, { type: "object_option", id: 12767, x, y, clickType: 1 });
+  for (let i = 0; i < 12 && !h.shown(f); i++) h.tick(f);
+  ownersAlone(f, I.THE_SLEEPING_SEVEN);
+  assert.equal(h.stage(f), STAGE.BOOK_FOUND);
 });
 
 const COINS = 3000;

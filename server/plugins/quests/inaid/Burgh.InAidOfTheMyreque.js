@@ -83,7 +83,6 @@ module.exports = function attachBurgh(context) {
   const GARLIC = I.GARLIC; // 1550
   /** The rubbish of a scoop, in live's order: into the pack while there is room, the rest on the floor (owner-only, 200 ticks). */
   const RUBBISH = [[BROKEN_GLASS, 1], [I.BRONZE_NAILS, 10], [I.IRON_NAILS, 5], [ROCK, 1], [I.STEEL_NAILS, 3], [I.BLACK_NAILS, 2], [I.MITHRIL_NAILS, 1]];
-  const RUBBISH_DESPAWN_TICKS = 200;
 
   // Sequences, spotanims and sounds (as captured)
   const HUMAN_THROW = 385;
@@ -869,25 +868,10 @@ module.exports = function attachBurgh(context) {
     return true;
   }
 
-  function addOrDrop(player, itemId, amount) {
-    const inventory = player.getInventory();
-    const stackable = core.ItemDefinition.forId(itemId)?.isStackable?.() === true;
-    if ((stackable && inventory.getAmount(itemId) > 0) || common.freeSlots(player) > 0) {
-      inventory.add(new core.Item(itemId, amount));
-      return;
-    }
-    dropOwnerOnly(player, itemId, amount);
-  }
-
-  function dropOwnerOnly(player, itemId, amount) {
-    core.ItemOnGroundManager.registerLocation(player, new core.Item(itemId, amount), player.getLocation().clone(),
-      player.getPrivateArea?.() ?? null, { goesGlobal: false, despawnDelay: RUBBISH_DESPAWN_TICKS });
-  }
-
   /** What a scoop turns up (t856, t921, t975, t1013) and the last one (t1105). */
   function scooped(player, count) {
     if (RUBBISH_AT.has(count)) {
-      for (const [itemId, amount] of RUBBISH) addOrDrop(player, itemId, amount);
+      for (const [itemId, amount] of RUBBISH) common.give(player, itemId, amount);
       common.doubleBox(player, [I.BRONZE_NAILS, ROCK], TEXT.rubbish());
       return;
     }

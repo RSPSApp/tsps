@@ -26,7 +26,7 @@ const { staying } = require("./Talk.InAidOfTheMyreque");
 module.exports = function attachRod(context) {
   const { api, state, common, held: Held, guarded, STAGE, VARBIT, PAGE } = context;
   const { ItemIdentifiers: I, ObjectIdentifiers: O, NpcIdentifiers: N, Location, Skill, Equipment } = api.core;
-  const { openBook, bookPagesFromSpreads, afterCompletionScroll, giveReward, loadTranscripts } = require("../QuestRuntime");
+  const { openBook, bookPagesFromSpreads, afterCompletionScroll, loadTranscripts } = require("../QuestRuntime");
   const LIBRARY_BOOKS = require("../data/in-aid-of-the-myreque-books.json");
 
   // --- Ids (cache gamevals)
@@ -129,7 +129,7 @@ module.exports = function attachRod(context) {
     common.message(player, "You search the bookcase...");
     const found = itemIds.filter((itemId) => !common.held(player, itemId));
     if (!found.length) return;
-    for (const itemId of found) giveReward(player, itemId, 1);
+    for (const itemId of found) common.give(player, itemId);
     if (found.includes(SLEEPING_SEVEN) && stage(player) >= STAGE.LIBRARY_OPEN) state.advance(player, STAGE.BOOK_FOUND);
     const boxes = found.map((itemId) => ({ item: itemId, text: `You find a book called ${BOOKS_BY_ITEM.get(itemId).title}.` }));
     common.later(player, boxDelayTicks, (p) => common.chain(p, boxes));

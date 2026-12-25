@@ -547,3 +547,21 @@ test("letters entered again by an edit pick no option, and a number typed on an 
         }
     });
 });
+
+test("numbers that picked options leave room for the next letters", () => phoneChat(({ keyboard, vars, type, line }) => {
+    keyboard.show("", 80);
+    vars.set(11, 1); // something else than the chat line takes the keys
+    type("1".repeat(90));
+    vars.set(11, 0);
+    type("h");
+    assert.equal(line(), "h");
+}));
+
+test("letters an amount refuses leave room for its digits", () => phoneChat(({ keyboard, vars, type, field, line }) => {
+    vars.set(5, 7).set(216, 10);
+    keyboard.show("", 10);
+    type("12");
+    for (const letter of "abcdefghijkl") type(letter);
+    type("5");
+    assert.deepEqual([line(), field().at(-1)], ["125", "5"]);
+}));

@@ -115,7 +115,9 @@ export class MobileChatKeyboard {
                 this.seen.text = undefined;
             }
         }
-        if (switched || this.seen.text === undefined ||
+        // Refused letters, and numbers and spaces that picked options, may not use up the field's room.
+        const full = input.maxLength > 0 && input.value.length >= input.maxLength && text !== this.line;
+        if (switched || full || this.seen.text === undefined ||
             (text !== this.seen.text && (this.entered || text !== this.line))) {
             if (this.composing) this.seen.text = undefined;
             else this.edit();

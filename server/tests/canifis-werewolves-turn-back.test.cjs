@@ -11,6 +11,7 @@ const { HitMask } = require("../dist/game/content/combat/hit/HitMask");
 const { ArceuusThralls } = require("../dist/game/content/combat/magic/ArceuusThralls");
 const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const Cannon = require("../plugins/items/dwarfcannon/Firing.DwarfCannon");
+const Pacts = require("../plugins/modes/leaguepacts/Common.LeaguePacts");
 
 const WEREWOLF_TICKS = 499;
 /** Two citizens, and where they are placed (data/definitions/npc-spawns.json): Alexis upstairs. */
@@ -28,6 +29,11 @@ const beside = (npc) => [at(npc)[0] + 1, at(npc)[1], at(npc)[2]];
 function attack(s, npc, player = s.player) {
   const { actions } = s.core.CacheDefinitions.getNpc(npc.getId());
   assert.equal(dispatchClientMessages(player, [{ type: "npc_option", index: s.index, clickType: actions.indexOf("Attack") + 1 }]), true);
+}
+/** A spell cast on the NPC from the spellbook, as a client sends it. */
+function cast(s, name) {
+  const spell = s.core.CacheDefinitions.getSpellByName(name);
+  dispatchClientMessages(s.player, [{ type: "spell_on_npc", targetIndex: s.index, spellWidget: spell.widgetId, spellChild: -1, spellItemId: spell.itemId }]);
 }
 /** Attacks until the citizen changes. */
 async function change(s, npc, player = s.player) {
@@ -219,10 +225,7 @@ const ON_ITS_WAY = {
     setup: { inventory: [["Mind rune", 100], ["Air rune", 100]] },
     from: north(6),
     before: 2,
-    send: (s) => {
-      const spell = s.core.CacheDefinitions.getSpellByName("Wind Strike");
-      dispatchClientMessages(s.player, [{ type: "spell_on_npc", targetIndex: s.index, spellWidget: spell.widgetId, spellChild: -1, spellItemId: spell.itemId }]);
-    },
+    send: (s) => cast(s, "Wind Strike"),
   },
   "a cannonball": {
     from: north(6),
@@ -269,6 +272,35 @@ for (const [name, { setup, from = north(1), ready = () => {}, before, send, sent
     assert.deepEqual(deaths, []);
   });
 }
+
+test("the Demonic Pacts League's fire pact keeps a burn of its own, which goes out as well", async (t) => {
+  const { s, wolf } = await werewolf(t, { skills: { hitpoints: 99, magic: 99 }, inventory: [["Fire rune", 100], ["Air rune", 100], ["Mind rune", 100]] });
+  const { player } = s;
+  const burns = [];
+  const hooks = PM.createApi("CanifisTurnBackTest");
+  hooks.onCustomEvent("league-pacts:burn", ({ target }) => { if (target === wolf) burns.push(s.core.World.getProcessCycle() - s.changed); });
+  hooks.onCombatHitRoll((roll) => { if (roll.attacker === player) roll.forceAccurate = true; });
+  move(s, player, FAR_AWAY);
+  player.getCombat().reset();
+  await s.until(WEREWOLF_TICKS - 25);
+  wolf.getMovementCoordinator().setRadius(0); // stands still
+  move(s, wolf, HOME);
+  move(s, player, north(6));
+  // From here on a Demonic Pacts character; before, it was far away, in an area that league never opens.
+  player.setProfile("league");
+  player.setAttribute("league:type", 6);
+  Pacts.save(player, Pacts.nodes.filter((node) => node.varbit === "talent_fire_spell_burn_bounce").map((node) => node.index));
+  for (const before of [24, 18, 12, 6]) {
+    await s.until(WEREWOLF_TICKS - before, () => wolf.setHitpoints(100));
+    cast(s, "Fire Strike");
+  }
+  await s.until(WEREWOLF_TICKS - 1, () => wolf.setHitpoints(100));
+  assert.ok(burns.length === 4 && burns.at(-1) > WEREWOLF_TICKS - 6, `alight for 40 ticks each, from ${burns}`);
+  await s.step(1);
+  isCitizen(s, wolf, "499 ticks");
+  await staysCitizen(s, wolf, 60, "afterwards");
+  assert.equal(wolf.getCombat().damageMapContains(player), false);
+});
 
 test("damage that is no attack, five ticks later (a Blood Sacrifice), leaves the citizen alone, but not a new werewolf", async (t) => {
   const { s, wolf } = await werewolf(t);

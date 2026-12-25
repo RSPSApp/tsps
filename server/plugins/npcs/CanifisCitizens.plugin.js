@@ -89,7 +89,7 @@ function forgetEffects(npc) {
   core.CombatFactory.clearHitRollCache(npc);
 }
 
-/** Damage that is no attack passes the hit queue by; an attack makes a new fight (attacked). */
+/** Damage that enters the hit queue only on the tick it lands wasn't in it to be dropped; an attack makes a new fight (attacked). */
 function lateDamage({ target, hit }) {
   if (core.World.getProcessCycle() - turnedBack.get(target) < LATE_DAMAGE_TICKS) hit.setDamage(0);
 }

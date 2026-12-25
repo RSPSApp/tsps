@@ -70,8 +70,9 @@ async function light(f, way) {
   h.ticks(f, 8);
   return xp(f) - from;
 }
+/** Burns them down: only taken away, their time would run on and end a later test's fire on the tile. */
 function clearFires() {
-  for (const fire of fires()) core.ObjectManager.deregister(fire, true);
+  for (const fire of fires()) h.PM.emitCustomEvent("firemaking:burn-out", { object: fire });
 }
 
 for (const way of Object.keys(WAYS)) {
@@ -173,7 +174,7 @@ test("the lighting ends when somebody takes the logs, though others lie there", 
   assert.deepEqual([xp(f) - from, logs(), fires().length], [0, [left], 0]);
 });
 
-/** The ashes of these players; the fires that earlier tests took away leave theirs whenever their time is up. */
+/** The ashes of these players. */
 const ashes = (...players) => core.World.getItems().filter((stack) => stack.getItem().getId() === I.ASHES && !stack.isPendingRemoval()
   && players.some((f) => f.player.getUsername() === stack.getOwner()));
 /** Lights a log from the inventory on the tile and lets the fire burn out. */
@@ -182,8 +183,8 @@ async function burn(f) {
   f.player.getInventory().adds(I.WILLOW_LOGS, 1);
   await h.dispatch(f, { type: "inventory_use_on", itemId: I.TINDERBOX, slot: slot(f, I.TINDERBOX), target: { kind: "inventory", slot: slot(f, I.WILLOW_LOGS) } });
   h.ticks(f, 8);
-  assert.equal(fires().length, 1, "it burns");
-  h.PM.emitCustomEvent("firemaking:burn-out", { object: fires()[0] });
+  assert.equal(fires().length, 1, said(f).join(" | "));
+  clearFires();
   assert.equal(fires().length, 0, "and burns out");
 }
 

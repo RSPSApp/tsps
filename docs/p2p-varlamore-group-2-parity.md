@@ -46,20 +46,23 @@ The client gained `cam_rotateby` (yaw) and the `ease_out_sine` easing for this r
 
 ## Meat and Greet (ticks 7980-8789)
 
+Since compared with five recordings on rsprox.com: [docs/quests/meat-and-greet](quests/meat-and-greet/README.md) holds the
+current facts of the crawl, the den's fight, the minotaur and the way back.
+
 The old plugin used stages 0-7; the cache and capture use `0 → 2 → 4 → 6 → 8 → 10 → 12 → 14 → 16 → 18 → 20 → 22 → 24 → 26`
 plus the delivery (11183/11184: 1 asked … 4 sent), recipe portion (11185-11188) and test-kebab
 (11189) varbits. Old saves are mapped once.
 
 - **Spice box:** keypad interface 888 with clientscript 7374's captured arguments; code 2546
-  unlocks it (sound 2419, plain box).
+  unlocks it (sound 2419, plain box). It opens on the tick of the continue before it.
 - **Wolf den:** the den was never enterable before (the alpha was a public spawn nobody could
   reach). Entering crawls (11580) with the captured fades into a private den with the alpha at
   its captured tile. The instance `Cave` (54691) is placed over the map's own at the mouth, as
   captured: Exit and Quick-exit during the fight, Exit alone once the alpha falls. Exit asks for
   confirmation while the alpha lives (Wiki: "the Wolf Den requires confirmation to exit");
   Quick-exit leaves at once, closing the question it interrupts, and after the kill Exit does
-  too. A click during the crawl is ignored. The alpha calls one pack wolf ("The dire wolf
-  calls to its pack!"); its death sets meat 3 at once and the pack wolf flees.
+  too. A click during the crawl is ignored. The alpha calls its pack twice at least in a long fight ("The dire
+  wolf calls to its pack!"); its death sets meat 3 at once and the wolves flee.
 - **Recipe:** Emelio's menus show the current portions ("Adjust meat (currently at four
   portions).", "Four (current)."), set each portion varbit as chosen and speak the summary in
   words; 4/2/1/3 passes the taste test. Connoisseurs eat (829) and keep their own heads.
@@ -67,15 +70,15 @@ plus the delivery (11183/11184: 1 asked … 4 sent), recipe portion (11185-11188
   advert (18) with "I think so." / "I need to prepare first.". The advert is a private arena with
   the cutscene minotaur, the captured camera and timing and the announcer; "Oh boy..." starts
   the fight (20): the fighting minotaur, the exit gate and "Are You Not Entertained?". The
-  minotaur fights as captured: melee, a "Moo!" magic attack every fourth swing (gfx 2950, impact
-  2951 or splash 85) and the "Moooooo!" shout with a camera shake at 50%/25% that makes it a tick
+  minotaur fights as captured: melee, a "Moo!" magic attack every fourth swing, every third after a shout
+  (gfx 2950, impact 2951 or splash 85 two ticks on) and the "Moooooo!" shout with a camera shake under 50% and under 25% that makes it a tick
   faster. The kill returns the player to Lelia (22, 24) and Emelio completes (26).
 - **Revision 242 recheck (RSProx 105797, ticks 1107-2653):** a second full run agrees on every
   stage, dialogue line and the minotaur's cadence. From it: the test kebab is used on a
   connoisseur (`OpNpcT`, the Wiki's "give"), which now plays the taste test as Talk-to does; the
   alpha's call plays sound 1736 (in both captures; its 6559 there is just its attack); the shout
   plays sound 9707, and the magic swing has no sound of its own (8035 is the minotaur's defend
-  growl on the player's hits); the advert hides NPC
+  growl on the player's hits; the magic's sound comes as it lands); the advert hides NPC
   and ground-item ops until the fight (`HideLocOps` has no packet here yet). A death in the fight
   is a dangerous Fortis Colosseum death (Wiki): the respawn and the grave are in the lobby, and
   Lelia lets the player back in.
@@ -85,9 +88,9 @@ plus the delivery (11183/11184: 1 asked … 4 sent), recipe portion (11185-11188
   before the verdict. In the advert the player arrives at 1824,3098, behind the camera, and walks a
   tile a tick to 1824,3105 from the tick the camera moves (1695: ticks 8589-8595), the first line
   opening on the way. Their own bite leaves an empty box for one tick before the minotaur speaks
-  (8596-8597). The side tabs close as the player arrives and come back with the fight. Ours: a line
-  lost to anything but its continue (Escape, the run orb) opens again, and world clicks are ignored,
-  since a lost line would leave the player held in the arena; no recording tries it.
+  (8596-8597). The side tabs close as the player arrives and come back with the fight. During the advert
+  we ignore Escape, the run orb and world clicks, so the line stays open. A replacement window or
+  forced move ends the advert and returns the player to the lobby. No public recording shows an interruption.
 
 ## At First Light (ticks 5134-5763)
 
@@ -125,7 +128,7 @@ advert and minotaur; AFL 1→12 including the bushes, poultice, pile, report, be
 - Apart from Meat and Greet's advert, the cutscenes do not hide the side tabs (the capture closes
   them), and all use private areas at source coordinates rather than dynamic instances.
 - Not recorded, so inferred or left as before: the Shame-o-meter's falls and menu order (random),
-  a failed interrogation's transition, the pack call threshold (one call at two thirds), a wrong
+  a failed interrogation's transition, a wrong
   keypad code's reply, the failed taste test, re-entering the arena after leaving it (no
   replayed advert), the locked-door message, and the diadem's return mechanism (the 64-tick
   delay is one observation).

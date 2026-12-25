@@ -6,8 +6,7 @@ module.exports = function registerEldritchNightmareStaffSpecialAttack(api) {
   const PRAYER_RESTORE_FRACTION = 0.5;
   const MAXIMUM_PRAYER_LEVEL = 120;
   // Wiki (revision 15373601): "10 magic experience when cast, and an additional 2 experience per damage dealt".
-  // The 2 per damage are any magic hit's (CombatFactory.rewardExp). At a house's combat dummy it pays nothing (Wiki, Combat
-  // dummy, revision 14913427: "no experience will be granted for hitting it").
+  // The 2 per damage are any magic hit's (CombatFactory.rewardExp).
   const CAST_EXPERIENCE = 10;
   // Invocate (cache): nightmare_staff_eldritch_cast_spotanim on the caster and
   // nightmare_staff_eldritch_hit_spotanim on the target. The Wiki gives it its own attack animation;
@@ -28,7 +27,7 @@ module.exports = function registerEldritchNightmareStaffSpecialAttack(api) {
   // DamageFormulas.calculateMaxMagicHit reads maximumHitSource and visibleMagicMaximumHit.
   class EldritchNightmareStaffCombatMethod extends CombatMethod {
     hits(character, target) {
-      return [new PendingHit(character, target, this, { delay: 2, experience: !isCombatDummy(target) })];
+      return [new PendingHit(character, target, this, 2)];
     }
 
     type() {
@@ -39,7 +38,7 @@ module.exports = function registerEldritchNightmareStaffSpecialAttack(api) {
       CombatSpecial.drain(character, DRAIN);
       character.performAnimation(CAST_ANIMATION);
       character.performGraphic(CAST_GRAPHIC);
-      if (character.isPlayer() && !isCombatDummy(target)) {
+      if (character.isPlayer()) {
         CombatFactory.awardCombatExperience(character.getAsPlayer(), target, Skill.MAGIC, CAST_EXPERIENCE);
       }
     }

@@ -551,6 +551,8 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
   retaliates and never falls; Detach swaps back (captures). While it is attached, the NPC's
   Upgrade says "You should detach the sand bag first." and Remove says "You must detach the
   sand bag before you can remove this.", both on the click tick (rsprox.net recs 2765, 2767).
+  Hitting it pays no experience (Wiki, Combat dummy, revision 14913427). Ours: nor does the cast,
+  a spell's base experience or Invocate's.
 - **Rings:** Climb-over (Walk-through for the pedestals' barrier) places the player on the tile
   across and plays `human_get_over_combatring_nogloves` (3688), or `_redgloves` / `_bluegloves`
   (3689 / 3690) when those boxing gloves are worn in the weapon slot. Live sends the destination,

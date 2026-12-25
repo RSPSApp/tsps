@@ -88,6 +88,12 @@ async function enter(t, { weapon = I.ELDRITCH_NIGHTMARE_STAFF, charges = null, w
       const orb = core.CacheDefinitions.getComponentId("orbs:specbutton");
       return connection.dispatch([{ type: "widget_action", widgetId: orb, groupId: orb >>> 16, childId: orb & 0xffff, slot: -1, buttonNum: 1 }]);
     },
+    /** A spell of the book cast by hand, with its runes. */
+    cast: (name) => {
+      const spell = core.CacheDefinitions.getSpellByName(name);
+      for (const rune of core.CombatSpells.getCombatSpellByName(name).itemsRequired(player)) player.getInventory().add(rune.clone(), false);
+      return connection.dispatch([{ type: "spell_on_npc", targetIndex: c.npc.getIndex(), spellWidget: spell.widgetId, spellChild: -1, spellItemId: spell.itemId }]);
+    },
     /** The special orb, then Attack. */
     special: async () => {
       player.setSpecialPercentage(100);
@@ -186,16 +192,31 @@ test("the Voidwaker's special pays 2 Magic experience a damage in every style, i
   pays(c.gained(), { attack: damage * 4, hitpoints: (damage * 4) / 3 }, `${damage} damage without the special`);
 });
 
-test("Invocate pays no experience at a house's combat dummies", async (t) => {
-  for (const name of ["poh_combat_dummy_npc", "poh_combat_dummy_undeadslayer_npc"]) {
-    for (let run = 0, hit = false; !hit; run++) {
-      assert.ok(run < 40, `${name}: it never hit`);
-      const c = await facing(t, core.CacheDefinitions.getNpcId(name), { distance: 3 });
-      await c.special();
-      ticks(4);
-      assert.deepEqual([c.hits.length, c.player.getSpecialPercentage()], [1, 45], name);
-      assert.deepEqual(c.gained(), {}, name);
-      hit = c.hits[0].getTotalDamage() > 0;
+// Wiki, Combat dummy, revision 14913427: "no experience will be granted for hitting it".
+for (const [name, { spell, ordinary, ...setup }, blows] of [
+  ["Invocate", {}, 1],
+  ["Immolate", { weapon: "VOLATILE_NIGHTMARE_STAFF" }, 1],
+  ["the Voidwaker's special", { weapon: "VOIDWAKER", distance: 1 }, 1],
+  ["the Saradomin sword's special and its lightning", { weapon: "SARADOMIN_SWORD", distance: 1 }, 2],
+  ["a cast spell", { weapon: "STAFF_OF_FIRE", spell: "Wind Strike" }, 1],
+  ["an ordinary blow", { weapon: "VOIDWAKER", distance: 1, ordinary: true }, 1],
+]) {
+  test(`${name} pays no experience at a house's combat dummies, for the cast or the damage`, async (t) => {
+    for (const dummy of ["poh_combat_dummy_npc", "poh_combat_dummy_undeadslayer_npc"]) {
+      for (let run = 0, hit = false; !hit; run++) {
+        assert.ok(run < 60, `${dummy}: it never hit`);
+        const c = await facing(t, core.CacheDefinitions.getNpcId(dummy), { distance: 3, ...setup, weapon: setup.weapon && I[setup.weapon] });
+        if (spell) await c.cast(spell);
+        else if (ordinary) await c.attack(c.npc);
+        else await c.special();
+        for (let tick = 0; tick < 12 && !c.hits.length; tick++) ticks(1);
+        c.player.getCombat().reset(); // one attack a login
+        ticks(5);
+        assert.equal(c.hits.length >= 1 && c.hits.length <= blows, true, `${dummy}: ${c.hits.length} hits; ${c.lines.join(" | ")}`);
+        if (!spell && !ordinary) assert.ok(c.player.getSpecialPercentage() < 100, `${dummy}: the special went off`);
+        assert.deepEqual(c.gained(), {}, dummy);
+        hit = c.hits.length === blows && c.hits.every((each) => each.getTotalDamage() > 0);
+      }
     }
-  }
-});
+  });
+}

@@ -78,6 +78,34 @@ const flight = (id) => {
 };
 const gaps = (ticks) => ticks.slice(1).map((tick, index) => tick - ticks[index]);
 
+test("a slain bear leaves a unicorn and a slain unicorn a bear, on the tick after the last hit", async (t) => {
+  const p = await inRoom(t, 2);
+  const kill = (npc) => {
+    npc.setHitpoints(0);
+    const from = now();
+    W.tick(1);
+    const next = p.beasts.at(-1);
+    assert.equal(next.born.tick - from, 1);
+    return next;
+  };
+  const [bear] = alive(p, 1060);
+  let next = kill(bear);
+  assert.deepEqual([next.born.id, next.born.tile], [1061, [3014, 5228]]); // rsprox ef167fcf tick 1879
+  next = kill(next);
+  assert.deepEqual([next.born.id, next.born.tile], [1060, [3023, 5244]]); // rsprox 00053d5d tick 572
+  next = kill(alive(p, 1062)[0]);
+  assert.equal(next.born.id, 1065);
+  next = kill(next);
+  assert.equal(next.born.id, 1062);
+});
+
+const radius = (npc) => npc.getMovementCoordinator().getRadius();
+
+test("the angry beasts roam as far as recorded, and no farther", async (t) => {
+  const p = await inRoom(t, 2);
+  assert.deepEqual([1060, 1061, 1062, 1065].map((id) => radius(alive(p, id)[0])), [11, 4, 8, 3]);
+});
+
 test("an illusion goes the tick after its eighth hit", async (t) => {
   const p = await inRoom(t, 6);
   const [illusion] = alive(p, 1068);

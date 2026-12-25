@@ -1,7 +1,7 @@
 /**
  * The room of anger. Four angry monsters, one of each kind, and a rack with the only weapon that hurts each: a hit
- * with it deals up to ten times the player's own and fills the rage bar (soulbane_anger_damagedealt, 1,500), a dead
- * monster is replaced at once, and no combat experience is paid. A full bar sends the anger back at them, and the
+ * with it deals up to ten times the player's own and fills the rage bar (soulbane_anger_damagedealt, 1,500), another kind
+ * takes a dead one's place at once, and no combat experience is paid. A full bar sends the anger back at them, and the
  * player sees Tolna leave home.
  */
 const { HEAD, NPC, ROOM, STAGE, VARBIT } = require("./Common.SoulsBane");
@@ -17,6 +17,21 @@ const ATTACK_XP = 40;
 
 const SPAWNS = [[NPC.BEAR, [3025, 5234]], [NPC.UNICORN, [3014, 5228]], [NPC.RAT, [3029, 5222]], [NPC.GOBLIN, [3035, 5237]]];
 const SPAWN_TILE = new Map(SPAWNS);
+/**
+ * How far each roams from its place: the farthest of the recordings, from where a kill's successor appears (the rat's and
+ * the goblin's, which nobody killed, from their places above).
+ */
+const WANDER = new Map([[NPC.BEAR, 11], [NPC.UNICORN, 4], [NPC.RAT, 8], [NPC.GOBLIN, 3]]);
+/**
+ * What takes a dead one's place, and where: a unicorn for each of the six bears killed in rsprox 00053d5d and ef167fcf, a bear
+ * for each of the seven unicorns. Ours: that rats and goblins trade places too, which no public recording shows.
+ */
+const SUCCESSOR = new Map([
+  [NPC.BEAR, [NPC.UNICORN, SPAWN_TILE.get(NPC.UNICORN)]],
+  [NPC.UNICORN, [NPC.BEAR, [3023, 5244]]],
+  [NPC.RAT, [NPC.GOBLIN, SPAWN_TILE.get(NPC.GOBLIN)]],
+  [NPC.GOBLIN, [NPC.RAT, SPAWN_TILE.get(NPC.RAT)]],
+]);
 /** Rack choice -> item, the monster it hurts, its soulbane_anger_weaponmulti value and the sound it is taken with. */
 const WEAPONS = [
   { label: "The Sword", item: 7806, monster: NPC.UNICORN, rack: 1, sound: 2248 },
@@ -31,8 +46,8 @@ const COMBAT_SKILLS = new Set(["ATTACK", "STRENGTH", "DEFENCE", "HITPOINTS", "RA
 const JINGLE = { INTRO: 180, FLASHBACK: 178 };
 const SOUND = { FIRE: 1776, RELEASE: 1781 };
 const SPECIAL = { anim: 3804, graphic: 630, projectile: 631 };
-/** Where the burst flies as well as at the monsters. */
-const BURST = [[3015, 5230], [3024, 5230], [3024, 5221], [3015, 5221], [3033, 5221], [3033, 5230]];
+/** Where the burst flies as well as at the monsters: the last three shots go the same way. */
+const BURST = [[3015, 5230], [3024, 5230], [3024, 5221], [3015, 5221], [3015, 5221], [3015, 5221]];
 /** Where Launa looks after her son. */
 const SON_GONE = [3244, 3407];
 
@@ -52,11 +67,11 @@ function createRageRoom(api, ctx) {
     S.setVarbit(player, VARBIT.RAGE_FLAMES_OUT, done ? 1 : 0);
     S.setVarbit(player, VARBIT.RAGE_SPECIAL, done ? 1 : 0);
     if (done) return;
-    for (const [id] of SPAWNS) spawn(run, id);
+    for (const [id, tile] of SPAWNS) spawn(run, id, tile);
   }
 
-  function spawn(run, id) {
-    return S.monster(run, id, SPAWN_TILE.get(id), { kind: "anger", id });
+  function spawn(run, id, tile) {
+    return S.monster(run, id, tile, { kind: "anger", id }, { wanderRadius: WANDER.get(id) });
   }
 
   function resume(player) {
@@ -75,7 +90,7 @@ function createRageRoom(api, ctx) {
     const { player } = run;
     S.cinematic(run, true);
     S.held(run);
-    for (const id of [NPC.BEAR, NPC.UNICORN]) S.actor(run, id, SPAWN_TILE.get(id), { wanderRadius: 4 });
+    for (const id of [NPC.BEAR, NPC.UNICORN]) S.actor(run, id, SPAWN_TILE.get(id), { wanderRadius: WANDER.get(id) });
     yield S.REGION_READY;
     S.jingle(run, JINGLE.INTRO);
     S.camera(run, [3039, 5237, 425], [3034, 5239, 300]);
@@ -215,7 +230,7 @@ function createRageRoom(api, ctx) {
 
   function killed(run, meta) {
     if (run.unleashed || ctx.stage(run.player) !== STAGE.RAGE) return;
-    spawn(run, SPAWNS[Misc.getRandom(SPAWNS.length - 1)][0]);
+    spawn(run, ...SUCCESSOR.get(meta.id));
   }
 
   /** The bar is full: "Arrrgghhh!", a burst at everything in the room, and what it showed the player. */

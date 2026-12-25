@@ -269,3 +269,13 @@ test("dropped cheese brings the mouse too; a player on its tile steps west and t
     assert.deepEqual([count(plain, CHEESE), own(plain).length], [0, 0], `${why} it is dropped like any other`);
   }
 });
+
+test("the fountain's words before the diary is read (b02 t5831) and after (bbe t607)", async (t) => {
+  for (const [at, words] of [[3, "You search the fountain and find a secret compartment! Inside it you find a small key. You take the key."],
+    [5, "You search for the secret compartment mentioned in the diary. Inside it you find a small key. You take the key."]]) {
+    const f = actor(t, { at: [2910, 3469, 0], stage: at });
+    await clickLoc(f, FOUNTAIN, 2);
+    until(f, () => count(f, SHED_KEY), "the key");
+    assert.equal(box(f), words);
+  }
+});

@@ -249,6 +249,8 @@ module.exports = function registerWitchsHouseQuest(api) {
   const FOUND_DOOR_KEY = "You find a key hidden under the flower pot.";
   const FOUND_MAGNET = "You find a magnet in the cupboard.";
   const FOUND_SHED_KEY = "You search for the secret compartment mentioned in the diary. Inside it you find a small key. You take the key.";
+  /** Before the diary is read (b02447e6 t5831). */
+  const FOUND_SHED_KEY_UNREAD = "You search the fountain and find a secret compartment! Inside it you find a small key. You take the key.";
   /** With the magnet found already, where the Wiki has other words (4dfe341f t539, b02447e6 t5676, bf3f07c4 t17367). */
   const NOTHING_ELSE = "You don't find anything else that you need.";
   const HAVE_SHED_KEY = "You already have the key that was in the secret compartment in this fountain.";
@@ -564,7 +566,7 @@ module.exports = function registerWitchsHouseQuest(api) {
   function searchFountain(event) {
     const { player } = event;
     if (caughtPlayers.has(player)) return;
-    if (held(player, SHED_KEY_ITEM_ID)) {
+    if (keeps(player, SHED_KEY_ITEM_ID)) {
       objectBox(player, SHED_KEY_ITEM_ID, HAVE_SHED_KEY);
       return;
     }
@@ -574,7 +576,8 @@ module.exports = function registerWitchsHouseQuest(api) {
     }
     player.getInventory().adds(SHED_KEY_ITEM_ID, 1);
     if (!held(player, SHED_KEY_ITEM_ID)) return;
-    objectBox(player, SHED_KEY_ITEM_ID, FOUND_SHED_KEY);
+    const unread = quest.getStage(player) === STAGE_UNLOCKED_BACK_DOOR;
+    objectBox(player, SHED_KEY_ITEM_ID, unread ? FOUND_SHED_KEY_UNREAD : FOUND_SHED_KEY);
   }
 
   function spawnExperiment(player) {

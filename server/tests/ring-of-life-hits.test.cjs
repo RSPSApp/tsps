@@ -277,6 +277,7 @@ test('a push that hurts does it once the wearer has come to rest; one who is hel
 
 test('poison, venom, burns, bleeds and disease do not do it (no source says they do)', () => {
   const { Skill, CombatFactory } = core;
+  const QuestBurn = plugin('quests/finaldawn/Burn.TheFinalDawn');
   const skills = it.getSkillManager();
   for (const [name, start, stop] of [
     ['poison', () => CombatFactory.poisonEntity(it, 30), () => it.setPoisonDamage(0)],
@@ -285,6 +286,7 @@ test('poison, venom, burns, bleeds and disease do not do it (no source says they
       () => api.emitCustomEvent('combat:clear-burn', { target: it })],
     ['bleed', () => api.emitCustomEvent('combat:bleed', { target: it, damage: 1 }),
       () => api.emitCustomEvent('combat:clear-bleed', { target: it })],
+    ["The Final Dawn's burn", () => QuestBurn.setAlight(it, it), () => QuestBurn.clear(it)],
     ['disease', () => {
       // At 1 in every other skill it takes Hitpoints.
       for (const skill of Skill.values()) if (skill !== Skill.HITPOINTS) skills.setMaxLevels(skill, 1, false).setCurrentLevel(skill, 1, false);
@@ -303,6 +305,32 @@ test('poison, venom, burns, bleeds and disease do not do it (no source says they
   queue(red(1));
   World.tick();
   saved();
+});
+
+test("nor do the bleeds of a player's special attack (Bear Down, Phantom Strike)", async (t) => {
+  const { CHARGES_META, DEPOSIT_META } = plugin('items/RevenantWeapons.plugin')._test;
+  for (const [weapon, blow] of [['URSINE_CHAINMACE', 1], ['MORRIGANS_JAVELIN', 4]]) {
+    it = fresh(t, WILDERNESS_30);
+    const attacker = World.player(t, [WILDERNESS_30[0] + 1, WILDERNESS_30[1]]);
+    World.wear(attacker, weapon);
+    const held = attacker.getEquipment().get(core.Equipment.WEAPON_SLOT);
+    if (weapon === 'URSINE_CHAINMACE') {
+      held.setMetaValue(DEPOSIT_META, true);
+      held.setMetaValue(CHARGES_META, 100);
+    }
+    World.fixDice(attacker, it, [blow]);
+    World.tick(2);
+    it.setHitpoints(10 + blow); // the blow leaves one more than 10%, the bleed less
+    attacker.setSpecialPercentage(100);
+    await World.click(attacker, 593, 41, 65535);
+    await World.send(attacker, { type: 'player_option', index: it.getIndex(), option: 1 });
+    assert.ok(World.until(() => it.getHitpoints() <= 10, 15), `${weapon}: the blow`);
+    attacker.getCombat().reset();
+    assert.equal(attacker.getSpecialPercentage(), 50, `${weapon}: the special`);
+    assert.ok(World.until(() => it.getHitpoints() < 10, 10), `${weapon}: the bleed`);
+    notSaved(it, 3);
+    assert.ok(wearsRing(), weapon);
+  }
 });
 
 test('the phoenix necklace goes first, and the ring stays for the next time', () => {

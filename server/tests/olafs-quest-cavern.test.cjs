@@ -261,6 +261,47 @@ test("a scene's clicks are held: a run toggle, Escape, a walk, an emote and a sp
   assert.deepEqual(at(p), [2728, 3747], "free again");
 });
 
+/** Through the gate with the key in the pack, from the west. */
+async function unlock(p) {
+  await clickLoc(p, 23216, 2725, 10168);
+  for (let i = 0; i < 5 && !line(p); i++) tick(p);
+  assert.match(line(p) ?? "", /^This gate has several locks/);
+  await resume(p);
+  tick(p);
+  await World.click(p, 252, 10, -1);
+  tick(p);
+}
+
+// OA t2674, OB t11794, OL t782, OE t8860: opening it sends no varbit; the Wiki's "Brine Rat Cavern" has the rest.
+test("the gate locks again: a key each time from the west, also after the quest, and none from the east", async (t) => {
+  dice(t, 0.9999);
+  for (const stage of [70, 80]) {
+    const p = caver(t, [2725, 10168, 0], { stage, items: [I.KEY, I.KEY] });
+    p.log.length = 0;
+    await unlock(p);
+    assert.deepEqual([at(p), has(p, I.KEY)], [[2726, 10168], 1]);
+    assert.deepEqual(p.log.filter(([, what]) => /^varbit 35/.test(what)), [], "no varbit for it");
+    tick(p, 3);
+    await clickLoc(p, 23216, 2725, 10168);
+    tick(p, 3);
+    assert.deepEqual([at(p), has(p, I.KEY), line(p)], [[2725, 10168], 1, undefined], "back without a key");
+    tick(p, 3);
+    await unlock(p);
+    assert.deepEqual([at(p), has(p, I.KEY)], [[2726, 10168], 0]);
+    tick(p, 3);
+    await clickLoc(p, 23216, 2725, 10168);
+    tick(p, 6);
+    p.messages.length = 0;
+    await clickLoc(p, 23216, 2725, 10168);
+    tick(p, 4);
+    assert.deepEqual([at(p), line(p), p.messages], [[2725, 10168], undefined, ["The gate is locked. One of the skeletons here must carry a key."]]);
+  }
+  const older = caver(t, [2725, 10168, 0], { bits: 1 << 5 });
+  await clickLoc(older, 23216, 2725, 10168);
+  tick(older, 4);
+  assert.deepEqual(at(older), [2725, 10168], "an older save's open gate is locked too");
+});
+
 /** Everything that takes a player away, as the game does it. */
 const TAKEN = {
   "a spell": (p) => core.TeleportHandler.teleport(p, new core.Location(3213, 3424, 0), core.TeleportType.NORMAL, false),
@@ -323,4 +364,16 @@ test("a fallen player swims from the splash until they are washed up, or until s
     }
     assert.deepEqual(stances, [[4, SWIM], [cut ? 6 : 7, null]]);
   }
+});
+
+test("the gate takes the key that was used on it, from its own slot", async (t) => {
+  dice(t, 0.9999);
+  const p = caver(t, [2725, 10168, 0], { items: [I.KEY, I.BREAD, I.KEY] });
+  await World.send(p, { type: "item_on_object", objectId: 23216, x: 2725, y: 10168, itemId: I.KEY, slot: 2, widgetId: core.Inventory.INTERFACE_ID });
+  for (let i = 0; i < 5 && !line(p); i++) tick(p);
+  await resume(p);
+  tick(p);
+  await World.click(p, 252, 10, -1);
+  tick(p);
+  assert.deepEqual([at(p), p.getInventory().getItems().slice(0, 3).map((item) => item.getId())], [[2726, 10168], [I.KEY, I.BREAD, -1]]);
 });

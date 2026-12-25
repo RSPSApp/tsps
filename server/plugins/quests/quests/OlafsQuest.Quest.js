@@ -175,8 +175,7 @@ module.exports = function registerOlafsQuestQuest(api) {
   const BIT_WALKWAY_1 = 1 << 2;
   const BIT_WALKWAY_2 = 1 << 3;
   const BIT_WALL_OPEN = 1 << 4;
-  const BIT_GATE_OPEN = 1 << 5;
-  // 1 << 6 marked a started fight in older saves.
+  // 1 << 5 marked an opened gate and 1 << 6 a started fight in older saves.
   const BIT_ULFRIC_KILLED = 1 << 7;
 
   /** The carving is handed over and the food for it is still to come. */
@@ -727,7 +726,6 @@ module.exports = function registerOlafsQuestQuest(api) {
       WALKWAY_1: BIT_WALKWAY_1,
       WALKWAY_2: BIT_WALKWAY_2,
       WALL_OPEN: BIT_WALL_OPEN,
-      GATE_OPEN: BIT_GATE_OPEN,
       ULFRIC_KILLED: BIT_ULFRIC_KILLED,
     },
   });

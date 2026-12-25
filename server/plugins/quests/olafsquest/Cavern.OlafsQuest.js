@@ -479,27 +479,38 @@ module.exports = function createCavern(api, { quest, scenes, chats, bits, stages
   const LOCKS = new Map([[9, 11040], [10, 11039], [11, 11041], [12, 11042], [13, 11043]]);
   const GATE_BUTTONS = [...LOCKS.keys()].map((component) => (GATE_INTERFACE_ID << 16) | component);
   const KEY_DESPAWN_TICKS = 500;
-  /** The gate each player is trying to unlock. */
+  /** The gate each player is trying to unlock, and with which key. */
   const gateByPlayer = new WeakMap();
 
   const heldKey = (player) => KEY_IDS.find((itemId) => held(player, itemId)) ?? null;
+  const keyInPack = (player) => {
+    const itemId = heldKey(player);
+    return itemId === null ? null : { itemId, slot: player.getInventory().getSlotForItemId(itemId) };
+  };
 
-  function openGate(player, gate, usedKeyId = null) {
-    if (bits.has(player, bits.GATE_OPEN)) {
-      walkThrough(player, gate, GATE_OPEN_ID); // ours: no recording goes back through it
+  /**
+   * It locks again behind everyone. Opening it sets no varbit (OA t2674, OB t11794: varp 996 stays), and the Wiki ("Brine
+   * Rat Cavern") has it need a key every time from the west, also after the quest, and none from the east.
+   */
+  function openGate(player, gate, usedKey = null) {
+    if (scenes.isPlaying(player)) return; // has just slipped
+    if (player.getLocation().getX() > gate.getLocation().getX()) {
+      chats.arrive(player, () => walkThrough(player, gate, GATE_OPEN_ID));
       return;
     }
-    const keyId = usedKeyId ?? heldKey(player);
-    if (keyId === null) {
-      player.sendMessage("The gate is locked. One of the skeletons here must carry a key."); // ours
-      return;
-    }
+    const key = usedKey ?? keyInPack(player);
+    if (key === null) player.sendMessage("The gate is locked. One of the skeletons here must carry a key."); // ours
+    else chats.arrive(player, () => showLocks(player, gate, key)); // OB t11784-11786, OL t772-774, OE t8851-8853
+  }
+
+  function showLocks(player, gate, key) {
+    if (!inSlot(player, key)) return;
     chats.textBox(player, GATE_TEXT, () => {
-      if (!held(player, keyId)) return;
+      if (!inSlot(player, key)) return;
       const uid = (GATE_INTERFACE_ID << 16) | GATE_KEY_COMPONENT;
-      gateByPlayer.set(player, { gate, keyId });
+      gateByPlayer.set(player, { gate, key });
       player.getPacketSender()
-        .sendInterfaceRawModel(uid, CacheDefinitions.getItem(keyId).model)
+        .sendInterfaceRawModel(uid, CacheDefinitions.getItem(key.itemId).model)
         .sendInterfaceAngle(uid, 500, 510, 247)
         .sendInterfaceScript(OPEN_SCRIPT_ID, GATE_OPEN_SCRIPT_ARGS);
       openPuzzle(player, GATE_INTERFACE_ID);
@@ -512,13 +523,11 @@ module.exports = function createCavern(api, { quest, scenes, chats, bits, stages
     if (event.action !== 1) return;
     event.handled = true;
     const attempt = gateByPlayer.get(player);
-    if (!attempt || quest().getStage(player) < stages.IN_CAVE || bits.has(player, bits.GATE_OPEN)) return;
-    if (!atPuzzle(player, GATE_INTERFACE_ID)) return;
+    if (!attempt || quest().getStage(player) < stages.IN_CAVE || !atPuzzle(player, GATE_INTERFACE_ID)) return;
     // Ours: a wrong lock does nothing.
-    if (LOCKS.get(buttonId & 0xffff) !== attempt.keyId || !held(player, attempt.keyId)) return;
+    if (LOCKS.get(buttonId & 0xffff) !== attempt.key.itemId || !inSlot(player, attempt.key)) return;
     gateByPlayer.delete(player);
-    player.getInventory().deleteNumber(attempt.keyId, 1);
-    bits.set(player, bits.GATE_OPEN);
+    player.getInventory().deleteAtSlot(attempt.key.slot, 1);
     leavePuzzle(player);
     walkThrough(player, attempt.gate, GATE_OPEN_ID);
   }
@@ -649,7 +658,7 @@ module.exports = function createCavern(api, { quest, scenes, chats, bits, stages
     if (objectId === GATE_ID && KEY_IDS.includes(itemId)) {
       event.handled = true;
       const gate = event.object ?? MapObjects.get(GATE_ID, new Location(2725, WALKWAY_Y, 0), null);
-      if (gate) openGate(player, gate, itemId);
+      if (gate) openGate(player, gate, { itemId, slot: event.itemSlot });
     } else if (SECTIONS.has(objectId) && (itemId === BARREL_ID || itemId === BARREL_GROUND_ID)) {
       event.handled = true;
       const section = SECTIONS.get(objectId);

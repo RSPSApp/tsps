@@ -405,7 +405,7 @@ test("skeletons still drop keys after unlocking the gate and completing the ques
   ticks(f, 2);
   assert.equal(has(f, I.KEY), 0);
   kill();
-  assert.equal(keys(), 2, "the open gate and a key on the ground do not prevent a drop");
+  assert.equal(keys(), 2, "a key on the ground does not prevent a drop");
   olaf().complete(f.p);
   assert.equal(varbit(f, V.STAGE), 80);
   kill();

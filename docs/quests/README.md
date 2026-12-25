@@ -192,7 +192,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [The Ribbiting Tale of a Lily Pad Labour Dispute](the-ribbiting-tale-of-a-lily-pad-labour-dispute/README.md) | 🔁 needs recheck | 2026-12-02 | agent | claude-sonnet-5-5 | 2 |
 | [The Slug Menace](the-slug-menace/README.md) | untested |  |  |  |  |
 | [The Tourist Trap](the-tourist-trap/README.md) | untested |  |  |  |  |
-| [The Writing's on the Wall](writings-on-the-wall/README.md) | 🔄 in progress |  | agent | claude-sonnet-5-5 | 9 |
+| [The Writing's on the Wall](writings-on-the-wall/README.md) | 🔄 in progress |  | agent | claude-opus-5-6 | 13 |
 | Throne of Miscellania | untested |  |  |  |  |
 | [Tower of Life](tower-of-life/README.md) | untested |  |  |  |  |
 | [Tree Gnome Village](tree-gnome-village/README.md) | 🔁 needs recheck | 2026-10-29 | agent | grok-4.7 |  |

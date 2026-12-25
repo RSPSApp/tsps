@@ -27,6 +27,7 @@ test("the quest's buildings answer for themselves inside the Piscarilius patrol'
   const areaAt = (x, y) => AreaManager.get(new core.Location(x, y, 0))?.constructor.name;
   assert.equal(areaAt(1754, 3779), "JensenHouseArea");
   assert.equal(areaAt(1787, 3780), "CellArea");
+  assert.equal(areaAt(1785, 3780), "CellArea", "to its west wall");
   assert.equal(areaAt(1496, 3635), "WarTentArea");
   assert.equal(areaAt(1806, 3723), "PiscariliusPatrol", "the patrol still has the rest of the district");
 });

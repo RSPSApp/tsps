@@ -498,3 +498,22 @@ test("the chest comes up from every tile the recordings dug on, and the key stea
   await dig(f);
   assert.equal(h.shown(f), null);
 });
+
+// --- The end ------------------------------------------------------------------------------------------------
+
+test("577cff7c tick 1645, 98a0c03b 1661, d189294a 28657: the scroll's model, place, lines and jingle", async (t) => {
+  const f = await reach(t, "the finale"), sender = f.player.getPacketSender(), sent = [];
+  for (const name of ["sendJingle", "sendItemOnInterfaces", "sendInterfacePosition"]) {
+    const original = sender[name].bind(sender);
+    sender[name] = (...args) => { sent.push([name, ...args]); return original(...args); };
+  }
+  await h.continueLine(f);
+  assert.equal(h.stage(f), COMPLETE);
+  assert.deepEqual(sent.filter(([name]) => name === "sendJingle").map(([, id]) => id), [152]);
+  assert.deepEqual(sent.find(([name, uid]) => name === "sendItemOnInterfaces" && uid === ((153 << 16) | 5))?.slice(2, 4), [I.ENCHANTED_KEY, 400]);
+  assert.deepEqual(sent.find(([name]) => name === "sendInterfacePosition")?.slice(1), [(153 << 16) | 5, 78, 128]);
+  const lines = new Map(f.calls.filter((c) => c.name === "sendString" && c.args[1] >>> 16 === 153).map((c) => [c.args[1] & 0xffff, c.args[0]]));
+  assert.equal(lines.get(4), "You have completed Making History!");
+  assert.deepEqual([9, 10, 11, 12, 13, 14, 15].map((child) => lines.get(child)), ["3 Quest Points", "1,000 Prayer XP", "1,000 Crafting XP", "750 Coins", "The Enchanted Key", "", ""]);
+  assert.deepEqual([count(f, I.COINS), count(f, I.LETTER_5), count(f, I.ENCHANTED_KEY)], [750, 0, 1]);
+});

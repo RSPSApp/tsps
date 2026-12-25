@@ -1463,7 +1463,7 @@ module.exports = function registerMakingHistoryQuest(api) {
       return stage >= STAGE_STARTED ? WIRE_STARTED : 0;
     },
     questPoints: 3,
-    // The scroll's lines and model as live shows them (capture tick 1529).
+    // The scroll's lines, model and jingle as live sends them (577cff7c tick 1645, 98a0c03b 1661, d189294a 28657).
     xpRewards: [
       { skillId: Skill.PRAYER.getIndex(), amount: 1000, label: "Prayer" },
       { skillId: Skill.CRAFTING.getIndex(), amount: 1000, label: "Crafting" },
@@ -1472,6 +1472,9 @@ module.exports = function registerMakingHistoryQuest(api) {
     rewardItemLabel: "750 Coins",
     otherRewards: ["The Enchanted Key"],
     scrollItemId: ENCHANTED_KEY,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
+    completionJingleId: 152,
     buildJournal,
     onReward: grantReward,
   });

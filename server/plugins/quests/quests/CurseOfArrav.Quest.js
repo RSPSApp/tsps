@@ -23,7 +23,7 @@
  *   29 cleared the last one: the cellar's stairs
  *   30 climbed into Zemouregal's Fort
  *   32 spoke to Arrav         34 searched the flame tapestry
- *   38 gave the plans to Elias (heist briefing)  42 Elias departs for the base
+ *   38 gave the plans to Elias (heist briefing)  40 saw the base in them  42 Elias departs for the base
  *   44 met Elias outside the base (chose "Ready when you are.")
  *   46 opened the base's inner door with the Base key
  *   48 opened the vault's metal doors
@@ -55,7 +55,7 @@
  *   wiki's wording, which names no coordinates - QuestHelper only fixes the two
  *   key skeletons (50350, 50353) and the south mural (55790), which are used;
  * - the mastaba spear traps (Odd markings) are in ../coa/SpearTraps.CurseOfArrav.js, the Trollweiss tunnels in
- *   ../coa/Tunnels and Arrav at the fort in ../coa/Fort;
+ *   ../coa/Tunnels, Arrav at the fort in ../coa/Fort and the plan's cutscene in ../coa/Plan;
  * - quest requirement checks (Defender of Varrock, Troll Romance, the listed
  *   skills) are not enforced here; members gating is the quest list's job.
  */
@@ -313,6 +313,7 @@ module.exports = function registerCurseOfArravQuest(api) {
 
   let quest;
   let tunnels;
+  let plan;
   let worldInstalled = false;
   const baseEliasByPlayer = new Map();
 
@@ -799,9 +800,10 @@ module.exports = function registerCurseOfArravQuest(api) {
       case ACTION_PLANS_GIVEN:
         if (held(player, BASE_PLANS_ITEM_ID)) player.getInventory().deleteNumber(BASE_PLANS_ITEM_ID, 1);
         ensureStage(player, STAGE_PLANS_GIVEN);
+        event.box = { items: [BASE_PLANS_ITEM_ID] };
         return;
       case ACTION_ELIAS_DEPARTS:
-        ensureStage(player, STAGE_ELIAS_DEPARTS);
+        plan.depart(event);
         return;
       case ACTION_TAPESTRY_FOUND:
         if (!baseKeySpent(player) && !held(player, BASE_KEY_ITEM_ID)) {
@@ -1364,4 +1366,5 @@ module.exports = function registerCurseOfArravQuest(api) {
   const progress = { stage: (player) => quest.getStage(player), advance: ensureStage, active: questActive, begun: questBegun };
   tunnels = require("../coa/Tunnels.CurseOfArrav")(api, progress);
   require("../coa/Fort.CurseOfArrav")(api, progress);
+  plan = require("../coa/Plan.CurseOfArrav")(api, progress);
 };

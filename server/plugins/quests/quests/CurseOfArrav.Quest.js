@@ -64,7 +64,6 @@ module.exports = function registerCurseOfArravQuest(api) {
     GameObject,
     MapObjects,
     ObjectManager,
-    RegionManager,
     Skill,
     ItemIdentifiers,
     NpcIdentifiers,
@@ -348,33 +347,6 @@ module.exports = function registerCurseOfArravQuest(api) {
   function objectTile(event) {
     const location = event.location ?? event.object?.getLocation?.();
     return location ? { x: location.x ?? location.getX?.(), y: location.y ?? location.getY?.(), z: location.z ?? location.getZ?.() } : null;
-  }
-
-  /** Mirror the player to the first free tile on the far side of an object. */
-  function stepAcross(player, location) {
-    const current = player.getLocation();
-    const dx = current.getX() - location.x;
-    const dy = current.getY() - location.y;
-    if (Math.abs(dx) >= Math.abs(dy)) {
-      const step = dx >= 0 ? -1 : 1;
-      for (let n = 1; n <= 3; n++) {
-        const tile = new Location(location.x + step * n, current.getY(), current.getZ());
-        if (!RegionManager.blocked(tile, null)) {
-          player.moveTo(tile);
-          return true;
-        }
-      }
-      return false;
-    }
-    const step = dy >= 0 ? -1 : 1;
-    for (let n = 1; n <= 3; n++) {
-      const tile = new Location(current.getX(), location.y + step * n, current.getZ());
-      if (!RegionManager.blocked(tile, null)) {
-        player.moveTo(tile);
-        return true;
-      }
-    }
-    return false;
   }
 
   function startPageTranscript(player, variant, npcId = GOLEM_GUARD_NPC_ID) {
@@ -958,7 +930,7 @@ module.exports = function registerCurseOfArravQuest(api) {
       if (quest.getStage(player) < STAGE_MET_AT_BASE || !held(player, BASE_KEY_ITEM_ID)) return;
       player.getInventory().deleteNumber(BASE_KEY_ITEM_ID, 1);
       setBit(player, BIT_BASE_KEY_USED);
-      player.sendMessage("You use the key to unlock the door."); // the user's recording, tick 10884
+      player.sendMessage("You use the key to unlock the door."); // recorded 2026-12-25, tick 10884
       player.getPacketSender().sendSoundEffect(2419, 1, 0, 255);
     }
     if (quest.getStage(player) >= STAGE_MET_AT_BASE) ensureStage(player, STAGE_INNER_DOOR_OPEN);
@@ -1213,7 +1185,7 @@ module.exports = function registerCurseOfArravQuest(api) {
   // A durable stage records what was done; OSRS's value is what comes next. Quest Helper's 2 is still the start talk and its 4 the
   // way into the tomb, and the cache opens the Trollweiss cave at 20, has Arrav at the fort at 32 only and empties the pedestal at 53.
   // A saved 20 has no rubble left to mine, so it is sent as 30, up the cellar stairs. 46 is live's own until the sewer
-  // is crossed (48); 50 has the code key and 52 the vault's doors open (the user's recording, ticks 10884-11092).
+  // is crossed (48); 50 has the code key and 52 the vault's doors open (recorded 2026-12-25, ticks 10884-11092).
   const NEXT_PHASE = new Map([
     [STAGE_STARTED, 4], [STAGE_ENTERED_TOMB, 6], [STAGE_DOORS_OPEN, 10], [STAGE_GOLEM_DEAD, 12],
     [STAGE_JAR_FILLED, 18], [STAGE_JAR_SHOWN, 20], [STAGE_IN_TUNNELS, 30], [STAGE_TUNNELS_CLEARED, 30], [STAGE_AT_FORT, 32], [STAGE_ARRAV_MET, 34], [STAGE_TAPESTRY_SEARCHED, 36],
@@ -1273,6 +1245,7 @@ module.exports = function registerCurseOfArravQuest(api) {
 
   api.onServerStartup(installWorld);
   api.onPlayerLogin(handleLogin);
+  api.onPlayerLogout(handleLogout);
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:hook", handleDialogueHook);
@@ -1308,7 +1281,7 @@ module.exports = function registerCurseOfArravQuest(api) {
     },
     // A full pack is the transcript's own "not enough room" branch (CONDITION_CHEST_FULL).
     chestOpened: (player) => startPageTranscript(player, "heart-heist-searching-the-chest"),
-    /** The key goes as the doors unlatch (the user's recording, tick 11092). */
+    /** The key goes as the doors unlatch (recorded 2026-12-25, tick 11092). */
     vaultUnlocked(player) {
       if (held(player, CODE_KEY_ITEM_ID)) player.getInventory().deleteNumber(CODE_KEY_ITEM_ID, 1);
       ensureStage(player, STAGE_METAL_DOORS_OPEN);

@@ -593,7 +593,7 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       closeTicks: 2,
       openSoundId: 62,
     }),
-    // The metal doors of the vault in Zemouregal's Base (mah3_base_door 50517 and its mirror 50518): the user's revision 243
+    // The metal doors of the vault in Zemouregal's Base (mah3_base_door 50517 and its mirror 50518): a revision 243
     // The Curse of Arrav recording, ticks 11095-11097. CurseOfArrav.Quest decides who may pass (door:toggle).
     Object.freeze({
       closed: [[O.METAL_DOORS, 3612, 4582, 0, 2], [O.METAL_DOORS_2, 3612, 4583, 0, 2]],

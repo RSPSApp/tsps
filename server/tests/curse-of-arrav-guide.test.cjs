@@ -194,7 +194,7 @@ test("the heist: from Elias at the base to the pedestal", async (t) => {
 test("each saved stage logs in on the guide's next step", async (t) => {
   const f = actor(t, 0, [3505, 3036, 0]);
   for (const [stage, coa] of [[0, 0], [2, 4], [4, 6], [6, 6], [8, 10], [10, 12], [12, 14], [14, 14], [16, 18], [18, 20], [20, 30], [30, 32], [32, 34],
-    [34, 36], [38, 38], [42, 42], [44, 44], [46, 46], [47, 50], [48, 52], [50, 52], [52, 54], [56, 58], [58, 60]]) {
+    [34, 36], [38, 38], [42, 42], [44, 44], [46, 46], [47, 50], [48, 52], [50, 52], [52, 56], [53, 54], [54, 56], [56, 58], [58, 60]]) {
     h.quest().setStage(f.player, stage);
     f.player.getPacketSender().sendVarbit(COA, 1);
     h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });

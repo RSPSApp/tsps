@@ -154,45 +154,6 @@ test("on foot from the inner door to the storage room and out to the vault's cor
   assert.ok(loc(50517, [3612, 4582]) && loc(50518, [3612, 4583]), "which stay shut");
 });
 
-test("taking the heart ends the quest at the oasis, not shut in the vault", async (t) => {
-  const f = actor(t, 50, [3637, 4582, 0]);
-  const said = await h.converse(f, () => h.clickObject(f, 50538, [3638, 4582]));
-  assert.equal(h.quest().isComplete(f.player), true, JSON.stringify(said.slice(-3)));
-  assert.deepEqual(where(f), [3505, 3036, 0], "Elias teleports the player and himself back to the Uzer Oasis");
-  assert.ok(said.some((line) => line.includes("That was a close one!")), "the conversation goes on there");
-});
-
-test("whoever leaves after the rescue finishes the quest with Elias at the oasis", async (t) => {
-  const leave = {
-    "walking away": async (f) => { await h.dispatch(f, { type: "move", worldX: 3503, worldY: 3034, modifierFlags: 0 }); h.ticks(f, 6); },
-    "logging out": async (f) => {
-      f.player.getPacketSender().sendInterfaceRemoval();
-      h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
-      h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
-    },
-  };
-  const mining = (f) => f.player.getSkillManager().getExperience(h.core.Skill.MINING);
-  for (const [how, go] of Object.entries(leave)) {
-    const f = actor(t, 50, [3637, 4582, 0]);
-    const xp = mining(f);
-    assert.equal(elias(f), 6, "he waits outside the base during the heist");
-    await h.clickObject(f, 50538, [3638, 4582]);
-    for (let i = 0; i < 40 && h.shown(f)?.text !== "That was a close one!"; i++) await h.continueLine(f);
-    assert.equal(h.shown(f)?.text, "That was a close one!");
-    await go(f);
-    assert.equal(h.shown(f), null, `${how} closes the chat`);
-    assert.deepEqual([h.stage(f), h.quest().isComplete(f.player), mining(f) - xp], [56, false, 0], how);
-    assert.equal(elias(f), 5, `${how}: Elias stands at the oasis, and no longer outside the base`);
-
-    const npc = [...h.core.World.getNpcs()].find((n) => n?.getId() === 14123);
-    await h.talk(f, npc);
-    assert.equal(h.shown(f)?.text, "That was a close one!", "he goes on from the first line after the teleport");
-    const said = await h.converse(f, async () => {});
-    assert.ok(said.some((line) => line.includes("Until we meet again.")), JSON.stringify(said.slice(-3)));
-    assert.deepEqual([h.quest().isComplete(f.player), mining(f) - xp, elias(f)], [true, 40000, 7], how);
-  }
-});
-
 test("a finished player whose save is in the vault walks out", async (t) => {
   const f = actor(t, 58, [3637, 4582, 0]);
   await open(f, 50543, [3621, 4582]);
@@ -291,7 +252,7 @@ test("Elias is at the oasis until the heist and after it, and gone once the ques
   const oasis = [...h.core.World.getNpcs()].filter((npc) => npc && npc.getLocation().getX() === 3505 && npc.getLocation().getY() === 3037);
   assert.deepEqual(oasis.map((npc) => npc.getId()), [14123], "the cache's own oasis Elias, shown while varbit 9658 is 5");
   const f = actor(t, 0, [3505, 3036, 0]);
-  for (const [stage, vis] of [[0, 5], [2, 5], [38, 5], [42, 6], [44, 6], [52, 6], [56, 5], [58, 7]]) {
+  for (const [stage, vis] of [[0, 5], [2, 5], [38, 5], [42, 6], [44, 6], [50, 6], [52, 7], [53, 7], [54, 7], [56, 5], [58, 7]]) {
     h.quest().setStage(f.player, stage);
     h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
     assert.equal(elias(f), vis, `stage ${stage}`);

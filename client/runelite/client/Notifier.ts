@@ -85,22 +85,22 @@ export function watchNotificationSettings(config: ConfigSource): () => void {
 }
 
 /**
- * Shows the browser notification. Android Chrome refuses `new Notification()` and only shows one
- * through the service worker, so that is tried first; without a worker (dev builds, browsers
- * without one) the page's own Notification is used.
+ * Shows the browser notification; a click brings this tab forward. Android Chrome refuses
+ * `new Notification()`, so there the service worker shows it. The worker gets the text as a
+ * message, because that tells it which tab a click belongs to.
  */
 async function show(message: string): Promise<void> {
     try {
-        const registration = typeof navigator !== "undefined" && "serviceWorker" in navigator
-            ? await navigator.serviceWorker.getRegistration()
-            : undefined;
-        if (registration) {
-            await registration.showNotification(APP_NAME, { body: message });
-            return;
-        }
+        const notification = new Notification(APP_NAME, { body: message });
+        notification.onclick = () => {
+            window.focus();
+            notification.close();
+        };
+        return;
     } catch {}
     try {
-        new Notification(APP_NAME, { body: message });
+        const registration = await navigator.serviceWorker.getRegistration();
+        registration?.active?.postMessage({ title: APP_NAME, body: message });
     } catch {}
 }
 

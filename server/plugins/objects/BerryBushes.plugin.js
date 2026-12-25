@@ -4,9 +4,10 @@
  * https://oldschool.runescape.wiki/w/Cadava_bush_(wild)
  *
  * Each bush holds 2 berries. "Pick-from" takes one and steps the bush down a stage
- * (2 berries -> 1 berry -> empty); 200 ticks after its last pick the bush is full again, in one
- * step: on rsprox.com e5a183a5aba34df6ae6c1ceb6ee0b4d3 (rev 242, world 309, ticks 2838-3063) three
- * emptied cadava bushes go straight from empty to two berries. Ours: a redberry bush does the same.
+ * (2 berries -> 1 berry -> empty); 200 ticks after its last pick starts the bush is full again, in one
+ * step: on rsprox.com e5a183a5aba34df6ae6c1ceb6ee0b4d3 (rev 242, world 309, ticks 2837-3063) three
+ * emptied cadava bushes go straight from empty to two berries, each 199 ticks after its last berry, which
+ * comes a tick after the pick starts. Ours: a redberry bush does the same.
  * An empty bush says "There are no berries on this bush at the moment."
  *
  * As captured (rsprox recording 75, fai_varrock_redberrybush_2): the player faces the bush
@@ -32,7 +33,8 @@
  * berries says each of the four bushes regrows in 2 minutes (docs/quests/romeo-and-juliet/README.md).
  */
 const PICK_ANIMATION_NAME = "picking_low";
-const REGROW_TICKS = 200;
+/** From the last berry, which comes a tick after its pick starts: two minutes from that start, as recorded. */
+const REGROW_TICKS = 199;
 const EMPTY_MESSAGE = "There are no berries on this bush at the moment.";
 const FULL_INVENTORY_MESSAGE = "Your inventory is too full to pick the berries from the bush.";
 const TAILORED_BUSH_ID = 33183;

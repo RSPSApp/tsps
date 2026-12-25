@@ -73,7 +73,7 @@ function runTask(expectedDelay) {
     return [...log];
 }
 
-test('two picks empty the bush; 200 ticks after the last one it is full again, in one step', () => {
+test('two picks empty the bush; 199 ticks after the last berry it is full again, in one step', () => {
     const full = new GameObject(REDBERRY[0], location);
     assert.deepEqual(click(full), ['anim 2282']);
     assert.deepEqual(click(full), [], 'one pick at a time per bush');
@@ -86,7 +86,7 @@ test('two picks empty the bush; 200 ticks after the last one it is full again, i
 
     assert.deepEqual(click(new GameObject(REDBERRY[2], location)), ['There are no berries on this bush at the moment.']);
     assert.equal(tasks.length, 1);
-    assert.deepEqual(runTask(200), [`remove ${REDBERRY[2]}`, `add ${REDBERRY[0]}`]);
+    assert.deepEqual(runTask(199), [`remove ${REDBERRY[2]}`, `add ${REDBERRY[0]}`]);
     assert.equal(tasks.length, 0);
     assert.equal(BerryBushes._test.bushStates.size, 0);
 });

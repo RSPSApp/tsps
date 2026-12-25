@@ -380,8 +380,8 @@ for (const bush of WILD_BUSHES) {
     const stands = () => core.MapObjects.getObjectsAt(new core.Location(...bush.at), null).map((object) => object.getId()).filter((id) => bush.locs.includes(id));
     const had = () => f.of("item").length + g.of("item").length;
     const pick = async (who) => { for (const each of who) await press(each, { loc: stands().at(-1), at: bush.at }); worldTick([f, g], 2); };
-    // The bush is full again on tick 200; a click that comes on it is still one on the one-berry bush.
-    for (const [clicked, taken, left] of [[198, 1, none], [199, 0, full], [200, 0, full], [201, 1, one]]) {
+    // The bush is full again on tick 199; a click that comes on it is still one on the one-berry bush.
+    for (const [clicked, taken, left] of [[197, 1, none], [198, 0, full], [199, 0, full], [200, 1, one]]) {
       await pick([f]);
       assert.deepEqual(stands(), [one]);
       worldTick([f, g], clicked - 1);
@@ -392,13 +392,18 @@ for (const bush of WILD_BUSHES) {
       worldTick([f, g], 400);
       assert.deepEqual(stands(), [full], `full again after a click on tick ${clicked}`);
     }
+    /** The first tick on which the bush is no longer `id`. */
+    const leaves = (id) => {
+      for (let n = 0; stands()[0] === id; n++) { assert.ok(n < 400, `still ${id}`); worldTick([f, g], 1); }
+      return core.World.getProcessCycle();
+    };
     await pick([f]);
-    await pick([g]);
+    await press(g, { loc: one, at: bush.at });
+    const emptied = leaves(one);
     assert.deepEqual(stands(), [none], "two berries, as before");
-    worldTick([f, g], 198);
-    assert.deepEqual(stands(), [none]);
-    worldTick([f, g], 2);
+    const filled = leaves(none);
     assert.deepEqual(stands(), [full], "both berries at once");
+    assert.equal(filled - emptied, 199, "as three cadava bushes on rsprox.com e5a183a5aba34df6ae6c1ceb6ee0b4d3 (2838 to 3037, 2848 to 3047, 2864 to 3063)");
     assert.deepEqual([...new Set([...f.of("item"), ...g.of("item")])], [bush.item]);
   });
 }

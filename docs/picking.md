@@ -43,7 +43,7 @@ The four crop seed drops are the Wiki drop tables' estimated 3/103 (Drop Rate Pr
 
 ## Redberry and cadava bushes
 
-`server/plugins/objects/BerryBushes.plugin.js`: two berries a bush, and the bush is full again 200 ticks after its last pick, in one step. On rsprox.com `e5a183a5aba34df6ae6c1ceb6ee0b4d3` (revision 242, normal world 309) three cadava bushes were emptied at ticks 2838, 2848 and 2864 and went straight from empty to two berries at 3037, 3047 and 3063. Ours: a redberry bush does the same, as no recording I found shows one coming back; and a click whose pick would land on the tick the bush fills up takes nothing, as the one-berry bush is gone by then.
+`server/plugins/objects/BerryBushes.plugin.js`: two berries a bush, and the bush is full again 200 ticks after its last pick starts, in one step. The berry comes a tick after the start, so that is 199 ticks after the last berry: on rsprox.com `e5a183a5aba34df6ae6c1ceb6ee0b4d3` (revision 242, normal world 309) three cadava bushes were emptied at ticks 2838, 2848 and 2864 and went straight from empty to two berries at 3037, 3047 and 3063. Ours: a redberry bush does the same, as no recording I found shows one coming back; and a click whose pick would land on the tick the bush fills up takes nothing, as the one-berry bush is gone by then.
 
 ## Caerula bushes
 

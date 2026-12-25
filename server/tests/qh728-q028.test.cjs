@@ -212,8 +212,6 @@ function eadgarsRuse({ druidic = 4, trollStronghold = 50, herblore = 31 } = {}) 
 function startQuest(h, p) {
   h.talk(p, N.SANFEW);
   h.toPrompt(p);
-  h.choose(p, 'Ask general questions.');
-  h.toPrompt(p);
   h.choose(p, 'Have you any more work for me, to help reclaim the circle?');
   h.toPrompt(p);
   h.choose(p, 'Yes.');
@@ -346,8 +344,6 @@ test("Eadgar's Ruse runs stage 0 to the cache completion value through the regis
   assert.equal(p.items.get(I.GOUTWEED), 1);
 
   h.talk(p, N.SANFEW);
-  h.toPrompt(p);
-  h.choose(p, 'Ask general questions.');
   h.finish(p);
   assert.equal(stage(), 110, 'Sanfew hand-in reaches the cache completion threshold');
   assert.equal(h.quest.isComplete(p), true);
@@ -361,8 +357,6 @@ test("Eadgar's Ruse runs stage 0 to the cache completion value through the regis
 
   const xp = JSON.stringify(p.xp);
   h.talk(p, N.SANFEW);
-  h.toPrompt(p);
-  h.choose(p, 'Ask general questions.');
   h.toPrompt(p);
   h.choose(p, 'Actually, I don\'t need to speak to you.');
   h.finish(p);
@@ -425,8 +419,6 @@ test('Sanfew does not hand in goutweed before the quest has opened the storeroom
   const variant = h.variant(p, N.SANFEW);
   assert.equal(variant, 'getting-started-talking-to-sanfew');
   h.talk(p, N.SANFEW);
-  h.toPrompt(p);
-  h.choose(p, 'Ask general questions.');
   h.toPrompt(p);
   h.choose(p, 'Have you any more work for me, to help reclaim the circle?');
   h.toPrompt(p);

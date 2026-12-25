@@ -80,6 +80,27 @@ test("the quest starts with a boosted Herblore level of 31, and not below it", a
   assert.equal(h.stage(boosted), 10);
 });
 
+// ---- Sanfew's menus
+
+test("Sanfew offers his serum only once Zogre Flesh Eaters is started", async (t) => {
+  for (const [stage, options] of [[0, "Have you any more work for me, to help reclaim the circle?|Actually, I don't need to speak to you."],
+    [10, "What was I meant to be doing again?|Actually, I don't need to speak to you."]]) {
+    const f = await open(t, { stage, npc: "SANFEW" });
+    await goOn(f);
+    assert.equal(h.shown(f).text, options, "t415");
+    const zogre = player(t, { stage, at: PLACES.SANFEW[0] });
+    h.quest("zogre_flesh_eaters").setStage(zogre.player, h.quest("zogre_flesh_eaters").startedValue ?? 1);
+    await h.talk(zogre, h.spawn(zogre, h.core.NpcIdentifiers.SANFEW, PLACES.SANFEW[1]));
+    await goOn(zogre);
+    assert.equal(h.shown(zogre).text, "Ask about Sanfew Serum.|Ask general questions.");
+    await goOn(zogre, 2);
+    assert.equal(h.shown(zogre).text, options);
+  }
+  const f = await open(t, { stage: 0, npc: "SANFEW" });
+  assert.deepEqual((await play(f, ["Actually, I don't need to speak to you."])).slice(-2),
+    ["player: Actually, I don't need to speak to you.", "Sanfew: Well, we all make mistakes sometimes."]);
+});
+
 // ---- The thistle and the potion
 
 test("the potion gives 77 Herblore experience (t2661; the Wiki's 77.5), and a boosted level will do", async (t) => {

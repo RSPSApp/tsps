@@ -170,6 +170,10 @@ module.exports = function registerEadgarsRuseQuest(api) {
     "X2--j3", "1KAhT3", "iagKKh", // Sanfew's requirements
   ]);
 
+  const SERUM_OPTION = "Ask about Sanfew Serum.";
+  const GENERAL_OPTION = "Ask general questions.";
+  const WORK_OPTION = "Have you any more work for me, to help reclaim the circle?";
+  const NO_NEED_OPTION = "Actually, I don't need to speak to you.";
 
   const SUPPLIES_ATTRIBUTE = "quest.eadgars_ruse.supplies";
   const PETE_ATTRIBUTE = "quest.eadgars_ruse.pete";
@@ -634,12 +638,37 @@ module.exports = function registerEadgarsRuseQuest(api) {
   }
 
   function guardGoutweedOption(notice) {
-    if (notice.npcId !== SANFEW_NPC_ID || !Array.isArray(notice.options)) return;
+    if (notice.handled || notice.npcId !== SANFEW_NPC_ID || !Array.isArray(notice.options)) return;
     const at = notice.options.findIndex((option) => !option?.condition && option?.text === GOUTWEED_TRADE_OPTION);
     if (at < 0 || !quest.isComplete(notice.player)) return;
     const guarded = sanfewGoutweedOptions();
     if (guarded.length === 0) return;
     notice.options = [...notice.options.slice(0, at), ...guarded, ...notice.options.slice(at + 1)];
+  }
+
+  const optionOf = (step, text) => step?.options?.find((entry) => entry?.text === text);
+
+  /** Transcript:Sanfew offers his serum "If Zogre Flesh Eaters has been partially completed:". */
+  function knowsOfSerum(player) {
+    return getRegisteredQuests().find((entry) => entry.key === "zogre_flesh_eaters")?.isStarted(player) === true;
+  }
+
+  /**
+   * Sanfew's menus. Without the serum there is nothing to choose between and he goes on at once (ecddac52 t3752-3755,
+   * bf3b46f2 t10785-10789); his offer of work and "Actually, ..." are one menu (t415), where the dump has the
+   * second inside the first.
+   */
+  function shapeSanfewMenu(notice) {
+    if (notice.handled || notice.npcId !== SANFEW_NPC_ID || notice.playing?.page !== PAGE) return;
+    const general = optionOf(notice, GENERAL_OPTION);
+    if (general && optionOf(notice, SERUM_OPTION) && !knowsOfSerum(notice.player)) {
+      notice.options = [general];
+      notice.direct = true;
+      return;
+    }
+    if (notice.options?.length !== 1) return;
+    const noNeed = optionOf(optionOf(notice, WORK_OPTION)?.steps.find((step) => optionOf(step, NO_NEED_OPTION)), NO_NEED_OPTION);
+    if (noNeed) notice.options = [...notice.options, { ...noNeed, steps: [...noNeed.steps, { type: "end" }] }];
   }
 
   // ---------------------------------------------------------------------------
@@ -1151,6 +1180,7 @@ module.exports = function registerEadgarsRuseQuest(api) {
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
+  api.onCustomEvent("npc-dialogue:menu", shapeSanfewMenu);
   api.onCustomEvent("npc-dialogue:menu", guardGoutweedOption);
   api.onCustomEvent("door:toggle", guardStoreroomDoor);
   api.onNpcInteraction(handleNpcInteraction);

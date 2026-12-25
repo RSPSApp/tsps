@@ -41,7 +41,7 @@ test('Sanfew can give his optional dirty-clothes advice at stage60 without advan
  const f=actor(t);
  f.player.moveTo(new h.core.Location(2898,3428,1));f.player.needsPlacement=false;
  const sanfew=h.spawn(f,h.core.NpcIdentifiers.SANFEW,[2899,3428,1]);
- const lines=await h.converse(f,()=>h.talk(f,sanfew),['Ask general questions.']);
+ const lines=await h.converse(f,()=>h.talk(f,sanfew),[]);
  assert.ok(lines.some(line=>line.includes('Tegid')&&line.includes('dirty robes')),JSON.stringify(lines));
  assert.equal(h.stage(f),60);
 });

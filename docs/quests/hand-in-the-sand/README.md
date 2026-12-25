@@ -105,7 +105,8 @@ Smaller timing differences, left as the transcript orders them: Bert's scroll an
 - Whether the shop door must be open for the lens (Wiki: "stand in the doorway while the door is open"). Ours: the use
   always walks to the doorway tile (3016,3259) and runs there; the capture has no closed-door attempt. Any item used on
   the counter at the lens step takes the same walk, since the route doesn't name the item.
-- Chathead expressions (the dump has none).
+- Chat heads for the lines no recording shows: they play the default, 589. The 104 recorded ones are in
+  `server/plugins/quests/data/hand-in-the-sand-chatheads.json`.
 
 ## Runs
 

@@ -31,6 +31,7 @@
  * not checked (Ours: the lens is always used from the doorway tile).
  */
 const { onTheWay, taken } = require("../../world/Landing");
+const CHATHEADS = require("../data/hand-in-the-sand-chatheads.json");
 
 module.exports = function registerHandInTheSandQuest(api) {
   const { Animation, Graphic, Location, Skill, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers } = api.core;
@@ -1152,8 +1153,21 @@ module.exports = function registerHandInTheSandQuest(api) {
     }
   }
 
+  /**
+   * A line's recorded chat head. The default (589) stands where no public recording read shows the line: nothing ties a
+   * line's words to its head.
+   */
+  function animateHead(event) {
+    const { playing, step } = event;
+    const heads = CHATHEADS[playing?.page];
+    if (!heads || !step) return;
+    const head = typeof step.player === "string" ? heads.player[step.player] : heads.npc[step.npc ?? step.text];
+    if (head !== undefined) event.expression = head;
+  }
+
   function handleLine(event) {
     if (!event.player || Talk.skips(event)) return;
+    animateHead(event);
     handleDialogueLine(event);
     if (Talk.ours(event)) Talk.holdContinue(event);
   }

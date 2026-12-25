@@ -68,21 +68,26 @@ function keepPlayersFree(api, change) {
     if (free) player.moveTo(free);
   }
 }
-/** A player who logged out on a tile that an event has closed in since then is put beside it. */
-function freeAtLogin(api, { player }) {
-  const { core } = api, at = player.getLocation();
-  if (player.getPrivateArea() || at.getZ() !== 0) return;
+/** The tile beside `at` for someone who left it before an event closed it in; null when they can walk on from it. */
+function freeTile({ core }, at) {
+  if (at.getZ() !== 0) return null;
   const rows = closedInTiles.filter(([x, y]) => x === at.getX() && y === at.getY());
-  if (!rows.length) return;
+  if (!rows.length) return null;
   for (const dx of [-2 * REACH, 0, 2 * REACH]) for (const dy of [-2 * REACH, 0, 2 * REACH]) core.RegionManager.loadMapFiles(at.getX() + dx, at.getY() + dy, false);
-  if (!closedIn(core, at)) return;
-  const free = rows.map(([, , x, y]) => new core.Location(x, y, 0)).find((tile) => clear(core, tile));
-  if (free) player.moveTo(free);
+  if (!closedIn(core, at)) return null;
+  return rows.map(([, , x, y]) => new core.Location(x, y, 0)).find((tile) => clear(core, tile)) ?? null;
 }
 /**
- * The same for a player put back on such a tile from elsewhere, as a random event does when it ends. A tick later, when a
- * private area they came from has let them go.
+ * "events:free-tile" { location, tile }, for whoever puts a player back where they were and leaves something there for them:
+ * a tile to use instead goes into `tile`.
  */
+function answerFreeTile(api, request) { request.tile = freeTile(api, request.location); }
+/** A player who logged out on a tile that an event has closed in since then is put beside it. */
+function freeAtLogin(api, { player }) {
+  const free = player.getPrivateArea() ? null : freeTile(api, player.getLocation());
+  if (free) player.moveTo(free);
+}
+/** The same for a player put back on such a tile without asking. A tick later, when a private area they came from has let them go. */
 function freeOnReturn(api, { player, location }) {
   if (location.getZ() !== 0 || !closedInKeys.has(`${location.getX()},${location.getY()}`)) return;
   const { CountdownTask, TaskManager } = api.core;
@@ -247,4 +252,4 @@ function replay(api, rows, regionId, repair) {
   fillIn(api, here, repair);
 }
 
-module.exports = { change, covered, freeAtLogin, freeOnReturn, keepPlayersFree, layOut, occupied, regionLoaded, replay, stopWaiting, takeAway, taken, tryAgain };
+module.exports = { answerFreeTile, change, covered, freeAtLogin, freeOnReturn, keepPlayersFree, layOut, occupied, regionLoaded, replay, stopWaiting, takeAway, taken, tryAgain };

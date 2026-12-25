@@ -14,11 +14,13 @@ const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
 const { MultiChatboxPrompt } = require("../dist/game/model/menu/MultiChatboxPrompt");
+const { encodeTriggerOnDialogAbort } = require("../dist/net/protocol/ClientProtocol");
 const { setWindow } = require("./helpers/event-window.cjs");
 const Halloween = require("../plugins/world/seasonal/Progress.AllTrickNoTreats");
 const Christmas = require("../plugins/world/seasonal/Progress.ChristmasDinner");
 const RandomEvents = require("../plugins/npcs/random-events/Teleports.RandomEvents");
 const { riddle } = require("../plugins/world/seasonal/data/halloween-2026-scene.json");
+const closedInTiles = require("../plugins/world/seasonal/data/closed-in-tiles.json");
 
 const BOXES = [231, 217, 193, 229, 11], EVENTS = ["christmas-2025", "christmas-2026", "easter-2026", "anniversary-2026", "halloween-2024", "halloween-2025", "halloween-2026"];
 let core, chemist, bartender, next = 1;
@@ -139,6 +141,57 @@ test("a number box that isn't the riddle's stays open when the 2026 Halloween ev
   assert.equal(stage(f), "RIDDLE");
 });
 
+const CHANNEL_TAB = 7, CHANNEL_SETUP = 94;
+const click = (f, groupId, childId, option) => send(f, { type: "widget_action", widgetId: (groupId << 16) | childId, groupId, childId, slot: -1, buttonNum: 1, option });
+const NAME_BOXES = {
+  "the chat-channel tab's Join": { open: f => click(f, CHANNEL_TAB, 19, "Join"),
+    typed: "lumbridge", came: f => f.sent.some(frame => frame.includes("Attempting to join chat-channel...")) },
+  "the chat-channel setup's Set prefix": { open: async f => { await click(f, CHANNEL_TAB, 20, "Setup"); tick(); await click(f, CHANNEL_SETUP, 10, "Set prefix"); },
+    typed: "pumpkins", came: f => f.player.getRelations().getFriendsChatChannelName() === "pumpkins" },
+};
+/** Keeps what the server sends the player's client from here on. */
+function listen(f) {
+  const session = f.player.getSession(), sending = session.sendClientPacket.bind(session);
+  f.sent = [];
+  session.sendClientPacket = frame => { f.sent.push(frame); return sending(frame); };
+}
+const boxClosed = f => f.sent.some(frame => frame.equals(encodeTriggerOnDialogAbort()));
+
+for (const [name, { open, typed, came }] of Object.entries(NAME_BOXES)) {
+  test(`${name} asks for a name over the Chemist's riddle, and the 2026 Halloween event ends: that box stays, and only the riddle is over`, async t => {
+    const f = atTheRiddle(t);
+    await talkTo(f, chemist);
+    await readUntil(f, () => boxOpen(f));
+    await open(f);
+    tick();
+    assert.ok(f.player.getEnteredSyntaxAction(), "a name is asked for");
+    listen(f);
+    setWindow(PM, "halloween-2026", false);
+    assert.equal(boxClosed(f), false, "nothing closes the box on the client");
+    await answer(f, riddle.answer);
+    assert.equal(stage(f), "RIDDLE");
+    await send(f, { type: "dialogue_input", value: typed });
+    tick();
+    assert.equal(came(f), true, "the typed name arrives");
+    assert.equal(boxOpen(f), false);
+  });
+  test(`the Chemist's riddle takes the place of ${name}, and the 2026 Halloween event ends: the riddle's box closes and nothing is left waiting`, async t => {
+    const f = atTheRiddle(t);
+    await talkTo(f, chemist);
+    for (let n = 0; n < 10 && !line(f); n++) tick();
+    await open(f);
+    tick();
+    assert.ok(f.player.getEnteredSyntaxAction(), "a name is asked for");
+    await readUntil(f, () => Boolean(f.player.getEnteredAmountAction()));
+    listen(f);
+    setWindow(PM, "halloween-2026", false);
+    assert.equal(boxClosed(f), true);
+    assert.equal(boxOpen(f), false);
+    await answer(f, riddle.answer);
+    assert.equal(stage(f), "RIDDLE");
+  });
+}
+
 const DINNER = "christmas-2025", PINT = "A glass of your finest ale please.";
 /** Beside the Blue Moon Inn's bartender during the 2025 Christmas event, whose greeting comes before his usual menu. */
 function atTheBar(t, coins = 0) {
@@ -201,11 +254,14 @@ test("the bartender's Christmas greeting closes when the 2025 Christmas event en
 const MIME_BUTTONS = 188, FIRST_BUTTON = 2, MIME_EMOTES = ["Think", "Laugh", "Climb rope", "Glass box", "Cry", "Dance", "Lean", "Glass wall"];
 /** Goes with the Mime, copies him four times and is sent back; `away` runs on his stage. */
 async function mimeShow(f, away) {
-  const list = { events: [] };
+  const list = { events: [] }, from = f.player.getLocation().clone();
   PM.emitCustomEvent("random-events:list", list);
   PM.emitCustomEvent("random-events:start", { player: f.player, index: list.events.findIndex(({ name }) => /mime/i.test(name)) });
   tick(3);
   await talkTo(f, [...core.World.getNpcs()].find(npc => npc?.isRegistered() && npc.getOwner?.() === f.player));
+  for (let n = 0; n < 10 && !line(f); n++) tick();
+  // They may have had to step up to the Mysterious Old Man; they leave from their own tile all the same.
+  if (!f.player.getLocation().equals(from)) f.player.setLocation(from);
   await readUntil(f, () => RandomEvents.hasSession(f.player));
   away();
   for (let n = 0; n < 400 && RandomEvents.hasSession(f.player); n++) {
@@ -230,4 +286,49 @@ for (const [name, key, from, beside] of [
   assert.deepEqual(at(f), [...from, 0], "back where they were while there is no event");
   await mimeShow(f, () => setWindow(PM, key, true));
   assert.deepEqual(at(f), [...beside, 0]);
+});
+
+/** Whether someone on the tile has at most the 6 tiles of a pocket to walk on. */
+function shutIn(x, y) {
+  const tiles = [[x, y]];
+  for (const [atX, atY] of tiles) for (const [dx, dy] of [[0, 1], [1, 0], [0, -1], [-1, 0]]) {
+    if (tiles.length > 6) return false;
+    if (tiles.some(([a, b]) => a === atX + dx && b === atY + dy) || !core.RegionManager.canMove(atX, atY, atX + dx, atY + dy, 0, 1, 1, null)) continue;
+    tiles.push([atX + dx, atY + dy]);
+  }
+  return true;
+}
+const MIME_OUTFIT = [3057, 3058, 3059, 3060, 3061], MIME_UNLOCKS = ["emote_glassbox", "emote_climbrope", "emote_lean", "emote_glasswall"];
+test("a random event's reward that finds no room lands where the player does, beside a seasonal event's scenery, and can be taken", async t => {
+  const { BRONZE_DAGGER } = core.ItemIdentifiers, tiles = [...new Map(closedInTiles.map(([x, y]) => [`${x},${y}`, [x, y]])).values()];
+  let pockets = 0;
+  for (const key of EVENTS) {
+    t.after(() => setWindow(PM, key, false));
+    setWindow(PM, key, true);
+    for (const [x, y] of tiles) core.RegionManager.loadMapFiles(x, y);
+    const shut = tiles.filter(([x, y]) => !core.RegionManager.blocked(new core.Location(x, y, 0), null) && shutIn(x, y));
+    setWindow(PM, key, false);
+    for (const [x, y] of shut) {
+      const f = join(t, "event-window-players", true, [x, y]), where = `${key} at ${x},${y}`;
+      assert.equal(shutIn(x, y), false, `${where}: open before`);
+      for (const varbit of MIME_UNLOCKS) PM.emitCustomEvent("emotes:unlock", { player: f.player, varbit });
+      for (let n = 0; n < 28; n++) f.player.getInventory().addItem(new core.Item(BRONZE_DAGGER, 1));
+      await mimeShow(f, () => setWindow(PM, key, true));
+      const [atX, atY] = at(f);
+      assert.ok(closedInTiles.some(row => row.join() === [x, y, atX, atY].join()), `${where}: put on ${atX},${atY}`);
+      const rewards = [...core.World.getItems()].filter(item => item.getOwner() === f.player.getUsername() && MIME_OUTFIT.includes(item.getItem().getId()));
+      assert.ok(rewards.length > 0, `${where}: the reward finds no room`);
+      for (const reward of rewards) {
+        const itemId = reward.getItem().getId(), from = reward.getPosition();
+        f.player.getInventory().deleteNumber(BRONZE_DAGGER, 1);
+        await send(f, { type: "ground_item_action", itemId, x: from.getX(), y: from.getY(), option: "Take", optionIndex: 3 });
+        tick(5);
+        assert.equal(f.player.getInventory().getAmount(itemId), 1, `${where}: the reward at ${from.getX()},${from.getY()} can be taken from ${atX},${atY}`);
+      }
+      pockets++;
+      setWindow(PM, key, false);
+    }
+  }
+  t.diagnostic(`${pockets} closed-in tiles`);
+  assert.ok(pockets >= 31, `${pockets} closed-in tiles`);
 });

@@ -1,7 +1,7 @@
 "use strict";
 
 const configuredEvents = require("./data/events.json");
-const { freeAtLogin, freeOnReturn, keepPlayersFree, regionLoaded } = require("./seasonal/Change.SeasonalEvents");
+const { answerFreeTile, freeAtLogin, freeOnReturn, keepPlayersFree, regionLoaded } = require("./seasonal/Change.SeasonalEvents");
 const TASK_KEY = "event-scheduler:clock";
 const CHECK_INTERVAL_MS = 60_000;
 const COMPLETIONS_ATTRIBUTE = "events:completions";
@@ -288,6 +288,7 @@ module.exports = {
     api.onRegionLoaded(regionLoaded.bind(null, api));
     api.onPlayerLogin(freeAtLogin.bind(null, api));
     api.onPlayerLocationChange(freeOnReturn.bind(null, api));
+    api.onCustomEvent("events:free-tile", answerFreeTile.bind(null, api));
     api.onCustomEvent("events:status", answerStatus);
     api.onCustomEvent("events:completed", answerCompleted);
     api.onCustomEvent("events:record-completion", recordCompletion.bind(null, api));

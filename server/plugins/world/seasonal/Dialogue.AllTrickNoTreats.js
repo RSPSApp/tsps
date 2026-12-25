@@ -33,7 +33,9 @@ function clear({ player }) {
   current?.cancel?.();
   sessions.delete(player);
   // The riddle's number box is no part of the conversation's boxes. Another one that took its place isn't ours to close.
-  if (current?.asked && player.getEnteredAmountAction() === current.asked) player.getPacketSender().abortInputPrompt();
+  if (!current?.asked || player.getEnteredAmountAction() !== current.asked) return;
+  if (player.getEnteredSyntaxAction()) player.setEnteredAmountAction(null);
+  else player.getPacketSender().abortInputPrompt();
 }
 function cancelAll(api) { for (const player of api.core.World.getPlayers()) if (player && sessions.has(player)) clear({ player }); }
 
@@ -305,6 +307,8 @@ function windowScene(api, player) {
 function askNumber(player, current, answered) {
   current.asked = { acceptsZero: true, execute: value => answered(Math.floor(Number(value) || 0)) };
   player.setEnteredAmountAction(current.asked);
+  // A name box still open gives way to this one, so a name asked for while the riddle waits is a newer box's.
+  player.setEnteredSyntaxAction(null);
   player.getPacketSender().sendEnterAmountPrompt(riddle.prompt);
 }
 

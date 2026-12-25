@@ -1042,21 +1042,26 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
     return state?.npc === npc ? state : null;
   }
 
-  function handleMotherHit({ npc, hit }) {
-    const state = motherPhaseFor(npc);
-    const attacker = hit?.getAttacker?.();
-    if (!state || !attacker || attacker !== npc.getOwner?.()) return;
+  /** The style of a hit as the mother's colours name them: "melee", "ranged", a spell's element, or null. */
+  function weaknessHitBy(hit, combatType) {
+    const { CombatType } = api.core;
+    if (combatType === CombatType.MELEE) return "melee";
+    if (combatType === CombatType.RANGED) return "ranged";
+    if (combatType !== CombatType.MAGIC) return null;
+    // While the hit is rolled only its cast has the spell.
+    const spell = hit.getSpellContext?.()?.spell ?? hit.getSpell?.();
+    return ELEMENTAL_SPELLS.get(spell?.spellId?.()) ?? null;
+  }
 
-    const phase = MOTHER_PHASES[state.phase];
-    const combatType = hit.getCombatType?.();
-    let weakness = null;
-    if (combatType === api.core.CombatType.MELEE) weakness = "melee";
-    else if (combatType === api.core.CombatType.RANGED) weakness = "ranged";
-    else if (combatType === api.core.CombatType.MAGIC) {
-      const spellId = hit.getSpell?.()?.spellId?.();
-      weakness = ELEMENTAL_SPELLS.get(spellId) ?? null;
-    }
-    if (weakness !== phase.weakness) hit.setTotalDamage(0);
+  /**
+   * Only the weakness of the colour she has as a hit is rolled hurts her. rsprox.com bddf481588aa420ea6249abd7f2f843b
+   * (rev 243): the wrong spells are 0s that pay their own experience alone (ticks 2197-2302), and what was cast at the
+   * right colour still lands in full on the tick she changes (2192-2194, 2312-2314, 2372-2374).
+   */
+  function motherImmune(event) {
+    const state = motherPhaseFor(event.npc);
+    if (!state || !event.attacker || event.attacker !== event.npc.getOwner?.()) return;
+    if (weaknessHitBy(event.hit, event.combatType) !== MOTHER_PHASES[state.phase].weakness) event.immune = true;
   }
 
   function startMotherPhaseTask(player, state) {
@@ -1439,7 +1444,7 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
   api.onCustomEvent("npc-dialogue:line", handleLarrissaLine);
   api.onCustomEvent("ladders:climb", handleLadderClaim);
   api.onNpcDeath(handleNpcDeath);
-  api.onNpcHitModify(handleMotherHit);
+  api.onNpcImmune([...MOTHER_IDS], motherImmune);
   api.onObjectInteraction(handleObjectInteraction);
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.onPlayerLogout(handleLogout);

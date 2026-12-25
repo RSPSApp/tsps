@@ -3,6 +3,7 @@
 // The scenes that hold the player (the performance, Manni's contest, Koschei's changes and the kneeling pass) on every tick: no
 // click of the client does anything in them, and a real death, both teleports, a move or a logout ends them at once, with nothing of
 // theirs heard, seen, given or voted wherever the player went.
+require("./helpers/clean-hook-log.cjs");
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 const lab = require("./helpers/fremennik-trials-interrupts.cjs");

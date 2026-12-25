@@ -4,6 +4,7 @@
 // ticks 3188-3314, 4461-4744, 5690-5868), 1002250 (rev 242, the win) and 1001364 (rev 241) show it.
 // Real Player, session and connection, the real plugins, cache and map: talks and clicks are
 // packets, each tick runs as World.process does.
+require("./helpers/clean-hook-log.cjs");
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
@@ -41,6 +42,7 @@ before(async () => {
   core.RegionManager.init();
   core.RegionManager.loadMapFiles(2660, 3676);
   core.RegionManager.loadMapFiles(2697, 3491);
+  require("../plugins/skills/shootingstars/Noticeboard.ShootingStars").resetForTests();
   PM.emitServerStartup({});
   new GroundItemSpawnDefinitionLoader().load();
 });

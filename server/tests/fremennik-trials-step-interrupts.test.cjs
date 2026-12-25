@@ -3,6 +3,7 @@
 // Every timed step of The Fremennik Trials (a climb, a portal, a search, a cut, a carving, a spin, a pour, the pipe, the kegs, the doors,
 // the tuning, the scroll), broken off on each of its ticks by a real death, both teleports and a move: from then on it gives, takes,
 // says, animates and moves nothing, wherever the player went. Then the steps' own conditions, checked again as they finish.
+require("./helpers/clean-hook-log.cjs");
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 const lab = require("./helpers/fremennik-trials-interrupts.cjs");

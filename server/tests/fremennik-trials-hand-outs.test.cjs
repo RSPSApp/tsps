@@ -2,6 +2,7 @@
 //
 // What the council hands out, for a player with a full pack, and for one who banked, dropped or still carries the last one. Real
 // packets, the real transcripts, every plugin.
+require("./helpers/clean-hook-log.cjs");
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 const { h, KEY, TRIAL, REGIONS, bits, each, send, clickObject, useOnObject, startTalk, actor, amount, carried, banked, onGround } = require("./helpers/fremennik-trials-interrupts.cjs");

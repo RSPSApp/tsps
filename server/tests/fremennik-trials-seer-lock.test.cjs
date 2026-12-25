@@ -4,6 +4,7 @@
 // plaque and the seer_combolock (298) letter wheels, as rsprox 1001646 (rev 241, ticks
 // 2931-3101) and 1002236 (rev 242, ticks 9896-10024) show. Real Player, session and connection,
 // the real plugins, cache and map: clicks are packets, each tick runs as World.process does.
+require("./helpers/clean-hook-log.cjs");
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
@@ -38,6 +39,7 @@ before(async () => {
   core.ObjectDefinition.init();
   core.RegionManager.init();
   core.RegionManager.loadMapFiles(DOOR.x, DOOR.y);
+  require("../plugins/skills/shootingstars/Noticeboard.ShootingStars").resetForTests();
   PM.emitServerStartup({});
   gamevals = new Gamevals();
 });
@@ -286,7 +288,7 @@ test("Peer's bank spell banks locked inventory slots too, so the door then lets 
   f.player.setAttribute("bank-settings:deposit-locks", 0b11);
   f.player.getEquipment().setItem(core.Equipment.HEAD_SLOT, new core.Item(core.ItemIdentifiers.BRONZE_FULL_HELM, 1));
   // Wiki (The Fremennik Trials): finishing his intro dialogue deposits all the player's items (step -sJh9n).
-  PM.emitCustomEvent("npc-dialogue:action", { player: f.player, npcId: core.NpcIdentifiers.PEER_THE_SEER, stepId: "-sJh9n", handled: false });
+  PM.emitCustomEvent("npc-dialogue:action", { player: f.player, npcId: core.NpcIdentifiers.PEER_THE_SEER, stepId: "-sJh9n", handled: false, step: { id: "-sJh9n", type: "action" }, playing: { page: "The Fremennik Trials" }, startedOn: f.player.getLocation().clone() });
   assert.equal(f.player.getInventory().getValidItems().length, 0, "the locked slots are banked");
   assert.equal(f.player.getEquipment().getValidItems().length, 0);
   assert.equal(f.player.getBank(0).getAmount(core.ItemIdentifiers.BRONZE_DAGGER), 1);

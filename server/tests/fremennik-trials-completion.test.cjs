@@ -4,6 +4,7 @@
 // Rellekka's distrustful stall keepers, as the rsprox captures show them (local 1002236 rev 242
 // t3091-3184 and t10284-10338; local 1001646 rev 241 t1538-1551, t3494-3539). Real Player,
 // session and connection, the real plugins, cache and dialogue data; ticks run as World.process does.
+require("./helpers/clean-hook-log.cjs");
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
@@ -39,6 +40,7 @@ before(async () => {
   core.ObjectDefinition.init();
   core.RegionManager.init();
   core.RegionManager.loadMapFiles(LONGHALL[0], LONGHALL[1]);
+  require("../plugins/skills/shootingstars/Noticeboard.ShootingStars").resetForTests();
   PM.emitServerStartup({});
 });
 after(() => PM.emitServerShutdown({}));
@@ -142,16 +144,16 @@ async function talkToBrundt(f) {
 test("the start message's quest link is 0ab0ff on a transparent chatbox", (t) => {
   const f = actor(t);
   f.player.getPacketSender().sendVarbit(4608, 1);
-  PM.emitCustomEvent("npc-dialogue:hook", { player: f.player, npcId: BRUNDT, hook: START_HOOK });
+  PM.emitCustomEvent("npc-dialogue:hook", { player: f.player, npcId: BRUNDT, hook: START_HOOK, step: { hook: START_HOOK }, playing: { page: "The Fremennik Trials" }, startedOn: f.player.getLocation().clone() });
   assert.deepEqual(f.messages, ["You've started a new quest: <col=0ab0ff>The Fremennik Trials</col>"]);
 });
 
 test("Yes. to Brundt starts the quest with live's game message (1002236 t3169)", (t) => {
   const f = actor(t);
-  PM.emitCustomEvent("npc-dialogue:hook", { player: f.player, npcId: BRUNDT, hook: START_HOOK });
+  PM.emitCustomEvent("npc-dialogue:hook", { player: f.player, npcId: BRUNDT, hook: START_HOOK, step: { hook: START_HOOK }, playing: { page: "The Fremennik Trials" }, startedOn: f.player.getLocation().clone() });
   assert.equal(quest().getStage(f.player), 1);
   assert.deepEqual(f.messages, ["You've started a new quest: <col=081190>The Fremennik Trials</col>"]);
-  PM.emitCustomEvent("npc-dialogue:hook", { player: f.player, npcId: BRUNDT, hook: START_HOOK });
+  PM.emitCustomEvent("npc-dialogue:hook", { player: f.player, npcId: BRUNDT, hook: START_HOOK, step: { hook: START_HOOK }, playing: { page: "The Fremennik Trials" }, startedOn: f.player.getLocation().clone() });
   assert.equal(f.messages.length, 1, "once");
 });
 
@@ -203,7 +205,7 @@ test("Brundt names the player once the scroll is closed; the name is saved and i
   assert.equal(f.player.getInterfaceId(), SCROLL);
   ticks(f, 5);
   assert.equal(shown(f), null, "Brundt waits for the scroll");
-  f.player.getPacketSender().sendInterfaceRemoval();
+  await f.connection.dispatch([{ type: "interface_close" }]);
   ticks(f, 2);
   const index = Number(f.player.getAttribute(NAME));
   assert.ok(index >= 1 && index <= 256);
@@ -236,7 +238,8 @@ test("[Fremennik name] lines speak the saved name; before the quest nobody has o
   assert.equal(request.name, null);
   const done = actor(t, { stage: 8, trials: ALL_PASSED });
   done.player.setAttribute(NAME, 16 * 14 + 16); // Thor + vald
-  const line = { player: done.player, npcId: BRUNDT, text: "Hey! It's [Fremennik name]! Let me buy you a drink!" };
+  const text = "Hey! It's [Fremennik name]! Let me buy you a drink!";
+  const line = { player: done.player, npcId: core.NpcIdentifiers.MANNI_THE_REVELLER, text, step: { npc: text }, playing: { page: "Manni the Reveller" }, startedOn: done.player.getLocation().clone() };
   PM.emitCustomEvent("npc-dialogue:line", line);
   assert.equal(line.text, "Hey! It's Thorvald! Let me buy you a drink!");
   const old = actor(t, { stage: 8, trials: ALL_PASSED });
@@ -266,7 +269,8 @@ test("Royal Trouble's [dear/[Fremennik name]] is left to Royal Trouble, which sp
   const done = actor(t, { stage: 8, trials: ALL_PASSED });
   done.player.setAttribute(NAME, 16 * 14 + 16); // Thorvald
   // Prince Brand's line in Royal Trouble's record.
-  const line = { player: done.player, npcId: core.NpcIdentifiers.PRINCE_BRAND, text: "I hear you made peace between our kingdom and Etceteria once more. Well done, [dear/[Fremennik name]]." };
+  const text = "I hear you made peace between our kingdom and Etceteria once more. Well done, [dear/[Fremennik name]].";
+  const line = { player: done.player, npcId: core.NpcIdentifiers.PRINCE_BRAND, text, step: { npc: text }, playing: { page: "Royal Trouble" }, startedOn: done.player.getLocation().clone() };
   PM.emitCustomEvent("npc-dialogue:line", line);
   assert.equal(line.text, "I hear you made peace between our kingdom and Etceteria once more. Well done, Thorvald.");
 });
@@ -274,7 +278,7 @@ test("Royal Trouble's [dear/[Fremennik name]] is left to Royal Trouble, which sp
 test("On Sigmund's chain, Brundt's 'Ask about becoming a Fremennik' is his vote count", (t) => {
   const f = actor(t, { stage: 2, trials: (1 << (2 * 3)) | (2 << 0) });
   f.player.setAttribute("quest.fremennik_trials.merchant_chain", 1);
-  PM.emitCustomEvent("npc-dialogue:choice", { player: f.player, npcId: BRUNDT, option: "Ask about becoming a Fremennik" });
+  PM.emitCustomEvent("npc-dialogue:choice", { player: f.player, npcId: BRUNDT, option: "Ask about becoming a Fremennik", playing: { page: "The Fremennik Trials" }, startedOn: f.player.getLocation().clone() });
   ticks(f, 2);
   assert.equal(shown(f)?.text, "Greetings again outerlander! How goes your attempts to gain votes with the council of elders?");
 });
@@ -355,7 +359,7 @@ test("the reward's level-ups wait until Brundt's naming line is continued (rspro
   ticks(f, 4);
   assert.equal(f.player.getInterfaceId(), SCROLL);
   assert.deepEqual(advanced(), [], "nothing while the scroll is open");
-  f.player.getPacketSender().sendInterfaceRemoval();
+  await f.connection.dispatch([{ type: "interface_close" }]);
   ticks(f, 3);
   assert.match(shown(f)?.text ?? "", /^From this day onward/);
   assert.deepEqual(advanced(), [], "nothing while Brundt names the player");
@@ -366,7 +370,7 @@ test("the reward's level-ups wait until Brundt's naming line is continued (rspro
 
 test("Jarvald's 'Fremennik name is also Jarvald' branch follows the saved name", async (t) => {
   const f = actor(t, { stage: 8, trials: ALL_PASSED });
-  const ask = () => PM.emitNpcDialogueCondition({ player: f.player, npcId: 5937, text: "If the player's Fremennik name is also Jarvald:" });
+  const ask = () => PM.emitNpcDialogueCondition({ player: f.player, npcId: 5937, text: "If the player's Fremennik name is also Jarvald:", step: { type: "condition" }, playing: { page: "Jarvald" }, startedOn: f.player.getLocation().clone() });
   f.player.setAttribute(NAME, PREFIXES.indexOf("Bar") * 16 + SUFFIXES.indexOf("kar") + 1);
   assert.equal(ask(), false);
   f.player.setAttribute(NAME, PREFIXES.indexOf("Jar") * 16 + SUFFIXES.indexOf("vald") + 1);
@@ -518,7 +522,7 @@ test("Askeladden refuses noted parts, and keeps kegs the coin stack can't pay fo
 
 test("Torfinn after Dragon Slayer II answers by what he holds (review of #6942)", async (t) => {
   const f = actor(t, { stage: 8, trials: ALL_PASSED });
-  const ask = (text) => PM.emitNpcDialogueCondition({ player: f.player, npcId: 8131, text });
+  const ask = (text) => PM.emitNpcDialogueCondition({ player: f.player, npcId: 8131, text, step: { type: "condition" }, playing: { page: "Torfinn" }, startedOn: f.player.getLocation().clone() });
   assert.equal(ask("If the player has items in Torfinn's collection:"), false);
   assert.equal(ask("If the player does not have items in Torfinn's collection:"), true);
 });

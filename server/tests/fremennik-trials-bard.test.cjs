@@ -4,6 +4,7 @@
 // 1001364 (rev 241): the swaying tree, the knife, the rock soup, Askeladden's rock, spinning and stringing,
 // Fossegrimen's altar, the backstage door, tuning and the performance. Real Player, session and connection,
 // the real plugins, cache and map: clicks are packets, each tick runs as World.process does.
+require("./helpers/clean-hook-log.cjs");
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
@@ -42,6 +43,7 @@ before(async () => {
   core.ObjectDefinition.init();
   core.RegionManager.init();
   for (const spot of [TREE, ALTAR, CAULDRON, WHEEL, DOOR]) core.RegionManager.loadMapFiles(spot.x, spot.y);
+  require("../plugins/skills/shootingstars/Noticeboard.ShootingStars").resetForTests();
   PM.emitServerStartup({});
   PM.createApi("FremennikTrialsBardTest").onCustomEvent("diary:is-complete", (query) => {
     if (query.diary === "fremennik" && query.tier === "easy" && easyDiaryDone.has(query.player)) query.complete = true;

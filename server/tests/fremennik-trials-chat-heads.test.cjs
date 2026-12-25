@@ -2,6 +2,7 @@
 // The Fremennik Trials' chat heads, as the rsprox.com recordings in docs/quests/fremennik-trials/README.md show them.
 // Every branch of the talks below is played with real packets; each line the client is sent has its recorded head
 // (HEADS is copied from the recordings, not from the plugin's data), and every line of the table is heard.
+require("./helpers/clean-hook-log.cjs");
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");

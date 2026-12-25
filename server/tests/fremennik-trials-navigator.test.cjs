@@ -5,6 +5,7 @@
 // ladder, the correct and wrong portals, the escape rope and the exit ladder that passes the
 // trial on Swensen's final line. Real Player, session and connection, the real plugins, cache and
 // map: clicks are packets, each tick runs as World.process does.
+require("./helpers/clean-hook-log.cjs");
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
@@ -60,6 +61,7 @@ before(async () => {
   core.ObjectDefinition.init();
   core.RegionManager.init();
   for (const [x, y] of [[2644, 3657], [2631, 10004], [2665, 10037], [2631, 10037], [2665, 10004]]) core.RegionManager.loadMapFiles(x, y);
+  require("../plugins/skills/shootingstars/Noticeboard.ShootingStars").resetForTests();
   PM.emitServerStartup({});
 });
 after(() => PM.emitServerShutdown({}));
@@ -185,7 +187,7 @@ test("the offer: Yes starts the trial; Ask about becoming a Fremennik does not s
   const f = actor(t, { merchantDone: false, swensen: true });
   // The merchant chain's Swensen greeting ("Hello!" then its menu, 1002236 t6630) is the
   // Merchant unit's; here the player has said "Hello!" and picks the menu's second option.
-  PM.emitCustomEvent("npc-dialogue:choice", { player: f.player, npcId: SWENSEN_ID, option: "Ask about becoming a Fremennik" });
+  PM.emitCustomEvent("npc-dialogue:choice", { player: f.player, npcId: SWENSEN_ID, option: "Ask about becoming a Fremennik", playing: { page: "The Fremennik Trials" }, startedOn: f.player.getLocation().clone() });
   ticks(f, 2);
   const lines = await readAll(f);
   assert.equal(lines.includes("Hello!"), false, "the replay does not say Hello! again");

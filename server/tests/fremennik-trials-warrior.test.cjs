@@ -6,6 +6,7 @@
 // has stood a while; one NPC transforms through four forms with a chat line each; form 4's
 // would-be killing hit is the pass (kneel, balcony, Thorvald's talk); the balcony ladder (4189).
 // Real Player, session and connection, the real plugins, cache and map; ticks are World.process.
+require("./helpers/clean-hook-log.cjs");
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
@@ -59,6 +60,7 @@ before(async () => {
   await new NpcDefinitionLoader().load();
   core.RegionManager.loadMapFiles(HUT_LADDER.x, HUT_LADDER.y);
   core.RegionManager.loadMapFiles(ENTRY[0], ENTRY[1]);
+  require("../plugins/skills/shootingstars/Noticeboard.ShootingStars").resetForTests();
   PM.emitServerStartup({});
   const forceChat = core.NPC.prototype.forceChat;
   core.NPC.prototype.forceChat = function (text) { said.push({ npc: this, text }); return forceChat.call(this, text); };
@@ -165,7 +167,7 @@ function knockOut(f, npc) {
 test("accepting the trial spawns nothing; the trial is started", async (t) => {
   const f = actor(t, { warrior: 0 });
   // The "Yes" choice of Thorvald's offer, as the dialogue engine emits it.
-  PM.emitCustomEvent?.("npc-dialogue:choice", { player: f.player, npcId: THORVALD, option: "Yes" });
+  PM.emitCustomEvent?.("npc-dialogue:choice", { player: f.player, npcId: THORVALD, option: "Yes", playing: { page: "The Fremennik Trials" }, startedOn: f.player.getLocation().clone() });
   ticks(f, 3);
   assert.equal(trial(f), 1);
   assert.equal(koschei(f), undefined);
@@ -206,7 +208,7 @@ test("unarmed (food and jewellery allowed), the ladder takes the player down; no
 test("Koschei appears 24-65 ticks into the arena even while walking, owner-only, with smoke, sound and hint", async (t) => {
   // rsprox 1002313 t4728 -> t4783: the player walked nearly every tick and he still came, 55 ticks in.
   const f = actor(t, { at: ENTRY });
-  const entered = f.tick;
+  const entered = f.tick - 1; // the actor has spent its first tick in the arena
   let npc;
   for (let i = 0; i < 70 && !(npc = koschei(f)); i++) {
     f.player.moveTo(new core.Location(STAND[0] + (i % 2), STAND[1], STAND[2]));

@@ -2,6 +2,7 @@
 //
 // Sigmund's trading chain: every request, trade and reminder of all thirteen links, left at every line by every exit (a real
 // death, teleports, a move, a walk, Escape, the orbs and tabs, a logout), then the line continued. Nothing may be traded or heard.
+require("./helpers/clean-hook-log.cjs");
 const { before, after } = require("node:test");
 const { h, REGIONS } = require("./helpers/fremennik-trials-interrupts.cjs");
 const { sweep } = require("./helpers/fremennik-trials-stale-talks.cjs");

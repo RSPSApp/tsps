@@ -3,6 +3,7 @@
 // The talks and message boxes a click on the world opens (Lalli's cauldron, Fossegrimen's altar, the backstage door, the pipe, Peer's
 // house and its lock, the maze's ladders) and the townsfolk's talks after the quest: left at every line by every exit, then the line
 // continued. Nothing may be handed out, enchanted, unlocked, passed, sold or carried out of Peer's house.
+require("./helpers/clean-hook-log.cjs");
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 const lab = require("./helpers/fremennik-trials-interrupts.cjs");

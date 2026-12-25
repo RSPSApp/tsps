@@ -3,6 +3,7 @@
 // The council's own talks (the start, the offers, the votes, the hand-outs), Lalli, Askeladden, the workman and the poison salesman:
 // left at every line by every exit (a real death, teleports, a move, a walk, Escape, the orbs and tabs, a logout), then the line
 // continued. Nothing may start, pass, be handed out, sold or banked.
+require("./helpers/clean-hook-log.cjs");
 const { before, after } = require("node:test");
 const { h, REGIONS, bits, KEY, TRIAL } = require("./helpers/fremennik-trials-interrupts.cjs");
 const { sweep } = require("./helpers/fremennik-trials-stale-talks.cjs");

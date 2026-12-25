@@ -6,6 +6,7 @@
 // Draugen spawning next to the player within 3 tiles, its smoke-puff death that charges the
 // talisman, and the return to Sigli that passes the trial on the continue of "Thanks!". Real
 // Player, session and connection, the real plugins, cache and map: clicks are packets.
+require("./helpers/clean-hook-log.cjs");
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
@@ -48,6 +49,7 @@ before(async () => {
   core.ObjectDefinition.init();
   core.RegionManager.init();
   for (let x = AREA.minX; x <= AREA.maxX + 64; x += 64) for (let y = AREA.minY; y <= AREA.maxY + 64; y += 64) core.RegionManager.loadMapFiles(x, y);
+  require("../plugins/skills/shootingstars/Noticeboard.ShootingStars").resetForTests();
   PM.emitServerStartup({});
 });
 after(() => PM.emitServerShutdown({}));

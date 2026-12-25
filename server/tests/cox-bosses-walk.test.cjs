@@ -5,6 +5,7 @@
 const cox = require("./helpers/cox-party.cjs");
 const assert = require("node:assert/strict");
 const { before, test } = require("node:test");
+const { World } = require("../dist/game/World");
 const { WeaponInterfaceManager } = require("../dist/game/content/combat/WeaponInterfaceManager");
 const unit = (name) => require(`../plugins/minigames/cox/${name}.ChambersOfXeric`);
 
@@ -634,5 +635,108 @@ for (const [key, { wake = () => {}, bosses, shut = () => [] }] of Object.entries
     const deaths = told.mock.calls.map(({ arguments: [npc] }) => npc).filter((npc) => fallen.has(npc));
     assert.ok(deaths.length > 0 && new Set(deaths).size === deaths.length, "told once of each");
     assert.ok(told.mock.calls.every(({ arguments: [, killer] }) => !killer), "nobody's kill");
+  });
+}
+
+// Two claws that nobody gets the kill for are heard of in one batch, and each finds the other gone: the Olm went on by two
+// phases at once and rose twice. What falls together moves a room on once.
+
+const rebound = (client, npc) => {
+  wearRecoil(client);
+  cox.core.CombatFactory.handleRecoil(client.player, npc, 50);
+};
+const hit = ({ player }, npc) => {
+  const { CombatFactory, PendingHit } = cox.core;
+  CombatFactory.addPendingHit(new PendingHit(player, npc, cox.Shared.styleMethod("melee"), { damage: 5, delay: 0, rollAccuracy: false }));
+};
+
+/** What fells the left claw and the right one, and how many ticks lie between; `scaling` is the party's. */
+const CLAWS = {
+  "two rebounds on one tick": { by: [rebound, rebound] },
+  "two rebounds on one tick, in a raid scaled to eight": { by: [rebound, rebound], scaling: 8 },
+  "two rebounds a tick apart": { by: [rebound, rebound], apart: 1 },
+  "a rebound and a raider on one tick": { by: [rebound, hit] },
+  "a raider and a rebound on one tick": { by: [hit, rebound] },
+  "a rebound and a raider a tick apart": { by: [rebound, hit], apart: 1 },
+  "a raider, both on one tick": { by: [hit, hit] },
+  "a raider, five ticks apart": { by: [hit, hit], apart: 5 },
+};
+
+for (const [what, { by, apart = 0, scaling = 1 }] of Object.entries(CLAWS)) {
+  test(`the Olm's claws felled by ${what}: one phase at a time, to one final stand`, async (t) => {
+    const { raid, party, clients: [client] } = await cox.party(t, 1, { begin: false });
+    party.scaling = scaling;
+    raid.start();
+    const room = raid.olmRoom;
+    const rises = t.mock.method(room, "rise");
+    const completed = t.mock.method(raid, "complete");
+    // It attacks nobody: its infinity sign would have the left claw heal from what is to fell it.
+    const calm = () => {
+      room.attackWait = 9;
+      heal([client]);
+    };
+    const pass = (ticks) => { for (let i = 0; i < ticks; i++) { calm(); cox.ticks(1); } };
+    const fell = (npc, how) => {
+      npc.setHitpoints(3);
+      how(client, npc);
+    };
+    const fellClaws = () => {
+      const claws = [room.leftClaw, room.rightClaw];
+      fell(claws[0], by[0]);
+      pass(apart);
+      fell(claws[1], by[1]);
+    };
+    client.player.setAutoRetaliate(false);
+    room.risen = true;
+    cox.place(client, raid.map.landing(raid.map.olmCentre));
+    room.rise();
+    assert.equal(room.totalPhases, scaling === 8 ? 4 : 3);
+    for (let phase = 1, side = null; phase <= room.totalPhases; phase++) {
+      tickUntil(() => rises.mock.callCount() >= phase && !room.rising, calm, 60);
+      pass(5);
+      assert.deepEqual([room.phase, rises.mock.callCount()], [phase, phase], "one phase on, risen once for each");
+      assert.notEqual(room.side, side, "across the chamber");
+      side = room.side;
+      const parts = [...World.getNpcs()].filter((npc) => npc?.__coxOlm && npc.__coxRoom === room && npc.isRegistered());
+      assert.deepEqual(new Set(parts), new Set([room.head, room.leftClaw, room.rightClaw]), "one head and one pair of claws");
+      assert.equal(parts.length, 3);
+      if (phase === room.totalPhases) {
+        // Here a claw felled alone comes back, and the two felled after that still count.
+        fell(room.leftClaw, by[0]);
+        const fallen = room.leftClaw;
+        tickUntil(() => room.leftClaw !== fallen, calm, 60);
+        pass(10);
+      }
+      fellClaws();
+    }
+    tickUntil(() => room.finalStand(), calm, 30);
+    pass(50);
+    assert.deepEqual([room.phase, rises.mock.callCount()], [room.totalPhases, room.totalPhases], "it stays up");
+    assert.equal(client.lines.filter((line) => line.includes("This is its final stand")).length, 1);
+    fell(room.head, by[0]);
+    pass(20);
+    assert.equal(completed.mock.callCount(), 1);
+    assert.equal(raid.completed, true);
+  });
+}
+
+for (const [who, how] of [["rebounds", rebound], ["a raider", hit]]) {
+  test(`shamans felled on one tick by ${who}: each spawn in the way bursts once`, async (t) => {
+    const { raid, room, clients: [client] } = await raidWith(t, "LIZARDMEN_SHAMAN", 1, { variant: 1, entry: "NORTH" });
+    const { shamans, blockers } = room;
+    const sounds = t.mock.method(cox.Shared, "areaSound");
+    client.player.setAutoRetaliate(false);
+    client.player.moveTo(sides(raid, shamans[0])[0]);
+    cox.ticks(1);
+    assert.ok(shamans.length > 1 && blockers.length > 0);
+    const at = blockers.map((blocker) => blocker.getLocation().toString());
+    for (const npc of shamans) {
+      npc.setHitpoints(1);
+      how(client, npc);
+    }
+    tickUntil(() => blockers.every((blocker) => !blocker.isRegistered()), () => heal([client]), 40);
+    cox.ticks(5);
+    const burst = sounds.mock.calls.filter(({ arguments: [, id, tile] }) => id === 665 && at.includes(tile.toString()));
+    assert.equal(burst.length, blockers.length);
   });
 }

@@ -125,6 +125,8 @@ function setup(pluginPath) {
     sendVarbit(id, value) { varbits.set(id, value); return sender; },
     sendConfig(id, value) { configs.set(id, value); return sender; },
     getVarp: (id) => configs.get(id) ?? 0,
+    getChatboxGroupId: () => -1, // no chatbox is ever up here
+    getChatboxOwner: () => undefined,
     closeSubInterface() { return sender; },
     sendInterfaceRemoval() { return sender; },
     sendInterface() { return sender; },
@@ -192,7 +194,8 @@ function setup(pluginPath) {
     getArea: () => area,
     getMovementQueue: () => movement,
     setUntargetable() {},
-    getDialogueManager: () => ({ startDialogues() {}, reset() {}, isActive: () => false }),
+    setPositionToFace() {},
+    getDialogueManager: () => ({ startDialogues() {}, reset() {}, isActive: () => false, getCurrent: () => undefined, getOwner: () => undefined }),
     getFightType: () => ({ getBonusType: () => 0 }),
     getWeapon: () => null,
     getCombat: () => combat,
@@ -804,15 +807,18 @@ test('Tai Bwo Wannai Trio plays the captured Shaikahan hunt and delays progress 
   assert.equal(h.movement.blocked, true);
   assert.ok(h.spawned.some((npc) => npc.getId() === 4705));
   assert.ok(h.spawned.some((npc) => npc.getId() === 4709));
-  assert.equal(h.spawned.length,2,'only Tamayu and his quarry appear at first');
+  // The arena's birds are there with them (rsprox.com fbeb42e0 t7097: a pelican beside the two hunters), the winning pair is not.
+  assert.deepEqual(h.spawned.map((npc) => npc.getId()).sort((a, b) => a - b), [282, 283, 283, 4705, 4709]);
   h.runTasks(1);
   assert.deepEqual(h.cameras[0], ['move', 2518, 4571, 350, { rate: 232, rate2: 232 }]);
   h.runTasks(24);
   assert.equal(h.attrs.get('quest.tai_bwo_wannai_trio.tamayu'), 2);
   h.runTasks(25);
   assert.equal(h.attrs.get('quest.tai_bwo_wannai_trio.tamayu'), 3);
-  assert.equal(h.player.getLocation().getX(), 2845);
-  assert.equal(h.player.getLocation().getY(), 3046);
+  // Beside the mine, not where the player set off (2845,3046): on one of the five recorded tiles (rsprox.com fbeb42e0 t7122,
+  // ec55f06b t1913, f4b5faa8 t1918, 8c29c761 t17868, ad3d17b3 t21206).
+  const tile = () => [h.player.getLocation().getX(), h.player.getLocation().getY()];
+  assert.ok(['2845,3040', '2842,3042', '2846,3041', '2841,3040', '2843,3048'].includes(tile().join()), tile().join());
   assert.ok(h.cameras.some(([kind]) => kind === 'reset'));
 
   h.attrs.set('quest.tai_bwo_wannai_trio.agility',4);
@@ -826,8 +832,7 @@ test('Tai Bwo Wannai Trio plays the captured Shaikahan hunt and delays progress 
   h.runTasks(31);
   assert.ok(h.songs.includes(190));
   assert.equal(h.attrs.get('quest.tai_bwo_wannai_trio.tamayu'), 4);
-  assert.equal(h.player.getLocation().getX(), 2845);
-  assert.equal(h.player.getLocation().getY(), 3046);
+  assert.deepEqual(tile(), [2848, 3040], 'every recorded win ends here (fbeb42e0 t7253, ec55f06b t2033, f4b5faa8 t2045)');
 });
 
 test('Tai Bwo Wannai Trio hunt interruption cancels the scene without granting progress', () => {

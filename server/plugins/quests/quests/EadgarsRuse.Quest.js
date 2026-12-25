@@ -93,6 +93,7 @@ module.exports = function registerEadgarsRuseQuest(api) {
   const TROLL_STRONGHOLD_COMPLETE = 50;
   const HERBLORE_LEVEL = 31;
   const REWARD_XP = 11000;
+  const COMPLETION_JINGLE = 152;
 
   const GOUTWEED = ItemIdentifiers.GOUTWEED;
   const TROLL_THISTLE = ItemIdentifiers.TROLL_THISTLE;
@@ -1095,8 +1096,10 @@ module.exports = function registerEadgarsRuseQuest(api) {
     questPoints: 1,
     xpRewards: [{ skillId: Skill.HERBLORE.getIndex(), amount: REWARD_XP, label: "Herblore" }],
     scrollItemId: GOUTWEED,
-    rewardItemLabel: "The ability to use the Trollheim Teleport spell",
-    otherRewards: ["Goutweed can be exchanged with Sanfew for herbs"],
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
+    completionJingleId: COMPLETION_JINGLE,
+    rewardItemLabel: "The Trollheim Teleport Spell",
     buildJournal,
     onReward: grantReward,
   });

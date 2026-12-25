@@ -2,6 +2,7 @@
  * Tolna's chamber: Brana pleads with what his son has become, the player steps in, and the three heads fight where
  * they stand. The last to die leaves Tolna himself on the path. Only ground-floor tiles: see Common's `groundOnly`.
  */
+const { wake } = require("./Combat.SoulsBane");
 const { HEAD, NPC, ROOM, STAGE, VARBIT } = require("./Common.SoulsBane");
 const Talk = require("./Talk.SoulsBane");
 
@@ -155,6 +156,7 @@ function createTolnaRoom(api, ctx) {
 
   /** "If a player poisons one head, then all the heads are poisoned" (Wiki); the poison lands just after its hit. */
   function hitLanded(run, meta) {
+    wake(meta.npc);
     S.Scenes.later(run.scene, 1, () => {
       if (!meta.npc.isPoisoned()) return;
       for (const [npc, other] of run.monsters) {

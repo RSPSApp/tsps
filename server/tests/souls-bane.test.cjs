@@ -356,19 +356,22 @@ test("Tolna's three heads must all fall before he is human", async (t) => {
   }
 });
 
-test("Tolna's heads attack on sight, whatever the player's level or tolerance (#8179)", async (t) => {
+test("Tolna's heads attack on sight, whatever the player's level or tolerance (#8179); the south one waits for its first hit", async (t) => {
   const { NpcAggression } = require('../dist/game/entity/impl/npc/NpcAggression');
   const f = actor(t, 10);
   await enterRift(f);
   const back = f.p.getLocation();
-  f.p.setLocation(new core.Location(back.getX() + 3, back.getY(), 0)); // where the confrontation leaves the player
+  f.p.setLocation(new core.Location(back.getX() + 5, back.getY(), 0)); // ten tiles from the side heads
   t.mock.method(f.p.getSkillManager(), 'getCombatLevel', () => 126);
   t.mock.method(f.p.getAggressionTolerance(), 'finished', () => true);
   const heads = [1075, 1076, 1077].map((id) => alive(f, id)[0]);
   assert.ok(heads.every(Boolean), 'all three heads stand');
   t.mock.method(f.p, 'getLocalNpcs', () => heads); // the client's view, which this test does not send
   NpcAggression.process(f.p);
-  assert.deepEqual(heads.map((npc) => npc.getCombat().getTarget() === f.p), [true, true, true]);
+  assert.deepEqual(heads.map((npc) => npc.getCombat().getTarget() === f.p), [true, false, true]);
+  PM.emitCombatHitResolved({ attacker: f.p, target: heads[1], hit: {} });
+  NpcAggression.process(f.p);
+  assert.equal(heads[1].getCombat().getTarget(), f.p);
 });
 
 /** Dies as the engine has it: no hitpoints left, and nobody to credit, as with a late poison splat. */

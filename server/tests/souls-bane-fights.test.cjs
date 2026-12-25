@@ -49,6 +49,11 @@ async function inRoom(t, stage) {
   quest.setStage(p, stage);
   p.beasts = [];
   visitor = p;
+  const sender = p.getPacketSender(), areaSound = sender.sendAreaSound.bind(sender);
+  sender.sendAreaSound = (id, x, y, level, loops, delay) => {
+    log.push([now(), "area sound", id, delay, source(p, new core.Location(x, y, level))]);
+    return areaSound(id, x, y, level, loops, delay);
+  };
   await W.send(p, { type: "object_option", id: 13968, x: 3310, y: 3452, clickType: 1 });
   W.tick(8);
   assert.ok(p.getPrivateArea(), "in the rift");
@@ -75,6 +80,11 @@ const shots = (id) => log.filter(([, kind, projectile]) => kind === "shot" && pr
 const flight = (id) => {
   const [[from, , , end]] = shots(id);
   return [end, log.find(([tick, kind, , , onPlayer]) => kind === "hit" && onPlayer && tick > from)[0] - from];
+};
+/** The area sounds of the first shot of this projectile: [sound, delay, where it is heard from]. */
+const heard = (id, sounds) => {
+  const [[from]] = shots(id);
+  return log.filter(([tick, kind, sound]) => tick === from && kind === "area sound" && sounds.includes(sound)).map(([, , ...sound]) => sound);
 };
 const gaps = (ticks) => ticks.slice(1).map((tick, index) => tick - ticks[index]);
 
@@ -176,6 +186,46 @@ test("an illusion goes the tick after its eighth hit", async (t) => {
   assert.equal(illusion.getHitpoints(), 0);
 });
 
+/** Range -> [the projectile's end, the ticks to its hit], read from the recordings' 148 shots of the beasts. */
+for (const [tiles, end] of [[2, 90], [3, 95], [4, 100], [5, 105], [6, 110]]) {
+  test(`a confusion beast's shot from ${tiles} tiles ends at ${end} and hits three ticks later, with no attack animation`, async (t) => {
+    for (const side of ["east", "west"]) await t.test(side, async (t) => {
+      const p = await inRoom(t, 6);
+      const [beast] = alive(p, 1067);
+      for (const other of alive(p, 1068, 1069, 1070, 1071)) other.getMovementCoordinator().setRadius(0);
+      move(p, beast, [3056, 5197]);
+      put(p, side === "east" ? [3057 + tiles, 5197] : [3056 - tiles, 5197]);
+      W.tick(1);
+      log.length = 0;
+      beast.getCombat().attack(p);
+      W.tick(12);
+      assert.deepEqual(flight(637), [end, 3], side);
+      // The shot where the beast is, and the hit, as it lands, where the player is.
+      assert.deepEqual(heard(637, [385, 384]), [[385, 0, [3056, 5197]], [384, end, [side === "east" ? 3057 + tiles : 3056 - tiles, 5197]]]);
+      assert.deepEqual([...new Set(log.filter(([, kind, , , npc]) => kind === "anim" && npc === beast).map(([, , , id]) => id))], [-1]);
+      assert.deepEqual([...new Set(gaps(shots(637).map(([tick]) => tick)))], [4]);
+    });
+  });
+}
+
+/** The same of the hopeless creatures' 93. */
+for (const [tiles, end, ticks] of [[1, 105, 3], [2, 110, 3], [3, 115, 3], [4, 120, 4]]) {
+  test(`a hopeless creature's shot from ${tiles} tiles ends at ${end} and hits ${ticks} ticks later`, async (t) => {
+    const p = await inRoom(t, 8);
+    const [creature, ...others] = alive(p, 1072);
+    others.forEach((other) => move(p, other, [3096, 5199]));
+    move(p, creature, [3085, 5203]);
+    put(p, [3085, 5204 + tiles]);
+    W.tick(1);
+    log.length = 0;
+    creature.getCombat().attack(p);
+    W.tick(12);
+    assert.deepEqual(flight(634), [end, ticks]);
+    assert.deepEqual(heard(634, [495]), [[495, 0, [3085, 5203]]]);
+    assert.deepEqual([...new Set(gaps(shots(634).map(([tick]) => tick)))], [4]);
+  });
+}
+
 test("a hopeless creature shoots first whatever the player's level; risen again it leaves them alone until it is hit", async (t) => {
   const p = await inRoom(t, 8);
   assert.ok(p.getSkillManager().getCombatLevel() > 81, "over twice its level");
@@ -219,4 +269,45 @@ test("a reaper strikes the tick after it appears", async (t) => {
   const beside = Math.max(x - px, px - x - 1, 0) + Math.max(y - py, py - y - 1, 0) === 1;
   assert.ok(beside ? struck - reaper.born.tick === 1 : struck - reaper.born.tick <= 5, `${struck - reaper.born.tick}`);
   assert.equal(log.find(([, kind, id]) => kind === "hit" && id === 1066)[0] - struck, 1);
+});
+
+test("Tolna's heads: the east one from the door, the north one from ten tiles, the south one only once hit", async (t) => {
+  const p = await inRoom(t, 10);
+  p.setHitpoints(5000);
+  put(p, [2971, 5212]);
+  log.length = 0;
+  W.tick(20);
+  const by = (id) => log.filter(([, kind, npc, animation]) => kind === "anim" && npc === id && animation === 3831).map(([tick]) => tick);
+  assert.deepEqual([...new Set(gaps(by(1075)))], [6]); // 34 of 34 in the recordings
+  assert.deepEqual([by(1076), by(1077)], [[], []]); // rsprox ef167fcf ticks 4015-4023
+  assert.deepEqual(flight(640), [202, 7]);
+  W.tick(8);
+  log.length = 0;
+  put(p, [2973, 5212]);
+  W.tick(45);
+  assert.deepEqual(gaps(by(1077)), [20, 20]); // rsprox ef167fcf ticks 4024-4044
+  assert.deepEqual(by(1076), []); // rsprox 00053d5d ticks 3166-3215
+  assert.deepEqual([...new Set(log.filter(([, kind]) => kind === "shot").map(([, , , end]) => end))].sort(), [152, 182]);
+  const [south] = alive(p, 1076);
+  W.castNext(p, "FIRE_BLAST");
+  p.getCombat().attack(south);
+  assert.ok(W.until(() => log.some(([, kind, id, , onPlayer]) => kind === "hit" && id === 1076 && !onPlayer), 12));
+  const hit = log.find(([, kind, id, , onPlayer]) => kind === "hit" && id === 1076 && !onPlayer)[0];
+  W.tick(22);
+  assert.equal(by(1076)[0] - hit, 4); // rsprox 00053d5d ticks 3211-3215, ef167fcf ticks 4068-4072
+  assert.deepEqual([...new Set(gaps(by(1076)))], [8]);
+});
+
+test("the heads' shots land after five to seven ticks", async (t) => {
+  for (const [x, end, ticks] of [[2977, 142, 5], [2973, 182, 6], [2971, 202, 7]]) await t.test(`from ${x}`, async (t) => {
+    const p = await inRoom(t, 10);
+    for (const npc of alive(p, 1076, 1077)) npc.getCombat().setAttackDelay(200);
+    put(p, [x, 5212]);
+    W.tick(8); // what was in the air
+    log.length = 0;
+    W.tick(16);
+    const own = shots(640); // each hit follows its own shot: the one before it lands by the next tick
+    assert.equal(own[0][3], end);
+    assert.equal(log.find(([tick, kind, id]) => kind === "hit" && id === 1075 && tick > own[0][0] + 1)[0] - own[0][0], ticks);
+  });
 });

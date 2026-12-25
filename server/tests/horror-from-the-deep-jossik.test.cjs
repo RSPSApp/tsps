@@ -45,10 +45,18 @@ for (const option of [TALK, REWARDS]) {
   });
 }
 
-test("a dropped or lost casket he has picked up himself", async (t) => {
-  for (const prepare of [() => {}, (f) => h.core.ItemOnGroundManager.registers(f.player, casket(f))]) {
-    const [f, lines] = await jossik(t, { prepare, picks: ["Zamorak"] });
-    assert.ok(texts(lines).includes("Why, of course you did! You dropped it and I picked it up! I have it right here!"));
+test("a dropped or lost casket he has picked up himself, and he asks what it says twice", async (t) => {
+  // The words of rsprox.net 90 ticks 4614-4628: a Leagues V world, so no evidence for a normal one by itself. The branch
+  // with the casket asks twice on a normal world (c3e72485 ticks 6316-6326).
+  const MENU = "Saradomin|Zamorak|Guthix|I wish it were one of the other gods.";
+  for (const option of [TALK, REWARDS]) for (const prepare of [() => {}, (f) => h.core.ItemOnGroundManager.registers(f.player, casket(f))]) {
+    const [f, lines] = await jossik(t, { option, prepare });
+    assert.deepEqual(texts(lines).slice(option === TALK ? 2 : 1), ["I never had any casket from that monster...?",
+      "Why, of course you did! You dropped it and I picked it up! I have it right here!",
+      "Now let's have a look at it... There is some writing on it, but it is very faint... Can you make it out?", MENU,
+      "I think it says... Zamorak...", "Are you sure? I mean, are you REALLY sure? Maybe you'd better look again...", MENU,
+      "Nope, it definitely says Zamorak.", "I think you're right! Hand it here, and let's see what's inside!",
+      "Wow! It's an Unholy Book of Zamorak! I thought these things had all vanished! Well, it's all yours, I hope you appreciate it."]);
     assert.deepEqual([has(f, BOOK), flags(f)], [1, FLAG.BOOK]);
   }
 });
@@ -97,7 +105,7 @@ test("a full pack: the casket makes room for the book; without the casket he wai
   [f, lines] = await jossik(t, { prepare: fill });
   assert.match(texts(lines).at(-1), /^Why, of course you did! You dropped it and I picked it up! Now, free up/);
   assert.equal(flags(f), 0);
-  [f] = await jossik(t, { picks: ["Zamorak"] }, ({ text }) => text.startsWith("Nope,"));
+  [f] = await jossik(t, {}, ({ text }) => text.startsWith("Nope,"));
   fill(f);
   lines = await play(f);
   assert.ok(!texts(lines).some((text) => text.startsWith("Wow!")));

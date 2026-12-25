@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Horror from the Deep",
+  "note": "2026-12-24, branch review/horror-from-the-deep-r2: Jossik asks twice what the rusty casket says to a player who dropped or lost it too, as he does to one who carries it (rsprox.com c3e724855b63454b9477ec92b5ecc275 ticks 6316-6326, revision 241). The generated dialogue goes from the first answer straight to the book there; the quest gives that branch the other one's steps when the talk starts, until the exporter is fixed. Verified by server/tests/horror-from-the-deep-jossik.test.cjs. Task statuses unchanged."
+}

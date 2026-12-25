@@ -186,6 +186,9 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
   /** What Rewards opens on in place of that talk's two greetings; its own variant in the data is only this line. */
   const REWARDS_LINE = "Ah yes, I wanted to talk to you about the casket you found on that monster's corpse...";
   const GREETINGS = 2;
+  /** That talk's conditions "If the player has the rusty casket:" and "If the player dropped it after obtaining it:". */
+  const WITH_CASKET_ID = "hD2VgZ";
+  const CASKET_DROPPED_ID = "cx3iZU";
   const MOTHER_KILLED_VARIANT = "upon-killing-the-dagannoth-mother";
   const DAGANNOTH_KILLED_VARIANT = "upon-killing-the-dagannoth-or-talking-to-jossik";
   const LADDER_BEFORE_REPAIR_VARIANT = "talking-to-larrissa-inside-the-lighthouse-attempting-to-climb-down-the-iron-ladder-before-fixing-the-lighthouse";
@@ -631,12 +634,6 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
     return true;
   }
 
-  function talkToJossik(event) {
-    const { player, npcId } = event;
-    if (!JOSSIK_NPC_IDS.has(npcId) || (quest.isComplete(player) && hasFlag(player, FLAG_BOOK_CLAIMED))) return false;
-    return jossikVariant(player, npcId) !== null && openTalk(event);
-  }
-
   const inRealLighthouse = (x, y) => x >= 2500 && x <= 2520 && y >= 3630 && y <= 3655;
   const REPAIR_FIRST_MESSAGE = "You must fix the lighthouse before any ships crash!";
 
@@ -725,8 +722,34 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
   function askForRewards({ player, npc, npcId }) {
     if (npcId !== NpcIdentifiers.JOSSIK || !quest.isComplete(player) || hasFlag(player, FLAG_BOOK_CLAIMED)) return false;
     api.emitCustomEvent("npc-dialogue:start", { player, npc, npcId, variant: CASKET_VARIANT,
-      select: (steps) => [{ npc: REWARDS_LINE }, ...steps.slice(GREETINGS)] });
+      select: (steps) => [{ npc: REWARDS_LINE }, ...confirmedTwice(steps).slice(GREETINGS)] });
     return true;
+  }
+
+  function talkToJossik(event) {
+    const { player, npc, npcId } = event;
+    if (!JOSSIK_NPC_IDS.has(npcId)) return false;
+    if (!quest.isComplete(player)) return jossikVariant(player, npcId) !== null && openTalk(event);
+    if (hasFlag(player, FLAG_BOOK_CLAIMED)) return false;
+    api.emitCustomEvent("npc-dialogue:start", { player, npc, npcId, variant: CASKET_VARIANT, select: confirmedTwice });
+    return true;
+  }
+
+  /**
+   * The casket's words are asked for twice whether or not the player has it. The data's branch without it goes from the
+   * first answer straight to the book; its options get the steps of the branch with it here. rsprox.net 90 ticks 4616-4628
+   * (revision 227, a Leagues V world) has the second question there too, and the first menu with its fourth option.
+   */
+  function confirmedTwice(steps) {
+    const choiceOf = (list) => list?.find((step) => step.type === "choice");
+    const asked = choiceOf(steps.find(({ id }) => id === WITH_CASKET_ID)?.steps);
+    if (!asked) return steps;
+    const mend = (list) => list.map((step) => {
+      if (step.id !== CASKET_DROPPED_ID) return step.steps ? { ...step, steps: mend(step.steps) } : step;
+      return { ...step, steps: step.steps.map((inner) => inner.type !== "choice" ? inner : { ...inner,
+        options: inner.options.map((option) => asked.options.find(({ text }) => text === option.text) ?? option) }) };
+    });
+    return mend(steps);
   }
 
   function prayerbookStatus(request) {

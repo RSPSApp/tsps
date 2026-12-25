@@ -34,7 +34,7 @@ const TALKS = {
   "Jossik and the mother": { stage: 5, flags: REPAIRED | FLAG.WALL, at: H.JOSSIK, open: talk(NPC.JOSSIK_HURT) },
   "Jossik's casket": { stage: 10, items: ["RUSTY_CASKET"], at: H.UPSTAIRS, open: talk(NPC.JOSSIK), picks: ["Zamorak", "I wish it were one of the other gods.", "Zamorak", "Zamorak"] },
   "Jossik's Rewards": { stage: 10, items: ["RUSTY_CASKET"], at: H.UPSTAIRS, open: talk(NPC.JOSSIK, 4), picks: ["Saradomin", "Saradomin"] },
-  "Jossik without the casket": { stage: 10, at: H.UPSTAIRS, open: talk(NPC.JOSSIK), picks: ["Guthix"] },
+  "Jossik without the casket": { stage: 10, at: H.UPSTAIRS, open: talk(NPC.JOSSIK), picks: ["Guthix", "I wish it were one of the other gods.", "Guthix", "Guthix"] },
 };
 const give = (f, item, amount) => f.player.getInventory().adds(H.idOf(item), amount);
 const press = (f, widgetId, slot = -1) => f.connection.dispatch([{ type: "widget_action", widgetId, groupId: widgetId >>> 16, childId: widgetId & 0xffff, slot, buttonNum: 1 }]);

@@ -9,6 +9,7 @@ require("./helpers/clean-hook-log.cjs");
 const { h, PLACES, setup, id, leaveWorld, player, open, watch, goOn, pack, count, dropped, fill, play, useOnItem, useOnLoc } = require("./helpers/eadgars-ruse.cjs");
 const { INTERRUPTIONS, each, send, clicks } = require("./helpers/enlightened-journey-interrupts.cjs");
 
+const PETE = "quest.eadgars_ruse.pete";
 const MESSAGE_BOX = 229, PLAYER_BOX = 217;
 const DRAWERS = [2852, 10049], AT_DRAWERS = [2852, 10050, 1], SPAM = 105;
 const BY_FIRE = [2890, 3676, 0];
@@ -35,6 +36,14 @@ const search = async (f) => {
   for (let i = 0; i < 6 && !said(f).includes("You search the drawers..."); i++) h.tick(f);
 };
 const WORK = ["?Ask general questions.", "Have you any more work for me, to help reclaim the circle?"];
+
+/** Where an item can still be the player's, besides the pack. */
+const ELSEWHERE = {
+  "in the bank": (f, name) => f.player.getBank(0).add(new h.core.Item(id(name), 1), false),
+  "in the grave": (f, name) => f.player.setAttribute("gravestones:grave", { x: 3222, y: 3218, z: 0, items: [{ id: id(name), amount: 1 }] }),
+  "at Death's Office": (f, name) => f.player.setAttribute("gravestones:office", [null, { id: id(name), amount: 1 }]),
+  "on the ground": (f, name) => ground.registerLocation(f.player, new h.core.Item(id(name), 1), new h.core.Location(3222, 3218, 0)),
+};
 
 // ---- Boxes
 
@@ -136,6 +145,17 @@ test("drying and grinding are spam lines, as recorded (t2651, t2656)", async (t)
   assert.deepEqual(pack(drying), ["DRIED_THISTLE"]);
 });
 
+test("with a full pack the thistle stays where it grows", async (t) => {
+  const f = player(t, { stage: 80, at: BY_FIRE });
+  fill(f);
+  const thistle = h.spawn(f, h.core.NpcIdentifiers.THISTLE, [2891, 3676, 0]);
+  await h.talk(f, thistle);
+  h.ticks(f, 2);
+  assert.equal(count(f, "TROLL_THISTLE") + dropped(f, "TROLL_THISTLE").length, 0);
+  assert.ok(!said(f).includes("You pick the Troll Thistle."));
+  assert.deepEqual([thistle.getLocation().getX(), thistle.getLocation().getY()], [2891, 3676]);
+});
+
 test("Eadgar's own fire dries and cooks nothing: the player leaves his stew alone, in words", async (t) => {
   for (const item of ["TROLL_THISTLE", "RAW_CHICKEN", "LOGS", "TINDERBOX"]) {
     const f = player(t, { stage: 80, at: STEW.at, items: [item] });
@@ -161,6 +181,66 @@ test("a dropped parrot flies away and a dropped thistle withers; the ground this
   }
 });
 
+// ---- Whose it is
+
+test("a parrot in the bank, a grave, Death's Office or on the ground is still one: no more chunks, no second parrot", async (t) => {
+  for (const [where, put] of Object.entries(ELSEWHERE)) {
+    const mixing = player(t, { stage: 30, at: BY_FIRE, items: ["PINEAPPLE_CHUNKS", "VODKA"], attributes: { [PETE]: 3 } });
+    put(mixing, "DRUNK_PARROT");
+    await useOnItem(mixing, "PINEAPPLE_CHUNKS", "VODKA");
+    assert.deepEqual(pack(mixing), ["PINEAPPLE_CHUNKS", "VODKA"], where);
+    assert.ok(said(mixing).includes("You don't need to make any more."), where);
+
+    const hatch = player(t, { stage: 30, at: [2610, 3287, 0], items: ["ALCO_CHUNKS"] });
+    put(hatch, "DRUNK_PARROT");
+    await useOnLoc(hatch, "ALCO_CHUNKS", { objectId: 4043, x: 2611, y: 3287 });
+    h.ticks(hatch, 3);
+    assert.deepEqual(pack(hatch), ["ALCO_CHUNKS"], where);
+    assert.ok(said(hatch).includes("You've already caught one."), where);
+
+    const eadgar = player(t, { stage: 50, at: PLACES.EADGAR[0] });
+    put(eadgar, "DRUNK_PARROT");
+    await h.talk(eadgar, h.spawn(eadgar, h.core.NpcIdentifiers.EADGAR, PLACES.EADGAR[1]));
+    assert.equal(h.shown(eadgar).text, "What should I do with this parrot?", where);
+  }
+});
+
+test("Tegid gives no second robe to someone who has one banked, dropped or in a grave", async (t) => {
+  for (const [where, put] of Object.entries(ELSEWHERE)) {
+    const f = player(t, { stage: 60, at: PLACES.TEGID[0] });
+    put(f, "DIRTY_ROBE");
+    await h.talk(f, h.spawn(f, h.core.NpcIdentifiers.TEGID, PLACES.TEGID[1]));
+    assert.equal((await play(f)).at(-1), "Tegid: I suppose it is.", where);
+    assert.equal(count(f, "DIRTY_ROBE"), 0, where);
+  }
+});
+
+// ---- A full pack at each hand-out
+
+test("with a full pack the parrot, the robe and the goutweed land under the player, once, and the quest goes on", async (t) => {
+  const hatch = await open(t, { stage: 30, on: "hatch", items: ["ALCO_CHUNKS"] });
+  fill(hatch);
+  await play(hatch);
+  assert.deepEqual([count(hatch, "DRUNK_PARROT"), dropped(hatch, "DRUNK_PARROT").length], [0, 1]);
+
+  const tegid = player(t, { stage: 60, at: PLACES.TEGID[0] });
+  fill(tegid);
+  await h.talk(tegid, h.spawn(tegid, h.core.NpcIdentifiers.TEGID, PLACES.TEGID[1]));
+  await play(tegid, ["You'll give me those robes right now..."]);
+  assert.deepEqual([count(tegid, "DIRTY_ROBE"), dropped(tegid, "DIRTY_ROBE").length], [0, 1]);
+
+  const rack = player(t, { stage: 85, at: [2828, 10095, 0] });
+  fill(rack);
+  await h.clickObject(rack, 3821, [2828, 10096]);
+  await play(rack);
+  assert.deepEqual([h.stage(rack), count(rack, "DRUNK_PARROT"), dropped(rack, "DRUNK_PARROT").length], [86, 0, 1]);
+
+  const crate = player(t, { stage: 100, at: [2858, 10074, 0] });
+  fill(crate);
+  await h.clickObject(crate, 3822, [2857, 10074]);
+  assert.deepEqual([count(crate, "GOUTWEED"), dropped(crate, "GOUTWEED").length], [0, 1]);
+});
+
 // ---- The drawers
 
 test("the key comes the tick after \"You search the drawers...\" (t3350-3351)", async (t) => {
@@ -176,6 +256,16 @@ test("the key comes the tick after \"You search the drawers...\" (t3350-3351)", 
   h.ticks(full, 3);
   assert.equal(said(full).at(-1), "You open the fake bottom of the drawer and see a key, but don't have space to take it.");
   assert.equal(count(full, "STOREROOM_KEY") + dropped(full, "STOREROOM_KEY").length, 0);
+});
+
+test("the drawers have no second key for who has one banked, dropped or in a grave", async (t) => {
+  for (const [where, put] of Object.entries(ELSEWHERE)) {
+    const f = player(t, { stage: 90, at: AT_DRAWERS });
+    put(f, "STOREROOM_KEY");
+    await search(f);
+    h.ticks(f, 3);
+    assert.deepEqual([count(f, "STOREROOM_KEY"), said(f).at(-1)], [0, "You don't find anything."], where);
+  }
 });
 
 test("a search left on that tick finds nothing for who died, teleported, was moved or logged out; the other clicks change nothing", async () => {

@@ -38,7 +38,7 @@ function harness(name) {
     map.set(name, current);
   }
   const api = new Proxy({
-    core: { ...core, World: { ...core.World, getNpcs: () => npcs, getNpcsNear: () => npcs }, TaskManager: taskManager,
+    core: { ...core, Bank: { ...core.Bank, owns: (p, id) => p.getInventory().contains(id) }, World: { ...core.World, getNpcs: () => npcs, getNpcsNear: () => npcs }, TaskManager: taskManager,
       MultiChatboxPrompt: { getPending: p => p.prompt } },
     getTaskManager: () => taskManager,
     getWorld: () => ({ getNpcs: () => npcs }),
@@ -46,6 +46,7 @@ function harness(name) {
     onItemAction: (a, b) => { if (typeof a === 'function') (hooks.onItemAction ??= []).push(a); else itemActions.set(a, b); },
     onNpcInteraction: (npc, actions) => { if (typeof npc === 'function') genericNpc.push(npc); else attach(namedNpcs, npc, actions); },
     onObjectInteraction: fn => (hooks.onObjectInteraction ??= []).push(fn),
+    getItemOnGroundManager: () => ({ ownedBy: () => [] }),
     persistAttribute: noop,
     onCustomEvent: (key, fn) => (events[key] ??= []).push(fn),
     emitCustomEvent: (key, event) => (events[key] ?? []).forEach(fn => fn(event)),

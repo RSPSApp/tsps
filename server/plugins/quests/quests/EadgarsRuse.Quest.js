@@ -33,6 +33,7 @@ module.exports = function registerEadgarsRuseQuest(api) {
     loadTranscripts,
     getRegisteredQuests,
   } = require("../QuestRuntime");
+  const { ownsAnywhere } = require("../OwnedItems.Quests");
   const { onTheWay, taken } = require("../../world/Landing");
 
   const PAGE = "Eadgar's Ruse";
@@ -224,6 +225,11 @@ module.exports = function registerEadgarsRuseQuest(api) {
       : inventory.isFull()
         ? 0
         : 28;
+  }
+
+  /** Into the pack, or under the player when it is full (Wiki: "Drops to ground with full inventory"). */
+  function hand(player, itemId) {
+    player.getInventory().forceAdd(player, new Item(itemId, 1));
   }
 
   const spam = (player, text) => player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, text);
@@ -550,20 +556,24 @@ module.exports = function registerEadgarsRuseQuest(api) {
     if (stage >= STAGE_STOREROOM_OPEN && held(player, GOUTWEED)) {
       return "getting-the-goutweed-talking-to-sanfew-after-getting-goutweed";
     }
-    if (stage >= STAGE_PARROT_HIDDEN && !supplies(player).clothes && !held(player, DIRTY_ROBE)) {
+    if (stage >= STAGE_PARROT_HIDDEN && needsRobe(player)) {
       return "obtaining-the-robes-talking-to-sanfew-about-the-robes";
     }
     if (stage >= STAGE_STARTED) return "getting-started-talking-to-sanfew-after-starting-the-quest";
     return "getting-started-talking-to-sanfew";
   }
 
+  /** Eadgar hasn't been given the dirty clothes, and the player has none anywhere. */
+  function needsRobe(player) {
+    return !supplies(player).clothes && !ownsAnywhere(api, player, DIRTY_ROBE);
+  }
+
   function selectTegidVariant(player, stage) {
     // Mourning's End Part I also talks to Tegid; claim him only while Eadgar
     // still needs the dirty robe. Both stages 60 and 70 gather the same supplies;
     // collecting clothes does not require another trip to Eadgar after hiding the parrot.
-    if (stage >= STAGE_PARROT_HIDDEN && stage < STAGE_COMPLETE) {
-      const s = supplies(player);
-      if (!s.clothes && !held(player, DIRTY_ROBE)) return "obtaining-the-robes-talking-to-tegid-about-the-robes";
+    if (stage >= STAGE_PARROT_HIDDEN && stage < STAGE_COMPLETE && needsRobe(player)) {
+      return "obtaining-the-robes-talking-to-tegid-about-the-robes";
     }
     return null;
   }
@@ -744,9 +754,9 @@ module.exports = function registerEadgarsRuseQuest(api) {
     if (event.npcId === BURNTMEAT_NPC_ID) return handleBurntmeatLine(event);
   }
 
-  /** Wiki transcript, on both of Eadgar's hand-overs: "Drops to ground with full inventory". */
+  /** One for whoever carries none: a dropped or banked one doesn't count (Wiki: Fake man, "drop tricking"). */
   function giveFakeMan(player) {
-    if (!held(player, FAKE_MAN)) player.getInventory().forceAdd(player, new Item(FAKE_MAN, 1));
+    if (!held(player, FAKE_MAN)) hand(player, FAKE_MAN);
   }
 
   function handleAction(event) {
@@ -765,7 +775,7 @@ module.exports = function registerEadgarsRuseQuest(api) {
       return;
     }
     if (stepId === RECEIVE_PARROT_ACTION_ID) {
-      if (!held(player, DRUNK_PARROT)) player.getInventory().adds(DRUNK_PARROT, 1);
+      if (!ownsAnywhere(api, player, DRUNK_PARROT)) hand(player, DRUNK_PARROT);
       event.handled = true;
       return;
     }
@@ -797,7 +807,7 @@ module.exports = function registerEadgarsRuseQuest(api) {
       return;
     }
     if (stepId === RECEIVE_BURNT_MEAT_ACTION_ID) {
-      if (!held(player, BURNT_MEAT)) player.getInventory().adds(BURNT_MEAT, 1);
+      if (!held(player, BURNT_MEAT)) hand(player, BURNT_MEAT);
       if (quest.getStage(player) < STAGE_GOT_BURNT_MEAT) quest.setStage(player, STAGE_GOT_BURNT_MEAT);
       event.handled = true;
     }
@@ -809,8 +819,7 @@ module.exports = function registerEadgarsRuseQuest(api) {
       const stage = quest.getStage(player);
       if (stage < STAGE_PARROT_HIDDEN || stage >= STAGE_COMPLETE) return;
       if (value.includes("sanfew won't be happy") || value.includes("give me those robes")) {
-        const s = supplies(player);
-        if (!s.clothes && !held(player, DIRTY_ROBE)) player.getInventory().adds(DIRTY_ROBE, 1);
+        if (needsRobe(player)) hand(player, DIRTY_ROBE);
       }
       return;
     }
@@ -851,7 +860,7 @@ module.exports = function registerEadgarsRuseQuest(api) {
       player.sendMessage("Why would you want to do that?");
       return;
     }
-    if (held(player, DRUNK_PARROT)) {
+    if (ownsAnywhere(api, player, DRUNK_PARROT)) {
       player.sendMessage("You don't need to make any more.");
       return;
     }
@@ -862,7 +871,7 @@ module.exports = function registerEadgarsRuseQuest(api) {
 
   function useOnAviaryHatch(player, itemId) {
     if (itemId === ALCO_CHUNKS) {
-      if (held(player, DRUNK_PARROT)) {
+      if (ownsAnywhere(api, player, DRUNK_PARROT)) {
         player.sendMessage("You've already caught one.");
         return;
       }
@@ -1004,6 +1013,10 @@ module.exports = function registerEadgarsRuseQuest(api) {
   function handleNpcInteraction(event) {
     if (event.npcId !== THISTLE_NPC_ID) return;
     event.handled = true;
+    if (freeSlots(event.player) < 1) {
+      event.player.getInventory().full(); // ours: with no room for it, it stays where it grows
+      return;
+    }
     event.player.sendMessage("You pick the Troll Thistle.");
     event.player.getPacketSender().sendSound(PICK_SOUND, 1, 0);
     event.player.getInventory().adds(TROLL_THISTLE, 1);
@@ -1017,7 +1030,7 @@ module.exports = function registerEadgarsRuseQuest(api) {
       return;
     }
     if (stage === STAGE_NEEDS_PARROT_BACK) {
-      player.getInventory().adds(DRUNK_PARROT, 1);
+      hand(player, DRUNK_PARROT);
       quest.setStage(player, STAGE_GOT_PARROT_BACK);
       playVariant(player, PARROT_NPC_ID, "returning-to-eadgar-with-supplies-taking-the-parrot-from-under-the-rack");
       return;
@@ -1025,17 +1038,11 @@ module.exports = function registerEadgarsRuseQuest(api) {
     playVariant(player, PARROT_NPC_ID, "getting-started-searching-the-rack");
   }
 
-  function keyBanked(player) {
-    const banks = player.getBanks?.();
-    if (banks) return banks.some((bank, tab) => bank && tab !== api.core.Bank.BANK_SEARCH_TAB_INDEX && bank.getAmount(STOREROOM_KEY) > 0);
-    return (player.getBank?.()?.getAmount?.(STOREROOM_KEY) ?? 0) > 0;
-  }
-
   /** The key only at stage 90, and only one, the tick after the search (ecddac52 t3350-3351, bf3b46f2 t10500-10501). */
   function searchDrawers(player) {
     player.sendMessage("You search the drawers...");
     nextTick(player, () => {
-      if (quest.getStage(player) !== STAGE_GOT_BURNT_MEAT || held(player, STOREROOM_KEY) || keyBanked(player)) {
+      if (quest.getStage(player) !== STAGE_GOT_BURNT_MEAT || ownsAnywhere(api, player, STOREROOM_KEY)) {
         player.sendMessage("You don't find anything.");
         return;
       }
@@ -1081,12 +1088,12 @@ module.exports = function registerEadgarsRuseQuest(api) {
   }
 
   /**
-   * LostCity [oploc1,eadgar_crate_goutweed]; recording 105679 shows the item box (193). Nothing
-   * while a guard's rock is on its way.
+   * One, with the item box (193); on the floor when the pack is full (Wiki). Nothing while a guard's rock is on its
+   * way (ecddac52 t3449, t3502).
    */
   function takeGoutweed(player) {
     if (storeroom.isBeingCaught(player)) return;
-    player.getInventory().adds(GOUTWEED, 1);
+    hand(player, GOUTWEED);
     const { DialogueChainBuilder, ItemStatementDialogue } = api.core;
     player.getDialogueManager().startDialogues(
       new DialogueChainBuilder().add(new ItemStatementDialogue(0, GOUTWEED, "You've found some goutweed!"))
@@ -1125,8 +1132,7 @@ module.exports = function registerEadgarsRuseQuest(api) {
       // Shared with Mourning's End Part I (the soap in the same basket); only
       // claim it while this quest still needs the dirty robes.
       const stage = quest.getStage(player);
-      if (stage < STAGE_NEEDS_ITEMS || stage >= STAGE_COMPLETE ||
-        supplies(player).clothes || held(player, DIRTY_ROBE)) return;
+      if (stage < STAGE_NEEDS_ITEMS || stage >= STAGE_COMPLETE || !needsRobe(player)) return;
       event.handled = true;
       playVariant(player, TEGID_NPC_ID, "getting-started-searching-the-laundry-basket");
     }

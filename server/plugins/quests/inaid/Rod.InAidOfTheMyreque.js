@@ -339,12 +339,6 @@ module.exports = function attachRod(context) {
 
   // --- Veliaf in the Burgh de Rott hideout
 
-  function tasteNeedsVeliafRod(player) {
-    const request = { player, needsRod: false };
-    api.emitCustomEvent("taste-of-hope:needs-veliaf-rod", request);
-    return request.needsRod === true;
-  }
-
   const rodOfIvandisSlot = (player) => player.getInventory().getItems()
     .findIndex((item) => item && ROD_OF_IVANDIS_IDS.includes(item.getId()));
   const wieldingRod = (player) => ROD_OF_IVANDIS_IDS.includes(player.getEquipment().get(Equipment.WEAPON_SLOT)?.getId?.());
@@ -388,13 +382,7 @@ module.exports = function attachRod(context) {
 
   function talkVeliaf({ player, npcId, npc }) {
     if (npcId !== VELIAF) return false;
-    if (stage(player) >= STAGE.COMPLETE) {
-      // A Taste of Hope's rod step needs Veliaf on its own transcript; Darkness of Hallowvale, loaded
-      // first, otherwise has him. Ours: the page has no post-quest talk, so his greeting only.
-      if (tasteNeedsVeliafRod(player)) return false;
-      common.play(player, npcId, "rod-of-ivandis-talking-to-veliaf-with-the-finalized-rod", (steps) => steps.slice(0, 1), PAGE, npc);
-      return true;
-    }
+    if (stage(player) >= STAGE.COMPLETE) return false; // the later quests' from here on
     return veliafVariant(player, npcId, npc);
   }
 

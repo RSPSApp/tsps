@@ -9,6 +9,8 @@
 const { staying, onSpot, createTalkGuard } = require("./Talk.InAidOfTheMyreque");
 
 const PAGE = "In Aid of the Myreque";
+/** burgh_villager and the rest, 4444 Elisabeta to 4471 Cornelius the banker; 4478 is Sorin once more. */
+const TOWNSPEOPLE = [4444, 4471], SECOND_SORIN = 4478;
 
 function createCommon(api, state) {
   const {
@@ -27,6 +29,14 @@ function createCommon(api, state) {
   function freeSlots(player) {
     const inventory = player.getInventory();
     return typeof inventory.getFreeSlots === "function" ? inventory.getFreeSlots() : inventory.isFull() ? 0 : 28;
+  }
+
+  /**
+   * One of Burgh de Rott's own people: names of theirs are also borne elsewhere (Victor in Civitas illa Fortis, Helena in
+   * Camdozaal). Cornelius' world NPC shows the one or the other of his.
+   */
+  function townsperson({ npcId, npc, definition }) {
+    return [npcId, npc?.getId?.(), definition?.getId?.()].some((id) => (id >= TOWNSPEOPLE[0] && id <= TOWNSPEOPLE[1]) || id === SECOND_SORIN);
   }
 
   /** Swaps an item in its own slot (live keeps the slot for a rod or a bucket that changes). */
@@ -133,7 +143,7 @@ function createCommon(api, state) {
   const cameraReset = (player) => player.getPacketSender().sendCameraReset();
 
   return {
-    PAGE, play, held, freeSlots, replaceInSlot, chain, mesbox, itemBox, doubleBox, menu, confirm, later, atSpot, owns, Talk,
+    PAGE, play, held, freeSlots, townsperson, replaceInSlot, chain, mesbox, itemBox, doubleBox, menu, confirm, later, atSpot, owns, Talk,
     anim, gfx, sound, message, camera, cameraReset, fighter, state,
   };
 }

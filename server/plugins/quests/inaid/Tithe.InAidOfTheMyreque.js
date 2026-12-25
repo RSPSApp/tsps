@@ -759,7 +759,7 @@ module.exports = function attachTithe(context) {
   function talkCitizen(event) {
     const { player, npcId, npc } = event;
     const now = stage(player);
-    if (now < STAGE.FURNACE_LIT || now >= STAGE.GADDERANKS_DEAD) return false;
+    if (!common.townsperson(event) || now < STAGE.FURNACE_LIT || now >= STAGE.GADDERANKS_DEAD) return false;
     common.play(player, npcId, V.CITIZENS, undefined, PAGE, npc);
     return true;
   }

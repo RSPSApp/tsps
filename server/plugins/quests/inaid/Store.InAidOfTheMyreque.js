@@ -450,7 +450,7 @@ module.exports = function attachStore(context) {
 
   function talkCitizen(event) {
     const { player } = event;
-    if (!inRange(player, STAGE.CELLAR_CLEARED, STAGE.FURNACE_LIT)) return false;
+    if (!common.townsperson(event) || !inRange(player, STAGE.CELLAR_CLEARED, STAGE.FURNACE_LIT)) return false;
     common.play(player, npcIdOf(event), citizenVariant(player), null, PAGE, event.npc);
     return true;
   }

@@ -515,14 +515,14 @@ module.exports = function attachBurgh(context) {
 
   function talkCitizen(event) {
     const { player } = event;
-    if (!inRange(player, STAGE.STARTED, STAGE.CELLAR_CLEARED)) return false;
+    if (!common.townsperson(event) || !inRange(player, STAGE.STARTED, STAGE.CELLAR_CLEARED)) return false;
     const steps = inRange(player, STAGE.FOOD_PLACED, STAGE.TOLD_INN) ? context.words.afterChest : null;
     common.play(player, npcIdOf(event), citizenVariant(player), steps, PAGE, event.npc);
     return true;
   }
 
   function talkChild(event) {
-    if (!inRange(event.player, STAGE.STARTED, STAGE.CELLAR_CLEARED)) return false;
+    if (!common.townsperson(event) || !inRange(event.player, STAGE.STARTED, STAGE.CELLAR_CLEARED)) return false;
     common.play(event.player, npcIdOf(event), VARIANT.child, null, PAGE, event.npc);
     return true;
   }

@@ -633,8 +633,7 @@ module.exports = function attachEscort(context) {
     if (npcId !== NPC.DREZEL || npc?.getId?.() !== NPC.DREZEL_MAUSOLEUM) return false;
     const now = stage(player);
     if (now < STAGE.IVAN_DELIVERED) return false;
-    // After the quest Drezel is the other quests' again, except to replace a lost library key.
-    if (now >= STAGE.COMPLETE && common.owns(player, ITEM.KEY)) return false;
+    if (now >= STAGE.COMPLETE) return false; // the other quests' again
     if (now >= STAGE.LIBRARY_KEY && !common.owns(player, ITEM.KEY)) {
       // The Drezel page's lost-key lines, alone (the rest of that page is Priest in Peril's).
       return common.play(player, npcId, V.DREZEL_POST_PIP, conditionSteps(STEP.LOST_KEY), DREZEL_PAGE, npc);

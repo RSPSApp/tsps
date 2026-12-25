@@ -2,8 +2,8 @@
 
 Arceuus utility spell (80 Magic; death, blood and soul rune; 90 XP). Code:
 `ArceuusSpells.startDeathCharge` / `useDeathCharge` (`ArceuusSpells.ts`), the kill hook in
-`NPCDeathTask.ts`. Tests: `server/tests/magic-stance-bonuses.test.cjs`,
-`server/tests/rite-of-vile-transference.test.cjs`.
+`NPCDeathTask.payDeathCharge`. Tests: `server/tests/magic-stance-bonuses.test.cjs`,
+`server/tests/rite-of-vile-transference.test.cjs`, `server/tests/hueycoatl-death-charge.test.cjs`.
 
 ## Confirmed behaviour
 
@@ -58,6 +58,18 @@ charge active for the next one.
 The rest of the page's list isn't in that file, because in their fights here they never pay out: the Nightmare's
 totems don't die, and the Moons of Peril, Zebak's jugs, the Wardens' obelisk and Energy Siphons and the Abyssal
 Sire's respiratory systems end without that question being asked.
+
+## Bosses that don't die
+
+A boss part that is beaten without dying (it turns to rubble, or lies stunned) never reaches `NPCDeathTask`, so its fight
+calls `NPCDeathTask.payDeathCharge` itself where the source says the spell works.
+
+- **The Hueycoatl** (Wiki, [Strategies](https://oldschool.runescape.wiki/w/The_Hueycoatl/Strategies): "Death Charge only works
+  if you get the last hit on the body or head; it does not work on the tail"): each body segment and the head pay whoever
+  landed the last hit, a thrall's owner included. Breaking the tail pays nothing. Ours: the energy comes a tick after the killing
+  hit, since these parts have no death to wait for, and breaking the tail leaves the charge for the next kill. When another
+  player's thrall damages the part in the same tick as a player's own last hit, the thrall's owner counts as the last hitter,
+  as for every other monster here.
 
 ## Not covered
 

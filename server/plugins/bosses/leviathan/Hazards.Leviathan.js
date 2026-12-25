@@ -100,9 +100,10 @@ class Hazards {
     });
   }
   /**
-   * The rocks that shatter as they land, all over the arena: rsprox 227, 11-30 a fall (2475/2476 at
-   * 20, 50 or 80 client cycles) beside the rocks that stay. Only the staying ones block and shove; both
-   * hurt who stands under them.
+   * The rocks that shatter as they land, all over the arena (2475/2476 at 20, 50 or 80 client cycles) beside
+   * the rocks that stay. Only the staying ones block and shove; both hurt who stands under them. Here 11 to 30
+   * a fall; recorded are 7 to 38 in the ordinary boss's 763 falls, 20.3 on average, and 9 to 32 in the awakened
+   * boss's 38, 19.4 on average (rsprox 100, 788, 1751, 3285). 720 and 35 of them lie within 11 to 30.
    */
   fallingBreaks() {
     const { min, max, delays } = Common.data.roar.fallingBreaks;
@@ -185,7 +186,7 @@ class Hazards {
         if (free.length) this.dropRoar(Common.pick(free));
       }
     }
-    if (!this.fight.awakened) this.fallingBreaks();
+    this.fallingBreaks();
   }
   lightning() {
     const fight = this.fight, { inferred } = Common.data;

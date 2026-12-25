@@ -421,11 +421,17 @@ test("Basement of Doom: refused every way", async (t) => {
   assert.deepEqual([text(f), held(f), !!onGround(f, BASEMENT)], [[line, line, line], 1, true]);
 });
 
-test("a one-tile space: refused", async (t) => {
-  const f = player(t);
-  t.mock.method(f.player.getMovementQueue(), "canWalk", () => false);
+test("a one-tile space: refused every way", async (t) => {
+  const at = [3213, 3294, 0];
+  const f = player(t, { at, pots: 2 });
+  const goblin = monster(f, N.GOBLIN_2, [3214, 3294, 0]);
   await lightHeld(f);
-  assert.deepEqual([text(f), held(f)], [["You can't light that here."], 1]);
+  await useOn(f, goblin);
+  drop(f, at);
+  await lightGround(f, at);
+  ticks(f, 9);
+  const line = "You can't light that here.";
+  assert.deepEqual([text(f), held(f), !!onGround(f, at), goblin.splats], [[line, line, line], 1, true, []]);
 });
 
 test("on a free world it never lights", async (t) => {

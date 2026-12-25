@@ -129,12 +129,12 @@ one and the refusal "You need a Firemaking level of 50 to make that." are ours.
 - One hit in four that does damage poisons it, from 6, unless it is immune. A kill by the poison is the player's.
 - [Lizardman shamans](https://oldschool.runescape.wiki/w/Lizardman_shaman) can't be hurt with it.
 - The Fight Caves refuse it from the inventory and on a monster, but not lit on the ground (event `firemaking:dynamite`). The Basement
-  of Doom and one-tile spaces refuse it. On a free world the player kneels and it never lights.
+  of Doom and one-tile spaces refuse it every way. On a free world the player kneels and it never lights.
 
 The Wiki's animation (Poison dynamite.gif) shows the player kneel with it standing on the tile, step off it, and the blast 3 seconds
 later. Its blast looks the same as graphic 40. The standing pot is the cache's own object 2614.
 
-The use on a monster is recorded: rsprox.com face14dfa3d440b9bcc2c6d26e89c002 (revision 242, world 389, a normal one, a bystander's
+The use on a monster is recorded: rsprox.com face14dfa3d440b9bcc2c6d26e89c002 (revision 242, normal world 389, a bystander's
 view), a player beside Gorad. The player plays 733, kneeling with a tinderbox (t26673); the monster says "Fizzz..." (t26674); 5 ticks
 later graphic 40 shows on it at height 40, with its block animation and sound 1021, range 8 (t26679). That blast hurt nothing: no
 hitsplat. A second one follows (t26683, t26688). The official post,

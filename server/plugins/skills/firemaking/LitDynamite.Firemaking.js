@@ -52,7 +52,11 @@ const firemaking = (player) => player.getSkillManager().getCurrentLevel(core.Ski
 const maxHit = (level) => MAX_HITS.find(([from]) => level >= from)[1];
 const within = (location, { minX, maxX, minY, maxY }) =>
   location.getX() >= minX && location.getX() <= maxX && location.getY() >= minY && location.getY() <= maxY;
-const canStepAside = (player) => [[-1, 0], [1, 0], [0, -1], [0, 1]].some(([x, y]) => player.getMovementQueue().canWalk(x, y));
+/** Whether the map lets a player walk off their tile; a player who is only held in place still can. */
+const canStepAside = (player) => [[-1, 0], [1, 0], [0, -1], [0, 1]].some(([x, y]) => {
+  const at = player.getLocation();
+  return core.RegionManager.canMovestart(at, at.transform(x, y), 1, 1, player.getWalkClipArea());
+});
 
 /** Runs `done` in `ticks` ticks. With a `key` (the player's index), a walk or another click stops it. */
 function after(ticks, done, key = null) {
@@ -74,7 +78,8 @@ function allowed(player, way) {
     player.sendMessage(`You need a Firemaking level of ${LEVEL} to light that.`);
     return false;
   }
-  if (within(player.getLocation(), BASEMENT_OF_DOOM)) {
+  // Wiki: not "in the Basement of Doom, or any 1x1 area".
+  if (within(player.getLocation(), BASEMENT_OF_DOOM) || !canStepAside(player)) {
     player.sendMessage(NOT_HERE);
     return false;
   }
@@ -115,10 +120,6 @@ function light(player, tile, item = null) {
   if (player.getForceMovement() != null || !allowed(player, item ? "ground" : "inventory")) return;
   if (lit.has(player)) {
     player.sendMessage("You already have some dynamite lit.");
-    return;
-  }
-  if (!canStepAside(player)) {
-    player.sendMessage(NOT_HERE);
     return;
   }
   if (!canLightFireAt(player, tile, player.getPrivateArea())) return;

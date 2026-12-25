@@ -124,18 +124,23 @@ test('a player who leaves while it falls can cast again', async (t) => {
   }
 });
 
-test('the pile of bones is climbed over in six ticks, both ways (545344de 4124-4130, 7471478c 5104-5110)', async (t) => {
-  for (const [from, to] of [[[3104, 9308, 2], [3104, 9306, 2]], [[3104, 9306, 2], [3104, 9308, 2]]]) {
-    const f = h.actor(t, { stage: 17, at: from });
+test('the pile of bones is climbed over from the click on, held for six ticks, from beside it too (545344de 4124-4130, 7471478c 5104-5110)', async (t) => {
+  // From beside the tile next to them too: that tile first, as any click on an NPC, then across.
+  for (const [at, from, to] of [[[3104, 9308, 2], [3104, 9308, 2], [3104, 9306, 2]], [[3104, 9306, 2], [3104, 9306, 2], [3104, 9308, 2]], [[3103, 9308, 2], [3104, 9308, 2], [3104, 9306, 2]]]) {
+    const f = h.actor(t, { stage: 17, at });
     const log = listen(t, f, temple.shownAs(f, BONES));
     h.ticks(f, 2);
     await f.connection.dispatch([{ type: 'npc_option', index: temple.shownAs(f, BONES).getIndex(), clickType: 1 }]);
     for (let i = 0; i < 6 && !held(f); i++) h.tick(f);
     const start = f.tick, movement = f.player.getForceMovement();
     assert.ok(movement, 'the forced walk');
+    // The client is told the player is over there, and glides them from where they stood.
+    const [start0, by] = [movement.getStart(), movement.getEnd()];
+    assert.deepEqual([where(f), [start0.getX(), start0.getY()], [start0.getX() + by.getX(), start0.getY() + by.getY()]], [to, from.slice(0, 2), to.slice(0, 2)]);
+    assert.deepEqual([movement.getSpeed(), movement.getReverseSpeed()], [20, 174]);
     assert.deepEqual(log.sounds.map(([, id]) => id), [1953]);
     h.ticks(f, 5);
-    assert.deepEqual([where(f), sent(f, BUSY)], [from, 1]);
+    assert.deepEqual([where(f), sent(f, BUSY), held(f)], [to, 1, true]);
     h.tick(f);
     assert.deepEqual([where(f), sent(f, BUSY), held(f)], [to, 0, false]);
     assert.deepEqual(f.animations.filter(({ tick }) => tick >= start - 1).map(({ id }) => id), [1252]);

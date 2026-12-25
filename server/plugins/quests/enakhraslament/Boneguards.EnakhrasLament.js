@@ -20,7 +20,7 @@ const SMALL_DEATH = { animation: 3076, glow: 529, sound: 319 };
 const LARGE_DEATH = { animation: 3077, glow: 534, sound: 316 };
 const BLOW = { animation: 3075, sound: 315 };
 const BLOCKED = 12; // the cache's blocked hitsplat
-const CLIMB = { animation: 1252, animationDelay: 30, sound: 1953, soundDelay: 70, start: 20, end: 174, ticks: 6, tiles: 2 };
+const CLIMB = { animation: 1252, animationDelay: 30, sound: 1953, soundDelay: 70, start: 20, end: 174, ticks: 6 };
 const FACING_NORTH = 1024, FACING_SOUTH = 2; // client orientations; a raw 0 is sent as north
 /** The second boneguard's lines that come with a blow, by their first words. */
 const BLOWS = ["If you value your life", "You should not be here!", "I am impressed"];
@@ -97,13 +97,15 @@ function createBoneguards(api, { onSpiritFreed, onWon, onAkthanakosFreed }) {
   function climbOver({ player, npc }) {
     const at = player.getLocation();
     const south = at.getY() > npc.getLocation().getY();
-    const to = new Location(at.getX(), at.getY() + (south ? -CLIMB.tiles : CLIMB.tiles), at.getZ());
-    const state = play(player, [[CLIMB.ticks, () => {
-      end(player);
-      player.moveTo(to);
-    }]]);
+    // The tile beyond the bones, from beside them too (7471478c, 5104: from 3103,9309 to 3104,9306).
+    const bones = npc.getLocation();
+    const to = new Location(bones.getX(), bones.getY() + (south ? -1 : 1), at.getZ());
+    const state = play(player, [[CLIMB.ticks, () => end(player, true)]]);
     if (!state) return;
-    state.movement = new ForceMovement(at.clone(), new Location(0, to.getY() - at.getY()), CLIMB.start, CLIMB.end,
+    // They are on the other side with the click; what the client shows is the glide there (545344de 4124, 7471478c 5104).
+    player.moveTo(to);
+    state.at = to;
+    state.movement = new ForceMovement(at.clone(), new Location(to.getX() - at.getX(), to.getY() - at.getY()), CLIMB.start, CLIMB.end,
       south ? FACING_SOUTH : FACING_NORTH, -1);
     player.setForceMovement(state.movement);
     player.performAnimation(new Animation(CLIMB.animation, CLIMB.animationDelay));

@@ -133,7 +133,7 @@ module.exports = function attachRewards(api, osf) {
     return true;
   }
 
-  /** Lamps still owed: two, less those used and those owned (carried or banked). */
+  /** Lamps still owed: two, less those used and those owned, wherever they are. */
   function lampsOwed(player) {
     if (state.getStage(player) !== STAGE.REWARDED) return 0;
     const used = state.field(player, BIT.LAMPS_USED, 2);

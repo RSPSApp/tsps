@@ -16,6 +16,7 @@
 module.exports = function registerOneSmallFavourQuest(api) {
   const { registerQuest, loadTranscripts } = require("../QuestRuntime");
   const { createQuestScenes } = require("../QuestScenes");
+  const { ownsAnywhere } = require("../OwnedItems.Quests");
   const { createHolds, createTalks, closeOwn } = require("../onesmallfavour/Talk.OneSmallFavour");
   const State = require("../onesmallfavour/State.OneSmallFavour");
   const { buildJournal } = require("../onesmallfavour/Journal.OneSmallFavour");
@@ -30,9 +31,26 @@ module.exports = function registerOneSmallFavourQuest(api) {
   let quest;
   const has = (player, id, count = 1) => player.getInventory().getAmount(id) >= count;
   const amount = (player, id) => player.getInventory().getAmount(id);
-  /** The quest's lamps (4447, given by no other content) the player still owns: carried or banked (not the search tab's copies). */
-  const lampsOwned = (player) => amount(player, ITEM.ANTIQUE_LAMP) + (player.getBanks?.() ?? []).reduce((sum, bank, tab) => (
-    tab === api.core.Bank?.BANK_SEARCH_TAB_INDEX ? sum : sum + (Number(bank?.getAmount?.(ITEM.ANTIQUE_LAMP)) || 0)), 0);
+  /** Whether a quest item is still the player's anywhere, so that nobody hands out a second for one banked or dropped. */
+  const owns = (player, id) => has(player, id)
+    || ownsAnywhere(api, player, id, { ground: Boolean(api.getItemOnGroundManager?.()?.ownedBy) }); // a test's stub has no floor
+  /**
+   * How many of an item the player still has anywhere `ownsAnywhere` looks: carried, banked (not the search tab's copies), in their
+   * grave or at Death's Office, with an item retrieval service, or on the ground as their own.
+   */
+  function ownedCount(player, id) {
+    const stored = { player, grave: null, office: [] }, kept = { player, items: [] };
+    api.emitCustomEvent("gravestones:state", stored);
+    api.emitCustomEvent("item-retrieval:items", kept);
+    const sum = (list, of) => (list ?? []).reduce((total, entry) => total + (Number(of(entry)) || 0), 0);
+    return amount(player, id)
+      + sum(player.getBanks?.().filter((_, tab) => tab !== api.core.Bank?.BANK_SEARCH_TAB_INDEX), (bank) => bank?.getAmount?.(id))
+      + sum([...(stored.grave?.items ?? []), ...(stored.office ?? [])], (entry) => (entry?.id === id ? entry.amount : 0))
+      + sum(kept.items, (entry) => (entry?.itemId === id ? entry.amount : 0))
+      + sum(api.getItemOnGroundManager?.()?.ownedBy?.(player.getUsername()), (ground) => (ground.getItem().getId() === id ? ground.getItem().getAmount() : 0));
+  }
+  /** The quest's lamps (4447, given by no other content) the player still owns. */
+  const lampsOwned = (player) => ownedCount(player, ITEM.ANTIQUE_LAMP);
   const state = State.createState(api, () => quest, { lampsOwned });
   /**
    * Every hand-out goes through here: what does not fit lands on the floor under the player (forceAdd, as the lamps
@@ -159,7 +177,7 @@ module.exports = function registerOneSmallFavourQuest(api) {
 
   const osf = {
     NAME: PAGE, PAGE, STAGE: State.STAGE, BIT: State.BIT, LIGHTS: State.LIGHTS, NPC, ITEM, LOC,
-    state, has, add, take, amount, lampsOwned, boxes, held, chain, optionNamed, isReferenceBranch, whenChatCloses,
+    state, has, owns, ownedCount, add, take, amount, lampsOwned, boxes, held, chain, optionNamed, isReferenceBranch, whenChatCloses,
     later: (player, ticks, fn) => Scenes.later(player, ticks, fn),
     markCurrentSave: (player) => player.setAttribute(State.SAVE_VERSION_ATTRIBUTE, State.SAVE_VERSION),
     get quest() { return quest; },

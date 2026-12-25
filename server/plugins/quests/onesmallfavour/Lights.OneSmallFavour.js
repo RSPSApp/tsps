@@ -53,11 +53,14 @@ module.exports = function attachLights(api, osf) {
    * the inventory, while Gnormadium still has one (t4615, t4700, t4727; at t4736, holding the bought red topaz, his
    * menu went back to "What was it you wanted me to do again?").
    */
-  function gemWanted(player) {
-    if (state.getStage(player) !== STAGE.LIGHTS) return null;
-    return SEMI_PRECIOUS.find((gem) => supplyLeft(player, gem) > 0
+  function needsGem(player, gem) {
+    return state.getStage(player) === STAGE.LIGHTS && supplyLeft(player, gem) > 0
       && !has(player, ITEM.UNCUT[gem]) && !has(player, ITEM.CUT[gem])
-      && LIGHTS.some((light) => light.gem === gem && taken(player, light) && !fixed(player, light))) ?? null;
+      && LIGHTS.some((light) => light.gem === gem && taken(player, light) && !fixed(player, light));
+  }
+
+  function gemWanted(player) {
+    return SEMI_PRECIOUS.find((gem) => needsGem(player, gem)) ?? null;
   }
 
   function searchLight(event) {
@@ -149,7 +152,7 @@ module.exports = function attachLights(api, osf) {
 
   api.onObjectInteraction("Gnome landing light", { Search: searchLight });
 
-  Object.assign(osf, { gemWanted, countGemBought, supplyLeft, searchLight, placeGem, SWITCH_CAMERA, lightAt });
+  Object.assign(osf, { gemWanted, needsGem, countGemBought, supplyLeft, searchLight, placeGem, SWITCH_CAMERA, lightAt });
   osf.chain("onStageLine", onStageLine);
   osf.chain("onLine", onLine);
   osf.chain("onAction", onAction);

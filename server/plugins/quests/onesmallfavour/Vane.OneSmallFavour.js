@@ -14,7 +14,7 @@
  * climb between them is linked here.
  */
 module.exports = function attachVane(api, osf) {
-  const { STAGE, BIT, ITEM, LOC, PAGE, state, has, add, take } = osf;
+  const { STAGE, BIT, ITEM, LOC, PAGE, state, has, owns, add, take } = osf;
   const { Location, Animation, ObjectDefinition, Skill } = api.core;
   const ROOF_AGILITY = 36;
   const REPAIR_SMITHING = 30;
@@ -45,11 +45,11 @@ module.exports = function attachVane(api, osf) {
   const fitted = (player, part) => state.bit(player, part.bit) === 1;
   const vaneComplete = (player) => PARTS.every((part) => fitted(player, part));
   /** A part neither fitted nor carried, broken or fixed: Phantuwti's 1,000-coin spares (the Wiki's recovery). */
-  const vanePartsLost = (player) => PARTS.some((part) => !fitted(player, part) && !has(player, part.broken) && !has(player, part.fixed));
+  const vanePartsLost = (player) => PARTS.some((part) => !fitted(player, part) && !owns(player, part.broken) && !owns(player, part.fixed));
 
   function regrantVaneParts(player) {
     for (const part of PARTS) {
-      if (!fitted(player, part) && !has(player, part.broken) && !has(player, part.fixed)) add(player, part.broken);
+      if (!fitted(player, part) && !owns(player, part.broken) && !owns(player, part.fixed)) add(player, part.broken);
     }
   }
 

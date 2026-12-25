@@ -1,0 +1,4 @@
+{
+  "item": "Quests/One Small Favour",
+  "note": "2026-12-25, branch fix/one-small-favour-rsprox-parity: a quest item is handed out or sold again only to a player who has it nowhere: not in the pack, the bank, on the floor, in a grave or at Death's Office; so too Yanni's lamps, Tassie's lesson and Horvik's cages. An item got back before it is paid for costs nothing (ours: no public recording asks for one). Cromperty's second scroll costs 100 coins and is handed over, as he says (the Wiki's transcript). Tassie gives clay to a player who carries some (7f3bb30e t5320). Verified by server/tests/one-small-favour-rsprox-parity.test.cjs. Task statuses unchanged."
+}

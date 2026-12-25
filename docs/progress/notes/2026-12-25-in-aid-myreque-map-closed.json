@@ -1,0 +1,4 @@
+{
+  "item": "Quests/In Aid of the Myreque",
+  "note": "2026-12-25, branch fix/in-aid-of-the-myreque-rsprox-parity: closing the route map on the way, or logging out, ends the trip; a map opened again within six ticks no longer sets off by itself."
+}

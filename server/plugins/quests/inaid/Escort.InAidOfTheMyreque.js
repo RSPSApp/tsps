@@ -186,7 +186,7 @@ module.exports = function attachEscort(context) {
   const Scenes = createQuestScenes(api, { onEnd: ambushEnded, recoveryAttribute: AMBUSH_EXIT_ATTRIBUTE });
   /** player -> what is being offered to Ivan ({ kind, itemId, had, amount }). */
   const offers = new WeakMap();
-  /** player -> the route chosen on the map, while its travel animation plays. */
+  /** player -> the trip chosen on the map ({ number }), while its travel animation plays. */
   const travelling = new WeakMap();
   /** player -> the ambush in progress. */
   const ambushes = new WeakMap();
@@ -348,6 +348,7 @@ module.exports = function attachEscort(context) {
     if (stage(player) !== STAGE.ESCORT || ambushes.get(player)) return;
     // A failed ambush's count goes back to 0 as the map opens again (t3811).
     if (get(player, VARBIT.AMBUSH_DEATHS) !== 0) state.set(player, VARBIT.AMBUSH_DEATHS, 0);
+    travelling.delete(player);
     const sender = player.getPacketSender();
     sender.sendInterface(MAP.GROUP);
     sender.sendClientScript(MAP.SET_HOVER_SCRIPT);
@@ -371,15 +372,22 @@ module.exports = function attachEscort(context) {
     if (!mapOpen(player) || travelling.get(player)) return false;
     const number = buttonId === uid(MAP.TRAVEL_1) ? 1 : 2;
     const route = ROUTES[number];
-    travelling.set(player, number);
+    const trip = { number };
+    travelling.set(player, trip);
     player.sendMessage(route.message);
     animateIcons(player, route.legs[0]);
     common.atSpot(player, 6, () => {
+      if (travelling.get(player) !== trip) return; // the map was closed meanwhile
       travelling.delete(player);
       if (player.getInterfaceId?.() !== MAP.GROUP || stage(player) !== STAGE.ESCORT) return;
       startAmbush(player, number);
-    }, () => travelling.delete(player));
+    }, () => { if (travelling.get(player) === trip) travelling.delete(player); });
     return true;
+  }
+
+  /** The map closed on the way: the trip is off. */
+  function mapClosed({ player, interfaceId }) {
+    if (interfaceId === MAP.GROUP) travelling.delete(player);
   }
 
   function animateIcons(player, sequence) {
@@ -620,6 +628,7 @@ module.exports = function attachEscort(context) {
   /** A logout drops the scene's pending steps and the arrival Ivan (owner-only NPCs outlive their owner). */
   function handleLogout({ player }) {
     if (!player) return;
+    travelling.delete(player);
     Scenes.cancel(player);
     removeArrivalIvan(player);
   }
@@ -889,6 +898,7 @@ module.exports = function attachEscort(context) {
   api.onPlayerLogout(handleLogout);
   api.onInterfaceActionButton([uid(MAP.ROUTE_1), uid(MAP.ROUTE_2), uid(MAP.CLICKOUT)], selectRoute);
   api.onInterfaceActionButton([uid(MAP.TRAVEL_1), uid(MAP.TRAVEL_2)], travel);
+  api.onCustomEvent("interface:closed", mapClosed);
   api.onNpcBeforeDeath(ambushDeath);
   api.onObjectInteraction("Exit path", { Escape: escapeSwamp });
   api.onObjectInteraction("Keyhole", { Inspect: inspectKeyhole });

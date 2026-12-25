@@ -25,6 +25,58 @@ function boostEnds(f, skill, left) {
   assert.equal(f.player.getSkillManager().getCurrentLevel(h.core.Skill[skill]), left);
 }
 
+const MAP = 53, IN_COPY = 6400;
+async function mapFor(t) {
+  const f = await open(t, TALKS["Ivan ready"]);
+  for (let i = 0; i < 12 && f.player.getInterfaceId() !== MAP; i++) await send(f, answer(f));
+  assert.equal(f.player.getInterfaceId(), MAP);
+  return f;
+}
+async function setOff(f) {
+  await send(f, widget(MAP, 23));
+  await send(f, widget(MAP, 38));
+  assert.ok(said(f).at(-1).startsWith("You decide to take the route"), said(f).join("|"));
+}
+
+test("route map: closed on the way, the trip is off, and a map opened again waits for its own", async () => {
+  for (let wait = 0; wait < 6; wait++) await each(async (t) => {
+    const f = await mapFor(t), before = at(f);
+    await setOff(f);
+    h.ticks(f, wait);
+    await send(f, { type: "interface_close" });
+    assert.equal(f.player.getInterfaceId(), -1);
+    // Asked again at once, by the same talk.
+    await h.talk(f, f.talker);
+    for (let i = 0; i < 12 && f.player.getInterfaceId() !== MAP && h.shown(f); i++) await send(f, answer(f));
+    assert.equal(f.player.getInterfaceId(), MAP, "open again");
+    h.ticks(f, 8);
+    assert.deepEqual([at(f), f.player.getInterfaceId()], [before, MAP], `closed after ${wait}`);
+    await setOff(f);
+    h.ticks(f, 8);
+    assert.ok(at(f)[0] >= IN_COPY, `on the way: ${at(f)}`);
+  });
+});
+
+test("route map: a logout on the way leaves nothing of the trip", async (t) => {
+  const f = await mapFor(t);
+  await setOff(f);
+  h.ticks(f, 2);
+  logout(f);
+  f.player.setRegistered(false);
+  f.player.setInterfaceId(-1);
+  h.ticks(f, 1);
+  f.player.setRegistered(true);
+  h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+  const before = at(f);
+  await h.talk(f, f.talker);
+  for (let i = 0; i < 12 && f.player.getInterfaceId() !== MAP && h.shown(f); i++) await send(f, answer(f));
+  h.ticks(f, 8);
+  assert.deepEqual(at(f), before);
+  await setOff(f);
+  h.ticks(f, 8);
+  assert.ok(at(f)[0] >= IN_COPY, "a new trip goes");
+});
+
 test("Lvl-1 Enchant: a Magic boost that runs out before the ninth tick leaves the rod, the runes and the stage as they were", async () => {
   const cast = (f) => send(f, { type: "widget_target", sourceWidgetId: spellWidget("lvl-1 enchant"), sourceSlot: -1, sourceItemId: -1,
     targetWidgetId: 149 << 16, targetSlot: slotOf(f, I.SILVTHRILL_ROD_2), targetItemId: I.SILVTHRILL_ROD_2 });

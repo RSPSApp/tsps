@@ -94,6 +94,25 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
   const STARFLOWER_NPC_ID = NpcIdentifiers.STARFLOWER_2; // 1857, the bloom
   const ZANARIS_COW_NPC_ID = NpcIdentifiers.COW_5; // 5842
 
+  /**
+   * The head each line plays, by speaker and words: 104 lines of the public recordings in the quest's README, which agree on
+   * every one. A line with a name in it has the head of its first row's count: a longer name can take another row.
+   */
+  const CHATHEADS = require("../data/fairytale-ii-chatheads.json");
+  const NAMED_WORDS = /\[player name\]/i;
+  /** The co-ordinator's last two pages as she says them now (31ae2e18, e4097f31, 4db25cfc): nothing on a ring's protection. */
+  const COORDINATOR_WORDS = new Map([
+    ["dangerous places, so be careful. Fortunately the fairy rings are imbued with a powerful protective magic and as long as you stand in the middle of them nothing will be able to attack you. Remember, because you are a",
+      "dangerous places, so be careful. Remember, because you are a human, you will need to be holding your dramen staff to activate the rings. Now I must get back to work, there is so much to do and so few fairies"],
+    ["human, you will need to be holding your dramen staff to activate the rings. Now I must get back to work, there is so much to do and so few fairies left to do it.",
+      "left to do it."],
+  ]);
+  /** The Queen's thanks are one speech, which live breaks where the player's name leaves the fourth row. */
+  const QUEEN_THANKS = [
+    "There is wisdom in what you say. I shall ponder your words before I act rashly. As for you, [player name], how can I reward you? You have done the fairy people a great favour that shall not be forgotten. I'm afraid you find",
+    "us in trying times, but please accept this magic lamp as a sign of our thanks.",
+  ];
+
   const VARP_FAIRYTALE = 810;
   const VARBIT_QUEST = 2326; // "fairy2_queencure_quest", bits 0-6
   const VARBIT_CERT_TAKEN = 2327; // "fairynuff_cert_taken", bits 7-8
@@ -637,6 +656,28 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
       // The Gorak-only recap ends on this line (2370).
       event.after = () => advance(player, STAGE_RECIPE);
     }
+  }
+
+  const wordsOf = ({ step, text }) => String(step?.text ?? step?.player ?? step?.npc ?? text ?? "").replace(/\s+/g, " ").trim();
+
+  /** The words live says where the transcript has others, and the head each line is recorded with. */
+  function setWordsAndHead(event) {
+    if (event.playing?.page !== PAGE) return;
+    const { ChatTextLayout } = api.core;
+    const { player, step } = event;
+    const speaker = step.player !== undefined ? "player" : step.speaker ?? event.definition?.getName?.();
+    let words = wordsOf(event);
+    if (speaker === "Co-ordinator" && COORDINATOR_WORDS.has(words)) words = event.text = COORDINATOR_WORDS.get(words);
+    const head = CHATHEADS[speaker]?.[words];
+    if (head === undefined) return;
+    if (QUEEN_THANKS.includes(words)) {
+      const [first, ...rest] = ChatTextLayout.pages(QUEEN_THANKS.join(" ").replaceAll(/\[player name\]/gi, player.getDisplayName()));
+      event.text = words === QUEEN_THANKS[0] ? first : rest.join(" ");
+      event.expression = head + ChatTextLayout.wrap(event.text).length - 1;
+      return;
+    }
+    const shown = words.replaceAll(/\[player name\]/gi, player.getDisplayName());
+    event.expression = NAMED_WORDS.test(words) ? head + ChatTextLayout.wrap(shown).length - 1 : head;
   }
 
   function handleChoice(choice) {
@@ -1317,6 +1358,7 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
   api.onCustomEvent("npc-dialogue:action", handleActionEvent);
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("npc-dialogue:line", talks.noteLine);
+  api.onCustomEvent("npc-dialogue:line", setWordsAndHead);
   api.onCustomEvent("interface:closed", handleInterfaceClosed);
   api.onCustomEvent("fairy-rings:access", answerFairyRingAccess);
   api.onCustomEvent("fairy-rings:destination", resolveFairyRingDestination);

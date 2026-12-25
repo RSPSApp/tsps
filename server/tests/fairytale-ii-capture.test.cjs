@@ -482,11 +482,11 @@ test("the potion on the Queen: 75 with the pour and her waking, 80 four ticks la
   for (let i = 0; i < 40; i++) {
     const line = h.shown(f);
     if (line?.npcId !== undefined && line.who !== "PLAYER") heads.set(line.who, line.npcId);
-    if (line?.text?.startsWith("us in trying times")) break;
+    if (line?.text?.startsWith("find us in trying times")) break;
     await h.continueLine(f);
   }
   assert.deepEqual(Object.fromEntries(heads), { "Fairy Queen": 1161, "Fairy Nuff": 1841, "Fairy Very Wise": 1847 });
-  await until(f, "us in trying times, but please accept this magic lamp as a sign of our thanks.");
+  await until(f, "find us in trying times, but please accept this magic lamp as a sign of our thanks.");
   await h.continueLine(f);
   assert.equal(h.shown(f)?.text, "The Fairy Queen gives you an XP lamp.");
   assert.equal(f.player.getInventory().getAmount(I.ANTIQUE_LAMP_2), 1);
@@ -508,7 +508,7 @@ test("walking off the lamp box still shows the jingle, 'Congratulations' and the
   const lampBox = async (f) => {
     const nuff = h.spawn(f, N.FAIRY_NUFF, NUFF);
     await h.talk(f, nuff);
-    await until(f, "us in trying times, but please accept this magic lamp as a sign of our thanks.");
+    await until(f, "find us in trying times, but please accept this magic lamp as a sign of our thanks.");
     await h.continueLine(f);
     assert.equal(h.shown(f)?.text, "The Fairy Queen gives you an XP lamp.");
     assert.equal(h.stage(f), 90);

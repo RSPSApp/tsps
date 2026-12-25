@@ -497,7 +497,15 @@ test("a claimed perk is active in the client's own scripts, so Golden God's alch
   nearBank = true;
   for (let id = 0; id < grid.tiles.length; id++) finish(player, id);
   assert.equal(clientPerk(player, "Golden God"), false);
+  tasks.length = 0;
   claimNamed(player, "Golden God");
+  // Live sends the bit with the delivery, five ticks after the click (rsprox 3275: click 1409, bit 1414).
+  assert.equal(clientPerk(player, "Golden God"), false, "not at the click");
+  Grid.sync(player);
+  assert.equal(clientPerk(player, "Golden God"), false, "nor with a tile's update in between");
+  const messages = player.sent.messages.length;
+  assert.deepEqual(runTasks(), [5]);
+  assert.equal(player.sent.messages.length, messages + 1);
   assert.equal(clientPerk(player, "Golden God"), true);
   assert.equal(clientPerk(player, "Grimoire"), false, "only the claimed one");
   // The bits of three claims in rsprox 3275: Fairy's Flight 1 -> 129, Minimum Potential -> 65665, the axe's Lumberjack -> 65667.
@@ -506,11 +514,26 @@ test("a claimed perk is active in the client's own scripts, so Golden God's alch
   const seen = [];
   const tools = grid.slots.flatMap((choices, slot) => (choices?.[0]?.name === "Power Miner" ? [slot] : []));
   Grid.claim(recorded, tools[0], 0);
+  runTasks();
   seen.push(varp(recorded, "event_rewards_temp_9"));
-  for (const name of ["Fairy's Flight", "Minimum Potential"]) { claimNamed(recorded, name); seen.push(varp(recorded, "event_rewards_temp_9")); }
+  for (const name of ["Fairy's Flight", "Minimum Potential"]) { claimNamed(recorded, name); runTasks(); seen.push(varp(recorded, "event_rewards_temp_9")); }
   Grid.claim(recorded, tools[1], 1);
+  runTasks();
   seen.push(varp(recorded, "event_rewards_temp_9"));
   assert.deepEqual(seen, [1, 129, 65665, 65667]);
+});
+
+test("a login before the delivery sends the claimed perk: it is saved already", () => {
+  const player = makePlayer();
+  nearBank = true;
+  for (let id = 0; id < grid.tiles.length; id++) finish(player, id);
+  tasks.length = 0;
+  claimNamed(player, "Golden God");
+  const back = makePlayer();
+  back.setAttribute(Grid.STATE_ATTRIBUTE, JSON.parse(JSON.stringify(Grid.state(player))));
+  Grid.sync(back);
+  assert.equal(clientPerk(back, "Golden God"), true);
+  tasks.length = 0;
 });
 
 test("a finished grid sends the recorded perk flags", () => {
@@ -521,6 +544,7 @@ test("a finished grid sends the recorded perk flags", () => {
   grid.slots.forEach((choices, slot) => {
     if (choices?.some((reward) => reward?.relic)) assert.equal(Grid.claim(player, slot, choices[0].name === "Power Miner" ? tool++ : choices.findIndex((reward) => reward.relic)), true, choices[0].name);
   });
+  runTasks();
   assert.equal(varp(player, "event_rewards_temp_9"), 33546175, "rsprox 787, 820 and 198 others");
   assert.equal(varp(player, "event_rewards_temp_10"), 0);
 });

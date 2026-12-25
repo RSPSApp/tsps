@@ -49264,7 +49264,7 @@
             "searchHints": [
               "text:Family Crest"
             ],
-            "verifiedCommit": "ac8409cb3add1a6abe6a4738b60844b9d6305d77",
+            "verifiedCommit": "71106d010fb5e31a75ecb9cdcc31daeb32cf9ad3",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -49539,7 +49539,7 @@
                   "A lost piece given again and a poison cure other than a superantipoison: from the Wiki, no public recording.",
                   "When Avan's real piece comes, and an item given with a full pack lying at the player's feet: our choices."
                 ],
-                "notes": "As recorded: Johnathon's piece lies on Chronozon's tile on the tick he starts to die, the killer's for 200 ticks, and he goes and leaves his ashes six ticks later. A lever turns on the second tick after the click for a player on its tile, and two ticks after the last step for one who walks up; one who dies, is moved, or begins a teleport or a forced move first leaves it as it was (our choice). From the Wiki: Avan gives a lost piece again once Johnathon's has been had, and Johnathon takes any poison cure."
+                "notes": "As recorded: Johnathon's piece lies on Chronozon's tile on the tick he starts to die, the killer's for 200 ticks, and he goes and leaves his ashes six ticks later. With several players at him, the last hit settles whose piece it is, whoever has the ashes (our choice). A lever turns on the second tick after the click for a player on its tile, and two ticks after the last step for one who walks up; one who dies, is moved, or begins a teleport or a forced move first leaves it as it was (our choice). From the Wiki: Avan gives a lost piece again once Johnathon's has been had, and Johnathon takes any poison cure."
               },
               {
                 "id": "implement-journal-rewards-and-completion",

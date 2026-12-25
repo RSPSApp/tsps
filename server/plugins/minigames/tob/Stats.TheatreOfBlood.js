@@ -229,6 +229,11 @@ function changeShroud(event) {
 
 // ---------------------------------------------------------------- the scoreboard
 
+/** "16,974,465" (231/409 t10758). */
+function countText(count) {
+  return Number(count).toLocaleString("en-US");
+}
+
 function timeText(ticks) {
   return ticks === undefined || ticks === Infinity ? "-" : Shared.formatTicks(ticks);
 }
@@ -243,7 +248,7 @@ function gridOf(player, mode) {
   const all = world[mode];
   const cells = [];
   for (const [name, stat] of [["data_a", "attempts"], ["data_c", "completions"], ["data_d", "deaths"]]) {
-    cells.push([`${name}_g`, String(all[stat])], [`${name}_p`, String(mine[stat])]);
+    cells.push([`${name}_g`, countText(all[stat])], [`${name}_p`, countText(mine[stat])]);
   }
   for (const size of SIZES) {
     const name = size === 1 ? "data_solo" : `data_${size}man`;

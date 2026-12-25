@@ -291,6 +291,7 @@ The Normal tab, all 26 cells filled, is in [231/409](https://rsprox.net/download
 
 - **41–46:** attempts, completions and deaths, each Personal then Global.
 - **47–66:** four cells for each party size, one to five: Personal Overall, Personal Challenge, Global Overall, Global Challenge. A size without a time shows "-".
+- Counts have thousands separators ("16,974,465").
 - Script 2524 `[-1, -1]` and the board come first, in the same tick. No `busy` and no tab varbit is sent. Walking off closes it on the tick of the step (10790).
 
 The cache names the cells the same way (`data_a_p`, `data_solo_g_r`) and has one grid for the three tabs, so Entry and Hard use the same order. No public recording shows those tabs or a click on one.

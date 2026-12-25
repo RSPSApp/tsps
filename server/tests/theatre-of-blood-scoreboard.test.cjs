@@ -169,10 +169,17 @@ test("every cell of the board: Personal and Global where their headings are, on 
     f.sent.length = 0;
     await click(f);
     ticks(2);
-    // Plain counts first, so a wrong column and a missing separator fail in their own tests.
-    const plain = (all) => Object.fromEntries(Object.entries(all).map(([id, value]) => [id, value.replaceAll(",", "")]));
-    assert.deepEqual(plain(cells(f)), plain(expected[mode]), mode);
+    assert.deepEqual(cells(f), expected[mode], mode);
   }
+});
+
+test("counts of a thousand and more have separators (409 t10758: \"16,974,465\")", async (t) => {
+  const f = actor(t);
+  f.p.setAttribute(Stats.ATTR_STATS, { normal: { attempts: 16974465, completions: 1000, deaths: 999, overall: {}, challenge: {} } });
+  await click(f);
+  ticks(2);
+  const row = cells(f);
+  assert.deepEqual([row[41], row[43], row[45]], ["16,974,465", "1,000", "999"]);
 });
 
 test("the board is sent in the recorded order: script 2524, the board, its texts; no busy and no tab varbit", async (t) => {

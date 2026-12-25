@@ -199,6 +199,11 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
   const NUFF_INTRO_CONTINUE_ACTION_ID = "YO3q33"; // "You see a fairy approaching ..." message
   const HAND_OVER_SECATEURS_MESSAGE_ID = "j-qUAH";
   const REWARD_LAMP_MESSAGE_ID = "SuXalx";
+  /** A step of our own: the chat is closed while Fairy Very Wise comes in (e4097f31 t4406 to t4414). */
+  const VERY_WISE_ARRIVES_ID = "fairy-very-wise-arrives";
+  const VERY_WISE_ARRIVES_TICKS = 8;
+  /** Fairy Nuff's spell plays out with the chat closed (t5367 to t5373; bd5a527f t8485 to t8491). */
+  const SPELL_TICKS = 6;
   const COMPLETE_ACTION_ID = "Vca-Ck";
   /** Conditions the capture-aligned transcript adds; answered by their text. */
   const CERT_OPTION_CONDITION = "With Fairy Nuff's certificate:";
@@ -698,6 +703,10 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
       if (event.box) talks.noteBox(event);
       return;
     }
+    if (stepId === VERY_WISE_ARRIVES_ID) {
+      event.wait = (resume) => talks.pause(player, VERY_WISE_ARRIVES_TICKS, resume);
+      return;
+    }
     if (stepId === SCROLL_ACTION_ID && FAIRY_GODFATHER_NPC_IDS.has(npcId)) {
       // The contract scroll opens a tick after his line (493 -> 494) and holds the talk until it is
       // closed; the player's refusal shows the tick after (506 -> 507).
@@ -776,12 +785,15 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
     }
     if (stepId === NUFF_INTRO_CONTINUE_ACTION_ID && FAIRY_NUFF_NPC_IDS.has(npcId)) {
       // "You see a fairy approaching ..." brings Fairy Very Wise (the 2970 multinpc) in (976).
-      if (quest.getStage(player) >= STAGE_PERMISSION) advance(player, STAGE_VERY_WISE);
+      if (quest.getStage(player) < STAGE_PERMISSION) return;
+      advance(player, STAGE_VERY_WISE);
+      player.sendMessage(text);
+      event.steps = [{ type: "action", id: VERY_WISE_ARRIVES_ID }];
       return;
     }
     if (stepId === HAND_OVER_SECATEURS_MESSAGE_ID && FAIRY_NUFF_NPC_IDS.has(npcId)) {
       // The box shows the secateurs (1880); as it closes Nuff casts and takes them (1882).
-      event.box = { items: [QUEENS_SECATEURS_ITEM_ID] };
+      event.box = { items: [QUEENS_SECATEURS_ITEM_ID], pauseTicks: SPELL_TICKS };
       event.after = () => {
         if (!held(player, QUEENS_SECATEURS_ITEM_ID)) return talks.stop(player);
         player.getInventory().deleteNumber(QUEENS_SECATEURS_ITEM_ID, 1);

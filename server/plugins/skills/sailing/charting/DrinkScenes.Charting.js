@@ -255,9 +255,13 @@ function alcoSol(s) {
     });
     later(s, 23, () => end(s));
 }
+// The night is over with the wake-up lines at +3, or when the scene is cut short before them: the bottle is gone either way.
 function endlessNight(s) {
+    let remembered;
+    s.night = () => (remembered ??= Stats.night(s.player));
     lock(s);
     fade(s, false, 50);
+    s.cleanup.push(s.night);
     later(s, 3, () => fadeIn(s, 50));
     later(s, 5, () => end(s));
 }
@@ -365,7 +369,7 @@ function apply(player, spot) {
         // These old recorded loss lines contradict the preserved-cargo safe-docking route.
         if (['slug_balm', 'sea_shandy'].includes(key) && line.startsWith('You abandon your boat')) continue;
         later(s, delay, () => {
-            if (key === 'endless_night' && line.startsWith('You remember spending') && !Stats.night(player))
+            if (key === 'endless_night' && line.startsWith('You remember spending') && !s.night())
                 player.sendMessage("Try as you might, you can't remember what you did. You just know it was bad.");
             else
                 player.sendMessage(line);

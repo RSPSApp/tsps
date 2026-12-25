@@ -107,7 +107,7 @@ function clue(player) {
 /**
  * The night the bottle of the endless night skips: whether the player spent it on Miscellania, which then thinks less of
  * them by 24 of 127. In rsprox 948 (rev 235, world 367, tick 9690, after Royal Trouble) approval goes from 32 to 8 with
- * the wake-up lines; the days owed to the kingdom come after that, there in the same tick, here with the next visit.
+ * the wake-up lines, and in the same tick climbs back through the days still owed to the kingdom (12, 17, 23, 30, 32).
  * The Wiki has the rest: nothing without Throne of Miscellania, 32 from a value below 24 (its own "citation needed"),
  * and an Ultimate Ironman, who takes nothing from the kingdom, remembers nothing. Ours: they lose nothing either.
  */
@@ -120,6 +120,7 @@ function night(player) {
     const approval = { player, value: 0 };
     common.api().emitCustomEvent('miscellania:get-approval', approval);
     common.api().emitCustomEvent('miscellania:set-approval', { player, value: approval.value >= 24 ? approval.value - 24 : 32 });
+    common.api().emitCustomEvent('miscellania:pay-days', { player });
     return true;
 }
 function lunarshine(player) {

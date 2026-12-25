@@ -1,0 +1,4 @@
+{
+  "item": "Quests/In Aid of the Myreque",
+  "note": "2026-12-25, branch fix/in-aid-of-the-myreque-rsprox-parity: The menus of Burgh de Rott end in live's words: Florin's at the gate in \"Okay, goodbye.\" and the townspeople's in \"I'd best be off.\" (rsprox.com f46dc50168b44648b4c41aea7090c7d0 t2759-5039, 2bfb1300bc084a558d0dd900ec2594a4 t4209-4303); two of the six are ours, unrecorded. Between the food chest and the inn they greet the player with one of live's three lines about the chest (2bfb1300 t4261, f46dc501 t2809, 529de7200df44573a27a65b970ee9643 t3485) and go straight to the menu. In the talk in which Aurel is promised his roof and walls neither that offer nor \"What should I do now?\" comes back, and the furnace answers return to the menu. Drezel is told it is \"getting more dangerous\"."
+}

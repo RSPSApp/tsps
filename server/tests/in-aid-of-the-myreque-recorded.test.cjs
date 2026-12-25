@@ -112,3 +112,41 @@ test("mackerel: Aurel's request names them as live does and notes the choice (2b
   }
   assert.equal(asked.size, 2, "both foods are asked for");
 });
+
+test("menus: the town's goodbyes, the greetings about the chest and the answers that go back (t2759-5039)", async (t) => {
+  const gate = actor(t, { stage: 20, at: [3484, 3246, 0] });
+  await talk(gate, 4454);
+  assert.equal((await toMenu(gate)).at(-1), "Okay, goodbye.");
+  await h.choose(gate, "Okay, goodbye.");
+  assert.equal(h.shown(gate).text, "Okay, goodbye.");
+
+  const greetings = new Set();
+  for (let i = 0; i < 60 && greetings.size < 3; i++) {
+    const f = actor(t, { stage: 50, at: [3484, 3242, 0] });
+    await talk(f, 4468);
+    greetings.add(h.shown(f).text);
+    await h.continueLine(f);
+    assert.equal(h.shown(f).who, "menu", "straight to the menu");
+    assert.equal(h.shown(f).text.split("|").at(-1), "I'd best be off.");
+  }
+  assert.deepEqual([...greetings].sort(), [
+    "Hey, we're all wondering what you put in that chest...",
+    "Hey, what did you put in that chest? Is it something tasty, like a nice cooked snail? Or perhaps a well matured piece of cheese with some fresh bread? Ohhh, I bet it's dead tasty...",
+    "It's really good of you to put something in that chest for us!",
+  ]);
+
+  const furnace = actor(t, { stage: 200, at: [3484, 3242, 0] });
+  await talk(furnace, 4468);
+  await toMenu(furnace);
+  await h.choose(furnace, "What should I do now?");
+  const back = await toMenu(furnace);
+  assert.ok(back?.includes("What do you do here?"), JSON.stringify(back));
+  assert.equal(back.at(-1), "I'd best be off.");
+
+  const store = actor(t, { stage: 110, at: [3516, 3241, 0] });
+  await talk(store, 4445);
+  await toMenu(store);
+  await h.choose(store, "I'd like to help fix up the town.");
+  const rest = await toMenu(store);
+  assert.ok(rest.length > 1 && !rest.includes("I'd like to help fix up the town.") && !rest.includes("What should I do now?"), JSON.stringify(rest));
+});

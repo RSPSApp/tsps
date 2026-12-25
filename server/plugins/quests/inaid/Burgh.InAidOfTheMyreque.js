@@ -511,7 +511,8 @@ module.exports = function attachBurgh(context) {
   function talkCitizen(event) {
     const { player } = event;
     if (!inRange(player, STAGE.STARTED, STAGE.CELLAR_CLEARED)) return false;
-    common.play(player, npcIdOf(event), citizenVariant(player), null, PAGE, event.npc);
+    const steps = inRange(player, STAGE.FOOD_PLACED, STAGE.TOLD_INN) ? context.words.afterChest : null;
+    common.play(player, npcIdOf(event), citizenVariant(player), steps, PAGE, event.npc);
     return true;
   }
 
@@ -529,7 +530,8 @@ module.exports = function attachBurgh(context) {
 
   function talkAurel(event) {
     if (!inRange(event.player, STAGE.STARTED, STAGE.CELLAR_CLEARED)) return false;
-    common.play(event.player, AUREL, citizenVariant(event.player), null, PAGE, event.npc);
+    const steps = inRange(event.player, STAGE.FOOD_PLACED, STAGE.TOLD_INN) ? context.words.afterChest : null;
+    common.play(event.player, AUREL, citizenVariant(event.player), steps, PAGE, event.npc);
     return true;
   }
 

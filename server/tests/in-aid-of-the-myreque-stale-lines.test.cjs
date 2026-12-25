@@ -130,3 +130,20 @@ for (const [name, talk] of Object.entries(TALKS)) {
     }
   });
 }
+
+test("carried on without a break, each talk that changes something still does", async () => {
+  const ends = {
+    "Veliaf's job": [STAGE.STARTED], "Florin at the gate": [STAGE.FLORIN_TALKED], "Razvan after the chest": [STAGE.TOLD_INN], "Aurel's roof and walls": [STAGE.STORE_AGREED],
+    "Aurel's stock": [STAGE.CRATE_GIVEN], "Aurel's full crate": [STAGE.STORE_STOCKED], "Razvan and the furnace": [STAGE.FURNACE_TOLD],
+    "Gadderanks' tithe": [230, VARBIT.GADDERANKS_CHAT, 1], "a juvinate at the tithe": [230, VARBIT.JUVINATE_CHAT, 1], Wiskit: [230, VARBIT.VILLAGER_CHAT, 1],
+    "Veliaf in the Hollows": [STAGE.HIDEOUT_TALK], "Radigad told": [STAGE.MEMBERS_TOLD], "Ivan ready": [STAGE.ESCORT], "a sickle for Ivan": [300, VARBIT.IVAN_SICKLE, 1],
+    "food for Ivan": [300, VARBIT.IVAN_FOOD, 3], Drezel: [STAGE.LIBRARY_KEY], "the Rod of Ivandis": [STAGE.COMPLETE],
+  };
+  for (const [name, [stage, id, value]] of Object.entries(ends)) await each(async (t) => {
+    const f = await open(t, TALKS[name]), left = [...TALKS[name][2]];
+    while (await goOn(f, left));
+    h.ticks(f, 3);
+    assert.equal(h.stage(f), stage, name);
+    if (id) assert.equal(varbit(f, id), value, `${name}: varbit ${id}`);
+  });
+});

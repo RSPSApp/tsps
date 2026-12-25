@@ -93,6 +93,7 @@ function inventoryFixture(initial = new Map(), freeSlots = 28, stackable = new S
     getFreeSlots: () => free,
     adds(id, amount = 1) {
       if (stackable.has(id)) {
+        if (!items.has(id) && free > 0) free--;
         items.set(id, (items.get(id) ?? 0) + amount);
         return;
       }
@@ -149,7 +150,9 @@ function playerFixture(inventory = inventoryFixture(), location = new core.Locat
     getAttribute: (key) => attributes.get(key),
     setAttribute(key, value) { attributes.set(key, value); },
     getInventory: () => inventory,
+    getBanks: () => [],
     getEquipment: () => ({
+      getAmount: () => 0,
       get: (slot) => (slot === core.Equipment.AMULET_SLOT
         ? { getId: () => I.GHOSTSPEAK_AMULET }
         : null),
@@ -213,6 +216,7 @@ function setup() {
     },
     getItemOnGroundManager: () => ({
       registerLocation: (owner, item, at) => ground.push({ owner, item, at }),
+      ownedBy: () => [],
     }),
     spawnNpc(definition) {
       const npc = {
@@ -261,6 +265,7 @@ function setup() {
 const line = (player, npcId, text) => {
   const event = { player, npcId, text, handled: false };
   PluginManager.emitCustomEvent('npc-dialogue:line', event);
+  event.before?.(); // as the line shows
   return event;
 };
 const condition = (player, npcId, stepId) => PluginManager.emitNpcDialogueCondition({ player, npcId, stepId });
@@ -502,7 +507,10 @@ test('login replays the canonical letter/completion wire and keeps legacy saves'
     ctx.localHooks.login.forEach((handler) => handler({ player }));
     assert.equal(player.varbits.get(WIRE), 2, 'wire 2 persists after losing the letter');
 
-    // King's letter received -> 3.
+    // King's letter received -> 3, for Jorral's.
+    action(player, N.KING_LATHAS, 'bbreqL');
+    assert.equal(player.varbits.get(WIRE), 2, 'nothing for a player without the letter');
+    giveLetter(player);
     action(player, N.KING_LATHAS, 'bbreqL');
     player.varbits.delete(WIRE);
     ctx.localHooks.login.forEach((handler) => handler({ player }));
@@ -636,6 +644,8 @@ test('recovery: full bag dig, lost/full scroll, and letter guards', () => {
     assert.equal(withoutKey.inventory.getAmount(I.ENCHANTED_KEY), 1);
     withoutKey.inventory.deleteNumber(I.ENCHANTED_KEY, 1);
     choice(withoutKey, N.SILVER_MERCHANT, 'Ask about the outpost.');
+    assert.equal(withoutKey.inventory.getAmount(I.ENCHANTED_KEY), 0, 'not from the menu pick');
+    continued(line(withoutKey, N.SILVER_MERCHANT, 'Keep trying. Have you noticed that the key changes temperature as you walk around?'));
     assert.equal(withoutKey.inventory.getAmount(I.ENCHANTED_KEY), 1, 'another key after loss');
     const fullForKey = inventoryFixture(new Map(), 0);
     const noRoom = playerFixture(fullForKey);
@@ -657,6 +667,7 @@ test('recovery: full bag dig, lost/full scroll, and letter guards', () => {
     const noLetter = playerFixture();
     ctx.quest.setStage(noLetter, 1);
     line(noLetter, N.JORRAL, 'It all makes sense now, I never realised there was quite so much history to this place, it was more than I could have hoped.');
+    giveLetter(noLetter);
     action(noLetter, N.KING_LATHAS, 'bbreqL');
     noLetter.inventory.deleteNumber(I.LETTER_5, 1);
     assert.equal(variant(noLetter, N.JORRAL), 'delivering-the-letter-to-jorral');
@@ -770,7 +781,7 @@ test('King Lathas letter handovers survive full bags and release the fallback NP
 
     const reissue = playerFixture(inventoryFixture(new Map(), 0));
     ctx.quest.setStage(reissue, 1);
-    line(reissue, N.KING_LATHAS, 'Very well, take another.');
+    continued(line(reissue, N.KING_LATHAS, 'Very well, take another.'));
     assert.equal(reissue.inventory.getAmount(I.LETTER_5), 0);
     assert.ok(reissue.inventory.droppedItems.some(item => item.getId() === I.LETTER_5),
       'a full bag drops the reissued letter instead of losing it');
@@ -783,7 +794,7 @@ test('the enchanted key is rewarded and can be bought back', () => {
   const ctx = setup();
   try {
     // Completing without the key hands the advertised reward over.
-    const player = playerFixture(inventoryFixture(new Map(), 5));
+    const player = playerFixture(inventoryFixture(new Map([[I.LETTER_5, 1]]), 5));
     ctx.quest.setStage(player, 1);
     action(player, N.JORRAL, 'pMj4WQ');
     assert.equal(ctx.quest.isComplete(player), true);
@@ -791,17 +802,16 @@ test('the enchanted key is rewarded and can be bought back', () => {
     assert.equal(player.inventory.getAmount(I.COINS), 750);
 
     // A full bag drops the reward at the reward location.
-    const full = playerFixture(inventoryFixture(new Map(), 0));
+    const full = playerFixture(inventoryFixture(new Map([[I.LETTER_5, 1]]), 0));
     ctx.quest.setStage(full, 1);
     action(full, N.JORRAL, 'pMj4WQ');
     assert.equal(full.inventory.getAmount(I.ENCHANTED_KEY), 0);
     assert.ok(full.inventory.droppedItems.some(item => item.getId() === I.ENCHANTED_KEY),
       'the full-bag reward preserves the enchanted key on the ground');
-    assert.ok(full.inventory.droppedItems.some(item => item.getId() === I.COINS && item.getAmount() === 749),
-      'the full-bag reward preserves all 750 coins on the ground');
+    assert.equal(full.inventory.getAmount(I.COINS), 750, "the coins take the letter's slot");
 
     // A player who still holds the key does not get a second one.
-    const keeps = playerFixture(inventoryFixture(new Map([[I.ENCHANTED_KEY, 1]]), 5));
+    const keeps = playerFixture(inventoryFixture(new Map([[I.ENCHANTED_KEY, 1], [I.LETTER_5, 1]]), 5));
     ctx.quest.setStage(keeps, 1);
     action(keeps, N.JORRAL, 'pMj4WQ');
     assert.equal(keeps.inventory.getAmount(I.ENCHANTED_KEY), 1);

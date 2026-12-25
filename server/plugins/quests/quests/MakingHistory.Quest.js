@@ -1,4 +1,5 @@
 const { ownsStoredKey } = require("../../items/KeyAvailability");
+const { ownsAnywhere } = require("../OwnedItems.Quests");
 /**
  * Making History (members).
  *
@@ -195,6 +196,8 @@ module.exports = function registerMakingHistoryQuest(api) {
   const JOURNAL_READ_STEP = "o3ZNzz";
   const SCROLL_READ_STEP = "-yT7qi";
   const FIRST_JORRAL_LETTER_STEP = "pmH3ww";
+  const LOST_LETTER_CONDITION = "-Um3r4";
+  const LETTER_NO_ROOM_CONDITION = "3M2GSi";
   const RECEIVE_JORRAL_LETTER_STEPS = new Set(["FvpA_Y"]);
   const WRONG_ANSWER_VARIANT = "talking-to-dron-if-the-player-chooses-the-wrong-option";
   const RECEIVE_KING_LETTER_STEP = "bbreqL";
@@ -247,7 +250,9 @@ module.exports = function registerMakingHistoryQuest(api) {
   const bankedKey = (player) => (player.getBanks?.() ?? []).some(
     (bank, tab) => tab !== api.core.Bank.BANK_SEARCH_TAB_INDEX && (bank?.getAmount(ENCHANTED_KEY) ?? 0) > 0
   );
-  const ownsKey = (player) => held(player, ENCHANTED_KEY) || bankedKey(player) || ownsStoredKey(api, player, ENCHANTED_KEY);
+  /** Carried, banked, in a grave or on the ground: such an item isn't lost, and no second one is given. */
+  const owns = (player, itemId) => ownsAnywhere(api, player, itemId);
+  const ownsKey = (player) => owns(player, ENCHANTED_KEY) || ownsStoredKey(api, player, ENCHANTED_KEY);
 
   function freeSlots(player) {
     const inventory = player.getInventory();
@@ -405,8 +410,8 @@ module.exports = function registerMakingHistoryQuest(api) {
     return Math.max(1, absoluteTier(distance));
   }
 
-  function playVariant(player, npcId, variant, select, npc) {
-    return Talks.play(player, npcId, { page: PAGE, variant }, { select, npc });
+  function playVariant(player, npcId, variant, select, npc, clicked) {
+    return Talks.play(player, npcId, { page: PAGE, variant }, { select, npc, clicked });
   }
 
   /**
@@ -452,8 +457,8 @@ module.exports = function registerMakingHistoryQuest(api) {
     return out;
   }
 
-  function playGhostVariant(player, npcId, variant, npc) {
-    playVariant(player, npcId, variant, (steps) => inlineConditions(steps, player), npc);
+  function playGhostVariant(player, npcId, variant, npc, clicked) {
+    playVariant(player, npcId, variant, (steps) => inlineConditions(steps, player), npc, clicked);
   }
 
   // ==========================================================================
@@ -477,10 +482,10 @@ module.exports = function registerMakingHistoryQuest(api) {
     }
     if (hasBit(player, BIT_FULL_STORY)) {
       if (hasBit(player, BIT_KING_SEEN)) return "delivering-the-letter-to-jorral";
-      if (held(player, JORRAL_LETTER)) {
+      if (owns(player, JORRAL_LETTER)) {
         return "after-talking-to-the-last-person-talking-to-jorral-again";
       }
-      return "after-talking-to-the-last-person"; // the letter was lost: another copy
+      return LAST_PERSON_VARIANT; // no room for the letter at the time, or it was lost since (lostLetterSteps)
     }
     if (held(player, JOURNAL) && !hasBit(player, BIT_JOURNAL_DONE)) return KEY_FINDING_VARIANT;
     if (held(player, CHEST)) return KEY_FINDING_VARIANT;
@@ -527,7 +532,7 @@ module.exports = function registerMakingHistoryQuest(api) {
     // return null so Regicide and Underground Pass can claim him at their steps.
     if (stage >= STAGE_COMPLETE) return null;
     if (stage < STAGE_STARTED || !hasBit(player, BIT_FULL_STORY)) return null;
-    if (hasBit(player, BIT_KING_SEEN) && held(player, KING_LETTER)) {
+    if (hasBit(player, BIT_KING_SEEN) && owns(player, KING_LETTER)) {
       return "talking-to-king-lathas-talking-to-king-lathas-again";
     }
     return "talking-to-king-lathas";
@@ -668,7 +673,7 @@ module.exports = function registerMakingHistoryQuest(api) {
       case "axFcOE":
         return false;
       case "TpGMMm":
-        return wearing && ghost(player) === GHOST_AMULET && !held(player, SCROLL);
+        return wearing && ghost(player) === GHOST_AMULET && !owns(player, SCROLL);
       case "spIjDE":
         return freeSlots(player) < 1;
       case "sO38jY":
@@ -677,11 +682,11 @@ module.exports = function registerMakingHistoryQuest(api) {
         return (
           wearing &&
           ghost(player) >= GHOST_SCROLL &&
-          !held(player, SCROLL) &&
+          !owns(player, SCROLL) &&
           !hasBit(player, BIT_SCROLL_DONE)
         );
       case "2qi9sq":
-        return held(player, SCROLL);
+        return owns(player, SCROLL);
       default:
         return null;
     }
@@ -696,9 +701,9 @@ module.exports = function registerMakingHistoryQuest(api) {
       case "aRPttN":
         return wearing;
       case "8xqcbg":
-        return !hasAmulet || ghost(player) < GHOST_ASKED;
+        return !hasAmulet || ghost(player) !== GHOST_ASKED;
       case "CO8UVi":
-        return hasAmulet && ghost(player) >= GHOST_ASKED;
+        return hasAmulet && ghost(player) === GHOST_ASKED;
       default:
         return null;
     }
@@ -711,7 +716,7 @@ module.exports = function registerMakingHistoryQuest(api) {
       case "AhLosO":
         return held(player, JORRAL_LETTER);
       case "89QH2K":
-        return hasBit(player, BIT_KING_SEEN) && !held(player, KING_LETTER);
+        return hasBit(player, BIT_KING_SEEN) && !owns(player, KING_LETTER);
       default:
         return null;
     }
@@ -758,8 +763,12 @@ module.exports = function registerMakingHistoryQuest(api) {
     quest.setStage(player, STAGE_STARTED);
   }
 
+  /** Room is looked at again as the letter changes hands: without it nothing moves on, and he offers it at the next talk. */
   function giveJorralLetter(player) {
-    if (!held(player, JORRAL_LETTER)) player.getInventory().adds(JORRAL_LETTER, 1);
+    if (!owns(player, JORRAL_LETTER)) {
+      if (freeSlots(player) < 1) return;
+      player.getInventory().adds(JORRAL_LETTER, 1);
+    }
     setBit(player, BIT_JORRAL_LETTER_SEEN);
     ensureKingLathas(player);
     sendCanonicalProgress(player);
@@ -817,6 +826,16 @@ module.exports = function registerMakingHistoryQuest(api) {
     if (all) steps.push(...variantSteps(LAST_PERSON_VARIANT));
     return steps;
   }
+
+  /** Asked for the letter again: the transcript's own lines for a lost one, or his refusal to a full pack in their place. */
+  function lostLetterSteps(player) {
+    const steps = variantSteps(LAST_PERSON_VARIANT);
+    const lost = findStep(steps, LOST_LETTER_CONDITION), full = findStep(steps, LETTER_NO_ROOM_CONDITION);
+    const [ask, ...given] = lost?.list[lost.index].steps ?? [];
+    return ask ? [ask, ...(freeSlots(player) < 1 ? full?.list[full.index].steps ?? [] : given)] : [];
+  }
+
+  const letterLost = (player) => hasBit(player, BIT_JORRAL_LETTER_SEEN) && !hasBit(player, BIT_KING_SEEN) && !owns(player, JORRAL_LETTER);
 
   function playHandIn(player, npc) {
     playVariant(player, JORRAL_NPC_ID, LAST_PERSON_VARIANT, () => handInSteps(player), npc);
@@ -877,7 +896,7 @@ module.exports = function registerMakingHistoryQuest(api) {
 
   function ensureKingLathas(player) {
     if (!player || quest.getStage(player) < STAGE_STARTED || quest.isComplete(player)) return;
-    if (!hasBit(player, BIT_FULL_STORY) || held(player, KING_LETTER)) return;
+    if (!hasBit(player, BIT_FULL_STORY) || owns(player, KING_LETTER)) return;
     if (kingLathasByPlayer.has(player)) return;
     if (nativeKingLathasPresent(player)) return;
     const npc = api.spawnNpc({
@@ -905,6 +924,14 @@ module.exports = function registerMakingHistoryQuest(api) {
     }
   }
 
+  // Talk-to has no clicked item. An item-use must still resolve against its original slot.
+  function handover(event, itemId) {
+    const inventory = event.player.getInventory(), clicked = Talks.clicked(event);
+    if (!clicked) return held(event.player, itemId) ? () => inventory.deleteNumber(itemId, 1) : null;
+    if (clicked.itemId !== itemId || inventory.get(clicked.slot)?.getId() !== itemId) return null;
+    return () => inventory.deleteAtSlot(clicked.slot);
+  }
+
   function handleAction(event) {
     const { player, stepId } = event;
     if (stepId === null || stepId === undefined) return;
@@ -921,7 +948,7 @@ module.exports = function registerMakingHistoryQuest(api) {
     if (event.kind === "message" && stepId === DIG_MESSAGE_STEP) {
       event.box = { statement: true };
       event.after = () => {
-        if (held(player, CHEST) || held(player, JOURNAL) || hasBit(player, BIT_JOURNAL_DONE)) return;
+        if (owns(player, CHEST) || owns(player, JOURNAL) || hasBit(player, BIT_JOURNAL_DONE) || freeSlots(player) < 1) return;
         player.getInventory().adds(CHEST, 1);
         setTrader(player, TRADER_CHEST);
       };
@@ -931,13 +958,14 @@ module.exports = function registerMakingHistoryQuest(api) {
     if (event.kind === "message" && stepId === CHEST_OPENED_MESSAGE_STEP) {
       event.box = { statement: true };
       event.after = () => {
-        if (!held(player, CHEST)) return;
+        const remove = handover(event, CHEST);
+        if (!remove || owns(player, JOURNAL)) return;
         // The journal comes before the chest goes, so it takes the first free slot (577cff7c tick 547: chest 16, journal 17).
         // Ours: with no slot free it takes the chest's.
         const room = freeSlots(player) > 0;
-        if (!room) player.getInventory().deleteNumber(CHEST, 1);
-        if (!held(player, JOURNAL)) player.getInventory().adds(JOURNAL, 1);
-        if (room) player.getInventory().deleteNumber(CHEST, 1);
+        if (!room) remove();
+        player.getInventory().adds(JOURNAL, 1);
+        if (room) remove();
         setTrader(player, TRADER_JOURNAL);
       };
       return;
@@ -953,7 +981,7 @@ module.exports = function registerMakingHistoryQuest(api) {
     }
     if (RECEIVE_SCROLL_STEPS.has(stepId)) {
       event.handled = true;
-      if (!held(player, SCROLL)) {
+      if (!owns(player, SCROLL)) {
         // The first-scroll transcript branch already requires a free slot; the
         // lost-scroll recovery branch does not, so drop it rather than lose it.
         if (freeSlots(player) < 1) dropScrollOnGround(player);
@@ -964,7 +992,7 @@ module.exports = function registerMakingHistoryQuest(api) {
     }
     if (stepId === DROP_SCROLL_STEP) {
       event.handled = true;
-      dropScrollOnGround(player);
+      if (!owns(player, SCROLL)) dropScrollOnGround(player);
       setGhost(player, GHOST_SCROLL);
       return;
     }
@@ -980,12 +1008,12 @@ module.exports = function registerMakingHistoryQuest(api) {
     }
     if (stepId === RECEIVE_KING_LETTER_STEP) {
       event.handled = true;
-      player.getInventory().deleteNumber(JORRAL_LETTER, 1);
-      if (!held(player, KING_LETTER)) {
-        const inventory = player.getInventory();
-        if (inventory.isFull()) inventory.forceAdd(player, new Item(KING_LETTER, 1));
-        else inventory.adds(KING_LETTER, 1);
+      if (!held(player, JORRAL_LETTER)) {
+        event.end = true;
+        return;
       }
+      player.getInventory().deleteNumber(JORRAL_LETTER, 1);
+      giveKingLetter(player);
       removeKingLathas(player);
       setBit(player, BIT_KING_SEEN);
       sendCanonicalProgress(player);
@@ -1008,7 +1036,12 @@ module.exports = function registerMakingHistoryQuest(api) {
     }
     if (stepId === MELINA_TAKES_AMULET_STEP) {
       event.handled = true;
-      player.getInventory().deleteNumber(SAPPHIRE_AMULET, 1);
+      const remove = handover(event, SAPPHIRE_AMULET);
+      if (ghost(player) !== GHOST_ASKED || !remove) {
+        event.end = true;
+        return;
+      }
+      remove();
       setGhost(player, GHOST_AMULET);
       player.getPacketSender().sendVarbit(VARBIT_MELINA_PRESENT, 1);
       return;
@@ -1022,6 +1055,7 @@ module.exports = function registerMakingHistoryQuest(api) {
     if (stepId === COMPLETE_STEP) {
       event.handled = true;
       event.end = true;
+      if (!held(player, KING_LETTER)) return;
       player.getInventory().deleteNumber(KING_LETTER, 1);
       removeKingLathas(player);
       Scenes.completing(player);
@@ -1041,7 +1075,7 @@ module.exports = function registerMakingHistoryQuest(api) {
   /**
    * Erin lends the key on the continue past "Why not. I can't use it anyway." (capture tick 239).
    * A key lost before the journal is handed in comes back from "Ask about the outpost" on a later
-   * talk (Quest Helper's key tooltip; no capture shows it).
+   * talk (Quest Helper's key tooltip; no public recording shows it), past his "Keep trying." there (ours).
    */
   function lendKey(player) {
     if (quest.isComplete(player) || hasBit(player, BIT_JOURNAL_DONE)) return;
@@ -1070,9 +1104,6 @@ module.exports = function registerMakingHistoryQuest(api) {
       event.steps = shopSteps();
       return;
     }
-    if (!/ask about the outpost/i.test(String(option ?? ""))) return;
-    if (trader(player) < TRADER_KEY || ownsKey(player)) return;
-    lendKey(player);
   }
 
   /**
@@ -1088,6 +1119,7 @@ module.exports = function registerMakingHistoryQuest(api) {
       if (event.step?.speaker === NARRATION) event.skip = true;
       else if (text === "Interesting." && journalDue(player)) {
         event.after = () => {
+          if (!journalDue(player)) return;
           player.getInventory().deleteNumber(JOURNAL, 1);
           setBit(player, BIT_JOURNAL_DONE);
           sendPathVarbits(player);
@@ -1102,12 +1134,13 @@ module.exports = function registerMakingHistoryQuest(api) {
         };
       } else if (text.startsWith("Very interesting. So there was a great battle") && scrollDue(player)) {
         event.after = () => {
+          if (!scrollDue(player)) return;
           player.getInventory().deleteNumber(SCROLL, 1);
           setBit(player, BIT_SCROLL_DONE);
           sendPathVarbits(player);
         };
       } else if (text.startsWith("It all makes sense now")) {
-        setBit(player, BIT_FULL_STORY);
+        event.before = () => setBit(player, BIT_FULL_STORY);
       } else if (text === "You've got that right!") {
         event.after = () => {
           giveJorralLetter(player);
@@ -1120,6 +1153,10 @@ module.exports = function registerMakingHistoryQuest(api) {
       return;
     }
     if (SILVER_MERCHANT_NPC_IDS.has(npcId) && text.startsWith("Why not. I can't use it anyway.")) {
+      event.after = () => lendKey(player);
+      return;
+    }
+    if (SILVER_MERCHANT_NPC_IDS.has(npcId) && text.startsWith("Keep trying. Have you noticed") && !ownsKey(player)) {
       event.after = () => lendKey(player);
       return;
     }
@@ -1136,15 +1173,18 @@ module.exports = function registerMakingHistoryQuest(api) {
       return;
     }
     if (KING_LATHAS_NPC_IDS.has(npcId) && text.startsWith("Very well, take another.")) {
-      if (!held(player, KING_LETTER)) {
-        const inventory = player.getInventory();
-        if (inventory.isFull()) inventory.forceAdd(player, new Item(KING_LETTER, 1));
-        else inventory.adds(KING_LETTER, 1);
-      }
-      removeKingLathas(player);
-      setBit(player, BIT_KING_SEEN);
-      sendCanonicalProgress(player);
+      event.after = () => {
+        giveKingLetter(player);
+        removeKingLathas(player);
+      };
     }
+  }
+
+  function giveKingLetter(player) {
+    if (owns(player, KING_LETTER)) return;
+    const inventory = player.getInventory();
+    if (inventory.isFull()) inventory.forceAdd(player, new Item(KING_LETTER, 1));
+    else inventory.adds(KING_LETTER, 1);
   }
 
   /** Fill the wiki's "[player name]" blank (as ForsakenTower's filler does). */
@@ -1183,9 +1223,9 @@ module.exports = function registerMakingHistoryQuest(api) {
    * after a click, and the variant's later conditions (talking to Jorral or Erin with the journal)
    * must not run on from them.
    */
-  function playKeyDetail(player, why) {
+  function playKeyDetail(player, why, clicked) {
     const id = KEY_DETAIL_CONDITIONS[why];
-    playVariant(player, JORRAL_NPC_ID, KEY_FINDING_VARIANT, (steps) => steps.find((step) => step?.id === id)?.steps ?? []);
+    playVariant(player, JORRAL_NPC_ID, KEY_FINDING_VARIANT, (steps) => steps.find((step) => step?.id === id)?.steps ?? [], null, clicked);
   }
 
   function handleFeel(event) {
@@ -1196,11 +1236,11 @@ module.exports = function registerMakingHistoryQuest(api) {
       playKeyDetail(player, "delivered");
       return;
     }
-    if (held(player, JOURNAL)) {
+    if (owns(player, JOURNAL)) {
       playKeyDetail(player, "journal");
       return;
     }
-    if (trader(player) >= TRADER_CHEST && !hasBit(player, BIT_JOURNAL_DONE)) {
+    if (owns(player, CHEST)) {
       playKeyDetail(player, "chest");
       return;
     }
@@ -1224,11 +1264,11 @@ module.exports = function registerMakingHistoryQuest(api) {
       playKeyDetail(player, "delivered");
       return;
     }
-    if (held(player, JOURNAL)) {
+    if (owns(player, JOURNAL)) {
       playKeyDetail(player, "journal");
       return;
     }
-    if (held(player, CHEST)) {
+    if (owns(player, CHEST)) {
       playKeyDetail(player, "chest");
       return;
     }
@@ -1251,11 +1291,11 @@ module.exports = function registerMakingHistoryQuest(api) {
       player.sendMessage("You've already delivered the journal.");
       return;
     }
-    if (held(player, JOURNAL)) {
+    if (owns(player, JOURNAL)) {
       player.sendMessage("You already have the journal.");
       return;
     }
-    playKeyDetail(player, "open");
+    playKeyDetail(player, "open", { itemId: CHEST, slot: first === CHEST ? event.usedItemSlot : event.usedWithItemSlot });
   }
 
   function handleItemOnNpc(event) {
@@ -1263,7 +1303,8 @@ module.exports = function registerMakingHistoryQuest(api) {
     const { player } = event;
     if (quest.getStage(player) < STAGE_STARTED || quest.isComplete(player)) return;
     event.handled = true;
-    playGhostVariant(player, NpcIdentifiers.MELINA_2, "talking-to-droalak-talking-to-melina");
+    playGhostVariant(player, NpcIdentifiers.MELINA_2, "talking-to-droalak-talking-to-melina", event.target,
+      { itemId: event.itemId, slot: event.slot });
   }
 
   function interactionOption(event) {
@@ -1335,6 +1376,11 @@ module.exports = function registerMakingHistoryQuest(api) {
       playHandIn(player, npc);
       return;
     }
+    if (talk === LAST_PERSON_VARIANT && letterLost(player)) {
+      event.handled = true;
+      playVariant(player, npcId, talk, () => lostLetterSteps(player), npc);
+      return;
+    }
     const variant = typeof talk === "string" ? { page: PAGE, variant: talk } : talk;
     if (Talks.play(player, npcId, variant, { npc })) event.handled = true;
   }
@@ -1399,10 +1445,9 @@ module.exports = function registerMakingHistoryQuest(api) {
       }
       if (hasBit(player, BIT_FULL_STORY)) {
         if (hasBit(player, BIT_KING_SEEN)) {
-          lines.push("I should ask King Lathas for another letter for Jorral.");
-        } else if (held(player, KING_LETTER)) {
-          lines.push("I should take King Lathas's letter back to Jorral.");
-        } else if (held(player, JORRAL_LETTER)) {
+          lines.push(owns(player, KING_LETTER) ? "I should take King Lathas's letter back to Jorral."
+            : "I should ask King Lathas for another letter for Jorral.");
+        } else if (owns(player, JORRAL_LETTER)) {
           lines.push("I should deliver Jorral's letter to King Lathas at Ardougne Castle.");
         } else {
           lines.push("I should ask Jorral for another letter for King Lathas.");

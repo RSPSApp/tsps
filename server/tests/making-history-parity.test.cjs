@@ -600,3 +600,154 @@ test("Erin's stall is open to a player on the quest", async (t) => {
     assert.equal(ShopManager.isOpen(f.player), true, "his shop opens");
   }
 });
+
+// --- Lost items, and what changes hands ------------------------------------------------------------------------
+
+/** Where an item that isn't lost can be; the grave is a real death's, with pricier items to keep. */
+const KEPT_AT = {
+  "in the bank": (f, id) => { f.player.getInventory().deleteNumber(id, 1); f.player.getBank(0).add(new h.core.Item(id, 1), false); },
+  "on the ground": (f, id) => {
+    f.player.getInventory().deleteNumber(id, 1);
+    h.core.ItemOnGroundManager.registerLocation(f.player, new h.core.Item(id, 1), f.player.getLocation().clone());
+  },
+  "in Death's Office": (f, id) => {
+    KEPT_AT["in a grave"](f, id);
+    require("../plugins/world/gravestones/Timer.Gravestones").expire(f.player);
+    const state = { player: f.player, grave: null, office: [] };
+    h.PM.emitCustomEvent("gravestones:state", state);
+    assert.ok(!state.grave && state.office.some((entry) => entry.id === id));
+  },
+  "in a grave": (f, id) => {
+    for (const price of [I.ABYSSAL_WHIP, I.DRAGON_CHAINBODY, I.BANDOS_CHESTPLATE]) give(f, price);
+    const at = f.player.getLocation().clone();
+    f.player.setHitpoints(0);
+    f.player.appendDeath();
+    for (let i = 0; i < 20 && f.player.isDyingReturn(); i++) h.tick(f);
+    f.player.getInventory().resetItems();
+    f.player.moveTo(at);
+    h.ticks(f, 2);
+    const state = { player: f.player, grave: null, office: [] };
+    h.PM.emitCustomEvent("gravestones:state", state);
+    assert.ok(state.grave?.items.some((entry) => entry.id === id), "the grave has it");
+  },
+};
+/** The item, who gives another, what the player has done, the menu's answer and the words that go with one that is lost. */
+const LOST = [
+  ["ENCHANTED_KEY", ERIN, { [TRADER]: 1 }, ["Ask about the outpost."], "Keep trying. Have you noticed"],
+  ["SCROLL", DROALAK, { [GHOST]: 3 }, [], "It's a good job I stuck around"],
+  ["LETTER_4", JORRAL, WITH_LETTER, [], "Ok. Just don't lose it again!"],
+  ["LETTER_5", LATHAS, WITH_REPLY, ["Talk about the outpost."], "Very well, take another."],
+];
+for (const [item, who, attributes, picks, words] of LOST) {
+  test(`${item}: given again once it is lost, and never a second while the player has it somewhere`, async (t) => {
+    const talk = async (f) => (await h.converse(f, () => h.talk(f, h.spawn(f, ...who)), picks)).join("\n");
+    const f = actor(t, { at: beside(who), attributes });
+    assert.ok((await talk(f)).includes(words));
+    assert.equal(count(f, I[item]), 1);
+    for (const [where, put] of Object.entries(KEPT_AT)) {
+      const g = actor(t, { at: beside(who), attributes, items: [item] });
+      put(g, I[item]);
+      g.player.getEquipment().setItem(h.core.Equipment.AMULET_SLOT, new h.core.Item(I.GHOSTSPEAK_AMULET, 1));
+      assert.equal(count(g, I[item]), 0);
+      const said = await talk(g);
+      assert.equal(count(g, I[item]), 0, where);
+      // Erin says the same to a player with the key.
+      if (item !== "ENCHANTED_KEY") assert.ok(!said.includes(words), where);
+    }
+  });
+}
+
+test("a chest or a journal the player has somewhere else isn't dug up again; one that is lost is, by the key's temperature", async (t) => {
+  for (const [item, trader, words] of [["CHEST", 2, "You already have the chest"], ["JOURNAL_4", 3, "You already have the journal"]]) {
+    for (const [where, put] of Object.entries(KEPT_AT)) {
+      const f = actor(t, { at: DIG_TILE, attributes: { [TRADER]: trader }, items: [item] });
+      put(f, I[item]);
+      give(f, I.SPADE);
+      give(f, I.ENCHANTED_KEY);
+      assert.deepEqual(await feel(f), [words], where);
+      await dig(f);
+      h.ticks(f, 2);
+      if (h.shown(f)) await h.continueLine(f);
+      assert.equal(count(f, I.CHEST), 0, where);
+    }
+    const f = actor(t, { at: DIG_TILE, attributes: { [TRADER]: trader }, items: ["SPADE", "ENCHANTED_KEY"] });
+    assert.deepEqual(await feel(f), ["The key is steaming. It must be right below your feet."]);
+    await dig(f);
+    await h.continueLine(f);
+    assert.equal(count(f, I.CHEST), 1);
+  }
+});
+
+test("Jorral's letter with a full pack: he says so, nothing moves on, and it comes once there is room", async (t) => {
+  for (const [attributes, items] of [[ALL_TOLD, 28], [WITH_LETTER, 28]]) {
+    const f = actor(t, { at: beside(JORRAL), attributes }), jorral = h.spawn(f, ...JORRAL);
+    give(f, I.SPADE, items);
+    const said = await h.converse(f, () => h.talk(f, jorral));
+    assert.equal(said.at(-1), "Jorral: Well I would give you the letter if you had space to carry it.");
+    assert.equal(f.player.getAttribute(BITS) & LETTER_GIVEN, attributes[BITS] & LETTER_GIVEN);
+    f.player.getInventory().deleteNumber(I.SPADE, 1);
+    await h.converse(f, () => h.talk(f, jorral));
+    assert.equal(count(f, I.LETTER_4), 1);
+  }
+  // Filled between his refusal's check and the letter itself.
+  const f = await reach(t, "the letter"), was = kept(f);
+  give(f, I.SPADE, 28);
+  await h.continueLine(f);
+  assert.deepEqual([count(f, I.LETTER_4), f.player.getAttribute(BITS)], [0, was.attributes[3]]);
+});
+
+const HAND_OVERS = { "the journal": "JOURNAL_4", "the scroll": "SCROLL", "Melina's amulet": "SAPPHIRE_AMULET", "the King's reply": "LETTER_4", "the finale": "LETTER_5" };
+for (const [name, item] of Object.entries(HAND_OVERS)) {
+  test(`${name}: nothing moves on for a player who no longer has it at the box that takes it`, async (t) => {
+    const f = await reach(t, name);
+    f.player.getInventory().deleteNumber(I[item], 1);
+    const was = kept(f), floater = (161 << 16) | 18;
+    f.player.getPacketSender().sendSubInterface(floater, 259, 1);
+    clear(f);
+    await h.continueLine(f);
+    assert.deepEqual(kept(f), was);
+    if (["SAPPHIRE_AMULET", "LETTER_4", "LETTER_5"].includes(item)) {
+      assert.equal(chatbox(f), -1);
+      assert.ok(!f.calls.some((c) => c.name === "sendInterfaceRemoval"));
+      assert.equal(mounted(f, floater), 259);
+    }
+  });
+}
+
+for (const remove of [false, true]) {
+  test(`the chest and amulet stay tied to the clicked slot (emptied: ${remove})`, async (t) => {
+    for (const kind of ["amulet", "chest", "reversed"]) {
+      const amulet = kind === "amulet", id = amulet ? I.SAPPHIRE_AMULET : I.CHEST;
+      const f = actor(t, { at: beside(MELINA), attributes: { [GHOST]: 1, [TRADER]: 2 } });
+      give(f, id);
+      give(f, I.ENCHANTED_KEY);
+      give(f, id);
+      const inv = f.player.getInventory(), reversed = kind === "reversed";
+      const target = amulet ? { kind: "npc", id: h.spawn(f, ...MELINA).getIndex() }
+        : { kind: "inventory", id: reversed ? I.ENCHANTED_KEY : id, slot: reversed ? 1 : 2 };
+      await until(f, () => h.dispatch(f, { type: "inventory_use_on", slot: amulet || reversed ? 2 : 1,
+        itemId: amulet || reversed ? id : I.ENCHANTED_KEY, target }), amulet ? "Goodbye." : "You look in the chest");
+      if (remove) inv.deleteAtSlot(2);
+      await h.continueLine(f);
+      assert.equal(inv.get(0)?.getId(), id, kind);
+      assert.notEqual(inv.get(2)?.getId(), id, kind);
+      if (amulet) assert.equal(f.player.getAttribute(GHOST), remove ? 1 : 2);
+      else assert.equal(count(f, I.JOURNAL_4), remove ? 0 : 1);
+    }
+  });
+}
+
+test("Droalak drops no second scroll when one reaches the bank during the full-pack talk", async (t) => {
+  const f = actor(t, { at: beside(DROALAK), attributes: { [GHOST]: 2 } });
+  give(f, I.SPADE, 28);
+  await until(f, talkTo(DROALAK), "Of course. Let me know");
+  f.player.getBank(0).add(new h.core.Item(I.SCROLL, 1), false);
+  await h.continueLine(f);
+  assert.ok(!h.core.ItemOnGroundManager.ownedBy(f.player.getUsername()).some((g) => g.getItem().getId() === I.SCROLL));
+});
+
+test("the quest journal names the letter the player has", (t) => {
+  const page = (attributes, items) => h.quest().buildJournal(actor(t, { at: beside(JORRAL), attributes, items }).player, h.quest()).join("\n");
+  assert.ok(page(WITH_REPLY, ["LETTER_5"]).includes("I should take King Lathas's letter back to Jorral."));
+  assert.ok(page(WITH_REPLY, []).includes("I should ask King Lathas for another letter for Jorral."));
+});

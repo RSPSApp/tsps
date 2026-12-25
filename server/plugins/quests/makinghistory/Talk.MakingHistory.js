@@ -142,11 +142,11 @@ module.exports = function createTalks(api, { onEnd }) {
 
   return {
     /** Plays a transcript with an owner of its own, by NpcDialogues' named playback. `variant`: { page, variant }. */
-    play(player, npcId, variant, { select, npc = null } = {}) {
+    play(player, npcId, variant, { select, npc = null, clicked } = {}) {
       if (leaving(player)) return false;
       const before = latest.get(player);
       if (before) end(before);
-      const talk = { player, serial: player.getTeleportSerial?.(), prompts: promptsOf(player), over: false };
+      const talk = { player, clicked, serial: player.getTeleportSerial?.(), prompts: promptsOf(player), over: false };
       opening.set(player, talk);
       const finish = { type: "play", play: () => { end(talk); return []; } };
       const request = { player, npc, npcId, variant, exact: true, handled: false,
@@ -167,6 +167,7 @@ module.exports = function createTalks(api, { onEnd }) {
         if (!talk || !lost(talk)) handler(event);
       });
     },
+    clicked: (event) => talkOf(event)?.clicked,
     /** Whether the event belongs to a talk this quest plays. */
     ours: (event) => talkOf(event) !== undefined,
     /** Registered once, after the quest's own listeners. */

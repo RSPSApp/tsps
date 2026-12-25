@@ -1,6 +1,6 @@
 // Run after `yarn build`: node --test tests/land-of-the-goblins-preset-materials.test.cjs
-// Land of the Goblins: only plain law runes and glass pay for Oldak's teleport, and grinding black dye turns the vial
-// into the dye in place, so a preset vial gives a preset dye. Preset copies are untradeable, unbankable and preset,
+// Land of the Goblins: only plain law runes and glass pay for Oldak's teleport, and black dye is made of the vial's own
+// copy, in the first free slot, so a preset vial gives a preset dye. Preset copies are untradeable, unbankable and preset,
 // as Presets.PvpMode tags them. Real engine: every plugin loaded, a real Player and Inventory, Oldak's dialogue
 // conditions and action, and the quest's own item-on-item handler. tests/oldak-spheres.test.cjs covers buying spheres.
 const assert = require("node:assert/strict");

@@ -1002,8 +1002,9 @@ module.exports = function registerTheGolemQuest(api) {
   function pickCuratorPocket(event) {
     const { player } = event;
     if (stageOf(player) !== STAGE_FIND_STATUETTE || ownsAnywhere(api, player, CABINET_KEY_ITEM_ID)) {
-      // rsprox.com db46b082 tick 1063 (the key held) and 8904ca5819b044e3a71bbc038469772a tick 1079 (The Golem not
-      // started), without a sound. The Wiki's "The curator doesn't seem to have anything of value." is in no recording.
+      // rsprox.com db46b082 tick 1063 (the key held) and 8904ca5819b044e3a71bbc038469772a tick 1079 (The Golem complete),
+      // without a sound. Inferred before he has told of the statuette (no public recording), where the Wiki has "The
+      // curator doesn't seem to have anything of value."
       player.performAnimation(new Animation(SEQ_PICKPOCKET));
       player.sendMessage("You attempt to pick the curator's pocket, but he doesn't have anything of note.");
       return;

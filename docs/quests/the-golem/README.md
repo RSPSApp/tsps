@@ -89,7 +89,8 @@ The temple door 6310 is 6363 "Open" below stage 5 and 6364 "Enter" from stage 5 
   line. The letter option is in her first menu.
 - **The bookcase** 6292 at 3366,3332, approached from 3366,3333 (467): "You search the bookcase..." one tick
   after arriving, then two ticks later either the notes and an item box (470, 479) or, with the notes held,
-  "You already have Varmen's expedition notes, so you find nothing of interest." (475). The Dig Site's
+  "You already have Varmen's expedition notes, so you find nothing of interest." (475). The same after the quest, for a player who carries none (rsprox.net 3232, 1454-1456).
+  The Dig Site's
   bookcase 17320 beside it is that plugin's.
 - **Elissa after the quest** (1931-1941): "What do you do here? | What is this place? | Sorry, I need to go."
 - **The notes** (486-498): Read sets golem_b 3 and opens book 392, "The Ruins of Uzer".
@@ -99,7 +100,8 @@ The temple door 6310 is 6363 "Open" below stage 5 and 6364 "Enter" from stage 5 
 - **Pickpocket** (649-651): animation 881, synth sound 2581 with delay 10, the key and an item box. No XP.
   With nothing to take (before stage 3, or the key owned) the same animation, no sound, and "You attempt to pick the
   curator's pocket, but he doesn't have anything of note." (rsprox.com `db46b082` tick 1063 with the key held;
-  `8904ca58` tick 1079 with the quest not started). His menu has the statuette option first, or second after "Talk
+  `8904ca58` tick 1079 with the quest complete). Before the start and up to stage 3 that is inferred (no public recording):
+  the Wiki has "The curator doesn't seem to have anything of value." there. His menu has the statuette option first, or second after "Talk
   about Fossil Island." (558; `db46b082` 1033).
 - **The case** 24626 (665-761): Study opens vm_timeline 534 with model 25576, then 25568 with the stolen line
   (670, 680). Open with the key gives the statuette and varbit 355 at once, and the item box two ticks later

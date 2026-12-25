@@ -1,0 +1,10 @@
+{
+  "item": "World, NPCs & transport/Object interactions",
+  "note": "2026-12-24, branch fix/plant-and-bush-regrowth: a Karamja pineapple plant is full again five minutes after its last pick, in one step (OSRS Wiki, Pineapple Plant (wild)), and an emptied redberry or cadava bush two minutes after its last pick, also in one step (cadava: rsprox.com e5a183a5aba34df6ae6c1ceb6ee0b4d3, revision 242, normal world; redberry: ours). Ours: a click whose pick would land on the tick a pineapple plant, or a redberry or cadava bush, grows back full takes nothing; it used to leave two on the tile. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/objects/PineapplePlant.plugin.js",
+    "server/plugins/objects/BerryBushes.plugin.js",
+    "server/tests/take-from-scenery.test.cjs",
+    "server/tests/berry-bushes.test.cjs"
+  ]
+}

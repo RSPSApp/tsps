@@ -22,13 +22,8 @@ const core = PluginManager.getCoreApi();
 
 const transcripts = [];
 const books = [];
-const originalStartTranscript = runtime.startTranscript;
 const originalOpenBook = runtime.openBook;
-after(() => { runtime.startTranscript = originalStartTranscript; runtime.openBook = originalOpenBook; });
-runtime.startTranscript = (_api, _player, npcId, page, variant) => {
-  transcripts.push({ npcId, page, variant });
-  return true;
-};
+after(() => { runtime.openBook = originalOpenBook; });
 runtime.openBook = (_player, title, pages) => { books.push({ title, pages }); };
 
 const N = core.NpcIdentifiers;
@@ -76,10 +71,10 @@ function setup({ combatLevel = 35 } = {}) {
   const sounds = [];
   const hits = [];
   const levels = new Map();
-  stubs.TaskManager = { submit(task) { tasks.push(task); } };
+  stubs.TaskManager = { submit(task) { if (task.fn) tasks.push(task); } }; // the talks' own watch has none
   stubs.CountdownTask = class { constructor(_key, ticks, fn) { this.ticks = ticks; this.fn = fn; } };
   stubs.Sounds = { sendSound(_player, sound) { sounds.push(sound); }, playAreaSound(options) { sounds.push(options); } };
-  stubs.DialogueChainBuilder = class { add(entry) { this.entry = entry; return this; } };
+  stubs.DialogueChainBuilder = class { add(entry) { this.entry ??= entry; return this; } };
   stubs.ItemStatementDialogue = class { constructor(_index, itemId, text) { this.itemId = itemId; this.text = text; } };
   stubs.Projectile = { createProjectile: () => ({ withAngle() { return this; }, withProgress() { return this; }, sendProjectile() {} }) };
   stubs.Bank = { owns: (who, id) => who.getInventory().getAmount(id) > 0 };
@@ -90,7 +85,10 @@ function setup({ combatLevel = 35 } = {}) {
   }];
   const questCore = { ...core, ...stubs, World: { getItems: () => ballSpawn ? worldItems : [] } };
 
-  const custom = new Map();
+  const custom = new Map([['npc-dialogue:start', [(request) => {
+    transcripts.push({ npcId: request.npcId, ...request.variant });
+    request.handled = true;
+  }]]]);
   const variants = [];
   const conditions = [];
   const objectHandlers = [];
@@ -206,7 +204,7 @@ function setup({ combatLevel = 35 } = {}) {
     setAttribute: (key, value) => attributes.set(key, value),
     getInventory: () => inventory,
     getPacketSender: () => sender,
-    getDialogueManager: () => ({ isActive: () => false, getCurrent: () => null, startDialogues: (chain) => boxes.push(chain.entry) }),
+    getDialogueManager: () => ({ isActive: () => false, getCurrent: () => null, getOwner: () => undefined, startDialogues: (chain) => boxes.push(chain.entry) }),
     performAnimation: (animation) => animations.push(animation.getId?.() ?? animation.id),
     performGraphic() {},
     getMovementQueue: () => movement,
@@ -228,6 +226,7 @@ function setup({ combatLevel = 35 } = {}) {
     getUsername: () => 'qh728-q127',
     sendMessage: (message) => messages.push(message),
     isRegistered: () => true,
+    getTeleportSerial: () => 0,
     isPlayerBot: () => false,
   };
 

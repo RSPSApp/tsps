@@ -9,6 +9,7 @@ const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
 const { PlayerDialogue } = require("../dist/game/model/dialogues/entries/impl/PlayerDialogue");
+const { CreationMenu } = require("../dist/game/model/menu/CreationMenu");
 const { encodeProjectiles, encodeSound } = require("../dist/net/protocol/ClientProtocol");
 const Noticeboard = require("../plugins/skills/shootingstars/Noticeboard.ShootingStars");
 
@@ -106,6 +107,15 @@ async function talkUntil(f, text) {
 }
 const heads = (f) => of(f, "sendInterfaceAnimation").filter(([, group]) => group === 217 || group === 231).map(([, , id]) => id);
 
+/** What another feature opens over whatever is up, as they do it: a box sent on its own, and a menu. */
+const OTHERS = {
+  193: (f) => core.ItemStatementDialogue.send(f.player, CHEESE, "Somebody else's box."),
+  217: (f) => PlayerDialogue.send(f.player, "Somebody else's box.", 588),
+  229: (f) => core.StatementDialogue.send(f.player, "Somebody else's box."),
+  231: (f) => new core.NpcDialogue(0, BOY, "Somebody else's box.", "Boy", 588).send(f.player),
+  219: (f) => h.PM.createApi("WitchsHouseTest").sendMultiChatboxPrompt(f.player, "Somebody else's menu", "One", () => { f.picked = (f.picked ?? 0) + 1; }, "Two", () => {}),
+};
+
 test("the start: varp 226, the message and the player's answer on one tick, with the recorded heads (bbe t327)", async (t) => {
   const f = actor(t, { at: BY_BOY });
   await talkToBoy(f);
@@ -159,6 +169,147 @@ const LEFT = {
   "in a forced move": (f) => core.TaskManager.submit(new core.ForceMovementTask(f.player, 6, new core.ForceMovement(f.player.getLocation().clone(), new core.Location(0, -1, 0), 0, 170, 2, 0))),
   "dead": (f) => { f.player.setHitpoints(0); f.player.appendDeath(); },
 };
+for (const [how, leave] of Object.entries(LEFT)) {
+  test(`a talk continued ${how} starts nothing and hands nothing in`, async (t) => {
+    const start = actor(t, { at: BY_BOY });
+    await talkToBoy(start);
+    await talkUntil(start, "Yes.|No.");
+    await pick(start, "Yes.");
+    start.first = () => leave(start);
+    go(start, 2);
+    assert.equal(stage(start), 0, "not started");
+
+    const f = actor(t, { at: BY_BOY, stage: 6, items: [BALL] });
+    await talkToBoy(f);
+    await talkUntil(f, "Thank you so much!");
+    await goOn(f);
+    f.first = () => leave(f);
+    go(f, 2);
+    assert.equal(stage(f), 6, "not finished");
+    if (how !== "dead") assert.equal(count(f, BALL), 1, "the ball is kept");
+  });
+}
+
+/** Every kind of chatbox of the quest: where the player stands, what they have, and how it comes up. */
+const OURS = {
+  "the Boy's line": { at: BY_BOY, open: async (f) => { await talkToBoy(f); }, shows: "Hello young man." },
+  "the Boy's message box": { at: BY_BOY, open: async (f) => { await talkToBoy(f); await talkUntil(f, "The boy sobs."); }, shows: "The boy sobs." },
+  "the Boy's last box": { at: BY_BOY, open: async (f) => { await talkToBoy(f); await talkUntil(f, "What's the matter?|"); await pick(f, "Well if you're not going to answer, I'll go."); go(f); await talkUntil(f, "sniffs"); }, shows: "The boy sniffs slightly." },
+  "the Boy's menu": { at: BY_BOY, open: async (f) => { await talkToBoy(f); await talkUntil(f, "Yes.|No."); }, shows: "Yes.|No." },
+  "the hand-in": { at: BY_BOY, stage: 6, items: [BALL], open: async (f) => { await talkToBoy(f); await talkUntil(f, "Thank you so much!"); }, shows: "Thank you so much!" },
+  "the pot": { at: [2900, 3473, 0], stage: 1, open: (f) => clickLoc(f, POT), shows: "under the flower pot" },
+  "the fountain": { at: [2910, 3469, 0], stage: 5, open: (f) => clickLoc(f, FOUNTAIN, 2), shows: "Inside it you find a small key" },
+  "the cupboard": { at: BY_CUPBOARD, stage: 1, open: async (f) => { await shutCupboard(f); await clickLoc(f, CUPBOARD); }, shows: "You find a magnet" },
+  "the back door": { at: [2901, 3466, 0], stage: 1, open: (f) => clickLoc(f, BACK_DOOR), shows: "It's locked." },
+  "the mouse": { at: [2903, 3467, 0], stage: 2, items: [CHEESE], open: (f) => useOnLoc(f, CHEESE, HOLE), shows: "A mouse runs out" },
+  "the magnet": { at: [2903, 3467, 0], stage: 2, items: [CHEESE, MAGNET], open: async (f) => {
+    await useOnLoc(f, CHEESE, HOLE);
+    until(f, () => own(f).length, "the mouse");
+    await useOn(f, MAGNET, own(f)[0]);
+  }, shows: "You attach the magnet" },
+};
+/** Puts the actor back as they came and brings the box up again. */
+async function reopen(f, ours) {
+  const inventory = f.player.getInventory();
+  h.quest().setStage(f.player, ours.stage ?? 0);
+  for (const id of [BALL, DOOR_KEY, MAGNET, SHED_KEY, CHEESE]) inventory.deleteNumber(id, inventory.getAmount(id));
+  for (const id of ours.items ?? []) inventory.add(new core.Item(id, 1), false);
+  teleTo(f, ours.at);
+  go(f, 2);
+  await ours.open(f);
+  until(f, () => box(f)?.includes(ours.shows), ours.shows);
+}
+const state = (f) => [stage(f), count(f, BALL)];
+
+for (const [name, ours] of Object.entries(OURS)) {
+  test(`${name}: any other box or menu over it is left alone and works, continued at once or later, with a main interface up too`, async (t) => {
+    const f = actor(t, { at: ours.at, stage: ours.stage });
+    const sender = f.player.getPacketSender();
+    for (const [group, open] of Object.entries(OTHERS)) for (const wait of [0, 2]) {
+      const what = `${group} ${wait ? "continued later" : "continued in the turn it opens"}`;
+      await reopen(f, ours);
+      const before = state(f);
+      f.picked = 0;
+      const from = removals(f);
+      let said;
+      const opens = () => { open(f); if (wait) sender.sendInterface(MODAL); said = f.messages.length; };
+      if (wait) {
+        opens();
+        go(f, wait);
+        assert.deepEqual([chatbox(f), removals(f)], [Number(group), from], `${what}: still up`);
+      } else f.first = opens;
+      if (group === "219") await pickAt(f, 1); else await goOn(f, Number(group));
+      go(f);
+      assert.equal(chatbox(f), -1, `${what}: its own Continue closes it, and nothing of the talk comes after`);
+      assert.deepEqual([state(f), f.messages.slice(said)], [before, []], `${what}: nothing of the talk goes on`);
+      assert.ok(!f.player.getDialogueManager().isActive(), `${what}: no talk is left behind it`);
+      // A picked menu closes every interface itself, whoever's it is (MultiChatboxPrompt).
+      if (group === "219") assert.deepEqual([f.picked, removals(f) - from], [1, 1], what);
+      else assert.deepEqual([removals(f) - from, f.player.getInterfaceId() === MODAL], [0, wait > 0], `${what}: the main interface stays`);
+      sender.sendInterfaceRemoval();
+    }
+  });
+}
+
+/** The windows other features open over a chatbox, by their own calls, and whether each is still up. */
+const WINDOWS = {
+  "the bank": [(f) => f.player.getBank(0).open(), (f) => f.player.getInterfaceId() === 12 && f.player.getPacketSender().isSubInterfaceOpen(12)],
+  "a main modal": [(f) => f.player.getPacketSender().sendSubInterface(MAIN_TARGET, FRIENDS_SETUP, 0), (f) => f.player.getPacketSender().getSubInterfaceAt(MAIN_TARGET)?.groupId === FRIENDS_SETUP],
+  "a make menu": [(f) => f.player.getPacketSender().sendCreationMenu(new CreationMenu("What would you like to make?", [CHEESE], { execute() {} })), (f) => f.player.getCreationMenu() != null && f.player.getPacketSender().isSubInterfaceOpen(270)],
+  "an amount prompt": [(f) => { f.player.setEnteredAmountAction({ execute() {} }); f.player.getPacketSender().sendEnterAmountPrompt("How many?"); }, (f) => f.player.getPacketSender().hasInputPrompt()],
+};
+for (const [name, ours] of Object.entries(OURS)) {
+  test(`${name}: a window opened over it ends it and stays open, continued at once or later`, async (t) => {
+    const f = actor(t, { at: ours.at, stage: ours.stage });
+    for (const [window, [open, up]] of Object.entries(WINDOWS)) for (const wait of [0, 2]) {
+      const what = `${window}, ${wait ? "continued later" : "continued in the turn it opens"}`;
+      await reopen(f, ours);
+      const before = state(f), from = removals(f), group = chatbox(f);
+      let said;
+      const opens = () => { open(f); said = f.messages.length; };
+      if (wait) {
+        opens();
+        go(f, wait);
+        assert.deepEqual([up(f), f.player.getDialogueManager().isActive(), h.MultiChatboxPrompt.getPending(f.player)], [true, false, null], `${what}: the talk is over`);
+      } else f.first = opens;
+      if (group === 219) await pickAt(f, 1); else await goOn(f, group);
+      go(f, 2);
+      assert.deepEqual([state(f), f.messages.slice(said)], [before, []], `${what}: nothing of the talk goes on`);
+      assert.ok(!f.player.getDialogueManager().isActive(), `${what}: no talk is left behind it`);
+      // A menu picked as a prompt opens over it closes every interface itself, whoever's it is (MultiChatboxPrompt).
+      if (group === 219 && !wait && window === "an amount prompt") assert.equal(removals(f) - from, 1, what);
+      else assert.deepEqual([up(f), removals(f) - from], [true, 0], `${what}: it stays open`);
+      f.player.getPacketSender().sendInterfaceRemoval();
+    }
+  });
+}
+
+test("a box of the quest that is the last one closes itself alone", async (t) => {
+  for (const name of ["the Boy's last box", "the pot", "the fountain", "the cupboard", "the back door", "the mouse", "the magnet"]) {
+    const f = actor(t, { at: OURS[name].at });
+    await reopen(f, OURS[name]);
+    const from = removals(f);
+    await goOn(f);
+    go(f);
+    assert.deepEqual([chatbox(f), removals(f) - from], [-1, 0], name);
+    assert.ok(!f.player.getDialogueManager().isActive(), name);
+  }
+});
+
+test("the back door's words stay up for a player moved out of a talk with the Boy in the same turn", async (t) => {
+  const at = [2901, 3466, 0], f = actor(t, { at, stage: 1 });
+  f.boy = h.spawn(f, BOY, [2902, 3466, 0]); // beside the door, so that one turn has both
+  await talkToBoy(f);
+  f.first = () => {
+    teleTo(f, at);
+    f.player.setNeedsPlacement(false); // or the click waits for the next tick, when the talk has gone by itself
+  };
+  await clickLoc(f, BACK_DOOR);
+  until(f, () => box(f)?.includes("It's locked."), "the door's words", 3);
+  go(f, 3);
+  assert.deepEqual([chatbox(f), box(f).includes("It's locked.")], [217, true]);
+});
+
 test("the hand-in: the ball's jingle and scroll (bbe t975)", async (t) => {
   const f = actor(t, { at: BY_BOY, stage: 6, items: [BALL, DOOR_KEY] });
   await talkToBoy(f);

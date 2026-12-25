@@ -51,7 +51,6 @@ module.exports = function registerWitchsHouseQuest(api) {
     CountdownTask,
     RegionManager,
     TaskManager,
-    DialogueChainBuilder,
     ItemStatementDialogue,
     ItemIdentifiers,
     NpcIdentifiers,
@@ -59,9 +58,10 @@ module.exports = function registerWitchsHouseQuest(api) {
     World,
   } = api.core;
   const { settleAtShutdown } = require("../QuestShutdown");
-  const { registerQuest, startTranscript, refreshQuestList, openBook, questStartMessage } = require("../QuestRuntime");
+  const { registerQuest, refreshQuestList, openBook, questStartMessage } = require("../QuestRuntime");
   const { ownsAnywhere } = require("../OwnedItems.Quests");
   const { onTheWay, taken } = require("../../world/Landing");
+  const createTalks = require("../witchshouse/Talk.WitchsHouse");
   const { refuseTelegrab } = require("../../items/NoTelegrab");
 
   const PAGE = "Witch's House";
@@ -268,6 +268,10 @@ module.exports = function registerWitchsHouseQuest(api) {
   const FOUND_SHED_KEY = "You search for the secret compartment mentioned in the diary. Inside it you find a small key. You take the key.";
   /** Before the diary is read (b02447e6 t5831). */
   const FOUND_SHED_KEY_UNREAD = "You search the fountain and find a secret compartment! Inside it you find a small key. You take the key.";
+  /** The Wiki's game messages. */
+  const POT_NOTHING = "You don't find anything interesting.";
+  const WRONG_MAGNET = "This doesn't seem to be the right magnet to open this door...";
+  const DOOR_ALREADY_UNLOCKED = "You have already unlocked this door.";
   /** With the magnet found already, where the Wiki has other words (4dfe341f t539, b02447e6 t5676, bf3f07c4 t17367). */
   const NOTHING_ELSE = "You don't find anything else that you need.";
   const HAVE_SHED_KEY = "You already have the key that was in the secret compartment in this fountain.";
@@ -279,6 +283,7 @@ module.exports = function registerWitchsHouseQuest(api) {
     ["You finally kill the shapeshifter once and for all."],
   ];
 
+  const talks = createTalks(api, { npcId: BOY_NPC_ID, page: PAGE });
   let quest;
   let itemOnGroundManager;
   const experimentByPlayer = new Map();
@@ -318,9 +323,7 @@ module.exports = function registerWitchsHouseQuest(api) {
 
   const reach = (player, animation, delay = 0) => player.performAnimation(new Animation(animation, delay));
 
-  function objectBox(player, itemId, text) {
-    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0, itemId, text)));
-  }
+  const objectBox = (player, itemId, text) => talks.showBox(player, new ItemStatementDialogue(0, itemId, text));
 
   function buildJournal(player, questHandle) {
     const stage = questHandle.getStage(player);
@@ -380,6 +383,11 @@ module.exports = function registerWitchsHouseQuest(api) {
     return "getting-started";
   }
 
+  /** "Talk-to" on the Boy; false for the other NPCs of that name. */
+  function talkToBoy({ player, npcId, npc }) {
+    return npcId === BOY_NPC_ID && talks.play(player, selectVariant({ player, npcId }), npc);
+  }
+
   function answerCondition({ player, text }) {
     const value = String(text).toLowerCase();
     if (value.includes("below level 10 combat")) {
@@ -401,7 +409,7 @@ module.exports = function registerWitchsHouseQuest(api) {
   }
 
   function handleMessage(event) {
-    if (event.npcId === BOY_NPC_ID && event.kind === "message" && BOXED_LINES.has(event.stepId)) event.box = { statement: true };
+    if (event.playing?.page === PAGE && event.kind === "message" && BOXED_LINES.has(event.stepId)) event.box = { statement: true };
   }
 
   /** The speech's "Quest complete!" action takes the ball only; the keys and diary stay (tick 1253). */
@@ -424,7 +432,7 @@ module.exports = function registerWitchsHouseQuest(api) {
       return;
     }
     if (quest.getStage(player) < STAGE_STARTED || keeps(player, DOOR_KEY_ITEM_ID)) {
-      startTranscript(api, player, BOY_NPC_ID, PAGE, "the-witch-s-house-searching-the-plant-pot-for-the-key-searching-the-plant-pot-with-a-key-already");
+      player.sendMessage(POT_NOTHING);
       return;
     }
     reach(player, PICKUP_FLOOR_ANIMATION, REACH_DELAY);
@@ -812,7 +820,7 @@ module.exports = function registerWitchsHouseQuest(api) {
     }
     if (stage >= STAGE_UNLOCKED_BACK_DOOR) return false;
     player.sendMessage("The door is locked.");
-    startTranscript(api, player, BOY_NPC_ID, PAGE, "the-witch-s-house-attempting-to-open-the-garden-door-without-unlocking-it");
+    talks.play(player, "the-witch-s-house-attempting-to-open-the-garden-door-without-unlocking-it");
     return true;
   }
 
@@ -918,7 +926,7 @@ module.exports = function registerWitchsHouseQuest(api) {
       player.getInventory().deleteNumber(CHEESE_ITEM_ID, 1);
       bringOutMouse(player);
       for (const [sound, delay] of CHEESE_SOUNDS) Sounds.sendSound(player, new Sound(sound, 1, delay, 0));
-      const box = () => startTranscript(api, player, BOY_NPC_ID, PAGE, "the-witch-s-house-after-dropping-cheese-in-front-of-the-mouse-hole");
+      const box = () => talks.play(player, "the-witch-s-house-after-dropping-cheese-in-front-of-the-mouse-hole");
       if (!makeRoomForMouse(player)) box();
       else soon(player, MOUSE_DELAY, box, () => inBounds(player.getLocation().getX(), player.getLocation().getY(), MOUSE_ROOM));
     }, standing(player));
@@ -988,11 +996,11 @@ module.exports = function registerWitchsHouseQuest(api) {
     event.handled = true;
     const stage = quest.getStage(player);
     if (stage >= STAGE_UNLOCKED_BACK_DOOR) {
-      startTranscript(api, player, BOY_NPC_ID, PAGE, "the-witch-s-house-using-a-magnet-on-the-mouse-using-a-magnet-on-a-mouse-while-the-door-is-unlocked");
+      player.sendMessage(DOOR_ALREADY_UNLOCKED);
       return;
     }
     if (stage < STAGE_FOUND_MAGNET) {
-      startTranscript(api, player, BOY_NPC_ID, PAGE, "the-witch-s-house-using-a-magnet-on-the-mouse-using-a-magnet-without-previously-searching-the-cupboard");
+      player.sendMessage(WRONG_MAGNET);
       return;
     }
     player.getInventory().deleteNumber(MAGNET_ITEM_ID, 1);
@@ -1000,7 +1008,7 @@ module.exports = function registerWitchsHouseQuest(api) {
     mouseByPlayer.delete(player);
     quest.setStage(player, STAGE_UNLOCKED_BACK_DOOR);
     for (const [sound, delay] of MAGNET_SOUNDS) Sounds.sendSound(player, new Sound(sound, 1, delay, 0));
-    startTranscript(api, player, BOY_NPC_ID, PAGE, "the-witch-s-house-using-a-magnet-on-the-mouse");
+    talks.play(player, "the-witch-s-house-using-a-magnet-on-the-mouse");
   }
 
   /** Reading the diary opens the book and counts as read straight away (tick 357). */
@@ -1229,6 +1237,8 @@ module.exports = function registerWitchsHouseQuest(api) {
   });
 
   api.registerArea(new WitchsGarden());
+  talks.register();
+  api.onNpcInteraction("Boy", { "Talk-to": talkToBoy });
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:line", handleLine);

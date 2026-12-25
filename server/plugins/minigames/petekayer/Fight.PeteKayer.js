@@ -65,7 +65,7 @@ function showDamage(session, dealt) {
 function process(session) {
   const { rival, tick } = session;
   if (!rival) {
-    session.fallen = false;
+    Session.recover(session);
     if (session.starts !== null && tick >= session.starts) startFight(session);
     return;
   }

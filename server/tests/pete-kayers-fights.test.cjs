@@ -832,6 +832,32 @@ test("if both fall at the same time, the player has won", async (t) => {
   assert.equal(f.p.getHitpoints(), 99);
 });
 
+test("a player who falls while no fight is on isn't left at 0 hitpoints", async (t) => {
+  const fall = async (f, session) => {
+    f.p.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(99, core.HitMask.RED)]);
+    await tick(f, session);
+    assert.equal(f.p.getHitpoints(), 0);
+    await tick(f, session);
+    assert.equal(f.p.getHitpoints(), 99);
+  };
+  for (const name of Fight.NAMES) {
+    const f = actor(t);
+    const session = begin(f, name);
+    f.sender.sendInterfaceRemoval();
+    await fall(f, session); // Beside Pete.
+    Fight._test.getReady(session);
+    await fall(f, session); // "Get Ready..."
+    await until(f, session, () => session.rival);
+    session.rival.due = Infinity;
+    const shark = f.inv.getItems().filter((item) => item?.getId() > 0).length;
+    f.p.getSkillManager().setCurrentLevel(core.Skill.HITPOINTS, 50, true);
+    await tick(f, session, use("Shark", "Eat"));
+    assert.equal(f.p.getHitpoints(), 70, "their clicks count again");
+    assert.equal(f.inv.getItems().filter((item) => item?.getId() > 0).length, shark - 1);
+    assert.equal(Session.sessionOf(f.p), session);
+  }
+});
+
 test("flowers and dropped supplies are gone before the next fight", async (t) => {
   const f = actor(t);
   const session = await fighting(f, EXPERT);

@@ -26,7 +26,7 @@ An unprotected untradeable that a player's kill neither breaks, takes apart nor 
 
 ## Which deaths are PvP deaths
 
-`PlayerDeathTask.isPvpDeath(player, killer, location)` answers one question: was the victim killed by another player, on ground where that is dangerous, or by nobody where that costs the same? These rules ask it: the [broken items](broken-items.md), Barrows and Moon equipment, the Neitiznot faceguard, the imbues of the black mask, the Slayer helmet and [rings](#imbued-rings), the upgraded Nightmare staffs and the other items with `deathComponents`, and the ether of the revenant weapons, the Webweaver bow and the [sceptres](powered-staves.md).
+`PlayerDeathTask.isPvpDeath(player, killer, location)` answers one question: was the victim killed by another player, on ground where that is dangerous, or by nobody where that costs the same? These rules ask it: the [broken items](broken-items.md), Barrows and Moon equipment, the Neitiznot faceguard, the imbues of the black mask and Slayer helmet, the upgraded Nightmare staffs and the other items with `deathComponents`, and the ether of the revenant weapons, the Webweaver bow and the [sceptres](powered-staves.md).
 
 - **The Wilderness and a PvP world's ground** (`Wilderness.isIn`). In the Wilderness itself the death also has to come within 30 seconds of the last fight with another player ([below](#long-after-the-last-fight)).
 - **Bounty Hunter's arena in Daimon's Crater**, which is no `pvp` zone. `Area.BountyHunter.js` claims its tiles through `player-death:pvp-ground` { player, location, level }, and other content can do the same for ground of its own. Fort Daimon, the crater's lobby, is not claimed.
@@ -196,18 +196,6 @@ An unprotected ornamented item lost on a [PvP death](#which-deaths-are-pvp-death
 - **The preview** of a PvP death marks an ornamented item lost where the plain one is, for the grave where the plain one goes there, and else as staying without its kit, or as downgraded where the kit doesn't go to the killer. An untradeable kit that goes to the grave while the plain item is lost (a Fighter torso (or) above level 20) is not shown apart: the item has the one marker.
 - Before, every ornamented item with an untradeable form stayed whole with the victim, and the killer got nothing for it.
 - **Not covered:** items whose kit, dye or paint is not given back when they are dismantled here (`refund` in `ornament-kits.json`): the dark graceful dye, recoloured graceful, imbued god capes with ancient fabric, Sanguine torva, the upgraded dragon pickaxe, the steam and lava staffs, the ward upgrades, the granite clamp, the abyssal dyes and the purifying sigils. They stay as they were. So do the locked Masori assembler and its locked max cape: they have no Dismantle option, and the Wiki doesn't say what becomes of their kit.
-
-## Imbued rings
-
-`ScrollOfImbuing.plugin.js`, for an unprotected ring on a [PvP death](#which-deaths-are-pvp-deaths): "dying to another player will cause the imbued ring to lose its imbued status, but the player will be reimbursed the Nightmare Zone points, Zeal Tokens or Scroll of imbuing to re-imbue it" ([Berserker ring (i), revision 15345632](https://oldschool.runescape.wiki/w/Berserker_ring_(i)?oldid=15345632); the warrior, seers, archers, treasonous, tyrannical, granite and suffering rings' pages say the same, and the ring of the gods' page dates the refund to 10 April 2024).
-
-- **The killer** gets the plain ring, which is tradeable (in the loot key, with loot keys on); an Ironman's kill leaves it to the victim, as any loot. **The victim** gets back what that kind of imbue cost, at the respawn, by the rules of the black mask and Slayer helmet (`imbue:owed-after-death` { player, base, nmz, zeal }, answered by `SlayerHelmet.plugin.js`): the points or tokens, or a scroll in the inventory, else the bank, else on the ground.
-- **A ring of suffering (ri)** loses its imbue and keeps its recoil charges. "While charged, the ring is untradeable" (its page).
-- **Staying imbued:** a Nightmare Zone ring without the mark that its points were paid, as Uncharge leaves it imbued too. Preset copies leave nothing.
-- **Those two are untradeable** and go where any untradeable goes on such a death: the [victim's grave](#a-players-kill-untradeables-in-the-grave), the ground for an Ultimate Ironman; after a monster's kill in the Revenant Caves they stay with the player.
-- **In [the Revenant Caves](#in-the-revenant-caves)** a monster's kill does the same, and the plain ring lies where the victim died. Anywhere else, "dying to a monster will not remove its imbued effect".
-- **The preview** of a PvP death marks the ring lost to the killer.
-- Before, the ring went whole to the victim's grave, and the killer got nothing for it.
 
 ## Bounty Hunter equipment
 

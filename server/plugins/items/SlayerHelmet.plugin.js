@@ -684,16 +684,9 @@ function loseHelmetOnPvpDeath(event, helm) {
     heads.push(helm.head);
     pendingDeathHeads.set(player, heads);
   }
-  if (helm.imbued) oweImbue({ player, base: helm.base, nmz: item.getMetaValue?.(IMBUED_BY_NMZ_META) === true, zeal: helm.zeal });
-}
-
-/**
- * "imbue:owed-after-death" { player, base, nmz, zeal }: an imbue a PvP death took from a victim (a ring's too,
- * ScrollOfImbuing), for refundPvpDeathImbues. `nmz`: paid for in points; `zeal`: the item's id if in Zeal Tokens.
- */
-function oweImbue({ player, base, nmz, zeal }) {
+  if (!helm.imbued) return;
   const owed = pendingDeathRefunds.get(player) ?? [];
-  owed.push({ base, nmz, zeal });
+  owed.push({ base: helm.base, nmz: item.getMetaValue?.(IMBUED_BY_NMZ_META) === true, zeal: helm.zeal });
   pendingDeathRefunds.set(player, owed);
 }
 
@@ -725,7 +718,9 @@ function loseImbueOnPvpDeath(event) {
     event.extraDrops.push(item);
     event.handled = true;
   }
-  oweImbue({ player, base, nmz, zeal });
+  const owed = pendingDeathRefunds.get(player) ?? [];
+  owed.push({ base, nmz, zeal });
+  pendingDeathRefunds.set(player, owed);
 }
 
 /**
@@ -857,7 +852,6 @@ module.exports = {
     for (const name of IMBUED_MASK_NAMES) api.onItemAction(name, { Uncharge: unimbue });
     api.onPlayerDeathItemDrop(loseImbueOnPvpDeath);
     api.onPlayerDeathDrops(returnRecolourHeads);
-    api.onCustomEvent("imbue:owed-after-death", oweImbue);
     api.onCustomEvent("player:died", refundPvpDeathImbues);
     api.onCustomEvent("items:lost-to-pvp-killer", answerLostToPvpKiller);
   },

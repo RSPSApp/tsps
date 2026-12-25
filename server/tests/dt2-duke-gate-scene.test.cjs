@@ -11,7 +11,7 @@ const { bossVisit } = require("./helpers/boss-visit.cjs");
 const QUEST = "Desert Treasure II - The Fallen Empire", CHAPTERS_STAGE = 7, PREFIX = "desert-treasure-ii:";
 const GATE = 49138, PRISON_DOOR = 49513, VARROCK_TELEPORT = 8007;
 /** The scene's length in ticks, and a few more. */
-const SCENE = 22, AFTER = SCENE + 8;
+const SCENE = 43, AFTER = SCENE + 8;
 
 before(async () => {
   await boot();

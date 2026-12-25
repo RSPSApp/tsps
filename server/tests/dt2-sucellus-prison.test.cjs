@@ -23,6 +23,8 @@ function setup(progress = 22) {
   const dialogues = [];
   const prompts = [];
   const createdNpcs = [];
+  const cameras = [];
+  const projectiles = [];
   const registered = [];
   const deregistered = [];
   const tasks = [];
@@ -49,7 +51,7 @@ function setup(progress = 22) {
     getFace() { return this.face; }
   }
   const npc = (id, location) => ({
-    id, location, hitpoints: 1, animations: [], graphics: [], chats: [],
+    id, location, hitpoints: 1, animations: [], graphics: [], chats: [], checkpoints: [],
     getId() { return this.id; },
     moveTo(value) { this.location = value; },
     getLocation() { return this.location; },
@@ -57,6 +59,8 @@ function setup(progress = 22) {
     setOwner(value) { this.owner = value; },
     setOwnerOnly() {},
     getCombat() { return { attack: (target) => { this.target = target; } }; },
+    getMovementQueue() { return { addCheckpoint: (tile) => { this.checkpoints.push(tile); } }; },
+    setPositionToFace(tile) { this.facing = tile; },
     setScriptedMovement() {},
     setHitpointsLocked(value) { this.locked = value; },
     setMaxHitpoints(value) { this.maxHitpoints = value; },
@@ -79,6 +83,7 @@ function setup(progress = 22) {
     getAmount(id) { return this.contents.get(id) ?? 0; },
     adds(id, amount) { this.contents.set(id, this.getAmount(id) + amount); return true; },
     deleteNumber(id, amount) { this.contents.set(id, Math.max(0, this.getAmount(id) - amount)); return true; },
+    refreshItems() {},
   };
   const sender = {
     sendSoundEffect: (id, _loops, delay) => sounds.push({ id, delay }),
@@ -89,8 +94,15 @@ function setup(progress = 22) {
     sendInterfaceScript: (id, args) => scripts.push({ id, args }),
     sendClientScript: (id, ...args) => scripts.push({ id, args }),
     sendInterfaceRemoval: () => {},
+    sendHideNpcOps: () => {},
+    sendHideObjOps: () => {},
+    sendTabInterface: () => sender,
+    sendGameframeTabSetup: () => sender,
+    sendCameraMoveTo: (x, y, height, rates) => cameras.push(["move", x, y, height, rates]),
+    sendCameraLookAt: (x, y, height, rates) => cameras.push(["look", x, y, height, rates]),
+    sendCameraReset: () => cameras.push(["reset"]),
+    sendProjectile: (...args) => projectiles.push(args),
     sendGraphic: () => {},
-    sendProjectile: () => {},
   };
   const player = {
     attrs: new Map([
@@ -105,7 +117,10 @@ function setup(progress = 22) {
     moveTo(value) { this.location = value; },
     getLocation() { return this.location; },
     getPacketSender: () => sender,
-    getMovementQueue: () => ({ reset() {}, addSteps(value) { player.location = value; } }),
+    getMovementQueue: () => ({ reset() {}, setBlockMovement(value) { player.blocked = value; }, addSteps(value) { player.location = value; }, addCheckpoint(value) { player.location = value; } }),
+    getSpellbook: () => ({ getInterfaceId: () => 218 }),
+    getEquipment: () => ({ refreshItems() {} }),
+    setPositionToFace(tile) { this.facing = tile; },
     getCombat: () => ({ getHitQueue: () => ({ clear() {} }), reset() {} }),
     getSkillManager: () => ({ getMaxLevel: () => 99 }),
     setHitpoints(value) { this.hitpoints = value; },
@@ -191,7 +206,7 @@ function setup(progress = 22) {
   };
   return {
     api, handlers, emitted, messages, sounds, varbits, subInterfaces, interfaces, scripts, dialogues, prompts,
-    createdNpcs, registered, deregistered, player, area, inventory, at, source, click, tick, state, answer, choose,
+    createdNpcs, registered, deregistered, player, area, inventory, at, source, click, tick, state, answer, choose, cameras, projectiles,
     setCycle: (value) => { cycle = value; }, getCycle: () => cycle, setStashRestored: (value) => { stashRestored = value; },
   };
 }
@@ -388,8 +403,29 @@ test("the firecrackers bring Jhallan's defence, its freezes and copies, then the
   t.setCycle(start + 200);
   process();
   t.tick(2);
-  assert.equal(t.state(), 56);
-  assert.ok(t.createdNpcs.some((value) => value.getId() === 12355));
+  assert.equal(t.state(), 54, "1703 10130: the cutscene opens before 56");
+  assert.equal(t.varbits.get(542), 1, "cutscene_status on");
+  assert.deepEqual(t.source(t.player.getLocation()), [2985, 6358, 2]);
+  const frozen = t.createdNpcs.find((value) => value.getId() === 12355);
+  assert.ok(frozen, "the frozen Jhallan of the cutscene");
+  assert.deepEqual(t.source(frozen.getLocation()), [2977, 6368, 2]);
+  t.tick(1);
+  const moveTile = t.at(2985, 6362), lookTile = t.at(2976, 6365);
+  assert.deepEqual(t.cameras, [
+    ["move", moveTile.getX(), moveTile.getY(), 470, { rate: 232, rate2: 100 }],
+    ["look", lookTile.getX(), lookTile.getY(), 370, { rate: 232, rate2: 100 }],
+  ], "1703 10131: the frozen ending camera");
+  t.tick(2);
+  assert.equal(frozen.checkpoints.length, 1, "1703 10132: Jhallan walks south");
+  assert.deepEqual(t.source(frozen.checkpoints[0]), [2978, 6364, 2]);
+  t.tick(1);
+  assert.ok(t.projectiles.some((args) => args[4] === 368), "projectile 368 at 10133");
+  t.tick(7);
+  assert.equal(t.state(), 56, "1703 10141: 56 with the second fade");
+  t.tick(2);
+  assert.equal(t.varbits.get(542), 0, "the cutscene releases at 10143");
+  assert.ok(t.cameras.some((entry) => entry[0] === "reset"), "camera reset");
+  assert.deepEqual(t.source(t.player.getLocation()), [2978, 6370, 2]);
   const assassin = t.createdNpcs.find((value) => value.getId() === 12413);
   assert.deepEqual(t.source(assassin.getLocation()), [2978, 6371, 2]);
 
@@ -398,6 +434,31 @@ test("the firecrackers bring Jhallan's defence, its freezes and copies, then the
   assert.equal(t.state(), 58);
   assert.ok(t.emitted.some(({ name }) => name === "dt2:sucellus-prison-complete"));
   assert.deepEqual(assassin.animations, [9854, 9960]);
+});
+
+test("dying during the frozen ending stops it: 52 as today, the interface back, no Assassin", () => {
+  const t = setup(52);
+  t.click(49515, 2972, 6367);
+  t.dialogues.at(-1)[1].args[1].execute();
+  t.choose("Yes.");
+  t.tick(2);
+  t.player.moveTo(t.at(2975, 6370));
+  const process = () => t.handlers.custom["dt2:sucellus-prison-process"]({ player: t.player, area: t.area, cycle: t.getCycle() });
+  process();
+  t.setCycle(t.getCycle() + 200);
+  process();
+  t.tick(4);
+  assert.equal(t.varbits.get(542), 1, "the ending cutscene is playing");
+  const event = { player: t.player };
+  t.handlers.beforeDeath(event);
+  assert.equal(event.preventDeath, true);
+  assert.equal(t.state(), 52, "a death before 56 leaves the defence to restart, as today");
+  t.tick(20);
+  assert.equal(t.varbits.get(542), 0, "cutscene_status given back");
+  assert.ok(t.cameras.some((entry) => entry[0] === "reset"), "camera reset");
+  assert.equal(t.player.blocked, false, "movement given back");
+  assert.ok(!t.createdNpcs.some((value) => value.getId() === 12413), "no Assassin follows them to the emerald room");
+  assert.deepEqual(t.source(t.player.getLocation()), [2907, 6444, 2], "they stay where the death left them");
 });
 
 test("the stairs to the asylum are a fade and 3039,6417 with 60", () => {

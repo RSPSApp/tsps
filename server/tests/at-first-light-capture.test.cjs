@@ -690,3 +690,17 @@ test("public recording 8c29c7615c86406f91d07e457a63a1a6 t1691: the trimmed fur's
   assert.deepEqual([9, 10, 11, 12, 13, 14, 15].map(line),
     ["1 Quest Point", "4,500 Hunter XP", "800 Construction XP", "500 Herblore XP", "Access to Master Tier", "Hunters' Rumours", ""]);
 });
+
+test("public recording 2355d0975249412583370bd12a5c67a1 t1839-1841: the door of Atza's house opens outwards, with the door's sound", async (t) => {
+  const f = actor(t, { tile: [1699, 3064, 0], stage: 7 });
+  const leaves = () => [[1698, 3064], [1699, 3064]].flatMap(([x, y]) => (h.core.MapObjects.mapObjects.get(h.core.MapObjects.getHash(x, y, 0)) ?? [])
+    .filter((loc) => loc.getType() === 0).map((loc) => [loc.getId(), x, y, loc.getFace()]));
+  assert.deepEqual(leaves().filter(([id]) => id === 52594), [[52594, 1698, 3064, 2]]);
+  await click(f, [52594, [1698, 3064]]);
+  h.ticks(f, 3);
+  const door = leaves().filter(([id]) => [52594, 52596].includes(id));
+  assert.deepEqual(door, [[52596, 1699, 3064, 3]]);
+  assert.ok(sounds(f).some(({ id }) => id === 62));
+  await click(f, [52596, [1699, 3064]]);
+  h.ticks(f, 3);
+});

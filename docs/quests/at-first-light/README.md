@@ -19,6 +19,21 @@ rsprox.net 1695 (revision 226). Ticks below are the capture's. The test is
 `server/tests/at-first-light-capture.test.cjs`; the dialogue changes are RSPSApp/osrsreboxed-db
 (capture-sources for "At First Light").
 
+## Public recordings
+
+Three whole runs on rsprox.com, all revision 243 on normal worlds. They agree with each other on every line, chat head,
+item box, sound and stage, and ours now does too (what differed is under Findings). Every player in them wears no catspeak amulet.
+
+| Recording | Date | World | The quest |
+| --- | --- | --- | --- |
+| 08124a72b00d4dfb89f2b8872cd5cdc7 (local 1002820 below) | 2026-11-29 | 327 | t653-1631 |
+| 8c29c7615c86406f91d07e457a63a1a6 | 2026-12-18 | 322 | t631-1691 |
+| 2355d0975249412583370bd12a5c67a1 | 2026-12-23 | 479 | t963-2311 |
+
+No public recording read here has a full pack, a lost item, an interrupted talk, the journal, a jerboa caught, or a refused start.
+The comparison was packet by packet, not played in game; `server/tests/at-first-light-{capture,stale-lines,displaced,items}.test.cjs`
+run it with real packets, map and plugins.
+
 ## Capture facts
 
 - **Progress:** varbit 9835 `afl` (varp 4151 bits 0-4) 0 → 12, each set as the line that moves it
@@ -79,8 +94,8 @@ rsprox.net 1695 (revision 226). Ticks below are the capture's. The test is
 - **Journal:** nine views (186, 276, 317, 426, 600, 764, 1004, 1063, 1133), sent as live wrote each
   line (`journalAsSent`). A finished section is struck through in shorter words; at stage 9 the
   Atza section is replaced, not struck. Ours: stage 0, 6, the report/bed states after 10, and 11-12.
-- **Completion:** "Congratulations, you've completed a quest", the quest complete jingle, the scroll
-  with the trimmed fur, 1 quest point, 4,500 Hunter, 800 Construction and 500 Herblore XP (1320).
+- **Completion:** "Congratulations, you've completed a quest", jingle 152, the scroll with the trimmed fur at
+  zoom 400 on 78,128 and its unlock on two lines (08124a72 t1631, 8c29c761 t1691, 2355d097 t2311), 1 quest point, 4,500 Hunter, 800 Construction and 500 Herblore XP (1320).
   The unlock (Master tier rumours, Wolf) is `skills/hunter/Rumours.Hunter.js`.
 - **Hunter Guild stairs** (51641 down at 1556,3048 → 1558,9451; 51642 up at 1557,9448 →
   1558,3047) with their fade: `plugins/world/data/loc-teleports.json`.
@@ -102,6 +117,16 @@ rsprox.net 1695 (revision 226). Ticks below are the capture's. The test is
 - **fixed** Post-quest Apatura played her 50-rumours note branch for everyone.
 - **fixed** ([#8549](https://github.com/RSPSApp/tsps/issues/8549)) Kiko spoke to players without catspeak
   during the quest: his line after the pet message, "A mouse? Fantastic!" and the repair line.
+- **fixed** A talk went on wherever its player had been taken to. Now a teleport, a forced move, a death, another
+  chatbox or a bank opened over it ends the talk: no line, stage or item follows. The pick of a leaf and the pile's first line stop too when
+  the player steps away, leaves or opens something first. Ours, no public recording shows one interrupted.
+- **fixed** An item gone, or a pack filled, since a talk began still moved the quest on. Now the box checks again, and
+  the talk ends there. At the pile, a full pack gets the Wiki's line from Atza's talk after it. Ours, no public recording.
+- **fixed** Fox's sample, the trimmed fur and Fox's report were handed out again to a player who had them in the bank, in a
+  grave, at Death's Office or on the ground. Ours, no public recording.
+- **fixed** The completion scroll drew the fur at zoom 1 with the unlock on one line, and played jingle 238.
+- **open** Between the bed's repair and the end of the quest, Atza may have nothing to say: neither of the Wiki's two
+  conditions holds once the fur is used up.
 - **open** Without catspeak, Kiko's "Do you mind? I'm trying to sleep here." (the bed before the mouse) and
   his unwound-mouse line still play: no recording of either, and the Wiki marks the latter missing.
 - **open** Latest peer review (before this rework) found three interruption/recovery defects

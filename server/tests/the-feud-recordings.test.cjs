@@ -82,6 +82,36 @@ test("the camel idea: \"good will\" after the thug (R1 t30380), \"goodwill\" aft
   }
 });
 
+test("chat heads: the recorded animation of every line, also where another quest's line is the same (R1 t30140-30182, t30223, t30309, t30476-30564)", async (t) => {
+  const read = async (f) => {
+    const heads = {}, lines = [], sender = f.player.getPacketSender(), animate = sender.sendInterfaceAnimation.bind(sender);
+    sender.sendInterfaceAnimation = (uid, animation) => { heads[uid >> 16] = animation; return animate(uid, animation); };
+    return { lines, next: async () => {
+      const line = h.shown(f);
+      if (!line) { h.tick(f); return; }
+      if (line.who !== "StatementDialogue") lines.push([heads[line.who === "PLAYER" ? 217 : 231], line.text]);
+      await h.continueLine(f);
+    } };
+  };
+  const cases = [
+    [{ stage: 1, set: { drink: 2 }, items: [[BEER]] }, DRUNK, [[616, "Well if your lips are dry"], [614, "For the last time, where is"], [600, "Oh, I don't know."],
+      [614, "Seriously?"], [603, "Wait, wait!"], [600, "Anyway, is there any chance"], [13963, "What do you think?"]]],
+    [{ stage: 2 }, BANDIT, [[588, "Hello."], [554, "What do you want?"], [588, "What's it to you?"], [588, "I suppose so."]]],
+    [{ stage: 2 }, THUG, [[588, "Hello."], [554, "What do you want?"], [588, "Well, I suppose so."]]],
+    [{ stage: 4, items: [[RECEIPT, 2]] }, THUG, [[568, "Good news, the bandits have agreed"], [588, "Oh no... why do I bother?"]]],
+    [{ stage: 4, items: [[RECEIPT, 2]] }, BANDIT, [[568, "Good news, the Menaphites have agreed"], [610, "Oh no... why do I bother?"]]],
+  ];
+  for (const [state, npc, wanted] of cases) {
+    const f = actor(t, state), talk = await read(f);
+    if (npc === DRUNK) await useOnNpc(f, BEER, h.spawn(f, DRUNK, [TOWN[0] + 1, TOWN[1], 0]));
+    else await h.talk(f, h.spawn(f, npc, [TOWN[0] + 1, TOWN[1], 0]));
+    for (let i = 0; i < 45; i++) await talk.next();
+    for (const [animation, words] of wanted) {
+      assert.deepEqual(talk.lines.filter(([, text]) => text.startsWith(words)).map(([id]) => id).slice(0, 1), [animation], `${words} ${JSON.stringify(talk.lines)}`);
+    }
+  }
+});
+
 test("headpiece on beard: the disguise in the beard's place, and no words (R1 t29927)", async (t) => {
   for (const [used, on] of [[HEADPIECE, BEARD], [BEARD, HEADPIECE]]) {
     const f = actor(t, { items: [[BEER], [BEARD], [HEADPIECE], [BEER]] });
@@ -329,4 +359,36 @@ test("the end: jingle 152, and the blackjack at 78, 128 on the scroll (R1 t33468
   assert.equal(h.stage(f), 28);
   assert.equal(f.sent.find(({ name }) => name === "sendJingle")?.args[0], 152);
   assert.deepEqual(f.sent.find(({ name, args }) => name === "sendInterfacePosition" && args[0] >> 16 === 153)?.args, [(153 << 16) | 5, 78, 128]);
+});
+
+test("the lines two of them say, a thought, and a line over two boxes have their own heads (R1 t33088, t33362, t33391-33401)", async (t) => {
+  const heads = (f) => {
+    const seen = [], sender = f.player.getPacketSender(), animate = sender.sendInterfaceAnimation.bind(sender);
+    sender.sendInterfaceAnimation = (uid, animation) => { if ([217, 231].includes(uid >> 16)) seen.push(animation); return animate(uid, animation); };
+    return seen;
+  };
+  const end = actor(t, { stage: 27, items: [[COINS, 100]] }), ending = heads(end);
+  await h.talk(end, h.spawn(end, MORRISANE, [TOWN[0] + 1, TOWN[1], 0]));
+  await reach(end, "..but take the reward anyway.");
+  assert.equal(ending.at(-1), -1);
+  await reach(end, "No, now hang on");
+  assert.equal(ending.at(-1), 591);
+  await h.continueLine(end);
+  assert.equal(ending.at(-1), 588, "its second box");
+
+  const boss = actor(t, { stage: 26 }), sending = heads(boss);
+  await h.talk(boss, h.spawn(boss, BOSS, [TOWN[0] + 1, TOWN[1], 0]));
+  await reach(boss, "I'll go talk to a villager now, just to prove you wrong. Now get out of here before I really get angry with you!");
+  assert.equal(sending.at(-1), 616);
+});
+
+test("every recorded head is one the chatbox takes, -1 for a thought", () => {
+  const heads = require("../plugins/quests/data/the-feud-chatheads.json");
+  const valid = (id) => Number.isInteger(id) && id >= -1;
+  let count = 0;
+  for (const [who, lines] of Object.entries(heads)) if (typeof lines === "object") for (const [text, animation] of Object.entries(lines)) {
+    count++;
+    assert.ok(valid(animation), `${who}: ${text}`);
+  }
+  assert.ok(count >= 335, String(count));
 });

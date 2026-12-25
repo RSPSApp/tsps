@@ -8,6 +8,8 @@
  * - PATCHES holds the lines recording 243/930113 words differently from the Wiki.
  */
 const { loadTranscripts } = require("../QuestRuntime");
+/** Apart from chathead-animations.json: its "player" lines are every quest's, and a few of these common ones differ here. */
+const CHATHEADS = require("../data/the-feud-chatheads.json");
 
 const PAGE = "The Feud";
 const RUN_ID = "the-feud:run";
@@ -168,7 +170,14 @@ module.exports = function createScript(api, stay) {
   }
 
   function handleLine(request) {
-    if (Number.isInteger(request.step?.head)) request.speakerId = request.step.head;
+    const { step, playing } = request;
+    if (Number.isInteger(step?.head)) request.speakerId = step.head;
+    if (playing?.page !== PAGE) return;
+    const text = textOf(step).replace(/\s+/g, " ").trim();
+    const animation = typeof step.player === "string"
+      ? CHATHEADS[`player to ${request.definition?.getName?.()}`]?.[text] ?? CHATHEADS.player[text]
+      : CHATHEADS[step.speaker]?.[text];
+    if (animation !== undefined) request.expression = animation;
   }
 
   return { variant, branches, play, asWritten, alone, handleAction, handleLine };

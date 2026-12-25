@@ -156,6 +156,8 @@ const ASIDE = {
     f.player.setRegistered(false);
   },
 };
+let CHATHEADS = {}; // without the quest's data only the test of the heads fails
+try { CHATHEADS = require("../plugins/quests/data/the-feud-chatheads.json"); } catch (error) { if (error.code !== "MODULE_NOT_FOUND") throw error; }
 const OTHER = "An unrelated line.";
 const BOXES = {
   "a statement": (f) => f.player.getDialogueManager().startDialogues(new h.core.DialogueChainBuilder().add(new h.core.StatementDialogue(0, OTHER))),
@@ -234,16 +236,31 @@ async function replay(t, talk, path) {
   return f;
 }
 
+/** Each line's recorded head beside the one sent for it (the-feud-chatheads.json): lines checked, over all the talks. */
+const checkedHeads = new Set();
+function watchHeads(f) {
+  const heads = {}, sender = f.player.getPacketSender(), animate = sender.sendInterfaceAnimation.bind(sender);
+  sender.sendInterfaceAnimation = (uid, animation) => { heads[uid >> 16] = animation; return animate(uid, animation); };
+  return (line) => {
+    const player = line.who === "PLAYER", names = Object.keys(CHATHEADS).filter((name) => (player ? /^player( to |$)/.test(name) : name === line.who));
+    const known = names.map((name) => CHATHEADS[name][line.text]).filter((head) => head !== undefined);
+    if (!known.length) return;
+    assert.ok(known.includes(heads[player ? 217 : 231]), `${line.who}: ${line.text}: ${heads[player ? 217 : 231]}, recorded ${known}`);
+    checkedHeads.add(`${line.who}: ${line.text}`);
+  };
+}
+
 /** Every line and option of a talk once, by its words: the paths to them. */
 async function paths(talk) {
   const seen = new Set(), found = [], open = [[]];
   while (open.length) {
     const path = open.pop();
     await each(async (t) => {
-      const f = await replay(t, talk, path);
+      const f = await replay(t, talk, path), check = watchHeads(f);
       for (let at = [...path]; at.length < 90;) {
         const line = h.shown(f);
         if (!line) return;
+        if (at.length > path.length && line.who !== "menu") check(line);
         if (line.who === "menu") {
           for (const option of line.text.split("|")) {
             const key = `${line.text}>${option}`;
@@ -328,6 +345,31 @@ for (const [name, talk] of Object.entries(TALKS)) {
     }
   });
 }
+
+test("a window over the urchin's pause: he says no more, and it stays", async () => {
+  const talk = TALKS["the urchin once more"];
+  for (const how of Object.keys(WINDOWS)) for (const on of [0, 1]) await each(async (t) => {
+    const f = await begin(t, talk);
+    for (let i = 0; i < 20 && h.shown(f); i++) await answer(f, h.shown(f).who === "menu" ? h.shown(f).text.split("|")[0] : undefined);
+    assert.equal(f.said.at(-1).text, "Okay, let's do it again.");
+    h.ticks(f, on);
+    assert.equal(h.shown(f), null, "in the pause");
+    const said = f.said.length, stays = openWindow(f, how);
+    h.ticks(f, 8);
+    stays(`${how} on tick ${on}`);
+    assert.equal(f.said.length, said, how);
+  });
+  await each(async (t) => { // and without one he goes on
+    const f = await begin(t, talk);
+    for (let i = 0; i < 20 && h.shown(f); i++) await answer(f);
+    for (let i = 0; i < 6 && !h.shown(f); i++) h.tick(f);
+    assert.ok(h.shown(f), "goes on");
+  });
+});
+
+test("the recorded chat heads went out with the talks above", () => {
+  assert.ok(checkedHeads.size >= 200, String(checkedHeads.size));
+});
 
 /**
  * The acts of some ticks: how each starts, how long until it is over, and what the control run changes. `ends`: the ways aside

@@ -1,6 +1,6 @@
 {
   "item": "Quests/The Heart of Darkness",
-  "note": "2026-12-25, The Tower of Ascension's second trial follows RSProx 1140 (ticks 6431 to 6664): all sixteen brawlers stand at their posts without options before it begins, step out in the recorded order, walk back beaten and kneel until it is over, and the prince offers Talk-to before and Heal during the fight. Task statuses unchanged. Task statuses unchanged.",
+  "note": "2026-12-25, The Tower of Ascension's second trial follows RSProx 1140 (ticks 6431 to 6664): all sixteen brawlers stand at their posts without options before it begins, step out in the recorded order, walk back beaten and kneel until it is over, and the prince offers Talk-to before and Heal during the fight. Task statuses unchanged.",
   "implementedIn": [
     "server/plugins/quests/hod/Tower.TheHeartOfDarkness.js",
     "server/tests/heart-of-darkness-second-trial.test.cjs"

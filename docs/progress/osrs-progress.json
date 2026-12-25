@@ -18356,59 +18356,304 @@
             "searchHints": [
               "text:Recruitment Drive"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "2301782e54816996f9f57deb97f3e70d55710cee",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Recruitment Drive core flows, refusal/failure states, and logout/recovery edge cases."
+                "Solve Sir Ren Itchood's room, and enter one wrong word first.",
+                "Leave a room by its entrance portal.",
+                "Defeat Sir Leye with a bladed last hit, and die to him on another try.",
+                "Log out in a room and log in again.",
+                "Fill the pack in Miss Cheevers' room and search a shelf that still holds something.",
+                "Press Escape, open another box and click elsewhere while Sir Tiffy's trip and Lady Table's show run."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:6b87f4f9a07440109b34a2a519bc0eb6",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 661",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The start and its message as Sir Amik's last line is continued (t1158-t1162), and completion (t1843)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/6b87f4f9a07440109b34a2a519bc0eb6/?from=1162&to=1843"
+                  },
+                  {
+                    "id": "rsprox.com:e20a6aa58be74c75b22794ea12089252",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 501",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same start (t4444) and completion (t5092)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e20a6aa58be74c75b22794ea12089252/?from=4444&to=5092"
+                  },
+                  {
+                    "id": "rsprox.com:d61678ec178543938e7709e258ebda14",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-25",
+                    "worldActivity": "normal world 422",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The start (t11556), and Sir Tiffy's refusal of a player with items (t11663-t11676)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/d61678ec178543938e7709e258ebda14/?from=11556&to=11676"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                  "The refusal before Black Knights' Fortress or Druidic Ritual has no public recording.",
+                  "Live sends busy (varbit 12393) around held parts; ours does not send it.",
+                  "A logout on the grounds has no public recording; ours puts the player by Sir Tiffy at the next login and the run is over."
                 ]
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:6b87f4f9a07440109b34a2a519bc0eb6",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 661",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Head and line breaks of the start, the trip and the talks of Ms. Hynn, Miss Cheevers, Lady Table, Sir Kuam and Sir Spishyus."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/6b87f4f9a07440109b34a2a519bc0eb6/?from=1162&to=1843"
+                  },
+                  {
+                    "id": "rsprox.com:e20a6aa58be74c75b22794ea12089252",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 501",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same with Sir Tinley's room and the finish."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e20a6aa58be74c75b22794ea12089252/?from=4444&to=5092"
+                  },
+                  {
+                    "id": "rsprox.com:832af650e6ca474db5aba69fa37c5778",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-29",
+                    "worldActivity": "normal world 341",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Sir Tiffy's greeting for a second try (t4967) and his words after a lost test (t5698-t5744)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/832af650e6ca474db5aba69fa37c5778/?from=4967&to=5744"
+                  },
+                  {
+                    "id": "rsprox.com:cd5654f32362481cac615a4c7fd8620f",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-03",
+                    "worldActivity": "normal world 357",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Ms. Hynn's riddle of the buckets, varbit 667 as 4 (t11853), and a lost test."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/cd5654f32362481cac615a4c7fd8620f/?from=11842&to=12004"
+                  },
+                  {
+                    "id": "rsprox.com:ad0018857ebc4cc8ad7bc0c3120f697b",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-05",
+                    "worldActivity": "normal world 310",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Ms. Hynn's riddle of the captive and its wrong answer (t1441-t1458)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/ad0018857ebc4cc8ad7bc0c3120f697b/?from=1400&to=1458"
+                  },
+                  {
+                    "id": "rsprox.com:d61678ec178543938e7709e258ebda14",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-25",
+                    "worldActivity": "normal world 422",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The refusal's words and head."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/d61678ec178543938e7709e258ebda14/?from=11556&to=11676"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                  "69 of the transcript's 176 lines have their recorded head and breaks. The other 107 are in no public recording and keep the default head: 49 of Sir Tiffy's first talk (mostly under \"Testing...?\" and \"Organisation...?\"), 24 of Sir Ren's, 13 of Miss Cheevers' hints, 6 of Sir Spishyus' later talks and 1 on his bridge, 5 of Ms. Hynn's fingers and husband riddles, 4 of Sir Amik's, 3 of Lady Table's and 2 of Sir Leye's.",
+                  "A talk broken off by a death, a teleport or a move has no public recording; ours ends there."
                 ]
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:6b87f4f9a07440109b34a2a519bc0eb6",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 661",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Five rooms in a row; the last door's fade 2 ticks after the doorway and Falador 3 later, varbits kept until Sir Tiffy speaks (t1822-t1831)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/6b87f4f9a07440109b34a2a519bc0eb6/?from=1200&to=1831"
+                  },
+                  {
+                    "id": "rsprox.com:7e4359b12abe4d389fde4551c579c757",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-19",
+                    "worldActivity": "normal world 343",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Busy (12393) through the trip (t9235-t9249) and Lady Table's held lines (t9498-t9516, t9536); the same end at Sir Spishyus' door (t9913-t9918)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/7e4359b12abe4d389fde4551c579c757/?from=9235&to=9918"
+                  },
+                  {
+                    "id": "rsprox.com:e20a6aa58be74c75b22794ea12089252",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 501",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Clicks under Lady Table's held line do nothing up to and on the tick of the fade in (t4640-t4642), and the next one closes it (t4643); the step into each room with its observer's line; animation 2259 as each vial is poured on the spade (t4724, t4742)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e20a6aa58be74c75b22794ea12089252/?from=4470&to=5080"
+                  },
+                  {
+                    "id": "rsprox.com:832af650e6ca474db5aba69fa37c5778",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-29",
+                    "worldActivity": "normal world 341",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The steps in; a cargo's sound and varbit 670 a tick before its own varbit and the worn item (t5420-t5421); clicks on the bridge doing nothing to the tenth tick (t5550-t5569); a lost memory test (t5698-t5744)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/832af650e6ca474db5aba69fa37c5778/?from=4996&to=5744"
+                  },
+                  {
+                    "id": "rsprox.com:413f63545a9a43f68cd884ee46c17681",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-26",
+                    "worldActivity": "normal world 371",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Bridge crossings, eight tiles from the message's tick (t779, t984-t1017), and a lost memory test (t1160-t1197)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/413f63545a9a43f68cd884ee46c17681/?from=779&to=1197"
+                  },
+                  {
+                    "id": "rsprox.com:cd5654f32362481cac615a4c7fd8620f",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-03",
+                    "worldActivity": "normal world 357",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Ms. Hynn's and Lady Table's rooms, the second lost."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/cd5654f32362481cac615a4c7fd8620f/?from=11853&to=12004"
+                  },
+                  {
+                    "id": "rsprox.com:ad0018857ebc4cc8ad7bc0c3120f697b",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-05",
+                    "worldActivity": "normal world 310",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Ms. Hynn's room, lost."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/ad0018857ebc4cc8ad7bc0c3120f697b/?from=1400&to=1458"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                  "Sir Ren's room, quitting by the entrance portal and a bladed last hit on Sir Leye have no public recording; they follow an older whole-quest capture (revision 242.1, docs/quests/recruitment-drive/README.md).",
+                  "After a lost test live has Sir Tiffy speak 1 to 3 ticks after the landing, as the client's map has loaded; ours is always 2.",
+                  "Live's weapons in Sir Leye's room are public spawns; ours belong to the player.",
+                  "A full pack in Miss Cheevers' room, a death in any room and any interrupted timed scene have no public recording.",
+                  "On live, clicking a passed door again just after stepping through walks back and plays it again; ours ignores the click."
                 ]
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:6b87f4f9a07440109b34a2a519bc0eb6",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 661",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The finish: the talk by Sir Tiffy, the scroll with the sallet at zoom 400 and 78,128, jingle 154 (t1843)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/6b87f4f9a07440109b34a2a519bc0eb6/?from=1822&to=1843"
+                  },
+                  {
+                    "id": "rsprox.com:e20a6aa58be74c75b22794ea12089252",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 501",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same (t5092)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e20a6aa58be74c75b22794ea12089252/?from=5075&to=5092"
+                  },
+                  {
+                    "id": "rsprox.com:7e4359b12abe4d389fde4551c579c757",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-19",
+                    "worldActivity": "normal world 343",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same (t9965)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/7e4359b12abe4d389fde4551c579c757/?from=9913&to=9965"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                  "The journal's pages were not compared.",
+                  "A completion with no room for the rewards has no public recording."
                 ]
               }
             ]

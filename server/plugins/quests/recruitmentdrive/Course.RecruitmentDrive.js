@@ -34,6 +34,7 @@ const ROOMS_PER_RUN = 5;
 const KUAM_ROOM = 3;
 const FALADOR_RETURN = { x: 2996, y: 3375, z: 0 };
 const TIFFY_TILE = [2997, 3373];
+const BESIDE_TIFFY = [2997, 3374];
 const GROUNDS = { minX: 2430, maxX: 2500, minY: 4925, maxY: 4990 };
 
 const FADE_UID = (161 << 16) | 1;
@@ -56,18 +57,19 @@ const SIDE_VARBITS = [658, 659, 660, 661, 662, 663, 664, 665, 666, 667, 670, 671
   676, 677, 678, 679, 680, 681, 682, 683, 684, 685, 686, 687, 688, 689, 690, 691];
 
 /**
- * The seven rooms, by the cache's room numbers (rd_roomN_complete 659-665): landing tile, the exit
+ * The seven rooms, by the cache's room numbers (rd_roomN_complete 659-665): landing tile, the tile the player steps in to as the
+ * observer speaks and the observer they turn to (Lady Table's: neither recorded turning; ours: Sir Ren's step), the exit
  * door and its open state (loc_add_change in the capture), the entrance portal and the jingle the
  * door plays.
  */
 const ROOMS = [
-  { number: 1, key: "spishyus", npc: 4679, landing: [2490, 4972], door: { id: 7274, x: 2472, y: 4972, face: 0, open: [2471, 4972, 1] }, portal: 7272, jingle: 160 },
-  { number: 2, key: "table", npc: 4680, landing: [2460, 4979], door: { id: 7302, x: 2447, y: 4979, face: 0, open: [2446, 4979, 1] }, portal: 7288, jingle: 155 },
-  { number: 3, key: "kuam", npc: 4681, landing: [2455, 4964], door: { id: 7317, x: 2463, y: 4963, face: 2, open: [2464, 4963, 3] }, portal: 7315, jingle: 162 },
-  { number: 4, key: "tinley", npc: 4683, landing: [2471, 4956], door: { id: 7320, x: 2480, y: 4956, face: 2, open: [2481, 4956, 3] }, portal: 7318, jingle: 161 },
-  { number: 5, key: "ren", npc: 4684, landing: [2439, 4956], door: { id: 7323, x: 2446, y: 4956, face: 2, open: [2447, 4956, 3] }, portal: 7321, jingle: 159 },
-  { number: 6, key: "cheevers", npc: 4685, landing: [2467, 4940], door: { id: 7326, x: 2478, y: 4940, face: 2, open: [2479, 4940, 3] }, portal: 7324, jingle: 131 },
-  { number: 7, key: "hynn", npc: 4686, landing: [2451, 4935], door: { id: 7354, x: 2452, y: 4943, face: 1, open: [2452, 4944, 2] }, portal: 7352, jingle: 156 },
+  { number: 1, key: "spishyus", npc: 4679, landing: [2490, 4972], stepIn: [2489, 4972], observer: [2488, 4973], door: { id: 7274, x: 2472, y: 4972, face: 0, open: [2471, 4972, 1] }, portal: 7272, jingle: 160 },
+  { number: 2, key: "table", npc: 4680, landing: [2460, 4979], stepIn: [2459, 4979], door: { id: 7302, x: 2447, y: 4979, face: 0, open: [2446, 4979, 1] }, portal: 7288, jingle: 155 },
+  { number: 3, key: "kuam", npc: 4681, landing: [2455, 4964], stepIn: [2456, 4964], observer: [2457, 4966], door: { id: 7317, x: 2463, y: 4963, face: 2, open: [2464, 4963, 3] }, portal: 7315, jingle: 162 },
+  { number: 4, key: "tinley", npc: 4683, landing: [2471, 4956], stepIn: [2472, 4956], observer: [2476, 4958], door: { id: 7320, x: 2480, y: 4956, face: 2, open: [2481, 4956, 3] }, portal: 7318, jingle: 161 },
+  { number: 5, key: "ren", npc: 4684, landing: [2439, 4956], stepIn: [2440, 4956], door: { id: 7323, x: 2446, y: 4956, face: 2, open: [2447, 4956, 3] }, portal: 7321, jingle: 159 },
+  { number: 6, key: "cheevers", npc: 4685, landing: [2467, 4940], stepIn: [2468, 4940], observer: [2469, 4941], door: { id: 7326, x: 2478, y: 4940, face: 2, open: [2479, 4940, 3] }, portal: 7324, jingle: 131 },
+  { number: 7, key: "hynn", npc: 4686, landing: [2451, 4935], stepIn: [2451, 4936], observer: [2451, 4939], door: { id: 7354, x: 2452, y: 4943, face: 1, open: [2452, 4944, 2] }, portal: 7352, jingle: 156 },
 ].map((room) => ({ ...room, completeVarbit: 658 + room.number }));
 
 /** Five rooms in a random order, Sir Kuam's among them. `random` returns [0, 1). */
@@ -271,7 +273,15 @@ module.exports = function createCourse(api, hooks) {
     if (!room || !state) return;
     state.phase = "room";
     hold(player, false);
+    stepTo(player, room.landing, room.stepIn, room.observer);
     units.get(room.number)?.enter(player, room);
+  }
+
+  /** The step live has the player take as a line comes by itself, turning to its speaker a tick later. */
+  function stepTo(player, from, to, speaker) {
+    const at = player.getLocation();
+    if (at.getX() !== from[0] || at.getY() !== from[1]) return;
+    hooks.ObstacleRunner.run({ player }, [{ walk: [to] }, ...(speaker ? [{ face: speaker }] : [])]);
   }
 
   /**
@@ -492,6 +502,7 @@ module.exports = function createCourse(api, hooks) {
         clearVarbits(player, SIDE_VARBITS.filter((id) => !PASSED_VARBITS.includes(id)));
         player.getPacketSender().sendVarbit(MINIMAP_STATE_VARBIT, 0);
         fade(player, false);
+        stepTo(player, [FALADOR_RETURN.x, FALADOR_RETURN.y], BESIDE_TIFFY, TIFFY_TILE);
         settleAfter(player, () => hooks.onFinish(player));
       });
     });

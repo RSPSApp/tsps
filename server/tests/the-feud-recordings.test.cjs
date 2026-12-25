@@ -373,6 +373,20 @@ test("the fighters come up a tile or two from the player (R1 t32757, t33022; R2 
   }
 });
 
+test("the fighters' swings are heard: 2498 for the Tough Guy, 2500 for the champion", (t) => {
+  for (const [id, swing] of [[TOUGH_GUY, 2498], [CHAMPION, 2500]]) {
+    const f = actor(t, { stage: 24, at: FIELD }), sender = f.player.getPacketSender(), heard = [];
+    const send = sender.sendSoundEffect.bind(sender);
+    sender.sendSoundEffect = (sound, ...rest) => { heard.push(sound); return send(sound, ...rest); };
+    f.player.getSkillManager().setMaxLevels(h.core.Skill.HITPOINTS, 99, false).setCurrentLevel(h.core.Skill.HITPOINTS, 99, false);
+    const fighter = h.spawn(f, id, [FIELD[0] + 1, FIELD[1], 0]);
+    fighter.getCombat().attack(f.player);
+    for (let i = 0; i < 12 && !heard.includes(swing); i++) { fighter.process(); h.tick(f); }
+    assert.ok(heard.includes(swing), `${id}: heard ${heard}`);
+    h.core.World.getNpcs().remove(fighter);
+  }
+});
+
 test("the end: jingle 152, and the blackjack at 78, 128 on the scroll (R1 t33468; R2 t1752; R3 t3756)", async (t) => {
   const f = actor(t, { stage: 27, items: [[COINS, 100]] });
   await h.talk(f, h.spawn(f, MORRISANE, [TOWN[0] + 1, TOWN[1], 0]));

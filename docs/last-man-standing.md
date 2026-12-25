@@ -46,6 +46,7 @@ in `server/plugins/minigames/lms/`, and its data in
 - Wiki entry rules for Competitive and High Stakes: a total level of 750 and 30 quest points, or
   1,500; Competitive only on members' worlds; no High Stakes for Ironmen; three forfeits in a day
   (logging out or a Desert Island rowboat, `br_boat_forfeit`) bar both for the rest of the day.
+  Ours: a forfeit counts for the day it is made on, and the day ends at 00:00 UTC.
 - High Stakes costs 500,000 from the coffer, taken as the game starts (a free entry first). It
   runs only with world config `LastManStanding:highStakes` (the captured world showed it struck
   through in Lisa's menu, as it is with the config off).

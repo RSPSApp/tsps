@@ -33,7 +33,7 @@ the other `elemental_quest_2_*` varbits on varps 896/897, saved as they are. Sav
 | Step | Live (ticks) |
 | --- | --- |
 | Bookcase (17382) Search | chatmenu "Start the Elemental Workshop II quest?" Yes./No.; Yes: stage 1, the start message, objectbox beaten book "You find an old-looking book." (64-67). The note is not on the shelf |
-| Beaten book Read, first | "The book has two parts; an introduction and an instruction section." (the Wiki has a colon, which the plugin uses), stage 2, objectbox note "You find a slip of paper that has been used for a bookmark. ...", then "You flip the book open..." and book 392 "Book of the Elemental Helm", four spreads (71-80) |
+| Beaten book Read, first | "The book has two parts; an introduction and an instruction section.", stage 2, objectbox note "You find a slip of paper that has been used for a bookmark. ...", then "You flip the book open..." and book 392 "Book of the Elemental Helm", four spreads (71-80) |
 | Note (9721) Read | messagescroll_handwriting 222 lines "", Down, 2 N, 2 E, 2 N, 2 E, 10 N, 4 W, Pipe 3.; hide_key 1, stage 3 (85) |
 | Boiler (18593) Search | stage 4, objectbox key "You find a key hidden in the third pipe." (194); again "You find nothing." (198) |
 | Hatch (3413) Open, no key | messagebox "You're unable to open the locked hatch." (183) |
@@ -91,7 +91,7 @@ rest doesn't happen, and the player is free.
 
 ## Recorded differences (the Wiki is followed unless noted)
 
-- The book's first line has a semicolon in the recording (tick 71).
+- The book's first line has a semicolon in the recordings (71; rsprox.com a1475de8 t272, f0b763e5 t444); the Wiki has a colon. The plugin has the recorded line.
 - The claw line: the recording has "...from the schematic, you make an elemental claw." (473; rsprox.com a1475de8 t727, f0b763e5 t908); the Wiki has no comma. The plugin has the recorded line.
 - The helmet line: the recording has "...you make a mind helmet." (1454; rsprox.com a1475de8 t1401, f0b763e5 t1672); the Wiki has "...an elemental mind helm.". The plugin has the recorded line.
 - The claw and the mind shield came three ticks after the choice (470-473, 1468-1471); the Wiki gives 4 ticks for the crane claw, the mind shield and the mind helmet. Here the plugin follows the recordings, with two public normal-world ones from rsprox.com (revision 243), `a1475de85bcb4b23befb314fd5aed33f` and `f0b763e5aca74c989d1341cc686670be`:

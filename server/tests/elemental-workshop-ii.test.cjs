@@ -156,7 +156,7 @@ test('the bookcase starts it with the beaten book; reading gives the note, then 
 
   read(q, I.BEATEN_BOOK);
   assert.equal(stage(q), 2);
-  assert.ok(q.messages.includes('The book has two parts: an introduction and an instruction section.'));
+  assert.ok(q.messages.includes('The book has two parts; an introduction and an instruction section.'));
   assert.equal(amount(q, I.SCROLL_3), 1);
   assert.match(text(q), /^You find a slip of paper/);
   q.getDialogueManager().advance();

@@ -212,7 +212,8 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
   const MAGIC_DRAIN = 20; // Wiki: each bar lowers Magic by 20
 
   const MESSAGE = {
-    bookParts: "The book has two parts: an introduction and an instruction section.", // Wiki; the capture has a semicolon
+    // rsprox.com a1475de8 t272 and f0b763e5 t444, capture tick 71; the Wiki has a colon.
+    bookParts: "The book has two parts; an introduction and an instruction section.",
     bookIntro: "You flip the book open to the introduction and start reading.",
     oldBook: "You find an old-looking book.",
     bookmark: "You find a slip of paper that has been used for a bookmark. You put it in your pack to study later.",

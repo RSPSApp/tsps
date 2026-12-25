@@ -25214,60 +25214,205 @@
             "searchHints": [
               "text:The Depths of Despair"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "65d56bf39f50f3452fd73169ad6f8f2fa7235ee3",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
-            "wikiConflicts": [],
+            "docs": [
+              "docs/quests/the-depths-of-despair/README.md"
+            ],
+            "wikiConflicts": [
+              "OSRS Wiki Transcript:The Depths of Despair gives a slip on the rocks as \"Ouch!\" alone; both runs also say \"You slip and hurt yourself.\" (rsprox.com d1745173 t2231, 8d601940 t1042).",
+              "OSRS Wiki Transcript:The Depths of Despair has Galana name a bay on every floor; she also says \"central area\" (rsprox.com d1745173 t1831)."
+            ],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising The Depths of Despair core flows, refusal/failure states, and logout/recovery edge cases."
+                "Ask Lord Hosidius \"Who are you?\", answer \"No.\", and talk to him without Client of Kourend or 18 Agility, and again after each step.",
+                "Talk to Butler Jarvis and Elena before, during and after the quest, and to everyone again once Artur is home and after the quest; lose the memoir page and ask for it again.",
+                "Click the Crabclaw Caves before reading the Envoy, search its shelf with it held and with a full pack, and turn every page of the book.",
+                "Cross the stepping stones and rocks many times at a low and a high Agility level, in both directions, and the rocks in the Sand Snake's chamber.",
+                "Go down to the chamber and climb the rocks and kill the snake without a word to Artur; then talk to him and search the chest.",
+                "Climb back up the rope and the sand pile; log out, die and teleport in the chamber with the snake alive, and go back down.",
+                "Search the chest with a full pack and with the Accord held; talk to Artur after the snake and after the chest; go back for a lost Accord.",
+                "Open the quest journal at every stage and after completion."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "docs/quests/the-depths-of-despair/README.md",
+                  "date": "2026-12-25"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:d174517363d44f45a4cc72e23763a6b9",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-15",
+                    "worldActivity": "normal world 309",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varbit 6027: 1 with the Lord's thanks and the start message (t1592), 2 (t1649), 3 (t1819), 4 as the Envoy is read (t1998), 6 as the climb into the caves begins (t2107), 7 in the chamber (t2267), 8 (t2318), 9 as the snake goes (t2379), 10 with the Accord, and varbit 12153 to 1 (t2391), 11 and then varbit 6028 to 1 (t2544)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/d174517363d44f45a4cc72e23763a6b9/?from=1590&to=2546"
+                  },
+                  {
+                    "id": "rsprox.com:8d60194028b5415c94bb8c95f77d07ad",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 566",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same values with the same events: t302, t366, t512, t892, t950, t1067, t1124, t1175, t1185 and t1274."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/8d60194028b5415c94bb8c95f77d07ad/?from=300&to=1276"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "No public recording has a player without Client of Kourend or 18 Agility; the refusal is the Wiki's.",
+                  "No public recording leaves the caves before Artur is met: that 6 and 7 do not step back is ours.",
+                  "Busy (varbit 12393) with each talk and the chest's box, and client script 4871 with the start and the reward, are shared by all quests and not sent."
+                ],
+                "notes": "The varbit's values, their order and their ticks are as recorded. 6 and 7 are kept on the player beside the saved stage. 18 Agility is asked unboosted (Wiki). An old save at stage 8 goes on as one at 7."
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "docs/quests/the-depths-of-despair/README.md",
+                  "date": "2026-12-25"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:d174517363d44f45a4cc72e23763a6b9",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-15",
+                    "worldActivity": "normal world 309",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The start (t1568-1596), Olivia (t1608-1658), Galana (t1790-1837), Artur in the chamber (t2276-2322), the hand-in (t2526-2544) and \"Is there anything else I can do for you?\" with its menu as the scroll is closed (t2547-2549): every line, menu, head and row break."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/d174517363d44f45a4cc72e23763a6b9/?from=1568&to=2552"
+                  },
+                  {
+                    "id": "rsprox.com:8d60194028b5415c94bb8c95f77d07ad",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 566",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same talks, lines and heads (t273-306, t321-378, t485-531, t1078-1128, t1253-1276); Galana names the \"bottom floor, south western bay\" (t524)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/8d60194028b5415c94bb8c95f77d07ad/?from=273&to=1278"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "No public recording: \"Who are you?\", \"No.\", the refused start, every talk repeated or after the quest, Jarvis and Elena, Artur after the snake and after the chest, a hand-in without the Accord and the lost memoir page. Their words are the Wiki's and their heads the default.",
+                  "Ours: a line or option continued after the player was moved, teleports, dies or leaves ends the talk, and so does a window, creation menu, prompt (answered at once or not) or other chatbox opened over it, which stays open. The Lord's last question does not come over what was opened over the reward scroll, nor to a player a forced move has had meanwhile."
+                ],
+                "notes": "The five recorded talks match line for line, with 54 heads. Each step of the quest comes with its recorded line."
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "docs/quests/the-depths-of-despair/README.md",
+                  "date": "2026-12-25"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:d174517363d44f45a4cc72e23763a6b9",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-15",
+                    "worldActivity": "normal world 309",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The library: 15 empty shelves, each answered a tick after the animation, then the Envoy on 1632,3800,2 (t1875-1987). The book's first two pages (t1998) and its drop (t2002). The caves: in (t2107-2108), the crevice (t2158-2159), three slips and a crossing of the stones (t2179-2218), three slips and three climbs of the rocks (t2230-2251), down the rope into a copy of the map (t2266-2267). The Sand Snake: it wanders while Artur talks, comes from nine tiles once the player is over the rocks (t2329-2337), attacks every 4 ticks (t2339-2375), sounds 793, 791 and 792, and is gone two ticks after its death animation (t2377-2379). The chest (t2390-2391) and a teleport out (t2400-2403)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/d174517363d44f45a4cc72e23763a6b9/?from=1870&to=2400"
+                  },
+                  {
+                    "id": "rsprox.com:8d60194028b5415c94bb8c95f77d07ad",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 566",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The library: 38 empty shelves, Ricktor's Diary 7 (t587) and the Envoy on 1624,3792,0 (t884); all fit one layout of RuneLite's library data and no other. Dropped books gone (t896, t899). The caves (t950-951, t1001-1003), the stones (t1024-1030), two slips and a climb of the rocks (t1041-1050), the chamber (t1066-1067), the rocks there (t1135-1137), the snake (t1136-1175), the chest (t1184-1185) and a teleport out (t1195-1198)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/8d60194028b5415c94bb8c95f77d07ad/?from=568&to=1198"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "Ours: the chance of a slip, set from 14 recorded tries (8 slips, by players of Agility 57 and 68 at the reward), and the 5% plus 2 a slip off the stones costs (5 of 74, 69 and 65 Hitpoints).",
+                  "No public recording: a slip on the stones going east or on the rocks in the chamber, neither of which can happen here; the ways back through the crevice, up the rope and up the sand pile, which mirror the ways in.",
+                  "No public recording logs out or dies in the chamber: ours puts the player, or their grave, by the tunnel entrance above, and leaves a living snake whole for the next visit.",
+                  "No public recording climbs the rocks or kills the snake before talking to Artur (d1745173 t2276-2329, 8d601940 t1078-1135 speak to him first), nor does the Wiki say what happens: ours lets the player go, counts no kill he has not asked for, and has a snake there again once he has.",
+                  "Ours, no public recording: a boost to 18 Agility that runs out in the wait before the crevice, stones or rocks are crossed stops the player there, but a logout in the one tick between the boost's end and the check lands them across, as the shared Agility runner lands every crossing at a logout; a forced move by something else in that wait ends the crossing, and a forced move, a teleport or a move onto the same tile ends a climb or the chest's search in the tick it waits; and a second click on a bookshelf in one tick is no second search.",
+                  "The message of the crevice comes a tick before the crawl in 8d601940 (t1001-1002) and with it in d1745173 (t2158); it comes a tick before here.",
+                  "Client script 7191 with the snake's death is not sent.",
+                  "The Envoy's pages 3 to 10 are the Wiki's pictures of the book; the caves' and the chest's refusals and the Envoy's two are its transcript's."
+                ],
+                "notes": "The crevice, stones and rocks are Agility shortcuts (docs/agility-shortcuts.md). The chamber is the player's own copy of the map. The snake's death counts whatever killed it (Wiki, 16 November 2017), and no cannon hits it (Wiki)."
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "docs/quests/the-depths-of-despair/README.md",
+                  "date": "2026-12-25"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:d174517363d44f45a4cc72e23763a6b9",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-15",
+                    "worldActivity": "normal world 309",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "1,500 Agility XP, 4,000 coins and the memoir page in the Accord's slot; jingle 152; the scroll with the Accord at zoom 400 on 78,128 and \"1 Quest Point\", \"4,000 Coins\", \"1,500 Agility XP\", \"A Memoir Page\" (t2544); closed at t2547."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/d174517363d44f45a4cc72e23763a6b9/?from=2544&to=2549"
+                  },
+                  {
+                    "id": "rsprox.com:8d60194028b5415c94bb8c95f77d07ad",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 566",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same reward, jingle and scroll (t1274), closed at t1276."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/8d60194028b5415c94bb8c95f77d07ad/?from=1274&to=1276"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "No public recording opens the quest journal: its lines are ours.",
+                  "No public recording completes the quest with a full pack or without coins; what does not fit lands under the player.",
+                  "Varp 456 to -50 and back on the reward's tick is not sent."
+                ],
+                "notes": "The reward and its scroll are as recorded. The graceful recolour and the Nightmare Zone's Sand Snake are the Wiki's and work through their own plugins."
               }
             ]
           }

@@ -43,16 +43,6 @@
    1
   ]
  ],
- "varps": [
-  [
-   "option_areasounds_override",
-   56
-  ],
-  [
-   "areasounds_override",
-   1
-  ]
- ],
  "npcs": {
   "bea": 3221,
   "wasp": 3222,

@@ -271,7 +271,7 @@ test("Here are your bees!: the box is handed over (baw 20), and I'd be delighted
     const values = sent("sendVarbit").filter(([varbit]) => varbit === id).map(([, value]) => value);
     assert.deepEqual([values.includes(on), values.at(-1)], [true, 0], `varbit ${id}: ${JSON.stringify(values)}`);
   }
-  for (const [id, on] of [[5589, 56], [5588, 1]]) {
+  for (const [id, on] of [[5588, 1]]) {
     const values = sent("sendConfig").filter(([varp]) => varp === id).map(([, value]) => value);
     assert.deepEqual([values.includes(on), values.at(-1)], [true, 0], `varp ${id}: ${JSON.stringify(values)}`);
   }

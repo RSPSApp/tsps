@@ -245,3 +245,14 @@ test("the wasps' scene fades out as 'I'd be delighted!' is continued and opens t
   assert.equal(lastTick(f, "sendCameraMoveTo") - from, 3);
   assert.equal(f.tick - from, 6);
 });
+
+test("a scene holds the area sounds at the player's own volume (t2702, t2738)", async (t) => {
+  for (const volume of [25, 0]) {
+    const f = await atScene(t, SCENES[0]);
+    f.player.getPacketSender().sendConfig(AREA_SOUND.OWN, volume);
+    const from = f.calls.length;
+    await reach(f, SCENES[0].next);
+    const sent = (id) => f.calls.slice(from).filter((call) => call.name === "sendConfig" && call.args[0] === id).map((call) => call.args[1]);
+    assert.deepEqual([sent(AREA_SOUND.OVERRIDE), sent(AREA_SOUND.OVERRIDDEN)], [[volume, 0], [1, 0]]);
+  }
+});

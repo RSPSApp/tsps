@@ -33,6 +33,7 @@ const { createQuestScenes } = require("../QuestScenes");
 const EXIT_ATTRIBUTE = "birds-and-the-wasps:scene-exit";
 const CAM_FORCEANGLE_SCRIPT = 143;
 const NOCLIP_FLAG = "movement:flying";
+const AREA_SOUND_VOLUME_VARP = 872; // option_areasounds
 /** The variant each scene's lines come from, and the line it starts at. */
 const SCENES = {
   wasps: { variant: "getting-the-bees-returning-to-farmer-bea", first: "Right, lets get these lil' fuzzy bumblers moved in." },
@@ -70,7 +71,9 @@ function createScenes(api, common) {
   function sceneVars(player, on) {
     const sender = player.getPacketSender();
     for (const [name, value] of DATA.varbits) sender.sendVarbit(cache.getVarbitId(name), on ? value : 0);
-    for (const [name, value] of DATA.varps) sender.sendConfig(cache.getVarpId(name), on ? value : 0);
+    // The volume the player set is held for the scene (25 for both at rsprox.com 40b873ba t2702, t3039, t3525).
+    sender.sendConfig(cache.getVarpId("option_areasounds_override"), on ? sender.getVarp(AREA_SOUND_VOLUME_VARP) : 0);
+    sender.sendConfig(cache.getVarpId("areasounds_override"), on ? 1 : 0);
   }
 
   function closeChat(player) {

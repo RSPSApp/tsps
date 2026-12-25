@@ -1127,17 +1127,6 @@
     "Otherwise:": 1
    }
   },
-  "Cobado": {
-   "refused": {
-    "If the player does not have an orange on their head:": 1,
-    "If the player has an orange on their head and all of the Varlamore tokens, and has not received the reward yet:": 1,
-    "If the player has an orange on their head, the purple token but not all of the other tokens, and has not received the blueberry muffin:": 1,
-    "If the player has an orange on their head:": 1
-   },
-   "items": {
-    "If the player hasn't received the one coin yet:": 1
-   }
-  },
   "Cold War": {
    "scene": {
     "If missing the hammer:": 1,

@@ -193,7 +193,7 @@ function isNotedQuantity(raw) {
 }
 
 /**
- * npc-drop-overrides.json on top of the dump: NPCs removed or added, entries added to tables, and
+ * npc-drop-overrides.json on top of the dump: NPCs removed or added, entries added to tables, sections or items taken out, and
  * shared tables the dumper doesn't export. Where the dump already has an NPC or shared table, the
  * dump's wins, so a dumper that learns to export it makes the override a no-op.
  */
@@ -225,6 +225,13 @@ function applyOverrides(dump, subtables, overrides) {
       for (const entry of change[key] ?? []) {
         table[field] ??= [];
         if (!table[field].some((existing) => existing.item_id === entry.item_id)) table[field].push(entry);
+      }
+    }
+    // Rows the Wiki lists with a condition their own plugin asks before it drops them.
+    const left = new Set(change.removeItems ?? []);
+    if (left.size > 0) {
+      for (const field of ["entries", "tertiary"]) {
+        if (table[field]) table[field] = table[field].filter((entry) => !left.has(entry.item_id));
       }
     }
     // Sections the Wiki lists on the page but that are not this table's normal kill (a boss's

@@ -618,6 +618,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `TempleOfMarimbo` | TempleOfMarimbo | areas | yes | The Temple of Marimbo Dungeon's locked room: its bamboo door lets players who have completed the hard Western Provinces Diary in, and everyone out. (members only) |
 | `Trollheim` | Trollheim | areas | yes | Holds Trollheim's thrower trolls in place while they throw rocks at players passing below their ledge. (members only) |
 | `TutorialIsland` | TutorialIsland | areas | yes | The Tutorial Island onboarding for new players: guided steps, starter items and the route to Lumbridge. |
+| `VarlamoreTokens` | VarlamoreTokens | areas | yes | The seven red tokens hidden around Varlamore by day and name length, the Collector's nice key for them, the chest it opens and Cobado's reward. (members only) |
 | `WarriorsGuild` | WarriorsGuild | areas | yes | Warriors' Guild in Burthorpe: Ghommal's door, the token-earning rooms, token payouts and cyclopes dropping defenders. (members only) |
 | `WaterbirthPressureDoors` | WaterbirthPressureDoors | areas | yes | Waterbirth Island Dungeon's pressure-pad doors: two held pads (a second player or a dropped pet rock) open them, and they let players back out. (members only) |
 | `WerewolfAgility` | WerewolfAgility | areas | yes | Werewolf Agility surroundings: the Ring of Charos trapdoor and guard, the stick-throwing Agility Boss and the trainers' dialogue. (members only) |

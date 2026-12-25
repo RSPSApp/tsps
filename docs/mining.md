@@ -448,7 +448,7 @@ The amalgamations of the Scar essence mine are in [scar-essence-mine.md](scar-es
   the rocks' `There is currently no ore available in this rock.` and sound 2661 (ours). The level the ash amount reads is
   the current one, without the celestial ring's invisible +4 (the Wiki doesn't say).
 - Calcified rocks: the world-hop debuff (`Your pickaxe keeps slipping on the rocks as it's still wet from the last
-  deposit.`) and the Varlamore red token are not modelled.
+  deposit.`) is not modelled. The red token they can give is in [varlamore-tokens.md](varlamore-tokens.md).
 - Not mineable yet, each needing its own area or mechanic: the Tai Bwo Wannai gem rocks, the Fossil Island boulders,
   the Volcanic Mine's blocked chamber and the Easter egg rock. `tests/mining-parity.test.cjs` checks every cache loc
   with a Mine option by name, and `tests/mining-every-mine-option.test.cjs` clicks Mine on every loc the map places;

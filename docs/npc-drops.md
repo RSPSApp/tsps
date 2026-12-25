@@ -137,6 +137,7 @@ Verification for this import: TypeScript build and 26 focused integration tests 
 | `addNpcs` | NPC ids mapped to a table the dumper doesn't map them to, or given the extra tables it misses | 110 variants and versions (Phosani's Nightmare, the Nightmare, Ghast, Kalphite Guardian, Slagilith…), added by hand in September; the five Chaos Temple zombie pirates, whose page's `dropversion=Diary` table the dumper exports but does not map |
 | `tables.<id>.addEntries` / `addTertiary` | entries added to a table | the Abyssal Sire's pet, the Abyssal orphan |
 | `tables.<id>.removeSections` | sections of a table left out of every roll | Yama's Contract section (what his contracts reward, not a normal kill) |
+| `tables.<id>.removeItems` | items of a table left out of every roll, which another plugin drops on its own conditions | the buffalo's token ([varlamore-tokens.md](varlamore-tokens.md)) |
 | `subtables` | shared tables the dumper doesn't export | none: the uncommon seed table is in the dump since #1952 |
 
 ## A world's own edits

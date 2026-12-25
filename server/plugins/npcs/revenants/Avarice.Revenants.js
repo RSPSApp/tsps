@@ -90,6 +90,18 @@ function restoreSurge({ player }) {
   keepSurge({ player });
 }
 
+/**
+ * Check on the worn amulet (Wiki: it "can be checked to show the Surge's time remaining"). Captured in rsprox 3394, tick
+ * 236 (rev 235, a Grid Master world), with just under 26 minutes left: the minutes rounded up, "surge" in lower case.
+ * "1 min" is ours, after the warning's. Without a surge no source has an answer, so the click stays unhandled.
+ */
+function checkSurge({ player }) {
+  const left = Number(player.getAttribute(SURGE_ATTRIBUTE) ?? 0) - Date.now();
+  if (left <= 0) return false;
+  const minutes = Math.ceil(left / MINUTE_MS);
+  player.sendMessage(`You have less than ${minutes} min${minutes === 1 ? "" : "s"} of Forinthry surge left.`);
+}
+
 /** Whether the amulet's bonus applies: worn, in the caves, against a revenant. */
 function applies(player) {
   const target = player?.getCombat?.()?.getTarget?.();
@@ -128,6 +140,7 @@ module.exports = function attachAvarice(api) {
   api.onPlayerProcess(keepSurge);
   api.onPlayerLogin(restoreSurge);
   api.onCustomEvent("equipment:changed", keepSurge);
+  api.onItemAction("Amulet of avarice", { Check: checkSurge });
   // Wiki (Amulet of avarice): "The effects of the amulet do not stack with the Slayer helmet (i)": like a salve, it
   // stands in for the helmet's on-task bonus against revenants.
   api.onCustomEvent("slayer-helmet:superseded", (query) => { if (applies(query.player)) query.superseded = true; });

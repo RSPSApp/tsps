@@ -163,7 +163,7 @@ function setup({ combatLevel = 35 } = {}) {
       if (index !== -1) spawned.splice(index, 1);
     },
     getItemOnGroundManager() {
-      return { registerLocation(player, item, location) { groundItems.push({ player, item, location }); } };
+      return { registerLocation(player, item, location) { groundItems.push({ player, item, location }); }, ownedBy: () => [] };
     },
   }, { get(target, key) { return key in target ? target[key] : () => {}; } });
 
@@ -565,13 +565,14 @@ test('the helper grabBall fallback spawns the experiment after a relog inside th
   assert.equal(spawned.length, 1, "the helper's grabBall fallback spawns one experiment");
   assert.equal(spawned[0].id, EXPERIMENT_FORMS[0]);
   assert.ok(h.messages.some((line) => String(line).includes('shapeshifter')));
+  assert.equal(h.levels.size, 0, 'nothing to glare yet');
+
+  const second = h.pickup(I.BALL, BALL_SPAWN_TILE);
+  assert.equal(second.handled, true);
   // 1 + 6% of 99 off Attack, Strength and Defence.
   for (const skill of [core.Skill.ATTACK, core.Skill.STRENGTH, core.Skill.DEFENCE]) {
     assert.equal(h.levels.get(skill.getIndex()), 93);
   }
-
-  const second = h.pickup(I.BALL, BALL_SPAWN_TILE);
-  assert.equal(second.handled, true);
   assert.equal(h.spawned.filter((npc) => EXPERIMENT_FORMS.includes(npc.id)).length, 1, 'no duplicate experiment');
 });
 

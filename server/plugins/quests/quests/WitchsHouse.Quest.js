@@ -617,10 +617,6 @@ module.exports = function registerWitchsHouseQuest(api) {
     return npc;
   }
 
-  function ensureExperiment(player) {
-    if (!experimentByPlayer.has(player)) spawnForm(player, 0);
-  }
-
   /** Every way in brings out a fresh shapeshifter, the old one gone, even once it has been beaten (ticks 652, 900, 1150). */
   function enterShed(player) {
     if (quest.getStage(player) >= STAGE_COMPLETE) return;
@@ -664,23 +660,50 @@ module.exports = function registerWitchsHouseQuest(api) {
   /** Within its walls, for the player; `inShed` is about its ball. */
   const insideShed = (at) => at.getZ() === 0 && inBounds(at.getX(), at.getY(), SHED);
 
-  /**
-   * Taking the shed's ball before the experiment dies leaves the player weakened and the ball
-   * where it is. Quest Helper's grabBall step also uses the attempt to bring out an experiment that
-   * is missing (for example after a relog inside the shed), so spawn one if none is tracked.
-   */
   const inShed = ({ x, y, z }) =>
     Math.abs(x - BALL_SPAWN_TILE.x) <= 2 && Math.abs(y - BALL_SPAWN_TILE.y) <= 2 && z === BALL_SPAWN_TILE.z;
 
+  /** Whether the player has a ball already, the shed's own aside: in the pack, bank, a grave or on the ground elsewhere. */
+  function hasBall(player) {
+    return keeps(player, BALL_ITEM_ID)
+      || itemOnGroundManager.ownedBy(player.getUsername()).some((ground) => {
+        const at = ground.getPosition();
+        return ground.getItem().getId() === BALL_ITEM_ID && !inShed({ x: at.getX(), y: at.getY(), z: at.getZ() });
+      });
+  }
+
+  /** Wiki (Ball): one ball a player, and none after the quest. One dropped elsewhere can be picked up again, for want of another. */
   function handleBallPickup(event) {
-    if (event.groundItemId !== BALL_ITEM_ID || !inShed(event.location ?? {})) return;
-    if (quest.getStage(event.player) >= STAGE_DEFEATED_EXPERIMENT) return;
-    event.handled = true;
-    ensureExperiment(event.player);
-    event.player.sendMessage("The shapeshifter glares at you. You feel slightly weakened.");
-    weaken(event.player);
-    // Until now it only wandered; the glare turns it on the player (faces 666, attacks 668).
-    experimentByPlayer.get(event.player)?.getCombat?.().attack(event.player);
+    const { player } = event;
+    if (event.groundItemId !== BALL_ITEM_ID) return;
+    const stage = quest.getStage(player), fromShed = inShed(event.location ?? {});
+    if (stage >= STAGE_COMPLETE) {
+      event.handled = true;
+      player.sendMessage("Another ball! The witch must have found another one. You decide to leave this one here.");
+    } else if (fromShed && stage < STAGE_DEFEATED_EXPERIMENT) {
+      event.handled = true;
+      guardBall(player);
+    } else if (fromShed ? hasBall(player) : keeps(player, BALL_ITEM_ID)) {
+      event.handled = true;
+      player.sendMessage("You already have the boys ball..."); // the Wiki's spelling, marked [sic]
+    }
+  }
+
+  /**
+   * Taking the shed's ball before the experiment is beaten leaves it where it is: the glare weakens the player and turns
+   * the experiment on them (faces 666, attacks 668). With none there (a relog in the shed) one comes out, with the
+   * Wiki's line for that; whether live also moves the player or drains them then is not recorded.
+   */
+  function guardBall(player) {
+    const there = experimentByPlayer.get(player);
+    if (there) {
+      player.sendMessage("The shapeshifter glares at you. You feel slightly weakened.");
+      weaken(player);
+    } else {
+      player.sendMessage("A shapeshifter appears, and knocks you back from the ball!");
+    }
+    const experiment = there ?? spawnForm(player, 0);
+    if (experiment && !spentForms.has(experiment)) experiment.getCombat?.().attack(player);
   }
 
   /**

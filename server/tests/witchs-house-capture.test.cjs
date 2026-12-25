@@ -17,6 +17,7 @@ const TABLET = 8007, BALL = 2407, DOOR_KEY = 2409, MAGNET = 2410, SHED_KEY = 241
 const POT = [2867, 2900, 3474], CUPBOARD = [2868, 2898, 9873], OPEN_CUPBOARD = 2869, FOUNTAIN = [2864, 2909, 3470], GATE = [2865, 2902, 9874], SHED_DOOR = [2863, 2934, 3463];
 const BACK_DOOR = [2862, 2901, 3465], HOLE = [2870, 2903, 3466], MODAL = 153;
 const BY_BOY = [2928, 3455, 0], IN_SHED = [2934, 3463, 0], SHED_SOUTH = [2936, 3459, 0], ON_HOLE = [2903, 3466, 0], BY_CUPBOARD = [2899, 9874, 0];
+const MAIN_TARGET = (161 << 16) | 16, FRIENDS_SETUP = 94, WHIP = 4151;
 let core;
 const areaSounds = [];
 
@@ -468,4 +469,128 @@ test("a wolf nobody is credited with, a logout and a way back in all count", asy
   until(back, () => stage(back) === 6, "the end", 4);
   assert.ok(back.tick - back.killed < 6, "before the body goes");
   assert.deepEqual(own(back, FORMS).filter((n) => n.getHitpoints() > 0).map((n) => n.getId()), [FORMS[0]], "and a fresh one is out");
+});
+
+const BALL_TILE = [2935, 3460];
+const take = (f, [x, y] = BALL_TILE) => send(f, { type: "ground_item_action", itemId: BALL, x, y, option: "Take", optionIndex: 3 });
+
+test("one ball a player (4df t1037, cc7 t18558), and none after the quest", async (t) => {
+  const f = actor(t, { at: [2935, 3461, 0], stage: 6 });
+  const manager = h.PM.createApi("WitchsHouseTest").getItemOnGroundManager();
+  const lay = (owner, x, y) => manager.registerLocation(owner.player, new core.Item(BALL, 1), new core.Location(x, y, 0));
+  lay(f, ...BALL_TILE);
+  await take(f);
+  until(f, () => count(f, BALL) === 1, "the ball", 5);
+  lay(f, ...BALL_TILE);
+  await take(f);
+  go(f, 3);
+  assert.deepEqual([count(f, BALL), texts(f).at(-1)], [1, "You already have the boys ball..."]);
+
+  const banked = actor(t, { at: [2935, 3461, 0], stage: 6 });
+  banked.player.getBank(0).add(new core.Item(BALL, 1), false);
+  lay(banked, ...BALL_TILE);
+  await take(banked);
+  go(banked, 3);
+  assert.deepEqual([count(banked, BALL), texts(banked).at(-1)], [0, "You already have the boys ball..."]);
+
+  const done = actor(t, { at: [2928, 3454, 0], stage: 7 });
+  lay(done, 2928, 3453);
+  await take(done, [2928, 3453]);
+  go(done, 3);
+  assert.deepEqual([count(done, BALL), texts(done).at(-1)], [0, "Another ball! The witch must have found another one. You decide to leave this one here."]);
+});
+
+const graves = (f) => { const held = { player: f.player, grave: null, office: [] }; h.PM.emitCustomEvent("gravestones:state", held); return held; };
+/** A death that puts it in a gravestone: the three whips are worth more, and those are what a death keeps. */
+function dieWith(f, id) {
+  for (const [item, amount] of [[WHIP, 3], [id, 1]]) for (let i = 0; i < amount; i++) f.player.getInventory().add(new core.Item(item, 1), false);
+  h.PM.emitCustomEvent("gravestones:met-death", { player: f.player }); // not the first death, whose grave waits for Death's talk
+  LEFT.dead(f);
+  until(f, () => !f.player.isDyingReturn(), "the respawn");
+  assert.deepEqual([count(f, id), graves(f).grave?.items.map((item) => item.id)], [0, [id]], "in the grave");
+}
+/** Where an item can be kept but in the pack, and how it gets there. A death leaves the door key in the pack (always-kept-on-death.json). */
+const KEPT = {
+  "in the bank": (f, id) => { f.player.getBank(0).add(new core.Item(id, 1), false); },
+  "in a gravestone": (f, id) => {
+    if (id !== DOOR_KEY) return dieWith(f, id);
+    f.player.setAttribute("gravestones:grave", { x: 2928, y: 3440, z: 0, duration: 1500, items: [{ id, amount: 1, meta: null }] });
+  },
+  "at Death's Office": (f, id) => {
+    if (id === DOOR_KEY) return f.player.setAttribute("gravestones:office", [{ id, amount: 1, meta: null }]);
+    dieWith(f, id);
+    f.player.getAttribute("gravestones:grave").duration = 1; // its 15 minutes are over
+    until(f, () => !graves(f).grave, "the grave's end");
+    assert.deepEqual(graves(f).office.map((item) => item.id), [id], "at the office");
+  },
+};
+for (const [where, keep] of Object.entries(KEPT)) {
+  test(`with one ${where} there is no second ball, in the shed or out of it, nor a second magnet, shed key or door key`, async (t) => {
+    const lay = (f, [x, y]) => h.PM.createApi("WitchsHouseTest").getItemOnGroundManager().registerLocation(f.player, new core.Item(BALL, 1), new core.Location(x, y, 0));
+    for (const at of [BALL_TILE, [2928, 3453]]) {
+      const f = actor(t, { at: [at[0], at[1] + 1, 0], stage: 6 });
+      keep(f, BALL);
+      teleTo(f, [at[0], at[1] + 1]);
+      go(f, 2);
+      lay(f, at);
+      await take(f, at);
+      go(f, 3);
+      assert.deepEqual([count(f, BALL), texts(f).at(-1)], [0, "You already have the boys ball..."], `the ball at ${at}`);
+    }
+    const magnet = actor(t, { at: BY_CUPBOARD, stage: 2 });
+    keep(magnet, MAGNET);
+    teleTo(magnet, BY_CUPBOARD);
+    go(magnet, 2);
+    await shutCupboard(magnet);
+    await clickLoc(magnet, CUPBOARD);
+    go(magnet, 3);
+    await clickLoc(magnet, [OPEN_CUPBOARD, CUPBOARD[1], CUPBOARD[2]]);
+    go(magnet, 2);
+    assert.deepEqual([count(magnet, MAGNET), says(magnet, "You don't find anything else that you need.").length], [0, 2]);
+    const key = actor(t, { at: [2910, 3469, 0], stage: 5 });
+    keep(key, SHED_KEY);
+    teleTo(key, [2910, 3469]);
+    go(key, 2);
+    await clickLoc(key, FOUNTAIN, 2);
+    go(key, 3);
+    assert.deepEqual([count(key, SHED_KEY), box(key)], [0, "You already have the key that was in the secret compartment in this fountain."]);
+    const door = actor(t, { at: [2900, 3473, 0], stage: 1 });
+    keep(door, DOOR_KEY);
+    await clickLoc(door, POT);
+    go(door, 2);
+    assert.deepEqual([count(door, DOOR_KEY), texts(door).at(-1)], [0, "You don't find anything interesting."]);
+  });
+}
+
+test("one dropped does not count: the only ball can be picked up again, and the key and the magnet be had twice", async (t) => {
+  const f = actor(t, { at: [2928, 3454, 0], stage: 6, items: [BALL] });
+  await drop(f, BALL);
+  go(f, 2);
+  assert.equal(count(f, BALL), 0);
+  await take(f, tile(f.player));
+  until(f, () => count(f, BALL) === 1, "the ball again", 4);
+  const key = actor(t, { at: [2910, 3469, 0], stage: 5, items: [SHED_KEY] });
+  await drop(key, SHED_KEY);
+  go(key, 2);
+  await clickLoc(key, FOUNTAIN, 2);
+  until(key, () => count(key, SHED_KEY) === 1, "a second key", 4);
+  const magnet = actor(t, { at: BY_CUPBOARD, stage: 2, items: [MAGNET] });
+  await shutCupboard(magnet);
+  await drop(magnet, MAGNET);
+  go(magnet, 2);
+  await clickLoc(magnet, CUPBOARD);
+  until(magnet, () => count(magnet, MAGNET) === 1, "a second magnet", 4);
+});
+
+test("with no experiment there, one comes out in the Wiki's words", async (t) => {
+  const f = actor(t, { at: [2935, 3461, 0], stage: 5 });
+  h.PM.createApi("WitchsHouseTest").getItemOnGroundManager().registerLocation(f.player, new core.Item(BALL, 1), new core.Location(...BALL_TILE, 0));
+  const attack = f.player.getSkillManager().getCurrentLevel(core.Skill.ATTACK);
+  await take(f);
+  until(f, () => own(f, FORMS).length === 1, "the experiment", 5);
+  assert.deepEqual([count(f, BALL), texts(f).at(-1)], [0, "A shapeshifter appears, and knocks you back from the ball!"]);
+  assert.equal(f.player.getSkillManager().getCurrentLevel(core.Skill.ATTACK), attack, "no drain");
+  await take(f);
+  go(f, 3);
+  assert.ok(says(f, "glares at you").length >= 1, "the next try gets the glare");
 });

@@ -21,7 +21,7 @@
  * Herblore and Agility XP, 3,000 coins and an initiate sallet.
  */
 module.exports = function registerRecruitmentDriveQuest(api) {
-  const { giveReward, openBook, refreshQuestList, registerQuest, startTranscript } = require("../QuestRuntime");
+  const { giveReward, openBook, questStartMessage, refreshQuestList, registerQuest, startTranscript } = require("../QuestRuntime");
   const createCourse = require("../recruitmentdrive/Course.RecruitmentDrive");
   const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
   const { ItemIdentifiers, Location, NpcIdentifiers, Skill } = api.core;
@@ -39,7 +39,7 @@ module.exports = function registerRecruitmentDriveQuest(api) {
   const SIR_AMIK_VARZE_NPC_ID = NpcIdentifiers.SIR_AMIK_VARZE_4; // 4771, White Knights' Castle
   const SIR_TIFFY_CASHIEN_NPC_ID = NpcIdentifiers.SIR_TIFFY_CASHIEN; // 4687, Falador Park
 
-  const START_HOOK = "quest:recruitment-drive:start";
+  const SIGN_ME_UP = "Sure thing Sir Amik, sign me up!";
   const V_AMIK_START = "starting-out-talking-to-sir-amik-varze";
   const V_AMIK_AGAIN = "starting-out-talking-to-sir-amik-varze-talking-to-sir-amik-varze-again";
   const V_TIFFY_AFTER_START = "starting-out-talking-to-sir-tiffy-cashien-after-starting-the-quest";
@@ -135,9 +135,15 @@ module.exports = function registerRecruitmentDriveQuest(api) {
     return null;
   }
 
-  function handleStartHook({ player, npcId, hook }) {
-    if (npcId !== SIR_AMIK_VARZE_NPC_ID || hook !== START_HOOK) return;
-    if (quest.getStage(player) === 0) quest.setStage(player, STAGE_STARTED);
+  /** The quest starts as "Sure thing Sir Amik, sign me up!" is continued (rsprox.com 6b87f4f9a07440109b34a2a519bc0eb6 t1158-1162). */
+  function startOnContinue(request) {
+    const { player, npcId, step } = request;
+    if (!player || npcId !== SIR_AMIK_VARZE_NPC_ID || step?.player !== SIGN_ME_UP) return;
+    request.after = () => {
+      if (quest.getStage(player) !== 0) return;
+      quest.setStage(player, STAGE_STARTED);
+      player.sendMessage(questStartMessage(player, PAGE));
+    };
   }
 
   function handleCondition({ player, npcId, stepId }) {
@@ -317,7 +323,7 @@ module.exports = function registerRecruitmentDriveQuest(api) {
   course.register();
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
-  talks.listen("npc-dialogue:hook", handleStartHook);
+  talks.listen("npc-dialogue:line", startOnContinue);
   talks.listen("npc-dialogue:condition", handleCondition);
   talks.listen("npc-dialogue:line", handleLine);
   talks.listen("npc-dialogue:choice", handleChoice);

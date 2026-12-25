@@ -255,8 +255,25 @@ module.exports = function registerAtFirstLightQuest(api) {
     if (held(player, itemId)) player.getInventory().deleteNumber(itemId, 1);
   }
 
-  function give(player, itemId) {
-    if (!held(player, itemId) && !inventoryFull(player)) player.getInventory().adds(itemId, 1);
+  /** Ends the talk at a box that does not show (Ours: no public recording has an item or the room gone since the talk began). */
+  function endHere(event) {
+    talks.endAt(event);
+    return false;
+  }
+
+  /** At the box of a hand-in: the item goes, if the player still has it; without it the talk ends there, and nothing changes. */
+  function handIn(event, itemId) {
+    if (!held(event.player, itemId)) return endHere(event);
+    take(event.player, itemId);
+    return true;
+  }
+
+  /** At the box of a hand-out: the item, if there is still room for it; without it the talk ends there, and nothing changes. */
+  function handOut(event, itemId) {
+    if (held(event.player, itemId)) return true;
+    if (inventoryFull(event.player)) return endHere(event);
+    event.player.getInventory().adds(itemId, 1);
+    return true;
   }
 
   // ==========================================================================
@@ -478,48 +495,49 @@ module.exports = function registerAtFirstLightQuest(api) {
     switch (stepId) {
       case "NIGwV0": // Wolf hands you a small toy mouse.
       case "FAtnvh":
-        if (!holdsMouse(player)) give(player, TOY_MOUSE_ITEM_ID);
+        if (!holdsMouse(player) && !handOut(event, TOY_MOUSE_ITEM_ID)) return;
         setSub(player, "mouseTaken", 1);
         return;
       case "MdlNBh": // You check the cat's bed...
-        take(player, WOUND_TOY_MOUSE_ITEM_ID);
+        if (sub(player, "catDistract") === 0 && !handIn(event, WOUND_TOY_MOUSE_ITEM_ID)) return;
         setSub(player, "catDistract", 1);
         setSub(player, "bedCheck", 1);
         return;
       case "LNk3X1": // Kiko happily starts playing with the toy mouse.
-        take(player, WOUND_TOY_MOUSE_ITEM_ID);
+        if (sub(player, "catDistract") === 0 && !handIn(event, WOUND_TOY_MOUSE_ITEM_ID)) return;
         setSub(player, "catDistract", 1);
         return;
       case "EU-hSW": // You give the poultice to Fox.
-        take(player, MAKESHIFT_POULTICE_ITEM_ID);
+        if (!handIn(event, MAKESHIFT_POULTICE_ITEM_ID)) return;
         advance(player, STAGE_POULTICE);
         return;
       case "PGRj0H": // Fox gives you a fur sample.
       case "rc_N8o":
       case "-cQ3L8":
-        give(player, FUR_SAMPLE_ITEM_ID);
+        if (!handOut(event, FUR_SAMPLE_ITEM_ID)) return;
         setSub(player, "sampleTaken", 1);
         return;
       case "a-lgm5": // You give the fur sample to Atza.
-        take(player, FUR_SAMPLE_ITEM_ID);
+        if (!handIn(event, FUR_SAMPLE_ITEM_ID)) return;
         advance(player, STAGE_SAMPLE_GIVEN);
         return;
       case "CTBIaF": // Atza gives you some trimmed fur.
       case "KG819o":
       case "DbDMlx":
-        give(player, TRIMMED_FUR_ITEM_ID);
+        if (!handOut(event, TRIMMED_FUR_ITEM_ID)) return;
         advance(player, STAGE_TRIMMED_FUR);
         return;
       case "L7f8Yj": // Fox gives you a report.
       case "LUIK9t": // Fox writes up another report...
-        give(player, FOXS_REPORT_ITEM_ID);
+        if (!handOut(event, FOXS_REPORT_ITEM_ID)) return;
         if (stepId === "L7f8Yj") advance(player, STAGE_REPORT);
         return;
       case "qTFJ7n": // You give Fox's report to Guild Scribe Verity.
-        take(player, FOXS_REPORT_ITEM_ID);
+        if (!handIn(event, FOXS_REPORT_ITEM_ID)) return;
         setSub(player, "report", 1);
         return;
       case "fZnlnI": // You carefully fix up Kiko's bed: the varbits, then the items, animation and sound (tick 1251).
+        if (!canRepairBed(player)) return void endHere(event);
         setSub(player, "bedRepair", 1);
         advance(player, STAGE_BED_REPAIRED);
         take(player, TRIMMED_FUR_ITEM_ID);
@@ -698,8 +716,15 @@ module.exports = function registerAtFirstLightQuest(api) {
     buildAnimation(player);
     talks.later(player, ASSEMBLE_LINE_TICKS, () => {
       if (stageOf(player) !== STAGE_SAMPLE_GIVEN || sub(player, "housetrapped") !== 1 || !hasTool(player, HAMMER_ITEM_IDS)) return;
-      talks.play(player, ATZA_NPC_ID, PAGE, "fox-tracking-setting-up-the-pile-of-equipment");
+      talks.play(player, ATZA_NPC_ID, PAGE, "fox-tracking-setting-up-the-pile-of-equipment", withRoomForFur);
     });
+  }
+
+  /** The pile's talk, with the Wiki's line for a full pack from her talk after it: the pile's own has none, and the fur would be lost. */
+  function withRoomForFur(steps) {
+    const noRoom = variantSteps("fox-tracking-talking-to-atza-after-setting-up-the-equipment").find((step) => step.id === "I-q-Xd");
+    const hand = steps.findIndex((step) => step.text === "Yes, I have it here.");
+    return noRoom && hand >= 0 ? [...steps.slice(0, hand), noRoom, ...steps.slice(hand)] : steps;
   }
 
   function handleObjectInteraction(event) {

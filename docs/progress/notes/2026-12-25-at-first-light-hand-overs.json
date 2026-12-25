@@ -1,0 +1,4 @@
+{
+  "item": "Quests/At First Light",
+  "note": "2026-12-25, branch fix/at-first-light-rsprox-parity: an item handed in is taken, and one handed out is given, at its box only if it is still held or there is still room; otherwise the talk ends there with no stage or flag moved. Atza's fur at the pile has the Wiki's line for a full pack. Ours: no public recording shows either. Verified by server/tests/at-first-light-items.test.cjs. Task statuses unchanged."
+}

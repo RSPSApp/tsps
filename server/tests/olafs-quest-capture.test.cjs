@@ -462,6 +462,14 @@ test("rusty gate: the message box, then 252 with only the key slot's model; the 
   assert.deepEqual(f.varbits.filter(([, id]) => id === V.WALL), [], "the gate does not touch 3545 (the wall's varbit)");
 });
 
+/** Ulfric dies as every NPC does, from the killing blow. */
+function killUlfric(f, ulfric) {
+  ulfric.getCombat().addDamage(f.p, 60);
+  ulfric.setHitpoints(0);
+  ulfric.appendDeath();
+  for (let i = 0; i < 8 && !varbit(f, V.ULFRIC); i++) tick(f);
+}
+
 async function openFirstChest(t, f) {
   const c = f.tick;
   await clickLoc(f, 14197, 2740, 10164);
@@ -499,7 +507,7 @@ test("chest and Ulfric: open, the message with the camera and the spirit at +2, 
   tick(f);
   assert.ok(loc(14197, 2740, 10164) && !loc(14196, 2740, 10164), "the chest shuts at +9");
   assert.equal(varbit(f, V.ULFRIC), 0);
-  PM.emitNpcDeath({ killer: f.p, npc: ulfric, npcId: ULFRIC });
+  killUlfric(f, ulfric);
   assert.equal(varbit(f, V.ULFRIC), 1, "3539 on Ulfric's death");
 });
 
@@ -510,7 +518,7 @@ test("second chest and reward: the note, then the treasure 2 ticks later with st
   ticks(f, 7);
   const ulfric = npcsNear([ULFRIC, ULFRIC_RISE], 2744, 10161).at(-1);
   assert.ok(ulfric, "Ulfric to kill");
-  PM.emitNpcDeath({ killer: f.p, npc: ulfric, npcId: ULFRIC });
+  killUlfric(f, ulfric);
   ticks(f, 4);
   const defence = f.p.getSkillManager().getExperience(world.core.Skill.DEFENCE);
   f.log.length = 0; f.sounds.length = 0;

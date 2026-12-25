@@ -32,6 +32,7 @@ module.exports = function registerOlafsQuestQuest(api) {
   const createScenes = require("../olafsquest/Scenes.OlafsQuest");
   const createCavern = require("../olafsquest/Cavern.OlafsQuest");
   const createChats = require("../olafsquest/Chat.OlafsQuest");
+  const { ownsAnywhere } = require("../OwnedItems.Quests");
   const { ignoreInputWhenDue } = require("../../objects/ArriveDelay");
   const { isFoodItem } = require("../../items/Food.plugin.js");
   const woodcutting = require("../../skills/Woodcutting.plugin.js");
@@ -203,15 +204,11 @@ module.exports = function registerOlafsQuestQuest(api) {
   const held = (player, itemId, amount = 1) =>
     player.getInventory().getAmount(itemId) >= amount;
 
-  const owned = (player, itemId) => held(player, itemId)
-    || (player.getBanks?.() ?? []).some((bank) => (bank?.getAmount(itemId) ?? 0) > 0);
-  /** The player's own copy still lies on the ground: a full inventory put it there. */
-  const onGround = (player, itemId) => api.getItemOnGroundManager().ownedBy(player.getUsername())
-    .some((item) => item.getItem().getId() === itemId);
+  const owned = (player, itemId) => ownsAnywhere(api, player, itemId);
 
   /** Gives an item the player has no copy of, under them if the bag is full. */
   function giveOnce(player, itemId) {
-    if (owned(player, itemId) || onGround(player, itemId)) return;
+    if (owned(player, itemId)) return;
     player.getInventory().forceAdd(player, new Item(itemId, 1));
   }
 
@@ -316,7 +313,7 @@ module.exports = function registerOlafsQuestQuest(api) {
     if (stage < STAGE_PLANKS_GIVEN) return PLANS_VARIANT;
     if (stage < STAGE_FIRE_LIT) return COLD_VARIANT;
     if (stage < STAGE_MAP_GIVEN) return AFTERWARDS_VARIANT;
-    if (!owned(player, SVENS_LAST_MAP_ITEM_ID) && !onGround(player, SVENS_LAST_MAP_ITEM_ID) && stage < STAGE_IN_CAVE) {
+    if (!owned(player, SVENS_LAST_MAP_ITEM_ID) && stage < STAGE_IN_CAVE) {
       return RECLAIM_MAP_VARIANT;
     }
     return AFTER_MAP_VARIANT;
@@ -722,7 +719,7 @@ module.exports = function registerOlafsQuestQuest(api) {
     bits: {
       has: hasBit,
       set: setBit,
-      owns: (player, itemId) => owned(player, itemId) || onGround(player, itemId),
+      owns: owned,
       WALKWAY_1: BIT_WALKWAY_1,
       WALKWAY_2: BIT_WALKWAY_2,
       WALL_OPEN: BIT_WALL_OPEN,

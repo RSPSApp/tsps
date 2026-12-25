@@ -20,12 +20,17 @@ const FADE_CYCLES = 50;
 const BUSY_VARBIT = 12393;
 
 module.exports = function createScenes(api) {
-  const { Task, TaskManager, Animation, PlayerSession } = api.core;
+  const { Task, TaskManager, Animation, PlayerSession, Bank } = api.core;
   const playing = new Map();
 
   const isPlaying = (player) => playing.has(player);
 
-  const setBusy = (player, busy) => player.getPacketSender().sendVarbit(BUSY_VARBIT, busy ? 1 : 0);
+  function setBusy(player, busy) {
+    const sender = player.getPacketSender();
+    // A replacement bank, modal or teleport clears its own busy flag.
+    if (!busy && (player.getInterfaceId() === Bank.MAIN_INTERFACE_ID || sender.isBusyModal() || player.isTeleportingReturn())) return;
+    sender.sendVarbit(BUSY_VARBIT, busy ? 1 : 0);
+  }
   /** Player -> while what holds they are busy outside a scene. */
   const busyWith = new Map();
   const holdMusic = (player, held) => player.setAttribute(PlayerSession.MUSIC_HOLD_ATTRIBUTE, held);

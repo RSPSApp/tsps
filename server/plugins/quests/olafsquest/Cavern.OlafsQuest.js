@@ -565,7 +565,10 @@ module.exports = function createCavern(api, { quest, scenes, chats, bits, stages
   const PARCHMENT_ID = ItemIdentifiers.PARCHMENT_2; // 11036
   const ULFRIC_KILLED_VARBIT = 3539;
   const TREASURE_VARBIT = 3540;
+  const COMPLETION_SCROLL_ID = 153;
   const ulfricByPlayer = new Map();
+  /** Ours: how far from his grave his player may go before he returns to it. */
+  const ULFRIC_LETS_GO = 20;
 
   /** The rising spirit faces south (OL t829, OB t11842), the captain north-west (OL t834). */
   function spawnUlfric(player, id, face) {
@@ -576,6 +579,25 @@ module.exports = function createCavern(api, { quest, scenes, chats, bits, stages
     const npc = ulfricByPlayer.get(player);
     ulfricByPlayer.delete(player);
     if (npc) api.removeNpc(npc);
+  }
+
+  /**
+   * Ulfric goes with the player he rose for: one who dies, teleports or leaves the coast finds the chest shut again (ours).
+   * A dying one is left to die.
+   */
+  function watchUlfric(player, npc) {
+    const place = chats.placeOf(player);
+    const watch = new Task(1, npc, false);
+    watch.execute = () => {
+      if (ulfricByPlayer.get(player) !== npc || npc.getHitpoints() <= 0) return watch.stop();
+      const at = player.getLocation();
+      if (player.isRegistered() && !taken(player) && (player.getPrivateArea() ?? null) === place.area && at.getZ() === ULFRIC_TILE.z
+        && Math.abs(at.getX() - ULFRIC_TILE.x) <= ULFRIC_LETS_GO && Math.abs(at.getY() - ULFRIC_TILE.y) <= ULFRIC_LETS_GO) return undefined;
+      removeUlfric(player);
+      player.getPacketSender().clearHintArrow();
+      return watch.stop();
+    };
+    TaskManager.submit(watch);
   }
 
   /** The captain rises beside the chest, speaks and attacks (OA t2713-2722, OB t11842, OL t829). */
@@ -598,11 +620,13 @@ module.exports = function createCavern(api, { quest, scenes, chats, bits, stages
           ulfricByPlayer.set(player, ulfric);
           ulfric.forceChat("Slay... Outlander... Intruder!");
           sender.clearHintArrow().sendEntityHint(ulfric);
+          watchUlfric(player, ulfric);
         }
         sender.sendCameraReset();
       },
       8: () => ulfricByPlayer.get(player)?.getCombat().attack(player),
     }, {
+      busy: [0, 8], // OE t8907-8915
       cancel: () => {
         removeUlfric(player);
         sender.sendCameraReset();
@@ -611,6 +635,7 @@ module.exports = function createCavern(api, { quest, scenes, chats, bits, stages
     });
   }
 
+  /** The player is busy from the note until the scroll is closed (OE t8976-9007). */
   function claimTreasure(player) {
     player.sendMessage("You find a note in the chest...");
     if (!bits.owns(player, PARCHMENT_ID)) player.getInventory().forceAdd(player, new Item(PARCHMENT_ID, 1));
@@ -621,30 +646,55 @@ module.exports = function createCavern(api, { quest, scenes, chats, bits, stages
         quest().complete(player);
       },
     });
+    scenes.busyWhile(player, () => scenes.isPlaying(player) || (player.getInterfaceId() === COMPLETION_SCROLL_ID
+      && player.getPacketSender().getSubInterfaceAt(chats.MAIN_MODAL)?.groupId === COMPLETION_SCROLL_ID));
+  }
+
+  /** After the quest a lost parchment is in the chest again (Wiki, "Parchment (Olaf's Quest)"). */
+  function findParchment(player) {
+    player.sendMessage("You find a note in the chest...");
+    player.getInventory().forceAdd(player, new Item(PARCHMENT_ID, 1));
+  }
+
+  /** What keeps the chest shut, if anything (ours). */
+  function chestRefusal(player) {
+    if (quest().isComplete(player)) return bits.owns(player, PARCHMENT_ID) ? "The chest is empty." : null;
+    const guarded = !bits.has(player, bits.ULFRIC_KILLED) && ulfricByPlayer.get(player)?.isRegistered?.() === true;
+    return guarded ? "Ulfric guards the chest!" : null;
+  }
+
+  function openChestNow(player, object) {
+    if (chestRefusal(player) || !MapObjects.get(CHEST_ID, object.getLocation(), object.getPrivateArea())) return;
+    const open = new GameObject(CHEST_OPEN_ID, object.getLocation(), object.getType(), object.getFace(), object.getPrivateArea());
+    TaskManager.submit(new TimedObjectReplacementTask(object, open, CHEST_OPEN_TICKS, true));
+    scenes.sound(player, CHEST_SOUND);
+    if (quest().isComplete(player)) findParchment(player);
+    else if (bits.has(player, bits.ULFRIC_KILLED)) claimTreasure(player);
+    else wakeUlfric(player);
   }
 
   function openChest(event) {
     const { player, object } = event;
-    if (event.objectId !== CHEST_ID || !object) return false;
-    if (quest().getStage(player) < stages.IN_CAVE || quest().isComplete(player)) return false;
+    if (event.objectId !== CHEST_ID || !object || quest().getStage(player) < stages.IN_CAVE) return false;
     event.handled = true;
-    const killed = bits.has(player, bits.ULFRIC_KILLED);
-    if (!killed && ulfricByPlayer.get(player)?.isRegistered?.() === true) {
-      player.sendMessage("Ulfric guards the chest!"); // ours
-      return true;
-    }
-    const open = new GameObject(CHEST_OPEN_ID, object.getLocation(), object.getType(), object.getFace(), object.getPrivateArea());
-    TaskManager.submit(new TimedObjectReplacementTask(object, open, CHEST_OPEN_TICKS, true));
-    scenes.sound(player, CHEST_SOUND);
-    if (killed) claimTreasure(player);
-    else wakeUlfric(player);
+    const refusal = chestRefusal(player);
+    if (refusal) player.sendMessage(refusal);
+    else chats.arrive(player, () => openChestNow(player, object)); // OB t11838-11840, OL t825-827, OE t8905-8907
     return true;
+  }
+
+  /**
+   * His death counts for the player he rose for, whoever is credited with it: counted from his death animation, which every
+   * death has, to the tick he falls apart (OA t2766-2768, OB t11861-11863, OL t870-872, OE t8959-8961).
+   */
+  function ulfricFalls({ npc, npcId }) {
+    if (npcId === ULFRIC_ID) TaskManager.submit(new CountdownTask(null, npc.getCurrentDefinition().getDeathTicks(), () => ulfricDied(npc)));
   }
 
   function ulfricDied(npc) {
     const owner = npc.getOwner?.();
-    if (!owner) return;
-    ulfricByPlayer.delete(owner);
+    if (!owner || owner.isRegistered() === false) return;
+    if (ulfricByPlayer.get(owner) === npc) ulfricByPlayer.delete(owner);
     bits.set(owner, bits.ULFRIC_KILLED);
     varbit(owner, ULFRIC_KILLED_VARBIT, 1);
     owner.getPacketSender().clearHintArrow();
@@ -701,10 +751,10 @@ module.exports = function createCavern(api, { quest, scenes, chats, bits, stages
   api.onCustomEvent("player:death-bones", shoreDrops);
   api.onGroundItemPickup(takeWreckage);
   api.onCustomEvent("magic:can-telekinetic-grab", refuseWreckageTelegrab);
+  api.onNpcDeathAnimation(ulfricFalls);
   api.onNpcDeath(({ npc, npcId, killer }) => {
-    if (npcId === ULFRIC_ID) ulfricDied(npc);
     // The nine Fremennik skeletons, 4491-4499.
-    else if (npcId >= NpcIdentifiers.SKELETON_FREMENNIK && npcId <= NpcIdentifiers.SKELETON_FREMENNIK_9 && killer?.isPlayer?.() === true) {
+    if (npcId >= NpcIdentifiers.SKELETON_FREMENNIK && npcId <= NpcIdentifiers.SKELETON_FREMENNIK_9 && killer?.isPlayer?.() === true) {
       dropKey(killer, npc);
     }
   });

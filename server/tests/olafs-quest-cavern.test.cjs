@@ -302,6 +302,100 @@ test("the gate locks again: a key each time from the west, also after the quest,
   assert.deepEqual(at(older), [2725, 10168], "an older save's open gate is locked too");
 });
 
+const ulfrics = (p) => World.npcs((npc) => [ULFRIC, ULFRIC_RISING].includes(npc.getId()) && npc.getOwner?.() === p);
+async function wake(p) {
+  await clickLoc(p, 14197, 2740, 10164);
+  for (let i = 0; i < 14 && ulfrics(p)[0]?.getId() !== ULFRIC; i++) tick(p);
+  const [ulfric] = ulfrics(p);
+  assert.equal(ulfric?.getId(), ULFRIC);
+  tick(p, 2);
+  return ulfric;
+}
+
+// OA t2766-2768, OB t11861-11863, OL t870-872, OE t8959-8961: varbit 3539 two ticks after his death animation.
+test("Ulfric's death counts two ticks after it begins, and for his player even when nobody is credited with it", async (t) => {
+  for (const credited of [true, false]) {
+    const p = caver(t, [2740, 10163, 0]);
+    const ulfric = await wake(p);
+    if (credited) ulfric.getCombat().addDamage(p, 60);
+    ulfric.setHitpoints(0);
+    const animate = ulfric.performAnimation.bind(ulfric);
+    let fell = null;
+    ulfric.performAnimation = (animation) => { if (animation.getId() === 836) fell = p.now; return animate(animation); };
+    ulfric.appendDeath();
+    tick(p, 8);
+    assert.notEqual(fell, null);
+    const [counted] = when(p, `varbit ${V.ULFRIC}`, 1);
+    assert.equal(counted, fell + 2, `credited ${credited}`);
+    assert.equal(when(p, `varbit ${V.ULFRIC}`).length, 1, "decided once");
+    assert.equal(p.getAttribute(BITS) & ULFRIC_KILLED, ULFRIC_KILLED);
+    assert.deepEqual(ulfrics(p), []);
+  }
+});
+
+test("ours: Ulfric goes when his player teleports, dies or walks off, and rises again for the next opening", async (t) => {
+  for (const [how, leave] of [
+    ["a teleport", (p) => p.moveTo(new core.Location(...FAR))],
+    ["a death", (p) => { p.setHitpoints(0); p.appendDeath(); }],
+    ["a walk", (p) => p.moveTo(new core.Location(2722, 10168, 0))],
+  ]) {
+    const p = caver(t, [2740, 10163, 0]);
+    await wake(p);
+    leave(p);
+    tick(p, 2);
+    assert.deepEqual([ulfrics(p).length, (p.getAttribute(BITS) ?? 0) & ULFRIC_KILLED], [0, 0], how);
+    tick(p, 12);
+    p.moveTo(new core.Location(2740, 10163, 0));
+    p.setHitpoints(99);
+    tick(p, 2);
+    assert.ok(await wake(p), `${how}: again`);
+  }
+});
+
+test("ours: the rise is cut short by a teleport, with the camera, the arrow and the clicks given back", async (t) => {
+  const p = caver(t, [2740, 10163, 0]);
+  await clickLoc(p, 14197, 2740, 10164);
+  for (let i = 0; i < 8 && !ulfrics(p).length; i++) tick(p);
+  let cameras = 0;
+  const reset = p.getPacketSender().sendCameraReset.bind(p.getPacketSender());
+  p.getPacketSender().sendCameraReset = () => { cameras++; return reset(); };
+  p.moveTo(new core.Location(...FAR));
+  tick(p, 8);
+  assert.deepEqual([ulfrics(p).length, cameras, p.getMovementQueue().getMobility().canMove(), when(p, `varbit ${V.BUSY}`, 0).length], [0, 1, true, 1]);
+});
+
+test("ours: after the quest the chest gives a lost parchment back, once", async (t) => {
+  const p = caver(t, [2740, 10163, 0], { stage: 80, bits: ULFRIC_KILLED });
+  await clickLoc(p, 14197, 2740, 10164);
+  tick(p, 12);
+  assert.deepEqual([has(p, I.NOTE), when(p, "said", "You find a note in the chest...").length, has(p, 995)], [1, 1, 0]);
+  p.getInventory().deleteNumber(I.NOTE, 1);
+  p.getBank(0).adds(I.NOTE, 1);
+  await clickLoc(p, 14197, 2740, 10164);
+  tick(p, 12);
+  assert.deepEqual([has(p, I.NOTE), when(p, "said", "You find a note in the chest...").length], [0, 1], "banked is not lost");
+});
+
+test("ours: a map left in the player's grave by a real death is not lost, so Olaf gives no second one", async (t) => {
+  const p = caver(t, [2723, 3729, 0], { stage: 60, items: [I.MAP, I.GODSWORD, I.DEFENDER, 4151, 11832, 11834] });
+  const olaf = PM.spawnNpc({ id: OLAF, x: 2724, y: 3729, z: 0, wanderRadius: 0 });
+  t.after(() => PM.removeNpc(olaf));
+  p.setAttribute("account:onboarded", true); // Death has been met
+  tick(p, 2);
+  p.setHitpoints(0);
+  p.appendDeath();
+  tick(p, 12);
+  assert.ok(p.getHitpoints() > 0);
+  const stored = { player: p, grave: null, office: [] };
+  PM.emitCustomEvent("gravestones:state", stored);
+  assert.ok([...(stored.grave?.items ?? []), ...stored.office].some((item) => item.id === I.MAP), `in the grave: ${JSON.stringify(stored.grave?.items)}`);
+  p.moveTo(new core.Location(2723, 3729, 0));
+  tick(p, 2);
+  await World.send(p, { type: "npc_option", index: olaf.getIndex(), clickType: 1 });
+  for (let i = 0; i < 6 && !line(p); i++) tick(p);
+  assert.deepEqual([line(p), has(p, I.MAP)], ["Hey! I'm trying to carve and you're standing in my light! Move it!", 0]);
+});
+
 /** Everything that takes a player away, as the game does it. */
 const TAKEN = {
   "a spell": (p) => core.TeleportHandler.teleport(p, new core.Location(3213, 3424, 0), core.TeleportType.NORMAL, false),
@@ -376,4 +470,63 @@ test("the gate takes the key that was used on it, from its own slot", async (t) 
   await World.click(p, 252, 10, -1);
   tick(p);
   assert.deepEqual([at(p), p.getInventory().getItems().slice(0, 3).map((item) => item.getId())], [[2726, 10168], [I.KEY, I.BREAD, -1]]);
+});
+
+test("ours: Ulfric's death counts for the player he rose for alone, also when another struck last", async (t) => {
+  const owner = caver(t, [2740, 10163, 0]), other = caver(t, [2741, 10163, 0]);
+  const ulfric = await wake(owner);
+  ulfric.getCombat().addDamage(other, 60);
+  ulfric.setHitpoints(0);
+  ulfric.appendDeath();
+  tick(owner, 6);
+  assert.deepEqual([owner, other].map((p) => (p.getAttribute(BITS) ?? 0) & ULFRIC_KILLED), [ULFRIC_KILLED, 0]);
+});
+
+const MAIN_MODAL = (161 << 16) | 16;
+const busyChanges = (p) => p.log.filter(([, what]) => what === "varbit 12393").map(([, , value]) => value);
+
+for (const [name, replace, expected] of [
+  ["an unnamed window", (p) => p.getPacketSender().sendSubInterface(MAIN_MODAL, 134, 0), 134],
+  ["the bank", (p) => p.getBank(0).open(), 12],
+  ["a busy modal", (p) => p.getPacketSender().sendInterface(84).setBusyModal(true), 84],
+]) {
+  test("ours: the treasure scroll yields busy to " + name, async (t) => {
+    const p = caver(t, [2740, 10163, 0], { bits: ULFRIC_KILLED });
+    await clickLoc(p, 14197, 2740, 10164);
+    tick(p, 5);
+    assert.equal(p.getPacketSender().getSubInterfaceAt(MAIN_MODAL)?.groupId, 153);
+    assert.equal(busyChanges(p).at(-1), 1);
+    replace(p);
+    tick(p, 6);
+    assert.equal(p.getPacketSender().getSubInterfaceAt(MAIN_MODAL)?.groupId, expected);
+    assert.equal(busyChanges(p).at(-1), expected === 134 ? 0 : 1);
+  });
+}
+
+test("ours: ending a repair leaves busy to the teleport until landing", async (t) => {
+  for (const how of ["a spell", "a tablet"]) {
+    const p = caver(t, [2721, 10168, 0], { items: [I.BARREL, I.ROPE, I.ROPE, I.ROPE] });
+    await useOn(p, I.BARREL, 23213, 2722, 10168);
+    tick(p);
+    assert.equal(busyChanges(p).at(-1), 1);
+    TAKEN[how](p);
+    tick(p);
+    assert.equal(p.isTeleportingReturn(), true);
+    assert.equal(busyChanges(p).at(-1), 1);
+    tick(p, 6);
+    assert.equal(busyChanges(p).at(-1), 0);
+  }
+});
+
+// OE t8976-9007: from the note until the scroll is closed.
+test("the treasure marks the player busy from the note until the scroll is closed", async (t) => {
+  const p = caver(t, [2740, 10163, 0], { bits: ULFRIC_KILLED });
+  await clickLoc(p, 14197, 2740, 10164);
+  for (let i = 0; i < 4 && !when(p, "said", "You find a note in the chest...").length; i++) tick(p);
+  const [note] = when(p, "said", "You find a note in the chest...");
+  tick(p, 6);
+  assert.deepEqual([p.getInterfaceId(), when(p, `varbit ${V.BUSY}`)], [153, [note]]);
+  await World.send(p, { type: "interface_close" });
+  tick(p, 2);
+  assert.deepEqual([p.getInterfaceId(), p.log.findLast(([, what]) => what === `varbit ${V.BUSY}`)[2]], [-1, 0]);
 });

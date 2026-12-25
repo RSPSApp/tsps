@@ -1,5 +1,6 @@
 "use strict";
 // The Merchant's request in The Fremennik Trials' journal: a recording's lines (rev 241) and Quest Helper's two others.
+require("./helpers/clean-hook-log.cjs");
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { questJournal } = require("./helpers/quest-journal.cjs");

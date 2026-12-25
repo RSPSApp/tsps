@@ -27,6 +27,8 @@
  * decoy removed first; the Draugen leaves after DRAUGEN_LIFETIME if not killed. Wiki: a butterfly
  * despawns after ten minutes.
  */
+const { endTalk } = require("./Talk.FremennikTrials");
+
 module.exports = function attachFremennikTrialsHunter(api, ctx) {
   const { Location, Graphic, CountdownTask, TaskManager, RegionManager, NpcIdentifiers } = api.core;
   const { T, FLAG, NPC, I } = ctx;
@@ -125,7 +127,8 @@ module.exports = function attachFremennikTrialsHunter(api, ctx) {
 
   /**
    * Sigli counts a banked talisman as kept: "Hmmm. Laziness is not a trait that I admire..." and no new
-   * one (rsprox 1002313 t1550, t1587); only one in neither place is lost (t1761).
+   * one (rsprox 1002313 t1550, t1587); only one in neither place is lost (t1761). One on the ground is not kept: the
+   * Wiki (Hunters' talisman) has players drop theirs to be given more.
    */
   const hasTalisman = (player) => ctx.owns(player, [TALISMAN, CHARGED_TALISMAN]);
 
@@ -145,7 +148,7 @@ module.exports = function attachFremennikTrialsHunter(api, ctx) {
   /** Live gives the talisman in the tick its line shows (1002236 t3448). */
   function giveTalisman({ player }) {
     if (ctx.trialState(player, T.HUNTER) === 0) ctx.setTrialState(player, T.HUNTER, 1);
-    if (!hasTalisman(player)) ctx.give(player, TALISMAN, 1);
+    if (!hasTalisman(player)) ctx.giveReward(player, TALISMAN, 1);
   }
 
   /** A full inventory still starts the trial; Sigli's "lost it" branch hands one over later. */
@@ -157,19 +160,25 @@ module.exports = function attachFremennikTrialsHunter(api, ctx) {
   function replaceTalisman({ player }) {
     if (hasTalisman(player)) return;
     ctx.setFlag(player, FLAG.DRAUGEN, false);
-    ctx.give(player, TALISMAN, 1);
+    ctx.giveReward(player, TALISMAN, 1);
   }
 
-  /** On the continue of "Thanks!": the talisman goes and the vote counts, no message. */
+  const huntDone = (player) => ctx.flag(player, FLAG.DRAUGEN) && ctx.held(player, CHARGED_TALISMAN);
+
+  /**
+   * On the continue of "Thanks!": the talisman goes and the vote counts, no message. With the talisman gone from the
+   * pack during the talk, it ends at that line.
+   */
   function thanksLine(event) {
     const { player, npcId, step } = event;
-    if (!player || !SIGLI.has(npcId) || step?.player !== THANKS) return;
-    if (!huntActive(player) || !ctx.flag(player, FLAG.DRAUGEN) || !ctx.held(player, CHARGED_TALISMAN)) return;
+    if (!player || !SIGLI.has(npcId) || step?.player !== THANKS || !huntActive(player)) return;
+    event.before = () => { if (huntActive(player) && !huntDone(player)) endTalk(player); };
     event.after = () => completeHunt(player);
   }
 
   function completeHunt(player) {
-    if (!huntActive(player) || !ctx.held(player, CHARGED_TALISMAN)) return;
+    if (!huntActive(player)) return;
+    if (!huntDone(player)) return endTalk(player);
     ctx.take(player, CHARGED_TALISMAN, 1);
     ctx.completeTrial(player, T.HUNTER);
     clearHunt(player);
@@ -316,8 +325,9 @@ module.exports = function attachFremennikTrialsHunter(api, ctx) {
     draugenOwners.set(npc, player);
     npc.setPositionToFace(player.getLocation());
     // Aggressive: it attacks before the hunter does, ATTACK_DELAY ticks after it appeared.
+    const here = ctx.staying(player);
     TaskManager.submit(new CountdownTask(npc, ATTACK_DELAY, () => {
-      if (alive(npc) && player.isRegistered?.() !== false) npc.getCombat().attack(player);
+      if (alive(npc) && player.isRegistered?.() !== false && here()) npc.getCombat().attack(player);
     }));
     TaskManager.submit(new CountdownTask(npc, DRAUGEN_LIFETIME, () => {
       if (!alive(npc) || npc.getHitpoints?.() <= 0) return;

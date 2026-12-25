@@ -1,0 +1,10 @@
+{
+  "item": "Quests/The Fremennik Trials",
+  "note": "2026-12-24, branch fix/the-fremennik-trials-rsprox-parity: An item that left the pack during the talk that takes it was still thanked for: Lalli gave the golden fleece for no coins, and Sigmund, the twelve trades of his chain, Sigli and Askeladden on Waterbirth said their thanks for nothing. Each now looks for it at the box that takes it. Ours (no public recording): without it the talk ends there, with nothing given.",
+  "implementedIn": [
+    "server/plugins/quests/fremenniktrials/Merchant.FremennikTrials.js",
+    "server/plugins/quests/fremenniktrials/Hunter.FremennikTrials.js",
+    "server/plugins/quests/fremenniktrials/Townsfolk.FremennikTrials.js",
+    "server/tests/fremennik-trials-removed-items.test.cjs"
+  ]
+}

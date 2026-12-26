@@ -798,13 +798,13 @@ test("the completion scroll shows the hammer at zoom 400 and 78,128 with jingle 
   const sender = f.player.getPacketSender();
   const jingles = [], places = [];
   const jingle = sender.sendJingle.bind(sender);
-  sender.sendJingle = (id, ...rest) => { jingles.push(id); return jingle(id, ...rest); };
+  sender.sendJingle = (id, ...rest) => { jingles.push([id, ...rest]); return jingle(id, ...rest); };
   const position = sender.sendInterfacePosition.bind(sender);
   sender.sendInterfacePosition = (...args) => { places.push(args); return position(...args); };
   const vulcana = spawn(f, NPC.VULCANA, [1483, 3749, 0]);
   await play(f, () => h.talk(f, vulcana));
   h.ticks(f, 2);
-  assert.deepEqual(jingles, [154]);
+  assert.deepEqual(jingles, [[154, 5869]]);
   const model = f.calls.filter((c) => c.name === "sendItemOnInterfaces" && c.args[0] === ((SCROLL << 16) | 5)).map((c) => c.args.slice(1, 3));
   assert.deepEqual(model, [[ITEM().HAMMER, 400]]);
   assert.deepEqual(places, [[(SCROLL << 16) | 5, 78, 128]]);

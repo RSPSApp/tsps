@@ -1916,6 +1916,7 @@ module.exports = function registerWhatLiesBelowQuest(api) {
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
     completionJingleId: 152,
+    completionJingleLengthMs: 6325,
     questPoints: 1,
     xpRewards: [
       { skillId: Skill.RUNECRAFTING.getIndex(), amount: 8000, label: "Runecraft" },

@@ -1029,6 +1029,7 @@ module.exports = function registerAtFirstLightQuest(api) {
     scrollItemZoom: SCROLL_FUR_ZOOM,
     scrollItemPosition: SCROLL_FUR_POSITION,
     completionJingleId: COMPLETION_JINGLE,
+    completionJingleLengthMs: 6325,
     otherRewards: ["Access to Master Tier", "Hunters' Rumours"],
     buildJournal,
     journalAsSent: true,

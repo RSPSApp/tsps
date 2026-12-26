@@ -1,4 +1,4 @@
-// Every line of the quest in rsprox.com 8904ca58 outside the interrogation, talk by talk: [tick, chat animation, speaker, words].
+// Every line of the quest in rsprox.com 8904ca58 but the interrogation's arguments, talk by talk: [tick, chat animation, speaker, words].
 module.exports = {
   notice: [
     [204, 555, "player", "A high price? I guess I am somewhat of an expert on finding things for museums..."],
@@ -137,6 +137,24 @@ module.exports = {
     [1130, 588, "Curator Haig Halen", "Welcome to the museum of Varrock."],
     [1138, 588, "player", "I found Xerna's Diadem..."],
     [1142, 575, "Curator Haig Halen", "Ah..."],
+  ],
+  opening: [
+    [1151, 597, "Curator Haig Halen", "So you found the diadem? That's... Er... That's wonderful news!"],
+    [1155, 589, "Curator Haig Halen", "I'm sure that the Grand Museum will be thrilled to hear it."],
+    [1159, 554, "player", "Do you know where I found it?"],
+    [1162, 596, "Curator Haig Halen", "I... No, why would I?"],
+    [1166, 588, "player", "Be honest with me, curator!"],
+    [1170, 596, "Curator Haig Halen", "I don't know what you're talking about!"],
+    [1174, 615, "player", "You can't just steal artefacts and claim them as your own for the museum!"],
+    [1176, 572, "Curator Haig Halen", "Steal?! I would never! You need to get your facts straight!"],
+    [1178, 592, "player", "The other museums will never trust you again!"],
+    [1180, 611, "Curator Haig Halen", "They'd understand my actions... I'm just trying to preserve history."],
+  ],
+  closing: [
+    [1224, 615, "player", "You can't just keep claiming these stolen goods as your own!"],
+    [1228, 597, "Curator Haig Halen", "I didn't steal anything! These are ethically acquired antiquities!"],
+    [1232, 556, "player", "What do you mean? How did you come into possession of Xerna's Diadem? I've heard all about your travels back here with it."],
+    [1237, 588, "Curator Haig Halen", "Well..."],
   ],
   story: [
     [1246, 589, "Curator Haig Halen", "Naturally, as soon as Varlamore opened, I was keen to visit their Grand Museum."],

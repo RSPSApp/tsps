@@ -369,105 +369,10 @@ test("EAA Betty's notes open interface 291 and the Varrock storeroom runs pickpo
   assert.notEqual(p.varbits.get(11207), 1, 'the display stays empty until after completion');
 });
 
-// The Wiki's "increase shame" options.
-const SHAMING = new Set([
-  "A real historian would never steal!",
-  "Are you even a real historian, or just a petty criminal?",
-  "Aren't you embarrassed to have stolen items in your collection?",
-  "Did you know Varlamore sends thieves to the Colosseum?",
-  "Do you really think you did the right thing?",
-  "Do your colleagues know what you've done? What do they think?",
-  "Hand that artefact back this instant!",
-  "How will Varlamorians learn their history now?",
-  "How would you feel if someone came in here and stole all your stuff?",
-  "I guess you were just in it for the glory, were you?",
-  "I thought archaeology was cool. I didn't realise it was just thieving!",
-  "If you're looking for stolen goods, I can get my hands on plenty.",
-  "Is everything here stolen from other museums?",
-  "Just give it back already!",
-  "Look me in the eye and tell me you did the right thing.",
-  "Nobody wants to see stolen goods on display!",
-  "So can anyone just go around stealing and call it archaeology?",
-  "Stealing is against the law!",
-  "Stealing is stealing, no matter how you try to justify it.",
-  "Think of the Varlamorian children who won't get to see this artefact.",
-  "This is stealing! Thieving! Taking what's not yours!",
-  "Varlamore might close their lands again after this.",
-  "Varlamore might never let you and your colleagues visit again!",
-  "You can't justify theft by saying it's for preservation.",
-  "You could have damaged the artefact!",
-  "You ought to be ashamed.",
-  "You should give Varlamore a chance before stealing their stuff.",
-  "You're a disgrace to your entire profession!",
-  "You're a loose cannon.",
-  "You're hoarding artefacts, but you should be sharing them!",
-  "You're not above the law! You stole this stuff!",
-  "You're setting a terrible example.",
-  "You're supposed to protect history, not steal it!",
-  "You've betrayed the trust of Varlamore.",
-  "You've committed a crime.",
-]);
-function confront(h, p) {
-  at(p, 3256, 3447); h.quest.setStage(p, 28);
+test('EAA the hand-off: the curator agrees (36) and Herminius completes it at 38 (the scenes: ethically-acquired-antiquities-scene.test.cjs)', () => {
+  const { h, p } = eaa(); p.items.set(I.BETTYS_NOTES, 1); at(p, 3258, 3447); h.quest.setStage(p, 34);
   h.namedNpcs.get('Curator Haig Halen')['Talk-to']({ player: p, npcId: N.CURATOR_HAIG_HALEN });
-  continueToMenu(h, p); h.choose(p, "I found Xerna's Diadem...");
-  h.continueUntil(p, () => p.text === 'Ah...'); p.manager.advance();
-}
-const shameOf = p => p.varbits.get(11199);
-const lastTurn = p => p.log.findLast(row => row[0] === 'sendCameraRotateBy')?.slice(1);
-
-test('EAA interrogation: private museum, Haig actor, meter at 50, captured -4/+4 opening, three-option rounds and speaker turns', () => {
-  const { h, p } = eaa(); confront(h, p);
-  assert.equal(p.blocked, true); assert.equal(p.varbits.get(542), 1); assert.equal(p.varbits.get(6719), 2);
-  h.tick(2); assert.equal(p.getLocation().getX(), 3258); assert.equal(p.getLocation().getY(), 3449); assert.ok(p.getArea());
-  const actor = h.npcs.find(npc => npc.id === N.CURATOR_HAIG_HALEN_2); assert.ok(actor); assert.deepEqual([actor.x, actor.y], [3256, 3449]);
-  h.tick(1); assert.deepEqual(p.log.findLast(row => row[0] === 'sendCameraLookAt').slice(1), [3256, 3449, 220, { rate: 232, rate2: 100 }]);
-  h.tick(3); assert.equal(shameOf(p), 50); assert.match(p.text, /^So you found the diadem/);
-  h.continueUntil(p, () => p.text === "I don't know what you're talking about!"); assert.equal(h.quest.getStage(p), 30);
-  p.manager.advance(); assert.ok(p.log.some(row => row[0] === 'sendSubInterface' && row[2] === 881));
-  p.manager.advance(); assert.match(p.text, /^Steal\?!/); assert.equal(shameOf(p), 46); assert.deepEqual(lastTurn(p), [0, 1024, 5, 'linear']);
-  p.manager.advance(); assert.deepEqual(lastTurn(p), [0, -1024, 5, 'linear']);
-  p.manager.advance(); assert.match(p.text, /^They'd understand/); assert.equal(shameOf(p), 50); assert.deepEqual(lastTurn(p), [0, 1024, 5, 'linear']);
-  p.manager.advance(); assert.ok(p.prompt); assert.deepEqual(lastTurn(p), [0, -1024, 5, 'linear'], 'the menu turns back to the player');
-  const seen = new Set();
-  for (let round = 0; round < 30 && h.quest.getStage(p) === 30; round++) {
-    if (!p.prompt) { p.manager.advance(); continue; }
-    assert.equal(p.prompt.options.length, 3);
-    const menu = p.prompt.options.join('|'); assert.ok(!seen.has(menu), 'each group of three appears once'); seen.add(menu);
-    const before = shameOf(p), pick = p.prompt.options.find(option => SHAMING.has(option));
-    assert.ok(pick, `every captured menu offers a shaming option: ${menu}`);
-    h.choose(p, pick); p.manager.advance();
-    const rise = shameOf(p) - before; assert.ok(rise >= 4 && rise <= 9 || shameOf(p) === 100, `rise ${rise}`);
-    p.manager.advance();
-  }
-  assert.equal(shameOf(p), 100); assert.equal(h.quest.getStage(p), 32);
-  assert.match(p.text, /^You can't just keep claiming/); assert.ok(p.log.some(row => row[0] === 'closeSubInterface' && row[1] === ((161 << 16) | 1)));
-  p.manager.advance(); assert.match(p.text, /^I didn't steal anything!/);
-  assert.deepEqual(p.log.findLast(row => row[0] === 'sendCameraLookAt').slice(1), [3256, 3449, 220, { rate: 232, rate2: 100 }]);
-});
-
-test('EAA flashback replays the Grand Museum scene and returns to Haig; the hand-off sets 36 and Herminius completes at 38', () => {
-  const { h, p } = eaa(); p.items.set(I.BETTYS_NOTES, 1); confront(h, p); h.tick(6);
-  for (let step = 0; step < 200 && h.quest.getStage(p) < 32; step++) {
-    if (p.prompt) h.choose(p, p.prompt.options.find(option => SHAMING.has(option))); else p.manager.advance();
-  }
-  h.continueUntil(p, () => p.text === 'Well...'); p.manager.advance(); h.tick(2);
-  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [1712, 3167]);
-  const haig = h.npcs.findLast(npc => npc.id === N.CURATOR_HAIG_HALEN_2 && !npc.removed), thief = h.npcs.find(npc => npc.id === N.THIEF_18);
-  assert.deepEqual([haig.x, haig.y, thief.x, thief.y], [1704, 3165, 1720, 3164]);
-  assert.ok(h.npcs.filter(npc => npc.id === N.CURATOR_HAIG_HALEN_2).every(npc => npc === haig || npc.removed), 'the confrontation actor is gone');
-  h.tick(4); assert.match(p.text, /^Naturally/); assert.deepEqual(haig.animations, [857]);
-  p.manager.advance(); p.manager.advance(); assert.match(p.text, /^All of a sudden/); p.manager.advance();
-  assert.deepEqual([haig.walkingTo.getX(), thief.walkingTo.getX()], [1710, 1714]);
-  h.tick(1); assert.deepEqual(p.log.findLast(row => row[0] === 'sendCameraMoveTo').slice(1), [1712, 3160, 300, { cycles: 210, easing: 'ease_out_sine', ignoreTerrain: true }]);
-  h.tick(6); assert.match(p.text, /^It was a thief!/); p.manager.advance(); p.manager.advance();
-  h.tick(4); assert.deepEqual(haig.animations, [857, 11736, 11737, 11736]); assert.deepEqual(thief.animations, [11738, 9101]);
-  h.tick(1); assert.match(p.text, /^He went down easily/); p.manager.advance(); p.manager.advance();
-  assert.deepEqual(haig.animations.at(-1), 827);
-  h.tick(4); assert.equal(h.quest.getStage(p), 34); h.tick(2);
-  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [3258, 3447]); assert.equal(p.getArea(), null);
-  assert.equal(p.blocked, false); assert.equal(p.varbits.get(542), 0); assert.ok(h.npcs.filter(npc => npc.id >= 13816).every(npc => npc.removed));
-  h.tick(4); assert.equal(p.text, "Now I don't know what to do...");
+  assert.equal(p.text, "Now I don't know what to do...");
   h.continueUntil(p, () => p.text.startsWith('Okay...')); assert.equal(h.quest.getStage(p), 36);
   h.continueUntil(p, () => !p.manager.getCurrent());
   at(p, 1712, 3162); h.talk(p, N.CURATOR_HERMINIUS); continueToMenu(h, p); h.choose(p, 'About that empty display...');
@@ -478,29 +383,6 @@ test('EAA flashback replays the Grand Museum scene and returns to Haig; the hand
   h.tick(64); assert.notEqual(p.varbits.get(11207), 1);
   at(p, 1712, 3134); for (const left of h.hooks.onZoneExit) left({ player: p }); h.tick(1);
   h.hooks.onPlayerProcess.forEach(fn => fn({ player: p })); assert.equal(p.varbits.get(11207), 1);
-});
-
-test('EAA failed interrogation and logout both return the player to Haig with controls back; talking again starts over', () => {
-  const { h, p } = eaa(); confront(h, p); h.tick(6);
-  for (let step = 0; step < 200 && shameOf(p) > 0; step++) {
-    if (p.prompt) h.choose(p, p.prompt.options.find(option => !SHAMING.has(option)) ?? p.prompt.options[0]); else p.manager.advance();
-  }
-  h.continueUntil(p, () => p.text.startsWith('Oh, pish posh!')); p.manager.advance(); h.tick(2);
-  assert.equal(h.quest.getStage(p), 30); assert.equal(p.getArea(), null); assert.equal(p.blocked, false);
-  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [3258, 3447]);
-  p.manager.reset(); h.namedNpcs.get('Curator Haig Halen')['Talk-to']({ player: p, npcId: N.CURATOR_HAIG_HALEN });
-  continueToMenu(h, p); assert.ok(p.prompt.options.includes("I found Xerna's Diadem..."));
-  const q = eaa(); confront(q.h, q.p); q.h.tick(6); q.p.manager.advance();
-  q.h.hooks.onPlayerLogout[0]({ player: q.p });
-  assert.equal(q.p.blocked, false); assert.equal(q.p.getArea(), null); assert.deepEqual([q.p.getLocation().getX(), q.p.getLocation().getY()], [3258, 3447]);
-  const cameras = q.p.log.length; q.h.tick(20); assert.equal(q.p.log.filter(row => String(row[0]).startsWith('sendCamera')).length, q.p.log.slice(0, cameras).filter(row => String(row[0]).startsWith('sendCamera')).length);
-});
-
-test('EAA closing the scene dialogue (Escape) brings the line or menu back instead of stranding the player', () => {
-  const { h, p } = eaa(); confront(h, p); h.tick(6);
-  assert.match(p.text, /^So you found/); p.manager.reset(); p.text = ''; h.tick(1); assert.match(p.text, /^So you found/);
-  for (let step = 0; step < 20 && !p.prompt; step++) p.manager.advance();
-  const menu = p.prompt.options; p.prompt = null; h.tick(1); assert.deepEqual(p.prompt.options, menu);
 });
 
 // ---------------------------------------------------------------------------

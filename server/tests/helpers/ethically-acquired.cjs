@@ -213,12 +213,12 @@ function force(f) {
   const move = new h.core.ForceMovement(f.player.getLocation().clone(), new h.core.Location(0, 2), 0, 60, 0, 819);
   h.core.TaskManager.submit(new h.core.ForceMovementTask(f.player, 2, move));
 }
-function make(f) {
+function make(f, execute = () => {}) {
   let opened = 0;
   h.PM.createApi("AntiquitiesMenu").onCustomEvent("interface:opened", ({ player, groupId }) => {
     if (player === f.player && groupId === 270) opened++;
   });
-  OTHERS["a creation menu"][1](f.player);
+  f.player.getPacketSender().sendCreationMenu(new h.core.CreationMenu(ELSE, [FILLER], { execute }));
   assert.deepEqual([opened, chat(f)], [1, 270]);
 }
 

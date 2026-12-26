@@ -1,9 +1,10 @@
 /**
  * Ethically Acquired Antiquities (members).
  *
- * Behaviour follows the complete quest in RSProx recording 1695 (revision 226, ticks
- * 7114-7934); the words come from the "Ethically Acquired Antiquities" transcript page
- * (OSRS Wiki). Evidence and remaining gaps: docs/p2p-varlamore-group-2-parity.md.
+ * Behaviour follows three whole runs of the quest: rsprox.com 8904ca58 (t200-1441) and caac6192
+ * (t25571-26803), both revision 243, and rsprox.net 1695 (revision 226, t7114-7934). The words come
+ * from the "Ethically Acquired Antiquities" transcript page (OSRS Wiki). Evidence and remaining
+ * gaps: docs/quests/ethically-acquired-antiquities/README.md.
  *
  * Stages live in varbit 11193 "eaa" (varp 4400, bits 0-6), as captured:
  *
@@ -29,8 +30,8 @@
  * Side flags are mirrored to the cache's own varbits: 11194 investigated display, 11195
  * tools, 11196-11198 questioned citizen/tourist/academic, 11199 shame (0-100), 11200
  * crewmember favour, 11201 crafting favour, 11204 given sails, 11205 fixed sails, 11206
- * given notes and 11207 diadem (the display multi-loc 55377). The capture never sets
- * 11202 (Betty told about the note) and sets 11207 only after completion.
+ * given notes, 11207 diadem (the display multi-loc 55377) and 11208 the storeroom's two crates.
+ * No recording sets 11202 (Betty told about the note), and 11207 comes only after completion.
  *
  * Every NPC is the world's own (npc-spawns.json). The visitors are any Citizen, Tourist or
  * Academic in the Grand Museum; the charter crew are matched by name at the Cothon and the
@@ -40,26 +41,17 @@
  */
 module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
   const { giveReward } = require("../QuestRuntime");
-  const { standsIn, closeSideTabs, reopenSideTabs } = require("../QuestScenes");
   const {
-    ActionDialogue,
     Animation,
-    Boundary,
     ChatType,
     CountdownTask,
-    DialogueChainBuilder,
     GameObject,
     ItemIdentifiers,
     Location,
-    MultiChatboxPrompt,
     NpcDefinition,
-    NpcDialogue,
     NpcIdentifiers,
     ObjectIdentifiers,
-    PlayerDialogue,
-    PrivateArea,
     Skill,
-    StatementDialogue,
     TaskManager,
   } = api.core;
   const { registerQuest, refreshQuestList, loadTranscripts, questStartMessage } = require("../QuestRuntime");
@@ -67,7 +59,8 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
   const { gone } = require("../../world/ScopedTalks");
   const { renuUnlocked } = require("../../world/quetzals/Common.Quetzals");
   const talks = require("../ethicallyacquired/Talk.EthicallyAcquired")(api, "Ethically Acquired Antiquities");
-  const { headOf, setHead } = require("../ethicallyacquired/ChatHeads.EthicallyAcquired");
+  const createInterrogation = require("../ethicallyacquired/Scene.EthicallyAcquired");
+  const { setHead } = require("../ethicallyacquired/ChatHeads.EthicallyAcquired");
   const { crossingFor } = require("../../objects/WallDoor.Doors");
   const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
   ObstacleRunner.init(api);
@@ -92,8 +85,6 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
   const GIVEN_NOTES_VARBIT = 11206;
   const DIADEM_VARBIT = 11207;
   const CRATES_VARBIT = 11208; // eaa_crate_search
-  const CUTSCENE_STATUS_VARBIT = 542; // cutscene_status
-  const MINIMAP_STATE_VARBIT = 6719; // minimap_state
 
   const STAGE_STARTED = 2;
   const STAGE_INVESTIGATE = 4;
@@ -223,26 +214,8 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
   const SHAME_START = 50;
   const SHAME_OPENING = [-4, 4];
   const SHAME_STEP_MIN = 4;
-  const SHAME_STEP_MAX = 9;
-  const SHAME_INTERFACE = 881;
-  const OVERLAY_UID = (161 << 16) | 1;
-  const FADE_INTERFACE = 174;
-  const CAMERA_RATES = { rate: 232, rate2: 100 };
-  const TURN_YAW = 1024;
-  const TURN_CYCLES = 5;
-  const VARROCK_MUSEUM = [3240, 3280, 3430, 3470];
-  const FORTIS_MUSEUM = [1695, 1730, 3150, 3175];
-  const CONFRONT_TILE = [3258, 3449];
-  const CONFRONT_HAIG_TILE = [3256, 3449];
-  const CONFRONT_CAMERA = [3257, 3449, 221];
-  const LOOK_AT_HAIG = [3256, 3449, 220];
-  const LOOK_AT_PLAYER = [3258, 3449, 220];
-  const SCENE_END_TILE = [3258, 3447];
-  const HAIG_TALK_ANIMATION = 857;
-  const HAIG_PUNCH_ANIMATIONS = [11736, 11737, 11736];
-  const THIEF_SWING_ANIMATION = 11738;
-  const THIEF_FALL_ANIMATION = 9101;
-  const PICKUP_ANIMATION = 827;
+  const SHAME_RISE_MAX = 14;
+  const SHAME_FALL_MAX = 9;
 
   const SHAME_INCREASE_OPTIONS = new Set([
     "A real historian would never steal!",
@@ -392,8 +365,6 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
   const HAIG_CONFRONTED_LINE = "Ah...";
   const HAIG_RETURN_LINE = "Okay... I'll have it sent back at once.";
 
-  /** Player -> the running interrogation/cutscene. */
-  const scenes = new Map();
   /** Players with the display's notice open, before the quest -> the teleports so far as it opened. */
   const readingDisplay = new WeakMap();
   /** The same for Betty's notes, open for the first time. */
@@ -746,7 +717,7 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
       if (stage >= STAGE_CONFRONT && stage < STAGE_CUTSCENE && text === HAIG_CONFRONTED_LINE) {
         event.after = () => {
           talks.endAt(event);
-          beginInterrogation(player);
+          interrogation.begin(player);
         };
       }
       if (stage === STAGE_CUTSCENE_END) at(HAIG_RETURN_LINE, () => advanceStage(player, STAGE_RETURN));
@@ -1016,7 +987,7 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
     const { player } = event;
     const stage = quest.getStage(player);
     const variant = selectHaigVariant(player);
-    if (!variant || scenes.has(player)) return false;
+    if (!variant || interrogation.running(player)) return false;
     event.handled = true;
     if (stage >= STAGE_CUTSCENE && stage < STAGE_RETURN) {
       advanceStage(player, STAGE_CUTSCENE_END);
@@ -1103,311 +1074,61 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
   // The interrogation and Haig's story
   // ==========================================================================
 
-  class EaaScene extends PrivateArea {
-    constructor(player, [minX, maxX, minY, maxY]) {
-      super([new Boundary(minX, maxX, minY, maxY, 0)]);
-      this.owner = player;
-    }
-    canAttack() { return false; }
-    canTeleport() { return false; }
-    postLeave(mobile, logout) {
-      const scene = scenes.get(mobile);
-      if (mobile === this.owner && scene?.area === this) {
-        scene.area = null;
-        scene.leftArea = this;
-        endScene(mobile, logout);
-      }
-      super.postLeave(mobile, logout);
-    }
+  /** Of the transcript's steps after the scene's start, those up to its menus, and the menus and what follows them. */
+  function interrogationSteps() {
+    const steps = stepsAfter(variantSteps(V_HAIG_FOUND), INTERROGATION_START_STEP);
+    const at = steps.findIndex((step) => step.type === "choice");
+    return { opening: steps.slice(0, at), options: steps[at]?.options ?? [], closing: steps[at + 1] };
   }
 
-  /** A fade back in leaves the full-screen fade overlay mounted on 161:1 once the script has run (#2640). Take it down then, but only if it is still the interface mounted there: a ladder or transport that mounted something else in the meantime is not ours to close, and a later fade out is a new mount. */
-  function fade(player, out) {
-    const mount = player.getPacketSender().mountSubInterface(OVERLAY_UID, FADE_INTERFACE, 1, {
-      postScripts: [{ scriptId: 948, args: out ? [0, 255, 0, 0, 50] : [0, 0, 0, 255, 50] }],
-    });
-    if (!out) TaskManager.submit(new CountdownTask(player, 3, () => player.getPacketSender().closeSubInterfaceMount(mount)));
-  }
-
-  function controls(player, active) {
-    player.getMovementQueue().reset().setBlockMovement(active);
-    player.setUntargetable(active);
-    player.getPacketSender().sendVarbit(CUTSCENE_STATUS_VARBIT, active ? 1 : 0).sendVarbit(MINIMAP_STATE_VARBIT, active ? 2 : 0);
-    if (active) closeSideTabs(player);
-    else reopenSideTabs(player);
-  }
-
-  /** An empty chatbox the player cannot continue: the capture's held moments. */
-  function hold(player) {
-    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
-      new ActionDialogue(0, { execute: () => StatementDialogue.send(player, "", false) }, true)
-    ));
-  }
-
-  function cameraOn(player, look) {
-    player.getPacketSender().sendCameraMoveTo(...CONFRONT_CAMERA, CAMERA_RATES).sendCameraLookAt(...look, CAMERA_RATES);
-  }
-
-  function turn(player, yaw) {
-    player.getPacketSender().sendCameraRotateBy(0, yaw, TURN_CYCLES, "linear");
-  }
-
-  function actor(player, scene, id, [x, y], face) {
-    const npc = api.spawnNpc({ id, x, y, z: 0, owner: player, ownerOnly: true, wanderRadius: 0 });
-    if (!npc) return null;
-    scene.area.add(npc);
-    scene.actors.push(npc);
-    npc.setPositionToFace(new Location(face[0], face[1], 0));
-    return npc;
-  }
-
-  function enterArea(player, scene, bounds) {
-    scene.area = new EaaScene(player, bounds);
-    scene.area.enter(player);
-  }
-
-  function removeActors(scene) {
-    for (const npc of scene.actors.splice(0)) api.removeNpc(npc);
-  }
-
-  /** Plays scene lines in order; each step can act as its line appears. */
-  function play(player, steps, done) {
-    const scene = scenes.get(player);
-    if (!scene) return;
-    const [step, ...rest] = steps;
-    if (!step) {
-      done?.();
-      return;
-    }
-    scene.resume = () => play(player, steps, done);
-    step.before?.();
-    const chain = new DialogueChainBuilder();
-    const head = headOf(step.player ? "player" : "Curator Haig Halen", step.text);
-    chain.add(step.player ? new PlayerDialogue(0, step.text, head) : new NpcDialogue(0, HAIG_ACTOR_NPC_ID, step.text, undefined, head));
-    chain.add(new ActionDialogue(1, { execute: () => play(player, rest, done) }));
-    player.getDialogueManager().startDialogues(chain);
-  }
-
-  /** A transcript line as a scene step. */
-  function sceneLine(step, before) {
-    return { player: step.player !== undefined, text: step.player ?? step.text, before };
-  }
-
-  function beginInterrogation(player) {
-    if (scenes.has(player)) return;
-    const scene = { actors: [], area: null, menus: [], resume: null };
-    scenes.set(player, scene);
-    controls(player, true);
-    hold(player);
-    fade(player, true);
-    later(scene, 2, () => {
-      enterArea(player, scene, VARROCK_MUSEUM);
-      player.moveTo(new Location(...CONFRONT_TILE, 0));
-      player.setPositionToFace(new Location(CONFRONT_TILE[0] - 1, CONFRONT_TILE[1], 0));
-      scene.haig = actor(player, scene, HAIG_ACTOR_NPC_ID, CONFRONT_HAIG_TILE, CONFRONT_TILE);
-    });
-    later(scene, 3, () => cameraOn(player, LOOK_AT_HAIG));
-    later(scene, 4, () => fade(player, false));
-    later(scene, 6, () => {
-      setShame(player, SHAME_START);
-      cameraOn(player, LOOK_AT_HAIG);
-      play(player, openingSteps(player, scene), () => shameRound(player));
-    });
-    scene.watchdog = () => watch(player, scene);
-    later(scene, 1, scene.watchdog);
-  }
-
-  /** The recorded opening, from the transcript's lines, with the capture's camera and meter. */
-  function openingSteps(player, scene) {
-    const lines = stepsAfter(variantSteps(V_HAIG_FOUND), INTERROGATION_START_STEP);
-    const opening = lines.slice(0, lines.findIndex((step) => step.type === "choice"));
-    const cues = [
-      () => cameraOn(player, LOOK_AT_HAIG),
-      () => scene.haig?.performAnimation(new Animation(HAIG_TALK_ANIMATION)),
-      () => cameraOn(player, LOOK_AT_PLAYER),
-      () => cameraOn(player, LOOK_AT_HAIG),
-      () => cameraOn(player, LOOK_AT_PLAYER),
-      () => { cameraOn(player, LOOK_AT_HAIG); advanceStage(player, STAGE_SHAME); },
-      () => { cameraOn(player, LOOK_AT_PLAYER); player.getPacketSender().sendSubInterface(OVERLAY_UID, SHAME_INTERFACE, 1); },
-      () => { turn(player, TURN_YAW); setShame(player, shame(player) + SHAME_OPENING[0]); },
-      () => turn(player, -TURN_YAW),
-      () => { turn(player, TURN_YAW); setShame(player, shame(player) + SHAME_OPENING[1]); },
-    ];
-    return opening.map((step, index) => sceneLine(step, cues[index]));
-  }
-
-  /** The transcript's argument options, in its fixed groups of three. */
+  /** The argument options, in the transcript's fixed groups of three. */
   function shameMenus() {
-    const options = stepsAfter(variantSteps(V_HAIG_FOUND), INTERROGATION_START_STEP).find((step) => step.type === "choice")?.options ?? [];
-    const menus = [];
+    const { options } = interrogationSteps(), menus = [];
     for (let index = 0; index + 3 <= options.length; index += 3) menus.push(options.slice(index, index + 3));
     return menus;
   }
 
-  function shameStep() {
-    return SHAME_STEP_MIN + Math.floor(Math.random() * (SHAME_STEP_MAX - SHAME_STEP_MIN + 1));
+  /** What is said once the meter is full or empty, up to the next scene. */
+  function verdict(stepId) {
+    const steps = stepById(variantSteps(V_HAIG_FOUND), stepId)?.steps ?? [];
+    return steps.slice(0, steps.findIndex((step) => step.type === "action" || step.type === "end"));
   }
 
-  // ponytail: the capture shows +4..+9 for shaming options; the falls for the Wiki's
-  // "decrease" options and the order of menus are not recorded, so both are random.
-  function shameRound(player) {
-    const scene = scenes.get(player);
-    if (!scene) return;
-    if (scene.menus.length === 0) scene.menus = shameMenus().sort(() => Math.random() - 0.5);
-    const menu = scene.menus.shift();
-    turn(player, -TURN_YAW);
-    const present = () => {
-      player.getDialogueManager().reset();
-      api.sendMultiChatboxPrompt(player, "Select an option", ...menu.flatMap((option) => [option.text, () => answer(player, option)]));
-    };
-    scene.resume = present;
-    present();
-  }
-
-  function answer(player, option) {
-    const [said, reply] = option.steps ?? [];
-    const delta = (SHAME_INCREASE_OPTIONS.has(option.text) ? 1 : -1) * shameStep();
-    const steps = [sceneLine(said ?? { player: option.text })];
-    if (reply) steps.push(sceneLine(reply, () => { turn(player, TURN_YAW); setShame(player, shame(player) + delta); }));
-    play(player, steps, () => {
-      if (shame(player) >= SHAME_MAX) interrogationOver(player, true);
-      else if (shame(player) <= 0) interrogationOver(player, false);
-      else shameRound(player);
-    });
-  }
-
-  function interrogationOver(player, passed) {
-    const variant = variantSteps(V_HAIG_FOUND);
-    const lines = stepsAfter(variant, INTERROGATION_START_STEP);
-    const closing = lines[lines.findIndex((step) => step.type === "choice") + 1];
-    const branch = stepById(variant, passed ? INTERROGATION_PASSED_STEP : INTERROGATION_FAILED_STEP)?.steps ?? [];
-    const spoken = branch.slice(0, branch.findIndex((step) => step.type === "action" || step.type === "end"));
-    const steps = [sceneLine(closing, () => {
-      if (passed) advanceStage(player, STAGE_CUTSCENE);
-      turn(player, -TURN_YAW);
-      player.getPacketSender().closeSubInterface(OVERLAY_UID);
-    })];
-    spoken.forEach((step, index) => steps.push(sceneLine(step, () => cameraOn(player, index % 2 === 0 ? LOOK_AT_HAIG : LOOK_AT_PLAYER))));
-    play(player, steps, () => (passed ? flashback(player) : walkOut(player)));
-  }
-
-  /** Haig's story in the Grand Museum, with the capture's actors, timing and pans. */
-  function flashback(player) {
-    const scene = scenes.get(player);
-    if (!scene) return;
-    scene.resume = null;
-    hold(player);
-    fade(player, true);
-    const story = stepsAfter(variantSteps(V_HAIG_FOUND), CUTSCENE_BEGIN_STEP).filter((step) => step.type === "line");
-    later(scene, 2, () => {
-      removeActors(scene);
-      const previous = scene.area;
-      scene.area = null;
-      previous?.leave(player, false);
-      enterArea(player, scene, FORTIS_MUSEUM);
-      player.moveTo(new Location(1712, 3167, 0));
-      scene.haig = actor(player, scene, HAIG_ACTOR_NPC_ID, [1704, 3165], [1702, 3165]);
-      scene.thief = actor(player, scene, THIEF_ACTOR_NPC_ID, [1720, 3164], [1722, 3164]);
-    });
-    later(scene, 3, () => player.getPacketSender().sendCameraMoveTo(1712, 3160, 500, CAMERA_RATES).sendCameraLookAt(1702, 3166, 499, CAMERA_RATES));
-    later(scene, 4, () => fade(player, false));
-    later(scene, 6, () => play(player, [
-      sceneLine(story[0], () => scene.haig?.performAnimation(new Animation(HAIG_TALK_ANIMATION))),
-      sceneLine(story[1]),
-      sceneLine(story[2], () => scene.haig?.setPositionToFace(new Location(1720, 3165, 0))),
-    ], () => thiefAppears(player, scene, story)));
-  }
-
-  function thiefAppears(player, scene, story) {
-    scene.resume = null;
-    hold(player);
-    scene.haig?.getMovementQueue().addSteps(new Location(1705, 3164, 0));
-    scene.haig?.getMovementQueue().addSteps(new Location(1710, 3164, 0));
-    scene.thief?.getMovementQueue().addSteps(new Location(1714, 3164, 0));
-    later(scene, 1, () => player.getPacketSender()
-      .sendCameraMoveTo(1712, 3160, 300, { cycles: 210, easing: "ease_out_sine", ignoreTerrain: true })
-      .sendCameraLookAt(1712, 3168, 499, { cycles: 210, easing: "ease_out_sine" }));
-    later(scene, 7, () => play(player, [sceneLine(story[3]), sceneLine(story[4])], () => fight(player, scene, story)));
-  }
-
-  function fight(player, scene, story) {
-    scene.resume = null;
-    hold(player);
-    scene.haig?.setMovementSteps?.(2);
-    scene.haig?.getMovementQueue().addSteps(new Location(1712, 3164, 0));
-    scene.thief?.getMovementQueue().addSteps(new Location(1713, 3164, 0));
-    later(scene, 1, () => {
-      scene.haig?.setMovementSteps?.(1);
-      scene.haig?.performAnimation(new Animation(HAIG_PUNCH_ANIMATIONS[0]));
-      scene.thief?.performAnimation(new Animation(THIEF_SWING_ANIMATION));
-    });
-    later(scene, 2, () => scene.haig?.performAnimation(new Animation(HAIG_PUNCH_ANIMATIONS[1])));
-    later(scene, 3, () => scene.haig?.performAnimation(new Animation(HAIG_PUNCH_ANIMATIONS[2])));
-    later(scene, 4, () => scene.thief?.performAnimation(new Animation(THIEF_FALL_ANIMATION)));
-    later(scene, 5, () => play(player, [sceneLine(story[5]), sceneLine(story[6])], () => storyEnds(player, scene)));
-  }
-
-  function storyEnds(player, scene) {
-    scene.resume = null;
-    hold(player);
-    scene.haig?.performAnimation(new Animation(PICKUP_ANIMATION));
-    later(scene, 3, () => scene.haig?.getMovementQueue().addSteps(new Location(1712, 3161, 0)));
-    later(scene, 4, () => {
-      advanceStage(player, STAGE_CUTSCENE_END);
-      fade(player, true);
-    });
-    later(scene, 6, () => leaveScene(player, true));
-  }
-
-  /** Back to Haig in the Varrock Museum: fade in, then (after the story) his reply. */
-  function leaveScene(player, afterStory) {
-    if (!scenes.has(player)) return;
-    endScene(player, false);
-    later(player, 2, () => fade(player, false));
-    if (afterStory) later(player, 4, () => playAfterCutscene(player));
-  }
-
-  /** A failed interrogation fades back to the museum; talking to Haig again starts over. */
-  function walkOut(player) {
-    const scene = scenes.get(player);
-    if (!scene) return;
-    scene.resume = null;
-    hold(player);
-    fade(player, true);
-    later(scene, 2, () => leaveScene(player, false));
-  }
+  const interrogation = createInterrogation(api, {
+    actors: { haig: HAIG_ACTOR_NPC_ID, thief: THIEF_ACTOR_NPC_ID },
+    script: {
+      opening: () => interrogationSteps().opening,
+      menus: shameMenus,
+      closing: () => interrogationSteps().closing,
+      passed: () => verdict(INTERROGATION_PASSED_STEP),
+      failed: () => verdict(INTERROGATION_FAILED_STEP),
+      story: () => stepsAfter(variantSteps(V_HAIG_FOUND), CUTSCENE_BEGIN_STEP).filter((step) => step.type === "line"),
+    },
+    shame: {
+      get: shame,
+      set: setShame,
+      raises: (option) => SHAME_INCREASE_OPTIONS.has(option),
+      // caac6192 t26521 rises 79 -> 93. A uniform roll across the observed bounds
+      // is inferred. No public run shows a wrong answer, so keep our 4-9 fall.
+      step(raises) {
+        const max = raises ? SHAME_RISE_MAX : SHAME_FALL_MAX;
+        const amount = SHAME_STEP_MIN + Math.floor(Math.random() * (max - SHAME_STEP_MIN + 1));
+        return raises ? amount : -amount;
+      },
+      start: SHAME_START,
+      max: SHAME_MAX,
+      opening: SHAME_OPENING,
+    },
+    reached: {
+      shame: (player) => advanceStage(player, STAGE_SHAME),
+      story: (player) => advanceStage(player, STAGE_CUTSCENE),
+      end: (player) => advanceStage(player, STAGE_CUTSCENE_END),
+    },
+    finished: playAfterCutscene,
+  });
 
   function playAfterCutscene(player) {
     talks.play(player, HAIG_NPC_ID, V_HAIG_FOUND, (steps) => stepsAfter(steps, CUTSCENE_END_STEP));
-  }
-
-  /** Ends any scene: actors gone, controls and camera back, the player back with Haig. */
-  function endScene(player, logout) {
-    const scene = scenes.get(player);
-    if (!scene) return;
-    scenes.delete(player);
-    TaskManager.cancelTasks(scene);
-    removeActors(scene);
-    controls(player, false);
-    player.getPacketSender().closeSubInterface(OVERLAY_UID).sendCameraReset();
-    const area = scene.area;
-    const inside = standsIn(area ?? scene.leftArea, player);
-    scene.area = null;
-    if (area && player.getArea() === area) area.leave(player, logout);
-    // A death's respawn has already put them somewhere else, which stays.
-    if (inside) {
-      player.moveTo(new Location(...SCENE_END_TILE, 0));
-      player.setPositionToFace(new Location(SCENE_END_TILE[0] - 1, SCENE_END_TILE[1], 0));
-    }
-    if (!logout) player.getDialogueManager().reset();
-  }
-
-  /** A scene dialogue or menu closed by the player (Escape, a click) comes back. */
-  function watch(player, scene) {
-    if (scenes.get(player) !== scene) return;
-    const open = player.getDialogueManager().isActive?.() === true || MultiChatboxPrompt.getPending?.(player);
-    if (!open && scene.resume) scene.resume();
-    later(scene, 1, scene.watchdog);
   }
 
   // ==========================================================================
@@ -1617,10 +1338,6 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
     refreshQuestList(player);
   }
 
-  function handleLogout({ player }) {
-    if (player) endScene(player, true);
-  }
-
   api.persistAttribute(FLAGS_ATTRIBUTE, 0);
   api.persistAttribute(INFORMANT_ATTRIBUTE);
   api.persistAttribute(SHAME_ATTRIBUTE, 0);
@@ -1679,5 +1396,4 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
   api.onPlayerProcess(checkReturn);
   api.onCustomEvent("player:bootstrap-complete", syncSideVarbits);
   api.onPlayerLogin(handleLogin);
-  api.onPlayerLogout(handleLogout);
 };

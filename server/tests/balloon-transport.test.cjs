@@ -16,6 +16,7 @@ const { CachePipeline } = require('../dist/game/cache/CachePipeline');
 const core = PluginManager.getCoreApi();
 
 let Common, Travel, Controls, tasks, questDone, pets;
+const startedQuests = new Set();
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, '..'));
@@ -32,6 +33,7 @@ before(async () => {
     onCustomEvent(name, handler) { if (name === 'entrana:check-items') entranaCheck = handler; },
     emitCustomEvent(name, event) {
       if (name === 'quest:is-complete') event.complete = questDone;
+      if (name === 'quest:is-started') event.started = startedQuests.has(event.key);
       if (name === 'entrana:check-items') entranaCheck(event);
     },
   }, { get: (target, key) => target[key] ?? (() => {}) });
@@ -43,6 +45,7 @@ before(async () => {
 beforeEach(() => {
   tasks = [];
   questDone = true;
+  startedQuests.clear();
   pets = [];
 });
 
@@ -376,6 +379,21 @@ test('no more than 40kg, the log aside, and no pet out', () => {
   owner.attributes['pets:current'] = { isRegistered: () => true };
   Travel.travel(owner, station('entrana'), station('taverley'));
   assert.equal(lastLine(owner), 'You need to put your pet into your inventory before the flight.');
+});
+
+test('the Grand Tree route shows Le Smith, unless the quest that replaces him has started; its stage sends it again', () => {
+  const player = fakePlayer();
+  Common.openRoute(player, station('gnome'));
+  const shown = () => [player.varbits[2870], player.varbits[5032]];
+  assert.deepEqual(shown(), [1, 1]);
+  startedQuests.add('monkey_madness_ii');
+  Common.questStageChanged({ player, key: 'cooks_assistant' });
+  assert.deepEqual(shown(), [1, 1], "another quest's stage is nothing to him");
+  Common.questStageChanged({ player, key: 'monkey_madness_ii' });
+  assert.deepEqual(shown(), [1, 0]);
+  const later = fakePlayer();
+  Common.openRoute(later, station('gnome'));
+  assert.deepEqual([later.varbits[2870], later.varbits[5032]], [1, 0], 'the route opened after the quest');
 });
 
 test('login sends the opened routes; logging out mid-flight lands the player; dying ends it', () => {

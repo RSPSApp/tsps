@@ -39,14 +39,23 @@ const CURRENCY_IDS = new Set([995, 6529, 21555]);
 /** loottracker_add_loot (npc, key, obj, count); cache script 7192. */
 const LOOT_TRACKER_SCRIPT = 7192;
 /**
- * Wiki (Drops): "Tradeable drops will remain on the ground for 200 game ticks", untradeable ones 300 (the
- * ground-item default). The recordings agree for tradeables (rsprox_transcripts/224/01463.txt tick 3491:
- * fiendish ashes and a bolt at reveal=100, despawn=200); they also show untradeable keys at 200, which the
- * Wiki overrides. Player drops keep 300 (232/00428.txt, 241/900032.txt: despawn=300).
- * "Tradeable" is the Wiki's (between players), not the cache's Grand Exchange flag: burnt meat and rings of
- * dueling below (8) trade but are not on the Exchange, and burnt meat drops at despawn=200 too (224/01463.txt tick 2092).
+ * A monster's drop lasts 200 ticks, tradeable (rsprox_transcripts/224/01463.txt tick 3491: fiendish ashes and a bolt)
+ * or not (242/920003.txt tick 14620: a mossy key; 242/920024.txt ticks 4153 and 6073: a hard clue's scroll box and an
+ * ensouled head). The Wiki (Drops) gives untradeable ones 300, but none of the 4,005 recorded has that.
+ * Player drops keep the 300 default (232/00428.txt, 241/900032.txt).
  */
-const TRADEABLE_DROP_DESPAWN_TICKS = 200;
+const MONSTER_DROP_DESPAWN_TICKS = 200;
+const CHAMPION_SCROLL_DESPAWN_TICKS = 18000;
+/** The drops recorded with another lifetime, by item id. */
+const RECORDED_DROP_DESPAWN_TICKS = new Map([
+  // Giant 242/920224.txt tick 350, ghoul 242/920576.txt tick 743, hobgoblin 243/922051.txt tick 11434; the other seven
+  // follow them.
+  ...[6798, 6799, 6800, 6801, 6802, 6803, 6804, 6805, 6806, 6807].map((itemId) => [itemId, CHAMPION_SCROLL_DESPAWN_TICKS]),
+  [1583, 100], // Fire feather: 243/970029.txt tick 1842
+  [1591, 100], // Jail key: 243/923357.txt tick 634
+  [7536, 500], // Fresh crab claw: 243/923738.txt tick 1957
+  [7959, 500], // Heavy box: 243/975876.txt tick 4302
+]);
 const BIRD_NEST_TABLE = "birdNest";
 const RING_OF_WEALTH_TABLES = new Set(["rareDrop", "gem", "megaRare"]);
 /** Brimstone key, Larran's key, Slayer's enchantment. */
@@ -1683,16 +1692,15 @@ function ownerLeaves({ player }) {
 }
 
 /**
- * A drop's ground options with the monster-drop lifetime: tradeable items last
- * {@link TRADEABLE_DROP_DESPAWN_TICKS}; untradeables, a drop's own `despawnDelay` and an instance's
- * own floor lifetime (PrivateArea.groundItemDespawnDelay) are left as they are. `area` is where the
+ * A drop's ground options with the monster-drop lifetime: {@link MONSTER_DROP_DESPAWN_TICKS}, or the item's own
+ * in {@link RECORDED_DROP_DESPAWN_TICKS}. A drop's own `despawnDelay` and an instance's own floor lifetime
+ * (PrivateArea.groundItemDespawnDelay) are left as they are. `area` is where the
  * stack lands (registerLocation's privateArea: the player's own by default).
  */
 function dropLifetime(player, itemId, options, area = player.getPrivateArea?.()) {
   if (options.despawnDelay != null) return options;
   if (area?.groundItemDespawnDelay?.() != null) return options;
-  if (ItemDefinition.forId(itemId)?.isPlayerTradeable?.() !== true) return options;
-  return { ...options, despawnDelay: TRADEABLE_DROP_DESPAWN_TICKS };
+  return { ...options, despawnDelay: RECORDED_DROP_DESPAWN_TICKS.get(itemId) ?? MONSTER_DROP_DESPAWN_TICKS };
 }
 
 /**

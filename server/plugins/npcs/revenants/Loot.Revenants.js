@@ -46,7 +46,7 @@ function ownsLootingBag(player) {
  * Drops land under the revenant for the killer; avarice notes them except secondary supplies and
  * uniques (Wiki: Amulet of avarice). The roll group matters: supplies can also occur on the main table.
  * Drops are put down by NpcDrops ("npc-drops:place"), so they get the same placement as any other kill's loot: the
- * 200-tick tradeable lifetime, the Loot Tracker entry, and coins into the pack when a worn ring of
+ * 200-tick lifetime, the Loot Tracker entry, and coins into the pack when a worn ring of
  * wealth has Currency collection on (#8338).
  */
 function dropLoot({ killer, npc, npcId }) {

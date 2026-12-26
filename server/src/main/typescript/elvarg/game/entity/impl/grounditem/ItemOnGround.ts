@@ -34,6 +34,8 @@ export class ItemOnGround {
     staticSpawn: boolean;
     /** Ticks this stack lasts on the floor; null keeps {@link ItemOnGroundManager.DESPAWN_DELAY}. */
     despawnDelay: number | null = null;
+    /** Ammunition the owner fired: it joins only other fired ammunition (ItemOnGroundManager.merge). */
+    firedAmmo: boolean = false;
     /** While set, the stack neither ages nor goes public (a mark of grace while its owner is logged out). */
     agingPaused: boolean = false;
     /** The players something in this stack came from who aren't stored since (SaveLinks); null for a spawn. */

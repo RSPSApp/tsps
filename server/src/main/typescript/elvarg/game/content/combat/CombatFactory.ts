@@ -2359,7 +2359,7 @@ export class CombatFactory {
             if (landed > 0 && landing) {
                 // The dropped shots keep the stack's meta: preset ammo (PvP presets) stays untradeable on the floor
                 // and comes back as preset ammo, owner-only like any untradeable ground item.
-                ItemOnGroundManager.registerLocation(player, new Item(ammoId, landed, firedMeta), landing, privateArea);
+                ItemOnGroundManager.registerFiredAmmo(player, new Item(ammoId, landed, firedMeta), landing, privateArea);
             }
         };
 

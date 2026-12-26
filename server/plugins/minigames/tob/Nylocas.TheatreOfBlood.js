@@ -18,7 +18,7 @@
  *   is turned back on the attacker and heals it.
  * - Hard Mode's Vasilias: its ranged attack hits everyone within 2 squares of its target; its magic attack
  *   goes on to everyone who isn't on its target's tile as it lands, unblockable, for more the further off
- *   they are, up to 4 tiles (MAGIC_BOUNCE).
+ *   they are, up to 4 tiles and 75 a ball (MAGIC_BOUNCE).
  * Cache: the supports (32862, breaking 32863, broken 32864) and their tiles and faces, and every mode's ids.
  * Captured, 16 rooms over Entry (101, 554), Normal (554, 1764, 1833, 1837, 3299) and Hard (1837, 1852):
  * - The lanes' tiles, and where each nylocas takes its aggressive id: on reaching the arena.
@@ -157,9 +157,10 @@ const RANGED_SPLASH = 2;
  * (rsprox 1837 t2483-t2614, 1852 t6680-t6815): at 1 tile 23 -> 13, 9 -> 5, 13 -> 7, 7 -> 3, 6 -> 3; at 2 tiles 12 -> 13, 7 -> 8;
  * at 4 tiles 15 -> 35, and 54 -> 80, 45 -> 85 and 45 -> 63, those three cut to the hitpoints left. It gives the first eight
  * exactly; no single share per tile does. Ours: 3 tiles, which none flew, and no more beyond 4, the furthest one flew.
- * Not the Wiki's cap of 75 (9 June 2021): two of those are over it.
+ * Ours too, a decision the sources don't settle: at most 75 a ball, once the distance is counted. The Wiki has that cap for
+ * 9 June 2021; the 80 and the 85 above are over it, and from Leagues V.
  */
-const MAGIC_BOUNCE = { perTile: 59, less: 2, furthest: 4 };
+const MAGIC_BOUNCE = { perTile: 59, less: 2, furthest: 4, most: 75 };
 const COLLAPSE = { max: 50, breakTicks: 7, rocksPerTick: 2, rockTicks: 3, rockSpread: 8 };
 const ICE_BARRAGE_SPELL = 12891;
 const ROCKS_NEEDED = 4;
@@ -638,7 +639,7 @@ class NylocasRoom extends Raid.Room {
       const tiles = Shared.distanceTo(first, other.getLocation());
       if (tiles === 0) continue;
       const share = MAGIC_BOUNCE.perTile * Math.min(tiles, MAGIC_BOUNCE.furthest) - MAGIC_BOUNCE.less;
-      const dealt = Math.floor((damage * share) / 100);
+      const dealt = Math.min(MAGIC_BOUNCE.most, Math.floor((damage * share) / 100));
       this.later(Shared.projectile(this.area, first, other, PROJECTILE.magic.boss, FLIGHT.magic), () => {
         if (this.isStarted() && this.fighters().includes(other)) Shared.damage(other, dealt);
       });

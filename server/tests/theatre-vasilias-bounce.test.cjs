@@ -17,6 +17,8 @@ const ALL_LANDED = 16;
 const BALL = 1610;
 /** How long his shot flies to the first raider, in ticks. */
 const FLIES = 3;
+/** The most he hits in Hard. */
+const HIGHEST = 105;
 // Assertions compare names, ids and numbers: printing a player or a raid that differs takes gigabytes.
 
 /** Vasilias in his magic form, who only attacks when told to: `swing(roll)` hits the first player for `roll`, or for what the dice say. */
@@ -106,6 +108,47 @@ test("as his hit lands, a ball goes to everyone off that tile at once, the harde
     swing(12);
     ticks(ALL_LANDED);
     assert.deepEqual(balls()[4], [ball], `${x - HERE.x} tiles off`);
+  }
+});
+
+test("one ball deals at most 75, once the distance is counted", async (t) => {
+  const { party, swing, balls } = await vasilias(t);
+  // [his hit, its share at one, two and four tiles, what the balls deal]. 1852 has 80 of a 54 and 85 of a 45, both at four tiles
+  // and over this cap, which is ours.
+  for (const [roll, share, dealt] of [
+    [32, [18, 37, 74], [18, 37, 74]],
+    [33, [18, 38, 77], [18, 38, 75]],
+    [45, [25, 52, 105], [25, 52, 75]],
+    [54, [30, 62, 126], [30, 62, 75]],
+    [64, [36, 74, 149], [36, 74, 75]],
+    [65, [37, 75, 152], [37, 75, 75]],
+    [66, [37, 76, 154], [37, 75, 75]],
+    [88, [50, 102, 205], [50, 75, 75]],
+  ]) {
+    heal(party);
+    swing(roll);
+    ticks(ALL_LANDED);
+    assert.deepEqual(balls(), [[], [], ...dealt.map((amount) => [amount])], `a hit of ${roll}, for ${share} before the cap`);
+  }
+});
+
+test("no ball kills a raider at 99 hitpoints, not even off his highest hit", async (t) => {
+  const { raid, party, swing, balls } = await vasilias(t);
+  const [first, three, ...others] = party;
+  stand(three, { x: HERE.x + 3, y: HERE.y });
+  // A hit takes no more than its raider has: 105 of one boosted to 120, then all 99 of one who isn't, and dies of it.
+  for (const [has, takes, atOne] of [[120, HIGHEST, 59], [FULL, FULL, 56]]) {
+    ticks(1); // he doesn't attack somebody who has moved this tick
+    heal(party);
+    first.player.setHitpoints(has);
+    swing(takes);
+    ticks(ALL_LANDED);
+    assert.equal(raid.member(first.player).jailed, has === takes, `the first raider, ${takes} of ${has}`);
+    assert.deepEqual(balls(), [[], [75], [atOne], [75], [75]], `three, one, two and four tiles off a hit of ${takes}`);
+    for (const [client, dealt] of [[three, 75], [others[0], atOne], [others[1], 75], [others[2], 75]]) {
+      const regained = hitpoints(client) - (FULL - dealt);
+      assert.deepEqual([raid.member(client.player).jailed, regained >= 0 && regained <= 2], [false, true], `${hitpoints(client)} left of ${FULL} after ${dealt}`);
+    }
   }
 });
 

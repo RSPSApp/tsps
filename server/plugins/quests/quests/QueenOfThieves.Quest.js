@@ -1013,6 +1013,8 @@ module.exports = function registerQueenOfThievesQuest(api) {
     varbitId: VARBIT_PISCQUEST_STAGE,
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
+    completionJingleLengthMs: 6325,
+    scrollItemZoom: 400,
     questPoints: 1,
     xpRewards: [{ skillId: Skill.THIEVING.getIndex(), amount: THIEVING_XP, label: "Thieving" }],
     rewardItemId: FISHERS_FLUTE_ITEM_ID,

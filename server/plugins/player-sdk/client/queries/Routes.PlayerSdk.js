@@ -5,6 +5,7 @@
 
 const { botWorld, gameObjectIn, locationOf, reachCheckers } = require("../../runtime/Queries.PlayerSdk").shared;
 const { FINE_UNITS_PER_TILE, SeaRoutes, Travel, planRoute } = require("../../runtime/Sdk.PlayerSdk").shared;
+const SeaHazards = require("../../data/SeaHazards.PlayerSdk");
 
 // Installed on ClientQueries by Queries.PlayerSdk.js, which holds the class, its state and its shared helpers.
 class QueriesQueriesRoutes {
@@ -144,7 +145,8 @@ class SdkQueriesRoutes {
    * A route over open water from the boat this player is aboard to within `tolerance` tiles of (x, y), the whole hull
    * kept off the land (a wider berth first, a narrower one where a channel needs it; SeaRoutes.PlayerSdk.js):
    * `{ result: "planned", waypoints: [{ x, y }], length, clearance }`, `{ result: "no-route", reason }` or
-   * `{ result: "not-aboard" }`. actions.sailTo steers along it.
+   * `{ result: "not-aboard" }`. actions.sailTo steers along it. It keeps out of reefs, storms
+   * and the sea's other hazards, as the map draws them, unless no other way is found.
    */
   planSail(x, y, { tolerance = 2 } = {}) {
     // The boat the client stands on (its world entity), its hull the boat type's (static deck data), the sea the map's.
@@ -153,7 +155,7 @@ class SdkQueriesRoutes {
     if (!boat) return { result: "not-aboard" };
     const from = { x: Math.floor(boat.fineX / FINE_UNITS_PER_TILE), y: Math.floor(boat.fineY / FINE_UNITS_PER_TILE) };
     const hull = require("../mirror/ClientScene.PlayerSdk").deckOf(boat.configId)?.hull;
-    return SeaRoutes.planSail((tx, ty) => BoatManager.isSailable(tx, ty, boat.z), from, { x, y }, { hull, tolerance });
+    return SeaRoutes.planSail((tx, ty) => BoatManager.isSailable(tx, ty, boat.z), from, { x, y }, { hull, tolerance, isHazardous: (tx, ty) => SeaHazards.isHazardous(this.core.readTemplateRegion, tx, ty) });
   }
 
   /** Whether walkTo is avoiding the door on this tile (one that would not open). */

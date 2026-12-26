@@ -30,9 +30,14 @@
  * the dungeon, only the eastern door can be opened and only in one direction: east." rsprox
  * capture 3926 ticks 613-616: from the west tile the door swings open, the player walks one step east
  * and "The door slams shut and locks behind you." follows a tick later; the swap itself is the
- * Doors plugin's pass-through entry, opened here through door:open. The temple key that unlocks
- * both doors for good (Sacred Bone Burner faith) is not implemented, so the other directions stay
- * shut. Ours: a locked click sends nothing, since no recording shows one.
+ * Doors plugin's pass-through entry, opened here through door:open.
+ *
+ * The temple key (areas/ForthosTempleKey.plugin.js) unlocks each door for good. Wiki (Temple key): it "only
+ * needs to be in the inventory when entering each door for the first time, after which the doors will be
+ * permanently unlocked"; it is not used up, and using it on a door does the same (Temple Door). Live keeps
+ * one varbit a door, hosdun_west_door_status and hosdun_east_door_status, both 1 at login for a player who
+ * has unlocked them (rsprox 1374). Ours, for want of a recording: a locked click and the unlocking send no
+ * message, and an unlocked east door does not say that it locks behind the player.
  */
 
 const DOOR = 34840;
@@ -48,6 +53,13 @@ const SPIDERS_DEN = Object.freeze([1828, 1850, 9946, 9970]);
 const EAST_TEMPLE_DOOR = { x: 1825, y: 9973, z: 0 };
 const SLAM_MESSAGE = "The door slams shut and locks behind you.";
 const SLAM_DELAY = 1;
+
+/** Each Temple Door: its loc, whether the player has unlocked it for good, and live's varbit for that. */
+const TEMPLE_DOORS = [
+  { loc: "hosdun_west_door", unlocked: "forthos:west-door-unlocked", varbit: "hosdun_west_door_status" },
+  { loc: "hosdun_east_door", unlocked: "forthos:east-door-unlocked", varbit: "hosdun_east_door_status" },
+];
+const TEMPLE_KEY = "hosdun_temple_key";
 
 let core = null;
 let api = null;
@@ -71,16 +83,30 @@ function pickLock({ player, object }) {
   return true;
 }
 
-/** Open on a Temple Door: the east one, from the west, lets the player in (one way). */
+function sendTempleDoor(player, door) {
+  player.getPacketSender().sendVarbit(core.CacheDefinitions.getVarbitId(door.varbit), player.getAttribute(door.unlocked) === 1 ? 1 : 0);
+}
+
+/** Whether this door is unlocked for the player; carrying the key unlocks it now, for good. */
+function templeDoorUnlocked(player, door) {
+  if (player.getAttribute(door.unlocked) === 1) return true;
+  if (!player.getInventory().contains(core.CacheDefinitions.getObjId(TEMPLE_KEY))) return false;
+  player.setAttribute(door.unlocked, 1);
+  sendTempleDoor(player, door);
+  return true;
+}
+
+/** Open on a Temple Door: unlocked, both ways; locked, only the east one, from the west, which locks behind the player. */
 function openTempleDoor({ player, object }) {
   const at = object?.getLocation?.();
-  if (!at || object.getId?.() !== core.CacheDefinitions.getLocId("hosdun_east_door")
-    || at.getX() !== EAST_TEMPLE_DOOR.x || at.getY() !== EAST_TEMPLE_DOOR.y || at.getZ() !== EAST_TEMPLE_DOOR.z) return true;
   const from = player.getLocation();
-  if (from.getX() >= at.getX() || from.getZ() !== at.getZ()) return true;
+  const door = TEMPLE_DOORS.find(({ loc }) => core.CacheDefinitions.getLocId(loc) === object?.getId?.());
+  if (!at || !door || from.getZ() !== at.getZ()) return true;
+  const unlocked = templeDoorUnlocked(player, door);
+  if (!unlocked && (at.getX() !== EAST_TEMPLE_DOOR.x || at.getY() !== EAST_TEMPLE_DOOR.y || from.getX() >= at.getX())) return true;
   const request = { player, object, handled: false };
   api.emitCustomEvent("door:open", request);
-  if (!request.handled) return true;
+  if (!request.handled || unlocked) return true;
   const slam = new core.Task(SLAM_DELAY, player, false);
   slam.execute = () => {
     slam.stop();
@@ -124,7 +150,7 @@ function createSpiderDen(pluginApi) {
 
 module.exports = {
   name: "ForthosDungeon",
-  description: "Forthos Dungeon: the Spider's Den's multi-combat room, the grubby gate's 57 Thieving unlock and the one-way east Temple Door.",
+  description: "Forthos Dungeon: the Spider's Den's multi-combat room, the grubby gate's 57 Thieving unlock and the Temple Doors, which the temple key unlocks for good.",
   members: true,
   _test: {
     pickLock, routeGrubbyChest, openTempleDoor, EAST_TEMPLE_DOOR, SLAM_MESSAGE, createSpiderDen, DOOR, THIEVING_REQUIRED, LOCK_EXPERIENCE, PICK_ANIMATION,
@@ -137,5 +163,11 @@ module.exports = {
     pluginApi.registerArea(createSpiderDen(pluginApi));
     pluginApi.onObjectInteraction("Grubby Door", { "Pick-lock": pickLock });
     pluginApi.onObjectInteraction("Temple Door", { Open: openTempleDoor });
+    pluginApi.onItemOnObject("Temple key", "Temple Door", (event) => {
+      event.handled = true;
+      openTempleDoor(event);
+    }, { noted: false });
+    for (const { unlocked } of TEMPLE_DOORS) pluginApi.persistAttribute(unlocked, 0);
+    pluginApi.onPlayerLogin(({ player }) => { for (const door of TEMPLE_DOORS) sendTempleDoor(player, door); });
   },
 };

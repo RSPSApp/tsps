@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Horror from the Deep",
+  "note": "2026-12-24, branch fix/horror-from-the-deep-rsprox-parity: Larrissa's \"Quickly, we must go inside...\" moves the quest on only if the key is still in the pack, or the door unlocked, as the line is continued; a key dropped while she talked still did. Ours: no public recording shows it. Verified by server/tests/horror-from-the-deep-stale-lines.test.cjs, which now also leaves every talk for another chat, with a full pack and without its items. Task statuses unchanged."
+}

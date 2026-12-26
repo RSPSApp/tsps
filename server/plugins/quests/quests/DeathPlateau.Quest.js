@@ -1016,6 +1016,7 @@ module.exports = function registerDeathPlateauQuest(api) {
     scrollItemZoom: 400,
     scrollItemPosition: [78, 128],
     completionJingleId: COMPLETION_JINGLE,
+    completionJingleLengthMs: 6325,
     buildJournal,
     journalAsSent: true,
     onReward: grantReward,

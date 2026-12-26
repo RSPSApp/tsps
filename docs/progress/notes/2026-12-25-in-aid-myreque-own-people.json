@@ -1,0 +1,4 @@
+{
+  "item": "Quests/In Aid of the Myreque",
+  "note": "2026-12-25, branch fix/in-aid-of-the-myreque-rsprox-parity: the townspeople and children of Burgh de Rott are told by their ids, so Victor in Civitas illa Fortis and Helena in Camdozaal keep their own talks during the quest; after it Drezel and Veliaf are the other quests' again."
+}

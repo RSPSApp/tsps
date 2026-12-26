@@ -1,0 +1,4 @@
+{
+  "item": "Quests/In Aid of the Myreque",
+  "note": "2026-12-25, branch fix/in-aid-of-the-myreque-rsprox-parity: The completion scroll shows the Rod of Ivandis at zoom 400 and at 78,128 (rsprox.com f46dc50168b44648b4c41aea7090c7d0 t8400: if_setobject and if_setposition on 153:5). The hand-in test checks both settings already supplied by main."
+}

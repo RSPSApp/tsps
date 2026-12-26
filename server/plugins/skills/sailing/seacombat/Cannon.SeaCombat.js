@@ -420,6 +420,11 @@ function handsTaken({ player, by = player, hotspot }) {
   if (gunner && gunner.hotspot !== hotspot) disengage(by, { reset: false });
 }
 
+/** Their teleport takes the gunner off the cannon as it starts. */
+function interactionCleared({ player, reason }) {
+  if (reason === "teleport") disengage(player, { reset: false });
+}
+
 /** A crewmate takes a cannon (crew/Cannon.Crew.js): they fire by the captain's orders. */
 function manByCrew(player, boat, owned, member, hotspot) {
   const cannon = cannonOn(boat, hotspot);
@@ -689,6 +694,7 @@ function attach(api) {
   api.onCustomEvent("sailing:left", onLeft);
   api.onCustomEvent("sailing:cargo-changed", onCargoChanged);
   for (const event of HANDS_TAKEN_EVENTS) api.onCustomEvent(event, handsTaken);
+  api.onCustomEvent("player:interaction-cleared", interactionCleared);
   api.onPlayerLogout(onLogout);
   startTicking(api);
 }

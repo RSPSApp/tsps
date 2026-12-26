@@ -1,0 +1,15 @@
+{
+  "item": "Client & interfaces/Mobile controls",
+  "note": "2026-12-25, branch fix/phone-keyboard-edits-and-go: the chat line, chatbox prompts and search boxes follow every edit of the phone keyboard (autocorrect, a letter in the middle, a selection typed over), not only what is typed at the end. An edit's keys are worked out when the game handles them, each from what its line really is after the one before, so a character the line refuses, a full line, a number that picked an option or two edits in one frame cost no other letter. The keyboard's text field starts again from the line that takes the keys whenever the game changes it (a message sent, a prompt or a search opened or closed), though not in the middle of a word an Android keyboard is still composing, which would be entered twice. The letters an edit enters again pick no numbered option (the house's build menu, dialogues, the make-X and list menus), while a number typed on its own does; and Go in the login form's password field logs in (https://github.com/RSPSApp/tsps/issues/10370). Mobile_keyboardshow's string is the open line's text (scripts 1838, 2251 and 2727), which the client had read as a hint. Curly quotes and emoji are still left out, as the cache's key scripts do. Checked by the client tests and in Chromium and WebKit with phone profiles; not on a real phone.",
+  "implementedIn": [
+    "client/game/chat/MobileChatKeyboard.ts",
+    "client/game/InputManager.ts",
+    "client/game/OsrsClient.ts",
+    "client/game/widgets/input/widgetKeyboardInput.ts",
+    "client/render/render/handlers.ts",
+    "client/rs/cs2/handlers/ClientOps.ts",
+    "client/widgets/custom/CustomInterfaceRuntime.ts",
+    "client/tests/mobile-chat-keyboard.test.ts",
+    "client/tests/mobile-login-blur.test.ts"
+  ]
+}

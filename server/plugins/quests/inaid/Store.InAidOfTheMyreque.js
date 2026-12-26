@@ -22,11 +22,9 @@
  *   is varbit 1980 = 2 only.
  */
 module.exports = function attachStore(context) {
-  const { api, state, common, STAGE, VARBIT, PAGE } = context;
-  const { ItemIdentifiers: I, NpcIdentifiers: N, Skill, Item } = api.core;
+  const { api, state, common, held: Held, guarded, STAGE, VARBIT, PAGE } = context;
+  const { ItemIdentifiers: I, NpcIdentifiers: N, Skill, Item, Location, PathFinder, StatementDialogue } = api.core;
   const { loadTranscripts } = require("../QuestRuntime");
-  const { createQuestScenes } = require("../QuestScenes");
-  const Scenes = createQuestScenes(api);
 
   // ---------------------------------------------------------------------------
   // Ids (cache gamevals in comments)
@@ -64,6 +62,11 @@ module.exports = function attachStore(context) {
   const FILL_COAL = 1709; // synth m2_fillcoal
   const HAMMER_DELAYS = [0, 20, 40];
   const REPAIR_TICKS = 2;
+  /** Where the player stands at the furnace, and what they face. */
+  const CHIMNEY = Object.freeze({ stand: [3527, 3211], face: [3527, 3201] });
+  const GRATE = Object.freeze({ stand: [3526, 3209], face: [3536, 3209] });
+  const STEP_UP_TICKS = 4;
+  const STEP_UP_MAX = 12;
   /** update_stat_v2 crafting +100 at t1325, t1341, t2046, t2060, t2179 (the Wiki gives no value). */
   const REPAIR_XP = 100;
 
@@ -71,12 +74,13 @@ module.exports = function attachStore(context) {
   const CRATE_TINDERBOXES = { varbit: VARBIT.CRATE_TINDERBOXES, needed: 3, ids: [TINDERBOX], one: "tinderbox", many: "tinderboxes", full: "tinderboxes" };
   const CRATE_AXES = { varbit: VARBIT.CRATE_AXES, needed: 10, ids: [BRONZE_AXE], one: "bronze axe", many: "bronze axes", full: "bronze axes" };
   const CRATE_SNAILS = { varbit: VARBIT.CRATE_FOOD, needed: 10, ids: SNAILS, one: "snail", many: "snails", full: "food", asked: "snails of any type" };
-  const CRATE_MACKEREL = { varbit: VARBIT.CRATE_FOOD, needed: 10, ids: MACKEREL, one: "mackerel", many: "mackerel", full: "food", asked: "raw mackerel" };
+  const CRATE_MACKEREL = { varbit: VARBIT.CRATE_FOOD, needed: 10, ids: MACKEREL, one: "mackerel", many: "mackerel", full: "food", asked: "mackerel" }; // f46dc501, 2bfb1300 t5498
   const FOOD_SNAILS = 1;
   const FOOD_MACKEREL = 2;
   /** Which food Aurel asked for (the Wiki: randomly snails or mackerel, rerolled until the crate is handed over). */
   const CRATE_FOOD_ATTRIBUTE = "in-aid-of-the-myreque:crate-food";
   const pendingFood = new WeakMap();
+  const NO_SPACE = "You don't have enough inventory space.";
 
   const CITIZENS = [
     "Florin", "Vasile", "Razvan", "Luminata", "Elisabeta", "Teodor", "Gabriela", "Cornelius",
@@ -145,29 +149,45 @@ module.exports = function attachStore(context) {
     return amount - left;
   }
 
-  /** Repairs under way (player -> varbits), so a second Yes in the two ticks repairs nothing more. */
-  const repairing = new WeakMap();
-
   /**
-   * Live's repair: Yes plays the hammering, the result lands two ticks later (capture t1323 -> t1325).
-   * `varbit` is the repair's own: once it is set (or one is under way) a stale menu's Yes does nothing.
+   * Live's repair: Yes plays the hammering, the result lands two ticks later (capture t1323 -> t1325) and the player is
+   * held until then (`busy` 1). `varbit` is the repair's own: once it is set a stale menu's Yes does nothing.
    */
-  function repair(player, { varbit, hammer = HAMMER_WOOD, has, take, done, box }) {
-    const pending = repairing.get(player) ?? new Set();
-    if (state.get(player, varbit) || pending.has(varbit) || !has(player)) return;
-    pending.add(varbit);
-    repairing.set(player, pending);
-    common.anim(player, PEST_REPAIR);
-    for (const delay of HAMMER_DELAYS) common.sound(player, hammer, delay);
-    common.later(player, REPAIR_TICKS, (p) => {
-      pending.delete(varbit);
-      if (state.get(p, varbit) || !has(p)) return common.anim(p, -1);
-      take(p);
-      done(p);
-      common.anim(p, -1);
-      common.sound(p, BUILD);
-      p.getSkillManager().addExperiences(Skill.CRAFTING, REPAIR_XP);
-      box(p);
+  function repair(player, { varbit, hammer = HAMMER_WOOD, at = null, has, take, done, box }) {
+    if (state.get(player, varbit) || !has(player)) return;
+    const hold = Held.begin(player, (logout) => !logout && common.anim(player, -1));
+    if (!hold) return;
+    const work = () => {
+      common.anim(player, PEST_REPAIR);
+      for (const delay of HAMMER_DELAYS) common.sound(player, hammer, delay);
+      Held.step(hold, REPAIR_TICKS, (p) => {
+        Held.finish(hold);
+        if (state.get(p, varbit) || !has(p)) return common.anim(p, -1);
+        take(p);
+        done(p);
+        common.anim(p, -1);
+        common.sound(p, BUILD);
+        p.getSkillManager().addExperiences(Skill.CRAFTING, REPAIR_XP);
+        box(p);
+      });
+    };
+    if (at) stepUpTo(hold, at, work);
+    else work();
+  }
+
+  /** The held player walks to the furnace's side first; the work starts four ticks after the Yes (f46dc501 t5076-5080, t5101-5105), or as they get there. */
+  function stepUpTo(hold, { stand: [x, y], face }, work) {
+    const { player } = hold;
+    PathFinder.calculateWalkRoute(player, x, y);
+    let more = STEP_UP_MAX;
+    Held.step(hold, STEP_UP_TICKS, function arrived() {
+      const here = player.getLocation();
+      if (here.getX() === x && here.getY() === y) {
+        player.setPositionToFace(new Location(...face, 0));
+        return work();
+      }
+      if (--more < 0) Held.breakOff(hold); // Ours: no way there
+      else Held.step(hold, 1, arrived);
     });
   }
 
@@ -175,7 +195,7 @@ module.exports = function attachStore(context) {
   function inspectThenAsk(player, text, title, has, missing, onYes) {
     common.mesbox(player, text, (p) => common.menu(p, title, [
       ["Yes.", (q) => (has(q) ? onYes(q) : common.mesbox(q, missing))],
-      ["No.", (q) => q.getPacketSender().sendInterfaceRemoval()],
+      ["No."],
     ]));
   }
 
@@ -270,7 +290,10 @@ module.exports = function attachStore(context) {
     return true;
   }
 
-  function addToCrate(player, part, used, wanted) {
+  function addToCrate(player, part, used, asked) {
+    // Asked again here: the menu may have stood open while the crate changed or went.
+    if (!inRange(player, STAGE.CRATE_GIVEN, STAGE.STORE_STOCKED) || !common.held(player, CRATE)) return;
+    const wanted = Math.min(asked, part.needed - crateCount(player, part));
     const added = removeAcross(player, part.ids, Math.min(wanted, countOf(player, part.ids)), used);
     if (added <= 0) return;
     const total = crateCount(player, part) + added;
@@ -278,7 +301,7 @@ module.exports = function attachStore(context) {
     const words = added === 1 ? `You add a ${part.one} to the crate.` : `You add ${added} ${part.many} to the crate.`;
     const left = part.needed - total;
     const after = left <= 0 ? `The crate is now full of ${part.full}.` // z8ah6T
-      : wanted > 1 ? `You need another ${left} ${left === 1 ? part.one : part.many} to fill this crate.` // dh_zZJ
+      : asked > 1 ? `You need another ${left} ${left === 1 ? part.one : part.many} to fill this crate.` // dh_zZJ
         : null; // MnQgIR/WrMlsj: no line after adding one
     common.chain(player, after ? [{ item: used, text: words }, { text: after }] : [{ item: used, text: words }]);
   }
@@ -333,13 +356,22 @@ module.exports = function attachStore(context) {
   /** "Cornelius gets changed...": fade out with the mesbox (t2088), 1979 and 200 two ticks on, fade in a tick later. */
   function recruitCornelius(event) {
     const { player } = event;
-    event.box = { statement: true, holdTicks: 3 };
-    Scenes.fade(player, true);
-    common.later(player, 2, (p) => {
+    const text = String(event.text ?? "");
+    event.handled = true;
+    event.end = true;
+    const hold = Held.begin(player);
+    if (!hold) return;
+    Held.show(hold, () => StatementDialogue.send(player, text, false));
+    Held.fade(hold, true);
+    Held.step(hold, 2, (p) => {
       state.set(p, VARBIT.BANK_TELLER, 1);
       state.advance(p, STAGE.BANKER);
     });
-    common.later(player, 3, (p) => Scenes.fade(p, false));
+    Held.step(hold, 3, (p) => {
+      Held.fade(hold, false);
+      Held.finish(hold);
+      common.mesbox(p, text);
+    });
   }
 
   // ---------------------------------------------------------------------------
@@ -353,7 +385,7 @@ module.exports = function attachStore(context) {
     const has = (p) => hasHammer(p) && common.held(p, STEEL_BAR, 2);
     inspectThenAsk(player, TEXT.furnace, "Fix the chimney?", has, TEXT.noBars, (p) => repair(p, {
       varbit: VARBIT.FURNACE,
-      hammer: HAMMER_STEEL, has,
+      hammer: HAMMER_STEEL, at: CHIMNEY, has,
       take: (q) => q.getInventory().deleteNumber(STEEL_BAR, 2),
       done: (q) => { state.set(q, VARBIT.FURNACE, 1); state.advance(q, STAGE.FURNACE_FIXED); },
       box: (q) => common.itemBox(q, STEEL_BAR, TEXT.furnaceFixed),
@@ -368,14 +400,25 @@ module.exports = function attachStore(context) {
     return true;
   }
 
-  /** t2193: pickup-table anim, the coal goes, m2_fillcoal; t2194: 1980 = 2 and the coal box. No stage change. */
+  /** The walk, then t2193: pickup-table anim, the coal goes, m2_fillcoal; t2194: 1980 = 2 and the coal box. No stage change. */
   function refuel(player) {
-    common.anim(player, PICKUP_TABLE);
-    player.getInventory().deleteNumber(COAL, 1);
-    common.sound(player, FILL_COAL);
-    common.later(player, 1, (p) => {
-      state.set(p, VARBIT.FURNACE, 2);
-      common.itemBox(p, COAL, TEXT.fuelled);
+    if (state.get(player, VARBIT.FURNACE) !== 1 || !common.held(player, COAL)) return;
+    // Once the coal is in, the furnace is fuelled whatever takes the player away in that tick.
+    let coalIn = false;
+    const fuelled = () => coalIn && state.set(player, VARBIT.FURNACE, 2);
+    const hold = Held.begin(player, fuelled);
+    if (!hold) return;
+    stepUpTo(hold, GRATE, () => {
+      if (!common.held(player, COAL)) return Held.finish(hold);
+      common.anim(player, PICKUP_TABLE);
+      player.getInventory().deleteNumber(COAL, 1);
+      coalIn = true;
+      common.sound(player, FILL_COAL);
+      Held.step(hold, 1, (p) => {
+        Held.finish(hold);
+        fuelled();
+        common.itemBox(p, COAL, TEXT.fuelled);
+      });
     });
   }
 
@@ -408,7 +451,7 @@ module.exports = function attachStore(context) {
 
   function talkCitizen(event) {
     const { player } = event;
-    if (!inRange(player, STAGE.CELLAR_CLEARED, STAGE.FURNACE_LIT)) return false;
+    if (!common.townsperson(event) || !inRange(player, STAGE.CELLAR_CLEARED, STAGE.FURNACE_LIT)) return false;
     common.play(player, npcIdOf(event), citizenVariant(player), null, PAGE, event.npc);
     return true;
   }
@@ -432,7 +475,10 @@ module.exports = function attachStore(context) {
     if (text === TEXT.agreed && npcId === AUREL && inRange(player, STAGE.CELLAR_CLEARED, STAGE.STORE_AGREED)) {
       request.before = () => state.advance(player, STAGE.STORE_AGREED);
     } else if (text === TEXT.stockLine && inRange(player, STAGE.WALL_FIXED, STAGE.STORE_STOCKED)) {
-      const asked = foodChoice(player) === FOOD_MACKEREL ? CRATE_MACKEREL.asked : CRATE_SNAILS.asked;
+      pendingFood.delete(player); // Wiki: leaving the talk between this line and the crate draws the food again
+      const mackerel = foodChoice(player) === FOOD_MACKEREL;
+      const asked = mackerel ? CRATE_MACKEREL.asked : CRATE_SNAILS.asked;
+      request.before = () => state.set(player, VARBIT.MACKEREL_ASKED, mackerel ? 1 : 0); // with the line (2bfb1300 t5498)
       request.text = text.replace("snails of any type/raw mackerel", asked);
     } else if (text === TEXT.stockAgain && inRange(player, STAGE.CRATE_GIVEN, STAGE.STORE_STOCKED)) {
       request.text = text.replace("[snails of any type/raw mackerel]", savedFood(player).asked);
@@ -454,7 +500,7 @@ module.exports = function attachStore(context) {
           // Ours: no capture of a full bag; the stage stays so Aurel can be asked again.
           event.handled = true;
           event.end = true;
-          player.sendMessage("You don't have enough inventory space.");
+          player.sendMessage(NO_SPACE);
           return;
         }
         if (!common.held(player, CRATE)) player.getInventory().add(new Item(CRATE, 1));
@@ -486,7 +532,8 @@ module.exports = function attachStore(context) {
    */
   function onChosen({ player, stepId }) {
     if (stepId !== "IWXcv-" || !player || stage(player) !== STAGE.CRATE_GIVEN) return;
-    if (api.core.Bank.owns(player, CRATE) || common.freeSlots(player) < 1) return;
+    if (common.owns(player, CRATE)) return;
+    if (common.freeSlots(player) < 1) return player.sendMessage(NO_SPACE);
     player.getInventory().add(new Item(CRATE, 1));
   }
 
@@ -574,7 +621,7 @@ module.exports = function attachStore(context) {
   api.onNpcDialogueCondition(answer);
   api.onCustomEvent("bank:booth-closed", bankBoothClosed);
   api.onCustomEvent("npc-dialogue:line", onLine);
-  api.onCustomEvent("npc-dialogue:action", onAction);
-  api.onCustomEvent("npc-dialogue:condition", onChosen);
+  api.onCustomEvent("npc-dialogue:action", guarded(onAction));
+  api.onCustomEvent("npc-dialogue:condition", guarded(onChosen));
   api.onCustomEvent("npc-dialogue:menu", onMenu);
 };

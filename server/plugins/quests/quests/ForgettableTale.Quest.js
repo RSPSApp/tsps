@@ -1760,6 +1760,13 @@ const LISTENING_VARIANT = "exploring-the-closed-tunnel-room-2-listening-in-on-th
     varbitValue: nativeProgress,
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
+    completionJingleId: 152,
+    completionJingleLengthMs: 6325,
+    scrollItemZoom: 400,
+    scrollItemPosition: [74, 128],
+    scrollTitle: "You have completed Forgettable Tale...",
+    scrollItemId: KELDA_HOPS,
+    rewardText: ["2 Quest Points", "5,000 Farming XP", "5,000 Cooking XP", "2 Mature Dwarven Stouts"],
     questPoints: 2,
     xpRewards: [
       { skillId: Skill.COOKING.getIndex(), amount: 5000, label: "Cooking" },

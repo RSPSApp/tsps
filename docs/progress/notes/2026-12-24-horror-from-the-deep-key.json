@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Horror from the Deep",
+  "note": "2026-12-24, branch fix/horror-from-the-deep-rsprox-parity: the lighthouse key can be used on the front door: it is used up, the door is unlocked and, with the bridge fixed, stage 2 comes in the same tick (rsprox.com 1a591ab3cbb643cba9f693cd25873639 tick 907, revision 243); before, using it did nothing, and a click kept it. A click with the key in the pack uses it the same way (ours). Gunnjorn gives another key only when the last one is nowhere (pack, bank, ground, grave) and the door is still locked, and none when the pack is full at the hand-out. Verified by server/tests/horror-from-the-deep-key.test.cjs and server/tests/qh728-q059.test.cjs. Task statuses unchanged."
+}

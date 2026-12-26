@@ -83,7 +83,7 @@ const held = (f, id) => f.player.getInventory().getAmount(id);
 const gained = (f) => [Skill.CRAFTING, Skill.STRENGTH].map((skill, i) => f.player.getSkillManager().getExperience(skill) - f.before[i]);
 const congratulated = (f) => f.messages.filter(({ text }) => /you've completed a quest/.test(text)).length;
 const levelUps = (f) => f.messages.filter(({ text }) => text.includes(`advanced your ${LEVEL_FOR_CRAFTING_REWARD} level`)).length;
-const ending = (f) => [congratulated(f), sent(f, encodePlayJingle(JINGLE, 0)), sent(f, encodeWidgetSetItem(SCROLL_MODEL, TELESCOPE_DUMMY, 400))];
+const ending = (f) => [congratulated(f), sent(f, encodePlayJingle(JINGLE, 6325)), sent(f, encodeWidgetSetItem(SCROLL_MODEL, TELESCOPE_DUMMY, 400))];
 const rewarded = (f) => assert.deepEqual([h.stage(f), held(f, I.UNCUT_SAPPHIRE), gained(f)], [7, 1, [2250, 875]], "the rewards, once");
 
 test("the rewards come with \"By Saradomin's earlobes!\", the message, jingle and scroll after the last line (t1767, t1773)", async (t) => {

@@ -224,9 +224,10 @@ module.exports = function registerRovingElvesQuest(api) {
 
   function grantReward(player) {
     player.getSkillManager().addExperiences(Skill.STRENGTH, STRENGTH_XP);
-    const shield = chosenRewardItemId(player) === CRYSTAL_SHIELD_ITEM_ID;
+    const itemId = chosenRewardItemId(player);
+    const shield = itemId === ItemIdentifiers.CRYSTAL_SHIELD;
     // The partly used form and its saved count, as CrystalBowAndShield.plugin.js keeps them.
-    const reward = new Item(shield ? ItemIdentifiers.CRYSTAL_SHIELD : ItemIdentifiers.CRYSTAL_BOW, 1);
+    const reward = new Item(itemId, 1);
     reward.setMetaValue(shield ? "crystal-shield" : "crystal-bow", { charges: REWARD_CHARGES });
     // What does not fit lands under the player, as every quest reward does (QuestRuntime.giveReward).
     player.getInventory().forceAdd(player, reward);
@@ -234,13 +235,13 @@ module.exports = function registerRovingElvesQuest(api) {
 
   function chosenRewardItemId(player) {
     const choice = Number(player.getAttribute(REWARD_CHOICE_ATTRIBUTE));
-    if (choice === REWARD_CHOICE_SHIELD) return CRYSTAL_SHIELD_ITEM_ID;
-    if (choice === REWARD_CHOICE_BOW) return CRYSTAL_BOW_ITEM_ID;
+    if (choice === REWARD_CHOICE_SHIELD) return ItemIdentifiers.CRYSTAL_SHIELD;
+    if (choice === REWARD_CHOICE_BOW) return ItemIdentifiers.CRYSTAL_BOW;
     const bankedShield = (player.getBanks?.() ?? []).some((bank) => bank?.contains?.(CRYSTAL_SHIELD_ITEM_ID)
       || (bank?.getAmount?.(CRYSTAL_SHIELD_ITEM_ID) ?? 0) > 0);
     return held(player, CRYSTAL_SHIELD_ITEM_ID) || bankedShield
-      ? CRYSTAL_SHIELD_ITEM_ID
-      : CRYSTAL_BOW_ITEM_ID;
+      ? ItemIdentifiers.CRYSTAL_SHIELD
+      : ItemIdentifiers.CRYSTAL_BOW;
   }
 
   // ==========================================================================
@@ -522,9 +523,12 @@ module.exports = function registerRovingElvesQuest(api) {
     completionValue: STAGE_COMPLETE,
     questPoints: 1,
     xpRewards: [{ skillId: Skill.STRENGTH.getIndex(), amount: STRENGTH_XP, label: "Strength" }],
+    completionJingleId: 154,
+    completionJingleLengthMs: 5869,
     scrollItemId: chosenRewardItemId,
-    rewardItemLabel: "Crystal bow or crystal shield",
-    otherRewards: ["Ability to wield crystal equipment"],
+    scrollItemZoom: 400,
+    scrollItemPosition: [77, 127],
+    otherRewards: ["Access to Crystal Equipment"],
     buildJournal,
     onReward: grantReward,
   });

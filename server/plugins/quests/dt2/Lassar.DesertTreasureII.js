@@ -438,7 +438,7 @@ module.exports = function registerLassar(api, ctx) {
       if (state.taken?.[entry.item()]) continue;
       for (const [x, y] of groundTiles(entry)) {
         if (groundItem(p, entry.item(), x, y)) continue;
-        // Owner-only: one that went public would be found here for the next player, who can neither see nor take it.
+        // Owner-only: nobody else can see or take it.
         manager.registerLocation(p, new core.Item(entry.item(), 1), new core.Location(x, y, 0), undefined, { goesGlobal: false });
       }
     }

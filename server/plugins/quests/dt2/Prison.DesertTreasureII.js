@@ -783,9 +783,10 @@ module.exports = function registerSucellusPrison(api) {
     if (state(player) === 54) {
       endDefence(player, area);
       player.setAttribute(DEFENCE_START, null);
-      player.setAttribute(FIREWORKS, false);
       setState(player, 52);
     }
+    // Lit at the click, 54 two ticks later: a logout or a server stop in between saves 52 with the firecrackers lit.
+    if (state(player) === 52) player.setAttribute(FIREWORKS, false);
     const progress = state(player);
     if ((progress >= 36 && progress <= 50) || progress === 56) spawnAssassin(player, area);
     else {

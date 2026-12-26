@@ -49,6 +49,8 @@ meeting, set after her "What do you do around here?" talk (1602).
   fairies (Dreven, 782-795). A gardener asked again shows the same five-option menu and answers
   "I've already told you everything I suspect." (277-281); any after the five: "I don't think the crops
   ARE failing..." (856, 957). Journal for 0-5 answers: 1001455 ticks 637-1178, 811.
+  The menu's other four options are the gardener's ordinary talk ([farming.md](../../farming.md#gardeners)): the
+  Wiki lists them without an answer, and I found no recording that picks one during the quest.
 - **Martin:** the quest menu (skillcape / quest) first; his "have you noticed" menu before the start
   prompt (126-133); the returning conversation repeats at 20 (1084).
 - **Said aloud:** "Anything I can help with?" and "Where's the Fairy Queen?" are the player's lines before the

@@ -46,7 +46,7 @@ async function complete(t, level) {
 for (const [ending, level] of [["below The Heart of Darkness's requirements", 1], ["meeting them", 70]]) {
   test(`the scroll and its jingle, ${ending}`, async (t) => {
     const { f, sent } = await complete(t, level);
-    assert.deepEqual(sent.filter(([name, id]) => name === "sendJingle" && [JINGLE, SHARED_JINGLE].includes(id)), [["sendJingle", JINGLE, 0]]);
+    assert.deepEqual(sent.filter(([name, id]) => name === "sendJingle" && [JINGLE, SHARED_JINGLE].includes(id)), [["sendJingle", JINGLE, 5869]]);
     assert.deepEqual(sent.filter(([name, uid]) => name === "sendInterfacePosition" && uid === MODEL).map(([, , ...at]) => at), [[78, 128]]);
     assert.deepEqual(f.calls.filter(({ name, args }) => name === "sendItemOnInterfaces" && args[0] === MODEL).map(({ args }) => args.slice(1)), [[CREST, 400]]);
     const lines = f.calls.filter(({ name, args }) => name === "sendString" && args[1] >> 16 === SCROLL

@@ -2043,6 +2043,9 @@ module.exports = function registerDragonSlayerQuest(api) {
     varpValue: wireStage,
     startedValue: STAGE_GUILDMASTER,
     completionValue: STAGE_COMPLETE,
+    completionJingleLengthMs: 6325,
+    scrollItemZoom: 400,
+    scrollItemPosition: [75, 125],
     questPoints: 2,
     xpRewards: [
       { skillId: Skill.STRENGTH.getIndex(), amount: 18650, label: "Strength" },

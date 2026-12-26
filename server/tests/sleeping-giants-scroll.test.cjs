@@ -25,5 +25,5 @@ test("handing in the sword shows the preform at its recorded size and place, wit
   assert.equal(sender.getVarbit(QUEST_VARBIT), COMPLETE);
   assert.deepEqual(sent.filter(([, uid]) => uid === SCROLL_ITEM),
     [["sendItemOnInterfaces", SCROLL_ITEM, PREFORM, ZOOM], ["sendInterfacePosition", SCROLL_ITEM, 78, 128]]);
-  assert.deepEqual(sent.filter(([method]) => method === "sendJingle").map(([, id]) => id), [JINGLE]);
+  assert.deepEqual(sent.filter(([method]) => method === "sendJingle"), [["sendJingle", JINGLE, 5869]]);
 });

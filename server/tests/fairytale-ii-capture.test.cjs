@@ -526,7 +526,7 @@ test("walking off the lamp box still shows the jingle, 'Congratulations' and the
   f.player.moveTo(new h.core.Location(2352, 4460, 0));
   h.ticks(f, 3);
   assert.equal(congratulations(f), 1, "shown once the box is gone");
-  assert.equal(jingles.filter((id) => id === 238).length, 1, "with the quest jingle");
+  assert.equal(jingles.filter((id) => id === 154).length, 1, "with the quest jingle");
   assert.ok(f.calls.some((c) => c.name === "sendString" && c.args[0] === "An Antique Lamp"), "and the scroll");
   f.player.getPacketSender().sendInterfaceRemoval();
   h.ticks(f, 3);

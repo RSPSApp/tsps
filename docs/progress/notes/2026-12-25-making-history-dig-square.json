@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Making History",
+  "note": "2026-12-25, branch fix/making-history-rsprox-parity: The chest comes up anywhere in the 9x9 square round its spot, and the key steams there: four of the six public recordings dug it up from tiles where nothing was found (rsprox.com d36f26853cc8493ba5f2ff09ea587d3b tick 1017 at 2438,3142; 093cf5f97be84acbac9b41bbde709826 tick 920 at 2438,3144; d189294a39d94941a9b860579e1b0b0b tick 27180 at 2439,3139; 08cdf3ea34bd4992a1429b85f1418cd6 tick 4419 at 2440,3140)."
+}

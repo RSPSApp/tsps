@@ -2110,6 +2110,7 @@ module.exports = function registerTempleOfIkovQuest(api) {
     scrollItemZoom: SCROLL_LONGBOW_ZOOM,
     scrollItemPosition: SCROLL_LONGBOW_POSITION,
     completionJingleId: COMPLETION_JINGLE,
+    completionJingleLengthMs: 9955,
     buildJournal,
     onReward: grantReward,
   });

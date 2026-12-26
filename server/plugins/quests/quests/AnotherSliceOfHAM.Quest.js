@@ -998,6 +998,11 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
     varbitId: VARBIT_STAGE,
     startedValue: STAGE.STARTED,
     completionValue: STAGE.COMPLETE,
+    completionJingleId: 153,
+    completionJingleLengthMs: 9955,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
+    scrollTitle: "You have completed Another Slice of H.A.M.",
     questPoints: 1,
     scrollItemId: ANCIENT_MACE_ITEM_ID,
     xpRewards: [

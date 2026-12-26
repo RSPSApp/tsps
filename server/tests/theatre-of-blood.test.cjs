@@ -603,7 +603,7 @@ test('the leader starts the fight at the barrier; the dead wait in the jail unti
   assert.ok(bob.messages.includes('You must stay and fight!'));
   raid.room.complete();
   assert.equal(raid.member(ann).jailed, false);
-  assert.deepEqual([ann.location.getX(), ann.location.getY()], [3186, 4446], 'back where they crossed');
+  assert.deepEqual([ann.location.getX(), ann.location.getY()], [3191, 4445], "up on the room's own tile");
   assert.equal(ann.hp, 99, 'restored');
   raid.dispose();
 });

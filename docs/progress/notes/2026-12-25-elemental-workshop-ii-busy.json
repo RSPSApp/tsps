@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Elemental Workshop II",
+  "note": "2026-12-25, branch fix/elemental-workshop-ii-rsprox-parity: varbit busy (12393) is on while the quest's boxes, its menus, the workbench's make menu, the note, the book after the bookmark, the lever schematic and the junction box are open, and through from a machine's hold to its last box, as rsprox.com a1475de85bcb4b23befb314fd5aed33f (t264-1367) and f0b763e5aca74c989d1341cc686670be (t433-1629) have it. It was not sent."
+}

@@ -1,0 +1,4 @@
+{
+  "item": "Raids/Theatre of Blood",
+  "note": "2026-12-25, branch fix/theatre-of-blood-scoreboard-rsprox-parity: the scoreboard's counts have thousands separators, \"16,974,465\" (rsprox 231/409 t10758). Verified by server/tests/theatre-of-blood-scoreboard.test.cjs. Task statuses unchanged."
+}

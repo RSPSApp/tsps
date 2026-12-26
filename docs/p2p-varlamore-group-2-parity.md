@@ -14,7 +14,7 @@ each set as the line or box that carries it appears. The side varbits are mirror
 so the display no longer shows the diadem from the crate search on.
 
 - **Start:** the display opens interface 873 with clientscript 5006's captured arguments, and
-  the player's thought follows four ticks later.
+  the player's thought follows as they close it.
 - **NPCs:** every NPC is the world's own; the old per-player duplicates of Herminius, the
   visitors, Regulus, Artima and the crews are gone. Visitors are any Citizen, Tourist or Academic
   in the Grand Museum, greeting by kind ("Hi!" for tourists); the informant (citizen or tourist,
@@ -31,16 +31,13 @@ so the display no longer shows the diadem from the crate search on.
 - **Varrock:** pickpocketing Haig (animation 881) gives the key without advancing the stage. The
   storeroom door is a pass-through: "You use the key to unlock the door.", the open door shown
   for two ticks while the player walks the doorway, sounds 2419/44.
-- **Interrogation:** a private copy of the museum with the cutscene Haig (13816), the captured
-  camera (moveto 3257,3449 h221, look at the speaker h220, rates 232/100), the Shame-o-meter
-  (overlay 881, varbit 11199) starting at 50, the captured -4/+4 opening exchange and
-  `cam_rotateby` ±1024 over 5 cycles between speakers. Rounds offer the transcript's fixed
-  groups of three; shaming options add 4-9. Reaching 100 sets 32; the flashback runs in the
-  Grand Museum with Haig and the thief (13817), their captured walks, run, punches
-  (11736/11737), the thief's swing/fall (11738/9101), the pickup, the 210-cycle `ease_out_sine`
-  pan and the captured tick offsets, then returns to Haig (34) for the hand-off (36).
+- **Interrogation:** in copies of the Varrock Museum and the Grand Museum, tick by tick as recorded:
+  the cutscene's Haig (13816) and thief (13817), camera, turns, Shame-o-meter (overlay 881, varbit
+  11199), walks, blows, sounds and songs. Rounds offer the transcript's fixed groups of three, and
+  recorded increases span 4-14 (79 to 93 at caac6192 t26521). The roll and 4-9 penalty are inferred. Ticks, ways out and gaps: [the quest's page](quests/ethically-acquired-antiquities/README.md).
 - **Completion** (38): 1 QP, 6,000 Thieving, 5,000 coins, Betty's notes removed, scroll model
-  29907; the diadem returns to the display 64 ticks later, as recorded.
+  29907; the diadem is back on display once the player has left the museum's map square
+  (t7933-7934; rsprox.com caac6192 t26803), as recorded.
 
 The client gained `cam_rotateby` (yaw) and the `ease_out_sine` easing for this route.
 

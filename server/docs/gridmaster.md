@@ -116,8 +116,9 @@ Units are in `plugins/modes/gridmaster/`; numbers and names in its `data/`.
 - **Sunlit bracers and bloodbark**: the bracers double a Blood spell's base heal; bloodbark's scale is a modifier, so its
   extra is added undoubled (`stats:heal-doubled` carries what the bracers added, `stats:heal-modifier` marks the top-up).
 - **The khopesh bolt** is centred on a large target's centre tile (rsprox 3267 tick 297) and shows its strike on every victim
-  of the 3x3 (rsprox 91). **Sol Slam** leaves an NPC another player is fighting alone in single-way land (no recording of a
-  slam outside ToB); its prayer bonus is `floor(max x (100 + 3 x prayer) / 100)`.
+  of the 3x3 (rsprox 91). What it takes counts as its caller's damage, so a bolt that is stopped counts nothing.
+  **Sol Slam** leaves an NPC another player is fighting alone in single-way land (no recording of a slam outside ToB);
+  its prayer bonus is `floor(max x (100 + 3 x prayer) / 100)`.
 - **The dogsword** is a god item for all five factions: Bandos, Armadyl, Saradomin, Zamorak and Zaros (`godwars.json`;
   Wiki: all God Wars Dungeon factions).
 - **The dogsword's Woof!**: 1 in 100 specials (ours) shout it, with the town dogs' bark (652).

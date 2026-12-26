@@ -52,7 +52,7 @@ function setup() {
       isStackable: () => id === core.ItemIdentifiers.SHRUNK_OGLEROOT,
     }) },
   };
-  const questCore = { ...core, ...stubs, CountdownTask: undefined, TaskManager: undefined };
+  const questCore = { ...core, ...stubs, TaskManager: { submit() {} } };
   const custom = new Map();
   const variants = [];
   const conditions = [];
@@ -200,6 +200,8 @@ function setup() {
     getBanks: () => [],
     getLocation: () => location,
     moveTo(next) { location = next; },
+    getIndex: () => 1,
+    performAnimation() {},
     getUsername: () => 'qh728-q053',
     sendMessage: (message) => messages.push(message),
     getDialogueManager: () => ({ startDialogues(chain) { statements.push(JSON.stringify(chain, (key, value) => value instanceof Map ? [...value.values()] : value)); } }),

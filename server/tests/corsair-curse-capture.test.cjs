@@ -17,6 +17,7 @@ const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { PluginManager } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
+const { encodePlayJingle } = require("../dist/net/protocol/ClientProtocol");
 const { World } = require("../dist/game/World");
 const QuestRuntime = require("../plugins/quests/QuestRuntime");
 const { buildLines } = require("../plugins/quests/corsaircurse/Journal.CorsairCurse");
@@ -67,7 +68,14 @@ function actor(t, stage, [x, y, z = 0], attributes = {}) {
   player.setLocation(new core.Location(x, y, z));
   player.setNeedsPlacement(false);
   const sender = player.getPacketSender();
-  const log = { lines: [], continues: [], varbits: [], scripts: [], subs: [], anims: [] };
+  const log = { lines: [], continues: [], varbits: [], scripts: [], subs: [], anims: [], jingles: [] };
+  const session = player.getSession();
+  const send = session.sendClientPacket.bind(session);
+  const jingleOpcode = encodePlayJingle(244, 3130)[0];
+  session.sendClientPacket = (packet, ...args) => {
+    if (packet[0] === jingleOpcode) log.jingles.push(Buffer.from(packet));
+    return send(packet, ...args);
+  };
   const sendString = sender.sendString.bind(sender);
   sender.sendString = (text, uid, ...rest) => {
     if (CHAT_TEXT.has(uid) && text) log.lines.push({ tick: now, text: String(text).replace(/<br>/g, " ") });
@@ -214,6 +222,9 @@ test("Colin's mermaid: held lead-in, cutscene at +2, Colin at the telescope, eac
     ["Perhaps you can find the mermaid and tell her I'm very sorry I was rude to her. Then maybe she'll lift the curse.", 3],
   ];
   assert.deepEqual(shows.slice(0, expect.length), expect);
+  assert.deepEqual(player.log.jingles, [
+    encodePlayJingle(244, 3130), encodePlayJingle(103, 4150), encodePlayJingle(165, 2460), encodePlayJingle(265, 2000),
+  ]);
   assert.deepEqual(at(player), [2557, 2858, 1], "back where the conversation started");
   assert.equal(varbitAt(player, VARBIT_CABINBOY).at(-1).value, 1);
   assert.equal(varbitAt(player, CUTSCENE_STATUS).at(-1).value, 0);
@@ -328,6 +339,9 @@ test("Gnocci's doll: the cache's doll script after the scream, Gnocci buries it 
     ["I buried Her in the sand, by that tree, to the west. But I still feel Her eyes staring into my soul. Please find Her, and kill the demon inside!", 13],
   ];
   assert.deepEqual(shows.slice(0, expect.length), expect);
+  assert.deepEqual(player.log.jingles, [
+    encodePlayJingle(244, 3130), encodePlayJingle(244, 3130), encodePlayJingle(243, 6260), encodePlayJingle(265, 2000),
+  ]);
   const scream = player.log.lines.find((line) => line.text.startsWith("She's moving!")).tick;
   assert.deepEqual(player.log.scripts.filter((entry) => entry.id === DOLL_SCRIPT).map((entry) => entry.tick), [scream + 2]);
   assert.equal(varbitAt(player, VARBIT_COOK).at(-1).value, 1);
@@ -352,6 +366,9 @@ test("the telescope: the lens five ticks after the click, Bugs in the sea, cabin
   assert.equal(continuable(player), false, "held in the view");
   tick(10);
   assert.equal(varbitAt(player, VARBIT_CABINBOY).at(-1).value, 2);
+  assert.deepEqual(player.log.jingles, [
+    encodePlayJingle(244, 3130), encodePlayJingle(138, 6008),
+  ]);
   assert.equal(continuable(player), true, "continued back in the hut");
   assert.deepEqual(at(player), [2528, 2836, 1]);
 });

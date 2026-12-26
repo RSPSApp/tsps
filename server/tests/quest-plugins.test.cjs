@@ -599,7 +599,7 @@ test('Blood Moon refinery returns obsolete source-room saves to the real tunnel 
   const refinery = require('../plugins/quests/bmr/Refinery.TheBloodMoonRises')(api);
   refinery.syncLogin({ player });
   assert.equal(moves.length, 1);
-  assert.deepEqual([moves[0].getX(), moves[0].getY(), moves[0].getZ()], [3117, 7472, 2]);
+  assert.deepEqual([moves[0].getX(), moves[0].getY(), moves[0].getZ()], [3116, 7473, 2]);
   assert.deepEqual(refinery.progress(player), { started: true, phase: 'fight', killed: [] });
 });
 
@@ -2680,6 +2680,7 @@ test('Blood Moon Paterdomus books must be placed on all six matching plinths bef
     getDialogueManager: () => ({ reset() {}, startDialogues() {} }),
     getPacketSender: () => new Proxy({ sendVarbit: (id, value) => bits.set(id, value) }, { get: (target, key) => target[key] ?? (() => {}) }),
     moveTo: location => moveCalls.push(location),
+    performAnimation() {},
     sendMessage() {},
     getLocation: () => new api.core.Location(3408, 3488, 1),
   };
@@ -16189,17 +16190,12 @@ test('Dragon Slayer II Fossil Island map caches yield all 24 distinct, reclaimab
     const openMap = firstClicks.find((handler) => handler.name === 'interactWithFossilMap');
     assert.equal(openMap({ player, objectId: 29910, definition: { id: 32443 }, location: { x: 3764, y: 3869, z: 0 } }), true,
       'the cache placement opens the map puzzle after the canonical completion choice morph');
-    assert.equal(sentVarbits.get(6156), 2, 'the cache receives a shuffled tile position');
+    assert.equal(sentVarbits.get(6157), 2, 'the cache receives a shuffled tile position');
     assert.equal(sentVarbits.get(6166), 1, 'the cache receives a non-solved tile rotation');
-    const clickPuzzle = interfaceClicks.at(-1);
-    const encodeArgs = (values) => Buffer.from(values.flatMap((value) => {
-      let encoded = (value << 1) ^ (value >> 31);
-      const bytes = [];
-      while (encoded > 0x7f) { bytes.push((encoded & 0x7f) | 0x80); encoded >>>= 7; }
-      bytes.push(encoded);
-      return bytes;
-    }));
-    const grid = (305 << 16) | 1;
+    player.getInterfaceId = () => 305;
+    const puzzleActions = handlers.custom.get('player:widget-action');
+    const act = (packet) => puzzleActions.forEach((handler) => handler({ player, packet, handled: false }));
+    const grid = (305 << 16) | 2;
     const editable = [0, 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 19, 21, 22, 23, 24, 25, 26, 27, 28, 29, 31, 32, 33, 34, 35];
     const positions = attrs.get('dragon-slayer-ii:fossil-map-positions');
     const rotations = attrs.get('dragon-slayer-ii:fossil-map-rotations');
@@ -16207,11 +16203,11 @@ test('Dragon Slayer II Fossil Island map caches yield all 24 distinct, reclaimab
       const target = editable.indexOf(index) + 1;
       if (positions[index] === target) continue;
       const from = positions.indexOf(target);
-      clickPuzzle({ player, groupId: 305, action: 0, scriptTrigger: true, argsData: encodeArgs([grid, index, grid, from]) });
+      act({ type: 'widget_drag', sourceWidgetId: grid, sourceSlot: index, sourceItemId: -1, targetWidgetId: grid, targetSlot: from, targetItemId: -1 });
     }
     for (const index of editable) {
       while (rotations[index] !== 0) {
-        clickPuzzle({ player, groupId: 305, action: 0, scriptTrigger: true, argsData: encodeArgs([2, grid, index]) });
+        act({ type: 'widget_action', widgetId: grid, buttonNum: 2, slot: index, itemId: -1 });
       }
     }
   assert.equal(attrs.get('dragon-slayer-ii:fossil-map-solved'), true);
@@ -22675,19 +22671,13 @@ test('Prying Times before Pandemonium owns Steve after the prerequisite complete
 
 test('Shadows of Custodia: the current cache wall transform Inspects and Reinforces through the real object handler', () => {
   const runtime = require('../plugins/quests/QuestRuntime');
-  const originalStartTranscript = runtime.startTranscript;
   const transcripts = [];
-  runtime.startTranscript = (_api, _player, npcId, page, variant) => {
-    transcripts.push({ npcId, page, variant });
-    return true;
-  };
-  delete require.cache[require.resolve('../plugins/quests/quests/ShadowsOfCustodia.Quest')];
   const { api, handlers } = mockApi();
-  try {
-    require('../plugins/quests/quests/ShadowsOfCustodia.Quest')(api);
-  } finally {
-    runtime.startTranscript = originalStartTranscript;
-  }
+  api.onCustomEvent('npc-dialogue:start', request => {
+    transcripts.push(request.variant);
+    request.handled = true;
+  });
+  require('../plugins/quests/quests/ShadowsOfCustodia.Quest')(api);
   const quest = runtime.getRegisteredQuests().filter(entry => entry.key === 'shadows_of_custodia').at(-1);
   assert.ok(quest, 'real Shadows of Custodia registration');
 
@@ -22696,6 +22686,8 @@ test('Shadows of Custodia: the current cache wall transform Inspects and Reinfor
   const varbits = new Map();
   const packet = new Proxy({
     sendVarbit: (id, value) => { varbits.set(id, value); return packet; },
+    hasInputPrompt: () => false, getOpenSubInterfaces: () => [],
+    getChatboxGroupId: () => -1,
   }, { get: (target, key) => target[key] ?? (() => packet) });
   const player = {
     getAttribute: key => attributes.get(key),

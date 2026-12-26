@@ -1263,6 +1263,10 @@ module.exports = function registerZogreFleshEatersQuest(api) {
     varbitId: VARBIT_ZOGRE_FLESH_EATERS,
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
+    completionJingleId: 154,
+    completionJingleLengthMs: 5869,
+    scrollItemZoom: 400,
+    scrollItemPosition: [73, 127],
     questPoints: 1,
     // The scroll's lines and model as the capture shows them (tick 2815); Slash Bash's own drop
     // table leaves the 3 ourg and 2 zogre bones the Wiki lists, so the quest gives no items itself.

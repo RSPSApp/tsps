@@ -711,7 +711,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `Retribution` | Retribution | combat | yes | The Retribution prayer: when its user dies, nearby enemies take damage up to a quarter of their Prayer level, with its graphic and sound. |
 | `SkullPrevention` | SkullPrevention | combat | yes | The PK Skull Prevention setting, which refuses attacks that would skull the player. |
 | `SpecialAttacks` | SpecialAttacks | combat | yes | Weapon special attacks, one handler per weapon from the dragon dagger to the Osmumten's fang, each with its own combat method and drain. |
-| `SpellExemptNpcs` | SpellExemptNpcs | combat | yes | Exempts the Wiki's lists of monsters from Death Charge's special attack energy and from the healing of Blood spells. (members only) |
+| `SpellExemptNpcs` | SpellExemptNpcs | combat | yes | Exempts the Wiki's lists of monsters from Death Charge's special attack energy and from the healing of Blood spells and the amulet of blood fury. (members only) |
 | `SpellTeleports` | SpellTeleports | combat | yes | Teleport tablets and spell teleports, including house tablets and redirected scrolls, from the teleport-tablets data file. |
 | `StandardBindings` | Standard Bindings | combat | yes | Standard-spellbook Bind, Snare and Entangle rules, including Swampbark armour. |
 | `StandardCurses` | Standard Curses | combat | yes | Standard-spellbook Confuse, Weaken and Curse, Vulnerability, Enfeeble and Stun stat drains. |

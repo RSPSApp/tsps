@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Olaf's Quest",
+  "note": "2026-12-25, branch fix/olafs-quest-rsprox-parity: Ulfric goes when his player dies, teleports or leaves the coast and rises again at the next opening, and his death counts for his player whoever is credited with it, on the tick live has it. The treasure marks the player busy until the scroll is closed. A map, carving, planks or parchment in a grave or Death's Office is not lost, and after the quest a lost parchment is in the chest again. Existing task statuses unchanged."
+}

@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Ethically Acquired Antiquities",
+  "note": "2026-12-25, branch fix/ethically-acquired-antiquities-rsprox-parity: the diadem is back on display once the player has left the museum's map square: the tick after a step over its edge (rsprox.net 1695 t7933-7934) or with a teleport's landing (rsprox.com caac6192 t26803), and not while they stay (8904ca58 t1436-1441). It was a 64-tick timer."
+}

@@ -9,6 +9,7 @@ const HAZELMERE = 1422; // the narrator
 const YOUNG_HAZELMERE = 4647, OAKNOCK = 4644, GLOUPHRIE = 4645, KING_HEALTHORG = 4646;
 
 const JINGLE = { ARGENTO: 224, AFTER_ARGENTO: 225, COUNCIL: 210, REVEALED: 211, EXPLAIN: 212, EVEN_THE_KING: 213, ENOUGH: 214, NAIVE: 215, LEAVES: 216 };
+const COUNCIL_JINGLE_LENGTH_MS = 110000; // cues 210 through 215
 const SOUND = { SHADOW: 2941, LIGHTNING: 3424, SPLIT: 2945, MACHINE: 2944 };
 
 const TREE_ZONE = [302, 424], TREE_BOUNDS = [[2405, 2440, 3385, 3415]];
@@ -61,7 +62,7 @@ function createBanishment(api) {
     const { player } = run;
     const sender = player.getPacketSender();
     yield 1;
-    sender.sendJingle(JINGLE.ARGENTO); // 1135
+    sender.sendJingle(JINGLE.ARGENTO, 155000); // 1135
     Scenes.fade(player, true);
     stage.closeChat(player);
     yield 4;
@@ -108,7 +109,7 @@ function createBanishment(api) {
     overlay(player, null); // 1163
     yield thinks("And I knew that one of the Old Ones had died, and I had lost a friend.", 13983);
     yield 1;
-    sender.sendJingle(JINGLE.AFTER_ARGENTO); // 1167
+    sender.sendJingle(JINGLE.AFTER_ARGENTO, 12000); // 1167
     Scenes.fade(player, true);
     stage.closeChat(player);
     yield 4;
@@ -120,7 +121,7 @@ function createBanishment(api) {
   function* council(run) {
     const { player } = run;
     const sender = player.getPacketSender();
-    sender.sendJingle(JINGLE.COUNCIL); // 1194
+    sender.sendJingle(JINGLE.COUNCIL, COUNCIL_JINGLE_LENGTH_MS); // 1194
     Scenes.fade(player, true);
     stage.closeChat(player);
     yield 4;
@@ -145,7 +146,7 @@ function createBanishment(api) {
     yield 1;
     const split = setLoc(run, ARGENTO, TREE.SPLIT); // 1207
     stage.holdBox(run);
-    sender.sendJingle(JINGLE.REVEALED);
+    sender.sendJingle(JINGLE.REVEALED, COUNCIL_JINGLE_LENGTH_MS);
     sound(player, SOUND.MACHINE);
     yield 1;
     sender.sendObjectAnimation(split, new Animation(TREE_ANIMATION.REVEALED)); // 1208
@@ -155,7 +156,7 @@ function createBanishment(api) {
     yield oaknockSays("Glouphrie has been using his foul arts to mask the truth! What other secrets has he been keeping?", 615);
     yield 1;
     stage.holdBox(run); // 1220
-    sender.sendJingle(JINGLE.EXPLAIN);
+    sender.sendJingle(JINGLE.EXPLAIN, COUNCIL_JINGLE_LENGTH_MS);
     stage.walk(run, glouphrie, [[2422, 3397], [2423, 3397]]);
     yield 2;
     Scenes.face(king, [2423, 3397]); // 1222
@@ -167,23 +168,23 @@ function createBanishment(api) {
     for (const npc of [oaknock, hazelmere]) Scenes.removeActor(scene, npc);
     yield healthorg("How can lying to your fellow gnomes be 'Good'?", 614);
     yield glouphrieSays("Some things are best kept secret...", 592);
-    sender.sendJingle(JINGLE.EVEN_THE_KING); // 1235
+    sender.sendJingle(JINGLE.EVEN_THE_KING, COUNCIL_JINGLE_LENGTH_MS); // 1235
     yield healthorg("Even from your King!?", 614);
     yield glouphrieSays("Occasionally.", 592);
-    sender.sendJingle(JINGLE.ENOUGH); // 1241
+    sender.sendJingle(JINGLE.ENOUGH, COUNCIL_JINGLE_LENGTH_MS); // 1241
     sender.sendCameraMoveTo(...sceneTile(run, 2425, 3394), 350, rate(1));
     yield healthorg("Enough! How can I trust a gnome who hides things from me?", 572);
     yield glouphrieSays("No gnome can blame you for what you do not know.", 592);
     yield healthorg("That is NOT how I rule.", 614);
     yield healthorg("Glouphrie. You are no longer my advisor. Leave this place.", 615);
-    sender.sendJingle(JINGLE.NAIVE); // 1255
+    sender.sendJingle(JINGLE.NAIVE, COUNCIL_JINGLE_LENGTH_MS); // 1255
     yield glouphrieSays("Only the naive believe they can rule without someone like me.", 615);
     yield glouphrieSays("Your empire will crack and gnomes will become but a joke.", 615);
     king.performAnimation(new Animation(SARKO_ANIMATION)); // 1262
     yield healthorg("Sarko!", 614);
     yield glouphrieSays("So be it. I'll be watching.", 592);
     yield thinks("And so Glouphrie left and travelled with some companions to a place they called Arposandra. We have heard nothing but rumours about them since...", 13985);
-    sender.sendJingle(JINGLE.LEAVES); // 1272
+    sender.sendJingle(JINGLE.LEAVES, 14000); // 1272
     stage.closeChat(player);
     stage.walk(run, glouphrie, [[2423, 3396], [2423, 3395], [2423, 3394], [2423, 3393]]);
     yield 5;

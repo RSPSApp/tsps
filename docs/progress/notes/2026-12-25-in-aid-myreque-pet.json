@@ -1,0 +1,4 @@
+{
+  "item": "Quests/In Aid of the Myreque",
+  "note": "2026-12-25, branch fix/in-aid-of-the-myreque-rsprox-parity: from stage 300 Ivan answers a player whose pet follows them with the transcript's \"Let's leave when your follower is safe.\" and the route map does not open; the swamp keeps pets out (OSRS Wiki, In Aid of the Myreque; no public recording). The condition was always answered no. A pet in the pack is not refused."
+}

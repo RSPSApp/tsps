@@ -572,9 +572,13 @@ test('a new account sets its name on the Set display name screen before the char
     'Sorry, the display name <col=ffffff>Carol</col> is <col=ff0000>not available</col>.',
     'Sorry, the display name <col=ffffff>Carol</col> is <col=ff0000>not available</col>.<br>Try clicking one of our suggestions, instead:',
   ]);
-  assert.deepEqual(screen.of('hide'), [[uid('suggestions'), false]]);
-  assert.deepEqual(screen.of('position'), [[uid('status'), 0, 118]]);
-  const suggestions = texts.slice(2).map(([text]) => text);
+  assert.equal(texts.length, 2, 'rev 243 suggestions are layers: no text goes to them');
+  assert.deepEqual(screen.of('hide'), [], 'script 5064 un-hides the layer');
+  assert.deepEqual(screen.of('position'), [], 'rev 243 places the status text itself');
+  const shown = screen.of('script').filter(([id]) => id === 5064);
+  assert.equal(shown.length, 1);
+  assert.deepEqual(shown[0].slice(0, 5), [5064, uid('suggestions'), uid('suggestion1'), uid('suggestion2'), uid('suggestion3')]);
+  const suggestions = shown[0].slice(5);
   assert.equal(suggestions.length, 3);
   for (const name of suggestions) {
     assert.ok(name.length <= 12 && DisplayNames.refusal('Alice', name) === null, `${name}: a free name`);
@@ -589,6 +593,7 @@ test('a new account sets its name on the Set display name screen before the char
     'Sorry, the display name <col=ffffff>Bob</col> is <col=ff0000>not available</col>.<br>Try clicking one of our suggestions, instead:',
   ]);
   assert.deepEqual([...screen.of('hide'), ...screen.of('position')], [], 'the suggestions stay as they are');
+  assert.ok(!screen.of('script').some(([id]) => id === 5064), 'and are not sent again');
 
   // Enter name with the input off (after a look-up): no abort (local 1002546 tick 38).
   screen.sent.length = 0;
@@ -608,7 +613,7 @@ test('a new account sets its name on the Set display name screen before the char
     'Great! The display name <col=ffffff>Queen of Art</col> is <col=00ff00>available</col>!<br>You may set this name now, or enter another to look up.',
   ]);
   assert.deepEqual(screen.of('hide'), [[uid('suggestions'), true]]);
-  assert.deepEqual(screen.of('position'), [[uid('status'), 0, 131]]);
+  assert.deepEqual(screen.of('position'), [], 'no rev 241/242 position');
 
   // Set name: Requesting..., 2 ticks, the name, then the screen gives way to the design (1002546 ticks 231-234).
   screen.sent.length = 0;
@@ -628,9 +633,12 @@ test('a new account sets its name on the Set display name screen before the char
   assert.ok(screen.of('script').some(([id]) => id === 4145));
   assert.equal(f.who.getInterfaceId(), 558);
   assert.equal(screen.designed(), 0);
+  assert.ok(!screen.of('script').some(([id]) => id === 2158), 'the chat input is kept until the screen goes');
   screen.ticks(1);
   assert.equal(lastVarbit(screen, 8119), 1);
   assert.notEqual(f.who.getInterfaceId(), 558);
+  // The load script (2573 via 2157) took the chat input: script 2158 gives it back (varc 11).
+  assert.equal(screen.of('script').filter(([id]) => id === 2158).length, 1);
   assert.equal(screen.designed(), 1, 'the character design opens');
   assert.equal(f.who.getAttribute(FirstName.PENDING_ATTRIBUTE), false);
   assert.deepEqual(events.map(event => event.type), ['display-names:changed', 'account:creation-complete']);
@@ -689,7 +697,7 @@ test('a suggestion sets that name; a name taken meanwhile is looked up again', a
   screen.start();
   await screen.lookUp('Bob');
   screen.ticks(2);
-  const suggestion = screen.of('text').at(-1)[0];
+  const suggestion = screen.of('script').find(([id]) => id === 5064).at(-1);
   await screen.click('suggestion3');
   screen.ticks(5);
   assert.equal(f.who.getDisplayName(), suggestion);
@@ -732,6 +740,45 @@ test('the screen opens again when closed, after a logout, and not for test accou
   const request = firstNameScreen(t, g).start();
   assert.equal(request.handled, false, 'switched off, the design opens at once');
   assert.notEqual(g.who.getInterfaceId(), 558);
+});
+
+test('every end of the screen gives the chat input back (script 2158), and only for a player who had it', async t => {
+  const restored = (screen) => screen.of('script').filter(([id]) => id === 2158).length;
+  // Onboarding skipped while the screen is up.
+  const skippedPlayer = nativePlayer(t);
+  const skipped = firstNameScreen(t, skippedPlayer);
+  skipped.start();
+  assert.equal(restored(skipped), 0);
+  PluginManager.emitCustomEvent('account:skip-onboarding', { player: skippedPlayer.who });
+  assert.equal(restored(skipped), 1);
+  // A name given elsewhere while the screen is up.
+  const named = nativePlayer(t);
+  const screen = firstNameScreen(t, named);
+  screen.start();
+  PluginManager.emitCustomEvent('display-names:changed', { player: named.who, previous: 'Alice', name: 'Elsewhere' });
+  screen.ticks(2);
+  assert.equal(restored(screen), 1);
+  assert.notEqual(named.who.getInterfaceId(), 558);
+  // Closed and opened again: still taken, nothing given back; logging out sends nothing.
+  const closedPlayer = nativePlayer(t);
+  const closed = firstNameScreen(t, closedPlayer);
+  closed.start();
+  closedPlayer.who.getPacketSender().sendInterfaceRemoval();
+  closed.ticks(2);
+  FirstName.loggedOut({ player: closedPlayer.who });
+  assert.equal(restored(closed), 0);
+  // A player who never had the screen: a test account's skip, a name given, an old account.
+  const neverPlayer = nativePlayer(t);
+  const never = firstNameScreen(t, neverPlayer);
+  PluginManager.emitCustomEvent('account:skip-onboarding', { player: neverPlayer.who });
+  PluginManager.emitCustomEvent('display-names:changed', { player: neverPlayer.who, previous: 'Alice', name: 'Other' });
+  never.ticks(3);
+  assert.equal(restored(never), 0);
+  const oldPlayer = nativePlayer(t);
+  DisplayNames.set('Alice', 'Probe Eff', Date.now(), HOLD);
+  const old = firstNameScreen(t, oldPlayer);
+  assert.equal(old.start().handled, false);
+  assert.equal(restored(old), 0);
 });
 
 test('an account that has a name is not asked for a first one', t => {

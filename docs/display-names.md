@@ -48,11 +48,18 @@ without one of them the screen stays away and the design opens at once.
   2 ticks later status 4 and "Great! The display name *name* is available! You may set this name
   now, or enter another to look up.", or status 1, "Sorry, the display name *name* is not
   available. Try clicking one of our suggestions, instead:" with three suggestions. The screen
-  keeps those three for later not-available answers, which send only the texts.
+  keeps those three for later not-available answers, which send only the texts. On rev 241/242 the
+  first answer also moved the status text to y 118 (back to y 131 when an available answer hid the
+  suggestions); rev 243 lays the text out itself, so the server sends no position. Its suggestions
+  are layers, shown by client script 5064 (the layer, the three buttons, the three names), and a
+  click on one arrives on that button's component.
 - **Set name** takes Look up name's place while the looked-up name is available, and gives it back
   once the typed name changes (client script 2575). It (or a suggestion) shows "Requesting..." (status 5). 2 ticks later the name changes
   (sound 2655, script 4145), and on the next tick the screen closes (`has_displayname_transmitter`
-  1) and the character design opens. This follows rev 242 (local 1002546 ticks 231-234). Rev 241
+  1) and the character design opens. The screen's load script (2573 via 2157) takes the chat input,
+  so wherever the screen ends (the name set, a name given elsewhere, onboarding skipped) the server
+  sends client script 2158 to give it back; a player who never had the screen isn't sent it.
+  This follows rev 242 (local 1002546 ticks 231-234). Rev 241
   (local 1002400 ticks 51-56) waits 4 ticks and also sets `displayname_changedthissession` 1.
 - The rules above decide what is available. The first name isn't a change: it starts no wait and the
   login name isn't held for it. A first name is only for an account without one: named with

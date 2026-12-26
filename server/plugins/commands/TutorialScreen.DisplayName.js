@@ -11,9 +11,9 @@
  *   tutorial_displayname_push_name (4144, input off), then 2 ticks later either status 4 and
  *   "Great! The display name <name> is available!...", or status 1 and "Sorry, the display name
  *   <name> is not available." (sent alone, then with the suggestion line). The first not-available
- *   answer also shows three suggestions and moves the status line to y 118; later ones keep the
- *   same three and send only the texts (1002546 lines 1127-1137 vs 1225-1228). An available
- *   answer while they show hides them and moves the line back to y 131;
+ *   answer also shows three suggestions and (rev 241/242) moves the status line to y 118; later ones
+ *   keep the same three and send only the texts (1002546 lines 1127-1137 vs 1225-1228). An available
+ *   answer while they show hides them (and moved the line back to y 131 on rev 241/242);
  * - "Set name" (set_name, which script 2575 shows in look_up_name's place while the looked-up name is
  *   available and unchanged) is status 5 and "Requesting...",
  *   then 2 ticks later (rev 242, 1002546 ticks 231-233; 4 on rev 241, 1002400 ticks 51-55: the
@@ -23,7 +23,12 @@
  *   the tick after, has_displayname_transmitter (8119) 1, the screen closes and the character
  *   design opens.
  * The recordings are of rev 241 and 242; rev 243 moved the components (one down: look_up_name 18 to
- * 17, set_name 19 to 18), so they are found by their cache names.
+ * 17, set_name 19 to 18), so they are found by their cache names. It also made the suggestions
+ * layers (a text set on them isn't drawn): client script 5064 (the layer, the three buttons, then the
+ * three names; an empty name hides its button) shows them, and the status text sits by its own layout
+ * script (5055), so no position is sent. The screen's load script (2573 via 2157) takes the chat
+ * input; whenever the screen ends (name set, a name given elsewhere, onboarding skipped) script 2158
+ * gives it back.
  * Ours: the suggestions' wording (live's differ every time: "43 Plus 2249", "26melzar2893"), the
  * three suggestion buttons (cache op "Set name", never clicked in a recording) setting that name
  * as Set name does, and every name the ::displayname rules refuse counting as not available. The
@@ -44,14 +49,13 @@ const COMPONENT = {
   NAME: "name", NAME_HIGHLIGHT: "name_highlight", NAME_TEXT: "name_text", STATUS: "status", SUGGESTIONS: "suggestions",
   SUGGESTION: ["suggestion1", "suggestion2", "suggestion3"], LOOK_UP: "look_up_name", SET_NAME: "set_name",
 };
-const SCRIPT = { ALLOW_INPUT: 4139, PUSH_NAME: 4144, CLEAR_NAME: 4145 };
+const SCRIPT = { ALLOW_INPUT: 4139, PUSH_NAME: 4144, CLEAR_NAME: 4145, SHOW_SUGGESTIONS: 5064, RESTORE_CHAT: 2158 };
 const VARBIT = { STATUS: 5605, HAS_NAME_TRANSMITTER: 8119 };
 const STATUS = { IDLE: 1, LOOKING_UP: 2, AVAILABLE: 4, REQUESTING: 5 };
 const LOOKUP_TICKS = 2;
 const REQUEST_TICKS = 2;
 const CLOSE_TICKS = 1;
 const NAME_SET_SOUND = 2655;
-const STATUS_Y = { AVAILABLE: 131, TAKEN: 118 };
 const SUGGESTION_WORDS = ["Plus", "Song", "Fight", "Melzar", "Dance", "Cows", "Hunt", "Rune", "Swan", "Blade"];
 const MAX_LENGTH = 12;
 const LOOK_UP_TEXT = "Please look up a name to see whether it is available.";
@@ -323,7 +327,6 @@ function showLookup(player, state, name) {
     if (state.suggestionsShown) {
       state.suggestionsShown = false;
       out.sendInterfaceDisplayState(uid(COMPONENT.SUGGESTIONS), true);
-      out.sendInterfacePosition(uid(COMPONENT.STATUS), 0, STATUS_Y.AVAILABLE);
     }
     return;
   }
@@ -337,9 +340,9 @@ function showLookup(player, state, name) {
     state.suggestions = suggest(player);
   }
   state.suggestionsShown = true;
-  out.sendInterfaceDisplayState(uid(COMPONENT.SUGGESTIONS), false);
-  COMPONENT.SUGGESTION.forEach((child, index) => out.sendString(state.suggestions[index] ?? "", uid(child)));
-  out.sendInterfacePosition(uid(COMPONENT.STATUS), 0, STATUS_Y.TAKEN);
+  // Rev 243's suggestions are layers: script 5064 shows the layer, then sets each button's text and click.
+  out.sendClientScript(SCRIPT.SHOW_SUGGESTIONS, uid(COMPONENT.SUGGESTIONS), ...COMPONENT.SUGGESTION.map(uid),
+    ...COMPONENT.SUGGESTION.map((child, index) => state.suggestions[index] ?? ""));
 }
 
 function setName({ player }) {
@@ -392,6 +395,7 @@ function giveWay(player, state) {
     player.setEnteredSyntaxAction(null);
     out.sendVarbit(VARBIT.HAS_NAME_TRANSMITTER, 1);
     out.sendInterfaceRemoval();
+    out.sendClientScript(SCRIPT.RESTORE_CHAT);
     const then = continuations.get(player);
     continuations.delete(player);
     then?.();
@@ -447,8 +451,11 @@ function skip({ player }) {
   if (player?.getAttribute(PENDING_ATTRIBUTE) !== true) return;
   player.setAttribute(PENDING_ATTRIBUTE, false);
   continuations.delete(player);
-  screens.delete(player);
-  if (player.getInterfaceId?.() === INTERFACE_ID) player.getPacketSender().sendInterfaceRemoval();
+  const shown = screens.delete(player);
+  const out = player.getPacketSender();
+  if (player.getInterfaceId?.() === INTERFACE_ID) out.sendInterfaceRemoval();
+  // The screen was opened, so the client's chat input is still taken by its load script.
+  if (shown) out.sendClientScript(SCRIPT.RESTORE_CHAT);
   api.emitCustomEvent("account:creation-complete", { player });
 }
 

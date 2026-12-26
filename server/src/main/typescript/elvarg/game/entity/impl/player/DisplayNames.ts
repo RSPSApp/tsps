@@ -174,7 +174,8 @@ export class DisplayNames {
      * Gives the account `name`. The name it had is held for it for `holdMs`, and a held name it
      * takes back stops being held. Throws, changing nothing, when the file can't be written.
      * `first`: the account's first name (a new account's name screen), not a change: no wait
-     * before the next change, and the login name (reserved anyway) isn't held for it.
+     * before the next change, and the login name (reserved anyway) isn't held for it. A first name
+     * is only for an account without one: with an entry, its times and holds stay.
      */
     public static set(username: string, name: string, now: number, holdMs: number, options: { first?: boolean } = {}): void {
         const entries = this.load();
@@ -184,10 +185,11 @@ export class DisplayNames {
         const held = (before?.held ?? []).filter((h) => h.until > now && this.key(h.name) !== this.key(name));
         // The login name is held too (it is reserved anyway): friends lists show it as the previous
         // name, and others can still find the account by it until the hold runs out, as in OSRS.
-        if (!options.first && this.key(current) !== this.key(name)) {
+        const firstName = options.first === true && !before;
+        if (!firstName && this.key(current) !== this.key(name)) {
             held.push({ name: current, until: now + holdMs });
         }
-        entries.set(account, { name, changedAt: options.first ? 0 : now, held });
+        entries.set(account, { name, changedAt: options.first ? before?.changedAt ?? 0 : now, held });
         try {
             this.save();
         } catch (error) {

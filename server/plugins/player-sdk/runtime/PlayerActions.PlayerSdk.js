@@ -28,8 +28,8 @@ const GE_SETUP_PRICE_SLOT = 12;
 const GE_BUY_SLOT = 3;
 const GE_SELL_SLOT = 4;
 const CHARACTER_DESIGN_GROUP = 679;
-/** tutorial_displayname, a new account's Set display name screen: its buttons and status (varbit displayname_status, 4: the looked-up name is available). */
-const DISPLAY_NAME = { GROUP: 558, SUGGESTION: 15, LOOK_UP: 18, SET_NAME: 19, STATUS_VARBIT: 5605, AVAILABLE: 4, ANSWER_TICKS: 4 };
+/** tutorial_displayname, a new account's Set display name screen: its buttons by cache name and its status (varbit displayname_status, 4: the looked-up name is available). */
+const DISPLAY_NAME = { GROUP: 558, SUGGESTION: "tutorial_displayname:suggestion1", LOOK_UP: "tutorial_displayname:look_up_name", SET_NAME: "tutorial_displayname:set_name", STATUS_VARBIT: 5605, AVAILABLE: 4, ANSWER_TICKS: 4 };
 const MAX_WALK_LEGS = 60;
 // A crossing that did nothing on this many walks is planned round, until this many ticks (15 minutes) after the last of them.
 const REFUSED_TIMES = 2;

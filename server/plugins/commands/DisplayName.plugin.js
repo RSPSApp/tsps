@@ -27,6 +27,11 @@ function days(config, fallback) {
   return Number.isFinite(value) && value >= 0 ? value : fallback;
 }
 
+/** How long a name given up stays held for its old owner. */
+function holdMs() {
+  return days(HOLD_DAYS_CONFIG, 35) * DAY_MS;
+}
+
 function daysLeft(ms) {
   const count = Math.ceil(ms / DAY_MS);
   return `${count} day${count === 1 ? "" : "s"}`;
@@ -84,7 +89,7 @@ function changeDisplayName(player, name) {
   }
   const previous = player.getDisplayName();
   try {
-    DisplayNames.set(player.getUsername(), name, now, days(HOLD_DAYS_CONFIG, 35) * DAY_MS);
+    DisplayNames.set(player.getUsername(), name, now, holdMs());
   } catch (error) {
     console.error(`[display-name] failed to save ${player.getUsername()}'s new name`, error);
     player.sendMessage("Your display name could not be changed. Please try again later.");
@@ -133,7 +138,7 @@ function displayNameCommand({ player, raw }) {
 }
 
 NameChanger.useRules({ cleanName, problemOf, cooldownLeft, change: changeDisplayName, daysText: daysLeft });
-TutorialScreen.useRules({ cleanName, problemOf });
+TutorialScreen.useRules({ cleanName, problemOf, holdMs });
 
 module.exports = {
   name: "DisplayName",
@@ -171,10 +176,8 @@ module.exports = {
     api.onCustomEvent("account:creation-pending", TutorialScreen.creationPending);
     api.onCustomEvent("welcome-screen:skip", TutorialScreen.skipWelcome);
     api.onPlayerLogin(TutorialScreen.login);
-    api.onInterfaceActionButton(TutorialScreen.uid(TutorialScreen.COMPONENT.NAME), TutorialScreen.enterName);
-    api.onInterfaceActionButton(TutorialScreen.uid(TutorialScreen.COMPONENT.LOOK_UP), TutorialScreen.lookUp);
-    api.onInterfaceActionButton(TutorialScreen.uid(TutorialScreen.COMPONENT.SET_NAME), TutorialScreen.setName);
-    for (const child of TutorialScreen.COMPONENT.SUGGESTION) api.onInterfaceActionButton(TutorialScreen.uid(child), TutorialScreen.setSuggestion);
+    api.onInterfaceActionClick(TutorialScreen.click);
+    api.onCustomEvent("display-names:changed", TutorialScreen.nameChanged);
     api.onCustomEvent("interface:closed", TutorialScreen.closed);
     api.onCustomEvent("account:skip-onboarding", TutorialScreen.skip);
     api.onPlayerLogout(TutorialScreen.loggedOut);

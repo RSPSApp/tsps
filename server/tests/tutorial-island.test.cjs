@@ -369,6 +369,7 @@ test("the past-experience answer sets its option defaults, saved like a Settings
 test("a new account skips welcome, sets its name, designs its character and finishes account setup before Past Experience", async t => {
   const fs = require("node:fs");
   const os = require("node:os");
+  const nameScreen = require("./helpers/name-screen.cjs");
   const { DisplayNames } = require("../dist/game/entity/impl/player/DisplayNames");
   process.env[DisplayNames.FILE_ENV] = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "tutorial-names-")), "display-names.json");
   DisplayNames.reset();
@@ -417,9 +418,9 @@ test("a new account skips welcome, sets its name, designs its character and fini
 
   sent.scripts.length = 0;
   player.getEnteredSyntaxAction().execute("Tutor Name");
-  click(player, (558 << 16) | 18);
+  click(player, nameScreen.uid("look_up_name"));
   ticks(2);
-  click(player, (558 << 16) | 19);
+  click(player, nameScreen.uid("set_name"));
   // Closed during Set name's two ticks: the name is set and the design follows, not a blank name screen.
   ticks(1);
   sender.sendInterfaceRemoval();

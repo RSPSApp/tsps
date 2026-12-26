@@ -92,7 +92,7 @@ class ActionsActionsGettingAbout {
   /** Make a new character's first steps: keep its own name on the Set display name screen, then accept a random design if the designer is open. */
   async skipTutorial({ randomizeAppearance = true } = {}) {
     if (this.sdk.client.read.isInterfaceOpen(DISPLAY_NAME.GROUP)) {
-      const button = (child) => (DISPLAY_NAME.GROUP << 16) | child;
+      const button = (name) => this.sdk.client.read.componentId(name);
       this.sdk.client.write.textDialog(this.sdk.client.read.getPlayer().name);
       this.sdk.client.write.clickComponent(button(DISPLAY_NAME.LOOK_UP));
       await this.sdk.client.actions.waitForTicks(DISPLAY_NAME.ANSWER_TICKS);

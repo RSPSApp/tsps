@@ -75,7 +75,7 @@ const REASONS = Object.freeze({
   "actions.sellToShop": "composes writes: shopSell; reads: getShop, countInventoryItems; actions: waitForTicks; waits",
   "actions.serveTrades": "composes reads: tick, getTradeState; actions: waitForTradeRequest, tradeWith, waitForTicks, declineTrade, acceptTrade; waits",
   "actions.setAutocast": "composes writes: autocastOff, send",
-  "actions.skipTutorial": "composes writes: textDialog, clickComponent, randomizeCharacterDesign; reads: isInterfaceOpen, getPlayer, getVarbit; actions: waitForTicks, dismissBlockingUI; waits",
+  "actions.skipTutorial": "composes writes: textDialog, clickComponent, randomizeCharacterDesign; reads: isInterfaceOpen, componentId, getPlayer, getVarbit; actions: waitForTicks, dismissBlockingUI; waits",
   "actions.removeFurniture": "composes writes: interactLoc; reads: getNearbyLocs, findNearbyLoc, getChat; actions: navigateDialog, waitForCondition; waits",
   "actions.smithAtAnvil": "composes writes: useItemOnLoc, clickComponent; reads: getCreationMenu, isInterfaceOpen, getInventory, getChat; actions: waitForCondition, waitForSettle, makeFromMenu; waits",
   "actions.stringAmulet": "composes writes: useItemOnItem; actions: waitForSettle; waits",

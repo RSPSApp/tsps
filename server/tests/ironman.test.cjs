@@ -803,13 +803,13 @@ test('new mainland characters choose an account type on a world with Tutorial Is
     return {p,c};
   }
   async function packets(f,...sent){await f.c.dispatch(sent);f.c.processTurnPackets();await flush();}
-  const nameButton=childId=>({type:'widget_action',widgetId:(558<<16)|childId,groupId:558,childId,buttonNum:1,slot:-1,itemId:-1});
+  const nameScreenClient=require('./helpers/name-screen.cjs');
   async function ticks(count){for(let i=0;i<count;i++){core.TaskManager.process();await flush();}}
   /** Keeps the login name on the Set display name screen, which a new account gets before the designer. */
   async function nameScreen(f){
     assert.equal(f.p.getInterfaceId(),558,'the display name comes first');assert.equal(f.p.getAttribute(pending),true);
-    await packets(f,{type:'dialogue_input',value:f.p.getUsername()},nameButton(18));await ticks(2);
-    await packets(f,nameButton(19));await ticks(3);
+    await packets(f,...nameScreenClient.lookUp(f.p.getUsername()));await ticks(2);
+    await packets(f,nameScreenClient.button('set_name'));await ticks(3);
   }
   async function login(f,isNewAccount,{name=true}={}){
     PM.emitPlayerLogin({player:f.p,username:f.p.getUsername(),isNewAccount,isNewLoginAccount:isNewAccount});await flush();
@@ -850,8 +850,8 @@ test('new mainland characters choose an account type on a world with Tutorial Is
     // Closed 0, 1 and 2 ticks after Set name: the design follows, then the account type.
     for(const wait of [0,1,2]){
       const g=actor(t);await login(g,true,{name:false});
-      await packets(g,{type:'dialogue_input',value:g.p.getUsername()},nameButton(18));await ticks(2);
-      await packets(g,nameButton(19));await ticks(wait);await packets(g,close);
+      await packets(g,...nameScreenClient.lookUp(g.p.getUsername()));await ticks(2);
+      await packets(g,nameScreenClient.button('set_name'));await ticks(wait);await packets(g,close);
       assert.notEqual(g.p.getInterfaceId(),890,`closed after ${wait}: no account type yet`);
       await ticks(3-wait);await appearance(g);
       assert.equal(g.p.getInterfaceId(),890,`closed after ${wait}`);assert.equal(g.p.getAttribute(pending),true);

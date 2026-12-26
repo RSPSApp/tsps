@@ -35,7 +35,7 @@ function createSabotage(api, { breaks, finish, cut }) {
     Scenes.fade(player, true);
     yield 4;
     stage.curtain(run); // 1486
-    sender.sendJingle(JINGLE_STORY);
+    sender.sendJingle(JINGLE_STORY, 150000);
     yield 4;
     const scene = stage.open(run, "sabotage", CAVE, CAVE_BOUNDS, BESIDE_HIM); // 1490
     const host = Scenes.actor(scene, BRIMSTAIL, HIS_PLACE, BESIDE_HIM);
@@ -93,7 +93,7 @@ function createSabotage(api, { breaks, finish, cut }) {
     yield me("Hmm, something is afoot.  I sense sabotage....", 592);
     yield 1;
     stage.closeChat(player); // 1566
-    sender.sendJingle(JINGLE_AFTER);
+    sender.sendJingle(JINGLE_AFTER, 15000);
     stage.walk(run, player, [[2390, 9824], [2390, 9823], [2390, 9822]]);
     yield 4;
     stage.walk(run, host, [[2390, 9824], [2391, 9823]]); // 1570

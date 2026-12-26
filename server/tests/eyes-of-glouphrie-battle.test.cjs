@@ -67,7 +67,7 @@ async function actor(t) {
   for (const [name, note] of [
     ["sendCameraMoveTo", (x, y, height, rates) => ["move", height, rates.rate]],
     ["sendCameraLookAt", (x, y, height, rates) => ["look", height, rates.rate]],
-    ["sendJingle", (id) => ["jingle", id]],
+    ["sendJingle", (id, length = 0) => ["jingle", id, length]],
     ["sendSound", (id, volume, delay) => (delay ? ["sound", id, delay] : ["sound", id])],
     ["sendObjectAnimation", (object, animation) => ["loc", object.getId(), animation.getId(), ...where({ getLocation: () => object.getLocation(), getPrivateArea: () => f.player.getPrivateArea() })]],
   ]) {
@@ -153,7 +153,8 @@ test("the camera, the sounds and the jingles", async (t) => {
   f.log.length = 0;
   await reach(f, AFTER);
   const what = f.log.map(([, ...note]) => note);
-  assert.deepEqual(what.filter(([kind]) => kind === "jingle").map(([, id]) => id), [207, 208, 209]);
+  assert.deepEqual(what.filter(([kind]) => kind === "jingle"),
+    [["jingle", 207, 108000], ["jingle", 208, 102000], ["jingle", 209, 30000]]);
   assert.deepEqual(what.filter(([kind]) => kind === "sound").map(([, ...sound]) => sound),
     [[0], [3], [0], [7], [3, 250], [7], ...Array(8).fill([2942]), [2], [5]]);
   assert.deepEqual(what.filter(([kind]) => kind === "move" || kind === "look"), [

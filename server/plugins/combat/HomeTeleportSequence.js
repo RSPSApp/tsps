@@ -193,6 +193,8 @@ function startCast(core, player, destination, onArrival, cast, itemCast) {
     previous.stop();
   }
   const start = player.getLocation().clone();
+  // The cast ends what they were doing as it starts, not at the landing. An item's cast does so in onTeleporting.
+  if (!itemCast) core.TeleportHandler.endActions(player);
   reset(core, player);
   player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
 

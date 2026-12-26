@@ -110,6 +110,21 @@ refused, t1969 opened). tsps uses the same in-combat rule as View equipment stat
   before opening the settings menu." while another screen is open (229/00289 t110-111, with the
   house viewer open) and during a delayed action (228/02229, Leagues V, corroboration only).
 
+## The player's teleport: a full stop as the cast starts
+
+A teleport the player makes ends their route, a make-X loop and a repeating skill on the tick it starts, before its first
+animation (`TeleportHandler.endActions`: every task keyed to the player, then `player:interaction-cleared` with the reason
+"teleport"). The home teleport does so on its click, not at tick 21, where it begins to hold the player. A refused cast
+ends nothing.
+
+- osrs-docs, Entity Interactions, Interruptions, lists a teleport the player invokes, with a click on Varrock Teleport as
+  the example. Its Queues page has a make-X loop end when an interface closes, as a teleport closes them.
+- No normal-world recording shows a payout falling due during a cast. Leagues V, corroboration only: rsprox.net 1718
+  (revision 227) catches a fish every 4 ticks up to t6946, clicks the home teleport at t6948 and catches none in its 24
+  ticks.
+
+Tests: `server/tests/teleport-ends-actions.test.cjs`.
+
 ## Not recorded yet
 
 The following still need deliberate captures:
@@ -123,3 +138,4 @@ The following still need deliberate captures:
 4. Call follower with a follower out.
 5. The Collection log, the diary and the CA overview while attacking or being hit.
 6. The same walk with the diary opened on each layout: modern, classic and fixed.
+7. A teleport cast during a Make-All with material left, and mid-chop, on a normal world.

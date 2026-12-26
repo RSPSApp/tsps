@@ -56,7 +56,9 @@ function recordingPlayer(at = new Location(3222, 3218, 0)) {
         getAttribute: (key) => attributes.get(key),
         setAttribute: (key, value) => attributes.set(key, value),
         sendMessage: (message) => log(message),
-        getSkillManager: () => ({ getMaxLevel: () => 99, getCombatLevel: () => 126 }),
+        getSkillManager: () => ({ getMaxLevel: () => 99, getCombatLevel: () => 126, stopSkillable: () => {} }),
+        getIndex: () => 1,
+        interactionCleared: () => {},
     };
     return {
         player,

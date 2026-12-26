@@ -23,6 +23,8 @@ function recordingPlayer() {
             reset: () => {},
         }),
         getSkillManager: () => ({ stopSkillable: () => {} }),
+        getIndex: () => 1,
+        interactionCleared: () => {},
         getPacketSender: () => ({
             sendInterfaceRemoval: () => {},
             sendVarbit: (id, value) => log(`varbit ${id}=${value}`),

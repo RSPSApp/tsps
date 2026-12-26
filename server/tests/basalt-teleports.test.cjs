@@ -112,6 +112,8 @@ test('the basalt teleport plays out as in the captures, tick by tick', (t) => {
   const player = {
     getMovementQueue: () => ({ setBlockMovement: (blocked) => { log(blocked ? 'locked' : 'free'); return { reset: () => {} }; }, reset: () => {} }),
     getSkillManager: () => ({ stopSkillable: () => {} }),
+    getIndex: () => 1,
+    interactionCleared: () => {},
     getPacketSender: () => ({ sendInterfaceRemoval: () => {}, sendVarbit: (id, value) => log(`varbit ${id}=${value}`) }),
     getCombat: () => ({ reset: () => {} }),
     getClickDelay: () => ({ reset: () => {} }),

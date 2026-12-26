@@ -164,6 +164,29 @@ for (const guest of [false, true]) {
   });
 }
 
+for (const guest of [false, true]) {
+  test(`${guest ? "a guest" : "the captain"}'s teleport takes what is in their hands as it starts`, () => {
+    const f = aboard(guest);
+    try {
+      for (const what of ["hook", "cut", "sort", "rod"]) {
+        f.off();
+        f.take(what);
+        assert.deepEqual(f.under(), [what]);
+        // Eating and other inventory actions leave a facility's work alone.
+        if (what !== "rod") {
+          PluginManager.emitCustomEvent("player:interaction-cleared", { player: f.player, reason: "item" });
+          assert.deepEqual(f.under(), [what], `${what} beside an inventory action`);
+        }
+        // As TeleportHandler.endActions sends it.
+        PluginManager.emitCustomEvent("player:interaction-cleared", { player: f.player, reason: "teleport" });
+        assert.deepEqual(f.under(), [], what);
+      }
+    } finally {
+      f.leave();
+    }
+  });
+}
+
 /** An NPC this many tiles off the side the boat's cannon faces, and what comes of the player attacking it. */
 function attacks(f, id, distance) {
   const { player, boat } = f;

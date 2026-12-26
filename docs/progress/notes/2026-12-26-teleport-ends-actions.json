@@ -1,0 +1,9 @@
+{
+  "item": "World, NPCs & transport/Spell teleports",
+  "note": "2026-12-26, branch fix/teleport-ends-actions: a teleport ends what the player was doing on the tick its cast starts: a chop, mining, fishing, a fire, a make-X loop, a clicked route, an Ent trunk, cutting leechfin, and salvaging or cutting fish at sea. Before, the work went on and paid until the landing, through all 24 ticks of a home teleport. A refused teleport ends nothing. Elemental Workshop's hammering and Lost City's branch follow the same rule. Source: osrs-docs, Entity Interactions and Queues; no normal-world recording shows a payout due during a cast. Checked by server/tests/teleport-ends-actions.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/src/main/typescript/elvarg/game/model/teleportation/TeleportHandler.ts",
+    "server/plugins/combat/HomeTeleportSequence.js",
+    "server/tests/teleport-ends-actions.test.cjs"
+  ]
+}

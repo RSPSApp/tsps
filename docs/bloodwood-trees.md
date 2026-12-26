@@ -58,7 +58,7 @@ One click chops: a roll every 4 ticks, 165 XP a success (the lumberjack outfit a
 The bar fills by 40 with each roll and 100 more with each success, so it takes about 110 seconds with a crystal axe and
 118 with a dragon axe at level 99, as the Wiki has it. With the bar full, the next click drains the tree into an empty
 bucket over 75 ticks, without XP. The bar stays when the player walks off, dies or logs out.
-Casting a teleport stops the work at once; a home or minigame teleport only in the last ticks of its long cast.
+Casting a teleport stops the work at once, a home or minigame teleport's long cast included.
 
 After a full bucket there is a chance that a letvek crawls into another empty bucket in the pack. The engorged tree can't
 be chopped while the player carries it. Release gives the bucket back; using a bucket of sap on it asks first, and Yes

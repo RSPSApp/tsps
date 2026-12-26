@@ -155,6 +155,11 @@ function forget({ player }) {
   endSession(player);
 }
 
+/** The player's teleport ends the chopping as it starts, not at the landing. */
+function interactionCleared({ player, reason }) {
+  if (reason === "teleport") endSession(player);
+}
+
 function attach(pluginApi, woodcutting) {
   api = pluginApi;
   core = pluginApi.core;
@@ -171,6 +176,7 @@ function attach(pluginApi, woodcutting) {
   pluginApi.onNpcDeath(entDied);
   pluginApi.onNpcClick(core.NpcIdentifiers.COL_00FFFF_ENT_TRUNK_COL, 1, chopTrunk);
   pluginApi.onPlayerDisconnect(forget);
+  pluginApi.onCustomEvent("player:interaction-cleared", interactionCleared);
 }
 
 module.exports = { attach, entDied, chopTrunk, rollLog, tick, trunks, sessions };

@@ -33,7 +33,7 @@ class QueriesDataSkilling {
 
   /**
    * What a player learns about a boss's fight from the wiki, by the boss's name; null for one TSPS has not described:
-   * `{ minions, minionWeapon?, minionSpell?, healers?, restingStyle, fromAfar?, lair?, centre?, floor?, projectiles, fallingGraphics, animations?, pools?, entrance?, exit?, arena?, calledBy?, wokenBy?, oneKill?, haunts?, healing?, quest?, prize?, remains?, lairs?, follow?, binds?, planted?, retrieval?, walls?, shelter?, names?, forms?, finish?, orbs?, cage?, tramples?, pursuers?, cover?, atOnce?, stalkers?, refuses?, rooms?, phases?, poolTiles?, poolsMild?, teleport?, bank }`. `restingStyle` is the style it uses between them, `bank` the tile players set out from. `projectiles` and
+   * `{ minions, minionWeapon?, minionSpell?, healers?, restingStyle, fromAfar?, lair?, centre?, floor?, projectiles, fallingGraphics, animations?, pools?, entrance?, exit?, arena?, calledBy?, wokenBy?, oneKill?, haunts?, healing?, quest?, prize?, remains?, lairs?, follow?, binds?, planted?, retrieval?, walls?, shelter?, names?, forms?, finish?, orbs?, cage?, tramples?, pursuers?, cover?, atOnce?, stalkers?, refuses?, rooms?, phases?, poolTiles?, poolsMild?, teleport?, horde?, bank }`. `restingStyle` is the style it uses between them, `bank` the tile players set out from. `projectiles` and
    * `fallingGraphics` are by id: the `style` to protect from (`hits`: its hardest hit, for a fight in which two can land on one tick), `immuneFor` how long the boss then takes no damage, or the `area` (tiles around where it lands) to step out of, and `landsAfter`
    * in ticks. `pools` are the ids of objects that hurt
    * whoever stands on them. `fromAfar`: the style it uses on a player
@@ -51,6 +51,10 @@ class QueriesDataSkilling {
    * each that leads after it in `follow`.
    * `tephra` is a boss no weapon hurts (Zalcano): the names of its ore as it is mined, `refined` and `imbued`, the objects for each (`rock`, `furnace`, `altar`,
    * with how many tiles across), the `golem` that mends it, its id once `fallen`, what `empowers` a throw, its `range` and when the shockwave comes.
+   * `horde` is a fight against waves of mixed monsters (npc "TzTok-Jad", the Fight Cave): the `monsters` by id, each with the `order` to kill
+   * them in, the style it `uses` and what it does to a player `close` to it, the animations of its `blows` and how many ticks lie between
+   * them (`every`), whether one blow is to `draw` it off the boss and which is the `last`; and how a `wave` is announced. An animation that is
+   * `watched` is one nobody misses.
    * `reward` is what pays for the rounds of an activity: the object, its option, the varbit of what is owed and the tool it is searched with. `cove` is
    * Tempoross's (npc "Tempoross"), its tiles on the chart every crew has its own copy of: the `islands`, `tethers` and `crates`, what the `hud` script's
    * numbers are, how long a wave takes, what the fish and the spirit pool do to him and at which share of his energy he is `calm`.

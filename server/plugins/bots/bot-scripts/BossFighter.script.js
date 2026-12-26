@@ -8,6 +8,7 @@
 const Fight = require("./boss-fighter/Fight.BotScripts");
 const Moons = require("./boss-fighter/Moons.BotScripts");
 const Tephra = require("./boss-fighter/Tephra.BotScripts");
+const Waves = require("./boss-fighter/Waves.BotScripts");
 const Supplies = require("./boss-fighter/Supplies.BotScripts");
 const Belongings = require("./boss-fighter/Belongings.BotScripts");
 const { LEVEL_IDS, skillOf } = require("./boss-fighter/Skill.BotScripts");
@@ -60,6 +61,7 @@ const BOSSES = Object.freeze(Object.fromEntries([
   require("./boss-fighter/data/hespori.json"),
   require("./boss-fighter/data/revenant-maledictus.json"),
   require("./boss-fighter/data/zalcano.json"),
+  require("./boss-fighter/data/tztok-jad.json"),
 ].map((boss) => [boss.id, boss])));
 
 /** Tiles that count as at the outer door, or as within it; ticks for getting through. */
@@ -434,6 +436,7 @@ const bossFighter = {
         ctx.state.partUsed = true;
         const boss = bossOf(ctx);
         if (boss.moon) Moons.turn(ctx, boss, skillOf(ctx.params), Fight);
+        else if (boss.horde) Waves.turn(ctx, boss, skillOf(ctx.params), Fight);
         else if (boss.tephra) Tephra.turn(ctx, boss, skillOf(ctx.params), Fight);
         else Fight.turn(ctx, boss, skillOf(ctx.params));
         await ctx.sdk.client.actions.waitForTicks(1);

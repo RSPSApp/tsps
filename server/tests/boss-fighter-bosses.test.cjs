@@ -37,6 +37,8 @@ function freshCaves() {
 const REVENANTS = require("../data/definitions/npc-spawns.json").filter(({ name, x, y }) => /^Revenant /.test(name) && x >= 3136 && x <= 3271 && y >= 10036 && y <= 10249).map(({ x, y }) => [x, y]);
 
 const FIGHTS = {
+  // All 63 waves of the Fight Cave, from outside it.
+  "tztok-jad": { at: [2440, 5170], maxTicks: 6500 },
   zalcano: { at: [3283, 6058], maxTicks: 3000, team: 4 },
   "revenant-maledictus": { at: [3130, 3631], maxTicks: 4000, world: freshCaves, passes: REVENANTS },
   hespori: { at: [1253, 3741] },

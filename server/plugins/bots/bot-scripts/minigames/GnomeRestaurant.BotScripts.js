@@ -202,7 +202,8 @@ const gnomeRestaurant = {
           log(`The restaurant asks for ${skill.level} ${skill.name}`);
           return "stop";
         }
-        await walk(sdk, [bank.x, bank.y, bank.z], 1, "the bank");
+        // The very tile: one beside it is off the platform, where the booths cannot be reached.
+        await walk(sdk, [bank.x, bank.y, bank.z], 0, "the bank");
         const opened = await actions.openBank();
         if (!opened.success) throw new Error(`Could not open the bank: ${opened.message}`);
         await actions.depositAll();

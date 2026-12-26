@@ -1141,7 +1141,7 @@
       "covers": [
         "Minigames/Fishing Trawler"
       ],
-      "status": "todo"
+      "status": "doing"
     },
     {
       "id": "forestry",
@@ -1255,7 +1255,18 @@
       "covers": [
         "Minigames/Mastering Mixology"
       ],
-      "status": "doing"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/mastering_mixology_solo.json",
+        "server/plugins/bots/plans/default/default-mastering_mixology.json"
+      ],
+      "tests": [
+        "server/tests/mastering-mixology-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-26",
+        "result": "From Lumbridge it sailed to Aldarin, went down to the lab and filled three boards of orders, resin up to 126/70/126."
+      }
     },
     {
       "id": "motherlode-mine",
@@ -1408,7 +1419,18 @@
       "covers": [
         "Minigames/Vale Totems"
       ],
-      "status": "doing"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/vale_totems_solo.json",
+        "server/plugins/bots/plans/default/default-vale_totems.json"
+      ],
+      "tests": [
+        "server/tests/vale-totems-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-26",
+        "result": "From Lumbridge it travelled to Auburnvale, took its logs and bows from the bank and finished totems at sites 8, 5 and 4 on its first round."
+      }
     },
     {
       "id": "volcanic-mine",

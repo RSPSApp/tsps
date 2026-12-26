@@ -13,6 +13,7 @@ const { transports } = require("../plugins/agent/data/transports.json");
 
 const SCRIPT = "gnome_restaurant";
 const RESTAURANT = [2440, 3500, 1];
+const DOWNSTAIRS = [2466, 3493, 0];
 const SEEDS = 3;
 const TICK_MS = 600;
 
@@ -46,7 +47,8 @@ async function serve(t, { seed = 1, at = RESTAURANT, params = {}, setup = {}, ki
 
 test(`it brings six orders around the Stronghold, on ${SEEDS} of ${SEEDS} seeds`, async (t) => {
   for (let seed = 1; seed <= SEEDS; seed++) {
-    const { run, made } = await serve(t, { seed, params: { deliveries: 6 } });
+    // The last from the foot of the tree, up its ladder.
+    const { run, made } = await serve(t, { seed, params: { deliveries: 6 }, ...(seed === SEEDS && { at: DOWNSTAIRS }) });
     assert.equal(run.status, "finished", run.error);
     assert.deepEqual(made, { easy: 6, hard: 0 });
   }

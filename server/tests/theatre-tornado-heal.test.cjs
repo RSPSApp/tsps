@@ -63,6 +63,38 @@ test("a tornado whose player dies to another attack heals her once, and the othe
   assert.deepEqual([raid.member(dead.player).jailed, healed], [true, [15]]);
 });
 
+/** No tornado comes for `dead` in the 16 ticks after a touch and some more, while the `other` gets their next one. */
+function nextOneIsNotFor(dead, other, { after }) {
+  let others = 0;
+  for (let tick = 0; tick < 24; tick++) {
+    ticks(1);
+    assert.equal(after(dead), undefined, `${tick} ticks on`);
+    if (after(other)) others++;
+  }
+  assert.equal(others > 0, true, "the other's next one comes");
+}
+
+test("nothing comes for a player who dies between two touches", async (t) => {
+  const { party, healed, ...world } = await tornadoes(t);
+  const [dead, other] = party;
+  untilGone(world, party);
+  assert.deepEqual(healed, [147, 147]);
+  Shared.damage(dead.player, FULL);
+  nextOneIsNotFor(dead, other, world);
+  // What the other's next touch heals is on top.
+  assert.deepEqual([healed.slice(0, 2), healed.slice(2).includes(15)], [[147, 147], false]);
+});
+
+test("a player who dies of the touch itself heals her for that touch alone", async (t) => {
+  const { party, healed, ...world } = await tornadoes(t);
+  const [dead, other] = party;
+  dead.player.setHitpoints(5);
+  untilGone(world, party);
+  assert.deepEqual([[...healed].sort((a, b) => a - b), hitpoints(dead)], [[15, 147], 0]);
+  nextOneIsNotFor(dead, other, world);
+  assert.equal(healed.filter((amount) => amount === 15).length, 1);
+});
+
 test("a tornado whose player leaves by escape crystal heals her for nothing", async (t) => {
   const { party: [gone], healed, ...world } = await tornadoes(t);
   await crystal(gone);

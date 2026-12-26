@@ -1,6 +1,6 @@
 {
   "item": "Raids/Theatre of Blood",
-  "note": "2026-12-26, branch fix/verzik-tornado-heal: a tornado of Verzik's last phase heals her too when another attack kills its raider (Wiki, Verzik Vitur). The amount, 15, is ours. Existing task statuses are unchanged.",
+  "note": "2026-12-26, branch fix/verzik-tornado-heal: a tornado of Verzik's last phase heals her too when another attack kills its raider (Wiki, Verzik Vitur). The amount, 15, is ours. No next tornado comes for a raider who has died since the last one's touch (rsprox.net 1758). Existing task statuses are unchanged.",
   "implementedIn": [
     "server/plugins/minigames/tob/Verzik.TheatreOfBlood.js",
     "server/tests/theatre-tornado-heal.test.cjs"

@@ -1515,7 +1515,8 @@ class VerzikRoom extends Raid.Room {
       Shared.heal(this.verzik, damage * TORNADO.heal);
       target.sendMessage("Verzik Vitur saps your health and powers up!");
       this.later(TORNADO.respawn, () => {
-        if (this.phase === 3 && this.isStarted() && !this.transition) this.sendTornado(target);
+        // Captured (rsprox.net 1758): touched at t122, dead at t123, and no next one at t138.
+        if (this.phase === 3 && this.isStarted() && !this.transition && this.fighters().includes(target)) this.sendTornado(target);
       });
       return;
     }

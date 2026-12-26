@@ -14,7 +14,6 @@ const WALK_TICKS = 40;
 const CAST_TICKS = 6;
 /** The guardian's glide over the longest side of a maze, with the grab's flight before it. */
 const GLIDE_TICKS = 16;
-const OVERLAY_TICKS = 15;
 /** Telekinetic Grab's reach. */
 const GRAB_REACH = 10;
 /** Clicks in a row that come to nothing before a room is given up for this trip to the bank. */
@@ -36,8 +35,6 @@ const free = (sdk) => 28 - sdk.client.read.getInventory().length;
 const locs = (sdk, ids) => sdk.client.read.getNearbyLocs({ radius: SCENE }).filter(({ id }) => ids.includes(id));
 const shown = (sdk, name) => !sdk.client.read.isWidgetHidden(sdk.client.read.componentId(name));
 const number = (sdk, name) => Number(String(sdk.client.read.getWidgetText(sdk.client.read.componentId(name)) ?? "").replace(/\D/g, "")) || 0;
-/** The points the hall shows for a room; null before it was ever shown. */
-const pointsOf = (sdk, room) => sdk.client.read.getWidgetText(sdk.client.read.componentId(room.points));
 const inside = (sdk, { box }) => { const at = me(sdk); return inBox(at, { ...box, z: box.z ?? at.z }); };
 
 async function until(sdk, done, ticks) {
@@ -259,18 +256,16 @@ const mageTrainingArena = {
       async run({ sdk, state, log }) {
         const { facts } = state;
         const room = facts.chambers.find((one) => inside(sdk, one));
-        if (state.room !== room) Object.assign(state, NEW_VISIT, { room, shown: pointsOf(sdk, room), experience: sdk.client.read.getSkillXp("magic") });
+        if (state.room !== room) Object.assign(state, NEW_VISIT, { room, experience: sdk.client.read.getSkillXp("magic") });
         if (!visited(state, room)) return PLAY[room.key](sdk, state, room);
         for (const way of locs(sdk, [facts.out.id]).sort((a, b) => apart(me(sdk), a) - apart(me(sdk), b))) {
           if (await click(sdk, way, facts.out.option, () => !inside(sdk, room))) break;
         }
         if (inside(sdk, room)) throw new Error(`Could not leave the ${room.name}`);
-        // The hall shows the points once it has taken the player in.
-        await sdk.client.actions.waitForTicks(1);
-        await until(sdk, () => ![null, state.shown].includes(pointsOf(sdk, room)), OVERLAY_TICKS);
-        if (sdk.client.read.getSkillXp("magic") > state.experience) state.visits++;
+        const gained = sdk.client.read.getSkillXp("magic") - state.experience;
+        if (gained > 0) state.visits++;
         Object.assign(state, { room: null, last: room });
-        log(`Visit ${state.visits}: the ${room.name}, ${number(sdk, room.points)} points now`);
+        log(`Visit ${state.visits}: the ${room.name}, ${gained} experience`);
         return undefined;
       },
     },

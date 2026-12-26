@@ -1208,15 +1208,26 @@
       "covers": [
         "Minigames/Mage Training Arena"
       ],
-      "status": "doing",
-      "notes": "Bot (mage_training_arena), plan and test exist and pass; waiting for its live run."
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/mage_training_arena_solo.json",
+        "server/plugins/bots/plans/default/default-mage_training_arena.json"
+      ],
+      "tests": [
+        "server/tests/mage-training-arena-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-26",
+        "result": "On a local server a plan bot played all four rooms and went round again: 26 Telekinetic, 10 Alchemist, 244 Enchantment and 6 Graveyard Pizazz Points on its account."
+      }
     },
     {
       "id": "mahogany-homes",
       "covers": [
         "Minigames/Mahogany Homes"
       ],
-      "status": "todo"
+      "status": "doing",
+      "notes": "Bot (mahogany_homes), plan and test exist; waiting for its live run."
     },
     {
       "id": "mastering-mixology",

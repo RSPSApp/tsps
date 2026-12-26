@@ -1,0 +1,76 @@
+{
+  "id": "default-blast_furnace",
+  "name": "Blast Furnace (default setup)",
+  "description": "A smith with ice gloves, ore and coal in the bank and the dwarves' pay.",
+  "category": "skilling",
+  "requires": {
+    "scripts": [
+      "blast_furnace"
+    ]
+  },
+  "rows": [
+    {
+      "script": "blast_furnace",
+      "count": 1,
+      "params": {},
+      "setup": {
+        "quests": {
+          "all": "complete"
+        },
+        "skills": {
+          "smithing": 85,
+          "magic": 60,
+          "agility": 60
+        },
+        "equipment": [
+          "Steam battlestaff",
+          "Ice gloves"
+        ],
+        "inventory": [
+          [
+            "Law rune",
+            100
+          ],
+          [
+            "Air rune",
+            500
+          ],
+          [
+            "Coins",
+            100000
+          ]
+        ],
+        "bank": [
+          [
+            "Runite ore",
+            300
+          ],
+          [
+            "Adamantite ore",
+            500
+          ],
+          [
+            "Mithril ore",
+            1000
+          ],
+          [
+            "Iron ore",
+            1000
+          ],
+          [
+            "Gold ore",
+            500
+          ],
+          [
+            "Coal",
+            10000
+          ],
+          [
+            "Coins",
+            1000000
+          ]
+        ]
+      }
+    }
+  ]
+}

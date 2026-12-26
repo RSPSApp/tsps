@@ -4,7 +4,8 @@
 // to a spec weapon it carries (the switch is one click; the special and the attack follow once the client
 // shows the weapon in hand), more often when the special could finish the fight; then it switches back
 // to its main weapon. A weapon it has to draw for this waits until the opponent is at half health, or could be finished.
-// A heavy weapon without a special (a rune two-handed sword, say) is drawn for one swing, only when a strong hit could finish the opponent. Veterans and elites may switch to a granite maul and smash at once (a "1-tick").
+// A heavy weapon without a special (a rune two-handed sword, a ket-om), or with no energy left for it (a godsword), is drawn for one
+// plain swing, only when a strong hit could finish the opponent. Veterans and elites may switch to a granite maul and smash at once (a "1-tick").
 
 const Gear = require("./Gear.BotScripts");
 

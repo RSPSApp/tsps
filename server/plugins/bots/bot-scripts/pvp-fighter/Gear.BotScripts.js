@@ -19,13 +19,15 @@ function ids(sdk, keys) {
   return (keys ?? []).map((key) => sdk.data.cache.items[key]).filter(Number.isInteger);
 }
 
-/** The combat lists by item id: spec and KO weapons, arrows, bolts, the special cases. */
+/** The combat lists by item id: spec weapons, heavy weapons (worth a plain finishing swing), KO weapons (both), arrows, bolts, the special cases. */
 function combatIds(sdk) {
   const specials = Object.fromEntries(Object.entries(COMBAT.specialCases ?? {}).map(([name, key]) => [name, sdk.data.cache.items[key] ?? -1]));
   const spec = ids(sdk, COMBAT.specWeapons);
+  const heavy = ids(sdk, COMBAT.koWeapons);
   return {
     specWeapons: new Set(spec),
-    koWeapons: new Set([...spec, ...ids(sdk, COMBAT.koWeapons)]),
+    koWeapons: new Set([...spec, ...heavy]),
+    heavyWeapons: new Set(heavy),
     arrows: new Set(ids(sdk, COMBAT.arrows)),
     bolts: new Set(ids(sdk, COMBAT.bolts)),
     specAmmo: Object.fromEntries(Object.entries(COMBAT.specAmmo ?? {}).map(([weapon, ammo]) => [sdk.data.cache.items[weapon], ids(sdk, ammo)])),
@@ -152,11 +154,22 @@ function offensiveSpell(sdk) {
   return spells.find((spell) => sdk.client.queries.canCast(me, spell)) ?? null;
 }
 
-/** A heavy weapon without a special (a rune two-handed sword, battleaxe or warhammer) in the inventory that it can wield, or null. */
+/**
+ * The hardest hitting heavy weapon in the inventory for a plain swing, or null: one it can wield, with more strength than the weapon
+ * it holds, that has no special (a rune two-handed sword, a ket-om) or one it lacks the energy for (a godsword after its special).
+ */
 function heavyWeaponCarried(sdk, combat) {
   const me = self(sdk);
-  const found = sdk.client.read.inventory(me).find((entry) => combat.koWeapons.has(entry?.id) && !combat.specWeapons.has(entry.id) && sdk.client.queries.canWear(me, entry.id));
-  return found?.id ?? null;
+  const strength = (id) => Number(item(sdk, id)?.bonuses?.[10] ?? 0);
+  const energy = sdk.client.read.specialEnergy(me);
+  let best = null;
+  for (const entry of sdk.client.read.inventory(me)) {
+    const id = entry?.id;
+    if (!combat.heavyWeapons.has(id) || strength(id) <= strength(best ?? weaponId(sdk)) || !sdk.client.queries.canWear(me, id)) continue;
+    const special = combat.specWeapons.has(id) ? sdk.data.server.special(id) : null;
+    if (!special || energy < special.drain) best = id;
+  }
+  return best;
 }
 
 /** Draws a weapon for one blow, and remembers the shield a two-handed one puts away. */

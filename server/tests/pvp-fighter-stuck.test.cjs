@@ -16,7 +16,7 @@ const Special = require(dir + "Special.BotScripts");
 const { profileOf } = require(dir + "Profiles.BotScripts");
 
 const ME = "me", FOE = "foe", OTHER = "other";
-const WHIP = 4151, MAUL = 4153, BOW = 861, STAFF = 11791, SHARK = 385, POTION = 2440, TABLET = 8007, CROSSBOW = 9185, BOLTS = 9244, GODSWORD = 11802, DEFENDER = 12954, RUNE_2H = 1319;
+const WHIP = 4151, MAUL = 4153, BOW = 861, STAFF = 11791, SHARK = 385, POTION = 2440, TABLET = 8007, CROSSBOW = 9185, BOLTS = 9244, GODSWORD = 11802, DEFENDER = 12954, RUNE_2H = 1319, KET_OM = 6528;
 const WEAPON = 3, SHIELD = 5, AMMO = 13;
 const ITEMS = {
   [WHIP]: { weaponInterface: "WHIP", actions: ["Wield"] },
@@ -27,9 +27,10 @@ const ITEMS = {
   [GODSWORD]: { weaponInterface: "GODSWORD", actions: ["Wield"], twoHanded: true },
   [DEFENDER]: { actions: ["Wield"] },
   [RUNE_2H]: { weaponInterface: "TWO_HANDED_SWORD", actions: ["Wield"], twoHanded: true, bonuses: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 70] },
+  [KET_OM]: { weaponInterface: "MAUL", actions: ["Wield"], twoHanded: true, bonuses: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 85] },
   [TABLET]: { actions: ["Break", null, null, "Toggle", "Drop"] },
 };
-const COMBAT = { specWeapons: new Set([MAUL, BOW]), koWeapons: new Set([MAUL, BOW, RUNE_2H]), specAmmo: {}, startPotions: new Set() };
+const COMBAT = { specWeapons: new Set([MAUL, BOW]), koWeapons: new Set([MAUL, BOW, RUNE_2H]), heavyWeapons: new Set([RUNE_2H]), specAmmo: {}, startPotions: new Set() };
 /** PvP ground is y >= 3525, as at the Edgeville ditch. */
 const pvpTile = (tile) => tile.y >= 3525;
 
@@ -210,6 +211,47 @@ test("it stays in the bag when a strong hit could not finish them, they are out 
   assert.equal(heavy({ delay: 3 }).writes.length, 0, "attack not ready");
   assert.equal(heavy({ attackable: () => false }).writes.length, 0, "may not be attacked");
   assert.equal(heavy({ roll: 0.999 }).writes.length, 0, "not every time");
+});
+
+const CLAWS = 13652, ELDER_MAUL = 21003;
+/** The fighter's own lists (data/combat.json), by item id. */
+const LISTS = Gear.combatIds({ data: { cache: { items: { RUNE_2H_SWORD: RUNE_2H, TZHAAR_KET_OM: KET_OM, ARMADYL_GODSWORD: GODSWORD, ELDER_MAUL, DRAGON_CLAWS: CLAWS } } } });
+/** One look at a fight next to an opponent at 30% health, with these weapons in the bag and this much special energy; the item ids clicked. */
+function plainSwing(bag, { energy = 0, weapon = WHIP, strength = {} } = {}) {
+  const it = game({ delay: 0, weapon, target: FOE, inventory: [...bag.map((id) => ({ id, amount: 1 })), null], health: { [FOE]: 0.3 } });
+  const { sdk } = it, { read } = sdk.client, { server, db } = sdk.data;
+  const specials = { [GODSWORD]: 50, [CLAWS]: 50, [ELDER_MAUL]: 50 };
+  sdk.client.read = new Proxy(read, { get: (target, name) => (name === "specialEnergy" ? () => energy : target[name]) });
+  server.special = (id) => (specials[id] ? { style: "melee", drain: specials[id], strengthMultiplier: 1, finisherDamageMultiplier: 1 } : null);
+  db.item = (id) => ({ weaponInterface: "GODSWORD", actions: ["Wield"], twoHanded: true, ...ITEMS[id], bonuses: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, strength[id] ?? STRENGTH[id] ?? 0] });
+  const state = { mainWeapon: weapon };
+  rolling(0, () => Special.maybeSpec(sdk, state, FOE, profileOf("standard"), LISTS, 1_000));
+  return { drawn: it.clicks("useItem").map(([, slot]) => bag[slot]), swung: it.clicks("interactPlayer").length, state };
+}
+const STRENGTH = { [RUNE_2H]: 70, [KET_OM]: 85, [GODSWORD]: 132, [ELDER_MAUL]: 147, [CLAWS]: 56 };
+
+test("a ket-om, and a godsword or elder maul with the special energy used up, get a plain finishing swing too", () => {
+  for (const weapon of [KET_OM, GODSWORD, ELDER_MAUL]) {
+    const { drawn, swung, state } = plainSwing([weapon], { energy: 40 });
+    assert.deepEqual(drawn, [weapon]);
+    assert.equal(swung, 1, "attacks on the same turn");
+    assert.equal(state.pendingSpec ?? null, null, "no special waits for it");
+  }
+});
+
+test("with the energy for its special, a godsword is drawn for the special", () => {
+  const { drawn, swung, state } = plainSwing([GODSWORD], { energy: 50 });
+  assert.deepEqual([drawn, swung, state.pendingSpec?.weaponId], [[GODSWORD], 0, GODSWORD]);
+});
+
+test("a fast special weapon with no energy stays in the bag, and so does a heavy one that hits no harder than its own", () => {
+  assert.deepEqual(plainSwing([CLAWS]).drawn, [], "claws");
+  assert.deepEqual(plainSwing([RUNE_2H], { strength: { [WHIP]: 82 } }).drawn, [], "a rune two-handed sword next to a whip");
+});
+
+test("of several heavy weapons it draws the hardest hitting one, and never its own", () => {
+  assert.deepEqual(plainSwing([RUNE_2H, GODSWORD, KET_OM]).drawn, [GODSWORD]);
+  assert.deepEqual(plainSwing([RUNE_2H, KET_OM], { weapon: KET_OM }).drawn, [], "a ket-om fighter keeps its ket-om");
 });
 
 test("after the swing it goes back to its own weapon and the shield it put away", () => {

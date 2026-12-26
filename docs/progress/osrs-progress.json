@@ -8294,6 +8294,7 @@
             "server/tests/quest-crossings.test.cjs"
           ],
           "devNotes": [
+            "Normal world rev 241 https://rsprox.com/recordings/68af9cfd89fc42c7ba5ec91a8eedd215/?from=5423&to=5424#t5423 shows completion jingle 152 with length 6325 ms, now sent instead of zero. Live playback unchecked.",
             "PR #447 (bf3c8efb): ported in server/plugins/quests/quests/ClientOfKourend.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "No plugin exists; greenfield. Model the travel/delivery flow and per-NPC dialogue on RuneMysteries.plugin.js.",
             "The quest hinges on the five Kourend favour attributes; if the repo has no favour data yet, that world system must land first (see server/plugins for a Kourend/favour module; none exists today).",
@@ -9643,6 +9644,7 @@
             "server/tests/death-plateau-drunk-box.test.cjs"
           ],
           "devNotes": [
+            "Normal world rev 242 https://rsprox.com/recordings/105a3ef2f012432689795ce221c7ac21/?from=11406&to=11407#t11406 shows completion jingle 152 with length 6325 ms, now sent instead of zero. Live playback unchecked.",
             "Ported in server/plugins/quests/quests/DeathPlateau.Quest.js (transcript-driven variant selection, conditions and hand-ins); see the file header for documented gaps.",
             "Transcript page is \"Death Plateau\"; Dunstan's climbing-boots shop and the reward boots are item content (item-gameplay.json / shops.json).",
             "Death Plateau itself is a world/area change - the pass opening is server content, not quest-plugin logic.",
@@ -12800,6 +12802,7 @@
             "server/tests/gertrudes-cat-kitten-sale.test.cjs"
           ],
           "devNotes": [
+            "Normal world rev 243 https://rsprox.com/recordings/f580d17cd2a646819c3e4574a06fbf7f/?from=3356&to=3357#t3356 shows completion jingle 152 with length 6325 ms, now sent instead of zero. Live playback unchecked.",
             "Ported in server/plugins/quests/quests/GertrudesCat.Quest.js (transcript-driven variant selection, conditions and hand-ins); see the file header for documented gaps.",
             "Transcript page is \"Gertrude's Cat\"; the kitten is a pets-system feature (server/plugins/npcs/Pets.plugin.js), so hand the pet off to that plugin rather than owning follow behaviour here.",
             "The doogle-leaf + sardine combination is an onItemOnItem recipe.",
@@ -13610,6 +13613,7 @@
             "server/tests/hazeel-cult-travel.test.cjs"
           ],
           "devNotes": [
+            "Normal world rev 243 https://rsprox.com/recordings/d4cf049a51874054b417a1a712bddfcc/?from=2510&to=2511#t2510 shows completion jingle 152 with length 6325 ms, now sent instead of zero. The Carnillean ending agrees (https://rsprox.com/recordings/27244c3571ca431f87a34e7dd54baf61/?from=6452&to=6453#t6452). Ceril's mock scroll uses jingle 89 with length 5418 ms (https://rsprox.com/recordings/27244c3571ca431f87a34e7dd54baf61/?from=6299&to=6300#t6299). Live playback unchecked.",
             "Ported in server/plugins/quests/quests/HazeelCult.Quest.js (transcript-driven variant selection, conditions and hand-ins); see the file header for documented gaps.",
             "Transcript page is \"Hazeel Cult\"; the two paths must not both be completable, and rewards differ - mirror the GANG_ATTRIBUTE pattern.",
             "The cult hideout and mansion are world/object content (object-spawns.json, npc-spawns.json).",

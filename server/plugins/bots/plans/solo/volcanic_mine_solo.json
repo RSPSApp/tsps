@@ -1,0 +1,18 @@
+{
+  "id": "volcanic_mine_solo",
+  "name": "Volcanic Mine solo",
+  "description": "One miner works the boulder down the Volcanic Mine and leaves before it erupts: it runs on a new bot, on you or on another player.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "volcanic_mine"
+    ]
+  },
+  "rows": [
+    {
+      "script": "volcanic_mine",
+      "count": 1,
+      "params": {}
+    }
+  ]
+}

@@ -1445,7 +1445,19 @@
       "covers": [
         "Minigames/Trouble Brewing"
       ],
-      "status": "doing"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/trouble_brewing_solo.json",
+        "server/plugins/bots/plans/trouble-brewing.json",
+        "server/plugins/bots/plans/default/default-trouble_brewing.json"
+      ],
+      "tests": [
+        "server/tests/trouble-brewing-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-26",
+        "result": "One against one, a whole game: a bot poured 4 brews, collected 4 bottles and was paid 84 pieces of eight."
+      }
     },
     {
       "id": "vale-totems",
@@ -1470,7 +1482,7 @@
       "covers": [
         "Minigames/Volcanic Mine"
       ],
-      "status": "todo"
+      "status": "doing"
     },
     {
       "id": "warriors-guild",
@@ -1528,7 +1540,19 @@
       "covers": [
         "Minigames/Burthorpe Games Room"
       ],
-      "status": "doing"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/games_room_solo.json",
+        "server/plugins/bots/plans/games-room.json",
+        "server/plugins/bots/plans/default/default-games_room.json"
+      ],
+      "tests": [
+        "server/tests/games-room-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-26",
+        "result": "Two bots challenged each other and played three full games of Runesquares, 41-23, 39-25 and 13-51; both read every result."
+      }
     },
     {
       "id": "rat-pits",

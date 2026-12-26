@@ -1,0 +1,67 @@
+{
+  "id": "default-volcanic_mine",
+  "name": "Volcanic Mine (default setup)",
+  "description": "A miner who has done the quests, with Numulite for Pete, food against the mine and prayer potions against its beasts.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "volcanic_mine"
+    ]
+  },
+  "rows": [
+    {
+      "script": "volcanic_mine",
+      "count": 1,
+      "params": {},
+      "setup": {
+        "skills": {
+          "mining": 85,
+          "hitpoints": 90,
+          "defence": 75,
+          "attack": 60,
+          "prayer": 77,
+          "agility": 70,
+          "magic": 70
+        },
+        "quests": {
+          "all": "complete"
+        },
+        "equipment": [
+          "Dragon pickaxe",
+          "Prospector helmet",
+          "Prospector jacket",
+          "Prospector legs",
+          "Prospector boots"
+        ],
+        "inventory": [
+          [
+            "Numulite",
+            3000
+          ],
+          [
+            "Prayer potion(4)",
+            3
+          ],
+          [
+            "Shark",
+            16
+          ]
+        ],
+        "bank": [
+          [
+            "Shark",
+            400
+          ],
+          [
+            "Prayer potion(4)",
+            60
+          ],
+          [
+            "Numulite",
+            3000
+          ]
+        ]
+      }
+    }
+  ]
+}

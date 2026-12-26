@@ -26,7 +26,7 @@
  *   3  TEMPLE_FOUND   the dig team found dead outside the temple (Vm3Uax), on walking up to them
  *   4  SAMPLE         blackened crystal chiselled off (sXEe4m path)
  *   5  CRYSTAL_MADE   Eluned's newly made crystal received (sbwN7P)
- *   6  PUZZLE         crystal dispenser reset; altar light door (varbit 1158) opens
+ *   6  PUZZLE         light puzzle solved; the final pillar lights the altar door (varbit 1158)
  *   7  ALTAR          Thorgel met at the Death Altar (GOaSlo)
  *   8  LIST           Thorgel's item list received (w-k6Vo)
  *   9  TALISMAN       last of Thorgel's items handed in (IP61t_)
@@ -47,15 +47,15 @@
  * the cache for every id, varbit, placement and reward.
  *
  * Gaps / approximations:
- *  - The light-mirror puzzle itself is not simulated. The dispenser's transcript
- *    variant is `missing` in the dump, so resetting it sends two original game
- *    messages and opens the altar door via varbit 1158, and via varbit 1157 the door 9787 at
- *    1885,4639,0 between the stairs down from the dispenser and the altar door's room. Neither
- *    crossing is captured (rsprox local and rsprox.com). Pillar of Light
- *    searches/uses replay the wiki crystal lines for flavour only.
- *  - The wiki's chisel and "searching the crystal" message text is an image alt
- *    ("Blackened crystal detail.png") in the dump; the chisel's line is the
- *    recording's (960001 tick 770). Searching the crystal is not scripted.
+ *  - The light-mirror puzzle is simulated by mourningsendpartii/LightPuzzle.MourningsEndPartII.js (with
+ *    LightBeams.MourningsEndPartII.js): pillars take mirrors and coloured crystals, mirrors rotate through
+ *    interface 635, beams are traced per pillar contents, doors open for the complementary colour, and the altar
+ *    door opens only when the final pillar joins its three arms into white. The dispenser no longer opens anything
+ *    by itself. Saves already past the puzzle keep the solved temple. Neither door crossing is captured (rsprox
+ *    local and rsprox.com), so the pass-through steps one tile past the door.
+ *  - The wiki's chisel message text is an image alt ("Blackened crystal detail.png") in the dump; the chisel's
+ *    line is the recording's (960001 tick 770). Searching the crystal shows the crystal's examine (Ours, for the
+ *    same reason).
  *  - The crystal is charged on the Death Altar (960001 tick 4621). Using it on the ruins
  *    outside with a death talisman also still charges it, which live is not known to do.
  *  - Lletya's static Eluned covers the "Eluned appears" stage direction; if a
@@ -77,6 +77,7 @@
 module.exports = function registerMourningsEndPartIIQuest(api) {
   const { CacheDefinitions, ItemDefinition, ItemIdentifiers, Location, NpcIdentifiers, ObjectIdentifiers, Skill, Task, TaskManager } = api.core;
   const { registerQuest, startTranscript } = require("../QuestRuntime");
+  const createLightPuzzle = require("../mourningsendpartii/LightPuzzle.MourningsEndPartII");
 
   const PAGE = "Mourning's End Part II";
   const POST_QUEST_VARIANT = "after-mourning-s-end-part-ii";
@@ -109,10 +110,6 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
   const CHISEL = ItemIdentifiers.CHISEL; // 1755
   const CRYSTAL_TRINKET = ItemIdentifiers.CRYSTAL_TRINKET; // 6653
   const TRINKET_CHEST = ObjectIdentifiers.OPEN_CHEST_26; // 35836, sote_trinket_chest_open; Chests opens it
-  const FRACTURED_CRYSTALS = new Set([
-    ItemIdentifiers.FRACTURED_CRYSTAL, // 6646
-    ItemIdentifiers.FRACTURED_CRYSTAL_2, // 6647
-  ]);
   const GREEN_CRYSTALS = new Set([
     ItemIdentifiers.GREEN_CRYSTAL_2, // 23778
     ItemIdentifiers.GREEN_CRYSTAL_3, // 23783
@@ -140,18 +137,11 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
     ObjectIdentifiers.SLAVE, // 9766
     ObjectIdentifiers.SLAVE_2, // 9767
   ]);
-  const ALTAR_LIGHT_DOOR = 9788; // cache loc 9788 "Pass" at 1865,4638-4640 (no identifier)
-  const ALTAR_DOOR_X = 1865;
-  const ALTAR_DOOR_Y = [4638, 4639, 4640];
-  const MIDDLE_LIGHT_DOOR = 9787; // cache loc 9787 "Pass" at 1885,4639,0: the room before the altar's door, from the stairs
-  const MIDDLE_DOOR = { x: 1885, y: 4639 };
   const ALTAR_TUNNEL = 9977; // the way from the altar to the dwarves' camp (loc-teleports.json)
 
   const VARP_MOURNINGS_END_PART_II = 574; // mourning_quest_part2
   const VARBIT_STAGE = 1103; // mourning_quest_main, base varp 574 bits 0-7
   const VARBIT_ARIANWYN_TOLD = 1104; // mourning_arianwyn_told; 1 = he explained what the new crystal is for
-  const VARBIT_ALTAR_DOOR = 1158; // mourning_door_1_c, base varp 579 bit 9; 1 = light door open
-  const VARBIT_MIDDLE_DOOR = 1157; // base of loc 9787; 1 = light door open
   const VARBIT_THORGEL_APPEARS = 8467; // varp 594 bits 27-28; 1 = altar dwarf 6184 is Thorgel
   const VARBIT_LIGHT_DOOR_PASSED = 1330; // mourning_light_door_1_c_first_time; 1 = the dwarf camp's cave (9974) shows
 
@@ -281,6 +271,7 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
   ]);
 
   let quest;
+  let lightPuzzle;
 
   // ==========================================================================
   // Small state helpers
@@ -357,13 +348,11 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
   }
 
   /**
-   * The altar's light door, and the cave the dwarves dug to the altar from their camp in the Underground Pass: open once
-   * the player has been through the door. Speaking to Thorgel behind it proves that for saves from before the mark.
+   * The cave the dwarves dug to the altar from their camp in the Underground Pass: open once the player has been
+   * through the altar's light door (the puzzle sends that door's own varbit). Speaking to Thorgel behind it proves
+   * that for saves from before the mark.
    */
   function syncAltarDoor(player) {
-    const open = stageOf(player) >= STAGE_PUZZLE ? 1 : 0;
-    player.getPacketSender().sendVarbit(VARBIT_ALTAR_DOOR, open);
-    player.getPacketSender().sendVarbit(VARBIT_MIDDLE_DOOR, open);
     const passed = player.getAttribute(LIGHT_DOOR_PASSED_ATTRIBUTE) === true || stageOf(player) >= STAGE_ALTAR;
     player.getPacketSender().sendVarbit(VARBIT_LIGHT_DOOR_PASSED, passed ? 1 : 0);
   }
@@ -907,47 +896,8 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
       player.sendMessage("The crystal dispenser hums quietly. Eluned's crystal is not ready yet."); // original line
       return;
     }
-    player.sendMessage("You reset the light puzzle."); // original line: the wiki variant is missing
-    if (stageOf(player) < STAGE_PUZZLE) {
-      player.sendMessage("You collect four mirrors and a yellow crystal."); // original line: the wiki variant is missing
-      setStage(player, STAGE_PUZZLE);
-    }
   }
 
-  function isAltarDoor(location) {
-    return (
-      !!location &&
-      location.z === 0 &&
-      location.x === ALTAR_DOOR_X &&
-      ALTAR_DOOR_Y.includes(location.y)
-    );
-  }
-
-  function passAltarDoor(event) {
-    const { player, location } = event;
-    if (stageOf(player) < STAGE_PUZZLE) {
-      player.sendMessage("The light barrier blocks your way."); // original line: barrier state is not scripted
-      return;
-    }
-    const fromWest = player.getLocation().getX() < location.x;
-    const offset = fromWest ? 1 : -1;
-    syncThorgelAppearance(player);
-    markLightDoorPassed(player);
-    player.moveTo(new Location(location.x + offset, location.y, 0));
-  }
-
-  function isMiddleDoor(location) {
-    return !!location && location.z === 0 && location.x === MIDDLE_DOOR.x && location.y === MIDDLE_DOOR.y;
-  }
-
-  function passMiddleDoor({ player }) {
-    if (stageOf(player) < STAGE_PUZZLE) {
-      player.sendMessage("The light barrier blocks your way."); // original line, as at the altar's door
-      return;
-    }
-    const step = player.getLocation().getX() < MIDDLE_DOOR.x ? 1 : -1;
-    player.moveTo(new Location(MIDDLE_DOOR.x + step, MIDDLE_DOOR.y, 0));
-  }
 
   function handleObjectInteraction(event) {
     const { player, objectId, location } = event;
@@ -979,15 +929,6 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
       searchPillar(player);
       return;
     }
-    if (objectId === MIDDLE_LIGHT_DOOR || isMiddleDoor(location)) {
-      event.handled = true;
-      passMiddleDoor(event);
-      return;
-    }
-    if (objectId === ALTAR_LIGHT_DOOR || isAltarDoor(location)) {
-      event.handled = true;
-      passAltarDoor(event);
-    }
   }
 
   function chipBlackenedCrystal(player) {
@@ -1009,19 +950,6 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
       new api.core.ItemStatementDialogue(0, BLACKENED_CRYSTAL, "You chip off one of the many blackened crystal shards.")));
   }
 
-  function placeFracturedCrystal(event) {
-    const fragment = FRACTURED_CRYSTALS.has(event.itemId);
-    if (!fragment || stageOf(event.player) < STAGE_PUZZLE) return false;
-    const z = event.location?.z ?? 0;
-    if (z === 2) {
-      playVariant(event.player, ARIANWYN_CHATHEAD, "the-temple-of-light-fractured-crystal-placing-the-horizontal-crystal");
-    } else if (z === 0) {
-      playVariant(event.player, ARIANWYN_CHATHEAD, "the-temple-of-light-fractured-crystal-placing-the-vertical-crystal");
-    } else {
-      playVariant(event.player, ARIANWYN_CHATHEAD, "the-temple-of-light-fractured-crystal-incompatible-pillar");
-    }
-    return true;
-  }
 
   function handleItemOnObject(event) {
     const { player, itemId, objectId } = event;
@@ -1046,9 +974,6 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
       if (stageOf(player) < STAGE_POWERED) return;
       playVariant(player, THORGEL_ID, "the-temple-of-light-resealing-the-temple");
       return;
-    }
-    if (objectId === PILLAR_OF_LIGHT) {
-      event.handled = placeFracturedCrystal(event);
     }
   }
 
@@ -1190,9 +1115,12 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
       event.player.setAttribute(THORGEL_LIST_ATTRIBUTE, "");
       event.player.setAttribute(THORGEL_TURNED_IN_ATTRIBUTE, "");
       event.player.setAttribute(LIGHT_DOOR_PASSED_ATTRIBUTE, false);
+      if (lightPuzzle) lightPuzzle.reset(event.player);
     }
     syncAltarDoor(event.player);
     syncProgressBits(event.player);
+    // A stage set from outside the puzzle (account setup, an admin) shows the temple that stage stands for.
+    if (lightPuzzle) lightPuzzle.refresh(event.player);
   }
 
   // ==========================================================================
@@ -1219,6 +1147,16 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
     buildJournal,
     onReward: grantReward,
   });
+
+  // The light puzzle registers its pillar, dispenser, door, chest and traversal hooks ahead of this file's own
+  // fallbacks below, so its handled clicks never reach them.
+  lightPuzzle = createLightPuzzle(api, {
+    stageOf: (player) => stageOf(player),
+    playVariant: (player, variant) => playVariant(player, ARIANWYN_CHATHEAD, variant),
+    onSolved: (player) => { if (stageOf(player) < STAGE_PUZZLE) setStage(player, STAGE_PUZZLE); },
+    onDoorPassed: (player) => { syncThorgelAppearance(player); markLightDoorPassed(player); },
+  });
+  lightPuzzle.register();
 
   api.onNpcInteraction("Arianwyn", { "Talk-to": talkToArianwyn });
   api.onNpcInteraction("Essyllt", { "Talk-to": talkToEssyllt });

@@ -51,7 +51,20 @@ const METALLIC_DRAGON_IDS = idsForFamilies([
   "RUNE_DRAGON",
 ]);
 
+// dragon_attack and dragon_head_attack: the same sound (408) with either, and the damage shows on the swing's own tick.
 const DRAGON_MELEE_ANIMATION = new Animation(80);
+const DRAGON_HEAD_ATTACK_ANIMATION = new Animation(91);
+// Picked anew for each attack, half and half (normal worlds): blue 80 7,549 times and 91 7,457 (31 recordings, 243/974039
+// t16685 and t16689), green 675 and 679 (5, 911465), reanimated 26 and 20 (2, 1672). After one blue attack the next was
+// the same animation 7,062 times and the other 6,978. Red and black dragons play both too, but were seen too rarely to say
+// how often (12 and 11 attacks), and the scrambled red one only 80 (27 of 27).
+const EITHER_BITE_IDS = new Set(idsForFamilies(["BLUE_DRAGON", "GREEN_DRAGON", "REANIMATED_DRAGON"]));
+// Bronze, iron and steel dragons were never seen with 80: 4,202 of 4,202 (12 recordings, 911554, 974433).
+const HEAD_BITE_IDS = new Set(idsForFamilies(["BRONZE_DRAGON", "IRON_DRAGON", "STEEL_DRAGON"]));
+function biteAnimation(id) {
+  const head = HEAD_BITE_IDS.has(id) || (EITHER_BITE_IDS.has(id) && Misc.randomInclusive(0, 1) === 1);
+  return head ? DRAGON_HEAD_ATTACK_ANIMATION : DRAGON_MELEE_ANIMATION;
+}
 // Normal world, rev 243, 9d2729d2b4e6440a9ecc7e8781d5c267 (970004) and a916d5c954c6446296b251aa6bdfc54e (970002):
 // the brutal green (2918) and brutal mithril (2919) dragons make four attacks, each with a launch sound to the
 // target on the swing's own tick and the animation that goes with it:
@@ -125,7 +138,7 @@ class DragonCombatMethod extends CombatMethod {
       this.sendDragonfire(character, target);
       return;
     }
-    character.performAnimation(DRAGON_MELEE_ANIMATION);
+    character.performAnimation(biteAnimation(character.getId?.()));
   }
 
   castEnd(character, target) {

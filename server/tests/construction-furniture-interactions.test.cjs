@@ -25,7 +25,7 @@ const LOGS = 1511;
 const TEAK = 8790;
 const TINDERBOX = 590;
 
-let core, House, Instance;
+let core, House, Instance, MultiChatboxPrompt;
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
@@ -36,6 +36,7 @@ before(async () => {
   PM.emitServerStartup({});
   House = require("../plugins/skills/construction/House.Construction");
   Instance = require("../plugins/skills/construction/Instance.Construction");
+  MultiChatboxPrompt = require("../dist/game/model/menu/MultiChatboxPrompt").MultiChatboxPrompt;
 });
 after(() => PM.emitServerShutdown({}));
 
@@ -227,4 +228,36 @@ test("Release-bees spawns agitated bees and says so (rsprox 2822 tick 459)", (t)
   assert.equal(spawned[0].getPrivateArea(), house);
   // rsprox.net 2822: one-tile crawls stayed within 4 tiles of the room spawn.
   assert.equal(spawned[0].getMovementCoordinator().getRadius(), 4);
+});
+
+const LESSER_BALANCE = 13395;
+
+function balanceNpc(house) {
+  return [...core.World.getNpcs()].find((npc) => npc.isRegistered() && npc.getPrivateArea() === house
+    && /^Elemental balance$/i.test(npc.getDefinition?.()?.getName?.() ?? npc.getCurrentDefinition?.()?.getName?.() ?? ""));
+}
+
+test("Activate plays sound 975 and Banish asks before sound 974 (rsprox 2745 ticks 2427 and 2444-2448)", (t) => {
+  const { player, house } = ownerInHouse(t, [
+    [[5, 5], { roomKey: "GAMES_ROOM", rotation: 0, furniture: { ELEMENTAL_BALANCE: "LESSER_MAGICAL_BALANCE" } }],
+  ]);
+  const sounds = [];
+  const sender = player.getPacketSender();
+  const area = sender.sendAreaSound.bind(sender);
+  sender.sendAreaSound = (id, ...rest) => { sounds.push(id); return area(id, ...rest); };
+  click(player, drawn(house, LESSER_BALANCE), "Activate");
+  assert.deepEqual(sounds, [975]);
+  assert.equal(house.furnitureObjects.some((object) => object.getId() === LESSER_BALANCE), false, "the furniture is hidden while the orb is out");
+  const npc = balanceNpc(house);
+  assert.ok(npc, "the orb is spawned on Activate");
+  const at = npc.getLocation();
+  PM.emitNpcInteraction({ player, npc, npcId: npc.getId(), npcIndex: npc.getIndex(), clickType: 2, location: { x: at.getX(), y: at.getY(), z: at.getZ() }, handled: false });
+  assert.equal(MultiChatboxPrompt.handleInterfaceActionClick({
+    player, buttonId: MultiChatboxPrompt.OPTIONS_WIDGET_ID, groupId: 219, childId: 1, action: 0, slot: 1,
+  }), true);
+  assert.deepEqual(sounds, [975, 974]);
+  assert.ok(npc.isRegistered(), "the orb stays for the close animation");
+  ticks(3);
+  assert.equal(npc.isRegistered(), false);
+  assert.ok(house.furnitureObjects.some((object) => object.getId() === LESSER_BALANCE));
 });

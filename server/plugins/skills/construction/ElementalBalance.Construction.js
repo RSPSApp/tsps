@@ -1,19 +1,30 @@
 "use strict";
 
-const { CombatSpells, CountdownTask, PluginManager, Skill, TaskManager } = require("./Core.Construction");
+const { Animation, CombatSpells, CountdownTask, PluginManager, Skill, TaskManager, api } = require("./Core.Construction");
 const Ids = require("./Ids.Construction");
 const House = require("./House.Construction");
 const Prizes = require("./Prizes.Construction");
 
-// Elemental balance (rsprox captures, Wiki): Activate ("You cannot set up an elemental balance
-// while in building mode.") plays sound 227 and puts out the orb NPC unbalanced. Fire is red, water
-// blue, earth green and air cyan; fire opposes water and earth opposes air, and the orb shows the
-// stronger pair's colour at one of six brightnesses (the poh_elemental_balance_<tier>_<colour><1-6>
-// NPCs). Strike, bolt, blast, wave and surge spells move it 1 to 5 shades towards their element;
-// the runes must be in the inventory (no staves, no rune pouch; combination runes count, as in any
-// cast: Wiki, Combination runes). Whoever turns it white wins.
-// How unbalanced it starts, the casting range and the win message are this server's.
-const ACTIVATE_SOUND = 227;
+// Elemental balance (rsprox 2745 and 2746, Wiki): Activate plays area sound 975 range 5 and
+// sequence elemental_orb_opens, and the orb is out on the same tick as "Offer the prize for this
+// game?" (2745 tick 2427). Fire is red, water blue, earth green and air cyan; fire opposes water
+// and earth opposes air, and the orb shows the stronger pair's colour at one of six brightnesses
+// (the poh_elemental_balance_<tier>_<colour><1-6> NPCs). Strike, bolt, blast, wave and surge spells
+// move it 1 to 5 shades towards their element; the runes must be in the inventory (no staves, no
+// rune pouch; combination runes count, as in any cast: Wiki, Combination runes). A shade change
+// that does not balance the sphere plays no sphere sound (2746). Perfect balance plays 973 and
+// 974, elemental_orb_closes, and "You have put the sphere in perfect balance!", then the orb
+// despawns 3 ticks later (2746 ticks 9124-9127). Banish asks "Banish the sphere?" Yes|No; Yes
+// plays 974 and elemental_orb_closes, and the orb despawns 3 ticks later (2745 ticks 2444-2448).
+// Spell impact sounds are the spells' own (2746 sound 227 is a spell, delay 56, range 10).
+// How unbalanced it starts and the casting range are this server's.
+const ACTIVATE_SOUND = 975;
+const CLOSE_SOUND = 974;
+const BALANCE_SOUND = 973;
+const OPEN_ANIMATION = Ids.seq("elemental_orb_opens");
+const CLOSE_ANIMATION = Ids.seq("elemental_orb_closes");
+const BALANCED = "You have put the sphere in perfect balance!";
+const CLOSE_TICKS = 3;
 /** A balance's NPC forms: poh_elemental_balance_<tier> when white, _<tier>_<colour><1-6> otherwise. */
 function balanceForms(tier, start) {
   const forms = (colour) => Array.from({ length: 6 }, (_, index) => Ids.npc(`poh_elemental_balance_${tier}_${colour}${index + 1}`));
@@ -30,7 +41,7 @@ const MAX_SHADE = 6;
 const CAST_RANGE = 10;
 const HIT_TICKS = 2;
 
-/** house -> { npc, tier, furniture, fire, earth } */
+/** house -> { npc, tier, furniture, fire, earth, closing } */
 const balances = new WeakMap();
 
 /** The spell's element and strength: WATER_BLAST -> ["fire", -1, 3]. */
@@ -48,6 +59,10 @@ function shown(balance) {
   return tier[earth > 0 ? "green" : "cyan"][Math.abs(earth) - 1];
 }
 
+function areaSound(house, location, id) {
+  for (const occupant of house.getPlayers()) occupant.getPacketSender().sendAreaSound(id, location.x, location.y, location.z, 1, 0, 5);
+}
+
 function activate(event) {
   const player = event.player;
   const house = House.houseFor(player);
@@ -55,7 +70,9 @@ function activate(event) {
   if (!furniture || !TIERS[furniture.buildableKey]) return false;
   if (house.buildingMode) return player.sendMessage("You cannot set up an elemental balance while in building mode."), true;
   if (balances.has(house)) return true;
-  Prizes.offer(player, house, "balance", () => start(player, house, furniture, event.location));
+  // The orb is out before the prize answer (2745 tick 2427). The prize prompt still follows.
+  start(player, house, furniture, event.location);
+  if (balances.has(house)) Prizes.offer(player, house, "balance", () => {});
   return true;
 }
 
@@ -63,16 +80,17 @@ function start(player, house, furniture, location) {
   if (balances.has(house) || House.houseFor(player) !== house || house.buildingMode) return;
   const tier = TIERS[furniture.buildableKey];
   const roll = () => Math.floor(Math.random() * (2 * tier.start + 1)) - tier.start;
-  const balance = { tier: furniture.buildableKey, furniture, fire: roll(), earth: roll() };
+  const balance = { tier: furniture.buildableKey, furniture, fire: roll(), earth: roll(), closing: false };
   if (!balance.fire && !balance.earth) balance.fire = tier.start;
   const npc = PluginManager.spawnNpc({ id: shown(balance), x: location.x, y: location.y, z: location.z, wanderRadius: 0 });
   if (!npc) return;
   npc.__skipDefaultRespawn = true;
+  npc.performAnimation(new Animation(OPEN_ANIMATION));
   house.enter(npc);
   house.hideFurniture(furniture);
   balance.npc = npc;
   balances.set(house, balance);
-  for (const occupant of house.getPlayers()) occupant.getPacketSender().sendAreaSound(ACTIVATE_SOUND, location.x, location.y, location.z, 1, 0, 5);
+  areaSound(house, location, ACTIVATE_SOUND);
 }
 
 /**
@@ -93,7 +111,7 @@ function inventoryRunes(player, plain) {
 function castOnBalance(player, npc, spell) {
   const house = House.houseFor(player);
   const balance = house && balances.get(house);
-  if (!balance || balance.npc !== npc) return null;
+  if (!balance || balance.npc !== npc || balance.closing) return null;
   const element = elementOf(spell);
   if (!element) {
     player.sendMessage("Only elemental strike, bolt, blast, wave and surge spells affect the balance.");
@@ -121,23 +139,38 @@ function castOnBalance(player, npc, spell) {
   return false;
 }
 
+function closeSphere(house, balance, caster, sounds) {
+  if (balances.get(house) !== balance || balance.closing) return;
+  balance.closing = true;
+  const at = balance.npc.getLocation();
+  balance.npc.performAnimation(new Animation(CLOSE_ANIMATION));
+  for (const id of sounds) areaSound(house, at, id);
+  TaskManager.submit(new CountdownTask(caster, CLOSE_TICKS, () => end(house, balance)));
+}
+
 function shift(house, balance, [axis, sign, amount], spell, caster) {
-  if (balances.get(house) !== balance || !balance.npc.isRegistered()) return;
+  if (balances.get(house) !== balance || balance.closing || !balance.npc.isRegistered()) return;
   balance[axis] = Math.max(-MAX_SHADE, Math.min(MAX_SHADE, balance[axis] + sign * amount));
   const impact = spell.endGraphic?.();
   if (impact) balance.npc.performGraphic(impact);
   balance.npc.setNpcTransformationId(shown(balance));
   if (balance.fire || balance.earth) return;
-  for (const occupant of house.getPlayers()) occupant.sendMessage(`${caster.getDisplayName()} has balanced the elements!`);
+  for (const occupant of house.getPlayers()) occupant.sendMessage(BALANCED);
   Prizes.award(house, "balance", caster);
-  TaskManager.submit(new CountdownTask(caster, 3, () => end(house, balance)));
+  closeSphere(house, balance, caster, [BALANCE_SOUND, CLOSE_SOUND]);
 }
 
 function banish(event) {
   const house = House.houseFor(event.player);
   const balance = house && balances.get(house);
-  if (!balance || balance.npc !== event.npc) return false;
-  end(house, balance);
+  if (!balance || balance.npc !== event.npc || balance.closing) return false;
+  api.sendMultiChatboxPrompt(event.player, "Banish the sphere?",
+    "Yes", () => {
+      const current = House.houseFor(event.player);
+      const active = current && balances.get(current);
+      if (active === balance && !balance.closing) closeSphere(current, balance, event.player, [CLOSE_SOUND]);
+    },
+    "No", () => {});
   return true;
 }
 
@@ -158,9 +191,9 @@ function resetBalance(house) {
   if (balance && house.buildingMode) end(house, balance);
 }
 
-function attachElementalBalance(api) {
-  api.onObjectInteraction("Elemental balance", { Activate: activate });
-  api.onNpcInteraction("Elemental balance", { Banish: banish });
+function attachElementalBalance(pluginApi) {
+  pluginApi.onObjectInteraction("Elemental balance", { Activate: activate });
+  pluginApi.onNpcInteraction("Elemental balance", { Banish: banish });
 }
 
 Object.assign(module.exports, { attachElementalBalance, castOnBalance, resetBalance, _test: { inventoryRunes } });

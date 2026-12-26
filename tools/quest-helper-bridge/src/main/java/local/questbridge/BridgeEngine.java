@@ -284,7 +284,8 @@ public final class BridgeEngine implements AutoCloseable {
                       cur.helper.getCurrentStep(), cur.helper.getQuestHelperPlugin()));
         if (req.has("bankTab") && req.get("bankTab").getAsBoolean())
           PresentationExport.part(result, "bankTab", presentation, cur::bankTab);
-        result.getAsJsonArray("diagnostics").addAll(presentation);
+        // A part (the item list of The Dig Site) that needs state the snapshot lacks asks for it like a step does.
+        for (var diagnostic : presentation) report(result, diagnostic.getAsJsonObject());
         result.addProperty(
             "status",
             s.helper.isCompleted() ? "complete" : step != null ? "active" : "unavailable");
@@ -302,13 +303,20 @@ public final class BridgeEngine implements AutoCloseable {
       result.add("activeStep", JsonNull.INSTANCE);
       result.addProperty(
           "status", f.code.equals("UNSUPPORTED_API") ? "unsupported" : "unavailable");
-      result.getAsJsonArray("diagnostics").add(f.diagnostic());
-      if (f.request != null) result.getAsJsonArray("requests").add(f.request);
-      result.getAsJsonArray("requests").addAll(f.requests);
+      report(result, f.diagnostic());
       if (!(t instanceof BridgeFailure)) t.printStackTrace();
     }
     result.add("pluginMessages", current == null ? new JsonArray() : current.drainPluginMessages());
     return result;
+  }
+
+  /** Adds a failure to the result's diagnostics, and the state it lacked to its requests, each once. */
+  static void report(JsonObject result, JsonObject diagnostic) {
+    var asked = (JsonArray) diagnostic.remove("requests");
+    var requests = result.getAsJsonArray("requests");
+    if (asked != null)
+      for (var request : asked) if (!requests.contains(request)) requests.add(request);
+    result.getAsJsonArray("diagnostics").add(diagnostic);
   }
 
   /** Stops and drops every session nobody has evaluated for {@code idleMs}. */

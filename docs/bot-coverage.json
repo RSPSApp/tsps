@@ -1103,7 +1103,19 @@
       "covers": [
         "Minigames/Archery Competition"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/archery_competition_solo.json",
+        "server/plugins/bots/plans/default/default-archery_competition.json"
+      ],
+      "tests": [
+        "server/tests/archery-competition-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-26",
+        "result": "On a local server a plan bot walked from Lumbridge, paid the judge and shot nine scored rounds in a row, 510 to 880 points and 51 to 88 tickets each."
+      },
+      "notes": "It keeps its tickets; it does not spend them."
     },
     {
       "id": "brimhaven-agility-arena",
@@ -1343,7 +1355,8 @@
       "covers": [
         "Minigames/Warriors' Guild"
       ],
-      "status": "todo"
+      "status": "doing",
+      "notes": "Bot, plan and test exist (warriors_guild, all defenders from bronze to dragon); waiting for a live run that earns a defender."
     },
     {
       "id": "intelligence-gathering",

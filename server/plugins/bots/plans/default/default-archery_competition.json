@@ -1,0 +1,38 @@
+{
+  "id": "default-archery_competition",
+  "name": "Archery Competition (default setup)",
+  "description": "An archer with a magic shortbow, black d'hide and coins for fifty rounds.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "archery_competition"
+    ]
+  },
+  "rows": [
+    {
+      "script": "archery_competition",
+      "count": 1,
+      "params": {},
+      "setup": {
+        "skills": {
+          "ranged": 70,
+          "hitpoints": 60,
+          "defence": 40
+        },
+        "equipment": [
+          "Magic shortbow",
+          "Black d'hide body",
+          "Black d'hide chaps",
+          "Black d'hide vambraces",
+          "Amulet of glory(4)"
+        ],
+        "inventory": [
+          [
+            "Coins",
+            10000
+          ]
+        ]
+      }
+    }
+  ]
+}

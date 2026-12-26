@@ -2,7 +2,8 @@
  * Pete Kayer's Challenges (https://oldschool.runescape.wiki/w/Pete_Kayer%27s_Challenges), the PvP
  * tutorial in the Ferox Enclave (docs/pete-kayers-challenges.md): what he says, his menu, the session every
  * challenge runs in (petekayer/) and the crate beside him. Prayer Protection, Power of Freezes, Special Attacks,
- * Gear Switching, Combo Eating and Taste Vengeance are built. His two fights aren't, so nothing completes the final one yet.
+ * Gear Switching, Combo Eating, Taste Vengeance and the load-out menu are built. His two fights aren't, so nothing
+ * completes the final one yet.
  *
  * Pete's crate (Wiki, "Pete's crate"): its Loot gives an ancient fabric to a player who has completed
  * the final challenge and has a total level of 750. Completion is the cache's own varbit, which
@@ -14,6 +15,7 @@ const Completion = require("./petekayer/Completion.PeteKayer");
 const Conversation = require("./petekayer/Conversation.PeteKayer");
 const Freeze = require("./petekayer/Freeze.PeteKayer");
 const Gear = require("./petekayer/Gear.PeteKayer");
+const Loadouts = require("./petekayer/Loadouts.PeteKayer");
 const Menu = require("./petekayer/Menu.PeteKayer");
 const Prayer = require("./petekayer/Prayer.PeteKayer");
 const Session = require("./petekayer/Session.PeteKayer");
@@ -47,6 +49,10 @@ function lootCrate({ player }) {
   player.sendMessage(refused ?? TEXT.looted);
 }
 
+function openLoadouts({ player }) {
+  Loadouts.open(player);
+}
+
 /** The challenges' kits are copies of real items; Last Man Standing registers them too, and may be off. */
 function registerKits() {
   registerCopies(Common.api);
@@ -54,7 +60,7 @@ function registerKits() {
 
 module.exports = {
   name: "PeteKayersChallenges",
-  description: "Pete Kayer's Challenges in the Ferox Enclave: his menu, the Prayer Protection, Power of Freezes, Special Attacks, Gear Switching, Combo Eating and Taste Vengeance challenges, and his crate.",
+  description: "Pete Kayer's Challenges in the Ferox Enclave: his menu, the Prayer Protection, Power of Freezes, Special Attacks, Gear Switching, Combo Eating and Taste Vengeance challenges, the load-out menu, and his crate.",
   members: true,
   register(api) {
     core = api.core;
@@ -74,7 +80,8 @@ module.exports = {
     Vengeance.attachVengeance(api);
     Menu.attachMenu(api);
     Conversation.attachConversation(api);
-    api.onObjectInteraction("Pete's crate", { Loot: lootCrate });
+    Loadouts.attachLoadouts(api);
+    api.onObjectInteraction("Pete's crate", { Loot: lootCrate, "Load-outs": openLoadouts });
   },
   _test: { FINAL_CHALLENGE_VARBIT, TOTAL_LEVEL, TEXT },
 };

@@ -100,6 +100,22 @@ test("the scene's own floor items go with it", (t) => {
   assert.deepEqual(lying(f), []);
 });
 
+test("a player who dies in a scene leaves their bones there; what else is theirs on its floor follows them, other bones too", (t) => {
+  const f = enter(t);
+  Scenes.controls(f.player, true, true);
+  land(f, COINS, 50);
+  land(f, BONES);
+  ticks(f, 1);
+  f.player.setHitpoints(0);
+  f.player.appendDeath();
+  ticks(f, 12);
+  const { DEFAULT_LOCATION } = require("../dist/game/GameConstants").GameConstants;
+  assert.ok(f.player.getLocation().equals(DEFAULT_LOCATION), "respawned");
+  assert.equal(inCopy(f), false);
+  const at = [DEFAULT_LOCATION.getX(), DEFAULT_LOCATION.getY(), false];
+  assert.deepEqual(lying(f).sort(([a], [b]) => a - b), [[BONES, 1, ...at], [COINS, 50, ...at]]);
+});
+
 test("what a player dropped where they could walk goes with the instance, as live's does", async (t) => {
   const f = enter(t, { items: [LOGS] });
   await drop(f, LOGS);

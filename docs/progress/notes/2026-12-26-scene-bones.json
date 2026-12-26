@@ -1,0 +1,7 @@
+{
+  "item": "Combat, prayers & spellbooks/Death mechanics",
+  "note": "2026-12-26, branch fix/scene-bones: a player who dies in a quest scene's own copy of the map no longer finds the bones of that death at their feet after the respawn. The other items on the scene's floor that are theirs, bones they dropped included, still follow them out. Checked by server/tests/quest-scene-floor-items.test.cjs with a real death. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/quest-scene-floor-items.test.cjs"
+  ]
+}

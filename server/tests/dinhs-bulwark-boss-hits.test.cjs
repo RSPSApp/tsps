@@ -280,7 +280,7 @@ async function archive(t, key, section) {
   return { room, player };
 }
 
-/** Yama's fight on the contract `key`, with him still on his throne. */
+/** Yama's fight, on the contract `key` if there is one, with him still on his throne. */
 async function yama(t, key) {
   const Domain = unit('bosses/yama/Domain.Yama');
   const Fight = unit('bosses/yama/Fight.Yama');
@@ -290,9 +290,37 @@ async function yama(t, key) {
   t.after(() => session.end());
   until(() => session.area.getPlayers().includes(player), 20, "in Yama's domain", player);
   ticks(4, player);
-  session.contract = { key, choice: null };
+  if (key) session.contract = { key, choice: null };
   Fight.challenge(session);
-  assert.equal(session.fight.contract.key, key);
+  assert.equal(session.fight.contract?.key, key);
+  return { fight: session.fight, player };
+}
+
+/** Vardorvis south of the player, doing nothing but what the test starts. */
+async function vardorvis(t) {
+  const Site = unit('bosses/vardorvis/Site.Vardorvis');
+  const player = await bearer(t);
+  Site.enter(player, false);
+  const session = Site.sessionOf(player);
+  t.after(() => session.end());
+  until(() => session.fight?.alive(), 20, 'Vardorvis is there', player);
+  const { fight } = session;
+  fight.fightTick = () => {};
+  player.moveTo(fight.boss.getLocation().transform(0, 3));
+  ticks(2, player);
+  return { fight, player };
+}
+
+/** The Maggot King's lair, with him doing nothing but what the test starts. */
+async function maggotKing(t) {
+  const Instance = unit('bosses/maggotking/Instance.MaggotKing');
+  const player = await bearer(t);
+  assert.equal(Instance.enter(player), true);
+  const session = Instance.sessionOf(player);
+  t.after(() => { player.moveTo(new core.Location(...FIELD)); pass(1); });
+  until(() => session.fight, 20, 'the King is there', player);
+  session.fight.nextAttack = Infinity;
+  ticks(2, player);
   return { fight: session.fight, player };
 }
 
@@ -592,10 +620,10 @@ test("Dreadnoth's slam kills somebody on Block with 10 hitpoints, and heals it b
 
 // ---------------------------------------------------------------- what a boss gets by its hit
 
-/** `Shared.random(min, max)` is `value` for these two bounds, and left alone for any other. */
-function roll(t, Shared, [min, max], value) {
-  const { random } = Shared;
-  t.mock.method(Shared, 'random', (low, high) => (low === min && high === max ? value : random(low, high)));
+/** `Shared.random(min, max)`, or what a fight calls it, is `value` for these two bounds, and left alone for any other. */
+function roll(t, Shared, [min, max], value, name = 'random') {
+  const random = Shared[name];
+  t.mock.method(Shared, name, (low, high) => (low === min && high === max ? value : random(low, high)));
 }
 
 /**
@@ -722,11 +750,59 @@ test("the Corporeal Beast's dark core heals it by what it takes on Block, and ne
   }, 4), [[8], [10], [4]]);
 });
 
-/** What each fight's own damage hands back to what heals or drains by it. */
+test("the spikes Vardorvis darts for heal him by half of what they take on Block", async (t) => {
+  const { fight, player } = await vardorvis(t);
+  const Dash = unit('bosses/vardorvis/Dash.Vardorvis');
+  roll(t, unit('bosses/vardorvis/Common.Vardorvis'), [0, 25], 21, 'randomInt');
+  const healed = heals(t, fight.boss);
+  assert.deepEqual(await counted(player, () => {
+    player.dealt.length = 0;
+    Dash.start(fight);
+    pass(4);
+    return [healed(), player.dealt.slice()];
+  }, 5), [[[8], [[21, 16]]], [[10], [[21, 21]]], [[10], [[21, 5]]]]);
+});
+
+test("the Maggot King's sticky bile drains a stat by what it takes on Block", async (t) => {
+  const { fight, player } = await maggotKing(t);
+  const { BILE_STICKY } = unit('bosses/maggotking/Fight.MaggotKing');
+  const skills = player.getSkillManager();
+  assert.deepEqual(await counted(player, () => {
+    skills.setMaxLevels(core.Skill.DEFENCE, 99, false).setCurrentLevels(core.Skill.DEFENCE, 99, false);
+    player.dealt.length = 0;
+    const dice = t.mock.method(Math, 'random', () => 0.9); // 4, off Defence
+    fight.contact(BILE_STICKY);
+    dice.mock.restore();
+    const drained = 99 - skills.getCurrentLevel(core.Skill.DEFENCE);
+    pass(1);
+    return [drained, player.dealt.slice()];
+  }, 2), [[3, [[4, 3]]], [4, [[4, 4]]], [4, [[4, 2]]]]);
+});
+
+test("Yama's shadow spike drains prayer by a third of what it takes on Block", async (t) => {
+  const { fight, player } = await yama(t);
+  const Attacks = unit('bosses/yama/Attacks.Yama');
+  until(() => fight.state === 'fighting', 30, 'he comes down', player);
+  fight.fightTick = () => {}; // nothing comes but the spike
+  roll(t, unit('bosses/yama/Hits.Yama'), [33, 50], 40, 'randomInt');
+  const skills = player.getSkillManager();
+  assert.deepEqual(await counted(player, () => {
+    skills.setCurrentLevel(core.Skill.PRAYER, 99, false);
+    player.dealt.length = 0;
+    Object.assign(fight.rotation, { lastSpecial: 'fire', specials: 1, sinceSpecial: Infinity, shadows: 0, flareShadow: 9 });
+    assert.equal(Attacks.attack(fight), 'special');
+    pass(6);
+    return [99 - skills.getCurrentLevel(core.Skill.PRAYER), player.dealt.slice()];
+  }, 5), [[10, [[40, 32]]], [13, [[40, 40]]], [13, [[40, 5]]]]);
+});
+
+/** What each fight's own damage hands back to what heals, drains or counts by it. */
 const DAMAGE = {
   'the Theatre of Blood': () => unit('minigames/tob/Shared.TheatreOfBlood').bossHit,
   'the Tombs of Amascut': () => unit('minigames/toa/Shared.TombsOfAmascut').bossHit,
   'the Chambers of Xeric': () => unit('minigames/cox/Shared.ChambersOfXeric').bossHit,
+  'the Abyssal Sire': () => unit('bosses/abyssalsire/Common.AbyssalSire').hurtPlayer,
+  'the Alchemical Hydra': () => unit('bosses/alchemicalhydra/Common.AlchemicalHydra').hurtPlayer,
   'the Grotesque Guardians': () => unit('bosses/grotesqueguardians/Common.GrotesqueGuardians').hurtPlayer,
   'the Nightmare': () => unit('bosses/nightmare/Common.Nightmare').damage,
   'the Phantom Muspah': () => unit('bosses/phantommuspah/Hits.PhantomMuspah').damage,

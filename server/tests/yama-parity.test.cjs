@@ -29,7 +29,7 @@ const Throne = require("../plugins/bosses/yama/Throne.Yama");
 
 const hits = [];
 Hits.graphic = (id, options) => ({ id, ...options });
-Hits.damage = (_player, amount, options) => hits.push(["damage", amount, options?.soaked ?? false]);
+Hits.damage = (_player, amount, options) => { hits.push(["damage", amount, options?.soaked ?? false]); return amount; };
 Hits.drainPrayer = (_player, amount) => hits.push(["drain", amount]);
 const sounds = [];
 Hits.sound = (_player, spec) => sounds.push(spec);

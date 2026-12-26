@@ -5,6 +5,7 @@
  */
 const fs = require("fs");
 const path = require("path");
+const { blockNow } = require("../../combat/effects/DinhsBulwark.EquipmentEffects");
 
 const KILLS_ATTRIBUTE = "alchemical-hydra:kills";
 /** The player's fastest kill in ticks (the fight duration's personal best); 0 when none. */
@@ -128,8 +129,8 @@ function hurtPlayer(player, amount, poison = false, landing = false) {
   const hit = new HitDamage(damage, mask);
   if (!poison) hit.markAttack();
   if (landing) hit.markMonsterHit();
-  player.getCombat().getHitQueue().addPendingDamage([hit]);
-  return damage;
+  player.getCombat().getHitQueue().addPendingDamage([blockNow(player, hit)]);
+  return hit.getDamage();
 }
 
 function message(key, values = {}) {

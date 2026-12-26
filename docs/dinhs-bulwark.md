@@ -26,8 +26,9 @@ None shows what Pummel or Block do. Nor do they show who is on which style.
   attack roll is cut too, if it is a monster's: Cerberus' souls, the Corporeal Beast's stomp, Akkha's detonations, a
   crystal the Great Olm brings down, a support of the Nylocas' room that falls while others stand, the Hunllef's
   tornadoes, a burn or a bleed that a boss leaves. `HitDamage.isMonsterHit` says which those are (below).
-- **What a boss gets by such a hit** goes by what Block leaves of it: the Maiden's, Verzik's and the Great Olm's heals, the
-  prayer the Maiden drains, the Colosseum's damage total and Blasphemy, what Vengeance returns of Zulrah's tail.
+- **What a boss gets by such a hit** goes by what Block leaves of it: the heals of the Maiden, Verzik, the Great Olm and
+  Vardorvis' spikes, the prayer that the Maiden and Yama's shadow spike drain, the stat that the Maggot King's sticky bile
+  drains, the Colosseum's damage total and Blasphemy, what Vengeance returns of Zulrah's tail.
 - **A hit for more than the wearer has left** loses its fifth first, and kills if what is left still would.
 - **Leaving Block**, for Pummel, another weapon or bare hands, holds the next attack back 8 ticks. The update has the wait
   for another weapon as well; the Wiki has its length. A longer wait is kept.
@@ -52,9 +53,11 @@ Ours, as the Wiki doesn't say:
 - a poisonous attack is cut as it lands (a hydra's spit, Xarpus' retaliation), and only what comes after it isn't. The
   Abyssal Sire's miasma is all cut, as no protection from poison helps against it. So is a pool that doesn't poison, such as
   Vorkath's acid or Duke Sucellus' gas;
-- a heal that is decided before its hit lands still goes by the whole roll: Zebak's blood barrage, Nex's blood sacrifice,
-  Yama's flares, the metal dragons' life leech bolt, and the heals of ordinary attacks (the Corporeal Beast's magic, Nex's
-  and the Moons', the Phantom Muspah's Soul Split), which don't heed the Justiciar set either;
+- a heal or a drain that is decided before its hit lands goes by the whole roll, as on main, where no armour's reduction
+  changes them. The heals: Zebak's blood barrage, Nex's blood sacrifice, Yama's flares, the metal dragons' life leech bolt,
+  Vanstrom's blood attack, and those of ordinary attacks (the Corporeal Beast's magic, Nex's and the Moons', the Phantom
+  Muspah's Soul Split). The drains: the prayer that Nex's attacks, the Maggot King's screech and Apmeken's shamans take, and
+  the stats that the Maiden's blackstorm takes;
 - a burn or a bleed that a monster leaves is cut each time it hurts;
 - the reduced damage is rounded down, and with the Justiciar set on that set's share comes off first;
 - a special attack that comes at once, such as the granite maul's, doesn't wait for the 8 ticks after Block;

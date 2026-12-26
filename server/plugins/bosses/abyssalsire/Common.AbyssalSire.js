@@ -5,6 +5,7 @@
  */
 const fs = require("fs");
 const path = require("path");
+const { blockNow } = require("../../combat/effects/DinhsBulwark.EquipmentEffects");
 
 const KILLS_ATTRIBUTE = "abyssal-sire:kills";
 /** The Overseer's progress (varbit 3261) and the parts he holds (varbit 3262). */
@@ -91,8 +92,9 @@ function hurtPlayer(player, amount, poison = false) {
   const { HitDamage, HitMask } = core;
   const damage = Math.max(0, Math.floor(amount));
   const mask = damage <= 0 ? HitMask.BLUE : poison ? HitMask.GREEN : HitMask.RED;
-  player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, mask).markMonsterHit()]);
-  return damage;
+  const hit = blockNow(player, new HitDamage(damage, mask).markMonsterHit());
+  player.getCombat().getHitQueue().addPendingDamage([hit]);
+  return hit.getDamage();
 }
 
 /** The player busy (varbit 12393) for `ticks`, as the Sire's pulls capture it. */

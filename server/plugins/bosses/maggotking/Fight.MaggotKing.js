@@ -2,6 +2,7 @@
 
 const Common = require("./Common.MaggotKing");
 const { Challenges } = require("./CombatAchievements.MaggotKing");
+const { blockNow } = require("../../combat/effects/DinhsBulwark.EquipmentEffects");
 
 const FLOOR = { minX: 2904, maxX: 2918, minY: 8033, maxY: 8036 };
 /** The boss's 5x5 body stands on the bone wall north of the arena: melee row 8037, far row 8039, 8038 crossed in between. */
@@ -506,7 +507,7 @@ class Fight {
   }
 
   /**
-   * Bile contact: poisonous bile hits with the poison splat, sticky with splat 4 and a stat drain.
+   * Bile contact: poisonous bile hits with the poison splat, sticky with splat 4 and a stat drain of what it deals.
    * `falling`: bile that hits them as it falls, a hit of the King's, and not a pool they step in.
    */
   contact(id, falling = false) {
@@ -517,11 +518,11 @@ class Fight {
     // Only the pool's placement path names the id directly; a pool placed under the player has no loc to remove.
     const amount = rand(2, 4);
     if (id === BILE_STICKY) {
-      const hit = new HitDamage(amount, HitMask.RED).markAttack().setSplatTypes(SPLAT.sticky, SPLAT.sticky);
+      const hit = blockNow(this.player, new HitDamage(amount, HitMask.RED).markAttack().setSplatTypes(SPLAT.sticky, SPLAT.sticky));
       this.player.getCombat().getHitQueue().addPendingDamage([hit]);
       const skill = [Skill.ATTACK, Skill.STRENGTH, Skill.DEFENCE][rand(0, 2)];
       const skills = this.player.getSkillManager();
-      skills.setCurrentLevel(skill, Math.max(0, skills.getCurrentLevel(skill) - amount), true);
+      skills.setCurrentLevel(skill, Math.max(0, skills.getCurrentLevel(skill) - hit.getDamage()), true);
       this.player.getCombat().delayAttack(1);
       this.player.sendMessage(STICKY_MESSAGE);
       return;

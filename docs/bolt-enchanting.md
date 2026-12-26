@@ -53,6 +53,7 @@ The table is the Wiki's. The menu lists only the kinds carried and within the pl
   have enough inventory space."
 - The menu lists every kind carried; the captures only ever show one kind at a time.
 - Walking or acting does not stop a running enchant (Wiki: casting "does not interrupt skilling").
+- A teleport stops it as its cast starts, as it does every make-X loop (`docs/interface-interruption.md`).
 
 ## Checks
 

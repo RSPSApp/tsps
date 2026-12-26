@@ -135,6 +135,8 @@ function setup() {
     getEquipment: () => ({ get: () => (weapon ? { getId: () => weapon } : null) }),
     getPacketSender: () => sender,
     getDialogueManager: () => ({ isActive: () => false, getCurrent: () => null, startDialogues(chain) { dialogueStarts.push(chain); }, reset() {} }),
+    getIndex: () => 1,
+    interactionCleared() {},
     getSkillManager: () => ({
       getCurrentLevel: (skill) => levels.get(skill) ?? 99,
       setCurrentLevel: (skill, level) => { levels.set(skill, level); },

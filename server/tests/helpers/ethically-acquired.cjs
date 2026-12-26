@@ -76,5 +76,117 @@ async function until(f, done, picks = []) {
 const says = (start) => (line) => line.text.startsWith(start);
 const key = (line) => `${line.who}: ${line.text}`;
 
-module.exports = { h, setup, actor, clear, talkTo, click, place, count, slotOf, fill, varbit, sets, sounds, chat, until, says, key, npcs, NPCS, VB, ATTR, DONE, LUMBRIDGE, FILLER,
+const by = { display: [1721, 3164, 0], tools: [1721, 3167, 0], crate: [3266, 3457, 0] };
+const at = (npc) => NPCS[npc][1];
+const F = { DISPLAY: 1, TOOLS: 2, CREW: 1 << 5, CRAFT: 1 << 6, GIVEN: 1 << 8, FIXED: 1 << 9, NOTES: 1 << 10 };
+const flags = (value, more = {}) => ({ [ATTR("flags")]: value, ...more });
+const visited = flags(F.DISPLAY | F.TOOLS, { [ATTR("informant")]: "citizen" });
+const talk = (npc) => (f) => talkTo(f, npc);
+const search = (loc) => (f) => click(f, loc);
+/** The quest's talks and boxes: the player's state, how each opens, and the choices that lead through the recording's (rsprox.com 8904ca58). */
+const TALKS = {
+  notice: [{ stage: 0, at: by.display }, async (f) => { await click(f, DISPLAY); f.player.getPacketSender().sendInterfaceRemoval(); }, ["Yes."]],
+  herminius: [{ stage: 2 }, talk(HERMINIUS), ["Could you tell me more about that empty display?"]],
+  tools: [{ stage: 4, at: by.tools }, search(TOOLS), []],
+  closer: [{ stage: 4, attributes: flags(F.TOOLS), at: by.display }, search(DISPLAY), []],
+  academic: [{ stage: 6, attributes: visited, at: at(ACADEMIC) }, talk(ACADEMIC), []],
+  tourist: [{ stage: 6, attributes: visited, at: at(TOURIST) }, talk(TOURIST), []],
+  citizen: [{ stage: 6, attributes: visited, at: at(CITIZEN) }, talk(CITIZEN), []],
+  regulus: [{ stage: 8, at: at(REGULUS) }, talk(REGULUS), ["Have you seen anybody suspicious around?"]],
+  crew: [{ stage: 10, at: at(CREW) }, talk(CREW), ["Have you seen a man with a case?", "Sure. What do you need?"]],
+  artima: [{ stage: 12, items: [TATTERED], at: at(ARTIMA) }, talk(ARTIMA), ["I was hoping for some help.", "Go on then."]],
+  sails: [{ stage: 12, items: [SAILS], at: at(CREW) }, talk(CREW), ["So, about that man with the case."]],
+  stan: [{ stage: 16, at: at(STAN) }, talk(STAN), ["Have you seen a grey-haired man with a case?"]],
+  betty: [{ stage: 18, at: at(BETTY) }, talk(BETTY), ["Have you seen a grey-haired man with a case?"]],
+  haig: [{ stage: 22, at: at(HAIG) }, talk(HAIG), ["I'm looking for Xerna's Diadem."]],
+  pocket: [{ stage: 24, at: at(HAIG) }, (f) => talkTo(f, HAIG, 3), []],
+  crate: [{ stage: 24, at: by.crate }, search(CRATE), []],
+  crates: [{ stage: 24, at: by.crate }, search(CRATES), []],
+  found: [{ stage: 28, at: at(HAIG) }, talk(HAIG), ["I found Xerna's Diadem..."]],
+  after: [{ stage: 34, at: at(HAIG) }, talk(HAIG), []],
+  reward: [{ stage: 36 }, talk(HERMINIUS), ["About that empty display..."]],
+  // The Wiki's, which no recording has.
+  "the crew, put off": [{ stage: 10, at: at(CREW), attributes: { [ATTR("declined-favour")]: true } }, talk(CREW), []],
+  "the crew, once there is room": [{ stage: 10, at: at(CREW), attributes: { [ATTR("pending-sails")]: true } }, talk(CREW), ["So, about that man with the case."]],
+  "the tattered sails lost": [{ stage: 12, at: at(CREW), attributes: flags(F.GIVEN) }, talk(CREW), ["So, about that man with the case."]],
+  "the repaired sails lost": [{ stage: 12, items: [TATTERED], at: at(ARTIMA), attributes: flags(F.GIVEN | F.CRAFT | F.FIXED) }, talk(ARTIMA), ["So about those sails..."]],
+  "the notes lost": [{ stage: 20, at: at(BETTY), attributes: flags(F.NOTES) }, talk(BETTY), ["About those notes..."]],
+};
+
+/** All a talk of the quest can change. */
+const progress = (f) => ({
+  stage: h.stage(f), saved: ["flags", "shame", "pending-sails", "declined-favour", "crates"].map((name) => f.player.getAttribute(ATTR(name)) || 0),
+  pack: f.player.getInventory().getItems().filter((item) => item?.getId() > 0).map((item) => `${item.getId()} x${item.getAmount()}`).sort(),
+  floor: h.core.ItemOnGroundManager.ownedBy(f.player.getUsername()).length, xp: f.player.getSkillManager().getExperience(h.core.Skill.THIEVING),
+});
+
+/** A player with `name`'s talk just opened; `f.leave()` takes them out of the world. */
+async function begin(name, extra = {}) {
+  const over = [], [state, open] = TALKS[name];
+  const f = actor({ after: (leave) => over.push(leave) }, { ...state, ...extra });
+  f.leave = () => over[0]();
+  await open(f);
+  for (let i = 0; i < 6 && !h.shown(f); i++) h.tick(f);
+  return f;
+}
+const SELF_GOING = /^(Let's see\.\.\. Thread|Grab some of that|Tie off the end)/;
+/** One step of a talk: the given choice, a Continue, or a tick where it goes on by itself. */
+async function step(f, option) {
+  const line = h.shown(f);
+  if (line?.who === "menu") return h.choose(f, option);
+  if (line && !SELF_GOING.test(line.text)) return h.continueLine(f);
+  h.tick(f);
+}
+
+/** Walks the talk's own choices and calls `probe` with a new player at each line, box and option on the way; `last` is the final line. */
+async function walkThrough(name, probe, last = null) {
+  const seen = new Set(), faults = [];
+  for (let steps = 0, ended = false; !ended && steps < 90; steps++) {
+    const reach = async () => {
+      const f = await begin(name), queue = [...TALKS[name][2]];
+      for (let i = 0; i < steps; i++) await step(f, h.shown(f)?.who === "menu" ? queue.shift() : undefined);
+      return [f, queue];
+    };
+    const [f, queue] = await reach(), line = h.shown(f);
+    if (!line) {
+      ended = !f.player.getDialogueManager().isActive();
+      f.leave();
+      continue;
+    }
+    ended = line.text === last || (line.who === "menu" && !queue.length);
+    let g = f;
+    for (const option of seen.has(key(line)) ? [] : line.who === "menu" ? line.text.split("|") : [undefined]) {
+      g ??= (await reach())[0];
+      try { await probe(g, option); }
+      catch (error) { faults.push(`${key(line)} ${option ?? ""}: ${error.message.replace(/\s+/g, " ").slice(0, 300)}`); }
+      g.leave();
+      g = null;
+    }
+    g?.leave();
+    seen.add(key(line));
+  }
+  assert.deepEqual(faults, [], name);
+  return seen.size;
+}
+
+const ELSE = "Something else altogether.";
+/** The ways another feature opens a chatbox: a dialogue of its own, a message or an item box on its own, a menu. */
+const OTHERS = {
+  "a dialogue": [229, (player) => player.getDialogueManager().startDialogues(new h.core.DialogueChainBuilder().add(new h.core.StatementDialogue(0, ELSE)))],
+  "a lone message box": [229, (player) => h.core.StatementDialogue.send(player, ELSE)],
+  "a lone item box": [193, (player) => h.core.ItemStatementDialogue.send(player, FILLER, ELSE)],
+  "a lone line of the player's": [217, (player) => h.core.PlayerDialogue.send(player, ELSE, 554)],
+  "a lone line of an NPC's": [231, (player) => new h.core.NpcDialogue(0, HERMINIUS, ELSE).send(player)],
+  "a menu": [219, (player) => h.PM.createApi("EthicallyAcquiredOtherMenu").sendMultiChatboxPrompt(player, ELSE, "One", () => {}, "Two", () => {})],
+  "a creation menu": [270, (player) => player.getPacketSender().sendCreationMenu(new h.core.CreationMenu(ELSE, [FILLER], { execute() {} }))],
+};
+const continueOf = { 229: (229 << 16) | 4, 193: 193 << 16, 217: (217 << 16) | 5, 231: (231 << 16) | 5 };
+/** The box's continue, read before the tick's tasks have run: the same tick as whatever came before it. */
+async function continueNow(f, group) {
+  await f.connection.dispatch([{ type: "dialogue_continue", widgetId: continueOf[group], childIndex: -1 }]);
+  f.connection.processTurnPackets();
+}
+
+module.exports = {
+  by, at, F, TALKS, OTHERS, ELSE, continueOf, progress, begin, step, walkThrough, continueNow, h, setup, actor, clear, talkTo, click, place, count, slotOf, fill, varbit, sets, sounds, chat, until, says, key, npcs, NPCS, VB, ATTR, DONE, LUMBRIDGE, FILLER,
   HERMINIUS, HAIG, REGULUS, ARTIMA, BETTY, CREW, STAN, CITIZEN, TOURIST, ACADEMIC, DISPLAY, TOOLS, CRATE, CRATES, DOOR, TATTERED, SAILS, NOTES, KEY, DIADEM, COINS };

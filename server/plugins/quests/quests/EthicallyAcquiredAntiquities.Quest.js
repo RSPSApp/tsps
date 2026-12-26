@@ -65,6 +65,7 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
   const { registerQuest, refreshQuestList, startTranscript, loadTranscripts, questStartMessage } = require("../QuestRuntime");
   const { taken } = require("../../world/Landing");
   const { renuUnlocked } = require("../../world/quetzals/Common.Quetzals");
+  const { headOf, setHead } = require("../ethicallyacquired/ChatHeads.EthicallyAcquired");
   const { crossingFor } = require("../../objects/WallDoor.Doors");
   const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
   ObstacleRunner.init(api);
@@ -761,6 +762,11 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
     }
   }
 
+  /** After handleDialogueLine, which has the last word on the words. */
+  function setLineHead(event) {
+    if (event.playing?.page === PAGE) setHead(event);
+  }
+
   /**
    * Condition branches that carry side effects. The chosen-branch event has no
    * `pages` field, so these are scoped by the speaker and the page's step ids.
@@ -1133,7 +1139,8 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
     scene.resume = () => play(player, steps, done);
     step.before?.();
     const chain = new DialogueChainBuilder();
-    chain.add(step.player ? new PlayerDialogue(0, step.text) : new NpcDialogue(0, HAIG_ACTOR_NPC_ID, step.text));
+    const head = headOf(step.player ? "player" : "Curator Haig Halen", step.text);
+    chain.add(step.player ? new PlayerDialogue(0, step.text, head) : new NpcDialogue(0, HAIG_ACTOR_NPC_ID, step.text, undefined, head));
     chain.add(new ActionDialogue(1, { execute: () => play(player, rest, done) }));
     player.getDialogueManager().startDialogues(chain);
   }
@@ -1603,6 +1610,7 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:menu", handleMenu);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
+  api.onCustomEvent("npc-dialogue:line", setLineHead);
   api.onCustomEvent("npc-dialogue:condition", handleChosenCondition);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("interface:closed", handleInterfaceClosed);

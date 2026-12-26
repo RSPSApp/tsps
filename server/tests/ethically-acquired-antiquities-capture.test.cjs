@@ -7,13 +7,11 @@ const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 require("./helpers/clean-hook-log.cjs");
 const E = require("./helpers/ethically-acquired.cjs");
-const { h, actor, clear, talkTo, click, until, says, varbit, sets, sounds, count, VB, ATTR, NPCS } = E;
+const { h, actor, clear, talkTo, click, until, says, varbit, sets, sounds, count, at, by, VB, ATTR, TALKS } = E;
 
 before(E.setup);
 after(() => h.teardown());
 
-const at = (npc) => NPCS[npc][1];
-const by = { display: [1721, 3164, 0], tools: [1721, 3167, 0], crate: [3266, 3457, 0] };
 /** The one continue that shows the next line, with the packets it brought. */
 async function next(f) {
   clear(f);
@@ -103,6 +101,7 @@ test("A t598 against B t26053 and N t7354: only a player who has done One Small 
     await talkTo(f, E.ARTIMA);
     await until(f, says("All I ask is that you tell the charter crew"), ["I was hoping for some help.", "Go on then."]);
     assert.equal(await next(f), line);
+    assert.equal(f.calls.findLast((c) => c.name === "sendInterfaceAnimation").args[1], 568);
   }
 });
 
@@ -268,4 +267,77 @@ test("A t1077, B t26395, N t7605: the curator's pocket is picked with sound 2581
   clear(f);
   await click(f, E.DOOR);
   assert.deepEqual(f.messages.filter((m) => m.text.includes("unlock")).map((m) => [m.text, m.type]), [["You use the key to unlock the door.", 105]]);
+});
+
+const { headOf } = require("../plugins/quests/ethicallyacquired/ChatHeads.EthicallyAcquired");
+const LINES = require("./helpers/ethically-acquired-lines.cjs");
+/** Every spoken line from here to the end of the talk, as [chat animation, speaker, words]. */
+async function spoken(f, picks, last) {
+  const queue = [...picks], lines = [];
+  for (let i = 0; i < 120; i++) {
+    const line = h.shown(f);
+    if (!line) break;
+    if (line.who === "menu") { await h.choose(f, queue.shift() ?? assert.fail(`no pick for ${line.text}`)); continue; }
+    const row = [f.calls.findLast((c) => c.name === "sendInterfaceAnimation")?.args[1], line.who === "PLAYER" ? "player" : line.who, line.text];
+    if (/Dialogue$/.test(line.who)) { /* a box */ } else if (lines.at(-1)?.[2] !== line.text) lines.push(row);
+    if (line.text === last) break;
+    // Artima's stitching goes on by itself.
+    if (/^(Let's see\.\.\. Thread|Grab some of that|Tie off the end)/.test(line.text)) h.tick(f);
+    else await h.continueLine(f);
+  }
+  return lines;
+}
+
+test("8904ca58: every talk of the quest has the recorded words, in order, each with its recorded chat animation", async (t) => {
+  const random = Math.random;
+  t.after(() => { Math.random = random; });
+  for (const name of Object.keys(LINES).filter((talk) => TALKS[talk])) {
+    Math.random = () => (name === "tourist" ? 0.9 : 0); // which of the two answers a visitor who saw nothing gives
+    const f = await E.begin(name), picks = TALKS[name][2];
+    t.after(() => f.leave());
+    const expected = LINES[name].map(([, ...row]) => row);
+    for (const [head, who, text] of expected) assert.equal(headOf(who, text), head, text);
+    assert.deepEqual(await spoken(f, picks, expected.at(-1)[2]), expected, name);
+  }
+});
+
+test("visitor roles, alternate favour, the notes thought and N t7269 use the recorded heads", async (t) => {
+  const random = Math.random;
+  t.after(() => { Math.random = random; });
+  const check = async (f, text, animation, picks = []) => {
+    await until(f, (line) => line.text === text && line.who !== "menu", picks);
+    const who = h.shown(f).who;
+    assert.equal(headOf(who === "PLAYER" ? "player" : who, text), animation, text);
+    assert.equal(f.calls.findLast((c) => c.name === "sendInterfaceAnimation").args[1], animation, text);
+  };
+  for (const [name, informant] of [["tourist", "citizen"], ["citizen", "tourist"], ["academic", "tourist"]]) {
+    for (const draw of [0, 0.9]) {
+      Math.random = () => draw;
+      const f = await E.begin(name, { attributes: { [ATTR("informant")]: informant } });
+      t.after(() => f.leave());
+      if (!draw) await check(f, "No, I don't think so...", 588);
+      else {
+        await check(f, "What sort of unusual?", 554);
+        await check(f, "Oh... Sorry, but I don't think I can be much help.", 588);
+      }
+    }
+  }
+  Math.random = random;
+  const tourist = await E.begin("tourist", { attributes: { [ATTR("informant")]: "tourist" } });
+  t.after(() => tourist.leave());
+  await check(tourist, "Now you mention it, I did see somebody skulking around here recently... I thought they looked a little shifty at the time!", 594);
+  await check(tourist, "They left through the front door and turned right, towards where they have those big birds.", 589);
+  await check(tourist, "Ah that'll be the quetzals. Thanks!", 567);
+  await check(tourist, "Quetzals? You learn something new every day!", 554);
+  const crew = await E.begin("crew", { done: [...E.DONE, "one_small_favour"] });
+  t.after(() => crew.leave());
+  await check(crew, "As long as it is just the one favour...", 588, [TALKS.crew[2][0], "As long as it is just the one favour..."]);
+  const decline = await E.begin("crew");
+  t.after(() => decline.leave());
+  await check(decline, "No thanks.", 610, ["No thanks."]);
+  const notes = actor(t, { stage: 20, items: [E.NOTES] });
+  await h.dispatch(notes, { type: "inventory_action", itemId: E.NOTES, slot: 0, widgetId: 149 << 16, option: "Read" });
+  assert.equal(notes.player.getInterfaceId(), 291);
+  await h.dispatch(notes, { type: "interface_close" });
+  await check(notes, "What could this mean?", 554);
 });

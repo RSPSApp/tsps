@@ -274,12 +274,12 @@ test("its owner's Block keeps a cannon turning without firing", async (t) => {
   Ammo.fire({ player, object: { getLocation: () => cannon.sw } });
   const loaded = Cannon.balls(cannon);
   assert.ok(loaded > 0, 'it is loaded');
-  player.messages.length = 0;
+  const typed = t.mock.method(player.getPacketSender(), 'sendTypedMessage');
   const faced = new Set();
   World.tick(20, () => { faced.add(cannon.direction); });
   assert.equal(Cannon.balls(cannon), loaded, 'nothing is fired');
   assert.equal(faced.size, 8, 'it goes on turning');
-  assert.ok(player.messages.includes(NO_CANNON));
+  assert.ok(typed.mock.calls.some(({ arguments: [type, line] }) => type === core.ChatType.SPAM && line === NO_CANNON), 'the filtered kind of line');
   await choose(player, 'PUMMEL');
   World.tick(20);
   assert.ok(Cannon.balls(cannon) < loaded, 'on Pummel it fires');

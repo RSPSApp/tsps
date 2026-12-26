@@ -60,9 +60,29 @@ function createContext(core, server) {
     if (now !== undefined && now - track(p, World).animatedAt <= ANIMATION_TICKS) busy.push("animating");
     return busy;
   };
-  // An open dialogue or interface needs the agent's input before anything else happens.
-  const waitingOn = (p) => p.getDialogueManager?.()?.isActive() || MultiChatboxPrompt?.getPending(p)
-    ? "dialogue" : p.getInterfaceId?.() > 0 ? "interface" : null;
+  // An open input box, dialogue or interface needs the agent's input before anything else happens.
+  const waitingOn = (p) => inputPrompt(p) ? "input"
+    : p.getDialogueManager?.()?.isActive() || MultiChatboxPrompt?.getPending(p) ? "dialogue"
+    : p.getInterfaceId?.() > 0 ? "interface" : null;
+  // The open input box: a number ("amount"), typed text ("text") or an item or NPC search answered with an id ("search"),
+  // and the question it asks when the client was sent one. An action can also be armed without a box (a popup's buttons,
+  // a list's row): it counts when a box was opened for it, when it says it is a search (some the client opens itself),
+  // or when it says its client opens a text box ("prompt: text", as the clan Bans panel and house board do).
+  function inputPrompt(p) {
+    const box = track(p, World).inputBox;
+    const armed = [["amount", p.getEnteredAmountAction?.()], ["text", p.getEnteredSyntaxAction?.()]];
+    for (const [kind, action] of armed) {
+      if (!action) continue;
+      // A search stays armed across picks, arming a new action each time; its actions share a token the box knows.
+      const opened = box?.action === action
+        || (box?.kind === "search" && !!action.searchToken && box.action?.searchToken === action.searchToken);
+      const question = opened && box.question ? box.question : undefined;
+      if (action.search) return { kind: "search", search: action.search, question };
+      if (opened) return { kind, question };
+      if (kind === "text" && action.prompt === "text") return { kind: "text" };
+    }
+    return null;
+  }
   // Game messages since the last call; each message is returned once.
   const takeMessages = (p) => takeTrackedMessages(p, World);
   // What the client was told since the last call, leaving out empty parts.
@@ -77,7 +97,7 @@ function createContext(core, server) {
     busy: activity(p), open: waitingOn(p),
     area: area(p), messages: takeMessages(p), client: takeClient(p),
   });
-  // Polls each tick until the player reaches `target`, opens a dialogue/interface, or has been
+  // Polls each tick until the player reaches `target`, opens a dialogue, input box or interface, or has been
   // idle (no activity, same tile) for STILL_TICKS; gives up after maxTicks.
   const settle = async (username, maxTicks, target) => {
     let last = tile(find(username).getLocation());
@@ -185,7 +205,7 @@ function createContext(core, server) {
     player: z.string().describe("Username of an online player"),
     amountSchema: z.union([z.number().int().min(1), z.literal("all")]).default(1),
     find, send, items, tile, sleepTicks, takeMessages, takeClient, area, status, movementBlocked, settle, npcClick, nearby, nearest,
-    activity, waitingOn,
+    activity, waitingOn, inputPrompt,
     inventorySlot, carried, byName, clicks, clickEach,
   };
 }

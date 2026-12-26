@@ -104,6 +104,7 @@ require('../plugins/agent/mcp/Dialogue.AgentMcp')({
   send: (_player, packet) => { sentPackets.push(packet); return {}; },
   status: () => ({}),
   sleepTicks: async () => {},
+  inputPrompt: () => (amountPromptOpen ? { kind: 'amount' } : null),
 });
 
 test('dialogue_amount sends the native client amount packet only while an amount prompt is open', async () => {

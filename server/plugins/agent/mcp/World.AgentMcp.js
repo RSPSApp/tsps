@@ -24,6 +24,51 @@ function inventorySubOp(core, itemId, slot, option, subOption) {
   };
 }
 
+/** A free-to-play world's client shows a members item as a "Members object": it can only be used, dropped or examined. */
+function isMembersObject(core, definition) {
+  return definition.isMembers === true && core.WorldDefinition?.isMembersWorld?.() === false;
+}
+
+/**
+ * An inventory item's right-click menu as the client lays it out: the cache's options 1-3, Use, its options 4-5 (the 5th is
+ * Drop unless the item names another), Examine. On a free-to-play world a members item keeps only Drop, and not even that
+ * when the item has no Drop of its own (a rune pouch's Destroy): the server finds no such option and ignores the click.
+ * `subOptions` are an option's submenu entries (a glory's Rub). Null when the cache has no definition.
+ */
+function inventoryMenu(core, itemId) {
+  const definition = core.CacheDefinitions?.getItem(itemId);
+  if (!definition) return null;
+  const membersObject = isMembersObject(core, definition);
+  const cached = definition.inventoryActions ?? [];
+  const drop = cached.find((label) => String(label).toLowerCase() === "drop");
+  const actions = membersObject ? [null, null, null, null, drop] : cached;
+  const own = (from, to) => actions.slice(from, to)
+    .map((label, offset) => ({ label: typeof label === "string" ? label.trim() : "", index: from + offset }))
+    .filter(({ label }) => label);
+  const entries = [...own(0, 3), { label: "Use" }, ...own(3, 5), { label: "Examine" }];
+  const subOptions = {};
+  for (const { label, index } of entries) {
+    const sub = index === undefined || membersObject ? [] : (definition.subops?.[index] ?? []).filter(Boolean);
+    if (sub.length) subOptions[label] = sub;
+  }
+  return { options: entries.map(({ label }) => label), ...(Object.keys(subOptions).length ? { subOptions } : {}) };
+}
+
+/** Throws for an option the item's menu lacks: the server drops such a click without a word. */
+function checkInventoryOption(core, itemId, option) {
+  const menu = inventoryMenu(core, itemId);
+  if (!menu) return;
+  const definition = core.ItemDefinition.forId(itemId);
+  const name = definition.getName();
+  const wanted = String(option).toLowerCase();
+  if (wanted === "use") throw new Error(`Use picks up ${name} to use on something: use use_item.`);
+  if (menu.options.some((entry) => entry.toLowerCase() === wanted)) return;
+  // The server equips an item with an equipment slot by any of these, whatever its cache options say.
+  if (/^(wield|wear|equip|hold)$/.test(wanted) && definition.getEquipmentType?.()?.getSlot?.() >= 0
+    && !isMembersObject(core, core.CacheDefinitions.getItem(itemId))) return;
+  throw new Error(`${name} has no "${option}" option; options: ${menu.options.join(", ")}`);
+}
+
 module.exports = function registerWorldTools(ctx) {
   const {
     core, tool, z, player, find, send, items, tile, settle, status, sleepTicks, takeMessages, takeClient, area,
@@ -67,7 +112,7 @@ module.exports = function registerWorldTools(ctx) {
 
   tool(
     "observe",
-    "Snapshot of a player: position, area, visible world entities (boats/ships), stats, inventory, equipment, nearby NPCs/objects/ground items, game messages and client updates (varbits, varps, interface opens/closes/hides) since the last call. Pass varbits/varps to read their current values, and widgets (packed group << 16 | child) to read the last text sent to each widget.",
+    "Snapshot of a player: position, area, visible world entities (boats/ships), stats, inventory (each item with its right-click `options`, top to bottom, and `subOptions` for an option with a submenu), equipment, nearby NPCs/objects/ground items, game messages and client updates (varbits, varps, interface opens/closes/hides) since the last call. Pass varbits/varps to read their current values, and widgets (packed group << 16 | child) to read the last text sent to each widget.",
     {
       player, radius: z.number().int().min(1).max(32).default(15),
       varbits: z.array(z.number().int().min(0)).max(50).default([]),
@@ -98,7 +143,7 @@ module.exports = function registerWorldTools(ctx) {
         skills: Object.fromEntries(Skill.values().map((skill) => [skill.getName(), {
           level: skills.getCurrentLevel(skill), max: skills.getMaxLevel(skill), xp: skills.getExperience(skill),
         }])),
-        inventory: items(p.getInventory()),
+        inventory: items(p.getInventory()).map((entry) => ({ ...entry, ...inventoryMenu(core, entry.id) })),
         equipment: items(p.getEquipment()),
         ...nearby(p, radius),
         messages: takeMessages(p),
@@ -218,7 +263,7 @@ module.exports = function registerWorldTools(ctx) {
 
   tool(
     "inventory_option",
-    "Click a menu option (e.g. Eat, Wield, Drop, Bury) on an inventory item, chosen by item name or slot. "
+    "Click a menu option (e.g. Eat, Wield, Drop, Bury) on an inventory item, chosen by item name or slot: one of the item's `options` in observe's inventory (Use is use_item). "
       + "With subOption, click that entry of the option's submenu (e.g. option Rub, subOption Air Altar), "
       + "sent as the client's sub-op widget packet.",
     {
@@ -233,6 +278,7 @@ module.exports = function registerWorldTools(ctx) {
       if (slot === undefined) throw new Error("item or slot is required");
       const item = p.getInventory().getItems()[slot];
       if (!item || item.getId() < 0) throw new Error(`Inventory slot ${slot} is empty`);
+      checkInventoryOption(core, item.getId(), option);
       if (subOption !== undefined) return send(p, inventorySubOp(core, item.getId(), slot, option, subOption));
       return send(p, { type: "inventory_action", slot, itemId: item.getId(), widgetId: 3214, option });
     }

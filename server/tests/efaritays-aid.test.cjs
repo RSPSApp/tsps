@@ -12,7 +12,7 @@ const EfaritaysAid = require("../plugins/items/EfaritaysAid.plugin");
 
 let core;
 let actions;
-let onHitResolved;
+let onHitQueued;
 const ATTRIBUTE = EfaritaysAid.CHARGES_ATTRIBUTE;
 
 before(() => {
@@ -20,7 +20,7 @@ before(() => {
   EfaritaysAid.register({
     core,
     persistAttribute() {},
-    onCombatHitResolved: (fn) => { onHitResolved = fn; },
+    onCustomEvent: (name, fn) => { if (name === "combat:hit-queued") onHitQueued = fn; },
     onItemAction: (name, handlers) => { if (name === "Efaritay's aid") actions = handlers; },
   });
 });
@@ -60,7 +60,7 @@ function hit({ accurate = true, type = core.CombatType.MELEE } = {}) {
 }
 
 function swing(player, options = {}, target = npc()) {
-  onHitResolved({ attacker: player, target, hit: hit(options) });
+  onHitQueued({ player, target, hit: hit(options) });
 }
 
 test("an accurate melee or ranged hit on a vampyre uses one of 200 charges", () => {

@@ -2,6 +2,12 @@
  * The Blood Moon Rises (members, Myreque #6). Dialogue and action ids are
  * taken from the current OSRS Wiki transcript export in npc-dialogues.json;
  * quest state uses the cache's myq6 varbit (15464 in varp 5618).
+ *
+ * Gaps:
+ * - Veliaf's castle supplies: once the kitchen chest's lock melts, live greets with "I found a few supplies. Let me know
+ *   if you want them." and offers "Could I have those supplies you found?" (rsprox 4288 lines 73591, 73628; varbit
+ *   15565 set at 73133, which is kept). No recording or Wiki transcript shows the hand-over, so neither the greeting
+ *   nor the option is played: his talk is the transcript's "talking to Veliaf again".
  */
 module.exports = function registerTheBloodMoonRises(api) {
   const { Animation, Boundary, Equipment, Graphic, HitDamage, HitMask, Item, ItemIdentifiers, Location, NpcIdentifiers, ObjectDefinition, ObjectIdentifiers, PrayerHandler, PrivateArea, Skill, World } = api.core;
@@ -12,6 +18,8 @@ module.exports = function registerTheBloodMoonRises(api) {
     return (inventory.getFreeSlots?.() ?? 1) > 0;
   }
   const { registerQuest, loadTranscripts, startTranscript } = require("../QuestRuntime");
+  const { createCombinationLock, COMBINATION_DATASET_ALPHABETIC, COMBINATION_DATASET_NUMERIC,
+    COMBINATION_DATASET_SYMBOLIC } = require("../QuestPuzzleLocks");
   const { createQuestScenes } = require("../QuestScenes");
 const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   const { handleDrakanDodgeRoll } = require("../bmr/DrakanDodgeRoll.TheBloodMoonRises");
@@ -19,6 +27,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   const refinery = require("../bmr/Refinery.TheBloodMoonRises")(api, stage);
   require("../bmr/FinalCastleDeposit.TheBloodMoonRises")(api);
   require("../bmr/CastleMap.TheBloodMoonRises")(api);
+  const boxes = require("../bmr/CastleBoxes.TheBloodMoonRises")(api);
   const PAGE = "The Blood Moon Rises";
   // The courtyard trip is the quest's instance scene: a save while it plays (a server stop) comes back to the hideout.
   const Scenes = createQuestScenes(api, { recoveryAttribute: "quest.the_blood_moon_rises.scene-exit", onEnd: handleSceneEnd });
@@ -280,14 +289,27 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   const CASTLE_VAMPYRIUM_RETURN = Object.freeze({ id: 61221, x: 2323, y: 7370, z: 0 });
   const REFINERY_COMPLETED_EVENT = "bmr:refinery-completed";
   const SLEPE_PLINTH_VARBITS = [15496, 15492, 15491, 15493, 15495, 15494];
+  // A shelf names its books in this order, and `phrase` is how a sentence names one (rsprox 4288 lines 38365-39743:
+  // "A couple of the books on the shelf catch your eye: Scruffy notebook and Essiandar's notes.", "You put the
+  // scruffy notebook on the plinth.").
   const SLEPE_BOOKS = [
+    { id: ItemIdentifiers.SCRUFFY_NOTEBOOK, name: "Scruffy notebook", phrase: "the scruffy notebook", varbitValue: 3, shelf: [3409, 3488] },
     { id: ItemIdentifiers.ESSIANDARS_NOTES, name: "Essiandar's notes", varbitValue: 6, shelf: [3409, 3488] },
     { id: ItemIdentifiers.SARLS_JOURNAL, name: "Sarl's journal", varbitValue: 2, shelf: [3414, 3491] },
     { id: ItemIdentifiers.FROM_MISTHALIN_TO_MORYTANIA, name: "From Misthalin to Morytania", varbitValue: 1, shelf: [3411, 3492] },
-    { id: ItemIdentifiers.SCRUFFY_NOTEBOOK, name: "Scruffy notebook", varbitValue: 3, shelf: [3409, 3488] },
     { id: ItemIdentifiers.THE_LIFE_OF_FRIAR, name: "The Life of Friar", varbitValue: 5, shelf: [3414, 3491] },
     { id: ItemIdentifiers.PIOUS_PROCEEDINGS, name: "Pious proceedings", varbitValue: 4, shelf: [3411, 3491] },
   ];
+  // myq6_bookcase_paterdomus_1-5; the one at (3414, 3492) never holds a book.
+  const SLEPE_BOOKCASE_IDS = Object.freeze([61302, 61303, 61304, 61305, 61306]);
+  // The quest's own full-inventory line (Blood_moon_rises_p1.txt line 124666); used where a box needs room.
+  const NO_ROOM = "You don't have enough inventory space.";
+  const CASTLE_GIBBOUS_LIBRARY_DOOR_VARBIT = 15519;
+  // Lowerniel's room shows a symbol, not a number: graphics 8412 (banner), 8413 (shield) and 8417 (brazier),
+  // each 40 x 52, in a graphicbox (rsprox 4288 lines 96320-105062).
+  const SYMBOL_GRAPHICS = Object.freeze({ banner: 8412, shield: 8413, brazier: 8417 });
+  // Reading the grid note opens the Polybius square: interface 960, no server text (rsprox 4288 lines 94584, 103974, 107998).
+  const CASTLE_POLYBIUS_INTERFACE = 960;
   const SLEPE_PLINTHS = [
     { x: 3409, y: 3483, window: "Essiandar", itemId: ItemIdentifiers.ESSIANDARS_NOTES },
     { x: 3408, y: 3485, window: "Sarl", itemId: ItemIdentifiers.SARLS_JOURNAL },
@@ -3776,28 +3798,37 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       player.getInventory().getAmount(book.id) === 0;
   }
 
+  /**
+   * A library bookcase (rsprox 4288 lines 38352-38815, Blood_moon_rises_p1.txt 31471-32525): the books still on it catch
+   * the eye in a box with them, then a menu takes them; an emptied shelf has nothing worth reading.
+   */
   function offerBooksFromShelf(player, shelf) {
     const books = SLEPE_BOOKS.filter((book) => bookOnShelf(player, book, shelf));
     if (!books.length) {
-      player.sendMessage("You have already taken the books from this shelf.");
+      boxes.box(player, "You search the bookcase, but don't find anything worth reading.");
       return;
     }
-    const inventory = player.getInventory();
-    const chooseBooks = (selected) => {
-      const chosen = selected === "Both." ? books : books.filter((book) => book.name === selected);
+    const take = (chosen) => {
+      if (stage(player) !== STAGE.SLEPE || !chosen.every((book) => bookOnShelf(player, book, shelf))) return;
+      const inventory = player.getInventory();
       if (chosen.length > inventory.getFreeSlots()) {
-        player.sendMessage("Make room in your inventory before taking those books.");
+        player.sendMessage(NO_ROOM);
         return;
       }
-      for (const book of chosen) {
-        if (!inventory.adds(book.id, 1)) return;
-        player.sendMessage(`You find ${book.name}.`);
-      }
+      for (const book of chosen) inventory.adds(book.id, 1);
+      boxes.box(player, `You take ${chosen.map((book) => book.phrase ?? book.name).join(" and ")} from the shelf.`,
+        chosen.map((book) => book.id));
     };
-    const options = [];
-    if (books.length > 1) options.push("Both.", () => chooseBooks("Both."));
-    for (const book of books) options.push(book.name, () => chooseBooks(book.name));
-    api.sendMultiChatboxPrompt(player, "You find several books. Which would you like to take?", ...options);
+    if (books.length === 1) {
+      const [book] = books;
+      boxes.box(player, `One of the books on the shelf catches your eye: ${book.name}.`, [book.id], () =>
+        api.sendMultiChatboxPrompt(player, `Take ${book.name}?`, "Yes.", () => take(books), "No.", () => {}));
+      return;
+    }
+    boxes.box(player, `A couple of the books on the shelf catch your eye: ${books.map((book) => book.name).join(" and ")}.`,
+      books.map((book) => book.id), () => api.sendMultiChatboxPrompt(player, "Which book would you like to take?",
+        ...books.flatMap((book) => [`${book.name}.`, () => take([book])]),
+        "Both.", () => take(books), "Neither.", () => {}));
   }
 
   function routePaterdomusWindows(event) {
@@ -3821,11 +3852,10 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     const { definition } = resolveObjectInteraction(event);
     const option = String(event?.option ?? "").toLowerCase();
     const objectName = String(definition?.getName?.() ?? "");
-    if (option === "search" && /bookcase|bookshelf/i.test(objectName)) {
-      const shelf = SLEPE_BOOKS.find(({ shelf: [x, y] }) => x === tile.x && y === tile.y)?.shelf;
-      if (!shelf) return;
+    const ids = [event?.objectId, definition?.id];
+    if (option === "search" && SLEPE_BOOKCASE_IDS.some((id) => ids.includes(id))) {
       event.handled = true;
-      offerBooksFromShelf(player, { x: shelf[0], y: shelf[1] });
+      offerBooksFromShelf(player, tile);
       return;
     }
     const plinth = SLEPE_PLINTHS.find(({ x, y }) => x === tile.x && y === tile.y);
@@ -4352,6 +4382,8 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       player.getPacketSender().sendVarbit(15464,
         Number(player.getAttribute(CASTLE_NATIVE_STAGE_ATTRIBUTE)) || 70);
       player.getPacketSender().sendVarbit(15543, castleStory(player).gibbous.fireplaceLit ? 1 : 0);
+      player.getPacketSender().sendVarbit(CASTLE_GIBBOUS_LIBRARY_DOOR_VARBIT,
+        castleStory(player).gibbousSpearDoorUnlocked ? 1 : 0);
       syncCastleVenatorHead(player);
       syncCastleGibbousDisplayCase(player);
       syncCastleGibbousPortal(player);
@@ -4476,10 +4508,13 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       CASTLE_BOOKS_DRAG_FLAGS, 1);
   }
 
+  /** rsprox 4288 line 79477 (p1): after the gilded book goes in, "Inspect the books?" opens the bookcase. */
   function startCastleBookPuzzlePrompt(player) {
-    api.sendMultiChatboxPrompt(player, "The gilded bookcase asks you to arrange the Vampyric Houses alphabetically.",
-      "Rearrange the books", () => openCastleBookPuzzle(player),
-      "Not yet", () => player.getPacketSender().sendInterfaceRemoval());
+    api.sendMultiChatboxPrompt(player, "Inspect the books?",
+      "Yes.", () => {
+        if (stage(player) === STAGE.CASTLE && !bookPuzzleState(player).solved) openCastleBookPuzzle(player);
+      },
+      "No.", () => {});
   }
 
   function handleCastleBookWidgetAction(event) {
@@ -4506,7 +4541,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       // rsprox 4288, tick 11386: the click, and the book of the houses is gone.
       player.getPacketSender().sendSound(2419, 1, 0);
       player.getInventory().deleteNumber(CASTLE_BOOK_ITEMS.vampyre, player.getInventory().getAmount(CASTLE_BOOK_ITEMS.vampyre));
-      player.sendMessage("You hear a click and a nearby bookcase moves to reveal a hidden passage.");
+      boxes.box(player, "You hear a click and a nearby bookcase moves to reveal a hidden passage.");
       syncCastleBookKey(player);
     }
   }
@@ -4621,61 +4656,61 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     });
   }
 
-  function chooseGibbousDigit(player, position, offset = 1) {
-    const end = Math.min(offset + 3, 8);
-    const options = [];
-    for (let digit = offset; digit <= end; digit++) {
-      options.push(String(digit), () => enterGibbousDigit(player, position, digit));
-    }
-    if (end < 8) options.push("More symbols...", () => chooseGibbousDigit(player, position, end + 1));
-    else if (offset > 1) options.push("Back...", () => chooseGibbousDigit(player, position, 1));
-    api.sendMultiChatboxPrompt(player, `Choose the lockbox symbol (${position + 1} of 3)`, ...options);
-  }
-
-  function enterGibbousDigit(player, position, digit) {
-    const code = [4, 2, 6];
-    if (digit !== code[position]) {
-      player.sendMessage("The lockbox clicks, but the symbols are in the wrong order.");
-      return;
-    }
-    if (position < code.length - 1) {
-      chooseGibbousDigit(player, position + 1);
-      return;
-    }
+  /*
+   * Lowerniel's two combination locks open like live does (rsprox 4288 lines 95127, 96896, 103628 and 109079).
+   * The lockbox takes three symbols; the code 426 names the symbols its head, banners, shields and braziers show,
+   * and the player solved it as 237,000 (lines 119808-119809). The library door takes the five letters the
+   * Polybius square makes of the dagger's 43 35 15 11 42, solved as 111,300 (line 109078).
+   *
+   * NOTE(fidelity): the lockbox's 237 is reproduced, not derived - no cache dataset read in this change explains
+   * why 426 maps to 237, so if 426 is wrong for another player this lock needs the dataset before it trusts 237.
+   */
+  // A wrong code reopens the lockbox with its dials kept (rsprox 4288 lines 103644, 112961).
+  const lockboxLock = createCombinationLock(api, { digits: [2, 3, 7], datasetRow: COMBINATION_DATASET_SYMBOLIC, failureMessage: "That didn't seem to work.", reopenOnFailure: true, onSolved(player) {
     const gibbous = castleStory(player).gibbous;
-    if (!gibbous.firstGemPlaced && !ownsAny(player, ItemIdentifiers.FANCY_GEM) && castleKeyGive(player, ItemIdentifiers.FANCY_GEM,
-      "The lockbox opens. Inside, you find a fancy gem.")) {
+    if (gibbous.firstGemPlaced || ownsAny(player, ItemIdentifiers.FANCY_GEM)) return;
+    if (castleKeyGiveBox(player, ItemIdentifiers.FANCY_GEM, "You open the lockbox and find a fancy gem inside.")) {
       player.getInventory().deleteNumber(ItemIdentifiers.LOCKBOX, 1);
       updateGibbousStory(player, { lockboxOpened: true });
     }
-  }
+  } });
+  const libraryDoorLock = createCombinationLock(api, { digits: [1, 1, 1, 3, 0], datasetRow: COMBINATION_DATASET_ALPHABETIC, failureMessage: "That didn't seem to work.", onSolved(player) {
+    if (castleStory(player).gibbousSpearDoorUnlocked) return;
+    updateGibbousStory(player, { spearDoorUnlocked: true });
+    player.setAttribute(CASTLE_STORY_ATTRIBUTE, { ...castleStory(player), gibbousSpearDoorUnlocked: true });
+    player.getPacketSender().sendVarbit(CASTLE_GIBBOUS_LIBRARY_DOOR_VARBIT, 1);
+    player.sendMessage("You unlock the door.");
+  } });
+  /*
+   * The Sangvesti hunt's two locks are the same 809 lock (Blood_moon_rises_p1.txt lines 94364 and 99297): the shed
+   * takes five letters of dataset 2340 and opened on the dials 8 2 9 1 2 (line 94413, 829,120); the altar chest takes
+   * five digits of dataset 2339 and opened on 3 5 1 5 8 (line 99442, 351,580). Ours: neither wrong code is recorded,
+   * so a wrong code closes the lock with the castle locks' own line.
+   */
+  const huntShedLock = createCombinationLock(api, { digits: [8, 2, 9, 1, 2], datasetRow: COMBINATION_DATASET_ALPHABETIC,
+    failureMessage: "That didn't seem to work.", onSolved(player) {
+      const hunt = player.getAttribute(HUNT_ATTRIBUTE) ?? {};
+      player.setAttribute(HUNT_ATTRIBUTE, { ...hunt, shedOpen: true });
+      if (player.getInventory().contains(HUNT_ITEMS.boltCutters)) return;
+      castleKeyGiveBox(player, HUNT_ITEMS.boltCutters,
+        "You unlock the shed. Amongst some other tools inside, you find a pair of bolt cutters. You take them."); // p1 line 94422
+    } });
+  const huntChestLock = createCombinationLock(api, { digits: [3, 5, 1, 5, 8], datasetRow: COMBINATION_DATASET_NUMERIC,
+    failureMessage: "That didn't seem to work.", onSolved(player) {
+      const hunt = player.getAttribute(HUNT_ATTRIBUTE) ?? {};
+      player.setAttribute(HUNT_ATTRIBUTE, { ...hunt, chestOpen: true, chapelPuzzleSolved: true });
+      player.getPacketSender().sendVarbit(HUNT_DOOR_VARBITS.chapelPuzzleSolved, 1);
+      if (player.getInventory().contains(HUNT_ITEMS.jovkaiKey)) return;
+      castleKeyGiveBox(player, HUNT_ITEMS.jovkaiKey, "You unlock the chest and find a key. You take it."); // p1 line 99449
+    } });
 
-  function chooseGibbousDoorLetter(player, index = 0, offset = 0) {
-    const solution = "SPEAR";
-    const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-    const end = Math.min(offset + 3, letters.length - 1);
-    const options = [];
-    for (let cursor = offset; cursor <= end; cursor++) {
-      const letter = letters[cursor];
-      options.push(letter, () => {
-        const current = castleStory(player).gibbous.doorCode ?? "";
-        if (letter !== solution[index]) {
-          updateGibbousStory(player, { doorCode: "" });
-          player.sendMessage("The mechanism resets. The clue on the dagger and grid note may help.");
-          return;
-        }
-        const next = current + letter;
-        updateGibbousStory(player, { doorCode: next });
-        if (index < solution.length - 1) chooseGibbousDoorLetter(player, index + 1);
-        else {
-          updateGibbousStory(player, { doorCode: "", spearDoorUnlocked: true });
-          player.setAttribute(CASTLE_STORY_ATTRIBUTE, { ...castleStory(player), gibbousSpearDoorUnlocked: true });
-          player.sendMessage("The lock accepts SPEAR. The door is now unlocked.");
-        }
-      });
-    }
-    if (end < letters.length - 1) options.push("More letters...", () => chooseGibbousDoorLetter(player, index, end + 1));
-    api.sendMultiChatboxPrompt(player, `Enter the door code (${index + 1} of 5)`, ...options);
+  /** The head's compartment once both eyes are back: the hourglass, once (rsprox 4288 line 119966, p1 76740). */
+  function searchVenatorHeadCompartment(player) {
+    const gibbous = castleStory(player).gibbous;
+    if (stage(player) !== STAGE.CASTLE || !gibbous.firstGemPlaced || !gibbous.secondGemPlaced) return;
+    if (gibbous.caseItems?.includes("hourglass") || ownsAny(player, ItemIdentifiers.ORNATE_HOURGLASS)) return;
+    castleKeyGiveBox(player, ItemIdentifiers.ORNATE_HOURGLASS,
+      "You search the mounted head and find an ornate hourglass. You take it.");
   }
 
   function handleCastleGibbousObjects(event) {
@@ -4691,14 +4726,13 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       Number(player.getAttribute(CASTLE_NATIVE_STAGE_ATTRIBUTE)) < 76 || z !== 0) return;
     const room = Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE));
     const gibbous = castleStory(player).gibbous;
-    const clues = new Set(gibbous.clues ?? []);
     if (room === CASTLE_ROOM.ORNATE_KNIFE && isObject(61776) && x === 2449 && y === 7371 && option === "pull") {
       event.handled = true;
       const story = castleStory(player);
       if (!story.gibbousGuestPortalOpened) {
         player.setAttribute(CASTLE_STORY_ATTRIBUTE, { ...story, gibbousGuestPortalOpened: true });
         syncCastleGibbousPortal(player);
-        player.sendMessage("You pull the lever and a portal appears.");
+        boxes.box(player, "You pull the lever and a portal appears.");
       }
       return;
     }
@@ -4708,8 +4742,8 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
         player.sendMessage("You search the crate, but find nothing of interest.");
         return;
       }
-      if (castleKeyGive(player, ItemIdentifiers.ORNATE_KNIFE,
-        "You search the crate and take an ornate knife.")) {
+      if (castleKeyGiveBox(player, ItemIdentifiers.ORNATE_KNIFE,
+        "You search the crate and find an ornate knife. You take it.")) {
         updateGibbousStory(player, { knifeClaimed: true });
       }
       return;
@@ -4720,37 +4754,41 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       if (!gibbous.fireplaceLit) {
         updateGibbousStory(player, { fireplaceLit: true });
         player.getPacketSender?.().sendVarbit?.(15543, 1);
-        player.sendMessage("You light the fireplace.");
+        boxes.box(player, "You light the fire and hear a click come from the nearby chest.", [ItemIdentifiers.TINDERBOX]);
       }
       return;
     }
     if (room === CASTLE_ROOM.VENATOR_PUZZLE && isObject(61734) && x === 2526 && y === 7371 && option === "search") {
       event.handled = true;
-      if (!gibbous.fireplaceLit) { player.sendMessage("The chest is frozen shut. Light the fireplace first."); return; }
-      if (gibbous.firstGemPlaced || ownsAny(player, ItemIdentifiers.LOCKBOX, ItemIdentifiers.FANCY_GEM)) return;
-      if (castleKeyGive(player, ItemIdentifiers.LOCKBOX, "You open the chest and find a small lockbox. You take it.")) {
-        updateGibbousStory(player, { lockboxClaimed: true });
+      if (!gibbous.fireplaceLit) {
+        boxes.box(player, "The chest is securely locked. You can't see any obvious way to open it.");
+        return;
       }
+      if (gibbous.lockboxOpened) {
+        boxes.box(player, "You open the chest, but there is nothing of interest inside.");
+        return;
+      }
+      if (gibbous.firstGemPlaced || ownsAny(player, ItemIdentifiers.LOCKBOX, ItemIdentifiers.FANCY_GEM)) return;
+      castleKeyGiveBox(player, ItemIdentifiers.LOCKBOX, "You open the chest and find a small lockbox. You take it.");
       return;
     }
     if (room === CASTLE_ROOM.VENATOR_PUZZLE && isObject(61687) && x === 2531 && y === 7367 && option === "inspect") {
       event.handled = true;
-      clues.add("head"); updateGibbousStory(player, { clues: [...clues] });
-      player.sendMessage("The plaque bears the code 426. The room's banners, shields and braziers represent its digits.");
+      // rsprox 4288 lines 103335 (both eyes missing) and 109721 (one). No recording inspects it with both eyes back;
+      // Ours: it then offers the compartment the second gem opened, with that recorded prompt (line 119953).
+      if (gibbous.firstGemPlaced && gibbous.secondGemPlaced) {
+        api.sendMultiChatboxPrompt(player, "Search the compartment?",
+          "Yes.", () => searchVenatorHeadCompartment(player), "No.", () => {});
+        return;
+      }
+      const missing = !gibbous.firstGemPlaced && !gibbous.secondGemPlaced ? "both of the eyes are missing"
+        : "one of the eyes is missing";
+      boxes.box(player, `It's a venator head mounted on the wall. However, ${missing}. You notice the number 426 has been engraved below the head.`);
       return;
     }
     if (room === CASTLE_ROOM.VENATOR_PUZZLE && isObject(61687) && x === 2531 && y === 7367 && option === "search") {
       event.handled = true;
-      if (!gibbous.firstGemPlaced || !gibbous.secondGemPlaced) {
-        clues.add("head");
-        updateGibbousStory(player, { clues: [...clues] });
-        player.sendMessage("You inspect the mounted venator head and find the number 426 engraved beneath it.");
-        return;
-      }
-      if (gibbous.caseItems?.includes("hourglass") || ownsAny(player, ItemIdentifiers.ORNATE_HOURGLASS)) return;
-      if (castleKeyGive(player, ItemIdentifiers.ORNATE_HOURGLASS, "You search the mounted head and take an ornate hourglass.")) {
-        updateGibbousStory(player, { hourglassClaimed: true });
-      }
+      searchVenatorHeadCompartment(player);
       return;
     }
     const bannerTiles = new Map([['2516,7365', [61739, 'banner-1']], ['2516,7370', [61739, 'banner-2']],
@@ -4766,10 +4804,11 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       : null;
     if (clue) {
       event.handled = true;
-      clues.add(clue); updateGibbousStory(player, { clues: [...clues] });
-      player.sendMessage(clue.startsWith("banner") ? "You inspect one of the room's four banners."
-        : clue.startsWith("shield") ? "You inspect one of the room's two shields."
-        : "You inspect one of the room's six braziers.");
+      boxes.symbol(player, clue.startsWith("banner") ? SYMBOL_GRAPHICS.banner : clue.startsWith("shield")
+        ? SYMBOL_GRAPHICS.shield : SYMBOL_GRAPHICS.brazier, clue.startsWith("banner")
+        ? "You take a closer look at the banner and notice an odd symbol on it."
+        : clue.startsWith("shield") ? "You take a closer look at the shield and notice an odd symbol on it."
+          : "You take a closer look at the brazier and notice an odd symbol on it.");
       return;
     }
   }
@@ -4781,35 +4820,33 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     if (!player || quest.isComplete(player) || stage(player) !== STAGE.CASTLE ||
       Number(player.getAttribute(CASTLE_NATIVE_STAGE_ATTRIBUTE)) < 76) return;
     const story = castleStory(player);
-    if (id === ItemIdentifiers.LOCKBOX && option === "open" &&
-      Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) === CASTLE_ROOM.VENATOR_PUZZLE) {
+    if (id === ItemIdentifiers.LOCKBOX && option === "open") {
+      if (Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) !== CASTLE_ROOM.VENATOR_PUZZLE) return;
       event.handled = true;
-      const clues = new Set(story.gibbous.clues ?? []);
-      const counted = ["head", "banner-1", "banner-2", "banner-3", "banner-4", "shield-1", "shield-2",
-        "brazier-1", "brazier-2", "brazier-3", "brazier-4", "brazier-5", "brazier-6"];
-      if (!story.gibbous.fireplaceLit || !story.gibbous.lockboxClaimed || !counted.every(clues.has, clues)) {
-        player.sendMessage("Inspect the mounted head and count its banners, shields and braziers before opening the lockbox.");
-        return;
-      }
-      chooseGibbousDigit(player, 0);
+      if (castleStory(player).gibbous.lockboxOpened) return;
+      lockboxLock.open(player);
       return;
     }
     if (id === ItemIdentifiers.ANCESTRAL_DAGGER && ["inspect", "check", "read"].includes(option)) {
       event.handled = true;
       updateGibbousStory(player, { daggerRead: true });
-      player.sendMessage("A word is etched into the dagger: SPEAR.");
+      // rsprox 4288 line 106401: the box breaks the numbers onto two lines.
+      boxes.box(player, "You inspect the dagger and notice a set of numbers engraved into it:<br>43 35 15 11 42",
+        [ItemIdentifiers.ANCESTRAL_DAGGER]);
       return;
     }
     if (id === ItemIdentifiers.GRID_NOTE_2 && ["read", "check"].includes(option)) {
       event.handled = true;
       updateGibbousStory(player, { gridNoteRead: true });
-      player.sendMessage("The grid note's highlighted letters spell SPEAR.");
+      // Reading the grid note opens the Polybius square (interface 960; rsprox 4288 lines 94584, 103974 and 107998).
+      if (player.getInterfaceId?.() === CASTLE_POLYBIUS_INTERFACE) return;
+      player.getPacketSender().sendInterface(CASTLE_POLYBIUS_INTERFACE);
       return;
     }
     if (id === ItemIdentifiers.MYSTERIOUS_BOOK && option === "open") {
       event.handled = true;
       if (story.gibbous.secondGemPlaced || !hasItem(player, ItemIdentifiers.MYSTERIOUS_BOOK)) return;
-      if (castleKeyGive(player, ItemIdentifiers.FANCY_GEM_2, "You open the book and find a fancy gem hidden inside.")) {
+      if (castleKeyGiveBox(player, ItemIdentifiers.FANCY_GEM_2, "You open the book and find a fancy gem hidden inside.")) {
         player.getInventory().deleteNumber(ItemIdentifiers.MYSTERIOUS_BOOK, 1);
         updateGibbousStory(player, { bookRead: true });
       }
@@ -4831,12 +4868,21 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     const gem = item === ItemIdentifiers.FANCY_GEM ? "firstGemPlaced"
       : item === ItemIdentifiers.FANCY_GEM_2 ? "secondGemPlaced" : null;
     if (!gem) return;
-    if (gibbous[gem]) { player.sendMessage("That gem is already set into the mounted head."); return; }
+    if (gibbous[gem]) return;
     if (!player.getInventory().contains(item)) return;
     player.getInventory().deleteNumber(item, 1);
+    const bothPlaced = Boolean(gibbous.firstGemPlaced || gem === "firstGemPlaced") && Boolean(gibbous.secondGemPlaced || gem === "secondGemPlaced");
     updateGibbousStory(player, { [gem]: true });
     syncCastleVenatorHead(player);
-    player.sendMessage("You set the fancy gem into the mounted Venator head.");
+    if (!bothPlaced) {
+      boxes.box(player, "You slot the gem into one of the empty eye sockets on the venator head. It fits perfectly.", [item]);
+    } else {
+      boxes.box(player, "You slot the gem into the empty eye socket on the venator head. A hidden compartment beneath it opens as you do.",
+        [item], () => api.sendMultiChatboxPrompt(player, "Search the compartment?", "Yes.", () => {
+          if (player.getDialogueManager?.()?.getCurrent?.()) return;
+          searchVenatorHeadCompartment(player);
+        }, "No.", () => {}));
+    }
   }
 
   function handleCastleDisplayCaseItem(event) {
@@ -4859,8 +4905,15 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     player.getInventory().deleteNumber(item, 1);
     placed.add(slot); updateGibbousStory(player, { caseItems: [...placed] });
     syncCastleGibbousDisplayCase(player);
-    player.sendMessage(`You place the ${slot} in the display case.`);
-    if (placed.size === 3) player.sendMessage("A hidden compartment opens beneath the display case.");
+    const boxText = placed.size === 3
+      ? `You place the ${slot} in the display case and a hidden compartment beneath it opens.`
+      : `You place the ${slot} in the display case.`;
+    boxes.box(player, boxText, [item], placed.size === 3 ? () => api.sendMultiChatboxPrompt(player,
+      "Search the compartment?", "Yes.", () => {
+        if (stage(player) !== STAGE.CASTLE || player.getDialogueManager?.()?.getCurrent?.()) return;
+        searchGibbousDisplayCase({ player, definition: { id: 61672 }, objectId: 61672,
+          location: { x: 2497, y: 7374 }, option: "search" });
+      }, "No.", () => {}) : null);
   }
 
   function searchGibbousDisplayCase(event) {
@@ -4875,10 +4928,11 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     event.handled = true;
     if (!new Set(castleStory(player).gibbous.caseItems ?? []).size ||
       new Set(castleStory(player).gibbous.caseItems ?? []).size < 3) {
-      player.sendMessage("The display case's compartment is still locked."); return;
+      boxes.box(player, "It's a fancy display case. It doesn't have anything in it, but there are three spaces where it looks like items were once placed.");
+      return;
     }
     if (hasItem(player, ItemIdentifiers.GILDED_KEY)) return;
-    if (castleKeyGive(player, ItemIdentifiers.GILDED_KEY, "You search the compartment and take the gilded key.")) {
+    if (castleKeyGiveBox(player, ItemIdentifiers.GILDED_KEY, "You search the display case and find a gilded key. You take it.")) {
       updateGibbousStory(player, { gildedKeyClaimed: true });
     }
   }
@@ -4934,10 +4988,21 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
   function castleKeyGive(player, itemId, message) {
     const inventory = player.getInventory();
     if (inventory.getFreeSlots() <= 0 || !inventory.adds(itemId, 1)) {
-      player.sendMessage("Make room in your inventory before continuing.");
+      player.sendMessage("You don't have enough inventory space.");
       return false;
     }
     if (message) player.sendMessage(message);
+    return true;
+  }
+
+  /** castleKeyGive, but the line shows in an objectbox beside the item (rsprox 4288's castle clicks). */
+  function castleKeyGiveBox(player, itemId, message, then = null) {
+    const inventory = player.getInventory();
+    if (inventory.getFreeSlots() <= 0 || !inventory.adds(itemId, 1)) {
+      player.sendMessage("You don't have enough inventory space.");
+      return false;
+    }
+    boxes.box(player, message, [itemId], then);
     return true;
   }
 
@@ -4991,43 +5056,38 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
         event.handled = true;
         const claimed = Number(story.bedroomChunkyPotionsClaimed) || 0;
         if (claimed >= 2) {
-          player.sendMessage("The crate is empty.");
+          boxes.box(player, "You search the crate, but find nothing of interest.");
           return;
         }
-        api.sendMultiChatboxPrompt(player, "You search the crate and find some foul chunky potions.",
-          "Leave them", () => {},
-          "Take them", () => {
-            const current = castleStory(player);
-            const currentClaimed = Number(current.bedroomChunkyPotionsClaimed) || 0;
-            if (quest.isComplete(player) || stage(player) !== STAGE.CASTLE ||
-              Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) !== CASTLE_ROOM.BEDROOM ||
-              Number(player.getAttribute(CASTLE_FLOOR_ATTRIBUTE)) !== 2 || currentClaimed >= 2) return;
-            if (castleKeyGive(player, CASTLE_KEY_ITEMS.chunkyPotion1,
-              "You take some foul chunky potions from the crate.")) {
-              player.setAttribute(CASTLE_STORY_ATTRIBUTE, { ...current,
-                bedroomChunkyPotionsClaimed: currentClaimed + 1 });
-            }
-          });
+        // rsprox 4288 lines 151314-151431: the find box, then Continue takes them, like the castle's other crates.
+        boxes.box(player, "You search the crate and find some foul chunky potions.", [CASTLE_KEY_ITEMS.chunkyPotion1], () => {
+          const current = castleStory(player);
+          const currentClaimed = Number(current.bedroomChunkyPotionsClaimed) || 0;
+          if (quest.isComplete(player) || stage(player) !== STAGE.CASTLE ||
+            Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) !== CASTLE_ROOM.BEDROOM ||
+            Number(player.getAttribute(CASTLE_FLOOR_ATTRIBUTE)) !== 2 || currentClaimed >= 2) return;
+          if (castleKeyGiveBox(player, CASTLE_KEY_ITEMS.chunkyPotion1, "You take some foul chunky potions from the crate.")) {
+            player.setAttribute(CASTLE_STORY_ATTRIBUTE, { ...current, bedroomChunkyPotionsClaimed: currentClaimed + 1 });
+          }
+        });
         return;
       }
       if (id === 61752 && x === 2449 && y === 7363) {
         event.handled = true;
         if (story.bedroomJerkyClaimed) {
-          player.sendMessage("You search the shelves, but find nothing else of use.");
+          boxes.box(player, "You search the shelves, but find nothing of interest.");
           return;
         }
-        api.sendMultiChatboxPrompt(player, "You search the shelves and find some mysterious jerky.",
-          "Leave it", () => {},
-          "Take it", () => {
-            const current = castleStory(player);
-            if (quest.isComplete(player) || stage(player) !== STAGE.CASTLE ||
-              Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) !== CASTLE_ROOM.BEDROOM ||
-              Number(player.getAttribute(CASTLE_FLOOR_ATTRIBUTE)) !== 2 || current.bedroomJerkyClaimed) return;
-            if (castleKeyGive(player, CASTLE_BOOK_ITEMS.mysteryJerky,
-              "You take some mysterious jerky from the shelves.")) {
-              player.setAttribute(CASTLE_STORY_ATTRIBUTE, { ...current, bedroomJerkyClaimed: true });
-            }
-          });
+        // rsprox 4288 lines 151364-151391: the find box, then Continue takes it.
+        boxes.box(player, "You search the shelves and find some mysterious jerky.", [CASTLE_BOOK_ITEMS.mysteryJerky], () => {
+          const current = castleStory(player);
+          if (quest.isComplete(player) || stage(player) !== STAGE.CASTLE ||
+            Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) !== CASTLE_ROOM.BEDROOM ||
+            Number(player.getAttribute(CASTLE_FLOOR_ATTRIBUTE)) !== 2 || current.bedroomJerkyClaimed) return;
+          if (castleKeyGiveBox(player, CASTLE_BOOK_ITEMS.mysteryJerky, "You take some mysterious jerky from the shelves.")) {
+            player.setAttribute(CASTLE_STORY_ATTRIBUTE, { ...current, bedroomJerkyClaimed: true });
+          }
+        });
         return;
       }
     }
@@ -5038,88 +5098,147 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       Number(player.getAttribute(CASTLE_NATIVE_STAGE_ATTRIBUTE)) >= 78) {
       event.handled = true;
       if (story.northLobbyJerkyClaimed) {
-        player.sendMessage("The crate is empty.");
+        boxes.box(player, "You search the crate, but find nothing of interest.");
         return;
       }
-      api.sendMultiChatboxPrompt(player, "You search the crate and find some mysterious jerky.",
-        "Leave it", () => {},
-        "Take it", () => {
-          const current = castleStory(player);
-          if (quest.isComplete(player) || stage(player) !== STAGE.CASTLE ||
-            Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) !== CASTLE_ROOM.NORTH_LOBBY_HALL ||
-            Number(player.getAttribute(CASTLE_FLOOR_ATTRIBUTE)) !== 2 || current.northLobbyJerkyClaimed) return;
-          if (castleKeyGive(player, CASTLE_BOOK_ITEMS.mysteryJerky, "You take some mysterious jerky from the crate.")) {
-            player.setAttribute(CASTLE_STORY_ATTRIBUTE, { ...current, northLobbyJerkyClaimed: true });
-          }
-        });
+      // rsprox 4288 lines 141027-141074: the find box, then Continue takes it.
+      boxes.box(player, "You search the crate and find some mysterious jerky.", [CASTLE_BOOK_ITEMS.mysteryJerky], () => {
+        const current = castleStory(player);
+        if (quest.isComplete(player) || stage(player) !== STAGE.CASTLE ||
+          Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) !== CASTLE_ROOM.NORTH_LOBBY_HALL ||
+          Number(player.getAttribute(CASTLE_FLOOR_ATTRIBUTE)) !== 2 || current.northLobbyJerkyClaimed) return;
+        if (castleKeyGiveBox(player, CASTLE_BOOK_ITEMS.mysteryJerky, "You take some mysterious jerky from the crate.")) {
+          player.setAttribute(CASTLE_STORY_ATTRIBUTE, { ...current, northLobbyJerkyClaimed: true });
+        }
+      });
       return;
     }
 
+    // The armoury supply crates (rsprox 4288 lines 74737-75044): search shows the find, Continue takes it;
+    // searched again, the crate has nothing left (line 75040).
+    const supplyCrates = {
+      "2588,7388": { field: "armouryBloodClaimed", item: CASTLE_KEY_ITEMS.congealedBlood,
+        find: "You search the crate and find a jar of congealed blood.",
+        take: "You take a jar of congealed blood from the crate." },
+      "2592,7379": { field: "armouryPotionClaimed", item: CASTLE_KEY_ITEMS.chunkyPotion1,
+        find: "You search the crate and find a foul chunky potion.",
+        take: "You take a foul chunky potion from the crate." },
+      "2557,7368": { field: "basementStickyClaimed", item: ItemIdentifiers.PUTRID_STICKY_POTION_1_,
+        find: "You search the crate and find some putrid sticky potions.",
+        take: "You take some putrid sticky potions from the crate." },
+      "2513,7394": { field: "gibbousJerkyClaimed", item: CASTLE_BOOK_ITEMS.mysteryJerky,
+        find: "You search the crate and find some mysterious jerky.",
+        take: "You take some mysterious jerky from the crate." },
+    };
+    // The second tinderbox crate (rsprox 4288 line 95880): the storage-room one is handleCastleClocks' own.
+    if (id === 61691 && option === "search" && x === 2517 && y === 7396) {
+      event.handled = true;
+      boxes.box(player, "You search the crate, but find nothing of interest.");
+      return;
+    }
+    const supply = supplyCrates[`${x},${y}`];
+    if (supply && id === CASTLE_KEY_LOC_IDS.searchableCrate && option === "search") {
+      event.handled = true;
+      if (story[supply.field]) {
+        boxes.box(player, "You search the crate, but find nothing of interest.");
+        return;
+      }
+      boxes.box(player, supply.find, [supply.item], () => {
+        const current = castleStory(player);
+        if (quest.isComplete(player) || stage(player) !== STAGE.CASTLE || current[supply.field]) return;
+        if (castleKeyGiveBox(player, supply.item, supply.take)) {
+          player.setAttribute(CASTLE_STORY_ATTRIBUTE, { ...current, [supply.field]: true });
+        }
+      });
+      return;
+    }
     if (CASTLE_KEY_OBJECTS.crate.has(id) && x === 2315 && y === 7408 && option === "search") {
       event.handled = true;
       if (!story.syringeBarrelClaimed) {
         player.sendMessage("The kitchen insects are still guarding the tools; take the syringe barrel first.");
         return;
       }
-      if (key.stomachClaimed && castleKeyItemSpent(player, "stomach")) { player.sendMessage("The venator stomach crate is empty."); return; }
-      if (castleKeyGive(player, CASTLE_KEY_ITEMS.stomach, "You search the south-eastern crate and take the venator stomach.")) {
+      if (key.stomachClaimed && castleKeyItemSpent(player, "stomach")) {
+        boxes.box(player, "You search the crate, but find nothing of interest.");
+        return;
+      }
+      if (castleKeyGiveBox(player, CASTLE_KEY_ITEMS.stomach, "You search the crate and find a stomach. You take it.")) {
         updateCastleKeyStory(player, { stomachClaimed: true });
       }
       return;
     }
     if (CASTLE_KEY_OBJECTS.kitchenSink.has(id) && x === 2308 && y === 7411 && option === "inspect") {
       event.handled = true;
-      if (key.sinkPlugClaimed && castleKeyItemSpent(player, "plug")) { player.sendMessage("You have already removed the sink plug."); return; }
-      confirmCastleKeyAction(player, "Remove the plug from the sink?", () => {
-        if (castleStory(player).newMoon?.sinkPlugClaimed && castleKeyItemSpent(player, "plug")) return;
-        if (castleKeyGive(player, CASTLE_KEY_ITEMS.plug, "You remove the plug from the kitchen sink.")) {
+      // rsprox 4288 line 71026: the full sink asks before the plug comes out; line 71048 is its box.
+      if (key.sinkPlugClaimed && castleKeyItemSpent(player, "plug")) {
+        player.sendMessage("The sink is empty."); // Ours: no recording clicks it again after the plug came out.
+        return;
+      }
+      api.sendMultiChatboxPrompt(player, "The sink is full of blood.", "Remove the plug.", () => {
+        if (player.isRegistered?.() === false || quest.isComplete(player) || stage(player) !== STAGE.CASTLE) return;
+        const current = castleStory(player).newMoon ?? {};
+        if (current.sinkPlugClaimed && castleKeyItemSpent(player, "plug")) return;
+        if (castleKeyGiveBox(player, CASTLE_KEY_ITEMS.plug,
+          "You remove the plug from the sink and the blood drains out. You notice something wedged in the drain, but you're unable to reach it.")) {
           updateCastleKeyStory(player, { sinkPlugClaimed: true });
         }
-      });
+      }, "Leave it.", () => {});
       return;
     }
     if (CASTLE_KEY_OBJECTS.larderSink.has(id) && x === 2356 && y === 7400 && option === "inspect") {
       event.handled = true;
       if (key.larderSinkCollapsed) {
-        if (key.pipeClaimed && castleKeyItemSpent(player, "pipe")) { player.sendMessage("You already took the broken pipe."); return; }
+        if (key.pipeClaimed && castleKeyItemSpent(player, "pipe")) {
+          player.sendMessage("There is nothing left behind the damaged sink."); // Ours: no recording clicks it again.
+          return;
+        }
         confirmCastleKeyAction(player, "Take the pipe?", () => {
           if (castleStory(player).newMoon?.pipeClaimed && castleKeyItemSpent(player, "pipe")) return;
-          if (castleKeyGive(player, CASTLE_KEY_ITEMS.pipe,
+          if (castleKeyGiveBox(player, CASTLE_KEY_ITEMS.pipe,
             "You take a long broken pipe from behind the damaged sink.")) {
             updateCastleKeyStory(player, { pipeClaimed: true });
           }
         });
         return;
       }
+      // rsprox 4288 lines 71326-71447: the tap menu, then the collapse when the plugged drain gives way.
       api.sendMultiChatboxPrompt(player,
         key.larderSinkPlugged ? "The sink is empty and the drain is plugged." : "The sink is empty.",
-        "Turn the tap on", () => {
+        "Turn the tap on.", () => {
           const current = castleStory(player).newMoon ?? {};
           if (current.larderSinkCollapsed) return;
           if (!current.larderSinkPlugged) {
-            player.sendMessage("You turn the tap on, but the water just goes straight down the drain. You turn it off again.");
+            boxes.box(player, "You turn the tap on, but the water just goes stright down the drain. You turn it off again.");
             return;
           }
           updateCastleKeyStory(player, { larderSinkCollapsed: true });
-          player.sendMessage("You turn the tap on and the sink fills up, but the weight of the water causes it to collapse. A long pipe also breaks away from behind it.");
+          boxes.box(player,
+            "You turn the tap on and the sink fills up, but the weight of the water causes it to collapse. A long pipe also breaks away from behind it.",
+            [], () => confirmCastleKeyAction(player, "Take the pipe?", () => {
+              if (castleStory(player).newMoon?.pipeClaimed && castleKeyItemSpent(player, "pipe")) return;
+              if (castleKeyGiveBox(player, CASTLE_KEY_ITEMS.pipe,
+                "You take a long broken pipe from behind the damaged sink.")) {
+                updateCastleKeyStory(player, { pipeClaimed: true });
+              }
+            }));
         },
-        "Leave it", () => {});
+        "Leave it.", () => {});
       return;
     }
-    if (CASTLE_KEY_OBJECTS.larderCabinet.has(id) && x === 2360 && y === 7403 && option === "search") {
+    if (CASTLE_KEY_OBJECTS.larderCabinet.has(id) && x === 2360 && y === 7403 && option === "inspect") {
       event.handled = true;
-      if (!key.pipeClaimed || !hasItem(player, CASTLE_KEY_ITEMS.pipe)) {
-        player.sendMessage("You need the broken pipe to reach behind the cabinet.");
-        return;
-      }
-      player.sendMessage("The cabinet is too close to reach behind without using the broken pipe on it.");
+      // rsprox 4288 line 71663 (oploc1, the cache's Inspect): sealed, with the knife wedged behind it.
+      boxes.box(player, "The cabinet is sealed shut. You notice something wedged behind it, but you're unable to reach it.");
       return;
     }
     if (CASTLE_KEY_OBJECTS.crate.has(id) && x === 2358 && y === 7397 && option === "search") {
       event.handled = true;
       if (!key.larderSinkCollapsed) { player.sendMessage("The crate is wedged behind the intact sink."); return; }
-      if (key.plungerClaimed && castleKeyItemSpent(player, "plunger")) { player.sendMessage("The crate is empty."); return; }
-      if (castleKeyGive(player, CASTLE_KEY_ITEMS.plunger, "You search the larder crate and take a syringe plunger.")) {
+      if (key.plungerClaimed && castleKeyItemSpent(player, "plunger")) {
+        boxes.box(player, "You search the crate, but find nothing of interest.");
+        return;
+      }
+      if (castleKeyGiveBox(player, CASTLE_KEY_ITEMS.plunger, "You search the crate and find a syringe plunger. You take it.")) {
         updateCastleKeyStory(player, { plungerClaimed: true });
       }
       return;
@@ -5127,20 +5246,34 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     if (CASTLE_KEY_OBJECTS.corpse.has(id) && x === 2311 && y === 7417 &&
       ["inspect", "search"].includes(option)) {
       event.handled = true;
-      if (!key.corpseOpened) { player.sendMessage("The venator corpse is still closed."); return; }
-      if (key.tongsClaimed && castleKeyItemSpent(player, "tongs")) { player.sendMessage("You have already taken the tongs."); return; }
-      if (castleKeyGive(player, CASTLE_KEY_ITEMS.tongs, "You search the opened corpse and take the tongs.")) {
-        updateCastleKeyStory(player, { tongsClaimed: true });
+      // A lost pair of tongs is found again in the opened corpse while the syringe still needs them.
+      // Ours: no recording loses them; the line is this server's own from before the transcripts.
+      if (key.corpseOpened && key.tongsClaimed && !castleKeyItemSpent(player, "tongs")) {
+        castleKeyGiveBox(player, CASTLE_KEY_ITEMS.tongs, "You search the opened corpse and take the tongs.");
+        return;
       }
+      // The stitched corpse plays from the transcript variants (npc-dialogues.json, escape-from-...-venator-corpse).
+      const variant = !key.corpseOpened
+        ? "escape-from-castle-drakan-venator-corpse-inspecting-the-corpse"
+        : "escape-from-castle-drakan-venator-corpse-inspecting-the-cut-open-corpse";
+      startTranscript(api, player, 0, PAGE, variant);
       return;
     }
     if (CASTLE_KEY_OBJECTS.kitchenChest.has(id) && x === 2308 && y === 7415 && option === "search") {
       event.handled = true;
-      if (!key.kitchenChestUnlocked) { player.sendMessage("The kitchen chest is locked."); return; }
-      if (key.leftCrestClaimed && castleKeyItemSpent(player, "leftCrest")) { player.sendMessage("The chest is empty."); return; }
-      confirmCastleKeyAction(player, "Search the unlocked chest?", () => {
+      if (!key.kitchenChestUnlocked) {
+        // rsprox 4288 line 73090.
+        boxes.box(player, "The chest is sealed shut. There is a lock on it, but it's heavily corroded.");
+        return;
+      }
+      if (key.leftCrestClaimed && castleKeyItemSpent(player, "leftCrest")) {
+        boxes.box(player, "You open the chest, but there is nothing of interest inside.");
+        return;
+      }
+      confirmCastleKeyAction(player, "Open the chest?", () => {
         if (castleStory(player).newMoon?.leftCrestClaimed && castleKeyItemSpent(player, "leftCrest")) return;
-        if (castleKeyGive(player, CASTLE_KEY_ITEMS.leftCrest, "You open the chest and take the left crest half.")) {
+        if (castleKeyGiveBox(player, CASTLE_KEY_ITEMS.leftCrest,
+          "You open the chest and find the left half of a crest. You take it.")) {
           updateCastleKeyStory(player, { leftCrestClaimed: true });
         }
       });
@@ -5150,11 +5283,16 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       event.handled = true;
       if (!story.defeated.includes("first-venator")) { player.sendMessage("The venator still guards the armoury."); return; }
       if (!Array.isArray(key.weaponPuzzle) || key.weaponPuzzle.length !== 4 || !key.weaponPuzzle.every(Boolean)) {
-        player.sendMessage("The chest remains locked until the statues mirror their weapons.");
+        // rsprox 4288 line 77166.
+        boxes.box(player, "The chest is securely locked. You can't see any obvious way to open it.");
         return;
       }
-      if (castleKeyItemSpent(player, "rightCrest")) { player.sendMessage("You already have the right crest half."); return; }
-      if (castleKeyGive(player, CASTLE_KEY_ITEMS.rightCrest, "You search the armoury chest and find the right crest half.")) {
+      if (castleKeyItemSpent(player, "rightCrest")) {
+        boxes.box(player, "You open the chest, but there is nothing of interest inside.");
+        return;
+      }
+      if (castleKeyGiveBox(player, CASTLE_KEY_ITEMS.rightCrest,
+        "You open the chest and find the right half of a crest. You take it.")) {
         updateCastleKeyStory(player, { rightCrestClaimed: true });
       }
       return;
@@ -5178,7 +5316,8 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       }
       confirmCastleKeyAction(player, "Search the fireplace?", () => {
         if (hasItem(player, CASTLE_BOOK_ITEMS.newMoonKey)) return;
-        if (castleKeyGive(player, CASTLE_BOOK_ITEMS.newMoonKey, "You search the fireplace and find a key with the symbol of a new moon on it. You take it.")) {
+        if (castleKeyGiveBox(player, CASTLE_BOOK_ITEMS.newMoonKey,
+          "You search the fireplace and find a key with the symbol of a new moon on it. You take it.")) {
           updateCastleKeyStory(player, { newMoonKeyClaimed: true });
         }
       });
@@ -5186,16 +5325,17 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
   }
 
   function startCastleWeaponChoice(player) {
+    // rsprox 4288 line 77560: the menu title and its five options; each take is its own box (lines 77591-77736).
     const choices = [
-      ["Take a sword", CASTLE_KEY_ITEMS.sword, "You take a sword from the armoury rack."],
-      ["Take a spear", CASTLE_KEY_ITEMS.spear, "You take a spear from the armoury rack."],
-      ["Take a mace", CASTLE_KEY_ITEMS.mace, "You take a mace from the armoury rack."],
-      ["Take a battleaxe", CASTLE_KEY_ITEMS.axe, "You take a battleaxe from the armoury rack."],
-      ["Take nothing", null, ""],
+      ["Take a sword.", CASTLE_KEY_ITEMS.sword, "You take a sword from the weapons rack."],
+      ["Take a spear.", CASTLE_KEY_ITEMS.spear, "You take a spear from the weapons rack."],
+      ["Take a mace.", CASTLE_KEY_ITEMS.mace, "You take a mace from the weapons rack."],
+      ["Take a battleaxe.", CASTLE_KEY_ITEMS.axe, "You take a battleaxe from the weapons rack."],
+      ["Take nothing.", null, ""],
     ];
-    api.sendMultiChatboxPrompt(player, "Choose a weapon from the armoury rack.",
+    api.sendMultiChatboxPrompt(player, "There are various weapons on the rack.",
       ...choices.flatMap(([label, id, message]) => [label, () => {
-        if (id) castleKeyGive(player, id, message);
+        if (id) castleKeyGiveBox(player, id, message);
       }]));
   }
 
@@ -5215,10 +5355,14 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     const inv = player.getInventory();
     if (CASTLE_KEY_OBJECTS.larderSink.has(id) && x === 2356 && y === 7400 && item === CASTLE_KEY_ITEMS.plug) {
       event.handled = true;
-      if (key.larderSinkPlugged || !inv.contains(CASTLE_KEY_ITEMS.plug)) { player.sendMessage("The sink is already plugged."); return; }
+      // rsprox 4288 line 71392. A plugged or collapsed sink cannot take it again.
+      if (key.larderSinkPlugged || key.larderSinkCollapsed || !inv.contains(CASTLE_KEY_ITEMS.plug)) {
+        player.sendMessage("The sink is empty and the drain is plugged."); // Ours: unrecorded case, reusing the menu's own words.
+        return;
+      }
       inv.deleteNumber(CASTLE_KEY_ITEMS.plug, 1);
       updateCastleKeyStory(player, { larderSinkPlugged: true });
-      player.sendMessage("You plug the larder sink.");
+      boxes.box(player, "You plug the drain of the sink.", [CASTLE_KEY_ITEMS.plug]);
       return;
     }
     if (CASTLE_KEY_OBJECTS.larderCabinet.has(id) && x === 2360 && y === 7403 && item === CASTLE_KEY_ITEMS.pipe) {
@@ -5227,27 +5371,50 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
         player.sendMessage("You need the broken pipe from the collapsed larder sink."); return;
       }
       if (key.knifeClaimed && castleKeyItemSpent(player, "knife")) { player.sendMessage("You already took the knife from behind the cabinet."); return; }
-      if (castleKeyGive(player, CASTLE_KEY_ITEMS.knife, "You use the broken pipe to reach behind the cabinet and take a sharp knife.")) {
-        inv.deleteNumber(CASTLE_KEY_ITEMS.pipe, 1);
+      // rsprox 4288 line 72077 shows pipe and knife together; p1 line 65567 is the full-bag refusal.
+      if (inv.getFreeSlots() <= 0) {
+        boxes.box(player, "You go to use the pipe to reach the item behind the cabinet, but you're unable to as you don't have enough room for it.");
+        return;
+      }
+      inv.deleteNumber(CASTLE_KEY_ITEMS.pipe, 1);
+      if (castleKeyGive(player, CASTLE_KEY_ITEMS.knife)) {
         updateCastleKeyStory(player, { knifeClaimed: true });
       }
+      boxes.box(player, "You use the pipe to reach the item behind the cabinet. It turns out to be a sharp kitchen knife.",
+        [CASTLE_KEY_ITEMS.pipe, CASTLE_KEY_ITEMS.knife]);
       return;
     }
     if (CASTLE_KEY_OBJECTS.corpse.has(id) && x === 2311 && y === 7417 && item === CASTLE_KEY_ITEMS.knife) {
       event.handled = true;
       if (!key.knifeClaimed || !inv.contains(CASTLE_KEY_ITEMS.knife)) { player.sendMessage("You need the sharp kitchen knife."); return; }
-      if (key.corpseOpened) { player.sendMessage("The venator corpse is already open."); return; }
+      if (key.corpseOpened) {
+        startTranscript(api, player, 0, PAGE, "escape-from-castle-drakan-venator-corpse-inspecting-the-cut-open-corpse");
+        return;
+      }
+      // rsprox 4288 line 72283, played from the transcript variant; its step hook adds the knife/tongs box.
+      // A full bag leaves the corpse stitched: the tongs are claimed before the corpse is marked open.
+      if (!castleKeyItemSpent(player, "tongs")) {
+        if (!castleKeyGive(player, CASTLE_KEY_ITEMS.tongs)) return;
+        updateCastleKeyStory(player, { tongsClaimed: true });
+      }
       updateCastleKeyStory(player, { corpseOpened: true });
-      player.sendMessage("You cut open the venator corpse with the sharp kitchen knife.");
+      startTranscript(api, player, 0, PAGE, "escape-from-castle-drakan-venator-corpse-cutting-open-the-corpse");
       return;
     }
     if (CASTLE_KEY_OBJECTS.kitchenSink.has(id) && x === 2308 && y === 7411 && item === CASTLE_KEY_ITEMS.tongs) {
       event.handled = true;
       if (!key.corpseOpened || !key.tongsClaimed) { player.sendMessage("Open the venator corpse and take its tongs first."); return; }
       if (key.needleClaimed && castleKeyItemSpent(player, "needle")) { player.sendMessage("You have already taken the syringe needle."); return; }
-      if (castleKeyGive(player, CASTLE_KEY_ITEMS.needle, "You use the tongs to retrieve a syringe needle from the sink.")) {
+      // rsprox 4288 line 72465: tongs and needle together. The tongs stay in the bag.
+      if (inv.getFreeSlots() <= 0) {
+        player.sendMessage("You don't have enough inventory space.");
+        return;
+      }
+      if (castleKeyGive(player, CASTLE_KEY_ITEMS.needle)) {
         updateCastleKeyStory(player, { needleClaimed: true });
       }
+      boxes.box(player, "You use the tongs to remove the item from the sink drain. It turns out to be a syringe needle.",
+        [CASTLE_KEY_ITEMS.tongs, CASTLE_KEY_ITEMS.needle]);
       return;
     }
     if (CASTLE_KEY_OBJECTS.kitchenChest.has(id) && x === 2308 && y === 7415 && item === CASTLE_KEY_ITEMS.fullSyringe) {
@@ -5256,7 +5423,16 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       if (key.kitchenChestUnlocked) { player.sendMessage("The kitchen chest is already unlocked."); return; }
       inv.deleteNumber(CASTLE_KEY_ITEMS.fullSyringe, 1);
       updateCastleKeyStory(player, { kitchenChestUnlocked: true });
-      player.sendMessage("You use the venator blood to unlock the kitchen chest.");
+      // rsprox 4288 line 73134 (reaching the kitchen also sets vampyrium_ally_give_supplies, line 73133).
+      player.getPacketSender()?.sendVarbit?.(15565, 1);
+      boxes.box(player, "You use the syringe of stomach acid to melt the lock off the chest.", [CASTLE_KEY_ITEMS.fullSyringe],
+        () => confirmCastleKeyAction(player, "Open the chest?", () => {
+          if (castleStory(player).newMoon?.leftCrestClaimed && castleKeyItemSpent(player, "leftCrest")) return;
+          if (castleKeyGiveBox(player, CASTLE_KEY_ITEMS.leftCrest,
+            "You open the chest and find the left half of a crest. You take it.")) {
+            updateCastleKeyStory(player, { leftCrestClaimed: true });
+          }
+        }));
       return;
     }
     if (CASTLE_KEY_OBJECTS.studyFireplace.has(id) && x === 2358 && y === 7386 && item === CASTLE_KEY_ITEMS.fullCrest) {
@@ -5264,13 +5440,15 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       if (!inv.contains(CASTLE_KEY_ITEMS.fullCrest) || key.fullCrestInFireplace) return;
       inv.deleteNumber(CASTLE_KEY_ITEMS.fullCrest, 1);
       updateCastleKeyStory(player, { fullCrestInFireplace: true });
-      player.sendMessage("You place the crest in the slot above the fireplace and hear a clicking sound come from the fireplace itself.");
-      confirmCastleKeyAction(player, "Search the fireplace?", () => {
-        if (hasItem(player, CASTLE_BOOK_ITEMS.newMoonKey)) return;
-        if (castleKeyGive(player, CASTLE_BOOK_ITEMS.newMoonKey, "You search the fireplace and find a key with the symbol of a new moon on it. You take it.")) {
-          updateCastleKeyStory(player, { newMoonKeyClaimed: true });
-        }
-      });
+      // rsprox 4288 line 80534, then the "Search the fireplace?" menu (80577).
+      boxes.box(player, "You place the crest in the slot above the fireplace and hear a clicking sound come from the fireplace itself.",
+        [CASTLE_KEY_ITEMS.fullCrest], () => confirmCastleKeyAction(player, "Search the fireplace?", () => {
+          if (hasItem(player, CASTLE_BOOK_ITEMS.newMoonKey)) return;
+          if (castleKeyGiveBox(player, CASTLE_BOOK_ITEMS.newMoonKey,
+            "You search the fireplace and find a key with the symbol of a new moon on it. You take it.")) {
+            updateCastleKeyStory(player, { newMoonKeyClaimed: true });
+          }
+        }));
       return;
     }
     const statuePlacements = [
@@ -5283,7 +5461,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     const rackWeapons = [CASTLE_KEY_ITEMS.sword, CASTLE_KEY_ITEMS.spear, CASTLE_KEY_ITEMS.mace, CASTLE_KEY_ITEMS.axe];
     if (CASTLE_KEY_LOC_IDS.armedStatues.includes(event?.definition?.id) && rackWeapons.includes(item)) {
       event.handled = true;
-      player.sendMessage("That statue already has a weapon."); // rsprox 4288, tick 6094
+      boxes.box(player, "That statue already has a weapon."); // rsprox 4288 line 78249
       return;
     }
     const placement = statuePlacements.find(target => castleEventHasObjectId(event, target.id) &&
@@ -5291,7 +5469,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     if (!placement) return;
     event.handled = true;
     const puzzle = [...(key.weaponPuzzle ?? [false, false, false, false])];
-    if (puzzle[placement.slot]) { player.sendMessage("That statue already has a weapon."); return; }
+    if (puzzle[placement.slot]) { boxes.box(player, "That statue already has a weapon."); return; }
     if (!inv.contains(item)) return;
     inv.deleteNumber(item, 1);
     puzzle[placement.slot] = true;
@@ -5303,9 +5481,9 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       player.getPacketSender().sendSound(2419, 1, 10);
       for (const id of rackWeapons) inv.deleteNumber(id, inv.getAmount(id));
     }
-    player.sendMessage(armed
+    boxes.box(player, armed
       ? `You give the statue a ${placement.name} and hear a click come from the nearby chest as you do so.`
-      : `You give the statue a ${placement.name}.`);
+      : `You give the statue a ${placement.name}.`, [item]);
   }
 
   function handleVanesculaEmblemReceptacle(event) {
@@ -5328,7 +5506,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     player.setAttribute(CASTLE_STORY_ATTRIBUTE, { ...story, vanesculaEmblemPlaced: true,
       vanesculaEmblemId: event.itemId });
     player.getPacketSender().sendVarbit(CASTLE_VANESCULA_EMBLEM_VARBIT, castleEmblemVarbitValue(event.itemId));
-    player.sendMessage("You place the emblem into the receptacle and hear a click come from the nearby door.");
+    boxes.box(player, "You place an emblem into the receptacle and hear a click come from the nearby door as you do so.", [event.itemId]); // rsprox 4288 line 122932
   }
 
   function handleVanesculaStudyEmblemReceptacle(event) {
@@ -5359,7 +5537,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       vanesculaStudyEmblemId: event.itemId });
     player.getPacketSender().sendVarbit(CASTLE_VANESCULA_STUDY_EMBLEM_VARBIT,
       castleEmblemVarbitValue(event.itemId));
-    player.sendMessage("You place the emblem into the receptacle and hear a click come from the nearby door.");
+    boxes.box(player, "You place an emblem into the receptacle and hear a click come from the nearby door as you do so.", [event.itemId]);
   }
 
   function handleRanisEmblemReceptacle(event) {
@@ -5389,7 +5567,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     player.setAttribute(CASTLE_STORY_ATTRIBUTE, { ...story, ranisHallwayEmblemPlaced: true,
       ranisHallwayEmblemId: event.itemId });
     player.getPacketSender().sendVarbit(CASTLE_RANIS_EMBLEM_VARBIT, castleEmblemVarbitValue(event.itemId));
-    player.sendMessage("You place the emblem into the receptacle and hear a click come from the nearby door.");
+    boxes.box(player, "You place an emblem into the receptacle and hear a click come from the nearby door as you do so.", [event.itemId]);
   }
 
   function handleRanisParlourEmblemReceptacle(event) {
@@ -5420,7 +5598,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     player.setAttribute(CASTLE_STORY_ATTRIBUTE, { ...story, ranisParlourEmblemPlaced: true,
       ranisParlourEmblemId: event.itemId });
     player.getPacketSender().sendVarbit(CASTLE_RANIS_PARLOUR_EMBLEM_VARBIT, castleEmblemVarbitValue(event.itemId));
-    player.sendMessage("You place the emblem into the receptacle and hear a click come from the nearby door.");
+    boxes.box(player, "You place an emblem into the receptacle and hear a click come from the nearby door as you do so.", [event.itemId]);
   }
 
   function handleCastleLowerEmblemReceptacle(event, receptacle, room, storyFlag, itemKey, varbit) {
@@ -5442,13 +5620,13 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     }
     const itemId = CASTLE_EMBLEM_IDS.find(candidate => player.getInventory().contains(candidate));
     if (!itemId) {
-      player.sendMessage("It looks like something could be placed into this receptacle, but you aren't carrying anything that would fit into it.");
+      boxes.box(player, "It looks like something could be placed into this receptacle, but you aren't carrying anything that would fit into it."); // rsprox 4288 line 122455
       return;
     }
     player.getInventory().deleteNumber(itemId, 1);
     player.setAttribute(CASTLE_STORY_ATTRIBUTE, { ...story, [storyFlag]: true, [itemKey]: itemId });
     player.getPacketSender().sendVarbit(varbit, castleEmblemVarbitValue(itemId));
-    player.sendMessage("You place the emblem into the receptacle and hear a click come from the nearby door.");
+    boxes.box(player, "You place an emblem into the receptacle and hear a click come from the nearby door as you do so.", [itemId]);
   }
 
   function handleNorthChapelEmblemReceptacle(event) {
@@ -5494,7 +5672,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     event.handled = true;
     const itemId = CASTLE_EMBLEM_IDS.find(candidate => player.getInventory().contains(candidate));
     if (!itemId) {
-      player.sendMessage("It looks like something could be placed into this receptacle, but you aren't carrying anything that would fit into it.");
+      boxes.box(player, "It looks like something could be placed into this receptacle, but you aren't carrying anything that would fit into it.");
       return;
     }
     placement[1]({ ...event, itemId, handled: false });
@@ -5546,7 +5724,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     delete nextStory[receptacle.itemKey];
     player.setAttribute(CASTLE_STORY_ATTRIBUTE, nextStory);
     player.getPacketSender().sendVarbit(receptacle.varbit, 0);
-    player.sendMessage("You take the emblem from the receptacle.");
+    boxes.box(player, "You take the emblem from the receptacle.", [itemId]); // rsprox 4288 line 122709
   }
 
   function handleCastleThirdEmblemReceptacle(event) {
@@ -5581,7 +5759,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     player.setAttribute(CASTLE_STORY_ATTRIBUTE, { ...story, thirdEmblemClaimed: true });
     player.getPacketSender().sendVarbit(CASTLE_THIRD_EMBLEM_RECEPTACLE_VARBIT, 0);
     player.getPacketSender().sendVarbit(CASTLE_THIRD_EMBLEM_FOUND_VARBIT, 1);
-    player.sendMessage("You take the emblem from the receptacle.");
+    boxes.box(player, "You take the emblem from the receptacle.", [ItemIdentifiers.DRAKAN_EMBLEM_3]);
   }
 
   function handleCastleVanesculaWall(event) {
@@ -5682,7 +5860,9 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
         if (!inv.contains(id)) { player.sendMessage("You need the syringe barrel, plunger and needle together."); return; }
       }
       syringeParts.forEach(id => inv.deleteNumber(id, 1));
-      castleKeyGive(player, CASTLE_KEY_ITEMS.emptySyringe, "You assemble the syringe.");
+      // rsprox 4288 line 72515.
+      castleKeyGive(player, CASTLE_KEY_ITEMS.emptySyringe);
+      boxes.box(player, "You combine the components to make a syringe.", [CASTLE_KEY_ITEMS.emptySyringe]);
       return;
     }
     if (pair.includes(CASTLE_KEY_ITEMS.emptySyringe) && pair.includes(CASTLE_KEY_ITEMS.stomach)) {
@@ -5690,7 +5870,9 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       if (!inv.contains(CASTLE_KEY_ITEMS.emptySyringe) || !inv.contains(CASTLE_KEY_ITEMS.stomach)) return;
       inv.deleteNumber(CASTLE_KEY_ITEMS.emptySyringe, 1);
       inv.deleteNumber(CASTLE_KEY_ITEMS.stomach, 1);
-      castleKeyGive(player, CASTLE_KEY_ITEMS.fullSyringe, "You draw blood from the venator stomach into the syringe.");
+      // rsprox 4288 line 72993.
+      castleKeyGive(player, CASTLE_KEY_ITEMS.fullSyringe);
+      boxes.box(player, "You fill the syringe with acid from the venator stomach.", [CASTLE_KEY_ITEMS.fullSyringe]);
       return;
     }
     if (pair.includes(CASTLE_KEY_ITEMS.leftCrest) && pair.includes(CASTLE_KEY_ITEMS.rightCrest)) {
@@ -5698,7 +5880,9 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       if (!inv.contains(CASTLE_KEY_ITEMS.leftCrest) || !inv.contains(CASTLE_KEY_ITEMS.rightCrest)) return;
       inv.deleteNumber(CASTLE_KEY_ITEMS.leftCrest, 1);
       inv.deleteNumber(CASTLE_KEY_ITEMS.rightCrest, 1);
-      castleKeyGive(player, CASTLE_KEY_ITEMS.fullCrest, "You join the two halves into a full crest.");
+      // rsprox 4288 line 79063.
+      castleKeyGive(player, CASTLE_KEY_ITEMS.fullCrest);
+      boxes.box(player, "The crest halves perfectly join together to make a full crest.", [CASTLE_KEY_ITEMS.fullCrest]);
     }
   }
 
@@ -6118,6 +6302,13 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
   function onTranscriptAction(event) {
     const player = event?.player;
     if (!player) return;
+    // The corpse-cut message step shows knife and tongs (rsprox 4288 line 72283); the altar step shows the symbol.
+    if (event.kind === "message" && event.stepId === "hrxHDb" && stage(player) === STAGE.CASTLE) {
+      event.box = { items: [CASTLE_KEY_ITEMS.knife, CASTLE_KEY_ITEMS.tongs] };
+    }
+    if (event.kind === "message" && event.stepId === "U-gVTZ" && stage(player) === STAGE.CASTLE) {
+      event.box = { items: [ItemIdentifiers.ANCIENT_SYMBOL_3] };
+    }
     if (quest.isComplete(player)) {
       if (event.stepId === "zysH8P") {
         // Canonical post-quest Efaritay recovery for a lost/destroyed tome.
@@ -7614,21 +7805,24 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     const unlockedPassages = player.getAttribute(CASTLE_UNLOCKED_PASSAGES_ATTRIBUTE) ?? [];
     const unlocked = unlockedPassages.some((saved) => transition.passage.locs.includes(saved.slice(0, saved.lastIndexOf(":"))));
     if (transition.key && !unlocked && !hasItem(player, transition.key)) {
-      player.sendMessage(`The door is locked. You need the ${transition.keyName}.`);
+      // rsprox 4288: the solid door (line 138013), the moon doors (lines 75200, 95528) and the gilded door (61627,
+      // line 61751) name what is on them; the other moon doors follow the same words (Ours).
+      const line = transition.keyName === "solid key"
+        ? "The door is locked. You notice the door looks especially solid."
+        : transition.keyName === "gilded key"
+          ? "The door is locked. You notice the door is gilded and quite ornate."
+          : `The door is locked. You notice the door is decorated with a ${transition.keyName.replace(/ key$/, "")}.`;
+      boxes.box(player, line);
       return;
     }
     if (transition.requiresStory && !castleStory(player)[transition.requiresStory]) {
       if (transition.requiresStory === "gibbousSpearDoorUnlocked") {
-        const gibbous = castleStory(player).gibbous;
-        if (!gibbous.daggerRead || !gibbous.gridNoteRead) {
-          player.sendMessage("The lock needs a five-letter code. The dagger and grid note contain clues.");
-        } else {
-          chooseGibbousDoorLetter(player);
-        }
+        // rsprox 4288 lines 96815-96897: a click on the door opens its lock; the dagger was only inspected later (106401).
+        libraryDoorLock.open(player);
       } else if (transition.requiresStory === "chapelPortalOpened") {
         player.sendMessage("The chapel lever must be pulled before the portal appears.");
       } else {
-        player.sendMessage("The nearby passage remains sealed until you place a Drakan emblem in its receptacle.");
+        boxes.box(player, "The door seems to be locked, but it doesn't have a keyhole."); // rsprox 4288 line 122498; Ours for the other emblem doors
       }
       return;
     }
@@ -7640,7 +7834,26 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     }
     // Remember only this one door: a solved puzzle or a key claimed long ago does not open every door with that moon.
     if (transition.key && !unlocked) {
-      if (transition.consumesKey) player.getInventory().deleteNumber(transition.key, 1);
+      // The unlock line is a chat message (rsprox 4288 gamemessages). The gibbous key turns plainly three times
+      // (4288 lines 92602, 95710, 100130; p1 72429, 73264, 73387) and breaks on the fourth, the last of its four
+      // doors (4288 line 101358, p1 83396). The gilded key breaks in its one lock (4288 line 126579); the solid key
+      // breaks too (p1 85817) and its door also consumes it by table.
+      const gibbousPassages = CASTLE_DOOR_TRANSITIONS.filter((door) => door.key === transition.key).map((door) => door.passage);
+      const openGibbous = new Set(gibbousPassages.filter((passage) => passage === transition.passage ||
+        unlockedPassages.some((saved) => passage.locs.includes(saved.slice(0, saved.lastIndexOf(":"))))));
+      const gibbousBreaks = transition.keyName === "gibbous moon key" && openGibbous.size === new Set(gibbousPassages).size;
+      const breaks = gibbousBreaks || transition.keyName === "gilded key" || transition.keyName === "solid key";
+      const plainUnlock = transition.passage.locs.includes("61572:2438,7419,0"); // the secret-room door (rsprox 4288 lines 130101, p1 79997)
+      player.sendMessage(plainUnlock ? "You unlock the door." : `You use the ${transition.keyName} to unlock the door.${breaks ? " It breaks in the lock as you do so." : ""}`);
+      if (transition.consumesKey || breaks)
+        player.getInventory().deleteNumber(transition.key, 1);
+      player.setAttribute(CASTLE_UNLOCKED_PASSAGES_ATTRIBUTE,
+        [...unlockedPassages, `${transition.id}:${x},${y},${z}:${transition.from}->${transition.to}`]);
+    }
+    // The kitchen's north door greets its first opening from the kitchen side with a plain unlock (rsprox 4288 line 72687).
+    if (!transition.key && transition.passage.locs.includes("61577:2314,7403,0") &&
+      currentRoom === CASTLE_ROOM.KITCHEN && !unlockedPassages.some((saved) => transition.passage.locs.includes(saved.slice(0, saved.lastIndexOf(":"))))) {
+      player.sendMessage("You unlock the door.");
       player.setAttribute(CASTLE_UNLOCKED_PASSAGES_ATTRIBUTE,
         [...unlockedPassages, `${transition.id}:${x},${y},${z}:${transition.from}->${transition.to}`]);
     }
@@ -7650,6 +7863,31 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     player.moveTo(new Location(...transition.landing));
     syncCastleActors(player);
     if (transition.to === CASTLE_ROOM.SECRET_ROOM) syncCastleBookKey(player);
+    // First entry to the throne room sets castle_drakan_worldmap_notification and shows the hint box
+    // (rsprox 4288 tick 3178, p1 tick 3504, both on the dining-to-throne door).
+    if (transition.to === CASTLE_ROOM.THRONE && !castleStory(player).worldmapHintShown &&
+      (Number(player.getAttribute(CASTLE_NATIVE_STAGE_ATTRIBUTE)) || 70) < 76) {
+      player.setAttribute(CASTLE_STORY_ATTRIBUTE, { ...castleStory(player), worldmapHintShown: true });
+      player.getPacketSender().sendVarbit(15566, 1);
+      boxes.box(player, "While exploring Castle Drakan, you can use your world map to track where you've been and what you've done.");
+    }
+  }
+
+  /** A moon key tried in the solid door: it does not fit, and the door is solid (rsprox 4288 line 144478). */
+  function handleCastleDoorWrongKey(event) {
+    const player = event?.player;
+    const { x, y, z } = event?.location ?? {};
+    const currentStage = player && stage(player);
+    if (!player || quest.isComplete(player) || currentStage < STAGE.CASTLE || currentStage > STAGE.ESCAPE) return;
+    if (![61574, 61575].includes(event.definition?.id ?? event.objectId) || z !== 0) return;
+    if (x !== 2503 || ![7400, 7401].includes(y)) return;
+    const moonKeys = [ItemIdentifiers.NEW_MOON_KEY, ItemIdentifiers.HALF_MOON_KEY, ItemIdentifiers.GIBBOUS_MOON_KEY,
+      ItemIdentifiers.FULL_MOON_KEY, ItemIdentifiers.CRESCENT_MOON_KEY, ItemIdentifiers.GILDED_KEY];
+    if (!moonKeys.includes(event.itemId)) return;
+    event.handled = true;
+    boxes.box(player,
+      "That key doesn't seem to fit into the keyhole on the door. However, you notice the door looks especially solid.",
+      [event.itemId]);
   }
 
   function handleCastleBookObjects(event) {
@@ -7673,8 +7911,11 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
         player.sendMessage("The library door is still locked."); return;
       }
       if (story.gibbous.secondGemPlaced ||
-        ownsAny(player, ItemIdentifiers.MYSTERIOUS_BOOK, ItemIdentifiers.FANCY_GEM_2)) return;
-      if (castleKeyGive(player, ItemIdentifiers.MYSTERIOUS_BOOK,
+        ownsAny(player, ItemIdentifiers.MYSTERIOUS_BOOK, ItemIdentifiers.FANCY_GEM_2)) {
+        boxes.box(player, "You search the bookcase, but find nothing of interest."); // rsprox 4288 line 109334
+        return;
+      }
+      if (castleKeyGiveBox(player, ItemIdentifiers.MYSTERIOUS_BOOK,
         "You search the bookcase and find an oddly weighted book. You take it.")) {
         updateGibbousStory(player, { mysteriousBookClaimed: true });
       }
@@ -7697,6 +7938,15 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       startCastleBookPuzzlePrompt(player);
       return;
     }
+    // The gilded bookcase before its eighth book (rsprox 4288 line 128163) and once solved (line 129542).
+    if (CASTLE_GILDED_BOOKCASE_IDS.has(id) && x === CASTLE_LIBRARY.westernBookcase[0] &&
+      y === CASTLE_LIBRARY.westernBookcase[1] && option === "search" && (!puzzle.prepared || puzzle.solved)) {
+      event.handled = true;
+      boxes.box(player, puzzle.solved || story.bookPuzzleComplete
+        ? "The bookcase has a set of ornate gilded books, but you have no need for any of them."
+        : "The bookcase has a shelf of seven gilded books, but there is room for an eighth.");
+      return;
+    }
     const gildedShelf = id === 61756 && x === CASTLE_LIBRARY.gildedBookcase[0] && y === CASTLE_LIBRARY.gildedBookcase[1];
     const vampyreShelf = id === 61757 && x === CASTLE_LIBRARY.vampyreBookcase[0] && y === CASTLE_LIBRARY.vampyreBookcase[1];
     if (option !== "search" || !/bookcase|bookshelf/.test(name) || (!gildedShelf && !vampyreShelf) ||
@@ -7709,10 +7959,10 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
         return;
       }
       if (inventory.getFreeSlots() <= 0 || !inventory.adds(CASTLE_BOOK_ITEMS.gilded, 1)) {
-        player.sendMessage("Make room in your inventory before taking the gilded book.");
+        player.sendMessage("You don't have enough inventory space.");
         return;
       }
-      player.sendMessage("You search the northern bookcase and take a gilded book.");
+      boxes.box(player, "You search the bookcase and find a gilded book. You take it.", [CASTLE_BOOK_ITEMS.gilded]); // rsprox 4288 line 128475
       return;
     }
     if (inventory.contains(CASTLE_BOOK_ITEMS.vampyre)) {
@@ -7720,10 +7970,10 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       return;
     }
     if (inventory.getFreeSlots() <= 0 || !inventory.adds(CASTLE_BOOK_ITEMS.vampyre, 1)) {
-      player.sendMessage("Make room in your inventory before taking the book.");
+      player.sendMessage("You don't have enough inventory space.");
       return;
     }
-    player.sendMessage("You search the south-eastern bookcase and take a book about the Vampyric Houses.");
+    boxes.box(player, "You search the bookcase and find a book on vampyres. You take it.", [CASTLE_BOOK_ITEMS.vampyre]); // rsprox 4288 line 128089
   }
 
   function handleCastleSecretRoomObjects(event) {
@@ -7742,19 +7992,18 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     const story = castleStory(player);
     const potion = CASTLE_KEY_ITEMS.chunkyPotion1;
     if (story.secretRoomPotionClaimed || hasItem(player, potion)) {
-      player.sendMessage("You search the shelves, but find nothing else of use.");
+      boxes.box(player, "You search the shelves, but find nothing of interest.");
       return true;
     }
-    api.sendMultiChatboxPrompt(player, "You search the shelves and find a foul chunky potion.",
-      "Leave it", () => {},
-      "Take it", () => {
-        if (quest.isComplete(player) || stage(player) !== STAGE.CASTLE ||
-          Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) !== CASTLE_ROOM.SECRET_ROOM ||
-          castleStory(player).secretRoomPotionClaimed || hasItem(player, potion)) return;
-        if (castleKeyGive(player, potion, "You take a foul chunky potion from the shelves.")) {
-          player.setAttribute(CASTLE_STORY_ATTRIBUTE, { ...castleStory(player), secretRoomPotionClaimed: true });
-        }
-      });
+    // rsprox 4288 lines 129935-130000: the find box, then Continue takes it.
+    boxes.box(player, "You search the shelves and find a foul chunky potion.", [potion], () => {
+      if (quest.isComplete(player) || stage(player) !== STAGE.CASTLE ||
+        Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) !== CASTLE_ROOM.SECRET_ROOM ||
+        castleStory(player).secretRoomPotionClaimed || hasItem(player, potion)) return;
+      if (castleKeyGiveBox(player, potion, "You take a foul chunky potion from the shelves.")) {
+        player.setAttribute(CASTLE_STORY_ATTRIBUTE, { ...castleStory(player), secretRoomPotionClaimed: true });
+      }
+    });
     return true;
   }
 
@@ -7804,8 +8053,9 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     player.setAttribute(CASTLE_BOOK_PUZZLE_ATTRIBUTE, { ...state, prepared: true });
     player.getPacketSender().sendVarbit(CASTLE_GILDED_BOOKCASE_VARBIT, 1);
     player.getPacketSender().sendSound(1413, 1, 0); // rsprox 4288, tick 11248
-    player.sendMessage("You place the gilded book on the bookshelf alongside seven other similar ones.");
-    startCastleBookPuzzlePrompt(player);
+    // rsprox 4288 lines 128555-128581: the box beside the book, then "Inspect the books?".
+    boxes.box(player, "You place the gilded book on the bookshelf alongside seven other similar ones.",
+      [CASTLE_BOOK_ITEMS.gilded], () => startCastleBookPuzzlePrompt(player));
   }
 
   /** A castle door or stair is used from the tile in front of it, as live players do on every one of them. */
@@ -7841,14 +8091,14 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
         const next = { ...state, started: true, pulled: [false, false, false, false] };
         player.setAttribute(THRONE_PUZZLE_ATTRIBUTE, next);
         syncThroneBustVarbits(player);
-        player.sendMessage("The four busts conceal a mechanism. Their levers must be pulled in the right order.");
+        boxes.box(player, "You inspect the throne and find a small button under it. You press it and hear a click come from the nearby busts."); // p1 line 55444
         return;
       }
       const hasKey = hasItem(player, ItemIdentifiers.HALF_MOON_KEY);
       if (state.solved && !hasKey && ["search", "take", "investigate"].includes(throneOption)) {
         if (!giveInventoryItem(player, ItemIdentifiers.HALF_MOON_KEY, "Make room before taking the half moon key.")) return;
         player.setAttribute(THRONE_PUZZLE_ATTRIBUTE, { ...state, keyClaimed: true });
-        player.sendMessage("You find a half moon key inside the throne.");
+        boxes.box(player, "You search the throne and find a key with the symbol of a half moon on it. You take it.", [ItemIdentifiers.HALF_MOON_KEY]); // p1 line 55928
         return;
       }
       player.sendMessage(state.solved ? "The throne's hidden compartment is empty." : "There is nothing more to learn from the throne yet.");
@@ -7879,7 +8129,8 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     const solved = step === order.length;
     player.setAttribute(THRONE_PUZZLE_ATTRIBUTE, { ...state, step, solved, pulled });
     syncThroneBustVarbits(player);
-    player.sendMessage(solved ? "The busts turn into alignment, and a compartment opens beneath the throne." : "The bust lever locks into place.");
+    // p1 lines 55580-55833: each lever up is a box; the last one clicks from the throne.
+    boxes.box(player, solved ? "You pull the lever up and hear a click come from the nearby throne." : "You pull the lever up.");
   }
 
   function handleCastleBasinPuzzle(event) {
@@ -7889,12 +8140,46 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     const name = String(event.definition?.getName?.() ?? "").toLowerCase();
     if (name !== "shelves" || x !== 2380 || y !== 7396 || z !== 0) return;
     event.handled = true;
-    const state = player.getAttribute(BASIN_PUZZLE_ATTRIBUTE) ?? { basins: {}, symbol: false };
     const inventory = player.getInventory();
-    const potions = [ItemIdentifiers.CLOUDY_GREY_POTION, ItemIdentifiers.WEIGHTLESS_BLACK_POTION,
-      ItemIdentifiers.THICK_RED_POTION, ItemIdentifiers.COLD_BLUISH_WHITE_POTION];
-    for (const potion of potions) if (!inventory.contains(potion)) inventory.adds(potion, 1);
-    player.sendMessage("You search the north-west shelves and take one potion of each colour.");
+    // rsprox 4288 lines 134776-135692: the menu, then one take box a potion.
+    const potions = [
+      ["Take a cloudy grey potion.", ItemIdentifiers.CLOUDY_GREY_POTION, "You take a cloudy grey potion from the shelves."],
+      ["Take a weightless black potion.", ItemIdentifiers.WEIGHTLESS_BLACK_POTION, "You take a weightless black potion from the shelves."],
+      ["Take a thick red potion.", ItemIdentifiers.THICK_RED_POTION, "You take a thick red potion from the shelves."],
+      ["Take a cold bluish-white potion.", ItemIdentifiers.COLD_BLUISH_WHITE_POTION, "You take a cold bluish-white potion from the shelves."],
+    ];
+    // The basin each potion belongs to (below). Ours: a potion is offered again once it is no longer held and its
+    // basin is still unfilled, since the potions can be destroyed and the puzzle must not soft-lock; no recording
+    // shows a shelf visited with a potion missing.
+    const basinOf = new Map([
+      [ItemIdentifiers.THICK_RED_POTION, "2380,7389"], [ItemIdentifiers.WEIGHTLESS_BLACK_POTION, "2387,7389"],
+      [ItemIdentifiers.CLOUDY_GREY_POTION, "2380,7384"], [ItemIdentifiers.COLD_BLUISH_WHITE_POTION, "2387,7384"],
+    ]);
+    api.sendMultiChatboxPrompt(player, "There are various potions on the shelves.",
+      ...potions.flatMap(([label, id, message]) => [label, () => {
+        if (quest.isComplete(player) || stage(player) !== STAGE.CASTLE) return;
+        const current = player.getAttribute(BASIN_PUZZLE_ATTRIBUTE) ?? { basins: {}, symbol: false };
+        if (inventory.contains(id) || current.basins[basinOf.get(id)]) return;
+        castleKeyGiveBox(player, id, message);
+      }]),
+      "Take nothing.", () => {});
+  }
+
+  // The four basins' inscriptions, played from the transcript variants (npc-dialogues.json, basin-puzzle-inspecting-*).
+  const BASIN_INSCRIPTIONS = Object.freeze({
+    61704: "escape-from-castle-drakan-basin-puzzle-inspecting-the-blood-basin",
+    61703: "escape-from-castle-drakan-basin-puzzle-inspecting-the-shadow-basin",
+    61702: "escape-from-castle-drakan-basin-puzzle-inspecting-the-smoke-basin",
+    61705: "escape-from-castle-drakan-basin-puzzle-inspecting-the-ice-basin",
+  });
+
+  function handleBasinInspect(event) {
+    const player = event?.player;
+    if (!player || quest.isComplete(player) || stage(player) !== STAGE.CASTLE) return;
+    const variant = BASIN_INSCRIPTIONS[event.definition?.id ?? event.objectId];
+    if (!variant || String(event.option ?? "").toLowerCase() !== "inspect") return;
+    event.handled = true;
+    startTranscript(api, player, 0, PAGE, variant); // rsprox 4288 lines 135131-135371
   }
 
   function handleBasinPotion(event) {
@@ -7925,7 +8210,10 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     player.getInventory().deleteNumber(event.itemId, 1);
     const basins = { ...state.basins, [basin]: true };
     player.setAttribute(BASIN_PUZZLE_ATTRIBUTE, { ...state, basins });
-    player.sendMessage("You pour the potion into the basin. The liquid settles beneath its inscription.");
+    // rsprox 4288 lines 135831-136158: the fourth pour clicks from the altar.
+    boxes.box(player, Object.keys(basins).length === 4
+      ? "You pour the potion into the basin and hear a click come from the nearby altar as you do so."
+      : "You pour the potion into the basin and hear a click as you do so.", [event.itemId]);
   }
 
   function handleBasinAltar(event) {
@@ -7936,13 +8224,19 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     if (name !== "altar" || x !== 2382 || y !== 7393 || z !== 0) return;
     event.handled = true;
     const state = player.getAttribute(BASIN_PUZZLE_ATTRIBUTE) ?? { basins: {}, symbol: false };
-    if (!Object.values(state.basins).length || Object.keys(state.basins).length !== 4) {
-      player.sendMessage("The altar remains still. The four inscriptions must each receive the correct potion.");
+    const solved = Object.keys(state.basins).length === 4;
+    // Ours: a symbol no longer held can be taken again while the shield is still unassembled (it can be destroyed).
+    const unassembled = !player.getAttribute(SOLID_KEY_ATTRIBUTE)?.assembled;
+    if (!solved || CASTLE_SYMBOL_IDS.some((id) => player.getInventory().contains(id)) || !unassembled) {
+      // Plays "You search the altar, but find nothing of interest." (rsprox 4288 lines 133846, 135036).
+      startTranscript(api, player, 0, PAGE, "escape-from-castle-drakan-basin-puzzle-searching-the-altar");
       return;
     }
-      if (!giveInventoryItem(player, ItemIdentifiers.ANCIENT_SYMBOL, "Make room in your inventory before taking the ancient symbol.")) return;
-      player.setAttribute(BASIN_PUZZLE_ATTRIBUTE, { ...state, symbol: true });
-      player.sendMessage("You search the altar and take an ancient symbol.");
+    // The castle's own symbol is castle_drakan_ancient_symbol (33737; rsprox 4288 line 136258), not the older quest's 11181.
+    if (!giveInventoryItem(player, ItemIdentifiers.ANCIENT_SYMBOL_3, "You don't have enough inventory space.")) return;
+    player.setAttribute(BASIN_PUZZLE_ATTRIBUTE, { ...state, symbol: true });
+    // Plays "You search the altar and find an ancient symbol. You take it." (4288 line 136242; its step hook adds the box).
+    startTranscript(api, player, 0, PAGE, "escape-from-castle-drakan-basin-puzzle-searching-the-altar-after-the-puzzle");
   }
 
   function handleCastleChapelLever(event) {
@@ -7963,7 +8257,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       return true;
     }
     const basin = player.getAttribute(BASIN_PUZZLE_ATTRIBUTE) ?? { basins: {}, symbol: false };
-    if (!basin.symbol || !hasItem(player, ItemIdentifiers.ANCIENT_SYMBOL)) {
+    if (!basin.symbol || !CASTLE_SYMBOL_IDS.some((id) => hasItem(player, id))) {
       player.sendMessage("The lever remains still. The ancient symbol from the four basins is needed first.");
       return true;
     }
@@ -7988,7 +8282,14 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     if (!giveInventoryItem(player, ItemIdentifiers.SOLID_KEY,
       "Make room in your inventory before taking the solid key.")) return;
     player.setAttribute(SOLID_KEY_ATTRIBUTE, { ...state, key: true });
-    player.sendMessage("You search the mounted shield and find a solid looking key. You take it.");
+    boxes.box(player, "You search the mounted shield and find a solid looking key. You take it.", [ItemIdentifiers.SOLID_KEY]); // p1 line 85224
+  }
+
+  /** p1 lines 85185-85224: "Search the compartment?" Yes./No., then the key's box. */
+  function promptMountedShieldCompartment(player) {
+    api.sendMultiChatboxPrompt(player, "Search the compartment?",
+      "Yes.", () => giveMountedShieldSolidKey(player),
+      "No.", () => {});
   }
 
   function handleSolidKeyObjects(event) {
@@ -8002,13 +8303,19 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     const state = player.getAttribute(SOLID_KEY_ATTRIBUTE) ?? { shield: false, mounted: false, key: false };
     if (name === "crate" && x === 2439 && y === 7378) {
       event.handled = true;
-      if (!basinState.symbol || !player.getInventory().contains(ItemIdentifiers.ANCIENT_SYMBOL)) {
+      if (!basinState.symbol || !CASTLE_SYMBOL_IDS.some((id) => player.getInventory().contains(id))) {
         player.sendMessage("The ancient shield's room lies beyond the chapel. Find the ancient symbol first.");
         return;
       }
-      if (!giveInventoryItem(player, ItemIdentifiers.ANCIENT_SHIELD, "Make room in your inventory before taking the ancient shield.")) return;
+      if (!giveInventoryItem(player, ItemIdentifiers.ANCIENT_SHIELD, "You don't have enough inventory space.")) return;
       player.setAttribute(SOLID_KEY_ATTRIBUTE, { ...state, shield: true });
-      player.sendMessage("You search the crate and take an ancient shield.");
+      boxes.box(player, "You search the crate and find an ancient shield. You take it.", [ItemIdentifiers.ANCIENT_SHIELD]); // p1 line 84045
+      return;
+    }
+    // The empty mount (rsprox 4288 line 143494).
+    if (x === 2543 && y === 7361 && !state.mounted && option === "inspect") {
+      event.handled = true;
+      boxes.box(player, "It looks like something could be mounted here.");
       return;
     }
     if (x !== 2543 || y !== 7361) return;
@@ -8019,9 +8326,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       player.sendMessage("You already have the solid key.");
       return;
     }
-    api.sendMultiChatboxPrompt(player, "Search the compartment?",
-      "Yes.", () => giveMountedShieldSolidKey(player),
-      "No.", () => {});
+    promptMountedShieldCompartment(player);
   }
 
   function syncCastleExplosiveBarrel(player) {
@@ -8112,7 +8417,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
   function searchDiningFireplace(player) {
     const state = clockState(player);
     if (!clocksSolved(state)) {
-      player.sendMessage("You search the fireplace but find nothing of interest."); // ours: no recording searches it early
+      boxes.box(player, "You search the fireplace, but find nothing of interest."); // rsprox 4288 line 79791
       return;
     }
     if (!giveInventoryItem(player, ItemIdentifiers.DRAKAN_EMBLEM_2, "Make room in your inventory before taking the Drakan emblem.")) return;
@@ -8139,7 +8444,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       if (!giveInventoryItem(player, ItemIdentifiers.TINDERBOX,
         "Make room in your inventory before taking the tinderbox.")) return;
       player.setAttribute(CLOCK_ATTRIBUTE, { ...state, tinderboxClaimed: true });
-      player.sendMessage("You search the sparkling crate and take a tinderbox.");
+      boxes.box(player, "You search the crate and find a tinderbox. You take it.", [ItemIdentifiers.TINDERBOX]); // p1 line 58050
       return;
     }
     if (visibleId === 61751 && x === 2454 && y === 7378) {
@@ -8152,19 +8457,19 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       if (!giveInventoryItem(player, ItemIdentifiers.DRAKAN_EMBLEM,
         "Make room in your inventory before taking the Drakan emblem.")) return;
       player.setAttribute(CLOCK_ATTRIBUTE, { ...state, firstEmblemClaimed: true });
-      player.sendMessage("You search the crate and take a Drakan emblem.");
+      boxes.box(player, "You search the crate and find an emblem of House Drakan. You take it.", [ItemIdentifiers.DRAKAN_EMBLEM]); // p1 line 58358
       return;
     }
     if (event.objectId === 61752 && x === 2323 && y === 7386) {
       event.handled = true;
       if (!giveInventoryItem(player, ItemIdentifiers.SMALL_CLOCK_HAND, "Make room in your inventory before taking the small clock hand.")) return;
-      player.sendMessage("You search the shelves and take a small clock hand.");
+      boxes.box(player, "You search the shelves and find a small clock hand. You take it.", [ItemIdentifiers.SMALL_CLOCK_HAND]); // p1 line 56166
       return;
     }
     if (event.objectId === 61751 && x === 2466 && y === 7370) {
       event.handled = true;
       if (!giveInventoryItem(player, ItemIdentifiers.LARGE_CLOCK_HAND, "Make room in your inventory before taking the large clock hand.")) return;
-      player.sendMessage("You search the crate and take a large clock hand.");
+      boxes.box(player, "You search the crate and find a large clock hand. You take it.", [ItemIdentifiers.LARGE_CLOCK_HAND]); // p1 line 59306
       return;
     }
     const side = event.objectId === 61656 && x === 2344 && y === 7372 ? "west" :
@@ -8256,7 +8561,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     }
     if (!giveInventoryItem(player, ItemIdentifiers.CRESCENT_MOON_KEY, "Make room in your inventory before taking the crescent moon key.")) return;
     player.setAttribute(GALLERY_CHEST_ATTRIBUTE, { ...state, key: true });
-    player.sendMessage("You search the chest and take the crescent moon key.");
+    boxes.box(player, "You unlock the chest and find a key with the symbol of a crescent moon on it. You take it.", [ItemIdentifiers.CRESCENT_MOON_KEY]); // p1 line 64066
   }
 
   /**
@@ -8306,7 +8611,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       { x: 2612, y: 7853, ids: [ObjectIdentifiers.VITUR_DOOR], item: HUNT_ITEMS.viturKey, flag: "viturManorDoor", varbit: HUNT_DOOR_VARBITS.viturManorDoor, name: "The Vitur manor is locked. Find the key in the bookcase north-west of the crank." },
       { x: 2612, y: 7852, ids: [ObjectIdentifiers.VITUR_DOOR_2], item: HUNT_ITEMS.viturKey, flag: "viturManorDoor", varbit: HUNT_DOOR_VARBITS.viturManorDoor, name: "The door is locked. You need the Vitur key." },
       { x: 2598, y: 7843, ids: [ObjectIdentifiers.VITUR_DOOR_4], item: HUNT_ITEMS.viturKey, flag: "foodShopDoorUnlocked", varbit: HUNT_DOOR_VARBITS.foodShopDoorUnlocked, name: "The door is locked. You need the Vitur key." },
-      { x: 2590, y: 7818, ids: [61840, ObjectIdentifiers.CHAINED_DOOR], item: HUNT_ITEMS.boltCutters, flag: "chainCut", varbit: HUNT_DOOR_VARBITS.chainCut, consume: true, name: "The clothes-shop door is chained shut. You need bolt cutters.", success: "You cut the chain on the door using the bolt cutters. Seeing no further use for them, you discard the bolt cutters." },
+      { x: 2590, y: 7818, ids: [61840, ObjectIdentifiers.CHAINED_DOOR], item: HUNT_ITEMS.boltCutters, flag: "chainCut", varbit: HUNT_DOOR_VARBITS.chainCut, consume: true, name: "The clothes-shop door is chained shut. You need bolt cutters.", success: ["You cut the chain on the door using the bolt cutters.", "Seeing no further use for the bolt cutters, you discard them."] },
       { x: 2599, y: 7826, ids: [ObjectIdentifiers.MYRMEL_DOOR], item: HUNT_ITEMS.myrmelKey, flag: "pubDoorUnlocked", varbit: HUNT_DOOR_VARBITS.pubDoorUnlocked, name: "The pub door is locked. Join the two halves of the key to make a Myrmel key." },
       { x: 2614, y: 7814, ids: [ObjectIdentifiers.SHADUM_DOOR_3], item: HUNT_ITEMS.shadumKey, flag: "shadumDoorUnlocked", varbit: HUNT_DOOR_VARBITS.shadumDoorUnlocked, name: "The house is locked. The barrel in the Myrmel pub may hold a key." },
       { x: 2580, y: 7812, ids: [ObjectIdentifiers.JOVKAI_DOOR], item: HUNT_ITEMS.jovkaiKey, flag: "jovkaiDoorUnlocked", varbit: HUNT_DOOR_VARBITS.jovkaiDoorUnlocked, name: "The smithy is locked. Search the altar chest for its key." },
@@ -8314,7 +8619,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       { x: 2580, y: 7832, ids: [61854, 61855], flag: "innerBankDoorUnlocked", varbit: HUNT_DOOR_VARBITS.innerBankDoorUnlocked, name: "The bank gate is securely locked. Operate the crank base inside first.", extra: () => Boolean(state.bankCrank) },
       { x: 2579, y: 7830, ids: [HUNT_TRAPDOOR_ID], item: HUNT_ITEMS.trapdoorKey, flag: "trapdoorUnlocked", varbit: HUNT_DOOR_VARBITS.trapdoorUnlocked, consume: true, name: "The trapdoor is locked. Find its key and operate the bank crank.", extra: () => Boolean(state.bankCrank) },
       { x: 2587, y: 7857, ids: [ObjectIdentifiers.DOOR_839], flag: "fancyHouseDoorUnlocked", varbit: HUNT_DOOR_VARBITS.fancyHouseDoorUnlocked, name: "The crank mechanism has not released this door.", extra: () => Number(state.crankTurns) >= 10 },
-      { x: 2581, y: 7842, ids: [ObjectIdentifiers.DOOR_842], flag: "chapelBackDoorUnlocked", varbit: HUNT_DOOR_VARBITS.chapelBackDoorUnlocked, name: "The chapel door is locked. Solve the chest puzzle first.", extra: () => Boolean(state.chapelPuzzleSolved) },
+      { x: 2581, y: 7842, ids: [ObjectIdentifiers.DOOR_842], flag: "chapelBackDoorUnlocked", varbit: HUNT_DOOR_VARBITS.chapelBackDoorUnlocked, name: "The chapel door is locked. Solve the chest puzzle first.", extra: () => Boolean(state.chapelPuzzleSolved), success: "You unlock the door." },
     ];
     const door = doors.find((entry) => entry.x === x && entry.y === y && entry.ids.includes(id));
     if (!door) return;
@@ -8333,7 +8638,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       player.sendMessage("You unlock the trapdoor using the trapdoor key.");
       player.sendMessage("Seeing no further use for the trapdoor key, you discard it.");
       player.getPacketSender().sendSound?.(TRAPDOOR_UNLOCK_SOUND, 1, 0);
-    } else if (door.success) player.sendMessage(door.success);
+    } else if (door.success) { for (const line of [].concat(door.success)) player.sendMessage(line); }
     else if (door.item !== undefined) player.sendMessage(`You unlock the door using the ${door.flag === "viturManorDoor" || door.flag === "foodShopDoorUnlocked" ? "Vitur" : door.flag === "pubDoorUnlocked" || door.flag === "bankDoorUnlocked" ? "Myrmel" : door.flag === "shadumDoorUnlocked" ? "Shadum" : "Jovkai"} key.`);
   }
 
@@ -8359,50 +8664,16 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     player.getPacketSender().sendVarbit(15603, state.pursuitStarted ? 1 : 0);
     if ([STAGE.BLOOD_HUNT, STAGE.PREPARATIONS].includes(stage(player))) {
       player.getPacketSender().sendVarbit(15565, state.suppliesClaimed ? 0 : 1);
+    } else if (stage(player) === STAGE.CASTLE) {
+      // Set when the kitchen chest's lock melts (rsprox 4288 line 73133) and held through the castle: 4288 only
+      // clears it at the hunt's hand-over (line 202275).
+      player.getPacketSender().sendVarbit(15565, castleStory(player).newMoon?.kitchenChestUnlocked ? 1 : 0);
     }
     if (stage(player) === STAGE.BLOOD_HUNT) {
       player.getPacketSender().sendVarbit(15464, nativeStage(STAGE.BLOOD_HUNT, player));
     }
   }
 
-  function promptHuntCode(player, kind, offset = 0) {
-    const code = kind === "shed" ? "TOOLS" : "35158";
-    const key = kind === "shed" ? "shedDigits" : "chestDigits";
-    const state = player.getAttribute(HUNT_ATTRIBUTE) ?? {};
-    const entered = state[key] ?? "";
-    const options = kind === "shed" ? ["T", "O", "L", "S"] : ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"];
-    const pairs = [];
-    const pageSize = kind === "shed" ? options.length : 3;
-    const page = options.slice(offset, offset + pageSize);
-    for (const label of page) pairs.push(label, () => {
-      const current = player.getAttribute(HUNT_ATTRIBUTE) ?? {};
-      const value = (current[key] ?? "") + label;
-      if (value !== code.slice(0, value.length)) {
-        player.setAttribute(HUNT_ATTRIBUTE, { ...current, [key]: "" });
-        player.sendMessage("The lock clicks and resets.");
-        promptHuntCode(player, kind);
-        return;
-      }
-      player.setAttribute(HUNT_ATTRIBUTE, { ...current, [key]: value });
-      if (value === code) {
-        player.setAttribute(HUNT_ATTRIBUTE, { ...current, [key]: value, [`${kind}Open`]: true,
-          ...(kind === "chest" ? { chapelPuzzleSolved: true } : {}) });
-        if (kind === "chest") player.getPacketSender().sendVarbit(HUNT_DOOR_VARBITS.chapelPuzzleSolved, 1);
-        if (kind === "shed" && !player.getInventory().contains(HUNT_ITEMS.boltCutters)) player.getInventory().adds(HUNT_ITEMS.boltCutters, 1);
-        if (kind === "chest" && !player.getInventory().contains(HUNT_ITEMS.jovkaiKey)) player.getInventory().adds(HUNT_ITEMS.jovkaiKey, 1);
-        player.sendMessage(kind === "shed" ? "The shed lock opens. You take a pair of bolt cutters." : "The altar chest opens. You take the Jovkai key.");
-        return;
-      }
-      promptHuntCode(player, kind, offset);
-    });
-    if (offset + pageSize < options.length) {
-      pairs.push("More digits...", () => promptHuntCode(player, kind, offset + pageSize));
-    }
-    if (offset > 0) {
-      pairs.push("Back...", () => promptHuntCode(player, kind, 0));
-    }
-    api.sendMultiChatboxPrompt(player, `${kind === "shed" ? "Shed" : "Altar chest"} combination (${entered.length + 1} of ${code.length})`, ...pairs);
-  }
 
   function handleBloodHuntObjects(event) {
     const player = event?.player;
@@ -8451,8 +8722,10 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       player.getPacketSender().sendVarbit(HUNT_CRANK_PROGRESS_CACHED_VARBIT, turns);
       if (complete) {
         player.getPacketSender().sendVarbit(HUNT_DOOR_VARBITS.innerBankDoorUnlocked, 1);
-        player.sendMessage("The crank wheel won't budge any further and you hear a click as the inner gate unlocks. Seeing no further use for the crank wheel, you discard it.");
-      } else if (turns === 1) player.sendMessage("You insert the crank wheel and start turning it... Better keep cranking!");
+        // p1 lines 98876-98878: two chat lines, as recorded.
+        player.sendMessage("The crank wheel won't budge any further and you hear a click as something nearby unlocks.");
+        player.sendMessage("Seeing no further use for the crank wheel, you discard it.");
+      } else if (turns === 1) player.sendMessage("<col=ff3045>You insert the crank wheel and start turning it... Better keep cranking!</col>"); // p1 line 98778
       syncBloodHuntPursuer(player);
       return;
     }
@@ -8484,7 +8757,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
         player.setAttribute(HUNT_ATTRIBUTE, { ...player.getAttribute(HUNT_ATTRIBUTE), pursuitStarted: true,
           pursuitSpawn: "crank" });
         player.getPacketSender().sendVarbit(15603, 1);
-        player.sendMessage("You insert the crank wheel and start turning it... Better keep cranking! A presence stirs behind you.");
+        player.sendMessage("<col=ff3045>You insert the crank wheel and start turning it... Better keep cranking!</col>"); // p1 line 91898
       }
       syncBloodHuntPursuer(player);
       return;
@@ -8497,13 +8770,14 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
         return;
       }
       if (!inventory.contains(HUNT_ITEMS.dustyBook)) inventory.adds(HUNT_ITEMS.dustyBook, 1);
-      player.sendMessage("You search the bookcase and find a dusty book. Read it to discover the Vitur key.");
+      boxes.box(player, "The bookshelf contains a number of dusty looking books, one of which catches your eye. You take the book from the shelf.", [HUNT_ITEMS.dustyBook]); // p1 line 92550
       return;
     }
     if (x === 2616 && y === 7855) {
       event.handled = true;
       if (!inventory.contains(HUNT_ITEMS.viturKey)) { player.sendMessage("The shed lock needs the Vitur key."); return; }
-      if (!state.shedOpen) promptHuntCode(player, "shed");
+      // p1 lines 94330-94363: the lock line, then the lock itself.
+      if (!state.shedOpen) boxes.box(player, "The shed has a combination lock holding it shut...", [], () => huntShedLock.open(player));
       else if (!inventory.contains(HUNT_ITEMS.boltCutters)) inventory.adds(HUNT_ITEMS.boltCutters, 1);
       return;
     }
@@ -8523,13 +8797,13 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       if (!inventory.contains(HUNT_ITEMS.bucketWater)) return;
       inventory.deleteNumber(HUNT_ITEMS.bucketWater, 1);
       inventory.adds(HUNT_ITEMS.shadumKey, 1);
-      player.sendMessage("The water washes away the grime on the barrel and reveals a Shadum key.");
+      boxes.box(player, "You fill the barrel with water. As the water rises, a key floats to the top. You take it.", [HUNT_ITEMS.shadumKey]); // p1 line 97661
       return;
     }
     if (x === 2576 && y === 7846) {
       event.handled = true;
       if (!state.trapdoorUnlocked || !state.bankCrank) { player.sendMessage("The chest is below the bank. Operate the crank and enter through the unlocked trapdoor first."); return; }
-      if (!state.chestOpen) promptHuntCode(player, "chest");
+      if (!state.chestOpen) huntChestLock.open(player);
       else if (!inventory.contains(HUNT_ITEMS.jovkaiKey)) inventory.adds(HUNT_ITEMS.jovkaiKey, 1);
       return;
     }
@@ -8619,7 +8893,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       inventory.deleteNumber(HUNT_ITEMS.toothHalf, 1);
       inventory.deleteNumber(HUNT_ITEMS.loopHalf, 1);
       inventory.adds(HUNT_ITEMS.myrmelKey, 1);
-      player.sendMessage("The two halves fit together to make a Myrmel key.");
+      boxes.box(player, "You join the two halves of the key together.", [HUNT_ITEMS.myrmelKey]); // p1 line 95641
     }
   }
 
@@ -8637,7 +8911,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       return;
     }
     player.setAttribute(HUNT_ATTRIBUTE, { ...(player.getAttribute(HUNT_ATTRIBUTE) ?? {}), readBook: true });
-    player.sendMessage("A key falls from the dusty book. It is marked with the Vitur crest.");
+    boxes.box(player, "As you open the book, a key falls out. With the pages looking too far aged to read anyway, you discard the book in favour of the key.", [HUNT_ITEMS.dustyBook, HUNT_ITEMS.viturKey]); // p1 line 92648
   }
 
   function readCastleLabNotes(event) {
@@ -8657,24 +8931,42 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     lines.forEach((line, index) => packet.sendString(line, (291 << 16) | (5 + index)));
   }
 
+  // The castle's ancient symbol, plus the older 11181 symbol saves may already hold from before this change.
+  const CASTLE_SYMBOL_IDS = Object.freeze([ItemIdentifiers.ANCIENT_SYMBOL_3, ItemIdentifiers.ANCIENT_SYMBOL]);
+
+  /** The bare symbol on the empty mount: wrong size, but its prongs line up (rsprox 4288 line 143536). */
+  function handleSymbolOnMount(event) {
+    const player = event?.player;
+    if (!player || quest.isComplete(player) || stage(player) !== STAGE.CASTLE ||
+      !CASTLE_SYMBOL_IDS.includes(event.itemId)) return;
+    const { x, y, z } = event.location ?? {};
+    if (x !== 2543 || y !== 7361 || z !== 0) return;
+    event.handled = true;
+    boxes.box(player,
+      "You try to place the symbol on the mount, but it's completely the wrong size. However, some prongs on the back of the symbol do appear to line up with some slots in the mount itself.",
+      [event.itemId]);
+  }
+
   function handleAncientShieldAssembly(event) {
     const player = event?.player;
     if (!player || quest.isComplete(player) || stage(player) !== STAGE.CASTLE) return;
     const pair = new Set([event.usedItemId, event.usedWithItemId]);
-    if (!pair.has(ItemIdentifiers.ANCIENT_SYMBOL) || !pair.has(ItemIdentifiers.ANCIENT_SHIELD)) return;
+    const symbolId = CASTLE_SYMBOL_IDS.find((id) => pair.has(id));
+    if (!symbolId || !pair.has(ItemIdentifiers.ANCIENT_SHIELD)) return;
     event.handled = true;
     const inventory = player.getInventory();
-    if (!inventory.contains(ItemIdentifiers.ANCIENT_SYMBOL) || !inventory.contains(ItemIdentifiers.ANCIENT_SHIELD)) return;
-    inventory.deleteNumber(ItemIdentifiers.ANCIENT_SYMBOL, 1);
+    const heldSymbol = CASTLE_SYMBOL_IDS.find((id) => inventory.contains(id));
+    if (!heldSymbol || !inventory.contains(ItemIdentifiers.ANCIENT_SHIELD)) return;
+    inventory.deleteNumber(heldSymbol, 1);
     inventory.deleteNumber(ItemIdentifiers.ANCIENT_SHIELD, 1);
     if (!inventory.adds(ItemIdentifiers.SHIELD_WITH_SYMBOL, 1)) {
-      inventory.adds(ItemIdentifiers.ANCIENT_SYMBOL, 1);
+      inventory.adds(heldSymbol, 1);
       inventory.adds(ItemIdentifiers.ANCIENT_SHIELD, 1);
       player.sendMessage("Make room for the shield with symbol.");
       return;
     }
     player.setAttribute(SOLID_KEY_ATTRIBUTE, { ...(player.getAttribute(SOLID_KEY_ATTRIBUTE) ?? {}), assembled: true });
-    player.sendMessage("You fit the ancient symbol onto the shield.");
+    boxes.box(player, "The symbol perfectly attaches to the shield.", [ItemIdentifiers.SHIELD_WITH_SYMBOL]); // p1 line 84086
   }
 
   function handleMountShield(event) {
@@ -8696,7 +8988,9 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     player.getInventory().deleteNumber(ItemIdentifiers.SHIELD_WITH_SYMBOL, 1);
     player.setAttribute(SOLID_KEY_ATTRIBUTE, { ...state, mounted: true });
     player.getPacketSender().sendVarbit(CASTLE_SHIELD_MOUNT_VARBIT, 1);
-    player.sendMessage("You place the shield on the mount and a hidden compartment beneath it opens.");
+    // p1 lines 85174-85185: Continue on the box asks to search the compartment.
+    boxes.box(player, "You place the shield on the mount and a hidden compartment beneath it opens.", [ItemIdentifiers.SHIELD_WITH_SYMBOL],
+      () => { if (!player.getInventory().contains(ItemIdentifiers.SOLID_KEY)) promptMountedShieldCompartment(player); });
   }
 
   function syncSolidKeyMountOnLogin({ player } = {}) {
@@ -8713,6 +9007,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     if (name === "shelves" && x === 2513 && y === 7387 && z === 0) {
       event.handled = true;
       if (String(event.option ?? "").toLowerCase() !== "search") return;
+      // p1 line 85945: the menu title and its five options; each take is its own box (lines 85960-86486).
       api.sendMultiChatboxPrompt(player, "There are various items on the shelves.",
         "Take a vial of water.", () => takeCastleLabSupply(player, ItemIdentifiers.VIAL_OF_WATER_6, 2,
           "You take a vial of water from the shelves."),
@@ -8735,7 +9030,6 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     player.setAttribute(REFINER_ATTRIBUTE, { ...state, destroyed: true });
     const story = castleStory(player);
     player.setAttribute(CASTLE_STORY_ATTRIBUTE, { ...story, stockpileDestroyed: true });
-    player.sendMessage("You destroy the blood stockpile. The refiner's north door is now clear.");
     startTranscript(api, player, 0, PAGE, "escape-from-castle-drakan-destroying-the-blood-stockpile");
   }
 
@@ -8747,11 +9041,11 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       return;
     }
     if (!hasRoom(inventory, itemId)) {
-      player.sendMessage("Make room in your inventory before taking anything from the shelves.");
+      player.sendMessage("You don't have enough inventory space.");
       return;
     }
     inventory.adds(itemId, 1);
-    player.sendMessage(message);
+    boxes.box(player, message, [itemId]);
   }
 
   function handleRefinerMixture(event) {
@@ -8779,7 +9073,14 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     }
     const mixtures = [...state.mixtures, recipe.value];
     player.setAttribute(REFINER_ATTRIBUTE, { ...state, mixtures, made: [...made, recipe.value] });
-    player.sendMessage(`The refiner fills a chemical vial with ${recipe.value} haemalchemic potential.`);
+    // p1 lines 86557-86885: placing the second ingredient opens the slot with the chemical vial.
+    const placed = {
+      [ItemIdentifiers.VIAL_OF_BLOOD_5]: ["You place a vial of blood into the refiner. After a moment, a slot opens with a chemical vial in it. You take it.", ItemIdentifiers.CHEMICAL_VIAL],
+      [ItemIdentifiers.PURE_ESSENCE_4]: ["You place a piece of pure essence into the refiner. After a moment, a slot opens with a chemical vial in it. You take it.", ItemIdentifiers.CHEMICAL_VIAL],
+      // Ours: the recorded water placement opens no slot (p1 line 86747); a completing water pair is unrecorded.
+      [ItemIdentifiers.VIAL_OF_WATER_6]: ["You place a vial of water into the refiner.", ItemIdentifiers.VIAL_OF_WATER_6],
+    }[event.itemId];
+    boxes.box(player, placed[0], [placed[1]]);
   }
 
   function handleRefinerVial(event) {
@@ -8798,7 +9099,11 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     const [value, ...mixtures] = state.mixtures;
     const total = state.total + value;
     player.setAttribute(REFINER_ATTRIBUTE, { ...state, mixtures, used: state.used + 1, total });
-    player.sendMessage(`The basin absorbs the vial. Haemalchemic potential: ${total} HP.`);
+    // p1 lines 86975-87123: each pour updates the panel; the fourth clicks from the door.
+    boxes.box(player, state.used + 1 >= 4
+      ? "You pour the potion into the basin and hear a click come from the nearby door as you do so."
+      : `You pour the potion into the basin and the panel next to it updates to read ${total}/53 HP.`,
+      [ItemIdentifiers.CHEMICAL_VIAL]);
   }
 
   function handlePrepObject(event) {
@@ -9169,6 +9474,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
   api.onObjectRoute(routeCastleDoorEnter);
   api.onObjectInteraction(handleCastleBasinPuzzle);
   api.onObjectInteraction(handleBasinAltar);
+  api.onObjectInteraction(handleBasinInspect);
   api.onObjectInteraction(handleCastleChapelLever);
   api.onObjectInteraction(handleSolidKeyObjects);
   api.onObjectInteraction(handleCastleClocks);
@@ -9181,6 +9487,8 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
   api.onItemOnObject(handlePrepItemOnObject, { noted: false });
   api.onItemOnObject(handleBasinPotion, { noted: false });
   api.onItemOnObject(handleMountShield, { noted: false });
+  api.onItemOnObject(handleSymbolOnMount, { noted: false });
+  api.onItemOnObject(handleCastleDoorWrongKey, { noted: false });
   api.onItemOnObject(handleClockHandOnClock, { noted: false });
   api.onItemOnObject(handleRefinerVial, { noted: false });
   api.onObjectInteraction(handlePrepObject);

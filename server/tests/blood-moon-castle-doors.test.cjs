@@ -167,13 +167,37 @@ test("a key opens its door for both halves and from both sides", async (t) => {
   assert.equal(f.player.getAttribute(ROOM), rooms.WEST_DINING);
   await click(f, doorAt(2339, 7395));
   assert.equal(f.player.getAttribute(ROOM), rooms.WEST_DINING, "another half moon door stays locked");
-  assert.match(f.messages.at(-1).text, /half moon key/);
+  // rsprox 4288 lines 75200 (new moon) and 95528 (full moon): the locked moon door's box names its moon.
+  assert.equal(f.messages.at(-1).text, "The door is locked. You notice the door is decorated with a half moon.");
 });
 
 test("a door unlocked before this table stays unlocked", async (t) => {
   const f = inCastle(t, { room: rooms.WEST_DINING, tile: [2338, 7395, 0], attributes: { [UNLOCKED]: ["61586:2336,7370,0:2->8"] } });
   await click(f, doorAt(2339, 7395));
   assert.equal(f.player.getAttribute(ROOM), rooms.DINING);
+});
+
+test("the gibbous moon key turns in three of its doors and breaks in the fourth", async (t) => {
+  // rsprox 4288: plain unlocks at lines 92602, 95710 and 100130, the break at 101358 (p1: 72429, 73264, 73387; 83396).
+  const KEY = h.core.ItemIdentifiers.GIBBOUS_MOON_KEY;
+  const lobbyDoor = doorAt(2327, 7360, 1);
+  const others = [...new Set(doors.filter((door) => door.key === KEY && door.passage !== lobbyDoor.passage)
+    .map((door) => door.passage))];
+  assert.equal(others.length, 3, "the key has four doors");
+  const saved = (passages) => passages.map((passage) => `${passage.locs[0]}:0->0`);
+  const open = async (passages) => {
+    const f = inCastle(t, { room: rooms.LOBBY, floor: 2, tile: [2327, 7361, 1], items: [KEY],
+      attributes: { [UNLOCKED]: saved(passages) } });
+    await click(f, lobbyDoor);
+    assert.equal(f.player.getAttribute(ROOM), rooms.DINING);
+    return f;
+  };
+  const second = await open(others.slice(0, 1));
+  assert.equal(second.messages.at(-1).text, "You use the gibbous moon key to unlock the door.");
+  assert.equal(second.player.getInventory().contains(KEY), true, "the key outlasts its second door");
+  const fourth = await open(others);
+  assert.equal(fourth.messages.at(-1).text, "You use the gibbous moon key to unlock the door. It breaks in the lock as you do so.");
+  assert.equal(fourth.player.getInventory().contains(KEY), false, "the fourth door breaks it");
 });
 
 test("the prisoners' scene leaves the player where the gibbous key can be picked up", () => {

@@ -38,9 +38,10 @@ const answer = async (f, text) => { if (h.shown(f)?.who === "menu") await h.choo
 
 test("the kitchen's items come back while they are needed, and not once they are used", async (t) => {
   const I = h.core.ItemIdentifiers;
-  for (const [name, item, tile, option, claimed, used] of [
+  // The sink's menu is the recorded "The sink is full of blood." Remove the plug./Leave it. (rsprox 4288 line 71026).
+  for (const [name, item, tile, option, claimed, used, yes = "Yes."] of [
     ["stomach", I.VENATOR_STOMACH, [2315, 7408], "search", { stomachClaimed: true }, { kitchenChestUnlocked: true }],
-    ["sink plug", I.SINK_PLUG, [2308, 7411], "inspect", { sinkPlugClaimed: true }, { larderSinkPlugged: true }],
+    ["sink plug", I.SINK_PLUG, [2308, 7411], "inspect", { sinkPlugClaimed: true }, { larderSinkPlugged: true }, "Remove the plug."],
     ["pipe", I.BROKEN_PIPE, [2356, 7400], "inspect", { larderSinkPlugged: true, larderSinkCollapsed: true, pipeClaimed: true }, { corpseOpened: true }],
     ["plunger", I.SYRINGE_PLUNGER, [2358, 7397], "search", { larderSinkCollapsed: true, plungerClaimed: true }, { kitchenChestUnlocked: true }],
     ["tongs", I.TONGS, [2311, 7417], "search", { corpseOpened: true, tongsClaimed: true }, { kitchenChestUnlocked: true }],
@@ -50,10 +51,10 @@ test("the kitchen's items come back while they are needed, and not once they are
     const f = castle(t, tile[0] < 2340 ? KITCHEN : LARDER, claimed);
     for (let round = 0; round < 2; round++) {
       assert.equal(click(f, tile, option).handled, true, name);
-      await answer(f, "Yes.");
+      await answer(f, yes);
       assert.equal(count(f, item), 1, `${name}: found again`);
       click(f, tile, option);
-      await answer(f, "Yes.");
+      await answer(f, yes);
       assert.equal(count(f, item), 1, `${name}: not a second one`);
       destroy(f, item);
     }

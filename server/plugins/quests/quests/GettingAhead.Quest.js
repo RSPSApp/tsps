@@ -1371,6 +1371,7 @@ module.exports = function registerGettingAheadQuest(api) {
     scrollItemZoom: 400,
     scrollItemPosition: [78, 128],
     completionJingleId: 154,
+    completionJingleLengthMs: 6325,
     rewardItemLabel: "3,000 Coins",
     otherRewards: ["Kebos Tannery Access"],
     buildJournal,

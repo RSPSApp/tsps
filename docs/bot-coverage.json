@@ -1190,15 +1190,26 @@
       "covers": [
         "Minigames/Impetuous Impulses"
       ],
-      "status": "doing",
-      "notes": "Bot (impetuous_impulses), plan and test exist and pass; waiting for its live run."
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/impetuous_impulses_solo.json",
+        "server/plugins/bots/plans/default/default-impetuous_impulses.json"
+      ],
+      "tests": [
+        "server/tests/impetuous-impulses-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-26",
+        "result": "On a local server a plan bot went from Lumbridge through the swamp shed to Zanaris, hunted Puro-Puro, traded with Elnock for a jar generator and more jars, banked 26 implings and went in again."
+      }
     },
     {
       "id": "mage-training-arena",
       "covers": [
         "Minigames/Mage Training Arena"
       ],
-      "status": "todo"
+      "status": "doing",
+      "notes": "Bot (mage_training_arena), plan and test exist and pass; waiting for its live run."
     },
     {
       "id": "mahogany-homes",
@@ -1321,8 +1332,18 @@
       "covers": [
         "Minigames/The Mess"
       ],
-      "status": "doing",
-      "notes": "Bot (the_mess), plan and test exist and pass; waiting for its live run."
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/the_mess_solo.json",
+        "server/plugins/bots/plans/default/default-the_mess.json"
+      ],
+      "tests": [
+        "server/tests/the-mess-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-26",
+        "result": "On a local server a plan bot walked into the Mess and served 52 dishes, changing between pineapple pizza, stew and meat pie as the soldiers tired of one."
+      }
     },
     {
       "id": "tithe-farm",
@@ -1369,8 +1390,19 @@
       "covers": [
         "Minigames/Warriors' Guild"
       ],
-      "status": "doing",
-      "notes": "Bot, plan and test exist (warriors_guild, all defenders from bronze to dragon); waiting for a live run that earns a defender."
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/warriors_guild_solo.json",
+        "server/plugins/bots/plans/default/default-warriors_guild.json"
+      ],
+      "tests": [
+        "server/tests/warriors-guild-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-26",
+        "result": "On a local server plan bots earned 200 tokens a visit from animated armour; two of three wore the bronze defender within 45 minutes and one had gone in again for the iron one."
+      },
+      "notes": "The whole ladder to the rune and dragon defenders is shown by the headless test; live only its first step."
     },
     {
       "id": "intelligence-gathering",

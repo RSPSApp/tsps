@@ -128,6 +128,8 @@ module.exports = function registerAKingdomDividedQuest(api) {
   const Scenes = createQuestScenes(api, { recoveryAttribute: SCENE_EXIT_ATTRIBUTE });
   const VARBIT_BUSY = 12393;
   const FUNERAL_ACTION = "WVk15p";
+  /** The meeting with Councillor Andrews, which follows the Judge's death (beginAndrews). */
+  const ANDREWS_MEETING = "kourend-s-last-princess-meeting-with-councillor-andrews";
   const FUNERAL_END = "tWEgbY";
   const FULLORE_RETURN = "fullore-return";
   const returningToFullore = (player) => Scenes.get(player)?.name === FULLORE_RETURN;
@@ -448,8 +450,6 @@ module.exports = function registerAKingdomDividedQuest(api) {
   const HUGHES_JUDGE_PORTAL_ID = 42442; // (1823,3684,0) Port Piscarilius re-entry
   /** Where a logout or a death in the fight comes back to: the tile the recorded player clicked the portal from. */
   const JUDGE_EXIT = [1822, 3686, 0];
-  /** Outside Kourend Castle, where the quest goes on once he is dead. */
-  const AFTER_JUDGE = [1634, 3684, 0];
   const ARCHIVE_DISPLAY_ID = 42443; // (1559,10219,0)
   const SETTLEMENT_PANEL_ID = 42447; // (1543,3892,0)
   const ROSE_BASEMENT_ENTRY_ID = 42456; // (1281,3763,0) shack crates/trapdoor
@@ -1203,11 +1203,6 @@ module.exports = function registerAKingdomDividedQuest(api) {
     const { player, npcId } = event;
     if (!player || typeof player.getAttribute !== "function") return false;
     if (event.clickType !== undefined && event.clickType !== 1) return false;
-    // The Andrews meeting at stage 24 plays over its cutscene; the generic dialogue still plays it.
-    if ((npcId === CUTSCENE_ANDREWS_ID || npcId === NpcIdentifiers.COUNCILLOR_ANDREWS_2) &&
-      stageOf(player) >= STAGE_JUDGE_DEAD && stageOf(player) < STAGE_FULLORE_OUTSIDE && !Scenes.get(player)) {
-      beginAndrews(player);
-    }
     if (!isStoryNpc(npcId)) return false;
     const stage = stageOf(player);
 
@@ -1788,19 +1783,28 @@ module.exports = function registerAKingdomDividedQuest(api) {
     });
   }
 
+  /**
+   * The meeting with Councillor Andrews follows the Judge's death without a talk (9405d683 ticks 4179-4300): dark under
+   * an empty box, set down at 1620,3669 two ticks on with Fullore and Andrews; the shot and the walk to 1615,3669 at nine,
+   * the light at ten, his first line at thirteen. The talk ends the scene at the end of its last line.
+   */
   function beginAndrews(player) {
     const scene = openCutscene(player, ANDREWS_SCENE, [[1600, 1630, 3660, 3692, 0]], { exit: [1615, 3669, 0] });
     if (!scene) return;
+    Scenes.hold(player);
     shot(scene, 2, () => {
       Scenes.place(player, [1620, 3669, 0]);
       Scenes.face(player, [1618, 3669]);
       scene.data.fullore = sceneActor(scene, NpcIdentifiers.COMMANDER_FULLORE_2, [1613, 3668, 0], [1613, 3670]);
       scene.data.andrews = sceneActor(scene, CUTSCENE_ANDREWS_ID, [1613, 3670, 0], [1613, 3668]);
-      Scenes.camera(player, [1621, 3669, 490], [1611, 3669, 290], CAMERA_SNAP);
     });
-    Scenes.later(scene, 4, () => {
-      Scenes.fade(player, false);
+    shot(scene, 9, () => {
+      Scenes.camera(player, [1621, 3669, 490], [1611, 3669, 290], CAMERA_SNAP);
       walkPlayer(scene, [1615, 3669, 0]);
+    });
+    Scenes.later(scene, 10, () => Scenes.fade(player, false));
+    shot(scene, 13, () => {
+      if (!play(player, CUTSCENE_ANDREWS_ID, ANDREWS_MEETING)) finishCutscene(player, scene, scene.data.exit);
     });
   }
 
@@ -2055,7 +2059,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
     Scenes.walk(kandur, [1631, 3688, 0]);
     Scenes.walk(fullore, [1631, 3690, 0]);
     walkPlayer(scene, [1634, 3686, 0]);
-    Scenes.camera(player, [1639, 3684, 460], [1634, 3686, 160], CAMERA_SNAP);
+    Scenes.camera(scene.owner, [1639, 3684, 460], [1634, 3686, 160], CAMERA_SNAP);
   }
 
   function councilMeeting(player, scene, event) {
@@ -2628,7 +2632,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
           // The kill counts for a player dying with him, or gone by now; their own way out stays theirs.
           if (!judgeFight.standing(killer, event.npc)) return;
           Scenes.end(killer, false);
-          killer.moveTo(new Location(...AFTER_JUDGE));
+          beginAndrews(killer);
         }
         return;
       case ASSASSIN_SETTLEMENT_ID:

@@ -174,6 +174,7 @@ test("the Council's arrest: the stage goes on inside the scene, Escape cannot cu
   assert.equal(h.stage(f), ACCORD, "not before the leaders arrive (1V4vkQ)");
   await continueUntil(f, () => h.shown(f)?.text === "Stand down, Captain Rachelle. This situation is now under my command.");
   assert.equal(h.stage(f), ARREST);
+  assert.deepEqual(f.camera.filter((c) => c.name === "sendCameraMoveTo").at(-1)?.args.slice(0, 3), [1639, 3684, 460], "the leaders-arrive shot (1V4vkQ)");
   assert.deepEqual(at(f), [1634, 3692, 0]);
   const line = h.shown(f);
   await h.dispatch(f, { type: "interface_close" });
@@ -201,4 +202,20 @@ test("the Council's arrest: the stage goes on with its step even when the scene 
   assert.equal(h.stage(f), ARREST, "1V4vkQ moves the stage on without its scene");
   await continueUntil(f, () => !h.shown(f), 120);
   assert.equal(h.stage(f), CORONATION);
+});
+
+test("Councillor Andrews at stage 24: an ordinary talk, with no scene (the meeting follows the Judge's death)", async (t) => {
+  // 11152 is the Andrews who stands in the castle at this stage (zeah_head_councillor_vis); 10926 is the cutscene's, with no Talk-to.
+  const f = actor(t, 24, CASTLE);
+  await h.talk(f, h.spawn(f, 11152, [1612, 3669, 0]));
+  assert.equal(h.shown(f)?.text, "Hi there.", "his own talk");
+  assert.equal(blocked(f), false, "free to move");
+  assert.equal(overlay(f), false, "no fade");
+  assert.equal(f.camera.some((c) => c.name === "sendCameraMoveTo"), false, "no camera shot");
+  await continueUntil(f, () => h.shown(f)?.who === "menu");
+  await h.dispatch(f, { type: "interface_close" });
+  h.ticks(f, 4);
+  assert.equal(h.shown(f), null, "Escape closes it");
+  assert.deepEqual(at(f), CASTLE, "left where they stood");
+  assert.equal(h.stage(f), 24);
 });

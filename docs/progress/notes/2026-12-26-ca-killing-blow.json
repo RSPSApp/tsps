@@ -1,0 +1,7 @@
+{
+  "item": "Clues, achievements & collections/Combat achievements",
+  "note": "2026-12-26, branch fix/ca-killing-blow: the tasks to kill a boss with a protection prayer on (Claw Clipper, Protection from Moss) now read the prayers at the moment the boss loses its last hitpoint. Before, they were read as one of the player's own hits seemed lethal, so a kill finished by poison or by another player's hit did not finish the task, and a lethal hit the boss outlived could decide it. Checked by server/tests/kings-and-single-boss-combat-achievements.test.cjs with the real King Black Dragon. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/kings-and-single-boss-combat-achievements.test.cjs"
+  ]
+}

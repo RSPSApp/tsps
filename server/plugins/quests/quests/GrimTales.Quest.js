@@ -1132,6 +1132,8 @@ module.exports = function registerGrimTalesQuest(api) {
     }));
   }
 
+  // World 512, rev 243, fa746e61c0834004a78ca44d04ed3a17 t11934/12305/12350.
+  // Play the private growth, shrinking and fall cues at our instant transitions.
   function waterMound(event) {
     const { player, itemId, itemSlot } = event;
     const objectId = shownObjectId(event);
@@ -1140,6 +1142,7 @@ module.exports = function registerGrimTalesQuest(api) {
       event.handled = true;
       playVariant(player, SYLAS_NPC_ID, "the-final-battle-watering-the-bean-mound");
       quest.setStage(player, STAGE_BEANSTALK_GROWN);
+      player.getPacketSender().sendSoundEffect(3677, 4, 0);
       return;
     }
     if (objectId !== EARTH_MOUND_OBJECT_ID) return;
@@ -1176,6 +1179,7 @@ module.exports = function registerGrimTalesQuest(api) {
     player.getInventory().deleteNumber(SHRINK_ME_QUICK_ITEM_ID, 1);
     playVariant(player, SYLAS_NPC_ID, "finishing-the-quest-shrinking-the-beanstalk");
     quest.setStage(player, STAGE_STALK_SHRUNK);
+    player.getPacketSender().sendSoundEffect(3675, 1, 0);
   }
 
   function chopBeanstalk(event) {
@@ -1192,6 +1196,7 @@ module.exports = function registerGrimTalesQuest(api) {
     }
     playVariant(player, SYLAS_NPC_ID, "finishing-the-quest-chopping-down-the-beanstalk");
     quest.setStage(player, STAGE_STALK_CUT);
+    player.getPacketSender().sendSoundEffect(3676, 1, 0);
   }
 
   function handleItemOnBeanstalk(event) {

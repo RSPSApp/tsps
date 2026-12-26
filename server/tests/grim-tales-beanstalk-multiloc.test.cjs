@@ -112,3 +112,40 @@ test('climbing down from the clouds lands beside the beanstalk, not inside it', 
   assert.deepEqual(a.at(), [2920, 3426, 0]);
   assert.equal(core.RegionManager.blocked(a.p.getLocation(), null), false);
 });
+
+// World 512, rev 243, fa746e61c0834004a78ca44d04ed3a17. The sounds accompany
+// the stalk changes. The quest here does not play the intervening camera scenes.
+for (const [action, from, to, item, sound, loops] of [
+  ['grow', STAGE.PLANTED, STAGE.GROWN, 'WATERING_CAN_8_', 3677, 4], // t11934
+  ['shrink', STAGE.GOBLIN_GIVEN, STAGE.SHRUNK, 'SHRINK_ME_QUICK', 3675, 1], // t12305
+  ['chop', STAGE.SHRUNK, STAGE.CUT, 'DRAGON_AXE', 3676, 1], // t12350
+]) {
+  test(`beanstalk ${action} sends one private sound only on success`, t => {
+    const { encodeSound } = require('../dist/net/protocol/ClientProtocol');
+    const expected = encodeSound(sound, { loops, delay: 0 });
+    const a = actor(t, from);
+    const observer = actor(t, from);
+    function listen(player) {
+      const packets = [];
+      player.getSession().sendClientPacket = frame => {
+        if (frame[0] === expected[0]) packets.push(frame);
+        return true;
+      };
+      return packets;
+    }
+    const mine = listen(a.p);
+    const nearby = listen(observer.p);
+    if (action === 'chop') a.click('Chop'); // no axe
+    else if (action === 'shrink') a.click('Chop'); // too large
+    else a.use(core.ItemIdentifiers.WATERING_CAN); // empty
+    assert.equal(a.stage(), from);
+    assert.deepEqual(mine, []);
+    const id = core.ItemIdentifiers[item];
+    a.p.getInventory().adds(id, 1);
+    if (action === 'chop') a.click('Chop');
+    else a.use(id);
+    assert.equal(a.stage(), to);
+    assert.deepEqual(mine, [expected]);
+    assert.deepEqual(nearby, []);
+  });
+}

@@ -265,7 +265,7 @@ otherwise empty arena immediately shows its current normal-attack circle.
 | 10, then every 6 | Jaguars attack (animation 10959, sounds 8819 and 7878). Each cleaves the two tiles in front for up to 9, and pools hit for up to 6. Jaguar damage heals the Moon 3x and pool damage 2x. A hit shows loc animation `vfx_djinn_blood_pool_attack_01` on the pool tile and projectile 2227 to the Moon. | capture; Wiki |
 | - | Hitting the jaguar by the safe glyph gives back the sapped hitpoints: a heal hitsplat of `floor(damage / 5)`, capped by remaining `pmoon_boss_ad_hp` and missing player HP (recording 1693: 32→6, 10→2, 36→3 capped). `pmoon_boss_ad_hp` counts down to 0. At 0: "This jaguar doesn't possess any of your blood!" | capture; Wiki (up to 25) |
 | ~43 | The floor locs despawn (animation 10980). Jaguars play 10960 and lose their ops. | capture |
-| ~45 | Moon attackable again. The next circle spawns at glyph 1, and the focus becomes 1 eight ticks later. Jaguars are removed two ticks later. | capture |
+| ~45 | Moon attackable again. The focus is 0 again (7 of 7: 1693 tick 2946, 3276 ticks 29975 and 30131, 1104 ticks 24554, 25958, 26114 and 26270). The next circle spawns at glyph 1, and the focus becomes 1 eight ticks later. Jaguars are removed two ticks later. | capture |
 
 ### Blood Rain (Full Moon)
 
@@ -324,7 +324,7 @@ cold (3276 tick 30293, 1104 tick 24201), not damage every tick.
 | - | A player who walks in partway through gets a smaller block: rsprox 1104 enters at tick 21 (the weapon freezes at 22) and gets `ad_hp` 48, six punches. Ours scales the 72 to the time left between the freeze (4) and the burst (51), rounded up to whole punches; one capture, so the exact formula is a fit. In after the burst, nothing freezes. | capture 1104; Wiki (specials scale to the time left on entry) |
 | 9-51 | The Moon loses about 7-8 hitpoints every 8 ticks while away. | capture |
 | 51 | All blocks explode (11035, sound 8924) and are removed a tick later. The circle returns at glyph 5. | capture |
-| 55 | The Moon comes back (`jump=true`, 11011). Focus 4, then 5. | capture |
+| 55 | The Moon comes back (`jump=true`, 11011). The focus is 4 again a tick later (5 freezes of 5: 1693 tick 2767, 3276 tick 30375, 1104 ticks 24270, 26766 and 26958; whenever the block was broken, and for a player who walked in part-way, 1104 tick 26921), and 5 at 58. | capture |
 
 Not breaking the block in time does up to 28 damage. With no weapon equipped, the player gets "With no weapon in hand, your hands
 begin to freeze over!" and takes 3-15 damage (Wiki; 9 in the rev-243 local recording, the only one with this message: no archive recording has it), and still has to break the block. Logging out leaves the weapon with Eyatlalli (Wiki). Ours: with room in the hands, the inventory or the bank it comes back as the player leaves; without any it is saved and comes back at the login, at their feet if there is still no room. A lost connection that still holds them in the fight counts as leaving.

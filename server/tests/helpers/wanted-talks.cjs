@@ -39,7 +39,7 @@ const chat = (f) => f.player.getPacketSender().getChatboxGroupId();
 function stand(talk = {}) {
   const over = [];
   const f = h.actor({ after: (leave) => over.push(leave) }, { done: DONE, at: talk.at ?? AT, stage: talk.stage ?? 0, attributes: talk.attributes ?? {} });
-  f.leave = () => over[0]();
+  f.leave = () => { over[0](); h.core.World.getNpcs().releaseHeldSlots(); };
   f.player.setAttribute("quest.points", 40);
   for (const [id, amount = 1] of (talk.items ?? []).map((item) => [item].flat())) f.player.getInventory().add(new h.core.Item(id, amount), false);
   f.player.getPacketSender().sendInterfaceRemoval(); // the scroll of the quests done before it

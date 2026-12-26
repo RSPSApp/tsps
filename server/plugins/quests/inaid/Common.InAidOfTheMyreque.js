@@ -41,9 +41,9 @@ function createCommon(api, state) {
   /** Into the pack while there is room, or on the floor. */
   function give(player, itemId, amount = 1) {
     const inventory = player.getInventory();
-    const stackable = api.core.ItemDefinition.forId(itemId)?.isStackable?.() === true;
-    if ((stackable && inventory.getAmount(itemId) > 0) || freeSlots(player) > 0) inventory.add(new api.core.Item(itemId, amount));
-    else dropOwnerOnly(player, itemId, amount);
+    const fits = inventory.getAddableAmount(new api.core.Item(itemId, amount));
+    if (fits > 0) inventory.add(new api.core.Item(itemId, fits));
+    if (fits < amount) dropOwnerOnly(player, itemId, amount - fits);
   }
 
   /**

@@ -450,6 +450,26 @@ test("the finds: rubbish at scoop 2 (doublebox, nails and glass), the plaster at
   assert.equal(p.getInventory().getAmount(7624), 1, "the bucket's second load");
 });
 
+for (const [start, packed, dropped] of [[2_147_483_645, 2, 8], [2_147_483_647, 0, 10]]) {
+  test(`scoop 2 with ${start} bronze nails keeps ${packed} more and drops ${dropped} for the player alone`, (t) => {
+    const { p } = cellar(t, 1, { [V.MESSAGE]: 1 });
+    const inventory = p.getInventory();
+    inventory.add(new core.Item(I.RUNE_PICKAXE, 1));
+    inventory.add(new core.Item(I.SPADE, 1));
+    inventory.add(new core.Item(7622, 1));
+    inventory.add(new core.Item(I.BRONZE_NAILS, start));
+    mineAndScoop(p, sceneLocs(p)[0]);
+    const gained = inventory.getAmount(I.BRONZE_NAILS) - start;
+    const nails = core.ItemOnGroundManager.ownedBy(p.getUsername()).filter((item) => item.getItem().getId() === I.BRONZE_NAILS);
+    assert.equal(gained + nails.reduce((sum, item) => sum + item.getItem().getAmount(), 0), 10);
+    assert.equal(gained, packed);
+    assert.deepEqual(nails.map((item) => item.getItem().getAmount()), [dropped]);
+    const { createdTick, privateUntilTick, expiresTick } = core.ItemOnGroundManager.getTiming(nails[0]);
+    assert.deepEqual([privateUntilTick, expiresTick - createdTick], [0, 200]);
+    assert.ok(nails[0].getPosition().equals(p.getLocation()));
+  });
+}
+
 test("the plaster at scoop 5 with a full bag goes into the bucket (t921)", (t) => {
   const { p, seen } = cellar(t, 4, { [V.MESSAGE]: 1 });
   p.getInventory().add(new core.Item(I.RUNE_PICKAXE, 1));

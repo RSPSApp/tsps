@@ -46,8 +46,8 @@ does not move the player away from their normal respawn or logout position.
   9358 (both on a Leagues V world; the destinations were chosen on 6858 and 9329). The reviewer of
   [#9426](https://github.com/RSPSApp/tsps/pull/9426) read the same for the league task in two more revision 227 recordings, not
   public: 910223 (959, 960, 986) and 910396 (9008, 9009, 9035).
-- Ours, no recording shows it: the Trailblazer Reloaded Dragon axe (or) carves with the first Trailblazer axe's animation. The
-  cache has no canoe carving with that axe.
+- Ours, no recording shows it: the Trailblazer Reloaded Dragon axe (or) and both Infernal axes (or) carve with the first
+  Trailblazer Dragon axe (or)'s animation. The cache has no canoe carving with those axes.
 - Ours, no recording shows it: a player who dies while rowing dies on the dock the trip left from, with the grave and anything
   dropped there. After the landing, they die at the landing.
 - River Lum on [rsprox.com](https://rsprox.com), revision 243, 18-20 December 2026, normal world 498: nine

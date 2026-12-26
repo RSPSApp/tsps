@@ -397,8 +397,9 @@ function shape({ player, object }) {
 /** The carving animation with this axe in hand: the cache names it after the one the axe chops with. */
 function carvingSequence(axe) {
   const name = core.CacheDefinitions.getSeqName(axe.animationId)?.replace("woodcutting", "canoeing_carve");
-  // Ours: the cache has none with the Trailblazer Reloaded Dragon axe (or), so it carves with the first Trailblazer axe's.
-  return core.CacheDefinitions.getSeqId(name) ?? core.CacheDefinitions.getSeqId(name?.replace("_reloaded", ""));
+  // Ours: of the four Trailblazer axes (or) the cache only has the first Dragon one's, so the others carve with it.
+  return core.CacheDefinitions.getSeqId(name)
+    ?? core.CacheDefinitions.getSeqId(name?.replace(/trailblazer(_reloaded)?_axe(_no_infernal)?$/, "trailblazer_axe_no_infernal"));
 }
 
 function carve(player, station, type) {

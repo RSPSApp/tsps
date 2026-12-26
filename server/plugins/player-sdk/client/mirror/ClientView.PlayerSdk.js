@@ -63,7 +63,7 @@ const SENDER_METHODS = Object.freeze({
   sendDeleteIgnore: "event", sendShowClanChatOptions: "event", sendToggle: "event",
   sendWorldMapPosition: "event", toggleWorldMap: "event", closeWorldMap: "event", worldMapLocation: "event",
   sendEnableNoclip: "event", sendSystemUpdate: "event", sendLogout: "event", sendExit: "event",
-  sendURL: "event", sendUrlOpen: "event", holdBusyModal: "event", setBusyModal: "event",
+  sendUrlOpen: "event", holdBusyModal: "event", setBusyModal: "event",
   // Reads of the sender's own state.
   constructor: "query", getCameraState: "query", getChatboxGroupId: "query", getChatboxOwner: "query",
   getInterruptibleInterfaceOpens: "query", getSubInterfaceAt: "query", getVarbit: "query", getVarp: "query",

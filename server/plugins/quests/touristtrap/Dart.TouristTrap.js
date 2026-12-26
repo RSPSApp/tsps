@@ -4,6 +4,7 @@ const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
 const { giveReward } = require("../QuestRuntime");
 const { Stage, PAGE } = require("./Stages.TouristTrap");
 const { onTalk } = require("./Talks.TouristTrap");
+const FLETCHING_FEATHERS = require("../../skills/data/fletching.json").alternatives["@feathers"];
 
 /**
  * The prototype dart: Al Shabim's permission, the experimental anvil, the feathers and the hand-in.
@@ -69,6 +70,12 @@ function createDart(api, { startTranscript, stageOf, advance, succeeds, giveItem
   const { ItemIdentifiers: Item, Skill, StatementDialogue } = core;
   /** player -> whether the tip being forged will come out. */
   const forging = new WeakMap();
+  /** player -> the kind of feather they used on the tip. */
+  const attaching = new WeakMap();
+  /** Every feather Fletching takes; the Wiki has a recipe for each, ten of one kind (Prototype dart). */
+  const FEATHERS = new Set(FLETCHING_FEATHERS.map((entry) => Item[entry.item ?? entry]));
+  /** Wiki (Gryphon feather): it goes on the tip, the tip used on it does nothing. */
+  const USED_ONLY = new Set(FLETCHING_FEATHERS.filter((entry) => entry.usedOnly).map((entry) => Item[entry.item]));
 
   const holds = (player, itemId, amount = 1) => player.getInventory().getAmount(itemId) >= amount;
   const take = (player, itemId, amount = 1) => player.getInventory().deleteNumber(itemId, amount);
@@ -79,7 +86,7 @@ function createDart(api, { startTranscript, stageOf, advance, succeeds, giveItem
   /** Which of the dart's materials are missing: 1 the bar, 2 the feathers, 4 the hammer. */
   function missingMaterials(player) {
     return (holds(player, Item.BRONZE_BAR, BRONZE_BARS_REQUIRED) ? 0 : 1)
-      | (holds(player, Item.FEATHER, FEATHERS_REQUIRED) ? 0 : 2)
+      | ([...FEATHERS].some((feather) => holds(player, feather, FEATHERS_REQUIRED)) ? 0 : 2)
       | (holds(player, Item.HAMMER) ? 0 : 4);
   }
 
@@ -181,14 +188,17 @@ function createDart(api, { startTranscript, stageOf, advance, succeeds, giveItem
   function useOnItem(event) {
     const { player } = event;
     const used = [event.usedItemId, event.usedWithItemId];
-    if (!used.includes(Item.FEATHER) || !used.includes(Item.PROTOTYPE_DART_TIP)) return;
+    const feather = used.find((itemId) => FEATHERS.has(itemId));
+    if (feather === undefined || !used.includes(Item.PROTOTYPE_DART_TIP)) return;
+    if (USED_ONLY.has(event.usedWithItemId)) return;
     event.handled = true;
+    attaching.set(player, feather);
     if (canFletch(player)) talk(player, FEATHERS_VARIANT);
   }
 
   function canFletch(player) {
     if (!holds(player, Item.PROTOTYPE_DART_TIP)) return false;
-    if (!holds(player, Item.FEATHER, FEATHERS_REQUIRED)) {
+    if (!holds(player, attaching.get(player), FEATHERS_REQUIRED)) {
       player.sendMessage("You need 10 feathers to fletch the prototype dart.");
       return false;
     }
@@ -201,7 +211,7 @@ function createDart(api, { startTranscript, stageOf, advance, succeeds, giveItem
 
   function followFletching(event) {
     const { player, stepId } = event;
-    if (stepId === TRIES_FEATHERS_MESSAGE) event.box = { items: [Item.FEATHER] };
+    if (stepId === TRIES_FEATHERS_MESSAGE) event.box = { items: [attaching.get(player)] };
     else if (stepId === PERSEVERES_MESSAGE) event.box = { statement: true };
     else if (stepId === DART_MADE_MESSAGE) {
       // The tip, the feathers and the level (a boost runs out) are asked for again; without them nothing is spent.
@@ -219,7 +229,7 @@ function createDart(api, { startTranscript, stageOf, advance, succeeds, giveItem
 
   /** Not recorded. The Wiki's guide has "30-50+" feathers brought at low Fletching, so a failure spends the ten. */
   function wasteFeathers(player) {
-    take(player, Item.FEATHER, FEATHERS_REQUIRED);
+    take(player, attaching.get(player), FEATHERS_REQUIRED);
     player.sendMessage("You fail to attach the feathers to the dart tip.");
   }
 
@@ -229,7 +239,7 @@ function createDart(api, { startTranscript, stageOf, advance, succeeds, giveItem
       busyVarbit: true,
       onFinish: (completed) => {
         if (!completed || !canFletch(player)) return;
-        take(player, Item.FEATHER, FEATHERS_REQUIRED);
+        take(player, attaching.get(player), FEATHERS_REQUIRED);
         take(player, Item.PROTOTYPE_DART_TIP);
         giveItem(player, Item.PROTOTYPE_DART);
         player.getSkillManager().addExperiences(Skill.FLETCHING, DART_FLETCHING_XP);

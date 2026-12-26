@@ -31,6 +31,7 @@ after(() => window(false));
 
 // Through the real scheduler: the Easter grant goes through events:grant-reward, which trusts only its window.
 const { setWindow } = require("./helpers/event-window.cjs");
+const { unlockLines, unlockSaid } = require("./helpers/holiday-unlock-lines.cjs");
 function window(active) { setWindow(PM, KEY, active); }
 function fixture(name = "easterqa") {
   const { PlayerSession } = require("../dist/net/PlayerSession");
@@ -136,6 +137,7 @@ test("a full hunt grants Archibald, the play-time eggs and every Diango Easter u
   assert.equal(state(p).complete, true);
   assert.deepEqual(p.getAttribute("emotes:unlocked"), ["emote_bunny_hop"], "any Easter event unlocks Rabbit Hop (Wiki)");
   assert.equal(messages.filter(m => m === "You've unlocked an emote: <col=ef1020>Rabbit Hop</col>").length, 1);
+  assert.deepEqual(unlockSaid(messages), unlockLines(c, Rewards.UNLOCKS.filter(symbol => symbol !== "easter26_egg_companion")), "Archibald is handed over");
   assert.equal(count(p, "easter26_egg_companion"), 1);
   assert.equal(count(p, "cert_easter_egg"), 2);
   assert.equal(count(p, "easter26_runaway_egg"), 0);

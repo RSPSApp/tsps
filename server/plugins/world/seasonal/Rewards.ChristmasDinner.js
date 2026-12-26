@@ -92,6 +92,11 @@ function plan(api,player,revision){
   return {items:copy.getItems(),rewards};
 }
 
+/** The items received, then the earlier events' that only now wait at Diango. */
+function announceRewards(api,player,rewards,unlocked){
+  EventEnding.received(api,player,rewards.slice(0,COSMETICS.length).map(row=>row.id));
+  EventEnding.unlocked(api,player,unlocked.filter(symbol=>!COSMETICS.includes(symbol)));
+}
 function claim(api,player,revision){
   // This plan keeps the event's own gates (progress, the platter, 12 free slots, rares
   // eligibility); EventScheduler's grant re-plans on the live inventory, takes the platter,
@@ -99,7 +104,7 @@ function claim(api,player,revision){
   const next=plan(api,player,revision);if(!next)return false;
   const grant={player,eventKey:EVENT_KEY,completion:EVENT_KEY,
     rewards:next.rewards.map(row=>({itemId:row.id,amount:row.amount})),
-    take:[{itemId:Progress.platterId(api),amount:1}],unlock:[...UNLOCKS]};
+    take:[{itemId:Progress.platterId(api),amount:1}],unlock:[...UNLOCKS],announce:announceRewards.bind(null,api,player,next.rewards)};
   api.emitCustomEvent('events:grant-reward',grant);
   if(grant.granted!==true){
     // The completion is recorded but the progress is not (a rolled-back save): the rewards were
@@ -115,7 +120,6 @@ function claim(api,player,revision){
   }
   if(!Progress.complete(api,player,revision))throw new Error('Christmas completion changed during synchronous reward commit');
   // As live's own ending of it shows: https://www.youtube.com/watch?v=zMOOL1CZhhk at 6:28.
-  EventEnding.received(api,player,next.rewards.slice(0,COSMETICS.length).map(row=>row.id));
   EventEnding.completed(player,{holiday:'Christmas',title:TITLE});
   return true;
 }

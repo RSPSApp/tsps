@@ -87,8 +87,9 @@ test("the world holds the varbit forms on the recorded tiles, and nobody who sho
 test("a save at every stage: she is upstairs at 3-24 and on the throne at 68, and only then answers", async (t) => {
   for (const stage of STAGES) {
     const f = relogin(t, actor(t, stage, [1673, 3158, 2]));
-    // A login at 8 left the Enforcer's fight: back to 7, where the painting can be used (final-dawn-way-back.test.cjs).
-    assert.equal(h.stage(f), { 8: 7, 25: 26 }[stage] ?? stage, `the save's stage ${stage}`);
+    // A login at 8 left the Enforcer's fight: back to 7, where the painting can be used (final-dawn-way-back.test.cjs);
+    // one at 54 opens the chambers (final-dawn-letters-statue.test.cjs).
+    assert.equal(h.stage(f), { 8: 7, 25: 26, 54: 55 }[stage] ?? stage, `the save's stage ${stage}`);
     const upstairs = stand(f, UPSTAIRS), throne = stand(f, THRONE);
     const isUp = stage >= 3 && stage <= 24, sits = stage === 68;
     assert.equal(upstairs.getContentId(f.player) === UPSTAIRS_FORM, isUp, `upstairs at ${stage}`);

@@ -77,8 +77,9 @@
  *    Ladders plugin with an explicit destination, which sends the recorded climb messages.
  *  - The 10,000 coins and the three diamonds go through the engine's reward overflow path, so a full
  *    bag drops them at the player's feet instead of losing them.
- *  - The throne object (4771) stays with this plugin; after Monkey Madness II it plays MM2's canonical
- *    "after-completing-monkey-madness-ii" page, since MM2 releases its own Awowogei when it completes.
+ *  - The throne object (4771) stays with this plugin until Monkey Madness II claims it through
+ *    "monkey-madness-ii:awowogei-ownership" (from its Garkor briefing on); then this plugin yields
+ *    the throne Talk-to and MM2 answers it itself, including its post-quest page.
  *
  * Not covered: the plank over the dungeon's rock trap and Tutab selling talismans after the first
  * greegree (Wiki; not recorded), the 1/256 banana clue, and the King's words for a lost seal (the
@@ -211,11 +212,6 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
   // 5264 is the matching "Awowogei" NPC definition, used as the chathead.
   const AWOWOGEI_OBJECT_ID = ObjectIdentifiers.AWOWOGEI; // 4771
   const AWOWOGEI_CHATHEAD_ID = NpcIdentifiers.AWOWOGEI_3; // 5264
-  // Monkey Madness II spawns its own Awowogei (6812) and releases it when the
-  // quest completes; the throne object stays here, so the chathead for MM2's
-  // canonical post-quest page is the same npc.
-  const AWOWOGEI_MM2_CHATHEAD_ID = NpcIdentifiers.AWOWOGEI_4; // 6812
-  const AWOWOGEI_PAGE = "Awowogei";
 
   // The wiki's requirement list: The Grand Tree and Tree Gnome Village must be
   // finished before Narnode asks for help. The quest has no skill requirement.
@@ -1807,14 +1803,11 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
     const option = optionOf(event);
 
     if (objectId === AWOWOGEI_OBJECT_ID && option === "Talk-to") {
-      if (questComplete(player, "monkey_madness_ii")) {
-        // Monkey Madness II owns the post-completion conversation and releases
-        // its own Awowogei when it completes; the throne object stays with this
-        // plugin, so it plays MM2's canonical page.
-        event.handled = true;
-        startTranscript(api, player, AWOWOGEI_MM2_CHATHEAD_ID, AWOWOGEI_PAGE, "after-completing-monkey-madness-ii");
-        return;
-      }
+      // Monkey Madness II says when it owns the throne talk; yield without
+      // claiming it so MM2's object handler answers.
+      const request = { player, owned: false };
+      api.emitCustomEvent("monkey-madness-ii:awowogei-ownership", request);
+      if (request.owned) return;
       event.handled = true;
       talkAwowogei(player);
       return;

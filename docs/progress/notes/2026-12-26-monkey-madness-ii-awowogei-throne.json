@@ -1,0 +1,5 @@
+{
+  "item": "Quests/Monkey Madness II",
+  "note": "2026-12-26, branch fix/monkey-madness-ii-awowogei-throne: the Awowogei throne object (4771) now answers with Monkey Madness II's own talks from Garkor's briefing (stage 60) on, including the post-quest page (Wiki, Transcript:Monkey Madness II and Transcript:Awowogei). Monkey Madness II claims the throne through the monkey-madness-ii:awowogei-ownership event and Monkey Madness I keeps it before then, so its own talks are unchanged. The owner-only mm2_awowogei (6812) that stood beside the throne is gone; 6812 is only the chathead. Zooknock's Kruk-greegree making stays a functional message: Transcript:Monkey Madness II has no Zooknock section, Transcript:Zooknock only the post-quest talk, and no capture of it was found. The balloon-route varbit zep_multi_gno (2870) is set by no plugin and sent in no capture, so Enlightened Journey completion still stands in for it. Existing task statuses are unchanged.",
+  "implementedIn": ["server/tests/monkey-madness-ii-awowogei-throne.test.cjs"]
+}

@@ -2991,16 +2991,19 @@ module.exports = function registerTheFinalDawnQuest(api) {
     [4, 0], [3, 0], [2, 1], [2, 2], [3, 2], [2, 2],
   ];
 
+  // rsprox 1162 (9590-9660) and 3128 (2273-2447): the first wave stands in the hall, the later ones come in by its
+  // south way, wherever the player is.
+  const FIRST_WAVE_TILES = [[1310, 9356], [1312, 9356], [1314, 9355], [1315, 9353]];
+  const LATER_WAVE_TILES = [[1311, 9346], [1312, 9346]];
+
   function spawnCultistWave(player) {
     if (ownedNpcAlive(player, new Set([CULTIST_MELEE_ID, CULTIST_RANGED_ID]))) return;
     const wave = Math.min(6, Math.max(1, Number(player.getAttribute(WAVE_ATTRIBUTE)) || 1));
     const [melee, ranged] = WAVE_COMPOSITION[wave - 1];
-    const tile = player.getLocation();
-    for (let i = 0; i < melee; i++) {
-      spawnSceneNpc(player, { id: CULTIST_MELEE_ID, x: tile.getX() + 1 + (i % 2), y: tile.getY() + Math.floor(i / 2), z: tile.getZ(), wanderRadius: 2, owner: player, ownerOnly: true });
-    }
-    for (let i = 0; i < ranged; i++) {
-      spawnSceneNpc(player, { id: CULTIST_RANGED_ID, x: tile.getX() - 1 - (i % 2), y: tile.getY() + Math.floor(i / 2), z: tile.getZ(), wanderRadius: 2, owner: player, ownerOnly: true });
+    const tiles = wave === 1 ? FIRST_WAVE_TILES : LATER_WAVE_TILES;
+    for (let i = 0; i < melee + ranged; i++) {
+      const [x, y] = tiles[i % tiles.length];
+      spawnSceneNpc(player, { id: i < melee ? CULTIST_MELEE_ID : CULTIST_RANGED_ID, x, y, z: 2, wanderRadius: 2, owner: player, ownerOnly: true });
     }
   }
 

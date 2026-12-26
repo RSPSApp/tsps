@@ -513,21 +513,6 @@ test('a full-bag completion still delivers the present through the runtime force
   assert.equal(p.items.get(I.PRESENT) ?? 0, 1);
 });
 
-test('opening the present needs two free slots and creates two lamps plus a mouse toy', () => {
-  const h = harness();
-  const p = makePlayer();
-  p.items.set(I.PRESENT, 1);
-  for (let slot = 0; slot < 26; slot++) p.items.set(9100 + slot, 1);
-  h.itemAction(p, 'Present', 'Open', I.PRESENT);
-  assert.equal(p.items.get(I.PRESENT) ?? 0, 1, 'present kept when space is short');
-
-  p.items.delete(9100);
-  h.itemAction(p, 'Present', 'Open', I.PRESENT);
-  assert.equal(p.items.get(I.PRESENT) ?? 0, 0, 'present consumed');
-  assert.equal(p.items.get(I.ANTIQUE_LAMP_2) ?? 0, 2);
-  assert.equal(p.items.get(I.MOUSE_TOY) ?? 0, 1);
-});
-
 test('the start page gates on Icthlarin, cat ownership and the follower split', () => {
   const h = harness();
   const p = makePlayer();

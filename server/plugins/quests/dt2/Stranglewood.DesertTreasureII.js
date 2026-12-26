@@ -80,6 +80,7 @@ const AMBUSH = {
 };
 
 const { onTheWay } = require("../../world/Landing");
+const { sceneLayers } = require("../../world/AtmosphereOverlay");
 
 module.exports = function createStranglewood(api, ctx) {
   const { I, N, keys, inChapter, has, syncNativeProgress, markBossStarted, showChapterTitle, openAfterLanding, ghorrock, spawned, nextTicks } = ctx;
@@ -240,10 +241,10 @@ module.exports = function createStranglewood(api, ctx) {
     p.getMovementQueue?.().reset?.();
     const stillComing = onTheWay(p);
     arenaScenes.set(p, stillComing);
-    ghorrock.fadeOut(p);
+    const screen = sceneLayers(p, ghorrock.fadeOut(p));
     nextTicks(p, ARENA_SCENE.fadeTicks, () => {
       // Teleported out or dead meanwhile: the rocks take them again, and the screen opens.
-      if (!stillComing()) return ghorrock.reopen(p);
+      if (!stillComing()) return ghorrock.reopen(p, screen.black());
       setCutsceneInterface(p, true);
       const [vx, vy] = ARENA_SCENE.vardorvisTile;
       const vardorvis = api.core.NPC.create(ARENA_SCENE.npc, new api.core.Location(vx, vy, 0));
@@ -266,7 +267,7 @@ module.exports = function createStranglewood(api, ctx) {
         if (over) return;
         if (stillComing()) return action();
         end();
-        ghorrock.reopen(p);
+        ghorrock.reopen(p, screen.black());
       });
       // Asked every tick, so whoever leaves the scene gets their own camera and tabs back at once, not at its end.
       const watch = () => step(1, watch);
@@ -279,29 +280,29 @@ module.exports = function createStranglewood(api, ctx) {
       step(2, () => {
         const { centre, to, height, cycles } = ARENA_SCENE.arc;
         p.getPacketSender().sendCameraMoveArc?.(vx + centre[0], vy + centre[1], vx + to[0], vy + to[1], height, cycles);
-        ghorrock.fadeIn(p);
+        screen.show(() => ghorrock.fadeIn(p));
       });
-      step(ARENA_SCENE.titleTicks, () => showChapterTitle(p, "Vardorvis"));
-      step(ARENA_SCENE.endTicks, () => ghorrock.fadeOut(p));
+      step(ARENA_SCENE.titleTicks, () => showChapterTitle(p, "Vardorvis", { screen }));
+      step(ARENA_SCENE.endTicks, () => screen.darken(() => ghorrock.fadeOut(p)));
       step(ARENA_SCENE.endTicks + ARENA_SCENE.fadeTicks, () => {
         end();
-        enterSite(p);
+        enterSite(p, screen.black());
       });
     });
     return true;
   }
 
-  function enterSite(p) {
+  function enterSite(p, black) {
     const request = { player: p, session: null, handled: false };
     api.emitCustomEvent("vardorvis:quest-enter", request);
     if (!request.session) {
-      openAfterLanding(p);
+      openAfterLanding(p, black);
       return;
     }
     p.setAttribute(keys.ATTR_VARDORVIS_AREA, request.session.area);
     markBossStarted(p, "vardorvis");
     syncNativeProgress(p);
-    openAfterLanding(p);
+    openAfterLanding(p, black);
   }
 
   /** rsprox 1703 [3754]: the kill sends 40 -> 42; the boss plugin has already counted it. */

@@ -11352,7 +11352,7 @@ function lassarHarness() {
     has: (p, id) => p.getInventory().getAmount(id) > 0,
     talk: (_p, npcId, variant) => talks.push({ npcId, variant }),
     nextTicks: (_p, ticks, action) => timers.push({ at: now + ticks, action }),
-    showChapterTitle: (_p, text) => titles.push(text),
+    showChapterTitle: (_p, text) => titles.push(text), liftFade() {},
     // The landing and the light; the black, the minimap and the hold are in dt2-chapter-title-screen.test.cjs, tick by tick.
     startRide: (_p, { title, land, lit }) => {
       const landing = title ? 16 : 3;

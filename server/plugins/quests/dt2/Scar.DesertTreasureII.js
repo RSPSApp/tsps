@@ -9,6 +9,7 @@
 const { died, landing, onTheWay, taken } = require("../../world/Landing");
 const CameraShake = require("../../interface/CameraShake.plugin");
 const { createQuestScenes } = require("../QuestScenes");
+const { holds, sceneLayers } = require("../../world/AtmosphereOverlay");
 const { sendBossKillCount } = require("../../interface/BossKillCount.plugin");
 
 /** Chat lines rsprox 1703 sends for each level of disturbance (type 0, with sound 2655). */
@@ -270,9 +271,9 @@ module.exports = function createScar(api, ctx) {
       execute() { this.stop(); if (p.isRegistered?.() !== false) action(); }
     })());
   }
-  /** A scene the player left (a teleport, a death) stops short of its fade in: the screen opens all the same, unless other content has taken the overlay. */
-  function reopen(p) {
-    if (p.getPacketSender().getSubInterfaceAt?.((161 << 16) | 1)?.groupId === 174) Scenes.fade(p, false);
+  /** A scene the player left (a teleport, a death) stops short of its fade in: its own `black` lifts all the same, and what has taken the overlay since stays. */
+  function reopen(p, black) {
+    if (holds(p, black)) Scenes.fade(p, false);
   }
   function animate(p, id) { p.performAnimation?.(new Animation(id)); }
   function sound(p, id, delay = 0) { p.getPacketSender().sendSound(id, 0, delay); }
@@ -402,9 +403,10 @@ module.exports = function createScar(api, ctx) {
     const queue = p.getMovementQueue?.();
     queue?.reset?.();
     queue?.setBlockMovement?.(true);
+    let black = null;
     later(p, 3, () => {
       p.sendMessage(SHIP_BURNED);
-      Scenes.fade(p, true);
+      black = Scenes.fade(p, true);
       p.getPacketSender().sendVarbit(6719, 2);
     });
     later(p, 6, () => { for (let i = 0; i < 5; i++) sound(p, SHIP_BURN_SOUND, i * 30); });
@@ -420,7 +422,7 @@ module.exports = function createScar(api, ctx) {
       p.getMovementQueue?.().setBlockMovement?.(false);
       // Teleported out or dead meanwhile: the Scar does not spit them out, and they keep the key.
       if (!stillComing()) {
-        reopen(p);
+        reopen(p, black);
         return void p.getPacketSender().sendVarbit(6719, 0);
       }
       Scenes.fade(p, false);
@@ -549,10 +551,10 @@ module.exports = function createScar(api, ctx) {
   function finishMemoryRoom(p, { area, exit, passages, done }) {
     const stillComing = onTheWay(p);
     sound(p, 2195);
-    Scenes.fade(p, true);
+    const black = Scenes.fade(p, true);
     later(p, 4, () => {
       // Teleported out or dead meanwhile: the room isn't left, the growths can be touched again, and the screen opens.
-      if (!stillComing()) return reopen(p);
+      if (!stillComing()) return reopen(p, black);
       p.moveTo(exit);
       for (const passage of passages) {
         area?.add?.(passage);
@@ -706,12 +708,13 @@ module.exports = function createScar(api, ctx) {
     animate(p, 3170);
     sound(p, 577);
     later(p, 1, () => animate(p, 836));
-    later(p, 3, () => Scenes.fade(p, true, 25));
+    let black = null;
+    later(p, 3, () => { black = Scenes.fade(p, true, 25); });
     later(p, 5, () => {
       p.getMovementQueue?.()?.setBlockMovement?.(false);
       state.knockout = false;
       // Teleported out or dead meanwhile: the room does not take them back, nor strike them, and the screen opens.
-      if (!stillComing()) return reopen(p);
+      if (!stillComing()) return reopen(p, black);
       Scenes.fade(p, false);
       animate(p, -1); // rsprox 1703 t5965, 5986 and 6090; 836 lies there for over six minutes
       if (!area.isDestroyed?.()) {
@@ -923,7 +926,7 @@ module.exports = function createScar(api, ctx) {
   function leviathanReveal(p, enterLair, title, revealed) {
     const { ticks, at: [bx, by], camera: { from, to, north, height } } = LEVIATHAN_REVEAL;
     p.getMovementQueue?.()?.reset?.();
-    Scenes.fade(p, true);
+    const screen = sceneLayers(p, Scenes.fade(p, true));
     Scenes.hold(p);
     let stillThere = onTheWay(p), area = null, orb = null, risen = null;
     const toTile = (x, y) => area.tile(x - 2056, y - 6336, 0);
@@ -937,17 +940,17 @@ module.exports = function createScar(api, ctx) {
       },
       [ticks.camera]: () => camera(p, [bx + from, by + north, height], [bx + from + 1, by + north, height - 1], toTile),
       [ticks.fadeIn]: () => {
-        Scenes.fade(p, false);
+        screen.show(() => Scenes.fade(p, false));
         camera(p, [bx + to, by + north, height], [bx + to + 1, by + north, height - 1], toTile, { rate: 4, rate2: 0 });
       },
-      [ticks.title]: () => title(),
+      [ticks.title]: () => title(screen),
       [ticks.rise]: () => {
         risen = spawnOwned(p, area, LEVIATHAN_REVEAL.risen, toTile(bx, by), true);
         risen.performAnimation?.(new Animation(LEVIATHAN_REVEAL.riseAnim));
         sound(p, LEVIATHAN_REVEAL.riseSound);
       },
       [ticks.dormantGone]: () => despawn(area, orb),
-      [ticks.fadeOut]: () => Scenes.fade(p, true),
+      [ticks.fadeOut]: () => screen.darken(() => Scenes.fade(p, true)),
     };
     let tick = 0;
     // One task with a key of its own: a TaskManager.cancelTasks(player) elsewhere must not leave the player in the scene.
@@ -971,8 +974,8 @@ module.exports = function createScar(api, ctx) {
         }
         // The lair as live loads it after the reveal: the boss already lying there (1703:153662).
         if (there && !area.isDestroyed?.()) revealed?.(area);
-        if (there) ctx.openAfterLanding(p);
-        else if (tick <= ticks.fadeIn || tick > ticks.fadeOut) reopen(p); // the black is still there
+        if (there) ctx.openAfterLanding(p, screen.black());
+        else reopen(p, screen.black());
       }
     })());
   }
@@ -986,7 +989,7 @@ module.exports = function createScar(api, ctx) {
     startSummoningRoom, summoningTick, worshipperKilled, wreckPassage, boardingScene, endBoardingScene, leviathanReveal,
     later, animate, sound, spam, mesbox, objectBox, playerLine, disturb, crawl, neuralTeleport, searchSkeletonKey, searchCrate, searchSkeletonPowder, searchNotebook,
     openChest, readTablet, burnShip, hopStones, climbHandholds, useBrainHolds, announceLeviathanKill, smokeWarning, smokeTick, finishMemoryRoom,
-    /** `clear`: how far the screen opens, or was open (255: all of it). */
+    /** `clear`: how far the screen opens, or was open (255: all of it). Returns the fade's mount. */
     fade: (p, out, clear = 255) => Scenes.fade(p, out, 50, clear),
     controls: (p, held) => Scenes.controls(p, held),
   };

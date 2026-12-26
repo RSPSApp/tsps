@@ -236,10 +236,10 @@ module.exports = function createHideout(api, ctx) {
   function enter(p, build) {
     p.getMovementQueue?.()?.reset?.();
     const stillComing = onTheWay(p);
-    ghorrock.fadeOut(p);
+    const black = ghorrock.fadeOut(p);
     nextTicks(p, 3, () => {
       // Teleported out or dead meanwhile: the Entry takes them again, and the screen opens.
-      if (!stillComing()) return ghorrock.reopen(p);
+      if (!stillComing()) return ghorrock.reopen(p, black);
       const area = build();
       ghorrock.fadeIn(p);
       if (area.defended) return;

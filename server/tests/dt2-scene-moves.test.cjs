@@ -478,6 +478,41 @@ for (const [place, way] of Object.entries(WAYS_IN)) {
     });
   }
 }
+
+/** Each scene with the tick by which its own black is up. */
+const BLACKS = {
+  "the guard's ambush": [atAmbush, 1],
+  "the escape from the cell": [atEscape, 1],
+  "the Scar's memory room": [async (t) => { const v = await visit(t, [1913, 6426], {}); memoryRoom(v); return v; }, 1],
+  "the Scar's burning ship": [async (t) => { const v = await visit(t, [1913, 6426], {}); burnShip(v); return v; }, 3],
+  "the neuron room's knockout": [async (t) => { const v = await atNeuron(t); neuronRoom(v); return v; }, 3],
+  "the hideout": [(t) => goIn(t, WAYS_IN["the hideout"]), 1],
+  "the temple": [(t) => goIn(t, WAYS_IN["the temple"]), 1],
+  "the Whisperer's wake-up": [(t) => atCathedral(t, ...WAKE), 2],
+};
+for (const [scene, [begin, black]] of Object.entries(BLACKS)) {
+  test(`${scene}: its own black lifts for a player who has left it`, async (t) => {
+    const v = await begin(t);
+    v.ticks(black);
+    const sender = v.player.getPacketSender(), mount = sender.mountSubInterface.bind(sender), fades = [];
+    sender.mountSubInterface = (...args) => { if (args[0] === OVERLAY) fades.push(args[3].postScripts[0].args[1] === 0 ? "opens" : "closes"); return mount(...args); };
+    v.player.moveTo(new v.core.Location(3213, 3424, 0));
+    v.ticks(14);
+    assert.deepEqual([fades, sender.getSubInterfaceAt(OVERLAY)], [["opens"], undefined]);
+  });
+  test(`${scene}: another fade over a player who has left it stays until its owner closes it`, async (t) => {
+    const v = await begin(t);
+    v.ticks(black);
+    const sender = v.player.getPacketSender(), over = () => sender.getSubInterfaceAt(OVERLAY);
+    assert.equal(over()?.groupId, 174, "the scene's own black");
+    v.player.moveTo(new v.core.Location(3213, 3424, 0));
+    const theirs = sender.mountSubInterface(OVERLAY, 174, 1, { postScripts: [{ scriptId: 948, args: [0, 255, 0, 0, 50] }] });
+    for (let tick = 1; tick <= 14; tick++) {
+      v.ticks(1);
+      assert.equal(over(), theirs, `${tick} ticks on`);
+    }
+  });
+}
 test("the ritual site's Vardorvis goes with a player who logs out in his scene", async (t) => {
   const v = await goIn(t, WAYS_IN["the ritual site"]);
   v.ticks(8);

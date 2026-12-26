@@ -75,27 +75,26 @@ module.exports = function createGhorrock(api) {
   /**
    * 948 fades overlay_atmosphere to `colour` (black, or 1703's white flash at the knockout). Live's
    * DT2 fades are opaque (255) everywhere but inside Ghorrock Prison, which fades to 200 (rsprox
-   * 1703 [8966]-[10228]); those callers pass `opacity`.
+   * 1703 [8966]-[10228]); those callers pass `opacity`. Returns the fade's mount, for `reopen`.
    */
   function fadeOut(player, colour = 0, cycles = 50, opacity = 255) {
-    player.getPacketSender().sendSubInterface(OVERLAY_ATMOSPHERE, FADE_OVERLAY, 1,
+    return player.getPacketSender().mountSubInterface(OVERLAY_ATMOSPHERE, FADE_OVERLAY, 1,
       { postScripts: [{ scriptId: FADE_SCRIPT, args: [0, opacity, colour, 0, cycles] }] });
   }
   function fadeIn(player, colour = 0, cycles = 50, opacity = 255) {
     const sender = player.getPacketSender();
-    sender.sendSubInterface(OVERLAY_ATMOSPHERE, FADE_OVERLAY, 1,
+    const mount = sender.mountSubInterface(OVERLAY_ATMOSPHERE, FADE_OVERLAY, 1,
       { postScripts: [{ scriptId: FADE_SCRIPT, args: [colour, 0, 0, opacity, cycles] }] });
-    const mount = sender.getSubInterfaceAt?.(OVERLAY_ATMOSPHERE);
     // Only this fade: Vardorvis' title takes the overlay on the tick this one is closed.
-    later(player, Math.max(1, Math.ceil(cycles / 30)), () => (mount
-      ? sender.closeSubInterfaceMount(mount) : player.getPacketSender().closeSubInterface(OVERLAY_ATMOSPHERE)));
+    later(player, Math.max(1, Math.ceil(cycles / 30)), () => sender.closeSubInterfaceMount(mount));
+    return mount;
   }
   /**
-   * A scene the player left (a teleport, a death) stops short of its own fade in: the screen opens all the same, unless
-   * other content has taken the overlay since.
+   * A scene the player left (a teleport, a death) stops short of its own fade in: its `black`, the mount `fadeOut` returned,
+   * lifts all the same. What has taken the overlay since stays, another scene's fade too.
    */
-  function reopen(player, colour = 0, cycles = 50, opacity = 255) {
-    if (player.getPacketSender().getSubInterfaceAt?.(OVERLAY_ATMOSPHERE)?.groupId === FADE_OVERLAY) fadeIn(player, colour, cycles, opacity);
+  function reopen(player, black, colour = 0, cycles = 50, opacity = 255) {
+    if (AtmosphereOverlay.holds(player, black)) fadeIn(player, colour, cycles, opacity);
   }
   /**
    * The dusk over the whole prison, from the tick its title closes to the stairs up to the asylum, which has none (1703,

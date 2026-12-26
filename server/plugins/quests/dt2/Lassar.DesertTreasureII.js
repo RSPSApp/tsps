@@ -4,11 +4,12 @@
  * hands this module its Lassar objects, items, doors, dialogue steps and ticks. The fight itself is
  * the Whisperer boss plugin's, started for a quest player through "whisperer:quest-eligible".
  */
-const { died, onTheWay } = require("../../world/Landing");
+const { died, onTheWay, taken } = require("../../world/Landing");
+const { holds, sceneLayers } = require("../../world/AtmosphereOverlay");
 const { ownsAnywhere } = require("../OwnedItems.Quests");
 
 module.exports = function registerLassar(api, ctx) {
-  const { LASSAR, setLassar, has, talk, nextTicks, startRide, showChapterTitle, statement } = ctx;
+  const { LASSAR, setLassar, has, talk, nextTicks, startRide, showChapterTitle, liftFade, statement } = ctx;
   const core = api.core;
   const I = core.ItemIdentifiers, N = core.NpcIdentifiers;
   const inChapter = (p) => ctx.inChapter(p, "whisperer");
@@ -35,10 +36,9 @@ module.exports = function registerLassar(api, ctx) {
   const KETLA_TILE = [2648, 6441];
   const OBJ_BLACK_STONE = 28359; // Ketla's fragment of strange black stone: no generated name
 
-  const fade = (p, out) => sender(p).sendSubInterface?.(OVERLAY, FADE, 1,
+  /** Returns the fade's mount. */
+  const fade = (p, out) => sender(p).mountSubInterface?.(OVERLAY, FADE, 1,
     { postScripts: [{ scriptId: FADE_SCRIPT, args: out ? [0, 255, 0, 0, 50] : [0, 0, 0, 255, 50] }] });
-  /** The fade is still up on the overlay (and nothing else has taken it). */
-  const fadeUp = (p) => sender(p).getSubInterfaceAt?.(OVERLAY)?.groupId === FADE;
   const minimap = (p, hidden) => sender(p).sendVarbit?.(MINIMAP_VARBIT, hidden ? 2 : 0);
   function freeze(p, frozen) {
     const movement = p.getMovementQueue?.();
@@ -882,7 +882,8 @@ module.exports = function registerLassar(api, ctx) {
     freeze(p, true);
     animate(p, 8584);
     sound(p, 4311);
-    fade(p, true);
+    let layer = fade(p, true); // the scene's own; what has taken the overlay since stays
+    const lift = () => { if (holds(p, layer)) layer = fade(p, false); };
     minimap(p, true);
     const stillComing = onTheWay(p);
     let left = false;
@@ -890,20 +891,20 @@ module.exports = function registerLassar(api, ctx) {
       // Teleported out or dead meanwhile: they do not wake beside Ketla, and the scene is not told again.
       if (!stillComing()) {
         left = true;
-        if (fadeUp(p)) fade(p, false);
+        lift();
         minimap(p, false);
         return;
       }
       p.moveTo(new core.Location(KETLA_TILE[0], KETLA_TILE[1], 0));
       update(p, { cameTo: true });
       ctx.ensureKetla?.(p);
-      fade(p, false);
+      lift();
       minimap(p, false);
     });
     nextTicks(p, 10, () => {
       scenes.delete(p);
       freeze(p, false);
-      sender(p).closeSubInterface?.(OVERLAY);
+      if (holds(p, layer)) sender(p).closeSubInterfaceMount(layer);
       if (!left) talk(p, N.KETLA, "the-whisperer-talking-to-ketla-after-coming-to");
     });
   }
@@ -924,28 +925,34 @@ module.exports = function registerLassar(api, ctx) {
   function enterCathedral(p) {
     scenes.add(p);
     freeze(p, true);
-    fade(p, true);
-    // Teleported out or dead meanwhile, the scene ends for them: nothing more moves or tells them, and their last steps
-    // (the fade, the freeze) are still lifted. Their own moves below are taken into account.
-    let here = onTheWay(p);
-    let left = false;
-    const present = () => {
-      if (left || !here()) {
-        left = true;
-        clearCutscene(p);
-        return false;
-      }
-      return true;
+    const screen = sceneLayers(p, fade(p, true));
+    let here = onTheWay(p); // the scene's own moves below are taken into account
+    let over = false;
+    /** The light, with their feet and the minimap. A death or a teleport under way keeps hold of them until its own end. */
+    const letGo = () => {
+      over = true;
+      scenes.delete(p);
+      clearCutscene(p);
+      freeze(p, taken(p));
+      minimap(p, false);
+      liftFade(p, screen.black());
     };
-    nextTicks(p, 2, () => {
-      if (!present()) return;
+    const step = (ticks, action) => nextTicks(p, ticks, () => {
+      if (over) return;
+      if (here()) return action();
+      letGo();
+      screen.close();
+    });
+    // Asked every tick, so whoever teleports out, is taken elsewhere or dies has all of it back at once, not at the scene's end.
+    const watch = () => step(1, watch);
+    watch();
+    step(2, () => {
       minimap(p, true);
       p.moveTo(new core.Location(CUTSCENE_PLAYER[0], CUTSCENE_PLAYER[1], 0));
       here = onTheWay(p);
     });
-    nextTicks(p, 4, () => fade(p, false));
-    nextTicks(p, 9, () => {
-      if (!present()) return;
+    step(4, () => screen.show(() => fade(p, false)));
+    step(9, () => {
       clearCutscene(p);
       const npc = api.spawnNpc?.({ id: CUTSCENE_NPC, x: CUTSCENE_TILE[0], y: CUTSCENE_TILE[1], z: 0, owner: p, ownerOnly: true, wanderRadius: 0 });
       if (!npc) return;
@@ -953,15 +960,13 @@ module.exports = function registerLassar(api, ctx) {
       npc.setPositionToFace?.(new core.Location(CUTSCENE_TILE[0] + 1, CUTSCENE_TILE[1] + 20, 0));
       if (core.Animation) npc.performAnimation?.(new core.Animation(CUTSCENE_SEQ));
     });
-    nextTicks(p, 10, () => present() && showChapterTitle(p, "The Whisperer"));
+    step(10, () => showChapterTitle(p, "The Whisperer", { screen }));
     // 15827 (+25): dt2_lassar 42 with the fade out.
-    nextTicks(p, 25, () => {
-      if (!present()) return;
+    step(25, () => {
       update(p, { cathedralEntered: true });
-      fade(p, true);
+      screen.darken(() => fade(p, true));
     });
-    nextTicks(p, 27, () => {
-      if (!present()) return;
+    step(27, () => {
       clearCutscene(p);
       ctx.markBossStarted(p);
       p.moveTo(new core.Location(FIGHT_LANDING[0], FIGHT_LANDING[1], 0));
@@ -969,21 +974,14 @@ module.exports = function registerLassar(api, ctx) {
     });
     // 15830-15833: the fade in and the minimap at +28, the overlay closed at +30 and the sanity HUD
     // (834) opened in its place at +31, before the Odd Figure is disturbed.
-    nextTicks(p, 28, () => {
-      scenes.delete(p);
-      freeze(p, false);
-      fade(p, false);
-      minimap(p, false);
-    });
-    // A fight started in between already holds the HUD there; only the fade is closed.
-    const fadeShown = () => [undefined, FADE].includes(sender(p).getSubInterfaceAt?.(OVERLAY)?.groupId);
-    nextTicks(p, 30, () => { if (fadeShown()) sender(p).closeSubInterface?.(OVERLAY); });
+    step(28, letGo);
     nextTicks(p, 31, () => {
-      if (present() && !stateOf(p).whispererDefeated && fadeShown()) showQuestHud(p);
+      // A fight started in between already holds the HUD there.
+      if (here() && !stateOf(p).whispererDefeated && !sender(p).getSubInterfaceAt?.(OVERLAY)) showQuestHud(p);
     });
   }
   function processCathedral(p, state, position) {
-    if (scenes.has(p) || state.inShadow || position.z !== 0 || position.x < 2640 || position.x > 2676) return;
+    if (scenes.has(p) || taken(p) || state.inShadow || position.z !== 0 || position.x < 2640 || position.x > 2676) return;
     if (!state.cameTo && position.x >= 2650 && position.x <= 2662 && position.y >= 6386 && position.y <= 6395) {
       cameToCathedral(p);
       return;

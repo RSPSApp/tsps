@@ -26,4 +26,33 @@ function hold(player, wanted, family) {
   return true;
 }
 
-module.exports = { OVERLAY_ATMOSPHERE_UID, hold };
+const mounted = (player) => player.getPacketSender().getSubInterfaceAt?.(OVERLAY_ATMOSPHERE_UID);
+
+/** Whether `mount`, an opened layer, is still the one in the slot. */
+const holds = (player, mount) => Boolean(mount) && mounted(player) === mount;
+
+/**
+ * What one scene has over the screen, a fade or a title at a time: `first` is the mount of its first fade to black. What somebody
+ * else opens there meanwhile keeps the slot until they close it: the scene's next layer opens only in the place of its own last
+ * one, or over an open screen, and otherwise the scene goes on without that layer.
+ */
+function sceneLayers(player, first = null) {
+  let mine = first, black = first;
+  function lay(open) {
+    const there = mounted(player);
+    if (there && there !== mine) return false;
+    mine = open();
+    return true;
+  }
+  return {
+    /** The mount of the scene's last black: what lifts at its end or for a player who has left it, if it is still there. */
+    black: () => black,
+    darken(open) { if (lay(open)) black = mine; },
+    /** A fade to the open screen, or a title: `open` returns its mount. False if somebody else has the slot. */
+    show: lay,
+    /** Closes the scene's last layer. */
+    close() { if (holds(player, mine)) player.getPacketSender().closeSubInterfaceMount(mine); },
+  };
+}
+
+module.exports = { OVERLAY_ATMOSPHERE_UID, hold, holds, sceneLayers };

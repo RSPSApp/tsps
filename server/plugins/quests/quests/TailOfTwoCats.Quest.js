@@ -68,7 +68,7 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     ObjectIdentifiers,
     TaskManager,
   } = api.core;
-  const { registerQuest, refreshQuestList, loadTranscripts } =
+  const { registerQuest, refreshQuestList, loadTranscripts, questStartMessage } =
     require("../QuestRuntime");
   const { ownsAnywhere } = require("../OwnedItems.Quests");
   const createPlantGrowth = require("../PlantGrowth.Quests");
@@ -78,7 +78,6 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
   const Talks = require("../tailoftwocats/Talk.TailOfTwoCats").createGuard(api);
 
   const PAGE = "A Tail of Two Cats";
-  const START_HOOK = "quest:a-tail-of-two-cats:start";
   const PREREQUISITE_KEY = "ictlharins_little_helper";
 
   // Varbits (varp 568 "twocats_var"); see the header for the evidence.
@@ -856,9 +855,18 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
   // Dialogue hooks / choices / actions
   // ==========================================================================
 
-  function handleStartHook({ player, npcId, hook }) {
-    if (hook !== START_HOOK || !UNFERTH_NPC_IDS.has(npcId)) return;
-    if (quest.getStage(player) === 0) quest.setStage(player, STAGE_STARTED);
+  /**
+   * The quest starts near the end of Unferth's talk, as "Ok. I'll go speak to her!" shows, not at the menu's "Yes.":
+   * rsprox.com dee90af81a064f0c9aef3eb9bf6127e5 t16701 (varbit 1028 to 5, the message, then the line).
+   */
+  function startLine(event) {
+    if (event.playing?.page !== PAGE || event.playing.variant !== "starting-out" || event.text !== "Ok. I'll go speak to her!") return;
+    const { player } = event;
+    event.before = () => {
+      if (quest.getStage(player) !== 0) return;
+      quest.setStage(player, STAGE_STARTED);
+      player.sendMessage(questStartMessage(player, PAGE));
+    };
   }
 
   /** The player's own cat, of any kind, has its chore talk first (the Pets plugin asks, with catspeak worn). */
@@ -2028,7 +2036,7 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
   api.onCustomEvent("ground-items:take", refuseSecondAmulet);
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
-  api.onCustomEvent("npc-dialogue:hook", handleStartHook);
+  api.onCustomEvent("npc-dialogue:line", startLine);
   api.onCustomEvent("npc-dialogue:choice", hearTopic);
   api.onCustomEvent("npc-dialogue:line", revealLead);
   api.onCustomEvent("npc-dialogue:action", handleAction);

@@ -245,9 +245,9 @@ test('registered handler graph reaches the cache completion wire 1028=70, reward
   const p = makePlayer();
 
   assert.equal(h.select(p, N.UNFERTH), 'starting-out', 'fresh stage 0 offers the start page');
-  h.hook(p, 'quest:not-this-quest');
-  assert.equal(stageOf(p), 0);
   h.hook(p);
+  assert.equal(stageOf(p), 0, 'the menu alone does not start it');
+  h.line({ player: p, npcId: N.UNFERTH, playing: { page: 'A Tail of Two Cats', variant: 'starting-out' }, text: "Ok. I'll go speak to her!" }).before();
   assert.equal(stageOf(p), 1);
   assert.equal(p.varbits.get(WIRE), 5, 'started maps to helper stage 5');
 

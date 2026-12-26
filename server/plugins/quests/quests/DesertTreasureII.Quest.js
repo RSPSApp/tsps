@@ -602,14 +602,14 @@ module.exports = function registerDesertTreasureII(api) {
       api.emitCustomEvent("boss-hud:show", { player: p, npcId: N.KASONDE_7, current: boss.getHitpoints(), maximum: boss.getMaxHitpoints() });
     }
     const fight = area.kasondeFight;
-    if (boss.getHitpoints() !== fight.shownHp) {
-      fight.shownHp = boss.getHitpoints();
-      api.emitCustomEvent("boss-hud:update", { player: p, current: fight.shownHp });
-    }
     // shortcut: special intervals and heal amounts are inferred, calibrate against a live OSRS fight capture.
     if (tick >= fight.nextHeal) {
       boss.setHitpoints(Math.min(boss.getMaxHitpoints(), boss.getHitpoints() + (boss.getHitpoints() <= 80 ? 16 : 8)));
       fight.nextHeal = tick + 15;
+    }
+    if (boss.getHitpoints() !== fight.shownHp) {
+      fight.shownHp = boss.getHitpoints();
+      api.emitCustomEvent("boss-hud:update", { player: p, current: fight.shownHp });
     }
     for (const thrown of [...fight.throws]) {
       if (tick < thrown.lands) continue;
@@ -1112,7 +1112,10 @@ module.exports = function registerDesertTreasureII(api) {
     postLeave(actor, logout) {
       if (actor?.isPlayer?.()) {
         infection.areaLeave(actor.getAsPlayer());
-        if (!logout) stranglewood.leaveCutscene(actor.getAsPlayer());
+        if (!logout) {
+          stranglewood.leaveCutscene(actor.getAsPlayer());
+          dropBossBar(actor.getAsPlayer(), N.KASONDE_7);
+        }
       }
       super.postLeave?.(actor, logout);
     }
@@ -1439,6 +1442,11 @@ module.exports = function registerDesertTreasureII(api) {
         // scripted wake-up phase is owned by the quest.
         boss.getCombat?.().getLastAttack?.().reset?.();
       }
+      // His bar follows his hitpoints, down to 0 (rsprox 1703 [10946] to [11230]).
+      if (boss?.__dt2Sucellus && boss.__dt2SucellusAwake && this.arena && boss.getHitpoints() !== this.arena.shownHp) {
+        this.arena.shownHp = boss.getHitpoints();
+        api.emitCustomEvent("boss-hud:update", { player, current: this.arena.shownHp });
+      }
       // The asylum's preparation and gaze are the Duke Sucellus boss plugin's (Ghorrock module).
       if (this.arena) {
         this.arena.boss = boss?.__dt2Sucellus ? boss : this.arena.boss;
@@ -1448,6 +1456,7 @@ module.exports = function registerDesertTreasureII(api) {
     postLeave(mobile, logout) {
       if (mobile === this.questPlayer) {
         ghorrock.dusk(mobile, false);
+        if (!logout) dropBossBar(mobile, N.DUKE_SUCELLUS_6, N.DUKE_SUCELLUS_7);
         api.emitCustomEvent("dt2:sucellus-prison-leave", { player: mobile, area: this });
       }
       super.postLeave(mobile, logout);
@@ -2704,6 +2713,11 @@ module.exports = function registerDesertTreasureII(api) {
       api.emitCustomEvent("boss-hud:show", { player: p, npcId: N.DUKE_SUCELLUS_6, current: arena.meter, maximum: DUKE.normal.meter });
     }
     return arena;
+  }
+
+  /** A boss's bar goes at once with a player who leaves its room; another boss's stays. */
+  function dropBossBar(p, ...npcIds) {
+    for (const npcId of npcIds) api.emitCustomEvent("boss-hud:hide", { player: p, npcId, fade: false, afterTicks: 0 });
   }
 
   /** "Duke Sucellus awakens...": anim 10179, 12195, the HP bar (1703, 219579). */
@@ -4650,7 +4664,7 @@ module.exports = function registerDesertTreasureII(api) {
       setCutsceneInterface(p, false);
       p.getPacketSender().sendCameraReset?.();
     }
-    // Dying in the Stranglewood clears the meter and its HUD, and the Kasonde fight's boss HUD.
+    // Dying in the Stranglewood clears the meter and its HUD, and the Kasonde fight; his boss HUD goes as they leave the temple.
     infection.areaLeave(p);
     infection.reset(p);
     const temple = p.getAttribute(ATTR_STRANGLEWOOD_TEMPLE);
@@ -4660,7 +4674,6 @@ module.exports = function registerDesertTreasureII(api) {
         api.core.ObjectManager.deregister(pool.object, false);
       }
       temple.kasondeFight = null;
-      api.emitCustomEvent("boss-hud:hide", { player: p });
     }
     if (stage(p) === S.FINALE && !p.getAttribute(FINAL_WIGHTS_COMPLETE)) {
       // Once the reveal's final dialogue action started the trial, deaths can
@@ -6809,6 +6822,7 @@ module.exports = function registerDesertTreasureII(api) {
     event.preventDeath = true;
     npc.__dt2KasondeDefeated = true;
     owned.kasondeBoss = null;
+    api.emitCustomEvent("boss-hud:update", { player: killer, current: 0 }); // rsprox 1703 [4132]: with his last hit
     npc.setHitpointsLocked?.(true);
     npc.getCombat?.()?.reset?.();
     npc.getCombat?.()?.getHitQueue?.()?.clear?.();
@@ -6831,13 +6845,13 @@ module.exports = function registerDesertTreasureII(api) {
     });
   }
   /**
-   * Kasonde beaten: 20, the boss HUD and his pools gone, the temple's doors back, and the injured
+   * Kasonde beaten: 20, his pools gone (and his boss HUD 4 ticks on), the temple's doors back, and the injured
    * Kasonde: `injured` (the fight's Kasonde, turned), or a new one at `at`.
    */
   function defeatTempleKasonde(killer, owned, at, injured = null) {
     owned.kasondeBoss = null;
     killer.setAttribute(VARDORVIS_PROGRESS, 20);
-    api.emitCustomEvent("boss-hud:hide", { player: killer }); // rsprox 1703 [4141]
+    nextTicks(killer, 4, () => api.emitCustomEvent("boss-hud:hide", { player: killer, npcId: N.KASONDE_7 })); // rsprox 1703 [4137], gone at [4141]
     const area = killer.getAttribute(ATTR_STRANGLEWOOD_TEMPLE);
     for (const pool of area?.kasondeFight?.pools ?? []) {
       killer.getPacketSender().sendObjectRemoval(pool.object);
@@ -6946,6 +6960,7 @@ module.exports = function registerDesertTreasureII(api) {
     if (chapterBossBeaten(killer, npc, "sucellus", "__dt2Sucellus", SUCELLUS_DEFEATED)) {
       killer.setAttribute(SUCELLUS_DEFEATED, true);
       killer.setAttribute(SUCELLUS_ENCOUNTER_STARTED, false);
+      api.emitCustomEvent("boss-hud:hide", { player: killer, npcId: N.DUKE_SUCELLUS_7 }); // rsprox 1703 [11235], gone at [11239]
       const area = killer.getAttribute(SUCELLUS_AREA);
       if (area?.arena?.fight) { area.arena.fight.over = true; area.arena.gaze = null; }
       openSucellusLeaveGate(area);

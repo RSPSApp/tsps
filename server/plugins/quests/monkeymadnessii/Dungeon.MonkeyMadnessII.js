@@ -35,9 +35,9 @@ const CHECKPOINTS = [
 // The next hole can be closer across a wall than the one behind the player.
 // Only the last squeeze can fail in the northern corridor. The agility route reaches it from hole 3 and never passes
 // hole 4, shut in behind a web and a rockfall; every way up to that squeeze crosses the northFloor fork. The tank
-// route comes past hole 4.
-function checkpointFor([x, y], route) {
-  if (y >= 9268) return CHECKPOINTS[route?.northFloor != null ? 2 : 3];
+// route comes past hole 4, and so does anyone who clears the web and the rockfall after that fork (passedHole4).
+function checkpointFor([x, y], route, passedHole4 = false) {
+  if (y >= 9268) return CHECKPOINTS[route?.northFloor != null && !passedHole4 ? 2 : 3];
   if (y >= 9225 && x < 2567) return CHECKPOINTS[4]; // both approaches to Kruk
   if (y >= 9196 || (y >= 9188 && x <= 2610)) return CHECKPOINTS[2]; // through the bronze door
   // The two ways into hole 2 are the pad from the south and the swing from the north.
@@ -57,6 +57,15 @@ const FORKS = {
   northFloor: [[[2583, 9259]], [[2589, 9252]], [[2611, 9246]]],
   lair: [[[2546, 9258]], [[2554, 9256], [2554, 9255]]],
 };
+// Hole 4 lies in a pocket of the northern corridor, between the rockfall and the web: the tiles of each row, as [west, east].
+// Whoever stands there has passed hole 4. The fork's crossings clear it again, as the way back to the Agility route.
+const HOLE_4_ATTRIBUTE = "monkey-madness-ii:hole-4-passed";
+const HOLE_4_POCKET = { 9268: [2606, 2608], 9269: [2606, 2608], 9270: [2606, 2610], 9271: [2605, 2609],
+  9272: [2605, 2607], 9273: [2604, 2607], 9274: [2605, 2606] };
+function inHole4Pocket([x, y]) {
+  const row = HOLE_4_POCKET[y];
+  return row !== undefined && x >= row[0] && x <= row[1];
+}
 const branches = new Map();
 for (const [fork, paths] of Object.entries(FORKS)) {
   paths.forEach((tiles, path) => {
@@ -329,7 +338,7 @@ function attach(api, { hasAccess, entry }) {
   // The Wiki describes the danger from the monkeys below. No separate
   // impact hit is documented for falling through the floor.
   function fall(player, tile, floor = null) {
-    const checkpoint = checkpointFor(tile, player.getAttribute(ROUTE_ATTRIBUTE));
+    const checkpoint = checkpointFor(tile, player.getAttribute(ROUTE_ATTRIBUTE), player.getAttribute(HOLE_4_ATTRIBUTE) === true);
     if (floor) player.getPacketSender().sendObjectAnimation(floor, new Animation(TILE_BREAK));
     obstacle.run({ player }, [
       { anim: FALL },
@@ -339,6 +348,7 @@ function attach(api, { hasAccess, entry }) {
   }
 
   function attempt(player, from, steps, { render = null, keepAnimation = false, branch } = {}) {
+    if (branch?.fork === "northFloor") player.setAttribute(HOLE_4_ATTRIBUTE, false);
     if (wrongRoute(player, branch)) {
       player.sendMessage("Something about this route feels wrong.");
       fall(player, from);
@@ -582,6 +592,7 @@ function attach(api, { hasAccess, entry }) {
       const player = mobile.getAsPlayer();
       if (!hasAccess(player) || obstacle.isBusy(player)) return;
       const tile = coords(player.getLocation());
+      if (inHole4Pocket(tile) && player.getAttribute(HOLE_4_ATTRIBUTE) !== true) player.setAttribute(HOLE_4_ATTRIBUTE, true);
       if (player.getLocation().equals(entry)) lockChests(player);
       const run = player.getRunningDirection();
       // A running player also stood on the intermediate tile in this tick.
@@ -600,6 +611,7 @@ function attach(api, { hasAccess, entry }) {
 
   api.persistAttribute(SHORTCUT_ATTRIBUTE, 0);
   api.persistAttribute(ROUTE_ATTRIBUTE, null);
+  api.persistAttribute(HOLE_4_ATTRIBUTE, false);
   api.registerArea(new KruksDungeon([new Boundary(2497, 2684, 9133, 9276, 1)]));
   api.onObjectRoute(routeObstacle);
   api.onObjectRoute(routeBars);

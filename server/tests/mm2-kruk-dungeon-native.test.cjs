@@ -388,6 +388,30 @@ test("a player of the tank route, who came past hole 4, returns to it", async (t
   assert.deepEqual(position(f), [2607, 9269, 1]);
 });
 
+test("a player who crossed the last fork and then passed hole 4 returns to it, until the fork is crossed again", async (t) => {
+  const f = actor(t, [2589, 9251, 1]);
+  f.player.setAttribute("monkey-madness-ii:agility-route", { northFloor: 1 });
+  f.player.moveTo(new h.core.Location(2607, 9270, 1)); // hole 4's pocket, between the rockfall and the web
+  ticks(2);
+  f.player.moveTo(new h.core.Location(2595, 9268, 1));
+  ticks(2);
+  const roll = t.mock.method(Math, "random", () => 0.001);
+  await click(f, 28764, 2595, 9267, "Squeeze-through");
+  assert.deepEqual(position(f), [2416, 9271, 1], "passed hole 4 since the fork");
+  await click(f, 28775, 2415, 9267, "Climb-up", 20);
+  assert.deepEqual(position(f), [2607, 9269, 1]);
+  f.player.moveTo(new h.core.Location(2589, 9251, 1));
+  ticks(2);
+  roll.mock.mockImplementation(() => 0.5); // the squeeze at 2589,9252 is the open way of the three
+  await click(f, 28764, 2589, 9252, "Squeeze-through", 12);
+  assert.deepEqual(position(f), [2589, 9254, 1]);
+  f.player.moveTo(new h.core.Location(2595, 9268, 1));
+  ticks(2);
+  roll.mock.mockImplementation(() => 0.001);
+  await click(f, 28764, 2595, 9267, "Squeeze-through");
+  assert.deepEqual(position(f), [2414, 9193, 1], "the fork came after hole 4");
+});
+
 test("both reachable first pillars share the route opposite the final ledge", async (t) => {
   const f = actor(t, [2554, 9257, 1]);
   t.mock.method(Math, "random", () => 0.25);

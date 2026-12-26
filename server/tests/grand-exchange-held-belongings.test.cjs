@@ -67,15 +67,15 @@ function otherSupplies(f) {
   return open;
 }
 
-/** Neither window opens, a collect click changes nothing, and the offer is still there. */
-async function keptOut(f, where) {
+/** Neither window opens, a collect click changes nothing, and the offer is still there. In a scene that holds the player's clicks a typed command isn't answered (`told`). */
+async function keptOut(f, where, { told = true } = {}) {
   f.messages.length = 0;
   for (const name of ["gecollect", "ge"]) {
     command(f, name);
     assert.notEqual(f.player.getInterfaceId(), GE_COLLECT, `${where}: ::${name} opened the Collection Box`);
     assert.notEqual(f.player.getInterfaceId(), GE, `${where}: ::${name} opened the Grand Exchange`);
   }
-  assert.equal(f.messages.filter((m) => m.text === "You can't use the Grand Exchange here.").length, 2, `${where}: ${JSON.stringify(f.messages)}`);
+  assert.equal(f.messages.filter((m) => m.text === "You can't use the Grand Exchange here.").length, told ? 2 : 0, `${where}: ${JSON.stringify(f.messages)}`);
   await collectAll(f);
   assert.equal(bones(f), 0, `${where}: nothing was collected`);
   assert.equal(offer(f)?.finished, true, `${where}: the offer is still there`);
@@ -188,7 +188,7 @@ test("Recruitment Drive's grounds: shut from Sir Tiffy's trip until the run ends
   h.tick(f);
   const { course } = require("../plugins/quests/quests/RecruitmentDrive.Quest").instance;
   course.travel(f.player);
-  await keptOut(f, "trip");
+  await keptOut(f, "trip", { told: false });
   h.ticks(f, 14);
   await keptOut(f, "grounds");
   course.quit(f.player);
@@ -231,6 +231,7 @@ test("Ghorrock Prison: shut from the cell, through a relog, until its chest give
   const area = f.player.getPrivateArea();
   assert.match(area.getName(), /Ghorrock Prison/);
   f.player.needsPlacement = false;
+  h.ticks(f, 2); // the black has lifted and the player's clicks are back: under it a typed command does nothing
   command(f, "gecollect");
   assert.equal(f.player.getInterfaceId(), GE_COLLECT, "open while they carry their own things");
   f.player.moveTo(area.tile(2912 - 2872, 6348 - 6336, 2));

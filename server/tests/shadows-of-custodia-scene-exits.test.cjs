@@ -227,6 +227,11 @@ for (const bank of [false, true]) test(`the crawl never clears busy under ${bank
     const widgetId = h.core.CacheDefinitions.getComponentId("orbs:xp_drops");
     await send(f, { type: "widget_action", widgetId, groupId: widgetId >>> 16, childId: widgetId & 0xffff, buttonNum: 2, opId: 2, slot: -1, itemId: -1 });
     f.connection.processTurnPackets();
+    assert.notEqual(f.player.getInterfaceId(), 137, "the crawl holds the button");
+    const sender = f.player.getPacketSender(); // the window, however it comes
+    sender.setBusyModal(true);
+    f.player.setInterfaceId(137);
+    sender.sendSubInterface((161 << 16) | 16, 137, 0);
   }
   tick(f, 6);
   assert.equal(f.player.getInterfaceId(), bank ? 12 : 137);

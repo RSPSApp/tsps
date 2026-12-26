@@ -143,11 +143,15 @@ test("Leagues IV to VI add their shop stock; the charter ship crossbow only at S
   const trader = "Trader Stan's Trading Post";
   assert.deepEqual([4, 5, 6, 0].map((type) => stocked(type, trader, 1514, 2973)(I.HUNTERS_CROSSBOW)), [0, 2, 2, 0]);
   assert.equal(stocked(6, trader, 1742, 3133)(I.HUNTERS_CROSSBOW), 0, "Civitas illa Fortis's traders (rsprox 237/01098)");
-  // Stock a player sold in shows at every ship: only the league's own two are hidden away from Sunset Coast.
+  // Stock a player sold in shows at the ship that has it: only the league's own two are hidden away from Sunset Coast.
   const crossbowRow = (amount) => {
     stocked(5, trader, 1742, 3133);
     const { id: traderId } = core.ShopDefinition.all().find((definition) => definition.getName() === trader);
-    ShopManager.shopsById.get(traderId).stock.set(I.HUNTERS_CROSSBOW, amount);
+    const { emitCustomEvent } = PM;
+    let port = null; // Trade opens the port's own shop, not the one asked for
+    PM.emitCustomEvent = (name, event) => { if (name === "shop:opened") port = event.shopId; return emitCustomEvent.call(PM, name, event); };
+    try { ShopManager.open(player, traderId); } finally { PM.emitCustomEvent = emitCustomEvent; }
+    ShopManager.shopsById.get(port).stock.set(I.HUNTERS_CROSSBOW, amount);
     assert.equal(ShopManager.open(player, traderId), true);
     const rows = ShopManager.getOpenShop(player).stock;
     ShopManager.close(player);

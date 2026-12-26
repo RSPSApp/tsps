@@ -1,0 +1,7 @@
+{
+  "item": "World, NPCs & transport/Charter ships",
+  "note": "2026-12-26, branch feat/charter-port-stock: Trader Stan's Trading Post keeps a stock of its own at each port, for both Trade and Talk-to (Wiki, Trader Stan's Trading Post: a separate shop instance at each charter ship location, with the same goods; rsprox.net 3467 and 1695 open different inventories at Port Sarim and the Cothon). League additions, restocking and selling work per port. Existing task statuses are unchanged.",
+  "implementedIn": [
+    "server/tests/charter-port-stock.test.cjs"
+  ]
+}

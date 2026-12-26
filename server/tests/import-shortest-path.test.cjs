@@ -606,3 +606,26 @@ test('the ways the newer source adds are planned both ways: the steps of the Rui
     assert.deepEqual([x, await plan(north, south, jungle), await plan(south, north, jungle)], [x, 'planned', 'planned']);
   }
 });
+
+test('ways of the newer source that the game refuses are not planned, and the Temple of Ikov is left and entered by its real stairs', async (t) => {
+  const { scenario } = require('./helpers/scenario.cjs');
+  const walk = async (from, to, setup = {}) => {
+    const bot = await scenario(t, { at: from, ...setup });
+    const planned = (await bot.sdk.client.queries.planTravel(...to)).result;
+    const { result } = await bot.run(async (sdk) => {
+      const walked = await sdk.client.actions.walkTo(to[0], to[1], 0, { z: to[2], timeoutTicks: 40 });
+      const me = sdk.client.read.getPlayer();
+      return { ok: walked.success === true, at: [me.x, me.y, me.z ?? me.plane] };
+    }, { maxTicks: 60 });
+    return { planned, ...result };
+  };
+  const top = [2649, 9808, 0], landing = [2649, 9805, 0], bottom = [2641, 9764, 0], unlit = [2641, 9741, 0];
+  for (const [name, from, to] of [
+    ['Ikov, down without a light', top, unlit],
+    ['Ikov, up from the tile nobody lands on', unlit, landing],
+    ['the crash site cavern before Monkey Madness II', [2026, 5611, 0], [2128, 5647, 0]],
+    ["the Smoky cave past Breive's warning", [2412, 3060, 0], [2404, 9415, 0]],
+  ]) assert.notEqual((await walk(from, to)).planned, 'planned', name);
+  assert.deepEqual(await walk(top, bottom, { inventory: ['Lit candle'] }), { planned: 'planned', ok: true, at: bottom }, 'down with a light');
+  assert.deepEqual(await walk(bottom, landing), { planned: 'planned', ok: true, at: landing }, 'and back up');
+});

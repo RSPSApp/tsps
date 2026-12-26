@@ -5,7 +5,7 @@
     "commit": "ede6ea3ada70bd5b19c54fa6c69afe6836ed0524",
     "corrections": {
       "file": "scripts/shortest-path-corrections.json",
-      "sha256": "393e6dcb3100ad867d2982e06572bf85077f42230ae89cc8b6366adf579ad40c"
+      "sha256": "4d866489f508f911bbc548e145fc3f8920f6a08bb41ad796a7d5519fcb1773ac"
     }
   },
   "license": "BSD 2-Clause License\n\nCopyright (c) <YEAR>, <COPYRIGHT HOLDER>\nAll rights reserved.\n\nRedistribution and use in source and binary forms, with or without\nmodification, are permitted provided that the following conditions are met:\n\n1. Redistributions of source code must retain the above copyright notice, this\n   list of conditions and the following disclaimer.\n\n2. Redistributions in binary form must reproduce the above copyright notice,\n   this list of conditions and the following disclaimer in the documentation\n   and/or other materials provided with the distribution.\n\nTHIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS \"AS IS\"\nAND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE\nIMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE\nDISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE\nFOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL\nDAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR\nSERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER\nCAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,\nOR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE\nOF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.",
@@ -7522,7 +7522,6 @@
       [[2887,10481,0],[2911,4067,0],"Exit Cave exit",60118,null,null,null,null,null,2],
       [[2896,10480,0],[2896,10478,0],"Climb Large stone ledges",60119],
       [[2896,10478,0],[2896,10480,0],"Climb Large stone ledges",60119],
-      [[2412,3060,0],[2404,9415,0],"Enter Smoky cave",30176],
       [[2404,9415,0],[2412,3060,0],"Use Crevice",534],
       [[2379,9452,0],[2376,9452,0],"Use Crevice",535],
       [[2376,9452,0],[2379,9452,0],"Use Crevice",536],
@@ -7818,7 +7817,6 @@
       [[3604,10231,0],[3746,3779,0],"Exit Cave Exit",30878],
       [[2435,3519,0],[1987,5568,0],"Pass-through Opening",28807,null,null,"Monkey Madness II"],
       [[1987,5568,0],[2435,3519,0],"Pass-through Opening",28807],
-      [[2026,5611,0],[2128,5647,0],"Enter Cavern entrance",28686],
       [[2128,5647,0],[2026,5611,0],"Climb-up Rope",28687,null,null,null,null,null,3],
       [[3484,3322,0],[3493,9725,0],"Open Wooden doors",4132,null,"3450=1||3451=1||3452=1||3453=1||3454=1||3455=1||3456=1||3457=1||3458=1||3459=1||3460=1||3461=1||3462=1||3463=1||3464=1||3465=1||3466=1||3467=1||3468=1||3469=1||25424=1||25426=1||25428=1||25430=1||25432=1","Shades of Mort'ton",null,null,2],
       [[3485,3322,0],[3493,9725,0],"Open Wooden doors",4132,null,"3450=1||3451=1||3452=1||3453=1||3454=1||3455=1||3456=1||3457=1||3458=1||3459=1||3460=1||3461=1||3462=1||3463=1||3464=1||3465=1||3466=1||3467=1||3468=1||3469=1||25424=1||25426=1||25428=1||25430=1||25432=1","Shades of Mort'ton",null,null,2],
@@ -7828,8 +7826,6 @@
       [[2676,9805,0],[2676,3405,0],"Climb-up Ladder",17385,null,null,null,null,null,3],
       [[2678,9805,0],[2678,3405,0],"Climb-up Ladder",17385,null,null,null,null,null,3],
       [[2677,9806,0],[2677,3406,0],"Climb-up Ladder",17385,null,null,null,null,null,3],
-      [[2649,9808,0],[2641,9741,0],"Climb-down Stairs",98,null,null,null,null,null,1],
-      [[2641,9741,0],[2649,9805,0],"Climb-up Stairs",96,null,null,null,null,null,1],
       [[2649,9808,0],[2641,9764,0],"Climb-down Stairs",98,null,"LIGHT_SOURCE=1",null,null,null,1],
       [[2641,9764,0],[2649,9805,0],"Climb-up Stairs",96,null,null,null,null,null,1],
       [[2657,9875,0],[2664,9876,0],"Talk-to Winelda",3447,null,null,"Temple of Ikov",null,null,9],

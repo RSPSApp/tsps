@@ -2772,6 +2772,38 @@
       "menu": "Climb Rope",
       "id": 56715,
       "removed": "the game lands this loc on another tile (loc-teleports.json), which has a row of its own here"
+    },
+    {
+      "table": "transports",
+      "from": [2649, 9808, 0],
+      "to": [2641, 9741, 0],
+      "menu": "Climb-down Stairs",
+      "id": 98,
+      "removed": "without a light the stairs only give a warning, and with one they land on 2641,9764, which has a row of its own"
+    },
+    {
+      "table": "transports",
+      "from": [2641, 9741, 0],
+      "to": [2649, 9805, 0],
+      "menu": "Climb-up Stairs",
+      "id": 96,
+      "removed": "the stairs up stand 23 tiles north of here, at 2641,9764, which has a row of its own"
+    },
+    {
+      "table": "transports",
+      "from": [2026, 5611, 0],
+      "to": [2128, 5647, 0],
+      "menu": "Enter Cavern entrance",
+      "id": 28686,
+      "removed": "the way in opens late in Monkey Madness II, whose stages the source does not name, and one of them starts a boss fight"
+    },
+    {
+      "table": "transports",
+      "from": [2412, 3060, 0],
+      "to": [2404, 9415, 0],
+      "menu": "Enter Smoky cave",
+      "id": 30176,
+      "removed": "Breive stops a player without protection from the smoke and asks, which the planner has no need or answer for"
     }
   ]
 }

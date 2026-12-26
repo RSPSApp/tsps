@@ -1,0 +1,733 @@
+{
+  "_comment": "Movario's research notes (Volume 1, obj 29525; Volume 2, obj 29526) as rsprox 226/01698 reads them in indexed_book (680): ticks 1838-1849 (lines 31647-32816) and 1851-1863 (lines 32816-34087), every spread turned. A contents entry is a `{index}` line.",
+  "volumes": {
+    "29525": {
+      "title": "Research Notes (Volume 1)",
+      "spreads": [
+        [
+          [
+            "<u>Entries</u>",
+            "",
+            {
+              "index": "The Wilderness"
+            },
+            {
+              "index": "Morytania"
+            },
+            {
+              "index": "The Temple of Ikov"
+            },
+            {
+              "index": "Varrock Digsite"
+            },
+            {
+              "index": "Lunar Isle"
+            },
+            {
+              "index": "Shilo Village"
+            },
+            {
+              "index": "Menaphos"
+            },
+            {
+              "index": "Baxtorian Caverns"
+            },
+            {
+              "index": "Lumbridge Swamp Caves"
+            },
+            {
+              "index": "Wizards' Tower"
+            }
+          ],
+          [
+            "<u>The Wilderness</u>",
+            "",
+            "Began investigations within",
+            "the Wilderness, focusing on",
+            "area east of the Demonic",
+            "Ruins.",
+            "",
+            "Found interesting traces of a",
+            "mysterious power, along with",
+            "remnants left by the",
+            "dragonkin.",
+            "",
+            "Further exploration led to",
+            "nothing. Extensive",
+            "destruction of the region"
+          ]
+        ],
+        [
+          [
+            "likely to blame."
+          ],
+          [
+            "<u>Morytania</u>",
+            "",
+            "Morytania is of great",
+            "interest, but vampyres make",
+            "work problematic.",
+            "",
+            "Same power detected in the",
+            "Wilderness also seems to be",
+            "present around Darkmeyer.",
+            "Like with Wilderness,",
+            "strength of this power is",
+            "negligible. Unlikely to lead to",
+            "any notable discovery.",
+            "",
+            "Will refocus elsewhere as"
+          ]
+        ],
+        [
+          [
+            "little progress is being made",
+            "(though did find an",
+            "interesting coffin deep below",
+            "Mort Myre)."
+          ],
+          [
+            "<u>The Temple of Ikov</u>",
+            "",
+            "Temple of Ikov not as",
+            "abandoned as first seems. An",
+            "order calling themselves the",
+            "Guardians of Armadyl has a",
+            "hidden hideout here. Seems",
+            "they are guarding an",
+            "artefact of great power.",
+            "More research will be needed",
+            "to confirm, but may have",
+            "finally located the Staff of",
+            "Armadyl.",
+            "",
+            "Once again detecting a"
+          ]
+        ],
+        [
+          [
+            "mysterious power in the area",
+            "around the Temple. Many",
+            "similarities to the one",
+            "detected in the Wilderness",
+            "and Morytania, but isn't",
+            "quite the same. Odd. Staff is",
+            "presumably the source. This",
+            "poses more questions about",
+            "the nature of this power."
+          ],
+          [
+            "<u>Varrock Digsite</u>",
+            "",
+            "Archaeological excavations",
+            "taking place east of Varrock",
+            "grow more interesting by the",
+            "day. Information from the",
+            "time of the gods could be",
+            "highly beneficial.",
+            "",
+            "Some relics found confirm a",
+            "few long held suspicions. Will",
+            "need to return in future",
+            "once more is unearthed."
+          ]
+        ],
+        [
+          [
+            "<u>Lunar Isle</u>",
+            "",
+            "Once again found traces of",
+            "the mysterious power",
+            "encountered in the",
+            "Wilderness and Morytania.",
+            "",
+            "Was able to acquire Moon",
+            "Clan book before being",
+            "removed from their island.",
+            "Book speaks of a powerful",
+            "artefact:",
+            "",
+            "The Basics of Magic: 'As we",
+            "all know, from the tales told"
+          ],
+          [
+            "to us in the Secret Tongue,",
+            "'magic' was first discovered in",
+            "these lands by V when he",
+            "accidentally stumbled upon",
+            "the Stone of J--.'",
+            "",
+            "Book is needlessly vague on",
+            "any further details. Could",
+            "this be linked to the",
+            "mysterious power? Must find",
+            "out more. What is this Stone,",
+            "and who or what was J--?"
+          ]
+        ],
+        [
+          [
+            "<u>Shilo Village</u>",
+            "",
+            "Heard rumour of a dark and",
+            "ancient evil residing here.",
+            "Hoped it might be linked to",
+            "my research. Alas, just",
+            "another vengeful spirit. Still,",
+            "if spirit ends up getting dealt",
+            "with, could be nice place for",
+            "a welcome break."
+          ],
+          [
+            "<u>Menaphos</u>",
+            "",
+            "Decided to make a diversion",
+            "to Menaphos given the",
+            "rumours of impending",
+            "quarantine. Grand Library of",
+            "Menaphos is one of world's",
+            "largest and may have",
+            "important information.",
+            "",
+            "Most books about the gods",
+            "focus on Tumeken and his",
+            "kin. No suprise there.",
+            "However, found two tomes",
+            "hidden amongst them."
+          ]
+        ],
+        [
+          [
+            "References to Saradomin's",
+            "power within are fascinating",
+            "and troubling:",
+            "",
+            "Saradomin's Will: 'With the",
+            "power of Saradomin's Eye he",
+            "was struck down.'",
+            "",
+            "Lores of Ancient Gods: 'The",
+            "stranger in our midst stood",
+            "forward when asked. 'Speak",
+            "ye lies afore me', spoke",
+            "Saradomin, 'and my Eye",
+            "shall see it. In vengeance for",
+            "your evil, it will shatter you"
+          ],
+          [
+            "like ice and your remains",
+            "shall feed the earth.'",
+            "",
+            "Something's off. Why do they",
+            "refer to Saradomin's Eye in",
+            "this way? More research",
+            "needed."
+          ]
+        ],
+        [
+          [
+            "<u>Baxtorian Caverns</u>",
+            "",
+            "Hard to find and even",
+            "harder to navigate. However,",
+            "caverns likely hold many",
+            "secrets.",
+            "",
+            "Area seems natural at first",
+            "glance, but deeper inspection",
+            "led to discovery of many",
+            "artificial elements. Of",
+            "particular note: Almost",
+            "invisible arcane symbols, a",
+            "curious door made of mithril,",
+            "and an ancient forge unlike"
+          ],
+          [
+            "any encountered previously.",
+            "",
+            "Work here is clearly that of",
+            "the dragonkin. However,",
+            "some inconsistencies when",
+            "compared to other dragonkin",
+            "structures. Curious.",
+            "",
+            "Dragonkin ultimately not an",
+            "area of focus right now.",
+            "Caverns will need to be left",
+            "for another day. However,",
+            "strange hexagonal design of",
+            "one of the arcane symbols",
+            "seems familiar. Should keep"
+          ]
+        ],
+        [
+          [
+            "an eye out for where it has",
+            "come up before."
+          ],
+          [
+            "<u>Lumbridge Swamp Caves</u>",
+            "",
+            "Swamps of Lumbridge are",
+            "littered with sinkholes",
+            "connecting to vast cave",
+            "network below. Despite",
+            "proximity to Lumbridge,",
+            "many are unexplored.",
+            "",
+            "Decided to pay a visit to",
+            "these caves after hearing of",
+            "strange snake with Guthixian",
+            "ties inhabiting them. Snake",
+            "had little interest in",
+            "conversing, but was able to"
+          ]
+        ],
+        [
+          [
+            "detect a slight trace of the",
+            "mysterious power",
+            "encountered elsewhere. This",
+            "warrants investigation.",
+            "",
+            "Also encountered unusual",
+            "goblins living in the caves.",
+            "They possess intellect and",
+            "ingenuity that is close to",
+            "flabbergasting compared to",
+            "those on surface. Must",
+            "explore uses for some of",
+            "their curious creations when",
+            "time permits."
+          ],
+          [
+            "<u>Wizards' Tower</u>",
+            "",
+            "Has been many decades",
+            "since the old tower was",
+            "destroyed, but Wizards'",
+            "Tower library is still woefully",
+            "inadequate. However, said",
+            "inadequacy may have been",
+            "beneficial. Found two books",
+            "that most will have missed:",
+            "",
+            "Birth of the Order: 'And so",
+            "Saradomin unleashed the",
+            "power of his Eye, the",
+            "greatest of all his creations.'"
+          ]
+        ],
+        [
+          [
+            "Histories of Guthix: 'The",
+            "mighty power of the Fist of",
+            "Guthix tore the earth",
+            "asunder and the shaking",
+            "ground did swallow his",
+            "enemies.'",
+            "",
+            "Once again, reference to",
+            "Saradomin's Eye, though this",
+            "time more specific. Text",
+            "implies the Eye was some",
+            "sort of tool or weapon",
+            "created by Saradomin",
+            "himself."
+          ],
+          [
+            "New reference to the Eye is",
+            "fascinating, but second book",
+            "is even more interesting.",
+            "Have seen mention of the",
+            "Fist of Guthix before, but not",
+            "put much thought into any",
+            "deeper meaning. However,",
+            "references to Saradomin's",
+            "Eye raise new question:",
+            "Why the focus on these",
+            "single body parts? An Eye. A",
+            "Fist. Coincidence, or",
+            "something more?"
+          ]
+        ]
+      ]
+    },
+    "29526": {
+      "title": "Research Notes (Volume 2)",
+      "spreads": [
+        [
+          [
+            "<u>Entries</u>",
+            "",
+            {
+              "index": "Lucien"
+            },
+            {
+              "index": "The Staff of Armadyl"
+            },
+            {
+              "index": "Keldagrim"
+            },
+            {
+              "index": "The Dragonkin"
+            },
+            {
+              "index": "Safekeep"
+            },
+            {
+              "index": "Draynor Village"
+            },
+            {
+              "index": "Daemonicas Abhoris"
+            },
+            {
+              "index": "The Temple of the Eye"
+            },
+            {
+              "index": "The Stone"
+            }
+          ],
+          [
+            "<u>Lucien</u>",
+            "",
+            "Was only a matter of time",
+            "before someone took note of",
+            "my work. Have been",
+            "approached by a Mahjarrat",
+            "called Lucien. He has taken a",
+            "great interest in my research",
+            "and is willing to help fund it",
+            "in return for help in",
+            "obtaining the Staff of",
+            "Armadyl.",
+            "",
+            "Doubt he can be trusted. He",
+            "seems very business-like and"
+          ]
+        ],
+        [
+          [
+            "efficient, but his personal",
+            "ambition is a danger. Still,",
+            "likely have no choice but to",
+            "agree. The resources he",
+            "offers are immense."
+          ],
+          [
+            "<u>The Staff of Armadyl</u>",
+            "",
+            "Lucien's resources have",
+            "changed the game. With",
+            "them, it did not take long to",
+            "confirm suspicions regarding",
+            "the Temple of Ikov. The",
+            "artefact there was indeed the",
+            "Staff of Armadyl.",
+            "",
+            "Lucien has now taken",
+            "ownership of the Staff. He",
+            "has found little problem",
+            "wielding it. Staff is a beautiful",
+            "item of exquisite workmanship,"
+          ]
+        ],
+        [
+          [
+            "but far more notable is its",
+            "power. It's truly unlike",
+            "anything previously",
+            "encountered.",
+            "",
+            "Despite success, Lucien",
+            "doesn't seem satisfied. He",
+            "claims this is just the",
+            "beginning. If history is to be",
+            "believed, it was the Staff that",
+            "allowed Zamorak to claim",
+            "godhood. However, if godhood",
+            "is what Lucien seeks as well,",
+            "why is the Staff not enough",
+            "for him? He is still funding"
+          ],
+          [
+            "my work, so it seems I have",
+            "a role to play in whatever he",
+            "plans next."
+          ]
+        ],
+        [
+          [
+            "<u>Keldagrim</u>",
+            "",
+            "Found a new tome of",
+            "interest in the library of",
+            "Keldagrim. City was sealed",
+            "for thousands of years.",
+            "Should have considered the",
+            "potential there sooner.",
+            "",
+            "The Helpers, High Order of",
+            "Guthix: 'A healer of Guthix",
+            "spoke unto me that he had",
+            "seen the power. That",
+            "Guthix's fist would tear at the",
+            "feeble grasp of those"
+          ],
+          [
+            "pretender gods who claim",
+            "possession of the",
+            "unfortunates that live in",
+            "Gielinor.'",
+            "",
+            "Once again, references to",
+            "gods and their apparent all-",
+            "powerful body parts. Did",
+            "Zamorak have an omnipotent",
+            "nose? Could Guthix's lips",
+            "drink the oceans dry?",
+            "Clearly not, so what does it",
+            "mean?",
+            "",
+            "Tome also contained some"
+          ]
+        ],
+        [
+          [
+            "symbology, including a",
+            "strange hexagonal design like",
+            "that seen before. Dragonkin",
+            "were previously dismissed as",
+            "not an area of focus, but",
+            "perhaps should reconsider.",
+            "Symbolism seems tied to both",
+            "them and to this Fist. Will",
+            "dig out research."
+          ],
+          [
+            "<u>The Dragonkin</u>",
+            "",
+            "Research on dragonkin is",
+            "light. Ancient race of dragon-",
+            "like creatures. Some claim",
+            "they created dragons, but",
+            "other dispute. Plausible idea",
+            "though. Generally considered",
+            "extinct since the work of",
+            "Robert the Strong in the",
+            "Fourth Age, though again,",
+            "some dispute this.",
+            "",
+            "Accounts of dragonkin",
+            "describe demon birds whose"
+          ]
+        ],
+        [
+          [
+            "arrival signals absolute",
+            "destruction. Orikalkum,",
+            "commonly known as",
+            "'Dragon', may actually be",
+            "named after them rather",
+            "than after dragons.",
+            "Discovery of forge in",
+            "Baxtorian Caverns reinforces",
+            "this.",
+            "",
+            "Too many unknowns here.",
+            "Need certainty, but also",
+            "need to retain focus. Will",
+            "revisit if other leads",
+            "disappoint."
+          ],
+          [
+            "<u>Safekeep</u>",
+            "",
+            "Returned to tome found in",
+            "Keldagrim. Found references",
+            "to something called 'Safekeep'.",
+            "Presumably a place, but",
+            "location is unclear. Also",
+            "mentioned was 'Archive', but",
+            "not clear if these are one",
+            "and the same.",
+            "",
+            "Location is clearly tied to",
+            "Guthix and his followers, but",
+            "tome was more rambly than",
+            "most. Should take care. Can't"
+          ]
+        ],
+        [
+          [
+            "assume all of this information",
+            "to be accurate. These tomes",
+            "were written long ago and",
+            "translated many times.",
+            "Mentality of original writers",
+            "is impossible to know."
+          ],
+          [
+            "<u>Draynor Village</u>",
+            "",
+            "Seems Lucien has reason to",
+            "distrust me. He's despatched",
+            "a pair of spies to keep an eye",
+            "on my work. However, spies",
+            "were sloppy and quick to",
+            "notice. They won't be an",
+            "issue. Will lay a false trail",
+            "leading them to Draynor",
+            "Village so they stay out of",
+            "the way."
+          ]
+        ],
+        [
+          [
+            "<u>Daemonicas Abhoris</u>",
+            "",
+            "Lucien requested a meeting.",
+            "Claimed he wanted an update",
+            "on my work, but suspect he",
+            "had other intentions.",
+            "",
+            "He had no reason to, but",
+            "chose to demonstrate a new",
+            "incantation: Daemonicas",
+            "Abhoris. Have heard tales of",
+            "such magic, but assumed it to",
+            "be impossible.",
+            "",
+            "Incantation filled the vicinity"
+          ],
+          [
+            "with cursed flames and the",
+            "stench of putrefied death.",
+            "From the flames came a",
+            "warped beast of charred bone",
+            "and burnt flesh. A demon,",
+            "bound to an eternity of",
+            "torment. Lucien laughed",
+            "exultantly at his creation and",
+            "controlled it like a puppet. I",
+            "saw the hatred in its eyes,",
+            "but it could do nothing as it",
+            "was forced to bow down as if",
+            "offering fealty.",
+            "",
+            "A demonstration. Lucien is"
+          ]
+        ],
+        [
+          [
+            "reminding me of his power.",
+            "Should ensure I make",
+            "suitable preparations. Normal",
+            "weapons will likely only be",
+            "marginally useful. The",
+            "creatures seem to possess",
+            "some sort of magical defence.",
+            "However, there are weapons",
+            "in this world that demons",
+            "fear. Should acquire one in",
+            "case Lucien turns them on",
+            "me."
+          ],
+          [
+            "<u>The Temple of the Eye</u>",
+            "",
+            "Disappointment after",
+            "disappointment has often had",
+            "me thinking of my younger",
+            "days, when I was first told",
+            "about the eureka moment:",
+            "the moment when everything",
+            "finally makes sense. That",
+            "moment has finally arrived.",
+            "",
+            "The Order of Wizards have",
+            "discovered an ancient temple:",
+            "A place known as the Temple",
+            "of the Eye that was built to"
+          ]
+        ],
+        [
+          [
+            "house Saradomin's Eye. Eye",
+            "may be long gone, but clear",
+            "traces of its energy remain.",
+            "Traces perfectly match the",
+            "power detected across",
+            "Gielinor.",
+            "",
+            "The Wilderness, Morytania,",
+            "Lunar Isle, Lumbridge and",
+            "now this temple. At some",
+            "point in time, the Eye was",
+            "present in all of these",
+            "locations. Of course, that's",
+            "not entirely true. The Eye",
+            "is clearly a false name."
+          ],
+          [
+            "Despite the propaganda of his",
+            "followers, Saradomin did not",
+            "make the Eye. He was just",
+            "one of many to possess it.",
+            "While it was Saradomin's",
+            "Eye at one point in time, at",
+            "another it was the Fist of",
+            "Guthix. No doubt it has gone",
+            "by many other names as",
+            "well. Now only one question",
+            "remains: Where to find it?"
+          ]
+        ],
+        [
+          [
+            "<u>The Stone</u>",
+            "",
+            "I realise now what Lucien",
+            "seeks. What he hopes I will",
+            "find for him. The Staff of",
+            "Armadyl did not grant",
+            "Zamorak godhood, because",
+            "the Staff alone lacks the",
+            "power to do so. The Staff",
+            "allowed him to claim the",
+            "power of the 'Nameless One',",
+            "but his ascension was only",
+            "possible thanks to something",
+            "else. He needed the Stone."
+          ],
+          [
+            "Yes, Stone, for that seems to",
+            "be the closest thing to its",
+            "true name that I can find.",
+            "An ancient tablet found at",
+            "the Varrock Digsite offered",
+            "the final puzzle piece. Seemed",
+            "meaningless at the time, but",
+            "now it is all so clear.",
+            "",
+            "'Jas left a Stone behind.'",
+            "Once translated, that's what",
+            "the text on the tablet read.",
+            "The Moon Clan knew all",
+            "along, but they kept that",
+            "knowledge a secret. However,"
+          ]
+        ],
+        [
+          [
+            "I have now discovered the",
+            "truth: The Eye of",
+            "Saradomin. The Fist of",
+            "Guthix. The Stone of Jas."
+          ],
+          []
+        ]
+      ]
+    }
+  }
+}

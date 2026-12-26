@@ -159,7 +159,7 @@ test('Block cannot attack, by hand or with the special', async (t) => {
   await choose(player, 'BLOCK');
   World.tick(10);
   assert.equal(firstSwing(player, npc), null);
-  assert.equal(player.getCombat().getTarget(), null, 'the attack is given up');
+  assert.equal(player.getCombat().getTarget() === null, true, 'the attack is given up');
   World.armSpecial(player);
   assert.equal(firstSwing(player, npc), null);
   assert.equal(player.getSpecialPercentage(), 100, 'the energy is kept');

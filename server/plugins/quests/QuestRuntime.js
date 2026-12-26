@@ -1388,6 +1388,7 @@ module.exports = {
   rewardLines,
   questClosed,
   openBook,
+  bookOwnsBusy: (player) => openBooks.get(player)?.manageBusy === true,
   openLongScroll,
   bookPagesFromSpreads,
   openIndexedBook,

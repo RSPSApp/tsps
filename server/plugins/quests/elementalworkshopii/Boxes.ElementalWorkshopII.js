@@ -1,4 +1,5 @@
 "use strict";
+const { bookOwnsBusy } = require("../QuestRuntime");
 const { taken } = require("../../world/Landing");
 
 /**
@@ -76,7 +77,7 @@ module.exports = function createBoxes(api, { isHeld }) {
   function idle(player) {
     const box = latest.get(player), menu = making.get(player), sender = player.getPacketSender();
     if (isHeld(player) || windowId.has(player) || (box && up(box)) || (menu && makingUp(menu)) || !claimed.delete(player)) return;
-    if (!sender.isBusyModal() && !player.isTeleportingReturn() && player.getInterfaceId() !== BANK && sender.getVarbit(BUSY)) {
+    if (!sender.isBusyModal() && !bookOwnsBusy(player) && !player.isTeleportingReturn() && player.getInterfaceId() !== BANK && sender.getVarbit(BUSY)) {
       sender.sendVarbit(BUSY, 0);
     }
   }

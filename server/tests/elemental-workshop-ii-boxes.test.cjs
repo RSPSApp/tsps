@@ -354,6 +354,23 @@ for (const [name, open] of Object.entries({ box: BOXES["the quest's start"].open
   });
 }
 
+for (const [item, group] of [["SCROLL_3", 222], ["CRANE_SCHEMATIC", 229], ["LEVER_SCHEMATIC", 466]]) {
+  test(`Varmen's notes keep busy until closed after reading ${item}`, async (t) => {
+    const f = e.visitor(t, { stage: 6, items: [[I[item]], [I.VARMENS_NOTES]] });
+    await e.pack(f, I[item], "Read");
+    assert.deepEqual([group === 229 ? chatbox(f) : f.p.getInterfaceId(), e.bit(f, "busy")], [group, 1]);
+    f.log.length = 0;
+    await e.pack(f, I.VARMENS_NOTES, "Read");
+    e.tick(f, 2);
+    assert.deepEqual([f.p.getInterfaceId(), e.bit(f, "busy")], [392, 1]);
+    assert.ok(f.log.some(([, line]) => line === "open 392"));
+    assert.deepEqual(busyPackets(f), ["busy=1"]);
+    await e.closeWindow(f);
+    assert.equal(e.bit(f, "busy"), 0);
+    assert.deepEqual(busyPackets(f), ["busy=1", "busy=0"]);
+  });
+}
+
 test("a non-busy main window over a box leaves busy off", async (t) => {
   const f = await BOXES["the quest's start"].open(t);
   e.tick(f);

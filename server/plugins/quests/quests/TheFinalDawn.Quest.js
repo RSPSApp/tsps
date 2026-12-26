@@ -512,6 +512,11 @@ module.exports = function registerTheFinalDawnQuest(api) {
     [1337, 9453], [1339, 9446], [1337, 9439], [1330, 9436],
     [1323, 9439], [1320, 9446], [1323, 9453], [1330, 9456],
   ];
+  // The altars' loc tiles in the same order (cache placements of 56687); the grind sounds at each one's centre, +1,+1.
+  const SUN_ALTAR_LOCS = [
+    [1337, 9453], [1339, 9445], [1337, 9437], [1329, 9435],
+    [1321, 9437], [1319, 9445], [1321, 9453], [1329, 9455],
+  ];
   const SUN_WORDS = { 2: "Oma", 4: "Naui", 5: "Kuli", 6: "Chaki", 7: "Koma", 8: "Ueai" };
   // The backroom cutscene (captures 3128 ticks 465-518, 1162 ticks 8205-8244): the opening camera, then the two
   // arc-and-rotate moves on the player's lines, walks included. Metzli and Furia enter from the south room and
@@ -598,7 +603,9 @@ module.exports = function registerTheFinalDawnQuest(api) {
   const SUN_CAST_ANIM = 9361; // human_runecraft_walkmerge
   const SUN_CAST_GRAPHIC = 186; // runecrafting, height 92
   const SUN_CAST_SOUNDS = [2710, 10464];
-  const SUN_GRIND_SOUND = 10475; // an area sound at the imbued altar's centre the tick after (3128 t3310, 1162 t10011)
+  // An area sound at the centre of both altars of the pair, the clicked one first, the tick after
+  // (3128 t3310/t3346/t3381, 1162 t10011/t10041/t10070).
+  const SUN_GRIND_SOUND = 10475;
   const SUN_GRIND_RANGE = 10;
   const PUZZLE_REJECT_SOUNDS = [10477, 10476];
   const PUZZLE_REJECT_HISS = 1384;
@@ -3130,9 +3137,9 @@ module.exports = function registerTheFinalDawnQuest(api) {
     castSunImbue(player);
     const sender = player.getPacketSender();
     for (const sound of SUN_CAST_SOUNDS) sender.sendSound(sound, 1, 0);
-    const altar = plainTile(location);
-    if (altar) {
-      Scenes.later(player, 1, () => player.getPacketSender().sendAreaSound(SUN_GRIND_SOUND, altar.x + 1, altar.y + 1,
+    for (const index of [clicked, itzla]) {
+      const [x, y] = SUN_ALTAR_LOCS[index];
+      Scenes.later(player, 1, () => player.getPacketSender().sendAreaSound(SUN_GRIND_SOUND, x + 1, y + 1,
         player.getLocation().getZ(), 1, 0, SUN_GRIND_RANGE));
     }
     shakeCamera(player);

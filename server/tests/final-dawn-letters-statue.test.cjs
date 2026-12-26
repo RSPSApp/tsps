@@ -115,8 +115,9 @@ test("the sun statue engraving solves the first imbue (1162 ticks 9968-10011, 31
   assert.ok(f.calls.some((c) => c.name === "sendVarbit" && c.args[0] === 16675 && c.args[1] === 1), "first imbue landed");
   const imbued = f.messages.find((m) => m.text === "<col=229628>You imbue the altar and hear a grinding sound coming from the central statue.");
   assert.ok(imbued, JSON.stringify(messages(f)));
-  assert.deepEqual(area.filter(([, id]) => id === 10475), [[imbued.tick + 1, 10475, 1320, 9446, 1, 1, 0, 10]],
-    "the grind is an area sound at the altar's centre a tick later (3128 t3310)");
+  assert.deepEqual(area.filter(([, id]) => id === 10475),
+    [[imbued.tick + 1, 10475, 1320, 9446, 1, 1, 0, 10], [imbued.tick + 1, 10475, 1340, 9446, 1, 1, 0, 10]],
+    "the grind sounds at the centre of both altars of the pair a tick later, the clicked one first (3128 t3310)");
   assert.equal(varbit(f, 16712), 1, "it stays set between imbues (3128 t3265 to t3380)");
   assert.equal(f.player.getInventory().getAmount(ESSENCE), 0, "essence spent");
 });

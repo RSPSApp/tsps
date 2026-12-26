@@ -1,0 +1,33 @@
+{
+  "id": "games-room",
+  "name": "Games Room tables",
+  "description": "Players who keep the Runesquares room at Burthorpe going: they play each other, and you when you challenge one.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "games_room"
+    ]
+  },
+  "variables": {
+    "bots": {
+      "type": "number",
+      "label": "Bots",
+      "default": 2,
+      "min": 2,
+      "max": 8
+    }
+  },
+  "rows": [
+    {
+      "script": "games_room",
+      "count": "$bots",
+      "params": {},
+      "location": {
+        "x": 2899,
+        "y": 3550,
+        "z": 0
+      },
+      "prefix": "BoardBot"
+    }
+  ]
+}

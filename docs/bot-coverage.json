@@ -1173,14 +1173,36 @@
       "covers": [
         "Minigames/Gnome Ball"
       ],
-      "status": "doing"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/gnome_ball_solo.json",
+        "server/plugins/bots/plans/default/default-gnome_ball.json"
+      ],
+      "tests": [
+        "server/tests/gnome-ball-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-26",
+        "result": "From south of the Stronghold it passed the gate, took balls from the referee and won its first game with 5 goals of 10 shots."
+      }
     },
     {
       "id": "gnome-restaurant",
       "covers": [
         "Minigames/Gnome Restaurant"
       ],
-      "status": "doing"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/gnome_restaurant_solo.json",
+        "server/plugins/bots/plans/default/default-gnome_restaurant.json"
+      ],
+      "tests": [
+        "server/tests/gnome-restaurant-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-26",
+        "result": "From outside the Grand Tree it stocked up at the bank and delivered easy orders to Burkor and Perrdur, in 52 and 5 ticks."
+      }
     },
     {
       "id": "guardians-of-the-rift",
@@ -1495,7 +1517,7 @@
       "covers": [
         "Minigames/Burthorpe Games Room"
       ],
-      "status": "todo"
+      "status": "doing"
     },
     {
       "id": "rat-pits",

@@ -38,6 +38,7 @@ const BOSS_FIGHTS = [
   "minigames/valetotems/Facts.ValeTotems",
   "minigames/fishingtrawler/Facts.FishingTrawler",
   "minigames/gnomeball/Facts.GnomeBall",
+  "minigames/gamesroom/Facts.GamesRoom",
   "skills/construction/Facts.MahoganyHomes",
   "minigames/magetrainingarena/Facts.MageTrainingArena",
   "minigames/Facts.TzhaarFightPits",

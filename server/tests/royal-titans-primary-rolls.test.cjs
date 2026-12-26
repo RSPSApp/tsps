@@ -1,7 +1,7 @@
 // Run after `yarn build`: node --test tests/royal-titans-primary-rolls.test.cjs
 // Wiki: Branda and Eldric roll their table twice per kill (rolls=2 on the repeated rows, their Pre-roll uniques once).
-// The corpse's Loot already adds "one extra roll" to its own roll; once the export carries `rolls: 2` the own roll is
-// both, so the claim must ask for no extra primary roll (else 4 in all). Real engine as in
+// The table carries `rolls: 2` (a world's own whole-table copy without it gets 2 from the Wiki corrections), the claim's
+// own roll makes both, and the claim asks for no extra primary roll. Real engine as in
 // royal-titans-pet-at-claim.test.cjs: every plugin loaded, a real encounter, real Players.
 const assert = require("node:assert/strict");
 const path = require("node:path");
@@ -90,12 +90,23 @@ for (const [titan, id] of [["branda", () => Shared.BRANDA_ID], ["eldric", () => 
     assert.deepEqual(extraRollsOf(t, titan), []);
   });
 
-  test(`${titan}: with no exported count one extra roll tops the own roll up to two`, (t) => {
+  test(`${titan}: a saved table without a roll count gets two, a saved count is kept, and a claim asks for no extra roll`, (t) => {
     const table = Drops.__internals.tablesByNpc.get(id())[0];
+    const copy = (rolls) => {
+      const saved = JSON.parse(JSON.stringify(table));
+      delete saved.rolls;
+      if (rolls !== undefined) saved.rolls = rolls;
+      const byId = { [titan === "branda" ? "branda_the_fire_queen" : "eldric_the_ice_king"]: saved };
+      Drops.__internals.applyWikiCorrections(byId);
+      return saved;
+    };
+    assert.equal(copy().rolls, 2, "missing: the Wiki's two rolls");
+    assert.equal(copy(3).rolls, 3, "a world's own count stays");
+    assert.equal(copy().pre_roll_replaces_rolls, true);
     const rolls = table.rolls;
     delete table.rolls;
     t.after(() => { table.rolls = rolls; });
-    assert.deepEqual(extraRollsOf(t, titan), [1]);
+    assert.deepEqual(extraRollsOf(t, titan), [], "and no extra roll is made beside the table's own");
   });
 
   test(`${titan}: the table-rolls answer is the exported count`, () => {

@@ -478,7 +478,13 @@ function applyWikiCorrections(tableById) {
   correctAlchemicalHydra(tableById.alchemical_hydra);
   correctAraxxor(tableById.araxxor);
   correctPhantomMuspah(tableById.phantom_muspah);
-  for (const id of ROYAL_TITANS_TABLES) if (tableById[id]) tableById[id].pre_roll_replaces_rolls = true;
+  // Branda and Eldric roll their table twice per kill (Wiki, rolls=2). A world's own whole-table copy can lack the count.
+  for (const id of ROYAL_TITANS_TABLES) {
+    const table = tableById[id];
+    if (!table) continue;
+    table.pre_roll_replaces_rolls = true;
+    if (table.rolls == null) table.rolls = 2;
+  }
   const kalphiteQueen = tableById.kalphite_queen;
   if (!kalphiteQueen) {
     return;
@@ -1846,5 +1852,5 @@ module.exports = {
   _test: { loadDrops, tablesByNpc, sharedTables, sharedCategories, rollSharedTable, rollSharedRequest, sharedQuantity },
 
   // Exposed for the smoke test.
-  __internals: { questRequirement, npcCombatLevel, withoutOtherLocations, withoutOtherPlayers, withSouthWestTile, locationRequirement, DROP_LOCATIONS, loadDrops, rollTable, rollOnce, rollSharedTable, placeDrops, groundOptions, dropFor, tablesByNpc, sharedTables, applyOverrides, applyCustomDrops, isUniqueEntry, rareMultiplier, tableForNpc },
+  __internals: { questRequirement, npcCombatLevel, withoutOtherLocations, withoutOtherPlayers, withSouthWestTile, locationRequirement, DROP_LOCATIONS, loadDrops, rollTable, rollOnce, rollSharedTable, placeDrops, groundOptions, dropFor, tablesByNpc, sharedTables, applyOverrides, applyCustomDrops, applyWikiCorrections, isUniqueEntry, rareMultiplier, tableForNpc },
 };

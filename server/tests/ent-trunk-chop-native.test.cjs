@@ -89,6 +89,10 @@ test('a teleport ends the chopping as it starts, not at the landing', async (t) 
   const before = xp();
   for (let i = 0; i < 6; i++) f.tick();
   assert.ok(xp() > before, 'the trunk pays');
+  const paid = xp();
+  assert.equal(require("../plugins/combat/HomeTeleportSequence").startHomeTeleport(core, f.player, new core.Location(3222, 3218, 0)), null);
+  for (let i = 0; i < 6; i++) f.tick();
+  assert.ok(xp() > paid, "a home teleport is refused, and the chopping goes on");
   const had = xp(), from = f.player.getLocation().clone();
   core.TeleportHandler.teleport(f.player, new core.Location(3213, 3424, 0), core.TeleportType.NORMAL, false);
   assert.ok(f.player.getLocation().equals(from), 'still casting');

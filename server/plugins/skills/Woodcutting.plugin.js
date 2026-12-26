@@ -1820,6 +1820,11 @@ function interruptForInteraction({ player }) {
   stopWoodcutting(activeSessionsRef, player, false);
 }
 
+/** The long home teleport can't be cast mid-chop, and the chop goes on (HomeTeleportSequence). */
+function refuseHomeTeleport(cast) {
+  if (activeSessionsRef.has(cast.player)) cast.refused = true;
+}
+
 /** An accepted emote replaces chopping while keeping the new emote animation. */
 function interruptForEmote({ player }) {
   stopWoodcutting(activeSessionsRef, player, false);
@@ -1904,6 +1909,7 @@ module.exports = {
     api.onCustomEvent("level-up:popup-opened", pauseWoodcutting);
     api.onCustomEvent("player:emote", interruptForEmote);
     api.onCustomEvent("player:interaction-cleared", interruptForInteraction);
+    api.onCustomEvent("home-teleport:cast", refuseHomeTeleport);
     api.persistAttribute(LOGS_CHOPPED_ATTRIBUTE, 0);
     api.onPlayerLogin(sendLogsChopped);
     api.onCustomEvent("woodcutting:logs-chopped", answerLogsChopped);

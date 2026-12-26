@@ -168,7 +168,7 @@ for (const guest of [false, true]) {
   test(`${guest ? "a guest" : "the captain"}'s teleport takes what is in their hands as it starts`, () => {
     const f = aboard(guest);
     try {
-      for (const what of ["hook", "cut", "sort", "rod"]) {
+      for (const what of guest ? GUESTS_WORK : WORK) {
         f.off();
         f.take(what);
         assert.deepEqual(f.under(), [what]);
@@ -179,7 +179,7 @@ for (const guest of [false, true]) {
         }
         // As TeleportHandler.endActions sends it.
         PluginManager.emitCustomEvent("player:interaction-cleared", { player: f.player, reason: "teleport" });
-        assert.deepEqual(f.under(), [], what);
+        assert.deepEqual([f.under(), f.panel()], [[], f.shown.cut], what);
       }
     } finally {
       f.leave();

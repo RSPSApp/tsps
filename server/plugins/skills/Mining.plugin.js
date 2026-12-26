@@ -1451,6 +1451,11 @@ function interruptMining({ player }) {
   stopMining(activeSessions, player);
 }
 
+/** The long home teleport can't be cast while mining, and the mining goes on (HomeTeleportSequence). */
+function refuseHomeTeleport(cast) {
+  if (activeSessions.has(cast.player)) cast.refused = true;
+}
+
 /** An accepted emote replaces mining while keeping the emote's animation. */
 function interruptMiningForEmote({ player }) {
   stopMining(activeSessions, player, false);
@@ -1513,6 +1518,7 @@ module.exports = {
 
     api.onPlayerDisconnect(endMiningSession);
     api.onCustomEvent("player:interaction-cleared", interruptMining);
+    api.onCustomEvent("home-teleport:cast", refuseHomeTeleport);
     api.onCustomEvent("player:emote", interruptMiningForEmote);
     api.onCustomEvent("skills:delay", SkillingTimer.delay);
     api.onCustomEvent("level-up:popup-opened", pauseMining);

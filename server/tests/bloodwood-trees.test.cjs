@@ -479,9 +479,10 @@ test("the engorged tree stops when a teleport is cast, not when it lands", async
   for (let i = 0; i < 20 && xp(home) === had; i++) h.tick(home);
   assert.ok(xp(home) > had, "a first cut");
   const got = xp(home);
-  require("../plugins/combat/HomeTeleportSequence").startHomeTeleport(h.core, home.player, new Location(3222, 3218, 0));
+  const casting = require("../plugins/combat/HomeTeleportSequence").startHomeTeleport(h.core, home.player, new Location(3222, 3218, 0));
+  assert.equal(casting, null, "a home teleport is refused");
   h.ticks(home, 20);
-  assert.deepEqual([xp(home), own(home, BAR).length], [got, 0], "nor does one come during a home teleport's long cast");
+  assert.ok(xp(home) > got, "and the chopping goes on");
 });
 
 test("the engorged tree keeps its bar over a logout, and a full pack still gets the sap", async (t) => {

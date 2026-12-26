@@ -114,14 +114,18 @@ refused, t1969 opened). tsps uses the same in-combat rule as View equipment stat
 
 A teleport the player makes ends their route, a make-X loop and a repeating skill on the tick it starts, before its first
 animation (`TeleportHandler.endActions`: every task keyed to the player, then `player:interaction-cleared` with the reason
-"teleport"). The home teleport does so on its click, not at tick 21, where it begins to hold the player. A refused cast
-ends nothing.
+"teleport"). A refused cast ends nothing.
 
 - osrs-docs, Entity Interactions, Interruptions, lists a teleport the player invokes, with a click on Varrock Teleport as
   the example. Its Queues page has a make-X loop end when an interface closes, as a teleport closes them.
-- No normal-world recording shows a payout falling due during a cast. Leagues V, corroboration only: rsprox.net 1718
-  (revision 227) catches a fish every 4 ticks up to t6946, clicks the home teleport at t6948 and catches none in its 24
-  ticks.
+- I found no normal-world recording with a payout due during a cast.
+- The home and minigame teleports, with their 24 ticks, can't be cast at work: "You can't use that teleport at the moment."
+  Leagues V, corroboration only: rsprox.net 1718 t6948 and 75 t3210 (both revision 227) refuse the click of a player who is
+  fishing, and in 75 the catches go on. Ours: the same for chopping and mining, and that these casts end a make-X loop on
+  the click.
+- Something new ends these casts until tick 21. osrs-docs, Queues, has the home teleport as a weak script, which a click on
+  a tile, an entity or an item removes; on rsprox.com `7feea696aa1a4ec4b9cf37adbb3c06f2` (revision 241, a normal world) a
+  click on a tree at t480, two ticks into the cast, resets the animation and the graphic on its own tick.
 
 Tests: `server/tests/teleport-ends-actions.test.cjs`.
 
@@ -138,4 +142,4 @@ The following still need deliberate captures:
 4. Call follower with a follower out.
 5. The Collection log, the diary and the CA overview while attacking or being hit.
 6. The same walk with the diary opened on each layout: modern, classic and fixed.
-7. A teleport cast during a Make-All with material left, and mid-chop, on a normal world.
+7. A teleport spell cast during a Make-All with material left, and mid-chop, on a normal world; the home teleport clicked then.

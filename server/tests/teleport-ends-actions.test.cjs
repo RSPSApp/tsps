@@ -2,7 +2,10 @@
 //
 // A teleport the player makes ends what they were doing as the cast starts: osrs-docs, Entity Interactions,
 // Interruptions, lists it with a click on Varrock Teleport as the example, and Queues has a make-X loop end when an
-// interface closes. Every plugin loaded, real players, and each skill, make-X menu and spell a packet.
+// interface closes. The long home cast is refused instead while the player fishes (Leagues V: rsprox.net 1718 t6948 and 75
+// t3210), chops or mines, and something new ends it: Queues has it as a weak script, and rsprox.com
+// 7feea696aa1a4ec4b9cf37adbb3c06f2 t480 a click on a tree. Every plugin loaded, real players, and each skill, make-X menu
+// and spell a packet.
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
@@ -88,30 +91,35 @@ async function makeAll(f) {
 
 const runes = () => [[I.LAW_RUNE, 50], [I.AIR_RUNE, 50], [I.FIRE_RUNE, 50]];
 const fill = (id, n = 20) => Array(n).fill(id);
+/** Each takes the player's tile and what to do first, before the click that begins it. */
+const none = () => {};
 /** A make-X from using slot 0 on slot 4. */
-const making = (tool, material) => async (t, at) => { const f = actor(t, [tool(), ...runes(), ...fill(material())], at); await useOn(f, 0, 4); await makeAll(f); return f; };
+const making = (tool, material) => async (t, at, first = none) => { const f = actor(t, [tool(), ...runes(), ...fill(material())], at); await first(f); await useOn(f, 0, 4); await makeAll(f); return f; };
 const WORK = {
-  "chopping a tree": async (t) => { const f = actor(t, [I.RUNE_AXE, ...runes()]); await click(f, place(t, "oaktree"), "Chop down"); return f; },
-  mining: async (t) => { const f = actor(t, [I.RUNE_PICKAXE, ...runes()]); await click(f, place(t, "copperrock1"), "Mine"); return f; },
-  fishing: async (t) => {
+  "chopping a tree": async (t, at, first = none) => { const f = actor(t, [I.RUNE_AXE, ...runes()]); await first(f); await click(f, place(t, "oaktree"), "Chop down"); return f; },
+  mining: async (t, at, first = none) => { const f = actor(t, [I.RUNE_PICKAXE, ...runes()]); await first(f); await click(f, place(t, "copperrock1"), "Mine"); return f; },
+  fishing: async (t, at, first = none) => {
     const f = actor(t, [I.SMALL_FISHING_NET, ...runes()]);
     const npc = core.NPC.create(core.NpcIdentifiers.FISHING_SPOT_30, new core.Location(LOC.x, LOC.y, 0));
     core.World.getNpcs().add(npc); npc.needsPlacement = false;
     t.after(() => { if (npc.isRegistered()) core.World.getNpcs().removes(npc); });
+    await first(f);
     await send(f, { type: "npc_option", npcId: npc.getIndex(), index: npc.getIndex(), option: "Net", action: "Net", clickType: 1 });
     return f;
   },
   fletching: making(() => I.KNIFE, () => I.LOGS),
   "cutting gems": making(() => I.CHISEL, () => I.UNCUT_SAPPHIRE),
-  "cutting leechfin": async (t) => {
+  "cutting leechfin": async (t, at, first = none) => {
     const f = actor(t, [I.KNIFE, ...runes(), ...fill(I.LEECHFIN)]);
+    await first(f);
     await useOn(f, 0, 4);
     return f;
   },
-  "lighting a log": async (t) => {
+  "lighting a log": async (t, at, first = none) => {
     // A tile of its own each time: none can be lit where a fire burns, nor under the village's huts.
     for (let tries = 0; tries < 20; tries++) {
       const f = actor(t, [I.TINDERBOX, ...runes(), I.LOGS], { x: AT.x - (fires++), y: AT.y });
+      await first(f);
       await useOn(f, 0, 4);
       if (f.animations.includes(STRIKE_TINDERBOX)) return f;
       remove(f);
@@ -119,6 +127,12 @@ const WORK = {
     assert.fail("no tile to light a fire on");
   },
 };
+
+/** What refuses the home cast, and goes on. */
+const GATHERING = ["chopping a tree", "mining", "fishing"];
+const REFUSED = "You can't use that teleport at the moment.";
+/** What the home cast plays before it locks, a tick after the click and on. */
+const CHALK_CIRCLE = 4847;
 
 /** The tick after the click on which the work, left alone, first pays. */
 async function payingTick(t, start) {
@@ -130,6 +144,7 @@ async function payingTick(t, start) {
 }
 
 for (const [spell, lands] of Object.entries(SPELLS)) for (const [name, start] of Object.entries(WORK)) {
+  if (spell !== "Varrock Teleport" && GATHERING.includes(name)) continue;
   test(`${spell} ends ${name} at the click, on any tick of its cycle`, async (t) => {
     luck(t);
     const pays = await payingTick(t, start);
@@ -153,6 +168,54 @@ for (const [spell, lands] of Object.entries(SPELLS)) for (const [name, start] of
       remove(f);
     }
   });
+}
+
+/** Minigame Teleport and a click on Castle Wars, in the list it opens. */
+async function castMinigame(f) {
+  await cast(f, "Minigame Teleport");
+  const { minigameAt } = require("../plugins/interface/MinigameTeleports.plugin.js")._test;
+  const childId = [...Array(26).keys()].find((child) => minigameAt(child) === "Castle Wars");
+  await send(f, { type: "widget_action", widgetId: (951 << 16) | childId, groupId: 951, childId, slot: -1, buttonNum: 1 });
+}
+const LONG_CASTS = { "Lumbridge Home Teleport": (f) => cast(f, "Lumbridge Home Teleport"), "a minigame teleport": castMinigame };
+
+for (const [spell, begin] of Object.entries(LONG_CASTS)) {
+  for (const name of GATHERING) {
+    test(`${spell} is refused while ${name}, which goes on`, async (t) => {
+      luck(t);
+      const f = await WORK[name](t), from = f.p.getLocation().clone();
+      tick();
+      f.animations.length = 0;
+      await begin(f);
+      assert.equal(f.messages.at(-1), REFUSED);
+      const had = xp(f);
+      for (let i = 0; i < 30; i++) tick();
+      assert.ok(xp(f) > had, "the work pays on");
+      assert.ok(f.p.getLocation().equals(from), "no teleport");
+      assert.ok(!f.animations.includes(CHALK_CIRCLE));
+      assert.equal(f.p.getPacketSender().getVarbit(12393), 0, "nothing is left busy");
+    });
+  }
+
+  for (const [name, start] of Object.entries(WORK)) {
+    test(`${name} ends ${spell} begun before it`, async (t) => {
+      luck(t);
+      // The work's own click, with the cast four ticks under way.
+      const f = await start(t, undefined, async (g) => {
+        await begin(g);
+        for (let i = 0; i < 4; i++) tick();
+        assert.ok(g.animations.includes(CHALK_CIRCLE), "the cast is under way");
+        g.animations.length = 0;
+      });
+      assert.equal(require("../plugins/combat/HomeTeleportSequence").isCasting(f.p), false, "the click ends the cast");
+      const from = f.p.getLocation().clone(), had = xp(f);
+      for (let i = 0; i < 30; i++) tick();
+      // A fire's lighter steps aside.
+      assert.ok(f.p.getLocation().isWithinDistance(from, 1), "no teleport");
+      assert.ok(xp(f) > had, "the work pays");
+      assert.deepEqual(f.animations.filter((id) => id >= 4847 && id <= 4857), [], "no more of the cast's animations");
+    });
+  }
 }
 
 test("a teleport to the tile the player already stands on ends their work too", async (t) => {

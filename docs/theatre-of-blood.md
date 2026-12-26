@@ -104,6 +104,7 @@ The introductions are captured in [227/101](https://rsprox.net/download/101) tic
   0–44. Refresh, My/Make party and Friends/Clan (varbit 12988) resume children of component 3
   (enum 1938). Script 5220 adds the row's View party option on the client. Script 1568 resumes
   component 17 with the row's original index. The server uses the last list sent to that viewer.
+- Login without a party sends varp 1740 as -1 (231/409 tick 0). TSPS checks after resolving a saved raid return. A player outside after an ended raid or an Escape Crystal gets -1. Existing party members and players who rejoin a raid skip the reset. These return cases are unrecorded.
 - TSPS sends varp 1740 (`tob_mycontroller`) as 0 for party members and -1 otherwise. Leaving
   the lobby or the party, and a disband, set it back to -1 right after the message. The
   normal-world disband recordings show it: 224/01429 tick 156, 224/01430 tick 22 and 224/01431

@@ -82,6 +82,16 @@ async function main(): Promise<void> {
         assert.equal(stores.meta.has(staleKey), false);
     }
     assert.deepEqual((await readSquare(key))?.data, fresh.data, "the rebuilt square is the one served");
+
+    // Of a square's builds with runtime changes only the last is kept; the unchanged one, and other
+    // squares' changed builds, stay.
+    const changed = (x: number, newId: number) => ({
+        ...watchtower, mapX: x >> 6, locOverrides: new Map([[`${x},3410,0,1`, { newId }]]),
+    });
+    const [felled, regrown, other] = [changed(2600, 1), changed(2600, 2), changed(2700, 1)].map((input) => cacheKey(info, input, ""));
+    for (const stored of [other, felled, regrown]) await writeSquare(stored, { data: { stored }, reads: [] } as any);
+    assert.equal(await readSquare(felled), undefined, "the square's earlier changed build is replaced");
+    for (const kept of [key, other, regrown]) assert.ok(await readSquare(kept), kept);
     console.log("map-square-cache-format: ok");
 }
 

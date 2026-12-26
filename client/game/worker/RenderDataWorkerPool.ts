@@ -155,12 +155,13 @@ export class RenderDataWorkerPool {
             finally { signal?.removeEventListener("abort", cancel); }
         };
         // Full builds and their first loc update must find the same worker's packed chunks.
-        // Spread squares across workers so initial map streaming remains parallel.
+        // Spread squares across workers so initial map streaming remains parallel: with 2 or 4 workers
+        // (the presets' counts) the four squares around a corner are shared out evenly.
         const sd = input as Partial<SdMapLoaderInput>;
         if (loader.__type === "sdMapDataLoader" && Number.isInteger(sd.mapX) && Number.isInteger(sd.mapY) &&
             !sd.instance && !sd.overrideRenderPos && !sd.doorOnly && !sd.minimapOnly &&
             (!sd.farOnly || sd.locOnly) && this.workers.length > 1) {
-            const worker = this.workers[((sd.mapX! * 31 + sd.mapY!) >>> 0) % this.workers.length];
+            const worker = this.workers[((sd.mapX! + sd.mapY! * 2) >>> 0) % this.workers.length];
             return Object.assign(this.runPinned(run, worker), { cancel() {} }) as unknown as QueuedTask<RenderDataWorkerThread, D>;
         }
         return this.pool.queue(run);

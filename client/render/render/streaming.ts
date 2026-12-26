@@ -159,6 +159,7 @@ import { profiler } from "../PerformanceProfiler";
 import { PlayerChatheadFactory } from "../PlayerChatheadFactory";
 import { resolveFogRange } from "../RenderDistancePolicy";
 import { WebGLMapSquare } from "../WebGLMapSquare";
+import { mapUploadBudget } from "../MapGeometryUpload";
 import { WorldEntityAnimator } from "../WorldEntityAnimator";
 import { SceneBuffer } from "../buffer/SceneBuffer";
 import { getModelFaces, isModelFaceTransparent } from "../buffer/SceneBuffer";
@@ -218,7 +219,7 @@ export function takePreparedQueuedMap(host: WebGLOsrsRendererHost): SdMapData | 
     }
     const canPrepare = !nextMap.doorOnly && !nextMap.locOnly &&
         !host.pendingLocUpdates.has(getMapSquareId(nextMap.mapX, nextMap.mapY));
-    return !canPrepare || WebGLMapSquare.prepareLoad(host.app, nextMap)
+    return !canPrepare || WebGLMapSquare.prepareLoad(host.app, nextMap, mapUploadBudget(host.sceneFrameHold.isHolding))
         ? host.mapsToLoad.shift() : undefined;
 }
 
@@ -329,6 +330,7 @@ export function applyReadyStreamGenerationBatch(host: WebGLOsrsRendererHost): nu
         // map square the player is standing on always renders first.
         let applied = 0;
         const startedAt = performance.now();
+        const budget = mapUploadBudget(host.sceneFrameHold.isHolding);
         let allReady = true;
         const orderedMapIds = host.mapManager.getGridMapIdsSnapshot();
         let playerChunkReady = false;
@@ -362,12 +364,12 @@ export function applyReadyStreamGenerationBatch(host: WebGLOsrsRendererHost): nu
             }
             // Low-end: one square per frame (nearest first, player's chunk first) so
             // GPU uploads don't stall a frame; the rest stay queued for later frames.
-            if (applied > 0 && (getPerformancePolicy().oneMapSquarePerFrame || performance.now() - startedAt >= 4)) {
+            if (applied > 0 && (getPerformancePolicy().oneMapSquarePerFrame || performance.now() - startedAt >= budget.applyMs)) {
                 allReady = false;
                 break;
             }
             if (!mapData.doorOnly && !mapData.locOnly && !host.pendingLocUpdates.has(mapId) &&
-                !WebGLMapSquare.prepareLoad(host.app, mapData)) {
+                !WebGLMapSquare.prepareLoad(host.app, mapData, budget)) {
                 allReady = false;
                 break;
             }

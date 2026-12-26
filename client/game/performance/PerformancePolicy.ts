@@ -52,6 +52,12 @@ export interface PerformancePolicy {
     nearbyOnlyMaps: boolean;
     /** Apply one map square per frame instead of a 4 ms budget. */
     oneMapSquarePerFrame: boolean;
+    /** Map geometry a frame may upload while a teleport holds the last scene on screen. */
+    heldMapUploadBytes: number;
+    /** Built squares a worker may keep a copy of, to store them once it is idle (0 = store before handing over). */
+    deferredSaveBytes: number;
+    /** Build a teleport's destination while its animation plays; both scenes are in memory meanwhile. */
+    prepareTeleports: boolean;
     /** 0 = redraw as often as the frame rate. */
     hudMaxHz: number;
     /** 0 = measure the overlay size every frame. */
@@ -77,6 +83,7 @@ const handheldCaps = {
     sceneChunkMaxBytes: 24 << 20,
     // Interim until the resource ledger can prove 2x fits at the current canvas size.
     sceneMsaaSamples: 0,
+    heldMapUploadBytes: 8 << 20,
 };
 
 function readNumber(value: unknown): number | undefined {
@@ -299,6 +306,9 @@ function presetValues(preset: PerformancePreset, facts: PerformanceFacts) {
                 cachePrefetch: false,
                 nearbyOnlyMaps: true,
                 oneMapSquarePerFrame: true,
+                heldMapUploadBytes: 8 << 20,
+                deferredSaveBytes: 0,
+                prepareTeleports: false,
                 hudMaxHz: 25,
                 hudSizeCacheMs: 500,
                 unanimatedPlayerCount: 25,
@@ -323,6 +333,9 @@ function presetValues(preset: PerformancePreset, facts: PerformanceFacts) {
                 cachePrefetch: false,
                 nearbyOnlyMaps: true,
                 oneMapSquarePerFrame: true,
+                heldMapUploadBytes: 8 << 20,
+                deferredSaveBytes: 0,
+                prepareTeleports: false,
                 hudMaxHz: 25,
                 hudSizeCacheMs: 500,
                 unanimatedPlayerCount: 25,
@@ -347,6 +360,9 @@ function presetValues(preset: PerformancePreset, facts: PerformanceFacts) {
                 cachePrefetch: true,
                 nearbyOnlyMaps: false,
                 oneMapSquarePerFrame: false,
+                heldMapUploadBytes: 32 << 20,
+                deferredSaveBytes: 32 << 20,
+                prepareTeleports: true,
                 hudMaxHz: 0,
                 hudSizeCacheMs: 0,
                 unanimatedPlayerCount: 100,
@@ -372,6 +388,9 @@ function presetValues(preset: PerformancePreset, facts: PerformanceFacts) {
                 cachePrefetch: true,
                 nearbyOnlyMaps: false,
                 oneMapSquarePerFrame: false,
+                heldMapUploadBytes: 64 << 20,
+                deferredSaveBytes: 64 << 20,
+                prepareTeleports: true,
                 hudMaxHz: 0,
                 hudSizeCacheMs: 0,
                 unanimatedPlayerCount: 200,
@@ -440,6 +459,11 @@ function buildPolicy(
         cachePrefetch: handheld ? false : base.cachePrefetch,
         nearbyOnlyMaps: handheld ? true : base.nearbyOnlyMaps,
         oneMapSquarePerFrame: base.oneMapSquarePerFrame,
+        heldMapUploadBytes: handheld
+            ? Math.min(base.heldMapUploadBytes, handheldCaps.heldMapUploadBytes)
+            : base.heldMapUploadBytes,
+        deferredSaveBytes: handheld ? 0 : base.deferredSaveBytes,
+        prepareTeleports: handheld ? false : base.prepareTeleports,
         hudMaxHz: base.hudMaxHz,
         hudSizeCacheMs: base.hudSizeCacheMs,
         unanimatedPlayerCount: base.unanimatedPlayerCount,
@@ -537,6 +561,7 @@ export interface WorkerPerformancePolicy {
     mapSquareCacheLimit: number;
     sceneChunkMaxSquares: number;
     sceneChunkMaxBytes: number;
+    deferredSaveBytes: number;
 }
 
 export function getWorkerPerformancePolicy(): WorkerPerformancePolicy {
@@ -545,6 +570,7 @@ export function getWorkerPerformancePolicy(): WorkerPerformancePolicy {
         mapSquareCacheLimit: policy.mapSquareCacheLimit,
         sceneChunkMaxSquares: policy.sceneChunkMaxSquares,
         sceneChunkMaxBytes: policy.sceneChunkMaxBytes,
+        deferredSaveBytes: policy.deferredSaveBytes,
     };
 }
 

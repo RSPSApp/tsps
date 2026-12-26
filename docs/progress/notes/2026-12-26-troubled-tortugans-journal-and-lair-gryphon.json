@@ -1,0 +1,5 @@
+{
+  "item": "Quests/Troubled Tortugans",
+  "note": "2026-12-26, branch wip/quest-gaps: the journal from stage 36 on was our own text; it now has the Wiki's words (Transcript:Troubled_Tortugans/Journal rev 15236586: the Strange Ship with Red Sails on arrival at the Little Pearl, Korel's concern, and the return to Raley and Floopa), broken where live breaks lines. The lair Gryphon (15009) had no knockback special; it now has the ordinary gryphon's (npcs/Gryphons.plugin.js, GRYPHON_3), as the Wiki's quest guide gives it one; the capture shows none, so the numbers are the ordinary gryphon's, and a throw or shove stops at the lair's edge. Sources: docs/quests/troubled-tortugans/README.md, docs/gryphons.md.",
+  "implementedIn": ["server/tests/troubled-tortugans-journal.test.cjs", "server/tests/troubled-tortugans-lair-gryphon.test.cjs"]
+}

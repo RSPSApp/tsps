@@ -47,8 +47,11 @@ Newest first.
 - **fixed** Both quest gryphons rolled drop tables. Neither drops anything.
 - **fixed** Both gryphon caves are shut until the quest is done. The east cave uses the west cave's
   refusal line; no source has its own ([gryphons.md](../../gryphons.md#the-caves)).
-- **open** The lair gryphon has no knockback special (OSRS Wiki). The capture shows none.
-- **open** No journal page was captured for stages 40 and 42, so those lines are ours.
+- **fixed** The lair gryphon had no knockback special (OSRS Wiki, Troubled Tortugans, "Tracking
+  the attacker"). It now has the ordinary gryphon's ([gryphons.md](../../gryphons.md)); the capture
+  shows none, so how often and how hard are the ordinary gryphon's.
+- **fixed** The journal from stage 36 on was our own text. It now has the Wiki's words
+  (Transcript:Troubled_Tortugans/Journal), broken where live breaks lines; no capture has those pages.
 - **open** The cutscene's crewmate line ("Er... Problem over here, Captain!") is not played; the
   capture, with no crewmate aboard, has none.
 - **unchecked** Sailing the legs by hand; a death during either fight; Escape from the Pearl

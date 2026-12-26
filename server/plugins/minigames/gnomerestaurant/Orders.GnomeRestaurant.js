@@ -591,7 +591,8 @@ function attach(pluginApi) {
 
 module.exports = attach;
 Object.assign(module.exports, {
-  UNBUILT_DISHES,
+  GIANNE_NAME, BOX_NAME, MIN_COOKING, TAKE_EASY, TAKE_HARD, DECLINE_OPTION, DECLINE_HARD_OPTION, CONFIRM_REFUSAL,
+  UNBUILT_DISHES, orderable,
   boxId,
   sessionOf,
   expire,

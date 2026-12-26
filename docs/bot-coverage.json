@@ -1180,7 +1180,7 @@
       "covers": [
         "Minigames/Gnome Restaurant"
       ],
-      "status": "todo"
+      "status": "doing"
     },
     {
       "id": "guardians-of-the-rift",
@@ -1448,7 +1448,18 @@
       "covers": [
         "Minigames/Golem crafting"
       ],
-      "status": "doing"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/golem_crafting_solo.json",
+        "server/plugins/bots/plans/default/default-golem_crafting.json"
+      ],
+      "tests": [
+        "server/tests/golem-crafting-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-26",
+        "result": "From Lumbridge it banked at Castle Wars, rubbed its way to Wyrmscraig and made at least eight golems from its own mined sunstone."
+      }
     },
     {
       "id": "barracuda-trials",

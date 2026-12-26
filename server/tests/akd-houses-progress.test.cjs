@@ -54,7 +54,7 @@ test("Lord Arceuus' favour", async (t) => {
   assert.equal(varbit(f, STAGE), 124);
   await talk(f, LEADERS.arceuus);
   assert.equal(helped(f, "arceuus"), 2);
-  await talk(f, TASAKAAL);
+  await talk(f, TASAKAAL, ["Sulphur in a defence potion. Got it. I'll be back soon."]);
   assert.equal(helped(f, "arceuus"), 6);
   f.player.getInventory().add(new h.core.Item(SULPHUR_POTION, 1), false);
   await talk(f, TASAKAAL);

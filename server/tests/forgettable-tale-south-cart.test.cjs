@@ -59,18 +59,19 @@ test("with the boarding up, or before the dwarf's story, the tunnel is inaccessi
 });
 
 test("a player who left the tunnel rides back to where they were in it", (t) => {
-  for (const [stage, puzzle, room] of [[TUNNEL_ENTERED, 1, LANDING], [TUNNEL_ENTERED + 1, 3, [1888, 4982, 2]]]) {
+  // A save from before the junction puzzle: 1 Room 1's stones found, 3 past Room 1.
+  for (const [stage, puzzle, room, at] of [[TUNNEL_ENTERED, 1, 1, LANDING], [TUNNEL_ENTERED + 1, 3, 2, [1888, 4982, 2]]]) {
     const f = onBoard(t, { stage, puzzle });
     ride(f);
     h.ticks(f, 31);
-    assert.deepEqual(xyz(f), room);
+    assert.deepEqual(xyz(f), at);
     assert.equal(h.stage(f), stage);
-    assert.equal(f.player.getAttribute("quest.forgettable_tale.puzzle"), puzzle, "what they had done there is kept");
+    assert.equal(f.player.getAttribute("quest.forgettable_tale.tunnel-room"), room, "what they had done there is kept");
   }
 });
 
 test("a player who left the last conversation before its end rides back in and has it again, once", async (t) => {
-  const PUZZLE = "quest.forgettable_tale.puzzle";
+  const ROOM = "quest.forgettable_tale.tunnel-room";
   const f = onBoard(t, { stage: LIBRARY_SEARCHED, puzzle: 6 });
   const inner = () => {
     f.player.moveTo(new h.core.Location(1861, 4955, 1));
@@ -82,7 +83,7 @@ test("a player who left the last conversation before its end rides back in and h
   inner();
   assert.match(h.shown(f)?.text ?? "", /There's the Red Axe director again!/);
   f.player.getDialogueManager().reset();
-  assert.deepEqual([h.stage(f), f.player.getAttribute(PUZZLE)], [LIBRARY_SEARCHED, 7]);
+  assert.deepEqual([h.stage(f), f.player.getAttribute(ROOM)], [LIBRARY_SEARCHED, 6], "past the last chasm");
   f.player.moveTo(new h.core.Location(2919, 10165, 0));
   ride(f);
   h.ticks(f, 31);

@@ -31,17 +31,21 @@
  * Quest Helper for tiles; the cache for every id and varbit.
  *
  * Gaps / approximations:
- *  - The tunnel's cart platforms and junction interface are not on this server's map (only
- *    Room 1's machinery/box/cart, the listening room, the archive and the cave entrances are
- *    placed). The nine junction configurations are compressed into one solve per chasm:
- *    search the box for stones, use the machinery, then ride the cart.
+ *  - The tunnel's three chasms reuse one map square (the machinery, the start box and the cart as the map places
+ *    them); the platforms' boxes and return carts are not on the map and are shown to the player on a platform
+ *    (forgettabletale/Junctions.ForgettableTale.js has the puzzle, its sources and its Ours). The ride is a move
+ *    straight to its end, without the track glide; a dead end or an unturned junction leaves the player at the
+ *    start with the transcript's line. Room 3's swapped machinery and box, the junction locs turning and the
+ *    camera pans are not shown. Ours: an emptied start box searched by a player short of the chasm's stones,
+ *    carried or banked (a death), gives its stones again and fills the platform boxes back up, the old ones going
+ *    from the inventory and bank; the machinery counts no more stones than the chasm's searched boxes gave.
  *  - Once the director has the boarding removed, the station's southern cart rides into the tunnel
  *    as recorded; the southern cart conductor's talk sends the player in too.
  *  - Cutscenes play their transcript lines and move the player; no camera/interface effects.
  *  - The Keldagrim pot and rake ground spawns are the world's; a beer glass must be brought
  *    (pouring the barrel needs one).
- *  - The King's Axe Inn barman's post-brewing line is not wired (hijacking his normal pub
- *    menu would stop beer sales); the Laughing Miner barmaid's lost-stout replacement is.
+ *  - The King's Axe Inn barman's and the Laughing Miner barmaid's after-brewing talks are this quest's page, so
+ *    this plugin sells their drinks there, at the prices of their own pages.
  *  - Kelda hops grow and the stout ferments in 15 minutes (the Wiki's 15-20); agent:advance-time
  *    moves both.
  */
@@ -59,6 +63,7 @@ module.exports = function registerForgettableTaleQuest(api) {
     Skill,
   } = api.core;
   const { registerQuest, loadTranscripts, startTranscript } = require("../QuestRuntime");
+  const Junctions = require("../forgettabletale/Junctions.ForgettableTale");
   const createPlantGrowth = require("../PlantGrowth.Quests");
   const { talkMaySetOff } = require("../../world/LastClick");
 
@@ -95,6 +100,7 @@ module.exports = function registerForgettableTaleQuest(api) {
   const RIND = NpcIdentifiers.RIND_THE_GARDENER; // 2375
   const ELSTAN = NpcIdentifiers.ELSTAN; // 2663
   const BARMAID = NpcIdentifiers.BARMAID; // 2383, the Laughing Miner
+  const BARMAN = NpcIdentifiers.BARMAN_2; // 2384, the King's Axe Inn
   const ROWDY_DWARF = NpcIdentifiers.ROWDY_DWARF; // 2393
   const ROWDY_DWARF_2 = NpcIdentifiers.ROWDY_DWARF_2; // 2430
   const ROWDY_IDS = new Set([ROWDY_DWARF, ROWDY_DWARF_2]);
@@ -142,6 +148,7 @@ module.exports = function registerForgettableTaleQuest(api) {
   const BEER_GLASS = ItemIdentifiers.BEER_GLASS; // 1919
   const QUEST_BEER_GLASS = ItemIdentifiers.BEER_GLASS_3; // 6123
   const DWARVEN_STOUT = ItemIdentifiers.DWARVEN_STOUT; // 1913
+  const COINS = ItemIdentifiers.COINS; // 995
   const KEBAB = ItemIdentifiers.KEBAB; // 1971
   const RAKE = ItemIdentifiers.RAKE; // 5341
   const SEED_DIBBER = ItemIdentifiers.SEED_DIBBER; // 5343
@@ -238,13 +245,45 @@ module.exports = function registerForgettableTaleQuest(api) {
   const STAGE_REPORTED = 17;
   const STAGE_COMPLETE = 18;
 
-  const PUZZLE_ROOM1_STONES = 1;
-  const PUZZLE_ROOM1_SET = 2;
-  const PUZZLE_LISTENING = 3;
-  const PUZZLE_FINAL_SEARCH = 4;
-  const PUZZLE_FINAL_STONES = 5;
-  const PUZZLE_FINAL_SET = 6;
-  const PUZZLE_DONE = 7;
+  // Where in the tunnel the player has got to. Rooms 1, 3 and 5 are the chasms.
+  const ROOM_CHASM_1 = 1;
+  const ROOM_LISTENING = 2;
+  const ROOM_CHASM_3 = 3;
+  const ROOM_LIBRARY = 4;
+  const ROOM_CHASM_5 = 5;
+  const ROOM_DONE = 6;
+  const CHASM_OF_ROOM = new Map([[ROOM_CHASM_1, 1], [ROOM_CHASM_3, 3], [ROOM_CHASM_5, 5]]);
+  // The chasm's boxes searched: forget_start_emptied (863), forget_box1_emptied (864), forget_box2_emptied (865).
+  const BOX_START = 1;
+  const VARBIT_START_EMPTIED = 863;
+  // The exits recorded in rsprox.com 327b24a2 (Oks at lines 11004 and 22163), for a save from before the puzzle.
+  const ROOM_1_EXIT = [2, 0, 2, 0, 0, 1, 1, 0];
+  const ROOM_5_EXIT = [1, 1, 0, 2, 0, 1, 0, 2, 0, 0, 1, 0, 0, 2, 0, 0, 2, 0, 0];
+
+  // The drinks the after-brewing talks sell (the barman's and the barmaid's own pages' prices) and their coin checks.
+  const PUB_SALES = new Map([
+    ["hJfg_e", [ItemIdentifiers.BEER, 1]],
+    ["4vwQGf", [ItemIdentifiers.DWARVEN_STOUT, 2]],
+    ["8XPkJA", [ItemIdentifiers.JUG_OF_WINE, 10]],
+    ["S3CE3e", [ItemIdentifiers.BEER, 2]],
+    ["XTQqay", [ItemIdentifiers.STEW, 20]],
+  ]);
+  /** step -> [coins, whether the step is "has at least"]. */
+  const PUB_COIN_CHECKS = new Map([
+    ["m-JhT4", [1, true]], ["XypKZr", [1, false]],
+    ["hAn9RW", [2, true]], ["iGdSGN", [2, false]],
+    ["ZwNKQH", [10, true]], ["qJqUrc", [10, false]],
+    ["fCZQTE", [2, true]], ["zaeaii", [2, false]],
+    ["-_vFfT", [20, true]], ["9cbQ2e", [20, false]],
+  ]);
+  // The tunnel's message steps live shows as a message box, not in the chat (rsprox.com 327b24a2, 3038ef54 and
+  // 179baf67: message_game type=mesbox): the boxes' finds and the cart back.
+  const MESBOX_STEPS = new Set([
+    "RDcS9J", "E1ZcJb", "2VfjDw", // Room 1's boxes
+    "4qqvrt", "e5qvSn", "s2dOeF", // Room 3's
+    "zkoBxY", "TbLnAO", "b5aNy5", // Room 5's
+    "VgFeiM", // "You take the minecart back to the start point."
+  ]);
 
   // The Keldagrim vat's Kelda stout values (cache: brewing_vat_1's multiloc table).
   const VAT_WATER = 1;
@@ -284,7 +323,10 @@ module.exports = function registerForgettableTaleQuest(api) {
   const BEER_ATTRIBUTE = "quest.forgettable_tale.beer-given";
   const LETTER_ATTRIBUTE = "quest.forgettable_tale.letter";
   const LIBRARY_ATTRIBUTE = "quest.forgettable_tale.library";
-  const PUZZLE_ATTRIBUTE = "quest.forgettable_tale.puzzle";
+  // Before the junction puzzle: the tunnel's progress as one number (0-7); read once, to move a save on.
+  const LEGACY_PUZZLE_ATTRIBUTE = "quest.forgettable_tale.puzzle";
+  const ROOM_ATTRIBUTE = "quest.forgettable_tale.tunnel-room";
+  const BOXES_ATTRIBUTE = "quest.forgettable_tale.tunnel-boxes";
   const REQUEST_ATTRIBUTE = "quest.forgettable_tale.item-request";
   const REQUEST_TIME_ATTRIBUTE = "quest.forgettable_tale.item-request-at";
   const STOUT_ATTRIBUTE = "quest.forgettable_tale.had-stout";
@@ -292,6 +334,7 @@ module.exports = function registerForgettableTaleQuest(api) {
 /** Set when the Red Axe scene has ended: live sends 105 while it plays and 110 after (rsprox 921059 ticks 15428 and 15556, 911712). */
 const OVERHEARD_ATTRIBUTE = "quest.forgettable_tale.overheard";
 const LISTENING_VARIANT = "exploring-the-closed-tunnel-room-2-listening-in-on-the-red-axe";
+const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-room";
 
   const HOP_GROWTH_MS = 15 * 60 * 1000; // wiki: 15-20 minutes
   const BREW_TIME_MS = 15 * 60 * 1000; // wiki: 15-20 minutes
@@ -308,9 +351,12 @@ const LISTENING_VARIANT = "exploring-the-closed-tunnel-room-2-listening-in-on-th
   const ROOM1_TILE = new Location(1861, 4955, 1);
   const STATION_CART_TILE = new Location(1863, 4956, 1); // off the station's cart (rsprox 242/911712 ticks 6302-6305)
   const LISTENING_TILE = new Location(1888, 4982, 2); // floor beside the 8884 hole at 1889,4982
-  const LIBRARY_TILE = new Location(1913, 4965, 2); // floor beside the archive 8884 hole at 1914,4965
+  const LIBRARY_TILE = new Location(1899, 4965, 2); // off the cart into the archive (rsprox.com 327b24a2 line 17134)
   const KELDAGRIM_RETURN_TILE = new Location(2922, 10161, 0);
   const EAST_PUB = { x1: 2905, y1: 10185, x2: 2932, y2: 10200 };
+  const TUNNEL = { x1: 1856, y1: 4928, x2: 1919, y2: 4991 }; // the chasms' map square
+  // The archive (plane 2): its bookcases, crates and exits as the map places them, 1897,4958 to 1914,4972.
+  const ARCHIVE = { x1: 1896, y1: 4956, x2: 1915, y2: 4974 };
 
   // The rowdy dwarf's random request: the Wiki's list (Forgettable Tale..., revid 15413443), its
   // "Toy horsey" read as the brown one the Keldagrim tasks list names, without the Ugthanki dung, which
@@ -363,6 +409,7 @@ const LISTENING_VARIANT = "exploring-the-closed-tunnel-room-2-listening-in-on-th
     ELSTAN,
     KHORVAK,
     BARMAID,
+    BARMAN,
     RED_AXE_DIRECTOR_CUTSCENE,
     CUTSCENE_PATRON,
   ]);
@@ -470,12 +517,54 @@ const LISTENING_VARIANT = "exploring-the-closed-tunnel-room-2-listening-in-on-th
     }
   }
 
-  function puzzle(player) {
-    return numberAttribute(player, PUZZLE_ATTRIBUTE);
+  /** The tunnel room the player has got to (0 before the tunnel). A save from before the junction puzzle moves on here. */
+  function tunnelRoom(player) {
+    const room = numberAttribute(player, ROOM_ATTRIBUTE);
+    if (room !== 0 || stageOf(player) < STAGE_TUNNEL_ENTERED) return room;
+    return migrateTunnel(player);
   }
 
-  function setPuzzle(player, value) {
-    player.setAttribute(PUZZLE_ATTRIBUTE, value | 0);
+  /**
+   * The save's one number: 1/2 Room 1's stones found/set, 3 past Room 1, 4-6 the last chasm's box searched, stones
+   * found, set, 7 at the last conversation. Stones set then were used up, so their chasm keeps its recorded exit set.
+   * Past Room 1 the old code crawled the listening room's hole straight into the archive with no state of its own, so
+   * a player found there (or with anything in it searched) is in the archive.
+   */
+  function migrateTunnel(player) {
+    const legacy = numberAttribute(player, LEGACY_PUZZLE_ATTRIBUTE);
+    const stage = stageOf(player);
+    let room = ROOM_CHASM_1;
+    if (legacy >= 7) room = ROOM_DONE;
+    else if (legacy >= 4) room = ROOM_CHASM_5;
+    else if (legacy === 3 || stage >= STAGE_EAVESDROPPED) {
+      const inArchive = within(player.getLocation(), ARCHIVE, 2);
+      room = inArchive || library(player) !== 0 || stage >= STAGE_LIBRARY_SEARCHED ? ROOM_LIBRARY : ROOM_LISTENING;
+    }
+    setTunnelRoom(player, room);
+    player.setAttribute(BOXES_ATTRIBUTE, [1, 2, 5, 6].includes(legacy) ? BOX_START : 0);
+    if (legacy === 2) Junctions.setSettings(player, ROOM_1_EXIT);
+    if (legacy === 6) Junctions.setSettings(player, ROOM_5_EXIT);
+    player.setAttribute(LEGACY_PUZZLE_ATTRIBUTE, 0);
+    return room;
+  }
+
+  function within(at, area, z) {
+    return at.getZ() === z && at.getX() >= area.x1 && at.getX() <= area.x2 && at.getY() >= area.y1 && at.getY() <= area.y2;
+  }
+
+  function setTunnelRoom(player, room) {
+    player.setAttribute(ROOM_ATTRIBUTE, room);
+  }
+
+  function boxesSearched(player) {
+    return numberAttribute(player, BOXES_ATTRIBUTE);
+  }
+
+  /** Bit 0 the start box, bit n platform box n (forget_start_emptied and forget_boxN_emptied). */
+  function setBoxesSearched(player, value) {
+    player.setAttribute(BOXES_ATTRIBUTE, value | 0);
+    const sender = player.getPacketSender();
+    for (let bit = 0; bit < 3; bit++) sender.sendVarbit(VARBIT_START_EMPTIED + bit, (value >> bit) & 1);
   }
 
   /** The Keldagrim vat's value, from the Brewing plugin (0 without it). */
@@ -656,6 +745,8 @@ const LISTENING_VARIANT = "exploring-the-closed-tunnel-room-2-listening-in-on-th
     sender.sendVarbit(VARBIT_ROOM_PAPER2, (library(player) & LIB_REPORT) !== 0 ? 1 : 0);
     sender.sendVarbit(VARBIT_REGION_STATUS, stageOf(player) >= STAGE_TUNNEL_ENTERED ? 1 : 0);
     sender.sendVarbit(VARBIT_BEER_GIVEN, beerGiven(player) ? 1 : 0);
+    const boxes = boxesSearched(player);
+    for (let bit = 0; bit < 3; bit++) sender.sendVarbit(VARBIT_START_EMPTIED + bit, (boxes >> bit) & 1);
   }
 
   /**
@@ -687,7 +778,21 @@ const LISTENING_VARIANT = "exploring-the-closed-tunnel-room-2-listening-in-on-th
     settleGrowth(player);
     hopGrowth.start(player);
     migrateBrewing(player);
+    if (questActive(player)) tunnelRoom(player);
     syncVarbits(player);
+    // Ours: the platforms' return carts are shown only to a player who rode there, so one who logged out on a
+    // platform starts again at the chasm's start.
+    if (within(player.getLocation(), TUNNEL, 3)) player.moveTo(STATION_CART_TILE);
+  }
+
+  function handleLogout({ player }) {
+    hopGrowth.stop(player);
+    Junctions.clearPlatform(player);
+  }
+
+  /** The platform's locs are the player's own: a death leaves none behind. */
+  function handleDeath({ player }) {
+    Junctions.clearPlatform(player);
   }
 
   function handleBootstrap({ player }) {
@@ -814,6 +919,11 @@ const LISTENING_VARIANT = "exploring-the-closed-tunnel-room-2-listening-in-on-th
     return "brewing-talking-to-the-laughing-miner-barmaid-after-brewing-kelda-stout";
   }
 
+  function barmanVariant(player) {
+    if (stageOf(player) !== STAGE_STOUT_COLLECTED || quest.isComplete(player)) return null;
+    return "brewing-talking-to-the-king-s-axe-inn-barman-after-brewing-kelda-stout";
+  }
+
   function conductorVariant(player) {
     const stage = stageOf(player);
     // The dwarf's story is enough, without a word with Veldaban first (rsprox 921059 ticks 14886-14970, 911712).
@@ -837,6 +947,7 @@ const LISTENING_VARIANT = "exploring-the-closed-tunnel-room-2-listening-in-on-th
     if (GAUSS_IDS.has(npcId)) return gaussVariant(player);
     if (npcId === KHORVAK) return khorvakVariant(player);
     if (npcId === BARMAID) return barmaidVariant(player);
+    if (npcId === BARMAN) return barmanVariant(player);
     if (npcId === DRUNKEN_DWARF_2 || npcId === DRUNKEN_DWARF_KELDAGRIM) return drunkDwarfVariant(player);
     if (CONDUCTOR_IDS.has(npcId)) return conductorVariant(player);
     return null;
@@ -886,8 +997,13 @@ const LISTENING_VARIANT = "exploring-the-closed-tunnel-room-2-listening-in-on-th
         return !hasStout(player);
       case "pmJ0UH":
         return hasStout(player);
-      default:
-        return null;
+      default: {
+        // The after-brewing pub talks' coin checks (their own pages' prices).
+        const check = event.playing?.page === PAGE ? PUB_COIN_CHECKS.get(stepId) : null;
+        if (!check) return null;
+        const enough = player.getInventory().getAmount(COINS) >= check[0];
+        return check[1] ? enough : !enough;
+      }
     }
   }
 
@@ -941,6 +1057,14 @@ const LISTENING_VARIANT = "exploring-the-closed-tunnel-room-2-listening-in-on-th
 
   function handleChoice(event) {
     const { player, npcId, option } = event;
+    // The archive's way on (rsprox.com 327b24a2 line 17781: "Yes." then Room 5's chasm).
+    if (event.playing?.variant === DEEPER_VARIANT) {
+      if (option === "Yes." && tunnelRoom(player) === ROOM_LIBRARY && (library(player) & LIB_ALL) === LIB_ALL) {
+        event.end = true;
+        enterChasm(player, ROOM_CHASM_5, "exploring-the-closed-tunnel-room-5-entering-the-room");
+      }
+      return;
+    }
     if (option === "I need to know about the Red Axe..." && DRUNKEN_DWARF_IDS.has(npcId)) {
       if (stageOf(player) === STAGE_STARTED) quest.setStage(player, STAGE_DWARF_TOLD);
       return;
@@ -982,8 +1106,34 @@ const LISTENING_VARIANT = "exploring-the-closed-tunnel-room-2-listening-in-on-th
     }
   }
 
+  /** As the pubs' own pages sell (DialogueHandouts): the price, then the drink; without either the talk ends. */
+  function sellDrink(event, [itemId, price]) {
+    const { player } = event;
+    const inventory = player.getInventory();
+    event.handled = true;
+    if (inventory.getAmount(COINS) < price) {
+      player.sendMessage("You don't have enough coins.");
+      event.end = true;
+      return;
+    }
+    // Paying with the last coins frees their slot.
+    if (inventory.getFreeSlots() === 0 && inventory.getAmount(COINS) !== price) {
+      player.sendMessage("You don't have enough inventory space.");
+      event.end = true;
+      return;
+    }
+    inventory.deleteNumber(COINS, price);
+    inventory.adds(itemId, 1);
+  }
+
   function handleAction(event) {
     const { player, stepId } = event;
+    const sale = event.playing?.page === PAGE ? PUB_SALES.get(stepId) : null;
+    if (sale) return sellDrink(event, sale);
+    if (event.kind === "message" && event.playing?.page === PAGE && MESBOX_STEPS.has(stepId)) {
+      event.box = { statement: true };
+      return;
+    }
     switch (stepId) {
       case "oYdSOU": // "Continues below": resume at the shared start-prompt tail.
         event.handled = true;
@@ -1168,7 +1318,7 @@ const LISTENING_VARIANT = "exploring-the-closed-tunnel-room-2-listening-in-on-th
 
   function tunnelReached(player, at) {
     quest.setStage(player, STAGE_TUNNEL_ENTERED);
-    setPuzzle(player, 0);
+    enterRoom(player, ROOM_CHASM_1);
     player.moveTo(at);
     player.getPacketSender().sendVarbit(VARBIT_REGION_STATUS, 1);
   }
@@ -1185,42 +1335,68 @@ const LISTENING_VARIANT = "exploring-the-closed-tunnel-room-2-listening-in-on-th
     // Back in after a teleport or a death: to the room they had got to, with what they had done kept.
     event.entry = stage < STAGE_TUNNEL_ENTERED
       ? { land: () => tunnelReached(player, STATION_CART_TILE), arrived: () => tunnelSeen(player) }
-      : { land: () => player.moveTo(puzzle(player) === PUZZLE_LISTENING ? LISTENING_TILE : STATION_CART_TILE), arrived() {} };
+      : { land: () => returnToTunnel(player), arrived() {} };
   }
 
-  function takeStones(player, green, yellow) {
-    if (!held(player, SQUARE_STONE_GREEN, green) || !held(player, SQUARE_STONE_YELLOW, yellow)) {
-      return false;
+  function returnToTunnel(player) {
+    const room = tunnelRoom(player);
+    Junctions.clearPlatform(player);
+    player.moveTo(room === ROOM_LISTENING ? LISTENING_TILE : room === ROOM_LIBRARY ? LIBRARY_TILE : STATION_CART_TILE);
+  }
+
+  /** A new room: the last chasm's stones go (rsprox.com 327b24a2 line 11573), its boxes and junctions start over. */
+  function enterRoom(player, room) {
+    setTunnelRoom(player, room);
+    removeStones(player);
+    setBoxesSearched(player, 0);
+    Junctions.setSettings(player);
+    Junctions.clearPlatform(player);
+  }
+
+  /** Room 3 from the listening room's hole, Room 5 from the archive (each one's camera pan line at the cart). */
+  function enterChasm(player, room, variant) {
+    enterRoom(player, room);
+    player.moveTo(STATION_CART_TILE);
+    play(player, RED_AXE_DIRECTOR_CUTSCENE, variant);
+  }
+
+  /** Every square stone the player has, carried or banked in any tab (the search tab holds copies). */
+  function ownedStones(player, itemId) {
+    const banked = player.getBanks().reduce((sum, bank, tab) =>
+      (bank && tab !== api.core.Bank.BANK_SEARCH_TAB_INDEX ? sum + bank.getAmount(itemId) : sum), 0);
+    return player.getInventory().getAmount(itemId) + banked;
+  }
+
+  function removeStones(player) {
+    const inventory = player.getInventory();
+    for (const itemId of [SQUARE_STONE_GREEN, SQUARE_STONE_YELLOW]) {
+      const amount = inventory.getAmount(itemId);
+      if (amount > 0) inventory.deleteNumber(itemId, amount);
+      player.getBanks().forEach((bank, tab) => {
+        const banked = tab === api.core.Bank.BANK_SEARCH_TAB_INDEX ? 0 : Number(bank?.getAmount(itemId) ?? 0);
+        if (banked > 0) bank.deleteNumber(itemId, banked);
+      });
     }
-    if (green > 0) player.getInventory().deleteNumber(SQUARE_STONE_GREEN, green);
-    if (yellow > 0) player.getInventory().deleteNumber(SQUARE_STONE_YELLOW, yellow);
-    return true;
   }
 
+  /**
+   * The junctions take the stones carried (Junctions.ForgettableTale), but never more than this chasm's searched boxes
+   * gave: stones kept back (a bank, a grave) while the start box gave them again count once.
+   */
   function machineryInteraction(event) {
     const { player } = event;
     event.handled = true;
     if (stageOf(player) < STAGE_TUNNEL_ENTERED || quest.isComplete(player)) return;
-    const phase = puzzle(player);
-    if (phase === PUZZLE_ROOM1_STONES) {
-      if (!takeStones(player, 1, 1)) {
-        play(player, RED_AXE_DIRECTOR_CUTSCENE, "exploring-the-closed-tunnel-room-1-attempting-to-control-the-dwarven-machinery-without-any-square-stones");
-        return;
-      }
-      setPuzzle(player, PUZZLE_ROOM1_SET);
-      player.sendMessage("You set the stones in the dwarven machinery; the cart tracks line up across the chasm.");
+    const chasm = CHASM_OF_ROOM.get(tunnelRoom(player));
+    const inventory = player.getInventory();
+    const gave = chasm ? stonesGiven(Junctions.CHASMS[chasm], boxesSearched(player)) : { green: 0, yellow: 0 };
+    const green = Math.min(inventory.getAmount(SQUARE_STONE_GREEN), gave.green);
+    const yellow = Math.min(inventory.getAmount(SQUARE_STONE_YELLOW), gave.yellow);
+    if (!chasm || green + yellow === 0) {
+      play(player, RED_AXE_DIRECTOR_CUTSCENE, "exploring-the-closed-tunnel-room-1-attempting-to-control-the-dwarven-machinery-without-any-square-stones");
       return;
     }
-    if (phase === PUZZLE_FINAL_STONES) {
-      if (!takeStones(player, 2, 2)) {
-        play(player, RED_AXE_DIRECTOR_CUTSCENE, "exploring-the-closed-tunnel-room-1-attempting-to-control-the-dwarven-machinery-without-any-square-stones");
-        return;
-      }
-      setPuzzle(player, PUZZLE_FINAL_SET);
-      player.sendMessage("You set the stones in the dwarven machinery; the cart tracks line up across the chasm.");
-      return;
-    }
-    play(player, RED_AXE_DIRECTOR_CUTSCENE, "exploring-the-closed-tunnel-room-1-attempting-to-control-the-dwarven-machinery-without-any-square-stones");
+    Junctions.openMachinery(player, chasm, green, yellow);
   }
 
   /**
@@ -1236,61 +1412,125 @@ const LISTENING_VARIANT = "exploring-the-closed-tunnel-room-2-listening-in-on-th
     return false;
   }
 
+  /**
+   * The chasm's start box, or a platform box by its tile: each gives its stones once (rsprox.com 327b24a2:
+   * forget_start_emptied and forget_boxN_emptied set as they are searched), then "nothing more inside".
+   */
   function roomBoxInteraction(event) {
     const { player } = event;
     event.handled = true;
     if (stageOf(player) < STAGE_TUNNEL_ENTERED || quest.isComplete(player)) return;
-    const phase = puzzle(player);
-    if (phase === 0) {
-      if (!roomFor(player, [[SQUARE_STONE_GREEN, 1], [SQUARE_STONE_YELLOW, 1]])) return;
-      player.getInventory().adds(SQUARE_STONE_GREEN, 1);
-      player.getInventory().adds(SQUARE_STONE_YELLOW, 1);
-      setPuzzle(player, PUZZLE_ROOM1_STONES);
-      play(player, RED_AXE_DIRECTOR_CUTSCENE, "exploring-the-closed-tunnel-room-1-searching-the-first-box");
+    const chasm = CHASM_OF_ROOM.get(tunnelRoom(player));
+    if (!chasm) {
+      play(player, RED_AXE_DIRECTOR_CUTSCENE, "exploring-the-closed-tunnel-room-1-searching-a-box-again");
       return;
     }
-    if (phase === PUZZLE_FINAL_SEARCH) {
-      if (!roomFor(player, [[SQUARE_STONE_GREEN, 2], [SQUARE_STONE_YELLOW, 2]])) return;
-      player.getInventory().adds(SQUARE_STONE_GREEN, 2);
-      player.getInventory().adds(SQUARE_STONE_YELLOW, 2);
-      setPuzzle(player, PUZZLE_FINAL_STONES);
-      play(player, RED_AXE_DIRECTOR_CUTSCENE, "exploring-the-closed-tunnel-room-5-searching-the-first-box");
+    const data = Junctions.CHASMS[chasm];
+    const index = Junctions.boxAt(chasm, event.location);
+    const box = index < 0 ? data.start : data.boxes[index];
+    const bit = 1 << (index + 1);
+    const searched = boxesSearched(player);
+    // Ours: stones lost (a death) come back at the start box, and the platform boxes fill up again.
+    const refill = (searched & bit) !== 0 && index < 0 && shortOfStones(player, data, searched);
+    if ((searched & bit) !== 0 && !refill) {
+      play(player, RED_AXE_DIRECTOR_CUTSCENE, "exploring-the-closed-tunnel-room-1-searching-a-box-again");
       return;
     }
-    play(player, RED_AXE_DIRECTOR_CUTSCENE, "exploring-the-closed-tunnel-room-1-searching-a-box-again");
+    const items = [[SQUARE_STONE_GREEN, box.green], [SQUARE_STONE_YELLOW, box.yellow]].filter(([, amount]) => amount > 0);
+    if (!roomFor(player, items)) return;
+    if (refill) removeStones(player);
+    for (const [itemId, amount] of items) player.getInventory().adds(itemId, amount);
+    setBoxesSearched(player, (refill ? 0 : searched) | bit);
+    play(player, RED_AXE_DIRECTOR_CUTSCENE, box.variant);
   }
 
+  /** The stones this chasm's searched boxes gave (bit 0 the start box, bit n platform box n). */
+  function stonesGiven(data, searched) {
+    let green = (searched & BOX_START) !== 0 ? data.start.green : 0;
+    let yellow = (searched & BOX_START) !== 0 ? data.start.yellow : 0;
+    data.boxes.forEach((box, index) => {
+      if ((searched & (1 << (index + 1))) === 0) return;
+      green += box.green;
+      yellow += box.yellow;
+    });
+    return { green, yellow };
+  }
+
+  /** Fewer stones owned, carried or banked, than the chasm's searched boxes gave: placing one does not use it up. */
+  function shortOfStones(player, data, searched) {
+    const gave = stonesGiven(data, searched);
+    return ownedStones(player, SQUARE_STONE_GREEN) < gave.green || ownedStones(player, SQUARE_STONE_YELLOW) < gave.yellow;
+  }
+
+  function handsFree(player) {
+    const equipment = player.getEquipment();
+    if (equipment.isSlotFree(Equipment.WEAPON_SLOT) && equipment.isSlotFree(Equipment.SHIELD_SLOT)) return true;
+    player.sendMessage("You need both hands free to ride the cart.");
+    return false;
+  }
+
+  /** The start's cart follows the junctions (Junctions.ForgettableTale); a wrong turn leaves the player at the start. */
   function cartInteraction(event, option) {
     const { player } = event;
     event.handled = true;
     if (stageOf(player) < STAGE_TUNNEL_ENTERED || quest.isComplete(player)) return;
-    const equipment = player.getEquipment();
-    if (!equipment.isSlotFree(Equipment.WEAPON_SLOT) || !equipment.isSlotFree(Equipment.SHIELD_SLOT)) {
-      player.sendMessage("You need both hands free to ride the cart.");
-      return;
-    }
+    if (!handsFree(player)) return;
     if (option === "Return") {
       player.moveTo(ROOM1_TILE);
       play(player, RED_AXE_DIRECTOR_CUTSCENE, "exploring-the-closed-tunnel-room-1-returning-to-keldagrim-on-the-cart");
       return;
     }
-    const phase = puzzle(player);
-    if (phase === PUZZLE_ROOM1_SET) {
-      setPuzzle(player, PUZZLE_LISTENING);
+    const room = tunnelRoom(player);
+    // Again for a player who left the last conversation before its end: only that moves the quest on.
+    if (room === ROOM_DONE && stageOf(player) < STAGE_WITNESSED) {
+      play(player, RED_AXE_DIRECTOR_CUTSCENE, "exploring-the-closed-tunnel-room-6");
+      return;
+    }
+    const chasm = CHASM_OF_ROOM.get(room);
+    const ride = chasm ? Junctions.route(player, chasm) : { end: Junctions.BLOCKED };
+    if (ride.end === Junctions.BLOCKED) {
+      play(player, RED_AXE_DIRECTOR_CUTSCENE, "exploring-the-closed-tunnel-room-1-riding-the-cart-before-the-junction-is-switched");
+    } else if (ride.end === Junctions.DEAD_END) {
+      play(player, RED_AXE_DIRECTOR_CUTSCENE, "exploring-the-closed-tunnel-room-1-riding-the-cart-to-a-dead-end");
+    } else if (ride.end === Junctions.TOP_BOX) {
+      play(player, RED_AXE_DIRECTOR_CUTSCENE, Junctions.CHASMS[chasm].topBox);
+    } else if (ride.end === Junctions.EXIT) {
+      leaveChasm(player, room);
+    } else {
+      Junctions.showPlatform(player, chasm, ride.platform);
+      player.moveTo(Junctions.landingOf(chasm, ride.platform));
+    }
+  }
+
+  /** The platform's cart back (rsprox.com 327b24a2 tick 659: its message, then the start's landing). */
+  function returnCartInteraction(event) {
+    const { player } = event;
+    event.handled = true;
+    if (stageOf(player) < STAGE_TUNNEL_ENTERED || quest.isComplete(player)) return;
+    if (!handsFree(player)) return;
+    Junctions.clearPlatform(player);
+    player.moveTo(STATION_CART_TILE);
+    play(player, RED_AXE_DIRECTOR_CUTSCENE, "exploring-the-closed-tunnel-room-1-riding-the-cart-back-to-the-start");
+  }
+
+  /** Room 1's way out is the listening room, Room 3's the archive (rsprox.com 327b24a2 line 17134), Room 5's the last. */
+  function leaveChasm(player, room) {
+    if (room === ROOM_CHASM_1) {
+      enterRoom(player, ROOM_LISTENING);
       player.setAttribute(OVERHEARD_ATTRIBUTE, false);
-      quest.setStage(player, STAGE_EAVESDROPPED);
+      if (stageOf(player) < STAGE_EAVESDROPPED) quest.setStage(player, STAGE_EAVESDROPPED);
       player.getPacketSender().sendVarbit(VARBIT_STAGE, nativeProgress(STAGE_EAVESDROPPED, player));
       player.moveTo(LISTENING_TILE);
       play(player, RED_AXE_DIRECTOR_CUTSCENE, LISTENING_VARIANT);
       return;
     }
-    // Again for a player who left the last conversation before its end: only that moves the quest on.
-    if (phase === PUZZLE_FINAL_SET || (phase === PUZZLE_DONE && stageOf(player) < STAGE_WITNESSED)) {
-      setPuzzle(player, PUZZLE_DONE);
-      play(player, RED_AXE_DIRECTOR_CUTSCENE, "exploring-the-closed-tunnel-room-6");
+    if (room === ROOM_CHASM_3) {
+      enterRoom(player, ROOM_LIBRARY);
+      player.moveTo(LIBRARY_TILE);
       return;
     }
-    play(player, RED_AXE_DIRECTOR_CUTSCENE, "exploring-the-closed-tunnel-room-1-riding-the-cart-before-the-junction-is-switched");
+    enterRoom(player, ROOM_DONE);
+    play(player, RED_AXE_DIRECTOR_CUTSCENE, "exploring-the-closed-tunnel-room-6");
   }
 
   function bookcaseInteraction(event) {
@@ -1351,22 +1591,19 @@ const LISTENING_VARIANT = "exploring-the-closed-tunnel-room-2-listening-in-on-th
       player.moveTo(ROOM1_TILE);
       return;
     }
-    // STORY_EXIT_NEXT. The archive exit (x >= 1900) leads deeper; the other one is the
-    // listening room's hole into the archive.
+    // STORY_EXIT_NEXT. The archive exit (x >= 1900) asks to go deeper (handleChoice); the other one is the
+    // listening room's hole into Room 3's chasm (rsprox.com 327b24a2 line 12501).
     if ((location.x ?? 0) >= 1900) {
       if ((library(player) & LIB_ALL) !== LIB_ALL) {
         play(player, RED_AXE_DIRECTOR_CUTSCENE, "exploring-the-closed-tunnel-room-4-attempting-to-enter-the-next-room-without-inspecting-everything");
         return;
       }
-      if (puzzle(player) < PUZZLE_FINAL_SEARCH) {
-        setPuzzle(player, PUZZLE_FINAL_SEARCH);
-        player.moveTo(ROOM1_TILE);
-        player.sendMessage("You take the cart deeper into the mines, to the final chasm.");
-      }
+      if (tunnelRoom(player) === ROOM_LIBRARY) play(player, RED_AXE_DIRECTOR_CUTSCENE, DEEPER_VARIANT);
       return;
     }
-    player.moveTo(LIBRARY_TILE);
-    player.sendMessage("You crawl through the hole into another room.");
+    if (tunnelRoom(player) === ROOM_LISTENING) {
+      enterChasm(player, ROOM_CHASM_3, "exploring-the-closed-tunnel-room-3-entering-the-room");
+    }
   }
 
   // ==========================================================================
@@ -1502,9 +1739,8 @@ const LISTENING_VARIANT = "exploring-the-closed-tunnel-room-2-listening-in-on-th
     }
     if (objectId === DWARVEN_MACHINERY) return machineryInteraction(event);
     if (objectId === ROOM_BOX) return roomBoxInteraction(event);
-    if (objectId === TUNNEL_CART || objectId === TUNNEL_RETURN_CART) {
-      return cartInteraction(event, optionOf(event, object));
-    }
+    if (objectId === TUNNEL_CART) return cartInteraction(event, optionOf(event, object));
+    if (objectId === TUNNEL_RETURN_CART) return returnCartInteraction(event);
     if (objectId === BOOKCASE) return bookcaseInteraction(event);
     if (objectId === CRATE_ADMIN || objectId === CRATE_LETTER || objectId === CRATE_REPORT) {
       return crateInteraction(event, objectId);
@@ -1539,6 +1775,11 @@ const LISTENING_VARIANT = "exploring-the-closed-tunnel-room-2-listening-in-on-th
     if (itemId === KELDA_STOUT && option === "Drink") {
       event.handled = true;
       play(player, DRUNKEN_DWARF_KELDAGRIM, "brewing-attempting-to-drink-the-kelda-stout");
+      return;
+    }
+    if ((itemId === SQUARE_STONE_GREEN || itemId === SQUARE_STONE_YELLOW) && option === "Drop") {
+      event.handled = true;
+      play(player, RED_AXE_DIRECTOR_CUTSCENE, "exploring-the-closed-tunnel-room-1-attempting-to-drop-a-square-stone");
     }
   }
 
@@ -1734,7 +1975,9 @@ const LISTENING_VARIANT = "exploring-the-closed-tunnel-room-2-listening-in-on-th
   api.persistAttribute(BEER_ATTRIBUTE);
   api.persistAttribute(LETTER_ATTRIBUTE);
   api.persistAttribute(LIBRARY_ATTRIBUTE);
-  api.persistAttribute(PUZZLE_ATTRIBUTE);
+  api.persistAttribute(LEGACY_PUZZLE_ATTRIBUTE, 0);
+  api.persistAttribute(ROOM_ATTRIBUTE, 0);
+  api.persistAttribute(BOXES_ATTRIBUTE, 0);
   api.persistAttribute(REQUEST_ATTRIBUTE);
   api.persistAttribute(REQUEST_TIME_ATTRIBUTE);
   api.persistAttribute(STOUT_ATTRIBUTE);
@@ -1802,6 +2045,8 @@ const LISTENING_VARIANT = "exploring-the-closed-tunnel-room-2-listening-in-on-th
   api.onItemAction(handleItemAction);
   api.onCanUseItem(interceptPubMeal);
   api.onPlayerLogin(handleLogin);
-  api.onPlayerLogout(({ player }) => hopGrowth.stop(player));
+  api.onPlayerLogout(handleLogout);
+  api.onPlayerDeath(handleDeath);
   api.onCustomEvent("player:bootstrap-complete", handleBootstrap);
+  Junctions.attach(api);
 };

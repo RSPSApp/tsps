@@ -1907,14 +1907,6 @@
     "If the player has a follower:": 1
    }
   },
-  "Forgettable Tale...": {
-   "items": {
-    "With 2 gp:": 1,
-    "With 20 gp:": 1,
-    "Without 2 gp:": 1,
-    "Without 20 gp:": 1
-   }
-  },
   "Fossegrimen": {
    "scene": {
     "If the player does not have an unenchanted lyre:": 1,

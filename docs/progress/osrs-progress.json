@@ -57872,40 +57872,152 @@
             "searchHints": [
               "text:Shadows of Custodia"
             ],
-            "verifiedCommit": "0ef979c470e7b80a1ef33d0a00a7bddd478b2a3f",
+            "verifiedCommit": "a03ffa7a9fd69000a2674e1c61f10cb82e4364dc",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Shadows of Custodia core flows, refusal/failure states, and logout/recovery edge cases."
+                "Read the notice board without the levels or Children of the Sun; decline the quest, and come back to each person at every step.",
+                "Teleport, die, log out and get another chat in the middle of a talk, on the way into the den, in both fades home, at the plank and at the wall.",
+                "Inspect and Destroy the wet fabric scrap on a normal world. Record all five heads and the delay before the prompt.",
+                "Lose a longbow before the hand-in. Record the full-pack refusal at the plank.",
+                "Drop the scrap, the rod, the logs or the hammer in the middle of the talk that uses it; fish the plank with a full pack.",
+                "Hand in some of the longbows, or none; ask again about the wall and the longbows.",
+                "Fight the three strange creatures from start to finish with the player's hitpoints shown, and leave the fight half-way.",
+                "Open the quest journal at every stage."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:55eb951085de40f1bdfe8a34ded7649e",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-10",
+                    "worldActivity": "normal world 543",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Every stage of varbit 16632 with its line or action, from 2 with the start message (t6757) to 24 (t8078): 4 (t6910), 5 (t7075), 6 (t7087), 8 and 9 (t7135), 10 (t7206), 12 (t7339), 14 (t7360), 15 (t7426), 16 (t7541), 18 (t7599), 20 (t8008), 22 (t8036)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/55eb951085de40f1bdfe8a34ded7649e/?from=6740&to=8095"
+                  },
+                  {
+                    "id": "rsprox.com:ec0ac4a8dcc448f7881f9295ec3c5f49",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 464",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same stages, t12932 to t14330."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/ec0ac4a8dcc448f7881f9295ec3c5f49/?from=12925&to=14340"
+                  },
+                  {
+                    "id": "3127",
+                    "visibility": "public",
+                    "revision": 232,
+                    "captureDate": "2025-08-13",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same stages, t294 to t1010, with the puddle first: 8 at t444 and 9 at t488."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/3127"
+                  },
+                  {
+                    "id": "4190",
+                    "visibility": "public",
+                    "revision": 238,
+                    "captureDate": "2026-05-25",
+                    "worldActivity": "Leagues VI",
+                    "qualifiesForTargetMode": false,
+                    "covered": [
+                      "Corroboration only: the same stages, t517 to t1162."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/4190"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "No public recording found of the notice board refusing a player without the levels or Children of the Sun, nor of a declined start: the Wiki's words are used.",
+                  "At the plank fished straight away live moves the varbit from 6 to 8 and on to 9 in one tick (55eb9510 t7135); one change to 9 is sent.",
+                  "Busy (12393) is sent for den entry. Its other changes in talks and scenes remain unmatched."
+                ],
+                "notes": "Each stage comes with the line, box or action the recordings have it on, and the start message with stage 2."
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:55eb951085de40f1bdfe8a34ded7649e",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-10",
+                    "worldActivity": "normal world 543",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Every talk of the shortest route (t6744-8078), with each line's chat-head animation, rows and speaker."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/55eb951085de40f1bdfe8a34ded7649e/?from=6740&to=8095"
+                  },
+                  {
+                    "id": "rsprox.com:ec0ac4a8dcc448f7881f9295ec3c5f49",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 464",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same talks (t12932-14330)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/ec0ac4a8dcc448f7881f9295ec3c5f49/?from=12925&to=14340"
+                  },
+                  {
+                    "id": "3127",
+                    "visibility": "public",
+                    "revision": 232,
+                    "captureDate": "2025-08-13",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same talks (t294-1010), the puddle, the bartender's \"No thanks.\", and the longbows handed in with the wall already done."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/3127"
+                  },
+                  {
+                    "id": "4190",
+                    "visibility": "public",
+                    "revision": 238,
+                    "captureDate": "2026-05-25",
+                    "worldActivity": "Leagues VI",
+                    "qualifiesForTargetMode": false,
+                    "covered": [
+                      "Corroboration only: the 148 lines shared with the others have the same heads. The one source for the wet fabric scrap's five lines at Inspect and Destroy (t706-721) and for the prompt after them (t724)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/4190"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "No public recording found of the shopkeeper, the talks repeated between steps, those after the quest or the ladder's refusals: the Wiki's words with the default head.",
+                  "What becomes of a talk whose player a death, a teleport or another move takes away, or that another chat comes over: no public recording found, so the rule is ours. It ends there, moves nothing on, and the other chat stays up.",
+                  "The five scrap heads and Destroy prompt timing are verified only in Leagues VI (4190 t706-724). Normal-world evidence is missing.",
+                  "No public recording shows a full pack at the plank (we send 'You need more inventory space.') or a longbow lost before hand-in (we end the talk silently).",
+                  "What becomes of a hand-over whose items have gone since the talk began: no public recording found; ours ends the talk.",
+                  "Live gives the heads of the boys by their placed ids 14217 and 14220; 14216 and 14219 are sent."
+                ],
+                "notes": "163 recorded lines have their recorded head animation, five of them from a Leagues recording alone; a line with the player's name follows the rows it wraps to."
               },
               {
                 "id": "implement-objectives-and-world-interactions",
@@ -57926,27 +58038,119 @@
                     "worldActivity": "normal world 543",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "A strange creature (npc 14706) stomps: sequence 12366 with graphic 3363, delay 60, on the player (t7855), a tick after its ordinary attack 12369 (t7854)."
+                      "A strange creature (npc 14706) stomps: sequence 12366 with graphic 3363, delay 60, on the player (t7855), a tick after its ordinary attack 12369 (t7854).",
+                      "The cast at the plank, five ticks (t7130-7135); the hammering at the wall, three ticks (t7538-7541).",
+                      "The way into the den: the crawl, the dark, the move and the way back to light (t7337-7343, and t7740-7746 with Antos). The way home with the boys (t7357-7364) and with Antos (t8033-8039). The new place's song starts as the screen fades back in (t7744, t8037).",
+                      "Stomps t7855, t7914 and t7992. Stage 20 two ticks after the last strange creature is gone (t8006-8008)."
                     ],
-                    "excerptRef": "https://rsprox.com/recordings/55eb951085de40f1bdfe8a34ded7649e/?from=7853&to=7857"
+                    "excerptRef": "https://rsprox.com/recordings/55eb951085de40f1bdfe8a34ded7649e/?from=6740&to=8095"
+                  },
+                  {
+                    "id": "rsprox.com:ec0ac4a8dcc448f7881f9295ec3c5f49",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 464",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Den entries t13608-13615 and t14067-14073. Song at fade-in (t13613, t13653, t14071, t14277). Stomps t14181 and t14237, last death to stage 20 t14242-14244."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/ec0ac4a8dcc448f7881f9295ec3c5f49/?from=12925&to=14340"
+                  },
+                  {
+                    "id": "3127",
+                    "visibility": "public",
+                    "revision": 232,
+                    "captureDate": "2025-08-13",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Rod on plank. Den entries t643-648 and t867-872. Song at fade-in (t646, t661, t870, t996). Melee hit 6 at t950, stomp t972, last death to stage 20 t982-984."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/3127"
+                  },
+                  {
+                    "id": "4190",
+                    "visibility": "public",
+                    "revision": 238,
+                    "captureDate": "2026-05-25",
+                    "worldActivity": "Leagues VI",
+                    "qualifiesForTargetMode": false,
+                    "covered": [
+                      "Leagues only. Den entries t848-853, t1070-1075 and t1320-1325. Stomp t1116, final death to stage 20 t1133-1135, elder bleed t1399-1416."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/4190"
                   }
                 ],
                 "uncovered": [
-                  "One stomp was read. That it comes at 20% of its hitpoints or less, and the bleed after it, were not confirmed here.",
-                  "The rest of the quest was not compared with a recording here."
-                ]
+                  "All seven juvenile stomps missed. Only an elder (14704) shows the bleed here, in Leagues VI 4190 t1399-1416. Juvenile bleed and the precise trigger threshold remain unverified.",
+                  "What a death, a teleport, a move, a logout, a click or another chat does in the held steps: no public recording found, so the rules are ours. A click does nothing; the others let go of the player where they are, and nothing comes after.",
+                  "A strange creature that dies with no player credited, and a logout between the last death and stage 20: no public recording found; ours counts the creature and keeps the fight over.",
+                  "Den fade-in follows the move by one tick in 3127 and 4190, two in 55eb9510 and the second ec0ac4a8 visit, three on the first ec0ac4a8 visit (13610 to 13613). We take two during the quest and one afterwards.",
+                  "Scripts 1846, 1508, 7191, 7192 and 2249 are missing. All nine den entries close overlay 174 two ticks after fade-in, as here. On both walks home live leaves it mounted, while we close it after two ticks."
+                ],
+                "notes": "The crawl sets busy until fade-in. Across twelve kills, the creatures drop big bones and one roll. The normal recordings show 100 HP, a four-tick attack interval and a highest observed melee hit of 6. Seven stomps at or below 20% HP use 12366 and graphic 3363. Only hit sound 10424 was observed."
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:55eb951085de40f1bdfe8a34ded7649e",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-10",
+                    "worldActivity": "normal world 543",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The completion (t8078): the scroll with the antler guard (31081) at zoom 400 and position 78,128, its reward lines in order, jingle 153, the message and stage 24 in one tick."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/55eb951085de40f1bdfe8a34ded7649e/?from=6740&to=8095"
+                  },
+                  {
+                    "id": "rsprox.com:ec0ac4a8dcc448f7881f9295ec3c5f49",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 464",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same completion (t14330)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/ec0ac4a8dcc448f7881f9295ec3c5f49/?from=12925&to=14340"
+                  },
+                  {
+                    "id": "3127",
+                    "visibility": "public",
+                    "revision": 232,
+                    "captureDate": "2025-08-13",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same completion (t1010)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/3127"
+                  },
+                  {
+                    "id": "4190",
+                    "visibility": "public",
+                    "revision": 238,
+                    "captureDate": "2026-05-25",
+                    "worldActivity": "Leagues VI",
+                    "qualifiesForTargetMode": false,
+                    "covered": [
+                      "Corroboration only: the same scroll and jingle (t1162)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/4190"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "No public recording opens the quest journal: its lines are the Wiki's."
+                ],
+                "notes": "Rating.QuestRuntime opens 983 with varp 6239 set to 5190 alongside the scroll (ec0ac4a8 t14330). The reward lines are 2 Quest Points, Stalker Den Access, then Slayer, Hunter, Fishing and Construction experience."
               }
             ]
           }

@@ -21,6 +21,27 @@ screen (fades, the den's rockfalls, item boxes, the boys upstairs).
 
 Newest first.
 
+- **fixed** A bank, modal, creation menu or input prompt ends the talk or held scene and stays open.
+  Den entry sets busy from the crawl until fade-in. The minimap stays dark through the return trip.
+  The two-tick den fade delay during the quest matches 55eb9510 (7337-7343, 7740-7746).
+  Other recordings show one or three ticks. All nine den entries close the overlay two ticks after
+  fade-in. We also close it on the walks home, where live leaves it mounted.
+- **fixed** Destroy uses the chosen slot. A banked scrap or one in a grave still belongs to the player.
+  The five scrap heads and Destroy timing have only Leagues evidence (4190, ticks 706-724).
+  With no public recording of these interruptions, a lost longbow ends the hand-in silently,
+  a full pack gets "You need more inventory space." and mutual death gives no ambush credit.
+
+- **fixed** Every line had the default chat head. The recorded ones now have live's
+  (`server/plugins/quests/data/shadows-of-custodia-chatheads.json`); lines no public recording shows
+  keep the default.
+- **fixed** A talk left by a death, a teleport or a move still advanced the quest at its next
+  continue, and another chat over it was replaced. Talks now have an owner and end there.
+- **fixed** A click broke into both walks home, the cast and the hammering; the walks and the den entry
+  carried on a player who had died or been moved. All of them hold and let go now.
+- **fixed** The song of the den and of the town started with the move behind the dark. It starts as
+  the screen fades back in now.
+- **fixed** A strange creature that died with nobody credited left the fight without an end.
+- **fixed** The completion scroll's antler guard has live's zoom and position.
 - **open** The generated dialogue still has the Wiki's typos, a hand-in ending missing for a wall
   not yet reinforced, and two jumps that resolve to nothing. The dumper has the fix; the plugin
   answers both the old and the fixed dump until it is imported.
@@ -53,15 +74,20 @@ Newest first.
 
 ## Capture evidence
 
-All three are on https://rsprox.net/database or local imports, and agree on the stage ladder
-(varbit 16632: 2, 4, 5, 6, 8, 9, 10, 12, 14, 15, 16, 18, 20, 22, 24).
+Four public recordings show the quest; no other was found on either site by the quest, its people
+or its unrecorded lines. They agree on the stage ladder (varbit 16632: 2, 4, 5, 6, 8, 9, 10, 12, 14,
+15, 16, 18, 20, 22, 24), and on the chat head, rows and speaker of every
+line they share.
 
-- **106074** (revision 242, 2026-11-10), the main reference: varbit order, both den instances
-  (source tiles 1248-1343, 9728-9815), actors and rockfalls, the cast, the wall, both walks home
-  and completion (ticks 6744-8089). It skips the puddle and fishes the plank by Inspect.
-- **4190** (revision 238, Leagues VI): puddle, rod used on the plank, the scrap's Inspect and
-  Destroy, the ladder at stage 16, the post-quest den entry.
-- **3127** (revision 232): the same route and rewards.
+- rsprox.com **`55eb951085de40f1bdfe8a34ded7649e`** (revision 242, 2026-11-10), ticks 6744-8089, the
+  main reference; older notes call it 106074. It skips the puddle and fishes the plank by Inspect.
+- rsprox.com **`ec0ac4a8dcc448f7881f9295ec3c5f49`** (revision 243, 2026-12-21), ticks 12932-14330: the
+  same route.
+- rsprox.net **3127** (revision 232, 2025-08-13), ticks 294-1026: the puddle, the rod used on the
+  plank, the bartender's "No thanks." and the longbows handed in with the wall already done.
+- rsprox.net **4190** (revision 238, Leagues VI), from tick 517: corroboration, and the only source for
+  the scrap's Inspect and Destroy (ticks 706-724). Also the ladder at stage 16 and the post-quest den
+  entry.
 
 ## Runs
 

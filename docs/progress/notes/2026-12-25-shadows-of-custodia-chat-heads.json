@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Shadows of Custodia",
+  "note": "2026-12-25, branch review/shadows-of-custodia-r2: the lines of the quest's talks that public recordings show have live's chat-head animation, where all had the default. Five of them, the wet fabric scrap's, come from a Leagues recording alone. A line with the player's name follows the rows it wraps to. The Auburn Pub's bartender goes by \"Bartender\" on every line. The lines no public recording shows keep the default head. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/data/shadows-of-custodia-chatheads.json",
+    "server/tests/shadows-of-custodia-chat-heads.test.cjs"
+  ]
+}

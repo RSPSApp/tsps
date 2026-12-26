@@ -19,20 +19,26 @@
  * and the end of the longbow hand-in, whose "above" and "below" jumps led nowhere.
  */
 
-const { died } = require("../../world/Landing");
+const createTalks = require("../shadowsofcustodia/Talk.ShadowsOfCustodia");
 
 module.exports = function registerShadowsOfCustodiaQuest(api) {
   const { Animation, ItemIdentifiers, Location, NpcIdentifiers, ObjectIdentifiers, Skill } = api.core;
-  const { registerQuest, refreshQuestList, startTranscript, loadTranscripts, questStartMessage } = require("../QuestRuntime");
-  const { createQuestScenes } = require("../QuestScenes");
+  const { registerQuest, refreshQuestList, loadTranscripts, questStartMessage } = require("../QuestRuntime");
+  const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
   const { talkMaySetOff } = require("../../world/LastClick");
   const { onTheWay } = require("../../world/Landing");
+
+  const { ownsAnywhere } = require("../OwnedItems.Quests");
+  const scrapSlots = new WeakMap();
+  const CHATHEADS = require("../data/shadows-of-custodia-chatheads.json");
+  const NAME_PLACEHOLDER = "[player name]";
 
   const PAGE = "Shadows of Custodia";
   const START_HOOK = "quest:shadows-of-custodia:start";
 
   const VARP_SHADOWS_OF_CUSTODIA = 4734; // soc_main
   const VARBIT = {
+    BUSY: 12393,
     STAGE: 16632,
     BARKEEP: 16633,
     SHOPKEEP: 16634,
@@ -206,14 +212,17 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
   /** player -> { npcs: Set } for the ambush; npc -> player. */
   const ambushes = new WeakMap();
   const creatureOwners = new WeakMap();
-  /** Players mid-crawl into the den. */
-  const entering = new WeakSet();
+  /** Players a scene of the quest holds where they are; their clicks do nothing until it lets go of them. */
+  const heldScenes = new Map();
 
   const Scenes = createQuestScenes(api, {
     recoveryAttribute: EXIT_ATTRIBUTE,
     onEnd: (player) => clearAmbush(player),
   });
   let quest;
+
+  const Talk = createTalks(api, PAGE);
+  const { play, settled } = Talk;
 
   const held = (player, itemId, amount = 1) => player.getInventory().getAmount(itemId) >= amount;
   const holdsRod = (player) => [...FISHING_ROD_ITEM_IDS].some((id) => held(player, id));
@@ -364,7 +373,8 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
     if (quest.isComplete(player)) return "post-quest-dialogue-talking-to-captain-ariadna";
     if (stage >= STAGE.ANTOS_RETURNED) return "rescuing-antos-talking-to-antos-after-killing-the-strange-creatures";
     if (stage >= STAGE.TASKS_DONE) return "rescuing-antos-talking-to-captain-ariadna";
-    if (stage >= STAGE.BOYS_RETURNED) {
+    if (stage === STAGE.BOYS_RETURNED) return null;
+    if (stage >= STAGE.TASKS) {
       if (bowsMade(player) === 0) return "helping-around-town-talking-to-captain-ariadna";
       if (bowsMade(player) >= 2 || held(player, WILLOW_LONGBOW_ITEM_ID, LONGBOW_COST)) {
         return "helping-around-town-talking-to-captain-ariadna-talking-to-her-again";
@@ -385,7 +395,7 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
     if (stage >= STAGE.BOYS_TALKED) return "rescuing-antos-talking-to-etz-or-shas-talking-to-them-again";
     if (stage >= STAGE.TASKS_DONE && hasFlag(player, FLAG.PREBOYS_CHAT)) return "rescuing-antos-talking-to-etz-or-shas";
     if (stage >= STAGE.MOUNTAINS && stage < STAGE.BOYS_RETURNED) return "parents-anguish-talking-to-etz";
-    return "helping-around-town-attempting-to-climb-the-ladder";
+    return stage === STAGE.BOYS_RETURNED || stage === STAGE.TASKS ? "helping-around-town-attempting-to-climb-the-ladder" : null;
   }
 
   /** The steps of a variant from the first one `matches` on, to resume an interrupted conversation. */
@@ -417,8 +427,20 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
     const { player, npc, npcId } = event;
     const found = resumption(player, npcId);
     if (!found) return false;
-    startTranscript(api, player, npcId, PAGE, found[0], found[1], npc);
+    if (!Talk.busy(player)) play(player, npcId, found[0], found[1], npc);
     return true;
+  }
+
+  /** Whoever has a page of the quest's for the player says it as a talk of the quest's, with an owner. */
+  function questTalkTo(event) {
+    const { player, npc, npcId, definition, clickType } = event;
+    if (definition?.getActions?.()?.[clickType - 1]?.toLowerCase() !== "talk-to") return;
+    const variant = selectVariant({ npcId, player });
+    if (!variant || resumption(player, npcId)
+      || api.core.PluginManager.emitNpcDialogueVariant({ player, npc, npcId, definition }) !== variant) return;
+    event.handled = true;
+    if (Talk.busy(player)) return;
+    event.handled = play(player, npcId, variant, undefined, npc);
   }
 
   // ==========================================================================
@@ -446,7 +468,7 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
       case "dfjxEe": return hasFlag(player, FLAG.SILLYMAN);
       case "VUkRy-": return stage < STAGE.FABRIC_FOUND; // parents: the fabric
       case "JAMzez": return stage >= STAGE.FABRIC_FOUND && held(player, WET_FABRIC_SCRAP_ITEM_ID);
-      case "3Zcn7L": return stage >= STAGE.FABRIC_FOUND && !held(player, WET_FABRIC_SCRAP_ITEM_ID);
+      case "3Zcn7L": return stage >= STAGE.FABRIC_FOUND && !ownsAnywhere(api, player, WET_FABRIC_SCRAP_ITEM_ID);
       // "You're back. How's it going?".
       case "SVrFyl": return wall && !tasksDone;
       case "YHJ4xt": return !wall && bows === 0;
@@ -517,9 +539,31 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
     }],
   ];
 
+  /**
+   * The recorded head animation of a line, for this page only: common words ("Thank you.") have other heads elsewhere. A
+   * line no public recording shows has none. Live has one animation per number of rows, which the player's name can change.
+   */
+  function recordedHead({ player, step, text }) {
+    const speaker = typeof step?.player === "string" ? "player" : speakerOf(step);
+    const words = step?.player ?? step?.text;
+    const head = CHATHEADS[speaker]?.[words];
+    if (head === undefined || !words.includes(NAME_PLACEHOLDER)) return head;
+    // The event's words still have the placeholder; the client is sent the name.
+    return head + api.core.ChatTextLayout.wrap(text.replaceAll(NAME_PLACEHOLDER, player.getDisplayName())).length - 1;
+  }
+
+  /** The Wiki tells some speakers from their namesakes ("Bartender (Auburn Pub)"); the chatbox has the name alone. */
+  function speakerOf(step) {
+    return typeof step?.speaker === "string" ? step.speaker.replace(/ \(.*\)$/, "") : undefined;
+  }
+
   function handleDialogueLine(event) {
     const { player, npcId } = event;
-    if (!player || !isQuestEvent(event)) return;
+    if (!player || !isQuestEvent(event) || Talk.endsAt(event)) return;
+    const head = recordedHead(event);
+    if (head !== undefined) event.expression = head;
+    const speaker = speakerOf(event.step);
+    if (speaker !== undefined) event.speakerName = speaker;
     const text = String(event.text ?? "");
     // The wall's two lines are the player's own, whoever the page is played with.
     if (text.startsWith("Now then... How do we reinforce you")) {
@@ -527,20 +571,27 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
       event.before = () => setFlag(player, FLAG.PREWALL_CHAT);
       if (reinforcing) {
         event.after = () => {
+          if (!canReinforce(player)) return Talk.cancel(player, player.getDialogueManager().getOwner());
           player.performAnimation(new Animation(ANIM_HAMMER));
           player.getPacketSender().sendSound(SOUND_HAMMER, 1, 0);
+          keepBusy(player, HAMMER_TICKS);
         };
         event.pauseTicks = HAMMER_TICKS;
       }
       return;
     }
     if (text === "There we go!") {
+      // The logs or the hammer have gone since the first line.
+      if (!canReinforce(player)) {
+        event.skip = true;
+        return;
+      }
       event.before = () => finishWall(player);
       return;
     }
     // An older dump's "below" jump after this line finds nothing, which ended the hand-in here.
     if (text === "So you've got the bows. What now?" && hasLostJump(dumped("helping-around-town-talking-to-captain-ariadna"))) {
-      event.after = () => startTranscript(api, player, ARIADNA_NPC_ID, PAGE,
+      event.after = () => play(player, ARIADNA_NPC_ID,
         "helping-around-town-talking-to-captain-ariadna-talking-to-her-again", from(lineStarting("Well, not a lot really")), event.npc);
       return;
     }
@@ -553,7 +604,7 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
 
   function handleStartHook(event) {
     const { player, hook } = event;
-    if (hook !== START_HOOK) return;
+    if (hook !== START_HOOK || Talk.endsAt(event)) return;
     if (stageOf(player) !== STAGE.NOT_STARTED) return;
     if (!meetsRequirements(player)) {
       player.sendMessage("You do not meet all of the requirements to start Shadows of Custodia.");
@@ -570,7 +621,7 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
 
   function handleAction(event) {
     const { player, stepId } = event;
-    if (!player || !stepId || !isQuestEvent(event)) return;
+    if (!player || !isQuestEvent(event) || Talk.endsAt(event) || !stepId) return;
     switch (stepId) {
       case "Wu2PLA": // the notice board
         event.box = { items: [SCRIBBLED_NOTE_ITEM_ID, SCRIBBLED_NOTE_ITEM_ID] };
@@ -582,8 +633,10 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
         setFlag(player, FLAG.PLANK_FOUND);
         event.box = { items: [WET_FABRIC_SCRAP_ITEM_ID], pauseTicks: CAST_TICKS };
         event.after = () => {
+          if (!holdsRod(player) || !roomForScrap(player)) return Talk.cancel(player, player.getDialogueManager().getOwner());
           player.sendMessage("You cast out your line...");
           player.performAnimation(new Animation(ANIM_CAST));
+          keepBusy(player, CAST_TICKS);
         };
         return;
       case "PBhBEM": // sent as the cast began
@@ -593,23 +646,35 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
         hookFabric(player, event);
         return;
       case "aSvlad": // "You show them the scrap of fabric you found."
-        if (held(player, WET_FABRIC_SCRAP_ITEM_ID)) player.getInventory().deleteNumber(WET_FABRIC_SCRAP_ITEM_ID, 1);
+        if (!held(player, WET_FABRIC_SCRAP_ITEM_ID)) {
+          event.handled = true;
+          event.end = true;
+          return;
+        }
+        player.getInventory().deleteNumber(WET_FABRIC_SCRAP_ITEM_ID, 1);
         event.box = { items: [WET_FABRIC_SCRAP_ITEM_ID] };
         return;
-      case "Z1OThu": // "Regular destroy options are displayed."
+      case "Z1OThu": { // "Regular destroy options are displayed."
         event.handled = true;
         // A tick later: the ending conversation closes the chatbox the prompt opens in.
-        Scenes.later(player, 1, () => confirmDestroy(player));
+        const stillHere = Talk.here(player), sender = player.getPacketSender();
+        const opens = sender.getInterruptibleInterfaceOpens();
+        const slot = scrapSlots.get(player);
+        scrapSlots.delete(player);
+        Scenes.later(player, 1, () => {
+          if (stillHere() && !Talk.busy(player) && sender.getInterruptibleInterfaceOpens() === opens) confirmDestroy(player, slot);
+        });
         return;
+      }
       case "I09FpK": // "You take the two boys back to Auburnvale."
         if (!talkMaySetOff(event)) return;
         event.box = { statement: true, holdTicks: RETURN_BOX_TICKS };
-        carryHome(player, BOYS_LANDING, STAGE.BOYS_RETURNED);
+        carryHome(event, BOYS_LANDING, STAGE.BOYS_RETURNED);
         return;
       case "d0esGd": // "You take Antos back to Auburnvale."
         if (!talkMaySetOff(event)) return;
         event.box = { statement: true, holdTicks: RETURN_BOX_TICKS };
-        carryHome(player, ARIADNA_LANDING, STAGE.ANTOS_RETURNED);
+        carryHome(event, ARIADNA_LANDING, STAGE.ANTOS_RETURNED);
         return;
       case "atm-AZ":
       case "c3igWy": // "You give Captain Ariadna four willow longbows."
@@ -622,6 +687,12 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
 
   function hookFabric(player, event) {
     player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
+    const stage = stageOf(player);
+    if (!holdsRod(player) || stage < STAGE.WALL_INSPECTED || stage >= STAGE.FABRIC_FOUND) {
+      event.handled = true;
+      event.end = true;
+      return;
+    }
     if (!held(player, WET_FABRIC_SCRAP_ITEM_ID)) {
       if (player.getInventory().getFreeSlots() < 1) {
         player.sendMessage("You need more inventory space.");
@@ -649,24 +720,101 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
     event.box = { items: [WILLOW_LONGBOW_ITEM_ID, WILLOW_LONGBOW_ITEM_ID] };
   }
 
-  /** The fade home: moved two ticks after the black screen, as the box gains its continue. */
-  function carryHome(player, landing, stage) {
-    const aboard = onTheWay(player);
-    Scenes.controls(player, true);
+  /**
+   * `steps`, one a tick from the next on, that hold the player. A death, a teleport, any other move or a logout ends the scene
+   * there, and so does another chatbox over that of its talk (`owner`): the player is let go and the rest never comes.
+   * Ours: no public recording leaves a scene of this quest.
+   */
+  function playHeld(player, owner, steps) {
+    const scene = { owner, here: onTheWay(player) };
+    heldScenes.set(player, scene);
+    steps.forEach((step, index) => Scenes.later(scene, index + 1, () => {
+      if (heldScenes.get(player) !== scene) return;
+      if (!settled(player) || !scene.here() || displaced(player, owner)) return breakOff(player);
+      if (index === steps.length - 1) heldScenes.delete(player);
+      step?.(scene);
+    }));
+  }
+
+  function holding(player) {
+    const scene = heldScenes.get(player);
+    if (!scene) return false;
+    if (settled(player) && scene.here() && !displaced(player, scene.owner)) return true;
+    breakOff(player);
+    return false;
+  }
+
+  function checkScene({ player }) {
+    const scene = heldScenes.get(player);
+    if (scene && displaced(player, scene.owner)) breakOff(player);
+  }
+
+  /** The crawl has no dialogue of its own, so any chat interrupts it. */
+  function displaced(player, owner) {
+    if (Talk.covered(player)) return true;
+    if (owner === undefined) return player.getPacketSender().getChatboxGroupId() >= 0;
+    const sender = player.getPacketSender();
+    return player.getDialogueManager().getOwner() !== owner || (sender.getChatboxGroupId() >= 0 && sender.getChatboxOwner() !== owner);
+  }
+
+  /** Live's song for the new place starts as the screen fades back in, not with the move (55eb951085de40f1bdfe8a34ded7649e tick 7744). */
+  const holdMusic = (player, on) => player.setAttribute(api.core.PlayerSession.MUSIC_HOLD_ATTRIBUTE, on ? true : null);
+
+  /** Lets go of a held player: the dark, the controls, what they were doing, and the scene's own chat. */
+  function breakOff(player) {
+    const scene = heldScenes.get(player);
+    if (!scene) return;
+    heldScenes.delete(player);
+    api.core.TaskManager.cancelTasks(scene);
+    const sender = player.getPacketSender();
+    // Bank sets its interface id before opening, then writes busy after the open hook.
+    if (scene.busy && !sender.isBusyModal() && !player.isTeleportingReturn() && player.getInterfaceId() !== api.core.Bank.MAIN_INTERFACE_ID) {
+      sender.sendVarbit(VARBIT.BUSY, 0);
+    }
+    if (scene.owner !== undefined) Talk.cancel(player, scene.owner);
+    Scenes.closeFade(player);
+    holdMusic(player, false);
+    const free = settled(player), movement = player.getMovementQueue(), blocked = !free && movement.isMovementBlocked();
+    const protectedByTravel = !free && player.isUntargetable();
+    if (free) player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
+    Scenes.controls(player, false);
+    // A death or a teleport keeps its own hold on them.
+    if (blocked) movement.setBlockMovement(true);
+    if (protectedByTravel) player.setUntargetable(true);
+  }
+
+  /** The player is at something for `ticks`, as the chatbox closes and the talk waits. */
+  function keepBusy(player, ticks) {
+    const movement = player.getMovementQueue();
+    movement.reset().setBlockMovement(true);
+    playHeld(player, player.getDialogueManager().getOwner(), [...Array(ticks - 1).fill(null), () => movement.setBlockMovement(false)]);
+  }
+
+  /** The fade home, behind the talk's own box: moved two ticks after the black screen, before the box gains its continue. */
+  function carryHome(event, landing, stage) {
+    const { player } = event;
+    player.getMovementQueue().reset().setBlockMovement(true);
     Scenes.fade(player, true);
-    Scenes.later(player, 3, () => {
-      if (aboard()) {
-        Scenes.end(player, false);
+    playHeld(player, player.getDialogueManager().getOwner(), [
+      () => Scenes.controls(player, true),
+      null,
+      (scene) => {
+        holdMusic(player, true);
+        Scenes.end(player, false, { release: false });
         player.moveTo(new Location(...landing));
+        scene.here = onTheWay(player);
+        Talk.carried(event);
         advance(player, stage);
-        Scenes.controls(player, true);
-      }
-      Scenes.later(player, 1, () => {
-        Scenes.fade(player, false);
-        Scenes.controls(player, false);
-        Scenes.later(player, 2, () => Scenes.closeFade(player));
-      });
-    });
+      },
+      () => fadeBackIn(player),
+    ]);
+  }
+
+  function fadeBackIn(player) {
+    holdMusic(player, false);
+    Scenes.fade(player, false);
+    Scenes.controls(player, false);
+    Scenes.later(player, 2, () => Scenes.closeFade(player));
   }
 
   // ==========================================================================
@@ -677,9 +825,9 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
     return String(event.definition?.getInteractions?.()?.[event.clickType - 1] ?? "");
   }
 
-  /** A page of the player's own lines, played as the quest's. */
+  /** A page of the player's own lines, played as the quest's; false when another chatbox is up. */
   function say(player, variant) {
-    startTranscript(api, player, AEMILIA_NPC_ID, PAGE, variant);
+    return !Talk.busy(player) && play(player, AEMILIA_NPC_ID, variant);
   }
 
   function handleObjectInteraction(event) {
@@ -698,12 +846,10 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
       else say(player, "parents-anguish-finding-the-fabric-inspecting-the-plank");
     } else if (PUDDLE_OBJECT_IDS.has(objectId) && action === "Inspect") {
       take();
-      say(player, "parents-anguish-finding-the-fabric-inspecting-a-puddle");
-      if (stage >= STAGE.WALL_INSPECTED) advance(player, STAGE.PUDDLE_INSPECTED);
+      if (say(player, "parents-anguish-finding-the-fabric-inspecting-a-puddle") && stage >= STAGE.WALL_INSPECTED) advance(player, STAGE.PUDDLE_INSPECTED);
     } else if (WALL_OBJECT_IDS.has(objectId) && action === "Inspect") {
       take();
-      say(player, "parents-anguish-finding-the-fabric-inspecting-the-wall");
-      if (stage >= STAGE.HOUSE_SEARCH) advance(player, STAGE.WALL_INSPECTED);
+      if (say(player, "parents-anguish-finding-the-fabric-inspecting-the-wall") && stage >= STAGE.HOUSE_SEARCH) advance(player, STAGE.WALL_INSPECTED);
     } else if (WALL_OBJECT_IDS.has(objectId) && action === "Reinforce") {
       take();
       reinforceWall(player);
@@ -717,11 +863,16 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
     }
   }
 
-  function castAtPlank(player) {
+  function roomForScrap(player) {
     if (!held(player, WET_FABRIC_SCRAP_ITEM_ID) && player.getInventory().getFreeSlots() < 1) {
       player.sendMessage("You need more inventory space.");
-      return;
+      return false;
     }
+    return true;
+  }
+
+  function castAtPlank(player) {
+    if (!roomForScrap(player)) return;
     say(player, "parents-anguish-finding-the-fabric-using-a-fishing-rod-on-the-plank");
   }
 
@@ -744,9 +895,11 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
     else say(player, "helping-around-town-reinforcing-the-wall-without-enough-logs");
   }
 
+  const canReinforce = (player) => stageOf(player) >= STAGE.TASKS && !hasFlag(player, FLAG.WALL_REPAIR)
+    && held(player, MAPLE_LOGS_ITEM_ID, WALL_LOG_COST) && held(player, HAMMER_ITEM_ID);
+
   function finishWall(player) {
-    if (stageOf(player) < STAGE.TASKS || hasFlag(player, FLAG.WALL_REPAIR)) return;
-    if (!held(player, MAPLE_LOGS_ITEM_ID, WALL_LOG_COST) || !held(player, HAMMER_ITEM_ID)) return;
+    if (!canReinforce(player)) return;
     player.getInventory().deleteNumber(MAPLE_LOGS_ITEM_ID, WALL_LOG_COST);
     setFlag(player, FLAG.WALL_REPAIR);
     syncTasksDone(player);
@@ -775,22 +928,24 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
     return true;
   }
 
-  function destroyScrap({ player }) {
-    say(player, "parents-anguish-finding-the-fabric-destroying-the-wet-fabric-scrap");
+  function destroyScrap({ player, slot }) {
+    if (say(player, "parents-anguish-finding-the-fabric-destroying-the-wet-fabric-scrap")) scrapSlots.set(player, slot);
     return true;
   }
 
-  function confirmDestroy(player) {
-    const slot = player.getInventory().getItems().findIndex((item) => item?.getId() === WET_FABRIC_SCRAP_ITEM_ID);
-    if (slot < 0) return;
+  function confirmDestroy(player, slot) {
+    const inventory = player.getInventory();
+    const item = inventory.get(slot);
+    if (item?.getId() !== WET_FABRIC_SCRAP_ITEM_ID) return;
     api.emitCustomEvent("destroy-item:confirm", {
       player,
-      item: player.getInventory().getItems()[slot],
+      item,
       slot,
       question: "Are you sure you want to destroy this item?",
       note: "You will not be able to reobtain it.",
       confirm: () => {
-        player.getInventory().deleteNumber(WET_FABRIC_SCRAP_ITEM_ID, 1);
+        if (inventory.get(slot)?.getId() !== WET_FABRIC_SCRAP_ITEM_ID) return;
+        inventory.deleteAtSlot(slot, 1);
         player.getPacketSender().sendSound(SOUND_DESTROY, 100, 0);
         setFlag(player, FLAG.FABRIC_DESTROYED);
       },
@@ -801,38 +956,47 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
   // The Stalker Den
   // ==========================================================================
 
-  function enterDen(player) {
+  /** Whom the player comes to the den for: "boys", "antos", neither once the quest is done; null while it is closed to them. */
+  function denVisit(player) {
     const stage = stageOf(player);
-    const boysVisit = stage >= STAGE.MOUNTAINS && stage < STAGE.BOYS_RETURNED;
-    const antosVisit = stage >= STAGE.BOYS_TALKED && stage < STAGE.ANTOS_RETURNED;
-    if (!boysVisit && !antosVisit && !quest.isComplete(player)) {
+    if (stage >= STAGE.MOUNTAINS && stage < STAGE.BOYS_RETURNED) return "boys";
+    if (stage >= STAGE.BOYS_TALKED && stage < STAGE.ANTOS_RETURNED) return "antos";
+    return quest.isComplete(player) ? "none" : null;
+  }
+
+  function enterDen(player) {
+    if (denVisit(player) === null) {
       player.sendMessage("You need to complete Shadows of Custodia to enter the Stalker Den.");
       return;
     }
-    if (entering.has(player)) return;
-    entering.add(player);
+    if (Talk.busy(player) || heldScenes.has(player)) return;
     // Live starts the crawl a tick after the player arrives at the cave mouth.
     player.getMovementQueue().reset().setBlockMovement(true);
-    Scenes.later(player, 1, () => {
-      player.performAnimation(new Animation(ANIM_CRAWL));
-      player.getPacketSender().sendSound(SOUND_CLIMBING, 3, 4);
-      Scenes.fade(player, true);
-      Scenes.later(player, 1, () => Scenes.controls(player, true));
-      Scenes.later(player, 2, () => {
+    playHeld(player, undefined, [
+      (scene) => {
+        scene.busy = true;
+        player.getPacketSender().sendVarbit(VARBIT.BUSY, 1);
+        player.performAnimation(new Animation(ANIM_CRAWL));
+        player.getPacketSender().sendSound(SOUND_CLIMBING, 3, 4);
+        Scenes.fade(player, true);
+      },
+      () => Scenes.controls(player, true),
+      (scene) => {
+        const visit = denVisit(player);
+        if (visit === null) return breakOff(player);
         player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
-        if (!died(player)) {
-          if (boysVisit || antosVisit) openDen(player, antosVisit);
-          else player.moveTo(new Location(...DEN_LANDING));
-          if (boysVisit) advance(player, STAGE.DEN);
-        }
-        Scenes.later(player, boysVisit || antosVisit ? 2 : 1, () => {
-          entering.delete(player);
-          Scenes.fade(player, false);
-          Scenes.controls(player, false);
-          Scenes.later(player, 2, () => Scenes.closeFade(player));
-        });
-      });
-    });
+        holdMusic(player, true);
+        if (visit === "none") player.moveTo(new Location(...DEN_LANDING));
+        else openDen(player, visit === "antos");
+        scene.here = onTheWay(player);
+        if (visit === "boys") advance(player, STAGE.DEN);
+      },
+      ...(quest.isComplete(player) ? [] : [null]),
+      () => {
+        player.getPacketSender().sendVarbit(VARBIT.BUSY, 0);
+        fadeBackIn(player);
+      },
+    ]);
   }
 
   function openDen(player, antosVisit) {
@@ -854,10 +1018,11 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
     if (npcId !== DEN_ANTOS_NPC_ID) return false;
     const stage = stageOf(player);
     if (stage < STAGE.BOYS_TALKED || stage >= STAGE.ANTOS_RETURNED) return false;
+    if (Talk.busy(player)) return true;
     if (hasFlag(player, FLAG.CREATURES_SLAIN)) {
-      startTranscript(api, player, npcId, PAGE, "rescuing-antos-talking-to-antos-after-killing-the-strange-creatures", undefined, npc);
+      play(player, npcId, "rescuing-antos-talking-to-antos-after-killing-the-strange-creatures", undefined, npc);
     } else if (!ambushes.has(player)) {
-      startTranscript(api, player, npcId, PAGE, "rescuing-antos-talking-to-antos", undefined, npc);
+      play(player, npcId, "rescuing-antos-talking-to-antos", undefined, npc);
     }
     return true;
   }
@@ -877,6 +1042,12 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
     }
   }
 
+  // Every death starts the same countdown, including one with no credited killer.
+  function creatureDying({ npc }) {
+    if (!creatureOwners.has(npc)) return;
+    api.core.TaskManager.submit(new api.core.CountdownTask(null, npc.getCurrentDefinition().getDeathTicks(), () => creatureGone(npc)));
+  }
+
   function clearAmbush(player) {
     const ambush = ambushes.get(player);
     if (!ambush) return;
@@ -884,19 +1055,23 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
     ambushes.delete(player);
   }
 
-  function handleNpcDeath(event) {
-    const player = creatureOwners.get(event.npc);
+  function creatureGone(npc) {
+    const player = creatureOwners.get(npc);
     if (!player) return;
-    creatureOwners.delete(event.npc);
+    creatureOwners.delete(npc);
     const ambush = ambushes.get(player);
     if (!ambush) return;
-    ambush.npcs.delete(event.npc);
+    ambush.npcs.delete(npc);
     if (ambush.npcs.size > 0) return;
     ambushes.delete(player);
-    Scenes.later(player, 2, () => {
-      setFlag(player, FLAG.CREATURES_SLAIN);
-      if (stageOf(player) === STAGE.BOYS_TALKED) advance(player, STAGE.CREATURES);
-    });
+    if (!settled(player) || !Scenes.get(player)) return;
+    // Kept at once: a logout in the two ticks before the stage must not bring the creatures back.
+    setFlag(player, FLAG.CREATURES_SLAIN);
+    Scenes.later(player, 2, () => syncCreaturesSlain(player));
+  }
+
+  function syncCreaturesSlain(player) {
+    if (stageOf(player) === STAGE.BOYS_TALKED && hasFlag(player, FLAG.CREATURES_SLAIN)) advance(player, STAGE.CREATURES);
   }
 
   // ==========================================================================
@@ -915,6 +1090,7 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
     migrateFlags(player);
     syncProgressVarbits(player);
     syncTasksDone(player);
+    syncCreaturesSlain(player);
     refreshQuestList(player);
   }
 
@@ -924,6 +1100,7 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
 
   function handleLogout({ player }) {
     if (!player) return;
+    breakOff(player);
     Scenes.end(player, true);
   }
 
@@ -1024,8 +1201,15 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:action", handleAction);
+  api.onCustomEvent("npc-dialogue:action", Talk.hold);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
+  api.onCustomEvent("npc-dialogue:line", Talk.hold);
+  api.onCustomEvent("npc-dialogue:choice", Talk.check);
+  api.onCustomEvent("npc-dialogue:menu", Talk.check);
+  api.onCustomEvent("interface:opened", Talk.windowOpened);
+  api.onCustomEvent("player:input", Talk.answered);
+  api.onNpcInteraction(questTalkTo);
   api.onNpcInteraction("Aemilia", { "Talk-to": handleResumedTalk });
   api.onNpcInteraction("Francis", { "Talk-to": handleResumedTalk });
   api.onNpcInteraction("Captain Ariadna", { "Talk-to": handleResumedTalk });
@@ -1034,7 +1218,10 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
   api.onItemOnObject(handleItemOnObject);
   api.onItemAction("Wet fabric scrap", { Inspect: inspectScrap, Destroy: destroyScrap });
   api.onCustomEvent("ladders:climb", claimHouseLadder);
-  api.onNpcDeath(handleNpcDeath);
+  api.onNpcDeathAnimation(creatureDying);
+  api.onCustomEvent("interface:opened", checkScene);
+  api.onCustomEvent("player:input", checkScene);
+  holdSceneClicks(api, holding, breakOff);
   api.onPlayerLogin(handleLogin);
   api.onCustomEvent("player:bootstrap-complete", handleBootstrap);
   api.onPlayerLogout(handleLogout);

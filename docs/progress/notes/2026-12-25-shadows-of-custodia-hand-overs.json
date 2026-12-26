@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Shadows of Custodia",
+  "note": "2026-12-25, branch review/shadows-of-custodia-r2: the fabric scrap, the fishing rod, the logs and the hammer are looked at again when the box that uses them shows, and the talk ends there when they have gone; Destroy checks the clicked slot and waits one tick (Leagues VI 4190 t723-724 only). A banked scrap or one in a grave still counts as owned. Windows and prompts interrupt the delay (our own choice; no public recording). Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/shadows-of-custodia-hand-overs.test.cjs"
+  ]
+}

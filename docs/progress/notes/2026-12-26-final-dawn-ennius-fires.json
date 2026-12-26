@@ -1,0 +1,8 @@
+{
+  "item": "Quests/The Final Dawn",
+  "note": "2026-12-26, branch fix/final-dawn-crypt-assault: the fires and blockers that close Ennius Tullus' arena go when he falls, so the stairs north of it can be reached (rsprox 3128 tick 2617 puts them down with him; in 1162 he falls at tick 9834 and the player crosses 1336,9358 and 1336,9359 at 9864-9865). Existing task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/TheFinalDawn.Quest.js",
+    "server/tests/final-dawn-ennius-fires.test.cjs"
+  ]
+}

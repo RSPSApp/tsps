@@ -568,13 +568,17 @@ function guardianHit({ npc, hit }) {
   hit.updateTotalDamage?.();
 }
 
+function onRoof(location) {
+  const [minX, maxX, minY, maxY] = Common.data.roof.bounds;
+  const x = location.getX?.() ?? location.x;
+  const y = location.getY?.() ?? location.y;
+  return x >= minX && x <= maxX && y >= minY && y <= maxY;
+}
+
 /** The world's own Dusk on the roof stays out: each player gets theirs. */
 function blockWorldSpawn(event) {
   if (!Common.isDusk({ getId: () => event.npcId }) || !event.location) return;
-  const [minX, maxX, minY, maxY] = Common.data.roof.bounds;
-  const x = event.location.getX?.() ?? event.location.x;
-  const y = event.location.getY?.() ?? event.location.y;
-  if (x >= minX && x <= maxX && y >= minY && y <= maxY) event.allow = false;
+  if (onRoof(event.location)) event.allow = false;
 }
 
 function leaveWorld({ player }) {
@@ -584,6 +588,8 @@ function leaveWorld({ player }) {
 
 function onLogin({ player }) {
   sendUnlocked(player);
+  // Saved up here by a server stop: their roof is gone, and its exit with it.
+  if (!roofOf(player) && onRoof(player.getLocation())) player.moveTo(Common.toLocation(Common.data.roof.outside));
 }
 
 /** The magical chest keeps a death's items (Retrieval.GrotesqueGuardians.js); kept ones that don't fit lie by the roof entrance (ours). */

@@ -33,7 +33,9 @@ does not move the player away from their normal respawn or logout position.
   missing-tool messages.
 - Arrival feedback, every arrival in 1710, 1723, 3996, 4005 and 4045: the arrival line is a spam
   chat message; sound 2731 plays with the push-in animation on the Float click and 2732 on
-  arrival with the sinking canoe, which is removed three ticks later. The shaping menu opens with
+  arrival with the sinking canoe, which is removed three ticks later. The sinking canoe is a
+  shared world loc: nearby players see it too (1723 shows another player's `canoeing_log_sinking`,
+  loc 12159, at Lumbridge 3239,3240 on tick 9317 and removed on tick 9320). The shaping menu opens with
   `toplevel_mainmodal_open` 3612928, 0; the travel maps with -1, -1.
 - [RSProx 1710](https://rsprox.net/download/1710), revision 227: Champions' Guild arrival
   3199,3344. [RSProx 1723](https://rsprox.net/download/1723), revision 227: Edgeville arrival
@@ -134,19 +136,20 @@ Raw recordings and decoded account details stay outside the repository.
 
 Run `yarn build` in `server`, then `node --test tests/canoes.test.cjs tests/canoes-packets.test.cjs`. Coverage includes all
 440 route/type pairs, current-cache identifiers, requirements, construction/XP, duplicate
-clicks, interruption, private rowing/arrival, logout recovery and stored-item metadata.
+clicks, interruption, private rowing, shared and overlapping arrival sinking canoes, logout recovery and stored-item metadata.
 Live checks on this worktree's agent MCP (49808) completed Edgeville Waka to Barbarian Village
 and Castle Wars log to Tree Gnome Village through native object options and widget packets.
 Both journeys reset station/type/cutscene/minimap state, released movement and allowed walking
 from the landing. Marten stored a rune axe, that stored axe felled Ferox's tree with an empty
 inventory, and withdrawal returned the axe. The provisional Ferox tile was live-walked and
-checked inside the enclave boundary. Server build and 20 focused/adjacent tests pass.
+checked inside the enclave boundary. That live check passed with the server build and 20
+focused/adjacent tests; the focused tests above now total 44 (17 packet + 27 unit) and pass.
 
 ## Limits
 
 Ferox and pond arrivals are adjacent cache-bank tiles checked for collision,
 not recorded OSRS landing coordinates. Ferox and pond sinking positions are likewise
-provisional. Live shows a sinking canoe to nearby players too; here only the traveller sees it.
+provisional.
 The rowing scene uses the captured source map, camera, west-facing rowing animation, the
 `fov_clamp`/`draw_distance_max_override` variables, the river sound (2728, 16 loops) and the
 captured scenery: four NPCs stepping north through the map one tile a tick, the three that reach
@@ -167,3 +170,4 @@ eight stations, and keeping a canoe the player has elsewhere, are inference. Liv
 (`hidelocops`, 9bb0c6e2 1162 and 1189); the server has no such packet, and the player is held. No public recording shows a failed Chop-down attempt. The Wilderness confirmation uses the existing chatbox prompt with a
 one-way warning; the captured native Wilderness warning interface was unavailable.
 Assistant right-click storage works; generated NPC teaching transcripts are not rewritten.
+Two arrivals at one station within three ticks: the later sinking canoe replaces the earlier one in place and runs its own three ticks; no recording shows overlapping arrivals, so the replacement timer is ours. The in-place replacement uses the shared object slot's missed-removal replay, so a nearby player away for the swap is sent the earlier canoe's removal on return; no overlapping-arrival recording covers that either. Nearby visibility and removal are shown by a Leagues V capture (1723, ticks 9317-9320); normal worlds have no capture or Wiki page recording another player's sinking canoe, so they follow the same shared loc.

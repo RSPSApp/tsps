@@ -111949,6 +111949,7 @@
             "server/plugins/world/canoes/Network.Canoes.js",
             "server/plugins/world/data/canoes.json",
             "server/tests/canoes.test.cjs",
+            "server/tests/canoes-packets.test.cjs",
             "server/docs/canoes.md",
             "server/tests/transport-deaths.test.cjs"
           ],
@@ -111961,7 +111962,8 @@
             "2026-11-24, main 74609edfe: canoe arrivals now send the arrival line as spam chat, play the recorded float and arrival sounds, and show the sinking canoe on the recorded tiles before it is removed (https://github.com/RSPSApp/tsps/pull/4825). Verified by server/tests/canoes.test.cjs and server/docs/canoes.md. Sinking canoes are still shown only to the traveller. Existing task statuses are otherwise unchanged.",
             "2026-12-22: at nine of the ten stations (all but Barbarian Village) the player walks to the recorded chop and shape tiles, and without an axe is refused at the tree. An axe, level or station that changes during the walk or the carving is checked again. Everywhere carving starts a tick after the choice and a failed attempt takes 6 ticks (was 4), the rowing starts 3 ticks after the choice (was 2; live's minimum, as it waits for the client's map), the side tabs and XP drops close for the ride, the player is moved to the landing just before the arrival and the landing fades in. The first trip from Lumbridge sets steam_ride_lumbridge_canoe. Evidence: rsprox.com recordings 9bb0c6e2, 08ff605c, 2548e99e and df89a2d4 (revision 243, normal world) and rsprox.net 3996, 4005 and 4045 (revision 237, normal world), in server/docs/canoes.md; tests in server/tests/canoes.test.cjs and canoes-packets.test.cjs. Ferox Enclave's chop and shape tiles are from recordings the reviewer of https://github.com/RSPSApp/tsps/pull/9426 read; not public. Barbarian Village has no public recording of the walk, so it is not built there. Task statuses are unchanged.",
             "2026-12-23, branch fix/transport-talks: the destination picked on the map, and the answer to the Wilderness warning, follow the rules of the click that opened the map. Verified by server/tests/transport-last-clicks.test.cjs. Task statuses unchanged.",
-            "2026-12-23, branch fix/transport-deaths: a player who dies while rowing dies on the dock the trip left from (ours). Verified by server/tests/transport-deaths.test.cjs. Task statuses unchanged."
+            "2026-12-23, branch fix/transport-deaths: a player who dies while rowing dies on the dock the trip left from (ours). Verified by server/tests/transport-deaths.test.cjs. Task statuses unchanged.",
+            "2026-12-24, branch coverage/wiki-17-sinking-canoe-visibility-20261225: a canoe's sinking loc on arrival is now a shared world object rather than a packet only to the traveller, so nearby players in the same scene and area see it for its three ticks and its removal even if the traveller logs out. A second arrival at the same station within those ticks replaces the loc in place and keeps its own full three-tick countdown without an early or duplicate removal; a nearby player away for the replacement is sent the earlier loc's removal on return through the shared slot's missed-removal replay. Evidence: rsprox 1723 (revision 227, Leagues V) shows another player's log sinking at Lumbridge, 3239,3240 on tick 9317 and removed on tick 9320; normal-world trips 9bb0c6e2 and df89a2d4 (revision 243) confirm the Lumbridge sinking tile. Nearby removal in a normal world and overlapping arrivals are inferred (no normal-world recording or Wiki page read covers them); same-tick, one-tick and two-tick overlaps are tested. Verified by server/tests/canoes-packets.test.cjs and server/tests/canoes.test.cjs; server/docs/canoes.md limits record the evidence gap. Task statuses unchanged."
           ],
           "taskDetails": [
             {
@@ -112048,7 +112050,8 @@
                 "Chop, shape and ride from Barbarian Village and Ferox Enclave, clicking from both ends of the tree, and ride to Edgeville.",
                 "Take a waka to Ferox Enclave and to the Wilderness pond, once with the warning left on.",
                 "Chop with a bronze axe at a low level until an attempt fails; click Float and Paddle from a tile other than the shape tile.",
-                "Log out during the ride."
+                "Log out during the ride.",
+                "On a normal world, ride a canoe with a second account standing near the landing to record whether that player receives the arrival sinking loc and its removal (only Leagues V 1723 shows another player's sinking canoe)."
               ]
             },
             "aspects": [

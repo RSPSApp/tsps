@@ -1582,12 +1582,6 @@
     "If the player is male:": 1
    }
   },
-  "Eadgar": {
-   "items": {
-    "If the player does not have any logs:": 1,
-    "If the player has a set of logs:": 1
-   }
-  },
   "Eblis": {
    "scene": {
     "If the player does not have 80,000 coins:": 1,
@@ -3133,11 +3127,6 @@
     "If the player has another open inventory space:": 1
    }
   },
-  "Lucien": {
-   "scene": {
-    "If the player doesn't have a Pendant of Lucien in their possession:": 2
-   }
-  },
   "Lumbridge Guide": {
    "state": {
     "Unknown condition:": 1
@@ -3742,11 +3731,6 @@
     "If the player has not completed the Smithing portion of Barbarian Training:": 1,
     "If the player has plant pot smashing disabled:": 1,
     "If the player has plant pot smashing enabled:": 1
-   }
-  },
-  "Pandemonium": {
-   "items": {
-    "If the player lost the old cup:": 3
    }
   },
   "Pandur Hosidius": {
@@ -5064,11 +5048,6 @@
     "If Tenoch is the traitor:": 2
    }
   },
-  "Terry Balando": {
-   "scene": {
-    "If Desert Treasure I has been completed:": 1
-   }
-  },
   "The Ascent of Arceuus": {
    "quest": {
     "If the player has completed The Queen of Thieves:": 1,
@@ -5118,11 +5097,6 @@
    "state": {
     "If the player speaks to Elias after reading his message:": 1,
     "If the player speaks to Elias before receiving his message:": 1
-   }
-  },
-  "The Dig Site": {
-   "quest": {
-    "If the player's skill levels are lower than the quest requirements:": 1
    }
   },
   "The Feud": {

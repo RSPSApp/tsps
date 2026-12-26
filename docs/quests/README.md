@@ -164,7 +164,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [The Corsair Curse](the-corsair-curse/README.md) | 🔁 needs recheck | 2026-12-08 | agent | claude-opus-5-5 | 3 |
 | The Curse of Arrav | untested |  |  |  |  |
 | [The Depths of Despair](the-depths-of-despair/README.md) | ✅ passed | 2026-10-23 | agent |  |  |
-| [The Dig Site](the-dig-site/README.md) | 🔁 needs recheck | 2026-11-28 | agent | claude-sonnet-5-5 | 1 |
+| [The Dig Site](the-dig-site/README.md) | 🔁 needs recheck | 2026-11-28 | agent | claude-sonnet-5-5 | 3 |
 | [The Enchanted Key](the-enchanted-key/README.md) | 🔁 needs recheck | 2026-11-28 | agent | claude-opus-5-5 |  |
 | The Eyes of Glouphrie | untested |  |  |  |  |
 | [The Feud](the-feud/README.md) | 🔁 needs recheck | 2026-12-22 | agent | claude-opus-5-5 | 2 |

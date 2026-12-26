@@ -5,12 +5,14 @@
 // and connection, the real plugins and cache; conversations start as Talk-to does
 // ("npc-dialogue:start" with no variant), menus and continues are packets, ticks run like
 // World.process.
+require("./helpers/clean-hook-log.cjs");
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
 process.env.DISABLE_PLAYER_BOTS = "1";
 require("../dist/Server").Server.installProductionPathResolver();
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
+const { NpcDefinitionLoader } = require("../dist/game/definition/loader/impl/NpcDefinitionLoader");
 const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
@@ -33,10 +35,13 @@ let next = 7700;
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
+  // The definitions an item used on an NPC is looked up in, as the server loads them.
+  await new NpcDefinitionLoader().load();
   PM.loadFromDirectory(path.resolve(__dirname, "../plugins"));
   core = PM.getCoreApi();
   I = core.ItemIdentifiers;
   N = core.NpcIdentifiers;
+  require("../plugins/skills/shootingstars/Noticeboard.ShootingStars").resetForTests();
   PM.emitServerStartup({});
 });
 after(() => PM.emitServerShutdown({}));
@@ -334,8 +339,8 @@ test("an old save holding a chain item converts and trades on", async (t) => {
 test("using the item on its link plays that link's hand-over branch", async (t) => {
   const f = actor(t, { chain: 14, merchant: 1, items: [[I.SEA_FISHING_MAP]] });
   const item = f.player.getInventory().forSlot(0);
-  const target = { getId: () => N.FISHERMAN };
-  const event = { player: f.player, npcId: N.FISHERMAN, itemId: I.SEA_FISHING_MAP, item, slot: 0, target, handled: false };
+  const target = core.NPC.create(N.FISHERMAN, f.player.getLocation().clone());
+  const event = { player: f.player, npcId: N.FISHERMAN, itemId: I.SEA_FISHING_MAP, item, slot: 0, target, definition: target.getDefinition(), handled: false };
   PM.emitItemOnNpc(event);
   tick(f);
   assert.deepEqual(shown(f), { who: "PlayerDialogue", text: "Here. I got you your map." });
@@ -347,4 +352,21 @@ test("using the item on its link plays that link's hand-over branch", async (t) 
 test("Sigmund's shop refuses an outerlander with live's game message", () => {
   const { gateFor } = require("../plugins/quests/Shops.Quests.js")._test;
   assert.equal(gateFor("Sigmund the Merchant (shop)").message, "Only Fremenniks may trade with this merchant.");
+});
+
+test("Askeladden's note reaches a pack filled during his talk: it lies at the player's feet", async (t) => {
+  const f = actor(t, { chain: 14, merchant: 1, items: [[I.COINS, 6000]] });
+  const inventory = f.player.getInventory();
+  const give = inventory.deleteNumber.bind(inventory);
+  // The pack fills as the coins leave: 6,000 coins keep their slot.
+  inventory.deleteNumber = (id, amount) => {
+    const result = give(id, amount);
+    if (id === I.COINS) while (inventory.getFreeSlots() > 0) inventory.add(new core.Item(I.LOBSTER, 1), false);
+    return result;
+  };
+  await converse(f, N.ASKELADDEN, { answers: ["Yes"] });
+  assert.equal(inventory.getAmount(I.COINS), 1000);
+  assert.equal(held(f, I.PROMISSORY_NOTE), false);
+  const at = f.player.getLocation();
+  assert.ok(core.World.getItems().some((item) => item.getItem().getId() === I.PROMISSORY_NOTE && item.getPosition().equals(at)), "on the floor");
 });

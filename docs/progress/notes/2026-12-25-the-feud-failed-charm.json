@@ -1,0 +1,7 @@
+{
+  "item": "Quests/The Feud",
+  "note": "2026-12-25, branch review/the-feud-r3: with a basket, a failed charm takes the player to the tile south of the snake and says so in a box two ticks later: no tune, no hiss, no attack (rsprox.com 32902c15, t32120 to t32123, t32176 to t32178, t32231 to t32233; 9a73aee7, t1786 to t1788). Without a basket the tune still plays and the snake attacks: no public recording has it, only 243/930113, the recording main was built from, which can no longer be downloaded (t4143).",
+  "implementedIn": [
+    "server/tests/the-feud-recordings.test.cjs"
+  ]
+}

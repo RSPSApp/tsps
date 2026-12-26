@@ -374,6 +374,13 @@ Leagues world) has `You just found a Sapphire!` while mining coal rocks, and the
 `You just found an Emerald!`, `a Ruby!` and `a Diamond!` too. That find line is the only message. When neither
 the inventory nor an open gem bag has room, the gem is dropped.
 
+The gem discovery line is filterable spam. Normal-world revision 243 captures show the line and
+the uncut gem arriving together for [sapphire](https://rsprox.com/recordings/d7b6a1d8aebe4f58b65c6c1bc12135bb/?from=4750&to=4764#t4762),
+[emerald](https://rsprox.com/recordings/d7b6a1d8aebe4f58b65c6c1bc12135bb/?from=1011&to=1025#t1023),
+[ruby](https://rsprox.com/recordings/d61678ec178543938e7709e258ebda14/?from=418&to=432#t430)
+and [diamond](https://rsprox.com/recordings/c492dcff95d14ee585ea90771acc8749/?from=22355&to=22369#t22367).
+The ruby tick also shows the Motherlode Mine sack notification as an ordinary game message.
+
 ## Mining Guild members' area
 
 The part of the Mining Guild behind the two inner doors ([Wiki](https://oldschool.runescape.wiki/w/Mining_Guild)) is

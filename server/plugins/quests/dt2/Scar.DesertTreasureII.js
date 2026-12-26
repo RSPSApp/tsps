@@ -971,6 +971,6 @@ module.exports = function createScar(api, ctx) {
     later, animate, sound, spam, mesbox, objectBox, playerLine, disturb, crawl, neuralTeleport, searchSkeletonKey, searchCrate, searchSkeletonPowder, searchNotebook,
     openChest, readTablet, burnShip, hopStones, climbHandholds, useBrainHolds, announceLeviathanKill, smokeWarning, smokeTick, finishMemoryRoom,
     fade: (p, out) => Scenes.fade(p, out),
-    reopen,
+    controls: (p, held) => Scenes.controls(p, held),
   };
 };

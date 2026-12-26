@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Enakhra's Lament",
+  "note": "2026-12-24, branch fix/enakhras-lament-rsprox-parity: Lazim keeps asking for stone until he has enough, takes only blocks that still fit, casts High Alchemy (animation, graphic and sound, his own) as he hands the block over, which comes once, as the talk closes; a banked base or body is not replaced; a chisel asks before it splits a block, with its animation and sound, and the question lets go however it closes. Task statuses unchanged."
+}

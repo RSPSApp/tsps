@@ -15,10 +15,12 @@
  * did not do. docs/quests/the-feud/README.md has the facts and what is still ours.
  */
 const { registerQuest, giveReward } = require("../QuestRuntime");
+const { ownsAnywhere } = require("../OwnedItems.Quests");
 const { createQuestScenes } = require("../QuestScenes");
 const createIds = require("../thefeud/Ids.TheFeud");
 const { createState, STAGE, VARP_STAGE, VARBIT, FIELDS, LEGACY, SAVE_VERSION_ATTRIBUTE } = require("../thefeud/State.TheFeud");
 const { buildJournal } = require("../thefeud/Journal.TheFeud");
+const createStay = require("../thefeud/Stay.TheFeud");
 const createScript = require("../thefeud/Script.TheFeud");
 const createTalk = require("../thefeud/Talk.TheFeud");
 const createVillagers = require("../thefeud/Villagers.TheFeud");
@@ -41,8 +43,9 @@ module.exports = function registerTheFeudQuest(api) {
   let quest;
   const state = createState(api, () => quest);
   const scenes = createQuestScenes(api);
-  const script = createScript(api);
-  const villagers = createVillagers(api, ids, state, script, scenes);
+  const stay = createStay(api);
+  const script = createScript(api, stay);
+  const villagers = createVillagers(api, ids, state, script, scenes, stay);
   const talk = createTalk(api, ids, state, script, {
     complete: (player) => { if (state.getStage(player) === STAGE.MAYOR_TOLD) quest.complete(player); },
     isPollnivneachBandit: (event) => TOWN_BANDIT_IDS.has(event.npc?.getId?.() ?? event.npcId) || TOWN_BANDIT_IDS.has(event.npcId),
@@ -51,10 +54,10 @@ module.exports = function registerTheFeudQuest(api) {
     distractionAgain: villagers.distractionAgain,
   });
   villagers.hooks.urchinAgain = talk.urchinAgain;
-  const house = createHouse(api, ids, state, script, scenes);
-  const poison = createPoison(api, ids, state, script, scenes);
+  const house = createHouse(api, ids, state, script, scenes, stay);
+  const poison = createPoison(api, ids, state, script, scenes, stay);
   const flute = createFlute(api, ids, scenes);
-  const fights = createFights(api, ids, state, script, scenes);
+  const fights = createFights(api, ids, state, script, scenes, stay);
 
   function journal(player, handle) {
     const facts = { fullBasket: player.getInventory().getAmount(ITEM.BASKET_FULL) > 0 ? 1 : 0 };
@@ -62,8 +65,7 @@ module.exports = function registerTheFeudQuest(api) {
     return buildJournal(handle.getStage(player), facts);
   }
 
-  /** Carried, worn or in any bank tab. */
-  const owns = (player, id) => core.Bank.owns(player, id);
+  const owns = (player, id) => ownsAnywhere(api, player, id);
 
   /** Ali pays during the talk (t5840); a completion that skipped it (a quest pack) pays here, with the scroll's items. */
   function reward(player) {
@@ -87,7 +89,7 @@ module.exports = function registerTheFeudQuest(api) {
     state.sync(player);
   }
 
-  /** Headpiece and beard; recording 243/930113 already owned a disguise, so the words are the Wiki's Desert disguise. */
+  /** Headpiece and beard: the disguise takes the place of the one used on, and nothing is said (rsprox.com 32902c15, t29927). */
   function makeDisguise(event) {
     const { player } = event;
     const used = [event.usedItemId, event.usedWithItemId];
@@ -95,10 +97,7 @@ module.exports = function registerTheFeudQuest(api) {
     event.handled = true;
     const inventory = player.getInventory();
     if (inventory.getAmount(ITEM.HEADPIECE) < 1 || inventory.getAmount(ITEM.FAKE_BEARD) < 1) return true;
-    inventory.deleteNumber(ITEM.HEADPIECE, 1);
-    inventory.deleteNumber(ITEM.FAKE_BEARD, 1);
-    inventory.adds(ITEM.DESERT_DISGUISE, 1);
-    player.sendMessage("You combine the headpiece and the fake beard into a desert disguise."); // ours
+    inventory.setItem(event.usedItemSlot, new core.Item(-1, 0)).setItem(event.usedWithItemSlot, new core.Item(ITEM.DESERT_DISGUISE, 1)).refreshItems();
     return true;
   }
 
@@ -156,14 +155,17 @@ module.exports = function registerTheFeudQuest(api) {
     xpRewards: [{ skillId: core.Skill.THIEVING.getIndex(), amount: THIEVING_XP, label: "Thieving" }],
     scrollItemId: ITEM.OAK_BLACKJACK,
     scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
+    completionJingleId: ids.JINGLE.COMPLETE, // rsprox.com 32902c15, t33468
     otherRewards: ["An Oak Blackjack", "A Desert Disguise"],
     buildJournal: journal,
     onReward: reward,
   });
 
   api.onServerStartup(drunkenAliDrinks);
-  api.onCustomEvent("npc-dialogue:action", script.handleAction);
-  api.onCustomEvent("npc-dialogue:line", script.handleLine);
+  stay.listen("npc-dialogue:action", script.handleAction);
+  stay.listen("npc-dialogue:line", script.handleLine);
+  stay.holdAll();
   api.onCustomEvent("quest:stage-changed", stageChanged);
   api.onCustomEvent("ugthanki-dung:sauce-poured", saucePoured);
   api.onNpcInteraction("Ali Morrisane", { "Talk-to": talk.aliMorrisane });
@@ -188,6 +190,7 @@ module.exports = function registerTheFeudQuest(api) {
   api.onItemOnObject(poison.itemOnTable, { noted: false });
   api.onObjectInteraction("Table", { "Take-beer": poison.takeBeer });
   house.register();
+  poison.register();
   flute.register();
   fights.register();
   api.onPlayerLogin(login);

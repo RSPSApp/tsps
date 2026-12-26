@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Enakhra's Lament",
+  "note": "2026-12-24, branch fix/enakhras-lament-rsprox-parity: Lazim fits the approved head himself and the player falls, the pedestal's scene and the last scene play as rsprox.com 545344dee44043a1aa9cb3153306871d (3424-3447, 3920-3949, 4304-4366) and 7471478c65284343bc2a59e9b52ddf2f (4206-4229, 4836-4866, 5403-5465) have them; they were cut or were plain lines before. A save made between the head and the temple wakes in the temple, and a relog with the wall built keeps the one the player has to talk to. A death, a move or a logout on any tick of a scene takes, gives and completes nothing, varbit 1560 goes back to the stage's own value, and the player is never left held. Verified by server/tests/enakhras-lament-scenes.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/enakhraslament/FallScene.EnakhrasLament.js",
+    "server/tests/enakhras-lament-scenes.test.cjs"
+  ]
+}

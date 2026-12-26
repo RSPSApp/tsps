@@ -17,6 +17,19 @@ let nextIndex = 1;
 const noop = () => {};
 before(async () => { await CachePipeline.initialize(path.resolve(__dirname, '..')); new NpcDefinitionLoader().load(); });
 
+/** The transcript step with these words, or this id, as the engine puts it in a dialogue event. */
+function stepOf(page, matches) {
+  const find = (steps) => {
+    for (const step of steps ?? []) {
+      const found = matches(step) ? step : find(step.steps) ?? find(step.options?.flatMap((option) => option.steps ?? []));
+      if (found) return found;
+    }
+    return null;
+  };
+  const { variants = {}, branches = {} } = runtime.loadTranscripts({ core })[page] ?? {};
+  return find([...Object.values(variants), ...Object.values(branches)].flat());
+}
+
 function harness(name) {
   const hooks = {}, events = {}, tasks = [], areas = [], combatResolvers = [], npcs = [], removed = [], objects = [], ground = [], clicks = new Map(), buttons = new Map(), namedNpcs = new Map(), namedObjects = new Map(), itemActions = new Map();
   const objectManager = {register: object => objects.push(object), deregister: object => { const i=objects.indexOf(object); if(i>=0)objects.splice(i,1); }};
@@ -100,7 +113,8 @@ function harness(name) {
         setPet: noop, setOwner: noop, getOwner: () => definition.owner,
         setCombatXpMultiplier: value => { npc.multiplier = value; },
         getCombat: () => ({
-          attack: player => { npc.target = player; }, reset: () => { npc.target = null; },
+          attack: target => { npc.target = target; }, reset: () => { npc.target = null; },
+          getTarget: () => npc.target ?? null, setAttackDelay: noop,
           getLastAttack: () => lastAttack,
           getHitQueue: () => ({
             addPendingDamage(hits) {
@@ -128,11 +142,13 @@ function harness(name) {
   };
   const h = { api, hooks, events, tasks, areas, combatResolvers, npcs, removed, objects, ground, clicks, buttons, namedNpcs, namedObjects, itemActions, quest: runtime.getRegisteredQuests().at(-1),
     emit: (name, event) => (events[name] ?? []).forEach(fn => fn(event)),
-    line(p, npcId, text, step = { npc: text }) { const event = { player: p, startedOn: p.getLocation().clone(), npcId, step, text, pages: [{ page: h.quest.name }], playing: { page: h.quest.name } }; h.emit('npc-dialogue:line', event); return event; },
+    line(p, npcId, text, step = stepOf(h.quest.name, (entry) => (entry.player ?? entry.text ?? entry.npc) === text) ?? { npc: text }) { const event = { player: p, startedOn: p.getLocation().clone(), npc: null, npcId, step, text, pages: [{ page: h.quest.name }], playing: { page: h.quest.name }, skip: false }; h.emit('npc-dialogue:line', event); return event; },
     action(p, npcId, stepId) {
       // A Children of the Sun scene runs on only while the talk that opened it is up, as it is in the game.
       if (name === 'ChildrenOfTheSun' && !p.manager.isActive()) p.manager.startDialogues(new core.DialogueChainBuilder().add(new core.ActionDialogue(0, { execute: noop }, true)), {});
-      const event = { player: p, startedOn: p.getLocation().clone(), npcId, step: { id: stepId }, stepId, pages: [{ page: h.quest.name }], playing: { page: h.quest.name } };
+      const step = stepOf(h.quest.name, (entry) => entry.id === stepId) ?? { id: stepId };
+      const event = { player: p, npc: null, startedOn: p.getLocation().clone(), npcId, step, stepId, text: step.text,
+        ...(step.type === 'message' ? { kind: 'message' } : {}), pages: [{ page: h.quest.name }], playing: { page: h.quest.name }, handled: false };
       h.emit('npc-dialogue:action', event);
       return event;
     },
@@ -870,7 +886,8 @@ test('TP: the twins start it (2) and point to the temple (4); Metzli moves it to
   h.choose(p, 'Yes.'); assert.equal(h.quest.getStage(p), 2);
   assert.ok(p.messages.includes("You've started a new quest: <col=081190>Twilight's Promise</col>"));
   h.continueUntil(p, () => p.text === 'Where do I find this temple?'); assert.equal(h.quest.getStage(p), 2);
-  p.manager.advance(); assert.equal(p.text, 'On the other side of the bazaar, south of here.'); assert.equal(h.quest.getStage(p), 4);
+  p.manager.advance(); assert.equal(p.text, 'On the other side of the bazaar, south of here.'); assert.equal(h.quest.getStage(p), 2);
+  p.manager.advance(); assert.equal(p.text, 'Okay. Guess I should get going then.'); assert.equal(h.quest.getStage(p), 4);
   finish(h, p);
   const metzli = mockNpc(13376, 1698, 3088);
   tpTalk(h, p, N.METZLI_TEOKAN_OF_RANUL, metzli);
@@ -1028,14 +1045,14 @@ test('TP Mezan prays against a style used four times, falls without dying and an
   assertCopy(p, [222, 381]); assert.equal(p.getArea().getMusicTrack(p), 775, "vmq1_cs3_01 plays in Mezan's spar (tick 1984)");
   const prayers = []; Object.assign(mezan, { getPrayerActive: () => prayers, setPrayerActive: (id, on) => { prayers[id] = on; }, getHeadIcon: () => mezan.icon ?? -1, setHeadIcon: icon => { mezan.icon = icon; } });
   const hit = (type) => { const parts = [{ damage: 5, setDamage(v) { this.damage = v; } }]; return { getCombatType: () => type, getHits: () => parts, updateTotalDamage: noop, parts }; };
-  for (let i = 0; i < 4; i++) h.hooks.onPlayerDealtDamage.forEach(fn => fn({ player: p, target: mezan, hit: hit(core.CombatType.MELEE) }));
+  for (let i = 0; i < 4; i++) h.hooks.onCombatHitResolved.forEach(fn => fn({ attacker: p, target: mezan, hit: hit(core.CombatType.MELEE) }));
   h.tick(1); assert.equal(mezan.__tpProtecting, 'melee'); assert.ok(['Ralos will defend me!', "Ralos' light protects me!", 'Shield me, Ralos!'].includes(mezan.said));
   const blocked = hit(core.CombatType.MELEE); h.hooks.onNpcHitModify.forEach(fn => fn({ npc: mezan, hit: blocked })); assert.equal(blocked.parts[0].damage, 0);
   const event = { npc: mezan, preventDeath: false }; h.hooks.onNpcBeforeDeath.forEach(fn => fn(event)); assert.equal(event.preventDeath, true);
   h.tick(2); assert.equal(p.varbits.get(9832), 2);
   h.tick(6); assert.deepEqual(src(p, p.getLocation()), [1803, 9521], 'the player returns to the captured lobby tile');
   const lobbyMezan = require('../data/definitions/npc-spawns.json').find(row => row.id === 13396 && row.name === 'Knight of Varlamore');
-  assert.deepEqual([lobbyMezan.x, lobbyMezan.y, lobbyMezan.direction], [1804, 9520, 2], 'the stationary lobby Mezan anchor matches his captured post-fight tile and facing');
+  assert.deepEqual([lobbyMezan.x, lobbyMezan.y, lobbyMezan.wanderRadius], [1804, 9521, 1], 'he walks the tiles around him, his captured post-fight tile 1804,9520 among them');
   assert.match(p.text, /^You fought well in there/);
   h.continueUntil(p, () => p.text === 'Perfect! Thanks.'); assert.equal(p.varbits.get(9832), 3); assert.equal(h.quest.getStage(p), 16);
 });
@@ -1050,7 +1067,7 @@ test('TP Mezan Quick-exit returns to the captured lobby tile beside the stationa
   assert.equal(event.handled, true);
   assert.deepEqual(src(p, p.getLocation()), [1803, 9521], 'Quick-exit uses the same captured return tile as the fight result');
   const lobbyMezan = require('../data/definitions/npc-spawns.json').find(row => row.id === 13396 && row.name === 'Knight of Varlamore');
-  assert.deepEqual([lobbyMezan.x, lobbyMezan.y, lobbyMezan.direction], [1804, 9520, 2], 'the lobby NPC stays on his recorded post-fight tile and facing');
+  assert.deepEqual([lobbyMezan.x, lobbyMezan.y, lobbyMezan.wanderRadius], [1804, 9521, 1], 'he walks the tiles around him, his recorded post-fight tile 1804,9520 among them');
 });
 
 test('TP judgement: the crest goes back (24), the letter (26) and its paper (28), then the verdict (30, 32) and Regulus (34)', () => {
@@ -1061,7 +1078,7 @@ test('TP judgement: the crest goes back (24), the letter (26) and its paper (28)
   const chest = (id) => ({ getLocation: () => new core.Location(1648, 3142, 2), getType: () => 10, getFace: () => 0, getId: () => id });
   h.namedObjects.get('Chest').Open({ player: p, definition: { id: 50865 }, objectId: 50865, object: chest(50865) });
   assert.equal(p.messages.at(-1), 'You search the chest, but find nothing of interest.');
-  h.namedObjects.get('Chest').Open({ player: p, definition: { id: 50866 }, objectId: 50866, object: chest(50866) });
+  h.namedObjects.get('Chest').Open({ player: p, definition: { id: 50866 }, objectId: 50866, object: chest(50866) }); h.tick(1);
   assert.equal(p.text, 'You search the chest and find a letter inside.'); assert.equal(lastBox(p)[2], I.INCRIMINATING_LETTER);
   assert.equal(h.quest.getStage(p), 26); assert.ok(p.log.some(row => row[0] === 'sendObject' && row[1].getId() === 50869));
   finish(h, p);
@@ -1123,42 +1140,14 @@ test('TP Teomat: Itzla (40, 42), Metzli and the attack (44), eight cultists (46)
   h.continueUntil(p, () => /I need you outside, now!/.test(p.text)); p.manager.advance(); h.tick(2);
   const cultists = h.npcs.filter(npc => !npc.removed && npc.id >= 12918 && npc.id <= 12923);
   const guards = h.npcs.filter(npc => !npc.removed && npc.id >= 12924 && npc.id <= 12927);
-  assert.equal(cultists.length, 8); h.tick(1); assert.equal(cultists.find(npc => npc.id === 12918).target, p);
-  // Run the production out-of-combat regeneration for every battle actor from here on.
-  for (const npc of [...cultists, ...guards]) npc.__process = true;
-  h.simulateNpcProcess = true;
-  // Every pair with an ally closes to melee range and trades real hits.
-  const doomed = cultists.find(npc => npc.id === 12923);
-  h.tick(7);
-  for (let i = 0; i < 4 && cultists.some(npc => !npc.removed && npc.__tpPartner && npc.getLocation().getDistance(npc.__tpPartner.getLocation()) > 1); i++) h.tick(1);
-  for (const cultist of cultists) {
-    if (!cultist.__tpPartner || cultist.removed) continue;
-    assert.ok(cultist.getLocation().getDistance(cultist.__tpPartner.getLocation()) <= 1, `cultist ${cultist.getId()} closes to melee range`);
-    assert.ok(cultist.__tpPartner.animations.length > 0, `ally paired with cultist ${cultist.getId()} fights`);
-  }
+  assert.equal(cultists.length, 8); h.tick(2);
+  // The fight itself is ordinary NPC combat: tests/twilights-promise-battle.test.cjs plays it.
+  for (const cultist of cultists) assert.equal(cultist.target, cultist.__tpPartner ?? p, `cultist ${cultist.getId()} attacks`);
+  assert.equal(cultists.filter(npc => npc.target === p).length, 1);
+  for (const guard of guards) assert.equal(guard.target?.__tpPartner, guard, 'each guard answers one of its attackers');
   assertCopy(p, [174, 391]); assert.equal(p.getArea().getMusicTrack(p), 774, 'vmq1_cs2_01 plays in the battle (tick 2539)');
-  assert.deepEqual(src(p, cultists[6].faceTo), [1444, 3176], 'the cultist turns to the guard it fights');
-  assert.ok(guards.some(npc => (npc.damage ?? 0) > 0), 'the cultists take hitpoints off the guards');
-  assert.ok(cultists.some(npc => (npc.damage ?? 0) > 0), 'the guards take hitpoints off the cultists');
-  // A scripted exchange is combat: over forty production-style NPC ticks the pairs never
-  // heal back the damage their real hits took.
-  const traces = new Map(cultists.filter(npc => npc.__tpPartner).map(npc => [npc, [npc.hitpoints]]));
-  for (let i = 0; i < 40; i++) {
-    h.tick(1);
-    for (const [npc, trace] of traces) if (!npc.removed) trace.push(npc.hitpoints);
-  }
-  for (const [npc, trace] of traces) {
-    if (npc.removed) continue;
-    for (let i = 1; i < trace.length; i++) assert.ok(trace[i] <= trace[i - 1], `cultist ${npc.getId()} does not regenerate while its pair fights`);
-    assert.ok(trace.at(-1) < trace[0], `cultist ${npc.getId()} takes real damage from its ally`);
-    assert.ok(npc.getCombat().getLastAttack().elapsed() < 20000, 'the scripted exchange refreshes combat participation');
-  }
-  doomed.hitpoints = 2;
-  const guard = guards[0]; guard.hitpoints = 0;
-  const allyDeath = { npc: guard, preventDeath: false }; h.hooks.onNpcBeforeDeath.forEach(fn => fn(allyDeath));
-  assert.equal(allyDeath.preventDeath, true, 'a scene guard is not killed by the cultists');
-  for (let i = 0; i < 8 && (guard.hitpoints === 0 || !doomed.removed); i++) h.tick(1);
-  assert.ok(!guard.removed); assert.ok(guard.hitpoints > 0, 'the guard recovers and stays in the scene');
+  const doomed = cultists.find(npc => npc.id === 12923);
+  doomed.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(doomed.hitpoints, core.HitMask.RED)]);
   assert.ok(doomed.removed, 'an allied kill removes the cultist'); assert.equal(p.messages.at(-1), 'Enemies Defeated: 1/8');
   assert.equal(p.messages.filter(text => text === 'Enemies Defeated: 1/8').length, 1,
     'an uncredited allied kill is counted exactly once');
@@ -1173,10 +1162,11 @@ test('TP Teomat: Itzla (40, 42), Metzli and the attack (44), eight cultists (46)
   assert.equal(new Set(defeats).size, 8);
   h.tick(3); assert.equal(h.quest.getStage(p), 46); assert.equal(p.varbits.get(11123), 2);
   h.tick(8); assert.equal(p.text, 'What happened?!');
-  assertCopy(p, [174, 390]); assert.deepEqual(src(p, p.getLocation()), [1447, 3173]);
+  assertCopy(p, [174, 390]); assert.deepEqual(src(p, p.getLocation()), [1451, 3173]);
   assert.equal(p.getArea().getMusicTrack(p), 774, 'and in the aftermath (tick 2764)');
-  const unrelated = { player: p, npcId: N.PRINCE_ITZLA_ARKAN_3, step: { speaker: 'Guard' },
-    pages: [{ page: 'Another quest' }], speakerId: 397, text: 'Unrelated guard speech' };
+  const unrelated = { player: p, npc: null, startedOn: p.getLocation().clone(), npcId: N.PRINCE_ITZLA_ARKAN_3,
+    step: { type: 'line', speaker: 'Guard', text: 'Unrelated guard speech' }, pages: [{ page: 'Another quest' }],
+    playing: { page: 'Another quest' }, skip: false, speakerId: 397, text: 'Unrelated guard speech' };
   h.emit('npc-dialogue:line', unrelated);
   assert.equal(unrelated.speakerId, 397, 'scene heads do not change another transcript');
   for (const [index, expected] of [12897, 12928, 12897, 12928, 12897, 12928].entries()) {
@@ -1220,15 +1210,13 @@ test('TP ending: below The Heart of Darkness requirements Itzla says "Timoiva fo
   }
 });
 
-test('TP battle: real NPC.process() does not heal the spar damage back between swings', () => {
+test('TP battle: a cultist regenerates one hitpoint in 100 ticks', () => {
   const npc = new core.NPC(12923, new core.Location(1438, 3172, 0));
   npc.__skipDefaultRespawn = true;
   const cycle = core.World.getProcessCycle();
   try {
     assert.equal(npc.getMaxHitpoints(), 25, 'the real cache cultist has 25 hitpoints');
-    // What sparHit() does to both fighters after each exchange, four ticks apart.
-    // sparHit() gives neither fighter a combat target; NPC regeneration is 1 hitpoint per
-    // 100 ticks whatever the NPC is doing (#6297), so a spar's damage stays.
+    // NPC regeneration is 1 hitpoint per 100 ticks whatever the NPC is doing (#6297).
     npc.setHitpoints(23);
     for (let tick = 1; tick <= 99; tick++) {
       core.World.processCycle = 100 + tick;

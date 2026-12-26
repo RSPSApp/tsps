@@ -560,6 +560,34 @@ test("jogre bones: a second use while lighting does nothing, a burning tile refu
   assert.ok(h.core.ItemOnGroundManager.getGroundItem(f.player.getUsername(), I.BURNT_JOGRE_BONES, tile, f.player.getPrivateArea()));
 });
 
+test("jogre bones: the bones put down burn, not another player's lying there", async (t) => {
+  const core = h.core;
+  const tile = new core.Location(...BONES_TILE);
+  const bones = () => core.World.getItems().filter((stack) => stack.getItem().getId() === I.JOGRE_BONES && !stack.isPendingRemoval());
+  const useOn = (f, id, withId) => {
+    const slot = (item) => f.player.getInventory().getSlotForItemId(item);
+    return h.dispatch(f, { type: "inventory_use_on", itemId: id, slot: slot(id), target: { kind: "inventory", slot: slot(withId) } });
+  };
+  const owner = actor(t, { at: BONES_TILE, items: [[I.JOGRE_BONES, 1]] });
+  await h.dispatch(owner, { type: "inventory_action", slot: 0, itemId: I.JOGRE_BONES, widgetId: 149 << 16, option: "Drop" });
+  const [theirs] = bones();
+  t.after(() => core.ItemOnGroundManager.deregister(theirs));
+  for (let i = 0; i < 101; i++) { // until everybody sees them
+    core.World.processCycle++;
+    core.ItemOnGroundManager.process();
+  }
+  const f = actor(t, { at: BONES_TILE, items: [[I.TINDERBOX, 1], [I.JOGRE_BONES, 1]] });
+  assert.ok(core.ItemOnGroundManager.canSee(f.player, theirs));
+  const firemaking = xp(f, S.FIREMAKING);
+  await useOn(f, I.TINDERBOX, I.JOGRE_BONES);
+  assert.equal(bones().length, 2, "put down beside theirs");
+  for (let i = 0; i < 6 && xp(f, S.FIREMAKING) === firemaking; i++) h.tick(f);
+  assert.equal(xp(f, S.FIREMAKING) - firemaking, 90);
+  assert.deepEqual(bones(), [theirs]);
+  h.ticks(f, 37); // the fire burns out before the next test
+  for (const stack of core.ItemOnGroundManager.ownedBy(f.player.getUsername())) core.ItemOnGroundManager.deregister(stack);
+});
+
 test("raw Karambwanji loads each empty vessel 2 ticks apart, with no message (local 1001562 ticks 6004-6007)", async (t) => {
   const f = actor(t, { at: BONES_TILE, items: [[I.RAW_KARAMBWANJI, 5], [I.KARAMBWAN_VESSEL, 1], [I.KARAMBWAN_VESSEL, 1]] });
   await combine(f, I.RAW_KARAMBWANJI, I.KARAMBWAN_VESSEL);

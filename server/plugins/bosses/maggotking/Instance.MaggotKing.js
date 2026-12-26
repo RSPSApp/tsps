@@ -152,6 +152,12 @@ class Session {
       location.getY() - this.area.getBaseY() + Common.data.sourceMin[1]];
   }
 
+  /** The arena tile nearest this one: north of the floor the bone wall keeps the player out. */
+  floorTile([x, y]) {
+    const { FLOOR } = require("./Fight.MaggotKing");
+    return this.tile([Math.min(Math.max(x, FLOOR.minX), FLOOR.maxX), Math.min(Math.max(y, FLOOR.minY), FLOOR.maxY), 0]);
+  }
+
   /**
    * The entry cutscene, by the offsets the live runs show from the Darkwood trees click (each entry is a
    * tick later than the exit's, whose rebuild is click+2). Live: busy, fade out and
@@ -475,9 +481,24 @@ function onBossDeath(event) {
 function claimBossDrops(claim) {
   if (encounterBosses.has(claim.npc)) claim.handled = true;
 }
+/**
+ * "npc-drops:location": a Slayer key falls in the player's arena (Wiki, update of 15 July 2026), not on the row he dies
+ * on. On which of its tiles isn't known; the nearest one is ours. For a player who has left the lair before he falls it
+ * lies by the way in, as every such boss's loot (docs/npc-drops.md, "Leaving a private room"; ours).
+ */
+function keyInArena(where) {
+  if (!encounterBosses.has(where.npc)) return;
+  const session = sessionOf(where.player);
+  if (session?.area === where.npc.getPrivateArea()) {
+    where.location = session.floorTile(session.worldTile(where.location));
+    return;
+  }
+  where.location = Common.loc(Common.data.outside);
+  where.area = null;
+}
 
 module.exports = {
-  enter, sessionOf, sessions, areaClass, onBossDeath, onBossDeathAnimation, claimBossDrops, closeOnLeave,
+  enter, sessionOf, sessions, areaClass, onBossDeath, onBossDeathAnimation, claimBossDrops, keyInArena, closeOnLeave,
   unlockScoreboard, restoreScoreboard,
   INSTANCE_ATTRIBUTE, ENTERED_ATTRIBUTE, CORPSE_RESPAWN_TICKS, RELOAD_DELAY_TICKS, MUSIC_TRACK, RESPAWN_ATTEMPTS,
 };

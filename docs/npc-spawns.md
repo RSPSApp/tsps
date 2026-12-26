@@ -593,6 +593,12 @@ tick of its first `add` there. Recordings are normal worlds unless marked.
   spawn is the centre of the dog's whole roaming area and its `wanderRadius` (25-45) half the longer side, so neither
   matches a Wiki pin or the default. The bare visible dogs (the even ids) must not be added: they can't hide once rescued.
   Tiles, ranges and recordings: [wandering-dogs.md](wandering-dogs.md).
+- **Twilight's Promise:** five multinpc parents, set from rsprox.com 7c529e18b1744143a8164121b6fd38dc and
+  c01f812a6820446b8548e7fba08ddf07 (revision 243). Added: Servius at the Teomat (13382) at 1453,3172, facing north
+  (`direction` 6; ticks 2269 and 2660). Walking about, each radius reaching every tile seen: Metzli at the temple (13376)
+  1698,3086 and at the Teomat (13377) 1450,3194, Nel (13388) 1747,3120 (on x 1745 in f767aa458f0b47af80738e5efb4eedd6, tick
+  8343), all `wanderRadius` 2, and Mezan (13396) 1804,9521, `wanderRadius` 1. See
+  [Twilight's Promise](quests/twilights-promise/README.md).
 
 ## Queen Zyanyi and Servius in the Sunrise Palace
 

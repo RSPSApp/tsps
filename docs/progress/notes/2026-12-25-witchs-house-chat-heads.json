@@ -1,0 +1,9 @@
+{
+  "item": "Quests/Witch's House",
+  "note": "2026-12-25, branch fix/witchs-house-rsprox-parity: the Boy's and the player's lines carry the recorded chat animations, his words after the quest included (567, rsprox.net 3246 t347), \"Not yet.\" its own (610, rsprox.com b02447e6 t6043). Lines no public recording shows keep the default. Existing task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/WitchsHouse.Quest.js",
+    "server/plugins/quests/data/chathead-animations.json",
+    "server/tests/witchs-house-capture.test.cjs"
+  ]
+}

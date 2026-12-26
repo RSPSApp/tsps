@@ -38,7 +38,7 @@ function harness(name) {
     map.set(name, current);
   }
   const api = new Proxy({
-    core: { ...core, World: { ...core.World, getNpcs: () => npcs, getNpcsNear: () => npcs }, TaskManager: taskManager,
+    core: { ...core, Bank: { ...core.Bank, owns: (p, id) => p.getInventory().contains(id) }, World: { ...core.World, getNpcs: () => npcs, getNpcsNear: () => npcs }, TaskManager: taskManager,
       MultiChatboxPrompt: { getPending: p => p.prompt } },
     getTaskManager: () => taskManager,
     getWorld: () => ({ getNpcs: () => npcs }),
@@ -46,6 +46,7 @@ function harness(name) {
     onItemAction: (a, b) => { if (typeof a === 'function') (hooks.onItemAction ??= []).push(a); else itemActions.set(a, b); },
     onNpcInteraction: (npc, actions) => { if (typeof npc === 'function') genericNpc.push(npc); else attach(namedNpcs, npc, actions); },
     onObjectInteraction: fn => (hooks.onObjectInteraction ??= []).push(fn),
+    getItemOnGroundManager: () => ({ ownedBy: () => [] }),
     persistAttribute: noop,
     onCustomEvent: (key, fn) => (events[key] ??= []).push(fn),
     emitCustomEvent: (key, event) => (events[key] ?? []).forEach(fn => fn(event)),
@@ -212,8 +213,6 @@ function eadgarsRuse({ druidic = 4, trollStronghold = 50, herblore = 31 } = {}) 
 function startQuest(h, p) {
   h.talk(p, N.SANFEW);
   h.toPrompt(p);
-  h.choose(p, 'Ask general questions.');
-  h.toPrompt(p);
   h.choose(p, 'Have you any more work for me, to help reclaim the circle?');
   h.toPrompt(p);
   h.choose(p, 'Yes.');
@@ -284,16 +283,12 @@ test("Eadgar's Ruse runs stage 0 to the cache completion value through the regis
   p.items.set(I.DIRTY_ROBE, 1);
   h.talk(p, N.EADGAR);
   h.playThrough(p);
-  assert.equal(stage(), 70);
+  assert.equal(stage(), 80, 'everything handed in at once goes on to the truth potion in the same talk');
   assert.equal(p.items.get(I.LOGS), 0);
   assert.equal(p.items.get(I.RAW_CHICKEN), 0);
   assert.equal(p.items.get(I.GRAIN), 0);
   assert.equal(p.items.get(I.DIRTY_ROBE), 0);
   assert.equal(p.attrs.get('quest.eadgars_ruse.supplies'), 343, 'the packed supply state is persisted');
-
-  h.talk(p, N.EADGAR);
-  h.playThrough(p);
-  assert.equal(stage(), 80, 'the second supply visit teaches the truth potion');
 
   h.npcAction(p, N.THISTLE);
   assert.equal(p.items.get(I.TROLL_THISTLE), 1);
@@ -336,6 +331,7 @@ test("Eadgar's Ruse runs stage 0 to the cache completion value through the regis
 
   // The drawers swap to the open loc first; only the open drawers' Search (op 2) is the quest's.
   h.object(p, O.KITCHEN_DRAWERS_2, 'Search', undefined, undefined, 2);
+  h.tick(1); // the key comes a tick after the search
   assert.equal(p.items.get(I.STOREROOM_KEY), 1);
   h.object(p, O.STOREROOM_DOOR, 'Open');
   assert.equal(stage(), 100);
@@ -345,13 +341,11 @@ test("Eadgar's Ruse runs stage 0 to the cache completion value through the regis
   assert.equal(p.items.get(I.GOUTWEED), 1);
 
   h.talk(p, N.SANFEW);
-  h.toPrompt(p);
-  h.choose(p, 'Ask general questions.');
   h.finish(p);
   assert.equal(stage(), 110, 'Sanfew hand-in reaches the cache completion threshold');
   assert.equal(h.quest.isComplete(p), true);
   assert.equal(p.items.get(I.GOUTWEED), 0);
-  assert.deepEqual(p.xp, [[core.Skill.HERBLORE.getIndex(), 11000]]);
+  assert.deepEqual(p.xp, [[core.Skill.HERBLORE.getIndex(), 77.5], [core.Skill.HERBLORE.getIndex(), 11000]], 'the truth potion, then the reward');
   assert.equal(p.configs.get(335), 110, 'completion is mirrored to varp 335');
   assert.equal(p.attrs.get('quest.points'), 1);
 
@@ -360,8 +354,6 @@ test("Eadgar's Ruse runs stage 0 to the cache completion value through the regis
 
   const xp = JSON.stringify(p.xp);
   h.talk(p, N.SANFEW);
-  h.toPrompt(p);
-  h.choose(p, 'Ask general questions.');
   h.toPrompt(p);
   h.choose(p, 'Actually, I don\'t need to speak to you.');
   h.finish(p);
@@ -424,8 +416,6 @@ test('Sanfew does not hand in goutweed before the quest has opened the storeroom
   const variant = h.variant(p, N.SANFEW);
   assert.equal(variant, 'getting-started-talking-to-sanfew');
   h.talk(p, N.SANFEW);
-  h.toPrompt(p);
-  h.choose(p, 'Ask general questions.');
   h.toPrompt(p);
   h.choose(p, 'Have you any more work for me, to help reclaim the circle?');
   h.toPrompt(p);

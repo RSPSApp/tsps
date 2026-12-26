@@ -1,0 +1,8 @@
+{
+  "item": "Quests/The Fremennik Trials",
+  "note": "2026-12-24, branch fix/the-fremennik-trials-rsprox-parity: Only Fridgeir heckled, always with the same pair. On live each of the four men below the stage may call out: Torbrund with a pair of his own (rsprox.com 1ceb8397 t1693-1696), Ospak and Fridgeir a line each (b1a6e22d t1859), Fridgeir with his pair (0a959fc5 t828-831, d6aa7129 t5745-5748), nobody in 04622a96. The other lines are the Wiki transcript's. The chance and the start tick are ours, fitted to eight recorded performances.",
+  "implementedIn": [
+    "server/plugins/quests/fremenniktrials/Bard.FremennikTrials.js",
+    "server/tests/fremennik-trials-bard.test.cjs"
+  ]
+}

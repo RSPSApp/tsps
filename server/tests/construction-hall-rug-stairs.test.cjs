@@ -156,3 +156,13 @@ test('outside building mode every ghost is still removed once', async t => {
   f.house.rebuild(f.p, false);
   for (const tile of placements) assert.equal(f.packets.filter(packet => packet === ghostRemoval(tile)).length, 1);
 });
+
+test("a spiral staircase asks which way in live's words (rsprox 3121 tick 4055, revision 232, normal world 367)", async t => {
+  const f = actor(t, 'QUEST_HALL_UP'), space = f.tile(STAIR_SPACE.QUEST_HALL_UP);
+  await build(f, t, space, 'SPIRAL_STAIRCASE');
+  const asked = [], sender = f.p.getPacketSender(), script = sender.sendClientScript.bind(sender);
+  t.mock.method(sender, 'sendClientScript', (id, ...args) => { if (id === 58) asked.push(args); return script(id, ...args); });
+  await f.conn.dispatch([{ type: 'object_option', id: 13503, x: space.x, y: space.y, clickType: 1 }]);
+  for (let i = 0; i < 10 && !asked.length; i++) turn(f);
+  assert.deepEqual(asked, [['Climb up or down the stairs?', 'Climb up the stairs.|Climb down the stairs.']]);
+});

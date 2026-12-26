@@ -42,7 +42,8 @@ one stage a click (rsprox.net recordings 4014, 4020, 4023, 4025, rev 237):
   it, one log gone, and the loc one stage up (`_destroyed` -> `_damaged_2` -> `_damaged_1` ->
   `_fixed` for a gate, `_destroyed` -> `_damaged` -> `_fixed` for a barricade), 5 Crafting XP
   and `pest_activity_counter` up 8 (clicks at recordings 4020 tick 105, 4023 tick 58, 4025
-  ticks 259-791). No chat line.
+  ticks 259-791). No chat line. With an Imcando hammer, main or off-hand, worn or in the pack:
+  `pest_repair_imcando_hammer` (8918; rsprox.com 09750be93252494da2f9a660229b5d61 tick 209, revision 241, normal world 344).
 - No hammer: "You'll need a hammer to make any repairs!" (click at recording 4020 tick 99). No logs:
   "You'll need some logs to make any repairs!" (click at recording 4014 tick 570). Nothing changes.
 - Open or Close on a destroyed gate: "It's been totally destroyed!", and the gate stays as

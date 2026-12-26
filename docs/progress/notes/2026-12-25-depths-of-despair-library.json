@@ -1,0 +1,7 @@
+{
+  "item": "Quests/The Depths of Despair",
+  "note": "2026-12-25, branch fix/the-depths-of-despair-rsprox-parity: the Envoy to Varlamore stands on the shelf the Arceuus Library's own layout gives it, and Galana names that floor and bay (\"Try the top floor, central area.\"), as on rsprox.com d174517363d44f45a4cc72e23763a6b9 (ticks 1831-1987) and 8d60194028b5415c94bb8c95f77d07ad (ticks 524-884), where the 40 shelves searched fit one layout of RuneLite's data. Before, any shelf of a random quarter had it, and no other book could be found while it was sought. The library's central area is now the square of shelves around its middle, for Biblia too; a search is answered the tick after its animation, and a second click in that tick is no second search (ours); and a dropped library book is gone. Verified by server/tests/depths-of-despair-capture.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/world/ArceuusLibrary.plugin.js"
+  ]
+}

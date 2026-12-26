@@ -11,7 +11,7 @@
  * - Larran's key: 1 in floor(3/10 x (80 - L)^2) + 100 up to level 80, 1 in floor(-5/27 x L) + 115
  *   up to 350, 1 in 50 above.
  * - Monsters with a Slayer level requirement: the chance is 20% higher. Larran's key: another
- *   15% inside the Wilderness Slayer Cave.
+ *   15% inside the Wilderness Slayer Cave. An ent never drops it (Wiki, Ent, from Mod Ash).
  * - A superior Slayer monster on a Konar task always drops a brimstone key. On a Krystilia
  *   task it guarantees a Larran's key only inside the Wilderness Slayer Cave.
  *
@@ -26,7 +26,7 @@
  *
  * A kill credited before its loot (`lootLater`: the Alchemical Hydra) has its drop rolled with the credit and added as
  * its death event comes. A kill whose loot is not rolled on its death (the Maggot King's, a sea creature's) leaves the
- * drop where it died, on "slayer:task-kill".
+ * drop where it died, on "slayer:task-kill", or where its boss's "npc-drops:location" says (the Maggot King's arena).
  */
 const Data = require("./Data.Slayer");
 const Superiors = require("./Superiors.Slayer");
@@ -41,7 +41,7 @@ const WILDERNESS_SLAYER_CAVE = { minX: 3328, minY: 10048, maxX: 3455, maxY: 1017
 
 const KEYS = {
   [KONAR]: { obj: "konar_key", denominator: brimstoneDenominator },
-  [KRYSTILIA]: { obj: "slayer_wilderness_key", denominator: larranDenominator, caveBoost: true },
+  [KRYSTILIA]: { obj: "slayer_wilderness_key", denominator: larranDenominator, caveBoost: true, never: new Set(["Ent"]) },
 };
 const ENCHANTMENT = "slayer_enchantment";
 const BOSS_ENCHANTMENT_DENOMINATOR = 30;
@@ -83,10 +83,11 @@ function inSlayerCave(location) {
 
 /** The chance (0-1) that this kill drops the key. */
 function chance(key, npc) {
+  const type = definition(npc);
+  if (key.never?.has(type?.getName?.())) return 0;
   // Wiki (Superior slayer monster): a guaranteed brimstone key on a Konar task, but a guaranteed Larran's key only
   // "on-task in the Wilderness Slayer Cave"; elsewhere a Krystilia superior rolls like any other kill.
   if (Superiors.isSuperior(npc) && (!key.caveBoost || inSlayerCave(npc.getLocation()))) return 1;
-  const type = definition(npc);
   const level = Math.max(1, type?.getCombatLevel?.() ?? 1);
   let result = 1 / key.denominator(level);
   if ((type?.getSlayerLevel?.() ?? 0) > 1) result *= SLAYER_REQUIREMENT_BOOST;

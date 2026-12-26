@@ -15,7 +15,7 @@ const { PlayerSession } = require("../dist/net/PlayerSession");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
 const { MapObjects } = require("../dist/game/entity/impl/object/MapObjects");
 
-/** [what, id, its tile, Agility level, the tile clicked from, the landing] */
+/** [what, id, its tile, Agility level, the tile clicked from, the landing, the experience when it gives any] */
 const SHORTCUTS = [
   ["Falador's west rough wall", 62419, [3032, 3388], 52, [3032, 3387, 0], [3032, 3389, 1]],
   ["Falador's east rough wall", 62418, [3033, 3390], 52, [3033, 3391, 0], [3033, 3389, 1]],
@@ -28,6 +28,8 @@ const SHORTCUTS = [
   ["Pollnivneach's ditch, west", 62416, [3335, 2983], 83, [3337, 2983, 0], [3329, 2983, 0]],
   ["the Tlati Rainforest's rocks, east", 57604, [1271, 3002], 43, [1269, 3002, 0], [1274, 3002, 0]],
   ["the Tlati Rainforest's rocks, west", 57605, [1273, 3002], 43, [1275, 3002, 0], [1270, 3002, 0]],
+  ["Forthos Dungeon's strange floor from the north", 34834, [1820, 9946], 63, [1820, 9947, 0], [1820, 9945, 0], 10],
+  ["Forthos Dungeon's strange floor from the south", 34834, [1820, 9946], 63, [1820, 9945, 0], [1820, 9947, 0], 10],
 ];
 /** The log also asks for Regicide's start. */
 const LOG = 3933;
@@ -149,7 +151,7 @@ async function interrupt(t, id, at, from, to, ready = () => {}) {
   }
 }
 
-for (const [what, id, at, level, from, to] of SHORTCUTS) {
+for (const [what, id, at, level, from, to, gained = 0] of SHORTCUTS) {
   test(`${what} (${id} at ${at}) needs ${level} Agility`, async (t) => {
     const f = actor(t, from);
     agility(f, level - 1);
@@ -161,7 +163,7 @@ for (const [what, id, at, level, from, to] of SHORTCUTS) {
     await click(f, id, at);
     assert.deepEqual(xyz(f.player), to);
     assert.equal(canStand(to), true, "the landing can be stood on");
-    assert.equal(xp(f), before, "no experience");
+    assert.equal(xp(f) - before, gained, "its experience");
   });
 
   test(`${what}: a second click, a walk, another loc or a logout part way`, (t) =>

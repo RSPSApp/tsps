@@ -629,21 +629,20 @@ export function registerClientOps(handlers: HandlerMap): void {
         ctx.hideMobileKeyboard?.();
     });
 
-    // MOBILE_KEYBOARDSHOW (6522, mobile_keyboardshowstring) - Shows the mobile keyboard for chat input
-    // Stack: pops 1 string (hint text) and 2 ints (keyboard type, then one revision 243 added)
+    // MOBILE_KEYBOARDSHOW (6522, mobile_keyboardshowstring) - Shows the mobile keyboard for a line of text
+    // Stack: pops 1 string (the line as it is) and 2 ints (its maximum length, then one revision 243 added)
     handlers.set(Opcodes.MOBILE_KEYBOARDSHOW, (ctx) => {
-        const hint = String(ctx.stringStack[--ctx.stringStackSize] ?? "");
-        ctx.intStackSize--;
-        const keyboardType = ctx.intStack[--ctx.intStackSize] | 0;
-        ctx.showMobileKeyboard?.(hint, keyboardType);
+        const text = String(ctx.stringStack[--ctx.stringStackSize] ?? "");
+        ctx.intStackSize -= 2;
+        ctx.showMobileKeyboard?.(text);
     });
 
-    // MOBILE_KEYBOARDSHOW2 (6523) - Alternative keyboard show variant
-    // Stack: pops 1 string, 1 int (same as 6522)
+    // MOBILE_KEYBOARDSHOW2 (6523) - The same for a number, such as an amount
+    // Stack: pops 1 string and 1 int (as 6522)
     handlers.set(Opcodes.MOBILE_KEYBOARDSHOW2, (ctx) => {
-        const hint = String(ctx.stringStack[--ctx.stringStackSize] ?? "");
-        const keyboardType = ctx.intStack[--ctx.intStackSize] | 0;
-        ctx.showMobileKeyboard?.(hint, keyboardType);
+        const text = String(ctx.stringStack[--ctx.stringStackSize] ?? "");
+        ctx.intStackSize--;
+        ctx.showMobileKeyboard?.(text);
     });
 
     handlers.set(Opcodes.MOBILE_SETFPS, (ctx) => {

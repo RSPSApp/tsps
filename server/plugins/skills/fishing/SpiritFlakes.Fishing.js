@@ -7,6 +7,9 @@ let core = null;
  */
 const EXTRA_FISH_CHANCE = 0.5;
 
+// Normal rev 243, 3c438699 ticks 9932 (double) and 9938 (single).
+const EXTRA_FISH_MESSAGE = "The spirit flakes enabled you to catch an extra fish.";
+
 function attach(api) {
   core = api.core;
 }
@@ -23,4 +26,4 @@ function consumeFlake(player) {
   return true;
 }
 
-module.exports = { attach, consumeFlake, EXTRA_FISH_CHANCE };
+module.exports = { attach, consumeFlake, EXTRA_FISH_CHANCE, EXTRA_FISH_MESSAGE };

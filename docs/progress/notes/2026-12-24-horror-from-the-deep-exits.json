@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Horror from the Deep",
+  "note": "2026-12-24, branch fix/horror-from-the-deep-rsprox-parity: a player moved away while the lighthouse's doorway or the strange wall's door carries them through is not pulled back to it, one who dies as a boss of theirs does is not carried off by the end of the fight, and a death takes the hint arrow with the boss. Ours: no public recording shows any of these. Verified by server/tests/horror-from-the-deep-exits.test.cjs (every tick, ten ways out). Task statuses unchanged."
+}

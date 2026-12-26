@@ -225,3 +225,117 @@ test("only the selected Gricoller's can waters the beans", async (t) => {
   assert.equal(can.getMetaValue("farming:water"), 4, "one dose");
   assert.equal(other.getMetaValue("farming:water"), 2, "the first can stays untouched");
 });
+
+// Normal world 512, revision 243, fa746e61c0834004a78ca44d04ed3a17, ticks 11904–11911.
+async function plantBeans(t) {
+  const f = actor(t, 7, [2920, 3424, 0], { items: ["MAGIC_BEANS", "SEED_DIBBER", "WATERING_CAN_8_"] });
+  await h.dispatch(f, { type: "item_on_object", itemId: id("MAGIC_BEANS"), slot: 0, widgetId: 149 << 16,
+    objectId: BEANSTALK.id, x: BEANSTALK.x, y: BEANSTALK.y });
+  for (let i = 0; i < 5 && h.stage(f) === 7; i++) h.tick(f);
+  assert.equal(h.stage(f), 8);
+  assert.equal(f.player.getInventory().getAmount(id("MAGIC_BEANS")), 0);
+  return f;
+}
+
+test("bean planting animates with the mound change and shows the reminder four ticks later", async t => {
+  const f = await plantBeans(t);
+  assert.deepEqual(f.animations.filter(a => a.id === 6584), [{ tick: f.tick, id: 6584 }]);
+  assert.ok(f.calls.some(c => c.tick === f.tick && c.name === "sendVarbit" && c.args[0] === 3714 && c.args[1] === 1));
+  h.ticks(f, 3);
+  assert.equal(h.shown(f), null);
+  h.tick(f);
+  const line = "You plant the beans in the dry ground. Perhaps you should give<br>them some water as well.";
+  assert.equal(f.player.getPacketSender().getChatboxGroupId(), 229);
+  assert.equal(f.player.getDialogueManager().getCurrent().getText(), line);
+  assert.deepEqual(heard(f).filter(s => s.startsWith("You plant")), [line.replace("<br>", " ")]);
+});
+
+test("walking away after planting leaves the mound planted without a late reminder", async t => {
+  const f = await plantBeans(t);
+  await h.dispatch(f, { type: "move", worldX: 2919, worldY: 3424, modifierFlags: 0, run: false });
+  h.ticks(f, 5);
+  assert.equal(h.stage(f), 8);
+  assert.equal(h.shown(f), null);
+  assert.equal(heard(f).some(s => s.startsWith("You plant")), false);
+});
+
+test("the bean reminder cannot replace a newer dialogue", async t => {
+  const f = await plantBeans(t);
+  const other = new h.core.StatementDialogue(0, "Another conversation.");
+  f.player.getDialogueManager().startDialogues(new h.core.DialogueChainBuilder().add(other));
+  h.ticks(f, 5);
+  assert.equal(f.player.getDialogueManager().getCurrent(), other);
+  assert.equal(heard(f).some(s => s.startsWith("You plant")), false);
+});
+
+// World 512 rev 243 fa746e61c0834004a78ca44d04ed3a17, t12404–12468.
+async function finalLine(t) {
+  const f = actor(t, 13, [2891, 3453, 0]);
+  const sylas = h.spawn(f, h.core.NpcIdentifiers.SYLAS, [2892, 3454, 0]);
+  const sender = f.player.getPacketSender();
+  f.positions = [];
+  const position = sender.sendInterfacePosition.bind(sender);
+  sender.sendInterfacePosition = (uid, x, y) => {
+    if (uid === ((153 << 16) | 5)) f.positions.push([x, y]);
+    return position(uid, x, y);
+  };
+  f.expressions = [];
+  const animate = sender.sendInterfaceAnimation.bind(sender);
+  sender.sendInterfaceAnimation = (uid, seq) => {
+    if (uid === ((231 << 16) | 2) || uid === ((217 << 16) | 2)) f.expressions.push(seq);
+    return animate(uid, seq);
+  };
+  await h.talk(f, sylas);
+  for (let i = 0; i < 13; i++) {
+    const line = h.shown(f);
+    assert.ok(line, heard(f).join(" / "));
+    if (line.text.startsWith("Anyway, I have removed")) return f;
+    await h.continueLine(f);
+  }
+  assert.fail("Sylas did not offer the helmet");
+}
+
+test("Sylas awards the wearable helmet on Continue, with Rupert's helmet on the scroll", async t => {
+  const f = await finalLine(t);
+  const count = () => f.player.getInventory().getAmount(11200);
+  assert.equal(h.stage(f), 13);
+  assert.equal(count(), 0);
+  await h.continueLine(f);
+  assert.equal(h.stage(f), STAGE.COMPLETE);
+  assert.equal(count(), 1);
+  assert.deepEqual(f.expressions, [567, 567, 569, 567, 568, 567, 569, 568, 575, 568, 567, 569, 570]);
+  h.ticks(f, 3);
+  const model = f.calls.filter(c => c.name === "sendItemOnInterfaces" && c.args[0] === ((153 << 16) | 5));
+  assert.deepEqual(f.positions, [[78, 128]]);
+  const last = f.calls.find(c => c.name === "sendString" && String(c.args[0]).startsWith("Anyway, I have removed"));
+  assert.equal(last.args[0], "Anyway, I have removed the potion now and you may<br>keep the helmet along with your rewards. Don't worry,<br>it's quite harmless and the helmet should help you in<br>your adventures.");
+  assert.deepEqual(model.map(c => c.args.slice(1)), [[11199, 400]]);
+  const lines = f.calls.filter(c => c.name === "sendString" && (c.args[1] >>> 16) === 153 &&
+    (c.args[1] & 65535) >= 9 && (c.args[1] & 65535) <= 15);
+  assert.deepEqual(lines.map(c => c.args[0]), ["1 Quest Point", "60,000 Woodcutting XP", "25,000 Agility & Thieving XP",
+    "15,000 Herblore XP", "10,000 Farming XP", "5,000 Hitpoints XP", "A Dwarven Helmet"]);
+  await h.dispatch(f, { type: "dialogue_continue", widgetId: (231 << 16) | 5, childIndex: -1 });
+  assert.equal(count(), 1);
+});
+
+test("leaving Sylas's final line before Continue keeps the quest unfinished", async t => {
+  const f = await finalLine(t);
+  await h.dispatch(f, { type: "move", worldX: 2890, worldY: 3453, modifierFlags: 0, run: false });
+  h.ticks(f, 3);
+  assert.deepEqual(where(f), [2890, 3453, 0]);
+  assert.equal(h.shown(f), null);
+  await h.dispatch(f, { type: "dialogue_continue", widgetId: (231 << 16) | 5, childIndex: -1 });
+  h.ticks(f, 2);
+  assert.equal(h.stage(f), 13);
+  assert.equal(f.player.getInventory().getAmount(11200), 0);
+});
+
+test("Sylas needs the helmet slot to remain free through Continue", async t => {
+  const f = await finalLine(t);
+  const inv = f.player.getInventory();
+  for (let i = 0; i < 28; i++) inv.add(new h.core.Item(1511, 1), false);
+  assert.equal(inv.getFreeSlots(), 0);
+  await h.continueLine(f);
+  assert.equal(h.stage(f), 13);
+  assert.equal(inv.getAmount(11200), 0);
+});

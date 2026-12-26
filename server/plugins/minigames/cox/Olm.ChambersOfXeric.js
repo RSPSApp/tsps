@@ -1465,6 +1465,8 @@ class OlmRoom extends Raid.Room {
 
   /** The last claw down: the head falls 4 ticks later, goes at 6, crystals from 10, and it rises across the chamber at 38. */
   switchSides() {
+    // Each of two claws felled together finds the other gone; the fight still moves on by one phase.
+    if (this.transitioning) return;
     this.transitioning = true;
     Shared.later(this.raid, TIMING.HEAD_FALL, () => {
       this.animate(this.objects.head, ANIM.HEAD_FALL);

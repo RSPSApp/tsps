@@ -1,0 +1,8 @@
+{
+  "item": "Quests/The Fremennik Trials",
+  "note": "2026-12-24, branch fix/the-fremennik-trials-rsprox-parity: The longhall's table gave another keg of beer to a player with one in the bank. The Wiki counts the banked one: \"You already have a keg of beer.\".",
+  "implementedIn": [
+    "server/plugins/quests/fremenniktrials/Reveller.FremennikTrials.js",
+    "server/tests/fremennik-trials-reveller.test.cjs"
+  ]
+}

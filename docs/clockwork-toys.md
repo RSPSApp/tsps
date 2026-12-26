@@ -39,7 +39,8 @@ suit back and 3 Agility XP (the Wiki's figure, and the capture's stat).
 
 - How long a walk lasts: uniform over 3-75 ticks, the captured range.
 - When the doll or the suit turns or pauses, the mouse's directions, and turning at walls.
-- A toy whose owner logs out or leaves the area goes back to their inventory.
+- A toy whose owner logs out or leaves the area goes back to their inventory. Every save has a walking toy there, so a
+  server stop (which runs no logout) doesn't lose it.
 - The full-inventory Pick-up message.
 - Release outside a house works (nothing captured refuses it).
 - The toy cat is not handled here. Live, it stays out a long time and keeps near its owner

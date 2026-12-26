@@ -1,0 +1,4 @@
+{
+  "item": "Quests/One Small Favour",
+  "note": "2026-12-25, branch review/one-small-favour-r2: the Seers' roof ladder and trapdoor play the reach (828, delay 10), and the player is on the other floor a tick later (c5626bac t510-t511, t587-t588, t736-t737, t793-t794; 7f3bb30e t4332-t4333, t4389-t4390, t4490-t4491, t4552-t4553). Verified by server/tests/one-small-favour-rsprox-parity.test.cjs. Task statuses unchanged."
+}

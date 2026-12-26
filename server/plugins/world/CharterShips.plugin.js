@@ -17,8 +17,10 @@
  *   171 and fades out; the minimap goes a tick later, the player lands on the ship's deck (the
  *   row's port_coord) on the third tick, the screen fades back in on the fourth and the overlay
  *   closes on the sixth. The gangplank (Ladders) takes them ashore.
- * - A voyage is cut short by any teleport but its own landing, by logout and by death; a dying
- *   passenger stays where they fell and keeps the death's movement lock.
+ * - A voyage is cut short by any teleport but its own landing and by death; a dying passenger
+ *   stays where they fell and keeps the death's movement lock. Ours, as on the ferries: whoever
+ *   leaves on the way (a logout, a lost connection, a server stop) has paid, and is on the deck
+ *   when they come back.
  *
  * Fares are not in the cache (chartering_costs is empty): data/charter-ships.json is the Wiki's
  * directed fare table. A worn ring of charos(a) and Cabin Fever each halve a fare; the table's
@@ -112,8 +114,8 @@ let core = null;
 let pluginApi = null;
 let rows = null;
 let fareData = null;
-/** Each player's voyage under way ({ landing }); a second trip waits until it ends. */
-const voyages = new WeakMap();
+/** Each player's voyage under way ({ landing, landed }); a second trip waits until it ends. */
+const voyages = new Map();
 /** The trader each player is chartering with ({ npc, npcId }), for their lines, and the tile they asked on (`from`). */
 const traders = new WeakMap();
 
@@ -356,6 +358,29 @@ function voyageInterrupted(mobile) {
   if (voyage && !voyage.landing) cancelVoyage(mobile);
 }
 
+/** Puts the passenger on the deck of the port they paid for. */
+function land(player, voyage) {
+  const { from, to } = voyage;
+  voyage.landed = true;
+  voyage.landing = true;
+  player.moveTo(new core.Location(to.deck.x, to.deck.y, to.deck.z));
+  voyage.landing = false;
+  pluginApi.emitCustomEvent("charter-ships:arrived", { player, from, to, fromPort: from?.name, toPort: to.name });
+}
+
+/** A passenger who leaves on the way (a logout, a lost connection) lands at once: the fare is paid. */
+function landNow({ player }) {
+  const voyage = voyages.get(player);
+  if (!voyage) return;
+  if (!voyage.landed && !dying(player)) land(player, voyage);
+  cancelVoyage(player);
+}
+
+/** A server stop saves the passengers without a logout. They land first, free to play on if it is called off. */
+function landEveryone() {
+  for (const player of [...voyages.keys()]) landNow({ player });
+}
+
 /**
  * The captured trip: pay, fade out, land on the deck on the third tick, fade back in. Its ticks
  * act only while the voyage is still the player's own and they are alive and logged in.
@@ -394,7 +419,7 @@ function sail(player, destination, fare, dontAskAgain = false) {
   if (!core.TeleportHandler.destinationAllowed(player, new core.Location(destination.deck.x, destination.deck.y, destination.deck.z))) {
     return;
   }
-  const voyage = { landing: false, from: port };
+  const voyage = { landing: false, landed: false, from: port, to: destination };
   voyages.set(player, voyage);
   setPreviousDestination(player, destination);
   if (dontAskAgain) setSkipConfirmation(player, true);
@@ -433,10 +458,7 @@ function sail(player, destination, fare, dontAskAgain = false) {
         setVarbit(player, BUSY_VARBIT, 1);
       }
       if (tick === LAND_TICKS) {
-        voyage.landing = true;
-        player.moveTo(new core.Location(destination.deck.x, destination.deck.y, destination.deck.z));
-        voyage.landing = false;
-        pluginApi.emitCustomEvent("charter-ships:arrived", { player, from: voyage.from, to: destination, fromPort: voyage.from?.name, toPort: destination.name });
+        land(player, voyage);
       }
       if (tick === FADE_IN_TICKS) {
         setVarbit(player, MINIMAP_STATE_VARBIT, 0);
@@ -702,6 +724,8 @@ module.exports = {
     api.persistAttribute(PREVIOUS_DESTINATION_ATTRIBUTE, 0);
     api.persistAttribute(SKIP_CONFIRMATION_ATTRIBUTE, false);
     api.onPlayerLogin(restore);
+    api.onPlayerLogout(landNow);
+    api.onServerShutdown(landEveryone);
     api.onCustomEvent("settings:setting-clicked", confirmationSettingClicked);
     api.core.Mobile.onBeforeTeleport(voyageInterrupted);
     api.onNpcsInteraction(TRADERS, { Charter: charter, Trade: openTradingPost });

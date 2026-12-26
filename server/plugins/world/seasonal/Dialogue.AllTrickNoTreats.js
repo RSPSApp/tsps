@@ -8,6 +8,7 @@ const Actors = require("./Actors.AllTrickNoTreats");
 const Costume = require("./Costume.AllTrickNoTreats");
 const Rewards = require("./Rewards.AllTrickNoTreats");
 const Cutscene = require("./Cutscene.AllTrickNoTreats");
+const Room = require("./Room.SeasonalEvents");
 const { sounds, seqs, riddle, sick, shoutsBeyondTheTranscript } = require("./data/halloween-2026-scene.json");
 const PAGE = "2026 Halloween event", DOG_PAGE = "Stray dog (pumpkin costume)";
 const SOURCE = require("../../../data/definitions/event-dialogues.json")[PAGE];
@@ -28,7 +29,15 @@ const WINDOW = "X-ThUD", GONE = 1, YEAH = 2;
 const NPCS = Object.freeze({ hw18_boy: "Henja", hw18_girl: "Angel" });
 const sessions = new WeakMap(), passthrough = new WeakSet();
 
-function clear({ player }) { sessions.get(player)?.cancel?.(); sessions.delete(player); }
+function clear({ player }) {
+  const current = sessions.get(player);
+  current?.cancel?.();
+  sessions.delete(player);
+  // The riddle's number box is no part of the conversation's boxes. Another one that took its place isn't ours to close.
+  if (!current?.asked || player.getEnteredAmountAction() !== current.asked) return;
+  if (player.getEnteredSyntaxAction()) player.setEnteredAmountAction(null);
+  else player.getPacketSender().abortInputPrompt();
+}
 function cancelAll(api) { for (const player of api.core.World.getPlayers()) if (player && sessions.has(player)) clear({ player }); }
 
 function findStep(steps, id) {
@@ -111,8 +120,7 @@ function spookAdult(api, player, npc) {
   shout(api, { player, npc, select: ([shouted]) => [shouted, ...stepIn(SPOOK, "2BJnU_").steps] });
 }
 function giveOnion(api, player, npc, index) {
-  const state = Progress.read(player), last = (state.sickened | (1 << index)) === Progress.all(Progress.TREATERS);
-  if (state.stage !== STAGE.ONIONS) return;
+  const last = (Progress.read(player).sickened | (1 << index)) === Progress.all(Progress.TREATERS);
   start(api, { player, npc, variant: TREAT, adult: index, last, select: steps => [...steps, ...(last ? SOURCE.variants[LAST_ADULT] : [])] });
 }
 
@@ -150,15 +158,12 @@ function interact(api, event) {
 function talkToChildren(api, player, npc, name) {
   const state = Progress.read(player);
   // No line covers the late tradeables: they are handed over with the ordinary one, or the box for no room follows it.
-  const late = state.stage === STAGE.COMPLETE, room = !late || Rewards.missingSlots(api, player) === 0;
+  const late = state.stage === STAGE.COMPLETE, room = !late || !Rewards.shortage(api, player);
   if (late && room) Rewards.claimTradeables(api, player);
   return start(api, { player, npc, variant: childrenVariant(state), name, select: room ? undefined : steps => [...steps, stepIn(REWARD, NO_ROOM)] });
 }
-/** The transcript's box, whose colour tag was left as Wiki markup around "[x]". */
-function noRoom(missing) {
-  const text = stepIn(REWARD, NO_ROOM).text.replace(/\{\{colour\|#([0-9a-f]{6})\[x\]\}\}/, `<col=$1>${missing}</col>`);
-  return missing === 1 ? text.replace("slots", "slot") : text;
-}
+/** The transcript's line, whose colour tag was left as Wiki markup around "[x]". */
+function noRoomLine() { return stepIn(REWARD, NO_ROOM).text.replace(/\{\{colour\|#([0-9a-f]{6})(\[x\])\}\}/, "<col=$1>$2</col>"); }
 /** onItemOnNpc: a candy onion for an adult, or any onion for the dog. */
 function itemOnNpc(api, event) {
   const { player, target: npc } = event, part = Scene.active() ? Actors.part(npc) : null;
@@ -167,7 +172,7 @@ function itemOnNpc(api, event) {
   if (part.role === "dog" && (candy || Costume.isOnion(api, event.itemId))) {
     event.handled = true;
     if (free(player)) start(api, { player, npc, page: DOG_PAGE, variant: "using-an-onion-or-candy-onion-on-the-dog" });
-  } else if (part.role === "adult" && candy && there(player, part)) {
+  } else if (part.role === "adult" && candy && there(player, part) && Progress.read(player).stage === STAGE.ONIONS) {
     event.handled = true;
     if (free(player)) giveOnion(api, player, npc, part.index);
   }
@@ -245,7 +250,7 @@ function action(api, event) {
   const { player, stepId } = event;
   switch (stepId) {
     case ASK_RIDDLE:
-      event.wait = resume => askNumber(player, answer => {
+      event.wait = resume => askNumber(player, current, answer => {
         current.answer = answer;
         if (answer === riddle.answer) Progress.advance(api, player, STAGE.RIDDLE, STAGE.ONIONS);
         resume();
@@ -269,8 +274,7 @@ function action(api, event) {
       event.wait = () => { if (!Cutscene.start(player, windowScene(api, player))) clear({ player }); };
       return;
     case NO_ROOM:
-      event.text = noRoom(Rewards.missingSlots(api, player));
-      event.box = { statement: true };
+      Room.refuse(api, event, Rewards.shortage(api, player), "Halloween", noRoomLine());
       return;
     case NO_ROOM_FOR_ONIONS:
       event.box = { statement: true };
@@ -296,8 +300,11 @@ function windowScene(api, player) {
     seen: () => Progress.advance(api, player, STAGE.SICKENED, STAGE.SAVED),
   };
 }
-function askNumber(player, answered) {
-  player.setEnteredAmountAction({ acceptsZero: true, execute: value => answered(Math.floor(Number(value) || 0)) });
+function askNumber(player, current, answered) {
+  current.asked = { acceptsZero: true, execute: value => answered(Math.floor(Number(value) || 0)) };
+  player.setEnteredAmountAction(current.asked);
+  // A name box still open gives way to this one, so a name asked for while the riddle waits is a newer box's.
+  player.setEnteredSyntaxAction(null);
   player.getPacketSender().sendEnterAmountPrompt(riddle.prompt);
 }
 

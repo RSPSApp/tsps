@@ -1,0 +1,7 @@
+{
+  "item": "Quests/The Feud",
+  "note": "2026-12-25, branch review/the-feud-r3: the Tough Guy's swings sound 2498 and the Bandit Champion's 2500 (rsprox.com 32902c15, t32759 to t32791 and t33024 to t33044; 286705da, t1218 and t1422; fbaa54ea, t3155 and t3369).",
+  "implementedIn": [
+    "server/tests/npc-recorded-sounds.test.cjs"
+  ]
+}

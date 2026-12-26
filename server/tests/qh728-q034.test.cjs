@@ -148,7 +148,8 @@ function setup({ boneVoyage = false, handInTheSand = false } = {}) {
     getAttribute: (key) => attrs.get(key),
     setAttribute(key, value) { attrs.set(key, value); },
     getInventory: () => inventoryApi,
-    getEquipment: () => ({ get: () => null, getItems: () => [] }),
+    getEquipment: () => ({ get: () => null, getItems: () => [], getAmount: () => 0 }),
+    getBanks: () => [],
     getSkillManager: () => ({
       getCurrentLevel: () => 99,
       getMaxLevel: () => 99,
@@ -718,6 +719,7 @@ test("EAA's Betty pages leave Betty to Hand in the Sand while one of its pages a
   assert.equal(h.variant(npcs.BETTY), 'talking-to-betty');
   // Its later pages too (the bottled water given, no lens yet), and its returning page after the orb.
   p.setAttribute('quest.hand_in_the_sand.serum', 2);
+  p.getInventory().adds(PluginManager.getCoreApi().ItemIdentifiers.BOTTLED_WATER, 1);
   assert.equal(h.variant(npcs.BETTY), 'talking-to-betty-talking-to-betty-without-the-rose-tinted-lens');
   hits.setStage(p, 100);
   assert.equal(h.variant(npcs.BETTY), 'the-truth-serum-returning-to-betty');

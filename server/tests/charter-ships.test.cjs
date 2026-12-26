@@ -63,6 +63,8 @@ const api = {
   },
   persistAttribute: (key, value) => hooks.persisted.set(key, value),
   onPlayerLogin: () => {},
+  onPlayerLogout: () => {},
+  onServerShutdown: () => {},
   onNpcsInteraction: (names, actions) => hooks.npcs.push({ names, actions }),
   onNpcInteraction: (handler) => hooks.generic.push(handler),
   onInterfaceActionClick: (handler) => hooks.clicks.push(handler),

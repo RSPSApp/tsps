@@ -1,0 +1,8 @@
+{
+  "item": "Quests/The Fremennik Trials",
+  "note": "2026-12-24, branch fix/the-fremennik-trials-rsprox-parity: Koschei's ladder let in a looting bag, shop packs, clue scrolls and a rune pouch with runes in it. The Wiki lists all of them as refused.",
+  "implementedIn": [
+    "server/plugins/quests/fremenniktrials/Warrior.FremennikTrials.js",
+    "server/tests/fremennik-trials-warrior.test.cjs"
+  ]
+}

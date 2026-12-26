@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Horror from the Deep",
+  "note": "2026-12-24, branch fix/horror-from-the-deep-rsprox-parity: the mother rises, with her sound, arrow and the second camera move, a tick after the camera first moves, and lands beside the player on 2516,4643 or, as before, on 2517,4653 (rsprox.com bddf481588aa420ea6249abd7f2f843b ticks 2157-2167; the first ticks also in 5d4fad13f5f447e281cab63cdba12507, 1a591ab3cbb643cba9f693cd25873639 and 062f9a696a544b7aaf2d622c1e1929ff). The first dagannoth has a fourth recorded place to rise, 2508,4636 (bddf4815 ticks 2037-2045). Jossik clicked while a boss arrives says nothing (1a591ab3 tick 1640). Ours: which place it is, is an even pick. Verified by server/tests/horror-from-the-deep-arrivals.test.cjs, server/tests/horror-from-the-deep-doors.test.cjs and server/tests/qh728-q059.test.cjs. Task statuses unchanged."
+}

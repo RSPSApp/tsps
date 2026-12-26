@@ -2857,13 +2857,13 @@ module.exports = function registerDesertTreasureIQuest(api) {
   api.onZoneEnter(smokeDungeon.SMOKE_ZONE, smokeDungeon.enterSmoke);
   api.onZoneExit(smokeDungeon.SMOKE_ZONE, smokeDungeon.leaveSmoke);
   api.onCustomEvent("combat:damage-apply", smokeDungeon.smokeLands);
-  api.onNpcHitModify(smokeDungeon.fareedMagic);
+  api.onNpcImmune(smokeDungeon.FAREED_ID, smokeDungeon.fareedMagic);
   api.onCombatHitResolved(smokeDungeon.fareedHeat);
   // Ice Path: spiked boots.
   api.onCanEquip(icePath.canWearBoots);
   api.onZoneExit(icePath.ICE_PATH_ZONE, icePath.checkBoots);
   // Kamil and Damis.
-  api.onNpcHitModify(bossRules.kamilMagic);
+  api.onNpcImmune(bossRules.KAMIL_ID, bossRules.kamilMagic);
   // The Stranger.
   api.onCombatHitPrepare(stranger.strangerAttacks);
   api.onNpcDeath(stranger.strangerDied);

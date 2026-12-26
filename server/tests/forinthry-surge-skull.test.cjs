@@ -10,6 +10,8 @@ const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
+const { ClientConnection } = require("../dist/net/NetworkBuilder");
+const { EquipPacketListener } = require("../dist/net/packet/impl/EquipPacketListener");
 
 const MINUTE = 60_000;
 const MALEDICTUS = 11246;
@@ -40,6 +42,7 @@ function wearer(t, { amulet = true } = {}) {
   p.setAttribute("bot-skip-persistence", true);
   p.setLocation(new core.Location(3200, 10100, 0));
   t.after(() => p.setRegistered(false));
+  p.channel = channel;
   p.messages = [];
   t.mock.method(p, "sendMessage", (text) => { p.messages.push(text); });
   t.mock.method(p.getPacketSender(), "sendTypedMessage", function (type, text) { p.messages.push([type, text]); return this; });
@@ -124,6 +127,34 @@ test("the last 5, 2 and 1 minutes are announced once each, on the spam channel (
     [SPAM, "<col=7f007f>You have 1 min of Forinthry Surge left.</col>"],
     LOST,
   ]);
+});
+
+/** Check on the equipment tab: op 2 of the amulet's slot, sent as the client sends it. */
+async function wornCheck(p) {
+  const c = new ClientConnection(p.channel);
+  c.player = p;
+  const childId = Array.from({ length: 64 }, (_, i) => i)
+    .find((i) => EquipPacketListener.resolveEquipmentSlot(387, i) === core.Equipment.AMULET_SLOT);
+  await c.dispatch([{ type: "widget_action", widgetId: (387 << 16) | childId, groupId: 387, childId, buttonNum: 2 }]);
+  c.processTurnPackets();
+  return p.messages.splice(0);
+}
+
+test("the worn amulet's Check tells the minutes left, rounded up (rsprox 3394 tick 236, issue 8087)", async (t) => {
+  const p = wearer(t);
+  assert.deepEqual(await wornCheck(p), ["Nothing interesting happens."], "no surge: no source has a line for it");
+  Avarice.grant(p);
+  p.messages.length = 0;
+  assert.deepEqual(await wornCheck(p), ["You have less than 30 mins of Forinthry surge left."]);
+  t.mock.timers.tick(30 * MINUTE - 1_509_500); // as recorded: 25 min 9.5 s left
+  assert.deepEqual(await wornCheck(p), ["You have less than 26 mins of Forinthry surge left."]);
+  t.mock.timers.tick(24 * MINUTE);
+  assert.deepEqual(await wornCheck(p), ["You have less than 2 mins of Forinthry surge left."]);
+  t.mock.timers.tick(MINUTE);
+  assert.deepEqual(await wornCheck(p), ["You have less than 1 min of Forinthry surge left."]);
+  assert.equal(p.getEquipment().getItems()[core.Equipment.AMULET_SLOT].getId(), I.AMULET_OF_AVARICE, "still worn");
+  t.mock.timers.tick(MINUTE);
+  assert.deepEqual(await wornCheck(p), ["Nothing interesting happens."], "run out");
 });
 
 test("a second surge starts the 30 minutes and the warnings again", (t) => {

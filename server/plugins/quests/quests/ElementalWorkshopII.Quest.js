@@ -823,7 +823,7 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
   }
 
   function placeBarOnCart(player) {
-    if (machineValue(player, VARBIT.JIG_STATE) !== JIG.EMPTY || floor(player)?.cartMoving) return;
+    if (floor(player)?.cartMoving) return;
     player.getInventory().deleteNumber(ELEMENTAL_METAL, 1);
     setMachine(player, VARBIT.JIG_STATE, JIG.BAR);
   }
@@ -1617,7 +1617,8 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
 
   function handleItemOnNpc(event) {
     const { player, npcId, itemId } = event;
-    if (!CART_NPC_IDS.has(npcId) || itemId !== ELEMENTAL_METAL || !scene(player)) return;
+    if (!CART_NPC_IDS.has(npcId) || itemId !== ELEMENTAL_METAL || !scene(player)
+      || machineValue(player, VARBIT.JIG_STATE) !== JIG.EMPTY) return;
     event.handled = true;
     placeBarOnCart(player);
   }

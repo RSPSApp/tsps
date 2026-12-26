@@ -110,9 +110,17 @@
         {"totalLevel": 500, "refuse": {"message": "You need a skill total of 500 and a set of Zamorak robes equipped to go upstairs."}},
         {"wornAny": [[1035, 1033], [10460, 10468]], "refuse": {"npc": 8400, "say": "You better dress appropriately, if you want to go up there!"}}
       ]},
-    {"name": "brain_underwater_falloff_stairs", "x": 3788, "y": 9254, "z": 0, "source": "https://oldschool.runescape.wiki/w/The_Great_Brain_Robbery",
+    {"name": "brain_underwater_falloff_stairs", "x": 3788, "y": 9254, "z": 0, "source": "https://oldschool.runescape.wiki/w/The_Great_Brain_Robbery and https://oldschool.runescape.wiki/w/Pet (revision 15436726, 'Going underwater')",
       "requires": [
-        {"wornAny": [[7534, 7535], [32386]], "refuse": {"message": "You cannot go diving without your diving helmet and diving apparatus!"}}
+        {"wornAny": [[7534, 7535], [32386]], "refuse": {"message": "You cannot go diving without your diving helmet and diving apparatus!"}},
+        {"noPet": "following", "refuse": {"message": "You cannot go diving with that follower."}},
+        {"noPet": "pack", "refuse": {"message": "You cannot go diving with that follower in your bag."}}
+      ]},
+    {"name": "brain_underwater_falloff_repaired_stairs", "x": 3827, "y": 9254, "z": 0, "source": "ours: as the stairs at the other end, since the ladder from the library leads here without the diving gear",
+      "requires": [
+        {"wornAny": [[7534, 7535], [32386]], "refuse": {"message": "You cannot go diving without your diving helmet and diving apparatus!"}},
+        {"noPet": "following", "refuse": {"message": "You cannot go diving with that follower."}},
+        {"noPet": "pack", "refuse": {"message": "You cannot go diving with that follower in your bag."}}
       ]},
     {"name": "desert_trasure_back_door_skew", "x": 3233, "y": 2888, "z": 0, "source": "https://oldschool.runescape.wiki/w/Ancient_Pyramid (the outside entrance to Level 4 can only be used after the quest) and Transcript:Desert_Treasure_I ('Trying to use the passage')",
       "requires": [

@@ -45,6 +45,10 @@ export function handleAuthTickMessage(msg: any): boolean {
             loadItemPrices();
             // A relog in the same tab may be another account's clan.
             state.clans.vars.clear();
+        } else {
+            // The player reads the refusal on the login screen, where a dropped connection must not log them in by itself.
+            state.sessionUsername = null;
+            state.sessionPassword = null;
         }
         for (const cb of state.loginResponseListeners) {
             try {

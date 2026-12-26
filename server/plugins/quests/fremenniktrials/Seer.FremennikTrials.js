@@ -16,7 +16,7 @@
  *   trial passes and Peer says so.
  */
 const { shutRemoteSupplies } = require("../../interface/RemoteSupplies");
-const { died } = require("../../world/Landing");
+const { closeOwn, displaced, playTalk } = require("./Talk.FremennikTrials");
 
 module.exports = function attachFremennikTrialsSeer(api, ctx) {
   const { Location, GameObject, ObjectManager, ObjectIdentifiers: O, NpcIdentifiers, Animation, Bank, CacheDefinitions } = api.core;
@@ -78,7 +78,7 @@ module.exports = function attachFremennikTrialsSeer(api, ctx) {
       "My whole helps to make bread, let birds fly and boats sail.<br>What am I?",
     ] },
   ];
-  /** The wheels of each player's open lock, as letter indexes (0 is A). */
+  /** Each player's open lock: its `wheels`, as letter indexes (0 is A), and `atDoor()`, whether they still stand where it opened. */
   const seerLocks = new WeakMap();
 
   // ---- the house ---------------------------------------------------------------------------------
@@ -237,6 +237,7 @@ module.exports = function attachFremennikTrialsSeer(api, ctx) {
     vaseCold: "Your empty vase gets very cold on the icy table.", // Wiki
     vaseFreezes: "The icy table immediately freezes the water in your vase.", // Wiki
     vaseSteam: "You place the frozen vase on the range. The ice turns to steam.", // Wiki
+    noSpace: "You need another free inventory space.", // Ours
     magnetChest: "You use the magnet on the chest. The scale wobbles a bit.", // Wiki
     magnetVase: "You use the magnet on the vase. The metallic object inside moves.", // Wiki
     magnetVase2: "The neck of the vase is too thin for the object to come out of the vase.", // Wiki
@@ -335,13 +336,28 @@ module.exports = function attachFremennikTrialsSeer(api, ctx) {
 
   // ---- message boxes ------------------------------------------------------------------------------
 
-  /** Message boxes one after another, then `then` once the last is continued. */
+  /**
+   * Message boxes one after another, then `then` once the last is continued. A player taken away meanwhile (a
+   * teleport, a death, any other move) reads no further, and `then` never runs; nor
+   * does it for a box continued with another's chatbox over it, which stays.
+   */
   function mesboxes(player, pages, then = () => {}) {
     const { DialogueChainBuilder, StatementDialogue, ActionDialogue } = api.core;
     const chain = new DialogueChainBuilder();
-    pages.forEach((text, index) => chain.add(new StatementDialogue(index, text)));
-    chain.add(new ActionDialogue(pages.length, { execute() { player.getDialogueManager().reset(); then(); } }));
-    player.getDialogueManager().startDialogues(chain);
+    const manager = player.getDialogueManager();
+    const here = ctx.staying(player);
+    const owner = {};
+    pages.forEach((text, page) => {
+      chain.add(new StatementDialogue(page * 2, text));
+      chain.add(new ActionDialogue(page * 2 + 1, { execute() {
+        if (!here() || displaced(player)) return closeOwn(player);
+        if (page < pages.length - 1) return manager.advance();
+        manager.reset();
+        then();
+        closeOwn(player, owner);
+      } }));
+    });
+    manager.startDialogues(chain, owner);
   }
 
   // ---- the entrance lock ---------------------------------------------------------------------------
@@ -361,23 +377,29 @@ module.exports = function attachFremennikTrialsSeer(api, ctx) {
 
   /** The plaque's message box and its menu (rsprox 1001646 ticks 2931-2941). */
   function showSeerLock(player) {
-    const door = at(player);
-    const stillAtDoor = () => trialState(player, T.SEER) === 1 && at(player).equals(door);
+    const stillAtDoor = atDoor(player);
     mesboxes(player, [SEER_LOCK_TEXT], () => {
       if (!stillAtDoor()) return;
       api.sendMultiChatboxPrompt(player, "What would you like to do?",
-        "Read the riddle", () => mesboxes(player, seerRiddle(player).pages, () => {
-          if (stillAtDoor()) openSeerLock(player);
-        }),
+        "Read the riddle", () => {
+          if (stillAtDoor()) mesboxes(player, seerRiddle(player).pages, () => { if (stillAtDoor()) openSeerLock(player); });
+        },
         "Solve the riddle", () => { if (stillAtDoor()) openSeerLock(player); },
-        "Forget it", () => player.sendMessage("You leave the riddle for later."));
+        "Forget it", () => { if (stillAtDoor()) player.sendMessage("You leave the riddle for later."); });
     });
+  }
+
+  /** Whether the player still stands where they are now, with the trial on. */
+  function atDoor(player) {
+    const door = at(player).clone();
+    const here = ctx.staying(player);
+    return () => trialState(player, T.SEER) === 1 && here() && at(player).equals(door);
   }
 
   /** Opens the combination lock with every wheel on A. */
   function openSeerLock(player) {
     const wheels = [0, 0, 0, 0];
-    seerLocks.set(player, wheels);
+    seerLocks.set(player, { wheels, atDoor: atDoor(player) });
     const sender = player.getPacketSender();
     SEER_LOCK_LETTERS.forEach((child, index) => sender.sendString(seerLetter(wheels[index]), (SEER_LOCK_GROUP << 16) | child));
     sender.sendClientScript(SCRIPT_MAINMODAL_OPEN, -1, -1);
@@ -390,8 +412,14 @@ module.exports = function attachFremennikTrialsSeer(api, ctx) {
     const { player, buttonId } = event;
     if ((buttonId >>> 16) !== SEER_LOCK_GROUP) return;
     event.handled = true;
-    const wheels = seerLocks.get(player);
-    if (!wheels || player.getInterfaceId() !== SEER_LOCK_GROUP) return;
+    const lock = seerLocks.get(player);
+    if (!lock || player.getInterfaceId() !== SEER_LOCK_GROUP) return;
+    const { wheels } = lock;
+    if (!lock.atDoor()) {
+      seerLocks.delete(player);
+      player.getPacketSender().sendInterfaceRemoval();
+      return;
+    }
     const child = buttonId & 0xffff;
     const arrow = SEER_LOCK_ARROWS.get(child);
     if (arrow) {
@@ -462,8 +490,9 @@ module.exports = function attachFremennikTrialsSeer(api, ctx) {
     player.getMovementQueue().addSteps(destination);
     if (already) return;
     let waited = 0;
+    const here = ctx.staying(player);
     const restore = () => {
-      if (!at(player).equals(destination) && ++waited < STEP_TICKS) {
+      if (here() && !at(player).equals(destination) && ++waited < STEP_TICKS) {
         ctx.later(player, 1, restore);
         return;
       }
@@ -507,7 +536,7 @@ module.exports = function attachFremennikTrialsSeer(api, ctx) {
     if (ctx.quest.getStage(player) < ctx.STAGE_STARTED) {
       // Data/Wiki only: Peer shouts at a player who tries his door before the quest.
       const peer = [...NPC.PEER][0];
-      api.emitCustomEvent("npc-dialogue:start", { player, npcId: peer, variant: { page: PEER_PAGE, variant: PEER_DOOR_VARIANT } });
+      playTalk(api, player, peer, PEER_PAGE, PEER_DOOR_VARIANT);
       return;
     }
     if (trialState(player, T.SEER) !== 1) {
@@ -568,10 +597,10 @@ module.exports = function attachFremennikTrialsSeer(api, ctx) {
     // The vote is saved with the key gone, so a logout on the next tick cannot lose both (Ours:
     // live moves viking a tick later, with the message, 1002236 t10268).
     if (!ctx.completeTrial(player, T.SEER)) return;
-    ctx.later(player, 1, () => {
+    ctx.laterStaying(player, 1, () => {
       player.sendMessage(TEXT.passed);
       const peer = [...NPC.PEER][0];
-      ctx.play(player, peer, V.unlock, (steps) => steps.filter((step) => step.type === "line"));
+      ctx.playNext(player, peer, V.unlock, (steps) => steps.filter((step) => step.type === "line"));
     });
   }
 
@@ -581,16 +610,13 @@ module.exports = function attachFremennikTrialsSeer(api, ctx) {
   function climbUp(player) {
     const location = at(player);
     player.performAnimation(new Animation(SEQ_LADDER));
-    ctx.later(player, 1, () => died(player) || player.moveTo(new Location(location.getX(), location.getY(), PUZZLE_FLOOR)));
+    ctx.laterStaying(player, 1, () => player.moveTo(new Location(location.getX(), location.getY(), PUZZLE_FLOOR)));
   }
 
   /** Down through an open trapdoor: no animation (1001646 t3206 -> t3207). */
   function climbDown(player) {
     const location = at(player);
-    ctx.later(player, 1, () => {
-      if (at(player).getZ() !== PUZZLE_FLOOR || died(player)) return;
-      player.moveTo(new Location(location.getX(), location.getY(), 0));
-    });
+    ctx.laterStaying(player, 1, () => player.moveTo(new Location(location.getX(), location.getY(), 0)));
   }
 
   /** The east trapdoor opens for this player (1002236 t10128); it stays open until they leave. */
@@ -611,25 +637,36 @@ module.exports = function attachFremennikTrialsSeer(api, ctx) {
   function openLoc(player, object, opener) {
     player.performAnimation(new Animation(opener.seq));
     player.getPacketSender().sendSound(opener.synth, 1, 0);
-    ctx.later(player, 1, () => { if (inHouse(player)) swapLoc(player, object, opener.open); });
+    ctx.laterStaying(player, 1, () => { if (inHouse(player)) swapLoc(player, object, opener.open); });
   }
 
   /** Shut/Close, the same way back (1001646 t3243-3244, t3267). */
   function shutLoc(player, object, closer) {
     player.performAnimation(new Animation(closer.seq));
     player.getPacketSender().sendSound(closer.synth, 1, 0);
-    ctx.later(player, 1, () => { if (inHouse(player)) swapLoc(player, object, closer.shut); });
+    ctx.laterStaying(player, 1, () => { if (inHouse(player)) swapLoc(player, object, closer.shut); });
   }
 
-  /** "You search the X...", then four ticks later the find, or nothing (1002236 t10042-10046). */
+  /**
+   * "You search the X...", then four ticks later the find, or nothing (1002236 t10042-10046). Ours: with a full
+   * pack the find stays where it is.
+   */
   function search(player, opening, find) {
     player.sendMessage(opening);
-    ctx.later(player, SEARCH_TICKS, () => {
+    ctx.laterStaying(player, SEARCH_TICKS, () => {
       if (!inHouse(player)) return;
       const found = find?.();
+      if (found && noRoom(player)) return;
       if (found) give(player, found.item);
       player.sendMessage(found ? found.text : TEXT.nothing);
     });
+  }
+
+  /** Whether the pack has no room for one more item; the player is told. */
+  function noRoom(player) {
+    if (ctx.freeSlots(player) > 0) return false;
+    player.sendMessage(TEXT.noSpace);
+    return true;
   }
 
   /** The cupboard's bucket: again while holding one, nothing. Ours: a lost bucket can be found again. */
@@ -668,7 +705,7 @@ module.exports = function attachFremennikTrialsSeer(api, ctx) {
   /**
    * The heads' eyes (1002236 t10050-10055, t10063; 1001646 t3125, t3143, t3259): two message boxes,
    * the disk given as the second opens. Again while holding it: the first box, then a game message.
-   * The bull's again after its disk went into the mural: one box about the hole.
+   * The bull's again after its disk went into the mural: one box about the hole. Ours: with a full pack the disk stays.
    */
   function studyHead(player, unicorn) {
     if (unicorn) {
@@ -677,6 +714,7 @@ module.exports = function attachFremennikTrialsSeer(api, ctx) {
         return;
       }
       mesboxes(player, [TEXT.unicorn], () => {
+        if (noRoom(player)) return;
         give(player, I.OLD_RED_DISK);
         mesboxes(player, [TEXT.unicornTake]);
       });
@@ -691,6 +729,7 @@ module.exports = function attachFremennikTrialsSeer(api, ctx) {
       return;
     }
     mesboxes(player, [TEXT.bull], () => {
+      if (noRoom(player)) return;
       give(player, I.WOODEN_DISK);
       mesboxes(player, [TEXT.bullTake]);
     });
@@ -790,7 +829,7 @@ module.exports = function attachFremennikTrialsSeer(api, ctx) {
     if (!kind || units(itemId) === 0) return false;
     player.performAnimation(new Animation(SEQ_POUR));
     player.getPacketSender().sendSound(SYNTH_POUR, 1, 0);
-    ctx.later(player, 1, () => {
+    ctx.laterStaying(player, 1, () => {
       if (!inHouse(player) || player.getInventory().forSlot(slot)?.getId() !== itemId) return;
       swapInSlot(player, itemId, kind === "bucket" ? I.EMPTY_BUCKET : I.EMPTY_JUG, slot);
       player.sendMessage(`You empty the ${kind} down the drain.`);
@@ -861,7 +900,8 @@ module.exports = function attachFremennikTrialsSeer(api, ctx) {
   /** The range (1002236 t10109, t10242; frozen vessels Wiki). */
   function onRange(player, itemId, slot) {
     if (itemId === I.RED_HERRING) {
-      // The herring keeps its slot, the goop takes a new one; a message box (1002236 t10109).
+      // The herring keeps its slot, the goop takes a new one; a message box (1002236 t10109). Ours: with none free it stays raw.
+      if (noRoom(player)) return true;
       swapInSlot(player, itemId, I.HERRING, slot);
       give(player, I.STICKY_RED_GOOP);
       mesboxes(player, [TEXT.herringCooked]);
@@ -965,10 +1005,7 @@ module.exports = function attachFremennikTrialsSeer(api, ctx) {
     const { player, itemId, slot } = event;
     if (itemId !== I.SEALED_VASE && itemId !== I.SEALED_VASE_3) return false;
     event.handled = true;
-    if (ctx.freeSlots(player) < 1) {
-      player.sendMessage("You need another free inventory space.");
-      return true;
-    }
+    if (noRoom(player)) return true;
     swapInSlot(player, itemId, itemId === I.SEALED_VASE ? I.VASE_2 : I.VASE_OF_WATER, slot);
     give(player, I.VASE_LID);
     return true;

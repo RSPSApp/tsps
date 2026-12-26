@@ -16,22 +16,39 @@
 module.exports = function registerOneSmallFavourQuest(api) {
   const { registerQuest, loadTranscripts } = require("../QuestRuntime");
   const { createQuestScenes } = require("../QuestScenes");
+  const { ownsAnywhere } = require("../OwnedItems.Quests");
+  const { createHolds, createTalks, closeOwn } = require("../onesmallfavour/Talk.OneSmallFavour");
   const State = require("../onesmallfavour/State.OneSmallFavour");
   const { buildJournal } = require("../onesmallfavour/Journal.OneSmallFavour");
   const createIds = require("../onesmallfavour/Ids.OneSmallFavour");
-  const { DialogueChainBuilder, ActionDialogue, StatementDialogue, ItemStatementDialogue, DoubleItemStatementDialogue,
-    PlayerDialogue } = api.core;
+  const { DialogueChainBuilder, ActionDialogue, StatementDialogue, ItemStatementDialogue, DoubleItemStatementDialogue } = api.core;
 
   const PAGE = "One Small Favour";
-  const CHATSHOCK = 571; // chatshock1 (t5451)
   const { NPC, ITEM, LOC } = createIds(api.core);
   const Scenes = createQuestScenes(api);
   let quest;
   const has = (player, id, count = 1) => player.getInventory().getAmount(id) >= count;
   const amount = (player, id) => player.getInventory().getAmount(id);
-  /** The quest's lamps (4447, given by no other content) the player still owns: carried or banked (not the search tab's copies). */
-  const lampsOwned = (player) => amount(player, ITEM.ANTIQUE_LAMP) + (player.getBanks?.() ?? []).reduce((sum, bank, tab) => (
-    tab === api.core.Bank?.BANK_SEARCH_TAB_INDEX ? sum : sum + (Number(bank?.getAmount?.(ITEM.ANTIQUE_LAMP)) || 0)), 0);
+  /** Whether a quest item is still the player's anywhere, so that nobody hands out a second for one banked or dropped. */
+  const owns = (player, id) => has(player, id)
+    || ownsAnywhere(api, player, id, { ground: Boolean(api.getItemOnGroundManager?.()?.ownedBy) }); // a test's stub has no floor
+  /**
+   * How many of an item the player still has anywhere `ownsAnywhere` looks: carried, banked (not the search tab's copies), in their
+   * grave or at Death's Office, with an item retrieval service, or on the ground as their own.
+   */
+  function ownedCount(player, id) {
+    const stored = { player, grave: null, office: [] }, kept = { player, items: [] };
+    api.emitCustomEvent("gravestones:state", stored);
+    api.emitCustomEvent("item-retrieval:items", kept);
+    const sum = (list, of) => (list ?? []).reduce((total, entry) => total + (Number(of(entry)) || 0), 0);
+    return amount(player, id)
+      + sum(player.getBanks?.().filter((_, tab) => tab !== api.core.Bank?.BANK_SEARCH_TAB_INDEX), (bank) => bank?.getAmount?.(id))
+      + sum([...(stored.grave?.items ?? []), ...(stored.office ?? [])], (entry) => (entry?.id === id ? entry.amount : 0))
+      + sum(kept.items, (entry) => (entry?.itemId === id ? entry.amount : 0))
+      + sum(api.getItemOnGroundManager?.()?.ownedBy?.(player.getUsername()), (ground) => (ground.getItem().getId() === id ? ground.getItem().getAmount() : 0));
+  }
+  /** The quest's lamps (4447, given by no other content) the player still owns. */
+  const lampsOwned = (player) => ownedCount(player, ITEM.ANTIQUE_LAMP);
   const state = State.createState(api, () => quest, { lampsOwned });
   /**
    * Every hand-out goes through here: what does not fit lands on the floor under the player (forceAdd, as the lamps
@@ -50,30 +67,31 @@ module.exports = function registerOneSmallFavourQuest(api) {
     return true;
   }
 
-  /** Boxes shown outside a conversation, one after another: `{ text, items?, then? }`, `then` once it is continued. */
-  function boxes(player, list, index = 0) {
-    const entry = list[index];
+  /**
+   * Boxes shown outside a conversation, one after another: `{ text, items?, then? }`, `then` once it is continued. A player
+   * moved away while one is open, or with something else over it, gets no more of them (Talk.OneSmallFavour.js).
+   */
+  function boxes(player, list) {
+    const owner = {}, dialogues = player.getDialogueManager();
+    const hold = osf.holds.begin(player, { owner, ended: () => closeOwn(player, owner), live: () => dialogues.getOwner() === owner });
+    showBox(hold, list, 0);
+  }
+
+  function showBox(hold, list, index) {
+    const { player, owner } = hold, entry = list[index];
     if (!entry) {
-      player.getDialogueManager().reset?.();
-      player.getPacketSender().sendInterfaceRemoval();
-      return;
+      osf.holds.finish(hold);
+      return closeOwn(player, owner);
     }
     const [first, second] = entry.items ?? [];
     const shown = first === undefined ? new StatementDialogue(0, entry.text)
       : second === undefined ? new ItemStatementDialogue(0, first, entry.text)
         : new DoubleItemStatementDialogue(0, first, second, entry.text);
     player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(shown).add(new ActionDialogue(1, { execute: () => {
+      if (osf.holds.lost(hold)) return osf.holds.end(hold);
       entry.then?.();
-      boxes(player, list, index + 1);
-    } })));
-  }
-
-  /** A player line the player cannot continue (the first cast's shocked lines, t5451-5452), said overhead as well. */
-  function held(player, text) {
-    player.forceChat(text);
-    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ActionDialogue(0, {
-      execute: () => new PlayerDialogue(0, text, CHATSHOCK).sendHeld(player),
-    }, true)));
+      showBox(hold, list, index + 1);
+    } })), owner);
   }
 
   /**
@@ -149,18 +167,27 @@ module.exports = function registerOneSmallFavourQuest(api) {
 
   const osf = {
     NAME: PAGE, PAGE, STAGE: State.STAGE, BIT: State.BIT, LIGHTS: State.LIGHTS, NPC, ITEM, LOC,
-    state, has, add, take, amount, lampsOwned, boxes, held, chain, optionNamed, isReferenceBranch, whenChatCloses,
+    state, has, owns, ownedCount, add, take, amount, lampsOwned, boxes, chain, optionNamed, isReferenceBranch, whenChatCloses,
     later: (player, ticks, fn) => Scenes.later(player, ticks, fn),
     markCurrentSave: (player) => player.setAttribute(State.SAVE_VERSION_ATTRIBUTE, State.SAVE_VERSION),
     get quest() { return quest; },
   };
 
+  /**
+   * Every talk, box, scene and tick's work of the quest ends for a player moved away from it, dead or teleporting, and when
+   * something else comes up in its place: what is still open goes on to nothing.
+   */
+  osf.holds = createHolds(api);
+  osf.talks = createTalks(api, PAGE, osf.holds);
+  require("../onesmallfavour/Scenes.OneSmallFavour")(api, osf);
   require("../onesmallfavour/Dialogue.OneSmallFavour")(api, osf);
   require("../onesmallfavour/Lights.OneSmallFavour")(api, osf);
   require("../onesmallfavour/Petra.OneSmallFavour")(api, osf);
   require("../onesmallfavour/Vane.OneSmallFavour")(api, osf);
   require("../onesmallfavour/Gang.OneSmallFavour")(api, osf);
   require("../onesmallfavour/Rewards.OneSmallFavour")(api, osf);
+  require("../onesmallfavour/Heads.OneSmallFavour")(api, osf);
+  osf.talks.holdAll(); // last, after every unit's own listener
 
   function handleItemOnObject(event) {
     if (event.handled) return;
@@ -170,19 +197,18 @@ module.exports = function registerOneSmallFavourQuest(api) {
   function handleLogin({ player }) {
     state.migrate(player);
     state.sync(player);
-    osf.syncGroundItems(player);
+    osf.onLogin?.(player);
   }
 
   function handleLogout({ player }) {
     osf.onLogout?.(player);
   }
 
-  /** A stage reached without playing it (::quest, a quest pack) carries varp 417's bits with it; ground items follow. */
+  /** A stage reached without playing it (::quest, a quest pack) carries varp 417's bits with it. */
   function handleStageChanged({ player, key, stage }) {
     if (key !== quest.key) return;
     const implied = state.impliedMulti(stage, state.multi(player));
     if (implied !== state.multi(player)) state.setMulti(player, implied);
-    osf.syncGroundItems(player);
   }
 
   api.persistAttribute(State.MULTI_ATTRIBUTE, 0);
@@ -203,6 +229,8 @@ module.exports = function registerOneSmallFavourQuest(api) {
     questPoints: 2,
     rewardItemId: ITEM.ANTIQUE_LAMP,
     scrollItemId: ITEM.RED_MAHOGANY_LOG,
+    scrollItemZoom: 400, // c5626bac t2837
+    scrollItemPosition: [78, 128],
     completionJingleId: 154,
     rewardText: ["2 Quest Points", "2 Antique Lamps", "A Steel Key Ring", "Access to the", "Feldip Hills Glider"],
     buildJournal: (player, handle) => buildJournal(handle.getStage(player)),

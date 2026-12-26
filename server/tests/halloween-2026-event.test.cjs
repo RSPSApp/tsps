@@ -146,7 +146,7 @@ async function feed(f, npc, symbol = Progress.CANDY_ONION) {
   const slot = f.player.getInventory().getSlotForItemId(id(symbol));
   const event = { player: f.player, target: npc, definition: npc.getCurrentDefinition(f.player), npcId: npc.getId(), targetIndex: npc.getIndex(),
     item: f.player.getInventory().get(slot), itemId: id(symbol), slot, interfaceId: 149, handled: false };
-  PM.emitItemOnNpc(event);
+  f.fed = PM.emitItemOnNpc(event);
   return converse(f);
 }
 async function clickObject(f, symbol) {
@@ -868,4 +868,13 @@ test("the end of the event says and shows what live does", async t => {
   ]);
   // 245924 packed as RGB555.
   assert.deepEqual(sent, { jingle: 152, title: 4 << 10 | 11 << 5 | 4, model: [id("hw26_candy_onion"), 400], typeModel: [24325, 600] });
+});
+
+test("an adult takes a candy onion only while the onions are handed out", async t => {
+  for (const [stage, taken] of [[STAGE.SPOOKING, false], [STAGE.ONIONS, true]]) {
+    const f = fixture(t, { stage, smashed: 255, spooked: 31 });
+    give(f, Progress.CANDY_ONION);
+    const words = await feed(f, treater("adult", 0));
+    assert.deepEqual([f.fed, words.length > 0, holds(f, Progress.CANDY_ONION)], [taken, taken, taken ? 0 : 1]);
+  }
 });

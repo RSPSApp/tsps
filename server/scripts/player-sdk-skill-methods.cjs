@@ -51,8 +51,10 @@
  * item on the floor), "patch" (a farming patch), "npc" or "player"; `at.menu` the entry to pick in the menu it opens; `at.area` the only place it
  * works, `{ x1, y1, x2, y2 }`. `inputs` are the most one cast uses. `skills`: levels of other skills it needs. A combat spell row with
  * `at.cast` "self" is primed on the caster, not cast at a target.
- * A sawmill plank row: `at.npcs` with `at.option` "Buy-plank", and `at.menu` the log picked from its make menu.
+ * A sawmill plank row: `at.npcs` with `at.option` "Buy-plank", and `at.menu` the line picked from its make menu ("Oak - 250gp").
  * `duringQuest`: the quest that must be under way, started and not done. `skills`: levels of other skills it needs (`{ Firemaking: 20 }`).
+ * `members`: a free world refuses it, for its skill, an item it takes or makes, or its place (FreeToPlay.plugin.js; the plugin's own data).
+ * The combat rows, which aren't built here, don't say it yet.
  * Where the source has no level or XP the field is null. `quests`:
  * the quests the row needs first, by name, only on a gated row: the skill's own (Herblore: Druidic Ritual, as the skill guide says) and the
  * recipe's (Herblore's Mixing.chooseRecipe: Sanfew serum needs Zogre Flesh Eaters, Extended super antifire Dragon Slayer II;
@@ -153,8 +155,9 @@ function build(core) {
   };
   /** Whether an item is members' (the cache's own flag), for rows whose data says nothing: a free world cannot make or use it. */
   const membersItem = (id) => Number.isInteger(id) && id > 0 && core.CacheDefinitions.getItem?.(id)?.isMembers === true;
+  const membersSkills = new Set([...require("../plugins/modes/FreeToPlay.plugin").defineData(core).membersSkills].map((skill) => skill.getName().toLowerCase()));
   const methods = [];
-  const add = (method) => methods.push({ tools: [], inputs: [], outputs: [], at: null, members: false, ...method });
+  const add = (method) => methods.push({ tools: [], inputs: [], outputs: [], at: null, members: membersSkills.has(method.skill), ...method });
   /** `makes` for a recipe that makes more than one at a time, and `makesMax` where the number is random. */
   const makes = (amount, most = amount) => ({ ...(amount > 1 ? { makes: amount } : {}), ...(most > amount ? { makesMax: most } : {}) });
 
@@ -164,7 +167,7 @@ function build(core) {
     if (!tree.objectNames?.length) continue; // a minigame's tree asked for by its own plugin
     add({ skill: "woodcutting", kind: "gather", name: tree.name, level: tree.requiredLevel ?? null, xp: tree.xpReward ?? null,
       tools: [axes], outputs: [itemName(tree.logId)].filter(Boolean),
-      at: { locs: tree.objectNames, npcs: [], option: [tree.action ?? "Chop down"].flat()[0] }, members: tree.members === true });
+      at: { locs: tree.objectNames, npcs: [], option: [tree.action ?? "Chop down"].flat()[0] }, members: tree.members === true || membersItem(tree.logId) });
   }
 
   const Mining = require("../plugins/skills/Mining.plugin");
@@ -172,7 +175,7 @@ function build(core) {
   for (const rock of Mining.ROCKS ?? []) {
     add({ skill: "mining", kind: "gather", name: rock.objectName, level: rock.level ?? null, xp: rock.xp ?? null,
       tools: [pickaxes], outputs: [itemName(rock.oreId)].filter(Boolean), at: { locs: [rock.objectName], npcs: [], option: "Mine" },
-      members: rock.members === true });
+      members: rock.members === true || membersItem(rock.oreId) });
   }
 
   // The Rune Essence mine's outcrops (Mining.plugin ESSENCE_ROCKS, `runeEssence`): reached only by a wizard's Teleport (Aubury, Sedridor,
@@ -204,7 +207,8 @@ function build(core) {
         seen.add(key);
         add({ skill: "fishing", kind: "gather", name: itemName(fish.id), level: fish.level ?? null, xp: fish.experience ?? null,
           tools: [[itemName(tool.id)].filter(Boolean)], inputs: baits(tool),
-          outputs: [itemName(fish.id)].filter(Boolean), at: { locs: [], npcs: ["Fishing spot", "Rod Fishing spot"], option, spot: options, tool: Fishing.TOOL_NAMES.get(tool) }, ...(tool.quest ? { quests: [tool.quest] } : {}) });
+          outputs: [itemName(fish.id)].filter(Boolean), at: { locs: [], npcs: ["Fishing spot", "Rod Fishing spot"], option, spot: options, tool: Fishing.TOOL_NAMES.get(tool) },
+          members: membersItem(tool.id) || membersItem(fish.id), ...(tool.quest ? { quests: [tool.quest] } : {}) });
       }
     }
   }
@@ -231,7 +235,7 @@ function build(core) {
         const row = { skill: "fishing", kind: "gather", name: itemName(fish.id), level: Math.max(fish.level ?? 1, tool.level ?? 1), xp: fish.experience ?? null,
           tools: [[itemName(tool.id)].filter(Boolean), ...(worn.length ? [worn] : []), ...(lit.length ? [lit] : [])], inputs, outputs: [itemName(fish.id)].filter(Boolean),
           at: { locs: [], npcs: [spot.getName()], option, spot: actions.join("/"), tool: Fishing.TOOL_NAMES.get(tool), npcIds: [npcId], ...(worn.length ? { wear: worn } : {}), ...(lanterns.length ? { lanternIds: lanterns } : {}) },
-          members: membersItem(fish.id), ...(tool.quest ? { quests: [tool.quest] } : {}) };
+          members: membersItem(tool.id) || membersItem(fish.id), ...(tool.quest ? { quests: [tool.quest] } : {}) };
         add(row);
         special.set(key, methods.at(-1));
       }
@@ -240,7 +244,7 @@ function build(core) {
 
   for (const log of require("../plugins/skills/Firemaking.plugin").LIGHTABLE_LOGS ?? []) {
     add({ skill: "firemaking", kind: "use", name: itemName(log.itemId) ?? log.name, level: log.requiredLevel ?? null, xp: log.xpReward ?? null,
-      tools: [[named("tinderbox")].filter(Boolean)], inputs: [{ name: itemName(log.itemId), count: 1 }], at: null });
+      tools: [[named("tinderbox")].filter(Boolean)], inputs: [{ name: itemName(log.itemId), count: 1 }], at: null, members: membersItem(log.itemId) });
   }
 
   const cooking = require("../plugins/skills/data/cooking.json");
@@ -258,7 +262,9 @@ function build(core) {
       // Karambwan comes out poisoned until Tinsay has taught the cooking (Cookers.Cooking untrainedKarambwan).
       ...(food.raw === "tbwt_raw_karambwan" ? { quests: questNamesOf(["tai_bwo_wannai_trio"]), unlocks: ["cooked_karambwan"] } : {}),
       ...(food.rumours ? { unlocks: [`hunter_rumours:${food.rumours}`] } : {}),
-      members: food.members === true, ...(food.firemaking ? { skills: { Firemaking: food.firemaking } } : {}), ...(food.duringQuest ? { duringQuest: questNamesOf([food.duringQuest])[0] } : {}) });
+      // Camdozaal's fish are cut up at its table with a knife, in the ruins its quest opens (Fish.Camdozaal).
+      ...(food.facility === "camdozaal_preparation_table" ? { tools: [[named("knife")]], quests: questNamesOf(["below_ice_mountain"]) } : {}),
+      members: food.members === true || [food.raw, food.cooked].some((item) => membersItem(typeof item === "number" ? item : idOf(item))), ...(food.firemaking ? { skills: { Firemaking: food.firemaking } } : {}), ...(food.duringQuest ? { duringQuest: questNamesOf([food.duringQuest])[0] } : {}) });
   }
 
   const Smithing = require("../plugins/skills/smithing/Data.Smithing");
@@ -356,12 +362,13 @@ function build(core) {
   // Pickpocket.Thieving refuses a target whose quest is not done ("You need to complete The Dig Site before you can do that.", by the
   // target's `quest.key`), so the row lists that quest by the name the data gives it. A target with `ids` claims only those NPCs of its
   // name (the H.A.M. storeroom guards, not Varrock's), so the row names them in `at.npcIds`. Two targets that share a name (guard, knight,
-  // elf) are told apart by their data key, as a row's name is its identity.
+  // elf) are told apart by their data key, as a row's name is its identity. `option`: the Digsite workman's is Steal-from and the Desert
+  // Phoenix's Grab-feather.
   const pickpockets = require("../plugins/skills/data/pickpocketing.json").targets ?? [];
   const shared = (name) => pickpockets.filter((target) => target.name === name).length > 1;
   for (const target of pickpockets) {
     add({ skill: "thieving", kind: "gather", name: shared(target.name) ? target.key.replace(/_/g, " ") : target.name, level: target.level ?? null,
-      xp: target.xp ?? null, at: { locs: [], npcs: target.npcs ?? [], option: "Pickpocket", ...(target.ids ? { npcIds: target.ids } : {}) },
+      xp: target.xp ?? null, at: { locs: [], npcs: target.npcs ?? [], option: target.option ?? "Pickpocket", ...(target.ids ? { npcIds: target.ids } : {}) },
       members: true, ...(target.quest?.name ? { quests: [target.quest.name] } : {}) });
   }
   // The stalls (Stalls.Thieving: level, XP, what a theft gives), each a loc clicked with Steal-from. `at.locIds`: the locs that give this
@@ -426,7 +433,7 @@ function build(core) {
         const any = [fletching.alternatives?.[gameval] ?? gameval].flat().map((entry) => named(entry?.item ?? entry)).filter(Boolean);
         return any.length > 1 ? { name: any[0], count, any } : { name: any[0] ?? named(gameval), count };
       }), outputs: [named(recipe.output)].filter(Boolean), ...makes(recipe.amount, recipe.amountMax),
-      at: null, members: recipe.members === true, ...(quests.length ? { quests } : {}), ...(recipe.unlock ? { unlocks: [recipe.unlock] } : {}) });
+      at: null, ...(quests.length ? { quests } : {}), ...(recipe.unlock ? { unlocks: [recipe.unlock] } : {}) });
   }
 
   const crafting = require("../plugins/skills/data/crafting.json");
@@ -761,16 +768,17 @@ function build(core) {
       inputs: [{ name: itemName(core.ItemIdentifiers?.COINS ?? 995) ?? "Coins", count: room.cost }],
       at: { house: true, room: { id: room.id, key: room.key }, outdoors: room.outdoors === true, basement: room.basement === true } });
   }
-  // The sawmill (npcs/Sawmill.plugin, data/sawmill.json): an operator's Buy-plank opens a make menu of logs (`at.menu`, the log to
-  // pick); each plank costs its log and its fee in coins. No XP: it supplies the furniture rows.
+  // The sawmill (npcs/Sawmill.plugin, data/sawmill.json): an operator's Buy-plank opens a make menu of logs (`at.menu`, the priced line to
+  // pick); each plank costs its log and its fee in coins. No XP: it supplies the furniture rows. Members' too, the
+  // plain plank included: on a free world the operators don't trade (Wiki, Sawmill operator).
   const sawmill = require("../plugins/npcs/data/sawmill.json");
+  const { priceLabel } = require("../plugins/npcs/Sawmill.plugin");
   for (const plank of sawmill.planks ?? []) {
     const log = itemName(plank.log), made = itemName(plank.plank);
     if (!log || !made) continue;
-    // Every plank but the plain one is members' (the item's flag).
-    add({ skill: "construction", kind: "make", name: made, level: null, xp: 0, tools: [], outputs: [made], members: membersItem(plank.plank),
+    add({ skill: "construction", kind: "make", name: made, level: null, xp: 0, tools: [], outputs: [made],
       inputs: [{ name: log, count: 1 }, { name: itemName(core.ItemIdentifiers?.COINS ?? 995) ?? "Coins", count: plank.cost }],
-      at: { npcs: sawmill.operators ?? ["Sawmill operator"], option: "Buy-plank", menu: log } });
+      at: { npcs: sawmill.operators ?? ["Sawmill operator"], option: "Buy-plank", menu: priceLabel(plank) } });
   }
 
   const masters = require("../plugins/skills/data/slayer-masters.json").masters ?? {};

@@ -83,6 +83,7 @@ function fakeApi() {
     },
     onNpcDialogueCondition: (fn) => { hooks.condition = fn; },
     onNpcHitModify() {},
+    onItemDropPolicy() {},
     onCanAttack: (handler) => hooks.attack.push(handler),
     onPlayerDeathDrops() {},
     onInterfaceActionButton() {},

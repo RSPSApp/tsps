@@ -116,8 +116,8 @@ export abstract class PrivateArea extends Area {
         return false;
     }
 
-    /** Optional default lifetime for floor items in this instance, in game ticks. */
-    public groundItemDespawnDelay(): number | null {
+    /** Optional default lifetime for floor items in this instance, in game ticks; `itemId` is the stack's item, when known. */
+    public groundItemDespawnDelay(_itemId?: number): number | null {
         return null;
     }
 

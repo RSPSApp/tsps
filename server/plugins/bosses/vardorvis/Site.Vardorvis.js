@@ -42,7 +42,7 @@ function areaClass() {
       return "Vardorvis' ritual site";
     }
 
-    /** Live: everything that lands on this room's floor lasts 18,000 ticks, tradeable or not (rsprox_transcripts/235/03344.txt). */
+    /** Live: everything that lands on this room's floor lasts 18,000 ticks, tradeable or not, a scroll box and what a player drops by hand included (rsprox_transcripts/235/03344.txt, 234/03285.txt t19379, t19398). */
     groundItemDespawnDelay() { return 18_000; }
 
     allowSummonPet() {

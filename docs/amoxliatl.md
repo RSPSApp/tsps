@@ -62,7 +62,7 @@ After every 2-4 standard attacks (Wiki) she uses a special: the first at random,
 
 ### The kill
 
-**Floor items.** Whatever lands on the room's floor, a kill's drops and what the player drops alike, tradeable or not, lasts 18,000 ticks (rsprox 237/01140, a Leagues world), through the room's `groundItemDespawnDelay`. The usual 200 or 300 ticks apply everywhere else.
+**Floor items.** What a kill leaves on the room's floor, tradeable or not, a scroll box too, lasts 18,000 ticks (rsprox 237/01140, a Leagues world), through the room's `groundItemDespawnDelay`. What the player drops by hand lasts the ordinary 300. The usual 200 or 300 ticks apply everywhere else, and a pile that is moved out of the room takes them there, its age starting again.
 
 As captured: her death (11532) and the pools going on the killing blow; 2 ticks later (`deathTicks`) "Your Amoxliatl kill count is: N." (varp 4403), "Fight duration: m:ss.cc" (timed from her rising, so the capture's 0:24.00 kill was 40 ticks), and the loot on her middle tile. The HUD fades 4 ticks after that. While the player stays, she rises at (1362, 4510), facing east with animation 11527, 28 ticks after the kill count and 30 ticks after the death animation (Leagues VI R1140, corroboration only: kill-to-rise intervals 7945–7973 and 8058–8086, with her removed on the kill-count tick). The Wiki's infobox gives a respawn of 29 ticks without saying what it counts from; no main-world recording shows a post-quest kill (R1695 has only the quest fight, where she doesn't die), so the recorded 28 stays until one does. [Wiki revision 15401516](https://oldschool.runescape.wiki/w/Special:PermanentLink/15401516)
 

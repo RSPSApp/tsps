@@ -28,6 +28,8 @@ export class ItemOnGroundManager {
     public static readonly DESPAWN_DELAY: number = 300
     /** Fired ammunition and thrown weapons: rsprox_transcripts/243/920587.txt adds adamant arrows with reveal=100, despawn=200. */
     public static readonly FIRED_AMMO_DESPAWN_DELAY: number = 200
+    /** What a monster's drop lasts in the open world (NpcDrops' MONSTER_DROP_DESPAWN_TICKS). */
+    public static readonly MONSTER_DROP_DESPAWN_DELAY: number = 200
     /** The reach for an item taken from a neighbouring tile (see playReachAnimation). */
     private static readonly TABLE_TAKE_SEQUENCE = "human_pickuptable_walkmerge";
     // World cycle whose ground-item pass has finished. Until then, an item that has
@@ -135,7 +137,7 @@ export class ItemOnGroundManager {
      * stack, not `item`, which never reaches the floor (issue 6832: a laid bird snare's merged stack outlived it).
      */
     public static register(item: ItemOnGround, keepLifetime = false): ItemOnGround {
-        const areaDelay = item.getPrivateArea()?.groundItemDespawnDelay?.();
+        const areaDelay = item.getPrivateArea()?.groundItemDespawnDelay?.(item.getItem().getId());
         if (item.despawnDelay == null && areaDelay != null) item.setDespawnDelay(areaDelay);
         // Check for merge with existing stackables.. A moved stack stays its own: a merge would restart the
         // other stack's timer and could make an owner-only stack public.
@@ -446,15 +448,25 @@ export class ItemOnGroundManager {
      * Moves a floor stack to `position` (out of an instance that is closing) as the same stack: its owner,
      * visibility, lifetime and the ticks it has already lain there carry over, so the move neither restarts
      * its despawn nor its owner-only time (Wiki: Drops). It arrives as an ordinary stack in `privateArea`.
+     * A room's own time applies in the room: a stack that has it and moves where the room does not give it
+     * takes the ordinary time there (200 for a monster's drop or fired ammunition, 300 otherwise) and its age starts again.
      */
     public static relocate(item: ItemOnGround, position: Location, privateArea: PrivateArea | null = null): ItemOnGround {
         this.deregister(item);
         const moved = new ItemOnGround(item.getState(), item.getOwner(), position, item.getItem(), item.getgoesGlobal(),
             -1, privateArea, false, item.pickupReplacement);
-        moved.setDespawnDelay(item.getDespawnDelay());
+        const itemId = item.getItem().getId();
+        const roomDelay = item.getPrivateArea()?.groundItemDespawnDelay?.(itemId) ?? null;
+        const roomsTime = roomDelay != null && item.getDespawnDelay() === roomDelay
+            && (privateArea?.groundItemDespawnDelay?.(itemId) ?? null) !== roomDelay;
+        moved.setDespawnDelay(!roomsTime ? item.getDespawnDelay()
+            : item.loot || item.firedAmmo ? this.MONSTER_DROP_DESPAWN_DELAY : this.DESPAWN_DELAY);
         moved.setEnabledOps(item.getEnabledOps());
-        moved.setTick(item.getTick());
-        moved.agedCycle = item.getAgedCycle();
+        if (roomsTime) moved.restartLifetime();
+        else {
+            moved.setTick(item.getTick());
+            moved.agedCycle = item.getAgedCycle();
+        }
         moved.givers = item.givers;
         moved.firedAmmo = item.firedAmmo;
         this.register(moved, true);

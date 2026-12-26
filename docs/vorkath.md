@@ -78,4 +78,4 @@ Left out:
 - The explosion line keeps `<col=ff3045>`: no explosion happened in these kills.
 - The spawn lands 8 tiles away, as in every recording; the Wiki says 10.
 
-**Floor items.** Whatever lands on the room's floor, a kill's drops and what the player drops alike, tradeable or not, lasts 18,000 ticks (rsprox 234/00787), through the room's `groundItemDespawnDelay`. The usual 200 or 300 ticks apply everywhere else.
+**Floor items.** What a kill leaves on the room's floor, tradeable or not, a scroll box too, lasts 18,000 ticks (rsprox 234/00787: 209 of the 213 stacks in the room), through the room's `groundItemDespawnDelay`. No drop by hand is recorded there: it lasts the ordinary 300, which is ours. The usual 200 or 300 ticks apply everywhere else, and a pile that is moved out of the room takes them there, its age starting again.

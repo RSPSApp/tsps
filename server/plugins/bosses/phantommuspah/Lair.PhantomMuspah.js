@@ -31,6 +31,14 @@ const WARNING_EXPRESSIONS = [589, 575, 589, 554, 590, 575, 591, 589, 554, 589, 5
 /** Per player: their lair while they are in it. */
 const sessions = new Map();
 
+let scrollBoxSet = null;
+function scrollBoxIds() {
+  if (scrollBoxSet) return scrollBoxSet;
+  const { ItemIdentifiers } = Common.core;
+  scrollBoxSet = new Set(Object.keys(ItemIdentifiers).filter((key) => key.startsWith("SCROLL_BOX_")).map((key) => ItemIdentifiers[key]));
+  return scrollBoxSet;
+}
+
 let AreaClass = null;
 
 function areaClass() {
@@ -47,8 +55,11 @@ function areaClass() {
       return "Phantom Muspah's lair";
     }
 
-    /** Live: everything that lands on this room's floor lasts 18,000 ticks, tradeable or not (rsprox_transcripts/234/03282.txt). */
-    groundItemDespawnDelay() { return 18_000; }
+    /**
+     * Live: what lands on this room's floor lasts 18,000 ticks, tradeable or not, what a player drops by hand included
+     * (rsprox_transcripts/234/03282.txt, 235/03329.txt t2394); a scroll box 200 (235/03329.txt t3033, t3602).
+     */
+    groundItemDespawnDelay(itemId) { return scrollBoxIds().has(itemId) ? 200 : 18_000; }
 
     /** Secrets of the North, and More Than Meets the Eye while the Muspah is fought. */
     getMusicTrack() {
@@ -295,7 +306,7 @@ function endOnDeath({ player }) {
       // The lost kill's loot may have joined a stack that lay there: an earlier kill's, or the player's own.
       ground.getItem().setAmount(Math.min(amount, ground.getItem().getAmount()));
     }
-    // The same stack, moved: it keeps the time it has lain there and its 200- or 300-tick life (Wiki: Drops).
+    // The same stack, moved: the room's time applies in the room, so outside it takes the ordinary time and its age starts again.
     manager.relocate(ground, exitLocation(), null);
   }
   session.end();

@@ -142,7 +142,7 @@ Not explained yet: 1703's last dash comes 17 ticks after the one before it (at a
 
 ### The kill
 
-**Floor items.** Whatever lands on the room's floor, a kill's drops and what the player drops alike, tradeable or not, lasts 18,000 ticks (rsprox 235/03344), through the room's `groundItemDespawnDelay`. The usual 200 or 300 ticks apply everywhere else.
+**Floor items.** Whatever lands on the room's floor, tradeable or not, a scroll box and what the player drops by hand included, lasts 18,000 ticks (rsprox 235/03344, 234/03285), through the room's `groundItemDespawnDelay`. The usual 200 or 300 ticks apply everywhere else, and a pile that is moved out of the room takes them there, its age starting again.
 
 - Death anim 10346 (npc-combat-defs).
 - Four ticks later:

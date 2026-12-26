@@ -289,10 +289,15 @@ function varpCorrection(transports, correction, seen) {
   return matches.map((row) => [row, COLUMNS.indexOf("varps"), varps]);
 }
 
-/** A row that is no way to travel (being arrested by Shantay, which ends in a locked cell): `removed` says why. */
-function removedRow(transports, correction, seen, validTile) {
+/**
+ * A way that is none to travel by (being arrested by Shantay, which ends in a locked cell): `removed` says why. A way the
+ * source states more than once, with other needs each time, goes whole: `rows` says how many.
+ */
+function removedRows(transports, correction, seen, validTile) {
   const { table, from, to, menu, id, removed } = correction;
-  if (!exactKeys(correction, ["table", "from", "to", "menu", "id", "removed"])
+  const several = Object.hasOwn(correction, "rows"), rows = several ? correction.rows : 1;
+  if (!exactKeys(correction, ["table", "from", "to", "menu", "id", "removed", ...(several ? ["rows"] : [])])
+      || (several && !(Number.isInteger(rows) && rows > 1))
       || !FILES.includes(`${table}.tsv`) || !validTile(from) || !validTile(to)
       || typeof menu !== "string" || !menu.trim() || !Number.isInteger(id)
       || typeof removed !== "string" || !removed.trim()) {
@@ -302,8 +307,8 @@ function removedRow(transports, correction, seen, validTile) {
   if (seen.has(selection)) throw new Error("Duplicate transport correction");
   seen.add(selection);
   const matches = (transports[table] || []).filter((row) => JSON.stringify(row.slice(0, 4)) === JSON.stringify([from, to, menu, id]));
-  if (matches.length !== 1) throw new Error(`Transport correction requires exactly one match; found ${matches.length}`);
-  return matches[0];
+  if (matches.length !== rows) throw new Error(`Transport correction requires exactly ${several ? rows : "one"} match${several ? "es" : ""}; found ${matches.length}`);
+  return matches;
 }
 
 /** A gate that opens partway through its quest: the source asks for the whole quest, the game for a stage of it (`stage`, a varbit). */
@@ -358,7 +363,7 @@ function applyCorrections(transports, input, itemGroups = null) {
       continue;
     }
     if (Object.hasOwn(correction, "removed")) {
-      removed.push([correction.table, removedRow(transports, correction, seen, validTile)]);
+      for (const row of removedRows(transports, correction, seen, validTile)) removed.push([correction.table, row]);
       continue;
     }
     if (Object.hasOwn(correction, "added")) {

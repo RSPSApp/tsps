@@ -3905,6 +3905,416 @@
       "menu": "Walk-up Stairs",
       "id": 21722,
       "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [3352, 3416, 0],
+      "to": [3369, 9763, 0],
+      "menu": "Operate Winch",
+      "id": 2350,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [3354, 3417, 0],
+      "to": [3369, 9763, 0],
+      "menu": "Operate Winch",
+      "id": 2350,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [3370, 3427, 0],
+      "to": [3352, 9817, 0],
+      "menu": "Operate Winch",
+      "id": 2351,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [3370, 3430, 0],
+      "to": [3352, 9817, 0],
+      "menu": "Operate Winch",
+      "id": 2351,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [3357, 2713, 0],
+      "to": [3359, 9128, 0],
+      "menu": "Enter Entry",
+      "id": 44596,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [2490, 10146, 0],
+      "to": [2492, 10147, 0],
+      "menu": "Open Door",
+      "id": 8959,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [2490, 10132, 0],
+      "to": [2492, 10131, 0],
+      "menu": "Open Door",
+      "id": 8960,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [2545, 10140, 0],
+      "to": [2545, 10142, 0],
+      "menu": "Attack Door-support",
+      "id": 2250,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [2599, 3425, 0],
+      "to": [2614, 3440, 0],
+      "menu": "Travel to platform Row boat",
+      "id": 30376,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [2453, 4476, 0],
+      "to": [2461, 4356, 0],
+      "menu": "Use Raw chicken -> Chicken Shrine",
+      "id": 12093,
+      "rows": 2,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [2810, 9314, 0],
+      "to": [2810, 9313, 0],
+      "menu": "Open Ancient Gate",
+      "id": 2922,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [2725, 10168, 0],
+      "to": [2726, 10168, 0],
+      "menu": "Open Gate",
+      "id": 23216,
+      "rows": 2,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [2590, 7819, 0],
+      "to": [2590, 7818, 0],
+      "menu": "Open Chained door",
+      "id": 61840,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [2615, 7838, 0],
+      "to": [2614, 7838, 0],
+      "menu": "Open Myrmel door",
+      "id": 61827,
+      "rows": 2,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [2604, 7817, 0],
+      "to": [2603, 7817, 0],
+      "menu": "Open Vitur door",
+      "id": 61836,
+      "rows": 2,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "agility_shortcuts",
+      "from": [2082, 9203, 0],
+      "to": [2076, 9203, 0],
+      "menu": "Squeeze-through Crevice",
+      "id": 60146,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [3353, 3416, 0],
+      "to": [3369, 9763, 0],
+      "menu": "Operate Winch",
+      "id": 2350,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [3352, 3418, 0],
+      "to": [3369, 9763, 0],
+      "menu": "Operate Winch",
+      "id": 2350,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [3371, 3428, 0],
+      "to": [3352, 9817, 0],
+      "menu": "Operate Winch",
+      "id": 2351,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [3371, 3429, 0],
+      "to": [3352, 9817, 0],
+      "menu": "Operate Winch",
+      "id": 2351,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [2490, 10162, 0],
+      "to": [2492, 10163, 0],
+      "menu": "Open Door",
+      "id": 8958,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [2490, 10148, 0],
+      "to": [2492, 10147, 0],
+      "menu": "Open Door",
+      "id": 8959,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [2545, 10146, 0],
+      "to": [2545, 10144, 0],
+      "menu": "Attack Door-support",
+      "id": 2250,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [1975, 4407, 3],
+      "to": [2510, 10019, 0],
+      "menu": "Climb-up Ladder",
+      "id": 10194,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [2600, 3425, 0],
+      "to": [2614, 3440, 0],
+      "menu": "Travel to platform Row boat",
+      "id": 30376,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [2454, 4477, 0],
+      "to": [2461, 4356, 0],
+      "menu": "Use Raw chicken -> Chicken Shrine",
+      "id": 12093,
+      "rows": 2,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [3271, 2463, 0],
+      "to": [3288, 8868, 1],
+      "menu": "Climb Steps",
+      "id": 57904,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [2593, 7806, 0],
+      "to": [2593, 7807, 0],
+      "menu": "Open Jovkai door",
+      "id": 61822,
+      "rows": 2,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [2614, 7838, 0],
+      "to": [2615, 7838, 0],
+      "menu": "Open Myrmel door",
+      "id": 61827,
+      "rows": 2,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [2435, 3519, 0],
+      "to": [1987, 5568, 0],
+      "menu": "Pass-through Opening",
+      "id": 28807,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "agility_shortcuts",
+      "from": [2656, 7816, 0],
+      "to": [2658, 7816, 0],
+      "menu": "Crawl-through Bush",
+      "id": 40787,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [3351, 3417, 0],
+      "to": [3369, 9763, 0],
+      "menu": "Operate Winch",
+      "id": 2350,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [3353, 3418, 0],
+      "to": [3369, 9763, 0],
+      "menu": "Operate Winch",
+      "id": 2350,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [3369, 3428, 0],
+      "to": [3352, 9817, 0],
+      "menu": "Operate Winch",
+      "id": 2351,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [3369, 3429, 0],
+      "to": [3352, 9817, 0],
+      "menu": "Operate Winch",
+      "id": 2351,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [2490, 10164, 0],
+      "to": [2492, 10163, 0],
+      "menu": "Open Door",
+      "id": 8958,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [2490, 10130, 0],
+      "to": [2492, 10131, 0],
+      "menu": "Open Door",
+      "id": 8960,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [2542, 10143, 0],
+      "to": [2544, 10143, 0],
+      "menu": "Attack Door-support",
+      "id": 2250,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [1974, 4408, 3],
+      "to": [2510, 10019, 0],
+      "menu": "Climb-up Ladder",
+      "id": 10194,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [2601, 3425, 0],
+      "to": [2614, 3440, 0],
+      "menu": "Travel to platform Row boat",
+      "id": 30376,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [2452, 4477, 0],
+      "to": [2461, 4356, 0],
+      "menu": "Use Raw chicken -> Chicken Shrine",
+      "id": 12093,
+      "rows": 2,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [2795, 9338, 0],
+      "to": [2799, 9340, 0],
+      "menu": "Search Bookcase",
+      "id": 2911,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [2809, 9314, 0],
+      "to": [2809, 9313, 0],
+      "menu": "Open Ancient Gate",
+      "id": 2923,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [3271, 2464, 0],
+      "to": [3288, 8868, 1],
+      "menu": "Climb Steps",
+      "id": 57904,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [2590, 7818, 0],
+      "to": [2590, 7819, 0],
+      "menu": "Open Chained door",
+      "id": 61840,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [2593, 7807, 0],
+      "to": [2593, 7806, 0],
+      "menu": "Open Jovkai door",
+      "id": 61822,
+      "rows": 2,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [2603, 7817, 0],
+      "to": [2604, 7817, 0],
+      "menu": "Open Vitur door",
+      "id": 61836,
+      "rows": 2,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [2657, 9875, 0],
+      "to": [2664, 9876, 0],
+      "menu": "Talk-to Winelda",
+      "id": 3447,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "agility_shortcuts",
+      "from": [2076, 9203, 0],
+      "to": [2082, 9203, 0],
+      "menu": "Squeeze-through Crevice",
+      "id": 60146,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "agility_shortcuts",
+      "from": [2668, 7837, 0],
+      "to": [2666, 7837, 0],
+      "menu": "Crawl-through Bush",
+      "id": 40787,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
     }
   ]
 }

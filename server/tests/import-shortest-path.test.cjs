@@ -424,6 +424,16 @@ test("an added row may ask for a stage of a quest by its varp (the gate on Brain
 const removeInput = { version: 1, corrections: [{ table: 'transports', from: [1, 1, 0], to: [2, 2, 0], menu: 'Talk-to Shantay', id: 4642, removed: 'an arrest' }] };
 const removeRows = () => ({ transports: [[[1, 1, 0], [2, 2, 0], 'Talk-to Shantay', 4642, null, null, null, null, 4], [[1, 1, 0], [3, 3, 0], 'Open Door', 9]] });
 
+test('a way the source states twice, once for each set of needs, goes whole when the correction says how many rows it has', () => {
+  const twice = () => ({ transports: [[[1, 1, 0], [2, 2, 0], 'Open Gate', 7, null, 'KEY=1'], [[1, 1, 0], [2, 2, 0], 'Open Gate', 7, '80 Thieving'], [[3, 3, 0], [4, 4, 0], 'Open Gate', 7]] });
+  const row = { table: 'transports', from: [1, 1, 0], to: [2, 2, 0], menu: 'Open Gate', id: 7, removed: 'refused' };
+  const transports = twice();
+  applyCorrections(transports, { version: 1, corrections: [{ ...row, rows: 2 }] });
+  assert.deepEqual(transports, { transports: [[[3, 3, 0], [4, 4, 0], 'Open Gate', 7]] });
+  for (const wrong of [row, { ...row, rows: 3 }]) assert.throws(() => applyCorrections(twice(), { version: 1, corrections: [wrong] }), /found 2/);
+  for (const rows of [0, 1, '2']) assert.throws(() => applyCorrections(twice(), { version: 1, corrections: [{ ...row, rows }] }), /Malformed/);
+});
+
 test('a removed row goes, and only it; one the source has dropped, a repeat or one without a reason changes nothing', () => {
   const data = removeRows();
   applyCorrections(data, removeInput);

@@ -2635,6 +2635,16 @@ test("a mark of grace is rolled when a lap is completed, and lasts 10 minutes fo
   assert.ok(draynor.marks.tiles.some((tile) => tile[0] === x && tile[1] === y && tile[2] === z), "on one of the course's mark tiles");
 });
 
+test("a lap of the Gnome Stronghold or Barbarian Outpost course can leave a mark on its one tile (Wiki: since 8 May 2024)", () => {
+  for (const [key, level, at] of [["gnome", 1, [2486, 3421, 2]], ["barbarian", 35, [2532, 3547, 1]]]) {
+    const { marks, beforeLast } = lapWithMarkRolls(key, createPlayer(3200, 3200, 0, level), [0]);
+    assert.equal(beforeLast, 0, key);
+    assert.deepEqual(marks.map(({ position }) => [position.getX(), position.getY(), position.getZ()]), [at], key);
+    assert.deepEqual([0.24, 0.26].map((roll) => markCount(key, level + 19, [roll])), [1, 0], `${key}: one in four`);
+    assert.deepEqual([0.04, 0.06].map((roll) => markCount(key, level + 20, [roll])), [1, 0], `${key}: a fifth of it 20 levels over`);
+  }
+});
+
 test("every course's loot tracker source is the cache's entry for it (enum 4976)", () => {
   const sources = CacheDefinitions.getEnumValues(4976);
   // The enum's names for courses this server names otherwise.
@@ -3843,6 +3853,20 @@ test("the Tree Gnome Village crumbled wall shows its rubble message box and cros
   assert.equal(ticks, 2, "free 2 ticks after the continue");
   assert.deepEqual(tileOf(player), [2509, 3254, 0]);
   assert.deepEqual(player.state.animations, [840], "the climb is not reset");
+});
+
+test("the crumbled wall's continue counts only while the player is still at the wall", () => {
+  const player = createPlayer(2509, 3251, 0);
+  const chains = [];
+  player.getDialogueManager = () => ({ startDialogues: (chain) => chains.push(chain), reset() {} });
+  const sender = player.getPacketSender();
+  player.getPacketSender = () => ({ ...sender, sendInterfaceRemoval() {} });
+  operate(player, 2185, [2509, 3253, 0]);
+  assert.equal(chains.length, 1);
+  player.setLocation(new Location(2509, 3240, 0));
+  chains[0].getDialogues().get(1).send(player);
+  assert.equal(player.getAttribute("agility.obstacle") == null, true, "no crossing starts");
+  assert.deepEqual(tileOf(player), [2509, 3240, 0]);
 });
 
 test("a confirm entry needs a mesbox", () => {

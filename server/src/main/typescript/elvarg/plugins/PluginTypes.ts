@@ -507,7 +507,7 @@ export interface PluginSpecialAttackDisabledEvent {
 export interface PluginCanLogoutEvent {
   player: any;
   allow: boolean | null;
-  /** Shown to the player when allow is false. */
+  /** Shown to the player when allow is false. An empty string refuses with no message. */
   reason?: string;
 }
 

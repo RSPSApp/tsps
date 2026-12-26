@@ -1,8 +1,0 @@
-{
-  "item": "Consumables/Potions",
-  "note": "2026-12-25, branch fix/potion-timers-at-a-server-stop: every save holds when it was made, so a timed potion effect (stamina, divine, Menaphite remedy, Prayer regeneration) has the time left then at the next login: after a server stop and a crash as after a logout. The boost cycle goes on from its 15-second segment (Wiki since 2026-12-08, and recorded; it was 12 seconds here). A stop that is called off changes nothing. Verified by server/tests/potion-timers-at-a-server-stop.test.cjs and in game with a real stop, a kill -9 and restarts. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/items/Potions.plugin.js",
-    "server/tests/potion-timers-at-a-server-stop.test.cjs"
-  ]
-}

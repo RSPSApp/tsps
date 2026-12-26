@@ -188,9 +188,16 @@ function spam(player, text) {
 
 const count = (player, key) => Math.max(0, Math.trunc(Number(player.getAttribute(key)) || 0));
 
+/** Kills that are not awakened, the quest's among them: his own count or the Combat Achievements' one, whichever is ahead. */
+function normalKills(player) {
+  const request = { player, monster: "Vardorvis", total: 0 };
+  api.emitCustomEvent("combat-achievements:count", request);
+  return Math.max(count(player, KILLS_ATTRIBUTE), Math.trunc(Number(request.total) || 0));
+}
+
 module.exports = {
   init, later, randomInt, pick, shuffle, toWorld, facing, tile, siteTile, graphic, sound, areaSound,
-  protectedFrom, strike, damage, lifesteal, formatTicks, preciseTiming, spam, count,
+  protectedFrom, strike, damage, lifesteal, formatTicks, preciseTiming, spam, count, normalKills,
   CYCLES_PER_TICK,
   INSIDE_ATTRIBUTE, KILLS_ATTRIBUTE, AWAKENED_KILLS_ATTRIBUTE, BEST_TICKS_ATTRIBUTE, AWAKENED_BEST_TICKS_ATTRIBUTE,
   get api() { return api; },

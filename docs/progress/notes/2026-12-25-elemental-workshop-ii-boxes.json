@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Elemental Workshop II",
-  "note": "2026-12-25, branch fix/elemental-workshop-ii-rsprox-parity: every box and menu of the quest, the workbench's make menu too, belongs to it alone. Ours (no public recording): an answer to one whose player has died, teleported or been moved, or that another box, window, creation menu or input prompt has replaced, gives nothing and closes nothing else; the start checks the first quest and the levels again as Yes is chosen. Before, a schematic or the quest's start could be had from a menu left open, and a last Continue closed a window opened over it.",
-  "implementedIn": [
-    "server/plugins/quests/elementalworkshopii/Boxes.ElementalWorkshopII.js",
-    "server/tests/elemental-workshop-ii-boxes.test.cjs"
-  ]
-}

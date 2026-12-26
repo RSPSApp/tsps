@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Getting Ahead",
-  "note": "2026-12-26, branch fix/headless-beast-stomp-camera-shake (https://github.com/RSPSApp/tsps/issues/10533): the Headless Beast's stomp shakes the camera only for players who have combat camera shakes on in All Settings, as every other shake does since #8207. Its rock, sounds and damage are the same either way. Checked by server/tests/getting-ahead-beast.test.cjs and server/tests/camera-shake-settings.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/GettingAhead.Quest.js",
-    "server/tests/getting-ahead-beast.test.cjs"
-  ]
-}

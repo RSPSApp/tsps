@@ -294,15 +294,38 @@ module.exports = function registerDragonSlayerQuest(api) {
     if (stage === STAGE_REPAIR_1 || stage === STAGE_REPAIR_2) return 3;
     return stage;
   }
+  /**
+   * The quest's varbits from the save, as [id, value] in the order they are sent. All of them are bits of
+   * varp dragonquestvar (177): 1832 bit 2, 3741 bit 6, 1835-1837 bits 8-10, 3742-3746 bits 11-15,
+   * 3747-3750 bits 17-20, 3751 bit 21, 3752 bit 22, 18306 bit 24 (cache rev 243).
+   */
+  function questVarbits(player) {
+    const stage = quest.getStage(player);
+    return [
+      [1832, oracleState(player) >= 2 ? 1 : 0], [SHORTCUT_VARBIT, player.getAttribute(ATTR_SHORTCUT) === true ? 1 : 0],
+      [3751, player.getAttribute(ATTR_NED_ASKED) === true ? 1 : 0],
+      [3752, saved(player, NED_KNOWS_ATTRIBUTE)], [18306, saved(player, EXPLAINED_ATTRIBUTE)],
+      ...OFFERING_VARBITS.map((id, bit) => [id, (offerings(player) >> bit) & 1]),
+      ...SHIP_VARBITS.map((id, bit) => [id, stage < STAGE_CRANDOR && stage >= [STAGE_REPAIR_1, STAGE_REPAIR_2, STAGE_REPAIR_3][bit] ? 1 : 0]),
+      ...[0, 1, 2, 3, 4].map((bit) => [3742 + bit, (saved(player, INSTRUCTIONS_ATTRIBUTE) >> bit) & 1]),
+    ];
+  }
   function syncState({player}) {
     unlockShortcutAfterLeaving(player);
-    const stage = quest.getStage(player), sender = player.getPacketSender();
-    sender.sendVarbit(1832, oracleState(player) >= 2 ? 1 : 0).sendVarbit(SHORTCUT_VARBIT, player.getAttribute(ATTR_SHORTCUT) === true ? 1 : 0)
-      .sendVarbit(3751, player.getAttribute(ATTR_NED_ASKED) === true ? 1 : 0)
-      .sendVarbit(3752, saved(player, NED_KNOWS_ATTRIBUTE)).sendVarbit(18306, saved(player, EXPLAINED_ATTRIBUTE));
-    OFFERING_VARBITS.forEach((id, bit) => sender.sendVarbit(id, (offerings(player) >> bit) & 1));
-    SHIP_VARBITS.forEach((id, bit) => sender.sendVarbit(id, stage < STAGE_CRANDOR && stage >= [STAGE_REPAIR_1, STAGE_REPAIR_2, STAGE_REPAIR_3][bit] ? 1 : 0));
-    for (let bit = 0; bit < 5; bit++) sender.sendVarbit(3742 + bit, (saved(player, INSTRUCTIONS_ATTRIBUTE) >> bit) & 1);
+    const sender = player.getPacketSender();
+    for (const [id, value] of questVarbits(player)) sender.sendVarbit(id, value);
+  }
+  /**
+   * A headless Quest Helper snapshot carries only the quest's registered varp (176); the bridge reads any
+   * other varp as 0 without asking for it. The guide reads varp 177 directly (VarplayerRequirement on
+   * DRAGONQUESTVAR: the Crandor shortcut bit 6, the asked-about bits 11-15, the used-offering bits 17-20),
+   * so without this it missed the shortcut and the offerings, and read every question as already asked
+   * (a clear bit). The runtime packs these varbits into varp 177 (cache layout). The in-client panel is
+   * sent the same values: the runtime applies this to its snapshots too.
+   */
+  function projectHelperState(request) {
+    if (!request?.player) return;
+    for (const [id, value] of questVarbits(request.player)) request.varbits[id] = value | 0;
   }
 
 
@@ -2106,4 +2129,5 @@ module.exports = function registerDragonSlayerQuest(api) {
   api.onObjectFirstClick(LOC.crandorShortcut, handleCrandorShortcutClick);
   api.onNpcDeath(handleNpcDeath);
   api.onCustomEvent("npc-drops:context", withholdWormbrainMap);
+  api.onCustomEvent("quest-helper:project-state", projectHelperState);
 };

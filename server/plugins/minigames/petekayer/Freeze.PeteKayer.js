@@ -135,20 +135,26 @@ function taken({ partners, pete }, tile) {
 /** Wiki: he plants a seed and moves east or west; it can't go on flowers already there. The freeze is lifted for that step alone. */
 function plant(session, partner) {
   const { npc } = partner;
-  const { GameObject, ObjectIdentifiers, ObjectManager, TimerKey } = Common.core;
   if (onFlowers(session, npc)) return;
   const at = npc.getLocation().clone();
   const dx = (Math.random() < 0.5 ? [1, -1] : [-1, 1]).find((x) => Session.free(session, at, x, 0) && !taken(session, at.transform(x, 0)));
   if (dx === undefined) return;
-  const flower = new GameObject(ObjectIdentifiers[freeze.flower], at, SCENERY, 0, session.area);
-  ObjectManager.register(flower, true);
-  session.flowers.push(flower);
   partner.to = at.transform(dx, 0);
-  partner.step = npc.getTimers().timers().get(TimerKey.FREEZE).ticks();
-  npc.getTimers().cancel(TimerKey.FREEZE);
-  npc.getMovementQueue().walkStep(dx, 0);
+  session.flowers.push(sow(session, partner, dx));
   npc.forceChat(overhead.planted);
   session.pete.forceChat(overhead.planting);
+}
+
+/** A seed where he stands, and the one step it lets him take; `refreeze` on the next tick. `foe`: { npc, step }. */
+function sow(session, foe, dx) {
+  const { npc } = foe;
+  const { GameObject, ObjectIdentifiers, ObjectManager, TimerKey } = Common.core;
+  const flower = new GameObject(ObjectIdentifiers[freeze.flower], npc.getLocation().clone(), SCENERY, 0, session.area);
+  ObjectManager.register(flower, true);
+  foe.step = npc.getTimers().timers().get(TimerKey.FREEZE).ticks();
+  npc.getTimers().cancel(TimerKey.FREEZE);
+  npc.getMovementQueue().walkStep(dx, 0);
+  return flower;
 }
 
 function refreeze(partner) {
@@ -212,4 +218,4 @@ function startOver(session) {
   session.pete.forceChat(stageOf(session).fallen);
 }
 
-module.exports = { NAME, begin, _test: { process, held, escaped } };
+module.exports = { NAME, begin, frozen, sow, refreeze, _test: { process, held, escaped } };

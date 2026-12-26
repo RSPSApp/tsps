@@ -17,6 +17,7 @@ const { PluginManager } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const { ObjectActionPacketListener } = require("../dist/net/packet/impl/ObjectActionPacketListener");
+const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
 
 const X = 1825, Y = 9973, WEST_X = 1802, WEST_Y = 9957;
 const SLAM = "The door slams shut and locks behind you.";
@@ -131,7 +132,7 @@ test("east Temple Door from the east (inside the den) stays locked", (t) => {
 });
 
 test("the west Temple Door stays locked without the temple key", (t) => {
-  const { player, messages } = actor(t, WEST_X - 1, WEST_Y);
+  const { player, messages } = actor(t, WEST_X, WEST_Y);
   tick(2);
   const before = at(player);
   click(player, WEST, WEST_X, WEST_Y);
@@ -139,4 +140,58 @@ test("the west Temple Door stays locked without the temple key", (t) => {
   assert.equal(locAt(WEST, WEST_X, WEST_Y) != null, true, "the west door is still shut");
   assert.equal(messages.includes(SLAM), false);
   assert.ok(Math.abs(at(player)[0] - before[0]) <= 1, "the player is not carried through");
+});
+
+const KEY = 23502;
+const EAST_ATTRIBUTE = "forthos:east-door-unlocked", WEST_ATTRIBUTE = "forthos:west-door-unlocked";
+const varbits = (t, player) => {
+  const sent = [];
+  t.mock.method(player.getPacketSender(), "sendVarbit", (id, value) => { sent.push([id, value]); return player.getPacketSender(); });
+  return sent;
+};
+
+test("the east door from inside: the carried key unlocks it for good, is kept, and is not needed again", (t) => {
+  const { player, messages } = actor(t, X, Y);
+  const sent = varbits(t, player);
+  player.getInventory().adds(KEY, 1);
+  tick(2);
+  click(player, EAST);
+  tick(5);
+  assert.deepEqual(at(player), [X - 1, Y], "out of the den");
+  assert.equal(player.getInventory().getAmount(KEY), 1, "the key is not used up");
+  assert.equal(player.getAttribute(EAST_ATTRIBUTE), 1);
+  assert.notEqual(player.getAttribute(WEST_ATTRIBUTE), 1, "the other door is still locked");
+  assert.deepEqual(sent.filter(([id]) => id === 8397 || id === 8398), [[8398, 1]]);
+  player.getInventory().delete(KEY, 1);
+  for (const x of [X, X - 1]) {
+    click(player, EAST);
+    tick(5);
+    assert.deepEqual(at(player), [x, Y], "both ways without the key");
+  }
+  assert.equal(messages.includes(SLAM), false, "an unlocked door does not lock behind them");
+  assert.ok(locAt(EAST, X, Y));
+});
+
+test("the west door: the key used on it unlocks it, both ways, and a login sends both doors", async (t) => {
+  const { player } = actor(t, WEST_X, WEST_Y);
+  player.getInventory().adds(KEY, 1);
+  tick(2);
+  const event = { player, object: locAt(WEST, WEST_X, WEST_Y), itemId: KEY, objectId: WEST, slot: 0, handled: false };
+  PluginManager.emitItemOnObject(event);
+  assert.equal(event.handled, true);
+  tick();
+  assert.ok(locAt(LEAF, WEST_X, WEST_Y + 1), "the leaf stands open on the tile north");
+  tick(4);
+  assert.deepEqual(at(player), [WEST_X, WEST_Y + 1]);
+  assert.equal(player.getAttribute(WEST_ATTRIBUTE), 1);
+  player.getInventory().delete(KEY, 1);
+  click(player, WEST, WEST_X, WEST_Y);
+  tick(5);
+  assert.deepEqual(at(player), [WEST_X, WEST_Y]);
+  assert.ok(locAt(WEST, WEST_X, WEST_Y), "shut again");
+  const saved = PlayerSave.fromPlayer(player).getAttributes?.() ?? PlayerSave.fromPlayer(player).attributes;
+  assert.equal(saved[WEST_ATTRIBUTE], 1, "saved with the character");
+  const sent = varbits(t, player);
+  PluginManager.emitPlayerLogin({ player, username: player.getUsername(), isNewAccount: false });
+  assert.deepEqual(sent.filter(([id]) => id === 8397 || id === 8398), [[8397, 1], [8398, 0]]);
 });

@@ -315,6 +315,7 @@
       "channelAnim": 11000,
       "sigilsGo": 43,
       "retreat": 45,
+      "$retreat": "the focus goes back to 0 on this tick too (capture, 7 of 7: rsprox 1693 tick 2946, normal world; 3276 ticks 29975 and 30131; 1104 ticks 24554, 25958, 26114 and 26270)",
       "remove": 49
     },
     "rain": {
@@ -393,6 +394,7 @@
       "failMax": 28,
       "removeAt": 52,
       "backAt": 55,
+      "focusBackAt": 56, "$focusBackAt": "capture: pmoon_boss_current_focus back to 4, 5 freezes of 5 (rsprox 1693 tick 2767, normal world; 3276 tick 30375; 1104 ticks 24270, 26766 and 26958)",
       "appearAnim": 11011,
       "crackAnim": 11032,
       "retrieveMessage": "You retrieve your weapon from within the cracked ice.",

@@ -119,7 +119,20 @@ module.exports=function registerFellowship({api,stage,advance,held,give,val,play
   }else if(s===310)v=npcId===IDRIA&&held(player,SKETCH)?'second-recruitment-talking-to-the-group-after-talking-to-the-spy':'using-the-serum-talking-to-'+who+'-before-making-the-sketch';
   else if(s===320)v='second-recruitment-talking-to-'+(npcId===AKRISAE?'akrisae-after-getting-the-second-recruitment-task-but-before-finishing-recruitment':'idria-after-getting-the-second-recruitment-task');
   else v='second-recruitment-talking-to-'+(npcId===IDRIA?'idria-after-recruiting-the-second-set-of-heroes':'the-akrisae-after-all-the-heroes-are-assembled');
-  play(player,npcId,PREFIX+v);return true;
+  play(player,npcId,PREFIX+v,v==='capturing-a-spy-talking-to-thaerisk-after-the-truth-serum-breaks'?steps=>withOffers(player,steps):undefined);return true;
+ }
+ /**
+  * Thaerisk's later talk, with the menu it says it has. The page ends it with "return to the initial options", which are those
+  * of the first talk after the teleorb: the seed until he has given it, the journey until it is used, and going on foot.
+  */
+ function withOffers(player,steps){
+  const first=require('../QuestRuntime').loadTranscripts(api)['While Guthix Sleeps'].variants[PREFIX+'capturing-a-spy-talking-to-the-group-after-planting-a-teleorb'];
+  const menu=first.find(step=>step.type==='choice'),has=(option,id)=>option.steps.some(step=>step.id===id);
+  const used=!!val(player,SARIM_ATTRIBUTE);
+  const options=menu.options.filter(option=>!(has(option,'z_F_Aq')&&val(player,FREE_SEED_ATTRIBUTE))&&!(has(option,'PZqoXK')&&used))
+   // With the seed he asks about the journey again: not once it is used.
+   .map(option=>used&&has(option,'z_F_Aq')?{...option,steps:option.steps.slice(0,option.steps.findIndex(step=>step.id==='z_F_Aq')+1)}:option);
+  return [...steps.filter(step=>step.type!=='jump'),...(options.length>1?[{...menu,options}]:[])];
  }
  function betty({player,npcId}){
   if(stage(player)<250||stage(player)>=280)return false;

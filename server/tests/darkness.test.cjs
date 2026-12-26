@@ -420,3 +420,38 @@ test("the Dorgesh-Kaan South Dungeon bites a real player without a light, not on
   assert.equal(damage.get(lit).length, 0, "a lit candle keeps the insects away");
   assert.equal(lit.getAttribute("darkness:no-light-ticks"), undefined);
 });
+
+test("the Sophanem Dungeon is dark (rsprox 3015/3016), and the bank above it is not", async () => {
+  const { CachePipeline } = require("../dist/game/cache/CachePipeline");
+  await CachePipeline.initialize(path.resolve(__dirname, ".."));
+  const { PluginManager } = require("../dist/plugins/PluginManager");
+  const Darkness = require("../plugins/world/Darkness.plugin");
+  const core = PluginManager.getCoreApi(), areas = [];
+  Darkness.register({ core, registerArea: (area) => areas.push(area), onItemDropPolicy() {}, onCanAttack() {}, log() {}, emitCustomEvent() {} });
+  const dungeon = areas.find((area) => area.getName() === "Sophanem Dungeon");
+  assert.ok(dungeon, "the dungeon is registered as dark");
+  // The maze the bank's ladder lands in (2166,4409), the giant scarab's cavern it links to, and the level below.
+  for (const [x, y, z] of [[2112, 4352, 2], [2175, 4415, 2], [2166, 4409, 2], [2297, 4298, 0], [2240, 4351, 0], [2403, 4233, 0], [2431, 4224, 0]]) {
+    assert.equal(Darkness.darkAreaAt(new core.Location(x, y, z))?.name, "Sophanem Dungeon", `${x},${y},${z} is in the dungeon`);
+  }
+  // The bank (2799,5160) and the cellar landing send darkness_level back to 0 in 3015: neither is dark.
+  for (const [x, y, z] of [[2799, 5160, 0], [2765, 5131, 0], [3315, 2796, 0], [2148, 4385, 0], [2176, 4409, 2]]) {
+    assert.equal(Darkness.darkAreaAt(new core.Location(x, y, z)), null, `${x},${y},${z} is outside it`);
+  }
+  const display = screen(), attributes = new Map(), inventory = [], equipment = [];
+  const player = {
+    isPlayer: () => true, getAsPlayer: () => player,
+    getAttribute: (key) => attributes.get(key), setAttribute: (key, value) => attributes.set(key, value),
+    getInventory: () => ({ getItems: () => inventory }), getEquipment: () => ({ getItems: () => equipment }),
+    getPacketSender: () => display, sendMessage() {},
+    getCombat: () => ({ getHitQueue: () => ({ addPendingDamage() {} }) }),
+  };
+  dungeon.process(player);
+  assert.equal(display.getVarbit(278), 3, "no light: darkness_level 3");
+  assert.equal(display.getVarbit(6719), 2, "and the minimap hidden");
+  assert.equal(display.overlay(), 96, "darkness_dark");
+  inventory.push(new core.Item(core.ItemIdentifiers.SAPPHIRE_LANTERN_3));
+  dungeon.process(player);
+  assert.equal(display.getVarbit(278), 1, "a lit sapphire lantern (2), as 3015 keeps it");
+  assert.equal(display.getVarbit(6719), 0, "the minimap back");
+});

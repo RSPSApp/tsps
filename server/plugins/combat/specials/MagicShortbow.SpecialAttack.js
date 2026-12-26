@@ -33,15 +33,15 @@ function buildMagicShortbowSpecialAttack(core) {
   const ANIMATION = new Animation(1074);
   const GRAPHIC = new Graphic(256, 30, 92);
 
+  function landingTicks(character, target) {
+    const distance = CombatPosition.distance(character, target);
+    // The core adds a processing tick for NPC targets.
+    return PROJECTILES.map((shot) => Math.ceil(RangedCombatMethod.projectileEnd(shot, distance) / 30) - (target.isNpc() ? 1 : 0));
+  }
+
   class MagicShortbowCombatMethod extends RangedCombatMethod {
     hits(character, target) {
-      const distance = CombatPosition.distance(character, target);
-      return PROJECTILES.map((shot) => {
-        const end = RangedCombatMethod.projectileEnd(shot, distance);
-        // The core adds a processing tick for NPC targets.
-        const delay = Math.ceil(end / 30) - (target.isNpc() ? 1 : 0);
-        return new PendingHit(character, target, this, { delay, hitAmount: 1 });
-      });
+      return landingTicks(character, target).map((delay) => new PendingHit(character, target, this, { delay, hitAmount: 1 }));
     }
 
     canAttack(character, target) {
@@ -67,7 +67,7 @@ function buildMagicShortbowSpecialAttack(core) {
         Projectile.createProjectile(player, target, 249, shot.delay, end, 40.75, 36.5)
           .withAngle(15).withProgress(11).sendProjectile();
       }
-      CombatFactory.decrementAmmo(player, target.getLocation(), 2);
+      this.payWhenRolled(character, target, 2, Math.max(...landingTicks(character, target)));
     }
 
     attackSpeed(character) {

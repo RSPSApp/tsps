@@ -1,4 +1,0 @@
-{
-  "item": "Quests/A Soul's Bane",
-  "note": "2026-12-24, branch fix/a-souls-bane-rsprox-parity: the five beasts of a round are placed anew each time, by the pattern all eleven recorded rounds share, instead of on one recording's tiles, none on another's; they roam three tiles. Sources: docs/quests/a-souls-bane/README.md. Existing task statuses are unchanged."
-}

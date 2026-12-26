@@ -559,7 +559,7 @@ module.exports = function createCavern(api, { quest, scenes, chats, bits, stages
     // rsprox.net 1858 (Leagues V) t29737-29797: keys still drop at stage 80 unless one is held.
     if (heldKey(player) !== null) return;
     const itemId = KEY_IDS[Math.floor(Math.random() * KEY_IDS.length)];
-    groundItems.registerLocation(player, new Item(itemId, 1), npc.getLocation(), player.getPrivateArea(), {
+    groundItems.registerLocation(player, new Item(itemId, 1), npc.getLocation(), npc.getPrivateArea(), {
       goesGlobal: false,
       despawnDelay: KEY_DESPAWN_TICKS,
     });

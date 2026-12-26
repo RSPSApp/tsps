@@ -592,3 +592,102 @@ test('nexus final delayed teleport rechecks reward eligibility before exiting', 
  objectAction(f,'teleport');f.p.setAttribute('achievement-diaries:rewards',{});
  for(let i=0;i<3;i++)core.TaskManager.process();assert.equal(House.houseFor(f.p),f.house);assert.equal(f.p.getAttribute('construction:nexus'),saved);
 });
+
+// Boat and Last Boat go to the player's own moored boat, chosen in the boat selection (934) as for the spell. Not captured.
+const BOAT_SELECTION = 934, BOAT_BUSY = 12393;
+const NO_FOCUS = 'Your boat needs to have a greater teleport focus on it for you to do that.';
+
+function moor(p, slot, dock, focus = 'Greater teleport focus') {
+  const { facilityNamed, setFacility } = require('../plugins/skills/sailing/BoatFacilities.Sailing');
+  const boat = { slot, type: 'sloop', name: [], cargo: [], location: { kind: 'docked', dock } };
+  setFacility(boat, 0, facilityNamed(focus));
+  p.getSailing().boats.push(boat);
+  return boat;
+}
+
+const dockTile = id => { const { landing } = core.Sailing.getDock(id); return [landing.x, landing.y, landing.z]; };
+const busyVarbit = p => p.getPacketSender().getVarbit(BOAT_BUSY) || 0;
+
+async function chooseBoat(f, slot) {
+  await f.conn.dispatch([{ type: 'dialogue_continue', widgetId: (BOAT_SELECTION << 16) | 5, childIndex: slot + 1 }]);
+  f.conn.processTurnPackets();
+}
+
+function visitor(t, host) {
+  const { p, conn } = connect(t, `pohscryguest${++actorIndex}`);
+  const messages = [], send = p.sendMessage.bind(p);
+  p.sendMessage = (message, ...rest) => { messages.push(message); return send(message, ...rest); };
+  p.moveTo(new core.Location(2542, 3096, 0)); p.setNeedsPlacement(false);
+  House.visitHouse(p, host.p.getUsername(), 6);
+  assert.equal(House.houseFor(p) === host.house, true);
+  return { ...host, p, conn, messages };
+}
+
+test("nexus Boat: the owner picks a boat and leaves the house for its dock; Last Boat goes to the one last teleported to", async t => {
+  const f = actor(t, { slots: ['teleport to boat'] });
+  moor(f.p, 0, 'port_sarim'); moor(f.p, 1, 'catherby'); moor(f.p, 2, 'musa_point', 'Teleport focus');
+  objectAction(f, 'teleport menu');
+  await pause(f, 'rows1', 0);
+  assert.equal(f.p.getInterfaceId(), BOAT_SELECTION);
+  assert.equal(House.houseFor(f.p) === f.house, true, 'nobody leaves before the choice');
+  await chooseBoat(f, 2);
+  assert.equal(House.houseFor(f.p) === f.house, true, 'a boat without the greater focus is refused');
+  assert.ok(f.messages.includes("You can't choose that boat at the moment."));
+  assert.equal(busyVarbit(f.p), 0);
+  objectAction(f, 'teleport menu');
+  await pause(f, 'rows1', 0);
+  await chooseBoat(f, 1);
+  assert.equal(House.houseFor(f.p) === null, true);
+  assert.deepEqual(at(f), dockTile('catherby'));
+  assert.equal(busyVarbit(f.p), 0);
+  assert.equal(f.p.getInterfaceId() === BOAT_SELECTION, false);
+  assert.equal(f.p.getAttribute('sailing:last-teleported-boat'), 1);
+
+  const again = actor(t, { slots: ['teleport to boat'] });
+  moor(again.p, 0, 'port_sarim'); moor(again.p, 1, 'catherby');
+  again.p.setAttribute('sailing:last-teleported-boat', 1);
+  objectAction(again, 'teleport menu');
+  await pause(again, 'rows2', 0);
+  assert.equal(House.houseFor(again.p) === null, true);
+  assert.deepEqual(at(again), dockTile('catherby'), 'no selection: straight to the last boat');
+});
+
+test("nexus Boat as the left-click, for a guest: their own boats, not the owner's", async t => {
+  const host = actor(t, { slots: ['teleport to boat'] });
+  moor(host.p, 0, 'catherby');
+  host.p.setAttribute('construction:nexus', { slots: [idOf('teleport to boat')], left: idOf('teleport to boat') });
+  const guest = visitor(t, host);
+  moor(guest.p, 0, 'port_sarim');
+  objectAction(guest, 'teleport');
+  for (let tick = 0; tick < 3; tick++) core.TaskManager.process();
+  assert.equal(guest.p.getInterfaceId(), BOAT_SELECTION);
+  await chooseBoat(guest, 0);
+  assert.equal(House.houseFor(guest.p) === null, true);
+  assert.deepEqual(at(guest), dockTile('port_sarim'));
+  assert.equal(House.houseFor(host.p) === host.house, true, 'the owner stays');
+});
+
+test('nexus Boat and Last Boat without a boat to go to: the refusal, and the player stays in the house', async t => {
+  for (const focus of [null, 'Teleport focus']) for (const rows of ['rows1', 'rows2']) {
+    const f = actor(t, { slots: ['teleport to boat'] });
+    if (focus) moor(f.p, 0, 'port_sarim', focus);
+    objectAction(f, 'teleport menu');
+    await pause(f, rows, 0);
+    assert.equal(f.messages.at(-1), NO_FOCUS);
+    assert.equal(House.houseFor(f.p) === f.house, true);
+    assert.equal(busyVarbit(f.p), 0);
+  }
+});
+
+test('nexus Boat chosen after the guest has been put out of the house takes them nowhere', async t => {
+  const host = actor(t, { slots: ['teleport to boat'] });
+  const guest = visitor(t, host);
+  moor(guest.p, 0, 'port_sarim');
+  objectAction(guest, 'teleport menu');
+  await pause(guest, 'rows1', 0);
+  host.house.exitHouse(guest.p, new core.Location(2542, 3096, 0));
+  const outside = at(guest);
+  await chooseBoat(guest, 0);
+  assert.deepEqual(at(guest), outside);
+  assert.equal(busyVarbit(guest.p), 0);
+});

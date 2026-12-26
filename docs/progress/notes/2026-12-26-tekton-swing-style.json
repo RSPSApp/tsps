@@ -1,0 +1,8 @@
+{
+  "item": "Raids/Chambers of Xeric",
+  "note": "2026-12-26, branch fix/tekton-swing-style: each of Tekton's swings rolls against the raider's defence bonus for its own style (Wiki, Tekton: stab, slash and crush) in place of the best of the three. The style of each animation is inferred from its name; no recording measures it. Checked by server/tests/cox-tekton-swing-style.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/minigames/cox/Tekton.ChambersOfXeric.js",
+    "server/tests/cox-tekton-swing-style.test.cjs"
+  ]
+}

@@ -1,7 +1,0 @@
-{
-  "item": "Core engine/Save persistence",
-  "note": "2026-12-26, branch fix/exits-that-stop-working-after-a-server-stop: a server stop saves players where they stand, and the exits of the Shellbane gryphon's cave and the Grotesque Guardians' roof only work for somebody whose own copy is running. A login in either place without a copy now puts the player where the exit leads, which also frees anyone an earlier stop left there. Somebody in the gryphon's cave for Troubled Tortugans keeps getting the quest's own copy. Verified by server/tests/shutdown-exits.test.cjs and by a real SIGTERM and restart. Task statuses unchanged.",
-  "implementedIn": [
-    "server/tests/shutdown-exits.test.cjs"
-  ]
-}

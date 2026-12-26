@@ -4,6 +4,25 @@
 
 const PLAYER_OPTIONS = { attack: 1, trade: 2, follow: 3 };
 
+// The cache's spell lists: enum 1981 gives each spellbook (varbit 4070's value) the enum of its spell objs, whose params
+// hold the button (596) and the name (601).
+const SPELLBOOK_VARBIT = 4070;
+const SPELLBOOKS = ["standard", "ancient", "lunar", "arceuus"];
+const SPELLBOOK_ENUM = 1981;
+const SPELL_WIDGET_PARAM = 596;
+const SPELL_NAME_PARAM = 601;
+
+/** The spell called `name` on spellbook `book`, as { widgetId, itemId }. */
+function spellOn(CacheDefinitions, book, name) {
+  const spells = CacheDefinitions.getEnumValues(CacheDefinitions.getEnumValues(SPELLBOOK_ENUM).get(book) ?? -1);
+  const wanted = name.trim().toLowerCase();
+  for (const itemId of spells?.values() ?? []) {
+    const params = CacheDefinitions.getItem(itemId)?.params;
+    if (String(params?.get(SPELL_NAME_PARAM) ?? "").toLowerCase() === wanted) return { widgetId: params.get(SPELL_WIDGET_PARAM), itemId };
+  }
+  return null;
+}
+
 module.exports = function registerTestingTools(ctx) {
   const { core, tool, z, player, find, send, status, sleepTicks, takeMessages, MAX_WAIT_TICKS } = ctx;
   const { World, PlayerRights, CombatFactory, CanAttackResponse, TeleportHandler, Location, CacheDefinitions, PluginManager } = core;
@@ -130,10 +149,17 @@ module.exports = function registerTestingTools(ctx) {
     "Cast a spell by its spellbook name (e.g. \"Varrock Teleport\", \"Humidify\", \"Ice Barrage\"), on a player or NPC if given, otherwise as a self-cast. The spellbook must be the right one for the spell.",
     { player, spell: z.string().min(1), target: target.optional(), ticks },
     async ({ player: username, spell, target: spec, ticks: wait }) => {
-      const found = CacheDefinitions.getSpellByName(spell);
+      const p = find(username);
+      // The player's own book first: a name can be on two (Ape Atoll Teleport). A client has no button for another book's.
+      const book = p.getPacketSender().getVarbit(SPELLBOOK_VARBIT);
+      const own = spellOn(CacheDefinitions, book, spell);
+      if (!own && SPELLBOOKS.some((_, other) => spellOn(CacheDefinitions, other, spell))) {
+        throw new Error(`${spell.trim()} is not in your spellbook (${SPELLBOOKS[book] ?? book}).`);
+      }
+      // Spells on no book's list keep the cache's name lookup.
+      const found = own ?? CacheDefinitions.getSpellByName(spell);
       if (!found) throw new Error(`No spell named "${spell}" in the cache`);
       const { widgetId, itemId } = found;
-      const p = find(username);
       if (!spec) {
         send(p, { type: "widget_action", widgetId, groupId: widgetId >>> 16, childId: widgetId & 0xffff, buttonNum: 1, option: "Cast", itemId });
       } else {

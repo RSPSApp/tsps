@@ -184,6 +184,55 @@ test("Can't Escape: Run left on or turned on is no failure until a step is taken
   assert.deepEqual(failures(still), RAN);
 });
 
+test('the "You ran." lines come two ticks after the step (227/1762: ran at 12988, told at 12990)', (t) => {
+  const player = enter(t);
+  pray(player, 'PROTECT_FROM_MISSILES');
+  player.setRunning(true);
+  const from = lairTile(player);
+  walk(player, [2855, 4259]);
+  World.tick();
+  assert.notDeepEqual(lairTile(player), from, 'the step');
+  assert.deepEqual(failures(player), []);
+  World.tick();
+  assert.deepEqual(failures(player), [], 'a tick after it');
+  World.tick();
+  assert.deepEqual(failures(player), RAN, 'two ticks after it');
+});
+
+test('a step with Run on as the Muspah falls still fails them, and not the next fight', (t) => {
+  const player = enter(t);
+  pray(player, 'PROTECT_FROM_MISSILES');
+  const fight = fightOf(player);
+  const { muspah } = fight;
+  // Straight to its last hitpoints, past the specials, the shockwave and the shield.
+  fight.specialsDone = 2;
+  fight.shockwaveStarted = true;
+  fight.shieldDone = true;
+  muspah.setHitpoints(5);
+  World.fixDice(player, muspah, [20]);
+  player.getCombat().attack(muspah);
+  /** Ticks until the shot on its way lands. */
+  const lands = () => (muspah.getCombat().getHitQueue().pendingHits[0]?.revealCycle ?? Infinity) - core.World.getProcessCycle();
+  assert.ok(World.until(() => lands() === 2, 20), 'the shot is on its way');
+  player.setRunning(true);
+  const from = lairTile(player);
+  // A walk click ends the attack, as in play.
+  player.getCombat().reset();
+  walk(player, besideFree(player));
+  World.tick();
+  assert.notDeepEqual(lairTile(player), from);
+  assert.deepEqual([fight.over, failures(player)], [false, []], 'the step, a tick before it falls');
+  World.tick();
+  assert.deepEqual([fight.over, failures(player)], [true, RAN], 'it falls');
+  player.setRunning(false);
+  assert.ok(World.until(() => fight.stopped, 20), 'the kill was counted');
+  assert.ok(!player.completed.includes("Can't Escape"));
+
+  assert.ok(World.until(() => fightOf(player)?.tick >= 4, 60), 'the next Muspah');
+  assert.deepEqual(failures(player), RAN, 'nothing said again');
+  assert.equal(fightOf(player).achievements.failed.has("Can't Escape"), false);
+});
+
 test("running fails Can't Escape and the Manipulator, once, but not Walk Straight Pray True", (t) => {
   const player = enter(t);
   pray(player, 'PROTECT_FROM_MISSILES');

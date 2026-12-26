@@ -1,7 +1,0 @@
-{
-  "item": "Quests/The Feud",
-  "note": "2026-12-25, branch review/the-feud-r3: \"You can count on me to find out.\" is in two boxes (rsprox.com 32902c15, t31620 and t31623; 286705da, t388 and t391; fbaa54ea, t2320 and t2323).",
-  "implementedIn": [
-    "server/tests/the-feud-play.test.cjs"
-  ]
-}

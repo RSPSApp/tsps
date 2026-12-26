@@ -627,12 +627,21 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   /**
    * A crop task's seed has taken root ("farming:planted"): not the click, which the weeds or a missing dibber may refuse. Each
    * allotment has its own value (rsprox.com 7c14bf15a5ec4c39bda004c1607d6323: 8556 sets 969 at t1108, 8554 sets 974 at t1407).
+   * Onions and cabbages planted before the gardener asks do not count (Wiki), so they are not told as planted either.
    */
   function plantedQuestCrop({ player, crop, patch }) {
     const task = cropTaskAt(crop, patch);
     if (!task || stage(player) < STAGE_BUILDING) return;
-    if (task.planted[patch.id]) vset(player, task.planted[patch.id], 1);
+    if (task.planted[patch.id] && vget(player, task.varbit) >= 1) vset(player, task.planted[patch.id], 1);
     if (task.key === "elstan" && vget(player, VARBIT_ELSTAN) === 1) vset(player, VARBIT_ELSTAN, ELSTAN_PLANTED);
+  }
+
+  /** Older saves may hold an allotment's planted value from before its gardener asked. */
+  function forgetEarlyCrops(player) {
+    for (const task of CROP_TASKS) {
+      if (vget(player, task.varbit) >= 1) continue;
+      for (const varbit of Object.values(task.planted)) if (vget(player, varbit) !== 0) vset(player, varbit, 0);
+    }
   }
 
   function cropTaskReady(player, task) {
@@ -2048,6 +2057,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
         refreshPatchObjects(player, site.sourceObject, [[site.objectTile.x, site.objectTile.y]]);
       }
     }
+    forgetEarlyCrops(player);
     sendSubVarbits(player);
     refreshQuestList(player);
     scheduleCropNotice(player);

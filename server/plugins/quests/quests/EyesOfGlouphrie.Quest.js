@@ -44,8 +44,9 @@
  *   system messages where the wiki transcript has no matching line.
  * - Monkey Madness I is not registered on this server, so its "progressed far enough"
  *   condition always answers false.
- * - the singing bowl's crystal-saw conversion is implemented; crystal saw charges
- *   (varbit 2514) are not tracked, and extracting sap from the pine tree is not.
+ * - the singing bowl's crystal-saw conversion, the saw's charges (varbit 2514) and getting sap from
+ *   a tree with a knife and a bucket are implemented by the item plugins; see
+ *   plugins/items/CrystalSaw.plugin.js and plugins/items/BucketOfSap.plugin.js.
  */
 const Saws = require("../../items/Saws");
 const { createRepair } = require("../eyesofglouphrie/Repair.EyesOfGlouphrie");

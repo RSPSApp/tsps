@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Witch's House",
-  "note": "2026-12-25, branch fix/witchs-house-rsprox-parity: before the diary is read the fountain has words of its own (rsprox.com b02447e6 t5831, 4dfe341f t746, cc7613ae t18295). Existing task statuses are unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/WitchsHouse.Quest.js",
-    "server/tests/witchs-house-capture.test.cjs"
-  ]
-}

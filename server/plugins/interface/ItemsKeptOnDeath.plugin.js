@@ -59,14 +59,15 @@ function getSettings(player) {
  * show as the player set them; with the PvP one off, clientscript 974 heads the lost items "DROPPED near where you die".
  * A PvP death has the level of the ground, and at least 1 (recorded: the PvP toggle alone downgrades a locked cape, 1463).
  * `monsterLevel`: the level of a death to no player, the higher of the level toggle's and the ground's.
+ * `levelToggle`: the level toggle's own, 0 when it is off.
  */
 function costsHere(player, settings) {
   const place = { player, pvp: false };
   pluginApi.emitCustomEvent("items-kept-on-death:place", place);
   if (!place.pvp && !settings.playerKill) {
-    return { ...settings, monsterLevel: Math.max(settings.wildernessLevel, core.PlayerDeathTask.deathWildernessLevel(player, false)) };
+    return { ...settings, levelToggle: settings.wildernessLevel, monsterLevel: Math.max(settings.wildernessLevel, core.PlayerDeathTask.deathWildernessLevel(player, false)) };
   }
-  return { ...settings, playerKill: true, byPlayer: settings.playerKill === true,
+  return { ...settings, levelToggle: settings.wildernessLevel, playerKill: true, byPlayer: settings.playerKill === true,
     wildernessLevel: Math.max(1, settings.wildernessLevel, core.PlayerDeathTask.deathWildernessLevel(player, true)) };
 }
 
@@ -114,11 +115,13 @@ function getKeptItems(player, count, settings) {
     && core.PlayerDeathTask.protectsCosmetics(player, null);
   // The keep hook cannot see these toggles. A PvM preview is 0, so a PvM-only keep still applies.
   player.setAttribute("items-kept-on-death:preview-pvp", settings.playerKill ? 1 : 0);
+  player.setAttribute("items-kept-on-death:preview-level", settings.levelToggle);
   try {
     return core.PlayerDeathTask.getKeptItems(player, count, cosmetics, undefined,
       settings.playerKill ? undefined : null);
   } finally {
     player.setAttribute("items-kept-on-death:preview-pvp", 0);
+    player.setAttribute("items-kept-on-death:preview-level", 0);
   }
 }
 

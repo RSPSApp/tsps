@@ -6,9 +6,13 @@ module.exports = function registerDragonKnifeSpecialAttack(api) {
   const ANIMATION = new Animation(8291); // HUMAN_DRAGON_TKNIVES_SPEC
   const POISON_ANIMATION = new Animation(8292); // HUMAN_DRAGON_TKNIVES_SPEC_POISON
 
+  function landingTicks(character, target) {
+    return RangedCombatMethod.playerHitDelays(character, target, CombatPosition.projectileDistance(character, target))[0];
+  }
+
   class DragonKnifeCombatMethod extends RangedCombatMethod {
     hits(character, target) {
-      const hitDelay = RangedCombatMethod.playerHitDelays(character, target, CombatPosition.projectileDistance(character, target))[0];
+      const hitDelay = landingTicks(character, target);
       return [
         new PendingHit(character, target, this, hitDelay),
         new PendingHit(character, target, this, hitDelay),
@@ -38,7 +42,7 @@ module.exports = function registerDragonKnifeSpecialAttack(api) {
       Sounds.sendSound(character, Sound.THROW_DART);
       Projectile.createProjectile(character, target, 1629, 30, 60, 40, 36).sendProjectile();
       Projectile.createProjectile(character, target, 1629, 26, 64, 43, 36).sendProjectile();
-      CombatFactory.decrementAmmo(player, target.getLocation(), SPECIAL_AMMO_COST);
+      this.payWhenRolled(character, target, SPECIAL_AMMO_COST, landingTicks(character, target));
     }
   }
 

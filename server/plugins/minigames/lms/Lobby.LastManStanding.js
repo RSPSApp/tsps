@@ -178,17 +178,21 @@ function joinLisa({ player }) {
 
 // ---------------------------------------------------------------- entry rules
 
+const dayOf = (ms) => Math.floor(ms / DAY_MS);
+
+/**
+ * How often the player forfeited today. Wiki: three times a day bars them "for the rest of the day". Ours, no source
+ * says: the day ends at 00:00 UTC, as this server's other daily limits do, and a forfeit counts for the day it is made on.
+ */
 function forfeitsToday(player) {
-  const record = player.getAttribute(Common.ATTRIBUTES.forfeits);
-  if (!record || Date.now() - record.since > DAY_MS) return 0;
-  return record.count;
+  const { since, count } = player.getAttribute(Common.ATTRIBUTES.forfeits) ?? {};
+  if (!Number.isInteger(since) || !Number.isInteger(count) || count < 0) return 0;
+  return dayOf(since) === dayOf(Date.now()) ? count : 0;
 }
 
-/** A forfeit in a ranked game counts towards the day's three (Wiki). */
+/** A forfeit in a ranked game counts towards the day's three (Wiki). `since` is the last one's time. */
 function forfeited(player) {
-  const record = player.getAttribute(Common.ATTRIBUTES.forfeits);
-  const fresh = !record || Date.now() - record.since > DAY_MS;
-  player.setAttribute(Common.ATTRIBUTES.forfeits, { since: fresh ? Date.now() : record.since, count: (fresh ? 0 : record.count) + 1 });
+  player.setAttribute(Common.ATTRIBUTES.forfeits, { since: Date.now(), count: forfeitsToday(player) + 1 });
 }
 
 function isIronman(player) {

@@ -1,23 +1,13 @@
 const agilityWaived = require("../../AgilityWaiver");
-const { Anim } = require("../Constants.Agility");
 const { forced, stopRun } = require("../StopRun.Agility");
-const { ShortcutAnim, between, climbOver, ordered, pipe } = require("./Builders.Agility");
+const { ShortcutAnim, between, climbOver, ordered, pipe, stoneHops } = require("./Builders.Agility");
 
 /** The Crabclaw Caves' slips and climbs, as recorded (crabclawStones, crabclawRocks). */
 const FALL_OVER = 846;
-const HOP_SOUND = 2461;
 const CLIMB_SOUND = 2454;
 const SLIP_SOUND = 2493;
 const SPLASH_SOUND = 1658;
 const WATERSPLASH = 68;
-
-/** One hop onto `tile`: the player is there on the tick it starts, and the client draws the jump over the next. */
-const crabclawHop = (tile) => [
-  { move: tile, anim: Anim.JUMP, delay: 15, speed: [30, 45], ticks: 0 },
-  { tele: tile, preserveForceMovement: true },
-  { sound: HOP_SOUND, delay: 15 },
-  { wait: 2 },
-];
 
 /**
  * A step after a wait, before the player is moved: what else has put them in a forced move since has them, and the crossing is
@@ -119,14 +109,14 @@ module.exports = {
     const setOff = (context) => [{ face: path(context)[0] }, { wait: 1 }, stillAble(level), { msg: "You attempt to cross the stepping stones." }];
     return {
       route: (context) => ordered(context.pos, ends)[0],
-      steps: (context) => [...setOff(context), ...path(context).flatMap(crabclawHop), { msg: "You successfully make it to the other side." }],
+      steps: (context) => [...setOff(context), ...stoneHops(...path(context)), { msg: "You successfully make it to the other side." }],
       keepAnimation: true, // no recording resets it
       canFail: westwards,
       fail: {
         keepAnimation: true,
         steps: (context) => [
           ...setOff(context),
-          ...crabclawHop(path(context)[0]),
+          ...stoneHops(path(context)[0]),
           { msg: "You slip and fall into the water." },
           { say: "Crikey!" },
           { move: water, anim: ShortcutAnim.FALL_INTO_WATER_LEFT, speed: [22, 35], dir: "west", ticks: 0 },

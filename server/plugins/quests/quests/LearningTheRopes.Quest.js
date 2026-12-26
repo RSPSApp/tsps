@@ -12,12 +12,12 @@
  * Completion follows the tutorial's step listener (Common.TutorialIsland.onStep), so the
  * quest completes at 671 - exactly where the tutorial's first Wind Strike hands off and
  * where it used to send its own completion message (Combat.TutorialIsland). The starter
- * kit (bronze tools, runes and the 25 banked coins, the wiki's reward list) is granted by
+ * kit (bronze tools, runes and the 25 coins, the wiki's reward list) is granted by
  * Leave.TutorialIsland.complete() on arriving in Lumbridge; this file only mirrors the
  * tutorial stage on login so accounts from before the quest resync.
  *
  * Rewards (OSRS Wiki): 1 Quest point, access to the mainland, the Lumbridge Home Teleport,
- * the tutorial's equipment and runes, and 25 coins in the bank.
+ * the tutorial's equipment and runes, and 25 coins in the bank (in hand for an Ultimate Ironman: ours).
  */
 module.exports = function registerLearningTheRopesQuest(api) {
   const Tutorial = require("../../areas/tutorialisland/Common.TutorialIsland");

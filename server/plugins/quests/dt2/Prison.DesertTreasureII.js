@@ -685,6 +685,7 @@ module.exports = function registerSucellusPrison(api) {
   }
 
   function startDefence(player, area) {
+    if (!atArea(player, area)) return; // left since the click: they are lit again on the way back (`handleResume`)
     // 1703: Jhallan 12354, attackable, his 1,500 hitpoints on the boss bar (6099/6100, 12401), spotanim 2387.
     const jhallan = spawnJhallan(area, player, N.JHALLAN_4, ...DEFENCE_TILE, JHALLAN_HP);
     jhallan.setHitpointsLocked?.(true);
@@ -705,6 +706,11 @@ module.exports = function registerSucellusPrison(api) {
     defences.delete(player);
     player.setAttribute(JHALLAN, null);
     player.getPacketSender().sendVarbit(12401, 0);
+  }
+
+  /** Jhallan and his bar go with a player who leaves the prison; the firecrackers can be lit again on the way back. */
+  function handleLeave({ player, area }) {
+    if (defences.has(player)) endDefence(player, area);
   }
 
   /** "<col=e00a19>You have been frozen!</col>" (1703): anim 9888 and spotanim 2302 on Jhallan, sound 6656, spotanim 369. */
@@ -860,6 +866,7 @@ module.exports = function registerSucellusPrison(api) {
   api.onCustomEvent("dt2:sucellus-prison-start", handleStart);
   api.onCustomEvent("dt2:sucellus-prison-resume", handleResume);
   api.onCustomEvent("dt2:sucellus-prison-process", handleProcess);
+  api.onCustomEvent("dt2:sucellus-prison-leave", handleLeave);
   api.onCustomEvent("food:area", allowPrisonFood);
   api.onPlayerBeforeDeath(handlePrisonBeforeDeath);
   api.onCustomEvent("items-kept-on-death:notice", deathNotice);

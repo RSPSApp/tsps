@@ -482,17 +482,39 @@ module.exports = function createStranglewood(api, ctx) {
   const MEETING_EXIT = [3499, 2971, 0];
   const FIGURE_EXIT = { anim: 714, animDelay: 18, spot: 111, spotDelay: 19, spotHeight: 92, sound: 200, soundDelay: 18 };
   const MEETING_PENDING = "desert-treasure-ii:first-medallion-meeting-pending";
+  /**
+   * From the click on the vault's door until her last word. The recording takes the side tabs, the minimap and every option on
+   * NPCs, objects and items for that long (1703, 4268 to 4297); nobody tries to close her talk there, so that nothing does is ours.
+   */
+  const inMeeting = (p) => p.getAttribute(MEETING_PENDING) === true;
   function startPursuerMeeting(p, { talk, setCutscene }) {
+    if (inMeeting(p)) return; // a second click on the door, under the black
     const previous = owned(p).meetingFigure;
     if (previous?.isRegistered?.()) api.removeNpc(previous);
     p.setAttribute(MEETING_PENDING, true);
     p.getMovementQueue?.().reset?.();
     const stillComing = onTheWay(p), screen = ghorrock.blackout(p);
-    nextTicks(p, 2, () => {
-      // Teleported out or dead meanwhile: she waits for the next visit, and the screen opens.
-      if (!stillComing()) return screen.lift(false);
+    let figure = null, over = false;
+    const step = (ticks, action) => nextTicks(p, ticks, () => {
+      if (over || !inMeeting(p)) return;
+      if (stillComing()) return action();
+      // Teleported out or dead meanwhile: she waits for the next visit.
+      over = true;
+      p.setAttribute(MEETING_PENDING, false);
+      if (figure?.isRegistered?.()) api.removeNpc(figure);
+      owned(p).meetingFigure = null;
+      p.getDialogueManager().reset();
+      p.getPacketSender().sendInterfaceRemoval();
+      setCutscene(p, false);
+      screen.lift(false);
+    });
+    // Asked every tick until her last word, as a teleport cast in the black lands during the talk: the screen, the tabs and the
+    // minimap are theirs at once.
+    const watch = () => step(1, watch);
+    watch();
+    step(2, () => {
       setCutscene(p, true);
-      const figure = api.spawnNpc?.({ id: FIGURE, x: FIGURE_TILE[0], y: FIGURE_TILE[1], z: FIGURE_TILE[2], wanderRadius: 0, owner: p, ownerOnly: true });
+      figure = api.spawnNpc?.({ id: FIGURE, x: FIGURE_TILE[0], y: FIGURE_TILE[1], z: FIGURE_TILE[2], wanderRadius: 0, owner: p, ownerOnly: true });
       owned(p).meetingFigure = figure;
       figure?.setPositionToFace?.(p.getLocation?.());
       screen.lift();
@@ -586,6 +608,6 @@ module.exports = function createStranglewood(api, ctx) {
   return {
     STEP, KEY_GIVEN, setStep, stepValue, keyGiven, inCutscene: (p) => p.__dt2KasondeScene === true,
     leaveCutscene, ruinsAction, guardTemple, templeCleared, templeKasondeTile, setTempleDoors, TEMPLE_LANDING, TEMPLE_MEETING, TEMPLE_DOORS,
-    enterArena, arenaOf, keyAction, keyLine, kasondeCutscene, kasondeFight, ambush, startPursuerMeeting, endPursuerMeeting,
+    enterArena, arenaOf, keyAction, keyLine, kasondeCutscene, kasondeFight, ambush, startPursuerMeeting, inMeeting, endPursuerMeeting,
   };
 };

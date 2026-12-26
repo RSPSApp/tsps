@@ -5,7 +5,7 @@
  * the Whisperer boss plugin's, started for a quest player through "whisperer:quest-eligible".
  */
 const { onTheWay, taken } = require("../../world/Landing");
-const { holds, sceneLayers, lastingLayer } = require("../../world/AtmosphereOverlay");
+const { sceneLayers, lastingLayer } = require("../../world/AtmosphereOverlay");
 const { ownsAnywhere } = require("../OwnedItems.Quests");
 
 module.exports = function registerLassar(api, ctx) {
@@ -880,29 +880,27 @@ module.exports = function registerLassar(api, ctx) {
     freeze(p, true);
     animate(p, 8584);
     sound(p, 4311);
-    let layer = fade(p, true); // the scene's own; what has taken the overlay since stays
-    const lift = () => { if (holds(p, layer)) layer = fade(p, false); };
+    const stillComing = onTheWay(p), screen = sceneLayers(p, fade(p, true));
     minimap(p, true);
-    const stillComing = onTheWay(p);
     let left = false;
     nextTicks(p, 7, () => {
       // Teleported out or dead meanwhile: they do not wake beside Ketla, and the scene is not told again.
       if (!stillComing()) {
         left = true;
-        lift();
+        screen.lift(() => fade(p, false), false);
         minimap(p, false);
         return;
       }
       p.moveTo(new core.Location(KETLA_TILE[0], KETLA_TILE[1], 0));
       update(p, { cameTo: true });
       ctx.ensureKetla?.(p);
-      lift();
+      screen.lift(() => fade(p, false));
       minimap(p, false);
     });
     nextTicks(p, 10, () => {
       scenes.delete(p);
       freeze(p, false);
-      if (holds(p, layer)) sender(p).closeSubInterfaceMount(layer);
+      screen.close();
       if (!left) talk(p, N.KETLA, "the-whisperer-talking-to-ketla-after-coming-to");
     });
   }

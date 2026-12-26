@@ -7,7 +7,7 @@
  * functions.
  */
 const { holds, sceneLayers } = require("../../world/AtmosphereOverlay");
-const { died, onTheWay } = require("../../world/Landing");
+const { died, onTheWay, taken } = require("../../world/Landing");
 
 module.exports = function registerDesertTreasureIIFinale(api, dt2) {
   const { createQuestLockpicking } = require("../QuestLockpicking");
@@ -175,7 +175,7 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
   }
   /**
    * Runs [tick, action] pairs; the scene's name holds `inScene` until its last step. An action gets `there`: whether the player is
-   * alive and nothing but the scene has moved them since it began.
+   * alive and nothing but the scene has moved them since it began. It is returned too, for what outlasts the steps.
    */
   function scene(p, name, steps) {
     let still = onTheWay(p);
@@ -191,6 +191,7 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
         if (ticks === last) scenes.delete(p);
       });
     }
+    return there;
   }
   const inScene = (p, name) => (name ? scenes.get(p) === name : scenes.has(p));
   /**
@@ -413,12 +414,20 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
     if (inScene(p) || !p.getAttribute(A.FINAL_CELL_CHEST) || p.getAttribute(A.FINAL_FIGURE_STARTED)) return true;
     face(p, 512);
     blockMovement(p, true);
-    scene(p, "altar", [
-      [1, (there) => {
-        if (there()) darken(p);
+    // Whoever dies or lands elsewhere has all of it back, and the altar plays its scene again. A death or a teleport under way
+    // keeps hold of their feet until its own end.
+    const leave = () => {
+      scenes.delete(p);
+      endAltar(p);
+      blockMovement(p, taken(p));
+    };
+    const step = (action) => (there) => (there() ? action() : leave());
+    const there = scene(p, "altar", [
+      [1, step(() => {
+        darken(p);
         dt2.statement(p, "");
-      }],
-      [3, () => {
+      })],
+      [3, step(() => {
         sender(p).sendInterfaceRemoval();
         // rsprox 1703 [16418] (344124-344246): cutscene_status 1, minimap_state 2, the options
         // hidden and the side tabs closed, so nothing can end the altar's chat halfway.
@@ -430,15 +439,32 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
           face(figure, 512);
           owned(p).altarFigure = figure;
         }
-      }],
-      [5, (there) => lift(p, there)],
-      [10, () => {
+      })],
+      [5, step(() => lift(p, there))],
+      [10, step(() => {
         closeFade(p);
         p.setAttribute("desert-treasure-ii:final-altar-scene", true);
         dt2.startTranscript(api, p, N.MYSTERIOUS_FIGURE_3, PAGE, "the-desert-treasure-inspecting-the-altar-in-the-temple");
-      }],
+      })],
     ]);
+    // Asked every tick until the fight, her talk included.
+    const watch = () => later(p, 1, () => {
+      if (!inScene(p, "altar") && p.getAttribute("desert-treasure-ii:final-altar-scene") !== true) return;
+      if (there()) watch();
+      else leave();
+    });
+    watch();
     return true;
+  }
+  /** What the altar's scene took: her figure and talk, the tabs, the minimap and the screen. */
+  function endAltar(p) {
+    if (p.getAttribute("desert-treasure-ii:final-altar-scene") === true) p.getDialogueManager?.()?.reset?.();
+    sender(p).sendInterfaceRemoval?.();
+    const actors = owned(p);
+    if (actors.altarFigure) { api.removeNpc(actors.altarFigure); actors.altarFigure = null; }
+    p.setAttribute("desert-treasure-ii:final-altar-scene", false);
+    setCutsceneInterface(p, false);
+    closeFade(p);
   }
   function startFigureFight(p) {
     p.setAttribute("desert-treasure-ii:final-altar-scene", false);
@@ -1260,16 +1286,8 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
     }
     // The altar's chat outlives its scene steps (it opens on the last one), so the flag counts too.
     if (playing === "altar" || playing === "fight" || player.getAttribute("desert-treasure-ii:final-altar-scene") === true) {
-      if (player.getAttribute("desert-treasure-ii:final-altar-scene") === true) {
-        player.getDialogueManager?.()?.reset?.();
-        sender(player).sendInterfaceRemoval?.();
-      }
-      const actors = owned(player);
-      if (actors.altarFigure) { api.removeNpc(actors.altarFigure); actors.altarFigure = null; }
-      player.setAttribute("desert-treasure-ii:final-altar-scene", false);
-      setCutsceneInterface(player, false);
+      endAltar(player);
       blockMovement(player, false);
-      closeFade(player);
     }
   }
   function handleLogout(player) {

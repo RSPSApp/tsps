@@ -2,11 +2,12 @@
 // Desert Treasure II: the scenes that end by moving the player (the boat to the Stranglewood and the ways in there, the way into Ghorrock Prison, the
 // guard's ambush, the escape from the cell, the Scar's rift and its memory room) belong to where the player was when they began.
 // A player who teleports out or dies meanwhile isn't moved by them any more; one who stays gets all of it. And what every scene
-// without a title has over the screen (dt2-chapter-title-screen.test.cjs has the titles), with somebody else's layer there on any tick.
+// without a title has over the screen (dt2-chapter-title-screen.test.cjs has the titles), with somebody else's layer there on any tick,
+// and what a player who leaves one on any tick gets back, and how it goes on when they are back.
 // Every plugin is loaded and the world ticks; the clicks are the player's own. Supplied, not played: the account, its quest
 // progress and where it stands.
 const assert = require("node:assert/strict");
-const { before, test } = require("node:test");
+const { afterEach, before, test } = require("node:test");
 const { boot } = require("./helpers/scenario.cjs");
 const { bossVisit } = require("./helpers/boss-visit.cjs");
 const { MultiChatboxPrompt } = require("../dist/game/model/menu/MultiChatboxPrompt");
@@ -21,8 +22,25 @@ before(async () => {
   new (require("../dist/game/definition/loader/impl/NpcDefinitionLoader").NpcDefinitionLoader)().load();
 });
 
+/**
+ * A player leaves the world with their areas before the next one comes, and nothing here holds on to them: a test may play a scene
+ * a hundred times, and all of them would stay in memory to the end of the file.
+ */
+let visits = [];
+function clear() {
+  const over = visits.splice(0);
+  for (const { v } of over) if (v.player.isRegistered()) v.core.World.getRemovePlayerQueue().push(v.player);
+  over[0]?.v.core.World.process();
+  for (const { end } of over) end();
+}
+afterEach(clear);
+/** The helper listens for each player's combat tasks, which no test here asks for. */
+const TASKS = ["completed", "complete", "failed"].map((name) => `combat-achievements:${name}`);
 async function visit(t, at, progress = {}, inventory = [{ item: VARROCK_TELEPORT, amount: 2 }], stage = CHAPTERS_STAGE) {
-  const v = await bossVisit(t, { at, quests: { all: "complete", [QUEST]: stage }, inventory });
+  let end;
+  const v = await bossVisit({ after: (remove) => { end = remove; } }, { at, quests: { all: "complete", [QUEST]: stage }, inventory });
+  for (const name of TASKS) v.PM.customEventHooks.get(name).pop();
+  visits.push({ v, end });
   for (const [key, value] of Object.entries(progress)) v.player.setAttribute(PREFIX + key, value);
   v.PM.emitPlayerLogin({ player: v.player, username: v.player.getUsername() });
   v.at = () => { const at = v.player.getLocation(); return [at.getX(), at.getY(), at.getZ()]; };
@@ -154,7 +172,7 @@ async function atEscape(t) {
   v.player.setAttribute(PREFIX + "sucellus-cell-entered", true);
   v.player.setAttribute(PREFIX + "sucellus-cell-progress", 6);
   const line = { player: v.player, npcId: v.core.NpcIdentifiers.ASSASSIN_7, text: "Oh, I'm pretty good with those! Pass it through, and I'll see what I can do." };
-  v.PM.emitCustomEvent("npc-dialogue:line", line);
+  v.PM.emitCustomEvent("npc-dialogue:line", Object.assign(line, { step: { npc: line.text } }));
   assert.equal(typeof line.after, "function", "the line starts the escape");
   v.area = area;
   v.input(() => line.after());
@@ -220,7 +238,7 @@ async function atRift(t, ride) {
   const { sendString } = sender;
   t.mock.method(sender, "sendString", function (text, ...rest) { if (text === "The Scar") v.titles++; return sendString.call(this, text, ...rest); });
   const line = { player: v.player, npcId: v.core.NpcIdentifiers.CATALYTIC_GUARDIAN, text: RIDES[ride][0] };
-  v.PM.emitCustomEvent("npc-dialogue:line", line);
+  v.PM.emitCustomEvent("npc-dialogue:line", Object.assign(line, { step: { npc: line.text } }));
   assert.equal(typeof line.after, "function", "her word opens the rift");
   v.input(() => line.after());
   return v;
@@ -662,6 +680,7 @@ const stands = (v) => { const area = v.player.getPrivateArea(), [x, y, z] = v.at
 const VARROCK = [3213, 3424, 0], elsewhere = (v) => v.player.moveTo(new v.core.Location(...VARROCK));
 /** Plays a scene from its first tick, `before` coming ahead of `tick`, and notes the screen and the player's place after each. */
 async function play(t, [begin, expected], ticks, tick = 0, before = () => {}) {
+  clear();
   const v = await begin(t);
   for (let i = 0; i < 3 && expected[0][1] !== OPEN && screen(v) !== expected[0][1]; i++) v.ticks(1);
   v.screens = [screen(v)];
@@ -681,7 +700,7 @@ const everyTick = ([, expected, ends = expected.at(-1)[0]]) => Array.from({ leng
 const layOver = (v, group) => v.player.getPacketSender().mountSubInterface(OVERLAY, group, 1, { postScripts: [{ scriptId: 948, args: [0, 255, 0, 0, 50] }] });
 const LIFT_TICKS = 3;
 /** These still take the player where they always did, wherever they are by then. */
-const CARRY_ON = ["Persten rowing out", "Persten's boat, first tried", "the altar in her cell", "the way back to her", "the way out past her barrier", "Asgarnia Smith's betrayal", "his smoke bomb", "the Mahjarrat's leave"];
+const CARRY_ON = ["Persten rowing out", "Persten's boat, first tried", "the way back to her", "the way out past her barrier", "Asgarnia Smith's betrayal", "his smoke bomb", "the Mahjarrat's leave"];
 
 for (const [name, scene] of Object.entries(SCENES)) {
   const every = everyTick(scene), end = every.at(-1), rests = scene[1].at(-1)[1], lifts = scene[1].findLast(([, layer]) => layer === LIFTS)?.[0];
@@ -720,6 +739,16 @@ for (const [name, scene] of Object.entries(SCENES)) {
     }
   });
 }
+test("a scene opens the screen with its own fade for a player who stays, after somebody else's layer has come and gone over its black", async (t) => {
+  const without = [];
+  for (const [name, scene] of Object.entries(SCENES)) {
+    for (const [tick] of scene[1].filter(([, layer]) => layer === LIFTS)) {
+      const v = await play(t, scene, tick, tick, (v) => v.player.getPacketSender().closeSubInterfaceMount(layOver(v, 174)));
+      if (v.screens.at(-1) !== LIFTS) without.push(`${name}, tick ${tick}: ${v.screens.at(-1)}`);
+    }
+  }
+  assert.deepEqual(without, []);
+});
 test("the chapter's sanity HUD gives way to the fight's, and is back six ticks after the kill", async (t) => {
   const { data, sessionOf } = require("../plugins/bosses/whisperer/Common.Whisperer");
   for (const meanwhile of [null, 174]) {
@@ -780,4 +809,234 @@ test("the sanity HUD of the Shadow Realm goes with a player who leaves Lassar fr
   v.player.moveTo(new v.core.Location(3213, 3424, 0));
   v.ticks(2);
   assert.ok(!hudUp(v), "it is gone");
+});
+
+// ---- What a scene has taken from a player who leaves it, and how it goes on when they are back
+
+const kill = (v) => v.player.getCombat().getHitQueue().addPendingDamage([new v.core.HitDamage(200, v.core.HitMask.RED)]);
+/** Each leaves the scene on the next tick, but for those who teleport: they land a few ticks later. */
+const LEAVERS = {
+  "is taken elsewhere": elsewhere,
+  "breaks a tablet": (v) => v.input(() => v.clickItem(VARROCK_TELEPORT, "Break")),
+  "teleports": (v) => v.input(() => v.core.TeleportHandler.teleport(v.player, new v.core.Location(...VARROCK), v.core.TeleportType.NORMAL, false)),
+  "dies": kill,
+};
+const PACK_TAB = (161 << 16) | 79, PACK = 149, MINIMAP = 6719, CUTSCENE = 542, BOSS_BAR = 12401;
+const inVarrock = (v) => Math.max(Math.abs(v.at()[0] - VARROCK[0]), Math.abs(v.at()[1] - VARROCK[1])) <= 6;
+const varbit = (v, id) => v.player.getPacketSender().getVarbit(id) ?? 0;
+/** The pack stands for the side tabs; the login's are raw packets, so the tests' player gets it anew. */
+const openPack = (v) => v.player.getPacketSender().sendTabInterface(79, PACK);
+const hasAll = (v, what) => {
+  assert.equal(v.player.getPacketSender().getSubInterfaceAt(PACK_TAB)?.groupId, PACK, `${what}: the side tabs`);
+  assert.equal(varbit(v, MINIMAP), 0, `${what}: the minimap`);
+  assert.equal(varbit(v, CUTSCENE), 0, `${what}: no cutscene`);
+  assert.notEqual(screen(v), DARK, `${what}: the screen`);
+};
+const talking = (v) => v.player.getDialogueManager().isActive();
+const ownNpcs = (v, id) => [...v.core.World.getNpcs()].filter((npc) => npc?.getId() === id && npc.getOwner() === v.player).length;
+const quest = (v, key) => v.player.getAttribute(PREFIX + key);
+/** Out of the scene, and everything it took is back on the tick after; the dead respawn and walk again. */
+function leaves(v, who, what) {
+  LEAVERS[who](v);
+  v.until(() => (who === "dies" ? v.player.isDyingReturn() : inVarrock(v)), 8, `${what}: they are out`);
+  v.ticks(1);
+  hasAll(v, what);
+  if (who === "dies") v.until(() => !v.player.isDyingReturn(), 12, `${what}: they respawn`);
+  v.ticks(12);
+  hasAll(v, `${what}, later`);
+  assert.equal(screen(v), OPEN, `${what}: nothing is left over the screen`);
+  assert.ok(!talking(v), `${what}: no talk follows them`);
+  assert.equal(v.player.getMovementQueue().isMovementBlocked(), false, `${what}: their feet`);
+}
+const goTo = (v, [x, y, z = 0]) => { v.player.moveTo(new v.core.Location(x, y, z)); v.ticks(1); };
+
+const TO_THE_VAULT = [{ "smith-intro": true, "medallions-found": 1 }, { inventory: [{ item: "Vardorvis' medallion", amount: 1 }, { item: VARROCK_TELEPORT, amount: 2 }] }];
+for (const [who, last] of [["is taken elsewhere", 6], ["breaks a tablet", 1], ["teleports", 6], ["dies", 6]]) {
+  test(`the Mysterious Figure at the vault waits for a player who ${who}, on any tick, and meets them once`, async (t) => {
+    const FIGURE = 12298;
+    for (let tick = 0; tick <= last; tick++) {
+      clear();
+      const v = await atVault(t, ...TO_THE_VAULT), what = `after tick ${tick}`, medallion = v.player.getInventory().getItems()[0].getId();
+      openPack(v);
+      v.ticks(tick);
+      leaves(v, who, what);
+      assert.equal(ownNpcs(v, FIGURE), 0, `${what}: she is gone`);
+      assert.ok(!quest(v, "pursuer-events"), `${what}: they haven't met`);
+      if (!v.player.getInventory().contains(medallion)) v.player.getInventory().adds(medallion, 1); // a death's drops are other tests'
+      goTo(v, [3510, 2971]);
+      click(v, VAULT_DOOR, [3511, 2970]);
+      v.ticks(5);
+      assert.ok(talking(v), `${what}: she talks`);
+      assert.equal(ownNpcs(v, FIGURE), 1, `${what}: one of her`);
+      says(v, "NoRYcT");
+      v.ticks(7);
+      assert.equal(quest(v, "pursuer-events"), 1, `${what}: they have met`);
+      hasAll(v, `${what}, after the meeting`);
+      assert.equal(ownNpcs(v, FIGURE), 0, `${what}: she has left`);
+      click(v, VAULT_DOOR, [3511, 2970]);
+      v.ticks(6);
+      assert.ok(v.player.getPrivateArea(), `${what}: the vault lets them in`);
+      assert.equal(quest(v, "pursuer-events"), 1, `${what}: once`);
+    }
+  });
+}
+
+test("a second click on the vault's door under the black brings no second Mysterious Figure", async (t) => {
+  const v = await atVault(t, ...TO_THE_VAULT);
+  click(v, VAULT_DOOR, [3511, 2970]);
+  v.ticks(6);
+  assert.ok(talking(v), "she talks");
+  assert.equal(ownNpcs(v, 12298), 1, "one of her");
+});
+test("nothing closes the Mysterious Figure's talk at the vault, which would leave the player there without their tabs", async (t) => {
+  const v = await atVault(t, ...TO_THE_VAULT);
+  const held = () => ["interface:close", "player:world-input"].map((name) => {
+    const input = { player: v.player, packet: { type: "move" }, handled: false };
+    v.PM.emitCustomEvent(name, input);
+    return input.handled;
+  });
+  assert.deepEqual(held(), [false, false], "under the black they may still click");
+  v.ticks(4);
+  assert.ok(talking(v), "she talks");
+  assert.deepEqual(held(), [true, true], "Escape and a click on the world do nothing");
+  leaves(v, "is taken elsewhere", "during the talk");
+  assert.deepEqual(held(), [false, false], "once they have left");
+});
+
+// No tablet here: the scene holds their feet from the click on, and a tablet is refused then.
+for (const [who, last] of [["is taken elsewhere", 12], ["teleports", 12], ["dies", 12]]) {
+  test(`the altar's scene lets go of a player who ${who}, on any tick, and plays again`, async (t) => {
+    for (let tick = 0; tick <= last; tick++) {
+      clear();
+      const v = await SCENES["the altar in her cell"][0](t), what = `after tick ${tick}`, FIGURE = v.core.NpcIdentifiers.MYSTERIOUS_FIGURE_3;
+      openPack(v);
+      v.ticks(tick);
+      leaves(v, who, what);
+      assert.equal(ownNpcs(v, FIGURE), 0, `${what}: she is gone`);
+      assert.ok(!quest(v, "final-figure-started"), `${what}: no fight`);
+      goTo(v, [3175, 2888]);
+      click(v, 49497, [3175, 2887], "Use");
+      v.ticks(9);
+      assert.deepEqual(v.at(), [3087, 9260, 0], `${what}: the portal takes them back`);
+      click(v, 49498, [3086, 9259], "Inspect");
+      v.ticks(11);
+      assert.ok(talking(v), `${what}: she talks`);
+      assert.equal(ownNpcs(v, FIGURE), 1, `${what}: one of her`);
+      const line = { player: v.player, npcId: FIGURE, text: "Very well..." };
+      v.PM.emitCustomEvent("npc-dialogue:line", Object.assign(line, { step: { npc: line.text } }));
+      v.player.getDialogueManager().reset();
+      v.input(() => line.after());
+      v.ticks(8);
+      assert.equal(quest(v, "final-figure-started"), true, `${what}: the fight`);
+      hasAll(v, `${what}, in the fight`);
+      assert.equal(ownNpcs(v, FIGURE), 0, `${what}: the talking one is gone`);
+      assert.equal(v.player.getMovementQueue().isMovementBlocked(), false, `${what}: their feet in the fight`);
+    }
+  });
+}
+
+test("Jhallan's bar goes with a player who leaves the prison or dies in it, and the firecrackers can be lit again", async (t) => {
+  const JHALLAN = 12354, progress = (v) => quest(v, "sucellus-prison-progress");
+  const light = (v) => {
+    v.use(49515, [2972, 6367, 2]);
+    v.until(() => talking(v), 6, "the pack asks");
+    goOn(v);
+    v.input(() => MultiChatboxPrompt.handleInterfaceActionClick({ player: v.player, buttonId: MultiChatboxPrompt.OPTIONS_WIDGET_ID, slot: 1 })); // "Yes."
+  };
+  for (const who of ["is taken elsewhere", "breaks a tablet", "dies"]) {
+    for (const tick of who === "dies" ? [3, 4, 12, 60] : [0, 1, 2, 3, 4, 12, 60]) {
+      clear();
+      const v = await lightFirecrackers(t), what = `${who} after tick ${tick}`;
+      v.ticks(tick);
+      if (tick > 2) assert.equal(varbit(v, BOSS_BAR), 1, `${what}: the bar is up`);
+      const woken = v.player.getPrivateArea();
+      LEAVERS[who](v);
+      if (who === "dies") v.until(() => v.at()[2] === 2 && v.at()[1] === woken.tile(2907 - 2872, 6444 - 6336, 2).getY(), 8, `${what}: they wake in the prison`);
+      else v.until(() => inVarrock(v), 8, `${what}: they are out`);
+      v.ticks(1);
+      assert.equal(varbit(v, BOSS_BAR), 0, `${what}: the bar is gone`);
+      v.ticks(6);
+      assert.equal(varbit(v, BOSS_BAR), 0, `${what}: it doesn't come back`);
+      assert.equal(ownNpcs(v, JHALLAN), 0, `${what}: nor is Jhallan left behind`);
+      if (who !== "dies") goTo(v, [2927, 10353]);
+      const area = who === "dies" ? woken : intoPrison(v);
+      v.ticks(6);
+      assert.equal(progress(v), 52, `${what}: the pack can be lit again`);
+      assert.equal(varbit(v, BOSS_BAR), 0, `${what}: no bar yet`);
+      v.use = (id, [x, y, z], option) => { const at = area.tile(x - 2872, y - 6336, z); click(v, id, [at.getX(), at.getY()], option); return v; };
+      v.player.moveTo(area.tile(2972 - 2872, 6368 - 6336, 2));
+      v.ticks(2);
+      light(v);
+      v.ticks(6);
+      assert.equal(progress(v), 54, `${what}: Jhallan comes`);
+      assert.equal(varbit(v, BOSS_BAR), 1, `${what}: with his bar`);
+      assert.equal(ownNpcs(v, JHALLAN), 1, `${what}: one of him`);
+      v.player.setAttribute(PREFIX + "sucellus-prison-defence-start", v.core.World.getProcessCycle() - 200);
+      v.ticks(8);
+      assert.equal(progress(v), 56, `${what}: the siege is held`);
+      assert.equal(varbit(v, BOSS_BAR), 0, `${what}: the bar goes with its end`);
+    }
+  }
+});
+
+test("somebody who dies on the stepping stones sees no black of Persten's boat", async (t) => {
+  const v = await visit(t, [3610, 9473], {
+    "scar-guardian-accepted": true, "scar-demons-defeated": true, "scar-boat-tried": true, "scar-leviathan-ready": true, "scar-leviathan-killed": true,
+  });
+  v.ticks(1);
+  const lair = v.player.getPrivateArea(), stone = lair.tile(40, 46, 0);
+  v.player.moveTo(lair.tile(38, 46, 0));
+  v.ticks(1);
+  click(v, 49529, [stone.getX(), stone.getY()]);
+  kill(v);
+  const seen = [];
+  for (let i = 0; i < 8; i++) { v.ticks(1); seen.push(screen(v)); }
+  assert.ok(!seen.includes(DARK), JSON.stringify(changes(seen)));
+});
+test("the Scar's burning ship gives back the minimap it has hidden, and no other", async (t) => {
+  for (const [after, expected] of [[1, []], [5, [2, 0]]]) {
+    const v = await visit(t, [1913, 6426], {}), sender = v.player.getPacketSender(), send = sender.sendVarbit.bind(sender), sent = [];
+    sender.sendVarbit = (id, value) => { if (id === MINIMAP) sent.push(value); return send(id, value); };
+    burnShip(v);
+    v.ticks(after);
+    elsewhere(v);
+    v.ticks(14);
+    assert.deepEqual(sent, expected, `left after ${after} ticks`);
+  }
+});
+test("the drain in Lassar doesn't give a player their feet back while a death or a teleport has them", async (t) => {
+  for (const [who, taken] of [["dies", (v) => v.player.isDyingReturn()], ["teleports", (v) => v.player.isTeleportingReturn()]]) {
+    clear();
+    const v = await SCENES["the drain in Lassar"][0](t);
+    v.until(() => screen(v) === DARK, 2, "the drain's black");
+    LEAVERS[who](v);
+    v.until(() => taken(v), 1, `${who} in the black`);
+    for (let i = 0; taken(v); i++) {
+      assert.ok(v.player.getMovementQueue().isMovementBlocked(), `${who}: ${i} ticks into it`);
+      v.ticks(1);
+    }
+    v.ticks(1);
+    assert.ok(!v.player.getMovementQueue().isMovementBlocked(), `${who}: free after it`);
+  }
+});
+test("the way into the Whisperer's cathedral is the same for a player just back from the Shadow Realm, whose sanity HUD is still up", async (t) => {
+  const screens = [];
+  for (const shown of [false, true]) {
+    const v = await atCathedral(t, [2617, 6405, 0], { cameTo: true, cathedralTentacles: true });
+    if (shown) {
+      v.player.getInventory().adds(v.core.ItemIdentifiers.BLACKSTONE_FRAGMENT, 1);
+      click(v, PUDDLE, [2618, 6404], "Use");
+      v.ticks(8);
+      v.input(() => v.clickItem(v.core.ItemIdentifiers.BLACKSTONE_FRAGMENT, "Activate"));
+      v.ticks(6);
+      assert.ok(hudUp(v), "it is up while their sanity comes back");
+    }
+    v.player.moveTo(new v.core.Location(...WALK_IN[0]));
+    v.until(() => over(v)?.groupId === 174, 4, "the scene begins");
+    const seen = [];
+    for (let i = 0; i <= 34; i++) { seen.push(over(v)?.groupId ?? null); v.ticks(1); }
+    screens.push(changes(seen));
+  }
+  assert.equal(screens[0].at(-1)[1], SANITY_HUD, "it is up at the fight");
+  assert.deepEqual(screens[1], screens[0]);
 });

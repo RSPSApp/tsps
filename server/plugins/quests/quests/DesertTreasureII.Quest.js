@@ -1442,7 +1442,10 @@ module.exports = function registerDesertTreasureII(api) {
       }
     }
     postLeave(mobile, logout) {
-      if (mobile === this.questPlayer) ghorrock.dusk(mobile, false);
+      if (mobile === this.questPlayer) {
+        ghorrock.dusk(mobile, false);
+        api.emitCustomEvent("dt2:sucellus-prison-leave", { player: mobile, area: this });
+      }
       super.postLeave(mobile, logout);
     }
     destroy() {
@@ -7925,6 +7928,7 @@ module.exports = function registerDesertTreasureII(api) {
     return (p.getAttribute("desert-treasure-ii:vault-scene") === true && inVaultCopy(p)) // Opening.DesertTreasureII.js VAULT_SCENE
       || !!p.__dt2BoardingScene // Scar.DesertTreasureII.js boardingScene
       || stranglewood?.inCutscene?.(p) === true
+      || stranglewood?.inMeeting?.(p) === true
       || inRuinsScene(p)
       || p.getAttribute("desert-treasure-ii:final-altar-scene") === true;
   }

@@ -66,9 +66,10 @@
  *    but its heir-choice menu still shows; the quest simply does not start.
  *  - The throne-room guard turns away anyone without Heroes' Quest; once he
  *    lets the player pass, the Throne Room Doors walk them through.
- *  - Gifts are consumed as their hand-over dialogue starts (declining the
- *    "Yes"/marriage prompt still loses them), and items granted with a full
- *    inventory are not dropped to the ground as the wiki annotations say.
+ *  - Brand's flowers and cake are consumed as their hand-over dialogue starts
+ *    ("No" still loses them); Astrid takes hers as she thanks the player.
+ *  - Items granted with a full inventory are not dropped to the ground as the
+ *    wiki annotations say.
  */
 module.exports = function registerThroneOfMiscellaniaQuest(api) {
   const { ItemIdentifiers, NpcIdentifiers, Skill, World } = api.core;
@@ -655,6 +656,7 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
   }
 
   function consumeOneOf(player, itemIds) {
+    if (astrid.isOffered(player, itemIds)) return astrid.take(player);
     for (const itemId of itemIds) {
       if (held(player, itemId)) {
         player.getInventory().deleteNumber(itemId, 1);
@@ -730,6 +732,7 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
   }
 
   const astrid = require("../throneofmiscellania/Astrid.ThroneOfMiscellania")(api, {
+    talks,
     bits: {
       MET: BIT_MET_PARTNER, FORMAL: BIT_FORMAL, GIFT_TALK: BIT_GIFT_TALK, S1_GIVE: BIT_S1_GIVE, S2_GIVE: BIT_S2_GIVE,
       S1_D1: BIT_S1_D1, S1_D2: BIT_S1_D2, S1_D3: BIT_S1_D3,
@@ -738,7 +741,14 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
     },
     courted: (player) => courted(player, false),
     credit: creditCourtship,
+    accept: acceptProposal,
   });
+
+  /** Princess Astrid's yes: the proposal's own answer, held back until she gives it. */
+  function acceptProposal(player, npcId) {
+    handleChoice({ player, npcId, option: "Yes", replied: true });
+    return trusted(player);
+  }
 
   function handleMenu(menu) {
     if (isAstrid(menu.npcId)) astrid.fillMenu(menu);
@@ -1051,6 +1061,7 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
   // ==========================================================================
 
   function resetCourtship(player) {
+    astrid.forget(player);
     setBits(player, bits(player) & BIT_GUARD_GREETED);
     player.setAttribute(AFFECTION_ATTRIBUTE, 0);
     sendSideVarbits(player);
@@ -1105,6 +1116,7 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
         return;
       }
     }
+    if (isAstrid(npcId) && proposalStage.get(player) === 2 && option === "Yes" && !event.replied) return;
     const proposal = proposalStage.get(player);
     if (proposal && (isBrand(npcId) || isAstrid(npcId))) {
       if (proposal === 1) {
@@ -1339,10 +1351,11 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
         playVariant(player, npcId, targetBrand ? V_BRAND_FLOWERS2 : V_ASTRID_FLOWERS2);
         return;
       }
+      if (targetAstrid) return astrid.offer(event, V_ASTRID_FLOWERS);
       player.getInventory().deleteNumber(itemId, 1);
       setBits(player, bits(player) | BIT_S1_GIVE);
       addAffection(player, 1);
-      playVariant(player, npcId, targetBrand ? V_BRAND_FLOWERS : V_ASTRID_FLOWERS);
+      playVariant(player, npcId, V_BRAND_FLOWERS);
       return;
     }
     if (RING_ITEM_IDS.has(itemId)) {
@@ -1357,7 +1370,8 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
       // Keep the ring until the proposal is accepted, so a logout before the
       // answer cannot consume it with no pending state to resume.
       proposalStage.set(player, 1);
-      playVariant(player, npcId, targetBrand ? V_BRAND_RING : V_ASTRID_RING);
+      if (targetAstrid) return astrid.offer(event, V_ASTRID_RING);
+      playVariant(player, npcId, V_BRAND_RING);
       return;
     }
     if (targetAstrid && BOW_ITEM_IDS.has(itemId)) {
@@ -1369,10 +1383,7 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
         );
         return;
       }
-      player.getInventory().deleteNumber(itemId, 1);
-      setBits(player, bits(player) | BIT_S2_GIVE);
-      addAffection(player, 1);
-      playVariant(player, npcId, V_ASTRID_BOW);
+      astrid.offer(event, V_ASTRID_BOW);
       return;
     }
     if (targetBrand && CAKE_ITEM_IDS.has(itemId)) {

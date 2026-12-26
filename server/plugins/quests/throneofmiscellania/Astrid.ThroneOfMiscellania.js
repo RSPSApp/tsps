@@ -1,7 +1,8 @@
 /**
  * Princess Astrid's courtship in Throne of Miscellania, as rsprox.com recording f239706f (rev 243) shows it: what counts,
- * counts with the line that says so.
+ * counts with the line that says so, and a gift leaves the slot it was offered from as she thanks the player.
  */
+const PAGE = "Throne of Miscellania";
 const RANDOM_OPTION = "[Random option]";
 
 /** The fourth option of her topics: one of these (Wiki transcript), which she answers with "...What?". */
@@ -32,12 +33,15 @@ function shuffled(list) {
 }
 
 /**
- * `bits`: the quest's courtship bits. `courted(player)`: she is the heir being won.
- * `credit(player, bit, affection)`: notes a step once.
+ * `talks`: the quest's guarded talks. `bits`: the quest's courtship bits. `courted(player)`: she is the heir being won.
+ * `credit(player, bit, affection)`: notes a step once. `accept(player, npcId)`: she takes the ring.
  */
-module.exports = function createAstrid(api, { bits, courted, credit }) {
+module.exports = function createAstrid(api, { talks, bits, courted, credit, accept }) {
   const NPC_ID = api.core.NpcIdentifiers.PRINCESS_ASTRID;
   const says = (text) => ({ type: "line", speaker: "Princess Astrid", text, speaker_ids: [NPC_ID] });
+  /** Player -> the gift they last offered her: { slot, itemId }. */
+  const offered = new WeakMap();
+
   /** The line a step is noted with -> its bit and the affection it is worth. */
   const CREDITS = new Map([
     ["That is true. However, I am willing to give you a chance; if you impress me enough, I will consider trusting you as our regent.", [bits.MET, 10]],
@@ -54,13 +58,59 @@ module.exports = function createAstrid(api, { bits, courted, credit }) {
     ["Exactly! Perhaps you could take me with you sometime, dear.", [bits.S3_D3, 1]],
   ]);
 
+  const THANKS = new Map([
+    ["Thank you! They're lovely!", receiveFlowers],
+    ["Thank you! It's lovely!", receiveBow],
+    ["Oh, my dear, I thought you'd never ask! Of course I'll marry you!", receiveRing],
+  ]);
+
+  /** Takes the offered gift from the slot it was offered from; gone from there, no other is taken for it. Whether it did. */
+  function take(player) {
+    const gift = offered.get(player);
+    offered.delete(player);
+    if (!gift) return false;
+    const inventory = player.getInventory();
+    if (inventory.getItems()[gift.slot]?.getId() !== gift.itemId) return false;
+    inventory.deleteAtSlot(gift.slot, 1);
+    return true;
+  }
+
+  function receive(player, bit, name) {
+    if (!take(player)) return void talks.end(player);
+    credit(player, bit, 1);
+    player.sendMessage(`You give Princess Astrid the ${name}.`);
+  }
+
+  function receiveFlowers(player) {
+    receive(player, bits.S1_GIVE, "flowers");
+  }
+
+  function receiveBow(player) {
+    receive(player, bits.S2_GIVE, "bow");
+  }
+
+  function receiveRing(player, npcId) {
+    if (accept(player, npcId)) player.sendMessage("You give Princess Astrid the ring.");
+    else talks.end(player);
+  }
+
   return {
+    take,
+    /** Whether her offer is one of `itemIds`. */
+    isOffered: (player, itemIds) => itemIds.has(offered.get(player)?.itemId),
+    forget: (player) => offered.delete(player),
+    /** Offers her the item used on her, in the talk of `variant`. */
+    offer({ player, itemId, slot, npc, npcId, target }, variant) {
+      offered.set(player, { itemId, slot });
+      talks.play(player, npcId ?? target?.getId() ?? NPC_ID, PAGE, variant, { npc: npc ?? target ?? null });
+    },
     /** What a line brings happens as it is shown. */
     noteLine(event) {
-      const { player, text } = event;
+      const { player, npcId, text } = event;
       if (!courted(player)) return;
-      const step = CREDITS.get(text);
-      if (step) event.before = () => credit(player, ...step);
+      const thanked = THANKS.get(text), step = CREDITS.get(text);
+      if (thanked) event.before = () => thanked(player, npcId);
+      else if (step) event.before = () => credit(player, ...step);
     },
     /** Her topics' menus: the three answers in any order, then a joke. */
     fillMenu(menu) {

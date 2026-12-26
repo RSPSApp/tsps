@@ -91,6 +91,8 @@ function harness(questModule, completedQuests = new Set()) {
       getAmount: (id) => items.get(id) ?? 0,
       getFreeSlots: () => 28,
       isFull: () => false,
+      getItems: () => [...items].filter(([, amount]) => amount > 0).map(([id]) => ({ getId: () => id })),
+      deleteAtSlot: (slot, amount) => inventory.deleteNumber(inventory.getItems()[slot].getId(), amount),
       adds: (id, amount = 1) => items.set(id, (items.get(id) ?? 0) + amount),
       deleteNumber: (id, amount = 1) => {
         assert.ok((items.get(id) ?? 0) >= amount, `deleting ${amount} of ${id} with ${items.get(id) ?? 0}`);
@@ -129,7 +131,7 @@ function harness(questModule, completedQuests = new Set()) {
     action: (p, npcId, stepId, kind) => { const event = { player: p, npcId, stepId, kind }; api.emitCustomEvent('npc-dialogue:action', event); return event; },
     /** Lines as they are shown: what each brings happens then. */
     show(p, npcId, ...texts) { for (const text of texts) this.line(p, npcId, text).before?.(); },
-    itemOnNpc(p, npcId, itemId) { const event = { player: p, npcId, itemId, target: { getId: () => npcId } }; for (const fn of hooks.onItemOnNpc ?? []) fn(event); return event; },
+    itemOnNpc(p, npcId, itemId) { const slot = p.getInventory().getItems().findIndex((item) => item.getId() === itemId); const event = { player: p, npcId, itemId, slot, target: { getId: () => npcId } }; for (const fn of hooks.onItemOnNpc ?? []) fn(event); return event; },
     itemOnItem(p, usedItemId, usedWithItemId) { const event = { player: p, usedItemId, usedWithItemId }; for (const fn of hooks.onItemOnItem ?? []) fn(event); return event; },
     itemOnObject(p, itemId, objectId) { const event = { player: p, itemId, objectId }; for (const fn of hooks.onItemOnObject ?? []) fn(event); return event; },
     object(p, objectId) { const event = { player: p, objectId, clickType: 1 }; for (const fn of hooks.onObjectInteraction ?? []) fn(event); return event; },
@@ -307,6 +309,7 @@ test('Throne of Miscellania: Astrid uses the dance and bow, and switching heirs 
     "I'm so glad you agree!", 'Yes, my father made a wise decision when he chose him to be his advisor.', "How do you know I wouldn't hit you as well?");
   p.items.set(I.ASSORTED_FLOWERS, 1);
   h.itemOnNpc(p, N.PRINCESS_ASTRID, I.ASSORTED_FLOWERS);
+  h.show(p, N.PRINCESS_ASTRID, "Thank you! They're lovely!");
   p.moveTo(new core.Location(2502, 3867, 1));
   h.emit('player:emote', { player: p, slot: 20 });
   assert.equal(p.varbits.get(96), 0, 'the clap is Brand only');
@@ -315,6 +318,7 @@ test('Throne of Miscellania: Astrid uses the dance and bow, and switching heirs 
   h.show(p, N.PRINCESS_ASTRID, 'Very well, Princess.', 'Thank you.', 'He realised that neither of us have an army.', "It's good to know someone who shares my interests.");
   p.items.set(I.SHORTBOW, 1);
   h.itemOnNpc(p, N.PRINCESS_ASTRID, I.SHORTBOW);
+  h.show(p, N.PRINCESS_ASTRID, "Thank you! It's lovely!");
   assert.equal(p.varbits.get(95), 1);
   assert.equal(p.items.get(I.SHORTBOW), 0);
   h.show(p, N.PRINCESS_ASTRID, 'Not yet, my dear; let us just say you have made it onto the shortlist.',

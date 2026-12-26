@@ -4,10 +4,12 @@
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 const {
-  h, setup, begin, answer, step, play, varbit, progress, TALKS, BIT, UP_TO, AFFECTION, AFFECTION_VARBIT, AUDIENCE, ASTRID,
+  h, each, begin, answer, step, play, varbit, slots, items, progress, TALKS, BIT, UP_TO, AFFECTION, AFFECTION_VARBIT,
+  AUDIENCE, TRUSTED, ASTRID, FLOWERS, SHORTBOW, GOLD_RING, EMERALD_RING,
 } = require("./helpers/throne-of-miscellania.cjs");
+const { STAYS, chat, setupElse, replyWatched } = require("./helpers/throne-of-miscellania-exits.cjs");
 
-before(setup);
+before(setupElse);
 after(() => h.teardown());
 
 test("the quest starts as the heir is chosen, not with Yes", async (t) => {
@@ -110,3 +112,65 @@ test("her introduction, the formal one and her fondness count with their recorde
     assert.equal(varbit(f, AFFECTION_VARBIT), after);
   }
 });
+
+const has = (f, itemId) => f.player.getInventory().getAmount(itemId);
+const said = (f, words) => f.messages.filter(({ text }) => text === words).length;
+
+/** f239706f 810-826, 937-954 and 1048-1077. Two of each in the pack: the clicked slot is the one emptied. */
+for (const [gift, itemId, bits, id, gain, line, picks] of [
+  ["flowers", FLOWERS, UP_TO.first, 94, 1, "Thank you! They're lovely!", ["Yes"]],
+  ["bow", SHORTBOW, UP_TO.second, 95, 1, "Thank you! It's lovely!", ["Yes"]],
+  ["ring", EMERALD_RING, UP_TO.kiss, TRUSTED, 6, "Oh, my dear, I thought you'd never ask!", ["Yes", "Yes"]],
+]) {
+  const talk = { ...ASTRID, stage: 10, bits, items: [GOLD_RING, itemId, itemId], use: 2, picks };
+  test(`the ${gift} leaves the clicked slot as she says thank you`, async (t) => {
+    const f = await begin(t, talk), affection = varbit(f, AFFECTION_VARBIT);
+    const shown = await play(f, (f) => [slots(f).slice(0, 3), varbit(f, id), varbit(f, AFFECTION_VARBIT) - affection, said(f, `You give Princess Astrid the ${gift}.`)]);
+    const index = shown.findIndex(({ text }) => text.startsWith(line));
+    assert.ok(index > 0);
+    shown.forEach(({ text, saw }, i) => assert.deepEqual(saw, i < index
+      ? [[GOLD_RING, itemId, itemId], 0, 0, 0] : [[GOLD_RING, itemId, -1], 1, gain, 1], text));
+  });
+
+  test(`the ${gift} stays with a player who says No`, async (t) => {
+    const f = await begin(t, { ...talk, picks: ["No"] }), affection = varbit(f, AFFECTION_VARBIT);
+    await play(f);
+    assert.deepEqual([slots(f).slice(0, 3), varbit(f, id), affection], [[GOLD_RING, itemId, itemId], 0, varbit(f, AFFECTION_VARBIT)]);
+  });
+
+  test(`the ${gift} gone from its slot before she says thank you counts for nothing, and the other one stays`, async (t) => {
+    const f = await begin(t, talk), was = progress(f);
+    while (f.picks.length || h.shown(f).who === "menu") await step(f);
+    f.player.getInventory().deleteAtSlot(2, 1);
+    await play(f);
+    assert.deepEqual([progress(f), slots(f).slice(0, 3), said(f, `You give Princess Astrid the ${gift}.`)], [was, [GOLD_RING, itemId, -1], 0]);
+    assert.equal(varbit(f, id), 0);
+    assert.equal(h.shown(f), null);
+  });
+}
+
+test("a ring given without a proposal is the clicked one too", async (t) => {
+  const f = await begin(t, { ...ASTRID, stage: 10, bits: UP_TO.kiss, items: [GOLD_RING, EMERALD_RING], use: 1, picks: ["Yes", "No"] });
+  await play(f);
+  assert.deepEqual([slots(f).slice(0, 2), varbit(f, TRUSTED), f.player.getAttribute("throne-of-miscellania:married") ?? 0], [[GOLD_RING, -1], 1, 0]);
+});
+
+/** What is given in each talk, gone before each of its boxes is left: the talk ends by closing its own box alone. */
+for (const [name, given] of [
+  ["Astrid, the flowers", FLOWERS], ["Astrid, the bow", SHORTBOW], ["Astrid, the ring", GOLD_RING],
+]) {
+  test(`${name}: ended for want of the item, it leaves what opens as it closes`, async () => {
+    const talk = TALKS[name], count = await each(async (t) => (await play(await begin(t, talk))).length);
+    for (let i = 0; i < count; i++) await each(async (t) => {
+      const f = await begin(t, talk), label = `box ${i + 1} of ${count}`;
+      for (let n = 0; n < i; n++) if (!await step(f)) return;
+      if (!has(f, given)) return; // given by now
+      f.player.getInventory().deleteNumber(given, 1);
+      const had = items(f), { opened, swept } = await replyWatched(f);
+      h.ticks(f, 3);
+      assert.deepEqual(swept, [], label);
+      if (!opened) return;
+      assert.deepEqual([chat(f), items(f)], [STAYS["another chatbox"], had], label);
+    });
+  });
+}

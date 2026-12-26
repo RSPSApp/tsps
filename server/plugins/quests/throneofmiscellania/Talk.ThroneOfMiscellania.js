@@ -206,6 +206,11 @@ module.exports = function createTalks(api) {
       if (talk) finish(talk);
       return !talk?.left;
     },
+    /** Breaks the player's talk off where it is, and closes its own box alone. */
+    end(player) {
+      const talk = current(player);
+      if (talk) leave(talk);
+    },
     /** Plays the talk that goes on from the player's own, with the same click, unless something else opened as that one closed. */
     follow(player, ...what) {
       const talk = current(player);

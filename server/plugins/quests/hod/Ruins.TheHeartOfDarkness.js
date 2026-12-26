@@ -15,6 +15,7 @@ module.exports = function ruins(shared) {
   const STATUE_TILES = [[1605,9627,2],[1608,9624,3],[1608,9638,2],[1605,9635,3]];
   const PLATFORM = 54539, PLATFORM_LEDGE = 54538, HIGH_LEDGE = 54531, LOW_LEDGE = 54541, ICY_LEDGES = [54533,54534];
   const PLATFORM_TILES = [[1698,9655],[1696,9655],[1694,9655],[1694,9657],[1694,9659],[1692,9659]];
+  const CHAT_SHOCK = 572;
   const NUMBER_WORDS = ['Zema', 'Oma', 'Yeya', 'Naui'];
   const FROST_NAGUA_ACTOR = api.core.NpcIdentifiers.FROST_NAGUA;
   const FROST_NAGUA = api.core.NpcIdentifiers.FROST_NAGUA_3;
@@ -109,6 +110,7 @@ module.exports = function ruins(shared) {
   }
 
   function resume(player) {
+    if (stage(player) === S.BANISHED && player.getAttribute(STATE_ATTRIBUTE)?.banishTalk) { banishTalk(player); return; }
     const at = player.getLocation();
     if (stage(player) < S.RUINS || stage(player) >= S.BANISHED || at.getX() < 1595 || at.getX() > 1730 || at.getY() < 9595 || at.getY() > 9670 || Scenes.get(player)) return;
     if (stage(player) === S.MINED) { naguaScene(player); return; }
@@ -205,6 +207,10 @@ module.exports = function ruins(shared) {
       event.after = () => { if (Scenes.get(player)?.name === 'nagua') { Scenes.end(player, false); player.moveTo(new Location(1686, 9634, 2)); openRuins(player); } };
     }
     if (text === 'There you are! I was starting to worry you\'d got lost.') event.before = () => change(player, { metItzla: 1 });
+    if (text === "I'd better get to Fortis and let them know what happened!") {
+      event.expression = CHAT_SHOCK; // both recordings
+      event.before = () => { if (state(player).banishTalk) change(player, { banishTalk: 0 }); };
+    }
     if (text === 'After them? No. You will not be going anywhere...') event.after = () => beginFight(player);
   }
 
@@ -329,9 +335,17 @@ module.exports = function ruins(shared) {
     api.emitCustomEvent('amoxliatl:quest-fight', request);
     if (!request.handled) { player.moveTo(new Location(1602, 9631, 0)); player.sendMessage('The guardian is unavailable. Please try again.'); }
   }
-  /** Her 0 HP tick: the quest moves on there, as captured, so a logout before the teleport keeps the win. */
+  /**
+   * Her 0 HP tick: the quest moves on there, as captured, so a logout before the teleport keeps the win. The banishment's
+   * talk is still to come: `banishTalk` in the saved state until its last line is shown, so a login plays it if it wasn't.
+   */
   function won({ player }) {
-    if (stage(player) === S.FIGHT) advance(player, S.BANISHED);
+    if (stage(player) !== S.FIGHT) return;
+    change(player, { banishTalk: 1 });
+    advance(player, S.BANISHED);
+  }
+  function banishTalk(player) {
+    play(player, 13686, V.BANISH, steps => steps.filter(step => step.type !== 'action' && step.presentation !== 'overhead'));
   }
   function defeated({ player }) {
     won({ player });
@@ -339,7 +353,7 @@ module.exports = function ruins(shared) {
     player.moveTo(new Location(1615, 3211, 0));
     // Her "Zema ami miki!" and the teleport were the chamber's (Amoxliatl's questEnd); as captured,
     // the banishment line comes a tick after the player lands.
-    Scenes.later(player, 1, () => play(player, 13686, V.BANISH, steps => steps.filter(step => step.type !== 'action' && step.presentation !== 'overhead')));
+    Scenes.later(player, 1, () => banishTalk(player));
   }
   function cleanupHostiles(player) {
     for (const npc of hostiles.get(player) ?? []) if (npc.isRegistered()) api.removeNpc(npc);

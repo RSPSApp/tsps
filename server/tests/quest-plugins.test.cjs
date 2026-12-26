@@ -5064,6 +5064,8 @@ test('Blood Moon crossing preserves the captured native stages and starts the sh
     },
       { get: (target, key) => target[key] ?? (() => {}) }),
     sendMessage: message => messages.push(message),
+    // Real players are Mobiles with a combat hit queue; LowernielEarly's scripted melee lands its hits there.
+    getCombat: () => ({ getHitQueue: () => ({ addPendingDamage() {} }) }),
   };
   quest.setStage(player, 50);
   attributes.set('quest.the_blood_moon_rises.blood-hunt', { drawbridgeRepaired: true });
@@ -5098,37 +5100,40 @@ test('Blood Moon crossing preserves the captured native stages and starts the sh
     const allyHit = { getAttacker: () => boss, getHits: () => [{ getDamage: () => damage, setDamage: value => { damage = value; } }], updateTotalDamage() {} };
     hitModifier({ npc: vanescula, hit: allyHit });
     assert.equal(damage, 0, 'Lowerniel cannot remove the ally before the opening dodge sequence ends');
-    for (let dodge = 0; dodge < 3; dodge++) {
-      if (dodge > 0) { worldCycle += 3; area.process(boss); }
-      assert.ok(messages.at(-1)?.includes('sparkling safe tile'),
-        'each lunge tells the player to follow the visible safe-tile mark');
-      assert.equal(graphics.length, dodge + 1, 'one safe-tile mark is sent for each lunge');
-      const [graphicId, x, y, z] = graphics.at(-1);
-      assert.ok([3896, 3897].includes(graphicId), 'a cache-verified Lowerniel safe-tile graphic is sent');
+    const messagesBefore = messages.length;
+    for (let dodge = 0; dodge < 4; dodge++) {
+      // Step tick by tick until the combo's ready tick sends its pair of sparkling tiles (4288 19206).
+      let guard = 0;
+      while (graphics.length < (dodge + 1) * 2 && guard++ < 40) { worldCycle++; area.process(boss); }
+      assert.equal(graphics.length, (dodge + 1) * 2, 'two sparkling tiles send with each ready tick');
+      const [graphicId, x, y, z] = graphics.at(-2);
+      assert.equal(graphicId, 3834 + dodge, 'the sparkle id climbs with each dodge (4288: 3834, 3835, ...)');
+      assert.equal(graphics.at(-1)[0], graphicId, 'both sparkling tiles share the id');
       assert.ok(x >= 2688 && x <= 2735 && y >= 7810 && y <= 7880,
         'the marked tile stays inside the fight arena');
       const marked = new api.core.Location(x, y, z);
       assert.equal(Math.max(Math.abs(x - player.location.getX()), Math.abs(y - player.location.getY())), 1,
-        'a safe mark is one reachable step away');
+        'the near sparkle is one roll away');
       assert.equal(api.core.RegionManager.blocked(marked, area), false, 'the marked tile is collision-clear');
       assert.equal(api.core.RegionManager.canMove(player.location.getX(), player.location.getY(), x, y, z, 1, 1, area),
         true, 'the safe-tile mark is reachable from the player');
+      for (const route of handlers.walkRoutes) route({ player, destination: marked });
       player.location = marked;
-      worldCycle += 3;
-      area.process(boss);
+      // The jab tick, then the tick the roll is judged on: live rolls on the jab tick itself (4288 19214).
+      worldCycle++; area.process(boss);
+      worldCycle++; area.process(boss);
     }
-    assert.equal(boss.target, player, 'three successful spear-lunge dodges make Lowerniel focus the player');
+    assert.equal(boss.target, player, 'four dodged sparkle combos make Lowerniel focus the player');
     assert.equal(boss.flags['combat:no-retaliate'], false, 'Lowerniel can retaliate after the opening sequence');
     damage = 20;
     hitModifier({ npc: boss, hit });
     assert.equal(damage, 20, 'player damage becomes available after the lunge sequence');
     boss.hitpoints = 2899;
     player.location = new api.core.Location(2712, 7840, 0);
-    worldCycle += 2;
-    area.process(boss);
-    assert.equal(graphics.length, 3, 'safe sparkles disappear once Lowerniel passes 2,900 HP');
-    assert.match(messages.at(-1), /telegraph points (north|east|south|west)/,
-      'the boss thrust animation and direction message remain as the cue without sparkles');
+    const graphicsBefore = graphics.length;
+    for (let i = 0; i < 12; i++) { worldCycle++; area.process(boss); }
+    assert.equal(graphics.length, graphicsBefore, 'safe sparkles disappear once Lowerniel passes 2,900 HP');
+    assert.equal(messages.length, messagesBefore, 'the fight sends no game message');
   } finally { api.core.World.getProcessCycle = originalCycle; }
 });
 
@@ -6359,6 +6364,13 @@ test('Blood Moon northern-door transcript starts the private Lowerniel encounter
     getMaxHitpoints() { return this.maxHitpoints; },
     performAnimation(animation) { bossAnimations.push(animation.id); },
     getCombat: () => ({ getLastAttack: () => ({ reset() {} }) }),
+    getLocation: () => new api.core.Location(2503, 7838, 3),
+    getSize: () => 2,
+    getMovementQueue: () => ({ walkStep() {} }),
+    moveTo() {},
+    fade() {},
+    performGraphicInSlot() {},
+    showHitsplat() {},
   };
   api.spawnNpc = (definition) => (spawns.push(definition), boss);
   api.emitCustomEvent = (name, request) => {
@@ -6447,7 +6459,7 @@ test('Blood Moon northern-door transcript starts the private Lowerniel encounter
   assert.equal(deathAttempt.preventDeath, true, 'the northern-door duel uses the captured safe retry');
   assert.equal(player.hitpoints, 99, 'a failed attempt restores hitpoints');
   assert.equal(player.prayer, 99, 'a failed attempt restores Prayer');
-  assert.deepEqual(player.destination, [2507, 7383, 0], 'the retry returns beside the roof door');
+  assert.deepEqual(player.destination, [2509, 7382, 0], 'the retry returns where the recorded death teleport lands');
   assert.equal(player.getArea(), null, 'the private duel ends cleanly before retry');
   action({ player, stepId: 't7FMNM' });
   assert.equal(player.getArea(), bossArea, 'the player can re-enter after a safe failure');
@@ -6467,65 +6479,54 @@ test('Blood Moon northern-door transcript starts the private Lowerniel encounter
   let worldCycle = api.core.World.getProcessCycle() + 1;
   const originalWorldCycle = api.core.World.getProcessCycle;
   api.core.World.getProcessCycle = () => worldCycle;
+  const messagesBeforeFight = messages.length;
+  const tick = (count = 1) => { for (let i = 0; i < count; i++) { worldCycle++; arena.process(boss); } };
   try {
-    let arcWarningIndex = messages.length;
-    for (let tick = 0; tick < 60 && !messages.slice(arcWarningIndex).some(message => /sweeps his spear in an arc/i.test(message)); tick++) {
-      worldCycle++;
-      arena.process(boss);
-    }
-    assert.ok(messages.slice(arcWarningIndex).some(message => /sweeps his spear in an arc/i.test(message)),
-      'phase one reaches the distinct semicircle warning');
-    const hitsAtArcWarning = pendingBossHits.length;
-    for (let tick = 0; tick < 2; tick++) {
-      worldCycle++;
-      arena.process(boss);
-    }
-    assert.equal(pendingBossHits.length, hitsAtArcWarning,
-      'the semicircle does not impact during the two-tick front/back window');
-    for (let tick = 0; tick < 3; tick++) {
-      worldCycle++;
-      arena.process(boss);
-    }
-    assert.equal(pendingBossHits.length, hitsAtArcWarning + 1,
-      'the longer five-tick semicircle charge resolves at its captured cadence');
-
-    player.x = 2502;
-    player.y = 7838;
-    boss.hitpoints = 2100;
-    worldCycle++;
-    arena.process(boss);
-    assert.match(messages.at(-1) ?? '', /wall of blood surges from the left/i,
-      'the first phase-two wave starts from the left');
-    worldCycle += 3;
-    player.x = 2498;
-    arena.process(boss);
-    assert.match(messages.at(-1) ?? '', /run through the blood wave/i,
-      'crossing four tiles left, toward the incoming left-side wave, succeeds');
-    worldCycle += 1;
-    arena.process(boss);
-    assert.match(messages.at(-1) ?? '', /wall of blood surges from the right/i,
-      'the second wave comes from the right');
-    worldCycle += 3;
-    player.x = 2502;
-    arena.process(boss);
-    assert.match(messages.at(-1) ?? '', /run through the blood wave/i,
-      'crossing four tiles right, toward the incoming right-side wave, succeeds');
+    // rsprox Blood_moon_rises_p6 306-311: telegraph on two ticks, ready, then one swing a tick.
+    tick(3);
+    assert.deepEqual(bossAnimations.slice(-3), [14317, 14317, 14319], 'the combo telegraphs for two ticks, then readies');
+    const hitsBeforeSwings = pendingBossHits.length;
+    tick(2);
+    assert.deepEqual(bossAnimations.slice(-2).every(id => id === 14321 || id === 14323), true, 'two jabs at full health');
+    assert.equal(pendingBossHits.length, hitsBeforeSwings + 2, 'a player who stays in reach takes both swings');
+    // Below 2,100 he obliterates, the portals open the next tick and he phases out five ticks on (689-694).
+    boss.hitpoints = 2099;
+    tick(1);
+    assert.equal(bossAnimations.at(-1), 14347, 'the obliterate opens phase two');
+    tick(1);
+    assert.equal(spawns.filter(spawn => spawn.id === 16206).length, 12, 'twelve wave portals');
+    tick(4);
+    assert.ok(bossAnimations.includes(14313), 'he phases out for the waves');
+    assert.equal(arena.canAttack(player, boss), false, 'he cannot be attacked while phased out');
+    // He comes back for the sacrifice volley and the three-swing follow-up; a two-tile roll on each swing
+    // tick dodges it (p6 770-772), which grants the punish: the player's next damaging hit alone lands 155.
+    const roll = () => {
+      for (const route of handlers.walkRoutes)
+        route({ player, destination: new api.core.Location(2502, 7840, 3), handled: false });
+    };
+    for (let i = 0; i < 400 && !(bossAnimations.includes(14314) && bossAnimations.at(-1) === 14319); i++) tick(1);
+    assert.ok(bossAnimations.includes(14314), 'he phases back in after the waves');
+    assert.equal(bossAnimations.at(-1), 14319, 'the follow-up combo readies');
+    const hitsBeforeFollowup = pendingBossHits.length;
+    for (let swing = 0; swing < 3; swing++) { roll(); tick(1); }
+    assert.ok(bossAnimations.slice(-3).every(id => id === 14321 || id === 14323), 'three swings, one a tick');
+    assert.equal(pendingBossHits.length, hitsBeforeFollowup, 'the rolls dodge every swing');
+    assert.equal(messages.length, messagesBeforeFight, 'the fight sends no chat: the recording has none');
   } finally {
     api.core.World.getProcessCycle = originalWorldCycle;
   }
-  api.core.World.processCycle = api.core.World.getProcessCycle() + 1;
-  boss.hitpoints = 900;
-  arena.process(boss);
-  assert.match(messages.at(-1) ?? '', /appears briefly to your .* turning/i,
-    'the 900 HP transition begins the three-cycle spear-lunge phase');
-  assert.ok(bossAnimations.includes(14315), 'phase changes use the captured phase-out animation');
-  assert.ok(bossAnimations.includes(14316), 'the final lunge phase uses the captured phase-in animation');
 
   const hitModify = handlers.npcHitModify.findLast(handler => handler.name === 'handleFinalDrakanHit');
-  const parts = [{ damage: 40, getDamage() { return this.damage; }, setDamage(value) { this.damage = value; } }];
-  hitModify({ npc: boss, hit: { getHits: () => parts, updateTotalDamage() {} } });
-  assert.equal(parts[0].damage, 28, 'the final duel observes the Wiki damage cap');
-
+  const land = (attacker, damage) => {
+    const part = { damage, getDamage() { return this.damage; }, setDamage(value) { this.damage = value; } };
+    hitModify({ npc: boss, hit: { getAttacker: () => attacker, getHits: () => [part], updateTotalDamage() {} } });
+    return part.damage;
+  };
+  // The punish waits for the player's next damaging hit: nobody else's hit takes it, nor a miss (Wiki 155/80).
+  assert.equal(land({ isPlayer: () => false }, 40), 28, "another attacker's hit gets the cap, not the punish");
+  assert.equal(land(player, 0), 0, 'a miss does not take it');
+  assert.equal(land(player, 12), 155, "the player's next damaging hit lands the punish");
+  assert.equal(land(player, 40), 28, 'once; then the final duel observes the Wiki damage cap again');
   let rewards = 0;
   quest.complete = () => rewards++;
   action({ player, stepId: '4ebW6l' });
@@ -6576,8 +6577,29 @@ test('Blood Moon siege barrier action starts the second private Lowerniel fight 
     setHitpoints(value) { this.hitpoints = value; },
     getHitpoints() { return this.hitpoints; },
     getId: () => api.core.NpcIdentifiers.LOWERNIEL_DRAKAN_19,
+    getLocation: () => new api.core.Location(3168, 7853, 1),
+    getSize: () => 2,
+    performAnimation() {},
+    performGraphicInSlot() {},
+    setScriptedMovement() {},
+    getMovementQueue: () => ({ walkStep() {} }),
+    getCombat: () => ({ attack() {}, getLastAttack: () => ({ reset() {} }) }),
   };
-  api.spawnNpc = (definition) => (spawns.push(definition), boss);
+  const efLines = [];
+  let efArea = null;
+  const efaritay = {
+    isNpc: () => true,
+    isPlayer: () => false,
+    getAsNpc: () => efaritay,
+    getIndex: () => 203,
+    getArea: () => efArea,
+    setArea: (area) => { efArea = area; },
+    getLocation: () => new api.core.Location(3167, 7851, 1),
+    forceChat: (line) => efLines.push(line),
+  };
+  const messages = [];
+  api.spawnNpc = (definition) => (spawns.push(definition),
+    definition.id === api.core.NpcIdentifiers.EFARITAY_HALLOW_10 ? efaritay : boss);
   api.emitCustomEvent = (name, request) => {
     for (const handler of handlers.custom.get(name) ?? []) handler(request);
   };
@@ -6595,7 +6617,11 @@ test('Blood Moon siege barrier action starts the second private Lowerniel fight 
     getIndex: () => 102,
     getArea: () => player.area,
     setArea: (area) => { player.area = area; },
-    sendMessage() {},
+    getLocation: () => new api.core.Location(3168, 7840, 1),
+    getHitpoints: () => 99,
+    getPrayerActive: () => [],
+    getCombat: () => ({ getHitQueue: () => ({ addPendingDamage() {} }) }),
+    sendMessage: (message) => messages.push(message),
   };
   quest.setStage(player, 70);
   handlers.custom.get('npc-dialogue:action').at(-1)({ player, stepId: 'Xz7d4O' });
@@ -6604,11 +6630,26 @@ test('Blood Moon siege barrier action starts the second private Lowerniel fight 
   handlers.custom.get('npc-dialogue:action').at(-1)({ player, stepId: 'Xz7d4O' });
   assert.deepEqual(spawns.map(({ id, x, y, z, ownerOnly }) => ({ id, x, y, z, ownerOnly })), [
     { id: api.core.NpcIdentifiers.LOWERNIEL_DRAKAN_19, x: 3168, y: 7853, z: 1, ownerOnly: true },
-  ]);
+    { id: api.core.NpcIdentifiers.EFARITAY_HALLOW_10, x: 3167, y: 7851, z: 1, ownerOnly: true },
+  ], 'Efaritay stands in the hall as in the recorded siege (myq6_efaritay_combat, 3167,7851)');
   assert.equal(boss.maxHitpoints, 3000, 'the second fight begins at 85% of the boss’s 3,000 HP');
   assert.equal(boss.hitpoints, 2550);
   assert.equal(player.getArea(), bossArea);
   assert.equal(boss.getArea(), bossArea);
+  // Through the real start: the fight runs in siege mode, so Efaritay's lines come on their recorded cadence
+  // (judgement every 51 ticks; distance while he is on her) and the player is sent no game message.
+  const originalCycle = api.core.World.getProcessCycle;
+  let cycle = 1000;
+  api.core.World.getProcessCycle = () => cycle;
+  try {
+    const messagesBefore = messages.length;
+    for (let i = 0; i < 110; i++) { cycle++; bossArea.process(boss); }
+    assert.equal(efLines.filter((line) => line === 'Hallowed judgement!').length, 2,
+      'Efaritay calls her judgement every 51 ticks: the siege mode branch runs');
+    assert.ok(efLines.includes('Create some distance for me, SiegeDrakanTest!'),
+      'and asks for distance while he is on her');
+    assert.equal(messages.length, messagesBefore, 'the fight sends the player no game message');
+  } finally { api.core.World.getProcessCycle = originalCycle; }
   let total = 900;
   const parts = [{ damage: 400, getDamage() { return this.damage; }, setDamage(value) { this.damage = value; } },
     { damage: 500, getDamage() { return this.damage; }, setDamage(value) { this.damage = value; } }];

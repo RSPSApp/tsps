@@ -1245,12 +1245,12 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
     // Each new kill targets the first missing implement. If the last drop was
     // left on the floor, the next kill duplicates it as the Wiki walkthrough warns.
     const next = nextSorebonesDrop(player);
-    if (next) drop(player, new Item(next.id, next.amount), locationOf(event.location), next.name);
+    if (next) drop(player, new Item(next.id, next.amount), locationOf(event.location), next.name, event.npc?.getPrivateArea?.());
   }
 
   /** A quest drop, with the line the chat has for one (ticks 3201, 3275 and 3619). */
-  function drop(player, item, location, name) {
-    api.getItemOnGroundManager().registerLocation(player, item, location);
+  function drop(player, item, location, name, area) {
+    api.getItemOnGroundManager().registerLocation(player, item, location, area);
     player.sendMessage(`<col=ef1020>Untradeable drop: ${item.getAmount() > 1 ? `${item.getAmount()} x ` : ""}${name}</col>`);
   }
 

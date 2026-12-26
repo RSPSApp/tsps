@@ -282,13 +282,14 @@ function createMaledictus(api, core, { inCaves, surge }) {
     return request.options;
   }
 
-  function give(watchers, player, itemId, amount, noted = false, bucket = null, at = null) {
+  /** `at` and `area`: where the boss fell, for what lies there; anything else lies under the player. */
+  function give(watchers, player, itemId, amount, noted = false, bucket = null, at = null, area = undefined) {
     const noteId = core.ItemDefinition.forId(itemId).getNoteId();
     const id = noted && noteId >= 0 ? noteId : itemId;
     const stackable = id !== itemId || core.ItemDefinition.forId(id).isStackable();
     const where = at ?? player.getLocation().clone();
-    if (stackable) core.ItemOnGroundManager.registerLocation(player, new core.Item(id, amount), where, undefined, lootOptions(player, id));
-    else for (let i = 0; i < amount; i++) core.ItemOnGroundManager.registerLocation(player, new core.Item(id, 1), where, undefined, lootOptions(player, id));
+    if (stackable) core.ItemOnGroundManager.registerLocation(player, new core.Item(id, amount), where, area, lootOptions(player, id, area));
+    else for (let i = 0; i < amount; i++) core.ItemOnGroundManager.registerLocation(player, new core.Item(id, 1), where, area, lootOptions(player, id, area));
     api.emitCustomEvent("collection-log:obtain", { player, itemId, amount });
     if (bucket && amount > 0) bucket.push([id, amount]);
     announce(watchers, player, itemId, amount);
@@ -328,9 +329,10 @@ function createMaledictus(api, core, { inCaves, surge }) {
     surge.grant(top);
     const valued = [{ itemId: unique, amount: 1 }, ...rolled.map((drop) => ({ itemId: drop.itemId, amount: drop.amount }))];
     api.emitCustomEvent("drops:received", { player: top, source: NAME, drops: valued }); // the loot notifications setting
-    give([], top, unique, 1, false, topTracked, lootAt);
+    const area = npc.getPrivateArea();
+    give([], top, unique, 1, false, topTracked, lootAt, area);
     for (const drop of rolled) {
-      give([], top, drop.itemId, drop.amount, drop.noted === true || (avarice && avariceNotes(drop)), topTracked, lootAt);
+      give([], top, drop.itemId, drop.amount, drop.noted === true || (avarice && avariceNotes(drop)), topTracked, lootAt, area);
     }
     const supplies = (player, bucket) => {
       give(watchers, player, BLIGHTED_RESTORE, 1, false, bucket);

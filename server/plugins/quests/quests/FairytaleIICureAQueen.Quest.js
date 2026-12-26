@@ -1193,7 +1193,7 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
     // The killer's own claws, never public and gone after 200 ticks (e4097f31 t5746; bd5a527f t8831).
     // Ordinary loot comes from the exported Gorak tables; Goraks suppresses their conditional claw row.
     const spot = npc?.getLocation?.() ?? (location ? new Location(location.x, location.y, location.z) : null);
-    if (spot && groundItems) groundItems.registerLocation(killer, new Item(GORAK_CLAWS_ITEM_ID, 1), spot, killer.getPrivateArea(),
+    if (spot && groundItems) groundItems.registerLocation(killer, new Item(GORAK_CLAWS_ITEM_ID, 1), spot, npc?.getPrivateArea?.(),
       { goesGlobal: false, despawnDelay: GORAK_CLAWS_TICKS });
     killer.setAttribute(GORAK_ATTRIBUTE, 1);
     syncProgress(killer);

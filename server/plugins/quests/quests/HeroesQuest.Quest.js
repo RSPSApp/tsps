@@ -679,7 +679,7 @@ module.exports = function registerHeroesQuest(api) {
       ? new Location(event.location.x, event.location.y, event.location.z)
       : event.npc?.getLocation?.()?.clone?.();
     if (at && !api.core.Bank.owns(player, KEYRING)) {
-      api.getItemOnGroundManager().registerLocation(player, new Item(KEYRING, 1), at);
+      api.getItemOnGroundManager().registerLocation(player, new Item(KEYRING, 1), at, event.npc?.getPrivateArea?.());
     }
     if (!phoenix) return;
     if (stage === STAGE_PHOENIX_CHARLIE) quest.setStage(player, STAGE_PHOENIX_GRIP);

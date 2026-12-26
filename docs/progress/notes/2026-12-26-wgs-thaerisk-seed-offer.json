@@ -1,0 +1,4 @@
+{
+  "item": "Quests/While Guthix Sleeps",
+  "note": "2026-12-26, branch fix/wgs-thaerisk-seed-offer: once the truth serum has broken, Thaerisk's talk ends with the menu he speaks of (the snapdragon seed until he has given it, the teleport to Port Sarim until it is used, or going on foot). The page's return to the initial options had landed in the menu of an earlier talk, so a player who first said no could have neither. The menu is the one of rsprox.net 1698, tick 2739; no recording of the later talk was found. Verified by server/tests/wgs-thaerisk-seed-offer.test.cjs. Task statuses unchanged."
+}

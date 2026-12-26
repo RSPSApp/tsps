@@ -24,7 +24,7 @@ module.exports = function registerWhileGuthixSleeps(api) {
   // without it (Wiki, Raging Echoes League: "the only requirement is a Sapphire Lantern").
   const open = p => stage(p)>=900 || leagueOf(p)===5;
   const leagueOf = p => { const request={player:p,league:null}; api.emitCustomEvent('league:profile',request); return request.league; };
-  const play = (p,id,variant) => startTranscript(api,p,id,PAGE,variant);
+  const play = (p,id,variant,select) => startTranscript(api,p,id,PAGE,variant,select);
   const equipped = (p,id) => p.getEquipment().getItems().some(i=>i?.getId()===id);
   function give(p,id,amount=1) {
     if (held(p,id)) return true;

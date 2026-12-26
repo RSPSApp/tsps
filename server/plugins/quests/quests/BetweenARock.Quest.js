@@ -1508,6 +1508,13 @@ module.exports = function registerBetweenARockQuest(api) {
     varbitValue: nativeProgress,
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
+    completionJingleId: 152,
+    completionJingleLengthMs: 6325,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
+    scrollTitle: "You have been Between a Rock!",
+    scrollItemId: GOLD_HELMET_ITEM,
+    rewardText: ["2 Quest Points", "5,000 Defence XP", "5,000 Mining XP", "5,000 Smithing XP", "A Rune Pickaxe"],
     questPoints: 2,
     xpRewards: [
       { skillId: Skill.DEFENCE.getIndex(), amount: 5000, label: "Defence" },

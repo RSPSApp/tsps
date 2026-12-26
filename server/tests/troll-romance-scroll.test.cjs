@@ -7,7 +7,7 @@
 const assert = require("node:assert/strict");
 const { test, before, after } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
-const { encodeWidgetSetItem, encodeWidgetSetPosition } = require("../dist/net/protocol/ClientProtocol");
+const { encodePlayJingle, encodeWidgetSetItem, encodeWidgetSetPosition } = require("../dist/net/protocol/ClientProtocol");
 
 const UG_TILE = [2827, 10064, 1];
 /** questscroll's model component. */
@@ -34,6 +34,8 @@ test("Ug's last line opens the scroll with the Trollweiss at live's zoom and pla
   assert.match(lines.at(-1), /^Ug: Whaaat\? Man-thing want to die\?/);
   assert.equal(h.stage(f), 45);
   assert.equal(f.player.getInterfaceId(), 153, "the scroll is up");
+  const jingle = encodePlayJingle(152, 6325);
+  assert.deepEqual(packets.filter(packet => packet[0] === jingle[0]), [jingle]);
   assert.equal(sent(encodeWidgetSetItem(SCROLL_MODEL, I.TROLLWEISS, 400)), 1, "the Trollweiss at zoom 400");
   assert.equal(sent(encodeWidgetSetPosition(SCROLL_MODEL, 78, 128)), 1, "placed at 78,128");
 });

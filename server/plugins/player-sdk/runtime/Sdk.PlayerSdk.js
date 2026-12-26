@@ -319,8 +319,10 @@ class PlayerSDK {
 
   _withDistance(p, list) {
     const here = require("../client/mirror/ClientScene.PlayerSdk").clientScene(this.core, p).self; // where the client is
+    // Aboard a boat, what is out on the sea is as far off as it is from the boat.
+    const from = here.aboard && here.boat ? [here, here.boat] : [here];
     return list.map((entry) => ({
-      ...entry, distance: Math.max(Math.abs(entry.x - here.x), Math.abs(entry.y - here.y)),
+      ...entry, distance: Math.min(...from.map((spot) => Math.max(Math.abs(entry.x - spot.x), Math.abs(entry.y - spot.y)))),
     })).sort((a, b) => a.distance - b.distance);
   }
 

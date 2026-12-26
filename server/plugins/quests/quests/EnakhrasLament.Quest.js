@@ -2466,6 +2466,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     scrollItemZoom: 400,
     scrollItemPosition: [77, 128],
     completionJingleId: COMPLETION_JINGLE,
+    completionJingleLengthMs: 6325,
     buildJournal,
     onReward: grantReward,
   });

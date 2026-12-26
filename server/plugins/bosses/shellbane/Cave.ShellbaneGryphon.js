@@ -7,7 +7,7 @@
  * - the gryphon is waiting; after a kill it comes back 20 ticks later, but only while the task
  *   still wants more;
  * - the cave exit, a teleport, death or logging out ends the copy (logging out puts the player
- *   back outside, Wiki).
+ *   back outside, Wiki; so does the next login after a server stop, which runs no logout).
  */
 const Common = require("./Common.ShellbaneGryphon");
 const { Fight } = require("./Fight.ShellbaneGryphon");
@@ -202,6 +202,12 @@ function leaveWorld({ player }) {
   leaveCave(player);
 }
 
+/** Saved in here by a server stop: the copy is gone, and its exit with it. Before the quest is done the cave is the quest's. */
+function leaveOnLogin({ player }) {
+  if (caveOf(player) || !Common.inBox(player.getLocation(), Common.data.cave.bounds) || !Common.questComplete(player)) return;
+  player.moveTo(Common.toLocation(Common.data.cave.outside));
+}
+
 /** A death in the cave while the gryphon is up counts on Elder Nama's board. */
 function diedInCave({ victim: player }) {
   const cave = player?.isPlayer?.() ? caveOf(player) : null;
@@ -271,6 +277,7 @@ function attach(api) {
   api.onCustomEvent("shellbane-gryphon:quest-fight", questFight);
   api.onObjectInteraction("Cave entrance", { Enter: enter });
   api.onObjectInteraction("Cave exit", { Exit: exit });
+  api.onPlayerLogin(leaveOnLogin);
   api.onPlayerLogout(leaveWorld);
   api.onPlayerDisconnect(leaveWorld);
   api.onNpcAttackOption(onAttackClick);

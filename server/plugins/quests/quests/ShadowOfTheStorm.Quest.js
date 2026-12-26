@@ -1936,10 +1936,6 @@ module.exports = function registerShadowOfTheStormQuest(api) {
 
   function completeQuest(player) {
     if (quest.isComplete(player)) return;
-    const skill = chosenSkill(player);
-    if (skill) {
-      quest.xpRewards = [{ skillId: skill.getIndex(), amount: COMBAT_XP, label: skill.getName() }];
-    }
     quest.complete(player);
     // complete() sets the stage itself, so re-send the sibling varbits. The room stays as it is,
     // its cast too, until the player leaves (ours t2786-t2855).
@@ -3373,7 +3369,13 @@ module.exports = function registerShadowOfTheStormQuest(api) {
       return stage >= STAGE_COMPLETE ? VARBIT_QUEST_FINISHED : stage | 0;
     },
     questPoints: 1,
-    xpRewards: [],
+    completionJingleId: 152,
+    completionJingleLengthMs: 6325,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
+    // The scroll can open later. Read this player's choice without changing the shared quest.
+    otherRewards: player => [`${COMBAT_XP.toLocaleString("en-US")} ${(chosenSkill(player) ?? Skill.STRENGTH).getName()} XP`],
+    rewardOrder: ["other", "item"],
     scrollItemId: DEMONIC_SIGIL_ITEM_ID, // ours t2782: the scroll's model is the sigil
     rewardItemLabel: "Darklight",
     buildJournal,

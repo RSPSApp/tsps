@@ -323,21 +323,23 @@ test("each way out of the building lets the player fight back again, and so does
   assert.equal(next.player.hasFlag(NO_RETALIATE), false);
 });
 
-test("the home teleport ends the building at once: nothing covers its cast, and a wall clicked during it builds nothing", async (t) => {
+test("the home teleport ends the building at once and nothing covers its cast; a wall clicked during it ends the cast and builds", async (t) => {
   rolls(t, () => 0);
   const { widgetId } = core.CacheDefinitions.getSpellByName("Lumbridge Home Teleport");
   const f = actor(t, { resources: 100 });
   await click(f);
   h.ticks(f, 4);
   const at = await click(f, { type: "widget_action", widgetId, groupId: widgetId >>> 16, childId: widgetId & 0xffff, slot: -1, buttonNum: 1 });
-  h.ticks(f, 7);
+  h.ticks(f, 8);
+  assert.equal(units(f), 14850);
+  const seen = () => f.animations.filter((a) => a.tick > at).map((a) => a.id).filter((id) => id !== 65535 && id !== -1);
+  assert.deepEqual(seen(), [4847, 4850]);
+  // As a click on a tree does (docs/interface-interruption.md).
   await f.connection.dispatch([wallClick()]);
   h.ticks(f, 22);
-  assert.equal(units(f), 14850);
-  const seen = f.animations.filter((a) => a.tick > at).map((a) => a.id);
-  assert.equal(seen.includes(832), false);
-  assert.deepEqual(seen.filter((id) => id !== 65535 && id !== -1), [4847, 4850, 4853, 4855, 4857]);
-  assert.equal(f.player.getLocation().getX() < 3300, true, "it lands");
+  assert.equal(units(f) < 14850, true, "it builds");
+  assert.deepEqual([...new Set(seen())], [4847, 4850, 832]);
+  assert.equal(f.player.getLocation().getX() > 3300, true, "it never lands");
 });
 
 test("a lost connection in the middle of it: the world removes the player and nothing more is built", async (t) => {

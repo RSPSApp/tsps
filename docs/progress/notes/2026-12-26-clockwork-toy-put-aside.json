@@ -1,0 +1,15 @@
+{
+  "item": "Minigames/The Gauntlet",
+  "note": "2026-12-26, branch fix/clockwork-toy-and-the-gauntlet (https://github.com/RSPSApp/tsps/issues/10532): a clockwork toy still walking when its owner enters the Gauntlet, Last Man Standing, a PvP Arena duel or one of Pete Kayer's Challenges is stored with the owner's things and comes back with them. It used to join the items of the run, and was lost with them. With a full inventory it goes to the bank (ours), or lies at the owner's feet for an Ultimate Ironman. A pet rock left on one of the Waterbirth Island Dungeon's pressure pads comes back the same way, so a save made inside has it. So does the token of food ordered from the Gnome Restaurant, if the gnome is still on its way. Checked by server/tests/clockwork-toy-put-aside.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/areas/WaterbirthPressureDoors.plugin.js",
+    "server/plugins/minigames/belongings/Stash.Belongings.js",
+    "server/plugins/minigames/duelarena/Stash.DuelArena.js",
+    "server/plugins/minigames/gauntlet/Equipment.Gauntlet.js",
+    "server/plugins/minigames/gnomerestaurant/Orders.GnomeRestaurant.js",
+    "server/plugins/minigames/lms/Stash.LastManStanding.js",
+    "server/plugins/minigames/petekayer/Session.PeteKayer.js",
+    "server/plugins/skills/construction/ClockworkToys.Construction.js",
+    "server/tests/clockwork-toy-put-aside.test.cjs"
+  ]
+}

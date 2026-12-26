@@ -158,11 +158,26 @@ test('a whole run follows the captures: stages, items, flags, tea, scroll and te
   assert.deepEqual(overhead, ['Aaah, nothing like a nice cuppa tea!']);
   assert.equal(f.player.getRunEnergy(), 100);
 
+  // Rev 241, 4f9cbc29 t814 and 0a32e027 t1117: scroll model and jingle.
+  const model = (153 << 16) | 5;
+  const packets = [];
+  for (const name of ['sendJingle', 'sendItemOnInterfaces', 'sendInterfacePosition']) {
+    const original = f.sender[name].bind(f.sender);
+    f.sender[name] = (...args) => {
+      if (name === 'sendJingle' || args[0] === model) packets.push([name, ...args]);
+      return original(...args);
+    };
+  }
   await f.talk(SEDRIDOR);
   // The chatbox closes for the completion scroll; no menu yet.
   assert.equal(await f.menu(), null);
   f.tick(3);
   assert.equal(f.stage(), 6);
+  assert.deepEqual(packets, [
+    ['sendJingle', 154, 5869],
+    ['sendItemOnInterfaces', model, AIR_TALISMAN, 400],
+    ['sendInterfacePosition', model, 78, 128],
+  ]);
   assert.equal(f.has(NOTES), 0);
   assert.equal(f.has(AIR_TALISMAN), 1);
   assert.equal(f.said('You hand the notes to Sedridor.'), 1);

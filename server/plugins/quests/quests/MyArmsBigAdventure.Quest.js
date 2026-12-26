@@ -149,6 +149,8 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
   const STAGE_GIANT_ROC = 260;
   const STAGE_SPADE = 270;
   const STAGE_HARVESTED = 280;
+  const STAGE_REPORT = 290;
+  const STAGE_REPORTED = 300;
   const STAGE_REWARDED = 310;
   const STAGE_COMPLETE = 320;
 
@@ -157,6 +159,7 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
   const PATCH_COMPOST = 7;
   const PATCH_TUBERS = 8;
   const PATCH_PLANTED = 9;
+  const PATCH_RIPE = 15;
 
   const DUNG_REQUIRED = 3;
   const SUPERCOMPOST_REQUIRED = 7;
@@ -242,14 +245,14 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
   function talkToBurntmeat(event) {
     const { player, npcId } = event;
     if (quest.getStage(player) < STAGE_STARTED && !isQuestComplete(player, "eadgars_ruse")) return false;
-    if (!startTranscript(api, player, npcId, PAGE, selectBurntmeatVariant(player))) return false;
+    if (!startTranscript(api, player, npcId, PAGE, selectBurntmeatVariant(player), undefined, event.npc)) return false;
     return undefined;
   }
 
   function selectBurntmeatVariant(player) {
     const stage = quest.getStage(player);
     if (stage >= STAGE_REWARDED) return "the-rocs-talking-to-burntmeat-again";
-    if (stage >= STAGE_HARVESTED) return "the-rocs-talking-to-burntmeat";
+    if (stage >= STAGE_HARVESTED) return REWARD_VARIANT;
     if (stage >= STAGE_LUMP_GIVEN) return "starting-off-talking-to-burntmeat-after-my-arm-eats-the-goutweedy-lump";
     if (stage >= STAGE_LUMP_OBTAINED) return "starting-off-talking-to-burntmeat-after-obtaining-the-goutweedy-lump";
     if (stage >= STAGE_FETCH_LUMP) return "starting-off-talking-to-burntmeat-after-talking-to-my-arm";
@@ -279,7 +282,7 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
     const stage = quest.getStage(player);
     if (stage < STAGE_STARTED) return null;
     if (stage >= STAGE_REWARDED) {
-      return { variant: "the-rocs-talking-to-my-arm-after-talking-to-burntmeat" };
+      return { variant: SECRET_VARIANT, select: stage === STAGE_REWARDED ? secretSteps : undefined };
     }
     if (stage >= STAGE_HARVESTED) {
       return { variant: "the-rocs-talking-to-my-arm-again-before-talking-to-burntmeat" };
@@ -325,12 +328,11 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
       return { variant: "fertiliser-talking-to-my-arm-after-being-told-to-fetch-camel-dung" };
     }
     if (stage >= STAGE_MANUAL_READ) {
-      advanceTo(player, STAGE_PATCH);
-      return { variant: "fertiliser-talking-to-my-arm-again-after-reading-the-manual" };
+      return { variant: SOIL_TALK };
     }
     if (stage >= STAGE_MANUAL) {
       if (!manualRead(player) && !held(player, FARMING_MANUAL_ITEM_ID)) {
-        return { variant: "fertiliser-talking-to-my-arm-on-the-roof" };
+        return { variant: MANUAL_TALK };
       }
       return { variant: "fertiliser-talking-to-my-arm-again-before-reading-the-manual" };
     }
@@ -440,6 +442,78 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
     }
   }
 
+  // Normal world 464, eb4e408053f84799a9a0ba42c756d1dd t15076–15119.
+  const SECRET_VARIANT = "the-rocs-talking-to-my-arm-after-talking-to-burntmeat";
+  const Scenes = require("../QuestScenes").createQuestScenes(api);
+  const SECRET_LINES = [
+    ["Did Burntmeat", 567], ["No, he jolly", 615], ["Aww, dat", 612],
+    ["You said you might", 593], ["Yup, an'", 568], ["Now you know", 569],
+  ];
+
+  function secretLine(event) {
+    if (event.playing?.page !== PAGE || event.playing.variant !== SECRET_VARIANT) return;
+    const match = SECRET_LINES.find(([prefix]) => event.text.startsWith(prefix));
+    if (!match) return;
+    event.expression = match[1];
+    event.text = event.text.replace("didn't. He", "didn't.<br>He")
+      .replace("It his", "It<br>his").replace("any other", "any<br>other")
+      .replace("something better?", "something<br>better?").replace("tell you big", "tell you<br>big")
+      .replace("new farming", "new<br>farming").replace("you plant", "you<br>plant");
+  }
+
+  // The secret and overhead are one timed action. Only this conversation can announce its completion.
+  function secretSteps(steps) {
+    const lesson = {};
+    return steps.flatMap(step => {
+      if (step.id === "SjSq1u") return [{ ...step, type: "action", lesson }];
+      if (step.presentation === "overhead") {
+        lesson.say = step.player;
+        return [];
+      }
+      return [step.id === "Q3LdZt" ? { ...step, lesson } : step];
+    });
+  }
+
+  function teachSecret(player, step, resume) {
+    const manager = player.getDialogueManager();
+    const waiting = manager.getCurrent();
+    const tile = player.getLocation().clone();
+    const sender = player.getPacketSender();
+    sender.withChatboxOwner(step.lesson, () => api.core.StatementDialogue.send(player, step.text, false));
+    const fade = Scenes.fade(player, true);
+    let tick = 0;
+    TaskManager.submit(new (class extends Task {
+      execute() {
+        tick++;
+        if (!player.isRegistered() || manager.getCurrent() !== waiting || player.getHitpoints() <= 0 ||
+            player.isTeleportingReturn() || !player.getLocation().equals(tile) || quest.getStage(player) !== STAGE_REWARDED) {
+          sender.closeSubInterfaceMount(fade);
+          if (manager.getCurrent() === waiting) {
+            manager.reset();
+            sender.closeChatboxFor(step.lesson);
+          }
+          return this.stop();
+        }
+        if (tick === 5) {
+          sender.closeChatboxFor(step.lesson);
+          Scenes.fade(player, false);
+        }
+        if (tick === 7) {
+          player.performGraphic(new Graphic(712));
+          player.forceChat(step.lesson.say);
+          player.performAnimation(new Animation(4276));
+          sender.sendSoundEffect(98, 2, 0, 1);
+        }
+        if (tick === 10) {
+          this.stop();
+          step.lesson.completed = quest.complete(player, { scroll: false, announce: false });
+          syncNpcs(player);
+          resume();
+        }
+      }
+    })(1, player, false));
+  }
+
   function handleAction(event) {
     const { player, npcId, stepId } = event;
     if (!player || !OWN_NPC_IDS.has(npcId)) return;
@@ -456,8 +530,16 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
         return;
       case "jAIKOr": // receive the farming manual
         event.handled = true;
-        if (!manualRead(player)) give(player, FARMING_MANUAL_ITEM_ID);
-        advanceTo(player, STAGE_MANUAL);
+        if (quest.getStage(player) !== STAGE_MANUAL || manualRead(player)) {
+          event.end = true;
+          return;
+        }
+        if (!held(player, FARMING_MANUAL_ITEM_ID) && !player.getInventory().getFreeSlots()) {
+          player.sendMessage("Not enough space in your inventory.");
+          event.end = true;
+          return;
+        }
+        give(player, FARMING_MANUAL_ITEM_ID);
         return;
       case "acPab2": // Murcaily gives one hardy gout tuber (leave the message showing)
         give(player, HARDY_GOUT_TUBER_ITEM_ID);
@@ -479,17 +561,17 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
       case "Ame-i9": // the Drunken Dwarf cutscene ends
         setDwarfJoke(player, true);
         return;
-      case "TyG1h-": // the harvest grants 45 x 7 Farming XP (leave the message showing)
-        player.getSkillManager().addExperiences(Skill.FARMING, HARVEST_FARMING_XP);
-        return;
       case "9QjWHh": // "receive a full inventory of burnt meat"
-        give(player, BURNT_MEAT_ITEM_ID, BURNT_MEAT_REWARD);
-        advanceTo(player, STAGE_REWARDED);
+        event.handled = true;
+        if (quest.getStage(player) !== STAGE_REPORTED) event.end = true;
+        else event.wait = resume => handOverMeat(player, event.npc, resume);
+        return;
+      case "SjSq1u":
+        if (event.step.lesson) event.wait = resume => teachSecret(player, event.step, resume);
         return;
       case "Q3LdZt":
         event.handled = true;
-        if (!quest.isComplete(player)) quest.complete(player);
-        syncNpcs(player);
+        if (event.step.lesson?.completed) quest.announceCompletion(player);
         return;
       default:
         return;
@@ -513,6 +595,88 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
       followUp.push(...options.slice(1));
     }
     choice.steps = [{ player: MURCAILY_WORK_OPTION }, ...work];
+  }
+
+  // Rev 243 eb4e408053f84799a9a0ba42c756d1dd, ticks 14888–14919.
+  const SPADE_VARIANT = "the-rocs-giving-my-arm-a-spade";
+  const TASTING_LINE = "Yup, dis is goutweed. It lovverley.";
+  const HARVEST_EXPRESSIONS = [
+    ["T'ank you so much", 568],
+    ["I'm just glad", 567],
+    ["My Arm just check", 567],
+    [TASTING_LINE, 567],
+    ["Don't eat it all!", 571],
+    ["Aww, too late.", 610],
+    ["...", 614],
+    ["You gotta go back", 570],
+    ["Thanks, I'll remember", 588],
+  ];
+
+  // Normal world 464, rev 243 eb4e408053f84799a9a0ba42c756d1dd, t14979–15014.
+  const REWARD_VARIANT = "the-rocs-talking-to-burntmeat";
+  const REWARD_EXPRESSIONS = [
+    ["We've done it!", 568], ["So now we can", 588], ["Yes, he's got", 568],
+    ["T'ank you so much!", 568], ["So... you mentioned", 554], ["Oh yup", 567],
+    ["LOTS of burnt meat!", 567], ["...", 571], ["See, Burntmeat", 569],
+  ];
+
+  function rewardLine(event) {
+    if (event.playing?.page !== PAGE || event.playing.variant !== REWARD_VARIANT) return;
+    const { player, text } = event;
+    const match = REWARD_EXPRESSIONS.find(([prefix]) => text.startsWith(prefix));
+    if (!match) return;
+    event.expression = match[1];
+    event.text = text === "..." ? " ... " : text.replace("some goutweed", "some<br>goutweed")
+      .replace("his little", "his<br>little").replace("if you not", "if<br>you not")
+      .replace("it been nice", "it<br>been nice").replace("your meal.", "your<br>meal.");
+    if (text.startsWith("Yes, he's got")) event.before = () => advanceTo(player, STAGE_REPORTED);
+  }
+
+  function handOverMeat(player, cook, resume) {
+    const manager = player.getDialogueManager();
+    const waiting = manager.getCurrent();
+    const tile = player.getLocation().clone();
+    player.performAnimation(new Animation(4540));
+    cook?.performAnimation(new Animation(4997));
+    api.core.StatementDialogue.send(player, "", false);
+    TaskManager.submit(new CountdownTask(player, 3, () => {
+      if (!player.isRegistered() || manager.getCurrent() !== waiting) return;
+      if (player.getHitpoints() <= 0 || !player.getLocation().equals(tile) ||
+          quest.getStage(player) !== STAGE_REPORTED) {
+        manager.reset();
+        player.getPacketSender().closeInterface(229);
+        return;
+      }
+      advanceTo(player, STAGE_REWARDED);
+      // t15009: eleven free slots, eighteen separate owner drops.
+      const inventory = player.getInventory();
+      const carried = Math.min(inventory.getFreeSlots(), BURNT_MEAT_REWARD);
+      if (carried) inventory.adds(BURNT_MEAT_ITEM_ID, carried);
+      for (let i = carried; i < BURNT_MEAT_REWARD; i++) {
+        api.core.ItemOnGroundManager.registerLocation(player, new Item(BURNT_MEAT_ITEM_ID, 1),
+          tile.clone(), player.getPrivateArea(), { despawnDelay: 40 });
+      }
+      resume();
+    }));
+  }
+
+  function harvestLine(event) {
+    if (event.playing?.page !== PAGE || event.playing.variant !== SPADE_VARIANT) return;
+    const { player, text } = event;
+    const match = HARVEST_EXPRESSIONS.find(([prefix]) => text.startsWith(prefix));
+    if (!match) return;
+    event.expression = match[1];
+    event.text = text.replace("help! Burntmeat", "help!<br>Burntmeat")
+      .replace("da good news", "da<br>good news").replace("da hard work", "da<br>hard work")
+      .replace("you anyfing", "you<br>anyfing");
+    if (text.startsWith("You gotta go back")) event.before = () => advanceTo(player, STAGE_REPORT);
+    if (text !== TASTING_LINE) return;
+    event.before = () => {
+      const arm = trackedNpcs.get(player)?.get("my-arm-planting");
+      if (!arm?.isRegistered() || quest.getStage(player) !== STAGE_HARVESTED) return;
+      arm.performAnimation(new Animation(4985));
+      player.getPacketSender().sendSoundEffect(2393, 1, 0, 1);
+    };
   }
 
   /** The boat trip ends on the last player line; move the player to Brimhaven then. */
@@ -648,7 +812,8 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
       play(player, "starting-off-giving-the-goutweedy-lump-to-my-arm");
       return;
     }
-    if (stage < STAGE_TOOLS) return;
+    // Harvest leaves the patch raked again, but planting is over.
+    if (stage < STAGE_TOOLS || stage >= STAGE_HARVESTED) return;
     event.handled = true;
     if (itemId === RAKE_ITEM_ID) {
       giveRake(player, event.target, event.slot);
@@ -671,7 +836,7 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
       return;
     }
     if (itemId === SPADE_ITEM_ID) {
-      giveSpade(player);
+      giveSpade(player, event.target, event.slot);
       return;
     }
     if (isNoted(itemId)) {
@@ -841,16 +1006,116 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
     setPlantCureGiven(player, true);
   }
 
-  function giveSpade(player) {
-    const stage = quest.getStage(player);
-    if (stage >= STAGE_SPADE && stage < STAGE_HARVESTED) {
-      player.getInventory().deleteNumber(SPADE_ITEM_ID, 1);
-      addTool(player, TOOL_SPADE);
-      advanceTo(player, STAGE_HARVESTED);
-      play(player, "the-rocs-giving-my-arm-a-spade");
+  // Normal world 464, rev 243 eb4e408053f84799a9a0ba42c756d1dd, 14832–14888.
+  function giveSpade(player, arm, slot) {
+    if (quest.getStage(player) !== STAGE_SPADE) {
+      play(player, "the-rocs-giving-my-arm-farming-items-giving-rake-or-spade-after-weeding");
       return;
     }
-    play(player, "the-rocs-giving-my-arm-farming-items-giving-rake-or-spade-after-weeding");
+    const ownsArm = () => arm?.isRegistered() && trackedNpcs.get(player)?.get("my-arm-planting") === arm;
+    const hasSpade = () => player.getInventory().getItems()[slot]?.getId() === SPADE_ITEM_ID;
+    if (!ownsArm() || !hasSpade()) return;
+    const steps = loadTranscripts(api)?.[PAGE]?.variants?.[SPADE_VARIANT];
+    const notice = steps?.find(step => step.id === "TyG1h-");
+    const shout = steps?.find(step => step.presentation === "overhead");
+    const level = steps?.find(step => step.id === "7aX_De");
+    if (!notice || !shout || !level) return;
+
+    const origin = player.getLocation().clone();
+    const area = player.getPrivateArea();
+    const hand = new Animation(5006);
+    let move = new Animation(4999);
+    player.performAnimation(hand);
+    arm.setPositionToFace(origin);
+    arm.performAnimation(move);
+    let tick = 0;
+    let committed = false;
+    // Keep the spade in its slot. A route reset can stop the task on any tick.
+    TaskManager.submit(new (class extends Task {
+      stop() {
+        if (committed && quest.getStage(player) === STAGE_HARVESTED && fakePatch(player) === PATCH_RIPE) {
+          setFakePatch(player, PATCH_RAKED);
+        }
+        super.stop();
+      }
+
+      execute() {
+        if (!player.isRegistered() || player.getHitpoints() <= 0 || player.isTeleportingReturn() ||
+            player.getPrivateArea() !== area || !player.getLocation().equals(origin) ||
+            !ownsArm() || !player.isLastAppliedAnimation(hand) || !arm.isLastAppliedAnimation(move) ||
+            quest.getStage(player) !== (committed ? STAGE_HARVESTED : STAGE_SPADE) ||
+            !hasSpade() || player.getDialogueManager().getCurrent()) return this.stop();
+        tick++;
+        if (tick === 3) {
+          player.sendMessage(notice.text);
+          arm.setPositionToFace(new Location(2830, 3695, 0));
+        }
+        if (tick === 4) {
+          // Commit the existing quest reward once, independently of the visual pick count.
+          committed = true;
+          advanceTo(player, STAGE_HARVESTED);
+          if (fakePatch(player) !== PATCH_RIPE) setFakePatch(player, PATCH_RIPE);
+          player.getSkillManager().addExperiences(Skill.FARMING, HARVEST_FARMING_XP);
+        }
+        if (tick === 40) {
+          player.sendMessage(level.text);
+          arm.forceChat(shout.text);
+          arm.performGraphic(Graphic.atHeight(199, 124));
+          player.getPacketSender().sendJingle(11, 6510);
+        }
+        if (tick <= 44 && tick % 4 === 0) {
+          move = new Animation(4992);
+          arm.performAnimation(move);
+          player.getPacketSender().sendSoundEffect(3204, 1, 0, 1);
+        }
+        if (tick === 48) setFakePatch(player, PATCH_RAKED);
+        if (tick === 52) arm.setPositionToFace(origin);
+        if (tick === 53) {
+          player.performAnimation(hand);
+          move = new Animation(4999);
+          arm.performAnimation(move);
+        }
+        if (tick === 56) {
+          this.stop();
+          startTranscript(api, player, MY_ARM_SPAWN_ID, PAGE, SPADE_VARIANT,
+            raw => raw.slice(raw.indexOf(level) + 1));
+        }
+      }
+    })(1, player.getIndex()));
+  }
+
+  // Normal worlds 464 (11773–11867) and 621 (5279–5357), revision 243.
+  const MANUAL_TALK = "fertiliser-talking-to-my-arm-on-the-roof";
+  const SOIL_TALK = "fertiliser-talking-to-my-arm-again-after-reading-the-manual";
+  const MANUAL_LINES = [
+    ["Dis is my quiet", 568], ["It's a bit windy", 554], ["Dat is good", 569],
+    ["I wash more", 614], ["Okieday, maybe", 592], ["So you think", 562],
+    ["I t'ink so", 568], ["Where in the world", 554], ["Dat farmer I ate", 568],
+    ["Farmer Gricoller", 554], ["My Arm not know", 555], ["Alright, I'll", 562],
+  ];
+  const SOIL_LINES = [
+    ["You know how to read", 562], ["Of course;", 588], ["Dat's good.", 567],
+    ["There's a useful section", 557], ["Urgh.", 575], ["Fortunately,", 575],
+    ["My Arm not like", 568], ["Thanks a lot!", 610],
+  ];
+
+  function manualLine(event) {
+    if (event.playing?.page !== PAGE) return;
+    const { variant } = event.playing;
+    if (variant !== MANUAL_TALK && variant !== SOIL_TALK) return;
+    const lines = variant === MANUAL_TALK ? MANUAL_LINES : SOIL_LINES;
+    const match = lines.find(([prefix]) => event.text.startsWith(prefix));
+    if (!match) return;
+    event.expression = match[1];
+    event.text = event.text.replace("here. It where", "here.<br>It where")
+      .replace("It like you", "It like<br>you").replace("Or maybe", "Or<br>maybe")
+      .replace("for you to read.", "for you to<br>read.").replace("him. My Arm", "him.<br>My Arm")
+      .replace("yuh? Perhaps", "yuh?<br>Perhaps").replace("up on mountain.", "up mountain.")
+      .replace("for growing", "for<br>growing").replace("to mix", "to<br>mix")
+      .replace("of supercompost", "of<br>supercompost").replace("smellin' like", "smellin'<br>like");
+    // The offer sets 90 one Continue before the book arrives. The soil unlocks on the recipe itself.
+    if (event.text.startsWith("Dat farmer I ate")) event.before = () => advanceTo(event.player, STAGE_MANUAL);
+    if (event.text.startsWith("There's a useful section")) event.before = () => advanceTo(event.player, STAGE_PATCH);
   }
 
   /** Reading the manual unlocks the fertiliser step. */
@@ -918,7 +1183,9 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
     const stage = quest.getStage(player);
     const onRoof = (stage >= STAGE_LUMP_GIVEN && stage < STAGE_KARAMJA) || stage >= STAGE_TUBERS;
     const atVillage = stage >= STAGE_KARAMJA && stage < STAGE_TUBERS;
-    const planting = stage >= STAGE_TUBERS && stage <= STAGE_TOOLS;
+    const planting = (stage >= STAGE_TUBERS && stage <= STAGE_TOOLS) ||
+      (stage === STAGE_GIANT_ROC && giantRocDead(player)) ||
+      (stage >= STAGE_SPADE && stage <= STAGE_HARVESTED);
     if (planting) ensureTracked(player, "my-arm-planting", { id: MY_ARM_SPAWN_ID, ...PLANTING_TILE, wanderRadius: 0 });
     else removeTracked(player, "my-arm-planting");
     if (onRoof && !planting) ensureTracked(player, "my-arm-roof", { id: MY_ARM_SPAWN_ID, ...MY_ARM_ROOF_TILE, wanderRadius: 0 });
@@ -941,6 +1208,8 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
 
   function handleLogin({ player }) {
     handOverFavour(player);
+    // A disconnect after the first pick must not leave the harvested patch ripe.
+    if (quest.getStage(player) === STAGE_HARVESTED && fakePatch(player) === PATCH_RIPE) setFakePatch(player, PATCH_RAKED);
     syncNpcs(player);
     syncVarbits(player);
     refreshQuestList(player);
@@ -1131,10 +1400,6 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
     player.setAttribute(GIANT_ROC_DEAD_ATTRIBUTE, value);
   }
 
-  function addTool(player, tool) {
-    player.setAttribute(TOOLS_ATTRIBUTE, (Number(player.getAttribute(TOOLS_ATTRIBUTE)) || 0) | tool);
-  }
-
   function maybeFinishPatch(player) {
     if (dungCount(player) >= DUNG_REQUIRED && compostCount(player) >= SUPERCOMPOST_REQUIRED) {
       advanceTo(player, STAGE_PATCH_TREATED);
@@ -1285,6 +1550,7 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
       ];
     }
     if (stage >= STAGE_MANUAL) {
+      if (!held(player, FARMING_MANUAL_ITEM_ID)) return ["I should get the farming manual from <col=800000>My Arm</col>."];
       return [
         "My Arm gave me a <col=800000>farming manual</col>. I should read it.",
       ];
@@ -1358,7 +1624,12 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
       { skillId: Skill.HERBLORE.getIndex(), amount: HERBLORE_REWARD_XP, label: "Herblore" },
       { skillId: Skill.FARMING.getIndex(), amount: FARMING_REWARD_XP, label: "Farming" },
     ],
-    scrollItemId: BURNT_MEAT_ITEM_ID,
+    scrollTitle: "You have tolerated My Arm's Big Adventure!",
+    scrollItemId: ItemIdentifiers.GOUTWEED,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
+    completionJingleId: 152,
+    rewardText: ["1 Quest Point", "10,000 Herblore XP", "5,000 Farming XP", "A Disease-Free Herb Patch"],
     rewardItemLabel: `${BURNT_MEAT_REWARD} Burnt meat`,
     otherRewards: [
       "Access to a disease-free herb patch on top of the Troll Stronghold",
@@ -1376,6 +1647,10 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:choice", fillMurcailyWork);
   api.onCustomEvent("npc-dialogue:line", handleLine);
+  api.onCustomEvent("npc-dialogue:line", harvestLine);
+  api.onCustomEvent("npc-dialogue:line", rewardLine);
+  api.onCustomEvent("npc-dialogue:line", secretLine);
+  api.onCustomEvent("npc-dialogue:line", manualLine);
   api.onCustomEvent("npc-dialogue:line", fillTranscriptBlanks);
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.onItemOnItem(handleItemOnItem);

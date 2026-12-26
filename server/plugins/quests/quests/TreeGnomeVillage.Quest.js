@@ -946,6 +946,30 @@ module.exports = function registerTreeGnomeVillageQuest(api) {
     syncWarlord(player);
   }
 
+  // World 389, rev 243, b9e15fc81e874479a697afdb35598566 t1606–1671.
+  // Match the original speeches only within the successful return of the orbs.
+  const ceremonyLines = new Map([
+    ["Bolren, I have returned.", 588],
+    ["You made it back! Do you have the orbs?", 571],
+    ["I have them here.", 567],
+    ["Hooray, you're amazing. I didn't think it was possible<br>but you've saved us.", 568],
+    ["Once the orbs are replaced we will be safe once more.<br>We must begin the ceremony immediately.", 568],
+    ["What does the ceremony involve?", 554],
+    ["The spirit tree has looked over us for centuries. Now<br>we must pay our respects.", 589],
+    ["Now at last my people are safe once more. We can live<br>in peace again.", 568],
+    ["I'm pleased I could help.", 567],
+    ["You are modest brave traveller.", 588],
+    ["Please, for your efforts take this amulet. It's made<br>from the same sacred stone as the orbs of protection. It<br>will help keep you safe on your journeys.", 569],
+    ["Thank you King Bolren.", 567],
+    ["The tree has many other powers, some of which I<br>cannot reveal. As a friend of the gnome people, I can<br>now allow you to use the tree's magic to teleport to<br>other trees grown from related seeds.", 570],
+  ].map(([text, expression]) => [text.replaceAll("<br>", " "), { text, expression }]));
+
+  function presentCeremonyLine(request) {
+    if (request.playing?.page !== PAGE || request.playing.variant !== "return-of-the-orb") return;
+    const line = ceremonyLines.get(request.text);
+    if (line) Object.assign(request, line);
+  }
+
   /** The transcript's directional chorus labels name the actual village cohorts. */
   function bindCeremonyChorus(request) {
     const { player, step } = request;
@@ -1207,6 +1231,10 @@ module.exports = function registerTreeGnomeVillageQuest(api) {
     questPoints: 2,
     xpRewards: [{ skillId: Skill.ATTACK.getIndex(), amount: 11450, label: "Attack" }],
     rewardItemId: GNOME_AMULET_ITEM_ID,
+    completionJingleId: 154,
+    completionJingleLengthMs: 5869,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
     // The scroll's lines as captured (local 1001802 tick 2320): points, Attack, then the tree, then the amulet.
     rewardItemLabel: "A Gnome Amulet",
     otherRewards: ["Spirit Tree Access"],
@@ -1230,6 +1258,7 @@ module.exports = function registerTreeGnomeVillageQuest(api) {
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onObjectInteraction(handleObjectInteraction);
   api.onCustomEvent("npc-dialogue:line", handleWarlordThreat);
+  api.onCustomEvent("npc-dialogue:line", presentCeremonyLine);
   api.onCustomEvent("npc-dialogue:line", bindCeremonyChorus);
   api.onCustomEvent("npc-dialogue:line", guideOnElkoyLine);
   api.onCustomEvent("npc-dialogue:line", handleStageLines);

@@ -114,6 +114,7 @@ function bluriteProducts() {
     amount: entry.amount,
     xp: entry.xp,
     phrase: entry.phrase,
+    members: true,
     quest: "the_knights_sword",
   }));
 }

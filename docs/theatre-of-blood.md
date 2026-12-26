@@ -104,6 +104,7 @@ The introductions are captured in [227/101](https://rsprox.net/download/101) tic
   0–44. Refresh, My/Make party and Friends/Clan (varbit 12988) resume children of component 3
   (enum 1938). Script 5220 adds the row's View party option on the client. Script 1568 resumes
   component 17 with the row's original index. The server uses the last list sent to that viewer.
+- Login without a party sends varp 1740 as -1 (231/409 tick 0). TSPS checks after resolving a saved raid return. A player outside after an ended raid or an Escape Crystal gets -1. Existing party members and players who rejoin a raid skip the reset. These return cases are unrecorded.
 - TSPS sends varp 1740 (`tob_mycontroller`) as 0 for party members and -1 otherwise. Leaving
   the lobby or the party, and a disband, set it back to -1 right after the message. The
   normal-world disband recordings show it: 224/01429 tick 156, 224/01430 tick 22 and 224/01431
@@ -225,7 +226,7 @@ A barrier of a room the party has already left lets anyone through, and Verzik's
 
 **Deaths:**
 - Inside a fight that isn't won, the player waits in the room's jail. "You have died. Death count: N." and "<name> has died. Death count: N." (captured).
-- The room is won: they come back where they crossed in (in Verzik's room, where they fell).
+- The room is won: everyone in the jail gets up on the room's one tile, the same in every recorded win ([1758](https://rsprox.net/download/1758), [1764](https://rsprox.net/download/1764), [1779](https://rsprox.net/download/1779), [1833](https://rsprox.net/download/1833), [1837](https://rsprox.net/download/1837) and [1852](https://rsprox.net/download/1852), revision 227, Leagues V; [3299](https://rsprox.net/download/3299), revision 234, Grid Master; `getUp` in `Shared.*`). A death still under way at the win ends there too (1852 ticks 1099–1110).
 - Everyone jailed: in Entry, the room starts again; otherwise everything goes to the retrieval chest and everyone is put outside at (3677, 3217): "Your party has failed." and "A magical chest has retrieved some of your items. You can collect them from it outside the Theatre of Blood." (captured).
 - Items are never dropped in the theatre.
 
@@ -259,7 +260,7 @@ Each boss's unit is the reference for its numbers and their sources. What's most
 - **Vasilias' and Prinkipas' form changes.** A change drops the old attack timer, wherever it stood. The new form attacks 2 ticks after the change (218 of 384 changes followed by an attack), or 3 when the change also drops its target: its facing resets on the change, and it faces a player the next tick (147 resets, 143 of them at +3). The other 23 (13 at +3 without a reset, 10 at +4 or +5) are the melee form stepping into reach first (15), as its combat does here, or the boss turning between players first (8; not modelled: it keeps its target). It never attacks on the change's tick (0 of 384), and an attack due then is lost. The drop happens on 2 changes in 5 whatever the two forms (a fit: 147 of 384; no rule found). Within a form it attacks every 4 ticks (410 of 413). 15 recordings, 38 kills: [553](https://rsprox.net/download/553), [554](https://rsprox.net/download/554), [1764](https://rsprox.net/download/1764), [1833](https://rsprox.net/download/1833), [3299](https://rsprox.net/download/3299) and ten more. Prinkipas does the same in the Hard captures ([1837](https://rsprox.net/download/1837), [1852](https://rsprox.net/download/1852)): 17 changes followed by an attack, 9 at +2 and 8 at +3, none on the change's tick, 8 drops in 19 changes. Vasilias' first attack after it lands is left as it was: on live it comes 1 tick after the melee form appears (20 kills), 4 (16) or 2 (2), and neither the target's distance, the hits on it, its steps nor the waves' timing tell which.
 - **Sotetseg.** The realm's path is a column every 2nd row within 5 tiles of the last, as captured. Hard: all but one go to the realm, the maze divided among them (varbit 12269); two death balls.
 - **Xarpus.** It begins at the Wiki's figure, which is 75% of its true maximum; the stare comes at a third of its risen hitpoints on the 4-tick beat (14 of 14 samples), not the Wiki's 25%. Absorbed exhumed raise its stats and poison by 1.4% each (an estimate; the Wiki gives no rate, and that's the lowest the captures allow). Hard: poison round the arena's edge, Defence 200, the stare turning to whoever hits it.
-- **Verzik.** Any member may start her (captured). Phase 1: blasts behind pillars by a ray from her middle; the Dawnbringer's built-in spell, which always hits her (no splash in about 880 casts; a spellbook spell cast while it is wielded rolls as usual, and the solo raid's Verzik takes it the same way) and goes past her cap by the hit, even with another weapon worn by the time it lands (553 tick 18570, 554 tick 1408; a spellbook spell cast with the staff is capped), and its special Pulsate, 75–150, which needs `combat-special:can-use` allowed by the room (see [Items](#items)). Phase 2 and 3's order, timing and tiles as captured in the unit. Hard: rubble, pools for 16 ticks, three-strike dots, a lethal green ball with two or more, a heal of 30% at 5% ("You think this is over?!" captured).
+- **Verzik.** Any member may start her (captured). Phase 1: blasts behind pillars by a ray from her middle; the Dawnbringer's built-in spell, which always hits her (no splash in about 880 casts; a spellbook spell cast while it is wielded rolls as usual, and the solo raid's Verzik takes it the same way) and goes past her cap by the hit, even with another weapon worn by the time it lands (553 tick 18570, 554 tick 1408; a spellbook spell cast with the staff is capped), and its special Pulsate, 75–150, which needs `combat-special:can-use` allowed by the room (see [Items](#items)). Phase 2 and 3's order, timing and tiles as captured in the unit. A tornado whose player dies to another attack heals her as it goes (Wiki; the amount, 15, is ours: what the least touch heals). Hard: rubble, pools for 16 ticks, three-strike dots, a lethal green ball with two or more, a heal of 30% at 5% ("You think this is over?!" captured).
 - **Verzik, immune in phase 3.** On her way to the middle for the webs, and while she charges the green blast, an attack on her is refused with "Verzik Vitur is currently immune!" and nothing is fired (553, 1764, 1779, 1833, 1837, 3299); thralls and other direct damage do nothing. A shot in flight lands in full (3299 ticks 2262 -> 2264, 6400 -> 6403, 10356 -> 10358).
 
 ## Supply chests
@@ -285,7 +286,19 @@ The [shared retrieval service](gravestones.md#item-retrieval-services), `if1` 11
 
 `Stats.*`, in the saved attribute `tob:stats`, per mode: attempts (each entering), completions, deaths, and the best challenge and overall time per team size. The counts stay in `tob:completions` and `tob:entry-completions` (older saves) and `tob:hard-completions`.
 
-The scoreboard (363) has a View tab per mode (varbit 12270 `tob_scoreboard_tab`; script 4492) and a grid of text, components 41–66. No capture opens it, so which cell shows what is read off the labels' order and is unconfirmed. "Global" is the running server's totals since it started, not saved.
+The scoreboard (363) has a View tab per mode (varbit 12270 `tob_scoreboard_tab`; script 4492) and a grid of text, components 41–66. "Global" is the running server's totals since it started, not saved.
+
+The Normal tab, all 26 cells filled, is in [231/409](https://rsprox.net/download/409), a normal world, tick 10758:
+
+- **41–46:** attempts, completions and deaths, each Personal then Global.
+- **47–66:** four cells for each party size, one to five: Personal Overall, Personal Challenge, Global Overall, Global Challenge. A size without a time shows "-".
+- Counts have thousands separators ("16,974,465").
+- **Walked up to,** the board opens two ticks after the last step (10756, 10758), after a one-tick wait. Opening it at once from beside it is inferred.
+- Script 2524 `[-1, -1]` and the board come first, in the same tick. No `busy` and no tab varbit is sent. Walking off closes it on the tick of the step (10790).
+
+No public recording shows an interruption in that extra tick. TSPS cancels the read on death, logout, a teleport (even a move to the same tile), a forced move, a change of tile or private area, or if a window, chatbox, creation menu or input prompt is open when the wait ends. Only a successful delayed open ignores that tick's walk or second Read. A cancelled read leaves the next walk alone.
+
+The cache names the cells the same way (`data_a_p`, `data_solo_g_r`) and has one grid for the three tabs, so Entry and Hard use the same order. No public recording shows those tabs or a click on one.
 
 ## Escape crystal
 
@@ -358,7 +371,7 @@ Over the agent MCP (2026-11-02). No fight was played at full length: every boss 
 - **Estimates with no source:** the jail's stance (RuneLite's name), the retrieval lot's second-wipe timing, Sotetseg's tornado damage, the Hard realm's sections for three runners, Hard's dots' 80 per strike, Hard Matomenos' blast, each death costing a fifth of a player's standing (unique chance, weighting, commons, tertiaries), the MVP's formula, supply grading.
 - **Checked against the Wiki or the cache and left as they are:** the pillars have the cache's 185 hitpoints (NPC 8379) and collapse on phase 2 damaging and stunning adjacent players (Wiki, Supporting Pillar); urnbombs check Protect from Missiles when they land while the blood spell checks Protect from Magic during her animation (Wiki, Verzik Vitur); Sotetseg has no maze immunity in the Wiki (the players who stay in the arena can still attack him); the between-room heal is in captures outside Entry; and a second team wipe before reclaiming replaces the retrieval lot (Wiki, Death mechanics).
 - **Our wording, not captured:** the Vyre Orator's lines, "Are you ready to proceed?", the crystal's, the Avernic defender's, Hard's refusal, Entry's retry line, the supply chest's Open line.
-- **Book-drop estimates:** a player who already owns the book, including a banked copy, receives none. The captures show repeat drops. No pickup was observed, so ownership at a later kill is unestablished. Jailed party members qualify under the existing raid rule, with no recorded room win observed from jail. Taking a book uses the ordinary Take action with no extra message, since no pickup was captured.
+- **Book-drop estimates:** a player who already owns the book, including a banked copy, receives none. The captures show repeat drops. No pickup was observed, so ownership at a later kill is unestablished. Jailed party members get one too, as captured ([1758](https://rsprox.net/download/1758) tick 166, revision 227, Leagues V: the recorder is in the jail as Verzik falls). Taking a book uses the ordinary Take action with no extra message, since no pickup was captured.
 - **Not built, for want of a source:**
   - Varbit 6400 `tob_verzik_throne_visible`: no capture changes it, and its values are unknown.
   - The books' text: the Wiki's transcripts are the books' whole text, too much to copy in.

@@ -21,6 +21,82 @@ async function use(f, itemId, objectId = SOIL, [x, y] = SOIL_AT) {
   for (let i = 0; i < 12 && h.shown(f); i++) await h.continueLine(f);
 }
 
+const MEAT = 2146;
+async function rewardTalk(t, items, stage = 290) {
+  const f = h.actor(t, { stage, at: [2843, 10057, 1], items, done: DONE });
+  const cook = h.spawn(f, 4157, [2844, 10057, 1]);
+  const { ItemOnGroundManager: ground } = require("../dist/game/entity/impl/grounditem/ItemOnGroundManager");
+  const drops = () => ground.ownedBy(f.player.getUsername()).filter(g => g.getItem().getId() === MEAT);
+  t.after(() => drops().forEach(g => ground.deregister(g)));
+  const heads = [], moves = [], stages = [], lines = [];
+  const sender = f.player.getPacketSender();
+  const send = sender.sendInterfaceAnimation.bind(sender);
+  t.mock.method(sender, "sendInterfaceAnimation", (uid, id) => {
+    if ([217, 231].includes(uid >>> 16)) heads.push(id);
+    return send(uid, id);
+  });
+  for (const actor of [f.player, cook]) {
+    const animate = actor.performAnimation.bind(actor);
+    t.mock.method(actor, "performAnimation", a => {
+      moves.push([f.tick, a.getId()]);
+      return animate(a);
+    });
+  }
+  await h.talk(f, cook);
+  for (let i = 0; i < 6; i++) {
+    lines.push(f.player.getDialogueManager().getCurrent()?.getText?.());
+    stages.push(h.stage(f));
+    await h.continueLine(f);
+  }
+  return { f, drops, cook, heads, moves, stages, lines };
+}
+
+test("Burntmeat hands over 29 pieces after three ticks, with individual overflow drops", async t => {
+  const { f, drops, cook, heads, moves, stages, lines } = await rewardTalk(t, Array(17).fill(SPADE));
+  assert.equal(count(f, MEAT), 0);
+  assert.deepEqual(stages, [290, 290, 300, 300, 300, 300]);
+  assert.deepEqual(moves, [[f.tick, 4540], [f.tick, 4997]]);
+  assert.equal(f.player.getPacketSender().getChatboxGroupId(), 229);
+  assert.match(lines[0], /some<br>goutweed/);
+  assert.match(lines[2], /his<br>little/);
+  assert.match(lines[3], /if<br>you/);
+  await h.continueLine(f);
+  h.tick(f);
+  assert.equal(h.stage(f), 300);
+  assert.equal(count(f, MEAT) + drops().length, 0);
+  h.tick(f);
+  assert.equal(h.stage(f), 310);
+  assert.equal(h.shown(f)?.text, "LOTS of burnt meat!");
+  assert.equal(count(f, MEAT), 11);
+  assert.equal(drops().length, 18);
+  assert.ok(drops().every(g => g.getDespawnDelay() === 40));
+  assert.ok(drops().every(g => g.getItem().getAmount() === 1 && g.getPosition().equals(f.player.getLocation())));
+  await h.continueLine(f);
+  await h.continueLine(f);
+  assert.deepEqual(heads, [568, 588, 568, 568, 554, 567, 567, 571, 569]);
+  await h.continueLine(f);
+  await h.talk(f, cook);
+  h.ticks(f, 4);
+  assert.equal(count(f, MEAT) + drops().length, 29);
+});
+
+test("Burntmeat still rewards a full pack already holding meat", async t => {
+  const { f, drops } = await rewardTalk(t, [MEAT, ...Array(27).fill(SPADE)], 280);
+  h.ticks(f, 3);
+  assert.equal(count(f, MEAT), 1);
+  assert.equal(drops().length, 29);
+  assert.equal(h.stage(f), 310);
+});
+
+test("walking away from Burntmeat during the handover cancels the reward", async t => {
+  const { f, drops } = await rewardTalk(t, []);
+  await f.connection.dispatch([{ type: "move", worldX: 2842, worldY: 10057, modifierFlags: 0, run: false }]);
+  h.ticks(f, 5);
+  assert.equal(count(f, MEAT) + drops().length, 0);
+  assert.equal(h.stage(f), 300);
+  assert.equal(h.shown(f), null);
+});
+
 test("three dungs and seven supercomposts on My Arm's patch treat it", async (t) => {
   const items = [SPADE, ...Array(3).fill(DUNG), ...Array(7).fill(SUPERCOMPOST)];
   const f = h.actor(t, { stage: 110, at: [2829, 3697, 0], items, done: DONE });
@@ -272,3 +348,301 @@ for (const interrupt of [false, true]) {
     assert.deepEqual(shots.map(tick => tick - start), interrupt ? [] : [5]);
   });
 }
+
+// Normal worlds 464 and 621, rev 243, ticks 11773–11867 and 5279–5357 respectively.
+const MANUAL = 9903;
+async function roofTalk(t, stage, items) {
+  const f = h.actor(t, { stage, at: [2834, 3696, 0], done: DONE, items });
+  h.tick(f);
+  const arm = h.core.NPC.ownedBy(f.player).find(n => n.getId() === 8411);
+  const heads = t.mock.method(f.player.getPacketSender(), "sendInterfaceAnimation");
+  await h.talk(f, arm);
+  return { f, arm, expressions: () => heads.mock.calls.filter(c => [217, 231].includes(c.arguments[0] >>> 16)).map(c => c.arguments[1]) };
+}
+
+test("roof manual: offer, delivery, Read and soil instructions follow the two recorded conversations", async t => {
+  const { f, arm, expressions } = await roofTalk(t, 80, [DUNG, DUNG, DUNG]);
+  const lines = [];
+  for (let i = 0; i < 12; i++) {
+    lines.push(f.player.getDialogueManager().getCurrent().getText());
+    assert.equal(h.stage(f), i < 8 ? 80 : 90);
+    assert.equal(count(f, MANUAL), i < 9 ? 0 : 1);
+    await h.continueLine(f);
+  }
+  assert.deepEqual(expressions(), [568, 554, 569, 614, 592, 562, 568, 554, 568, 554, 555, 562]);
+  assert.deepEqual(lines.map(line => line.split("<br>").length), [2, 1, 3, 1, 1, 1, 2, 1, 2, 1, 2, 1]);
+  assert.match(lines[10], /yuh\?<br>Perhaps .* up mountain\.$/);
+  await h.dispatch(f, { type: "inventory_action", slot: f.player.getInventory().getSlotForItemId(MANUAL),
+    itemId: MANUAL, widgetId: 149 << 16, option: "Read", optionIndex: 2 });
+  assert.equal(h.stage(f), 100);
+  await h.talk(f, arm);
+  for (let i = 0; i < 8; i++) {
+    assert.equal(h.stage(f), i < 3 ? 100 : 110);
+    const text = f.player.getDialogueManager().getCurrent().getText();
+    if (i === 3) assert.equal(text, "There's a useful section about preparing soil for<br>growing crops. For a mountain area, it says we need to<br>mix three buckets of camel dung and seven buckets of<br>supercompost into the soil.");
+    if (i === 6) assert.match(text, /smellin'<br>like/);
+    await h.continueLine(f);
+  }
+  assert.deepEqual(expressions().slice(12), [562, 588, 567, 557, 575, 575, 568, 610]);
+  assert.equal(count(f, MANUAL), 1);
+});
+
+test("roof manual: leaving before the instructions keeps the soil locked", async t => {
+  const { f } = await roofTalk(t, 100, [MANUAL, DUNG, SPADE]);
+  await h.continueLine(f);
+  await f.connection.dispatch([{ type: "move", worldX: 2835, worldY: 3696, modifierFlags: 0, run: false }]);
+  h.ticks(f, 4);
+  assert.equal(h.stage(f), 100);
+  assert.equal(h.shown(f), null);
+});
+
+test("roof manual: walking away on the offer leaves one book to collect on retry", async t => {
+  const { f, arm } = await roofTalk(t, 80, [DUNG, DUNG, DUNG]);
+  for (let i = 0; i < 8; i++) await h.continueLine(f);
+  assert.equal(h.stage(f), 90);
+  await f.connection.dispatch([{ type: "move", worldX: 2835, worldY: 3696, modifierFlags: 0, run: false }]);
+  h.ticks(f, 4);
+  assert.equal(h.shown(f), null);
+  assert.equal(count(f, MANUAL), 0);
+  await h.talk(f, arm);
+  for (let i = 0; i < 9; i++) await h.continueLine(f);
+  assert.equal(count(f, MANUAL), 1);
+  assert.equal(h.stage(f), 90);
+});
+
+test("roof manual: a full bag stops the handover and a retry gives one book", async t => {
+  const { f, arm } = await roofTalk(t, 80, [DUNG, ...Array(27).fill(SPADE)]);
+  for (let i = 0; i < 9; i++) await h.continueLine(f);
+  assert.equal(h.stage(f), 90);
+  assert.equal(h.shown(f), null);
+  assert.equal(count(f, MANUAL), 0);
+  f.player.getInventory().deleteNumber(SPADE, 1);
+  await h.talk(f, arm);
+  for (let i = 0; i < 9; i++) await h.continueLine(f);
+  assert.equal(count(f, MANUAL), 1);
+  assert.equal(h.stage(f), 90);
+});
+
+// Normal world 464, rev 243 eb4e408053f84799a9a0ba42c756d1dd, 14831–14919.
+test("My Arm returns the spade by the thanks line and eats during the tasting line", async t => {
+  const f = h.actor(t, { stage: 270, at: [2829, 3696, 0], done: DONE,
+    items: [...Array(5).fill(RAKE), SPADE, ...Array(22).fill(RAKE)], attributes: { [TOOLS]: 1 } });
+  h.tick(f);
+  const arm = h.core.NPC.ownedBy(f.player).find(n => n.getId() === 8411);
+  const moves = [];
+  const animate = arm.performAnimation.bind(arm);
+  t.mock.method(arm, "performAnimation", a => {
+    moves.push([f.tick, a.getId()]);
+    return animate(a);
+  });
+  const heads = [];
+  const sender = f.player.getPacketSender();
+  const send = sender.sendInterfaceAnimation.bind(sender);
+  t.mock.method(sender, "sendInterfaceAnimation", (uid, id) => {
+    if ([217, 231].includes(uid >>> 16)) heads.push(id);
+    return send(uid, id);
+  });
+  const effects = [];
+  for (const [obj, method] of [[arm, "forceChat"], [arm, "performGraphic"], [sender, "sendJingle"]]) {
+    const original = obj[method].bind(obj);
+    t.mock.method(obj, method, (value, ...args) => {
+      effects.push([f.tick, method, value.getId?.() ?? value, ...args]);
+      return original(value, ...args);
+    });
+  }
+  await handOver(f, 5, arm);
+  assert.equal(h.stage(f), 270);
+  const start = moves[0][0];
+  assert.equal(f.tick - start, 3);
+  assert.ok(f.messages.some(m => m.tick === start + 3 && m.text === "As My Arm harvests his crop, you gain Farming XP."));
+  h.tick(f);
+  assert.equal(h.stage(f), 280);
+  h.ticks(f, 43);
+  assert.equal(f.player.getAttribute(PATCH), 15);
+  h.tick(f);
+  assert.equal(f.player.getAttribute(PATCH), 6);
+  h.ticks(f, 7);
+  assert.equal(h.shown(f), null);
+  h.tick(f);
+  const picks = Array.from({ length: 11 }, (_, i) => start + 4 + i * 4);
+  assert.deepEqual(moves, [[start, 4999], ...picks.map(tick => [tick, 4992]), [start + 53, 4999]]);
+  assert.deepEqual(f.animations.filter(a => a.id === 5006).map(a => a.tick), [start, start + 53]);
+  assert.deepEqual(f.calls.filter(c => c.name === "sendSoundEffect" && c.args[0] === 3204)
+    .map(c => [c.tick, ...c.args.slice(1, 3)]), picks.map(tick => [tick, 1, 0]));
+  assert.deepEqual(effects, [
+    [start + 40, "forceChat", "W00t - farming level!"],
+    [start + 40, "performGraphic", 199],
+    [start + 40, "sendJingle", 11, 6510],
+  ]);
+  assert.equal(f.messages.filter(m => m.text === "Congratulations! My Arm just advanced a Farming level.").length, 1);
+  moves.length = 0;
+  assert.match(h.shown(f)?.text ?? "", /^T'ank/);
+  assert.equal(f.player.getInventory().getItems()[5]?.getId(), SPADE);
+  assert.equal(f.player.getAttribute(TOOLS), 1, "keep older rake debt only");
+  const lines = [];
+  for (let i = 0; i < 9; i++) {
+    lines.push(f.player.getDialogueManager().getCurrent().getText());
+    if (i === 7) assert.equal(h.stage(f), 290);
+    if (i === 3) assert.deepEqual(moves, [[f.tick, 4985]]);
+    await h.continueLine(f);
+  }
+  assert.deepEqual(heads.slice(-9), [568, 567, 567, 567, 571, 610, 614, 570, 588]);
+  assert.equal(lines[0], "T'ank you so much for all da help!<br>Burntmeat gonna be very pleased.");
+  assert.equal(lines[3], "Yup, dis is goutweed. It lovverley.");
+  assert.equal(lines[7], "You gotta go back to kitchen an' tell Burntmeat da<br>good news. Maybe he give you nice reward for all da<br>hard work you bin doin' for us. But if he not give you<br>anyfing good, you come back an' see My Arm.");
+  assert.deepEqual(f.calls.filter(c => c.name === "sendSoundEffect" && c.args[0] === 2393)
+    .map(c => [c.tick, ...c.args.slice(0, 3)]), [[moves[0][0], 2393, 1, 0]]);
+  assert.equal(count(f, SPADE), 1);
+  assert.equal(count(f, RAKE), 27);
+});
+
+test("walking away before tasting keeps the spade and cancels the eating cue", async t => {
+  const f = h.actor(t, { stage: 270, at: [2829, 3696, 0], items: [SPADE], done: DONE });
+  h.tick(f);
+  const arm = h.core.NPC.ownedBy(f.player).find(n => n.getId() === 8411);
+  await handOver(f, 0, arm);
+  h.ticks(f, 53);
+  assert.equal(h.stage(f), 280);
+  await f.connection.dispatch([{ type: "move", worldX: 2828, worldY: 3696, modifierFlags: 0, run: false }]);
+  h.ticks(f, 15);
+  assert.equal(h.shown(f), null);
+  assert.equal(count(f, SPADE), 1);
+  assert.ok(!f.player.getAttribute(TOOLS));
+  assert.ok(!f.calls.some(c => c.name === "sendSoundEffect" && c.args[0] === 2393));
+});
+
+for (const action of ["lose spade", "move", "logout", "repeat", "replace"]) {
+  test(`My Arm harvest interruption: ${action}`, async t => {
+    const f = h.actor(t, { stage: 270, at: [2829, 3696, 0], items: [SPADE], done: DONE, attributes: { [PATCH]: 15 } });
+    h.tick(f);
+    const arm = h.core.NPC.ownedBy(f.player).find(n => n.getId() === 8411);
+    const awards = [];
+    const skills = f.player.getSkillManager();
+    const add = skills.addExperiences.bind(skills);
+    t.mock.method(skills, "addExperiences", (skill, xp, ...args) => {
+      if (skill === h.core.Skill.FARMING) awards.push(xp);
+      return add(skill, xp, ...args);
+    });
+    await handOver(f, 0, arm);
+    assert.deepEqual(awards, []);
+    if (action === "lose spade") {
+      f.player.getInventory().deleteNumber(SPADE, 1);
+    } else {
+      h.tick(f);
+      assert.equal(h.stage(f), 280);
+      assert.equal(f.player.getAttribute(PATCH), 15);
+      if (action === "move") {
+        await f.connection.dispatch([{ type: "move", worldX: 2828, worldY: 3696, modifierFlags: 0 }]);
+      } else if (action === "logout") {
+        h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
+      } else if (action === "repeat") {
+        await handOver(f, 0, arm);
+      } else {
+        arm.performAnimation(new h.core.Animation(4985));
+      }
+    }
+    h.ticks(f, 60);
+    const committed = action !== "lose spade";
+    assert.deepEqual(awards, committed ? [315] : []);
+    assert.equal(h.stage(f), committed ? 280 : 270);
+    assert.equal(f.player.getAttribute(PATCH), committed ? 6 : 15);
+    assert.equal(count(f, SPADE), committed ? 1 : 0);
+    assert.equal(f.calls.filter(c => c.name === "sendSoundEffect" && c.args[0] === 3204).length, committed ? 1 : 0);
+    assert.ok(!h.shown(f)?.text.startsWith("T'ank"));
+  });
+}
+
+for (const item of [SUPERCOMPOST, ULTRACOMPOST, DIBBER, 9902]) {
+  test(`a harvested patch cannot restart planting with item ${item}`, async t => {
+    const f = h.actor(t, { stage: 280, at: [2829, 3696, 0], items: [item], done: DONE,
+      attributes: { [PATCH]: 6, "my-arms-big-adventure:tubers-given": item !== 9902 } });
+    h.tick(f);
+    const arm = h.core.NPC.ownedBy(f.player).find(n => n.getId() === 8411);
+    await handOver(f, 0, arm);
+    assert.equal(f.player.getAttribute(PATCH), 6);
+    assert.equal(count(f, item), 1);
+    assert.equal(h.stage(f), 280);
+  });
+}
+
+async function hearSecret(t) {
+  const f = h.actor(t, { stage: 310, at: [2829, 3697, 0], done: DONE });
+  h.tick(f);
+  const arm = h.core.NPC.ownedBy(f.player).find(n => n.getId() === 8411);
+  const sender = f.player.getPacketSender();
+  const model = t.mock.method(sender, "sendItemOnInterfaces");
+  const labels = t.mock.method(sender, "sendString");
+  const heads = t.mock.method(sender, "sendInterfaceAnimation");
+  const awards = t.mock.method(f.player.getSkillManager(), "addExperiences");
+  const graphics = t.mock.method(f.player, "performGraphic");
+  const speech = t.mock.method(f.player, "forceChat");
+  const jingle = t.mock.method(sender, "sendJingle");
+  const lines = [];
+  await h.talk(f, arm);
+  assert.equal(h.shown(f)?.text, "Did Burntmeat give you nice reward?");
+  for (let i = 0; i < 5; i++) {
+    lines.push(f.player.getDialogueManager().getCurrent().getText());
+    await h.continueLine(f);
+  }
+  return { f, sender, model, labels, heads, awards, graphics, speech, jingle, lines, arm };
+}
+
+test("My Arm's herb secret awards XP on the final line and opens the scroll on Continue", async t => {
+  const { f, sender, model, labels, heads, awards, graphics, speech, jingle, lines } = await hearSecret(t);
+  const start = f.tick;
+  assert.equal(sender.getChatboxGroupId(), 229);
+  assert.deepEqual(lines.map(line => line.split("<br>").length), [1, 2, 3, 2, 2]);
+  h.ticks(f, 5);
+  assert.equal(sender.getChatboxGroupId(), -1);
+  h.ticks(f, 2);
+  assert.ok(f.animations.some(a => a.tick === start + 7 && a.id === 4276));
+  assert.ok(graphics.mock.calls.some(c => c.arguments[0].getId() === 712));
+  assert.ok(speech.mock.calls.some(c => c.arguments[0] === "Aha!"));
+  assert.deepEqual(f.calls.filter(c => c.name === "sendSoundEffect" && c.args[0] === 98)
+    .map(c => [c.tick - start, ...c.args.slice(0, 3)]), [[7, 98, 2, 0]]);
+  h.ticks(f, 2);
+  assert.equal(h.stage(f), 310);
+  assert.equal(awards.mock.callCount(), 0);
+  h.tick(f);
+  assert.equal(h.stage(f), 320);
+  assert.match(h.shown(f)?.text ?? "", /^Now you know more/);
+  assert.deepEqual(heads.mock.calls.filter(c => [217, 231].includes(c.arguments[0] >>> 16)).map(c => c.arguments[1]), [567, 615, 612, 593, 568, 569]);
+  assert.deepEqual(awards.mock.calls.map(c => c.arguments.slice(0, 2)), [[h.core.Skill.HERBLORE, 10000], [h.core.Skill.FARMING, 5000]]);
+  // t15112–15119: even a level-up must leave the last speech in place until Continue.
+  h.ticks(f, 7);
+  assert.match(h.shown(f)?.text ?? "", /^Now you know more/);
+  assert.notEqual(f.player.getInterfaceId(), 153);
+  await h.continueLine(f);
+  assert.equal(f.player.getInterfaceId(), 153);
+  assert.equal(sender.getChatboxGroupId(), 983);
+  assert.ok(jingle.mock.calls.some(c => c.arguments[0] === 152));
+  assert.ok(model.mock.calls.some(c => c.arguments[0] === ((153 << 16) | 5) && c.arguments[1] === 3261 && c.arguments[2] === 400));
+  for (const [child, line] of [[4, "You have tolerated My Arm's Big Adventure!"], [9, "1 Quest Point"],
+    [10, "10,000 Herblore XP"], [11, "5,000 Farming XP"], [12, "A Disease-Free Herb Patch"]]) {
+    assert.ok(labels.mock.calls.some(c => c.arguments[1] === ((153 << 16) | child) && c.arguments[0] === line), line);
+  }
+  assert.equal(awards.mock.callCount(), 2);
+});
+
+test("walking away during My Arm's herb secret cancels the lesson", async t => {
+  const { f, awards } = await hearSecret(t);
+  await f.connection.dispatch([{ type: "move", worldX: 2828, worldY: 3697, modifierFlags: 0, run: false }]);
+  h.ticks(f, 12);
+  assert.equal(h.stage(f), 310);
+  assert.equal(awards.mock.callCount(), 0);
+  assert.equal(h.shown(f), null);
+  assert.ok(!f.calls.some(c => c.name === "sendSoundEffect" && c.args[0] === 98));
+});
+
+test("interrupting My Arm's final line cannot award the herb secret twice", async t => {
+  const { f, arm, awards, jingle } = await hearSecret(t);
+  h.ticks(f, 10);
+  assert.equal(h.stage(f), 320);
+  await f.connection.dispatch([{ type: "move", worldX: 2828, worldY: 3697, modifierFlags: 0, run: false }]);
+  h.ticks(f, 3);
+  await h.talk(f, arm);
+  for (let i = 0; i < 12 && h.shown(f); i++) await h.continueLine(f);
+  h.ticks(f, 12);
+  assert.equal(awards.mock.callCount(), 2);
+  assert.ok(!jingle.mock.calls.some(c => c.arguments[0] === 152));
+});

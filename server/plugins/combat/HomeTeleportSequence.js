@@ -13,8 +13,15 @@
  *  24  varbit busy 0; the teleport; animation and graphic reset
  *  25  animation reset again
  *
- * Until tick 21 the cast is interrupted by most actions (Wiki): walking or combat ends it,
- * and no cooldown starts. The cast never starts from a moving player in the first place.
+ * Until tick 21 the cast is interrupted by most actions (Wiki): walking, combat, or a click on a loc, an NPC,
+ * another player or an item ends it, and no cooldown starts. osrs-docs, Queues, has it as a weak script, which a
+ * click on a tile, an entity or an item removes; on rsprox.com 7feea696aa1a4ec4b9cf37adbb3c06f2 (rev 241) a click
+ * on a tree at t480, which also starts the walk to it, resets the animation and the graphic on its own tick. Not
+ * done: a spell on an item or on oneself, an emote, a window opened or closed and an item dragged go on beside it.
+ *
+ * The cast never starts from a moving player in the first place, nor from one at work at a loc or an NPC. The latter
+ * is Leagues V only: rsprox.net 1718 t6948 and 75 t3210 (rev 227) refuse the click of a player who is fishing, and in
+ * 75 the catches go on. Content with such work answers `home-teleport:cast` { player, refused }.
  *
  * Casting again mid-cast starts the cast over: rsprox recording 1001238 (rev 231) clicks the
  * spell at tick 10286 and again at 10288, which resets the animation on the second click's tick,
@@ -145,6 +152,18 @@ function standingStill(player) {
   return (player.getMovementQueue?.()?.size?.() ?? 0) === 0;
 }
 
+/** Whether the player is at work that refuses the long cast (chopping, mining, fishing). */
+function atWork(core, player) {
+  const cast = { player, refused: false };
+  core.PluginManager?.emitCustomEvent?.("home-teleport:cast", cast);
+  return cast.refused === true;
+}
+
+/** The player did something else, which ends a cast that has not locked yet. */
+function endCast({ player }) {
+  running.get(player)?.interrupt();
+}
+
 /** { steps: [{ tick, animation, graphic?, height?, sound?, synths? }], lockTick, landTick } as a cast. */
 function castOf(definition) {
   if (!definition) return DEFAULT_CAST;
@@ -181,8 +200,8 @@ function startCast(core, player, destination, onArrival, cast, itemCast) {
   const { steps: STEPS, lockTick: LOCK_TICK, landTick: LAND_TICK } = cast;
   const combatInterrupts = cast.combatInterrupts !== false;
   // OSRS: the home teleport does not stop the player's walk, it simply cannot be cast
-  // while moving. Refuse the click without clearing the route or playing tick 0.
-  if (!itemCast && !standingStill(player)) {
+  // while moving, or at work. Refuse the click without clearing the route, ending the work or playing tick 0.
+  if (!itemCast && (!standingStill(player) || atWork(core, player))) {
     player.sendMessage("You can't use that teleport at the moment.");
     player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
     return null;
@@ -193,6 +212,8 @@ function startCast(core, player, destination, onArrival, cast, itemCast) {
     previous.stop();
   }
   const start = player.getLocation().clone();
+  // The cast ends a make-X loop and the like as it starts, not at the landing. An item's cast does so in onTeleporting.
+  if (!itemCast) core.TeleportHandler.endActions(player);
   reset(core, player);
   player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
 
@@ -224,8 +245,7 @@ function startCast(core, player, destination, onArrival, cast, itemCast) {
         return;
       }
       if (!locked && tick > 0 && interrupted(core, player, start, combatInterrupts)) {
-        reset(core, player);
-        this.stop();
+        this.interrupt();
         return;
       }
       const step = STEPS.get(tick);
@@ -254,8 +274,15 @@ function startCast(core, player, destination, onArrival, cast, itemCast) {
       }
     }
 
+    interrupt() {
+      if (locked || !this.isRunning()) return;
+      this.stop();
+      reset(core, player);
+    }
+
     stop() {
       super.stop();
+      clicks?.setRunning(false);
       if (running.get(player) === this) running.delete(player);
       if (locked && tick < LAND_TICK) {
         player.setTeleporting(false);
@@ -264,8 +291,22 @@ function startCast(core, player, destination, onArrival, cast, itemCast) {
       }
     }
   })();
+  // A click that starts something else cancels the tasks keyed to the player's index: this one ends the cast with them.
+  const clicks = itemCast ? null : new (class extends core.Task {
+    constructor() {
+      super(1, player.getIndex());
+    }
+
+    execute() {}
+
+    stop() {
+      super.stop();
+      task.interrupt();
+    }
+  })();
   running.set(player, task);
   core.TaskManager.submit(task);
+  if (clicks) core.TaskManager.submit(clicks);
   return task;
 }
 
@@ -274,4 +315,4 @@ function dateMinutes(nowMs = Date.now()) {
   return Math.floor(nowMs / 60_000);
 }
 
-module.exports = { TOGGLES_ATTRIBUTE, startHomeTeleport, startItemTeleport, isCasting, castOf, dateMinutes, LAND_TICK, LOCK_TICK, BUSY_VARBIT };
+module.exports = { TOGGLES_ATTRIBUTE, startHomeTeleport, startItemTeleport, endCast, isCasting, castOf, dateMinutes, LAND_TICK, LOCK_TICK, BUSY_VARBIT };

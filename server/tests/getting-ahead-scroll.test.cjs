@@ -35,7 +35,7 @@ test("Gordon's reward: the jingle, the scroll's head and its five lines", async 
   for (let i = 0; i < 40 && !h.quest().isComplete(f.player); i++) h.tick(f);
   assert.equal(h.quest().isComplete(f.player), true);
   assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.COINS), 3000);
-  assert.deepEqual(sent.filter(([name]) => name === "sendJingle"), [["sendJingle", 154, 0]]);
+  assert.deepEqual(sent.filter(([name]) => name === "sendJingle"), [["sendJingle", 154, 6325]]);
   assert.deepEqual(sent.filter(([name, uid]) => name === "sendInterfacePosition" && uid === MODEL).map(([, , ...at]) => at), [[78, 128]]);
   assert.deepEqual(f.calls.filter(({ name, args }) => name === "sendItemOnInterfaces" && args[0] === MODEL)
     .map(({ args }) => args.slice(1)), [[SCROLL_HEAD, 400]]);

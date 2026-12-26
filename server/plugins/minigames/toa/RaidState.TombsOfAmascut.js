@@ -1345,6 +1345,7 @@ class Raid {
         // A death begun during the fade is the raid's too, wherever the move puts it.
         if (player.isFinishingDeath?.() === true) tombsDeaths.add(player);
         if (player.getArea?.() === this.area) this.area.leave(player, false);
+        if (completed && player.isFinishingDeath?.() !== true) restoreStats(player); // a death restores them itself
         player.moveTo(Shared.loc({ x: Shared.LOBBY_RETURN.x + Shared.random(0, 2), y: Shared.LOBBY_RETURN.y + Shared.random(0, 1) }));
         arrived?.();
       });
@@ -1919,6 +1920,20 @@ function takeBack(player) {
 }
 
 /**
+ * Leaving after a completed raid puts every level back at its base, boosted or lowered, on the tick in the lobby: 35 of 35
+ * exits in 14 rsprox.net recordings (223/00014 4567-4570, main game: Attack 106 to 82, Defence 98 to 75; 234/03280
+ * 6865-6868: Hitpoints 97 to 81, Prayer 98 to 99). The one recorded abandon (227/00581 3915) had every level at its base,
+ * so the other ways out are left as they were.
+ */
+function restoreStats(player) {
+  const skills = player.getSkillManager();
+  for (const skill of Shared.core().Skill.values()) {
+    const base = skills.getRestingLevel(skill);
+    if (skills.getCurrentLevel(skill) !== base) skills.setCurrentLevels(skill, base);
+  }
+}
+
+/**
  * A logout that turned out to be a death (Wiki, Death mechanics: on a rejoin "counted as a death", or a wipe): one in the
  * tombs is always dangerous for Hardcore players. An eject is a safe death and says nothing here. `noted`: the logout's
  * ATTR_LOGOUT, whose `id` settles it once.
@@ -1959,6 +1974,7 @@ module.exports = {
   ATTR_RAID,
   Room,
   Raid,
+  pathFactor,
   registerRoom,
   onRaidArea,
   suppressBossTableDrops,

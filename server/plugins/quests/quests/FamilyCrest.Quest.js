@@ -749,6 +749,7 @@ module.exports = function registerFamilyCrestQuest(api) {
     scrollItemZoom: SCROLL_ITEM_ZOOM,
     scrollItemPosition: SCROLL_ITEM_POSITION,
     completionJingleId: COMPLETION_JINGLE_ID,
+    completionJingleLengthMs: 6325,
     buildJournal,
     onReward: grantCompletionXp,
   });

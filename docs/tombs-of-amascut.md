@@ -618,8 +618,16 @@ full-inventory line, which no capture shows.
   blocked to a 0 sends none: 0 of 30 such ticks). Both captures carry it on the hit
   tick as an area sound and never as a synth on the attacker, so the shared combat-sound table never sends it for him:
   the miner's scoped list keeps it for the other NPC that makes it and leaves it to the room.
-- **Wording and ordering:** the trailing orbs materialise *around* you, and the shadows line goes out a tick after the
+- **Wording and ordering:** the trailing orbs materialise *behind* you, and *around* you with Feeling Special. All nine
+  recorded fights with "around" (`227/00553`, `00554`, `01751`, `01753`, `01757`, `01762`, Leagues V) have memory blasts 2
+  ticks apart, the 32 others with 4 ticks say "behind", as does the main game's `223/00014`. `243/930108` says "around" (2046
+  and 2140) and its memory from 2080 to 2102 fits only the 2-tick blasts. The shadows line goes out a tick after the
   crossing hit (live 4 of 4).
+- **The detonation** goes off 8 ticks after "You have been marked for detonation!" at path levels 0 and 1, 6 at level 3 and
+  4 at levels 4 and 5: 40 of 40 in `227/00581`, `01753`, `01759`, `01838`, `01844`, `01845` and `01852`, all Leagues V. The
+  white tint lasts as long (245, 185 and 125 cycles) in 38 of them; the two with Double Trouble (`01753` 4891 and 4998) have
+  other tints. The Wiki has it faster every two path levels, capping at four, without numbers; the 6 ticks at level 2 are
+  ours, as no recording has it. He attacks again 6 ticks after the special at every level.
 - **Thresholds:** a roll is no more than the hitpoints he has above the next threshold as the attack is made, and pays
   XP for that (1751 with 25, 31, 4 and 47 left is paid for exactly those; the same in 844, 1753, 1757, 1759, 3280, 3429
   and 3431, and no swing there pays for more). It is cut again as it lands if other hits have used up the room, and he
@@ -633,6 +641,20 @@ full-inventory line, which no capture shows.
   none with XP). "Akkha is currently immune to your attacks" goes to the attacker as the attack is made (recording 14
   shadows 2312, swing and line 2316; 1753 swing and line 1158, shadows 1159), never twice within 6 ticks (581 ticks 7615, 7621,
   7627). An immune shadow says so on the swing too (1753 tick 9213).
+- **Fire** (all of it from Leagues V, rev 227: no main-game recording has anybody burning): a hit by the fire quadrant says
+  "You have been set alight!" and brings five flames, 1, 4, 7, 10 and 13 ticks later, a burn a tick after each, and "The fire
+  around you goes out." at 15 (`01757` 30277-30292). Every flame sets those beside alight on its own tick: "Someone has set
+  you alight!" to them, and "You have set someone alight!" at each flame with somebody burning beside to the one who burns
+  (`01845` 1793-1806, `01838` 1060-1073). Beside is where the two stood before that tick's steps (`00581` 7707). A caught fire
+  goes on from the flame it was caught from: five flames from the first, a tick later, and 6 - n from a later one, two ticks
+  later (`01852` 31318-31329, `00581` 5142-5149; 17 of 18, the eighteenth raider died on that tick, `01753` 5014). Another hit
+  starts five flames anew, line and all (`01753` 4953, `01762` 19877 and 19878). All these lines are on the filtered channel
+  (105, 47 of 47). The fire of somebody who leaves the raid is over at once (ours): until their screen has faded they still
+  stand in the room, but nobody can catch it from them any more.
+- **A burn** does 2 or 3, times the raid's factors, with the +150% cap on the raid level's part alone: 4 or 6 at raid level 310
+  and path level 0, 4 or 7 at 300 and 3, 5 or 7 at 500 and 1, 5 or 8 at 500 to 555 and 3 to 5 (121 burns). The Wiki has 5.
+  Below raid level 300 there is no recording. A raider whose fire is out can catch another at once, but never the same one
+  twice; both are ours, no recording shows either.
 - **Stay Vigilant** keeps his style when he has not attacked since the last special: an auto landed is what lets the next
   special switch him, and the special still runs either way. It is latent here, not demonstrable: the room only runs a
   special once its autos are spent, so the no-attack case cannot arise. Live's specials are not gated on landing autos,
@@ -877,6 +899,21 @@ nulled, and the same object carries the phase's own leg graphic. What is left is
 stands 15 tiles from where the player was, exactly the NPC view distance tsps used to cull at - so the arena's view
 distance is the fix, not a line in the room.
 
+**A Warden killed as its core goes back.** A hit can still land on the core as it turns back, 3 ticks before the
+kneeling Warden rises. If that hit kills it, it stays down: the other one has been restored.
+
+**Penetration.** An obelisk hit turns the protection prayers off, with "You've been injured and can't use protection prayers!"
+(a plain game message), and takes 30% of the current Defence, rounded down: 124 to 87 (`227/00553` 11013), 116 to 82 (`01753`
+7126 and 7297; `01759` 4894 and 10952), 117 to 82 (`01852`, seven times) and 107 to 75 (24587). A hit comes before anything
+else that moves the level on the same tick: smelling salts, which give 25 back, at `01852` 19994 (82 to 58 to 83, five ticks
+after another hit) and 25020 (117 to 82 to 107), and a level of the slow recovery at `01759` 7275 (116 to 83). That is 16 of
+16 hits, all Leagues V: no main-game recording has the invocation on, and the Wiki says "lower defence level" without a
+number. All 16 also take 30% of the current Prayer points, rounded down, which the Wiki doesn't name: 85 to 60 (`00553`
+11013). With Deadly Prayers its fifth of the damage goes on top, the 30% being of the points before it: 69 to 43 by a hit of
+32 (`01753` 7126). No other skill falls. Of the 16, 11 are skull bombs, 3 the windmill (`01759` 4894, `01852` 20245 and 24909)
+and 2 the beams (`00553` 11013, `01852` 25020); that lightning does the same is ours. Two of its strikes one tick apart, and
+one that does no damage, aren't recorded: ours takes both levels at each.
+
 **Left out of this section, with the reason:**
 
 | What | Why |
@@ -967,8 +1004,9 @@ The first version was written without access to the Wiki or the cache, so it fol
     party figures below stay a fit.
   - From OpenRune: crocodiles enter from one of three sides, a wave comes every 46–50 ticks, and they wake 4 ticks after spawning.
 - **Invocations:**
-  - On a Diet blocks all food, honey locusts included.
-  - Dehydration blocks every potion that restores health, Guthix rests included.
+  - On a Diet blocks all food, honey locusts and Guthix rest included, but not Saradomin brews (Wiki, Changes: hotfix of
+    26 August 2022).
+  - Dehydration blocks nectar, ambrosia, Saradomin brews and Guthix rests.
   - The help invocations cut supplies to 66%, 33% and 10%.
 - **Supplies:** the helpful spirit's chaos pack is rolled (1–8 nectar, 0–6 tears, 0–2 salts, with rare ambrosia and adrenaline), and the power pack has 1 liquid adrenaline. A supply used on the bag goes back in (from OpenRune).
 - **The Wardens' void art:** the map keeps the collapsed floor's "Void" pieces (45726–45738) on plane 2, above the final arena. OSRS builds the room without them. The final room hides them, so they no longer show before the floor starts falling.
@@ -1042,6 +1080,7 @@ As before the ready-up count change, Begin starts the fight if every remaining m
 - **The clock** (6580) is sent on every tick of a raid: `[0, true]` from the entry until the first path is chosen, then counting whole ticks from that tick - the timer's start, "The timer has started!", and the tick `TOA_KICKED_FROM_RAID` goes to 1 - and then, from the win until the party leaves, the run's total with the flag `true` on every tick. That one base is also what the total completion time, the personal bests and the speed tasks are measured from. One raid enters at 64, sends `[0, true]` from 70 to 80, starts its timer at 84 and reads 4 at 88, 517 at its Path of Scabaras start (601), then `[3214, true]` 55 times from 3298 to 3357, four ticks before the exit: 3214 = 3298 - 84, printed as `32:08`. tsps sent 6580 only with the HUD, at room changes (19 sends in a whole raid), so the client's clock was corrected in jumps rather than kept. [rev 243, the timer at 84, the counter at 88 and 601, the frozen 3214 from 3298]
 - **Damage** goes to a running total and to the challenge's own counter on every hit; live writes both 875 times in one raid. The challenge's counter starts again from 0 at each challenge start - at Ba-Ba it goes 0, 56, 58, 98 while the total goes 815, 871, 873, 913. `TOA_KICKED_FROM_RAID` (3211) is 1 from the timer's start until the way out, and is re-sent with the HUD to a player who joins or logs back in after it. [rev 243, Ba-Ba's start at 314; the timer at 84 in one raid and 144 in the other]
 - **Leaving** - either exit - writes `TOA_KICKED_FROM_RAID` 0, zeroes the two damage totals and puts `TOA_MYCONTROLLER` (varp 3603) to -1: live's four writes. The room's two counters (14374/14375) are left to the next challenge start, as live leaves them. Live writes the lobby's controller id (227933) after a completion; that id is not one the cache the plugin reads offers, so both paths send -1. [rev 243, the completion at tick 3361 and the abandon at 569]
+- **Levels after a finished raid** go back to their base, boosted or lowered, on the tick the raider stands in the lobby: 35 of 35 exits in 14 rsprox.net recordings, with skills outside combat as well (`223/00014` 4567-4570, main game: Attack 106 to 82, Defence 98 to 75; `234/03280` 6865-6868: Hitpoints 97 to 81, Prayer 98 to 99, Cooking 83 to 71). None of them left with Hitpoints below the base: ours restores those too. Whoever is killed on the way out gets their levels back with the respawn. Run energy and special attack were full at every exit, so ours leaves them alone. The one recorded abandon (`227/00581` 3915) had every level at its base, and an escape crystal or a logout isn't recorded: those ways out change no level.
 - **The party** follows the exit's reason: a completed run keeps it (the overlay reopens with its names and the board still lists the row, `TOA_CLIENT_PARTYSTATUS` 14345 staying 1) and an abandoned run clears it (14345 goes back to 0 and the overlay reopens with eight dashes). Every other way out - a teleport away, a logout that cannot rejoin, a failed run - is an abandon's. While a teammate is still in the vault, the entrance refuses anyone who has already left the finished raid, so nobody walks back into it and no new run starts until the last raider is out; that refusal's wording is tsps's own, as no capture shows it. [rev 243, ticks 3358-3374 against 566-572]
 - **Abandoning** asks in a message box, not a chat line: box 229 with `busy` 1, the `ad2800` emphasis on "abandon the raid" and "will not", and "Click here to continue"; the two-option menu ("Abandon the raid?", "Yes, abandon the raid." / "No, I want to stay.") opens on that click, not over the box - a multi prompt clears whatever dialogue it is opened on, so opening both at once shows the menu and loses the warning. `busy` comes down as the box closes, by its continue or by walking away from it; live keeps it until four ticks after the choice. [rev 243, box at 562, menu at 564, `busy` 0 at 570]
 - **A wipe** spends an attempt and the room resets: the attempts line's number is `<col=ef1020>`, "You will respawn when your party completes or fails the challenge." goes out only while somebody else is still standing (2/2 party captures, 0/2 solo), and the screen is black for 5 ticks before the HUD returns. [rev 243, the death at 539, the wipe's messages at 541, the screen back at 546]

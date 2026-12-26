@@ -24,7 +24,7 @@
       "uncommonSeed",
       "usefulHerb"
     ],
-    "unresolved_item_count": 3
+    "unresolved_item_count": 4
   },
   "tables": {
     "a_corpse": {
@@ -186895,17 +186895,6 @@
           "section": "100%"
         },
         {
-          "item_id": 275,
-          "name": "Key (Olaf's Quest)",
-          "quantity": [
-            1,
-            1
-          ],
-          "always": true,
-          "rarity_raw": "Always",
-          "section": "100%"
-        },
-        {
           "item_id": 1361,
           "name": "Black axe",
           "quantity": [
@@ -187124,7 +187113,10 @@
           "section": "Seeds"
         }
       ],
-      "tertiary": []
+      "tertiary": [],
+      "unresolved_items": [
+        "Key (Olaf's Quest)"
+      ]
     },
     "skeleton_heavy": {
       "table_id": "skeleton_heavy",

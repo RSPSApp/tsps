@@ -886,5 +886,5 @@ test("the reward scroll shows the ring at live's size and place, with live's jin
   const [, itemId, zoom] = f.calls.find(({ name }) => name === "sendItemOnInterfaces").args;
   assert.deepEqual([itemId, zoom], [h.core.ItemIdentifiers.BEACON_RING, 400]);
   assert.deepEqual(positions.map(([, x, y]) => [x, y]), [[78, 128]]);
-  assert.equal(jingles.at(-1)?.[0], 152);
+  assert.deepEqual(jingles.at(-1), [152, 6325]);
 });

@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Ethically Acquired Antiquities",
+  "note": "2026-12-25, branch fix/ethically-acquired-antiquities-rsprox-parity: the completion scroll shows the diadem at the recorded zoom 400 and place (79, 127), and the capture test checks jingle 154 with its recorded length of 5,869 ms (rsprox.com 8904ca58 t1436, caac6192 t26766, rsprox.net 1695 t7870)."
+}

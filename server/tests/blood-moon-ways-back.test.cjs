@@ -240,7 +240,57 @@ test("the cave beside the hideout leads back to the refinery at every step", asy
     await h.dispatch(f, { type: "object_option", id: cave.getId(), x: 3505, y: 9857, clickType: 1 });
     h.ticks(f, 6);
     assert.equal(f.player.getAttribute(progress).phase, phase === "mined" ? "tunnel" : phase);
-    assert.equal(at(f), "3117,7472,2", phase);
+    // rsprox 4288: the way through the tomb lands at the south end of the castle's mines.
+    assert.equal(at(f), "3093,7453,2", phase);
+  }
+});
+
+test("the mines' tunnel is entered from the floor the way in lands on, and a logout in the room comes back beside it", async (t) => {
+  const progress = "the-blood-moon-rises:refinery-progress";
+  const f = h.actor(t, { at: [3093, 7453, 2], stage: 30, attributes: { [progress]: { started: true, phase: "tunnel", killed: [] } } });
+  h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+  h.ticks(f, 1);
+  await h.dispatch(f, { type: "object_option", id: 61197, x: 3117, y: 7472, clickType: 1 });
+  h.ticks(f, 40);
+  assert.equal(f.player.getAttribute(progress).phase, "fight", "walked up and went in");
+  const area = f.player.getPrivateArea();
+  assert.ok(area, "in the processing room");
+  // rsprox 4273: the room's tunnel leads to (3116, 7473), the floor in front of the mines' tunnel, not into the tunnel itself.
+  area.postLeave(f.player, true);
+  assert.equal(at(f), "3116,7473,2");
+});
+
+test("the processing room's own tunnel leads out to the mines, and in again, in the fight and after it", async (t) => {
+  const progress = "the-blood-moon-rises:refinery-progress";
+  for (const phase of ["fight", "cleared", "freed", "escaped"]) {
+    const f = h.actor(t, { at: [3116, 7473, 2], stage: 30, attributes: { [progress]: { started: true, phase, killed: [0, 1] } } });
+    h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+    h.ticks(f, 1);
+    const enter = async () => {
+      await h.dispatch(f, { type: "object_option", id: 61197, x: 3117, y: 7472, clickType: 1 });
+      h.ticks(f, 10);
+      assert.ok(f.player.getPrivateArea(), `${phase}: in the room`);
+    };
+    await enter();
+    const room = f.player.getPrivateArea();
+    const here = f.player.getLocation();
+    // The room's landing is 3169,7456 on the map, one tile east of the tunnel.
+    await h.dispatch(f, { type: "object_option", id: 61201, x: here.getX() - 1, y: here.getY(), clickType: 1 });
+    // The fade overlay, then the move two ticks on (4273: 1286 and 1288, at the tunnel on 1284). `dispatch` handles the click
+    // at once, a tick before a full world tick does, so the recorded 2 and 4 are 1 and 3 here.
+    const clicked = f.tick, calls = f.calls.length;
+    let moved = null;
+    for (let i = 0; i < 12; i++) {
+      h.tick(f);
+      if (moved === null && at(f) === "3116,7473,2") moved = f.tick - clicked;
+    }
+    const faded = f.calls.slice(calls).find((c) => c.name === "sendSubInterface" && c.args[1] === 174)?.tick - clicked;
+    assert.deepEqual([faded, moved], [1, 3], `${phase}: the fade, then the move`);
+    assert.equal(at(f), "3116,7473,2", phase);
+    assert.notEqual(f.player.getPrivateArea(), room, `${phase}: out of the room`);
+    assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+    assert.deepEqual([f.player.getAttribute(progress).phase, f.player.getAttribute(progress).killed], [phase, [0, 1]], "the quest stands where it stood");
+    await enter();
   }
 });
 

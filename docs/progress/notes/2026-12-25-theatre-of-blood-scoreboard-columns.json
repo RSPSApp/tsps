@@ -1,0 +1,7 @@
+{
+  "item": "Raids/Theatre of Blood",
+  "note": "2026-12-25, branch fix/theatre-of-blood-scoreboard-rsprox-parity: the scoreboard at Ver Sinhaza shows a player's own records under Personal and the world's under Global; the two were swapped in every row (rsprox 231/409 t10758, a normal world, the Normal tab). Verified by server/tests/theatre-of-blood-scoreboard.test.cjs. The Entry and Hard tabs share the grid but were not recorded. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/theatre-of-blood-scoreboard.test.cjs"
+  ]
+}

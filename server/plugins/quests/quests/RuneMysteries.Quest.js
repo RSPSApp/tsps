@@ -678,6 +678,8 @@ module.exports = function registerRuneMysteriesQuest(api) {
     xpRewards: [{ amount: RUNECRAFT_EXPERIENCE, label: "Runecraft" }],
     onReward: grantRunecraftExperience.bind(null, api),
     completionJingleId: 154,
+    completionJingleLengthMs: 5869,
+    scrollItemZoom: 400,
     scrollItemPosition: [78, 128], // rsprox 105488 tick 814 if_setposition
     rewardItemId: AIR_TALISMAN_ITEM_ID,
     rewardItemLabel: "An Air Talisman",

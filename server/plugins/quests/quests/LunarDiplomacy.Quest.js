@@ -2631,17 +2631,17 @@ module.exports = function registerLunarDiplomacyQuest(api) {
     varbitId: VARBIT_STAGE,
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
+    completionJingleId: 152,
+    completionJingleLengthMs: 6325,
+    scrollItemZoom: 400,
+    scrollItemPosition: [77, 128],
     questPoints: 2,
     xpRewards: [
       { skillId: Skill.MAGIC.getIndex(), amount: 5000, label: "Magic" },
       { skillId: Skill.RUNECRAFTING.getIndex(), amount: 5000, label: "Runecraft" },
     ],
-    scrollItemId: ASTRAL_RUNE,
-    otherRewards: [
-      "A Seal of Passage",
-      "Access to Lunar Isle and the Lunar equipment",
-      "Access to the Lunar spellbook and 50 astral runes",
-    ],
+    scrollItemId: LUNAR_STAFF,
+    otherRewards: ["Ability to use Lunar Spells", "50 Astral Runes"],
     buildJournal,
     onReward: grantReward,
   });

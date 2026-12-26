@@ -1,0 +1,4 @@
+{
+  "item": "Quests/In Aid of the Myreque",
+  "note": "2026-12-25, branch fix/in-aid-of-the-myreque-rsprox-parity: Drezel's library key and Aurel's crate and Gadderhammer are given again only when the player has none anywhere: the bank, the ground, their grave and Death's Office count too."
+}

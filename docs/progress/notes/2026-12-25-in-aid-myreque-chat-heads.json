@@ -1,0 +1,4 @@
+{
+  "item": "Quests/In Aid of the Myreque",
+  "note": "2026-12-25, branch fix/in-aid-of-the-myreque-rsprox-parity: each line of the quest that a public recording shows has its recorded chat-head animation (rsprox.com f46dc501, 2bfb1300, 529de720 and 00f9e47a), Aurel's talk after the quest with the answers to it as well (rsprox.net 3060, t178-3669), with his words there; the others keep the default."
+}

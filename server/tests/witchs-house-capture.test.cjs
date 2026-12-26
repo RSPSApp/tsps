@@ -50,7 +50,7 @@ function actor(t, { stage = 0, items = [], at, level = 90 }) {
   };
   note(f.player, "performAnimation", (a) => [a.getId(), a.getDelay()]);
   note(sender, "sendSoundEffect", (id, _loops, delay) => [id, delay]);
-  note(sender, "sendJingle", (id) => [id]);
+  note(sender, "sendJingle", (...args) => args);
   note(sender, "sendInterfacePosition", (...args) => args);
   note(sender, "sendInterfaceAnimation", (widget, id) => [widget >>> 16, id]);
   f.frames = [];
@@ -318,7 +318,7 @@ test("the hand-in: the ball's jingle and scroll (bbe t975)", async (t) => {
   assert.equal(count(f, BALL), 1, "until the talk is over");
   await goOn(f); go(f);
   assert.deepEqual([stage(f), count(f, BALL), count(f, DOOR_KEY)], [7, 0, 1]);
-  assert.deepEqual(of(f, "sendJingle").map(([, id]) => id), [154]);
+  assert.deepEqual(of(f, "sendJingle").map(([, ...args]) => args), [[154, 5869]]);
   assert.deepEqual(f.calls.filter((c) => c.name === "sendItemOnInterfaces" && c.args[1] === BALL).map((c) => c.args[2]), [400]);
   assert.deepEqual(of(f, "sendInterfacePosition").map(([, , x, y]) => [x, y]), [[78, 128]]);
 });

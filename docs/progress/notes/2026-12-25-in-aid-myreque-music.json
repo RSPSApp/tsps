@@ -1,0 +1,4 @@
+{
+  "item": "Quests/In Aid of the Myreque",
+  "note": "2026-12-25, branch fix/in-aid-of-the-myreque-rsprox-parity: The inn's cellar, which the player clears in a copy of its own, keeps Burgh de Rott's Distant Land (501), where ours played and unlocked Spooky 2 (11); live plays that one in the plane-0 cellar from the end of the quest on. Castle Drakan's Stagnant (241) starts a tick before the player is there. rsprox.com f46dc50168b44648b4c41aea7090c7d0 t2881-3603, t5129-5130 and t8367, 00f9e47ab3884a55b2c1fd82c66653b4 t1892-2230 and t3894-3895, 529de7200df44573a27a65b970ee9643 t5488-5489."
+}

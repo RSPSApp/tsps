@@ -2529,19 +2529,19 @@ module.exports = function registerCabinFeverQuest(api) {
     varpValue: wireStageValue,
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
+    completionJingleId: 152,
+    completionJingleLengthMs: 6325,
+    scrollItemZoom: 400,
+    scrollItemPosition: [77, 128],
     questPoints: 2,
     xpRewards: [
-      { skillId: Skill.CRAFTING.getIndex(), amount: 7000, label: "Crafting" },
       { skillId: Skill.SMITHING.getIndex(), amount: 7000, label: "Smithing" },
+      { skillId: Skill.CRAFTING.getIndex(), amount: 7000, label: "Crafting" },
       { skillId: Skill.AGILITY.getIndex(), amount: 7000, label: "Agility" },
     ],
     // The book is granted by grantRewards so an existing copy is never duplicated.
     scrollItemId: BOOK_O_PIRACY,
-    rewardItemLabel: "Book o' Piracy",
-    otherRewards: [
-      "Access to Mos Le'Harmless",
-      "Access to the Trouble Brewing minigame",
-    ],
+    rewardItemLabel: "The Little Book o' Piracy",
     buildJournal,
     onReward: grantRewards,
   });

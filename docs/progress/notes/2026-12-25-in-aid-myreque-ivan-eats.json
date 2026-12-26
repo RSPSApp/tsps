@@ -1,0 +1,4 @@
+{
+  "item": "Quests/In Aid of the Myreque",
+  "note": "2026-12-25, branch fix/in-aid-of-the-myreque-rsprox-parity: Ivan eats once he is at 28 of his 40 hitpoints or less (it was under 20), gets 8 back (it was 10), plays seq 829 and says he \"just had to eat some food\" (it said \"too\"): rsprox.com 2bfb1300 t8325-8362, f46dc501 t7322-7326. How low he falls without food before he gives up is ours (no public recording)."
+}

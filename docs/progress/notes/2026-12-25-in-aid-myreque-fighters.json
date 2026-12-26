@@ -1,0 +1,4 @@
+{
+  "item": "Quests/In Aid of the Myreque",
+  "note": "2026-12-25, branch fix/in-aid-of-the-myreque-rsprox-parity: the store's second juvinate has the 65 hitpoints and the levels of its cache definition (it had 85 hitpoints), Veliaf strikes every 5 ticks for up to 8 and Ivan for up to 4, where both hit for 1 at most (cache rev 243; rsprox.com f46dc501 t5597-5614, 2bfb1300 t6891-6946 and t8296-8383)."
+}

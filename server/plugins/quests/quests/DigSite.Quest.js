@@ -103,6 +103,7 @@ module.exports = function registerDigSiteQuest(api) {
     scrollItemZoom: SCROLL_ITEM_ZOOM,
     scrollItemPosition: SCROLL_ITEM_POSITION,
     completionJingleId: COMPLETION_JINGLE,
+    completionJingleLengthMs: 6325,
     buildJournal,
     journalAsSent: true,
     onReward: grantReward,

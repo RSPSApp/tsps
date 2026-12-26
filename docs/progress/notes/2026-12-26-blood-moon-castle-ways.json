@@ -1,0 +1,11 @@
+{
+  "item": "Quests/The Blood Moon Rises",
+  "note": "2026-12-26, branch fix/blood-moon-castle-ways: a book on a Paterdomus plinth is named, taken and read through Inspect (RSProx 4288); the way into Castle Drakan's mines and the processing room's tunnel land on the floor (4288, 4273), the latter clicked inside the player's own copy of the room too; the hole at the mines' south end and the laboratories' cave lead back to Ivandis' tomb. The cave's landing (38016) is not recorded. Existing task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/TheBloodMoonRises.Quest.js",
+    "server/plugins/quests/bmr/Refinery.TheBloodMoonRises.js",
+    "server/plugins/world/data/loc-teleports.json",
+    "server/tests/blood-moon-plinth-books.test.cjs",
+    "server/tests/blood-moon-ways-back.test.cjs"
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "item": "Quests/The Birds and the Wasps",
+  "note": "2026-12-25, branch fix/the-birds-and-the-wasps-rsprox-parity: Bea's scenes let go of a player who dies or is moved as one starts or on the way back: no copy opens for them and she does not go on. A forced move or same-tile placement inside a copy releases the player. A window or prompt ends the scene and stays open. Busy (12393) spans the scene and remains set for a busy modal, bank or teleport. Before the copy opens, between the lines and on the way back every click is held (walk, Escape, run orb, emote, spell, tablet, a sting on a feather, the last as at rsprox.com 40b873ba t3592); on a line a click ends the scene, as before. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/birdsandthewasps/Scenes.BirdsAndTheWasps.js",
+    "server/plugins/quests/quests/TheBirdsAndTheWasps.Quest.js",
+    "server/tests/birds-and-the-wasps-parity.test.cjs",
+    "server/tests/birds-and-the-wasps-capture.test.cjs"
+  ]
+}

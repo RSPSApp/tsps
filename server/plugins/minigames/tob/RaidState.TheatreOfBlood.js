@@ -135,9 +135,6 @@ class Member {
     this.jailed = false;
     this.inFight = false;
     this.deaths = 0;
-    /** Where the player stood before crossing into the fight: the jail returns them there. */
-    this.beforeBarrier = null;
-    this.deathTile = null;
     this.hud = new Map();
     /** Supply points (varbit 6460), and a stamina potion bought at the current chest. */
     this.supplyPoints = 0;
@@ -366,7 +363,6 @@ class Room {
     const member = this.raid.member(player);
     member.roomStats(this.key).fought = true;
     this.start();
-    member.beforeBarrier = Shared.tileOf(player);
     member.inFight = true;
     cross(player, side);
     this.raid.refreshHealthBars();
@@ -802,20 +798,20 @@ class Raid {
    * A death in the theatre. In a fight that isn't won, the player waits in the room's jail
    * until it is (or everyone is down); otherwise they get up at the entrance of the party's room,
    * and are in that room from then on, also if the party had left them behind in an earlier one.
+   * A death that ends in a room already won gets up where its jailed did (rsprox 1852: down at t1099, won at t1102, up at t1110).
    */
   onPlayerDied(player) {
     const member = this.member(player);
     const room = this.room;
     if (!this.isFighting(player)) {
       if (room && member.roomKey !== room.key) this.arrive(player, room);
-      else player.moveTo(Shared.loc(room?.def.entrance ?? Shared.OUTSIDE));
+      else player.moveTo(Shared.loc((room?.isCompleted() && room.def.getUp) || (room?.def.entrance ?? Shared.OUTSIDE)));
       return;
     }
     member.deaths++;
     this.hadDeath = true;
     room.anyDeath = true;
     member.roomStats(room.key).deaths++;
-    member.deathTile = Shared.tileOf(player);
     // A room can take something off the dead before the jail: Verzik's Dawnbringer is dropped
     // for the rest of the party (Wiki: "drop instantly on death so other players can use it").
     room.onMemberGone?.(player);
@@ -861,7 +857,7 @@ class Raid {
     for (const { uid } of JAIL_TABS) player.getPacketSender().closeSubInterface(uid);
   }
 
-  /** Out of the jail, back where they crossed into the fight (Verzik: where they fell). */
+  /** Out of the jail, to where the room's dead get up. */
   release(player, room) {
     const member = this.member(player);
     if (!member.jailed) return;
@@ -874,8 +870,7 @@ class Raid {
     for (const { uid, group } of JAIL_TABS) sender.sendSubInterface(uid, group, 1);
     player.getInventory().refreshItems();
     player.getEquipment().refreshItems();
-    const back = room.key === "VERZIK" ? member.deathTile : member.beforeBarrier;
-    player.moveTo(Shared.loc(back ?? room.def.entrance));
+    player.moveTo(Shared.loc(room.def.getUp));
   }
 
   /** Hitpoints, prayer, special attack and run energy back to full, with the captured message. */

@@ -1258,6 +1258,12 @@ module.exports = function registerCurrentAffairsQuest(api) {
     varbitId: VARBIT_CURRENT_AFFAIRS_STAGE,
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
+    completionJingleId: 154,
+    completionJingleLengthMs: 5869,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
+    scrollItemId: MAYOR_ITEM_ID,
+    rewardOrder: ["xp", "other", "item"],
     questPoints: 1,
     xpRewards: [
       { skillId: Skill.SAILING.getIndex(), amount: 1400, label: "Sailing" },
@@ -1265,7 +1271,7 @@ module.exports = function registerCurrentAffairsQuest(api) {
     ],
     rewardItemId: SAWMILL_COUPON_ITEM_ID,
     rewardItemLabel: "25 Sawmill coupons (oak)",
-    otherRewards: ["Access to sea charting currents", "The current duck", "The Mayor of Catherby"],
+    otherRewards: ["Access to charting currents", "The current duck", "The Mayor of Catherby"],
     buildJournal,
     onReward: grantReward,
   });

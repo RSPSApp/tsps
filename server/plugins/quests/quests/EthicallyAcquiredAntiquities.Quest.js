@@ -1,9 +1,10 @@
 /**
  * Ethically Acquired Antiquities (members).
  *
- * Behaviour follows the complete quest in RSProx recording 1695 (revision 226, ticks
- * 7114-7934); the words come from the "Ethically Acquired Antiquities" transcript page
- * (OSRS Wiki). Evidence and remaining gaps: docs/p2p-varlamore-group-2-parity.md.
+ * Behaviour follows three whole runs of the quest: rsprox.com 8904ca58 (t200-1441) and caac6192
+ * (t25571-26803), both revision 243, and rsprox.net 1695 (revision 226, t7114-7934). The words come
+ * from the "Ethically Acquired Antiquities" transcript page (OSRS Wiki). Evidence and remaining
+ * gaps: docs/quests/ethically-acquired-antiquities/README.md.
  *
  * Stages live in varbit 11193 "eaa" (varp 4400, bits 0-6), as captured:
  *
@@ -29,8 +30,8 @@
  * Side flags are mirrored to the cache's own varbits: 11194 investigated display, 11195
  * tools, 11196-11198 questioned citizen/tourist/academic, 11199 shame (0-100), 11200
  * crewmember favour, 11201 crafting favour, 11204 given sails, 11205 fixed sails, 11206
- * given notes and 11207 diadem (the display multi-loc 55377). The capture never sets
- * 11202 (Betty told about the note) and sets 11207 only after completion.
+ * given notes, 11207 diadem (the display multi-loc 55377) and 11208 the storeroom's two crates.
+ * No recording sets 11202 (Betty told about the note), and 11207 comes only after completion.
  *
  * Every NPC is the world's own (npc-spawns.json). The visitors are any Citizen, Tourist or
  * Academic in the Grand Museum; the charter crew are matched by name at the Cothon and the
@@ -40,28 +41,26 @@
  */
 module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
   const { giveReward } = require("../QuestRuntime");
-  const { standsIn, closeSideTabs, reopenSideTabs } = require("../QuestScenes");
   const {
-    ActionDialogue,
     Animation,
-    Boundary,
+    ChatType,
     CountdownTask,
-    DialogueChainBuilder,
     GameObject,
     ItemIdentifiers,
     Location,
-    MultiChatboxPrompt,
     NpcDefinition,
-    NpcDialogue,
     NpcIdentifiers,
     ObjectIdentifiers,
-    PlayerDialogue,
-    PrivateArea,
     Skill,
-    StatementDialogue,
     TaskManager,
   } = api.core;
-  const { registerQuest, refreshQuestList, startTranscript, loadTranscripts, questStartMessage } = require("../QuestRuntime");
+  const { registerQuest, refreshQuestList, loadTranscripts, questStartMessage } = require("../QuestRuntime");
+  const { ownsAnywhere } = require("../OwnedItems.Quests");
+  const { gone } = require("../../world/ScopedTalks");
+  const { renuUnlocked } = require("../../world/quetzals/Common.Quetzals");
+  const talks = require("../ethicallyacquired/Talk.EthicallyAcquired")(api, "Ethically Acquired Antiquities");
+  const createInterrogation = require("../ethicallyacquired/Scene.EthicallyAcquired");
+  const { setHead } = require("../ethicallyacquired/ChatHeads.EthicallyAcquired");
   const { crossingFor } = require("../../objects/WallDoor.Doors");
   const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
   ObstacleRunner.init(api);
@@ -85,8 +84,7 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
   const FIXED_SAILS_VARBIT = 11205;
   const GIVEN_NOTES_VARBIT = 11206;
   const DIADEM_VARBIT = 11207;
-  const CUTSCENE_STATUS_VARBIT = 542; // cutscene_status
-  const MINIMAP_STATE_VARBIT = 6719; // minimap_state
+  const CRATES_VARBIT = 11208; // eaa_crate_search
 
   const STAGE_STARTED = 2;
   const STAGE_INVESTIGATE = 4;
@@ -115,6 +113,8 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
   const STOREROOM_KEY_ITEM_ID = ItemIdentifiers.STOREROOM_KEY_3; // 29906
   const DIADEM_ITEM_ID = 29907; // gameval eaa_diadem: the crate box and completion scroll model
   const TOOLS_ITEM_ID = 29908; // gameval eaa_tools: the tools box model
+  const TRANSVERGENCE_THEORY_ITEM_ID = 13534;
+  const LABEL_ITEM_ID = 29910;
   const TAI_BWO_SHIELD_ITEM_ID = ItemIdentifiers.BROODOO_SHIELD_5; // 6279, gameval broodoo_combatshield: the crate shield box
 
   const EMPTY_DISPLAY_OBJECT_ID = ObjectIdentifiers.EMPTY_DISPLAY_5; // 54693
@@ -150,6 +150,7 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
   const SHAME_ATTRIBUTE = "quest.ethically_acquired_antiquities.shame";
   const PENDING_SAILS_ATTRIBUTE = "quest.ethically_acquired_antiquities.pending-sails";
   const DECLINED_FAVOUR_ATTRIBUTE = "quest.ethically_acquired_antiquities.declined-favour";
+  const CRATES_ATTRIBUTE = "quest.ethically_acquired_antiquities.crates";
 
   const BIT_INVESTIGATED_DISPLAY = 1 << 0;
   const BIT_INVESTIGATED_TOOLS = 1 << 1;
@@ -184,7 +185,6 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
     "Be aware that the diadem normally displayed here was recently stolen. The Grand Museum is willing to pay a high price for information that leads to its return.",
     -3, 135, 0, 1938, 0, 560, 0,
   ];
-  const DISPLAY_NOTICE_TICKS = 4;
   // Betty's notes (interface 291): the captured text components; the rest are cleared.
   const NOTES_INTERFACE = 291;
   const NOTES_LINES = {
@@ -192,10 +192,13 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
     10: "Three that are needed to grab, but not weaken.",
     12: "One that doesn't make fruit, but instead makes gold.",
   };
-  // The diadem appears back on display this long after completion in the capture.
-  const DIADEM_RETURN_TICKS = 64;
+  // The map square of the museum. The diadem is back on display once the player has left it: the tick after a step over its
+  // edge (1695 t7933-7934), with the landing of a teleport (caac6192 t26803), and not while they stay (8904ca58 t1436-1441).
+  const MUSEUM_SQUARE = { minX: 1664, maxX: 1727, minY: 3136, maxY: 3199 };
   const PICKPOCKET_ANIMATION = 881;
+  const PICKPOCKET_SOUND = [2581, 1, 10]; // id, times, delay
   const ARTIMA_STITCH_ANIMATION = 10794;
+  const ARTIMA_STITCH_SOUND = 2591;
   const ARTIMA_STITCH_TICKS = 4;
   const DOOR_RESET_TICKS = 2;
   const DOOR_UNLOCK_SOUND = 2419;
@@ -207,26 +210,8 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
   const SHAME_START = 50;
   const SHAME_OPENING = [-4, 4];
   const SHAME_STEP_MIN = 4;
-  const SHAME_STEP_MAX = 9;
-  const SHAME_INTERFACE = 881;
-  const OVERLAY_UID = (161 << 16) | 1;
-  const FADE_INTERFACE = 174;
-  const CAMERA_RATES = { rate: 232, rate2: 100 };
-  const TURN_YAW = 1024;
-  const TURN_CYCLES = 5;
-  const VARROCK_MUSEUM = [3240, 3280, 3430, 3470];
-  const FORTIS_MUSEUM = [1695, 1730, 3150, 3175];
-  const CONFRONT_TILE = [3258, 3449];
-  const CONFRONT_HAIG_TILE = [3256, 3449];
-  const CONFRONT_CAMERA = [3257, 3449, 221];
-  const LOOK_AT_HAIG = [3256, 3449, 220];
-  const LOOK_AT_PLAYER = [3258, 3449, 220];
-  const SCENE_END_TILE = [3258, 3447];
-  const HAIG_TALK_ANIMATION = 857;
-  const HAIG_PUNCH_ANIMATIONS = [11736, 11737, 11736];
-  const THIEF_SWING_ANIMATION = 11738;
-  const THIEF_FALL_ANIMATION = 9101;
-  const PICKUP_ANIMATION = 827;
+  const SHAME_RISE_MAX = 14;
+  const SHAME_FALL_MAX = 9;
 
   const SHAME_INCREASE_OPTIONS = new Set([
     "A real historian would never steal!",
@@ -311,6 +296,9 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
   const DISPLAY_AGAIN_STEP = "Qqjtag";
   const PICKPOCKET_STEP = "azipeA";
   const CRATE_SEARCH_STEP = "XVW4Mv";
+  /** The two crates' wooden shield, and the crate varbit's value that came with it (caac6192 t26413; the other two finds are unrecorded). */
+  const SHIELD_FOUND_STEP = "1W8l53";
+  const CRATES_SHIELD_FOUND = 2;
   const INTERROGATION_START_STEP = "X-XWP3";
   const INTERROGATION_FAILED_STEP = "f07S0F";
   const INTERROGATION_PASSED_STEP = "ke5P0h";
@@ -333,15 +321,33 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
     zLd3nC: BETTYS_NOTES_ITEM_ID,
     "9CiLQ7": BETTYS_NOTES_ITEM_ID,
     /** The two-crate search's shield find (rsprox 243/920838 objectbox); the book and label finds have no capture. */
-    "1W8l53": TAI_BWO_SHIELD_ITEM_ID,
+    // Wiki item boxes. Neither find has a recorded crate varbit value.
+    "0C4MaW": TRANSVERGENCE_THEORY_ITEM_ID,
+    JE_uG4: LABEL_ITEM_ID,
+    [SHIELD_FOUND_STEP]: TAI_BWO_SHIELD_ITEM_ID,
     [PICKPOCKET_STEP]: STOREROOM_KEY_ITEM_ID,
     [CRATE_SEARCH_STEP]: DIADEM_ITEM_ID,
     /** The start refusal below 25 base Thieving: a text box on the Wiki transcript, not chat. */
     jJSphm: null,
   };
 
+  /** Wordings of the 2026 recordings (8904ca58 t424, caac6192 t25875; 8904ca58 t1101) that the transcript has without their commas, as revision 226 did (1695 t7231, t7624). */
+  const LIVE_WORDS = new Map([
+    ["Well let's see... Come to think of it, there was this one person carrying some sort of case...",
+      "Well, let's see... Come to think of it, there was this one person carrying some sort of case..."],
+    ["Well what do we have here? I wonder what our local curator has to say about this...",
+      "Well, what do we have here? I wonder what our local curator has to say about this..."],
+  ]);
+  /** The player is only relieved that it is this small after One Small Favour (caac6192 t26053, 1695 t7354); without it, 8904ca58 t598. */
+  const RELIEVED_LINE = "Oh, what a relief! I will be sure to pass on the message when I get back there.";
+  const PROMISE_LINE = "I will be sure to pass on the message when I get back there.";
+  const CHARTER_OPTION = "Yes, I would like to charter a ship.";
+  const TRADE_OPTION = "Yes, let's see what you're trading.";
+  const FOSSIL_ISLAND_OPTION = "Talk about Fossil Island.";
+  const RENU_OPTION = "I'd like to change Renu's appearance.";
   const VISITOR_QUESTION_LINE = "I was wondering if you'd seen anything unusual around the museum lately?";
-  const VISITOR_NO_LEAD_LINES = new Set(["No, I don't think so...", "Oh... Sorry, but I don't think I can be much help."]);
+  // The varbit comes with the player's thanks after "No, I don't think so...", and with the visitor's own "Oh... Sorry" line.
+  const VISITOR_NO_LEAD_LINES = new Set(["That's a shame. Well, thanks for your help.", "Oh... Sorry, but I don't think I can be much help."]);
   const HERMINIUS_STARTED_LINE = "Perhaps you'll have better luck though. Maybe you could have a look around for any sort of clues and see if you can find anything wrong.";
   const DISPLAY_AGAIN_LINE = "I don't think I'm going to find much more just lying around... Maybe I should try asking if anyone nearby saw anything.";
   const REGULUS_LEAD_LINE = "Yes, I thought it was quite strange. I told him no, and he made his way east, towards the Cothon.";
@@ -351,14 +357,16 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
   const ARTIMA_REPAIRED_LINE = "There we have it! They might not look the prettiest, but they'll be sturdy enough for the job at least.";
   const CREW_PORT_SARIM_LINE = "Well, we explained how it does work and he then asked us to take him to Port Sarim...";
   const SARIM_RUNES_LINE = "Wandered up north, I think. Said something about trying to get hold of some runes.";
-  const HAIG_DENIAL_LINE = "What awful news! I'm not sure I can help you with that, though...";
+  const HAIG_DOUBTED_LINE = "Okay, if you say so..."; // the player's, to his "What awful news!..."
   const HAIG_CONFRONTED_LINE = "Ah...";
   const HAIG_RETURN_LINE = "Okay... I'll have it sent back at once.";
 
-  /** Player -> the running interrogation/cutscene. */
-  const scenes = new Map();
-  /** Players with Betty's notes open for the first time. */
-  const readingNotes = new WeakSet();
+  /** Players with the display's notice open, before the quest -> the teleports so far as it opened. */
+  const readingDisplay = new WeakMap();
+  /** The same for Betty's notes, open for the first time. */
+  const readingNotes = new WeakMap();
+  /** Players whose tattered sails Artima has taken and not yet handed back. */
+  const stitching = new WeakSet();
   /** Per-player keys for one-off delays outside a scene. */
   const playerTasks = new WeakMap();
 
@@ -395,9 +403,19 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
     return player.getInventory().getAmount(itemId) >= amount;
   }
 
+  const owns = (player, itemId) => ownsAnywhere(api, player, itemId);
+  const lostSails = (player) => !owns(player, TATTERED_SAILS_ITEM_ID) && !owns(player, SAILS_ITEM_ID);
+
+  /** Whether the player holds the item, given now if they did not and had room for it. */
+  function handed(player, itemId) {
+    const inventory = player.getInventory();
+    if (!held(player, itemId) && inventory.getFreeSlots() > 0) inventory.adds(itemId, 1);
+    return held(player, itemId);
+  }
+
   function within(player, zone) {
     const location = player.getLocation();
-    return location.getZ() === 0
+    return (zone === MUSEUM_SQUARE || location.getZ() === 0)
       && location.getX() >= zone.minX && location.getX() <= zone.maxX
       && location.getY() >= zone.minY && location.getY() <= zone.maxY;
   }
@@ -494,7 +512,8 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
 
   function selectHerminiusVariant(player) {
     const stage = quest.getStage(player);
-    if (stage < STAGE_STARTED) return null;
+    // Once the diadem has been returned he has only his own page.
+    if (stage < STAGE_STARTED || quest.isComplete(player)) return null;
     if (stage >= STAGE_RETURN) return V_HERMINIUS_FINAL;
     if (stage >= STAGE_INVESTIGATE) return V_HERMINIUS_CLUES;
     return V_HERMINIUS_INTRO;
@@ -515,6 +534,8 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
     // Cothon crew: stages 10-15.
     if (stage < STAGE_CREW || stage >= STAGE_PORT_SARIM || quest.isComplete(player)) return null;
     if (stage >= STAGE_RETURN_SAILS) return V_FORTIS_RETURNED;
+    // They agreed with a full pack and come back for the sails.
+    if (player.getAttribute(PENDING_SAILS_ATTRIBUTE) === true) return V_FORTIS_AGREED;
     if (stage >= STAGE_REPAIR) {
       return held(player, SAILS_ITEM_ID) ? V_FORTIS_WITH_SAILS : V_FORTIS_AGREED;
     }
@@ -556,6 +577,13 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
     const stage = quest.getStage(player);
     // Dig Site and Bone Voyage's Haig: stages 22-35, then his "after arranging the diadem's return" page (36-37).
     if (stage < STAGE_HAIG || quest.isComplete(player)) return null;
+    const golem = { player, active: false };
+    api.emitCustomEvent("the-golem:curator-step", golem);
+    if (golem.active) return null;
+    const digSite = { player, key: "the_dig_site" };
+    api.emitCustomEvent("quest:get-stage", digSite);
+    if (digSite.stage === 1 && (held(player, ItemIdentifiers.UNSTAMPED_LETTER)
+      || (player.getAttribute("quest.the_dig_site.letter_stamped") === true && !owns(player, ItemIdentifiers.SEALED_LETTER)))) return null;
     if (stage >= STAGE_RETURN) return V_HAIG_RETURN;
     if (stage >= STAGE_CONFRONT) return V_HAIG_FOUND;
     return stage >= STAGE_STOREROOM ? V_HAIG_AGAIN : V_HAIG_FIRST;
@@ -593,8 +621,9 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
       case "Vr0XnM":
       case "wQ6LNT":
         return isQuestComplete(player, "one_small_favour");
-      case "1yeeSP":
       case "Y9Jo6i":
+        return player.getInventory().isFull() && lostSails(player);
+      case "1yeeSP":
       case "2mcH7X":
       case "4TczKs":
         return player.getInventory().isFull();
@@ -603,17 +632,15 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
       case "pVAcnS":
         return !player.getInventory().isFull();
       case "t_CApx":
-        return held(player, TATTERED_SAILS_ITEM_ID);
+        return !lostSails(player);
       case "QbESwT":
-        return !held(player, TATTERED_SAILS_ITEM_ID)
-          && !held(player, SAILS_ITEM_ID)
-          && !player.getInventory().isFull();
+        return quest.getStage(player) >= STAGE_REPAIR && lostSails(player) && !player.getInventory().isFull();
       case "jcDmva":
-        return player.getAttribute(PENDING_SAILS_ATTRIBUTE) === true;
+        return player.getAttribute(PENDING_SAILS_ATTRIBUTE) === true && !player.getInventory().isFull();
       case "zMEiLB":
-        return held(player, BETTYS_NOTES_ITEM_ID);
+        return owns(player, BETTYS_NOTES_ITEM_ID);
       case "HItAxB":
-        return !held(player, BETTYS_NOTES_ITEM_ID);
+        return !owns(player, BETTYS_NOTES_ITEM_ID);
       case "krLq4g":
         return player.getInventory().isFull();
       default:
@@ -638,6 +665,32 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
     }
   }
 
+  /** The page's menus as the 2026 recordings show them to this player. */
+  function handleMenu(notice) {
+    if (notice.playing?.page !== PAGE) return;
+    const { player, options } = notice;
+    const without = (text) => { notice.options = options.filter((option) => option.text !== text); };
+    // caac6192 t25862 has no such option before Renu is the player's; 8904ca58 t409 and 1695 t7225 have it.
+    if (notice.npcId === REGULUS_NPC_ID && !renuUnlocked(player)) without(RENU_OPTION);
+    // The curator's own page: "After Bone Voyage:". caac6192 t26364 and 1695 t7593 have it, 8904ca58 t920 has not.
+    if (notice.npcId === HAIG_NPC_ID && !isQuestComplete(player, "bone_voyage")) without(FOSSIL_ISLAND_OPTION);
+    // Since revision 226 the crews' first menu also trades (8904ca58 t476, t666, t737; caac6192 t25932, t26123, t26188), as their own page's does.
+    const charter = options.findIndex((option) => option.text === CHARTER_OPTION);
+    if (!isCrew(notice.npcId) || charter < 0 || options.some((option) => option.text === TRADE_OPTION)) return;
+    const trade = optionByText(options, TRADE_OPTION);
+    if (trade) notice.options = options.toSpliced(charter + 1, 0, trade);
+  }
+
+  /** The option with these words in the menus further down a menu's branches. */
+  function optionByText(options, text) {
+    for (const step of options.flatMap((option) => option.steps ?? [])) {
+      const nested = step.options ?? [];
+      const found = nested.find((option) => option.text === text) ?? optionByText(nested, text);
+      if (found) return found;
+    }
+    return null;
+  }
+
   /**
    * Lines that mark a milestone. Line events fire while a run of lines is queued, so
    * state that the capture changes as a line appears goes in `before`.
@@ -645,6 +698,8 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
   function handleDialogueLine(event) {
     const { player, npcId, text } = event;
     const stage = quest.getStage(player);
+    event.text = LIVE_WORDS.get(text) ?? text;
+    if (text === RELIEVED_LINE && !isQuestComplete(player, "one_small_favour")) event.text = PROMISE_LINE;
     const at = (expected, action) => { if (text === expected) event.before = action; };
     if (npcId === HERMINIUS_NPC_ID) {
       if (stage === STAGE_STARTED) at(HERMINIUS_STARTED_LINE, () => advanceStage(player, STAGE_INVESTIGATE));
@@ -655,9 +710,12 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
       return;
     }
     if (npcId === HAIG_NPC_ID) {
-      if (stage === STAGE_HAIG) at(HAIG_DENIAL_LINE, () => advanceStage(player, STAGE_STOREROOM));
+      if (stage === STAGE_HAIG) at(HAIG_DOUBTED_LINE, () => advanceStage(player, STAGE_STOREROOM));
       if (stage >= STAGE_CONFRONT && stage < STAGE_CUTSCENE && text === HAIG_CONFRONTED_LINE) {
-        event.after = () => beginInterrogation(player);
+        event.after = () => {
+          talks.endAt(event);
+          interrogation.begin(player);
+        };
       }
       if (stage === STAGE_CUTSCENE_END) at(HAIG_RETURN_LINE, () => advanceStage(player, STAGE_RETURN));
       return;
@@ -668,12 +726,12 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
     }
     if (npcId === ARTIMA_NPC_ID) {
       if (stage === STAGE_REPAIR) at(ARTIMA_FAVOUR_LINE, () => setFlag(player, BIT_CRAFTING_FAVOUR_ASKED, CRAFTING_FAVOUR_VARBIT));
-      if (ARTIMA_STITCH_LINES.includes(text)) event.before = () => stitch(player, event.npc, text);
-      at(ARTIMA_REPAIRED_LINE, () => repairSails(player));
+      if (ARTIMA_STITCH_LINES.includes(text)) event.before = () => stitch(event, text);
+      at(ARTIMA_REPAIRED_LINE, () => handBackSails(player));
       return;
     }
     if (npcId === NpcIdentifiers.BETTY) {
-      // The notes action advances the stage, so a full bag cannot skip the hand-over.
+      if (stage === STAGE_BETTY) at("I did take some notes. It was driving me crazy trying to make sense of it!", () => advanceStage(player, STAGE_READ_NOTES));
       return;
     }
     if (isCrew(npcId)) {
@@ -697,6 +755,11 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
     }
   }
 
+  /** After handleDialogueLine, which has the last word on the words. */
+  function setLineHead(event) {
+    if (event.playing?.page === PAGE) setHead(event);
+  }
+
   /**
    * Condition branches that carry side effects. The chosen-branch event has no
    * `pages` field, so these are scoped by the speaker and the page's step ids.
@@ -717,31 +780,31 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
       event.box = item === null ? { statement: true } : { items: [item] };
     }
     if (isCrew(npcId) && SAILS_GIVEN_STEP_IDS.has(stepId)) {
-      if (!held(player, TATTERED_SAILS_ITEM_ID)) player.getInventory().adds(TATTERED_SAILS_ITEM_ID, 1);
-      if (!held(player, TATTERED_SAILS_ITEM_ID)) return;
+      if (!handed(player, TATTERED_SAILS_ITEM_ID)) return talks.endAt(event);
       setFlag(player, BIT_GIVEN_SAILS, GIVEN_SAILS_VARBIT);
       player.setAttribute(PENDING_SAILS_ATTRIBUTE, false);
       advanceStage(player, STAGE_REPAIR);
       return;
     }
-    if (npcId === ARTIMA_NPC_ID && (stepId === SAILS_REPAIRED_STEP || stepId === SAILS_REPLACED_STEP)) {
-      repairSails(player);
-      return;
-    }
     if (isCrew(npcId) && stepId === SAILS_RETURNED_STEP) {
-      if (held(player, SAILS_ITEM_ID)) player.getInventory().deleteNumber(SAILS_ITEM_ID, 1);
+      if (!held(player, SAILS_ITEM_ID)) return talks.endAt(event);
+      player.getInventory().deleteNumber(SAILS_ITEM_ID, 1);
       advanceStage(player, STAGE_RETURN_SAILS);
       return;
     }
     if (npcId === NpcIdentifiers.BETTY && NOTES_GIVEN_STEP_IDS.has(stepId)) {
-      if (!held(player, BETTYS_NOTES_ITEM_ID)) player.getInventory().adds(BETTYS_NOTES_ITEM_ID, 1);
+      if (!handed(player, BETTYS_NOTES_ITEM_ID)) return talks.endAt(event);
       setFlag(player, BIT_GIVEN_NOTES, GIVEN_NOTES_VARBIT);
-      advanceStage(player, STAGE_READ_NOTES);
       return;
     }
     if (npcId === HAIG_NPC_ID && stepId === CRATE_SEARCH_STEP) {
       advanceStage(player, STAGE_SEARCH_CRATE);
       advanceStage(player, STAGE_CONFRONT);
+      return;
+    }
+    if (npcId === HAIG_NPC_ID && stepId === SHIELD_FOUND_STEP) {
+      player.setAttribute(CRATES_ATTRIBUTE, CRATES_SHIELD_FOUND);
+      player.getPacketSender().sendVarbit(CRATES_VARBIT, CRATES_SHIELD_FOUND);
       return;
     }
     if (npcId === HERMINIUS_NPC_ID && stepId === COMPLETE_STEP) {
@@ -750,23 +813,25 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
   }
 
   /** Artima's three stitching lines play on their own, four ticks each, as she works. */
-  function stitch(player, artima, text) {
-    const manager = player.getDialogueManager();
-    if (text === ARTIMA_STITCH_LINES[0] && held(player, TATTERED_SAILS_ITEM_ID)) {
+  function stitch(event, text) {
+    const { player, npc: artima } = event, manager = player.getDialogueManager();
+    if (text === ARTIMA_STITCH_LINES[0]) {
+      if (!held(player, TATTERED_SAILS_ITEM_ID)) return talks.endAt(event);
       player.getInventory().deleteNumber(TATTERED_SAILS_ITEM_ID, 1);
+      stitching.add(player);
     }
     manager.advance();
     const line = manager.getCurrent?.();
     player.getPacketSender().sendString("", (231 << 16) | 5).sendInterfaceFlagsRange((231 << 16) | 5, -1, -1, 0);
     artima?.performAnimation?.(new Animation(ARTIMA_STITCH_ANIMATION));
-    later(player, ARTIMA_STITCH_TICKS, () => {
-      if (manager.getCurrent?.() === line) manager.advance();
-    });
+    player.getPacketSender().sendSound(ARTIMA_STITCH_SOUND, 1, 0);
+    talks.pause(player, line, ARTIMA_STITCH_TICKS, () => stitching.delete(player));
   }
 
-  function repairSails(player) {
-    if (held(player, TATTERED_SAILS_ITEM_ID)) player.getInventory().deleteNumber(TATTERED_SAILS_ITEM_ID, 1);
-    if (!held(player, SAILS_ITEM_ID)) player.getInventory().adds(SAILS_ITEM_ID, 1);
+  /** The repaired sails for the tattered ones taken as she began; on the floor if the slot they left has been filled since. */
+  function handBackSails(player) {
+    if (!stitching.delete(player)) return;
+    giveReward(player, SAILS_ITEM_ID);
     if (!hasFlag(player, BIT_FIXED_SAILS)) setFlag(player, BIT_FIXED_SAILS, FIXED_SAILS_VARBIT);
   }
 
@@ -780,26 +845,36 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
     const { player } = event;
     const stage = quest.getStage(player);
     if (stage === 0) {
-      showDisplayNotice(player);
+      // The click that closed the notice (8904ca58 t204) has already brought the thought up.
+      if (!player.getDialogueManager().isActive()) showDisplayNotice(player);
       return true;
     }
     if (stage === STAGE_INVESTIGATE) {
       setFlag(player, BIT_INVESTIGATED_DISPLAY, INVESTIGATED_DISPLAY_VARBIT);
-      startTranscript(api, player, HERMINIUS_NPC_ID, PAGE, V_DISPLAY_AGAIN);
+      talks.play(player, HERMINIUS_NPC_ID, V_DISPLAY_AGAIN);
       return true;
     }
-    if (stage < STAGE_CLUE) startTranscript(api, player, HERMINIUS_NPC_ID, PAGE, V_DISPLAY_START);
+    if (stage < STAGE_CLUE) talks.play(player, HERMINIUS_NPC_ID, V_DISPLAY_START);
     return true;
   }
 
-  /** The display's notice, then (four ticks on, as captured) the player's thought. */
+  /**
+   * Talk-to on Herminius, Regulus, Artima or Betty while the quest has a talk for the player; the visitors, the crews and
+   * Curator Haig have handlers of their own.
+   */
+  function talkToQuestNpc(event) {
+    const { player, npcId } = event;
+    const variant = selectVariant({ npcId, player });
+    if (!variant) return false;
+    event.handled = true;
+    talks.play(player, npcId, variant, undefined, event.npc ?? null);
+    return true;
+  }
+
+  /** The display's notice; the player's thought follows as it closes (handleInterfaceClosed). */
   function showDisplayNotice(player) {
     player.getPacketSender().sendInterface(DISPLAY_INTERFACE).sendClientScript(DISPLAY_SCRIPT, ...DISPLAY_SCRIPT_ARGS);
-    later(player, DISPLAY_NOTICE_TICKS, () => {
-      if (player.isRegistered?.() === false || quest.getStage(player) !== 0) return;
-      if (player.getInterfaceId?.() === DISPLAY_INTERFACE) player.getPacketSender().sendInterfaceRemoval();
-      startTranscript(api, player, HERMINIUS_NPC_ID, PAGE, V_DISPLAY_START);
-    });
+    readingDisplay.set(player, player.getTeleportSerial());
   }
 
   function inspectDiademDisplay(event) {
@@ -817,7 +892,7 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
     if (quest.getStage(player) !== STAGE_INVESTIGATE) return false;
     event.handled = true;
     setFlag(player, BIT_INVESTIGATED_TOOLS, INVESTIGATED_TOOLS_VARBIT);
-    startTranscript(api, player, HERMINIUS_NPC_ID, PAGE, V_TOOLS);
+    talks.play(player, HERMINIUS_NPC_ID, V_TOOLS);
     return true;
   }
 
@@ -830,7 +905,7 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
     const name = npcName(npcId);
     if (!VISITORS[name] || quest.getStage(player) !== STAGE_CLUE || !within(player, GRAND_MUSEUM)) return false;
     event.handled = true;
-    startTranscript(api, player, npcId, PAGE, V_VISITOR_NOTHING, () => visitorSteps(player, name));
+    talks.play(player, npcId, V_VISITOR_NOTHING, () => visitorSteps(player, name), event.npc ?? null);
     return true;
   }
 
@@ -864,16 +939,17 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
       : within(player, PORT_SARIM_DOCK) ? selectSarimCrewVariant(player) : null;
     if (!variant) return false;
     event.handled = true;
-    startTranscript(api, player, npcId, PAGE, variant, undefined, event.npc ?? null);
+    talks.play(player, npcId, variant, undefined, event.npc ?? null);
     return true;
   }
 
   /** Using the repaired sails on a Cothon crewmember opens the hand-over. */
   function handleSailsOnCrewmember(event) {
     if (event.itemId !== SAILS_ITEM_ID || !isCrew(event.npcId) || !within(event.player, COTHON)) return;
-    if (quest.getStage(event.player) >= STAGE_RETURN_SAILS) return;
+    const stage = quest.getStage(event.player);
+    if (stage < STAGE_REPAIR || stage >= STAGE_RETURN_SAILS) return;
     event.handled = true;
-    startTranscript(api, event.player, event.npcId, PAGE, V_FORTIS_WITH_SAILS);
+    talks.play(event.player, event.npcId, V_FORTIS_WITH_SAILS, undefined, event.npc ?? null);
   }
 
   /** Betty's notes open their paper; the first read moves the hunt to Varrock. */
@@ -884,46 +960,59 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
     for (let child = 5; child <= 16; child++) sender.sendString(NOTES_LINES[child] ?? "", (NOTES_INTERFACE << 16) | child);
     if (quest.getStage(player) === STAGE_READ_NOTES) {
       quest.setStage(player, STAGE_HAIG);
-      readingNotes.add(player);
+      readingNotes.set(player, player.getTeleportSerial());
     }
     sender.sendInterface(NOTES_INTERFACE);
     return true;
   }
 
+  /** The display's notice and Betty's notes each leave the player with a thought, unless a death, a teleport or a forced move closed them. */
   function handleInterfaceClosed({ player, interfaceId }) {
-    if (interfaceId !== NOTES_INTERFACE || !readingNotes.has(player)) return;
-    readingNotes.delete(player);
-    startTranscript(api, player, NpcIdentifiers.BETTY, PAGE, V_NOTES_FIRST);
+    const stayed = (reading) => {
+      const serial = reading.get(player);
+      return reading.delete(player) && !gone(player) && serial === player.getTeleportSerial();
+    };
+    if (interfaceId === DISPLAY_INTERFACE && stayed(readingDisplay) && quest.getStage(player) === 0) {
+      talks.play(player, HERMINIUS_NPC_ID, V_DISPLAY_START);
+    }
+    if (interfaceId === NOTES_INTERFACE && stayed(readingNotes)) talks.play(player, NpcIdentifiers.BETTY, V_NOTES_FIRST);
   }
 
-  /**
-   * Dig Site's variant hook owns Haig whenever its own quest has not started, so claim his
-   * Talk-to while EAA needs him. A cutscene cut short by a logout resumes with its ending.
-   */
+  /** Claim our own talks before Bone Voyage selects a default page, including the return at 36. */
   function talkToCuratorHaig(event) {
     if (event.npcId !== HAIG_NPC_ID) return false;
     const { player } = event;
     const stage = quest.getStage(player);
-    if (stage < STAGE_HAIG || stage >= STAGE_RETURN || scenes.has(player)) return false;
+    const variant = selectHaigVariant(player);
+    if (!variant || interrogation.running(player)) return false;
     event.handled = true;
-    if (stage >= STAGE_CUTSCENE) {
+    if (stage >= STAGE_CUTSCENE && stage < STAGE_RETURN) {
       advanceStage(player, STAGE_CUTSCENE_END);
       playAfterCutscene(player);
       return true;
     }
-    startTranscript(api, player, HAIG_NPC_ID, PAGE, selectHaigVariant(player));
+    talks.play(player, HAIG_NPC_ID, variant, undefined, event.npc ?? null);
     return true;
   }
 
-  /** Pickpocketing Haig during the storeroom step always yields the key. */
+  /**
+   * Pickpocketing Haig during the storeroom step always yields the key, unless they still have it somewhere; what he then has is
+   * The Golem's to say.
+   */
   function pickCuratorPocket(event) {
     if (event.npcId !== HAIG_NPC_ID) return false;
     const { player } = event;
-    if (quest.getStage(player) !== STAGE_STOREROOM || held(player, STOREROOM_KEY_ITEM_ID)) return false;
+    if (quest.getStage(player) !== STAGE_STOREROOM || owns(player, STOREROOM_KEY_ITEM_ID)) return false;
     event.handled = true;
+    if (player.getInventory().getFreeSlots() < 1) {
+      // Ours: no public recording picks the pocket with a full pack.
+      player.sendMessage("You don't have enough inventory space.");
+      return true;
+    }
     player.performAnimation(new Animation(PICKPOCKET_ANIMATION));
+    player.getPacketSender().sendSound(...PICKPOCKET_SOUND);
     player.getInventory().adds(STOREROOM_KEY_ITEM_ID, 1);
-    startTranscript(api, player, HAIG_NPC_ID, PAGE, V_HAIG_PICKPOCKET);
+    talks.play(player, HAIG_NPC_ID, V_HAIG_PICKPOCKET);
     return true;
   }
 
@@ -946,7 +1035,7 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
     }
     const sender = player.getPacketSender();
     if (entering) {
-      player.sendMessage("You use the key to unlock the door.");
+      sender.sendTypedMessage(ChatType.SPAM, "You use the key to unlock the door.");
       sender.sendSound(DOOR_UNLOCK_SOUND, 1, 0);
     }
     const z = location.getZ(), face = object.getFace();
@@ -965,7 +1054,7 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
     if (quest.getStage(player) < STAGE_STOREROOM) return false;
     // Claim every later search too, so repeat clicks never replay the find.
     event.handled = true;
-    if (quest.getStage(player) < STAGE_CONFRONT) startTranscript(api, player, HAIG_NPC_ID, PAGE, V_HAIG_CRATE);
+    if (quest.getStage(player) < STAGE_CONFRONT) talks.play(player, HAIG_NPC_ID, V_HAIG_CRATE);
     return true;
   }
 
@@ -974,7 +1063,7 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
     const { player } = event;
     if (quest.getStage(player) < STAGE_STOREROOM) return false;
     event.handled = true;
-    startTranscript(api, player, HAIG_NPC_ID, PAGE, V_HAIG_CRATES);
+    talks.play(player, HAIG_NPC_ID, V_HAIG_CRATES);
     return true;
   }
 
@@ -982,310 +1071,61 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
   // The interrogation and Haig's story
   // ==========================================================================
 
-  class EaaScene extends PrivateArea {
-    constructor(player, [minX, maxX, minY, maxY]) {
-      super([new Boundary(minX, maxX, minY, maxY, 0)]);
-      this.owner = player;
-    }
-    canAttack() { return false; }
-    canTeleport() { return false; }
-    postLeave(mobile, logout) {
-      const scene = scenes.get(mobile);
-      if (mobile === this.owner && scene?.area === this) {
-        scene.area = null;
-        scene.leftArea = this;
-        endScene(mobile, logout);
-      }
-      super.postLeave(mobile, logout);
-    }
+  /** Of the transcript's steps after the scene's start, those up to its menus, and the menus and what follows them. */
+  function interrogationSteps() {
+    const steps = stepsAfter(variantSteps(V_HAIG_FOUND), INTERROGATION_START_STEP);
+    const at = steps.findIndex((step) => step.type === "choice");
+    return { opening: steps.slice(0, at), options: steps[at]?.options ?? [], closing: steps[at + 1] };
   }
 
-  /** A fade back in leaves the full-screen fade overlay mounted on 161:1 once the script has run (#2640). Take it down then, but only if it is still the interface mounted there: a ladder or transport that mounted something else in the meantime is not ours to close, and a later fade out is a new mount. */
-  function fade(player, out) {
-    const mount = player.getPacketSender().mountSubInterface(OVERLAY_UID, FADE_INTERFACE, 1, {
-      postScripts: [{ scriptId: 948, args: out ? [0, 255, 0, 0, 50] : [0, 0, 0, 255, 50] }],
-    });
-    if (!out) TaskManager.submit(new CountdownTask(player, 3, () => player.getPacketSender().closeSubInterfaceMount(mount)));
-  }
-
-  function controls(player, active) {
-    player.getMovementQueue().reset().setBlockMovement(active);
-    player.setUntargetable(active);
-    player.getPacketSender().sendVarbit(CUTSCENE_STATUS_VARBIT, active ? 1 : 0).sendVarbit(MINIMAP_STATE_VARBIT, active ? 2 : 0);
-    if (active) closeSideTabs(player);
-    else reopenSideTabs(player);
-  }
-
-  /** An empty chatbox the player cannot continue: the capture's held moments. */
-  function hold(player) {
-    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
-      new ActionDialogue(0, { execute: () => StatementDialogue.send(player, "", false) }, true)
-    ));
-  }
-
-  function cameraOn(player, look) {
-    player.getPacketSender().sendCameraMoveTo(...CONFRONT_CAMERA, CAMERA_RATES).sendCameraLookAt(...look, CAMERA_RATES);
-  }
-
-  function turn(player, yaw) {
-    player.getPacketSender().sendCameraRotateBy(0, yaw, TURN_CYCLES, "linear");
-  }
-
-  function actor(player, scene, id, [x, y], face) {
-    const npc = api.spawnNpc({ id, x, y, z: 0, owner: player, ownerOnly: true, wanderRadius: 0 });
-    if (!npc) return null;
-    scene.area.add(npc);
-    scene.actors.push(npc);
-    npc.setPositionToFace(new Location(face[0], face[1], 0));
-    return npc;
-  }
-
-  function enterArea(player, scene, bounds) {
-    scene.area = new EaaScene(player, bounds);
-    scene.area.enter(player);
-  }
-
-  function removeActors(scene) {
-    for (const npc of scene.actors.splice(0)) api.removeNpc(npc);
-  }
-
-  /** Plays scene lines in order; each step can act as its line appears. */
-  function play(player, steps, done) {
-    const scene = scenes.get(player);
-    if (!scene) return;
-    const [step, ...rest] = steps;
-    if (!step) {
-      done?.();
-      return;
-    }
-    scene.resume = () => play(player, steps, done);
-    step.before?.();
-    const chain = new DialogueChainBuilder();
-    chain.add(step.player ? new PlayerDialogue(0, step.text) : new NpcDialogue(0, HAIG_ACTOR_NPC_ID, step.text));
-    chain.add(new ActionDialogue(1, { execute: () => play(player, rest, done) }));
-    player.getDialogueManager().startDialogues(chain);
-  }
-
-  /** A transcript line as a scene step. */
-  function sceneLine(step, before) {
-    return { player: step.player !== undefined, text: step.player ?? step.text, before };
-  }
-
-  function beginInterrogation(player) {
-    if (scenes.has(player)) return;
-    const scene = { actors: [], area: null, menus: [], resume: null };
-    scenes.set(player, scene);
-    controls(player, true);
-    hold(player);
-    fade(player, true);
-    later(scene, 2, () => {
-      enterArea(player, scene, VARROCK_MUSEUM);
-      player.moveTo(new Location(...CONFRONT_TILE, 0));
-      player.setPositionToFace(new Location(CONFRONT_TILE[0] - 1, CONFRONT_TILE[1], 0));
-      scene.haig = actor(player, scene, HAIG_ACTOR_NPC_ID, CONFRONT_HAIG_TILE, CONFRONT_TILE);
-    });
-    later(scene, 3, () => cameraOn(player, LOOK_AT_HAIG));
-    later(scene, 4, () => fade(player, false));
-    later(scene, 6, () => {
-      setShame(player, SHAME_START);
-      cameraOn(player, LOOK_AT_HAIG);
-      play(player, openingSteps(player, scene), () => shameRound(player));
-    });
-    scene.watchdog = () => watch(player, scene);
-    later(scene, 1, scene.watchdog);
-  }
-
-  /** The recorded opening, from the transcript's lines, with the capture's camera and meter. */
-  function openingSteps(player, scene) {
-    const lines = stepsAfter(variantSteps(V_HAIG_FOUND), INTERROGATION_START_STEP);
-    const opening = lines.slice(0, lines.findIndex((step) => step.type === "choice"));
-    const cues = [
-      () => cameraOn(player, LOOK_AT_HAIG),
-      () => scene.haig?.performAnimation(new Animation(HAIG_TALK_ANIMATION)),
-      () => cameraOn(player, LOOK_AT_PLAYER),
-      () => cameraOn(player, LOOK_AT_HAIG),
-      () => cameraOn(player, LOOK_AT_PLAYER),
-      () => { cameraOn(player, LOOK_AT_HAIG); advanceStage(player, STAGE_SHAME); },
-      () => { cameraOn(player, LOOK_AT_PLAYER); player.getPacketSender().sendSubInterface(OVERLAY_UID, SHAME_INTERFACE, 1); },
-      () => { turn(player, TURN_YAW); setShame(player, shame(player) + SHAME_OPENING[0]); },
-      () => turn(player, -TURN_YAW),
-      () => { turn(player, TURN_YAW); setShame(player, shame(player) + SHAME_OPENING[1]); },
-    ];
-    return opening.map((step, index) => sceneLine(step, cues[index]));
-  }
-
-  /** The transcript's argument options, in its fixed groups of three. */
+  /** The argument options, in the transcript's fixed groups of three. */
   function shameMenus() {
-    const options = stepsAfter(variantSteps(V_HAIG_FOUND), INTERROGATION_START_STEP).find((step) => step.type === "choice")?.options ?? [];
-    const menus = [];
+    const { options } = interrogationSteps(), menus = [];
     for (let index = 0; index + 3 <= options.length; index += 3) menus.push(options.slice(index, index + 3));
     return menus;
   }
 
-  function shameStep() {
-    return SHAME_STEP_MIN + Math.floor(Math.random() * (SHAME_STEP_MAX - SHAME_STEP_MIN + 1));
+  /** What is said once the meter is full or empty, up to the next scene. */
+  function verdict(stepId) {
+    const steps = stepById(variantSteps(V_HAIG_FOUND), stepId)?.steps ?? [];
+    return steps.slice(0, steps.findIndex((step) => step.type === "action" || step.type === "end"));
   }
 
-  // ponytail: the capture shows +4..+9 for shaming options; the falls for the Wiki's
-  // "decrease" options and the order of menus are not recorded, so both are random.
-  function shameRound(player) {
-    const scene = scenes.get(player);
-    if (!scene) return;
-    if (scene.menus.length === 0) scene.menus = shameMenus().sort(() => Math.random() - 0.5);
-    const menu = scene.menus.shift();
-    turn(player, -TURN_YAW);
-    const present = () => {
-      player.getDialogueManager().reset();
-      api.sendMultiChatboxPrompt(player, "Select an option", ...menu.flatMap((option) => [option.text, () => answer(player, option)]));
-    };
-    scene.resume = present;
-    present();
-  }
-
-  function answer(player, option) {
-    const [said, reply] = option.steps ?? [];
-    const delta = (SHAME_INCREASE_OPTIONS.has(option.text) ? 1 : -1) * shameStep();
-    const steps = [sceneLine(said ?? { player: option.text })];
-    if (reply) steps.push(sceneLine(reply, () => { turn(player, TURN_YAW); setShame(player, shame(player) + delta); }));
-    play(player, steps, () => {
-      if (shame(player) >= SHAME_MAX) interrogationOver(player, true);
-      else if (shame(player) <= 0) interrogationOver(player, false);
-      else shameRound(player);
-    });
-  }
-
-  function interrogationOver(player, passed) {
-    const variant = variantSteps(V_HAIG_FOUND);
-    const lines = stepsAfter(variant, INTERROGATION_START_STEP);
-    const closing = lines[lines.findIndex((step) => step.type === "choice") + 1];
-    const branch = stepById(variant, passed ? INTERROGATION_PASSED_STEP : INTERROGATION_FAILED_STEP)?.steps ?? [];
-    const spoken = branch.slice(0, branch.findIndex((step) => step.type === "action" || step.type === "end"));
-    const steps = [sceneLine(closing, () => {
-      if (passed) advanceStage(player, STAGE_CUTSCENE);
-      turn(player, -TURN_YAW);
-      player.getPacketSender().closeSubInterface(OVERLAY_UID);
-    })];
-    spoken.forEach((step, index) => steps.push(sceneLine(step, () => cameraOn(player, index % 2 === 0 ? LOOK_AT_HAIG : LOOK_AT_PLAYER))));
-    play(player, steps, () => (passed ? flashback(player) : walkOut(player)));
-  }
-
-  /** Haig's story in the Grand Museum, with the capture's actors, timing and pans. */
-  function flashback(player) {
-    const scene = scenes.get(player);
-    if (!scene) return;
-    scene.resume = null;
-    hold(player);
-    fade(player, true);
-    const story = stepsAfter(variantSteps(V_HAIG_FOUND), CUTSCENE_BEGIN_STEP).filter((step) => step.type === "line");
-    later(scene, 2, () => {
-      removeActors(scene);
-      const previous = scene.area;
-      scene.area = null;
-      previous?.leave(player, false);
-      enterArea(player, scene, FORTIS_MUSEUM);
-      player.moveTo(new Location(1712, 3167, 0));
-      scene.haig = actor(player, scene, HAIG_ACTOR_NPC_ID, [1704, 3165], [1702, 3165]);
-      scene.thief = actor(player, scene, THIEF_ACTOR_NPC_ID, [1720, 3164], [1722, 3164]);
-    });
-    later(scene, 3, () => player.getPacketSender().sendCameraMoveTo(1712, 3160, 500, CAMERA_RATES).sendCameraLookAt(1702, 3166, 499, CAMERA_RATES));
-    later(scene, 4, () => fade(player, false));
-    later(scene, 6, () => play(player, [
-      sceneLine(story[0], () => scene.haig?.performAnimation(new Animation(HAIG_TALK_ANIMATION))),
-      sceneLine(story[1]),
-      sceneLine(story[2], () => scene.haig?.setPositionToFace(new Location(1720, 3165, 0))),
-    ], () => thiefAppears(player, scene, story)));
-  }
-
-  function thiefAppears(player, scene, story) {
-    scene.resume = null;
-    hold(player);
-    scene.haig?.getMovementQueue().addSteps(new Location(1705, 3164, 0));
-    scene.haig?.getMovementQueue().addSteps(new Location(1710, 3164, 0));
-    scene.thief?.getMovementQueue().addSteps(new Location(1714, 3164, 0));
-    later(scene, 1, () => player.getPacketSender()
-      .sendCameraMoveTo(1712, 3160, 300, { cycles: 210, easing: "ease_out_sine", ignoreTerrain: true })
-      .sendCameraLookAt(1712, 3168, 499, { cycles: 210, easing: "ease_out_sine" }));
-    later(scene, 7, () => play(player, [sceneLine(story[3]), sceneLine(story[4])], () => fight(player, scene, story)));
-  }
-
-  function fight(player, scene, story) {
-    scene.resume = null;
-    hold(player);
-    scene.haig?.setMovementSteps?.(2);
-    scene.haig?.getMovementQueue().addSteps(new Location(1712, 3164, 0));
-    scene.thief?.getMovementQueue().addSteps(new Location(1713, 3164, 0));
-    later(scene, 1, () => {
-      scene.haig?.setMovementSteps?.(1);
-      scene.haig?.performAnimation(new Animation(HAIG_PUNCH_ANIMATIONS[0]));
-      scene.thief?.performAnimation(new Animation(THIEF_SWING_ANIMATION));
-    });
-    later(scene, 2, () => scene.haig?.performAnimation(new Animation(HAIG_PUNCH_ANIMATIONS[1])));
-    later(scene, 3, () => scene.haig?.performAnimation(new Animation(HAIG_PUNCH_ANIMATIONS[2])));
-    later(scene, 4, () => scene.thief?.performAnimation(new Animation(THIEF_FALL_ANIMATION)));
-    later(scene, 5, () => play(player, [sceneLine(story[5]), sceneLine(story[6])], () => storyEnds(player, scene)));
-  }
-
-  function storyEnds(player, scene) {
-    scene.resume = null;
-    hold(player);
-    scene.haig?.performAnimation(new Animation(PICKUP_ANIMATION));
-    later(scene, 3, () => scene.haig?.getMovementQueue().addSteps(new Location(1712, 3161, 0)));
-    later(scene, 4, () => {
-      advanceStage(player, STAGE_CUTSCENE_END);
-      fade(player, true);
-    });
-    later(scene, 6, () => leaveScene(player, true));
-  }
-
-  /** Back to Haig in the Varrock Museum: fade in, then (after the story) his reply. */
-  function leaveScene(player, afterStory) {
-    if (!scenes.has(player)) return;
-    endScene(player, false);
-    later(player, 2, () => fade(player, false));
-    if (afterStory) later(player, 4, () => playAfterCutscene(player));
-  }
-
-  /** A failed interrogation fades back to the museum; talking to Haig again starts over. */
-  function walkOut(player) {
-    const scene = scenes.get(player);
-    if (!scene) return;
-    scene.resume = null;
-    hold(player);
-    fade(player, true);
-    later(scene, 2, () => leaveScene(player, false));
-  }
+  const interrogation = createInterrogation(api, {
+    actors: { haig: HAIG_ACTOR_NPC_ID, thief: THIEF_ACTOR_NPC_ID },
+    script: {
+      opening: () => interrogationSteps().opening,
+      menus: shameMenus,
+      closing: () => interrogationSteps().closing,
+      passed: () => verdict(INTERROGATION_PASSED_STEP),
+      failed: () => verdict(INTERROGATION_FAILED_STEP),
+      story: () => stepsAfter(variantSteps(V_HAIG_FOUND), CUTSCENE_BEGIN_STEP).filter((step) => step.type === "line"),
+    },
+    shame: {
+      get: shame,
+      set: setShame,
+      raises: (option) => SHAME_INCREASE_OPTIONS.has(option),
+      // caac6192 t26521 rises 79 -> 93. A uniform roll across the observed bounds
+      // is inferred. No public run shows a wrong answer, so keep our 4-9 fall.
+      step(raises) {
+        const max = raises ? SHAME_RISE_MAX : SHAME_FALL_MAX;
+        const amount = SHAME_STEP_MIN + Math.floor(Math.random() * (max - SHAME_STEP_MIN + 1));
+        return raises ? amount : -amount;
+      },
+      start: SHAME_START,
+      max: SHAME_MAX,
+      opening: SHAME_OPENING,
+    },
+    reached: {
+      shame: (player) => advanceStage(player, STAGE_SHAME),
+      story: (player) => advanceStage(player, STAGE_CUTSCENE),
+      end: (player) => advanceStage(player, STAGE_CUTSCENE_END),
+    },
+    finished: playAfterCutscene,
+  });
 
   function playAfterCutscene(player) {
-    startTranscript(api, player, HAIG_NPC_ID, PAGE, V_HAIG_FOUND, (steps) => stepsAfter(steps, CUTSCENE_END_STEP));
-  }
-
-  /** Ends any scene: actors gone, controls and camera back, the player back with Haig. */
-  function endScene(player, logout) {
-    const scene = scenes.get(player);
-    if (!scene) return;
-    scenes.delete(player);
-    TaskManager.cancelTasks(scene);
-    removeActors(scene);
-    controls(player, false);
-    player.getPacketSender().closeSubInterface(OVERLAY_UID).sendCameraReset();
-    const area = scene.area;
-    const inside = standsIn(area ?? scene.leftArea, player);
-    scene.area = null;
-    if (area && player.getArea() === area) area.leave(player, logout);
-    // A death's respawn has already put them somewhere else, which stays.
-    if (inside) {
-      player.moveTo(new Location(...SCENE_END_TILE, 0));
-      player.setPositionToFace(new Location(SCENE_END_TILE[0] - 1, SCENE_END_TILE[1], 0));
-    }
-    if (!logout) player.getDialogueManager().reset();
-  }
-
-  /** A scene dialogue or menu closed by the player (Escape, a click) comes back. */
-  function watch(player, scene) {
-    if (scenes.get(player) !== scene) return;
-    const open = player.getDialogueManager().isActive?.() === true || MultiChatboxPrompt.getPending?.(player);
-    if (!open && scene.resume) scene.resume();
-    later(scene, 1, scene.watchdog);
+    talks.play(player, HAIG_NPC_ID, V_HAIG_FOUND, (steps) => stepsAfter(steps, CUTSCENE_END_STEP));
   }
 
   // ==========================================================================
@@ -1310,6 +1150,15 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
         "",
         "I should tell <col=800000>Curator Herminius</col> in Civitas illa Fortis",
         "that the diadem is on its way back.",
+      ];
+    }
+    if (stage >= STAGE_CUTSCENE) {
+      return [
+        "I confronted <col=800000>Curator Haig Halen</col> about the diadem.",
+        "",
+        stage >= STAGE_CUTSCENE_END
+          ? "I should ask him to send it back to the Grand Museum."
+          : "I should hear his explanation.",
       ];
     }
     if (stage >= STAGE_SHAME) {
@@ -1371,10 +1220,9 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
     }
     if (stage >= STAGE_RETURN_SAILS) {
       return [
-        "The trader crew told me the grey-haired man with the case",
-        "chartered a ship to Port Sarim.",
+        "I returned the repaired sails to the trader crew.",
         "",
-        "I should make my way to Port Sarim and ask about him there.",
+        "I should ask them about the man with the case.",
       ];
     }
     if (stage >= STAGE_REPAIR) {
@@ -1405,10 +1253,9 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
     }
     if (stage >= STAGE_CLUE) {
       return [
-        "I found evidence the diadem was stolen by a professional",
-        "thief and asked the museum visitors about it.",
+        "I found evidence the diadem was stolen by a professional thief.",
         "",
-        "I should follow the lead to the quetzal landing site.",
+        "I should ask the museum visitors what they saw.",
       ];
     }
     if (stage >= STAGE_INVESTIGATE) {
@@ -1422,10 +1269,9 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
     }
     if (stage >= STAGE_STARTED) {
       return [
-        "I inspected the empty display in the Grand Museum and spoke",
-        "to <col=800000>Curator Herminius</col> about the stolen diadem.",
+        "I inspected the empty display in the Grand Museum.",
         "",
-        "I should ask him how I can help.",
+        "I should speak to <col=800000>Curator Herminius</col> about the theft.",
       ];
     }
     return [
@@ -1440,11 +1286,37 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
   function grantReward(player) {
     player.getSkillManager().addExperiences(Skill.THIEVING, 6000);
     // registerQuest adds one coin; top the stack up to 5,000.
-    giveReward(player, COINS_ITEM_ID, 4999);
     if (held(player, BETTYS_NOTES_ITEM_ID)) player.getInventory().deleteNumber(BETTYS_NOTES_ITEM_ID, 1);
-    later(player, DIADEM_RETURN_TICKS, () => {
-      if (player.isRegistered?.() !== false && !hasFlag(player, BIT_DIADEM)) setFlag(player, BIT_DIADEM, DIADEM_VARBIT);
+    giveReward(player, COINS_ITEM_ID, 4999);
+  }
+
+  function returnDiadem(player) {
+    if (quest.isComplete(player) && !hasFlag(player, BIT_DIADEM)) setFlag(player, BIT_DIADEM, DIADEM_VARBIT);
+  }
+
+  // A teleport can land just one tile beyond the boundary. Remember its destination
+  // until the zone update, including moves within the square before a later walk out.
+  const landings = new WeakMap();
+  function noteLanding(player, target) {
+    if (player.isPlayer() && within(player, MUSEUM_SQUARE) && quest.isComplete(player) && !hasFlag(player, BIT_DIADEM)) {
+      landings.set(player, target.clone());
+    }
+  }
+
+  function leftMuseumSquare({ player }) {
+    if (!quest.isComplete(player) || hasFlag(player, BIT_DIADEM) || player.isRegistered?.() === false) return;
+    const landed = landings.get(player)?.equals(player.getLocation());
+    landings.delete(player);
+    if (landed) returnDiadem(player);
+    else later(player, 1, () => {
+      if (player.isRegistered?.() !== false) dueAfterMovement.add(player);
     });
+  }
+
+  // Countdown tasks run before the next step. Wait for that turn's final tile.
+  const dueAfterMovement = new WeakSet();
+  function checkReturn({ player }) {
+    if (dueAfterMovement.delete(player) && !within(player, MUSEUM_SQUARE)) returnDiadem(player);
   }
 
   // ==========================================================================
@@ -1455,21 +1327,18 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
   function syncSideVarbits({ player }) {
     if (!player) return;
     const complete = quest.isComplete(player);
-    if (hasFlag(player, BIT_DIADEM) !== complete) {
+    if (complete ? !within(player, MUSEUM_SQUARE) : hasFlag(player, BIT_DIADEM)) {
       player.setAttribute(FLAGS_ATTRIBUTE, complete ? flags(player) | BIT_DIADEM : flags(player) & ~BIT_DIADEM);
     }
     const bits = flags(player);
     const sender = player.getPacketSender();
     for (const [bit, varbitId] of FLAG_VARBITS) sender.sendVarbit(varbitId, (bits & bit) !== 0 ? 1 : 0);
     sender.sendVarbit(SHAME_VARBIT, shame(player));
+    sender.sendVarbit(CRATES_VARBIT, Number(player.getAttribute(CRATES_ATTRIBUTE)) || 0);
   }
 
   function handleLogin({ player }) {
     refreshQuestList(player);
-  }
-
-  function handleLogout({ player }) {
-    if (player) endScene(player, true);
   }
 
   api.persistAttribute(FLAGS_ATTRIBUTE, 0);
@@ -1477,6 +1346,7 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
   api.persistAttribute(SHAME_ATTRIBUTE, 0);
   api.persistAttribute(PENDING_SAILS_ATTRIBUTE, false);
   api.persistAttribute(DECLINED_FAVOUR_ATTRIBUTE, false);
+  api.persistAttribute(CRATES_ATTRIBUTE, 0);
 
   quest = registerQuest(api, {
     key: "ethically_acquired_antiquities",
@@ -1485,6 +1355,10 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
     varbitId: STAGE_VARBIT,
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
+    completionJingleId: 154,
+    completionJingleLengthMs: 5869,
+    scrollItemZoom: 400,
+    scrollItemPosition: [79, 127],
     questPoints: 1,
     xpRewards: [{ skillId: Skill.THIEVING.getIndex(), amount: 6000, label: "Thieving" }],
     rewardItemId: COINS_ITEM_ID,
@@ -1496,11 +1370,14 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
 
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
-  api.onCustomEvent("npc-dialogue:hook", handleStartHook);
-  api.onCustomEvent("npc-dialogue:choice", handleChoice);
-  api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
-  api.onCustomEvent("npc-dialogue:condition", handleChosenCondition);
-  api.onCustomEvent("npc-dialogue:action", handleAction);
+  talks.listen("npc-dialogue:hook", handleStartHook);
+  talks.listen("npc-dialogue:choice", handleChoice);
+  talks.listen("npc-dialogue:menu", handleMenu);
+  talks.listen("npc-dialogue:line", handleDialogueLine);
+  api.onCustomEvent("npc-dialogue:line", setLineHead);
+  talks.listen("npc-dialogue:condition", handleChosenCondition);
+  talks.listen("npc-dialogue:action", handleAction);
+  talks.holdAll();
   api.onCustomEvent("interface:closed", handleInterfaceClosed);
   api.onObjectInteraction("Empty display", { Inspect: inspectEmptyDisplay });
   api.onObjectInteraction("Xerna's Diadem", { Inspect: inspectDiademDisplay });
@@ -1513,11 +1390,14 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
     Pickpocket: pickCuratorPocket,
   });
   for (const name of Object.keys(VISITORS)) api.onNpcInteraction(name, { "Talk-to": talkToVisitor });
+  api.onNpcsInteraction(["Curator Herminius", "Regulus Cento", "Artima", "Betty"], { "Talk-to": talkToQuestNpc });
   api.onNpcsInteraction(CREW_NAMES, { "Talk-to": talkToTraderCrewmember });
   // ItemIdentifiers.BETTYS_NOTES (29905): inventory option "Read".
   api.onItemAction("Betty's notes", { Read: readBettyNotes });
   api.onItemOnNpc(handleSailsOnCrewmember, { noted: false });
+  api.core.Mobile?.onBeforeTeleport(noteLanding);
+  api.onZoneExit(MUSEUM_SQUARE, leftMuseumSquare);
+  api.onPlayerProcess(checkReturn);
   api.onCustomEvent("player:bootstrap-complete", syncSideVarbits);
   api.onPlayerLogin(handleLogin);
-  api.onPlayerLogout(handleLogout);
 };

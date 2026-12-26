@@ -10444,6 +10444,7 @@
             "server/docs/quest-helper-728-verification.md"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/3dd07e20f24e4a20a3072093368e7bac/?from=677&to=681#t679 shows scroll model 251 at zoom 400, position (78,128), cue 152 for 6325 ms. Reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Main 21a2a1daa includes #1113 alignment and #1198 prison-door registration. The old accepted completion went through ordinary Door 1549 after both prison leaves failed; that did not verify the intended gate step. The corrected ledger records the alternate entrance honestly.",
             "The #1198 focused native checkpoint earned stage 2 through real NPC dialogue, opened either actual prison leaf, crossed to the cauldron, enchanted all four meats and checked exit/re-entry/relog. It used declared test positioning/supplies and is not a new full natural-route proof. Implementation status stays complete; no additional percentage or accepted-quest count is inferred.",
             "Main 3b61a15a8 (6 November 2026): #2304 Let players cross the West Ardougne wall gate; #2414 Walk through Dragon Slayer's Crandor shortcut wall; #2506 Keep Troll Stronghold's prison door and arena exit shut to locked players; #2534 Implement Ardougne Hard and Elite diary gameplay tasks. Existing completion credit and documented limitations are retained unless explicitly updated below."
@@ -15432,6 +15433,7 @@
             "server/plugins/quests/QuestRuntime.js"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/e044cb3f3e144241b5dc8ff3fa9357ec/?from=799&to=803#t801 shows scroll model 1813 at zoom 400, position (78,128), cue 153 for 9955 ms. Reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Ported in server/plugins/quests/quests/MurderMystery.Quest.js (transcript-driven variant selection, conditions and hand-ins); see the file header for documented gaps.",
             "Transcript page is \"Murder Mystery\"; the evidence items need ItemIdentifiers ids and the crime-scene objects need ObjectIdentifiers ids.",
             "The culprit is fixed (read the wiki) - do not randomise it, or the clue chain will not line up.",
@@ -34130,6 +34132,7 @@
             "server/plugins/quests/insearchofthemyreque/Hideout.InSearchOfTheMyreque.js"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/693c29ddd846488aa901f313b183bc74/?from=18514&to=18518#t18516 shows scroll model 1281 at zoom 400, position (78,128), cue 154 for 5869 ms. Reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Landed on tsps main in PR #198 (f17647f9): server/plugins/quests/quests/InSearchOfTheMyreque.Quest.js is loaded by Quests.plugin.js and owns persisted quest stages, transcript variants/conditions, gameplay hooks, journal and completion rewards.",
             "(Superseded by the 2026-11-20 note below for the quiz, the punch and the bridge clipping.) Remaining parity: the quest NPCs themselves are not spawned by this file (central registration/world spawns own them); only the Skeleton Hellhound is spawned owner-only. The Curpile quiz dump lists all six questions as one menu, so the runtime only ever plays one question - a single correct answer passes (ponytail: wiki dump flattens the three-random-question quiz, split it when the runtime can replay sub-menus). Curpile's 3-damage punch is not applied. Per-player bridge rungs live in a persisted attribute mirrored to varbits 176-178/3928; the world clipping is not edited.",
             "PR #417 (78214015): the quest audit (#410) replayed all 73 ported quests; systemic fixes (ground-items.json loaded, onNpcDeath killer, scoped dialogue/condition/object hooks, rev-241 object ids, completion scroll) make this one completable by normal play.",
@@ -37869,6 +37872,7 @@
             "server/plugins/quests/QuestRuntime.js"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/765b4881d8e34aedad9f98dd647ead40/?from=1957&to=1961#t1959 shows scroll model 21774 at zoom 400, position (78,128), cue 152 for 6325 ms. Reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "PR #447 (bf3c8efb): ported in server/plugins/quests/quests/QueenOfThieves.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "No plugin exists yet; model the stage selectors/hooks/actions on server/plugins/quests/quests/ShieldOfArrav.Quest.js and registerQuest in server/plugins/quests/QuestRuntime.js.",
             "The 'The Queen of Thieves' page in npc-dialogues.json carries 18 variants ('a-bit-of-tomas-and-lawry-talking-to-tomas'); source cache ids from server/data/definitions/npc-dialogue-index.json.",
@@ -39974,6 +39978,7 @@
             "server/plugins/npcs/NpcDialogues.plugin.js"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/59a6ff70e49b49f29d121f34b536292e/?from=5976&to=5980#t5978 shows scroll model 616 at zoom 400, position (78,128), cue 154 for 5869 ms. Reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Landed on tsps main in PR #198 (f17647f9): server/plugins/quests/quests/ShiloVillage.Quest.js is loaded by Quests.plugin.js and owns persisted quest stages, transcript variants/conditions, gameplay hooks, journal and completion rewards.",
             "Remaining parity: no world object hot-swapping (rope on the fissure, opened doors) and no raft/waterfall/cave-in cinematic - the waterfall exit and Bervirius crawl teleport straight to the next tile; Shilo's roaming undead and Rashiliyia's timed summon are only spawned by the transcript's own action markers; the locating crystal's leading \"missing\" export step aborts that transcript, so its glow tiers are sent directly and the always-draw option is not offered; reading the scrolls/notes plays their messages but the nested reference pages are not opened; Trufitus is shared with Jungle Potion, so once this quest has started the plugin plays his Shilo variant itself from a Talk-to interaction instead of relying on selector registration order; the requirements condition only checks combat level.",
             "2026-12-22, branch fix/shilo-village-messages-rsprox-parity: the spade used on the mound of earth digs it as soon as the quest has started, without a search or a sound, two ticks after a walk there, with BUSY set and cleared on the recorded ticks (the spade's own Dig option is unchanged: no public recording), and Nazastarool's curse is split over its two chat lines as live splits it; normal-world recordings on rsprox.com, rev 243 be4024c7, 59a6ff70, c01f812a, 961aabd8, 0854cee5 and rev 242 491323d8. Verified by server/tests/shilo-village-ahzarhoon.test.cjs, server/tests/shilo-village-rashiliyia.test.cjs. Existing task statuses are unchanged.",
@@ -56518,6 +56523,7 @@
             "server/tests/remaining-miscellania-parity.test.cjs"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/7077741c4fef4651b3aa9f4692a20b6e/?from=4750&to=4754#t4752 shows scroll model 7959 at zoom 400, position (78,128), cue 152 for 6325 ms. Reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Synced with tsps main e811aff0c (15 October 2026): Registered quest stages, transcript dialogue handlers, world objectives, journal and once-only completion rewards are implemented in the current quest module.",
             "Quest objectives remain partial where the module documents substituted puzzles, travel, followers or encounters; completion alone is not treated as full OSRS equivalence.",
             "Documented implementation limits: - No cutscene or instance engine: the two \"(cutscene begins)\" teleports play their transcript in place, and the Giant Sea Snake is an owner-only spawn in the shared boss room rather than an instance (killing it despawns it). - Doors 15204, steam-vent/rockfall damage while walking, the lift manual's read text and the \"approaching the first fire remains\" line are not implemented (no walk-over hook/interface in scope). - \"the burnt diary\" Read shows the wiki diary text as a book; nothing in the cache is read for its [] page count beyond the item id. - The \"(Continues with Changing heirs dialogue.)\"/relationship continuation markers close the chat instead of replaying Throne of Miscellania's page. - Throne of Miscellania's Advisor Ghrim action q1HFEt still says \"Royal Trouble is not yet available on this world.\"; this plugin's Ghrim selector returns the Royal Trouble menu at stage 0 instead, so the message is never reached (shared change would be needed to remove it). - Fisherman Frodi has no Royal Trouble transcript variant in the pack, so only Gunnhild, Leif and Magnus advance the theft investigation. - The 20,000 coins are handed over by Queen Sigrid's transcript action (oTxB6D), matching OSRS; the completion scroll lists them as a reward line.",

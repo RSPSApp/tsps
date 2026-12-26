@@ -7,6 +7,18 @@ before(() => h.setup([[3222, 3218]]));
 after(() => h.teardown());
 
 for (const [key, model, amount, cue, duration, rewards, at = [78, 128]] of [
+  // 59a6ff70e49b49f29d121f34b536292e t5978
+  ["shilo_village", 616, 0, 154, 5869, ["2 Quest Points", "Access to Shilo Village", "3,875 Crafting XP"]],
+  // 7077741c4fef4651b3aa9f4692a20b6e t4752
+  ["royal_trouble", 7959, 0, 152, 6325, ["1 Quest Point", "5,000 Agility XP", "5,000 Slayer XP", "5,000 Hitpoints XP", "20,000 Coins", "Increased Miscellania", "Resources"]],
+  // 3dd07e20f24e4a20a3072093368e7bac t679
+  ["druidic_ritual", 251, 0, 152, 6325, ["4 Quest Points", "Access to the Herblore Skill", "250 Herblore XP"]],
+  // e044cb3f3e144241b5dc8ff3fa9357ec t801
+  ["murder_mystery", 1813, 0, 153, 9955, ["3 Quest Points", "1,406 Crafting XP", "2,000 Coins"]],
+  // 765b4881d8e34aedad9f98dd647ead40 t1959
+  ["the_queen_of_thieves", 21774, 0, 152, 6325, ["1 Quest Point", "2,000 Coins", "2,000 Thieving XP", "A Memoir Page"]],
+  // 693c29ddd846488aa901f313b183bc74 t18516
+  ["in_search_of_the_myreque", 1281, 0, 154, 5869, ["2 Quest Points", "Access to the Hollows", "600 XP each in Attack,", "Defence, Strength, Hitpoints", "& Crafting"]],
   // f62310d81d9a4cc683d168777d967000 t3109
   ["regicide", 3237, 0, 154, 5869, ["3 Quest Points", "Access to Tirannwn", "13,750 Agility XP", "15,000 Coins"], [79, 127]],
   // 6b87f4f9a07440109b34a2a519bc0eb6 t777

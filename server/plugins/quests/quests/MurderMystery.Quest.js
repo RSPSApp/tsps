@@ -284,6 +284,8 @@ module.exports = function registerMurderMysteryQuest(api) {
     varpId: VARPS.QUEST,
     startedValue: STAGES.STARTED,
     completionValue: STAGES.COMPLETE,
+    completionJingleLengthMs: 9955,
+    scrollItemZoom: 400,
     questPoints: 3,
     xpRewards: [{ skillId: Skill.CRAFTING.getIndex(), amount: 1406, label: "Crafting" }],
     rewardItemLabel: "2,000 Coins",

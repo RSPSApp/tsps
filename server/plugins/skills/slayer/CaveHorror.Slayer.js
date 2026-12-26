@@ -2,6 +2,7 @@
 
 /**
  * Cave horrors and their superior, the cave abomination (docs/slayer.md, "Cave horrors"): magical melee, and a scream.
+ * Trailblazer Reloaded's bloodthirsty abomination is "a variant of the cave abomination" (Wiki) and fights as it does.
  *
  * - Unless a witchwood icon is worn, every attack is the scream: it always hits for a tenth of the
  *   player's base Hitpoints level (rounded down), whatever their armour, and only Protect from
@@ -29,6 +30,7 @@ const WITCHWOOD_ICON = "Witchwood icon";
 /** The cave horrors and abominations, by NpcIdentifiers name (the player SDK's skillMethods reads these and the icon for its `needs`). */
 const CAVE_HORRORS = [
   "CAVE_HORROR", "CAVE_HORROR_2", "CAVE_HORROR_3", "CAVE_HORROR_4", "CAVE_HORROR_5", "CAVE_ABOMINATION",
+  "BLOODTHIRSTY_ABOMINATION",
 ];
 
 let core = null;
@@ -49,7 +51,8 @@ function isPlayer(target) {
 }
 
 function isAbomination(npc) {
-  return npc.getId() === core.NpcIdentifiers.CAVE_ABOMINATION;
+  const { CAVE_ABOMINATION, BLOODTHIRSTY_ABOMINATION } = core.NpcIdentifiers;
+  return npc.getId() === CAVE_ABOMINATION || npc.getId() === BLOODTHIRSTY_ABOMINATION;
 }
 
 /** The scream's damage: a tenth of the base Hitpoints level, rounded down. */

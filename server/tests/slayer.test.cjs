@@ -2259,7 +2259,7 @@ function caveHorrorFight({ baseHitpoints = 99, icon = false, id = core.NpcIdenti
 
 test("cave horrors fight with their own per-attack combat method", () => {
   const entry = combatMethodProviders.find((candidate) => candidate.ids.includes(core.NpcIdentifiers.CAVE_HORROR));
-  assert.deepEqual(entry.ids, [1047, 1048, 1049, 1050, 1051, 7401]);
+  assert.deepEqual(entry.ids, [1047, 1048, 1049, 1050, 1051, 7401, 12572]);
   assert.equal(entry.options.singleton, false);
   const { ctor } = caveHorrorFight();
   assert.equal(new ctor().accuracyDefenceType(core.CombatType.MELEE), core.CombatType.MAGIC, "magical melee rolls against Magic defence");

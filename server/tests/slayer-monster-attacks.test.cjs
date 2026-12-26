@@ -353,6 +353,25 @@ test("the abomination's howl takes 9 on the tick a player heals by themselves to
   for (const taken of howls) assert.deepEqual(taken, [0, 9]);
 });
 
+// "A variant of the cave abomination" (Wiki, Bloodthirsty abomination), whose attack style is magical melee.
+test("the bloodthirsty abomination howls as the cave abomination does, and its other attack is magical melee", (t) => {
+  const abomination = spawn(t, core.NpcIdentifiers.BLOODTHIRSTY_ABOMINATION, FIELD);
+  const target = iconWearer(t, [FIELD[0] - 1, FIELD[1]]);
+  const bare = World.player(t, [FIELD[0], FIELD[1] - 1]);
+  const rolls = new Set();
+  const roll = core.AccuracyFormulasDpsCalc.rollAccuracy;
+  t.mock.method(core.AccuracyFormulasDpsCalc, "rollAccuracy", function (attacker, victim, style, defence) {
+    if (attacker === abomination) rolls.add(`${style === core.CombatType.MELEE} ${defence === core.CombatType.MAGIC}`);
+    return roll.call(this, attacker, victim, style, defence);
+  });
+  abomination.getCombat().attack(target);
+  const { howls, kicks } = byAttack(abomination, [target, bare], 160);
+  assert.ok(howls.length > 5 && kicks.length > 5, `${howls.length} howls, ${kicks.length} other attacks`);
+  for (const taken of howls) assert.deepEqual(taken, [0, 9]);
+  assert.deepEqual([...rolls], ["true true"], "its melee accuracy against Magic defence");
+  assert.ok(kicks.some(([taken]) => taken > 0), "and it gets through");
+});
+
 test("beside a player without the icon, the abomination's howl spares the one who wears it", (t) => {
   const abomination = spawn(t, core.NpcIdentifiers.CAVE_ABOMINATION, FIELD);
   const target = World.player(t, [FIELD[0] - 1, FIELD[1]]);

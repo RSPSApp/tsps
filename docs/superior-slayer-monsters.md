@@ -121,5 +121,5 @@ No recording shows the Sentinel's stone. The Wiki says it works like the Jormung
 - **The other superiors** use their ordinary version's attacks (the banshees', pyrelords', bloodvelds' and jellies'
   magical melee is `MagicalMelee.plugin.js`), which for the choke devil is not yet the Wiki's: ranged that rolls as
   melee. The ordinary dust devil doesn't have that either.
-- **Trailblazer Reloaded's bloodthirsty superiors** (12561 to 12588), but for the Sentinel's.
+- **Trailblazer Reloaded's bloodthirsty superiors** (12561 to 12588), but for the Sentinel's and the abomination's ([slayer.md](slayer.md#cave-horrors)).
 - The guardian drake, the cave abomination and the shadow wyrm are on their own pages.

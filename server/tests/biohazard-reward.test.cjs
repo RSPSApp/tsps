@@ -65,7 +65,7 @@ test("the quest scroll shows the distillator at live's size and place, live's re
   assert.deepEqual(f.calls.filter(({ name, args }) => name === "sendItemOnInterfaces" && args[0] === SCROLL_MODEL).map(({ args }) => args),
     [[SCROLL_MODEL, h.core.ItemIdentifiers.DISTILLATOR, 400]]);
   assert.deepEqual(f.placed.filter(([uid]) => uid === SCROLL_MODEL), [[SCROLL_MODEL, 71, 128]]);
-  assert.deepEqual(f.jingles.map(([id]) => id), [152]);
+  assert.deepEqual(f.jingles, [[152, 6325]]);
   const texts = SCROLL_LINES.map((uid) => f.calls.findLast(({ name, args }) => name === "sendString" && args[1] === uid)?.args[0]);
   assert.deepEqual(texts, ["3 Quest Points", "1,250 Thieving XP", "Full West Ardougne Access", "Combat Training Camp Access", ""]);
 });

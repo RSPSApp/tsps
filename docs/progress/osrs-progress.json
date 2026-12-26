@@ -7120,6 +7120,7 @@
             "server/tests/biohazard-lines.test.cjs"
           ],
           "devNotes": [
+            "Normal world rev 243 https://rsprox.com/recordings/a8eb6d7663f545469af0d2609e8a32c1/?from=2035&to=2036#t2035 shows completion jingle 152 with length 6325 ms. The server now sends that length instead of zero. Live playback unchecked.",
             "Ported in server/plugins/quests/quests/Biohazard.Quest.js (transcript-driven variant selection, conditions and hand-ins); see the file header for documented gaps.",
             "Transcript page is \"Biohazard\"; the wiki marks the Chemist errand-boy branches as choice steps - the smuggled-vial choice must be an attribute, not a stage.",
             "Requires Plague City first, so register a dependency on that quest's completion (QuestRuntime has no direct cross-quest check yet - read player quest points/varp or add a shared helper).",
@@ -16706,6 +16707,7 @@
             "server/plugins/quests/QuestRuntime.js"
           ],
           "devNotes": [
+            "Normal world rev 243 https://rsprox.com/recordings/4d03aefa18874e2e89b6fca6b576a56e/?from=1473&to=1474#t1473 shows completion jingle 153 with length 9955 ms. The server now sends that length instead of zero. Live playback unchecked.",
             "Ported in server/plugins/quests/quests/PlagueCity.Quest.js (transcript-driven variant selection, conditions and hand-ins); see the file header for documented gaps.",
             "Transcript page is \"Plague City\"; the mud patch/pipe/sewer are object interactions and the hangover cure is an onItemOnItem combination.",
             "Cache the completion state in the varp so Biohazard's start check can read it once both exist.",
@@ -17721,6 +17723,7 @@
             "server/tests/priest-in-peril-talks.test.cjs"
           ],
           "devNotes": [
+            "Normal world rev 243 https://rsprox.com/recordings/fe1eb0e6708f4afc83d109e92ec258de/?from=2174&to=2175#t2174 shows completion jingle 153 with length 9955 ms. The server now sends that length instead of zero. Live playback unchecked.",
             "Ported in server/plugins/quests/quests/PriestInPeril.Quest.js (transcript-driven variant selection, conditions and hand-ins); see the file header for documented gaps.",
             "Transcript page is \"Priest in Peril\"; unlocking Morytania is a world change (world.json/areas) gated on the quest varp.",
             "The wolfbane dagger is an item that makes the temple guardians non-aggressive - that combat interaction belongs with the monsters.",
@@ -22193,6 +22196,7 @@
             "server/tests/ascent-of-arceuus-trail.test.cjs"
           ],
           "devNotes": [
+            "Normal world rev 243 https://rsprox.com/recordings/c8df92f4cf4b4463ae64a527ce666da5/?from=1925&to=1926#t1925 shows completion jingle 153 with length 9955 ms. The server now sends that length instead of zero. Live playback unchecked.",
             "PR #447 (bf3c8efb): ported in server/plugins/quests/quests/AscentOfArceuus.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "No plugin exists yet; a mostly single-NPC dialogue chain, so model it on server/plugins/quests/quests/RuneMysteries.Quest.js plus the variant selector in KnightsSword.plugin.js.",
             "The 'The Ascent of Arceuus' page in npc-dialogues.json carries 19 variants ('a-death-talking-to-mori'); source ids/slugs from npc-dialogues.json + npc-dialogue-index.json / osrsreboxed.",
@@ -31833,6 +31837,7 @@
             "server/tests/the-golem-exits.test.cjs"
           ],
           "devNotes": [
+            "Normal world rev 243 https://rsprox.com/recordings/db46b08213964334883a408cc92786b7/?from=1564&to=1565#t1564 shows completion jingle 152 with length 6325 ms. The server now sends that length instead of zero. Live playback unchecked.",
             "Landed on tsps main in PR #198 (f17647f9): server/plugins/quests/quests/TheGolem.Quest.js is loaded by Quests.plugin.js and owns persisted quest stages, transcript variants/conditions, gameplay hooks, journal and completion rewards.",
             "Remaining parity: the golem NPC never transforms as clay is applied; the four alcoves are not led by their own varbit, so \"Turn\" advances the first statuette that is not yet at the target pattern rather than the one clicked; the demon is the skeleton in its lair (no fight); item sources (letter, strange implement, museum key acquisition message) are not spawned, only the interactions are wired; the letter is read as chat messages because there is no scroll API.",
             "PR #417 (78214015): the quest audit (#410) replayed all 73 ported quests; systemic fixes (ground-items.json loaded, onNpcDeath killer, scoped dialogue/condition/object hooks, rev-241 object ids, completion scroll) make this one completable by normal play.",
@@ -42162,6 +42167,7 @@
             "server/tests/spirits-elid-rope-descent.test.cjs"
           ],
           "devNotes": [
+            "Normal world rev 243 https://rsprox.com/recordings/3bcd4d934dca449cb8999543ee016750/?from=1816&to=1817#t1816 shows completion jingle 152 with length 6325 ms. The server now sends that length instead of zero. Live playback unchecked.",
             "PR #447 (bf3c8efb): ported in server/plugins/quests/quests/SpiritsOfTheElid.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "No plugin exists yet; model the three-golem style puzzle and object chain on server/plugins/quests/quests/PrinceAliRescue.Quest.js.",
             "The 'Spirits of the Elid' page in npc-dialogues.json carries 36 variants ('starting-off'); source ids/slugs from npc-dialogue-index.json.",
@@ -52829,6 +52835,7 @@
             "server/data/definitions/npc-dialogue-index.json"
           ],
           "devNotes": [
+            "Normal world rev 243 https://rsprox.com/recordings/8a4df274574543a0b9fa6f97b2b6d1b9/?from=2952&to=2953#t2952 shows completion jingle 152 with length 6325 ms. The server now sends that length instead of zero. Live playback unchecked.",
             "Ported in server/plugins/quests/quests/FamilyCrest.Quest.js (transcript-driven variant selection, conditions and hand-ins); see the file header for documented gaps.",
             "2026-11-23, #6631: Chronozon now supplies Johnathon's fragment once through the canonical ground-drop table, instead of also granting a second inventory copy. The quest filters that drop before Johnathon is cured, after completion, or while the fragment/assembled crest is carried or banked. A full inventory leaves the fragment on the ground, lost fragments remain recoverable, and all three fragments are consumed by assembly. Sources: https://oldschool.runescape.wiki/w/Chronozon and https://oldschool.runescape.wiki/w/Family_Crest; implementation server/plugins/quests/quests/FamilyCrest.Quest.js; native regression server/tests/family-crest-perfect-gold.test.cjs exercises the production NPC death task, drop roller, ground pickup and assembly, alongside existing Blast-gate checks in server/tests/quest-plugins.test.cjs. Existing task statuses are retained; this narrow fix does not newly audit the whole quest. No rendered client or full quest playthrough was run.",
             "The 'Family Crest' page in npc-dialogues.json carries 35 variants ('starting-off-dimintheis'); source ids/slugs from npc-dialogue-index.json.",

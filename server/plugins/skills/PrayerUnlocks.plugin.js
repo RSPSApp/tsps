@@ -43,17 +43,20 @@ const KNIGHT_WAVES_COMPLETE = 8;
 
 const KINGS_RANSOM_KEY = "kings_ransom";
 
-// OSRS Wiki transcripts: Transcript:Dexterous prayer scroll, Transcript:Arcane prayer scroll and
-// Transcript:Torn prayer scroll.
+// OSRS Wiki, each scroll's Transcript page, and rsprox 235/03398.txt [474]-[477]: the text in an
+// objectbox of the scroll, then the menu under its own title.
 const SCROLL_INTRO = "You can make out some faded words on the ancient parchment. "
-  + "It appears to be an archaic invocation of the gods! Would you like to absorb its power? "
-  + "This will consume the scroll.";
+  + "It appears to be an archaic invocation of the gods! Would you like to absorb its power?";
+const SCROLL_CONFIRM = "This will consume the scroll.";
 // rsprox 235/03398.txt [479]/[736]: the Learn synth, and toplevel_sidebutton_switch's prayer tab.
 const SCROLL_LEARNED_SOUND = 2655;
 const PRAYER_TAB = 5;
 const LEARNED_COLOUR = "<col=7f0000>";
 const ALREADY_LEARNED = "You can make out some faded words on the ancient parchment. "
   + "It appears to be an archaic invocation of the gods. However there's nothing more for you to learn.";
+// The Torn scroll's Transcript page; rsprox 227/910547 [4136] shows it for the dexterous scroll too.
+const ALREADY_LEARNED_ITS = "You can make out some faded words on the ancient parchment. "
+  + "It's an archaic invocation of the gods. However there's nothing more for you to learn.";
 
 /**
  * The recorded refusal a scroll prayer that has not been learnt gets, as a messagebox. It names
@@ -76,10 +79,14 @@ function scrolls() {
   const { ItemIdentifiers, PrayerData } = core;
   return [
     { itemId: ItemIdentifiers.TORN_PRAYER_SCROLL, prayer: PrayerData.PRESERVE, name: "Preserve",
+      prompt: "to Preserve", // Transcript:Torn prayer scroll: "Learn to Preserve"
+      known: ALREADY_LEARNED_ITS,
       attribute: PRESERVE_UNLOCKED_ATTRIBUTE, varbit: PRESERVE_UNLOCKED_VARBIT },
     { itemId: ItemIdentifiers.DEXTEROUS_PRAYER_SCROLL, prayer: PrayerData.RIGOUR, name: "Rigour",
+      known: ALREADY_LEARNED_ITS,
       attribute: RIGOUR_UNLOCKED_ATTRIBUTE, varbit: RIGOUR_UNLOCKED_VARBIT },
     { itemId: ItemIdentifiers.ARCANE_PRAYER_SCROLL, prayer: PrayerData.AUGURY, name: "Augury",
+      known: ALREADY_LEARNED, // Transcript:Arcane prayer scroll
       attribute: AUGURY_UNLOCKED_ATTRIBUTE, varbit: AUGURY_UNLOCKED_VARBIT },
     ...upgradeScrolls(),
   ];
@@ -101,6 +108,9 @@ function upgradeScrolls() {
     { itemId: ItemIdentifiers.MYSTIC_VIGOUR_PRAYER_SCROLL, prayer: PrayerData.MYSTIC_MIGHT, name: "Mystic Vigour",
       prompt: "Mystic vigour", attribute: PrayerHandler.MYSTIC_VIGOUR_UNLOCKED_ATTRIBUTE,
       bypassAttribute: PrayerHandler.MYSTIC_VIGOUR_BYPASS_ATTRIBUTE, varbit: MYSTIC_VIGOUR_UNLOCKED_VARBIT,
+      // Transcript:Mystic vigour prayer scroll, "archaic" without "an" as the Wiki marks it ({{sic}}).
+      known: "You can make out some faded words on the ancient parchment. It's archaic invocation of the gods. "
+        + "There is nothing more you can learn from this.",
       upgrades: PrayerHandler.MYSTIC_MIGHT, readLevel: 63, learned: { seq: 12020, spotanim: 3229 } },
   ];
 }
@@ -278,8 +288,7 @@ function learnScroll(player, scroll) {
   player.setAttribute(scroll.attribute, true);
   sendUnlock(player, scroll);
   if (scroll.upgrades !== undefined) core.PrayerHandler.syncUpgrade(player, scroll.upgrades);
-  if (scroll.learned) showLearned(player, scroll);
-  else player.sendMessage(`You study the scroll and learn a new prayer: ${scroll.name}`);
+  showLearned(player, scroll);
   // "prayer:scroll-read" { player, itemId }: a prayer scroll read, its prayer learnt.
   api.emitCustomEvent("prayer:scroll-read", { player, itemId: scroll.itemId });
 }
@@ -287,17 +296,26 @@ function learnScroll(player, scroll) {
 /**
  * rsprox 235/03398.txt [479]/[736]: the line in chat (mesbox) with the name in dark red, the read
  * animation and graphic, synth 2655, the prayer tab, then the same line in an objectbox of the scroll.
+ * Rigour, Augury and Preserve get the same box (their Transcript pages; rsprox 227/910486 [7959] for Augury).
  */
 function showLearned(player, scroll) {
-  const { Animation, Graphic, ItemStatementDialogue, DialogueChainBuilder } = core;
+  const { Animation, Graphic } = core;
   const name = scroll.name.split(" ").map((word) => `${LEARNED_COLOUR}${word}`).join(" ");
   const line = `You study the scroll and learn a new prayer: ${name}</col>`;
-  player.performAnimation(new Animation(scroll.learned.seq));
-  player.performGraphic(new Graphic(scroll.learned.spotanim));
-  player.getPacketSender().sendSoundEffect(SCROLL_LEARNED_SOUND, 1, 0, 1);
-  player.getPacketSender().sendTab(PRAYER_TAB);
+  if (scroll.learned) {
+    player.performAnimation(new Animation(scroll.learned.seq));
+    player.performGraphic(new Graphic(scroll.learned.spotanim));
+    player.getPacketSender().sendSoundEffect(SCROLL_LEARNED_SOUND, 1, 0, 1);
+    player.getPacketSender().sendTab(PRAYER_TAB);
+  }
+  showScroll(player, scroll, line);
+}
+
+/** One objectbox of the scroll. */
+function showScroll(player, scroll, text) {
+  const { DialogueChainBuilder, ItemStatementDialogue } = core;
   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
-    new ItemStatementDialogue(0, scroll.itemId, line)));
+    new ItemStatementDialogue(0, scroll.itemId, text)));
 }
 
 function readScroll(event) {
@@ -308,21 +326,21 @@ function readScroll(event) {
     return true;
   }
   if (event.player.getAttribute(scroll.attribute) === true) {
-    event.player.sendMessage(ALREADY_LEARNED);
+    if (scroll.known) showScroll(event.player, scroll, scroll.known);
+    else event.player.sendMessage(ALREADY_LEARNED); // ours for Deadeye: no source shows its answer
     return true;
   }
   if (belowReadLevel(event.player, scroll)) {
     event.player.sendMessage(readLevelMessage(scroll));
     return true;
   }
-  api.sendMultiChatboxPrompt(
-    event.player,
-    SCROLL_INTRO,
-    `Learn ${scroll.prompt ?? scroll.name}`,
-    () => learnScroll(event.player, scroll),
-    "Cancel",
-    () => {},
-  );
+  const { ActionDialogue, DialogueChainBuilder, ItemStatementDialogue } = core;
+  event.player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+    new ItemStatementDialogue(0, scroll.itemId, SCROLL_INTRO),
+    new ActionDialogue(1, { execute: () => api.sendMultiChatboxPrompt(event.player, SCROLL_CONFIRM,
+      `Learn ${scroll.prompt ?? scroll.name}`, () => learnScroll(event.player, scroll),
+      "Cancel", () => {}) }),
+  ));
   return true;
 }
 

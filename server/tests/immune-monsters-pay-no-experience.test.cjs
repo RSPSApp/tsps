@@ -241,7 +241,12 @@ test("Ranis Drakan takes the Ivandis flail alone and nothing in the air, his vyr
   assert.ok(late.paid > late.own, "rolled before he took off");
   assert.equal(late.took, 200, "only the hit that sent him up");
   assert.deepEqual(late.landed.filter((line) => line === airborne), [airborne]);
-  assert.deepEqual((await nothing(c, ranis, "the flail, in the air", fire)).landed, [airborne]);
+  // In the air he is his flying form, which has no Attack (cache npc 8246): an attack on him is refused outright.
+  c.ticks(6);
+  c.hits.length = c.lines.length = 0;
+  await c.cast(ranis, fire.spell);
+  c.ticks(6);
+  assert.deepEqual({ hits: c.hits.length, lines: c.lines.splice(0) }, { hits: 0, lines: ["You can't attack this npc."] });
   const vyrewatch = owned(player, 8256);
   assert.ok(vyrewatch, "his vyrewatch fight for him");
   disarm(vyrewatch);

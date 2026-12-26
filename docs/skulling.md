@@ -12,7 +12,10 @@ From the Wiki: [Skull (status)](https://oldschool.runescape.wiki/w/Skull_(status
 [Cape of skulls](https://oldschool.runescape.wiki/w/Cape_of_skulls).
 
 - **Attacking a player** unprovoked in the Wilderness skulls the attacker for 30 minutes. The
-  attacked player can fight back without being skulled.
+  attacked player can fight back without being skulled. A hit that isn't queued as an attack but
+  is its player's own asks `handleSkull` itself, as it is queued: the Flask of
+  Fervour's explosion, the Thunder khopesh's lightning, Exploding Attacks and Superior Sorcerer's
+  splash. The lightning asks for everybody but its target, whom the attack that called it asked about. **Ours:** that these count as attacks, a 0 from the lightning or a splash too.
 - **Already skulled:** attacking a player again restarts the 30 minutes ("If a player ...
   initiates combat with another player, the skull timer will reset"; since 9 December 2021 the
   skull "cannot disappear during PvP combat"). The skull keeps its colour. Only initiating does:

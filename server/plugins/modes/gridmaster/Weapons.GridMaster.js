@@ -45,10 +45,17 @@ function struck(tile, mobile, reach = 1) {
   return at.getZ() === tile.z && gap(tile.x, at.getX()) <= reach && gap(tile.y, at.getY()) <= reach;
 }
 
-/** A hit of `damage`, `attacker`'s as far as it takes hitpoints. */
-function hurt(attacker, victim, damage) {
-  const { HitDamage, HitMask } = ctx.core;
+/**
+ * A hit of `damage`, `attacker`'s as far as it takes hitpoints. On a player it is an attack of theirs, a 0 too: it
+ * holds the player's logout and may skull `attacker`, unless that was `asked` with the attack that called the lightning.
+ */
+function hurt(attacker, victim, damage, asked) {
+  const { HitDamage, HitMask, CombatFactory } = ctx.core;
   const hit = new HitDamage(damage, damage > 0 ? HitMask.RED : HitMask.BLUE).setSource(attacker).markCreditsSource();
+  if (!victim.isNpc()) {
+    hit.markAttack();
+    if (!asked) CombatFactory.handleSkull(attacker, victim); // as it is queued, as CombatFactory.addPendingHit does for an attack
+  }
   victim.getCombat().getHitQueue().addPendingDamage([hit]);
 }
 
@@ -61,7 +68,7 @@ function strike(attacker, target, tile, maximum, random = Math.random, struckBy 
   for (const victim of victims) {
     const damage = Math.floor(random() * (maximum + 1));
     struckBy(victim);
-    hurt(attacker, victim, damage);
+    hurt(attacker, victim, damage, victim === target);
   }
 }
 

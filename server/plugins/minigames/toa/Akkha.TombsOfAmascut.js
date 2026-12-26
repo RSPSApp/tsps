@@ -1119,6 +1119,7 @@ class AkkhaRoom extends Raid.Room {
 
   /** A hit starts a fire of five flames, also on somebody who burns; caught from a `flame` of `fire`, it goes on from there. */
   setAlight(player, flame = 0, fire = new Set()) {
+    if (!this.canBurn(player)) return;
     fire.add(player);
     this.fires.set(player, fire);
     player.forceChat?.("Argh! It burns!");
@@ -1129,7 +1130,7 @@ class AkkhaRoom extends Raid.Room {
   /** One flame: it catches whoever is beside them, burns a tick later, and two ticks after the last the fire is out. */
   burn(player, fire, flame) {
     if (this.fires.get(player) !== fire) return;
-    if (!this.affected(player)) {
+    if (!this.canBurn(player)) {
       this.fires.delete(player);
       return;
     }
@@ -1140,7 +1141,7 @@ class AkkhaRoom extends Raid.Room {
     for (const other of beside) if (!this.fires.has(other) && !fire.has(other)) this.setAlight(other, flame, fire);
     // One line a flame, also beside somebody who burns already.
     if (beside.some((other) => this.fires.has(other))) this.fireLine(player, "red", "You have set someone alight!");
-    this.later(1, () => this.affected(player) && Shared.damage(player, this.burnHit()));
+    this.later(1, () => this.canBurn(player) && Shared.damage(player, this.burnHit()));
     if (flame < BURNS) this.later(BURN_INTERVAL, () => this.burn(player, fire, flame + 1));
     else this.later(2, () => this.putOut(player, fire));
   }
@@ -1148,7 +1149,12 @@ class AkkhaRoom extends Raid.Room {
   putOut(player, fire) {
     if (this.fires.get(player) !== fire) return;
     this.fires.delete(player);
-    if (this.affected(player)) this.fireLine(player, "gre", "The fire around you goes out.");
+    if (this.canBurn(player)) this.fireLine(player, "gre", "The fire around you goes out.");
+  }
+
+  /** Whoever leaves the raid takes their fire out of it: until their screen has faded they still stand here, which `affected` goes by. */
+  canBurn(player) {
+    return this.isStarted() && this.challengePlayers((other) => other === player).length > 0;
   }
 
   /** 2 or 3, scaled; the Wiki caps what the raid level adds (+150%), and what the path level adds comes on top of that. */

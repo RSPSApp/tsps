@@ -397,7 +397,8 @@ function shape({ player, object }) {
 /** The carving animation with this axe in hand: the cache names it after the one the axe chops with. */
 function carvingSequence(axe) {
   const name = core.CacheDefinitions.getSeqName(axe.animationId)?.replace("woodcutting", "canoeing_carve");
-  // Ours: of the four Trailblazer axes (or) the cache only has the first Dragon one's, so the others carve with it.
+  // Ours: of the four Trailblazer axes (or) the cache has the ordinary carving only with the first Dragon one, so the others
+  // use it. Its brut_human_canoeing_carve_* (11818-11820) hold the others, in the pose of the barbarian pyre ship.
   return core.CacheDefinitions.getSeqId(name)
     ?? core.CacheDefinitions.getSeqId(name?.replace(/trailblazer(_reloaded)?_axe(_no_infernal)?$/, "trailblazer_axe_no_infernal"));
 }

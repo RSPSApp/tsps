@@ -47,7 +47,9 @@ does not move the player away from their normal respawn or logout position.
   [#9426](https://github.com/RSPSApp/tsps/pull/9426) read the same for the league task in two more revision 227 recordings, not
   public: 910223 (959, 960, 986) and 910396 (9008, 9009, 9035).
 - Ours, no recording shows it: the Trailblazer Reloaded Dragon axe (or) and both Infernal axes (or) carve with the first
-  Trailblazer Dragon axe (or)'s animation. The cache has no canoe carving with those axes.
+  Trailblazer Dragon axe (or)'s animation. The cache has no ordinary canoe carving (`human_canoeing_carve_*`) with those axes.
+  It has them in the carving of the barbarian pyre ships, `brut_human_canoeing_carve_*`: 11818 and 11819 hold the two Infernal
+  axes (or), 11820 the Trailblazer Reloaded Dragon axe (or).
 - Ours, no recording shows it: a player who dies while rowing dies on the dock the trip left from, with the grave and anything
   dropped there. After the landing, they die at the landing.
 - River Lum on [rsprox.com](https://rsprox.com), revision 243, 18-20 December 2026, normal world 498: nine

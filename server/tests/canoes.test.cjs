@@ -163,7 +163,7 @@ test("cache station transforms, native interfaces and every axe carving animatio
 
 for (const [name, id] of [["Trailblazer Reloaded Dragon axe (or)", 30352], ["Infernal axe (or)", 25066], ["uncharged Infernal axe (or)", 25371],
   ["Trailblazer Reloaded Infernal axe (or)", 30347], ["uncharged Trailblazer Reloaded Infernal axe (or)", 30348]])
-test(`the ${name} carves with the first Trailblazer Dragon axe (or)'s animation, for the cache has none of its own`, () => {
+test(`the ${name} carves with the first Trailblazer Dragon axe (or)'s animation, for the cache has no ordinary carving of its own`, () => {
   const usual = { ...axe };
   Object.assign(axe, require("../plugins/skills/Woodcutting.plugin").AXES.find((a) => a.id === id));
   const oldRandom = Math.random;

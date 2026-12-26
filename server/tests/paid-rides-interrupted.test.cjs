@@ -305,9 +305,9 @@ for (const name of ["a charter ship", "the cart to Ice Mountain", "the cart from
     client.player.getCombat().getHitQueue().addPendingDamage([new HitDamage(99, HitMask.RED)]);
     for (let i = 0; i < 2 && !client.player.isDyingReturn(); i++) await ticks(1);
     assert.equal(client.player.isDyingReturn(), true);
-    const fell = where(client.player);
     await stopCalledOff(t);
-    assert.deepEqual(where(client.player), fell, "where they fell");
+    assert.equal(client.player.isDyingReturn(), false, "the stop ends the death");
+    assert.notDeepEqual(where(client.player), trip.end);
     await ticks(DEATH_TICKS + 2);
     assert.equal(client.player.isDyingReturn(), false);
     assert.notDeepEqual(where(client.player), trip.end);
@@ -381,14 +381,14 @@ for (const [name, trip] of Object.entries(TRIPS).filter(([, { fare }]) => !fare)
 }
 
 for (const name of ["the cart to the Grand Exchange", "the cart to White Wolf Mountain", "the cart from Ice Mountain", "the cart below the Grand Exchange"]) {
-  test(`${name}: a rider dying on the rails as the server stops comes back beside them`, async () => {
+  test(`${name}: a rider dying on the rails as the server stops has died, and comes back at the respawn`, async () => {
     const trip = TRIPS[name];
     const riders = await dyingOnEveryTick(trip);
     const onRails = riders.map(({ fell }) => onTheRails(fell));
     assert.ok(onRails.filter(Boolean).length >= 5, "most fell on the rails");
     const back = await stopAndLogIn(riders);
     for (const [i, { player }] of back.entries()) {
-      assert.deepEqual(where(player), onRails[i] ? besideRails(trip) : riders[i].fell, `rider ${i}, fallen at ${riders[i].fell}`);
+      assert.deepEqual(where(player), [3222, 3218, 0], `rider ${i}, fallen at ${riders[i].fell}`);
       assert.equal(hasAWayOff(where(player)), true, `rider ${i} can walk off`);
       assert.equal(player.getHitpoints() > 0, true);
       assert.deepEqual(purse(player, trip), paid(trip), "the ticket is gone");
@@ -396,7 +396,7 @@ for (const name of ["the cart to the Grand Exchange", "the cart to White Wolf Mo
   });
 }
 
-test("a stop that is called off leaves a rider's death as it is: the place, the items and the respawn", async (t) => {
+test("a stop that is called off ends a rider's death as it would have ended: the place, the items and the respawn", async (t) => {
   const outcome = async (calledOff) => {
     const rider = (await dyingOnEveryTick(TRIPS["the cart to the Grand Exchange"], [1277, 1291, 1321, 1337, 1173]))
       .find(({ fell }) => !hasAWayOff(fell));
@@ -410,7 +410,7 @@ test("a stop that is called off leaves a rider's death as it is: the place, the 
       return emit.call(this, name, event);
     });
     if (calledOff) await stopCalledOff(t);
-    assert.deepEqual(where(player), rider.fell);
+    if (!calledOff) assert.deepEqual(where(player), rider.fell);
     await ticks(DEATH_TICKS + 2);
     heard.mock.restore();
     const grave = player.getAttribute("gravestones:grave");

@@ -626,6 +626,29 @@ test("clicking Release on a placeholder removes it; other options leave it", () 
   assert.deepEqual(Bank.layout(player), []);
 });
 
+test("withdrawing from a placeholder releases it in place, as Release does", () => {
+  const player = createPlayer();
+  for (const [id, amount] of [[TRIDENT, 1], [LAVA_BATTLESTAFF, 0], [MYSTIC_LAVA_STAFF, 1]]) {
+    player.getBank(0).add(new Item(id, amount), false);
+  }
+
+  Bank.withdraw(player, LAVA_BATTLESTAFF, 1, 1, 0);
+
+  assert.deepEqual(tabsOf(player), [[0, TRIDENT, 1], [0, -1, 0], [0, MYSTIC_LAVA_STAFF, 1]]);
+  assert.equal(player.getInventory().getFreeSlots(), 28, "nothing reaches the inventory");
+});
+
+test("withdrawing zero of a stack leaves the stack alone", () => {
+  const player = createPlayer();
+  player.getBank(0).add(new Item(LAVA_BATTLESTAFF, 7), false);
+  player.getBank(0).add(new Item(TRIDENT, 1), false);
+
+  Bank.withdraw(player, LAVA_BATTLESTAFF, 0, 0, 0);
+
+  assert.deepEqual(tabsOf(player), [[0, LAVA_BATTLESTAFF, 7], [0, TRIDENT, 1]]);
+  assert.equal(player.getInventory().getFreeSlots(), 28);
+});
+
 test("a bank item's op 11 examines it without withdrawing", () => {
   const player = createPlayer();
   player.getBank(0).add(new Item(TRIDENT, 1), false);

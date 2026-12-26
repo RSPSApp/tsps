@@ -109,7 +109,7 @@ One state machine in core owns every transition, so no path can leave a boat hal
 | at sea | disembark at port B's gangplank | docked at B, where it is | move the player to B's landing tile; dispose the instance; set `returnPoint`; leave a moored boat there (below) |
 | at sea | teleport (any source) | sunk | dispose the instance; the teleport proceeds |
 | at sea | Escape (helm) | sunk | dispose the instance; move the player to `returnPoint` |
-| at sea | death | sunk | dispose the instance as the death takes effect; gravestone at the last gangplank (`Death.Sailing.js`) |
+| at sea | death | sunk | dispose the instance as the death takes effect; gravestone at the last gangplank (`Death.Sailing.js`). A player's kill that a server stop cuts short docks it instead, cargo and all, at the port it last left ([player saves](player-saves.md#deaths-under-way)) |
 | at sea | logout / disconnect | at sea (saved) | save the boat's position and angle; dispose the instance |
 | at sea (saved) | login | at sea (aboard) | respawn the instance at the saved position; board the player |
 | sunk | shipwright retrieve at port P | docked at P | fee: raft 250 gp (PR 1 has no damage or facilities) |

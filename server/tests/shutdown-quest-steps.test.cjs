@@ -448,6 +448,27 @@ test("one player whose step fails doesn't keep the others from theirs", async (t
   STEPS["Gertrude's Cat: the milk in Fluffs' bowl"].saved(player);
 });
 
+for (const name of ["Dragon Slayer I: on the way to Crandor", "Dragon Slayer I: Elvarg seen through the hole on Crandor", "Getting Ahead: Gordon and the mounted head"]) {
+  test(`${name}: a player dying there as the server stops has died, and comes back at the respawn`, async (t) => {
+    for (const calledOff of [false, true]) {
+      const client = await enter(STEPS[name].actor());
+      await STEPS[name].start(client);
+      PM.emitCustomEvent("gravestones:met-death", { player: client.player });
+      client.player.setHitpoints(0);
+      await ticks(2);
+      assert.equal(client.player.isFinishingDeath(), true);
+      if (calledOff) {
+        exit.mock.resetCalls();
+        await stopCalledOff(t);
+        await ticks(5);
+      }
+      const player = calledOff ? client.player : await stopAndLogIn(client);
+      outOfScene(player, [3222, 3218, 0]);
+      assert.equal(player.isFinishingDeath(), false);
+      assert.ok(player.getHitpoints() > 1);
+    }
+  });
+}
 // Settled at the login (leaveWaterOnLogin), not at the stop.
 test("Waterfall Quest: a swimmer saved by a stop logs in out of the river", async () => {
   const client = await enter({ key: "waterfall_quest", stage: 1, at: [2512, 3476, 0] });

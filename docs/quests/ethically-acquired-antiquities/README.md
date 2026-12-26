@@ -33,6 +33,8 @@ journal, or the book and the label from the storeroom's two crates. Those follow
 
 ## Capture facts
 
+- **Completion** shows the diadem at zoom 400 and position (79, 127) and sends jingle 154 for 5,869 ms
+  (8904ca58 t1436, caac6192 t26766, 1695 t7870).
 - **Stages** (varbit 11193) come with the line or box that carries them. A visitor who saw nothing counts as asked with the
   player's "That's a shame. Well, thanks for your help." (8904ca58 t323), and stage 24 comes with "Okay, if you say so..." (t945).
 - **The display's notice** (interface 873) stays until the player closes it; their thought comes that same tick (caac6192 t25571-25574).

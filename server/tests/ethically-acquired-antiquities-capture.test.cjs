@@ -27,7 +27,7 @@ test("A t1436, B t26766, N t7870: the scroll shows the diadem at zoom 400 and [7
   h.tick(f);
   assert.equal(h.stage(f), 38);
   const args = (name) => f.calls.filter((c) => c.name === name).map((c) => c.args);
-  assert.deepEqual(args("sendJingle"), [[154, 0]]);
+  assert.deepEqual(args("sendJingle"), [[154, 5869]]);
   const picture = args("sendItemOnInterfaces").at(-1);
   assert.deepEqual(picture.slice(1), [E.DIADEM, 400]);
   assert.deepEqual(args("sendInterfacePosition"), [[picture[0], 79, 127]]);

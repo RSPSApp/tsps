@@ -9,6 +9,8 @@
  *   with -1 herb and +20 Mox paste on each), so clicking every tick doubles the rate (Wiki).
  *   A player who has just walked up waits one tick more (4186, ticks 116-118; 4187, ticks 55-57);
  *   one already standing there does not (4187, ticks 58 and 59).
+ *   Using a herb on it is the same click (821, six times; 4179, ticks 4108-4118), only that kind goes in
+ *   first and then the rest, slot by slot. Ours: all of that kind before the rest.
  * - Hopper (Deposit, or paste used on it): every paste the player carries goes into the mixer
  *   up to 3,000 of each (varbits 11431-11433): human_alchemy01_hopper01_interact01, then a tick
  *   later the paste, synth 2739 and a message box listing what went in ("You deposit the
@@ -54,11 +56,15 @@ const refining = new WeakMap();
 
 function firstRefinable(player) {
   const items = player.getInventory().getItems();
+  let first = null;
   for (let slot = 0; slot < items.length; slot++) {
-    const entry = refinable().get(items[slot]?.getId?.());
-    if (entry) return { slot, entry };
+    const id = items[slot]?.getId?.();
+    const entry = refinable().get(id);
+    if (!entry) continue;
+    if (id === usedKind.get(player)) return { slot, entry };
+    first ??= { slot, entry };
   }
-  return null;
+  return first;
 }
 
 function refineOne(player) {
@@ -74,9 +80,19 @@ function refineOne(player) {
   return true;
 }
 
-function operateRefiner({ player, objectId }) {
+/** The herb or potion each player last used on the refiner, which goes in before the others; none after an Operate. */
+const usedKind = new WeakMap();
+
+function herbOnRefiner(event) {
+  if (refinable().has(event.itemId) && operateRefiner(event)) event.handled = true;
+}
+
+function operateRefiner({ player, objectId, itemId }) {
   if (objectId !== Shared.OBJECT.REFINER_ID) return false;
-  ArriveDelay.afterArrival(Shared.core(), player, () => refineAll(player));
+  ArriveDelay.afterArrival(Shared.core(), player, () => {
+    usedKind.set(player, itemId);
+    refineAll(player);
+  });
   return true;
 }
 
@@ -181,6 +197,7 @@ module.exports = function attachRefiner(api) {
   ArriveDelay.ignoreInputWhenDue(api);
   api.onObjectInteraction(Shared.OBJECT.REFINER, { Operate: operateRefiner });
   api.onObjectInteraction(Shared.OBJECT.HOPPER, { Deposit: depositAll });
+  api.onItemOnObject(herbOnRefiner);
   api.onItemOnObject("Mox paste", Shared.OBJECT.HOPPER, pasteOnHopper);
   api.onItemOnObject("Aga paste", Shared.OBJECT.HOPPER, pasteOnHopper);
   api.onItemOnObject("Lye paste", Shared.OBJECT.HOPPER, pasteOnHopper);

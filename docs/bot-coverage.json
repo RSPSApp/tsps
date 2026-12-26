@@ -743,7 +743,20 @@
       "covers": [
         "Bosses/Wintertodt"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/wintertodt_solo.json",
+        "server/plugins/bots/plans/wintertodt-team.json",
+        "server/plugins/bots/plans/default/default-wintertodt.json"
+      ],
+      "tests": [
+        "server/tests/wintertodt-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-26",
+        "result": "wintertodt-team (4 bots): all four rewarded for round 1, nobody died. One bot alone: round 1 rewarded, 11 rewards taken from the cart and banked, back in for round 2"
+      },
+      "notes": "Its own script (wintertodt), since there is no monster to fight. Alone it is rewarded on 10 of 10 seeds in 1,100-2,700 ticks; a team of four on 3 of 3, every player over 500 points; a level 50 player without tools or warm clothes passes the 8 of 10 bar (20 of 20 in a separate run). Its facts are sdk.data.server.bossFight('Wintertodt'), because sdk.data.server takes no new entries. No trigger logs bots in when a player arrives; that would be plan data."
     },
     {
       "id": "yama",

@@ -51,6 +51,8 @@ class QueriesDataSkilling {
    * each that leads after it in `follow`.
    * `tephra` is a boss no weapon hurts (Zalcano): the names of its ore as it is mined, `refined` and `imbued`, the objects for each (`rock`, `furnace`, `altar`,
    * with how many tiles across), the `golem` that mends it, its id once `fallen`, what `empowers` a throw, its `range` and when the shockwave comes.
+   * `cold` is the Wintertodt's (npc "Wintertodt"): its `corners`, what the `hud` script's numbers are, the `varbits` of the rest between rounds, the warmth and
+   * the rewards owed, the outline nothing reaches (`safe`), the names of what is gathered and brewed there and the id of the `snow` that warns; `camp` is outside.
    * `rousedBy` is what is killed until the boss comes up (`npcs`, by name), what the game then `says` to everyone there and
    * how many ticks it `stays`; a hint arrow or its `haunts` lead to it.
    * `builtBank` is a bank chest nearer the lair that is there once the player has built it (its `varbit` at 1).

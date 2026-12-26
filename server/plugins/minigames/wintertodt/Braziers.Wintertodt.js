@@ -278,6 +278,7 @@ module.exports = function registerWintertodtBraziers(api) {
   }
 };
 
+module.exports.BRAZIER_SIZE = BRAZIER_SIZE;
 module.exports.light = light;
 module.exports.fix = fix;
 module.exports.feed = feed;

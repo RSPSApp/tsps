@@ -14,6 +14,7 @@ const LMS = require(DIR + "LastManStanding.BotScripts");
 const BH = require(DIR + "BountyHunter.BotScripts");
 const SW = require(DIR + "SoulWars.BotScripts");
 const PC = require(DIR + "PestControl.BotScripts");
+const PC_LANDERS = require("../plugins/player-sdk/data/server.json").bossFights["Pest Control"].landers;
 const CW = require(DIR + "CastleWars.BotScripts");
 const { ROUTES, stepFloor, stepTiles } = require(DIR + "data/CastleWarsRoutes.BotScripts");
 
@@ -82,7 +83,7 @@ function world({ planId, players = [], ask = false, variables = null, answer = n
 const WAITING_SPOTS = {
   "castle-wars": centre(CW.TEAMS.saradomin.waiting),
   "soul-wars": centre(SW.WAITING),
-  "pest-control": centre(PC.LANDERS.novice.lander),
+  "pest-control": centre(PC_LANDERS.novice.deck),
   "last-man-standing": centre(LMS.MODES.casual.waiting, LMS.MODES.casual.plane),
   "bounty-hunter": centre(BH.ARENA),
 };
@@ -125,11 +126,11 @@ test("a trigger fills from the plan's rows: script, params, place, team and role
   assert.equal(roles.length, 10);
   assert.deepEqual(["doorman", "guard", "flag", "attacker"].map((role) => roles.filter((entry) => entry === role).length), [0, 2, 2, 6]);
   Triggers.reset();
-  const pc = world({ planId: "pest-control", players: [{ name: "Real", ...centre(PC.LANDERS.veteran.lander), bot: false }] });
+  const pc = world({ planId: "pest-control", players: [{ name: "Real", ...centre(PC_LANDERS.veteran.deck), bot: false }] });
   pc.tick();
   assert.equal(pc.deployed[0].params.lander, "veteran", "the lander a real player waits on is the one filled");
   Triggers.reset();
-  const none = world({ planId: "pest-control", players: [{ name: "Real", ...centre(PC.LANDERS.veteran.lander), bot: false }], variables: { veteran: 0 } });
+  const none = world({ planId: "pest-control", players: [{ name: "Real", ...centre(PC_LANDERS.veteran.deck), bot: false }], variables: { veteran: 0 } });
   none.tick();
   assert.equal(none.deployed.length, 0, "a row of 0 leaves its lander alone");
 });

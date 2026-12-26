@@ -36,6 +36,8 @@ const Prayers = require("../pvp-fighter/Prayers.BotScripts");
 const { PROFILE_IDS, profileOf } = require("../pvp-fighter/Profiles.BotScripts");
 
 const WALK_RETRY_MS = 600;
+/** The scripts' clock is the game's: a tick is this long. */
+const TICK_MS = 600;
 
 function same(a, b) {
   return !!a && !!b && a.x === b.x && a.y === b.y && (a.z ?? 0) === (b.z ?? 0);
@@ -179,7 +181,7 @@ function defineMinigameScript({ id, name, description, params = {}, play, activi
       start?.(ctx);
     },
     tick(ctx) {
-      const nowMs = ctx.nowMs ?? Date.now();
+      const nowMs = ctx.nowMs ?? ctx.sdk.client.read.tick() * TICK_MS;
       ctx.minigame = ctx.state.minigame;
       ctx.minigame.fought = false;
       const S = ctx.sdk;

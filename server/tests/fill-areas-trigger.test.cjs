@@ -84,7 +84,7 @@ test("bad arguments are refused when a plan is saved", () => {
 test("the shipped minigame plans' areas match the places their scripts use", () => {
   const CW = require("../plugins/bots/bot-scripts/minigames/CastleWars.BotScripts");
   const SW = require("../plugins/bots/bot-scripts/minigames/SoulWars.BotScripts");
-  const PC = require("../plugins/bots/bot-scripts/minigames/PestControl.BotScripts");
+  const { landers } = require("../plugins/player-sdk/data/server.json").bossFights["Pest Control"];
   const LMS = require("../plugins/bots/bot-scripts/minigames/LastManStanding.BotScripts");
   const Plan = require("../plugins/player-sdk/plan/Plan.PlayerSdk");
   Plan.configure({ shipped: require("node:path").join(__dirname, "../plugins/bots/plans") });
@@ -93,9 +93,10 @@ test("the shipped minigame plans' areas match the places their scripts use", () 
   assert.deepEqual(area("soul-wars").box, SW.WAITING);
   assert.equal(area("soul-wars").minimum.game, SW.MIN_PLAYERS);
   assert.equal(area("soul-wars").minimum.floor, SW.MIN_PLAYERS_FLOOR);
-  for (const [name, lander] of Object.entries(PC.LANDERS)) {
-    assert.deepEqual(area("pest-control", { lander: name }).box, lander.lander, `lander ${name}`);
-    assert.deepEqual(area("pest-control", { lander: name }).at, lander.deck);
+  for (const [name, lander] of Object.entries(landers)) {
+    assert.deepEqual(area("pest-control", { lander: name }).box, lander.deck, `lander ${name}`);
+    const { x, y } = area("pest-control", { lander: name }).at;
+    assert.ok(x >= lander.deck[0] && y >= lander.deck[1] && x <= lander.deck[2] && y <= lander.deck[3], `${name}: its bots log in on deck`);
   }
   for (const name of ["casual", "competitive"]) {
     const given = area("last-man-standing", { mode: name });
@@ -117,10 +118,10 @@ test("a plan is JSON only: plugins/bots/plans holds no code", () => {
 });
 
 // In a real headless world (tests/helpers/scenario.cjs). Pest Control's match area is a private area on the real map: no region rebuild
-// ever tells the client of an instance, so what its map was built from says nothing about whether it is in a game.
+// ever tells the client of an instance; the island itself tells its bots they are in a game.
 process.env.BOT_PLANS_RUN = "pest-control";
 
-test("Pest Control: the bots its trigger logged in stay when the lander leaves, know they are in the game, and play it", async (t) => {
+test("Pest Control: the bots its trigger logged in stay when the lander leaves, and play the game", async (t) => {
   const { scenario } = require("./helpers/scenario.cjs");
   const Host = require("../plugins/bots/Host.Bots");
   const s = await scenario(t, { at: [2661, 2639, 0], skills: { attack: 70, strength: 70, defence: 70, hitpoints: 70 } });
@@ -145,7 +146,6 @@ test("Pest Control: the bots its trigger logged in stay when the lander leaves, 
     assert.equal(bots().filter(({ player }) => player.getPrivateArea() === match).length, 24, `and in the same game, ${tick} ticks after the lander left`);
     for (const { username, player } of bots()) if (player.getCombat().getTarget()) fought.add(username);
   }
-  assert.ok(bots().every(({ player }) => player.getAttribute("bots:params").briefing.instance != null), "their briefing says so");
   assert.ok(fought.size >= 12, `they play it: ${fought.size} of 24 fought a pest or a portal`);
 });
 

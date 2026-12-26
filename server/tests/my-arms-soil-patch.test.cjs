@@ -349,6 +349,80 @@ for (const interrupt of [false, true]) {
   });
 }
 
+// Normal worlds 464 and 621, rev 243, ticks 11773–11867 and 5279–5357 respectively.
+const MANUAL = 9903;
+async function roofTalk(t, stage, items) {
+  const f = h.actor(t, { stage, at: [2834, 3696, 0], done: DONE, items });
+  h.tick(f);
+  const arm = h.core.NPC.ownedBy(f.player).find(n => n.getId() === 8411);
+  const heads = t.mock.method(f.player.getPacketSender(), "sendInterfaceAnimation");
+  await h.talk(f, arm);
+  return { f, arm, expressions: () => heads.mock.calls.filter(c => [217, 231].includes(c.arguments[0] >>> 16)).map(c => c.arguments[1]) };
+}
+
+test("roof manual: offer, delivery, Read and soil instructions follow the two recorded conversations", async t => {
+  const { f, arm, expressions } = await roofTalk(t, 80, [DUNG, DUNG, DUNG]);
+  const lines = [];
+  for (let i = 0; i < 12; i++) {
+    lines.push(f.player.getDialogueManager().getCurrent().getText());
+    assert.equal(h.stage(f), i < 8 ? 80 : 90);
+    assert.equal(count(f, MANUAL), i < 9 ? 0 : 1);
+    await h.continueLine(f);
+  }
+  assert.deepEqual(expressions(), [568, 554, 569, 614, 592, 562, 568, 554, 568, 554, 555, 562]);
+  assert.deepEqual(lines.map(line => line.split("<br>").length), [2, 1, 3, 1, 1, 1, 2, 1, 2, 1, 2, 1]);
+  assert.match(lines[10], /yuh\?<br>Perhaps .* up mountain\.$/);
+  await h.dispatch(f, { type: "inventory_action", slot: f.player.getInventory().getSlotForItemId(MANUAL),
+    itemId: MANUAL, widgetId: 149 << 16, option: "Read", optionIndex: 2 });
+  assert.equal(h.stage(f), 100);
+  await h.talk(f, arm);
+  for (let i = 0; i < 8; i++) {
+    assert.equal(h.stage(f), i < 3 ? 100 : 110);
+    const text = f.player.getDialogueManager().getCurrent().getText();
+    if (i === 3) assert.equal(text, "There's a useful section about preparing soil for<br>growing crops. For a mountain area, it says we need to<br>mix three buckets of camel dung and seven buckets of<br>supercompost into the soil.");
+    if (i === 6) assert.match(text, /smellin'<br>like/);
+    await h.continueLine(f);
+  }
+  assert.deepEqual(expressions().slice(12), [562, 588, 567, 557, 575, 575, 568, 610]);
+  assert.equal(count(f, MANUAL), 1);
+});
+
+test("roof manual: leaving before the instructions keeps the soil locked", async t => {
+  const { f } = await roofTalk(t, 100, [MANUAL, DUNG, SPADE]);
+  await h.continueLine(f);
+  await f.connection.dispatch([{ type: "move", worldX: 2835, worldY: 3696, modifierFlags: 0, run: false }]);
+  h.ticks(f, 4);
+  assert.equal(h.stage(f), 100);
+  assert.equal(h.shown(f), null);
+});
+
+test("roof manual: walking away on the offer leaves one book to collect on retry", async t => {
+  const { f, arm } = await roofTalk(t, 80, [DUNG, DUNG, DUNG]);
+  for (let i = 0; i < 8; i++) await h.continueLine(f);
+  assert.equal(h.stage(f), 90);
+  await f.connection.dispatch([{ type: "move", worldX: 2835, worldY: 3696, modifierFlags: 0, run: false }]);
+  h.ticks(f, 4);
+  assert.equal(h.shown(f), null);
+  assert.equal(count(f, MANUAL), 0);
+  await h.talk(f, arm);
+  for (let i = 0; i < 9; i++) await h.continueLine(f);
+  assert.equal(count(f, MANUAL), 1);
+  assert.equal(h.stage(f), 90);
+});
+
+test("roof manual: a full bag stops the handover and a retry gives one book", async t => {
+  const { f, arm } = await roofTalk(t, 80, [DUNG, ...Array(27).fill(SPADE)]);
+  for (let i = 0; i < 9; i++) await h.continueLine(f);
+  assert.equal(h.stage(f), 90);
+  assert.equal(h.shown(f), null);
+  assert.equal(count(f, MANUAL), 0);
+  f.player.getInventory().deleteNumber(SPADE, 1);
+  await h.talk(f, arm);
+  for (let i = 0; i < 9; i++) await h.continueLine(f);
+  assert.equal(count(f, MANUAL), 1);
+  assert.equal(h.stage(f), 90);
+});
+
 // Normal world 464, rev 243 eb4e408053f84799a9a0ba42c756d1dd, 14831–14919.
 test("My Arm returns the spade by the thanks line and eats during the tasting line", async t => {
   const f = h.actor(t, { stage: 270, at: [2829, 3696, 0], done: DONE,

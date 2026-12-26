@@ -478,12 +478,13 @@ function applyWikiCorrections(tableById) {
   correctAlchemicalHydra(tableById.alchemical_hydra);
   correctAraxxor(tableById.araxxor);
   correctPhantomMuspah(tableById.phantom_muspah);
-  // Branda and Eldric roll their table twice per kill (Wiki, rolls=2). A world's own whole-table copy can lack the count.
+  // Branda and Eldric roll their table twice per kill (Wiki, rolls=2). A world's own whole-table copy can lack the count, and the uniques' once_per_kill.
   for (const id of ROYAL_TITANS_TABLES) {
     const table = tableById[id];
     if (!table) continue;
     table.pre_roll_replaces_rolls = true;
     if (table.rolls == null) table.rolls = 2;
+    for (const e of table.entries ?? []) if (e.pre_roll) e.once_per_kill ??= true;
   }
   const kalphiteQueen = tableById.kalphite_queen;
   if (!kalphiteQueen) {

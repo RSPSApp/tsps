@@ -103,6 +103,24 @@ for (const [titan, id] of [["branda", () => Shared.BRANDA_ID], ["eldric", () => 
     assert.equal(copy().rolls, 2, "missing: the Wiki's two rolls");
     assert.equal(copy(3).rolls, 3, "a world's own count stays");
     assert.equal(copy().pre_roll_replaces_rolls, true);
+    // A whole table saved without once_per_kill on its uniques: each is tried once per kill, as on the standard table.
+    const key = titan === "branda" ? "branda_the_fire_queen" : "eldric_the_ice_king";
+    const uniques = (saved) => saved.entries.filter((entry) => entry.pre_roll);
+    assert.ok(uniques(table).length > 0 && uniques(table).every((entry) => entry.once_per_kill === true), "the standard table's uniques are once per kill");
+    const withoutFlag = () => {
+      const saved = JSON.parse(JSON.stringify(table));
+      delete saved.rolls;
+      for (const entry of uniques(saved)) delete entry.once_per_kill;
+      return saved;
+    };
+    const filled = withoutFlag();
+    Drops.__internals.applyWikiCorrections({ [key]: filled });
+    assert.ok(uniques(filled).every((entry) => entry.once_per_kill === true), "missing: once per kill");
+    const own = withoutFlag();
+    uniques(own)[0].once_per_kill = false;
+    Drops.__internals.applyWikiCorrections({ [key]: own });
+    assert.equal(uniques(own)[0].once_per_kill, false, "a value the world saved stays");
+    assert.ok(uniques(own).slice(1).every((entry) => entry.once_per_kill === true));
     const rolls = table.rolls;
     delete table.rolls;
     t.after(() => { table.rolls = rolls; });

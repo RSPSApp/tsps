@@ -157,6 +157,7 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
   const PATCH_COMPOST = 7;
   const PATCH_TUBERS = 8;
   const PATCH_PLANTED = 9;
+  const PATCH_RIPE = 15;
 
   const DUNG_REQUIRED = 3;
   const SUPERCOMPOST_REQUIRED = 7;
@@ -479,9 +480,6 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
       case "Ame-i9": // the Drunken Dwarf cutscene ends
         setDwarfJoke(player, true);
         return;
-      case "TyG1h-": // the harvest grants 45 x 7 Farming XP (leave the message showing)
-        player.getSkillManager().addExperiences(Skill.FARMING, HARVEST_FARMING_XP);
-        return;
       case "9QjWHh": // "receive a full inventory of burnt meat"
         give(player, BURNT_MEAT_ITEM_ID, BURNT_MEAT_REWARD);
         advanceTo(player, STAGE_REWARDED);
@@ -541,7 +539,7 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
       .replace("you anyfing", "you<br>anyfing");
     if (text !== TASTING_LINE) return;
     event.before = () => {
-      const arm = trackedNpcs.get(player)?.get("my-arm-roof");
+      const arm = trackedNpcs.get(player)?.get("my-arm-planting");
       if (!arm?.isRegistered() || quest.getStage(player) !== STAGE_HARVESTED) return;
       arm.performAnimation(new Animation(4985));
       player.getPacketSender().sendSoundEffect(2393, 1, 0, 1);
@@ -681,7 +679,8 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
       play(player, "starting-off-giving-the-goutweedy-lump-to-my-arm");
       return;
     }
-    if (stage < STAGE_TOOLS) return;
+    // Harvest leaves the patch raked again, but planting is over.
+    if (stage < STAGE_TOOLS || stage >= STAGE_HARVESTED) return;
     event.handled = true;
     if (itemId === RAKE_ITEM_ID) {
       giveRake(player, event.target, event.slot);
@@ -704,7 +703,7 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
       return;
     }
     if (itemId === SPADE_ITEM_ID) {
-      giveSpade(player);
+      giveSpade(player, event.target, event.slot);
       return;
     }
     if (isNoted(itemId)) {
@@ -874,15 +873,82 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
     setPlantCureGiven(player, true);
   }
 
-  function giveSpade(player) {
-    const stage = quest.getStage(player);
-    if (stage >= STAGE_SPADE && stage < STAGE_HARVESTED) {
-      // The spade is back by the thanks line. Keep it in place during the instant harvest.
-      advanceTo(player, STAGE_HARVESTED);
-      play(player, SPADE_VARIANT);
+  // Normal world 464, rev 243 eb4e408053f84799a9a0ba42c756d1dd, 14832–14888.
+  function giveSpade(player, arm, slot) {
+    if (quest.getStage(player) !== STAGE_SPADE) {
+      play(player, "the-rocs-giving-my-arm-farming-items-giving-rake-or-spade-after-weeding");
       return;
     }
-    play(player, "the-rocs-giving-my-arm-farming-items-giving-rake-or-spade-after-weeding");
+    const ownsArm = () => arm?.isRegistered() && trackedNpcs.get(player)?.get("my-arm-planting") === arm;
+    const hasSpade = () => player.getInventory().getItems()[slot]?.getId() === SPADE_ITEM_ID;
+    if (!ownsArm() || !hasSpade()) return;
+    const steps = loadTranscripts(api)?.[PAGE]?.variants?.[SPADE_VARIANT];
+    const notice = steps?.find(step => step.id === "TyG1h-");
+    const shout = steps?.find(step => step.presentation === "overhead");
+    const level = steps?.find(step => step.id === "7aX_De");
+    if (!notice || !shout || !level) return;
+
+    const origin = player.getLocation().clone();
+    const area = player.getPrivateArea();
+    const hand = new Animation(5006);
+    let move = new Animation(4999);
+    player.performAnimation(hand);
+    arm.setPositionToFace(origin);
+    arm.performAnimation(move);
+    let tick = 0;
+    let committed = false;
+    // Keep the spade in its slot. A route reset can stop the task on any tick.
+    TaskManager.submit(new (class extends Task {
+      stop() {
+        if (committed && quest.getStage(player) === STAGE_HARVESTED && fakePatch(player) === PATCH_RIPE) {
+          setFakePatch(player, PATCH_RAKED);
+        }
+        super.stop();
+      }
+
+      execute() {
+        if (!player.isRegistered() || player.getHitpoints() <= 0 || player.isTeleportingReturn() ||
+            player.getPrivateArea() !== area || !player.getLocation().equals(origin) ||
+            !ownsArm() || !player.isLastAppliedAnimation(hand) || !arm.isLastAppliedAnimation(move) ||
+            quest.getStage(player) !== (committed ? STAGE_HARVESTED : STAGE_SPADE) ||
+            !hasSpade() || player.getDialogueManager().getCurrent()) return this.stop();
+        tick++;
+        if (tick === 3) {
+          player.sendMessage(notice.text);
+          arm.setPositionToFace(new Location(2830, 3695, 0));
+        }
+        if (tick === 4) {
+          // Commit the existing quest reward once, independently of the visual pick count.
+          committed = true;
+          advanceTo(player, STAGE_HARVESTED);
+          if (fakePatch(player) !== PATCH_RIPE) setFakePatch(player, PATCH_RIPE);
+          player.getSkillManager().addExperiences(Skill.FARMING, HARVEST_FARMING_XP);
+        }
+        if (tick === 40) {
+          player.sendMessage(level.text);
+          arm.forceChat(shout.text);
+          arm.performGraphic(Graphic.atHeight(199, 124));
+          player.getPacketSender().sendJingle(11, 6510);
+        }
+        if (tick <= 44 && tick % 4 === 0) {
+          move = new Animation(4992);
+          arm.performAnimation(move);
+          player.getPacketSender().sendSoundEffect(3204, 1, 0, 1);
+        }
+        if (tick === 48) setFakePatch(player, PATCH_RAKED);
+        if (tick === 52) arm.setPositionToFace(origin);
+        if (tick === 53) {
+          player.performAnimation(hand);
+          move = new Animation(4999);
+          arm.performAnimation(move);
+        }
+        if (tick === 56) {
+          this.stop();
+          startTranscript(api, player, MY_ARM_SPAWN_ID, PAGE, SPADE_VARIANT,
+            raw => raw.slice(raw.indexOf(level) + 1));
+        }
+      }
+    })(1, player.getIndex()));
   }
 
   /** Reading the manual unlocks the fertiliser step. */
@@ -950,7 +1016,9 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
     const stage = quest.getStage(player);
     const onRoof = (stage >= STAGE_LUMP_GIVEN && stage < STAGE_KARAMJA) || stage >= STAGE_TUBERS;
     const atVillage = stage >= STAGE_KARAMJA && stage < STAGE_TUBERS;
-    const planting = stage >= STAGE_TUBERS && stage <= STAGE_TOOLS;
+    const planting = (stage >= STAGE_TUBERS && stage <= STAGE_TOOLS) ||
+      (stage === STAGE_GIANT_ROC && giantRocDead(player)) ||
+      (stage >= STAGE_SPADE && stage <= STAGE_HARVESTED);
     if (planting) ensureTracked(player, "my-arm-planting", { id: MY_ARM_SPAWN_ID, ...PLANTING_TILE, wanderRadius: 0 });
     else removeTracked(player, "my-arm-planting");
     if (onRoof && !planting) ensureTracked(player, "my-arm-roof", { id: MY_ARM_SPAWN_ID, ...MY_ARM_ROOF_TILE, wanderRadius: 0 });
@@ -973,6 +1041,8 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
 
   function handleLogin({ player }) {
     handOverFavour(player);
+    // A disconnect after the first pick must not leave the harvested patch ripe.
+    if (quest.getStage(player) === STAGE_HARVESTED && fakePatch(player) === PATCH_RIPE) setFakePatch(player, PATCH_RAKED);
     syncNpcs(player);
     syncVarbits(player);
     refreshQuestList(player);

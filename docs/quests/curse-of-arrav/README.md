@@ -89,7 +89,7 @@ Code: `server/plugins/quests/coa/`, one file each, with the recorded ticks in it
 ## The base and the vault
 
 - **Sewer and storage room** (`Base.CurseOfArrav.js`): 26 generators shock whoever comes near without insulated boots back to the kitchen. The chest is
-  picked, with a chance to fail.
+  picked, with a chance to fail unless the player carries a lockpick (Wiki).
 - **Code panel** (`VaultPanel.CurseOfArrav.js`): each player's code key has four letters, which the panel's own table and strips turn into the code. The
   recorded key EHBI gives the recorded 6309.
 - **Fire traps** (`Vault.CurseOfArrav.js`): crossed with a mithril grapple and a crossbow.
@@ -125,7 +125,8 @@ Tests: `server/tests/curse-of-arrav-*.test.cjs`.
 - **open** What a wrong code does. Elias warns of an alarm after more than two, but no source shows it. Ours stays up until Back is pressed.
 - **open** The Wiki's one example of a code (DAFE is 9449) does not agree with the panel's table and Quest Helper (4994). The table is used.
 - **open** How the decoder strips move on the panel comes from the RuneScape 3 Wiki, and dragging them is not supported.
-- **open** The chance to pick the chest (ours 1 in 2, from one failure and one success) and for a generator to fire (ours 3 in 4, from 61 of 79), and the
+- **open** The chance to pick the chest without a lockpick (ours 1 in 2, from one failure and one success; the Wiki says only that a lockpick is there "to
+  avoid small lockpick fails", so ours never fails with one) and for a generator to fire (ours 3 in 4, from 61 of 79), and the
   shock's damage, which was 13 and 12.
 - **open** Walking into the fire traps or the detection spells does nothing. The Wiki gives about 14 damage and waking up far away.
 - **open** Whether the grapple can break, and what the way back over the traps needs (ours: never, and nothing).

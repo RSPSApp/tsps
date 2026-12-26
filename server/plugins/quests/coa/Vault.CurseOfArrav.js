@@ -24,7 +24,7 @@ const GRAPPLE = {
 const FACE_EAST = 1, FACE_WEST = 3;
 
 module.exports = function registerVault(api, heist) {
-  const { Animation, Equipment, ForceMovement, ForceMovementTask, Graphic, ItemIdentifiers, Location, TaskManager } = api.core;
+  const { Animation, Equipment, ForceMovement, Graphic, ItemIdentifiers, Location } = api.core;
   const Scenes = createQuestScenes(api);
   /** Players on the pipe. */
   const crossing = new WeakSet();
@@ -51,37 +51,47 @@ module.exports = function registerVault(api, heist) {
     crossing.add(player);
     if (!player.getLocation().equals(from)) queue.requestWalk(from, false);
 
-    const stopped = () => {
-      if (player.getHitpoints() > 0 && player.getLocation().equals(from)) return false;
+    let hold, serial, movement;
+    /** Ends this crossing; a hold or a forced move that something else has since put on the player stays. */
+    const finish = () => {
       crossing.delete(player);
-      queue.setBlockMovement(false);
-      return true;
+      if (movement && player.getForceMovement() === movement) player.setForceMovement(null);
+      if (queue.getBlockMovementGeneration() === hold) queue.setBlockMovement(false);
     };
+    const taken = () => player.getHitpoints() <= 0 || player.getTeleportSerial() !== serial || !player.getLocation().equals(from);
     const fire = () => {
-      queue.reset().setBlockMovement(true);
+      hold = queue.reset().setBlockMovement(true).getBlockMovementGeneration();
+      serial = player.getTeleportSerial();
       player.setPositionToFace(to);
       player.performAnimation(new Animation(GRAPPLE.fire));
       player.performGraphic(new Graphic(GRAPPLE.graphic));
-      Scenes.later(player, GRAPPLE.crossAt, cross);
+      wait(1);
     };
+    /** Every tick from the shot to the landing: whoever died or was taken elsewhere meanwhile is let go there and then. */
+    const wait = (tick) => Scenes.later(player, 1, () => {
+      if (taken()) return void finish();
+      if (tick === GRAPPLE.crossAt) cross();
+      if (tick === GRAPPLE.crossAt + GRAPPLE.crossTicks) land();
+      else wait(tick + 1);
+    });
     const cross = () => {
-      if (stopped()) return;
-      TaskManager.submit(new ForceMovementTask(player, GRAPPLE.crossTicks, new ForceMovement(from.clone(),
-        new Location(to.getX() - from.getX(), 0), 0, GRAPPLE.crossCycles, eastward ? FACE_EAST : FACE_WEST, GRAPPLE.cross)));
-      Scenes.later(player, GRAPPLE.crossTicks, land);
+      player.getCombat().reset();
+      queue.reset();
+      movement = new ForceMovement(from.clone(), new Location(to.getX() - from.getX(), 0), 0, GRAPPLE.crossCycles,
+        eastward ? FACE_EAST : FACE_WEST, GRAPPLE.cross);
+      player.setForceMovement(movement);
     };
     const land = () => {
-      crossing.delete(player);
-      queue.setBlockMovement(false);
-      if (player.getHitpoints() <= 0 || !player.getLocation().equals(to)) return;
+      player.moveTo(to.clone());
+      finish();
       player.performAnimation(new Animation(GRAPPLE.drop));
       if (eastward) heist.grappled(player);
     };
     /** The step or two to where the pipe is fired at; a click elsewhere calls it off. */
     const stepUp = (ticks) => Scenes.later(player, 1, () => {
-      if (player.getLocation().equals(from)) return void (stopped() || fire());
+      if (player.getHitpoints() > 0 && player.getLocation().equals(from)) return void fire();
       if (ticks > 1 && queue.size() > 0) return void stepUp(ticks - 1);
-      stopped();
+      finish();
     });
     stepUp(3);
   }

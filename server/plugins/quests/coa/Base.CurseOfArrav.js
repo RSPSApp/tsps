@@ -14,10 +14,12 @@
  *   west with one of four other sounds.
  * - Without insulated boots the tick after the first discharge in range shocks the player (10916 and 10939): the
  *   message, 13 and 12 damage, and the kitchen's end of the pipe a tick later. With them the whole way was unharmed.
- * - The chest takes three ticks to pick, failed once (11013-11016) and opened once (11020-11023).
+ * - The chest takes three ticks to pick, failed once (11013-11016) and opened once (11020-11023), with no
+ *   lockpick in the pack.
  *
  * Ours, from that one run: the shock's formula (a tenth of the player's hitpoints and 5, which gives both hits at 87
- * and 74) and that it never kills; and the chest's one in two.
+ * and 74) and that it never kills; and the chest's one in two. With a lockpick the chest never fails: the Wiki (The Curse of
+ * Arrav, recommended items) has it "to avoid small lockpick fails".
  */
 const { createQuestScenes } = require("../QuestScenes");
 const PlayerHitSounds = require("../../combat/PlayerHitSounds.plugin");
@@ -69,21 +71,24 @@ module.exports = function registerBase(api, heist) {
   const animate = (player, id, delay = 0) => player.performAnimation(new Animation(id, delay));
 
   function hold(player) {
-    held.set(player, player.getLocation().clone());
-    player.getMovementQueue().reset().setBlockMovement(true);
+    const generation = player.getMovementQueue().reset().setBlockMovement(true).getBlockMovementGeneration();
+    held.set(player, { generation, serial: player.getTeleportSerial(), at: player.getLocation().clone() });
   }
 
   /** Whether `player` is still alive where they were held; one who has died or been moved off is let go. */
   function stillHeld(player) {
-    const at = held.get(player);
-    if (at && player.getHitpoints() > 0 && player.getLocation().equals(at)) return true;
+    const own = held.get(player);
+    if (own && player.getHitpoints() > 0 && player.getTeleportSerial() === own.serial && player.getLocation().equals(own.at)) return true;
     letGo(player);
     return false;
   }
 
+  /** Lets the player walk again, unless something else holds them by now. */
   function letGo(player) {
+    const own = held.get(player);
     if (!held.delete(player)) return;
-    player.getMovementQueue().setBlockMovement(false);
+    const queue = player.getMovementQueue();
+    if (queue.getBlockMovementGeneration() === own.generation) queue.setBlockMovement(false);
   }
 
   /** The screen goes dark and the player is at `to` `ticks` later; it comes back `fadeIn` after that. */
@@ -92,7 +97,7 @@ module.exports = function registerBase(api, heist) {
     Scenes.later(player, ticks, () => {
       if (!stillHeld(player)) return void Scenes.fade(player, false);
       player.moveTo(tile(to));
-      held.set(player, player.getLocation().clone());
+      Object.assign(held.get(player), { serial: player.getTeleportSerial(), at: player.getLocation().clone() });
       arrived?.();
       Scenes.later(player, fadeIn, () => {
         letGo(player);
@@ -186,8 +191,8 @@ module.exports = function registerBase(api, heist) {
     sound(player, SOUND.PICK, 5);
     Scenes.later(player, CHEST.ticks, () => {
       if (!stillHeld(player)) return;
-      letGo(player);
-      if (Math.random() >= CHEST.chance) {
+      if (!player.getInventory().contains(ItemIdentifiers.LOCKPICK) && Math.random() >= CHEST.chance) {
+        letGo(player);
         player.sendMessage(CHEST.failed);
         sound(player, SOUND.LOCKED);
         return;
@@ -196,6 +201,8 @@ module.exports = function registerBase(api, heist) {
       sound(player, SOUND.UNLOCK);
       sound(player, SOUND.CHEST_OPEN, 10);
       Scenes.later(player, 1, () => {
+        if (!stillHeld(player)) return;
+        letGo(player);
         sound(player, SOUND.CHEST_CLOSE, 45);
         heist.chestOpened(player);
       });

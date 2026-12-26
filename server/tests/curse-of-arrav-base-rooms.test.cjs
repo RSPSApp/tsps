@@ -17,6 +17,7 @@ const CODE = "curse-of-arrav:code", SEWER = "curse-of-arrav:sewer-crossed";
 const BOOTS = 7159, CODE_KEY = 30316, STRIPS = 30317, NOTES = 30319, GRAPPLE = 9419, CROSSBOW = 9185;
 const KITCHEN_PIPE = [50523, [3609, 4598]], SEWER_PIPE = [50525, [3741, 4573]], CORRIDOR_PIPE = [50526, [3606, 4579]];
 const DOORS = [50517, [3612, 4582]], WEST_PIPE = [50542, [3615, 4583]], EAST_PIPE = [50543, [3621, 4583]];
+const CHEST = [50530, [3609, 4565]], LOCKPICK = 1523;
 const CONFUSING = "This all looks very confusing. You feel like you might be missing something here.";
 
 before(async () => {
@@ -167,6 +168,49 @@ test("the chest takes three ticks to pick, can fail, and gives one code key", as
   h.ticks(full, 7);
   assert.match(texts(full).at(-1), /find a code key inside, but you don't have enough room to take it/);
   assert.deepEqual([has(full, CODE_KEY), h.stage(full)], [0, 46]);
+});
+
+test("a lockpick in the pack opens the chest whatever the roll", async (t) => {
+  random(t, 0.99);
+  const f = actor(t, { at: [3609, 4567], items: [LOCKPICK] });
+  await h.clickObject(f, ...CHEST);
+  assert.equal(h.shown(f)?.text, "You unlock the chest and find a code key inside.");
+  assert.deepEqual([has(f, CODE_KEY), has(f, LOCKPICK), h.stage(f)], [1, 1, 47]);
+  h.ticks(f, 3); // the lid closes for the next test
+});
+
+test("the chest gives nothing to somebody who leaves it, on whichever tick, and the click that would walk them off waits", async (t) => {
+  random(t, 0);
+  const picking = async () => {
+    const f = actor(t, { at: [3609, 4566] });
+    await click(f, CHEST);
+    for (let i = 0; i < 5 && !texts(f).includes("You attempt to pick the lock on the chest..."); i++) h.ticks(f, 1);
+    assert.equal(texts(f).at(-1), "You attempt to pick the lock on the chest...");
+    return f;
+  };
+  for (const [name, leave] of [
+    ["relocated", (f) => f.player.moveTo(new h.core.Location(3341, 3514, 0))],
+    ["relocated and back", (f) => { const at = f.player.getLocation().clone(); f.player.moveTo(new h.core.Location(3341, 3514, 0)); f.player.moveTo(at); }],
+    ["dead", (f) => f.player.setHitpoints(0)],
+  ]) {
+    for (let after = 0; after < 4; after++) {
+      const f = await picking();
+      h.ticks(f, after);
+      leave(f);
+      h.ticks(f, 2);
+      if (name === "dead") f.player.setHitpoints(80);
+      h.ticks(f, 4);
+      assert.deepEqual([h.shown(f)?.text, has(f, CODE_KEY), h.stage(f)], [undefined, 0, 46], `${name} after ${after}`);
+      if (name !== "dead") assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, `${name} after ${after}`);
+    }
+  }
+
+  const walker = await picking();
+  h.ticks(walker, 3); // the lid is opening
+  const at = where(walker);
+  await h.dispatch(walker, { type: "move", worldX: 3609, worldY: 4569, modifierFlags: 0 });
+  h.ticks(walker, 1);
+  assert.deepEqual([where(walker), h.shown(walker)?.text], [at, "You unlock the chest and find a code key inside."]);
 });
 
 test("the two tables give the decoder strips and the other half of the Mahjarrat notes", async (t) => {
@@ -350,6 +394,45 @@ test("moved off the pipe, by death or a teleport, the player is not dragged over
   h.ticks(f, 12);
   assert.deepEqual([where(f), h.stage(f)], [[3341, 3514], 48]);
   assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+});
+
+test("on every tick of the crossing a relocation or a death ends it, and no other hold is let go", async (t) => {
+  const away = () => new h.core.Location(3341, 3514, 0);
+  const shot = async () => {
+    const f = actor(t, { stage: 48, at: [3615, 4583] });
+    wear(f, h.core.Equipment.AMMUNITION_SLOT, GRAPPLE);
+    wear(f, h.core.Equipment.WEAPON_SLOT, CROSSBOW);
+    f.animations.length = 0;
+    await click(f, WEST_PIPE);
+    for (let i = 0; i < 5 && !f.animations.some((a) => a.id === 11789); i++) h.ticks(f, 1);
+    assert.ok(f.animations.some((a) => a.id === 11789), "the grapple is fired");
+    return f;
+  };
+  for (let after = 0; after < 10; after++) {
+    const f = await shot();
+    h.ticks(f, after);
+    assert.deepEqual(where(f), [3615, 4583], `still at the west end after ${after}`);
+    f.player.moveTo(away());
+    h.ticks(f, 1);
+    assert.deepEqual([f.player.getMovementQueue().isMovementBlocked(), f.player.getForceMovement() ?? null], [false, null], `let go at once after ${after}`);
+    h.ticks(f, 11);
+    assert.deepEqual([where(f), h.stage(f), f.animations.some((a) => a.id === 11791)], [[3341, 3514], 48, false], `relocated after ${after}`);
+
+    const dead = await shot();
+    h.ticks(dead, after);
+    dead.player.setHitpoints(0);
+    h.ticks(dead, 1);
+    dead.player.setHitpoints(80);
+    h.ticks(dead, 11);
+    assert.deepEqual([where(dead)[0] === 3621, h.stage(dead)], [false, 48], `dead after ${after}`);
+  }
+
+  const held = await shot();
+  h.ticks(held, 7);
+  held.player.moveTo(away());
+  held.player.getMovementQueue().setBlockMovement(true); // whatever took them there holds them
+  h.ticks(held, 12);
+  assert.equal(held.player.getMovementQueue().isMovementBlocked(), true);
 });
 
 // ------------------------------------------------------------------ Elias outside

@@ -62,9 +62,9 @@ module.exports = function registerFort(api, quest) {
     }
     sender.sendSound(CALLED_AWAY.sound, 255, CALLED_AWAY.soundDelay);
     const movement = player.getMovementQueue();
-    movement.reset().setBlockMovement(true);
+    const hold = movement.reset().setBlockMovement(true).getBlockMovementGeneration();
     TaskManager.submit(new CountdownTask(player, GONE_AFTER, () => {
-      movement.setBlockMovement(false);
+      if (movement.getBlockMovementGeneration() === hold) movement.setBlockMovement(false);
       if (player.isRegistered()) quest.advance(player, STAGE_ARRAV_MET);
     }));
   }

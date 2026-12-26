@@ -614,9 +614,14 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
 - **Hangman:** the Wiki's words, single letters or up to five with Guess, a piece of armour
   (armour1-10) per wrong guess, turns, and the captured word and winner messages. The
   no-winner ending is ours.
-- **Elemental balance:** strike to surge spells move the orb 1-5 shades towards their element
-  (Wiki), shown as the cache's colour and brightness NPCs; runes from the inventory only.
-  Turning it white wins. How unbalanced it starts is ours.
+- **Elemental balance:** Activate plays area sound 975 range 5 and `elemental_orb_opens`, and
+  the orb is out on the same tick as "Offer the prize for this game?" (rsprox 2745 tick 2427).
+  Strike to surge spells move the orb 1-5 shades towards their element (Wiki), shown as the
+  cache's colour and brightness NPCs; runes from the inventory only. A shade that does not
+  balance it plays no sphere sound. Turning it white plays 973 and 974, `elemental_orb_closes`,
+  and "You have put the sphere in perfect balance!"; the orb despawns 3 ticks later (2746 ticks
+  9124-9127). Banish asks "Banish the sphere?" Yes|No; Yes plays 974 and `elemental_orb_closes`,
+  and the orb despawns 3 ticks later (2745 ticks 2444-2448). How unbalanced it starts is ours.
 - **Attack stones:** Set-up, Hit; the stone cracks by crush/stab/slash damage, "Fragments of stone
   hit you in the face!", "You shatter the stone!" (captures); 2.5% experience, none in Hitpoints
   (Wiki). Most damage wins.
@@ -1322,6 +1327,20 @@ Wiki:
   "Repeat last task?" with "<kind>: N x <item>" while the item is still where the task takes
   it from; else the servant's greeting (or "You rang" from the bell) and the menu
   "Serve... / Go to the bank... / Go to the sawmill... / Greet guests / You're fired".
+  Hiring pays on the continue of "You're hired!" and the hired line then closes on one
+  continue (rsprox 305 ticks 111-112). The Chief servant's "Can I hire a servant?" answers
+  match the Wiki transcript and recording 2947.
+- The Demonic pacts demon butler scroll (Wiki transcript) is Read, then "Read and consume
+  the scroll." consumes it and says "You may change the Demon Butlers appearance by talking
+  to them inside your Player Owned House." A Demon butler whose owner has read it offers
+  Outfits. The Wiki lists Outfits as a sixth house option; the chatbox prompt holds five, so
+  the menu pages as three and "More options...", then the rest and "Previous options...".
+  That paging is the usual chatbox rule; no butler capture shows it. Outfit lines are the
+  Wiki's, including "chaning" and "You wish is my command", with sir, madam or neither from
+  the player's pronouns. Chatheads are ours. The Leagues VI form is NPC
+  `poh_servant_demon_leagues_6` (15711). Unlock and the worn outfit are also sent as varbits
+  `league_6_butler_unlocked` and `poh_demon_butler_cosmetics` (1 while that form is worn; the
+  worn value is inferred from the two-bit varbit, not captured).
 - Fetch: the player's line, the bank PIN if not yet entered, the servant's reply, then the
   pages "Wooden planks..Mahogany planks", "Soft clay..Cloth", "Gold leaf..Magic housing
   stone", each ending in "More..." (the last back to the first).

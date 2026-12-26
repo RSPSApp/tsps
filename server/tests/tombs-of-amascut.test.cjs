@@ -6685,7 +6685,7 @@ test('fire caught from somebody comes on their flame and goes on from it', (t) =
   for (const [flame, own] of [[1, [2, 5, 8, 11, 14]], [2, [6, 9, 12, 15]], [3, [9, 12, 15]], [4, [12, 15]], [5, [15]]]) {
     const { room, core, raiders: [first, second, away], step, said, flames } = akkhaFire(t, [[3673, 5410], AWAY, AWAY]);
     const caught = 3 * flame - 2;
-    away.place = [3668, 5410];
+    away.place = [3671, 5410]; // two tiles off: 13 such raiders in the recordings, none caught it
     room.applyEffect(first, 3);
     step(caught - 1);
     assert.deepEqual(second.lines, [], `flame ${flame}: not before it`);

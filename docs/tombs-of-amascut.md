@@ -639,8 +639,9 @@ full-inventory line, which no capture shows.
   you alight!" to them, and "You have set someone alight!" at each flame with somebody burning beside to the one who burns
   (`01845` 1793-1806, `01838` 1060-1073). Beside is where the two stood before that tick's steps (`00581` 7707). A caught fire
   goes on from the flame it was caught from: five flames from the first, a tick later, and 6 - n from a later one, two ticks
-  later (`01852` 31318-31329, `00581` 5142-5149; 17 of 17). Another hit starts five flames anew, line and all (`01753` 4953,
-  `01762` 19877 and 19878). All these lines are on the filtered channel (105, 47 of 47).
+  later (`01852` 31318-31329, `00581` 5142-5149; 17 of 18, the eighteenth raider died on that tick, `01753` 5014). Another hit
+  starts five flames anew, line and all (`01753` 4953, `01762` 19877 and 19878). All these lines are on the filtered channel
+  (105, 47 of 47).
 - **A burn** does 2 or 3, times the raid's factors, with the +150% cap on the raid level's part alone: 4 or 6 at raid level 310
   and path level 0, 4 or 7 at 300 and 3, 5 or 7 at 500 and 1, 5 or 8 at 500 to 555 and 3 to 5 (121 burns). The Wiki has 5.
   Below raid level 300 there is no recording. A raider whose fire is out can catch another at once, but never the same one

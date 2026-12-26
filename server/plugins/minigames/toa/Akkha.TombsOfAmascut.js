@@ -87,9 +87,10 @@
  * - Fire (rev 227, all Leagues V): "Argh! It burns!" on the hit, flames 1, 4, 7, 10 and 13 ticks later, each burn a tick
  *   after its flame, "goes out" at 15 (01757 30277-30292). Whoever stands beside somebody's flame n and doesn't burn yet
  *   catches it on that tick and has 6 - n flames: from the next tick on after a first flame, from the second after a later
- *   one (01845 1793, 01838 1060, 00581 5142 and 5147, 01852 31318 and 31324: 17 of 17). Beside is where the two stood before
- *   that tick's steps (00581 7707). Another direct hit starts it over, line and all (01753 4953, 01762 19877 and 19878).
- *   Catching the same fire once each is ours: no capture shows a second.
+ *   one (01845 1793, 01838 1060, 00581 5142 and 5147, 01852 31318 and 31324: 17 of 18; the eighteenth raider died on that
+ *   tick, 01753 5014). Beside is where the two stood before that tick's steps (00581 7707). Another direct hit starts it
+ *   over, line and all (01753 4953, 01762 19877 and 19878). Catching the same fire once each is ours: no capture shows a
+ *   second.
  * - A burn is 2 or 3 x the raid's factor, whose cap of 2.5 is on the raid level alone: 4 or 6 at raid level 310, 4 or 7 at
  *   300 with path level 3, 5 or 7 at 500 with 1, 5 or 8 at 500 to 555 with 3 to 5 (121 burns).
  * - The killing blow is not one of the hits that move him in the final stand: live's kill (2275)

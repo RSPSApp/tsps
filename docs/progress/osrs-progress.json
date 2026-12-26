@@ -37858,38 +37858,159 @@
             "searchHints": [
               "text:Olaf's Quest"
             ],
-            "verifiedCommit": "0ef979c470e7b80a1ef33d0a00a7bddd478b2a3f",
+            "verifiedCommit": "77f2e648b24bb4d15b07b11e2fa508b80cc54430",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Olaf's Quest core flows, refusal/failure states, and logout/recovery edge cases."
+                "Before The Fremennik Trials and before starting: talk to Olaf, his wife and his son; pick \"No.\" at the start.",
+                "Between steps: talk to Olaf without the logs, with one and with no present delivered, and before lighting the fire; talk to Ingrid and Volf again; lose the carvings, planks and map and ask for them.",
+                "Chop, light and mend without the tools, levels, planks or ropes; answer the picture wall and the gate wrongly; walk over the walkway's broken sections without mending them.",
+                "Leave Ulfric's fight by walking off, a teleport and a death, then open the chest again; open it after the quest with and without the parchment.",
+                "Cross the gate from the east; roll the boulder and leave by the cave.",
+                "Open the quest journal at every stage."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:5c233a3a07df4e2fa5e7d38ec2bddf4c",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-15",
+                    "worldActivity": "normal world 534",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varbit 3534 at 10 (t1843), 20 (t1921), 30 (t2100), 40 (t2282), 50 (t2306), 60 (t2391) and 70 (t2422), and \"You've started a new quest: Olaf's Quest\" with the first."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/5c233a3a07df4e2fa5e7d38ec2bddf4c/?from=1785&to=2425"
+                  },
+                  {
+                    "id": "rsprox.com:262fc23ac5d74db8bb3016c683aefb16",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-07",
+                    "worldActivity": "normal world 356",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same stages, t10522 to t11146."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/262fc23ac5d74db8bb3016c683aefb16/?from=10395&to=11150"
+                  },
+                  {
+                    "id": "rsprox.com:e8d95320d9fb458fa9a45d11a81be8ae",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-23",
+                    "worldActivity": "normal world 409",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same stages, t7746 to t8243."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e8d95320d9fb458fa9a45d11a81be8ae/?from=7640&to=8250"
+                  },
+                  {
+                    "id": "rsprox.com:b2614bb21a4d4a9c917e44aaf5e3671b",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-16",
+                    "worldActivity": "normal world 334",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same stages, t21212 to t21741."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/b2614bb21a4d4a9c917e44aaf5e3671b/?from=21125&to=21745"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "No public recording found of a player without The Fremennik Trials, or of the level and tool refusals: the Wiki's requirements, with our own words for them.",
+                  "Live also sends script 4871 with the start; not sent."
+                ],
+                "notes": "The Fremennik Trials to start; Woodcutting 50 at the tree and Firemaking 40 at the fire, asked again when the logs come and the fire catches (ours). Each stage comes with the line, box or tick the recordings have it on."
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:5c233a3a07df4e2fa5e7d38ec2bddf4c",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-15",
+                    "worldActivity": "normal world 534",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Every talk from Olaf's menu to the map, by the food option (t2338-2391): words, head animations, hand-overs and boxes."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/5c233a3a07df4e2fa5e7d38ec2bddf4c/?from=1785&to=2395"
+                  },
+                  {
+                    "id": "rsprox.com:e8d95320d9fb458fa9a45d11a81be8ae",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-23",
+                    "worldActivity": "normal world 409",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Every talk from Olaf's first line, by \"Not a chance.\" (t8168-8205)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e8d95320d9fb458fa9a45d11a81be8ae/?from=7640&to=8210"
+                  },
+                  {
+                    "id": "rsprox.com:262fc23ac5d74db8bb3016c683aefb16",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-07",
+                    "worldActivity": "normal world 356",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Every talk from Olaf's first line (t10401), by \"Not a chance.\" (t11066-11108)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/262fc23ac5d74db8bb3016c683aefb16/?from=10395&to=11110"
+                  },
+                  {
+                    "id": "rsprox.com:b2614bb21a4d4a9c917e44aaf5e3671b",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-16",
+                    "worldActivity": "normal world 334",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Every talk from Olaf's first line (t21130), by \"Not a chance.\" (t21659), in revision 242: the ten lines still have no space after their dots."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/b2614bb21a4d4a9c917e44aaf5e3671b/?from=21125&to=21700"
+                  },
+                  {
+                    "id": "rsprox.com:8178bcaa8c4b4d9f9894032732487ada",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-10-31",
+                    "worldActivity": "normal world 465",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Volf's pre-quest greeting \"Hello there. Enjoying the view?\" with chathead animation 588 (t3598)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/8178bcaa8c4b4d9f9894032732487ada/?from=3595&to=3602"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "No public recording found of Olaf before the Trials, the answer \"No.\", the talks between steps, the lost map, Ingrid and Volf spoken to again, or either of them after the carvings are made by a player without theirs (ours: their talk from before the quest): the Wiki's words with their default heads.",
+                  "Live marks the player busy (varbit 12393) through every talk; not sent.",
+                  "Olaf and Volf are drawn by multi-NPCs 16976 and 16978 on live since revision 243, which show 4488 and 4489; ours are 4488 and 4489 themselves.",
+                  "What ends a talk whose player is taken away, or which another box, prompt, creation menu or window covers, is ours: no public recording found."
+                ],
+                "notes": "Ten lines are spaced as live sends them since revision 243, where the transcript is not. Volf's greeting before the quest has its recorded head, 588 (rsprox.com 8178bcaa8c4b4d9f9894032732487ada t3598, revision 241). Olaf asks after both presents in one talk. A hand-over whose item has gone by then ends the talk with nothing given (ours)."
               },
               {
                 "id": "implement-objectives-and-world-interactions",
@@ -37910,10 +38031,10 @@
                     "worldActivity": "normal world 534",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "The dig: sequence 830 (t2415), \"You dig a hole...\" (t2417), the landing at 2696,10121 (t2421) and \"...and fall into a dark and slimy pit!\" (t2422).",
-                      "The chest: \"You open the chest and the vengeful spirit of a fremennik captain appears!\" with the captain beside it (t2715), and the one to fight five ticks later (t2720)."
+                      "The tree (t1876-1880), the fire (t2303-2306), the dig (t2414-2425) with \"Rising Damp\" at its end, the picture wall (t2500-2537), barrels and ropes (t2553-2618), both repairs (t2647-2658), all twelve walkway tiles (t2645-2683), the gate (t2665-2676) with no varbit for it, and the chest with Ulfric's rise (t2713-2722).",
+                      "The first skeleton: its sounds 28, 2498 and 512, and the one key it leaves, for its killer for 500 ticks (t2458-2474)."
                     ],
-                    "excerptRef": "https://rsprox.com/recordings/5c233a3a07df4e2fa5e7d38ec2bddf4c/?from=2413&to=2723"
+                    "excerptRef": "https://rsprox.com/recordings/5c233a3a07df4e2fa5e7d38ec2bddf4c/?from=1870&to=2723"
                   },
                   {
                     "id": "rsprox.com:262fc23ac5d74db8bb3016c683aefb16",
@@ -37923,9 +38044,10 @@
                     "worldActivity": "normal world 356",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "A fall off the walkway: the line, sequence 6124 and the slide (t11355), sound 1436 (t11356), the coast (t11359) and \"You end up washed up on the coast a little north of Olaf Hradson's camp.\" (t11364)."
+                      "Two slips, from tile 2721 (t11353-11364, t11579-11590): the counter a tick after the step, the slide, the swimming stance 773 and 772 from the splash (t11356, t11582) to the coast (t11359, t11585) and \"I can't reach that!\" at the end. With a full pack the weapon stays in hand (t11356).",
+                      "The gate (t11783-11796), varp 996 unchanged."
                     ],
-                    "excerptRef": "https://rsprox.com/recordings/262fc23ac5d74db8bb3016c683aefb16/?from=11350&to=11366"
+                    "excerptRef": "https://rsprox.com/recordings/262fc23ac5d74db8bb3016c683aefb16/?from=11140&to=11865"
                   },
                   {
                     "id": "rsprox.com:9834b296c050474f88565f5f718f2e42",
@@ -37935,26 +38057,120 @@
                     "worldActivity": "normal world 629",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "\"You can't run on this walkway - it is far, far too slippery.\" (t768)."
+                      "\"You can't run on this walkway - it is far, far too slippery.\" the tick after the step onto tile 2721 (t767-768); the gate (t770-784); Ulfric's death and varbit 3539 two ticks later (t870-872)."
                     ],
-                    "excerptRef": "https://rsprox.com/recordings/9834b296c050474f88565f5f718f2e42/?from=764&to=770"
+                    "excerptRef": "https://rsprox.com/recordings/9834b296c050474f88565f5f718f2e42/?from=730&to=875"
+                  },
+                  {
+                    "id": "rsprox.com:e8d95320d9fb458fa9a45d11a81be8ae",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-23",
+                    "worldActivity": "normal world 409",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Slips from tiles 2722 (t8434-8445) and 2720 (t8667-8678), the weapon and shield going to the pack (t8437); the busy varbit in the dig (t8236-8246), the fall (t8436-8445), a repair (t8424-8427), the wall's puzzle (t8332-8356), the gate's (t8853-8860) and the rise (t8907-8915); one key from a skeleton (t8294); Ulfric's sounds 23, 2547 and 777 (t8917-8959)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e8d95320d9fb458fa9a45d11a81be8ae/?from=7775&to=8965"
+                  },
+                  {
+                    "id": "rsprox.com:b2614bb21a4d4a9c917e44aaf5e3671b",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-16",
+                    "worldActivity": "normal world 334",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "A slip from the gate's tile, 2725, after both repairs (t21943-21954), the weapon and shield going to the pack (t21946); a second key and the same gate (t22178-22187)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/b2614bb21a4d4a9c917e44aaf5e3671b/?from=21255&to=22185"
+                  },
+                  {
+                    "id": "711",
+                    "visibility": "public",
+                    "revision": 231,
+                    "captureDate": "2025-06-21",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The windswept tree after the quest: the click at t8156, the last step at t8162 and \"Olaf Hradson has all the logs he needs for now.\" at t8164, with no swing, sound or logs."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/711"
                   }
                 ],
                 "uncovered": [
-                  "The tree, carvings, presents, fire, food, picture wall, gate and reward follow the same recordings by the fix's own account; those ticks were not read again here.",
-                  "The odds of a fall, the cave exit's tile, wrong locks and pictures, and the lines for missing tools are ours."
-                ]
+                  "The chance to slip is Mod Ash's formula from the Wiki; five falls fit it but don't prove it. No public recording shows a player crossing an unmended section, which ours allows.",
+                  "The gate from the east without a key and its locking after the quest are the Wiki's.",
+                  "The boulder can't be rolled: the Wiki has it before the cave's way out, and no public recording shows it. The exit's tile is ours.",
+                  "Wrong locks and pictures, the lines for missing tools, ropes and keys, what becomes of Ulfric when his player leaves, of a player who dies in the water, and of a scene or a puzzle whose player is taken away or whose window is covered are ours.",
+                  "Of the skeletons only 4491 has its recorded sounds. rsprox.com b2614bb21a4d4a9c917e44aaf5e3671b has one hit and one death of 4492 with the same two (t21786-21787), too few for the sound table; no public recording found of a fight with the other six.",
+                  "Live also marks the player busy while chopping and at the fire; not sent.",
+                  "No public recording found of the tree after the quest clicked without an axe, below Woodcutting 50 or with a full pack: ours has the same line."
+                ],
+                "notes": "What a player walks up to begins two ticks after the last step, as in all five recordings; barrels and ropes one. A slip is rolled for on every tile of the walkway a player steps onto. The gate takes a key each time from the west. The clicked barrel, planks or key is the one that goes. Only the quest's kill callback rolls a key for an eligible player. The skeleton table no longer includes item 275."
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:5c233a3a07df4e2fa5e7d38ec2bddf4c",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-15",
+                    "worldActivity": "normal world 534",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The note (t2772), then the treasure two ticks later: varbits 3540 and 3534 = 80, 20,000 coins, four single rubies, jingle 152 and the scroll with the key at zoom 400 (t2774)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/5c233a3a07df4e2fa5e7d38ec2bddf4c/?from=2765&to=2785"
+                  },
+                  {
+                    "id": "rsprox.com:262fc23ac5d74db8bb3016c683aefb16",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-07",
+                    "worldActivity": "normal world 356",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same (t11877-11879)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/262fc23ac5d74db8bb3016c683aefb16/?from=11870&to=11885"
+                  },
+                  {
+                    "id": "rsprox.com:9834b296c050474f88565f5f718f2e42",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-01",
+                    "worldActivity": "normal world 629",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same (t914-916)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/9834b296c050474f88565f5f718f2e42/?from=905&to=920"
+                  },
+                  {
+                    "id": "rsprox.com:e8d95320d9fb458fa9a45d11a81be8ae",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-23",
+                    "worldActivity": "normal world 409",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same (t8976-8978), with the busy varbit from the note until the scroll is closed (t8976-9007)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e8d95320d9fb458fa9a45d11a81be8ae/?from=8970&to=8990"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "No public recording found of the quest journal at any stage, or of a full pack at the chest: the journal's words are ours.",
+                  "No public recording found of the chest after the quest: the Wiki has it give a lost parchment again, with our own lines for a player who has one.",
+                  "Live also sends scripts 917 and 4871 with the scroll; not sent."
+                ],
+                "notes": "12,000 Defence experience, 1 quest point, 20,000 coins, four rubies and the parchment, once. What has no room lands under the player."
               }
             ]
           }

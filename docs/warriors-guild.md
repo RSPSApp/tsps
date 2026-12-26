@@ -7,7 +7,7 @@ The plugin lives under `areas/` so that its door and ladder handlers run before 
 ## How it works
 
 - **Entry:** Ghommal's door (24318) lets in a combined base Attack and Strength of 130, or 99 in either. Boosts don't count.
-- **Tokens:** the dummy, catapult and shot put rooms write tokens into the guild ledger (`warriors-guild:tokens`). Staff pay them out through "May I claim my tokens please?" or their Claim-Tokens option: Gamfred, Ajjat, Kamfreena, Shanomi, both Refs, Lorelai and Sloane. Animated armour drops its tokens on the ground instead.
+- **Tokens:** the dummy, catapult and shot put rooms write tokens into the guild ledger (`warriors-guild:tokens`). Staff pay them out through "May I claim my tokens please?" or their Claim-Tokens option: Gamfred, Ajjat, Kamfreena, Shanomi, both Refs, Lorelai, and Sloane or his stand-in Yadech Strongarm. With no room for all of them, in slots or on the stack, the ledger keeps them and the staff say so, Ajjat in his Talk-to as well. Animated armour drops its tokens on the ground instead.
   - Claimed Easy rewards double tokens and claimed Easy plus Medium rewards triple them. TSPS also requires each tier to meet its current point threshold, following its existing Combat Achievement passive policy. Room awards apply the multiplier after the existing minigame-points event; TSPS applies it to kegs when Jimmy transfers their balance to the guild ledger. Owned animated armour applies it to its token drop.
 - **Animation room:** a plain full helm, platebody and platelegs of one metal on a magical animator becomes animated armour.
   - The summoning, as in rsprox recording 3276 (rev 234, world 683; the recorder animated mithril armour four times, from ticks 1765, 1804, 1895 and 1938). Counting from the click:
@@ -45,7 +45,7 @@ The plugin lives under `areas/` so that its door and ladder handlers run before 
   - Top-floor cyclopes drop, at 1/50, the defender after the best one the player owned when they walked in, up to rune. Owned means carried, worn or banked.
   - Basement cyclopes drop the dragon defender at 1/100.
   - `NpcDrops` emits `npc-drops:roll`, and the plugin removes the dump's flat defender entries and adds the right one.
-  - Ranged and magic do no damage to the guild's cyclopes or animated armour.
+  - Ranged and magic do no damage to the guild's cyclopes or animated armour, and pay no damage experience (`onNpcImmune`).
 - **Skillcapes:** Ajjat (Attack) and Sloane (Strength) sell their cape and hood for 99,000 coins at 99, through the Skillcapes plugin (docs/skillcapes.md). Kamfreena lets an Attack or max cape in without tokens. Remove is refused inside; whoever changes it there for a cape that isn't free is shown out once out of combat (Wiki, Attack cape).
 - **Overheads:** Shanomi speaks in order every 15 ticks, Kamfreena at random every 50, and Jimmy while kegs are balanced.
 

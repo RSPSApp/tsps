@@ -106,7 +106,7 @@ The client draws everything from varbits; the server keeps them right.
 - Every fifth tick, sound 5603 plays at (3367, 11497) and `giants_foundry_hammer01` (9446) plays on the trip hammer and its belt system (44763).
 - The loc animations that appear around each station are all this one loop.
 
-**Login** re-sends every foundry varbit and varp 3436, wherever the player logs in. The state persists: a stored preform keeps its temperature between sessions.
+**Login** re-sends every foundry varbit and varp 3436, wherever the player logs in. The state persists: a stored preform keeps its temperature between sessions. A preform still worn at login goes into the storage, as at a logout: a server stop saves players without one (ours).
 
 **Preform storage** (recording 101)
 - Store-preform:
@@ -114,6 +114,7 @@ The client draws everything from varbits; the server keeps them right.
   - says "<col=229628>You place the preform in the handy storage area. It should stay nice and warm there.";
   - removes the worn preform and sets 13947 to 1;
   - resets the combat tab header and closes the HUD.
+- Store-preform with no preform held or stored says "There is nothing in the storage area to take." ([97b98755 tick 202](https://rsprox.com/recordings/97b9875551744e49873b4978cf98be9b/?from=197&to=212#t202), with varbit 13947 at 0).
 - Take-preform does the reverse, with "You take the preform from the handy storage area. It will start to get cold now."
 
 **Commissions** (all four recordings)

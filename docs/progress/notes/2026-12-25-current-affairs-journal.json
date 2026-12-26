@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Current Affairs",
+  "note": "2026-12-25, branch review/current-affairs-r2: Journal lines match 3467 t4034, 4089, 4429, 4827, 4882 and 5127. Active instructions at stages 20, 25, 30 and 45 are inferred.",
+  "implementedIn": [
+    "server/plugins/quests/quests/CurrentAffairs.Quest.js",
+    "server/tests/current-affairs-recordings.test.cjs"
+  ]
+}

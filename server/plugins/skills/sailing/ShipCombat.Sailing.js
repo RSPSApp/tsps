@@ -61,19 +61,18 @@ function attackWorldEntity(event) {
   const player = event.player;
   cannons().fire(gunner, {
     ship: target,
-    onShipHit: (damage) => shipHit(player, gunner, target, damage),
+    onShipHit: (damage, ball) => shipHit(player, gunner, target, damage, ball),
   });
   return true;
 }
 
 /** A shot landing on a static ship, unless the gunner left the cannon or the ship has gone. */
-function shipHit(player, gunner, target, damage) {
+function shipHit(player, gunner, target, damage, ball) {
   if (cannons().mannedBy(player) !== gunner || StaticShips.get(target.boat.entityIndex) !== target) return;
   const result = StaticShips.damage(target, damage);
   if (result.damage <= 0) return;
-  for (const viewer of viewersFor(player, gunner.boat, target.boat)) {
-    viewer.getPacketSender().sendGraphic(new (coreApi().Graphic)(3541), shipTile(target));
-  }
+  const impact = new (coreApi().Graphic)(require("./seacombat/Effects.SeaCombat").impactGraphic(ball));
+  for (const viewer of viewersFor(player, gunner.boat, target.boat)) viewer.getPacketSender().sendGraphic(impact, shipTile(target));
   coreApi().PluginManager.emitCustomEvent("sailing:ship-hit", {
     player, ship: target, damage: result.damage, hitpoints: result.hitpoints,
   });

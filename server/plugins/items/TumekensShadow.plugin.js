@@ -3,12 +3,13 @@
 /**
  * Tumeken's shadow (https://oldschool.runescape.wiki/w/Tumeken%27s_shadow).
  *
- * A powered staff with a built-in spell that can't cast others: max hit floor(Magic / 3) + 1,
+ * A powered staff with a built-in spell: max hit floor(Magic / 3) + 1,
  * an attack every 5 ticks from 8 tiles (10 on Longrange), one charge a cast. Its styles are the
  * powered staff's (cache weapon category 24). Its passive triples the magic attack and magic
- * damage bonuses of the worn gear (damage capped at 100%), quadruples them inside the Tombs of
- * Amascut, and it can't be used against other players. Casting gives the usual damage-based
- * Magic experience.
+ * damage bonuses of the worn gear (damage capped at 100%) and quadruples them inside the Tombs of
+ * Amascut, for that spell only: one from the spellbook, clicked with the staff in hand, gets the worn
+ * bonuses as they are. It works on other players only where powered staves do (PoweredStaff.js), and
+ * on them the passive multiplies nothing. Casting gives the usual damage-based Magic experience.
  *
  * Charged with two soul runes and five chaos runes a charge, up to 20,000; aether runes can stand
  * in for soul runes. Uncharging returns every rune paid but the aether runes (Wiki).
@@ -47,7 +48,8 @@ const PROJECTILE = { DELAY: 56, LENGTH: 16, PER_TILE: 10, START_HEIGHT: 62, END_
 const MAGIC_ATTACK = 3; // BonusManager.ATTACK_MAGIC
 const MAGIC_DAMAGE = 12; // BonusManager.MAGIC_STRENGTH among the "other" bonuses
 
-const { definePoweredStaff, distance, restricted, plainAmount, takePlain, PRESET_TEXT } = require("./PoweredStaff");
+const BankCharges = require("./BankCharges");
+const { definePoweredStaff, distance, restricted, plainAmount, takePlain, PRESET_TEXT, isPoweredStaffSpell } = require("./PoweredStaff");
 
 let api = null;
 let staff = null;
@@ -124,12 +126,28 @@ function defineShadow() {
   });
 }
 
+/**
+ * Whether the passive counts. Wiki (Tumeken's shadow, revision 15411592): it is "exclusive to its built-in spell", and
+ * where the staff can be used against players "the multiplier does not apply for balancing reasons". The worn totals,
+ * which have no target or spell, have it while the staff is charged. The cast that spends the last charge has it too:
+ * the staff in hand is already the uncharged one when that cast is rolled.
+ */
+function passiveCounts(player, target, spell) {
+  if (target?.isPlayer?.() === true) return false;
+  return spell ? isPoweredStaffSpell(spell) && wieldsShadow(player) : wieldsShadow(player, true);
+}
+
 /** The passive: worn magic attack and damage x3 (x4 in the tombs), damage capped at 100%. */
-function shadowBonuses({ player, bonuses }) {
-  if (!wieldsShadow(player, true)) return;
+function shadowBonuses({ player, bonuses, target, spell }) {
+  if (!passiveCounts(player, target, spell)) return;
   const multiplier = inTombs(player) ? 4 : 3;
   bonuses[MAGIC_ATTACK] *= multiplier;
   bonuses[MAGIC_DAMAGE] = Math.min(MAX_MAGIC_DAMAGE, bonuses[MAGIC_DAMAGE] * multiplier);
+}
+
+/** Whether a hit on `target` with `spell` counts other bonuses than the worn totals. */
+function shadowBonusesDiffer(player, target, spell) {
+  return passiveCounts(player, target, spell) !== wieldsShadow(player, true);
 }
 
 // ------------------------------------------------------------------ charges
@@ -252,16 +270,24 @@ function unchargeShadow({ player, item }) {
   return true;
 }
 
+/** From the bank only soul runes pay the soul share; the aether runes paid before stay noted on the staff. */
+const BANK_CHARGES = {
+  group: 4329, attribute: "bank-charges:tumekens-shadow", max: MAX_CHARGES,
+  materials: [["SOUL_RUNE", SOULS_PER_CHARGE], ["CHAOS_RUNE", CHAOS_PER_CHARGE]],
+  read: chargesOf, write: (item, charges, player) => setCharges(player, item, charges, aetherOf(item)),
+};
+
 module.exports = {
   name: "TumekensShadow",
-  description: "Adds Tumeken's shadow as a built-in-spell powered staff that triples magic bonuses, quadruples them in the Tombs of Amascut, and is used on players only in some minigames.",
+  description: "Adds Tumeken's shadow as a built-in-spell powered staff that triples magic bonuses, quadruples them in the Tombs of Amascut, and is used on players only in some minigames, without that boost.",
   members: true,
   register(pluginApi) {
     api = pluginApi;
     staff = defineShadow();
     pluginApi.registerCombatMethodResolver(staff.resolver);
     pluginApi.onCustomEvent("item:fill-charges", staff.fillCharges);
-    pluginApi.registerBonusProvider({ apply: shadowBonuses });
+    BankCharges.register(pluginApi, BANK_CHARGES);
+    pluginApi.registerBonusProvider({ apply: shadowBonuses, differsAgainst: shadowBonusesDiffer });
     for (const rune of ["Soul rune", "Aether rune", "Chaos rune"]) {
       pluginApi.onItemOnItem(rune, "Tumeken's shadow", chargeShadow);
       pluginApi.onItemOnItem(rune, "Tumeken's shadow (uncharged)", chargeShadow);

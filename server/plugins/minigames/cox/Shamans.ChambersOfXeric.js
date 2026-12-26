@@ -292,7 +292,7 @@ class ShamansRoom extends Raid.Room {
       }
       if (!this.hurt.has(killer)) Achievements.complete(killer, "Shayzien Specialist");
     }
-    if (this.living().some((other) => other !== npc)) return;
+    if (this.completed || this.living().some((other) => other !== npc)) return;
     this.completed = true;
     Shared.later(this.raid, 5, () => {
       for (const blocker of this.blockers) this.explode(blocker, false, 3);

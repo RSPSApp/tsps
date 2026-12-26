@@ -214,6 +214,7 @@ function complete(player, index, task, random = Math.random) {
   countCompletion(player);
   replaceOnBoard(player, task);
   player.getPacketSender().sendSoundEffect(SOUND_COMPLETE, 1, 0);
+  common.core().PluginManager.emitCustomEvent("port-tasks:task-completed", { player, task });
   // A quest's own delivery (Pandemonium's crate) is just its box: no task message, rsprox 235/242.
   if (task.questDelivery === true) {
     itemBox(player, task.crate, `You deliver the ${common.crateName(task.crate)}.`);

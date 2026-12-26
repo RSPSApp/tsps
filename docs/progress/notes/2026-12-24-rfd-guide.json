@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Recipe for Disaster",
-  "note": "2026-12-24, branch fix/quests-rfd-guide: the Quest Helper guide marks the frozen guests as the objects they are, sends the player to the hot rock cake on Rohak's table, and gives places for the Falador bartender and Rohak. Verified by server/tests/quest-helper-rfd.test.cjs; the Mountain Dwarf part was finished in game with it. Existing task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/questhelper/RecipeForDisaster.QuestHelper.js",
-    "server/tests/quest-helper-rfd.test.cjs"
-  ]
-}

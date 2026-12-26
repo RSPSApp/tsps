@@ -35,8 +35,8 @@
  *    Room 1's machinery/box/cart, the listening room, the archive and the cave entrances are
  *    placed). The nine junction configurations are compressed into one solve per chasm:
  *    search the box for stones, use the machinery, then ride the cart.
- *  - The secret minecart object is not placed at the Keldagrim station; once the director has
- *    the boarding removed, the southern cart conductor sends the player into the tunnel.
+ *  - Once the director has the boarding removed, the station's southern cart rides into the tunnel
+ *    as recorded; the southern cart conductor's talk sends the player in too.
  *  - Cutscenes play their transcript lines and move the player; no camera/interface effects.
  *  - The Keldagrim pot and rake ground spawns are the world's; a beer glass must be brought
  *    (pouring the barrel needs one).
@@ -59,6 +59,7 @@ module.exports = function registerForgettableTaleQuest(api) {
     Skill,
   } = api.core;
   const { registerQuest, loadTranscripts, startTranscript } = require("../QuestRuntime");
+  const createPlantGrowth = require("../PlantGrowth.Quests");
   const { talkMaySetOff } = require("../../world/LastClick");
 
   const PAGE = "Forgettable Tale...";
@@ -305,6 +306,7 @@ const LISTENING_VARIANT = "exploring-the-closed-tunnel-room-2-listening-in-on-th
   const BOARDING_TILE = [2926, 10158, 0];
   const DWARF_HOUSE_TILE = new Location(2913, 10224, 0);
   const ROOM1_TILE = new Location(1861, 4955, 1);
+  const STATION_CART_TILE = new Location(1863, 4956, 1); // off the station's cart (rsprox 242/911712 ticks 6302-6305)
   const LISTENING_TILE = new Location(1888, 4982, 2); // floor beside the 8884 hole at 1889,4982
   const LIBRARY_TILE = new Location(1913, 4965, 2); // floor beside the archive 8884 hole at 1914,4965
   const KELDAGRIM_RETURN_TILE = new Location(2922, 10161, 0);
@@ -607,11 +609,18 @@ const LISTENING_VARIANT = "exploring-the-closed-tunnel-room-2-listening-in-on-th
   // Growth / brewing timers
   // ==========================================================================
 
-  function settleGrowth(player) {
+  /** When the planted hops are grown; 0 with nothing growing. */
+  function hopsDueAt(player) {
     const value = farming(player);
-    if (value < 4 || value >= 8) return false;
     const at = timeAttribute(player, PLANT_TIME_ATTRIBUTE);
-    if (!at || Date.now() - at < HOP_GROWTH_MS) return false;
+    return value >= 4 && value < 8 && at ? at + HOP_GROWTH_MS : 0;
+  }
+
+  const hopGrowth = createPlantGrowth(api.core, { dueAt: hopsDueAt, grow: settleGrowth });
+
+  function settleGrowth(player) {
+    const at = hopsDueAt(player);
+    if (!at || Date.now() < at) return false;
     setFarming(player, 8);
     refreshPatch(player);
     player.sendMessage("Perhaps I should take a look and see if my Kelda hops have grown...");
@@ -628,6 +637,7 @@ const LISTENING_VARIANT = "exploring-the-closed-tunnel-room-2-listening-in-on-th
     shift(PLANT_TIME_ATTRIBUTE);
     shift(REQUEST_TIME_ATTRIBUTE);
     settleGrowth(player);
+    hopGrowth.start(player);
   }
 
   // ==========================================================================
@@ -675,6 +685,7 @@ const LISTENING_VARIANT = "exploring-the-closed-tunnel-room-2-listening-in-on-th
 
   function handleLogin({ player }) {
     settleGrowth(player);
+    hopGrowth.start(player);
     migrateBrewing(player);
     syncVarbits(player);
   }
@@ -1151,11 +1162,30 @@ const LISTENING_VARIANT = "exploring-the-closed-tunnel-room-2-listening-in-on-th
   // ==========================================================================
 
   function tunnelEnter(player) {
+    tunnelReached(player, ROOM1_TILE);
+    tunnelSeen(player);
+  }
+
+  function tunnelReached(player, at) {
     quest.setStage(player, STAGE_TUNNEL_ENTERED);
     setPuzzle(player, 0);
-    player.moveTo(ROOM1_TILE);
+    player.moveTo(at);
     player.getPacketSender().sendVarbit(VARBIT_REGION_STATUS, 1);
+  }
+
+  function tunnelSeen(player) {
     play(player, RED_AXE_DIRECTOR_CUTSCENE, "exploring-the-closed-tunnel-room-1-entering-the-tunnel");
+  }
+
+  /** The station's southern cart goes in by itself, with no word to the conductor (rsprox.com 3038ef54154c46ea9989051591be23bb tick 6275). */
+  function rideIntoTunnel(event) {
+    const { player } = event;
+    const stage = stageOf(player);
+    if (stage < STAGE_STORY_HEARD || stage >= STAGE_WITNESSED || !boardingRemoved(player)) return;
+    // Back in after a teleport or a death: to the room they had got to, with what they had done kept.
+    event.entry = stage < STAGE_TUNNEL_ENTERED
+      ? { land: () => tunnelReached(player, STATION_CART_TILE), arrived: () => tunnelSeen(player) }
+      : { land: () => player.moveTo(puzzle(player) === PUZZLE_LISTENING ? LISTENING_TILE : STATION_CART_TILE), arrived() {} };
   }
 
   function takeStones(player, green, yellow) {
@@ -1254,7 +1284,8 @@ const LISTENING_VARIANT = "exploring-the-closed-tunnel-room-2-listening-in-on-th
       play(player, RED_AXE_DIRECTOR_CUTSCENE, LISTENING_VARIANT);
       return;
     }
-    if (phase === PUZZLE_FINAL_SET) {
+    // Again for a player who left the last conversation before its end: only that moves the quest on.
+    if (phase === PUZZLE_FINAL_SET || (phase === PUZZLE_DONE && stageOf(player) < STAGE_WITNESSED)) {
       setPuzzle(player, PUZZLE_DONE);
       play(player, RED_AXE_DIRECTOR_CUTSCENE, "exploring-the-closed-tunnel-room-6");
       return;
@@ -1405,6 +1436,7 @@ const LISTENING_VARIANT = "exploring-the-closed-tunnel-room-2-listening-in-on-th
     player.getInventory().deleteNumber(KELDA_SEED, 4);
     setFarming(player, 4);
     player.setAttribute(PLANT_TIME_ATTRIBUTE, Date.now());
+    hopGrowth.start(player);
     quest.setStage(player, STAGE_PLANTED);
     refreshPatch(player);
     player.sendMessage("You plant the kelda seeds in the patch.");
@@ -1728,6 +1760,13 @@ const LISTENING_VARIANT = "exploring-the-closed-tunnel-room-2-listening-in-on-th
     varbitValue: nativeProgress,
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
+    completionJingleId: 152,
+    completionJingleLengthMs: 6325,
+    scrollItemZoom: 400,
+    scrollItemPosition: [74, 128],
+    scrollTitle: "You have completed Forgettable Tale...",
+    scrollItemId: KELDA_HOPS,
+    rewardText: ["2 Quest Points", "5,000 Farming XP", "5,000 Cooking XP", "2 Mature Dwarven Stouts"],
     questPoints: 2,
     xpRewards: [
       { skillId: Skill.COOKING.getIndex(), amount: 5000, label: "Cooking" },
@@ -1758,9 +1797,11 @@ const LISTENING_VARIANT = "exploring-the-closed-tunnel-room-2-listening-in-on-th
     api.onNpcInteraction(name, { "Talk-to": talkDirector });
   }
   api.onObjectInteraction(handleObjectInteraction);
+  api.onCustomEvent("minecarts:closed-tunnel", rideIntoTunnel);
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.onItemAction(handleItemAction);
   api.onCanUseItem(interceptPubMeal);
   api.onPlayerLogin(handleLogin);
+  api.onPlayerLogout(({ player }) => hopGrowth.stop(player));
   api.onCustomEvent("player:bootstrap-complete", handleBootstrap);
 };

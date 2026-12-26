@@ -18,7 +18,9 @@ const COLUMN_TRACK_ID = 4;
 const COLUMN_EVENT = 10;
 const EVENT_TYPES = {
   "easter-2026": 1,
+  "halloween-2024": 2,
   "halloween-2025": 2,
+  "halloween-2026": 2,
   "christmas-2025": 3,
   "christmas-2026": 3,
 };

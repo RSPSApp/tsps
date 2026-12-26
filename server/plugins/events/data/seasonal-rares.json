@@ -81,7 +81,7 @@
   },
   {
     "key": "halloween-green-mask",
-    "event": "halloween-2025",
+    "event": "halloween-2026",
     "item": "halloweenmask_green",
     "id": 1053,
     "enabled": true,
@@ -91,7 +91,7 @@
   },
   {
     "key": "halloween-blue-mask",
-    "event": "halloween-2025",
+    "event": "halloween-2026",
     "item": "halloweenmask_blue",
     "id": 1055,
     "enabled": true,
@@ -101,7 +101,7 @@
   },
   {
     "key": "halloween-red-mask",
-    "event": "halloween-2025",
+    "event": "halloween-2026",
     "item": "halloweenmask_red",
     "id": 1057,
     "enabled": true,
@@ -111,7 +111,7 @@
   },
   {
     "key": "halloween-pumpkin",
-    "event": "halloween-2025",
+    "event": "halloween-2026",
     "item": "pumpkin",
     "id": 1959,
     "enabled": true,

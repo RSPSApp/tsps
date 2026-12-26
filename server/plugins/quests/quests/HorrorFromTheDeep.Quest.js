@@ -23,8 +23,9 @@
  * copy, its ladder back up, and the real top floor's staircase (where the repair leaves the
  * player) back down into the copy. Once complete, the real lighthouse and basement are used.
  *
- * The mother cycles through its six weaknesses: first 28 ticks after she appears, then every
- * 30 (capture ticks 1592-2190). Damage is gated against the current phase.
+ * The mother cycles through its six weaknesses: first 28 ticks after she lands, then every
+ * 30 (capture ticks 1592-2190). Damage is gated against the current phase. Her attacks are in
+ * ../horrorfromthedeep/Mother.HorrorFromTheDeep.js.
  * Gaps: the salvaged-prayerbook screen and the post-quest bookcase are not simulated. After the
  * casket exchange, his talk opens the Lighthouse Store. Sword and arrow wall offerings are
  * matched by item name rather than the cache weapon category.
@@ -39,6 +40,11 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
     Location,
   } = api.core;
   const { registerQuest, refreshQuestList } = require("../QuestRuntime");
+  const createTalks = require("../horrorfromthedeep/Talk.HorrorFromTheDeep");
+  const { ownsAnywhere } = require("../OwnedItems.Quests");
+  const { taken } = require("../../world/Landing");
+  const { setRecordedHead } = require("../horrorfromthedeep/Chatheads.HorrorFromTheDeep");
+  const { motherCombat } = require("../horrorfromthedeep/Mother.HorrorFromTheDeep");
 
   const LARRISSA_NPC_IDS = new Set([NpcIdentifiers.LARRISSA, NpcIdentifiers.LARRISSA_2]);
   const JOSSIK_DUNGEON_ID = NpcIdentifiers.JOSSIK_2; // 4424, seated in the cave during the quest
@@ -53,21 +59,26 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
     [4, NpcIdentifiers.DAGANNOTH_10], // 978
     [6, DAGANNOTH_JR_ID],
   ]);
-  // Where it rises, from five recorded scenes (rsprox captures, rev 243, the player on 2517,4633 each time):
+  // Where it rises, from six recorded scenes (rsprox captures, rev 243, the player on 2517,4633 each time):
   // local 1002632 ticks 922 and 1403 and 1003149 tick 1514 on 2509,4637, where it stays until it lands;
   // 1002955 tick 14631 on 2506,4643 and 1003193 tick 4063 on 2507,4646, where it walks three tiles east,
-  // ashore, on ticks 3, 4 and 6. Ours: which of the three it takes is an even pick.
+  // ashore, on ticks 3, 4 and 6; so it does from 2508,4636 (rsprox.com bddf481588aa420ea6249abd7f2f843b ticks
+  // 2037-2045). Ours: which of the four it takes is an even pick.
   const DAGANNOTH_JR_EMERGENCES = [
     { x: 2509, y: 4637, z: 0, walks: false },
     { x: 2506, y: 4643, z: 0, walks: true },
     { x: 2507, y: 4646, z: 0, walks: true },
+    { x: 2508, y: 4636, z: 0, walks: true },
   ];
   const DAGANNOTH_JR_WALK_TICKS = new Set([3, 4, 6]);
   const DAGANNOTH_JR_ARRIVAL_TICKS = 8;
   const IGNORE_CLIPPING_FLAG = "movement:ignore-clipping"; // MovementQueue.IGNORE_CLIPPING_FLAG
-  // Ticks 1583-1592: the camera moves over the cave, then the mother lands at 2517,4653 8 ticks later.
-  const MOTHER_TILE = { x: 2517, y: 4653, z: 0 };
-  const MOTHER_ARRIVAL_TICKS = 8;
+  // The camera moves over the cave, the mother rises a tick later and lands 8 ticks after that, on 2517,4653 (local
+  // 1002632 tick 1592) or 2516,4643 (bddf4815 tick 2166). Three more recordings have her land out of the player's view.
+  // Ours: which of the two is an even pick.
+  const MOTHER_LANDINGS = [{ x: 2517, y: 4653, z: 0 }, { x: 2516, y: 4643, z: 0 }];
+  const MOTHER_RISE_TICK = 1;
+  const MOTHER_ARRIVAL_TICKS = MOTHER_RISE_TICK + 8;
   // Before that she climbs out of the water in front of the camera (#7645): she rises on 2506,4642 as
   // horror_dagganoth_aira (980) and walks a tile east with each new form, airb (981) at 2 ticks, airc (982) at
   // 4 and white (983) at 6 (rsprox captures, rev 243: local 1002955 ticks 14759-14767, 1003149 ticks 1639-1647).
@@ -80,7 +91,6 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
   ]);
   const MOTHER_WALK_TICKS = new Set([2, 4, 6]);
   const DAGANNOTH_ARRIVAL_SOUND = 1618; // dagganoth_chitters
-  const MOTHER_ARRIVAL_SOUND = 2582; // pick2
   // Tick 1584: dagganoth_chitters from 2506,4642 as her scene starts; tick 1620 on: dagganoth_changes
   // from her tile on every colour change. Both are area sounds of radius 10.
   const MOTHER_SCENE_SOUND = { id: 1618, x: 2506, y: 4642 };
@@ -91,16 +101,21 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
   const CAMERA_RATES = { rate: 50, rate2: 10 };
   const MOTHER_FIRST_PHASE_TICKS = 28;
   const MOTHER_PHASE_TICKS = 30;
+  /** Both bosses get a hitpoint back every 20 ticks (rsprox.com 5d4fad13f5f447e281cab63cdba12507 ticks 14652-14732,
+   * bddf481588aa420ea6249abd7f2f843b ticks 2199-2519; the Wiki says so of the first). */
+  const BOSS_REGEN_TICKS = 20;
+  /** Wiki (Dagannoth (Horror from the Deep)): "a 10-minute despawn timer where if not killed within that time, it will vanish". */
+  const DAGANNOTH_JR_STAYS_TICKS = 1000;
   // Capture ticks 1592-2190: the forms she cycles through (horror_dagganoth_air 983 ... ranged 987).
   // Spell IDs below are CombatSpell.spellId() values.
-  // Overheads: Transcript:Horror_from_the_Deep, "When dagannoth mother changes to <colour>". The
-  // capture's red one has six k's ("Sssssrrrkkkkkk"); this keeps the Wiki's five.
+  // Overheads: Transcript:Horror_from_the_Deep, "When dagannoth mother changes to <colour>", and three rsprox.com
+  // recordings; the red one's six k's are theirs (5d4fad13f5f447e281cab63cdba12507 tick 14885), the Wiki has five.
   const MOTHER_PHASES = [
     { colour: "white", weakness: "air", npcId: NpcIdentifiers.DAGANNOTH_MOTHER_4, overhead: "Tktktktktktkt" },
     { colour: "blue", weakness: "water", npcId: NpcIdentifiers.DAGANNOTH_MOTHER_5, overhead: "Krrrrrrk" },
     { colour: "orange", weakness: "melee", npcId: NpcIdentifiers.DAGANNOTH_MOTHER_9, overhead: "Chkhkhkhkhk" },
     { colour: "brown", weakness: "earth", npcId: NpcIdentifiers.DAGANNOTH_MOTHER_7, overhead: "Krrrrrrssssssss" },
-    { colour: "red", weakness: "fire", npcId: NpcIdentifiers.DAGANNOTH_MOTHER_6, overhead: "Sssssrrrkkkkk" },
+    { colour: "red", weakness: "fire", npcId: NpcIdentifiers.DAGANNOTH_MOTHER_6, overhead: "Sssssrrrkkkkkk" },
     { colour: "green", weakness: "ranged", npcId: NpcIdentifiers.DAGANNOTH_MOTHER_8, overhead: "Krkrkrkrkrkrkrkr" },
   ];
   const DAGANNOTH_MOTHER_ID = MOTHER_PHASES[0].npcId; // 983, as she appears
@@ -153,9 +168,33 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
   const BASEMENT_LANDING = new Location(2519, 9995, 0);
   // The quest transcript page (npc-dialogues.json "Horror from the Deep") and its variants.
   const PAGE = "Horror from the Deep";
+  /** The quest's own talks: its page, and Jossik's about the casket on his. His others, Gunnjorn's and Larrissa's are not. */
+  const Talk = createTalks(({ startedOn, playing }) => startedOn != null
+    && (playing?.page === PAGE || (playing?.page === "Jossik" && playing.variant === CASKET_VARIANT)));
+  /** The talk the quest has for the player's state, with an owner of its own. */
+  function openTalk({ player, npc, npcId }) {
+    const request = { player, npc, npcId, handled: false };
+    api.emitCustomEvent("npc-dialogue:start", request);
+    return request.handled;
+  }
+  /** Plays one of the page's talks that no Talk-to begins, with an owner of its own. */
+  const play = (player, npcId, variant, select) =>
+    require("../QuestRuntime").startTranscript(api, player, npcId, PAGE, variant, select, null, { scoped: true });
+  /** The pages whose lines were recorded: the quest's, and Jossik's with the casket. */
+  const HEAD_PAGES = new Set([PAGE, "Jossik"]);
+  const CASKET_VARIANT = "initial-dialogue-after-horror-from-the-deep";
+  /** What Rewards opens on in place of that talk's two greetings; its own variant in the data is only this line. */
+  const REWARDS_LINE = "Ah yes, I wanted to talk to you about the casket you found on that monster's corpse...";
+  const GREETINGS = 2;
+  /** That talk's conditions "If the player has the rusty casket:" and "If the player dropped it after obtaining it:". */
+  const WITH_CASKET_ID = "hD2VgZ";
+  const CASKET_DROPPED_ID = "cx3iZU";
   const MOTHER_KILLED_VARIANT = "upon-killing-the-dagannoth-mother";
   const DAGANNOTH_KILLED_VARIANT = "upon-killing-the-dagannoth-or-talking-to-jossik";
   const LADDER_BEFORE_REPAIR_VARIANT = "talking-to-larrissa-inside-the-lighthouse-attempting-to-climb-down-the-iron-ladder-before-fixing-the-lighthouse";
+  const BOOKCASE_VARIANT = "talking-to-larrissa-inside-the-lighthouse-searching-the-bookcase-in-the-floornumber-uk-1";
+  const BOOKCASE_QUESTION_ID = "dToh2f";
+  const WALL_STARTED_VARIANT = "returning-to-larrissa-using-a-valid-sword-on-the-strange-wall-talking-to-larrissa-after-starting-to-put-things-in-the-strange-wall";
   const DOOR_BEFORE_BRIDGE_VARIANT = "getting-the-key-attempting-to-enter-the-lighthouse-before-repairing-the-bridge";
   // Capture tick 994 (and the real basement at 2519,9994 once complete): the basement's ladder
   // lands beside the ground floor's, on the copy's 2446,4604 or the real 2510,3644.
@@ -298,6 +337,8 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
   const scenesByPlayer = new Map();
   const lighthouseJossikByPlayer = new WeakMap();
   const JOSSIK_LIGHTHOUSE = { x: 2509, y: 3639, z: 1 };
+  /** The tiles he was seen on: rsprox.net 4254 ticks 1-15 and 4255 ticks 62-95 (revision 239, one normal world). */
+  const JOSSIK_LIGHTHOUSE_WALK = { minX: 2506, minY: 3638, maxX: 2512, maxY: 3642 };
 
   // A completed account has every step's flag (its login sends varbits 35-48 all as 1,
   // rsprox_transcripts/224/01512.txt), however the quest was completed: a Leagues quest pack or
@@ -433,7 +474,10 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
       return "upon-killing-the-dagannoth-or-talking-to-jossik-talking-to-larrissa-after-killing-the-dagannoth";
     }
     if (stage >= STAGE_REPAIRED_LIGHTHOUSE) {
-      return inside ? "returning-to-larrissa" : "returning-to-larrissa-talking-to-larrissa-outside";
+      if (!inside) return "returning-to-larrissa-talking-to-larrissa-outside";
+      // With only some of the offerings in the wall she says less (Transcript:Horror from the Deep).
+      const offered = WALL_BITS.filter((bit) => hasFlag(player, bit)).length;
+      return offered > 0 && offered < WALL_BITS.length ? WALL_STARTED_VARIANT : "returning-to-larrissa";
     }
     if (stage >= STAGE_SPOKEN_INSIDE) {
       return inside
@@ -470,12 +514,13 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
     const { player, npcId } = event;
     if (!player || !LARRISSA_NPC_IDS.has(npcId)) return;
     const stage = quest.getStage(player);
-    if (stage === STAGE_STARTED && event.text === KEY_RETURNED_LINE
-      && bridgesFixed(player) && (hasItem(player, LIGHTHOUSE_KEY) || hasFlag(player, FLAG_DOOR_UNLOCKED))) {
+    // Ours: asked again as the line is continued, for a key dropped while she talks.
+    const mayGoIn = () => bridgesFixed(player) && (hasItem(player, LIGHTHOUSE_KEY) || hasFlag(player, FLAG_DOOR_UNLOCKED));
+    if (stage === STAGE_STARTED && event.text === KEY_RETURNED_LINE && mayGoIn()) {
       const previous = event.after;
       event.after = () => {
         previous?.();
-        if (quest.getStage(player) === STAGE_STARTED) quest.setStage(player, STAGE_ENTERED_LIGHTHOUSE);
+        if (quest.getStage(player) === STAGE_STARTED && mayGoIn()) quest.setStage(player, STAGE_ENTERED_LIGHTHOUSE);
       };
       return;
     }
@@ -489,7 +534,7 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
     // Once complete, Jossik opens with the casket exchange until it has been
     // handed in; afterwards his shop talk opens the Lighthouse Store.
     if (stage >= STAGE_COMPLETE) {
-      return hasFlag(player, FLAG_BOOK_CLAIMED) ? "subsequent-dialogue" : "initial-dialogue-after-horror-from-the-deep";
+      return hasFlag(player, FLAG_BOOK_CLAIMED) ? "subsequent-dialogue" : CASKET_VARIANT;
     }
     if (npcId !== JOSSIK_DUNGEON_ID) return null;
     if (stage >= STAGE_DEFEATED_DAGANNOTH) return "upon-killing-the-dagannoth-or-talking-to-jossik";
@@ -518,9 +563,11 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
       z: JOSSIK_LIGHTHOUSE.z,
       owner: player,
       ownerOnly: true,
-      wanderRadius: 1,
+      wanderRadius: 3,
     });
-    if (npc) lighthouseJossikByPlayer.set(player, npc);
+    if (!npc) return;
+    npc.getMovementCoordinator?.().setWanderBounds(JOSSIK_LIGHTHOUSE_WALK);
+    lighthouseJossikByPlayer.set(player, npc);
   }
 
   function clearLighthouseJossik(player) {
@@ -539,7 +586,8 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
 
   function gunnjornVariant(player) {
     if (quest.getStage(player) !== STAGE_STARTED) return null;
-    if (hasItem(player, LIGHTHOUSE_KEY)) return null; // default Gunnjorn page
+    // His default page: the key is not lost, only banked or on the ground, or the door no longer needs it.
+    if (ownsAnywhere(api, player, LIGHTHOUSE_KEY) || hasFlag(player, FLAG_DOOR_UNLOCKED)) return null;
     return hasFlag(player, FLAG_KEY_GIVEN)
       ? "getting-the-key-after-obtaining-the-key"
       : "getting-the-key";
@@ -562,6 +610,7 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
    */
   function talkToGunnjorn(event) {
     const { player } = event;
+    if (event.npcId !== GUNNJORN_NPC_ID) return false;
     const variant = gunnjornVariant(player);
     if (!variant) return false;
     const roomy = freeSlots(player) >= 1;
@@ -572,6 +621,20 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
       select: (steps) => steps.filter((step) =>
         roomy ? step.id !== "RSeXNc" && step.id !== "zQMARq" : step.id !== "Wh6Z8x" && step.id !== "fpqzrz"),
     });
+    return true;
+  }
+
+  /** human_reachforladder: live plays it down these ladders too, not human_pickupfloor (rsprox.com
+   * 5d4fad13f5f447e281cab63cdba12507 ticks 14475 and 14582, and the other three recordings). */
+  const CLIMB_ANIMATION = 828;
+  /** The first talk opens on the player's "Hello there.", which the Wiki leaves out (rsprox.com
+   * 5d4fad13f5f447e281cab63cdba12507 tick 13605, and the other three recordings). */
+  function talkToLarrissa(event) {
+    const { player, npc, npcId } = event;
+    if (!LARRISSA_NPC_IDS.has(npcId) || quest.isComplete(player)) return false;
+    if (quest.isStarted(player)) return openTalk(event);
+    api.emitCustomEvent("npc-dialogue:start", { player, npc, npcId, variant: larrissaVariant(player, npcId),
+      select: (steps) => [{ player: "Hello there." }, ...steps] });
     return true;
   }
 
@@ -630,7 +693,7 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
     // Held while a boss arrives.
     if (scenesByPlayer.get(player)?.held) return;
     if (move.refuse === LADDER_BEFORE_REPAIR_VARIANT) {
-      require("../QuestRuntime").startTranscript(api, player, NpcIdentifiers.LARRISSA_2, PAGE, move.refuse);
+      play(player, NpcIdentifiers.LARRISSA_2, move.refuse);
       return;
     }
     if (move.refuse) {
@@ -640,7 +703,7 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
     api.emitCustomEvent(move.up ? "ladders:climbUp" : "ladders:climbDown", {
       player,
       destination: move.destination,
-      ...(move.staircase ? { animate: false } : {}),
+      ...(move.staircase ? { animate: false } : { animation: CLIMB_ANIMATION }),
       // Leaving the cave takes the player's dagannoth and its hint arrow with it (capture tick 976).
       ...(move.leavesCave ? { onArrival: () => leaveCave(player, move.keepsMother === true) } : {}),
     });
@@ -659,9 +722,53 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
     player.getPacketSender().sendEntityHintRemoval();
   }
 
+  /** Rewards asks about the casket too, until it is handed in (rsprox.com c3e724855b63454b9477ec92b5ecc275 tick 6311). */
+  function askForRewards({ player, npc, npcId }) {
+    if (npcId !== NpcIdentifiers.JOSSIK || !quest.isComplete(player) || hasFlag(player, FLAG_BOOK_CLAIMED)) return false;
+    api.emitCustomEvent("npc-dialogue:start", { player, npc, npcId, variant: CASKET_VARIANT,
+      select: (steps) => [{ npc: REWARDS_LINE }, ...confirmedTwice(steps).slice(GREETINGS)] });
+    return true;
+  }
+
+  function talkToJossik(event) {
+    const { player, npc, npcId } = event;
+    if (!JOSSIK_NPC_IDS.has(npcId)) return false;
+    if (!quest.isComplete(player)) return jossikVariant(player, npcId) !== null && openTalk(event);
+    if (hasFlag(player, FLAG_BOOK_CLAIMED)) return false;
+    api.emitCustomEvent("npc-dialogue:start", { player, npc, npcId, variant: CASKET_VARIANT, select: confirmedTwice });
+    return true;
+  }
+
+  /**
+   * The casket's words are asked for twice whether or not the player has it. The data's branch without it goes from the
+   * first answer straight to the book; its options get the steps of the branch with it here. rsprox.net 90 ticks 4616-4628
+   * (revision 227, a Leagues V world) has the second question there too, and the first menu with its fourth option.
+   */
+  function confirmedTwice(steps) {
+    const choiceOf = (list) => list?.find((step) => step.type === "choice");
+    const asked = choiceOf(steps.find(({ id }) => id === WITH_CASKET_ID)?.steps);
+    if (!asked) return steps;
+    const mend = (list) => list.map((step) => {
+      if (step.id !== CASKET_DROPPED_ID) return step.steps ? { ...step, steps: mend(step.steps) } : step;
+      return { ...step, steps: step.steps.map((inner) => inner.type !== "choice" ? inner : { ...inner,
+        options: inner.options.map((option) => asked.options.find(({ text }) => text === option.text) ?? option) }) };
+    });
+    return mend(steps);
+  }
+
   function prayerbookStatus(request) {
     request.claimed = quest.isComplete(request.player) && hasFlag(request.player, FLAG_BOOK_CLAIMED);
   }
+
+  /**
+   * The casket is the player's but not in the pack: in the bank, a grave, at Death's Office or with an item retrieval service.
+   * Wiki (Rusty casket): then he asks for it; one on the ground he has picked up himself.
+   */
+  function casketStored(player) {
+    return !hasItem(player, RUSTY_CASKET) && ownsAnywhere(api, player, RUSTY_CASKET, { ground: false });
+  }
+
+  const missingBooks = (player) => [MANUAL, DIARY, JOURNAL].filter((book) => !ownsAnywhere(api, player, book));
 
   /** Answer the bookcase prose conditions; everything else belongs to another plugin. */
   function answerCondition({ player, npcId, text }) {
@@ -669,16 +776,17 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
     const value = String(text).toLowerCase();
     if (value.includes("rusty casket")) {
       const hasCasket = hasItem(player, RUSTY_CASKET);
-      if (value.includes("does not have")) return !hasCasket;
-      if (value.includes("stored somewhere")) return false;
+      const stored = !hasCasket && casketStored(player);
+      if (value.includes("stored somewhere")) return stored;
+      if (value.includes("does not have")) return !hasCasket && !stored;
       return hasCasket;
     }
     if (value.includes("dropped it after obtaining it")) return !hasItem(player, RUSTY_CASKET);
     if (value.includes("full inventory")) return freeSlots(player) === 0;
     if (!value.includes("inventory space")) return null;
     const slots = freeSlots(player);
-    if (value.includes("three open inventory spaces")) return slots < 3;
-    if (value.includes("space for all three")) return slots >= 3;
+    if (value.includes("three open inventory spaces")) return slots < missingBooks(player).length;
+    if (value.includes("space for all three")) return slots >= missingBooks(player).length;
     if (value.includes("does not have an open inventory space")) return slots < 1;
     if (value.includes("does have inventory space")) return slots >= 1;
     return null;
@@ -692,7 +800,7 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
 
   function handleStartHook(event) {
     const { player, npcId, hook } = event;
-    if (!LARRISSA_NPC_IDS.has(npcId) || hook !== START_HOOK) return;
+    if (!LARRISSA_NPC_IDS.has(npcId) || hook !== START_HOOK || Talk.endsAtHook(event)) return;
     if (quest.getStage(player) >= STAGE_STARTED) return;
     if (!barcrawlComplete(player)) {
       event.end = true;
@@ -720,8 +828,12 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
     // after them. A quest dagannoth hunts its owner across the cave; the open-world leash from the
     // spawn tile would drop a player who stands back from it.
     npc?.setFlag?.("combat:keep-target");
+    npc?.setStatRestoreTicks?.(BOSS_REGEN_TICKS);
     return npc;
   }
+
+  /** Whether something else has the player: a death, a teleport or a forced move, from its start to its landing. */
+  const away = (player) => taken(player) || player.getForceMovement?.() != null;
 
   /** Whether the player is still where their scene began: logged in, alive and in the cave copy. */
   function staysInScene(player) {
@@ -742,7 +854,7 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
    * 1 for ticks 921-930 and 1583-1592, and a Take clicked on tick 1573 waited until 1592), then gives the
    * camera back a tick later. `onTick` runs on each tick before the arrival and `arrive` on tick
    * `arrivalTicks`. The scene, its boss and the hold end at once if the player dies, leaves the cave copy
-   * (a teleport, Death's office) or logs out, and when a new scene replaces it.
+   * (a teleport, Death's office), is moved or logs out, and when a new scene replaces it.
    */
   function runScene(player, arrivalTicks, { onTick, arrive, engage }) {
     const scene = { held: true, task: null };
@@ -750,7 +862,7 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
     holdPlayer(player, true);
     scene.task = everyTick(scene, (tick) => {
       if (scenesByPlayer.get(player) !== scene) return true;
-      if (!staysInScene(player)) {
+      if (!staysInScene(player) || away(player)) {
         clearBoss(player);
         player.getPacketSender().sendEntityHintRemoval();
         return true;
@@ -771,6 +883,16 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
       endScene(player);
       return true;
     });
+  }
+
+  /**
+   * A click on the world does nothing while a boss arrives: Jossik clicked then says nothing (rsprox.com
+   * 1a591ab3cbb643cba9f693cd25873639 tick 1640). Ours: the click is dropped, where live keeps it until the player is let
+   * go (the same recording, ticks 1521-1522 and 1644-1647). Not the shared holdSceneClicks: the scene has no box of its own
+   * for Escape, the tabs and the run orb to break off, so those, prayers and taking worn items off answer at once, as on any tick.
+   */
+  function holdWorldClicks(event) {
+    if (scenesByPlayer.get(event.player)?.held) event.handled = true;
   }
 
   /** Ends the player's scene, if one is running: its task stops, the hold goes and the camera is given back. */
@@ -817,8 +939,27 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
         followCamera(DAGANNOTH_JR_ARRIVAL_TICKS);
         // With no free tile near the player it comes ashore where it stands, not left in the scene's hold.
         land(npc, dagannothLanding(player, npc) ?? npc.getLocation());
+        watchDagannoth(player, npc);
       },
       engage: () => npc.getCombat?.()?.attack(player),
+    });
+  }
+
+  /** Lets go of a boss that is no longer in the world though nobody was credited with its death. */
+  function forgetBoss(player, npc) {
+    if (bossesByPlayer.get(player) !== npc) return;
+    clearBoss(player);
+    player.getPacketSender().sendEntityHintRemoval();
+  }
+
+  /** It leaves after ten minutes; Jossik's talk then begins the fight again. */
+  function watchDagannoth(player, npc) {
+    everyTick(npc, (tick) => {
+      if (bossesByPlayer.get(player) !== npc) return true;
+      const gone = npc.isRegistered?.() === false;
+      if (!gone && (tick < DAGANNOTH_JR_STAYS_TICKS || (npc.getHitpoints?.() ?? 1) <= 0)) return false;
+      forgetBoss(player, npc);
+      return true;
     });
   }
 
@@ -854,29 +995,34 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
   }
 
   /**
-   * Capture ticks 1583-1593: after Jossik's "That was one of its babies...", the camera moves over
-   * the cave (2514,4645, height 500) looking at 2509,4644, the chittering sounds from 2506,4642 and the
-   * hint arrow marks the mother. She walks out of the water there in her emerge forms (see
-   * MOTHER_EMERGE_FORMS), and 8 ticks later lands at 2517,4653, white (983), and attacks; the camera is
-   * given back a tick later.
+   * After Jossik's "That was one of its babies..." the camera moves over the cave (2514,4645, height 500). A tick
+   * later it looks at 2509,4644, the chittering sounds from 2506,4642 and the hint arrow marks the mother (rsprox.com
+   * bddf481588aa420ea6249abd7f2f843b ticks 2157-2167, and three more). She walks out of the water there in her emerge
+   * forms (see MOTHER_EMERGE_FORMS), and 8 ticks later lands (MOTHER_LANDINGS), white (983), and attacks; the camera
+   * is given back a tick after that.
    */
   function summonMother(player) {
     clearBoss(player);
     const sender = player.getPacketSender();
     sender.sendCameraMoveTo(2514, 4645, 500, CAMERA_RATES);
-    const npc = spawnOwned(player, DAGANNOTH_MOTHER_ID, MOTHER_EMERGE_TILE);
-    if (npc) {
-      setEmerging(npc, true);
-      npc.setNpcTransformationId?.(MOTHER_EMERGE_FORMS.get(0));
-      bossesByPlayer.set(player, npc);
-      sender.sendEntityHint(npc);
-    }
-    sender.sendAreaSound(MOTHER_SCENE_SOUND.id, MOTHER_SCENE_SOUND.x, MOTHER_SCENE_SOUND.y, MOTHER_TILE.z, 1, 0, AREA_SOUND_RADIUS);
-    sender.sendCameraLookAt(2509, 4644, 100, CAMERA_RATES);
+    let npc = null;
+    const rise = () => {
+      npc = spawnOwned(player, DAGANNOTH_MOTHER_ID, MOTHER_EMERGE_TILE);
+      if (npc) {
+        setEmerging(npc, true);
+        npc.setNpcTransformationId?.(MOTHER_EMERGE_FORMS.get(0));
+        bossesByPlayer.set(player, npc);
+        sender.sendEntityHint(npc);
+      }
+      sender.sendAreaSound(MOTHER_SCENE_SOUND.id, MOTHER_SCENE_SOUND.x, MOTHER_SCENE_SOUND.y, MOTHER_EMERGE_TILE.z, 1, 0, AREA_SOUND_RADIUS);
+      sender.sendCameraLookAt(2509, 4644, 100, CAMERA_RATES);
+    };
     runScene(player, MOTHER_ARRIVAL_TICKS, {
       onTick(tick) {
-        if (npc && MOTHER_WALK_TICKS.has(tick)) stepAshore(npc);
-        const form = MOTHER_EMERGE_FORMS.get(tick);
+        if (tick === MOTHER_RISE_TICK) return rise();
+        const risen = tick - MOTHER_RISE_TICK;
+        if (npc && MOTHER_WALK_TICKS.has(risen)) stepAshore(npc);
+        const form = MOTHER_EMERGE_FORMS.get(risen);
         if (form !== undefined) npc?.setNpcTransformationId?.(form);
       },
       arrive: () => npc && motherArrives(player, npc),
@@ -885,11 +1031,11 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
   }
 
   function motherArrives(player, npc) {
-    land(npc, new Location(MOTHER_TILE.x, MOTHER_TILE.y, MOTHER_TILE.z));
+    const landing = MOTHER_LANDINGS[Math.floor(Math.random() * MOTHER_LANDINGS.length)];
+    land(npc, new Location(landing.x, landing.y, landing.z));
     const state = { npc, ticks: 0, next: MOTHER_FIRST_PHASE_TICKS, phase: 0, task: null };
     motherPhasesByPlayer.set(player, state);
     npc.setNpcTransformationId?.(MOTHER_PHASES[state.phase].npcId);
-    player.getPacketSender().sendSoundEffect(MOTHER_ARRIVAL_SOUND, 1, 0);
     startMotherPhaseTask(player, state);
   }
 
@@ -942,11 +1088,17 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
   function handleAction(event) {
     const { player, npcId, stepId } = event;
     if (!player) return;
+    if (Talk.endsAtStep(event)) return;
     if (npcId === GUNNJORN_NPC_ID && (stepId === "Wh6Z8x" || stepId === "fpqzrz")) {
-      if (!hasItem(player, LIGHTHOUSE_KEY)) {
-        player.getInventory().adds(LIGHTHOUSE_KEY, 1);
-        if (hasItem(player, LIGHTHOUSE_KEY)) setFlag(player, FLAG_KEY_GIVEN, true);
+      if (freeSlots(player) < 1 || ownsAnywhere(api, player, LIGHTHOUSE_KEY)) {
+        // Ours: the pack filled up while he talked, or the lost key turned up. No key, and he doesn't say "Here you go."
+        event.handled = true;
+        event.end = true;
+        if (freeSlots(player) < 1) player.getInventory().full?.();
+        return;
       }
+      player.getInventory().adds(LIGHTHOUSE_KEY, 1);
+      setFlag(player, FLAG_KEY_GIVEN, true);
       return;
     }
     if (npcId === JOSSIK_DUNGEON_ID && stepId === SPAWN_DAGANNOTH_ACTION_ID) {
@@ -958,6 +1110,10 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
     if (npcId === JOSSIK_DUNGEON_ID && stepId === SPAWN_MOTHER_ACTION_ID) {
       if (quest.getStage(player) < STAGE_DEFEATED_DAGANNOTH || quest.isComplete(player)) return;
       summonMother(player);
+      return;
+    }
+    if (stepId === BOOKCASE_QUESTION_ID) {
+      event.box = { statement: true };
       return;
     }
     if (stepId === WALL_PLACE_ACTION_ID) {
@@ -973,11 +1129,17 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
     if (godBook !== undefined) {
       event.handled = true;
       if (hasFlag(player, FLAG_BOOK_CLAIMED)) return;
+      if (casketStored(player)) {
+        // Ours: put away while he talked. He says what he says to one who comes without it, and gives nothing.
+        event.steps = [{ player: "I have it stored safely." }, { npc: "Well, bring it here and let's take a look at it!" }, { type: "end" }];
+        return;
+      }
       // The casket is handed over; if it was lost the dialogue says Jossik
       // already picked it up, so nothing is consumed.
       if (hasItem(player, RUSTY_CASKET)) player.getInventory().deleteNumber(RUSTY_CASKET, 1);
       if (freeSlots(player) < 1) {
         player.sendMessage("You need an open inventory space to take the book.");
+        event.end = true;
         return;
       }
       player.getInventory().adds(godBook, 1);
@@ -986,16 +1148,11 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
       return;
     }
     const book = BOOK_ACTIONS.get(stepId);
-    if (book !== undefined) {
-      if (freeSlots(player) >= 1) player.getInventory().adds(book, 1);
-      return;
-    }
-    if (stepId === "yT1TRy") {
-      if (freeSlots(player) < 3) return;
-      player.getInventory().adds(MANUAL, 1);
-      player.getInventory().adds(DIARY, 1);
-      player.getInventory().adds(JOURNAL, 1);
-    }
+    if (book === undefined && stepId !== "yT1TRy") return;
+    // Ours: a book the player still has anywhere is not handed out again.
+    const wanted = missingBooks(player).filter((itemId) => book === undefined || itemId === book);
+    if (!wanted.length) player.sendMessage("There is nothing else of interest here.");
+    else if (freeSlots(player) >= wanted.length) for (const itemId of wanted) player.getInventory().adds(itemId, 1);
   }
 
   function handleNpcDeath(event) {
@@ -1010,13 +1167,16 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
       if (bossesByPlayer.get(owner) === event.npc) bossesByPlayer.delete(owner);
       if (quest.getStage(owner) >= STAGE_DEFEATED_DAGANNOTH && !quest.isComplete(owner)) {
         quest.complete(owner);
+        owner.getPacketSender().sendEntityHintRemoval();
+        // Ours: a player who died with her, is leaving by a teleport or is being moved goes where that takes them.
+        if (away(owner)) return;
         // Transcript: "(The player is teleported to outside the strange wall.)", then the player and Jossik's
         // lines. Capture tick 2396: the real basement south of the wall, and the hint arrow goes.
         owner.moveTo(COMPLETION_LANDING);
-        owner.getPacketSender().sendEntityHintRemoval();
-        // The variant's first two steps are the completion and the teleport, done here; the rest is the spoken lines.
-        require("../QuestRuntime").startTranscript(api, owner, JOSSIK_DUNGEON_ID, PAGE, MOTHER_KILLED_VARIANT,
-          (steps) => steps.filter((step) => step.type !== "action"));
+        // The variant's first two steps are the completion and the teleport, done here; the rest is the spoken lines, which
+        // come as the scroll closes (rsprox.com bddf481588aa420ea6249abd7f2f843b tick 2614).
+        require("../QuestRuntime").afterCompletionScroll(owner, () => !away(owner) && play(owner, JOSSIK_DUNGEON_ID, MOTHER_KILLED_VARIANT,
+          (steps) => steps.filter((step) => step.type !== "action")));
       }
       return;
     }
@@ -1029,8 +1189,8 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
       // player's "Okay, now that the creature's dead..." (the variant's first line ends his basement talk).
       quest.setStage(player, STAGE_DEFEATED_DAGANNOTH);
       player.getPacketSender().sendEntityHintRemoval();
-      require("../QuestRuntime").startTranscript(api, player, JOSSIK_DUNGEON_ID, PAGE, DAGANNOTH_KILLED_VARIANT,
-        (steps) => steps.slice(1));
+      if (away(player)) return;
+      play(player, JOSSIK_DUNGEON_ID, DAGANNOTH_KILLED_VARIANT, (steps) => steps.slice(1));
     }
   }
 
@@ -1040,21 +1200,26 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
     return state?.npc === npc ? state : null;
   }
 
-  function handleMotherHit({ npc, hit }) {
-    const state = motherPhaseFor(npc);
-    const attacker = hit?.getAttacker?.();
-    if (!state || !attacker || attacker !== npc.getOwner?.()) return;
+  /** The style of a hit as the mother's colours name them: "melee", "ranged", a spell's element, or null. */
+  function weaknessHitBy(hit, combatType) {
+    const { CombatType } = api.core;
+    if (combatType === CombatType.MELEE) return "melee";
+    if (combatType === CombatType.RANGED) return "ranged";
+    if (combatType !== CombatType.MAGIC) return null;
+    // While the hit is rolled only its cast has the spell.
+    const spell = hit.getSpellContext?.()?.spell ?? hit.getSpell?.();
+    return ELEMENTAL_SPELLS.get(spell?.spellId?.()) ?? null;
+  }
 
-    const phase = MOTHER_PHASES[state.phase];
-    const combatType = hit.getCombatType?.();
-    let weakness = null;
-    if (combatType === api.core.CombatType.MELEE) weakness = "melee";
-    else if (combatType === api.core.CombatType.RANGED) weakness = "ranged";
-    else if (combatType === api.core.CombatType.MAGIC) {
-      const spellId = hit.getSpell?.()?.spellId?.();
-      weakness = ELEMENTAL_SPELLS.get(spellId) ?? null;
-    }
-    if (weakness !== phase.weakness) hit.setTotalDamage(0);
+  /**
+   * Only the weakness of the colour she has as a hit is rolled hurts her. rsprox.com bddf481588aa420ea6249abd7f2f843b
+   * (rev 243): the wrong spells are 0s that pay their own experience alone (ticks 2197-2302), and what was cast at the
+   * right colour still lands in full on the tick she changes (2192-2194, 2312-2314, 2372-2374).
+   */
+  function motherImmune(event) {
+    const state = motherPhaseFor(event.npc);
+    if (!state || !event.attacker || event.attacker !== event.npc.getOwner?.()) return;
+    if (weaknessHitBy(event.hit, event.combatType) !== MOTHER_PHASES[state.phase].weakness) event.immune = true;
   }
 
   function startMotherPhaseTask(player, state) {
@@ -1066,6 +1231,7 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
         if (motherPhasesByPlayer.get(player) !== state || quest.getStage(player) >= STAGE_COMPLETE
           || state.npc.getOwner?.() !== player || !state.npc.isRegistered?.()) {
           this.stop();
+          if (motherPhasesByPlayer.get(player) === state && !state.npc.isRegistered?.()) forgetBoss(player, state.npc);
           return;
         }
         state.ticks++;
@@ -1098,6 +1264,25 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
     return api.core.MapObjects?.get?.(LIGHTHOUSE_DOOR_ID, new Location(tile.x, tile.y, tile.z), null) ?? null;
   }
 
+  /**
+   * The key used on the front door (rsprox.com 1a591ab3cbb643cba9f693cd25873639 tick 907): it is used up, the door is
+   * unlocked for good, and with the bridge fixed the quest is on stage 2 at once, without a word with Larrissa.
+   */
+  function unlockLighthouse(player) {
+    player.getInventory().deleteNumber(LIGHTHOUSE_KEY, 1);
+    setFlag(player, FLAG_DOOR_UNLOCKED, true);
+    player.sendMessage("You unlock the Lighthouse front door.");
+    if (bridgesFixed(player) && quest.getStage(player) === STAGE_STARTED) quest.setStage(player, STAGE_ENTERED_LIGHTHOUSE);
+  }
+
+  function handleLighthouseKey(event) {
+    const { player, itemId, location } = event;
+    if (itemId !== LIGHTHOUSE_KEY || location?.x !== LIGHTHOUSE_DOOR_TILE.x || location?.y !== LIGHTHOUSE_DOOR_TILE.y) return;
+    if (hasFlag(player, FLAG_DOOR_UNLOCKED) || !hasItem(player, LIGHTHOUSE_KEY)) return;
+    event.handled = true;
+    unlockLighthouse(player);
+  }
+
   /** Whether the player may go in at stage 1, saying why not when they can't. */
   function mayEnterBeforeStage2(player) {
     if (!hasFlag(player, FLAG_DOOR_UNLOCKED)) {
@@ -1105,13 +1290,12 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
         player.sendMessage("This door is locked securely shut.");
         return false;
       }
-      // Transcript: "You unlock the Lighthouse front door." The capture keeps the key throughout.
-      setFlag(player, FLAG_DOOR_UNLOCKED, true);
-      player.sendMessage("You unlock the Lighthouse front door.");
+      // Ours: a click with the key in the pack uses it, as using it on the door does.
+      unlockLighthouse(player);
       return false;
     }
     if (!bridgesFixed(player)) {
-      require("../QuestRuntime").startTranscript(api, player, NpcIdentifiers.LARRISSA, PAGE, DOOR_BEFORE_BRIDGE_VARIANT);
+      play(player, NpcIdentifiers.LARRISSA, DOOR_BEFORE_BRIDGE_VARIANT);
       return false;
     }
     quest.setStage(player, STAGE_ENTERED_LIGHTHOUSE);
@@ -1145,7 +1329,8 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
       player.moveTo(copy ? fromLighthouseCopy(from) : toLighthouseCopy(from));
       everyTick(player, () => {
         const here = player.getLocation();
-        if (here.getX() === target.x && here.getZ() === target.z
+        // Ours: the doorway stays shut for a player who has logged out, died or begun a teleport or a forced move since.
+        if (player.isRegistered?.() !== false && !away(player) && here.getX() === target.x && here.getZ() === target.z
           && here.getY() === (outside ? target.y - 1 : target.y)) {
           passThrough(player, event.object && doorwayAt(target), crossTo(target));
         }
@@ -1156,20 +1341,10 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
     passThrough(player, event.object ?? null, crossTo(tile));
   }
 
+  /** The bookcase asks which of its books to take (Transcript:Horror from the Deep). */
   function handleBookcase(event) {
-    const { player } = event;
     event.handled = true;
-    const books = [MANUAL, DIARY, JOURNAL].filter((itemId) => !hasItem(player, itemId));
-    if (books.length === 0) {
-      player.sendMessage("There is nothing else of interest here.");
-      return;
-    }
-    if (freeSlots(player) < books.length) {
-      player.sendMessage("You do not have enough room to take all three.");
-      return;
-    }
-    for (const book of books) player.getInventory().adds(book, 1);
-    player.sendMessage("You take the books from the bookcase.");
+    play(event.player, JOSSIK_DUNGEON_ID, BOOKCASE_VARIANT);
   }
 
   /**
@@ -1211,7 +1386,7 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
       return;
     }
     if (event.itemId !== PLANK) {
-      player.sendMessage("That won't help fix the bridge.");
+      mesbox(player, "That won't help fix the bridge.");
       return;
     }
     const side = event.objectId === ObjectIdentifiers.BROKEN_BRIDGE ? FLAG_BRIDGE_LEFT : FLAG_BRIDGE_RIGHT;
@@ -1348,7 +1523,7 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
         ? { ...option, steps: [{ type: "action", id: WALL_PLACE_ACTION_ID, text: "" }] }
         : option),
     });
-    require("../QuestRuntime").startTranscript(api, player, JOSSIK_DUNGEON_ID, PAGE, piece.variant, placeOnYes);
+    play(player, JOSSIK_DUNGEON_ID, piece.variant, placeOnYes);
   }
 
   function placeWallPiece(player) {
@@ -1380,10 +1555,18 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
     sender.sendInterface(METAL_DOOR_INTERFACE);
   }
 
+  /** Wiki (Rusty casket): dropped, it can't be taken back, by hand or with Telekinetic Grab; Jossik has it. */
+  function refuseCasket(event) {
+    if (event.groundItemId !== RUSTY_CASKET) return;
+    event.handled = true;
+    event.player.sendMessage("It is too old and fragile to pick up.");
+  }
+
   function handleItemOnObject(event) {
     if (BRIDGE_IDS.has(event.objectId)) return handleBridgePlank(event);
     if (LIGHTING_MECHANISM_IDS.has(event.objectId)) return handleLightingMechanism(event);
     if (STRANGE_WALL_MID_IDS.has(event.objectId)) return handleStrangeWall(event);
+    if (event.objectId === LIGHTHOUSE_DOOR_ID) return handleLighthouseKey(event);
   }
 
   function handleLogout({ player }) {
@@ -1394,7 +1577,9 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
   }
 
   function handlePlayerDeath({ player }) {
-    if (player) clearBoss(player);
+    if (!player) return;
+    if (bossesByPlayer.has(player)) player.getPacketSender().sendEntityHintRemoval();
+    clearBoss(player);
   }
 
   function handleLogin({ player }) {
@@ -1414,7 +1599,12 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
     questPoints: 2,
-    // Capture HorrorFromTheDeep tick 2396: the scroll's title, the casket's model and these lines.
+    // The scroll's title, the casket's model with its zoom and place, these lines and the jingle ("quest complete 1"):
+    // rsprox.com 5d4fad13f5f447e281cab63cdba12507 tick 15096, and the other three recordings.
+    completionJingleId: 152,
+    completionJingleLengthMs: 6325,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
     scrollTitle: "You have survived the Horror from the Deep!",
     xpRewards: [
       { skillId: Skill.STRENGTH.getIndex(), amount: 4662, label: "Strength" },
@@ -1431,18 +1621,27 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
   api.onCustomEvent("quest:stage-changed", handleStageChanged);
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
+  api.onNpcInteraction("Jossik", { "Talk-to": talkToJossik, Rewards: askForRewards });
   api.onNpcInteraction("Gunnjorn", { "Talk-to": talkToGunnjorn });
+  api.onNpcInteraction("Larrissa", { "Talk-to": talkToLarrissa });
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:action", handleAction);
+  api.onCustomEvent("npc-dialogue:choice", Talk.holdChoice);
+  api.onCustomEvent("npc-dialogue:menu", Talk.holdMenu);
+  api.onCustomEvent("npc-dialogue:line", setRecordedHead.bind(null, HEAD_PAGES));
   api.onCustomEvent("npc-dialogue:line", handleLarrissaLine);
+  api.onCustomEvent("npc-dialogue:line", Talk.holdLine); // the last of them: it holds what the others set
   api.onCustomEvent("ladders:climb", handleLadderClaim);
   api.onNpcDeath(handleNpcDeath);
-  api.onNpcHitModify(handleMotherHit);
+  api.onNpcImmune([...MOTHER_IDS], motherImmune);
+  api.registerNpcCombatMethodProvider([...MOTHER_IDS], motherCombat(api.core), { singleton: false });
   api.onObjectInteraction(handleObjectInteraction);
   api.onItemOnObject(handleItemOnObject, { noted: false });
+  api.onGroundItemPickup(refuseCasket, { atCast: true });
   api.onPlayerLogout(handleLogout);
   api.onPlayerDeath(handlePlayerDeath);
   api.onPlayerLocationChange(clearBossAfterOwnerExit);
+  api.onCustomEvent("player:world-input", holdWorldClicks);
   api.onPlayerLogin(handleLogin);
   api.onCustomEvent("jossik:book-status", prayerbookStatus);
   api.onCanSpawnNpc(vetoLighthouseJossik);

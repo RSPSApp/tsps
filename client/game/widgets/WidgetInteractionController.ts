@@ -54,6 +54,9 @@ export class WidgetInteractionController {
     dragClickY: number = 0;
     draggedOnWidget: any = null;
 
+    /** The coordinates the dragged widget's onDrag script was last given. */
+    dragScriptX: number = 0;
+    dragScriptY: number = 0;
     lastDragHitX: number = -1;
     lastDragHitY: number = -1;
 
@@ -93,6 +96,39 @@ export class WidgetInteractionController {
 
     isWidgetDraggable(w: any): boolean {
         return isWidgetDraggable(this.deps.getWidgetManager(), w);
+    }
+
+    /**
+     * cc_dragpickup: a script starts a drag of `widget`, held at the offset it named (a click on a
+     * scrollbar's track picks up the handle by its middle). As in OSRS, a widget already held stays
+     * the one held: a press on the handle runs the track's script too.
+     */
+    pickUp(widget: any): void {
+        if (this.clickedWidget && this.isWidgetDraggable(this.clickedWidget)) return;
+        this.dragSourceWidget = widget;
+        this.isDraggingWidget = true;
+        // Set clickedWidget to the dragged widget so drag handling works
+        this.clickedWidget = widget;
+        this.clickedWidgetParent = this.resolveClickedWidgetParent(widget);
+        // The pickup offset is in logical (widget) coordinates, but clickedWidgetX/Y are
+        // subtracted from pixel-space mouse coordinates, so scale it to pixel space.
+        const [scaleX, scaleY] = this.getUiRenderScale();
+        this.clickedWidgetX = (widget._dragPickupOffsetX ?? 0) * scaleX;
+        this.clickedWidgetY = (widget._dragPickupOffsetY ?? 0) * scaleY;
+
+        // Absolute position of the drag render area: the explicit area, else derived from the
+        // dragged widget's own position, else relative positions.
+        const renderArea = this.clickedWidgetParent ?? widget;
+        if (renderArea._absX !== undefined && renderArea._absY !== undefined) {
+            this.dragRenderAreaAbsX = renderArea._absX;
+            this.dragRenderAreaAbsY = renderArea._absY;
+        } else if (widget._absX !== undefined && widget._absY !== undefined) {
+            this.dragRenderAreaAbsX = widget._absX - (widget.x ?? 0);
+            this.dragRenderAreaAbsY = widget._absY - (widget.y ?? 0);
+        } else {
+            this.dragRenderAreaAbsX = renderArea.x ?? 0;
+            this.dragRenderAreaAbsY = renderArea.y ?? 0;
+        }
     }
 
     getUiRenderScale(): [number, number] {

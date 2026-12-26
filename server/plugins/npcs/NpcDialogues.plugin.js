@@ -10,7 +10,8 @@
  * an option the transcript leaves empty), and each
  * speech line emits "npc-dialogue:line" with a mutable `skip` so a quest can drop
  * lines that no longer apply (e.g. handing over an item the player does not have), a
- * mutable `text` to fill in blanks, an `expression` (the head's animation, or a list with one a page), optional bound scene `actors` for overhead lines, and
+ * mutable `text` to fill in blanks, `boxes` for chatboxes laid out as live sends them, an `expression` (the
+ * head's animation, or a list with one a page), optional bound scene `actors` for overhead lines, and
  * an `after` callback run once the player continues
  * past it; `steps` play right after the line (a box the Wiki leaves out). A message step's "npc-dialogue:action" (`kind: "message"`) can set
  * `box: { items }` (one or two item ids) to show it as an item box, as OSRS shows
@@ -23,8 +24,8 @@
  * box is continued and waits that many ticks before carrying on. A line's `pauseTicks`
  * closes the chatbox after it and waits that many ticks before the conversation carries on (a
  * scene between two lines); an overhead line's `overheadTicks` replaces the generic 2-tick wait
- * before the next step. Line, choice, action and hook events carry `startedOn`, the tile the player stood on as the talk
- * began (world/LastClick.js). "npc-dialogue:start" plays a named variant on demand
+ * before the next step. Line, menu, choice, condition, action and hook events carry `startedOn`, the tile the player stood on
+ * as the talk began (world/LastClick.js); a condition event's `end` closes the talk there. "npc-dialogue:start" plays a named variant on demand
  * and returns an optional request.cancel handle scoped to that playback's chain/chatbox.
  * Speech, choices, random alternatives and named shops run through existing systems; a shop
  * with versions emits "npc-dialogue:shop" ({ player, npcId, target, shops, shop }) to pick one.
@@ -50,6 +51,7 @@ const { DialogueChainBuilder } = require("../../src/main/typescript/elvarg/game/
 const { NpcDialogue } = require("../../src/main/typescript/elvarg/game/model/dialogues/entries/impl/NpcDialogue");
 const { commonCondition } = require("./npcdialogues/CommonConditions.NpcDialogues");
 const { tileOf } = require("../world/LastClick");
+const { stillTalking } = require("./StillTalking");
 const { PlayerDialogue } = require("../../src/main/typescript/elvarg/game/model/dialogues/entries/impl/PlayerDialogue");
 const { ActionDialogue } = require("../../src/main/typescript/elvarg/game/model/dialogues/entries/impl/ActionDialogue");
 const { ItemStatementDialogue } = require("../../src/main/typescript/elvarg/game/model/dialogues/entries/impl/ItemStatementDialogue");
@@ -275,6 +277,23 @@ function listedSpeakerId(step, definition, speakerIdByName) {
   if (ids.includes(clicked)) return clicked;
   const named = speakerIdByName?.get(step.speaker);
   return ids.includes(named) ? named : ids[0];
+}
+
+/** "Mord" on Maria Gunnars' page is the Mord Gunnars it names in full on another line. */
+function fullNameSpeakerId(speaker, pageLines) {
+  const ids = new Map();
+  for (const [line] of pageLines?.values() ?? []) {
+    if (line.speaker_ids?.length && line.speaker.startsWith(`${speaker} `)) ids.set(line.speaker, line.speaker_ids[0]);
+  }
+  return ids.size === 1 ? [...ids.values()][0] : undefined;
+}
+
+/** A speaker with no transcript page of their own (Pipistrelle Draynar talks on Caninelle's): the one the player sees there. */
+function seenSpeakerId(api, player, speaker) {
+  const seen = player.getLocalNpcs?.().find((npc) => npc.getCurrentDefinition(player)?.getName() === speaker);
+  if (!seen) return undefined;
+  const id = seen.getContentId(player);
+  return api.core.CacheDefinitions.getNpc(id)?.chatheadModelIds?.length ? id : undefined;
 }
 
 /**
@@ -760,6 +779,15 @@ function firstSpokenText(steps) {
   return "";
 }
 
+/**
+ * The dump leaves "unavailable" where a transcript opens with an editor's note ("All 3 share the same dialogue") or a
+ * broken heading. The conversation starts at the first step after it; with nothing after it the marker stands.
+ */
+function withoutOpeningNotes(steps) {
+  const first = steps.findIndex((step) => step?.type !== "unavailable");
+  return first > 0 ? steps.slice(first) : steps;
+}
+
 function startDialogue(api, event, steps, branches = {}, context = {}) {
   context.jumps = 0;
   const { player } = event;
@@ -788,6 +816,12 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
   const definition = event.definition;
   const startedOn = player.getLocation?.()?.clone ? tileOf(player) : null;
   const close = () => player.getPacketSender().sendInterfaceRemoval();
+  /** Ends a `whileTalking` talk whose player has died or left; true when it did. */
+  function cutShort() {
+    if (event.whileTalking !== true || stillTalking(player, event.npc)) return false;
+    close();
+    return true;
+  }
   // Only warn when a conversation had nothing to show; a terminal wiki
   // "unavailable" marker after real dialogue is just the end of the branch.
   let playedAny = false;
@@ -1123,7 +1157,7 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
     const { step, rest, record } = menu;
     context.currentMenu = menu;
     const notice = {
-      player, npc: event.npc, npcId, definition, playing: context.playing,
+      player, npc: event.npc, startedOn, npcId, definition, playing: context.playing,
       prompt: step.prompt || "Select an option", warning: null, options: step.options || [],
       leaveOut, history: context.menuHistory, via, chosen: context.lastChoice ?? null,
     };
@@ -1173,7 +1207,7 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
         || (option.steps ?? []).find((entry) => typeof entry?.player === "string")?.player
         || "Continue.";
       return [label, () => {
-        if (cancelled) return;
+        if (cancelled || cutShort()) return;
         // The guard was answered when the menu was drawn; worn gear can come off while it stays open (a ring of
         // charos(a) for a [Charm] option), so ask again and draw the menu afresh if it no longer holds.
         if (option.condition && resolveCondition({ text: option.condition, id: option.condition_id ?? option.id }) === false) {
@@ -1271,7 +1305,7 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
   };
 
   function run(steps, currentRecord) {
-    if (cancelled) return;
+    if (cancelled || cutShort()) return;
     const previous = context.currentRecord;
     context.currentRecord = currentRecord;
     const queue = flatten(steps, flattenOptions());
@@ -1297,6 +1331,7 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
       if (step.type === "condition_run") {
         const after = queue.slice(position + 1);
         chain.add(new ActionDialogue(index++, { execute: () => {
+          if (cutShort()) return;
           // Judged now, not when the queue was built: the choices/actions before
           // this point have run and may have changed what the guards observe.
           const chosen = chooseCondition(step.run, resolveCondition);
@@ -1323,7 +1358,9 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
       }
       if (step.type === "condition_chosen") {
         chain.add(new ActionDialogue(index++, { execute: () => {
-          api.emitCustomEvent("npc-dialogue:condition", { player, npc: event.npc, npcId, definition, text: step.text, stepId: step.id });
+          const taken = { player, npc: event.npc, startedOn, npcId, definition, playing: context.playing, text: step.text, stepId: step.id };
+          api.emitCustomEvent("npc-dialogue:condition", taken);
+          if (taken.end) return close();
           run(rest, currentRecord);
         } }));
         startChain(chain);
@@ -1438,12 +1475,15 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
         // <col=000080>), unless a handler rewrote the words.
         const shown = request.text === speech && typeof step.styled === "string" ? formatPlayerText(step.styled, player) : formatted;
         // Pages as the chatbox holds them: four lines of font 497 in 380 pixels (ChatTextLayout).
-        const pages = api.core?.ChatTextLayout?.pages(shown) ?? characterPages(shown);
+        // `boxes` (set by a line handler) are the chatboxes as live sends them, blank rows and all.
+        const pages = request.boxes?.length ? request.boxes.map((box) => formatPlayerText(box, player))
+          : api.core?.ChatTextLayout?.pages(shown) ?? characterPages(shown);
         // A typed line spoken by someone other than the NPC being talked to (a
         // paired NPC talking to them, a cutscene actor) gets that speaker's head.
         // An item's own transcript has no NPC; a named speaker still gets their head.
         const speakerId = request.speakerId ?? (!isPlayer && typedLine && step.speaker && step.speaker !== definition?.getName()
-          ? (listedSpeakerId(step, definition, context.speakerIdByName) ?? context.speakerIdByName?.get(step.speaker) ?? definition?.getId())
+          ? (listedSpeakerId(step, definition, context.speakerIdByName) ?? context.speakerIdByName?.get(step.speaker)
+            ?? fullNameSpeakerId(step.speaker, context.pageLines) ?? seenSpeakerId(api, player, step.speaker) ?? definition?.getId())
           : definition?.getId());
         if (typeof request.before === "function") {
           chain.add(new ActionDialogue(index++, { execute: () => {
@@ -1502,6 +1542,7 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
         const added = Array.isArray(request.steps) ? request.steps : [];
         if (step.steps?.length || typeof request.after === "function" || pause || added.length) {
           chain.add(new ActionDialogue(index++, { execute: () => {
+            if (cutShort()) return;
             const current = manager.getCurrent?.();
             request.after?.();
             if (current && manager.getCurrent() !== current) return;
@@ -1526,6 +1567,7 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
         continue;
       }
       chain.add(new ActionDialogue(index++, { execute: () => {
+        if (cutShort()) return;
         // Action steps can carry a quest slug; emit it, then continue the branch.
         if (step.hook) {
           const hook = { player, npc: event.npc, startedOn, npcId, definition, hook: step.hook, quest: step.quest, action: step.action };
@@ -1534,6 +1576,8 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
           if (current && manager.getCurrent() !== current) return;
           return hook.end ? close() : run(rest, currentRecord);
         }
+        // A plugin's own talk (`steps` on npc-dialogue:start) works out what comes next here.
+        if (step.type === "play") return run([...(step.play(player) ?? []), ...rest], currentRecord);
         // Quest actions ("Quest complete!", "receive", ...) let a plugin drive
         // state through the mutable payload, then the branch continues.
         // Message steps are their own event (`kind: "message"`); emitting the
@@ -1762,7 +1806,7 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
     chain.add(new ActionDialogue(index, { execute: close }));
     startChain(chain);
   }
-  run(steps, undefined);
+  run(withoutOpeningNotes(steps), undefined);
   return cancel;
 }
 
@@ -1966,6 +2010,10 @@ module.exports = {
      * guard speak, an item used on an NPC): { player, npc?, npcId, variant, select?, exact?, handled }.
      * `select(steps)` can narrow the variant to the steps that apply (a right-click shortcut).
      * A missing variant plays the NPC's default transcript unless `exact` is set.
+     * `steps` instead of a variant: talk the NPC has no page for (NPC Contact's), in the transcripts' own step types plus
+     * { type: "play", play(player) }, whose steps are worked out when the talk gets there. No page's conditions apply.
+     * `whileTalking` ends the talk at its next menu or step once the player can't go on with it (StillTalking.js): nothing more
+     * is done, though Continue still reads the lines up to there.
      */
     /**
      * An item's own transcript (Haunted wine bottle, Magic egg ball): no NPC speaks it, so it
@@ -1999,7 +2047,13 @@ module.exports = {
       if (request.npcId == null && typeof request.variant?.page === "string") return startPage(request);
       const definition = NpcDefinition.forId(request.npcId);
       if (!request.player || !definition) return;
-      const event = { player: request.player, npc: request.npc, npcId: request.npcId, definition, variant: request.variant, explicit: true };
+      const event = { player: request.player, npc: request.npc, npcId: request.npcId, definition, variant: request.variant, explicit: true, whileTalking: request.whileTalking };
+      if (Array.isArray(request.steps)) {
+        if (!request.steps.length) return;
+        request.cancel = startDialogue(api, event, request.steps, undefined, { pages: [], speakerIdByName: load().speakerIdByName });
+        request.handled = true;
+        return;
+      }
       const resolved = resolveTranscript(event);
       const wanted = typeof request.variant === "string" ? request.variant : request.variant?.variant;
       const wantedPage = typeof request.variant === "object" ? request.variant?.page : undefined;

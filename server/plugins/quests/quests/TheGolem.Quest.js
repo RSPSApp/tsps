@@ -3,9 +3,8 @@
  *
  * Built against a whole run of the quest on live: the user's RSProx capture TheGolem.bin
  * (revision 242; docs/quests/the-golem/README.md lists the facts and ticks). Spoken lines come
- * from the "The Golem" transcript page; messages are the Wiki transcript's, sent as the capture
- * sends them (game message or item box). Where the capture words a message differently the
- * Wiki's wording is kept and the README records the difference.
+ * from the "The Golem" transcript page, messages from the recordings, or from the Wiki's transcript
+ * where none has them (game message or item box as recorded).
  *
  * Stages (varbit 346 golem_a in varp 437): 0 unstarted, 1 repair the golem, 2 open the portal,
  * 3 the curator told the player about the statuette, 4 statuette replaced, 5 portal open,
@@ -25,6 +24,8 @@
 module.exports = function registerTheGolemQuest(api) {
   const { Location, Skill, Animation, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers } = api.core;
   const { registerQuest, refreshQuestList, startTranscript, openBook, giveReward, questStartMessage } = require("../QuestRuntime");
+  const { ownsAnywhere } = require("../OwnedItems.Quests");
+  const { pickBlackMushroom } = require("../BlackMushrooms.Quests");
 
   const PAGE = "The Golem";
   const VARP_THE_GOLEM = 437; // golem_quest
@@ -73,12 +74,13 @@ module.exports = function registerTheGolemQuest(api) {
   const ELISSA_NPC_ID = NpcIdentifiers.ELISSA; // 5138
   const CURATOR_NPC_ID = NpcIdentifiers.CURATOR_HAIG_HALEN; // 5214
 
+  const TALKERS = new Set([ELISSA_NPC_ID, CURATOR_NPC_ID]);
+
   const LETTER_ITEM_ID = ItemIdentifiers.LETTER_2; // 4615 golem_letter
   const NOTES_ITEM_ID = ItemIdentifiers.VARMENS_NOTES; // 4616
   const CABINET_KEY_ITEM_ID = ItemIdentifiers.DISPLAY_CABINET_KEY; // 4617 golem_statuettekey
   const STATUETTE_ITEM_ID = ItemIdentifiers.STATUETTE; // 4618
   const STRANGE_IMPLEMENT_ITEM_ID = ItemIdentifiers.STRANGE_IMPLEMENT; // 4619 golem_golemkey
-  const MUSHROOM_ITEM_ID = ItemIdentifiers.BLACK_MUSHROOM; // 4620
   const FEATHER_ITEM_ID = ItemIdentifiers.PHOENIX_FEATHER; // 4621
   const INK_ITEM_ID = ItemIdentifiers.BLACK_DYE; // 4622 golem_ink
   const QUILL_ITEM_ID = ItemIdentifiers.PHOENIX_QUILL_PEN; // 4623
@@ -95,6 +97,7 @@ module.exports = function registerTheGolemQuest(api) {
   const SOUND_TURN_STATUE = 1852;
   const SOUND_DEMON_DOOR = 1848;
   const SOUND_PROGRAM = 1849;
+  const SKULL_OPEN_TICKS = 11;
   const LOC_ANIM_DOOR_OPEN = 1909; // golem_door_open, on the temple door (tick 1184)
 
   // The Exam Centre's south-east bookcase.
@@ -148,6 +151,75 @@ module.exports = function registerTheGolemQuest(api) {
   // The letter (3479,3092) and the strange implement (2713,4913) are world spawns (ground-items.json).
   const UZER_RUINS_ZONE = { minX: 2706, maxX: 2738, minY: 4881, maxY: 4918, levels: [0] };
   const COMPLETED_SCROLL_GROUP = 153;
+  const LINE_GROUPS = [231, 217]; // an NPC's line and the player's
+  const ITEM_BOX_GROUPS = [193];
+  /** The quest plays its talks itself, with an owner, which tells their chatboxes from any other. */
+  const OWNED = { scoped: true };
+  const COMPLETION_JINGLE_ID = 152; // "quest complete 1"
+  const SCROLL_ITEM_ZOOM = 400;
+
+  /**
+   * The chat heads of the page's recorded lines, by who speaks: rsprox.com 2f3fc822b4a345fd88cc7589a334cd2e,
+   * db46b08213964334883a408cc92786b7, 27244c3571ca431f87a34e7dd54baf61 and f1a43838868e42339fcbd3f91e5d80e9 (whole
+   * runs), and 105a3ef2f012432689795ce221c7ac21, f363cd11ee854661922f75cc57ffddb4 and 28086fb81ab247509a24897526741bd2
+   * (the curator's news). They hold for this page only: another quest's player may say "What enemy?" otherwise.
+   */
+  const GOLEM_HEADS = {
+    "Damage... severe... Task... incomplete...": 611,
+    "Repairs... needed...": 567,
+    "Damage repaired...": 575,
+    "Thank you. My body and mind are fully healed.": 567,
+    "Now I must complete my task by defeating the great enemy.": 589,
+    "A great demon. It broke through from its dimension to attack the city.": 589,
+    "The golem army was created to fight it. Many were destroyed, but we drove the demon back!": 589,
+    "The demon is still wounded. You must open the portal so that I can strike the final blow and complete my task.": 590,
+    "My task is incomplete. You must open the portal so I can defeat the great demon.": 611,
+    "The four statuettes in the temple must be turned to the correct pattern.": 589,
+    "I do not know the pattern. Golems are not permitted to open the portal.": 589,
+    "The demon must be defeated...": 575,
+    "Demon must be defeated! Task incomplete.": 575,
+    "Task incomplete.": 610,
+    "New instructions... Updating program...": 576,
+    "Task complete!": 567,
+    "Thank you. Now my mind is at rest.": 567,
+  };
+  const ELISSA_HEADS = {
+    "Hello there.": 567,
+    "Ah, so you've found the ruins of Uzer.": 588,
+    "I wrote that letter to my late husband when he was exploring there.": 611,
+    "That was a great city as well, but the museum could only fund one excavation and this one was closer to home.": 612,
+    "If you're interested in his expedition, the notes he made are in the library in the Exam Centre.": 589,
+  };
+  const CURATOR_HEADS = {
+    "Welcome to the museum of Varrock.": 588,
+    "Ah yes, a very impressive artefact. The people of that city were excellent sculptors.": 568,
+    "It's in the display case upstairs.": 588,
+    "What do you want it for?": 554,
+    "Good heavens! I'd never let you do such a dangerous thing.": 572,
+    "Yes, we found a rather interesting island to the North of Morytania. We believe that it may be of archaeological significance.": 590,
+    "Indeed. We are making the final preparations for our voyage, in fact, you may be just the person we are looking for... Assuming you've got the necessary qualifications, that is.": 591,
+  };
+  const PLAYER_HEADS = {
+    "Shall I try to repair you?": 554,
+    "What enemy?": 554,
+    "How do I open the portal?": 554,
+    "It's okay, the demon is dead!": 567,
+    "No, you don't understand. I saw the demon's skeleton. It must have died of its wounds.": 555,
+    "I already told you, he's dead!": 614,
+    "Oh, how am I going to convince you?": 588,
+    "I found a letter in the desert with your name on.": 554,
+    "I'm looking for a statuette recovered from the city of Uzer.": 589,
+    "No, I need to take it away with me.": 588,
+    "I want to open a portal to the lair of an elder-demon.": 588,
+    "Have you any interesting news?": 588,
+    "Oh? That sounds interesting.": 554,
+    "Would I qualify then?": 554,
+  };
+  /** The two lines live breaks itself, and the first one's small "task" (all four runs). */
+  const RECORDED_ROWS = {
+    "Damage... severe... Task... incomplete...": "Damage... severe...<br>task... incomplete...",
+    "New instructions... Updating program...": "New instructions...<br>Updating program...",
+  };
 
   const START_HOOK = "quest:the-golem:start";
   /** Lines whose Continue moves the quest on, as the capture's ticks show. */
@@ -188,10 +260,14 @@ module.exports = function registerTheGolemQuest(api) {
   /** The book's 16 pages, as captured (ticks 488-497). */
   const NOTES_PAGES = require("../data/the-golem-notes-book.json");
 
+  /** Players with Varmen's letter open: other letters share the interface. */
+  const readingLetter = new WeakSet();
   /** Players whose bookcase search is under way (two ticks). */
   const searching = new WeakSet();
   /** Players whose program conversation is playing: its last line completes the quest. */
   const reprogramming = new WeakSet();
+  /** The cycle each player's golem's skull shuts by itself. */
+  const skullShuts = new WeakMap();
 
   let quest;
 
@@ -255,6 +331,84 @@ module.exports = function registerTheGolemQuest(api) {
     setVarbit(player, VARBIT_SEEN_UNDERGROUND, player.getAttribute(SEEN_ATTRIBUTE) ? 1 : 0);
   }
 
+  // --- A talk or a box continued elsewhere (Ours: no public recording) -------------------------
+
+  /** Where a player stands: the tile, the copy of the map it is in, and the teleports begun so far. */
+  const placeOf = (player, tile = player.getLocation().clone()) =>
+    ({ tile, area: player.getPrivateArea?.() ?? null, teleports: player.getTeleportSerial?.() });
+
+  /** Still in the world, alive, where the talk or box opened, and with no teleport begun since. */
+  function stillAt(player, place) {
+    if (player.isRegistered?.() === false || player.getHitpoints?.() <= 0 || player.isTeleportingReturn?.() === true) return false;
+    return player.getLocation().equals(place.tile) && (player.getPrivateArea?.() ?? null) === place.area
+      && player.getTeleportSerial?.() === place.teleports;
+  }
+
+  /** The place each talk began, by the tile its events share; its first line notes it as the talk starts. */
+  const talkPlaces = new WeakMap();
+  /** The owner of each talk's chatboxes, by the same tile, from its first Continue on: every menu comes after one. */
+  const talkOwners = new WeakMap();
+  function talkHolds({ player, startedOn }) {
+    if (!startedOn) return stillAt(player, placeOf(player));
+    if (!talkPlaces.has(startedOn)) talkPlaces.set(startedOn, placeOf(player, startedOn));
+    return stillAt(player, talkPlaces.get(startedOn));
+  }
+
+  /** Whether the chatbox up is `owner`'s, of one of these kinds: another box can cover it, and take its Continue. */
+  function showsOwn(player, owner, groups) {
+    const sender = player.getPacketSender();
+    return owner !== undefined && groups.includes(sender.getChatboxGroupId()) && sender.getChatboxOwner() === owner;
+  }
+
+  /** Ends the talk or box of `owner`, and closes its own chatbox and nothing else. */
+  function endTalk(player, owner) {
+    reprogramming.delete(player);
+    if (owner === undefined) return;
+    const dialogues = player.getDialogueManager();
+    if (dialogues.getOwner() === owner) dialogues.reset();
+    player.getPacketSender().closeChatboxFor(owner);
+  }
+
+  /** The same, reached by a Continue: a lone box of nobody's over it was what the player continued, and that closes it (DialogueManager.closeUnownedBox). */
+  function endContinued(player, owner) {
+    player.getDialogueManager().reset(); // the talk's own: it is running this
+    endTalk(player, owner);
+    const sender = player.getPacketSender(), chatbox = sender.getChatboxGroupId();
+    if (chatbox >= 0 && sender.getChatboxOwner() === undefined) sender.closeInterface(chatbox);
+  }
+
+  /**
+   * A line continued by a player who was moved away, teleports, died or left leads to nothing: no stage, line, menu or action.
+   * Nor does the Continue of another box that covers the line.
+   */
+  function holdLine(event) {
+    const { player, startedOn, after } = event;
+    talkHolds(event);
+    event.after = () => {
+      const owner = player.getDialogueManager().getOwner(); // the talk's: it is running this
+      if (startedOn) talkOwners.set(startedOn, owner);
+      if (talkHolds(event) && showsOwn(player, owner, LINE_GROUPS)) after?.();
+      else endContinued(player, owner);
+    };
+  }
+
+  /** An option picked after such a move ends the talk (npc-dialogue:hook and npc-dialogue:choice). */
+  function endStaleChoice(event) {
+    if (event.playing?.page === PAGE && !talkHolds(event)) event.end = true;
+  }
+
+  /**
+   * `run` in `ticks` ticks, for a player who is still there with nothing opened since. Anything opened meanwhile, a lone box
+   * too, ends the step and is left as it is. `always` runs first either way.
+   */
+  function scheduleUndisturbed(player, ticks, run, always) {
+    const place = placeOf(player), sender = player.getPacketSender(), opens = sender.getInterruptibleInterfaceOpens();
+    schedule(player, ticks, () => {
+      always?.();
+      if (stillAt(player, place) && !sender.hasModalInterface() && sender.getInterruptibleInterfaceOpens() === opens) run();
+    });
+  }
+
   function schedule(player, ticks, run) {
     const { CountdownTask, TaskManager } = api.core;
     TaskManager.submit(new CountdownTask(player, ticks, () => {
@@ -263,12 +417,16 @@ module.exports = function registerTheGolemQuest(api) {
     }));
   }
 
-  /** An item box (objectbox 193), as live shows a hand-out; `then` runs once it is continued. */
+  /** An item box (objectbox 193), as live shows a hand-out; `then` runs once it is itself continued in the same place. */
   function itemBox(player, itemId, text, then) {
     const { DialogueChainBuilder, ItemStatementDialogue, ActionDialogue } = api.core;
     const chain = new DialogueChainBuilder().add(new ItemStatementDialogue(0, itemId, text));
-    if (then) chain.add(new ActionDialogue(1, { execute: () => then() }));
-    player.getDialogueManager().startDialogues(chain);
+    const owner = {};
+    if (then) {
+      const place = placeOf(player);
+      chain.add(new ActionDialogue(1, { execute: () => (stillAt(player, place) && showsOwn(player, owner, ITEM_BOX_GROUPS) ? then() : endContinued(player, owner)) }));
+    }
+    player.getDialogueManager().startDialogues(chain, owner);
   }
 
   /** A plain message box (messagebox 229). */
@@ -279,13 +437,6 @@ module.exports = function registerTheGolemQuest(api) {
 
   function spam(player, text) {
     player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, text);
-  }
-
-  /** A copy on the floor that is still the player's own (dropped, or given with a full inventory). */
-  function onFloorHere(player, itemId) {
-    const username = player.getUsername();
-    return api.core.World.getItems().some((ground) => ground && !ground.isPendingRemoval?.()
-      && ground.getItem?.()?.getId?.() === itemId && ground.getOwner?.() === username);
   }
 
   /** Into the inventory, or onto the floor under the player with a full one (Wiki: "Drops to floor"). */
@@ -490,12 +641,29 @@ module.exports = function registerTheGolemQuest(api) {
   }
 
   const LETTER_OPTION = "I found a letter in the desert with your name on.";
+  const STATUETTE_OPTION = "I'm looking for a statuette recovered from the city of Uzer.";
+
+  /** The curator's statuette option leads his menu (all four runs, rsprox.com db46b082 tick 1033), after "Talk about Fossil Island." where he has that. */
+  function orderCuratorMenu(notice) {
+    const option = notice.options.find((entry) => entry.text === STATUETTE_OPTION);
+    if (!option) return;
+    const others = notice.options.filter((entry) => entry !== option);
+    others.splice(others.findIndex((entry) => FOSSIL_ISLAND_OPTION_IDS.has(entry.id)) + 1, 0, option);
+    notice.options = others;
+  }
 
   /** Ticks 1934 and 1940: after the quest Elissa's menu is "What do you do here?|What is this place?|Sorry, I need to go." */
   function handleMenu(notice) {
-    if (notice.npcId !== ELISSA_NPC_ID || !notice.player) return;
-    // Ours before the letter is read (no capture talks to her then); tick 1934 after the quest.
-    if (!quest.isComplete(notice.player) && letterProgress(notice.player) >= LETTER_READ) return;
+    if (notice.playing?.page !== PAGE) return;
+    if (!talkHolds(notice)) {
+      notice.handled = true;
+      endTalk(notice.player, talkOwners.get(notice.startedOn));
+      return;
+    }
+    if (notice.npcId === CURATOR_NPC_ID) orderCuratorMenu(notice);
+    if (notice.npcId !== ELISSA_NPC_ID) return;
+    // Ours before the letter is read or the quest is started (no capture talks to her then); tick 1934 after the quest.
+    if (quest.isStarted(notice.player) && !quest.isComplete(notice.player) && letterProgress(notice.player) >= LETTER_READ) return;
     if (!notice.options.some((option) => option.text === LETTER_OPTION)) return;
     notice.options = notice.options.filter((option) => option.text !== LETTER_OPTION);
   }
@@ -505,8 +673,13 @@ module.exports = function registerTheGolemQuest(api) {
     if (request?.player) request.active = curatorStepActive(request.player);
   }
 
-  function handleStartHook({ player, npcId, hook }) {
+  function handleStartHook(event) {
+    const { player, npcId, hook } = event;
     if (!GOLEM_NPC_IDS.has(npcId) || hook !== START_HOOK) return;
+    if (!talkHolds(event)) {
+      event.end = true;
+      return;
+    }
     if (stageOf(player) >= STAGE_REPAIR_GOLEM) return;
     quest.setStage(player, STAGE_REPAIR_GOLEM);
     // Tick 28: the start line comes as "Yes." is picked, before the player's line.
@@ -515,6 +688,22 @@ module.exports = function registerTheGolemQuest(api) {
 
   /** Lines whose Continue moves the quest on (`after` runs once the player continues past it). */
   function handleDialogueLine(event) {
+    moveQuestOn(event);
+    if (event.playing?.page !== PAGE) return;
+    setRecordedHead(event);
+    holdLine(event);
+  }
+
+  function setRecordedHead(event) {
+    const { npcId, step } = event;
+    const words = step.player ?? step.npc ?? step.text;
+    const heads = typeof step.player === "string" ? PLAYER_HEADS
+      : npcId === ELISSA_NPC_ID ? ELISSA_HEADS : npcId === CURATOR_NPC_ID ? CURATOR_HEADS : GOLEM_HEADS;
+    event.expression = heads[words] ?? event.expression;
+    if (heads === GOLEM_HEADS && RECORDED_ROWS[words]) event.boxes = [RECORDED_ROWS[words]];
+  }
+
+  function moveQuestOn(event) {
     const { player } = event;
     const text = String(event.text ?? "");
     const chain = (run) => {
@@ -534,7 +723,8 @@ module.exports = function registerTheGolemQuest(api) {
       return;
     }
     if (!GOLEM_NPC_IDS.has(event.npcId)) return;
-    if (typeof event.step?.player !== "string") {
+    // NPC Contact's clay golem speaks from no page, under its own name (interface/npccontact/Random.NpcContact.js).
+    if (event.playing && typeof event.step?.player !== "string") {
       // Live's head is the multi-NPC itself and its name the form it shows (ticks 25, 51, 65).
       event.speakerId = GOLEM_NPC_ID;
       event.speakerName = golemName(player);
@@ -565,10 +755,33 @@ module.exports = function registerTheGolemQuest(api) {
     quest.complete(player);
   }
 
-  /** Tick 1442: the skull shuts as the completion scroll closes. */
+  /** The skull shuts on the tick the completion scroll closes, its time being up by then (all four runs, db46b082 tick 1566). */
   function handleInterfaceClosed({ player, interfaceId }) {
     if (interfaceId === TIMELINE_GROUP) player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
-    if (interfaceId === COMPLETED_SCROLL_GROUP && headOpen(player) && quest.isComplete(player)) shutSkull(player);
+    if (interfaceId === LETTER_GROUP && readingLetter.delete(player)) player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
+    if (interfaceId === COMPLETED_SCROLL_GROUP && headOpen(player) && api.core.World.getProcessCycle() >= skullShuts.get(player)) shutSkull(player);
+  }
+
+  /**
+   * The skull shuts by itself 11 ticks after the implement (rsprox.com db46b082 ticks 1527 -> 1538, the program carried),
+   * or, with a talk, a box or a window up by then, once that is gone (1544 -> 1566).
+   */
+  function openSkull(player) {
+    setHeadOpen(player, true);
+    player.sendMessage("You insert the key and the golem's skull hinges open.");
+    const cycle = api.core.World.getProcessCycle() + SKULL_OPEN_TICKS;
+    skullShuts.set(player, cycle);
+    schedule(player, SKULL_OPEN_TICKS, () => shutSkullOnceFree(player, cycle));
+  }
+
+  function shutSkullOnceFree(player, cycle) {
+    if (!headOpen(player) || skullShuts.get(player) !== cycle) return; // shut already, or opened again since
+    // The quest journal floats over the game and is no main interface, but a window all the same.
+    if (player.getInterfaceId() > 0 || player.getPacketSender().hasModalInterface()) {
+      schedule(player, 1, () => shutSkullOnceFree(player, cycle));
+      return;
+    }
+    shutSkull(player);
   }
 
   function shutSkull(player) {
@@ -583,8 +796,8 @@ module.exports = function registerTheGolemQuest(api) {
     const option = String(event.option ?? "").toLowerCase();
     if (!option.includes("read")) return;
     if (event.itemId === LETTER_ITEM_ID) {
-      // Ours: the letter is a world spawn; read before the start it moves nothing (no capture reads it then).
-      if (letterProgress(event.player) === 0 && quest.isStarted(event.player)) setLetterProgress(event.player, LETTER_READ);
+      // Read before the start too (rsprox.com 2f3fc822 tick 16812, 27244c35 tick 7100).
+      if (letterProgress(event.player) === 0) setLetterProgress(event.player, LETTER_READ);
       showLetter(event.player);
       event.handled = true;
       return;
@@ -601,6 +814,9 @@ module.exports = function registerTheGolemQuest(api) {
     LETTER_LINES.forEach((line, index) => sender.sendString(line, (LETTER_GROUP << 16) | (index + 1)));
     sender.sendInterfaceScript(2524, [-1, -1]);
     sender.sendInterface(LETTER_GROUP);
+    // busy from opening to closing (27244c35 ticks 7100-7105).
+    sender.sendVarbit(BUSY_VARBIT, 1);
+    readingLetter.add(player);
   }
 
   // --- The golem ---------------------------------------------------------------------------------
@@ -638,17 +854,14 @@ module.exports = function registerTheGolemQuest(api) {
     quest.setStage(player, STAGE_OPEN_PORTAL);
     itemBox(player, SOFT_CLAY_ITEM_ID, CLAY_BOXES[3], () =>
       startTranscript(api, player, npcId, PAGE, "using-the-soft-clay-on-the-golem-after-using-the-fourth-soft-clay",
-        (steps) => steps.filter((step) => step.type !== "message")));
+        (steps) => steps.filter((step) => step.type !== "message"), null, OWNED));
     return true;
   }
 
   /** Tick 1430: the strange implement opens the skull for the program. */
   function useImplement(player) {
     if (stageOf(player) !== STAGE_CONVINCE_GOLEM || headOpen(player)) return false;
-    setHeadOpen(player, true);
-    player.sendMessage("You insert the key and the golem's skull hinges open.");
-    // Wiki "without the new instructions": with nothing to put in, it shuts again (Ours: a tick later).
-    if (!held(player, PROGRAM_ITEM_ID)) schedule(player, 1, () => { if (headOpen(player)) shutSkull(player); });
+    openSkull(player);
     return true;
   }
 
@@ -656,14 +869,14 @@ module.exports = function registerTheGolemQuest(api) {
   function useProgram(player, npcId) {
     if (quest.isComplete(player)) return false;
     if (!headOpen(player)) {
-      player.sendMessage("You can't see a way to put the instructions in the golem's skull");
+      player.sendMessage("You can't see a way to put the instructions in the golem's skull."); // db46b082 tick 1538
       return true;
     }
     if (stageOf(player) !== STAGE_CONVINCE_GOLEM) return false;
     player.getPacketSender().sendSound(SOUND_PROGRAM, 1, 0);
     reprogramming.add(player);
     startTranscript(api, player, npcId, PAGE,
-      "returning-to-uzer-after-using-the-strange-implement-on-the-golem-in-uzer-and-adding-the-new-instructions");
+      "returning-to-uzer-after-using-the-strange-implement-on-the-golem-in-uzer-and-adding-the-new-instructions", undefined, null, OWNED);
     return true;
   }
 
@@ -677,34 +890,36 @@ module.exports = function registerTheGolemQuest(api) {
     if (event.itemId === SOFT_CLAY_ITEM_ID && repairGolem(player, GOLEM_NPC_ID)) return;
     if (event.itemId === STRANGE_IMPLEMENT_ITEM_ID && useImplement(player)) return;
     if (event.itemId === PROGRAM_ITEM_ID && useProgram(player, GOLEM_NPC_ID)) return;
-    // Anything else, as the statuette at tick 1081 (the engine has no item-on-NPC default).
+    // Anything else, as the statuette at tick 1081.
     player.sendMessage("Nothing interesting happens.");
   }
 
   // --- Making the program ------------------------------------------------------------------------
 
-  /** Converts the clicked copy in place, keeping its slot. */
-  function convert(player, fromId, toId) {
-    const items = inventory(player).getItems?.() ?? [];
-    const slot = items.findIndex((item) => item?.getId() === fromId);
-    if (slot >= 0 && typeof items[slot].setId === "function") {
-      items[slot].setId(toId);
-      inventory(player).refreshItems?.();
-      return;
-    }
-    inventory(player).deleteNumber(fromId, 1);
-    inventory(player).adds(toId, 1);
+  /**
+   * The clicked copy goes and becomes the new item in the first free slot (rsprox.com 27244c35 tick 7969: feather 25, pen 7;
+   * 2f3fc822 tick 17806: papyrus 10, program 6). It stays the same copy: a preset one gives a preset one.
+   */
+  function convert(player, fromId, toId, clickedSlot) {
+    const container = inventory(player);
+    const slot = container.getItems()[clickedSlot]?.getId() === fromId ? clickedSlot : container.getSlotForItemId(fromId);
+    if (slot < 0) return;
+    const made = container.getItems()[slot].clone();
+    made.setId(toId);
+    container.deleteAtSlot(slot, 1, false);
+    container.add(made);
   }
 
   function handleItemOnItem(event) {
     const { player } = event;
     const ids = [event.usedItemId, event.usedWithItemId];
     const pair = (a, b) => ids.includes(a) && ids.includes(b);
+    const slotOf = (itemId) => (event.usedItemId === itemId ? event.usedItemSlot : event.usedWithItemSlot);
     // The pestle on the mushroom (black dye) is Land of the Goblins' (it registers first), for everyone.
     if (pair(INK_ITEM_ID, FEATHER_ITEM_ID)) {
       event.handled = true;
       // Tick 1388: the feather becomes the pen; the dye is not used up.
-      convert(player, FEATHER_ITEM_ID, QUILL_ITEM_ID);
+      convert(player, FEATHER_ITEM_ID, QUILL_ITEM_ID, slotOf(FEATHER_ITEM_ID));
       itemBox(player, QUILL_ITEM_ID, "You dip the phoenix feather into the dye.");
       return;
     }
@@ -715,12 +930,12 @@ module.exports = function registerTheGolemQuest(api) {
     }
     if (pair(PAPYRUS_ITEM_ID, QUILL_ITEM_ID)) {
       event.handled = true;
-      writeProgram(player);
+      writeProgram(player, slotOf(PAPYRUS_ITEM_ID));
     }
   }
 
-  /** Tick 1405 -> 1406: one tick, the papyrus becomes the program; the pen is kept. */
-  function writeProgram(player) {
+  /** The papyrus becomes the program on the click's own tick (rsprox.com db46b082 1470, f1a43838 2281); the pen is kept. */
+  function writeProgram(player, papyrusSlot) {
     if (stageOf(player) < STAGE_DEMON_DEAD) {
       player.sendMessage("You don't know what to write.");
       return;
@@ -730,11 +945,8 @@ module.exports = function registerTheGolemQuest(api) {
       player.sendMessage(`You need a Crafting level of ${CRAFTING_LEVEL} to write the program.`);
       return;
     }
-    schedule(player, 1, () => {
-      if (!held(player, PAPYRUS_ITEM_ID) || !held(player, QUILL_ITEM_ID)) return;
-      convert(player, PAPYRUS_ITEM_ID, PROGRAM_ITEM_ID);
-      itemBox(player, PROGRAM_ITEM_ID, "You write on the papyrus:<br>YOUR TASK IS DONE");
-    });
+    convert(player, PAPYRUS_ITEM_ID, PROGRAM_ITEM_ID, papyrusSlot);
+    itemBox(player, PROGRAM_ITEM_ID, "You write on the papyrus:<br>YOUR TASK IS DONE");
   }
 
   // --- The museum --------------------------------------------------------------------------------
@@ -764,8 +976,9 @@ module.exports = function registerTheGolemQuest(api) {
 
   /** Ticks 676-679 (Open) and 758-761 (the key on the emptied case): the statuette, then its box. */
   function retrieveStatuette(player) {
-    // Wiki: a lost statuette is replaced from the case; once it is in its alcove there is none to lose (Ours).
-    if (held(player, STATUETTE_ITEM_ID) || onFloorHere(player, STATUETTE_ITEM_ID) || stageOf(player) >= STAGE_STATUETTE_REPLACED) {
+    // Wiki: a lost statuette is replaced from the case. Ours: one the player still owns anywhere isn't lost, nor is the
+    // one in its alcove.
+    if (ownsAnywhere(api, player, STATUETTE_ITEM_ID) || stageOf(player) >= STAGE_STATUETTE_REPLACED) {
       player.sendMessage("You have already taken the statuette.");
       return;
     }
@@ -774,7 +987,7 @@ module.exports = function registerTheGolemQuest(api) {
       setVarbit(player, VARBIT_RETRIEVED_STATUETTE, 1);
     }
     giveOrDrop(player, STATUETTE_ITEM_ID);
-    schedule(player, CASE_BOX_TICKS, () => itemBox(player, STATUETTE_ITEM_ID, "You open the cabinet and retrieve the statuette."));
+    scheduleUndisturbed(player, CASE_BOX_TICKS, () => itemBox(player, STATUETTE_ITEM_ID, "You open the cabinet and retrieve the statuette."));
   }
 
   function openDisplayCase(player) {
@@ -785,12 +998,19 @@ module.exports = function registerTheGolemQuest(api) {
     retrieveStatuette(player);
   }
 
-  /** Tick 649 -> 651: the key, once the curator has told the player where the statuette is. */
+  /** Tick 649 -> 651: the key, once the curator has told the player where the statuette is. Wiki: only one copy of it can be had. */
   function pickCuratorPocket(event) {
     const { player } = event;
-    if (stageOf(player) !== STAGE_FIND_STATUETTE || ownsKey(player)) {
-      // Ours past the statuette step: the Wiki's line for the step before it.
+    if (stageOf(player) < STAGE_FIND_STATUETTE) {
+      // Wiki, "If the player has not yet learned about the display case" (no public recording).
       player.sendMessage("The curator doesn't seem to have anything of value.");
+      return;
+    }
+    if (stageOf(player) !== STAGE_FIND_STATUETTE || ownsAnywhere(api, player, CABINET_KEY_ITEM_ID)) {
+      // rsprox.com db46b082 tick 1063 (this quest's key held) and 8904ca5819b044e3a71bbc038469772a tick 1079 (The Golem
+      // complete, just after Ethically Acquired Antiquities' storeroom key 29906), without a sound. Inferred in between.
+      player.performAnimation(new Animation(SEQ_PICKPOCKET));
+      player.sendMessage("You attempt to pick the curator's pocket, but he doesn't have anything of note.");
       return;
     }
     if (level(player, Skill.THIEVING) < THIEVING_LEVEL) {
@@ -801,18 +1021,8 @@ module.exports = function registerTheGolemQuest(api) {
     player.performAnimation(new Animation(SEQ_PICKPOCKET));
     player.getPacketSender().sendSound(SOUND_PICK, 1, 10);
     giveOrDrop(player, CABINET_KEY_ITEM_ID);
-    // The capture's box reads "You pick the curator's pocket and steal a key." (tick 651, and local
-    // recording 1001607); the Wiki transcript's wording is kept.
-    itemBox(player, CABINET_KEY_ITEM_ID, "You steal a tiny key.");
-  }
-
-  /** Wiki: only one copy of the key can be obtained. */
-  function ownsKey(player) {
-    const holds = (container) => container?.getItems?.().some((item) => item?.getId?.() === CABINET_KEY_ITEM_ID && item.getAmount() > 0);
-    if (holds(inventory(player)) || onFloorHere(player, CABINET_KEY_ITEM_ID)) return true;
-    const tabs = api.core.Bank?.TOTAL_BANK_TABS ?? 0;
-    for (let tab = 0; tab < tabs; tab++) if (holds(player.getBank?.(tab))) return true;
-    return false;
+    // The box's words in all four runs (db46b082 tick 1060); the Wiki has "You steal a tiny key."
+    itemBox(player, CABINET_KEY_ITEM_ID, "You pick the curator's pocket and steal a key.");
   }
 
   // --- The temple --------------------------------------------------------------------------------
@@ -925,28 +1135,20 @@ module.exports = function registerTheGolemQuest(api) {
     }
   }
 
-  /** Recorded pick (rsprox 226/01694, 235/03333, 241/911592, 242 tick 1283): animation, sound, item box. */
-  function pickMushroomBox(player) {
-    const { CacheDefinitions } = api.core;
-    player.performAnimation(new Animation(CacheDefinitions.getSeqId("human_pickuptable")));
-    player.getPacketSender().sendSound(SOUND_PICK, 1, 0);
-    itemBox(player, MUSHROOM_ITEM_ID, "You pick a mushroom.");
-  }
-
   /** Ticks 463-479: the search line, then the find two ticks later. */
   function searchBookcase(player) {
     if (searching.has(player)) return;
     searching.add(player);
     player.sendMessage("You search the bookcase...");
-    schedule(player, BOOKCASE_SEARCH_TICKS, () => {
-      searching.delete(player);
-      if (held(player, NOTES_ITEM_ID) || onFloorHere(player, NOTES_ITEM_ID)) {
+    // Ours: a player who has gone, or has something else open by then, finds nothing.
+    scheduleUndisturbed(player, BOOKCASE_SEARCH_TICKS, () => {
+      if (ownsAnywhere(api, player, NOTES_ITEM_ID)) {
         player.sendMessage("You already have Varmen's expedition notes, so you find nothing of interest.");
         return;
       }
       giveOrDrop(player, NOTES_ITEM_ID);
       itemBox(player, NOTES_ITEM_ID, "You find Varmen's expedition notes.");
-    });
+    }, () => searching.delete(player));
   }
 
   function interactionOption(event) {
@@ -958,8 +1160,7 @@ module.exports = function registerTheGolemQuest(api) {
     const { player, objectId } = event;
     if (objectId === MUSHROOM_OBJECT_ID) {
       event.handled = true;
-      if (!held(player, MUSHROOM_ITEM_ID)) inventory(player).adds(MUSHROOM_ITEM_ID, 1);
-      pickMushroomBox(player);
+      pickBlackMushroom(api, player);
       return;
     }
     if (objectId === BOOKCASE_OBJECT_ID) {
@@ -1028,7 +1229,14 @@ module.exports = function registerTheGolemQuest(api) {
     // the Storm registers first and claims it in its own stages.
     if (GOLEM_NPC_IDS.has(event.npcId) && action === "talk-to") {
       event.handled = true;
-      startTranscript(api, player, GOLEM_NPC_ID, PAGE, golemVariant(player));
+      startTranscript(api, player, GOLEM_NPC_ID, PAGE, golemVariant(player), undefined, null, OWNED);
+      return;
+    }
+    // Elissa's and the curator's talks of the page are NpcDialogues' otherwise, which plays them without an owner.
+    if (TALKERS.has(event.npcId) && action === "talk-to") {
+      const talk = selectVariant({ npcId: event.npcId, player });
+      if (!talk) return;
+      event.handled = startTranscript(api, player, event.npcId, talk.page, talk.variant, undefined, event.npc ?? null, OWNED);
       return;
     }
     if (event.npcId === CURATOR_NPC_ID && action === "pickpocket") {
@@ -1071,8 +1279,12 @@ module.exports = function registerTheGolemQuest(api) {
       { skillId: Skill.CRAFTING.getIndex(), amount: 1000, label: "Crafting" },
       { skillId: Skill.THIEVING.getIndex(), amount: 1000, label: "Thieving" },
     ],
+    // Jingle 152 and the statuette at zoom 400 on 78,126, in all four runs (rsprox.com db46b082 tick 1564).
+    completionJingleId: COMPLETION_JINGLE_ID,
+    completionJingleLengthMs: 6325,
     scrollItemId: STATUETTE_ITEM_ID,
-    scrollItemPosition: [78, 126], // tick 1438
+    scrollItemZoom: SCROLL_ITEM_ZOOM,
+    scrollItemPosition: [78, 126],
     buildJournal,
     onReward: grantReward,
   });
@@ -1081,6 +1293,7 @@ module.exports = function registerTheGolemQuest(api) {
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("the-golem:curator-step", answerCuratorStep);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
+  api.onCustomEvent("npc-dialogue:choice", endStaleChoice);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
   api.onCustomEvent("npc-dialogue:menu", handleMenu);
   api.onItemAction(handleItemAction);

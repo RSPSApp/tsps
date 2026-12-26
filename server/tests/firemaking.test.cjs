@@ -12,7 +12,7 @@ function emptyApi() {
     getObjectManager: () => ({ register() {}, deregister() {} }),
     getItemOnGroundManager: () => ({ registerLocation() {}, getGroundItem() {}, deregister() {} }),
     getWorld: () => ({ getObjects: () => [] }),
-    onCanUseItem() {}, onCustomEvent() {}, onPlayerDisconnect() {}, onItemOnItem() {}, onItemOnGroundItem() {},
+    onCanUseItem() {}, onCustomEvent() {}, onPlayerDisconnect() {}, onItemOnItem() {}, onItemOnGroundItem() {}, onItemOnNpc() {},
     onGroundItemClick() {}, onItemOnObject() {}, onObjectInteraction() {}, log() {} };
 }
 
@@ -140,8 +140,9 @@ test("lighting, tending and expiry move a log from inventory to fire to ashes", 
     emitCustomEvent: () => {},
     emitFiremakingBlocked: () => false,
     onPlayerDisconnect: (handler) => { hooks.disconnect = handler; },
-    onItemOnItem: (handler) => { hooks.itemOnItem ??= handler; }, // the logs' handler; poisoned dynamite has its own
-    onItemOnGroundItem: (handler) => { hooks.itemOnGroundItem = handler; },
+    onItemOnItem: (handler) => { hooks.itemOnItem ??= handler; }, // the logs' handler; dynamite has its own
+    onItemOnGroundItem: (handler) => { hooks.itemOnGroundItem ??= handler; }, // the logs' handler; dynamite has its own
+    onItemOnNpc: () => {},
     onGroundItemClick: (ids, clickType, handler) => { hooks.groundItemClick = { ids, clickType, handler }; },
     onItemOnObject: (item, _object, handler) => { hooks.itemOnObject = handler ?? item; },
     onObjectInteraction: (name, actions) => { hooks.objectInteraction = { name, actions }; },
@@ -246,17 +247,22 @@ async function campfireHarness(t) {
     }),
     getItemOnGroundManager: () => ({
       getGroundItem: (_owner, id, loc) => ground.find(g => g.item.getId() === id && g.loc.equals(loc)) ?? null,
-      registerLocation: (p, item, loc) => (item.getId() === core.ItemIdentifiers.ASHES ? ashes : ground).push({ item, loc }),
+      ownedBy: () => [],
+      registerLocation(p, item, loc) {
+        const stack = { item, loc, isPendingRemoval: () => false };
+        (item.getId() === core.ItemIdentifiers.ASHES ? ashes : ground).push(stack);
+        return stack;
+      },
       deregister(g) {
         groundChanges.push({ cycle, kind: "ground-item-removed" });
         return ground.splice(ground.indexOf(g), 1);
       },
     }),
-    getWorld: () => ({ getObjects: () => [...objects] }),
+    getWorld: () => ({ getObjects: () => [...objects], getItems: () => ground }),
     onCanUseItem() {}, onCustomEvent() {}, emitCustomEvent() {}, emitFiremakingBlocked: () => false,
-    onPlayerDisconnect: h => hooks.disconnect = h, onItemOnGroundItem() {},
+    onPlayerDisconnect: h => { const others = hooks.disconnect; hooks.disconnect = (event) => { others?.(event); h(event); }; }, onItemOnGroundItem() {}, onItemOnNpc() {},
     onGroundItemClick: (_ids, _type, h) => hooks.groundLight = h,
-    onItemOnItem: h => hooks.combine ??= h, // the logs' handler; poisoned dynamite has its own
+    onItemOnItem: h => hooks.combine ??= h, // the logs' handler; dynamite has its own
     onItemOnObject: (item, _object, h) => hooks.use = h ?? item,
     onObjectInteraction: (name, actions) => { hooks[name] = actions; },
     log() {},
@@ -430,7 +436,7 @@ test("tending rejects unrelated Cook fires and low levels without consuming logs
   h.useLog(fire, h.I.OAK_LOGS);
   h.tick(9);
   assert.equal(h.inventory.get(h.I.OAK_LOGS), 1);
-  assert.ok(h.messages.includes('You need a Firemaking level of at least 15 to light those logs.'));
+  assert.ok(h.messages.includes('You need a Firemaking level of 15 to burn Oak logs.'));
 });
 
 test("a hit stops the lighting animation a tick before the fire catches (rsprox captures, recording 1035)", async t => {
@@ -474,8 +480,9 @@ test("the player steps off the log with the animation reset, and the fire catche
 test("lighting an adjacent ground log uses the player's admitted position", async t => {
   const h = await campfireHarness(t);
   const tile = h.loc.clone().addX(1);
-  h.ground.push({ item: new core.Item(h.I.LOGS, 1), loc: tile });
-  const event = { player: h.player, groundItemId: h.I.LOGS,
+  const groundItem = { item: new core.Item(h.I.LOGS, 1), loc: tile, isPendingRemoval: () => false };
+  h.ground.push(groundItem);
+  const event = { player: h.player, groundItem, groundItemId: h.I.LOGS,
     location: { x: tile.getX(), y: tile.getY(), z: tile.getZ() }, handled: false };
   h.hooks.groundLight(event);
   assert.equal(event.handled, true, "adjacent ground log admitted");
@@ -509,7 +516,7 @@ test("bow lighting requires 65 Firemaking for maple logs and retains the bow thr
   const use = () => h.hooks.combine({ player: h.player, usedItemId: h.I.MAGIC_SHORTBOW, usedWithItemId: h.I.MAPLE_LOGS });
   use();
   assert.equal(h.inventory.get(h.I.MAPLE_LOGS), 2, "ordinary maple level is insufficient with a bow");
-  assert.match(h.messages.at(-1), /at least 65/);
+  assert.match(h.messages.at(-1), /Firemaking level of 65 to burn/);
   level = 65;
   use();
   assert.equal(h.inventory.get(h.I.MAPLE_LOGS), 1);

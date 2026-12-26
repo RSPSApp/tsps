@@ -1,0 +1,4 @@
+{
+  "item": "Quests/A Soul's Bane",
+  "note": "2026-12-24, branch fix/a-souls-bane-rsprox-parity: the scroll shows the anger sword at zoom 400 and 78,128 with the recorded order of lines, plays jingle 152 instead of 238, and the rooms' varbits are cleared. Sources: docs/quests/a-souls-bane/README.md. Existing task statuses are unchanged."
+}

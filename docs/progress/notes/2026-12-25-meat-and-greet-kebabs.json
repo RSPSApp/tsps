@@ -1,0 +1,9 @@
+{
+  "item": "Quests/Meat and Greet",
+  "note": "2026-12-25, branch fix/meat-and-greet-rsprox-parity: Emelio's kebabs are given at their box only if there is room then, taken only if still held, from the slot that was clicked when it is used on a connoisseur, and replaced only when gone for good: one in the bank, a grave, Death's Office or on the ground is not lost. A player who lost one of the two gets it back: the talk ended there before, because the export has the kebab inside the full pack's condition. From the Wiki's variants; no public recording loses a kebab or fills the pack. Checked by server/tests/meat-and-greet-items.test.cjs.",
+  "implementedIn": [
+    "server/plugins/quests/quests/MeatAndGreet.Quest.js",
+    "server/plugins/quests/meatandgreet/Kebabs.MeatAndGreet.js",
+    "server/tests/meat-and-greet-items.test.cjs"
+  ]
+}

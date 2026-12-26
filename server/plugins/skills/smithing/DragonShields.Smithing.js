@@ -105,7 +105,9 @@ function repairSqShield(player, source) {
 
 // --- Visage shields.
 
+/** The visage shield the player carries the parts of; both shields are members' (Wiki). */
 function visageShieldFor(player) {
+  if (!Core.WorldDefinition.isMembersWorld()) return null;
   return visageShields().find((shield) => carries(player, [shield.visage, Core.ItemIdentifiers.ANTI_DRAGON_SHIELD])) ?? null;
 }
 
@@ -122,6 +124,15 @@ function attachVisage(player, shield) {
 
 // --- Dragon forge.
 
+const isForge = (objectId) => objectId === Core.CacheDefinitions.getLocId(DRAGON_FORGE);
+
+/** Dragon Slayer II opens the forge; without it, says so. */
+function canUseForge(player) {
+  if (Core.questComplete(player, "dragon_slayer_ii")) return true;
+  player.sendMessage(`You need to complete ${Data.questName("dragon_slayer_ii")} to use the dragon forge.`);
+  return false;
+}
+
 function forgeAtDragonForge(event) {
   const { player, itemId } = event;
   const candidates = forgeRecipes().filter((candidate) => candidate.parts.includes(itemId));
@@ -130,10 +141,7 @@ function forgeAtDragonForge(event) {
     ?? candidates.reduce((best, candidate) => !best || heldParts(candidate) > heldParts(best) ? candidate : best, null);
   if (!recipe) return false;
   event.handled = true;
-  if (!Core.questComplete(player, "dragon_slayer_ii")) {
-    player.sendMessage(`You need to complete ${Data.questName("dragon_slayer_ii")} to use the dragon forge.`);
-    return true;
-  }
+  if (!canUseForge(player)) return true;
   const problem = presetOnly(player, recipe.parts) ? PRESET_TEXT
     : !carries(player, recipe.parts) ? recipe.missing
     : !hasHammer(player) ? "You need a hammer to work the dragon metal."
@@ -184,7 +192,7 @@ function smithAtAnvil(player) {
 function useOnAnvil(event) {
   const { player, itemId } = event;
   const source = anvilSource(event);
-  if (event.objectId === Core.CacheDefinitions.getLocId(DRAGON_FORGE) && forgeAtDragonForge(event)) return true;
+  if (isForge(event.objectId) && forgeAtDragonForge(event)) return true;
   if (itemId === obj("dragonshield_a") || itemId === obj("dragonshield_b")) {
     event.handled = true;
     repairSqShield(player, source);
@@ -227,4 +235,4 @@ module.exports = function attach(api) {
   api.onItemOnItem(halvesByHand, { noted: false });
 };
 
-Object.assign(module.exports, { smithAtAnvil, useOnAnvil, useOnShieldMachine, SHIELD_MACHINE, repairSqShield });
+Object.assign(module.exports, { smithAtAnvil, useOnAnvil, carries, presetOnly, give, anvilSource, isForge, canUseForge, useOnShieldMachine, SHIELD_MACHINE, repairSqShield });

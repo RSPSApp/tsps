@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Recruitment Drive",
+  "note": "2026-12-24, branch review/recruitment-drive-r2: the 69 lines the public recordings show have live's chat-head animations and line breaks (rsprox.com 6b87f4f9a07440109b34a2a519bc0eb6, e20a6aa58be74c75b22794ea12089252, 413f63545a9a43f68cd884ee46c17681, 832af650e6ca474db5aba69fa37c5778, cd5654f32362481cac615a4c7fd8620f, ad0018857ebc4cc8ad7bc0c3120f697b and d61678ec178543938e7709e258ebda14). Before, every head played 589 and the breaks were the chatbox's own.",
+  "implementedIn": [
+    "server/plugins/quests/recruitmentdrive/data/chatheads.json"
+  ]
+}

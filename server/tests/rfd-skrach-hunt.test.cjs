@@ -22,6 +22,7 @@ before(async () => {
   core.RegionManager.init();
   core.RegionManager.loadMapFiles(2630, 2985);
   core.RegionManager.loadMapFiles(2630, 2990);
+  core.RegionManager.loadMapFiles(2754, 3080);
   PM.emitServerStartup({});
 });
 after(() => PM.emitServerShutdown({}));
@@ -161,6 +162,8 @@ const onBeach = (t, index, progress) => {
   p.setLocation(new core.Location(BEACH[0], BEACH[1], 0));
   return p;
 };
+const xy = (mobile) => [mobile.getLocation().getX(), mobile.getLocation().getY()];
+const sceneBoat = (p) => [...core.World.getNpcs()].find((npc) => npc?.getId?.() === core.NpcIdentifiers.OGRE_BOAT_2 && npc.getOwner?.() === p);
 const cooked = (p) => PM.emitCustomEvent("cooking:success", { player: p, itemId: core.ItemIdentifiers.COOKED_CHOMPY });
 
 test("a save left at 90 (made during the boat's lead-in) plays the boat again from a cooked chompy", (t) => {
@@ -210,6 +213,42 @@ test("the boat scene: 90 at +2, 100 at +20 (ticks 1011-1031), once only, and a l
   ticks(1);
   PM.emitPlayerLogout({ player: q, username: q.getUsername() });
   assert.equal(q.getAttribute(PROGRESS), 100);
+});
+
+test("Fycie and Bugs swim the boat in: teleports without the jump flag, to 16 rounds of the swimming sound", (t) => {
+  const p = onBeach(t, 9381, 80);
+  const sounds = [];
+  t.mock.method(p.getPacketSender(), "sendSoundEffect", function (...args) { sounds.push(args); return this; });
+  cooked(p);
+  ticks(4);
+  const boat = sceneBoat(p);
+  assert.ok(boat, "the boat out at sea (tick 1015)");
+  assert.deepEqual(xy(boat), [2744, 3084]);
+  // The boat's own two steps east (ticks 1016-1017) are the movement queue's, which no World tick runs here.
+  const moves = [];
+  for (let at = 1016; at <= 1030; at++) {
+    const from = xy(boat);
+    boat.resetUpdating();
+    ticks(1);
+    if (String(xy(boat)) === String(from)) continue;
+    moves.push([at, ...xy(boat)]);
+    // With the jump flag, or as a plain moveTo, clients snap it there instead of swimming it over (#8310).
+    assert.equal(boat.isTelejumping(), true, `tick ${at}: it stays in view`);
+    assert.equal(boat.isTeleportingWithoutJump(), true, `tick ${at}: no jump flag`);
+  }
+  assert.deepEqual(moves, [[1021, 2748, 3084], [1023, 2750, 3084], [1025, 2752, 3084], [1027, 2754, 3082], [1029, 2754, 3080]]);
+  assert.deepEqual(sounds.filter(([id]) => id === 998), [[998, 16, 0, 255]]);
+  ticks(1); // 1031, Bugs's line
+  const back = [];
+  for (let at = 1031; at <= 1035; at++) {
+    if (at > 1031) ticks(1);
+    // NPCs move after the tick's tasks, as in World.process.
+    boat.setNeedsPlacement(false);
+    boat.getMovementQueue().process();
+    back.push([at, ...xy(boat)]);
+  }
+  assert.deepEqual(back, [[1031, 2754, 3080], [1032, 2753, 3080], [1033, 2752, 3080], [1034, 2751, 3081], [1035, 2750, 3082]], "along the shore, then out to sea, over the beach's collision");
+  ticks(12);
 });
 
 test("the axe's box holds the player until it is gone, however it closes", (t) => {

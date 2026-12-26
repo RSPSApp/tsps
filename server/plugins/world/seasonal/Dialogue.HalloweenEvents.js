@@ -6,6 +6,7 @@
 const Progress = require("./Progress.HalloweenEvents");
 const Items = require("./Items.HalloweenEvents");
 const Rewards = require("./Rewards.HalloweenEvents");
+const Room = require("./Room.SeasonalEvents");
 const PAGE = "2025 Halloween event";
 const SOURCE = require("../../../data/definitions/event-dialogues.json")[PAGE];
 const { STAGE } = Progress;
@@ -268,10 +269,7 @@ function action(api, event) {
       event.handled = true;
       return;
     }
-    case "sIAJwR":
-      Rewards.refuse(api, player);
-      event.handled = true;
-      return;
+    case "sIAJwR": return Room.refuse(api, event, Rewards.shortage(api, player), "Halloween", Rewards.NO_ROOM);
     default:
   }
 }

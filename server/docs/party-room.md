@@ -2,7 +2,7 @@
 
 Wiki: [Party Room](https://oldschool.runescape.wiki/w/Party_Room), [Party chest](https://oldschool.runescape.wiki/w/Party_chest),
 [Party balloon](https://oldschool.runescape.wiki/w/Party_balloon). Code: `plugins/minigames/PartyRoom.plugin.js`,
-`plugins/minigames/partyroom/` (`Room`, `Store`, `Knights`, `Npcs`, `Stairs`), and the offer screen shared with Clan
+`plugins/minigames/partyroom/` (`Room`, `Store`, `Knights`, `Npcs`, `Shouts`, `Stairs`), and the offer screen shared with Clan
 Halls in `plugins/interface/partychest/`.
 
 ## What it does
@@ -31,12 +31,23 @@ Halls in `plugins/interface/partychest/`.
   sequence (784, loops, 37 ticks), as live OSRS sends it in the captures `megan_dancing` and `party_pete_dancing`
   (8 December 2026): clicking Continue on the final line sends it on the next tick (Megan and the player both, tick 46;
   Pete alone with his chatbox closing, tick 22), and neither sends a sound. The city barmaids (Emily, Kaylee,
-  Tina) answer "If there are high value items in the party room chest:" from the chest's Grand Exchange value (50,000
+  Tina) answer "If there are high value items in the party room chest:" from the chest's Grand Exchange guide price (50,000
   free / 76,000 members), so their party-room line is only offered while there is a party in the chest.
+- **Shouts:** while the chest holds that much, Falador's guards, bankers, three men (3109, 3264, 3265), Norman, Emily, Kaylee,
+  Tina and the drunken man call out one of five lines over their heads ("Someone's having a big party!"), and once
+  the lever is pulled one of five others ("Get to the party room NOW!"), until the last balloon is gone, whatever has left the chest by then. The lines are
+  the overhead sections of each one's generated transcript, read at startup. Guards and bankers of other towns share the
+  NPC ids, so only those standing in the city shout. Nothing goes to the chatbox. The drunken man (3263) also
+  has two conversations about it, one before the lever and one after, instead of his usual one.
 - **Stairs:** Climb-down on either spiral staircase at the room's south wall (24248, 24249) walks the player into the Old
   School Museum's upper gallery (3014,9951 or 3065,9951), and Leave on the museum's old passageway (31892) walks them
   back beside the same staircase (3038,3382 or 3053,3382). `Stairs.PartyRoom.js` walks both directions itself, so the
-  museum stays open when the optional `Ladders` plugin is turned off.
+  museum's upper level stays open when the optional `Ladders` plugin is turned off. The plain Climb, which asks "Climb up or
+  down the stairs?", and the museum's own staircase need that plugin.
+- **The museum** ([Wiki](https://oldschool.runescape.wiki/w/Old_School_Museum)) is open on a free world, its lower level too
+  ("now accessible to free-to-play players", 1 March 2023): two `f2p` zones in `world.json`, one per level, from the map's own
+  walls. The staircase in its centre (47314 and 47315) joins the levels, a pair in `plugins/objects/data/climb-links.json`. In a
+  league it is Asgarnia's (the page's `leagueRegion`), not the Wilderness's above its map squares.
 - **Pop:** the player stamps (`human_stamp`); the next tick the balloon becomes its popped loc (id + 8, 123-130) with
   area sound 3252 (radius 12), and the tick after it is gone. A balloon being stamped can't be claimed twice. The item
   is decided on the popped tick. Chance per balloon is `0.5 * items / 216`
@@ -48,10 +59,17 @@ Halls in `plugins/interface/partychest/`.
 
 ## Not done / ours
 
-- Party Pete removing cheap items, and the NPCs shouting that a party is on.
+- Party Pete "will also remove items from the chest that fall below a certain threshold of value" (Wiki): neither the
+  threshold nor when he does it is given, and no recording shows it.
+- Ours: how often Falador shouts. The Wiki has the words and the condition but no interval. Neither rsprox.net's nor rsprox.com's
+  text search covers overhead lines, and the 305 recordings round Falador read on 24 December 2026 have none of the ten. Each NPC waits 22 to 57 ticks, about a town
+  crier's captured spacing, and 11 to 28 while the balloons are about ("with even greater urgency when it is in
+  progress"). An NPC in a talk or a fight with a player keeps quiet.
 - The stairs' landing pairs come from the Shortest Path plugin's live-game transport table
   (`plugins/agent/data/transports.json`), not from an rsprox capture; the map cannot derive them because the museum is a
   separate map area.
+- On the museum's lower level, "Peer-into" on the four displays (Tombs of Amascut, Prifddinas, A Kingdom Divided,
+  Darkmeyer) should play a cutscene each (Wiki). They do nothing yet, nor do the vampyric statue and the apple basket.
 - The six knight positions and four-tick song cadence follow the Near-Reality reference, not a live OSRS capture; the
   existing map control finds blocked tiles there but does not establish the tabletop or exact retail positions. Pete's
   final line is played when he is nearby. No client rendering or live timing was verified.

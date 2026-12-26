@@ -17,6 +17,19 @@ let nextIndex = 1;
 const noop = () => {};
 before(async () => { await CachePipeline.initialize(path.resolve(__dirname, '..')); new NpcDefinitionLoader().load(); });
 
+/** The transcript step with these words, or this id, as the engine puts it in a dialogue event. */
+function stepOf(page, matches) {
+  const find = (steps) => {
+    for (const step of steps ?? []) {
+      const found = matches(step) ? step : find(step.steps) ?? find(step.options?.flatMap((option) => option.steps ?? []));
+      if (found) return found;
+    }
+    return null;
+  };
+  const { variants = {}, branches = {} } = runtime.loadTranscripts({ core })[page] ?? {};
+  return find([...Object.values(variants), ...Object.values(branches)].flat());
+}
+
 function harness(name) {
   const hooks = {}, events = {}, tasks = [], areas = [], combatResolvers = [], npcs = [], removed = [], objects = [], ground = [], clicks = new Map(), buttons = new Map(), namedNpcs = new Map(), namedObjects = new Map(), itemActions = new Map();
   const objectManager = {register: object => objects.push(object), deregister: object => { const i=objects.indexOf(object); if(i>=0)objects.splice(i,1); }};
@@ -37,7 +50,7 @@ function harness(name) {
   }
   const api = new Proxy({ core: { ...core, PathFinder: Object.assign(Object.create(core.PathFinder), { calculateWalkRoute: (npc, x, y) => {
     npc.getMovementQueue().addSteps(new core.Location(x, y, npc.getLocation().getZ()));
-  } }), World: { ...core.World, getNpcsNear: () => npcs }, TaskManager: taskManager,
+  } }), World: { ...core.World, getNpcsNear: () => npcs, getNpcs: () => npcs, getProcessCycle: () => core.World.getProcessCycle() }, TaskManager: taskManager,
     MultiChatboxPrompt: { getPending: p => p.prompt }, ObjectManager: objectManager },
     getTaskManager: () => taskManager,
     onNpcsInteraction: (names, actions) => names.forEach(name => attach(namedNpcs, name, actions)),
@@ -45,7 +58,7 @@ function harness(name) {
     registerArea: area => areas.push(area),
     registerCombatMethodResolver: resolver => combatResolvers.push(resolver),
     getObjectManager: () => objectManager,
-    getItemOnGroundManager: () => ({ registerLocation: (...args) => ground.push(args) }),
+    getItemOnGroundManager: () => ({ registerLocation: (...args) => ground.push(args), ownedBy: () => [] }),
     onInterfaceActionButton: (ids, fn) => [].concat(ids).forEach(id => { const callbacks=buttons.get(id) ?? []; callbacks.push(fn); buttons.set(id,callbacks); }),
     onObjectClick: (ids, click, fn) => [].concat(ids).forEach(id => clicks.set(id, fn)),
     onNpcInteraction: (name, actions) => { if (typeof name === 'function') (hooks.onNpcInteraction ??= []).push(name); else attach(namedNpcs, name, actions); },
@@ -97,10 +110,12 @@ function harness(name) {
         setFollowing: target => { npc.following = target; }, setMobileInteraction: noop, setNpcTransformationId: id => { npc.transformed = id; },
         hitpoints: 100, maxHitpoints: 100, getHitpoints: () => npc.hitpoints, getMaxHitpoints: () => npc.maxHitpoints,
         setHitpoints: value => { npc.hitpoints = value; }, heal: amount => { npc.hitpoints += amount; },
+        setEnabledOps: ops => { npc.enabledOps = ops; return npc; },
         setPet: noop, setOwner: noop, getOwner: () => definition.owner,
         setCombatXpMultiplier: value => { npc.multiplier = value; },
         getCombat: () => ({
-          attack: player => { npc.target = player; }, reset: () => { npc.target = null; },
+          attack: target => { npc.target = target; }, reset: () => { npc.target = null; },
+          getTarget: () => npc.target ?? null, setAttackDelay: noop,
           getLastAttack: () => lastAttack,
           getHitQueue: () => ({
             addPendingDamage(hits) {
@@ -127,10 +142,22 @@ function harness(name) {
     return null;
   };
   const h = { api, hooks, events, tasks, areas, combatResolvers, npcs, removed, objects, ground, clicks, buttons, namedNpcs, namedObjects, itemActions, quest: runtime.getRegisteredQuests().at(-1),
-    emit: (name, event) => (events[name] ?? []).forEach(fn => fn(event)),
-    line(p, npcId, text) { const event = { player: p, npcId, text, pages: [{ page: h.quest.name }] }; h.emit('npc-dialogue:line', event); return event; },
-    action(p, npcId, stepId) { const event = { player: p, npcId, stepId, pages: [{ page: h.quest.name }] }; h.emit('npc-dialogue:action', event); return event; },
-    talk(p, npcId) { const choice = (hooks.onNpcDialogueVariant ?? []).map(fn => fn({ player: p, npcId })).find(Boolean); assert.ok(choice); runtime.startTranscript(api, p, npcId, typeof choice === 'string' ? h.quest.name : choice.page, typeof choice === 'string' ? choice : choice.variant); },
+    emit(name, event) {
+      // PacketSender clears the closed interface before notifying listeners.
+      if (name === 'interface:closed' && event.player.getInterfaceId() === event.interfaceId) event.player.setInterfaceId(-1);
+      (events[name] ?? []).forEach(fn => fn(event));
+    },
+    line(p, npcId, text, step = stepOf(h.quest.name, (entry) => (entry.player ?? entry.text ?? entry.npc) === text) ?? { npc: text }) { const event = { player: p, startedOn: p.getLocation().clone(), npc: null, npcId, step, text, pages: [{ page: h.quest.name }], playing: { page: h.quest.name }, skip: false }; h.emit('npc-dialogue:line', event); return event; },
+    action(p, npcId, stepId) {
+      // A Children of the Sun scene runs on only while the talk that opened it is up, as it is in the game.
+      if (name === 'ChildrenOfTheSun' && !p.manager.isActive()) p.manager.startDialogues(new core.DialogueChainBuilder().add(new core.ActionDialogue(0, { execute: noop }, true)), {});
+      const step = stepOf(h.quest.name, (entry) => entry.id === stepId) ?? { id: stepId };
+      const event = { player: p, npc: null, startedOn: p.getLocation().clone(), npcId, step, stepId, text: step.text,
+        ...(step.type === 'message' ? { kind: 'message' } : {}), pages: [{ page: h.quest.name }], playing: { page: h.quest.name }, handled: false };
+      h.emit('npc-dialogue:action', event);
+      return event;
+    },
+    talk(p, npcId) { const choice = (hooks.onNpcDialogueVariant ?? []).map(fn => fn({ player: p, npcId })).find(Boolean); assert.ok(choice); runtime.startTranscript(api, p, npcId, typeof choice === 'string' ? h.quest.name : choice.page, typeof choice === 'string' ? choice : choice.variant, undefined, null, { scoped: name === 'ChildrenOfTheSun' }); },
     tick(count) { while (count-- > 0) {
       if (h.simulateNpcProcess) core.World.processCycle = (core.World.getProcessCycle() + 1) & 0x7fffffff;
       [...tasks].forEach(task => task.tick());
@@ -159,13 +186,16 @@ function player() {
   const packet = new Proxy({
     sendInterfaceScript(id, args) { require('../dist/net/protocol/ClientProtocol').encodeWidgetRunScript(id, args); log.push(['sendInterfaceScript', id, args]); return packet; },
     sendConfig(id, value) { configs.set(id, value); return packet; }, sendVarbit(id, value) { varbits.set(id, value); return packet; },
-    getVarbit: id => varbits.get(id) ?? 0, getVarp: id => configs.get(id) ?? 0, getChatboxGroupId: () => -1,
+    getVarbit: id => varbits.get(id) ?? 0, getVarp: id => configs.get(id) ?? 0, getChatboxGroupId: () => -1, getOpenSubInterfaces: () => [], hasInputPrompt: () => false, getInterruptibleInterfaceOpens: () => 0,
     sendString(text, uid) { if ([6,3,2].some(child => [217,231,229,193].some(group => uid === (group << 16 | child)))) p.text = text; log.push(['text',uid,text]); return packet; },
-    sendInterfaceRemoval() { p.manager.reset(); p.prompt = null; return packet; },
+    // The chatbox a chain opens is its own, as PacketSender keeps it.
+    getChatboxOwner: () => p.manager.getOwner(), withChatboxOwner: (_owner, present) => present(), closeChatboxFor(owner) { if (p.manager.getOwner() === owner) p.manager.reset(); },
+    sendInterface(id) { p.interfaceId = id; log.push(['sendInterface', id]); return packet; },
+    sendInterfaceRemoval() { p.manager.reset(); p.prompt = null; p.interfaceId = -1; return packet; },
   }, { get: (t, key) => t[key] ?? ((...args) => { log.push([key, ...args]); return packet; }) });
-  const p = { setEnteredAmountAction: action => { if (action !== null) assert.equal(typeof action.execute, 'function'); p.amountAction = action; }, attrs, items, configs, varbits, log, xp, messages: [], animations: [], prompt: null, text: '', index: nextIndex++,
+  const p = { getEnteredAmountAction: () => p.amountAction ?? null, setEnteredAmountAction: action => { if (action !== null) assert.equal(typeof action.execute, 'function'); p.amountAction = action; }, attrs, items, configs, varbits, log, xp, messages: [], animations: [], prompt: null, text: '', index: nextIndex++,
     getAttribute: key => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value), getInventory: () => inv,
-    getBanks: () => [{ getAmount: id => p.bank?.get(id) ?? 0 }], getEquipment: () => ({ get: () => p.amulet ? { getId: () => p.amulet } : null, getItems: () => p.equipment ??= [],
+    getBanks: () => [{ getAmount: id => p.bank?.get(id) ?? 0 }], getEquipment: () => ({ get: () => p.amulet ? { getId: () => p.amulet } : null, getItems: () => p.equipment ??= [], getAmount: id => p.amulet === id ? 1 : 0,
       setItem(slot, item) { (p.equipment ??= [])[slot] = item; return this; }, refreshItems: noop }),
     getSpellbook: () => ({ getInterfaceId: () => 218 }), getWeapon: () => ({ getCategory: () => 0 }),
     setInterfaceId: id => { p.interfaceId = id; }, getInterfaceId: () => p.interfaceId ?? -1,
@@ -175,8 +205,9 @@ function player() {
     setUntargetable: value => { p.untargetable = value; }, setForceMovement: movement => {p.forceMovement=movement;}, getLocation: () => location, moveTo: to => { location = to; },
     getArea: () => area, getPrivateArea: () => area, setArea: value => { area = value; }, getIndex: () => p.index,
     isPlayer: () => true, isNpc: () => false, getAsPlayer: () => p, isRegistered: () => true,
-    getCombat: () => ({reset: noop, getHitQueue:()=>({addPendingDamage: damage=>{p.damage=damage;}})}),
+    getCombat: () => ({reset: noop, getTarget: () => null, getHitQueue:()=>({addPendingDamage: damage=>{p.damage=damage;}})}),
     getUsername: () => 'Parity', getDisplayName: () => 'Parity', getAppearance: () => ({ isMale: () => true }), setPositionToFace: noop, forceChat: noop,
+    getPrayerActive: () => [], getQuickPrayers: () => ({ setEnabled: noop }),
     getHitpoints: () => 99, setLocation: to => { location = to; }, setWalkingDirection: noop,
     getSkillAnimation: () => null, getTeleportSerial: () => 0, getWalkClipArea: () => area, setSkillAnimation: noop, getForceMovement: () => p.forceMovement,
     performAnimation: a => p.animations.push(a.getId()), sendMessage: text => p.messages.push(text),
@@ -191,6 +222,7 @@ const EAA_STAGE = 'quest.ethically_acquired_antiquities.stage';
 const at = (p, x, y) => p.moveTo(new core.Location(x, y, 0));
 function eaa() {
   const h = harness('EthicallyAcquiredAntiquities'), p = player();
+  require('../plugins/world/quetzals/Common.Quetzals').init(h.api); // whether Renu is the player's
   (h.events['quest:is-complete'] ??= []).push(event => { if (['children_of_the_sun', 'shield_of_arrav', 'one_small_favour'].includes(event.key)) event.complete = true; });
   return { h, p };
 }
@@ -202,8 +234,8 @@ test('EAA starts from the display notice, then Herminius, the tools and the disp
   assert.ok(p.log.some(row => row[0] === 'sendInterface' && row[1] === 873));
   const notice = p.log.find(row => row[0] === 'sendClientScript' && row[1] === 5006);
   assert.equal(notice[2], "Xerna's Diadem"); assert.equal(notice[3], 53130);
-  h.tick(3); assert.equal(p.text, '');
-  h.tick(1); assert.match(p.text, /somewhat of an expert/);
+  h.tick(30); assert.equal(p.text, '');
+  h.emit('interface:closed', { player: p, interfaceId: 873 }); assert.match(p.text, /somewhat of an expert/);
   continueToMenu(h, p); h.choose(p, 'Yes.'); assert.equal(h.quest.getStage(p), 2);
   assert.ok(p.messages.includes("You've started a new quest: <col=081190>Ethically Acquired Antiquities</col>"));
   p.manager.reset();
@@ -223,7 +255,7 @@ test('EAA starts from the display notice, then Herminius, the tools and the disp
 test('EAA start needs 25 base Thieving: a boost from 24 does not count (Wiki: not boostable)', () => {
   const { h, p } = eaa(); at(p, 1720, 3165); p.level = 24; p.magic = 30;
   h.namedObjects.get('Empty display').Inspect({ player: p, definition: { id: core.ObjectIdentifiers.EMPTY_DISPLAY_5 } });
-  h.tick(4);
+  h.emit('interface:closed', { player: p, interfaceId: 873 });
   const refusal = 'You do not meet all of the requirements to start the Ethically Acquired Antiquities quest.';
   h.continueUntil(p, () => p.text === refusal || Boolean(p.prompt) || !p.manager.getCurrent());
   // Wiki transcript: the refusal (step jJSphm) is a text box, not a chat message.
@@ -265,7 +297,7 @@ test('EAA crate shield and repeat hand-outs show object boxes, not chat (rsprox 
 test('EAA visitors: any museum Citizen/Tourist/Academic answers by kind; the informant alone moves the quest to 8', () => {
   const { h, p } = eaa(); at(p, 1712, 3162); h.quest.setStage(p, 6); p.attrs.set('quest.ethically_acquired_antiquities.informant', 'citizen');
   talkName(h, p, 'Tourist', N.TOURIST); assert.equal(p.text, 'Hello there.'); p.manager.advance(); assert.equal(p.text, 'Hi! Can I help you?');
-  h.continueUntil(p, () => /^(No, I don't think so|Oh\.\.\. Sorry)/.test(p.text));
+  h.continueUntil(p, () => /^(That's a shame|Oh\.\.\. Sorry)/.test(p.text));
   assert.equal(p.varbits.get(11197), 1); assert.equal(h.quest.getStage(p), 6);
   h.continueUntil(p, () => !p.manager.getCurrent());
   talkName(h, p, 'Citizen', 13200); p.manager.advance(); assert.equal(p.text, 'Nilsal! Can I help you?');
@@ -316,10 +348,10 @@ test('EAA charter crews and Artima follow the capture: favour flag, sails boxes,
 test("EAA Betty's notes open interface 291 and the Varrock storeroom runs pickpocket, pass-through door and crate as captured", () => {
   const { h, p } = eaa(); h.quest.setStage(p, 18);
   h.talk(p, N.BETTY); continueToMenu(h, p); h.choose(p, 'Have you seen a grey-haired man with a case?');
-  h.continueUntil(p, () => p.text.startsWith('I did take some notes')); assert.equal(h.quest.getStage(p), 18);
+  h.continueUntil(p, () => p.text.startsWith('I did take some notes')); assert.equal(h.quest.getStage(p), 20);
   assert.equal(p.items.get(I.BETTYS_NOTES) ?? 0, 0, 'mentioning the notes does not hand them over');
   h.continueUntil(p, () => /Betty hands you the notes/.test(p.text)); assert.equal(p.items.get(I.BETTYS_NOTES), 1);
-  assert.equal(h.quest.getStage(p), 20, 'the inventory-checked handoff earns the read-notes stage');
+  assert.equal(h.quest.getStage(p), 20, 'the handoff leaves the read-notes stage unchanged');
   assert.equal(p.varbits.get(11206), 1); assert.notEqual(p.varbits.get(11202), 1, 'the capture never sets betty_told_about_note');
   p.manager.reset();
   h.itemActions.get("Betty's notes").Read({ player: p, itemId: I.BETTYS_NOTES });
@@ -330,118 +362,24 @@ test("EAA Betty's notes open interface 291 and the Varrock storeroom runs pickpo
   p.manager.reset(); at(p, 3258, 3449);
   const haig = h.namedNpcs.get('Curator Haig Halen');
   haig['Talk-to']({ player: p, npcId: N.CURATOR_HAIG_HALEN }); continueToMenu(h, p); h.choose(p, "I'm looking for Xerna's Diadem.");
-  h.continueUntil(p, () => p.text.startsWith('What awful news')); assert.equal(h.quest.getStage(p), 24);
+  h.continueUntil(p, () => p.text.startsWith('What awful news')); assert.equal(h.quest.getStage(p), 22);
+  p.manager.advance(); assert.equal(p.text, 'Okay, if you say so...'); assert.equal(h.quest.getStage(p), 24);
   h.continueUntil(p, () => !p.manager.getCurrent());
   haig.Pickpocket({ player: p, npcId: N.CURATOR_HAIG_HALEN }); assert.equal(p.items.get(I.STOREROOM_KEY_3), 1);
   assert.deepEqual(p.animations, [881]); assert.match(p.text, /steal a key/); assert.equal(h.quest.getStage(p), 24, 'pickpocketing does not advance the stage');
   p.manager.reset();
   const door = { getLocation: () => new core.Location(3266, 3456, 0), getType: () => 0, getFace: () => 3 };
   at(p, 3266, 3455); h.emit('door:toggle', { player: p, object: door, objectId: core.ObjectIdentifiers.DOOR_746 });
-  assert.ok(p.messages.includes('You use the key to unlock the door.'));
+  assert.ok(p.log.some(row => row[0] === 'sendTypedMessage' && row[2] === 'You use the key to unlock the door.'));
   h.namedObjects.get('Crate').Search({ player: p, definition: { id: core.ObjectIdentifiers.CRATE_340 } });
   assert.equal(h.quest.getStage(p), 28); assert.match(p.text, /find Xerna's Diadem/); assert.ok(p.log.some(row => row.includes(29907)));
   assert.notEqual(p.varbits.get(11207), 1, 'the display stays empty until after completion');
 });
 
-// The Wiki's "increase shame" options.
-const SHAMING = new Set([
-  "A real historian would never steal!",
-  "Are you even a real historian, or just a petty criminal?",
-  "Aren't you embarrassed to have stolen items in your collection?",
-  "Did you know Varlamore sends thieves to the Colosseum?",
-  "Do you really think you did the right thing?",
-  "Do your colleagues know what you've done? What do they think?",
-  "Hand that artefact back this instant!",
-  "How will Varlamorians learn their history now?",
-  "How would you feel if someone came in here and stole all your stuff?",
-  "I guess you were just in it for the glory, were you?",
-  "I thought archaeology was cool. I didn't realise it was just thieving!",
-  "If you're looking for stolen goods, I can get my hands on plenty.",
-  "Is everything here stolen from other museums?",
-  "Just give it back already!",
-  "Look me in the eye and tell me you did the right thing.",
-  "Nobody wants to see stolen goods on display!",
-  "So can anyone just go around stealing and call it archaeology?",
-  "Stealing is against the law!",
-  "Stealing is stealing, no matter how you try to justify it.",
-  "Think of the Varlamorian children who won't get to see this artefact.",
-  "This is stealing! Thieving! Taking what's not yours!",
-  "Varlamore might close their lands again after this.",
-  "Varlamore might never let you and your colleagues visit again!",
-  "You can't justify theft by saying it's for preservation.",
-  "You could have damaged the artefact!",
-  "You ought to be ashamed.",
-  "You should give Varlamore a chance before stealing their stuff.",
-  "You're a disgrace to your entire profession!",
-  "You're a loose cannon.",
-  "You're hoarding artefacts, but you should be sharing them!",
-  "You're not above the law! You stole this stuff!",
-  "You're setting a terrible example.",
-  "You're supposed to protect history, not steal it!",
-  "You've betrayed the trust of Varlamore.",
-  "You've committed a crime.",
-]);
-function confront(h, p) {
-  at(p, 3256, 3447); h.quest.setStage(p, 28);
+test('EAA the hand-off: the curator agrees (36) and Herminius completes it at 38 (the scenes: ethically-acquired-antiquities-scene.test.cjs)', () => {
+  const { h, p } = eaa(); p.items.set(I.BETTYS_NOTES, 1); at(p, 3258, 3447); h.quest.setStage(p, 34);
   h.namedNpcs.get('Curator Haig Halen')['Talk-to']({ player: p, npcId: N.CURATOR_HAIG_HALEN });
-  continueToMenu(h, p); h.choose(p, "I found Xerna's Diadem...");
-  h.continueUntil(p, () => p.text === 'Ah...'); p.manager.advance();
-}
-const shameOf = p => p.varbits.get(11199);
-const lastTurn = p => p.log.findLast(row => row[0] === 'sendCameraRotateBy')?.slice(1);
-
-test('EAA interrogation: private museum, Haig actor, meter at 50, captured -4/+4 opening, three-option rounds and speaker turns', () => {
-  const { h, p } = eaa(); confront(h, p);
-  assert.equal(p.blocked, true); assert.equal(p.varbits.get(542), 1); assert.equal(p.varbits.get(6719), 2);
-  h.tick(2); assert.equal(p.getLocation().getX(), 3258); assert.equal(p.getLocation().getY(), 3449); assert.ok(p.getArea());
-  const actor = h.npcs.find(npc => npc.id === N.CURATOR_HAIG_HALEN_2); assert.ok(actor); assert.deepEqual([actor.x, actor.y], [3256, 3449]);
-  h.tick(1); assert.deepEqual(p.log.findLast(row => row[0] === 'sendCameraLookAt').slice(1), [3256, 3449, 220, { rate: 232, rate2: 100 }]);
-  h.tick(3); assert.equal(shameOf(p), 50); assert.match(p.text, /^So you found the diadem/);
-  h.continueUntil(p, () => p.text === "I don't know what you're talking about!"); assert.equal(h.quest.getStage(p), 30);
-  p.manager.advance(); assert.ok(p.log.some(row => row[0] === 'sendSubInterface' && row[2] === 881));
-  p.manager.advance(); assert.match(p.text, /^Steal\?!/); assert.equal(shameOf(p), 46); assert.deepEqual(lastTurn(p), [0, 1024, 5, 'linear']);
-  p.manager.advance(); assert.deepEqual(lastTurn(p), [0, -1024, 5, 'linear']);
-  p.manager.advance(); assert.match(p.text, /^They'd understand/); assert.equal(shameOf(p), 50); assert.deepEqual(lastTurn(p), [0, 1024, 5, 'linear']);
-  p.manager.advance(); assert.ok(p.prompt); assert.deepEqual(lastTurn(p), [0, -1024, 5, 'linear'], 'the menu turns back to the player');
-  const seen = new Set();
-  for (let round = 0; round < 30 && h.quest.getStage(p) === 30; round++) {
-    if (!p.prompt) { p.manager.advance(); continue; }
-    assert.equal(p.prompt.options.length, 3);
-    const menu = p.prompt.options.join('|'); assert.ok(!seen.has(menu), 'each group of three appears once'); seen.add(menu);
-    const before = shameOf(p), pick = p.prompt.options.find(option => SHAMING.has(option));
-    assert.ok(pick, `every captured menu offers a shaming option: ${menu}`);
-    h.choose(p, pick); p.manager.advance();
-    const rise = shameOf(p) - before; assert.ok(rise >= 4 && rise <= 9 || shameOf(p) === 100, `rise ${rise}`);
-    p.manager.advance();
-  }
-  assert.equal(shameOf(p), 100); assert.equal(h.quest.getStage(p), 32);
-  assert.match(p.text, /^You can't just keep claiming/); assert.ok(p.log.some(row => row[0] === 'closeSubInterface' && row[1] === ((161 << 16) | 1)));
-  p.manager.advance(); assert.match(p.text, /^I didn't steal anything!/);
-  assert.deepEqual(p.log.findLast(row => row[0] === 'sendCameraLookAt').slice(1), [3256, 3449, 220, { rate: 232, rate2: 100 }]);
-});
-
-test('EAA flashback replays the Grand Museum scene and returns to Haig; the hand-off sets 36 and Herminius completes at 38', () => {
-  const { h, p } = eaa(); p.items.set(I.BETTYS_NOTES, 1); confront(h, p); h.tick(6);
-  for (let step = 0; step < 200 && h.quest.getStage(p) < 32; step++) {
-    if (p.prompt) h.choose(p, p.prompt.options.find(option => SHAMING.has(option))); else p.manager.advance();
-  }
-  h.continueUntil(p, () => p.text === 'Well...'); p.manager.advance(); h.tick(2);
-  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [1712, 3167]);
-  const haig = h.npcs.findLast(npc => npc.id === N.CURATOR_HAIG_HALEN_2 && !npc.removed), thief = h.npcs.find(npc => npc.id === N.THIEF_18);
-  assert.deepEqual([haig.x, haig.y, thief.x, thief.y], [1704, 3165, 1720, 3164]);
-  assert.ok(h.npcs.filter(npc => npc.id === N.CURATOR_HAIG_HALEN_2).every(npc => npc === haig || npc.removed), 'the confrontation actor is gone');
-  h.tick(4); assert.match(p.text, /^Naturally/); assert.deepEqual(haig.animations, [857]);
-  p.manager.advance(); p.manager.advance(); assert.match(p.text, /^All of a sudden/); p.manager.advance();
-  assert.deepEqual([haig.walkingTo.getX(), thief.walkingTo.getX()], [1710, 1714]);
-  h.tick(1); assert.deepEqual(p.log.findLast(row => row[0] === 'sendCameraMoveTo').slice(1), [1712, 3160, 300, { cycles: 210, easing: 'ease_out_sine', ignoreTerrain: true }]);
-  h.tick(6); assert.match(p.text, /^It was a thief!/); p.manager.advance(); p.manager.advance();
-  h.tick(4); assert.deepEqual(haig.animations, [857, 11736, 11737, 11736]); assert.deepEqual(thief.animations, [11738, 9101]);
-  h.tick(1); assert.match(p.text, /^He went down easily/); p.manager.advance(); p.manager.advance();
-  assert.deepEqual(haig.animations.at(-1), 827);
-  h.tick(4); assert.equal(h.quest.getStage(p), 34); h.tick(2);
-  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [3258, 3447]); assert.equal(p.getArea(), null);
-  assert.equal(p.blocked, false); assert.equal(p.varbits.get(542), 0); assert.ok(h.npcs.filter(npc => npc.id >= 13816).every(npc => npc.removed));
-  h.tick(4); assert.equal(p.text, "Now I don't know what to do...");
+  assert.equal(p.text, "Now I don't know what to do...");
   h.continueUntil(p, () => p.text.startsWith('Okay...')); assert.equal(h.quest.getStage(p), 36);
   h.continueUntil(p, () => !p.manager.getCurrent());
   at(p, 1712, 3162); h.talk(p, N.CURATOR_HERMINIUS); continueToMenu(h, p); h.choose(p, 'About that empty display...');
@@ -449,30 +387,9 @@ test('EAA flashback replays the Grand Museum scene and returns to Haig; the hand
   assert.equal(h.quest.getStage(p), 38); assert.deepEqual(p.xp, [[core.Skill.THIEVING.getIndex(), 6000]]);
   assert.equal(p.items.get(I.COINS), 5000); assert.equal(p.items.get(I.BETTYS_NOTES), 0);
   assert.ok(p.messages.includes("Congratulations, you've completed a quest: <col=081190>Ethically Acquired Antiquities</col>"));
-  h.tick(63); assert.notEqual(p.varbits.get(11207), 1); h.tick(1); assert.equal(p.varbits.get(11207), 1);
-});
-
-test('EAA failed interrogation and logout both return the player to Haig with controls back; talking again starts over', () => {
-  const { h, p } = eaa(); confront(h, p); h.tick(6);
-  for (let step = 0; step < 200 && shameOf(p) > 0; step++) {
-    if (p.prompt) h.choose(p, p.prompt.options.find(option => !SHAMING.has(option)) ?? p.prompt.options[0]); else p.manager.advance();
-  }
-  h.continueUntil(p, () => p.text.startsWith('Oh, pish posh!')); p.manager.advance(); h.tick(2);
-  assert.equal(h.quest.getStage(p), 30); assert.equal(p.getArea(), null); assert.equal(p.blocked, false);
-  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [3258, 3447]);
-  p.manager.reset(); h.namedNpcs.get('Curator Haig Halen')['Talk-to']({ player: p, npcId: N.CURATOR_HAIG_HALEN });
-  continueToMenu(h, p); assert.ok(p.prompt.options.includes("I found Xerna's Diadem..."));
-  const q = eaa(); confront(q.h, q.p); q.h.tick(6); q.p.manager.advance();
-  q.h.hooks.onPlayerLogout[0]({ player: q.p });
-  assert.equal(q.p.blocked, false); assert.equal(q.p.getArea(), null); assert.deepEqual([q.p.getLocation().getX(), q.p.getLocation().getY()], [3258, 3447]);
-  const cameras = q.p.log.length; q.h.tick(20); assert.equal(q.p.log.filter(row => String(row[0]).startsWith('sendCamera')).length, q.p.log.slice(0, cameras).filter(row => String(row[0]).startsWith('sendCamera')).length);
-});
-
-test('EAA closing the scene dialogue (Escape) brings the line or menu back instead of stranding the player', () => {
-  const { h, p } = eaa(); confront(h, p); h.tick(6);
-  assert.match(p.text, /^So you found/); p.manager.reset(); p.text = ''; h.tick(1); assert.match(p.text, /^So you found/);
-  for (let step = 0; step < 20 && !p.prompt; step++) p.manager.advance();
-  const menu = p.prompt.options; p.prompt = null; h.tick(1); assert.deepEqual(p.prompt.options, menu);
+  h.tick(64); assert.notEqual(p.varbits.get(11207), 1);
+  at(p, 1712, 3134); for (const left of h.hooks.onZoneExit) left({ player: p }); h.tick(1);
+  h.hooks.onPlayerProcess.forEach(fn => fn({ player: p })); assert.equal(p.varbits.get(11207), 1);
 });
 
 // ---------------------------------------------------------------------------
@@ -497,17 +414,17 @@ test('MAG starts at 2, sets the deliveries at 4 and the spice box keypad takes t
   h.continueUntil(p, () => !p.manager.getCurrent());
   talkMag(h, p, 'Spice Merchant', N.SPICE_MERCHANT); continueToMenu(h, p); h.choose(p, "I'm here about a missing delivery.");
   h.continueUntil(p, () => p.text === 'Sure thing!'); assert.equal(p.varbits.get(11183), 2);
-  p.manager.advance(); h.tick(1);
+  p.manager.advance();
   assert.ok(p.log.some(row => row[0] === 'sendInterface' && row[1] === 888));
   assert.deepEqual(p.log.find(row => row[0] === 'sendClientScript' && row[1] === 7374).slice(2), [(888 << 16) | 6, (888 << 16) | 5, 2, 5, 4, 6, 2]);
   p.amountAction.execute(1234); assert.equal(p.varbits.get(11183), 2);
   talkMag(h, p, 'Spice Merchant', N.SPICE_MERCHANT); continueToMenu(h, p); h.choose(p, 'Could I have a look at that locked box?');
-  h.continueUntil(p, () => p.text === 'Sure thing!'); p.manager.advance(); h.tick(1);
+  h.continueUntil(p, () => p.text === 'Sure thing!'); p.manager.advance();
   p.amountAction.execute(2546); assert.equal(p.varbits.get(11183), 3); assert.match(p.text, /You unlock the box/);
   p.manager.advance(); assert.match(p.text, /^Kuani! You did it/); assert.equal(p.varbits.get(11183), 4); assert.equal(h.quest.getStage(p), 4);
 });
 
-test('MAG wolf den: private den with the alpha, one pack call, Exit asking during the fight and leaving at once after it, and Alba sorting the meat (stage 6)', () => {
+test('MAG wolf den: private den with the alpha, Exit asking during the fight and leaving at once after it, and Alba sorting the meat (stage 6)', () => {
   const { h, p } = mag(); h.quest.setStage(p, 4); p.attrs.set('meat-and-greet:vars', 4 << 7 | 1 << 11);
   talkMag(h, p, 'Alba', N.ALBA); h.continueUntil(p, () => p.text.startsWith("Okay, I'll head over there")); assert.equal(p.varbits.get(11184), 2);
   h.continueUntil(p, () => !p.manager.getCurrent());
@@ -518,29 +435,21 @@ test('MAG wolf den: private den with the alpha, one pack call, Exit asking durin
   const exitFrame = () => p.log.filter(row => row[0] === 'sendObject' && row[1].getId() === 54691).at(-1)?.[1];
   assert.ok(exitFrame(), 'the instance Cave is placed over the map one, as live');
   assert.equal(exitFrame().getOpFlags?.(), undefined, 'Exit and Quick-exit during the fight, as live');
-  h.tick(1); assert.equal(p.blocked, false); h.tick(1); assert.equal(alpha.said, 'Grrr!');
+  h.tick(1); assert.equal(p.blocked, true, 'held until the picture is back'); h.tick(1); assert.equal(p.blocked, false); assert.equal(alpha.said, 'Grrr!');
   h.tick(1); assert.equal(alpha.target, p, 'it attacks unprompted, a tick after the growl (#8252)');
   // Exit during the fight asks first (Wiki); No stays inside.
   h.namedObjects.get('Cave').Exit({ player: p });
   assert.equal(p.prompt.title, 'Are you sure you want to leave?'); h.choose(p, 'No.');
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [1486, 9502, 1]);
-  const resolved = target => h.hooks.onCombatHitResolved[0]({ target, attacker: p, hit: {} });
-  hp(alpha, 70, 100); resolved(alpha); assert.equal(h.npcs.some(npc => npc.id === 13813), false);
-  hp(alpha, 66, 100); resolved(alpha);
-  const pack = h.npcs.find(npc => npc.id === 13813); assert.ok(pack); assert.equal(pack.target, p); assert.equal(alpha.said, 'Aarrooooo!');
-  assert.ok(p.messages.includes('<col=e00a19>The dire wolf calls to its pack!'));
-  assert.equal(alpha.animations.includes(6559), false, '6559 is its attack, not part of the call');
-  assert.ok(p.log.some(row => row[0] === 'sendSound' && row[1] === 1736));
-  hp(alpha, 30, 100); resolved(alpha); assert.equal(h.npcs.filter(npc => npc.id === 13813).length, 1, 'one call');
-  hp(alpha, 0, 100); resolved(alpha); assert.equal(p.varbits.get(11184), 3); assert.equal(exitFrame().getOpFlags(), 1);
-  assert.equal(pack.said, 'Aarrooooo!'); h.tick(3); assert.equal(pack.removed, true);
+  // The pack and its calls run in the real engine: meat-and-greet-den.test.cjs.
+  hp(alpha, 0, 100); h.tick(1); assert.equal(p.varbits.get(11184), 3); assert.equal(exitFrame().getOpFlags(), 1);
   // After the kill Exit leaves at once, and a click during the crawl does nothing.
   h.namedObjects.get('Cave').Exit({ player: p });
   assert.equal(p.prompt, null, 'after the kill Exit does not ask');
   h.tick(1); h.namedObjects.get('Cave').Exit({ player: p, option: 'exit' }); h.tick(1);
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [1499, 3130, 0]); assert.equal(p.getArea(), null);
   assert.equal(p.animations.filter(animation => animation === 11580).length, 2, 'one crawl in and one out');
-  h.tick(1); assert.equal(p.blocked, false);
+  h.tick(2); assert.equal(p.blocked, false);
   talkMag(h, p, 'Alba', N.ALBA); h.continueUntil(p, () => p.text.startsWith('Kuani! Thank you so much'));
   assert.equal(p.varbits.get(11184), 4); assert.equal(h.quest.getStage(p), 6);
 });
@@ -657,8 +566,8 @@ test('MAG marketing and the Colosseum: kebabs (12/14), Lelia eats one (16/18), t
   assert.deepEqual(p.log.filter(row => /^sendHide(Npc|Obj)Ops$/.test(row[0])).slice(-2).map(row => row[1]), [false, false], 'the fight shows ops again');
   h.tick(2); assert.equal(p.blocked, false); assert.equal(minotaur.target, p, 'it attacks unprompted (#8252)');
   assert.equal(guarded('player:world-input'), false, 'the fight is played with clicks'); assert.ok(openedTabs() >= 9, 'and with the side tabs back');
-  h.hooks.onNpcDeath[0]({ npc: minotaur, npcId: N.MINOTAUR_7, killer: p });
-  h.tick(1); assert.equal(h.quest.getStage(p), 22); h.tick(2);
+  h.hooks.onNpcDeathAnimation.forEach(fn => fn({ npc: minotaur, npcId: N.MINOTAUR_7 }));
+  h.tick(5); assert.equal(h.quest.getStage(p), 22); h.tick(2);
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [1820, 9484]); assert.equal(p.getArea(), null);
   h.tick(4); assert.match(p.text, /^You put on a good performance in there/);
   h.continueUntil(p, () => p.text.startsWith('Now, I need to get things ready')); assert.equal(h.quest.getStage(p), 24);
@@ -670,14 +579,15 @@ test('MAG marketing and the Colosseum: kebabs (12/14), Lelia eats one (16/18), t
 test("MAG minotaur: three melee swings then the Moo! magic, and each threshold's Moooooo! shout makes it a tick faster", () => {
   const { h } = mag();
   const Method = h.hooks.registerNpcCombatMethodProvider[0];
-  const minotaur = { animations: [], graphics: [], performAnimation: a => minotaur.animations.push(a.getId()), performGraphic: g => minotaur.graphics.push(g.id), forceChat: text => { minotaur.said = text; }, isPlayer: () => false };
+  const minotaur = { animations: [], graphics: [], getLocation: () => new core.Location(1824, 3112, 0), getHitpoints: () => minotaur.hitpoints ?? 100, getMaxHitpoints: () => 100, performAnimation: a => minotaur.animations.push(a.getId()), performGraphic: g => minotaur.graphics.push(g.id), forceChat: text => { minotaur.said = text; }, isPlayer: () => false };
   const target = player();
   // A fresh method per swing, as the provider builds them: the fight state stays on the NPC.
   const swing = () => { const method = new Method(minotaur); const speed = method.attackSpeed(minotaur); method.start(minotaur, target); return speed; };
   assert.deepEqual([swing(), swing(), swing()], [5, 5, 5]); assert.deepEqual(minotaur.animations, [11584, 11584, 11584]);
   h.tick(2); assert.equal(minotaur.said, undefined); h.tick(1); assert.equal(minotaur.said, 'Moo!', 'the warning half a cycle before the magic swing');
   assert.equal(swing(), 5); assert.equal(minotaur.animations.at(-1), 11585); assert.deepEqual(minotaur.graphics, [2950]);
-  minotaur.__minotaurFight.shouts++; assert.equal(swing(), 3); assert.equal(minotaur.animations.at(-1), 11586); assert.equal(minotaur.said, 'Moooooo!');
+  minotaur.hitpoints = 50; assert.equal(swing(), 5); assert.equal(minotaur.animations.at(-1), 11584, 'no shout at exactly half');
+  minotaur.hitpoints = 49; assert.equal(swing(), 3); assert.equal(minotaur.animations.at(-1), 11586); assert.equal(minotaur.said, 'Moooooo!');
   assert.equal(target.log.filter(row => row[0] === 'sendCameraShake').length, 3);
   assert.equal(swing(), 4, 'a tick faster after the shout');
   assert.deepEqual(target.log.filter(row => row[0] === 'sendSound').map(row => row[1]), [9707], 'the shout sound only: the magic swing has none of its own');
@@ -862,7 +772,8 @@ test('TP: the twins start it (2) and point to the temple (4); Metzli moves it to
   h.choose(p, 'Yes.'); assert.equal(h.quest.getStage(p), 2);
   assert.ok(p.messages.includes("You've started a new quest: <col=081190>Twilight's Promise</col>"));
   h.continueUntil(p, () => p.text === 'Where do I find this temple?'); assert.equal(h.quest.getStage(p), 2);
-  p.manager.advance(); assert.equal(p.text, 'On the other side of the bazaar, south of here.'); assert.equal(h.quest.getStage(p), 4);
+  p.manager.advance(); assert.equal(p.text, 'On the other side of the bazaar, south of here.'); assert.equal(h.quest.getStage(p), 2);
+  p.manager.advance(); assert.equal(p.text, 'Okay. Guess I should get going then.'); assert.equal(h.quest.getStage(p), 4);
   finish(h, p);
   const metzli = mockNpc(13376, 1698, 3088);
   tpTalk(h, p, N.METZLI_TEOKAN_OF_RANUL, metzli);
@@ -1020,14 +931,14 @@ test('TP Mezan prays against a style used four times, falls without dying and an
   assertCopy(p, [222, 381]); assert.equal(p.getArea().getMusicTrack(p), 775, "vmq1_cs3_01 plays in Mezan's spar (tick 1984)");
   const prayers = []; Object.assign(mezan, { getPrayerActive: () => prayers, setPrayerActive: (id, on) => { prayers[id] = on; }, getHeadIcon: () => mezan.icon ?? -1, setHeadIcon: icon => { mezan.icon = icon; } });
   const hit = (type) => { const parts = [{ damage: 5, setDamage(v) { this.damage = v; } }]; return { getCombatType: () => type, getHits: () => parts, updateTotalDamage: noop, parts }; };
-  for (let i = 0; i < 4; i++) h.hooks.onPlayerDealtDamage.forEach(fn => fn({ player: p, target: mezan, hit: hit(core.CombatType.MELEE) }));
+  for (let i = 0; i < 4; i++) h.hooks.onCombatHitResolved.forEach(fn => fn({ attacker: p, target: mezan, hit: hit(core.CombatType.MELEE) }));
   h.tick(1); assert.equal(mezan.__tpProtecting, 'melee'); assert.ok(['Ralos will defend me!', "Ralos' light protects me!", 'Shield me, Ralos!'].includes(mezan.said));
   const blocked = hit(core.CombatType.MELEE); h.hooks.onNpcHitModify.forEach(fn => fn({ npc: mezan, hit: blocked })); assert.equal(blocked.parts[0].damage, 0);
   const event = { npc: mezan, preventDeath: false }; h.hooks.onNpcBeforeDeath.forEach(fn => fn(event)); assert.equal(event.preventDeath, true);
   h.tick(2); assert.equal(p.varbits.get(9832), 2);
   h.tick(6); assert.deepEqual(src(p, p.getLocation()), [1803, 9521], 'the player returns to the captured lobby tile');
   const lobbyMezan = require('../data/definitions/npc-spawns.json').find(row => row.id === 13396 && row.name === 'Knight of Varlamore');
-  assert.deepEqual([lobbyMezan.x, lobbyMezan.y, lobbyMezan.direction], [1804, 9520, 2], 'the stationary lobby Mezan anchor matches his captured post-fight tile and facing');
+  assert.deepEqual([lobbyMezan.x, lobbyMezan.y, lobbyMezan.wanderRadius], [1804, 9521, 1], 'he walks the tiles around him, his captured post-fight tile 1804,9520 among them');
   assert.match(p.text, /^You fought well in there/);
   h.continueUntil(p, () => p.text === 'Perfect! Thanks.'); assert.equal(p.varbits.get(9832), 3); assert.equal(h.quest.getStage(p), 16);
 });
@@ -1042,7 +953,7 @@ test('TP Mezan Quick-exit returns to the captured lobby tile beside the stationa
   assert.equal(event.handled, true);
   assert.deepEqual(src(p, p.getLocation()), [1803, 9521], 'Quick-exit uses the same captured return tile as the fight result');
   const lobbyMezan = require('../data/definitions/npc-spawns.json').find(row => row.id === 13396 && row.name === 'Knight of Varlamore');
-  assert.deepEqual([lobbyMezan.x, lobbyMezan.y, lobbyMezan.direction], [1804, 9520, 2], 'the lobby NPC stays on his recorded post-fight tile and facing');
+  assert.deepEqual([lobbyMezan.x, lobbyMezan.y, lobbyMezan.wanderRadius], [1804, 9521, 1], 'he walks the tiles around him, his recorded post-fight tile 1804,9520 among them');
 });
 
 test('TP judgement: the crest goes back (24), the letter (26) and its paper (28), then the verdict (30, 32) and Regulus (34)', () => {
@@ -1053,7 +964,7 @@ test('TP judgement: the crest goes back (24), the letter (26) and its paper (28)
   const chest = (id) => ({ getLocation: () => new core.Location(1648, 3142, 2), getType: () => 10, getFace: () => 0, getId: () => id });
   h.namedObjects.get('Chest').Open({ player: p, definition: { id: 50865 }, objectId: 50865, object: chest(50865) });
   assert.equal(p.messages.at(-1), 'You search the chest, but find nothing of interest.');
-  h.namedObjects.get('Chest').Open({ player: p, definition: { id: 50866 }, objectId: 50866, object: chest(50866) });
+  h.namedObjects.get('Chest').Open({ player: p, definition: { id: 50866 }, objectId: 50866, object: chest(50866) }); h.tick(1);
   assert.equal(p.text, 'You search the chest and find a letter inside.'); assert.equal(lastBox(p)[2], I.INCRIMINATING_LETTER);
   assert.equal(h.quest.getStage(p), 26); assert.ok(p.log.some(row => row[0] === 'sendObject' && row[1].getId() === 50869));
   finish(h, p);
@@ -1115,42 +1026,14 @@ test('TP Teomat: Itzla (40, 42), Metzli and the attack (44), eight cultists (46)
   h.continueUntil(p, () => /I need you outside, now!/.test(p.text)); p.manager.advance(); h.tick(2);
   const cultists = h.npcs.filter(npc => !npc.removed && npc.id >= 12918 && npc.id <= 12923);
   const guards = h.npcs.filter(npc => !npc.removed && npc.id >= 12924 && npc.id <= 12927);
-  assert.equal(cultists.length, 8); h.tick(1); assert.equal(cultists.find(npc => npc.id === 12918).target, p);
-  // Run the production out-of-combat regeneration for every battle actor from here on.
-  for (const npc of [...cultists, ...guards]) npc.__process = true;
-  h.simulateNpcProcess = true;
-  // Every pair with an ally closes to melee range and trades real hits.
-  const doomed = cultists.find(npc => npc.id === 12923);
-  h.tick(7);
-  for (let i = 0; i < 4 && cultists.some(npc => !npc.removed && npc.__tpPartner && npc.getLocation().getDistance(npc.__tpPartner.getLocation()) > 1); i++) h.tick(1);
-  for (const cultist of cultists) {
-    if (!cultist.__tpPartner || cultist.removed) continue;
-    assert.ok(cultist.getLocation().getDistance(cultist.__tpPartner.getLocation()) <= 1, `cultist ${cultist.getId()} closes to melee range`);
-    assert.ok(cultist.__tpPartner.animations.length > 0, `ally paired with cultist ${cultist.getId()} fights`);
-  }
+  assert.equal(cultists.length, 8); h.tick(2);
+  // The fight itself is ordinary NPC combat: tests/twilights-promise-battle.test.cjs plays it.
+  for (const cultist of cultists) assert.equal(cultist.target, cultist.__tpPartner ?? p, `cultist ${cultist.getId()} attacks`);
+  assert.equal(cultists.filter(npc => npc.target === p).length, 1);
+  for (const guard of guards) assert.equal(guard.target?.__tpPartner, guard, 'each guard answers one of its attackers');
   assertCopy(p, [174, 391]); assert.equal(p.getArea().getMusicTrack(p), 774, 'vmq1_cs2_01 plays in the battle (tick 2539)');
-  assert.deepEqual(src(p, cultists[6].faceTo), [1444, 3176], 'the cultist turns to the guard it fights');
-  assert.ok(guards.some(npc => (npc.damage ?? 0) > 0), 'the cultists take hitpoints off the guards');
-  assert.ok(cultists.some(npc => (npc.damage ?? 0) > 0), 'the guards take hitpoints off the cultists');
-  // A scripted exchange is combat: over forty production-style NPC ticks the pairs never
-  // heal back the damage their real hits took.
-  const traces = new Map(cultists.filter(npc => npc.__tpPartner).map(npc => [npc, [npc.hitpoints]]));
-  for (let i = 0; i < 40; i++) {
-    h.tick(1);
-    for (const [npc, trace] of traces) if (!npc.removed) trace.push(npc.hitpoints);
-  }
-  for (const [npc, trace] of traces) {
-    if (npc.removed) continue;
-    for (let i = 1; i < trace.length; i++) assert.ok(trace[i] <= trace[i - 1], `cultist ${npc.getId()} does not regenerate while its pair fights`);
-    assert.ok(trace.at(-1) < trace[0], `cultist ${npc.getId()} takes real damage from its ally`);
-    assert.ok(npc.getCombat().getLastAttack().elapsed() < 20000, 'the scripted exchange refreshes combat participation');
-  }
-  doomed.hitpoints = 2;
-  const guard = guards[0]; guard.hitpoints = 0;
-  const allyDeath = { npc: guard, preventDeath: false }; h.hooks.onNpcBeforeDeath.forEach(fn => fn(allyDeath));
-  assert.equal(allyDeath.preventDeath, true, 'a scene guard is not killed by the cultists');
-  for (let i = 0; i < 8 && (guard.hitpoints === 0 || !doomed.removed); i++) h.tick(1);
-  assert.ok(!guard.removed); assert.ok(guard.hitpoints > 0, 'the guard recovers and stays in the scene');
+  const doomed = cultists.find(npc => npc.id === 12923);
+  doomed.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(doomed.hitpoints, core.HitMask.RED)]);
   assert.ok(doomed.removed, 'an allied kill removes the cultist'); assert.equal(p.messages.at(-1), 'Enemies Defeated: 1/8');
   assert.equal(p.messages.filter(text => text === 'Enemies Defeated: 1/8').length, 1,
     'an uncredited allied kill is counted exactly once');
@@ -1165,10 +1048,11 @@ test('TP Teomat: Itzla (40, 42), Metzli and the attack (44), eight cultists (46)
   assert.equal(new Set(defeats).size, 8);
   h.tick(3); assert.equal(h.quest.getStage(p), 46); assert.equal(p.varbits.get(11123), 2);
   h.tick(8); assert.equal(p.text, 'What happened?!');
-  assertCopy(p, [174, 390]); assert.deepEqual(src(p, p.getLocation()), [1447, 3173]);
+  assertCopy(p, [174, 390]); assert.deepEqual(src(p, p.getLocation()), [1451, 3173]);
   assert.equal(p.getArea().getMusicTrack(p), 774, 'and in the aftermath (tick 2764)');
-  const unrelated = { player: p, npcId: N.PRINCE_ITZLA_ARKAN_3, step: { speaker: 'Guard' },
-    pages: [{ page: 'Another quest' }], speakerId: 397, text: 'Unrelated guard speech' };
+  const unrelated = { player: p, npc: null, startedOn: p.getLocation().clone(), npcId: N.PRINCE_ITZLA_ARKAN_3,
+    step: { type: 'line', speaker: 'Guard', text: 'Unrelated guard speech' }, pages: [{ page: 'Another quest' }],
+    playing: { page: 'Another quest' }, skip: false, speakerId: 397, text: 'Unrelated guard speech' };
   h.emit('npc-dialogue:line', unrelated);
   assert.equal(unrelated.speakerId, 397, 'scene heads do not change another transcript');
   for (const [index, expected] of [12897, 12928, 12897, 12928, 12897, 12928].entries()) {
@@ -1212,15 +1096,13 @@ test('TP ending: below The Heart of Darkness requirements Itzla says "Timoiva fo
   }
 });
 
-test('TP battle: real NPC.process() does not heal the spar damage back between swings', () => {
+test('TP battle: a cultist regenerates one hitpoint in 100 ticks', () => {
   const npc = new core.NPC(12923, new core.Location(1438, 3172, 0));
   npc.__skipDefaultRespawn = true;
   const cycle = core.World.getProcessCycle();
   try {
     assert.equal(npc.getMaxHitpoints(), 25, 'the real cache cultist has 25 hitpoints');
-    // What sparHit() does to both fighters after each exchange, four ticks apart.
-    // sparHit() gives neither fighter a combat target; NPC regeneration is 1 hitpoint per
-    // 100 ticks whatever the NPC is doing (#6297), so a spar's damage stays.
+    // NPC regeneration is 1 hitpoint per 100 ticks whatever the NPC is doing (#6297).
     npc.setHitpoints(23);
     for (let tick = 1; tick <= 99; tick++) {
       core.World.processCycle = 100 + tick;
@@ -1345,7 +1227,7 @@ test('HOD second trial has four waves, finite medical boxes, companion healing a
   h.namedNpcs.get('Prince Itzla Arkan').Heal({ player: p, npc: itzla });
   assert.equal(itzla.hitpoints, 136); assert.equal(p.items.get(29884), 7);
 
-  const line = h.line(p, 13766, 'Then let the trial commence.'); line.after(); h.tick(3);
+  const line = h.line(p, 13766, 'Then let the trial commence.'); line.after(); h.tick(5);
   let defeated = 0;
   for (let wave = 0; wave < 4; wave++) {
     for (let pair = 0; pair < (wave === 3 ? 1 : 2); pair++) {
@@ -1354,7 +1236,7 @@ test('HOD second trial has four waves, finite medical boxes, companion healing a
       if (wave === 3) assert.deepEqual(fighters.map(npc => [npc.x,npc.y]), [[1637,3217],[1636,3218],[1636,3225],[1637,3226]]);
       for (const npc of fighters) { const event = { npc }; h.hooks.onNpcBeforeDeath.forEach(fn => fn(event)); assert.equal(event.preventDeath, true); defeated++; }
     }
-    h.tick(6);
+    h.tick(8);
   }
   assert.equal(defeated, 16); assert.equal(h.quest.getStage(p), 38);
   h.hooks.onPlayerLogout.forEach(fn => fn({ player: p })); enterTower(36); p.manager.reset();
@@ -1387,7 +1269,7 @@ test('HOD the third trial exposes the random traitor and the final duel yields w
 
 test('HOD the strong brawler warns on every third swing and its slam can be dodged', () => {
   const { h, p, enterTower } = hod(); enterTower(36); p.manager.reset();
-  h.line(p, 13766, 'Then let the trial commence.').after(); h.tick(3);
+  h.line(p, 13766, 'Then let the trial commence.').after(); h.tick(5);
   const npc = h.npcs.find(npc => npc.__hodTrial), scene = npc.__hodTrial;
   const Brawler = h.hooks.registerNpcCombatMethodProvider.find(ctor => ctor.name === 'BrawlerCombat');
   npc.__hodSwings = 2; scene.itzla.isRegistered = () => false;
@@ -1523,6 +1405,19 @@ test('DOTI reports every cellar clue without an incorrect missing-evidence warni
   assert.ok(!p.log.some(row => row[0] === 'text' && row[2].includes('Are you sure')));
 });
 
+test('DOTI asking either of Patzi and Adala about the murder counts for the pair', () => {
+  for (const [name, npcId] of [['Patzi', N.PATZI], ['Patzi in the villa', N.PATZI_2], ['Adala', N.ADALA]]) {
+    const { h, p, npc } = doti(); h.quest.setStage(p, 21);
+    assert.ok(!p.varbits.get(11234));
+    npc(npcId);
+    h.continueUntil(p, () => p.text === 'Are you blaming Livius for his own murder?');
+    assert.ok(!p.varbits.get(11234), name + ': a talk left before the answer does not count');
+    p.manager.advance();
+    assert.match(p.text, /^Of course not!/);
+    assert.equal(p.varbits.get(11234), 1, name + ' (doti_investigated_patzi, 1695 t6437, with the answer)');
+  }
+});
+
 test('DOTI holds and returns the original inventory and equipment with metadata, across login and repeat visits', () => {
   const { h, p } = doti();
   const container = size => {
@@ -1541,10 +1436,14 @@ test('DOTI holds and returns the original inventory and equipment with metadata,
   h.quest.setStage(p, 12); h.action(p, 13833, '9kVMFj'); h.tick(4);
   assert.equal(h.quest.getStage(p), 14); assert.equal(inventory.getAmount(995), 0);
   assert.ok(p.attrs.get('death-on-the-isle:held-gear'));
+  assert.equal(p.varbits.get(14283), 5, 'holding_inventory_location while the butler holds it (1106 t6102, 1695 t6039)');
   assert.equal(equipment.getItems()[core.Equipment.WEAPON_SLOT].getId(), I.BUTLERS_TRAY_3, 'villa entry equips the captured party tray');
   inventory.adds(29922, 1);
+  p.varbits.delete(14283);
   h.hooks.onPlayerLogout.forEach(fn => fn({ player: p })); h.hooks.onPlayerLogin.forEach(fn => fn({ player: p }));
+  assert.equal(p.varbits.get(14283), 5, 'sent again at login');
   h.action(p, 13833, 'GMJFxO'); h.tick(4);
+  assert.equal(p.varbits.get(14283), 0, 'and 0 once it is handed back (1106 t7067, 1695 t7019)');
   assert.equal(inventory.getItems()[8].getAmount(), 12345);
   assert.deepEqual(equipment.getItems()[3].meta, { charges: 6789 });
   h.action(p, 13833, '9kVMFj'); h.tick(4); assert.equal(inventory.getAmount(29922), 1);
@@ -1897,7 +1796,10 @@ test('COTS delegation walks into the square and stops in the captured formation'
   h.action(p, N.ALINA_2, 'wltzqo');
   assert.equal(h.npcs.length, before, 'the delegation appears behind the fade, not before it');
   h.tick(2); // 1637: the fade at 7759, the delegation at 7761
-  const spawned = h.npcs.slice(before);
+  const arrived = h.npcs.slice(before);
+  // rsprox.com fd0123f7 t137: King Roald's party of four waits at x 3217.
+  const spawned = arrived.filter(npc => npc.x !== 3217);
+  assert.equal(arrived.length - spawned.length, 4, 'the king, Aeonisig Raispher and two guards wait for it');
   assert.equal(spawned.length, 10, 'the delegation is ten NPCs, not just a camera move');
   const byId = new Map(spawned.map(npc => [npc.getId(), npc]));
   const origins = [
@@ -1948,17 +1850,17 @@ test('COTS guards use the captured posts, facings and wander paths', () => {
   const { h, p } = childrenOfTheSun();
   h.quest.setStage(p, 10);
   p.moveTo(new core.Location(3211, 3437, 0));
-  h.line(p, N.SERGEANT_TOBYN, 'Right, we can work with that. Now get to it.');
+  h.line(p, N.SERGEANT_TOBYN, "Alright, I'll get to it.", { player: "Alright, I'll get to it." }).before();
   const guards = h.npcs.filter(npc => [N.GUARD_187, N.GUARD_190, N.GUARD_193, N.GUARD_196,
     N.GUARD_199, N.GUARD_202, N.GUARD_205, N.GUARD_208, N.GUARD_211, N.GUARD_214].includes(npc.getId()));
   assert.equal(guards.length, 10);
   const posts = new Map(guards.map(npc => [npc.getId(), npc]));
   const leaning = posts.get(N.GUARD_196); // 12677, the guard on Lowe's north wall
   assert.deepEqual([leaning.getLocation().getX(), leaning.getLocation().getY()], [3237, 3427]);
-  assert.equal(leaning.face, 6, 'leaning guard faces south, away from the wall');
+  assert.equal(leaning.face, 1, 'leaning guard faces north (rsprox.com fd0123f7 t530)');
   assert.equal(leaning.wanderRadius, 0, 'the leaning guard stays put');
   const patrol = posts.get(N.GUARD_199);
-  assert.ok(patrol.wanderRadius >= 3, 'real guards have a path to walk');
+  assert.equal(patrol.wanderRadius, 2, 'a real guard walks the tiles round his post');
   assert.equal(posts.get(N.GUARD_187).face, 4, 'bandit outside the tent faces east');
   assert.equal(posts.get(N.GUARD_190).face, 7, 'bandit by the news stand faces south-east');
 });

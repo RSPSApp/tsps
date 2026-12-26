@@ -133,16 +133,25 @@ export class NPCDeathTask extends Task {
                     };
                     PluginManager.emitNpcDeath(event);
                     if (event.remains && event.remains.ticks > 0) this.remains = event.remains;
-                    const charged = this.lastDamager;
-                    if (charged?.isRegistered() && ArceuusSpells.useDeathCharge(charged, this.npc)) {
-                        charged.setSpecialPercentage(Math.min(100, charged.getSpecialPercentage() + 15));
-                        CombatSpecial.updateBar(charged);
-                    }
+                    NPCDeathTask.payDeathCharge(this.npc, this.lastDamager);
                 }
                 this.stop();
                 break;
         }
         this.ticks--;
+    }
+
+    /**
+     * The special attack energy of the last hitter's Death Charge, if one is up. Content that beats an NPC without this
+     * task (one that stays as rubble, say) calls it itself. "death-charge:kill" lets content refuse; the charge then stays.
+     */
+    public static payDeathCharge(npc: NPC, lastDamager: Player | null): void {
+        if (!lastDamager?.isRegistered()) return;
+        const spark = { player: lastDamager, npc, allowed: true };
+        PluginManager.emitCustomEvent("death-charge:kill", spark);
+        if (!spark.allowed || !ArceuusSpells.useDeathCharge(lastDamager, npc)) return;
+        lastDamager.setSpecialPercentage(Math.min(100, lastDamager.getSpecialPercentage() + 15));
+        CombatSpecial.updateBar(lastDamager);
     }
 
     /** Everyone whose damage counts for the kill, and everyone in the NPC's own instance (a raid's team). */

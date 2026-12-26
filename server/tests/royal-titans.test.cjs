@@ -25,9 +25,9 @@ const fakeApi = {
     CombatMethod: class {},
     CombatType: { MAGIC: "MAGIC", MELEE: "MELEE" },
     CombatFactory: { addPendingHit: (hit) => queuedHits.push(hit) },
+    BonusManager: { ATTACK_MAGIC: 3, against: (player) => player.getBonusManager() },
   },
   onAttackSpeed() {},
-  getBonusManager: () => ({ ATTACK_MAGIC: 3 }),
   onCombatHitRoll() {},
   registerMagicHitModifier() { assert.fail('general weakness belongs to the shared elemental plugin'); },
   registerMagicAttackAccuracyModifier() { assert.fail('general weakness belongs to the shared elemental plugin'); },
@@ -36,6 +36,7 @@ const fakeApi = {
   onCombatHitResolved(handler) { fakeApi.hitResolved = handler; },
   onNpcDeath() {},
   onNpcHitModify() {},
+  onNpcImmune() {},
   onNpcInteraction() {},
   onNpcsInteraction() {},
   onObjectInteraction() {},
@@ -90,12 +91,16 @@ test("shared helpers: edges, tiles, durations, ids", () => {
   assert.ok(Shared.isTitanNpc(12596) && Shared.isTitanNpc(14152) && !Shared.isTitanNpc(2085));
 });
 
-test("blast safe tile: anywhere in the area, or the row farthest from a lone survivor", () => {
+test("blast safe tile: one of the middle three rows, or the row farthest from a lone survivor", () => {
   const both = { branda: fakeTitan(12596), eldric: fakeTitan(14147) };
-  for (let i = 0; i < 50; i++) {
+  const rows = new Set();
+  for (let i = 0; i < 200; i++) {
     const tile = Specials.blastSafeTile(both);
-    assert.ok(tile.x >= 2909 && tile.x <= 2913 && tile.y >= 9564 && tile.y <= 9570);
+    assert.ok(tile.x >= 2909 && tile.x <= 2913);
+    rows.add(tile.y);
   }
+  // 43 of 43 recorded (rsprox 3402 and others); the Wiki has it 2 tiles from one titan or 3 from both.
+  assert.deepEqual([...rows].sort(), [9566, 9567, 9568]);
   const brandaDown = { branda: fakeTitan(12596, 0), eldric: fakeTitan(14147) };
   brandaDown.branda.isRegistered = () => false;
   assert.equal(Specials.blastSafeTile(brandaDown).y, 9570);
@@ -121,7 +126,7 @@ test("blast safe tile: never on a live wall tile, any tile if all covered", () =
     }
   }
   const tile = Specials.blastSafeTile({ branda: fakeTitan(12596), eldric: fakeTitan(14147), rows: covered });
-  assert.ok(tile.x >= 2909 && tile.x <= 2913 && tile.y >= 9564 && tile.y <= 9570);
+  assert.ok(tile.x >= 2909 && tile.x <= 2913 && tile.y >= 9566 && tile.y <= 9568);
 });
 
 test("blast safe tile: steers clear of rows still forming", () => {
@@ -200,7 +205,7 @@ function fakeSpellHit(attacker, damage = 24) {
   return {
     getAttacker: () => attacker,
     getHits: () => parts,
-    updateTotalDamage() {},
+    withoutHitsplat() { parts.length = 0; },
   };
 }
 
@@ -210,8 +215,8 @@ test("row clearing: water surge clears a fire tile", () => {
   attacker.sendMessage = function (text) { this.messages.push(text); };
   const hit = fakeSpellHit(attacker);
   Minions._test.rowClearingHit({ npc, hit });
-  assert.equal(hit.getHits()[0].getDamage(), 1);
   assert.deepEqual(attacker.messages, []);
+  assert.equal(hit.getHits().length, 0, "no hitsplat on the tile it puts out");
 });
 
 test("row clearing: blast-tier water and any ice spell clear fire, weaker hints", () => {
@@ -221,8 +226,7 @@ test("row clearing: blast-tier water and any ice spell clear fire, weaker hints"
     attacker.sendMessage = function (text) { this.messages.push(text); };
     const hit = fakeSpellHit(attacker);
     Minions._test.rowClearingHit({ npc, hit });
-    assert.equal(hit.getHits()[0].getDamage(), 1, spell);
-    assert.deepEqual(attacker.messages, []);
+    assert.deepEqual(attacker.messages, [], spell);
   }
   for (const spell of ["WATER_STRIKE", "WATER_BOLT", "FIRE_SURGE", "WIND_STRIKE", null]) {
     const npc = fakeRowNpc(14152, 2911, 9566);
@@ -230,7 +234,6 @@ test("row clearing: blast-tier water and any ice spell clear fire, weaker hints"
     attacker.sendMessage = function (text) { this.messages.push(text); };
     const hit = fakeSpellHit(attacker);
     Minions._test.rowClearingHit({ npc, hit });
-    assert.equal(hit.getHits()[0].getDamage(), 0);
     assert.ok(attacker.messages.some((text) => /strong enough/.test(text)));
   }
 });
@@ -241,8 +244,8 @@ test("row clearing: fire surge clears an ice tile", () => {
   attacker.sendMessage = function (text) { this.messages.push(text); };
   const hit = fakeSpellHit(attacker);
   Minions._test.rowClearingHit({ npc, hit });
-  assert.equal(hit.getHits()[0].getDamage(), 1);
   assert.deepEqual(attacker.messages, []);
+  assert.equal(hit.getHits().length, 0, "no hitsplat on the tile it puts out");
 });
 
 test("row clearing: weak fire hints on ice, blast-tier clears", () => {
@@ -252,8 +255,7 @@ test("row clearing: weak fire hints on ice, blast-tier clears", () => {
     attacker.sendMessage = function (text) { this.messages.push(text); };
     const hit = fakeSpellHit(attacker);
     Minions._test.rowClearingHit({ npc, hit });
-    assert.equal(hit.getHits()[0].getDamage(), 1, spell);
-    assert.deepEqual(attacker.messages, []);
+    assert.deepEqual(attacker.messages, [], spell);
   }
   for (const spell of ["FIRE_STRIKE", "FIRE_BOLT", "WATER_SURGE"]) {
     const npc = fakeRowNpc(14153, 2911, 9566);
@@ -261,7 +263,6 @@ test("row clearing: weak fire hints on ice, blast-tier clears", () => {
     attacker.sendMessage = function (text) { this.messages.push(text); };
     const hit = fakeSpellHit(attacker);
     Minions._test.rowClearingHit({ npc, hit });
-    assert.equal(hit.getHits()[0].getDamage(), 0);
     assert.ok(attacker.messages.some((text) => /strong enough/.test(text)));
   }
 });
@@ -460,9 +461,11 @@ test("join is open only while both titans are fresh", () => {
   assert.equal(joinable({ branda: null, eldric: null }), true);
   assert.equal(joinable({ branda: fakeTitan(12596, 600), eldric: fakeTitan(14147, 450) }), true);
   assert.equal(joinable({ branda: fakeTitan(12596, 600), eldric: fakeTitan(14147, 449) }), false);
-  const teleported = fakeTitan(12596, 500);
-  teleported.setAttribute(Shared.TELEPORTED_ATTRIBUTE, true);
-  assert.equal(joinable({ branda: teleported, eldric: fakeTitan(14147, 600) }), false);
+  assert.equal(joinable({ branda: fakeTitan(12596, 500), eldric: fakeTitan(14147, 600), teleported: true }), false);
+  // Eldric appears 2 ticks after Branda: a join in between is let in.
+  const entering = Object.assign(fakeTitan(14147, 600), { isRegistered: () => false });
+  assert.equal(joinable({ branda: fakeTitan(12596, 600), eldric: entering }), true);
+  assert.equal(joinable({ branda: fakeTitan(12596, 600), eldric: entering, eldricDown: true }), false);
 });
 
 test("a correct spell clears its row tile and the ones either side", () => {
@@ -663,21 +666,20 @@ test("a row tile is judged by the spell its hit carries, not the one selected as
   autocastFire.sendMessage = function (text) { this.messages.push(text); };
   const doused = withSpell(autocastFire, "WATER_WAVE");
   Minions._test.rowClearingHit({ npc: fakeRowNpc(Shared.FIRE_ROW_ID, 2911, 9566), hit: doused });
-  assert.equal(doused.getHits()[0].getDamage(), 1, "Water Wave douses the fire wall");
-  assert.deepEqual(autocastFire.messages, [], "no 'not powerful enough' hint");
+  assert.deepEqual(autocastFire.messages, [], "Water Wave douses the fire wall: no 'not powerful enough' hint");
 
   // The other way round: Fire Wave cast at a fire wall never clears it, whatever is selected.
   const autocastWater = fakeCaster("WATER_WAVE");
   autocastWater.sendMessage = function (text) { this.messages.push(text); };
   const wrong = withSpell(autocastWater, "FIRE_WAVE");
   Minions._test.rowClearingHit({ npc: fakeRowNpc(Shared.FIRE_ROW_ID, 2912, 9566), hit: wrong });
-  assert.equal(wrong.getHits()[0].getDamage(), 0, "fire doesn't douse fire");
+  assert.deepEqual(autocastWater.messages, [Shared.FIRE_HINT], "fire doesn't douse fire");
   const melted = withSpell(autocastWater, "FIRE_WAVE");
   Minions._test.rowClearingHit({ npc: fakeRowNpc(Shared.ICE_ROW_ID, 2913, 9566), hit: melted });
-  assert.equal(melted.getHits()[0].getDamage(), 1, "Fire Wave melts the ice wall");
+  assert.equal(autocastWater.messages.length, 1, "Fire Wave melts the ice wall");
   const frozen = withSpell(autocastWater, "WATER_WAVE");
   Minions._test.rowClearingHit({ npc: fakeRowNpc(Shared.ICE_ROW_ID, 2914, 9566), hit: frozen });
-  assert.equal(frozen.getHits()[0].getDamage(), 0, "water doesn't melt ice");
+  assert.deepEqual(autocastWater.messages, [Shared.FIRE_HINT, Shared.ICE_HINT], "water doesn't melt ice");
 });
 
 test("splash hits roll as the primary target's do: no forced accuracy or maximum", (t) => {

@@ -67,7 +67,6 @@ Compared on 23 December 2026.
 | Ammunition, skull and charges after a battle | No source says any of it is given back, so none is |
 | Where fighters land, the two jails and the preparation wall | Not marked in the maps or on the Wiki. The tiles are [TSPS choices](#arenas) |
 | What the PJ timer does | It protects somebody fighting "in single-way combat areas" (enum 932 and the Wiki). Wasteland is all multi-way, by the [update of 26 June 2014](https://oldschool.runescape.wiki/w/Update:Midsummer_Event?oldid=14354395), and no source gives another arena single-way ground, so there is nowhere for it to act |
-| Tumeken's shadow without its multiplier | It works here with Powered Staves ticked, but triples its wielder's Magic bonuses as it does on monsters. Against players [live doesn't](https://oldschool.runescape.wiki/w/Tumeken%27s_shadow?oldid=15411592). The same goes for every minigame it works in |
 | Mithril seeds being blocked | They can't be planted anywhere in TSPS yet, so there is nothing to block |
 | Tournament areas | Not part of the Challenge portal |
 
@@ -187,7 +186,7 @@ description of the term.
 | Special attacks: Disabled | None |
 | Ignore freezing | Damage lands, but nothing freezes a fighter. A freeze from before stays |
 | Single Spells | "Multi-target attacks (such as chinchompas) will hit only one target" (enum 932) |
-| Powered Staves | Unticked, none can be used on players. Ticked, all but the Eye of Ayak, Bone staff and Dawnbringer can ([powered staves](powered-staves.md#on-other-players)) |
+| Powered Staves | Unticked, none can be used on players. Ticked, all but the Eye of Ayak, Bone staff and Dawnbringer can ([powered staves](powered-staves.md#on-other-players)). Tumeken's shadow then uses the worn Magic bonuses [without its multiplier](tumekens-shadow.md#against-players) |
 | Blighted VLS | Unticked, Vesta's blighted longsword can't be used |
 
 - Magic Disabled or Binding only also stops powered staves, magical specials and Power of Death

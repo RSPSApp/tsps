@@ -15,7 +15,7 @@ const { PlayerSession } = require("../dist/net/PlayerSession");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
 const { MapObjects } = require("../dist/game/entity/impl/object/MapObjects");
 
-/** [what, id, its tile, Agility level, the tile clicked from, the landing] */
+/** [what, id, its tile, Agility level, the tile clicked from, the landing, the experience when it gives any] */
 const SHORTCUTS = [
   ["Falador's west rough wall", 62419, [3032, 3388], 52, [3032, 3387, 0], [3032, 3389, 1]],
   ["Falador's east rough wall", 62418, [3033, 3390], 52, [3033, 3391, 0], [3033, 3389, 1]],
@@ -28,6 +28,8 @@ const SHORTCUTS = [
   ["Pollnivneach's ditch, west", 62416, [3335, 2983], 83, [3337, 2983, 0], [3329, 2983, 0]],
   ["the Tlati Rainforest's rocks, east", 57604, [1271, 3002], 43, [1269, 3002, 0], [1274, 3002, 0]],
   ["the Tlati Rainforest's rocks, west", 57605, [1273, 3002], 43, [1275, 3002, 0], [1270, 3002, 0]],
+  ["Forthos Dungeon's strange floor from the north", 34834, [1820, 9946], 63, [1820, 9947, 0], [1820, 9945, 0], 10],
+  ["Forthos Dungeon's strange floor from the south", 34834, [1820, 9946], 63, [1820, 9945, 0], [1820, 9947, 0], 10],
 ];
 /** The log also asks for Regicide's start. */
 const LOG = 3933;
@@ -149,7 +151,7 @@ async function interrupt(t, id, at, from, to, ready = () => {}) {
   }
 }
 
-for (const [what, id, at, level, from, to] of SHORTCUTS) {
+for (const [what, id, at, level, from, to, gained = 0] of SHORTCUTS) {
   test(`${what} (${id} at ${at}) needs ${level} Agility`, async (t) => {
     const f = actor(t, from);
     agility(f, level - 1);
@@ -161,12 +163,46 @@ for (const [what, id, at, level, from, to] of SHORTCUTS) {
     await click(f, id, at);
     assert.deepEqual(xyz(f.player), to);
     assert.equal(canStand(to), true, "the landing can be stood on");
-    assert.equal(xp(f), before, "no experience");
+    assert.equal(xp(f) - before, gained, "its experience");
   });
 
   test(`${what}: a second click, a walk, another loc or a logout part way`, (t) =>
     interrupt(t, id, at, from, to, (f) => agility(f, level)));
 }
+
+// Three rocks lie on the climb. The lower two are both clicked from below, and the ledge between them (2949,3679) has one way off,
+// back down by the second: the uppermost refuses from above ("You can't go up that way!").
+for (const rock of [[2947, 3678], [2948, 3679]]) {
+  test(`the rocks from Trollheim to the Wilderness are climbed to the top by the one at ${rock}`, async (t) => {
+    const f = actor(t, [2946, 3678, 0]);
+    agility(f, 64);
+    await click(f, 16545, rock);
+    assert.deepEqual(xyz(f.player), [2949, 3681, 0]);
+    assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+    await f.connection.dispatch([{ type: "move", worldX: 2951, worldY: 3683, modifierFlags: 0, run: false }]);
+    ticks(6);
+    assert.notDeepEqual(xyz(f.player), [2949, 3681, 0], "and can walk on");
+  });
+
+  test(`the climb from the rock at ${rock} never leaves the player on the ledge`, async (t) => {
+    const f = actor(t, [2946, 3678, 0]);
+    agility(f, 64);
+    ticks(2);
+    await f.connection.dispatch([press(16545, rock)]);
+    const path = [];
+    for (let tick = 0; tick < 8; tick++) { ticks(1); path.push(xyz(f.player).join()); }
+    assert.equal(path.includes("2949,3679,0"), false, path.join(" "));
+    assert.equal(path.at(-1), "2949,3681,0");
+  });
+}
+
+test("a player already on the ledge climbs down by the second rock", async (t) => {
+  const f = actor(t, [2949, 3679, 0]);
+  agility(f, 64);
+  await click(f, 16545, [2948, 3679]);
+  assert.deepEqual(xyz(f.player), [2946, 3678, 0]);
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+});
 
 for (const [way, at, from, to] of LOG_ENDS) {
   test(`Tirannwn's east log (${LOG}), ${way}, needs 45 Agility and Regicide started`, async (t) => {

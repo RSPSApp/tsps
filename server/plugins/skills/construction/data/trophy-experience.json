@@ -7,7 +7,7 @@
   "poh_trophy_kbd": {"CONSTRUCTION":223,"combat":{"ATTACK":200,"STRENGTH":200,"DEFENCE":200,"RANGED":200,"MAGIC":200}},
   "poh_trophy_kalphitequeen": {"CONSTRUCTION":223,"combat":{"ATTACK":200,"STRENGTH":200,"DEFENCE":200,"RANGED":200,"MAGIC":200}},
   "poh_trophy_vorkath": {"CONSTRUCTION":223,"combat":{"ATTACK":200,"STRENGTH":200,"DEFENCE":200,"RANGED":200,"MAGIC":200}},
-  "poh_trophy_alchemical_hydra_head": {},
+  "poh_trophy_alchemical_hydra_head": {"CONSTRUCTION":223,"combat":{"ATTACK":200,"STRENGTH":200,"DEFENCE":200,"RANGED":200,"MAGIC":200}},
   "poh_trophy_bass": {"CONSTRUCTION":31,"FISHING":151},
   "poh_trophy_swordfish": {"CONSTRUCTION":50,"FISHING":230},
   "poh_trophy_shark": {"CONSTRUCTION":70,"FISHING":350},

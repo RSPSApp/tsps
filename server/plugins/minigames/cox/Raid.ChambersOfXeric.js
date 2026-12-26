@@ -74,8 +74,15 @@ function leads(raid, player) {
   return Raid.raidOf(player) === raid && raid.party.isLeader(player);
 }
 
+/** The raid begins with everyone in: whoever is still on their way gets there first, or doesn't, and the leader asks again. */
 function beginRaid(raid, player) {
-  if (raid.stage !== Raid.STAGE.WAITING || !leads(raid, player) || !mayStart(raid, player, false)) return;
+  if (raid.stage !== Raid.STAGE.WAITING || !leads(raid, player)) return;
+  const { arriving } = raid;
+  if (arriving) {
+    player.sendMessage(`You can't begin the raid yet: ${Shared.displayName(arriving)} is still on their way in.`);
+    return;
+  }
+  if (!mayStart(raid, player, false)) return;
   raid.start();
   if (raid.stage !== Raid.STAGE.STARTED) return;
   Shared.api().emitCustomEvent("group-pvm:started", { players: [...raid.players], activity: "the Chambers of Xeric" });
@@ -284,7 +291,7 @@ function returnOnLogin({ player }) {
   Shared.raidMessage(player, "Your party could not be re-found.");
 }
 
-/** A raid NPC died: its room hears of it. */
+/** A raid NPC died and somebody has the kill: its room hears of it (Room.hearUncreditedDeaths for the rest). */
 function roomNpcDied(event) {
   const room = event.npc?.__coxRoom;
   if (!room || room.raid.destroyed) return;
@@ -295,7 +302,9 @@ function roomNpcDied(event) {
 /** A raid NPC about to die: its room may keep it alive (Vanguards out of balance, phases). */
 function roomNpcDying(event) {
   const room = event.npc?.__coxRoom;
-  if (room && !room.raid.destroyed && room.beforeNpcDeath(event.npc)) event.preventDeath = true;
+  if (!room || room.raid.destroyed) return;
+  if (room.beforeNpcDeath(event.npc)) event.preventDeath = true;
+  else event.npc.__coxDying = true;
 }
 
 /** rsprox captures: what the raid's monsters drop is everyone's at once (timeUntilPublic 0). */
@@ -362,6 +371,15 @@ function roomNpcThrall(event) {
   if (room.immune(event.target, hit)) event.cancelled = true;
 }
 
+/**
+ * "gameframe:ready": a raider back from a logout pressed Play on the welcome screen, which sends the game window again,
+ * without the points overlay (SideChannels puts the party tab back). Before Play they may be in the raid already.
+ */
+function showPointsAfterPlay({ player }) {
+  const raid = Raid.raidOf(player);
+  if (raid?.map.contains(player.getLocation())) raid.showPoints(player);
+}
+
 module.exports = function registerCoxRaid(api) {
   Shared.bind(api);
   api.persistAttribute(Shared.ATTR.INSIDE, undefined, { boundToPlace: true });
@@ -389,6 +407,7 @@ module.exports = function registerCoxRaid(api) {
   api.onItemDropPolicy(tidyUntilStarted);
   api.onCustomEvent("avas-device:drop", refuseDeviceDrop);
   api.onPlayerLogin(returnOnLogin);
+  api.onCustomEvent("gameframe:ready", showPointsAfterPlay);
   api.onNpcDeath(roomNpcDied);
   api.onNpcBeforeDeath(roomNpcDying);
   api.onNpcHitModify(roomNpcHit);

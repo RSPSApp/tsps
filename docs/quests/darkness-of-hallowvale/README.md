@@ -275,7 +275,6 @@ Fix these in the dumper or its source overrides, then regenerate; none are patch
 ## Not implemented
 
 - `last_quest_id` 16741/16742, `last_started_quest_id` 16760-16763 and the last-completed varbits 16767+ (repo-wide; the runtime has none).
-- quest_rating 983 in the chatbox at completion, and midi 147 silence before the jingle.
 - `hidelocops`/`hidenpcops`/`hideobjops` in the scenes (no packet), the hp HUD hide (303:5), varp 5991 and the sanity varbit 15064 around the push.
 - The music unlocks rely on the area music; the mine's music is left to it.
 - 2577 `myq3_electric_shock` and the inner door's later states are not used.

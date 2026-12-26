@@ -394,8 +394,12 @@ test('extinguishing and relighting starts a fresh burn duration', (t) => {
   p.getInventory().add(new core.Item(core.ItemIdentifiers.BUCKET_OF_WATER));
   const callbacks = [];
   t.mock.method(game, 'later', (ticks, complete) => callbacks.push(complete));
-  itemOnNpc({ player: p, target: npc, itemId: core.ItemIdentifiers.TINDERBOX });
-  itemOnNpc({ player: p, target: npc, itemId: core.ItemIdentifiers.BUCKET_OF_WATER });
+  /** Whether the barricade had a use for it; the game says so when not. */
+  const use = (itemId) => { const event = { player: p, target: npc, itemId, handled: false }; itemOnNpc(event); return event.handled; };
+  assert.equal(use(core.ItemIdentifiers.BUCKET_OF_WATER), false, 'nothing burns yet');
+  assert.equal(use(core.ItemIdentifiers.TINDERBOX), true);
+  assert.equal(use(core.ItemIdentifiers.TINDERBOX), false, 'it burns already');
+  assert.equal(use(core.ItemIdentifiers.BUCKET_OF_WATER), true);
   callbacks[0]();
   assert.equal(game.isBarricade(npc), true, 'a doused barricade survives its old burn timer');
   itemOnNpc({ player: p, target: npc, itemId: core.ItemIdentifiers.TINDERBOX });

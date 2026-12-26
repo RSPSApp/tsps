@@ -15,7 +15,7 @@ travel: travel_to
 
 Aligned with the user's RSProx capture of the whole miniquest (local 1002311, revision 243.1: the
 key from the bank, Destroy and buying it back, all eleven treasures, the journal before, part-way and
-after) and rsprox.net 1702 (revision 226, another account, nine treasures and a part-way journal).
+after) and rsprox.net 1702 (revision 226, another account, all eleven treasures and journals at zero and nine).
 The treasure route itself is from PR #5302 ([docs/enchanted-key.md](../../enchanted-key.md)). Ticks
 below are 1002311's unless another recording is named.
 
@@ -23,7 +23,7 @@ below are 1002311's unless another recording is named.
 
 - **fixed** Making History's completion left the row unstarted (13717 = 0) until a relog; it now starts at once (playthrough, 2026-11-28).
 - **fixed** The quest list row opened nothing. It is now its own miniquest (quest row 41, list id 98): the journal opens as live sends it, and it counts as a completed miniquest. #5656
-- **fixed** Feel used the Wiki's eight-band table. Both recordings send six readings with other cuts (below). 48 of the 74 recorded Feels came out wrong; all 74 now match, each with its own synth.
+- **fixed** Feel used the Wiki's eight-band table. The recordings together show six readings (below). 48 of the 74 recorded Feels came out wrong; all 74 now match, each with its own synth.
 - **fixed** "It's very hot" had no synth: it is history_key_hot (1200).
 - **fixed** Destroy showed the default note. It is live's "Hopefully Erin has a copy!".
 - **fixed** After Making History the silver merchant skipped his opener and menu, so his silver stall could not be opened. osrsreboxed-db correction: the opener and "Yes please." / "Ask about the outpost." / "No thank you." (t492-495).
@@ -32,7 +32,7 @@ below are 1002311's unless another recording is named.
 
 - **Miniquest state:** enchantedkey (13717) is 1 from Making History's end, and 2 with the last treasure's dig (t2111). makinghistory_locstatus (1391) gains each site's bit with its dig (0 -> 2047, t769-2111).
 - **Completion (t2111-2115):** the dig sends "You found some treasure.", 1391 = 2047 and 13717 = 2, then the objectbox with the key (6754, zoom 400): "You find some items, but the key dissolves in your hand." On its continue, miniquests_completed_count goes 5 -> 6. No scroll, jingle or chat line.
-  - Not implemented: last_quest_id and the last_completed_quest* varbits (16741, 16767-16773), which live also moves then. No quest in tsps sends them.
+  - The miniquest goes first among the quests in progress as Making History completes, and from there to the front of those last completed with this continue (16741-16773; `ba7ba008` tick 6134; [newest first](../../quest-journal.md#the-quests-in-progress-newest-first)).
 - **Journal (119), list child 98, latest_quest_journal 41:**
   - Five struck-out story lines (t343, t481).
   - Then a struck-out "I found some treasure <place>." for each site found, in locstatus bit order, not the order found (1702 t3112 with nine; t2140 with all eleven).
@@ -40,14 +40,14 @@ below are 1002311's unless another recording is named.
   - With the key destroyed the journal is unchanged (t481).
 - **Feel:** a game message and one synth, from the tile the click was sent on (a running player's next step doesn't count, t939). Chebyshev distance to the next site:
 
-  | Reading | Recorded (local 1002311 + 1702) | tsps | Synth |
-  |---|---|---|---|
-  | The key is steaming. It must be right below your feet. | 1-4 | 0-4 | 1201 history_key_steaming |
-  | Ouch! It's burning hot | 5-16 | 5-30 | 1197 history_key_burning |
-  | It's very hot | 43-57 | 31-58 | 1200 history_key_hot |
-  | It's warm | 59-117 | 59-120 | 1202 history_key_warm |
-  | It's cold | 125-450 | 121-500 | 1198 history_key_cold |
-  | It's freezing | 505-1297 | 501+ | 1199 history_key_freezing |
+  | Reading | Squares (Wiki) | Synth |
+  |---|---|---|
+  | The key is steaming. It must be right below your feet. | up to 4 | 1201 history_key_steaming |
+  | Ouch! It's burning hot | 5-29 | 1197 history_key_burning |
+  | It's very hot | 30-59 | 1200 history_key_hot |
+  | It's warm | 60-119 | 1202 history_key_warm |
+  | It's cold | 120-499 | 1198 history_key_cold |
+  | It's freezing | 500 or more | 1199 history_key_freezing |
 
   - Past 4 squares a reading after an earlier one adds " and warmer than last time", " but colder than last time" or " and the same temperature as last time".
   - The comparison starts over after a treasure is found (t777), but not when the key is destroyed and bought back (t512).
@@ -61,15 +61,17 @@ below are 1002311's unless another recording is named.
 
 ## Recorded differences and Ours
 
-- **Feel bands follow the recordings, not the Wiki** (user decision, 2026-11-28). The Wiki's table (hot 61-100, warm 101-400, cold 401-700, very cold 701-1000, freezing over 1000) disagrees with every recorded Feel past 58 squares, in both revisions; neither recording ever sends "It's hot" or "It's very cold".
-- Ours: the cuts between recorded samples. Burning keeps the Wiki's 30 (inside 16-43), and 58, 120 and 500 sit in the gaps 57-59, 117-125 and 450-505.
+- **Feel's cuts are the Wiki's table of six readings** (read 2026-12-25; it replaced the older eight-band one). All 151 Feels agree across 1002311 (74), rsprox.com `ba7ba008e2e84947a5ee401cb30b2ea4` (revision 243, the whole miniquest, ticks 4245-6130, 29) and [rsprox.net 1702](https://rsprox.net/download/1702) (revision 226.1, normal world 367, 2024-11-01, 48). Only the 4/5 boundary has readings on both sides at adjacent distances. The Wiki supplies the other four cuts across gaps at 17..42, 59, 115..122 and 451..504. Only 1002311 records very hot, at 43 and 58.
+- **Five sites stand away from the Wiki's pin.** `ba7ba008` felt "steaming" and dug the treasure up five or six squares from four pins (Rellekka at 2717,3612, tick 4247; Lumbridge Swamp at 3156,3176, 4733; South Ardougne at 2619,3245, 4769; south of Falador at 2967,3298, 5089), and "the same temperature" at 3293,3220 as at 3034,3437 (5715) rules out Mudskipper Point's. Each now stands on the tile nearest its pin that agrees with every reading and dig of all three recordings: 2716,3608; 3160,3176; 2621,3241; 2971,3302; 3019,3163. The exact tile is ours: 36 fit for Rellekka and 49 for south of Falador, 21 for South Ardougne, 14 for Lumbridge Swamp and 3 for Mudskipper Point.
+- **1702 t1837-3379** agrees at all eleven treasure digs and all 48 Feels. The dig at 2714,3609 (t1918) narrows Rellekka from 49 tiles to 36 (x 2713..2718, y 3608..3613). Warm at 3220,3219 (t2215) rules out the Lumbridge Swamp pin 3161,3176 under the Wiki cuts, since that would be 59 squares away. At t3379-3383 the last dig opens 193 with key 6754 at zoom 400, without scroll 153 or a jingle.
+- **Post-quest Erin, 1702 t1705-1728.** With the keyring banked, asking about the outpost gives heads 588, 588, 588 and 590 (t1713-1716). On the next visit "Yes please." opens 300/301 directly at t1725 without a player box (217). The same choice during Making History is unrecorded.
 - Not captured, from the Wiki: the merchant's "You don't have enough money, sorry." and full-inventory answers; "No thanks."; and his talk once the key has dissolved.
-- Not captured: the merchant's "Yes please." and "No thank you." after Making History; they keep the before-the-quest answers. The quest list row before Making History opens nothing (live's overview text for it isn't recorded).
+- Not captured: the merchant's "No thank you." after Making History. The quest list row before Making History opens nothing (live's overview text for it isn't recorded).
 
 ## To record
 
-- Feel at 17-42, 58, 118-124 and 451-504 squares from the current site, to fix the cuts.
-- The silver merchant after the key has dissolved, and "No thank you." / "Yes please." on his first menu after Making History.
+- Feel and Dig on tiles four and five squares from each site, to fix its centre.
+- The silver merchant after the key has dissolved, and "No thank you." on his first menu after Making History.
 - The quest list row before Making History is complete (the overview's start text).
 
 ## Runs

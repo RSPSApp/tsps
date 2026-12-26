@@ -76,9 +76,9 @@ function tookOther({ player, by = player, hotspot }) {
   if (sessions.get(by)?.station.hotspot !== hotspot) sessions.delete(by);
 }
 
-/** An attack ends it, as it does the knife's; eating goes on beside it. */
+/** An attack or the player's teleport ends it, as they do the knife's; eating goes on beside it. */
 function interactionCleared({ player, reason }) {
-  if (reason === "attack") sessions.delete(player);
+  if (reason === "attack" || reason === "teleport") sessions.delete(player);
 }
 
 function attach(api) {

@@ -4,6 +4,7 @@
 const assert = require("node:assert/strict");
 const { after, before, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
+const { diver, throughDoor, confront } = require("./helpers/great-brain-robbery.cjs")(h);
 const { ItemOnGroundManager } = require("../dist/game/entity/impl/grounditem/ItemOnGroundManager");
 const { GroundItemSpawnDefinitionLoader } = require("../dist/game/definition/loader/impl/GroundItemSpawnDefinitionLoader");
 
@@ -22,12 +23,13 @@ before(async () => {
 after(h.teardown);
 
 function visitor(t, { at = AT_DOOR, stage = LISTED, items = [], attributes } = {}) {
-  const f = h.actor(t, { at, stage, items, attributes, done: [] });
+  const f = diver(t, { at, stage, items, attributes });
   h.ticks(f, 3);
   f.messages.length = 0;
   return f;
 }
 const has = (f, ...ids) => ids.map((id) => f.player.getInventory().getAmount(id));
+const box = (f) => h.shown(f)?.text;
 const said = (f) => f.messages.map((message) => message.text);
 /** The door and both halves of the fuse, as last sent. */
 const shows = (f) => [3393, 3394, 3395].map((id) => f.player.getPacketSender().getVarbit(id));
@@ -59,20 +61,24 @@ test("the deck's keg gives the one to carry, once", async (t) => {
 for (const [name, keg] of [["the keg from the ship", KEG], ["a deck keg the quest gave before", DECK_KEG]]) {
   test(`${name} goes on the door, then the fuse, and a tinderbox blows it open`, async (t) => {
     const f = visitor(t, { items: [keg, FUSE, TINDERBOX] });
-    assert.deepEqual(shows(f), [0, 0, 0]);
+    assert.deepEqual(shows(f), [1, 0, 0], "boarded up");
     await use(f, FUSE, DOOR);
     assert.equal(said(f).at(-1), FIRST_THE_KEG);
     await finishTalk(f);
     await use(f, keg, DOOR);
+    assert.match(box(f), /^You wedge the barrel of gunpowder between a pair of boards\./);
     assert.deepEqual([shows(f), has(f, keg, FUSE)], [[2, 0, 0], [0, 1]]);
+    await finishTalk(f);
     await use(f, FUSE, DOOR);
+    h.ticks(f, 8);
+    assert.equal(box(f), "You attach the fuse to the barrel and lay it a short way away from the door.");
     assert.deepEqual([shows(f), has(f, FUSE)], [[3, 1, 1], [0]]);
+    await finishTalk(f);
 
     await use(f, TINDERBOX, FUSE_FAR);
-    await finishTalk(f);
-    h.ticks(f, 8);
+    h.ticks(f, 14);
     assert.ok(said(f).includes("You light the fuse..."));
-    assert.equal(said(f).at(-1), "The temple door explodes, leaving a sizeable hole.");
+    assert.equal(box(f), "You safely blow the doors clean off!");
     assert.equal(h.stage(f), BLOWN);
     assert.deepEqual([shows(f), has(f, TINDERBOX)], [[5, 0, 0], [1]]);
   });
@@ -99,7 +105,7 @@ test("the door stays as the player left it, and a fuse that was burning can be l
   assert.equal(first.player.getAttribute("quest.great_brain_robbery.door"), 3, "kept until the blast");
 
   const other = visitor(t);
-  assert.deepEqual(shows(other), [0, 0, 0], "another player has their own door");
+  assert.deepEqual(shows(other), [1, 0, 0], "another player has their own door");
 });
 
 test("the gunpowder and the fuse stay behind on a teleport off the island, and both can be fetched again", async (t) => {
@@ -152,8 +158,10 @@ test("a death on the island takes both without the teleport's line, which a late
   assert.deepEqual(said(f).filter((text) => text.startsWith("For the sake")), [leaves("gunpowder")]);
 });
 
-test("the fight with the Barrelchest takes the keg and the fuse", (t) => {
-  const f = visitor(t, { at: [3810, 2844, 0], stage: BOSS, items: [KEG, FUSE, TINDERBOX] });
-  h.PM.emitCustomEvent("npc-dialogue:action", { player: f.player, npcId: h.core.NpcIdentifiers.MI_GOR, stepId: "ib-nyK", handled: false });
+test("the fight with the Barrelchest takes the keg and the fuse", async (t) => {
+  const f = visitor(t, { stage: BOSS, items: [KEG, FUSE, TINDERBOX] });
+  await throughDoor(f);
+  assert.deepEqual(has(f, KEG, FUSE), [1, 1], "walking in keeps them");
+  await confront(f);
   assert.deepEqual(has(f, KEG, FUSE, TINDERBOX), [0, 0, 1]);
 });

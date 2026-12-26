@@ -66,7 +66,7 @@ import { Task } from "../../../task/Task";
 import { World } from "../../../World";
 import { PluginManager } from "../../../../plugins/PluginManager";
 import { ServerPerf } from "../../../../util/ServerPerf";
-import { getSequencePriority } from "../../../cache/NpcAnimationScanner";
+import { getSequenceForcedPriority, getSequenceHold, getSequencePriority } from "../../../cache/NpcAnimationScanner";
 import { LOGIN_TOKENS_ATTRIBUTE } from "../../../../net/login/LoginTokens";
 import { CacheDefinitions } from "../../../cache/CacheDefinitions";
 import type { GameObject } from "../object/GameObject";
@@ -95,6 +95,10 @@ const PACKED_AUDIO_VARPS = new Set([3109, 3797]);
 
 /** The switches a bot's plan sets on it (`Player.setBotRules`). */
 export interface BotRules { randomEvents?: boolean; fullSpeed?: boolean }
+
+/** The empty animation: the client stops what plays. */
+const isReset = (animation: Animation): boolean =>
+    animation.getId() < 0 || animation.getId() === Animation.DEFAULT_RESET_ANIMATION.getId();
 
 export class Player extends Mobile {
     public static readonly INFINITE_HEALTH_ATTRIBUTE = "admin:infinite-health";
@@ -322,6 +326,7 @@ export class Player extends Mobile {
 
     public resetUpdating(): void {
         super.resetUpdating();
+        this.endedPose = null;
         this.temporaryMovementType = undefined;
         const location = this.getLocation();
         // A respawn or a teleport is no way across, however near it ends.
@@ -585,9 +590,14 @@ export class Player extends Mobile {
     cancelOwnedAnimation(request: Animation): void {
         if (this.isArrivalAnimation(request)) {
             this.arrivalAnimation = null;
-        } else if (!this.arrivalAnimation && this.isLastAppliedAnimation(request)) {
+        } else if (!this.arrivalAnimation && (this.isLastAppliedAnimation(request) || this.holdsPose(request))) {
             this.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
         }
+    }
+
+    /** Whether the client keeps this pose on the player, whatever weaker animation has been sent since. */
+    private holdsPose(request: Animation): boolean {
+        return this.heldPose?.animation === request && World.getProcessCycle() < this.heldPose.until;
     }
 
     /**
@@ -603,6 +613,9 @@ export class Player extends Mobile {
             return;
         }
         this.arrivalAnimation = null;
+        // This tick's reset ends a pose the client would keep over this one, so the reset is what it must get.
+        if (animation != null && this.endedPose != null && !isReset(animation) &&
+            getSequenceForcedPriority(animation.getId()) < this.endedPose) return;
         const previousGeneration = this.getAnimationGeneration();
         super.performAnimation(animation);
         // Wiki: Animation stall. A swing's animation is measured here, the one place every
@@ -610,7 +623,41 @@ export class Player extends Mobile {
         // including any presentation replacement.
         if (this.getAnimationGeneration() !== previousGeneration) {
             this.getCombat().onAnimationStarted(this.getAnimation().getId());
+            this.trackHeldPose(this.getAnimation());
         }
+    }
+
+    /** The pose the client keeps on this player under anything weaker, from the cycle it has stopped moving. */
+    private heldPose: { animation: Animation; forcedPriority: number; from: number; until: number; stepped?: boolean } | null = null;
+    /** The interrupt priority of the held pose this tick's reset ends, until the tick is sent. */
+    private endedPose: number | null = null;
+
+    private trackHeldPose(animation: Animation): void {
+        const id = animation.getId();
+        const now = World.getProcessCycle();
+        const reset = isReset(animation);
+        const held = this.heldPose != null && now < this.heldPose.until ? this.heldPose : null;
+        // As the client does it: a weaker animation leaves the one playing as it is.
+        if (!reset && held && getSequenceForcedPriority(id) < held.forcedPriority) return;
+        if (reset && held) this.endedPose = held.forcedPriority;
+        const hold = reset ? null : getSequenceHold(id);
+        const from = now + Math.ceil(animation.getDelay() / 30) + (hold?.ticks ?? 0);
+        this.heldPose = hold && { animation, forcedPriority: getSequenceForcedPriority(id), from, until: from + hold.heldTicks };
+    }
+
+    /**
+     * A step of the player's own ends a pose that has nothing left but its hold. The client shows it, and
+     * withholds every step, for up to minutes (getSequenceHold), so a player who can walk again must not
+     * keep it. A step taken while it still moves ends it as soon as only the hold is left. Content ends its
+     * own poses on the recorded tick; this is for a scene left half way.
+     */
+    endHeldPose(): void {
+        const pose = this.heldPose;
+        if (pose == null) return;
+        const now = World.getProcessCycle();
+        if (now < pose.from) pose.stepped = true;
+        else if (now < pose.until) this.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
+        else this.heldPose = null;
     }
 
     /** The hitpoints orb's poison state as last sent (varp 102); undefined sends it on the first tick. */
@@ -681,6 +728,7 @@ export class Player extends Mobile {
         const held = this.arrivalAnimation;
         this.arrivalAnimation = null;
         if (held && !movement.didMoveThisCycle()) super.performAnimation(held);
+        if (this.heldPose?.stepped) this.endHeldPose();
 
         // Reach checks for walk-to interactions run here, after this cycle's steps,
         // so arriving at an object/npc/ground item resolves on the same cycle.
@@ -1325,10 +1373,11 @@ export class Player extends Mobile {
      * `player:interaction-cleared` { player, reason }: the player's interaction was replaced, so a
      * repeating action held outside the task keys (a chop, a fire, a smelt) ends. `reason` is "item"
      * (an inventory or equipment action), "attack" (an Attack click, a spell on a target, or
-     * auto-retaliate) or "interface" (a full stop from an interface button, `stopAction`).
+     * auto-retaliate), "interface" (a full stop from an interface button, `stopAction`) or "teleport"
+     * (the player's teleport starts, `TeleportHandler.endActions`).
      * osrs-docs: Entity Interactions - Interruptions.
      */
-    interactionCleared(reason: "item" | "attack" | "interface"): void {
+    interactionCleared(reason: "item" | "attack" | "interface" | "teleport"): void {
         PluginManager.emitCustomEvent("player:interaction-cleared", { player: this, reason });
     }
 

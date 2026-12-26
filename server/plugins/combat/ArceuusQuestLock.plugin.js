@@ -52,6 +52,8 @@ function lockArceuusSpell(event) {
 }
 
 module.exports = {
+  AKD_QUEST,
+  OPEN_SPELLS,
   name: "ArceuusQuestLock",
   description: "Blocks the Arceuus combat and utility spells until A Kingdom Divided is done, except Ghostly Grasp, Inferior Demonbane, teleports and reanimation.",
   register(api) {

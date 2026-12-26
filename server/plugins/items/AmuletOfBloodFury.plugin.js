@@ -14,6 +14,8 @@ function initialize(api) {
   BLOOD_SHARD_ID = core.ItemIdentifiers.BLOOD_SHARD;
 }
 
+const BankCharges = require("./BankCharges");
+
 const BLOOD_FURY_META_KEY = "blood-fury";
 const BLOOD_FURY_CHARGES_PER_SHARD = 10000;
 const BLOOD_FURY_MAX_CHARGES = 30000;
@@ -162,6 +164,13 @@ function showProc(target) {
   );
 }
 
+/** "blood-fury:heal" { player, target, allowed }: content can say that the amulet never heals from this target. */
+function healsFrom(player, target) {
+  const event = { player, target, allowed: true };
+  pluginApi.emitCustomEvent("blood-fury:heal", event);
+  return event.allowed;
+}
+
 /**
  * Runs on the attack's tick ("combat:hit-queued", after protection prayers and damage caps):
  * the charge, the 500-hit countdown, the 20% roll and its graphic all go with the swing, a tick
@@ -187,7 +196,7 @@ function applyBloodFuryEffect(player, target, hit) {
     if (charges > 0 && charges % BLOOD_FURY_COUNTDOWN_STEP === 0) {
       player.sendMessage(`Your Amulet of blood fury can perform ${charges.toLocaleString("en-US")} more hits.`);
     }
-    if (Misc.getRandom(4) !== 0) continue;
+    if (Misc.getRandom(4) !== 0 || !healsFrom(player, target)) continue;
     // One graphic per attack: a second proc in a multi-hit swing would only replace it.
     if (!shown) showProc(target);
     shown = true;
@@ -259,6 +268,12 @@ function fillCharges(event) {
   event.handled = true;
 }
 
+const BANK_CHARGES = {
+  group: 4356, attribute: "bank-charges:amulet-of-blood-fury", max: BLOOD_FURY_MAX_CHARGES,
+  step: BLOOD_FURY_CHARGES_PER_SHARD, materials: [["BLOOD_SHARD", 1]],
+  read: bloodFuryCharges, write: setBloodFuryCharges,
+};
+
 module.exports = {
   name: "AmuletOfBloodFury",
   description: "Amulet of blood fury: made from a Blood shard and amulet of fury, 30,000 charges, heals from damage dealt with its proc graphic, counts down every 500 hits, with Check and Revert.",
@@ -269,6 +284,7 @@ module.exports = {
     api.onItemOnItem("Blood shard", "Amulet of blood fury", chargeFromShard, { noted: false });
     api.onItemAction("Amulet of blood fury", { Check: check, Revert: revert });
     api.onCustomEvent("item:fill-charges", fillCharges);
+    BankCharges.register(api, BANK_CHARGES);
     api.onCustomEvent("combat:hit-queued", onHitQueued);
     api.onCombatHitResolved(onHitResolved);
   },

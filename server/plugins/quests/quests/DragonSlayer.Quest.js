@@ -517,6 +517,8 @@ module.exports = function registerDragonSlayerQuest(api) {
     release() {
       const player = this.owner;
       scenes.delete(player); TaskManager.cancelTasks(this);
+      // Without a continue line, the clouds' box would stay up for one taken out of the voyage.
+      if (this.clouds && player.getDialogueManager().getCurrent() === this.clouds) player.getPacketSender().sendInterfaceRemoval();
       for (const npc of this.actors) api.removeNpc(npc);
       player.getMovementQueue().setBlockMovement(false); player.setUntargetable(false);
       player.getPacketSender().sendVarbit(6719, 0).sendVarbit(542, 0).sendVarbit(4606, 0).closeSubInterface(SCENE_OVERLAY_UID);
@@ -589,7 +591,10 @@ module.exports = function registerDragonSlayerQuest(api) {
     if (!(scene instanceof VoyageScene)) return;
     if (stepId === "m7RQ3q") {
       event.handled = true; event.end = true; freeze(player);
-      StatementDialogue.send(player, "Clouds surround the ship.", false);
+      // A talk of its own, held until the next line opens (rev 243, ad3d17b3 at 20055-20060): Ned's talk ends on this
+      // tick, and closes a box that no talk holds.
+      scene.clouds = new ActionDialogue(0, { execute: () => StatementDialogue.send(player, "Clouds surround the ship.", false) }, true);
+      player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(scene.clouds));
       player.getPacketSender().sendSubInterface(SCENE_OVERLAY_UID, SCENE_INTERFACE.clouds, 1).sendSong(360).sendSoundEffect(3762, 1, 0);
       later(scene, 5, () => voyageContinue(player, stepId)); return;
     }
@@ -1686,7 +1691,9 @@ module.exports = function registerDragonSlayerQuest(api) {
     if (scenes.has(player) || actions.has(player)) return;
     const entering = player.getLocation().getX() < 2846;
     if (entering && quest.getStage(player) < STAGE_OZIACH) { player.sendMessage("You have no reason to enter the dragon's lair."); return; }
-    if (entering && !saved(player, ELVARG_KILLED_ATTRIBUTE)) api.emitCustomEvent("elvarg:enter", {player, handled:false, aggressive:false});
+    // Killed once and for all: a completed quest counts too, as it can be completed without the kill marked (an account setup, an old save).
+    const meetsElvarg = entering && quest.getStage(player) < STAGE_COMPLETE && !saved(player, ELVARG_KILLED_ATTRIBUTE);
+    if (meetsElvarg) api.emitCustomEvent("elvarg:enter", {player, handled:false, aggressive:false});
     // rev242 capture ticks 3488, 3493, 3547: every crossing, on the filterable spam channel.
     player.getPacketSender().sendTypedMessage(ChatType.SPAM, "You climb over the low wall.");
     // The wall is two tiles long (rev242: clicked at 2846,9636 and 2846,9635); cross on the clicked row.
@@ -1699,7 +1706,7 @@ module.exports = function registerDragonSlayerQuest(api) {
     // RSProx 900232 (rev 242): climb_wall starts with seq 839 on entry (3488) and exit (3493).
     player.getPacketSender().sendSoundEffect(CLIMB_WALL_SOUND, 1, 30);
     // Live moves the player as the jump starts, and Elvarg breathes the next tick (rev242 ticks 3488-3489).
-    if (entering && !saved(player, ELVARG_KILLED_ATTRIBUTE)) later(token, 1, () => {
+    if (meetsElvarg) later(token, 1, () => {
       if (actions.get(player) === token) api.emitCustomEvent("elvarg:enter", {player, handled:false, aggressive:true, entering:true});
     });
     later(token, 4, () => {
@@ -1707,7 +1714,7 @@ module.exports = function registerDragonSlayerQuest(api) {
       actions.delete(player); player.setForceMovement(null); player.getMovementQueue().setBlockMovement(false);
       if (died(player)) return;
       player.moveTo(end);
-      if (entering && !saved(player, ELVARG_KILLED_ATTRIBUTE)) api.emitCustomEvent("elvarg:enter", {player, handled:false, aggressive:true});
+      if (meetsElvarg) api.emitCustomEvent("elvarg:enter", {player, handled:false, aggressive:true});
       else if (!entering) api.emitCustomEvent("elvarg:leave", {player});
     });
   }
@@ -2036,6 +2043,9 @@ module.exports = function registerDragonSlayerQuest(api) {
     varpValue: wireStage,
     startedValue: STAGE_GUILDMASTER,
     completionValue: STAGE_COMPLETE,
+    completionJingleLengthMs: 6325,
+    scrollItemZoom: 400,
+    scrollItemPosition: [75, 125],
     questPoints: 2,
     xpRewards: [
       { skillId: Skill.STRENGTH.getIndex(), amount: 18650, label: "Strength" },

@@ -24,12 +24,24 @@
     "windows": [{ "start": "2026-02-18T11:45:07Z", "end": "2026-03-04T11:45:06Z" }]
   },
   {
+    "key": "halloween-2024",
+    "enabled": false,
+    "source": "Wiki 2024 Halloween event: 16 October to 13 November 2024; times are the OpenRS2 cache timestamps bracketing the event (caches 1943 and 1953). Disabled: live has not run it since, so opening it is the server owner's choice (enable it with a window, or ::forceevent halloween-2024 on).",
+    "windows": [{ "start": "2024-10-16T10:45:05Z", "end": "2024-11-13T11:45:05Z" }]
+  },
+  {
     "key": "halloween-2025",
     "enabled": true,
-    "source": "Wiki 2025 Halloween event: 15 October to 5 November 2025; times are the OpenRS2 cache timestamps bracketing the event (caches 2327 and 2349). The 2026 window re-runs it on the same calendar dates.",
+    "source": "Wiki 2025 Halloween event: 15 October to 5 November 2025; times are the OpenRS2 cache timestamps bracketing the event (caches 2327 and 2349). Live ran the 2026 event instead of repeating it, so its rewards open at Diango by playing that one.",
+    "windows": [{ "start": "2025-10-15T10:15:00Z", "end": "2025-11-05T11:15:00Z" }]
+  },
+  {
+    "key": "halloween-2026",
+    "enabled": true,
+    "source": "Wiki 2026 Halloween event: 28 October to 18 November 2026; times are the OpenRS2 cache timestamps bracketing the event (caches 2752 and 2771). The 2027 window re-runs it on the same calendar dates until the 2027 event is known.",
     "windows": [
-      { "start": "2025-10-15T10:15:00Z", "end": "2025-11-05T11:15:00Z" },
-      { "start": "2026-10-15T10:15:00Z", "end": "2026-11-05T11:15:00Z" }
+      { "start": "2026-10-28T11:45:05Z", "end": "2026-11-18T11:45:05Z" },
+      { "start": "2027-10-28T11:45:05Z", "end": "2027-11-18T11:45:05Z" }
     ]
   }
 ]

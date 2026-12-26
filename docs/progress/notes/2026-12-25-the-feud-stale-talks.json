@@ -1,0 +1,7 @@
+{
+  "item": "Quests/The Feud",
+  "note": "2026-12-25, branch review/the-feud-r3: a talk of the quest ends when its player is moved, on a forced movement, teleports, dies or logs out, and when another box takes its place, also for a click in the very tick that box came up: the line, box or menu still up goes on to nothing, and the other box stays. So does a window opened over the talk (the bank, another main modal, a creation menu, a prompt for an amount or a name), and the talk ends. Ours, no public recording shows it.",
+  "implementedIn": [
+    "server/tests/the-feud-exits.test.cjs"
+  ]
+}

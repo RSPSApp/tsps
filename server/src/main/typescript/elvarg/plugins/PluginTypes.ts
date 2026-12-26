@@ -361,6 +361,7 @@ export interface PluginNpcHitModifyEvent {
  * (hit.isStatusDamage()): set `immune` when nothing of it can hurt the
  * NPC now. Every hitsplat is then a 0 from the roll, so it pays no damage XP; the hit keeps what they would
  * have done (PendingHit.getBlockedDamage). A hit rolled before the immunity began still lands in full.
+ * The hit has no spell of its own yet: a rule about spells asks its cast, hit.getSpellContext()?.spell.
  */
 export interface PluginNpcImmuneEvent {
   npc: any;
@@ -601,6 +602,8 @@ export interface PluginShouldDropItemsOnDeathEvent {
   player: any;
   killer: any;
   shouldDrop: boolean | null;
+  /** Only the Items Kept on Death screen asks, and no death has begun: answer for where the player is now, and remember nothing. */
+  preview: boolean;
 }
 
 export interface PluginShouldKeepItemOnDeathEvent {
@@ -644,6 +647,8 @@ export interface PluginPlayerDeathDropsEvent {
   untradeables: any[];
   /** Those of `items` that hooks added as `extraDrops`: no per-item hook saw them (Extras.Gravestones.js). */
   extras?: any[];
+  /** The items that were untradeable as the player carried them, whatever a hook made of them (an unimbued ring), and the `extras` beside them (its coins). */
+  fromUntradeables?: any[];
   /** Item ids per slot before the death emptied them (-1 for an empty slot). */
   layout: { inventory: number[]; equipment: number[] };
 }
@@ -965,6 +970,8 @@ export interface PluginItemOnGroundItemEvent {
   player: any;
   inventoryItem: any;
   inventoryItemId: number;
+  /** The stack that was clicked. Act on this one: another of its id can lie on the same tile. */
+  groundItem: any;
   groundItemId: number;
   location: { x: number; y: number; z: number };
   handled: boolean;
@@ -1125,10 +1132,19 @@ export interface PluginCombatDamageProvider {
 export interface PluginBonusEvent {
   player: any;
   bonuses: number[];
+  /** Who the hit being worked out is for; null for the worn totals (the equipment stats screen). */
+  target: any | null;
+  /** The spell the hit is cast with; null for the worn totals and for anything that isn't a spell. */
+  spell: any | null;
 }
 
 export interface PluginBonusProvider {
   apply(event: PluginBonusEvent): void;
+  /**
+   * For a bonus that isn't for every target or spell: true when a hit on `target` with `spell` (either can be null)
+   * counts other bonuses than the worn totals. The bonuses are then worked out again for that hit, with both set.
+   */
+  differsAgainst?(player: any, target: any | null, spell: any | null): boolean;
 }
 
 export interface PluginRangedAmmoResolver {
@@ -1774,6 +1790,7 @@ export interface PluginCoreApi {
   applyPrayerDrainModifiers(entity: any, amount: number, context?: any): number;
   /** Who an attacker's hit is judged against: an area hit's own victim while it is rolled, else the combat target. */
   hitTargetOf(attacker: any): any;
+  withHitVictim<T>(attacker: any, victim: any, build: () => T): T;
   CombatEquipment: any;
   CanAttackResponse: any;
   CombatType: any;
@@ -1843,6 +1860,8 @@ export interface PluginCoreApi {
   SecondsTimer: typeof import("../game/model/SecondsTimer").SecondsTimer;
   Sound: any;
   Sounds: any;
+  NpcCombatSounds: typeof import("../game/definition/NpcCombatSounds").NpcCombatSounds;
+  EquipmentSounds: typeof import("../game/definition/EquipmentSounds").EquipmentSounds;
   Location: any;
   Mobile: any;
   encodeCharacterList: typeof import("../net/protocol/ClientProtocol").encodeCharacterList;

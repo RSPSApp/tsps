@@ -17,16 +17,70 @@ A fresh account played the whole quest on the server over the agent MCP, from th
 two gold bars. The run was split into segments with server restarts for fixes, and the character
 died once in the temple, which the notes below cover.
 
+## Recordings
+
+All on rsprox.com, normal worlds. The quest was compared scene by scene with them on 2026-12-24;
+`server/tests/dig-site-recorded-scenes.test.cjs` and `dig-site-chat-heads.test.cjs` drive the same clicks and talks,
+`dig-site-leaves.test.cjs` and `dig-site-stale-talks.test.cjs` what no public recording shows: each hand-out, timed step
+and talk cut short.
+
+| Recording | Date | Revision | World | The quest |
+| --- | --- | --- | --- | --- |
+| [f363cd11ee854661922f75cc57ffddb4](https://rsprox.com/recordings/f363cd11ee854661922f75cc57ffddb4/) | 2026-11-27 | 243 | 519 | t557-4311, start to end; read whole |
+| [28086fb81ab247509a24897526741bd2](https://rsprox.com/recordings/28086fb81ab247509a24897526741bd2/) | 2026-12-11 | 243 | 333 | t10606-14982, start to end |
+| [97746f92f6b6434daec8788a7846422f](https://rsprox.com/recordings/97746f92f6b6434daec8788a7846422f/) | 2026-12-12 | 243 | 619 | to t1222, the invitation to the end |
+| [996209c94d314a3ab8542cbedb9c38e5](https://rsprox.com/recordings/996209c94d314a3ab8542cbedb9c38e5/) | 2026-12-13 | 243 | 407 | t2736-6075, the first exam to the end |
+| [1a50dbfaafb44719aa68ab70abbcfab5](https://rsprox.com/recordings/1a50dbfaafb44719aa68ab70abbcfab5/) | 2026-12-12 | 243 | 517 | t749-2530, the start to Terry's talisman |
+| [7fa7beef7011493b8ac33c8112cbc548](https://rsprox.com/recordings/7fa7beef7011493b8ac33c8112cbc548/) | 2026-12-12 | 243 | 566 | t2756-2888, the start; its talks only |
+| [105a3ef2f012432689795ce221c7ac21](https://rsprox.com/recordings/105a3ef2f012432689795ce221c7ac21/) | 2026-11-17 | 242 | 358 | t2288-8971, the start to the second exam; its talks only |
+
 ## Findings
 
-Newest first. All are on the change for issue #6215.
+Newest first. The lines without a link to an issue are from the 2026-12-24 comparison, the others from #6215.
 
+- **fixed** The start, the stamp, the hand-in, the students' items, the trowel, Terry's two chemicals, the last mix and
+  the barrel change on the Continue or the line that live changes them on, not at the click (f363cd11 t605-909, t1366,
+  t1691, t3779-3905).
+- **fixed** Low skills are warned of and do not stop the start. From the Wiki; no public recording of a player below them.
+- **fixed** A full pack digs nothing (f363cd11 t2668). It replaces what the 2026-12-08 follow-up below says of a find
+  left on the ground; coins over the cap still fall.
+- **fixed** The winch ropes' animations, lines and Agility XP, the cupboards' and the chest's extra tick after a walk up, the panning sound, the workman's
+  finds, Doug's key and the gold bars in boxes, the empty vial at the bricks, the museum's talisman case, the plinth
+  after the hand-in, and the scroll's model and jingle.
+- **fixed** The three mixes give 2, 2.5 and 3 Herblore XP, not 2.5 each: all twelve recorded mixes, and the Wiki's
+  [Mixed chemicals](https://oldschool.runescape.wiki/w/Mixed_chemicals?oldid=15221212).
+- **fixed** Doug, Terry, the Researcher and the Examiners have words of their own after the quest, and the Researcher and
+  Terry before it; they kept to the quest's. The Panning guide explains panning to who may pan, and Terry replaces his
+  letter until the quest ends. From the Wiki's transcripts; Doug's words are also in
+  [rsprox 3229](https://rsprox.net/download/3229) (revision 232, normal world 367, tick 932). When the guide's words
+  change is ours (2026-12-25).
+- **fixed** 179 lines carry the chat animation of the recordings, which agree on every one.
+- **fixed** Every timed step lets go, at once, of a player who dies, teleports, logs out or steps away, or whose chat
+  another one replaces (nor does it start behind a chat that opened on the walk up); the way down a winch, a dig and the
+  blast hold the player, as live's busy bit does (f363cd11 t3564-3566, t2660-2665). A climb or dig cut short is not paid
+  for twice, and a tool dropped meanwhile finds nothing. Our rules (no public recording of a step cut short).
+- **ours** The workman's skull goes to no player who has been moved away, or has another chat open, when the attempt
+  resolves (no public recording). The attempt itself resolves in the Thieving plugin, as everywhere.
+- **fixed** Nothing is handed out twice or without its item. A full pack gets no letter, trowel, invitation or key, and
+  one on the ground, in the bank or in a grave is not lost. Our rules (no public recording).
+- **ours** With a full pack the three exams are still passed and the quest still ends: the trowel, the certificates and
+  the second gold bar lie on the ground at the player's feet (no public recording).
+- **fixed** A talk does nothing more once its player has been moved away from it. Our rule (no public recording).
+- **open** When the tablet is back on its plinth is in no public recording we read. Our choice: on the next way down
+  either winch, or in the next session.
+- **open** Words of the generated transcript that differ from the recordings: "Great! It's opened it.", "Yes I certainly
+  am.", "Okay, that covers the level 1 Earth Sciences exam.", "Let me add up the results...", the rock pick answer
+  ("strike the rock cleanly") and the curator's talk about the letter. They belong in osrsreboxed-db.
+- **open** Not sent here, and shared code: the busy varbit (12393) on the climbs, the panning and the workman's pocket (a
+  dig sends it), scripts 1508 (box layout), 4871 (at the start and the end), 5931 and 917 (with the scroll), 4517/4518
+  and the loot tracker's 7191-7196 around the digs, and on the completion tick varp 1021, and varp 456 for a player who
+  is not diseased.
 - **fixed** A lost stone tablet left the plinth showing bare floor, with no way to take another. #6215
 - **fixed** Students outside the exams showed their after-quest line. #6215
 - **fixed** The exams marked every answer wrong, students handed out the certificates, the trowel,
   specimen jar and rock pick could not be had, and Terry Balando advanced the quest on Talk-to. #6215
 - **fixed** The students in the purple skirt and orange shirt were swapped (NPC 3633 and 3634). #6215
-- **open** The blast has no camera shake or sound, and the trowel dig animation is a stand-in.
+- **fixed** The blast shakes the camera with its sounds.
 
 ## Certificates and signposts follow-up · 2026-12-12
 
@@ -147,6 +201,5 @@ compound.") with `human_herbing_vial` (363), `sizzle` (2412) for the first two a
   game (covered by server/tests/dig-site-quest.test.cjs for the compound), and moving an older save in
   game (covered by the same test).
 
-No capture shows the exams, the level 3 dig, the explosive or Terry's hand-ins; those follow the
-OSRS Wiki, Quest Helper's stage keys and the dialogue transcript. Shaft landings, the specimen tray,
-cupboards and sacks follow https://rsprox.net/database captures.
+The recordings listed above came after this run and show the exams, the level 3 dig, the explosive and Terry's
+hand-ins.

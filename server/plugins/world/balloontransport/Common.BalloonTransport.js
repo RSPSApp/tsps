@@ -143,7 +143,7 @@ function stationAt(location) {
 }
 
 module.exports = {
-  init, later, fade, closeFade, questComplete, routes, opened, sendRoutes, openRoute, tile, stationAt, ROUTES_ATTRIBUTE,
+  init, later, fade, closeFade, questComplete, routes, opened, sendRoutes, openRoute, tile, stationAt, ROUTES_ATTRIBUTE, OVERLAY_ATMOSPHERE_UID,
   get api() { return api; },
   get core() { return core; },
   get data() { return data; },

@@ -101,7 +101,7 @@ function setup({ pvp = false } = {}) {
     for (const fn of hooks.objects) fn(event);
     return event;
   };
-  const complete = () => api.emitCustomEvent('npc-dialogue:action', { player, stepId: 'G39MGw' });
+  const complete = () => api.emitCustomEvent('npc-dialogue:action', { player, startedOn: player.getLocation().clone(), stepId: 'G39MGw', step: { id: 'G39MGw' }, playing: { page: 'Spirits of the Elid' } });
   return { hooks, core, quest, player, attrs, inventory, varbits, xp, levels, status, messages, animations, registrations, login, itemOnObject, pray, complete };
 }
 

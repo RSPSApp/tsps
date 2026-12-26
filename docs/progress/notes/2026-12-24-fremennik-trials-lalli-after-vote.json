@@ -1,0 +1,8 @@
+{
+  "item": "Quests/The Fremennik Trials",
+  "note": "2026-12-24, branch fix/the-fremennik-trials-rsprox-parity: Lalli still gave golden fleeces for nothing after Olaf's vote. The Wiki: none until the quest is complete, and then 1,000 coins each.",
+  "implementedIn": [
+    "server/plugins/quests/fremenniktrials/Bard.FremennikTrials.js",
+    "server/tests/fremennik-trials-hand-outs.test.cjs"
+  ]
+}

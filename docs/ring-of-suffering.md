@@ -40,7 +40,7 @@ cloning without losing the stored balance.
 
 The existing one-ring-per-use flow remains. Without a recording, exact charging
 menu packets, bulk quantity selection, message wording and tick timing cannot be
-established from these Wiki pages. Bank Configure-Charges is a separate bank
-withdrawal interaction and is not validated here. Ordinary recoil Break/Check
+established from these Wiki pages. The bank's Configure-Charges is in
+[bank-configure-charges.md](bank-configure-charges.md). Ordinary recoil Break/Check
 options belong to the ordinary ring interaction, outside this inventory charging
 path. Recoil settings UI and its packet layout have no indexed capture either.

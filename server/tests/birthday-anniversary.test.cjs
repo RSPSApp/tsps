@@ -122,16 +122,16 @@ test('rewards are all or nothing with a full inventory, given once, and the jug 
   const I = core.ItemIdentifiers, inventory = p.getInventory();
   Progress.markComplete(api, p);
   for (let slot = 0; slot < 28; slot++) inventory.setItem(slot, new core.Item(I.BRONZE_DAGGER, 1));
-  const request = { player: p, needed: 0 };
+  const request = { player: p, short: null };
   Rewards.space(api, request);
-  assert.equal(request.needed, 5);
+  assert.deepEqual(request.short, { slots: 5, stacks: [] });
   Rewards.grant(api, { player: p });
   assert.equal(Progress.rewarded(p), false);
   assert.equal(inventory.getAmount(I._25TH_ANNIVERSARY_HELMET), 0);
   for (let slot = 1; slot < 5; slot++) inventory.setItem(slot, new core.Item(-1, 0));
   inventory.setItem(5, new core.Item(I.HALF_FULL_WINE_JUG_2, 3));
   Rewards.space(api, request);
-  assert.equal(request.needed, 0, 'four free slots suffice when the jug note already stacks');
+  assert.equal(request.short, null, 'four free slots suffice when the jug note already stacks');
   Rewards.grant(api, { player: p });
   Rewards.grant(api, { player: p });
   assert.equal(Progress.rewarded(p), true);
@@ -275,6 +275,22 @@ test('Interactions route memento sources by cache name, and the event Thief by a
     const event = { player: p, npc: harlow, npcId: harlow.getId(), clickType: 1, handled: false };
     Interactions.interact(api, event);
     assert.equal(event.handled, false, 'before setting off Dr Harlow keeps his ordinary dialogue');
+  } finally { setActive(false); }
+});
+
+test('an item used on an event character with no words for it is left to the game', () => {
+  setActive(true);
+  try {
+    const { p } = fixture('bdayitem');
+    for (const [from, to] of [['new', 'agreed'], ['agreed', 'briefed'], ['briefed', 'collecting']]) assert.ok(Progress.advance(api, p, from, to));
+    const there = ['outside', 'hat', 'inside', 'portal', 'thief', 'realm', 'grayzag'].map((role) => Actors.parentFor(api, role))
+      .filter((npc) => npc?.getCurrentDefinition(p));
+    assert.ok(there.length > 0, 'the player sees some of them');
+    for (const target of there) {
+      const event = { player: p, target, itemId: core.ItemIdentifiers.LOGS, handled: false };
+      Interactions.itemOnNpc(api, event);
+      assert.equal(event.handled, false, Actors.role(api, target));
+    }
   } finally { setActive(false); }
 });
 

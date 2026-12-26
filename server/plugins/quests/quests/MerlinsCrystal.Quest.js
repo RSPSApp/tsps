@@ -1440,6 +1440,7 @@ module.exports = function registerMerlinsCrystalQuest(api) {
     scrollItemZoom: 400,
     scrollItemPosition: [78, 128],
     completionJingleId: 153,
+    completionJingleLengthMs: 9955,
     rewardItemLabel: "Excalibur",
     buildJournal,
     journalAsSent: true,

@@ -196,7 +196,7 @@ function mineVein({ player, objectId, location }) {
   player.performAnimation(wallAnimation(pickaxe));
   // The first roll is Mining's fixed delay, whatever the pickaxe (rsprox_transcripts/241/900036.txt: a vein clicked
   // beside it on tick 2853, the swing on 2854, pay-dirt on 2855); later rolls follow the pickaxe.
-  miners.set(player, { vein, nextRollIn: FIRST_ROLL_DELAY_TICKS, nextAnimationIn: ANIMATION_TICKS });
+  miners.set(player, { vein, nextRollIn: FIRST_ROLL_DELAY_TICKS, nextAnimationIn: ANIMATION_TICKS, ...Mine.workStart(player) });
 }
 
 function stopMining(player, resetAnimation = true) {
@@ -228,7 +228,7 @@ function awardPayDirt(player, vein, now) {
   // Content may make golden nuggets commoner ("minigame:chance", a league fragment): `multiplier` times.
   const nuggets = { player, minigame: "motherlode-mine", kind: "golden-nugget", multiplier: 1 };
   api?.emitCustomEvent?.("minigame:chance", nuggets);
-  state.held.push(Mine.rollOre(Mine.miningLevel(player), Math.random, nuggets.multiplier).key);
+  state.held.push(Mine.rollOre(Mine.miningLevel(player), Math.random, nuggets.multiplier, Mine.hasEliteDiary(api, player)).key);
   Mine.save(player, state);
   // The Rock golem, per pay-dirt (Wiki, Rock golem: Motherlode Mine 247,200), before the pay-dirt as Mining's rocks
   // roll it (a winning pet takes the last backpack slot).
@@ -261,6 +261,7 @@ function awardPayDirt(player, vein, now) {
 }
 
 function tickMiner(player, mining, now) {
+  if (Mine.takenAway(player, mining)) return stopMining(player, false);
   if (!player.isRegistered?.() || player.getMovementQueue().size() > 0) return stopMining(player);
   const { vein } = mining;
   const refused = refusal(player, vein);

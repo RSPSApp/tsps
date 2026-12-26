@@ -22,10 +22,12 @@ const CameraShake = require("../../interface/CameraShake.plugin");
 
 module.exports = function registerShadowOfTheStormQuest(api) {
   const {
+    ActionDialogue,
     Animation,
     CombatMethod,
     CombatType,
     CountdownTask,
+    DialogueChainBuilder,
     Flag,
     Graphic,
     GraphicHeight,
@@ -457,6 +459,8 @@ module.exports = function registerShadowOfTheStormQuest(api) {
   const wizardNpcs = new WeakMap();
   /** player -> their Agrith-Naar. */
   const demonNpcs = new WeakMap();
+  /** player -> the talk that holds the escort's message box. */
+  const escortBoxes = new WeakMap();
   /** player -> incantation words picked this run. */
   const ritualPicks = new WeakMap();
   const ritualViewDistances = new WeakMap();
@@ -796,7 +800,13 @@ module.exports = function registerShadowOfTheStormQuest(api) {
   function startEscort(player) {
     if (quest.getStage(player) !== STAGE_INFILTRATE) return;
     setStage(player, STAGE_IN_GROUP);
-    StatementDialogue.send(player, "Evil Dave escorts you into the demonic throne room.", false);
+    // A talk of its own, held until Dave's "Master!" (rev 243, db1de8c7 at 13132-13169): the talk at the portal ends on
+    // this tick, and closes a box that no talk holds.
+    const box = new ActionDialogue(0, {
+      execute: () => StatementDialogue.send(player, "Evil Dave escorts you into the demonic throne room.", false),
+    }, true);
+    escortBoxes.set(player, box);
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(box));
     Scenes.fade(player, true, 15);
     Scenes.later(player, 1, () => {
       Scenes.place(player, ESCORT_ENTRY);
@@ -1028,6 +1038,10 @@ module.exports = function registerShadowOfTheStormQuest(api) {
   /** A scene that ended without a successor leaves no owner-only cast or demon behind. */
   function handleSceneEnd(player, scene) {
     if (!scene?.name?.startsWith("shadow-")) return;
+    // Without a continue line, the escort's box would stay up for one taken out of the room.
+    const box = escortBoxes.get(player);
+    escortBoxes.delete(player);
+    if (box && player.getDialogueManager().getCurrent() === box) player.getPacketSender().sendInterfaceRemoval();
     Scenes.later(player, 1, () => {
       if (player.isRegistered?.() === false) return;
       if (Scenes.get(player)) return;
@@ -1431,16 +1445,19 @@ module.exports = function registerShadowOfTheStormQuest(api) {
     walkers.delete(player);
   }
 
+  const SIGIL_DROP = { goesGlobal: false, despawnDelay: 1000 };
+
   /**
-   * A quest drop only its owner sees, as the capture's (ownership self, never public). In the throne
-   * room it belongs to the room's copy and goes with it (live: the instance's), so a sigil left there
-   * is lost, as the Wiki warns; outside it is the world's.
+   * A quest drop. The sigil is only ever its owner's and lies for 1000 ticks, Tanya's bones for 50
+   * (rsprox.com, rev 243, normal world, 6fda120df59944eb819955286a075c63@4259). In the throne room a drop belongs
+   * to the room's copy and goes with it (live: the instance's), so a sigil left there is lost, as the
+   * Wiki warns; outside it is the world's.
    */
-  function dropFor(player, itemId, [x, y, z]) {
+  function dropFor(player, itemId, [x, y, z], options = {}) {
     const tile = new Location(x, y, z);
     const area = z === 2 && inThroneRoom(player) ? player.getPrivateArea?.() ?? null : null;
     if (itemOnGroundManager.getGroundItem(player.getUsername(), itemId, tile, area)) return;
-    itemOnGroundManager.registerLocation(player, new Item(itemId, 1), tile, area);
+    itemOnGroundManager.registerLocation(player, new Item(itemId, 1), tile, area, options);
   }
 
   function inRitualCircle(player) {
@@ -1625,7 +1642,7 @@ module.exports = function registerShadowOfTheStormQuest(api) {
       }
       removeSceneLoc(scene, scene.__shadowCircle);
       // t1751: Denath's sigil where he stood, for the player to take (the Wiki: or make another).
-      dropFor(player, DEMONIC_SIGIL_ITEM_ID, [2720, 4900, 2]);
+      dropFor(player, DEMONIC_SIGIL_ITEM_ID, [2720, 4900, 2], SIGIL_DROP);
       player.getPacketSender().sendAreaSound(TELEPORT_REVERSE_SOUND, 2720, 4900, 2, 1, 0, 5);
     });
     Scenes.later(scene, 14, () => holdSigils(player, false));
@@ -1919,10 +1936,6 @@ module.exports = function registerShadowOfTheStormQuest(api) {
 
   function completeQuest(player) {
     if (quest.isComplete(player)) return;
-    const skill = chosenSkill(player);
-    if (skill) {
-      quest.xpRewards = [{ skillId: skill.getIndex(), amount: COMBAT_XP, label: skill.getName() }];
-    }
     quest.complete(player);
     // complete() sets the stage itself, so re-send the sibling varbits. The room stays as it is,
     // its cast too, until the player leaves (ours t2786-t2855).
@@ -2908,8 +2921,8 @@ module.exports = function registerShadowOfTheStormQuest(api) {
     if (quest.getStage(player) < STAGE_PREPARE) setStage(player, STAGE_PREPARE);
     Scenes.later(player, 1, () => {
       // World-owned, not scene-owned: the scene's area goes and would take them with it.
-      dropFor(player, DEMONIC_SIGIL_ITEM_ID, [2722, 4905, 0]);
-      dropFor(player, ItemIdentifiers.BONES, [2722, 4905, 0]);
+      dropFor(player, DEMONIC_SIGIL_ITEM_ID, [2722, 4905, 0], SIGIL_DROP);
+      dropFor(player, ItemIdentifiers.BONES, [2722, 4905, 0], { despawnDelay: 50 });
     });
     return true;
   }
@@ -3356,7 +3369,13 @@ module.exports = function registerShadowOfTheStormQuest(api) {
       return stage >= STAGE_COMPLETE ? VARBIT_QUEST_FINISHED : stage | 0;
     },
     questPoints: 1,
-    xpRewards: [],
+    completionJingleId: 152,
+    completionJingleLengthMs: 6325,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
+    // The scroll can open later. Read this player's choice without changing the shared quest.
+    otherRewards: player => [`${COMBAT_XP.toLocaleString("en-US")} ${(chosenSkill(player) ?? Skill.STRENGTH).getName()} XP`],
+    rewardOrder: ["other", "item"],
     scrollItemId: DEMONIC_SIGIL_ITEM_ID, // ours t2782: the scroll's model is the sigil
     rewardItemLabel: "Darklight",
     buildJournal,

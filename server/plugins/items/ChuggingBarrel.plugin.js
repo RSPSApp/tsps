@@ -259,7 +259,7 @@ function drink({ player }) {
     // "You drink some of your antivenom potion.", then "It grants you immunity from poison.").
     // Ours: a potion's lead lines (the Sanfew serum's immunity lines) come first, as from the
     // inventory; the barrel's Sanfew serum is not captured.
-    for (const lead of dose.potion.leadLines ?? []) {
+    for (const lead of Potions.leadLinesOf(dose.potion, player)) {
       if (lead?.game === true) player.sendMessage(lead.text);
       else player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, lead);
     }

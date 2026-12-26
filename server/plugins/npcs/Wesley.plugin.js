@@ -175,11 +175,10 @@ function useOnWesley(event) {
   const { player, itemId } = event;
   const npcId = event.npcId ?? event.target?.getId?.();
   const crushing = crushFor(itemId);
-  if (!crushing) return void line(player, npcId, REFUSE_VARIANT);
+  const held = plainAmount(player.getInventory(), itemId);
+  if (!crushing || held <= 0) return void line(player, npcId, REFUSE_VARIANT);
   const { fee } = data();
   if (player.getInventory().getAmount(core.ItemIdentifiers.COINS) < fee) return void line(player, npcId, NO_COINS_VARIANT);
-  const held = plainAmount(player.getInventory(), itemId);
-  if (held <= 0) return;
   const options = [
     `Crush 1: ${coins(fee)} coins`, () => chosen(player, npcId, crushing, 1),
     `Crush X: ${coins(fee)} coins each`, () => promptAmount(player, npcId, crushing),

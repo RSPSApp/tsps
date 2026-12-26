@@ -1,5 +1,5 @@
 // From server/: node --test tests/haunted-mine-carts.test.cjs (after yarn build).
-// The Abandoned Mine's level carts: rsprox 3062, 3063, 1846 and the rev 243 Haunted Mine run.
+// The Abandoned Mine's level carts: rsprox 3062, 3063, 1846 (Leagues V) and the rev 243 Haunted Mine run.
 const assert = require('node:assert/strict');
 const { before, test } = require('node:test');
 const path = require('node:path');
@@ -129,6 +129,16 @@ test('shoves hit for 0 to 2 only some of the time, with cart_hit on the hits', t
   assert.equal(miss.sounds.length, 0);
 });
 
+test('five in six: a roll just below the threshold hits and one at it misses', t => {
+  for (const [random, hits] of [[5 / 6 - Number.EPSILON, 1], [5 / 6, 0]]) {
+    const f = fixture(t, { random }), p = f.player(2727, 4500);
+    for (let n = 0; n < 9; n++) f.tick(p);
+    assert.equal(y(p), 4499);
+    assert.equal(f.damage.length, hits);
+    t.mock.restoreAll();
+  }
+});
+
 test('a player taken off the track, dead or gone from the level is let go', t => {
   const f = fixture(t), p = f.player(2727, 4500);
   for (let n = 0; n < 9; n++) f.tick(p);
@@ -145,10 +155,10 @@ test('a player taken off the track, dead or gone from the level is let go', t =>
   assert.equal(dying.getForceMovement(), null);
 });
 
-test('a shove into a blocked tile moves no one', t => {
+// The chamber's carts are recorded doing it (rsprox.com 8904ca58 t5984); this level's would.
+test('a blocked tile ahead stops no shove', t => {
   const f = fixture(t), p = f.player(2727, 4500);
   t.mock.method(f.core.RegionManager, 'blocked', at => at.getY() === 4498);
   for (let n = 0; n < 12; n++) f.tick(p);
-  assert.equal(y(p), 4499, 'stopped against the blocked tile; the cart passes');
-  assert.equal(p.getForceMovement(), null);
+  assert.ok(y(p) < 4498, `${y(p)}`);
 });

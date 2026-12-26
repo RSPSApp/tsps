@@ -46,15 +46,11 @@ function createShove(api) {
    * cycles, which the stumble's delay shares. `again` says the cart rolls onto the player's new
    * tile next tick: the hold then lasts until that shove (or 2 ticks, if none comes: the cart's
    * owner stopped ticking), otherwise it ends as the next tick starts.
-   * Returns false, moving no one, when the tile ahead is blocked (Ours: not recorded).
+   * A blocked tile ahead doesn't stop it (recorded: from 2794,4456 onto 2795,4456), and the player walks off it again.
    */
   function shove(player, dx, dy, { startCycle, endCycle, again }) {
     const from = player.getLocation().clone();
     const to = new c.Location(from.getX() + dx, from.getY() + dy, from.getZ());
-    if (c.RegionManager.blocked(to, null)) {
-      release(player);
-      return false;
-    }
     player.getCombat().reset();
     player.getMovementQueue().reset();
     player.moveTo(to);
@@ -64,7 +60,6 @@ function createShove(api) {
     player.performAnimation(new c.Animation(stumble, startCycle));
     held.set(player, slide);
     c.TaskManager.submit(new Release(player, slide, again ? 2 : 1));
-    return true;
   }
 
   return { shove, release, holds: player => held.has(player) };

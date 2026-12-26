@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Defender of Varrock",
+  "note": "2026-12-26, branch fix/defender-of-varrock-monk-shouts: the invaded palace's Monk of Zamorak now shouts one of his six random \"upon arrival\" lines overhead every 12 ticks on his own (rsprox recording 1636 rev 226, ticks 3647-3707), instead of never shouting. The lines come from his transcript variant in npc-dialogues.json, played overhead rather than through the dialogue manager. Test: server/tests/defender-of-varrock-monk-shout.test.cjs."
+}

@@ -225,7 +225,8 @@ test('the production planner crosses the East Ardougne gangplanks from their map
   const generated = require('../plugins/agent/data/transports.json');
   const byOrigin = indexTransports(generated);
   for (const correction of gangplanks) {
-    assert.ok(!(byOrigin.get(key(...correction.from)) ?? []).some((t) => t.id === correction.id));
+    const stays = key(...correction.from) === key(...correction.newFrom); // only where it leads was wrong
+    assert.equal((byOrigin.get(key(...correction.from)) ?? []).filter((t) => t.id === correction.id).length, stays ? 1 : 0);
     const [x, y, z] = correction.newFrom;
     const [tx, ty, tz] = correction.newTo;
     const route = planTravel({
@@ -237,6 +238,12 @@ test('the production planner crosses the East Ardougne gangplanks from their map
     assert.ok(route);
     assert.equal(route.steps[1].via.id, correction.id);
   }
+});
+
+test('the gangplank at Port Phasmatys leads to the deck, not to the hold under it', () => {
+  // rsprox 378: Cross on 11209 at (3710, 3496, 0) teleports from (3709, 3496, 0) to (3712, 3496, 1). In the hold no way leads back to the dock.
+  const rows = require('../plugins/agent/data/transports.json').transports.transports.filter((row) => [11209, 11210].includes(row[3]));
+  assert.deepEqual(rows.map((row) => row.slice(0, 2)), [[[3709, 3496, 0], [3712, 3496, 1]], [[3712, 3496, 1], [3709, 3496, 0]]]);
 });
 
 test('a moved row owns its tiles, takes a quest correction too, and two moves may not share a target', () => {
@@ -283,6 +290,9 @@ test('teleport rows: destination, needs and Wilderness level read by header; no-
     '1858 7051 0\tAIR_RUNE=1\t40 Magic\t\t4\tTeleport to House (Inside)\t20\t4070=0;4744=1\t',
     '2797 2798 1\tLAW_RUNE=2\t64 Magic\tRecipe for Disaster - King Awowogei\t4\tApe Atoll Teleport\t20\t4070=0\t',
     '2771 9102 0\tLAW_RUNE=2\t90 Magic\tMonkey Madness I\t4\tApe Atoll Teleport\t20\t4070=3\t',
+    '3221 3218 0\tLAW_RUNE=1&&SOUL_RUNE=1\t34 Magic\t\t4\tRespawn Teleport: Lumbridge\t20\t4070=3\t',
+    '2971 3338 0\tLAW_RUNE=1&&SOUL_RUNE=1\t34 Magic\t\t4\tRespawn Teleport: Falador\t20\t4070=3\t',
+    '1 1 0\tLAW_RUNE=1&&SOUL_RUNE=1\t34 Magic\t\t4\tRespawn Teleport: Nowhere yet\t20\t4070=3\t',
     'not a tile\t\t\t\t4\tBroken\t20\t\t',
     '3222 3218 0\t\t\t\t\t\t\t\t',
   ].join('\n');
@@ -292,9 +302,12 @@ test('teleport rows: destination, needs and Wilderness level read by header; no-
   assert.deepEqual(rows, [
     [[3213, 3424, 0], '25 Magic', 'AIR_RUNE=3&&FIRE_RUNE=1&&LAW_RUNE=1', null, '4070=0', null, 4, 'Varrock Teleport', 20],
     [[2797, 2798, 1], '64 Magic', 'LAW_RUNE=2', 'Recipe for Disaster - King Awowogei', '4070=0', null, 4, 'Ape Atoll Teleport', 20],
+    // One spell that lands at the player's respawn point: a row for each, asked for by its varbit.
+    [[3221, 3218, 0], '34 Magic', 'LAW_RUNE=1&&SOUL_RUNE=1', null, '4070=3;668=0;3910=0;621=0;10528=0;12310=0;9805=0', null, 4, 'Respawn Teleport', 20],
+    [[2971, 3338, 0], '34 Magic', 'LAW_RUNE=1&&SOUL_RUNE=1', null, '4070=3;668=1', null, 4, 'Respawn Teleport', 20],
   ]);
-  assert.equal(skipped.length, 5);
-  assert.equal(skipped.filter((line) => /spell option/.test(line)).length, 2);
+  assert.equal(skipped.length, 6);
+  assert.equal(skipped.filter((line) => /spell option/.test(line)).length, 3, 'a respawn point with no known varbit too');
   assert.equal(skipped.filter((line) => /another spellbook/.test(line)).length, 1);
   assert.throws(() => readTeleports('3213 3424 0\tx', 'spells', []), /no "# Destination" header/);
   const text = format({ a: 1, transports: { t: [[1]] }, teleportColumns: ['to'], teleports: { spells: rows } });
@@ -370,12 +383,12 @@ test("varbit corrections: Edgeville Monastery's ladders up are only for members 
 });
 
 test('an added row goes in once with its needs; one the source has by now, a repeat or a malformed one changes nothing', () => {
-  const addInput = { ...allInput, corrections: allInput.corrections.filter((c) => c.added?.info) };
+  const addInput = { ...allInput, corrections: allInput.corrections.filter((c) => c.added?.info && c.menu.startsWith('Talk-to ')) };
   const [veos, regulus] = addInput.corrections;
   const data = { ships: [] };
   applyCorrections(data, addInput);
   assert.deepEqual(data, {
-    ships: [[veos.from, veos.to, 'Talk-to Veos', 8630, null, null, null, '4897=0', null, 6, 'Port Piscarilius']],
+    ships: [[veos.from, veos.to, 'Talk-to Veos', 8630, null, null, null, '4897=0;12296<12', null, 6, 'Port Piscarilius']],
     transports: [[regulus.from, regulus.to, 'Talk-to Regulus Cento', 12884, null, null, 'Children of the Sun', '9652>0;9652<3', null, 6, 'Civitas illa Fortis']],
   });
   const before = clone(data);
@@ -411,6 +424,16 @@ test("an added row may ask for a stage of a quest by its varp (the gate on Brain
 const removeInput = { version: 1, corrections: [{ table: 'transports', from: [1, 1, 0], to: [2, 2, 0], menu: 'Talk-to Shantay', id: 4642, removed: 'an arrest' }] };
 const removeRows = () => ({ transports: [[[1, 1, 0], [2, 2, 0], 'Talk-to Shantay', 4642, null, null, null, null, 4], [[1, 1, 0], [3, 3, 0], 'Open Door', 9]] });
 
+test('a way the source states twice, once for each set of needs, goes whole when the correction says how many rows it has', () => {
+  const twice = () => ({ transports: [[[1, 1, 0], [2, 2, 0], 'Open Gate', 7, null, 'KEY=1'], [[1, 1, 0], [2, 2, 0], 'Open Gate', 7, '80 Thieving'], [[3, 3, 0], [4, 4, 0], 'Open Gate', 7]] });
+  const row = { table: 'transports', from: [1, 1, 0], to: [2, 2, 0], menu: 'Open Gate', id: 7, removed: 'refused' };
+  const transports = twice();
+  applyCorrections(transports, { version: 1, corrections: [{ ...row, rows: 2 }] });
+  assert.deepEqual(transports, { transports: [[[3, 3, 0], [4, 4, 0], 'Open Gate', 7]] });
+  for (const wrong of [row, { ...row, rows: 3 }]) assert.throws(() => applyCorrections(twice(), { version: 1, corrections: [wrong] }), /found 2/);
+  for (const rows of [0, 1, '2']) assert.throws(() => applyCorrections(twice(), { version: 1, corrections: [{ ...row, rows }] }), /Malformed/);
+});
+
 test('a removed row goes, and only it; one the source has dropped, a repeat or one without a reason changes nothing', () => {
   const data = removeRows();
   applyCorrections(data, removeInput);
@@ -428,6 +451,32 @@ test('a removed row goes, and only it; one the source has dropped, a repeat or o
     assert.throws(() => applyCorrections(rows, input), error);
     assert.deepEqual(rows, removeRows());
   }
+});
+
+test("a menu correction names the option the game's object has; a stale, repeated or malformed one changes nothing", () => {
+  const rows = () => ({ agility_shortcuts: [[[1, 1, 0], [1, 5, 0], 'Swim-to Tree', 9, '78 Agility'], [[1, 1, 0], [1, 5, 0], 'Grapple Tree', 9, '53 Agility']] });
+  const row = { table: 'agility_shortcuts', from: [1, 1, 0], to: [1, 5, 0], menu: 'Swim-to Tree', id: 9, newMenu: 'Grapple Tree' };
+  const data = rows();
+  applyCorrections(data, { version: 1, corrections: [row] });
+  assert.deepEqual(data.agility_shortcuts.map((r) => r.slice(2)), [['Grapple Tree', 9, '78 Agility'], ['Grapple Tree', 9, '53 Agility']]);
+  for (const [corrections, error] of [
+    [[{ ...row, menu: 'Climb Tree' }], /exactly one match/],
+    [[row, row], /Duplicate/],
+    [[{ ...row, newMenu: ' ' }], /Malformed/],
+    [[{ ...row, newMenu: row.menu }], /Malformed/],
+    [[{ ...row, ticks: 3 }], /Malformed/],
+  ]) {
+    const before = rows();
+    assert.throws(() => applyCorrections(before, { version: 1, corrections }), error);
+    assert.deepEqual(before, rows());
+  }
+});
+
+test("Karamja's Strong Tree is crossed by its one option, Grapple, barehanded at 78 Agility too", () => {
+  const { transports } = require('../plugins/agent/data/transports.json');
+  const tree = transports.agility_shortcuts.filter((row) => row[3] === 17074);
+  assert.deepEqual([...new Set(tree.map((row) => row[2]))], ['Grapple Strong Tree']);
+  assert.equal(tree.filter((row) => row[4] === '78 Agility').length, 2);
 });
 
 test("no trip is planned through Shantay's arrest, which ends in a locked cell in Port Sarim", () => {
@@ -515,11 +564,41 @@ test("Neypotzli: every way between its caverns is one the game has, with the sta
   assert.ok(!rows.some((r) => /Statue/.test(r[2])), 'a fight is no way through');
 });
 
+test('a gate that opens partway through its quest asks for that stage, not for the whole quest (Cam Torum, Perilous Moons)', () => {
+  const input = { ...allInput, corrections: allInput.corrections.filter((c) => 'stage' in c) };
+  assert.equal(input.corrections.length, 4, 'both halves of the gate, in and out');
+  const rows = () => ({ transports: input.corrections.map((c) => [c.from, c.to, c.menu, c.id, null, null, c.expectedQuest, null, null, 3]) });
+  const data = rows();
+  applyCorrections(data, input);
+  assert.deepEqual(data.transports, input.corrections.map((c) => [c.from, c.to, c.menu, c.id, null, null, null, '9819>4', null, 3]));
+  const [row] = input.corrections;
+  for (const [bad, error] of [
+    [[{ ...row, expectedQuest: 'Another quest' }], /Stale/],
+    [[{ ...row, stage: 'later' }], /Malformed/],
+    [[{ ...row, expectedQuest: null }], /Malformed/],
+    [[row, row], /Duplicate/],
+  ]) {
+    const before = rows();
+    assert.throws(() => applyCorrections(before, { ...input, corrections: bad }), error);
+    assert.deepEqual(before, rows());
+  }
+  const needed = rows();
+  needed.transports[0][7] = '1=1';
+  assert.throws(() => applyCorrections(needed, input), /Stale/, 'a varbit the source has by now is not written over');
+  // PerilousMoons.Quest.js: the way in opens at STAGE_CITY_OPEN, and the way out asks for nothing.
+  const quest = fs.readFileSync(path.join(__dirname, '../plugins/quests/quests/PerilousMoons.Quest.js'), 'utf8');
+  assert.match(quest, /const STAGE_CITY_OPEN = 5;/);
+  assert.match(quest, /function handleSurfaceEntrance\(player\) \{\s+if \(stageOf\(player\) < STAGE_CITY_OPEN\)/);
+  const { transports } = require('../plugins/agent/data/transports.json');
+  const gate = transports.transports.filter((r) => r[3] === 51375 && [String(r[0]), String(r[1])].some((at) => /^143[56],3128,0$/.test(at)));
+  assert.deepEqual(gate.map((r) => [r[6], r[7]]), Array(4).fill([null, '9819>4']));
+});
+
 test("varp corrections: the plants round the Kharazi Jungle are hacked through from the start of Legends' Quest (varp 139)", () => {
   // Jungle.LegendsQuest.js canNavigate: begun, with Radimus' notes; Wiki (Kharazi Jungle): "you only have to talk to Radimus Erkle and receive Radimus notes".
-  const varpInput = { ...allInput, corrections: allInput.corrections.filter((c) => 'varps' in c) };
+  const varpInput = { ...allInput, corrections: allInput.corrections.filter((c) => 'varps' in c && 'rows' in c) };
   const [bush, tree] = varpInput.corrections;
-  assert.deepEqual([bush.menu, tree.menu, bush.rows, tree.rows], ['Chop-down Jungle Bush', 'Chop-down Jungle tree', 61, 31]);
+  assert.deepEqual([bush.menu, tree.menu, bush.rows, tree.rows], ['Chop-down Jungle Bush', 'Chop-down Jungle tree', 46, 7]);
   const plants = () => ({ transports: [
     ...varpInput.corrections.flatMap((c) => Array.from({ length: c.rows }, (_, n) => [[n, 0, 0], [n, 2, 0], c.menu, 1, null, 'AXE=1&MACHETE=1', null, null, c.expectedVarps, 2])),
     [[1, 1, 0], [2, 1, 0], 'Climb Vine', 26877, null, null, null, null, '139>49', 2],
@@ -528,7 +607,7 @@ test("varp corrections: the plants round the Kharazi Jungle are hacked through f
   applyCorrections(data, varpInput);
   assert.deepEqual(data.transports, plants().transports.map((row) => (row[2] === 'Climb Vine' ? row : row.with(8, '139>0'))));
   for (const [change, error] of [
-    [(d) => d.transports.shift(), /found 60/],
+    [(d) => d.transports.shift(), /found 45/],
     [(d) => { d.transports[0][8] = '139>0'; }, /Stale/],
   ]) {
     const stale = plants();
@@ -545,6 +624,89 @@ test("varp corrections: the plants round the Kharazi Jungle are hacked through f
   assert.throws(() => applyCorrections(plants(), { ...varpInput, corrections: [bush, bush] }), /Duplicate/);
   const { transports } = require('../plugins/agent/data/transports.json');
   const generated = transports.transports.filter((row) => /^Chop-down Jungle (Bush|tree)$/.test(row[2]));
-  assert.equal(generated.length, 92);
+  assert.equal(generated.length, 53);
   assert.ok(generated.every((row) => row[8] === '139>0'));
+});
+
+test('the ways the newer source adds are planned both ways: the steps of the Ruins of Ullek, the pyramid of Jaldraocht and the Kharazi Jungle', async (t) => {
+  const { scenario } = require('./helpers/scenario.cjs');
+  const plan = async (from, to, setup = {}) => {
+    const bot = await scenario(t, { at: from, ...setup });
+    return (await bot.sdk.client.queries.planTravel(...to)).result;
+  };
+  const ruins = [3416, 2806, 0], desert = [3419, 2802, 0];
+  assert.deepEqual([await plan(ruins, desert), await plan(desert, ruins)], ['planned', 'planned'], 'the ruins');
+  const jungle = { inventory: ['Rune axe', 'Machete'], varps: { 139: 1 } };
+  for (const x of [2795, 2820, 2864, 2932]) {
+    const north = [x, 2944, 0], south = [x, 2932, 0];
+    assert.deepEqual([x, await plan(north, south, jungle), await plan(south, north, jungle)], [x, 'planned', 'planned']);
+  }
+});
+
+test('ways of the newer source that the game refuses are not planned, and the Temple of Ikov is left and entered by its real stairs', async (t) => {
+  const { scenario } = require('./helpers/scenario.cjs');
+  const walk = async (from, to, setup = {}) => {
+    const bot = await scenario(t, { at: from, ...setup });
+    const planned = (await bot.sdk.client.queries.planTravel(...to)).result;
+    const { result } = await bot.run(async (sdk) => {
+      const walked = await sdk.client.actions.walkTo(to[0], to[1], 0, { z: to[2], timeoutTicks: 40 });
+      const me = sdk.client.read.getPlayer();
+      return { ok: walked.success === true, at: [me.x, me.y, me.z ?? me.plane] };
+    }, { maxTicks: 60 });
+    return { planned, ...result };
+  };
+  const top = [2649, 9808, 0], landing = [2649, 9805, 0], bottom = [2641, 9764, 0], unlit = [2641, 9741, 0];
+  for (const [name, from, to] of [
+    ['Ikov, down without a light', top, unlit],
+    ['Ikov, up from the tile nobody lands on', unlit, landing],
+    ['the crash site cavern before Monkey Madness II', [2026, 5611, 0], [2128, 5647, 0]],
+    ["the Smoky cave past Breive's warning", [2412, 3060, 0], [2404, 9415, 0]],
+  ]) assert.notEqual((await walk(from, to)).planned, 'planned', name);
+  assert.deepEqual(await walk(top, bottom, { inventory: ['Lit candle'] }), { planned: 'planned', ok: true, at: bottom }, 'down with a light');
+  assert.deepEqual(await walk(bottom, landing), { planned: 'planned', ok: true, at: landing }, 'and back up');
+});
+
+test('no way the corrections take out is planned, and a way that waits for its quest is planned from the stage that opens it', async (t) => {
+  const { scenario } = require('./helpers/scenario.cjs');
+  const { corrections } = require('../scripts/shortest-path-corrections.json');
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const planned = async (bot, { from, to, menu, id }) => {
+    const { legs = [] } = await bot.sdk.client.queries.planTravel(...to);
+    return legs.some((leg) => leg.kind === 'transport' && leg.transport.menu === menu && leg.transport.id === id
+      && String(leg.transport.from) === String(from) && String(leg.transport.to) === String(to));
+  };
+  const crosses = async (row) => planned(await scenario(t, { at: row.from }), row);
+  // One of each object: its other rows are the same way from the next tile.
+  const refused = [...new Map(corrections.filter((row) => /every quest finished/.test(row.removed)).map((row) => [row.id, row])).values()];
+  assert.ok(refused.length > 40);
+  const wrong = [];
+  for (const row of refused) if (await crosses(row)) wrong.push(`${row.menu} ${row.id}`);
+  assert.deepEqual(wrong, []);
+  // Each opens partway through its quest, at the first stage the game itself lets through, and stays open after it. Lassar's
+  // rope is counted in its chapter's own value (8 once the player has been down, 6 with the rope only tied), which is sent at login.
+  const login = (bot, state) => {
+    if (state) bot.player.setAttribute('desert-treasure-ii:lassar', state);
+    PluginManager.emitPlayerLogin({ player: bot.player, username: bot.player.getUsername() });
+  };
+  const ropeTied = { rope: true, ropeTied: true };
+  for (const { quest, menu, id, from, to, shut, open, before = null, during = null } of [
+    { quest: 'Cabin Fever', menu: 'Cross Gangplank', id: 11209, from: [[3709, 3496, 0]], to: [3712, 3496, 1], shut: 0, open: 1 },
+    { quest: 'Death on the Isle', menu: 'Enter Cellar entrance', id: 55047, from: [[1450, 2938, 0], [1450, 2939, 0]], to: [1446, 9338, 0], shut: 15, open: 16 },
+    { quest: "Olaf's Quest", menu: 'Exit Cave', id: 23158, from: [[2690, 10124, 0]], to: [2726, 3731, 0], shut: 60, open: 70 },
+    { quest: 'Desert Treasure II - The Fallen Empire', menu: 'Climb-up Rope', id: 48198, from: [[2587, 6435, 0]], to: [2922, 5826, 0], shut: 7, open: 7,
+      before: ropeTied, during: { ...ropeTied, entered: true } },
+  ]) for (const at of from) {
+    const way = { from: at, to, menu, id };
+    const bot = (stage, state) => scenario(t, { at, quests: { [quest]: stage } }).then((made) => { login(made, state); return made; });
+    assert.equal(await planned(await bot(shut, before), way), false, `${quest}: not before stage ${open}`);
+    const playing = await bot(open, during);
+    assert.equal(await planned(playing, way), true, `${quest}: from stage ${open}`);
+    const { result } = await playing.run(async (sdk) => {
+      const walked = await sdk.client.actions.walkTo(to[0], to[1], 0, { z: to[2], timeoutTicks: 40 });
+      const me = sdk.client.read.getPlayer();
+      return { ok: walked.success === true, at: [me.x, me.y, me.z ?? me.plane] };
+    }, { maxTicks: 60 });
+    assert.deepEqual(result, { ok: true, at: to }, `${quest}: and it is walked`);
+    assert.equal(await planned(await bot('complete', null), way), true, `${quest}: after it`);
+  }
 });

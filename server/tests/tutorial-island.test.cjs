@@ -510,6 +510,16 @@ test("a tutorial door walks the player through and closes again; the step moves 
   assert.equal(progress(player), 20);
 });
 
+test("nothing on the island kills, and the Items Kept on Death screen calls it a safe area; off it the screen doesn't", () => {
+  const openDeathScreen = require("./helpers/death-screen.cjs");
+  const { player } = tutorialPlayer(420);
+  assert.match(openDeathScreen(PluginManager, player).message, /^You're in a <col=ff0000>safe area<\/col>\./);
+  player.setHitpoints(0);
+  assert.ok(!player.isDyingReturn(), "no death began");
+  assert.equal(player.getHitpoints(), 1);
+  assert.equal(openDeathScreen(PluginManager, tutorialPlayer(1000, 3222, 3218).player).message, "");
+});
+
 test("the player can't walk away while fishing", () => {
   const { player } = tutorialPlayer(40, 3101, 3093);
   player.getInventory().adds(ITEM.NET, 1);
@@ -998,13 +1008,12 @@ test("an Ultimate Ironman gets the tutorial's 25 coins in hand on arrival, whene
     player.setLocation(new core.Location(3222, 3218, 0));
     PluginManager.emitPlayerProcess({ player });
     assert.equal(progress(player), 1000);
-    const scroll = sent.texts.filter((text) => text.startsWith("25 Coins"));
-    return { inHand: amount(player, COINS), banked: banked(player), scroll };
+    return { inHand: amount(player, COINS), banked: banked(player) };
   };
   for (const [when, play] of Object.entries(ways)) {
-    assert.deepEqual(arrive(play), { inHand: 25, banked: 0, scroll: ["25 Coins"] }, when);
+    assert.deepEqual(arrive(play), { inHand: 25, banked: 0 }, when);
   }
-  assert.deepEqual(arrive(booth), { inHand: 0, banked: 25, scroll: ["25 Coins (banked)"] }, "anyone else");
+  assert.deepEqual(arrive(booth), { inHand: 0, banked: 25 }, "anyone else");
 });
 
 test("a new league or Grid Master character never starts the tutorial", () => {

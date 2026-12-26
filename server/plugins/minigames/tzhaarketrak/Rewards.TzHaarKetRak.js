@@ -26,14 +26,9 @@ const Scoreboard = require("./Scoreboard.TzHaarKetRak");
 const SECONDS_PER_TICK = 0.6;
 const STYLES = ["MELEE", "RANGED", "MAGIC"];
 
+/** Into the pack; what it has no room for, or a full stack can't take, lies at the player's feet. */
 function give(player, itemId, amount) {
-  const { core } = Common;
-  const inventory = player.getInventory();
-  if (inventory.contains(itemId) || inventory.getFreeSlots() > 0) {
-    inventory.adds(itemId, amount);
-    return;
-  }
-  core.ItemOnGroundManager.registerLocation(player, new core.Item(itemId, amount), player.getLocation().clone(), null);
+  player.getInventory().forceAdd(player, new Common.core.Item(itemId, amount));
 }
 
 /** The Elite Karamja Diary doubles the TokKul (Wiki: Karamja Diary). */
@@ -149,6 +144,12 @@ function tellOutside(player, lines, variant, fill) {
   });
 }
 
+/** The TokKul a challenge pays if it ends now: a won one's, else that of the challenge with as many Jads as were killed. */
+function owed(player, challenge) {
+  if (challenge.result) return challenge.result.tokkul;
+  return challenge.kills > 0 ? tokkulFor(player, Common.data.rewards[Math.min(challenge.kills, Common.SIX) - 1]) : 0;
+}
+
 /** An Infinite Challenge's end: the time and kills against the best, then the TokKul line. */
 function infiniteEnded(player, challenge, { logout }) {
   const { data } = Common;
@@ -168,7 +169,7 @@ function infiniteEnded(player, challenge, { logout }) {
     Scoreboard.infiniteRun(kills);
   }
   if (kills > 0) {
-    const tokkul = tokkulFor(player, data.rewards[Math.min(kills, Common.SIX) - 1]);
+    const tokkul = owed(player, challenge);
     give(player, Common.ids.objs.tokkul, tokkul);
     if (!logout) {
       tellOutside(player, lines, Dialogue.VARIANT.completed, { challenge: challenge.number, tokkul, npcLine: data.messages.goodAttempt });
@@ -201,7 +202,7 @@ function failed(player, challenge, { logout = false, died = false } = {}) {
     }
   }
   if (kills > 0) {
-    const tokkul = tokkulFor(player, data.rewards[kills - 1]);
+    const tokkul = owed(player, challenge);
     give(player, Common.ids.objs.tokkul, tokkul);
     if (!logout) {
       tellOutside(player, lines, Dialogue.VARIANT.completed, { challenge: challenge.number, tokkul, npcLine: data.messages.notBad });
@@ -229,4 +230,4 @@ function attach(api) {
   api.onPlayerLogin(onLogin);
 }
 
-module.exports = { attach, lastJadDown, completed, failed, refused, tasksFor, give };
+module.exports = { attach, lastJadDown, completed, failed, owed, refused, tasksFor, give };

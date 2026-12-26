@@ -1,5 +1,6 @@
 // Crystal saw: invisible +3 Construction from the inventory, 28/56 charges, Check, seed on the last charge.
 // Wiki (Crystal saw); Check line from rsprox captures, recordings 260 (rev 229) and 310 (rev 230).
+// The saw at a skill hall's trophy display: construction-trophy-heads.test.cjs, which has a real house.
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, test } = require("node:test");
@@ -34,7 +35,7 @@ function player(level, tools) {
     .setCurrentLevel(core.Skill.CONSTRUCTION, level, false);
   p.messages = [];
   p.sendMessage = (text) => p.messages.push(text);
-  p.getInventory().refreshItems = () => {}; // no session to send to
+  p.getSession = () => ({ sendClientPacket: () => true, write: () => true });
   for (const id of tools) p.getInventory().add(new core.Item(id, 1), false);
   return p;
 }
@@ -103,42 +104,22 @@ test("a saw left in the bank gives no boost and spends nothing", () => {
   assert.equal(p.getAttribute(Saw._test.CHARGES_USED_ATTRIBUTE), 3);
 });
 
-// Decision approved 2026-11-15: trophy rows are furniture costing planks and nails (a saw-and-hammer build), so the
-// crystal saw's +3 counts for mounting too, and a charge goes only when the boost was needed.
-test("the crystal saw's +3 mounts a skill hall trophy, spending a charge only when the boost was needed", () => {
-  const Trophies = require("../plugins/skills/construction/Trophies.Construction");
-  const Instance = require("../plugins/skills/construction/Instance.Construction");
-  const trophy = [...Trophies._test.byKey.values()].find((t) => !t.experience.combat && t.level >= 4 && Object.keys(t.locs).length);
-  assert.ok(trophy, "a trophy without a combat offer");
-  const tier = Number(Object.keys(trophy.locs)[0]);
-  const mountAt = (level, tools) => {
-    const p = player(level, [...tools, trophy.item]);
-    const house = Object.create(Instance.PlayerHouseInstance.prototype);
-    house.owner = p;
-    house.save = {};
-    house.redrawFurniture = () => {};
-    p.getPrivateArea = () => house;
-    p.performAnimation = () => {};
-    p.getSkillManager().addExperiences = () => {}; // no session for the XP drop
-    const out = new Proxy({}, { get: () => () => out }); // no session: packets go nowhere
-    p.getPacketSender = () => out;
-    const found = { house, furniture: {}, display: { type: trophy.display, tier } };
-    Trophies._test.mount(p, found, trophy);
-    return { p, found };
-  };
-  const plain = mountAt(trophy.level - 3, [I.HAMMER, I.SAW]);
-  assert.deepEqual(plain.p.messages, [`You need a Construction level of ${trophy.level} to mount that.`]);
-  assert.equal(plain.p.getInventory().contains(trophy.item), true);
-
-  const boosted = mountAt(trophy.level - 3, [I.HAMMER, I.CRYSTAL_SAW]);
-  assert.equal(boosted.found.furniture.trophy, trophy.key, "mounted with the boost");
-  assert.equal(boosted.p.getInventory().contains(trophy.item), false);
-  assert.equal(Saw._test.chargesLeft(boosted.p), 27, "the boost was needed: one charge");
-
-  const level = mountAt(trophy.level, [I.HAMMER, I.CRYSTAL_SAW]);
-  assert.equal(level.found.furniture.trophy, trophy.key);
-  assert.equal(Saw._test.chargesLeft(level.p), 28, "the level already met it: no charge");
-
-  const short = mountAt(trophy.level - 4, [I.HAMMER, I.CRYSTAL_SAW]);
-  assert.equal(short.found.furniture.trophy, undefined, "+3 only");
+test("the client is told the charges left in varbit 2514, and the count survives a relog (310: login 26, build 26 -> 25, sung 28)", () => {
+  const p = player(10, [I.HAMMER, I.CRYSTAL_SAW]);
+  const b = chair();
+  p.setAttribute(Saw._test.CHARGES_USED_ATTRIBUTE, 2);
+  PluginManager.emitPlayerLogin({ player: p, username: "saw" });
+  assert.equal(p.getPacketSender().getVarbit(Saw._test.CHARGES_VARBIT), 26);
+  assert.equal(p.getPacketSender().getVarbit(Saw._test.EXTENDED_CHARGES_VARBIT), 0);
+  House.useMaterials(p, { ...b, level: 12 }, new Map());
+  assert.equal(p.getPacketSender().getVarbit(Saw._test.CHARGES_VARBIT), 25);
+  // A relog resends the same count, from the persisted uses.
+  PluginManager.emitPlayerLogin({ player: p, username: "saw" });
+  assert.equal(p.getPacketSender().getVarbit(Saw._test.CHARGES_VARBIT), 25);
+  Saw._test.sawMade({ player: p });
+  assert.equal(p.getPacketSender().getVarbit(Saw._test.CHARGES_VARBIT), 28);
+  westernMedium.add(p);
+  Saw._test.sawMade({ player: p });
+  assert.equal(p.getPacketSender().getVarbit(Saw._test.CHARGES_VARBIT), 28);
+  assert.equal(p.getPacketSender().getVarbit(Saw._test.EXTENDED_CHARGES_VARBIT), 1);
 });

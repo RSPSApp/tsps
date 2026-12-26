@@ -22,7 +22,7 @@ const core = {
   Location: class { constructor(x, y, z) { Object.assign(this, { x, y, z }); } },
   CombatType: { MELEE: "melee", RANGED: "ranged" },
   CombatFactory: { canAttackSecondaryTarget: () => secondary },
-  HitDamage: class { constructor(damage) { this.damage = damage; } setSource() { return this; } },
+  HitDamage: class { constructor(damage) { this.damage = damage; } setSource() { return this; } markCreditsSource() { return this; } },
   HitMask: { RED: 1, BLUE: 2 },
   MeleeCombatMethod: class {},
   Animation: class {},
@@ -46,7 +46,7 @@ function mobile(x, y, hits) {
   return {
     isNpc: () => true, getHitpoints: () => 100, getSize: () => 1,
     getLocation: () => ({ getX: () => x, getY: () => y, getZ: () => 0 }),
-    getCombat: () => ({ addDamage() {}, getHitQueue: () => ({ addPendingDamage: ([hit]) => hits.push([x, y, hit.damage]) }) }),
+    getCombat: () => ({ sameFight: () => () => true, getHitQueue: () => ({ addPendingDamage: ([hit]) => hits.push([x, y, hit.damage]) }) }),
   };
 }
 

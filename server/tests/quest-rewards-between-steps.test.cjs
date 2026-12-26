@@ -127,6 +127,8 @@ for (const end of ["closed chat", "logout"]) {
     let f = actor(t, { stage: HEAD_TAKEN });
     h.quest().complete(f.player);
     h.ticks(f, 3);
+    await h.dispatch(f, { type: "interface_close" }); // the scroll, which the choice waits for
+    h.ticks(f, 1);
     const before = xpOf(f, "STRENGTH");
     await h.choose(f, "Strength");
     assert.equal(xpOf(f, "STRENGTH") - before, 10000);

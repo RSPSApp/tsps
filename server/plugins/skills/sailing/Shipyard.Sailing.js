@@ -30,6 +30,7 @@ const facilities = require("./BoatFacilities.Sailing");
 const { MODE, openBoatSelection } = require("./BoatSelection.Sailing");
 const { unlessBeforePandemonium } = require("./shipwright/Pandemonium.Shipwright");
 const { died } = require("../../world/Landing");
+const { settleAtShutdown } = require("../../quests/QuestShutdown");
 
 /** Where the player and their boat stand in the shipyard (map square 32, 42), as captured. */
 const SHIPYARD = {
@@ -92,6 +93,8 @@ const SOUND_TAKE_TOOL = 2582;
  * aboard it, and the hotspot the customisation interface is building on (parts when unset).
  */
 const visits = new Map();
+/** Players the portal is fading out: a second way out in the same tick adds nothing. */
+const leaving = new WeakSet();
 let pluginApi;
 
 function later(player, ticks, action) {
@@ -353,11 +356,16 @@ function build(player, optionRow) {
   return true;
 }
 
-/** The XP of a swap still fading in; also given if the player logs out first. */
+/** The XP of a swap still fading in; also given if the player logs out, or the server stops, first. */
 function awardPendingXp(player, visit) {
   const xp = visit.pendingXp ?? 0;
   visit.pendingXp = 0;
   if (xp > 0) player.getSkillManager().addExperience(Skill.CONSTRUCTION, xp, true);
+}
+
+function awardSwapInProgress(player) {
+  const visit = visits.get(player);
+  if (visit) awardPendingXp(player, visit);
 }
 
 /** A Build in the parts customisation (facility builds are ShipyardFacilities.Sailing.js's). */
@@ -453,20 +461,27 @@ function aboardVisit(player) {
  * one of where the player stood with its shipwright.
  */
 function exitShipyard({ player }) {
-  const from = visits.get(player)?.from;
+  const visit = visits.get(player);
+  const from = visit?.from;
   const fallback = content().docks.find((candidate) => candidate.shipyardReturn)?.shipyardReturn;
-  if (!from && !fallback) return;
+  if ((!from && !fallback) || leaving.has(player)) return;
+  leaving.add(player);
   fade(player, true);
   later(player, 1, () => {
+    leaving.delete(player);
     const spot = from
       ? tileBeside(pluginApi.getRegionManager?.(), from, null, true)
       : new Location(fallback.x, fallback.y, fallback.z);
-    if (!died(player)) {
+    // Whoever teleports out in the dark goes where that takes them, also while it is still under way.
+    if (player.isRegistered?.() !== false && !died(player) && !player.isTeleportingReturn?.()
+      && visits.get(player) === visit && (visit || inShipyard(player.getLocation()))) {
       endVisit(player);
       player.moveTo(spot);
       pluginApi.emitCustomEvent("sailing:shipyard-exited", { player });
     }
-    later(player, 1, () => fade(player, false));
+    later(player, 1, () => {
+      if (player.isRegistered?.() !== false) fade(player, false);
+    });
   });
 }
 
@@ -479,21 +494,28 @@ function leaveOnMove(mobile, target) {
 }
 
 /**
- * A tool crate's Take-from: a tick after reaching it, the tool and an item box. Ours: a full
- * inventory is refused with the usual line; carrying one already doesn't stop another.
+ * A tool crate's Take-from: a tick after reaching it, the tool and an item box, or the box alone
+ * for a player who carries one (Wiki: Transcript:Crate of hammers, Crate of saws). Ours: a full
+ * inventory is refused with the usual line.
  */
 function takeTool({ player, location, definition }) {
   const crate = TOOL_CRATES[definition?.getName?.()];
   if (!crate || !location || !inShipyard(location)) return false;
+  const itemBox = (text) => player.getDialogueManager().startDialogues(
+    new DialogueChainBuilder().add(new ItemStatementDialogue(0, crate.item, text)));
   later(player, 1, () => {
-    if (player.getInventory().getFreeSlots() <= 0) {
-      player.getInventory().full();
+    const inventory = player.getInventory();
+    if (inventory.contains(crate.item)) {
+      itemBox(`The crate is full of ${crate.name}s, but you leave them as you already have one.`);
       return;
     }
-    player.getInventory().add(new Item(crate.item, 1));
+    if (inventory.getFreeSlots() <= 0) {
+      inventory.full();
+      return;
+    }
+    inventory.add(new Item(crate.item, 1));
     playSound(player, SOUND_TAKE_TOOL);
-    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
-      new ItemStatementDialogue(0, crate.item, `You take a ${crate.name} from the crate.`)));
+    itemBox(`You take a ${crate.name} from the crate.`);
   });
 }
 
@@ -509,8 +531,9 @@ function visitedBoat(player) {
 }
 
 function forgetVisit({ player }) {
+  leaving.delete(player);
   const visit = visits.get(player);
-  if (visit) awardPendingXp(player, visit);
+  awardSwapInProgress(player);
   // Ours: saved back at the dock the visit started from, as the portal's Exit would leave them.
   if (visit) player.setLocation(visit.from);
   if (visit?.shown) BoatManager.dispose(visit.shown);
@@ -528,6 +551,7 @@ module.exports = {
   readOptionRow,
   customiseBoat,
   beginVisit,
+  exitShipyard,
   visitedBoat,
   refreshShownBoat,
   aboardVisit,
@@ -553,6 +577,7 @@ module.exports = {
     api.onCustomEvent("interface:closed", customisationClosed);
     api.onPlayerLogout(forgetVisit);
     api.onPlayerLogin(returnFromShipyard);
+    settleAtShutdown(api, awardSwapInProgress);
     Mobile.onBeforeTeleport(leaveOnMove);
   },
 };

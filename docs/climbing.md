@@ -16,14 +16,44 @@ If the map has nothing at the other end, the click does nothing.
 ## What is covered
 
 - **Names:** Ladder (and "ladder"), Staircase, Stairs, Steps, Trapdoor, Manhole, Spiral staircase, Vine ladder, Ship's ladder, Bamboo Ladder, Metal/Iron/Rope/Stone/Copper/Tower/Boney/Troll ladder, Kings' ladder, Ladder top, Rope, Climbing rope, Escape rope, Anchor rope, Rope anchor, Stairs up/down, Wooden Stair, Stone/Crystal/Crypt staircase, Broken stairs, Cellar stairs and Stairwell.
-- **Options:** Climb (asks which way), Climb-up/Climb-down and their spellings (Climb up, Climb Down, Walk-up, Walk-down, Ascend, Descend), Top-floor, Bottom-floor, and a gangplank's Cross.
+- **Options:** Climb (goes the one way it leads, or asks: see below), Climb-up/Climb-down and their spellings (Climb up, Climb Down, Walk-up, Walk-down, Ascend, Descend), Top-floor, Bottom-floor, and a gangplank's Cross.
 
 These come from a survey of every placed object in the cache with a climb option.
+
+## A plain "Climb"
+
+- **With Climb-up and Climb-down beside it** (the middle of a flight, like Lumbridge castle's first floor): the click asks which way. Live asks there too, and only there. `Ladders` asks in live's words:
+
+  | Loc | Question | Options | Recorded |
+  | --- | --- | --- | --- |
+  | Staircases | Climb up or down the stairs? | Climb up the stairs. / Climb down the stairs. | 16672: rsprox.com 3fb34705@4338 (revision 241, Deadman world 345), 9ec5d04b@221 (revision 242, normal world 443), cc6a4a26@906 (revision 242, normal world 342); the house's 13503: rsprox 3121@4055 (revision 232, normal world 367) |
+  | Ladders | Climb up or down the ladder? | Climb Up. / Climb Down. | 16684: rsprox 2818@182 (revision 230, normal world 367); 12965: 3181@1221 (revision 232, normal world 367); 10177: 3433@115 (revision 235, Grid Master world 679) |
+  | The Grand Tree's first floor (56233) | as a ladder | and "Climb all the way up." | 1151@89 (revision 237, Leagues VI) |
+  | The Wizards' Tower (12537) | Which way do you want to go? | Up / Down | 1693@4406 (revision 226, normal world 367) |
+  | The Wilderness' spiral stairs (14736) | Select an option | Climb up / Climb down | 463@3 (revision 233, normal world 367) |
+  | The Dark Warriors' Fortress' ladders (14747) | Select an option | Climb up / Climb down | rsprox.com 387b0757@4027 and c16ac862@2212 (both revision 241, Deadman world 345) |
+  | The Dark Wizards' Tower (11889) | Select an option | Climb up / Climb down | rsprox.com 6b502198@3585 (revision 243, normal world 591), e0026b10@1505 (revision 243, normal world 425), b85fec74@1655 (revision 241, normal world 662) |
+  | The Lighthouse (4569) | Select an option | Climb up. / Climb down. | rsprox.com 1a591ab3@931 (revision 243, normal world 348), in the copy its quest uses |
+  | Fortis' wooden stairs (52631) | Climb up or down the stairs? | Climb up. / Climb down. | 1162@8636 (revision 237, Leagues VI) |
+
+  Both sites were searched by loc id on 2026-12-25 for all 180 loc ids with a plain "Climb"; 102 are recorded. The question comes only at locs with the three options, and there are 32 of those:
+  - **12 are recorded asking**, in the words above: the ones in the table.
+  - **8 are recorded without the question**, as players there took Climb-up or Climb-down: 2609, 11792, 13505, 16676, 22433, 52619, 56232 (the Grand Tree's second floor) and 60021.
+  - **12 are in no recording:** 6262, 8745, 8956, 11791, 17027, 17121, 24248, 24249, 31612, 35389, 48042 and 52618.
+
+  Ours: without a recording of its question, a staircase or ladder asks as its kind does. Anything else, a rope, keeps "Which way would you like to climb?".
+- **As the only option:** the click goes the one way the stairs lead, without a question, as live does (rsprox 1049, 1702, 2320 and 3013). `ClimbLinks.directions` finds that way. It looks both up and down for the other end, and an end counts only when it leads back to the clicked loc. Otherwise the foot of the next flight, a few tiles off, would look like a second way.
+- **Falador Party Room's two staircases** (24248 and 24249) ask as well: up to the bar, or down to the Old School Museum. The museum isn't below them on the map, so `Stairs.PartyRoom.js` claims their Climb and asks the question itself, in live's words: "Climb up or down the stairs?", "Climb up the stairs.", "Climb down the stairs." (rsprox.com 9ec5d04b6f074fdba0f1d55610584e71, revision 242, normal world, tick 221, at other stairs). The museum's own staircase, between its two levels, is a pair in `climb-links.json`: the levels lie 64 tiles apart on the same plane.
+- **When neither way or both ways lead somewhere**, the click still asks. Give such a place a row in `loc-teleports.json` or a pair in `climb-links.json` when a source turns up. What is left, and why:
+  - No source found for where they lead, though players come by: the watchtowers of Pest Control (14296) and Last Man Standing (29092) and the stairs in the Theatre of Blood's treasure room (32995).
+  - No source either for two flights on the ships of Dragon Slayer II's sea battle (16945). Nothing lies above them on the map.
+  - The raid or quest answers the click itself while a player is in it: the first room's steps in the Chambers of Xeric (29778 and 49999) and the ladder in Movario's base (53892).
+  - No way in on this server: an unused copy of the Castle Wars map (4417 to 4420), the 2025 Easter event (56253) and a cave beside the skavids' (2825).
 
 ## Animation and timing
 
 - **Ladders, trapdoors, ropes:** the climb animation (828 up, 827 down) starts a tick after the op, and the player moves on the next tick.
-- **Staircases** (any name with "stair" in it: Staircase, Stairs, Spiral staircase, Cellar stairs ...): no animation. The player moves on the tick a ladder would start climbing. In the [rsprox captures](https://rsprox.net/database) no staircase without its own entry in the loc teleport data sends an animation: Varrock castle's (11798, local 1001607 and 960), Falador's spiral staircases (local 1002048, 1002089), Varrock's (local 1001527, 1001994), and the Civitas, Keldagrim, Paterdomus, Dark Wizards' Tower and Warriors' Guild staircases. Live moves the player 2 ticks after arrival, as here. The [Wiki's Staircase page](https://oldschool.runescape.wiki/w/Staircase) agrees: "All staircases are climbed at the same speed (as they have no animation for climbing them)".
+- **Staircases** (any name with "stair" in it: Staircase, Stairs, Spiral staircase, Cellar stairs ...) and Steps (rsprox 3013, 3250 and 331, and 75 from a Leagues V world): no animation. The player moves on the tick a ladder would start climbing. In the [rsprox captures](https://rsprox.net/database) no staircase without its own entry in the loc teleport data sends an animation: Varrock castle's (11798, local 1001607 and 960), Falador's spiral staircases (local 1002048, 1002089), Varrock's (local 1001527, 1001994), and the Civitas, Keldagrim, Paterdomus, Dark Wizards' Tower and Warriors' Guild staircases. Live moves the player 2 ticks after arrival, as here. The [Wiki's Staircase page](https://oldschool.runescape.wiki/w/Staircase) agrees: "All staircases are climbed at the same speed (as they have no animation for climbing them)".
 - **Recorded difference:** Serafina's house stairs in Meiyerditch (`myq4_serafina_stairs_*`, 32560/32561) play the climb animation with a sound and a fade in rec 395 (1 attempt each, teleport at +5). They use the generic climb outside the Taste of Hope step, so here they follow the Wiki and climb with no animation.
 - A caller can still choose with `animate: false` or `animate: true` on `ladders:climbUp` / `ladders:climbDown`. The staircases that do animate in live (`myq3_lab_stairs_down`, 827, and the Lunar galleon's) come with their captured animation in the loc teleport data.
 - Two more optional fields of the same events are for a loc whose recordings differ from the timing above. Without them nothing changes. Port Piscarilius' manhole and the ladder below it (The Queen of Thieves) use them:

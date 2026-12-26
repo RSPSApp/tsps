@@ -40,9 +40,8 @@
  *   searching the music stand);
  * - Grimgnash's lash-out drains 20% of current hitpoints (wiki) but is floored
  *   at 1 hitpoint so the chat cannot kill;
- * - drinking shrink-me-quick near the witch's house teleports straight into the
- *   mouse-hole map (no shrink timer); the mouse-hole exits teleport back to the
- *   witch's house cellar;
+ * - drinking shrink-me-quick, the way into the mouse hole, is in Shrinking.GrimTales.js, which says what no
+ *   recording shows. The mouse-hole exits teleport back to the witch's house cellar;
  * - the tower door and the trapdoor are shown locked for the whole quest (the
  *   princess cut-scene is flavour); the crumbling wall's Thieving and the
  *   beard's Agility checks use current (boostable) levels;
@@ -54,12 +53,12 @@
  *   are in, so stage 3's variant is preprocessed (fixPendantSteps) to keep the
  *   "I need a key for the house." branch reachable;
  * - the import sends the right answer to Grimgnash into the next answer's attack, so his
- *   first conversation is preprocessed too (joinBedtimeStory);
- * - the finishing-up page's "Quest complete!" action sits after an end marker and
- *   never plays, so completion is driven by Sylas's last epilogue line.
+ *   first conversation is preprocessed too (joinBedtimeStory).
  */
 module.exports = function registerGrimTalesQuest(api) {
   const {
+    Animation,
+    CountdownTask,
     Equipment,
     GameObject,
     ItemDefinition,
@@ -69,9 +68,11 @@ module.exports = function registerGrimTalesQuest(api) {
     ObjectIdentifiers,
     ObjectManager,
     Skill,
+    TaskManager,
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript, loadTranscripts } = require("../QuestRuntime");
   const Herblore = require("../../skills/herblore/Common.Herblore");
+  const { taken } = require("../../world/Landing");
 
   const PAGE = "Grim Tales";
 
@@ -161,6 +162,7 @@ module.exports = function registerGrimTalesQuest(api) {
     [ItemIdentifiers.WATERING_CAN_2_, ItemIdentifiers.WATERING_CAN_1_],
     [ItemIdentifiers.WATERING_CAN_1_, ItemIdentifiers.WATERING_CAN],
   ]);
+  const GRICOLLERS_CAN_ITEM_ID = ItemIdentifiers.GRICOLLERS_CAN; // 13353, its water is Farming's to keep
 
   // Objects (ObjectIdentifiers.ts).
   const TOWER_DOOR_OBJECT_ID = ObjectIdentifiers.DOOR_500; // 24759
@@ -200,14 +202,20 @@ module.exports = function registerGrimTalesQuest(api) {
   const PIANO_TILE = { x: 2907, y: 9870, z: 0 }; // cache parent 24881, 2x1 piano
   const MUSIC_STAND_TILE = { x: 2900, y: 9875, z: 0 };
   const PENDANT_TILE = { x: 2279, y: 5555, z: 3 }; // cache multiloc 24886 (varbit 3721)
-  /** In front of the mouse hole (24799 at 2275,5528); the tiles beside the hole are solid. No recording shows live's tile. */
+  /**
+   * In front of the mouse hole (24799 at 2275,5528), as live (rsprox.com fa746e61c0834004a78ca44d04ed3a17, revision 243, normal
+   * world 512, tick 11053); the tiles beside the hole are solid.
+   */
   const MOUSE_HOLE_ENTRY_TILE = { x: 2276, y: 5528, z: 0 };
   /** Where the potion used to put the player, inside the wall: someone who logged out there is still on it. */
   const OLD_MOUSE_HOLE_ENTRY_TILE = { x: 2275, y: 5530, z: 0 };
+  /** The mouse hole's map square, with its floors above. */
+  const MOUSE_HOLE = { minX: 2240, maxX: 2303, minY: 5504, maxY: 5567 };
   const CELLAR_TILE = { x: 2907, y: 9876, z: 0 };
 
-  const MOUSE_HOLE_AREA = { minX: 2895, maxX: 2915, minY: 3455, maxY: 3480 };
-  const CELLAR_AREA = { minX: 2890, maxX: 2940, minY: 9855, maxY: 9885 };
+  /** The room with the mouse hole in the witch's house, on the ground floor: its six tiles between its two doors. */
+  const MOUSE_HOLE_ROOM = { minX: 2901, maxX: 2903, minY: 3466, maxY: 3467, levels: [0] };
+  const AURA_MESSAGE_ID = "L8_Hq5"; // "You sense a strange magical aura around you as you enter this room."
 
   // Piano: the wiki tune is E F E D C (right hand), then A E G A (left hand).
   const PIANO_TUNE = ["upper-e", "upper-f", "upper-e", "upper-d", "upper-c", "a", "e", "g", "a"];
@@ -254,6 +262,12 @@ module.exports = function registerGrimTalesQuest(api) {
   const glod = require("./Glod.GrimTales")(api, {
     fights: (player) => quest.getStage(player) === STAGE_BEANSTALK_GROWN
       || (quest.getStage(player) === STAGE_GOBLIN_OBTAINED && !api.core.Bank.owns(player, GOLDEN_GOBLIN_ITEM_ID)),
+  });
+  const shrinking = require("./Shrinking.GrimTales")(api, {
+    potion: SHRINK_ME_QUICK_ITEM_ID,
+    vial: ItemIdentifiers.VIAL,
+    hole: [MOUSE_HOLE_ENTRY_TILE.x, MOUSE_HOLE_ENTRY_TILE.y, MOUSE_HOLE_ENTRY_TILE.z],
+    inHole: (location) => within(location, MOUSE_HOLE),
   });
 
   // ---------------------------------------------------------------------------
@@ -399,8 +413,13 @@ module.exports = function registerGrimTalesQuest(api) {
   }
 
   /** Uses one watering-can dose; false when no can carries water. */
-  function useWateringCan(player) {
+  function useWateringCan(player, itemId, itemSlot) {
     const inventory = player.getInventory();
+    if (itemId === GRICOLLERS_CAN_ITEM_ID) {
+      const pour = { player, slot: itemSlot, used: false };
+      api.emitCustomEvent("farming:use-water", pour);
+      return pour.used;
+    }
     for (const [canId, nextId] of WATERING_CAN_DOSES) {
       if (held(player, canId)) {
         inventory.deleteNumber(canId, 1);
@@ -423,14 +442,17 @@ module.exports = function registerGrimTalesQuest(api) {
     player.moveTo(destination);
   }
 
-  function nearArea(player, area) {
-    const position = player.getLocation();
+  function within(position, area) {
     return (
       position.getX() >= area.minX &&
       position.getX() <= area.maxX &&
       position.getY() >= area.minY &&
       position.getY() <= area.maxY
     );
+  }
+
+  function nearArea(player, area) {
+    return within(player.getLocation(), area);
   }
 
   // ---------------------------------------------------------------------------
@@ -699,11 +721,37 @@ module.exports = function registerGrimTalesQuest(api) {
     }
   }
 
+  // World 512 rev 243 fa746e61c0834004a78ca44d04ed3a17, t12404–12460.
+  // Keep the transcript wording and the player's name. Each break follows the listed words.
+  const epilogue = [
+    ["Have you cut down", 567],
+    ["Yes, it's done.", 567],
+    ["Good work,", 569, "We've", "a great"],
+    ["I'm glad I could help.", 567],
+    ["Now, let me reward", 568, "wondered"],
+    ["It did indeed", 567],
+    ["Ah, yes! However", 569, "a tiny", "made by a"],
+    ["Not knowing", 568, "tucked it"],
+    ["Not more potions", 575],
+    ["Relax, my friend", 568, "It is"],
+    ["Oh! Well,", 567],
+    ["Yes, indeed!", 569, "never", "Poor"],
+    ["Anyway, I have removed", 570, "you may", "Don't worry,", "you in"],
+  ];
+
   function handleDialogueLine(event) {
     const { player, npcId, text } = event;
     if (!player || typeof text !== "string") return;
     const stage = quest.getStage(player);
     if (npcId === SYLAS_NPC_ID) {
+      if (event.playing?.page === PAGE && event.playing.variant === "finishing-the-quest-finishing-up") {
+        const line = epilogue.find(([start]) => text.startsWith(start));
+        if (line) {
+          event.expression = line[1];
+          for (const end of line.slice(2)) event.text = event.text.replace(end + " ", end + "<br>");
+        }
+        return;
+      }
       if (stage === 0 && text.startsWith("Ahhh, good day young adventurer. A good day indeed!")) {
         quest.setStage(player, STAGE_STARTED);
         return;
@@ -718,11 +766,6 @@ module.exports = function registerGrimTalesQuest(api) {
         player.getInventory().deleteNumber(GOLDEN_GOBLIN_ITEM_ID, 1);
         quest.setStage(player, STAGE_GOBLIN_GIVEN);
         return;
-      }
-      // The transcript puts the "Quest complete!" action after an end marker, so
-      // it never plays; finish on Sylas's last spoken line of the epilogue.
-      if (stage === STAGE_STALK_CUT && text.startsWith("Anyway, I have removed the potion now")) {
-        quest.complete(player);
       }
       return;
     }
@@ -812,11 +855,13 @@ module.exports = function registerGrimTalesQuest(api) {
         if (held(player, MIAZRQAS_PENDANT_ITEM_ID)) player.getInventory().deleteNumber(MIAZRQAS_PENDANT_ITEM_ID, 1);
         if (quest.getStage(player) === STAGE_PENDANT_FOUND) quest.setStage(player, STAGE_RUPERT_FREED);
         break;
-      case "i7lDh5": // The player shrinks and enters the mouse hole.
-        enterMouseHole(player);
-        break;
       case "kDhVWf": // Congratulations! Quest complete!
-        if (quest.getStage(player) === STAGE_STALK_CUT) quest.complete(player);
+        if (quest.getStage(player) !== STAGE_STALK_CUT) return;
+        if (player.getInventory().isFull()) {
+          player.getInventory().full();
+          return;
+        }
+        quest.complete(player);
         break;
       default:
         break;
@@ -1013,13 +1058,36 @@ module.exports = function registerGrimTalesQuest(api) {
     playVariant(player, MIAZRQA_NPC_ID, "looking-for-miazrqa-s-pendant-searching-the-piano");
   }
 
+  /** Why shrink-me-quick isn't drunk (Wiki: Shrink-me-quick): away from the mouse hole, or with a cat following. A carried cat is fine. */
+  function shrinkRefusal(player) {
+    if (player.getLocation().getZ() !== 0 || !nearArea(player, MOUSE_HOLE_ROOM)) {
+      return "It smells absolutely vile. You don't want to drink it unless you're somewhere you can make use of it.";
+    }
+    const request = { player, cats: [] };
+    api.emitCustomEvent("pets:cats", request);
+    return request.cats.some((cat) => cat.npc) ? "Being mouse-sized with a cat around may not be such a good idea..." : null;
+  }
+
+  /**
+   * The line of the room with the mouse hole, a tick after the step in, on each entry (rsprox.com fa746e61c0834004a78ca44d04ed3a17,
+   * revision 243, normal world 512, tick 11019, grim_quest 10) and after the quest too (rsprox.net 3246, revision 233, normal world
+   * 367, ticks 5480 and 5879, grim_quest 60). It doesn't come to someone still on Witch's House, who can't have started this quest
+   * (rsprox.com ef3ac9a6ee9245f6afdce40dcc6918ac, revision 243, normal world 388, in at ticks 402, 437 and 882). Ours: it starts
+   * with the quest, a login in the room counts as an entry, and the return from the potion's scene of someone who dies or teleports
+   * doesn't.
+   */
+  function enterMouseHoleRoom({ player }) {
+    if (quest.getStage(player) < STAGE_STARTED || taken(player)) return;
+    const message = pageMessage(AURA_MESSAGE_ID);
+    if (message) TaskManager.submit(new CountdownTask(player, 1, () => player.sendMessage(message)));
+  }
+
   function drinkShrinkPotion(event) {
     const { player } = event;
-    if (!nearArea(player, MOUSE_HOLE_AREA) && !nearArea(player, CELLAR_AREA)) return;
     event.handled = true;
-    if (!held(player, SHRINK_ME_QUICK_ITEM_ID)) return;
-    player.getInventory().deleteNumber(SHRINK_ME_QUICK_ITEM_ID, 1);
-    playVariant(player, MIAZRQA_NPC_ID, "looking-for-miazrqa-s-pendant-drinking-the-shrink-potion");
+    const refusal = shrinkRefusal(player);
+    if (refusal) player.sendMessage(refusal);
+    else shrinking.start(player, event.slot);
   }
 
   /** Wiki (Shrink-me-quick): 52 Herblore, boostable, 6 experience when made. */
@@ -1108,22 +1176,36 @@ module.exports = function registerGrimTalesQuest(api) {
     if (!held(player, SEED_DIBBER_ITEM_ID)) return;
     event.handled = true;
     player.getInventory().deleteNumber(MAGIC_BEANS_ITEM_ID, 1);
-    playVariant(player, SYLAS_NPC_ID, "the-final-battle-planting-the-bean-in-the-earth-mound");
+    // World 512, rev 243, fa746e61c0834004a78ca44d04ed3a17: mound and dibber at 11907, box at 11911.
     quest.setStage(player, STAGE_BEAN_PLANTED);
+    const origin = player.getLocation().clone();
+    const planting = new Animation(6584);
+    player.performAnimation(planting);
+    TaskManager.submit(new CountdownTask(player.getIndex(), 4, () => {
+      if (!player.isRegistered() || player.busy() || player.getDialogueManager().isActive() ||
+          !player.getLocation().equals(origin) || !player.isLastAppliedAnimation(planting) ||
+          quest.getStage(player) !== STAGE_BEAN_PLANTED) return;
+      const line = pageMessage("8GrLdn").replace("give them", "give<br>them");
+      player.getDialogueManager().startDialogues(new api.core.DialogueChainBuilder()
+        .add(new api.core.StatementDialogue(0, line)));
+    }));
   }
 
+  // World 512, rev 243, fa746e61c0834004a78ca44d04ed3a17 t11934/12305/12350.
+  // Play the private growth, shrinking and fall cues at our instant transitions.
   function waterMound(event) {
-    const { player } = event;
+    const { player, itemId, itemSlot } = event;
     const objectId = shownObjectId(event);
     if (objectId === BEAN_MOUND_OBJECT_ID) {
-      if (quest.getStage(player) !== STAGE_BEAN_PLANTED || !useWateringCan(player)) return;
+      if (quest.getStage(player) !== STAGE_BEAN_PLANTED || !useWateringCan(player, itemId, itemSlot)) return;
       event.handled = true;
       playVariant(player, SYLAS_NPC_ID, "the-final-battle-watering-the-bean-mound");
       quest.setStage(player, STAGE_BEANSTALK_GROWN);
+      player.getPacketSender().sendSoundEffect(3677, 4, 0);
       return;
     }
     if (objectId !== EARTH_MOUND_OBJECT_ID) return;
-    if (!useWateringCan(player)) return;
+    if (!useWateringCan(player, itemId, itemSlot)) return;
     event.handled = true;
     playVariant(player, SYLAS_NPC_ID, "the-final-battle-watering-the-mound-before-planting-the-bean");
   }
@@ -1153,9 +1235,13 @@ module.exports = function registerGrimTalesQuest(api) {
     if (itemId !== SHRINK_ME_QUICK_ITEM_ID || shownObjectId(event) !== BEANSTALK_OBJECT_ID) return;
     if (quest.getStage(player) !== STAGE_GOBLIN_GIVEN) return;
     event.handled = true;
+    if (!held(player, SHRINK_ME_QUICK_ITEM_ID)) return;
     player.getInventory().deleteNumber(SHRINK_ME_QUICK_ITEM_ID, 1);
+    // The recording in Shrinking.GrimTales.js, tick 12295.
+    player.getInventory().adds(ItemIdentifiers.VIAL, 1);
     playVariant(player, SYLAS_NPC_ID, "finishing-the-quest-shrinking-the-beanstalk");
     quest.setStage(player, STAGE_STALK_SHRUNK);
+    player.getPacketSender().sendSoundEffect(3675, 1, 0);
   }
 
   function chopBeanstalk(event) {
@@ -1172,6 +1258,7 @@ module.exports = function registerGrimTalesQuest(api) {
     }
     playVariant(player, SYLAS_NPC_ID, "finishing-the-quest-chopping-down-the-beanstalk");
     quest.setStage(player, STAGE_STALK_CUT);
+    player.getPacketSender().sendSoundEffect(3676, 1, 0);
   }
 
   function handleItemOnBeanstalk(event) {
@@ -1283,7 +1370,7 @@ module.exports = function registerGrimTalesQuest(api) {
   function handleItemOnObject(event) {
     const { itemId } = event;
     const objectId = shownObjectId(event);
-    if (WATERING_CAN_DOSES.has(itemId) && (objectId === EARTH_MOUND_OBJECT_ID || objectId === BEAN_MOUND_OBJECT_ID)) {
+    if ((WATERING_CAN_DOSES.has(itemId) || itemId === GRICOLLERS_CAN_ITEM_ID) && (objectId === EARTH_MOUND_OBJECT_ID || objectId === BEAN_MOUND_OBJECT_ID)) {
       waterMound(event);
       return;
     }
@@ -1416,6 +1503,7 @@ module.exports = function registerGrimTalesQuest(api) {
 
   function handleLogin({ player }) {
     installWorld();
+    shrinking.login(player);
     const { x, y, z } = OLD_MOUSE_HOLE_ENTRY_TILE;
     if (player.getLocation().equals(new Location(x, y, z))) enterMouseHole(player);
     glod.begin(player);
@@ -1424,7 +1512,9 @@ module.exports = function registerGrimTalesQuest(api) {
   }
 
   function handleLogout({ player }) {
-    if (player) glod.logout(player);
+    if (!player) return;
+    glod.logout(player);
+    shrinking.logout(player);
   }
 
   // ---------------------------------------------------------------------------
@@ -1444,6 +1534,8 @@ module.exports = function registerGrimTalesQuest(api) {
     completionValue: STAGE_COMPLETE,
     varbitValue: questHelperStageValue,
     questPoints: 1,
+    completionJingleId: 152,
+    completionJingleLengthMs: 6325,
     xpRewards: [
       { skillId: Skill.WOODCUTTING.getIndex(), amount: 60000, label: "Woodcutting" },
       { skillId: Skill.AGILITY.getIndex(), amount: 25000, label: "Agility" },
@@ -1451,6 +1543,14 @@ module.exports = function registerGrimTalesQuest(api) {
       { skillId: Skill.HERBLORE.getIndex(), amount: 15000, label: "Herblore" },
       { skillId: Skill.FARMING.getIndex(), amount: 10000, label: "Farming" },
       { skillId: Skill.HITPOINTS.getIndex(), amount: 5000, label: "Hitpoints" },
+    ],
+    // t12468: Continue runs kDhVWf. The scroll shows Rupert's helmet, the pack gets the wearable one.
+    scrollItemId: RUPERTS_HELMET_ITEM_ID,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
+    rewardText: [
+      "1 Quest Point", "60,000 Woodcutting XP", "25,000 Agility & Thieving XP",
+      "15,000 Herblore XP", "10,000 Farming XP", "5,000 Hitpoints XP", "A Dwarven Helmet",
     ],
     rewardItemId: DWARVEN_HELMET_ITEM_ID,
     rewardItemLabel: "Dwarven helmet",
@@ -1478,6 +1578,7 @@ module.exports = function registerGrimTalesQuest(api) {
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.onItemOnItem(mixShrinkPotion);
   api.onItemAction("Shrink-me-quick", { Drink: drinkShrinkPotion });
+  api.onZoneEnter(MOUSE_HOLE_ROOM, enterMouseHoleRoom);
   api.onObjectInteraction(handleObjectInteraction);
   api.onNpcDeath(handleNpcDeath);
 };

@@ -1,9 +1,0 @@
-{
-  "item": "Quests/Monkey Madness II",
-  "note": "2026-12-24, branch fix/quests-monkey-madness-ii: the client gets live's stage for each saved one and whether Kob and Keef are beaten, Glough's statue shows the box the guide waits for, each charge on the Airship Platform sets its bit of varbit 5047, and the translation book works on the note once it is read (Wiki). Remaining: no recording for the stage values or the statue's texts, and not confirmed in game. Existing task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/MonkeyMadnessII.Quest.js",
-    "server/tests/mm2-live-stage.test.cjs",
-    "server/tests/qh728-q076.test.cjs"
-  ]
-}

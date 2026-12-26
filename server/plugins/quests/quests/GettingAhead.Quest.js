@@ -1,6 +1,7 @@
 /** Getting Ahead: recorded dialogue boundaries, crafting, encounter and final inspection.
 * RSProx1692 (rev226); current-cache ids. See docs/p2p-kourend-parity.md.
 */
+const CameraShake = require("../../interface/CameraShake.plugin");
 const { aboard, died } = require("../../world/Landing");
 const CHATHEADS = require("../data/getting-ahead-chatheads.json");
 
@@ -780,7 +781,7 @@ module.exports = function registerGettingAheadQuest(api) {
         if (!active()) return;
         sender.sendGraphic(Graphic.delayed(STOMP.rock, STOMP.rockDelay), tile);
         sender.sendAreaSound(STOMP.landSound, tile.getX(), tile.getY(), tile.getZ(), 1, STOMP.landDelay, STOMP.landRange);
-        for (const axis of STOMP.shakeAxes) sender.sendCameraShake(axis, between(STOMP.shake));
+        for (const axis of STOMP.shakeAxes) CameraShake.send(sender, "combat", axis, between(STOMP.shake));
         sender.sendSoundEffect(STOMP.rumble, STOMP.rumbleLoops, 0);
       });
       later(key, STOMP.landTicks, () => {
@@ -1159,8 +1160,10 @@ module.exports = function registerGettingAheadQuest(api) {
     actions.set(player, token);
     player.getDialogueManager().reset();
     player.getMovementQueue().reset().setBlockMovement(true);
-    // The box shows while the screen fades, without its "Click here to continue" until the morning.
-    StatementDialogue.send(player, NIGHT_TEXT, false);
+    // The box shows while the screen fades, without its "Click here to continue" until the morning. It is a talk
+    // of its own: the pour's talk ends on this tick, and closes a box that no talk holds.
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder()
+      .add(new ActionDialogue(0, { execute: () => StatementDialogue.send(player, NIGHT_TEXT, false) }, true)));
     fade(player, true);
     later(token, 1, () => player.getPacketSender().sendVarbit(MINIMAP_STATE_VARBIT, MINIMAP_OFF));
     later(token, 2, () => {
@@ -1368,6 +1371,7 @@ module.exports = function registerGettingAheadQuest(api) {
     scrollItemZoom: 400,
     scrollItemPosition: [78, 128],
     completionJingleId: 154,
+    completionJingleLengthMs: 6325,
     rewardItemLabel: "3,000 Coins",
     otherRewards: ["Kebos Tannery Access"],
     buildJournal,

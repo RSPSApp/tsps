@@ -1,7 +1,7 @@
 {
   "id": "default-pvp_fighter",
   "name": "PvP fighter (default behaviour)",
-  "description": "What the plan does for every PvP fighter: each new bot logs in with all quests complete and a PvP kit drawn for it (the script's profile, kit, style and hotspot parameters pin it; 'any' is drawn, and what was drawn is pinned on the bot's parameters). After a kill, once it has been out of combat for 30 seconds (50 ticks, restarted by an attack on it), it is put back as it logged in (its kit, full health). A fighter that kills another bot is paid no coins or blood money, and the dead bot drops none to it (noBotDrops). After a death, once it is back up, it gets its kit back (restore) and goes back to where its row put it (return).",
+  "description": "What the plan does for every PvP fighter: each new bot logs in with all quests complete and a PvP kit drawn for it (the script's profile, kit, style and hotspot parameters pin it; 'any' is drawn, and what was drawn is pinned on the bot's parameters). After a kill, once it has been out of combat for 30 seconds (50 ticks, restarted by an attack on it), it is put back as it logged in (its kit, full health). A fighter that kills another bot is paid no coins or blood money, and the dead bot drops none to it (noBotDrops). After a death, once it is back up, it gets its kit back (restore) and goes back to where its row put it (return). Its kit holds a way to teleport out (escape: a Varrock teleport tablet, or the runes on a free-to-play kit). Once it is out of food and has got away, it is put back the same way: about 8 ticks (5 seconds) after a teleport, also while it is attacked where it landed; after a run, once it has been out of combat for 30 seconds.",
   "category": "combat",
   "requires": {
     "scripts": [
@@ -15,6 +15,10 @@
   "onKill": [
     "restore"
   ],
+  "onOutOfFood": [
+    "restore",
+    "return"
+  ],
   "noBotDrops": true,
   "rows": [
     {
@@ -26,7 +30,8 @@
           "kit": "$kit",
           "profile": "$profile",
           "style": "$style",
-          "hotspot": "$hotspot"
+          "hotspot": "$hotspot",
+          "escape": true
         },
         "quests": {
           "all": "complete"

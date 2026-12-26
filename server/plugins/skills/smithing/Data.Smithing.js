@@ -23,6 +23,7 @@ let products = null;
 let cannonballList = null;
 let spearList = null;
 let repairList = null;
+let sailingList = null;
 
 /** The anvil's product grid, interface "smithing". */
 function smithingInterface() {
@@ -82,7 +83,7 @@ function productsByBar() {
         bars: barsUsed,
         amount: Number(amounts.get(slot.item) ?? 1),
         xp: productXp.get(slot.item) ?? (xpPerBar.get(bar) ?? 0) * barsUsed,
-        members: slot.members === true,
+        members: slot.members === true || CacheDefinitions.getItem(slot.item).isMembers === true,
         quest: slot.quest,
       };
     }));
@@ -113,8 +114,27 @@ function bluriteProducts() {
     amount: entry.amount,
     xp: entry.xp,
     phrase: entry.phrase,
+    members: true,
     quest: "the_knights_sword",
   }));
+}
+
+/** What Sailing needs from an anvil: { itemId, amount, level, xp, ticks, forge, inputs: [[itemId, amount]], members, quest }. */
+function sailingProducts() {
+  const item = (name) => {
+    const id = core.ItemIdentifiers[name];
+    if (!Number.isInteger(id)) throw new Error(`Smithing: unknown item ${name}`);
+    return id;
+  };
+  sailingList ??= data.sailing.map((entry) => ({
+    ...entry,
+    itemId: item(entry.item),
+    inputs: entry.inputs.map(([name, amount]) => [item(name), amount]),
+    forge: entry.forge === true,
+    members: true,
+    quest: "pandemonium",
+  }));
+  return sailingList;
 }
 
 /** Barbarian spears and hastas by bar: { barId, logId, level, xp, spearId, hastaId }. */
@@ -165,5 +185,6 @@ module.exports = {
   cannonballs,
   repairs,
   bluriteProducts,
+  sailingProducts,
   spears,
 };

@@ -11,7 +11,8 @@
  * read, 6 experiment defeated, 7 complete.
  *
  * Live reference: RSProx capture 20261108T030409 (rev 242), the whole quest with four catches;
- * tick numbers below are from it. The doors and the basement gate are Doors.plugin
+ * tick numbers below without a recording are from it. The public ones, named by their first eight characters, are listed in
+ * docs/quests/witchs-house/README.md. The doors and the basement gate are Doors.plugin
  * pass-through gates; this plugin only refuses them (door:toggle) and spawns the shapeshifter on
  * the way into the shed. Nora is never seen to change the stage: a catch only costs the ball and
  * the shed key, and the hand-in takes only the ball.
@@ -50,7 +51,6 @@ module.exports = function registerWitchsHouseQuest(api) {
     CountdownTask,
     RegionManager,
     TaskManager,
-    DialogueChainBuilder,
     ItemStatementDialogue,
     ItemIdentifiers,
     NpcIdentifiers,
@@ -58,7 +58,10 @@ module.exports = function registerWitchsHouseQuest(api) {
     World,
   } = api.core;
   const { settleAtShutdown } = require("../QuestShutdown");
-  const { registerQuest, startTranscript, refreshQuestList, openBook } = require("../QuestRuntime");
+  const { registerQuest, refreshQuestList, openBook, questStartMessage } = require("../QuestRuntime");
+  const { ownsAnywhere } = require("../OwnedItems.Quests");
+  const { onTheWay, taken } = require("../../world/Landing");
+  const createTalks = require("../witchshouse/Talk.WitchsHouse");
   const { refuseTelegrab } = require("../../items/NoTelegrab");
 
   const PAGE = "Witch's House";
@@ -86,6 +89,16 @@ module.exports = function registerWitchsHouseQuest(api) {
   const SHED_KEY_ITEM_ID = ItemIdentifiers.KEY_9; // 2411 (SHED_KEY is 4186)
   const CHEESE_ITEM_ID = ItemIdentifiers.CHEESE;
   const GLOVES_ITEM_ID = ItemIdentifiers.LEATHER_GLOVES;
+
+  /** Wiki (Gate (witch's house)): the gloves that open it; Void knight gloves are recorded doing so (rsprox.net 3246 t2312, t2497). */
+  const INSULATING_GLOVES = new Set([
+    "BUNNY_PAWS", "CLUE_HUNTER_GLOVES", "CORMORANTS_GLOVE", "CORMORANTS_GLOVE_2", "EXPERT_MINING_GLOVES",
+    "FREMENNIK_GLOVES", "GHOSTLY_GLOVES", "GLOVES_OF_SILENCE", "GREY_GLOVES", "HAM_GLOVES", "HOLY_WRAPS",
+    "LEATHER_GLOVES", "MINING_GLOVES", "MOURNER_GLOVES", "ORNATE_GLOVES", "PENANCE_GLOVES", "PENANCE_GLOVES_2", "PURPLE_GLOVES",
+    "RED_GLOVES", "ROCK_SHELL_GLOVES", "SKELETAL_GLOVES", "SNOW_IMP_COSTUME_GLOVES_2", "SPINED_GLOVES",
+    "SPOOKIER_GLOVES", "SUPERIOR_MINING_GLOVES", "TEAL_GLOVES", "WHITE_GLOVES", "VOID_KNIGHT_GLOVES",
+    "VOID_KNIGHT_GLOVES_L_", "VOID_KNIGHT_GLOVES_OR_", "VOID_KNIGHT_GLOVES_L_OR_", "YELLOW_GLOVES", "ICE_GLOVES",
+  ].map((name) => ItemIdentifiers[name]));
 
   const FRONT_DOOR_LOC_ID = ObjectIdentifiers.DOOR_102;
   const BACK_DOOR_LOC_ID = ObjectIdentifiers.DOOR_103;
@@ -140,9 +153,16 @@ module.exports = function registerWitchsHouseQuest(api) {
   const HOUSE_INSIDE_MIN_X = 2901;
   const GARDEN_MAX_Y = 3465;
   const SHED_INSIDE_MIN_X = 2934;
+  const SHED = { minX: SHED_INSIDE_MIN_X, maxX: 2937, minY: 3459, maxY: 3467 };
 
   const MOUSE_TILE = { x: 2903, y: 3466, z: 0 };
+  /** The room with the hole and the back door. */
+  const MOUSE_ROOM = { minX: 2901, maxX: 2903, minY: 3466, maxY: 3467 };
   const EXPERIMENT_TILE = { x: 2935, y: 3462, z: 0 };
+  const FORM_CHANGE_DELAY = 1;
+  /** What each form after the first comes out with: the spider's attack, the bear's and the wolf's cries. */
+  const FORM_SOUNDS = [null, 537, 300, 2181];
+  const FORM_SOUND_RADIUS = 10;
   /** It wanders the shed (2935,3462 -> 2934,3462 -> 2934,3464, ticks 657-662) until the glare. */
   const EXPERIMENT_WANDER_RADIUS = 2;
   const BALL_SPAWN_TILE = { x: 2935, y: 3460, z: 0 };
@@ -153,12 +173,16 @@ module.exports = function registerWitchsHouseQuest(api) {
   /** Live animations and sounds (gamevals in comments). */
   const PICKUP_FLOOR_ANIMATION = 827; // human_pickupfloor: plant pot (132), cheese on the hole (307)
   const OPEN_CUPBOARD_ANIMATION = 542; // human_openhighcupboard (222)
+  const REACH_DELAY = 5; // what the pot, the cheese and the open cupboard's reach carry
   const CUPBOARD_OPEN_SOUND = 58; // cupboard_open (222)
   const GATE_SHOCK_SOUND = 575; // killerwatt_ball_attack (204)
   /** The shock lands a tick after the message (204 -> 205): 13 at 69 Hitpoints here, 19 at 99 in rev 233. */
   const GATE_SHOCK_DELAY = 1;
   const GATE_SHOCK_FRACTION = 0.2;
   const CUPBOARD_OPEN_DELAY = 1;
+  /** [sound, delay]: put_down and rat_attack as the mouse comes; lever and eyeglo_repair_machine as it takes the magnet (442). */
+  const CHEESE_SOUNDS = [[2739, 0], [710, 10]];
+  const MAGNET_SOUNDS = [[2400, 10], [2940, 15]];
   /** The mouse runs out a tick after the cheese goes down (307 -> 308). */
   const MOUSE_DELAY = 1;
   /** The glare drains 1 + 6% of the current Attack, Strength and Defence (78/75/71 -> 73/70/66, 72/69/65 -> 67/64/61). */
@@ -172,6 +196,7 @@ module.exports = function registerWitchsHouseQuest(api) {
   const NORA_SIGHT = 3;
   /** Catch (ticks 409-415, 513-519, 952-958, 1010-1016): shout, cast two ticks later, teleport four after that. */
   const CAUGHT_CAST_TICKS = 2;
+  const CAUGHT_HOLD_TICKS = 5;
   const CAUGHT_TELEPORT_TICKS = 6;
   const NORA_CAST_GRAPHIC = 108; // curse_casting, height 92
   const NORA_CAST_GRAPHIC_HEIGHT = 92;
@@ -225,6 +250,15 @@ module.exports = function registerWitchsHouseQuest(api) {
     { 44: "Although am considering", 45: "Lucy as it reminds me of", 46: "my mother!" },
   ];
 
+  const NOT_YET_HEAD = 610; // chatsad1
+
+  /**
+   * Lines the Wiki has as messages and live shows in a box: "The boy sobs.", "A mouse runs out of the hole.", the magnet
+   * attached, "You give the ball back." (bbe608fb t309, t438, t442, t968), and with them, by inference, the two in the
+   * Boy's talk no recording has.
+   */
+  const BOXED_LINES = new Set(["Osk-AC", "YwIPjJ", "atpdcG", "aC5-Kg", "m8cdWl", "NTiGh1"]);
+
   const START_HOOK = "quest:witch-s-house:start";
   const COMPLETE_ACTION_ID = "uyv8q6";
 
@@ -232,6 +266,14 @@ module.exports = function registerWitchsHouseQuest(api) {
   const FOUND_DOOR_KEY = "You find a key hidden under the flower pot.";
   const FOUND_MAGNET = "You find a magnet in the cupboard.";
   const FOUND_SHED_KEY = "You search for the secret compartment mentioned in the diary. Inside it you find a small key. You take the key.";
+  /** Before the diary is read (b02447e6 t5831). */
+  const FOUND_SHED_KEY_UNREAD = "You search the fountain and find a secret compartment! Inside it you find a small key. You take the key.";
+  /** The Wiki's game messages. */
+  const POT_NOTHING = "You don't find anything interesting.";
+  const WRONG_MAGNET = "This doesn't seem to be the right magnet to open this door...";
+  const DOOR_ALREADY_UNLOCKED = "You have already unlocked this door.";
+  /** With the magnet found already, where the Wiki has other words (4dfe341f t539, b02447e6 t5676, bf3f07c4 t17367). */
+  const NOTHING_ELSE = "You don't find anything else that you need.";
   const HAVE_SHED_KEY = "You already have the key that was in the secret compartment in this fountain.";
   /** Game messages as each form dies (ticks 712, 775, 823, 886). */
   const FORM_MESSAGES = [
@@ -241,21 +283,47 @@ module.exports = function registerWitchsHouseQuest(api) {
     ["You finally kill the shapeshifter once and for all."],
   ];
 
+  const talks = createTalks(api, { npcId: BOY_NPC_ID, page: PAGE });
   let quest;
   let itemOnGroundManager;
   const experimentByPlayer = new Map();
   const mouseByPlayer = new Map();
+  /** Forms without Hitpoints left: turning into the next, or dying. */
+  const spentForms = new WeakSet();
 
   const held = (player, itemId) => player.getInventory().getAmount(itemId) > 0;
-  const wearingGloves = (player) =>
-    player.getEquipment().get(api.core.Equipment.HANDS_SLOT)?.getId?.() === GLOVES_ITEM_ID;
+  /** A cormorant's glove is worn as a weapon, the rest on the hands. */
+  const wearingGloves = (player) => [api.core.Equipment.HANDS_SLOT, api.core.Equipment.WEAPON_SLOT]
+    .some((slot) => INSULATING_GLOVES.has(player.getEquipment().get(slot)?.getId?.()));
+  /** In the pack, worn, the bank, a grave or Death's Office. One on the ground doesn't count: duplicates can be had (Wiki). */
+  const keeps = (player, itemId) => ownsAnywhere(api, player, itemId, { ground: false });
+  /** A death, a teleport or a forced move has the player. */
+  const leaving = (player) => taken(player) || player.getForceMovement?.() != null;
+
   function later(key, ticks, fn) {
     TaskManager.submit(new CountdownTask(key, ticks, fn));
   }
 
-  function objectBox(player, itemId, text) {
-    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0, itemId, text)));
+  /**
+   * The same for a step of the player's own: only if they are still there, alive and not on their way out, and
+   * `stays()` still holds.
+   */
+  function soon(player, ticks, fn, stays = () => true) {
+    const here = onTheWay(player);
+    later(player, ticks, () => {
+      if (player.isRegistered?.() !== false && !leaving(player) && here() && stays()) fn();
+    });
   }
+
+  /** For `soon`: a player who walks off before the step comes gets nothing of it. */
+  function standing(player) {
+    const from = player.getLocation().clone();
+    return () => from.equals(player.getLocation());
+  }
+
+  const reach = (player, animation, delay = 0) => player.performAnimation(new Animation(animation, delay));
+
+  const objectBox = (player, itemId, text) => talks.showBox(player, new ItemStatementDialogue(0, itemId, text));
 
   function buildJournal(player, questHandle) {
     const stage = questHandle.getStage(player);
@@ -315,6 +383,11 @@ module.exports = function registerWitchsHouseQuest(api) {
     return "getting-started";
   }
 
+  /** "Talk-to" on the Boy; false for the other NPCs of that name. */
+  function talkToBoy({ player, npcId, npc }) {
+    return npcId === BOY_NPC_ID && talks.play(player, selectVariant({ player, npcId }), npc);
+  }
+
   function answerCondition({ player, text }) {
     const value = String(text).toLowerCase();
     if (value.includes("below level 10 combat")) {
@@ -323,27 +396,46 @@ module.exports = function registerWitchsHouseQuest(api) {
     return null;
   }
 
-  function handleStartHook({ player, npcId, hook }) {
-    if (npcId !== BOY_NPC_ID || hook !== START_HOOK) return;
-    if (quest.getStage(player) < STAGE_STARTED) quest.setStage(player, STAGE_STARTED);
+  /** "Not yet." has a head of its own here (rsprox.com b02447e6 t6043); the shared table has another quest's. */
+  function handleLine(event) {
+    if (event.npcId === BOY_NPC_ID && event.step?.player === "Not yet.") event.expression = NOT_YET_HEAD;
+  }
+
+  /** The stage and the message come with "Ok, I'll see what I can do." (rsprox.com bbe608fb t327). */
+  function handleStartHook({ player, npcId, hook, end }) {
+    if (end || npcId !== BOY_NPC_ID || hook !== START_HOOK || quest.getStage(player) >= STAGE_STARTED) return;
+    quest.setStage(player, STAGE_STARTED);
+    player.sendMessage(questStartMessage(player, PAGE));
+  }
+
+  function handleMessage(event) {
+    if (event.playing?.page === PAGE && event.kind === "message" && BOXED_LINES.has(event.stepId)) event.box = { statement: true };
   }
 
   /** The speech's "Quest complete!" action takes the ball only; the keys and diary stay (tick 1253). */
-  function handleAction({ player, npcId, stepId }) {
-    if (npcId !== BOY_NPC_ID || stepId !== COMPLETE_ACTION_ID) return;
+  function handleAction({ player, npcId, stepId, end }) {
+    if (end || npcId !== BOY_NPC_ID || stepId !== COMPLETE_ACTION_ID) return;
     if (!held(player, BALL_ITEM_ID) || quest.isComplete(player)) return;
     player.getInventory().deleteNumber(BALL_ITEM_ID, 1);
     quest.complete(player);
   }
 
-  /** With a full bag the key lands on the player's own tile instead (tick 144). */
+  /**
+   * With a full bag the key lands on the player's own tile instead (tick 144). Wiki (Door key): nothing is found before
+   * the quest has started, or with the key kept elsewhere.
+   */
   function searchPottedPlant(event) {
     const { player } = event;
     if (held(player, DOOR_KEY_ITEM_ID)) {
-      startTranscript(api, player, BOY_NPC_ID, PAGE, "the-witch-s-house-searching-the-plant-pot-for-the-key-searching-the-plant-pot-with-a-key-already");
+      reach(player, PICKUP_FLOOR_ANIMATION, REACH_DELAY);
+      player.sendMessage("You already have the key, and there's nothing else interesting here."); // rsprox.net 3246 t682
       return;
     }
-    player.performAnimation(new Animation(PICKUP_FLOOR_ANIMATION));
+    if (quest.getStage(player) < STAGE_STARTED || keeps(player, DOOR_KEY_ITEM_ID)) {
+      player.sendMessage(POT_NOTHING);
+      return;
+    }
+    reach(player, PICKUP_FLOOR_ANIMATION, REACH_DELAY);
     if (player.getInventory().getFreeSlots() > 0) player.getInventory().adds(DOOR_KEY_ITEM_ID, 1);
     else itemOnGroundManager?.registerLocation(player, new Item(DOOR_KEY_ITEM_ID, 1), player.getLocation().clone());
     objectBox(player, DOOR_KEY_ITEM_ID, FOUND_DOOR_KEY);
@@ -446,11 +538,15 @@ module.exports = function registerWitchsHouseQuest(api) {
   }
 
   /**
-   * The magnet comes from opening the cupboard (ticks 222-223): the reach animation and sound, the
+   * The magnet comes from opening the cupboard (ticks 222-223), unless the player has one: the reach animation and sound, the
    * open cupboard in its place, then the item box. A full bag must not advance the durable stage:
    * the magnet is only found once it is actually in the inventory, so the player can retry later.
    */
   function takeMagnet(player) {
+    if (keeps(player, MAGNET_ITEM_ID)) {
+      player.sendMessage(NOTHING_ELSE);
+      return false;
+    }
     if (player.getInventory().getFreeSlots() <= 0) {
       player.sendMessage(FULL_INVENTORY_MESSAGE);
       return false;
@@ -465,24 +561,21 @@ module.exports = function registerWitchsHouseQuest(api) {
     return true;
   }
 
-  /** The reach and sound first; the open cupboard and the magnet a tick later (ticks 222-223). */
+  /** The reach and sound first; a second reach, the open cupboard and what is found a tick later (bbe608fb t396-397, rsprox.net 3246 t3158-3159). */
   function openCupboard(event) {
     const { player, object } = event;
-    player.performAnimation(new Animation(OPEN_CUPBOARD_ANIMATION));
+    reach(player, OPEN_CUPBOARD_ANIMATION);
     Sounds.sendSound(player, new Sound(CUPBOARD_OPEN_SOUND, 1, 0, 0));
-    later(player, CUPBOARD_OPEN_DELAY, () => {
+    soon(player, CUPBOARD_OPEN_DELAY, () => {
+      reach(player, OPEN_CUPBOARD_ANIMATION, REACH_DELAY);
       openFurnitureLoc(object, CUPBOARD_OPEN_LOC_ID, CUPBOARD_SHUT_LOC_ID);
-      if (!held(player, MAGNET_ITEM_ID)) takeMagnet(player);
-    });
+      takeMagnet(player);
+    }, standing(player));
   }
 
   function searchOpenCupboard(event) {
-    const { player } = event;
-    if (held(player, MAGNET_ITEM_ID)) {
-      startTranscript(api, player, BOY_NPC_ID, PAGE, "the-witch-s-house-searching-the-cupboard-for-the-magnet-searching-the-cupboard-again-with-a-magnet-already");
-      return;
-    }
-    takeMagnet(player);
+    reach(event.player, OPEN_CUPBOARD_ANIMATION, REACH_DELAY);
+    takeMagnet(event.player);
   }
 
   function handleCupboard(event) {
@@ -500,8 +593,8 @@ module.exports = function registerWitchsHouseQuest(api) {
 
   function searchFountain(event) {
     const { player } = event;
-    if (caughtPlayers.has(player)) return;
-    if (held(player, SHED_KEY_ITEM_ID)) {
+    if (caught.has(player)) return;
+    if (keeps(player, SHED_KEY_ITEM_ID)) {
       objectBox(player, SHED_KEY_ITEM_ID, HAVE_SHED_KEY);
       return;
     }
@@ -511,12 +604,14 @@ module.exports = function registerWitchsHouseQuest(api) {
     }
     player.getInventory().adds(SHED_KEY_ITEM_ID, 1);
     if (!held(player, SHED_KEY_ITEM_ID)) return;
-    objectBox(player, SHED_KEY_ITEM_ID, FOUND_SHED_KEY);
+    const unread = quest.getStage(player) === STAGE_UNLOCKED_BACK_DOOR;
+    objectBox(player, SHED_KEY_ITEM_ID, unread ? FOUND_SHED_KEY_UNREAD : FOUND_SHED_KEY);
   }
 
-  function spawnExperiment(player) {
+  /** Every form comes out on the shed's middle tile, wherever the one before it fell (see turnInto). */
+  function spawnForm(player, index) {
     const npc = api.spawnNpc({
-      id: EXPERIMENT_NPC_IDS[0],
+      id: EXPERIMENT_NPC_IDS[index],
       x: EXPERIMENT_TILE.x,
       y: EXPERIMENT_TILE.y,
       z: EXPERIMENT_TILE.z,
@@ -524,25 +619,22 @@ module.exports = function registerWitchsHouseQuest(api) {
       owner: player,
       ownerOnly: true,
     });
-    if (npc) {
-      // Quest spawn: without this its death queues the definition's own respawn,
-      // leaving an untracked shapeshifter behind in the shed.
-      npc.__skipDefaultRespawn = true;
-      experimentByPlayer.set(player, npc);
-    }
-  }
-
-  function ensureExperiment(player) {
-    if (!experimentByPlayer.has(player)) spawnExperiment(player);
+    if (!npc) return null;
+    // Quest spawn: without this its death queues the definition's own respawn,
+    // leaving an untracked shapeshifter behind in the shed.
+    npc.__skipDefaultRespawn = true;
+    experimentByPlayer.set(player, npc);
+    return npc;
   }
 
   /** Every way in brings out a fresh shapeshifter, the old one gone, even once it has been beaten (ticks 652, 900, 1150). */
   function enterShed(player) {
     if (quest.getStage(player) >= STAGE_COMPLETE) return;
+    beatExperiment(player);
     const old = experimentByPlayer.get(player);
     if (old) api.removeNpc(old);
     experimentByPlayer.delete(player);
-    spawnExperiment(player);
+    spawnForm(player, 0);
   }
 
   /** On the crate, where the shed's own ball lies. */
@@ -575,23 +667,79 @@ module.exports = function registerWitchsHouseQuest(api) {
     }
   }
 
-  /**
-   * Taking the shed's ball before the experiment dies leaves the player weakened and the ball
-   * where it is. Quest Helper's grabBall step also uses the attempt to bring out an experiment that
-   * is missing (for example after a relog inside the shed), so spawn one if none is tracked.
-   */
+  /** Within its walls, for the player; `inShed` is about its ball. */
+  const insideShed = (at) => at.getZ() === 0 && inBounds(at.getX(), at.getY(), SHED);
+
   const inShed = ({ x, y, z }) =>
     Math.abs(x - BALL_SPAWN_TILE.x) <= 2 && Math.abs(y - BALL_SPAWN_TILE.y) <= 2 && z === BALL_SPAWN_TILE.z;
 
+  /** Whether the player has a ball already, the shed's own aside: in the pack, bank, a grave or on the ground elsewhere. */
+  function hasBall(player) {
+    return keeps(player, BALL_ITEM_ID)
+      || itemOnGroundManager.ownedBy(player.getUsername()).some((ground) => {
+        const at = ground.getPosition();
+        return ground.getItem().getId() === BALL_ITEM_ID && !inShed({ x: at.getX(), y: at.getY(), z: at.getZ() });
+      });
+  }
+
+  /** Wiki (Ball): one ball a player, and none after the quest. One dropped elsewhere can be picked up again, for want of another. */
   function handleBallPickup(event) {
-    if (event.groundItemId !== BALL_ITEM_ID || !inShed(event.location ?? {})) return;
-    if (quest.getStage(event.player) >= STAGE_DEFEATED_EXPERIMENT) return;
-    event.handled = true;
-    ensureExperiment(event.player);
-    event.player.sendMessage("The shapeshifter glares at you. You feel slightly weakened.");
-    weaken(event.player);
-    // Until now it only wandered; the glare turns it on the player (faces 666, attacks 668).
-    experimentByPlayer.get(event.player)?.getCombat?.().attack(event.player);
+    const { player } = event;
+    if (event.groundItemId !== BALL_ITEM_ID) return;
+    const stage = quest.getStage(player), fromShed = inShed(event.location ?? {});
+    if (stage >= STAGE_COMPLETE) {
+      event.handled = true;
+      player.sendMessage("Another ball! The witch must have found another one. You decide to leave this one here.");
+    } else if (fromShed && stage < STAGE_DEFEATED_EXPERIMENT) {
+      event.handled = true;
+      guardBall(player);
+    } else if (fromShed ? hasBall(player) : keeps(player, BALL_ITEM_ID)) {
+      event.handled = true;
+      player.sendMessage("You already have the boys ball..."); // the Wiki's spelling, marked [sic]
+    }
+  }
+
+  /**
+   * Taking the shed's ball before the experiment is beaten leaves it where it is: the glare weakens the player and turns
+   * the experiment on them (faces 666, attacks 668). With none there (a relog in the shed) one comes out, with the
+   * Wiki's line for that; whether live also moves the player or drains them then is not recorded.
+   */
+  function guardBall(player) {
+    const there = experimentByPlayer.get(player);
+    if (there) {
+      player.sendMessage("The shapeshifter glares at you. You feel slightly weakened.");
+      weaken(player);
+    } else {
+      player.sendMessage("A shapeshifter appears, and knocks you back from the ball!");
+    }
+    const experiment = there ?? spawnForm(player, 0);
+    if (experiment && !spentForms.has(experiment)) experiment.getCombat?.().attack(player);
+  }
+
+  /**
+   * The wolf is beaten as its body goes, not as it falls (bbe608fb t800-806, b02447e6 t5988-5994): the stage, the message
+   * and, if the shed's own is gone, the ball. Leaving the game or coming back into the shed before that counts too (ours).
+   */
+  function beatExperiment(owner, npc = experimentByPlayer.get(owner)) {
+    if (!npc || !spentForms.has(npc) || npc.getId() !== EXPERIMENT_NPC_IDS.at(-1) || experimentByPlayer.get(owner) !== npc) return;
+    experimentByPlayer.delete(owner);
+    if (quest.getStage(owner) < STAGE_DEFEATED_EXPERIMENT) quest.setStage(owner, STAGE_DEFEATED_EXPERIMENT);
+    owner.sendMessage(FORM_MESSAGES.at(-1)[0]);
+    if (!ballSpawnPresent()) dropBall(owner);
+  }
+
+  /** For a death nobody is credited with, which no death event tells of. */
+  function awaitBody(owner, npc) {
+    later({}, 1, () => {
+      if (experimentByPlayer.get(owner) !== npc) return;
+      if (npc.isRegistered()) awaitBody(owner, npc);
+      else beatExperiment(owner, npc);
+    });
+  }
+
+  function handleExperimentDeath({ npc }) {
+    const owner = npc.getOwner?.();
+    if (owner) beatExperiment(owner, npc);
   }
 
   /** Each shapeshifter form dies into the next; the fourth one stays dead. */
@@ -604,35 +752,34 @@ module.exports = function registerWitchsHouseQuest(api) {
     if (!owner || experimentByPlayer.get(owner) !== npc) return;
 
     if (index === EXPERIMENT_NPC_IDS.length - 1) {
-      experimentByPlayer.delete(owner);
-      if (quest.getStage(owner) < STAGE_DEFEATED_EXPERIMENT) {
-        quest.setStage(owner, STAGE_DEFEATED_EXPERIMENT);
-      }
-      owner.sendMessage(FORM_MESSAGES[index][0]);
-      if (!ballSpawnPresent()) dropBall(owner);
+      if (!spentForms.has(npc)) awaitBody(owner, npc);
+      spentForms.add(npc);
       return;
     }
 
-    const location = npc.getLocation();
-    experimentByPlayer.delete(owner);
-    api.removeNpc(npc);
-    const next = api.spawnNpc({
-      id: EXPERIMENT_NPC_IDS[index + 1],
-      x: location.getX(),
-      y: location.getY(),
-      z: location.getZ(),
-      wanderRadius: EXPERIMENT_WANDER_RADIUS,
-      owner,
-      ownerOnly: true,
-    });
-    if (next) {
-      next.__skipDefaultRespawn = true;
-      experimentByPlayer.set(owner, next);
-      // Each new form fights on at once (the spider's attack sound plays as it appears, tick 712).
-      next.getCombat?.().attack(owner);
-    }
-    for (const line of FORM_MESSAGES[index]) owner.sendMessage(line);
     event.preventDeath = true;
+    if (spentForms.has(npc)) return;
+    spentForms.add(npc);
+    npc.getCombat?.().reset?.();
+    later({}, FORM_CHANGE_DELAY, () => turnInto(owner, npc, index + 1));
+  }
+
+  /**
+   * The tick after a form's last hit (bbe608fb t689-690, b02447e6 t5912-5913) the next one stands on the shed's middle tile
+   * and goes for the player. In six recorded changes it is seen a step from there towards a player to the south, in three
+   * on the tile itself beside one to the north; its sound always comes from the tile. The last form's hold on the player
+   * (single-way combat) makes it give up again, so it waits until it is attacked. For a player who has left the shed, died
+   * or is in a forced move on that tick none comes (ours): their next way in brings out the first form.
+   */
+  function turnInto(owner, npc, index) {
+    if (experimentByPlayer.get(owner) !== npc) return;
+    api.removeNpc(npc);
+    experimentByPlayer.delete(owner);
+    if (!owner.isRegistered() || leaving(owner) || !insideShed(owner.getLocation())) return;
+    spawnForm(owner, index)?.getCombat?.().attack(owner);
+    const { x, y, z: level } = EXPERIMENT_TILE;
+    Sounds.playAreaSound({ soundId: FORM_SOUNDS[index], x, y, level, radius: FORM_SOUND_RADIUS });
+    for (const line of FORM_MESSAGES[index - 1]) owner.sendMessage(line);
   }
 
   function grimTalesStarted(player) {
@@ -673,7 +820,7 @@ module.exports = function registerWitchsHouseQuest(api) {
     }
     if (stage >= STAGE_UNLOCKED_BACK_DOOR) return false;
     player.sendMessage("The door is locked.");
-    startTranscript(api, player, BOY_NPC_ID, PAGE, "the-witch-s-house-attempting-to-open-the-garden-door-without-unlocking-it");
+    talks.play(player, "the-witch-s-house-attempting-to-open-the-garden-door-without-unlocking-it");
     return true;
   }
 
@@ -685,12 +832,12 @@ module.exports = function registerWitchsHouseQuest(api) {
     return true;
   }
 
-  /** Bare hands: the message, then a fifth of the player's Hitpoints a tick later (ticks 204-205). */
+  /** Without them: the message, then a fifth of the Hitpoints the player has (Wiki) a tick later (ticks 204-205). */
   function shock(player) {
     player.sendMessage("As your hands touch the gate you feel a shock.");
     Sounds.sendSound(player, new Sound(GATE_SHOCK_SOUND, 1, 0, 0));
-    const damage = Math.floor(player.getSkillManager().getMaxLevel(Skill.HITPOINTS) * GATE_SHOCK_FRACTION);
-    later(player, GATE_SHOCK_DELAY, () => {
+    const damage = Math.floor(player.getSkillManager().getCurrentLevel(Skill.HITPOINTS) * GATE_SHOCK_FRACTION);
+    soon(player, GATE_SHOCK_DELAY, () => {
       player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, HitMask.RED)]);
     });
   }
@@ -768,27 +915,63 @@ module.exports = function registerWitchsHouseQuest(api) {
     }
   }
 
-  /** Cheese on a mouse hole: the player bends down and the (owner-only) mouse runs out a tick later. */
-  function useCheeseOnHole(event) {
-    const { player } = event;
-    event.handled = true;
-    player.getInventory().deleteNumber(CHEESE_ITEM_ID, 1);
-    player.performAnimation(new Animation(PICKUP_FLOOR_ANIMATION));
-    later(player, MOUSE_DELAY, () => {
-      const tracked = mouseByPlayer.get(player);
-      if (tracked) api.removeNpc(tracked);
-      const mouse = api.spawnNpc({
-        id: MOUSE_NPC_ID,
-        x: MOUSE_TILE.x,
-        y: MOUSE_TILE.y,
-        z: MOUSE_TILE.z,
-        wanderRadius: 1,
-        owner: player,
-        ownerOnly: true,
-      });
-      if (mouse) mouseByPlayer.set(player, mouse);
-      startTranscript(api, player, BOY_NPC_ID, PAGE, "the-witch-s-house-after-dropping-cheese-in-front-of-the-mouse-hole");
+  /**
+   * Cheese on a mouse hole, or dropped beside it (4dfe341f t575, b02447e6 t5714, bf3f07c4 t17404): the player bends down,
+   * and a tick later the cheese is gone and the (owner-only) mouse is out. It is the cheese in the clicked slot: moved or
+   * gone by then, as after a second click on it, no other is taken.
+   */
+  function putCheeseDown(player, slot) {
+    const inventory = player.getInventory(), cheese = inventory.getItems()[slot];
+    reach(player, PICKUP_FLOOR_ANIMATION, REACH_DELAY);
+    soon(player, MOUSE_DELAY, () => {
+      if (inventory.getItems()[slot] !== cheese || cheese?.getId() !== CHEESE_ITEM_ID || cheese.getAmount() <= 0) return;
+      inventory.deleteAtSlot(slot, 1);
+      bringOutMouse(player);
+      for (const [sound, delay] of CHEESE_SOUNDS) Sounds.sendSound(player, new Sound(sound, 1, delay, 0));
+      const box = () => talks.play(player, "the-witch-s-house-after-dropping-cheese-in-front-of-the-mouse-hole");
+      if (!makeRoomForMouse(player)) box();
+      else soon(player, MOUSE_DELAY, box, () => inBounds(player.getLocation().getX(), player.getLocation().getY(), MOUSE_ROOM));
+    }, standing(player));
+  }
+
+  function bringOutMouse(player) {
+    const tracked = mouseByPlayer.get(player);
+    if (tracked) api.removeNpc(tracked);
+    const mouse = api.spawnNpc({
+      id: MOUSE_NPC_ID,
+      x: MOUSE_TILE.x,
+      y: MOUSE_TILE.y,
+      z: MOUSE_TILE.z,
+      wanderRadius: 1,
+      owner: player,
+      ownerOnly: true,
     });
+    if (mouse) mouseByPlayer.set(player, mouse);
+  }
+
+  /** A player on the mouse's own tile steps west as it comes, and their box waits a tick (4dfe341f t576-577). */
+  function makeRoomForMouse(player) {
+    const at = player.getLocation();
+    if (at.getX() !== MOUSE_TILE.x || at.getY() !== MOUSE_TILE.y) return false;
+    player.getMovementQueue().walkStep(-1, 0);
+    return true;
+  }
+
+  function useCheeseOnHole(event) {
+    event.handled = true;
+    putCheeseDown(event.player, event.itemSlot);
+  }
+
+  /** Wiki: "Drop your cheese or use it on the mouse hole." Before and after the quest it is dropped like any other. */
+  function dropCheese(event) {
+    const { player } = event;
+    const stage = quest.getStage(player), at = player.getLocation();
+    if (event.handled || event.itemId !== CHEESE_ITEM_ID || event.dropToGround === false) return;
+    if (stage < STAGE_STARTED || stage >= STAGE_COMPLETE) return;
+    if (at.getZ() !== 0 || !inBounds(at.getX(), at.getY(), MOUSE_ROOM)) return;
+    event.handled = true;
+    event.dropToGround = false;
+    putCheeseDown(player, event.slot);
   }
 
   /** The shed key on the shed door opens it like Open with the key held. */
@@ -815,18 +998,19 @@ module.exports = function registerWitchsHouseQuest(api) {
     event.handled = true;
     const stage = quest.getStage(player);
     if (stage >= STAGE_UNLOCKED_BACK_DOOR) {
-      startTranscript(api, player, BOY_NPC_ID, PAGE, "the-witch-s-house-using-a-magnet-on-the-mouse-using-a-magnet-on-a-mouse-while-the-door-is-unlocked");
+      player.sendMessage(DOOR_ALREADY_UNLOCKED);
       return;
     }
     if (stage < STAGE_FOUND_MAGNET) {
-      startTranscript(api, player, BOY_NPC_ID, PAGE, "the-witch-s-house-using-a-magnet-on-the-mouse-using-a-magnet-without-previously-searching-the-cupboard");
+      player.sendMessage(WRONG_MAGNET);
       return;
     }
-    player.getInventory().deleteNumber(MAGNET_ITEM_ID, 1);
+    player.getInventory().deleteAtSlot(event.slot, 1); // the one used: a dropped magnet can be had twice
     api.removeNpc(tracked);
     mouseByPlayer.delete(player);
     quest.setStage(player, STAGE_UNLOCKED_BACK_DOOR);
-    startTranscript(api, player, BOY_NPC_ID, PAGE, "the-witch-s-house-using-a-magnet-on-the-mouse");
+    for (const [sound, delay] of MAGNET_SOUNDS) Sounds.sendSound(player, new Sound(sound, 1, delay, 0));
+    talks.play(player, "the-witch-s-house-using-a-magnet-on-the-mouse");
   }
 
   /** Reading the diary opens the book and counts as read straight away (tick 357). */
@@ -842,7 +1026,8 @@ module.exports = function registerWitchsHouseQuest(api) {
   // --- Nora and the garden
 
   const noraPatrol = { direction: 1, wait: 0 };
-  const caughtPlayers = new WeakSet();
+  /** Player -> { hold }: caught, and the movement lock the catch itself has put on them, if any yet. */
+  const caught = new WeakMap();
 
   /**
    * Her own patrol, every tick: the area may never see her enter (she spawns inside it), so the
@@ -918,17 +1103,7 @@ module.exports = function registerWitchsHouseQuest(api) {
     return !tilesBetween(to.getX(), to.getY(), from.getX(), from.getY()).some(([x, y]) => tallHedge(x, y, z));
   }
 
-  /** Out next to the Boy with the ball and the shed key taken; the stage stays (tick 958). */
-  function sendToBoy(player) {
-    if (!caughtPlayers.has(player)) return; // already finished by a logout mid-catch
-    caughtPlayers.delete(player);
-    player.getMovementQueue().setBlockMovement(false);
-    if (player.isRegistered?.() === false) return;
-    finishCatch(player);
-  }
-
-  function finishCatch(player) {
-    player.moveTo(new Location(CAUGHT_TILE.x, CAUGHT_TILE.y, CAUGHT_TILE.z));
+  function takeBallAndKey(player) {
     for (const itemId of [BALL_ITEM_ID, SHED_KEY_ITEM_ID]) {
       player.getInventory().deleteNumber(itemId, player.getInventory().getAmount(itemId));
     }
@@ -952,16 +1127,52 @@ module.exports = function registerWitchsHouseQuest(api) {
     Sounds.playAreaSound({ soundId: NORA_HIT_SOUND, x: target.getX(), y: target.getY(), level: target.getZ(), delay: NORA_CURSE_END, radius: NORA_SOUND_RADIUS, source: npc });
   }
 
-  /** She stops for the whole catch and walks on the tick after the teleport. */
+  /**
+   * She stops for the whole catch and walks on the tick after the teleport. The player's own walk goes on past the
+   * curse (cc7613ae t18586-18590, 4dfe341f t668-671); it is held after the last step recorded.
+   */
   function catchPlayer(npc, player) {
-    caughtPlayers.add(player);
+    caught.set(player, { hold: null });
     noraPatrol.wait = CAUGHT_TELEPORT_TICKS;
     npc.getMovementQueue().reset();
-    player.getMovementQueue().setBlockMovement(true).reset();
     npc.setPositionToFace(player.getLocation());
     npc.forceChat("Stop! Thief!");
-    later(npc, CAUGHT_CAST_TICKS, () => castCurse(npc, player));
-    later(npc, CAUGHT_TELEPORT_TICKS, () => sendToBoy(player));
+    goOnWithCatch(npc, player, onTheWay(player), 1);
+  }
+
+  /** A tick of the catch at a time. A death, a teleport or a forced move takes the player out of her hands. */
+  function goOnWithCatch(npc, player, here, tick) {
+    const held = caught.get(player);
+    later({}, 1, () => {
+      if (caught.get(player) !== held) return;
+      if (leaving(player) || !here()) return endCatch(player);
+      if (tick === CAUGHT_CAST_TICKS) castCurse(npc, player);
+      if (tick === CAUGHT_HOLD_TICKS) {
+        const queue = player.getMovementQueue();
+        queue.setBlockMovement(true).reset();
+        held.hold = queue.getBlockMovementGeneration();
+      }
+      if (tick === CAUGHT_TELEPORT_TICKS) return putOut(player);
+      return goOnWithCatch(npc, player, here, tick + 1);
+    });
+  }
+
+  /**
+   * One rule for every end of a catch, ours but for her own teleport: whoever she has caught loses the ball and the shed
+   * key, by a death, a teleport, a forced move or a logout too, so no way out carries the ball past her. A lock that a
+   * death or a teleport has put on the player since is theirs to lift.
+   */
+  function endCatch(player) {
+    const held = caught.get(player), queue = player.getMovementQueue();
+    caught.delete(player);
+    takeBallAndKey(player);
+    if (held.hold === queue.getBlockMovementGeneration() && !taken(player)) queue.setBlockMovement(false);
+  }
+
+  /** Out next to the Boy; the stage stays (b02447e6 t6034). */
+  function putOut(player) {
+    endCatch(player);
+    player.moveTo(new Location(CAUGHT_TILE.x, CAUGHT_TILE.y, CAUGHT_TILE.z));
   }
 
   class WitchsGarden extends Area {
@@ -974,32 +1185,28 @@ module.exports = function registerWitchsHouseQuest(api) {
       return "WitchsGarden";
     }
 
-
+    /** A player whom a death, a teleport or a forced move already has is not caught. */
     process(mobile) {
       if (!mobile.isNpc?.() || mobile.getId() !== NORA_NPC_ID) return;
       const npc = mobile.getAsNpc();
       walkNora(npc);
       for (const player of this.getPlayers()) {
-        if (caughtPlayers.has(player) || !noraHunts(player) || !noraSees(npc, player)) continue;
+        if (caught.has(player) || leaving(player) || !noraHunts(player) || !noraSees(npc, player)) continue;
         catchPlayer(npc, player);
         break;
       }
     }
   }
 
-  /**
-   * A logout or a server stop mid-catch still ends the catch before the save: the ball and the shed key are taken and
-   * the player is saved next to the Boy, as the teleport would have left them.
-   */
-  function endCatch(player) {
-    if (!caughtPlayers.delete(player)) return;
-    player.getMovementQueue().setBlockMovement(false);
-    finishCatch(player);
+  /** What a logout or a server stop settles before the save: a catch ends by the Boy, unless something else has the player. */
+  function settle(player) {
+    if (caught.has(player)) (leaving(player) ? endCatch : putOut)(player);
+    beatExperiment(player);
   }
 
   function handleLogout({ player }) {
     if (!player) return;
-    endCatch(player);
+    settle(player);
     const experiment = experimentByPlayer.get(player);
     if (experiment) api.removeNpc(experiment);
     const mouse = mouseByPlayer.get(player);
@@ -1023,21 +1230,32 @@ module.exports = function registerWitchsHouseQuest(api) {
     completionValue: STAGE_COMPLETE,
     questPoints: 4,
     xpRewards: [{ skillId: Skill.HITPOINTS.getIndex(), amount: 6325, label: "Hitpoints" }],
+    completionJingleId: 154,
+    completionJingleLengthMs: 5869,
+    scrollItemId: BALL_ITEM_ID,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
     buildJournal,
     onReward: grantReward,
   });
 
   api.registerArea(new WitchsGarden());
+  talks.register();
+  api.onNpcInteraction("Boy", { "Talk-to": talkToBoy });
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
+  api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
+  api.onCustomEvent("npc-dialogue:action", handleMessage);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("door:toggle", handleDoorToggle);
   api.onCustomEvent("ladders:climb", claimBasementLadder);
   api.onObjectInteraction(handleObjectInteraction);
   api.onNpcBeforeDeath(handleExperimentBeforeDeath);
+  api.onNpcDeath(handleExperimentDeath);
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.onItemOnNpc(handleItemOnNpc);
+  api.onItemDropPolicy(dropCheese);
   api.onItemAction(handleItemAction);
   api.onGroundItemPickup(handleBallPickup);
   // Wiki (Ball): the spell never reaches the one in the shed.
@@ -1046,6 +1264,6 @@ module.exports = function registerWitchsHouseQuest(api) {
     return groundItem.getItem().getId() === BALL_ITEM_ID && inShed({ x: at.getX(), y: at.getY(), z: at.getZ() });
   }, "I can't reach that!");
   api.onPlayerLogout(handleLogout);
-  settleAtShutdown(api, endCatch);
+  settleAtShutdown(api, settle);
   api.onPlayerLogin(handleLogin);
 };

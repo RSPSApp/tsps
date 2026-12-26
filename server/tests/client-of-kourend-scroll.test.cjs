@@ -29,9 +29,8 @@ test("the client's last line opens the scroll with the quill at live's zoom and 
   const send = session.sendClientPacket.bind(session);
   session.sendClientPacket = (packet) => { packets.push(Buffer.from(packet)); return send(packet); };
   const sent = (packet) => packets.filter((entry) => entry.equals(Buffer.from(packet))).length;
-  // Any jingle: the same packet but for its two id bytes.
-  const [jingle, other] = [Buffer.from(encodePlayJingle(QUEST_COMPLETE_1, 0)), Buffer.from(encodePlayJingle(0, 0))];
-  const jingles = () => packets.filter((p) => p.length === jingle.length && p.every((byte, i) => byte === jingle[i] || jingle[i] !== other[i])).length;
+  const jingle = Buffer.from(encodePlayJingle(QUEST_COMPLETE_1, 6325));
+  const jingles = () => packets.filter((p) => p[0] === jingle[0]).length;
 
   const veos = h.spawn(f, h.core.NpcIdentifiers.VEOS_7, VEOS);
   const lines = await h.converse(f, () => h.talk(f, veos), ["Let's talk about your client..."]);

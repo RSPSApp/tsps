@@ -321,6 +321,7 @@ export class PlayerDeathTask extends Task {
         const droppedItems: Item[] = [];
         const lostUntradeables: Item[] = [];
         const extras: Item[] = [];
+        const fromUntradeables: Item[] = [];
         const layout = PlayerDeathTask.slotLayout(player);
         let dropped = false;
         let pluginHandledDrop = false;
@@ -343,7 +344,10 @@ export class PlayerDeathTask extends Task {
                 handled: false,
                 extraDrops: [] as Item[],
             };
+            // Asked before the hooks: one can make it tradeable.
+            const carriedUntradeable = !item.isPlayerTradeable();
             const handled = PluginManager.emitPlayerDeathItemDrop(deathDropEvent);
+            if (carriedUntradeable && !handled) fromUntradeables.push(item, ...deathDropEvent.extraDrops);
             // Items a hook adds to the death (a ring's imbue paid out as coins) are lost with it: to the grave or the
             // floor, as the rest are, or kept where the death keeps everything.
             for (const extra of deathDropEvent.extraDrops) {
@@ -397,6 +401,7 @@ export class PlayerDeathTask extends Task {
                 items: droppedItems,
                 untradeables: lostUntradeables,
                 extras,
+                fromUntradeables,
                 layout,
             });
             // What the victim's grave took is no loot.

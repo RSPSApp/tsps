@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Haunted Mine",
+  "note": "2026-12-25, branch fix/haunted-mine-rsprox-parity: every descent of the lift swims the player ashore as recorded, landing five ticks after the move, with the recorded line for later descents, and the ghost shuts the valve 25 ticks after it came, unheard, for a player who has caught the lift (73c0ea1a ticks 1349-1374, ade3a5a1 ticks 1208-1233, 8904ca58 ticks 2843-2848). Verified by server/tests/haunted-mine-capture.test.cjs and server/tests/remaining-haunted-valve.test.cjs. Task statuses unchanged."
+}

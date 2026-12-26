@@ -27,7 +27,7 @@ Behaviour comes from the OSRS Wiki and from live captures. The revision 243 tick
 
 Tumeken's shadow is a weapon used everywhere, so it lives in `plugins/items/TumekensShadow.plugin.js` ([tumekens-shadow.md](tumekens-shadow.md)). The raid only answers its `toa:in-tombs` question (`Raid.*`), for the passive's ×4.
 
-The keris partisans live in `plugins/items/Keris.plugin.js` and `plugins/combat/specials/`, and ask the same question. The sun partisan's two raid-only passives (Wiki, no captures): +25% accuracy against an NPC below 25% of its hitpoints, and a kill heals the player who landed the killing hit (`lastDamager` on the NPC death event) by 12 hitpoints, up to 12 over base, for 5 prayer points. Ours: below 5 prayer, or already at the cap, it neither heals nor drains; the heal lands when the NPC's death finishes, where Death Charge's restore does.
+The keris partisans live in `plugins/items/Keris.plugin.js` and `plugins/combat/specials/`, and ask the same question. The sun partisan's two raid-only passives (Wiki, no captures): +25% accuracy against an NPC below 25% of its hitpoints, and a kill heals the player who landed the killing hit (`lastDamager` on the NPC death event) by 12 hitpoints, up to 12 over base, for 5 prayer points. Ours: below 5 prayer, or already at the cap, it neither heals nor drains; the heal lands when the NPC's death finishes, where Death Charge's restore does. Amascut's partisan has +108 stab and +67 strength in the raid, against +58 and +45 anywhere else, the lobby included.
 
 The keris jewels (Eye of the Corruptor, Breach of the Scarab, Jewel of the Sun, Jewel of Amascut) go onto a keris partisan in the inventory by the jewel's own Attach option or by using one on the other (`Items.*`). Captured (rsprox 227/01751, 227/01864, Attach on the first three): the jewel goes, the jewelled partisan takes the keris partisan's slot (227/01864 tick 1148), and the game message names the jewel as the cache does: "You attach the Eye of the Corruptor to your keris partisan." Dismantle on a jewelled partisan (captured on the partisans of corruption and of the sun, 227/01864) puts the keris partisan in its slot and adds the jewel, with no message, sound or animation. Only plain copies are used, as for the ward: with only a preset jewel or partisan, Attach answers the file's "Preset items cannot be used for this.". Ours: Dismantle with a full inventory refuses with the ward's "You don't have enough inventory space."; Attach with no partisan in the inventory does nothing (no capture of it). Not done: attaching to a wielded partisan (the Wiki's 20 March 2024 change refuses it below 80 Attack, no capture), the jewels' Inspect (no recording or Wiki text), and the Jewel of Amascut's line, which follows the other three.
 
@@ -64,6 +64,14 @@ These follow the wiki's *Tombs of Amascut* mechanics:
 - **NPC hitpoints:** base × (1 + 0.4% per raid level) × party factor × path-level factor. The party factor is +90% for each of players two and three, then +60% each. Results are rounded as the Wiki's DPS calculator does: to 10 above 300 HP, to 5 above 100, and not below that. (OpenRune #274's Zebak checkpoints, 580 / 930 / 1,280 solo at raid level 0 / 150 / 300 and 1,760 for two at 150, come out the same.)
 - **NPC accuracy and defence:** attack and defence rolls × (1 + raid level / 250), applied to the roll rather than the Defence level, so drains still bite.
 - **NPC damage:** the same raid-level and path-level factors, capped at 2.5×.
+- **The cap on damage:** the Wiki caps what the raid level adds (+150%, reached at 375) and doesn't say whether the path level's part counts under that cap or on top of it. The recordings differ by attack, so each is here as recorded:
+  - Every recording that decides this is from Leagues V or Grid Master, and every player who recorded had the mastery that takes 15% off damage taken (`server/docs/leagues.md`, [phantom-muspah.md](phantom-muspah.md)). The boulders and elements don't show it: of those players' own 52 boulders at the cap 50 fit as they are and 29 after such a cut, and no whole number gives an element of 36 or 41 after it. The rock does.
+  - On top: Akkha's elements and fire, Ba-Ba's rolling boulders, and her rock in a party (`Room.damageFactorPastCap`).
+    - An element does 12 to 16 times the factors: 17 of 17 hits where the two readings differ fit (01751, 01759, 01762, 01838, 01852, 00581), 7 of 17 under one cap; `01852` 27643 has 41 at path level 5.
+    - A boulder does 13 to 17 times them: 123 of 128 hits at the cap, with all five values at each path level from 3 to 6, and all 18 below it. Under one cap 13 to 17 could never do more than 42; 48 of the 128 did. The other five, and five more under 10, are what the raider had left. Two in ordinary worlds, 39 at raid level 345 and 42 at 355, both fit at path levels 1 and 4 (39 also at 5); their path levels aren't known. At raid levels 700 and 750, which only the temporary worlds reach, the raid level's part is 3.0 (00101 20814, 234/00844).
+    - The rock does 25 times them, 67 to 70 at path levels 3 to 6; less the 15% that is the recorded 57, 58, 59 and 60 (15 hits, `01838` 1532, `01852` 28238 and 24004, `00581` 8204). In the same way all 79 hits on raiders behind cover are 3 times the factors (7, and 6 at raid level 300, path level 6), which ours don't take. That the 15% is in these numbers is inferred: no recording has the uncovered rock in an ordinary world.
+  - Under one cap: Kephri's fireball (144 of 148 hits of 40 and more are whole numbers times 2.5; 60, 57, 55 and 52 at path level 4) and Zebak's volley (97 of 122 hits at path level 3 are whole numbers times 2.5, rounded; with the path level on top 52).
+  - Not known, and left under one cap: Akkha's ordinary hits (of 103, 43 fit on top and 41 under one cap), Ba-Ba's melee and slam (61, `01838` 1536, 62, `01852` 31998, and 69, `01852` 24118, are more than the 60 they can do here), her rock at one raider alone, Zebak's roar.
 - **Damage taken, Deadly Prayers and Quiet Prayers** see every hit, the raid's own included (fireballs, orbs, falling rocks), not only its monsters' ordinary ones:
   - Damage taken counts the hitpoints lost, whatever took them, poison included. In 227/01753, 01757, 01844 and 00554, 868 of 1,037 rises of the counter match to the point; the rest share their tick with food, a bite or regeneration.
   - Deadly Prayers drains a fifth of each of the raid's hits, rounded down (01753: 25 costs 5, 47 costs 9, 50 costs 10). Poison (01753 ticks 4512 to 4632) and a player's own damage (Wiki) cost nothing. Live also spares Akkha's own attacks and some melee hits (01844 tick 2264: 52 for nothing); here those still drain.
@@ -218,7 +226,7 @@ Checked against a main-game rev 243 solo Expert raid (one kill each) and the pub
 
 **Left out of this pass:** the hostile baboon's own hit sound (5977, live's single sample) belongs in `npc-combat-sounds.json`, whose rows are mined from the public corpus; a run of its generator over the captures available here rebuilds a smaller table than the committed one, so the row is not hand-added and the generator or its corpus is the thing to look at first. The barriers' crossing animation and the completion's duration form are the shared layer's and are verified here, not changed. "Mind the Gap" beyond one row and a rock throw that is not followed by a block wait on a recording.
 
-**Still to measure:** whether the player inside a doomed boulder's box at launch + 1 takes a contact (no live sample has him there at launch or launch + 1, so the launch-tick rule is the player's); whether a ring-3 corner of the slam takes damage with its graphic (no live sample has a player on one); the stomp under her (2 ticks here, no live sample); whether the `endtime=180` rock throw exists outside Leagues (every main-game throw was the 210-cycle flight); a second Mind-the-Gap sample at another row (the rows either side of 5408 are untested), a boulder contact's damage at a known raid level (the single live hit is 39 at level 345 against our 14-21 window - a lead, not a rule), and whether the second block at a threshold is its own 9748 after the first block's 9751.
+**Still to measure:** whether the player inside a doomed boulder's box at launch + 1 takes a contact (no live sample has him there at launch or launch + 1, so the launch-tick rule is the player's); whether a ring-3 corner of the slam takes damage with its graphic (no live sample has a player on one); the stomp under her (2 ticks here, no live sample); whether the `endtime=180` rock throw exists outside Leagues (every main-game throw was the 210-cycle flight); a second Mind-the-Gap sample at another row (the rows either side of 5408 are untested), and whether the second block at a threshold is its own 9748 after the first block's 9751.
 
 ## Path of Scabaras and Kephri
 
@@ -233,6 +241,14 @@ each tile of a pair that matched; 6554 range 3 at each tile that flipped back do
 4459 (range 3, delay 155), 6575 (range 6) and 6556 (range 6, delay 180) at the falling tiles. This
 room sent all of them as synths on the player (6561 36 times, 0 as an area sound). 6553 (a tile
 turned up), 2655, 6549, 6559, 6557/6558, 1678 and 6548 stay on the player, as live has them, and so does 6561 at a lights plate: live sends it there as a synth on the player (608 and 609 of the reference raid, the second beside 2655). The addition plates are the same: in `227/01852` each step on the sum plates sends a synth 6561 on the stepping player, the two first steps together and the completing one beside "Puzzle 1 has been completed!", each next to the `toa_scabaras_fx` object it lights.
+
+**The addition tablet's line is the client's colour tag.** Reading it prints `The number @mes_hl_red@31</col> has been
+hastily chipped into the stone.` with the goal in the tag, as two live revision-243 raids send it (31 and 34), and plays 6548
+on the player in the same tick. Older captures (`227/00101`, `235/03429`) carry `<col=ff3045>44</col>`, the form this
+line used before; revision 243 moved it to the tag, like the room's other lines. The RuneLite Tombs of Amascut plugin
+strips tags and reads the goal with `The number @.*@(\d+) has been hastily chipped into the stone.`, so a `<col=ff3045>`
+id left its addition helper without a goal and it drew no solution; the tag fixes that, and the web client and RuneLite
+show the number red.
 
 **Puzzle 5's completion is its pair, not `found_gem`.** Live sends no 2655 when the last pair
 matches (5 of 5 captures): the two positioned 6561s are the completion sound, and `found_gem` is
@@ -610,8 +626,16 @@ full-inventory line, which no capture shows.
   blocked to a 0 sends none: 0 of 30 such ticks). Both captures carry it on the hit
   tick as an area sound and never as a synth on the attacker, so the shared combat-sound table never sends it for him:
   the miner's scoped list keeps it for the other NPC that makes it and leaves it to the room.
-- **Wording and ordering:** the trailing orbs materialise *around* you, and the shadows line goes out a tick after the
+- **Wording and ordering:** the trailing orbs materialise *behind* you, and *around* you with Feeling Special. All nine
+  recorded fights with "around" (`227/00553`, `00554`, `01751`, `01753`, `01757`, `01762`, Leagues V) have memory blasts 2
+  ticks apart, the 32 others with 4 ticks say "behind", as does the main game's `223/00014`. `243/930108` says "around" (2046
+  and 2140) and its memory from 2080 to 2102 fits only the 2-tick blasts. The shadows line goes out a tick after the
   crossing hit (live 4 of 4).
+- **The detonation** goes off 8 ticks after "You have been marked for detonation!" at path levels 0 and 1, 6 at level 3 and
+  4 at levels 4 and 5: 40 of 40 in `227/00581`, `01753`, `01759`, `01838`, `01844`, `01845` and `01852`, all Leagues V. The
+  white tint lasts as long (245, 185 and 125 cycles) in 38 of them; the two with Double Trouble (`01753` 4891 and 4998) have
+  other tints. The Wiki has it faster every two path levels, capping at four, without numbers; the 6 ticks at level 2 are
+  ours, as no recording has it. He attacks again 6 ticks after the special at every level.
 - **Thresholds:** a roll is no more than the hitpoints he has above the next threshold as the attack is made, and pays
   XP for that (1751 with 25, 31, 4 and 47 left is paid for exactly those; the same in 844, 1753, 1757, 1759, 3280, 3429
   and 3431, and no swing there pays for more). It is cut again as it lands if other hits have used up the room, and he
@@ -625,6 +649,20 @@ full-inventory line, which no capture shows.
   none with XP). "Akkha is currently immune to your attacks" goes to the attacker as the attack is made (recording 14
   shadows 2312, swing and line 2316; 1753 swing and line 1158, shadows 1159), never twice within 6 ticks (581 ticks 7615, 7621,
   7627). An immune shadow says so on the swing too (1753 tick 9213).
+- **Fire** (all of it from Leagues V, rev 227: no main-game recording has anybody burning): a hit by the fire quadrant says
+  "You have been set alight!" and brings five flames, 1, 4, 7, 10 and 13 ticks later, a burn a tick after each, and "The fire
+  around you goes out." at 15 (`01757` 30277-30292). Every flame sets those beside alight on its own tick: "Someone has set
+  you alight!" to them, and "You have set someone alight!" at each flame with somebody burning beside to the one who burns
+  (`01845` 1793-1806, `01838` 1060-1073). Beside is where the two stood before that tick's steps (`00581` 7707). A caught fire
+  goes on from the flame it was caught from: five flames from the first, a tick later, and 6 - n from a later one, two ticks
+  later (`01852` 31318-31329, `00581` 5142-5149; 17 of 18, the eighteenth raider died on that tick, `01753` 5014). Another hit
+  starts five flames anew, line and all (`01753` 4953, `01762` 19877 and 19878). All these lines are on the filtered channel
+  (105, 47 of 47). The fire of somebody who leaves the raid is over at once (ours): until their screen has faded they still
+  stand in the room, but nobody can catch it from them any more.
+- **A burn** does 2 or 3, times the raid's factors, with the +150% cap on the raid level's part alone: 4 or 6 at raid level 310
+  and path level 0, 4 or 7 at 300 and 3, 5 or 7 at 500 and 1, 5 or 8 at 500 to 555 and 3 to 5 (121 burns). The Wiki has 5.
+  Below raid level 300 there is no recording. A raider whose fire is out can catch another at once, but never the same one
+  twice; both are ours, no recording shows either.
 - **Stay Vigilant** keeps his style when he has not attacked since the last special: an auto landed is what lets the next
   special switch him, and the special still runs either way. It is latent here, not demonstrable: the room only runs a
   special once its autos are spent, so the no-attack case cannot arise. Live's specials are not gated on landing autos,
@@ -869,6 +907,21 @@ nulled, and the same object carries the phase's own leg graphic. What is left is
 stands 15 tiles from where the player was, exactly the NPC view distance tsps used to cull at - so the arena's view
 distance is the fix, not a line in the room.
 
+**A Warden killed as its core goes back.** A hit can still land on the core as it turns back, 3 ticks before the
+kneeling Warden rises. If that hit kills it, it stays down: the other one has been restored.
+
+**Penetration.** An obelisk hit turns the protection prayers off, with "You've been injured and can't use protection prayers!"
+(a plain game message), and takes 30% of the current Defence, rounded down: 124 to 87 (`227/00553` 11013), 116 to 82 (`01753`
+7126 and 7297; `01759` 4894 and 10952), 117 to 82 (`01852`, seven times) and 107 to 75 (24587). A hit comes before anything
+else that moves the level on the same tick: smelling salts, which give 25 back, at `01852` 19994 (82 to 58 to 83, five ticks
+after another hit) and 25020 (117 to 82 to 107), and a level of the slow recovery at `01759` 7275 (116 to 83). That is 16 of
+16 hits, all Leagues V: no main-game recording has the invocation on, and the Wiki says "lower defence level" without a
+number. All 16 also take 30% of the current Prayer points, rounded down, which the Wiki doesn't name: 85 to 60 (`00553`
+11013). With Deadly Prayers its fifth of the damage goes on top, the 30% being of the points before it: 69 to 43 by a hit of
+32 (`01753` 7126). No other skill falls. Of the 16, 11 are skull bombs, 3 the windmill (`01759` 4894, `01852` 20245 and 24909)
+and 2 the beams (`00553` 11013, `01852` 25020); that lightning does the same is ours. Two of its strikes one tick apart, and
+one that does no damage, aren't recorded: ours takes both levels at each.
+
 **Left out of this section, with the reason:**
 
 | What | Why |
@@ -885,6 +938,7 @@ distance is the fix, not a line in the room.
 ## Simplifications
 
 - **Logout and failure:** see `Raid.onLogout`, `Raid.rejoin` and `Retrieval.*` (built from the Wiki and 227/01762; the chest is the [shared retrieval service](gravestones.md#item-retrieval-services), its fee a grave's by value). A raid that fails with no attempts left loses what every other retrieval service holds; any other death here doesn't, and an unsafe death elsewhere loses the chest's items (Wiki, Death mechanics).
+  - A login's game window is sent after `Raid.rejoin`, and again as the player presses Play on the welcome screen. It closes the raid's panel and has every side tab, so both times the raid opens the panel again (`Raid.showAfterLogin`), and a ghost still has no inventory or worn items tab. The lobby's overlay (773) comes back after Play too.
   - **Hardcore players** (Wiki: a death here is always dangerous, an eject is safe): at the next login, wherever it is, a rejoin that counts as a death costs the status or a group's life, with or without a death invocation, and so does a wipe. One logout costs at most one. A kick or a server update is not the player's doing and costs neither.
   - A member who has died in the encounter is still in it until the party completes or fails the challenge. Their logout is the death they already had, not a second, and an escape crystal does nothing for them: back while the party is still in the raid, they rejoin as a ghost; otherwise a death invocation's wipe takes their items at login, as a living member's logout in the encounter does. A living member's crystal still turns that logout into an eject with everything kept.
   - A member whose death is still under way counts as standing: the team wipe check waits for that death to finish as the raid's, so a failed run stores everyone's items in the chest, also the last to die. A failure also waits for any death under way elsewhere in the raid (10 ticks at most).
@@ -958,8 +1012,9 @@ The first version was written without access to the Wiki or the cache, so it fol
     party figures below stay a fit.
   - From OpenRune: crocodiles enter from one of three sides, a wave comes every 46–50 ticks, and they wake 4 ticks after spawning.
 - **Invocations:**
-  - On a Diet blocks all food, honey locusts included.
-  - Dehydration blocks every potion that restores health, Guthix rests included.
+  - On a Diet blocks all food, honey locusts and Guthix rest included, but not Saradomin brews (Wiki, Changes: hotfix of
+    26 August 2022).
+  - Dehydration blocks nectar, ambrosia, Saradomin brews and Guthix rests.
   - The help invocations cut supplies to 66%, 33% and 10%.
 - **Supplies:** the helpful spirit's chaos pack is rolled (1–8 nectar, 0–6 tears, 0–2 salts, with rare ambrosia and adrenaline), and the power pack has 1 liquid adrenaline. A supply used on the bag goes back in (from OpenRune).
 - **The Wardens' void art:** the map keeps the collapsed floor's "Void" pieces (45726–45738) on plane 2, above the final arena. OSRS builds the room without them. The final room hides them, so they no longer show before the floor starts falling.
@@ -1033,6 +1088,7 @@ As before the ready-up count change, Begin starts the fight if every remaining m
 - **The clock** (6580) is sent on every tick of a raid: `[0, true]` from the entry until the first path is chosen, then counting whole ticks from that tick - the timer's start, "The timer has started!", and the tick `TOA_KICKED_FROM_RAID` goes to 1 - and then, from the win until the party leaves, the run's total with the flag `true` on every tick. That one base is also what the total completion time, the personal bests and the speed tasks are measured from. One raid enters at 64, sends `[0, true]` from 70 to 80, starts its timer at 84 and reads 4 at 88, 517 at its Path of Scabaras start (601), then `[3214, true]` 55 times from 3298 to 3357, four ticks before the exit: 3214 = 3298 - 84, printed as `32:08`. tsps sent 6580 only with the HUD, at room changes (19 sends in a whole raid), so the client's clock was corrected in jumps rather than kept. [rev 243, the timer at 84, the counter at 88 and 601, the frozen 3214 from 3298]
 - **Damage** goes to a running total and to the challenge's own counter on every hit; live writes both 875 times in one raid. The challenge's counter starts again from 0 at each challenge start - at Ba-Ba it goes 0, 56, 58, 98 while the total goes 815, 871, 873, 913. `TOA_KICKED_FROM_RAID` (3211) is 1 from the timer's start until the way out, and is re-sent with the HUD to a player who joins or logs back in after it. [rev 243, Ba-Ba's start at 314; the timer at 84 in one raid and 144 in the other]
 - **Leaving** - either exit - writes `TOA_KICKED_FROM_RAID` 0, zeroes the two damage totals and puts `TOA_MYCONTROLLER` (varp 3603) to -1: live's four writes. The room's two counters (14374/14375) are left to the next challenge start, as live leaves them. Live writes the lobby's controller id (227933) after a completion; that id is not one the cache the plugin reads offers, so both paths send -1. [rev 243, the completion at tick 3361 and the abandon at 569]
+- **Levels after a finished raid** go back to their base, boosted or lowered, on the tick the raider stands in the lobby: 35 of 35 exits in 14 rsprox.net recordings, with skills outside combat as well (`223/00014` 4567-4570, main game: Attack 106 to 82, Defence 98 to 75; `234/03280` 6865-6868: Hitpoints 97 to 81, Prayer 98 to 99, Cooking 83 to 71). None of them left with Hitpoints below the base: ours restores those too. Whoever is killed on the way out gets their levels back with the respawn. Run energy and special attack were full at every exit, so ours leaves them alone. The one recorded abandon (`227/00581` 3915) had every level at its base, and an escape crystal or a logout isn't recorded: those ways out change no level.
 - **The party** follows the exit's reason: a completed run keeps it (the overlay reopens with its names and the board still lists the row, `TOA_CLIENT_PARTYSTATUS` 14345 staying 1) and an abandoned run clears it (14345 goes back to 0 and the overlay reopens with eight dashes). Every other way out - a teleport away, a logout that cannot rejoin, a failed run - is an abandon's. While a teammate is still in the vault, the entrance refuses anyone who has already left the finished raid, so nobody walks back into it and no new run starts until the last raider is out; that refusal's wording is tsps's own, as no capture shows it. [rev 243, ticks 3358-3374 against 566-572]
 - **Abandoning** asks in a message box, not a chat line: box 229 with `busy` 1, the `ad2800` emphasis on "abandon the raid" and "will not", and "Click here to continue"; the two-option menu ("Abandon the raid?", "Yes, abandon the raid." / "No, I want to stay.") opens on that click, not over the box - a multi prompt clears whatever dialogue it is opened on, so opening both at once shows the menu and loses the warning. `busy` comes down as the box closes, by its continue or by walking away from it; live keeps it until four ticks after the choice. [rev 243, box at 562, menu at 564, `busy` 0 at 570]
 - **A wipe** spends an attempt and the room resets: the attempts line's number is `<col=ef1020>`, "You will respawn when your party completes or fails the challenge." goes out only while somebody else is still standing (2/2 party captures, 0/2 solo), and the screen is black for 5 ticks before the HUD returns. [rev 243, the death at 539, the wipe's messages at 541, the screen back at 546]

@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Fairytale II - Cure a Queen",
+  "note": "2026-12-25, branch fix/fairytale-ii-rsprox-parity: The packet test covers #10526, which plays jingle 154 for 5869 ms and draws the four-dose potion at zoom 400, 78,128. rsprox.com babfd30f t28215, bd5a527f t9183 (revision 243, normal worlds). Verified by server/tests/fairytale-ii-scroll.test.cjs. Task statuses unchanged."
+}

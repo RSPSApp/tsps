@@ -1,0 +1,8 @@
+{
+  "item": "Quests/The Feud",
+  "note": "2026-12-25, branch review/the-feud-r3: a gang leader's fighter who has left the world can be sent again, and the words after a fight are only for a player still there with no other box, window or prompt up. Ours, no public recording shows it.",
+  "implementedIn": [
+    "server/tests/the-feud-play.test.cjs",
+    "server/tests/the-feud-exits.test.cjs"
+  ]
+}

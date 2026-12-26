@@ -49,7 +49,7 @@ function fixture(t, at = new core.Location(3189, 3274, 0)) {
     player.setRegistered(false);
     core.TaskManager.cancelTasks(player.getIndex());
   });
-  return { player, connection, messages };
+  return { player, connection, messages, boxes: [] };
 }
 
 /** The player-update tick is not run here: place a moved player and list the NPCs it would send. */
@@ -72,7 +72,7 @@ async function resume(f, choice) {
   f.connection.processTurnPackets();
 }
 
-/** Runs the conversation to its end, answering each option menu from `choices` (1-based). */
+/** Runs the conversation to its end, answering each option menu from `choices` (1-based); its text boxes go to `f.boxes`. */
 async function converse(f, choices = []) {
   const queue = [...choices], seen = [];
   for (let step = 0; step < 200; step++) {
@@ -81,6 +81,7 @@ async function converse(f, choices = []) {
     const pending = MultiChatboxPrompt.getPending(f.player);
     if (!f.player.getDialogueManager().getCurrent() && !pending) return;
     if (pending) seen.push(pending.options.join(" | "));
+    else if (f.player.getPacketSender().isChatboxInterface(229)) f.boxes.push(f.player.getDialogueManager().getCurrent().getText());
     await resume(f, pending ? (queue.shift() ?? 1) : undefined);
   }
   assert.fail("dialogue did not finish; menus: " + seen.slice(0, 12).join(" // "));
@@ -244,6 +245,8 @@ test("the whole Spook-a-thon runs through native dialogue, once per account", as
   }
   assert.equal(f.player.getInventory().getAmount(core.CacheDefinitions.getObjId("cert_pumpkin")), 0, "no tradeables under 24 hours");
   assert.ok(f.messages.includes("You've completed the Halloween event: Spook-a-thon Decoration Contest"));
+  assert.deepEqual(f.messages.filter(text => text.startsWith("You've received a holiday item")), ["hw25_grim_reaper_top", "hw25_grim_reaper_bottoms", "hw25_grim_reaper_gloves", "hw25_chair_obj_reward"]
+    .map(symbol => `You've received a holiday item: <col=ef1020>${core.CacheDefinitions.getItem(core.CacheDefinitions.getObjId(symbol)).name}</col>`));
   tick(2);
   assert.ok(interfaceOpen(f, "eventscroll"), "the event-complete scroll stays open");
   f.player.closeInterruptibleInterfaces();
@@ -409,7 +412,7 @@ test("judging with a full inventory waits for space, then rewards exactly once",
   for (let slot = 0; slot < 26; slot++) f.player.getInventory().setItem(slot, new core.Item(core.ItemIdentifiers.LOGS, 1));
   await talk(f, fred, [1]);
   assert.equal(stage(f), STAGE.JUDGED);
-  assert.ok(f.messages.includes("You need 2 free inventory slots to receive your Halloween event rewards."), f.messages.slice(-3).join(" | "));
+  assert.equal(f.boxes.at(-1), "You need <col=ff0000>2</col> free inventory slots to receive your Halloween event rewards.");
   f.player.getInventory().resetItems();
   await talk(f, fred, [1]);
   assert.equal(stage(f), STAGE.COMPLETE);
@@ -524,5 +527,5 @@ test("rewards that stack onto held stacks are not counted as missing slots", asy
   for (let slot = 4; slot < 25; slot++) f.player.getInventory().setItem(slot, new core.Item(core.ItemIdentifiers.LOGS, 1));
   await talk(f, fred, [1]);
   assert.equal(stage(f), STAGE.JUDGED);
-  assert.ok(f.messages.includes("You need 1 free inventory slot to receive your Halloween event rewards."), f.messages.slice(-2).join(" | "));
+  assert.equal(f.boxes.at(-1), "You need <col=ff0000>1</col> free inventory slot to receive your Halloween event rewards.");
 });

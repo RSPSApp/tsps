@@ -946,7 +946,8 @@ module.exports = function registerBetweenARockQuest(api) {
     if (itemId === GOLD_BAR_ITEM && name === "Anvil") {
       if (!canAskHelmet(player)) return;
       event.handled = true;
-      askGoldHelmet(player);
+      // Another quest may want the bar on the anvil too (Legends' Quest's golden bowl).
+      askGoldHelmet(player, () => api.emitCustomEvent("smithing:gold-bar-on-anvil", { ...event, handled: false }));
     }
   }
 
@@ -1016,23 +1017,27 @@ module.exports = function registerBetweenARockQuest(api) {
 
   /**
    * Smith on an anvil with gold bars (tick 5114): the golden helmet's question, only while the quest still
-   * needs the helmet. Ours: after the quest a Smith click with gold bars (jewellery, say) goes straight to the
-   * smithing interface; the helmet is still made there by using a gold bar on the anvil (handleItemOnObject),
+   * needs the helmet. Ours: after the quest a Smith click with gold bars (jewellery, say) leaves the
+   * other offers in place. The helmet can still be made by using a gold bar on the anvil (handleItemOnObject),
    * the Wiki's "smith it on any anvil".
    */
   function smithAtAnvil(request) {
     const { player } = request;
-    if (stageOf(player) >= STAGE_COMPLETE) return;
+    if (request.handled || request.helmetDeclined || stageOf(player) >= STAGE_COMPLETE) return;
     if (!hasItem(player, GOLD_BAR_ITEM) || !canAskHelmet(player)) return;
     request.handled = true;
-    askGoldHelmet(player, request.proceed);
+    askGoldHelmet(player, () => {
+      const again = { ...request, handled: false, helmetDeclined: true };
+      api.emitCustomEvent("smithing:anvil-smith", again);
+      if (!again.handled) request.proceed?.();
+    });
   }
 
   /**
    * Ours: the capture never answers "No." (its prompts at ticks 2344 and 2350 were left by walking
    * off and by talking to Wemund), so
-   * "No." on Smith goes on to the anvil's usual Smith click (the smithing interface) instead of
-   * ending it; a gold bar used on the anvil has nothing else to do there, so its "No." just closes.
+   * "No." on Smith tries the other offers before ordinary smithing instead of
+   * ending it; for a gold bar used on the anvil it is offered to Legends' Quest's bowl, or just closes.
    */
   function askGoldHelmet(player, otherwise = () => {}) {
     api.sendMultiChatboxPrompt(player, HELMET_PROMPT, "Yes.", () => smithGoldHelmet(player), "No.", () => otherwise());
@@ -1503,6 +1508,13 @@ module.exports = function registerBetweenARockQuest(api) {
     varbitValue: nativeProgress,
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
+    completionJingleId: 152,
+    completionJingleLengthMs: 6325,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
+    scrollTitle: "You have been Between a Rock!",
+    scrollItemId: GOLD_HELMET_ITEM,
+    rewardText: ["2 Quest Points", "5,000 Defence XP", "5,000 Mining XP", "5,000 Smithing XP", "A Rune Pickaxe"],
     questPoints: 2,
     xpRewards: [
       { skillId: Skill.DEFENCE.getIndex(), amount: 5000, label: "Defence" },

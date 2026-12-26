@@ -33,6 +33,21 @@ const DOWN_OPTIONS = ["Climb-down", "Climb down", "Climb Down", "Walk-down", "Wa
  */
 const TOP_FLOOR_OPTIONS = ["Top-floor", "Top-Floor"];
 const BOTTOM_FLOOR_OPTIONS = ["Bottom-floor", "Bottom-Floor"];
+/** What a plain "Climb" asks where both ways are open, as recorded (docs/climbing.md, "A plain Climb"): by kind of loc, then the locs with words of their own. */
+const STAIRS_QUESTION = { title: "Climb up or down the stairs?", up: "Climb up the stairs.", down: "Climb down the stairs." };
+const LADDER_QUESTION = { title: "Climb up or down the ladder?", up: "Climb Up.", down: "Climb Down." };
+/** Ours: no recording asks at a loc that is neither (a rope). */
+const OTHER_QUESTION = { title: "Which way would you like to climb?", up: "Climb up", down: "Climb down" };
+const SHORT_QUESTION = { title: "Select an option", up: "Climb up", down: "Climb down" };
+const OWN_QUESTIONS = new Map([
+  [4569, { title: "Select an option", up: "Climb up.", down: "Climb down." }], // horror_lighthouse_spiralstairs_middle
+  [11889, SHORT_QUESTION], // fai_darkwiztower_spiralstairs_middle
+  [12537, { title: "Which way do you want to go?", up: "Up", down: "Down" }], // fai_wiztower_spiralstairs_middle
+  [14736, SHORT_QUESTION], // wild6_spiralstairs_middle
+  [14747, SHORT_QUESTION], // wild_ladder_middle
+  [52631, { title: "Climb up or down the stairs?", up: "Climb up.", down: "Climb down." }], // fortis_wooden_spiralstairs_middle
+  [56233, { ...LADDER_QUESTION, top: "Climb all the way up." }], // grandtree_laddermiddle_bottom
+]);
 let pluginApi;
 let TaskManager;
 
@@ -80,15 +95,17 @@ function interactObjectName(event) {
  * Staircases are walked, not climbed: live sends no animation for any of them, only the
  * teleport, on the tick a ladder would start its climb animation (rsprox captures: Varrock,
  * Falador, Civitas, Keldagrim, Paterdomus and Dark Wizards' Tower staircases, e.g. local
- * 1001607, 1001580, 1002048, 1002089). Ladders, trapdoors and ropes keep the climb.
+ * 1001607, 1001580, 1002048, 1002089). Steps are walked too (rsprox 3013, 3250 and 331, and 75
+ * from a Leagues V world). Ladders, trapdoors and ropes keep the climb.
  */
 function isStaircase(name) {
-  return typeof name === "string" && /stair/i.test(name);
+  return typeof name === "string" && /stair|^steps$/i.test(name);
 }
 
 /** The climb animation for this op: none when the caller says so or the object is a staircase. */
 function climbAnimation(event, animation) {
   if (event.animate === false) return null;
+  if (Number.isInteger(event.animation)) return new Animation(event.animation);
   if (event.animate === true) return animation;
   return isStaircase(interactObjectName(event)) ? null : animation;
 }
@@ -144,7 +161,8 @@ function climbMessage(event) {
 /**
  * Callers may pass an explicit `destination` (ladders:climbUp custom event), an `onArrival`
  * callback, run once the climb has landed, `animate: false` (or `true`) to override the
- * default animation (none for staircases, the climb for everything else), an `onStart` callback,
+ * default animation (none for staircases, the climb for everything else), an `animation` id where
+ * live plays another one, an `onStart` callback,
  * run as the climb animation starts (so never for a climb without one), and `arriveDelay: false`
  * for a loc live climbs a tick sooner after a walk up to it, or
  * an object interaction event carrying the ladder's `location` and the tile the
@@ -199,27 +217,30 @@ function climbDown(event, toEnd = false) {
     sound: event.sound, soundDelay: event.soundDelay }, animation);
 }
 
+function climbQuestion(event) {
+  const own = OWN_QUESTIONS.get(event.objectId);
+  if (own) return own;
+  const name = interactObjectName(event) ?? "";
+  if (isStaircase(name)) return STAIRS_QUESTION;
+  return /ladder/i.test(name) ? LADDER_QUESTION : OTHER_QUESTION;
+}
+
 /**
  * Ambiguous "Climb" option (the mill's first-floor ladder offers it as the
  * left-click). Ask which way instead of guessing, then hand off to the normal
- * named handlers; the up/down options only fire if the player hasn't moved.
+ * named handlers; the options only fire if the player hasn't moved.
  */
 function promptClimb(event) {
   const { player } = event;
   const start = player.getLocation().clone();
   const sourceLocation = { x: start.getX(), y: start.getY(), z: start.getZ() };
-  return pluginApi.sendMultiChatboxPrompt(
-    player,
-    "Which way would you like to climb?",
-    "Climb up",
-    () => {
-      if (player.getLocation().equals(start)) climbUp({ ...event, destination: undefined, sourceLocation });
-    },
-    "Climb down",
-    () => {
-      if (player.getLocation().equals(start)) climbDown({ ...event, destination: undefined, sourceLocation });
-    }
-  );
+  const going = (climbWay, toEnd) => () => {
+    if (player.getLocation().equals(start)) climbWay({ ...event, destination: undefined, sourceLocation }, toEnd);
+  };
+  const { title, up, down, top } = climbQuestion(event);
+  const options = [up, going(climbUp), down, going(climbDown)];
+  if (top) options.push(top, going(climbUp, true));
+  return pluginApi.sendMultiChatboxPrompt(player, title, ...options);
 }
 
 /**
@@ -232,8 +253,22 @@ function claimedElsewhere(event) {
   return request.handled;
 }
 
+/**
+ * The one way a plain "Climb" leads, or null. Live asks "Climb up or down the stairs?" only at the
+ * middle of a flight, a loc that has Climb-up and Climb-down too (16672 and 12965, rsprox.com
+ * 3fb34705@3556 and 4055). One whose only option is "Climb" just goes (rsprox 1049, 1702, 2320, 3013).
+ */
+function onlyWay(object, loadMaps = true) {
+  if (!object || !ClimbLinks.climbsUnnamed(object.getId())) return null;
+  const ways = ClimbLinks.directions(object, loadMaps);
+  return ways.length === 1 ? ways[0] : null;
+}
+
 function climbOption(event) {
-  return claimedElsewhere(event) || promptClimb(event);
+  if (claimedElsewhere(event)) return true;
+  const way = onlyWay(event.object);
+  if (way === null) return promptClimb(event);
+  return way === ClimbLinks.UP ? climbUp(event) : climbDown(event);
 }
 
 function climbUpOption(event) {
@@ -269,7 +304,7 @@ function travelDestinations(object, action) {
     return at ? [{ label: action, to: [at.getX(), at.getY(), at.getZ()] }] : [];
   }
   if (!CLIMBABLE_NAMES.includes(name)) return [];
-  const directions = label === "climb" ? [1, -1]
+  const directions = label === "climb" ? [onlyWay(object, false) ?? [1, -1]].flat()
     : [...UP_OPTIONS, ...TOP_FLOOR_OPTIONS].some(option => option.toLowerCase() === label) ? [1]
     : [...DOWN_OPTIONS, ...BOTTOM_FLOOR_OPTIONS].some(option => option.toLowerCase() === label) ? [-1] : [];
   return directions.flatMap(direction => {

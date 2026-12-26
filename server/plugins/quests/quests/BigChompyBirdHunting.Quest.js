@@ -1016,8 +1016,9 @@ module.exports = function registerBigChompyBirdHuntingQuest(api) {
   function handleItemOnNpc(event) {
     const npcId = event.npcId ?? event.target?.getId?.();
     if (npcId === SWAMP_TOAD && [OGRE_BELLOWS_1, OGRE_BELLOWS_2, OGRE_BELLOWS_3].includes(event.itemId)) {
-      inflateToad({ ...event, npc: event.npc ?? event.target });
-      if (inflating.has(event.npc ?? event.target)) event.handled = true;
+      const toad = { ...event, npc: event.npc ?? event.target };
+      inflateToad(toad);
+      if (toad.handled || inflating.has(toad.npc)) event.handled = true;
       return;
     }
     if (!RANTZ_NPC_IDS.has(npcId)) return;
@@ -1361,6 +1362,7 @@ module.exports = function registerBigChompyBirdHuntingQuest(api) {
     scrollItemZoom: SCROLL_ITEM_ZOOM,
     scrollItemPosition: SCROLL_ITEM_POSITION,
     completionJingleId: COMPLETION_JINGLE,
+    completionJingleLengthMs: 5869,
     rewardItemLabel: "An Ogre Bow",
     otherRewards: ["Ability to make Ogre Arrows"],
     buildJournal,

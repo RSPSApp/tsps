@@ -11,6 +11,7 @@ const RANGED_INTERFACES = new Set([
 ]);
 const BOW_INTERFACES = new Set(["SHORTBOW", "LONGBOW", "DARK_BOW"]);
 const CROSSBOW_INTERFACES = new Set(["CROSSBOW", "KARILS_CROSSBOW"]);
+const BAG_SLOTS = 28;
 const ANCIENT_ICE = ["Ice Barrage", "Ice Blitz", "Ice Burst", "Ice Rush"];
 
 /** Item ids for the identifier names in data/combat.json (unknown names are skipped). */
@@ -18,13 +19,15 @@ function ids(sdk, keys) {
   return (keys ?? []).map((key) => sdk.data.cache.items[key]).filter(Number.isInteger);
 }
 
-/** The combat lists by item id: spec and KO weapons, arrows, bolts, the special cases. */
+/** The combat lists by item id: spec weapons, heavy weapons (worth a plain finishing swing), KO weapons (both), arrows, bolts, the special cases. */
 function combatIds(sdk) {
   const specials = Object.fromEntries(Object.entries(COMBAT.specialCases ?? {}).map(([name, key]) => [name, sdk.data.cache.items[key] ?? -1]));
   const spec = ids(sdk, COMBAT.specWeapons);
+  const heavy = ids(sdk, COMBAT.koWeapons);
   return {
     specWeapons: new Set(spec),
-    koWeapons: new Set([...spec, ...ids(sdk, COMBAT.koWeapons)]),
+    koWeapons: new Set([...spec, ...heavy]),
+    heavyWeapons: new Set(heavy),
     arrows: new Set(ids(sdk, COMBAT.arrows)),
     bolts: new Set(ids(sdk, COMBAT.bolts)),
     specAmmo: Object.fromEntries(Object.entries(COMBAT.specAmmo ?? {}).map(([weapon, ammo]) => [sdk.data.cache.items[weapon], ids(sdk, ammo)])),
@@ -75,10 +78,16 @@ function kitStyle(sdk) {
   return "melee";
 }
 
+/** A two-handed weapon puts the shield away too: with a full bag the game refuses it ("Not enough space in your inventory."). */
+function noRoomFor(sdk, itemId) {
+  if (!item(sdk, itemId)?.twoHanded || wornId(sdk, "shield") <= 0 || weaponId(sdk) <= 0) return false;
+  return sdk.client.read.inventory(self(sdk)).filter((entry) => entry?.id > 0).length >= BAG_SLOTS;
+}
+
 /** The Wield/Wear option of an item in the inventory; true when clicked. */
 function equip(sdk, itemId) {
   const slot = slotOf(sdk, itemId);
-  if (slot < 0) return false;
+  if (slot < 0 || noRoomFor(sdk, itemId)) return false;
   const actions = item(sdk, itemId)?.actions ?? [];
   const option = actions.find((label) => /^(wield|wear|equip|hold)$/i.test(label ?? "")) ?? "Wield";
   sdk.client.write.useItem(slot, option);
@@ -120,11 +129,55 @@ function equipStyleGear(sdk, style) {
   return changed;
 }
 
+/**
+ * A weapon in the bag to fight with in place of the one it holds (a staff out of runes, a melee weapon out of reach): `{ id, style }`,
+ * one that is not a special attack weapon first; not another staff, one it cannot wield or one with nothing to fire. Null with none.
+ */
+function otherWeapon(sdk, combat = null, styles = ["melee", "ranged"]) {
+  const me = self(sdk);
+  const carried = [...sdk.client.read.inventory(me), ...sdk.client.read.equipment(me)].map((entry) => entry?.id);
+  const found = sdk.client.read.inventory(me).map((entry) => {
+    const def = item(sdk, entry?.id);
+    const style = styleOfInterface(def?.weaponInterface);
+    if (!styles.includes(style)) return null;
+    const ammo = def.ranged && !def.ranged.selfAmmo ? def.ranged.ammo ?? [] : null;
+    if (ammo?.length && !ammo.some((id) => carried.includes(id))) return null;
+    return sdk.client.queries.canWear(me, entry.id) ? { id: entry.id, style } : null;
+  }).filter(Boolean);
+  return found.find(({ id }) => !combat?.specWeapons?.has(id)) ?? found[0] ?? null;
+}
+
 /** The combat spell it casts: an ice spell it can cast on the ancient book, else its autocast spell. */
 function offensiveSpell(sdk) {
   const me = self(sdk);
   const spells = sdk.client.read.spellbook(me) === "ancient" ? ANCIENT_ICE : [sdk.client.read.autocastSpell(me)].filter(Boolean);
   return spells.find((spell) => sdk.client.queries.canCast(me, spell)) ?? null;
+}
+
+/**
+ * The hardest hitting heavy weapon in the inventory for a plain swing, or null: one it can wield, with more strength than the weapon
+ * it holds, that has no special (a rune two-handed sword, a ket-om) or one it lacks the energy for (a godsword after its special).
+ */
+function heavyWeaponCarried(sdk, combat) {
+  const me = self(sdk);
+  const strength = (id) => Number(item(sdk, id)?.bonuses?.[10] ?? 0);
+  const energy = sdk.client.read.specialEnergy(me);
+  let best = null;
+  for (const entry of sdk.client.read.inventory(me)) {
+    const id = entry?.id;
+    if (!combat.heavyWeapons.has(id) || strength(id) <= strength(best ?? weaponId(sdk)) || !sdk.client.queries.canWear(me, id)) continue;
+    const special = combat.specWeapons.has(id) ? sdk.data.server.special(id) : null;
+    if (!special || energy < special.drain) best = id;
+  }
+  return best;
+}
+
+/** Draws a weapon for one blow, and remembers the shield a two-handed one puts away. */
+function draw(sdk, state, itemId) {
+  const shield = wornId(sdk, "shield");
+  if (!equip(sdk, itemId)) return false;
+  if (shield > 0) state.mainShield = shield;
+  return true;
 }
 
 /** A weapon in the inventory whose special it may use: `{ weaponId, slot, special }`, its plan's spec weapon first. */
@@ -142,7 +195,7 @@ function specWeaponCarried(sdk, combat) {
  */
 function rememberMainWeapon(sdk, state, combat) {
   const weapon = weaponId(sdk);
-  if (weapon > 0 && (state.mainWeapon == null || (combat.specWeapons.has(state.mainWeapon) && !combat.specWeapons.has(weapon)))) {
+  if (weapon > 0 && (state.mainWeapon == null || (combat.specWeapons.has(state.mainWeapon) && !combat.koWeapons.has(weapon)))) {
     state.mainWeapon = weapon;
     state.mainAmmo = ammoId(sdk) > 0 ? ammoId(sdk) : null;
   }
@@ -150,6 +203,6 @@ function rememberMainWeapon(sdk, state, combat) {
 }
 
 module.exports = {
-  combatIds, weaponId, ammoId, slotOf, styleOf, styleOfInterface, kitStyle, equip, use, equipStyleGear, offensiveSpell,
-  specWeaponCarried, rememberMainWeapon, BOW_INTERFACES, CROSSBOW_INTERFACES, RANGED_INTERFACES, STAFF_INTERFACES,
+  combatIds, weaponId, ammoId, slotOf, styleOf, styleOfInterface, kitStyle, equip, use, equipStyleGear, otherWeapon, offensiveSpell,
+  specWeaponCarried, heavyWeaponCarried, draw, rememberMainWeapon, BOW_INTERFACES, CROSSBOW_INTERFACES, RANGED_INTERFACES, STAFF_INTERFACES,
 };

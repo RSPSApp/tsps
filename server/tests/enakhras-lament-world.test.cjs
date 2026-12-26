@@ -10,6 +10,7 @@
 // - the magic barrier is crossed on foot both ways and stays solid otherwise.
 // Run from server/: node --test tests/enakhras-lament-world.test.cjs
 const assert = require('node:assert/strict');
+require('./helpers/clean-hook-log.cjs');
 const { before, after, test } = require('node:test');
 const h = require('./quest-capture-harness.cjs');
 
@@ -21,6 +22,8 @@ const STATUE_TILE = [3189, 2925, 0];
 
 before(async () => {
   h.key = 'enakhras_lament';
+  // The world's noticeboard save stays as it was.
+  require('../plugins/skills/shootingstars/Noticeboard.ShootingStars').resetForTests();
   await h.setup([
     [DOOR_X, DOOR_Y], [3190, 2925], [3148, 2937], [3194, 2925], [3189, 2888], [3146, 2908],
     [3124, 9329], [3087, 9333], [3120, 9289], [3081, 9306], [3104, 9312], [3104, 9319],
@@ -45,6 +48,7 @@ const DOORS = {
   'south-east': [11070, [3129, 9290], 'STONE_RIGHT_LEG', 1 << 8, 1555, 27],
 };
 const BITS = 'quest.enakhras_lament.bits';
+const boulders = (f) => [1598, 1599, 1600, 1601].map((id) => f.player.getPacketSender().getVarbit(id));
 const ALL_LOCKS = 0b1111 << 8;
 const Z_LOCK = 1 << 25;
 /** [limbs of a door carried, whether its lock is set] */
@@ -96,7 +100,10 @@ test('the north limb door plays its scene, then opens only for its player', asyn
   const at = area.toSource(f.player.getLocation());
   assert.deepEqual([at.getX(), at.getY()], [3129, 9327]);
   assert.deepEqual(cast(f), [[3581, 3130, 9328]], 'Enakhra stands on the top floor');
+  until(18);
+  assert.deepEqual(boulders(f), [0, 0, 0, 0], 'east stays shut until the first limb scene finishes');
   until(19);
+  assert.deepEqual(boulders(f), [0, 1, 0, 0], 'the first arm lock opens only east');
   assert.deepEqual(lines.map(([, line]) => line), ["Enakhra: At last, it's complete. A temple fit for my lord."]);
   assert.deepEqual(where(f), TILE.north, 'the player is back at the door');
   assert.equal(f.player.getArea(), null);
@@ -104,7 +111,7 @@ test('the north limb door plays its scene, then opens only for its player', asyn
   assert.equal(h.core.ObjectManager.ownedObjectsShownTo(f.player).length, 0, 'the door is still shut');
 
   await h.dispatch(f, { type: 'object_option', id: DOOR, x: DOOR_X, y: DOOR_Y, clickType: 1 });
-  h.ticks(f, 1);
+  assert.deepEqual(where(f), [DOOR_X, DOOR_Y, 0], 'the click walks its player through');
   assert.ok(h.core.ObjectManager.hiddenMapObjectsFor(f.player).some((o) => o.getId() === DOOR
     && o.getLocation().getX() === DOOR_X && o.getLocation().getY() === DOOR_Y),
   'the shared closed leaf is hidden for the opener');
@@ -118,10 +125,7 @@ test('the north limb door plays its scene, then opens only for its player', asyn
   h.ticks(bystander, 4);
   assert.ok(bystander.player.getLocation().getX() > DOOR_X, 'a bystander cannot walk through another player\'s open quest door');
 
-  await h.dispatch(f, { type: 'move', worldX: DOOR_X - 1, worldY: DOOR_Y, modifierFlags: 0, run: false });
-  h.ticks(f, 4);
-  assert.equal(f.player.getLocation().getX(), DOOR_X - 1, 'the opener walks through the open doorway');
-
+  await h.dispatch(f, { type: 'object_option', id: DOOR, x: DOOR_X, y: DOOR_Y, clickType: 1 });
   h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
   assert.equal(h.core.ObjectManager.hiddenMapObjectsFor(f.player).length, 0, 'logout restores the map door');
   assert.equal(h.core.ObjectManager.ownedObjectsShownTo(f.player).length, 0, 'logout removes the owner open leaf');
@@ -169,6 +173,7 @@ test('the south-east scene: the bones rise as a skeleton and fall apart again', 
   until(20);
   assert.deepEqual([cast(f), bonepile()], [[[3581, 3129, 9286]], 1]);
   until(27);
+  assert.deepEqual(boulders(f), [0, 1, 0, 0], 'the first lock can also be a leg');
   assert.deepEqual(where(f), TILE['south-east']);
   assert.deepEqual(lines.map(([tick]) => tick - start), [10, 21]);
 });
@@ -187,6 +192,58 @@ for (const [side, [door, tile, limb, bit, sound, end]] of Object.entries(DOORS))
     f.calls.length = 0;
     await h.clickObject(f, door, tile);
     assert.deepEqual(soundsOf(f), [sound]);
+  });
+}
+
+/**
+ * The eight locked doors, once unlocked: [door, the tile it stands on, the tile beyond, its open leaf's id, sound]. Recorded crossings: north 545344de
+ * 3627, north-west 3707 and 7471478c 4688 back, south-west 3785 and 4592 back, south-east 4501, Z 3884, R 4739.
+ */
+const CROSSINGS = { ...Object.fromEntries(Object.entries(DOORS).map(([side, [id, tile, , , sound]]) => [side, [id, tile, sound]])),
+  Z: [11051, null, 1555], M: [11053, null, 1555], R: [11055, null, 1555], K: [11057, null, 1555] };
+/** Where each recorded click took its player: [from, to]. */
+const RECORDED = { north: [[3127, 9337], [3126, 9337]], 'north-west': [[3079, 9335], [3079, 9334]], 'south-west': [[3081, 9287], [3082, 9287]],
+  'south-east': [[3129, 9290], [3129, 9289]], Z: [[3104, 9305], [3104, 9306]], R: [[3104, 9319], [3104, 9318]] };
+const ALL_OPEN = ALL_LOCKS | [25, 26, 27, 28].reduce((bits, bit) => bits | (1 << bit), 0);
+const leaves = (f) => [h.core.ObjectManager.hiddenMapObjectsFor(f.player), h.core.ObjectManager.ownedObjectsShownTo(f.player)]
+  .map((objects) => objects.map((o) => [o.getId(), o.getLocation().getX(), o.getLocation().getY()]));
+
+for (const [side, [id, at, sound]] of Object.entries(CROSSINGS)) {
+  test(`the ${side} door walks its player one tile through on the click, both ways, and is shut two ticks later`, async (t) => {
+    const tile = at ?? mapObject(id, 0);
+    const [dx, dy] = [[-1, 0], [0, 1], [1, 0], [0, -1]][h.core.RegionManager.mapObjectsAt(...tile, 0).find((o) => o.getId() === id).getFace()];
+    const beyond = [tile[0] + dx, tile[1] + dy];
+    for (const [from, to] of [[tile, beyond], [beyond, tile]]) for (const run of [false, true]) {
+      const f = h.actor(t, { stage: 14, at: [...from, 0], attributes: { [BITS]: ALL_OPEN } });
+      f.player.setRunning(run);
+      h.ticks(f, 2);
+      f.calls.length = 0;
+      const steps = [where(f).slice(0, 2)];
+      await h.dispatch(f, { type: 'object_option', id, x: tile[0], y: tile[1], clickType: 1 });
+      steps.push(where(f).slice(0, 2));
+      const open = [[[id, ...tile]], [[id + 1, ...beyond]]];
+      assert.deepEqual([leaves(f), soundsOf(f)], [open, [sound]], 'open with the click');
+      h.tick(f);
+      steps.push(where(f).slice(0, 2));
+      assert.deepEqual(leaves(f), open, 'and the tick after');
+      h.tick(f);
+      steps.push(where(f).slice(0, 2));
+      assert.deepEqual(leaves(f), [[], []], 'shut two ticks later');
+      assert.deepEqual(steps, [from, to, to, to], 'one step');
+      assert.equal(f.player.isRunningReturn(), run);
+    }
+    if (RECORDED[side]) {
+      const f = h.actor(t, { stage: 14, at: [...RECORDED[side][0], 0], attributes: { [BITS]: ALL_OPEN } });
+      await h.clickObject(f, id, tile);
+      assert.deepEqual(where(f).slice(0, 2), RECORDED[side][1], 'as recorded');
+    }
+    // Nobody can click it from anywhere else: the tiles beside it are rock.
+    for (const [bx, by] of [[dy, dx], [-dy, -dx]]) assert.ok(h.core.RegionManager.blocked(new h.core.Location(tile[0] + bx, tile[1] + by, 0), null));
+    const frozen = h.actor(t, { stage: 14, at: [...tile, 0], attributes: { [BITS]: ALL_OPEN } });
+    h.ticks(frozen, 2);
+    frozen.player.getMovementQueue().setBlockMovement(true);
+    await h.dispatch(frozen, { type: 'object_option', id, x: tile[0], y: tile[1], clickType: 1 });
+    assert.deepEqual([where(frozen).slice(0, 2), leaves(frozen)], [tile, [[], []]], 'one who cannot walk leaves it shut');
   });
 }
 
@@ -302,7 +359,32 @@ test('item use on the map statue progresses body, chisel and head without replac
     && (head.player.getAttribute('quest.enakhras_lament.bits') & (1 << 12)) !== 0);
   assert.equal(head.player.getInventory().getAmount(I.STONE_HEAD), 0, 'the stone head was consumed');
   assert.ok((head.player.getAttribute('quest.enakhras_lament.bits') & (1 << 12)) !== 0, 'the head-placed bit is set');
+  assert.deepEqual(boulders(head), [0, 0, 0, 0], 'the fall leaves all boulders shut');
   assert.equal(mapStatue().length, 1, 'the statue multiloc remains after placing the head');
+});
+
+test('an early teleport allows a return on foot through east without unlocking other rooms', async (t) => {
+  const f = h.actor(t, { stage: 10, at: [3130, 9327, 0] });
+  f.player.moveTo(new h.core.Location(3194, 2907, 0));
+  h.ticks(f, 2);
+  assert.deepEqual(boulders(f), [0, 0, 0, 0]);
+  await h.dispatch(f, { type: 'move', worldX: 3194, worldY: 2924, modifierFlags: 0, run: false });
+  h.ticks(f, 25);
+  assert.deepEqual(where(f), [3194, 2924, 0]);
+  assert.deepEqual(boulders(f), [0, 1, 0, 0]);
+  await h.clickObject(f, 11046, [3194, 2925]);
+  assert.deepEqual(where(f), [3124, 9328, 1]);
+  assert.deepEqual(boulders(f), [0, 0, 0, 0], 'the temporary route closes inside');
+  await h.clickObject(f, 11042, [3127, 9329]);
+  assert.equal(where(f)[2], 0, 'the ladder leads back into the starting room');
+});
+
+test('login beside east offers a return only after the fall', (t) => {
+  for (const stage of [9, 11]) {
+    const f = h.actor(t, { stage, at: [3194, 2924, 0] });
+    f.connection.sendPlayerBootstrap();
+    assert.deepEqual(boulders(f), [0, Number(stage === 11), 0, 0]);
+  }
 });
 
 test('all four sand piles and recorded secret entrances land on their clear tiles', async (t) => {
@@ -377,15 +459,12 @@ test('chiselling the blocks and the camel head sends the recorded line, animatio
 test('placing and chiselling the statue sends the recorded animation and sound', async (t) => {
   const { ItemIdentifiers: I } = h.core;
   const at = [3190, 2924, 0];
-  for (const [label, stage, item, animation, sound, attributes] of [
+  for (const [label, stage, item, animation, sound] of [
     ['base', 3, I.SANDSTONE_BASE, 810, 1550],
     ['body', 6, I.SANDSTONE_BODY, 810, 1550],
     ['chisel', 7, I.CHISEL, 3102, 2586],
-    ['head', 9, I.STONE_HEAD, 810, 1550, {
-      'quest.enakhras_lament.head-choice': 1, 'quest.enakhras_lament.head-made': 1, [BITS]: 1 << 4,
-    }],
   ]) {
-    const f = h.actor(t, { stage, items: [item], at, attributes });
+    const f = h.actor(t, { stage, items: [item], at });
     await itemOnObject(f, item, STATUE_PARENT, STATUE_TILE);
     assert.deepEqual(animationsOf(f), [animation], `${label}: animation`);
     assert.ok(soundsOf(f).includes(sound), `${label}: sound`);
@@ -409,7 +488,7 @@ test('a limb lock sends its line with the headache, a sigil lock opens a message
   assert.deepEqual(sigilOf(sigil), [0, true, 14], 'the lock takes the sigil as the box is continued');
   assert.equal(h.core.ObjectManager.ownedObjectsShownTo(sigil.player).length, 0, 'the door is still shut');
   sigil.calls.length = 0;
-  await h.clickObject(sigil, 11051, z);
+  await h.dispatch(sigil, { type: 'object_option', id: 11051, x: z[0], y: z[1], clickType: 1 });
   assert.deepEqual(soundsOf(sigil), [1555], 'it opens on the next click');
   assert.equal(h.core.ObjectManager.ownedObjectsShownTo(sigil.player).length, 1);
 });
@@ -455,12 +534,12 @@ test('the camel pedestal answers in message boxes', async (t) => {
   const { ItemIdentifiers: I } = h.core;
   const pedestal = [3104, 9312];
   const clay = h.actor(t, { stage: 14, items: [I.SOFT_CLAY], at: [3104, 9311, 1] });
-  await itemOnObject(clay, I.SOFT_CLAY, 10988, pedestal);
+  await itemOnObject(clay, I.SOFT_CLAY, 10987, pedestal);
   feedback(clay, {
     box: 'You press the soft clay into the hollow, and make a positive mould of it.', animations: [810],
   }, 'clay');
   const head = h.actor(t, { stage: 14, items: [I.STONE_HEAD_5], at: [3104, 9311, 1] });
-  await itemOnObject(head, I.STONE_HEAD_5, 10988, pedestal);
+  await itemOnObject(head, I.STONE_HEAD_5, 10987, pedestal);
   feedback(head, { box: 'You place the stone head into the hollow. It fits exactly.', animations: [810], sounds: [1558] }, 'head');
   await h.continueLine(head);
   assert.equal(h.shown(head)?.text, 'Ow, not another headache...', 'the headache follows the box');
@@ -556,7 +635,7 @@ test('the wall and its rubble send the recorded feedback', async (t) => {
   const { ItemIdentifiers: I } = h.core;
   const attributes = { [BITS]: GLOBES };
   const rubble = h.actor(t, { stage: 18, at: [3107, 9295, 1], attributes });
-  await h.dispatch(rubble, { type: 'object_option', id: 34663, x: 3108, y: 9295, clickType: 1 });
+  await h.dispatch(rubble, { type: 'object_option', id: 11040, x: 3108, y: 9295, clickType: 1 });
   for (let i = 0; i < 4 && rubble.animations.length === 0; i++) h.tick(rubble);
   assert.equal(rubble.player.getInventory().getAmount(I.SANDSTONE_5KG_), 0, 'no stone with the animation');
   h.tick(rubble);
@@ -609,4 +688,17 @@ test('a sigil pedestal, and the furnace, ice and boneguard spells send their rec
   const spirit = cast(N.BONEGUARD, CombatSpells.CRUMBLE_UNDEAD, 16, { [BITS]: GLOBES | (1 << 18) });
   assert.deepEqual(chatOf(spirit), ['The spirit disappears with a soft sigh.']);
   assert.equal(h.shown(spirit)?.who, 'Freed Spirit', 'the sigh comes with the thanks');
+});
+
+test("a sigil pedestal whose door is already unlocked refuses with the recorded line", async (t) => {
+  const { ItemIdentifiers: I } = h.core;
+  const m = mapObject(11061, 0); // the M sigil's pedestal
+  // BIT_M_DOOR (1 << 26) set, no M sigil carried: rsprox.net 3021 (rev 231) t926.
+  const f = h.actor(t, { stage: 13, at: [m[0], m[1] - 1, 0], attributes: { [BITS]: 1 << 26 } });
+  await h.clickObject(f, 11061, m);
+  assert.ok(
+    f.messages.some((msg) => msg.text === "You've already unlocked the M door; you don't need another sigil."),
+    'the recorded refusal',
+  );
+  assert.equal(f.player.getInventory().getAmount(I.M_SIGIL), 0, 'no second sigil is handed out');
 });

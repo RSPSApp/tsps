@@ -503,6 +503,8 @@ class Fight {
     // A step it takes on this very tick still goes through, as with its other attacks.
     this.heldUntil = this.tick + phase2.teleport.busyTicks;
     this.at(phase2.teleport.busyTicks, () => {
+      // As recorded, with the landing: rsprox 1762 (revision 227), ticks 174-177, 1072-1075 and on.
+      if (this.playerHere()) this.player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
       if (!this.playerHere() || this.phase !== PHASE.PHASE_2) {
         this.pulling = false;
         return;
@@ -704,7 +706,9 @@ class Fight {
     this.player.getMovementQueue().reset();
     Common.busyFor(this.player, phase3.teleportTicks);
     this.at(phase3.teleportTicks, () => {
-      if (this.playerHere()) this.player.moveTo(this.lair.offset(offsets.explosionTile));
+      if (!this.playerHere()) return;
+      this.player.moveTo(this.lair.offset(offsets.explosionTile));
+      this.player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
     });
     this.at(phase3.explodeTicks, () => this.blast());
   }

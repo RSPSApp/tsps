@@ -755,6 +755,8 @@ export class MovementQueue {
                 this.syncWildernessStateForMovedPlayer();
                 // Live OSRS: only a tick that covered two tiles is a run tick; a lone step is a walk.
                 this.drainRunEnergy(stepsMoved);
+                // Not a step a scene takes for them (stepWhileHeld, setScriptedRun).
+                if (!heldStep && !this.scriptedRun) this.player?.endHeldPose();
             }
         }
 
@@ -1452,8 +1454,9 @@ export class MovementQueue {
      *   destination wants.
      * @param options.failWhenUnreachable ends the walk with "I can't reach that!" once a
      *   closest-tile route is used up without reaching the destination (live: a jug on the
-     *   Lumbridge kitchen table, clicked from the corridor behind the wall). Without it the
-     *   walk keeps re-routing, which plugin-supplied destinations rely on.
+     *   Lumbridge kitchen table, clicked from the corridor behind the wall). Ground items
+     *   and a tile a route hook chose for a loc click both ask for it; without it the walk
+     *   keeps re-routing.
      */
     public walkToTile(
         pos: Location,
@@ -1716,7 +1719,9 @@ export class MovementQueue {
         routeRange = ignoreProjectileClip ? range : 1,
         // A one-tile reach with the corners in it (PluginNpcRouteEvent.reachDiagonal). The route
         // still aims at a side tile; only what counts as arrived changes.
-        reachDiagonal = false
+        reachDiagonal = false,
+        // The sight check of a longer range, for a caller whose own differs: the walk stops where the op will work.
+        sees = () => RegionManager.canProjectileAttack(this.player, this.player.getLocation(), entity.getLocation(), entity)
     ) {
         let mobility = this.getMobility();
         // Frozen players still interact with what they reach from their tile (see below),
@@ -1766,7 +1771,7 @@ export class MovementQueue {
                     : PathFinder.reachedEntity(this.player, entity))
                 : targetValid() && (PathFinder.reachedEntity(this.player, entity) ||
                   (this.player.getLocation().isWithinDistance(entity.getLocation(), range) &&
-                  (ignoreProjectileClip || RegionManager.canProjectileAttack(this.player, this.player.getLocation(), entity.getLocation(), entity))))
+                  (ignoreProjectileClip || sees())))
         );
         if (reached()) {
             this.player.setMobileInteraction(entity);
@@ -2015,7 +2020,7 @@ export class MovementQueue {
             const spec = approachRange > 0 ? this.buildObjectRouteSpec(object, routeEvent.blockAccessFlags) : null;
             const approach = spec ? () => this.withinApproachRange(spec, approachRange) : undefined;
             this.walkToTile(new Location(x, y, z), () => action.execute(), PathFinder.reachedTile, {
-                approach, ownForcedMove: standUp,
+                approach, ownForcedMove: standUp, failWhenUnreachable: true,
             });
             return;
         }

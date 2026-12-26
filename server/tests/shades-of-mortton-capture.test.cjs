@@ -265,6 +265,30 @@ test("the ending: the Shade is reported to Ulsquire, the scroll lists only the p
   assert.ok(!(await h.converse(f, () => h.talk(f, npc), ["Ok, thanks."])).some((line) => /Shade Lair/.test(line)));
 });
 
+// rsprox.com ea2716803db74e4eaff10031ee015b01 t407 and 9e40ac5d69c94d94b0438fc9987bea4f t149 (revision 243): midi_jingle 154,
+// if_setobject 153:5 3469 zoom 400 and if_setposition 153:5 78,128.
+test("the completion as the client is sent it: jingle 154, the purple silver key at zoom 400 and 78,128", async (t) => {
+  const PLAY_JINGLE = 132, WIDGET_SET_ITEM = 107, WIDGET_SET_POSITION = 118; // ServerPackets.ts, a const enum
+  const SCROLL_MODEL = (153 << 16) | 5;
+  const f = actor(t, 80, [], curedForGood);
+  const sent = [];
+  const session = f.player.getSession(), send = session.sendClientPacket.bind(session);
+  session.sendClientPacket = (frame) => {
+    if (frame[0] === PLAY_JINGLE) sent.push(["jingle", frame.readUInt16BE(1), (frame[3] << 16) | frame.readUInt16LE(4)]);
+    if (frame[0] === WIDGET_SET_ITEM && frame.readInt32BE(1) === SCROLL_MODEL) sent.push(["item", frame.readUInt16BE(5), frame.readInt32BE(7)]);
+    if (frame[0] === WIDGET_SET_POSITION && frame.readInt32BE(1) === SCROLL_MODEL) sent.push(["place", frame.readInt16BE(5), frame.readInt16BE(7)]);
+    return send(frame);
+  };
+  await h.talk(f, ulsquire(f));
+  await h.continueLine(f);
+  await h.continueLine(f);
+  assert.equal(h.shown(f).text, "Great! Well done my friend!");
+  assert.deepEqual(sent, [], "nothing before the line is continued");
+  await h.continueLine(f);
+  assert.equal(h.stage(f), 85);
+  assert.deepEqual(sent, [["jingle", 154, 5869], ["item", I.SILVER_KEY_PURPLE, 400], ["place", 78, 128]]);
+});
+
 test("a villager is cured, thanks the player and pays as that is continued", async (t) => {
   for (const [serum, left, words] of [[I.SERUM_207_1_, I.VIAL, /you used the serum on me/], [I.SERUM_208_2_, I.SERUM_208_1_, /used the permanent serum on me/]]) {
     const f = actor(t, 85, [serum]);

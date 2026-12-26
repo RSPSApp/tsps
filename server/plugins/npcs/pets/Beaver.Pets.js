@@ -176,7 +176,7 @@ function use(player, usedId, usedSlot, current, target) {
     return true;
   }
   const colour = formByLog.get(usedId);
-  // Live answers a log on a beaver that can't change colour with the engine's "Nothing interesting happens."
+  // Live answers a log on a beaver that can't change colour with "Nothing interesting happens." (NothingInteresting).
   if (!colour || !unlocked(player, "colours")) return false;
   if (colour.key === current.key) {
     player.sendMessage(CANT_CHANGE);

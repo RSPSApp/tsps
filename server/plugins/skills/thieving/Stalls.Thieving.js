@@ -7,6 +7,9 @@
  * "an uncut emerald", "a silver bar", "a banana"; a few have their own line (bread, silver ore,
  * silk, tea). Items not seen in a capture follow the same rule ("some" for a plural name).
  */
+const { pauseForLevelUp } = require("../SkillActions");
+const Market = require("./PortRobertsMarket.Thieving");
+
 let core;
 const THEFT_ATTRIBUTE = "thieving:stall-thefts";
 const theftTimers = new WeakMap();
@@ -17,9 +20,12 @@ const SILENT_GUARDS = new Set(["guard dog"]);
 // shortcut: a five-tile lookout range, verify the exact radius against a live stall capture.
 const LOOKOUT_RADIUS = 5;
 const depleted = new WeakMap();
-// Mainland stalls allow a theft every two ticks; Port Roberts' every five (below).
 const STEAL_DELAY_MS = 1000;
-const PORT_ROBERTS_STEAL_DELAY_MS = 3000;
+/** Port Roberts: a theft every five ticks, where any other stall allows one every two. */
+const MARKET_THEFT_TICKS = 5;
+/** Thieves at a Port Roberts stall: the cycle of their last theft there, and the task that goes on stealing. */
+const marketThefts = new WeakMap();
+const marketWork = new WeakMap();
 /**
  * Stalls whose thefts go in the client's loot tracker ("loot-tracker:add-loc"), by cache loc name,
  * with the category live sends. rsprox captures (rev 241/242): all 12,498 Ardougne baker's stall
@@ -69,7 +75,7 @@ const STALLS = new Map([
   [
     "Seed Stall",
     {
-      theft: "seed", respawnTicks: 4, owners: ["Olivia"],
+      theft: "seed", attemptMessage: "You attempt to steal some seeds from the seed merchant's stall.", respawnTicks: 4, owners: ["Olivia"],
       petBase: 36490,
       level: 27,
       xp: 10,
@@ -98,8 +104,9 @@ const STALLS = new Map([
 
 STALLS.set("Silver stall", { theft: "silver", attemptMessage: "You attempt to steal some silver from the silver stall.", respawnTicks: 32, owners: ["Silver merchant", "Osian", "Gulldamar"], petBase: 36490, level: 50, xp: 205,
   rewards: [["SILVER_ORE", 1, 16, "You steal a piece of silver."], ["SILVER_BAR", 1, 3], ["TIARA", 1, 1]] });
-STALLS.set("Spice stall", { theft: "spice", minutes: 6, respawnTicks: 10, owners: ["Spice seller", "Spice Merchant", "Caerwyn"], petBase: 36490, level: 65, xp: 92, rewards: [["SPICE", 1, 1]] });
-STALLS.set("Market stall", { theft: "wine", respawnTicks: 8, owners: ["Fortunato"], petBase: 36490, level: 22, xp: 27,
+STALLS.set("Spice stall", { theft: "spice", attemptMessage: "You attempt to steal some spice from the spice stall.",
+  levelMessage: "You need to be level 65 to steal from the spice stall.", minutes: 6, respawnTicks: 10, owners: ["Spice seller", "Spice Merchant", "Caerwyn"], petBase: 36490, level: 65, xp: 92, rewards: [["SPICE", 1, 1]] });
+STALLS.set("Market stall", { theft: "wine", attemptMessage: "You attempt to steal some wine from the wine merchant's stall.", respawnTicks: 8, owners: ["Fortunato"], petBase: 36490, level: 22, xp: 27,
   rewards: [["BOTTLE_OF_WINE", 1, 11], ["GRAPES", 1, 17], ["JUG", 1, 39], ["JUG_OF_WATER", 1, 20], ["JUG_OF_WINE", 1, 13]] });
 
 // Hosidius (Wiki: Fruit Stall): restocks in 2.4 seconds; guard dogs watch the town square's.
@@ -161,7 +168,8 @@ STALLS.set("Gem Stall", STALLS.get("Gem stall"));
  * mainland stalls' names, so each is keyed by its cache loc name instead. They have their own
  * levels, XP and stock, never deplete, and allow a theft every five ticks instead of two; their
  * shops stay open to a recent thief, so a theft there marks no merchant (and no cache varbit).
- * The guards' rotation and the jail are separate content.
+ * One click goes on stealing until the player does something else or is caught, and only the market's
+ * own guards catch anybody, by the stall they are at (PortRobertsMarket.Thieving.js).
  */
 const PORT_ROBERTS_STALLS = new Map([
   ["port_roberts_market_stall_veg", { level: 2, xp: 5, petBase: 206777, rewards: [
@@ -190,7 +198,7 @@ const PORT_ROBERTS_STALLS = new Map([
     ["MITHRIL_CANNONBALL", 1, 24], ["ADAMANT_CANNONBALL", 1, 24], ["RUNE_CANNONBALL", 1, 8],
     ["DRAGON_CANNONBALL", 1, 1],
   ] }],
-].map(([loc, stall]) => [loc, { depletes: false, marksMerchant: false, stealDelayMs: PORT_ROBERTS_STEAL_DELAY_MS, owners: [], ...stall }]));
+].map(([loc, stall]) => [loc, { depletes: false, marksMerchant: false, market: true, owners: [], ...stall }]));
 
 /**
  * Mor Ul Rek (Wiki: Shop Counter (gems), Shop Counter (ore)): both counters are "Shop Counter", so
@@ -209,8 +217,14 @@ const MOR_UL_REK_STALLS = new Map([
   ] }],
 ].map(([loc, stall]) => [loc, { theft: "tzhaar_gemore", minutes: 30, owners: ["TzHaar-Hur-Rin"], petBase: 36490, ...stall }]));
 
+/**
+ * Keldagrim's baker's stall says what you try (rsprox f1c93c9e t22736). Ardougne's doesn't: straight to the
+ * steal line in 0ced99ab t3922, 428dcf6b t94, 46207335 t10397 and 9c130355 t260.
+ */
+const KELDAGRIM_BAKERY = ["dwarf_market_bakery", { ...STALLS.get("Bakery stall"), attemptMessage: "You attempt to steal some bread from the baker's stall." }];
+
 /** Stalls that share a name with others, keyed by their cache loc name. */
-const LOC_STALLS = new Map([...PORT_ROBERTS_STALLS, ...MOR_UL_REK_STALLS]);
+const LOC_STALLS = new Map([...PORT_ROBERTS_STALLS, ...MOR_UL_REK_STALLS, KELDAGRIM_BAKERY]);
 const ALL_STALLS = [...new Set([...STALLS.values(), ...LOC_STALLS.values()])];
 
 function randomReward(rewards) {
@@ -289,11 +303,17 @@ function hiddenFromGuards(nearby, player) {
 /**
  * A stall always succeeds unless a guard or its owner can see the thief. Content may keep the
  * thief from being caught ("thieving:stall-watch" { player, object, unseen }, a league relic).
+ * At Port Roberts only the guard at the stall, or on his way to it, catches anybody (Wiki).
  */
 function caughtStealing(player, stall, object) {
+  if (stall.market && !Market.guardAt(object)) return false;
   const watch = { player, object, unseen: false };
   pluginApi.emitCustomEvent("thieving:stall-watch", watch);
   if (watch.unseen === true) return false;
+  if (stall.market) {
+    Market.arrest(player, Market.guardAt(object));
+    return true;
+  }
   const nearby = core.World.getNpcsNear(player.getLocation(), LOOKOUT_RADIUS, player.getPrivateArea());
   const guarding = (npc) => {
     const name = String(npc.getDefinition().getName() ?? "").toLowerCase();
@@ -417,9 +437,16 @@ function stealFromClothesStall({ player }) {
   player.sendMessage(CLOTHES_STALL_MESSAGE);
 }
 
+/** Hasn't walked off, been moved, or got a trade or another window open since the theft began. */
+function stillAtStall(player, from) {
+  return player.isRegistered() && !player.busy() && samePlace(player.getLocation(), from);
+}
+
 function finishTheft(event, stall) {
   const { player, object } = event;
   if (object.getPrivateArea()?.isDestroyed()) return;
+  // Port Roberts (Wiki): whoever "is in the middle of thieving" as the guard sets off for the stall is caught too, with nothing.
+  if (stall.market && stillAtStall(player, event.from) && caughtStealing(player, stall, object)) return;
   // Another item can fill the final slot during the attempt tick.
   if (player.getInventory().isFull()) { player.getInventory().full(); return; }
   if (stall.success) {
@@ -464,6 +491,51 @@ function finishTheft(event, stall) {
   }));
 }
 
+/**
+ * Port Roberts (Wiki): "players will automatically thieve after clicking a stall until another action is taken, or the
+ * player is caught by a guard", and a guard setting off for the stall catches whoever is at it, between thefts too.
+ * The next theft is `wait` ticks away. The task is keyed to the player, so a walk or another click ends it; so do a
+ * teleport, a trade or another window (`busy`). A level's pop-up holds it until Continue, as it holds other skills.
+ */
+function goOnStealing(event, stall, from, wait) {
+  const { player, object } = event;
+  const work = marketWork.get(player);
+  if (work) {
+    work.wait = wait;
+    return;
+  }
+  const task = new (class MarketStealing extends core.Task {
+    constructor() {
+      super(1, player.getIndex(), false);
+      this.wait = wait;
+    }
+
+    execute() {
+      if (this.levelUpPaused) return;
+      if (!stillAtStall(player, from) || caughtStealing(player, stall, object)) return this.stop();
+      if (--this.wait > 0) return;
+      handleStealFromStall({ ...event, from, repeat: true });
+      if (this.wait <= 0) this.stop(); // refused: a full pack, a fight, a drained level
+    }
+
+    stop() {
+      marketWork.delete(player);
+      super.stop();
+    }
+  })();
+  marketWork.set(player, task);
+  core.TaskManager.submit(task);
+}
+
+/** `player:interaction-cleared` and `player:emote`: eating, dropping, wielding, an attack or an emote ends the stealing. */
+function stopMarketWork({ player }) {
+  marketWork.get(player)?.stop();
+}
+
+function holdMarketWork(event) {
+  pauseForLevelUp(event, marketWork, (player) => stopMarketWork({ player }));
+}
+
 function handleStealFromStall(event) {
   const stall = stallFor(event.object, event.definition.getName());
   if (!stall) {
@@ -485,7 +557,11 @@ function handleStealFromStall(event) {
     return;
   }
   if (player.getSkillManager().getCurrentLevel(core.Skill.THIEVING) < stall.level) {
-    player.sendMessage(`You need a Thieving level of at least ${stall.level} to do this.`);
+    if (stall.levelMessage) {
+      // Live tries first, then refuses in a message box (rsprox b7fa5bfe t4517). Only the spice stall's is recorded.
+      spam(player, stall.attemptMessage);
+      player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(new core.StatementDialogue(0, stall.levelMessage)));
+    } else player.sendMessage(`You need a Thieving level of at least ${stall.level} to do this.`);
     event.handled = true;
     return;
   }
@@ -496,7 +572,7 @@ function handleStealFromStall(event) {
     player.sendMessage(COMBAT_MESSAGE);
     return;
   }
-  if (!event.repeat && !player.getClickDelay().elapsedTime(stall.stealDelayMs ?? STEAL_DELAY_MS)) {
+  if (!event.repeat && !stall.market && !player.getClickDelay().elapsedTime(STEAL_DELAY_MS)) {
     event.handled = true;
     return;
   }
@@ -507,13 +583,20 @@ function handleStealFromStall(event) {
   }
 
   player.setPositionToFace(event.object.getLocation());
+  const from = event.from ?? tile(player.getLocation());
   const attempt = stall.attemptMessage;
   if (attempt) spam(player, attempt);
   if (caughtStealing(player, stall, event.object)) return;
+  if (stall.market) {
+    const now = core.World.getProcessCycle();
+    const wait = event.repeat ? 0 : (marketThefts.get(player) ?? -MARKET_THEFT_TICKS) + MARKET_THEFT_TICKS - now;
+    goOnStealing(event, stall, from, wait > 0 ? wait : MARKET_THEFT_TICKS);
+    if (wait > 0) return;
+    marketThefts.set(player, now);
+  }
   player.getClickDelay().reset();
   player.performAnimation(new core.Animation(core.CacheDefinitions.getSeqId("human_pickuptable")));
   player.getPacketSender().sendSound(THIEVING_SOUND, 10, 0);
-  const from = event.from ?? tile(player.getLocation());
   core.TaskManager.submit(new core.CountdownTask(player, 1, () => finishTheft({ ...event, from }, stall)));
   event.handled = true;
 }
@@ -552,6 +635,9 @@ function attach(api) {
   api.onObjectInteraction("Ore stall", { "Steal-from": handleStealFromStall });
   api.onObjectInteraction("Cannonball stall", { "Steal-from": handleStealFromStall });
   api.onObjectInteraction("Shop Counter", { "Steal-from": handleStealFromStall });
+  api.onCustomEvent("player:interaction-cleared", stopMarketWork);
+  api.onCustomEvent("player:emote", stopMarketWork);
+  api.onCustomEvent("level-up:popup-opened", holdMarketWork);
 }
 
 module.exports = attach;

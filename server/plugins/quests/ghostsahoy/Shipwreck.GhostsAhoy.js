@@ -60,6 +60,17 @@ const JUMPS = Object.freeze([
   { rock: [3602, 3550], from: [3602, 3550], to: [3604, 3550] },
   { rock: [3599, 3564], from: [3599, 3564], to: [3601, 3564] },
 ]);
+/**
+ * Ours: the rock the player stands on leaps the gap beside it. The capture never clicks a rock from the rock itself: at the
+ * first and last gaps it clicks the near rock from further off, walks onto it and leaps (937, 975, 1001; JUMPS has those),
+ * and at the three gaps between, here, only the rock across.
+ */
+const GAPS = Object.freeze([
+  [[3599, 3552], [3597, 3552]],
+  [[3595, 3554], [3595, 3556]],
+  [[3597, 3559], [3597, 3561]],
+]);
+const UNDERFOOT = Object.freeze(GAPS.flatMap(([a, b]) => [{ rock: a, from: a, to: b }, { rock: b, from: b, to: a }]));
 const JUMP_ANIM = 1604; // human_jump_stones, delay 26
 const JUMP_SOUND = 2461;
 const FALL_ANIM = 767; // human_falling_end
@@ -406,10 +417,12 @@ function pathTo(player, [x, y]) {
   return null;
 }
 
-/** The jump for the rock clicked: the take-off nearest the player (that they can walk to, when asked). */
+/** The jump for the rock clicked: over the gap beside the rock they stand on, or from the take-off nearest them (that they can walk to, when asked). */
 function jumpFor(player, location, { walkable = false } = {}) {
   const here = player.getLocation();
   const distance = ([x, y]) => Math.max(Math.abs(x - here.getX()), Math.abs(y - here.getY()));
+  const underfoot = UNDERFOOT.find(({ rock }) => rock[0] === location.x && rock[1] === location.y && distance(rock) === 0);
+  if (underfoot) return underfoot;
   return JUMPS.filter(({ rock: [x, y], from }) => x === location.x && y === location.y && (!walkable || pathTo(player, from) != null))
     .sort((a, b) => distance(a.from) - distance(b.from))[0] ?? null;
 }

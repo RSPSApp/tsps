@@ -879,9 +879,11 @@ export class CombatFactory {
                 const by = mobile.getCombat().getAttacker();
                 return by != null && !(by.isNpc() && by.getAsNpc().isMultiCombat()) && !npcBrawl(mobile, by);
             };
+            // Nor do an always-multi NPC's hits on their way: a chaotic death spawn's shot doesn't stop its nechryarch.
+            const alwaysMulti = (by: Mobile) => by.isNpc() && by.getAsNpc().isMultiCombat();
             const hitQueueFree = (mobile: Mobile, except: Mobile) => mobile.isNpc() && except.isPlayer()
                 ? mobile.getCombat().getHitQueue().isEmptyButFreeNpcs(except)
-                : mobile.getCombat().getHitQueue().isEmpty(except);
+                : mobile.getCombat().getHitQueue().isEmptyBut(except, alwaysMulti);
             // A player may attack their own superior slayer monster while another monster attacks them, in
             // single-way combat (Wiki: Superior slayer monster). Only the busy-with-another-attacker clause is
             // lifted; the hit queue and the target checks below still apply.
@@ -908,7 +910,7 @@ export class CombatFactory {
                         // Hits already in flight from unowned monsters (the standard monster) do not hold the own
                         // superior's attack; hits from players and owned monsters still do.
                         ? attacker.getCombat().getHitQueue().isEmptyButFreeNpcs(target)
-                        : attacker.getCombat().getHitQueue().isEmpty(target))
+                        : attacker.getCombat().getHitQueue().isEmptyBut(target, alwaysMulti))
                 )
             ) {
                 return CanAttackResponse.ALREADY_UNDER_ATTACK;
@@ -1058,9 +1060,12 @@ export class CombatFactory {
         if (pluginCanAttack === false) {
             return CanAttackResponse.CANT_ATTACK_IN_AREA;
         }
-        return attacker.isPlayer() && target.isPlayer()
-            ? CanAttackResponse.CANT_ATTACK_IN_AREA
-            : CanAttackResponse.CAN_ATTACK;
+        if (!attacker.isPlayer() || !target.isPlayer()) return CanAttackResponse.CAN_ATTACK;
+        // Nothing opened this ground to PvP (rsprox 25ee7e2c t7219: a spell cast on a player in Lumbridge).
+        if (!Wilderness.isIn(attacker)) {
+            CombatFactory.pluginDenialMessages.set(attacker, "You can't attack players when you're not in the Wilderness.");
+        }
+        return CanAttackResponse.CANT_ATTACK_IN_AREA;
     }
 
     /**
@@ -1408,10 +1413,11 @@ export class CombatFactory {
     public static rewardExp(player: Player, hit: PendingHit) {
         const hitDamage = Number.isFinite(hit.getTotalDamage()) ? hit.getTotalDamage() : 0;
         const hitSkills = hit.getSkills();
+        const paysMagic = (hit.getCombatMethod?.()?.experienceType?.() ?? hit.getCombatType()) === CombatType.MAGIC;
         // Defensive autocast should split hit XP between Magic and Defence.
         // Non-defensive magic keeps legacy magic-only hit XP behavior.
         const defensiveMagicSplit =
-            hit.getCombatType() === CombatType.MAGIC &&
+            paysMagic &&
             hitSkills.length > 1 &&
             hitSkills.includes(Skill.MAGIC.getIndex()) &&
             hitSkills.includes(Skill.DEFENCE.getIndex()) &&
@@ -1427,15 +1433,11 @@ export class CombatFactory {
         const OSRS_DAMAGE_XP = 4 * CombatFactory.combatXpMultiplier(target, player);
         // A spell's base XP is paid once per cast by MagicCombatMethod.hits (a splash
         // gets only that), so each target's hit adds just its per-damage Magic XP.
-        if (hit.getCombatType() === CombatType.MAGIC) {
-            // The hit is queued before MagicCombatMethod.finished() moves the
-            // active cast into previousCast, so the first cast of a session
-            // must read castSpell or it would award no Magic XP at all.
-            if ((player.getCombat().getCastSpell() ?? player.getCombat().getPreviousCast()) != null) {
-                if (hit.isAccurate() && !defensiveMagicSplit) {
-                    CombatFactory.awardCombatExperience(player, target, Skill.MAGIC, (hitDamage * OSRS_DAMAGE_XP) / 2);
-                }
-            }
+        // A special attack's magic hit has no spell and pays the same (Wiki, Combat: "2 experience per damage in
+        // Magic combat style"), whether or not a spell was cast before it. A special whose hit is another style's
+        // says so itself (experienceType).
+        if (paysMagic && hit.isAccurate() && !defensiveMagicSplit) {
+            CombatFactory.awardCombatExperience(player, target, Skill.MAGIC, (hitDamage * OSRS_DAMAGE_XP) / 2);
         }
 
         // Don't add any exp to other skills if total damage is 0.
@@ -1447,7 +1449,7 @@ export class CombatFactory {
         CombatFactory.awardCombatExperience(player, target, Skill.HITPOINTS, (hitDamage * OSRS_DAMAGE_XP) / 3);
 
         // Magic xp was already added
-        if (hit.getCombatType() === CombatType.MAGIC) {
+        if (paysMagic) {
             if (!defensiveMagicSplit) {
                 return;
             }

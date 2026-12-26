@@ -166,12 +166,12 @@ module.exports = function registerLearningTheRopesQuest(api) {
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
     questPoints: 1,
-    otherRewards: (player) => [
-      "Access to the Mainland",
-      "The Lumbridge Home Teleport",
-      "Tutorial equipment and runes",
-      Tutorial.canUseBank(player) ? "25 Coins (banked)" : "25 Coins", // An Ultimate Ironman's are in hand (ours).
-    ],
+    completionJingleId: 153,
+    completionJingleLengthMs: 9955,
+    scrollItemId: -1, // Rev 241 f31903eb t1028 clears the model (0xffff).
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
+    otherRewards: ["Access to the Mainland!"],
     buildJournal,
   });
 

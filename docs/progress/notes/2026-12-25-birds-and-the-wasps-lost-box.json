@@ -1,0 +1,8 @@
+{
+  "item": "Quests/The Birds and the Wasps",
+  "note": "2026-12-25, branch fix/the-birds-and-the-wasps-rsprox-parity: the bee dealer hands out another box only when the first is lost: one in the bank (it is bankable, Wiki), in a gravestone or at Death's Office is still the player's. Ours: no public recording asks him with a box kept elsewhere. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/birdsandthewasps/Talk.BirdsAndTheWasps.js",
+    "server/tests/birds-and-the-wasps-parity.test.cjs"
+  ]
+}

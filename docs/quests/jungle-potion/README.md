@@ -96,8 +96,6 @@ five herbs, Pothole Cave and the post-quest talk). Tick numbers are that recordi
   Five rsprox.com recordings show the same tick, with jingle 153, the model's zoom 400 and its place 78,128:
   f1b344438d2e40c9aff4ee9d2567d0bd t2589, eccb0e8991794333b2b680e655c7bfc1 t2704, 04a1ebe93855449b8c2fcc6ad53851e5
   t3567, b5c8010aca0e4fc9aa766cdf4cd5d3af t7505 and 9e5ba8058b764116bd114d8879690ee4 t7001.
-  Open: on that tick live also silences the area track (`midi_song_v2` 147, just before the jingle). Ours starts the
-  track again there, in the jingle code every quest shares.
 - **The villagers:** on that tick the ten villagers' chat varbits (892-901, varp 534) go 0 -> 1 in all five. At 0 a villager
   is hidden, so all ten are away until the quest is complete. The Cleanup's Villagers unit sends them.
 - **Post-quest (ticks 1127-1131):** his four lines; continuing the last sets varp 175 12 -> 13. Every quest that

@@ -13,6 +13,7 @@
 // - A kraken (data/sea-combat.json `shot`) fires magic instead, from up to 13 tiles between its
 //   middle and the boat's: its cast graphic and an area sound, then a projectile that follows the
 //   boat, and the hit as the projectile lands (rsprox 948 and 944: 163 of 163 attacks).
+// - A chainshot cannonball halves a creature's speed for 8 ticks (Effects.SeaCombat.js).
 // - Directly under the hull a creature can't attack (Wiki: silhouettes). It gives up when the boat
 //   leaves its reach far behind (ours: 20 tiles) or its owner steps off.
 const common = require("./Common.SeaCombat");
@@ -37,9 +38,13 @@ const STRIKE_TICKS = 1;
 const SOUND_BOAT_BLOCKED = 11165;
 const SOUND_BOAT_DAMAGED = 10700;
 const IGNORE_CLIPPING_FLAG = "movement:ignore-clipping";
+/** How long a chainshot cannonball halves a creature's speed (Wiki). */
+const CHAINED_TICKS = 8;
 
 /** npc -> its fight with a boat: `{ boat, player, nextAttackTick }`. */
 const fights = new Map();
+/** npc -> the ticks a chainshot slows it: `{ from, until }`. */
+const chained = new WeakMap();
 let attached = false;
 
 function now() {
@@ -99,6 +104,19 @@ function step(npc, tx, ty, away = false) {
     return true;
   }
   return false;
+}
+
+/** A chainshot halves a creature's speed for 8 ticks; another one starts them again. */
+function chain(npc) {
+  const cycle = now();
+  const earlier = chained.get(npc);
+  chained.set(npc, { from: earlier && cycle < earlier.until ? earlier.from : cycle, until: cycle + CHAINED_TICKS });
+}
+
+/** Whether a chained creature sits this tick out: it swims a tile a tick, so at half speed it moves on every other one. */
+function heldBack(npc) {
+  const slow = chained.get(npc);
+  return slow !== undefined && now() < slow.until && (now() - slow.from) % 2 === 0;
 }
 
 /** The hit a creature lands on a boat: 0 on a miss, else its roll less the keel's armour. */
@@ -196,11 +214,11 @@ function tick() {
     const centre = common.boatCentre(fight.boat);
     const creature = common.creatureOf(npc);
     if (distance === 0) {
-      step(npc, centre.x, centre.y, true);
+      if (!heldBack(npc)) step(npc, centre.x, centre.y, true);
       continue;
     }
     if (!inReach(npc, fight.boat, creature)) {
-      step(npc, centre.x, centre.y);
+      if (!heldBack(npc)) step(npc, centre.x, centre.y);
       continue;
     }
     npc.getMovementQueue().reset();
@@ -248,6 +266,14 @@ function burnImmune(event) {
   if (creature && !["Osprey", "Albatross", "Frigatebird", "Tern"].includes(creature.name)) event.immune = true;
 }
 
+/**
+ * "death-charge:kill": no sea creature's death gives the special attack energy (Wiki, Death Charge). A dying one may
+ * already wear its corpse's id.
+ */
+function sparkKill(event) {
+  if (common.creatureOf(event.npc) || common.corpseOf(event.npc)) event.allowed = false;
+}
+
 /** The creatures' per-tick work, hooked once however often the unit attaches (tests attach again). */
 function startTicking(api) {
   if (attached) return;
@@ -259,6 +285,7 @@ function attach(api) {
   common.init(api);
   api.onCustomEvent("sea-combat:creature-attacked", attacked);
   api.onCustomEvent("combat:burn-immune", burnImmune);
+  api.onCustomEvent("death-charge:kill", sparkKill);
   api.onCombatHitResolved(hitResolved);
   startTicking(api);
 }
@@ -266,6 +293,7 @@ function attach(api) {
 module.exports = attach;
 module.exports.engage = engage;
 module.exports.release = release;
+module.exports.chain = chain;
 module.exports.fightOf = fightOf;
 module.exports.tick = tick;
 module.exports.rollHit = rollHit;

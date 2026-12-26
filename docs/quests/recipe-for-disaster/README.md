@@ -90,6 +90,12 @@ Review fixes on `0e11b15c25` (17 December 2026):
 - **Brutal arrows:** brutal arrows with the comp ogre bow can now shoot the jubbly, as the Wiki's Items required says.
 - **Revision:** the recording is revision 243.1.
 
+Boat scene and bellows, 24 December 2026 (issue #8310):
+- **The boat swims in:** at ticks 1021 to 1029 the boat (4859) moves two tiles every second tick, as NPC teleports with the jump flag clear, which clients walk it over in its walk animation (`100_jubbly_swimming`). Ours were plain moves, which drop the NPC for a tick and add it back, so Fycie and Bugs jumped from spot to spot. The swimming sound (998) plays 16 times over (tick 1018); ours played once. The boat leaves two tiles west along the shore, then out to sea (1032-1035); ours stayed where it was, held by the beach's collision under its 5x5 footprint.
+- **Ogre bellows:** Suck fills one pair at a time (ticks 488, 495 and 500); see "Bellows on the bubbles" in the [Big Chompy Bird Hunting notes](../big-chompy-bird-hunting/README.md).
+
+Tests: `rfd-skrach-hunt`, `swamp-bubbles`.
+
 ## Defeating the Culinaromancer parity — 17 December 2026
 
 Played on `7c116796bd` (agent, claude-opus-5-5, slot 15, headless MCP). The account was set up with all eight council members freed (1850 4, 1852 8), Desert Treasure I and Horror from the Deep done and 175 quest points. It started beside the portal; no travel was needed. Checked against the user's live recording RFD-Finish (rev 243.1, its header) and [Defeating the Culinaromancer](https://oldschool.runescape.wiki/w/Recipe_for_Disaster/Defeating_the_Culinaromancer).
@@ -298,7 +304,13 @@ Differences left as they are:
 
 - **Review 1 (tsps#8187):** an ordinary banana or monkey nuts used on a wise monkey before the briefing now plays the first conversation, as Talk-to does (in the recording both showings come after the recipe, ticks 701, 706). One clue bit alone no longer reads as briefed. Checked in game: at 1914 10 the banana on Mizaru played the first conversation, 1914 went to 20 only with the recipe, and the banana then played its showing (1915 10). `rfd-awowogei-all-freed.test.cjs` plays the eighth hand-in, the scroll and the all-freed scene in a headless world, plus a logout mid-scene. `monkey-madness-greegrees-native` checks the off-island greegree message with the recording's Karamjan (4031) and small ninja (4024) greegrees. After a burn with no raw snake left, the journal says to stuff another (ours).
 
-Tests: `quest-plugins` (Awowogei, RFD), `quest-helper-rfd`, `rfd-snake-pit-rope`, `rfd-wise-monkeys-first-talk`, `rfd-awowogei-all-freed`, `qh728-q094`, `monkey-madness-greegrees-native`, `npc-dialogue-event-entrypoints-feast-pandemonium`.
+- **Issue #8321 (24 December 2026):** checked against local recording 1003229 (RFD-KingAwowogei) and rsprox.com recording 2004023, both revision 243.1.
+  - The red banana tree bends (seq 3478 on 15580) as the gorilla pulls: from the tile beside it the player steps to 2696,2784 a tick after the use, and the banana comes three ticks after that (1003229 ticks 4080-4084 and 4097-4101; 2004023 ticks 1459-1463). The player is held meanwhile; leaving, dying or logging out gives no banana.
+  - "Do you know anything about the King's favourite dish?" on the wise monkeys was missing from the Wiki transcript. It gives the recipe from "How do you know about that" on, and 1914 goes to 20 with the last line (2004023 ticks 810-866); filled in osrsreboxed-db. The reworded option after "Who are you?" ("...about Awowogei's favourite dish?") is not recorded and still ends the talk.
+  - Eating the stuffed snake asks first (Wiki transcript, "Eating stuffed snake"). Not recorded.
+  - The Elder Guards stand still, and they and the bearded Monkey Guard can't be walked through ([entity collision](../../entity-collision.md#the-full-flag)). The Monkey Guard without a beard can, as recorded.
+
+Tests: `rfd-awowogei-ape-atoll`, `quest-plugins` (Awowogei, RFD), `quest-helper-rfd`, `rfd-snake-pit-rope`, `rfd-wise-monkeys-first-talk`, `rfd-awowogei-all-freed`, `qh728-q094`, `monkey-madness-greegrees-native`, `npc-dialogue-event-entrypoints-feast-pandemonium`.
 
 ## Pirate Pete diving route — 10 December 2026
 
@@ -320,7 +332,7 @@ Evil Dave's rescue now follows a full live recording of the subquest, from Aris'
 - **Doris:** "How did Dave come to be evil?" plays her four recorded lines before Dave approves a stew; the Wiki lists none there. After the approval her menu is Yes / the wilderness / Dave, as recorded. The Wiki's "What's happened to my cat?" is left out because tsps does not yet turn the hellcat back.
 - **Rescue:** Inspect on frozen Dave while holding the approved stew frees him, as in the recording. Using the stew on him, the Wiki's route, works too. An unapproved or wrong stew plays the Wiki's refusals. Completion plays Dave's lines, then the reward scroll, through the rescues' shared scroll from the Mountain Dwarf work (#8157), which opens here after Dave's lines and before Aris's: "You have freed Evil Dave!", the stew, 1 Quest Point, 7,000 Cooking XP and the recorded reward lines. Aris's "You only have 7 council members left to protect!" follows once the scroll closes, with the count from the player's rescues. Subquest tally varbit 1852 goes up as the scroll closes, as recorded. If Dave's lines are cut short (Escape, walking off, a teleport), the scroll still opens once the chat is gone, and Aris's line follows its close. Re-inspecting Dave before he approves a stew replays Aris's reminder; after the approval, without the stew, it is the Wiki's "You should use the stew on Dave."
 
-Not covered: the engine's "Nothing interesting happens." for an unhandled item on an NPC is missing, and the varbits live counts the hell-rats and the cat's first colour with (`hundred_dave_hellrats_caught`, `hundred_dave_original_cat_colour`) are not sent.
+Not covered: the varbits live counts the hell-rats and the cat's first colour with (`hundred_dave_hellrats_caught`, `hundred_dave_original_cat_colour`) are not sent.
 
 ### 16 December 2026 · agent · claude-opus-5-5
 
@@ -400,6 +412,22 @@ Not covered: the web client turns an NPC at once and then lets the step it is st
 
 Tests: `rfd-council-chairs`, `rfd-goblin-cook-scene`.
 
+## Swimming to Pirate Pete's crabs — #8306, 24 December 2026
+
+From RFD-PiratePete, revision 243.1 on a normal world. Code: `Swimming.RecipeForDisaster.js`.
+
+- **Swimming:** the stance is ready 3418 and 3415 for every walk, with no run animation. It is on from the dive (tick 588) and one tick after each kick-off (1049, 1301), and off on landing (917, 1174, 1578) and on the boat (1345). All 191 swimming steps between ticks 580 and 1341 are walks; the only runs are on the sea bed.
+- **The restriction is the closed tabs:** the dive closes the inventory, worn items, prayer, spellbook and emotes and leaves combat (588); a kick-off closes combat and stats too (1049, 1301). The friends tab comes forward. They reopen four ticks after a landing, inventory in front (921, 1178, 1582), and at once on the boat (1345) or after a teleport out (1590).
+- **The anchor:** the last step is at 1339, the player idles facing the chain at 1340, and the climb, its message and the camera come at 1341. Ours started the climb as the player arrived, while the client was still drawing the last step.
+- **The doors hold the player** (busy) from the click's step until the player can move: 5 ticks into the cave (916-921) and out of the pen (1298-1303), 6 out of the cave (1045-1051) and into the pen (1172-1178). Walks clicked meanwhile are lost (1301, 1302). The kick-off is three ticks after the cave (1048) and two after the pen (1300). Ours: a click on a door does nothing either, and nothing can be wielded under the hold or while swimming. Also ours: a player whose pack cannot take their weapon and shield stays on the sea bed ("You don't have enough free space to do that."), and the fishbowl helmet and diving apparatus cannot be taken off anywhere under the sea.
+- Ours: a login in the sea swims with combat and stats closed as well, and one on the sea bed stands with every tab. The recording has no login there. A second click on the chain during the climb does nothing.
+
+Not covered, all in the recording: the bubbles (spotanim 603) about every 30 ticks, the cave's deeper overlay (170), the arrival's tint and sound (1004), the cave and pen door sounds (1000, 1005), the camera shots in and out of the cave (917-921, 1046-1051), the pen door swinging open (1172-1174, 1298-1300) and the busy varbit itself (12393). Setup on the quick-prayer orb still opens the prayer tab while swimming; no recording tries it.
+
+Checked in game (agent, claude-opus-5-6, slot 96, headless web client): the dive, a login in the sea, the swim to the anchor and the climb on film, the dock with every tab back, and the pen in and out.
+
+Tests: `rfd-pirate-pete-swimming`, `rfd-dragon-token-bank`, `quest-plugins`.
+
 ## Freeing Pirate Pete parity — 16 December 2026
 
 Played start to finish on `e9f0cd8411` (agent, claude-opus-5-5, slot 7, headless MCP). The account had the opening feast seen, Goblin Diplomacy done and Cooking 40. It entered the dining room by the large doors. After the start, travel was by `travel_to` and the Lumbridge Home Teleport only; Cook's Assistant was added as declared setup when the castle range refused. Checked against the live recording RFD-PiratePete and [Freeing Pirate Pete](https://oldschool.runescape.wiki/w/Recipe_for_Disaster/Freeing_Pirate_Pete).
@@ -444,7 +472,7 @@ After main's opening, Mountain Dwarf, goblin generals, Lumbridge Guide and Evil 
 
 Review 1 fixes, played in game:
 - Carried mudskipper hides go on the way up the anchor, with main's line "The mudskipper hides slip away in the water. Nung wanted them before you surfaced.". A teleport out loses them too. This is from the Wiki only: no recording surfaces with hides.
-- A quick out-and-in at the pen door no longer runs the exit's kick-off inside the pen; the weapon stays wielded.
+- A quick out-and-in at the pen door no longer runs the exit's kick-off inside the pen. (Since #8306 the door holds the player, so the way back in waits for the kick-off.)
 - A death underwater loses the pocket rocks and the sea-bed flag as a teleport does. This is inferred: no recording or Wiki page covers it.
 - Taken rocks come back after 7 ticks, as all ten of the recording's pairs show.
 

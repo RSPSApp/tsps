@@ -2,25 +2,30 @@
  * The Great Brain Robbery: the player's own copy of the monastery for the fight. The Wiki has it as an instance with
  * only Mi-Gor inside, and the Quest Helper guide knows its last fight steps by the instance.
  *
- * Ours: no recording has the fight, so the copy is the whole map square (59, 44) around the monastery.
+ * The recording is in one as well (RSProx 20261225T122747-4522a0d, ticks 3479-3630). Ours: the copy is the whole map square
+ * (59, 44) around the monastery.
  */
 const CHUNKS = 8; // a map square a side
 const SOURCE = { x: 3776, y: 2816 };
+/** The wall between the nave and the library (multilocs 22100-22102, varbit 3404), which the Barrelchest comes through. */
+const WALL = [[3817, 2843], [3817, 2844], [3817, 2845]];
 
 /** Every instance is far past the real map's last tile. */
 const INSTANCES_FROM_X = 8192;
 
 /**
  * The area class. `owner` is the player; `fighting()` says whether the Barrelchest is out: he then waits for a player
- * who steps out ("simply exit and then re-enter the monastery after the fight begins", Wiki). `left()` runs whenever the
+ * who steps out ("simply exit and then re-enter the monastery after the fight begins", Wiki). `ready()` says whether anybody
+ * may attack yet: he stands there for some ticks while Mi-Gor still talks. `left()` runs whenever the
  * player is out of the copy, by a teleport or a death too, and `closed()` when it goes, with everything in it.
  */
 function defineMonastery({ TemplatedInstanceArea, Location }) {
   return class GreatBrainRobberyMonastery extends TemplatedInstanceArea {
-    constructor({ owner, fighting, left, closed }) {
+    constructor({ owner, fighting, ready, left, closed }) {
       super(CHUNKS, CHUNKS);
       this.owner = owner;
       this.fighting = fighting;
+      this.ready = ready;
       this.left = left;
       this.closed = closed;
       for (let plane = 0; plane < 4; plane++) {
@@ -34,6 +39,15 @@ function defineMonastery({ TemplatedInstanceArea, Location }) {
 
     getName() {
       return "Harmony Island monastery (The Great Brain Robbery)";
+    }
+
+    canAttack() {
+      return this.ready() ? null : false;
+    }
+
+    /** Broken, it no longer stops anybody: he walks out of it (3522). */
+    breakWall() {
+      for (const [x, y] of WALL) this.setClip(this.fromMap(new Location(x, y, 0)), 0);
     }
 
     /** The copy's tile for one of the real monastery. */

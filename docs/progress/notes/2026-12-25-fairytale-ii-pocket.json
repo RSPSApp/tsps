@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Fairytale II - Cure a Queen",
+  "note": "2026-12-25, branch fix/fairytale-ii-rsprox-parity: A failed pickpocket says \"You fail to pick the Fairy Godfather's pocket.\"; Fat Rocco walks over and the player's own block plays, with busy until the box closes. Checking for Fat Rocco every other tick from +5 through +15 is our interpretation. FairyTale2's first blow came at +5 versus +7 on both e409 attempts. Movement and waking followed the blow by +6/+11 versus +7/+9 ticks. The failure line appeared on 1/3 versus 2/2 attempts. We always send it and use e409's post-blow timing, so a +5 blow gives a +14 wake where both examples woke at +16. Every way out of it takes the fade away (ours). rsprox.com e4097f31 t4680-4699 and t4839-4858 (revision 243, normal world). Verified by server/tests/fairytale-ii-pocket.test.cjs. Task statuses unchanged."
+}

@@ -7,6 +7,10 @@ const Scene = require("./Scene.ChangeOfClaus");
 const Actors = require("./Actors.ChangeOfClaus");
 const Rewards = require("./Rewards.ChangeOfClaus");
 const Cutscene = require("./Cutscene.ChangeOfClaus");
+const Pause = require("./Pause.ChangeOfClaus");
+const EventEnding = require("./EventEnding");
+const Room = require("./Room.SeasonalEvents");
+const { rewards: EVENT, dust: DUSTING } = require("./data/christmas-2026-scene.json");
 const PAGE = "2026 Christmas event";
 const SOURCE = require("../../../data/definitions/event-dialogues.json")[PAGE];
 const { STAGE, CHILDREN, MINION_ROLES, LETTER, DUST } = Progress;
@@ -23,7 +27,7 @@ const HEADS = Object.freeze({
 });
 const DUST_VARIANTS = Object.freeze({ icefiend: "icefiend", spider: "spider-minion", crab: "crab-minion" });
 // The boxes the transcript marks as a plain text box; WNIdVs and tS5P_W show Angela's toy.
-const STATEMENTS = new Set(["9TJq-A", "r_KyMT", "9YbIQd", "o9nxty", "VZnZpr", "XYAIWn", "-vv5Mu", "muqz1b", "vv7YA_"]);
+const STATEMENTS = new Set(["9TJq-A", "r_KyMT", "9YbIQd", "o9nxty", "VZnZpr", "XYAIWn", "-vv5Mu", "vv7YA_"]);
 const TOY_CAT = "kittenobject_brown";
 const sessions = new WeakMap();
 
@@ -90,7 +94,7 @@ function finishedSteps(api, player, steps) {
   const lines = steps.filter(row => row.id !== "NvD2E5");
   if (!Rewards.tradeablesOwed(player)) return lines;
   if (!Rewards.eligibleForTradeables(api, player)) return [...lines, step("vv7YA_")];
-  if (Rewards.missingSlots(api, player, Rewards.due(api, player)) > 0) return [...lines, step("muqz1b")];
+  if (Rewards.shortage(api, player)) return [...lines, step("muqz1b")];
   return [...lines, ...step("NvD2E5").steps];
 }
 function talkToAntiSanta(api, player, npc) {
@@ -119,7 +123,7 @@ function talk(api, player, npc, role) {
   if (role === "angelaMoo") return start(api, { player, npc, variant: BOX + "talking-to-angela-after-delivering-the-three-presents" });
   return CHILDREN.includes(role) ? talkToChild(api, player, npc, role) : talkToMinion(api, player, npc, role);
 }
-function free(player) { return player.isRegistered() && player.getHitpoints() > 0 && !player.busy(); }
+function free(player) { return player.isRegistered() && player.getHitpoints() > 0 && !player.busy() && !Pause.active(player); }
 
 /** onBeforeNpcInteraction: Talk-to on an event NPC. One the player's varbits hide is not there to talk to. */
 function interact(api, event) {
@@ -153,13 +157,16 @@ function dustMinion(api, player, npc, role, index, state) {
     select: steps => [...steps, ...(last ? SOURCE.variants[ALL_DUSTED] : [])] });
 }
 
-/** A decoration box: sets it up while the event asks for it. */
+/** A decoration box: sets it up, behind a fade, while the event asks for it. */
 function decorate(api, player, index) {
   const state = Progress.read(player);
   if (state.stage === STAGE.NEW) return start(api, { player, variant: START + "interacting-with-a-decoration-box-before-starting-the-event" });
-  if (!Progress.decorate(api, player, index)) return false;
+  if (state.stage !== STAGE.DECORATING || Progress.has(state.decorations, index)) return false;
+  return Pause.fade(player, { blackMinimap: true, step: () => Progress.decorate(api, player, index), after: () => decorated(api, player) });
+}
+function decorated(api, player) {
   const last = Progress.read(player).stage === STAGE.DECORATED;
-  return start(api, { player, variant: START + "interacting-with-a-decoration-box", select: () => last ? step("qHI1hH").steps : [step("9TJq-A")] });
+  start(api, { player, variant: START + "interacting-with-a-decoration-box", select: () => last ? step("qHI1hH").steps : [step("9TJq-A")] });
 }
 /** The opened box of presents: every present still to deliver that the player does not carry. */
 function takePresents(api, player) {
@@ -211,7 +218,7 @@ function speaker(api, event, current) {
 function effect(api, event, current) {
   const { player } = event, text = String(event.text), said = event.step?.speaker;
   if (current.variant === START + "speaking-to-anti-santa" && text.startsWith("Great! Let's get started then")) {
-    return { after: () => Progress.advance(api, player, STAGE.NEW, STAGE.DECORATING) };
+    return { after: () => { if (Progress.advance(api, player, STAGE.NEW, STAGE.DECORATING)) EventEnding.started(player, EVENT); } };
   }
   if (text.startsWith("I have it right here.") && Progress.fits(api, player, LETTER)) return { before: () => Progress.give(api, player, LETTER) };
   if (text.startsWith("Huh, that's probably not the best thing")) return { before: () => Progress.give(api, player, DUST) };
@@ -226,13 +233,29 @@ function effect(api, event, current) {
   }
   if (current.minion !== undefined && !current.dusted && said) {
     current.dusted = true;
-    return { after: () => Progress.dust(api, player, current.minion) };
+    return { after: () => sprinkle(api, player, current) };
   }
   if (current.variant.endsWith("after-teleporting-all-three-minions") && text.startsWith("Hmm... I'm not so sure")) {
     return { after: () => { if (Rewards.claim(api, player)) afterChat(api, player, () => Rewards.show(api, player)); } };
   }
   if (text === "Here, take these...") return { before: () => Rewards.claimTradeables(api, player) };
   return {};
+}
+/**
+ * The player sprinkles the dust over the minion, which goes down among the stars and is gone two ticks later. The stars and
+ * the fall are this player's only, as it is still there for everyone else. The last minion takes the rest of the dust along.
+ */
+function sprinkle(api, player, { npc, minion }) {
+  const { Animation, CacheDefinitions, Graphic } = api.core;
+  player.performAnimation(new Animation(CacheDefinitions.getSeqId(DUSTING.gesture)));
+  if (npc?.isRegistered()) {
+    player.getPacketSender().sendNpcSpotAnimationSpecific(npc, new Graphic(CacheDefinitions.getSpotanimId(DUSTING.sparkle)))
+      .sendNpcAnimationSpecific(npc, new Animation(CacheDefinitions.getSeqId(DUSTING.going[MINION_ROLES[minion]])));
+  }
+  Pause.wait(player, { step: () => {
+    Progress.dust(api, player, minion);
+    if (Progress.read(player).stage === STAGE.RETREAT) Progress.takeAll(api, player, DUST);
+  } });
 }
 function line(api, event) {
   const current = session(event);
@@ -251,15 +274,13 @@ function action(api, event) {
       if (Progress.advance(api, player, STAGE.DECORATED, STAGE.LETTER)) current.noRoom = !Progress.holds(api, player, LETTER) && !Progress.give(api, player, LETTER);
       event.box = item(LETTER);
       return;
+    case "-vv5Mu": // The shouting comes as the last minion goes.
+      event.box.delayTicks = Pause.STEP_TICKS;
+      return;
     case "WNIdVs": case "tS5P_W":
       event.box = item(TOY_CAT);
       return;
-    case "muqz1b": {
-      const missing = Rewards.missingSlots(api, player, Rewards.due(api, player));
-      event.text = event.step.styled.replace("[X]", missing);
-      if (missing === 1) event.text = event.text.replace("slots", "slot");
-      return;
-    }
+    case "muqz1b": return Room.refuse(api, event, Rewards.shortage(api, player), "Christmas");
     case "vv7YA_": {
       const hours = Rewards.hoursLeft(api, player);
       event.text = event.text.replace("[X]", hours);

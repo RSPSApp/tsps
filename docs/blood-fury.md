@@ -48,6 +48,35 @@ blood fury, though its "run out of charges" line was already sent; likewise a co
 sent for a hit that is then refunded can repeat on the next swing. A hit queued on a target
 that dies before it lands still spends its charge. At 0 charges it reverts to an amulet of fury.
 
+## Monsters it doesn't heal from
+
+The amulet asks `blood-fury:heal` { player, target, allowed } once a hit has won the 20% roll. `SpellExemptNpcs.plugin.js`
+refuses the `lifeLeech` list of `server/plugins/combat/data/spell-exempt-npcs.json`:
+
+- **Zebak**: "notably immune to all life leech effects" ([Zebak](https://oldschool.runescape.wiki/w/Zebak)).
+- **The four wights of Desert Treasure II's last act** (the Forsaken Assassin, Ketla, Kasonde and Persten, with Persten's Wighted
+  Leech): Mod Ash, asked about this amulet, said they have the "immune to life-leech effects" setting
+  ([Life leech](https://oldschool.runescape.wiki/w/Life_leech), Exceptions).
+- **Lowerniel Drakan** in the last fight of The Blood Moon Rises: "immune to life-leech"
+  ([The Blood Moon Rises](https://oldschool.runescape.wiki/w/The_Blood_Moon_Rises)). rsprox 4288 (revision 239, normal
+  world) agrees: 406 damaging hits with the amulet worn and not one proc graphic.
+- **His second and third fights** (16210, 16209), from the same recording alone: 136 and 37 damaging hits with a hallowed flail (melee)
+  and no proc graphic, where Osmumten's fang on other monsters showed it on 18 of 88. The flail hit nobody else there, so that it
+  can set off the amulet at all isn't shown. His first fight has only 10 hits, too few to tell, so it still heals here. Ours:
+  Blood spells don't heal from him in those two fights either.
+
+Blood spells skip more monsters than the amulet does ([ancient-area-spells.md](ancient-area-spells.md)). It does heal from:
+
+- the **totems** of the Nightmare and Phosani's Nightmare: its effects "do work" there
+  ([The Nightmare/Strategies](https://oldschool.runescape.wiki/w/The_Nightmare/Strategies));
+- **Tumeken's and Elidinis' Wardens**, which are no longer immune to it since 22 July 2026
+  ([Tumeken's Warden](https://oldschool.runescape.wiki/w/Tumeken%27s_Warden));
+- **Sotetseg**: the Wiki names only Blood spells for him.
+
+The hit still spends its charge, as every successful hit does (Wiki). No proc graphic shows: recorded on Drakan (4288), ours for
+Zebak and the wights. Not done: the other sources of life leech (the Sanguinesti staff, Guthan's set, the healing godswords, onyx
+bolts and the toxic blowpipe's special) don't ask this, so nothing here stops them healing from these monsters.
+
 ## Check, countdown and proc graphic (rsprox captures)
 
 - **Check** (worn, `wornitems:slot2` op 2): the next tick sends
@@ -74,6 +103,7 @@ entries: creation acceptance/decline, one-shard recharging, 20,000/20,001/25,000
 29,999/30,000 boundaries, both cancellation branches, changed ingredients, reversed
 item order, Check/Revert, ordinary melee event dispatch, multiple damaging hits,
 exhaustion and the exclusion of magic/ranged hits and inventory-only amulets.
+`server/tests/blood-fury-life-leech.test.cjs` attacks each monster above through a real click.
 
 In-game verification covered creation warnings and cancellation, creation at 10,000,
 recharge cancellation, separate top-ups to 20,000 and 30,000, refusal at full
@@ -83,9 +113,7 @@ remaining shard count and Check's resulting 30,000 charges.
 
 ## Scope and evidence gaps
 
-Bank Configure-Charges/automatic withdrawal charging is a separate bank interaction,
-documented by the [Configure-Charges page](https://oldschool.runescape.wiki/w/Configure-Charges),
-and is not implemented here. PvP death conversion belongs to the death system and
+The bank's Configure-Charges is in [bank-configure-charges.md](bank-configure-charges.md). PvP death conversion belongs to the death system and
 was not changed or verified by this change.
 
 The amulet page lists a four-tick creation recipe, but the transcript does not

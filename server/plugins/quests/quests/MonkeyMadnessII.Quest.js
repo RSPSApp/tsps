@@ -76,8 +76,8 @@
  * Gaps / approximations:
  *  - Prerequisites: Monkey Madness I, Enlightened Journey, The Eyes of Glouphrie,
  *    Troll Stronghold, Watchtower, the skill levels and Freeing King Awowogei
- *    (Recipe for Disaster rescue flag 128) are checked. The balloon-route varbit
- *    (ZEP_MULTI_GNO, 2870) is read by no plugin in this repo, so it cannot be
+ *    (ZEP_MULTI_GNO, 2870) is set by no plugin in this repo: Enlightened Journey sets its
+ *    2867/2868 multi bits but not 2870, and no capture sends it (rsprox_find), so it cannot be
  *    checked; Enlightened Journey completion stands in for it.
  *  - The jungle-grass trapdoor now reaches the start of the real agility dungeon;
  *    the player reaches Kruk through the cache's cavern entrance after traversing
@@ -96,16 +96,18 @@
  *    its copied cave, room retreats and attempt/final-credit lifecycle.
  *  - Nieve follows as 7109 (Nieve.MonkeyMadnessII): from the recruiting to the end of that stage, the player's own.
  *    Her blows leave a gorilla one hit point, so the fight credit is counted on the player's own kills.
- *  - Zooknock's Kruk-greegree conversation has no MM2 transcript anywhere in the
- *    npc-dialogues dump (his page only has the post-quest variant), so it is a
- *    functional message.
+ *  - Zooknock's Kruk-greegree conversation has no transcript anywhere searched: the Wiki's
+ *    Transcript:Monkey Madness II has no Zooknock section (sections 24-33 jump from Kruk to
+ *    Awowogei-as-Kruk), Transcript:Zooknock has only the post-quest talk, and no public
+ *    capture of the making was found (rsprox_find "Kruk monkey greegree" / "greegree"), so it
+ *    stays a functional message.
  *  - Glough's lab device follows the transcript's own steps: Tamper (a hammer and chisel needed) removes the
  *    charged onyx, the chisel on it reshapes it, and the reshaped gem used on the device reverses the flow.
- *  - Talking to Awowogei through the throne object (4771) is claimed by the
- *    Monkey Madness I plugin, which sets `handled` even when its own dialogue
- *    no-ops; this plugin spawns its own owner-only mm2_awowogei (6812) instead
- *    and releases it at stage 195. The post-quest throne conversation therefore
- *    stays with MM1 until it yields object 4771.
+ *  - Talking to Awowogei through the throne object (4771) is answered here from Garkor's
+ *    briefing (stage 60) on, including the post-quest page: this plugin answers
+ *    "monkey-madness-ii:awowogei-ownership" so Monkey Madness I yields the throne Talk-to, and
+ *    claims it on the object, using mm2_awowogei (6812) as the chathead only. No stand-in NPC
+ *    is spawned next to the throne.
  *    Same class of conflict for post-quest Garkor/Lumo/Zooknock is avoided by
  *    owning Talk-to here.
  *  - Kruk's remains are the map's own 28811 in his lair, which the client shows while
@@ -250,7 +252,7 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     NpcIdentifiers.ZOOKNOCK_4, // 7171
     1458, // spawn placeholder at the Crash Site
   ]);
-  const AWOWOGEI_MM2_ID = 6812; // mm2_awowogei (spawned owner-only)
+  const AWOWOGEI_MM2_ID = 6812; // mm2_awowogei, the chathead for the throne talks
   const ARCHER_IDS = new Set([
     NpcIdentifiers.MONKEY_ARCHER, // 5272
     NpcIdentifiers.MONKEY_ARCHER_2, // 5273
@@ -366,6 +368,8 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
   const SEED_POD_SOUND = 469;
   const SEED_POD_CLIENT_DELAY = 5;
   const SEED_POD_MESSAGE = "The Royal seed pod teleports you to the Grand Tree.";
+  const GRAND_SEED_POD_ITEM = ItemIdentifiers.GRAND_SEED_POD; // 9469
+  const SQUASH_FARMING_DRAIN = 5;
   const BUSY_VARBIT = "busy";
   const BANANA_ITEM = ItemIdentifiers.BANANA; // 1963
 
@@ -488,7 +492,6 @@ const CRASH_ROPE_ID = 28687; // the cavern's exit rope
 const CRASH_OUTSIDE = new Location(2026, 5611, 0); // where the cavern's entrance is entered from
   const CRASH_ZONE = { minX: 2050, maxX: 2167, minY: 5640, maxY: 5695, levels: [0] };
   const GRAND_TREE_KING = new Location(2465, 3496, 0);
-  const AWOWOGEI_SPAWN = new Location(2803, 2764, 0);
 
   const START_SKILLS = [
     [Skill.SLAYER, 69],
@@ -523,7 +526,7 @@ const CRASH_OUTSIDE = new Location(2026, 5611, 0); // where the cavern's entranc
     CRASH_TORTURED_ATTRIBUTE, CRASH_DEMONIC_ATTRIBUTE, LAB_RIDE_ATTRIBUTE,
   ];
 
-  const npcs = new Map(); // player -> { kruk, lab: [], stronghold: [], glough, awowogei, kob, keef, mount }
+  const npcs = new Map(); // player -> { kruk, lab: [], stronghold: [], glough, kob, keef, mount }
 
   let quest;
   let gloughEncounter, cave, nieve;
@@ -594,7 +597,7 @@ const CRASH_OUTSIDE = new Location(2026, 5611, 0); // where the cavern's entranc
   function playerState(player) {
     let state = npcs.get(player);
     if (!state) {
-      state = { kruk: null, lab: [], stronghold: [], glough: null, awowogei: null, kob: null, keef: null, mount: null };
+      state = { kruk: null, lab: [], stronghold: [], glough: null, kob: null, keef: null, mount: null };
       npcs.set(player, state);
     }
     return state;
@@ -647,7 +650,6 @@ const CRASH_OUTSIDE = new Location(2026, 5611, 0); // where the cavern's entranc
   function advance(player, value) {
     if (quest.getStage(player) < value) quest.setStage(player, value);
     syncSideVarps(player);
-    ensureAwowogei(player);
   }
 
   /** mm2_progress drives this quest's NPC/loc transforms; keep the sibling varbits in step. */
@@ -685,38 +687,6 @@ const CRASH_OUTSIDE = new Location(2026, 5611, 0); // where the cavern's entranc
       owner: player,
       ownerOnly: true,
     }) ?? null;
-  }
-
-  function ensureAwowogei(player) {
-    const state = playerState(player);
-    const stage = stageOf(player);
-    if (stage < STAGE_GARKOR_BRIEFED || stage >= STAGE_COMPLETE) {
-      releaseAwowogei(player);
-      return;
-    }
-    if (alive(state.awowogei)) {
-      removeOwnedAwowogei(player, state.awowogei);
-      return;
-    }
-    state.awowogei = null;
-    removeOwnedAwowogei(player, null);
-    state.awowogei = spawnOwnerNpc(player, AWOWOGEI_MM2_ID, AWOWOGEI_SPAWN);
-  }
-
-  function releaseAwowogei(player) {
-    playerState(player).awowogei = null;
-    removeOwnedAwowogei(player, null);
-  }
-
-  function removeOwnedAwowogei(player, keep) {
-    const npcsInWorld = api.getWorld?.()?.getNpcs?.();
-    if (!npcsInWorld) return;
-    const username = player.getUsername?.();
-    for (const npc of npcsInWorld) {
-      if (!npc || npc === keep || npc.getId?.() !== AWOWOGEI_MM2_ID) continue;
-      const owner = npc.getOwner?.();
-      if (owner === player || (username && owner?.getUsername?.() === username)) api.removeNpc(npc);
-    }
   }
 
   /** Entering the arena always starts a new fight, however the last one ended. */
@@ -963,7 +933,8 @@ const CRASH_OUTSIDE = new Location(2026, 5611, 0); // where the cavern's entranc
   function handleAugusteTalk(event) {
     const { player, npcId } = event;
     const stage = stageOf(player);
-    if (stage < STAGE_LORI_ASKED || stage >= STAGE_AUGUSTE_ASKED) return false;
+    // Assistant Lori is a hint, not a gate: mm2_progress stays 9 before and after asking her.
+    if (stage < STAGE_KING_TOLD || stage >= STAGE_AUGUSTE_ASKED) return false;
     event.handled = true;
     play(player, npcId, "chapter-i-talking-to-auguste");
     return true;
@@ -1118,29 +1089,32 @@ const CRASH_OUTSIDE = new Location(2026, 5611, 0); // where the cavern's entranc
     return true;
   }
 
-  function handleAwowogeiTalk(event) {
-    const { player, npcId } = event;
+  /** Monkey Madness I asks before claiming the throne talk; ours from Garkor's briefing on. */
+  function answerAwowogeiOwnership(request) {
+    if (stageOf(request.player) >= STAGE_GARKOR_BRIEFED) request.owned = true;
+  }
+
+  /** Answers a Talk-to on the throne object (4771); true when this quest answered. */
+  function handleAwowogeiTalk(player) {
     const stage = stageOf(player);
     if (stage >= STAGE_COMPLETE) {
-      event.handled = true;
-      startTranscript(api, player, npcId, AWOWOGEI_PAGE, POST_QUEST_CHAR);
+      startTranscript(api, player, AWOWOGEI_MM2_ID, AWOWOGEI_PAGE, POST_QUEST_CHAR);
       return true;
     }
     if (stage < STAGE_GARKOR_BRIEFED) return false;
-    event.handled = true;
     // Kruk brings the bad news and is stripped of his rank for it (Wiki, Transcript:Monkey Madness II). Ours: to
     // any other monkey the king still says what he did in chapter II.
     if (stage >= STAGE_AWOWOGEI_TOLD || (stage >= STAGE_GARKOR_AFTER_LAB && equippedKrukGreegree(player))) {
-      play(player, npcId, "chapter-iii-talking-to-awowogei");
+      play(player, AWOWOGEI_MM2_ID, "chapter-iii-talking-to-awowogei");
       if (stage < STAGE_AWOWOGEI_TOLD) advance(player, STAGE_AWOWOGEI_TOLD);
       return true;
     }
     if (stage >= STAGE_GREE_GREE && equippedKrukGreegree(player)) {
-      play(player, npcId, "chapter-ii-talking-to-awowogei-as-kruk");
+      play(player, AWOWOGEI_MM2_ID, "chapter-ii-talking-to-awowogei-as-kruk");
       if (stage < STAGE_AWOWOGEI_AS_KRUK) advance(player, STAGE_AWOWOGEI_AS_KRUK);
       return true;
     }
-    play(player, npcId, "chapter-ii-talking-to-awowogei");
+    play(player, AWOWOGEI_MM2_ID, "chapter-ii-talking-to-awowogei");
     return true;
   }
 
@@ -1258,7 +1232,6 @@ const CRASH_OUTSIDE = new Location(2026, 5611, 0); // where the cavern's entranc
     if (GARKOR_IDS.has(npcId) && handleGarkorTalk(event)) return;
     if (LUMO_IDS.has(npcId) && handleLumoTalk(event)) return;
     if (ZOOKNOCK_IDS.has(npcId) && handleZooknockTalk(event)) return;
-    if (npcId === AWOWOGEI_MM2_ID && handleAwowogeiTalk(event)) return;
     if (ARCHER_IDS.has(npcId) && handleArcherTalk(event)) return;
     if (KRUK_IDS.has(npcId) && handleKrukTalk(event)) return;
     if (KOB_IDS.has(npcId) && handleKobTalk(event)) return;
@@ -1526,6 +1499,12 @@ const CRASH_OUTSIDE = new Location(2026, 5611, 0); // where the cavern's entranc
       // The rope of the player's own copy: the world's rope table knows only the real cave's tiles.
       event.handled = true;
       player.moveTo(CRASH_OUTSIDE);
+      return;
+    }
+    if (objectId === ObjectIdentifiers.AWOWOGEI && option === "Talk-to" && handleAwowogeiTalk(player)) {
+      // The throne is Awowogei himself; Monkey Madness I yields it once
+      // answerAwowogeiOwnership claims it, so this quest answers the object directly.
+      event.handled = true;
       return;
     }
 
@@ -2071,7 +2050,7 @@ const CRASH_OUTSIDE = new Location(2026, 5611, 0); // where the cavern's entranc
    * the hold, keyed to its own object rather than the player (another system's TaskManager.cancelTasks(player) must not
    * strand them), and its stop() always frees the player.
    */
-  function seedPodTeleport(player) {
+  function seedPodTeleport(player, message = null) {
     const { Animation, Graphic, Priority, CacheDefinitions, Task, TaskManager } = api.core;
     const sender = player.getPacketSender();
     TeleportHandler.teleport(player, SEED_POD_LANDING.clone(), seedPodTeleportType(), false, () => {
@@ -2096,7 +2075,7 @@ const CRASH_OUTSIDE = new Location(2026, 5611, 0); // where the cavern's entranc
         if (ticks >= SEED_POD_RELEASE_AFTER) {
           player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
           hold.stop();
-          player.sendMessage(SEED_POD_MESSAGE);
+          if (message) player.sendMessage(message);
         }
       };
       const stop = hold.stop.bind(hold);
@@ -2112,6 +2091,21 @@ const CRASH_OUTSIDE = new Location(2026, 5611, 0); // where the cavern's entranc
     sender.sendVarbit(CacheDefinitions.getVarbitId(BUSY_VARBIT), 1);
   }
 
+  /**
+   * Squash on the Gnome Restaurant's grand seed pod: the pod is used up and Farming drops five levels for the same
+   * teleport (Wiki, Grand seed pod and Royal seed pod: both show the one animation), up to level 30 Wilderness too.
+   */
+  function squashSeedPod(player) {
+    if (!TeleportHandler.checkReqs(player, SEED_POD_LANDING, SEED_POD_WILDERNESS_LIMIT)) return;
+    TeleportHandler.confirm(player, SEED_POD_LANDING, () => {
+      const inventory = player.getInventory();
+      if (!inventory.contains(GRAND_SEED_POD_ITEM)) return;
+      inventory.deleteNumber(GRAND_SEED_POD_ITEM, 1);
+      player.getSkillManager().decreaseCurrentLevel(api.core.Skill.FARMING, SQUASH_FARMING_DRAIN, 0);
+      seedPodTeleport(player);
+    }, SEED_POD_WILDERNESS_LIMIT, { item: GRAND_SEED_POD_ITEM });
+  }
+
   function describeTeleports({ list }) {
     list.push({ path: ["Items", "Royal seed pod"], key: "grand-tree", name: "Grand Tree", location: GRAND_TREE_KING.clone() });
   }
@@ -2123,7 +2117,12 @@ const CRASH_OUTSIDE = new Location(2026, 5611, 0); // where the cavern's entranc
       event.handled = true;
       // Wiki (Royal seed pod): it "can teleport up to level 30 wilderness"; the usual teleport rules apply otherwise.
       if (!TeleportHandler.checkReqs(player, SEED_POD_LANDING, SEED_POD_WILDERNESS_LIMIT)) return;
-      TeleportHandler.confirm(player, SEED_POD_LANDING, () => seedPodTeleport(player), SEED_POD_WILDERNESS_LIMIT);
+      TeleportHandler.confirm(player, SEED_POD_LANDING, () => seedPodTeleport(player, SEED_POD_MESSAGE), SEED_POD_WILDERNESS_LIMIT);
+      return;
+    }
+    if (itemId === GRAND_SEED_POD_ITEM && option === "squash") {
+      event.handled = true;
+      squashSeedPod(player);
       return;
     }
     if (option === "inspect" && (itemId === SATCHEL_ITEM || itemId === FILLED_SATCHEL_ITEM)) {
@@ -2241,7 +2240,6 @@ const CRASH_OUTSIDE = new Location(2026, 5611, 0); // where the cavern's entranc
 
   function handleLogin({ player }) {
     syncSideVarps(player);
-    ensureAwowogei(player);
     // The peaceful Kob or Keef stays hidden during his challenge, so the one who fights has to be there.
     if (stageOf(player) === STAGE_KOB_CHALLENGE) spawnKob(player);
     if (stageOf(player) === STAGE_KEEF_CHALLENGE) spawnKeef(player);
@@ -2257,13 +2255,9 @@ const CRASH_OUTSIDE = new Location(2026, 5611, 0); // where the cavern's entranc
     const state = npcs.get(player);
     if (!state) return;
     npcs.delete(player);
-    for (const npc of [state.kruk, state.awowogei, state.kob, state.keef, state.mount, ...state.lab, ...state.stronghold]) {
+    for (const npc of [state.kruk, state.kob, state.keef, state.mount, ...state.lab, ...state.stronghold]) {
       if (npc) api.removeNpc(npc);
     }
-  }
-
-  function handleQuestCompleted({ player, key }) {
-    if (key === "monkey_madness_ii") releaseAwowogei(player);
   }
 
   // ==========================================================================
@@ -2669,6 +2663,7 @@ const CRASH_OUTSIDE = new Location(2026, 5611, 0); // where the cavern's entranc
   });
 
   api.onCustomEvent("monkey-madness-ii:zooknock-ownership", answerZooknockOwnership);
+  api.onCustomEvent("monkey-madness-ii:awowogei-ownership", answerAwowogeiOwnership);
   api.onNpcDialogueVariant(selectNarnodeVariant);
   api.onNpcInteraction(handleNpcInteraction);
   api.onObjectInteraction(handleObjectInteraction);
@@ -2681,7 +2676,6 @@ const CRASH_OUTSIDE = new Location(2026, 5611, 0); // where the cavern's entranc
   api.onCustomEvent("adminpanel:teleport-destinations", describeTeleports);
   api.onCustomEvent("loc-teleports:arrived", handleRecordedCavernArrival);
   api.onNpcDialogueCondition(answerCondition);
-  api.onCustomEvent("quest:completed", handleQuestCompleted);
   api.onCustomEvent("npc-dialogue:action", handleDialogueAction);
   api.onCustomEvent("npc-dialogue:choice", handleDialogueChoice);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);

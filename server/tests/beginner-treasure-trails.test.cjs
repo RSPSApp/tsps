@@ -401,7 +401,7 @@ test("milestone cases recover when lost but do not duplicate held, banked or con
 test("real woodcutting and mining source paths use beginner capacity while retaining other-tier checks",()=>{
   const f=fixture(),drops=[];
   f.player.getSkillManager=()=>({getCurrentLevel:()=>99});
-  const sourceCore={...core,ItemOnGroundManager:{registers:(_player,item)=>drops.push(item)}};
+  const sourceCore={...core,ItemOnGroundManager:{registerLocation:(_player,item)=>drops.push(item)}};
   const api={core:sourceCore,onItemAction(){},onCustomEvent(){},emitCustomEvent:f.api.emitCustomEvent};
   const nests=require("../plugins/skills/woodcutting/ClueNests.Woodcutting");
   const geodes=require("../plugins/skills/mining/ClueGeodes.Mining");

@@ -13,6 +13,12 @@ const LINES = require("./data/servants.json");
 const SERVANT_TYPE_VARBIT = Ids.varbit("poh_servant_type");
 const SERVANT_PAY_VARBIT = Ids.varbit("poh_servant_pay");
 const SERVANT_LAST_TASK_VARBIT = Ids.varbit("poh_servant_lasttasktype");
+const BUTLER_UNLOCKED_VARBIT = Ids.varbit("league_6_butler_unlocked");
+const BUTLER_OUTFIT_VARBIT = Ids.varbit("poh_demon_butler_cosmetics");
+const BUTLER_OUTFIT_ATTRIBUTE = "construction:demon-butler-outfits";
+// House reskin of the Demon butler after the Demonic pacts scroll (cache poh_servant_demon_leagues_6).
+const DEMON_BUTLER_OUTFIT = Ids.npc("poh_servant_demon_leagues_6");
+const SCROLL = Ids.obj("league_6_butler_scroll");
 const Instance = require("./Instance.Construction");
 const House = require("./House.Construction");
 const Estate = require("./Estate.Construction");
@@ -81,6 +87,16 @@ function payLeft(servant) {
   return servant.pay;
 }
 function charge(servant, cost) { servant.pay = Math.max(0, payLeft(servant) - cost); }
+function outfitsUnlocked(player) { return player.getAttribute(BUTLER_OUTFIT_ATTRIBUTE) === true; }
+/** 1 while the hired Demon butler wears the Leagues VI outfit, else 0. The varbit is two bits; 1 is the natural reading of an unlocked alternate, not a captured value. */
+function butlerOutfit(player, save = House.houseStateFor(player)) {
+  return outfitsUnlocked(player) && definition(save)?.id === Npcs.DEMON_BUTLER && save.servant?.outfit === 1 ? 1 : 0;
+}
+function shownServantId(player, save = House.houseStateFor(player)) {
+  const def = definition(save);
+  if (!def) return undefined;
+  return butlerOutfit(player, save) ? DEMON_BUTLER_OUTFIT : def.id;
+}
 function persist(player) {
   const save = House.houseStateFor(player);
   player.setAttribute(Data.HOUSE_ATTRIBUTE, save);
@@ -88,6 +104,8 @@ function persist(player) {
   sender.sendVarbit(SERVANT_TYPE_VARBIT, definition(save)?.type ?? 0);
   sender.sendVarbit(SERVANT_PAY_VARBIT, definition(save) ? payLeft(save.servant) : 0);
   sender.sendVarbit(SERVANT_LAST_TASK_VARBIT, TASK_TYPES[save.servant?.lastTask?.kind] ?? 0);
+  sender.sendVarbit(BUTLER_UNLOCKED_VARBIT, outfitsUnlocked(player) ? 1 : 0);
+  sender.sendVarbit(BUTLER_OUTFIT_VARBIT, butlerOutfit(player, save));
 }
 
 // Every chathead the lines use, checked against the cache when the plugin loads.
@@ -160,8 +178,10 @@ function removeNpc(runtime) {
 }
 function spawn(player, runtime, location = player.getLocation()) {
   if (runtime.npc || runtime.absent || runtime.due !== undefined || !definition(runtime.house.save)) return;
-  const npc = PluginManager.spawnNpc({ id: runtime.house.save.servant.id, x: location.x, y: location.y, z: location.z, wanderRadius: 0 });
+  // Spawn the hired servant's own id. A saved Demon butler outfit is a transformation, so clearing it returns to 229.
+  const npc = PluginManager.spawnNpc({ id: definition(runtime.house.save).id, x: location.x, y: location.y, z: location.z, wanderRadius: 0 });
   if (!npc) return;
+  if (butlerOutfit(player, runtime.house.save)) npc.setNpcTransformationId(DEMON_BUTLER_OUTFIT);
   runtime.npc = npc;
   runtime.house.enter(npc);
 }
@@ -400,11 +420,14 @@ function hire(event, def) {
     converse(player, [playerSays(has(save, "SERVANTS_MONEYBAG") ? "cannotPayMoneyBag" : "cannotPay"), npcSays(def, "cannotPay", head)]);
     return;
   }
-  converse(player, [playerSays("hired"), npcSays(def, "hired", head)], () => {
-    if (definition(save) || !hasServantBeds(save) || player.getInventory().getAmount(Items.COINS) < def.wage) return;
+  // Live pays on the continue of "You're hired!" and shows the hired line; one continue of that line closes (rsprox 305 ticks 111-112).
+  converse(player, [playerSays("hired")], () => {
+    if (!atNpc(event) || player.getPrivateArea() || definition(save) || !hasServantBeds(save)
+      || player.getInventory().getAmount(Items.COINS) < def.wage) return;
     player.getInventory().delete(Items.COINS, def.wage);
     save.servant = { id: def.id, pay: FULL_PAY };
     persist(player);
+    converse(player, [npcSays(def, "hired", head)]);
   });
 }
 function chiefTalk(event) {
@@ -480,15 +503,95 @@ function confirmFire(player, runtime) {
     "Yes", () => converse(player, [playerSays("fired"), npcSays(def, "fired")], () => { if (ownerContext(player) === runtime) fireServant(player); }),
     "No", () => {});
 }
-function mainMenu(player, runtime) {
+/** sir / madam / nothing, from the player's pronouns (0, 1, 2). */
+function address(player) {
+  const pronouns = player.getAppearance().getPronouns();
+  if (pronouns === 2) return "";
+  return pronouns === 1 ? "madam" : "sir";
+}
+function demonLine(text) { return `<col=000080>${text}`; }
+function outfitSays(runtime, text) {
+  return { npc: runtime.npc?.getId?.() ?? shownServantId(runtime.house.owner, runtime.house.save), lines: [[demonLine(text), "chatneu1"]] };
+}
+function outfitReply(player, withTitle, withoutTitle) {
+  const who = address(player);
+  return who ? withTitle(who) : withoutTitle;
+}
+/**
+ * Wiki Transcript:Demon butler, Outfits. Chatheads are ours. The blue tag is the Demon butler's
+ * recorded chat colour; the Wiki transcript has no colour. The menu past five options is paged
+ * as three and "More options...", the usual chatbox rule; no butler capture shows that page.
+ */
+function outfitTalk(player, runtime) {
+  if (!present(player, runtime) || definition(runtime.house.save)?.id !== Npcs.DEMON_BUTLER || !outfitsUnlocked(player)) return;
+  const head = runtime.npc.getId();
+  converse(player, [
+    { player: ["So, Alathazdrar, I've been thinking about your wardrobe.", "chatneu1"] },
+    { npc: head, lines: [[demonLine(outfitReply(player, (who) => `My... wardrobe, ${who}?`, "My... wardrobe,?")), "chatquiz1"]] },
+  ], () => { if (present(player, runtime)) outfitMenu(player, runtime); });
+}
+function outfitMenu(player, runtime) {
+  menu(player, "Select an option",
+    "Default appearance", () => chooseOutfit(player, runtime, 0),
+    "Leagues VI - Demonic Pacts", () => chooseOutfit(player, runtime, 1),
+    "Nevermind", () => declineOutfit(player, runtime));
+}
+function declineOutfit(player, runtime) {
+  if (!present(player, runtime)) return;
+  converse(player, [
+    { player: ["Actually, nevermind. You look fine as you are.", "chatneu1"] },
+    outfitSays(runtime, outfitReply(player, (who) => `Very good ${who}.`, "Very good.")),
+  ]);
+}
+function chooseOutfit(player, runtime, outfit) {
+  if (!present(player, runtime)) return;
+  if (butlerOutfit(player, runtime.house.save) === outfit) { declineOutfit(player, runtime); return; }
+  const wear = () => {
+    if (!present(player, runtime)) return;
+    runtime.house.save.servant.outfit = outfit;
+    persist(player);
+    runtime.npc.setNpcTransformationId?.(outfit === 1 ? DEMON_BUTLER_OUTFIT : -1);
+  };
+  if (outfit === 0) {
+    converse(player, [
+      { player: ["Would you mind chaning into a more classic look for me?", "chatquiz1"] },
+      outfitSays(runtime, outfitReply(player, (who) => `You wish is my command ${who}.`, "You wish is my command.")),
+    ], wear);
+    return;
+  }
+  const head = runtime.npc.getId();
+  converse(player, [
+    { player: ["Would you mind dressing up for me?", "chatquiz1"] },
+    { npc: head, lines: [[demonLine("Excuse me?"), "chatquiz1"]] },
+    { player: ["I was thinking maybe a suit jacket?", "chatneu1"] },
+    { npc: head, lines: [[demonLine("A suit jacket?"), "chatquiz1"]] },
+    { player: ["Yeah, and maybe do something with your horns?", "chatneu1"] },
+    { npc: head, lines: [[demonLine("My horns?!"), "chatshock1"]] },
+    { player: ["Is that a problem?", "chatquiz1"] },
+    { npc: head, lines: [[demonLine(`${outfitReply(player, (who) => `Of course not ${who}.`, "Of course not.")} Whatever you require.`), "chatneu1"]] },
+  ], wear);
+}
+function mainMenu(player, runtime, page = 0) {
   const def = definition(runtime.house.save);
   const act = (action) => () => { if (present(player, runtime)) action(); };
-  menu(player, "Select an option",
-    "Serve...", act(() => serveMenu(player, runtime)),
-    "Go to the bank...", act(() => bankMenu(player, runtime)),
-    "Go to the sawmill...", act(() => converse(player, [npcSays(def, "sawmill")])),
-    "Greet guests", act(() => converse(player, [playerSays("greet"), npcSays(def, "greet")], () => greetGuests(player, runtime))),
-    "You're fired", act(() => confirmFire(player, runtime)));
+  const options = [
+    ["Serve...", act(() => serveMenu(player, runtime))],
+    ["Go to the bank...", act(() => bankMenu(player, runtime))],
+    ["Go to the sawmill...", act(() => converse(player, [npcSays(def, "sawmill")]))],
+    ["Greet guests", act(() => converse(player, [playerSays("greet"), npcSays(def, "greet")], () => greetGuests(player, runtime)))],
+    ["You're fired", act(() => confirmFire(player, runtime))],
+  ];
+  if (def.id === Npcs.DEMON_BUTLER && outfitsUnlocked(player)) options.push(["Outfits", act(() => outfitTalk(player, runtime))]);
+  if (options.length <= 5) {
+    menu(player, "Select an option", ...options.flat());
+    return;
+  }
+  // Six options do not fit the chatbox prompt. Page them as other menus do.
+  if (page === 0) {
+    menu(player, "Select an option", ...options.slice(0, 3).flat(), "More options...", act(() => mainMenu(player, runtime, 1)));
+    return;
+  }
+  menu(player, "Select an option", ...options.slice(3).flat(), "Previous options...", act(() => mainMenu(player, runtime, 0)));
 }
 function greetGuests(player, runtime) {
   if (!present(player, runtime)) return;
@@ -808,8 +911,29 @@ function processServant(player) {
     } else if (cycle % 2 === 0 && runtime.npc.getLocation().getDistance(guest.getLocation()) < 6) PathFinder.calculateWalkRoute(runtime.npc, target.x, target.y);
   }
 }
+function readScroll(event) {
+  const player = event.player;
+  if (event.itemId !== SCROLL) return false;
+  const slot = player.getInventory().getItems()[event.slot];
+  if (!slot || slot.getId() !== SCROLL) return true;
+  converse(player, [
+    { mesbox: "Reading this scroll will allow you to change the appearance of your Demon Butler inside your Player Owned House to that of the Butler's Bell Demonic Servant from Leagues VI - Demonic Pacts." },
+    { mesbox: "Once read, the scroll will be consumed." },
+  ], () => menu(player, "Select an option",
+    "Read and consume the scroll.", () => {
+      const held = player.getInventory().getItems()[event.slot];
+      if (!held || held.getId() !== SCROLL) return;
+      player.getInventory().delete(SCROLL, 1);
+      player.setAttribute(BUTLER_OUTFIT_ATTRIBUTE, true);
+      persist(player);
+      converse(player, [{ mesbox: "You may change the Demon Butlers appearance by talking to them inside your Player Owned House." }]);
+    },
+    "Close the scroll.", () => {}));
+  return true;
+}
 function talk(event) {
-  const def = SERVANTS.find(s => s.id === event.npcId || s.id + 1 === event.npcId);
+  const outfit = event.npcId === DEMON_BUTLER_OUTFIT;
+  const def = outfit ? SERVANTS.find(s => s.id === Npcs.DEMON_BUTLER) : SERVANTS.find(s => s.id === event.npcId || s.id + 1 === event.npcId);
   if (!def && event.npcId !== Npcs.CHIEF_SERVANT) return false;
   if (!atNpc(event)) return true;
   const player = event.player, house = player.getPrivateArea();
@@ -822,16 +946,22 @@ function talk(event) {
   return true;
 }
 function login({ player }) {
+  // Do not call persist here: houseStateFor would create a house save for a player who has none.
+  const sender = player.getPacketSender();
   const saved = player.getAttribute(Data.HOUSE_ATTRIBUTE);
+  sender.sendVarbit(BUTLER_UNLOCKED_VARBIT, outfitsUnlocked(player) ? 1 : 0);
+  sender.sendVarbit(BUTLER_OUTFIT_VARBIT, saved?.servant ? butlerOutfit(player, saved) : 0);
   if (!saved?.servant) return;
   bankCargo(player);
   persist(player);
 }
 
 function attachServants(api) {
-  api.onNpcFirstClick([...SERVANTS.flatMap(s => [s.id, s.id + 1]), Npcs.CHIEF_SERVANT], talk);
+  api.persistAttribute(BUTLER_OUTFIT_ATTRIBUTE, false);
+  api.onNpcFirstClick([...SERVANTS.flatMap(s => [s.id, s.id + 1]), Npcs.CHIEF_SERVANT, DEMON_BUTLER_OUTFIT], talk);
   api.onItemOnNpc(itemOnServant);
+  api.onItemAction("Demonic pacts demon butler scroll", { Read: readScroll });
   api.onPlayerLogin(login);
 }
 
-Object.assign(module.exports, { SERVANTS, hasServantBeds, leaveServantHouse, enterServantHouse, callServant, callServantFromOptions, payServant, startServantTask, fireServant, changeServantMoney, useServantFurniture, processServant, attachServants, talk, itemOnServant });
+Object.assign(module.exports, { SERVANTS, hasServantBeds, leaveServantHouse, enterServantHouse, callServant, callServantFromOptions, payServant, startServantTask, fireServant, changeServantMoney, useServantFurniture, processServant, attachServants, talk, itemOnServant, readScroll });

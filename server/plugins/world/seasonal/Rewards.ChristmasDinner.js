@@ -1,6 +1,9 @@
 "use strict";
 
 const Progress=require('./Progress.ChristmasDinner');
+const EventEnding=require('./EventEnding');
+const Room=require('./Room.SeasonalEvents');
+const TITLE='Christmas Din-Dins at the Blue Moon Inn';
 const COSMETICS=Object.freeze(['xmas25_bib','xmas25_christmas_dinner','xmas25_beer_belly_sweater','xmas25_contest_jumper']);
 // Wiki 2025 Christmas event (Rewards) and Partyhat set: two noted partyhat sets,
 // two noted Santa hats and two noted Christmas crackers. The original video
@@ -38,7 +41,7 @@ const CHRISTMAS_COMPLETE_JINGLE=297;
 function show(api,player){
   const cache=api.core.CacheDefinitions,sender=player.getPacketSender();
   sender.sendInterface(cache.getInterfaceId('eventscroll'));
-  sender.sendString('Christmas Din-Dins at the Blue Moon Inn',cache.getComponentId('eventscroll:event_title'));
+  sender.sendString(TITLE,cache.getComponentId('eventscroll:event_title'));
   sender.sendInterfaceColour(cache.getComponentId('eventscroll:event_title'),SCROLL_TITLE_COLOUR);
   sender.sendString('- Lovley Jubbly Bib<br>- Christmas Dinner<br>- Beer Belly Sweater<br>- Jad Jumper',cache.getComponentId('eventscroll:event_rewards'));
   sender.sendString('The Old School team wishes you Happy Holidays!',cache.getComponentId('eventscroll:event_farewell_text'));
@@ -64,6 +67,13 @@ function eligibleForRares(api,player){
   const request={player};api.emitCustomEvent('player:lifetime-seconds',request);
   return typeof request.seconds==='number'&&Number.isFinite(request.seconds)&&request.seconds>=RARE_PLAY_SECONDS;
 }
+function owed(api,player){
+  const rewards=COSMETICS.map(symbol=>({symbol,id:itemId(api,symbol),amount:1}));
+  if(eligibleForRares(api,player))for(const symbol of RARES)rewards.push({symbol,id:itemId(api,symbol),amount:2});
+  return rewards;
+}
+/** The noted rares whose stack can't take two more: free slots don't help those. */
+function fullStacks(api,player){return Room.shortage(api,player,owed(api,player))?.stacks??[];}
 function plan(api,player,revision){
   const state=Progress.read(player),inventory=player.getInventory();
   if(!player.isRegistered()||player.getHitpoints()<=0||state.phase!=='ready'||state.revision!==revision||
@@ -73,8 +83,7 @@ function plan(api,player,revision){
   // The copy is bound to the player: never refresh it, or the client sees a
   // platter-less inventory the server never committed.
   copy.deleteAtSlot(slot,1,false);
-  const rewards=COSMETICS.map(symbol=>({symbol,id:itemId(api,symbol),amount:1}));
-  if(eligibleForRares(api,player))for(const symbol of RARES)rewards.push({symbol,id:itemId(api,symbol),amount:2});
+  const rewards=owed(api,player);
   for(const row of rewards){
     const item=new api.core.Item(row.id,row.amount);
     if(copy.getAddableAmount(item)!==row.amount)return null;
@@ -105,10 +114,9 @@ function claim(api,player,revision){
     return false;
   }
   if(!Progress.complete(api,player,revision))throw new Error('Christmas completion changed during synchronous reward commit');
-  for(const row of next.rewards.slice(0,COSMETICS.length))
-    player.sendMessage("You've received a holiday item: <col=e00a19>"+api.core.CacheDefinitions.getItem(row.id).name);
-  player.sendMessage("You've completed the Christmas event: Christmas Din-Dins at the Blue Moon Inn");
-  player.sendMessage('Current and previous Christmas rewards have been unlocked at Diango in Draynor Village.');
+  // As live's own ending of it shows: https://www.youtube.com/watch?v=zMOOL1CZhhk at 6:28.
+  EventEnding.received(api,player,next.rewards.slice(0,COSMETICS.length).map(row=>row.id));
+  EventEnding.completed(player,{holiday:'Christmas',title:TITLE});
   return true;
 }
 
@@ -118,4 +126,4 @@ function importClaim(api,{player}){
   if(state.phase==='complete')api.emitCustomEvent('events:record-completion',{player,completion:EVENT_KEY});
 }
 
-module.exports={EVENT_KEY,importClaim,COSMETICS,RARES,UNLOCKS,REQUIRED_FREE_SLOTS,RARE_PLAY_SECONDS,eligibleForRares,plan,claim,show,close};
+module.exports={EVENT_KEY,importClaim,COSMETICS,RARES,UNLOCKS,REQUIRED_FREE_SLOTS,RARE_PLAY_SECONDS,eligibleForRares,fullStacks,plan,claim,show,close};

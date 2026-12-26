@@ -70,7 +70,7 @@ test("rows listed under the Wiki's Scenery object spawns heading are never groun
  assert.equal(result.report.counts["scenery-object-spawn"],1);
 });
 test("quest-owned tiles and instanced raid rows stay with their plugins",()=>{
- const owned=[row({page:"Death rune",id:560,x:2500,y:2967,members:true}),row({page:"Knife",id:946,x:1646,y:3095,members:true}),
+ const owned=[row({page:"Death rune",id:560,x:2500,y:2967,members:true}),row({page:"Bronze axe",id:1351,x:1683,y:2975,members:true}),
   row({page:"Wine of Zamorak",id:245,x:3018,y:10353,members:true}),
   row({page:"Tinderbox",id:590,x:3280,y:5347,members:true,location:"[[Chambers of Xeric]]"})];
  const result=importSpawns(source(owned),[]);
@@ -89,6 +89,11 @@ test("Scrambled!'s hammer, saw and second plank are world spawns the importer wr
  assert.equal(result.report.counts.added,3);
  assert.deepEqual(result.definitions.map(d=>[d.id,d.location.x,d.location.y,d.respawn,d.members]),
   [[2347,1207,3108,100,true],[8794,1212,3093,100,true],[960,1238,3076,100,true]]);
+});
+test("the knife in The Final Dawn's house is a world spawn the importer writes",()=>{
+ // rsprox 232/3128 (a normal world) adds it at tick 941, nobody's, at stage 11: before the quest brings the player to the house.
+ const result=importSpawns(source([row({page:"Knife",id:946,x:1646,y:3095,members:true})]),[]);
+ assert.deepEqual(result.definitions.map(d=>[d.id,d.location.x,d.location.y,d.respawn,d.members]),[[946,1646,3095,100,true]]);
 });
 test("known owners/instances deferred without banning every quest region",()=>{
  const result=importSpawns(source([row({id:560,x:2500,y:2967,page:"Death rune"}),
@@ -381,19 +386,20 @@ test("committed Trollweiss Mountain sled is the waxed one the recordings show",(
 
 test("a capture-measured respawn replaces the infobox timer on its own row only",()=>{
  const blue=row({page:"Blue cog",id:22,x:2574,y:9633,quantity:1,members:true,location:"[[Clock Tower Dungeon]]"});
- const black=row({page:"Black cog",id:21,x:2613,y:9639,quantity:1,members:true,location:"[[Clock Tower Dungeon]]"});
+ const red=row({page:"Red cog",id:23,x:2583,y:9613,quantity:1,members:true,location:"[[Clock Tower Dungeon]]"});
  const legacy=(id,x,y)=>({id,location:{x,y,z:0},amt:1,respawn:100,members:true,description:"UNDIFINED"});
- const result=importSpawns(source([blue,black]),[legacy(22,2574,9633),legacy(21,2613,9639)]);
+ const result=importSpawns(source([blue,red]),[legacy(22,2574,9633),legacy(23,2583,9613)]);
  assert.deepEqual(result.definitions.map(d=>d.respawn),[91,100]);
- assert.deepEqual(importSpawns(source([blue,black]),result.definitions).definitions,result.definitions);
+ assert.deepEqual(importSpawns(source([blue,red]),result.definitions).definitions,result.definitions);
 });
 
-test("committed blue cog and rat poison respawn in the 91 ticks the recording measures",()=>{
+test("committed blue cog and rat poison respawn in the measured 91 ticks, and the black cog in the blue one's number (inferred)",()=>{
  const data=JSON.parse(readFileSync(new URL("../data/definitions/ground-items.json",import.meta.url),"utf8"));
  const at=(id,x,y)=>data.filter(d=>d.id===id&&d.location.x===x&&d.location.y===y&&d.location.z===0);
  assert.deepEqual(at(22,2574,9633).map(d=>d.respawn),[91]);
  assert.deepEqual(at(24,2564,9662).map(d=>d.respawn),[91]);
- assert.deepEqual([[21,2613,9639],[23,2583,9613]].flatMap(([i,x,y])=>at(i,x,y).map(d=>d.respawn)),[100,100]);
+ assert.deepEqual(at(21,2613,9639).map(d=>d.respawn),[91]);
+ assert.deepEqual([[20,2577,9655],[23,2583,9613]].flatMap(([i,x,y])=>at(i,x,y).map(d=>d.respawn)),[100,100]);
 });
 
 test("a capture-confirmed tile moves the source row and its legacy spawn together, once",()=>{

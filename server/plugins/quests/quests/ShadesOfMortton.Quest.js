@@ -28,7 +28,8 @@
  * sanctity (varp 345, the player's own, -1% a minute and gone on logout). Building
  * is timed as recorded (rsprox.com ea2716803db74e4eaff10031ee015b01 t20-t118,
  * 5da7a0577277491b8173df00b3aa4767 t26-t231); each successful build takes one set of
- * materials while there are any and spends 1% resources for +1% repair; walls show the repair
+ * materials while there are any and the pool is under 100% (see RESOURCE_UNITS_MOST) and spends
+ * 1% resources for +1% repair; walls show the repair
  * state (cache locs 4068-4078 and corners 4079-4089) and the cache's broken altar
  * (4092) becomes the unlit (4091) and lit (4090) fire altar. Sacred oil needs 10%
  * sanctity and costs 0.9% a dose; serum 208 needs 20% and costs 5% a dose.
@@ -38,6 +39,8 @@
  * (68 of 83). No public recording: how fast idle repair decays and the altar's repair
  * thresholds. Those are the TUNABLE constants below.
  */
+const { holdsHammer } = require("../../items/Hammers");
+
 module.exports = function registerShadesOfMorttonQuest(api) {
   const {
     Skill,
@@ -99,6 +102,8 @@ module.exports = function registerShadesOfMorttonQuest(api) {
   const MULTI_PERM_SERUM = 1 << 7;
   const MULTI_TOLD_LAIR = 1 << 29;
   const MULTI_APOTHECARY = 1 << 30;
+  // temple_fullpool_warning (varbit 10970): the full pool has been told, until a set goes in again (rsprox 1846 t9163, t9231).
+  const MULTI_FULL_POOL_WARNING = 1 << 31;
   // Wiki (Flamtaer bracelet): 80 charges, one per build, about 75% more sanctity.
   const FLAMTAER_BRACELET_CHARGES = 80;
   const FLAMTAER_BRACELET_SANCTITY = 1.75;
@@ -123,6 +128,10 @@ module.exports = function registerShadesOfMorttonQuest(api) {
   const RESOURCE_UNITS_PER_PERCENT = 150;
   const RESOURCE_UNITS_PER_SET = 800;
   const RESOURCE_UNITS_FULL = 100 * RESOURCE_UNITS_PER_PERCENT;
+  // Recorded (rsprox 1846 t9159, t9231, t9374): a set goes in while the pool is under 100%, from 14644, 14986 and 14992
+  // to 15444, 15786 and 15792, and the status shows 102 (t9161); at 15432, 15775 and 15759 it is full (t9163, t9239,
+  // t9378). So the pool holds up to one set past 100%.
+  const RESOURCE_UNITS_MOST = RESOURCE_UNITS_FULL + RESOURCE_UNITS_PER_SET - 1;
   const RESOURCE_UNITS_SHIFT = 14;
   // Open difference: it stays 1%, where the 68 builds of the two recordings spend 7 to 56 units. The maintainers' reading,
   // from rsprox 1846 (a Leagues world, up to 62 units at Crafting 84) and those two (up to 56 at 72, 50 at 61): an even
@@ -328,9 +337,12 @@ module.exports = function registerShadesOfMorttonQuest(api) {
   const PERM_RAZMIRE_ATTRIBUTE = "shades-of-mortton:perm-razmire";
   const MULTI_ATTRIBUTE = "shades-of-mortton:multi";
   const MADE_PERM_SERUM_ATTRIBUTE = "shades-of-mortton:made-perm-serum";
+  const FULL_POOL_WARNED_ATTRIBUTE = "shades-of-mortton:full-pool-warned";
 
   const REPAIR_MATERIALS_MESSAGE =
     "~ Repairing the temple ~To repair the temple you need to increase your material resource pool by bringing limestone bricks, timber beams (or wooden planks) and swamp paste, either in your inventory or in a Flamtaer bag.";
+  // rsprox 1846 t9163: a game message, on the first build that finds the pool full.
+  const FULL_POOL_MESSAGE = "Your temple repair resource pool is full.";
 
   let quest;
   // One quest registration belongs to one server World, like the altar below.
@@ -393,10 +405,10 @@ module.exports = function registerShadesOfMorttonQuest(api) {
     if (!hudShown.has(player)) syncTemple(player);
   }
 
-  /** The player's own building resources in live's units, 0..15000. Saved (as a percentage), unlike sanctity. */
+  /** The player's own building resources in live's units, 0..15799. Saved (as a percentage), unlike sanctity. */
   function unitsOf(player) {
     const percent = Number(player.getAttribute(TEMPLE_RESOURCES_ATTRIBUTE)) || 0;
-    return Math.max(0, Math.min(RESOURCE_UNITS_FULL, Math.round(percent * RESOURCE_UNITS_PER_PERCENT)));
+    return Math.max(0, Math.min(RESOURCE_UNITS_MOST, Math.round(percent * RESOURCE_UNITS_PER_PERCENT)));
   }
 
   /** The same as the status shows it: whole percents. */
@@ -405,7 +417,7 @@ module.exports = function registerShadesOfMorttonQuest(api) {
   }
 
   function setResources(player, value) {
-    player.setAttribute(TEMPLE_RESOURCES_ATTRIBUTE, Math.max(0, Math.min(100, value)));
+    player.setAttribute(TEMPLE_RESOURCES_ATTRIBUTE, Math.max(0, Math.min(RESOURCE_UNITS_MOST / RESOURCE_UNITS_PER_PERCENT, value)));
     if (!hudShown.has(player)) syncTemple(player);
   }
 
@@ -605,6 +617,7 @@ module.exports = function registerShadesOfMorttonQuest(api) {
       [MADE_PERM_SERUM_ATTRIBUTE, MULTI_PERM_SERUM],
       [TOLD_LAIR_ATTRIBUTE, MULTI_TOLD_LAIR],
       [APOTHECARY_ATTRIBUTE, MULTI_APOTHECARY],
+      [FULL_POOL_WARNED_ATTRIBUTE, MULTI_FULL_POOL_WARNING],
     ]) {
       if (player.getAttribute(attribute)) value |= bit;
     }
@@ -612,7 +625,7 @@ module.exports = function registerShadesOfMorttonQuest(api) {
   }
 
   const MULTI_OWN_BITS = MULTI_ULSQUIRE_MET | MULTI_ULSQUIRE_CURED | MULTI_RAZMIRE_MET | MULTI_RAZMIRE_CURED
-    | MULTI_ULSQUIRE_PERMANENT | MULTI_RAZMIRE_PERMANENT | MULTI_PERM_SERUM | MULTI_TOLD_LAIR | MULTI_APOTHECARY
+    | MULTI_ULSQUIRE_PERMANENT | MULTI_RAZMIRE_PERMANENT | MULTI_PERM_SERUM | MULTI_TOLD_LAIR | MULTI_APOTHECARY | MULTI_FULL_POOL_WARNING
     | (0x3fff << RESOURCE_UNITS_SHIFT); // temple_resources
 
   /** The quest's bits of varp 340; the minigame's pyre (pyre_loc) keeps its own. */
@@ -877,7 +890,7 @@ module.exports = function registerShadesOfMorttonQuest(api) {
 
   function hammerBoost(player) {
     if (held(player, ItemIdentifiers.FLAMTAER_HAMMER)) return FLAMTAER_HAMMER_BOOST;
-    if (held(player, ItemIdentifiers.HAMMER) || held(player, ItemIdentifiers.IMCANDO_HAMMER)) return 0;
+    if (holdsHammer(api.core, player)) return 0;
     return null;
   }
 
@@ -993,7 +1006,7 @@ module.exports = function registerShadesOfMorttonQuest(api) {
     );
   }
 
-  const canAddSet = (player) => unitsOf(player) + RESOURCE_UNITS_PER_SET <= RESOURCE_UNITS_FULL && setsInInventory(player) > 0;
+  const canAddSet = (player) => unitsOf(player) < RESOURCE_UNITS_FULL && setsInInventory(player) > 0;
 
   /** One set of materials into the pool. */
   function addSet(player) {
@@ -1006,6 +1019,7 @@ module.exports = function registerShadesOfMorttonQuest(api) {
     if (takeMaterial(player, ItemIdentifiers.LIMESTONE_BRICK, 1)
       && takeMaterial(player, timberId, 1, timberId !== ItemIdentifiers.PLANK)
       && takeMaterial(player, ItemIdentifiers.SWAMP_PASTE, 5)) {
+      player.setAttribute(FULL_POOL_WARNED_ATTRIBUTE, false);
       setUnits(player, unitsOf(player) + RESOURCE_UNITS_PER_SET);
     }
   }
@@ -1040,7 +1054,13 @@ module.exports = function registerShadesOfMorttonQuest(api) {
     const chance = Math.max(0.25, Math.min(0.6, 0.25 + (level - REPAIR_CRAFTING_LEVEL) / 200));
     if (Math.random() >= chance) return true;
     // Only a build takes a set, and the first one moves the quest, not the click (ea271680 t20-t23, 5da7a057 t26-t29).
+    // A full pool takes no set and says so once, then nothing until a set goes in again; a failed attempt says nothing
+    // (rsprox 1846 t9163, t9235, t9239). Ours: only with a set to put in (the recorded builder had them).
     if (adding) addSet(player);
+    else if (setsInInventory(player) > 0 && !player.getAttribute(FULL_POOL_WARNED_ATTRIBUTE)) {
+      player.sendMessage(FULL_POOL_MESSAGE);
+      player.setAttribute(FULL_POOL_WARNED_ATTRIBUTE, true);
+    }
     if (unitsOf(player) < BUILD_UNITS) return true;
     if (quest.getStage(player) < STAGE_REBUILD_TEMPLE) quest.setStage(player, STAGE_REBUILD_TEMPLE);
     setUnits(player, unitsOf(player) - BUILD_UNITS);
@@ -1409,6 +1429,7 @@ module.exports = function registerShadesOfMorttonQuest(api) {
   api.persistAttribute(MULTI_ATTRIBUTE);
   api.persistAttribute(TOLD_LAIR_ATTRIBUTE, false);
   api.persistAttribute(APOTHECARY_ATTRIBUTE, false);
+  api.persistAttribute(FULL_POOL_WARNED_ATTRIBUTE, false);
   api.persistAttribute(OWED_ATTRIBUTE, null);
   api.persistAttribute(MADE_PERM_SERUM_ATTRIBUTE, false);
 
@@ -1423,10 +1444,12 @@ module.exports = function registerShadesOfMorttonQuest(api) {
       { skillId: Skill.CRAFTING.getIndex(), amount: 2000, label: "Crafting" },
       { skillId: Skill.HERBLORE.getIndex(), amount: 2000, label: "Herblore" },
     ],
-    // The scroll and jingle: local 1003264 t1218.
+    // The scroll and jingle: local 1003264 t1218; also rsprox.com ea271680 t407 and 9e40ac5d t149, which have the key's place.
     scrollItemId: ItemIdentifiers.SILVER_KEY_PURPLE,
     scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
     completionJingleId: 154,
+    completionJingleLengthMs: 5869,
     buildJournal,
     onReward: grantReward,
   });

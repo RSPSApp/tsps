@@ -1122,6 +1122,10 @@ module.exports = function registerHolyGrailQuest(api) {
     varpId: VARP_HOLY_GRAIL,
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
+    completionJingleId: 153,
+    completionJingleLengthMs: 9955,
+    scrollItemZoom: 400,
+    scrollItemPosition: [77, 128],
     questPoints: 2,
     xpRewards: [
       { skillId: Skill.PRAYER.getIndex(), amount: 11000, label: "Prayer" },

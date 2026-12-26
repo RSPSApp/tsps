@@ -115,8 +115,8 @@ function wield({ player }, called) {
 const click = ({ connection }, { player: foe }) =>
   connection.dispatch([{ type: "player_option", index: foe.getIndex(), option: 1 }]);
 
-/** Clicks Attack with the staff; what the click and `n` ticks do. */
-async function attack(client, foe, called, { special = false, n = 6 } = {}) {
+/** Clicks Attack on the other player, or on `npc`, with the staff; what the click and `n` ticks do. */
+async function attack(client, foe, called, { special = false, n = 6, npc = null } = {}) {
   const { player } = client;
   for (const one of [client, foe]) { one.player.getCombat().reset(); one.player.setHitpoints(99); }
   ticks(6);
@@ -126,7 +126,7 @@ async function attack(client, foe, called, { special = false, n = 6 } = {}) {
   if (special) player.setSpecialActivated(true);
   client.lines.length = 0;
   client.shots = 0;
-  await click(client, foe);
+  await (npc ? client.connection.dispatch([{ type: "npc_option", index: npc.getIndex(), clickType: 2 }]) : click(client, foe));
   ticks(n);
   const result = {
     cast: client.shots > 0, spent: spent(), energy: player.getSpecialPercentage(), fighting: player.getCombat().getTarget() != null,
@@ -263,6 +263,206 @@ test("a refused staff spends no energy or charge with its special on", async (t)
   }
   const condemned = await attack(...both, "the accursed sceptre", { special: true });
   assert.deepEqual([condemned.cast, condemned.energy, condemned.refused], [true, 50, false], "Condemn still works");
+});
+
+const PLAIN = { magicAttack: 0, magicDamage: 0 };
+/** The best magic gear round the shadow; its plain bonuses are added up from the items' own. */
+function dress({ player }) {
+  const worn = { HEAD: I.ANCESTRAL_HAT, BODY: I.ANCESTRAL_ROBE_TOP, LEG: I.ANCESTRAL_ROBE_BOTTOM, AMULET: I.OCCULT_NECKLACE, HANDS: I.TORMENTED_BRACELET };
+  for (const [slot, id] of Object.entries(worn)) player.getEquipment().setItem(core.Equipment[`${slot}_SLOT`], new core.Item(id, 1));
+  const bonuses = [...Object.values(worn), I.TUMEKENS_SHADOW].map((id) => new core.Item(id, 1).getDefinition().getBonuses());
+  PLAIN.magicAttack = bonuses.reduce((sum, each) => sum + each[3], 0);
+  PLAIN.magicDamage = bonuses.reduce((sum, each) => sum + each[12], 0);
+  assert.ok(PLAIN.magicAttack > 100 && PLAIN.magicDamage > 10, JSON.stringify(PLAIN));
+}
+
+/** The attack roll and max hit `player`'s casts are rolled with from here on, as the combat events carry them. */
+function rolls(t, player) {
+  const seen = { attack: [], maximum: [] };
+  const emit = PM.emitCustomEvent;
+  t.mock.method(PM, "emitCustomEvent", function (name, event) {
+    const answer = emit.call(this, name, event);
+    if (event?.attacker === player && name === "combat:magic-attack-roll") seen.attack.push(event.baseAttackRoll);
+    if (event?.attacker === player && name === "combat:hit-rolled") seen.maximum.push(event.maximum);
+    return answer;
+  });
+  return seen;
+}
+/** 99 Magic: 99 + 9 for the attack roll, floor(99 / 3) + 1 for the spell's own max hit. */
+const attackRoll = (multiplier) => 108 * (PLAIN.magicAttack * multiplier + 64);
+const maxHit = (multiplier) => Math.floor((34 * (1000 + PLAIN.magicDamage * multiplier * 10)) / 1000);
+const statsScreen = ({ player }) => [player.getBonusManager().getAttackBonus()[3], player.getBonusManager().getOtherBonus()[2]];
+
+// Wiki, Tumeken's shadow (revision 15411592): used against players, "the multiplier does not apply for balancing reasons".
+for (const [place, { stage }] of Object.entries(PLACES).filter(([, { minigame }]) => minigame)) {
+  test(`${place}: Tumeken's shadow multiplies nothing against a player`, async (t) => {
+    const [client, foe] = stage(t);
+    dress(client);
+    const seen = rolls(t, client.player);
+    for (let casts = 0; casts < 12 && !seen.maximum.length; casts++) assert.ok((await attack(client, foe, "Tumeken's shadow")).cast);
+    assert.deepEqual([...new Set(seen.attack)], [attackRoll(1)], "its accuracy");
+    assert.deepEqual([...new Set(seen.maximum)], [maxHit(1)], "its max hit");
+    assert.deepEqual(statsScreen(client), [PLAIN.magicAttack * 3, PLAIN.magicDamage * 3], "the worn totals keep it");
+  });
+}
+
+test("Tumeken's shadow still triples against a monster, before and after a cast on a player", async (t) => {
+  const [client, foe] = pair(t, 3327, 4806); // the multi-combat part, and nobody hits back: only the clicks choose the target
+  for (const { player } of [client, foe]) player.setAutoRetaliate(false);
+  dress(client);
+  const npc = core.NPC.create(core.NpcIdentifiers.HILL_GIANT, new core.Location(3327, 4809, 0));
+  npc.setHitpointsLocked(true); // its 35 Hitpoints wouldn't outlast a cast
+  core.World.getNpcs().add(npc);
+  t.after(() => core.World.getNpcs().remove(npc));
+  ticks(2);
+  const seen = rolls(t, client.player);
+  const cast = async (click) => {
+    seen.attack.length = seen.maximum.length = 0;
+    for (let casts = 0; casts < 12 && !seen.maximum.length; casts++) assert.ok((await click()).cast, "cast");
+    return [[...new Set(seen.attack)], [...new Set(seen.maximum)]];
+  };
+  const onMonster = () => attack(client, foe, "Tumeken's shadow", { npc });
+  const onPlayer = () => attack(client, foe, "Tumeken's shadow");
+  assert.deepEqual(await cast(onMonster), [[attackRoll(3)], [maxHit(3)]]);
+  assert.deepEqual(await cast(onPlayer), [[attackRoll(1)], [maxHit(1)]]);
+  assert.deepEqual(await cast(onMonster), [[attackRoll(3)], [maxHit(3)]]);
+});
+
+/** Tumeken's shadow with `charges`, wielded from the inventory as the client does it, and a monster to cast at. */
+async function shadowAtMonster(t, charges) {
+  const client = enter(t);
+  const { player } = client;
+  player.setAutoRetaliate(false);
+  dress(client);
+  const npc = core.NPC.create(core.NpcIdentifiers.HILL_GIANT, new core.Location(3208, 3225, 0));
+  npc.setHitpointsLocked(true);
+  core.World.getNpcs().add(npc);
+  t.after(() => core.World.getNpcs().remove(npc));
+  const wieldIt = async () => {
+    const staff = new core.Item(I.TUMEKENS_SHADOW, 1);
+    staff.setMetaValue("tumekens-shadow-charges", charges);
+    player.getInventory().setItem(0, staff);
+    await client.connection.dispatch([{ type: "inventory_action", widgetId: 149 << 16, slot: 0, itemId: staff.getId(), option: "Wield", optionIndex: 2 }]);
+    ticks(6);
+    assert.deepEqual(statsScreen(client), [PLAIN.magicAttack * 3, PLAIN.magicDamage * 3], "wielded: the worn totals have it");
+  };
+  await wieldIt();
+  const worn = () => player.getEquipment().getItems()[core.Equipment.WEAPON_SLOT].getId();
+  return { client, npc, seen: rolls(t, player), wieldIt, worn };
+}
+/** As attackRoll, on the staff's Accurate style (2 more). */
+const accurateRoll = (multiplier) => 110 * (PLAIN.magicAttack * multiplier + 64);
+const spellWidget = (name) => core.CacheDefinitions.getSpellByName(name).widgetId;
+
+// Wiki, Tumeken's shadow (revision 15411592): the passive is "exclusive to its built-in spell".
+test("a spellbook spell cast with Tumeken's shadow in hand gets the worn bonuses as they are", async (t) => {
+  const { client, npc, seen } = await shadowAtMonster(t, CHARGES);
+  const { player, connection } = client;
+  for (const [name, spell] of [["Ice Barrage", core.CombatSpells.ICE_BARRAGE], ["Fire Blast", core.CombatSpells.FIRE_BLAST]]) {
+    player.setSpellbook(spell.getSpellbook());
+    [I.WATER_RUNE, I.BLOOD_RUNE, I.DEATH_RUNE, I.AIR_RUNE, I.FIRE_RUNE].forEach((rune, slot) => player.getInventory().setItem(slot, new core.Item(rune, 10000)));
+    seen.attack.length = seen.maximum.length = 0;
+    for (let casts = 0; casts < 12 && !seen.maximum.length; casts++) {
+      await connection.dispatch([{ type: "spell_on_npc", targetIndex: npc.getIndex(), spellWidget: spellWidget(name), spellChild: -1, spellItemId: -1 }]);
+      ticks(6);
+    }
+    const maximum = Math.floor((spell.maximumHit() * (1000 + PLAIN.magicDamage * 10)) / 1000);
+    assert.deepEqual([[...new Set(seen.attack)], [...new Set(seen.maximum)]], [[accurateRoll(1)], [maximum]], name);
+    assert.equal(core.DamageFormulas.getMagicMaxhit(player, spell), maximum, `${name}, as ::maxhits asks for it`);
+  }
+  assert.deepEqual(statsScreen(client), [PLAIN.magicAttack * 3, PLAIN.magicDamage * 3], "the worn totals keep it");
+  seen.attack.length = seen.maximum.length = 0;
+  for (let casts = 0; casts < 12 && !seen.maximum.length; casts++) {
+    await connection.dispatch([{ type: "npc_option", index: npc.getIndex(), clickType: 2 }]);
+    ticks(6);
+  }
+  assert.deepEqual([[...new Set(seen.attack)], [...new Set(seen.maximum)]], [[accurateRoll(3)], [maxHit(3)]], "its own spell after them");
+});
+
+test("the cast that spends Tumeken's shadow's last charge is tripled too", async (t) => {
+  const { client, npc, seen, wieldIt, worn } = await shadowAtMonster(t, 1);
+  for (let casts = 0; casts < 12 && !seen.maximum.length; casts++) {
+    if (casts > 0) await wieldIt();
+    await client.connection.dispatch([{ type: "npc_option", index: npc.getIndex(), clickType: 2 }]);
+    ticks(6);
+    assert.equal(worn(), I.TUMEKENS_SHADOW_UNCHARGED_, "out of charges");
+    assert.deepEqual(statsScreen(client), [PLAIN.magicAttack, PLAIN.magicDamage], "an uncharged staff multiplies nothing");
+  }
+  assert.deepEqual([[...new Set(seen.attack)], [...new Set(seen.maximum)]], [[accurateRoll(3)], [maxHit(3)]]);
+});
+
+/** `count` spells clicked at `npc` with runes in the bag, their ordinary accuracy rolls all missing: how many landed for sure. */
+async function sureHits(t, client, npc, name, runes, count) {
+  const { player, connection } = client;
+  runes.forEach((rune, slot) => player.getInventory().setItem(slot, new core.Item(rune, 10000)));
+  t.mock.method(core.AccuracyFormulasDpsCalc, "rollAccuracy", () => false);
+  const emit = PM.emitCustomEvent, hits = [];
+  t.mock.method(PM, "emitCustomEvent", function (event, payload) {
+    if (event === "combat:hit-queued" && payload.player === player && payload.target === npc) hits.push(payload.hit);
+    return emit.call(this, event, payload);
+  });
+  for (let cast = 0; cast < count; cast++) {
+    await connection.dispatch([{ type: "spell_on_npc", targetIndex: npc.getIndex(), spellWidget: spellWidget(name), spellChild: -1, spellItemId: -1 }]);
+    for (let tick = 0; tick < 6; tick++) { player.setHitpoints(99); ticks(1); }
+  }
+  assert.equal(hits.length, count, client.lines.join(" | "));
+  return hits.filter((hit) => hit.isAccurate()).length;
+}
+const spawn = (t, id) => {
+  const npc = core.NPC.create(id, new core.Location(3209, 3225, 0));
+  npc.setHitpoints(500);
+  npc.setHitpointsLocked(true);
+  npc.getMovementQueue().setBlockMovement?.(true);
+  core.World.getNpcs().add(npc);
+  t.after(() => core.World.getNpcs().remove(npc));
+  return npc;
+};
+const magicAttackFor = (player, npc, spell) => core.BonusManager.against(player, npc, spell).getAttackBonus()[3];
+
+// Wiki, Fire elemental (Royal Titans) (revision 15418717): the chance to hit it is the magic accuracy bonus plus 30.
+test("at the Royal Titans' elementals a spell clicked with Tumeken's shadow in hand counts +35 for it, not +105", async (t) => {
+  const client = enter(t);
+  client.player.setAutoRetaliate(false);
+  wield(client, "Tumeken's shadow");
+  core.BonusManager.update(client.player);
+  const npc = spawn(t, core.NpcIdentifiers.FIRE_ELEMENTAL_2);
+  assert.deepEqual([statsScreen(client)[0], magicAttackFor(client.player, npc, core.CombatSpells.WATER_BLAST)], [105, 35]);
+  const landed = await sureHits(t, client, npc, "Water Blast", [I.WATER_RUNE, I.AIR_RUNE, I.DEATH_RUNE], 40);
+  assert.ok(landed > 0 && landed < 40, `${landed} of 40 at 65%`);
+});
+
+// Wiki, Zombified Spawn (revision 15364737): Crumble Undead always hits it above -64 magic attack.
+test("Crumble Undead always hits Vorkath's spawn at -42 magic attack, with Tumeken's shadow in hand too", async (t) => {
+  const client = enter(t);
+  const { player } = client;
+  player.setAutoRetaliate(false);
+  const armour = { HEAD: I.JUSTICIAR_FACEGUARD, BODY: I.JUSTICIAR_CHESTGUARD, LEG: I.JUSTICIAR_LEGGUARDS };
+  for (const [slot, id] of Object.entries(armour)) player.getEquipment().setItem(core.Equipment[`${slot}_SLOT`], new core.Item(id, 1));
+  wield(client, "Tumeken's shadow");
+  core.BonusManager.update(player);
+  const npc = spawn(t, core.NpcIdentifiers.ZOMBIFIED_SPAWN_2);
+  t.mock.method(npc.getCurrentDefinition(), "isUndead", () => true); // the NPC definitions aren't loaded here
+  assert.deepEqual([statsScreen(client)[0], magicAttackFor(player, npc, core.CombatSpells.CRUMBLE_UNDEAD)], [-126, -42]);
+  assert.equal(await sureHits(t, client, npc, "Crumble Undead", [I.EARTH_RUNE, I.AIR_RUNE, I.CHAOS_RUNE], 3), 3);
+});
+
+// A powered staff casts its own spell (Wiki, Autocast), so the one chosen on the staff before it doesn't count.
+test("Monster Examine shows the chance of Tumeken's shadow's own spell with a spell still chosen from another staff", async (t) => {
+  const { baseAccuracy } = require("../plugins/interface/monsterexamine/Accuracy.MonsterExamine");
+  const { client, npc, wieldIt } = await shadowAtMonster(t, CHARGES);
+  const { player } = client;
+  const defence = 40000;
+  t.mock.method(core.AccuracyFormulasDpsCalc, "defenseMagicRoll", () => defence);
+  const shown = () => baseAccuracy(core, player, npc).find(({ name }) => name === "Magic").chance;
+  const own = core.AccuracyFormulasDpsCalc.hitChance(accurateRoll(3), defence);
+  assert.equal(shown(), own);
+  player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(I.KODAI_WAND, 1));
+  core.WeaponInterfaceManager.assign(player);
+  core.BonusManager.update(player);
+  core.Autocasting.setAutocast(player, core.CombatSpells.FIRE_SURGE);
+  await wieldIt();
+  assert.equal(player.getCombat().getAutocastSpell(), core.CombatSpells.FIRE_SURGE, "still chosen");
+  assert.equal(shown(), own);
 });
 
 /** Explosive Shatter goes off as it is pressed, at the player's target. */

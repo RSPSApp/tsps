@@ -42,6 +42,7 @@ module.exports = function registerFairytaleIGrowingPainsQuest(api) {
     ItemIdentifiers,
     Location,
     Misc,
+    NpcDefinition,
     NpcIdentifiers,
     ObjectIdentifiers,
     Skill,
@@ -52,6 +53,7 @@ module.exports = function registerFairytaleIGrowingPainsQuest(api) {
   const QuestRuntime = require("../QuestRuntime");
   const { registerQuest, refreshQuestList, startTranscript, questStartMessage } = QuestRuntime;
   const { buildLines } = require("../fairytalei/Journal.FairytaleIGrowingPains");
+  const Gardeners = require("../../skills/farming/Gardeners.Farming");
   const createFairytaleIScenes = require("../fairytalei/Scenes.FairytaleIGrowingPains");
 
   const PAGE = "Fairytale I - Growing Pains";
@@ -154,6 +156,7 @@ module.exports = function registerFairytaleIGrowingPainsQuest(api) {
   const VARBIT_FAIRY_NUFF_CHECK = 1809; // 1 = Nuff has introduced herself, bits 26-27
   const FT2_KEY = "fairytale_ii_cure_a_queen";
   /** Fairytale II's stage from which it sets 1808 to 2 (its Pick-pocket Godfather). */
+  const FT2_STARTED_STAGE = 20;
   const FT2_PICKPOCKET_STAGE = 50;
   const SWAN_SONG_KEY = "swan_song";
   /** Swan Song sends the player to Malignius from this stage (SwanSong.Quest.js STAGE_MALIGNIUS). */
@@ -304,7 +307,6 @@ module.exports = function registerFairytaleIGrowingPainsQuest(api) {
    */
   const OWN_PAGE_OPTIONS = {
     martin: { page: "Martin the Master Gardener", variant: "standard-dialogue", options: ["Ask about the Skillcape of Farming."] },
-    gardener: { options: ["Can you give me any farming advice?", "Can you sell me something?", "I'll come back another time."] },
     malignius: {
       page: "Malignius Mortifer", variant: "standard-dialogue",
       options: ["Who are you and what are you doing here?", "Where can I get clothes like those?"],
@@ -395,7 +397,8 @@ module.exports = function registerFairytaleIGrowingPainsQuest(api) {
     const sender = player.getPacketSender();
     const stage = quest.getStage(player);
     const zanaris = stage >= STAGE_GARDENERS_REPORTED ? 1 : 0;
-    sender.sendVarbit(VARBIT_FAIRY_QUEEN_CHECK, zanaris);
+    // Fairytale II has the Queen gone (2) from its start on (31ae2e18 t9543).
+    if (ft2Stage(player) < FT2_STARTED_STAGE) sender.sendVarbit(VARBIT_FAIRY_QUEEN_CHECK, zanaris);
     // Fairytale II turns the Godfather into its Pick-pocket version (2) from its own stage 50.
     if (ft2Stage(player) < FT2_PICKPOCKET_STAGE) sender.sendVarbit(VARBIT_FAIRY_GODFATHER_CHECK, zanaris);
     const positions = stage >= STAGE_HAS_RECIPE && stage < STAGE_COMPLETE ? natureItemPositions(player) : [];
@@ -717,13 +720,10 @@ module.exports = function registerFairytaleIGrowingPainsQuest(api) {
     return true;
   }
 
-  function ownPageFor(npcId, definition) {
+  function ownPageFor(npcId) {
     if (npcId === MARTIN_NPC_ID) return OWN_PAGE_OPTIONS.martin;
     if (npcId === MALIGNIUS_NPC_ID) return OWN_PAGE_OPTIONS.malignius;
     if (FAIRY_NUFF_NPC_IDS.has(npcId)) return OWN_PAGE_OPTIONS.nuff;
-    if (GARDENER_NPC_IDS.has(npcId) || INVALID_GARDENER_NPC_IDS.has(npcId)) {
-      return { ...OWN_PAGE_OPTIONS.gardener, page: definition?.getName?.(), variant: "standard-dialogue" };
-    }
     return null;
   }
 
@@ -736,13 +736,13 @@ module.exports = function registerFairytaleIGrowingPainsQuest(api) {
   }
 
   function handleDialogueChoice(event) {
-    const { player, npc, npcId, option, definition } = event;
+    const { player, npc, npcId, option } = event;
     if (npcId === MALIGNIUS_NPC_ID) {
       if (option === SECATEURS_BUY_OPTION) secateursPurse.set(player, readPurse(player));
       else secateursPurse.delete(player);
     }
     speakOption(event);
-    const own = ownPageFor(npcId, definition);
+    const own = ownPageFor(npcId);
     if (!own?.options.includes(option)) return;
     // Nuff's first-meeting menu shares the subsequent menu's healing and goodbye branches.
     const fromQuest = onPage(event) || (FAIRY_NUFF_NPC_IDS.has(npcId) && event.pages?.some(({ page, variants }) =>
@@ -897,18 +897,24 @@ module.exports = function registerFairytaleIGrowingPainsQuest(api) {
     player.setAttribute(GARDENERS_ATTRIBUTE, asked.join(","));
   }
 
-  function gardenerMenu(steps) {
+  /**
+   * The quest's menu. Its everyday questions stand on the page without an answer (Wiki: `quest=No`), so they are the
+   * gardener's own from the Farming talk: which patch and its price (or felling a tree that has grown), the advice
+   * (then this menu again), the shop.
+   */
+  function gardenerMenu(steps, { player, npc, npcId }) {
+    const definition = NpcDefinition.forId(npcId);
+    // The Falador Park gardeners look after no patch and sell nothing: they have neither Pay nor Trade.
+    const farmer = definition?.getActions?.()?.some((action) => /^pay\b/i.test(action ?? ""));
+    const { gardenerQuestions } = require("../../skills/farming/Services.Farming"); // at use: it loads core classes
+    const everyday = farmer ? Gardeners.menu(definition.getName(), gardenerQuestions(player, npc, definition))[0].options : [];
     return steps.map(step => step.type !== "choice" ? step : {
       ...step,
-      options: step.options.map(option => {
-        if (option.text === GARDENER_QUESTION) {
-          return { ...option, steps: [...option.steps, { type: "action", action: GARDENER_REPORTED_ACTION }] };
-        }
-        if (option.text === "Would you look after my crops for me?") {
-          return { ...option, steps: [{ type: "action", action: "farming:gardener-protect" }] };
-        }
-        return option;
-      }),
+      options: [
+        ...step.options.filter(option => !farmer || option.steps?.length).map(option => option.text !== GARDENER_QUESTION ? option
+          : { ...option, steps: [...option.steps, { type: "action", action: GARDENER_REPORTED_ACTION }] }),
+        ...everyday,
+      ],
     });
   }
 
@@ -927,7 +933,7 @@ module.exports = function registerFairytaleIGrowingPainsQuest(api) {
     else if (asked.length >= 5) variant = GARDENER_AFTER_FIVE_VARIANT;
     else variant = `talking-to-the-gardeners-gardener-${asked.length + 1}`;
     event.handled = true;
-    startTranscript(api, player, npcId, PAGE, variant, gardenerMenu, event.npc);
+    startTranscript(api, player, npcId, PAGE, variant, (steps) => gardenerMenu(steps, event), event.npc);
   }
 
   /** Malignius after the quest: his three options, no greeting (4454-4482). */
@@ -1099,13 +1105,14 @@ module.exports = function registerFairytaleIGrowingPainsQuest(api) {
     event.handled = digDraynorGrave(event.player);
   }
 
-  /** Only magic secateurs harm the Tanglefoot and its babies (the Wiki); other hits land as 0s. */
-  function handleNpcHitModify({ npc, hit }) {
-    if (!SECATEURS_ONLY_NPC_IDS.has(npc?.getContentId?.() ?? npc?.getId?.())) return;
-    const attacker = hit?.getAttacker?.();
-    if (!attacker?.isPlayer?.() || wieldsMagicSecateurs(attacker)) return;
-    for (const single of hit?.getHits?.() ?? []) single.setDamage(0);
-    hit?.updateTotalDamage?.();
+  /**
+   * Only magic secateurs harm the Tanglefoot and its babies (the Wiki), and what is in hand as the hit is rolled decides.
+   * rsprox.com b85fec742e26406f99241ade6214c86a (rev 241): a spell pays its own experience alone (ticks 2990-3023), a
+   * bare-handed swing none (3033, 3037); secateurs drawn while a spell flies don't make it hurt (3023-3025), and taken
+   * off as their own hit lands they still deal its 10 (3028-3029).
+   */
+  function tanglefootImmune(event) {
+    if (event.attacker?.isPlayer?.() && !wieldsMagicSecateurs(event.attacker)) event.immune = true;
   }
 
   /**
@@ -1195,6 +1202,7 @@ module.exports = function registerFairytaleIGrowingPainsQuest(api) {
     scrollItemZoom: SCROLL_SECATEURS_ZOOM,
     scrollItemPosition: SCROLL_SECATEURS_POSITION,
     completionJingleId: COMPLETION_JINGLE,
+    completionJingleLengthMs: 5869,
     buildJournal,
     onReward: grantReward,
   });
@@ -1229,7 +1237,7 @@ module.exports = function registerFairytaleIGrowingPainsQuest(api) {
   api.onCustomEvent("ground-items:taken", handleItemTaken);
   api.onItemOnObject(handleSpadeOnGrave, { noted: false });
   api.onItemAction("Spade", { Dig: handleSpadeDig });
-  api.onNpcHitModify(handleNpcHitModify);
+  api.onNpcImmune([...SECATEURS_ONLY_NPC_IDS], tanglefootImmune);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
   api.onPlayerDeath(handlePlayerDeath);

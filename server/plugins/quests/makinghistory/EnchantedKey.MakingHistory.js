@@ -1,6 +1,7 @@
 "use strict";
 
 const QuestRuntime = require("../QuestRuntime");
+const { markProgress } = require("../Recent.QuestRuntime");
 const { sites } = require("./data/enchanted-key.json");
 const ORDER_ATTRIBUTE = "enchanted-key:order";
 const FOUND_ATTRIBUTE = "enchanted-key:treasures-found";
@@ -9,21 +10,19 @@ const FOUND_ATTRIBUTE = "enchanted-key:treasures-found";
 const LOCSTATUS_VARBIT = 1391;
 const STATUS_VARBIT = 13717;
 /**
- * Feel's reading by Chebyshev distance to the next site, each with its own synth (loops 1, delay 0).
- * rsprox captures: local 1002311 (revision 243, 78 Feels) and 1702 (revision 226, 48 Feels) both
- * send only these six readings, at steaming 1-4, burning 5-16, very hot 43-57, warm 59-117, cold
- * 125-450 and freezing 505 and over; neither ever sends "It's hot" or "It's very cold". The Wiki's
- * table (hot 61-100, warm 101-400, cold 401-700, very cold 701-1000, freezing over 1000) disagrees
- * with every one of those samples past 58 squares; docs/quests/the-enchanted-key/README.md.
- * Ours: the cuts inside the recorded gaps. Burning keeps the Wiki's 30 (inside 16-43); 58, 120 and
- * 500 are placed in the gaps 57-59, 117-125 and 450-505.
+ * Feel's reading by Chebyshev distance to the next site, each with its own synth (loops 1, delay 0): the Wiki's table of six
+ * (The Enchanted Key, "Temperature readings"), which every Feel of rsprox.com ba7ba008e2e84947a5ee401cb30b2ea4 (revision 243, 29
+ * of them), local 1002311 (revision 243, 74) and rsprox.net 1702 (revision 226.1, 48) agrees with at the chosen sites.
+ * Only 4/5 is bracketed. The Wiki supplies the other cuts across gaps at 17..42, 59, 115..122 and 451..504.
+ * 1702 t1918 narrows Rellekka to 36 possible tiles and t2215 excludes the Lumbridge Swamp pin. Its eleventh dig
+ * opens the key's item box (193, zoom 400, t3379-3383), without a completion scroll or jingle.
  */
 const FEEDBACK = [
   [4, "The key is steaming. It must be right below your feet.", 1201], // history_key_steaming
-  [30, "Ouch! It's burning hot", 1197], // history_key_burning
-  [58, "It's very hot", 1200], // history_key_hot
-  [120, "It's warm", 1202], // history_key_warm
-  [500, "It's cold", 1198], // history_key_cold
+  [29, "Ouch! It's burning hot", 1197], // history_key_burning
+  [59, "It's very hot", 1200], // history_key_hot
+  [119, "It's warm", 1202], // history_key_warm
+  [499, "It's cold", 1198], // history_key_cold
   [Infinity, "It's freezing", 1199], // history_key_freezing
 ];
 // The quest journal (119) as live sends it (local 1002311 ticks 343, 481 and 2140; 1702 with nine
@@ -41,13 +40,15 @@ const JOURNAL_DONE = ["<str>The key doesn't seem to do anything anymore.", "", "
 const LAST_DISTANCE = new WeakMap();
 /** busy: set while the last treasure's box is up (local 1002311 ticks 2111-2115). */
 const BUSY_VARBIT = 12393;
-/** Players whose last treasure's box is open. */
-const DISSOLVE_BOX = new WeakSet();
+const BANK = 12;
+/** Player -> cancel their last treasure's scoped box. */
+const DISSOLVE_BOX = new WeakMap();
 let api;
 let core;
 let quest;
 /** The Enchanted Key's own quest list entry (cache quest row 41, list id 98, endstate 2). */
 let miniquest;
+let talks;
 
 function found(player) {
   const value = player.getAttribute(FOUND_ATTRIBUTE) ?? 0;
@@ -180,30 +181,44 @@ function dig({ player }) {
     // local 1002311 tick 2111: enchantedkey reaches 2 with the dig and busy is set with the box; the
     // miniquest count moves on and busy clears when the box is continued (tick 2115). A box closed
     // any other way finishes the same.
-    const manager = player.getDialogueManager();
-    manager.startDialogues(new core.DialogueChainBuilder()
-      .add(new core.ItemStatementDialogue(0, core.ItemIdentifiers.ENCHANTED_KEY,
-        "You find some items, but the key dissolves in your<br>hand."))
-      .add(new core.ActionDialogue(1, { execute: () => {
-        finishDissolveBox(player);
-        manager.advance();
-      } }))
-      .add(new core.EndDialogue(2)));
-    DISSOLVE_BOX.add(player);
+    const cancel = talks.showBox(player, new core.ItemStatementDialogue(0, core.ItemIdentifiers.ENCHANTED_KEY,
+      "You find some items, but the key dissolves in your<br>hand."), finishDissolveBox);
+    DISSOLVE_BOX.set(player, cancel);
     player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
+  }
+}
+function releaseBusy(player) {
+  const sender = player.getPacketSender();
+  if (player.isRegistered() && player.getInterfaceId() !== BANK && !sender.isBusyModal() && !player.isTeleportingReturn()) {
+    sender.sendVarbit(BUSY_VARBIT, 0);
   }
 }
 function finishDissolveBox(player) {
   if (!DISSOLVE_BOX.delete(player)) return;
-  player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
+  releaseBusy(player);
+  finishRow(player);
   QuestRuntime.refreshQuestList(player);
 }
-/** The box closed any other way than its continue (Escape, walking away, another interface). */
-function dissolveBoxClosed({ player }) { if (player) finishDissolveBox(player); }
-function resetComparison({ player }) { LAST_DISTANCE.delete(player); DISSOLVE_BOX.delete(player); }
-/** Making History finished (or reset): the miniquest's row starts (or goes back) at once, not at the next login. */
+/** Out of the quests in progress and first of those last completed, as a quest's own completion goes (Recent.QuestRuntime.js). */
+function finishRow(player) {
+  api.emitCustomEvent("quest:stage-changed", { player, key: miniquest.key, quest: miniquest, previous: 1, stage: 2 });
+}
+function resetComparison({ player }) {
+  LAST_DISTANCE.delete(player);
+  if (DISSOLVE_BOX.delete(player)) finishRow(player);
+}
+
 function parentStageChanged({ player, key, stage: parentStage }) {
   if (key !== quest.key || !player) return;
+  if (parentStage === 0) {
+    const cancel = DISSOLVE_BOX.get(player);
+    if (cancel) {
+      // Retire the pending completion before closing the box calls finishDissolveBox.
+      DISSOLVE_BOX.delete(player);
+      cancel();
+      releaseBusy(player);
+    }
+  }
   // Making History reset (::quest reset, reset-all): the route goes with it, so the miniquest is
   // played again once Making History is (mainly admin; reset-all skips the miniquest at stage 0).
   if (parentStage === 0 && (found(player) !== 0 || (player.getAttribute(ORDER_ATTRIBUTE)?.length ?? 0) > 0)) {
@@ -212,6 +227,8 @@ function parentStageChanged({ player, key, stage: parentStage }) {
     LAST_DISTANCE.delete(player);
     player.getPacketSender().sendVarbit(LOCSTATUS_VARBIT, 0);
   }
+  if (parentStage === 0) api.emitCustomEvent("quest:stage-changed", { player, key: miniquest.key, quest: miniquest, previous: 1, stage: 0 });
+  else if (quest.isComplete(player) && !complete(player)) markProgress(api, player, miniquest);
   player.getPacketSender().sendVarbit(STATUS_VARBIT, stage(player));
   sync({ player });
   QuestRuntime.refreshQuestList(player);
@@ -237,6 +254,7 @@ function completeRoute(player) {
     if (held > 0) container.deleted(KEY, held, false);
   }
   sync({ player });
+  finishRow(player);
   QuestRuntime.refreshQuestList(player);
   return true;
 }
@@ -252,11 +270,15 @@ function setStageForCommand(player, value) {
     if (!quest.isComplete(player) || !route(player)) return;
     player.setAttribute(FOUND_ATTRIBUTE, sites.length);
     sync({ player });
+    finishRow(player);
     QuestRuntime.refreshQuestList(player);
     return;
   }
+  const previous = stage(player);
+  if (DISSOLVE_BOX.delete(player)) releaseBusy(player);
   player.setAttribute(FOUND_ATTRIBUTE, 0);
   player.setAttribute(ORDER_ATTRIBUTE, []);
+  api.emitCustomEvent("quest:stage-changed", { player, key: miniquest.key, quest: miniquest, previous, stage: 0 });
   player.getPacketSender().sendVarbit(LOCSTATUS_VARBIT, 0).sendVarbit(STATUS_VARBIT, stage(player));
   QuestRuntime.refreshQuestList(player);
 }
@@ -284,7 +306,8 @@ function registerMiniquest() {
   miniquest.onReset = (player) => setStageForCommand(player, 0);
 }
 
-module.exports = function attach(pluginApi, makingHistory) {
+module.exports = function attach(pluginApi, makingHistory, guard) {
+  talks = guard;
   api = pluginApi;
   core = api.core;
   quest = makingHistory;
@@ -296,7 +319,6 @@ module.exports = function attach(pluginApi, makingHistory) {
   api.onCustomEvent("enchanted-key:is-complete", queryComplete);
   api.onCustomEvent("enchanted-key:sync", sync);
   api.onCustomEvent("quest:stage-changed", parentStageChanged);
-  api.onCustomEvent("interface:closed", dissolveBoxClosed);
   api.onPlayerLogin(resetComparison);
   api.onPlayerLogout(resetComparison);
 };

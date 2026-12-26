@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Enakhra's Lament",
+  "note": "2026-12-24, branch fix/enakhras-lament-rsprox-parity: Lazim's offer is the recorded question, \"Start the Enakhra's Lament quest?\" with Yes and No, and asked where the statue's head is he answers and then hands it over with his last word, a lost one too, where his words were missing before. A player without the levels is told so and the talk ends there. Task statuses unchanged."
+}

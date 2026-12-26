@@ -139,13 +139,13 @@ test('gear the player has not trained for is refused and stays in their inventor
 
   player.inventory[0] = new Item(I.TWISTED_BOW, 1);
   EquipPacketListener.equip(player, I.TWISTED_BOW, 0, Inventory.INTERFACE_ID);
-  assert.equal(player.messages.at(-1), 'You need a Ranged level of at least 75 to wear this.');
+  assert.equal(player.messages.at(-1), 'You are not a high enough level to use this item.<br>You need to have a Ranged level of 75.');
   assert.equal(player.worn[Equipment.WEAPON_SLOT], null, 'not wielded');
   assert.equal(player.inventory[0].getId(), I.TWISTED_BOW, 'still in the inventory');
 
   player.inventory[0] = new Item(I.TORVA_FULL_HELM, 1);
   EquipPacketListener.equip(player, I.TORVA_FULL_HELM, 0, Inventory.INTERFACE_ID);
-  assert.equal(player.messages.at(-1), 'You need a Defence level of at least 80 to wear this.');
+  assert.equal(player.messages.at(-1), 'You are not a high enough level to use this item.<br>You need to have a Defence level of 80.');
   assert.equal(player.worn[Equipment.HEAD_SLOT], null, 'not worn');
 
   // A Black mask gates on combat level, which has no Skill of its own.
@@ -166,6 +166,6 @@ test('gear the player has not trained for is refused and stays in their inventor
   } catch {
     /* the containers here are not a real player's */
   }
-  assert.ok(!player.messages.some((message) => /to wear this/.test(message)),
+  assert.ok(!player.messages.some((message) => /to wear this|not a high enough level/.test(message)),
     'the same mask goes on once the combat level is there');
 });

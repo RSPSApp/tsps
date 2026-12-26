@@ -19,7 +19,8 @@ const NPC = { VULCANA: 11145, UNKAR: 11146, JORRA: 11147, UNDOR: 8626, IGNISIA: 
 const LOC = { DOOR: [33491, [1382, 3817]], CASE: [34588, [1381, 3820]], DOWN: [33483, [1382, 3825]], UP: [33484, [1382, 10229]],
   CRATE: [33498, [1387, 10228]], GENERATOR: [34589, [1381, 10218]], GRID: [34590, [1381, 10224]], JUGS: [33514, [1378, 3826]],
   TINDERBOX: [33515, null], DISPENSER: [34593, [1377, 3828]], CONTAINER: [34594, [1383, 3829]], FURNACE: [34591, [1384, 3828]],
-  STAIRS: [33549, [1386, 3824]], STAIRS_TOP: [33551, [1386, 3824]], NOTES: [33522, [1387, 3820]], TABLE: [34596, [1381, 3826]],
+  STAIRS: [33549, [1386, 3824]], STAIRS_TOP: [33551, [1386, 3824]], WEST_STAIRS: [33550, [1377, 3824]],
+  WEST_STAIRS_TOP: [33552, [1377, 3824]], NOTES: [33522, [1387, 3820]], TABLE: [34596, [1381, 3826]],
   REFINERY: [34595, [1381, 3819]], LADDER_UP: [33486, [1382, 3827]], LADDER_DOWN: [33485, [1382, 3827]],
   PYLONS: [[34598, [1380, 3824]], [34599, [1382, 3824]], [34600, [1384, 3824]]] };
 // Where the recording stood for each click (the tile it walked to).
@@ -28,6 +29,10 @@ const TILE = { VULCANA: [1483, 3746, 0], UNDOR: [1627, 3943, 0], IGNISIA: [1631,
   DISPENSER: [1377, 3827, 0], CONTAINER: [1383, 3828, 0], FURNACE: [1385, 3827, 0], STAIRS: [1385, 3824, 0], STAIRS_TOP: [1386, 3826, 1],
   NOTES: [1386, 3820, 1], TABLE: [1383, 3825, 1], REFINERY: [1383, 3820, 1], LADDER_1: [1382, 3828, 1], LADDER_2: [1382, 3826, 2],
   PYLON: [[1380, 3825, 2], [1382, 3825, 2], [1384, 3825, 2]] };
+/** lovaquest_locks, the panel beneath the display case. */
+const LOCKS = 623;
+/** The completion scroll. */
+const SCROLL = 153;
 const SOUND = { PICK: 2581, PICK2: 2582, PUT_DOWN: 2739, FOUND_GEM: 2655, LIQUID: 2401, TAP_FILL: 2609, FIRE_LIT: 2596 };
 const GRID_SOLUTION = [0, 0, 1, 0, -1, 1, 3, 0, -1, 3, 0, 1, 0, 3, -1, 3, 3, 1, 1, -1, 2, 0, 2, 2, 2, 3, 2, 0, 0, 1, 3, -1, -1, 0, 1, 2];
 
@@ -234,7 +239,7 @@ test("Undor sends them to Ignisia first; her first talk; then his briefing and s
 
   place(f, TILE.IGNISIA);
   const ignisia = spawn(f, NPC.IGNISIA, [1634, 3948, 0]);
-  lines = await play(f, () => h.talk(f, ignisia), ["I'm fine thanks."]);
+  lines = await play(f, () => h.talk(f, ignisia), ["That's all thanks."]);
   assert.equal(lines[0], "Ignisia: Welcome, brother.");
   assert.equal(lines[1], "PLAYER: Er... Are we related?");
 
@@ -246,6 +251,32 @@ test("Undor sends them to Ignisia first; her first talk; then his briefing and s
   assert.equal(lines.at(-1), "PLAYER: Great, I'll be back once I've found that hammer.");
   assert.equal(stage(f), 3);
   assert.ok(heads(f).every((id) => id === NPC.UNDOR), "Undor's head is the spawned 8626 (if_setnpchead)");
+});
+
+// rsprox.com 7880cf747f0049b1a5e6c89c08dac5d5: the talk 307-374, its menu 377.
+test("Ignisia's first menu leaves out 'What can I do to help?', which she has just answered, and closes with 'That's all thanks.'", async (t) => {
+  const first = "MENU[Select an option]: Tell me about the Wintertodt.|Tell me about the Pyromancers.|Tell me about yourself.|That's all thanks.";
+  const f = actor(t, { tile: TILE.IGNISIA, stage: 2 });
+  f.player.getSkillManager().setMaxLevels(h.core.Skill.FIREMAKING, 50);
+  const ignisia = spawn(f, NPC.IGNISIA, [1634, 3948, 0]);
+  const lines = await play(f, () => h.talk(f, ignisia), ["Tell me about the Wintertodt.", "That's all thanks."]);
+  const menus = lines.filter((line) => line.startsWith("MENU"));
+  assert.equal(menus[0], first);
+  assert.ok(menus.length === 2 && !menus[1].includes("What can I do to help?") && menus[1].endsWith("|That's all thanks."), menus[1]);
+  assert.deepEqual(lines.slice(-2), ["PLAYER: That's all thanks.", "Ignisia: May the sacred flame guide you, brother."]);
+});
+
+// rsprox.net 727 ticks 2856-4087 (revision 233, a normal world).
+test("Ignisia's later talk goes on to the whole menu, which leaves out only the topic just heard", async (t) => {
+  const f = actor(t, { tile: TILE.IGNISIA, stage: 11, attributes: { "forsaken-tower:talked-to-ignisia": 1 } });
+  const ignisia = spawn(f, NPC.IGNISIA, [1634, 3948, 0]);
+  const lines = await play(f, () => h.talk(f, ignisia), ["Tell me about the Wintertodt.", "What can I do to help?", "I'm fine thanks."]);
+  assert.deepEqual(lines.slice(0, 2), ["Ignisia: Welcome back, brother. How may I be of assistance?",
+    "MENU[Select an option]: Tell me about the Wintertodt.|Tell me about the Pyromancers.|Tell me about yourself.|What can I do to help?|I'm fine thanks."]);
+  assert.deepEqual(lines.filter((line) => line.startsWith("MENU")).slice(1), [
+    "MENU[Select an option]: Tell me about the Pyromancers.|Tell me about yourself.|What can I do to help?|I'm fine thanks.",
+    "MENU[Select an option]: Tell me about the Wintertodt.|Tell me about the Pyromancers.|Tell me about yourself.|I'm fine thanks."]);
+  assert.deepEqual(lines.slice(-2), ["PLAYER: I'm fine thanks.", "Ignisia: May the sacred flame guide you, brother."]);
 });
 
 test("Undor's briefing as live words it (t26980-27280): 'Hello there, laddie.', the commas, 'So the Doors aren't failing?'", async (t) => {
@@ -277,6 +308,22 @@ test("t27381-27393: the door in makes it 4; the sealed display case beside the h
   const lines = await play(f, () => click(f, LOC.CASE));
   assert.deepEqual(lines, ["ItemStatementDialogue: The display case is sealed. It contains an old ornate hammer made of some strange metal. There's a strange panel beneath the display case with some symbols on it."]);
   assert.equal(varbit(f, VB.FOUND_HAMMER), 1);
+});
+
+// rsprox.com 7880cf747f0049b1a5e6c89c08dac5d5: the click 675, the box 676, its continue and the panel 682.
+test("the sealed case's continue opens the locks panel (623), with the machines' varbits its script reads", async (t) => {
+  const f = midway(t, 6, { [VB.ELECTRICITY]: 4, [VB.FURNACE]: 4 }, { tile: TILE.CASE });
+  await click(f, LOC.CASE);
+  assert.match(h.shown(f)?.text ?? "", /^The display case is sealed\./);
+  assert.notEqual(f.player.getInterfaceId(), LOCKS, "not with the box");
+  await cont(f);
+  assert.equal(f.player.getInterfaceId(), LOCKS);
+  assert.equal(h.shown(f), null, "the box closes");
+  assert.deepEqual([VB.ELECTRICITY, VB.FURNACE, VB.REFINERY, VB.ALTAR].map((id) => varbit(f, id) ?? 0), [4, 4, 0, 0]);
+  await click(f, LOC.CASE);
+  assert.notEqual(f.player.getInterfaceId(), LOCKS, "a click on the case closes the panel for the box");
+  await cont(f);
+  assert.equal(f.player.getInterfaceId(), LOCKS, "and its continue opens it again");
 });
 
 test("t27398-27620: the basement ladders land where live does, with their climbs", async (t) => {
@@ -405,6 +452,31 @@ test("t27677-27898: the jugs and coolant as live words each step; 4 gallons into
   assert.equal(h.shown(f)?.text, "You light the furnace.");
 });
 
+// rsprox.com 7880cf747f0049b1a5e6c89c08dac5d5: the click and the question 713, the pick and the box 718.
+test("the dispenser's Fill-jug asks which jug and fills the one picked, with no second question", async (t) => {
+  const { SMALL, LARGE } = ITEM();
+  const f = midway(t, 4, {}, { tile: TILE.DISPENSER, items: [[SMALL], [LARGE]] });
+  const question = "MENU[Would you like to fill a jug with coolant?]: 5-gallon jug.|8-gallon jug.|No.";
+  assert.deepEqual(await play(f, () => click(f, LOC.DISPENSER), ["5-gallon jug."]), [question, "ItemStatementDialogue: You fill up your 5-gallon jug."]);
+  assert.ok(f.animations.some((a) => a.id === 832) && sounds(f).includes(SOUND.TAP_FILL));
+  assert.equal(f.player.getAttribute("forsaken-tower:jugs"), 5);
+  assert.deepEqual(await play(f, () => click(f, LOC.DISPENSER), ["8-gallon jug."]), [question, "ItemStatementDialogue: You fill up your 8-gallon jug."]);
+  assert.equal(f.player.getAttribute("forsaken-tower:jugs"), 5 | (8 << 4));
+  f.player.setAttribute("forsaken-tower:jugs", 0);
+  assert.deepEqual(await play(f, () => click(f, LOC.DISPENSER), ["No."]), [question]);
+  assert.equal(f.player.getAttribute("forsaken-tower:jugs"), 0, "No fills nothing");
+  // Gone between the question and the pick: nothing is filled.
+  await click(f, LOC.DISPENSER);
+  f.player.getInventory().deleteNumber(LARGE, 1);
+  f.player.setAttribute("forsaken-tower:jugs", 5);
+  await h.choose(f, "8-gallon jug.");
+  assert.equal(h.shown(f), null);
+  assert.equal(f.player.getAttribute("forsaken-tower:jugs"), 5);
+  // Ours: with one jug, the question a jug used on the dispenser asks.
+  assert.deepEqual(await play(f, () => click(f, LOC.DISPENSER), ["Yes."]),
+    ["MENU[Would you like to fill your 5-gallon jug with coolant?]: Yes.|No.", "ItemStatementDialogue: You fill up your 5-gallon jug."]);
+});
+
 test("#6979: the jug cupboard offers its jugs again after one was taken; the tinderbox cupboard gives a tinderbox", async (t) => {
   const f = midway(t, 4, {}, { tile: TILE.JUGS });
   await play(f, () => click(f, LOC.JUGS), ["Take a 5-gallon jug."]);
@@ -497,6 +569,22 @@ test("t27901-27909, 29436-29442: the stairs land where live does", async (t) => 
   await click(f, LOC.STAIRS_TOP);
   h.ticks(f, 5);
   assert.deepEqual(at(), [1386, 3823, 0]);
+});
+
+// rsprox.com 7880cf747f0049b1a5e6c89c08dac5d5: up 1088-1090 from (1379, 3825), down 1696-1698 from (1376, 3825).
+test("the west stairs land where live does, from every side", async (t) => {
+  for (const [stairs, from, to] of [[LOC.WEST_STAIRS, [1379, 3825, 0], [1377, 3826, 1]], [LOC.WEST_STAIRS_TOP, [1376, 3825, 1], [1378, 3823, 0]],
+    [LOC.WEST_STAIRS_TOP, [1378, 3827, 1], [1378, 3823, 0]]]) {
+    const f = midway(t, 6, {}, { tile: from });
+    h.ticks(f, 2);
+    const { player } = f;
+    const at = () => [player.getLocation().getX(), player.getLocation().getY(), player.getLocation().getZ()];
+    await f.connection.dispatch([{ type: "object_option", id: stairs[0], x: stairs[1][0], y: stairs[1][1], clickType: 1 }]);
+    f.connection.processTurnPackets();
+    let ticks = 0;
+    while (at()[2] === from[2] && ticks < 8) { h.tick(f); ticks++; }
+    assert.deepEqual(at(), to, `from ${from}`);
+  }
 });
 
 test("t27930-28020: the notes' riddle names the fluid; the table's menu_new list; cleansing with it takes the notes; activated -> 7", async (t) => {
@@ -691,6 +779,103 @@ test("t29902-29913: the reward on the continue after 'Well here you go...'; the 
   h.tick(f);
   h.ticks(f, 2);
   assert.equal(h.shown(f)?.text, "Oh. The human is still here.");
+});
+
+/** Up to the completion scroll. */
+async function finish(t) {
+  const f = midway(t, 10, {}, { tile: TILE.VULCANA });
+  const vulcana = spawn(f, NPC.VULCANA, [1483, 3749, 0]);
+  await play(f, () => h.talk(f, vulcana));
+  h.ticks(f, 2);
+  assert.equal(f.player.getInterfaceId(), SCROLL);
+  clear(f);
+  return f;
+}
+
+// if_setobject, if_setposition and midi_jingle: 7880cf74 1961, cbed7c4d 2202, f99671c5 3065, 1782b288 29906.
+test("the completion scroll shows the hammer at zoom 400 and 78,128 with jingle 154", async (t) => {
+  const f = midway(t, 10, {}, { tile: TILE.VULCANA });
+  const sender = f.player.getPacketSender();
+  const jingles = [], places = [];
+  const jingle = sender.sendJingle.bind(sender);
+  sender.sendJingle = (id, ...rest) => { jingles.push([id, ...rest]); return jingle(id, ...rest); };
+  const position = sender.sendInterfacePosition.bind(sender);
+  sender.sendInterfacePosition = (...args) => { places.push(args); return position(...args); };
+  const vulcana = spawn(f, NPC.VULCANA, [1483, 3749, 0]);
+  await play(f, () => h.talk(f, vulcana));
+  h.ticks(f, 2);
+  assert.deepEqual(jingles, [[154, 5869]]);
+  const model = f.calls.filter((c) => c.name === "sendItemOnInterfaces" && c.args[0] === ((SCROLL << 16) | 5)).map((c) => c.args.slice(1, 3));
+  assert.deepEqual(model, [[ITEM().HAMMER, 400]]);
+  assert.deepEqual(places, [[(SCROLL << 16) | 5, 78, 128]]);
+});
+
+// rsprox.com 7880cf747f0049b1a5e6c89c08dac5d5: the scroll closed and her line 1963, its continue 1965, the menu 1966.
+test("'Oh. The human is still here.' goes on as her talk after the quest, without its greeting", async (t) => {
+  const f = await finish(t);
+  const close = () => f.connection.dispatch([{ type: "widget_action", widgetId: (SCROLL << 16) | 16, groupId: SCROLL, childId: 16, buttonNum: 1 }]);
+  const lines = await play(f, close, ["Tell me about Lovakengj.", "Goodbye."]);
+  const menu = "MENU[Select an option]: Tell me about yourself.|Tell me about Lovakengj.|Tell me about your plans.|Goodbye.";
+  assert.deepEqual(lines.slice(0, 3), ["Lady Vulcana Lovakengj: Oh. The human is still here.", menu, "PLAYER: Tell me about Lovakengj."]);
+  assert.ok(heads(f).every((id) => id === NPC.VULCANA));
+  assert.equal(expressions(f)[0], 575, "chatcon1 (if_setanim t1963)");
+  assert.deepEqual(lines.slice(-3), [menu, "PLAYER: Goodbye.", "Lady Vulcana Lovakengj: Goodbye human."]);
+  assert.equal(count(f, I.COINS), 6000, "nothing is given twice");
+  assert.equal(stage(f), 11);
+});
+
+test("the scroll left another way: a walk plays her line once, a teleport leaves no talk behind, a death opens nothing", async (t) => {
+  const walked = await finish(t);
+  walked.player.getPacketSender().sendInterfaceRemoval();
+  h.tick(walked);
+  assert.equal(h.shown(walked)?.text, "Oh. The human is still here.");
+  walked.player.getPacketSender().sendInterfaceRemoval();
+  h.ticks(walked, 3);
+  assert.equal(h.shown(walked), null, "and it does not come back");
+
+  const gone = await finish(t);
+  const { TeleportHandler, TeleportType, Location } = h.core;
+  TeleportHandler.teleport(gone.player, new Location(3222, 3218, 0), TeleportType.NORMAL, false);
+  h.ticks(gone, 8);
+  assert.equal(gone.player.getLocation().getX(), 3222);
+  assert.equal(h.shown(gone), null, "no talk after a teleport");
+
+  const dead = await finish(t);
+  dead.player.setHitpoints(0);
+  dead.player.getPacketSender().sendInterfaceRemoval();
+  assert.equal(h.shown(dead), null, "no talk for the dead");
+});
+
+// The Wiki (Transcript:Lady Vulcana Lovakengj); no public recording loses the page.
+test("a lost memoir page is given back by Lady Lovakengj, once, and not when it is banked, on the floor or in the memoirs", async (t) => {
+  const { PAGE } = ITEM();
+  const meet = (options) => {
+    const f = midway(t, 11, {}, { tile: TILE.VULCANA, ...options });
+    return [f, spawn(f, NPC.VULCANA, [1483, 3749, 0])];
+  };
+  const greeting = "Lady Vulcana Lovakengj: Oh look, it's the human. Hello human.";
+  const gift = "Lady Vulcana Lovakengj: Apparently you need a reward or something? Here you go.";
+  const [f, vulcana] = meet();
+  let lines = await play(f, () => h.talk(f, vulcana), ["Tell me about your plans.", "Goodbye."]);
+  assert.deepEqual(lines.slice(0, 3), [greeting, gift, "MENU[Select an option]: Tell me about yourself.|Tell me about Lovakengj.|Tell me about your plans.|Goodbye."]);
+  assert.equal(count(f, PAGE), 1);
+  lines = await play(f, () => h.talk(f, vulcana), ["Goodbye."]);
+  assert.ok(!lines.includes(gift), "carried");
+  assert.equal(count(f, PAGE), 1);
+
+  const [banked, lady] = meet();
+  (banked.player.getBanks?.()?.[0] ?? banked.player.getBank?.(0)).add(new h.core.Item(PAGE, 1), false);
+  assert.ok(!(await play(banked, () => h.talk(banked, lady), ["Goodbye."])).includes(gift), "banked");
+
+  const [dropped, again] = meet();
+  h.core.ItemOnGroundManager.registerNonGlobal(dropped.player, new h.core.Item(PAGE, 1));
+  assert.ok(!(await play(dropped, () => h.talk(dropped, again), ["Goodbye."])).includes(gift), "on the floor");
+
+  const [added, once] = meet({ items: [[PAGE], [I.KHAREDSTS_MEMOIRS]] });
+  await useItems(added, PAGE, I.KHAREDSTS_MEMOIRS);
+  for (let i = 0; i < 4 && h.shown(added); i++) await cont(added);
+  assert.equal(count(added, PAGE), 0, "put in the memoirs");
+  assert.ok(!(await play(added, () => h.talk(added, once), ["Goodbye."])).includes(gift), "in the memoirs");
 });
 
 // --- Saves --------------------------------------------------------------------------------------

@@ -1010,6 +1010,91 @@ test('tutorial: a cape put on during the entry fade stops the entry, and the cap
   assert.ok(p.messages.includes(Common.message('restricted')));
 });
 
+/**
+ * The pose the client still shows after these animations, by its own rules (PlayerAnimController):
+ * -1 ends any, another takes over only at an equal or higher interrupt priority. Only those the
+ * cache keeps on screen for 8 ticks or more count: they fold or freeze the player, and withhold
+ * their steps, until something ends them.
+ */
+function heldPose(p) {
+  let held = -1;
+  const seq = (id) => core.CacheDefinitions.getSeq(id);
+  for (const id of p.anims) {
+    if (id === -1 || id === 65535) held = -1;
+    else if (held === -1 || seq(id).forcedPriority >= seq(held).forcedPriority) held = holds(seq(id)) ? id : -1;
+  }
+  return held;
+}
+
+/** One pass, and the looped tail (the last frameStep frames, maxLoops times), in client cycles. */
+function holds(seq) {
+  const frames = [...seq.frameLengths];
+  const cycles = (list) => list.reduce((sum, delay) => sum + delay, 0);
+  const tail = seq.frameStep > 0 ? cycles(frames.slice(-seq.frameStep)) * (seq.maxLoops - 1) : 0;
+  return seq.priority === 0 && cycles(frames) + tail >= 240;
+}
+
+function atRedBase() {
+  const p = newRecruit();
+  p.setAttribute(Tutorial.ATTRIBUTES.step, 12);
+  return p;
+}
+
+test("tutorial: the Nomad's teleport animation ends on arrival (234/03277 [100]), so the player is seen and can walk", () => {
+  const p = fakePlayer({ demonstrated: false });
+  talkTo(p, lobbyNomad());
+  p.getDialogueManager().continueAll();
+  p.getDialogueManager().choose(1);
+  p.getDialogueManager().continueAll();
+  assert.equal(heldPose(p), 1816, 'folded away by the tele-other');
+  ticks(5);
+  assert.ok(Tutorial.inTutorial(p));
+  assert.equal(heldPose(p), -1, 'ended as they land');
+});
+
+test('tutorial: the teleport to the red base ends beside the Nomad there (234/03277 [318]), not before the look at the avatar', () => {
+  const p = atRedBase();
+  talkThrough(p);
+  ticks(19);
+  assert.equal(step(p), 13);
+  assert.deepEqual(Tutorial.states.get(p).area.templateOf(p.getLocation()), T().redBaseWalk, '[317]');
+  assert.equal(heldPose(p), 714, 'out of sight while the camera is on the avatar');
+  ticks(1);
+  assert.equal(heldPose(p), -1);
+});
+
+test('tutorial: an entry stopped by a cape put on mid-fade ends the teleport animation too', () => {
+  const p = fakePlayer({ demonstrated: false });
+  talkTo(p, lobbyNomad());
+  p.getDialogueManager().continueAll();
+  p.getDialogueManager().choose(1);
+  p.getDialogueManager().continueAll();
+  p.worn[1] = new core.Item(6570, 1);
+  ticks(6);
+  assert.equal(Tutorial.inTutorial(p), false);
+  assert.equal(heldPose(p), -1);
+});
+
+test("tutorial: leaving in the middle of a scene never leaves its pose on the player", () => {
+  for (const wait of [1, 4, 6, 8]) {
+    const p = atRedBase();
+    talkThrough(p); ticks(25);
+    talkThrough(p); // the Nomad's blast: "Argh!" at 3, the graveyard at 9
+    ticks(wait);
+    Tutorial.leave(p);
+    ticks(12);
+    assert.equal(Tutorial.inTutorial(p), false);
+    assert.equal(heldPose(p), -1, `left ${wait} ticks into the blast`);
+    assert.equal(p.transform, -1);
+  }
+  const p = atRedBase();
+  talkThrough(p); // the teleport to the red base
+  ticks(5);
+  Tutorial.leave(p);
+  ticks(12);
+  assert.equal(heldPose(p), -1, 'left on the way to the red base');
+});
+
 // ------------------------------------------------------------------ the scoreboard
 
 const boardText = (p) => p.texts.get(Common.component('soul_wars_stats:scroll_text'));
@@ -1226,8 +1311,9 @@ test('Soul Wars supplies used on players reach registered handlers', async (t) =
     for (let i = 0; i < 4; i++) {
       World.processCycle++; TaskManager.process(); healer.p.getMovementQueue().process(); TaskManager.processWalkTo(healer.p.getIndex());
     }
-    assert.equal(nativeItemUses.length, before + 1, 'deferred callback reaches the dispatcher');
-    assert.equal(nativeItemUses.at(-1).item, original);
+    // Core drops the use when another item is in the slot by then, even one just like it.
+    assert.equal(nativeItemUses.length, before + (change === 'aid' ? 1 : 0), 'only the selected item reaches the dispatcher');
+    if (change === 'aid') assert.equal(nativeItemUses.at(-1).item, original);
     assert.equal(healer.p.getInventory().getItems()[2], held, 'selected or replacement item survives');
     assert.equal(patient.p.getInventory().getAmount(bones), 0, 'recipient receives nothing');
     patient.p.setAttribute('accept-aid', true);
@@ -1334,7 +1420,7 @@ test('Soul Wars supplies used on players reach registered handlers', async (t) =
   }
   assert.ok(distant, 'a standable distant arena tile exists');
   healer.p.moveTo(distant); healer.p.setNeedsPlacement(false);
-  const original = healer.p.getInventory().getItems()[0], beforeStale = nativeItemUses.length, healerBeforeStale = healer.messages.length;
+  const beforeStale = nativeItemUses.length, healerBeforeStale = healer.messages.length;
   const { TaskType } = require('../dist/game/task/TaskType'); const beforeWalkTasks = new Set(tasks);
   await healer.connection.dispatch([{type:'item_on_player', widgetId:149 << 16, targetIndex:patient.p.getIndex(), itemId:Common.data.items.bandages, slot:0}]);
   World.processCycle++; TaskManager.process(); healer.connection.processTurnPackets();
@@ -1343,14 +1429,12 @@ test('Soul Wars supplies used on players reach registered handlers', async (t) =
     && task.key === healer.p.getIndex() && task.isRunning()), 'native route queued a live walk task');
   const replacement = new core.Item(Common.data.items.bandages, 1);
   healer.p.getInventory().setItem(0, replacement);
-  // Script the arrival; the pending native walk task still invokes its original deferred callback.
+  // Script the arrival; the pending native walk task still runs its callback, which finds another item in the slot.
   healer.p.moveTo(adjacent); healer.p.setNeedsPlacement(false);
   for (let i=0; i<4; i++) {
     World.processCycle++; TaskManager.process(); healer.p.getMovementQueue().process(); TaskManager.processWalkTo(healer.p.getIndex());
   }
-  const stale = nativeItemUses.at(-1);
-  assert.equal(nativeItemUses.length, beforeStale + 1, 'the original deferred interaction reaches the real handler');
-  assert.equal(stale.item, original, 'dispatcher carries its originally selected item');
+  assert.equal(nativeItemUses.length, beforeStale, 'core drops the use of an item that has left its slot');
   assert.equal(healer.p.getInventory().getItems()[0], replacement, 'replacement survives the stale callback');
   assert.equal(patient.p.getHitpoints(), 50, 'stale callback does not heal');
   assert.equal(healer.messages.length, healerBeforeStale, 'stale callback emits no refusal');

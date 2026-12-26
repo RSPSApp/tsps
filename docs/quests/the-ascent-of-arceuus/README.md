@@ -210,9 +210,8 @@ the scroll: "1 Quest Point", "2,000 Coins", "1,500 Hunter XP", "500 Runecraft XP
 him. All six close it with its button or the rating prompt's; no public recording closes it another way. Our choice there:
 it closes, and he asks nothing until he is talked to.
 
-On the scroll's tick live also refills run energy to 100%, silences the music (`silence`, 147) before the jingle, re-sends
-its recent-quests and recently-completed varps (6230 to 6234, 6237, 6238) and, in five of the six (not f9557f42), opens the
-quest rating prompt (interface 983). That is shared quest code and none of it is sent. Nor is `busy`, on around his talk.
+On the scroll's tick live also re-sends its recent-quests and recently-completed varps (6230 to 6234, 6237, 6238). That is
+shared quest code and not sent. Nor is `busy`, on around his talk.
 
 **Mount Karuulm rocks (34396/34397).** Every recorded climb is upward, and every exactmove faces north
 (angle 1024) with `human_climbing_loop` and the BUSY varbit (12393) on for the climb:
@@ -235,7 +234,9 @@ The six recordings show 157 lines of the quest's page, all with the same head wh
 `server/plugins/quests/data/ascent-of-arceuus-chatheads.json` has them by speaker and words, and one more: Kaal-Mej-San's
 "The human returns." (8286), which 9405d6837b8244138374f753124a1f84 (revision 243, world 322, normal) has at ticks 11860
 and 12110, in A Kingdom Divided. Those seven are the only recordings on rsprox.com in which any of the quest's eight
-speakers has a line. On rsprox.net the quest's name is in recordings 727 and 1512, not read yet. All of the three Tasakaal's
+speakers has a line. On rsprox.net the quest's name is in recordings 727 and 1512, and neither shows the quest:
+727 stays at the Wintertodt camp, where Ignisia names it, and 1512 picks the Trapped Soul's dream in the Nightmare Zone and
+leaves it before any soul appears. All of the three Tasakaal's
 use `tasa_kaal_chathead_ready` (8286) and Lord Trobin's `arceuus_lord_ready` (8202). Inferred: a recorded line has its
 head in a talk none of them shows too ("Hello again." to Mori before Councillor Andrews). Lines none of them shows keep
 the head they had. `busy`, on from the tick after a talk opens until it closes, is not sent.

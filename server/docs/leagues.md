@@ -196,6 +196,7 @@ relics are the first askers; nothing changes when nobody answers):
 | `league:fragments-changed` | LeagueMode (Fragments) | `{ player }` after Equip, Unequip or Unequip all changes the fragment slots |
 | `cox:completed`, `mess:served`, `pets:morph-unlocked`, `magic:thrall-summoned` | Chambers of Xeric, The Mess, Pets (metamorphic/sanguine dust), Arceuus thralls | `{ player, challenge, solo, ticks, inTime }` per raider of a finished raid; `{ player, dish }` per serving; `{ player, itemId }` (the dust used); `{ player, npcId }` per thrall resurrected. Shattered Relics' tasks read them |
 | `woodcutting:nest-chance`, `woodcutting:nest-drop` | Woodcutting | `{ player, multiplier }`: a bird nest `multiplier` times as likely; `{ player, itemId, handled }` before a nest falls (handled: a listener took it) |
+| `woodcutting:roll-nest` | Woodcutting | `{ player, chance, position }`: rolls a bird nest for a tree another plugin cuts (Animal Magnetism's undead trees), at that chance and on that tile; the two events above apply |
 | `woodcutting:clue-nest` | Woodcutting (clue nests) | `{ player }` after a clue nest, or a scroll box and its empty nest, falls |
 | `farming:open-seed-vault` | Farming (the guild's seed vault) | `{ player, opened }`: the vault's menu from anywhere, behind the Bank PIN as at the guild |
 | `miscellania:rules` | Managing Miscellania | `{ player, ruler, royalTrouble, payMultiplier, outputMultiplier, approval, visiting }`: who rules the kingdom (the quests), what the workers' pay costs, how much they gather (clues as rolled), an approval held fixed, whether a catch-up away from the islands counts as a visit |
@@ -950,7 +951,7 @@ varp `league_relic_effect_toggle_1` with the recorded "Relic - ..." lines (237/0
 | 7 | Reloaded | done (a pick from tiers 1 to 6) |
 | 8 | Executioner | done: the execute (never Yama or the Gemstone Crab) and the axe's 6 tiles of reach for its owner, 8 on Longrange (`onCombatAttackDistance` over the profile's 5, 7 on Longrange: its `longRangeFightType`; Trailblazer Reloaded's stays 5 and 7); the Gauntlet takes it in (`gauntlet:starting-kit`) |
 | 8 | Minion | partial: Blow summons the minion for 30 minutes with the recorded melee spawn and the client's buff timer (league_guardian_active, map_clock), Banish; it follows and fights its owner's NPC, or with none the NPC fighting its owner (never a player, Yama or the Gemstone Crab), every 3 ticks in the target's weakest style, attack roll 45,000, 3 to 10 +2 a unique Zamorak item fed to the whistle (up to five, the Wiki's list by id), each hit holding off the target's regeneration; a thrall's pursuit and reach (ours). Its look is the cache's debug_thrall_imp_melee / _ranged / _magic, transformed on a change of style: the models and bas live dresses league_guardian in (server-only columns). The whistle's Rules set league_guardian_aoe_disabled, _follow_disabled (honoured: it waits between fights), _pickup_items_disabled, _pickup_noted_disabled and league_guardian_pickup_value, saved and sent at login; Check says the time left (both unrecorded: lines ours). Auto-loot (Wiki): while the minion is out and Looting items is on, the owner's kill drops worth at least the threshold (Grand Exchange value of one) are taken from the floor through the ground pickup (a second looting bag stays, herbs and gems go to an open herb sack or gem bag when the noted setting is off; every pile that will not be noted, a fire feather say, is offered to the pickup hooks first so quest guards apply), noted by the noted setting, while the inventory has room, once every `npc-drops:generated` listener has run and the drops are placed (`npc-drops:placed`: a drop another plugin claims, or one that merged into a stack the player dropped earlier, is never looted; where and when are ours: no source says). Not the AoE (no source gives its reach), whose setting is stored for it; the Gauntlet takes it in (`gauntlet:starting-kit`) |
-| 8 | Flask of Fervour | done: explosions 1, 3 and 5 ticks on with the recorded impacts (237/01158), 30% to players the area lets the owner fight; the buff bar's cooldown varp as the map_clock tick it ends on (the clock + 301 on Activate, each cut, at login), now that core sends map_clock every tick |
+| 8 | Flask of Fervour | done: explosions 1, 3 and 5 ticks on with the recorded impacts (237/01158), 30% to players the area lets the owner fight, and what they take counts as the owner's damage for the kill; the buff bar's cooldown varp as the map_clock tick it ends on (the clock + 301 on Activate, each cut, at login), now that core sends map_clock every tick |
 
 Barbarian Gathering uses the cache sequences for tool-free mining and woodcutting
 (`13869 human_mining_demonic_pact` and `13870 human_woodcutting_demonic_pact`).
@@ -1154,7 +1155,7 @@ These relics have their effects (`leaguerelics/*.LeagueRelics.js`, numbers in th
   chance roll; the stall's level and inventory refusals stay); every other Thieving chance roll (blackjacking, H.A.M.
   trapdoor and cells, picklock and soul chests, locked, Ardougne Castle, Yanille dungeon and Port Sarim jail doors and
   the Chaos Druid Tower trap, Rogues' Den lobby safes, Fossil Island underwater searches, the Tombs of Amascut lobby
-  sack, the Abyss eyes, player-owned house dungeon door picks, dairy cow cowbells, Hallowed Sepulchre coffins, the Chambers of
+  sack, the Abyss eyes, player-owned house dungeon door picks, dairy cow cowbells, Dorgesh-Kaan's wire machine, Hallowed Sepulchre coffins, the Chambers of
   Xeric thieving chests, house robbery searches, Pyramid Plunder urns, doors, spear traps and chest swarms) asks `thieving:roll` (not the Rogues' Den maze
   safes or rolls inside quests); the Werewolf course goes through the
   Agility plugin's roll so it always succeeds; the Brimhaven Agility Arena's traps (darts, blades, spikes, pads)
@@ -1287,16 +1288,19 @@ Animal Wrangler's Hunter and cooking ones) do not.
   (227/00067 to 00090, about 120 shop opens) show the cache's shop_main_init (script 1074) drawing a
   "Noted items" / "Toggle" button on `shopmain:note_button` (300:17) through script 2461, with the server's
   `if_setevents shopmain:note_button 1..10 [OP1]`. The script draws it only when its relic check (scripts
-  2288 and 3697, relic structs 1131 and 4716) finds the relic in the cache's league relic varps; this
-  server's relics are its own catalog or Grid Master's perks, which that check cannot see, so the server
-  runs script 2461 itself, with the button's events, each time a holder's shop interface is sent
+  2288 and 3697, relic structs 1131 and 4716) finds the relic in the cache's league relic varps; a
+  league's relics are this server's own catalog, which that check cannot see (Grid Master's perks it can), so the
+  server runs script 2461 itself, with the button's events, each time a holder's shop interface is sent
   (`shop:interface-drawn`: on opening and on every refresh, whose re-sent interface clears the client's
   events on it). Varbit `league_shop_noted_items_disabled` (17300),
   0 to start, is the state; a click flips it and says "You will now <col=ff3045>receive items in noted
   form</col> when buying from select shops." (on) or "You will <col=ff3045>no longer receive items in
   noted form</col> when buying from select shops." (off), then redraws the button with script 2460
   (227/00070 ticks 13406 and 13416), and the character keeps it. Which shops note
-  stays the relics' rule (coin shops; live says "select shops" and names none).
+  stays the relics' rule (coin shops; live says "select shops" and names none). Omnishops draw the same button
+  (`omnishop_main:note_button_layer`) where the client sees the relic itself, so on Grid Master; live enables
+  its op on opening (rsprox 821, 3276). No recording clicks it there or shows it change a purchase (the one bought,
+  aldarium, is always sold noted), so there it only flips the setting.
 - **Automatic alchemy and the spellbook tab:** only a clicked cast switches the side panel to the
   spellbook (`toplevel_sidebutton_switch` 6); Golden God's automatic recasts leave the open tab alone
   (Leagues V recordings 227/00075 and 00086: every switch within 3 ticks of a clicked cast, none in the
@@ -1341,8 +1345,8 @@ Animal Wrangler's Hunter and cooking ones) do not.
   works every hour (`periodMs`), hours spent offline included, each as much as a day at the full
   wage; at half price the coffers give up the usual tenth, at most 37,500 an hour, from 375,000
   held (Wiki "Pocket kingdom (item)"). Ours: the first hour counts from the first time the item's
-  kingdom is brought up to date (a day or so still owed by the daily rule when the relic is taken
-  is not paid), and like the daily cycle it is brought up to date when asked
+  kingdom is brought up to date (days still owed by the daily rule when the relic is taken are paid
+  first, as ordinary days), and like the daily cycle it is brought up to date when asked
   (a login, the item, a visit), not on a timer.
 
 ### The clue and Slayer relics
@@ -2794,7 +2798,9 @@ animation and the completing flower also blooms. See [Vale Totems](../../docs/va
     is no use of it).
   - Crafting runes: a combination rune (Mist, Dust, Mud, Smoke, Steam, Lava), and 200 / 2500 essence
     whatever the rune. That is the new `rc-essence` kind, counting `runecrafting:success`'s `rolls` (a
-    combination craft its `runeAmount`, the essence it bound).
+    combination craft its `bound`, the essence that became runes). `exceptRunes` names runes the task does not
+    take: Demonic Pacts' 2500 says "Aether runes do not work". Its "Craft 100 Aether runes" is a `produce`, and its
+    combination rune can be an aether or a sunfire rune (Wiki).
   - The churn's butter: `produce`.
   - A piece of Crystal armour: CrystalSinging's new `crystal-singing:sung` { itemId, amount }. It is not
     `skills:produced`, which production relics would double.

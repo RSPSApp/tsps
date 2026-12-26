@@ -6,7 +6,9 @@
 // World.process does. Ticks in the test names are the capture's.
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
+require("./helpers/clean-hook-log.cjs");
 const h = require("./quest-capture-harness.cjs");
+require("./helpers/keeps-shooting-stars.cjs");
 const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
 const JsonPersistence = require("../plugins/persistence/JsonPlayerPersistence.plugin");
 
@@ -138,7 +140,7 @@ test("t23-28: the broken golem's prompt 'Start The Golem quest?' Yes. starts the
   const golem = h.spawn(f, GOLEM, GOLEM_TILE);
   const said = await play(f, () => h.talk(f, golem), ["Yes."]);
   assert.deepEqual(said, [
-    "Broken clay golem: Damage... severe... Task... incomplete...",
+    "Broken clay golem: Damage... severe... task... incomplete...",
     "MENU[Start The Golem quest?]: Yes.|No.",
     "PLAYER: Shall I try to repair you?",
     "Broken clay golem: Repairs... needed...",
@@ -221,6 +223,129 @@ test("t75-97: from stage 2 the golem's three questions each answer", async (t) =
   assert.ok(demon.includes("Clay golem: Now that I am repaired, I will be able to destroy it easily!"));
   const leave = await play(f, () => h.talk(f, golem), ["I'll get right on it."]);
   assert.equal(leave.at(-1), "PLAYER: I'll get right on it.");
+});
+
+// --- The chat boxes ----------------------------------------------------------------------------------
+
+/**
+ * Every recorded chat box of the quest's page as live sends it, [the speaker's head and name, the head's animation, the
+ * text with its row breaks], by the talk it is in: rsprox.com 2f3fc822, db46b082, 27244c35 and f1a43838 (whole runs,
+ * the same in each that has the line), and 105a3ef2, f363cd11 and 28086fb8 for the curator's news.
+ */
+const ME = "PLAYER";
+const UZER_AT = [UZER, GOLEM, GOLEM_TILE], DIGSITE_AT = [[3374, 3430, 0], ELISSA, [3374, 3429, 0]], MUSEUM_AT = [[3257, 3446, 0], CURATOR, [3258, 3447, 0]];
+const PORTAL_LINE = ["Clay golem", 611, "My task is incomplete. You must open the portal so I<br>can defeat the great demon."];
+const RECORDED_BOXES = [
+  ["the start", UZER_AT, { stage: S.UNSTARTED }, ["Yes."], [
+    ["Broken clay golem", 611, "Damage... severe...<br>task... incomplete..."],
+    [ME, 554, "Shall I try to repair you?"],
+    ["Broken clay golem", 567, "Repairs... needed..."],
+  ]],
+  ["the last clay", UZER_AT, { stage: S.REPAIR, items: ["SOFT_CLAY"], attributes: { [A.CLAY]: 3 } }, [], [
+    ["Clay golem", 575, "Damage repaired..."],
+    ["Clay golem", 567, "Thank you. My body and mind are fully healed."],
+    ["Clay golem", 589, "Now I must complete my task by defeating the great<br>enemy."],
+    [ME, 554, "What enemy?"],
+    ["Clay golem", 589, "A great demon. It broke through from its dimension to<br>attack the city."],
+    ["Clay golem", 589, "The golem army was created to fight it. Many were<br>destroyed, but we drove the demon back!"],
+    ["Clay golem", 590, "The demon is still wounded. You must open the portal<br>so that I can strike the final blow and complete my<br>task."],
+  ]],
+  ["how to open the portal", UZER_AT, { stage: S.PORTAL }, ["How do I open the portal?"], [
+    PORTAL_LINE,
+    [ME, 554, "How do I open the portal?"],
+    ["Clay golem", 589, "The four statuettes in the temple must be turned to the<br>correct pattern."],
+    ["Clay golem", 589, "I do not know the pattern. Golems are not permitted to<br>open the portal."],
+  ]],
+  ["Elissa and the letter", DIGSITE_AT, { stage: S.PORTAL, attributes: { [A.LETTER]: 1 } }, ["I found a letter in the desert with your name on."], [
+    ["Elissa", 567, "Hello there."],
+    [ME, 554, "I found a letter in the desert with your name on."],
+    ["Elissa", 588, "Ah, so you've found the ruins of Uzer."],
+    ["Elissa", 611, "I wrote that letter to my late husband when he was<br>exploring there."],
+    ["Elissa", 612, "That was a great city as well, but the museum could<br>only fund one excavation and this one was closer to<br>home."],
+    ["Elissa", 589, "If you're interested in his expedition, the notes he made<br>are in the library in the Exam Centre."],
+  ]],
+  ["the curator and the statuette", MUSEUM_AT, { stage: S.PORTAL, attributes: { [A.LETTER]: 3 } },
+    ["I'm looking for a statuette recovered from the city of Uzer.", "I want to open a portal to the lair of an elder-demon."], [
+      ["Curator Haig Halen", 588, "Welcome to the museum of Varrock."],
+      [ME, 589, "I'm looking for a statuette recovered from the city of<br>Uzer."],
+      ["Curator Haig Halen", 568, "Ah yes, a very impressive artefact. The people of that<br>city were excellent sculptors."],
+      ["Curator Haig Halen", 588, "It's in the display case upstairs."],
+      [ME, 588, "No, I need to take it away with me."],
+      ["Curator Haig Halen", 554, "What do you want it for?"],
+      [ME, 588, "I want to open a portal to the lair of an elder-demon."],
+      ["Curator Haig Halen", 572, "Good heavens! I'd never let you do such a dangerous<br>thing."],
+    ]],
+  ["the curator's news", MUSEUM_AT, { stage: S.PORTAL, attributes: { [A.LETTER]: 3 } }, ["Have you any interesting news?"], [
+    ["Curator Haig Halen", 588, "Welcome to the museum of Varrock."],
+    [ME, 588, "Have you any interesting news?"],
+    ["Curator Haig Halen", 590, "Yes, we found a rather interesting island to the North<br>of Morytania. We believe that it may be of<br>archaeological significance."],
+    [ME, 554, "Oh? That sounds interesting."],
+    ["Curator Haig Halen", 591, "Indeed. We are making the final preparations for our<br>voyage, in fact, you may be just the person we are<br>looking for... Assuming you've got the necessary<br>qualifications, that is."],
+    [ME, 554, "Would I qualify then?"],
+  ]],
+  ["the demon is dead", UZER_AT, { stage: S.SEEN }, [], [
+    PORTAL_LINE,
+    [ME, 567, "It's okay, the demon is dead!"],
+    ["Clay golem", 575, "The demon must be defeated..."],
+    [ME, 555, "No, you don't understand. I saw the demon's skeleton.<br>It must have died of its wounds."],
+    ["Clay golem", 575, "Demon must be defeated! Task incomplete."],
+  ]],
+  ["told already", UZER_AT, { stage: S.CONVINCE }, [], [
+    PORTAL_LINE,
+    [ME, 614, "I already told you, he's dead!"],
+    ["Clay golem", 610, "Task incomplete."],
+    [ME, 588, "Oh, how am I going to convince you?"],
+  ]],
+  ["the program", UZER_AT, { stage: S.CONVINCE, items: ["STRANGE_IMPLEMENT", "GOLEM_PROGRAM"] }, [], [
+    ["Clay golem", 576, "New instructions...<br>Updating program..."],
+    ["Clay golem", 567, "Task complete!"],
+    ["Clay golem", 567, "Thank you. Now my mind is at rest."],
+  ]],
+];
+
+/** The chat boxes the client is sent from now on: the head, its animation, the name and the text of each. */
+function watchBoxes(t, f) {
+  const sender = f.player.getPacketSender(), boxes = [];
+  const send = { animation: sender.sendInterfaceAnimation.bind(sender), text: sender.sendString.bind(sender) };
+  let animation = null, name = null;
+  t.mock.method(sender, "sendInterfaceAnimation", (uid, id) => {
+    if (uid === ((231 << 16) | 2) || uid === ((217 << 16) | 2)) animation = id;
+    return send.animation(uid, id);
+  });
+  t.mock.method(sender, "sendString", (text, uid) => {
+    const [group, child] = [uid >> 16, uid & 0xffff];
+    if ((group === 231 || group === 217) && child === 4) name = group === 217 ? ME : text;
+    // Live breaks every line itself; the client here breaks what comes unbroken, by the same widths.
+    if ((group === 231 || group === 217) && child === 6) boxes.push([name, animation, text.includes("<br>") ? text : h.core.ChatTextLayout.wrap(text).join("<br>")]);
+    return send.text(text, uid);
+  });
+  return boxes;
+}
+
+for (const [label, [tile, npcId, npcTile], setup, picks, expected] of RECORDED_BOXES) {
+  test(`the recorded chat boxes, heads and row breaks: ${label}`, async (t) => {
+    const items = (setup.items ?? []).map((name) => [I[name], 1]);
+    const f = actor(t, { ...setup, tile, items });
+    const npc = h.spawn(f, npcId, npcTile);
+    const boxes = watchBoxes(t, f);
+    for (const [id] of items) await useOnNpc(f, npc, id);
+    await play(f, items.length ? null : () => h.talk(f, npc), picks);
+    assert.deepEqual(boxes.slice(0, expected.length), expected);
+  });
+}
+
+test("NPC Contact's clay golem keeps its own head and name, whatever the quest has done to the one in Uzer", async (t) => {
+  const { choices, contactRandom } = require("../plugins/interface/npccontact/Random.NpcContact");
+  const f = actor(t, { stage: S.UNSTARTED });
+  const repaired = h.core.NpcIdentifiers.CLAY_GOLEM_3;
+  const order = choices(f.player);
+  const at = order.findIndex(([talk]) => talk.npc === "golem_fixed_golem");
+  let draws = 0;
+  const boxes = watchBoxes(t, f);
+  assert.equal(contactRandom(f.player, () => (draws++ ? 0 : (at + 0.5) / order.length)), true);
+  await h.continueLine(f);
+  assert.deepEqual(boxes.at(-1).filter((_, i) => i !== 1), ["Clay Golem", "Error! Perception mismatch (auditory/visual)."]);
+  assert.deepEqual(heads(f), [repaired]);
 });
 
 // --- The letter, Elissa and the notes ------------------------------------------------------------
@@ -308,12 +433,28 @@ test("t1931-1941: after the quest Elissa's menu has no letter option", async (t)
   ]);
 });
 
-test("the letter read before the quest starts moves nothing", async (t) => {
-  const f = actor(t, { items: [[I.LETTER_2, 1]] });
+test("the letter read before the start counts (rsprox.com 2f3fc822 t16812-16828, 27244c35 t7100-7119), busy while it is open", async (t) => {
+  const f = actor(t, { tile: [3374, 3430, 0], items: [[I.LETTER_2, 1]] });
   await itemOption(f, I.LETTER_2, "Read");
-  assert.equal(f.player.getAttribute(A.LETTER) ?? 0, 0);
+  assert.equal(varbit(f, V.B), 1);
+  assert.equal(stage(f), S.UNSTARTED);
   const strings = new Map(f.calls.filter((c) => c.name === "sendString").map((c) => [c.args[1], c.args[0]]));
-  assert.equal(strings.get((220 << 16) | 3), "Dearest Varmen,", "it still reads");
+  assert.equal(strings.get((220 << 16) | 3), "Dearest Varmen,");
+  assert.equal(varbit(f, 12393), 1);
+  await f.connection.dispatch([{ type: "interface_close" }]);
+  h.tick(f);
+  assert.equal(varbit(f, 12393), 0);
+  // Elissa isn't asked about it before the quest is started (ours).
+  const elissa = h.spawn(f, ELISSA, [3374, 3429, 0]);
+  const before = await play(f, () => h.talk(f, elissa), ["Sorry, I need to go."]);
+  assert.equal(before[1], "MENU[Select an option]: What do you do here?|What is this place?|Sorry, I need to go.");
+  f.player.setLocation(new h.core.Location(...UZER));
+  await play(f, async () => h.talk(f, h.spawn(f, GOLEM, GOLEM_TILE)), ["Yes."]);
+  assert.equal(stage(f), S.REPAIR);
+  assert.equal(varbit(f, V.B), 1, "kept through the start");
+  f.player.setLocation(new h.core.Location(3374, 3430, 0));
+  await play(f, () => h.talk(f, elissa), ["I found a letter in the desert with your name on."]);
+  assert.equal(varbit(f, V.B), 2);
 });
 
 test("t463-479: the bookcase: the search line, the notes two ticks later, then 'already have' with them", async (t) => {
@@ -359,8 +500,8 @@ test("t556-643: the curator's statuette option once the notes are read; stage 3 
   await h.continueLine(f);
   const menu = h.shown(f);
   assert.equal(menu.who, "menu");
-  assert.ok(menu.text.includes("I'm looking for a statuette recovered from the city of Uzer."), menu.text);
-  assert.ok(!menu.text.includes("Fossil Island"), "Talk about Fossil Island. is after Bone Voyage only");
+  assert.equal(menu.text, "I'm looking for a statuette recovered from the city of Uzer.|Have you any interesting news?|Do you know where I could find any treasure?|How do I get a medallion?",
+    "rsprox.com db46b082 tick 1033, and the other three runs");
   await h.choose(f, "I'm looking for a statuette recovered from the city of Uzer.");
   assert.equal(h.shown(f).text, "I'm looking for a statuette recovered from the city of Uzer.");
   assert.equal(stage(f), S.PORTAL, "not yet: the question is still open");
@@ -369,6 +510,18 @@ test("t556-643: the curator's statuette option once the notes are read; stage 3 
   assert.equal(stage(f), S.STATUETTE);
   const said = await play(f, null, ["Well, I, er, just want it."]);
   assert.equal(said.at(-1), "Curator Haig Halen: Well, you can't have it! This museum never lets go of its treasures.");
+});
+
+test("t558: after Bone Voyage the curator's statuette option is second, after Fossil Island, with the statuette lost too", async (t) => {
+  for (const [value, attributes] of [[S.PORTAL, {}], [S.STATUETTE, { [A.RETRIEVED]: true }]]) {
+    const f = actor(t, { stage: value, tile: [3257, 3446, 0], attributes: { [A.LETTER]: 3, ...attributes } });
+    const voyage = h.quest("bone_voyage");
+    voyage.setStage(f.player, voyage.completionValue);
+    await h.talk(f, h.spawn(f, CURATOR, [3258, 3447, 0]));
+    await h.continueLine(f);
+    assert.deepEqual(h.shown(f).text.split("|").slice(0, 3),
+      ["Talk about Fossil Island.", "I'm looking for a statuette recovered from the city of Uzer.", "Have you any interesting news?"]);
+  }
 });
 
 test("before the notes the curator keeps his own conversation (no statuette option)", async (t) => {
@@ -388,26 +541,49 @@ test("before the notes the curator keeps his own conversation (no statuette opti
   assert.equal(after.active, false);
 });
 
+const NOTHING_OF_NOTE = "You attempt to pick the curator's pocket, but he doesn't have anything of note.";
+
+const NOTHING_OF_VALUE = "The curator doesn't seem to have anything of value.";
+
+test("an empty pocket: the Wiki's line until the curator has told of the statuette, the recorded one from then on", async (t) => {
+  for (const [value, items, line, animations] of [
+    [S.UNSTARTED, [], NOTHING_OF_VALUE, []], [S.REPAIR, [], NOTHING_OF_VALUE, []], [S.PORTAL, [], NOTHING_OF_VALUE, []],
+    [S.STATUETTE, [[I.DISPLAY_CABINET_KEY, 1]], NOTHING_OF_NOTE, [881]], // rsprox.com db46b082 t1063
+    [S.COMPLETE, [], NOTHING_OF_NOTE, [881]], // 8904ca58 t1079
+  ]) {
+    const f = actor(t, { stage: value, tile: [3257, 3446, 0], items });
+    await h.talk(f, h.spawn(f, CURATOR, [3258, 3447, 0]), 3);
+    h.ticks(f, 2);
+    assert.deepEqual(texts(f), [line], `stage ${value}`);
+    assert.deepEqual(f.animations.map((a) => a.id), animations, `stage ${value}`);
+    assert.deepEqual(sounds(f), []);
+    assert.equal(count(f, I.DISPLAY_CABINET_KEY), items.length);
+  }
+});
+
 test("t649-653: Pickpocket at stage 3 steals the key with the recorded animation and sound; only once", async (t) => {
   const f = actor(t, { stage: S.PORTAL, tile: [3257, 3446, 0], attributes: { [A.LETTER]: 3 } });
   const curator = h.spawn(f, CURATOR, [3258, 3447, 0]);
   await h.talk(f, curator, 3);
   h.ticks(f, 2);
-  assert.deepEqual(texts(f), ["The curator doesn't seem to have anything of value."]);
+  assert.deepEqual(texts(f), [NOTHING_OF_VALUE], "before the display case is known (Wiki, no public recording)");
+  assert.deepEqual(f.animations, []);
+  assert.deepEqual(sounds(f), []);
   quest().setStage(f.player, S.STATUETTE);
   clear(f);
   await h.talk(f, curator, 3);
   assert.equal(count(f, I.DISPLAY_CABINET_KEY), 1);
   assert.deepEqual(f.animations.map((a) => a.id), [881]);
   assert.deepEqual(sounds(f), [[2581, 10]]);
-  // The Wiki's wording; the capture reads "You pick the curator's pocket and steal a key."
-  assert.deepEqual(h.shown(f), { who: "ItemStatementDialogue", text: "You steal a tiny key.", npcId: undefined });
+  assert.deepEqual(h.shown(f), { who: "ItemStatementDialogue", text: "You pick the curator's pocket and steal a key.", npcId: undefined });
   assert.deepEqual(boxItems(f), [I.DISPLAY_CABINET_KEY]);
   await h.continueLine(f);
   clear(f);
   await h.talk(f, curator, 3);
   h.ticks(f, 2);
   assert.equal(count(f, I.DISPLAY_CABINET_KEY), 1, "only one key");
+  assert.deepEqual(texts(f), [NOTHING_OF_NOTE]);
+  assert.deepEqual(f.animations.map((a) => a.id), [881]);
 });
 
 test("Pickpocket under 25 Thieving is refused and gives no key (Wiki requirement)", async (t) => {
@@ -454,6 +630,102 @@ test("t1079-1081: the statuette on the golem: 'Nothing interesting happens.'", a
   const golem = h.spawn(f, GOLEM, GOLEM_TILE);
   await useOnNpc(f, golem, I.STATUETTE);
   assert.deepEqual(texts(f), ["Nothing interesting happens."]);
+});
+
+/** Where a lost item may still be the player's: each puts one there and returns how to take it away again. */
+const KEPT = [
+  ["in the bank", (f, id) => {
+    const bank = f.player.getBank(0);
+    bank.add(new h.core.Item(id, 1), false);
+    return () => bank.deleteNumber(id, 1);
+  }],
+  ["on the ground", (f, id) => {
+    const manager = h.core.ItemOnGroundManager;
+    const dropped = manager.registers(f.player, new h.core.Item(id, 1));
+    return () => manager.deregister(dropped ?? manager.ownedBy(f.player.getUsername()).find((entry) => entry.getItem().getId() === id));
+  }],
+  ["at Death's Office", (f, id) => {
+    const hook = (state) => { if (kept && state.player === f.player) state.office = [...(state.office ?? []), { id, amount: 1 }]; };
+    let kept = true;
+    h.PM.createApi("TheGolemKept").onCustomEvent("gravestones:state", hook);
+    return () => { kept = false; };
+  }],
+];
+
+test("the notes, the key and the statuette are handed out again only to a player who owns none anywhere", async (t) => {
+  for (const [where, put] of KEPT) {
+    const notes = actor(t, { stage: S.PORTAL, tile: [3366, 3333, 0], attributes: { [A.LETTER]: 2 } });
+    let take = put(notes, I.VARMENS_NOTES);
+    await click(notes, 6292, [3366, 3332]);
+    assert.equal(count(notes, I.VARMENS_NOTES), 0, `notes ${where}`);
+    assert.equal(texts(notes).at(-1), "You already have Varmen's expedition notes, so you find nothing of interest.");
+    assert.equal(h.shown(notes), null);
+    take();
+    await click(notes, 6292, [3366, 3332]);
+    assert.equal(count(notes, I.VARMENS_NOTES), 1, `notes no longer ${where}`);
+
+    const key = actor(t, { stage: S.STATUETTE, tile: [3257, 3446, 0], attributes: { [A.LETTER]: 3 } });
+    const curator = h.spawn(key, CURATOR, [3258, 3447, 0]);
+    take = put(key, I.DISPLAY_CABINET_KEY);
+    await h.talk(key, curator, 3);
+    assert.equal(count(key, I.DISPLAY_CABINET_KEY), 0, `key ${where}`);
+    assert.deepEqual(texts(key), [NOTHING_OF_NOTE]);
+    take();
+    await h.talk(key, curator, 3);
+    assert.equal(count(key, I.DISPLAY_CABINET_KEY), 1, `key no longer ${where}`);
+
+    const statuette = actor(t, { stage: S.STATUETTE, tile: [3257, 3452, 1], items: [[I.DISPLAY_CABINET_KEY, 1]], attributes: { [A.LETTER]: 3, [A.RETRIEVED]: true } });
+    take = put(statuette, I.STATUETTE);
+    await useOnObject(statuette, 24626, [3257, 3453], I.DISPLAY_CABINET_KEY);
+    assert.equal(count(statuette, I.STATUETTE), 0, `statuette ${where}`);
+    assert.deepEqual(texts(statuette), ["You have already taken the statuette."]);
+    take();
+    await useOnObject(statuette, 24626, [3257, 3453], I.DISPLAY_CABINET_KEY);
+    assert.equal(count(statuette, I.STATUETTE), 1, `statuette no longer ${where}`);
+  }
+});
+
+test("a full pack: the mushroom falls at the player's feet, for them alone and for 200 ticks (rsprox.net 1694 t918-925)", async (t) => {
+  const ground = h.core.ItemOnGroundManager;
+  const f = actor(t, { stage: S.CONVINCE, tile: [3494, 3088, 0], items: [[I.LOBSTER, 28]] });
+  await click(f, 6311, [3495, 3088]);
+  assert.deepEqual(f.animations.map((a) => a.id), [832]);
+  assert.deepEqual(sounds(f), [[2581, 0]]);
+  assert.equal(h.shown(f)?.text, "You pick a mushroom.");
+  assert.deepEqual(boxItems(f), [I.BLACK_MUSHROOM]);
+  assert.ok(!texts(f).some((text) => /space|hold/.test(text)), JSON.stringify(texts(f)));
+  assert.equal(count(f, I.BLACK_MUSHROOM), 0);
+  const [mushroom, ...others] = ground.ownedBy(f.player.getUsername());
+  assert.equal(others.length, 0);
+  assert.equal(mushroom.getItem().getId(), I.BLACK_MUSHROOM);
+  assert.deepEqual([mushroom.getPosition().getX(), mushroom.getPosition().getY()], at(f).slice(0, 2));
+  assert.equal(mushroom.getgoesGlobal(), false);
+  assert.equal(mushroom.getDespawnDelay(), 200);
+  assert.equal(ground.getTiming(mushroom).privateUntilTick, 0, "never shown to others");
+  assert.equal(ground.getGroundItem("someone else", I.BLACK_MUSHROOM, f.player.getLocation(), null), null);
+  // t924-925: a slot is freed and the next pick goes into the pack, the first mushroom still lying there.
+  await h.continueLine(f);
+  f.player.getInventory().deleteNumber(I.LOBSTER, 1);
+  await click(f, 6311, [3495, 3088]);
+  assert.equal(count(f, I.BLACK_MUSHROOM), 1);
+  assert.deepEqual(ground.ownedBy(f.player.getUsername()), [mushroom]);
+  const age = mushroom.getTick();
+  for (let tick = age + 1; tick <= 200; tick++) {
+    assert.equal(mushroom.isPendingRemoval(), false, `tick ${tick}`);
+    h.core.World.processCycle++;
+    ground.process();
+  }
+  assert.equal(ground.ownedBy(f.player.getUsername()).length, 0, "gone after 200 ticks");
+});
+
+test("each pick gives a mushroom (Wiki: pick a second for Shadow of the Storm)", async (t) => {
+  const f = actor(t, { stage: S.CONVINCE, tile: [3494, 3088, 0] });
+  for (const held of [1, 2]) {
+    await click(f, 6311, [3495, 3088]);
+    assert.equal(count(f, I.BLACK_MUSHROOM), held);
+    assert.equal(h.shown(f)?.text, "You pick a mushroom.");
+    await h.continueLine(f);
+  }
 });
 
 // --- The temple ----------------------------------------------------------------------------------
@@ -582,11 +854,10 @@ test("t1280-1406: the mushroom, the dye (kept by the pen) and the program", asyn
   await h.continueLine(f);
   f.player.getInventory().add(new h.core.Item(I.BLACK_MUSHROOM, 1), false);
   f.player.getInventory().add(new h.core.Item(I.VIAL, 1), false);
-  const vialSlot = slotOf(f, I.VIAL);
   clear(f);
   await useItems(f, I.BLACK_MUSHROOM, I.PESTLE_AND_MORTAR);
-  assert.equal(slotOf(f, I.BLACK_DYE), vialSlot, "the vial becomes the dye in its slot");
-  assert.equal(h.shown(f)?.text, "You crush the mushroom and pour the juice into a vial.");
+  assert.equal(count(f, I.BLACK_DYE), 1);
+  assert.equal(h.shown(f)?.text, "You crush the mushroom and create some black dye.");
   await h.continueLine(f);
   clear(f);
   await useItems(f, I.PHOENIX_FEATHER, I.PAPYRUS);
@@ -599,11 +870,39 @@ test("t1280-1406: the mushroom, the dye (kept by the pen) and the program", asyn
   await h.continueLine(f);
   clear(f);
   await useItems(f, I.PHOENIX_QUILL_PEN, I.PAPYRUS);
-  assert.equal(count(f, I.GOLEM_PROGRAM), 1, "one tick later");
+  assert.equal(count(f, I.GOLEM_PROGRAM), 1);
   assert.equal(count(f, I.PAPYRUS), 1);
   assert.equal(count(f, I.PHOENIX_QUILL_PEN), 1, "the pen is kept");
   assert.equal(h.shown(f)?.text, "You write on the papyrus: YOUR TASK IS DONE");
   assert.deepEqual(boxItems(f), [I.GOLEM_PROGRAM]);
+});
+
+test("the dye, the pen and the program are made on the click's tick and take the first free slot", async (t) => {
+  const f = actor(t, { stage: S.CONVINCE });
+  const pack = f.player.getInventory();
+  const put = (slot, id) => pack.setItem(slot, new h.core.Item(id, 1));
+  const use = async (a, b) => {
+    await f.connection.dispatch([{ type: "inventory_use_on", slot: slotOf(f, a), itemId: a, target: { kind: "inventory", slot: slotOf(f, b), id: b } }]);
+    f.connection.processTurnPackets(); // no tick runs here: the result is there with the click
+  };
+  // rsprox.com 2f3fc822 tick 16953: mushroom 3, pestle 9, vial 11; the dye lands in 3.
+  [I.HAMMER, I.CHISEL, I.KNIFE].forEach((id, slot) => put(slot, id));
+  put(3, I.BLACK_MUSHROOM); put(9, I.PESTLE_AND_MORTAR); put(11, I.VIAL);
+  await use(I.BLACK_MUSHROOM, I.PESTLE_AND_MORTAR);
+  assert.deepEqual([slotOf(f, I.BLACK_DYE), slotOf(f, I.VIAL), slotOf(f, I.BLACK_MUSHROOM)], [3, -1, -1]);
+  // 27244c35 tick 7969: feather 25, the first free slot 7; the dye stays where it is.
+  [4, 5, 6].forEach((slot) => put(slot, I.TINDERBOX)); put(25, I.PHOENIX_FEATHER);
+  await use(I.BLACK_DYE, I.PHOENIX_FEATHER);
+  assert.deepEqual([slotOf(f, I.PHOENIX_QUILL_PEN), slotOf(f, I.PHOENIX_FEATHER), slotOf(f, I.BLACK_DYE)], [7, -1, 3]);
+  // 2f3fc822 tick 17806: papyrus 10, the program in the first free slot.
+  put(10, I.PAPYRUS);
+  await use(I.PHOENIX_QUILL_PEN, I.PAPYRUS);
+  assert.deepEqual([slotOf(f, I.GOLEM_PROGRAM), slotOf(f, I.PAPYRUS), slotOf(f, I.PHOENIX_QUILL_PEN)], [8, -1, 7]);
+  assert.equal(h.shown(f)?.text, "You write on the papyrus: YOUR TASK IS DONE");
+  // A full pack makes room for what it makes.
+  const g = actor(t, { stage: S.CONVINCE, items: [[I.PHOENIX_QUILL_PEN, 1], [I.PAPYRUS, 1], [I.LOBSTER, 26]] });
+  await useItems(g, I.PHOENIX_QUILL_PEN, I.PAPYRUS);
+  assert.deepEqual([count(g, I.GOLEM_PROGRAM), count(g, I.PAPYRUS), count(g, I.LOBSTER)], [1, 0, 26]);
 });
 
 test("the pen on papyrus before seeing the skeleton: 'You don't know what to write.' (Wiki)", async (t) => {
@@ -618,7 +917,7 @@ test("t1429-1447: the implement opens the skull, the program completes once, the
   const f = actor(t, { stage: S.CONVINCE, items: [[I.STRANGE_IMPLEMENT, 1], [I.GOLEM_PROGRAM, 1]] });
   const golem = h.spawn(f, GOLEM, GOLEM_TILE);
   await useOnNpc(f, golem, I.GOLEM_PROGRAM);
-  assert.deepEqual(texts(f), ["You can't see a way to put the instructions in the golem's skull"]);
+  assert.deepEqual(texts(f), ["You can't see a way to put the instructions in the golem's skull."]);
   clear(f);
   await useOnNpc(f, golem, I.STRANGE_IMPLEMENT);
   assert.deepEqual(texts(f), ["You insert the key and the golem's skull hinges open."]);
@@ -635,18 +934,30 @@ test("t1429-1447: the implement opens the skull, the program completes once, the
   assert.deepEqual(f.said.slice(-3).map((s) => s.text), ["New instructions... Updating program...", "Task complete!", "Thank you. Now my mind is at rest."]);
   assert.equal(stage(f), S.CONVINCE, "not yet: the last line is still open");
   assert.equal(count(f, I.GOLEM_PROGRAM), 1);
+  const sent = { jingles: [], places: [] };
+  const sender = f.player.getPacketSender(), jingle = sender.sendJingle.bind(sender), place = sender.sendInterfacePosition.bind(sender);
+  t.mock.method(sender, "sendJingle", (...args) => { sent.jingles.push(args); return jingle(...args); });
+  t.mock.method(sender, "sendInterfacePosition", (...args) => { sent.places.push(args); return place(...args); });
   await h.continueLine(f);
   h.ticks(f, 3);
   assert.equal(stage(f), S.COMPLETE);
+  assert.deepEqual(sent.jingles, [[152, 6325]], "quest complete 1 (all four runs, rsprox.com db46b082 t1564)");
+  assert.deepEqual(sent.places, [[(153 << 16) | 5, 78, 126]]);
+  const rows = new Map(f.calls.filter((c) => c.name === "sendString").map((c) => [c.args[1], c.args[0]]));
+  assert.equal(rows.get((153 << 16) | 4), "You have completed The Golem!");
+  assert.deepEqual([9, 10, 11, 12, 13, 14, 15].map((child) => rows.get((153 << 16) | child)),
+    ["1 Quest Point", "1,000 Crafting XP", "1,000 Thieving XP", "", "", "", ""]);
   assert.equal(varbit(f, V.STAGE), S.COMPLETE);
   assert.equal(count(f, I.GOLEM_PROGRAM), 0, "the program goes at completion (tick 1438)");
   assert.equal(skills.getExperience(h.core.Skill.CRAFTING) - xp[0], 1000);
   assert.equal(skills.getExperience(h.core.Skill.THIEVING) - xp[1], 1000);
   assert.ok(texts(f).some((text) => /^Congratulations, you've completed a quest: .*The Golem/.test(text)));
   const scroll = f.calls.filter((c) => c.name === "sendItemOnInterfaces" && c.args[0] === ((153 << 16) | 5));
-  assert.deepEqual(scroll.map((c) => c.args[1]), [I.STATUETTE]);
+  assert.deepEqual(scroll.map((c) => c.args.slice(1, 3)), [[I.STATUETTE, 400]]);
   assert.equal(varbit(f, V.HEAD), 1, "the skull is still open under the scroll");
   void qp;
+  h.ticks(f, 12);
+  assert.equal(varbit(f, V.HEAD), 1, "and stays so while the scroll is up");
   clear(f);
   f.player.getPacketSender().sendInterfaceRemoval();
   h.tick(f);
@@ -659,13 +970,75 @@ test("t1429-1447: the implement opens the skull, the program completes once, the
   assert.equal(skills.getExperience(h.core.Skill.CRAFTING) - xp[0], 1000, "rewarded once");
 });
 
-test("the implement without the program opens the skull and it shuts again (Wiki)", async (t) => {
-  const f = actor(t, { stage: S.CONVINCE, items: [[I.STRANGE_IMPLEMENT, 1]] });
+const SKULL = ["You insert the key and the golem's skull hinges open.", "The golem's skull shuts automatically."];
+/** The tick a message came on. */
+const tickOf = (f, text) => f.messages.findLast((m) => m.text === text)?.tick;
+
+test("the skull shuts by itself 11 ticks after the implement, the program carried or not (rsprox.com db46b082 t1527-1538)", async (t) => {
+  for (const items of [[[I.STRANGE_IMPLEMENT, 1]], [[I.STRANGE_IMPLEMENT, 1], [I.GOLEM_PROGRAM, 1]]]) {
+    const f = actor(t, { stage: S.CONVINCE, items });
+    const golem = h.spawn(f, GOLEM, GOLEM_TILE);
+    await useOnNpc(f, golem, I.STRANGE_IMPLEMENT);
+    h.ticks(f, 20);
+    assert.deepEqual(texts(f), SKULL);
+    assert.equal(tickOf(f, SKULL[1]) - tickOf(f, SKULL[0]), 11);
+    assert.equal(varbit(f, V.HEAD), 0);
+    // It opens again, for another 11 ticks.
+    clear(f);
+    await useOnNpc(f, golem, I.STRANGE_IMPLEMENT);
+    h.ticks(f, 20);
+    assert.equal(tickOf(f, SKULL[1]) - tickOf(f, SKULL[0]), 11);
+  }
+});
+
+test("a talk or a window up when the skull's time comes holds it open until that is gone (db46b082 t1544-1566)", async (t) => {
+  const f = actor(t, { stage: S.CONVINCE, items: [[I.STRANGE_IMPLEMENT, 1], [I.GOLEM_PROGRAM, 1]] });
   const golem = h.spawn(f, GOLEM, GOLEM_TILE);
   await useOnNpc(f, golem, I.STRANGE_IMPLEMENT);
+  await useOnNpc(f, golem, I.GOLEM_PROGRAM);
+  h.ticks(f, 30);
+  assert.equal(varbit(f, V.HEAD), 1, "held by the program's talk");
+  await f.connection.dispatch([{ type: "interface_close" }]);
   h.ticks(f, 2);
-  assert.deepEqual(texts(f), ["You insert the key and the golem's skull hinges open.", "The golem's skull shuts automatically."]);
   assert.equal(varbit(f, V.HEAD), 0);
+  assert.deepEqual(texts(f), SKULL);
+  // The scroll of a player who hurries: closed before the 11 ticks are over, the skull waits for them.
+  await useOnNpc(f, golem, I.STRANGE_IMPLEMENT);
+  await useOnNpc(f, golem, I.GOLEM_PROGRAM);
+  for (let i = 0; i < 3; i++) await h.continueLine(f);
+  assert.equal(stage(f), S.COMPLETE);
+  await f.connection.dispatch([{ type: "interface_close" }]);
+  h.ticks(f, 12);
+  assert.equal(varbit(f, V.HEAD), 0);
+  assert.equal(tickOf(f, SKULL[1]) - tickOf(f, SKULL[0]), 11);
+});
+
+test("a window that floats, the quest journal, holds the skull open too", async (t) => {
+  const f = actor(t, { stage: S.CONVINCE, items: [[I.STRANGE_IMPLEMENT, 1]] });
+  await useOnNpc(f, h.spawn(f, GOLEM, GOLEM_TILE), I.STRANGE_IMPLEMENT);
+  h.QuestRuntime.openJournal(f.player, quest());
+  assert.equal(f.player.getInterfaceId(), -1, "no main interface");
+  h.ticks(f, 20);
+  assert.equal(varbit(f, V.HEAD), 1);
+  await f.connection.dispatch([{ type: "interface_close" }]);
+  h.ticks(f, 2);
+  assert.equal(varbit(f, V.HEAD), 0);
+  assert.deepEqual(texts(f), SKULL);
+});
+
+test("the skull shuts after a death too, and a logout ends its clock", async (t) => {
+  const f = actor(t, { stage: S.CONVINCE, items: [[I.STRANGE_IMPLEMENT, 1]] });
+  await useOnNpc(f, h.spawn(f, GOLEM, GOLEM_TILE), I.STRANGE_IMPLEMENT);
+  f.player.setHitpoints(0);
+  f.player.appendDeath();
+  h.ticks(f, 20);
+  assert.equal(varbit(f, V.HEAD), 0);
+  const g = actor(t, { stage: S.CONVINCE, items: [[I.STRANGE_IMPLEMENT, 1]] });
+  await useOnNpc(g, h.spawn(g, GOLEM, GOLEM_TILE), I.STRANGE_IMPLEMENT);
+  h.PM.emitPlayerLogout({ player: g.player, username: g.player.getUsername() });
+  g.player.setRegistered(false);
+  h.ticks(g, 20);
+  assert.deepEqual(texts(g), [SKULL[0]]);
 });
 
 test("walking away during the program keeps it, and a relog closes the skull for another try", async (t) => {
@@ -812,7 +1185,7 @@ test("a full inventory and a second click put no second notes or key on the floo
   const keysOnFloor = h.core.World.getItems().filter((g) => g?.getItem?.()?.getId?.() === I.DISPLAY_CABINET_KEY
     && g.getOwner() === key.player.getUsername());
   assert.equal(keysOnFloor.length, 1, "the first key is still on the floor, and no second");
-  assert.deepEqual(texts(key), ["The curator doesn't seem to have anything of value."], "no second key");
+  assert.deepEqual(texts(key), [NOTHING_OF_NOTE], "no second key");
 });
 
 test("once the statuette is in its alcove the key gives no other", async (t) => {

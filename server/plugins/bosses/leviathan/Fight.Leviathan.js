@@ -49,8 +49,9 @@ class Fight {
     this.events = this.events.filter(e => e.at > this.tick);
     for (const event of due) if (!this.stopped) event.action();
     if (!this.alive()) return;
+    this.hazards.shove();
     Achievements.observe(this);
-    if (!this.enraged && this.boss.getHitpoints() <= this.stats.hitpoints * 0.2) this.enterEnrage();
+    if (this.enrageDue()) this.enterEnrage();
     this.hazards.process();
     if (this.enraged && this.tick >= this.nextEnrageDebris) {
       this.hazards.roar();
@@ -89,17 +90,19 @@ class Fight {
       this.shots = 0;
       const epoch = this.volleyEpoch;
       const current = () => this.alive() && this.volleyEpoch === epoch && !this.enraged && !this.stunnedUntil && !this.special;
+      // On the tick the awakened boss enrages, its one set of rocks is the enrage's (rsprox 1751, tick 13093).
+      const falls = () => current() && !(this.awakened && this.enrageDue());
       // rsprox 227 (00100, 01751, 01703): a looped one-tick volley ends with 10280 the tick after
       // its last orb and roars the tick after that; slower volleys roar one interval after the last.
-      // The rocks, shake and rumble start with that 10280 and the damage comes with the roar (the quest's
-      // boss, 1703 ticks 8515 and 8555; the awakened, 00100 ticks 4835 and 4851; none seen of the ordinary).
+      // The rocks, shake and rumble start with that 10280 and the damage comes with the roar (the quest's boss,
+      // 1703 ticks 8515 and 8555; the awakened, 00100 and 01751, seven of seven; none seen of the ordinary).
       if (pattern.looped) this.at(pattern.interval, () => {
-        if (!current()) return;
+        if (!falls()) return;
         Common.animate(this.boss, "orbEnd");
         this.quake();
       });
       this.at(pattern.interval + (pattern.looped ? 1 : 0), () => {
-        if (!current()) return;
+        if (!(pattern.looped ? current() : falls())) return;
         this.roar(!pattern.looped); this.tier = Model.nextTier(this.tier, this.quest);
       });
       this.nextAttack += pattern.recoveryTicks;
@@ -151,16 +154,14 @@ class Fight {
     Common.sound(this.player, "roar", Common.data.sounds.roarDelay);
     if (quakes) this.quake();
   }
-  /** What a roar shakes loose; its damage follows a tick later. */
+  /** What a roar shakes loose, after every volley (docs/leviathan-normal-evidence.md, Later roars); its damage follows a tick later. */
   quake() {
     if (!this.enraged) this.volleyRoars++;
     Common.sound(this.player, "roarRumble", 0, Common.data.sounds.roarRumbleLoops);
     const { slots, min, max } = Common.data.roar.cameraShake;
     for (const slot of slots) CameraShake.send(this.player.getPacketSender(), "combat", slot, Common.random(min, max), 0, 0);
     this.at(1, () => { if (this.alive()) Common.damage(this, Common.random(0, Common.data.damage.roar), false); });
-    // The ordinary boss's third volley roar drops no debris (3 of 4); the quest's all do (7 of 7). The awakened
-    // boss's later ones do too (00100, 4 of 4, on the loop end's tick), which this doesn't follow yet.
-    if (this.enraged || this.quest || this.volleyRoars <= Common.data.roar.debrisRoars) this.hazards.roar();
+    this.hazards.roar();
   }
   canStun() { return this.alive() && !this.enraged && !this.special && !(this.stunnedUntil > this.tick); }
   /**
@@ -220,6 +221,7 @@ class Fight {
     this.special = null;
     this.nextAttack = this.tick + (this.enraged ? this.stats.enrageInterval : this.volley().interval);
   }
+  enrageDue() { return !this.enraged && this.boss.getHitpoints() <= this.stats.hitpoints * 0.2; }
   enterEnrage() {
     this.enraged = true; this.stunnedUntil = 0; this.shots = 0;
     this.endStunPose();

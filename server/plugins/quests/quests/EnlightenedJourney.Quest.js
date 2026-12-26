@@ -21,13 +21,14 @@
  * 1,500 Woodcutting XP, the bomber jacket and cap, and the balloon transport system.
  *
  * Gaps (each also in the docs page):
- * - Ours: the Crafting-level refusal for a balloon (no source has its words); a sandbag's Empty has no message.
+ * - Ours: the words of the Crafting and Firemaking refusals for a balloon (no source has them); a sandbag's Empty has no message.
  * - Auguste's sapling is planted by the Farming plugin and grows into an ordinary willow tree (Wiki: Auguste's sapling),
  *   its branches cut as any willow's; the capture bought its branches, so the planting is Wiki-only.
- * - The crash sites past Entrana are calibrated (no recording crashes there).
+ * - The crash sites past Entrana are calibrated (no public recording read crashes there).
  */
 module.exports = function registerEnlightenedJourneyQuest(api) {
   const { giveReward } = require("../QuestRuntime");
+  const { taken } = require("../../world/Landing");
   const {
     Animation,
     ChatType,
@@ -35,6 +36,7 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
     Graphic,
     ItemIdentifiers,
     NpcIdentifiers,
+    ObjectDefinition,
     ObjectIdentifiers,
     Location,
     Skill,
@@ -43,7 +45,9 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript, questStartMessage, QUEST_POINTS_ATTRIBUTE } =
     require("../QuestRuntime");
+  const CHATHEADS = require("../data/enlightened-journey-chatheads.json");
   const { createScenes } = require("../enlightenedjourney/Scenes.EnlightenedJourney");
+  const { createTalkGuard } = require("../enlightenedjourney/Talk.EnlightenedJourney");
 
   const PAGE = "Enlightened Journey";
   const AUGUSTE_PAGE = "Auguste";
@@ -136,6 +140,8 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
   const LOGS = ItemIdentifiers.LOGS;
   const COINS = ItemIdentifiers.COINS;
   const EMPTY_SACK = ItemIdentifiers.EMPTY_SACK;
+  const BUCKET = ItemIdentifiers.BUCKET;
+  const BUCKET_OF_SAND = ItemIdentifiers.BUCKET_OF_SAND;
   const BOMBER_JACKET = ItemIdentifiers.BOMBER_JACKET;
   const BOMBER_CAP = ItemIdentifiers.BOMBER_CAP;
   const CAP_AND_GOGGLES = ItemIdentifiers.CAP_AND_GOGGLES;
@@ -157,13 +163,6 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
   const BASKET_FRAME_OBJECT_IDS = new Set([
     ObjectIdentifiers.BASKET_7, // 19132 metal frame child
     19133, // zep_multi_basket_entrana (no generated identifier)
-  ]);
-  const SAND_PIT_OBJECT_IDS = new Set([
-    ObjectIdentifiers.SAND_PIT, // 36563 Yanille
-    ObjectIdentifiers.SAND_PIT_2, // 14890 Entrana
-    ObjectIdentifiers.SAND_PIT_3, // 37391
-    ObjectIdentifiers.SAND_PIT_4, // 37392
-    ObjectIdentifiers.SAND_PIT_5, // 50733 Zanaris
   ]);
 
   const FLAGS_ATTRIBUTE = "quest.enlightened_journey.flags";
@@ -255,6 +254,8 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
     SILK: "Silk for the balloon, thank you.",
     BOWL: "Ah the bowl. This will be used to hold the fuel while it heats the air in the balloon.",
     BASKET: "Great! Let me just put it all together and we'll be ready for lift off! Speak to me again in a moment.",
+    MATERIAL_LIST: "Yellow dye Red dye Ten pieces of silk A clay bowl",
+    COMBINED: "There you go! You look like a true airship pilot now.",
     ENTRANA_SEARCH: "Weapons are not allowed on Entrana. I must search you first.",
     RETURN_INTRO: "I have also hired assistants to watch over the balloons at each new location we go to. They will help you get where you want to go.",
   });
@@ -367,8 +368,7 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
     return CONTRABAND_SLOTS.some((slot) => (equipment.get(slot)?.getId?.() ?? -1) > 0);
   }
 
-  function nearTaverley(player) {
-    const location = player.getLocation();
+  function nearTaverley(location) {
     return (
       location.getZ() === TAVERLEY_LANDING.getZ() &&
       Math.max(
@@ -430,7 +430,7 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
     if (scene) return { page: PAGE, variant: scene.variant };
     const stage = stageOf(player);
     if (stage >= STAGE.COMPLETE) {
-      if (nearTaverley(player)) {
+      if (nearTaverley(player.getLocation())) {
         return {
           page: PAGE,
           variant: "landing-in-taverley-talking-to-auguste-again-before-he-is-replaced-with-assistant-stan",
@@ -754,8 +754,9 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
   // Dialogue side effects
   // --------------------------------------------------------------------------
 
-  function handleStartHook({ player, npcId, hook }) {
-    if (!AUGUSTE_NPC_IDS.has(npcId) || hook !== START_HOOK) return;
+  function handleStartHook(event) {
+    const { player, npcId, hook } = event;
+    if (!AUGUSTE_NPC_IDS.has(npcId) || hook !== START_HOOK || Talk.endsAt(event)) return;
     if (stageOf(player) !== STAGE.NONE || !meetsRequirements(player)) return;
     // A started-from-scratch run after ::quest reset must not inherit the old
     // hand-ins or a planted sapling from a previous playthrough.
@@ -785,6 +786,18 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
       setFlag(player, bit);
       if (allMaterialsHanded(player)) advance(player, STAGE.HANDED_IN);
     };
+  }
+
+  /**
+   * The recorded head of a line on this quest's page or Auguste's after it (../data/enlightened-journey-chatheads.json), over the one other
+   * quests' recordings gave the same words ("Who are you?", "Okay.").
+   */
+  function animateHead(event) {
+    const { playing, step } = event;
+    const heads = CHATHEADS[playing?.page];
+    if (!heads || !step) return;
+    const head = typeof step.player === "string" ? heads.player[step.player] : heads.npc[step.npc ?? step.text];
+    if (head !== undefined) event.expression = head;
   }
 
   /** The words that move the quest on, the scenes' lines, and the material check's rewrite. */
@@ -872,9 +885,17 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
           player.getPacketSender().sendVarbit(VARBIT_ZEP_RETURN_CHECK, 1);
         };
         return;
+      case LINES.MATERIAL_LIST:
+        // One material a line (rsprox bcc1c3e9 tick 1463).
+        event.text = "Yellow dye<br>Red dye<br>Ten pieces of silk<br>A clay bowl";
+        return;
+      case LINES.COMBINED:
+        // The transcript writes his refusal after this line, so it is said here when nothing was combined.
+        if (wearing(player, BOMBER_CAP) || wearing(player, GNOME_GOGGLES)) event.text = WORN_REFUSAL;
+        return;
       case LINES.ENTRANA_SEARCH:
         // Taverley's "Yes.": live opens the balloon map; the search is the Entrana trip's (capture ticks 2218-2245).
-        if (stage >= STAGE.COMPLETE && nearTaverley(player)) event.skip = true;
+        if (stage >= STAGE.COMPLETE && nearTaverley(player.getLocation())) event.skip = true;
         return;
       default:
         break;
@@ -890,12 +911,16 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
     return request.canPay === true;
   }
 
+  /** Firemaking 20, boostable, for the balloon's fire and an origami balloon's (Wiki: Enlightened Journey, Origami balloon). */
+  const canLight = (player) => player.getSkillManager().getCurrentLevel(Skill.FIREMAKING) >= FIREMAKING_REQUIREMENT;
+
   /** The same requirements when an offered flight is committed, before any fuel is taken. */
   function canStartFlight(player) {
     if (stageOf(player) !== STAGE.BALLOON_READY) return false;
     let refusal = null;
     if (hasFollower(player)) refusal = "You need to put your pet into your inventory before the flight.";
     else if (carriedWeight(player) > MAX_FLIGHT_WEIGHT) refusal = "You have too much weight in your bag. You may only bring 40kg of weight.";
+    else if (!canLight(player)) refusal = `You need a Firemaking level of ${FIREMAKING_REQUIREMENT} to fly there.`;
     else if (!held(player, TINDERBOX)) refusal = "You need a tinderbox.";
     else if (!hasFlightFuel(player)) refusal = "You don't have enough logs. You need ten normal logs.";
     if (refusal) player.sendMessage(refusal);
@@ -914,7 +939,9 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
   }
 
   /** The last click of Auguste's talk: a flight from beside him, by the ferries' rules for a talk's trip. */
-  function flyBeside({ player, npc, startedOn }, source) {
+  function flyBeside(event, source) {
+    if (Talk.lost(event)) return;
+    const { player, npc, startedOn } = event;
     const request = { player, npc, startedOn, stay: true, action: () => startFlight(player, source), handled: undefined };
     api.emitCustomEvent("ferries:beside", request);
     if (request.handled === undefined) request.action();
@@ -931,7 +958,10 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
     });
   }
 
-  /** Landed on Taverley's target: Auguste is there, and the quest moves on (capture tick 2099). */
+  /**
+   * Landed on Taverley's target: Auguste is there and the quest moves on a tick after the controls close, three before
+   * the player is set down (capture ticks 2099 and 2102; rsprox bcc1c3e9 ticks 2687 and 2690).
+   */
   function flightLanded({ player, station }) {
     if (station !== FLIGHT_STATION || stageOf(player) !== STAGE.BALLOON_READY) return;
     player.getPacketSender().sendVarbit(VARBIT_ZEP_MULTI_PICCARD, PICCARD_AUGUSTE);
@@ -959,6 +989,17 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
     }));
   }
 
+  /**
+   * Teleported away from Taverley after the quest: Assistant Stan is there from the landing's own tick (rsprox bcc1c3e9
+   * tick 2750, 55eb9510 tick 2243).
+   */
+  function teleportedAway({ player, from, to }) {
+    if (!quest.isComplete(player) || player.getAttribute(STAN_ATTRIBUTE)) return;
+    if (!from || !to || !nearTaverley(from) || nearTaverley(to)) return;
+    player.setAttribute(STAN_ATTRIBUTE, 1);
+    player.getPacketSender().sendVarbit(VARBIT_ZEP_MULTI_PICCARD, PICCARD_STAN);
+  }
+
   /** The plank at the sea crash site swims the player back to Entrana. */
   function usePlank(event) {
     if (event.objectId !== PLANK) return false;
@@ -982,8 +1023,8 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
 
   /** Stage directions and messages on the Enlightened Journey and Auguste pages. */
   function handleAction(event) {
-    const { player, npc, npcId, stepId } = event;
-    if (!AUGUSTE_NPC_IDS.has(npcId)) return;
+    const { player, npcId, stepId } = event;
+    if (!AUGUSTE_NPC_IDS.has(npcId) || Talk.endsAt(event)) return;
     switch (stepId) {
       case "0rJowj": // open the balloon construction diagram
       case "2FO9r5": // the same on the Auguste page
@@ -998,7 +1039,7 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
         // The source by the preference (or "Use logs from inventory / storage" when both can pay), a tick on as
         // live asks it (capture ticks 1996-1997, 1638-1640).
         TaskManager.submit(new CountdownTask(player, 1, () => {
-          if (player.isRegistered?.() === false) return;
+          if (player.isRegistered?.() === false || Talk.lost(event)) return;
           api.emitCustomEvent("balloon-transport:choose-source", {
             player, station: FLIGHT_STATION, logs: FLIGHT_LOGS, go: (source) => flyBeside(event, source),
           });
@@ -1034,10 +1075,12 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
       case "o9tHqW": // fade out to the player climbing back onto land (Entrana, per the Wiki's plank)
         event.handled = true;
         player.moveTo(ENTRANA_ARRIVAL);
+        Talk.carried(event);
         return;
       case "NWvWY2": // fade out to the player outside Falador's eastern wall
         event.handled = true;
         player.moveTo(FALADOR_EAST);
+        Talk.carried(event);
         return;
       case "kV2c6g": // Quest complete!
         event.handled = true;
@@ -1080,6 +1123,15 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
     }
   }
 
+  const WORN_REFUSAL = "I can't combine them if you are wearing them.";
+  /**
+   * "Do you want to use the balloon?" once he has told of his enterprise: the page writes both answers "same as above",
+   * which finds the quest offer's instead (rsprox.net submission 3225: the map tick 17768, "No." tick 17779).
+   */
+  const FLIGHT_ANSWERS = Object.freeze({
+    "Yes.": [{ type: "action", action: "open_interface", target: "Balloon transport system" }],
+    "No.": [{ player: "No." }],
+  });
   const HOW_TO_MAKE = "How do you make the origami balloon?";
   const LOST_ITEMS = "I lost some items, what do I need again?";
 
@@ -1089,20 +1141,24 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
    * of wool."). The transcript's option only jumps "above" to the Returning section's differently worded option, which
    * the runner cannot find, so the words are played here, as that section has them.
    */
-  function sayLostItems(player) {
-    const { DialogueChainBuilder, NpcDialogue, PlayerDialogue } = api.core;
+  function sayLostItems(event) {
+    const { player } = event;
+    const { ActionDialogue, DialogueChainBuilder, NpcDialogue, PlayerDialogue } = api.core;
+    const manager = player.getDialogueManager();
     const line = materialCheckLine(player);
     const chain = new DialogueChainBuilder();
     chain.add(new PlayerDialogue(0, LOST_ITEMS));
     const words = line ? [line] : [MATERIAL_CHECK_FIRST_LINE, MATERIAL_CHECK_SECOND_LINE];
-    words.forEach((words, index) => chain.add(new NpcDialogue(index + 1, NpcIdentifiers.AUGUSTE, words)));
-    player.getDialogueManager().startDialogues(chain);
+    words.forEach((words, i) => chain
+      .add(new ActionDialogue(2 * i + 1, { execute: () => Talk.goOn(event, () => manager.advance()) }))
+      .add(new NpcDialogue(2 * i + 2, NpcIdentifiers.AUGUSTE, words)));
+    manager.startDialogues(chain);
   }
 
   /** The origami balloon menu's two options (zep_quest 20), and the cap and goggles. */
   function handleChoice(event) {
     const { player, npcId } = event;
-    if (!AUGUSTE_NPC_IDS.has(npcId)) return;
+    if (!AUGUSTE_NPC_IDS.has(npcId) || Talk.endsAt(event)) return;
     if (stageOf(player) === STAGE.MATERIALS && (event.option === HOW_TO_MAKE || event.option === LOST_ITEMS)) {
       event.end = true;
       // The player's line and his three (capture ticks 470-473), as the Returning section words them.
@@ -1110,8 +1166,12 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
         startTranscript(api, player, NpcIdentifiers.AUGUSTE, PAGE,
           "returning-to-auguste-talking-to-auguste-with-the-required-materials-before-making-an-origami-balloon");
       } else {
-        sayLostItems(player);
+        sayLostItems(event);
       }
+      return;
+    }
+    if (event.playing?.page === AUGUSTE_PAGE && quest.isComplete(player) && FLIGHT_ANSWERS[event.option]) {
+      event.steps = FLIGHT_ANSWERS[event.option];
       return;
     }
     if (event.option !== "Could you combine my cap and goggles?") return;
@@ -1126,7 +1186,8 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
   // Items, objects and NPCs
   // --------------------------------------------------------------------------
 
-  const started = (player) => stageOf(player) >= STAGE.ACCEPTED;
+  /** From Auguste's "I need you to create an origami balloon." on (Wiki: Origami balloon, "players who have reached the point in the quest"). */
+  const canMakeBalloons = (player) => stageOf(player) >= STAGE.MATERIALS;
 
   /** The capture's crafting beat: the message, zep_making_balloon and zep_construct (ticks 446, 484). */
   function crafted(player, message) {
@@ -1143,14 +1204,37 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
   }
 
   /**
+   * Sand moved between a bucket and a sack, at any point of the quest or none (Wiki: Sandbag, "A bucket of sand can be
+   * used on the sack to make the sandbag even before starting the quest", "Players can use a bucket on the sandbag to
+   * make it into a bucket of sand"). Ours: no source gives a message, and the emptied container is kept.
+   */
+  function moveSand({ player, usedItemId, usedWithItemId, usedItemSlot, usedWithItemSlot }) {
+    const pair = [usedItemId, usedWithItemId];
+    const [into, emptied] = pair.includes(BUCKET_OF_SAND) && pair.includes(EMPTY_SACK) ? [SANDBAG, BUCKET]
+      : pair.includes(BUCKET) && pair.includes(SANDBAG) ? [BUCKET_OF_SAND, EMPTY_SACK] : [];
+    if (into === undefined) return false;
+    const inventory = player.getInventory();
+    const slots = [usedItemSlot, usedWithItemSlot];
+    if (slots.some((slot, i) => inventory.getItems()[slot]?.getId?.() !== pair[i])) return true;
+    const filledAt = pair[0] === (into === SANDBAG ? EMPTY_SACK : BUCKET) ? 0 : 1;
+    inventory.setItem(slots[filledAt], new api.core.Item(into, 1));
+    inventory.setItem(slots[1 - filledAt], new api.core.Item(emptied, 1)).refreshItems();
+    return true;
+  }
+
+  /**
    * Papyrus on wool makes the structure; an unlit candle finishes the balloon (35 Crafting XP); a dye colours it (10 Crafting XP); a tinderbox lets a balloon go (20 Firemaking XP).
    */
   function handleItemOnItem(event) {
     const { player, usedItemId, usedWithItemId } = event;
     const pair = [usedItemId, usedWithItemId];
     const has = (id) => pair.includes(id);
+    if (moveSand(event)) {
+      event.handled = true;
+      return;
+    }
     if (has(PAPYRUS) && has(BALL_OF_WOOL)) {
-      if (!started(player)) return;
+      if (!canMakeBalloons(player)) return;
       event.handled = true;
       if (!held(player, PAPYRUS) || !held(player, BALL_OF_WOOL) || !canCraftBalloon(player)) return;
       player.getInventory().deleteNumber(PAPYRUS, 1);
@@ -1160,7 +1244,7 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
       return;
     }
     if (has(BALLOON_STRUCTURE) && (has(CANDLE) || has(BLACK_CANDLE))) {
-      if (!started(player)) return;
+      if (!canMakeBalloons(player)) return;
       event.handled = true;
       if (!held(player, BALLOON_STRUCTURE) || !canCraftBalloon(player)) return;
       const candleId = has(CANDLE) ? CANDLE : BLACK_CANDLE;
@@ -1197,6 +1281,10 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
    */
   function release(player, { balloon, setOff, onFire }) {
     if (!held(player, balloon)) return;
+    if (!canLight(player)) {
+      player.sendMessage(`You need a Firemaking level of ${FIREMAKING_REQUIREMENT} to light the origami balloon.`); // Ours: no source words it.
+      return;
+    }
     player.getInventory().deleteNumber(balloon, 1);
     player.sendMessage("You light the origami balloon.");
     player.performAnimation(new Animation(ANIM_SET_OFF));
@@ -1206,8 +1294,9 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
     const at = player.getLocation();
     const from = new Location(at.getX(), at.getY() - 2, at.getZ());
     const to = new Location(at.getX(), at.getY() - 8, at.getZ());
+    const serial = player.getTeleportSerial?.();
     TaskManager.submit(new CountdownTask(player, 3, () => {
-      if (player.isRegistered?.() === false) return;
+      if (player.isRegistered?.() === false || taken(player) || player.getTeleportSerial?.() !== serial) return;
       // map_projanim_v2 (capture tick 2586): heights printed four times the packet's.
       player.getPacketSender().sendProjectile(from, to, 0, 300, onFire, 0, 100 / 4, null, 0, 3, 98);
     }));
@@ -1236,23 +1325,23 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
     return true;
   }
 
-  /** Empty sacks into sandbags, one a click; willow branches onto the basket frame. */
+  /** Empty sacks into sandbags at any sand pit, one a click, with or without the quest (Wiki: Sandbag). */
+  function fillSandbagAtPit({ player, objectId, itemSlot }) {
+    // A Sailing charting landmark shares the name (SandPits.plugin.js).
+    if (ObjectDefinition.forPlayer(objectId, player)?.getInteractions()?.includes("Chart")) return false;
+    const inventory = player.getInventory();
+    if (inventory.getItems()[itemSlot]?.getId?.() !== EMPTY_SACK) return false;
+    inventory.setItem(itemSlot, new api.core.Item(SANDBAG, 1)).refreshItems();
+    // Capture ticks 799-825: a spam line, zep_fill_sandbag and sand_bucket per sack.
+    player.getPacketSender().sendTypedMessage(ChatType.SPAM, "You fill the bag with sand.");
+    player.performAnimation(new Animation(ANIM_FILL_SANDBAG));
+    player.getPacketSender().sendSoundEffect(SOUND_SAND, 1, 0, 0);
+    return true;
+  }
+
+  /** Willow branches onto the basket frame. */
   function handleItemOnObject(event) {
     const { player, itemId, objectId } = event;
-    if (itemId === EMPTY_SACK && SAND_PIT_OBJECT_IDS.has(objectId)) {
-      if (!started(player)) return;
-      event.handled = true;
-      const slot = event.itemSlot;
-      const inventory = player.getInventory();
-      const at = Number.isInteger(slot) && inventory.getItems()[slot]?.getId?.() === EMPTY_SACK ? slot : inventory.getSlotForItemId(EMPTY_SACK);
-      if (at < 0) return;
-      inventory.setItem(at, new api.core.Item(SANDBAG, 1)).refreshItems();
-      // Capture ticks 799-825: a spam line, zep_fill_sandbag and sand_bucket per sack.
-      player.getPacketSender().sendTypedMessage(ChatType.SPAM, "You fill the bag with sand.");
-      player.performAnimation(new Animation(ANIM_FILL_SANDBAG));
-      player.getPacketSender().sendSoundEffect(SOUND_SAND, 1, 0, 0);
-      return;
-    }
     if (itemId !== WILLOW_BRANCH || !BASKET_FRAME_OBJECT_IDS.has(objectId)) return;
     // Wiki: the 12 branches may be bought ("buy from the Grand Exchange, or plant a willow
     // sapling") - the capture bought them (tick 1190); what the basket needs is everything handed to Auguste.
@@ -1505,6 +1594,7 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
     onBasketBuilt: buildBasket,
     sync: (player) => sendWorldVarbits({ player }),
   });
+  const Talk = createTalkGuard({ pages: new Set([PAGE, AUGUSTE_PAGE]), inScene: Scenes.goesOn });
 
   quest = registerQuest(api, {
     key: QUEST_KEY,
@@ -1526,7 +1616,10 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
     // The scroll as live words it (capture tick 2122): the cap's model, no line for the jacket and cap.
     rewardText: ["1 Quest Point", "4,000 Firemaking XP", "3,000 Farming XP", "2,000 Crafting XP", "1,500 Woodcutting XP", "Balloon Transport Access"],
     scrollItemId: BOMBER_CAP,
+    scrollItemZoom: 400, // live's if_setobject size (rsprox bcc1c3e9 tick 2712)
     scrollItemPosition: [76, 128],
+    completionJingleId: 152, // quest_complete_1, the same tick
+    completionJingleLengthMs: 6325,
     buildJournal,
     onReward: grantReward,
   });
@@ -1538,9 +1631,14 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
   api.onCustomEvent("npc-dialogue:condition", handleCondition);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:action", handleAction);
+  api.onCustomEvent("npc-dialogue:line", animateHead);
   api.onCustomEvent("npc-dialogue:line", handleLine);
+  api.onCustomEvent("npc-dialogue:line", Talk.holdLine);
+  api.onCustomEvent("npc-dialogue:menu", Talk.holdMenu);
   api.onCustomEvent("quest:stage-changed", stageChanged);
   api.onItemOnItem(handleItemOnItem);
+  api.onItemOnObject("Empty sack", "Sand pit", fillSandbagAtPit, { noted: false });
+  api.onItemOnObject("Empty sack", "Sandpit", fillSandbagAtPit, { noted: false });
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.onItemOnNpc(handleItemOnNpc, { noted: false });
   api.onItemAction("Sandbag", { Empty: emptySandbag });
@@ -1551,6 +1649,7 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
   api.onCustomEvent("balloon-transport:flight-landed", flightLanded);
   api.onCustomEvent("balloon-transport:flight-crashed", flightCrashed);
   api.onCustomEvent("balloon-transport:passenger-arrival", passengerArrived);
+  api.onCustomEvent("teleport:landed", teleportedAway);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
   api.onCustomEvent("player:bootstrap-complete", sendWorldVarbits);

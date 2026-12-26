@@ -1,9 +1,13 @@
 {
   "meta": {
     "about": "Drakes in combat (docs/drakes.md). Wiki (Drake): attack styles Ranged and 'Ranged melee', both max hit 15; the shot is blocked by Protect from Missiles; the swing is ranged melee (Wiki: Ranged melee): Protect from Melee, ranged accuracy against ranged defence; attack speed 4; they melee from a diagonal too. The rest is from the rsprox capture of recording 3014 (rev 231, ticks 217-229): the animations, the projectile (start 44, end 57 + 3 a tile from the drake's head, heights 80/90 and angle 10, progress 128 as sent), the sounds and the hit delays (ranged 2 ticks at 2, 6 and 7 tiles; melee the same tick).",
-    "ids": "drake 8612 (8613 is its death form). The Guardian Drake superior (10400) has its own attacks and is not one of these."
+    "ids": "drake 8612 (8613 is its death form) and its superior, the Guardian Drake 10400 (Wiki: Ranged and Ranged melee, attack speed 4, a drake's breath and a stunning blow; it shoots and swings as a drake does, which is ours).",
+    "breath": "Wiki (Drake): after seven attacks a volcanic breath at the player's tile, 6-8 damage four times if they are still there, 0-4 with an anti-dragon shield (or dragonfire shield or ward) or an antifire potion, none with both or a super antifire potion. Wiki (Guardian Drake): 'in quick succession'. Wiki (Dragonfire): Protect from Magic does nothing. The names are the cache's: drake_burn_proj 1637, drake_burn_impact 1638, sound drake_special_range_attack 4096. Ours: the animation, timing and heights are the shot's, and the four hits are a tick apart.",
+    "blow": "Wiki (Guardian Drake): beside the player its special is a blow that stuns, goes through prayer, can hit over 30 (39+ in the infobox) and misses someone who steps out of melee range quickly enough. Animation superior_drake_melee_special 8762 (90 cycles). Ours: it lands 2 ticks on, where the animation strikes (62 cycles), 0-39 damage, and the stun is 3 seconds."
   },
-  "ids": [8612],
+  "ids": [8612, 10400],
+  "blowIds": [10400],
+  "attacksBeforeSpecial": 7,
   "range": 6,
   "meleeChance": 0.5,
   "melee": {
@@ -16,5 +20,21 @@
     "hitDelay": 2,
     "projectile": {"id": 1636, "start": 44, "base": 57, "perTile": 3, "angle": 10, "progress": 128, "startHeight": 80, "endHeight": 90},
     "sounds": [[4136, 5], [1965, 20]]
+  },
+  "breath": {
+    "anim": 8276,
+    "sounds": [[4096, 5]],
+    "projectile": {"id": 1637, "start": 44, "base": 57, "perTile": 3, "angle": 10, "progress": 128, "startHeight": 80, "endHeight": 0},
+    "impact": 1638,
+    "landTicks": 2,
+    "hits": 4,
+    "damage": [6, 8],
+    "protectedDamage": [0, 4]
+  },
+  "blow": {
+    "anim": 8762,
+    "landTicks": 2,
+    "maxHit": 39,
+    "stunSeconds": 3
   }
 }

@@ -17,9 +17,23 @@ function ownsAnywhere(api, player, itemId, { ground: counted = true } = {}) {
   return counted && ownsOnGround(api, player, itemId);
 }
 
+/** How many the player still has in the places `ownsAnywhere` looks in, for a thing handed out by the count. */
+function amountAnywhere(api, player, itemId) {
+  const { Bank } = api.core;
+  const stored = { player, grave: null, office: [] }, kept = { player, items: [] };
+  api.emitCustomEvent("gravestones:state", stored);
+  api.emitCustomEvent("item-retrieval:items", kept);
+  const tabs = player.getBanks().filter((tab, index) => tab && index < Bank.TOTAL_BANK_TABS && index !== Bank.BANK_SEARCH_TAB_INDEX);
+  const sum = (entries, idOf) => entries.reduce((total, entry) => total + (entry && idOf(entry) === itemId ? Math.max(0, entry.amount) : 0), 0);
+  return [player.getInventory(), player.getEquipment(), ...tabs].reduce((total, container) => total + container.getAmount(itemId), 0)
+    + sum([...(stored.grave?.items ?? []), ...(stored.office ?? [])], (entry) => entry.id) + sum(kept.items, (entry) => entry.itemId)
+    + sum(api.getItemOnGroundManager().ownedBy(player.getUsername()).map((ground) => ground.getItem())
+      .map((item) => ({ id: item.getId(), amount: item.getAmount() })), (entry) => entry.id);
+}
+
 /** Whether one lies on the ground as the player's own. Another player's, seen by everyone after a while, is not. */
 function ownsOnGround(api, player, itemId) {
   return api.getItemOnGroundManager().ownedBy(player.getUsername()).some((ground) => ground.getItem().getId() === itemId);
 }
 
-module.exports = { ownsAnywhere, ownsOnGround };
+module.exports = { ownsAnywhere, amountAnywhere, ownsOnGround };

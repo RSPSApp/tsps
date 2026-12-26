@@ -88,8 +88,9 @@ function strike(player, guardian, target, random) {
   const accurate = random() < Minion.hitChance(DATA.attackRoll, Minion.defenceRoll(target, guardian.style));
   const { minHit, maxHit } = statsFor(player);
   const damage = accurate ? minHit + Math.floor(random() * (maxHit - minHit + 1)) : 0;
+  const sameFight = target.getCombat().sameFight();
   const land = () => {
-    if (!target.isRegistered?.() || target.getHitpoints() <= 0) return;
+    if (!sameFight() || target.getHitpoints() <= 0) return;
     const hit = new core.HitDamage(damage, damage > 0 ? core.HitMask.RED : core.HitMask.BLUE).setSource(player).setOrigin("thrall")
       .onApplied((dealt) => target.getCombat().addDamage(player, dealt));
     target.getCombat().getHitQueue().addPendingDamage([hit]);

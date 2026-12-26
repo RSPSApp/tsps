@@ -347,7 +347,8 @@ const FISH = Object.freeze({
   PARK_JADE: new Fish({ id: ItemIds.JADE, ...parkFind("a jade") }),
   PARK_RED_TOPAZ: new Fish({ id: ItemIds.RED_TOPAZ, ...parkFind("a red topaz") }),
   // The moon key's loop half: a tertiary, on top of the catch and its experience.
-  PARK_LOOP_HALF: new Fish({ id: ItemIds.LOOP_HALF_OF_KEY_4, ...parkFind("a loop half of a key"), xp: 0 }),
+  // Its line is the Wiki's (Transcript:Loop half of key (moon key)). keychests/LoopHalf finds the rest of Varlamore's.
+  PARK_LOOP_HALF: new Fish({ id: ItemIds.LOOP_HALF_OF_KEY_4, ...parkFind("a key half"), message: () => "You find a key half!", xp: 0 }),
 
   // The Stranglewood's dock (Wiki: Fishing spot (The Stranglewood)): 7.5 XP a catch, whatever it lands.
   // "You find <what>." is the park pond's wording, ours here (no capture of the Stranglewood).
@@ -566,6 +567,9 @@ const TOOLS = Object.freeze({
   // Wiki (Fishing): the spots never move. Captures 75, 83, 96, 792 and 1779 for the messages.
   KARAMBWAN_VESSEL: new FishingTool({
     id: ItemIds.KARAMBWAN_VESSEL, level: 65, animation: ANIM.VESSEL, fish: [FISH.KARAMBWAN],
+    // Wiki (Karambwan vessel): "players must first learn from Lubufu". The refusal is ours: neither the Wiki nor a
+    // recording has one. At his own spot he answers himself (Lubufu.TaiBwoWannaiTrio.js).
+    unlock: "karambwan_vessel", unlockMessage: "You need to learn from Lubufu how to fish for Karambwan first.",
     variants: [{ ids: [ItemIds.KARAMBWAN_VESSEL_3, ItemIds.KARAMBWAN_VESSEL], level: 1, bonus: 100 }],
     interval: KARAMBWAN_INTERVAL_TICKS, vessel: KarambwanVessel, stationary: true,
     startMessage: "You lower the Karambwan vessel.",
@@ -1124,8 +1128,8 @@ function inventoryBlocks(player, tool) {
 /**
  * Rada's blessing and spirit flakes: a chance to double a catch, with no experience or bait. They
  * stack (Wiki: Fishing enhancers), so one roll covers both: the flakes' 50% first, then the
- * blessing's chance on top. The Wiki (Rada's blessing 4) shows "Rada's blessing enabled you to catch
- * an extra fish." for the blessing; the flakes have no message. An infernal harpoon gives the extra
+ * blessing's chance on top. Credit only the source that landed the
+ * extra fish, after it is cooked or stored. An infernal harpoon gives the extra
  * its own chance to be cooked (Wiki: Infernal harpoon), which gives Cooking XP and uses an infernal
  * charge. That the extra uses no crystal harpoon charge is inferred, not Wiki.
  * Wiki (Spirit flakes): non-fish catches and tertiary items are eligible for the flakes' double
@@ -1135,16 +1139,17 @@ function inventoryBlocks(player, tool) {
 function landExtra(player, tool, variant, fish, amount, flaked, after = undefined) {
   const source = RadasBlessing.rollExtraFish(player, flaked ? SpiritFlakes.EXTRA_FISH_CHANCE : 0);
   if (!source || (source === "blessing" && fish.junk && tool !== TOOLS.STRANGLEWOOD_ROD)) return;
-  const message = source === "blessing" ? RadasBlessing.EXTRA_FISH_MESSAGE : null;
+  const message = source === "blessing" ? RadasBlessing.EXTRA_FISH_MESSAGE : SpiritFlakes.EXTRA_FISH_MESSAGE;
   if (variant.infernal && InfernalHarpoon.tryCookFish(player, fish.id)) {
     countFish(player, amount);
-    if (message) spam(player, message);
+    spam(player, message);
     return;
   }
   if (!hasRoom(player, fish)) return;
-  giveCatch(player, fish.id, amount, 0, tool, after);
-  countFish(player, amount);
-  if (message) spam(player, message);
+  const { credited } = giveCatch(player, fish.id, amount, 0, tool, after);
+  if (credited <= 0) return;
+  countFish(player, credited);
+  spam(player, message);
 }
 
 function landCatch(player, tool, variant, caught, spotId = null) {
@@ -1156,7 +1161,14 @@ function landCatch(player, tool, variant, caught, spotId = null) {
   const after = [];
   for (const kind of caught) {
     const fish = bigOrFish(kind);
-    if (!hasRoom(player, fish)) break;
+    if (!hasRoom(player, fish)) {
+      // Wiki (Loop half of key (moon key)): with a full inventory it falls at the player's feet.
+      if (fish === FISH.PARK_LOOP_HALF) {
+        player.getInventory().forceAdd(player, new Item(fish.id, 1));
+        spam(player, fish.message(1));
+      }
+      break;
+    }
     const amount = fish.amount(player);
     const flaked = tool !== TOOLS.PARK_NET && SpiritFlakes.consumeFlake(player);
     const regularCatch = !fish.junk && spotId !== NpcIds.FISHING_SPOT_43;
@@ -1462,6 +1474,11 @@ function interruptFishingForInteraction({ player }) {
   stopFishing(activeSessionsRef, player, false);
 }
 
+/** The long home teleport can't be cast while fishing, and the fishing goes on (HomeTeleportSequence). */
+function refuseHomeTeleport(cast) {
+  if (isFishingActive(cast.player)) cast.refused = true;
+}
+
 /** An accepted emote replaces fishing while keeping the emote's animation. */
 function interruptFishingForEmote({ player }) {
   stopFishing(activeSessionsRef, player, false);
@@ -1482,6 +1499,10 @@ module.exports = {
     "Fishing:tickRateMultiplier": require("./SkillActions").tickRateConfig("catch attempts"),
   },
   SPOT_TOOLS_BY_OPTIONS,
+  SPOT_TOOLS_BY_NPC,
+  BOAT_SPOTS,
+  TOOL_NAMES,
+  LIT_LANTERNS,
   description: "Fishing at all spot types: nets, cages, harpoons, rods and karambwan vessels, with tool animations, rolls, catches and the fish-caught tracker.",
   register(api) {
     pluginApi = api;
@@ -1511,6 +1532,7 @@ module.exports = {
     api.onCustomEvent("skills:delay", SkillingTimer.delay);
     api.onCustomEvent("level-up:popup-opened", pauseFishing);
     api.onCustomEvent("player:interaction-cleared", interruptFishingForInteraction);
+    api.onCustomEvent("home-teleport:cast", refuseHomeTeleport);
     api.onCustomEvent("player:emote", interruptFishingForEmote);
 
     // Returning false leaves spots this plugin doesn't fish (aerial...) to others.

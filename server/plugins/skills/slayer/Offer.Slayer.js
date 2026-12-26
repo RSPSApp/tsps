@@ -25,6 +25,7 @@
  */
 const Data = require("./Data.Slayer");
 const Tasks = require("./Tasks.Slayer");
+const { stillTalking } = require("../../npcs/StillTalking");
 
 /** The offered tasks: [{ master, task, boss }] (master and slayer_task ids, boss id or 0); [] for none. */
 const OFFER_ATTRIBUTE = "slayer:offered-tasks";
@@ -144,6 +145,7 @@ function showChoices(player, master, choices, from = 0) {
 
 /** A menu pick: ask how many, then set the task (or say why not). */
 function pick(player, master, choice) {
+  if (!stillTalking(player)) return;
   const offer = offerFor(player, master);
   if (!offer || Tasks.current(player) || !stored(player).includes(choice) || !entryFor(player, master, choice)) return;
   if (offer.amount === MASTER_AMOUNT) {
@@ -158,6 +160,7 @@ function pick(player, master, choice) {
 }
 
 function chosenAmount(player, master, choice, count) {
+  if (!stillTalking(player)) return;
   const offer = offerFor(player, master);
   if (!offer || Tasks.current(player) || !stored(player).includes(choice)) return;
   const entry = entryFor(player, master, choice);

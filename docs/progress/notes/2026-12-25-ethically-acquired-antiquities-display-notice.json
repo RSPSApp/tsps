@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Ethically Acquired Antiquities",
+  "note": "2026-12-25, branch fix/ethically-acquired-antiquities-rsprox-parity: the empty display's notice stays open until the player closes it and their thought comes in that same tick, not on a four-tick timer that closed the notice by itself (rsprox.com caac6192 t25571-25574, 8904ca58 t200-204, rsprox.net 1695 t7115-7119)."
+}

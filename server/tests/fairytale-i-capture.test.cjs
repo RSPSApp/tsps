@@ -93,6 +93,69 @@ test("Martin's offer: the 'have you noticed' menu, then the stage and start mess
   assert.equal(varbit(f, 1808), 0);
 });
 
+/** Elstan at stage 10, with a crop growing in each allotment `planted` names. */
+async function byElstan(t, planted) {
+  const Patches = require("../plugins/skills/farming/Patches.Farming"), Data = require("../plugins/skills/farming/Data.Farming");
+  const [, tile] = GARDENERS.find(([name]) => name === "ELSTAN");
+  const f = h.actor(t, { stage: 10, at: [tile[0], tile[1] + 1, 0] });
+  const [north, south] = Data.CACHE.patches.filter((p) => p.type === "ALLOTMENT" && Math.abs(p.x - tile[0]) <= 10 && Math.abs(p.y - tile[1]) <= 10)
+    .sort((a, b) => b.y - a.y).map((p) => Patches.stateFor(f.player, p));
+  const allotments = { north, south };
+  for (const which of planted) Object.assign(allotments[which], { crop: "POTATO", status: "growing", stage: 1 });
+  return { f, elstan: h.spawn(f, N.ELSTAN, tile), ...allotments };
+}
+const QUEST_MENU = "Are you a member of the Group of Advanced Gardeners?|Would you look after my crops for me?|Can you give me any farming advice?|"
+  + "Can you sell me something?|I'll come back another time.";
+const LOOK_AFTER = "Would you look after my crops for me?";
+
+test("a gardener's 'Would you look after my crops for me?' during the quest asks which patch by name, then its price, as after it", async (t) => {
+  for (const planted of [["north", "south"], ["south"], []]) {
+    const { f, elstan, north, south } = await byElstan(t, planted);
+    f.player.getInventory().add(new h.core.Item(I.COMPOST, 2), false);
+    const said = await h.converse(f, () => h.talk(f, elstan), [LOOK_AFTER, "The southeastern allotment", "Okay, it's a deal."]);
+    assert.deepEqual(said.slice(0, 4), [`MENU[Select an option]: ${QUEST_MENU}`, `PLAYER: ${LOOK_AFTER}`,
+      "Elstan: I might - which one were you thinking of?", "MENU[Select an option]: The northwestern allotment|The southeastern allotment"]);
+    if (!planted.length) {
+      assert.deepEqual(said.slice(4), ["Elstan: You don't have any seeds planted in that patch. Plant some and I might agree to look after it for you."]);
+      continue;
+    }
+    assert.deepEqual([said[4], said.at(-1)], ["Elstan: If you like, but I want 2 composts for that.",
+      "Elstan: That'll do nicely, sir. Leave it with me - I'll make sure that patch grows for you."], JSON.stringify(said));
+    assert.deepEqual([Boolean(north.protected), south.protected, f.player.getInventory().getAmount(I.COMPOST)], [false, true, 0]);
+  }
+});
+
+test("a gardener whose tree has grown offers to chop it down during the quest too, as after it", async (t) => {
+  const Data = require("../plugins/skills/farming/Data.Farming"), Patches = require("../plugins/skills/farming/Patches.Farming");
+  const f = h.actor(t, { stage: 10, at: [3192, 3233, 0] });
+  const patch = Data.CACHE.patches.find((p) => p.type === "TREE" && Math.abs(p.x - 3193) <= 6 && Math.abs(p.y - 3231) <= 6);
+  Object.assign(Patches.stateFor(f.player, patch), { crop: "OAK", status: "grown" });
+  const fayeth = h.spawn(f, N.FAYETH, [3193, 3233, 0]);
+  const said = await h.converse(f, () => h.talk(f, fayeth), ["Would you chop my tree down for me?"]);
+  assert.deepEqual(said.slice(0, 2), [`MENU[Select an option]: ${QUEST_MENU.replace(LOOK_AFTER, "Would you chop my tree down for me?")}`,
+    "PLAYER: Would you chop my tree down for me?"]);
+  assert.equal(f.player.getDialogueManager().getCurrent()?.getTitle?.(), "Pay 200 Coins to have your tree chopped down?");
+});
+
+// The quest's page lists these three without an answer (Wiki: `quest=No`); they are the gardener's ordinary talk.
+test("every gardener's advice, 'Can you sell me something?' and 'I'll come back another time.' are answered during the quest too", async (t) => {
+  const farmers = [...Object.entries(N)].filter(([, id]) => Number.isInteger(id) && id >= 2663 && id <= 2689 && id !== 2668)
+    .concat([["TREZNOR_2", N.TREZNOR_2], ["AYESHA", N.AYESHA], ["LAMMY_LANGLE", N.LAMMY_LANGLE], ["MARISI", N.MARISI]]);
+  assert.equal(farmers.length, 30);
+  const f = h.actor(t, { stage: 10, at: BY_MARTIN });
+  for (const [key, id] of farmers) {
+    const name = h.core.NpcDefinition.forId(id).getName(), npc = h.spawn(f, id, MARTIN);
+    const advice = await h.converse(f, () => h.talk(f, npc), ["Can you give me any farming advice?", "I'll come back another time."]);
+    assert.equal(advice[1], "PLAYER: Can you give me any farming advice?", key);
+    assert.ok(advice[2].startsWith(`${name}: `), `${key}: ${advice[2]}`);
+    assert.deepEqual(advice.slice(-2), [`MENU[Select an option]: ${QUEST_MENU}`, "PLAYER: I'll come back another time."], `${key}: the quest's menu again, then goodbye`);
+    const sell = await h.converse(f, () => h.talk(f, npc), ["Can you sell me something?"]);
+    assert.deepEqual(sell.slice(1), ["PLAYER: Can you sell me something?",
+      `${name}: That depends on whether I have it to sell. What is it that you're looking for?`], key);
+    assert.equal(f.player.getAttribute(G) ?? "", "", `${key}: none of it counts as asking them about the crops`);
+  }
+});
+
 test("the gardeners: five answers in order, the same menu again for one asked before, 'I don't think' after five; Martin's 20 (262-281, 778-805, 852-867, 1065)", async (t) => {
   const f = h.actor(t, { stage: 10, at: [3058, 3259, 0] });
   const answers = [
@@ -402,12 +465,10 @@ test("the grove at 70: the Gate Keeper, the box, the sidestep and synth 1107, th
   assert.equal(tanglefoot.getLocation().getX() - copyTile.getX(), 2375 - 2396, "where it first shows, relative to 2396,4379");
   // Only magic secateurs: anything else lands 0s, and a melee swing says so (1001455 ticks 3033, 3037).
   const hit = (weapon) => {
-    f.player.getEquipment().setItem(h.core.Equipment.WEAPON_SLOT, weapon ? new h.core.Item(weapon, 1) : null);
-    const hits = [{ damage: 7, setDamage(value) { this.damage = value; } }];
-    const pending = { getAttacker: () => f.player, getHits: () => hits, updateTotalDamage() {}, getCombatType: () => h.core.CombatType.MELEE };
-    h.PM.emitNpcHitModify(tanglefoot, pending);
+    f.player.getEquipment().setItem(h.core.Equipment.WEAPON_SLOT, new h.core.Item(weapon ?? -1, weapon ? 1 : 0));
+    const pending = new h.core.PendingHit(f.player, tanglefoot, h.core.CombatFactory.MELEE_COMBAT, { damage: 7, delay: 0, rollAccuracy: false });
     h.PM.emitCustomEvent("combat:hit-queued", { player: f.player, target: tanglefoot, hit: pending });
-    return hits[0].damage;
+    return pending.getTotalDamage();
   };
   const from = f.messages.length;
   assert.equal(hit(null), 0);

@@ -7,7 +7,7 @@ const { scenario } = require("./helpers/scenario.cjs");
 
 test("skillMethods: Thieving lists the stalls with Steal-from, their level, XP and loot; one row per name", async (t) => {
   const bot = await scenario(t, { at: [3222, 3218, 0] });
-  const { result } = await bot.run(async (sdk) => sdk.data.server.skillMethods({ skill: "thieving" }).filter((m) => m.at?.option === "Steal-from"), { maxTicks: 5 });
+  const { result } = await bot.run(async (sdk) => sdk.data.server.skillMethods({ skill: "thieving" }).filter((m) => m.at?.option === "Steal-from" && m.at.locs.length), { maxTicks: 5 });
   const named = (name) => result.find((m) => m.name.toLowerCase() === name.toLowerCase());
   const bakery = named("Bakery stall");
   assert.deepEqual([bakery.kind, bakery.level, bakery.xp, bakery.at.locs, bakery.at.npcs], ["gather", 5, 16, ["Bakery stall"], []]);
@@ -44,7 +44,7 @@ test("skillMethods: Thieving lists the stalls with Steal-from, their level, XP a
 
 test("skillMethods: a stall row says who catches a thief there, as caughtStealing reads it (owners, guards, radius, the baker's safe spot)", async (t) => {
   const bot = await scenario(t, { at: [3222, 3218, 0] });
-  const { result } = await bot.run(async (sdk) => sdk.data.server.skillMethods({ skill: "thieving" }).filter((m) => m.at?.option === "Steal-from"), { maxTicks: 5 });
+  const { result } = await bot.run(async (sdk) => sdk.data.server.skillMethods({ skill: "thieving" }).filter((m) => m.at?.option === "Steal-from" && m.at.locs.length), { maxTicks: 5 });
   const named = (name) => result.find((m) => m.name === name);
   const { STALLS, WATCH } = require("../plugins/skills/thieving/Stalls.Thieving");
   // Keldagrim's Black Guards and Ardougne's market Guards catch thieves at any stall; the fishmonger's stall adds its thief.
@@ -54,7 +54,11 @@ test("skillMethods: a stall row says who catches a thief there, as caughtStealin
   // Standing under the baker is the bakery stalls' safe spot from the owner: said on the row.
   assert.equal(named("Bakery stall").at.watch.safeUnderOwner, true);
   assert.equal(named("Silk stall").at.watch.safeUnderOwner, undefined);
-  assert.ok(result.every((m) => m.at.watch && m.at.watch.radius === WATCH.LOOKOUT_RADIUS && m.at.watch.guards.length > 0), "every stall row");
+  // Port Roberts' stalls are watched by their own patrol and nobody else (PortRobertsMarket.Thieving).
+  const patrolled = result.filter((m) => m.name.endsWith("(Port Roberts)"));
+  assert.equal(patrolled.length, 9);
+  for (const row of patrolled) assert.deepEqual(row.at.watch, { owners: [], guards: ["market guard"], patrol: true }, row.name);
+  assert.ok(result.every((m) => patrolled.includes(m) || (m.at.watch && m.at.watch.radius === WATCH.LOOKOUT_RADIUS && m.at.watch.guards.length > 0)), "every other stall row");
   // The rule the row describes is the game's own.
   const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "../plugins/skills/thieving/Stalls.Thieving.js"), "utf8");
   assert.match(src, /getNpcsNear\(player\.getLocation\(\), LOOKOUT_RADIUS/);

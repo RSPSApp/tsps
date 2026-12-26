@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Meat and Greet",
+  "note": "2026-12-25, branch fix/meat-and-greet-rsprox-parity: Lelia tells a player back from the arena with the minotaur alive the whole of it once, and has the Wiki's short talk from then on. No public recording leaves the arena that way. Checked by server/tests/meat-and-greet-items.test.cjs.",
+  "implementedIn": [
+    "server/plugins/quests/quests/MeatAndGreet.Quest.js",
+    "server/tests/meat-and-greet-items.test.cjs"
+  ]
+}

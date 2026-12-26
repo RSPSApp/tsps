@@ -114,9 +114,9 @@ function finish(player, pair) {
   return true;
 }
 
-/** Smith on an anvil: the godsword takes it when the player holds two pieces that fit. */
+/** Smith on an anvil: the godsword takes it when the player holds two pieces that fit, on a members' world (Wiki, Godsword blade). */
 function smithAtAnvil(player) {
-  if (!combination(player)) return false;
+  if (!Core.WorldDefinition.isMembersWorld() || !combination(player)) return false;
   forge(player);
   return true;
 }

@@ -20,7 +20,7 @@
  */
 const CameraShake = require("../../interface/CameraShake.plugin");
 const { setCutsceneInterface } = require("../QuestScenes");
-const { died } = require("../../world/Landing");
+const { onTheWay, staying, taken, talkOn, watchScene } = require("../../world/Landing");
 
 const OPENING_STEP = "desert-treasure-ii:opening-step";
 const VAULT_SCENE = "desert-treasure-ii:vault-scene";
@@ -54,7 +54,7 @@ const BANIKAN_DEPARTS_TICKS = 3;
 const GUARDIAN = {
   shield: 12337, body: 12336, shieldMax: 100, bodyMax: 200,
   regenAfterTicks: 6, regenPerTick: 5, returnHp: 5,
-  attackTicks: 5, rockEvery: 5,
+  attackTicks: 5, meleeMax: 12, rockEvery: 5,
   meleeAnim: 10402, rockAnim: 10403, deathSound: 4985,
   rockSpot: 2529, rockSpotDelay: 20, rockSound: 4459, rockSoundDelay: 155, rockShake: 1678,
   rockLandTicks: 2, rockHitTicks: 3,
@@ -96,16 +96,16 @@ module.exports = function createOpening(api, ctx) {
    */
   /**
    * A teleport or death after the fade leaves the vault copy: stop the scene where the player is,
-   * restore the interface and camera, and let the door play it again.
+   * restore the interface and camera, and let the door play it again. `screen`: the scene's `ghorrock.blackout`.
    */
-  function vaultSceneLeft(p, area, smith) {
-    if (p.getPrivateArea?.() === area && !area.isDestroyed?.()) return false;
+  function vaultSceneLeft(p, area, screen, smith, here = true) {
+    if (here && p.getPrivateArea?.() === area && !area.isDestroyed?.()) return false;
     if (smith?.isRegistered?.()) api.removeNpc(smith);
     p.__dt2VaultScenePlaying = false;
     p.getPacketSender().sendHideNpcOps?.(false);
     setCutsceneInterface(p, false);
     p.getPacketSender().sendCameraReset?.();
-    ghorrock.fadeIn(p);
+    screen.lift(false);
     return true;
   }
 
@@ -115,52 +115,60 @@ module.exports = function createOpening(api, ctx) {
     p.setAttribute(VAULT_SCENE, true);
     syncNativeProgress(p); // 2 while it plays
     p.getMovementQueue?.().reset?.();
-    const door = p.getLocation?.();
-    ghorrock.fadeOut(p);
+    const stillComing = onTheWay(p), screen = ghorrock.blackout(p);
     later(p, 2, () => {
-      // A teleport during the fade ends it where it landed; the flag stays, so the door plays it again.
-      const here = p.getLocation?.();
-      if (door && here && (here.getZ?.() !== door.getZ?.()
-        || Math.max(Math.abs(here.getX() - door.getX()), Math.abs(here.getY() - door.getY())) > 8)) {
+      // Dead or taken elsewhere during the fade: it ends there; the flag stays, so the door plays it again.
+      if (!stillComing()) {
         p.__dt2VaultScenePlaying = false;
-        ghorrock.fadeIn(p);
+        screen.lift(false);
         return;
       }
+      // A window that another player opened under the black doesn't come along: as it closed, it would take Smith's line with it.
+      p.getPacketSender().sendInterfaceRemoval?.();
       const area = ctx.enterVault(p, { scene: true });
       setCutsceneInterface(p, true);
       p.getPacketSender().sendHideNpcOps?.(true);
       camera(p, area);
-      ghorrock.fadeIn(p);
+      screen.lift();
+      let smith = null, talking = false, over = false;
+      const there = onTheWay(p); // the way in is the scene's own move
+      const left = () => over || (over = vaultSceneLeft(p, area, screen, smith, there() && !taken(p)));
+      const end = () => { over = true; endVaultScene(p, area, screen, smith); };
+      // Asked every tick until the click on Smith's line: who has died or left the copy is let go at once, the line with them, and
+      // for one who has lost the line the scene ends as with that click.
+      const letGo = (here) => (here ? end() : talking && p.getPacketSender().sendInterfaceRemoval?.());
+      watchScene(p, later, { over: () => over, there: () => !left(), talking: () => talking, letGo });
       later(p, 2, () => {
-        if (!vaultSceneLeft(p, area)) p.getMovementQueue?.().addCheckpoint?.(area.tile(...VAULT_LANDING));
+        if (!left()) p.getMovementQueue?.().addCheckpoint?.(area.tile(...VAULT_LANDING));
       });
       later(p, 15, () => {
-        if (vaultSceneLeft(p, area)) return;
-        const smith = api.core.NPC.create(SMITH_CUTSCENE, area.tile(...VAULT_DOOR_TILE));
+        if (left()) return;
+        smith = api.core.NPC.create(SMITH_CUTSCENE, area.tile(...VAULT_DOOR_TILE));
         smith.setOwner?.(p);
         smith.setOwnerOnly?.(true);
         smith.__skipDefaultRespawn = true;
         area.add(smith);
         api.core.World.getAddNPCQueue().push(smith);
         later(p, 1, () => {
-          if (!vaultSceneLeft(p, area, smith)) smith.getMovementQueue?.().addCheckpoint?.(area.tile(SMITH_TILE[0] - 1, SMITH_TILE[1], 1));
+          if (!left()) smith.getMovementQueue?.().addCheckpoint?.(area.tile(SMITH_TILE[0] - 1, SMITH_TILE[1], 1));
         });
         later(p, 4, () => {
-          if (vaultSceneLeft(p, area, smith)) return;
+          if (left()) return;
           const { DialogueChainBuilder, NpcDialogue, ActionDialogue } = api.core;
           p.getDialogueManager().startDialogues(new DialogueChainBuilder()
             .add(new NpcDialogue(0, SMITH_CUTSCENE, SMITH_LINE, undefined, SMITH_CHATHEAD_ANIM))
-            .add(new ActionDialogue(1, { execute() { p.getDialogueManager().reset(); endVaultScene(p, area, smith); } })));
+            .add(new ActionDialogue(1, { execute() { p.getDialogueManager().reset(); end(); } })));
+          talking = true;
         });
       });
     });
   }
 
-  function endVaultScene(p, area, smith) {
-    if (vaultSceneLeft(p, area, smith)) return;
-    ghorrock.fadeOut(p);
+  function endVaultScene(p, area, opened, smith) {
+    if (vaultSceneLeft(p, area, opened, smith)) return;
+    const stillThere = onTheWay(p), screen = ghorrock.blackout(p);
     later(p, 2, () => {
-      if (vaultSceneLeft(p, area, smith)) return;
+      if (vaultSceneLeft(p, area, screen, smith, stillThere())) return;
       if (smith?.isRegistered?.()) api.removeNpc(smith);
       p.setAttribute(VAULT_SCENE, false);
       p.__dt2VaultScenePlaying = false;
@@ -168,21 +176,24 @@ module.exports = function createOpening(api, ctx) {
       setCutsceneInterface(p, false);
       p.getPacketSender().sendCameraReset?.();
       p.moveTo(area.tile(...VAULT_LANDING));
+      const there = onTheWay(p);
       ctx.spawnVaultSmith(p, area);
       syncNativeProgress(p); // 4
-      later(p, 2, () => ghorrock.fadeIn(p));
+      later(p, 2, () => screen.lift(there()));
     });
   }
 
   /** Steps 48795 (or the door) out of the vault: fade, then 3510,2971 facing east (rsprox 1703 [847-849]). */
   function leaveVault(p, leave) {
     p.getMovementQueue?.().reset?.();
-    ghorrock.fadeOut(p);
+    const stillComing = onTheWay(p), screen = ghorrock.blackout(p);
     later(p, 2, () => {
+      // Teleported out or dead meanwhile: the way out does not take them, and the screen opens.
+      if (!stillComing()) return screen.lift(false);
       leave();
       p.moveTo(new api.core.Location(...VAULT_EXIT));
       p.setPositionToFace?.(new api.core.Location(VAULT_EXIT[0] + 1, VAULT_EXIT[1], 0));
-      ghorrock.fadeIn(p);
+      screen.lift();
     });
   }
 
@@ -193,7 +204,8 @@ module.exports = function createOpening(api, ctx) {
     p.getMovementQueue?.().reset?.();
     p.performAnimation(new api.core.Animation(WINCH_ANIM));
     if (stage(p) === S.DIG) setStep(p, 14);
-    later(p, 1, () => died(p) || p.moveTo(new api.core.Location(...WINCH_LANDING)));
+    const stillComing = onTheWay(p);
+    later(p, 1, () => stillComing() && p.moveTo(new api.core.Location(...WINCH_LANDING)));
   }
 
   /**
@@ -213,7 +225,9 @@ module.exports = function createOpening(api, ctx) {
   function enterCrevice(p, enter) {
     p.getMovementQueue?.().reset?.();
     p.performAnimation(new api.core.Animation(CREVICE_ANIM));
+    const stillComing = onTheWay(p);
     later(p, 1, () => {
+      if (!stillComing()) return;
       enter();
       api.emitCustomEvent("music:unlock-track", { player: p, trackId: WAR_ROOM_MUSIC });
     });
@@ -272,6 +286,11 @@ module.exports = function createOpening(api, ctx) {
     api.emitCustomEvent(`boss-hud:${event}`, { player: p, ...values });
   }
 
+  /** Its bar goes with whoever leaves its room, the shield's or the body's: no other boss's does. */
+  function hideGuardianBar(p) {
+    for (const npcId of [GUARDIAN.shield, GUARDIAN.body]) hud(p, "hide", { npcId, fade: false, afterTicks: 0 });
+  }
+
   function spawnGuardian(p, area, tile) {
     const guardian = api.core.NPC.create(GUARDIAN.shield, tile);
     guardian.setOwner?.(p);
@@ -312,7 +331,12 @@ module.exports = function createOpening(api, ctx) {
       hit.updateTotalDamage();
       return;
     }
-    if (hit.getTotalDamage() <= 0) return;
+    // rsprox 1703 [1164-1190]: melee misses (0 hitsplats at 1174, 1179 and 1184) hold the shield off, which comes
+    // back six ticks after the last of them; a splashed spell ([1108], back at 1110) does not.
+    if (hit.getTotalDamage() <= 0) {
+      if (type === api.core.CombatType.MELEE) state.lastDamage = api.core.World.getProcessCycle();
+      return;
+    }
     state.lastDamage = api.core.World.getProcessCycle();
     if (!state.shielded || hit.getTotalDamage() < npc.getHitpoints()) return;
     for (const damage of hit.getHits()) damage.setDamage(0);
@@ -386,23 +410,28 @@ module.exports = function createOpening(api, ctx) {
       });
     } else {
       boss.performAnimation(new api.core.Animation(GUARDIAN.meleeAnim));
-      if (!protectedFromMelee(player)) {
-        player.getCombat().getHitQueue().addPendingDamage([new api.core.HitDamage(Math.floor(Math.random() * 13), api.core.HitMask.RED).markAttack()]);
-      }
     }
+    // rsprox 1703 [1038-1204]: every attack, the rocks' too, is a blow that rolls to hit (five of the 33 got through),
+    // up to 12.
+    if (protectedFromMelee(player)) return;
+    const accurate = api.core.AccuracyFormulasDpsCalc.rollAccuracy(boss, player, api.core.CombatType.MELEE);
+    const damage = accurate ? Math.floor(Math.random() * (GUARDIAN.meleeMax + 1)) : 0;
+    player.getCombat().getHitQueue().addPendingDamage([new api.core.HitDamage(damage, damage ? api.core.HitMask.RED : api.core.HitMask.BLUE).markAttack()]);
   }
 
   /**
    * The death (rsprox 1703 [1204-1225]): sound 4985; five ticks on, 24 and the call to Dr Banikan
    * (familiar-faces-entering-the-military-installation); its action _3MLgG clears the HUD behind a
-   * fade, and he arrives with 26 and dt2_banikan_war_room set.
+   * fade, and he arrives with 26 and dt2_banikan_war_room set. Whoever has left meanwhile hears it from him in the war room.
    */
   function guardianKilled(p) {
     p.getPacketSender().sendSound(GUARDIAN.deathSound, 0, 0);
+    const there = staying(p);
     later(p, 5, () => {
       setStage(p, S.MACHINE);
       ctx.guardianCleared(p);
-      talk(p, N.DR_BANIKAN, "familiar-faces-entering-the-military-installation");
+      // Asked for the room as well: its last blow may land once they have left. He tells them there when they are back.
+      if (there() && ctx.inWarRoom(p)) talk(p, N.DR_BANIKAN, "familiar-faces-entering-the-military-installation");
     });
   }
 
@@ -411,13 +440,13 @@ module.exports = function createOpening(api, ctx) {
     if (event.stepId !== "_3MLgG" || stage(p) !== S.MACHINE || p.getAttribute(keys.BANIKAN_BRIEFED) || stepValue(p) >= 26) return false;
     event.wait = (resume) => {
       hud(p, "hide", { fade: false, afterTicks: 0 });
-      ghorrock.fadeOut(p);
+      const there = onTheWay(p), goOn = talkOn(p, resume), screen = ghorrock.blackout(p);
       later(p, 3, () => {
         setStep(p, 26);
         p.getPacketSender().sendVarbit(BANIKAN_WAR_ROOM_VARBIT, 1);
         ctx.spawnWarRoomBanikan(p);
-        ghorrock.fadeIn(p);
-        later(p, 1, resume);
+        screen.lift(there());
+        later(p, 1, goOn);
       });
     };
     return true;
@@ -451,13 +480,13 @@ module.exports = function createOpening(api, ctx) {
     if (event.stepId !== BANIKAN_DEPARTS_STEP || stage(p) !== S.MACHINE || p.getAttribute(keys.BANIKAN_LEFT)
       || !ctx.allNamesSearched?.(p)) return false;
     event.wait = (resume) => {
-      ghorrock.fadeOut(p);
+      const there = onTheWay(p), goOn = talkOn(p, resume), screen = ghorrock.blackout(p);
       later(p, BANIKAN_DEPARTS_TICKS, () => {
         const npc = ctx.warRoomBanikan?.(p);
         banikanUnfollow(p, npc);
         ctx.banikanLeft?.(p);
-        ghorrock.fadeIn(p);
-        resume();
+        screen.lift(there());
+        goOn();
       });
     };
     return true;
@@ -466,6 +495,6 @@ module.exports = function createOpening(api, ctx) {
   return {
     banikanFollow, banikanUnfollow, banikanDeparts,
     OPENING_STEP, VAULT_SCENE, setStep, stepValue, inScene, playVaultScene, leaveVault, useWinch, searchCrate,
-    enterCrevice, dialogueLine, spawnGuardian, modifyHit, processGuardian, guardianKilled, banikanArrives, GUARDIAN,
+    enterCrevice, dialogueLine, spawnGuardian, hideGuardianBar, modifyHit, processGuardian, guardianKilled, banikanArrives, GUARDIAN,
   };
 };

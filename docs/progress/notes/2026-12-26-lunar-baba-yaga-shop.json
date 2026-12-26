@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Lunar Diplomacy",
+  "note": "2026-12-26, branch fix/lunar-diplomacy-gaps: Baba Yaga's \"Have you got anything to trade?\" opens her magic shop, and so does her Trade option: the During Lunar Diplomacy version (shops.json 1033) while the quest runs and the After version (1032) once it is complete. The dialogue runtime's open_shop step picks the version through QuestRuntime's quest-shop picker, which has done so since before this branch, so the old header gap (\"opens no shop\") was stale and no quest code is needed. Evidence: with the shops loaded, the test drives the real talk to the trade choice and her Trade click and both open the picked version; Wiki \"Baba Yaga's Magic Shop.\": \"Prior to completion of the Lunar Diplomacy quest, the shop does not sell astral runes or lunar signets\", and shops.json 1033 indeed lacks both that 1032 stocks. The capture harness loads no shops, which is why the behaviour looked broken there; the test loads shops.json as barbarian-rod-shop.test.cjs does. Verified on this branch (fresh build, one file per run): lunar-baba-yaga-shop 3/3, baba-yagas-house 8/8, moon-clan-seal 6/6, shops 27/27.",
+  "implementedIn": [
+    "server/tests/lunar-baba-yaga-shop.test.cjs"
+  ]
+}

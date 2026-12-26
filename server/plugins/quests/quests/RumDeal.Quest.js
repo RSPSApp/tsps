@@ -723,6 +723,10 @@ module.exports = function registerRumDealQuest(api) {
     varpId: VARP_QUEST,
     startedValue: STAGES.STARTED,
     completionValue: STAGES.COMPLETE,
+    completionJingleId: 152,
+    completionJingleLengthMs: 6325,
+    scrollItemZoom: 400,
+    scrollItemPosition: [76, 128],
     questPoints: 2,
     xpRewards: [
       { skillId: Skill.PRAYER.getIndex(), amount: 7000, label: "Prayer" },
@@ -745,6 +749,7 @@ module.exports = function registerRumDealQuest(api) {
   api.onCustomEvent("npc-dialogue:condition", handleCondition);
   api.onCustomEvent("door:toggle", guardGate);
   api.onCustomEvent("npc-drops:quest-item", questDrop);
+  api.onCustomEvent("fishing:spot-moved", brewery.spotMoved);
   api.onCanAttack(swabSpared);
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.onItemOnNpc(handleItemOnNpc);

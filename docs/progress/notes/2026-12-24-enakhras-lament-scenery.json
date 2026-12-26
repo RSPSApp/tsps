@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Enakhra's Lament",
+  "note": "2026-12-24, branch fix/enakhras-lament-rsprox-parity: The temple's pedestal, braziers, fountain and rubble are the cache's own multilocs (10987, 11011-11016, 11006, 11040), driven by each player's varbits (1575 with 1576-1580, 1581-1586, 1577), as rsprox.com 545344dee44043a1aa9cb3153306871d ticks 3895-4057 and 7471478c65284343bc2a59e9b52ddf2f tick 4866 show; shared objects were registered over them, so one player's head closed the pedestal to everyone else. A brazier that burns already takes no more fuel. Verified by server/tests/enakhras-lament-scenery.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/enakhras-lament-scenery.test.cjs"
+  ]
+}

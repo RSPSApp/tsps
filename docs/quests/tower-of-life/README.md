@@ -16,8 +16,21 @@ travel:
 The plugin (`server/plugins/quests/quests/TowerOfLife.Quest.js`, with `toweroflife/Puzzles.TowerOfLife.js` and
 `toweroflife/Scenes.TowerOfLife.js`) follows one whole run of the quest on live OSRS: the user's RSProx capture
 `TowerOfLife.bin` (revision 242.1, SHA-256 `05d16331089ad679508d79b71a80eb17db86e4c1e62849f84fc340dd8249c51a`).
-Ticks below are that capture's. The words are the "Tower of Life" transcript page's (OSRS Wiki); where the Wiki
-and the recording word a line differently the Wiki's is kept (see "Recorded differences").
+Ticks below are that capture's unless a public recording is named. The "Tower of Life" transcript page (OSRS Wiki) gives
+the talks' order and menus; the words, the lines one chatbox holds and the chat heads are the public recordings'.
+
+## Public recordings
+
+Both are whole quests on rsprox.com, revision 243:
+
+- f82409b7009a44c5a18eb9b3e21e8fa2, ticks 202-2791, read from start to end;
+- 0aa6caa37b274465b89edc1f63b2a2e1, ticks 5470-7830, the second reading of each talk and scene.
+
+Two things are in one of them only: the plant's line with the trousers had (the first, tick 662) and the first three boxes
+of Effigy's start (the second, ticks 5470-5477; the first begins at the fourth).
+
+Every talk they show is in `server/tests/fixtures/tower-of-life-recorded-talks.json`, and
+`server/tests/tower-of-life-recordings.test.cjs` plays each of them with real packets.
 
 ## Stages (tol_prog, varbit 3337)
 
@@ -138,34 +151,62 @@ Each scene's timers start when its line is continued, not when the line event co
 dialogue chain is built, often before the line is shown, so a player who read slowly got the fade in before the
 fade out and a black screen, and the scare ended (tabs and camera back, tol_prog 17) while its talk still played
 (issue #6485). What a line shows with (camera, sounds, tol_homonc_pres) plays as that line is shown. While a scene
-plays, a close (Esc) or a world click keeps the chat, since the scene ends only from its last line's continue. A death
-mid-scene (ours: none captured) lets the scene go, with its timers, and the scene plays again.
+plays, a close (Esc) or a world click keeps the chat, since the scene ends only from its last line's continue. A death,
+from the tick after the blow, or any move out of the scene (a teleport, once it lands) lets the scene go with its timers and
+its line, tol_prog as it was, and the scene plays again (ours: none captured). So does the scene's own chat closing under
+it or another taking its place, which stays (a dialogue, a menu, a lone message box or an item box): a player in the
+creation's copy comes out on (2648,3221,2). The mind puzzle's overlay and camera go the same way. A chat opened while the
+player still walks to the top ladder, Effigy or the Homunculus stays too, and no scene starts until the next click.
 
-The scenes' timers follow Bandit-HaxUnit's local rsprox recording 1002189 (revision 242): the hand-off fades a tick
-after "Wait! What about-" is continued and moves tol_prog to 10 two after that (9032-9035); Flee fades a tick after its continue, leaves
-the copy three on and moves tol_prog to 11 two after that (9290-9296); the scare fades on its continue's tick and ends
-three on (9672-9675). The user's TowerOfLife.bin has the same gaps after every fade but differs by a tick on two
-continues (recorded differences): Flee fades on its continue's tick (2867), the scare a tick after it (3384 -> 3385).
+The server moves the player only up into the creation and out of it: both public recordings have no other step of the
+player's in a scene that is not a click of their own (f82409b7009a44c5a18eb9b3e21e8fa2 ticks 2080-2107, 2159-2360 and
+2670-2712; 0aa6caa37b274465b89edc1f63b2a2e1 ticks 7185-7219, 7261-7443 and 7717-7770).
+
+Every scene fades on the tick its last line is continued: the hand-off (tol_prog 10 and the fade in two ticks on), Flee
+(out of the copy three on, tol_prog 11 two after that; live waits for the client's map there, 2355-2360) and the scare
+(tol_prog 17 three on), as rsprox.com f82409b7009a44c5a18eb9b3e21e8fa2 sends them (2102-2104, 2352-2360, 2709-2712). Two older recordings each show
+a tick more before a fade: Bandit-HaxUnit's local rsprox recording 1002189 (revision 242) before the hand-off's and
+Flee's (9032-9035, 9290-9296), the user's TowerOfLife.bin before the scare's (3384 -> 3385).
+
+The Homunculus's first cry comes over its head two ticks after "Beautiful." is continued, and the talk goes on four
+after it (2251-2257); on "Oh no..." it takes its form out of the cage, 3590 (2339).
+
+## Music
+
+The tower's floors above the ground play Magic Magic Magic (235) from the first way in, Creature Cruelty (234), which
+the climb to the creation unlocks, from that climb on, and the yard's Work Work Work (237) once the mind is in order and
+the player is down on the first floor: floors 3 and 2 keep Creature Cruelty on that way down
+(rsprox.com f82409b7009a44c5a18eb9b3e21e8fa2 ticks 979-2148, 2159-2612 and 2620; 0aa6caa37b274465b89edc1f63b2a2e1 ticks 6086-7249, 7261-7675 and
+7682). The ground floor has the yard's own throughout. Neither recording goes back up between that descent and the end of
+the quest: ours is Creature Cruelty on floors 2 and 3 until the scare, Work Work Work after it. After the quest they still play Work Work Work (Wiki: Work Work Work); its exception, another track after a login
+upstairs or a loop, is not built.
 
 ## The Homunculus
 
+- Caged, it is heard (sound 3424) with "Leeet mwwe free...", "Lieees..." and "No so sure it is easy to do..."
+  (rsprox.com f82409b7009a44c5a18eb9b3e21e8fa2 ticks 2502, 2507, 2545).
 - Mind puzzle (tol_prog 12): the message box sets tol_prog 14 and tol_homon_align (3358) to 7, opens overlay 508
-  and moves the camera. The fourteen questions run round in a loop, each answer moving the bar +1 (logic), -1
+  and moves the camera, which changes sides after the first, third, fourth and seventh questions
+  (rsprox.com f82409b7009a44c5a18eb9b3e21e8fa2 ticks 2550-2581, 0aa6caa37b274465b89edc1f63b2a2e1 ticks 7616-7647; both end at the seventh, so nothing
+  shows it for the other seven). The fourteen questions run round in a loop, each answer moving the bar +1 (logic), -1
   (magic) or not at all, with the overlay's fifteen arrows hidden and the one at the bar shown, until it reaches 0
   or 14. Walking off closes the overlay with a cam_reset (3143), as the bar reaching an end does (3284); talking again ("It's me again, Homunculus.") starts over at 7
   (3149). At the end, "I decided to root for logic." when logic won (3286).
 - Trapdoor before tol_prog 17: "It seems to be locked." (2628, 3043, 3331). Open: seq 827 and sound 91 (delay
   40), tol_trapdoor_open (3372) a tick later; Climb-down: seq 827, a tick later (3038,4376,0) (3414-3422).
 - The dungeon Homunculus's "Thrank you..." completes the quest and clears the pressure varbits and
-  tol_homon_align (3442). The scroll shows the builder's shirt and "Creature Creation Access". The dungeon ladder
-  goes back to (2649,3212,0) (3493).
+  tol_homon_align (3442). The scroll shows the builder's shirt (zoom 400, at (78,128)) and "Creature Creation
+  Access", with jingle 152 (rsprox.com f82409b7009a44c5a18eb9b3e21e8fa2 tick 2791). The dungeon ladder goes back to
+  (2649,3212,0) (3493).
 
-## Recorded differences (the Wiki's kept)
+## Recorded differences
 
-Where the transcript and the capture word or split a line differently, the transcript's words play: e.g. "made just
-for my fellow alchemists and I!" (capture: "...and me!"), "What a keen eye this chap has!" (capture: "What a keen
-eye you have!"), "6 rivets, 4 metal pipes and 5 metal rings." (capture: "pipes, and 5"), and lines the Wiki splits
-in two that the capture shows in one box.
+`server/plugins/quests/data/tower-of-life-talks.json` lists each recorded chatbox with the page's lines it stands for,
+where the two differ: words ("...and me!" for the page's "...and I!", "E's tellin' porkies!" for "E's got it all wrong,
+mate."), lines the page splits that live shows in one box ("Exactly. They've gone on strike..."), and two boxes the page
+leaves out ("Fair enough." to 'Black-eye', "How do I look?" to Bonafido). A line no recording shows keeps the
+page's words and the server's default chat head: the wrong answers, the declined start, the talks again and the talks
+after the quest.
 
 Bandit-HaxUnit's local rsprox recordings 1002189 and 1002285 (revision 242) have the boots on three of four
 attempts; the Wiki's flat 1 in 4 is kept.
@@ -176,12 +217,29 @@ The capture has these talks, which the dialogue data does not; the plugin plays 
 Effigy at tol_prog 2 ("Hi, Effigy." / "My favorite builder! Any luck?") and 4 ("Hey, Effigy. I've spoken with
 Bonafido!"); Transmute at 2 ("Do you know where I can find Bonafido?") and 4 ("Why do they call you
 'Transmute'?"); Currency at 2 ("I've agreed to help you with this tower; what's it for?") and 4 ("Hi, I've just
-spoken with Bonafido. Interesting chap."); No fingers after the boots ("Still looking for boots?"); the pipe
-machine's "Looks like the pipes need connecting, to allow the liquid to travel further up the tower!". They
+spoken with Bonafido. Interesting chap."); No fingers after the boots ("Still looking for boots?"). They
 belong in osrsreboxed-db's dialogue corrections.
 
 ## Ours
 
+- The boots go only to a player who is still by 'No fingers' as his pocket is picked (no public recording). The attempt
+  itself is the shared Thieving code's: it gives nothing to a player who has died, teleported or been moved by then
+  (`docs/thieving.md`). One who has walked off still gets a success's line and 8 xp, or a failure's stun. With a bonus on the
+  chance (the Ardougne Diary's) the line can still name the boots, though none are given.
+- What comes some ticks after a click (a plant's or a crate's search, a machine's build, a puzzle's last move, the trapdoor;
+  no public recording)
+  comes only to a player who is alive and within two tiles of where they clicked: otherwise nothing is given, spent or moved
+  on. A puzzle solved that way works at the next Fix.
+- With no room: "You don't have enough inventory space."; a crate finds nothing (a full pack that holds rivets takes more, as
+  they stack in the cache), 'Black-eye' ends the talk there, and 'The
+  Guns' takes the beer first, so a pack full with it has room for the shirt. With the beer gone by then, no shirt. A noted beer (1918) is no beer to him: talking to him with
+  one plays his talk without a beer.
+- A talk ends for a player who has died, teleported or been moved from where it is had (no public recording): the next
+  continue or menu answer closes it, and moves no stage, hands out nothing, opens no puzzle and completes nothing. It plays
+  again from its start.
+- A machine's puzzle closes when its player is moved or dies (no public recording): a press from elsewhere counts for nothing,
+  and the finished cage stops turning. The puzzle is as it was at the next Fix.
+- The mind puzzle's overlay and camera go when the player is moved away with its question still up.
 - The trousers turn up on one search in four (the capture's seventh; no Wiki rate).
 - After the quest, 'Black-eye' takes a worn hard hat as carried: his page names only the bank and the inventory,
   and the Wiki (Hard hat) hands out another only once it is destroyed or lost.
@@ -191,7 +249,7 @@ belong in osrsreboxed-db's dialogue corrections.
 - After the quest, a crate gives one missing costume piece, hat first, and says it has no need once none is missing.
   A search gives one item, as during the quest; the order is the cache's costume enum's, and the line is the quest's
   own for crates with nothing left to give.
-- Crates never come up empty (the Wiki says they can; none of the capture's 35 did).
+- Crates never come up empty (the Wiki says they can; none of the capture's 35 did, nor of the public recordings' 70).
 - Pipe rotations 1 and 3 show the grey of rotations 0 and 2 when not in hand.
 - A cage bar stops at size 4; a full pressure pipe ignores another raise.
 - A worn-off outfit at the door gets Bonafido's reminder as a chat message.

@@ -199,6 +199,61 @@ test("the Catalytic Guardian knows a player who teleported out of the Scar", asy
   await guardianLetsIn(f);
 });
 
+const PERSTEN = { hello: "Welcome to my little home away from home.", plan: "Two are blocked right now, but I'll get that sorted", again: "Any luck with those ships yet?" };
+const inCamp = (t, values = {}) => login(t, [3610, 9473, 0], { "scar-guardian-accepted": true, "scar-demons-defeated": true, "scar-boat-tried": true, ...values });
+async function talkToPersten(f) {
+  const camp = areaOf(f, "scar-area");
+  place(f, [camp.getBaseX() + 51, camp.getBaseY() + 42]); // where the scene at the boat leaves the player, beside her
+  const persten = [...h.core.World.getNpcs()].find((npc) => npc?.getId() === h.core.NpcIdentifiers.WIZARD_PERSTEN_5 && npc.getOwner?.() === f.player);
+  assert.ok(persten, "she is in her camp");
+  await f.connection.dispatch([{ type: "npc_option", index: persten.getIndex(), clickType: 1 }]);
+  for (let i = 0; i < 12 && !h.shown(f); i++) world(f);
+  return h.shown(f)?.text ?? "";
+}
+/** Clicks through her talk until she has told the plan. */
+async function hearThePlan(f) {
+  for (let i = 0; i < 60 && !h.shown(f)?.text?.startsWith(PERSTEN.plan); i++) {
+    if (h.shown(f)?.who === "menu") await h.choose(f, h.shown(f).text.split("|").at(-1));
+    else await nextLine(f);
+  }
+  assert.ok(h.shown(f)?.text?.startsWith(PERSTEN.plan), `the plan, not "${h.shown(f)?.text}"`);
+}
+const closeTalk = {
+  Escape: (f) => send(f, { type: "interface_close" }),
+  "a step away": (f) => send(f, { type: "move", worldX: at(f)[0] + 1, worldY: at(f)[1], modifierFlags: 0, run: false }),
+};
+
+test("Persten's first talk in the Scar, closed early, starts over until she has told the plan", async (t) => {
+  for (const [how, close] of Object.entries(closeTalk)) for (const lines of [0, 1, 6, 20]) {
+    const f = inCamp(t), what = `${how} after ${lines} lines`;
+    for (let visit = 0; visit < 2; visit++) {
+      assert.ok((await talkToPersten(f)).startsWith(PERSTEN.hello), `${what}, visit ${visit}`);
+      for (let i = 0; i < lines; i++) await nextLine(f);
+      assert.ok(!f.player.getAttribute(dt2("scar-persten-talked")), `${what}: no plan yet`);
+      await close(f);
+      world(f, 2);
+      assert.equal(h.shown(f), null, `${what}: closed`);
+    }
+    assert.ok((await talkToPersten(f)).startsWith(PERSTEN.hello), what);
+    await hearThePlan(f);
+    assert.equal(f.player.getAttribute(dt2("scar-persten-talked")), true, what);
+    await close(f);
+    world(f, 2);
+    assert.equal(await talkToPersten(f), PERSTEN.again, `${what}: the short talk once she has told it`);
+  }
+});
+
+test("a save from before, stuck on Persten's short talk, hears the plan and gets into the passage", async (t) => {
+  const f = inCamp(t, { "scar-persten-talked-before": true });
+  assert.ok((await talkToPersten(f)).startsWith(PERSTEN.hello));
+  await hearThePlan(f);
+  await closeTalk.Escape(f);
+  const camp = areaOf(f, "scar-area");
+  await click(f, 49526, camp.getBaseX() + 43, camp.getBaseY() + 41);
+  world(f, 12);
+  inside(f, areaOf(f, "scar-maze-one"));
+});
+
 // ---------------------------------------------------------------- 20, 21: the Stranglewood ruins
 
 const KASONDE = 12256;

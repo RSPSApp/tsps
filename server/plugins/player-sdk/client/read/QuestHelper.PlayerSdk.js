@@ -7,6 +7,8 @@ const { MAIN_MODAL_UID, cacheDefinitions, track } = require("../../runtime/Sdk.P
 const { NO_MODEL, PUZZLE_GROUPS } = require("../../../quests/questhelper/CacheWidgets.QuestHelper");
 const { PLAYER_INTERACTION_OFFSET } = require("../mirror/ClientScene.PlayerSdk");
 const SCENE_TILES = 104;
+/** RuneLite's name for a skill, where it is not the game's. */
+const RUNELITE_SKILL = { RUNECRAFTING: "RUNECRAFT" };
 
 /** The child of a window's frame that the client's frame script writes the title in. */
 const TITLE_CHILD = 1;
@@ -24,13 +26,20 @@ function drawnComponents(view, group) {
   const uid = (id) => (group << 16) | id;
   // As the server said, of it or of what it is inside. What the cache starts hidden a client script may show, and those are not run here.
   const hidden = (id) => looks.has(id) && (view.hidden.get(uid(id)) === true || hidden(looks.get(id).parent));
-  return [...looks].map(([id, look]) => {
+  const drawn = new Map([...looks].map(([id, look]) => {
     const at = view.widgets.position.get(uid(id)) ?? look;
     const text = view.widgets.text.get(uid(id)) ?? look.text;
     const model = view.widgets.model.get(uid(id)) ?? look.model ?? NO_MODEL;
-    return { id: uid(id), originalX: at.x, originalY: at.y, hidden: hidden(id), modelId: model, ...(text && { text }),
-      ...(look.title && { dynamicChildren: [{ id: uid(id), index: TITLE_CHILD, text: look.title }] }) };
-  });
+    return [id, { id: uid(id), originalX: at.x, originalY: at.y, hidden: hidden(id), modelId: model, ...(text && { text }),
+      ...(look.title && { dynamicChildren: [{ id: uid(id), index: TITLE_CHILD, text: look.title }] }) }];
+  }));
+  // What each holds, in the cache's order: Quest Helper reads a window's words off the children of the one that holds its lines.
+  // A child is the listed component itself: the bridge keeps the first it meets of an id, so a shorter copy would hide the rest.
+  for (const [id, { parent }] of looks) {
+    const holder = drawn.get(parent);
+    if (holder) (holder.staticChildren ??= []).push(drawn.get(id));
+  }
+  return [...drawn.values()];
 }
 
 // Installed on PlayerSDK by Sdk.PlayerSdk.js, which holds the class, its state and its shared helpers.
@@ -69,7 +78,10 @@ class SdkReadQuestHelper {
     const inScene = ({ x, y }) => x >= baseX && x < baseX + SCENE_TILES && y >= baseY && y < baseY + SCENE_TILES;
     const items = (list) => list.map((item) => ({ id: item.id, quantity: item.amount ?? item.count ?? 1, slot: item.slot }));
     const skills = {};
-    for (const skill of this.getSkills()) skills[String(skill.name).toUpperCase()] = { real: skill.baseLevel, boosted: skill.level, xp: skill.experience };
+    for (const skill of this.getSkills()) {
+      const name = String(skill.name).toUpperCase();
+      skills[RUNELITE_SKILL[name] ?? name] = { real: skill.baseLevel, boosted: skill.level, xp: skill.experience };
+    }
     const modals = [...view.widgets.mounts].filter(([group, mount]) => mount.targetUid === MAIN_MODAL_UID || PUZZLE_GROUPS.has(group)); // Balloon Controls is a side panel
     const open = new Set([...modals, ...[...view.widgets.opened].filter(([, opened]) => opened?.modal)].map(([group]) => group));
     const widgets = [...open].flatMap((group) => drawnComponents(view, group));
@@ -90,7 +102,7 @@ class SdkReadQuestHelper {
       hintArrowNpcIndex: view.hint?.kind === "npc" ? view.hint.index : -1, // the arrow the client was last sent, as its own hint arrow
       varps: { ...view.widgets.vars.varps }, varbits: { ...view.widgets.vars.varbits }, varbitDefinitions: {}, questStates: {},
       inventory: items(this.getInventory()), equipment: items(this.getEquipment()),
-      localPlayer: { index: me.index, name: me.name, x: me.x, y: me.y, plane: me.z, ...(looks ? { gender: looks.gender } : {}) },
+      localPlayer: { index: me.index, name: me.name, x: me.x, y: me.y, plane: me.z, ...(looks ? { gender: looks.gender, combatLevel: looks.combatLevel } : {}) },
       skills,
       npcs: npcs.map((npc) => ({
         index: npc.index, ecsIndex: npc.index, id: npc.id, transformedId: npc.shownId, name: npc.name ?? "", x: npc.x, y: npc.y, plane: npc.z,

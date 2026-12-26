@@ -1,0 +1,5 @@
+{
+  "item": "Quests/The Eyes of Glouphrie",
+  "note": "2026-12-26, branch wip/quest-gaps: the quest header said crystal saw charges and sap from the pine tree were missing; both were already on main (items/CrystalSaw.plugin.js: persisted charges, Check, seed on the last; items/BucketOfSap.plugin.js: knife on a sap tree with a bucket), and the header now says so. What was missing: live tells the client the charges left in varbit 2514 eyeglo_crystal_saw_charges (rsprox 260 rev 229 and 310 rev 230: 26 at login, 26 -> 25 on a boosted build, 28 when a seed is sung); CrystalSaw now sends it from the persisted count on login, on each charge, on reverting and on singing. Ours: more than 28 left (the medium Western Provinces Diary's 56) does not fit the varbit's 5 bits, so the 1-bit eyeglo_crystal_saw_charges_extended (4447) is set with 28 fewer in 2514, never recorded; a finished diary tier resends both. Not verified by running: tests written, not run.",
+  "implementedIn": ["server/tests/crystal-saw.test.cjs"]
+}

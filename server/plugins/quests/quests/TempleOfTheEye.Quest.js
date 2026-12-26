@@ -594,6 +594,8 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
   const SOUND_CELL_STRENGTHEN = 5441;
   const SOUND_SCRAPE = 942;
   const SOUND_CARVE = 2586;
+  const SOUND_INVENTORY_FULL = 2277;
+  const MAX_STACK = 2147483647;
   const SOUND_GUARDIAN_LIVES = 956;
   const SOUND_FRAGMENT = 3600;
   const SOUND_CRAFT = 2710;
@@ -3548,7 +3550,7 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     let ticks = 0;
     const tick = () => {
       if (action.stopped || !player.isRegistered()) return;
-      if (!player.getLocation().equals(origin) || step(++ticks) === false) {
+      if (died(player) || !player.getLocation().equals(origin) || step(++ticks) === false) {
         stopTutorialAction(player);
         return;
       }
@@ -3740,6 +3742,19 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     return miningOpen(player, progress) || (progress === TUTORIAL_ESSENCE && has(player, GUARDIAN_FRAGMENTS_ITEM_ID));
   }
 
+  /**
+   * The minigame's workbench stops so on a full inventory (rsprox 566 and 1840, rev 227, Leagues V). The last fragment leaves
+   * its own slot to the essence (566 t1259-1261).
+   */
+  function tooFullForEssence(player) {
+    if (freeSlots(player) > 0 || player.getInventory().getAmount(GUARDIAN_FRAGMENTS_ITEM_ID) === 1) return false;
+    const { DialogueChainBuilder, StatementDialogue } = api.core;
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder()
+      .add(new StatementDialogue(0, "Your inventory is too full to hold any more essence.")));
+    player.getPacketSender().sendSound(SOUND_INVENTORY_FULL, 1, 0);
+    return true;
+  }
+
   /** Capture 1693: a fragment a tick, with the chisel animation, sound and Crafting XP. */
   function workAtBench(event) {
     const { player } = event;
@@ -3749,6 +3764,7 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
       player.sendMessage("You'll need at least one guardian fragment to craft guardian essence.");
       return true;
     }
+    if (tooFullForEssence(player)) return true;
     startTutorialAction(player, () => {
       if (!has(player, GUARDIAN_FRAGMENTS_ITEM_ID)) {
         player.sendMessage("You have no more guardian fragments to combine.");
@@ -3756,6 +3772,7 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
         else tutorialHint(player);
         return false;
       }
+      if (tooFullForEssence(player)) return false;
       take(player, GUARDIAN_FRAGMENTS_ITEM_ID);
       give(player, GUARDIAN_ESSENCE_ITEM_ID);
       player.performAnimation(new Animation(SEQ_CHISEL_ESSENCE));
@@ -3942,7 +3959,11 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     return true;
   }
 
-  /** Every guardian essence becomes runes and a guardian stone at once; one cell charges. */
+  /**
+   * Every guardian essence becomes runes and a guardian stone at once; one cell charges. With Rune-picking on, the runes go
+   * into a pouch that holds them and has room (Wiki: Rune pouch). Ours: without room for all of it nothing is made or
+   * spent. The minigame's altars refuse so too, though only for the runes and the stones.
+   */
   function craftGuardianEssence(event) {
     const { player, objectId } = event;
     const kind = objectId === ALTAR_MIND_OBJECT_ID ? "mind" : objectId === ALTAR_WATER_OBJECT_ID ? "water" : null;
@@ -3954,17 +3975,35 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     if (!allowed) return false;
     const inventory = player.getInventory();
     const essence = inventory.getAmount(GUARDIAN_ESSENCE_ITEM_ID);
+    const uncharged = inventory.getAmount(UNCHARGED_CELL_ITEM_ID);
+    const rune = kind === "mind" ? MIND_RUNE_ITEM_ID : WATER_RUNE_ITEM_ID;
+    const stone = kind === "mind" ? CATALYTIC_GUARDIAN_STONE_ITEM_ID : ELEMENTAL_GUARDIAN_STONE_ITEM_ID;
+    const cell = kind === "mind" ? WEAK_CELL_ITEM_ID : MEDIUM_CELL_ITEM_ID;
+    const findsTalisman = kind === "water" && progress === TUTORIAL_POWERED_ONE;
     const request = { player, objectId, rune: null };
     api.emitCustomEvent("runecrafting:altar-rune", request);
+    const runes = essence * (request.rune?.amount ?? 1);
+    // Each essence leaves a slot. A charged cell doesn't stack: it takes the last uncharged cell's slot, or one more.
+    const slots = freeSlots(player) + essence - (uncharged > 1 ? 1 : 0);
+    const roomFor = (stacks) => stacks.every(([itemId, amount]) => inventory.getAmount(itemId) <= MAX_STACK - amount)
+      && stacks.filter(([itemId]) => !has(player, itemId)).length <= slots;
+    const others = [[stone, essence], ...(findsTalisman ? [[PORTAL_TALISMAN_WATER_ITEM_ID, 1]] : [])];
+    const pouch = { player, itemId: rune, amount: runes, stored: 0, runePicking: true };
+    if (roomFor(others)) api.emitCustomEvent("rune-pouch:gather", pouch);
+    if (!pouch.stored && !roomFor([[rune, runes], ...others])) {
+      inventory.full();
+      event.handled = true;
+      return true;
+    }
     takeAll(player, GUARDIAN_ESSENCE_ITEM_ID);
-    give(player, kind === "mind" ? MIND_RUNE_ITEM_ID : WATER_RUNE_ITEM_ID, essence * (request.rune?.amount ?? 1));
-    give(player, kind === "mind" ? CATALYTIC_GUARDIAN_STONE_ITEM_ID : ELEMENTAL_GUARDIAN_STONE_ITEM_ID, essence);
-    if (has(player, UNCHARGED_CELL_ITEM_ID)) {
-      take(player, UNCHARGED_CELL_ITEM_ID);
-      give(player, kind === "mind" ? WEAK_CELL_ITEM_ID : MEDIUM_CELL_ITEM_ID);
+    if (uncharged > 0) take(player, UNCHARGED_CELL_ITEM_ID);
+    if (!pouch.stored) give(player, rune, runes);
+    give(player, stone, essence);
+    if (uncharged > 0) {
+      give(player, cell);
       player.sendMessage(`Your cell absorbs a ${kind === "mind" ? "small" : "moderate"} amount of excess energy.`);
     }
-    if (kind === "water" && progress === TUTORIAL_POWERED_ONE) {
+    if (findsTalisman) {
       give(player, PORTAL_TALISMAN_WATER_ITEM_ID);
       player.sendMessage("You discover a strange talisman during the runecrafting process!");
     }
@@ -4586,6 +4625,8 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     varbitId: VARBIT_TOTE,
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
+    completionJingleLengthMs: 9955,
+    scrollItemZoom: 400,
     questPoints: 1,
     xpRewards: [{ skillId: Skill.RUNECRAFTING.getIndex(), amount: 5000, label: "Runecraft" }],
     // The scroll, its model and jingle as captured.

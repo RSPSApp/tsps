@@ -75,8 +75,7 @@ Ours, because nothing records it:
 - **open** Live's sheep turn for home after saying "Baa", also before their 4 tiles are done: all ten that turned on
   the run had said it 0 to 2 ticks before (e.g. 7cbe4841 t57 and t58), and the Wiki says a sheep that goes "Baa"
   returns to its first location. Ours roll 1 in 25 on each tick they take no step.
-- **open** The quest rating box live opens under the scroll. No quest here has it.
-- **open** Hunting diseased goats on Wyrmscraig, which the Wiki says the quest unlocks, isn't in the game yet.
+- **fixed** The quest rating box opens under the scroll ([quest completion](../../quest-completion.md)).
 
 ## Runs
 

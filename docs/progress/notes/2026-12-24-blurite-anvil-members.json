@@ -1,0 +1,8 @@
+{
+  "item": "Skills/Smithing",
+  "note": "2026-12-24, branch fix/blurite-anvil-members: an anvil's Smith no longer makes blurite bolts (unf) or limbs on a free world (OSRS Wiki, Blurite bolts (unf), Blurite limbs and Blurite ore: \"only members can smith it\"). Ours: Smith still opens the menu and the choice is refused with the line of the anvil's other members' products. Verified by server/tests/blurite-anvil-members.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/smithing/Data.Smithing.js",
+    "server/tests/blurite-anvil-members.test.cjs"
+  ]
+}

@@ -56,20 +56,14 @@
  *  - npc-spawns.json has no Lady Zay navigator (3861) at all, so the quest spawns
  *    an owner-only copy for the player while it is running (one navigator per
  *    ship, moved to the Lunar Isle deck at stage 125).
- *  - The Lunar Isle mine stalagmites are mined directly (no Mining XP/level roll);
- *    lunar bars are smithed on any anvil with a hammer, no Smithing interface.
  *  - Suqah leather is crafted through a chatbox menu with a needle, using thread
  *    as crafting does. Hides/tiara/tooth still come from the existing Suqah drop table.
- *  - The Pirate's Cove jinx symbols can be rubbed from any cannon/wallchart/chest/
- *    support/crate on either ship deck, one symbol per object; the wiki's exact
- *    five tiles are not enforced.
  *  - The Moon Clan's rule for a player without the seal is world/MoonClanSeal.plugin.js.
  *  - The Astral Altar's permission refusals and its post-quest
  *    Lunar/Standard spellbook toggle are handled.
  *  - Crew members the wiki gives no "before setting sail" variant fall back to
  *    their "after sailing in a circle" lines while the ship is still at
  *    Pirates' Cove.
- *  - Baba Yaga's "anything to trade" menu action opens no shop.
  *  - Baba Yaga's/Meteora's/Selene's alternative topics and the full replacement
  *    item flow are reachable but not every alt line is exercised.
  */
@@ -139,6 +133,7 @@ module.exports = function registerLunarDiplomacyQuest(api) {
   const STAFF_SOUND = 98;
   const STAFF_TICKS = 2;
   const ORE_TICKS = 3;
+  const LUNAR_ORE_MINING_LEVEL = 60; // Wiki "Lunar ore": Mining 60 (boostable), 0 XP
   const ANVIL_ANIMATION = 898;
   const ANVIL_SOUND = 2721;
   const ANVIL_TICKS = 2;
@@ -742,13 +737,6 @@ module.exports = function registerLunarDiplomacyQuest(api) {
       .some((item) => /(?<!pick)axe$/i.test(ItemDefinition.forId(item.getId())?.getName?.() ?? ""));
   }
 
-  function hasAnyPickaxe(player) {
-    return player
-      .getInventory()
-      .getItems()
-      .some((item) => /pickaxe$/i.test(ItemDefinition.forId(item.getId())?.getName?.() ?? ""));
-  }
-
   function itemName(itemId) {
     return ItemDefinition.forId(itemId)?.getName?.() ?? "item";
   }
@@ -1314,7 +1302,6 @@ module.exports = function registerLunarDiplomacyQuest(api) {
       return "obtaining-the-lunar-clothing-talking-to-meteora-while-holding-the-tiara";
     }
     if (player.getAttribute(METEORA_INTRO_ATTRIBUTE) !== true) {
-      player.setAttribute(METEORA_INTRO_ATTRIBUTE, true);
       return "obtaining-the-lunar-clothing-talking-to-meteora-about-the-amulet";
     }
     return "obtaining-the-lunar-clothing-talking-to-meteora-before-getting-the-tiara";
@@ -1334,16 +1321,12 @@ module.exports = function registerLunarDiplomacyQuest(api) {
   function selectRimae(player) {
     const stage = stageOf(player);
     if (stage < STAGE_LUNAR_ISLE) return null;
-    if (stage >= STAGE_STAFF_GIVEN) {
-      player.setAttribute(RIMAE_INTRO_ATTRIBUTE, true);
+    // Until she has told of the clothes (handleLine), she has that to tell first.
+    if (stage >= STAGE_STAFF_GIVEN && player.getAttribute(RIMAE_INTRO_ATTRIBUTE) === true) {
       if (held(player, SUQAH_HIDE)) {
         return "obtaining-the-lunar-clothing-talking-to-rimae-sirsalis-while-holding-suqah-hides";
       }
       return "obtaining-the-lunar-clothing-talking-to-rimae-sirsalis-before-getting-suqah-hides";
-    }
-    if (player.getAttribute(RIMAE_INTRO_ATTRIBUTE) !== true) {
-      player.setAttribute(RIMAE_INTRO_ATTRIBUTE, true);
-      return "obtaining-the-lunar-clothing-talking-to-rimae-sirsalis-about-the-ceremonial-clothes";
     }
     return "obtaining-the-lunar-clothing-talking-to-rimae-sirsalis-about-the-ceremonial-clothes";
   }
@@ -1661,6 +1644,12 @@ module.exports = function registerLunarDiplomacyQuest(api) {
     }
   }
 
+  /** One of the moonclan's hints about the ceremonial clothes heard: kept, and shown to the client. */
+  function hintHeard(player, attribute, varbit) {
+    player.setAttribute(attribute, true);
+    player.getPacketSender().sendVarbit(varbit, 1);
+  }
+
   function handleLine(event) {
     if (!pageGuard(event)) return;
     const { player, npcId } = event;
@@ -1729,6 +1718,16 @@ module.exports = function registerLunarDiplomacyQuest(api) {
     }
     if (npcId === RIMAE_ID && text.includes("[number] gp")) {
       event.text = text.replace("[number]", String(player.getInventory().getAmount(SUQAH_HIDE) * 100));
+      return;
+    }
+    // The hints count as heard once they are told, not when the talk opens: Meteora's as the line about the theft is shown, Rimae's
+    // as the player's reply that ends her explanation is continued (rev 243, w337, ticks 5046-5047).
+    if (npcId === METEORA_ID && text.startsWith("Ah, is bad, yeah?")) {
+      event.before = () => hintHeard(player, METEORA_INTRO_ATTRIBUTE, VARBIT_MONK_AMULET);
+      return;
+    }
+    if (npcId === RIMAE_ID && text === "Interesting." && event.step?.player) {
+      event.after = () => hintHeard(player, RIMAE_INTRO_ATTRIBUTE, VARBIT_MONK_TANCLOTHES);
       return;
     }
     if (npcId === METEORA_ID && text.startsWith("Sure, yeah, gimmie it yo.")) {
@@ -2269,20 +2268,29 @@ module.exports = function registerLunarDiplomacyQuest(api) {
     if (!STALAGMITE_IDS.has(event.objectId)) return false;
     if (stageOf(player) < STAGE_STAFF_GIVEN) return false;
     event.handled = true;
-    if (!hasAnyPickaxe(player)) {
+    // As for any rock: wielded or carried, whatever the pickaxe's name ends in ("Infernal pickaxe (or)").
+    const pickaxe = findBestPickaxe(player);
+    if (!pickaxe) {
       player.sendMessage("You need a pickaxe to mine the stalagmite.");
+      return true;
+    }
+    if (player.getSkillManager().getCurrentLevel(Skill.MINING) < LUNAR_ORE_MINING_LEVEL) {
+      // The Mining skill's own refusal for a rock above the player's level: a message box (Mining.plugin.js).
+      const { DialogueChainBuilder, StatementDialogue } = api.core;
+      player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+        new StatementDialogue(0, `You need a Mining level of ${LUNAR_ORE_MINING_LEVEL} to mine this rock.`)));
       return true;
     }
     if (!hasFreeSlots(player)) {
       player.sendMessage("You need a free inventory space for the lunar ore.");
       return true;
     }
-    // Capture (15251 at 2321,10343): one ore a click, never failing, no XP. The swing line and the pick's
-    // swing on the handled tick, the ore and its line three ticks later.
-    const pickaxe = findBestPickaxe(player);
+    // Capture (rsprox-3027: 15251 at 2321,10343, swings at [1978]/[2091], ore at [1981]/[2094], no
+    // update_stat in between; Wiki "Lunar ore": Mining 60, 0 XP): one ore a click, never failing, no XP.
+    // The swing line and the pick's swing on the handled tick, the ore and its line three ticks later.
     player.getMovementQueue().reset();
     player.sendMessage("You swing your pick at the rock.");
-    if (pickaxe?.animation) player.performAnimation(pickaxe.animation);
+    if (pickaxe.animation) player.performAnimation(pickaxe.animation);
     Scenes.later(player, ORE_TICKS, () => {
       player.performAnimation(new Animation(-1));
       if (!hasFreeSlots(player)) return;
@@ -2560,6 +2568,7 @@ module.exports = function registerLunarDiplomacyQuest(api) {
   }
 
   function handleBootstrap({ player }) {
+    normaliseSymbols(player);
     syncVarbits(player);
   }
 
@@ -2569,6 +2578,7 @@ module.exports = function registerLunarDiplomacyQuest(api) {
       resetQuestState(event.player);
       return;
     }
+    normaliseSymbols(event.player);
     // Capture: completing the quest clears the Dream World's varps.
     if ((event.stage | 0) >= STAGE_COMPLETE) Dream.clearVars(event.player);
     syncVarbits(event.player);
@@ -2626,17 +2636,17 @@ module.exports = function registerLunarDiplomacyQuest(api) {
     varbitId: VARBIT_STAGE,
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
+    completionJingleId: 152,
+    completionJingleLengthMs: 6325,
+    scrollItemZoom: 400,
+    scrollItemPosition: [77, 128],
     questPoints: 2,
     xpRewards: [
       { skillId: Skill.MAGIC.getIndex(), amount: 5000, label: "Magic" },
       { skillId: Skill.RUNECRAFTING.getIndex(), amount: 5000, label: "Runecraft" },
     ],
-    scrollItemId: ASTRAL_RUNE,
-    otherRewards: [
-      "A Seal of Passage",
-      "Access to Lunar Isle and the Lunar equipment",
-      "Access to the Lunar spellbook and 50 astral runes",
-    ],
+    scrollItemId: LUNAR_STAFF,
+    otherRewards: ["Ability to use Lunar Spells", "50 Astral Runes"],
     buildJournal,
     onReward: grantReward,
   });

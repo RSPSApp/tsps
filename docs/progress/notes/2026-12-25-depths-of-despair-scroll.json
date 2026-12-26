@@ -1,0 +1,4 @@
+{
+  "item": "Quests/The Depths of Despair",
+  "note": "2026-12-25, branch fix/the-depths-of-despair-rsprox-parity: the reward scroll has jingle 152, the Royal Accord at zoom 400 and its four recorded lines (\"1 Quest Point\", \"4,000 Coins\", \"1,500 Agility XP\", \"A Memoir Page\"), as on rsprox.com d174517363d44f45a4cc72e23763a6b9 (tick 2544) and 8d60194028b5415c94bb8c95f77d07ad (tick 1274), instead of jingle 238, the memoir page and lines of our own. Verified by server/tests/depths-of-despair-capture.test.cjs. Task statuses unchanged."
+}

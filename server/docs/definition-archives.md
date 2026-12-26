@@ -43,8 +43,9 @@ Two rules follow from how clients take them:
   Send an event's varbits on `definition-archives:sent { player }`, which fires after a player is
   sent the snapshot (at login and at each change), not on login.
 - **The snapshot is one packet of at most 65,535 bytes.** The additions below and the
-  bundles of all five events come to about 64,000. Real windows don't overlap, but weigh a new
-  bundle before adding it.
+  bundles of the six events the calendar opens come to 65,455. Halloween 2024, which it leaves
+  closed, takes 3,576 more, so it fits beside any one of them but not beside all six. Real windows
+  don't overlap, but weigh a new bundle before adding it.
 
 ## Permanent additions to the cache
 

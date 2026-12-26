@@ -148,10 +148,13 @@ test("Feed gives the sleeping Duke a poison before a powder, and he wakes with a
   assert.ok(feedOption(boss) > 0, "he has the option");
   await clickFeed(duke);
   assert.deepEqual([arena.meter, count(f, I.ARDER_MUSCA_POISON), count(f, I.ARDER_POWDER)], [POISON, 1, 1]);
+  f.player.getSkillManager().setCurrentLevel(h.core.Skill.HITPOINTS, 99, false); // the asylum's gas
   await clickFeed(duke);
   assert.deepEqual([arena.meter, count(f, I.ARDER_MUSCA_POISON), count(f, I.ARDER_POWDER)], [METER, 0, 1]);
   assert.equal(boss.__dt2SucellusAwake, true);
   assert.equal(said(f, "Nothing interesting happens."), 0);
+  await useOn(duke, I.ARDER_POWDER);
+  assert.deepEqual([said(f, "Nothing interesting happens."), count(f, I.ARDER_POWDER)], [1, 1], "awake, he has no use for it");
 });
 
 test("the two powders feed him too, 5 of his 200 each, by Feed or used on him; with neither he gets nothing", async (t) => {
@@ -199,6 +202,7 @@ test("the Mysterious Figure's six shouts come in turn, worded by her hitpoints a
   world(f, 4);
   const figure = [...h.core.World.getNpcs()].find((npc) => npc?.__dt2FinalFigure && npc.getOwner() === f.player);
   assert.ok(figure, "she is there");
+  figure.pauseRegeneration(); // a hitpoint back between the setting and the shout would make 120 into 121
   const known = new Set(SHOUTS.flat());
   const shouts = [];
   const forceChat = figure.forceChat.bind(figure);

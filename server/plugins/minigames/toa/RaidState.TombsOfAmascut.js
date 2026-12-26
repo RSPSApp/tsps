@@ -417,6 +417,15 @@ class Room {
     return this.raid.damageFactor(this.pathLevel());
   }
 
+  /**
+   * The same with the path level's part on top of the cap instead of under it: the fire and the other elements in Akkha's
+   * room, Ba-Ba's boulders and her rock in a party. On live Kephri's fireball and Zebak's volley stay under the one cap
+   * (docs/tombs-of-amascut.md, "The cap on damage").
+   */
+  damageFactorPastCap() {
+    return this.raid.damageFactor(0) + (pathFactor(this.pathLevel()) - 1);
+  }
+
   maxHit(base) {
     return Math.floor(base * this.damageFactor());
   }
@@ -1255,12 +1264,20 @@ class Raid {
       else this.revive(player);
       room.onPlayerRejoin(player);
     }
-    this.sendHud(player);
     this.refreshHudNames();
     this.refreshHudStates();
     player.sendMessage("You rejoin your party in the Tombs of Amascut.");
     if (died) diedAway(player, noted);
     return true;
+  }
+
+  /**
+   * What a member back from a logout sees of the raid. A login's game window is sent after `rejoin`, and again as they
+   * press Play on the welcome screen: it closes the HUD and has every side tab, also those a ghost doesn't have.
+   */
+  showAfterLogin(player) {
+    this.sendHud(player);
+    if (this.member(player).ghost) this.closeGhostTabs(player);
   }
 
   /** A member who logged out won't come back: like anyone who left, they have no loot, but their points count. */
@@ -1337,6 +1354,7 @@ class Raid {
         // A death begun during the fade is the raid's too, wherever the move puts it.
         if (player.isFinishingDeath?.() === true) tombsDeaths.add(player);
         if (player.getArea?.() === this.area) this.area.leave(player, false);
+        if (completed && player.isFinishingDeath?.() !== true) restoreStats(player); // a death restores them itself
         player.moveTo(Shared.loc({ x: Shared.LOBBY_RETURN.x + Shared.random(0, 2), y: Shared.LOBBY_RETURN.y + Shared.random(0, 1) }));
         arrived?.();
       });
@@ -1465,10 +1483,13 @@ class Raid {
     player.setUntargetable(true);
     player.getCombat().reset();
     this.roomFor(player)?.onPlayerOut(player);
-    // A ghost has no inventory or worn equipment tabs until it's revived (OpenRune).
-    const sender = player.getPacketSender();
-    for (const { uid } of GHOST_TABS) sender.closeSubInterface(uid);
+    this.closeGhostTabs(player);
     this.refreshHudStates();
+  }
+
+  /** A ghost has no inventory or worn equipment tabs until it's revived (OpenRune). */
+  closeGhostTabs(player) {
+    for (const { uid } of GHOST_TABS) player.getPacketSender().closeSubInterface(uid);
   }
 
   revive(player) {
@@ -1904,6 +1925,20 @@ function takeBack(player) {
   const inventory = player.getInventory();
   for (const item of inventory.getValidItems()) {
     if (raidItems.has(item.getId())) inventory.delete(item.getId(), item.getAmount());
+  }
+}
+
+/**
+ * Leaving after a completed raid puts every level back at its base, boosted or lowered, on the tick in the lobby: 35 of 35
+ * exits in 14 rsprox.net recordings (223/00014 4567-4570, main game: Attack 106 to 82, Defence 98 to 75; 234/03280
+ * 6865-6868: Hitpoints 97 to 81, Prayer 98 to 99). The one recorded abandon (227/00581 3915) had every level at its base,
+ * so the other ways out are left as they were.
+ */
+function restoreStats(player) {
+  const skills = player.getSkillManager();
+  for (const skill of Shared.core().Skill.values()) {
+    const base = skills.getRestingLevel(skill);
+    if (skills.getCurrentLevel(skill) !== base) skills.setCurrentLevels(skill, base);
   }
 }
 

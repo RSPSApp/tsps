@@ -520,6 +520,8 @@ test("healthy Ivan can finish route two without food; a repeated death cannot re
   kill(third);
   assert.equal(vb(f, VB.DEATHS), 3, "the same enemy is counted once");
   assert.equal(juvinates(f).length, 0);
+  tick(f);
+  await continueLine(f);
   ticks(f, 12);
   assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], [3432, 3484]);
   assert.equal(ownedNpcs(f, 4441).length, 1, "one arrival Ivan");
@@ -569,11 +571,14 @@ test("ambush with food: three deaths escape, the second leg, outside Paterdomus,
   assert.equal(ownedNpcs(f, 4441).length, 0);
   tick(f);
   assert.equal(shown(f).text, "You manage to escape from the rest of the vampyre juvinates and continue on your journey.");
+  ticks(f, 3);
+  assert.equal(shown(f)?.text, "You manage to escape from the rest of the vampyre juvinates and continue on your journey.", "it waits");
   const box = f.tick;
+  await continueLine(f);
   for (let i = 0; i < 12 && f.player.getLocation().getX() !== 3432; i++) tick(f);
   assert.ok(f.calls.some((c) => c.name === "sendInterfaceAnimation" && c.args[1] === 3562), "burgh_map_route2_pt2");
   assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], [3432, 3484]);
-  assert.ok(f.tick - box >= 9);
+  assert.ok(f.tick - box >= 6 && f.tick - box <= 8, `${f.tick - box} ticks from the continue`);
   tick(f);
   const [ivan] = ownedNpcs(f, 4441);
   assert.deepEqual([ivan.getLocation().getX(), ivan.getLocation().getY()], [3432, 3485]);
@@ -652,9 +657,7 @@ test("keyhole: Inspect is a mesbox; the key sets 1982 with its mesbox, stage and
   const perform = f.player.performAnimation.bind(f.player);
   f.player.performAnimation = (animation) => { anims.push(animation.getId()); return perform(animation); };
   assert.equal(objectClick(f, 12762, [3441, 9899, 0], "Climb-down"), true, "the client sends the multiloc base id");
-  assert.deepEqual(anims, [], "at the trapdoor (t4284), no animation yet");
-  tick(f);
-  assert.deepEqual(anims, [827], "seq 827 (t4286)");
+  assert.deepEqual(anims, [827], "seq 827 at once (f46dc501 t7975, 2bfb1300 t8613)");
   assert.equal(stage(f), 350);
   tick(f);
   assert.equal(stage(f), 360, "360 and the library the tick after (t4287)");
@@ -662,14 +665,18 @@ test("keyhole: Inspect is a mesbox; the key sets 1982 with its mesbox, stage and
   assert.deepEqual(f.messages.filter((m) => m.text.includes("climb")), [], "no message");
 });
 
-test("Ivan eats when hurt: 2005 down by one with the Wiki's message; with none left he gives up (t3950)", async (t) => {
+test("Ivan eats when hurt: 2005 down by one with live's message; with none left he gives up (t3950)", async (t) => {
   const f = actor(t, { stage: 310, vars: { [VB.FOOD]: 1 } });
   await startRoute2(f);
   const [ivan] = ownedNpcs(f, 4441);
-  ivan.setHitpoints(1);
+  ivan.setHitpoints(30);
   ticks(f, 2);
+  assert.equal(vb(f, VB.FOOD), 1, "not at 30 (2bfb1300 t8333)");
+  ivan.setHitpoints(28);
+  ticks(f, 2);
+  assert.equal(ivan.getHitpoints(), 36, "28 and 8 (2bfb1300 t8349-8362)");
   assert.equal(vb(f, VB.FOOD), 0);
-  assert.ok(f.messages.some((m) => m.text === "Ivan : Urgh, just had too eat some food, I only have 0 left."), JSON.stringify(f.messages));
+  assert.ok(f.messages.some((m) => m.text === "Ivan : Urgh, just had to eat some food, I only have 0 left."), JSON.stringify(f.messages));
   ivan.setHitpoints(1);
   ticks(f, 2);
   assert.equal(ownedNpcs(f, 4441).length, 0, "no food: Ivan leaves");
@@ -681,7 +688,6 @@ test("a teleport between the trapdoor's animation and the climb cancels the clim
   f.player.setLocation(new core.Location(3440, 9899, 0));
   f.player.getPacketSender().sendVarbit(VB.TRAPDOOR, 1); // the client's view of 1982
   assert.equal(objectClick(f, 12762, [3441, 9899, 0], "Climb-down"), true);
-  tick(f); // the animation
   f.player.moveTo(new core.Location(3222, 3218, 0));
   tick(f);
   assert.equal(stage(f), 350, "no 360");
@@ -693,7 +699,6 @@ test("a teleport onto the same tile during the climb cancels it too", async (t) 
   f.player.setLocation(new core.Location(3440, 9899, 0));
   f.player.getPacketSender().sendVarbit(VB.TRAPDOOR, 1);
   assert.equal(objectClick(f, 12762, [3441, 9899, 0], "Climb-down"), true);
-  tick(f); // the animation
   f.player.moveTo(new core.Location(3440, 9899, 0));
   tick(f);
   assert.equal(stage(f), 350, "no 360");
@@ -705,7 +710,6 @@ test("dying between the trapdoor's animation and the climb cancels the climb", a
   f.player.setLocation(new core.Location(3440, 9899, 0));
   f.player.getPacketSender().sendVarbit(VB.TRAPDOOR, 1);
   assert.equal(objectClick(f, 12762, [3441, 9899, 0], "Climb-down"), true);
-  tick(f); // the animation
   f.player.setHitpoints(0);
   tick(f);
   assert.equal(stage(f), 350, "no 360");
@@ -726,17 +730,19 @@ test("wrong stages: Ivan takes nothing before 290; the keyhole refuses the key b
   assert.equal(vb(f, VB.ROUTE), 0);
 });
 
-test("the arrival Ivan outside Paterdomus goes with a logout; a walked-off thanks plays again from him", async (t) => {
+test("the arrival Ivan outside Paterdomus goes with a logout; a thanks closed at its first line delivers him all the same", async (t) => {
   const f = actor(t, { stage: 310, vars: { [VB.FOOD]: 8 } });
   await startRoute2(f);
   ticks(f, 2);
   for (const juvinate of juvinates(f).slice(0, 3)) kill(juvinate);
+  tick(f);
+  await continueLine(f);
   for (let i = 0; i < 14 && ownedNpcs(f, 4441).length === 0; i++) tick(f);
   const [ivan] = ownedNpcs(f, 4441);
   assert.ok(ivan, "Ivan outside the temple");
-  f.player.getPacketSender().sendInterfaceRemoval(); // walked off mid-thanks
-  await talk(f, ivan);
-  assert.ok(shown(f).text.startsWith("Many thanks for bringing me safely to the temple."), "his thanks again, not 'Excuse me.'");
+  f.player.getPacketSender().sendInterfaceRemoval(); // closed mid-thanks (f46dc501 t7350)
+  tick(f);
+  assert.equal(stage(f), 315);
   PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
   assert.equal(ivan.isRegistered(), false, "no orphaned owner-only Ivan");
 });

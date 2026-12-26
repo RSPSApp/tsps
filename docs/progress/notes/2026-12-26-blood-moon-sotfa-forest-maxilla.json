@@ -1,0 +1,7 @@
+{
+  "item": "Quests/The Blood Moon Rises",
+  "note": "2026-12-26, branch fix/blood-moon-rises-lowerniel-fights: in Sotfa Forest a maxilla beast that hears the player now warns in red as it charges, as the Blood Moon Rises p2 recording shows: running near one is \"A nearby maxilla beast hears your quick movements...\" (lines 7985, 8134), walking up to one is \"A nearby maxilla beast hears you moving...\" (line 8961). Its hit plays the beast's attack (14180) and stunned_3cycle (3994) over the player; a runner is thrown three tiles back with knockback_50 (14396, 2907,7916 to 2904,7916 at line 8013), a walker stays put with knockback_30 (14395, line 8975). Before, the beast hit silently and a walking player was never heard. The nest's Dead venator now gives its 50 spines with \"You harvest some spines from the dead venator. They look like they could do some damage when thrown around.\" and synth 2582 (p2 lines 9858-10022); before, it gave them without a word. Ours: the hearing range for a walking player (3 tiles; the one recorded case stood 2.5 tiles off); the 30-50 hit is still the Wiki's, the running range of 6, the reach and the 10-tick cooldown are still this module's choice. Remaining: none of the hearing ranges is measured.",
+  "implementedIn": [
+    "server/tests/sotfa-forest.test.cjs"
+  ]
+}

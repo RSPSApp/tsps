@@ -1,9 +1,9 @@
 const ARENA = Object.freeze({ minX: 2495, maxX: 2514, minY: 7823, maxY: 7853, z: 3 });
 
 /**
- * OSRS's final Lowerniel lunge uses a special roll that ignores normal
- * collision/pathing. Claim only a valid click during the lunge's one-tick
- * warning; all ordinary movement remains on the normal route.
+ * OSRS's final Lowerniel lunge uses a special roll that ignores normal collision/pathing. Claim only a valid
+ * click between the afterimages appearing and the strike two ticks later (Lowerniel.TheBloodMoonRises sets
+ * `lungeDirection` to the attacking side when they appear); all ordinary movement remains on the normal route.
  */
 function handleDrakanDodgeRoll(event, fight, core) {
   const player = event?.player;
@@ -25,10 +25,7 @@ function handleDrakanDodgeRoll(event, fight, core) {
   const landing = new core.Location(x, y, z);
   if (core.RegionManager.blocked(landing, fight.area)) return false;
 
-  const directions = ["north", "east", "south", "west"];
-  const finalDirection = fight.warning === "lunge"
-    ? fight.lungeDirection
-    : directions[(fight.lungeIndex + fight.lungeCycles + 2) % directions.length];
+  const finalDirection = fight.lungeDirection;
   const verticalAttack = finalDirection === "north" || finalDirection === "south";
   const horizontalAttack = finalDirection === "east" || finalDirection === "west";
   if (!verticalAttack && !horizontalAttack) return false;

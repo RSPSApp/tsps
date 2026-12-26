@@ -30737,6 +30737,7 @@
             "server/tests/garden-elstan-handover-native.test.cjs"
           ],
           "devNotes": [
+            "Falador guards and garden finale now send the recorded lengths for jingles 26 (112363 ms) and 8 (110097 ms) after silence. Normal-world rev 243 https://rsprox.com/recordings/e8f98858bda646abb57ad2bc9351e800/?from=1954&to=1977#t1958 and https://rsprox.com/recordings/e8f98858bda646abb57ad2bc9351e800/?from=2950&to=2994#t2969. garden-of-tranquillity-scenes.test.cjs checks the sender arguments and scene ticks. Live playback unchecked.",
             "Rev 243 normal world https://rsprox.com/recordings/e8f98858bda646abb57ad2bc9351e800/?from=3162&to=3166#t3164 shows completion model 6470 at zoom 400, position (77, 128), jingle 152 for 6325 ms. Title and reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "PR #447 (bf3c8efb): ported in server/plugins/quests/quests/GardenOfTranquillity.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "No plugin exists yet; farming/errand chain, so model on server/plugins/quests/quests/SheepShearer.Quest.js.",

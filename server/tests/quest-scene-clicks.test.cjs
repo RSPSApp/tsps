@@ -1,4 +1,5 @@
-// Escape, the run orb, a quest list row, a side tab, a walk, a world click and an emote during a quest scene's lines
+// Escape, the run orb, a quest list row, a side tab, a walk, a world click, an emote, All Settings with its cross, the character
+// summary, a minigame's Teleport, a typed ::settings and a key that walks, during a quest scene's lines
 // (holdSceneClicks in plugins/quests/QuestScenes.js). Each scene goes on only from its line's continue, so a click that
 // closed one left the player held in the scene. Real players, packets, dialogue and maps.
 // From server/: node --test tests/quest-scene-clicks.test.cjs
@@ -170,12 +171,23 @@ const CLICKS = {
   "a walk": (f) => ({ type: "move", worldX: f.player.getLocation().getX() + 1, worldY: f.player.getLocation().getY(), modifierFlags: 0, run: false }),
   "a world click": (f) => ({ type: "object_option", id: 1, x: f.player.getLocation().getX() + 1, y: f.player.getLocation().getY(), clickType: 1 }),
   "an emote": () => ({ type: "emote", index: 0, loop: false }),
+  "All Settings and its cross": () => [widget(116, 32, 1), settingsCross],
+  "the collection log's row": () => widget(712, 3, 1, { slot: 6 }),
+  "a minigame's Teleport": () => widget(76, 32, 1, { slot: 1 }),
+  "::settings and its cross": () => [{ type: "chat", messageType: "public", text: "::settings" }, settingsCross],
+  "a key that walks": () => ({ type: "movement_input", seq: ++keySequence, dx: 0, dy: -256, rotation: 0, duration: 20, active: true, running: false }),
 };
+const isUp = (f, window) => f.player.getPacketSender().subInterfaceTargets.has(window);
+/** All Settings' cross, for a player who has the window up. */
+const settingsCross = (f) => isUp(f, 134) ? widget(134, 4, 1) : [];
+let keySequence = 0;
 
-/** Sends the packet and runs the turn's queue, where a widget click is handled. */
-async function send(f, packet) {
-  await f.connection.dispatch([packet]);
-  f.connection.processTurnPackets();
+/** Sends the packet, or several one after another, and runs the turn's queue, where a widget click is handled. */
+async function send(f, packets) {
+  for (const packet of [packets].flat()) {
+    await f.connection.dispatch([typeof packet === "function" ? packet(f) : packet].flat());
+    f.connection.processTurnPackets();
+  }
 }
 async function begin(t, scene) {
   h.key = scene.key;
@@ -216,6 +228,19 @@ for (const scene of SCENES) {
     assert.equal(lines.size, scene.held);
   });
 }
+
+test("Romeo & Juliet: a window left open from before the scene closes no line with its cross or button", async (t) => {
+  const scene = SCENES.find((entry) => entry.name === "Romeo & Juliet, Juliet's room");
+  for (const [name, opener, closer] of [["All Settings", widget(116, 32, 1), widget(134, 4, 1)], ["an Achievement Diary", widget(259, 2, 1), widget(741, 205, 1)],
+    ["Combat Achievements", widget(712, 3, 1, { slot: 5 }), widget(717, 8, 1)]]) {
+    const f = await begin(t, { ...scene, start: async (f) => { await send(f, opener); await scene.start(f); } });
+    for (let i = 0; i < 100 && !(inScene(f) && waiting(f) && h.shown(f).who !== "menu"); i++) await step(f, scene);
+    assert.equal(isUp(f, closer.groupId), true, `${name} is still up`);
+    const line = f.player.getDialogueManager().getCurrent();
+    await send(f, closer);
+    assert.ok(f.player.getDialogueManager().getCurrent() === line && f.player.getPacketSender().getChatboxGroupId() !== -1, name);
+  }
+});
 
 const HELD_BOX = (f) => f.player.getDialogueManager().isActive() && blocked(f);
 for (const [name, scene] of [

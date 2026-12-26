@@ -156,19 +156,35 @@ function reopenSideTabs(player) {
   if (closedTabs.delete(player)) restoreSideTabs(player);
 }
 
-/** The option Examine arrives as, which closes no chat. */
+/** The option Examine arrives as, on the pack and on worn items; it closes no chat. */
 const EXAMINE_OP = 10;
-/** Tabs whose clicks close an open chat before they act: inventory, worn items, prayer, spells, emotes and the quest list. */
-const CHAT_CLOSING_TABS = new Set([149, 387, 541, 218, 216, 399]);
-/** The minimap's quick-prayer orb, which closes one too. */
-const PRAYER_ORBS = ["orbs:prayerbutton", "orbs_osm:prayerbutton"];
+const INVENTORY = 149, WORN_ITEMS = 387, FIRST_WORN_SLOT = 15;
+/**
+ * Side tabs whose buttons close an open chat before they act (inventory, worn items, the two prayer books, spells, emotes, quest list), put
+ * a question in its place, teleport, or open a window whose cross closes it too (character summary, diaries, account, chat channel, the two
+ * clan pages, grouping). The other tabs' buttons, among them the settings' sliders and switches, close nothing.
+ */
+const CHAT_CLOSING_TABS = new Set([149, 387, 541, 77, 218, 216, 399, 712, 259, 109, 7, 701, 702, 76]);
+/** Where the channels tab, and a Group Ironman's, mounts what stands in for one of those pages, such as a raid's party. */
+const CHANNEL_PAGES = [(707 << 16) | 7, (727 << 16) | 8];
+/**
+ * Buttons beside those tabs that do the same: All Settings and the bonds, the minimap's orbs, which each client layout has its own of, and, in
+ * windows that can be up from before, a skill guide's View-journal, the adviser's quest and three crosses.
+ */
+const CHAT_CLOSING_BUTTONS = ["settings_side:settings_open", "settings_side:bondoptions", "skill_guide_v2:quest_journal_button_trigger",
+  "cr_ui:quests_journal_buttons", "settings:close", "journalscroll:close", "ca_overview:ca_buttons_click",
+  ...["orbs", "orbs_nomap", "orbs_osm", "orbs_osm_nomap"].flatMap((orbs) => ["healthbutton", "prayerbutton", "xp_drops", "cr_button"].map((name) => `${orbs}:${name}`))];
+/** What a player can type that opens a window with such a cross. */
+const CHAT_CLOSING_COMMANDS = new Set(["settings", "keybinds", "commands", "ge", "gecollect", "shops", "teleports", "presets", "kits", "bestiary"]);
 /** The run orb's setting, which the client switches itself and sends; it closes a chat too. */
 const RUN_VARP = 173;
 
 /**
  * For a quest with its own scene, whose next step follows from the open line: while `inScene(player)`, Escape, a world
- * click and the clicks above do nothing. Each closed the line, and the player stayed held in the scene until a relog. Ours:
+ * click and the buttons above do nothing. Each closed the line, and the player stayed held in the scene until a relog. Ours:
  * no recording tries them, but live marks the player busy.
+ *
+ * A window that was open before the scene can't be closed in it either: a scene that can begin under one closes it first (`sendInterfaceRemoval`).
  *
  * A quest that keeps its own record of who is in a scene must drop it on every way out, or the clicks stay held outside:
  * `died(player)` runs when a player dies in it (some scenes have no copy yet, or none at all), and `scene.left` tells `onEnd`
@@ -179,11 +195,22 @@ function holdSceneClicks(api, inScene, died = null) {
   function hold(event) {
     if (event?.player && inScene(event.player)) event.handled = true;
   }
-  function holdTabs(event) {
-    const { type, groupId, widgetId, buttonNum } = event?.packet ?? {};
-    if (type !== "widget_action" || buttonNum === EXAMINE_OP) return;
-    if (CHAT_CLOSING_TABS.has(groupId)
-      || PRAYER_ORBS.some((name) => api.core.CacheDefinitions.getComponentId(name) === widgetId)) hold(event);
+  function closesChat(player, widgetId, option) {
+    const groupId = widgetId >>> 16;
+    if (option === EXAMINE_OP && (groupId === INVENTORY || (groupId === WORN_ITEMS && (widgetId & 0xffff) >= FIRST_WORN_SLOT))) return false;
+    const sender = player.getPacketSender();
+    return CHAT_CLOSING_TABS.has(groupId) || CHANNEL_PAGES.some((page) => sender.getSubInterfaceAt?.(page)?.groupId === groupId)
+      || CHAT_CLOSING_BUTTONS.some((name) => api.core.CacheDefinitions.getComponentId(name) === widgetId);
+  }
+  function holdButtons(event) {
+    const { type, widgetId, buttonNum } = event?.packet ?? {};
+    if (type === "widget_action" && event.player && inScene(event.player) && closesChat(event.player, widgetId, buttonNum)) event.handled = true;
+  }
+  /** A button's click can also come from the cache's own scripts or as a continue, and the client can say that it has closed the chat. */
+  function holdOtherWays(event) {
+    const { type, action, widgetId } = event?.packet ?? {};
+    if (type === "widget" ? action !== "close" : type !== "local_trigger" && type !== "dialogue_continue") return;
+    if (event.player && inScene(event.player) && (type === "widget" || closesChat(event.player, widgetId))) event.handled = true;
   }
   function holdRun(event) {
     if (event?.varpId !== RUN_VARP || event.handled) return; // another scene has held it and answered already
@@ -191,9 +218,16 @@ function holdSceneClicks(api, inScene, died = null) {
     // The orb goes back to what the player has.
     if (event.handled) event.player.getPacketSender().sendRunStatus();
   }
+  /** Walking by key closes the chat as the key goes down, without a step too. A key held since before the scene stops here as well. */
+  function holdKeys(event) {
+    if (event?.packet && event.player && inScene(event.player)) event.packet.active = false;
+  }
   api.onCustomEvent("interface:close", hold);
   api.onCustomEvent("player:world-input", hold);
-  api.onCustomEvent("player:widget-action", holdTabs);
+  api.onCommand?.((event) => { if (CHAT_CLOSING_COMMANDS.has(event.base)) hold(event); });
+  api.onCustomEvent("player:before-movement-input", holdKeys);
+  api.onCustomEvent("player:widget-action", holdButtons);
+  api.onCustomEvent("player:input", holdOtherWays);
   api.onCustomEvent("player:varp-transmit", holdRun);
   if (died) api.onCustomEvent("player:died", ({ player }) => { if (player && inScene(player)) died(player); });
 }

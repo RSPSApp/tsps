@@ -1,6 +1,6 @@
 // Run after `yarn build`: node --test tests/dt2-talks-open-again.test.cjs
 // Desert Treasure II, the finale: a talk that Escape or a click closes doesn't leave the player with nobody to talk to. In a cutscene (Asgarnia
-// Smith's betrayal, the horn room, Sliske's last words) nothing closes it; Hazeel and Azzanadra, who talk once the player has their own
+// Smith's betrayal, the horn room, Sliske's last words) nothing closes it, on the ground, on a side tab or by key; Hazeel and Azzanadra, who talk once the player has their own
 // clicks back, go on when they are talked to. And Kasonde behind the temple's doors, whose talk something other than a click has closed.
 // Clicks are packets through the harness's client and every tick is the whole World.process, on the real map and with every plugin loaded.
 // A new login is one: the client's logout, the whole save written to the test's own store, and the login that reads it from there.
@@ -24,16 +24,18 @@ before(async () => {
 });
 after(() => h.teardown());
 
-/** Whole server ticks, the client's queued packets first. */
+/** Whole server ticks, the client's queued packets first; a key that is down arrives as they pass. */
 function world(f, count = 1) {
   for (let i = 0; i < count; i++) {
     f.tick++;
+    if (f.keyDown) void f.connection.dispatch([heldKey(-256)]);
     f.connection.processTurnPackets();
     h.core.World.process();
   }
 }
-async function send(f, packet) {
-  await f.connection.dispatch([packet]);
+/** One packet or several, and the tick that handles them. */
+async function send(f, packets) {
+  await f.connection.dispatch([packets].flat());
   world(f);
 }
 function until(f, test, limit, what) {
@@ -90,27 +92,54 @@ async function hearsOut(f, done, what) {
   assert.ok(done(), what);
 }
 
-/** What closes a talk: Escape, a click on the ground, and one on something in the pack. */
+const button = (group, child, op = 1, slot) => ({ type: "widget_action", widgetId: (group << 16) | child, groupId: group, childId: child, buttonNum: op, opId: op, slot });
+const PACK = 149, SETTINGS_TAB = 116, SETTINGS = 134, SUMMARY = 712, ACHIEVEMENTS = 717, GROUPING = 76, STATS = 320, SKILL_GUIDE = 860, ORBS = 160, COMBAT = 593;
+const isUp = (f, window) => f.player.getPacketSender().subInterfaceTargets.has(window);
+/** A click on a window that is up: the client has no other. */
+const inWindow = (window, child) => (f) => isUp(f, window) ? button(window, child) : [];
+const allSettings = () => button(SETTINGS_TAB, 32), settingsCross = inWindow(SETTINGS, 4);
+/** Walking by key, in the close camera: the client sends it many times a second for as long as the key is down. */
+let keySequence = 0;
+const heldKey = (dy = 0) => ({ type: "movement_input", seq: ++keySequence, dx: 0, dy, rotation: 0, duration: 20, active: true, running: false });
+const QUEST_ID = 1;
+/** What closes a talk, or puts something else in its place: Escape, a click on the ground, one on something in the pack, a key, a side tab; one click or several. */
 const CLICKS = {
   "Escape": () => ({ type: "interface_close" }),
   "a step away": (f) => ({ type: "move", worldX: at(f)[0] + 1, worldY: at(f)[1], modifierFlags: 0, run: false }),
-  "a click on the pack": (f) => ({ type: "widget_action", widgetId: 149 << 16, groupId: 149, childId: 0, buttonNum: 2, opId: 2, slot: f.player.getInventory().getSlotForItemId(I.LOBSTER), itemId: I.LOBSTER, option: "Eat" }),
+  "a click on the pack": (f) => ({ ...button(PACK, 0, 2, f.player.getInventory().getSlotForItemId(I.LOBSTER)), itemId: I.LOBSTER, option: "Eat" }),
+  "a key pressed": () => heldKey(),
+  "a key held": () => [heldKey(-256), heldKey(-256)],
+  "All Settings, then its cross": [allSettings, settingsCross],
+  "All Settings, then the XP drops' setup": [allSettings, () => button(ORBS, 6, 2)],
+  "the XP drops' setup, then an attack style": [() => button(ORBS, 6, 2), () => button(COMBAT, 6)],
+  "::settings, then its cross": [() => ({ type: "chat", messageType: "public", text: "::settings" }), settingsCross],
+  "Combat Achievements, then a button of its window": [() => button(SUMMARY, 3, 1, 5), inWindow(ACHIEVEMENTS, 8)],
+  "a skill guide's View-journal": [() => button(STATS, 1, 2), (f) => {
+    assert.ok(isUp(f, SKILL_GUIDE));
+    return { type: "local_trigger", widgetId: (SKILL_GUIDE << 16) | 17, childIndex: -1, itemId: -1, opcodeParam: 0, argsData: Buffer.from([QUEST_ID * 2]) };
+  }],
+  "the Collection Log": () => button(SUMMARY, 3, 1, 6),
+  "the time played": () => button(SUMMARY, 3, 1, 7),
+  "a minigame's Teleport": () => button(GROUPING, 32, 1, 1),
+  "the client's word that the chat box is closed": (f) => ({ type: "widget", action: "close", groupId: f.player.getPacketSender().getChatboxGroupId() }),
 };
 /** None of them closes the talk, moves the player or uses anything. */
 async function staysUp(f, what) {
   const line = said(f), tile = at(f), food = amount(f, "LOBSTER");
   assert.ok(line, `${what}: a line`);
-  for (const [name, click] of Object.entries(CLICKS)) {
-    await send(f, click(f));
+  for (const [name, clicks] of Object.entries(CLICKS)) {
+    for (const click of [clicks].flat()) await send(f, click(f));
     world(f, 2);
-    assert.deepEqual([said(f), at(f), amount(f, "LOBSTER")], [line, tile, food], `${what}, ${name}`);
+    assert.deepEqual([said(f), f.player.getDialogueManager().isActive(), at(f), amount(f, "LOBSTER")], [line, true, tile, food], `${what}, ${name}`);
   }
 }
 
 const BLIMEY = "Blimey, kid. You don't half take your time, do you? That treasure of ours won't uncover itself!";
-async function betrayal(t, stray = false) {
+/** `meanwhile` comes after the click that starts a cutscene, and before its landing. */
+async function betrayal(t, { stray = false, meanwhile } = {}) {
   const f = login(t, OUTSIDE, { "smith-intro": true, "medallions-placed": 7, "medallions-found": 15, "final-figure-defeated": true }, { items: [I.PERSERIYAS_MEDALLION] });
   await clickObject(f, VAULT_DOOR);
+  await meanwhile?.(f);
   if (stray) {
     until(f, () => f.player.getPrivateArea(), 8, "the vault");
     const landed = at(f);
@@ -123,7 +152,7 @@ async function betrayal(t, stray = false) {
   return f;
 }
 test("nothing closes Asgarnia Smith's talk before his smoke bomb, or walks the player off", async (t) => {
-  const f = await betrayal(t, true);
+  const f = await betrayal(t, { stray: true });
   await staysUp(f, "his first line");
   for (let i = 0; i < 4; i++) await h.continueLine(f);
   await staysUp(f, "his fifth");
@@ -141,11 +170,12 @@ test("nothing closes Asgarnia Smith's talk before his smoke bomb, or walks the p
   assert.notDeepEqual(at(f), STATIC_VAULT, "they walk again");
 });
 
-async function hornRoom(t, stray = false) {
+async function hornRoom(t, { stray = false, meanwhile } = {}) {
   const f = login(t, OUTSIDE, { "smith-intro": true, "medallions-placed": 15 }, { stage: FINALE });
   f.player.moveTo(new h.core.Location(3166, 6430, 1));
   world(f);
   await clickObject(f, VAULT_STEPS);
+  await meanwhile?.(f);
   if (stray) {
     until(f, () => f.player.getPrivateArea(), 8, "the horn room");
     world(f, 6);
@@ -156,7 +186,7 @@ async function hornRoom(t, stray = false) {
 }
 const inRoom = (f) => { const area = f.player.getPrivateArea(), [x, y] = at(f); return [x - area.getBaseX(), y - area.getBaseY()]; };
 test("nothing closes the talk at the horn, which goes on to the wights, or walks the player off", async (t) => {
-  const undisturbed = await hornRoom(t), f = await hornRoom(t, true);
+  const undisturbed = await hornRoom(t), f = await hornRoom(t, { stray: true });
   assert.deepEqual(inRoom(f), inRoom(undisturbed), "a click on the way to the horn");
   await staysUp(f, "the player's line");
   for (let i = 0; i < 12; i++) await h.continueLine(f);
@@ -171,7 +201,7 @@ test("nothing closes the talk at the horn, which goes on to the wights, or walks
 });
 
 /** The horn room again with its reveal seen: straight to the wights, of whom the one that comes falls as the last. */
-async function sliskeWins(t) {
+async function sliskeWins(t, { meanwhile } = {}) {
   const f = login(t, OUTSIDE, { "smith-intro": true, "medallions-placed": 15, "final-cutscene-started": true, "final-horn-revealed": true }, { stage: FINALE });
   f.player.moveTo(new h.core.Location(3166, 6430, 1));
   world(f);
@@ -181,6 +211,7 @@ async function sliskeWins(t) {
   const wight = [...h.core.World.getNpcs()].find((npc) => npc?.__dt2FinalWight === 0 && npc.getOwner() === f.player);
   assert.ok(wight, "a wight");
   wight.__dt2FinalWight = 3; // the first dodges what it can see coming
+  await meanwhile?.(f);
   h.core.CombatFactory.addPendingHit(new h.core.PendingHit(f.player, wight, h.core.CombatFactory.RANGED_COMBAT, { damage: wight.getHitpoints(), delay: 0, rollAccuracy: false, experience: false }));
   until(f, () => quest(f, "final-wights-complete") === true, 12, "the last wight falls");
   until(f, () => said(f), 8, "Sliske talks");
@@ -192,15 +223,86 @@ test("nothing closes Sliske's last words, nor what comes between them and the st
   await staysUp(f, "his first line");
   await h.continueLine(f);
   await h.continueLine(f);
-  for (const [name, click] of Object.entries(CLICKS)) {
+  for (const name of ["Escape", "a step away", "a click on the pack", "a key held"]) {
     assert.equal(said(f) || null, null, "he is leaving");
-    await send(f, click(f));
+    await send(f, CLICKS[name](f));
     world(f);
     assert.ok(f.player.getDialogueManager().isActive(), `${name} while he leaves`);
   }
   until(f, () => said(f), 16, "the next line");
   assert.equal(said(f), "We have failed.");
   await hearsOut(f, () => at(f).join() === STATIC_ROOM.join(), "the static room");
+});
+
+for (const [name, begin] of Object.entries({ "Asgarnia Smith's betrayal": betrayal, "the horn room": hornRoom, "Sliske's last words": sliskeWins })) {
+  test(`a window open since before ${name} is closed as it begins, and a key held since then closes nothing`, async (t) => {
+    const window = await begin(t, { meanwhile: (f) => send(f, allSettings()) }), line = said(window);
+    assert.equal(isUp(window, SETTINGS), false, "the scene closes the window");
+    const key = await begin(t, { meanwhile: (f) => { f.keyDown = true; world(f); } }), tile = at(key);
+    assert.equal(said(key).slice(0, 15), line.slice(0, 15));
+    world(key, 5);
+    assert.deepEqual([said(key).slice(0, 15), key.player.getDialogueManager().isActive(), at(key)], [line.slice(0, 15), true, tile], "the key");
+  });
+}
+
+/**
+ * Every side tab and page of the channels tab, both prayer books, the frame with its stones, the chatbox, and the minimap's orbs as each client
+ * layout has them. Left out: logging out, and the world list beside it.
+ */
+const FRAME = [593, 320, 629, 712, 399, 259, 149, 387, 541, 77, 218, 216, 239, 116, 707, 7, 701, 702, 76, 429, 432, 109, 160, 895, 897, 898, 162, 161];
+const OPTIONS = 10, ROWS = 12;
+/** Presses every part of `groups`, and of the windows that open, in Asgarnia Smith's first line; gives back what closed it. */
+async function pressEvery(t, groups, start = {}) {
+  const { CacheDefinitions } = h.core, closing = [];
+  let f = await betrayal(t, start);
+  const mounted = () => [...f.player.getPacketSender().subInterfaceTargets.keys()], before = mounted(), seen = new Set([...before, ...FRAME]);
+  const press = async (packet) => {
+    await f.connection.dispatch([packet]);
+    f.connection.processTurnPackets();
+    if (said(f) === BLIMEY && f.player.getDialogueManager().isActive()) return;
+    closing.push(`${packet.type} on ${CacheDefinitions.getComponentName(packet.widgetId)}, option ${packet.opId ?? 1}, row ${packet.slot ?? packet.childIndex ?? "none"}`);
+    f = await betrayal(t, start);
+  };
+  const pressAll = async (group, options, rows) => {
+    for (const child of CacheDefinitions.getInterfaceLooks(group).keys()) {
+      for (let option = 1; option <= options; option++) await press(button(group, child, option));
+      for (let row = 0; row < rows; row++) await press(button(group, child, 1, row));
+      const { widgetId } = button(group, child);
+      for (const opcodeParam of [0, 1]) await press({ type: "local_trigger", widgetId, childIndex: opcodeParam, itemId: -1, opcodeParam, argsData: Buffer.from([QUEST_ID * 2]) });
+      await press({ type: "dialogue_continue", widgetId, childIndex: -1 });
+      if (closing.length > 20) return;
+      for (const window of mounted().filter((id) => !seen.has(id))) {
+        seen.add(window);
+        await pressAll(window, 1, 4);
+      }
+    }
+    world(f);
+    assert.equal(said(f), BLIMEY, `a tick after ${group}`);
+  };
+  for (const group of groups) await pressAll(group, OPTIONS, ROWS);
+  return { closing, before, seen };
+}
+test("no button of the side tabs, the orbs, the chatbox or a window they open closes the held talk", async (t) => {
+  const { closing, seen } = await pressEvery(t, FRAME);
+  assert.deepEqual(closing, []);
+  assert.ok(seen.has(595), "the world map, for one, opens");
+});
+test("nor does a window or page that the player had up before", async (t) => {
+  for (const [group, opener] of [[77, button(ORBS, 20, 2)], [370, button(SETTINGS_TAB, 31)], [372, button(ORBS, 4)], [595, button(ORBS, 55, 2)], [621, button(SUMMARY, 3, 1, 6)],
+    [762, button(GROUPING, 2)], [SKILL_GUIDE, button(STATS, 1, 2)], [875, button(162, 31, 2)]]) {
+    const { closing, before } = await pressEvery(t, [group], { meanwhile: (f) => send(f, opener) });
+    assert.ok(before.includes(group), `${group} is up`);
+    assert.deepEqual(closing, []);
+  }
+});
+test("nor does the health orb's cure", async (t) => {
+  const f = await betrayal(t);
+  f.player.getInventory().adds(I.ANTIPOISON_4_, 1);
+  h.core.CombatFactory.poisonEntity(f.player, 6);
+  assert.equal(f.player.isPoisoned(), true);
+  await f.connection.dispatch([button(ORBS, 9)]);
+  f.connection.processTurnPackets();
+  assert.deepEqual([said(f), amount(f, "ANTIPOISON_4_")], [BLIMEY, 1]);
 });
 
 const LEASH = "It seems your pet has broken free of his leash, Azzanadra.", APOLOGY = "Well, adventurer, it seems I owe you an apology.";

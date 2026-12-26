@@ -50,10 +50,19 @@ the pigeon scene (243/1002824 tick 18820, 243/1002939 tick 674) and the Smokey C
 ## Scenes that wait for a line
 
 Many quest scenes go on only from the continue of their own line, so a click that closed it would leave the player held.
-They register `holdSceneClicks(api, inScene)` (`plugins/quests/QuestScenes.js`): while `inScene(player)` is true, Escape,
-a world click, the run toggle and the clicks that close a chat above do nothing. A click on the ground is refused in a
-recorded cutscene (rsprox 1703 tick 17316); the rest is ours, as no recording shows a player trying it there. Leave out
-the parts where the player is free, such as a fight or a menu that can be walked off.
+They register `holdSceneClicks(api, inScene)` (`plugins/quests/QuestScenes.js`). While `inScene(player)` is true, these do
+nothing:
+
+- Escape, a world click, walking by key, the run toggle and the clicks that close a chat above;
+- a button that puts a question in the line's place, teleports, or opens a window whose cross closes the chat too: All
+  Settings, the character summary's and the diaries' rows, the pages of the channels tab, the XP drops' setup;
+- a typed command that opens such a window, such as `::settings`.
+
+Buttons that close nothing keep working: the settings tab's sliders and switches, the attack styles, the music. A window
+that was up before the scene can't be closed in it, so a scene that can begin under one closes it first
+(`sendInterfaceRemoval`). A click on the ground is refused in a recorded cutscene (rsprox 1703 tick 17316); the rest is
+ours, as no recording shows a player trying it there. Leave out the parts where the player is free, such as a fight or a
+menu that can be walked off.
 
 A quest that keeps its own record of who is in a scene drops it on every way out, not only at the scene's last line, or the
 clicks stay held outside. `holdSceneClicks`' third argument, `died(player)`, runs when a player dies in the scene, and

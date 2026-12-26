@@ -808,6 +808,7 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
         syncVarbits(p);
         p.setAttribute("desert-treasure-ii:final-cutscene-started", true);
         sender(p).sendHideNpcOps?.(true);
+        sender(p).sendInterfaceRemoval();
         const area = dt2.enterFinalRoom(p);
         cutscenes.set(p, area);
         const smith = dt2.spawnFinalActor(p, N.ASGARNIA_SMITH_3, ...HORN_SMITH_TILE);
@@ -949,6 +950,7 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
     sender(p).sendEntityHintRemoval?.(false);
     dt2.syncNativeProgress(p);
     cutscenes.set(p, p.getAttribute(A.FINAL_ROOM));
+    sender(p).sendInterfaceRemoval(); // a window opened in the fight, whose cross would close his talk
     darken(p);
     blankBox(p);
     scene(p, "aftermath", [

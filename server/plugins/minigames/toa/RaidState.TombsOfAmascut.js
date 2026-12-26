@@ -93,6 +93,9 @@ function areaClass() {
   const { PrivateArea, Boundary } = Shared.core();
   const { TOMBS_REGION, TOMBS_PLANES } = Shared;
   AreaClass = class TombsOfAmascutArea extends PrivateArea {
+    /** Whatever opened it (a chat option runs as no plugin): Deadman knows a raid by it. */
+    pluginName = "TombsOfAmascut";
+
     constructor(raid) {
       super(TOMBS_PLANES.map((z) =>
         new Boundary(TOMBS_REGION.minX, TOMBS_REGION.maxX, TOMBS_REGION.minY, TOMBS_REGION.maxY, z)));

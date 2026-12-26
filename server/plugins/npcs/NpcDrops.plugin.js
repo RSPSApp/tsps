@@ -1467,7 +1467,8 @@ function describeDrops(event) {
   });
 }
 
-function dropFor(player, npc, npcId, location, damagers = []) {
+/** `player`'s loot from a kill; `killer`: for whom the kill counts, if not for them ("npc-drops:claim"). */
+function dropFor(player, npc, npcId, location, damagers = [], killer = player) {
   const table = tableForNpc(npcId, player, npc);
   if (!itemOnGroundManager) {
     return 0;
@@ -1477,7 +1478,7 @@ function dropFor(player, npc, npcId, location, damagers = []) {
   const drops = table ? rollTable(table, player, npc) : [];
   // Loot that depends on where or what the NPC was rather than its table (the Catacombs of
   // Kourend's totem pieces and shards), added before anything below reads the drops.
-  pluginApi?.emitCustomEvent("npc-drops:add", { player, npc, npcId, drops });
+  pluginApi?.emitCustomEvent("npc-drops:add", { player, killer, npc, npcId, drops });
   // Drops that depend on the killer's progress (Warriors' Guild defenders) are edited in place.
   // `damagers`: every player who damaged the npc (an Ironman gets nothing when others helped).
   pluginApi?.emitCustomEvent("npc-drops:roll", { player, npc, npcId, drops, damagers });
@@ -1809,7 +1810,7 @@ module.exports = {
       }
       try {
         ensureDrops();
-        dropFor(claim.killer, npc, id, npc.getLocation(), damagers ?? []);
+        dropFor(claim.killer, npc, id, npc.getLocation(), damagers ?? [], killer);
       } catch (error) {
         console.error("[NpcDrops] failed to roll drops for npc", id, error);
       }

@@ -236,7 +236,8 @@ bit and 1 in 200, which a listener may unlock or shorten; the toggle-off always 
     and roll for a superior (Wiki, Superior slayer monster: any player with partial credit). A half whose player has no
     task for the monster goes to nobody.
   - **The loot** is still the most damage's alone, and so is the roll for a brimstone or Larran's key or a Slayer's
-    enchantment (ours).
+    enchantment (ours). A Chaos Temple zombie pirate's loot can go to an Ironman group instead (`docs/ironman.md`); then
+    nobody has that roll.
   - **Ironmen** another player helped get half at most, even with the most damage and the last attack: `docs/ironman.md`.
     Content can lower a player's share the same way, on `slayer:kill-share` `{ player, damagers, share }`.
 - **Counted as the task's by an encounter** (`slayer:on-task-match`: the Fight Caves' monsters on a

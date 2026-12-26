@@ -17,7 +17,9 @@ const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
 const { World } = require("../dist/game/World");
+const { CacheDefinitions } = require("../dist/game/cache/CacheDefinitions");
 const Groups = require("../plugins/interface/grouping/Store.Grouping");
+const Slayer = require("../plugins/skills/slayer/Data.Slayer");
 
 const TEMPLE = [3240, 3610], CAVES = [3213, 10191];
 const PIRATE = 13491, MALEDICTUS = 11246;
@@ -25,7 +27,7 @@ const GREATER_GHOST = (218 << 16) | 195; // the spellbook's Resurrect Greater Gh
 const NO_LOOT = "As an Ironman, you don't get loot if other players helped you kill the monster.";
 let core, I, api;
 let next = 0;
-/** The loot the next pirate rolls, in place of its random one. */
+/** The loot the next pirate rolls, in place of its random one; what a Slayer task adds stays. */
 let pirateLoot = [];
 /** Monster -> the last hit that hurt it. */
 const lastHit = new WeakMap();
@@ -42,7 +44,7 @@ before(async () => {
   api = PM.createApi("IronSharedKillTest");
   api.onCustomEvent("combat:damage-applied", ({ target, hit }) => { lastHit.set(target, hit); });
   api.onCustomEvent("npc-drops:add", ({ npcId, drops }) => {
-    if (npcId === PIRATE) drops.splice(0, drops.length, ...pirateLoot.map(([itemId, amount]) => ({ itemId, amount })));
+    if (npcId === PIRATE) drops.splice(0, drops.length, ...drops.filter((drop) => drop.slayer), ...pirateLoot.map(([itemId, amount]) => ({ itemId, amount })));
   });
   api.onCustomEvent("grouping:same-group", (query) => {
     if (mates.has(query.player.getUsername()) && mates.has(query.other.getUsername())) query.same = query.ironman = true;
@@ -289,6 +291,35 @@ test("the kill itself counts for whoever did the most damage alone, and a mate f
   const groups = await struckBy(t, [[first, 20], [third, 13], [second, 4], [fourth, 12]]);
   assert.equal(groups.killer, first.player);
   assert.deepEqual([first, second, third, fourth].map(groups.of), [[], [], shareOf(25, 49), []]);
+});
+
+/** Puts the player on a task of Krystilia's for 50 pirates; answers how many they still have to kill. */
+function onPirateTask({ player }) {
+  const sender = player.getPacketSender(), id = [...Slayer.get().taskById.values()].find(({ displayName }) => displayName === "Pirates").id;
+  for (const [name, value] of [["slayer_target", id], ["slayer_count", 50], ["slayer_count_original", 50]]) sender.sendConfig(CacheDefinitions.getVarpId(name), value);
+  sender.sendVarbit(CacheDefinitions.getVarbitId("slayer_master"), 7);
+  return () => sender.getVarp(CacheDefinitions.getVarpId("slayer_count"));
+}
+
+test("what a Slayer task adds to a pirate's loot goes with the loot: nobody has it when that is a group's and the kill another player's", async (t) => {
+  const [first, second] = group(t), outsider = enter(t, TEMPLE), helper = enter(t, TEMPLE);
+  const left = [first, second, outsider, helper].map(onPirateTask);
+  const extras = ["slayer_wilderness_key", "slayer_enchantment"].map((obj) => [CacheDefinitions.getObjId(obj), 1]);
+  const winning = async (blows) => {
+    pirateLoot = LOOT();
+    const random = t.mock.method(Math, "random", () => 0); // every roll wins
+    const kill = await struckBy(t, blows);
+    random.mock.restore();
+    return kill;
+  };
+  const own = await winning([[helper, 15], [outsider, 20]]);
+  assert.deepEqual([own.of(outsider), own.of(helper)], [[...extras, ...LOOT()], []], "the kill and the loot are one player's");
+  assert.deepEqual(left.map((count) => count()), [50, 50, 49, 50]);
+
+  const kill = await winning([[first, 15], [second, 15], [outsider, 20]]);
+  assert.equal(kill.killer, outsider.player);
+  assert.deepEqual([kill.of(first), kill.of(second), kill.of(outsider)], [shareOf(30, 50), [], []]);
+  assert.deepEqual(left.map((count) => count()), [50, 50, 48, 50], "the kill is the outsider's");
 });
 
 test("Ironmen without a group never count together", async (t) => {

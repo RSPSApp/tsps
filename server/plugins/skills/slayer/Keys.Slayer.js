@@ -22,7 +22,8 @@
  * own loot, added before "npc-drops:roll". A key stands first in it, a brimstone key before a Larran's: live tells the
  * loot tracker and the chat of it with the rest (rsprox 2960 tick 1149, main game; 3329 and 821, Grid Master event
  * worlds: all 182 kills with a key). An enchantment comes after the bones (rsprox 1545 tick 6262, the one such kill
- * found). Only the player who gets a shared kill's loot rolls for one (ours).
+ * found). Only the player who gets a shared kill's loot rolls for one (ours), and nobody does when that isn't the one the
+ * kill counts for (a zombie pirate's loot for an Ironman group, ZombiePirates.plugin.js).
  *
  * A kill credited before its loot (`lootLater`: the Alchemical Hydra) has its drop rolled with the credit and added as
  * its death event comes. A kill whose loot is not rolled on its death (the Maggot King's, a sea creature's) leaves the
@@ -121,13 +122,15 @@ function roll({ player, npc, npcId, offTask }, random = Math.random) {
 
 /**
  * "npc-drops:add", and "slayer:kill-drops" { player, npc, npcId, drops } from a plugin that rolls a kill's loot itself
- * (revenants, the Wilderness bosses): the killer's drops join the kill's. NpcDrops hears a death before
- * Tasks.Slayer.js takes it off the task. `slayer` marks them for a monster with loot of its own (SlayerDrops.NpcDrops.js).
+ * (revenants, the Wilderness bosses): the killer's drops join the kill's. With a `killer` who isn't the `player` the loot
+ * is somebody else's than the kill, which then has none. NpcDrops hears a death before Tasks.Slayer.js takes it off the
+ * task. `slayer` marks them for a monster with loot of its own (SlayerDrops.NpcDrops.js).
  */
-function joinLoot({ player, npc, npcId, drops }) {
+function joinLoot({ player, killer = player, npc, npcId, drops }) {
   const death = deaths.at(-1);
-  if (!npc || death?.npc !== npc || death.killer !== player || death.rolled || !Array.isArray(drops)) return;
+  if (!npc || death?.npc !== npc || death.killer !== killer || death.rolled || !Array.isArray(drops)) return;
   death.rolled = true;
+  if (killer !== player) return;
   let items = [];
   const held = waiting.get(npc);
   if (held?.player === player) {

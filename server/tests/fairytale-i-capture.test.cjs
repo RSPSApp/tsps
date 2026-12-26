@@ -125,6 +125,18 @@ test("a gardener's 'Would you look after my crops for me?' during the quest asks
   }
 });
 
+test("a gardener whose tree has grown offers to chop it down during the quest too, as after it", async (t) => {
+  const Data = require("../plugins/skills/farming/Data.Farming"), Patches = require("../plugins/skills/farming/Patches.Farming");
+  const f = h.actor(t, { stage: 10, at: [3192, 3233, 0] });
+  const patch = Data.CACHE.patches.find((p) => p.type === "TREE" && Math.abs(p.x - 3193) <= 6 && Math.abs(p.y - 3231) <= 6);
+  Object.assign(Patches.stateFor(f.player, patch), { crop: "OAK", status: "grown" });
+  const fayeth = h.spawn(f, N.FAYETH, [3193, 3233, 0]);
+  const said = await h.converse(f, () => h.talk(f, fayeth), ["Would you chop my tree down for me?"]);
+  assert.deepEqual(said.slice(0, 2), [`MENU[Select an option]: ${QUEST_MENU.replace(LOOK_AFTER, "Would you chop my tree down for me?")}`,
+    "PLAYER: Would you chop my tree down for me?"]);
+  assert.equal(f.player.getDialogueManager().getCurrent()?.getTitle?.(), "Pay 200 Coins to have your tree chopped down?");
+});
+
 // The quest's page lists these three without an answer (Wiki: `quest=No`); they are the gardener's ordinary talk.
 test("every gardener's advice, 'Can you sell me something?' and 'I'll come back another time.' are answered during the quest too", async (t) => {
   const farmers = [...Object.entries(N)].filter(([, id]) => Number.isInteger(id) && id >= 2663 && id <= 2689 && id !== 2668)

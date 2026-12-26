@@ -186,7 +186,8 @@ they belong, wherever they have wandered. Talk-to opens the gardener's menu
     the Continue opens the Farming Supplies shop (Fayeth 1000149 tick 1863, Garth 03030 tick 4108). Since 25
     September 2024 every farmer who protects crops sells through that shop (Wiki, Elstan's changes).
   - During Fairytale I the quest plays its own menu, with "Are you a member of the Group of Advanced Gardeners?"
-    first (1001455 tick 779). The other four are answered as here, and the advice returns to the quest's menu.
+    first (1001455 tick 779). The other four are answered as here, and the advice returns to the quest's menu. Ours: with
+    a grown tree that menu offers to chop it down too; the quest's Wiki page only has the crops question.
 - **Recorded difference:** live's Farming Supplies holds 500 of each item, listed dibber, rake, trowel, watering
   can, plant pot, compost, plant cure (1000149, 03030). `shops.json` has a 2,000,000,000 stock in another order.
 - **A grown tree:** "Pay 200 Coins to have your tree chopped down?" (Yes./No.).

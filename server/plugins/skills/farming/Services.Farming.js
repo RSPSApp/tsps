@@ -759,9 +759,7 @@ function farmingNpc(event) {
     event.handled = true;
     if (action === "talk-to") {
         // Talk-to is the gardener's menu (Gardeners.Farming); its questions come back to gardenerTalkAction.
-        const mine = gardenedPatches(player, npc, definition);
-        const grown = mine.filter(p => grownTree(player, p));
-        Gardeners.talk(player, npc, definition, { chop: grown.length > 0, lookAfter: grown.length < mine.length });
+        Gardeners.talk(player, npc, definition, gardenerQuestions(player, npc, definition));
         return;
     }
     if (!relevant.length) {
@@ -828,6 +826,12 @@ function grownTree(player, p) {
     const state = Patches.stateFor(player, p);
     const crop = state.crop && Data.CROPS.get(state.crop);
     return !!crop && state.status === "grown" && (Data.WOOD_TREES.has(crop.type) || crop.type === "FRUIT_TREE");
+}
+/** What the gardener's menu asks (Gardeners.menu): to chop a tree of theirs that has grown, to look after any other patch. */
+function gardenerQuestions(player, npc, definition) {
+    const mine = gardenedPatches(player, npc, definition);
+    const grown = mine.filter(p => grownTree(player, p));
+    return { chop: grown.length > 0, lookAfter: grown.length < mine.length };
 }
 const COMPASS = { north: "northern", south: "southern", east: "eastern", west: "western",
     "north-west": "northwestern", "north-east": "northeastern", "south-west": "southwestern", "south-east": "southeastern" };
@@ -1192,4 +1196,4 @@ function removeOneProduce(player, event, item, name) {
     return true;
 }
 
-Object.assign(module.exports, { gardenerTalkAction, cropRewards, binValue, binAction, useBottomless, farmingItemPair, growSeedlings, waterContainers, humidified, farmingItemOnNpc, farmingNpc, leprechaunDialogueAction, leprechaunDialogueCondition, farmingItemAction, storeTool, takeBinStep, settingClicked, settingsLogin, setBarbarianStage, setAutoSmashPots });
+Object.assign(module.exports, { gardenerTalkAction, gardenerQuestions, cropRewards, binValue, binAction, useBottomless, farmingItemPair, growSeedlings, waterContainers, humidified, farmingItemOnNpc, farmingNpc, leprechaunDialogueAction, leprechaunDialogueCondition, farmingItemAction, storeTool, takeBinStep, settingClicked, settingsLogin, setBarbarianStage, setAutoSmashPots });

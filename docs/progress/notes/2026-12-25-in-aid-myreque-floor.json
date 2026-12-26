@@ -1,4 +1,0 @@
-{
-  "item": "Quests/In Aid of the Myreque",
-  "note": "2026-12-25, branch fix/in-aid-of-the-myreque-rsprox-parity: with a full pack the library's books and Drezel's key lie on the floor for the player alone for 200 ticks, as live leaves them (rsprox.net 365, 3060 t3667); a lost crate asked for with a full pack says there is no room (ours)."
-}

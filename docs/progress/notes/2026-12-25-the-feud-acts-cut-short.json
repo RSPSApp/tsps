@@ -1,7 +1,0 @@
-{
-  "item": "Quests/The Feud",
-  "note": "2026-12-25, branch review/the-feud-r3: hiding behind the cactus, the villa's door, the safe, the pockets, the knock-out, the snake charm and the poisoned beer give nothing to a player who is moved, on a forced movement, teleports, dies or logs out before they end; hiding, the door, the safe and charming also end with a step away, and hiding, the door and charming when another box or window opens. A box, window or prompt opened over the safe stays, also at the seventh turn, and the safe gives nothing under it. A pocket needs its Thieving level and its room as it is picked, and a knock-out 30 Thieving. Ours, no public recording shows it.",
-  "implementedIn": [
-    "server/tests/the-feud-exits.test.cjs"
-  ]
-}

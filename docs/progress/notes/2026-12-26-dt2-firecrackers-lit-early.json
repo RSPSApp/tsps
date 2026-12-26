@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Desert Treasure II - The Fallen Empire",
-  "note": "2026-12-26, branch fix/ghorrock-firecrackers-lit-early: the firecrackers of Ghorrock Prison were saved as lit at the click, and the quest's progress two ticks later. A logout or a server stop in between left a save in which they could never be lit again. Coming back into the prison before the defence has begun makes them unlit again, which also frees anyone already saved like that. Verified by server/tests/dt2-sucellus-prison.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/tests/dt2-sucellus-prison.test.cjs"
-  ]
-}

@@ -1,4 +1,0 @@
-{
-  "item": "Quests/Fairytale II - Cure a Queen",
-  "note": "2026-12-25, branch fix/fairytale-ii-rsprox-parity: A Gorak's attack sounds 2867, and the claws of the quest's kill lie for their killer alone for 200 ticks and never turn public. rsprox.com e4097f31 t5678-5746, bd5a527f t8758-8831 (revision 243, normal worlds). Verified by server/tests/fairytale-ii-gorak.test.cjs. Task statuses unchanged."
-}

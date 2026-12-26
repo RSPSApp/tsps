@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Current Affairs",
-  "note": "2026-12-25, branch review/current-affairs-r2: The tiny net takes the earlier slot (3467 t4606, a1f3 t1003, ec55 t4037). Replacements follow the same order by inference.",
-  "implementedIn": [
-    "server/plugins/quests/quests/CurrentAffairs.Quest.js",
-    "server/tests/current-affairs-recordings.test.cjs"
-  ]
-}

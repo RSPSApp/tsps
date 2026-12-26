@@ -1,5 +1,0 @@
-{
-  "item": "Core engine/Accounts & sessions",
-  "note": "2026-12-25, branch fix/three-word-names-782: a name of three or four words is shown with spaces everywhere (https://github.com/RSPSApp/tsps/issues/782). The friends chat of an owner who is offline said \"Ab Cd_Ef\". A row in Bans.txt or Mutes.txt with underscores for the spaces of the name (\"A B_C_D\", \"ab_cd_ef\") holds, however many there are, and ::unban and ::unmute remove it. Save keys and stored names are unchanged, so nothing is migrated. Remaining on the issue: the idle logout is the client's, the server has no limit of its own.",
-  "implementedIn": ["server/tests/three-word-names-782.test.cjs"]
-}

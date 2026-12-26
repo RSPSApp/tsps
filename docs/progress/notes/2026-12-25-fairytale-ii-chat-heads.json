@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Fairytale II - Cure a Queen",
-  "note": "2026-12-25, branch fix/fairytale-ii-rsprox-parity: 104 lines have the chat head animation the recordings send. The co-ordinator's speech on the rings has its present words, without a ring's protection, and the Queen's thanks break where the player's name leaves the fourth row. Six rsprox.com recordings, revision 243, normal worlds (docs/quests/fairytale-ii-cure-a-queen/README.md). Verified by server/tests/fairytale-ii-chat-heads.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/data/fairytale-ii-chatheads.json"
-  ]
-}

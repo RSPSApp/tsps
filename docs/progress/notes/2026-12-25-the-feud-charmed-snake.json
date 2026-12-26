@@ -1,7 +1,0 @@
-{
-  "item": "Quests/The Feud",
-  "note": "2026-12-25, branch review/the-feud-r3: three ticks before the catch the player steps onto the snake's tile (rsprox.com 32902c15, t32319; 286705da, t735), and the full basket takes the empty one's slot (32902c15, t32322; 286705da, t738).",
-  "implementedIn": [
-    "server/tests/the-feud-recordings.test.cjs"
-  ]
-}

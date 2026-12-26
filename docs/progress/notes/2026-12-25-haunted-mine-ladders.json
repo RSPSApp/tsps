@@ -1,4 +1,0 @@
-{
-  "item": "Quests/Haunted Mine",
-  "note": "2026-12-25, branch fix/haunted-mine-rsprox-parity: the mine's ladders lead from the tile they are climbed on to the same tile of the next level, as in recording 73c0ea1a ticks 793-1301 and ade3a5a1 ticks 679-906, in place of one landing for each ladder. Verified by server/tests/haunted-mine-capture.test.cjs and server/tests/remaining-mine-exiles-parity.test.cjs. Task statuses unchanged."
-}

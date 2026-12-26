@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Horror from the Deep",
-  "note": "2026-12-24, branch fix/horror-from-the-deep-rsprox-parity: the dagannoth mother fires her spines from up to ten tiles off (two hits of up to 12, every four ticks, projectile 294, sound 1623) unless Protect from Missiles is on, when she walks in and bites; before, she only bit. Both bosses get a hitpoint back every 20 ticks and have their recorded hit, bite and death sounds, the red overhead has its sixth k, and the pick-up sound at the mother's landing is gone (rsprox.com 5d4fad13f5f447e281cab63cdba12507 ticks 14639-15096, 1a591ab3cbb643cba9f693cd25873639 ticks 1522-1763, 062f9a696a544b7aaf2d622c1e1929ff ticks 4071-4360, bddf481588aa420ea6249abd7f2f843b ticks 2045-2552). Beside a player whose prayer has run out she bites on (bddf481588aa420ea6249abd7f2f843b ticks 2308-2550). From the Wiki: the maximum hits, her spines against Protect from Melee, and the first dagannoth leaving after ten minutes. Verified by server/tests/horror-from-the-deep-fights.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/horrorfromthedeep/Mother.HorrorFromTheDeep.js"
-  ]
-}

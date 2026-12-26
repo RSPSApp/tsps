@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Shadows of Custodia",
-  "note": "2026-12-25, branch review/shadows-of-custodia-r2: the ways into the den and home, the cast and the hammering hold the player against clicks and let go of one who dies, teleports, is moved, logs out or gets another chat, instead of carrying them on. Den entry sets busy until fade-in. The minimap stays dark from one tick after the box through the move home. The exits are our own choice; no public recording leaves a scene. Existing task statuses unchanged.",
-  "implementedIn": [
-    "server/tests/shadows-of-custodia-scene-exits.test.cjs"
-  ]
-}

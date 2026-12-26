@@ -1,7 +1,0 @@
-{
-  "item": "World, NPCs & transport/Balloon transport",
-  "note": "2026-12-26, branch fix/grand-tree-balloon-pilot: once Monkey Madness II has started, Assistant Le Smith is gone from the Grand Tree's balloon and only Assistant Lori stands there (Wiki, Assistant Le Smith). It holds at the start, a login, a reset, the completion and a route opened afterwards. Existing task statuses are unchanged.",
-  "implementedIn": [
-    "server/tests/mm2-live-stage.test.cjs"
-  ]
-}

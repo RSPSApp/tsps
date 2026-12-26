@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Current Affairs",
-  "note": "2026-12-25, branch fix/current-affairs-rsprox-parity: Beside the aquarium the mayor is caught as the click is answered (rsprox.com a1f3b1ae t1023, ec55f06b t4059); not a tick later; after a walk it still comes two ticks after the last step (rsprox.net 3467 t4623-4625). A player taken away or with a window opened before then catches nothing.",
-  "implementedIn": [
-    "server/plugins/quests/quests/CurrentAffairs.Quest.js",
-    "server/tests/current-affairs-catch.test.cjs"
-  ]
-}

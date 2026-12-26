@@ -1,4 +1,0 @@
-{
-  "item": "Quests/Fairytale II - Cure a Queen",
-  "note": "2026-12-25, branch fix/fairytale-ii-rsprox-parity: The first star flower comes up 46 ticks after landing, and all of them on the 26 tiles the recordings have them on, about one in six ticks, sixteen at most (that limit is ours). rsprox.com bd5a527f t8597-8742, e4097f31 t5477-5665 (revision 243, normal worlds). Verified by server/tests/fairytale-ii-star-flowers.test.cjs. Task statuses unchanged."
-}

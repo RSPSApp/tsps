@@ -1,4 +1,0 @@
-{
-  "item": "Quests/In Aid of the Myreque",
-  "note": "2026-12-25, branch fix/in-aid-of-the-myreque-rsprox-parity: Darkness of Hallowvale's start follows the completion scroll only when the player closes it, not when they walk off, teleport or die (docs/quest-completion.md)."
-}

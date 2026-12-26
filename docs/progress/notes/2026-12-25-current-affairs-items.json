@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Current Affairs",
-  "note": "2026-12-25, branch fix/current-affairs-rsprox-parity: A quest item counts as lost only when it is nowhere: pack, bank, ground, grave or Death's Office, and a duck still out at sea counts as the player's. Each hand-out needs its room, or nothing is given and no stage moves; the items a box takes are checked again at that box; the mayor can't be caught before Arhein asks for one, nor a second while the first is kept. Form 7r4-5h not taken for want of room is handed over on the next talk. The refusals with words are the Wiki's, the rest is ours.",
-  "implementedIn": [
-    "server/plugins/quests/quests/CurrentAffairs.Quest.js",
-    "server/tests/current-affairs-items.test.cjs"
-  ]
-}

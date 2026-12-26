@@ -1,4 +1,0 @@
-{
-  "item": "Quests/Haunted Mine",
-  "note": "2026-12-25, branch fix/haunted-mine-rsprox-parity: a glowing fungus turns to ashes on the tick its player lands outside the mine, as in recordings 73c0ea1a tick 2019, 8904ca58 tick 3217 and ade3a5a1 tick 1585; it used to vanish as the teleport began. Every way out does it, and each fungus carried. A fungus in the cart comes out of the cart searched, once. Verified by server/tests/haunted-mine-capture.test.cjs. Task statuses unchanged."
-}

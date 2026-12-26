@@ -1,8 +1,0 @@
-{
-  "item": "Quests/A Night at the Theatre",
-  "note": "2026-12-25, branch fix/theatre-quest-stages: varbit 12276 between the spider eggs and the hespori bark is sent as rsprox 1695 has it: 34 after the second memory, 36 after the third and 38 once the Mysterious Stranger asks for the bark. It lagged by one stage, so 38 was never sent. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/ANightAtTheTheatre.Quest.js",
-    "server/tests/quest-stages-native.test.cjs"
-  ]
-}

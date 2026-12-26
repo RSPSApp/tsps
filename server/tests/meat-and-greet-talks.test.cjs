@@ -167,6 +167,25 @@ async function atKeypad(t) {
   return f;
 }
 
+for (const kind of ["an amount prompt", "a text prompt"]) {
+  test(`answering ${kind} before continuing Sure thing! prevents the keypad on the same tick`, async (t) => {
+    const f = await beforeKeypad(t), group = chat(f), was = progress(f);
+    const { open, answer: [sent, got] } = WINDOWS[kind];
+    f.answers = [];
+    open(f);
+    await packet(f, sent);
+    assert.deepEqual(f.answers, [got]);
+    await continueNow(f, group);
+    assert.notEqual(f.player.getInterfaceId(), KEYPAD);
+    assert.equal(f.player.getDialogueManager().isActive(), false);
+    await packet(f, number(CODE));
+    h.ticks(f, 2);
+    assert.deepEqual(f.answers, [got]);
+    assert.deepEqual(progress(f), was);
+    assert.equal(h.shown(f), null);
+  });
+}
+
 test("the keypad opens on the tick of the line's continue, as recorded, and takes the code once", async (t) => {
   const f = await beforeKeypad(t), scripts = [], sender = f.player.getPacketSender(), send = sender.sendClientScript;
   t.mock.method(sender, "sendClientScript", function (...args) { scripts.push(args[0]); return send.apply(this, args); });

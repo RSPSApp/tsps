@@ -163,6 +163,16 @@ module.exports = function createTalks(api, PAGE) {
    */
   function answered(input) {
     const { player, packet } = input;
+    if (packet?.type === "dialogue_amount" || packet?.type === "dialogue_input") {
+      // The network clears the replacement action after dispatch. Leave its answer unhandled.
+      const talk = latest.get(player);
+      if (talk && alive(player, talk)) {
+        const index = packet.type === "dialogue_amount" ? 0 : 1;
+        const action = promptsOf(player)[index];
+        if (action !== null && action !== talk.prompts[index]) close(player, talk);
+      }
+      return;
+    }
     if (packet?.type !== "dialogue_continue") return;
     const sender = player.getPacketSender(), talk = latest.get(player);
     if (packet.widgetId >>> 16 !== sender.getChatboxGroupId() || !owners.has(sender.getChatboxOwner())) return;

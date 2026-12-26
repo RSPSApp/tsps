@@ -127,6 +127,8 @@ function harness(questModule, completedQuests = new Set()) {
     choice: (p, npcId, option) => api.emitCustomEvent('npc-dialogue:choice', { player: p, npcId, option }),
     line: (p, npcId, text) => { const event = { player: p, npcId, text }; api.emitCustomEvent('npc-dialogue:line', event); return event; },
     action: (p, npcId, stepId, kind) => { const event = { player: p, npcId, stepId, kind }; api.emitCustomEvent('npc-dialogue:action', event); return event; },
+    /** Lines as they are shown: what each brings happens then. */
+    show(p, npcId, ...texts) { for (const text of texts) this.line(p, npcId, text).before?.(); },
     itemOnNpc(p, npcId, itemId) { const event = { player: p, npcId, itemId, target: { getId: () => npcId } }; for (const fn of hooks.onItemOnNpc ?? []) fn(event); return event; },
     itemOnItem(p, usedItemId, usedWithItemId) { const event = { player: p, usedItemId, usedWithItemId }; for (const fn of hooks.onItemOnItem ?? []) fn(event); return event; },
     itemOnObject(p, itemId, objectId) { const event = { player: p, itemId, objectId }; for (const fn of hooks.onItemOnObject ?? []) fn(event); return event; },
@@ -301,8 +303,8 @@ test('Throne of Miscellania: Astrid uses the dance and bow, and switching heirs 
   h.emit('npc-dialogue:hook', { player: p, npcId: N.KING_VARGAS, hook: 'quest:throne-of-miscellania:start' });
   h.choice(p, N.KING_VARGAS, "I want to earn Princess Astrid's approval.");
   assert.equal(p.varbits.get(14607), 0);
-  h.variant(N.PRINCESS_ASTRID, p);
-  for (const answer of ['Archery is a noble art!', "He's been very helpful.", 'Hahahaha!']) h.choice(p, N.PRINCESS_ASTRID, answer);
+  h.show(p, N.PRINCESS_ASTRID, 'That is true. However, I am willing to give you a chance; if you impress me enough, I will consider trusting you as our regent.',
+    "I'm so glad you agree!", 'Yes, my father made a wise decision when he chose him to be his advisor.', "How do you know I wouldn't hit you as well?");
   p.items.set(I.ASSORTED_FLOWERS, 1);
   h.itemOnNpc(p, N.PRINCESS_ASTRID, I.ASSORTED_FLOWERS);
   p.moveTo(new core.Location(2502, 3867, 1));
@@ -310,14 +312,13 @@ test('Throne of Miscellania: Astrid uses the dance and bow, and switching heirs 
   assert.equal(p.varbits.get(96), 0, 'the clap is Brand only');
   h.emit('player:emote', { player: p, slot: 12 });
   assert.equal(p.varbits.get(96), 1);
-  h.variant(N.PRINCESS_ASTRID, p);
-  for (const answer of ['That sounds like a good idea.', 'What happened next?', "I'm quite fond of it myself."]) h.choice(p, N.PRINCESS_ASTRID, answer);
+  h.show(p, N.PRINCESS_ASTRID, 'Very well, Princess.', 'Thank you.', 'He realised that neither of us have an army.', "It's good to know someone who shares my interests.");
   p.items.set(I.SHORTBOW, 1);
   h.itemOnNpc(p, N.PRINCESS_ASTRID, I.SHORTBOW);
   assert.equal(p.varbits.get(95), 1);
   assert.equal(p.items.get(I.SHORTBOW), 0);
-  h.variant(N.PRINCESS_ASTRID, p);
-  for (const answer of ["It's a lovely little country.", 'And what a great bard he makes!', "I suppose you don't have much opportunity to."]) h.choice(p, N.PRINCESS_ASTRID, answer);
+  h.show(p, N.PRINCESS_ASTRID, 'Not yet, my dear; let us just say you have made it onto the shortlist.',
+    "I'm glad you like it.", 'Haha! Oh yes, quite the bard, he is.', 'Exactly! Perhaps you could take me with you sometime, dear.');
   assert.deepEqual([p.varbits.get(91), p.varbits.get(92), p.varbits.get(93)].map(Boolean), [true, true, true]);
   h.emit('player:emote', { player: p, slot: 17 });
   p.items.set(I.GOLD_RING, 1);

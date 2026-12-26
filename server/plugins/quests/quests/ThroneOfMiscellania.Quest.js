@@ -429,7 +429,7 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
   ]);
   const RANDOM_CONDITION_BITS = new Map([...BRAND_RANDOM_CONDITIONS, ...ASTRID_RANDOM_CONDITIONS]);
 
-  // The correct answers to the random courtship dialogues: text -> [bit, affection].
+  // Brand's correct answers to the random courtship dialogues: text -> [bit, affection].
   const BRAND_ANSWERS = new Map([
     ["Be still, my heart.", [BIT_S1_D1, 1]],
     ["They don't understand your poetry as I do.", [BIT_S1_D2, 1]],
@@ -441,25 +441,13 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
     ["I wouldn't presume to have the skill...", [BIT_S3_D2, 1]],
     ["I'm glad to hear it.", [BIT_S3_D3, 1]],
   ]);
-  const ASTRID_ANSWERS = new Map([
-    ["Archery is a noble art!", [BIT_S1_D1, 1]],
-    ["Hahahaha!", [BIT_S1_D2, 1]],
-    ["He's been very helpful.", [BIT_S1_D3, 1]],
-    ["That sounds like a good idea.", [BIT_S2_D1, 1]],
-    ["What happened next?", [BIT_S2_D2, 1]],
-    ["I'm quite fond of it myself.", [BIT_S2_D3, 1]],
-    ["It's a lovely little country.", [BIT_S3_D1, 1]],
-    ["And what a great bard he makes!", [BIT_S3_D2, 1]],
-    ["I suppose you don't have much opportunity to.", [BIT_S3_D3, 1]],
-  ]);
-  const RANDOM_COURT_VARIANTS = new Set([
-    V_BRAND_S1,
-    V_BRAND_S2,
-    V_BRAND_S3,
-    V_ASTRID_S1,
-    V_ASTRID_S2,
-    V_ASTRID_S3,
-  ]);
+  const RANDOM_COURT_VARIANTS = new Set([V_BRAND_S1, V_BRAND_S2, V_BRAND_S3]);
+  /**
+   * The bits behind varbits 88-93 with Princess Astrid, in that order: her own numbering, not the transcript's
+   * (f239706f: archery 88, ruling 89, history 90; brother 91, battle 92, Miscellania 93). Brand's are unrecorded.
+   */
+  const ASTRID_VARBIT_BITS = [BIT_S2_D3, BIT_S2_D1, BIT_S2_D2, BIT_S3_D2, BIT_S3_D3, BIT_S3_D1];
+  const BRAND_VARBIT_BITS = [BIT_S2_D1, BIT_S2_D2, BIT_S2_D3, BIT_S3_D1, BIT_S3_D2, BIT_S3_D3];
 
   // Action / message step ids.
   const ACTION_CHANGE_HEIRS_AFTER_TRUST = "jIyvWM";
@@ -625,12 +613,9 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
     sender.sendVarbit(VARBIT_S1_D1, flag(BIT_S1_D1));
     sender.sendVarbit(VARBIT_S1_D2, flag(BIT_S1_D2));
     sender.sendVarbit(VARBIT_S1_D3, flag(BIT_S1_D3));
-    sender.sendVarbit(VARBIT_S2_D1, flag(BIT_S2_D1));
-    sender.sendVarbit(VARBIT_S2_D2, flag(BIT_S2_D2));
-    sender.sendVarbit(VARBIT_S2_D3, flag(BIT_S2_D3));
-    sender.sendVarbit(VARBIT_S3_D1, flag(BIT_S3_D1));
-    sender.sendVarbit(VARBIT_S3_D2, flag(BIT_S3_D2));
-    sender.sendVarbit(VARBIT_S3_D3, flag(BIT_S3_D3));
+    const topics = partner(player) === PARTNER_BRAND ? BRAND_VARBIT_BITS : ASTRID_VARBIT_BITS;
+    [VARBIT_S2_D1, VARBIT_S2_D2, VARBIT_S2_D3, VARBIT_S3_D1, VARBIT_S3_D2, VARBIT_S3_D3]
+      .forEach((varbit, index) => sender.sendVarbit(varbit, flag(topics[index])));
     sender.sendVarbit(VARBIT_S1_GIVE, flag(BIT_S1_GIVE));
     sender.sendVarbit(VARBIT_S2_GIVE, flag(BIT_S2_GIVE));
     sender.sendVarbit(VARBIT_S1_EMOTE, flag(BIT_S1_EMOTE));
@@ -699,31 +684,34 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
 
   /**
    * The talk variant for the courted heir at a given progress point. Selecting
-   * the intro / formal introduction / gift reaction / kiss greeting also
-   * records that step. The dance/clap and blow-kiss emotes are real gates, as
-   * Quest Helper's route has them.
+   * Brand's intro / formal introduction / gift reaction also records that step;
+   * Astrid's are recorded as their lines are shown. The dance/clap and blow-kiss
+   * emotes are real gates, as Quest Helper's route has them.
    */
   function courtTalkVariant(player, brand) {
     const value = bits(player);
     if ((value & BIT_MET_PARTNER) === 0) {
+      if (!brand) return V_ASTRID_INTRO;
       setBits(player, value | BIT_MET_PARTNER);
       if (affection(player) === 0) addAffection(player, 10);
-      return brand ? V_BRAND_INTRO : V_ASTRID_INTRO;
+      return V_BRAND_INTRO;
     }
     if ((value & S1_ALL) !== S1_ALL) return brand ? V_BRAND_S1 : V_ASTRID_S1;
     if ((value & BIT_S1_GIVE) === 0) return brand ? V_BRAND_S1_DONE : V_ASTRID_S1_DONE;
     if ((value & BIT_S1_EMOTE) === 0) return brand ? V_BRAND_S1_DONE : V_ASTRID_S1_DONE;
     if ((value & BIT_FORMAL) === 0) {
+      if (!brand) return V_ASTRID_FORMAL;
       setBits(player, value | BIT_FORMAL);
       addAffection(player, 5);
-      return brand ? V_BRAND_FORMAL : V_ASTRID_FORMAL;
+      return V_BRAND_FORMAL;
     }
     if ((value & S2_ALL) !== S2_ALL) return brand ? V_BRAND_S2 : V_ASTRID_S2;
     if ((value & BIT_S2_GIVE) === 0) return brand ? V_BRAND_S2_DONE : V_ASTRID_S2_DONE;
     if ((value & BIT_GIFT_TALK) === 0) {
+      if (!brand) return V_ASTRID_BOW_TALK;
       setBits(player, value | BIT_GIFT_TALK);
       addAffection(player, 6);
-      return brand ? V_BRAND_CAKE_TALK : V_ASTRID_BOW_TALK;
+      return V_BRAND_CAKE_TALK;
     }
     if ((value & S3_ALL) !== S3_ALL) return brand ? V_BRAND_S3 : V_ASTRID_S3;
     if ((value & BIT_KISS) === 0) return brand ? V_BRAND_S3_DONE : V_ASTRID_S3_DONE;
@@ -732,6 +720,28 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
       return married(player) ? V_ASTRID_MARRIED : V_ASTRID_RING_TAKEN;
     }
     return brand ? V_BRAND_S3_DONE : V_ASTRID_S3_DONE;
+  }
+
+  /** Notes a courtship step once, with the affection it is worth. */
+  function creditCourtship(player, bit, affectionGain) {
+    if (hasBit(player, bit)) return;
+    setBits(player, bits(player) | bit);
+    addAffection(player, affectionGain);
+  }
+
+  const astrid = require("../throneofmiscellania/Astrid.ThroneOfMiscellania")(api, {
+    bits: {
+      MET: BIT_MET_PARTNER, FORMAL: BIT_FORMAL, GIFT_TALK: BIT_GIFT_TALK, S1_GIVE: BIT_S1_GIVE, S2_GIVE: BIT_S2_GIVE,
+      S1_D1: BIT_S1_D1, S1_D2: BIT_S1_D2, S1_D3: BIT_S1_D3,
+      S2_D1: BIT_S2_D1, S2_D2: BIT_S2_D2, S2_D3: BIT_S2_D3,
+      S3_D1: BIT_S3_D1, S3_D2: BIT_S3_D2, S3_D3: BIT_S3_D3,
+    },
+    courted: (player) => courted(player, false),
+    credit: creditCourtship,
+  });
+
+  function handleMenu(menu) {
+    if (isAstrid(menu.npcId)) astrid.fillMenu(menu);
   }
 
   function selectVargas(player) {
@@ -1127,23 +1137,17 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
       return;
     }
     if (option === "[Random option]") {
-      const brand = isBrand(npcId);
-      if (!(brand || isAstrid(npcId)) || !courted(player, brand)) return;
-      const variant = courtTalkVariant(player, brand);
+      if (!isBrand(npcId) || !courted(player, true)) return;
+      const variant = courtTalkVariant(player, true);
       if (RANDOM_COURT_VARIANTS.has(variant)) {
         event.end = true;
         talks.follow(player, npcId, PAGE, variant, { npc: event.npc });
       }
       return;
     }
-    if (!(isBrand(npcId) || isAstrid(npcId)) || !courted(player, isBrand(npcId))) return;
-    const answers = isBrand(npcId) ? BRAND_ANSWERS : ASTRID_ANSWERS;
-    const answer = answers.get(option);
-    if (!answer) return;
-    const [bit, affectionGain] = answer;
-    if (hasBit(player, bit)) return;
-    setBits(player, bits(player) | bit);
-    addAffection(player, affectionGain);
+    if (!isBrand(npcId) || !courted(player, true)) return;
+    const answer = BRAND_ANSWERS.get(option);
+    if (answer) creditCourtship(player, ...answer);
   }
 
   function handleStartHook(event) {
@@ -1187,6 +1191,7 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
       event.text = event.text.replace(/\{\{[^}]*\}\}/g, "").trimEnd();
     }
     if (npcId === GUARD_NPC_ID && text.startsWith("I am a member of the Heroes' Guild")) event.before = () => grantAudience(player);
+    if (isAstrid(npcId)) astrid.noteLine(event);
     const line = event.text;
     if (npcId === DERRIK_NPC_ID && quest.getStage(player) === STAGE_PEN) {
       const hasBar = held(player, IRON_BAR_ITEM_ID);
@@ -1521,6 +1526,7 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
+  api.onCustomEvent("npc-dialogue:menu", handleMenu);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
   api.onCustomEvent("npc-dialogue:action", handleAction);

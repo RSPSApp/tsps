@@ -41,9 +41,6 @@
  *    amulet only gates the cat-speech branches. Bob is hidden (varbit 6144) while he
  *    is away with Neite and shown again once Unferth is cured; Neite's world spawn
  *    (6201 -> 4236, varbit 6145) is revealed from then on.
- *  - The transcript has no text for "Skip cutscene and view summary." ({{tmissing}}),
- *    so that option plays the post-hypnosis tail of the cutscene; as the wiki says,
- *    the Burthorpe teleport option is dropped after a summary.
  *  - The player's cat only adds the chore-hint variants; outside stages 10/20 a cat
  *    keeps the pre-existing page fallback.
  *  - The patch grows after 20 minutes (wiki: 15-35); MCP advance_time advances it.
@@ -599,10 +596,7 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     if (stage === STAGE_FOUND_BOB || stage === STAGE_ASKED_GERTRUDE) {
       return "finding-bob-talking-to-bob-again";
     }
-    if (stage === STAGE_ASKED_RELDO) {
-      quest.setStage(player, STAGE_TOLD_BOB);
-      return "returning-to-bob";
-    }
+    if (stage === STAGE_ASKED_RELDO) return "returning-to-bob";
     if (stage === STAGE_TOLD_BOB) return "returning-to-bob-talking-to-bob-again";
     if (stage === STAGE_CURED) return "back-to-bob";
     return null; // Bob's own page before the quest and after it
@@ -846,7 +840,6 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
   }
 
   function startChores(player) {
-    giveItem(player, CHORES_ITEM_ID);
     if (feedHuman(player) < 1) setFeedHuman(player, 1);
     if (tidyHuman(player) < 4) setTidyHuman(player, 4);
     if (quest.getStage(player) < STAGE_CHORES) quest.setStage(player, STAGE_CHORES);
@@ -989,8 +982,25 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
       case "XfUKZ6":
         if (!grantEnchantedAmulet(player)) event.handled = true;
         return;
+      case "twocats-summary":
+        event.box = { statement: true };
+        return;
+      case "twocats-list":
+        if (quest.getStage(player) !== STAGE_TOLD_BOB) {
+          event.end = true;
+          return;
+        }
+        if (!held(player, CHORES_ITEM_ID) && !giveItem(player, CHORES_ITEM_ID)) {
+          player.getInventory().full();
+          event.end = true;
+          return;
+        }
+        startChores(player);
+        event.box = { items: [CHORES_ITEM_ID] };
+        return;
       case "5-sEgA":
       case "_Fpj9r":
+        giveItem(player, CHORES_ITEM_ID);
         startChores(player);
         return;
       case "oU28T9":
@@ -1172,35 +1182,89 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
   // The Sphinx's cutscene/summary options
   // ==========================================================================
 
-  function summarySteps(cutscene) {
-    const start = cutscene.findIndex(
-      (step) => typeof step.text === "string" && step.text.includes("no longer under my influence")
-    );
-    const clone = JSON.parse(JSON.stringify(start === -1 ? cutscene : cutscene.slice(start)));
-    const stripTeleport = (list) => {
-      for (const step of list) {
-        if (Array.isArray(step.options)) {
-          step.options = step.options.filter((option) => !/^yes, teleport/i.test(String(option.text ?? "")));
-        }
-        if (Array.isArray(step.steps)) stripTeleport(step.steps);
-        for (const option of step.options ?? []) {
-          if (Array.isArray(option.steps)) stripTeleport(option.steps);
-        }
+  // Normal world 551, rev 243 f9b30c6f79494ebc8a358e863230864c t697–758 and t872–924.
+  const bobMemoryLines = new Map([
+    ["Hi Bob!", 567],
+    ["Did you find out who my parents are?", 610],
+    ["Not exactly...", 575],
+    ["We think you are... or used to be... Robert the Strong!", 567],
+    ["Robert the who?", 610],
+    ["I thought this was stupid.", 588],
+    ["Robert the Strong was a great hero, you have no<br>memory of him?", 589],
+    ["No... I'm afraid not.", 610],
+    ["Does a black panther called Odysseus ring any bells?", 588],
+    ["No...", 610],
+    ["What about the dragonkin? A vicious race of bird like<br>creatures?", 589],
+    ["Nothing...", 610],
+    ["Looks like theres nothing else we can do puss.", 610],
+    ["I'm not done yet!", 588],
+    ["Do you remember when you were hypnotised by the<br>Devourer?", 589],
+    ["Well no... I was hypnotised!", 605],
+    ["Hehe!", 605],
+    ["The Sphinx understood how you were hypnotised, it<br>might be able to access Bob's memories of Robert the<br>Strong.", 590],
+    ["Sounds crazy... guess it might work!", 575],
+    ["Bye for now Bob, we're going to speak to the Sphinx.", 588],
+    ["Bye.", 610],
+  ].map(([text, expression]) => [text.replaceAll("<br>", " "), { text, expression }]));
+
+  const sphinxMemoryLines = new Map([
+    ["Good day.", 588],
+    ["What is it human?", 588],
+    ["Sphinx, we need your help!", 571],
+    ["Yes, please help!", 571],
+    ["Very well, I see you have a close relationship with your<br>cat, I will help you if I can.", 589],
+    ["What is the problem?", 554],
+    ["Thank you!", 567],
+    ["Bob is in love with Neite but we need to prove that he<br>used to be Robert the Strong before she will have<br>anything to do with him!", 590],
+    ["Slow down human!", 575],
+    ["Bob has fallen in love?", 605],
+    ["This I did not foresee!", 567],
+    ["Who is this Robert the Strong that you speak of?", 554],
+    ["He was a mighty hero!", 588],
+    ["Human myths interest me not.", 610],
+    ["Robert the Strong was no ordinary human though!", 588],
+    ["It is true that there is something about Bob... there is<br>the mark of power on him, I have ignored it for too<br>long.", 590],
+    ["But Bob has no memory of this!", 610],
+    ["Then it is the time for action!", 614],
+    ["Come with me into the desert so we are not disturbed.", 588],
+  ].map(([text, expression]) => [text.replaceAll("<br>", " "), { text, expression }]));
+
+  function memoryLine(event) {
+    if (event.playing?.page !== PAGE) return;
+    const bob = event.playing.variant === "returning-to-bob";
+    if (!bob && event.playing.variant !== "returning-to-bob-talking-to-the-sphinx") return;
+    const line = (bob ? bobMemoryLines : sphinxMemoryLines).get(event.text);
+    if (!line) return;
+    if (bob && event.text === "Hehe!") {
+      // t743: only the cat's laugh unlocks the Sphinx, not the greeting.
+      event.before = () => {
+        if (quest.getStage(event.player) === STAGE_ASKED_RELDO) quest.setStage(event.player, STAGE_TOLD_BOB);
+      };
+    }
+    event.text = line.text;
+    event.expression = line.expression;
+    if (event.step.speaker === "Cat") {
+      const cat = catFollower(event.player);
+      if (cat) {
+        event.speakerId = cat.getId();
+        event.speakerName = cat.getDefinition().getName();
       }
-    };
-    stripTeleport(clone);
-    return clone;
+    } else if (event.step.speaker === "Bob") {
+      event.speakerId = event.npc?.getId() ?? event.npcId;
+    }
   }
 
-  /**
-   * The dump's "View the cutscene" option is only a lost "below" jump and the
-   * summary is {{tmissing}}, so splice the cutscene variant in for the former and
-   * its post-hypnosis tail (without the teleport) for the latter.
-   */
+  // The transcript marks the summary missing. The two 229:3 packets at
+  // t931/941 lead straight to the 193:1 chore list at t944, without a teleport.
+  const summary = [
+    { type: "message", id: "twocats-summary", text: "<col=000080>Cutscene Summary<br>The Sphinx hypnotised Bob and accessed his hidden memories. Bob<br>recounted an event where he killed a dragonkin, proving that Bob is<br>or was Robert the Strong. When Neite heard about this she accepted<br>Bob as her partner and invited him away for a few days. Bob has" },
+    { type: "message", id: "twocats-summary", text: "asked you to look after Unferth whilst he is away." },
+    { type: "message", id: "twocats-list", text: "Bob has given you a list of chores to help look after<br>Unferth." },
+  ];
+
   function selectSphinxOptions(steps) {
     const clone = JSON.parse(JSON.stringify(steps));
     const cutscene = variantSteps("returning-to-bob-cutscene");
-    const summary = summarySteps(cutscene);
     const apply = (list) => {
       for (const step of list) {
         for (const option of step.options ?? []) {
@@ -1772,6 +1836,7 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:action", handleAction);
+  api.onCustomEvent("npc-dialogue:line", memoryLine);
   api.onCustomEvent("npc-dialogue:line", referToApothecary);
   api.onCustomEvent("npc-dialogue:line", offerHats);
   api.onInterfaceActionButton([NURSE_BUTTON, DOCTOR_BUTTON], chooseHat);

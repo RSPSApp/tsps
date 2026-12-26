@@ -88,7 +88,7 @@ function login(t, [x, y, z]) {
   wrap('sendCameraReset', () => log.push([clock.now, 'camera-reset']));
   wrap('sendSong', (id) => log.push([clock.now, 'song', id]));
   // With the track the jingle goes out after (sendJingle sends the current track first).
-  wrap('sendJingle', (id) => log.push([clock.now, 'jingle', id, p.getSession().getCurrentMusicTrack()]));
+  wrap('sendJingle', (id, lengthMs) => log.push([clock.now, 'jingle', id, lengthMs, p.getSession().getCurrentMusicTrack()]));
   wrap('closeSubInterfaceMount', () => log.push([clock.now, 'fade-close']));
   wrap('sendSoundEffect', (id) => log.push([clock.now, 'sound', id]));
   wrap('sendTypedMessage', (type, text) => log.push([clock.now, 'history', text]));
@@ -262,7 +262,7 @@ test('the Falador guards scene plays on the capture timeline (6513-6657)', (t) =
   assert.equal(p.getPacketSender().getVarbit(varbit('draw_distance_max_override')), 1);
   assert.equal(p.getPacketSender().getVarp(varp('option_areasounds_override')), 56);
   assert.equal(p.getPacketSender().getVarp(varp('areasounds_override')), 1);
-  assert.deepEqual(of(log, 'jingle'), [[3, 26, 147]], 'tranquility cutscene, after silence');
+  assert.deepEqual(of(log, 'jingle'), [[3, 26, 112363, 147]], 'tranquility cutscene, after silence');
   assert.deepEqual(of(log, 'song'), [], 'silence goes out once, with the jingle');
   const guards = cast().map((npc) => [npc.getId(), ...npcAt(npc)]).sort((a, b) => a[0] - b[0]);
   assert.deepEqual(guards, [[BILLY, 2964, 3396], [BOB, 2967, 3396]], 'Billy and Bob at the north gate');
@@ -473,7 +473,7 @@ test('the finale plays in a copy of the garden on the capture timeline (7831-803
   assert.ok(p.getArea() instanceof core.TemplatedInstanceArea, '7834: the copy');
   assert.equal(p.getPacketSender().getVarbit(542), 1);
   assert.equal(p.getPacketSender().getVarbit(6719), 2);
-  assert.deepEqual(of(log, 'jingle'), [[3, 8, 147]], 'farming final cutscene, after silence');
+  assert.deepEqual(of(log, 'jingle'), [[3, 8, 110097, 147]], 'farming final cutscene, after silence');
   assert.deepEqual(of(log, 'song'), []);
   const paths = { player: [[3, ...where().slice(0, 2)]], [KING]: [], [QUEEN]: [] };
   for (const npc of cast()) paths[npc.getId()].push([3, ...npcAt(npc)]);

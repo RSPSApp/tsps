@@ -196,6 +196,7 @@ function createVinegar(api, common) {
     if (!byPotted.has(itemId) || !definition || !Cookers.isCooker(definition)) return;
     event.handled = true;
     if (isDelayed(api.core, player)) return;
+    player.interactionCleared("item"); // cooking keeps no task key of the player's: end it as any new action does
     const cooker = {
       objectId: object.getId(), location: object.getLocation().clone(), privateArea: object.getPrivateArea(),
       objectType: object.getType(), objectFace: object.getFace(),

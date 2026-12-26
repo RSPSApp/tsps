@@ -1,0 +1,4 @@
+{
+  "item": "Account types & game modes/Deadman Mode",
+  "note": "2026-12-26, branch fix/skully-deadman-line: Skully tells a Deadman character \"Sorry mate, can't run the Loot Chest on a Deadman World.\", his own line in the Wiki transcript, for Talk-to and for Settings. He answered with a made-up chat line. The Raging Echoes and Demonic Pacts leagues, for which his transcript has no words, keep that plain line. Existing task statuses are unchanged."
+}

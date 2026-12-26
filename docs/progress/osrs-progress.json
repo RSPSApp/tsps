@@ -9467,6 +9467,7 @@
             "server/tests/quest-plugins.test.cjs"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/a1f3b1aef1b04ca39ea2dc302b13ceec/?from=2104&to=2108#t2106 shows completion model 31331 at zoom 400, position (78, 128), jingle 154 for 5869 ms. Title and reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "PR #447 (bf3c8efb): ported in server/plugins/quests/quests/CurrentAffairs.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "Transcript page is \"Current Affairs\"; the cr-4p quiz is repeated verbatim, so persist the answer set rather than re-rolling it.",
             "PR #483 (fdcb6763): start requires Pandemonium completed, checked through quest:is-complete; existing skill requirements stay enforced.",
@@ -13953,6 +13954,7 @@
             "server/tests/recorded-refusal-lines.test.cjs"
           ],
           "devNotes": [
+            "Rev 241 normal world https://rsprox.com/recordings/1d928f8fcd02478bb3efd7a8b37f3b51/?from=1390&to=1394#t1392 shows completion model 33130 at zoom 400, position (78, 128), jingle 154 for 5869 ms. Title and reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "PR #447 (bf3c8efb): ported in server/plugins/quests/quests/IdesOfMilk.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "No plugin exists; greenfield (2026 F2P quest). Model the staged Lumbridge item/dialogue flow on CooksAssistant.plugin.js and the boss gate on DemonSlayer.plugin.js.",
             "Brutus is a level-? instanced boss with a ground-slam and a charge special (see wiki); add him to the bosses plugin and gate his spawn on the quest stage.",
@@ -24773,6 +24775,7 @@
             "server/tests/safe-deaths-end-with-the-activity.test.cjs"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/f56c6e47712843e9a9e87cd26aec2db0/?from=2665&to=2669#t2667 shows completion model 29929 at zoom 400, position (78, 128), jingle 154 for 5869 ms. Title and reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "PR #680 reworked it against RSProx recording 1695: native stages 0-50, the staff entrance, party/cellar investigation, evidence and accusations, the real nonlethal Adala fight, backstage clues and the staged finale; the butler holds and returns the original inventory/equipment. Remaining inferences are in docs/p2p-varlamore-group-2-parity.md.",
             "Main 8403b60db (4 November 2026): #2063 — Quests: restore captured auxiliary varbits on login. Prior task credit and any documented puzzle/follower/cutscene substitutions remain unchanged.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3485 Restore twin weapon hits while preserving combat overrides and passives.",
@@ -38274,6 +38277,7 @@
             "server/tests/quest-plugins.test.cjs"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/462c4b27737d454a9931ec754ad71435/?from=2219&to=2223#t2221 shows completion model 31807 at zoom 400, position (78, 128), jingle 152 for 6325 ms. Title and reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "PR #447 (bf3c8efb): ported in server/plugins/quests/quests/PryingTimes.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "The 'Prying Times' page in npc-dialogues.json carries 24 variants ('starting-off'); source ids/slugs from npc-dialogues.json + npc-dialogue-index.json / osrsreboxed.",
             "Thurgo's crowbar step reuses the same NPC as The Knight's Sword; keep the two quests' selectors independent.",
@@ -50344,6 +50348,7 @@
             "server/tests/lunar-diplomacy-issue-7786.test.cjs"
           ],
           "devNotes": [
+            "Rev 242 normal world https://rsprox.com/recordings/7539c31931d0430dbba4779a72d1d18c/?from=2944&to=2948#t2946 shows completion model 10581 at zoom 400, position (78, 128), jingle 154 for 5869 ms. Title and reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "PR #462 (b0ba9f98): ported in server/plugins/quests/quests/Contact.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "No plugin exists yet; model the dungeon-trap route and boss on server/plugins/quests/quests/PrinceAliRescue.Quest.js.",
             "The 'Contact!' page in npc-dialogues.json carries 24 variants ('starting-out-talking-to-the-high-priest'); source ids/slugs from npc-dialogue-index.json.",
@@ -57571,6 +57576,7 @@
             "server/plugins/quests/QuestRuntime.js"
           ],
           "devNotes": [
+            "Rev 242 normal world https://rsprox.com/recordings/55eb951085de40f1bdfe8a34ded7649e/?from=8076&to=8080#t8078 shows completion model 31081 at zoom 400, position (78, 128), jingle 153 for 9955 ms. Title and reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "PR #462 (b0ba9f98): ported in server/plugins/quests/quests/ShadowsOfCustodia.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "Missing entirely: status is todo and no ShadowsOfCustodia.plugin.js exists. Model the file on RomeoAndJuliet.plugin.js and RestlessGhost.plugin.js.",
             "Transcript page \"Shadows of Custodia\" is present in server/data/definitions/npc-dialogues.json (45 variants, first \"parents-anguish-reading-the-noticeboard\"); npc-dialogue-index.json keys each cache npc id to that page/variant, so selectVariant must branch on npcId + quest stage.",

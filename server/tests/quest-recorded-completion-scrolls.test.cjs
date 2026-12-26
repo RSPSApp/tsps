@@ -7,6 +7,18 @@ before(() => h.setup([[3222, 3218]]));
 after(() => h.teardown());
 
 for (const [key, model, amount, cue, duration, rewards, at = [78, 128], title] of [
+  // Rev 241 1d928f8fcd02478bb3efd7a8b37f3b51 t1392
+  ["the_ides_of_milk", 33130, 0, 154, 5869, ["1 Quest Point", "Access to Brutus' Field", "Gillie's Cowbell Supply"], [78, 128], "You have completed The Ides of Milk!"],
+  // Rev 242 55eb951085de40f1bdfe8a34ded7649e t8078
+  ["shadows_of_custodia", 31081, 0, 153, 9955, ["2 Quest Points", "Stalker Den Access", "10,000 Slayer XP", "4,000 Hunter XP", "3,000 Fishing XP", "3,000 Construction XP"], [78, 128], "You have completed Shadows of Custodia!"],
+  // Rev 243 f56c6e47712843e9a9e87cd26aec2db0 t2667
+  ["death_on_the_isle", 29929, 0, 154, 5869, ["2 Quest Points", "10,000 Thieving XP", "7,500 Agility XP", "5,000 Crafting XP", "Ability to use a Costume", "Needle"], [78, 128], "You have completed Death on the Isle!"],
+  // Rev 242 7539c31931d0430dbba4779a72d1d18c t2946
+  ["contact", 10581, 0, 154, 5869, ["1 Quest Point", "7,000 Thieving XP", "A Keris", "A Combat Lamp", "Sophanem Bank Access"], [78, 128], "You have completed Contact!"],
+  // Rev 243 462c4b27737d454a9931ec754ad71435 t2221
+  ["prying_times", 31807, 0, 152, 6325, ["1 Quest Point", "800 Sailing XP", "1,000 Smithing XP", "Access to charting forgotten", "drinks", "25 Sawmill coupons (oak)"], [78, 128], "You have completed Prying Times!"],
+  // Rev 243 a1f3b1aef1b04ca39ea2dc302b13ceec t2106
+  ["current_affairs", 31331, 0, 154, 5869, ["1 Quest Point", "1,400 Sailing XP", "1,000 Fishing XP", "Access to charting currents", "The current duck", "The Mayor of Catherby", "25 Sawmill coupons (oak)"], [78, 128], "You have completed Current Affairs!"],
   // f3fc927e934042eeafca730c6555ffa7 t568
   ["shield_of_arrav", 11165, 0, 154, 5869, ["1 Quest Point", "An Antique Lamp", "600 Coins"], [78, 124], "You have completed Shield of Arrav!"],
   // 41540016e140460593ad99f3313e1091 t8144
@@ -132,6 +144,8 @@ for (const [key, model, amount, cue, duration, rewards, at = [78, 128], title] o
     assert.equal(h.quest().complete(f.player), false);
     assert.equal(f.player.getInventory().getAmount(model), amount);
     if (key === "forgettable_tale") assert.equal(f.player.getInventory().getAmount(5747), 2);
+    if (key === "contact") assert.equal(f.player.getInventory().getAmount(10586), 1);
+    if (key === "current_affairs" || key === "prying_times") assert.equal(f.player.getInventory().getAmount(32085), 25);
     if (key === "lunar_diplomacy") assert.equal(f.player.getInventory().getAmount(9075), 50);
     if (key === "prince_ali_rescue") assert.equal(f.player.getInventory().getAmount(995), 700);
     if (title) assert.deepEqual(f.calls.filter(c => c.name === "sendString" && c.args[1] === ((153 << 16) | 4)).map(c => c.args[0]), [title]);

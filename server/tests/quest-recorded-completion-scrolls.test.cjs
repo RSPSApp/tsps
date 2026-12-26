@@ -1,4 +1,4 @@
-// Rev 243 normal worlds. Exercise each quest's real completion, with every plugin loaded.
+// Normal worlds, rev 243 unless noted. Exercise each quest's real completion, with every plugin loaded.
 const assert = require("node:assert/strict");
 const { test, before, after } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
@@ -7,6 +7,22 @@ before(() => h.setup([[3222, 3218]]));
 after(() => h.teardown());
 
 for (const [key, model, amount, cue, duration, rewards, at = [78, 128], title] of [
+  // f3fc927e934042eeafca730c6555ffa7 t568
+  ["shield_of_arrav", 11165, 0, 154, 5869, ["1 Quest Point", "An Antique Lamp", "600 Coins"], [78, 124], "You have completed Shield of Arrav!"],
+  // 41540016e140460593ad99f3313e1091 t8144
+  ["the_fremennik_isles", 10828, 1, 152, 6325, ["1 Quest Point", "10,000 Woodcutting XP", "5,000 Crafting XP", "5,000 Construction XP", "The Helm of Neitiznot", "2 lots of 10,000 Combat XP"], [78, 125], "You have completed The Fremennik Isles!"],
+  // 2325d95e5ef64b31aebeca3c6ba4ca78 t6603
+  ["the_path_of_glouphrie", 28577, 0, 152, 6325, ["2 Quest Points", "Poison Waste Dungeon", "Access", "30,000 Strength XP Lamp", "20,000 Slayer XP Lamp", "5,000 Thieving XP Lamp", "5,000 Magic XP Lamp"], [78, 128], "You have completed The Path of Glouphrie!"],
+  // Rev 241 c221acf6f68b47eb96e6a98193df3e39 t1524
+  ["cooks_assistant", 1891, 0, 152, 6325, ["1 Quest Point", "300 Cooking XP"], [78, 128], "You have completed Cook's Assistant!"],
+  // Rev 241 d197c6b7bed8405f839e1481e466a95e t1799
+  ["goblin_diplomacy", 288, 0, 153, 9955, ["5 Quest Points", "200 Crafting XP", "A Gold Bar"], [78, 128], "You have completed Goblin Diplomacy!"],
+  // Rev 241 b63de824bdba4e69aa92d65753388aa8 t2657
+  ["the_restless_ghost", 553, 0, 152, 6325, ["1 Quest Point", "1,125 Prayer XP", "A Ghostspeak Amulet"], [78, 128], "You have completed The Restless Ghost!"],
+  // Rev 241 d0d49b036f294dd896da637d77e4861c t1259
+  ["witchs_potion", 221, 0, 154, 5869, ["1 Quest Point", "325 Magic XP"], [78, 128], "You have completed Witch's Potion!"],
+  // Rev 241 68af9cfd89fc42c7ba5ec91a8eedd215 t3717
+  ["x_marks_the_spot", 23071, 0, 154, 5869, ["1 Quest Point", "An Antique Lamp", "200 Coins", "Ability to receive Clue Scroll", "Boxes", "A Beginner Clue Scroll Box"], [78, 128], "You have completed X Marks the Spot!"],
   // 76ed4c1bc7d24db79b4ea413ff6be017 t5116
   ["desert_treasure_i", 4675, 0, 153, 9955, ["3 Quest Points", "20,000 Magic XP", "Ability to use", "Ancient Magicks"], [78, 125], "You have completed Desert Treasure I!"],
   // c0a13f5c367f463f9e9a3d554be12b4a t18821

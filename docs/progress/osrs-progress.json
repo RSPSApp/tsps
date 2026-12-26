@@ -7798,6 +7798,7 @@
             "server/tests/children-of-the-sun-progress.test.cjs"
           ],
           "devNotes": [
+            "Normal world rev 243 https://rsprox.com/recordings/fd0123f727c44940abd7bf4c72d526f0/?from=845&to=846#t845 shows completion jingle 152 with length 6325 ms. The server now sends that length instead of zero. Live playback unchecked.",
             "PR #447 (bf3c8efb): ported in server/plugins/quests/quests/ChildrenOfTheSun.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "No plugin exists; greenfield. Model the multi-NPC page and choice/condition slug handling on PrinceAliRescue.plugin.js; the tail route is a client cutscene that has no runtime equivalent yet.",
             "Transcript page is \"Children of the Sun\" (Varlamore delegation NPCs). It is a prerequisite for The Ribbiting Tale... and Ethically Acquired Antiquities - expose completion via the quest varp.",
@@ -17207,6 +17208,7 @@
             "server/plugins/quests/QuestRuntime.js"
           ],
           "devNotes": [
+            "Normal world rev 241 https://rsprox.com/recordings/657b862185944d3ca694360fa98f96e1/?from=1172&to=1173#t1172 shows completion jingle 152 with length 6325 ms. The server now sends that length instead of zero. Live playback unchecked.",
             "PR #447 (bf3c8efb): ported in server/plugins/quests/quests/PorcineOfInterest.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "No plugin exists; greenfield. Model the boss/stage gate on DemonSlayer.plugin.js (owner-only spawn + death completes).",
             "Transcript page is \"A Porcine of Interest\"; the Sourhog needs an NPC spawn and combat defs (npc-spawns.json / npc-combat-defs.json).",
@@ -27418,6 +27420,7 @@
             "server/tests/eyes-of-glouphrie-stages.test.cjs"
           ],
           "devNotes": [
+            "Normal world rev 243 https://rsprox.com/recordings/dcbee9961a27437eb608e8d6c704ae2d/?from=2729&to=2730#t2729 shows completion jingle 152 with length 6325 ms. The server now sends that length instead of zero. Live playback unchecked.",
             "PR #447 (bf3c8efb): ported in server/plugins/quests/quests/EyesOfGlouphrie.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP. Remaining gap: the machine panel cs2 puzzle is replayed as chatbox prompts.",
             "No plugin exists yet; model on server/plugins/quests/quests/RuneMysteries.Quest.js.",
             "The 'The Eyes of Glouphrie' page in npc-dialogues.json carries 44 variants ('getting-started'); source ids/slugs from npc-dialogues.json + npc-dialogue-index.json / osrsreboxed.",
@@ -34762,6 +34765,7 @@
             "server/tests/lumbridge-swamp-shack-door.test.cjs"
           ],
           "devNotes": [
+            "Normal world rev 243 https://rsprox.com/recordings/577cff7c3c554709a8a85bb1017992dc/?from=2688&to=2689#t2688 shows completion jingle 153 with length 9955 ms. The server now sends that length instead of zero. Live playback unchecked.",
             "Ported in server/plugins/quests/quests/LostCity.Quest.js (transcript-driven variant selection, conditions and hand-ins); see the file header for documented gaps.",
             "The 'Lost City' page in npc-dialogues.json carries 21 variants ('starting-out-adventurer-camp-warrior'); source ids/slugs from npc-dialogues.json + npc-dialogue-index.json / osrsreboxed.",
             "Main 0a219d100 (2026-11-03): #1969 uses the interruptible shared Woodcutting action after the Tree spirit and advances only on success; staff carving plays human_fletching while retaining the Wiki’s zero-tick conversion. A usable axe and 36 Woodcutting cut a branch after defeating the spirit; a knife and 31 Crafting make the staff. The reported Tree Spirit safespot issue remains open.",
@@ -41112,6 +41116,7 @@
             "server/tests/sleeping-giants-scroll.test.cjs"
           ],
           "devNotes": [
+            "Normal world rev 243 https://rsprox.com/recordings/5fbe0e5802594c26bc370ccee2875537/?from=3344&to=3345#t3344 shows completion jingle 154 with length 5869 ms. The server now sends that length instead of zero. Live playback unchecked.",
             "PR #462 (b0ba9f98): ported in server/plugins/quests/quests/SleepingGiants.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "No plugin exists yet; model the single-NPC tutorial on server/plugins/quests/quests/DoricsQuest.Quest.js and implement the foundry as a minigame-style state machine.",
             "The 'Sleeping Giants' page in npc-dialogues.json carries 42 variants ('starting-out-entering-the-cave-before-starting-the-quest'); source ids/slugs from npc-dialogue-index.json.",
@@ -46855,6 +46860,7 @@
             "server/tests/troll-stronghold-prison-exit.test.cjs"
           ],
           "devNotes": [
+            "Normal world rev 243 https://rsprox.com/recordings/ddea51bff7a64971af5b0ad9cd810bb4/?from=1282&to=1283#t1282 shows completion jingle 152 with length 6325 ms. The server now sends that length instead of zero. Live playback unchecked.",
             "Ported in server/plugins/quests/quests/TrollStronghold.Quest.js (transcript-driven variant selection, conditions and hand-ins); see the file header for documented gaps.",
             "The 'Troll Stronghold' page in npc-dialogues.json carries 13 variants ('getting-started-talking-to-denulth'); source ids/slugs from npc-dialogue-index.json.",
             "Dad can be spared or killed; 30 Thieving lets the player pickpocket the guards instead of fighting them.",
@@ -47347,6 +47353,7 @@
             "server/tests/twilights-promise-leaving.test.cjs"
           ],
           "devNotes": [
+            "Normal world rev 243 https://rsprox.com/recordings/7c529e18b1744143a8164121b6fd38dc/?from=2746&to=2747#t2746 shows completion jingle 154 with length 5869 ms. The server now sends that length instead of zero. Live playback unchecked.",
             "PR #462 (b0ba9f98): ported in server/plugins/quests/quests/TwilightPromise.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "No plugin exists yet; model the multi-knight investigation on server/plugins/quests/quests/PrinceAliRescue.Quest.js and registerQuest in QuestRuntime.js.",
             "The 'Twilight's Promise' page in npc-dialogues.json carries 59 variants ('with-friends-like-these-talking-to-either-ennius-or-furia-tullus'); source ids/slugs from npc-dialogue-index.json.",

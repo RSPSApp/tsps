@@ -29755,6 +29755,7 @@
             "server/tests/fremennik-trials-merchant-journal.test.cjs"
           ],
           "devNotes": [
+            "Normal world rev 241 https://rsprox.com/recordings/8178bcaa8c4b4d9f9894032732487ada/?from=3508&to=3510#t3509 shows completion jingle 153 with length 9955 ms. The server now sends that length instead of zero. The scroll test covers the title, item placement and reward lines. Live playback unchecked.",
             "Main ece91aca2: #1444 Olaf's stage can be entered, and Brundt's and Sigli's merchant requests stay available until delivered.",
             "Main fdf193b28: #1349 Peer's bank spell, Olaf's boots and Askeladden's pet rock.",
             "Main 4b1eac7f6: #1245 restores Olaf's trial conversation, Swensen's portal maze and Peer's riddle route.",
@@ -36694,6 +36695,7 @@
             "server/tests/mountain-daughter-kendal.test.cjs"
           ],
           "devNotes": [
+            "Normal world rev 242 https://rsprox.com/recordings/53fafec2fb674c3eb73e5a90199f92af/?from=24420&to=24422#t24421 shows completion jingle 166 with length 12350 ms. The server now sends that length instead of zero. The scroll test covers the title, item placement and reward lines. Live playback unchecked.",
             "PR #462 (b0ba9f98): ported in server/plugins/quests/quests/MountainDaughter.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "No plugin exists yet; agility-obstacle then boss quest, so model on server/plugins/quests/quests/VampyreSlayer.Quest.js.",
             "The 'Mountain Daughter' page in npc-dialogues.json carries 59 variants ('entering-the-camp'); source ids/slugs from npc-dialogues.json + npc-dialogue-index.json / osrsreboxed.",
@@ -38321,6 +38323,7 @@
             "server/plugins/quests/QuestRuntime.js"
           ],
           "devNotes": [
+            "Normal world rev 243 https://rsprox.com/recordings/9834b296c050474f88565f5f718f2e42/?from=915&to=917#t916 shows completion jingle 152 with length 6325 ms. The server now sends that length instead of zero. The scroll test covers the title, item placement and reward lines. Live playback unchecked.",
             "PR #447 (bf3c8efb): ported in server/plugins/quests/quests/OlafsQuest.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "No plugin exists yet; item-delivery then dungeon/boss quest, so model on server/plugins/quests/quests/VampyreSlayer.Quest.js.",
             "The 'Olaf's Quest' page in npc-dialogues.json carries 20 variants ('talking-to-olaf-if-the-fremennik-trials-has-not-been-completed'); source ids/slugs from npc-dialogues.json + npc-dialogue-index.json / osrsreboxed.",
@@ -42101,6 +42104,7 @@
             "server/plugins/quests/QuestRuntime.js"
           ],
           "devNotes": [
+            "Normal world rev 243 https://rsprox.com/recordings/00053d5da5cb4fbdbfb6a77609269945/?from=3378&to=3380#t3379 shows completion jingle 152 with length 6325 ms. The server now sends that length instead of zero. The scroll test covers the title, item placement and reward lines. Live playback unchecked.",
             "PR #447 (bf3c8efb): ported in server/plugins/quests/quests/SoulsBane.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "No plugin exists yet; model the four-room stage machine on server/plugins/quests/quests/ImpCatcher.Quest.js and the registerQuest stage/complete helpers.",
             "The 'A Soul's Bane' page in npc-dialogues.json carries 40 variants ('talking-with-launa-to-start'); source ids/slugs from npc-dialogue-index.json.",
@@ -42963,6 +42967,7 @@
             "server/tests/tai-bwo-wannai-trio-stale-lines.test.cjs"
           ],
           "devNotes": [
+            "Normal world rev 241 https://rsprox.com/recordings/fbeb42e043424fc28341e0daa0598370/?from=8100&to=8102#t8101 shows completion jingle 153 with length 9955 ms. The server now sends that length instead of zero. The scroll test covers the title, item placement and reward lines. Live playback unchecked.",
             "Landed on tsps main in PR #198 (f17647f9): server/plugins/quests/quests/TaiBwoWannaiTrio.Quest.js is loaded by Quests.plugin.js and owns persisted quest stages, transcript variants/conditions, gameplay hooks, journal and completion rewards.",
             "Remaining parity: the rock/bridge crossing and the Shaikahan cutscene/fight are not simulated (Tamayu's hunt is resolved from the transcript's cutscene actions); the shops and Tamayu's open_interface are left to the dialogue runtime; the Cleanup-minigame checks answer \"not participated\"; the firemaking path for burning jogre bones is folded into the Cooking requirement; damage from explosions/falls is not applied.",
             "PR #417 (78214015): the quest audit (#410) replayed all 73 ported quests; systemic fixes (ground-items.json loaded, onNpcDeath killer, scoped dialogue/condition/object hooks, rev-241 object ids, completion scroll) make this one completable by normal play.",
@@ -52202,6 +52207,7 @@
             "server/tests/qh728-q032.test.cjs"
           ],
           "devNotes": [
+            "Normal world rev 241 https://rsprox.com/recordings/835c79e45b2b4b4780a9079678645039/?from=3909&to=3911#t3910 shows completion jingle 152 with length 6325 ms. The server now sends that length instead of zero. The scroll test covers the title, item placement and reward lines. Live playback unchecked.",
             "Synced with tsps main e811aff0c (15 October 2026): Registered quest stages, transcript dialogue handlers, world objectives, journal and once-only completion rewards are implemented in the current quest module.",
             "Quest objectives remain partial where the module documents substituted puzzles, travel, followers or encounters; completion alone is not treated as full OSRS equivalence.",
             "Documented implementation limits: - There is no onSpellOnNpc hook, so the two spell-on-NPC actions use the interactions the cache exposes: the Crust of ice's own \"Melt\" option for a fire spell, and a second talk to the first Boneguard (after its attack) in place of casting Crumble Undead. A shared hook is needed for exactness. - The transcript dump has no refusal lines for locked doors or an unsolved barrier; short system messages are used. It also marks the Lazim/Zamorak/ Icthlarin granite-chisel results and the \"after choosing a head\" variant as missing; the Zamorak and Icthlarin carvings have no message and the head menu repeats. - Which side a door takes is not in the transcript; any arm/leg opens the arm/leg doors the dump names. Lazim's lost-limb conditions only re-grant a limb when it is missing from the inventory. - The temple Lazim stays in the starting room instead of following the player; the magic barrier is gated only by its Pass-through handler, not by collision.",
@@ -54639,6 +54645,7 @@
             "server/tests/kings-ransom-finale.test.cjs"
           ],
           "devNotes": [
+            "Normal world rev 243 https://rsprox.com/recordings/98d1c65b50e24623ad49bce42a1a5eff/?from=3089&to=3091#t3090 shows completion jingle 153 with length 9955 ms. The server now sends that length instead of zero. The scroll test covers the title, item placement and reward lines. Live playback unchecked.",
             "Synced with tsps main e811aff0c (15 October 2026): Registered quest stages, transcript dialogue handlers, world objectives, journal and once-only completion rewards are implemented in the current quest module.",
             "Quest objectives remain partial where the module documents substituted puzzles, travel, followers or encounters; completion alone is not treated as full OSRS equivalence.",
             "Documented implementation limits: - The fortress wall (loc 2341) is pushed by the earlier BlackKnightsFortress plugin, which does not know this quest, so the \"full black armour\" gate is enforced when climbing down the basement ladder (25843) instead of on the push. - No Telekinetic Grab on the jail guard and no Mastermind interface 588: the knights' pocket hand-outs supply a lockpick (Kay's) and opening the cell door plays the transcript's success message directly. - The box-selection interface (390) is not driven; the grail table plays the wiki riddle then a Box 1..9 prompt (correct box 8). A wrong box teleports with 5 damage; the stat drain is skipped. - Venting out lands at the Catherby docks instead of the keep's back dock. - Trial witnesses are not spawned: picking a name in the judge's menu starts that witness's testimony transcript once the chatbox clears. - Evidence items are presented by menu choice and not consumed. The scrap paper has no static ground spawn, so it is registered per player in the dining room (the address form has one already). - No Knight Waves training grounds, no Chivalry/Piety unlock.",

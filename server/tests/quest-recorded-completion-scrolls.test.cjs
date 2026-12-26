@@ -164,6 +164,20 @@ for (const [key, model, amount, cue, duration, rewards, at = [78, 128], title] o
   ["rag_and_bone_man_i", 7813, 0, 152, 6325, ["1 Quest Point", "500 Cooking XP", "500 Prayer XP"], [78, 128], "You have completed Rag and Bone Man I!"],
   // Rev 243 d84ce3d49fd646b3863963e1fb568f2a t11466
   ["rag_and_bone_man_ii", 7917, 1, 152, 6325, ["1 Quest Point", "5,000 Prayer XP", "A Ram Skull Helm", "A Bonesack"], [78, 128], "You have completed Rag and Bone Man II!"],
+  // Rev 243 9834b296c050474f88565f5f718f2e42 t916
+  ["olafs_quest", 11039, 0, 152, 6325, ["1 Quest Point", "12,000 Defence XP", "20,000 Coins", "4 Rubies", "Brine Rat Cavern Access"], [78, 128], "You have completed Olaf's Quest!"],
+  // Rev 241 8178bcaa8c4b4d9f9894032732487ada t3509
+  ["fremennik_trials", 3748, 0, 153, 9955, ["3 Quest Points", "2,800 XP each in Strength,", "Defence, Attack, Hitpoints,", "Fishing, Thieving, Agility,", "Crafting, Fletching &", "Woodcutting"], [74, 128], "You have completed The Fremennik Trials!"],
+  // Rev 242 53fafec2fb674c3eb73e5a90199f92af t24421
+  ["mountain_daughter", 4502, 0, 166, 12350, ["2 Quest Points", "2,000 Prayer XP", "1,000 Attack XP", "A Bearhead"], [78, 128], "You have completed Mountain Daughter!"],
+  // Rev 243 00053d5da5cb4fbdbfb6a77609269945 t3379
+  ["a_souls_bane", 7806, 0, 152, 6325, ["1 Quest Point", "Access to Tolna's Rift", "500 Defence XP", "500 Hitpoints XP", "500 Coins"], [78, 128], "You have completed A Soul's Bane!"],
+  // Rev 243 98d1c65b50e24623ad49bce42a1a5eff t3090
+  ["kings_ransom", 19, 0, 153, 9955, ["1 Quest Point", "33,000 Defence XP", "5,000 Magic XP", "An Antique Lamp", "Knight Waves Training", "Ground Access"], [77, 128], "You have completed King's Ransom!"],
+  // Rev 241 fbeb42e043424fc28341e0daa0598370 t8101
+  ["tai_bwo_wannai_trio", 3142, 0, 153, 9955, ["2 Quest Points", "5,000 Fishing XP", "5,000 Cooking XP", "2,500 Attack XP", "2,500 Strength XP"], [78, 128], "You have completed Tai Bwo Wannai Trio!"],
+  // Rev 241 835c79e45b2b4b4780a9079678645039 t3910
+  ["enakhras_lament", 6707, 1, 152, 6325, ["2 Quest Points", "7,000 Crafting XP", "7,000 Magic XP", "7,000 Mining XP", "7,000 Firemaking XP", "A Camulet"], [77, 128], "You have completed Enakhra's Lament!"],
 ]) {
   test(`${key} shows the recorded model and reward lines once`, t => {
     h.key = key;

@@ -186,7 +186,11 @@ function harness() {
       return event;
     },
     itemOnNpc(player, itemId, npcId) {
-      const event = { player, itemId, npcId, target: {}, item: {}, handled: false };
+      const slot = player.getInventory().getItems().findIndex(item => item.getId() === itemId);
+      const queue = core.NPC.create(npcId, player.getLocation()).getMovementQueue();
+      const target = { getMovementQueue: () => queue, isRegistered: () => true,
+        canBeObservedBy: () => true, getLocation: () => player.getLocation() };
+      const event = { player, itemId, npcId, slot, target, item: {}, handled: false };
       itemOnNpc.forEach(({ handler }) => handler(event));
       return event;
     },
@@ -306,6 +310,7 @@ test('registered handler graph reaches the cache completion wire 1028=70, reward
   assert.equal(p.items.get(I.BUCKET_OF_MILK) ?? 0, 0);
   assert.equal(p.varbits.get(1031), 4);
   h.itemOnNpc(p, I.SHEARS, N.UNFERTH);
+  for (let i = 0; i < 24; i++) core.TaskManager.process();
   assert.equal(p.varbits.get(1032), 8);
   h.itemOnObject(p, I.RAKE, PATCH);
   for (let i = 0; i < 12; i++) core.TaskManager.process();

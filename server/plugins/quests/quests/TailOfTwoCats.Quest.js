@@ -1339,13 +1339,54 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     }
   }
 
+  // Unferth wanders. Hold only until the next cut, independently of player task
+  // cancellation. A second player can extend our hold without releasing another action's.
+  const haircutHolds = new WeakMap();
+  const pendingSnips = new WeakMap();
+  function holdForCut(target) {
+    const queue = target.getMovementQueue();
+    if (queue.isMovementBlocked() && haircutHolds.get(target) !== queue.getBlockMovementGeneration()) return;
+    queue.setBlockMovement(true);
+    const generation = queue.getBlockMovementGeneration();
+    haircutHolds.set(target, generation);
+    TaskManager.submit(new CountdownTask({}, 6, () => {
+      if (haircutHolds.get(target) !== generation) return;
+      haircutHolds.delete(target);
+      if (queue.getBlockMovementGeneration() === generation) queue.setBlockMovement(false);
+    }));
+  }
+
+  // Normal world 551, f9b30c6f79494ebc8a358e863230864c t1103/09/15/21/27.
+  // The first sound starts the haircut. Each subsequent snip changes the hair.
+  function trimHair({ player, target, itemId, slot }, progress, origin) {
+    const snip = new Animation(2695);
+    player.performAnimation(snip);
+    player.getPacketSender().sendSoundEffect(1893, 1, 0);
+    if (progress === 8) {
+      finishChore(player);
+      return;
+    }
+    holdForCut(target);
+    pendingSnips.set(player, snip);
+    TaskManager.submit(new CountdownTask(player.getIndex(), 6, () => {
+      if (pendingSnips.get(player) !== snip) return;
+      pendingSnips.delete(player);
+      if (!player.isRegistered() || player.busy() || !player.getLocation().equals(origin) ||
+          !player.isLastAppliedAnimation(snip) || player.getInventory().getItems()[slot]?.getId() !== itemId ||
+          !target.isRegistered() || !target.canBeObservedBy(player) || !origin.isWithinDistance(target.getLocation(), 1) ||
+          quest.getStage(player) !== STAGE_CHORES || tidyHuman(player) !== progress) return;
+      setTidyHuman(player, progress + 1);
+      trimHair({ player, target, itemId, slot }, progress + 1, origin);
+    }));
+  }
+
   function handleItemOnNpc(event) {
     const { player, npcId, itemId } = event;
     if (!UNFERTH_NPC_IDS.has(npcId) || !SHEARS_ITEM_IDS.has(itemId)) return;
     if (quest.getStage(player) !== STAGE_CHORES || tidyHuman(player) >= 8) return;
     event.handled = true;
-    setTidyHuman(player, 8);
-    finishChore(player);
+    if (tidyHuman(player) < 4) setTidyHuman(player, 4);
+    trimHair(event, tidyHuman(player), player.getLocation().clone());
   }
 
   function openPresent(event) {
@@ -1587,6 +1628,8 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
   api.onCustomEvent("npc-dialogue:line", handleReclaimLine);
   api.onCustomEvent("agent:advance-time", handleAdvanceTime);
   api.onCustomEvent("pets:cat-talk", answerCatTalk);
+  // An inventory action can interrupt without replacing the animation or stopping the timer.
+  api.onCustomEvent("player:interaction-cleared", ({ player }) => { pendingSnips.delete(player); });
   api.onCustomEvent("player:bootstrap-complete", handleBootstrap);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(({ player }) => potatoGrowth.stop(player));

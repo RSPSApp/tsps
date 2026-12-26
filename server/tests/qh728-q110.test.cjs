@@ -79,6 +79,7 @@ function makePlayer() {
     getEquipment: () => ({
       get: (slot) => equipment.has(slot) ? { getId: () => equipment.get(slot) } : null,
       getItems: () => [...equipment.values()].filter((id) => id >= 0).map((id) => ({ getId: () => id })),
+      getAmount: (id) => [...equipment.values()].filter((worn) => worn === id).length,
       deleteNumber: (id, amount = 1) => {
         for (const [slot, value] of equipment) if (value === id) { if (amount <= 0) equipment.delete(slot); else equipment.set(slot, -1); return true; }
         return false;
@@ -132,6 +133,7 @@ function harness() {
     emitCustomEvent: (name, event) => (events.get(name) ?? []).forEach((handler) => handler(event)),
     onPlayerLogin: (handler) => logins.push(handler),
     getWorld: () => ({ getNpcs: () => [] }),
+    getItemOnGroundManager: () => ({ ownedBy: () => [] }),
     sendMultiChatboxPrompt: () => true,
   }, { get: (target, key) => key in target ? target[key] : noop });
   require('../plugins/quests/quests/TailOfTwoCats.Quest')(api);

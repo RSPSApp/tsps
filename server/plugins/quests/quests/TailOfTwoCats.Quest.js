@@ -461,6 +461,10 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     return held(player, DOCTORS_HAT_ITEM_ID) || held(player, NURSE_HAT_ITEM_ID);
   }
 
+  function offeredVial(player) {
+    return [...VIAL_OF_WATER_ITEM_IDS].find(itemId => held(player, itemId));
+  }
+
   function canCure(player) {
     const equipment = player.getEquipment();
     const head = equipment.get(Equipment.HEAD_SLOT)?.getId?.() ?? -1;
@@ -468,7 +472,7 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     const legs = equipment.get(Equipment.LEG_SLOT)?.getId?.() ?? -1;
     const weapon = equipment.get(Equipment.WEAPON_SLOT)?.getId?.() ?? -1;
     const shield = equipment.get(Equipment.SHIELD_SLOT)?.getId?.() ?? -1;
-    const hasVial = [...VIAL_OF_WATER_ITEM_IDS].some((itemId) => held(player, itemId));
+    const hasVial = offeredVial(player) !== undefined;
     return (
       (head === DOCTORS_HAT_ITEM_ID || head === NURSE_HAT_ITEM_ID) &&
       ROBE_TOP_ITEM_IDS.has(body) &&
@@ -861,15 +865,85 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     }
   }
 
-  function cureUnferth(player) {
-    for (const itemId of VIAL_OF_WATER_ITEM_IDS) {
-      if (held(player, itemId)) {
-        player.getInventory().deleteNumber(itemId, 1);
-        break;
-      }
+  // Normal world 551 rev 243 f9b30c6f79494ebc8a358e863230864c. The vial box
+  // (3191) precedes the drink. Chat closes at 3217, Unferth drinks at 3219,
+  // and only at 3222 does the vial disappear and varp 568 advance to 60.
+  function waitForDrink({ player, npc }, resume) {
+    const manager = player.getDialogueManager();
+    const waiting = manager.getCurrent();
+    const vial = offeredVial(player);
+    const origin = player.getLocation().clone();
+    function ready() {
+      if (!player.isRegistered() || manager.getCurrent() !== waiting) return false;
+      if (!player.busy() && player.getLocation().equals(origin) && npc?.isRegistered() &&
+          npc.canBeObservedBy(player) && origin.isWithinDistance(npc.getLocation(), 3) &&
+          quest.getStage(player) === STAGE_APOTHECARY && canCure(player) && held(player, vial)) return true;
+      manager.reset();
+      return false;
     }
-    if (quest.getStage(player) < STAGE_CURED) quest.setStage(player, STAGE_CURED);
-    syncVarbits(player);
+    TaskManager.submit(new CountdownTask(player, 2, () => {
+      if (!ready()) return;
+      npc.performAnimation(new Animation(829));
+      player.getPacketSender().sendSoundEffect(2401, 1, 0);
+      TaskManager.submit(new CountdownTask(player, 3, () => {
+        if (!ready()) return;
+        player.getInventory().deleteNumber(vial, 1);
+        quest.setStage(player, STAGE_CURED);
+        syncVarbits(player);
+        resume();
+      }));
+    }));
+  }
+
+  // Chathead sequences on the successful treatment route, t3156–3245.
+  const treatmentExpressions = new Map([
+    ["I am so glad to see you [Doctor/Nurse]!", 567],
+    ["I am not a well man!", 600],
+    ["What seems to be the problem?", 588],
+    ["Theres something wrong with his head!", 614],
+    ["My back hurts!", 600],
+    ["No problem...", 588],
+    ["I think my arm is broken!", 600],
+    ["We can...", 588],
+    ["Then there's my spleen!", 600],
+    ["Your what...?", 575],
+    ["My liver has packed in!", 600],
+    ["All you need to do is take this potion.", 614],
+    ["Is that it?! I'm much more ill than that!", 614],
+    ["We could offer to bonk him on the head with a big hammer.", 615],
+    ["Hehe!", 605],
+    ["[Doctor/Nurse] Please take this seriously! I demand treatment!", 614],
+    ["I'm not sure...", 575],
+    ["Argh!", 614],
+  ]);
+
+  function treatmentLine(event) {
+    if (event.playing?.page !== PAGE || event.playing.variant !== "medical-emergency-returning-to-unferth") return;
+    const expression = treatmentExpressions.get(event.step.text ?? event.step.player);
+    if (expression !== undefined) event.expression = expression;
+    if (event.text.startsWith("Good day Unferth, I am ")) {
+      event.expression = 588;
+    } else if (event.text.startsWith("We could offer to bonk him")) {
+      event.text = event.text.replace("big hammer.", "big<br>hammer.");
+    } else if (event.text.startsWith("Of course sir! The potion")) {
+      event.expression = 591;
+      event.text = event.text.replace("latest technology", "latest<br>technology")
+        .replace("few unknown", "few<br>unknown").replace("miracle cure", "miracle<br>cure");
+    } else if (event.text === "Wow! What can I say... I feel special!") {
+      event.expression = 571;
+      event.steps = [{ type: "action", action: "twocats_drink" }];
+    } else if (event.text === "Do you feel better?") {
+      event.expression = 554;
+    } else if (event.text.startsWith("Wait! I feel something!")) {
+      event.boxes = event.text.split(/ (?=Yes! I can feel|The pain has gone|(?:Doctor|Nurse)!)/);
+      event.expression = [588, 567, 567, 567];
+    } else if (event.text.startsWith("Indeed. Bob should be back")) {
+      event.text = "Indeed! Bob should be back by now, let's go find him.";
+      event.expression = 567;
+    } else if (event.text === "That's... great! Phew!") {
+      event.boxes = ["That's... great!", "Phew!"];
+      event.expression = [588, 567];
+    }
   }
 
   function handleMessage(event) {
@@ -932,7 +1006,8 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
         giveHat(player, HAT_NURSE);
         return;
       case "Ijadj5":
-        cureUnferth(player);
+        if (quest.getStage(player) !== STAGE_APOTHECARY || !canCure(player)) event.end = true;
+        else event.box = { items: [ItemIdentifiers.VIAL_OF_WATER] };
         return;
       default:
         return;
@@ -976,6 +1051,10 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
 
   function handleAction(event) {
     const { player, stepId, kind, text } = event;
+    if (event.action === "twocats_drink") {
+      event.wait = resume => waitForDrink(event, resume);
+      return;
+    }
     if (event.action === "choose_twocats_hat") {
       event.wait = (resume) => openHatPicker(player, resume);
       return;
@@ -1625,6 +1704,7 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
   api.onCustomEvent("npc-dialogue:line", offerHats);
   api.onInterfaceActionButton([NURSE_BUTTON, DOCTOR_BUTTON], chooseHat);
   api.onCustomEvent("npc-dialogue:line", nameDisguise);
+  api.onCustomEvent("npc-dialogue:line", treatmentLine);
   api.onCustomEvent("npc-dialogue:line", handleReclaimLine);
   api.onCustomEvent("agent:advance-time", handleAdvanceTime);
   api.onCustomEvent("pets:cat-talk", answerCatTalk);

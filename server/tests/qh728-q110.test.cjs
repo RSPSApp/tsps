@@ -340,7 +340,15 @@ test('registered handler graph reaches the cache completion wire 1028=70, reward
   p.equipment.set(core.Equipment.BODY_SLOT, I.DESERT_SHIRT);
   p.equipment.set(core.Equipment.LEG_SLOT, I.DESERT_ROBE);
   p.items.set(I.VIAL_OF_WATER, 1);
-  h.message(p, 'Ijadj5');
+  assert.deepEqual(h.message(p, 'Ijadj5').box.items, [I.VIAL_OF_WATER]);
+  assert.equal(stageOf(p), 40);
+  const waiting = {};
+  const manager = p.getDialogueManager;
+  p.getDialogueManager = () => ({ getCurrent: () => waiting });
+  const npc = { isRegistered: () => true, canBeObservedBy: () => true, getLocation: () => p.getLocation(), performAnimation: noop };
+  h.action(p, undefined, { action: 'twocats_drink', npc }).wait(noop);
+  for (let i = 0; i < 5; i++) core.TaskManager.process();
+  p.getDialogueManager = manager;
   assert.equal(p.items.get(I.VIAL_OF_WATER) ?? 0, 0, 'vial of water consumed');
   assert.equal(stageOf(p), 50);
   assert.equal(p.varbits.get(WIRE), 60, 'cured maps to helper stage 60');

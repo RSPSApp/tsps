@@ -6,7 +6,21 @@ const h = require("./quest-capture-harness.cjs");
 before(() => h.setup([[3222, 3218]]));
 after(() => h.teardown());
 
-for (const [key, model, amount, cue, duration, rewards, at = [78, 128]] of [
+for (const [key, model, amount, cue, duration, rewards, at = [78, 128], title] of [
+  // 0aa6caa37b274465b89edc1f63b2a2e1 t4152
+  ["between_a_rock", 4567, 0, 152, 6325, ["2 Quest Points", "5,000 Defence XP", "5,000 Mining XP", "5,000 Smithing XP", "A Rune Pickaxe"], [78, 128], "You have been Between a Rock!"],
+  // e8f98858bda646abb57ad2bc9351e800 t3164
+  ["garden_of_tranquillity", 6470, 1, 152, 6325, ["2 Quest Points", "5,000 Farming XP", "An Activated Ring of Charos", "A Supercompost Potion", "Some Seeds"], [77, 128], "You have completed Garden of Tranquillity!"],
+  // 70d75f90624e4db28046ffbd5c264556 t2104
+  ["another_slice_of_ham", 11061, 0, 153, 9955, ["1 Quest Point", "3,000 Mining XP", "3,000 Prayer XP", "An Ancient Mace", "Dorgeshuun Train Access"], [78, 128], "You have completed Another Slice of H.A.M."],
+  // 91ccd60ef3f64047adcb3029131b470a t763
+  ["a_tail_of_two_cats", 6542, 1, 152, 6325, ["2 Quest Points", "A Mysterious Present"], [78, 128], "You have completed A Tail of Two Cats!"],
+  // 8f6aed1f6b034e76b626a22a85691089 t1714
+  ["wanted", 6636, 0, 152, 6325, ["1 Quest Point", "5,000 Slayer XP", "Access to the", "White Knight Armoury"], [76, 128], "You have completed Wanted!!"],
+  // 9405d6837b8244138374f753124a1f84 t16080
+  ["a_kingdom_divided", 25821, 0, 153, 9955, ["2 Quest Points", "The Book of the Dead", "2 Antique Lamps", "Kourend Castle Respawn Point", "Additional Arceuus Spells"], [78, 128], "You have completed A Kingdom Divided!"],
+  // 98a0c03b270e49ae9ebe7c38440a82ff t6852
+  ["darkness_of_hallowvale", 9661, 0, 154, 5869, ["2 Quest Points", "7,000 Agility XP", "6,000 Thieving XP", "2,000 Construction XP", "A Tome of Experience"], [78, 117], "You have completed Darkness of Hallowvale!"],
   // 3b14d17c959d451686c0a768c7e28eab t9780
   ["black_knights_fortress", 9591, 0, 152, 6325, ["3 Quest Points", "2 Antique Lamps", "2,500 Coins"], [78, 128]],
   // 6b362d4666b3425d8978126d75a5a5d9 t573
@@ -89,6 +103,7 @@ for (const [key, model, amount, cue, duration, rewards, at = [78, 128]] of [
     assert.equal(f.player.getInventory().getAmount(model), amount);
     if (key === "lunar_diplomacy") assert.equal(f.player.getInventory().getAmount(9075), 50);
     if (key === "prince_ali_rescue") assert.equal(f.player.getInventory().getAmount(995), 700);
+    if (title) assert.deepEqual(f.calls.filter(c => c.name === "sendString" && c.args[1] === ((153 << 16) | 4)).map(c => c.args[0]), [title]);
     const models = f.calls.filter(c => c.name === "sendItemOnInterfaces" && c.args[0] === ((153 << 16) | 5));
     const lines = f.calls.filter(c => c.name === "sendString" && (c.args[1] >>> 16) === 153 &&
       (c.args[1] & 65535) >= 9 && (c.args[1] & 65535) <= 15 && c.args[0]);

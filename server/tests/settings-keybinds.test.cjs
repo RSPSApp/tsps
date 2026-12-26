@@ -752,7 +752,7 @@ test('the saved-levels varp keeps its high bits: a live negative 3109 survives t
   const player = new Player(null);
   const sent = [];
   // The server sent the same high bits (bit 31 is the Make-X row, set at login).
-  player.getPacketSender = () => ({ getVarp: (varp) => (varp === 3109 ? LIVE : 0), sendConfig: (varp, value) => sent.push([varp, value]) });
+  player.getPacketSender = () => ({ getVarp: (varp) => (varp === 3109 ? LIVE : 0), noteClientVarp() {}, sendConfig: (varp, value) => sent.push([varp, value]) });
   assert.equal(player.applyAudioSettingFromClient(3109, LIVE), true);
   assert.equal(player.getAudioSettings()[3109], LIVE, 'the client value is kept, not clamped to 0');
   player.applyAudioSettingFromClient(3109, -2147483643);
@@ -770,7 +770,7 @@ test('the saved-levels varp keeps its high bits: a live negative 3109 survives t
   PlayerSave.fromPlayer(player).applyToPlayer(loaded);
   assert.equal(loaded.getAudioSettings()[3109], muted, 'the save keeps the high bits');
   // Unmuting restores the saved level.
-  loaded.getPacketSender = () => ({ sendConfig: (varp, value) => sent.push([varp, value]) });
+  loaded.getPacketSender = () => ({ noteClientVarp() {}, sendConfig: (varp, value) => sent.push([varp, value]) });
   loaded.applyAudioSettingFromClient(168, 0);
   assert.equal(buttons.get(mute)({ player: loaded, buttonId: mute }), true);
   assert.equal(loaded.getAudioSettings()[168], 50);

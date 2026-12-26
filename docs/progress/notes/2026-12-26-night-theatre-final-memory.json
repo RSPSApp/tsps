@@ -1,0 +1,8 @@
+{
+  "item": "Quests/A Night at the Theatre",
+  "note": "2026-12-26, branch fix/night-theatre-memory: a player who leaves or logs out after the final memory's last line gets the shorter talk that starts after it (Verzik... She died!) instead of the whole memory again, and the login sends native stage 82 or 84 (saved as night-at-the-theatre:final-memory). Older saves play the memory once more. Verified by server/tests/night-at-the-theatre-final-memory.test.cjs.",
+  "implementedIn": [
+    "server/plugins/quests/quests/ANightAtTheTheatre.Quest.js",
+    "server/tests/night-at-the-theatre-final-memory.test.cjs"
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "item": "Bosses/Moons of Peril",
+  "note": "2026-12-26, branch fix/blue-moon-freeze-focus: the arena's focus (pmoon_boss_current_focus) goes back to 4 at tick 56 of the Blue Moon's Weapon Freeze and to 0 at tick 45 of the Blood Moon's jaguars, as recorded (rsprox.net 1693, normal world; 3276 and 1104 agree), instead of staying on the marked block or safe glyph until the next part. Verified by server/tests/blue-moon-parity.test.cjs. Task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/bosses/moonsofperil/BlueMoon.MoonsOfPeril.js",
+    "server/plugins/bosses/moonsofperil/BloodMoon.MoonsOfPeril.js",
+    "server/tests/blue-moon-parity.test.cjs"
+  ]
+}

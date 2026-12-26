@@ -1,0 +1,5 @@
+{
+  "item": "Core engine/Accounts & sessions",
+  "note": "2026-12-26, branch fix/login-name-one-form: extra spaces and underscores in a typed login name are ignored, so one name always means one account. \"red__fox\", \"_red_fox\" and \"red  fox\" are all \"red fox\": at login, for the player online (World.getPlayerByName, which the staff commands use), for a remembered login that is signed out, and in Bans.txt and Mutes.txt. The save key already worked this way. Saves and stored names are unchanged; an account stored with extra spaces keeps that name, because clans and group storage are keyed by it, and friends lists, ignore lists and World Admin now know it as the same player.",
+  "implementedIn": ["server/tests/login-name-spaces.test.cjs"]
+}

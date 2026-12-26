@@ -126,7 +126,7 @@ function ask(player, npc, spot, given) {
     }
     escort(player, npc, spot);
   };
-  player.setEnteredSyntaxAction({ execute: (input) => {
+  player.setEnteredSyntaxAction({ search: "item", execute: (input) => {
     const id = Number(input);
     if (!Number.isInteger(id)) return;
     if (!counts) {

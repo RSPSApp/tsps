@@ -214,7 +214,7 @@ module.exports = function registerWorldTools(ctx) {
 
   tool(
     "interact",
-    "Click an option on the nearest NPC, object or ground item with this name, then wait until the player is idle (done walking, fighting and skilling) or a dialogue/interface opens. E.g. target \"Guard\" option \"Attack\", \"Tree\"/\"Chop down\", \"Bones\"/\"Take\". Returns what was clicked, result (idle/dialogue/interface/timeout), position, hitpoints, busy reasons and new game messages.",
+    "Click an option on the nearest NPC, object or ground item with this name, then wait until the player is idle (done walking, fighting and skilling) or a dialogue, input box or interface opens. E.g. target \"Guard\" option \"Attack\", \"Tree\"/\"Chop down\", \"Bones\"/\"Take\". Returns what was clicked, result (idle/dialogue/input/interface/timeout), position, hitpoints, busy reasons and new game messages.",
     {
       player, target: z.string().min(1), option: z.string().min(1),
       radius: z.number().int().min(1).max(32).default(15),
@@ -286,7 +286,7 @@ module.exports = function registerWorldTools(ctx) {
 
   tool(
     "use_item",
-    "Use an inventory item on something, then wait until the player is idle or a dialogue/interface opens. By name: item \"Tinderbox\" with targetItem \"Logs\" (another inventory item) or target \"Fire\" (nearest NPC, object or ground item). Raw form: slot plus on=inventory/npc/loc/ground/player with targetSlot or id (+ x, y).",
+    "Use an inventory item on something, then wait until the player is idle or a dialogue, input box or interface opens. By name: item \"Tinderbox\" with targetItem \"Logs\" (another inventory item) or target \"Fire\" (nearest NPC, object or ground item). Raw form: slot plus on=inventory/npc/loc/ground/player with targetSlot or id (+ x, y).",
     {
       player,
       item: z.string().optional().describe("Inventory item name to use"),
@@ -352,7 +352,7 @@ module.exports = function registerWorldTools(ctx) {
 
   tool(
     "wait_ticks",
-    "Wait some game ticks (0.6s each), then return position, hitpoints, busy reasons, any open dialogue/interface and new game messages.",
+    "Wait some game ticks (0.6s each), then return position, hitpoints, busy reasons, any open dialogue, input box or interface and new game messages.",
     { player, ticks: z.number().int().min(1).max(MAX_WAIT_TICKS).default(3) },
     async ({ player: username, ticks }) => {
       find(username);

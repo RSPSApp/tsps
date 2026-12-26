@@ -778,8 +778,8 @@ function viewAdvertisements(player, location = boardLocations.get(player) ?? nea
   sender.sendInterface(HOUSE_BOARD_INTERFACE);
   sendAdvertRows(player, location);
   startBoardReloads(player);
-  // Enter House: native scripts 3111/3125 submit the row's name through RESUME_NAMEDIALOG.
-  player.setEnteredSyntaxAction({ execute: (name) => enterAdvertisedHouse(player, name, location) });
+  // Enter House: native scripts 3111/3125 submit the row's name through RESUME_NAMEDIALOG, a box the client opens itself.
+  player.setEnteredSyntaxAction({ prompt: "text", execute: (name) => enterAdvertisedHouse(player, name, location) });
 }
 
 function enterAdvertisedHouse(player, name, location) {

@@ -7,7 +7,7 @@
 //
 // Env:
 //   CLIENT_URL        client to test (default http://localhost:3101, this worktree's port).
-//                     May include query params, e.g. ?username=a&password=a (auto-login)
+//                     May include query params, e.g. ?username=a&password=a (auto-login, local pages only)
 //   SMOKE_TIMEOUT_MS  how long to wait for the renderer (default 60000)
 //   SMOKE_EXPECT_WORLD=1  also wait for the game to be logged in with visible maps
 //   SMOKE_RENDERER    renderer param to force (default webgpu; "none" leaves ?renderer off,

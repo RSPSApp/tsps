@@ -71,7 +71,7 @@ function priceChecker(event) {
 function search(player) {
   player.getDialogueManager().reset();
   player.getPacketSender().sendInterfaceRemoval();
-  player.setEnteredSyntaxAction({ execute: (input) => quote(player, Number(input)) });
+  player.setEnteredSyntaxAction({ search: "item", execute: (input) => quote(player, Number(input)) });
   player.getPacketSender().sendInterfaceScript(SCRIPT_ITEM_SEARCH, [SEARCH_PROMPT, 1, -1, 0]);
 }
 

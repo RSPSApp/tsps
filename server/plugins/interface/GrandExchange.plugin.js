@@ -799,7 +799,7 @@ function chooseItem(player, offer) {
     player.sendMessage("Choose an item from your inventory to sell.");
     return;
   }
-  player.setEnteredSyntaxAction({ execute: (input) => {
+  player.setEnteredSyntaxAction({ search: "item", execute: (input) => {
     if (!active(player, offer)) return;
     const id = Number(input);
     // The client search lists tradeable, unnoted items only; anything else is not a real pick.

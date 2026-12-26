@@ -54,9 +54,9 @@ module.exports = function registerTravelTools(ctx, { areas }) {
       messages.push(...takeMessages(p));
       const here = tile(p.getLocation());
       if (here.z === arrive.z && chebyshev(here, arrive) <= reach && !p.getPrivateArea?.()) return { result: "arrived", ticks };
-      // A dialogue needs answering; an interface may be the ride's own (a boat's fade, a cutscene).
+      // A dialogue or input box needs answering; an interface may be the ride's own (a boat's fade, a cutscene).
       const open = waitingOn(p);
-      if (open === "dialogue") return { result: open, ticks };
+      if (open === "dialogue" || open === "input") return { result: open, ticks };
       const moved = here.x !== last.x || here.y !== last.y || here.z !== last.z;
       idle = moved || activity(p).length || movementBlocked(p) || p.getPrivateArea?.() ? 0 : idle + 1;
       last = here;
@@ -81,7 +81,7 @@ module.exports = function registerTravelTools(ctx, { areas }) {
       send(find(username), { type: "move", worldX: target.x, worldY: target.y, modifierFlags: 0, ...(run ? { run: true } : {}) });
       const result = await settle(username, Math.max(1, Math.min(WALK_TICKS, deadline - World.getProcessCycle())), target);
       messages.push(...result.messages);
-      if (result.result === "dialogue" || result.result === "interface") return { result: result.result };
+      if (["dialogue", "input", "interface"].includes(result.result)) return { result: result.result };
       if (result.result === "arrived") {
         done.walked += chebyshev(here, target);
         stuckAt = null;
@@ -142,7 +142,8 @@ module.exports = function registerTravelTools(ctx, { areas }) {
       messages.push(...takeMessages(now));
       const here = tile(now.getLocation());
       if (here.z === arrive.z && chebyshev(here, arrive) <= ARRIVE_REACH) return { result: "arrived", ticks, clicked: opened };
-      if (waitingOn(now) === "dialogue") return { result: "dialogue", ticks, clicked: opened };
+      const open = waitingOn(now);
+      if (open === "dialogue" || open === "input") return { result: open, ticks, clicked: opened };
       const next = resolveClick(now, transport);
       if (!next.error && !next.opensFirst) return { result: "opened", click: next, opened };
     }
@@ -210,7 +211,7 @@ module.exports = function registerTravelTools(ctx, { areas }) {
       if (step.result === "timeout" && World.getProcessCycle() >= deadline) return { result: "budget", ticks: outcome.ticks + step.ticks, clicked };
       outcome = step.result === "arrived" ? { result: "arrived", ticks: outcome.ticks + step.ticks } : outcome;
     }
-    if (outcome.result === "arrived" || outcome.result === "dialogue" || outcome.result === "interface") return { ...outcome, clicked };
+    if (["arrived", "dialogue", "input", "interface"].includes(outcome.result)) return { ...outcome, clicked };
     // Taken somewhere else (a ship's deck instead of the dock): carry on from there, and say so.
     if (here.z !== from.z || chebyshev(here, from) > ARRIVE_REACH) {
       return { result: "arrived", ticks: outcome.ticks, clicked, landed: here,
@@ -221,7 +222,7 @@ module.exports = function registerTravelTools(ctx, { areas }) {
 
   tool(
     "travel_to",
-    "Travel to a tile like a player: plans over the map's collision plus the live game's doors, stairs, ladders, shortcuts, boats and other transports (requirements checked: skills, items, quests, varbits), then walks it with normal clicks, opening and climbing on the way. Returns after arriving, when a dialogue or interface needs answering (answer it with the dialogue tools, then call again), when a leg fails (blocked: what was clicked, the reason and game messages; the next call routes around it), or when the tick budget runs out (call again to continue). Never teleports, unless skipWalks is set. Main world only.",
+    "Travel to a tile like a player: plans over the map's collision plus the live game's doors, stairs, ladders, shortcuts, boats and other transports (requirements checked: skills, items, quests, varbits), then walks it with normal clicks, opening and climbing on the way. Returns after arriving, when a dialogue, input box or interface needs answering (answer it with the dialogue tools, then call again), when a leg fails (blocked: what was clicked, the reason and game messages; the next call routes around it), or when the tick budget runs out (call again to continue). Never teleports, unless skipWalks is set. Main world only.",
     {
       player, x: z.number().int().min(0).max(16383), y: z.number().int().min(0).max(16383), z: z.number().int().min(0).max(3).default(0),
       exact: z.boolean().default(false).describe("Require the exact tile, not one next to it"),
@@ -302,7 +303,7 @@ module.exports = function registerTravelTools(ctx, { areas }) {
           });
         }
         if (result.result === "budget") break;
-        if (result.result === "dialogue" || result.result === "interface") {
+        if (["dialogue", "input", "interface"].includes(result.result)) {
           return report(result.result, { next: rest.slice(0, 5).map(describeLeg) });
         }
         if (result.result === "blocked") {

@@ -261,3 +261,55 @@ test("Activate plays sound 975 and Banish asks before sound 974 (rsprox 2745 tic
   assert.equal(npc.isRegistered(), false);
   assert.ok(house.furnitureObjects.some((object) => object.getId() === LESSER_BALANCE));
 });
+
+test("a guest logout during the close still restores the elemental balance after three ticks", (t) => {
+  const { player, house } = ownerInHouse(t, [
+    [[5, 5], { roomKey: "GAMES_ROOM", rotation: 0, furniture: { ELEMENTAL_BALANCE: "LESSER_MAGICAL_BALANCE" } }],
+  ]);
+  click(player, drawn(house, LESSER_BALANCE), "Activate");
+  const guest = newPlayer(t, "guest");
+  guest.player.moveTo(player.getLocation().clone());
+  guest.player.setNeedsPlacement(false);
+  House.visitHouse(guest.player, player.getUsername(), null);
+  assert.equal(House.houseFor(guest.player), house);
+  const npc = balanceNpc(house);
+  const at = npc.getLocation();
+  PM.emitNpcInteraction({ player: guest.player, npc, npcId: npc.getId(), npcIndex: npc.getIndex(), clickType: 2, location: { x: at.getX(), y: at.getY(), z: at.getZ() }, handled: false });
+  assert.equal(MultiChatboxPrompt.handleInterfaceActionClick({
+    player: guest.player, buttonId: MultiChatboxPrompt.OPTIONS_WIDGET_ID, groupId: 219, childId: 1, action: 0, slot: 1,
+  }), true);
+  assert.ok(npc.isRegistered());
+  core.TaskManager.cancelTasks(guest.player);
+  ticks(3);
+  assert.equal(npc.isRegistered(), false);
+  assert.ok(house.furnitureObjects.some((object) => object.getId() === LESSER_BALANCE));
+});
+
+test("a prize answer from a finished balance round does not suppress the next offer", (t) => {
+  const { player, house } = ownerInHouse(t, [
+    [[5, 5], { roomKey: "GAMES_ROOM", rotation: 0, furniture: { ELEMENTAL_BALANCE: "LESSER_MAGICAL_BALANCE", PRIZE_CHEST: "OAK_PRIZE_CHEST" } }],
+  ]);
+  house.save.prize = 1000;
+  const Core = require("../plugins/skills/construction/Core.Construction");
+  const prompts = [];
+  const realPrompt = Core.api.sendMultiChatboxPrompt.bind(Core.api);
+  t.mock.method(Core.api, "sendMultiChatboxPrompt", (who, title, ...pairs) => {
+    prompts.push({ title, yes: pairs[1] });
+    return realPrompt(who, title, ...pairs);
+  });
+  click(player, drawn(house, LESSER_BALANCE), "Activate");
+  assert.equal(prompts.at(-1).title, "Offer the prize for this game?");
+  const staleYes = prompts.at(-1).yes;
+  const npc = balanceNpc(house);
+  const at = npc.getLocation();
+  PM.emitNpcInteraction({ player, npc, npcId: npc.getId(), npcIndex: npc.getIndex(), clickType: 2, location: { x: at.getX(), y: at.getY(), z: at.getZ() }, handled: false });
+  MultiChatboxPrompt.handleInterfaceActionClick({
+    player, buttonId: MultiChatboxPrompt.OPTIONS_WIDGET_ID, groupId: 219, childId: 1, action: 0, slot: 1,
+  });
+  ticks(3);
+  assert.ok(house.furnitureObjects.some((object) => object.getId() === LESSER_BALANCE));
+  staleYes(player);
+  prompts.length = 0;
+  click(player, drawn(house, LESSER_BALANCE), "Activate");
+  assert.equal(prompts.at(-1)?.title, "Offer the prize for this game?");
+});

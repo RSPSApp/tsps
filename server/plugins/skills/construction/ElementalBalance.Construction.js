@@ -72,7 +72,10 @@ function activate(event) {
   if (balances.has(house)) return true;
   // The orb is out before the prize answer (2745 tick 2427). The prize prompt still follows.
   start(player, house, furniture, event.location);
-  if (balances.has(house)) Prizes.offer(player, house, "balance", () => {});
+  const round = balances.get(house);
+  // A prize answer can arrive after this round has ended. Only this round, this house and its owner may accept it.
+  Prizes.offer(player, house, "balance", () => {}, () => House.houseFor(player) === house && house.owner === player
+    && balances.get(house) === round && !round.closing);
   return true;
 }
 
@@ -145,7 +148,8 @@ function closeSphere(house, balance, caster, sounds) {
   const at = balance.npc.getLocation();
   balance.npc.performAnimation(new Animation(CLOSE_ANIMATION));
   for (const id of sounds) areaSound(house, at, id);
-  TaskManager.submit(new CountdownTask(caster, CLOSE_TICKS, () => end(house, balance)));
+  // The close belongs to the house. A guest who started it can log out without cancelling the restore.
+  TaskManager.submit(new CountdownTask(house, CLOSE_TICKS, () => end(house, balance)));
 }
 
 function shift(house, balance, [axis, sign, amount], spell, caster) {

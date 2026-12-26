@@ -178,8 +178,10 @@ function removeNpc(runtime) {
 }
 function spawn(player, runtime, location = player.getLocation()) {
   if (runtime.npc || runtime.absent || runtime.due !== undefined || !definition(runtime.house.save)) return;
-  const npc = PluginManager.spawnNpc({ id: shownServantId(player, runtime.house.save), x: location.x, y: location.y, z: location.z, wanderRadius: 0 });
+  // Spawn the hired servant's own id. A saved Demon butler outfit is a transformation, so clearing it returns to 229.
+  const npc = PluginManager.spawnNpc({ id: definition(runtime.house.save).id, x: location.x, y: location.y, z: location.z, wanderRadius: 0 });
   if (!npc) return;
+  if (butlerOutfit(player, runtime.house.save)) npc.setNpcTransformationId(DEMON_BUTLER_OUTFIT);
   runtime.npc = npc;
   runtime.house.enter(npc);
 }
@@ -503,10 +505,9 @@ function confirmFire(player, runtime) {
 }
 /** sir / madam / nothing, from the player's pronouns (0, 1, 2). */
 function address(player) {
-  const pronouns = player.getAppearance?.()?.getPronouns?.();
+  const pronouns = player.getAppearance().getPronouns();
   if (pronouns === 2) return "";
-  if (pronouns === 1 || player.getAppearance?.()?.isMale?.() === false) return "madam";
-  return "sir";
+  return pronouns === 1 ? "madam" : "sir";
 }
 function demonLine(text) { return `<col=000080>${text}`; }
 function outfitSays(runtime, text) {

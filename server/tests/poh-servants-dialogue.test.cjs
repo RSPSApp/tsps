@@ -89,7 +89,7 @@ function inHouse(t, servant, extra = []) {
   const npc = { id: servant.id, getId() { return this.transformed ?? this.id; }, getPrivateArea: () => house, getLocation: () => location, getMovementQueue: () => ({ reset() {} }),
     moveTo() {}, setFollowing() {}, forceChat() {}, setNpcTransformationId(id) { this.transformed = id === -1 ? undefined : id; } };
   t.mock.method(f.p, "getPrivateArea", () => house);
-  t.mock.method(PM, "spawnNpc", () => npc);
+  t.mock.method(PM, "spawnNpc", (spec) => { npc.id = spec.id; npc.transformed = undefined; return npc; });
   t.mock.method(PM, "removeNpc", () => {});
   Servants.enterServantHouse(f.p, house);
   return { ...f, save, house, npc };
@@ -452,7 +452,25 @@ test("reading the Demonic pacts scroll unlocks Outfits, and the Demon butler can
   assert.equal(lines(f).at(-1), "<col=000080>Of course not sir. Whatever you require.");
   f.next();
   assert.equal(f.save.servant.outfit, 1);
+  assert.equal(f.npc.id, N.DEMON_BUTLER, "the spawned servant stays the base Demon butler");
   assert.equal(f.npc.getId(), Ids.npc("poh_servant_demon_leagues_6"));
   assert.equal(f.varbits.get(Ids.varbit("league_6_butler_unlocked")), 1);
   assert.equal(f.varbits.get(Ids.varbit("poh_demon_butler_cosmetics")), 1);
+  Servants.leaveServantHouse(f.p, f.house);
+  Servants.enterServantHouse(f.p, f.house);
+  assert.equal(f.npc.id, N.DEMON_BUTLER);
+  assert.equal(f.npc.getId(), Ids.npc("poh_servant_demon_leagues_6"), "re-entry wears the saved outfit as a transformation");
+  f.clear(); talkTo(f.p, f.npc, f.npc.getId()); f.next(); f.choose(4); f.clear(); f.choose(3); f.next(); f.choose(1); f.next();
+  assert.equal(f.save.servant.outfit, 0);
+  assert.equal(f.npc.getId(), N.DEMON_BUTLER, "Default appearance clears the transformation back to 229");
+  assert.equal(f.varbits.get(Ids.varbit("poh_demon_butler_cosmetics")), 0);
+});
+
+test("a male pronoun choice says sir even when the body type is female", (t) => {
+  const f = inHouse(t, { id: N.DEMON_BUTLER, pay: 16 });
+  f.p.getAppearance().look[0] = 1;
+  f.p.getAppearance().setPronouns(0);
+  f.p.setAttribute("construction:demon-butler-outfits", true);
+  talkTo(f.p, f.npc, N.DEMON_BUTLER); f.next(); f.choose(4); f.choose(3); f.next();
+  assert.ok(lines(f).includes("<col=000080>My... wardrobe, sir?"));
 });

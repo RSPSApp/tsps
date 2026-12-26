@@ -621,7 +621,9 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
   balance it plays no sphere sound. Turning it white plays 973 and 974, `elemental_orb_closes`,
   and "You have put the sphere in perfect balance!"; the orb despawns 3 ticks later (2746 ticks
   9124-9127). Banish asks "Banish the sphere?" Yes|No; Yes plays 974 and `elemental_orb_closes`,
-  and the orb despawns 3 ticks later (2745 ticks 2444-2448). How unbalanced it starts is ours.
+  and the orb despawns 3 ticks later (2745 ticks 2444-2448). The close timer belongs to the
+  house, so a guest leaving does not leave the furniture hidden. A prize answer from a finished
+  round does not mark the next round. How unbalanced it starts is ours.
 - **Attack stones:** Set-up, Hit; the stone cracks by crush/stab/slash damage, "Fragments of stone
   hit you in the face!", "You shatter the stone!" (captures); 2.5% experience, none in Hitpoints
   (Wiki). Most damage wins.
@@ -1340,7 +1342,9 @@ Wiki:
   the player's pronouns. Chatheads are ours. The Leagues VI form is NPC
   `poh_servant_demon_leagues_6` (15711). Unlock and the worn outfit are also sent as varbits
   `league_6_butler_unlocked` and `poh_demon_butler_cosmetics` (1 while that form is worn; the
-  worn value is inferred from the two-bit varbit, not captured).
+  worn value is inferred from the two-bit varbit, not captured). The house NPC is spawned as
+  the base Demon butler and the saved outfit is a transformation, so Default appearance returns
+  it to 229. Outfit address uses the player's pronoun choice.
 - Fetch: the player's line, the bank PIN if not yet entered, the servant's reply, then the
   pages "Wooden planks..Mahogany planks", "Soft clay..Cloth", "Gold leaf..Magic housing
   stone", each ending in "More..." (the last back to the first).

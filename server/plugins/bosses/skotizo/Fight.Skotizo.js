@@ -391,13 +391,13 @@ function altarMaxHit(entity, maxHit) {
   return percent > 0 ? Math.floor((maxHit * (100 - percent)) / 100) : maxHit;
 }
 
-/** Arclight and Emberlight put an awake altar out in one hit. */
+/** Arclight and Emberlight put an awake altar out in one hit: the weapon the attack was made with. */
 function hitModify({ npc, hit }) {
   const fight = fightOf(npc);
   const attacker = hit?.getAttacker?.();
   if (!fight || !attacker?.isPlayer?.()) return;
   const altar = fight.altarOf(npc);
-  if (altar?.awake && isLightWeapon(attacker.getAsPlayer()) && hit.getHits().length > 0) {
+  if (altar?.awake && Common.madeWith(hit, Common.DATA.awakenedAltars.lightWeapons) && hit.getHits().length > 0) {
     const [first, ...rest] = hit.getHits();
     first.setDamage(npc.getHitpoints());
     for (const damage of rest) damage.setDamage(0);

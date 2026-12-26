@@ -65,6 +65,7 @@ import {
   encodeResetInteractionMode,
   encodeHideNpcOps,
   encodeHideObjOps,
+  encodePluginMessage,
   encodeChatFilterSettings,
   encodeRunEnergy,
   encodeSkillsDelta,
@@ -218,6 +219,7 @@ export class PacketSender {
   /** The spell unlock states go out with the session's first spellbook mount only. */
   private spellUnlocksSent = false;
   private subInterfaceTargets = new Map<number, SubInterfaceMount>();
+  private readonly closedSubInterfaceTargets = new Set<number>();
   private interruptibleInterfaceOpens = 0;
   /** Last interface owning each transmitted client container; never authoritative contents. */
   private inventoryOwners = new Map<number, number>();
@@ -322,13 +324,6 @@ export class PacketSender {
     return this;
   }
 
-  sendURL(url: string): this {
-    const out = new PacketBuilder(251, PacketType.VARIABLE);
-    out.putString(url);
-    this.player.getSession().write(out);
-    return this;
-  }
-
   sendSpecialMessage(name: string, type: number, message: string): this {
     this.player.getSession().sendClientPacket(encodeChatMessage(
       type === 16 ? "clan" : "channel", message, name
@@ -372,6 +367,11 @@ export class PacketSender {
     this.varps.set(id, state | 0);
     this.player.getSession().sendClientPacket(encodeVarp(id, state));
     return this;
+  }
+
+  /** The client set this varp itself: remembered like a sent one, but nothing goes back to the client. */
+  noteClientVarp(id: number, value: number): void {
+    this.varps.set(id, value | 0);
   }
 
   sendToggle(id: number, state: number): this {
@@ -1263,6 +1263,23 @@ export class PacketSender {
     return this;
   }
 
+  /**
+   * Ours: tells the browser client where a teleport that has started will land, so that it can build
+   * the map there while the animation plays. It changes nothing in the game. A plugin message, so
+   * the official client's gateway and older browser clients ignore it. The replaced map regions
+   * there go out first, instead of on arrival: the map is built from them.
+   */
+  sendTeleportDestination(destination: Location): this {
+    const session = this.player.getSession();
+    // Test doubles of the session have only the methods their test looks at.
+    if (!session.hasNetworkClient?.()) return this;
+    session.announceMapRegions(destination.getX(), destination.getY());
+    session.sendClientPacket(encodePluginMessage("teleport:destination", {
+      x: destination.getX(), y: destination.getY(), level: destination.getZ(),
+    }));
+    return this;
+  }
+
   /** Hides every NPC's menu actions (not Examine) across the client until set false again. */
   sendHideNpcOps(hidden: boolean): this {
     this.player.getSession().sendClientPacket(encodeHideNpcOps(hidden));
@@ -1678,7 +1695,21 @@ export class PacketSender {
     }
     const mount: SubInterfaceMount = Object.freeze({ targetUid, groupId, type });
     this.subInterfaceTargets.set(groupId, mount);
+    this.closedSubInterfaceTargets.delete(targetUid);
     return mount;
+  }
+
+  /**
+   * Whether `targetUid` was closed and nothing tracked has been mounted there since. The login gameframe's
+   * mounts are not tracked, so for a side tab this, not getSubInterfaceAt, says it is gone.
+   */
+  isSubInterfaceClosed(targetUid: number): boolean {
+    return this.closedSubInterfaceTargets.has(targetUid);
+  }
+
+  /** The gameframe was sent again, with every side tab mounted: nothing closed before it still is. */
+  forgetClosedSubInterfaces(): void {
+    this.closedSubInterfaceTargets.clear();
   }
 
   getSubInterfaceAt(targetUid: number): SubInterfaceMount | undefined {
@@ -1794,6 +1825,7 @@ export class PacketSender {
 
   closeSubInterface(targetUid: number): this {
     if (targetUid === CHATBOX_MODAL_TARGET_UID) this.setChatboxUnclamped(false);
+    this.closedSubInterfaceTargets.add(targetUid);
     for (const [groupId, entry] of this.subInterfaceTargets) {
       if (entry.targetUid === targetUid) {
         this.subInterfaceTargets.delete(groupId);

@@ -299,7 +299,8 @@ Sources: Wiki [Cave horror](https://oldschool.runescape.wiki/w/Cave_horror),
   followed by a 4-tick wait and a scream by a 5-tick one (Wiki). The scream then rolls as a regular
   attack. The kick is the horror's own attack animation (4234/4235 in the captures).
 - **Regular attacks are magical melee:** accuracy rolls against the player's Magic defence, and
-  Protect from Melee blocks them (Wiki: Magical melee).
+  Protect from Melee blocks them (Wiki: Magical melee). Banshees, icefiends, pyrefiends, pyrelords, bloodvelds, jellies
+  and their superiors have it too (`plugins/npcs/MagicalMelee.plugin.js`).
 - **The scream hits everyone beside the horror:** "any players standing next to the cave horror not already in combat
   with it", even in a single-way area (Wiki). It is the same scream for them: a tenth of their base Hitpoints level, a
   regular roll with the icon, 0 with Protect from Melee. Ours: "next to" counts corners, and it starts no fight with

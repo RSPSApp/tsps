@@ -547,10 +547,15 @@ function chooseOutfit(player, runtime, outfit) {
   if (!present(player, runtime)) return;
   if (butlerOutfit(player, runtime.house.save) === outfit) { declineOutfit(player, runtime); return; }
   const wear = () => {
-    if (!present(player, runtime)) return;
-    runtime.house.save.servant.outfit = outfit;
-    persist(player);
-    runtime.npc.setNpcTransformationId?.(outfit === 1 ? DEMON_BUTLER_OUTFIT : -1);
+    if (present(player, runtime)) {
+      runtime.house.save.servant.outfit = outfit;
+      persist(player);
+      runtime.npc.setNpcTransformationId?.(outfit === 1 ? DEMON_BUTLER_OUTFIT : -1);
+    }
+    // Wiki Transcript:Demon butler marks these last lines as the end of the dialogue.
+    // converse's onEnd is an ActionDialogue, which runs this and leaves the chatbox up.
+    player.getPacketSender().sendInterfaceRemoval();
+    player.getDialogueManager().reset();
   };
   if (outfit === 0) {
     converse(player, [

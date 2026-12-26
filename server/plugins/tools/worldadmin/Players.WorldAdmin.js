@@ -6,7 +6,7 @@ const { playerTools, toolRoutes, toolAction } = require("./PlayerTools.WorldAdmi
 const { spriteRoutes } = require("./Sprites.WorldAdmin");
 
 const USERNAME = /^[a-z0-9][a-z0-9 _-]{0,19}$/i;
-const key = name => name.toLowerCase().replace(/_/g, " ");
+const key = name => name.replace(/[ _]+/g, " ").trim().toLowerCase();
 
 function savedPlayers(profile = "main", jsonBackend = false) {
   const database = process.env.PLAYER_SAVE_DATABASE_PATH || "data/saves/players.sqlite";

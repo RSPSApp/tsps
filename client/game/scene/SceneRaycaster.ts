@@ -94,6 +94,11 @@ export interface SceneRaycastOptions {
     locPlaneLimit?: number;
     /** Include decorative scenery and ignore separate boat scenes for roof hover. */
     roofHover?: boolean;
+    /**
+     * Leave out locs and ground items whose tile is more than this many tiles from the player on
+     * either axis. As in RuneLite, boats' own locs and a player aboard one have no limit.
+     */
+    sceneryRange?: number;
 }
 
 export class SceneRaycaster {
@@ -351,6 +356,8 @@ export class SceneRaycaster {
         let deckView: { containsTile(x: number, y: number): boolean } | undefined;
         let rootWorldX: number | undefined;
         let rootWorldZ: number | undefined;
+        /** The player's tile while they stand in the main world: what sceneryRange is measured from. */
+        let sceneryCenter: { x: number; y: number } | undefined;
         try {
             const pe = this.osrsClient.playerEcs;
             const sid = this.osrsClient.controlledPlayerServerId;
@@ -361,6 +368,7 @@ export class SceneRaycaster {
                 playerWorldX = fineX / 128.0;
                 playerWorldZ = fineY / 128.0;
                 const worldViewId = pe.getWorldViewId(idx) | 0;
+                if (worldViewId < 0) sceneryCenter = { x: fineX >> 7, y: fineY >> 7 };
                 const projected =
                     worldViewId >= 0
                         ? this.deckToWorldProvider?.(worldViewId, fineX, fineY)
@@ -427,7 +435,15 @@ export class SceneRaycaster {
             // Ground/OBJ hits via tile traversal in this map along the ray segment [tEnter, tExit]
             // Collect ground items and LOCs via efficient DDA tile traversal
             // (only visits tiles the ray actually passes through)
-            this.traverseMapTiles(map, effectiveRay, tEnter, tExit, maxDistance, hits, basePlane, locPlaneLimit, options?.roofHover);
+            const sceneryRange = sceneryCenter && !this.mapManager.worldEntityMapIds.has(map.id)
+                ? options?.sceneryRange
+                : undefined;
+            if (sceneryRange === undefined) {
+                this.traverseMapTiles(map, effectiveRay, tEnter, tExit, maxDistance, hits, basePlane, locPlaneLimit, options?.roofHover);
+            } else {
+                this.collectSceneryInRange(map, effectiveRay, tEnter, tExit, maxDistance, hits, sceneryCenter!, sceneryRange,
+                    basePlane, locPlaneLimit, options?.roofHover);
+            }
 
             // NPC hits for this map (3D AABB in world space)
             if (locPlaneLimit === undefined) this.collectNpcHitsForMap(map, effectiveRay, maxDistance, hits, basePlane);
@@ -507,6 +523,47 @@ export class SceneRaycaster {
         }
 
         return hits;
+    }
+
+    /**
+     * traverseMapTiles for the locs and ground items within `range` tiles of `center` only. A loc is
+     * found from any crossed tile within LOC_SEARCH_RANGE of its anchor, so the walk covers just the
+     * tiles that far past the range: the ones beyond could only find what is left out.
+     */
+    private collectSceneryInRange(
+        map: WebGLMapSquare,
+        ray: Ray,
+        tEnter: number,
+        tExit: number,
+        maxDistance: number,
+        hits: SceneRaycastHit[],
+        center: { x: number; y: number },
+        range: number,
+        basePlane?: number,
+        locPlaneLimit?: number,
+        roofHover = false,
+    ): void {
+        // One more tile, so rounding at the box's edge can't drop the outermost tile.
+        const reach = range + LOC_SEARCH_RANGE + 1;
+        const near = rayIntersectsBox(
+            ray,
+            [center.x - reach, -1000, center.y - reach],
+            [center.x + 1 + reach, 1000, center.y + 1 + reach],
+        );
+        if (!near) return;
+        const tNear = Math.max(tEnter, near.tMin);
+        const tFar = Math.min(tExit, near.tMax);
+        if (tNear > tFar) return;
+
+        let write = hits.length;
+        this.traverseMapTiles(map, ray, tNear, tFar, maxDistance, hits, basePlane, locPlaneLimit, roofHover);
+        for (let i = write; i < hits.length; i++) {
+            const hit = hits[i];
+            if (Math.max(Math.abs(hit.tileX! - center.x), Math.abs(hit.tileY! - center.y)) <= range) {
+                hits[write++] = hit;
+            }
+        }
+        hits.length = write;
     }
 
     private traverseMapTiles(

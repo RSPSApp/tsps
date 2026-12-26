@@ -44,7 +44,7 @@ function rangedAccuracy(entity, roll) {
 function extraProjectile({ attacker, target, hit }) {
   if (extraHits.has(hit) || hit.getCombatType() !== core.CombatType.RANGED || !hit.isAccurate() || !active(attacker)) return;
   if (Math.random() >= effect.extraProjectileChance) return;
-  const extra = new core.PendingHit(attacker, target, hit.getCombatMethod(), { delay: 0, ordinary: true });
+  const extra = new core.PendingHit(attacker, target, hit.getCombatMethod(), { delay: 0, ordinary: true, derivedFrom: hit });
   extraHits.add(extra);
   core.CombatFactory.addPendingHit(extra);
 }

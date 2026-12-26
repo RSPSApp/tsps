@@ -97,12 +97,14 @@ class CombatArceuusSpell extends CombatNormalSpell {
 
     /**
      * A grasp that hits rolls its bind at the cast and shows it on the target 30 cycles later
-     * (capture, Undead Grasp: the bind graphic or the plain impact, sent with the cast).
+     * (capture, Undead Grasp: the bind graphic or the plain impact, sent with the cast). A hit
+     * whose effect was refused in "magic:hit-effects" rolls nothing.
      */
     public onHitCalc(hit: PendingHit): void {
         super.onHitCalc(hit);
         const grasp = this.grasp;
-        if (!grasp || !hit.isAccurate()) return;
+        // A refused effect (magic:hit-effects, e.g. Kamil's immunity to non-fire magic) takes the roll with it.
+        if (!grasp || !hit.isAccurate() || !hit.spellEffectApplied()) return;
         const caster = hit.getAttacker();
         const target = hit.getTarget();
         const marked = caster.isPlayer() && hasArceuusMark(caster);

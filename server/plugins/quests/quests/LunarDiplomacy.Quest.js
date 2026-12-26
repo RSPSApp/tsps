@@ -88,9 +88,11 @@ module.exports = function registerLunarDiplomacyQuest(api) {
     Sounds,
   } = api.core;
   const { registerQuest, startTranscript, loadTranscripts } = require("../QuestRuntime");
+  const { ownsAnywhere } = require("../OwnedItems.Quests");
   const { createQuestScenes } = require("../QuestScenes");
   const { tileOf } = require("../../world/LastClick");
   const { createLunarDream } = require("../lunardiplomacy/Dream.LunarDiplomacy");
+  const { createLunarSales } = require("../lunardiplomacy/Sales.LunarDiplomacy");
   const { findBestPickaxe } = require("../../skills/Mining.plugin");
 
   const PAGE = "Lunar Diplomacy";
@@ -552,6 +554,12 @@ module.exports = function registerLunarDiplomacyQuest(api) {
     legacyChallengesAttribute: CHALLENGES_ATTRIBUTE,
   });
 
+  const Sales = createLunarSales(api, {
+    npcIds: ONEIROMANCER_IDS,
+    isComplete: (player) => quest.isComplete(player),
+    transcripts: () => loadTranscripts(api),
+  });
+
   // ==========================================================================
   // State helpers
   // ==========================================================================
@@ -590,13 +598,7 @@ module.exports = function registerLunarDiplomacyQuest(api) {
    * Fremennik Exiles' woods ask the same question ("seal-of-passage:owned").
    */
   function sealOwned(player) {
-    if (hasSeal(player) || sealBanked(player)) return true;
-    const stored = { player, grave: null, office: [] };
-    api.emitCustomEvent("gravestones:state", stored);
-    if ([...(stored.grave?.items ?? []), ...(stored.office ?? [])].some((item) => item?.id === SEAL_OF_PASSAGE && item.amount > 0)) return true;
-    const kept = { player, items: [] };
-    api.emitCustomEvent("item-retrieval:items", kept);
-    return kept.items.some((item) => item?.itemId === SEAL_OF_PASSAGE && item.amount > 0);
+    return sealBanked(player) || ownsAnywhere(api, player, SEAL_OF_PASSAGE, { ground: false });
   }
 
   function stageBetween(player, min, max = Number.POSITIVE_INFINITY) {
@@ -1228,7 +1230,7 @@ module.exports = function registerLunarDiplomacyQuest(api) {
 
   function selectOneiromancer(player) {
     const stage = stageOf(player);
-    if (stage >= STAGE_COMPLETE) return "post-quest-talking-to-the-oneiromancer-after-the-quest";
+    if (stage >= STAGE_COMPLETE) return Sales.variant;
     if (stage >= STAGE_DEFEATED) return "finishing-up-talking-to-the-oneiromancer-after-defeating-me";
     if (stage >= STAGE_DREAM) {
       if (Dream.allWon(player)) {
@@ -2653,6 +2655,11 @@ module.exports = function registerLunarDiplomacyQuest(api) {
 
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
+  api.onNpcDialogueCondition(Sales.answerCondition);
+  api.onCustomEvent("npc-dialogue:condition", Sales.handleCondition);
+  api.onCustomEvent("npc-dialogue:line", Sales.handleLine);
+  api.onCustomEvent("npc-dialogue:menu", Sales.handleMenu);
+  api.onCustomEvent("npc-dialogue:action", Sales.handleAction);
   api.onNpcInteraction(talkToBrundt);
   api.onCustomEvent("seal-of-passage:owned", (event) => { if (event?.player) event.owned = sealOwned(event.player); });
   api.onCustomEvent("npc-dialogue:condition", handleCondition);

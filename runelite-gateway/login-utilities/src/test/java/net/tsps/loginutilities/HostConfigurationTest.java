@@ -2,8 +2,12 @@ package net.tsps.loginutilities;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import java.io.IOException;
+import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Locale;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -68,6 +72,36 @@ class HostConfigurationTest {
     assertFalse(first.matches(2, "localhost"));
     assertFalse(first.matches(1, "unrelated.invalid"));
     assertEquals("https://one.invalid/login-utilities/v1/native/", first.nativeAuthBase());
+  }
+
+  @Test
+  void officialWorldsAreRefusedInTheConfigurationAndForTheCurrentWorld() throws Exception {
+    for (String host :
+        new String[] {
+          "oldschool1.runescape.com",
+          "OldSchool1.RuneScape.COM",
+          "oldschool1.runescape.com.",
+          "oldschool1.runescape.com:43594",
+          "runescape.com",
+          "jagex.com",
+          "world.jagex.com"
+        }) {
+      Path file =
+          configuration("https://one.invalid/login-utilities/v1/session", "127.0.0.1," + host);
+      assertThrows(IOException.class, () -> HostConfiguration.load(file), host);
+      HostConfiguration listed =
+          new HostConfiguration(
+              URI.create("https://one.invalid/login-utilities/v1/session"),
+              1,
+              Set.of(host.toLowerCase(Locale.ROOT)),
+              file);
+      assertFalse(listed.matches(1, host), host);
+    }
+    for (String host :
+        new String[] {"notrunescape.com", "runescape.com.example.invalid", "runescape.invalid"}) {
+      Path file = configuration("https://one.invalid/login-utilities/v1/session", host);
+      assertTrue(HostConfiguration.load(file).matches(1, host), host);
+    }
   }
 
   @Test

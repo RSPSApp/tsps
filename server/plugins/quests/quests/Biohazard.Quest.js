@@ -437,8 +437,9 @@ module.exports = function registerBiohazardQuest(api) {
     else dropFor(player, coins, player.getLocation());
   }
 
-  function dropFor(player, item, at) {
-    api.getItemOnGroundManager().registerLocation(player, item, at.clone(), player.getPrivateArea?.() ?? null);
+  /** `area`: the instance it lies in, theirs unless told; null is the open world. */
+  function dropFor(player, item, at, area = player.getPrivateArea?.() ?? null) {
+    api.getItemOnGroundManager().registerLocation(player, item, at.clone(), area);
   }
 
   function vialFromText(text) {
@@ -1615,7 +1616,7 @@ module.exports = function registerBiohazardQuest(api) {
     if (freeSlots(killer) > 0) {
       killer.getInventory().adds(MOURNER_KEY_ITEM_ID, 1);
     } else {
-      dropFor(killer, new api.core.Item(MOURNER_KEY_ITEM_ID, 1), npc?.getLocation?.() ?? killer.getLocation());
+      dropFor(killer, new api.core.Item(MOURNER_KEY_ITEM_ID, 1), npc?.getLocation?.() ?? killer.getLocation(), npc?.getPrivateArea?.() ?? null);
     }
     startTranscript(api, killer, SICKEST_MOURNER_NPC_ID, "Biohazard", "infiltrating-the-mourner-hq-talking-to-sickest-mourner-upstairs-when-the-sickest-mourner-dies");
   }

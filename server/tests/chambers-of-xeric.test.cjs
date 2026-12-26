@@ -736,6 +736,11 @@ test('a Challenge Mode raid loads every room without errors', () => {
   const unrolled = rolledHit(30);
   ice.modifyHit(demon, unrolled.hit);
   assert.equal(unrolled.damage.value, 10, 'a hitsplat nothing rolled still lands as a third');
+  const burn = rolledHit(3);
+  burn.hit.isStatusDamage = () => true;
+  burn.hit.getAttackWeapon = () => null;
+  ice.modifyHit(demon, burn.hit);
+  assert.equal(burn.damage.value, 3, 'a burn is no attack: it lands whole');
   // rsprox captures: Vasa's special runs 13 ticks from 7409 to lighting his next crystal.
   const vasa = raid.rooms.find((room) => room.key === 'VASA_NISTIRIO');
   vasa.vasa.isRegistered = () => true;

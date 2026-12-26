@@ -50,6 +50,7 @@ const { Sounds } = require("../../src/main/typescript/elvarg/game/Sounds");
 const { MOBILE_CLIENT_ATTRIBUTE } = require("../../src/main/typescript/elvarg/net/protocol/ClientProtocol");
 const { decodeRegionObjects, initRegionBuildingAnalysisCoreAccess } = require("../world/procedural/RegionBuildingAnalysisUtil.ProceduralRegionStream");
 const CameraShake = require("../interface/CameraShake.plugin");
+const awardClue = require("../treasuretrails/Award.ClueCapacity");
 
 const REGION_ID = 14231;
 const ATTRIBUTE = "barrows";
@@ -874,19 +875,16 @@ function chestBoost(player) {
 }
 
 /**
- * The chest's elite clue as Treasure Trails hands it out: none while the player can hold no more
- * of the tier, and a scroll box once boxes are unlocked (X Marks the Spot). The Wiki's Scroll box
+ * The chest's elite clue as Treasure Trails hands it out: none, with the tier's warning, while the player can hold
+ * no more of the tier, and a scroll box once boxes are unlocked (X Marks the Spot). The Wiki's Scroll box
  * (elite) lists the Barrows chest as a source.
  */
 function eliteClueForm(player, rewards) {
   const clue = rewards.find((item) => item.getId() === Items.CLUE_SCROLL_ELITE_);
   if (!clue) return rewards;
-  const allowed = { player, tier: "elite", allowed: null };
-  pluginApi.emitCustomEvent("treasure-trails:can-receive", allowed);
-  if (allowed.allowed === false) return rewards.filter((item) => item !== clue);
-  const form = { player, itemId: clue.getId(), box: false };
-  pluginApi.emitCustomEvent("treasure-trails:clue-item", form);
-  clue.setId(form.itemId);
+  const itemId = awardClue(pluginApi, player, "elite", clue.getId());
+  if (itemId === null) return rewards.filter((item) => item !== clue);
+  clue.setId(itemId);
   return rewards;
 }
 

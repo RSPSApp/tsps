@@ -74,6 +74,7 @@ function login(name) {
 function raider(prefix, [x, y, z]) {
   const client = login(`${prefix}${next++}`);
   const { player } = client;
+  PM.emitCustomEvent("account:skip-onboarding", { player }); // its name, looks and mode
   player.getSkillManager().setMaxLevels(core.Skill.HITPOINTS, 99, false).setCurrentLevel(core.Skill.HITPOINTS, 99, false);
   PM.emitCustomEvent("gravestones:met-death", { player });
   core.RegionManager.loadMapFiles(x, y, true);

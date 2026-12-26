@@ -22,6 +22,7 @@ before(async () => {
   PM.loadFromDirectory(path.resolve(__dirname, "../plugins"));
   core = PM.getCoreApi();
   core.ObjectDefinition.init();
+  core.RegionManager.init(); // the Barrows chest redraws the tunnels
   PM.emitServerStartup({});
 });
 after(() => PM.emitServerShutdown({}));
@@ -114,6 +115,11 @@ const SOURCES = {
     const Vault = require("../plugins/minigames/tfa/Vault.FracturedArchive");
     return Vault.toEntries(drawing(() => Vault.rollLoot(p))).entries.map((item) => [item.id, item.amount]);
   }],
+  "Barrows chest": ["elite", "Clue scroll", (p) => taken(p, () => {
+    const Barrows = require("../plugins/minigames/Barrows.plugin")._test;
+    Object.assign(Barrows.getRun(p), { killed: [0], points: 0, chestOpen: true, looted: false });
+    drawing(() => Barrows.searchChest(p, 1));
+  })],
   "Tempoross casket": ["hard", "Clue scroll", (p) => taken(p, () => {
     const { Casket } = handlers(require("../plugins/minigames/tempoross/Rewards.Tempoross").attachRewards);
     const { CASKET } = require("../plugins/minigames/tempoross/Shared.Tempoross").ITEM;
@@ -184,13 +190,22 @@ for (const [source, [tier, plain, roll]] of Object.entries(SOURCES)) {
   });
 }
 
-test("a raid clue the player can hold no more of is mentioned once, with the tier's warning on", (t) => {
-  const p = character(t, "quest");
-  p.getInventory().add(new core.Item(core.ItemIdentifiers.SCROLL_BOX_ELITE_, 2), false);
-  p.getPacketSender().sendVarbit(10724, 1);
-  SOURCES["Tombs of Amascut"][2](p);
-  assert.deepEqual(p.lines.filter((line) => /suspicion/.test(line)), ["You have a sneaking suspicion that you would have received an elite scroll box."]);
-});
+for (const source of ["Tombs of Amascut", "Barrows chest"]) {
+  test(`${source}: an elite clue the player can hold no more of is mentioned once, with the tier's warning on`, (t) => {
+    const p = character(t, "quest");
+    const suspicions = () => p.lines.filter((line) => /suspicion/.test(line));
+    p.getPacketSender().sendVarbit(10724, 1);
+    SOURCES[source][2](p);
+    assert.deepEqual(suspicions(), [], "one that is given is not");
+    p.getInventory().add(new core.Item(core.ItemIdentifiers.SCROLL_BOX_ELITE_, 2), false);
+    p.getPacketSender().sendVarbit(10724, 0);
+    SOURCES[source][2](p);
+    assert.deepEqual(suspicions(), [], "nor is one with the warning off");
+    p.getPacketSender().sendVarbit(10724, 1);
+    SOURCES[source][2](p);
+    assert.deepEqual(suspicions(), ["You have a sneaking suspicion that you would have received an elite scroll box."]);
+  });
+}
 
 test("the Rogues' chest gives its prayer potion in place of a clue past the cap", (t) => {
   const p = character(t, "quest");

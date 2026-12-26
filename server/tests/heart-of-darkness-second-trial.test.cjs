@@ -59,6 +59,9 @@ test("before the trial all sixteen brawlers stand at their posts, and only talk 
   assert.ok(brawlers(f).every((npc) => npc.getEnabledOps() === NOTHING), "a brawler at his post has no option");
   assert.equal(itzla(f).getId(), READY);
   assert.equal(itzla(f).getEnabledOps(), TALK);
+  await f.connection.dispatch([{ type: "npc_option", index: brawlers(f)[0].getIndex(), clickType: 2 }]);
+  tick(f, 1);
+  assert.equal(f.player.getCombat().getTarget()?.getIndex(), undefined, "a click on the Attack option he hasn't got does nothing");
   f.player.getCombat().attack(brawlers(f)[0]);
   tick(f, 3);
   assert.equal(brawlers(f).map(post).filter((entry) => WAVES.flat().includes(entry)).length, 16, "nobody is drawn out by an attack");

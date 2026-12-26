@@ -269,6 +269,7 @@ Five recordings (820, 843, 3282, 3285, 3389; revisions 234-235, all on event wor
 Recordings 820 (a duo, six anvil visits) and 3389 (solo) show the whole fight.
 
 - Woken, he rises (7474) and walks 2 ticks later as the fire shuts the way in. In reach, the fighting form, his stance and the walk-blocker come on one tick, and he swings 3 ticks later (2 enraged), then every 3. Stab and crush land the tick after the swing, slash two ticks after.
+- Each swing rolls against the raider's defence bonus for its own style (Wiki, [Tekton](https://oldschool.runescape.wiki/w/Tekton): stab, slash and crush), not the best of the three. Which animation is which style is inferred from the animations' names (`tekton_attack_stab` 7482/7493, `tekton_slash` 7483/7494, `tekton_hammer_crush` 7484/7492); no recording measures it.
 - He leaves on his 9th swing the first time and his 16th after each repair; back from the anvil he is enraged until his 6th swing.
 - At the anvil (12-21 ticks) sparks come every 4 ticks, each spot in turn, and he heals every 3 ticks (85 at 8,400 hitpoints), not on the last tick.
 - He wakes on a 4-tick pulse, with a raider within 4 tiles. The first step away comes 2 ticks after his last swing, then a tile a tick to the anvil: hits do not stop him or turn him round, and he walks over raiders in his way.

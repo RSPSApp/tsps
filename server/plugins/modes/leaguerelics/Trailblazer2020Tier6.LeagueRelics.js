@@ -54,7 +54,7 @@ function resolved({ attacker, target, hit }) {
     if (struck >= exploding.targets) break;
     if (!core.CombatFactory.canAttackSecondaryTarget(attacker, target, candidate, exploding.radius)) continue;
     const extra = Common.derivedHit(() => new core.PendingHit(attacker, candidate, hit.getCombatMethod(), {
-      delay: 0, rollAccuracy: false, experience: false, damage: hit.getTotalDamage(),
+      delay: 0, rollAccuracy: false, experience: false, derivedFrom: hit, damage: hit.getTotalDamage(),
     }));
     exploded.add(extra);
     candidate.getCombat().getHitQueue().addPendingHit(extra, core.World.getProcessCycle());

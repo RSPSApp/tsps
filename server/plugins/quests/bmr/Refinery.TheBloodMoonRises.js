@@ -10,11 +10,12 @@ module.exports = function registerRefinery(api, getQuestStage) {
     return (inventory.getFreeSlots?.() ?? 1) > 0;
   }
   const {
-    Area, Boundary, Equipment, GameObject, HitDamage, HitMask, ItemIdentifiers: I,
+    Area, Boundary, GameObject, HitDamage, HitMask, ItemIdentifiers: I,
     Location, NpcIdentifiers: N, ObjectIdentifiers: O, TemplatedInstanceArea, ObjectManager,
   } = api.core;
   const { startTranscript } = require("../QuestRuntime");
   const mining = require("../../skills/Mining.plugin");
+  const { attackWeaponId } = require("../../combat/effects/AttackWeapon");
 
   const PAGE = "The Blood Moon Rises";
   const START_EVENT = "bmr:refinery-start";
@@ -443,8 +444,7 @@ module.exports = function registerRefinery(api, getQuestStage) {
     const player = hit?.getAttacker?.();
     const area = player && sessions.get(player);
     if (!area || ![...area.cast.values()].includes(npc)) return;
-    const weapon = player.getEquipment().getItems()[Equipment.WEAPON_SLOT];
-    if (weapon && VYREWEAPONS.has(weapon.getId())) return;
+    if (VYREWEAPONS.has(attackWeaponId(hit, player))) return;
     hit.setTotalDamage(0);
     if (!area.flailWarned) {
       area.flailWarned = true;

@@ -7,7 +7,7 @@ module.exports=function registerStone({api,stage,advance,play,replace,strike}){
  const ATTACKS=[11348,11354,11342],SPECIALS=[11349,11355,11343],TRANSITIONS=[[0,11351,11345],[11344,0,11338],[11339,11350,0]];
  const COMBAT_SKILLS=[Skill.ATTACK,Skill.STRENGTH,Skill.DEFENCE,Skill.RANGED,Skill.MAGIC,Skill.HITPOINTS,Skill.PRAYER];
  const sessions=new WeakMap(),demonStates=new WeakMap(),loc=(x,y)=>new Location(x,y,0),random=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
- const {weaponName}=require('../../combat/effects/GearChecks.EquipmentEffects');
+ const {attackWeaponName}=require('../../combat/effects/AttackWeapon');
  const DEMONBANE=['silverlight','silverlight (dyed)','darklight','arclight','emberlight','scorching bow','purging staff'];
  const BANE_SPELLS=[api.core.CombatSpells.INFERIOR_DEMONBANE,api.core.CombatSpells.SUPERIOR_DEMONBANE,api.core.CombatSpells.DARK_DEMONBANE];
  const alive=n=>n&&n.getHitpoints()>0&&World.getNpcs().get(n.getIndex())===n;
@@ -79,7 +79,7 @@ module.exports=function registerStone({api,stage,advance,play,replace,strike}){
   if(npc===a.boss){if(a.protection.includes(style))h.setTotalDamage(0);else if(h.getTotalDamage()>0)a.lastStyle=style;return;}
   const s=demonStates.get(npc);if(!s)return;if(s.prayer===style)h.setTotalDamage(0);else{
    // Quest demons retain their shield; the Stone's boost supplies the damage.
-   const weapon=weaponName(p),spell=p.getCombat().getCastSpell()??p.getCombat().getSelectedSpell();
+   const weapon=attackWeaponName(h,p),spell=h.getSpell?h.getSpell():p.getCombat().getCastSpell()??p.getCombat().getSelectedSpell();
    if(!DEMONBANE.includes(weapon)&&!weapon.startsWith('abyssal')&&!BANE_SPELLS.includes(spell))h.multiplyRolls(0.8);s.damage+=h.getTotalDamage();if(s.damage>=150){s.damage=0;s.prayer=style;npc.setHeadIcon(style);}
   }
  }

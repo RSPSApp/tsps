@@ -4340,6 +4340,24 @@
       "menu": "Swim-to Strong Tree",
       "id": 17074,
       "newMenu": "Grapple Strong Tree"
+    },
+    {
+      "table": "transports",
+      "from": [1802, 9958, 0],
+      "to": [1802, 9956, 0],
+      "menu": "Open Temple Door",
+      "id": 34843,
+      "newFrom": [1802, 9958, 0],
+      "newTo": [1802, 9957, 0]
+    },
+    {
+      "table": "transports",
+      "from": [1802, 9956, 0],
+      "to": [1802, 9958, 0],
+      "menu": "Open Temple Door",
+      "id": 34843,
+      "newFrom": [1802, 9957, 0],
+      "newTo": [1802, 9958, 0]
     }
   ]
 }

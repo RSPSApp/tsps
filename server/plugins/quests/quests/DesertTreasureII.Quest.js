@@ -1,6 +1,7 @@
 /** Desert Treasure II - The Fallen Empire. */
 const { died, landing, onTheWay, staying, taken } = require("../../world/Landing");
 const { holds, sceneLayers } = require("../../world/AtmosphereOverlay");
+const { attackBonusType } = require("../../combat/effects/AttackWeapon");
 const { blockNow } = require("../../combat/effects/DinhsBulwark.EquipmentEffects");
 
 module.exports = function registerDesertTreasureII(api) {
@@ -4319,7 +4320,7 @@ module.exports = function registerDesertTreasureII(api) {
       const escaped = p.getAttribute(SUCELLUS_CELL_ESCAPED) === true;
       const defeated = p.getAttribute(SUCELLUS_DEFEATED) === true;
       if (p.getAttribute(SUCELLUS_CELL_ENTERED) || escaped || defeated) {
-        if (!escaped && !defeated && !p.getAttribute(SUCELLUS_PRISON_GEAR)) storeSucellusPrisonGear(p);
+        if (!escaped && !defeated) storeSucellusPrisonGear(p);
         if (escaped || defeated) resumeSucellusPrison(p);
         else p.moveTo(enterSucellusArea(p, false).tile(...SUCELLUS_CELL_LANDING));
       }
@@ -5009,7 +5010,7 @@ module.exports = function registerDesertTreasureII(api) {
   const has = (p, id) => p.getInventory().getAmount(id) > 0;
   const BLACKSTONE_FRAGMENTS = [I.BLACKSTONE_FRAGMENT, I.BLACKSTONE_FRAGMENT_2, I.BLACKSTONE_FRAGMENT_3];
   /** Ketla's fragment is replaced only when none is carried or banked. */
-  const ownsBlackstoneFragment = (p) => BLACKSTONE_FRAGMENTS.some((id) => has(p, id) || hasBankedItem(p, id));
+  const ownsBlackstoneFragment = (p) => BLACKSTONE_FRAGMENTS.some((id) => ownsAnywhere(api, p, id));
   function talk(p, npcId, variant, next) {
     const select = variant === "the-desert-treasure-aftermath" ? (steps) => {
       const selected = steps.slice();
@@ -7196,7 +7197,7 @@ module.exports = function registerDesertTreasureII(api) {
     if (!npc?.__dt2FinalFigure || !hit) return;
     const attacker = hit.getAttacker?.();
     if (attacker?.isPlayer?.() !== true) return;
-    const attackType = attacker.getAsPlayer?.().getFightType?.()?.getBonusType?.();
+    const attackType = attackBonusType(hit, attacker.getAsPlayer?.());
     if (!Number.isInteger(attackType)) return;
     const style = attackType === 3 ? 3 : attackType === 4 ? 4 : 0;
     if (npc.__dt2FinalFigurePrayer === style && !hit.bypassesProtectionPrayer?.()) {
@@ -7290,12 +7291,15 @@ module.exports = function registerDesertTreasureII(api) {
     attacker.__dt2FinalFigureAttacks = (attacker.__dt2FinalFigureAttacks ?? 0) + 1;
     if (attacker.__dt2FinalFigureAttacks >= FINAL_FIGURE_SPECIAL_ATTACKS) startFinalFigureSpecial(owner, attacker);
   }
+  function emptyWindow(p) {
+    api.emitCustomEvent("window-items:hold", { player: p });
+    if (p.getInterfaceId?.() > 0) p.getPacketSender().sendInterfaceRemoval();
+  }
   function storeFinalCellGear(p, attribute = FINAL_CELL_GEAR) {
     // First of all: what a window holds (Guide prices, a trade offer) goes back in the inventory. What a full one has no
     // room for is kept in `beside`: not on the ground, not with the player (a login or a death would settle it), and not
     // in `inventory`, which an ultimate ironman's chest gives back only when all of it fits.
-    api.emitCustomEvent("window-items:hold", { player: p });
-    if (p.getInterfaceId?.() > 0) p.getPacketSender().sendInterfaceRemoval();
+    emptyWindow(p);
     const save = (container) => container.getItems().map((item) => [item.getId(), item.getAmount(), item.meta ?? null]);
     // Anything still kept from before stays on the list.
     const before = p.getAttribute(attribute);
@@ -7312,14 +7316,23 @@ module.exports = function registerDesertTreasureII(api) {
     clear(p.getInventory());
     clear(p.getEquipment());
   }
+  /**
+   * The guard takes everything the player brought, each time they are brought to the cell. What someone who got out (a teleport,
+   * a death) comes back with is kept after the first things' slots in `inventory`: the chest gives those back first.
+   */
   function storeSucellusPrisonGear(p) {
-    if (p.getAttribute(SUCELLUS_PRISON_GEAR)) return;
+    const first = p.getAttribute(SUCELLUS_PRISON_GEAR);
     // Preserve earned cell items when upgrading a save captured before confiscation existed.
     const cellItems = new Set([I.PRISONERS_LETTER, I.KNIFE_5, I.CHISEL_5, I.LOCKPICK_4]);
-    const kept = p.getInventory().getItems().filter(item => cellItems.has(item.getId()));
+    emptyWindow(p); // before looking: the player may have put everything in Guide prices
+    const inventory = p.getInventory().getItems();
+    if (first && ![...inventory, ...besideInventory(p), ...p.getEquipment().getItems()].some(item => item.getId() > 0 && !cellItems.has(item.getId()))) return;
+    const kept = inventory.filter(item => cellItems.has(item.getId()));
+    if (first) p.setAttribute(SUCELLUS_PRISON_GEAR, null);
     storeFinalCellGear(p, SUCELLUS_PRISON_GEAR);
     const gear = p.getAttribute(SUCELLUS_PRISON_GEAR);
     gear.inventory = gear.inventory.map(item => cellItems.has(item[0]) ? [-1, 0, null] : item);
+    if (first) p.setAttribute(SUCELLUS_PRISON_GEAR, { ...first, inventory: [...first.inventory, ...storedRows(gear)] });
     for (const item of kept) p.getInventory().adds(item.getId(), item.getAmount());
   }
   /**
@@ -7536,10 +7549,17 @@ module.exports = function registerDesertTreasureII(api) {
     // 1703 (205871): the chest takes the rations, the prison keys and the letter back, and the
     // belongings return to the slots they were taken from.
     const prisonOnly = new Set([I.RATIONS, I.PRISONERS_LETTER, I.SAPPHIRE_KEY_3, I.EMERALD_KEY_3, I.RUBY_KEY_3, I.DIAMOND_KEY]);
-    const overflow = returnStoredGear(player, gear, prisonOnly);
+    const slots = player.getInventory().getItems().length;
+    const overflow = returnStoredGear(player, { ...gear, inventory: gear.inventory?.slice?.(0, slots) }, prisonOnly);
     if (!overflow) return;
+    // Then the later hauls, each thing to the pack or the bank. What an ultimate ironman or a full bank has no room for waits.
+    const waiting = gear.inventory.slice(slots).filter(row => {
+      const banked = returnStoredGear(player, { inventory: [row], equipment: [] }, new Set(), () => {});
+      overflow.push(...banked ?? []);
+      return !banked;
+    });
     player.setAttribute(SUCELLUS_PRISON_GEAR, null);
-    returnBeside(player, gear);
+    returnBeside(player, { beside: [...storedRows({ inventory: gear.beside }), ...waiting] });
     request.restored = true;
     if (overflow.length) player.sendMessage("Your belongings have been recovered. Supplies that would not fit were sent to your bank.");
   }
@@ -7979,7 +7999,7 @@ module.exports = function registerDesertTreasureII(api) {
   const lassarCity = require("../dt2/Lassar.DesertTreasureII")(api, {
     LASSAR, setLassar, inChapter, has, talk, nextTicks, startRide, showChapterTitle, liftFade, statement, doubleItemStatement,
     markBossStarted: (p) => markBossStarted(p, "whisperer"), syncWhispererRemains, medallionOpen: whispererMedallionOpen,
-    ensureKetla: ensureLassarKetla, hasBanked: hasBankedItem, finished: (p) => stage(p) >= S.COMPLETE,
+    ensureKetla: ensureLassarKetla, finished: (p) => stage(p) >= S.COMPLETE,
     CISTERN_DRAIN: LASSAR_CISTERN_DRAIN_LOC, KETLA_WORKBENCH: LASSAR_KETLA_WORKBENCH,
   });
   // Read by the finale's handlers above at run time, after registration.

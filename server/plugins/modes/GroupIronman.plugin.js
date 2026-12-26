@@ -115,6 +115,7 @@ module.exports = {
     api.onCustomEvent("ring-of-life:can-escape", Hardcore.ringOfLifeEscape);
     api.onNpcInteraction("Group Storage tutor", { Bank: Node.bank });
     api.onObjectInteraction("Chest", { Bank: Node.chest });
+    api.onCustomEvent("bank:booth-closed", Node.refuseItems);
     api.onItemAction("Group ironman helm", { Teleport: Node.helmTeleport });
     api.onItemAction("Hardcore group ironman helm", { Teleport: Node.helmTeleport });
     api.onServerStartup(Unranked.start);

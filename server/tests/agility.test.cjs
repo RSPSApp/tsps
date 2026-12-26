@@ -3855,6 +3855,20 @@ test("the Tree Gnome Village crumbled wall shows its rubble message box and cros
   assert.deepEqual(player.state.animations, [840], "the climb is not reset");
 });
 
+test("the crumbled wall's continue counts only while the player is still at the wall", () => {
+  const player = createPlayer(2509, 3251, 0);
+  const chains = [];
+  player.getDialogueManager = () => ({ startDialogues: (chain) => chains.push(chain), reset() {} });
+  const sender = player.getPacketSender();
+  player.getPacketSender = () => ({ ...sender, sendInterfaceRemoval() {} });
+  operate(player, 2185, [2509, 3253, 0]);
+  assert.equal(chains.length, 1);
+  player.setLocation(new Location(2509, 3240, 0));
+  chains[0].getDialogues().get(1).send(player);
+  assert.equal(player.getAttribute("agility.obstacle") == null, true, "no crossing starts");
+  assert.deepEqual(tileOf(player), [2509, 3240, 0]);
+});
+
 test("a confirm entry needs a mesbox", () => {
   assert.throws(() => build({ name: "x", object: 1, level: 1, confirm: "go", steps: [] }, 0), /confirm needs a mesbox/);
 });

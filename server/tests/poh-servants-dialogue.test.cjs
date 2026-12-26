@@ -466,6 +466,65 @@ test("reading the Demonic pacts scroll unlocks Outfits, and the Demon butler can
   assert.equal(f.varbits.get(Ids.varbit("poh_demon_butler_cosmetics")), 0);
 });
 
+test("one continue of the last outfit line changes the Demon butler and closes the dialogue", (t) => {
+  const save = { rooms: [[[...BEDROOMS()]]], servant: { id: N.DEMON_BUTLER, pay: 16, outfit: 1 } };
+  const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+  const p = new Player(new PlayerSession(channel));
+  p.setIndex(next++);
+  p.setUsername("outfitclose" + p.getIndex());
+  p.setRegistered(true);
+  p.setAttribute("bot-skip-persistence", true);
+  t.after(() => p.setRegistered(false));
+  p.setLocation(new core.Location(2662, 3333, 0));
+  p.setAttribute("construction:house", save);
+  p.setAttribute("construction:demon-butler-outfits", true);
+  const location = p.getLocation();
+  const house = Object.assign(Object.create(Instance.PlayerHouseInstance.prototype), {
+    owner: p, save, isDestroyed: () => false, enter() {}, leave() {}, getPlayers: () => [p], getEntryLocation: () => location,
+  });
+  const npc = { id: N.DEMON_BUTLER, transformed: Ids.npc("poh_servant_demon_leagues_6"),
+    getId() { return this.transformed ?? this.id; }, getPrivateArea: () => house, getLocation: () => location,
+    getMovementQueue: () => ({ reset() {} }), moveTo() {}, setFollowing() {}, forceChat() {},
+    setNpcTransformationId(id) { this.transformed = id === -1 ? undefined : id; } };
+  t.mock.method(p, "getPrivateArea", () => house);
+  t.mock.method(PM, "spawnNpc", () => npc);
+  t.mock.method(PM, "removeNpc", () => {});
+  let choices = null;
+  t.mock.method(Core.api, "sendMultiChatboxPrompt", (player, title, ...pairs) => {
+    choices = pairs.filter(x => typeof x === "function");
+    return true;
+  });
+  Servants.enterServantHouse(p, house);
+  const cont = () => { choices = null; p.getDialogueManager().advance(); };
+  const choose = (n) => { const list = choices; choices = null; assert.ok(list, "a menu is open"); list[n - 1](p, n - 1, ""); };
+  const openOutfits = () => {
+    talkTo(p, npc, npc.getId());
+    cont();
+    choose(4);
+    choose(3);
+    cont();
+    cont();
+  };
+  openOutfits();
+  choose(1);
+  cont();
+  assert.equal(p.getDialogueManager().getCurrent()?.getText?.(), "<col=000080>You wish is my command sir.");
+  cont();
+  assert.equal(save.servant.outfit, 0);
+  assert.equal(npc.getId(), N.DEMON_BUTLER);
+  assert.equal(p.getDialogueManager().isActive(), false, "one continue of the classic-look line closes the dialogue");
+  assert.equal(p.getPacketSender().getChatboxGroupId(), -1);
+  openOutfits();
+  choose(2);
+  for (let i = 0; i < 7; i++) cont();
+  assert.equal(p.getDialogueManager().getCurrent()?.getText?.(), "<col=000080>Of course not sir. Whatever you require.");
+  cont();
+  assert.equal(save.servant.outfit, 1);
+  assert.equal(npc.getId(), Ids.npc("poh_servant_demon_leagues_6"));
+  assert.equal(p.getDialogueManager().isActive(), false, "one continue of the Leagues line closes the dialogue");
+  assert.equal(p.getPacketSender().getChatboxGroupId(), -1);
+});
+
 test("a male pronoun choice says sir even when the body type is female", (t) => {
   const f = inHouse(t, { id: N.DEMON_BUTLER, pay: 16 });
   f.p.getAppearance().look[0] = 1;

@@ -5,6 +5,9 @@ repositories {
     mavenCentral()
 }
 
+// The plugin test needs the RuneLite API that the client itself provides at run time.
+configurations.testImplementation { extendsFrom(configurations.compileOnly.get()) }
+
 dependencies {
     compileOnly("net.runelite:client:1.13.4")
     implementation("org.ow2.asm:asm:9.7")

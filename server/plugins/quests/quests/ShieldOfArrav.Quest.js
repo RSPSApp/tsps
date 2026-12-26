@@ -1214,7 +1214,7 @@ module.exports = function registerShieldOfArravQuest(api) {
       if (!phoenixTask(killer) || joinedGang(killer) || quest.getStage(killer) !== STAGE_GANG_TASK) return;
       if (hasItem(killer, REPORT_ID)) return;
       // PH1234: the killer's alone, never public.
-      groundItems.registerLocation(killer, new Item(REPORT_ID, 1), location, killer.getPrivateArea(), { goesGlobal: false, despawnDelay: 200 });
+      groundItems.registerLocation(killer, new Item(REPORT_ID, 1), location, npc.getPrivateArea?.(), { goesGlobal: false, despawnDelay: 200 });
       killer.sendMessage("<col=ef1020>Untradeable drop: Intel report</col>");
       return;
     }

@@ -180,11 +180,12 @@ test("a boss only Cyrisus hurt still falls to the next; one dying as the dreamer
   h.ticks(f, 3);
   assert.equal(owned(f, EVERLASTING).length, 1, "the Everlasting follows his kill");
 
+  // The Everlasting is dying as the dreamer leaves; its death event (NPCDeathTask) lands after the lectern took them out.
   const [next] = owned(f, EVERLASTING);
-  next.getCombat().addDamage(f.player, next.getMaxHitpoints());
-  next.setHitpoints(0);
   await h.converse(f, () => h.clickObject(f, LECTERN, LECTERN_TILE, 2), ["Leave"]);
-  h.ticks(f, 6);
+  h.ticks(f, 2);
+  h.PM.emitNpcDeath({ killer: f.player, damagers: [f.player], npc: next, npcId: EVERLASTING, location: { x: 1824, y: 5144, z: 2 }, remains: null });
+  h.ticks(f, 2);
   assert.deepEqual(at(f), [2074, 3913, 0], "left by the lectern");
   for (const id of FIGHT_IDS) assert.equal(owned(f, id).length, 0, `no owned ${id} after leaving`);
   assert.equal(f.player.getAttribute("quest.dream_mentor.boss-index"), 0, "the fight starts over next time");

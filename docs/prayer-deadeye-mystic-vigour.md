@@ -21,13 +21,17 @@ Tests: `server/tests/prayer-deadeye-mystic-vigour.test.cjs`.
   and learn a new prayer: Deadeye".
 - **rsprox captures** ([rsprox.net database](https://rsprox.net/database)):
   - Recording 3398 (rev 235): reading either scroll opens the same objectbox text as the other
-    prayer scrolls ("... Would you like to absorb its power?").
+    prayer scrolls ("... Would you like to absorb its power?"); its continue opens the menu
+    "This will consume the scroll." with "Learn ..." and "Cancel".
   - Recordings 3273, 3276 (rev 234) and 4068 (rev 237): with Mystic Vigour learnt, the Mystic
     Might button sets Mystic Might's `prayer_allactive` bit, `prayer_mysticmight` and then
     `prayer_mysticvigour` (16091), with Mystic Might's sound (2669); switching it off clears both.
   - Recording 3279 (rev 234, from tick 438): the Eagle Eye button with Deadeye learnt sets
     allactive 4194304, `prayer_eagleeye` and then `prayer_deadeye` (16090), with Eagle Eye's
     sound (2665), and clears both on off; recordings 3276, 3277 and 3280 show it too.
+  - Recording 227/910486 (Leagues V, tick 7959): learning Augury shows the learned line in the same
+    objectbox. Recording 227/910547 (Leagues V, tick 4136): a dexterous scroll read again shows its
+    "nothing more for you to learn" line in that box.
   - These are event and Leagues worlds; no main-world capture of either prayer exists yet.
 
 ## What the server does
@@ -35,6 +39,9 @@ Tests: `server/tests/prayer-deadeye-mystic-vigour.test.cjs`.
 - Reading a scroll sets `prayer:deadeye-unlocked` / `prayer:mystic-vigour-unlocked` (saved) and
   the cache's `prayer_deadeye_unlocked` (16097) / `prayer_mystic_vigour_unlocked` (16098), which
   the client uses to draw the upgraded prayer in the slot. They are re-sent at login.
+- The learned line, and the answer to a scroll already learnt, come in a box of the scroll for all
+  the prayer scrolls, each with its own Transcript page's words (the dexterous scroll's answer with
+  the recording's). Ours: Deadeye's answer stays a chat line, as no source shows it.
 - Eagle Eye and Mystic Might stay usable without the scrolls. With one learnt, the slot sends
   `prayer_deadeye` (16090) / `prayer_mysticvigour` (16091) after the slot's own varbit, and clears
   it when the prayer goes off.
@@ -49,4 +56,6 @@ Tests: `server/tests/prayer-deadeye-mystic-vigour.test.cjs`.
 
 - Ours: an upgrade is only ever the earned scroll. A minigame's unlock bypass (Last Man Standing,
   PvP-mode presets) does not show or apply Deadeye or Mystic Vigour.
+- Rigour, Augury and Preserve play no read animation, sound or prayer tab switch when learnt. The
+  Augury recording has them (animation 7403, sound 2655, the prayer tab).
 - The refusal for reading below 62 / 63 Prayer is our own wording; no capture or Wiki text has it.

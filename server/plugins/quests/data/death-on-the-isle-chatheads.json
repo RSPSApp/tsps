@@ -215,12 +215,10 @@
     "Fine. Where do I find this back way?": 575,
     "So what's the plan here?": 554,
     "Perhaps there's some evidence we missed somewhere.": 554,
-    "Well then I guess it's time to fix that.": 554,
     "Okay, I'll get to it.": 567,
     "Hello there.": 554,
     "That's right. So I'm guessing down here is your domain?": 555,
     "Speaking of which, where are they?": 554,
-    "Right, well in that case, I'd better get to it. I'd like to have a look around down here. Hopefully I can find some sort of clue as to how Livius died.": 556,
     "I'd also like to ask you a few questions, if that's okay?": 554,
     "What can you tell me about the actors?": 554,
     "And all of them were in here earlier?": 554,
@@ -240,7 +238,6 @@
     "Constantinius mentioned earlier that she had been in Livius' shadow for some time. Killing him has finally allowed her to take on a leading role.": 590,
     "I'd say eighty, maybe ninety percent sure.": 588,
     "Wait? But should we not be acting now?": 575,
-    "Well then we'll have to just speed things along a bit. I'm going out there!": 576,
     "Villain? The only villain here is you, murderer!": 614,
     "Do not pretend you don't know! Your lies are at an end!": 615,
     "Lay down your arms! Your heroic deeds are fabrications!": 615,
@@ -255,7 +252,15 @@
     "Oh, Naiatli... Come on, let's get you to the guards.": 588,
     "Stradius, Hutza, it's been a surprising pleasure working with you to solve this case.": 568,
     "I suppose I did, but no harm done. I'm just glad we got it all sorted out, though I don't think Patzi is going to be paying me any time soon...": 569,
-    "I feel like a court jester...": 610
+    "I feel like a court jester...": 610,
+    "I wonder what these are for...": 554,
+    "I wonder what this is about...": 554,
+    "Well, I suppose that's not surprising.": 554,
+    "I wonder what this is for...": 554,
+    "Well, then I guess it's time to fix that.": 554,
+    "Right, well, in that case, I'd better get to it. I'd like to have a look around down here. Hopefully I can find some sort of clue as to how Livius died.": 556,
+    "Not only that, but the backstage area has had a rat problem recently. They have plenty of poison for dealing with them. That same poison could easily have been used to kill Livius.": 591,
+    "Well, then we'll have to just speed things along a bit. I'm going out there!": 576
   },
   "Adala": {
     "Not to mention the chance to enjoy a good party.": [567,14069],
@@ -351,7 +356,7 @@
     "We'd tend to bring our own, although I did sometimes let him have a bit extra from my flask.": [589,14084],
     "Yes, that's the one! I must've misplaced it.": [567,14084],
     "But why would I poison a friend?": [610,14084],
-    "Well that was a twist, wasn't it?": [567,13831]
+    "Well, that was a twist, wasn't it?": [567,13831]
   },
   "Xocotla": {
     "Nilsal to you as well. You seem different to the other staff here. First time?": [555,14079],
@@ -410,7 +415,10 @@
     "Except for the whole fake butler act.": [588,14092],
     "And then we'd have another murder mystery on our hands...": [576,14092],
     "I can't believe it was all an accident...": [610,14090],
-    "To be fair to us, you did seem like the perfect suspect.": [567,14090]
+    "To be fair to us, you did seem like the perfect suspect.": [567,14090],
+    "No doubt you'll also want to question everyone. We'll keep them busy for you until you're ready. We'll also give you a case file to track your notes in!": [569,14089],
+    "Ah, yes. We came down when we heard the commotion. They wouldn't have been able to get out before then.": [589,14090],
+    "Hutza!": [614,14090]
   },
   "Hutza": {
     "You're coming with us.": [614,13835],
@@ -459,11 +467,13 @@
     "The understudy that's on stage right now? Why?": [554,14096],
     "But how did she kill him?": [554,14096],
     "Oh, very good! But what about motive?": [567,14096],
-    "Well I suppose that will have to be enough. You've not taken us down too many wrong paths today...": [568,14096],
     "True, but you were honest about that pretty quickly. We'll wait until the play is over and then we'll take her in.": [569,14096],
     "Constantinius would kill us if we stopped the performance.": [555,14096],
     "[player name], you've done well. I'd like to apologise for our hasty arrest earlier. Your commitment to helping us has been commendable.": [567,14094],
-    "You win some and you lose some I guess. All the best, [player name]!": [567,14094]
+    "You win some and you lose some I guess. All the best, [player name]!": [567,14094],
+    "I agree, but we're not actually very qualified for this. We normally just guard drunk people, not solve murders!": [590,14093],
+    "But did you find anything that could tell us who did it?": [554,14096],
+    "Well, I suppose that will have to be enough. You've not taken us down too many wrong paths today...": [568,14096]
   },
   "Costumer": {
     "Nilsal. Are you the one who's trying to find Livius' killer?": [589,14097],

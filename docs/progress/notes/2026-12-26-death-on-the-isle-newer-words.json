@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Death on the Isle",
+  "note": "2026-12-26, branch review/death-on-the-isle-r5: The two newer public recordings (rsprox.com f56c6e47712843e9a9e87cd26aec2db0 and 38f9b57f0467402589c594a3266f8584, revision 243) say five lines with commas (the earlier punctuation attributed to rsprox.net 1695 is unverified), and show the heads of more lines.",
+  "implementedIn": [
+    "server/plugins/quests/deathontheisle/Lines.DeathOnTheIsle.js",
+    "server/plugins/quests/data/death-on-the-isle-chatheads.json"
+  ]
+}

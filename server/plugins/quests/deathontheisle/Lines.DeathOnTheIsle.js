@@ -1,9 +1,9 @@
 "use strict";
 
 /**
- * Death on the Isle's lines as rsprox.net 1695 (normal world, the whole quest) and the start of rsprox.com
- * f56c6e47712843e9a9e87cd26aec2db0 send them; the two agree on every line they share. A line neither has keeps the
- * transcript's words and the default head.
+ * Death on the Isle's lines as three full runs on normal worlds send them: rsprox.net 1695, rsprox.com
+ * f56c6e47712843e9a9e87cd26aec2db0 and 38f9b57f0467402589c594a3266f8584. They agree on every head they share, and on the words
+ * but for five commas, where the two later runs are followed. A line none has keeps the transcript's words and the default head.
  */
 
 /** speaker -> words -> the head's animation, and for an NPC the id its head is asked for by: the one placed on the map. */
@@ -26,6 +26,14 @@ const WORDS = {
   "Do you have a preference? Wine, or something non- alcoholic?": "Do you have a preference? Wine, or something non-alcoholic?",
   "As a fellow actor, she had access to the secret passage into the wine cellar where Livius was having his pre- performance drink.":
     "As a fellow actor, she had access to the secret passage into the wine cellar where Livius was having his pre-performance drink.",
+  // Without the commas in rsprox.net 1695 (revision 226), with them since.
+  "Well then I guess it's time to fix that.": "Well, then I guess it's time to fix that.",
+  "Right, well in that case, I'd better get to it. I'd like to have a look around down here. Hopefully I can find some sort of clue as to how Livius died.":
+    "Right, well, in that case, I'd better get to it. I'd like to have a look around down here. Hopefully I can find some sort of clue as to how Livius died.",
+  "Well I suppose that will have to be enough. You've not taken us down too many wrong paths today...":
+    "Well, I suppose that will have to be enough. You've not taken us down too many wrong paths today...",
+  "Well then we'll have to just speed things along a bit. I'm going out there!": "Well, then we'll have to just speed things along a bit. I'm going out there!",
+  "Well that was a twist, wasn't it?": "Well, that was a twist, wasn't it?",
 };
 /** Lines the transcript gives to someone else. */
 const SPEAKERS = { "Perfect! Let's get everyone upstairs!": "Hutza" };

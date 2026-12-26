@@ -1,0 +1,4 @@
+{
+  "item": "Distractions & diversions/Random events",
+  "note": "2026-12-26, branch fix/random-event-rewards: a random event reward placed on the floor turns public after 100 ticks whenever players can trade it, not only when the Grand Exchange sells it. Of today's rewards this changes the flyer from the Quiz Master's mystery box (Wiki: Flyer, tradeable). Untradeable rewards and the Strange plant's fruit stay private. Checked by server/tests/random-event-rewards.test.cjs. Task statuses unchanged."
+}

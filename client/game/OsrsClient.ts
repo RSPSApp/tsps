@@ -7581,7 +7581,14 @@ export class OsrsClient {
 
             // Phase 6: Loading sounds (audio systems)
             await showPhase(55, "Loading sounds...");
-            this.soundEffectLoader = new SoundEffectLoader(cache.info, this.cacheSystem, audioDecoder);
+            this.soundEffectLoader = new SoundEffectLoader(
+                cache.info,
+                this.cacheSystem,
+                audioDecoder,
+                this.js5
+                    ? (indexId, archiveId) => this.js5!.requestGroup(indexId, archiveId, true)
+                    : undefined,
+            );
             this.soundEffectSystem = this.soundEffectLoader.available()
                 ? new SoundEffectSystem(this.soundEffectLoader)
                 : undefined;

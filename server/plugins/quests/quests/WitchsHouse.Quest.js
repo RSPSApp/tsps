@@ -642,7 +642,8 @@ module.exports = function registerWitchsHouseQuest(api) {
     itemOnGroundManager?.registerLocation(
       player,
       new Item(BALL_ITEM_ID, 1),
-      new Location(BALL_SPAWN_TILE.x, BALL_SPAWN_TILE.y, BALL_SPAWN_TILE.z)
+      new Location(BALL_SPAWN_TILE.x, BALL_SPAWN_TILE.y, BALL_SPAWN_TILE.z),
+      null
     );
   }
 

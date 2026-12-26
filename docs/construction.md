@@ -305,12 +305,12 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
     repair armour."; tick 884, Torag's hammers on the bench give "That can't be repaired.".
   - From the Wiki: the skill, experience and success chart (low/high) of each find and the
     furniture that repairs it (Broken arrow, Broken staff, Rusty sword, Damaged armour, Broken
-    armour), the results and their weights from the same pages' drop tables, and every result
+    armour, Whetstone: the whetstone, `poh_repair_2`, mends arrows, staves and swords), the results and their weights from the same pages' drop tables, and every result
     and break line (Transcript:Armour stand).
   - Not recorded: the seq and sound for anything but the bench's arrow (staves, swords, armour,
-    and every repair on the stand reuse them), the break line's plain message box, and the line
-    for a rusty sword on the bench (the code gives it the armour line). The Wiki also lists the
-    whetstone (`poh_repair_2`) for arrows, staves and swords; it does not repair them here.
+    and every repair on the whetstone and the stand reuse them), the break line's plain message
+    box, the line for a rusty sword on the bench (the code gives it the armour line), and what the
+    whetstone says to anything it can't mend (nothing of its own here).
 - **Larders, shelves:** "Select an option", four at a time with More... (captures; contents
   from the Wiki). The shelves' cup is from captures (the Wiki's table leaves it out).
 - **Barrels:** a beer glass on a barrel fills it, with the barrel's pour animation.

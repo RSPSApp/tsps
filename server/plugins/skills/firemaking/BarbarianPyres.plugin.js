@@ -24,7 +24,9 @@
  * face-0 station at 2503,3498 and 2507,3518 for the face-1 station at 2506,3516); mangled bones a
  * ferocious barbarian spirit (its appear sequence; Wiki: Elite pyre clue and Ferocious barbarian
  * spirit) on the builder's own tile (both ships in 243/921978: at 2502,3498 and at 2507,3519, each
- * the tile of the player it turns to face), which expires after roughly 3 minutes.
+ * the tile of the player it turns to face), which expires after roughly 3 minutes. It must be killed
+ * before its builder can start another ship (Wiki: Barbarian Training); one that expired, or whose
+ * builder has died or logged out since, no longer counts.
  * After Barbarian Training's firemaking is finished (Otto has been told), chewed bones store
  * 3× Prayer experience for the next burials. The count follows the logs: 1, 2, 3, 4, then 5,
  * and it stacks up to 200 (Wiki: Chewed bones). Mangled bones store nothing. Altars do not
@@ -65,6 +67,8 @@ const MANGLED_BONES = 11337;
 const TINDERBOX = 590;
 const FEROCIOUS_SPIRIT_LIFETIME_TICKS = 300;
 const PEACEFUL_SPIRIT_RARE_CHANCE = 256;
+// Ours: no recording tries a second ship with the spirit alive.
+const SPIRIT_ALIVE_MESSAGE = "You must defeat the ferocious barbarian spirit before you can build another pyre ship.";
 
 /** Chewed-bones peaceful spirit table (Wiki). Amount bounds are inclusive. */
 const PEACEFUL_SPIRIT_REWARDS = Object.freeze([
@@ -133,7 +137,7 @@ let api;
 let core;
 /** Boat station tile key -> { player, logsId, bonesId, spiritTile, object, spirit }. */
 const pyres = new Map();
-/** One-off pyre spirits disappear after about three minutes. */
+/** Player -> the ferocious spirits holding up their next ship; each disappears after about three minutes. */
 const spirits = new Map();
 
 function itemName(itemId) {
@@ -270,6 +274,16 @@ function disconnected({ player }) {
   for (const [key, use] of pyres) {
     if (use.player === player) resetPyre(key, use);
   }
+  spirits.delete(player);
+}
+
+/** "player:died": the builder starts afresh, even if the spirit is still standing there. */
+function died({ player }) {
+  spirits.delete(player);
+}
+
+function spiritAlive(player) {
+  return [...(spirits.get(player) ?? [])].some((npc) => npc.isRegistered() && !npc.isDyingFunction() && npc.getHitpoints() > 0);
 }
 
 function forgetSpirit(player, npc) {
@@ -367,6 +381,10 @@ function buildPyre(player, site, logsId) {
   if (!station) return true;
   if (station.use) {
     player.sendMessage("There is already a pyre here.");
+    return true;
+  }
+  if (spiritAlive(player)) {
+    player.sendMessage(SPIRIT_ALIVE_MESSAGE);
     return true;
   }
   const inventory = player.getInventory();
@@ -470,6 +488,7 @@ function attach(registry) {
   registry.onPlayerDisconnect(disconnected);
   registry.persistAttribute(BURIAL_CHARGES, 0);
   registry.onCustomEvent("barbarian-pyre:burial-bonus", burialBonus);
+  registry.onCustomEvent("player:died", died);
 }
 
 module.exports = {

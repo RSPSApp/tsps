@@ -217,7 +217,7 @@ module.exports = function registerWitchsPotionQuest(api) {
     if (stage < STAGE_STARTED || stage >= STAGE_COMPLETE) return;
     pluginApi
       .getItemOnGroundManager()
-      .registerLocation(killer, new Item(ItemIdentifiers.RATS_TAIL, 1), npc.getLocation());
+      .registerLocation(killer, new Item(ItemIdentifiers.RATS_TAIL, 1), npc.getLocation(), npc.getPrivateArea?.());
   }
 
   function renderQuestLine(event) {

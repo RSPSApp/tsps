@@ -3,7 +3,7 @@
 // The `actions` group. One class per core it is installed on (Install.PlayerSdk.js joins them).
 // Topic: Getting about
 
-const { CHARACTER_DESIGN_GROUP, DISPLAY_NAME, FINE_UNITS_PER_TILE, HEADING_ANGLE, PLAN_ACTIVE, PLAN_SLICE, PLAN_TURN_MS, SAIL_CHECK_TICKS, SAIL_MAX_REPLANS, SAIL_REACHED_TILES, SAIL_REPLAN_TICKS, SAIL_STALL_TICKS, chebyshev, fail, headingToward, ok, runPlanning } = require("../../runtime/PlayerActions.PlayerSdk").shared;
+const { CHARACTER_DESIGN_GROUP, DISPLAY_NAME, FINE_UNITS_PER_TILE, HEADING_ANGLE, PLAN_ACTIVE, PLAN_SLICE, PLAN_TURN_MS, SAIL_CHECK_TICKS, SAIL_MAX_REPLANS, SAIL_REACHED_TILES, SAIL_REPLAN_TICKS, SAIL_STALL_TICKS, aimAlong, chebyshev, fail, headingToward, ok, runPlanning } = require("../../runtime/PlayerActions.PlayerSdk").shared;
 const { travelFor } = require("../../runtime/Sdk.PlayerSdk").shared;
 
 /** Whether a boat on `here` has come level with `to`, or gone by it, on the leg from `from`. */
@@ -151,7 +151,7 @@ class ActionsActionsGettingAbout {
       }
       while (next < route.waypoints.length - 1 && (route.close ? sailedPast(here, route.waypoints[next - 1], route.waypoints[next])
         : chebyshev(here, route.waypoints[next]) <= SAIL_REACHED_TILES)) next++;
-      const heading = headingToward(here, route.waypoints[next]);
+      const heading = headingToward(here, aimAlong(here, route.waypoints[next - 1], route.waypoints[next]));
       if ((Math.round(boat.heading / HEADING_ANGLE) & 15) !== heading) this.sdk.client.write.setHeading(heading);
       // With the sails down (stopped, e.g. after an earlier sailTo) a heading only turns the boat: set them.
       if (boat.moveMode === 0) await this.interactLoc(/^Sails$/, "Set").catch(() => null);

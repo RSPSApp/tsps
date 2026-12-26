@@ -389,6 +389,10 @@ module.exports = function registerAKingdomDividedQuest(api) {
   const XAMPHUR_TABLE_ID = 42463; // (3031,5943,0)
   const XAMPHUR_TABLE_TILE = { x: 3031, y: 5943, z: 0 };
   const LOOKOUT_TRAPDOOR_ID = 42464; // (1590,3526,0)
+  const LOOKOUT_LADDER_ID = 41917; // (1564,9949,0) lookout basement, back up
+  // Where the two let the player out: rsprox 243/9405d683 ticks 10202 (down) and 10343 (up), with no message.
+  const LOOKOUT_BASEMENT_TILE = { x: 1564, y: 9950, z: 0 };
+  const LOOKOUT_TRAPDOOR_TILE = { x: 1590, y: 3527, z: 0 };
   const HOSIDIUS_OFFICE_ENTRY_ID = 42465; // (1809,3544,0) wine barrel
   const HOSIDIUS_OFFICE_CHEST_ID = 41931; // (1898,9957,0) Picklock
   const DOORS_OF_DINH_ID = ObjectIdentifiers.DOORS_OF_DINH; // 29322 (1627,3964,0)
@@ -2332,15 +2336,16 @@ module.exports = function registerAKingdomDividedQuest(api) {
       case LOOKOUT_TRAPDOOR_ID: {
         if (!inZone(LOOKOUT_ZONE, tile)) return;
         event.handled = true;
-        const stage = stageOf(player);
-        if (stage >= STAGE_ARREST && stage < STAGE_COMPLETE) {
-          player.moveTo(new Location(1565, 9952, 0));
-          player.sendMessage("You climb down into the lookout basement.");
-        } else {
-          player.sendMessage("You climb down the trapdoor into the lookout basement.");
-        }
+        // The cache draws it closed ("Open") while varbit 12296 is below this, and open ("Climb-down") from it on.
+        if (nativeStage(stageOf(player), player) < STAGE_LOOKOUT) return;
+        player.moveTo(new Location(LOOKOUT_BASEMENT_TILE.x, LOOKOUT_BASEMENT_TILE.y, LOOKOUT_BASEMENT_TILE.z));
         return;
       }
+      case LOOKOUT_LADDER_ID:
+        if (!inZone(LOOKOUT_BASEMENT_ZONE, tile)) return;
+        event.handled = true;
+        player.moveTo(new Location(LOOKOUT_TRAPDOOR_TILE.x, LOOKOUT_TRAPDOOR_TILE.y, LOOKOUT_TRAPDOOR_TILE.z));
+        return;
       case HOSIDIUS_OFFICE_ENTRY_ID:
         if (stageOf(player) >= STAGE_MEETING && stageOf(player) < STAGE_ACCORD &&
           helpedValue(player, "shayzien") >= HELPED_TASK_STARTED.shayzien) {

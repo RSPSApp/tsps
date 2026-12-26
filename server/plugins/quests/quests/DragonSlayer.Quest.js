@@ -6,6 +6,7 @@ const { died } = require("../../world/Landing");
 module.exports = function registerDragonSlayerQuest(api) {
   const { Skill, Item, Location, Animation, Graphic, GameObject, ForceMovement, TaskManager, CountdownTask, TemplatedInstanceArea, DialogueChainBuilder, Area, Boundary, ChatType, CombatSpells, CombatType, MagicCombatMethod, PendingHit, Projectile, ActionDialogue, StatementDialogue, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers } = api.core;
   const { closeSideTabs, reopenSideTabs, holdSceneClicks } = require("../QuestScenes");
+  const { settleAtShutdown } = require("../QuestShutdown");
   const { registerQuest, startTranscript, getRegisteredQuests, loadTranscripts, questStartMessage } = require("../QuestRuntime");
 
   const GUILDMASTER_NPC_ID = NpcIdentifiers.GUILDMASTER;
@@ -697,6 +698,14 @@ module.exports = function registerDragonSlayerQuest(api) {
     if (!scene || player.getArea() === scene) return;
     scene.release(); scene.destroy();
     // The journey or the route map.
+    player.getPacketSender().sendInterfaceRemoval();
+  }
+  /** A server stop: the copy goes with the server, so the player is saved where a logout leaves them. */
+  function leaveSceneAtShutdown(player) {
+    const scene = scenes.get(player);
+    if (!scene || player.getArea() !== scene) return;
+    scene.leave(player, false);
+    player.moveTo(scene.returnTile);
     player.getPacketSender().sendInterfaceRemoval();
   }
   function cleanup({player}) {
@@ -2100,6 +2109,7 @@ module.exports = function registerDragonSlayerQuest(api) {
   api.onPlayerLogin(syncState);
   api.onPlayerMapSquareChange(handleMapSquareChange);
   api.onPlayerLogout(cleanup);
+  settleAtShutdown(api, leaveSceneAtShutdown);
   api.onCustomEvent("player:died", handleDied);
   holdSceneClicks(api, (player) => scenes.has(player));
   api.onPlayerDisconnect(cleanup);

@@ -104,6 +104,13 @@ export class PlayerDeathTask extends Task {
         return !loot.public;
     }
 
+    private static readonly deathBones = new WeakSet<Item>();
+
+    /** Whether `groundItem` is the bones a player's death left, not bones someone dropped. */
+    public static isDeathBones(groundItem: { getItem(): Item }): boolean {
+        return PlayerDeathTask.deathBones.has(groundItem.getItem());
+    }
+
     /** Who had already left the world when each player's death began. */
     private static readonly absentKillers = new WeakMap<Player, Player>();
 
@@ -193,9 +200,11 @@ export class PlayerDeathTask extends Task {
                     const bones = { player: this.player, killer: this.killer ?? null, location: deathPosition, allow: true };
                     PluginManager.emitCustomEvent("player:death-bones", bones);
                     if (bones.allow) {
+                        const left = new Item(ItemIdentifiers.BONES);
+                        PlayerDeathTask.deathBones.add(left);
                         ItemOnGroundManager.registerLocation(
                             this.killer ? this.killer : this.player,
-                            new Item(ItemIdentifiers.BONES),
+                            left,
                             deathPosition,
                             PlayerDeathTask.dropArea({ player: this.player }),
                             PlayerDeathTask.staysWithBot(this.player, this.killer) ? { goesGlobal: false } : {}

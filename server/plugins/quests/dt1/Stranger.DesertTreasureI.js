@@ -18,17 +18,24 @@
  *   (rsprox, a full run, rev 243): he appears at tick 3142, 200 ticks after the Smoke diamond (2942),
  *   saying "Hand over the Diamond of Smoke, or suffer!". The line for the diamond his attempt came
  *   from is used while it is carried, else the first diamond carried.
+ * - He stays when the player leaves: in the capture the same NPC is still there at tick 3723, after
+ *   the player had teleported away (3307). He goes when his player logs out (ours: no source).
  * - His max hit is "115% of targeted player's max hit", set before each of his hits from the
  *   player's own melee max hit. He fights with a poisoned dragon dagger; his stats and poison are the
  *   NPC's own.
- * - He stays when the player leaves: in the capture the same NPC is still there at tick 3723, after
- *   the player had teleported away (3307). He goes when his player logs out (ours: no source).
- *
- * Gap: his repeated dragon dagger specials ("capable of using the dragon dagger's special attack
- * repeatedly") are not implemented.
+ * - His dragon dagger special (puncture, animation 1062 with spotanim 252): the Wiki says he is
+ *   "capable of using the dragon dagger's special attack repeatedly, and more often than a player
+ *   can", with no special attack bar, and that he "may potentially land two special attacks in
+ *   successive ticks". Capture (rsprox 231/00414, a Stranger fought at the Grand Exchange): in
+ *   eleven swings on his player he punctured three times (ticks 1119, 1131, 1147), each puncture
+ *   arriving with the 252 graphic at height 96 and no sound (the recording player, standing beside
+ *   the fight, has area sounds on other ticks), and his swings kept the definition's 4 ticks
+ *   after each one. Ours: the per-swing chance is that capture's share (3 in 11), since nothing
+ *   gives a rate; the special is two hits at his ordinary rolls, as the capture's other players'
+ *   hitsplats are not recorded, so the player dagger's own +15% is not stacked on his 115%.
  */
 module.exports = function createDesertTreasureIStranger(api, { quest, stageHunt, stageComplete, diamonds, inBossArea }) {
-  const { DamageFormulas, Location, NpcIdentifiers, RegionManager } = api.core;
+  const { Animation, DamageFormulas, Graphic, Location, MeleeCombatMethod, NpcIdentifiers, PendingHit, RegionManager } = api.core;
   const common = require("./Common.DesertTreasureI")(api);
   const { startDialogue } = require("../QuestRuntime");
 
@@ -54,6 +61,11 @@ module.exports = function createDesertTreasureIStranger(api, { quest, stageHunt,
   };
   const DIAMOND_ORDER = ["blood", "ice", "smoke", "shadow"];
   const MAX_HIT_SHARE = 1.15;
+  /** Ours: the capture's share (3 punctures in 11 swings), as no source gives a rate. */
+  const SPECIAL_CHANCE = 3 / 11;
+  const PUNCTURE_ANIMATION = 1062;
+  const PUNCTURE_GRAPHIC = 252;
+  const PUNCTURE_GRAPHIC_HEIGHT = 96;
   const AFTERWARDS = "I wonder what that was all about?";
 
   /** Each player's running attempts (tasks) and their Strangers who are out. */
@@ -150,6 +162,40 @@ module.exports = function createDesertTreasureIStranger(api, { quest, stageHunt,
     setMaxHit(attacker, target);
   }
 
+  /**
+   * His dragon dagger special: puncture (animation 1062, spotanim 252 at height 96, as the
+   * capture sends them, with no sound), landing two hits at his ordinary rolls. No special bar is drained.
+   */
+  class PunctureCombat extends MeleeCombatMethod {
+    start(npc) {
+      npc.performAnimation?.(new Animation(PUNCTURE_ANIMATION));
+      npc.performGraphic?.(Graphic.atHeight(PUNCTURE_GRAPHIC, PUNCTURE_GRAPHIC_HEIGHT));
+    }
+
+    hits(npc, target) {
+      return [new PendingHit(npc, target, this, { hitAmount: 2, ordinary: true })];
+    }
+  }
+
+  /** Whether this swing is a puncture: his own player is his target, and the roll comes up. */
+  function picksPuncture(npc, random = Math.random) {
+    const target = npc?.getCombat?.()?.getTarget?.();
+    if (!target?.isPlayer?.() || target !== npc.getOwner?.()) return false;
+    return random() < SPECIAL_CHANCE;
+  }
+
+  /**
+   * The provider Catablepon uses: built per lookup, so each swing rolls afresh; a swing that is
+   * not a puncture keeps the definition's own method and speed.
+   */
+  function strangerCombat(npc) {
+    return picksPuncture(npc) ? new PunctureCombat() : npc.getCombatMethod();
+  }
+
+  function register() {
+    api.registerNpcCombatMethodProvider?.(STRANGER_ID, strangerCombat, { singleton: false });
+  }
+
   function strangersOf(player) {
     const out = strangers.get(player);
     if (!out) return [];
@@ -182,7 +228,8 @@ module.exports = function createDesertTreasureIStranger(api, { quest, stageHunt,
   }
 
   return {
-    STRANGER_ID, TIMERS, LINES, KILLED_ATTRIBUTE,
+    STRANGER_ID, TIMERS, LINES, KILLED_ATTRIBUTE, SPECIAL_CHANCE, PUNCTURE_ANIMATION, PUNCTURE_GRAPHIC,
     arm, attempt, appear, canAppear, strangerMaxHit, strangerAttacks, strangerDied, forget, strangersOf, attempts,
+    picksPuncture, strangerCombat, PunctureCombat, register,
   };
 };

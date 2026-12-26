@@ -6,6 +6,7 @@
  */
 
 const { died } = require("../../world/Landing");
+const { asRecorded } = require("../deathontheisle/Lines.DeathOnTheIsle");
 
 module.exports = function registerDeathOnTheIsleQuest(api) {
   const {
@@ -1309,6 +1310,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
   /** State changes when the captured line appears, so cancelling a conversation keeps its work. */
   function handleLine(event) {
     if (!event.pages?.some(page => page.page === PAGE)) return;
+    asRecorded(api, event);
     const { player, npcId } = event;
     const text = event.step?.text ?? event.step?.player ?? event.step?.npc ?? event.text;
     const at = (line, minimum, maximum, callback, when = 'before') => {

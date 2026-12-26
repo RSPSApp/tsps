@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Death on the Isle",
+  "note": "2026-12-26, branch review/death-on-the-isle-r5: 475 dialogue keys now specify words, rows, animation and head NPC. The attribution to rsprox.net 1695 remains unverified. Lines on other branches keep the transcript's words and the default head.",
+  "implementedIn": [
+    "server/plugins/quests/deathontheisle/Lines.DeathOnTheIsle.js",
+    "server/plugins/quests/data/death-on-the-isle-chatheads.json"
+  ]
+}

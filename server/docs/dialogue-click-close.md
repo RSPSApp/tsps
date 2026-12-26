@@ -54,9 +54,10 @@ They register `holdSceneClicks(api, inScene)` (`plugins/quests/QuestScenes.js`).
 nothing:
 
 - Escape, a world click, walking by key, the run toggle and the clicks that close a chat above;
-- a button that puts a question in the line's place, teleports, or opens a window whose cross closes the chat too: All
-  Settings, the character summary's and the diaries' rows, the pages of the channels tab, the XP drops' setup;
-- a typed command that opens such a window, such as `::settings`.
+- a button that puts a question in the line's place, teleports, or opens a window over the scene, which only Escape or
+  its cross would close, and the chat with it: All Settings, the character summary's and the diaries' rows, the pages of
+  the channels tab, the XP drops' setup;
+- a typed command that opens such a window, such as `::settings` or `::group`.
 
 Buttons that close nothing keep working: the settings tab's sliders and switches, the attack styles, the music. A window
 that was up before the scene can't be closed in it, so a scene that can begin under one closes it first

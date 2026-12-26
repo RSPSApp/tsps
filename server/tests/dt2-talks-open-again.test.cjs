@@ -6,10 +6,15 @@
 // A new login is one: the client's logout, the whole save written to the test's own store, and the login that reads it from there.
 // Supplied, not played: the account, its quest progress and where it stands, and the last wight's hitpoints.
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
 const { before, after, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
 const { GameConstants } = require("../dist/game/GameConstants");
+const Clans = require("../plugins/interface/clans/Core.Clans");
+const ClanStore = require("../plugins/interface/clans/Store.Clans");
 
 const CHAPTERS = 7, FINALE = 11, COMPLETE = 12;
 const OUTSIDE = [3510, 2971, 0], VAULT_DOOR = [46743, 3511, 2970], VAULT_STEPS = [48797, 3167, 6429], STATIC_VAULT = [3165, 6431, 1], STATIC_ROOM = [3296, 6442, 0];
@@ -95,6 +100,8 @@ async function hearsOut(f, done, what) {
 const button = (group, child, op = 1, slot) => ({ type: "widget_action", widgetId: (group << 16) | child, groupId: group, childId: child, buttonNum: op, opId: op, slot });
 const PACK = 149, SETTINGS_TAB = 116, SETTINGS = 134, SUMMARY = 712, ACHIEVEMENTS = 717, GROUPING = 76, STATS = 320, SKILL_GUIDE = 860, ORBS = 160, COMBAT = 593;
 const isUp = (f, window) => f.player.getPacketSender().subInterfaceTargets.has(window);
+/** The window in the middle of the screen: over a scene there would be no way to close it. */
+const windowOver = (f) => f.player.getPacketSender().getSubInterfaceAt((161 << 16) | 16)?.groupId ?? null;
 /** A click on a window that is up: the client has no other. */
 const inWindow = (window, child) => (f) => isUp(f, window) ? button(window, child) : [];
 const allSettings = () => button(SETTINGS_TAB, 32), settingsCross = inWindow(SETTINGS, 4);
@@ -130,7 +137,7 @@ async function staysUp(f, what) {
   for (const [name, clicks] of Object.entries(CLICKS)) {
     for (const click of [clicks].flat()) await send(f, click(f));
     world(f, 2);
-    assert.deepEqual([said(f), f.player.getDialogueManager().isActive(), at(f), amount(f, "LOBSTER")], [line, true, tile, food], `${what}, ${name}`);
+    assert.deepEqual([said(f), f.player.getDialogueManager().isActive(), at(f), amount(f, "LOBSTER"), windowOver(f)], [line, true, tile, food, null], `${what}, ${name}`);
   }
 }
 
@@ -251,7 +258,7 @@ for (const [name, begin] of Object.entries({ "Asgarnia Smith's betrayal": betray
  */
 const FRAME = [593, 320, 629, 712, 399, 259, 149, 387, 541, 77, 218, 216, 239, 116, 707, 7, 701, 702, 76, 429, 432, 109, 160, 895, 897, 898, 162, 161];
 const OPTIONS = 10, ROWS = 12;
-/** Presses every part of `groups`, and of the windows that open, in Asgarnia Smith's first line; gives back what closed it. */
+/** Presses every part of `groups`, and of the windows that open, in Asgarnia Smith's first line; gives back what closed it, asked something in its place or opened a window over it. */
 async function pressEvery(t, groups, start = {}) {
   const { CacheDefinitions } = h.core, closing = [];
   let f = await betrayal(t, start);
@@ -259,7 +266,11 @@ async function pressEvery(t, groups, start = {}) {
   const press = async (packet) => {
     await f.connection.dispatch([packet]);
     f.connection.processTurnPackets();
-    if (said(f) === BLIMEY && f.player.getDialogueManager().isActive()) return;
+    if (said(f) === BLIMEY && f.player.getDialogueManager().isActive() && !f.player.getEnteredSyntaxAction() && !windowOver(f)) {
+      const window = packet.widgetId >>> 16; // its own cross has closed it: up again for its other parts
+      if (before.includes(window) && !isUp(f, window)) f = await betrayal(t, start);
+      return;
+    }
     closing.push(`${packet.type} on ${CacheDefinitions.getComponentName(packet.widgetId)}, option ${packet.opId ?? 1}, row ${packet.slot ?? packet.childIndex ?? "none"}`);
     f = await betrayal(t, start);
   };
@@ -293,6 +304,21 @@ test("nor does a window or page that the player had up before", async (t) => {
     const { closing, before } = await pressEvery(t, [group], { meanwhile: (f) => send(f, opener) });
     assert.ok(before.includes(group), `${group} is up`);
     assert.deepEqual(closing, []);
+  }
+});
+test("nor does a clan member's own page", async (t) => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "held-clan-"));
+  process.env.TSPS_CLANS_FILE = path.join(folder, "clans.json");
+  ClanStore.reset();
+  t.after(() => { delete process.env.TSPS_CLANS_FILE; ClanStore.reset(); fs.rmSync(folder, { recursive: true, force: true }); });
+  const { closing } = await pressEvery(t, [701], { meanwhile: (f) => { Clans.createClan("Held", [f.player]); } });
+  assert.deepEqual(closing, []);
+});
+test("nor does a typed command, or open a window over it", async (t) => {
+  const f = await betrayal(t);
+  for (const command of ["settings", "keybinds", "commands", "group", "ge", "gecollect", "shops", "teleports", "presets", "kits", "bestiary"]) {
+    await send(f, { type: "chat", messageType: "public", text: `::${command}` });
+    assert.deepEqual([said(f), windowOver(f)], [BLIMEY, null], `::${command}`);
   }
 });
 test("nor does the health orb's cure", async (t) => {

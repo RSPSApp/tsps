@@ -161,7 +161,7 @@ const EXAMINE_OP = 10;
 const INVENTORY = 149, WORN_ITEMS = 387, FIRST_WORN_SLOT = 15;
 /**
  * Side tabs whose buttons close an open chat before they act (inventory, worn items, the two prayer books, spells, emotes, quest list), put
- * a question in its place, teleport, or open a window whose cross closes it too (character summary, diaries, account, chat channel, the two
+ * a question in its place, teleport, or open a window over the scene, which only its cross or Escape would close (character summary, diaries, account, chat channel, the two
  * clan pages, grouping). The other tabs' buttons, among them the settings' sliders and switches, close nothing.
  */
 const CHAT_CLOSING_TABS = new Set([149, 387, 541, 77, 218, 216, 399, 712, 259, 109, 7, 701, 702, 76]);
@@ -169,13 +169,13 @@ const CHAT_CLOSING_TABS = new Set([149, 387, 541, 77, 218, 216, 399, 712, 259, 1
 const CHANNEL_PAGES = [(707 << 16) | 7, (727 << 16) | 8];
 /**
  * Buttons beside those tabs that do the same: All Settings and the bonds, the minimap's orbs, which each client layout has its own of, and, in
- * windows that can be up from before, a skill guide's View-journal, the adviser's quest and three crosses.
+ * windows that can be up from before, a skill guide's View-journal, the adviser's quest, the log's Combat Achievements and three crosses.
  */
 const CHAT_CLOSING_BUTTONS = ["settings_side:settings_open", "settings_side:bondoptions", "skill_guide_v2:quest_journal_button_trigger",
-  "cr_ui:quests_journal_buttons", "settings:close", "journalscroll:close", "ca_overview:ca_buttons_click",
-  ...["orbs", "orbs_nomap", "orbs_osm", "orbs_osm_nomap"].flatMap((orbs) => ["healthbutton", "prayerbutton", "xp_drops", "cr_button"].map((name) => `${orbs}:${name}`))];
-/** What a player can type that opens a window with such a cross. */
-const CHAT_CLOSING_COMMANDS = new Set(["settings", "keybinds", "commands", "ge", "gecollect", "shops", "teleports", "presets", "kits", "bestiary"]);
+  "cr_ui:quests_journal_buttons", "collection:combat_achievements", "settings:close", "journalscroll:close", "ca_overview:ca_buttons_click",
+  ...["orbs", "orbs_nomap", "orbs_osm", "orbs_osm_nomap"].flatMap((orbs) => ["healthbutton", "prayerbutton", "xp_drops"].map((name) => `${orbs}:${name}`))];
+/** What a player can type that opens a window over the scene, which only such a cross or Escape would close. */
+const CHAT_CLOSING_COMMANDS = new Set(["settings", "keybinds", "commands", "group", "ge", "gecollect", "shops", "teleports", "presets", "kits", "bestiary"]);
 /** The run orb's setting, which the client switches itself and sends; it closes a chat too. */
 const RUN_VARP = 173;
 

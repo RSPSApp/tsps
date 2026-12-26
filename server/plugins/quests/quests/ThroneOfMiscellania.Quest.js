@@ -9,13 +9,13 @@
  * support phase and the final ceremony.
  *
  * Stages (varp 359, "misc_quest" in the cache varp dump; the wiki publishes no
- * per-stage values, so the numbering follows Quest Helper's
- * VarPlayerID.MISC_QUEST-driven guide, the only published reference): 10
- * started (court the chosen heir), 20 heir trust gained (negotiate peace with
- * Queen Sigrid), 30 Sigrid asks for recognition (report to King Vargas), 40
- * Vargas wants the Etceterian anthem changed (report to Sigrid), 50 Sigrid
- * wants a new anthem (Prince Brand writes the awful anthem, Advisor Ghrim
- * corrects it), 60 good anthem in hand (show it to Sigrid), 70 Sigrid's signed
+ * per-stage values; these are recording 91's, and Quest Helper's
+ * VarPlayerID.MISC_QUEST steps agree): 10 started (court the chosen heir; once
+ * won, varbit 14606 is set, the stage stays 10 and Queen Sigrid is next), 20
+ * Sigrid asks for recognition (report to King Vargas), 30 Vargas wants the
+ * Etceterian anthem changed (report to Sigrid), 40 Sigrid wants a new anthem
+ * (ask Prince Brand), 50 Brand's awful anthem (Advisor Ghrim corrects it), 60
+ * good anthem in hand (show it to Sigrid), 70 Sigrid's signed
  * treaty (show it to Vargas), 80 Vargas needs a giant pen (Derrik's nib on
  * logs), 90 pen signed, gain 75% public support, 100 complete. 100 is pinned
  * by the cache itself: Ghrim (3670, transformVarp 359) transforms to 5447 for
@@ -137,10 +137,10 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
   const PARTNER_ROOM_MAX_DISTANCE = 3;
 
   const STAGE_STARTED = 10;
-  const STAGE_TRUST = 20;
-  const STAGE_RECOGNISE = 30;
-  const STAGE_ANTHEM = 40;
-  const STAGE_ANTHEM_WANTED = 50;
+  const STAGE_RECOGNISE = 20;
+  const STAGE_ANTHEM = 30;
+  const STAGE_ANTHEM_WANTED = 40;
+  const STAGE_AWFUL_ANTHEM = 50;
   const STAGE_GOOD_ANTHEM = 60;
   const STAGE_TREATY = 70;
   const STAGE_PEN = 80;
@@ -548,6 +548,12 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
     sendSideVarbits(player);
   }
 
+  /** The heir is won: the stage stays 10 until Queen Sigrid has been asked for peace. */
+  function heirWon(player) {
+    const stage = quest.getStage(player);
+    return stage > STAGE_STARTED || (stage === STAGE_STARTED && trusted(player));
+  }
+
   function married(player) {
     return Number(player.getAttribute(MARRIED_ATTRIBUTE)) === 1;
   }
@@ -754,7 +760,7 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
     if (stage >= STAGE_TREATY) return { page: PAGE, variant: V_VARGAS_TREATY };
     if (stage >= STAGE_ANTHEM) return { page: PAGE, variant: V_VARGAS_ANTHEM_AGAIN };
     if (stage >= STAGE_RECOGNISE) return { page: PAGE, variant: V_VARGAS_RECOGNISE };
-    if (stage >= STAGE_TRUST) return { page: PAGE, variant: V_VARGAS_TRUST };
+    if (heirWon(player)) return { page: PAGE, variant: V_VARGAS_TRUST };
     if (stage >= STAGE_STARTED) {
       return { page: PAGE, variant: hasBit(player, BIT_MET_PARTNER) ? V_VARGAS_APPROVAL : V_VARGAS_AGAIN };
     }
@@ -784,7 +790,7 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
       return { page: PAGE, variant: V_SIGRID_ANTHEM };
     }
     if (stage >= STAGE_RECOGNISE) return { page: PAGE, variant: V_SIGRID_WAIT_VARGAS };
-    if (stage >= STAGE_TRUST) {
+    if (heirWon(player)) {
       advanceStage(player, STAGE_RECOGNISE);
       return { page: PAGE, variant: V_SIGRID_FIRST };
     }
@@ -799,8 +805,8 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
       }
       return { page: PAGE, variant: V_BRAND_POST_OTHER };
     }
-    if (stage >= STAGE_TRUST) {
-      if (stage === STAGE_ANTHEM_WANTED && !held(player, AWFUL_ANTHEM_ITEM_ID) && !held(player, GOOD_ANTHEM_ITEM_ID)) {
+    if (heirWon(player)) {
+      if ((stage === STAGE_ANTHEM_WANTED || stage === STAGE_AWFUL_ANTHEM) && !held(player, AWFUL_ANTHEM_ITEM_ID) && !held(player, GOOD_ANTHEM_ITEM_ID)) {
         return { page: PAGE, variant: V_BRAND_ANTHEM };
       }
       if (stage === STAGE_GOOD_ANTHEM && !held(player, GOOD_ANTHEM_ITEM_ID)) {
@@ -826,7 +832,7 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
       }
       return { page: PAGE, variant: V_ASTRID_POST_OTHER };
     }
-    if (stage >= STAGE_TRUST) {
+    if (heirWon(player)) {
       if (partner(player) === PARTNER_ASTRID) {
         return { page: PAGE, variant: married(player) ? V_ASTRID_MARRIED : V_ASTRID_RING_TAKEN };
       }
@@ -1047,14 +1053,12 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
 
   /** Trust belongs to one heir, so changing heir drops it and restarts the courtship. */
   function switchHeir(player, value) {
-    const stage = quest.getStage(player);
-    if (stage !== STAGE_STARTED && stage !== STAGE_TRUST) return;
+    if (quest.getStage(player) !== STAGE_STARTED) return;
     if (partner(player) === value) return;
     setPartner(player, value);
     resetCourtship(player);
     setTrusted(player, false);
     setMarried(player, false);
-    if (stage === STAGE_TRUST) quest.setStage(player, STAGE_STARTED);
   }
 
   function handleChoice(event) {
@@ -1090,7 +1094,6 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
         setTrusted(player, true);
         setMarried(player, true);
         addAffection(player, 6);
-        advanceStage(player, STAGE_TRUST);
       }
       return;
     }
@@ -1103,7 +1106,6 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
         if (!trusted(player)) {
           setTrusted(player, true);
           addAffection(player, 6);
-          advanceStage(player, STAGE_TRUST);
         }
         setMarried(player, true);
       }
@@ -1186,6 +1188,7 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
       if (!held(player, AWFUL_ANTHEM_ITEM_ID) && !held(player, GOOD_ANTHEM_ITEM_ID)) {
         player.getInventory().adds(AWFUL_ANTHEM_ITEM_ID, 1);
       }
+      if (quest.getStage(player) === STAGE_ANTHEM_WANTED) advanceStage(player, STAGE_AWFUL_ANTHEM);
       return;
     }
     if (npcId === ADVISOR_GHRIM_NPC_ID || npcId === NpcIdentifiers.ADVISOR_GHRIM_2) {
@@ -1211,7 +1214,6 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
       if (quest.getStage(player) === STAGE_STARTED && !trusted(player) && consumeOneOf(player, RING_ITEM_IDS)) {
         setTrusted(player, true);
         addAffection(player, 6);
-        advanceStage(player, STAGE_TRUST);
       }
       return;
     }
@@ -1433,7 +1435,7 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
     if (stage >= STAGE_RECOGNISE) {
       return ["Queen Sigrid wants Etceteria recognised as a sovereign nation.", "I should tell <col=800000>King Vargas</col>."];
     }
-    if (stage >= STAGE_TRUST) {
+    if (heirWon(player)) {
       return ["I have gained the trust of the heir.", "I should negotiate peace with <col=800000>Queen Sigrid</col> in Etceteria."];
     }
     if (stage >= STAGE_STARTED) {

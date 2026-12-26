@@ -281,7 +281,11 @@ test('Throne of Miscellania: start gate, courtship varbits and emote gates', () 
   assert.equal(p.items.get(I.GOLD_RING), 0);
   assert.equal(p.varbits.get(14606), 1);
   assert.equal(p.varbits.get(73), 40);
-  assert.equal(h.quest.getStage(p), 20);
+  // Recording 91: the accepted proposal sets varbit 14606 and leaves varp 359 at 10.
+  assert.equal(h.quest.getStage(p), 10);
+  assert.match(h.variant(N.PRINCE_BRAND, p).variant, /prince-brand-after-he-takes-the-ring$/);
+  assert.match(h.variant(N.KING_VARGAS, p).variant, /after-gaining-trust-of-the-heir$/);
+  assert.equal(h.quest.getStage(p), 10, 'the king has nothing to hear before Queen Sigrid is asked');
 
   // Relog keeps courtship, affection and trust.
   h.hooks.onPlayerLogin[0]({ player: p });
@@ -321,7 +325,8 @@ test('Throne of Miscellania: Astrid uses the dance and bow, and switching heirs 
   p.items.set(I.GOLD_RING, 1);
   h.itemOnNpc(p, N.PRINCESS_ASTRID, I.GOLD_RING);
   h.action(p, N.PRINCESS_ASTRID, 'H2ri6u', 'message');
-  assert.equal(h.quest.getStage(p), 20);
+  assert.equal(p.varbits.get(14606), 1);
+  assert.equal(h.quest.getStage(p), 10);
 
   // Changing heirs after trust keeps the quest stage but resets courtship.
   h.choice(p, N.KING_VARGAS, "I want to earn Prince Brand's approval instead.");
@@ -341,17 +346,29 @@ test('Throne of Miscellania: Astrid uses the dance and bow, and switching heirs 
 
 test('Throne of Miscellania: anthem, treaty, giant pen, support and one completion', () => {
   const h = harness(throne(), new Set(['fremennik_trials', 'heroes_quest'])), p = h.player();
-  h.quest.setStage(p, 20);
+  h.quest.setStage(p, 10);
+  h.variant(N.QUEEN_SIGRID, p);
+  assert.equal(h.quest.getStage(p), 10, 'Queen Sigrid does not negotiate before an heir is won');
+  p.attributes.set('throne-of-miscellania:trust', 1);
+  // Varp 359 in recording 91: Sigrid 20, the king 30, Sigrid 40, Brand's anthem 50, Ghrim's 60.
   assert.match(h.variant(N.QUEEN_SIGRID, p).variant, /talking-to-queen-sigrid$/);
-  assert.equal(h.quest.getStage(p), 30);
+  assert.equal(h.quest.getStage(p), 20);
+  assert.match(h.variant(N.KING_VARGAS, p).variant, /asks-for-him-to-recognize-etceteria$/);
   h.action(p, N.KING_VARGAS, 'hYN_8p');
-  assert.equal(h.quest.getStage(p), 40);
+  assert.equal(h.quest.getStage(p), 30);
   assert.match(h.variant(N.QUEEN_SIGRID, p).variant, /after-king-vargas-asks-to-change-the-anthem$/);
-  assert.equal(h.quest.getStage(p), 50);
+  assert.equal(h.quest.getStage(p), 40);
 
   assert.match(h.variant(N.PRINCE_BRAND, p).variant, /to-ask-for-a-new-anthem$/);
-  h.line(p, N.PRINCE_BRAND, "Here's a copy, you can keep it.");
+  h.line(p, N.PRINCE_BRAND, "Here's a copy, you can keep it!");
   assert.equal(p.items.get(I.AWFUL_ANTHEM), 1);
+  assert.equal(h.quest.getStage(p), 50);
+  // A lost copy is written again.
+  p.items.set(I.AWFUL_ANTHEM, 0);
+  assert.match(h.variant(N.PRINCE_BRAND, p).variant, /to-ask-for-a-new-anthem$/);
+  h.line(p, N.PRINCE_BRAND, "Here's a copy, you can keep it!");
+  assert.equal(p.items.get(I.AWFUL_ANTHEM), 1);
+  assert.equal(h.quest.getStage(p), 50);
   h.line(p, N.ADVISOR_GHRIM, 'There you go');
   assert.equal(p.items.get(I.AWFUL_ANTHEM), 0);
   assert.equal(p.items.get(I.GOOD_ANTHEM), 1);
@@ -859,7 +876,7 @@ test('Throne of Miscellania: the real ring Yes/Yes proposal earns trust', () => 
   assert.equal(p.varbits.get(14606), 1);
   assert.equal(p.attributes.get('throne-of-miscellania:married'), 1);
   assert.equal(p.attributes.get('throne-of-miscellania:affection'), 40);
-  assert.equal(h.quest.getStage(p), 20);
+  assert.equal(h.quest.getStage(p), 10);
 
   const other = h.player();
   h.quest.setStage(other, 10);
@@ -925,7 +942,7 @@ test('Throne of Miscellania: the ring message cannot award trust without consumi
   assert.equal(accepted.items.get(I.GOLD_RING), 0, 'message consumes the ring');
   assert.equal(accepted.varbits.get(14606), 1);
   assert.equal(accepted.attributes.get('throne-of-miscellania:affection'), 40);
-  assert.equal(h.quest.getStage(accepted), 20);
+  assert.equal(h.quest.getStage(accepted), 10);
   h.action(accepted, N.PRINCE_BRAND, 'nDuj-o', 'message');
   assert.equal(accepted.attributes.get('throne-of-miscellania:affection'), 40, 'message is one-shot');
 });

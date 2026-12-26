@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Throne of Miscellania",
+  "note": "2026-12-25, branch fix/throne-of-miscellania-stages: Winning the heir set varp 359 to 20, and every stage up to the anthem was one ahead of live. As in rsprox 91, it stays 10 with varbit 14606 set; Queen Sigrid's first talk is 20, King Vargas's 30, Sigrid's second 40 and Prince Brand's anthem 50. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/ThroneOfMiscellania.Quest.js",
+    "server/tests/remaining-miscellania-parity.test.cjs"
+  ]
+}

@@ -5,6 +5,7 @@ const assert = require("node:assert/strict");
 const { test, before, after, beforeEach, afterEach } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
 const { worldTick } = require("./capture-diff.cjs");
+const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 
 const RELLEKKA = { cow: [2678, 3670], id: 8689, from: [2677, 3670, 0] };
 const WEST_FARM = { cow: [3172, 3317], id: 8689, from: [3171, 3317, 0] };
@@ -39,6 +40,12 @@ function player(t, at, { items = [], stage = 5, amulet = null } = {}) {
   if (amulet) f.player.getEquipment().setItem(h.core.Equipment.AMULET_SLOT, new h.core.Item(amulet, 1));
   ticks(f, 6);
   f.sounds = [];
+  f.graphics = [];
+  const graphic = f.player.performGraphic.bind(f.player);
+  f.player.performGraphic = (g) => { if (g) f.graphics.push({ tick: f.tick, id: g.getId(), height: g.getHeight() }); return graphic(g); };
+  f.stolen = 0;
+  const watch = (event) => { if (event.player === f.player) f.stolen++; };
+  PM.createApi("DairyCowStolenObserver").onCustomEvent("dairy-cow:cowbell-stolen", watch);
   const sender = f.player.getPacketSender(), send = sender.sendSoundEffect;
   sender.sendSoundEffect = (...args) => { f.sounds.push({ tick: f.tick, id: args[0] }); return send.apply(sender, args); };
   return f;
@@ -69,6 +76,7 @@ test("a failed cowbell steal kicks the player a tile sideways at once, and MOO c
     assert.deepEqual(f.messages.slice(-2).map((m) => m.tick), [f.op, f.op], "with the kick");
     assert.deepEqual(f.animations.filter((a) => a.tick === f.op).map((a) => a.id), [1157], "the flyback alone");
     assert.deepEqual(f.sounds.map((s) => s.id), [2727]);
+    assert.deepEqual(f.graphics, [{ tick: f.op, id: 245, height: 124 }], "the stun spot animation, high, on the click tick");
     assert.deepEqual(tile(f), landed);
     assert.equal(slides.length, 1);
     assert.deepEqual([slides[0].getStart().getX(), slides[0].getStart().getY(), slides[0].getEnd().getX(), slides[0].getEnd().getY()],
@@ -86,6 +94,7 @@ test("a failed cowbell steal kicks the player a tile sideways at once, and MOO c
     await h.continueLine(f);
     assert.equal(h.shown(f), null, "MOO can be clicked away while stunned");
     assert.equal(amount(f, I.COWBELLS), 0);
+    assert.equal(f.stolen, 0, "a failed steal is not a stolen cowbell (the league deed counts the event)");
   }
 });
 
@@ -117,8 +126,10 @@ test("a cowbell comes a tick after the grab", async (t) => {
   assert.deepEqual(f.animations.filter((a) => a.tick === f.op).map((a) => a.id), [832]);
   assert.deepEqual(f.sounds.map((s) => s.id), [2581]);
   assert.equal(amount(f, I.COWBELLS), 0);
+  assert.equal(f.stolen, 0, "not before the bell");
   ticks(f, 1);
   assert.equal(amount(f, I.COWBELLS), 1);
+  assert.equal(f.stolen, 1, "one dairy-cow:cowbell-stolen event, with the bell");
   assert.deepEqual(f.messages.at(-1), { tick: f.op + 1, text: "You steal a cowbell." });
   assert.equal(f.player.getSkillManager().getCurrentLevel(h.core.Skill.THIEVING), 50);
 });

@@ -490,3 +490,85 @@ for (const item of [SUPERCOMPOST, ULTRACOMPOST, DIBBER, 9902]) {
     assert.equal(h.stage(f), 280);
   });
 }
+
+async function hearSecret(t) {
+  const f = h.actor(t, { stage: 310, at: [2829, 3697, 0], done: DONE });
+  h.tick(f);
+  const arm = h.core.NPC.ownedBy(f.player).find(n => n.getId() === 8411);
+  const sender = f.player.getPacketSender();
+  const model = t.mock.method(sender, "sendItemOnInterfaces");
+  const labels = t.mock.method(sender, "sendString");
+  const heads = t.mock.method(sender, "sendInterfaceAnimation");
+  const awards = t.mock.method(f.player.getSkillManager(), "addExperiences");
+  const graphics = t.mock.method(f.player, "performGraphic");
+  const speech = t.mock.method(f.player, "forceChat");
+  const jingle = t.mock.method(sender, "sendJingle");
+  const lines = [];
+  await h.talk(f, arm);
+  assert.equal(h.shown(f)?.text, "Did Burntmeat give you nice reward?");
+  for (let i = 0; i < 5; i++) {
+    lines.push(f.player.getDialogueManager().getCurrent().getText());
+    await h.continueLine(f);
+  }
+  return { f, sender, model, labels, heads, awards, graphics, speech, jingle, lines, arm };
+}
+
+test("My Arm's herb secret awards XP on the final line and opens the scroll on Continue", async t => {
+  const { f, sender, model, labels, heads, awards, graphics, speech, jingle, lines } = await hearSecret(t);
+  const start = f.tick;
+  assert.equal(sender.getChatboxGroupId(), 229);
+  assert.deepEqual(lines.map(line => line.split("<br>").length), [1, 2, 3, 2, 2]);
+  h.ticks(f, 5);
+  assert.equal(sender.getChatboxGroupId(), -1);
+  h.ticks(f, 2);
+  assert.ok(f.animations.some(a => a.tick === start + 7 && a.id === 4276));
+  assert.ok(graphics.mock.calls.some(c => c.arguments[0].getId() === 712));
+  assert.ok(speech.mock.calls.some(c => c.arguments[0] === "Aha!"));
+  assert.deepEqual(f.calls.filter(c => c.name === "sendSoundEffect" && c.args[0] === 98)
+    .map(c => [c.tick - start, ...c.args.slice(0, 3)]), [[7, 98, 2, 0]]);
+  h.ticks(f, 2);
+  assert.equal(h.stage(f), 310);
+  assert.equal(awards.mock.callCount(), 0);
+  h.tick(f);
+  assert.equal(h.stage(f), 320);
+  assert.match(h.shown(f)?.text ?? "", /^Now you know more/);
+  assert.deepEqual(heads.mock.calls.filter(c => [217, 231].includes(c.arguments[0] >>> 16)).map(c => c.arguments[1]), [567, 615, 612, 593, 568, 569]);
+  assert.deepEqual(awards.mock.calls.map(c => c.arguments.slice(0, 2)), [[h.core.Skill.HERBLORE, 10000], [h.core.Skill.FARMING, 5000]]);
+  // t15112–15119: even a level-up must leave the last speech in place until Continue.
+  h.ticks(f, 7);
+  assert.match(h.shown(f)?.text ?? "", /^Now you know more/);
+  assert.notEqual(f.player.getInterfaceId(), 153);
+  await h.continueLine(f);
+  assert.equal(f.player.getInterfaceId(), 153);
+  assert.equal(sender.getChatboxGroupId(), 983);
+  assert.ok(jingle.mock.calls.some(c => c.arguments[0] === 152));
+  assert.ok(model.mock.calls.some(c => c.arguments[0] === ((153 << 16) | 5) && c.arguments[1] === 3261 && c.arguments[2] === 400));
+  for (const [child, line] of [[4, "You have tolerated My Arm's Big Adventure!"], [9, "1 Quest Point"],
+    [10, "10,000 Herblore XP"], [11, "5,000 Farming XP"], [12, "A Disease-Free Herb Patch"]]) {
+    assert.ok(labels.mock.calls.some(c => c.arguments[1] === ((153 << 16) | child) && c.arguments[0] === line), line);
+  }
+  assert.equal(awards.mock.callCount(), 2);
+});
+
+test("walking away during My Arm's herb secret cancels the lesson", async t => {
+  const { f, awards } = await hearSecret(t);
+  await f.connection.dispatch([{ type: "move", worldX: 2828, worldY: 3697, modifierFlags: 0, run: false }]);
+  h.ticks(f, 12);
+  assert.equal(h.stage(f), 310);
+  assert.equal(awards.mock.callCount(), 0);
+  assert.equal(h.shown(f), null);
+  assert.ok(!f.calls.some(c => c.name === "sendSoundEffect" && c.args[0] === 98));
+});
+
+test("interrupting My Arm's final line cannot award the herb secret twice", async t => {
+  const { f, arm, awards, jingle } = await hearSecret(t);
+  h.ticks(f, 10);
+  assert.equal(h.stage(f), 320);
+  await f.connection.dispatch([{ type: "move", worldX: 2828, worldY: 3697, modifierFlags: 0, run: false }]);
+  h.ticks(f, 3);
+  await h.talk(f, arm);
+  for (let i = 0; i < 12 && h.shown(f); i++) await h.continueLine(f);
+  h.ticks(f, 12);
+  assert.equal(awards.mock.callCount(), 2);
+  assert.ok(!jingle.mock.calls.some(c => c.arguments[0] === 152));
+});

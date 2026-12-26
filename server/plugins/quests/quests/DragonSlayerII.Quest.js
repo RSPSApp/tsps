@@ -36,9 +36,9 @@ function restoreSphinxGeneralTopic(steps, general) {
 }
 
 module.exports = function registerDragonSlayerII(api) {
-  const { Skill, Location, Boundary, PrivateArea, TemplatedInstanceArea, GameObject, ObjectManager, NPC, World, PrayerHandler, HitDamage, HitMask, Animation, Projectile, ItemIdentifiers: I, NpcIdentifiers: N, ObjectIdentifiers: O } = api.core;
+  const { Skill, Location, Boundary, PrivateArea, TemplatedInstanceArea, CountdownTask, TaskManager, GameObject, ObjectManager, NPC, World, PrayerHandler, HitDamage, HitMask, Animation, Projectile, ItemIdentifiers: I, NpcIdentifiers: N, ObjectIdentifiers: O } = api.core;
   const { registerQuest, startTranscript } = require("../QuestRuntime");
-  const { talkMaySetOff, tileOf } = require("../../world/LastClick");
+  const { tileOf } = require("../../world/LastClick");
   const { findBestPickaxe } = require("../../skills/Mining.plugin");
   const PAGE = "Dragon Slayer II";
   // The Lunar Isle ceremonial brazier is a cache multiloc with no generated
@@ -352,11 +352,13 @@ module.exports = function registerDragonSlayerII(api) {
   // (3659,3849) is inside its footprint. Varbit6104 changes it from Build to Travel.
   const ROWBOAT_OBJECT_TILE = { x: 3658, y: 3848, z: 0 };
   const ROWBOAT_SPACE_TILE = { x: 3659, y: 3849, z: 0 };
-  // After the quest the rowboat stays usable through the Ferries plugin's recorded
+  // The crossing, in the quest and after it, is the Ferries plugin's recorded
   // `lithkren`/`lithkren-back` fade trips (fade, minimap off, move, fade in, close).
   const LITHKREN_ROWBOAT_TILE = { x: 3582, y: 3971, z: 0 };
-  // QuestHelper's surface route continues at the courtyard stairs on Lithkren.
-  const LITHKREN_LANDING = new Location(3559, 4004, 0);
+  /** From the landing until the trip's fade is off the screen (the route lands on tick 3 and closes on 7). */
+  const LITHKREN_FADE_TICKS = 4;
+  /** Player -> what Dallas's talk goes on with once they have landed. */
+  const lithkrenTalks = new WeakMap();
   // The ancient doors lead into the Deep Lithkren vault, on the north edge of the
   // Ancient Cavern map. These are the cache/QH room bounds and entry tile.
   const DEEP_LITHKREN_BOUNDS = new Boundary(1539, 1596, 5059, 5107, 0);
@@ -1126,23 +1128,45 @@ module.exports = function registerDragonSlayerII(api) {
     p.sendMessage("You successfully build the boat.");
     return true;
   }
+  /** Whether the player may take the finished rowboat to Lithkren for the quest. */
+  const mayCrossToLithkren = (p) => p.getAttribute(ATTR_ROWBOAT_BUILT) && stage(p) >= S.TO_LITHKREN && stage(p) < S.COMPLETE;
+  /** Rows the player over, however they asked for it; false when the trip does not go. */
+  function crossToLithkren(p, npc = null, from = tileOf(p)) {
+    const trip = { player: p, npc, from, route: "lithkren", handled: false };
+    api.emitCustomEvent("ferries:travel", trip);
+    return trip.handled === true;
+  }
+  function landOnLithkren({ player: p, route }) {
+    if (route !== "lithkren") return;
+    const goOn = lithkrenTalks.get(p);
+    lithkrenTalks.delete(p);
+    if (!mayCrossToLithkren(p)) return;
+    p.setAttribute(ATTR_LITHKREN_ARRIVED, true);
+    if (goOn) TaskManager.submit(new CountdownTask(p, LITHKREN_FADE_TICKS, goOn));
+  }
+  /** Jardric's own Travel, which he has from the finished boat on; once they have landed there the Ferries plugin takes it. */
+  function travelWithJardric({ player: p }) {
+    if (!mayCrossToLithkren(p) || p.getAttribute(ATTR_LITHKREN_ARRIVED) || !nearRowboat(p)) return false;
+    crossToLithkren(p);
+    return true;
+  }
   function travelRowboat({ player: p, objectId, location }) {
     if (![29916, O.ROWBOAT_14, O.ROWBOAT_SPACE].includes(objectId)
       || location.x !== ROWBOAT_OBJECT_TILE.x || location.y !== ROWBOAT_OBJECT_TILE.y || location.z !== 0
-      || !p.getAttribute(ATTR_ROWBOAT_BUILT) || stage(p) < S.TO_LITHKREN || stage(p) >= S.COMPLETE) return false;
-    p.moveTo(LITHKREN_LANDING);
-    p.setAttribute(ATTR_LITHKREN_ARRIVED, true);
-    p.sendMessage("You row across to Lithkren and step ashore near the ancient fortress.");
+      || !mayCrossToLithkren(p)) return false;
+    crossToLithkren(p);
     return true;
   }
   function onLithkrenDialogueAction(event) {
     const { player: p, stepId } = event;
-    if (stepId !== "wKz-eF" || !p.getAttribute(ATTR_ROWBOAT_BUILT) || stage(p) < S.TO_LITHKREN || stage(p) >= S.COMPLETE) return;
-    if (!talkMaySetOff(event)) return;
-    p.moveTo(LITHKREN_LANDING);
-    p.setAttribute(ATTR_LITHKREN_ARRIVED, true);
-    p.setAttribute(ATTR_LITHKREN_NATIVE_STAGE, 70);
-    p.getPacketSender?.().sendVarbit?.(6104, 70);
+    if (stepId !== "wKz-eF" || !mayCrossToLithkren(p)) return;
+    event.handled = true;
+    if (!crossToLithkren(p, event.npc, event.startedOn)) {
+      event.end = true;
+      return;
+    }
+    // The rest of the talk is had on Lithkren's shore.
+    event.wait = (resume) => lithkrenTalks.set(p, resume);
   }
   function syncLithkrenNativeStage({ player: p }) {
     if (stage(p) !== S.TO_LITHKREN || !p.getAttribute(ATTR_LITHKREN_ARRIVED)) return;
@@ -3344,8 +3368,9 @@ module.exports = function registerDragonSlayerII(api) {
   api.onCustomEvent("npc-dialogue:choice", recruitLeader);
   api.onCustomEvent("door:toggle", enterLeadersMeeting);
   api.onCustomEvent("quest:stage-changed", onStageChanged);
+  api.onCustomEvent("ferries:arrived", landOnLithkren);
   onNpcInteractions(["Veos"], { "Port Piscarilius": travelWithVeos, "Land's End": travelWithVeos });
-  onNpcInteractions(["Jardric"], { "Talk-to": talkJardric });
+  onNpcInteractions(["Jardric"], { "Talk-to": talkJardric, Travel: travelWithJardric });
   // The cache names Bob's roaming cat NPC "Bob"; the explicit alias is kept
   // for cache revisions that expose the descriptive name instead.
   onNpcInteractions(["Bob", "Bob the Cat"], { "Talk-to": talkBob });

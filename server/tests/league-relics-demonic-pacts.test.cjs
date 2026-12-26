@@ -3139,7 +3139,7 @@ test("Minion: fights its owner's NPC every 3 ticks for 3 to its max, in the targ
   const target = {
     isNpc: () => true, isRegistered: () => true, isUntargetable: () => false, getHitpoints: () => 50,
     getDefinition: () => ({ getName: () => name }),
-    getCombat: () => ({ getHitQueue: () => ({ addPendingDamage: ([hit]) => hits.push(hit) }), addDamage() {}, getLastAttack: () => ({ reset: () => resets++ }) }),
+    getCombat: () => ({ getHitQueue: () => ({ addPendingDamage: ([hit]) => hits.push(hit) }), addDamage() {}, getLastAttack: () => ({ reset: () => resets++ }), sameFight: () => () => true }),
   };
   let resets = 0;
   t.mock.method(player, "getCombat", () => ({ getTarget: () => target }));

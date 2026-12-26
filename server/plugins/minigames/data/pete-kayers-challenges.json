@@ -48,6 +48,11 @@
       "complete": "pvptut_gear_switch_complete",
       "claimed": "pvptut_gear_switch_rewards_claimed",
       "rewards": [["blighted_4dose2restore", 20]]
+    },
+    "pvptut_vengeance": {
+      "complete": "pvptut_vengeance_complete",
+      "claimed": "pvptut_vengeance_rewards_claimed",
+      "rewards": [["blighted_sack_vengeance", 100]]
     }
   },
   "locks": { "type": 3, "basics": 6, "basicsAfterMedium": 5, "medium": "pvptut_boss_medium_complete", "needsMedium": "pvptut_boss_expert",
@@ -407,6 +412,119 @@
       "praise": ["Go on!", "Perfect!", "Great job!", "Nice one!", "Lovely!", "Well done!", "Great switches!", "You're doing it!", "Speedy!"]
     }
   },
+  "vengeance": {
+    "cooldownSeconds": 5,
+    "spellbook": "LUNAR",
+    "togetherTicks": 4,
+    "reaction": 2,
+    "firstTicks": 5,
+    "warnTicks": 3,
+    "windupTicks": 4,
+    "dareEvery": 8,
+    "downTicks": 4,
+    "highFrom": 25,
+    "attacks": {
+      "godsword": { "style": "MELEE", "heavy": true, "damage": [45, 55], "ticks": 6, "anim": 7644, "spot": 1211 },
+      "greataxe": { "style": "MELEE", "heavy": true, "damage": [70, 79], "ticks": 7, "anim": 2067 },
+      "voidwaker": { "style": "MAGIC", "heavy": true, "reach": true, "damage": [45, 60], "ticks": 4, "anim": 11275, "spot": 2834, "impact": 2363 },
+      "knife": { "style": "RANGED", "damage": [2, 8], "ticks": 2, "anim": 8194, "projectile": 28 },
+      "bolt": { "style": "RANGED", "damage": [0, 4], "high": [28, 32], "highChance": 0.3, "ticks": 4, "anim": 7552, "projectile": 27 },
+      "whip": { "style": "MELEE", "reach": true, "damage": [0, 38], "ticks": 4, "anim": 1658, "form": "pvptut_vengeance_extended_npc_melee" },
+      "crossbow": { "style": "RANGED", "damage": [0, 40], "ticks": 5, "anim": 7552, "projectile": 27, "form": "pvptut_vengeance_extended_npc_ranged" },
+      "barrage": { "style": "MAGIC", "damage": [0, 30], "ticks": 5, "anim": 1979, "impact": 369, "form": "pvptut_vengeance_extended_npc_magic" },
+      "sparringVoidwaker": { "style": "MAGIC", "heavy": true, "reach": true, "damage": [38, 60], "ticks": 4, "anim": 11275, "spot": 2834, "impact": 2363, "form": "pvptut_vengeance_extended_npc_special" }
+    },
+    "stages": [
+      {
+        "foe": "pvptut_veng_npc_partner_1",
+        "attacks": ["godsword"], "dare": "Stand next to me, if you dare!",
+        "talk": [
+          ["pvptut_tutor_instance", "Welcome! Here you will learn about the Vengeance spell and how to use it effectively."],
+          ["pvptut_tutor_instance", "In this area, you will be able to cast the spell more frequently than usual, just so you can get to grips with it."],
+          ["pvptut_tutor_instance", "First up, let's find out what it does. Once you cast the spell, it will rebound damage once you get attacked by someone."],
+          ["pvptut_tutor_instance", "Now, cast the spell and stand in front of your opponent to let the magic unfold before us."]
+        ]
+      },
+      {
+        "foe": "pvptut_veng_npc_partner_2",
+        "attacks": ["greataxe"], "dare": "Stand next to me, if you dare!", "special": true,
+        "talk": [
+          ["pvptut_tutor_instance", "Taste Vengeance! As you can see, a truly powerful tool. Unfortunately, your opponent may not always be such low health."],
+          ["pvptut_tutor_instance", "Now, do the same again, but incorporate a special attack into the mix to help finish your opponent!"]
+        ]
+      },
+      {
+        "foe": "pvptut_veng_npc_partner_3",
+        "attacks": ["knife", "knife", "knife", "godsword"],
+        "talk": [
+          ["pvptut_tutor_instance", "A bit of synchronisation goes a long way. Time to up the ante."],
+          ["pvptut_tutor_instance", "To catch your opponent off guard, you will need to time your Vengeance well."]
+        ]
+      },
+      {
+        "foe": "pvptut_veng_npc_partner_4",
+        "attacks": ["knife", "knife", "knife", "voidwaker"], "special": true,
+        "talk": [
+          ["pvptut_tutor_instance", "As you saw previously, your opponent will be a bit more healthy this time."],
+          ["pvptut_tutor_instance", "You'll need to combine the power of Vengeance and your own special attack."]
+        ]
+      },
+      {
+        "foe": "pvptut_veng_npc_partner_5",
+        "attacks": ["knife", "knife", "knife", "voidwaker"], "special": true, "prays": true,
+        "talk": [
+          ["pvptut_tutor_instance", "Your opponent now has overhead prayers. You'll need to switch weapon before you strike with Vengeance!"]
+        ]
+      },
+      {
+        "foe": "pvptut_veng_npc_partner_6",
+        "attacks": ["bolt"], "follow": "voidwaker", "special": true, "prays": true,
+        "talk": [
+          ["pvptut_tutor_instance", "It's time for the final foe. If he hits you hard with his crossbow, he will likely use a special attack to follow up!"],
+          ["pvptut_tutor_instance", "Use this information to your advantage. Cast Vengeance before he uses his special attack, then use a special attack of your own!"]
+        ]
+      }
+    ],
+    "extended": {
+      "foe": "pvptut_vengeance_extended_npc_melee",
+      "styles": ["whip", "crossbow", "barrage"],
+      "changeEvery": 3,
+      "follow": "sparringVoidwaker",
+      "prays": true,
+      "real": true
+    },
+    "won": [
+      ["pvptut_tutor_instance", "Well done, you've shown you understand the use of Vengeance. If you'd like an extended challenge, just ask!"],
+      ["pvptut_tutor_instance", "Come talk to me.", "overhead"]
+    ],
+    "ask": {
+      "back": [["pvptut_tutor_instance", "Back again, are we? Well, what would you like to do?"]],
+      "explain": {
+        "option": "Can you explain the scenario?",
+        "lines": [
+          ["player", "Can you explain the scenario?"],
+          ["pvptut_tutor_instance", "Of course! You will see you have the Vengeance spell available in your spellbook."],
+          ["pvptut_tutor_instance", "You must cast the spell for Vengeance to return damage to your attacker."],
+          ["pvptut_tutor_instance", "If done correctly, your foe will fall to his own aggression!"],
+          ["player", "I'll give it a go. Thanks."]
+        ]
+      },
+      "leave": {
+        "option": "I wish to leave.",
+        "lines": [["player", "I wish to leave."], ["pvptut_tutor_instance", "You haven't successfully completed all the challenges. Are you sure you wish to leave?"]],
+        "title": "Leave the scenario?",
+        "yes": "Yes, return to where I was.",
+        "no": "No, stay and practice."
+      },
+      "extended": {
+        "option": "Can I start the extended training?",
+        "notYet": [["pvptut_tutor_instance", "You must complete the rest of my challenges, first.", "overhead"]],
+        "starts": [["pvptut_tutor_instance", "Good luck...", "overhead"]]
+      },
+      "good": { "option": "I'm good.", "lines": [["player", "I'm good."]] }
+    },
+    "overhead": { "now": "Special attack combined with a Vengeance now!", "beaten": "Gf" }
+  },
   "practice": {
     "ask": { "explain": "Can you explain the scenario?", "training": "Can I start the extended training?", "stay": "I'd like to keep practising.", "leave": "Let me leave." },
     "notYet": "Finish Pete's challenge first."
@@ -438,6 +556,12 @@
     "gear.sets: a full set is the body, the legs and the weapon of a style, the pieces the kit has three of; in stage 1 any style but ranged will do, in any gear",
     "gear: in stage 1 a ranged attack is answered with the line for clicking Pete away; an attack that misses counts; the clock stands still while Pete is listened to; the attack that ends a stage gets no praise; without a streak nobody is told they are too slow in practice; prayer points are full at each stage and whenever Pete is asked",
     "what a challenge lends can be worn at any level: Gear Switching raises every combat stat but Defence, and in the cache the fighter torso's copy asks for 40 of it and the rune platelegs' copy for none",
-    "gear.practice: by the last stage's rules; the client has the two options and the score, but no source gives the lines"
+    "gear.practice: by the last stage's rules; the client has the two options and the score, but no source gives the lines",
+    "vengeance.attacks: every damage range, attack speed and highChance. The Wiki only gives the crossbow's 0 to 4 and its hard hit of about 30, and which weapons are used; the graphics are those weapons' own",
+    "vengeance.togetherTicks (how far apart the rebound and the special may land), reaction (the ticks he needs to pray against a weapon he sees), firstTicks, windupTicks, warnTicks, dareEvery and downTicks; the Wiki only says of the fifth stage that the two needn't land in the same tick and that he doesn't switch prayers at once",
+    "vengeance: a special that counts always hits, for its most; the player's own blows leave him a hitpoint, and he heals once the moment has passed; special energy costs nothing; hitpoints, prayer points and the kit are full at each stage, and the kit is handed out again whenever Pete is asked",
+    "vengeance: Pete's call before a heavy attack asks for a special, so he only makes it in the stages that need one; the kit's rune pouch pays for Vengeance and nothing else",
+    "vengeance: he walks up to the player for the weapons that have to reach, by the shortest way round walls and round Pete, but in stages 1 and 2 waits to be stood next to, as his overhead line asks; he waits while Pete is listened to",
+    "vengeance.extended: the client has the stage (\"Free for all\") and Kasper's forms, but no source says how he fights: the three styles, how often he changes, his prayers, his special after a hard hit, and that he comes back when beaten."
   ]
 }

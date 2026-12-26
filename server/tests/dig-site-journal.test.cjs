@@ -1,6 +1,7 @@
 // Run after `yarn build`: node --test tests/dig-site-journal.test.cjs
 // The Dig Site's journal: Quest Helper tells the three students apart by their line and by the row it is on.
 const assert = require("node:assert/strict");
+require("./helpers/dig-site-suite.cjs");
 const { test } = require("node:test");
 const { lines, open } = require("./helpers/quest-journal.cjs").questJournal("the_dig_site");
 

@@ -1,0 +1,8 @@
+{
+  "item": "Quests/A Soul's Bane",
+  "note": "2026-12-24, branch fix/a-souls-bane-rsprox-parity: a line, menu or question still on screen after a teleport, a death or a move (a forced one from its start) goes on to nothing, and so does one that another box, a main interface or an input prompt has come over, which is left alone: it no longer starts the quest, brings Tolna up, completes the quest, hands out a rack weapon or takes the player to the rift from anywhere. Ours, no public recording. Sources: docs/quests/a-souls-bane/README.md. Existing task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/soulsbane/Talk.SoulsBane.js",
+    "server/tests/souls-bane-stale-lines.test.cjs"
+  ]
+}

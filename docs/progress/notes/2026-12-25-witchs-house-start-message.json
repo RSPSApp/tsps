@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Witch's House",
+  "note": "2026-12-25, branch fix/witchs-house-rsprox-parity: the quest-start message comes with varp 226 = 1 and \"Ok, I'll see what I can do.\" on one tick, as in all seven public recordings with the start (rsprox.com bbe608fb t327, ef3ac9a6 t298, b1bf9de7 t718). Existing task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/WitchsHouse.Quest.js",
+    "server/tests/witchs-house-capture.test.cjs"
+  ]
+}

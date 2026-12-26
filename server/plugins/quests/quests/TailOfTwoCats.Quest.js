@@ -53,7 +53,10 @@
  */
 module.exports = function registerTailOfTwoCatsQuest(api) {
   const {
+    Animation,
+    ChatType,
     CountdownTask,
+    Skill,
     Equipment,
     ItemDefinition,
     ItemIdentifiers,
@@ -382,9 +385,13 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     return (chores(player) >>> bits.shift) & bits.mask;
   }
 
-  function setChore(player, varbitId, bits, value) {
+  function saveChore(player, bits, value) {
     const packed = (chores(player) & ~(bits.mask << bits.shift)) | ((value & bits.mask) << bits.shift);
     player.setAttribute(CHORES_ATTRIBUTE, packed);
+  }
+
+  function setChore(player, varbitId, bits, value) {
+    saveChore(player, bits, value);
     player.getPacketSender().sendVarbit(varbitId, value & bits.mask);
   }
 
@@ -1149,6 +1156,34 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
   // Objects and items
   // ==========================================================================
 
+  // World 551, rev 243 f9b30c6f79494ebc8a358e863230864c, t1048–1094.
+  // Work commits after the animation, and only against the item slot the player offered.
+  function houseAction({ player, itemId, itemSlot }, sequence, sound, delay, valid, complete, windup = 0) {
+    const origin = player.getLocation().clone();
+    const animation = new Animation(sequence);
+    const inventory = player.getInventory();
+    function ready() {
+      return player.isRegistered() && !player.busy() && player.getLocation().equals(origin) &&
+        quest.getStage(player) === STAGE_CHORES && valid() &&
+        (itemId == null || inventory.getItems()[itemSlot]?.getId() === itemId);
+    }
+    function start() {
+      if (!ready()) return;
+      player.performAnimation(animation);
+      if (sound) player.getPacketSender().sendSoundEffect(sound, 1, 0);
+      // Lighting can be held for a cycle when the player steps into range.
+      const arrival = player.isArrivalAnimation(animation) ? 1 : 0;
+      TaskManager.submit(new CountdownTask(player.getIndex(), delay + arrival, () => {
+        if (ready() && player.isLastAppliedAnimation(animation)) complete(inventory);
+      }));
+    }
+    if (!windup) return start();
+    const generation = player.getAnimationGeneration();
+    TaskManager.submit(new CountdownTask(player.getIndex(), windup, () => {
+      if (player.getAnimationGeneration() === generation) start();
+    }));
+  }
+
   function makeBed(event, player) {
     event.handled = true;
     refreshPatch(player);
@@ -1156,9 +1191,11 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
       startTranscript(api, player, UNFERTH_NPC_ID, PAGE, "unferth-s-chores-tidying-the-house");
       return;
     }
-    if (tidyHouse(player) === 1) return;
-    setTidyHouse(player, 1);
-    finishChore(player);
+    if (quest.getStage(player) !== STAGE_CHORES || tidyHouse(player) === 1) return;
+    houseAction({ player }, 832, 2581, 1, () => tidyHouse(player) === 0, () => {
+      setTidyHouse(player, 1);
+      finishChore(player);
+    });
   }
 
   function inspectTable(event, player) {
@@ -1189,12 +1226,33 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     }
   }
 
+  // World 551, rev 243 f9b30c6f79494ebc8a358e863230864c: swings 1016/20/24, weeds and XP 1020/24/28.
+  function rakeGarden(player, rakeId, cleared) {
+    const origin = player.getLocation().clone();
+    const swing = new Animation(2273);
+    player.performAnimation(swing);
+    player.getPacketSender().sendSoundEffect(2442, 1, 0);
+    TaskManager.submit(new CountdownTask(player.getIndex(), 4, () => {
+      if (!player.isRegistered() || player.busy() || !player.getLocation().equals(origin) ||
+          !player.isLastAppliedAnimation(swing) || !held(player, rakeId) ||
+          quest.getStage(player) !== STAGE_CHORES || tidyGarden(player) !== cleared) return;
+      setTidyGarden(player, cleared + 1);
+      const inventory = player.getInventory();
+      if (!inventory.isFull()) inventory.adds(ItemIdentifiers.WEEDS, 1);
+      player.getSkillManager().addExperience(Skill.FARMING, 4, true);
+      // A level-up may have interrupted the rake while awarding XP.
+      if (!player.isLastAppliedAnimation(swing)) return;
+      if (cleared + 1 < 3) rakeGarden(player, rakeId, cleared + 1);
+      else player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
+    }));
+  }
+
   function useOnPatch(event, player, itemId) {
     refreshPatch(player);
     if (quest.getStage(player) !== STAGE_CHORES) return;
     if (RAKE_ITEM_IDS.has(itemId)) {
       event.handled = true;
-      if (tidyGarden(player) < 3) setTidyGarden(player, 3);
+      if (tidyGarden(player) < 3 && held(player, itemId)) rakeGarden(player, itemId, tidyGarden(player));
       return;
     }
     if (itemId !== POTATO_SEED_ITEM_ID) return;
@@ -1209,7 +1267,16 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
       return;
     }
     player.getInventory().deleteNumber(POTATO_SEED_ITEM_ID, 4);
-    setTidyGarden(player, 4);
+    // Commit the planting with the seeds so logout cannot lose them or allow a second planting.
+    // Live plays the dibber at 1037 and updates the visible patch and chat at 1040.
+    saveChore(player, TIDY_GARDEN_BITS, 4);
+    player.performAnimation(new Animation(2291));
+    player.getPacketSender().sendSoundEffect(2432, 1, 0);
+    TaskManager.submit(new CountdownTask({}, 3, () => {
+      if (!player.isRegistered() || quest.getStage(player) !== STAGE_CHORES || tidyGarden(player) !== 4) return;
+      player.getPacketSender().sendVarbit(VARBIT_CHORES_TIDYGARDEN, 4);
+      player.getPacketSender().sendTypedMessage(ChatType.SPAM, "You plant 4 potato seeds in Unferth's patch.");
+    }));
     player.setAttribute(PATCH_ATTRIBUTE, Date.now() + PATCH_GROWTH_MS);
     potatoGrowth.start(player);
   }
@@ -1219,8 +1286,13 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     if (itemId === TINDERBOX_ITEM_ID) {
       event.handled = true;
       if (warmHuman(player) === 1) {
-        setWarmHuman(player, 2);
-        finishChore(player);
+        player.sendMessage("You attempt to light the fire.");
+        houseAction(event, 733, null, 4, () => warmHuman(player) === 1, () => {
+          player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
+          player.getPacketSender().sendSoundEffect(2596, 1, 0);
+          setWarmHuman(player, 2);
+          finishChore(player);
+        });
       } else if (warmHuman(player) === 0) {
         player.sendMessage("You'll need to put some logs in the fireplace first.");
       }
@@ -1229,8 +1301,10 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     if (!isLogItem(itemId)) return;
     event.handled = true;
     if (warmHuman(player) !== 0) return;
-    player.getInventory().deleteNumber(itemId, 1);
-    setWarmHuman(player, 1);
+    houseAction(event, 2697, 2739, 1, () => warmHuman(player) === 0, inventory => {
+      inventory.deleteAtSlot(event.itemSlot, 1);
+      setWarmHuman(player, 1);
+    });
   }
 
   function useOnTable(event, player, itemId) {
@@ -1239,17 +1313,15 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     if (!cake && !milk) return;
     if (quest.getStage(player) !== STAGE_CHORES) return;
     event.handled = true;
-    if (cake) {
-      if (feedHuman(player) >= 3) return;
-      player.getInventory().deleteNumber(itemId, 1);
-      setFeedHuman(player, feedHuman(player) === 2 ? 4 : 3);
+    const state = feedHuman(player);
+    if (cake ? state >= 3 : state !== 1 && state !== 3) return;
+    player.sendMessage(cake ? "You put the cake on the table." : "You fill the glass with milk.");
+    houseAction(event, 832, cake ? 2739 : 2395, 1, () => feedHuman(player) === state, inventory => {
+      if (cake) inventory.deleteAtSlot(event.itemSlot, 1);
+      else inventory.setItem(event.itemSlot, new api.core.Item(ItemIdentifiers.BUCKET, 1)).refreshItems();
+      setFeedHuman(player, cake ? (state === 2 ? 4 : 3) : (state === 3 ? 4 : 2));
       finishChore(player);
-      return;
-    }
-    if (feedHuman(player) === 2 || feedHuman(player) === 4 || feedHuman(player) === 0) return;
-    player.getInventory().deleteNumber(itemId, 1);
-    setFeedHuman(player, feedHuman(player) === 3 ? 4 : 2);
-    finishChore(player);
+    }, cake ? 1 : 0);
   }
 
   function handleItemOnObject(event) {
@@ -1267,13 +1339,54 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     }
   }
 
+  // Unferth wanders. Hold only until the next cut, independently of player task
+  // cancellation. A second player can extend our hold without releasing another action's.
+  const haircutHolds = new WeakMap();
+  const pendingSnips = new WeakMap();
+  function holdForCut(target) {
+    const queue = target.getMovementQueue();
+    if (queue.isMovementBlocked() && haircutHolds.get(target) !== queue.getBlockMovementGeneration()) return;
+    queue.setBlockMovement(true);
+    const generation = queue.getBlockMovementGeneration();
+    haircutHolds.set(target, generation);
+    TaskManager.submit(new CountdownTask({}, 6, () => {
+      if (haircutHolds.get(target) !== generation) return;
+      haircutHolds.delete(target);
+      if (queue.getBlockMovementGeneration() === generation) queue.setBlockMovement(false);
+    }));
+  }
+
+  // Normal world 551, f9b30c6f79494ebc8a358e863230864c t1103/09/15/21/27.
+  // The first sound starts the haircut. Each subsequent snip changes the hair.
+  function trimHair({ player, target, itemId, slot }, progress, origin) {
+    const snip = new Animation(2695);
+    player.performAnimation(snip);
+    player.getPacketSender().sendSoundEffect(1893, 1, 0);
+    if (progress === 8) {
+      finishChore(player);
+      return;
+    }
+    holdForCut(target);
+    pendingSnips.set(player, snip);
+    TaskManager.submit(new CountdownTask(player.getIndex(), 6, () => {
+      if (pendingSnips.get(player) !== snip) return;
+      pendingSnips.delete(player);
+      if (!player.isRegistered() || player.busy() || !player.getLocation().equals(origin) ||
+          !player.isLastAppliedAnimation(snip) || player.getInventory().getItems()[slot]?.getId() !== itemId ||
+          !target.isRegistered() || !target.canBeObservedBy(player) || !origin.isWithinDistance(target.getLocation(), 1) ||
+          quest.getStage(player) !== STAGE_CHORES || tidyHuman(player) !== progress) return;
+      setTidyHuman(player, progress + 1);
+      trimHair({ player, target, itemId, slot }, progress + 1, origin);
+    }));
+  }
+
   function handleItemOnNpc(event) {
     const { player, npcId, itemId } = event;
     if (!UNFERTH_NPC_IDS.has(npcId) || !SHEARS_ITEM_IDS.has(itemId)) return;
     if (quest.getStage(player) !== STAGE_CHORES || tidyHuman(player) >= 8) return;
     event.handled = true;
-    setTidyHuman(player, 8);
-    finishChore(player);
+    if (tidyHuman(player) < 4) setTidyHuman(player, 4);
+    trimHair(event, tidyHuman(player), player.getLocation().clone());
   }
 
   function openPresent(event) {
@@ -1515,6 +1628,8 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
   api.onCustomEvent("npc-dialogue:line", handleReclaimLine);
   api.onCustomEvent("agent:advance-time", handleAdvanceTime);
   api.onCustomEvent("pets:cat-talk", answerCatTalk);
+  // An inventory action can interrupt without replacing the animation or stopping the timer.
+  api.onCustomEvent("player:interaction-cleared", ({ player }) => { pendingSnips.delete(player); });
   api.onCustomEvent("player:bootstrap-complete", handleBootstrap);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(({ player }) => potatoGrowth.stop(player));

@@ -620,7 +620,8 @@ function register(api, common) {
   // Quest Helper's step uses the railing on the boulder; the Wiki transcript has one "with a railing piece" push.
   api.onItemOnNpc((event) => {
     const npcId = event.npcId ?? event.target?.getId?.() ?? event.npc?.getId?.();
-    if (npcId !== common.NPC.BOULDER || event.itemId !== ITEM.RAILING || !event.player) return;
+    if (npcId !== common.NPC.BOULDER || event.itemId !== ITEM.RAILING || !event.player
+      || common.stage(event.player) !== STAGE.WELL) return;
     event.handled = true;
     pushBoulder(event.player, event.npc ?? event.target);
   });

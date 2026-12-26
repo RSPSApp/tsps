@@ -613,19 +613,14 @@ module.exports = function registerClockTowerQuest(api) {
     if (!WATER_CONTAINERS.has(event.inventoryItemId) || event.groundItemId !== BLACK_COG_ITEM_ID) {
       return;
     }
-    const { player } = event;
-    event.handled = true;
-    if (!questActive(player) || hasBit(player, BIT_COOLED) || carryingCog(player)) return;
-    if (!hasBlackCogSpace(player)) return;
+    const { player, groundItem } = event;
     const manager = api.getItemOnGroundManager();
-    const location = new Location(event.location.x, event.location.y, event.location.z);
-    const groundItem = manager.getGroundItem(
-      player.getUsername(),
-      BLACK_COG_ITEM_ID,
-      location,
-      player.getPrivateArea?.() ?? null
-    );
-    if (groundItem) openBlackCogBox(player, groundItem);
+    // The cog that was clicked, when the player may take it: never another on its tile.
+    if (!manager.canOperate(player, groundItem, manager.takeOperation(BLACK_COG_ITEM_ID))) return;
+    // Answered like Take. A cog that is cool already has no use for water.
+    const take = { player, groundItemId: BLACK_COG_ITEM_ID, groundItem, handled: false };
+    handleGroundItemPickup(take);
+    event.handled = take.handled;
   }
 
   /** The one-cog limit, the quest gates and the black cog's heat. */

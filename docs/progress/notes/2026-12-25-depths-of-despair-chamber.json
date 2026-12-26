@@ -1,0 +1,7 @@
+{
+  "item": "Quests/The Depths of Despair",
+  "note": "2026-12-25, branch fix/the-depths-of-despair-rsprox-parity: the Sand Snake's chamber is the player's own copy of the map, with Artur (7899) and the snake where rsprox.com d174517363d44f45a4cc72e23763a6b9 (ticks 2266-2400) and 8d60194028b5415c94bb8c95f77d07ad (ticks 1066-1195) have them; the snake wanders, comes for whoever climbs the rocks and has its sounds; the quest moves on as it goes, however it died; and Artur is home as the Accord is found. The ways into the caves and down the rope take a tick, with their animation. Before, everyone shared the chamber, the snake stood still, and Artur went home only once told to or once the player had left. Ours, for want of a public recording: a forced move, a teleport or a move onto the same tile ends a climb or the chest's search in the tick it waits; the ways up, a logout or a death in the chamber (by the tunnel above), and that the snake killed before Artur has asked for it does not count and is there again once he has. Wiki: no cannon hits the snake, and one Accord at a time. Verified by server/tests/depths-of-despair-capture.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/depthsofdespair/Chamber.DepthsOfDespair.js"
+  ]
+}

@@ -226,10 +226,15 @@ const STEPS = {
     saved: (player) => assert.deepEqual([count(player, 3219), quest("regicide").getStage(player), where(player)], [0, 12, [2183, 3185, 0]]),
   },
   "Tai Bwo Wannai Trio: the monkey skin and bones": {
-    actor: () => ({ key: "tai_bwo_wannai_trio", stage: 3, at: [2845, 3041, 0] }),
+    actor: () => ({ key: "tai_bwo_wannai_trio", stage: 3, at: [2845, 3041, 0], items: { [I.MONKEY_CORPSE]: 1 } }),
     start: (client) => {
-      PM.emitCustomEvent("npc-dialogue:action", { player: client.player, stepId: "cFhcr_", pages: ["Tai Bwo Wannai Trio"] });
-      assert.equal(count(client.player, I.MONKEY_SKIN), 0);
+      // His own talk, up to the box that takes the corpse: the skin is due a pause later.
+      const { state } = quest("tai_bwo_wannai_trio"), { player } = client;
+      player.setAttribute(state.KEY.TAMAYU, state.TAMAYU.DONE);
+      state.lastUsedItem.set(player, I.MONKEY_CORPSE);
+      assert.ok(state.play(player, core.NpcIdentifiers.TAMAYU, state.units.Tamayu.VARIANT.TRIUMPH, (steps) => steps.filter((step) => step.type === "condition")));
+      player.getDialogueManager().advance();
+      assert.deepEqual([count(client.player, I.MONKEY_CORPSE), count(client.player, I.MONKEY_SKIN)], [0, 0]);
     },
     saved: (player) => assert.deepEqual([count(player, I.MONKEY_SKIN), count(player, I.MONKEY_BONES)], [1, 1]),
   },

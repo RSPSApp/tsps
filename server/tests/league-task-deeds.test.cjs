@@ -87,6 +87,7 @@ function pactsCharacter(t, at = [1666, 3136, 0], areas = null) {
 
 async function ticks(f, count = 10) {
   for (let i = 0; i < count; i++) {
+    f.player.getMovementQueue().processEntityPursuit(); // the gate answers before the tick's movement
     core.TaskManager.processWalkTo(f.player.getIndex());
     f.player.getMovementQueue().process();
     core.TaskManager.process();
@@ -3856,7 +3857,7 @@ test("Shear an Alpaca: the real Shear, without shears refused, the wool two tick
   assert.equal(npc.getNpcTransformationId?.() ?? -1, -1, "still woolly");
 });
 
-test("Pick a Pineapple on Karamja: the real Pick takes the plant a stage down, and it grows back a stage at a time", async (t) => {
+test("Pick a Pineapple on Karamja: the real Pick takes the plant a stage down, and it grows back to the full plant", async (t) => {
   const f = pactsCharacter(t);
   const { player } = f;
   const Pineapple = require("../plugins/objects/PineapplePlant.plugin")._test;

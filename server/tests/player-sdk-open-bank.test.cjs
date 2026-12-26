@@ -33,6 +33,15 @@ test("openBank: a booth still opens (Varrock west)", async (t) => {
   assert.equal(run.open, true);
 });
 
+test("openBank: the next booth when nobody works at the nearest (Lunar Isle, before Dream Mentor)", async (t) => {
+  const bot = await scenario(t, { at: [2099, 3919, 0] });
+  const { result: run } = await bot.run(async (sdk) => ({ result: await sdk.client.actions.openBank(), open: sdk.client.read.isBankOpen(),
+    said: sdk.client.read.getChat({ limit: 5 }).map((m) => m.text) }), { maxTicks: 80 });
+  assert.ok(run.said.includes("There doesn't seem to be anyone working at this booth."), "Jack's booth was tried: " + run.said);
+  assert.equal(run.result.success, true, run.result.message);
+  assert.equal(run.open, true);
+});
+
 test("openBank: with depositBox, a deposit box when no bank is near (Port Sarim)", async (t) => {
   const bot = await scenario(t, { at: [3045, 3236, 0] });
   const { result: run } = await bot.run(async (sdk) => ({

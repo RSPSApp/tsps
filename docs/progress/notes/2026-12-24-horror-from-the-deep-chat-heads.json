@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Horror from the Deep",
+  "note": "2026-12-24, branch fix/horror-from-the-deep-rsprox-parity: 54 lines of the quest's talks and of Jossik's about the casket have their recorded chat heads, and Larrissa's first talk opens on the player's \"Hello there.\" (rsprox.com 5d4fad13f5f447e281cab63cdba12507, 1a591ab3cbb643cba9f693cd25873639, 062f9a696a544b7aaf2d622c1e1929ff and bddf481588aa420ea6249abd7f2f843b, revision 243; the casket's talk c3e724855b63454b9477ec92b5ecc275, revision 241). Lines no public recording shows keep the head they had. Verified by server/tests/horror-from-the-deep-chat-heads.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/horrorfromthedeep/Chatheads.HorrorFromTheDeep.js",
+    "server/plugins/quests/data/horror-from-the-deep-chatheads.json"
+  ]
+}

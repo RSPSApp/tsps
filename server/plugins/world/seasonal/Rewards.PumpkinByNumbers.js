@@ -6,6 +6,7 @@
 const Progress = require("./Progress.PumpkinByNumbers");
 const Previous = require("./Rewards.HalloweenEvents");
 const EventEnding = require("./EventEnding");
+const Room = require("./Room.SeasonalEvents");
 const { rewards } = require("./data/halloween-2024-scene.json");
 const { STAGE } = Progress;
 const COMPLETION = Progress.BUNDLE;
@@ -29,20 +30,8 @@ function due(api, player) {
   if (state.stage === STAGE.READY) return rows(api, { cosmetics: true, tradeables });
   return state.stage === STAGE.COMPLETE ? rows(api, { cosmetics: false, tradeables }) : [];
 }
-/**
- * What keeps the owed items out of the inventory, planned on a copy of it: `slots`, the free slots still missing, and
- * `stacks`, the ids of the stacks in it that can't take as many more. null when all of it fits.
- */
-function shortage(api, player, list = due(api, player)) {
-  const copy = new api.core.Inventory(player).setItems(player.getInventory().getCopiedItems()), short = { slots: 0, stacks: [] };
-  for (const row of list) {
-    const item = new api.core.Item(row.id, row.amount);
-    if (copy.getAddableAmount(item) === row.amount) copy.add(item, false);
-    else if (item.getDefinition().isStackable() && copy.getAmount(row.id) > 0) short.stacks.push(row.id);
-    else short.slots++;
-  }
-  return short.slots || short.stacks.length ? short : null;
-}
+/** What keeps the owed items out of the inventory (Room.SeasonalEvents.js). */
+function shortage(api, player, list = due(api, player)) { return Room.shortage(api, player, list); }
 function grant(api, player, completion, list, unlock = []) {
   const request = { player, eventKey: Progress.BUNDLE, completion, unlock, rewards: list.map(row => ({ itemId: row.id, amount: row.amount })) };
   api.emitCustomEvent("events:grant-reward", request);

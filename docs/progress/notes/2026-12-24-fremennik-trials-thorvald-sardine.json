@@ -1,0 +1,8 @@
+{
+  "item": "Quests/The Fremennik Trials",
+  "note": "2026-12-24, branch fix/the-fremennik-trials-rsprox-parity: A raw sardine used on Thorvald during his trial did nothing. The Wiki's transcript has his line: \"I was only joking about the raw sardines outerlander.\".",
+  "implementedIn": [
+    "server/plugins/quests/fremenniktrials/Warrior.FremennikTrials.js",
+    "server/tests/fremennik-trials-warrior.test.cjs"
+  ]
+}

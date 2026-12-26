@@ -361,6 +361,7 @@ export interface PluginNpcHitModifyEvent {
  * (hit.isStatusDamage()): set `immune` when nothing of it can hurt the
  * NPC now. Every hitsplat is then a 0 from the roll, so it pays no damage XP; the hit keeps what they would
  * have done (PendingHit.getBlockedDamage). A hit rolled before the immunity began still lands in full.
+ * The hit has no spell of its own yet: a rule about spells asks its cast, hit.getSpellContext()?.spell.
  */
 export interface PluginNpcImmuneEvent {
   npc: any;
@@ -969,6 +970,8 @@ export interface PluginItemOnGroundItemEvent {
   player: any;
   inventoryItem: any;
   inventoryItemId: number;
+  /** The stack that was clicked. Act on this one: another of its id can lie on the same tile. */
+  groundItem: any;
   groundItemId: number;
   location: { x: number; y: number; z: number };
   handled: boolean;
@@ -1131,15 +1134,17 @@ export interface PluginBonusEvent {
   bonuses: number[];
   /** Who the hit being worked out is for; null for the worn totals (the equipment stats screen). */
   target: any | null;
+  /** The spell the hit is cast with; null for the worn totals and for anything that isn't a spell. */
+  spell: any | null;
 }
 
 export interface PluginBonusProvider {
   apply(event: PluginBonusEvent): void;
   /**
-   * For a bonus that isn't for every target: true when a hit on `target` counts other bonuses than the worn
-   * totals. The bonuses are then worked out again for that hit, with `target` set.
+   * For a bonus that isn't for every target or spell: true when a hit on `target` with `spell` (either can be null)
+   * counts other bonuses than the worn totals. The bonuses are then worked out again for that hit, with both set.
    */
-  differsAgainst?(player: any, target: any): boolean;
+  differsAgainst?(player: any, target: any | null, spell: any | null): boolean;
 }
 
 export interface PluginRangedAmmoResolver {

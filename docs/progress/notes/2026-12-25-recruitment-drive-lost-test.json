@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Recruitment Drive",
+  "note": "2026-12-25, branch review/recruitment-drive-r2: after a lost test Sir Tiffy speaks 2 ticks after the landing. The recordings have 1 (rsprox.com 832af650e6ca474db5aba69fa37c5778), 2 (413f63545a9a43f68cd884ee46c17681) and 3 (cd5654f32362481cac615a4c7fd8620f, ad0018857ebc4cc8ad7bc0c3120f697b). Before, 5, from the older capture. Ours: one fixed delay, and the same after quitting by the portal, which no public recording does."
+}

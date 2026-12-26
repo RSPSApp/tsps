@@ -16,7 +16,8 @@
  *   steps off beside it.
  * Riding, the player is held still, sits in a cart (the riding stance) and the client shows no
  * weapon, shield or boots (the worn items are untouched). One ride at a time. Logging out mid-ride finishes it (the save is at the
- * destination); a death ends it where the player is, with nothing more taken.
+ * destination), and so does a server stop; a death ends it where the player is, with nothing more taken. A save made
+ * on the rails (an autosave's, or a server stop's as the rider dies) has the player beside them: some of their tiles have no way off.
  * Any ride needs The Giant Dwarf started (the Wiki).
  * The station's carts are not in the map: they are placed here.
  */
@@ -37,11 +38,13 @@ const TRAPDOOR_WAIT_TICKS = 10;
 const TRAPDOOR_REACH = 2;
 
 /** Players mid-ride -> their ride. */
-const rides = new WeakMap();
+const rides = new Map();
 /** Players asked by the trapdoor's conductor -> the tile they were asked on; they ride once the talk closes. */
 const trapdoorAsked = new WeakMap();
 /** A rider's tile after the last glide, taken up as the next one starts (or the ride lands). */
 const glidingTo = new WeakMap();
+/** Players on the station's rails, riding or fallen there -> the tile beside them: where they boarded, or step off. */
+const onRails = new WeakMap();
 let placedCarts = [];
 
 function riding(player) {
@@ -113,6 +116,10 @@ function glide(player, [, onto, [fromX, fromY, startCycle, toX, toY, endCycle, a
   glidingTo.set(player, onto);
 }
 
+function dying(player) {
+  return player.isDyingReturn?.() === true || player.getHitpoints?.() <= 0;
+}
+
 /** The last glide over: on its tile. */
 function settle(player) {
   const onto = glidingTo.get(player);
@@ -130,12 +137,13 @@ function place(player, at) {
 
 function unglide(player) {
   glidingTo.delete(player);
+  onRails.delete(player);
   player.setForceMovement(null);
 }
 
 /**
  * Plays `steps` (tick -> actions) on the player's ticks from now, the player held still. `land`
- * puts a rider who logs out where the ride ends; `cleanup` runs however it ends.
+ * puts a rider who logs out, or whom a server stop saves, where the ride ends; `cleanup` runs however it ends.
  */
 function run(player, steps, { last, land, cleanup }) {
   const { Task, TaskManager } = Common.core;
@@ -156,7 +164,9 @@ function run(player, steps, { last, land, cleanup }) {
   };
   ride.fastForward = () => {
     if (ride.done) return;
+    if (dying(player)) return ride.abort();
     land();
+    Common.closeFade(player);
     finish();
   };
   ride.abort = () => {
@@ -175,7 +185,7 @@ function run(player, steps, { last, land, cleanup }) {
         ride.fastForward();
         return this.stop();
       }
-      if (player.isDyingReturn?.() === true || player.getHitpoints?.() <= 0) {
+      if (dying(player)) {
         ride.abort();
         return this.stop();
       }
@@ -206,6 +216,7 @@ function arrive(player, ticket = null) {
     Common.fade(player, true);
   });
   addStep(steps, arrival.landTick, () => {
+    onRails.set(player, tile(arrival.off));
     player.moveTo(tile(arrival.land));
   });
   addStep(steps, arrival.blankTick, () => hideWorn(player, true));
@@ -244,6 +255,7 @@ function depart(player, track, entry = null) {
     player.getPacketSender().sendObject?.(front);
   };
   addStep(steps, 0, () => {
+    onRails.set(player, player.getLocation().clone());
     player.moveTo(tile(track.front));
     hideWorn(player, true);
     player.getPacketSender().sendObjectRemoval?.(front);
@@ -264,7 +276,8 @@ function depart(player, track, entry = null) {
     land: () => { if (!entry || ride.tick < track.landTick) land(); },
     cleanup: () => {
       cartBack();
-      if (entry && ride.tick >= track.closeTick) entry.arrived();
+      // Not for one who left or died on the way; a rider landed by a server stop hears it in case the stop is called off.
+      if (entry && !dying(player) && player.isLoggingOut?.() !== true && player.isRegistered?.() !== false) entry.arrived();
     },
   });
   return true;
@@ -386,8 +399,26 @@ function logout({ player }) {
   rides.get(player)?.fastForward();
 }
 
+/** A server stop saves the riders without a logout: they finish the ride first, free to play on if it is called off. */
+function finishEveryRide() {
+  for (const ride of [...rides.values()]) ride.fastForward();
+}
+
+/** "persistence:snapshot": only the save, so the ride goes on, and a death where the rider fell if the stop is called off. */
+function savedBesideRails({ player, save }) {
+  if (onRails.has(player)) save.setPosition(onRails.get(player).clone());
+}
+
+function deathOver({ player }) {
+  onRails.delete(player);
+}
+
 function attach(api) {
   api.onServerStartup(placeCarts);
+  api.onServerShutdown(finishEveryRide);
+  api.onCustomEvent("persistence:snapshot", savedBesideRails);
+  api.onCustomEvent("player:respawned", deathOver);
+  api.onCustomEvent("player:death-failed", deathOver);
   api.onObjectInteraction("Train cart", { Ride: rideCart });
   api.onObjectInteraction("Trapdoor", { Inspect: inspectTrapdoor, Travel: travelTrapdoor });
   api.onCustomEvent("npc-dialogue:choice", onChoice);

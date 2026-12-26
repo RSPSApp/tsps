@@ -158,10 +158,20 @@ Mining:
 
 The client sends Refresh by itself every ~17 ticks.
 
+A click carries only the button's number. If somebody leaves while it is on its way, the rows below move up and the number stands for the next player. So the server remembers whom each row has shown, and what sub 6 has said, since the viewer opened the screen from the list (ours):
+- Kick, Accept, Reject and sub 6 act at once if the button has always stood for the same.
+- Kick doesn't take out a member who is inside the raid or has logged out in there. The leader reads "NAME is inside the Archive." (ours).
+- If it hasn't, the screen closes and a question names what the button does now, for example "Accept NAME into your party?" with Yes. / No. "Yes." acts on that player only. If they have left or withdrawn meanwhile, or the viewer no longer leads, nothing changes but the screen. That also holds if they have applied again: the answer is for the application that was asked about, and the new one waits. Quitting one's own party for the other one is part of that question, not a second one.
+- Clicks that were on their way to the screen as it closed are dropped, so after the answer every button starts afresh. So are clicks on the list that arrive when a party's screen has already opened, but for those that open a party.
+- Apply also asks if somebody else leads the party by now, as the screen isn't drawn again for someone who has yet to apply.
+- Straight from one party's screen to another's, every button asks.
+- A preferred size or number of completions that is typed after the lead has passed on changes nothing.
+- The arrows don't ask: they only change the order.
+
 Captured details:
 - A new party opens on the applicants tab with a preferred size of 4.
 - Joining sets `tfa_mycontroller` (varp 5913) to an opaque number. It is -1 outside a party.
-- *Estimate:* the rules behind the buttons, modelled on the Theatre of Blood's. A rejected player is blocked until the leader unblocks. Leaving hands the lead to the next member. Leaving the lobby leaves the party.
+- *Estimate:* the rules behind the buttons, modelled on the Theatre of Blood's. A rejected player is blocked until the leader unblocks. Leaving hands the lead to the next member. Leaving the lobby leaves the party, and ends an application, also by going into the Archive with a party of one's own. A member asked to quit their party for another keeps it if the other can't take them by the time they answer, or has another leader. The board takes an application only from someone in the lobby.
 
 ## The raid
 
@@ -175,9 +185,9 @@ Captured details:
    - `tfa_client_partyslot` (the viewer's slot, from 1);
    - each slot's `tfa_client_p0-7`: 1-27 health, 30 dead, 31 not in the room;
    - the timer, script 10036 `(ticks, 1 = stopped)`, every tick.
-6. Members still outside see "Step Inside Now!". They go in by the door themselves, each joining the raid as they do; the leader has to be first.
+6. Members still outside see "Step Inside Now!". They go in by the door themselves, each joining the raid as they do; the leader has to be first. The party is settled as the leader goes in (ours): the board takes no applications for it, the ones still waiting end, and those players can apply to another party or make their own.
 7. Nobody can join once the Inert Guardian has been touched (or after it is beaten): "Your party has already started the challenge. You can't join them now." (our wording), and "Step Inside Now!" goes back to "Party".
-8. A member who leaves the lobby or logs out before going in just leaves the party and their HUD slot, also when they log out during the fade. The raid ends as soon as nobody is left inside it.
+8. A member who leaves the lobby or logs out before going in just leaves the party and their HUD slot, also when they log out during the fade. The raid ends as soon as nobody is left inside it. Members who are still in the lobby keep the party, and the next one leads (ours).
 
 *Estimates:* needing a party, and the late-join message.
 
@@ -229,16 +239,18 @@ Captured details:
 - Spectate on a HUD slot (a script trigger on 974:5, `[slot, 1]`) sets `tfa_spectate_slot` to the slot + 1. It sends that player's inventory as another's (inv 93 + 32768), opens `tfa_spectate_hud_inv` (978) on side3 with script 158 and "Ping", and says "Spectating NAME...". `[-1, 1]` goes back to the room.
 - **Estimate:** a won challenge brings the dead back at the room's entrance, and Ocellus' beside where he fell: the way in is gone with the floor, so they could not walk to the Blade. The same holds for anyone else in his room but outside his quadrant, and for a member who logs back in.
 
-**A wipe**, two ticks after the last fighter falls:
+**A wipe**, two ticks after the last fighter has fallen, once nobody else in the raid is still falling:
 - The boss bar clears, "You failed to survive the Fractured Archive.", a fade, and jingle 90.
-- Three ticks later everyone is at 4130,5560 in front of the door, also whoever was between two rooms.
+- Three ticks later everyone is at 4130,5560 in front of the door, also whoever was between two rooms. Someone who starts to fall in those three ticks (poison, outside the fight) gets up at their respawn point.
 - *Ours:* whoever logs in during those three ticks finds the raid ended, as they would a moment later.
+- The party stays together ([update of 28 October 2026](https://oldschool.runescape.wiki/w/Update:Halloween_Event_2026,_TFA_Tweaks_%26_More!)): in the lobby, on the board again, and free to go back in. That opens a new raid, with the same checks as any other. *Ours:* a member who is logged out at that moment isn't in it any more, as when they log out in the lobby. (The same update stopped players from being removed from the party by logging out and back in during a raid. Here they keep their place while the raid lasts.)
 - Those who fought lose their items as a death would there, to a gravestone ("Some of your dropped items are being held in a gravestone, near where you died.").
 
 **Abandoning** by the Passageway (62766, placed at 4124,5569):
 - A warning: "You are about to abandon the raid. If you do this, you will not be able to return to your current run."
 - "Abandon the raid?" with Yes, abandon the raid. / No, I want to stay.
 - "You abandon the raid and leave the Fractured Archive.", a fade, and the move to 4128,5559 three ticks later.
+- It takes the member out of the party, also if the others are wiped in those three ticks. *Ours:* members still in the lobby as the last raider goes keep the party, and the next one leads.
 - The Passageway's ops are off while a challenge runs (opflags 0).
 - A member who has fallen in the challenge, or is falling, can't abandon: "A mysterious force prevents you from doing that." They stay for the fight's end, which settles their items. *Estimate:* the line is the Tombs of Amascut's for its dead; no recording has the Archive's.
 - *Ours:* a member who gives up after someone has reached the vault has their loot banked, as it is already rolled. Before that they get nothing.

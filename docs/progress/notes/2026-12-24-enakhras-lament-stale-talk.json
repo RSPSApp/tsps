@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Enakhra's Lament",
+  "note": "2026-12-24, branch fix/enakhras-lament-rsprox-parity: A line, box or menu of the quest that is continued after a teleport, a death or any other move took the player out of the talk goes on to nothing: no stage, item, coins, scene or completion. The chisel or pickaxe must still be carried as a carving menu is answered. No public recording continues such a line. Every line of 49 talks is tested with a move, both teleports, a death, a logout and the clicks that close a chat. Task statuses unchanged."
+}

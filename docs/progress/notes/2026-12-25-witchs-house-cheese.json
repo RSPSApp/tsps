@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Witch's House",
+  "note": "2026-12-25, branch fix/witchs-house-rsprox-parity: cheese dropped beside the mouse hole brings the mouse out as cheese used on it does (rsprox.com 4dfe341f t575-577, b02447e6 t5714-5716), a player on the mouse's tile steps west, and the cheese and the magnet have their sounds (bbe608fb t437-442). The drop is recorded only on 2903,3466; the rest of the room is inferred. The cheese taken is the one in the clicked slot. Existing task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/WitchsHouse.Quest.js",
+    "server/tests/witchs-house-capture.test.cjs"
+  ]
+}

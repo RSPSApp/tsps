@@ -236,6 +236,9 @@ test("Witchaven levers are personal and the six-pull solution permanently unlock
       clickType: 1, location: { x, y, z: 0 }, handled: false };
     PM.emitObjectInteraction(event);
     assert.ok(event.handled);
+    core.World.processCycle++; // the lever turns on the tick after the pull acts
+    core.TaskManager.process();
+    core.World.processCycle++;
     const raised = [O.LEVER_11, O.LEVER_13, O.LEVER_15].includes(id);
     assert.equal(first.p.getAnimation().getId(), raised ? 2139 : 2140);
     assert.equal(leverMessages.at(-1), `The lever is now ${raised ? "up" : "down"}.`);

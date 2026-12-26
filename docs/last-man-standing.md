@@ -117,8 +117,9 @@ chest on Desert Island and of the safe zone on Wild Varrock (Wiki: anywhere, and
 zone); the fog's edge is square (the markers are); no points for dying within a minute of the
 start (captured at 48 ticks, the threshold isn't known); the ammo stacks from chests are 100.
 
-The player's own inventory, equipment, combat levels, spellbook, special and run energy are saved
-in `last-man-standing:stash` on arrival and restored on leaving. A save made mid-game (an autosave, a crash
+The player's own inventory, equipment, combat levels, spellbook, autocast spell (with defensive casting), special
+and run energy are saved in `last-man-standing:stash` on arrival and restored on leaving. A Spellbook Swap cast in
+a game ends with it, so it can't turn the player's own spellbook Lunar afterwards. A save made mid-game (an autosave, a crash
 or a restart) holds the player's own character, standing in the lobby (`Snapshot.LastManStanding.js`), so it
 does not depend on the plugin being on at the next login. Older mid-game saves still hold the stash, which is
 restored at login, together with whatever else the player carries that isn't one of the game's items. What doesn't fit

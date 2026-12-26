@@ -57,6 +57,8 @@ function makePlayer() {
     adds: (id, amount = 1) => { items.set(id, (items.get(id) ?? 0) + amount); return true; },
     forceAdd: (_player, item) => { items.set(item.getId(), (items.get(item.getId()) ?? 0) + item.getAmount()); return true; },
     deleteNumber: (id, amount = 1) => { items.set(id, Math.max(0, (items.get(id) ?? 0) - amount)); return true; },
+    setItem(slot, item) { inventory.deleteAtSlot(slot); inventory.adds(item.getId()); return inventory; },
+    refreshItems: noop,
     deleteAtSlot: (slot, amount = 1) => { if (inventory.get(slot)) items.set(inventory.get(slot).getId(), Math.max(0, inventory.get(slot).getAmount() - amount)); return true; },
     getFreeSlots: () => 28 - [...items].reduce((slots, [id, amount]) =>
       slots + (amount > 0 ? (core.ItemDefinition.forId(id).isStackable() ? 1 : amount) : 0), 0),
@@ -93,6 +95,12 @@ function makePlayer() {
     setLocation: (x, y, z = 0) => { location = new core.Location(x, y, z); },
     moveTo: (next) => { location = next; moves.push([next.getX(), next.getY(), next.getZ()]); },
     getDialogueManager: () => ({ isActive: () => false, getCurrent: () => null, reset: noop, startDialogues: noop }),
+    getIndex: () => 1,
+    animationGeneration: 0,
+    getAnimationGeneration() { return this.animationGeneration; },
+    isArrivalAnimation: () => false,
+    performAnimation(animation) { this.animation = animation; this.animationGeneration++; },
+    isLastAppliedAnimation(animation) { return this.animation === animation; },
     getUsername: () => 'qh728-q110',
     sendMessage: (text) => messages.push(text),
     isRegistered: () => true,
@@ -172,12 +180,17 @@ function harness() {
       return event;
     },
     itemOnObject(player, itemId, objectId) {
-      const event = { player, itemId, objectId, object: {}, handled: false };
+      const itemSlot = player.getInventory().getItems().findIndex(item => item.getId() === itemId);
+      const event = { player, itemId, itemSlot, objectId, object: {}, handled: false };
       itemOnObject.forEach(({ handler }) => handler(event));
       return event;
     },
     itemOnNpc(player, itemId, npcId) {
-      const event = { player, itemId, npcId, target: {}, item: {}, handled: false };
+      const slot = player.getInventory().getItems().findIndex(item => item.getId() === itemId);
+      const queue = core.NPC.create(npcId, player.getLocation()).getMovementQueue();
+      const target = { getMovementQueue: () => queue, isRegistered: () => true,
+        canBeObservedBy: () => true, getLocation: () => player.getLocation() };
+      const event = { player, itemId, npcId, slot, target, item: {}, handled: false };
       itemOnNpc.forEach(({ handler }) => handler(event));
       return event;
     },
@@ -280,22 +293,30 @@ test('registered handler graph reaches the cache completion wire 1028=70, reward
   p.items.set(I.POTATO_SEED, 4);
 
   h.object(p, BED);
+  core.TaskManager.process();
   assert.equal(p.varbits.get(1029), 1);
   h.itemOnObject(p, I.LOGS, FIREPLACE);
+  core.TaskManager.process();
   assert.equal(p.items.get(I.LOGS) ?? 0, 0);
   assert.equal(p.varbits.get(1030), 1);
   h.itemOnObject(p, I.TINDERBOX, FIREPLACE);
+  for (let i = 0; i < 4; i++) core.TaskManager.process();
   assert.equal(p.varbits.get(1030), 2);
   h.itemOnObject(p, I.CHOCOLATE_CAKE, TABLE);
+  for (let i = 0; i < 2; i++) core.TaskManager.process();
   assert.equal(p.items.get(I.CHOCOLATE_CAKE) ?? 0, 0);
   h.itemOnObject(p, I.BUCKET_OF_MILK, TABLE);
+  core.TaskManager.process();
   assert.equal(p.items.get(I.BUCKET_OF_MILK) ?? 0, 0);
   assert.equal(p.varbits.get(1031), 4);
   h.itemOnNpc(p, I.SHEARS, N.UNFERTH);
+  for (let i = 0; i < 24; i++) core.TaskManager.process();
   assert.equal(p.varbits.get(1032), 8);
   h.itemOnObject(p, I.RAKE, PATCH);
+  for (let i = 0; i < 12; i++) core.TaskManager.process();
   assert.equal(p.varbits.get(1033), 3);
   h.itemOnObject(p, I.POTATO_SEED, PATCH);
+  for (let i = 0; i < 3; i++) core.TaskManager.process();
   assert.equal(p.items.get(I.POTATO_SEED) ?? 0, 0, 'four potato seeds consumed');
   assert.equal(p.varbits.get(1033), 4);
   assert.ok(Number(p.attrs.get(PATCH_ATTR)) > Date.now(), 'potato growth timer set');

@@ -93,7 +93,7 @@ function fakeNpc(id, x = 3000, y = 3000) {
     performGraphic: (graphic) => npc.graphics.push(graphic.getId()),
     getCombat: () => ({
       getHitQueue: () => ({ addPendingDamage: (added) => hits.push(...added) }),
-      addDamage() {}, getLastAttack: () => ({ reset() {} }),
+      addDamage() {}, getLastAttack: () => ({ reset() {} }), sameFight: () => () => true,
     }),
   };
   return npc;

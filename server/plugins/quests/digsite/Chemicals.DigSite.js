@@ -16,7 +16,6 @@ const CHEST_OPEN_ANIMATION = 536; // human_openchest
 const CHEST_OPEN_SOUND = 52; // chest_open
 /** Wiki (Chest, Chemical powder): the chest stays open for three minutes. */
 const CHEST_OPEN_TICKS = 300;
-const MIX_XP = 2.5;
 
 /** Counts openings of the one chest, so an earlier opening's timer cannot shut a later one. */
 let chestOpenings = 0;
@@ -24,12 +23,13 @@ let chestOpenings = 0;
 const items = () => S.shared.core.ItemIdentifiers;
 const barrelOpen = (player) => player.getAttribute(S.BARREL_OPEN_ATTRIBUTE) === true;
 
-function play(player, npcId, variant) {
+function play(player, npcId, variant, npc = null) {
   const { startTranscript } = require("../QuestRuntime");
-  startTranscript(S.shared.api, player, npcId, PAGE, variant);
+  startTranscript(S.shared.api, player, npcId, PAGE, variant, null, npc);
 }
 
-const playOwn = (player, variant) => play(player, TERRY_NPC_ID, `making-a-discovery-creating-the-explosive-${variant}`);
+const VARIANT_PREFIX = "making-a-discovery-creating-the-explosive-";
+const playOwn = (player, variant, npc) => play(player, TERRY_NPC_ID, `${VARIANT_PREFIX}${variant}`, npc);
 
 function replaceChest(from, to, at) {
   const { GameObject, Location, MapObjects, ObjectManager } = S.shared.core;
@@ -97,15 +97,21 @@ function searchBarrel({ player, objectId }) {
   return true;
 }
 
-function itemOnBarrel(player, itemId) {
+/** One item for another in the slot it is in. */
+function replaceItem(player, slot, from, to) {
+  const inventory = player.getInventory();
+  if (inventory.forSlot(slot)?.getId() !== from) return false;
+  inventory.setItem(slot, new S.shared.core.Item(to, 1));
+  inventory.refreshItems();
+  return true;
+}
+
+function itemOnBarrel(player, itemId, slot) {
   const I = items();
   if (itemId === I.TROWEL && !barrelOpen(player)) {
-    S.setFlag(player, S.BARREL_OPEN_ATTRIBUTE);
     playOwn(player, "using-a-trowel-on-the-barrel");
   } else if (itemId === I.VIAL && barrelOpen(player)) {
-    if (!S.takeOne(player, I.VIAL)) return false;
-    player.getInventory().adds(I.UNIDENTIFIED_LIQUID, 1);
-    S.setFlag(player, S.BARREL_OPEN_ATTRIBUTE, false);
+    if (!replaceItem(player, slot, I.VIAL, I.UNIDENTIFIED_LIQUID)) return false;
     playOwn(player, "using-a-vial-on-the-barrel");
   } else {
     return false;
@@ -114,11 +120,12 @@ function itemOnBarrel(player, itemId) {
 }
 
 /**
- * The key in the chest, as recordings 243/920849 (ticks 3741-3743), 923068, 923198 and 923372 show:
- * the message and the locked sound, the opening animation and chest sound a tick later, then the
- * key is used up as the chest opens. Doug hands over another key to anyone without one.
+ * The key in the chest: the message and the locked sound, the opening animation and chest sound with them for a player
+ * who stood there (rsprox.com 996209c9 ticks 5656-5657) and a tick later for one who walked up (f363cd11 ticks
+ * 3740-3743), then the key is used up as the chest opens. Doug hands over another key to anyone without one.
  */
 function useKeyOnChest({ player, object }) {
+  if (!S.mayStart(player)) return;
   const I = items();
   if (!S.held(player, I.CHEST_KEY_2)) {
     player.sendMessage("The chest is locked.");
@@ -129,11 +136,11 @@ function useKeyOnChest({ player, object }) {
   const stillShut = () => S.shared.core.MapObjects.get(CHEST_SHUT_ID, at) != null;
   player.sendMessage("You use the key in the chest.");
   player.getPacketSender().sendSound(CHEST_LOCKED_SOUND, 1, 0);
-  S.later(player, 1, () => {
+  S.onArrival(player, () => {
     if (!stillShut() || !S.held(player, I.CHEST_KEY_2)) return;
     player.performAnimation(new S.shared.core.Animation(CHEST_OPEN_ANIMATION));
     player.getPacketSender().sendSound(CHEST_OPEN_SOUND, 1, 0);
-    S.later(player, 1, () => {
+    S.work(player, 1, () => {
       if (stillShut() && S.takeOne(player, I.CHEST_KEY_2)) unlockChest(at);
     });
   });
@@ -144,28 +151,54 @@ function handleItemOnObject(event) {
     event.handled = true;
     useKeyOnChest(event);
   } else if (BARREL_IDS.has(event.objectId)) {
-    event.handled = itemOnBarrel(event.player, event.itemId);
+    event.handled = itemOnBarrel(event.player, event.itemId, event.itemSlot);
   }
+}
+
+/**
+ * The barrel opens on the Continue of "Great! It's opened.", the vial's filling comes in a box, and the lid goes back,
+ * with its message, only once the player has said what they think of the liquid: who walks off leaves it open
+ * (rsprox.com 97746f92 ticks 860-881, f363cd11 ticks 3779-3788).
+ */
+const BARREL_OPENED_LINE = /^Great! It's opened/;
+/** Terry's last line about each: its item changes on that Continue (f363cd11 ticks 3858 and 3881). */
+const LIQUID_NAMED_LINE = /^This is a VERY dangerous liquid/;
+const POWDER_NAMED_LINE = /^Really, you do find the most unusual items/;
+const COMPOUND_MIXED_LINE = /^Excellent! This looks just right!/;
+const VIAL_FILLED_MESSAGE = "LDH6dJ";
+const LID_BACK_MESSAGE = "I7_JSu";
+
+function handleBarrelMessage(event) {
+  if (event.end) return;
+  if (event.stepId === VIAL_FILLED_MESSAGE) event.box = { items: [items().UNIDENTIFIED_LIQUID] };
+  else if (event.stepId === LID_BACK_MESSAGE) S.setFlag(event.player, S.BARREL_OPEN_ATTRIBUTE, false);
+}
+
+function handleOwnLine(event) {
+  if (!String(event.playing?.variant ?? "").startsWith(VARIANT_PREFIX)) return;
+  const { player, text } = event;
+  const I = items();
+  if (BARREL_OPENED_LINE.test(text)) event.after = () => S.setFlag(player, S.BARREL_OPEN_ATTRIBUTE);
+  else if (COMPOUND_MIXED_LINE.test(text)) event.after = () => combineCompound(player);
+  else if (LIQUID_NAMED_LINE.test(text)) event.after = () => identify(player, I.UNIDENTIFIED_LIQUID, I.NITROGLYCERIN);
+  else if (POWDER_NAMED_LINE.test(text)) event.after = () => identify(player, I.CHEMICAL_POWDER, I.AMMONIUM_NITRATE);
 }
 
 /** Terry names one at a time; all of them once the quest is done (Wiki, Nitroglycerin, 9 January 2014). */
 function identify(player, from, to) {
   const inventory = player.getInventory();
   const amount = S.stageOf(player) >= STAGE.COMPLETE ? inventory.getAmount(from) : Math.min(1, inventory.getAmount(from));
-  inventory.deleteNumber(from, amount);
-  for (let i = 0; i < amount; i++) inventory.adds(to, 1);
+  for (let i = 0; i < amount; i++) replaceItem(player, inventory.getSlotForItemId(from), from, to);
 }
 
 function handleItemOnNpc(event) {
-  const { player, itemId } = event;
-  if ((event.npcId ?? event.target?.getId?.()) !== TERRY_NPC_ID) return;
+  const { player, itemId } = event, npc = event.npc ?? event.target;
+  if ((event.npcId ?? npc?.getId?.()) !== TERRY_NPC_ID) return;
   const I = items();
   if (itemId === I.UNIDENTIFIED_LIQUID) {
-    identify(player, I.UNIDENTIFIED_LIQUID, I.NITROGLYCERIN);
-    playOwn(player, "identifying-the-liquid");
+    playOwn(player, "identifying-the-liquid", npc);
   } else if (itemId === I.CHEMICAL_POWDER) {
-    identify(player, I.CHEMICAL_POWDER, I.AMMONIUM_NITRATE);
-    playOwn(player, "identifying-the-powder");
+    playOwn(player, "identifying-the-powder", npc);
   } else {
     return;
   }
@@ -179,16 +212,17 @@ const GRIND_SOUND = 2608;
 
 /**
  * Wiki (Mixed chemicals): the two reagents, then ground charcoal, then arcenia root. The lines and
- * sounds are recording 243/920849's (ticks 3885, 3893 and 3899).
+ * sounds are recording 243/920849's (ticks 3885, 3893 and 3899). The experience is the Wiki's 2, 2.5 and 3: the client is
+ * sent 2, 3 and 3 (f363cd11, 996209c9) or 2, 2 and 3 (28086fb8, 97746f92), which three times 2.5 never gives.
  */
 function mixes() {
   const I = items();
   return [
-    { parts: [I.NITROGLYCERIN, I.AMMONIUM_NITRATE], product: I.MIXED_CHEMICALS, level: 6, sound: SIZZLE_SOUND,
+    { parts: [I.NITROGLYCERIN, I.AMMONIUM_NITRATE], product: I.MIXED_CHEMICALS, level: 6, xp: 2, sound: SIZZLE_SOUND,
       lines: ["You mix the nitrate powder into the liquid.", "It has produced a foul mixture."] },
-    { parts: [I.MIXED_CHEMICALS, I.GROUND_CHARCOAL], product: I.MIXED_CHEMICALS_2, level: 8, sound: SIZZLE_SOUND,
+    { parts: [I.MIXED_CHEMICALS, I.GROUND_CHARCOAL], product: I.MIXED_CHEMICALS_2, level: 8, xp: 2.5, sound: SIZZLE_SOUND,
       lines: ["You mix the charcoal into the liquid.", "It has produced an even fouler mixture."] },
-    { parts: [I.MIXED_CHEMICALS_2, I.ARCENIA_ROOT], product: I.CHEMICAL_COMPOUND, level: 10, sound: GRIND_SOUND,
+    { parts: [I.MIXED_CHEMICALS_2, I.ARCENIA_ROOT], product: I.CHEMICAL_COMPOUND, level: 10, xp: 3, sound: GRIND_SOUND,
       lines: ["You mix the root into the mixture.", "You produce a potentially explosive compound."] },
   ];
 }
@@ -199,20 +233,40 @@ function handleItemOnItem(event) {
     (a === usedItemId && b === usedWithItemId) || (a === usedWithItemId && b === usedItemId));
   if (!mix || S.stageOf(player) < STAGE.SHAFTS) return;
   event.handled = true;
-  const { Item, Skill } = S.shared.core;
-  if (player.getSkillManager().getCurrentLevel(Skill.HERBLORE) < mix.level) {
-    player.sendMessage(`You need a Herblore level of ${mix.level} to mix these.`);
-    return;
-  }
-  const inventory = player.getInventory();
-  inventory.setItem(usedItemSlot, new Item(-1, 0));
-  inventory.setItem(usedWithItemSlot, new Item(mix.product, 1));
-  inventory.refreshItems();
+  if (!hasLevelFor(player, mix)) return;
   for (const line of mix.lines) player.sendMessage(line);
   player.performAnimation(new S.shared.core.Animation(MIX_ANIMATION));
   player.getPacketSender().sendSound(mix.sound, 1, 0);
-  player.getSkillManager().addExperiences(Skill.HERBLORE, MIX_XP);
-  if (mix.product === items().CHEMICAL_COMPOUND) playOwn(player, "adding-the-arcenia-root-to-the-mixed-chemicals");
+  const clicked = { mix, slots: [[usedItemSlot, usedItemId], [usedWithItemSlot, usedWithItemId]] };
+  // The last mix is made, and pays, on the Continue of "Excellent! This looks just right!" (f363cd11 ticks 3899-3905).
+  if (mix.product !== items().CHEMICAL_COMPOUND) return combine(player, clicked);
+  lastMix.set(player, clicked);
+  playOwn(player, "adding-the-arcenia-root-to-the-mixed-chemicals");
+}
+
+/** The compound's two items as they were clicked, until the Continue that makes it. */
+const lastMix = new WeakMap();
+
+function hasLevelFor(player, mix) {
+  if (player.getSkillManager().getCurrentLevel(S.shared.core.Skill.HERBLORE) >= mix.level) return true;
+  player.sendMessage(`You need a Herblore level of ${mix.level} to mix these.`);
+  return false;
+}
+
+/** Both go and the mixture takes the first free slot, in all twelve recorded mixes (f363cd11, 28086fb8, 97746f92, 996209c9). */
+function combine(player, { mix, slots }) {
+  const inventory = player.getInventory();
+  if (slots.some(([slot, itemId]) => inventory.forSlot(slot)?.getId() !== itemId)) return;
+  for (const [slot] of slots) inventory.deleteAtSlot(slot, 1, false);
+  inventory.adds(mix.product, 1);
+  player.getSkillManager().addExperiences(S.shared.core.Skill.HERBLORE, mix.xp);
+}
+
+/** On the Continue, so a boost that has run out since the click makes nothing. */
+function combineCompound(player) {
+  const clicked = lastMix.get(player);
+  lastMix.delete(player);
+  if (clicked && hasLevelFor(player, clicked.mix)) combine(player, clicked);
 }
 
 /** Wiki (Nitroglycerin, Chemical compound, Mixed chemicals): none of them kills. */
@@ -254,6 +308,8 @@ function attach(api) {
   api.onObjectInteraction("Chest", { Open: openChest, Close: closeChest, Search: searchChest });
   api.onObjectInteraction("Barrel", { Open: openBarrel, Search: searchBarrel });
   api.onItemOnObject(handleItemOnObject);
+  api.onCustomEvent("npc-dialogue:line", handleOwnLine);
+  api.onCustomEvent("npc-dialogue:action", handleBarrelMessage);
   api.onItemOnNpc(handleItemOnNpc);
   api.onItemOnItem(handleItemOnItem);
   api.onItemDropPolicy(dropExplosive);

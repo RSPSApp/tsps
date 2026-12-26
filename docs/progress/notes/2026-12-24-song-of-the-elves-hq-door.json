@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Song of the Elves",
-  "note": "2026-12-24, in the battle of West Ardougne the player walks into the Mourner Headquarters, who had no way to the trapdoor without a full mourner's outfit: the battle's private copy of the town has an open entrance in place of the front door and a back door without options (rsprox 236/911323, ticks 2724 and 2793-2794), while in the town the guard still turns people away. Verified by server/tests/song-of-the-elves-battle-door.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/SongOfTheElves.Quest.js",
-    "server/tests/song-of-the-elves-battle-door.test.cjs"
-  ]
-}

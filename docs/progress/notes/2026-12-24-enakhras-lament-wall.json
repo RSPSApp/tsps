@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Enakhra's Lament",
+  "note": "2026-12-24, branch fix/enakhras-lament-rsprox-parity: The wall on the temple's middle floor rises as each stone is laid instead of after it is trimmed, the rubble shrinks as stones are taken from it, and Enakhra cries out the tick after the last stone is trimmed, to one who is alive and still there. The finished wall takes no more stones. Task statuses unchanged."
+}

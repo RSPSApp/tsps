@@ -1,0 +1,7 @@
+{
+  "item": "Core engine/Save persistence",
+  "note": "2026-12-24, branch fix/activities-at-a-server-stop: a server stop runs no logout hooks, so three activities lost what a logout gives back and a fourth left it in the wrong place. A pet rock on a Waterbirth pressure pad and a walking clockwork toy are now in every save that keeps the player's current inventory (persistence:window-items); a lit Shades of Mort'ton pyre is finished at the stop, with its experience and its key or coins (settleAtShutdown); a Giants' Foundry preform still in hand goes into the storage at the next login. Nothing is given twice when the stop is called off. Verified by server/tests/shutdown-activities.test.cjs and by a real SIGTERM and restart. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/shutdown-activities.test.cjs"
+  ]
+}

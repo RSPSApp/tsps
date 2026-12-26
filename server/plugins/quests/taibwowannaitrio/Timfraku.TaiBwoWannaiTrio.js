@@ -16,7 +16,8 @@
  */
 module.exports = function attachTimfraku(api, t) {
   const { STAGE, NPC, ITEM, KEY } = t;
-  const { questStartMessage } = require("../QuestRuntime");
+  const { questStartMessage, afterCompletionScroll } = require("../QuestRuntime");
+  const { aboard } = require("../../world/Landing");
 
   const START_HOOK = "quest:tai-bwo-wannai-trio:start";
   const START_PROMPT = "Start the Tai Bwo Wannai Trio quest?";
@@ -29,6 +30,9 @@ module.exports = function attachTimfraku(api, t) {
   /** Tai Bwo Wannai Cleanup's progress isn't this quest's: its villager question answers "not been doing". */
   const CLEANUP_IDLE = new Set(["0vRZC4", "zn1npS", "fFb-gR"]);
   const CLEANUP_DONE = new Set(["xNYAnZ", "rR-Pf3", "z6UDqv"]);
+  const VILLAGE_MENU_ACTION = "NtsPyC"; // "Shows previous village questions."
+  const SONS_MENU_ACTIONS = new Set(["m_7AEH", "lSMZb3", "JjaeFj"]); // "Shows initial brother queries"
+  const SAME_MENU = { type: "jump", reference: "same" };
   const REFUSED_PROMPT_ACTION = "8xLhN9"; // "Shows quest start confirmation"
   const COIN_BOXES = new Set(["kQApU7", "GjYkNQ", "a_818f", "eFbd8R"]);
   const COIN_ACTIONS = new Set(["wbjEas", "ETkhWv", "DplpFj", "NortHx"]);
@@ -36,9 +40,6 @@ module.exports = function attachTimfraku(api, t) {
   const CONCENTRATE_MESSAGE = "dgX3n1";
   const SENT_AWAY = /^Well then \w+, you would do better to/;
   const TITLES = [/roving adventurer/i, /travelling explorer/i, /wandering wayfarer/i, /nobody/i];
-  const SCROLL_GROUP = 153;
-  /** Ticks to wait for the completion scroll to open before carrying on without it. */
-  const SCROLL_WAIT = 5;
 
   const VARIANT = {
     START: "starting-off-talking-to-timfraku",
@@ -105,6 +106,15 @@ module.exports = function attachTimfraku(api, t) {
     player.sendMessage(questStartMessage(player, t.PAGE));
   }
 
+  /** The village menu asked from the talk about his sons: its answers' "initial options" are its own, not that talk's. */
+  function comingBack(step) {
+    if (step?.type === "jump" && step.reference === "initial") return SAME_MENU;
+    const copy = { ...step };
+    if (step?.steps) copy.steps = step.steps.map(comingBack);
+    if (step?.options) copy.options = step.options.map(comingBack);
+    return copy;
+  }
+
   function action(event) {
     const { player, stepId } = event;
     if (!player || !stepId) return;
@@ -114,6 +124,18 @@ module.exports = function attachTimfraku(api, t) {
       if (!prompt) return;
       event.handled = true;
       event.steps = [prompt];
+      return;
+    }
+    if (stepId === VILLAGE_MENU_ACTION) {
+      const village = t.findStep((step) => step?.type === "choice" && step.options?.some((option) => option?.text === "What do you do here?"));
+      if (!village) return;
+      event.handled = true;
+      event.steps = [comingBack(village)];
+      return;
+    }
+    if (SONS_MENU_ACTIONS.has(stepId)) {
+      event.handled = true;
+      event.steps = [SAME_MENU];
       return;
     }
     if (stepId === CONCENTRATE_MESSAGE) {
@@ -147,17 +169,18 @@ module.exports = function attachTimfraku(api, t) {
     }
   }
 
-  /** Once the completion scroll is closed: "You should go and see my sons..." and the village menu (tick 8103). */
+  /**
+   * As the player closes the completion scroll (its button, the rating's or Escape): "You should go and see my sons..." and
+   * the village menu (tick 8103), for one still standing there. One who walks off, teleports, dies or opens something else
+   * instead has left the talk.
+   */
   function afterScroll(player, npc) {
-    let seen = false;
-    let waited = 0;
-    const poll = () => t.later(player, 1, () => {
-      const open = player.getInterfaceId?.() === SCROLL_GROUP;
-      seen ||= open;
-      if (open || (!seen && ++waited < SCROLL_WAIT)) return poll();
-      t.play(player, NPC.TIMFRAKU, VARIANT.REWARD, rewardTail, npc);
+    const stillThere = aboard(player);
+    afterCompletionScroll(player, () => {
+      // Another dialogue, or a box or a menu on its own, may have come as the scroll closed: it keeps the chat.
+      if (player.getDialogueManager().isActive() || player.getPacketSender().getChatboxGroupId() >= 0) return;
+      if (stillThere() && !t.leaving(player)) t.play(player, NPC.TIMFRAKU, VARIANT.REWARD, rewardTail, npc);
     });
-    poll();
   }
 
   function rewardTail(steps) {
@@ -171,11 +194,11 @@ module.exports = function attachTimfraku(api, t) {
 
   api.onNpcDialogueVariant(variant);
   api.onNpcDialogueCondition(condition);
-  api.onNpcInteraction("Timfraku", { "Talk-to": talk });
-  api.onCustomEvent("npc-dialogue:choice", choice);
-  api.onCustomEvent("npc-dialogue:line", line);
-  api.onCustomEvent("npc-dialogue:menu", menu);
-  api.onCustomEvent("npc-dialogue:hook", start);
-  api.onCustomEvent("npc-dialogue:action", action);
+  api.onNpcInteraction("Timfraku", { "Talk-to": t.talkTo(variant, talk) });
+  t.onTalk("npc-dialogue:choice", choice);
+  t.onTalk("npc-dialogue:line", line);
+  t.onTalk("npc-dialogue:menu", menu);
+  t.onTalk("npc-dialogue:hook", start);
+  t.onTalk("npc-dialogue:action", action);
   return { VARIANT };
 };

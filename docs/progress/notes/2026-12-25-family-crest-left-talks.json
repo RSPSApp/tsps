@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Family Crest",
+  "note": "2026-12-25, branch fix/family-crest-rsprox-parity: a Family Crest talk ends with its player. Moved away, in a forced move, teleporting, dead or logged out, the player gets nothing from continuing the line, box or menu still up: no line, stage, item or completion. The quest plays its own talks, each with an owner, so another box in a talk's place, over its last box too, ends the talk and stays, and so does a window opened over it (the bank or another main modal, a creation menu, a prompt). Ours: no public recording continues such a line. Verified by server/tests/family-crest-parity.test.cjs (every step that changes something, by each way out; four kinds of box over four of the talks' own; five kinds of window over every step). Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/Talk.FamilyCrest.js",
+    "server/tests/family-crest-parity.test.cjs"
+  ]
+}

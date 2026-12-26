@@ -1,0 +1,26 @@
+{
+  "$comment": "Which knight says each line of the Twilight's Promise talks that several of them share, by exact transcript text, from the chat heads of the public recordings docs/quests/twilights-promise/README.md lists. The transcript calls them all Knight of Varlamore. 12902 Arrun, 12904 Claudia, 12908 Velam, 12909 Velam at the judgement, 12912 Azali.",
+  "speakers": {
+    "Nilsal. Can we help you?": 12902,
+    "If that were so, you'd have proof.": 12904,
+    "Hmm... Well, we're not going anywhere until our work here is done. If you want us back at the palace, you'd best help.": 12902,
+    "A band of thieves has been active here recently, but we came up with a way to track them down. We planted a nice shiny amulet on one of the stalls. Sure enough, it was stolen soon after.": 12904,
+    "Find the amulet and tell us who was carrying it. We can then follow them right to the rest of their group.": 12902,
+    "Beat them at their own game. Go looking through a few pockets.": 12904,
+    "Do you have the amulet?": 12902,
+    "Good work. He'll lead us right to those thieves.": 12902,
+    "We'll be there once the thieves are dealt with. It won't take us long.": 12904,
+    "Well, look who it is!": 12912,
+    "Oh...": 12912,
+    "I told you not to have that last one. Look at you!": 12908,
+    "Stop whining! I'm fine!": 12912,
+    "Report? I don't think so! It's our day off!": 12912,
+    "Ah, now that's going to be a problem.": 12908,
+    "Azali here can't go showing up to the palace in this state. We need to sober her up.": 12908,
+    "There's one outside the gates just to the east of here... But how does a fountain help?": 12908,
+    "Ohh... We're going somewhere new? How exciting!": 12912,
+    "What? I don't understand!": 12909,
+    "This isn't true! Someone must have set me up!": 12909,
+    "No! This isn't right!": 12909
+  }
+}

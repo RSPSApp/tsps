@@ -328,6 +328,7 @@ export class ArceuusThralls {
                             travel.start + Projectile.flightDistance(Projectile.centreOf(thrall), target.getLocation(), target) * THRALL_TRAVEL_CYCLES_PER_TILE,
                             travel.startHeight, THRALL_TRAVEL_END_HEIGHT).sendProjectile();
                     }
+                    const sameFight = target.getCombat().sameFight();
                     TaskManager.submit(new class extends Task {
                         constructor() { super(landing, false); }
                         execute(): void {
@@ -338,7 +339,7 @@ export class ArceuusThralls {
                             // and a thrall does not outlive its caster - a dead or logged-out owner lands
                             // nothing, as their own pending hits stop landing. `dropHitsFrom` cannot reach
                             // a hit that has not been queued yet, so it is checked here instead.
-                            if (!target.isRegistered() || target.getHitpoints() <= 0 || target.isUntargetable()) return;
+                            if (!sameFight() || target.getHitpoints() <= 0 || target.isUntargetable()) return;
                             if (!player.isRegistered() || player.getHitpoints() <= 0) return;
                             target.getCombat().getHitQueue().addPendingDamage([hit]);
                         }

@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Family Crest",
+  "note": "2026-12-25, branch fix/family-crest-rsprox-parity: Johnathon takes any poison cure, as the Wiki's quest page has it: antidote+ and ++, anti-venom, anti-venom+ and extended anti-venom+, and the three antipoison mixes, beside the antipoisons and Sanfew serum he took before. The recordings cure him with a superantipoison (8a4df274 tick 2261, 4e067f43 tick 3966). Verified by server/tests/family-crest-parity.test.cjs, every dose of each. Task statuses unchanged."
+}

@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Enakhra's Lament",
+  "note": "2026-12-24, branch fix/enakhras-lament-rsprox-parity: The freed spirit's five big bones are gone after 200 ticks, not 300, and the climb over its bones puts the player on the tile beyond them with the click (rsprox.com 545344dee44043a1aa9cb3153306871d ticks 4107 and 4124, 7471478c65284343bc2a59e9b52ddf2f ticks 5093 and 5104). Verified by server/tests/enakhras-lament-boneguards.test.cjs. Task statuses unchanged."
+}

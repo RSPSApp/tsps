@@ -8,7 +8,7 @@
   "site": { "campBoat": [2065, 6435, 0], "campReturn": [2063, 6435, 0], "islandBoat": [2065, 6371, 0], "islandArrival": [2067, 6370, 0], "handholds": [2070, 6368, 0], "arenaArrival": [2071, 6368, 0],
     "rowOut": { "message": "You row out to the island...", "face": [2067, 6368, 0], "minimapTicks": 1, "moveTicks": 2, "inTicks": 4, "closeTicks": 6 },
     "climb": { "seq": 828, "message": "The brain holds fall away as you use them.", "moveTicks": 1, "spawnTicks": 6 }, "guardianArrival": [2021, 6433, 0] },
-  "arena": { "west": 2071, "east": 2092, "south": 6363, "north": 6381, "boss": [2078, 6369, 0], "centre": [2081, 6372], "pathCorners": [[2075, 6378], [2087, 6378], [2087, 6366], [2075, 6366]], "tornadoSpawn": [2089, 6365], "loot": [2075, 6371, 0] },
+  "arena": { "west": 2070, "east": 2092, "south": 6362, "north": 6383, "looseRocks": { "reach": 10, "none": [[2077, 6362], [2078, 6362], [2079, 6362], [2091, 6369], [2091, 6370], [2091, 6374], [2091, 6375]] }, "boss": [2078, 6369, 0], "centre": [2081, 6372], "pathCorners": [[2075, 6378], [2087, 6378], [2087, 6366], [2075, 6366]], "tornadoSpawn": [2089, 6365], "loot": [2075, 6371, 0] },
   "pathfinder": { "spawnDelayTicks": 3, "stepTicks": 1, "auraTint": { "startCycle": 0, "endCycle": 30, "hue": 9, "saturation": 7, "lightness": 70, "weight": 70 }, "telegraph": { "height": 124, "delays": [0, 30, 60, 90] } },
   "tails": [
     { "npc": "tailRing1", "tile": [2053,6355,0], "face": "NORTH_EAST", "bite": "tailBite1" },
@@ -25,7 +25,7 @@
   "normalSmoke": { "startTicks": 3, "firstThrowTicks": 4, "chargeTicks": 14, "blastTicks": 16, "endTicks": 19 },
   "normalBite": { "earlyLimit": 1, "unlockAfterRoars": 3 },
   "normal": { "hitpoints": 900, "rockHit": [17, 22], "attack": 300, "strength": 360, "defence": 250, "ranged": 160, "magic": 160, "enrageInterval": 2, "auraRadius": 2, "stunTicks": 15, "smokeMax": 59, "orbMax": { "magic": 32, "ranged": 24, "melee": 50 } },
-  "awakened": { "hitpoints": 2700, "rockHit": [17, 22], "attack": 525, "strength": 630, "defence": 287, "ranged": 280, "magic": 280, "enrageInterval": 1, "auraRadius": 3, "stunTicks": 8, "smokeMax": 75, "orbMax": { "magic": 55, "ranged": 41, "melee": 86 } },
+  "awakened": { "hitpoints": 2700, "rockHit": [17, 22], "attack": 525, "strength": 630, "defence": 287, "ranged": 280, "magic": 280, "enrageInterval": 1, "enrageDebrisTicks": 10, "fallingBreakCounts": [9, 11, 12, 13, 13, 14, 14, 15, 15, 15, 15, 15, 15, 15, 16, 16, 17, 18, 18, 19, 19, 19, 20, 21, 21, 21, 22, 24, 24, 25, 26, 26, 26, 28, 28, 29, 31, 32], "auraRadius": 3, "stunTicks": 8, "smokeMax": 75, "orbMax": { "magic": 55, "ranged": 41, "melee": 86 } },
   "questFight": { "hitpoints": 720, "attack": 250, "strength": 270, "defence": 200, "ranged": 130, "magic": 130, "firstAttackTicks": 1, "hudTicks": 3, "hudHideTicks": 4, "biteTicks": 4, "biteDelay": 1, "enrageInterval": 4, "enrageDebrisTicks": 10, "auraRadius": 2, "stunTicks": 13, "smokeMax": 41, "orbMax": { "magic": 22, "ranged": 16, "melee": 34 } },
   "orbImpactHeight": 100,
   "damage": { "debris": 25, "roar": 7, "lightning": 30, "tornado": 45 },

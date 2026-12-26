@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Witch's House",
+  "note": "2026-12-25, branch fix/witchs-house-rsprox-parity: the completion has jingle 154 and the ball at zoom 400 on 78,128 (rsprox.com bbe608fb t975, ef3ac9a6 t927). Existing task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/WitchsHouse.Quest.js",
+    "server/tests/witchs-house-capture.test.cjs"
+  ]
+}

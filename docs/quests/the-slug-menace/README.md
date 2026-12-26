@@ -91,7 +91,8 @@ slug call (1844); slug2_doorscan with the door scan (1847); slug2_tornpages with
   wall, not its own tile.
 - The shortcut (18416): exact move 2330 -> 2333,5096 (delays 30/96, seq 749 delay 30), sound 2489
   three ticks on (1768-1772, 4530-4534). 30 Agility and no XP (Wiki).
-- The dead sea slug lies at 2352,5096 (1823). Savant asks for a door scan as the player walks up
+- The dead sea slug lies at 2352,5096 (1823), an ordinary spawn for everybody that is back at once (rsprox.com, rev 243, normal
+  world, d3dddfdc2fde4c52b7d5532df3f8f83e@1067-1276). Savant asks for a door scan as the player walks up
   (1826) and calls about the slug after the pickup (1831-1844).
 - The door: "A flash of light springs from the door, burning your hand." with sound 3029, 5 damage
   the next tick (1862-1864).

@@ -9,12 +9,16 @@
 //     chicken_attack 355. rd_room1_initiated (670) is set with the first. Each item has a left
 //     varbit (680 fox, 682 chicken, 684 grain: 0 on the left pile, 1 not) and a right one (681,
 //     683, 685: 1 on the right pile); the multilocs 7275-7283 read them.
+//     The sound, the turn to the pile and 670 come on the tick the player gets there; the pile's varbit and
+//     the item a tick later (rsprox.com 832af650e6ca474db5aba69fa37c5778 ticks 5420-5421, 5545-5546).
 //   - Taking a worn item off puts it on the pile of the side the player stands on (wolf_attack2
 //     910, chicken_hit 357, put_down 2739). With all three on the right the room is passed:
 //     rd_room1_complete (659) and "Congratulations! You have solved this room's puzzle!".
 //   - Cross (7286 on the left, 7287 on the right) carrying more than 5 kg: "I really don't think I
 //     should be carrying more than 5 Kg ..." Otherwise "You carefully walk across the rickety
-//     bridge..." and the eight tiles across, one a tick.
+//     bridge..." and the eight tiles across, one a tick; the player looks on a tick after the last and is let go only
+//     after the tenth tick: a click up to then does nothing (rsprox.com 413f63545a9a43f68cd884ee46c17681 ticks 984-994,
+//     832af650e6ca474db5aba69fa37c5778 5550-5560).
 //   - Nine ticks after the crossing starts the side left behind is checked: the chicken left with
 //     the grain eats it (left: 682 and 684 to 2; right: 683 and 685 to 3), the fox left with the
 //     chicken eats it (right: 683 to 2, 681 to 3); the failure line follows the tick after.
@@ -31,6 +35,7 @@ module.exports = function createSpishyusRoom(api, course, ids) {
   const CROSSING = "You carefully walk across the rickety bridge...";
   const MAX_GRAMS = 5000;
   const CHECK_AFTER = 9;
+  const HELD_AFTER_TURN = 3;
   const LEFT_END_X = 2484;
   const RIGHT_END_X = 2476;
   const BRIDGE_Y = 4972;
@@ -43,7 +48,7 @@ module.exports = function createSpishyusRoom(api, course, ids) {
   const byItem = new Map(CARGO.map((cargo) => [cargo.item, cargo]));
   const byLoc = new Map(CARGO.flatMap((cargo) => [[cargo.leftLoc, [cargo, "left"]], [cargo.rightLoc, [cargo, "right"]]]));
 
-  /** Player -> { where: { fox, chicken, grain }: "left" | "worn" | "right", crossing } for the room. */
+  /** Player -> { where: { fox, chicken, grain }: "left" | "worn" | "right", crossing, lifting } for the room. */
   const rooms = new WeakMap();
 
   function state(player) {
@@ -51,9 +56,9 @@ module.exports = function createSpishyusRoom(api, course, ids) {
   }
 
   function enter(player) {
-    rooms.set(player, { where: { fox: "left", chicken: "left", grain: "left" }, crossing: false });
+    rooms.set(player, { where: { fox: "left", chicken: "left", grain: "left" }, crossing: false, lifting: null });
     const lines = course.lines(course.variant(V_ENTER));
-    course.say(player, lines.map((line, index) => {
+    course.speak(player, lines.map((line, index) => {
       const entry = line.player ? { player: line.player } : { npc: NPC, text: line.text };
       if (index === lines.length - 1) entry.onShow = () => player.getPacketSender().sendVarbit(INTRO_VARBIT, 1);
       return entry;
@@ -65,7 +70,7 @@ module.exports = function createSpishyusRoom(api, course, ids) {
   }
 
   function talk(event) {
-    if (!state(event.player)) return false;
+    if (!state(event.player)) return course.refuse(event);
     const entries = [...course.lines(course.variant(V_ONCE)), ...course.lines(course.variant(V_SECOND))]
       .map((line) => (line.player ? { player: line.player } : { npc: NPC, text: line.text }));
     course.say(event.player, entries);
@@ -101,14 +106,31 @@ module.exports = function createSpishyusRoom(api, course, ids) {
     const entry = byLoc.get(objectId);
     if (!room || !entry || room.crossing) return false;
     const [cargo, pile] = entry;
-    if (room.where[cargo.key] !== pile) return true;
+    if (room.lifting || room.where[cargo.key] !== pile) return true;
     const sender = player.getPacketSender();
     if (sender.getVarbit(INITIATED_VARBIT) === 0) sender.sendVarbit(INITIATED_VARBIT, 1);
-    room.where[cargo.key] = "worn";
-    sender.sendVarbit(pile === "left" ? cargo.left : cargo.right, pile === "left" ? 1 : 0);
-    wear(player, cargo);
     sender.sendSound(cargo.take, 255, 0);
+    // A walk on this tick leaves the cargo on its pile. Ours: no public recording walks off here.
+    const lifting = room.lifting = { from: player.getLocation().clone() };
+    course.later(player, 1, () => {
+      if (room.lifting !== lifting) return;
+      room.lifting = null;
+      if (state(player) === room && player.getLocation().equals(lifting.from)) lift(player, room, cargo, pile);
+    }, () => {
+      if (room.lifting === lifting) room.lifting = null;
+    });
     return true;
+  }
+
+  function onWalk({ player }) {
+    const room = state(player);
+    if (room) room.lifting = null;
+  }
+
+  function lift(player, room, cargo, pile) {
+    room.where[cargo.key] = "worn";
+    player.getPacketSender().sendVarbit(pile === "left" ? cargo.left : cargo.right, pile === "left" ? 1 : 0);
+    wear(player, cargo);
   }
 
   function putDown(event) {
@@ -143,7 +165,7 @@ module.exports = function createSpishyusRoom(api, course, ids) {
     const { player } = event;
     const room = state(player);
     if (!room) return false;
-    if (room.crossing || course.isPassed(player, ROOM)) return true;
+    if (room.crossing || room.lifting || course.isPassed(player, ROOM)) return true;
     if (carriedGrams(player) > MAX_GRAMS) {
       course.say(player, course.lines(course.variant(V_HEAVY)).map((line) => ({ player: line.player ?? line.text })));
       return true;
@@ -155,8 +177,9 @@ module.exports = function createSpishyusRoom(api, course, ids) {
     const path = [];
     if (from === "left") for (let x = LEFT_END_X - 1; x >= RIGHT_END_X; x--) path.push([x, BRIDGE_Y]);
     else for (let x = RIGHT_END_X + 1; x <= LEFT_END_X; x++) path.push([x, BRIDGE_Y]);
-    ids.ObstacleRunner.run({ player }, [{ walk: path }], { onFinish: () => { room.crossing = false; } });
-    course.later(player, CHECK_AFTER, () => check(player, room, from));
+    ids.ObstacleRunner.run({ player }, [{ walk: path }, { face: from === "left" ? [RIGHT_END_X - 1, BRIDGE_Y] : [LEFT_END_X + 1, BRIDGE_Y] },
+      { wait: HELD_AFTER_TURN }], { onFinish: () => { room.crossing = false; } });
+    course.laterInside(player, CHECK_AFTER, () => check(player, room, from));
     return true;
   }
 
@@ -179,7 +202,7 @@ module.exports = function createSpishyusRoom(api, course, ids) {
     } else {
       return;
     }
-    course.later(player, 1, () => {
+    course.laterInside(player, 1, () => {
       if (state(player) === room) course.fail(player, [{ npc: NPC, text: course.failLine() }]);
     });
   }
@@ -189,6 +212,7 @@ module.exports = function createSpishyusRoom(api, course, ids) {
   for (const name of ["Fox", "Chicken", "Grain"]) api.onObjectInteraction(name, { "Pick-up": pickUp });
   api.onObjectInteraction("Precarious bridge", { Cross: cross });
   api.onCanUnequip(putDown);
+  api.onWalkRoute(onWalk);
 
   return { CARGO, rooms };
 };

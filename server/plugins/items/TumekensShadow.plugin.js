@@ -7,8 +7,9 @@
  * an attack every 5 ticks from 8 tiles (10 on Longrange), one charge a cast. Its styles are the
  * powered staff's (cache weapon category 24). Its passive triples the magic attack and magic
  * damage bonuses of the worn gear (damage capped at 100%) and quadruples them inside the Tombs of
- * Amascut. It works on other players only where powered staves do (PoweredStaff.js), and on them the
- * passive multiplies nothing. Casting gives the usual damage-based Magic experience.
+ * Amascut, for that spell only: one from the spellbook, clicked with the staff in hand, gets the worn
+ * bonuses as they are. It works on other players only where powered staves do (PoweredStaff.js), and
+ * on them the passive multiplies nothing. Casting gives the usual damage-based Magic experience.
  *
  * Charged with two soul runes and five chaos runes a charge, up to 20,000; aether runes can stand
  * in for soul runes. Uncharging returns every rune paid but the aether runes (Wiki).
@@ -48,7 +49,7 @@ const MAGIC_ATTACK = 3; // BonusManager.ATTACK_MAGIC
 const MAGIC_DAMAGE = 12; // BonusManager.MAGIC_STRENGTH among the "other" bonuses
 
 const BankCharges = require("./BankCharges");
-const { definePoweredStaff, distance, restricted, plainAmount, takePlain, PRESET_TEXT } = require("./PoweredStaff");
+const { definePoweredStaff, distance, restricted, plainAmount, takePlain, PRESET_TEXT, isPoweredStaffSpell } = require("./PoweredStaff");
 
 let api = null;
 let staff = null;
@@ -126,25 +127,27 @@ function defineShadow() {
 }
 
 /**
- * Wiki (Tumeken's shadow, revision 15411592): where the staff can be used against players, "the multiplier does not
- * apply for balancing reasons".
+ * Whether the passive counts. Wiki (Tumeken's shadow, revision 15411592): it is "exclusive to its built-in spell", and
+ * where the staff can be used against players "the multiplier does not apply for balancing reasons". The worn totals,
+ * which have no target or spell, have it while the staff is charged. The cast that spends the last charge has it too:
+ * the staff in hand is already the uncharged one when that cast is rolled.
  */
-const passiveWorksOn = (target) => target?.isPlayer?.() !== true;
+function passiveCounts(player, target, spell) {
+  if (target?.isPlayer?.() === true) return false;
+  return spell ? isPoweredStaffSpell(spell) && wieldsShadow(player) : wieldsShadow(player, true);
+}
 
-/**
- * The passive: worn magic attack and damage x3 (x4 in the tombs), damage capped at 100%. It stays in the worn totals,
- * which have no target, and is left out of a hit on a player.
- */
-function shadowBonuses({ player, bonuses, target }) {
-  if (!passiveWorksOn(target) || !wieldsShadow(player, true)) return;
+/** The passive: worn magic attack and damage x3 (x4 in the tombs), damage capped at 100%. */
+function shadowBonuses({ player, bonuses, target, spell }) {
+  if (!passiveCounts(player, target, spell)) return;
   const multiplier = inTombs(player) ? 4 : 3;
   bonuses[MAGIC_ATTACK] *= multiplier;
   bonuses[MAGIC_DAMAGE] = Math.min(MAX_MAGIC_DAMAGE, bonuses[MAGIC_DAMAGE] * multiplier);
 }
 
-/** Whether a hit on `target` counts other bonuses than the worn totals. */
-function shadowBonusesDiffer(player, target) {
-  return !passiveWorksOn(target) && wieldsShadow(player, true);
+/** Whether a hit on `target` with `spell` counts other bonuses than the worn totals. */
+function shadowBonusesDiffer(player, target, spell) {
+  return passiveCounts(player, target, spell) !== wieldsShadow(player, true);
 }
 
 // ------------------------------------------------------------------ charges

@@ -272,3 +272,60 @@ for (const interrupt of [false, true]) {
     assert.deepEqual(shots.map(tick => tick - start), interrupt ? [] : [5]);
   });
 }
+
+// Normal world 464, rev 243 eb4e408053f84799a9a0ba42c756d1dd, 14831–14919.
+test("My Arm returns the spade by the thanks line and eats during the tasting line", async t => {
+  const f = h.actor(t, { stage: 270, at: [2834, 3696, 0], done: DONE,
+    items: [...Array(5).fill(RAKE), SPADE, ...Array(22).fill(RAKE)], attributes: { [TOOLS]: 1 } });
+  h.tick(f);
+  const arm = h.core.NPC.ownedBy(f.player).find(n => n.getId() === 8411);
+  const moves = [];
+  const animate = arm.performAnimation.bind(arm);
+  t.mock.method(arm, "performAnimation", a => {
+    moves.push([f.tick, a.getId()]);
+    return animate(a);
+  });
+  const heads = [];
+  const sender = f.player.getPacketSender();
+  const send = sender.sendInterfaceAnimation.bind(sender);
+  t.mock.method(sender, "sendInterfaceAnimation", (uid, id) => {
+    if ([217, 231].includes(uid >>> 16)) heads.push(id);
+    return send(uid, id);
+  });
+  await handOver(f, 5, arm);
+  for (let i = 0; i < 24 && !h.shown(f)?.text.startsWith("T'ank"); i++) {
+    if (h.shown(f)) await h.continueLine(f);
+    else h.tick(f);
+  }
+  assert.match(h.shown(f)?.text ?? "", /^T'ank/);
+  assert.equal(f.player.getInventory().getItems()[5]?.getId(), SPADE);
+  assert.equal(f.player.getAttribute(TOOLS), 1, "keep older rake debt only");
+  const lines = [];
+  for (let i = 0; i < 9; i++) {
+    lines.push(f.player.getDialogueManager().getCurrent().getText());
+    if (i === 3) assert.deepEqual(moves, [[f.tick, 4985]]);
+    await h.continueLine(f);
+  }
+  assert.deepEqual(heads.slice(-9), [568, 567, 567, 567, 571, 610, 614, 570, 588]);
+  assert.equal(lines[0], "T'ank you so much for all da help!<br>Burntmeat gonna be very pleased.");
+  assert.equal(lines[3], "Yup, dis is goutweed. It lovverley.");
+  assert.equal(lines[7], "You gotta go back to kitchen an' tell Burntmeat da<br>good news. Maybe he give you nice reward for all da<br>hard work you bin doin' for us. But if he not give you<br>anyfing good, you come back an' see My Arm.");
+  assert.deepEqual(f.calls.filter(c => c.name === "sendSoundEffect" && c.args[0] === 2393)
+    .map(c => [c.tick, ...c.args.slice(0, 3)]), [[moves[0][0], 2393, 1, 0]]);
+  assert.equal(count(f, SPADE), 1);
+  assert.equal(count(f, RAKE), 27);
+});
+
+test("walking away before tasting keeps the spade and cancels the eating cue", async t => {
+  const f = h.actor(t, { stage: 270, at: [2834, 3696, 0], items: [SPADE], done: DONE });
+  h.tick(f);
+  const arm = h.core.NPC.ownedBy(f.player).find(n => n.getId() === 8411);
+  await handOver(f, 0, arm);
+  assert.equal(h.stage(f), 280);
+  await f.connection.dispatch([{ type: "move", worldX: 2835, worldY: 3696, modifierFlags: 0, run: false }]);
+  h.ticks(f, 15);
+  assert.equal(h.shown(f), null);
+  assert.equal(count(f, SPADE), 1);
+  assert.ok(!f.player.getAttribute(TOOLS));
+  assert.ok(!f.calls.some(c => c.name === "sendSoundEffect" && c.args[0] === 2393));
+});

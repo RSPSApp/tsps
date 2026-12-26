@@ -515,6 +515,39 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
     choice.steps = [{ player: MURCAILY_WORK_OPTION }, ...work];
   }
 
+  // Rev 243 eb4e408053f84799a9a0ba42c756d1dd, ticks 14888–14919.
+  const SPADE_VARIANT = "the-rocs-giving-my-arm-a-spade";
+  const TASTING_LINE = "Yup, dis is goutweed. It lovverley.";
+  const HARVEST_EXPRESSIONS = [
+    ["T'ank you so much", 568],
+    ["I'm just glad", 567],
+    ["My Arm just check", 567],
+    [TASTING_LINE, 567],
+    ["Don't eat it all!", 571],
+    ["Aww, too late.", 610],
+    ["...", 614],
+    ["You gotta go back", 570],
+    ["Thanks, I'll remember", 588],
+  ];
+
+  function harvestLine(event) {
+    if (event.playing?.page !== PAGE || event.playing.variant !== SPADE_VARIANT) return;
+    const { player, text } = event;
+    const match = HARVEST_EXPRESSIONS.find(([prefix]) => text.startsWith(prefix));
+    if (!match) return;
+    event.expression = match[1];
+    event.text = text.replace("help! Burntmeat", "help!<br>Burntmeat")
+      .replace("da good news", "da<br>good news").replace("da hard work", "da<br>hard work")
+      .replace("you anyfing", "you<br>anyfing");
+    if (text !== TASTING_LINE) return;
+    event.before = () => {
+      const arm = trackedNpcs.get(player)?.get("my-arm-roof");
+      if (!arm?.isRegistered() || quest.getStage(player) !== STAGE_HARVESTED) return;
+      arm.performAnimation(new Animation(4985));
+      player.getPacketSender().sendSoundEffect(2393, 1, 0, 1);
+    };
+  }
+
   /** The boat trip ends on the last player line; move the player to Brimhaven then. */
   function handleLine(event) {
     const { player, npcId, text } = event;
@@ -844,10 +877,9 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
   function giveSpade(player) {
     const stage = quest.getStage(player);
     if (stage >= STAGE_SPADE && stage < STAGE_HARVESTED) {
-      player.getInventory().deleteNumber(SPADE_ITEM_ID, 1);
-      addTool(player, TOOL_SPADE);
+      // The spade is back by the thanks line. Keep it in place during the instant harvest.
       advanceTo(player, STAGE_HARVESTED);
-      play(player, "the-rocs-giving-my-arm-a-spade");
+      play(player, SPADE_VARIANT);
       return;
     }
     play(player, "the-rocs-giving-my-arm-farming-items-giving-rake-or-spade-after-weeding");
@@ -1131,10 +1163,6 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
     player.setAttribute(GIANT_ROC_DEAD_ATTRIBUTE, value);
   }
 
-  function addTool(player, tool) {
-    player.setAttribute(TOOLS_ATTRIBUTE, (Number(player.getAttribute(TOOLS_ATTRIBUTE)) || 0) | tool);
-  }
-
   function maybeFinishPatch(player) {
     if (dungCount(player) >= DUNG_REQUIRED && compostCount(player) >= SUPERCOMPOST_REQUIRED) {
       advanceTo(player, STAGE_PATCH_TREATED);
@@ -1376,6 +1404,7 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:choice", fillMurcailyWork);
   api.onCustomEvent("npc-dialogue:line", handleLine);
+  api.onCustomEvent("npc-dialogue:line", harvestLine);
   api.onCustomEvent("npc-dialogue:line", fillTranscriptBlanks);
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.onItemOnItem(handleItemOnItem);

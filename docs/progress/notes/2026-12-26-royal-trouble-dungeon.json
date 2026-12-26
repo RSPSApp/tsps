@@ -1,0 +1,9 @@
+{
+  "item": "Quests/Royal Trouble",
+  "note": "2026-12-26, branch wip/quest-gaps: the ropeswing now plays capture 91's glide instead of landing the player at once. The click steps the player onto the rope's tile, then seq 751 runs with the exact move 4 tiles east over client cycles 45-70, the rope's loc anim 497, and sound 2494 a tick later with the BUSY varbit off; the player is held as on an Agility obstacle and a logout mid-swing lands them across (Ours: the far-side rope 15216 swings back mirrored, no recording crossing back). The lift repair now sends capture 91's lines the transcript gets wrong (the second crossbeam is 'the beam', and the rope winds through the pulleys, then 'The lift seems to be almost fixed now.') and its repair sounds (1750 per beam on the scaffold, 1749 for the rope, 1049 per coal). Clicking the first fire remains from a distance plays 'I can see the embers of a fire up ahead. Has someone else been in these caves?', closed the next tick, then the player walks on to the search. New Hazards.RoyalTrouble.js: the 15215 steam vents hit 9 every tick and the walkable tile under each rockfall wall (15122; its own tiles are blocked) rolls once per step under it and hits 9 on a success (Ours: chance 1 in 3, no source gives a rate), with the transcript's messages, from the Wiki's object pages; capture 91 ends ticks under two rockfalls unhurt. Doors 15204 were already covered by Doors.plugin.js pairing them with 15205. Evidence: rsprox 91 (rev 227) lines 463058-464459 and 464286-464407; Wiki 'Steam Vent', 'Rockfall (Miscellania Dungeon)', 'Miscellania and Etceteria dungeon'. Tests run: server/tests/royal-trouble-*.test.cjs, 13/13 pass in the authoring tree.",
+  "implementedIn": [
+    "server/plugins/quests/quests/RoyalTrouble.Quest.js",
+    "server/plugins/quests/quests/Hazards.RoyalTrouble.js",
+    "server/tests/royal-trouble-dungeon-parity.test.cjs"
+  ]
+}

@@ -47,12 +47,22 @@
  *    shared boss room rather than an instance (killing it despawns it). The
  *    meddling-kids scene plays the captured transcript with its camera move and
  *    returns the player to (2580, 10268); the snake room itself has no camera.
- *  - The ropeswing lands the player at once: capture 91's glide over the gap
- *    (exact move -4,0, cycles 45-70) is not played.
- *  - Doors 15204, steam-vent and rockfall damage are not in capture 91, so they
- *    are not implemented. The "approaching the first fire remains" line is not
- *    hooked. The lift manual (7972) opens its captured two-page book from the
- *    floor spawn or inventory.
+ *  - The ropeswing plays capture 91's glide (t21471-21474): a step onto the
+ *    rope's tile, then seq 751 with the exact move over the gap (client cycles
+ *    45-70), the rope's loc anim and its sound; a logout mid-swing lands the
+ *    player across. Ours: the player is held as on an Agility obstacle (clicks
+ *    dropped), as the BUSY varbit the capture sets suggests, and the rope that
+ *    always hangs on the far side (15216) swings back the same way, mirrored,
+ *    as no recording crosses back.
+ *  - Doors 15204 are the dungeon's plain doors, which Doors.plugin.js already
+ *    pairs with their open form 15205. Steam vents hit 9 a tick as the Wiki
+ *    says; a rockfall is a chance per step under it, 9 on a hit (Hazards
+ *    .RoyalTrouble.js). Ours: that chance is 1 in 3, no source giving a rate;
+ *    capture 91 ends ticks under two rockfalls unhurt. The lift manual (7972)
+ *    opens its captured two-page book from the floor spawn or inventory.
+ *  - The lift's second crossbeam and its rope send capture 91's lines (t21373,
+ *    t21379): the transcript has only the first crossbeam's "plank" line and
+ *    gives the rope the top beam's line.
  *  - "the burnt diary" Read shows the wiki diary text as a book; nothing in the
  *    cache is read for its [] page count beyond the item id. Reading with all
  *    five chapters advances the recorded stage to 100.
@@ -64,6 +74,8 @@
  *    (oTxB6D), matching OSRS; the completion scroll lists them as a reward line.
  */
 const royalTroubleCombat = require("./Combat.RoyalTrouble");
+const { createHazards } = require("./Hazards.RoyalTrouble");
+const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
 
 module.exports = function registerRoyalTroubleQuest(api) {
   const {
@@ -275,8 +287,26 @@ module.exports = function registerRoyalTroubleQuest(api) {
     [TUNNEL_OUT_OBJECT_ID, { x: 2510, y: 10287, z: 1 }],
     [FREMENNIK_CRACK_OUT_OBJECT_ID, { x: 2585, y: 10259, z: 0 }],
   ]);
-  const ROPESWING_ANIMATION = 751; // capture 91, t21473
-  const ROPESWING_SOUND = 2494; // t21474
+  // Capture 91's swing over the gap (t21471-21474): the BUSY varbit on and a step onto the rope's tile, then seq 751
+  // (delay 20) with an exact move 4 tiles east over client cycles 45-70 and the rope's loc anim 497, then sound 2494
+  // a tick later with BUSY off.
+  const ROPESWING = { animation: 751, animationDelay: 20, cycles: [45, 70], locAnimation: 497, sound: 2494 };
+  const ROPESWING_ACROSS = { from: [2539, 10299], to: [2543, 10299], dir: "east" };
+  // Ours: no recording swings back; the rope on the far side (15216 over 2539-2540,10296) mirrors the swing across.
+  const ROPESWING_BACK = { from: [2540, 10296], to: [2536, 10296], dir: "west" };
+  // Capture 91 (t21477-21482): with no diary page yet, Search on the first fire remains clicked 10 tiles off plays the
+  // player's line at once and closes it the next tick, and the player walks on to search the remains.
+  const FIRE_APPROACH_RANGE = 10;
+  // Capture 91's lift repair where the transcript differs: the second crossbeam is "the beam" (t21373; the transcript's
+  // one crossbeam line says "the plank", as the first does at t21345), and the rope winds through the pulleys (t21379;
+  // the transcript repeats the top beam's line there).
+  const SECOND_CROSSBEAM_MESSAGE = "You add the beam to the scaffold as a crossbeam.";
+  const LIFT_ROPE_MESSAGES = ["You wind the rope through the pulleys.", "The lift seems to be almost fixed now."];
+  // Capture 91's repair sounds: each beam on the scaffold 1750 (t21345, t21365, t21373), the rope 1749 (t21379) and each
+  // coal 1049 (t21422-21430); the platform's beam and the engine play none (t21390, t21437).
+  const SCAFFOLD_BEAM_SOUND = 1750;
+  const SCAFFOLD_ROPE_SOUND = 1749;
+  const COAL_SOUND = 1049;
   const DUNGEON_ZONE = { minX: 2494, maxX: 2625, minY: 10240, maxY: 10304, levels: [0, 1, 2] };
   const BOSS_ROOM_ZONE = { minX: 2608, maxX: 2622, minY: 10272, maxY: 10290, levels: [0] };
   // The snake is 5x5 and spawns by its south-west tile: from 2615,10280 it stands wholly in the
@@ -409,7 +439,6 @@ module.exports = function registerRoyalTroubleQuest(api) {
   const V_LONGER_BEAM = "repairing-the-lift-creating-a-longer-pulley-beam";
   const V_LIFT_PULLEY = "repairing-the-lift-adding-the-pulley-beam";
   const V_LIFT_LONGER = "repairing-the-lift-adding-the-longer-pulley-beam";
-  const V_LIFT_ROPE = "repairing-the-lift-adding-the-rope";
   const V_LIFT_BEAM = "repairing-the-lift-adding-a-beam-to-the-platform";
   const V_LIFT_COAL = "repairing-the-lift-adding-coal-to-the-engine";
   const V_LIFT_COAL_FULL = "repairing-the-lift-attempting-to-overfill-the-engine";
@@ -419,9 +448,12 @@ module.exports = function registerRoyalTroubleQuest(api) {
   const V_LIFT_DONE = "repairing-the-lift-using-items-on-the-lift-after-repairing-it-fully";
   const V_TUNNEL_BEAMS = "the-burnt-diary-entering-the-tunnel-with-beams-or-pulley-beams";
   const V_ROCK_ROPE = "the-burnt-diary-using-a-rope-on-the-rock-formation";
+  const V_FIRE_APPROACH = "the-burnt-diary-approaching-the-first-fire-remains";
   const V_FIRE_FIRST = "the-burnt-diary-searching-the-first-fire-remains";
   const V_FIRE_MORE = "the-burnt-diary-searching-the-second-third-fourth-and-fifth-fire-remains";
   const V_FIRE_NONE = "the-burnt-diary-searching-fire-remains-you-ve-already-collected-the-pages-from";
+  const V_STEAM_VENT = "the-burnt-diary-getting-hit-by-steam-vents";
+  const V_ROCKFALL = "the-burnt-diary-getting-hit-by-rocks";
   const V_ROCKS_LOOK = "the-burnt-diary-look-at-rocks";
   const V_ROCKS_PLANK = "the-burnt-diary-using-a-plank-on-the-rocks";
   const V_CREVICE_LOCKED = "those-meddling-kids-trying-to-enter-the-crevice-without-all-the-diary-pages";
@@ -485,6 +517,10 @@ module.exports = function registerRoyalTroubleQuest(api) {
   ]);
 
   const bosses = new Map();
+  /** A fire-remains click's approach (see `routeFireRemains`): its line still to play, or the walk on after it. */
+  const fireApproach = new WeakMap();
+  const FIRE_APPROACHING = 1;
+  const FIRE_REWALK = 2;
 
   let quest;
 
@@ -678,9 +714,18 @@ module.exports = function registerRoyalTroubleQuest(api) {
     if (!request.handled) startTranscript(api, player, npcId, PAGE, variant, select);
   }
 
-  /** A message-only variant (repair messages, fire remains); no chathead is used. */
-  function playMessages(player, variant) {
-    startTranscript(api, player, DONAL_NPC_ID, PAGE, variant);
+  /** A message-only variant (repair messages, fire remains); no chathead is used. `select` picks its steps. */
+  function playMessages(player, variant, select) {
+    startTranscript(api, player, DONAL_NPC_ID, PAGE, variant, select);
+  }
+
+  /**
+   * Runs on the next tick's task phase, before that tick's movement. The owner is no player's, so a walk this tick's own
+   * click goes on to queue does not cancel it. Delay 1: a countdown steps down then runs, so 1 fires on its first tick.
+   */
+  function nextTick(action) {
+    const { CountdownTask, TaskManager } = api.core;
+    TaskManager.submit(new CountdownTask({}, 1, () => action()));
   }
 
   function replayNextTick(player, action) {
@@ -1207,7 +1252,8 @@ module.exports = function registerRoyalTroubleQuest(api) {
     }
     if (FIRE_BITS.has(objectId)) {
       event.handled = true;
-      searchFireRemains(player, objectId);
+      if (fireApproach.get(player) === FIRE_APPROACHING) noticeFire(player, event.object);
+      else searchFireRemains(player, objectId);
       return;
     }
     if (objectId === SLIPPERY_ROCKS_OBJECT_ID) {
@@ -1217,7 +1263,7 @@ module.exports = function registerRoyalTroubleQuest(api) {
     }
     if (objectId === ROPESWING_MULTILOC_ID || objectId === ROPESWING_OBJECT_ID) {
       event.handled = true;
-      useRopeswing(player, objectId);
+      useRopeswing(player, objectId, event.object);
       return;
     }
     if (objectId === LIFT_PLATFORM_MULTILOC_ID) {
@@ -1347,12 +1393,54 @@ module.exports = function registerRoyalTroubleQuest(api) {
     sender.sendVarbit(VARBIT_NOTICED_FIRES, 1);
   }
 
-  function useRopeswing(player, objectId) {
-    if (Number(player.getAttribute(ROPELOC_ATTRIBUTE)) !== 1) return;
-    // Over the gap by the rope the player tied (capture 91, t21471-21474), back by the one that always hangs there.
-    movePlayer(player, objectId === ROPESWING_MULTILOC_ID ? { x: 2543, y: 10299, z: 0 } : { x: 2536, y: 10296, z: 0 });
-    player.performAnimation(new api.core.Animation(ROPESWING_ANIMATION));
-    player.getPacketSender().sendSound(ROPESWING_SOUND, 1, 0);
+  /**
+   * With no diary page yet, Search on fire remains is an approach op (capture 91, t21477): it answers as the player comes
+   * within FIRE_APPROACH_RANGE of the remains in sight (`noticeFire`), and the walk on to them is an ordinary one. A click
+   * already within that range answers where the player stands, so the line also plays from beside the remains; capture 91
+   * only shows the 10-tile click, so that is Ours.
+   */
+  function routeFireRemains(event) {
+    const { player, objectId } = event;
+    if (!FIRE_BITS.has(objectId)) return;
+    const rewalk = fireApproach.get(player) === FIRE_REWALK;
+    fireApproach.delete(player);
+    if (rewalk || event.clickType !== 1 || chapters(player) > 0) return;
+    fireApproach.set(player, FIRE_APPROACHING);
+    event.approachRange = FIRE_APPROACH_RANGE;
+  }
+
+  /** The player's line (t21477), closed as live closes it the next tick (t21478); the walk on starts on that same tick. */
+  function noticeFire(player, object) {
+    fireApproach.set(player, FIRE_REWALK);
+    startTranscript(api, player, DONAL_NPC_ID, PAGE, V_FIRE_APPROACH);
+    const line = player.getDialogueManager().getCurrent();
+    const session = player.getSession();
+    nextTick(() => {
+      // The ownerless task outlives a logout only as a no-op: a relogin is a new session object.
+      if (player.getSession() !== session || player.isRegistered?.() === false || player.getHitpoints() <= 0) return;
+      if (line != null && player.getDialogueManager().getCurrent() === line) player.getPacketSender().sendInterfaceRemoval();
+      player.getMovementQueue().walkToObject(object, { execute: () => searchApproachedFire(player, object) }, 1);
+    });
+  }
+
+  function searchApproachedFire(player, object) {
+    // As a clicked loc's op: nothing once the player has died or something else holds them.
+    if (player.getHitpoints() <= 0 || player.busy()) return;
+    searchFireRemains(player, object.getId());
+  }
+
+  function useRopeswing(player, objectId, object) {
+    if (Number(player.getAttribute(ROPELOC_ATTRIBUTE)) !== 1 || ObstacleRunner.isBusy(player)) return;
+    // Over the gap by the rope the player tied, back by the one that always hangs there.
+    const { from, to, dir } = objectId === ROPESWING_MULTILOC_ID ? ROPESWING_ACROSS : ROPESWING_BACK;
+    ObstacleRunner.run({ player, object }, [
+      { walk: [from] },
+      { move: to, from, anim: ROPESWING.animation, delay: ROPESWING.animationDelay, speed: ROPESWING.cycles, dir, ticks: 0 },
+      { tele: to, preserveForceMovement: true },
+      { objAnim: ROPESWING.locAnimation },
+      { wait: 1 },
+      { sound: ROPESWING.sound },
+    ], { busyVarbit: true, agility: true, keepAnimation: true });
   }
 
   function crossSlipperyRocks(player) {
@@ -1452,12 +1540,15 @@ module.exports = function registerRoyalTroubleQuest(api) {
         takeItem(player, PULLEY_BEAM_ITEM_ID);
         setLiftStage(player, LIFT_PULLEY_1);
         playMessages(player, V_LIFT_PULLEY);
+        player.getPacketSender().sendSound(SCAFFOLD_BEAM_SOUND, 1, 0);
         return;
       }
       if (stage === LIFT_LONGER_PULLEY) {
         takeItem(player, PULLEY_BEAM_ITEM_ID);
         setLiftStage(player, LIFT_PULLEY_2);
-        playMessages(player, V_LIFT_PULLEY);
+        player.sendMessage(SECOND_CROSSBEAM_MESSAGE);
+        playMessages(player, V_LIFT_PULLEY, (steps) => steps.slice(1));
+        player.getPacketSender().sendSound(SCAFFOLD_BEAM_SOUND, 1, 0);
       }
       return;
     }
@@ -1467,6 +1558,7 @@ module.exports = function registerRoyalTroubleQuest(api) {
       takeItem(player, LONGER_PULLEY_BEAM_ITEM_ID);
       setLiftStage(player, LIFT_LONGER_PULLEY);
       playMessages(player, V_LIFT_LONGER);
+      player.getPacketSender().sendSound(SCAFFOLD_BEAM_SOUND, 1, 0);
       return;
     }
     if (itemId === ROPE_ITEM_ID) {
@@ -1474,7 +1566,8 @@ module.exports = function registerRoyalTroubleQuest(api) {
       if (stage !== LIFT_PULLEY_2) return;
       takeItem(player, ROPE_ITEM_ID);
       setLiftStage(player, LIFT_ROPE);
-      playMessages(player, V_LIFT_ROPE);
+      for (const message of LIFT_ROPE_MESSAGES) player.sendMessage(message);
+      player.getPacketSender().sendSound(SCAFFOLD_ROPE_SOUND, 1, 0);
     }
   }
 
@@ -1508,6 +1601,7 @@ module.exports = function registerRoyalTroubleQuest(api) {
       advanceMisc(player, MISC_LIFT);
     }
     playMessages(player, V_LIFT_COAL);
+    player.getPacketSender().sendSound(COAL_SOUND, 1, 0);
   }
 
   function handleItemOnItem(event) {
@@ -1813,6 +1907,14 @@ module.exports = function registerRoyalTroubleQuest(api) {
     sendSideVarbits(player);
   }
 
+  function steamVentMessage(player) {
+    playMessages(player, V_STEAM_VENT);
+  }
+
+  function rockfallMessage(player) {
+    playMessages(player, V_ROCKFALL);
+  }
+
   api.persistAttribute(MISC_ATTRIBUTE);
   api.persistAttribute(ETC_ATTRIBUTE);
   api.persistAttribute(MISC_VILLAGERS_ATTRIBUTE);
@@ -1866,6 +1968,7 @@ module.exports = function registerRoyalTroubleQuest(api) {
   api.onNpcInteraction("Guard", { "Talk-to": handleHoleGuardTalk });
   api.onNpcInteraction(handleNpcInteraction);
   api.onObjectInteraction(handleObjectInteraction);
+  api.onObjectRoute(routeFireRemains);
   api.onItemOnObject(handleItemOnObject);
   api.onItemOnItem(handleItemOnItem);
   api.onItemAction(handleItemAction);
@@ -1875,6 +1978,8 @@ module.exports = function registerRoyalTroubleQuest(api) {
   api.onCustomEvent("quest:stage-changed", handleStageChanged);
   royalTroubleCombat.init(api);
   royalTroubleCombat.attach(api);
+  ObstacleRunner.init(api);
+  api.registerArea(createHazards(api, { onVent: steamVentMessage, onRockfall: rockfallMessage }));
   api.onNpcDeath(handleNpcDeath);
   api.onZoneEnter(DUNGEON_ZONE, handleZoneEnter);
   api.onZoneEnter(BOSS_ROOM_ZONE, handleZoneEnter);

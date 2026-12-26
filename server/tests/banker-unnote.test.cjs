@@ -128,3 +128,62 @@ test("an unnoted item that isn't currency: the banker's line, nothing taken (tic
   assert.ok(f.anims.includes(611), `chatsad2, as recorded: ${f.anims}`);
   assert.equal(f.inv.getAmount(I.RAKE), 1);
 });
+
+// Booths and chests. Wiki (Bank note): "'using' it on a bank booth, bank chest, or banker will convert the note to its
+// item equivalent"; 1645 tick 107 uses a wool note on this booth, but walks off before it answers.
+const BOOTH = { id: 10583, x: 3186, y: 3444 };
+async function useOn(f, slot, { id, x, y } = BOOTH) {
+  await send(f, { type: "item_on_object", objectId: id, x, y, itemId: f.inv.getItems()[slot].getId(), slot, widgetId: 149 << 16 });
+  drain(f);
+}
+
+test("notes on a bank booth: the banker's question and lines, for an Ultimate Ironman too, and bank:unnoted for the items", async (t) => {
+  const events = [];
+  const emit = PM.emitCustomEvent.bind(PM);
+  t.mock.method(PM, "emitCustomEvent", (name, event) => { if (name === "bank:unnoted") events.push([event.itemId, event.count]); return emit(name, event); });
+  for (const mode of ["none", "ultimate"]) {
+    events.length = 0;
+    const f = actor(t);
+    f.p.setAttribute("ironman:mode", mode);
+    setUp(f, I.WOOL, 3, 16, 1);
+    await useOn(f, 16);
+    assert.equal(pending(f)?.title, "Un-note the banknotes?", mode);
+    assert.equal(f.inv.getAmount(note(I.WOOL)), 3, "nothing before Yes");
+    await answer(f, 1);
+    drain(f);
+    assert.equal(f.inv.getAmount(I.WOOL), 1, "as many as fit");
+    assert.equal(f.inv.getAmount(note(I.WOOL)), 2);
+    assert.ok(f.lines.includes("The bank exchanges your banknote for an item."), f.lines.join(" / "));
+    assert.deepEqual(events, [[I.WOOL, 1]]);
+  }
+});
+
+test("a booth with no room says so and asks nothing; an ordinary item gets the recorded box (1647 tick 21)", async (t) => {
+  const f = actor(t);
+  setUp(f, I.ANGLERFISH, 9, 26, 0);
+  await useOn(f, 26);
+  assert.equal(pending(f), null);
+  assert.ok(f.lines.includes("You don't have any inventory space."), f.lines.join(" / "));
+  assert.equal(f.inv.getAmount(note(I.ANGLERFISH)), 9);
+  await useOn(f, 0);
+  assert.equal(pending(f), null);
+  assert.ok(f.lines.includes("Use a banknote on the bank to convert it to an item."), f.lines.join(" / "));
+  assert.equal(f.inv.getAmount(I.RAKE), 27);
+});
+
+test("every loc that opens the bank takes notes, whatever its name; other locs do not", async (t) => {
+  for (const [id, name, banks] of [[10356, "an unnamed booth", true], [20127, "Bank counter", true], [51515, "Bank table", true], [43697, "Bank Chest", true],
+    [26707, "Bank chest", true], [43866, "Big chest", true], [12309, "the culinaromancer's Chest", true], [6948, "Bank deposit box", false]]) {
+    const f = actor(t);
+    setUp(f, I.WOOL, 1, 3, 0);
+    const object = new core.GameObject(id, new core.Location(HOME[0], HOME[1] + 1, 0), 10, 0, null);
+    const event = { player: f.p, object, objectId: id, item: f.inv.getItems()[3], itemId: note(I.WOOL), itemSlot: 3, location: { x: HOME[0], y: HOME[1] + 1, z: 0 }, handled: false };
+    PM.emitItemOnObject(event);
+    assert.equal(pending(f)?.title === "Un-note the banknotes?", banks, name);
+    if (banks) {
+      await answer(f, 1);
+      drain(f);
+      assert.equal(f.inv.getItems()[3].getId(), I.WOOL, `${name}: the last note's own slot`);
+    }
+  }
+});

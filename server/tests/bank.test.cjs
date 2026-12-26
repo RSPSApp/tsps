@@ -1212,7 +1212,8 @@ function bankerHarness() {
       object: { getDefinition: () => definition }, handled: false };
     if (route === 'Banker' || route === 'Man') useNpc?.(event);
     else for (const args of useObjects) {
-      if (typeof args[0] === 'function') args[0](event);
+      if (event.handled) break; // as PluginManager's hooks
+      if (typeof args[0] === 'function') { if (!args[1]?.noted && !args[1]?.fallback) args[0](event); }
       else if (args[0] === DEFINITIONS[id]?.name && args[1] === route) args[2](event);
     }
     return event;
@@ -1387,7 +1388,7 @@ test('currency exchange ignores unrelated NPCs, objects, items and stale item sl
   const h = bankerHarness();
   h.player.inventory.add(new Item(995, 2000), false);
   h.player.inventory.add(new Item(TRIDENT, 1), false);
-  for (const args of [[995, 'Man'], [995, 'Tree'], [TRIDENT, 'Bank booth'], [995, 'Banker', 1]]) {
+  for (const args of [[995, 'Man'], [995, 'Tree'], [995, 'Banker', 1]]) {
     assert.equal(h.use(...args).handled, false);
     assert.equal(h.manager.isActive(), false);
   }

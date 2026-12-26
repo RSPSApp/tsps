@@ -7,7 +7,7 @@ const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 require("./helpers/clean-hook-log.cjs");
 const E = require("./helpers/ethically-acquired.cjs");
-const { h, actor, talkTo, click, until, says, varbit, sets, sounds, count, VB, ATTR, NPCS } = E;
+const { h, actor, clear, talkTo, click, until, says, varbit, sets, sounds, count, VB, ATTR, NPCS } = E;
 
 before(E.setup);
 after(() => h.teardown());
@@ -16,7 +16,7 @@ const at = (npc) => NPCS[npc][1];
 const by = { display: [1721, 3164, 0], tools: [1721, 3167, 0], crate: [3266, 3457, 0] };
 /** The one continue that shows the next line, with the packets it brought. */
 async function next(f) {
-  E.clear(f);
+  clear(f);
   await h.continueLine(f);
   return h.shown(f)?.text;
 }
@@ -133,4 +133,23 @@ test("the first menus of the crews (A t476, t666, B t26188), Haig (A t920, B t26
   const regulus = "Yes please.|Have you seen anybody suspicious around?";
   assert.equal((await menu(E.REGULUS, { stage: 8 }))[1], `${regulus}|No thanks.`);
   assert.equal((await menu(E.REGULUS, { stage: 8 }, renu))[1], `${regulus}|I'd like to change Renu's appearance.|No thanks.`);
+});
+
+test("B t26413: the two crates' wooden shield sets their varbit to 2, which the player logs in with again", async (t) => {
+  const f = actor(t, { stage: 28, at: by.crate });
+  const random = Math.random;
+  t.after(() => { Math.random = random; });
+  for (const [draw, item] of [[0, 6279], [0.4, 13534], [0.8, 29910]]) {
+    Math.random = () => draw;
+    clear(f);
+    await click(f, E.CRATES);
+    await until(f, says("You search through the crates"));
+    const model = f.calls.findLast((call) => call.name === "sendItemOnInterfaces");
+    assert.deepEqual([E.chat(f), model?.args[0] >>> 16, model?.args[1]], [193, 193, item]);
+    if (item === 6279) assert.equal(varbit(f, VB.CRATES), 2);
+    await h.continueLine(f);
+  }
+  clear(f);
+  h.PM.emitCustomEvent("player:bootstrap-complete", { player: f.player });
+  assert.deepEqual(sets(f, VB.CRATES), [2]);
 });

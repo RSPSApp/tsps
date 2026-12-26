@@ -12,7 +12,7 @@ const NPCS = {
   [ACADEMIC]: [[1706, 3164, 0], [1707, 3164, 0]],
 };
 /** The display's multiloc, the tools', and the storeroom's crates and door, as the recordings click them. */
-const DISPLAY = [55377, [1721, 3165]], TOOLS = [55378, [1722, 3167]], CRATE = [54697, [3266, 3458]], DOOR = [54695, [3266, 3456]];
+const DISPLAY = [55377, [1721, 3165]], TOOLS = [55378, [1722, 3167]], CRATE = [54697, [3266, 3458]], CRATES = [54698, [3267, 3458]], DOOR = [54695, [3266, 3456]];
 const [TATTERED, SAILS, NOTES, KEY, DIADEM, COINS] = [29903, 29904, 29905, 29906, 29907, 995];
 const VB = { STAGE: 11193, DISPLAY: 11194, TOOLS: 11195, CITIZEN: 11196, TOURIST: 11197, ACADEMIC: 11198, SHAME: 11199, CREW_FAVOUR: 11200, CRAFT_FAVOUR: 11201,
   BETTY_TOLD: 11202, GIVEN_SAILS: 11204, FIXED_SAILS: 11205, NOTES: 11206, DIADEM: 11207, CRATES: 11208 };
@@ -77,4 +77,4 @@ const says = (start) => (line) => line.text.startsWith(start);
 const key = (line) => `${line.who}: ${line.text}`;
 
 module.exports = { h, setup, actor, clear, talkTo, click, place, count, slotOf, fill, varbit, sets, sounds, chat, until, says, key, npcs, NPCS, VB, ATTR, DONE, LUMBRIDGE, FILLER,
-  HERMINIUS, HAIG, REGULUS, ARTIMA, BETTY, CREW, STAN, CITIZEN, TOURIST, ACADEMIC, DISPLAY, TOOLS, CRATE, DOOR, TATTERED, SAILS, NOTES, KEY, DIADEM, COINS };
+  HERMINIUS, HAIG, REGULUS, ARTIMA, BETTY, CREW, STAN, CITIZEN, TOURIST, ACADEMIC, DISPLAY, TOOLS, CRATE, CRATES, DOOR, TATTERED, SAILS, NOTES, KEY, DIADEM, COINS };

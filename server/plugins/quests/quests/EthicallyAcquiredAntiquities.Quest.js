@@ -87,6 +87,7 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
   const FIXED_SAILS_VARBIT = 11205;
   const GIVEN_NOTES_VARBIT = 11206;
   const DIADEM_VARBIT = 11207;
+  const CRATES_VARBIT = 11208; // eaa_crate_search
   const CUTSCENE_STATUS_VARBIT = 542; // cutscene_status
   const MINIMAP_STATE_VARBIT = 6719; // minimap_state
 
@@ -117,6 +118,8 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
   const STOREROOM_KEY_ITEM_ID = ItemIdentifiers.STOREROOM_KEY_3; // 29906
   const DIADEM_ITEM_ID = 29907; // gameval eaa_diadem: the crate box and completion scroll model
   const TOOLS_ITEM_ID = 29908; // gameval eaa_tools: the tools box model
+  const TRANSVERGENCE_THEORY_ITEM_ID = 13534;
+  const LABEL_ITEM_ID = 29910;
   const TAI_BWO_SHIELD_ITEM_ID = ItemIdentifiers.BROODOO_SHIELD_5; // 6279, gameval broodoo_combatshield: the crate shield box
 
   const EMPTY_DISPLAY_OBJECT_ID = ObjectIdentifiers.EMPTY_DISPLAY_5; // 54693
@@ -152,6 +155,7 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
   const SHAME_ATTRIBUTE = "quest.ethically_acquired_antiquities.shame";
   const PENDING_SAILS_ATTRIBUTE = "quest.ethically_acquired_antiquities.pending-sails";
   const DECLINED_FAVOUR_ATTRIBUTE = "quest.ethically_acquired_antiquities.declined-favour";
+  const CRATES_ATTRIBUTE = "quest.ethically_acquired_antiquities.crates";
 
   const BIT_INVESTIGATED_DISPLAY = 1 << 0;
   const BIT_INVESTIGATED_TOOLS = 1 << 1;
@@ -316,6 +320,9 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
   const DISPLAY_AGAIN_STEP = "Qqjtag";
   const PICKPOCKET_STEP = "azipeA";
   const CRATE_SEARCH_STEP = "XVW4Mv";
+  /** The two crates' wooden shield, and the crate varbit's value that came with it (caac6192 t26413; the other two finds are unrecorded). */
+  const SHIELD_FOUND_STEP = "1W8l53";
+  const CRATES_SHIELD_FOUND = 2;
   const INTERROGATION_START_STEP = "X-XWP3";
   const INTERROGATION_FAILED_STEP = "f07S0F";
   const INTERROGATION_PASSED_STEP = "ke5P0h";
@@ -338,7 +345,10 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
     zLd3nC: BETTYS_NOTES_ITEM_ID,
     "9CiLQ7": BETTYS_NOTES_ITEM_ID,
     /** The two-crate search's shield find (rsprox 243/920838 objectbox); the book and label finds have no capture. */
-    "1W8l53": TAI_BWO_SHIELD_ITEM_ID,
+    // Wiki item boxes. Neither find has a recorded crate varbit value.
+    "0C4MaW": TRANSVERGENCE_THEORY_ITEM_ID,
+    JE_uG4: LABEL_ITEM_ID,
+    [SHIELD_FOUND_STEP]: TAI_BWO_SHIELD_ITEM_ID,
     [PICKPOCKET_STEP]: STOREROOM_KEY_ITEM_ID,
     [CRATE_SEARCH_STEP]: DIADEM_ITEM_ID,
     /** The start refusal below 25 base Thieving: a text box on the Wiki transcript, not chat. */
@@ -792,6 +802,11 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
     if (npcId === HAIG_NPC_ID && stepId === CRATE_SEARCH_STEP) {
       advanceStage(player, STAGE_SEARCH_CRATE);
       advanceStage(player, STAGE_CONFRONT);
+      return;
+    }
+    if (npcId === HAIG_NPC_ID && stepId === SHIELD_FOUND_STEP) {
+      player.setAttribute(CRATES_ATTRIBUTE, CRATES_SHIELD_FOUND);
+      player.getPacketSender().sendVarbit(CRATES_VARBIT, CRATES_SHIELD_FOUND);
       return;
     }
     if (npcId === HERMINIUS_NPC_ID && stepId === COMPLETE_STEP) {
@@ -1513,6 +1528,7 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
     const sender = player.getPacketSender();
     for (const [bit, varbitId] of FLAG_VARBITS) sender.sendVarbit(varbitId, (bits & bit) !== 0 ? 1 : 0);
     sender.sendVarbit(SHAME_VARBIT, shame(player));
+    sender.sendVarbit(CRATES_VARBIT, Number(player.getAttribute(CRATES_ATTRIBUTE)) || 0);
   }
 
   function handleLogin({ player }) {
@@ -1528,6 +1544,7 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
   api.persistAttribute(SHAME_ATTRIBUTE, 0);
   api.persistAttribute(PENDING_SAILS_ATTRIBUTE, false);
   api.persistAttribute(DECLINED_FAVOUR_ATTRIBUTE, false);
+  api.persistAttribute(CRATES_ATTRIBUTE, 0);
 
   quest = registerQuest(api, {
     key: "ethically_acquired_antiquities",

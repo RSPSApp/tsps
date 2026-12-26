@@ -85,6 +85,7 @@ missing. The Wiki doesn't cover finishing a cannon.
 - **Running dry:** "<col=ef1020>Your cannon is out of ammo.</col>" (captured once, rsprox 1510) and the cannon stops.
 - **Fire with nothing to load:** "You need to load the cannon with cannonballs first.".
 - **Logging out:** the cannon stops firing.
+- **Dinh's bulwark on Block** (Wiki): the owner's cannon turns without firing ([dinhs-bulwark.md](dinhs-bulwark.md)). `dwarf-cannon:before-shot` { player, target, allow } asks before each shot.
 
 ## Cannonballs (captured)
 

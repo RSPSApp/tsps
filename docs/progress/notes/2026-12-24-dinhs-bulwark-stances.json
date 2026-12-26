@@ -1,0 +1,10 @@
+{
+  "item": "Weapons & equipment/Shields & defenders",
+  "note": "2026-12-24, branch feat/dinhs-bulwark-stances: Dinh's bulwark's two styles work as on the Wiki. Pummel adds strength bonus from the wearer's defence bonuses; Block can't attack, takes 20% less damage from monsters' attacks from the eighth tick after the bulwark is put on, and holds the next attack back 8 ticks when left for Pummel, another weapon or bare hands. No combat spell can be cast with it, a cannon's owner on Block keeps it from firing, and Akkha weighs its wearer's defence as half as much again. At least 23 rsprox.com recordings show another player with a bulwark, but none shows what the styles do; docs/dinhs-bulwark.md names the clearest and lists what is ours, and that poison, venom, traps and the raids' own room damage aren't cut. Verified by server/tests/dinhs-bulwark-stances.test.cjs. Existing task statuses unchanged. Still missing: the shield's animation when its wearer fails to block, and the blazing bulwark's graphic and sound.",
+  "implementedIn": [
+    "server/plugins/combat/effects/DinhsBulwark.EquipmentEffects.js",
+    "server/plugins/items/dwarfcannon/Firing.DwarfCannon.js",
+    "server/plugins/minigames/toa/Akkha.TombsOfAmascut.js",
+    "server/tests/dinhs-bulwark-stances.test.cjs"
+  ]
+}

@@ -1371,6 +1371,8 @@ test('HOD platforms land on the clicked tile and pulling the shortcut leaves the
 
 function doti() {
   const h = harness('DeathOnTheIsle'), p = player();
+  // The quest starts its talks through the dialogue plugin's own event, so that they have an owner.
+  require('../plugins/npcs/NpcDialogues.plugin').register(h.api);
   p.attrs.set('death-on-the-isle:stage-version', 1);
   (h.events['quest:is-complete'] ??= []).push(event => { if (event.key === 'children_of_the_sun') event.complete = true; });
   const npc = (id, option = 'Talk-to', extra = {}) => {
@@ -1646,8 +1648,8 @@ test('DOTI Attack uses the staged combat method and preserves actors through the
   assert.equal(p.equipment[core.Equipment.WEAPON_SLOT].getId(), I.PROP_SWORD_3, 'the prop sword is wielded');
   const method = h.combatResolvers[0].resolve(p); assert.ok(method);
   assert.equal(h.combatResolvers[0].overridesWeapon, true, 'stage Attack outranks weapon resolvers loaded earlier');
-  // Each Continue gets a tick: the strikes land a tick on, and the exit is a fade.
-  const settle = () => { for (let i = 0; i < 60; i++) { if (p.manager.getCurrent() && !p.prompt) p.manager.advance(); h.tick(1); } };
+  // Each Continue gets a tick: the strikes land a tick on, and the exit is a fade, with no box to continue.
+  const settle = () => { for (let i = 0; i < 60; i++) { const box = p.manager.getCurrent(); if (box && !(box instanceof core.ActionDialogue) && !p.prompt) p.manager.advance(); h.tick(1); } };
   const naiatli = h.npcs.find(npc => npc.id === 13838 && !npc.removed);
   for (let i = 0; i < 4; i++) {
     const npc = h.npcs.find(npc => npc.id === 13838 && !npc.removed); assert.ok(npc);

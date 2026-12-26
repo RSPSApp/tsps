@@ -42,6 +42,13 @@ function actor(t, { stage = 0, at: tile = PATZI, items = [], flags = [], attribu
   const skills = f.player.getSkillManager();
   for (const [skill, level] of [["THIEVING", 40], ["AGILITY", 40], ["HITPOINTS", 60]]) skills.setMaxLevels(core.Skill[skill], level).setCurrentLevel(core.Skill[skill], level, false);
   if (name) f.player.setUsername(name);
+  f.opened = [];
+  f.boxes = [];
+  const sender = f.player.getPacketSender();
+  for (const [method, list] of [["sendInterface", f.opened], ["sendChatboxInterface", f.boxes]]) {
+    const real = sender[method];
+    sender[method] = function (id, ...rest) { list.push(id); return real.call(this, id, ...rest); };
+  }
   if (stage > 0) h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername(), isNewAccount: false });
   tick(f, 3);
   return f;
@@ -220,5 +227,111 @@ async function readThrough(f, open, picks, see = () => {}, idle = 9) {
   }
 }
 
-module.exports = { h, assert, setup, at, flag, has, varbit, tick, send, pack, actor, each, talkTo, click, packetFor, proceed, goOn, readThrough, toActor, ownActor, boss, fightTick, fightAdala, beatAdala, stageStep, onItem, wear, evidence, UNIFORM,
+const near = (f, [x, y], reach = 12) => Math.abs(at(f)[0] - x) <= reach && Math.abs(at(f)[1] - y) <= reach;
+const widget = (groupId, childId, extra) => ({ type: "widget_action", widgetId: (groupId << 16) | childId, groupId, childId, buttonNum: 1, itemId: -1, ...extra });
+const teleport = (type) => (f) => core.TeleportHandler.teleport(f.player, new core.Location(...LUMBRIDGE), core.TeleportType[type], false);
+/** As the world logs a player out: their area, every plugin, their tasks. */
+function logout(f) {
+  const area = f.player.getArea();
+  if (area) h.PM.callArea(area, "leave", f.player, true);
+  f.player.onLogout();
+  f.player.setRegistered(false);
+}
+function login(f) {
+  f.player.setRegistered(true);
+  h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername(), isNewAccount: false });
+}
+/** These take the player away. */
+const AWAY = {
+  "a death": (f) => { f.player.setHitpoints(0); f.player.appendDeath(); },
+  "a spell": teleport("NORMAL"),
+  "a teleport tab": teleport("TELE_TAB"),
+  "a move by the server": (f) => { f.player.moveTo(new core.Location(...LUMBRIDGE)); },
+};
+/** These are the player's own clicks, which close a chat. */
+const CLICKS = {
+  "a one-tile walk": (f) => send(f, { type: "move", worldX: at(f)[0], worldY: at(f)[1] - 1, modifierFlags: 0, run: false }),
+  Escape: (f) => send(f, { type: "interface_close" }),
+  "the run orb": (f) => send(f, { type: "varp_transmit", varpId: 173, value: f.player.isRunningReturn() ? 0 : 1 }),
+  "an emote": (f) => send(f, widget(216, 2, { slot: 0 })),
+  "a side tab": (f) => send(f, widget(149, 0, { buttonNum: 2, slot: 27, itemId: core.ItemIdentifiers.TINDERBOX })),
+};
+
+const OTHER = "Something else has your attention.";
+const COINS = 995;
+/** The kinds of chat something else can open: how, on which interface, and what its Continue or first option sends. */
+const chats = () => ({
+  "another dialogue": [(f) => {
+    f.player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(new core.StatementDialogue(0, OTHER)));
+  }, 229, { widgetId: (229 << 16) | 4, childIndex: -1 }],
+  "a lone message box": [(f) => core.StatementDialogue.send(f.player, OTHER), 229, { widgetId: (229 << 16) | 4, childIndex: -1 }],
+  "a lone item box": [(f) => core.ItemStatementDialogue.send(f.player, COINS, OTHER), 193, { widgetId: core.ItemStatementDialogue.UNIVERSE_UID, childIndex: -1 }],
+  "a menu": [(f) => core.MultiChatboxPrompt.showPrompt("DeathOnTheIsleTest", f.player, OTHER, ["One", () => { f.picked = 1; }, "Two", () => {}]), 219,
+    { widgetId: core.MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex: 1 }],
+  "an NPC line": [(f) => new core.NpcDialogue(0, 13818, OTHER, "Patzi", 588).send(f.player), 231, { widgetId: (231 << 16) | 5, childIndex: -1 }],
+});
+const KINDS = ["another dialogue", "a lone message box", "a lone item box", "a menu", "an NPC line"];
+/** Something else takes the chatbox, as a random event or another plugin's box does. */
+function replaceTalk(f, kind) {
+  const [open, group, answer] = chats()[kind];
+  open(f);
+  assert.equal(f.player.getPacketSender().getChatboxGroupId(), group, kind);
+  return { kind, group, answer, boxes: f.boxes.length, current: f.player.getDialogueManager().getCurrent() };
+}
+/** That chat is still the one up, nothing has been opened over or behind it, and it has no dialogue but its own. */
+function stillUp(f, other, what) {
+  const manager = f.player.getDialogueManager();
+  assert.equal(f.player.getPacketSender().getChatboxGroupId(), other.group, `${what}: ${other.kind} is up`);
+  assert.deepEqual(f.boxes.slice(other.boxes), [], `${what}: a box over ${other.kind}`);
+  assert.equal(manager.isActive() ? manager.getCurrent() : undefined, other.kind === KINDS[0] ? other.current : undefined, `${what}: a talk behind ${other.kind}`);
+}
+/** Its Continue, or a pick from its menu, closes it, a tick later at the most. */
+async function answer(f, other) {
+  await send(f, { type: "dialogue_continue", ...other.answer });
+  tick(f);
+}
+const MAIN = (161 << 16) | 16;
+/** A window over the chat: how it opens, and whether it is still up. */
+const WINDOWS = {
+  "a bank": [(f) => f.player.getBank(0).open(), (f) => f.player.getInterfaceId() === 12],
+  "a modal": [(f) => f.player.getPacketSender().sendSubInterface(MAIN, 134, 0), (f) => f.player.getPacketSender().getSubInterfaceAt(MAIN)?.groupId === 134],
+  "a creation menu": [(f) => {
+    f.menu = new core.CreationMenu("How many?", [core.ItemIdentifiers.BRONZE_DAGGER], { execute() { f.created = true; } });
+    f.player.getPacketSender().sendCreationMenu(f.menu);
+  }, (f) => f.player.getCreationMenu() === f.menu && f.player.getPacketSender().isSubInterfaceOpen(270)],
+  "an amount prompt": [(f) => {
+    f.player.setEnteredAmountAction(f.input = { execute() { f.answered = true; } });
+    f.player.getPacketSender().sendEnterAmountPrompt("How many?");
+  }, (f) => f.player.getEnteredAmountAction() === f.input],
+};
+/** A shove or an obstacle's forced movement. */
+function force(f, delay = 2) {
+  const move = new core.ForceMovement(f.player.getLocation().clone(), new core.Location(0, 2, 0), 0, 60, 0, 0xffff);
+  core.TaskManager.submit(new core.ForceMovementTask(f.player, delay, move));
+}
+/** The client's answer to what it has on screen: Continue, or the pick it was to make. */
+function reply(f, picks) {
+  const line = h.shown(f);
+  if (line.who !== "menu") return packetFor(f);
+  return { type: "dialogue_continue", widgetId: h.MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex: line.text.split("|").findIndex((option) => picks.includes(option)) + 1 };
+}
+/** Everything the quest keeps for a player. */
+function state(f) {
+  const kept = {};
+  for (const [key, value] of f.player.attributes) if (/^(quest\.death_on_the_isle|death-on-the-isle)/.test(key) && value !== false && value != null) kept[key] = structuredClone(value);
+  assert.ok("death-on-the-isle:stage-version" in kept, "the player's attributes are read");
+  return kept;
+}
+const items = (f) => [f.player.getInventory(), f.player.getEquipment()].map((held) => held.getItems().map((item) => `${item?.getId?.() ?? -1}x${item?.getAmount?.() ?? 0}`).join());
+/** Nothing of the quest is left on a player who is elsewhere. */
+function free(f, what) {
+  const sender = f.player.getPacketSender();
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, `${what}: held`);
+  assert.equal(varbit(f, 6719), 0, `${what}: the minimap`);
+  assert.equal(sender.getSubInterfaceAt((161 << 16) | 1), undefined, `${what}: the dark`);
+  assert.equal(f.player.getDialogueManager().isActive(), false, `${what}: a talk`);
+  assert.equal(sender.getChatboxGroupId(), -1, `${what}: a chatbox`);
+}
+
+module.exports = { near, logout, login, AWAY, CLICKS, KINDS, replaceTalk, stillUp, answer, WINDOWS, force, reply, state, items, free, h, assert, setup, at, flag, has, varbit, tick, send, pack, actor, each, talkTo, click, packetFor, proceed, goOn, readThrough, toActor, ownActor, boss, fightTick, fightAdala, beatAdala, stageStep, onItem, wear, evidence, UNIFORM,
   TALKS, MET, ASKED, CLUES, LIFTED, FOUND, NPC, LOC, CLUE, BY, ON_STAGE, LUMBRIDGE, PATZI, VILLA, CELLAR, TOP, BACKSTAGE, THEATRE, STAGE };

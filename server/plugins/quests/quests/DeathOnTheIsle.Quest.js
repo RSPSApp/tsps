@@ -6,6 +6,7 @@
  */
 
 const { died } = require("../../world/Landing");
+const createTalks = require("../deathontheisle/Talk.DeathOnTheIsle");
 const { asRecorded } = require("../deathontheisle/Lines.DeathOnTheIsle");
 
 module.exports = function registerDeathOnTheIsleQuest(api) {
@@ -36,6 +37,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
 
   const PAGE = "Death on the Isle";
   const START_HOOK = "quest:death-on-the-isle:start";
+  const Talk = createTalks(api, PAGE);
 
   // ==========================================================================
   // Ids (all from the generated cache identifiers unless noted)
@@ -148,6 +150,12 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
   const CELLAR_ENTRANCE = ObjectIdentifiers.CELLAR_ENTRANCE; // 55047, Enter
   const VILLA_STAIRCASE_UP = ObjectIdentifiers.STAIRCASE_241; // 54713, Climb-up (1442,2931 and 1442,2935)
   const STATUE_INACTIVE = ObjectIdentifiers.STATUE_273; // 54553, Activate
+  const QUEST_LOC_IDS = new Set([
+    HOUSE_WINDOW, ANTIQUE_WINE, JUG, BROKEN_POTTERY, WINE_STORAGE, SMALL_BOX, BROKEN_STOOL, CELLAR_STAIR_EXIT_VILLA, CELLAR_STAIR_EXIT_BACKSTAGE,
+    COSTUME_RACK, LOOSE_ROCKS_FIRST, LOOSE_ROCKS_SECOND, LOOSE_ROCKS_DOWN, WARDROBE_UNIFORM, WARDROBE_UNIFORM_TAKE, BOOKSHELF_CLOSED, BOOKSHELF_OPEN,
+    BOOKSHELF_PASSAGE, CRATE_POISON, BACKSTAGE_ENTRANCE, FANCY_CHEST, FOUNTAIN, FOUNTAIN_SEARCH, ENTRYWAY, INTERROGATION_DOOR, CELLAR_ENTRANCE,
+    VILLA_STAIRCASE_UP, STATUE_INACTIVE,
+  ]);
 
   // ==========================================================================
   // Varbits / stages
@@ -555,8 +563,10 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
     return EVIDENCE_ITEMS.every(id => hasItem(player, id));
   }
 
+  /** The quest's own talk: it has an owner, and ends with the player's stay where it began. */
   function playVariant(player, npcId, variant, select) {
-    return startTranscript(api, player, npcId, PAGE, variant, select);
+    player.getMovementQueue().reset();
+    return Talk.play(player, npcId, variant, select);
   }
 
   function ownGear(player) { return !!player.getAttribute(GEAR_ATTRIBUTE); }
@@ -589,7 +599,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
 
   function fadeMove(player, move, resume, { changeTick = DIALOGUE_FADE_TICKS } = {}) {
     Scenes.fade(player, true); Scenes.controls(player, true);
-    Scenes.later(player, changeTick, move);
+    Scenes.later(player, changeTick, () => { move(); Talk.carried({ player }); });
     Scenes.later(player, changeTick + 1, () => { Scenes.fade(player, false); Scenes.controls(player, false); resume?.(); });
   }
 
@@ -1153,6 +1163,8 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
   function handleNpcInteraction(event) {
     const { player, npcId, clickType } = event;
     if (!player || !npcId) return;
+    // Another chat opened on the way to them: it stays, and theirs waits for the next click.
+    if (QUEST_NPC_IDS.has(npcId) && Talk.busy(player)) { event.handled = true; return; }
     const action = event.definition?.getActions?.()?.[clickType - 1];
     if (GUEST_IDS.has(npcId)) {
       if (action === "Talk-to") talkGuest(event);
@@ -1282,7 +1294,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
 
   function handleChoice(event) {
     const { player, npcId, stepId, option } = event;
-    if (!player) return;
+    if (!player || !event.pages?.some(page => page.page === PAGE) || Talk.endsAt(event)) return;
     if (option === "Accuse Patzi.") {
       setFlag(player, "accused.patzi");
       return;
@@ -1298,7 +1310,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
   }
 
   function handleHook(event) {
-    if (event?.hook !== START_HOOK || !event.player) return;
+    if (event?.hook !== START_HOOK || !event.player || Talk.endsAt(event)) return;
     if (event.npcId !== PATZI && event.npcId !== PATZI_PICKPOCKET) return;
     const { player } = event;
     if (stageOf(player) !== 0 || !meetsRequirements(player)) return;
@@ -1309,7 +1321,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
 
   /** State changes when the captured line appears, so cancelling a conversation keeps its work. */
   function handleLine(event) {
-    if (!event.pages?.some(page => page.page === PAGE)) return;
+    if (!event.pages?.some(page => page.page === PAGE) || Talk.endsAt(event)) return;
     asRecorded(api, event);
     const { player, npcId } = event;
     const text = event.step?.text ?? event.step?.player ?? event.step?.npc ?? event.text;
@@ -1634,7 +1646,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
 
   function handleAction(event) {
     const { player, stepId } = event;
-    if (!player || !stepId || !event.pages?.some(page => page.page === PAGE)) return;
+    if (!player || !stepId || !event.pages?.some(page => page.page === PAGE) || Talk.endsAt(event)) return;
     const boxes = {
       '0NeKgL': [UNIFORM_TOP, UNIFORM_BOTTOM],
       '5z2Lhi': [WINE_LABELS], SsD2Fw: [THREATENING_NOTE], Adb65_: [DRINKING_FLASK], XXxTM6: [SHIPPING_CONTRACT],
@@ -1838,6 +1850,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
         event.handled = true;
         setFlag(player, "on.stage", false);
         player.moveTo(BACKSTAGE_INSIDE);
+        Talk.carried(event);
         return;
       case "_CJ2qe":
       case "-y3JVZ":
@@ -1845,6 +1858,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
         setFlag(player, "on.stage");
         wieldPropSword(player);
         player.moveTo(STAGE_LANDING);
+        Talk.carried(event);
         return;
       case "SWcdkt":
         event.handled = true;
@@ -1901,6 +1915,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
     const info = INSPECT_ITEMS.get(itemId);
     if (!info) return;
     event.handled = true;
+    if (Talk.busy(player)) return;
     setFlag(player, info.flag);
     playVariant(player, STRADIUS, info.variant);
   }
@@ -2196,6 +2211,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
     const { player } = event;
     if (!player) return;
     const objectId = event.definition?.id ?? event.objectId;
+    if (QUEST_LOC_IDS.has(objectId) && Talk.busy(player)) { event.handled = true; return; }
     switch (objectId) {
       case HOUSE_WINDOW:
         return handleHouseWindow(event);
@@ -2502,10 +2518,15 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
   api.onItemAction(handleItemAction);
   api.onNpcDialogueCondition(answerCondition);
   shutRemoteSupplies(api, heldInVilla);
+  api.onCustomEvent("npc-dialogue:menu", Talk.check);
   api.onCustomEvent("npc-dialogue:menu", costumerMenu);
   api.onCustomEvent("npc-dialogue:action", handleAction);
+  api.onCustomEvent("npc-dialogue:action", Talk.hold);
   api.onCustomEvent("npc-dialogue:line", handleLine);
+  api.onCustomEvent("npc-dialogue:line", Talk.hold);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
+  api.onCustomEvent("interface:opened", Talk.windowOpened);
+  api.onCustomEvent("player:input", Talk.answered);
   api.onCustomEvent("death-on-the-isle:aldarin-statue", (request) => { request.found = statueActivated(request.player); });
   api.onCustomEvent("npc-dialogue:hook", handleHook);
   api.onCustomEvent("quest:stage-changed", handleStageChanged);

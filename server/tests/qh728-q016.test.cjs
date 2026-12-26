@@ -4,6 +4,7 @@
 const assert = require('node:assert/strict');
 const { test, before } = require('node:test');
 const path = require('node:path');
+const freeToAct = require('./free-to-act.cjs');
 const { Server } = require('../dist/Server');
 Server.installProductionPathResolver();
 const { PluginManager } = require('../dist/plugins/PluginManager');
@@ -83,7 +84,8 @@ function player() {
   let manager;
   const packet = new Proxy({
     sendConfig(id, value) { configs.set(id, value); return packet; }, sendVarbit(id, value) { varbits.set(id, value); return packet; },
-    getVarbit: id => varbits.get(id) ?? 0, getVarp: id => configs.get(id) ?? 0,
+    getVarbit: id => varbits.get(id) ?? 0, getVarp: id => configs.get(id) ?? 0, getChatboxGroupId: () => -1, getOpenSubInterfaces: () => [], getSubInterfaceAt: () => undefined, hasInputPrompt: () => false, getInterruptibleInterfaceOpens: () => 0,
+    getChatboxOwner: () => manager.getOwner(), withChatboxOwner: (_owner, present) => present(), closeChatboxFor(owner) { if (manager.getOwner() === owner) manager.reset(); },
     sendString(value) { text = value; log.push(['text', value]); return packet; },
     sendInterfaceRemoval() { manager.reset(); prompt = null; return packet; },
   }, { get: (t, key) => t[key] ?? ((...args) => { log.push([key, ...args]); return packet; }) });
@@ -103,11 +105,13 @@ function player() {
   Object.defineProperty(p, 'text', { get: () => text, set: value => { text = value; } });
   Object.defineProperty(p, 'prompt', { get: () => prompt, set: value => { prompt = value; } });
   Object.defineProperty(p, 'manager', { get: () => manager });
-  return p;
+  return freeToAct(p);
 }
 
 function doti() {
   const h = harness('DeathOnTheIsle'), p = player();
+  // The quest starts its talks through the dialogue plugin's own event, so that they have an owner.
+  require('../plugins/npcs/NpcDialogues.plugin').register(h.api);
   (h.events['quest:is-complete'] ??= []).push(event => { if (event.key === 'children_of_the_sun') event.complete = true; });
   p.attrs.set('death-on-the-isle:stage-version', 1);
   return { h, p };

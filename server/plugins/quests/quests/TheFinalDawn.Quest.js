@@ -3052,6 +3052,17 @@ module.exports = function registerTheFinalDawnQuest(api) {
     [26209, 1335, 9359], [26209, 1336, 9359], // invisible_type8_blocking
   ];
 
+  /** 1162 ticks 9834-9865: once he has fallen the fires are out, and the player walks north over 1336,9358 and 1336,9359. */
+  function openEnniusArena(player) {
+    const scene = Scenes.get(player);
+    if (!scene) return;
+    const closing = new Set(ENNIUS_ARENA_LOCS.map(([id]) => id));
+    for (const object of scene.locs.filter((loc) => closing.has(loc.getId()))) {
+      scene.locs.splice(scene.locs.indexOf(object), 1);
+      api.core.ObjectManager.deregister(object, true);
+    }
+  }
+
   function spawnEnnius(player) {
     if (tracked(player, "ennius-boss")) return;
     cameraBeat(player, [1327, 9349, 420], [1336, 9359, 419], 80);
@@ -3160,6 +3171,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
     if (npcId === ENNIUS_BOSS_ID) {
       if (stage !== STAGE_ENNIUS) return;
       syncTracked(player, "ennius-boss", null);
+      openEnniusArena(player);
       setStage(player, STAGE_ENNIUS_DEAD);
       play(player, QUEEN_TALK_ID, "crypt-assault-upon-killing-ennius");
       return;

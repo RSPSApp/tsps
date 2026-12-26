@@ -59,8 +59,8 @@ before(async () => {
 });
 after(h.teardown);
 
-function actor(t, stage, at) {
-  const f = h.actor(t, { stage, at, done: ["client_of_kourend"] });
+function actor(t, stage, at, attributes = {}) {
+  const f = h.actor(t, { stage, at, attributes, done: ["client_of_kourend"] });
   f.player.getSkillManager().setMaxLevels(h.core.Skill.STRENGTH, STRENGTH_LEVEL);
   f.player.getSkillManager().setMaxLevels(h.core.Skill.MINING, MINING_LEVEL);
   // The heads as the client gets them: read back from the bytes of each widget animation packet.
@@ -96,9 +96,12 @@ async function heads(f, picks = [], limit = 90) {
   }
   return seen;
 }
-/** A player in front of the skeleton in the prison's cell. */
+/**
+ * A player in front of the skeleton in the prison's cell. The cell is shut until the crystals are clean: on live the
+ * gates open (varbit 6358 = 4) before the skeleton is reached (44d8e050 t772, then the skeleton at t787).
+ */
 function cellSkeleton(t) {
-  const f = actor(t, 2, SKELETON_FRONT);
+  const f = actor(t, 2, SKELETON_FRONT, { "tale-of-the-righteous:prison-solved": 1 });
   h.core.ObjectManager?.register?.(new h.core.GameObject(CELL_SKELETON, new h.core.Location(...SKELETON), 10, 0, null), true);
   return f;
 }

@@ -145,6 +145,13 @@ const TRIPS_ASKED_FOR = new Map([
   ["Talk-to Veos", ["That's great, can you take me there please?", "Where's that?", "I'd like to travel to Port Piscarilius, please.", "Can you take me somewhere?"]],
   ["Talk-to Regulus Cento", ["Let's do it!"]],
 ]);
+// A ride or a portal that asks where to, by the choice its row names ("2: Ferox Enclave" on the Soul Wars exit). A talk, or a ladder
+// that warns of its risk, is not a "where to": those stay the script's to answer.
+const ASKS_WHERE_TO = new Set(["boats", "magic_carpets", "teleportation_portals"]);
+const whereTo = ({ type, menu, info }) => {
+  const place = ASKS_WHERE_TO.has(type) && !/^talk-to /i.test(menu) ? /^\w: (.+?)\.?$/.exec(info ?? "")?.[1] : null;
+  return place ? [place, `${place}.`] : undefined;
+};
 // A gate that opens as its guard's lines are read, with nothing asked (50% Luke's on Braindeath Island).
 const GATES_TALKED_THROUGH = new Set([10172]);
 const TRIP_TALK_TICKS = 60;
@@ -885,7 +892,7 @@ class PlayerActions {
       }
       if (landed()) return ok(`${clicked.option} ${clicked.name}`, { clicked });
       if (onDeck()) return ok(`${clicked.option} ${clicked.name}`, { clicked, short: true });
-      const answers = TRIPS_ASKED_FOR.get(transport.menu);
+      const answers = TRIPS_ASKED_FOR.get(transport.menu) ?? whereTo(transport);
       if (answers) {
         const there = () => chebyshev(this.sdk.client.read.getPlayer(), arrive) <= TRIP_DECK_REACH;
         await this._askForTrip(answers, there, Math.min(TRIP_TALK_TICKS, budget()));

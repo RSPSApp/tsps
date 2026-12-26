@@ -225,3 +225,45 @@ test("only the selected Gricoller's can waters the beans", async (t) => {
   assert.equal(can.getMetaValue("farming:water"), 4, "one dose");
   assert.equal(other.getMetaValue("farming:water"), 2, "the first can stays untouched");
 });
+
+// Normal world 512, revision 243, fa746e61c0834004a78ca44d04ed3a17, ticks 11904–11911.
+async function plantBeans(t) {
+  const f = actor(t, 7, [2920, 3424, 0], { items: ["MAGIC_BEANS", "SEED_DIBBER", "WATERING_CAN_8_"] });
+  await h.dispatch(f, { type: "item_on_object", itemId: id("MAGIC_BEANS"), slot: 0, widgetId: 149 << 16,
+    objectId: BEANSTALK.id, x: BEANSTALK.x, y: BEANSTALK.y });
+  for (let i = 0; i < 5 && h.stage(f) === 7; i++) h.tick(f);
+  assert.equal(h.stage(f), 8);
+  assert.equal(f.player.getInventory().getAmount(id("MAGIC_BEANS")), 0);
+  return f;
+}
+
+test("bean planting animates with the mound change and shows the reminder four ticks later", async t => {
+  const f = await plantBeans(t);
+  assert.deepEqual(f.animations.filter(a => a.id === 6584), [{ tick: f.tick, id: 6584 }]);
+  assert.ok(f.calls.some(c => c.tick === f.tick && c.name === "sendVarbit" && c.args[0] === 3714 && c.args[1] === 1));
+  h.ticks(f, 3);
+  assert.equal(h.shown(f), null);
+  h.tick(f);
+  const line = "You plant the beans in the dry ground. Perhaps you should give<br>them some water as well.";
+  assert.equal(f.player.getPacketSender().getChatboxGroupId(), 229);
+  assert.equal(f.player.getDialogueManager().getCurrent().getText(), line);
+  assert.deepEqual(heard(f).filter(s => s.startsWith("You plant")), [line.replace("<br>", " ")]);
+});
+
+test("walking away after planting leaves the mound planted without a late reminder", async t => {
+  const f = await plantBeans(t);
+  await h.dispatch(f, { type: "move", worldX: 2919, worldY: 3424, modifierFlags: 0, run: false });
+  h.ticks(f, 5);
+  assert.equal(h.stage(f), 8);
+  assert.equal(h.shown(f), null);
+  assert.equal(heard(f).some(s => s.startsWith("You plant")), false);
+});
+
+test("the bean reminder cannot replace a newer dialogue", async t => {
+  const f = await plantBeans(t);
+  const other = new h.core.StatementDialogue(0, "Another conversation.");
+  f.player.getDialogueManager().startDialogues(new h.core.DialogueChainBuilder().add(other));
+  h.ticks(f, 5);
+  assert.equal(f.player.getDialogueManager().getCurrent(), other);
+  assert.equal(heard(f).some(s => s.startsWith("You plant")), false);
+});

@@ -1435,8 +1435,7 @@ function registerPlugin(file, api = {}) {
 /**
  * Every dock's shipwright: the cache names each by its port (`sailing_shipwright_<dock>`), and
  * where live captures add them, they stand still on that tile facing that way (Direction.ts:
- * 0 north-west, 1 north, 3 west, 6 south). Shipwright Sarah (Port Khazard) has no capture, so
- * she has no spawn.
+ * 0 north-west, 1 north, 3 west, 6 south).
  */
 const SHIPWRIGHTS = {
   the_pandemonium: ["Junior Jim", 14972, 3058, 2979, 6],
@@ -1444,7 +1443,7 @@ const SHIPWRIGHTS = {
   musa_point: ["Shipwright Sally", 15364, 2946, 3148, 6],
   catherby: ["Shipwright Sophie", 15365, 2805, 3428, 3],
   brimhaven: ["Shipwright Steve", 15366, 2769, 3228, 6],
-  port_khazard: ["Shipwright Sarah", 15367],
+  port_khazard: ["Shipwright Sarah", 15367, 2662, 3155, 1],
   lands_end: ["Shipwright Sasha", 15368, 1510, 3410, 1],
   port_piscarilius: ["Shipwright Spencer", 15369, 1822, 3681, 3],
   civitas_illa_fortis: ["Shipwright Sennia", 15370, 1780, 3125, 0],
@@ -1463,13 +1462,9 @@ test("every port with a shipwright offers Buy-boat, Customise-boat and Recover-b
   const spawns = require("../data/definitions/npc-spawns.json");
   for (const [dockId, [name, id, x, y, direction]] of Object.entries(SHIPWRIGHTS)) {
     assert.equal(Sailing.getDock(dockId)?.shipwright, name, `${dockId}'s shipwright`);
-    assert.deepEqual(Object.keys(shipwright.npcs[name]), ["Buy-boat", "Recover-boat"], name);
+    assert.deepEqual(Object.keys(shipwright.npcs[name]), ["Talk-to", "Buy-boat", "Recover-boat"], name);
     assert.deepEqual(Object.keys(shipyard.npcs[name]), ["Customise-boat"], name);
     const placed = spawns.filter((spawn) => spawn.id === id);
-    if (x === undefined) {
-      assert.equal(placed.length, 0, `${name} has no captured spawn`);
-      continue;
-    }
     assert.deepEqual(placed.map((spawn) => [spawn.x, spawn.y, spawn.level, spawn.direction, spawn.wanderRadius]),
       [[x, y, 0, direction, 0]], `${name} stands still at ${dockId}, facing the captured way`);
   }
@@ -5904,10 +5899,15 @@ test("before Pandemonium a shipwright refuses Buy-boat, Customise-boat and Recov
     assert.deepEqual(starts[0][1].variant, { page: "Shipwright Sam", variant: "before-completing-pandemonium-buy-boat-customise-boat-or-recover-boat" });
     assert.notEqual(player.getInterfaceId?.(), 934, `${option} opens no boat selection`);
   }
-  assert.equal(shipwright.variant({ player, npc, definition }), "before-completing-pandemonium");
-  assert.equal(shipwright.variant({ player, npc, definition: { getName: () => "Junior Jim" } }), null, "Junior Jim stays Pandemonium's");
+  const talk = (name) => {
+    shipwright.emitted.length = 0;
+    const handled = shipwright.npcs[name]["Talk-to"]({ player, npc, definition: { getName: () => name } });
+    return [handled, shipwright.emitted.filter(([event]) => event === "npc-dialogue:start").map(([, start]) => start.variant.variant)];
+  };
+  assert.deepEqual(talk("Shipwright Sam"), [true, ["before-completing-pandemonium"]]);
+  assert.deepEqual(talk("Junior Jim"), [false, []], "Junior Jim stays Pandemonium's");
   pandemonium.complete = true;
-  assert.equal(shipwright.variant({ player, npc, definition }), null, "after the quest, the standard dialogue");
+  assert.deepEqual(talk("Shipwright Sam"), [false, []], "after the quest, the standard dialogue");
 });
 
 // Reclaim uses unlocks, not a prior deposit: these go through the real hold click handler.

@@ -117,3 +117,19 @@ test("a killer who logged out as he fell gets nothing, and nothing is thrown", (
   h.ticks(f, 6);
   assert.deepEqual([h.stage(f), has(f, "METAL_KEY")], [3, 0]);
 });
+
+test("a full pack: the key lies by the captain in the open world, also for a player who has gone into an instance before he falls", async (t) => {
+  for (const gone of [false, true]) {
+    const f = meet(t, { stage: 3, items: Array(28).fill("SPADE") });
+    kill(f);
+    const room = gone ? new h.core.PrivateArea([new h.core.Boundary(CAPTAIN_TILE[0] - 20, CAPTAIN_TILE[0] + 20, CAPTAIN_TILE[1] - 20, CAPTAIN_TILE[1] + 20, 0)]) : null;
+    room?.enter(f.player);
+    h.ticks(f, 8);
+    const [key, ...more] = keysOnFloor(f);
+    assert.ok(key && more.length === 0, "one key");
+    assert.ok(key.getPrivateArea() === null, gone ? "gone" : "there");
+    assert.ok(key.getPosition().equals(new h.core.Location(...CAPTAIN_TILE)));
+    assert.ok(f.player.getPrivateArea() === room, "still in there");
+    room?.leave(f.player, false);
+  }
+});

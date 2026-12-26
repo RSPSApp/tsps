@@ -260,6 +260,8 @@ with the bank's don't pay: the fee is refused. Neither is recorded.
 - Live's chamber is one per player at the real coordinates. Ours is a `PrivateArea` on the shared
   map, so the door's open/close loc swaps aren't sent. The blockers are sent only to the chamber's
   player, and the Hydra is made solid with `NPC.BLOCKS_PLAYERS_FLAG`.
+- The chamber has the dungeon's heat: 4 damage a tick without the boots or the elite diary's reward (Wiki; no recording
+  shows it, see [karuulm-slayer-dungeon.md](karuulm-slayer-dungeon.md)).
 - "The chemical burns you as it cascades over you." (10 recordings, spam, 9-17 damage) doesn't line
   up with any vent or fire tile we can find, so it isn't sent.
 - The first head's projectile `progress` is 64 or 0 in the recordings with no pattern found; ours

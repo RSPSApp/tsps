@@ -1477,15 +1477,6 @@
     "Before a certain event in While Guthix Sleeps:": 1
    }
   },
-  "Dream Mentor": {
-   "scene": {
-    "If the player does not have at least 30,000 coins:": 1,
-    "If the player has a Lunar staff, but has lost any of their Lunar equipment:": 1,
-    "If the player has at least 30,000 coins:": 1,
-    "If the player has enough money:": 1,
-    "If the player has lost their Lunar staff:": 1
-   }
-  },
   "Drew": {
    "own": {
     "If the player does not have any buckets of sand stored:": 1,
@@ -3669,13 +3660,6 @@
    "quest": {
     "After a certain event in While Guthix Sleeps:": 1,
     "Before a certain event in While Guthix Sleeps:": 1
-   },
-   "items": {
-    "If the player does not have at least 30,000 coins:": 1,
-    "If the player has a Lunar staff, but has lost any of their Lunar equipment:": 1,
-    "If the player has at least 30,000 coins:": 1,
-    "If the player has enough money:": 1,
-    "If the player has lost their Lunar staff:": 1
    }
   },
   "Operator": {

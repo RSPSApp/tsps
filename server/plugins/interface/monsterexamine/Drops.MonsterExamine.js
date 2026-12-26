@@ -184,7 +184,7 @@ function buildDrops(source, itemName) {
     const range = quantityRange(entry);
     const missing = context.progression ? 'Progress-based' : 'Not supplied';
     const rules = [...reasons];
-    if (entry.separate_roll) rules.push('A separate roll in addition to the main drops.');
+    if (entry.separate_roll && !entry.pre_roll) rules.push('A separate roll in addition to the main drops.');
     if (probability === null) rules.push(context.progression ? 'The chance depends on earlier reward rolls and your stored progress.'
       : 'A numerical rate is not recorded for this reward.');
     const explanation = rules.join(' ');
@@ -224,11 +224,12 @@ function buildDrops(source, itemName) {
       if (missed === null) break;
     }
   }
+  const replaced = !table.pre_roll_replaces_rolls || !(table.rolls > 1) ? 'a main roll' : table.rolls === 2 ? 'both main rolls' : 'all main rolls';
   each(shownEntries(table.entries), entry => {
     const reasons = [];
     const inMain = !entry.always && !entry.pre_roll && !entry.separate_roll;
     if (!entry.always && chain) reasons.push('Only rolled if the earlier ordered rewards are missed.');
-    if (entry.pre_roll) reasons.push('Rolled before the main drops; a success replaces a main roll.');
+    if (entry.pre_roll) reasons.push(`Rolled before the main drops; a success replaces ${replaced}.`);
     if (entry.bundled) reasons.push('Given together with other items of the same reward.');
     else if (entry.roll_group) reasons.push('One reward is chosen from a shared reward roll.');
     const access = inPreRollGroup(entry) ? groupAccess(entry) : 1;

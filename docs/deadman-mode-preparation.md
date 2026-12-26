@@ -61,6 +61,11 @@ Not built: the Yanille/POH portal and minecart variants, and the unskulled "You 
 
 Iteration: permanent Deadman (world 345) only. A Deadman character attacked in single-way combat holds the PJ window for 24 ticks instead of 20 or 16 (Wiki: Deadman Mode#Changes, 21 January 2026). Multi-combat and the monster PJ timer are unchanged.
 
+Only the player attacked is held, not the one attacking. This is our choice; the sources disagree:
+
+- For it: the Wiki's PJ timer page says the mechanics that hold both players are "NOT applied in the Bounty Hunter or Deadman Mode worlds", and Jagex's Deadman: Annihilation blog (10 November 2025), the newest source, counts from the last hit taken.
+- Against it, all from Jagex and older: Chambers of Xeric (5 January 2017) brought back protection for a player who has been attacking another and names the permanent world; Poll 70 (30 April 2020) takes it away only when the target stands in multi-combat; Deadman: Armageddon - First Look (21 May 2024) gives attacking players a timer of their own.
+
 ## Safety nets and the skulled (`deadman/Survival.DeadmanMode.js`)
 
 Iteration: permanent Deadman (world 345) only. A Deadman character's ring of life and Defence cape effect never fires, and the escape crystal does nothing outside the Theatre of Blood and the Tombs of Amascut (their own units answer it there: not built). While skulled, the Colosseum's tunnel, a private Hueycoatl fight and the Fossil Island rowboat dive are refused (Wiki: Deadman Mode#Changes, 30 August 2023, 13 November 2024, 12 and 26 March 2025). During any combat Death's Office is refused (23 July 2020), and the Theatre of Blood during combat with another player (24 February 2021; its entrance asks that of everyone), until 16 ticks after the last attack. The refusal lines and that time are ours; no recording exists.
@@ -178,7 +183,7 @@ Also: a kill in a single-combat zone gives the killer 1 minute (100 ticks) in wh
 
 Nobody can attack another player inside a raid (the Chambers of Xeric, the Theatre of Blood, the Tombs of Amascut, The Fractured Archive) or a Barbarian Assault game: the Wiki calls "the Barbarian Assault active minigame area and the raid dungeons" the only places outside guarded areas without PvP. Their lobbies and entrances stay open to attack.
 
-Not done: the 500,000 risk near a Deadman chest (chest slice), guards patrolling the town and being attackable only by skulled players, Wizguard damage (the Wiki gives none), multicombat zones, teleporting away also ending the kill grace period (Wiki update history), the client's `deadman_guarded_mode` varbit (12425, not sent), and one guard and one Wizguard spawned next to the player instead of the real guard NPCs.
+Not done: the 500,000 risk near a Deadman chest (chest slice), guards patrolling the town and being attackable only by skulled players, Wizguard damage (the Wiki gives none), multicombat zones, the client's `deadman_guarded_mode` varbit (12425, not sent), and one guard and one Wizguard spawned next to the player instead of the real guard NPCs.
 
 ## Small rules (`deadman/Rules.DeadmanMode.js`)
 

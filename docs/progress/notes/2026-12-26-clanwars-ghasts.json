@@ -1,0 +1,7 @@
+{
+  "item": "Minigames/Clan Wars",
+  "note": "2026-12-26, branch fix/clanwars-ghasts: the ghasts of the Ghastly Swamp attack as the Wiki's Ghast page describes ghasts: 7 attacks in 10 miss, the rest rot a piece of food, or do 1 to 3 damage without any. They made ordinary melee hits of up to 8, rolled against the player's Defence. The page describes ghasts in general; no recording of the arena exists. Checked by server/tests/clan-wars-game.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/minigames/clanwars/Ghasts.ClanWars.js"
+  ]
+}

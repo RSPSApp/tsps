@@ -66,7 +66,7 @@ export class ItemOnGroundManager {
     }
     
 
-    /** World cycles (the client's tick numbers) at which this stack was created,
+    /** World cycles (the client's tick numbers) at which this stack was created or last topped up,
      * goes public (0 if never) and despawns (0 if never), per {@link ItemOnGround.process}. */
     public static getTiming(item: ItemOnGround): { createdTick: number; privateUntilTick: number; expiresTick: number } {
         const cycle = World.getProcessCycle();
@@ -77,7 +77,7 @@ export class ItemOnGroundManager {
         return {
             createdTick,
             privateUntilTick: item.getState() === State.SEEN_BY_PLAYER && item.getgoesGlobal()
-                ? tick(createdTick + this.PUBLIC_REVEAL_DELAY) : 0,
+                ? tick(createdTick + item.getTick() - item.getPrivateTick() + this.PUBLIC_REVEAL_DELAY) : 0,
             expiresTick: item.respawns() || item.isStaticSpawn() ? 0 : tick(createdTick + item.getDespawnDelay()),
         };
     }
@@ -140,7 +140,7 @@ export class ItemOnGroundManager {
         const areaDelay = item.getPrivateArea()?.groundItemDespawnDelay?.(item.getItem().getId());
         if (item.despawnDelay == null && areaDelay != null) item.setDespawnDelay(areaDelay);
         // Check for merge with existing stackables.. A moved stack stays its own: a merge would restart the
-        // other stack's timer and could make an owner-only stack public.
+        // other stack's timer.
         if (!keepLifetime && item.getItem().getDefinition().isStackable()) {
             const merged = this.merge(item);
             if (merged) {
@@ -187,6 +187,18 @@ export class ItemOnGroundManager {
                 continue;
             }
 
+            // Nor does a fresh drop join its owner's pile that everyone can see already, or anyone could take it at
+            // once: rsprox_transcripts/243/923975.txt adds 40 coins at tick 1125 beside 120 from tick 984, and the
+            // two go apart, at 1324 and 1183.
+            if (item_.getState() !== item.getState()) {
+                continue;
+            }
+
+            // An owner-only stack that never turns public must not join one that will, or it would be shown with it.
+            if (item_.getState() === State.SEEN_BY_PLAYER && item_.getgoesGlobal() !== item.getgoesGlobal()) {
+                continue;
+            }
+
             // Modify the existing item.
             if (item_.getItem().getId() === item.getItem().getId()) {
                 if (JSON.stringify(item_.getItem().getMeta() ?? null) !== JSON.stringify(item.getItem().getMeta() ?? null)) {
@@ -198,7 +210,6 @@ export class ItemOnGroundManager {
                 if (recurring || incomingRecurring) {
                     if (!recurring || !incomingRecurring
                         || item_.getRespawnTimer() !== item.getRespawnTimer()
-                        || item_.getState() !== item.getState()
                         || item_.getgoesGlobal() !== item.getgoesGlobal()
                         || item_.isAgingPaused() !== item.isAgingPaused()
                         || item_.getRespawnAmount() + item.getRespawnAmount() > MAX_STACK_AMOUNT) continue;
@@ -211,7 +222,7 @@ export class ItemOnGroundManager {
                 if (recurring) item_.mergeRespawnAmount(item);
                 item_.setOldAmount(oldAmount);
                 if (item.givers) item_.givers = GameConstants.PLAYER_PERSISTENCE.joinGivers(item_.givers, item.givers);
-                item_.restartLifetime();
+                item_.topUpLifetime();
                 ItemOnGroundManager.perform(item_, OperationType.ALTER);
                 return item_;
             }
@@ -463,10 +474,7 @@ export class ItemOnGroundManager {
             : item.loot || item.firedAmmo ? this.MONSTER_DROP_DESPAWN_DELAY : this.DESPAWN_DELAY);
         moved.setEnabledOps(item.getEnabledOps());
         if (roomsTime) moved.restartLifetime();
-        else {
-            moved.setTick(item.getTick());
-            moved.agedCycle = item.getAgedCycle();
-        }
+        else moved.copyAge(item);
         moved.givers = item.givers;
         moved.firedAmmo = item.firedAmmo;
         this.register(moved, true);

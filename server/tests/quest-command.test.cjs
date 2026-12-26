@@ -321,3 +321,40 @@ test("a reset runs the quest's onReset before the stage changes, and a throwing 
   assert.equal(boom.getStage(victim), 0, "a throwing onReset does not keep the stage");
   assert.match(errors.join("\n"), /Reset Boom Probe/, "and the failure is logged");
 });
+
+// The admin panel's Reset (the `quests:admin` event) takes the same path as `::quest <key> reset`.
+test("the panel's reset runs the quest's onReset first, a throwing hook still resets, and other quests are left alone", () => {
+  const seen = [];
+  QuestRuntime.registerQuest(api, {
+    key: "panel_reset_probe", name: "Panel Reset Probe", varpId: 7003, completionValue: 5,
+    onReset: (player) => seen.push(player.getAttribute("quest.panel_reset_probe.stage")),
+  });
+  QuestRuntime.registerQuest(api, {
+    key: "panel_boom_probe", name: "Panel Boom Probe", varpId: 7004, completionValue: 5,
+    onReset: () => { throw new Error("boom"); },
+  });
+  const [probe, boom] = ["panel_reset_probe", "panel_boom_probe"].map((key) => QuestRuntime.getRegisteredQuests().find((quest) => quest.key === key));
+  const player = createPlayer();
+  probe.setStage(player, 3);
+  boom.setStage(player, 2);
+
+  const reset = { player, key: probe.key, action: "reset" };
+  QuestCommand._test.adminQuestRequest(reset);
+  assert.equal(probe.getStage(player), 0);
+  assert.deepEqual(seen, [3], "onReset saw the stage it was leaving");
+  assert.equal(boom.getStage(player), 2, "another quest is untouched");
+  assert.equal(reset.error, undefined);
+
+  const errors = [];
+  const realError = console.error;
+  console.error = (...args) => errors.push(args.join(" "));
+  const second = { player, key: boom.key, action: "reset" };
+  try {
+    QuestCommand._test.adminQuestRequest(second);
+  } finally {
+    console.error = realError;
+  }
+  assert.equal(boom.getStage(player), 0, "a throwing onReset does not keep the stage");
+  assert.equal(second.error, undefined);
+  assert.match(errors.join("\n"), /Panel Boom Probe/, "and the failure is logged");
+});

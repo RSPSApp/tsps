@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Children of the Sun",
+  "note": "2026-12-26, branch fix/children-of-the-sun-cell-talk: the interrogation, which opens by itself on the roof, plays to its end again. Since #10389 it closed as the player came into the cell and they were back on the landing at stage 18, and so did every later talk with Prince Itzla; only Sergeant Tobyn's went on. Twilight's Promise ends its own talks for a player who is moved, and now goes by the page that is being read, not by every page the NPC has. Verified by server/tests/children-of-the-sun-scenes.test.cjs and twilights-promise-leaving.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/TwilightPromise.Quest.js"
+  ]
+}

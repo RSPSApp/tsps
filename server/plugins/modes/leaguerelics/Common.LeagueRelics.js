@@ -224,15 +224,14 @@ function maxHitFor(attacker, target, combatType) {
   return combatType === CombatType.RANGED ? PluginManager.modifyRangedMaxHit(attacker, target, max) : max;
 }
 
-/** Whether the bank would take this item (a free slot, or a stack of it already). */
-function bankHasRoom(player, itemId) {
-  const container = player.getBank(core.Bank.getTabForItem(player, itemId));
-  return container.getFreeSlots() > 0 || container.contains(itemId);
+/** Whether the bank would take all `amount` of this item: a free slot or its placeholder, or a stack of it that stays within the item limit. */
+function bankHasRoom(player, itemId, amount = 1) {
+  return player.getBank(core.Bank.getTabForItem(player, itemId)).getAddableAmount(new core.Item(itemId, amount)) >= amount;
 }
 
-/** Puts a gathered item straight in the bank when it has room; false leaves it with the player. */
+/** Puts a gathered item straight in the bank when it has room for all of it; false banks none and leaves it with the player. */
 function bank(player, itemId, amount) {
-  if (amount <= 0 || !bankHasRoom(player, itemId)) return false;
+  if (amount <= 0 || !bankHasRoom(player, itemId, amount)) return false;
   player.getBank(core.Bank.getTabForItem(player, itemId)).add(new core.Item(itemId, amount), true);
   return true;
 }

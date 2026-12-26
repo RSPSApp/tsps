@@ -1,0 +1,10 @@
+{
+  "item": "Weapons & equipment/Special attacks",
+  "note": "2026-12-26, branch fix/weapon-charge-order: the crystal halberd, Arclight and Efaritay's aid pay their charge on the attack's tick, as the amulet of blood fury does. A hit whose target dies before it lands now costs its charge. A cannonball or a spell no longer costs the halberd one. The rest is as before: a miss costs none, a Sweep costs one, Weaken costs none, an emptied weapon turns inactive when its hit has landed, and a halberd or Arclight hit that comes to nothing on landing gets its charge back. Checked by server/tests/weapon-charge-order.test.cjs with client messages in a loaded world. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/items/CrystalHalberd.plugin.js",
+    "server/plugins/items/Arclight.plugin.js",
+    "server/plugins/items/EfaritaysAid.plugin.js",
+    "server/tests/weapon-charge-order.test.cjs"
+  ]
+}

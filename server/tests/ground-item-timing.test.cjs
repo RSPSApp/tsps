@@ -99,22 +99,33 @@ test("a stack despawning does not delay the next stack's timer", () => withWorld
   assert.deepEqual(lifetime(second), {publicAt: timing.privateUntilTick, goneAt: timing.expiresTick});
 }));
 
-test("a public stack topped up by a stack going public reports its new timer", t => withWorld(() => {
-  const tile = new Location(3224, 3218), sent = [];
+// rsprox_transcripts/243/923975.txt: 120 coins from tick 984 and 40 from 1125 on one tile stay two piles.
+test("a fresh drop stays apart from its owner's public pile, and each goes public and despawns at its own time", t => withWorld(() => {
+  const tile = new Location(3224, 3218), altered = [];
   t.mock.method(ItemOnGroundManager, "perform", (item, type) => {
-    if (type === OperationType.ALTER) sent.push(item.getTiming());
+    if (type === OperationType.ALTER) altered.push(item.getId());
   });
-  const mine = ItemOnGroundManager.registerLocation(player, new Item(995, 10), tile);
-  for (let i = 0; i < 50; i++) cycle();
-  // The owner's public coins on the same tile, later in the list than ours. Added directly:
-  // registering would merge the private stack into it at once instead of when it goes public.
-  const theirs = new ItemOnGround(State.SEEN_BY_EVERYONE, player.getUsername(), tile, new Item(995, 5), false, -1, null);
-  World.getItems().push(theirs);
-  while (!mine.isPendingRemoval()) cycle();
-  assert.equal(theirs.getItem().getAmount(), 15);
-  assert.equal(sent.length, 1);
-  assert.deepEqual(theirs.getTiming(), sent[0]);
-  assert.equal(lifetime(theirs).goneAt, sent[0].expiresTick);
+  let older, newer, topUp;
+  cycle({players: () => { older = ItemOnGroundManager.registerLocation(player, new Item(995, 120), tile); }});
+  const olderTiming = older.getTiming();
+  for (let i = 0; i < 140; i++) cycle();
+  assert.equal(older.getState(), State.SEEN_BY_EVERYONE);
+  cycle({players: () => { newer = ItemOnGroundManager.registerLocation(player, new Item(995, 40), tile); }});
+  assert.notEqual(newer.getId(), older.getId());
+  assert.deepEqual([older.getItem().getAmount(), newer.getItem().getAmount()], [120, 40]);
+  assert.deepEqual([older.getState(), newer.getState()], [State.SEEN_BY_EVERYONE, State.SEEN_BY_PLAYER]);
+  assert.deepEqual(altered, [], "the public pile is not topped up");
+  // A second fresh drop joins the private pile, not the public one listed before it.
+  cycle({players: () => { topUp = ItemOnGroundManager.registerLocation(player, new Item(995, 5), tile); }});
+  assert.equal(topUp.getId(), newer.getId());
+  assert.deepEqual([older.getItem().getAmount(), newer.getItem().getAmount()], [120, 45]);
+  const newerTiming = newer.getTiming();
+  assert.equal(newerTiming.expiresTick - newerTiming.privateUntilTick, 201, "the top-up a tick later moves only its end");
+  while (newer.getState() === State.SEEN_BY_PLAYER && !newer.isPendingRemoval()) cycle();
+  assert.equal(World.getProcessCycle(), newerTiming.privateUntilTick);
+  assert.ok(!newer.isPendingRemoval() && World.getItems().includes(older), "two public piles");
+  assert.equal(lifetime(older).goneAt, olderTiming.expiresTick);
+  assert.equal(lifetime(newer).goneAt, newerTiming.expiresTick);
 }));
 
 test("public, owner-only, merged and permanent stacks follow the server's rules", () => withWorld(() => {
@@ -133,8 +144,78 @@ test("public, owner-only, merged and permanent stacks follow the server's rules"
   assert.equal(coins.getTiming().createdTick, now() - 41);
   ItemOnGroundManager.registers(player, new Item(995, 5));
   assert.equal(coins.getItem().getAmount(), 15);
-  // The top-up restarts the timer with this cycle as its first tick, as a new drop's does.
-  assert.deepEqual(coins.getTiming(), {createdTick: now() - 1, privateUntilTick: now() + 99, expiresTick: now() + 299});
+  // The top-up restarts the despawn timer with this cycle as its first tick, as a new drop's does. The pile still
+  // turns public by its first drop, 40 cycles ago.
+  assert.deepEqual(coins.getTiming(), {createdTick: now() - 1, privateUntilTick: now() + 59, expiresTick: now() + 299});
+}));
+
+// rsprox_transcripts/243/920587.txt, adamant arrows (despawn=200): on 1556,3888 the first lands at tick 20425, the last
+// top-up is at 20449 and the arrow of 20536 is a new pile; the first pile goes at 20648. On 1557,3887 one from 20305
+// is topped up until 20404, and the arrow of 20407 is a new pile.
+for (const [phase, first, topUps, fresh] of [
+  ["players", 20425, [20449], 20536], ["tasks", 20425, [20437, 20449], 20536], ["players", 20305, [20350, 20403], 20407],
+]) test(`a top-up restarts only the despawn timer: ${phase}, first drop ${first}, new pile ${fresh}`, () => withWorld(() => {
+  const tile = new Location(3225, 3218), arrow = 890, start = World.getProcessCycle() + 1 - first;
+  const at = () => World.getProcessCycle() - start;
+  const drop = () => {
+    let pile;
+    cycle({[phase]: () => { pile = ItemOnGroundManager.registerLocation(player, new Item(arrow, 1), tile, undefined, {despawnDelay: 200}); }});
+    return pile;
+  };
+  const pile = drop();
+  for (const topUp of topUps) {
+    while (at() < topUp - 1) cycle();
+    assert.equal(drop(), pile, `joins at ${topUp}`);
+    assert.equal(pile.getTiming().privateUntilTick - start, first + 99);
+    assert.equal(pile.getTiming().expiresTick - start, topUp + 199);
+  }
+  while (pile.getState() === State.SEEN_BY_PLAYER) cycle();
+  assert.equal(at(), first + 99, "public by its first drop");
+  while (at() < fresh - 1) cycle();
+  const next = drop();
+  assert.notEqual(next, pile);
+  assert.deepEqual([pile.getItem().getAmount(), next.getItem().getAmount()], [1 + topUps.length, 1]);
+  assert.equal(next.getState(), State.SEEN_BY_PLAYER, "the new drop is the owner's alone for its own 100 ticks");
+  assert.equal(next.getTiming().privateUntilTick - start, fresh + 99);
+  assert.equal(lifetime(pile).goneAt - start, topUps.at(-1) + 199);
+}));
+
+test("an owner-only stack that never goes public stays apart from one that will, whichever lands first", () => withWorld(() => {
+  for (const [x, firstGlobal] of [[3226, true], [3227, false]]) {
+    const tile = new Location(x, 3218), put = (amount, goesGlobal) =>
+      ItemOnGroundManager.registerLocation(player, new Item(995, amount), tile, undefined, {goesGlobal});
+    const first = put(10, firstGlobal);
+    for (let i = 0; i < 50; i++) cycle();
+    const second = put(5, !firstGlobal);
+    assert.notEqual(second, first);
+    const [open, kept] = firstGlobal ? [first, second] : [second, first];
+    assert.equal(put(1, true), open);
+    assert.equal(put(1, false), kept);
+    while (open.getState() === State.SEEN_BY_PLAYER) cycle();
+    assert.equal(kept.getState(), State.SEEN_BY_PLAYER);
+    assert.equal(kept.getTiming().privateUntilTick, 0);
+  }
+}));
+
+test("a topped-up stack that is relocated still goes public by its first drop", () => withWorld(() => {
+  const tile = new Location(3222, 3218), area = {};
+  const pile = ItemOnGroundManager.registerLocation(player, new Item(995, 10), tile, area);
+  for (let i = 0; i < 40; i++) cycle();
+  assert.equal(ItemOnGroundManager.registerLocation(player, new Item(995, 5), tile, area), pile);
+  const timing = pile.getTiming();
+  assert.equal(timing.expiresTick - timing.privateUntilTick, 240);
+  for (let i = 0; i < 10; i++) cycle();
+  const moved = ItemOnGroundManager.relocate(pile, new Location(3229, 3218), null);
+  assert.deepEqual(moved.getTiming(), timing);
+  assert.deepEqual(lifetime(moved), {publicAt: timing.privateUntilTick, goneAt: timing.expiresTick});
+}));
+
+test("a stack that is public at once has no owner-only time to keep, topped up or not", () => withWorld(() => {
+  const put = () => ItemOnGroundManager.registerLocation(player, new Item(995, 5), new Location(3228, 3218), undefined, {public: true});
+  const pile = put();
+  for (let i = 0; i < 150; i++) cycle();
+  assert.equal(put(), pile);
+  assert.deepEqual(pile.getTiming(), {createdTick: World.getProcessCycle() - 1, privateUntilTick: 0, expiresTick: World.getProcessCycle() + 299});
 }));
 
 test("ground item views sent to the client carry the timing", () => withWorld(() => {
@@ -253,10 +334,10 @@ test("two stacks of one stackable relocated to one tile stay apart, each with it
   assert.deepEqual(a.getTiming(), {...olderTiming, privateUntilTick: 0});
   assert.deepEqual(b.getTiming(), newerTiming);
   assert.deepEqual([a.getState(), b.getState()], [State.SEEN_BY_EVERYONE, State.SEEN_BY_PLAYER]);
-  // The owner-only stack goes public at its own first tick, not 100 after the move (it then joins the public
-  // stack on the tile, as any stack going public does).
+  // The owner-only stack goes public at its own first tick, not 100 after the move, and stays its own.
   while (b.getState() === State.SEEN_BY_PLAYER && !b.isPendingRemoval()) cycle();
   assert.equal(World.getProcessCycle(), newerTiming.privateUntilTick);
+  assert.deepEqual([a.getItem().getAmount(), b.getItem().getAmount()], [100, 50]);
 }));
 
 

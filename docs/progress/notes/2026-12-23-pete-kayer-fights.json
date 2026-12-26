@@ -1,0 +1,9 @@
+{
+  "item": "Minigames/Last Man Standing",
+  "note": "2026-12-23, issue https://github.com/RSPSApp/tsps/issues/7855: both fights with Pete Kayer are built, so all eight of his challenges are: Pete's Penultimate Challenge and Pete's Final Challenge, with the player's own load-outs, Pete's outfits, food, special attacks, freezes and prayers, his vouchers and the first ancient fabric. How often he does what is ours (docs/pete-kayers-challenges.md). Verified by server/tests/pete-kayers-fights.test.cjs. Task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/minigames/petekayer/Fight.PeteKayer.js",
+    "server/plugins/minigames/petekayer/Rival.PeteKayer.js",
+    "server/tests/pete-kayers-fights.test.cjs"
+  ]
+}

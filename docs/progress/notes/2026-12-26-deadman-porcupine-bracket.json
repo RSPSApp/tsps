@@ -1,0 +1,7 @@
+{
+  "item": "Account types & game modes/Deadman Mode",
+  "note": "2026-12-26, branch fix/deadman-porcupine-bracket: an active Sigil of the Porcupine deals 2 damage back per hit taken up to combat level 80 and 4 from 81; it dealt 4 at every level. The Wiki (Sigil of the Porcupine) gives 2 on the 3-60 and 61-80 worlds and 4 on the 81-95 and 96+ ones; going by the wearer's own combat level on our single world is ours. Checked by server/tests/sigils-activated.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/items/sigils/Activated.Sigils.js"
+  ]
+}

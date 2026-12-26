@@ -1,0 +1,9 @@
+{
+  "item": "Bosses/Royal Titans",
+  "note": "2026-12-26, branch fix/royal-titans-unique-roll: a unique from Branda or Eldric (staff crown, prayer scroll or giantsoul amulet) now takes the place of both standard drops, as the Wiki says and as in 23 of 23 recorded uniques (rsprox 235/03398 and 235/03402, Grid Master). It came with one standard drop. A unique's chance follows the share of the damage, as the Wiki and docs/royal-titans.md say. Clues and Bran are rolled as before. Existing task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/bosses/royaltitans/Corpse.RoyalTitans.js",
+    "server/plugins/npcs/NpcDrops.plugin.js",
+    "server/tests/royal-titans-primary-rolls.test.cjs"
+  ]
+}

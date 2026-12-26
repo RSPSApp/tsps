@@ -14,16 +14,15 @@ function threat(player) {
 }
 
 /** A new opponent has seen what the player holds already. */
-function start(session) {
-  Object.assign(session, { shown: null, shownFor: 0, prayed: threat(session.player) });
+function start(session, style = threat(session.player)) {
+  Object.assign(session, { shown: null, shownFor: 0, prayed: style });
 }
 
 /**
  * What the opponents have seen by now (`session.prayed`). This runs before the tick's clicks, so with a `reaction` of 1
- * a weapon is only unseen in the very tick it is drawn, and with 2 also in the next.
+ * a weapon is only unseen in the very tick it is drawn, and with 2 also in the next. `style`: what he takes from it.
  */
-function watch(session, reaction) {
-  const style = threat(session.player);
+function watch(session, reaction, style = threat(session.player)) {
   session.shownFor = style === session.shown ? session.shownFor + 1 : 1;
   session.shown = style;
   if (session.shownFor >= reaction) session.prayed = style;

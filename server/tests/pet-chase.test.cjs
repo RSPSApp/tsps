@@ -166,6 +166,26 @@ test("before Doris a hell-rat leaves only ashes (Wiki), and after Dave is freed 
   }
 });
 
+test("what a hell-rat leaves lies in the basement for a player who is at home by then", async (t) => {
+  const House = require("../plugins/skills/construction/House.Construction");
+  const { createDefaultHouseSave } = require("../plugins/skills/construction/StorageState.Construction");
+  const f = hunt(t, { roll: 0 });
+  f.player.setAttribute("construction:house", { ...createDefaultHouseSave(), owned: true });
+  f.player.getSession().sendClientPacket = () => true;
+  t.after(() => House.releaseHouse(f.player, true));
+  await tick(f, true);
+  for (let at = 1; at <= 3; at++) await tick(f);
+  assert.equal(floor(f).length, 0);
+  assert.equal(House.enterHouse(f.player, false), true);
+  h.tick(f); // the tick of the catch
+  assert.ok(f.player.getPrivateArea() && gone(f));
+  const loot = floor(f);
+  assert.equal(loot.length, 2, "ashes and a spice");
+  for (const pile of loot) {
+    assert.ok(pile.getPrivateArea() === null && pile.getPosition().equals(new h.core.Location(3081, 9887, 0)), pile.getItem().getDefinition().getName());
+  }
+});
+
 test("a rat killed by a cat picked up before the praise still counts", async (t) => {
   const f = hunt(t, { roll: 0 });
   await tick(f, true);

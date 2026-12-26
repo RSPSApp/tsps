@@ -20,6 +20,8 @@ export class ItemOnGround {
     owner: string | null;
     item: Item;
     tick: number;
+    /** Ticks this stack had lain there before its last top-up started {@link tick} again: it still turns public by its first drop. */
+    private ticksBeforeTopUp = 0;
     goesGlobal: boolean;
     pendingRemoval: boolean;
     respawnTimer: number = -1;
@@ -75,7 +77,7 @@ export class ItemOnGround {
                 // persist for a full 300 ticks before removal.
                 if (this.state == State.SEEN_BY_PLAYER
                     && this.getgoesGlobal()
-                    && this.getTick() >= ItemOnGroundManager.PUBLIC_REVEAL_DELAY) {
+                    && this.getPrivateTick() >= ItemOnGroundManager.PUBLIC_REVEAL_DELAY) {
 
                     // We make the item despawn for the owner before re-sending it as public.
                     if (this.getOwner() != null) {
@@ -85,16 +87,8 @@ export class ItemOnGround {
                         }
                     }
 
-                    // Check if we need to merge this ground item.
-                    // This basically puts together two stackables that are on the same tile.
-                    if (this.getItem().getDefinition().isStackable()) {
-                        if (ItemOnGroundManager.merge(this)) {
-                            this.setPendingRemoval(true);
-                            return;
-                        }
-                    }
-
-                    // Spawn the item globally.
+                    // Spawn the item globally. It stays a pile of its own beside an older public one: each goes at its
+                    // own time (see ItemOnGroundManager.merge), and joining would start the older one's timer again.
                     this.setState(State.SEEN_BY_EVERYONE);
                     ItemOnGroundManager.perform(this, OperationType.CREATE);
                     return;
@@ -113,7 +107,7 @@ export class ItemOnGround {
     }
 
     /**
-     * Starts (or restarts, for a merge) the stack's lifetime with the current cycle as its first tick,
+     * Starts the stack's lifetime with the current cycle as its first tick,
      * as live counts it: rsprox_transcripts/232/03202.txt deletes a despawn=75 bowl 74 ticks after its add.
      * A stack the ground-item pass still ages this cycle gets that tick from {@link process}; one added or
      * topped up after its pass (a player's drop) counts it here.
@@ -126,6 +120,29 @@ export class ItemOnGround {
         } else {
             this.tick = 0;
         }
+    }
+
+    /**
+     * Starts the stack's lifetime again for a top-up, but not its owner-only time, which counts from the first drop:
+     * rsprox_transcripts/243/920587.txt drops arrows on 1556,3888 at tick 20425 and tops them up until 20449; the
+     * arrow of 20536 starts a new pile, and the first one goes at 20648, 199 ticks after its last top-up.
+     */
+    public topUpLifetime(): void {
+        const age = this.getPrivateTick();
+        this.restartLifetime();
+        this.ticksBeforeTopUp = age - this.tick;
+    }
+
+    /** Ticks since the stack's first drop, which its owner-only time counts; {@link getTick} counts from the last top-up. */
+    public getPrivateTick(): number {
+        return this.ticksBeforeTopUp + this.tick;
+    }
+
+    /** Takes over the age of `other`, the same stack before a move. */
+    public copyAge(other: ItemOnGround): void {
+        this.tick = other.tick;
+        this.ticksBeforeTopUp = other.ticksBeforeTopUp;
+        this.agedCycle = other.agedCycle;
     }
 
     public getAgedCycle(): number {

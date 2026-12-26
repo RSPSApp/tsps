@@ -82,6 +82,29 @@ test("sailTo keeps the boat off Crandor's reefs, which lie on the shortest way t
   assert.equal(seen.sailed.success, true, seen.sailed.message);
 });
 
+// A long leg passes the rocks north of Wyrmscraig, (2577, 2357): steered by its far end alone the boat drifted onto them and stayed there.
+test("sailTo keeps to its route on a long leg: past the rocks north of Wyrmscraig", async (t) => {
+  const to = { x: 2568, y: 2295 };
+  const s = await scenario(t, { at: [3069, 2987], skills: { sailing: 99, construction: 50 }, quests: { all: "complete" }, boat: "raft" });
+  const seen = {};
+  const run = await s.run(async (sdk) => {
+    const { read, actions } = sdk.client;
+    await actions.waitForTicks(4);
+    await actions.interactLoc(/^Gangplank$/, "Board");
+    await actions.waitForTicks(4);
+    await actions.interactLoc(/^Helm$/, "Navigate");
+    await actions.waitForTicks(2);
+    // In stages of 250 ticks, each planned from where the last one ended: the fourth is the one that ran aground.
+    for (let stage = 0; stage < 8 && (!seen.sailed || seen.sailed.reason === "timeout"); stage++) {
+      seen.sailed = await actions.sailTo(to.x, to.y, 4, { timeoutTicks: 250 });
+    }
+    seen.at = read.boatAt(read.self());
+  }, { maxTicks: 2400 });
+  assert.equal(run.error ?? null, null);
+  assert.equal(seen.sailed.success, true, seen.sailed.message);
+  assert.ok(Math.max(Math.abs(seen.at.x - to.x), Math.abs(seen.at.y - to.y)) <= 5, JSON.stringify(seen.at));
+});
+
 test("a player aboard sees the creatures on the sea round the boat: a current duck, followed and collected", async (t) => {
   const s = await scenario(t, { at: [3069, 2987], skills: { sailing: 50, construction: 50 }, quests: { all: "complete" }, inventory: ["Current duck"], boat: "raft" });
   const seen = {};
@@ -115,4 +138,55 @@ test("a player aboard sees the creatures on the sea round the boat: a current du
   assert.equal(seen.followed.success, true, seen.followed.message);
   assert.ok(seen.stopped, "the duck where it stopped is in view");
   assert.equal(seen.back, true, "collected from the deck");
+});
+
+// The game's own list of sea creatures is used here only to check the reading, never by the planner.
+test("the water the planner goes round is that of the game's aggressive sea creatures, and of nothing on land", async (t) => {
+  const s = await scenario(t, { at: [3069, 2987], spawns: true });
+  new (require("../dist/game/definition/loader/impl/NpcDefinitionLoader").NpcDefinitionLoader)().load();
+  const { BoatManager, NpcDefinition, NpcSpawnDefinition } = s.core;
+  const seaCreatures = new Set(require("../plugins/skills/sailing/data/sea-combat.json").creatures.map((creature) => creature.npc));
+  const watched = require("../plugins/player-sdk/data/SeaCreatures.PlayerSdk").watchedBy(s.core);
+  const met = { sea: new Set(), land: new Set() };
+  for (const spawn of NpcSpawnDefinition.all()) {
+    const definition = NpcDefinition.forId(spawn.getId()), at = spawn.getPosition();
+    if (at.getZ() !== 0 || !definition?.isAggressive() || !definition.isAttackable() || !BoatManager.isSailable(at.getX(), at.getY(), 0)) continue;
+    const sea = seaCreatures.has(spawn.getId());
+    met[sea ? "sea" : "land"].add(definition.getName());
+    assert.equal(watched(at.getX(), at.getY()), sea, `${definition.getName()} at ${at.getX()},${at.getY()}`);
+  }
+  assert.ok(met.sea.size >= 8, [...met.sea].join(", "));
+  assert.ok(met.land.has("Pirate") && met.land.has("Mugger"), [...met.land].join(", "));
+});
+
+test("the way to Dognose Island keeps out of the tiger sharks' reach", async (t) => {
+  const TIGER_SHARK = 15198, NOTICES = 8; // tiles from the boat at which an aggressive sea creature takes it on
+  const dock = { x: 3069, y: 2987 }, southOfKaramja = { x: 2770, y: 2880 }, island = { x: 3061, y: 2638 };
+  const s = await scenario(t, { at: [dock.x, dock.y], skills: { sailing: 50, construction: 50 }, quests: { all: "complete" }, boat: "raft", spawns: true });
+  new (require("../dist/game/definition/loader/impl/NpcDefinitionLoader").NpcDefinitionLoader)().load(); // which of them are aggressive
+  const { BoatManager, NpcSpawnDefinition } = s.core;
+  const sharks = NpcSpawnDefinition.all().filter((spawn) => spawn.getId() === TIGER_SHARK).map((spawn) => spawn.getPosition());
+  let route = null;
+  const run = await s.run(async (sdk) => {
+    const { actions, queries } = sdk.client;
+    await actions.waitForTicks(4);
+    await actions.interactLoc(/^Gangplank$/, "Board");
+    await actions.waitForTicks(4);
+    BoatManager.teleport(BoatManager.getBoatAboard(s.player), { fineX: southOfKaramja.x * 128, fineY: southOfKaramja.y * 128, angle: 0 });
+    await actions.waitForTicks(2);
+    route = queries.planSail(island.x, island.y, { tolerance: 4 });
+  }, { maxTicks: 60 });
+  assert.equal(run.error ?? null, null);
+  assert.ok(sharks.length > 20, "their spawns are loaded");
+  assert.equal(route.result, "planned", route.reason);
+  let from = southOfKaramja;
+  for (const to of route.waypoints) {
+    const steps = Math.max(Math.abs(to.x - from.x), Math.abs(to.y - from.y));
+    for (let i = 0; i <= steps; i++) {
+      const x = from.x + ((to.x - from.x) * i) / steps, y = from.y + ((to.y - from.y) * i) / steps;
+      const near = sharks.find((shark) => Math.max(Math.abs(shark.getX() - x), Math.abs(shark.getY() - y)) <= NOTICES);
+      assert.equal(near, undefined, `a shark lives by (${Math.round(x)}, ${Math.round(y)})`);
+    }
+    from = to;
+  }
 });

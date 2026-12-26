@@ -209,6 +209,49 @@ test("Endless Harvest: twice the ore, log or fish, banked, with the second resou
   }
 });
 
+/** Every slot of every bank tab taken by something else. */
+function fillBank(player) {
+  for (let tab = 0; tab < core.Bank.TOTAL_BANK_TABS; tab++) {
+    if (tab === core.Bank.BANK_SEARCH_TAB_INDEX) continue;
+    const slots = player.getBank(tab).getItems();
+    for (let slot = 0; slot < slots.length; slot++) slots[slot] = new core.Item(I.TINDERBOX, 1);
+  }
+}
+
+test("a bank stack near the item limit, or a full bank, takes nothing it can't hold all of: the resource stays with the gatherer", () => {
+  const MAX = 2147483647;
+  const room = (player, itemId, skill) => emit("storage:room", { player, itemId, skill, room: false }).room;
+  // Two ores a rock: room for one is not enough.
+  const near = cases(ENDLESS_HARVEST).relic;
+  const bank = near.getBank(0);
+  bank.add(new core.Item(I.IRON_ORE, MAX - 1), false);
+  assert.equal(room(near, I.IRON_ORE, Skill.MINING), false, "a full inventory stops the mining");
+  const request = gather(near, I.IRON_ORE, 1, Skill.MINING, 35);
+  assert.deepEqual([request.stored, bank.getAmount(I.IRON_ORE), near.getInventory().getAmount(I.IRON_ORE)], [0, MAX - 1, 1],
+    "Mining hands over its own ore, and the second one is in the inventory");
+  bank.deleteNumber(I.IRON_ORE, 1);
+  assert.equal(room(near, I.IRON_ORE, Skill.MINING), true);
+  assert.equal(gather(near, I.IRON_ORE, 1, Skill.MINING, 35).stored, 1);
+  assert.equal(bank.getAmount(I.IRON_ORE), MAX, "both fit to the limit exactly");
+
+  const full = cases(ENDLESS_HARVEST).relic;
+  fillBank(full);
+  assert.equal(room(full, I.IRON_ORE, Skill.MINING), false);
+  assert.equal(gather(full, I.IRON_ORE, 1, Skill.MINING, 35).stored, 0);
+  assert.equal(full.getInventory().getAmount(I.IRON_ORE), 1);
+
+  // The Echo axe's fifteen shafts have no room: the log is banked as it is, without the Fletching XP.
+  const axe = cases(LUMBERJACK, 5, "ECHO_AXE").relic;
+  itemActions.get("Echo axe").Toggle({ player: axe });
+  axe.getBank(0).add(new core.Item(I.ARROW_SHAFT, MAX - 14), false);
+  const fletching = xp(axe, Skill.FLETCHING);
+  assert.equal(gather(axe, I.LOGS, 1, Skill.WOODCUTTING, 25).stored, 1);
+  assert.deepEqual([banked(axe, I.ARROW_SHAFT), banked(axe, I.LOGS), xp(axe, Skill.FLETCHING)], [MAX - 14, 1, fletching]);
+  axe.getBank(0).add(new core.Item(I.LOGS, MAX - 1), false);
+  assert.equal(room(axe, I.LOGS, Skill.WOODCUTTING), false, "neither the shafts nor the log fit");
+  assert.equal(gather(axe, I.LOGS, 1, Skill.WOODCUTTING, 25).stored, 0, "the log is the chopper's to carry");
+});
+
 test("Trickster: sure thieving, agility, hunter and firemaking, tripled pouches, doubled noted loot, a repeat, nine logs", () => {
   const who = cases(TRICKSTER);
   const target = { name: "Man", low: 50, high: 240, xp: 8 };

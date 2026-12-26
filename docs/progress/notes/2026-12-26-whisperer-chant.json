@@ -1,0 +1,4 @@
+{
+  "item": "Bosses/The Forgotten Four",
+  "note": "2026-12-26, branch fix/whisperer-chant: fully disturbing the Whisperer's soul chant now shows the soul impact (2468) on the player and on her, with area sound 7310, on the message's tick (rsprox 3299 t15712 and t15856, Grid Master). A partial or failed chant shows 2468 outside the Shadow Realm too (3281, 3285). Live's three-tick wait before a full result, its rewards and the bind after it is not built. Checked by server/tests/whisperer.test.cjs. Task statuses unchanged."
+}

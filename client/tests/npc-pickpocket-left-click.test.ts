@@ -21,7 +21,7 @@ const knight = { ...vm.context.npcTypeLoader.load(385), id: KNIGHT, name: "Knigh
 Object.setPrototypeOf(knight, Object.getPrototypeOf(vm.context.npcTypeLoader.load(385)));
 const types = { load: (id: number) => (id === KNIGHT ? knight : vm.context.npcTypeLoader.load(id)) };
 
-function worldMenu(npcAttackOption: number, localPlayerCombatLevel: number, typeId = KNIGHT, visibility = 0, debugId = false) {
+function worldMenu(npcAttackOption: number, localPlayerCombatLevel: number, typeId = KNIGHT, visibility = 0, debugId = false, enabledOps?: number) {
     const tileX = 2427, tileY = 3078, mapId = ((tileX >> 6) << 8) | (tileY >> 6);
     const localX = ((tileX & 63) << 7) + 64, localY = ((tileY & 63) << 7) + 64;
     const input = { getInteractionMouseX: () => 100, getInteractionMouseY: () => 100,
@@ -35,7 +35,7 @@ function worldMenu(npcAttackOption: number, localPlayerCombatLevel: number, type
         controlledPlayerServerId: 1, menuState: new MenuState(), settings: {}, menuActiveSimpleEntries: [],
         npcEcs: { isActive: () => true, isLinked: () => true, getSize: () => 1, getMapId: () => mapId,
             getX: () => localX, getY: () => localY, getNpcTypeId: () => typeId, getServerId: () => 5,
-            getLevel: () => 0, queryByTile: () => [1] },
+            getLevel: () => 0, queryByTile: () => [1], getEnabledOps: () => enabledOps },
         playerEcs: { getAllActiveIndices: () => [], getServerIdForIndex: () => undefined, getIndexForServerId: () => 0,
             getCombatLevel: () => localPlayerCombatLevel, getTeam: () => 0, getX: () => 0, getY: () => 0, getLevel: () => 0, getName: () => "" },
     };
@@ -67,6 +67,19 @@ function menu(npcAttackOption: number, localPlayerCombatLevel: number) {
     return { leftClick: chooseDefaultMenuEntry(entries, {})?.option,
         lowered: entries.filter(entry => entry.deprioritized).map(entry => entry.option).sort() };
 }
+
+test("options the server switched off for one NPC leave its menu, and the left click", () => {
+    const shown = (enabledOps?: number) => {
+        const entries = worldMenu(2, 126, KNIGHT, 0, false, enabledOps);
+        return { leftClick: chooseDefaultMenuEntry(entries, {})?.option,
+            options: entries.filter(entry => entry.npcServerId === 5).map(entry => entry.option).sort() };
+    };
+    assert.deepEqual(shown(), { leftClick: "Attack", options: ["Attack", "Examine", "Pickpocket"] }, "nothing sent: all of them");
+    assert.deepEqual(shown(0x1f), shown());
+    assert.deepEqual(shown(0b11101), { leftClick: "Pickpocket", options: ["Examine", "Pickpocket"] }, "Attack off");
+    assert.deepEqual(shown(0b00010), { leftClick: "Attack", options: ["Attack", "Examine"] }, "Pickpocket off");
+    assert.deepEqual(shown(0), { leftClick: "Walk here", options: ["Examine"] }, "all off: Examine stays");
+});
 
 test("a varbit-hidden NPC contributes no options even when debug IDs are enabled", () => {
     const base = types.load(14054);

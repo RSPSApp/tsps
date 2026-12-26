@@ -1,0 +1,7 @@
+{
+  "item": "Account types & game modes/Deadman Mode",
+  "note": "2026-12-26, branch fix/deadman-grace-teleport: the minute in which a permanent Deadman killer cannot be attacked now ends when they teleport away (Wiki, Deadman Mode changelog, 7 December 2017), on the teleport's landing. Walking, a ladder's or instance entrance's move and a refused teleport do not end it. Checked by server/tests/deadman-pvp-brackets-safezones.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/modes/deadman/Attack.DeadmanMode.js"
+  ]
+}

@@ -15,7 +15,7 @@ const ATTACK_RISK = 100_000;
 const SKULL_SECONDS = 5 * 60;
 
 // Wiki: killing a player in a single-combat zone grants a 1-minute grace period in which the killer cannot be
-// attacked; attacking, dying or logging out loses it. 100 ticks = 60 s.
+// attacked; attacking, dying or logging out loses it, and so does teleporting away (Wiki changelog, 7 December 2017). 100 ticks = 60 s.
 const GRACE_TICKS = 100;
 // Wiki: the skull timer does not deplete in an instance or "when standing on the same tile for over around a minute".
 const STILL_TICKS = 100;
@@ -101,6 +101,11 @@ function death({ player, killer }) {
   killer.setAttribute(GRACE_ATTRIBUTE, core.World.getProcessCycle() + GRACE_TICKS);
 }
 
+/** Every teleport that lands (`teleport:landed`); walking, a refused teleport and entering an instance send nothing. */
+function teleported({ player }) {
+  player.setAttribute(GRACE_ATTRIBUTE, 0);
+}
+
 function logout({ player }) {
   player.setAttribute(GRACE_ATTRIBUTE, 0);
   standing.delete(player);
@@ -135,6 +140,7 @@ module.exports = function attach(pluginApi) {
   api.onCanAttack(canAttack);
   api.onPlayerDeath(death);
   api.onPlayerLogout(logout);
+  api.onCustomEvent("teleport:landed", teleported);
   api.onCustomEvent("player:skull-hold", holdSkull);
   api.onCustomEvent("combat:pvp-skull", skullEverywhere);
   api.onCustomEvent("wilderness:attack-policy", deferWilderness);

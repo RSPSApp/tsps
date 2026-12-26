@@ -1,0 +1,4 @@
+{
+  "item": "Skills/Crafting",
+  "note": "2026-12-26, branch fix/limestone-failure: carving limestone below level 40 Crafting can fail: about 33% of the time at level 12, falling to never at 40, the limestone becomes a rock for 1.5 XP (Wiki, Limestone and Rock (limestone)). The straight line between the two levels and the failed carve's chat line are ours. Checked by server/tests/limestone-brick-crafting.test.cjs. Task statuses unchanged."
+}

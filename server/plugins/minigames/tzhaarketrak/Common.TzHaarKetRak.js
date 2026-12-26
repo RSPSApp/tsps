@@ -182,14 +182,19 @@ function completedAllSix(player) {
   return true;
 }
 
+/** The league `player`'s character is in (LeagueMode's `league:profile`), or 0. */
+function leagueOf(player) {
+  const query = { player, league: null };
+  api?.emitCustomEvent?.("league:profile", query);
+  return Number(query.league) || 0;
+}
+
 /**
  * Whether `player` is a character of a league where Ket-Rak waives the Inferno and offers the
  * Leagues-only Challenge (LeagueMode's `league:profile`, one of the data's `leagues`).
  */
 function inLeague(player) {
-  const query = { player, league: null };
-  api?.emitCustomEvent?.("league:profile", query);
-  return (data?.leagues ?? []).includes(Number(query.league));
+  return (data?.leagues ?? []).includes(leagueOf(player));
 }
 
 /** TzKal-Zuk defeated at least once (the Inferno's own completion count). */
@@ -212,7 +217,7 @@ function honorific(player) {
 
 module.exports = {
   init, later, cycle, toLocation, fade, closeFade, sendVarbit, setBusy, inShuffleMode, holdMusic, silence, playSong, survivedTime, formatTicks, formatCentis, ordinal, message, NUMBER_WORDS, randomInt, inBox, completions, completedAllSix, defeatedZuk, caste, honorific,
-  inLeague, completionsAttribute, PET_UNLOCK_ATTRIBUTE, MET_ATTRIBUTE, BEST_TIMES_ATTRIBUTE, LAST_COMPLETED_ATTRIBUTE, SIX, INFINITE, SPECIAL, INFINITE_BEST_ATTRIBUTE,
+  inLeague, leagueOf, completionsAttribute, PET_UNLOCK_ATTRIBUTE, MET_ATTRIBUTE, BEST_TIMES_ATTRIBUTE, LAST_COMPLETED_ATTRIBUTE, SIX, INFINITE, SPECIAL, INFINITE_BEST_ATTRIBUTE,
   get api() { return api; },
   get core() { return core; },
   get data() { return data; },

@@ -24,6 +24,7 @@ before(async () => {
   Karuulm.register({
     core,
     registerArea: (registered) => { area = registered; },
+    onCustomEvent() {},
     emitCustomEvent(name, request) {
       if (name === "diary:is-reward-claimed" && request.diary === "kourend" && request.tier === "elite") {
         request.claimed = eliteClaimed.has(request.player);
@@ -120,7 +121,7 @@ test("the real diary plugin's claimed elite Kourend & Kebos reward protects; a h
   const Diaries = require("../plugins/achievements/AchievementDiaries.plugin");
   const api = PluginManager.createApi("KaruulmExtremeHeatTest");
   Diaries.register(api);
-  Karuulm.register({ ...api, core, registerArea() {}, emitCustomEvent: api.emitCustomEvent.bind(api) });
+  Karuulm.register({ ...api, core, registerArea() {}, onCustomEvent() {}, emitCustomEvent: api.emitCustomEvent.bind(api) });
   const { isProtected } = Karuulm._test;
   const elite = player(1312, 10216, 0);
   elite.setAttribute("achievement-diaries:rewards", { kourend: ["easy", "medium", "hard", "elite"] });

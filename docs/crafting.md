@@ -109,7 +109,8 @@ Recording ids refer to the capture database at https://rsprox.net/database.
   The brick takes the first limestone's slot, whichever limestone was used (recording 690 tick 300:
   used on slot 14, brick in slot 12); `human_limestonecutting` plays, "You use the chisel on the
   limestone and carve it into a building block." is spam, 6 Crafting XP, no sound. The Wiki gives
-  level 12.
+  level 12, and a failure below level 40, about 33% of the time at 12: the limestone becomes a rock
+  for 1.5 XP.
 - **Wall of flame fuse** (ticks; rsprox 1157 rev 237.1, raw sha256 3efbb079...b484: use 3260, prompt 3262, choice 3266,
   messages 3268, 3271, 3274; rsprox 3342 rev 235.1, raw sha256 35030e04...232e: no greegree use 4251 and box 4252, one pair
   use 4451, prompt 4452, choice 4454, message 4456): onyx or a zenyte shard used on the wall (4765/4766, the Ape Atoll pit; the
@@ -222,8 +223,9 @@ Recording ids refer to the capture database at https://rsprox.net/database.
 
 - Gem sickles: the Wiki's Crafting levels (48/56/64) are marked unverified, so none is checked;
   the refusal without a chisel is ours (no capture).
-- Limestone bricks never fail: the Wiki says a heavy-handed carve below level 40 makes a rock
-  (1.5 XP), but nothing gives the rate or the line. The level-12 refusal line is ours.
+- Limestone bricks: the failure chance between levels 12 and 40 (a straight line between the
+  Wiki's two points), the failed carve's chat line and the level-12 refusal line are ours. No
+  recording shows a failure.
 - Limestone bricks: two uses sent in one tick both carve on that tick. Recording 690 tick 302 answered
   the second one tick later; one capture, cause unknown.
 - Recipes made by using an item on an object (a facility) are not in the coverage test.

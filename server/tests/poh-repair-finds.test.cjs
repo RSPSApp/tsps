@@ -4,7 +4,8 @@
 // tick 1231 a broken arrow on the bench plays seq 3654 and answers "You repair the arrow and find it is an iron arrow."
 // in a message box (the iron arrow replaces it in its slot, 8 Fletching experience); tick 1080 damaged armour on the
 // bench: "You need an armour repair stand to repair armour."; tick 884 Torag's hammers: "That can't be repaired.".
-// The odds are the Wiki's (Jagex's success charts and drop rates); the stand also repairs swords and armour.
+// The odds are the Wiki's (Jagex's success charts and drop rates); the whetstone also repairs swords (Wiki, Whetstone),
+// the stand swords and armour.
 process.env.DISABLE_PLAYER_BOTS = "1";
 const assert = require("node:assert/strict");
 const path = require("node:path");
@@ -16,6 +17,7 @@ const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 
 const BENCH = 6800; // poh_repair_1
+const WHETSTONE = 6801; // poh_repair_2
 const STAND = 6802; // poh_repair_3
 const ITEMS = { BROKEN_ARROW: 687, BROKEN_STAFF: 689, RUSTY_SWORD: 686, DAMAGED_ARMOUR: 697, BROKEN_ARMOUR: 698,
   IRON_ARROW: 884, STAFF: 1379, IRON_LONGSWORD: 1293, IRON_PLATEBODY: 1115, IRON_PLATELEGS: 1067, IRON_PLATESKIRT: 1081, TORAGS_HAMMERS: 4958 };
@@ -134,6 +136,36 @@ test("a rusty sword on the stand: 25 Smithing experience; the bench leaves it al
   assert.equal(f.slot(), ITEMS.IRON_LONGSWORD);
 });
 
+test("the whetstone mends arrows, staves and swords with the same chances, results and experience", (t) => {
+  const f = fixture(t);
+  rolls(t, 0, 0);
+  assert.equal(f.use(WHETSTONE, ITEMS.BROKEN_ARROW), true);
+  assert.equal(f.slot(), ITEMS.IRON_ARROW);
+  assert.equal(f.xp(core.Skill.FLETCHING), 8);
+  rolls(t, 0, 0);
+  assert.equal(f.use(WHETSTONE, ITEMS.BROKEN_STAFF, 4), true);
+  assert.equal(f.slot(4), ITEMS.STAFF);
+  assert.equal(f.xp(core.Skill.CRAFTING), 14);
+  rolls(t, 100 / 256, 0); // the sword's chart at level 1: mends below 101/256
+  assert.equal(f.use(WHETSTONE, ITEMS.RUSTY_SWORD, 5), true);
+  assert.equal(f.slot(5), ITEMS.IRON_LONGSWORD);
+  assert.equal(f.xp(core.Skill.SMITHING), 25);
+  rolls(t, 101 / 256);
+  assert.equal(f.use(WHETSTONE, ITEMS.RUSTY_SWORD, 6), true);
+  assert.equal(f.p.getInventory().getItems()[6]?.getId?.() ?? -1, -1, "broken");
+  assert.equal(f.xp(core.Skill.SMITHING), 25);
+  assert.equal(f.boxes.length, 4);
+});
+
+test("the whetstone leaves armour alone", (t) => {
+  const f = fixture(t);
+  f.use(WHETSTONE, ITEMS.DAMAGED_ARMOUR);
+  f.use(WHETSTONE, ITEMS.BROKEN_ARMOUR, 4);
+  assert.equal(f.slot(), ITEMS.DAMAGED_ARMOUR);
+  assert.equal(f.slot(4), ITEMS.BROKEN_ARMOUR);
+  assert.equal(f.xp(core.Skill.SMITHING), 0);
+});
+
 test("damaged armour on the stand becomes a platebody; broken armour becomes legs or a skirt", (t) => {
   const f = fixture(t);
   rolls(t, 0, 0);
@@ -148,11 +180,13 @@ test("damaged armour on the stand becomes a platebody; broken armour becomes leg
   assert.equal(f.xp(core.Skill.SMITHING), 75);
 });
 
-test("outside a house the bench and stand do nothing", (t) => {
+test("outside a house the bench, whetstone and stand do nothing", (t) => {
   const f = fixture(t, { inHouse: false });
   f.use(BENCH, ITEMS.BROKEN_ARROW);
   f.use(STAND, ITEMS.RUSTY_SWORD, 4);
+  f.use(WHETSTONE, ITEMS.RUSTY_SWORD, 5);
   assert.equal(f.slot(), ITEMS.BROKEN_ARROW);
   assert.equal(f.slot(4), ITEMS.RUSTY_SWORD);
+  assert.equal(f.slot(5), ITEMS.RUSTY_SWORD);
   assert.deepEqual(f.messages, []);
 });

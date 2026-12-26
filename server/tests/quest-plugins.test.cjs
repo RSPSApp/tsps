@@ -11333,6 +11333,7 @@ function lassarHarness() {
             groundItems.set(`${entry.id}@${entry.x},${entry.y}`, entry);
           },
           deregister: (item) => { groundRemoved.push(item); groundItems.delete(`${item.id}@${item.x},${item.y}`); },
+          ownedBy: () => [...groundItems.values()].map(({ id }) => ({ getItem: () => new core.Item(id, 1) })),
         })
           : target[prop],
   });
@@ -11355,7 +11356,8 @@ function lassarHarness() {
       deleteNumber: (id, amount) => counts.set(id, Math.max(0, (counts.get(id) ?? 0) - amount)),
       getFreeSlots: () => 20,
     }),
-    getEquipment: () => ({ getItems: () => equipment }),
+    getEquipment: () => ({ getItems: () => equipment, getAmount: (id) => equipment.filter((item) => item?.getId() === id).length }),
+    getBanks: () => [],
     getPacketSender: () => new Proxy({}, { get: (_target, key) => layers[key] ?? ((...args) => {
       if (key === 'sendVarbit') varbits.set(args[0], args[1]);
       if (key === 'sendSoundEffect') sounds.push(args[0]);
@@ -11895,7 +11897,9 @@ test('Dragon Slayer II rowboat build consumes the Wiki supplies and uses the rea
       if (prop === 'onPlayerProcess') return (handler) => playerProcesses.push(handler);
       if (prop === 'onCustomEvent') return (name, handler) => custom.set(name, [...(custom.get(name) ?? []), handler]);
       if (prop === 'emitCustomEvent') return (name, payload) => {
-        if (name === 'ferries:travel') ferryRoutes.push(payload.route);
+        if (name !== 'ferries:travel') return;
+        ferryRoutes.push(payload.route);
+        payload.handled = true;
       };
       return target[prop];
     },
@@ -11934,6 +11938,13 @@ test('Dragon Slayer II rowboat build consumes the Wiki supplies and uses the rea
     sendMessage: (message) => messages.push(message),
     moveTo: (location) => { destination = [location.getX(), location.getY(), location.getZ()]; playerLocation = { x: destination[0], y: destination[1], z: destination[2] }; },
   };
+  const ferryData = require('../plugins/world/data/ferries.json').routes;
+  /** What the Ferries plugin does as a trip lands; its fade is in dragon-slayer-ii-lithkren-crossing.test.cjs. */
+  const land = (route) => {
+    player.moveTo(new api.core.Location(...ferryData[route].to));
+    for (const handler of custom.get('ferries:arrived')) handler({ player, route });
+    for (const handler of playerProcesses) handler({ player });
+  };
   const buildEvent = {
     player, objectId: 29916, clickType: 1,
     definition: { id: O.ROWBOAT_SPACE, getInteractions: () => ['Build'] },
@@ -11949,7 +11960,11 @@ test('Dragon Slayer II rowboat build consumes the Wiki supplies and uses the rea
   destination = undefined;
   const startedOn = player.getLocation();
   for (const handler of custom.get('npc-dialogue:action')) handler({ player: freeToAct(player), startedOn, stepId: 'wKz-eF' });
-  assert.deepEqual(destination, [3559, 4004, 0]);
+  assert.deepEqual(ferryRoutes, ['lithkren'], 'Dallas rows over by the ferry service');
+  assert.equal(destination, undefined, 'the ferry service owns the move');
+  assert.equal(attributes.get('dragon-slayer-ii:lithkren-arrived'), undefined, 'not there before the boat lands');
+  land('lithkren');
+  assert.deepEqual(destination, [3583, 3973, 0], 'the shore, not the fortress stairs (rsprox.net 711 t5876)');
   assert.deepEqual(sentVarbits, [[6104, 65], [6104, 70]], 'Dallas\u2019 departure dialogue updates the native Lithkren quest milestone');
   assert.equal(attributes.get('dragon-slayer-ii:lithkren-arrived'), true);
   playerLocation = { x: 3549, y: 10448, z: 0 };
@@ -11961,7 +11976,7 @@ test('Dragon Slayer II rowboat build consumes the Wiki supplies and uses the rea
     location: { x: 3547, y: 10482, z: 0 },
   }), true, 'the deep-lab entrance cannot bypass the diary and dragon-key steps');
   assert.match(messages.at(-1), /completed dragon key/);
-  assert.deepEqual(destination, [3559, 4004, 0], 'a premature Enter leaves the player in the key-vault corridor');
+  assert.deepEqual(destination, [3583, 3973, 0], 'a premature Enter leaves the player in the key-vault corridor');
   const climb = { player, objectId: O.STAIRCASE_169,
     object: { getLocation: () => ({ getX: () => 3549, getY: () => 10469, getZ: () => 0 }) }, handled: false };
   const lithkrenStairs = custom.get('ladders:climb').find((handler) => handler.name === 'climbLithkrenNorthStairs');
@@ -11989,7 +12004,6 @@ test('Dragon Slayer II rowboat build consumes the Wiki supplies and uses the rea
   assert.ok(messages.includes('You successfully build the boat.'));
 
   // The built rowboat crosses while the quest is in progress, and stays usable afterwards.
-  const ferryData = require('../plugins/world/data/ferries.json').routes;
   for (const route of ['lithkren', 'lithkren-back']) {
     assert.deepEqual(
       [ferryData[route].style, ferryData[route].teleport, ferryData[route].fadeIn, ferryData[route].close, ferryData[route].minimap],
@@ -12007,8 +12021,10 @@ test('Dragon Slayer II rowboat build consumes the Wiki supplies and uses the rea
     definition: { id: O.ROWBOAT_14, getInteractions: () => ['Travel'] },
     location: { x: 3658, y: 3848, z: 0 },
   }), true);
-  assert.deepEqual(destination, [3559, 4004, 0], 'during the quest the boat lands at Dallas\' courtyard');
-  assert.deepEqual(ferryRoutes, [], 'the quest landing is not a ferry route');
+  assert.equal(destination, undefined, 'the ferry service owns the move');
+  assert.deepEqual(ferryRoutes, ['lithkren'], 'during the quest the boat takes the same trip');
+  land('lithkren');
+  assert.deepEqual(destination, [3583, 3973, 0], 'and lands on the shore');
 
   attributes.set('quest.dragon_slayer_ii.stage', 14);
   playerLocation = { x: 3660, y: 3849, z: 0 };
@@ -12869,7 +12885,7 @@ function synapseFixture() {
  api.sendMultiChatboxPrompt=(p,title,...pairs)=>prompt=pairs;
  const inventory={getItems:()=>items,contains:id=>items.some(i=>i.getId()===id),getAmount:id=>items.filter(i=>i.getId()===id).length,refreshItems(){},deleteNumber:(id,n)=>{while(n--){const at=items.findIndex(i=>i.getId()===id);assert(at>=0);items.splice(at,1);}}};
  const player={getInventory:()=>inventory,getEquipment:()=>({getItems:()=>items,refreshItems(){}}),getAttribute:k=>attrs.get(k),setAttribute:(k,v)=>attrs.set(k,v),getHitpoints:()=>99,getLocation:()=>position,isRegistered:()=>registered,sendMessage:m=>messages.push(m),performAnimation:a=>anims.push(a.getId?a.getId():a.id),getDialogueManager:()=>({startDialogues:c=>dialogues.push(c)}),getPacketSender:()=>({sendTypedMessage(){},sendSound:id=>sounds.push(id)}),getCombat:()=>({getHitQueue:()=>({addPendingDamage:d=>damage.push(...d)})}),getSkillManager:()=>({getCurrentLevel:s=>current.get(s)??99,getMaxLevel:s=>base.get(s)??99,addExperience:(s,n)=>xp.push([s,n]),stopSkillable(){}})};
- const arc=require('../plugins/items/Arclight.plugin');arc.register({core:api.core,emitCustomEvent(){},onItemOnObject(){},onItemOnItem(){},onItemAction(){},onCombatHitResolved(){},sendMultiChatboxPrompt:(p,title,...pairs)=>prompt=pairs});
+ const arc=require('../plugins/items/Arclight.plugin');arc.register({core:api.core,emitCustomEvent(){},onCustomEvent(){},persistAttribute(){},onItemOnObject(){},onItemOnItem(){},onItemAction(){},onCombatHitResolved(){},sendMultiChatboxPrompt:(p,title,...pairs)=>prompt=pairs});
  const f=require('../plugins/quests/wgs/Rewards.WhileGuthixSleeps')({api,stage:()=>progress,held:(p,id)=>inventory.contains(id),val:(p,k)=>attrs.get(k)||0,ATTRIBUTES:[]});
  const add=id=>{const i=new api.core.Item(id,1);items.push(i);return i;};
  /** Runs a submitted 1-tick task until it stops; returns the ticks it took. */
@@ -12944,8 +12960,11 @@ test('normal Arclight hits spend charges and preserve infusion at zero; special 
  const equipment=[];equipment[t.api.core.Equipment.WEAPON_SLOT]=sword;t.player.getEquipment=()=>({getItems:()=>equipment,refreshItems(){}});t.player.isPlayer=()=>true;t.player.getAsPlayer=()=>t.player;
  t.api.core.CombatSpecial={getById:()=>({getCombatMethod:()=>special})};
  const hit=(accurate,damage,method=normal)=>({isAccurate:()=>accurate,getTotalDamage:()=>damage,getCombatType:()=>t.api.core.CombatType.MELEE,getCombatMethod:()=>method});
- for(const h of[hit(false,0),hit(true,0),hit(true,5,special)])t.arc._test.hitResolved({attacker:t.player,hit:h});assert.deepEqual(t.arc.state(sword),{charges:1,infusion:300});
- t.arc._test.hitResolved({attacker:t.player,hit:hit(true,5)});assert.equal(sword.getId(),I.ARCLIGHT_INACTIVE_);assert.deepEqual(t.arc.state(sword),{charges:0,infusion:301});
+ const queue=h=>t.arc._test.hitQueued({player:t.player,hit:h}),land=h=>t.arc._test.hitResolved({attacker:t.player,hit:h});
+ for(const h of[hit(false,0),hit(true,0),hit(true,5,special)]){queue(h);land(h);assert.equal(sword.getId(),I.ARCLIGHT);assert.deepEqual(t.arc.state(sword),{charges:1,infusion:300});}
+ // The charge is paid on the attack's tick; the emptied sword turns inactive when that hit has landed.
+ const last=hit(true,5);queue(last);assert.equal(sword.getId(),I.ARCLIGHT);assert.deepEqual(t.arc.state(sword),{charges:0,infusion:301});
+ land(last);assert.equal(sword.getId(),I.ARCLIGHT_INACTIVE_);assert.deepEqual(t.arc.state(sword),{charges:0,infusion:301});
 });
 
 test('Song of the Elves returns from the Enchanted Valley to Lletya with Lord Amlodd', () => {
@@ -15105,6 +15124,8 @@ test('completed Lunar Diplomacy players can replace a lost Seal of Passage from 
     const player = {
       getAttribute: (key) => key === 'quest.lunar_diplomacy.stage' ? 190 : 0,
       getInventory: () => ({ getAmount: () => 0 }),
+      getEquipment: () => ({ getAmount: () => 0 }),
+      getBanks: () => [],
     };
     const event = { player, npcId: api.core.NpcIdentifiers.BRUNDT_THE_CHIEFTAIN_6, clickType: 1, handled: false };
     assert.equal(talkToBrundt(event), true);
@@ -15453,7 +15474,8 @@ test('after leaving the dream the Oneiromancer replaces the kindling and vial, a
   const { api, handlers } = mockApi();
   loadLunarPlugin(api);
   const variant = handlers.variant.at(-1);
-  const condition = handlers.condition.at(-1);
+  // As PluginManager.emitNpcDialogueCondition: the first handler with an answer gives it.
+  const condition = (event) => handlers.condition.map((handler) => handler(event)).find((answer) => typeof answer === 'boolean') ?? null;
   const action = handlers.custom.get('npc-dialogue:action').at(-1);
   const LUNAR_STAFF = api.core.ItemIdentifiers.LUNAR_STAFF;
   const ONEIROMANCER = api.core.NpcIdentifiers.ONEIROMANCER;
@@ -18756,7 +18778,8 @@ test('Entry Verzik phase caps run before damage so lethal hits cannot skip a pha
   };
   const raid = { player, boss: npc, room: 5, phase: 0 };
   entry._test.NPC_RAIDS.set(npc, { raid });
-  const hit = { getTotalDamage: () => amount, setTotalDamage: (value) => { amount = value; } };
+  const splat = { getDamage: () => amount, setDamage: (value) => { amount = value; } };
+  const hit = { getHits: () => [splat], updateTotalDamage() {} };
   assert.equal(handlers.npcHitModify.length, 1, 'registers the damage gate before NPC HP is reduced');
   handlers.npcHitModify[0]({ npc, hit });
   assert.equal(amount, 10, 'non-Dawnbringer phase-zero damage is capped before impact');
@@ -18843,7 +18866,8 @@ test('Entry Verzik queued overkill deaths advance phases and only the live 600 H
   assert.equal(handlers.npcBeforeDeath.length,1);
   assert.equal(handlers.npcDeath.length,1);
 
-  const hit={getTotalDamage:()=>amount,setTotalDamage:value=>{amount=value;}};
+  const splat={getDamage:()=>amount,setDamage:value=>{amount=value;}};
+  const hit={getHits:()=>[splat],updateTotalDamage(){}};
   handlers.npcHitModify[0]({npc,hit});
   assert.equal(amount,0,'a second queued overkill hit is suppressed at the one-HP boundary');
 
@@ -21664,6 +21688,7 @@ test('Song of the Elves battles wait for the briefing and use the real headquart
     leave(mobile) { mobile.area = null; this.members = this.members.filter(m => m !== mobile); }
     isDestroyed() { return false; }
     postLeave() {}
+    add() {}
   }
   api.core = { ...api.core, PrivateArea: BattleArea };
   const spawned = [];

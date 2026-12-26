@@ -300,6 +300,26 @@ test("Personal Banker: half the resources at two pieces, all of them at three, t
   assert.equal(emit("storage:room", { player, itemId: I.RAW_PYRE_FOX, skill: core.Skill.HUNTER, room: false }).room, false);
 });
 
+test("Personal Banker: what the bank's stack can't hold goes to the inventory or the floor instead", (t) => {
+  const MAX = 2147483647;
+  t.mock.method(core.ItemOnGroundManager, "registers", (player, item) => ground.push([player, item.getId(), item.getAmount()]));
+  const player = shattered("fullstack");
+  equip(player, F.messageInABottle, F.justDruid, F.smithingDouble, F.alchemaniac, F.deeperPockets); // two of each, all banked
+  Math.random = () => 0.3;
+  const room = () => emit("storage:room", { player, itemId: I.TIN_ORE, skill: core.Skill.MINING, room: false }).room;
+  player.getBank(0).add(new core.Item(I.TIN_ORE, MAX - 1), false);
+  assert.equal(room(), false, "two ores to bank and room for one");
+  gather(player, "MINING", I.TIN_ORE, 17.5);
+  assert.deepEqual([banked(player, I.TIN_ORE), player.getInventory().getAmount(I.TIN_ORE)], [MAX - 1, 2]);
+  player.getInventory().adds(I.BRONZE_BAR, player.getInventory().getFreeSlots());
+  gather(player, "MINING", I.TIN_ORE, 17.5);
+  assert.deepEqual([banked(player, I.TIN_ORE), ground.reduce((sum, [, id, amount]) => sum + (id === I.TIN_ORE ? amount : 0), 0)], [MAX - 1, 2]);
+  player.getBank(0).deleteNumber(I.TIN_ORE, 1);
+  assert.equal(room(), true);
+  gather(player, "MINING", I.TIN_ORE, 17.5);
+  assert.equal(banked(player, I.TIN_ORE), MAX, "both fit to the limit exactly");
+});
+
 test("the effects compose: Chef's Catch cooks every piece Greedy Gatherer brings, and Personal Banker banks them", () => {
   const player = shattered("composer");
   equip(player, F.chefsCatch, F.messageInABottle, F.smithingDouble, F.alchemaniac, F.deeperPockets);

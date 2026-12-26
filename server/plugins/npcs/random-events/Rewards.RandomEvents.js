@@ -34,7 +34,8 @@ function give(api, player, rewards, { alwaysPrivate = false, source = null } = {
       continue;
     }
     api.getItemOnGroundManager().registerLocation(player, item, player.getLocation().clone(), undefined, {
-      goesGlobal: !alwaysPrivate && definition.isTradeable(),
+      // Between players, not the Exchange: a mystery box's flyer trades though it isn't sold there.
+      goesGlobal: !alwaysPrivate && definition.isPlayerTradeable(),
       despawnDelay: LIFETIME_TICKS,
     });
     player.sendMessage(`Your reward is: ${amount} - it has been placed ${HIGHLIGHT}on the ground</col>.`);

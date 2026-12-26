@@ -235,6 +235,49 @@ test("a kill in single combat gives the killer 1 minute grace; attacking, dying 
   assert.equal(verdict(third, killer), core.CanAttackResponse.CAN_ATTACK, "logging out ends it");
 });
 
+test("teleporting away ends the kill grace; walking, an entrance's move and a refused teleport do not", async (t) => {
+  const { ClientConnection } = require("../dist/net/NetworkBuilder");
+  const killer = fighter(t, OPEN_GROUND), victim = fighter(t, OPEN_GROUND), third = fighter(t, OPEN_GROUND);
+  const messages = [];
+  t.mock.method(killer, "sendMessage", (text) => { messages.push(String(text)); });
+  const TABLET = I.VARROCK_TELEPORT;
+  killer.getInventory().setItem(2, new core.Item(TABLET, 2));
+  const connection = new ClientConnection({ kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} });
+  connection.player = killer;
+  const tick = (n) => { for (let i = 0; i < n; i++) { core.World.processCycle = (core.World.processCycle + 1) & 0x7fffffff; core.TaskManager.process(); } };
+  const breakTablet = async () => {
+    await connection.dispatch([{ type: "inventory_action", widgetId: 149 << 16, itemId: TABLET, slot: 2, option: "Break", optionIndex: 1 }]);
+    connection.processTurnPackets();
+  };
+  const graced = () => verdict(third, killer) === core.CanAttackResponse.CANT_ATTACK_IN_AREA;
+
+  PM.emitPlayerDeath({ player: victim, killer, handled: false });
+  assert.ok(graced(), "setup: grace granted");
+  killer.getMovementQueue().walkStep(1, 0);
+  killer.getMovementQueue().process();
+  assert.notEqual(killer.getLocation().getX(), OPEN_GROUND[0], "setup: walked a step");
+  assert.ok(graced(), "walking keeps it");
+  killer.moveTo(new core.Location(OPEN_GROUND[0] + 5, OPEN_GROUND[1], 0));
+  killer.needsPlacement = false; // the player update clears it
+  assert.ok(graced(), "a ladder's or an instance entrance's move keeps it");
+
+  t.mock.method(killer.getCombat(), "ticksSinceAttacked", () => 0);
+  await breakTablet();
+  tick(10);
+  assert.match(messages.at(-1), /^You must be out of combat for another/);
+  assert.equal(killer.getInventory().getAmount(TABLET), 2);
+  assert.ok(graced(), "a refused teleport keeps it");
+
+  killer.getCombat().ticksSinceAttacked.mock.restore();
+  await breakTablet();
+  assert.equal(killer.isTeleportingReturn(), true, "setup: the tablet starts the teleport");
+  tick(10);
+  assert.notEqual(killer.getLocation().getX(), OPEN_GROUND[0] + 5, "setup: landed elsewhere");
+  // Varrock is a guarded town: back on open ground, only the grace could still refuse the attack.
+  killer.setLocation(new core.Location(...OPEN_GROUND, 0));
+  assert.equal(verdict(third, killer), core.CanAttackResponse.CAN_ATTACK, "teleporting away ends it");
+});
+
 test("the skull counts down, but stands still in an instance and after a minute on one tile", (t) => {
   const p = fighter(t, OPEN_GROUND);
   CombatFactory.skull(p, require("../dist/game/model/SkullType").SkullType.WHITE_SKULL, 600);

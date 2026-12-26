@@ -118,7 +118,7 @@ for (const { place, question, refusal, to } of [
   });
 }
 
-test("before the quest is complete Transport talks (ours)", async (t) => {
+test("before the quest is started Transport talks (ours)", async (t) => {
   const f = actor(t, "mos", 0);
   await h.talk(f, f.npc, TRANSPORT);
   const byTransport = h.shown(f);
@@ -163,19 +163,22 @@ test("his brainless body in the basement only babbles and never moves the quest"
   }
 });
 
-const TO_MOS = [3681, 2963, 0], TO_HARMONY = [3788, 2830, 0];
+// The quest's trips land where the later ones do (RSProx 20261225T122747-4522a0d ticks 1097 and 1380).
+const TO_MOS = [3678, 2963, 0], TO_HARMONY = [3785, 2826, 0];
 /** What accepting his trip does during the quest: the stage, the stage after it, and where it goes from each place. */
 const QUEST_TRIPS = [
   { stage: 1, after: 1, mos: TO_HARMONY, harmony: TO_MOS },
-  { stage: 5, after: 5, mos: TO_HARMONY, harmony: BESIDE.harmony }, // no menu: the talk itself ends on Harmony
-  { stage: 6, after: 7, mos: TO_MOS, harmony: TO_MOS },
-  ...[7, 8, 9, 10, 11, 12, 13].map((stage) => ({ stage, after: stage, mos: TO_MOS, harmony: TO_MOS })),
-  { stage: 14, after: 15, mos: TO_HARMONY, harmony: TO_HARMONY },
+  { stage: 5, after: 5, mos: TO_HARMONY, harmony: BESIDE.harmony },
+  { stage: 6, after: 7, mos: TO_HARMONY, harmony: TO_MOS },
+  ...[7, 8, 9, 10, 11, 12, 13].map((stage) => ({ stage, after: stage, mos: TO_HARMONY, harmony: TO_MOS })),
+  { stage: 14, after: 15, mos: TO_HARMONY, harmony: BESIDE.harmony }, // ours: he is where the doctor went already
   { stage: 15, after: 15, mos: TO_HARMONY, harmony: TO_MOS },
   { stage: 16, after: 16, mos: TO_HARMONY, harmony: TO_MOS },
   { stage: 17, after: 18, mos: TO_HARMONY, harmony: TO_MOS }, // the good news itself sets 18
   { stage: 18, after: 18, mos: TO_HARMONY, harmony: TO_MOS },
 ];
+/** From the doctor's arrival on Transport needs no talk (tick 3450). */
+const NO_TALK_FROM = 15;
 
 /** What his talk at Mos Le'Harmless asks for before the gas: the book, read, and a worn holy symbol. */
 function readyForTheGas(f) {
@@ -190,24 +193,37 @@ for (const { stage, after: wanted, ...trips } of QUEST_TRIPS) {
       for (const option of [TALK_TO, TRANSPORT]) {
         const f = actor(t, place, stage);
         if (stage === 5) readyForTheGas(f);
+        if (option === TRANSPORT && stage >= NO_TALK_FROM) {
+          await f.connection.dispatch([{ type: "npc_option", index: f.npc.getIndex(), clickType: option }]);
+          assertTrip(f, landing(f), to);
+          assert.deepEqual([h.stage(f), f.said], [stage, []]);
+          continue;
+        }
         const said = await h.converse(f, () => h.talk(f, f.npc, option));
         if (stage === 5) {
           assert.equal(h.shown(f), null, `no menu at ${place}`);
-          assert.equal(said[0], place === "mos" ? "Brother Tranquility: Do you have the book?" : said.at(-1));
-          assert.match(said.at(-1), /: Quickly, the pirates have released the gas!/);
+          if (place === "mos") {
+            assert.equal(said[0], "Brother Tranquility: Do you have the book?");
+            assert.equal(said.at(-1), "Brother Tranquility: Excellent! Back to Harmony!");
+            h.ticks(f, 5);
+          }
+          assert.match(`${f.said.at(-1).who}: ${f.said.at(-1).text}`, /: Quickly, the pirates have released the gas!/, "as he lands");
           assert.equal(h.stage(f), wanted);
           assert.deepEqual(at(f), to, `${place}, option ${option}`);
           continue;
         }
+        if (stage === 1 && place === "mos") { // ticks 1113-1114: he asks nothing again
+          assert.deepEqual(said, ["Brother Tranquility: Hello there, all ready to go to the island?", "Brother Tranquility: I'll just transport us there now."]);
+          h.ticks(f, 5);
+          assert.deepEqual([h.stage(f), at(f)], [wanted, to]);
+          continue;
+        }
         const what = `stage ${stage} at ${place}, option ${option}: ${said.at(-2)}`;
         const yes = h.shown(f).text.split("|")[0];
-        assert.match(yes, stage === 1 ? { mos: /^Yes\.$/, harmony: /^Could you take me back to port\?$/ }[place] : /^Yes,? please\.$/, what);
+        assert.match(yes, stage === 1 ? /^Could you take me back to port\?$/ : /^Yes,? please\.$/, what);
         if (stage >= 15 && place === "mos") assert.match(said.at(-2), /take you (to Harmony|back to the island)\?$/, what);
-        const answered = await h.converse(f, () => h.choose(f, yes));
-        if (stage === 1 && place === "mos") {
-          assert.equal(answered.at(-1), "Brother Tranquility: Anyway, I'll just use the teleport spell I created. Let's go!", what);
-        }
-        h.ticks(f, 3);
+        await h.converse(f, () => h.choose(f, yes));
+        h.ticks(f, 6);
         assert.equal(h.stage(f), wanted, what);
         assert.deepEqual(at(f), to, what);
       }
@@ -220,15 +236,6 @@ test("at stage 5 at port without the book he sends the player for it", async (t)
   const said = await h.converse(f, () => h.talk(f, f.npc, TALK_TO));
   assert.equal(said.at(-1), "Brother Tranquility: Oh, well hurry to the Edgeville Monastery and get it. We haven't got a moment to lose!");
   assert.equal(h.stage(f), 5);
-  assert.deepEqual(at(f), BESIDE.mos);
-});
-
-test("at stage 1 at port, \"No.\" leaves the player and the quest where they are", async (t) => {
-  const f = actor(t, "mos", 1);
-  const said = await h.converse(f, () => h.talk(f, f.npc, TALK_TO), ["No."]);
-  assert.equal(said[0], "Brother Tranquility: Excuse me...oh, it's you.");
-  assert.equal(said.at(-1), "PLAYER: Well good luck with that.");
-  assert.equal(h.stage(f), 1);
   assert.deepEqual(at(f), BESIDE.mos);
 });
 
@@ -286,6 +293,7 @@ test("the world's Dr Fenkenstrain lists his equipment, takes it and operates", a
   for (const id of IMPLEMENTS) inventory.add(new core.Item(id, 1), false);
   inventory.add(new core.Item(SKULL_STAPLE, 30), false);
   await doctorTalk(f);
+  h.ticks(f, 6);
   assert.equal(h.stage(f), 17);
   assert.equal(inventory.getAmount(SKULL_STAPLE), 0);
   assert.ok((await doctorTalk(f)).some((line) => line.startsWith("Dr Fenkenstrain: ")), "and talks once it is done");

@@ -179,7 +179,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [The Giant Dwarf](giant-dwarf/README.md) | untested |  |  |  | 1 |
 | [The Golem](the-golem/README.md) | 🔄 in progress | 2026-11-24 | agent | claude-opus-5-5 |  |
 | [The Grand Tree](grand-tree/README.md) | 🔁 needs recheck | 2026-10-29 | agent | claude-haiku-5-5 | 4 |
-| [The Great Brain Robbery](great-brain-robbery/README.md) | untested |  |  |  |  |
+| [The Great Brain Robbery](great-brain-robbery/README.md) | 🔄 in progress |  | agent | claude-opus-5-6 |  |
 | [The Hand in the Sand](hand-in-the-sand/README.md) | untested |  |  |  |  |
 | [The Heart of Darkness](the-heart-of-darkness/README.md) | untested |  |  |  |  |
 | [The Ides of Milk](the-ides-of-milk/README.md) | 🔁 needs recheck | 2026-12-05 | agent | claude-opus-5-5 |  |

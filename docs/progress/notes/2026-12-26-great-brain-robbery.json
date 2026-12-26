@@ -1,0 +1,18 @@
+{
+  "item": "Quests/The Great Brain Robbery",
+  "note": "2026-12-26, branch fix/great-brain-robbery-rsprox-parity: the whole quest (varp 980 from 0 to 130) follows a complete live recording (RSProx local capture 20261225T122747-4522a0d, revision 243, normal world, ticks 1057-3704). New: building a nail a tick, the sleeping gas and fainting in it, the cutscenes with the cats and with Rufus, the timed blast, the operation behind a curtain, the Barrelchest breaking through the wall, his slam every fourth attack, the locusts, and Dr Fenkenstrain leaving his castle. Supersedes 'the kitten operation is a single chat message' and 'all five implements together'. Open: bending nails, the slam's odds, when the gas ends, the Sorebones' drop chances (docs/quests/great-brain-robbery). Verified by server/tests/great-brain-robbery-capture.test.cjs and the quest's earlier tests; not played in a client. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/Building.GreatBrainRobbery.js",
+    "server/plugins/quests/quests/Door.GreatBrainRobbery.js",
+    "server/plugins/quests/quests/Gas.GreatBrainRobbery.js",
+    "server/plugins/quests/quests/Hold.GreatBrainRobbery.js",
+    "server/plugins/quests/quests/MiGor.GreatBrainRobbery.js",
+    "server/plugins/quests/quests/Scenes.GreatBrainRobbery.js",
+    "server/plugins/quests/quests/StoryVarbits.GreatBrainRobbery.js",
+    "server/plugins/quests/quests/Barrelchest.GreatBrainRobbery.js",
+    "server/plugins/quests/quests/Monastery.GreatBrainRobbery.js",
+    "server/plugins/quests/quests/GreatBrainRobbery.Quest.js",
+    "server/plugins/quests/fenkenstrain/State.CreatureOfFenkenstrain.js",
+    "server/tests/great-brain-robbery-capture.test.cjs"
+  ]
+}

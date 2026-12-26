@@ -52,6 +52,7 @@
     "377": {"name": "Phosani's Nightmare", "anims": {"attack": -1, "block": -1, "death": -1}},
     "378": {"name": "The Nightmare", "anims": {"attack": -1, "block": -1, "death": -1}},
     "498": {"name": "Smoke devil", "anims": {"attack": 3847, "block": 3848, "death": 3849}, "projectile": 644, "respawn": 7, "blockWalk": "none"},
+    "600": {"name": "Barrelchest", "deathTicks": 16, "$comment": "RSProx 20261225T122747-4522a0d ticks 3603-3619: brain_barrelchest_death, then his going and his anchor."},
     "499": {"name": "Thermonuclear smoke devil", "anims": {"attack": 3847, "block": 3848, "death": 3849}, "projectile": 644, "deathTicks": 5, "respawn": 15, "blockWalk": "none"},
     "655": {"name": "Goblin", "anims": {"attack": 6185, "block": 6183, "death": 6182}, "sounds": {"death": 471}},
     "656": {"name": "Goblin", "anims": {"attack": 6188, "block": 6189, "death": 6190}, "sounds": {"death": 471}},

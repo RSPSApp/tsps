@@ -28,6 +28,8 @@ const pause = (group, child, slot) => ({ type: "dialogue_continue", widgetId: (g
 const varbit = (f, name, value) => f.player.getPacketSender().sendVarbit(h.core.CacheDefinitions.getVarbitId(name), value);
 const zanik = (f) => h.PM.emitCustomEvent("npc-dialogue:action", { player: f.player, pages: [{ page: "Another Slice of H.A.M." }], text: "Zanik starts following the player." });
 /** The levels a quest asks for at its start. */
+/** Harmony is in the gas by then: beside the granary the player would faint. */
+const diving = (f) => [["HEAD_SLOT", 7534], ["CAPE_SLOT", 7535]].forEach(([slot, id]) => f.player.getEquipment().setItem(h.core.Equipment[slot], new h.core.Item(id, 1)));
 const skilled = (f) => [h.core.Skill.CRAFTING, h.core.Skill.CONSTRUCTION, h.core.Skill.PRAYER, h.core.Skill.RANGED, h.core.Skill.THIEVING].forEach((skill) => f.player.getSkillManager().setMaxLevel(skill, 60));
 const wear = (f, slot, id) => f.player.getEquipment().setItem(h.core.Equipment[slot], new h.core.Item(id, 1));
 const robed = (f) => ROBES.forEach((id, i) => f.player.getEquipment().setItem(i, new h.core.Item(id, 1)));
@@ -112,13 +114,13 @@ const TRIPS = {
   "Killerwatt plane": { obj: ["draynor_killerwatt_portal_hidden", 3110, 3362], at: [3110, 3363, 2], picks: [/not scared/], to: [2677, 5214, 2] },
   "essence mine, Sedridor during Temple of the Eye": { npc: [11432, 3104, 9571, 0], at: [3104, 9570, 0], op: "Talk-to", stages: { temple_of_the_eye: 65 }, picks: [/teleport me/] },
   "Brimstail, during The Eyes of Glouphrie": { npc: [4913, 2409, 9817, 0], at: [2409, 9816, 0], op: "Talk-to", stages: { the_eyes_of_glouphrie: 5 }, picks: [/teleport/i] },
-  "Harmony Island": { npc: [1953, 3681, 2963, 0], at: [3681, 2962, 0], op: "Talk-to", stages: { great_brain_robbery: 0 }, with: skilled, picks: ["Yes."], to: [3788, 2830, 0] },
-  "port from Harmony Island": { npc: [1954, 3787, 2824, 0], at: [3787, 2823, 0], op: "Talk-to", stages: { great_brain_robbery: 1 }, picks: [/back to port/], to: [3681, 2963, 0] },
-  "port, for the book": { npc: [1954, 3787, 2824, 0], at: [3787, 2823, 0], op: "Talk-to", stages: { great_brain_robbery: 2 }, picks: [], to: [3681, 2963, 0] },
+  "Harmony Island": { npc: [1953, 3681, 2963, 0], at: [3681, 2962, 0], op: "Talk-to", stages: { great_brain_robbery: 0 }, with: skilled, picks: ["Yes."], to: [3785, 2826, 0] },
+  "port from Harmony Island": { npc: [1954, 3787, 2824, 0], at: [3787, 2823, 0], op: "Talk-to", stages: { great_brain_robbery: 1 }, picks: [/back to port/], to: [3678, 2963, 0] },
+  "port, for the book": { npc: [1954, 3787, 2824, 0], at: [3787, 2823, 0], op: "Talk-to", stages: { great_brain_robbery: 2 }, picks: [], to: [3678, 2963, 0] },
   "Harmony Island with the book": { npc: [1953, 3681, 2963, 0], at: [3681, 2962, 0], op: "Talk-to", stages: { great_brain_robbery: 4 }, items: [PRAYER_BOOK], worn: [HOLY_SYMBOL],
-    attributes: { "quest.great_brain_robbery.book-read": true }, picks: [], to: [3788, 2830, 0] },
-  "port, for the doctor": { npc: [1954, 3787, 2824, 0], at: [3787, 2823, 0], op: "Talk-to", stages: { great_brain_robbery: 6 }, picks: ["Yes, please."], to: [3681, 2963, 0] },
-  "Harmony Island, to the doctor": { npc: [1953, 3681, 2963, 0], at: [3681, 2962, 0], op: "Talk-to", stages: { great_brain_robbery: 14 }, picks: ["Yes, please."], to: [3788, 2830, 0] },
+    attributes: { "quest.great_brain_robbery.book-read": true }, picks: [], to: [3785, 2826, 0] },
+  "port, for the doctor": { npc: [1954, 3787, 2824, 0], at: [3787, 2823, 0], op: "Talk-to", stages: { great_brain_robbery: 6 }, with: diving, picks: ["Yes, please."], again: ["Yes please."], to: [3678, 2963, 0] },
+  "Harmony Island, to the doctor": { npc: [1953, 3681, 2963, 0], at: [3681, 2962, 0], op: "Talk-to", stages: { great_brain_robbery: 14 }, picks: ["Yes, please."], to: [3785, 2826, 0] },
   "port, after The Great Brain Robbery": { npc: [1954, 3787, 2824, 0], at: [3787, 2823, 0], op: "Talk-to", picks: ["Yes, please."], to: [3678, 2963, 0] },
   "Winelda": { npc: [3447, 2656, 9875, 0], at: [2656, 9874, 0], op: "Talk-to", stages: { temple_of_ikov: 50 }, items: Array(20).fill(LIMPWURT_ROOT), picks: [], item: [LIMPWURT_ROOT, 20], to: [2664, 9876, 0] },
   "Winelda again": { npc: [3447, 2656, 9875, 0], at: [2656, 9874, 0], op: "Talk-to", stages: { temple_of_ikov: 60 }, picks: [], to: [2664, 9876, 0] },

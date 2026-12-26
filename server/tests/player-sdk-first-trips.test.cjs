@@ -139,6 +139,21 @@ test("walkTo sails to Corsair Cove with Cabin Boy Colin and leaves the ship over
   assert.deepEqual(result.legs.filter((leg) => leg.transport), [{ transport: "Travel Cabin Boy Colin" }, { transport: "Cross Gangplank" }]);
 });
 
+// Larry's boat opens "You navigate Larry's boat to the coast near Weiss..." a tick after its click and lands eight ticks later (ferries.json).
+for (const [way, from, goal, menu] of [
+  ["to Weiss", [2707, 3734, 0], { x: 2858, y: 3968 }, "Weiss Boat"],
+  ["back to Rellekka", [2849, 3967, 0], { x: 2702, y: 3728 }, "Travel Boat"],
+]) {
+  test(`walkTo sits out the trip ${way} behind the box Larry's boat opens`, async (t) => {
+    const bot = await scenario(t, { at: from, quests: { "Making Friends with My Arm": "complete" } });
+    PluginManager.emitPlayerLogin({ player: bot.player, username: bot.player.getUsername() });
+    const { result, why } = await bot.run((sdk) => sdk.client.actions.walkTo(goal.x, goal.y, 0, { timeoutTicks: 200 }), { maxTicks: 260 });
+    assert.ok(result, why);
+    assert.equal(result.success, true, JSON.stringify(result).slice(0, 900));
+    assert.deepEqual(result.legs.filter((leg) => leg.transport), [{ transport: menu }]);
+  });
+}
+
 test("a sail that runs out of time ends then, before the ship's box, behind it and on deck", async (t) => {
   const reasons = new Set();
   for (let budget = 1; budget <= 14; budget++) {

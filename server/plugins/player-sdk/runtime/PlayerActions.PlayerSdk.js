@@ -146,6 +146,8 @@ const TRIP_TALK_TICKS = 60;
 // Such a trip, and any on a ship, may end short of the row's landing: on the ship's deck, a floor up behind the gangplank.
 const TRIP_DECK_REACH = 8;
 const SHIPS = "ships";
+const BOATS = "boats";
+const BOAT_WAIT_TICKS = 10; // past its own ticks: a boat that only says no is given up on soon after
 const LIT_BUG_LANTERN = 7053;
 // A travel leg is walked this many path tiles a click (inside the route finder's window).
 const WALK_STEP = 30;
@@ -869,6 +871,8 @@ class PlayerActions {
         await this.dismissBlockingUI({ timeoutTicks: Math.min(10, budget()) });
         // "The ship sails to Corsair Cove...": the ship is under way behind its box.
         if (transport.type === SHIPS) await this._waitUntil(() => landed() || onDeck(), ride());
+        // So is Larry's boat, behind "You navigate Larry's boat to the coast near Weiss...".
+        else if (transport.type === BOATS) await this._waitUntil(landed, Math.min(ride(), (transport.ticks ?? 1) + BOAT_WAIT_TICKS));
         if (landed()) return ok(`${clicked.option} ${clicked.name}`, { clicked });
         if (onDeck()) return ok(`${clicked.option} ${clicked.name}`, { clicked, short: true });
         if (!budget()) return outOfTime(clicked);

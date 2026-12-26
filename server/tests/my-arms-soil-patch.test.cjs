@@ -275,7 +275,7 @@ for (const interrupt of [false, true]) {
 
 // Normal world 464, rev 243 eb4e408053f84799a9a0ba42c756d1dd, 14831–14919.
 test("My Arm returns the spade by the thanks line and eats during the tasting line", async t => {
-  const f = h.actor(t, { stage: 270, at: [2834, 3696, 0], done: DONE,
+  const f = h.actor(t, { stage: 270, at: [2829, 3696, 0], done: DONE,
     items: [...Array(5).fill(RAKE), SPADE, ...Array(22).fill(RAKE)], attributes: { [TOOLS]: 1 } });
   h.tick(f);
   const arm = h.core.NPC.ownedBy(f.player).find(n => n.getId() === 8411);
@@ -292,11 +292,40 @@ test("My Arm returns the spade by the thanks line and eats during the tasting li
     if ([217, 231].includes(uid >>> 16)) heads.push(id);
     return send(uid, id);
   });
-  await handOver(f, 5, arm);
-  for (let i = 0; i < 24 && !h.shown(f)?.text.startsWith("T'ank"); i++) {
-    if (h.shown(f)) await h.continueLine(f);
-    else h.tick(f);
+  const effects = [];
+  for (const [obj, method] of [[arm, "forceChat"], [arm, "performGraphic"], [sender, "sendJingle"]]) {
+    const original = obj[method].bind(obj);
+    t.mock.method(obj, method, (value, ...args) => {
+      effects.push([f.tick, method, value.getId?.() ?? value, ...args]);
+      return original(value, ...args);
+    });
   }
+  await handOver(f, 5, arm);
+  assert.equal(h.stage(f), 270);
+  const start = moves[0][0];
+  assert.equal(f.tick - start, 3);
+  assert.ok(f.messages.some(m => m.tick === start + 3 && m.text === "As My Arm harvests his crop, you gain Farming XP."));
+  h.tick(f);
+  assert.equal(h.stage(f), 280);
+  h.ticks(f, 43);
+  assert.equal(f.player.getAttribute(PATCH), 15);
+  h.tick(f);
+  assert.equal(f.player.getAttribute(PATCH), 6);
+  h.ticks(f, 7);
+  assert.equal(h.shown(f), null);
+  h.tick(f);
+  const picks = Array.from({ length: 11 }, (_, i) => start + 4 + i * 4);
+  assert.deepEqual(moves, [[start, 4999], ...picks.map(tick => [tick, 4992]), [start + 53, 4999]]);
+  assert.deepEqual(f.animations.filter(a => a.id === 5006).map(a => a.tick), [start, start + 53]);
+  assert.deepEqual(f.calls.filter(c => c.name === "sendSoundEffect" && c.args[0] === 3204)
+    .map(c => [c.tick, ...c.args.slice(1, 3)]), picks.map(tick => [tick, 1, 0]));
+  assert.deepEqual(effects, [
+    [start + 40, "forceChat", "W00t - farming level!"],
+    [start + 40, "performGraphic", 199],
+    [start + 40, "sendJingle", 11, 6510],
+  ]);
+  assert.equal(f.messages.filter(m => m.text === "Congratulations! My Arm just advanced a Farming level.").length, 1);
+  moves.length = 0;
   assert.match(h.shown(f)?.text ?? "", /^T'ank/);
   assert.equal(f.player.getInventory().getItems()[5]?.getId(), SPADE);
   assert.equal(f.player.getAttribute(TOOLS), 1, "keep older rake debt only");
@@ -317,15 +346,70 @@ test("My Arm returns the spade by the thanks line and eats during the tasting li
 });
 
 test("walking away before tasting keeps the spade and cancels the eating cue", async t => {
-  const f = h.actor(t, { stage: 270, at: [2834, 3696, 0], items: [SPADE], done: DONE });
+  const f = h.actor(t, { stage: 270, at: [2829, 3696, 0], items: [SPADE], done: DONE });
   h.tick(f);
   const arm = h.core.NPC.ownedBy(f.player).find(n => n.getId() === 8411);
   await handOver(f, 0, arm);
+  h.ticks(f, 53);
   assert.equal(h.stage(f), 280);
-  await f.connection.dispatch([{ type: "move", worldX: 2835, worldY: 3696, modifierFlags: 0, run: false }]);
+  await f.connection.dispatch([{ type: "move", worldX: 2828, worldY: 3696, modifierFlags: 0, run: false }]);
   h.ticks(f, 15);
   assert.equal(h.shown(f), null);
   assert.equal(count(f, SPADE), 1);
   assert.ok(!f.player.getAttribute(TOOLS));
   assert.ok(!f.calls.some(c => c.name === "sendSoundEffect" && c.args[0] === 2393));
 });
+
+for (const action of ["lose spade", "move", "logout", "repeat", "replace"]) {
+  test(`My Arm harvest interruption: ${action}`, async t => {
+    const f = h.actor(t, { stage: 270, at: [2829, 3696, 0], items: [SPADE], done: DONE, attributes: { [PATCH]: 15 } });
+    h.tick(f);
+    const arm = h.core.NPC.ownedBy(f.player).find(n => n.getId() === 8411);
+    const awards = [];
+    const skills = f.player.getSkillManager();
+    const add = skills.addExperiences.bind(skills);
+    t.mock.method(skills, "addExperiences", (skill, xp, ...args) => {
+      if (skill === h.core.Skill.FARMING) awards.push(xp);
+      return add(skill, xp, ...args);
+    });
+    await handOver(f, 0, arm);
+    assert.deepEqual(awards, []);
+    if (action === "lose spade") {
+      f.player.getInventory().deleteNumber(SPADE, 1);
+    } else {
+      h.tick(f);
+      assert.equal(h.stage(f), 280);
+      assert.equal(f.player.getAttribute(PATCH), 15);
+      if (action === "move") {
+        await f.connection.dispatch([{ type: "move", worldX: 2828, worldY: 3696, modifierFlags: 0 }]);
+      } else if (action === "logout") {
+        h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
+      } else if (action === "repeat") {
+        await handOver(f, 0, arm);
+      } else {
+        arm.performAnimation(new h.core.Animation(4985));
+      }
+    }
+    h.ticks(f, 60);
+    const committed = action !== "lose spade";
+    assert.deepEqual(awards, committed ? [315] : []);
+    assert.equal(h.stage(f), committed ? 280 : 270);
+    assert.equal(f.player.getAttribute(PATCH), committed ? 6 : 15);
+    assert.equal(count(f, SPADE), committed ? 1 : 0);
+    assert.equal(f.calls.filter(c => c.name === "sendSoundEffect" && c.args[0] === 3204).length, committed ? 1 : 0);
+    assert.ok(!h.shown(f)?.text.startsWith("T'ank"));
+  });
+}
+
+for (const item of [SUPERCOMPOST, ULTRACOMPOST, DIBBER, 9902]) {
+  test(`a harvested patch cannot restart planting with item ${item}`, async t => {
+    const f = h.actor(t, { stage: 280, at: [2829, 3696, 0], items: [item], done: DONE,
+      attributes: { [PATCH]: 6, "my-arms-big-adventure:tubers-given": item !== 9902 } });
+    h.tick(f);
+    const arm = h.core.NPC.ownedBy(f.player).find(n => n.getId() === 8411);
+    await handOver(f, 0, arm);
+    assert.equal(f.player.getAttribute(PATCH), 6);
+    assert.equal(count(f, item), 1);
+    assert.equal(h.stage(f), 280);
+  });
+}

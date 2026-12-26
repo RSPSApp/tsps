@@ -40872,7 +40872,7 @@
             "searchHints": [
               "text:A Soul's Bane"
             ],
-            "verifiedCommit": "8ea38a999be654a3a7c90c6e5e7165c7769039c2",
+            "verifiedCommit": "0134f7b8f59ca2967b1bf10884147b359bb40864",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [
               "Tolna's east head: the Wiki gives attack speed 5; its shots are 6 ticks apart in both recordings (34 of 34).",
@@ -40978,7 +40978,7 @@
                 ],
                 "uncovered": [
                   "Launa's talks from stage 1 on, her answer to a refusal and Brana's talks by the heads have no public recording: words from the Wiki transcript, default chat heads.",
-                  "A line, menu or question left on screen when a death, a teleport, a forced move or another move takes the player away goes on to nothing, and so does one that another box, a main interface or an input prompt has come over, which stays (ours; no public recording continues one)."
+                  "Death, teleportation or movement ends a talk or question immediately, including at the start of a forced move. Another box, a main interface or an input prompt also ends it. The replacement stays unless the engine closes a prompt on a same-tick menu choice (no public recording)."
                 ],
                 "notes": "All 70 lines the recordings show are spoken with their heads in one test that plays the whole quest; it fails when any one is changed. Another does the same for the five after the quest."
               },
@@ -41040,7 +41040,7 @@
                   "The heads' bites have no public recording; their speeds are the Wiki's. In 00053d5d the north head first shoots 10 ticks after it turns to the player, in ef167fcf at once; ours shoots at once.",
                   "The burst of rage: where its loose shots end follows the recordings, how long each flies does not (125 to 220 cycles by a rule we could not find).",
                   "Where the reaper of the hole at 3068,5227 stands is inferred.",
-                  "A death, a teleport, a move (a forced one from its start) or a logout in a scene, and another box over a scene's own: ours, no public recording. Each ends the scene at once. A click that closes a cut scene's box puts the player out at the rift, as the Wiki says.",
+                  "A death, teleport, move or logout ends the scene. A forced move stops the script at its start. If the player lands inside during a cut scene or unfinished room transition, they return to the rift even if controls were already back. A replacement chatbox or creation menu ends the script and stays open, including over timed lines and empty boxes (our interruption rules, no public recording). A click that closes a cut scene's box puts the player out at the rift, as the Wiki says.",
                   "The way back up and its question, the wrong weapon, a full pack at the rack, the doors that lead nowhere and eating in the room of hopelessness have no public recording.",
                   "A shot's block animation comes with the hit; live sends it with the shot, delayed to the same moment."
                 ],

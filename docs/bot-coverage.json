@@ -1169,7 +1169,19 @@
       "covers": [
         "Minigames/Motherlode Mine"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/motherlode_mine_solo.json",
+        "server/plugins/bots/plans/default/default-motherlode_mine.json"
+      ],
+      "tests": [
+        "server/tests/motherlode-mine-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-26",
+        "result": "On a local server a plan bot walked from Lumbridge to the mine, dug pay-dirt, mended the wheels and emptied the sack four times."
+      },
+      "notes": "82 to 83 ores in 626 to 803 ticks in the test."
     },
     {
       "id": "pyramid-plunder",
@@ -1190,7 +1202,19 @@
       "covers": [
         "Minigames/Sorceress's Garden"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/sorceress_s_garden_solo.json",
+        "server/plugins/bots/plans/default/default-sorceress_s_garden.json"
+      ],
+      "tests": [
+        "server/tests/sorceress-garden-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-26",
+        "result": "On a local server a plan bot walked from Lumbridge, picked 10 summer sq'irks unseen and handed in 5 glasses of juice."
+      },
+      "notes": "Every garden is picked unseen in the test; summer gives 15,000 Thieving XP in about 670 ticks on 5 of 5 seeds."
     },
     {
       "id": "stealing-artefacts",
@@ -1218,7 +1242,19 @@
       "covers": [
         "Minigames/Tithe Farm"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/tithe_farm_solo.json",
+        "server/plugins/bots/plans/default/default-tithe_farm.json"
+      ],
+      "tests": [
+        "server/tests/tithe-farm-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-26",
+        "result": "On a local server a plan bot walked from Lumbridge, took seeds and filled a sack for 35 points."
+      },
+      "notes": "100 fruit in about 3023 ticks, 5 of 5 seeds. An earlier bot whose start tile fell inside Lumbridge Castle ended in the banquet hall of Recipe for Disaster and never got out; not looked into further."
     },
     {
       "id": "trouble-brewing",
@@ -1302,7 +1338,19 @@
       "covers": [
         "Minigames/Tears of Guthix"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/tears_of_guthix_solo.json",
+        "server/plugins/bots/plans/default/default-tears_of_guthix.json"
+      ],
+      "tests": [
+        "server/tests/tears-of-guthix-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-26",
+        "result": "On a local server a plan bot walked from Lumbridge into the cave, was let in by Juna, collected tears and left with 2,400 Attack XP; asked again, Juna sent it away until it has new stories."
+      },
+      "notes": "Once a week per player, as in the game. The default setup has the rope tied at the swamp's dark hole."
     },
     {
       "id": "blast-furnace",

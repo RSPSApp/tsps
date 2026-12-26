@@ -17,7 +17,7 @@ module.exports = function createTalks(api) {
   const { Task, TaskManager, ActionDialogue, DialogueChainBuilder, MultiChatboxPrompt } = api.core;
   /** The tile a talk started on, one object for all its events -> the talk. */
   const talks = new WeakMap();
-  /** Player -> their latest talk: { player, serial, owner, cancel, over, left, mount, opens, covered }. */
+  /** Player -> their latest talk: { player, serial, owner, cancel, over, left, closing, mount, opens, covered }. */
   const latest = new WeakMap();
   /** The talk whose first events are being answered: they come before "npc-dialogue:start" returns. */
   let starting = null;
@@ -66,13 +66,17 @@ module.exports = function createTalks(api) {
   function leave(talk) {
     talk.left = true;
     close(talk);
+    talk.closing?.undone();
   }
 
   /** The talk's last box has been continued. */
   function finish(talk) {
     if (talk.over) return;
     if (lost(talk)) leave(talk);
-    else close(talk);
+    else {
+      close(talk);
+      talk.closing?.done();
+    }
   }
 
   /** A pick in the make menu unmounts it without a close event: the old owner goes once the pick could have opened a box of its own. */
@@ -219,6 +223,11 @@ module.exports = function createTalks(api) {
         if (talk.left || windowUp(player) || player.getPacketSender().getChatboxGroupId() >= 0) return false;
       }
       return play(player, ...what);
+    },
+    /** What the player's talk brings as its last box is continued (`done`), or once it is left before that (`undone`). */
+    atClose(player, done, undone) {
+      const talk = latest.get(player);
+      if (talk && !talk.over) talk.closing = { done, undone };
     },
     /** Registered once, before the quest's own listeners, which leave an event with `end` alone. */
     register() {

@@ -4,8 +4,9 @@
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 const {
-  h, each, send, widget, actor, begin, answer, step, play, varbit, slots, items, progress, TALKS, BIT, UP_TO, AFFECTION,
-  AFFECTION_VARBIT, AUDIENCE, TRUSTED, ASTRID, COURT, FLOWERS, SHORTBOW, GOLD_RING, EMERALD_RING,
+  h, AWAY, CLICKS, queuedLogout, each, send, widget, actor, start, begin, answer, step, play, shownStage, varbit, slots, items, progress, TALKS, BIT, UP_TO, AFFECTION,
+  APPROVAL, AFFECTION_VARBIT, AUDIENCE, TRUSTED, ASTRID, COURT, FLOWERS, SHORTBOW, GOLD_RING, EMERALD_RING, IRON_BAR,
+  LOBSTER, AWFUL_ANTHEM, GOOD_ANTHEM, TREATY, NIB, PEN,
 } = require("./helpers/throne-of-miscellania.cjs");
 const { STAYS, chat, setupElse, replyWatched } = require("./helpers/throne-of-miscellania-exits.cjs");
 
@@ -158,19 +159,21 @@ test("a ring given without a proposal is the clicked one too", async (t) => {
 /** What is given in each talk, gone before each of its boxes is left: the talk ends by closing its own box alone. */
 for (const [name, given] of [
   ["Astrid, the flowers", FLOWERS], ["Astrid, the bow", SHORTBOW], ["Astrid, the ring", GOLD_RING],
+  ["Ghrim, the anthem", AWFUL_ANTHEM], ["Sigrid, the good anthem", GOOD_ANTHEM], ["Vargas, the treaty", TREATY], ["Derrik, the nib", IRON_BAR], ["Vargas, the pen", PEN],
 ]) {
   test(`${name}: ended for want of the item, it leaves what opens as it closes`, async () => {
     const talk = TALKS[name], count = await each(async (t) => (await play(await begin(t, talk))).length);
     for (let i = 0; i < count; i++) await each(async (t) => {
       const f = await begin(t, talk), label = `box ${i + 1} of ${count}`;
       for (let n = 0; n < i; n++) if (!await step(f)) return;
+      const { stage } = progress(f);
       if (!has(f, given)) return; // given by now
       f.player.getInventory().deleteNumber(given, 1);
       const had = items(f), { opened, swept } = await replyWatched(f);
       h.ticks(f, 3);
       assert.deepEqual(swept, [], label);
       if (!opened) return;
-      assert.deepEqual([chat(f), items(f)], [STAYS["another chatbox"], had], label);
+      assert.deepEqual([chat(f), items(f), h.stage(f), shownStage(f)], [STAYS["another chatbox"], had, stage, stage], label);
     });
   });
 }
@@ -194,3 +197,120 @@ for (const [emote, slot, bits, id, answers] of [
     assert.deepEqual([h.shown(elsewhere), varbit(elsewhere, id)], [null, 0]);
   });
 }
+
+/** f239706f 2160 and 2257: the change comes with its line. */
+for (const [name, line, given, received, stages] of [
+  ["Derrik, the nib", "Here you go! One giant pen nib!", IRON_BAR, NIB, [80, 80]],
+  ["Vargas, the pen", "Excellent! And now, with a flourish", PEN, null, [80, 90]],
+]) {
+  test(`${name}: it changes hands with "${line}"`, async (t) => {
+    const f = await begin(t, TALKS[name]);
+    const shown = await play(f, (f) => [h.stage(f), has(f, given), received ? has(f, received) : 0]);
+    const index = shown.findIndex(({ text }) => text.startsWith(line));
+    assert.ok(index > 0);
+    shown.forEach(({ text, saw }, i) => assert.deepEqual(saw, i < index ? [stages[0], 1, 0] : [stages[1], 0, received ? 1 : 0], text));
+  });
+
+  test(`${name}: without the item any more, nothing changes hands`, async (t) => {
+    const f = await begin(t, TALKS[name]);
+    while (!h.shown(f).text.startsWith(line)) {
+      f.player.getInventory().deleteNumber(given, 1);
+      if (!await step(f)) break;
+    }
+    assert.deepEqual([h.shown(f), h.stage(f), received ? has(f, received) : 0], [null, stages[0], 0]);
+  });
+}
+
+/**
+ * The corrected anthem and the treaty come on the tick the last box is continued (f239706f 1775 and 1934), in the slot of what was given.
+ * The client has stage 60 with Ghrim's line (1759), 70 with the treaty.
+ */
+const GHRIM_ASKED = "Is there anything else you can tell me?";
+const AT_CLOSE = [
+  ["Ghrim, the anthem", "There you go", AWFUL_ANTHEM, GOOD_ANTHEM, [50, 60], 60, [
+    ["How do I make peace with Etceteria?"], ["What am I meant to be doing again?"], [GHRIM_ASKED, "What can you tell me about the King?"],
+    [GHRIM_ASKED, "What can you tell me about the Prince?"], [GHRIM_ASKED, "What can you tell me about the Princess?"],
+  ]],
+  ["Sigrid, the good anthem", "Here is a treaty", GOOD_ANTHEM, TREATY, [60, 70], 60, [[]]],
+];
+for (const [name, line, given, received, [stage, next], shownWithLine, answers] of AT_CLOSE) {
+  const talk = TALKS[name], look = (f) => [h.stage(f), shownStage(f), has(f, given), has(f, received)];
+  const before = [stage, stage, 1, 0];
+  /** Plays on to the first box with `line`, and `more` boxes after it. */
+  async function toLine(f, more = 0) {
+    while (!h.shown(f).text.startsWith(line)) assert.ok(await step(f));
+    for (let i = 0; i < more; i++) assert.ok(await step(f));
+  }
+
+  test(`${name}: it changes hands as the last box is continued, not before`, async (t) => {
+    for (const picks of answers) {
+      const f = await begin(t, { ...talk, picks }), slot = slots(f).indexOf(given), shown = await play(f, look);
+      const index = shown.findIndex(({ text }) => text.startsWith(line));
+      assert.ok(index > 0);
+      shown.forEach(({ text, saw }, i) => assert.deepEqual(saw, i < index ? before : [stage, shownWithLine, 1, 0], text));
+      assert.deepEqual([look(f), slots(f)[slot]], [[next, next, 0, 1], received], String(picks));
+    }
+  });
+
+  test(`${name}: left before that, it changes nothing, and the talk can be had again`, async () => {
+    const LEAVING = {
+      ...AWAY, ...CLICKS, "a logout": queuedLogout, "a bank": (f) => f.player.getBank(0).open(),
+      "another talk": (f) => f.player.getDialogueManager().startDialogues(new h.core.DialogueChainBuilder().add(new h.core.StatementDialogue(0, "Something else."))),
+    };
+    const more = name.startsWith("Ghrim") ? 3 : 0; // on to his answer's last box
+    for (const [way, leave] of Object.entries(LEAVING)) for (let i = 0; i <= more; i++) await each(async (t) => {
+      const f = await begin(t, talk), label = `${way}, ${i} boxes on`;
+      await toLine(f, i);
+      const packet = answer(f);
+      await leave(f);
+      await f.connection.dispatch([packet]);
+      f.connection.processTurnPackets();
+      h.ticks(f, 15);
+      const now = look(f);
+      if (way === "a death") now[2] = 1; // what a death takes is the death's
+      assert.deepEqual(now, before, label);
+      if (way === "a death" || way === "a logout") return;
+      f.player.getPacketSender().sendInterfaceRemoval();
+      f.player.moveTo(new h.core.Location(...talk.at));
+      h.ticks(f, 3);
+      await start(f, talk);
+      await play(f);
+      assert.deepEqual(look(f), [next, next, 0, 1], `${label}, then again`);
+    });
+  });
+
+  test(`${name}: without the item any more, nothing changes hands`, async () => {
+    const count = await each(async (t) => (await play(await begin(t, talk))).length);
+    for (let i = 0; i < count; i++) await each(async (t) => {
+      const f = await begin(t, talk);
+      for (let n = 0; n < i; n++) await step(f);
+      f.player.getInventory().deleteNumber(given, 1);
+      await play(f);
+      assert.deepEqual([look(f), h.shown(f)], [[stage, stage, 0, 0], null], `gone at box ${i + 1}`);
+    });
+  });
+}
+
+/** f239706f 2061: the treaty is taken, with stage 80, as the king's last line is left. */
+test("the king takes a treaty the player still has, and moves on for no other", async () => {
+  const talk = TALKS["Vargas, the treaty"], look = (f) => [h.stage(f), has(f, TREATY)];
+  const shown = await each(async (t) => play(await begin(t, talk), look)), taken = shown.findIndex(({ saw }) => saw[0] === 80);
+  assert.equal(shown[taken].who, "menu");
+  shown.forEach(({ text, saw }, i) => assert.deepEqual(saw, i < taken ? [70, 1] : [80, 0], text));
+  for (let i = 0; i < taken; i++) await each(async (t) => {
+    const f = await begin(t, talk);
+    for (let n = 0; n < i; n++) await step(f);
+    f.player.getInventory().deleteNumber(TREATY, 1);
+    const rest = await play(f);
+    assert.deepEqual([h.stage(f), h.shown(f)], [70, null], `gone at box ${i + 1}`);
+    const claim = rest.findIndex(({ text }) => text === "I have here a treaty awaiting your signature.");
+    assert.ok(claim <= 0, "nothing is shown that is not there");
+  });
+});
+
+test("the king's pen writes", async (t) => {
+  const f = await begin(t, TALKS["Vargas, the pen"]), sounds = [], sender = f.player.getPacketSender(), sendSound = sender.sendSound;
+  sender.sendSound = function (id) { sounds.push([id, h.stage(f)]); return sendSound.apply(this, arguments); };
+  await play(f);
+  assert.deepEqual(sounds, [[1856, 90]]);
+});

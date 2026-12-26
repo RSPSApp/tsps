@@ -45,6 +45,7 @@ const TALKS = {
   "Astrid, the ring": { ...ASTRID, stage: 10, bits: UP_TO.kiss, items: [GOLD_RING], use: 0, picks: ["Yes", "Yes"] },
   "Ghrim, the anthem": { ...GHRIM, stage: 50, items: [AWFUL_ANTHEM], picks: ["How do I make peace with Etceteria?"] },
   "Sigrid, the good anthem": { ...SIGRID, stage: 60, items: [GOOD_ANTHEM], picks: [] },
+  "Vargas, the treaty": { ...VARGAS, stage: 70, items: [TREATY], picks: ["Never mind."] },
   "Derrik, the nib": { ...DERRIK, stage: 80, items: [IRON_BAR], picks: ["I have a slightly strange request..."] },
   "Vargas, the pen": { ...VARGAS, stage: 80, items: [PEN], picks: ["Never mind."] },
   "Vargas, the ceremony": { ...VARGAS, stage: 90, attributes: { [NATIVE_APPROVAL]: 96 }, picks: [] },
@@ -187,6 +188,9 @@ const items = (f) => TRACKED.map((id) => f.player.getInventory().getAmount(id));
 /** What the quest's talks could have moved on. */
 const progress = (f) => ({ stage: h.stage(f), bits: f.player.getAttribute(BITS), varbits: QUEST_VARBITS.map((id) => varbit(f, id)) });
 
+/** The stage the client was last sent (varp 359). */
+const shownStage = (f) => f.player.getPacketSender().getVarp(359);
+
 /** Plays the open talk to its end: each box's words and menu, with `look(f)` as it was shown. */
 async function play(f, look = progress) {
   const shown = [];
@@ -195,7 +199,7 @@ async function play(f, look = progress) {
 }
 
 module.exports = {
-  h, AWAY, CLICKS, home, readyToTeleport, queuedLogout, each, box, send, widget, setup, actor, start, begin, answer, step, play, useOn, varbit, slots, items, progress,
+  h, AWAY, CLICKS, home, readyToTeleport, queuedLogout, each, box, send, widget, setup, actor, start, begin, answer, step, play, useOn, varbit, slots, items, progress, shownStage,
   TALKS, MORE_TALKS, NATIVE_APPROVAL, BIT, BITS, UP_TO, AFFECTION, APPROVAL, AFFECTION_VARBIT, AUDIENCE, TRUSTED, HEIR, VARGAS, ASTRID, SIGRID, BRAND, GHRIM, GUARD, DERRIK, COURT, HER_ROOM,
   FLOWERS, SHORTBOW, GOLD_RING, EMERALD_RING, IRON_BAR, LOBSTER, AWFUL_ANTHEM, GOOD_ANTHEM, TREATY, NIB, PEN,
 };

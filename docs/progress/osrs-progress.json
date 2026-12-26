@@ -60109,60 +60109,191 @@
             "searchHints": [
               "text:Throne of Miscellania"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "6236ab44eb7f0c89d1b73bc37396dccce1c3fdee",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Throne of Miscellania core flows, refusal/failure states, and logout/recovery edge cases."
+                "Court Prince Brand: every topic with a right and a wrong answer, the flowers, the clap, the cake, the kiss and the ring, with the varbits.",
+                "With Princess Astrid: pick the joke option, a wrong answer, \"No\" to a gift, a ring without a proposal, and the other emotes.",
+                "Ask King Vargas for the quest without The Fremennik Trials or Heroes' Quest, and turn it down.",
+                "Lose each anthem, the treaty, the nib and the pen, and ask again; use the nib with a full pack; change heir after winning one.",
+                "Raise approval by mining coal, chopping maples, raking and the Flower Girl's flowers, and hand Frodi a lobster from the pack.",
+                "Log out in the middle of a talk and of the courtship, and read the journal at each stage."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:f239706f20b8484bb5f80e85bd0a026c",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-20",
+                    "worldActivity": "normal world 459",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 359 at 10 a tick after the heir is chosen (t673, t674; the \"Yes.\" menu is shown at t618 and answered at t621), 20 (t1289), 30 (t1428), 40 (t1577), 50 (t1722), 60 (t1759), 70 (t1934), 80 (t2061) and 90 (t2257).",
+                      "Varbit 77 with the player's line to the guard (t567); varbits 72 at 32 and 78 on arrival on the island (t423-430)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f239706f20b8484bb5f80e85bd0a026c/?from=423&to=2257"
+                  },
+                  {
+                    "id": "rsprox.com:d98bfe20477840fa9c9db1ea475d37e3",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-20",
+                    "worldActivity": "normal world 459",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 359 at 100 as the ceremony ends (t975)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/d98bfe20477840fa9c9db1ea475d37e3/?from=975&to=975"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "Live keeps varp 359 at 10 once the heir is won and moves to 20, 30, 40 and 50 at t1289, t1428, t1577 and t1722; ours moves to 20 as the ring is taken and one step ahead of live up to 50.",
+                  "Ours moves the stages of Queen Sigrid's first two talks as they open; live with their last lines (t1289, t1577).",
+                  "Live changes the stage with the player's last answer to King Vargas (t1428); ours with the next click, as the heirs' menu opens.",
+                  "Stage 60 is sent with Ghrim's line (t1759) but saved with the anthem as the talk closes, so a player who leaves before that is put back to 50: ours (no public recording).",
+                  "Approval 32 comes with the signed treaty, not on the first arrival (t423-430); varbits 76, 78, 80 and 12393 are not sent.",
+                  "No public recording of the refusal without the two quests, of turning the quest down, or of Prince Brand chosen; that his choice starts the quest too is inferred."
+                ],
+                "notes": "The quest starts, with varp 359 at 10, as the heir is chosen, after the check of The Fremennik Trials and Heroes' Quest. The guard's audience and varbit 77 come with the player's line. Varbits 85-93 follow the recorded numbering for Princess Astrid; Prince Brand's are unrecorded."
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:f239706f20b8484bb5f80e85bd0a026c",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-20",
+                    "worldActivity": "normal world 459",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Every talk of Princess Astrid's route, from the guard to the signed treaty: words, menus, chat heads and the rows drawn."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f239706f20b8484bb5f80e85bd0a026c/?from=555&to=2283"
+                  },
+                  {
+                    "id": "rsprox.com:d98bfe20477840fa9c9db1ea475d37e3",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-20",
+                    "worldActivity": "normal world 459",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "King Vargas and Advisor Ghrim at the ceremony: words and chat heads (t938-972)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/d98bfe20477840fa9c9db1ea475d37e3/?from=938&to=972"
+                  },
+                  {
+                    "id": "rsprox.com:7077741c4fef4651b3aa9f4692a20b6e",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-25",
+                    "worldActivity": "normal world 405",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Lines after the quest, read for their chat heads and not matched here: Advisor Ghrim's greeting and the player's question to him (t1979, 592; t1986, 554), and the player's \"Your Majesty, do you have a moment?\" to Queen Sigrid (t2500, 588)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/7077741c4fef4651b3aa9f4692a20b6e/?from=1979&to=2520"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "Prince Brand's courtship is unrecorded: his topics still show the raw \"[Random option]\", whose next topic comes with the pick (ours), count as the answer is picked, and have the default heads, as have the \"son\" and \"He\" lines of the king and Ghrim.",
+                  "Recorded for a player addressed as \"sir\": the same lines with \"madam\" or without a title keep the Wiki's words and the default heads.",
+                  "The joke option's words and her \"...What?\", wrong answers, \"No\" to a gift, and a ring without a proposal are the Wiki transcript's.",
+                  "A talk ends when the player dies, teleports, is moved, logs out or has something opened over it, and closes its own box alone: ours (no public recording).",
+                  "Only the dance and the blown kiss that count are answered. The Wiki lets the flowers and the bow be skipped and takes other emotes of the dance's row or the goblin salute; ours needs both gifts and the dance.",
+                  "The sound sent with the blown kiss (1854, t1038) is not sent.",
+                  "The talks after the quest keep the default heads; the heads recorded at t1979, t1986 and t2500 of 7077741c belong to Royal Trouble's own talks.",
+                  "Seen only in rsprox.net 91 (Leagues V, a seasonal world: corroboration only), so not applied: Princess Astrid refusing the bow after the dance (t18359) and before the formal introduction (t18374), \"I couldn't possibly accept this.\" (t18366, head 588), and the guard's \"Welcome back, Sir.\" (t18651, head 588). Ours keeps the early bow but says \"No thank you\"."
+                ],
+                "notes": "Princess Astrid's nine topics offer three answers in any order and a joke; the right answer counts with 1 affection as she replies (t738-1035). Her introduction (t724), formal introduction (t857) and fondness (t962) count with their last lines. She answers the dance (t830) and the blown kiss (t1038) on the emote's tick. The heirs' menu follows the king's last line with the same click (t1431). A test plays the route against 191 recorded boxes and compares speaker, head and rows."
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:f239706f20b8484bb5f80e85bd0a026c",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-20",
+                    "worldActivity": "normal world 459",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The flowers (t824), the bow (t951) and the ring (t1068) leave the clicked slot as Princess Astrid thanks the player, with their messages and affection.",
+                      "Brand's anthem (t1722), Ghrim's (stage t1759, item as the talk closes t1775), the treaty (line t1930, item and stage as the talk closes t1934), Derrik's nib (t2160), the pen (t2166) and the king's signature with sound 1856 (t2257).",
+                      "78 lobsters caught beside Frodi, 41 of them with 1 approval and his \"Thanks!\" (t2445-4440)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f239706f20b8484bb5f80e85bd0a026c/?from=810&to=4440"
+                  },
+                  {
+                    "id": "rsprox.com:d98bfe20477840fa9c9db1ea475d37e3",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-20",
+                    "worldActivity": "normal world 459",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "43 more lobsters, 24 of them with 1 approval and his \"Thanks!\" (t1-851); nothing is said as approval reaches 96 of 127 points, shown as 75% (t827)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/d98bfe20477840fa9c9db1ea475d37e3/?from=1&to=851"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "Brand's anthem comes as his talk opens, not with the player's thanks (t1722); his song and the return of the area's music are not played.",
+                  "The pen goes to the first free slot, live's to the log's (t2166).",
+                  "The Fishing plugin's own \"You catch a lobster.\" is sent beside Frodi's message; live sends only his.",
+                  "The chance of 0.5 is our reading of 65 in 121 catches; the Wiki's Managing Miscellania page (Approval rating calculations) gives 50% a fish for the kingdom after the quest. Coal, maples, other fish, weeds and a lobster handed over from the pack still give 1 each time, with a notice at 75% (no public recording).",
+                  "Prince Brand's flowers and cake are taken as their talk opens, also after \"No\"; the ring waits for his acceptance (no public recording).",
+                  "A talk left before its last box is continued, also by a walk or Escape, gives neither the corrected anthem nor the treaty, and can be had again: ours (no public recording)."
+                ],
+                "notes": "The gifts, the nib and the pen change hands with the recorded lines, the corrected anthem and the treaty as the last box of their talk is continued, and only if still held. A lobster fished beside Frodi raises approval half the time, with his \"Thanks!\" and a spam-channel message."
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:d98bfe20477840fa9c9db1ea475d37e3",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-20",
+                    "worldActivity": "normal world 459",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The ceremony's end (t975): varp 359 at 100, coffers varbit 74 at 10,000, jingle 152 (6325 ms), the scroll with the giant pen (3898, zoom 400) and its reward lines."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/d98bfe20477840fa9c9db1ea475d37e3/?from=975&to=977"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "The completion scroll has no item, the default jingle and other reward lines than live's \"1 Quest Point\", 1,000 Woodcutting, Mining, Fishing and Farming XP and \"Management of Miscellania\" (t975).",
+                  "Scripts 5931 and 4871 and the kingdom's varbits 81-84 at the end are not sent by the quest.",
+                  "The journal's words are not compared with a recording."
+                ],
+                "notes": "The four 1,000 XP rewards and the quest point agree with the scroll at t975 and the Wiki's change of 3 November 2026. The scroll itself is as before."
               }
             ]
           }

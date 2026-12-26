@@ -317,6 +317,7 @@ module.exports = function registerHandInTheSandQuest(api) {
   const SANDPIT_LOC = [2542, 3103, 0];
   const SAND_MAGIC_ANIM = 3037; // handsand_sand_magic
   const BERT_CRYING_ANIM = 2702; // prisoner_ready_crying
+  const CUTSCENE_JINGLE_LENGTH_MS = 21102; // rev 242, 2ac658b7 t8596
   const CUTSCENE_JINGLE = 114; // "handsand cutscene"
   const SCENE_EXIT_ATTRIBUTE = "hand-in-the-sand:scene-exit";
   const COMPLETION_JINGLE = 152; // "quest complete 1" (t9032)
@@ -1490,7 +1491,7 @@ module.exports = function registerHandInTheSandQuest(api) {
       state.scene = Scenes.open(player, "sandpit", SANDPIT_BOUNDS, {}, { instance: SANDPIT, at: CUTSCENE_AT, exit: state.from });
       state.onWay = onTheWay(player);
       Scenes.controls(player, true, true);
-      player.getPacketSender().sendJingle(CUTSCENE_JINGLE, 0);
+      player.getPacketSender().sendJingle(CUTSCENE_JINGLE, CUTSCENE_JINGLE_LENGTH_MS);
       Scenes.later(state.scene, CUTSCENE.BERT_TICKS - CUTSCENE.ENTER_TICKS, () => {
         state.bert = Scenes.actor(state.scene, BERT_SANDPIT_NPC_ID, CUTSCENE_BERT, null, { direction: api.core.Direction.SOUTH.id });
         Scenes.camera(player, CUTSCENE_CAMERA.move, CUTSCENE_CAMERA.look, CUTSCENE_CAMERA.rates);
@@ -1878,6 +1879,7 @@ module.exports = function registerHandInTheSandQuest(api) {
       "A secret reward from Bert",
     ],
     completionJingleId: COMPLETION_JINGLE,
+    completionJingleLengthMs: 6325,
     buildJournal,
     onReward: grantReward,
   });

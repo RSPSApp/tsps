@@ -368,6 +368,24 @@ test("Tindel: coins gone during his thanks stop the mattress handover", async ()
   await refused(f, true);
 });
 
+test("Horvik: floor cages expiring after the 200 gold offer is accepted cancel the trade", async () => {
+  const { Item, ItemOnGroundManager: ground } = h.core;
+  const f = await buying(CAGES, "I've lost", {
+    ...TALKS[CAGES],
+    watch({ player }) {
+      for (let i = 0; i < 3; i++) {
+        ground.registerLocation(player, new Item(I.CHICKEN_CAGE, 1), player.getLocation().clone(), undefined, { goesGlobal: false, despawnDelay: 20 });
+      }
+    },
+  });
+  assert.match(h.shown(f).text, /200 gold/);
+  assert.equal(ground.ownedBy(f.player.getUsername()).length, 3);
+  for (let i = 0; i < 20; i++) ground.process();
+  assert.equal(ground.ownedBy(f.player.getUsername()).length, 0);
+  assert.deepEqual([count(f, I.COINS), count(f, I.PIGEON_CAGE)], [500, 5]);
+  await refused(f, false);
+});
+
 test("Horvik: a missing pigeon cage ends the trade without a payment or a handover", async () => {
   const f = await buying(CAGES, "I've lost");
   f.player.getInventory().deleteNumber(I.PIGEON_CAGE, 1);

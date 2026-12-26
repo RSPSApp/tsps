@@ -429,6 +429,7 @@ module.exports = function attachDialogue(api, osf) {
     const cageOption = options.find((option) => String(option.text).includes("pigeon cage[s] and [X] gold"));
     if (cageOption) {
       const missing = cagesMissing(player);
+      quotedCages.set(notice.playing, missing);
       notice.options = options.map((option) => (option === cageOption ? fillWith(option, (text) => fillCages(text, missing)) : option));
       return;
     }
@@ -759,6 +760,7 @@ module.exports = function attachDialogue(api, osf) {
   const GANG_LAUGH_CUE = "Good...I mean great! Come back when Sanfew has";
 
   const pendingGem = new WeakMap();
+  const quotedCages = new WeakMap();
   const item = (id) => ({ items: [id] });
   const pair = (a, b) => ({ items: [a, b] });
   const STATEMENT = { statement: true };
@@ -847,10 +849,11 @@ module.exports = function attachDialogue(api, osf) {
     if (!entry) return;
     if (entry.gem) return sellGem(event);
     if (entry.run) {
-      const missing = cagesMissing(player);
-      if (missing === 0) return talks.endAt(event); // found meanwhile
+      const missing = quotedCages.get(event.playing);
+      quotedCages.delete(event.playing);
+      if (!missing || missing !== cagesMissing(player)) return talks.endAt(event);
       if (!has(player, ITEM.PIGEON_CAGE, missing)) return talks.endAt(event);
-      if (!entry.run(player)) return shortOfCoins(event);
+      if (!entry.run(player, missing)) return shortOfCoins(event);
       event.text = fillCages(String(event.text), missing);
     }
     const held = entry.give && !entry.more && (entry.tool ? has : owns)(player, entry.give);
@@ -938,8 +941,7 @@ module.exports = function attachDialogue(api, osf) {
   }
 
   /** The Wiki's "(Continues in ...)" for Horvik's partial cage swap: each missing cage for a pigeon cage and 100 coins. */
-  function swapCages(player) {
-    const missing = cagesMissing(player);
+  function swapCages(player, missing) {
     if (!take(player, ITEM.PIGEON_CAGE, missing)) return false;
     if (!take(player, ITEM.COINS, 100 * missing)) {
       add(player, ITEM.PIGEON_CAGE, missing);

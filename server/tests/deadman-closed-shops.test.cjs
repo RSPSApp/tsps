@@ -190,3 +190,50 @@ test("the Rat Pits can be walked into and left on Deadman, but no match is offer
     assert.notEqual(player.getArea()?.constructor?.name, "RatPitsArea");
   }
 });
+
+test("a main character cannot challenge a Deadman character in the Rat Pits, and a Deadman character cannot answer one", (t) => {
+  const Challenge = require("../plugins/minigames/ratpits/Challenge.RatPits");
+  const Common = require("../plugins/minigames/ratpits/Common.RatPits");
+  const QuestRuntime = require("../plugins/quests/QuestRuntime");
+  const quest = QuestRuntime.getRegisteredQuests().find((entry) => entry.key === "ratcatchers");
+  // Real eligibility: Ratcatchers done and coins in the pack; the follower cat is the Pets plugin's, so a stand-in answers its event.
+  const cats = new Set();
+  PM.createApi("DeadmanClosedShopsTestCat").onCustomEvent("pets:rat-pits-cat", (request) => { if (cats.has(request.player)) request.cat = { stage: "kitten" }; });
+  const eligible = (profile, at) => {
+    const f = character(t, profile, at);
+    quest.setStage(f.player, quest.completionValue);
+    f.player.getInventory().adds(core.ItemIdentifiers.COINS, 1000);
+    cats.add(f.player);
+    return f;
+  };
+  const accepted = [];
+  const unsubscribe = Challenge.onAccepted((match) => { accepted.push(match.players); return true; });
+  t.after(() => { unsubscribe(); Challenge._test.invites.clear(); });
+  const prompted = (f) => core.MultiChatboxPrompt.getPending(f.player) != null;
+
+  // The control: two main characters in the pit are offered and can answer a challenge.
+  const first = eligible("main", [2650, 9640]);
+  const second = eligible("main", [2651, 9640]);
+  assert.equal(Challenge.challenge(first.player, second.player), true);
+  assert.deepEqual([Challenge._test.invites.size, prompted(second)], [1, true], "a main character is challenged");
+  assert.equal(Challenge.acceptInvite(Challenge._test.invites.get(first.player)), true);
+  assert.equal(accepted.length, 1, "and the match starts");
+  Challenge._test.invites.clear();
+  accepted.length = 0;
+
+  // A main character challenges a Deadman character: nothing is sent.
+  const main = eligible("main", [2650, 9640]);
+  const dead = eligible("deadman", [2651, 9640]);
+  assert.equal(Challenge.challenge(main.player, dead.player), false);
+  assert.deepEqual([Challenge._test.invites.size, prompted(dead)], [0, false], "no challenge reaches the Deadman character");
+
+  // A request made before the target was closed cannot be accepted either.
+  const stale = { challenger: main.player, target: dead.player, pit: Common.playerPit(main.player), strategy: { key: "none" }, cat: { stage: "kitten" }, expiresAt: core.World.getProcessCycle() + 100 };
+  Challenge._test.invites.set(main.player, stale);
+  assert.equal(Challenge.acceptInvite(stale), false);
+  assert.deepEqual([accepted.length, Challenge._test.invites.size], [0, 0], "no match from an invite to a Deadman character");
+  // And the Deadman character challenging back is refused as before.
+  Challenge._test.invites.set(dead.player, { ...stale, challenger: dead.player, target: main.player });
+  assert.equal(Challenge.challenge(main.player, dead.player), false);
+  assert.equal(accepted.length, 0);
+});

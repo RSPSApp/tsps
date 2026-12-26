@@ -272,7 +272,7 @@ class Fight {
     Common.api.emitCustomEvent("boss-hud:hide", { player: this.player, fade: false, afterTicks: 0 });
   }
   cancelDamage() {
-    for (const hit of this.pendingDamage) hit.setDamage(0);
+    for (const hit of this.pendingDamage) hit.cancel();
     this.pendingDamage.clear();
   }
 }

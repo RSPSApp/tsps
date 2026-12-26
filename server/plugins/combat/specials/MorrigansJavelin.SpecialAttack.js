@@ -55,7 +55,7 @@ module.exports = function registerMorrigansJavelinSpecialAttack(api) {
         }
         const damageToDeal = Math.min(BLEED_CHUNK, remainingDamage);
         remainingDamage -= damageToDeal;
-        target.getCombat().getHitQueue().addPendingDamage([new HitDamage(damageToDeal, HitMask.RED).setSource(attacker)]);
+        target.getCombat().getHitQueue().addPendingDamage([new HitDamage(damageToDeal, HitMask.RED).markStatusDamage().setSource(attacker)]);
         player.sendMessage(line);
         line = BLEED_CONTINUES;
         if (remainingDamage <= 0) {

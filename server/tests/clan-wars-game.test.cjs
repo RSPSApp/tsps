@@ -4373,7 +4373,7 @@ for(const kind of['source-death','source-live-leave','target-leave','target-logo
   if(kind==='expiry'){core.World.processCycle=game.ends;game.tick();}
   if(kind==='cancel')game.finish(null);
   const gone=!kind.startsWith('source');assert.equal(a.getCombat().getHitQueue().hasPendingWork(),!gone,'a target who has left takes nothing along');
-  tick();a.getCombat().getHitQueue().process(C.now());assert.equal(a.getHitpoints(),hp);assert.deepEqual(contents(a.getInventory()),before);if(!gone)assert.equal(stale.getDamage(),0,'known-owned stale damage zeroes HP as well as skipping conversion');
+  tick();a.getCombat().getHitQueue().process(C.now());assert.equal(a.getHitpoints(),hp);assert.deepEqual(contents(a.getInventory()),before);if(!gone)assert.deepEqual([stale.getDamage(),stale.isEscaped()],[0,true],'known-owned stale damage zeroes HP as well as skipping conversion, and nothing its target wears answers it');
   for(const tag of[null,'reflected','origin','poison']){const hit=ghastDirect(npc,a,8,tag);assert.equal(hit.getDamage(),0);assert.equal(a.getHitpoints(),hp);assert.deepEqual(contents(a.getInventory()),before);}
 });
 

@@ -120,13 +120,14 @@ function animateLoc(players, id, location, seq) {
   for (const player of players) player.getPacketSender().sendObjectAnimation?.(loc, new Animation(seq));
 }
 
-/** Typeless damage on the player now; `poison` paints it green. */
-function hurtPlayer(player, amount, poison = false) {
+/** Typeless damage on the player now; `poison` paints it green, `burn` is a tick of the burn they carry. */
+function hurtPlayer(player, amount, poison = false, burn = false) {
   const { HitDamage, HitMask } = core;
   const damage = Math.max(0, Math.floor(amount));
   const mask = damage <= 0 ? HitMask.BLUE : poison ? HitMask.GREEN : HitMask.RED;
   const hit = new HitDamage(damage, mask);
   if (!poison) hit.markAttack();
+  if (burn) hit.markStatusDamage();
   player.getCombat().getHitQueue().addPendingDamage([hit]);
   return damage;
 }

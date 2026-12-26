@@ -1,11 +1,12 @@
 /**
  * Phoenix necklace (https://oldschool.runescape.wiki/w/Phoenix_necklace).
  *
- * When damage leaves the wearer alive at 20% of their maximum Hitpoints or less, the necklace
- * heals 30% of their base Hitpoints level (rounded down: 29 at level 99) and is destroyed - its
- * one use. It also clears the attacks still on their way in (delayed spells and arrows, the
- * rest of a multi-hit special), and it fires before a ring of life or Redemption could (the
- * Wiki says the necklace activates first, and the Redemption prayer is then not used).
+ * When a hit leaves the wearer alive at 20% of their maximum Hitpoints or less, a hit for 0 on one
+ * already that low included (Wiki: Passive effect), the necklace heals 30% of their base Hitpoints
+ * level (rounded down: 29 at level 99) and is destroyed - its one use. It also clears the attacks
+ * still on their way in (delayed spells and arrows, the rest of a multi-hit special), and it fires
+ * before a ring of life or Redemption could (the Wiki says the necklace activates first, and the
+ * Redemption prayer is then not used).
  *
  * It does nothing where food cannot be eaten (a duel with No Food, the Tombs of Amascut's On a
  * Diet invocation, answered by `onCanEat`) or in the Bounty Hunter arena (it answers
@@ -42,8 +43,13 @@ function isUsable(player) {
   return !eligibility.blocked;
 }
 
-function onDamageApplied({ target }) {
+/** "combat:hit-landed" { target, hit }: every hit that reached someone, once its damage is off their Hitpoints. */
+function onHitLanded({ target, hit }) {
   if (!target?.isPlayer?.()) {
+    return;
+  }
+  // The 0 an escape crystal has answered, by taking them out, or of a hit called off as its fight ended (ours).
+  if (hit.getDamage() === 0 && hit.isEscaped()) {
     return;
   }
   const player = target.getAsPlayer();
@@ -82,12 +88,12 @@ module.exports = {
   name: "PhoenixNecklace",
   description: "Makes a worn Phoenix necklace heal 30% of Hitpoints and break when a hit leaves the wearer at 20% or less, except where food is banned.",
   members: true,
-  _test: { onDamageApplied, onWillTrigger, isLowEnough },
+  _test: { onHitLanded, onWillTrigger, isLowEnough },
   register(api) {
     pluginApi = api;
     Equipment = api.core.Equipment;
     Skill = api.core.Skill;
-    api.onCustomEvent("combat:damage-applied", onDamageApplied);
+    api.onCustomEvent("combat:hit-landed", onHitLanded);
     api.onCustomEvent(WILL_TRIGGER_EVENT, onWillTrigger);
   },
 };

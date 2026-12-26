@@ -496,6 +496,8 @@ function hit(run, tier, tile, standing = false) {
     const [low, high] = T().damage[String(tier)];
     player.addTickHit(player.decrementHealth(new HitDamage(Common.randomInt(low, high), HitMask.RED)));
   }
+  // Already on the way out (a ring of life, their own teleport): no checkpoint takes them back.
+  if (player.isTeleportingReturn?.()) return;
   player.getMovementQueue().reset();
   player.getMovementQueue().setBlockMovement?.(true);
   if (protectedByRing) {

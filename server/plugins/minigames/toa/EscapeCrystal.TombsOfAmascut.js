@@ -95,6 +95,7 @@ function shielded(player, hit) {
     return false;
   }
   hit?.setDamage?.(0);
+  hit?.markEscaped?.();
   return true;
 }
 
@@ -172,7 +173,10 @@ function damageApplied({ target, hit }) {
   // the raid's protection before this hit lands (the crystal used, the items lost).
   if (damage >= player.getHitpoints()) return;
   const settings = settingsOf(player);
-  if ((afkFires(player, settings) || ringFires(player, damage, settings)) && escape(player, raid)) player.__toaEscapedCycle = Shared.cycle();
+  if ((afkFires(player, settings) || ringFires(player, damage, settings)) && escape(player, raid)) {
+    player.__toaEscapedCycle = Shared.cycle();
+    hit?.markEscaped?.();
+  }
 }
 
 module.exports = function registerTombsEscapeCrystal(api) {

@@ -86,10 +86,10 @@ for (const [place, enter] of [["Dream Mentor's arena", (t) => inArena(t, { items
   }
 }
 
-/** A hit for 1 at 9 of 99 Hitpoints, through the engine's step that every damage roll on a player takes. */
+/** A hit for 1 lands at 9 of 99 Hitpoints. */
 function lowHit(f, attacker) {
   f.player.setHitpoints(9);
-  core.CombatFactory.applyIncomingHitDamage(attacker, f.player, core.CombatType.MELEE, new core.HitDamage(1, core.HitMask.RED));
+  f.player.decrementHealth(new core.HitDamage(1, core.HitMask.RED).setSource(attacker));
 }
 
 // Ours: no source shows the ring in the dream. Its own try would open the two boxes with every hit.
@@ -123,6 +123,7 @@ test("outside the dream the ring of life still saves its wearer", (t) => {
   h.ticks(f, 2);
   f.player.getEquipment().setItem(core.Equipment.RING_SLOT, new core.Item(RING_OF_LIFE, 1));
   lowHit(f, h.spawn(f, 3473, DREAM_EXIT));
+  h.ticks(f, 3);
   assert.ok(f.messages.some(({ text }) => text === "Your ring of life saves you and is destroyed in the process."));
 });
 

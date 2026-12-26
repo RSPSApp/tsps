@@ -3449,6 +3449,10 @@ module.exports = function registerSongOfTheElves(api) {
   function noRematchBones(event) {
     if (inRematch(event.player)) event.allow = false;
   }
+  /** Wiki, Ring of life (2 March 2022): its effect works in the replay for a Hardcore Group Ironman. */
+  function limitRingOfLife(request) {
+    if (inRematch(request.player)) request.hardcoreGroupOnly = true;
+  }
   function endRematch(player) {
     player.setAttribute(FRAGMENT_REMATCH, false);
     const area = player.getAttribute(FRAGMENT_AREA);
@@ -4542,6 +4546,7 @@ module.exports = function registerSongOfTheElves(api) {
   api.onPlayerDeath(handleQuestPlayerDeath);
   api.onShouldDropItemsOnDeath(keepRematchItems);
   api.onCustomEvent("player:death-bones", noRematchBones);
+  api.onCustomEvent("ring-of-life:can-escape", limitRingOfLife);
   api.onCombatHitRoll(forceFragmentSpecialHit);
   api.onNpcHitModify(handleFragmentHit);
 };

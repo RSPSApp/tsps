@@ -51,8 +51,8 @@ function newLife() {
 }
 
 /** Hits a player with one of its specials ("acid", "lightning" or "fire"), noting it for the tasks. */
-function hurtBy(life, kind, player, amount, poison = false) {
-  const damage = Common.hurtPlayer(player, amount, poison);
+function hurtBy(life, kind, player, amount, poison = false, burn = false) {
+  const damage = Common.hurtPlayer(player, amount, poison, burn);
   const hits = life.hits[kind];
   hits.set(player, (hits.get(player) ?? 0) + 1);
   life.damage.set(player, (life.damage.get(player) ?? 0) + damage);
@@ -631,7 +631,7 @@ class Fight {
     for (const [player, burn] of this.burns) {
       const since = this.tickCount - burn.since;
       if (since <= 0 || since % fire.burnEvery !== 0) continue;
-      hurtBy(this.life, "fire", player, fire.burnDamage);
+      hurtBy(this.life, "fire", player, fire.burnDamage, false, true);
       burn.hits += 1;
       Common.spam(player, Common.message(burn.hits >= fire.burnHits ? "burnCleared" : "burning"));
       if (burn.hits >= fire.burnHits) this.burns.delete(player);

@@ -1,0 +1,8 @@
+{
+  "item": "Skills/Thieving",
+  "note": "2026-12-26, branch fix/dairy-cow: a failed cowbell steal kicks the player a tile sideways and stuns them, then 1 damage and \"MOO\" two ticks later (rsprox 75, 910449, Leagues V); a stolen cowbell comes a tick after the grab (976042, 971238); the refusal before Cold War is a message box (911400, Deadman). Milking goes on into a bottomless milk bucket after the last empty bucket (911393), and with no bucket Gillie Groats speaks at her own two cows (3179, 911370). Ours: which side the kick goes. Verified by server/tests/dairy-cow.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/objects/DairyCow.plugin.js",
+    "server/tests/dairy-cow.test.cjs"
+  ]
+}

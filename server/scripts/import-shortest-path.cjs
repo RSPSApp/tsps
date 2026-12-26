@@ -227,6 +227,22 @@ function moveCorrection(transports, correction, seen, targets, validTile) {
   return [[matches[0], COLUMNS.indexOf("from"), [...correction.newFrom]], [matches[0], COLUMNS.indexOf("to"), [...correction.newTo]]];
 }
 
+/** The option a row clicks, where the game's object has another than the source says (Shortest Path's "Swim-to Strong Tree" is a Grapple). */
+function menuCorrection(transports, correction, seen, validTile) {
+  const { table, from, to, menu, id, newMenu } = correction;
+  if (!exactKeys(correction, ["table", "from", "to", "menu", "id", "newMenu"])
+      || !FILES.includes(`${table}.tsv`) || !validTile(from) || !validTile(to)
+      || ![menu, newMenu].every((value) => typeof value === "string" && value.trim()) || !Number.isInteger(id) || newMenu === menu) {
+    throw new Error("Malformed transport correction");
+  }
+  const selection = JSON.stringify([table, from, to, menu, id]);
+  if (seen.has(selection)) throw new Error("Duplicate transport correction");
+  seen.add(selection);
+  const matches = (transports[table] || []).filter((row) => JSON.stringify(row.slice(0, 4)) === JSON.stringify([from, to, menu, id]));
+  if (matches.length !== 1) throw new Error(`Transport correction requires exactly one match; found ${matches.length}`);
+  return [matches[0], COLUMNS.indexOf("menu"), newMenu];
+}
+
 /** An items need names only the source's item groups, numeric item ids or UNLOCK_ names; WORN_ before a group or an id asks for it worn. */
 function checkItems(needs, itemGroups) {
   for (const option of needs.replace(/\s+/g, "").split(/[&|]/).filter(Boolean)) {
@@ -352,6 +368,10 @@ function applyCorrections(transports, input, itemGroups = null) {
     }
     if (Object.hasOwn(correction, "newFrom")) {
       updates.push(...moveCorrection(transports, correction, moved, targets, validTile));
+      continue;
+    }
+    if (Object.hasOwn(correction, "newMenu")) {
+      updates.push(menuCorrection(transports, correction, seen, validTile));
       continue;
     }
     if (Object.hasOwn(correction, "varps") && !Object.hasOwn(correction, "from")) {

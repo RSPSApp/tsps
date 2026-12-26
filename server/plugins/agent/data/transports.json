@@ -5,7 +5,7 @@
     "commit": "ede6ea3ada70bd5b19c54fa6c69afe6836ed0524",
     "corrections": {
       "file": "scripts/shortest-path-corrections.json",
-      "sha256": "f554bc41002598cd3dcfa80ca39a4e2d44eaec0aa790b87298b72d617d02d042"
+      "sha256": "4916815455837dad1d0b7726def36335f10d82891c7271099169284e376b9630"
     }
   },
   "license": "BSD 2-Clause License\n\nCopyright (c) <YEAR>, <COPYRIGHT HOLDER>\nAll rights reserved.\n\nRedistribution and use in source and binary forms, with or without\nmodification, are permitted provided that the following conditions are met:\n\n1. Redistributions of source code must retain the above copyright notice, this\n   list of conditions and the following disclaimer.\n\n2. Redistributions in binary form must reproduce the above copyright notice,\n   this list of conditions and the following disclaimer in the documentation\n   and/or other materials provided with the distribution.\n\nTHIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS \"AS IS\"\nAND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE\nIMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE\nDISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE\nFOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL\nDAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR\nSERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER\nCAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,\nOR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE\nOF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.",
@@ -8617,8 +8617,8 @@
       [[3434,10093,0],[3434,10091,0],"Squeeze-through Crevice",53259,"77 Agility",null,null,null,null,4],
       [[3435,10112,0],[3435,10115,0],"Squeeze-through Crevice",53259,"77 Agility",null,null,null,null,6],
       [[3435,10115,0],[3435,10112,0],"Squeeze-through Crevice",53259,"77 Agility",null,null,null,null,6],
-      [[2874,3127,0],[2874,3133,0],"Swim-to Strong Tree",17074,"78 Agility"],
-      [[2874,3133,0],[2874,3127,0],"Swim-to Strong Tree",17074,"78 Agility"],
+      [[2874,3127,0],[2874,3133,0],"Grapple Strong Tree",17074,"78 Agility"],
+      [[2874,3133,0],[2874,3127,0],"Grapple Strong Tree",17074,"78 Agility"],
       [[2874,3136,0],[2874,3142,0],"Swim-to Shore",62420,"78 Agility"],
       [[2874,3142,0],[2874,3136,0],"Swim-to Shore",62420,"78 Agility"],
       [[3216,12441,0],[3222,12441,0],"Pass Tight Gap",36693,"78 Agility"],

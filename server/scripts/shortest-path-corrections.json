@@ -4324,6 +4324,22 @@
       "menu": "Crawl-through Bush",
       "id": 40787,
       "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "agility_shortcuts",
+      "from": [2874, 3127, 0],
+      "to": [2874, 3133, 0],
+      "menu": "Swim-to Strong Tree",
+      "id": 17074,
+      "newMenu": "Grapple Strong Tree"
+    },
+    {
+      "table": "agility_shortcuts",
+      "from": [2874, 3133, 0],
+      "to": [2874, 3127, 0],
+      "menu": "Swim-to Strong Tree",
+      "id": 17074,
+      "newMenu": "Grapple Strong Tree"
     }
   ]
 }

@@ -75,7 +75,7 @@ test("a hard contract swapped for an easier one, as in 238/4222", async (t) => {
   nextCrop(t, 2, "DWARF_WEED");
   const before = await talk(f, "Hard Contract (Requires 85 Farming)");
   assert.deepEqual(before.slice(1), ["PLAYER: Could I have a hard contract please?",
-    "JANE: Please could you grow some dwarf weed for us? I'll reward you once it has been fully harvested.",
+    "JANE: Please could you grow some dwarf weed for us? I'll reward you once they have been fully harvested.",
     "[] Do you have anything easier?|Thank you."]);
   f.player.getDialogueManager().reset();
   f.player.getPacketSender().sendInterfaceRemoval();
@@ -85,7 +85,7 @@ test("a hard contract swapped for an easier one, as in 238/4222", async (t) => {
   assert.deepEqual((await talk(f, "Do you have anything easier?", "Yes please.")).slice(3), [
     "PLAYER: Do you have anything easier?", "JANE: I suppose I could give you a different contract, if you're sure.",
     "[] Yes please.|No thanks.", "JANE: Very well then.",
-    "JANE: Please could you grow some cadantine for us? I'll reward you once it has been fully harvested.",
+    "JANE: Please could you grow some cadantine for us? I'll reward you once they have been fully harvested.",
     "[] Do you have anything easier?|Thank you."]);
   assert.deepEqual([f.farm.contract.crop, f.farm.contract.difficulty], ["CADANTINE", 1]);
 });
@@ -132,6 +132,7 @@ test("every contract crop is named as one plant or as some, with its health or i
     CURRY: "a curry tree / you have checked its health", APPLE: "an apple tree / you have checked its health",
     OAK: "an oak tree / you have checked its health", PINEAPPLE: "a pineapple plant / you have checked its health",
     CACTUS: "a cactus / you have checked its health", POTATO_CACTUS: "some potato cacti / you have checked their health",
-    SNAPE_GRASS: "some snape grass / it has been fully harvested", POTATO: "some potatoes / they have been fully harvested",
+    ROSEMARY: "some rosemary / it has been fully harvested", DWARF_WEED: "some dwarf weed / they have been fully harvested",
+    SNAPE_GRASS: "some snape grass / they have been fully harvested", POTATO: "some potatoes / they have been fully harvested",
   })) assert.equal(words[key], line);
 });

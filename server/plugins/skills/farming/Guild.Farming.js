@@ -36,13 +36,14 @@ const PLANTS = {
 };
 /**
  * The crop with "a", "an" or "some", and when it is done: its health checked if it has a health check, else fully
- * harvested. One plant and a mass noun are "it" (243: "some rosemary ... once it has been"; 238 still said "they have").
+ * harvested. Recorded per crop: rosemary "it has" (243/975961, 243/976033), dwarf weed and cadantine "they have"
+ * (238/4222), as the Wiki's template. A crop of the other revision has no recording, so one crop is not a rule for the rest.
  */
 function contractWords(key) {
     const name = PLANTS[key], one = /( tree| plant|^cactus)$/.test(name), many = !one && /([^s]s|cacti)$/.test(name);
     return {
         plant: one ? Patches.article(name) : `some ${name}`,
-        done: Data.CROPS.get(key).check ? `you have checked ${many ? "their" : "its"} health` : `${many ? "they have" : "it has"} been fully harvested`,
+        done: Data.CROPS.get(key).check ? `you have checked ${many ? "their" : "its"} health` : `${key === "ROSEMARY" ? "it has" : "they have"} been fully harvested`,
     };
 }
 /** Plays `lines` ("P: " the player's, the others Jane's), then runs `after`. */

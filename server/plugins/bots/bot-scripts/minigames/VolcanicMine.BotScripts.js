@@ -42,6 +42,9 @@ const PATCH_SITES = 500;
 const DETOUR = 20;
 /** No point gained for so long, and it clicks again. */
 const IDLE_TICKS = 8;
+/** A vent is worth going to read this near, over no more lava than this. */
+const VENT_WAY = 25;
+const VENT_LAVA = 2;
 const WALK_STRETCH = 12;
 const UNREADY_CLICK = 4;
 
@@ -219,6 +222,18 @@ function chamberToTend(ctx) {
   }) ?? null;
 }
 
+/** The nearest vent it has yet to read, when that is no long way about: until then a chamber's gas is a guess. */
+function ventToRead(ctx) {
+  const { sdk, state } = ctx;
+  const { chambers, gas } = state.facts;
+  const me = here(ctx);
+  const unread = chambers.filter((chamber) => sdk.client.read.getVarbit(chamber.gas) === gas.unknown).sort((a, b) => apart(me, a.vent) - apart(me, b.vent));
+  return unread.find(({ vent }) => {
+    const way = wayTo(ctx, beside({ ...vent, width: 1 }));
+    return way !== null && way.length <= VENT_WAY && moltenOn(ctx, way) <= VENT_LAVA;
+  })?.vent ?? null;
+}
+
 /** What it goes for now: the tiles it is done from, and what is clicked there. */
 function pickGoal(ctx) {
   const { sdk, state } = ctx;
@@ -227,6 +242,8 @@ function pickGoal(ctx) {
   const { boulders, stairs } = facts;
   if (state.leaving) return { name: "home", at: new Set([key(stairs.foot[0], stairs.foot[1])]), loc: () => locOf(ctx, [read.findNearbyLoc("Staircase", { option: "Climb-up" })?.id]), option: "Climb-up" };
 
+  const vent = ventToRead(ctx);
+  if (vent) return { name: `vent ${vent.x}`, at: beside({ ...vent, width: 1 }), loc: () => locOf(ctx, [facts.vent.id], vent), option: locOf(ctx, [facts.vent.id], vent)?.options.find(Boolean) };
   const chamber = chamberToTend(ctx);
   if (chamber) {
     const { open, blocked: shut, rock } = facts.chamber;

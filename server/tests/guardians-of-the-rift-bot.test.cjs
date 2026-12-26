@@ -8,6 +8,8 @@ const { PluginManager } = require("../dist/plugins/PluginManager");
 const Plan = require("../plugins/player-sdk/plan/Plan.PlayerSdk");
 const { applySetup } = require("../plugins/accounts/setup/Setup.AccountSetup");
 const Game = require("../plugins/minigames/guardiansoftherift/Game.GuardiansOfTheRift");
+const Records = require("../plugins/minigames/guardiansoftherift/Records.GuardiansOfTheRift");
+const Shared = require("../plugins/minigames/guardiansoftherift/Shared.GuardiansOfTheRift");
 
 const SCRIPT = "guardians_of_the_rift";
 const TEAM = 4;
@@ -46,6 +48,25 @@ for (let seed = 1; seed <= SEEDS; seed++) {
     assert.match(run.logs[1] ?? "", /^Rewards: /);
   });
 }
+
+test("a pack full of rewards goes to the bank before the next game", async (t) => {
+  const s = await guard(t, 1);
+  const OWED = 15;
+  const kit = s.player.getInventory().getFreeSlots();
+  Records.setPoints(s.player, OWED, OWED);
+  let fullest = kit;
+  const run = await s.runScript(SCRIPT, { games: 0 }, {
+    maxTicks: 500,
+    until: ({ client: { read } }) => {
+      fullest = Math.min(fullest, s.player.getInventory().getFreeSlots());
+      return read.getPlayer().y > Shared.BARRIER.y;
+    },
+  });
+  assert.ok(run.reached, run.why);
+  assert.equal(Records.points(s.player).elemental, 0, "it took all it was owed");
+  assert.ok(fullest < kit - 4, "the rewards filled its pack");
+  assert.equal(s.player.getInventory().getFreeSlots(), kit, "it went in with its kit alone");
+});
 
 test("one alone plays a whole game, won or lost, and earns energy for it", async (t) => {
   const s = await guard(t, 1);

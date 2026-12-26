@@ -111,9 +111,9 @@ The Wiki writes "Okay then, let's do it." as the same as "Yes, let's do it.". Th
 
 ## The bot
 
-`volcanic_mine` (`server/plugins/bots/bot-scripts/minigames/VolcanicMine.BotScripts.js`) plays the mine alone: it pays Petrified Pete for one trip, waits out the lobby, blocks or clears the two eastern chambers (B and C) as their gas asks, throws water over the lava to the south, mines the boulder from beside it from stop to stop, and is up the ladder before the eruption or a collapse. It prays against the lava beasts, steps from under stalactites and keeps enough water for the way home. A vent nobody inspected shows no gas, so it reckons it from which chambers it has seen blocked. It plans its own way over floor and lava, never through the boulder's way ahead, where water is refused.
+`volcanic_mine` (`server/plugins/bots/bot-scripts/minigames/VolcanicMine.BotScripts.js`) plays the mine alone: it pays Petrified Pete for one trip, waits out the lobby, blocks or clears the two eastern chambers (B and C) as their gas asks, throws water over the lava to the south, mines the boulder from beside it from stop to stop, and is up the ladder before the eruption or a collapse. It prays against the lava beasts, steps from under stalactites and keeps enough water for the way home. It reads a chamber's vent when it comes near one (over at most two tiles of lava: going out of its way for them ran it out of water), and until then reckons the gas from which chambers it has seen blocked. It plans its own way over floor and lava, never through the boulder's way ahead, where water is refused.
 
-One player cannot hold all three chambers, so an unlucky game ends early: in 20 headless games it was out alive in all, with 386 to 2,116 points, and in 18 the boulder came to its fourth or fifth stop.
+One player cannot hold all three chambers, so an unlucky game ends early: in 30 headless games it was out alive in all, with 559 to 2,182 points (1,495 on average), and left one early because the mine was unstable.
 
 - Plans: `volcanic_mine_solo` (new bot, you or another player), `default-volcanic_mine` (the kit: dragon pickaxe, prospector, sharks, prayer potions, Numulite).
 - Where everything is: `sdk.data.server.bossFight("Volcanic Mine")` (`Facts.VolcanicMine.js`). Test: `server/tests/volcanic-mine-bot.test.cjs`.

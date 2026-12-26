@@ -617,20 +617,26 @@ test("Amoxliatl: from Quetzacalli Gorge down the lift into her chamber and back;
 });
 
 test("Skotizo: a dark totem a kill, straight back in while it has one, then home to Kourend for more", async (t) => {
-  const params = { boss: "skotizo", skill: "expert", minFood: 1, kills: 4 };
+  const params = { boss: "skotizo", skill: "expert", minFood: 1 };
   const s = await bossScenario(t, { at: [1612, 3681, 2], seed: 2, params });
   applySetup(s.player, { skills: { hitpoints: 99 } }, s.core);
-  const banked = [];
+  // Until it packs for the second time: the kills before that are three, or more when Skotizo dropped a totem.
+  const TOTEMS = 3;
+  const totems = (sdk) => sdk.client.read.countInventoryItems(/^Dark totem$/);
+  let ranOut = false;
+  let packedAgain = 0;
   const run = await s.runScript("boss_fighter", params, {
     maxTicks: 5000,
     until: (sdk) => {
-      if (sdk.client.read.getBankItems().length && banked.at(-1) !== s.sdk.client.read.countInventoryItems(/^Dark totem$/)) banked.push(s.sdk.client.read.countInventoryItems(/^Dark totem$/));
-      return false;
+      const open = sdk.client.read.getBankItems().length > 0;
+      if (!open && totems(sdk) === 0) ranOut = true;
+      if (ranOut && open) packedAgain = totems(sdk);
+      return packedAgain === TOTEMS;
     },
   });
-  assert.equal(run.status, "finished", run.why);
-  assert.equal(run.logs.filter((line) => /^Kill/.test(line)).length, 4, run.logs.join("; "));
-  assert.equal(banked.at(-1), 3, "it packed three totems again");
+  assert.equal(packedAgain, TOTEMS, `it packed three totems again: ${run.why ?? run.status}`);
+  const kills = run.logs.filter((line) => /^Kill/.test(line)).length;
+  assert.ok(kills >= TOTEMS, run.logs.join("; "));
 });
 
 test("a whole trip: from the Great Conch's bank into the Shellbane gryphon's cave, home and back", async (t) => {

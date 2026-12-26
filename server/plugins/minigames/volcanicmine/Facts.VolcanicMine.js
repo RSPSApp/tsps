@@ -6,6 +6,8 @@ const data = require("../data/volcanic-mine.json");
 
 /** The chambers on the east side, where the boulder is worked from. */
 const CHAMBERS = ["B", "C"];
+/** The vent of each that tells its gas, on the boulder's side of the mine. */
+const VENTS = { B: { x: 3807, y: 10118 }, C: { x: 3834, y: 10136 } };
 
 function bossFight(core) {
   const { timing, tiles, locs, items, varbits, boulder, chambers, stability, water, entry, hazards } = data;
@@ -26,9 +28,10 @@ function bossFight(core) {
     boulders: boulder.stages.map(({ loc, tile: at }, stage) => ({ id: loc, at, width: boulder.widths[stage] })),
     chambers: CHAMBERS.map((name) => {
       const { tile, rock, bit } = chambers[name];
-      return { name, x: tile[0], y: tile[1], bit, gas: varbits[`vent${name}`], rock: { x: rock[0], y: rock[1] } };
+      return { name, x: tile[0], y: tile[1], bit, gas: varbits[`vent${name}`], vent: VENTS[name], rock: { x: rock[0], y: rock[1] } };
     }),
     chamber: { open: locs.chamberOpen, blocked: locs.chamberBlocked, rock: { id: locs.rock, item: items.rock } },
+    vent: { id: locs.vent },
     gas: { good: stability.band, unknown: data.unknownGas },
     vars: { points: varbits.points, chambers: varbits.chambers, stability: varbits.stability, phase: varbits.progress, time: varbits.time },
     clock: { warning: timing.warning, length: timing.game },

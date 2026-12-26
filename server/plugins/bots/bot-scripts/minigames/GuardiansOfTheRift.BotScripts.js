@@ -437,8 +437,9 @@ const guardiansOfTheRift = {
       name: "bank the rewards",
       when: (ctx) => room(ctx) < ROOM_WANTED,
       async run({ sdk, state }) {
-        const [x, y, z] = state.facts.bank;
-        await sdk.client.actions.walkTo(x, y, 1, { z, timeoutTicks: TRAVEL_TICKS });
+        const { x, y, z } = state.facts.bank;
+        const walked = await sdk.client.actions.walkTo(x, y, 1, { z, timeoutTicks: TRAVEL_TICKS });
+        if (!walked.success) throw new Error(`Could not reach the bank: ${walked.message}`);
         await Supplies.restock(sdk, state.packed);
       },
     },

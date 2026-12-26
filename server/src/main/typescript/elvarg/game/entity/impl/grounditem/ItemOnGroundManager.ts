@@ -459,16 +459,16 @@ export class ItemOnGroundManager {
         this.register(this.cameFrom(player, new ItemOnGround(State.SEEN_BY_EVERYONE, player.getUsername(), player.getLocation().clone(), item, false, -1, player.getPrivateArea())));
     }
 
+    /**
+     * The stack of `id` on this tile that `owner` can count as theirs: their own, or one nobody owns. Another player's
+     * is never returned, public or not: an untradeable one stays hidden from `owner` (Wiki: Drops) and an Ironman can't
+     * take any (Wiki: Ironman Mode), so a quest would leave them with nothing. Without an `owner`: any public stack.
+     */
     public static getGroundItem(owner: string | null, id: number, position: Location, privateArea: PrivateArea | null): ItemOnGround | null {
         let iterator = World.getItems().values();
         for (let item of iterator) {
             if (item == null || item.isPendingRemoval()) {
                 continue;
-            }
-            if (item.getState() === State.SEEN_BY_PLAYER) {
-                if (!owner || !this.isOwner(owner, item)) {
-                    continue;
-                }
             }
             if (id !== item.getItem().getId()) {
                 continue;
@@ -477,6 +477,9 @@ export class ItemOnGroundManager {
                 continue;
             }
             if (item.getPrivateArea() !== privateArea) {
+                continue;
+            }
+            if (owner ? item.getOwner() && !this.isOwner(owner, item) : item.getState() === State.SEEN_BY_PLAYER) {
                 continue;
             }
             return item;

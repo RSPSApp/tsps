@@ -54,6 +54,11 @@ switch (t4973-4989: the chat closes for ten ticks while the camera sweeps the li
 (t5442-5454, t5545-5556), Petra walking out (t5564-5570) and the vane's own animation (t6168).
 Each holds the player while it plays and ends cleanly if the chat is closed early.
 
+**Pigeon cages and pot.** The five cages come from the three spawns behind Jerico's house, which are back
+at once (normal worlds: rsprox 229/2785 t312-t1480; rsprox.com, rev 243, 3dbbd0ed20244e8bbb768da411822849@440;
+Wiki, Pigeon cage: respawn 0), and the pot from the Barbarian Village
+helmet shop (Wiki). The quest lays none of its own.
+
 **Ours** (no recording or Wiki value):
 - The sculpture scene triggers on entering the chamber (2604-2624, 9826-9844). Live started it
   as the player neared, at 2608,9834.

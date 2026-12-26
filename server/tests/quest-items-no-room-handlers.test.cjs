@@ -637,7 +637,8 @@ test("The Final Dawn: what lies in Janus' house can be taken on every way in, on
     assert.deepEqual(lying(f), []);
   });
 
-  await t.test("after the trap scene", async () => {
+  /** A player in the house on the tick in which Janus is caught. */
+  const caught = async () => {
     const f = h.actor(t, { stage: 22, at: [1640, 3080, 0], done: [], items: [I.MAKESHIFT_BLACKJACK, I.EMPTY_SACK] });
     at(f, 1650, 3095);
     const vibia = [...h.core.World.getNpcs()].find((npc) => npc?.getOwner?.() === f.player && npc.getId() === 14303);
@@ -648,12 +649,26 @@ test("The Final Dawn: what lies in Janus' house can be taken on every way in, on
       if (h.shown(f)) await h.continueLine(f);
     }
     assert.equal(h.stage(f), 23);
+    return f;
+  };
+  await t.test("after the trap scene", async () => {
+    const f = await caught();
     await dismiss(f);
     // The sack went to Vibia, so the house has one again, as before the trap.
     assert.deepEqual(lying(f), ["knife", "sack"]);
     at(f, 1650, 3095);
     await take(f, "knife");
     await take(f, "sack");
+  });
+  for (const [how, leave] of [
+    ["a logout", (f) => h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() })],
+    ["a teleport", (f) => at(f, 3222, 3218)],
+  ]) await t.test(`${how} on the tick Janus is caught leaves none of it behind`, async () => {
+    const f = await caught();
+    assert.deepEqual(lying(f), ["knife", "sack"]);
+    leave(f);
+    h.ticks(f, 3);
+    assert.deepEqual(ground().ownedBy(f.player.getUsername()).map((stack) => stack.getItem().getId()), []);
   });
 });
 

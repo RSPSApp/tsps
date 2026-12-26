@@ -24281,6 +24281,7 @@
             "server/plugins/quests/QuestRuntime.js"
           ],
           "devNotes": [
+            "Colin, Gnocci and the telescope now send recorded lengths for six jingle IDs. Normal-world rev 243 https://rsprox.com/recordings/ce4595f312fe4428ad750f582d2e728c/?from=729&to=748#t735 and ticks 767, 781, 823, 896, 918, 939, plus https://rsprox.com/recordings/8cba3165d6734bbf9e73618d277d208e/?from=18000&to=18099#t18040 and tick 18048. Gnocci's closing 265 uses Colin's length because the recording ends early. corsair-curse-capture.test.cjs checks packet order and lengths. Live playback unchecked.",
             "Rev 243 normal world https://rsprox.com/recordings/8cba3165d6734bbf9e73618d277d208e/?from=18911&to=18915#t18913 shows completion model 273 at zoom 400 and (78,128), jingle 154 lasting 5869 ms. The unlock line reads Corsair Cove Bank Access. Server coverage in quest-recorded-completion-scrolls.test.cjs. Live playback and rendering unchecked.",
             "PR #447 (bf3c8efb): ported in server/plugins/quests/quests/CorsairCurse.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "No plugin exists yet; pirate-themed single chain, so model on server/plugins/quests/quests/PiratesTreasure.Quest.js.",

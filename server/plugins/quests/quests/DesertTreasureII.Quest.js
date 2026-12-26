@@ -4316,7 +4316,7 @@ module.exports = function registerDesertTreasureII(api) {
       const escaped = p.getAttribute(SUCELLUS_CELL_ESCAPED) === true;
       const defeated = p.getAttribute(SUCELLUS_DEFEATED) === true;
       if (p.getAttribute(SUCELLUS_CELL_ENTERED) || escaped || defeated) {
-        if (!escaped && !defeated && !p.getAttribute(SUCELLUS_PRISON_GEAR)) storeSucellusPrisonGear(p);
+        if (!escaped && !defeated) storeSucellusPrisonGear(p);
         if (escaped || defeated) resumeSucellusPrison(p);
         else p.moveTo(enterSucellusArea(p, false).tile(...SUCELLUS_CELL_LANDING));
       }
@@ -7309,14 +7309,22 @@ module.exports = function registerDesertTreasureII(api) {
     clear(p.getInventory());
     clear(p.getEquipment());
   }
+  /**
+   * The guard takes everything the player brought, each time they are brought to the cell. What someone who got out (a teleport,
+   * a death) comes back with is kept `beside` the first things, whose slots the chest still gives back.
+   */
   function storeSucellusPrisonGear(p) {
-    if (p.getAttribute(SUCELLUS_PRISON_GEAR)) return;
+    const first = p.getAttribute(SUCELLUS_PRISON_GEAR);
     // Preserve earned cell items when upgrading a save captured before confiscation existed.
     const cellItems = new Set([I.PRISONERS_LETTER, I.KNIFE_5, I.CHISEL_5, I.LOCKPICK_4]);
-    const kept = p.getInventory().getItems().filter(item => cellItems.has(item.getId()));
+    const inventory = p.getInventory().getItems();
+    if (first && ![...inventory.filter(item => !cellItems.has(item.getId())), ...p.getEquipment().getItems()].some(item => item.getId() > 0)) return;
+    const kept = inventory.filter(item => cellItems.has(item.getId()));
+    if (first) p.setAttribute(SUCELLUS_PRISON_GEAR, null);
     storeFinalCellGear(p, SUCELLUS_PRISON_GEAR);
     const gear = p.getAttribute(SUCELLUS_PRISON_GEAR);
     gear.inventory = gear.inventory.map(item => cellItems.has(item[0]) ? [-1, 0, null] : item);
+    if (first) p.setAttribute(SUCELLUS_PRISON_GEAR, { ...first, beside: [...storedRows({ inventory: first.beside }), ...storedRows(gear)] });
     for (const item of kept) p.getInventory().adds(item.getId(), item.getAmount());
   }
   /**

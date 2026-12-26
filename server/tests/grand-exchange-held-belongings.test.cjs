@@ -247,6 +247,43 @@ test("Ghorrock Prison: shut from the cell, through a relog, until its chest give
   await collectsOutside(f);
 });
 
+test("Ghorrock Prison: a player who gets out of the cell brings nothing back into it, and the chest gives back both hauls", async (t) => {
+  const { ItemIdentifiers: I, Equipment, Item, Location } = h.core;
+  const DOOR = { type: "object_option", id: 49513, x: 2926, y: 10354, clickType: 1 };
+  const f = actor(t, [2926, 10353, 0]);
+  f.player.getEquipment().setItem(Equipment.WEAPON_SLOT, new Item(I.IRON_SCIMITAR, 1));
+  setStage(f, "desert_treasure_ii", 7);
+  f.player.setAttribute("desert-treasure-ii:sucellus-captain-accepted", true);
+  const toCell = async () => {
+    await f.connection.dispatch([DOOR]);
+    h.ticks(f, PRISON_WAY_IN);
+    f.player.needsPlacement = false;
+    f.player.moveTo(f.player.getPrivateArea().tile(40, 12, 2)); // the guard
+    h.ticks(f, 16);
+    f.player.needsPlacement = false;
+    assert.equal(f.player.getAttribute("desert-treasure-ii:sucellus-cell-entered"), true);
+  };
+  const carried = () => [...f.player.getInventory().getValidItems(), ...f.player.getEquipment().getValidItems()].map((item) => item.getId());
+  await toCell();
+  command(f, "home");
+  h.ticks(f, 10);
+  assert.equal(f.player.getPrivateArea(), null, "::home takes them out");
+  f.player.getInventory().adds(I.LOBSTER, 3);
+  f.player.getEquipment().setItem(Equipment.WEAPON_SLOT, new Item(I.RUNE_SCIMITAR, 1));
+  f.player.moveTo(new Location(2926, 10353, 0));
+  h.ticks(f, 2);
+  f.player.needsPlacement = false;
+  await toCell();
+  assert.deepEqual(carried(), [], "the guard took the second haul too");
+  const request = { player: f.player, restored: false };
+  emit("dt2:sucellus-prison-return-stash", request);
+  assert.equal(request.restored, true);
+  f.player.getPacketSender().sendInterfaceRemoval();
+  h.ticks(f, 2);
+  assert.equal(lobsters(f), 4);
+  assert.equal(f.player.getEquipment().getItems()[Equipment.WEAPON_SLOT].getId(), I.IRON_SCIMITAR);
+  assert.equal(f.player.getInventory().getAmount(I.RUNE_SCIMITAR), 1);
+});
 test("Desert Treasure II's last cell: shut inside until the chest, open outside it", async (t) => {
   const medallion = h.core.ItemIdentifiers.SUCELLUS_MEDALLION;
   let f = actor(t, [3510, 2970, 0]);

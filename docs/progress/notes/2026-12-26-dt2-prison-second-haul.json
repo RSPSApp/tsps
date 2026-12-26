@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Desert Treasure II - The Fallen Empire",
+  "note": "2026-12-26, branch fix/dt2-prison-exchange: the guard of Ghorrock Prison takes everything a player carries and wears each time he brings them to the cell, not only the first time, so one who teleported or died out of the cell no longer comes back into it with supplies (Wiki quest page: \"all your items will be temporarily removed while you're in the prison\"). The chest gives back both hauls. That live takes a second haul too is inferred: no recording leaves the cell and returns. The Grand Exchange, its Collection Box, ::shops, presets and ::rares were already shut there (#9155). Verified by server/tests/grand-exchange-held-belongings.test.cjs. Task statuses unchanged."
+}

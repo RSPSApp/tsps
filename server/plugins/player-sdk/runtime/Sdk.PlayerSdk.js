@@ -494,11 +494,7 @@ function templateTile(scene, x, y, z) {
   return { x: chunk.chunkX * 8 + (x & 7), y: chunk.chunkY * 8 + (y & 7), z: chunk.plane };
 }
 
-/** A palette entry of a region rebuild (TemplatedInstanceArea.packTemplateChunk), or null for an empty zone. */
-function unpackChunk(packed) {
-  if (packed === undefined || packed < 0) return null;
-  return { plane: (packed >> 24) & 3, chunkX: (packed >> 14) & 0x3ff, chunkY: (packed >> 3) & 0x7ff, rotation: (packed >> 1) & 3 };
-}
+const { unpackChunk } = require("../client/mirror/Scene.PlayerSdk");
 
 // The sailing panel's varbits a client reads about its own boat (sailing's SailingContent VARBIT): the sails, and its role aboard.
 const SAILING_MOVE_MODE_VARBIT = 19175;

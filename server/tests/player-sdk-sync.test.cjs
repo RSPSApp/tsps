@@ -747,6 +747,47 @@ test("in an instance the route's collision is the instance's as its client build
   }
 });
 
+test("in an instance that is one straight copy of the map, routes go on past the scene over that map; in a patchwork they stop there", () => {
+  const { TemplatedInstanceArea } = require("../dist/game/model/areas/impl/TemplatedInstanceArea");
+  const { flagsFor, sceneBase } = require("../plugins/player-sdk/client/mirror/ClientCollision.PlayerSdk");
+  const SIZE = 6; // chunks
+  const SCENE = 104;
+  const from = { x: 3200, y: 3200 };
+  const beyond = (turned) => {
+    const area = new TemplatedInstanceArea(SIZE, SIZE);
+    for (let x = 0; x < SIZE; x++) {
+      for (let y = 0; y < SIZE; y++) area.setChunk(0, x, y, { sourceChunkX: (from.x >> 3) + x, sourceChunkY: (from.y >> 3) + y, sourcePlane: 0, rotation: turned && x === 0 && y === 0 ? 1 : 0 });
+    }
+    const me = player(0, 0);
+    try {
+      me.setLocation(area.tile(24, 24, 0));
+      me.setArea(area);
+      ClientView.track(me, core.World);
+      tick(3);
+      const flags = flagsFor(me);
+      const { baseX, baseY } = sceneBase(me);
+      const shift = { x: area.getBaseX() - from.x, y: area.getBaseY() - from.y };
+      let same = 0;
+      let all = 0;
+      for (let y = baseY; y < baseY + SCENE; y++) {
+        const x = baseX - 1;
+        all++;
+        if (flags(x, y, 0) === RegionManager.getMapClipping(x - shift.x, y - shift.y, 0)) same++;
+      }
+      return { same, all };
+    } finally {
+      me.setLocation(new core.Location(AT.x, AT.y, 0));
+      me.setArea(AreaManager.get(me.getLocation()));
+      tick(2);
+      area.destroy();
+    }
+  };
+  const straight = beyond(false);
+  assert.equal(straight.same, straight.all, "the map goes on");
+  const patchwork = beyond(true);
+  assert.ok(patchwork.same < patchwork.all, "nothing is known past a patchwork's scene");
+});
+
 test("the map-only clipping is right across a region edge: an object spanning two regions moves no flag onto the wrapped tile", () => {
   const { GameObject } = require("../dist/game/entity/impl/object/GameObject");
   const { ObjectManager } = require("../dist/game/entity/impl/object/ObjectManager");

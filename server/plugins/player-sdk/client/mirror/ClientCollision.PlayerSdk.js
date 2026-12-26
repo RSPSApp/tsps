@@ -29,7 +29,7 @@ const sceneBase = (player, api = core()) => baseOf(ClientView.track(player, api.
 
 /**
  * A `getFlag(x, y, z)` for `player`'s routes: the collision its client builds on the tiles of its scene (the map and the loc
- * frames it was sent), the cache map's beyond them. The scene is read once, so one route is planned against one scene. `api` is
+ * frames it was sent), the cache map's beyond them (for an instance that is one straight copy of the map, that map's). The scene is read once, so one route is planned against one scene. `api` is
  * the core (`RegionManager`, `World`): the bound one by default.
  */
 function flagsFor(player, api = core()) {
@@ -42,10 +42,35 @@ function flagsFor(player, api = core()) {
   const palette = region.instance ? region : null;
   const mapFlag = palette ? (x, y, z) => Scene.paletteClipAt(palette, x, y, z) : (x, y, z) => RegionManager.getMapClipping(x, y, z);
   const sent = sentOverlay(api, scene, palette, mapFlag, inScene);
+  const copied = palette && straightCopy(palette);
   return (x, y, z) => {
+    if (copied && !inScene(x, y)) return RegionManager.getMapClipping(x - copied.x, y - copied.y, z);
     if (palette || inScene(x, y)) return sent.get(tileKey(x, y, z)) ?? mapFlag(x, y, z);
     return RegionManager.getMapClipping(x, y, z);
   };
+}
+
+const straightCopies = new WeakMap();
+
+/**
+ * How far an instance lies from the map it copies, `{ x, y }`, when its whole palette is one straight copy (every chunk shifted alike,
+ * none turned): what lies beyond the scene is then that map going on, as a player who knows the place knows. Null for a patchwork.
+ */
+function straightCopy(region) {
+  if (straightCopies.has(region)) return straightCopies.get(region);
+  let shift = null;
+  let straight = true;
+  region.instance.forEach((plane, z) => plane.forEach((column, cx) => column.forEach((packed, cy) => {
+    const chunk = Scene.unpackChunk(packed);
+    if (!chunk || !straight) return;
+    const x = (region.regionX - 6 + cx - chunk.chunkX) * 8;
+    const y = (region.regionY - 6 + cy - chunk.chunkY) * 8;
+    shift ??= { x, y };
+    straight = chunk.rotation === 0 && chunk.plane === z && shift.x === x && shift.y === y;
+  })));
+  const copy = straight ? shift : null;
+  straightCopies.set(region, copy);
+  return copy;
 }
 
 const tileKey = (x, y, z) => `${x},${y},${z}`;

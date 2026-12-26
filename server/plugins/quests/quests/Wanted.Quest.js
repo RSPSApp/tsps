@@ -64,9 +64,9 @@
  * Gaps / approximations:
  *   - The capture's toy horsey is the grey one (2526); whether live picks a
  *     colour is uncaptured.
- *   - The CommOrb "Playback" dossiers play from ../wanted/data/commorb-dossiers.json
- *     (the Wiki's Transcript:Wanted! dossier sections, colours and line breaks kept), as
- *     the generated dump carries those variants only as "unavailable" stubs. No recording
+ *   - The CommOrb "Playback" dossiers play the generated dump's own dossier variants (the
+ *     Wiki's Transcript:Wanted! dossier sections, a message per paragraph, line breaks kept;
+ *     the Wiki's named red/blue colours carry no client colour in the dump). No recording
  *     or cache interface shows how live draws a dossier; ours are message boxes of up to a
  *     chatbox page each (../wanted/Playback.Wanted.js). Related dossiers are offered
  *     without a collected gate, as the Wiki's playback tree shows none.

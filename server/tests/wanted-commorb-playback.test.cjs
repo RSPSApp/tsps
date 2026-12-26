@@ -1,7 +1,7 @@
 // Run after `yarn build`: node --test tests/wanted-commorb-playback.test.cjs
 // Wanted!: the CommOrb Playback dossiers play their Wiki text (Transcript:Wanted! dossier
-// sections, in the plugin's own data file), and the Playback item action answers before the
-// orb is earned. Real engine for the item action, as wanted-commorb-full-inventory.test.cjs.
+// sections, from the generated dump's dossier variants), and the Playback item action answers
+// before the orb is earned. Real engine for the item action, as wanted-commorb-full-inventory.test.cjs.
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
@@ -69,10 +69,11 @@ const DOSSIER_VARIANTS = {
 /** StatementDialogue.TEXT_WIDTH: the message box's text component. */
 const MESBOX_TEXT_WIDTH = 479;
 
-test("each dossier plays its Wiki text, colours and line breaks through its own dump variant", () => {
+test("each dossier plays its Wiki text and line breaks from its own dump variant", () => {
+  const transcripts = QuestRuntime.loadTranscripts({ core });
   const calls = [];
   const startTranscript = (api, player, npcId, page, variant, select) => {
-    calls.push({ npcId, page, variant, steps: select() });
+    calls.push({ npcId, page, variant, steps: select(transcripts[page].variants[variant]) });
     return true;
   };
   const SAVANT = 4931;
@@ -96,14 +97,13 @@ test("each dossier plays its Wiki text, colours and line breaks through its own 
     }
   }
   const [solus, daquarius, mage] = calls.map((call) => call.steps.map((step) => step.styled));
-  assert.equal(solus[1], "<col=ff0000>Solus Dellagar</col>", "the Wiki's red name, alone in its paragraph");
-  assert.equal(solus[2], "<col=0000ff>Age:</col><br>Unknown.<br><col=0000ff>Place of Birth:</col><br>Unknown.",
-    "the Wiki's blue labels, its lines kept as drawn lines");
+  assert.equal(solus[1], "Solus Dellagar", "the name, alone in its paragraph");
+  assert.equal(solus[2], "Age:<br>Unknown.<br>Place of Birth:<br>Unknown.", "the Wiki's lines kept as drawn lines");
   assert.match(solus.join("<br>"), /'Mad Solus'<br>Stealthy Pete/);
   assert.match(solus.join("<br>"), /wilful slaughter of over 800 civilians/);
-  assert.equal(daquarius[1], "<col=ff0000>Lord Daquarius</col>");
+  assert.equal(daquarius[1], "Lord Daquarius");
   assert.match(daquarius.join("<br>"), /Lord of the Kinshra<br>Daquarius Rennard/);
-  assert.equal(mage[1], "<col=ff0000>Name Unknown</col>");
+  assert.equal(mage[1], "Name Unknown");
   assert.match(mage.join("<br>"), /The Zamorakian Magical Institute, a research group that/);
   assert.equal(Playback.playDossier(player, "nobody"), false, "an unknown dossier does not play");
   assert.equal(calls.length, 3);
@@ -116,7 +116,7 @@ function watchChat(t, f) {
   return strings;
 }
 
-test("a dossier plays as message boxes in the real dialogue runtime, its colours kept", (t) => {
+test("a dossier plays as message boxes in the real dialogue runtime", (t) => {
   const f = actor(t);
   const strings = watchChat(t, f);
   const api = PM.createApi("wanted-playback-test");
@@ -126,7 +126,7 @@ test("a dossier plays as message boxes in the real dialogue runtime, its colours
   assert.equal(Playback.playDossier(f.p, "solus"), true);
   assert.ok(strings.includes("CLASSIFIED"), "the first box");
   f.p.getDialogueManager().advance();
-  assert.ok(strings.includes("<col=ff0000>Solus Dellagar</col>"), "the red name in the next box");
+  assert.ok(strings.includes("Solus Dellagar"), "the name in the next box");
 });
 
 test("Previous Assignments is the Wiki's {{mes}}: a message box, not a Savant line", (t) => {

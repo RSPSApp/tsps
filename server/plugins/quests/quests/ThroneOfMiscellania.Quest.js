@@ -1162,6 +1162,12 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
     if (event.text.includes("[number]%")) {
       event.text = event.text.replace("[number]%", `${approvalPercent(player)}%`);
     }
+    // The heir, not the player: "with my daughter" and "She will, your Majesty." to a man (RSProx 91 ticks 19017-19018).
+    const brandIsHeir = partner(player) === PARTNER_BRAND;
+    event.text = event.text.replace("[son/daughter]", brandIsHeir ? "son" : "daughter")
+      .replace("[He/She] will, your Majesty.", `${brandIsHeir ? "He" : "She"} will, your Majesty.`)
+      // His own Wiki page has the same line with "darling".
+      .replace("my [darling/dear], you've made me", "my darling, you've made me");
     if (event.text.includes("{{")) {
       event.text = event.text.replace(/\{\{[^}]*\}\}/g, "").trimEnd();
     }

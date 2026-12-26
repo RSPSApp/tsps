@@ -118,7 +118,7 @@ The brothers' field NPCs (6235/6237/6239) are multinpcs on varp 320 at 0-5 and t
   box; the XP and the spear come as it is continued (75 t5102-5103).
 - **Chat heads.** 258 lines carry their recorded animation (`data/tai-bwo-wannai-trio-chatheads.json`), by whom the
   player talks to, who speaks and the words. All the public recordings agree on every line. "..." is 562 to Tiadeche and 588
-  to Tinsay. Timfraku's thanks to an adventurer and to a wayfarer have their recorded 588 under the Wiki's words (fbeb42e0
+  to Tinsay. Timfraku's thanks to an adventurer and to a wayfarer have their recorded 588 (fbeb42e0
   t8077, ad3d17b3 t22285). A line no recording has keeps the default, and so do the NPCs' own pages.
 - **At home.** Tiadeche's and Tinsay's XP comes with their item box (ec55f06b t3030, t3087), Tamayu's with his spear's
   box (ec55f06b t3148).
@@ -221,10 +221,12 @@ rsprox.com, normal worlds: fbeb42e0 (revision 241), ec55f06b, f4b5faa8 and 8c29c
 
 ## Recorded differences (Wiki values kept)
 
-- Live words these lines differently from the Wiki transcript, whose wording is kept: Timfraku's "Adventurer,
-  please accept my eternal gratitude!" for a roving adventurer (the Wiki: "Roving adventurer, ...", local
-  1001562 t8077, 75 t5044); "You ask too many
-  questions! Now begone!" (the Wiki has a full stop; JunglePotion t553); a wandering wayfarer is "Wayfarer, ..." in Timfraku's thanks (8c29c761); and
+- Changed to the recordings' words: Timfraku's thanks are "Adventurer, please accept my eternal gratitude!" for a
+  roving adventurer (RSProx 911547 t8077, 923991 t3158) and "Wayfarer, ..." for a wandering wayfarer
+  (971032 t22285, 970559 t19091); the Wiki has "Roving adventurer, ..." and "Wandering wayfarer, ...". "Explorer, ..." for a
+  travelling explorer is ours, by the same pattern: no recording has it.
+- Live words these lines differently from the Wiki transcript, whose wording is kept: "You ask too many
+  questions! Now begone!" (the Wiki has a full stop; JunglePotion t553); and
   Lubufu's menu ends "Leave..." when it has "Talk about Karambwan..." (fbeb42e0 t5658), "Leave" when it hasn't.
 
 ## Not covered

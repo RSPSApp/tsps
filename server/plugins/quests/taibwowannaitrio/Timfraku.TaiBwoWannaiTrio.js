@@ -40,6 +40,14 @@ module.exports = function attachTimfraku(api, t) {
   const CONCENTRATE_MESSAGE = "dgX3n1";
   const SENT_AWAY = /^Well then \w+, you would do better to/;
   const TITLES = [/roving adventurer/i, /travelling explorer/i, /wandering wayfarer/i, /nobody/i];
+  /** The same four in his "Ah, [adventurer/wayfarer/Nobody], welcome back to Tai Bwo Wannai." after the quest. */
+  const TITLE_GAP = "[adventurer/wayfarer/Nobody]";
+  const TITLE_NAMES = ["adventurer", "explorer", "wayfarer", "Nobody"];
+  /**
+   * The transcript's "Roving adventurer, please accept my eternal gratitude!": live says only "Adventurer," (RSProx
+   * 911547 tick 8077, 923991 tick 3158) and "Wayfarer," (971032 tick 22285). "Explorer," is on no recording: ours, as the others.
+   */
+  const THANKS = /^(?:Roving|Travelling|Wandering) (\w)(?=\w+, please accept my eternal gratitude!)/;
 
   const VARIANT = {
     START: "starting-off-talking-to-timfraku",
@@ -85,7 +93,10 @@ module.exports = function attachTimfraku(api, t) {
 
   function line(event) {
     const { player, npcId, text } = event;
-    if (npcId !== NPC.TIMFRAKU || !t.isPage(event)) return;
+    if (npcId !== NPC.TIMFRAKU) return;
+    if (String(text).includes(TITLE_GAP)) event.text = String(text).replace(TITLE_GAP, TITLE_NAMES[t.state(player, KEY.TITLE)] ?? TITLE_NAMES[0]);
+    if (!t.isPage(event)) return;
+    event.text = String(event.text).replace(THANKS, (_, first) => first.toUpperCase());
     if (t.stage(player) !== STAGE.NOT_STARTED || !SENT_AWAY.test(String(text))) return;
     event.after = () => {
       if (t.stage(player) === STAGE.NOT_STARTED) t.quest.setStage(player, STAGE.MET);

@@ -42183,6 +42183,7 @@
             "server/tests/quest-plants-grow-online.test.cjs"
           ],
           "devNotes": [
+            "Unferth’s house, normal world 551 rev 243 https://rsprox.com/recordings/f9b30c6f79494ebc8a358e863230864c/?from=1043&to=1097#t1048 . Bed and logs complete one tick after their animations, lighting takes four ticks, cake takes two and milk returns the empty bucket in the offered slot after one. See tail-of-two-cats-house.test.cjs. Milk-first order, interruptions and full inventory are server safeguards. Live rendering and playback unchecked.",
             "Unferth’s garden, normal world 551 rev 243 https://rsprox.com/recordings/f9b30c6f79494ebc8a358e863230864c/?from=1015&to=1041#t1016 . Rake strokes every four ticks with weeds when space permits and 4 base Farming XP each. Dibber and seed removal precede the patch update and spam line by three ticks. quest-plants-grow-online.test.cjs covers both actions. Growth duration unchanged. Live client rendering and playback unchecked. No task status changes.",
             "PR #462 (b0ba9f98): ported in server/plugins/quests/quests/TailOfTwoCats.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "No plugin exists yet; model the follower-driven quest on the nearest existing follower/cat code and server/plugins/quests/quests/RomeoAndJuliet.Quest.js.",

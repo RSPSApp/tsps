@@ -1156,6 +1156,34 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
   // Objects and items
   // ==========================================================================
 
+  // World 551, rev 243 f9b30c6f79494ebc8a358e863230864c, t1048–1094.
+  // Work commits after the animation, and only against the item slot the player offered.
+  function houseAction({ player, itemId, itemSlot }, sequence, sound, delay, valid, complete, windup = 0) {
+    const origin = player.getLocation().clone();
+    const animation = new Animation(sequence);
+    const inventory = player.getInventory();
+    function ready() {
+      return player.isRegistered() && !player.busy() && player.getLocation().equals(origin) &&
+        quest.getStage(player) === STAGE_CHORES && valid() &&
+        (itemId == null || inventory.getItems()[itemSlot]?.getId() === itemId);
+    }
+    function start() {
+      if (!ready()) return;
+      player.performAnimation(animation);
+      if (sound) player.getPacketSender().sendSoundEffect(sound, 1, 0);
+      // Lighting can be held for a cycle when the player steps into range.
+      const arrival = player.isArrivalAnimation(animation) ? 1 : 0;
+      TaskManager.submit(new CountdownTask(player.getIndex(), delay + arrival, () => {
+        if (ready() && player.isLastAppliedAnimation(animation)) complete(inventory);
+      }));
+    }
+    if (!windup) return start();
+    const generation = player.getAnimationGeneration();
+    TaskManager.submit(new CountdownTask(player.getIndex(), windup, () => {
+      if (player.getAnimationGeneration() === generation) start();
+    }));
+  }
+
   function makeBed(event, player) {
     event.handled = true;
     refreshPatch(player);
@@ -1163,9 +1191,11 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
       startTranscript(api, player, UNFERTH_NPC_ID, PAGE, "unferth-s-chores-tidying-the-house");
       return;
     }
-    if (tidyHouse(player) === 1) return;
-    setTidyHouse(player, 1);
-    finishChore(player);
+    if (quest.getStage(player) !== STAGE_CHORES || tidyHouse(player) === 1) return;
+    houseAction({ player }, 832, 2581, 1, () => tidyHouse(player) === 0, () => {
+      setTidyHouse(player, 1);
+      finishChore(player);
+    });
   }
 
   function inspectTable(event, player) {
@@ -1256,8 +1286,13 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     if (itemId === TINDERBOX_ITEM_ID) {
       event.handled = true;
       if (warmHuman(player) === 1) {
-        setWarmHuman(player, 2);
-        finishChore(player);
+        player.sendMessage("You attempt to light the fire.");
+        houseAction(event, 733, null, 4, () => warmHuman(player) === 1, () => {
+          player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
+          player.getPacketSender().sendSoundEffect(2596, 1, 0);
+          setWarmHuman(player, 2);
+          finishChore(player);
+        });
       } else if (warmHuman(player) === 0) {
         player.sendMessage("You'll need to put some logs in the fireplace first.");
       }
@@ -1266,8 +1301,10 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     if (!isLogItem(itemId)) return;
     event.handled = true;
     if (warmHuman(player) !== 0) return;
-    player.getInventory().deleteNumber(itemId, 1);
-    setWarmHuman(player, 1);
+    houseAction(event, 2697, 2739, 1, () => warmHuman(player) === 0, inventory => {
+      inventory.deleteAtSlot(event.itemSlot, 1);
+      setWarmHuman(player, 1);
+    });
   }
 
   function useOnTable(event, player, itemId) {
@@ -1276,17 +1313,15 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     if (!cake && !milk) return;
     if (quest.getStage(player) !== STAGE_CHORES) return;
     event.handled = true;
-    if (cake) {
-      if (feedHuman(player) >= 3) return;
-      player.getInventory().deleteNumber(itemId, 1);
-      setFeedHuman(player, feedHuman(player) === 2 ? 4 : 3);
+    const state = feedHuman(player);
+    if (cake ? state >= 3 : state !== 1 && state !== 3) return;
+    player.sendMessage(cake ? "You put the cake on the table." : "You fill the glass with milk.");
+    houseAction(event, 832, cake ? 2739 : 2395, 1, () => feedHuman(player) === state, inventory => {
+      if (cake) inventory.deleteAtSlot(event.itemSlot, 1);
+      else inventory.setItem(event.itemSlot, new api.core.Item(ItemIdentifiers.BUCKET, 1)).refreshItems();
+      setFeedHuman(player, cake ? (state === 2 ? 4 : 3) : (state === 3 ? 4 : 2));
       finishChore(player);
-      return;
-    }
-    if (feedHuman(player) === 2 || feedHuman(player) === 4 || feedHuman(player) === 0) return;
-    player.getInventory().deleteNumber(itemId, 1);
-    setFeedHuman(player, feedHuman(player) === 3 ? 4 : 2);
-    finishChore(player);
+    }, cake ? 1 : 0);
   }
 
   function handleItemOnObject(event) {

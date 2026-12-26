@@ -86,7 +86,8 @@ function scene(t, [x, y]) {
   t.after(() => {
     for (const who of players) { core.TaskManager.cancelTasks(who); who.getCombat().reset(); core.World.getPlayers().remove(who); who.setRegistered(false); }
   });
-  return { aggressor, target, third, tick, until, move, cycle: () => cycle };
+  const join = (name, dx) => { const made = player(name, dx); players.push(made); return made; };
+  return { aggressor, target, third, join, tick, until, move, cycle: () => cycle };
 }
 
 /** The rest of the test is on a PvP world: what world.json's `pvp` zone without bounds adds. */
@@ -106,11 +107,15 @@ const permission = (attacker, target) => CanAttackResponse[CombatFactory.canAtta
 // Characters are compared by identity only: a failing assert.equal would print the whole world.
 const attackedBy = (who, by) => who.getCombat().getAttacker() === by;
 
-/** The aggressor hits the target once and stops; nobody hits back. */
-function oneHit(s) {
+/** The aggressor hits the target once and stops. */
+function oneHitOn(s) {
   attack(s.aggressor, s.target);
   s.until(() => attackedBy(s.target, s.aggressor) && s.target.getCombat().ticksSinceAttackedByPlayer() === 0, "the hit lands");
   s.aggressor.getCombat().reset();
+}
+/** The same, and nobody hits back. */
+function oneHit(s) {
+  oneHitOn(s);
   assert.ok(s.aggressor.getCombat().getAttacker() == null, "setup: nobody has hit the aggressor");
 }
 
@@ -240,6 +245,57 @@ test("a fight that comes from multi-combat into single-way goes on while the agg
   assert.equal(permission(npc, s.aggressor), "CAN_ATTACK", "one that was");
 });
 
+/** The aggressor is held for the target; the third player and then a monster hit them in multi-combat, and all come into single-way. */
+function hitByThirdThenMonster(t) {
+  const s = scene(t, MULTI_EDGE);
+  s.move(s.target, 0);
+  s.move(s.aggressor, 2);
+  s.move(s.third, 1);
+  const roll = t.mock.method(core.AccuracyFormulasDpsCalc, "rollAccuracy", () => false);
+  attack(s.third, s.aggressor);
+  s.until(() => attackedBy(s.aggressor, s.third), "the third player hits them in multi-combat");
+  const hit = s.cycle();
+  assert.equal(s.aggressor.getCombat().ticksSinceAttackBy(s.third), Infinity, "setup: a 0");
+  roll.mock.restore();
+  s.third.getCombat().reset();
+  const npc = skeleton(t, [MULTI_EDGE[0] + 2, MULTI_EDGE[1]]);
+  npc.getCombat().attack(s.aggressor);
+  assert.equal(npc.getCombat().performNewAttack(true), true);
+  s.until(() => attackedBy(s.aggressor, npc), "the monster hits them");
+  npc.getCombat().reset();
+  const monsterHit = s.cycle();
+  s.move(s.aggressor, -1);
+  s.move(s.third, -2);
+  oneHitOn(s);
+  return { ...s, hit, monsterHit, fourth: s.join("pj-fourth", -2) };
+}
+
+test("the last player to hit the aggressor goes on once a monster has hit them too; nobody else may", (t) => {
+  const s = hitByThirdThenMonster(t);
+  s.until(() => permission(s.third, s.aggressor) === "CAN_ATTACK", "the third player may go on");
+  assert.equal(s.cycle() - s.monsterHit, 8, "once the monster's own timer has run out");
+  assert.equal(permission(s.fourth, s.aggressor), "TARGET_IN_COMBAT", "somebody who had not hit them");
+  while (s.cycle() - s.hit < 19) s.tick();
+  assert.equal(permission(s.third, s.aggressor), "CAN_ATTACK");
+  s.tick();
+  assert.equal(permission(s.third, s.aggressor), "TARGET_IN_COMBAT", "20 ticks after their hit");
+});
+
+test("a player who left the world, or whose fight with the aggressor is over, is held off like anybody else", (t) => {
+  const left = hitByThirdThenMonster(t);
+  left.tick(8);
+  assert.equal(permission(left.third, left.aggressor), "CAN_ATTACK", "setup");
+  left.third.getCombat().forgetFights(); // as a logout does
+  assert.equal(permission(left.third, left.aggressor), "TARGET_IN_COMBAT");
+  t.mock.restoreAll();
+  const over = hitByThirdThenMonster(t);
+  over.aggressor.getCombat().setUnderAttack(null); // as PlayerDeath and the ends of games do
+  over.tick(5);
+  oneHitOn(over);
+  assert.ok(over.cycle() - over.hit < 20, "setup: inside the timer from the third player's hit");
+  assert.equal(permission(over.third, over.aggressor), "TARGET_IN_COMBAT");
+});
+
 test("a shot that lands after its target left multi-combat doesn't end the fight the aggressor is in", (t) => {
   const s = scene(t, [MULTI_EDGE[0] + 4, MULTI_EDGE[1]]);
   attack(s.third, s.aggressor);
@@ -305,4 +361,20 @@ test("a shot of the aggressor's cannon at a monster ends their hold, somebody el
   s.tick(5);
   oneHit(s);
   assert.equal(permission(s.third, s.aggressor), "TARGET_IN_COMBAT", "another swing at a player holds them again");
+});
+
+test("hurting a monster with dynamite(p) ends the aggressor's hold", (t) => {
+  const s = scene(t, SINGLE), npc = skeleton(t, SINGLE);
+  npc.setHitpoints(npc.getMaxHitpoints());
+  t.mock.method(core.AccuracyFormulasDpsCalc, "rollAccuracy", () => true);
+  t.mock.method(core.WorldDefinition, "isMembersWorld", () => true);
+  const { TINDERBOX, DYNAMITE_P_ } = core.ItemIdentifiers;
+  [TINDERBOX, DYNAMITE_P_].forEach((id, slot) => s.aggressor.getInventory().setItem(slot, new core.Item(id, 1)));
+  oneHit(s);
+  const used = { player: s.aggressor, target: npc, definition: npc.getCurrentDefinition(s.aggressor), npcId: npc.getId(),
+    targetIndex: npc.getIndex(), interfaceId: core.Inventory.INTERFACE_ID, item: s.aggressor.getInventory().get(1), itemId: DYNAMITE_P_, slot: 1, handled: false };
+  assert.equal(PM.emitItemOnNpc(used), true);
+  assert.equal(permission(s.third, s.aggressor), "TARGET_IN_COMBAT", "not before the blast");
+  s.until(() => { core.TaskManager.process(); return attackedBy(npc, s.aggressor); }, "the blast hurts it");
+  assert.equal(permission(s.third, s.aggressor), "CAN_ATTACK");
 });

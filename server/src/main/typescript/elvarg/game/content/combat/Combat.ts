@@ -116,6 +116,8 @@ export class Combat {
     private lastAttackedCycle = -1;
     /** Cycle of the last hit a player landed on this character (any damage, splashes included), -1 when never. */
     private lastAttackedByPlayerCycle = -1;
+    /** On a player, whose hit that was: they go on while the PJ timer holds others off (holdsOffPvp). Null once the fight is over. */
+    private lastPlayerToHit: Player | null = null;
     private specialAttackQueued = false;
     // A second bar click in the same turn can cancel a target acquired by the first.
     private homingPending = false;
@@ -249,13 +251,16 @@ export class Combat {
 
     /**
      * Whether the PJ timer keeps `other` off this player for having attacked somebody else. Those they attacked may
-     * hit back, and whoever is already fighting this player goes on. It counts from the swing and starts again as each
-     * hit lands, as the attacked player's does.
+     * hit back, and whoever is already fighting this player goes on: their attacker, or the last player to hit them,
+     * for as long as the timer runs from that hit, a monster's hit since or not. It counts from the swing and starts
+     * again as each hit lands, as the attacked player's does.
      */
     public holdsOffPvp(other: Mobile): boolean {
         if (this.heldCycle < 0 || this.heldWith === other || this.attacker === other || other.getCombat().getAttacker() === this.character) return false;
         const timer = Combat.pvpPjTimer(this.character, hasGlobalWorldTag("pvp"));
-        return timer.both && (World.getProcessCycle() - this.heldCycle) * GameConstants.GAME_ENGINE_PROCESSING_CYCLE_RATE < timer.ms;
+        const runsFrom = (cycle: number) => (World.getProcessCycle() - cycle) * GameConstants.GAME_ENGINE_PROCESSING_CYCLE_RATE < timer.ms;
+        if (this.lastPlayerToHit === other && runsFrom(this.lastAttackedByPlayerCycle)) return false;
+        return timer.both && runsFrom(this.heldCycle);
     }
 
     public preserveMovementForTicks(ticks = 1): void {
@@ -999,6 +1004,7 @@ export class Combat {
         if (other.lastDamager === character) other.lastDamager = null;
         if (other.lastAttackTarget === character) other.lastAttackTarget = null;
         if (other.heldWith === character) other.heldWith = null; // the hold itself runs on
+        if (other.lastPlayerToHit === character) other.lastPlayerToHit = null;
         other.hitQueue.forgetSource(character);
         this.recordedIn?.delete(other);
         other.records?.delete(this);
@@ -1153,12 +1159,19 @@ export class Combat {
     public getAttacker(): Mobile | null { return this.attacker; }
     public setUnderAttack(attacker: Mobile | null): void {
         this.lastAttackedCycle = attacker ? World.getProcessCycle() : -1;
-        if (attacker?.isPlayer()) this.lastAttackedByPlayerCycle = World.getProcessCycle();
+        if (attacker?.isPlayer()) this.noteHitByPlayer(attacker as Player);
         if (!attacker) {
             this.heldWith = null;
             this.heldCycle = -1;
+            this.lastPlayerToHit = null;
         }
         this.applyAttacker(attacker);
+    }
+    private noteHitByPlayer(player: Player): void {
+        this.lastAttackedByPlayerCycle = World.getProcessCycle();
+        if (!this.character.isPlayer?.()) return;
+        this.lastPlayerToHit = player;
+        Combat.of(player)?.noteRecordedIn(this); // for forgetFights: a splash or a held hit is not linked elsewhere
     }
     /**
      * A hit from `attacker` came due but a full stall is holding it (HitQueue). It still counts as
@@ -1168,7 +1181,7 @@ export class Combat {
      */
     public markHeldHit(attacker: Mobile | null): void {
         this.lastAttackedCycle = World.getProcessCycle();
-        if (attacker?.isPlayer()) this.lastAttackedByPlayerCycle = World.getProcessCycle();
+        if (attacker?.isPlayer()) this.noteHitByPlayer(attacker as Player);
     }
     /** Ticks since a player last hit this character, or Infinity when none has. */
     public ticksSinceAttackedByPlayer(): number {

@@ -26,7 +26,8 @@ Nobody else may attack either of them for 20 ticks in the Wilderness, singles-pl
 - Somebody who has not been hit back may still turn on another player.
 - When the player attacked stands in multi-combat, the attacker in single-way is not held until they hit back.
 - Whoever is already fighting the attacker goes on, player or monster: a fight that comes out of multi-combat is not
-  ended by a hold on somebody else.
+  ended by a hold on somebody else. For players that is the last one to hit them, a 0 included, for as long as the timer
+  runs from that hit; a monster's hit since does not change it.
 - A swing at a monster ends the attacker's hold (Jagex, PJ Timer Beta & Chat Changes, 1 December 2021): "if Player A
   should attack the NPC themselves in this time, the PJ Timer will be removed".
 - In Bounty Hunter and Deadman only the player attacked is held (`pvp:pj-timer` answers `both: false`). For Deadman that
@@ -40,7 +41,8 @@ Ours, where the Wiki says nothing:
 - The attacker is held from the swing, not from when the first arrow or spell lands.
 - Someone who has attacked two players may be hit back by both.
 - In singles-plus a monster may still attack the attacker (below).
-- Attacking a monster with a cannon, or with a special that is no swing, ends the attacker's hold too.
+- Attacking a monster with a cannon, or with a special that is no swing, ends the attacker's hold too, and so does
+  hurting one with dynamite(p).
 
 No recording shows a third player trying it.
 

@@ -35,7 +35,7 @@ function player(level, tools) {
     .setCurrentLevel(core.Skill.CONSTRUCTION, level, false);
   p.messages = [];
   p.sendMessage = (text) => p.messages.push(text);
-  p.getInventory().refreshItems = () => {}; // no session to send to
+  p.getSession = () => ({ sendClientPacket: () => true, write: () => true });
   for (const id of tools) p.getInventory().add(new core.Item(id, 1), false);
   return p;
 }
@@ -102,4 +102,24 @@ test("a saw left in the bank gives no boost and spends nothing", () => {
   assert.equal(House.furnitureLevel(p, chair()), 1);
   House.useMaterials(p, { ...chair(), level: 3 }, new Map());
   assert.equal(p.getAttribute(Saw._test.CHARGES_USED_ATTRIBUTE), 3);
+});
+
+test("the client is told the charges left in varbit 2514, and the count survives a relog (310: login 26, build 26 -> 25, sung 28)", () => {
+  const p = player(10, [I.HAMMER, I.CRYSTAL_SAW]);
+  const b = chair();
+  p.setAttribute(Saw._test.CHARGES_USED_ATTRIBUTE, 2);
+  PluginManager.emitPlayerLogin({ player: p, username: "saw" });
+  assert.equal(p.getPacketSender().getVarbit(Saw._test.CHARGES_VARBIT), 26);
+  assert.equal(p.getPacketSender().getVarbit(Saw._test.EXTENDED_CHARGES_VARBIT), 0);
+  House.useMaterials(p, { ...b, level: 12 }, new Map());
+  assert.equal(p.getPacketSender().getVarbit(Saw._test.CHARGES_VARBIT), 25);
+  // A relog resends the same count, from the persisted uses.
+  PluginManager.emitPlayerLogin({ player: p, username: "saw" });
+  assert.equal(p.getPacketSender().getVarbit(Saw._test.CHARGES_VARBIT), 25);
+  Saw._test.sawMade({ player: p });
+  assert.equal(p.getPacketSender().getVarbit(Saw._test.CHARGES_VARBIT), 28);
+  westernMedium.add(p);
+  Saw._test.sawMade({ player: p });
+  assert.equal(p.getPacketSender().getVarbit(Saw._test.CHARGES_VARBIT), 28);
+  assert.equal(p.getPacketSender().getVarbit(Saw._test.EXTENDED_CHARGES_VARBIT), 1);
 });

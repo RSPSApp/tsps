@@ -35,7 +35,7 @@ function staying(player) {
  * has left it ends, unless they have begun another since.
  */
 function talkOn(player, resume) {
-  const there = staying(player), manager = player.getDialogueManager(), held = manager.getCurrent?.();
+  const there = staying(player), manager = player.getDialogueManager?.(), held = manager?.getCurrent?.();
   return () => {
     if (there()) resume();
     else if (held && manager.getCurrent() === held) player.getPacketSender().sendInterfaceRemoval();

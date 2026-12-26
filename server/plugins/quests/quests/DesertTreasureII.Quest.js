@@ -1025,7 +1025,7 @@ module.exports = function registerDesertTreasureII(api) {
     }
     postLeave(actor, logout) {
       super.postLeave(actor, logout);
-      if (!logout && actor?.isPlayer?.() && actor.getUsername() === this.owner) opening.hideGuardianBar(actor.getAsPlayer());
+      if (!logout && actor?.isPlayer?.() && actor.getUsername() === this.owner) opening.hideGuardianBar(actor.getAsPlayer?.() ?? actor);
     }
     allowSummonPet() { return false; }
     destroy() {

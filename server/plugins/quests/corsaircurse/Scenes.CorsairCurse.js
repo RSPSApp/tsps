@@ -450,7 +450,7 @@ module.exports = function createCorsairCurseScenes(api, hooks) {
         Scenes.face(p, [2527, 2836]);
         overlay(p, NIGHT_IN);
         moveCamera(p, [2527, 2828, 700], SLOW);
-        p.getPacketSender().sendJingle(244);
+        p.getPacketSender().sendJingle(244, 3130);
       }]] },
       { say: "What lands lie beyond", at: 2, events: [
         [0, (p, s) => stepTo(colin(s), [2528, 2836, 1])],
@@ -470,7 +470,7 @@ module.exports = function createCorsairCurseScenes(api, hooks) {
         anim(colin(s), 7827);
         transform(colin(s), -1);
         moveCamera(p, [2523, 2831, 650], SLOW);
-        p.getPacketSender().sendJingle(103);
+        p.getPacketSender().sendJingle(103, 4150);
       }]] },
       { say: "Hello?", at: 2, events: [
         [1, (p) => camera(p, [2524, 2834, 400], [2540, 2839, 350])],
@@ -479,7 +479,7 @@ module.exports = function createCorsairCurseScenes(api, hooks) {
       { say: "Can you hear me?", at: 2, events: [[2, (p, s) => anim(colin(s), 864)]] },
       { say: "You're the most lovely person", at: 2, events: [[2, (p, s) => {
         anim(colin(s), 862);
-        p.getPacketSender().sendJingle(165);
+        p.getPacketSender().sendJingle(165, 2460);
       }]] },
       { say: "I can see you moving your arms", at: 5, events: [[2, (p, s) => {
         anim(colin(s), 2171);
@@ -499,7 +499,7 @@ module.exports = function createCorsairCurseScenes(api, hooks) {
       { say: "I hope she's not angry", events: [[0, (p) => {
         moveCamera(p, [2516, 2827, 1300], { rate: 2, rate2: 2 });
         overlay(p, NIGHT_OUT);
-        p.getPacketSender().sendJingle(265);
+        p.getPacketSender().sendJingle(265, 2000);
       }]] },
       { events: [
         [0, (p) => { overlay(p, FADE_CLEAR); emptyBox(p); }],
@@ -541,7 +541,7 @@ module.exports = function createCorsairCurseScenes(api, hooks) {
           Scenes.face(p, [2505, 2836]);
           overlay(p, FADE_IN);
           moveCamera(p, [2503, 2830, 280], { rate: 3, rate2: 3 });
-          p.getPacketSender().sendJingle(244);
+          p.getPacketSender().sendJingle(244, 3130);
         }],
         [1, (p, s) => lobsters(p, s)],
       ] },
@@ -550,7 +550,7 @@ module.exports = function createCorsairCurseScenes(api, hooks) {
       { say: "'obby-lobby' - what?", at: 2, events: [[1, (p) => overlay(p, FADE_OUT_QUICK)]] },
       { say: "It's a traditional lobster-fishing chant" },
       { say: "C'mon little lobsters. We don't want", at: 1, events: [[0, (p) => {
-        p.getPacketSender().sendJingle(244);
+        p.getPacketSender().sendJingle(244, 3130);
         overlay(p, FADE_IN);
       }]] },
       { say: "Ooh, what's this?", at: 2, events: [
@@ -571,7 +571,7 @@ module.exports = function createCorsairCurseScenes(api, hooks) {
         [0, (p, s) => Scenes.face(gnocci(s), [2505, 2841])],
         [1, (p, s) => {
           anim(gnocci(s), 4280);
-          p.getPacketSender().sendJingle(243);
+          p.getPacketSender().sendJingle(243, 6260);
           sound(p, 941, 15, 7);
         }],
         [2, (p) => p.getPacketSender().sendClientScript(DOLL_SCRIPT)],
@@ -591,7 +591,7 @@ module.exports = function createCorsairCurseScenes(api, hooks) {
         [6, (p, s) => stepTo(gnocci(s), [2511, 2839, 0])],
         [7, (p, s) => {
           stepTo(gnocci(s), [2513, 2839, 0]);
-          p.getPacketSender().sendJingle(265);
+          p.getPacketSender().sendJingle(265, 2000);
           overlay(p, FADE_OUT);
         }],
         [9, (p, s) => close(p, s)],
@@ -622,13 +622,13 @@ module.exports = function createCorsairCurseScenes(api, hooks) {
           open(p, s, "telescope", { sourceChunk: [316, 352], size: 6, fill: true }, [2528, 2816, 0], [[2528, 2575, 2816, 2863, 0]]);
           s.actors.bugs = actor(s.scene, BUGS, [2550, 2849, 0], [2550, 2848]);
         }],
-        [3, (p) => p.getPacketSender().sendJingle(244)],
+        [3, (p) => p.getPacketSender().sendJingle(244, 3130)],
         [4, (p) => camera(p, [2552, 2845, 400], [2552, 2846, 300])],
         [5, (p, s) => {
           s.overlay = p.getPacketSender().mountSubInterface(FADE_UID, TELESCOPE_INTERFACE, 1);
           moveCamera(p, [2552, 2842, 400], SLOW);
         }],
-        [11, (p) => p.getPacketSender().sendJingle(138)],
+        [11, (p) => p.getPacketSender().sendJingle(138, 6008)],
         [13, (p, s) => showLine(p, s, { line: s.line, held: true }, () => {})],
         [20, (p) => overlay(p, FADE_CLEAR)],
         [21, (p, s) => close(p, s)],

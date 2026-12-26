@@ -276,7 +276,16 @@ test("the processing room's own tunnel leads out to the mines, and in again, in 
     const here = f.player.getLocation();
     // The room's landing is 3169,7456 on the map, one tile east of the tunnel.
     await h.dispatch(f, { type: "object_option", id: 61201, x: here.getX() - 1, y: here.getY(), clickType: 1 });
-    h.ticks(f, 12);
+    // The fade overlay, then the move two ticks on (4273: 1286 and 1288, at the tunnel on 1284). `dispatch` handles the click
+    // at once, a tick before a full world tick does, so the recorded 2 and 4 are 1 and 3 here.
+    const clicked = f.tick, calls = f.calls.length;
+    let moved = null;
+    for (let i = 0; i < 12; i++) {
+      h.tick(f);
+      if (moved === null && at(f) === "3116,7473,2") moved = f.tick - clicked;
+    }
+    const faded = f.calls.slice(calls).find((c) => c.name === "sendSubInterface" && c.args[1] === 174)?.tick - clicked;
+    assert.deepEqual([faded, moved], [1, 3], `${phase}: the fade, then the move`);
     assert.equal(at(f), "3116,7473,2", phase);
     assert.notEqual(f.player.getPrivateArea(), room, `${phase}: out of the room`);
     assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);

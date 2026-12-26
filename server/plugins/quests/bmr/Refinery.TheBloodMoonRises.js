@@ -331,12 +331,12 @@ module.exports = function registerRefinery(api, getQuestStage) {
       return true;
     }
     // The room's own tunnel, clicked in the player's copy: out to the mines, as the row for the room's map tiles does.
-    // rsprox 4273: the fade on 1286, the move on 1288. The fight stays as it stands (progress keeps who fell).
+    // rsprox 4273: at the tunnel on 1284, the fade on 1286, the move on 1288. The fight stays as it stands (progress keeps who fell).
     if (matchesObject(event, ROOM_TUNNEL.id, "Tunnel") && option === "enter" && x === ROOM_TUNNEL.x && y === ROOM_TUNNEL.y && z === ROOM_TUNNEL.z
       && sessions.has(player)) {
       event.handled = true;
       player.getCombat().reset();
-      const trip = { player, entry: { ...ROOM_TUNNEL, to: [TUNNEL_FRONT.x, TUNNEL_FRONT.y, TUNNEL_FRONT.z], tick: 4, fade: true }, handled: false };
+      const trip = { player, entry: { ...ROOM_TUNNEL, to: [TUNNEL_FRONT.x, TUNNEL_FRONT.y, TUNNEL_FRONT.z], animTick: 2, tick: 4, fade: true }, handled: false };
       api.emitCustomEvent("loc-teleports:travel", trip);
       if (!trip.handled) player.moveTo(new Location(TUNNEL_FRONT.x, TUNNEL_FRONT.y, TUNNEL_FRONT.z));
       return true;

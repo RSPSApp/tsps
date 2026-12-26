@@ -57,3 +57,38 @@ test("sailTo keeps the boat off Crandor's reefs, which lie on the shortest way t
   assert.deepEqual(seen.reefs, []);
   assert.equal(seen.sailed.success, true, seen.sailed.message);
 });
+
+test("a player aboard sees the creatures on the sea round the boat: a current duck, followed and collected", async (t) => {
+  const s = await scenario(t, { at: [3069, 2987], skills: { sailing: 50, construction: 50 }, quests: { all: "complete" }, inventory: ["Current duck"], boat: "raft" });
+  const seen = {};
+  const run = await s.run(async (sdk) => {
+    const { read, actions, write } = sdk.client;
+    const duck = () => read.getNearbyNpcs({ radius: 15 }).find((npc) => npc.name === "Current duck");
+    await actions.waitForTicks(4);
+    await actions.interactLoc(/^Gangplank$/, "Board");
+    await actions.waitForTicks(4);
+    await actions.interactLoc(/^Helm$/, "Navigate");
+    await actions.waitForTicks(2);
+    seen.sailed = await actions.sailTo(3145, 2963, 6, { timeoutTicks: 1500 });
+    const item = read.getInventory().find((i) => i.name === "Current duck");
+    seen.item = item?.name;
+    if (item) write.useItem(item.slot, "Track-current");
+    await actions.waitForTicks(6);
+    seen.released = duck();
+    await actions.interactLoc(/^Helm$/, "Navigate");
+    await actions.waitForTicks(2);
+    seen.followed = await actions.sailTo(3049, 2962, 6, { timeoutTicks: 400 });
+    for (let n = 0; n < 200 && !duck()?.options.includes("Collect"); n++) await actions.waitForTicks(1);
+    seen.stopped = duck();
+    if (seen.stopped) await actions.interactNpc(seen.stopped, "Collect");
+    await actions.waitForTicks(6);
+    seen.back = read.getInventory().some((i) => i.name === "Current duck");
+  }, { maxTicks: 3000 });
+  assert.equal(run.error ?? null, null);
+  assert.equal(seen.item, "Current duck");
+  assert.ok(seen.released, "the duck set down beside the boat is in view");
+  assert.ok(seen.released.distance <= 15, "as far off as it is from the boat: " + seen.released.distance);
+  assert.equal(seen.followed.success, true, seen.followed.message);
+  assert.ok(seen.stopped, "the duck where it stopped is in view");
+  assert.equal(seen.back, true, "collected from the deck");
+});

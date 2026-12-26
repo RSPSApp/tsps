@@ -111,7 +111,9 @@ function clientWorld(core, p, radius) {
   const scene = clientScene(core, p);
   const here = scene.self;
   if (!here) return { npcs: [], objects: [], groundItems: [], players: [], here: null };
-  const near = (at) => at.z === here.z && Math.abs(at.x - here.x) <= radius && Math.abs(at.y - here.y) <= radius;
+  // Aboard a boat two places are in view: the deck, and the sea around the boat.
+  const from = here.aboard && here.boat ? [here, here.boat] : [here];
+  const near = (at) => from.some((spot) => at.z === spot.z && Math.abs(at.x - spot.x) <= radius && Math.abs(at.y - spot.y) <= radius);
   // `interactingIndex` is the index alone; players and NPCs are numbered apart, so `interactingPlayer` says which it is.
   const facedIndex = (entry) => (entry.rawFaces < 0 ? -1 : entry.rawFaces & 0xffff);
   const facesPlayer = (entry) => entry.rawFaces >= PLAYER_INTERACTION_OFFSET;

@@ -1,0 +1,8 @@
+{
+  "item": "World, NPCs & transport/Doors, ladders & stairs",
+  "note": "2026-12-26, branch fix/lletya-trees-own-row: the two trees west of Lletya let a player across on each of the four rows between them (RSProx 1103 and 1107). Existing task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/world/data/loc-teleports.json",
+    "server/tests/loc-teleports.test.cjs"
+  ]
+}

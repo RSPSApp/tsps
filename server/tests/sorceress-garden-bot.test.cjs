@@ -3,6 +3,7 @@
 const { test, before } = require("node:test");
 const assert = require("node:assert/strict");
 const { scenario, boot } = require("./helpers/scenario.cjs");
+const { loadNpcDefinitions } = require("./helpers/seeded-fights.cjs");
 const { applySetup } = require("../plugins/accounts/setup/Setup.AccountSetup");
 const Plan = require("../plugins/player-sdk/plan/Plan.PlayerSdk");
 const { eyesOf, lapOf, phaseOf, unseenWay } = require("../plugins/bots/bot-scripts/minigames/Patrols.BotScripts");
@@ -11,6 +12,8 @@ const SCRIPT = "sorceress_s_garden";
 const SEEDS = 5;
 const SPAWNS = require("../data/definitions/npc-spawns.json");
 
+// The NPCs fight as they do on a server.
+before(async () => { await boot(); loadNpcDefinitions(); });
 before(async () => {
   await boot();
   const { PluginManager } = require("../dist/plugins/PluginManager");

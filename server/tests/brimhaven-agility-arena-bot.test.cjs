@@ -3,6 +3,7 @@
 const { test, before } = require("node:test");
 const assert = require("node:assert/strict");
 const { scenario, boot } = require("./helpers/scenario.cjs");
+const { loadNpcDefinitions } = require("./helpers/seeded-fights.cjs");
 const { applySetup } = require("../plugins/accounts/setup/Setup.AccountSetup");
 const Plan = require("../plugins/player-sdk/plan/Plan.PlayerSdk");
 const { _test: { pillarAt, route } } = require("../plugins/bots/bot-scripts/minigames/BrimhavenAgilityArena.BotScripts");
@@ -14,6 +15,8 @@ const TICKETS = 5;
 const MISSED = 2;
 let facts;
 
+// The NPCs fight as they do on a server.
+before(async () => { await boot(); loadNpcDefinitions(); });
 before(async () => {
   await boot();
   const { RegionManager } = require("../dist/game/collision/RegionManager");

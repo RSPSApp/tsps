@@ -3,13 +3,17 @@
 const { test, before } = require("node:test");
 const assert = require("node:assert/strict");
 const { scenario, boot } = require("./helpers/scenario.cjs");
+const { loadNpcDefinitions } = require("./helpers/seeded-fights.cjs");
 const { applySetup } = require("../plugins/accounts/setup/Setup.AccountSetup");
 const Plan = require("../plugins/player-sdk/plan/Plan.PlayerSdk");
 
 const SCRIPT = "mage_arena";
 const SEEDS = 10;
 const LEAST = 8;
+const WELL = 0.8;
 
+// The NPCs fight as they do on a server.
+before(async () => { await boot(); loadNpcDefinitions(); });
 before(async () => {
   await boot();
   const { RegionManager } = require("../dist/game/collision/RegionManager");
@@ -21,20 +25,22 @@ before(async () => {
 });
 
 async function play(t, { seed, god = "saradomin", skills } = {}) {
-  const s = await scenario(t, { at: [2541, 4714, 0], seed });
+  const s = await scenario(t, { at: [2541, 4714, 0], seed, spawns: true });
   for (const part of Plan.expandSetup({ script: SCRIPT, params: {} })) applySetup(s.player, part, s.core);
   if (skills) applySetup(s.player, { skills }, s.core);
   let died = false;
   const run = await s.runScript(SCRIPT, { god }, { maxTicks: 2500, until: () => { died ||= s.player.getHitpoints() <= 0; return died; } });
   const owns = s.sdk.client.read.getInventory().map(({ name }) => name);
-  return { run, died, owns, food: owns.filter((name) => name === "Shark").length };
+  // Left alone afterwards it lives: no poison, no wounds.
+  const well = s.sdk.client.read.getVarp(s.sdk.data.cache.varp("poison")) <= 0 && s.player.getHitpoints() >= s.sdk.client.read.getPlayer().maxHitpoints * WELL;
+  return { run, died, well, owns, food: owns.filter((name) => name === "Shark").length };
 }
 
 test(`Kolodion's five forms, the cape and the staff on at least ${LEAST} of ${SEEDS} seeds`, async (t) => {
   let won = 0;
   for (let seed = 1; seed <= SEEDS; seed++) {
-    const { run, died, owns, food } = await play(t, { seed });
-    const done = run.status === "finished" && owns.includes("Saradomin cape") && owns.includes("Saradomin staff");
+    const { run, died, well, owns, food } = await play(t, { seed });
+    const done = run.status === "finished" && well && owns.includes("Saradomin cape") && owns.includes("Saradomin staff");
     won += Number(done);
     t.diagnostic(`seed ${seed}: ${done ? "done" : died ? "died" : run.error ?? run.status} in ${run.ticks} ticks, ${food} sharks left; ${run.logs.join("; ")}`);
   }

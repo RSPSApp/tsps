@@ -15,6 +15,8 @@ const SPELLS = ["Fire Surge", "Fire Wave", "Fire Blast", "Fire Bolt"];
 const TRAVEL_TICKS = 3000;
 /** It eats below this share of its hitpoints. */
 const EAT_AT = 0.6;
+/** Of its hitpoints, before it calls it a day. */
+const WELL = 0.8;
 const CLICK_AGAIN_TICKS = 4;
 const TALK_TICKS = 40;
 const POOL_TICKS = 25;
@@ -73,7 +75,7 @@ const mageArena = {
         const protect = sdk.data.server.protectingPrayer(facts.attack);
         if (sdk.client.queries.canPray(read.self(), protect)) Prayers.set(sdk, state.prayers, protect, true);
         const ate = me.hitpoints < me.maxHitpoints * EAT_AT && Supplies.eat(sdk);
-        if (!ate) Supplies.restorePrayer(sdk);
+        if (!ate && !Supplies.curePoison(sdk)) Supplies.restorePrayer(sdk);
         await Supplies.readySpell(sdk, SPELLS);
         const foe = read.getNearbyNpcs({ radius: SCENE }).find(({ id }) => facts.forms.includes(id));
         if (foe && foe.id !== state.form) {
@@ -91,7 +93,13 @@ const mageArena = {
     {
       name: "done",
       when: ({ sdk, state }) => stage(sdk, state.facts) >= state.facts.progress.complete,
-      run({ log, state }) {
+      async run({ sdk, log, state }) {
+        // Not before it is well: the forms' poison would kill it where it stands.
+        const { hitpoints, maxHitpoints } = sdk.client.read.getPlayer();
+        if (Supplies.curePoison(sdk) || (hitpoints < maxHitpoints * WELL && Supplies.eat(sdk))) {
+          await sdk.client.actions.waitForTicks(3);
+          return undefined;
+        }
         log(`Mage Arena I is done: ${state.statue.cape} and ${state.statue.staff}`);
         return "stop";
       },

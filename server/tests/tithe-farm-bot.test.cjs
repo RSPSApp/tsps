@@ -3,6 +3,7 @@
 const { test, before, after } = require("node:test");
 const assert = require("node:assert/strict");
 const { scenario, boot } = require("./helpers/scenario.cjs");
+const { loadNpcDefinitions } = require("./helpers/seeded-fights.cjs");
 const { applySetup } = require("../plugins/accounts/setup/Setup.AccountSetup");
 const Plan = require("../plugins/player-sdk/plan/Plan.PlayerSdk");
 const { _test: { choose, route } } = require("../plugins/bots/bot-scripts/minigames/TitheFarm.BotScripts");
@@ -14,6 +15,8 @@ const TICK_MS = 600;
 const realNow = Date.now;
 let clock = realNow();
 
+// The NPCs fight as they do on a server.
+before(async () => { await boot(); loadNpcDefinitions(); });
 before(async () => {
   await boot();
   Date.now = () => clock;

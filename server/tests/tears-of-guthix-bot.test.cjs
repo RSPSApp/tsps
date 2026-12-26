@@ -3,6 +3,7 @@
 const { test, before } = require("node:test");
 const assert = require("node:assert/strict");
 const { scenario, boot } = require("./helpers/scenario.cjs");
+const { loadNpcDefinitions } = require("./helpers/seeded-fights.cjs");
 const { applySetup } = require("../plugins/accounts/setup/Setup.AccountSetup");
 const Plan = require("../plugins/player-sdk/plan/Plan.PlayerSdk");
 const Cave = require("../plugins/minigames/tearsofguthix/Cave.TearsOfGuthix");
@@ -13,6 +14,8 @@ const SEEDS = 5;
 /** Tears a player gets who stands at a random stream for a third of the time: any sensible visit is well above it. */
 const LEAST_SHARE = 0.6;
 
+// The NPCs fight as they do on a server.
+before(async () => { await boot(); loadNpcDefinitions(); });
 before(boot);
 
 async function visit(t, { seed, equipment = [] } = {}) {

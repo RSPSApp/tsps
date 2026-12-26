@@ -3,6 +3,7 @@
 const { test, before } = require("node:test");
 const assert = require("node:assert/strict");
 const { scenario, boot } = require("./helpers/scenario.cjs");
+const { loadNpcDefinitions } = require("./helpers/seeded-fights.cjs");
 const { applySetup } = require("../plugins/accounts/setup/Setup.AccountSetup");
 const Plan = require("../plugins/player-sdk/plan/Plan.PlayerSdk");
 const { _test: { beforeTrap, next, richRooms } } = require("../plugins/bots/bot-scripts/minigames/PyramidPlunder.BotScripts");
@@ -10,6 +11,8 @@ const { _test: { beforeTrap, next, richRooms } } = require("../plugins/bots/bot-
 const SCRIPT = "pyramid_plunder";
 const SEEDS = 5;
 
+// The NPCs fight as they do on a server.
+before(async () => { await boot(); loadNpcDefinitions(); });
 before(async () => {
   await boot();
   const Common = require("../plugins/minigames/pyramidplunder/Common.PyramidPlunder");

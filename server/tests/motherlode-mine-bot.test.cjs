@@ -3,6 +3,7 @@
 const { test, before } = require("node:test");
 const assert = require("node:assert/strict");
 const { scenario, boot } = require("./helpers/scenario.cjs");
+const { loadNpcDefinitions } = require("./helpers/seeded-fights.cjs");
 const { applySetup } = require("../plugins/accounts/setup/Setup.AccountSetup");
 const Plan = require("../plugins/player-sdk/plan/Plan.PlayerSdk");
 const MotherlodeMine = require("../plugins/areas/MotherlodeMine.plugin");
@@ -14,6 +15,8 @@ const SCRIPT = "motherlode_mine";
 const SEEDS = 3;
 const ORES = ["Coal", "Gold ore", "Mithril ore", "Adamantite ore", "Runite ore", "Golden nugget"];
 
+// The NPCs fight as they do on a server.
+before(async () => { await boot(); loadNpcDefinitions(); });
 before(async () => {
   await boot();
   // The veins and the wheels go over the map's own, which the harness loads after the startup hooks.

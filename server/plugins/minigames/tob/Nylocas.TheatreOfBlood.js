@@ -17,8 +17,8 @@
  *   ticks; Protect from Melee blocks its melee, the other prayers leave 17 of 70. A hit in the wrong style
  *   is turned back on the attacker and heals it.
  * - Hard Mode's Vasilias: its ranged attack hits everyone within 2 squares of its target; its magic attack
- *   bounces to everyone else, unblockable, for half within 2 tiles of the target (the Wiki says more beyond
- *   that but not how much), and acts as usual if the whole team is on one tile.
+ *   goes on to everyone who isn't on its target's tile as it lands, unblockable, for more the further off
+ *   they are, up to 4 tiles and 75 a ball (MAGIC_BOUNCE).
  * Cache: the supports (32862, breaking 32863, broken 32864) and their tiles and faces, and every mode's ids.
  * Captured, 16 rooms over Entry (101, 554), Normal (554, 1764, 1833, 1837, 3299) and Hard (1837, 1852):
  * - The lanes' tiles, and where each nylocas takes its aggressive id: on reaching the arena.
@@ -152,7 +152,15 @@ const BOSS = {
 const PRINKIPAS_WAVES = [10, 20, 30];
 const VASILIAS_DELAY_TICKS = 16;
 const RANGED_SPLASH = 2;
-const MAGIC_BOUNCE = { nearby: 2, nearbyMultiplier: 0.5 };
+/**
+ * What a ball deals, in hundredths of the first hit, by the tiles it flies. A fit to every ball of the three Hard fights captured
+ * (rsprox 1837 t2483-t2614, 1852 t6680-t6815): at 1 tile 23 -> 13, 9 -> 5, 13 -> 7, 7 -> 3, 6 -> 3; at 2 tiles 12 -> 13, 7 -> 8;
+ * at 4 tiles 15 -> 35, and 54 -> 80, 45 -> 85 and 45 -> 63, those three cut to the hitpoints left. It gives the first eight
+ * exactly; no single share per tile does. Ours: 3 tiles, which none flew, and no more beyond 4, the furthest one flew.
+ * Ours too, a decision the sources don't settle: at most 75 a ball, once the distance is counted. The Wiki has that cap for
+ * 9 June 2021; the 80 and the 85 above are over it, and from Leagues V.
+ */
+const MAGIC_BOUNCE = { perTile: 59, less: 2, furthest: 4, most: 75 };
 const COLLAPSE = { max: 50, breakTicks: 7, rocksPerTick: 2, rockTicks: 3, rockSpread: 8 };
 const ICE_BARRAGE_SPELL = 12891;
 const ROCKS_NEEDED = 4;
@@ -619,20 +627,25 @@ class NylocasRoom extends Raid.Room {
     this.raid.failTask("Perfect Nylocas", `${Shared.displayName(player)} got hit by Nylocas Vasilias' ${style} attack and didn't pray against it.`);
   }
 
-  /** Hard Mode: on from player to player, one at a time (captured); half to anyone within 2 tiles of the first. */
-  bounceMagic(primary, from, rest, damage) {
-    if (rest.length === 0) return;
-    const [next, ...others] = rest;
-    if (!this.fighters().includes(next)) {
-      this.bounceMagic(primary, from, others, damage);
-      return;
+  /**
+   * Hard Mode: his magic has just taken `damage` off `first`. A ball leaves that tile for everyone who isn't on it, all at once;
+   * a hit of 0 sends none, and a ball's damage is set as it leaves (captured: 1852 t6701 and t6812 to t6815, and t6661).
+   * This is in `first`'s own turn: one who has already stepped onto the tile on this tick gets none (1852 t1771), nor one who
+   * steps off it later in the tick (t6681).
+   * Ours: it ends with the fight, and one to somebody who has left it meanwhile hurts nobody.
+   */
+  bounceMagic(first, damage) {
+    // A hit that took the last hitpoints sends them too, so not only from `fighters()`.
+    if (damage <= 0 || !this.isStarted() || !this.raid.players.includes(first)) return;
+    for (const other of this.fighters()) {
+      const tiles = Shared.distanceTo(first, other.getLocation());
+      if (tiles === 0) continue;
+      const share = MAGIC_BOUNCE.perTile * Math.min(tiles, MAGIC_BOUNCE.furthest) - MAGIC_BOUNCE.less;
+      const dealt = Math.min(MAGIC_BOUNCE.most, Math.floor((damage * share) / 100));
+      this.later(Shared.projectile(this.area, first, other, PROJECTILE.magic.boss, FLIGHT.magic), () => {
+        if (this.isStarted() && this.fighters().includes(other)) Shared.damage(other, dealt);
+      });
     }
-    const ticks = Shared.projectile(this.area, from, next, PROJECTILE.magic.boss, FLIGHT.magic);
-    this.later(ticks, () => {
-      const near = Shared.distanceTo(primary, next.getLocation()) <= MAGIC_BOUNCE.nearby;
-      Shared.damage(next, near ? Math.floor(damage * MAGIC_BOUNCE.nearbyMultiplier) : damage);
-      this.bounceMagic(primary, next, others, damage);
-    });
   }
 
   /**
@@ -795,21 +808,9 @@ function combatMethods({ CombatMethod, CombatType }) {
         }
       }
       const delay = launch(target);
-      // Unless the whole team stands together, it always hits and bounces on.
-      if (hardVasilias && style === "magic") {
-        const here = Shared.tileOf(target);
-        const others = room.fighters().filter((other) => {
-          const at = Shared.tileOf(other);
-          return other !== target && (at.x !== here.x || at.y !== here.y);
-        });
-        if (others.length > 0) {
-          const hit = room.styledHit(npc, target, style, boss.max, delay, { accurate: true, prayable: false });
-          room.later(delay, () => room.bounceMagic(target, target, Shared.shuffle(others), hit.getTotalDamage()));
-          room.noteOffPrayer(target, style, hit);
-          return [hit];
-        }
-      }
       const hit = room.styledHit(npc, target, style, boss.max, delay, options);
+      // By what it takes as it lands: nothing if it never does, as with a raider who has just left.
+      if (hardVasilias && style === "magic") for (const part of hit.getHits()) part.onApplied((taken) => room.bounceMagic(target, taken));
       if (!boss.prinkipas) room.noteOffPrayer(target, style, hit);
       return [hit];
     }

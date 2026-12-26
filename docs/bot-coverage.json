@@ -922,7 +922,19 @@
       "covers": [
         "Minigames/Barrows"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/barrows_solo.json",
+        "server/plugins/bots/plans/default/default-barrows.json"
+      ],
+      "tests": [
+        "server/tests/barrows-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-26",
+        "result": "barrows_solo (expert, one bot): all six brothers, the tunnels, the lock and the chest; the reward banked in Burgh de Rott, and out again for the next. That run showed it banking with the wrong weapon in hand; fixed, and rerun live after it"
+      },
+      "notes": "Its own script (barrows) that fights the brothers with the boss fighter's turn. 10 of 10 seeds at each of the three levels with all six brothers beaten, in 420-630 ticks a chest; five chests in a row; 10 of 10 out by the ladder without a tablet. It leaves the tunnel monsters alone, so its reward potential is the brothers' only. Content bug found: the three wrong ladders the plugin hides come back on the client after a map reload (fixed on fix/barrows-phantom-ladders, to be its own PR); the bot remembers the right one either way."
     },
     {
       "id": "bounty-hunter",

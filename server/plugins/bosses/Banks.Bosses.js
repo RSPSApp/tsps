@@ -2,6 +2,7 @@
 
 // The bank players set out from to each boss, named by its `bossFight` (sdk.data.server.bossFight): a tile by the bank to stand on.
 module.exports = Object.freeze({
+  BURGH_DE_ROTT: [3496, 3212, 0],
   CANIFIS: [3512, 3480, 0],
   CASTLE_WARS: [2442, 3083, 0],
   CAM_TORUM: [1453, 9567, 1],

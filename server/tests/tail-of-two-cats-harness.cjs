@@ -74,7 +74,8 @@ const WINDOWS = {
   "a text prompt": [(f) => { f.player.setEnteredSyntaxAction({ execute() {} }); f.player.getPacketSender().sendEnterInputPrompt("Name?"); }, (f) => f.player.getPacketSender().hasInputPrompt()],
 };
 
-const walk = (f, dx) => ({ type: "move", x: f.player.getLocation().getX() + dx, y: f.player.getLocation().getY(), running: false });
+const walkTo = (x, y) => ({ type: "move", worldX: x, worldY: y, modifierFlags: 0, run: false });
+const walk = (f, dx) => walkTo(f.player.getLocation().getX() + dx, f.player.getLocation().getY());
 const tab = (widget, child) => ({ type: "widget_action", widgetId: (widget << 16) | child, groupId: widget, childId: child, buttonNum: 1, opId: 1, slot: -1, itemId: -1 });
 /** Clicks that change nothing of the quest. */
 const CLICKS = {
@@ -87,4 +88,4 @@ const CLICKS = {
   "worn equipment": () => tab(387, 1),
 };
 
-module.exports = { h, ITEM, NPC, HOUSE, FAR, REGIONS, actor, talkTo, count, varbit, group, kept, WAYS_OUT, WINDOWS, CLICKS };
+module.exports = { h, ITEM, NPC, HOUSE, FAR, REGIONS, actor, talkTo, count, varbit, group, kept, WAYS_OUT, WINDOWS, CLICKS, walkTo };

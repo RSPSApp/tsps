@@ -171,19 +171,136 @@ test("a booth with no room says so and asks nothing; an ordinary item gets the r
   assert.equal(f.inv.getAmount(I.RAKE), 27);
 });
 
+/** Uses `slot`'s item on a loc of this id put on a tile, as the packet listener hands it on. */
+function useOnPlaced(t, f, id, slot, at = [HOME[0], HOME[1] + 1]) {
+  const object = new core.GameObject(id, new core.Location(at[0], at[1], 0), 10, 0, null);
+  core.MapObjects.add(object);
+  t.after(() => core.MapObjects.remove(object));
+  const item = f.inv.getItems()[slot];
+  const handled = PM.emitItemOnObject({ player: f.p, object, objectId: id, definition: core.ObjectDefinition.forPlayer(id, f.p) ?? undefined,
+    item, itemId: item.getId(), itemSlot: slot, location: { x: at[0], y: at[1], z: 0 }, handled: false });
+  return { object, handled };
+}
+
 test("every loc that opens the bank takes notes, whatever its name; other locs do not", async (t) => {
   for (const [id, name, banks] of [[10356, "an unnamed booth", true], [20127, "Bank counter", true], [51515, "Bank table", true], [43697, "Bank Chest", true],
     [26707, "Bank chest", true], [43866, "Big chest", true], [12309, "the culinaromancer's Chest", true], [6948, "Bank deposit box", false]]) {
     const f = actor(t);
     setUp(f, I.WOOL, 1, 3, 0);
-    const object = new core.GameObject(id, new core.Location(HOME[0], HOME[1] + 1, 0), 10, 0, null);
-    const event = { player: f.p, object, objectId: id, item: f.inv.getItems()[3], itemId: note(I.WOOL), itemSlot: 3, location: { x: HOME[0], y: HOME[1] + 1, z: 0 }, handled: false };
-    PM.emitItemOnObject(event);
-    assert.equal(pending(f)?.title === "Un-note the banknotes?", banks, name);
+    useOnPlaced(t, f, id, 3);
+    // rsprox_transcripts/229/910944.txt tick 187: a single note's question.
+    assert.equal(pending(f)?.title === "Un-note the banknote?", banks, name);
     if (banks) {
       await answer(f, 1);
       drain(f);
       assert.equal(f.inv.getItems()[3].getId(), I.WOOL, `${name}: the last note's own slot`);
     }
   }
+});
+
+test("a shut bank chest doesn't exchange notes, nor does a booth without options", async (t) => {
+  for (const id of [10527, 12800, 14382, 16695, 16696, 63274]) {
+    const f = actor(t);
+    assert.match(core.ObjectDefinition.forId(id).getName(), /^bank (booth|chest)$/i);
+    for (const item of [note(I.WOOL), I.COINS, I.RAKE]) {
+      setUp(f, I.WOOL, 3, 3, 2);
+      f.inv.setItem(3, new core.Item(item, 5000));
+      assert.equal(useOnPlaced(t, f, id, 3).handled, false, `${id}: left alone`);
+      assert.equal(pending(f), null, `${id}: nothing is asked`);
+      assert.equal(f.inv.getAmount(item) >= 5000, true, `${id}: nothing is taken`);
+    }
+  }
+});
+
+test("a bank that turns the player away refuses notes and items in its own words, and takes them once it serves", async (t) => {
+  const Shared = require("../plugins/minigames/colosseum/Shared.Colosseum");
+  const { EXPERIENCED_ATTRIBUTE } = require("../plugins/modes/groupironman/Variants.GroupIronman");
+  const crafting = (f, level) => f.p.getSkillManager().setMaxLevels(core.Skill.CRAFTING, level, false);
+  const COOKS_BOOTH = [3147, 3449];
+  let members = true;
+  t.mock.method(core.WorldDefinition, "isMembersWorld", () => members);
+  const banks = [
+    // rsprox_transcripts/237/04108.txt tick 266: a box trap used on it.
+    { id: Shared.OBJECT.BANK_CHEST, line: /^Oi, get yer hands off that! It's reserved for survivors/, open: (f) => f.p.setAttribute(Shared.ATTR.GLORY, Shared.BANK_GLORY) },
+    { id: core.CacheDefinitions.getLocId("diary_guild_bankchest"), line: /^Only those who have completed the hard Falador Diary or have 99 Crafting/, shut: (f) => crafting(f, 98), open: (f) => crafting(f, 99) },
+    { id: core.CacheDefinitions.getLocId("gim_bank_chest"), line: /^This bank is for new adventurers only/, shut: (f) => f.p.setAttribute(EXPERIENCED_ATTRIBUTE, true), open: (f) => f.p.setAttribute(EXPERIENCED_ATTRIBUTE, false) },
+    { id: BOOTH.id, at: COOKS_BOOTH, line: /^You need to be on a members' world to enter the bank\./, shut: () => { members = false; }, open: () => { members = true; } },
+  ];
+  for (const { id, at, line, shut, open } of banks) {
+    for (const item of [note(I.WOOL), I.COINS, I.RAKE]) {
+      const f = actor(t);
+      const said = [];
+      const send = f.p.sendMessage.bind(f.p);
+      f.p.sendMessage = (text, ...rest) => { said.push(String(text)); return send(text, ...rest); };
+      shut?.(f);
+      setUp(f, I.WOOL, 3, 3, 3);
+      f.inv.setItem(3, new core.Item(item, 5000));
+      const held = () => JSON.stringify(f.inv.getItems().map((entry) => [entry.getId(), entry.getAmount()]));
+      const before = held();
+      assert.equal(useOnPlaced(t, f, id, 3, at).handled, true);
+      assert.equal(pending(f), null, `${id}: nothing is asked`);
+      assert.equal(f.p.getDialogueManager().getCurrent()?.constructor === core.OptionDialogue, false, `${id}: nor of coins`);
+      assert.equal([...said, ...f.lines].filter((text) => line.test(text.replaceAll("<br>", " "))).length, 1, `${id}: ${[...said, ...f.lines].join(" / ")}`);
+      assert.equal(said.includes("Nothing interesting happens."), false);
+      assert.equal(held(), before);
+
+      open(f);
+      f.p.getPacketSender().sendInterfaceRemoval();
+      useOnPlaced(t, f, id, 3, at);
+      if (item === note(I.WOOL)) assert.equal(pending(f)?.title, "Un-note the banknotes?", `${id} serves`);
+      else if (item === I.COINS) assert.equal(f.p.getDialogueManager().getCurrent()?.constructor === core.OptionDialogue, true, `${id} serves`);
+      else assert.ok(f.lines.includes("Use a banknote on the bank to convert it to an item."), `${id} serves`);
+    }
+  }
+});
+
+test("fewer than 1,000 coins: a box at a booth (1647 tick 15), the banker's own words at a banker (1646 tick 24)", async (t) => {
+  const line = /^You need at least 1,000 coins to exchange them for( |<br>)platinum tokens\.$/;
+  for (const banker of [false, true]) {
+    const f = actor(t);
+    setUp(f, I.WOOL, 1, 3, 1);
+    f.inv.setItem(3, new core.Item(I.COINS, 999));
+    await (banker ? use(f, 3) : useOn(f, 3));
+    assert.ok(f.lines.some((text) => line.test(text)), f.lines.join(" / "));
+    assert.equal(f.anims.includes(611), banker, `chatsad2 at the banker only: ${f.anims}`);
+    assert.equal(f.inv.getAmount(I.COINS), 999);
+    assert.equal(f.inv.getAmount(I.PLATINUM_TOKEN), 0);
+  }
+});
+
+test("the answer counts only at the bank that asked: the distance is checked when answering", async (t) => {
+  const away = () => new core.Location(HOME[0], HOME[1] - 10, 0);
+  for (const banker of [false, true]) for (const coins of [false, true]) for (const moved of [true, false]) {
+    const f = actor(t);
+    setUp(f, I.WOOL, 3, 3, 3);
+    if (coins) f.inv.setItem(3, new core.Item(I.COINS, 5000));
+    await (banker ? use(f, 3) : useOn(f, 3));
+    const name = `${banker ? "banker" : "booth"}, ${coins ? "coins" : "notes"}, ${moved ? "moved" : "still there"}`;
+    if (!coins) assert.ok(pending(f), name);
+    if (moved) f.p.moveTo(away());
+    await answer(f, 1);
+    drain(f);
+    if (coins) assert.deepEqual([f.inv.getAmount(I.COINS), f.inv.getAmount(I.PLATINUM_TOKEN)], moved ? [5000, 0] : [0, 5], name);
+    else assert.deepEqual([f.inv.getAmount(note(I.WOOL)), f.inv.getAmount(I.WOOL)], moved ? [3, 0] : [0, 3], name);
+  }
+  // A chest that is gone by the time of the answer.
+  const f = actor(t);
+  setUp(f, I.WOOL, 3, 3, 3);
+  const { object } = useOnPlaced(t, f, 26707, 3);
+  assert.ok(pending(f));
+  core.MapObjects.remove(object);
+  await answer(f, 1);
+  drain(f);
+  assert.deepEqual([f.inv.getAmount(note(I.WOOL)), f.inv.getAmount(I.WOOL)], [3, 0]);
+});
+
+test("notes used on the booth from a few tiles off: the player walks there, and the answer counts", async (t) => {
+  const f = actor(t);
+  f.p.setLocation(new core.Location(HOME[0], HOME[1] - 4, 0));
+  setUp(f, I.WOOL, 3, 3, 3);
+  await useOn(f, 3);
+  assert.equal(pending(f)?.title, "Un-note the banknotes?");
+  await answer(f, 1);
+  drain(f);
+  assert.deepEqual([f.inv.getAmount(note(I.WOOL)), f.inv.getAmount(I.WOOL)], [0, 3]);
 });

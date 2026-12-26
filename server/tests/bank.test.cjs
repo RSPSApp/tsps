@@ -1163,6 +1163,7 @@ function bankerHarness() {
   const { OptionDialogue } = require('../dist/game/model/dialogues/entries/impl/OptionDialogue');
   const { NpcDialogue } = require('../dist/game/model/dialogues/entries/impl/NpcDialogue');
   const { DoubleItemStatementDialogue } = require('../dist/game/model/dialogues/entries/impl/DoubleItemStatementDialogue');
+  const { Location } = require('../dist/game/model/Location');
   const { ItemIdentifiers } = require('../dist/util/ItemIdentifiers');
   const { startDialogue } = require('../plugins/npcs/NpcDialogues.plugin');
   const { MultiChatboxPrompt } = require('../dist/game/model/menu/MultiChatboxPrompt');
@@ -1171,6 +1172,7 @@ function bankerHarness() {
   const manager = new DialogueManager(player);
   player.getDialogueManager = () => manager;
   player.getAppearance = () => ({ isMale: () => true });
+  player.getLocation = () => new Location(3185, 3444, 0);
   const scripts = [];
   let chatbox = -1;
   const sender = new Proxy({}, { get: (_target, method) => (...args) => {
@@ -1187,7 +1189,8 @@ function bankerHarness() {
   let useNpc;
   const useObjects = [];
   const api = {
-    core: { Bank, PlayerStatus, Item, ItemIdentifiers, DialogueChainBuilder, OptionDialogue, NpcDialogue, DoubleItemStatementDialogue, World },
+    core: { Bank, PlayerStatus, Item, ItemIdentifiers, DialogueChainBuilder, OptionDialogue, NpcDialogue, DoubleItemStatementDialogue, World,
+      MapObjects: { stillStands: () => true } },
     onNpcInteraction: (name, handlers) => npc.set(name, handlers),
     onObjectInteraction: (name, handlers) => object.set(name, handlers),
     // The currency handler (unnoted items); banknotes have their own native test (banker-unnote.test.cjs).
@@ -1206,11 +1209,12 @@ function bankerHarness() {
   };
   require('../plugins/objects/BankBooths.plugin').register(api);
   const use = (id, route = 'Banker', slot = player.inventory.getItems().findIndex(item => item.getId() === id)) => {
-    const definition = { getName: () => route };
-    const event = { player, itemId: id, item: player.inventory.forSlot(slot), slot, itemSlot: slot,
-      npcId: 1633, target: { getDefinition: () => definition },
-      object: { getDefinition: () => definition }, handled: false };
-    if (route === 'Banker' || route === 'Man') useNpc?.(event);
+    const onNpc = route === 'Banker' || route === 'Man';
+    const definition = { getName: () => route, getInteractions: () => route === 'Tree' ? ['Chop down'] : ['Use', null, 'Collect'] };
+    const event = { player, itemId: id, item: player.inventory.forSlot(slot), slot, itemSlot: slot, handled: false,
+      ...(onNpc ? { npcId: 1633, target: { getDefinition: () => definition } }
+        : { object: { getId: () => 1, getLocation: () => null, getDefinition: () => definition } }) };
+    if (onNpc) useNpc?.(event);
     else for (const args of useObjects) {
       if (event.handled) break; // as PluginManager's hooks
       if (typeof args[0] === 'function') { if (!args[1]?.noted && !args[1]?.fallback) args[0](event); }

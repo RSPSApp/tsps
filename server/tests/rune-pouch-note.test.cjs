@@ -67,7 +67,7 @@ function useOnBanker(hooks, player, slot = 0) {
 
 function useOnBooth(hooks, player, slot = 0) {
   const event = {
-    player, object: { getDefinition: () => ({ getName: () => 'Bank booth' }) }, objectId: 10355,
+    player, object: { getDefinition: () => ({ getName: () => 'Bank booth', getInteractions: () => [null, 'Bank', 'Collect'] }) }, objectId: 10355,
     item: player.getInventory().forSlot(slot), itemId: NOTE, itemSlot: slot, handled: false,
   };
   for (const handler of hooks.onItemOnObject) if (!event.handled) handler(event);

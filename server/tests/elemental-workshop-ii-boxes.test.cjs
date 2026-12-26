@@ -354,21 +354,29 @@ for (const [name, open] of Object.entries({ box: BOXES["the quest's start"].open
   });
 }
 
-for (const [item, group] of [["SCROLL_3", 222], ["CRANE_SCHEMATIC", 229], ["LEVER_SCHEMATIC", 466]]) {
-  test(`Varmen's notes keep busy until closed after reading ${item}`, async (t) => {
-    const f = e.visitor(t, { stage: 6, items: [[I[item]], [I.VARMENS_NOTES]] });
+function replacementReader(item, group, replacement, name, readerGroup) {
+  test(`busy stays on after reading ${item} until closing ${name}`, async (t) => {
+    const items = [[I[item]], [I[replacement]]];
+    if (item === "BEATEN_BOOK") items.push([I.SCROLL_3]);
+    const f = e.visitor(t, { stage: 6, items });
     await e.pack(f, I[item], "Read");
     assert.deepEqual([group === 229 ? chatbox(f) : f.p.getInterfaceId(), e.bit(f, "busy")], [group, 1]);
     f.log.length = 0;
-    await e.pack(f, I.VARMENS_NOTES, "Read");
+    await e.pack(f, I[replacement], "Read");
     e.tick(f, 2);
-    assert.deepEqual([f.p.getInterfaceId(), e.bit(f, "busy")], [392, 1]);
-    assert.ok(f.log.some(([, line]) => line === "open 392"));
+    assert.deepEqual([f.p.getInterfaceId(), e.bit(f, "busy")], [readerGroup, 1]);
+    assert.ok(f.log.some(([, line]) => line === `open ${readerGroup}`));
     assert.deepEqual(busyPackets(f), ["busy=1"]);
     await e.closeWindow(f);
     assert.equal(e.bit(f, "busy"), 0);
     assert.deepEqual(busyPackets(f), ["busy=1", "busy=0"]);
   });
+}
+
+for (const [item, group] of [["SCROLL_3", 222], ["CRANE_SCHEMATIC", 229], ["LEVER_SCHEMATIC", 466], ["BEATEN_BOOK", 392]]) {
+  if (item !== "BEATEN_BOOK") replacementReader(item, group, "VARMENS_NOTES", "Varmen's notes", 392);
+  replacementReader(item, group, "COCKTAIL_GUIDE", "the Cocktail guide", 680);
+  replacementReader(item, group, "MESSAGE_3", "Sarius' message", 625);
 }
 
 test("a non-busy main window over a box leaves busy off", async (t) => {

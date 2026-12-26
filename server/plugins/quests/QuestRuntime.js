@@ -1388,7 +1388,10 @@ module.exports = {
   rewardLines,
   questClosed,
   openBook,
-  bookOwnsBusy: (player) => openBooks.get(player)?.manageBusy === true,
+  bookOwnsBusy(player) {
+    const book = openBooks.get(player);
+    return openScrolls.has(player) || book?.manageBusy === true || book?.reading === true;
+  },
   openLongScroll,
   bookPagesFromSpreads,
   openIndexedBook,

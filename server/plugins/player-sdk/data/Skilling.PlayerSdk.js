@@ -49,6 +49,8 @@ class QueriesDataSkilling {
    * item to open for the reward after the kill. An entrance or exit with `confirm` asks first: the answer to click. A boss that is never
    * killed leaves `remains` (the NPC ids, the option on them, the bag slots it fills); one that moves between `lairs` has the object in
    * each that leads after it in `follow`.
+   * `tephra` is a boss no weapon hurts (Zalcano): the names of its ore as it is mined, `refined` and `imbued`, the objects for each (`rock`, `furnace`, `altar`,
+   * with how many tiles across), the `golem` that mends it, its id once `fallen`, what `empowers` a throw, its `range` and when the shockwave comes.
    * `rousedBy` is what is killed until the boss comes up (`npcs`, by name), what the game then `says` to everyone there and
    * how many ticks it `stays`; a hint arrow or its `haunts` lead to it.
    * `builtBank` is a bank chest nearer the lair that is there once the player has built it (its `varbit` at 1).

@@ -757,7 +757,18 @@
       "covers": [
         "Bosses/Zalcano"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/zalcano-team.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-26",
+        "result": "zalcano-team (4 bots, expert) from Prifddinas: 3 kills, nobody died; bots low on food went home, restocked and came back"
+      },
+      "notes": "A team fight: 4 bots with the expert kit win 10 of 10 seeds in 490-745 ticks. One player alone cannot get her down here (0 of 4 in 6,000 ticks: the golems mend her armour faster). The average kit wins 1 of 6 and the learner kit 0 of 6. Her ore, golems and symbols are sdk.data.server.bossFight('Zalcano').tephra."
     },
     {
       "id": "zulrah",

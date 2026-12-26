@@ -226,7 +226,7 @@ A barrier of a room the party has already left lets anyone through, and Verzik's
 
 **Deaths:**
 - Inside a fight that isn't won, the player waits in the room's jail. "You have died. Death count: N." and "<name> has died. Death count: N." (captured).
-- The room is won: they come back where they crossed in (in Verzik's room, where they fell).
+- The room is won: everyone in the jail gets up on the room's one tile, the same in every recorded win ([1758](https://rsprox.net/download/1758), [1764](https://rsprox.net/download/1764), [1833](https://rsprox.net/download/1833), [1837](https://rsprox.net/download/1837), [1852](https://rsprox.net/download/1852) and [3299](https://rsprox.net/download/3299); `getUp` in `Shared.*`). A death still under way at the win ends there too (1852 ticks 1099–1110). At the Maiden they come back where they crossed in: the one recorded win has two tiles, and the rule isn't known.
 - Everyone jailed: in Entry, the room starts again; otherwise everything goes to the retrieval chest and everyone is put outside at (3677, 3217): "Your party has failed." and "A magical chest has retrieved some of your items. You can collect them from it outside the Theatre of Blood." (captured).
 - Items are never dropped in the theatre.
 

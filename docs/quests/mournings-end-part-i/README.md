@@ -30,16 +30,25 @@ Deferred on 2026-10-23 as long/complex; no native playthrough recorded.
 
 ## Aim and Fire
 
-Not scripted, as no capture shows how it aims. Loading the fixed device also says it can be used directly on a sheep of that colour. That line is our wording, not live's, and goes when Aim and Fire is done.
+Scripted from the cache's mourning_gun (143) scope and the Wiki (Fixed device: "To hit a specific object, aim at the
+square it's on"; the quest page: Aim and Fire in the Combat Options, hit a sheep of the flock, a miss uses the toad
+up). No recording shows the screen, so its step, reach and camera are ours, named in
+`server/plugins/quests/mourningsendparti/Device.MourningsEndPartI.js`; mourning_gun_side (150) carries the
+transcript's aiming line. The old "use the loaded device directly on a sheep" line is gone, and the device used on
+a sheep does nothing now.
 
 The fixed device's ammo follows the Wiki's Fixed device page, with these lines of our own wording, none seen in a capture:
 
-- The loaded colour is saved with the player and sent as varbit 804 at login. Varbit 804 is 1 for any colour, as the colour-to-value map is unknown.
+- The loaded colour is saved with the player and sent as varbit 804 at login (red 1, green 2, blue 3, yellow 4: the
+  mourning_toad_settoad CS2 picks a toad model per value, and the models are the recoloured toads).
 - Only one toad is held ("Only one toad may be placed in the device at a time"). A second is refused and kept: "The device already holds a toad."
 - A toad whose sheep is already dyed is refused and kept, as it could never be fired and would block the other colours: "That colour of sheep is already dyed, so the device won't take that toad."
 - "The device can only be wielded when filled with ammo." An empty device is refused: "The device can only be wielded when it holds a toad." This applies only at the fixed-device stage (7), where our plugin can load it; at stage 8 and later it isn't enforced.
-- The Empty option isn't scripted, so a loaded toad can't be taken out.
+- Empty gives the loaded toad back to the pack (ours: the Wiki names the option, not what it does), and needs a free slot.
 
+The Arandar mourner's vial is scripted in `../mourningsendparti/Mourner.MourningsEndPartI.js`: a player's first hit
+that leaves it alive drains their combat stats to 20 with the Wiki's message, once a fight. Its timing and the
+choice of skills are ours; the Wiki's "cannot be instantly restored with a potion" is not modelled.
 ## Runs
 
 No run yet. Tracked in issue [#728](https://github.com/RSPSApp/tsps/issues/728) deferred (q078); PRs: [#1145](https://github.com/RSPSApp/tsps/pull/1145).

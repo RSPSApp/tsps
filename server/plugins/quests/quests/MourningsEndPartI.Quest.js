@@ -63,13 +63,13 @@
  *
  * Gaps / approximations:
  *  - The mourner outfit drops through npc-drops.json (content 9013); this plugin
- *    only advances the stage on its death. Its stat-drain special is not modelled.
- *  - The "Aim and Fire" combat interface is not scripted; the loaded fixed device
- *    is used directly on a flock and the loaded toad's colour must match it. Loading the
- *    device says so, in a line of our own wording. The loaded colour is saved. A second toad is refused
- *    and the device can't be wielded empty (Wiki), each with a line of our own wording; the
- *    wield rule applies only while loading is possible (the fixed-device stage to the sheep).
- *    The Empty option isn't scripted.
+ *    advances the stage on its death. Its vial (combat stats drained to 20) is
+ *    ../mourningsendparti/Mourner.MourningsEndPartI.js, whose header names the choices of our own.
+ *  - The loaded device fires through its Aim and Fire screen (../mourningsendparti/Device.MourningsEndPartI.js,
+ *    which names what no recording shows: the aim's step, reach and camera). The loaded colour is saved. A second
+ *    toad is refused and the device can't be wielded empty (Wiki), each with a line of our own wording; the
+ *    wield rule applies only while loading is possible (the fixed-device stage to the sheep). Empty gives the
+ *    toad back (ours: the Wiki names the option, not what it does).
  *  - Oronwen takes the silk and bear fur item by item (Wiki "Using necessary items on
  *    Oronwen": "You give the silk to Oronwen." and what she still needs). What the
  *    transcript leaves out is ours: the bear fur's own box (a game message), her
@@ -78,7 +78,7 @@
  *    about items already handed over ("I need bear fur and two pieces of silk" is fixed),
  *    but its hand-over credits them: it takes only what she still wants.
  *  - The 50 Thieving, 60 Ranged, Roving Elves, Big Chompy Bird Hunting and
- *    Sheep Herder start requirements are enforced; the stat drain is not modelled.
+ *    Sheep Herder start requirements are enforced.
  *  - HQ mourners (content 9017) are Attack-only in this cache, so the
  *    inside/outside headquarters variants are unreachable.
  *  - Entering the HQ needs the full mourner set equipped; the original
@@ -98,7 +98,9 @@ module.exports = function registerMourningsEndPartIQuest(api) {
     StatementDialogue,
     TaskManager,
   } = api.core;
-  const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
+  const { registerQuest, refreshQuestList, startTranscript, loadTranscripts } = require("../QuestRuntime");
+  const { createDevice } = require("../mourningsendparti/Device.MourningsEndPartI");
+  const { createMourner } = require("../mourningsendparti/Mourner.MourningsEndPartI");
   const BrewingCommon = require("../../skills/brewing/Common.Brewing");
   const Press = require("../../skills/brewing/Press.Brewing");
   const { died } = require("../../world/Landing");
@@ -295,6 +297,10 @@ const HQ_TRAPDOOR_TILE = { x: 2543, y: 3327, z: 0 };
   const TROUSERS_BACK_LINE = "Oronwen hands you the mourner trousers, they look as good as new.";
   // The colour of the toad in the fixed device ("" when empty). Saved, so a logout keeps it.
   const LOADED_ATTRIBUTE = "quest.mournings_end_part_i.loaded";
+  // The device's lines in the transcript ("Loading the device", "Aiming the device", "Dye-ing the sheep").
+  const LOADING_VARIANT = "earning-their-trust-it-s-a-deal-loading-the-device";
+  const AIMING_VARIANT = "earning-their-trust-it-s-a-deal-aiming-the-device";
+  const DYEING_VARIANT = "earning-their-trust-it-s-a-deal-dye-ing-the-sheep";
 
   const SHEEP_BIT_BY_COLOUR = new Map([
     ["red", 1 << 0],
@@ -312,7 +318,6 @@ const HQ_TRAPDOOR_TILE = { x: 2543, y: 3327, z: 0 };
     [3989, "yellow"],
     [5308, "yellow"],
   ]);
-  const SHEEP_NPC_IDS = new Set(SHEEP_COLOUR_BY_NPC.keys());
 
   const BELLOWS_BY_DYE = new Map([
     [RED_DYE, RED_DYE_BELLOWS],
@@ -466,6 +471,11 @@ const HQ_TRAPDOOR_TILE = { x: 2543, y: 3327, z: 0 };
 
   function play(player, npcId, variant, select) {
     return startTranscript(api, player, npcId, PAGE, variant, select);
+  }
+
+  /** A message-only transcript variant's line. */
+  function transcriptMessage(variant) {
+    return loadTranscripts(api)?.[PAGE]?.variants?.[variant]?.find((step) => step?.type === "message")?.text ?? "";
   }
 
   /** The steps after a top-level step id (for replaying only a variant's tail). */
@@ -1003,32 +1013,26 @@ const HQ_TRAPDOOR_TILE = { x: 2543, y: 3327, z: 0 };
       player.sendMessage("The device already holds a toad.");
       return true;
     }
-    player.sendMessage(
-      "You put the dye-filled toad in to the firing chamber. To use the device, select the Aim and Fire mode from your Combat Options."
-    );
-    // Our wording, not live's: Aim and Fire isn't scripted, as no capture shows how it aims.
-    player.sendMessage("Aim and Fire isn't available here: use the loaded device directly on a sheep of that colour.");
+    player.sendMessage(transcriptMessage(LOADING_VARIANT));
     take(player, toadId, 1);
     player.setAttribute(LOADED_ATTRIBUTE, COLOUR_BY_TOAD.get(toadId));
     syncVarbits(player);
     return true;
   }
 
-  /** The loaded device fired at a flock; the toad's colour must match. */
-  function dyeSheep(player, npcId) {
-    const stage = quest.getStage(player);
-    if (stage < STAGE_FIXED_DEVICE || stage >= STAGE_SHEEP) return false;
-    if (!held(player, FIXED_DEVICE)) return false;
-    const colour = SHEEP_COLOUR_BY_NPC.get(npcId);
-    if (!colour) return false;
-    if (loadedColour(player) !== colour) return false;
-    if (sheepBitSet(player, colour)) return false;
+  function unloadDevice(player) {
     player.setAttribute(LOADED_ATTRIBUTE, "");
+    syncVarbits(player);
+  }
+
+  /** A toad landed on a sheep of its own colour: the whole flock is re-dyed. */
+  function dyeFlock(player, colour) {
+    const stage = quest.getStage(player);
+    if (stage < STAGE_FIXED_DEVICE || stage >= STAGE_SHEEP || sheepBitSet(player, colour)) return;
     player.setAttribute(SHEEP_ATTRIBUTE, sheepBits(player) | SHEEP_BIT_BY_COLOUR.get(colour));
     syncVarbits(player);
-    player.sendMessage(`You re-dye the ${colour} sheep.`);
+    player.sendMessage(transcriptMessage(DYEING_VARIANT).replace(/\[[^\]]*\]/, colour));
     if (allSheepDyed(player)) advance(player, STAGE_SHEEP);
-    return true;
   }
 
   // ==========================================================================
@@ -1076,10 +1080,6 @@ const HQ_TRAPDOOR_TILE = { x: 2543, y: 3327, z: 0 };
     }
     if (npcId === SWAMP_TOAD_NPC_ID) {
       event.handled = TOAD_BY_BELLOWS.has(itemId) ? fillBellows(player, itemId) : false;
-      return;
-    }
-    if (SHEEP_NPC_IDS.has(npcId)) {
-      event.handled = dyeSheep(player, npcId);
       return;
     }
     if (npcId === ORONWEN_ID && (itemId === SILK || itemId === BEAR_FUR)) {
@@ -1572,6 +1572,17 @@ const HQ_TRAPDOOR_TILE = { x: 2543, y: 3327, z: 0 };
     },
   });
 
+  const device = createDevice(api, {
+    FIXED_DEVICE,
+    TOAD_BY_COLOUR: new Map([...COLOUR_BY_TOAD].map(([toadId, colour]) => [colour, toadId])),
+    loadedColour,
+    unload: unloadDevice,
+    flockColour: (npcId) => SHEEP_COLOUR_BY_NPC.get(npcId),
+    dyeFlock,
+    aimingLine: () => transcriptMessage(AIMING_VARIANT),
+  });
+  const mourner = createMourner(api, { MOURNER_ID: ARANDAR_MOURNER_ID });
+
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onNpcInteraction("Arianwyn", { "Talk-to": talkToArianwyn });
@@ -1592,6 +1603,11 @@ const HQ_TRAPDOOR_TILE = { x: 2543, y: 3327, z: 0 };
   api.onCustomEvent("ladders:climb", claimHqLadder);
   api.onPlayerLogin(handleLogin);
   api.onCanEquip(canEquipDevice);
+  api.onCustomEvent("player:widget-action", device.widgetAction);
+  api.onCustomEvent("interface:closed", device.closed);
+  api.onItemAction("Fixed device", { Empty: device.empty });
+  api.onCombatHitResolved(mourner.hitResolved);
+  api.onNpcDeath(mourner.died);
   api.onCustomEvent("player:bootstrap-complete", handleBootstrap);
   api.onCustomEvent("quest:stage-changed", handleStageChanged);
 };

@@ -393,6 +393,14 @@ test("Barbarian Gathering: a second 50% chance, 10% Strength and Agility XP, and
   }
 });
 
+test("Abundance: coins past the bank's full stack go to the inventory", () => {
+  const { relic } = cases(ABUNDANCE);
+  toggle(relic, "league_relic_abundance_toggle_coins_inv"); // the bank first
+  relic.getBank(0).add(new core.Item(I.COINS, 2147483647 - 5), false);
+  emit("skills:experience-gained", { player: relic, skill: Skill.COOKING, experience: 10.5, multiplied: true });
+  assert.deepEqual([banked(relic, I.COINS), relic.getInventory().getAmount(I.COINS)], [2147483647 - 5, 21]);
+});
+
 test("Abundance: a visible +10 to non-combat skills, 2 more XP a drop, and 2 coins an XP to the inventory (the bank when toggled)", () => {
   const who = cases(ABUNDANCE);
   const skills = (player) => player.getSkillManager();

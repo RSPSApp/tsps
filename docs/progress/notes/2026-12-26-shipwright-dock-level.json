@@ -1,6 +1,6 @@
 {
   "item": "Skills/Sailing",
-  "note": "2026-12-26, branch shipwright-level: talking to the shipwrights of Musa Point, Catherby, Port Piscarilius, Brimhaven, Port Khazard, Civitas illa Fortis, Corsair Cove, Aldarin, Rellekka and Prifddinas no longer refuses boat services at every level: they now serve a player who has the port's Sailing level (boosts included), at Corsair Cove and Rellekka also the quest their refusal names. Remaining: Land's End, Port Roberts, Red Rock and Deepfin Point have a level requirement but no condition in their transcript, and the right-click Buy-boat and Recover-boat check neither level nor quest. Verified by server/tests/shipwright-dock-level.test.cjs.",
+  "note": "2026-12-26, branch shipwright-level (https://github.com/RSPSApp/tsps/pull/10682): talking to the shipwrights of Musa Point, Catherby, Port Piscarilius, Brimhaven, Port Khazard, Civitas illa Fortis, Corsair Cove, Aldarin, Rellekka and Prifddinas no longer refuses boat services at every level: they now serve a player who has the port's Sailing level (boosts included), at Corsair Cove and Rellekka also the quest their refusal names. Remaining: Land's End, Port Roberts, Red Rock and Deepfin Point have a level requirement but no condition in their transcript, and the right-click Buy-boat and Recover-boat check neither level nor quest. Verified by server/tests/shipwright-dock-level.test.cjs.",
   "implementedIn": [
     "server/plugins/skills/sailing/Shipwright.Sailing.js",
     "server/tests/shipwright-dock-level.test.cjs"

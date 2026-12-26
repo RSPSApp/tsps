@@ -7,6 +7,20 @@ before(() => h.setup([[3222, 3218]]));
 after(() => h.teardown());
 
 for (const [key, model, amount, cue, duration, rewards, at = [78, 128], title] of [
+  // Rev 241 29dea3267cbf4eecba1aada91edf2acd t1020
+  ["monks_friend", 90, 0, 152, 6325, ["1 Quest Point", "2,000 Woodcutting XP", "8 Law Runes"], [78, 128], "You have completed Monk's Friend!"],
+  // Rev 243 fa746e61c0834004a78ca44d04ed3a17 t12468
+  ["grim_tales", 11199, 0, 152, 6325, ["1 Quest Point", "60,000 Woodcutting XP", "25,000 Agility & Thieving XP", "15,000 Herblore XP", "10,000 Farming XP", "5,000 Hitpoints XP", "A Dwarven Helmet"], [78, 128], "You have completed Grim Tales!"],
+  // Rev 241 835c79e45b2b4b4780a9079678645039 t5895
+  ["dwarf_cannon", 1, 0, 152, 6325, ["1 Quest Point", "750 Crafting XP", "Ability to use a", "Dwarf Multicannon"], [78, 128], "You have completed Dwarf Cannon!"],
+  // Rev 243 30e858e738e7480295c2732a4b990e60 t4197
+  ["the_lost_tribe", 5008, 0, 154, 5869, ["1 Quest Point", "3,000 Mining XP", "A Ring of Life", "Dorgeshuun Mine Access"], [78, 128], "You have completed The Lost Tribe!"],
+  // Rev 241 68af9cfd89fc42c7ba5ec91a8eedd215 t8065
+  ["the_garden_of_death", 27519, 0, 153, 9955, ["1 Quest Point", "10,000 Farming XP"], [78, 128], "You have completed The Garden of Death!"],
+  // Rev 243 41b45f22d0cc4629a80c3d544dcaea0c t1928
+  ["heroes_quest", 1377, 0, 153, 9955, ["1 Quest Point", "Access to the Heroes' Guild", " A total of 29,232 XP spread", "over twelve skills"], [78, 128], "You have completed the Heroes' Quest!"],
+  // Rev 242 c6dc7c4057794d92ab69992469c1d5e4 t2222
+  ["elemental_workshop_i", 2890, 0, 152, 6325, ["1 Quest Point", "5,000 Crafting XP", "5,000 Smithing XP", "Ability to make Elemental", "Shields"], [78, 128], "You have completed Elemental Workshop I!"],
   // Rev 241 f31903ebe79747f59829d457af41bf24 t1028: 65535 clears the model.
   ["learning_the_ropes", -1, 0, 153, 9955, ["1 Quest Point", "Access to the Mainland!"], [78, 128], "You have completed Learning the Ropes!"],
   // c06a1a71b8794d08818bb20dab9f65d9 t15256

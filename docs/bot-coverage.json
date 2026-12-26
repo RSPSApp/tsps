@@ -1010,8 +1010,20 @@
       "covers": [
         "Minigames/Last Man Standing"
       ],
-      "status": "todo",
-      "notes": "Has a shipped bot script and plan (last-man-standing.json); still to prove against the bar: a full scored round in a scenario test and a live run."
+      "status": "done",
+      "notes": "Headless: casual with 4 and competitive with 24 to the last player; all 23 deaths in the competitive game were kills, 13 were paid points. High Stakes is not run: its entry fee is the players' own.",
+      "plans": [
+        "server/plugins/bots/plans/last-man-standing.json",
+        "server/plugins/bots/plans/solo/last_man_standing_solo.json",
+        "server/plugins/bots/plans/default/default-last_man_standing.json"
+      ],
+      "tests": [
+        "server/tests/last-man-standing-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-26",
+        "result": "24 bots played a competitive game to the last one: the winner earned 8 points, the next two 7 and 4. All 24 then started the next game."
+      }
     },
     {
       "id": "mage-arena",

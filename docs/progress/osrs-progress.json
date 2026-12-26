@@ -34038,6 +34038,7 @@
             "server/plugins/quests/QuestRuntime.js"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/e20a6aa58be74c75b22794ea12089252/?from=6627&to=6631#t6629 shows completion model 7639 at zoom 400, position (78, 128), jingle 154 for 5869 ms. Title and reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "PR #447 (bf3c8efb): ported in server/plugins/quests/quests/InAidOfTheMyreque.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "No plugin exists yet; town-rebuilding multi-stage quest, so model on server/plugins/quests/quests/BlackKnightsFortress.Quest.js.",
             "The 'In Aid of the Myreque' page in npc-dialogues.json carries 70 variants ('the-myreque-s-job-offer-veliaf-hurtz'); source ids/slugs from npc-dialogues.json + npc-dialogue-index.json / osrsreboxed.",
@@ -39383,6 +39384,7 @@
             "server/tests/quest-floor-items-once.test.cjs"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/c06a1a71b8794d08818bb20dab9f65d9/?from=15254&to=15258#t15256 shows completion model 30972 at zoom 400, position (78, 128), jingle 154 for 5869 ms. Title and reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "PR #462 (b0ba9f98): ported in server/plugins/quests/quests/Scrambled.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "No plugin exists yet; model the multi-helper sub-quest structure on server/plugins/quests/quests/CooksAssistant.Quest.js and the item/dialogue hooks in QuestRuntime.js.",
             "The 'Scrambled!' page in npc-dialogues.json carries 46 variants ('starting-off'); source ids/slugs from npc-dialogue-index.json.",
@@ -110367,6 +110369,7 @@
             "server/tests/party-room-shouts.test.cjs"
           ],
           "devNotes": [
+            "Daddy's Home lists the house before XP and coins after XP (https://rsprox.com/recordings/fee9dc5a58874755b306308624739243/?from=24635&to=24639#t24637). Rev 243 normal world https://rsprox.com/recordings/dbfdf3f7b6c545cfbf2f8e1bf9eb547a/?from=1472&to=1476#t1474 shows completion model 8794 at zoom 400, position (78, 128), jingle 154 for 5869 ms. Title and reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Main 21a2a1daa: #1087 provides canonical multi-speaker/overhead dispatch with strict player/actor/area ownership, continuation-safe condition/jump handling and cancellation cleanup. Missing or unplayable transcripts log one clear warning per NPC name.",
             "#1048 adds requirement-menu warnings; #1192 repairs Shadow of the Storm chorus binding, private-scene actors and the emphasized final word. Dialogue tests cover the missing-transcript warning and terminal/cancelled chains; a package test script is not a scoring requirement.",
             "Main 281766303 (2 November 2026): #1680/#1681/#1683 improve In Search of Knowledge, Bear Your Soul and Daddy's Home; #1877 fixes Hairdresser services and #1856 Hans. Miniquests are supporting evidence here and are not added to the full-quest inventory.",

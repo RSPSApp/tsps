@@ -1,0 +1,8 @@
+{
+  "item": "Raids/Tombs of Amascut",
+  "note": "2026-12-26, branch fix/tombs-penetration-and-dead-warden: with Penetration, an obelisk hit in the Wardens' second phase also takes 30% of the current Defence and says \"You've been injured and can't use protection prayers!\" (15 of 16 hits in rsprox 227/00553, 01753, 01759 and 01852, all Leagues V; the Wiki has no number). A Warden killed as its core goes back into it stays down instead of rising again beside the restored one. Verified by server/tests/tombs-wardens-second-phase.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/minigames/toa/Wardens.TombsOfAmascut.js",
+    "server/tests/tombs-wardens-second-phase.test.cjs"
+  ]
+}

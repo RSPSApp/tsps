@@ -877,6 +877,18 @@ nulled, and the same object carries the phase's own leg graphic. What is left is
 stands 15 tiles from where the player was, exactly the NPC view distance tsps used to cull at - so the arena's view
 distance is the fix, not a line in the room.
 
+**A Warden killed as its core goes back.** A hit can still land on the core as it turns back, 3 ticks before the
+kneeling Warden rises. If that hit kills it, it stays down: the other one has been restored.
+
+**Penetration.** An obelisk hit turns the protection prayers off, with "You've been injured and can't use protection
+prayers!" (a plain game message), and takes 30% of the current Defence, rounded down: 124 to 87 (`227/00553` 11013), 116
+to 82 (`01753` 7126 and 7297; `01759` 4894 and 10952), 117 to 82 (`01852`, seven times) and 107 to 75 (24587). No other
+skill falls. That is 15 of 16 hits, 14 with skull bombs and one with the beams, all Leagues V: no main-game recording has the
+invocation on, and the Wiki says "lower defence level" without a number. The sixteenth hit came at 82, five ticks after
+another, and took nothing (`01852` 19994). Ours therefore takes nothing from a Defence that is already below the raider's
+own level, and lets lightning and the windmill do the same as the other two. A second hit on the next tick has no line
+(`01753` 7127, `01852` 19990).
+
 **Left out of this section, with the reason:**
 
 | What | Why |

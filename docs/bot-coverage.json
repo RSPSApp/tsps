@@ -1295,7 +1295,19 @@
       "covers": [
         "Minigames/Stealing artefacts"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/stealing_artefacts_solo.json",
+        "server/plugins/bots/plans/default/default-stealing_artefacts.json"
+      ],
+      "tests": [
+        "server/tests/stealing-artefacts-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-26",
+        "result": "On a local server a plan bot heard from Captain Khaled where to go and brought him two artefacts in a row past the guards."
+      },
+      "notes": "The guards take about every other artefact: the western houses' only street is a guard's post. A catch costs it another errand."
     },
     {
       "id": "the-gauntlet",
@@ -1309,7 +1321,8 @@
       "covers": [
         "Minigames/The Mess"
       ],
-      "status": "todo"
+      "status": "doing",
+      "notes": "Bot (the_mess), plan and test exist and pass; waiting for its live run."
     },
     {
       "id": "tithe-farm",
@@ -1399,8 +1412,19 @@
       "covers": [
         "Minigames/Shades of Mort'ton"
       ],
-      "status": "doing",
-      "notes": "Bot (shades_of_mortton), plan and test exist and pass; waiting for its live run."
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/shades_of_mortton_solo.json",
+        "server/plugins/bots/plans/default/default-shades_of_mortton.json"
+      ],
+      "tests": [
+        "server/tests/shades-of-mortton-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-26",
+        "result": "On a local server a plan bot walked from Lumbridge to Mort'ton and played two full rounds: 18 remains burnt on the pyres, 14 bronze chests opened with the keys, the treasure banked in between."
+      },
+      "notes": "It plays the shades of the streets, not those of the catacombs and their better keys."
     },
     {
       "id": "tai-bwo-wannai-cleanup",

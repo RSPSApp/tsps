@@ -1463,6 +1463,19 @@ test("the hole at the end of Castle Drakan's mines comes out in Ivandis' tomb", 
   assert.deepEqual([at.getX(), at.getY(), at.getZ()], [3505, 9858, 0]);
 });
 
+test("the cave between Ivandis' tomb and the Meiyerditch laboratories is passed both ways", () => {
+  for (const [id, x, y, start, landing] of [[12771, 3492, 9861, [3492, 9862, 0], [3513, 9811, 0]], [38016, 3512, 9811, [3513, 9811, 0], [3492, 9862, 0]]]) {
+    const object = locAt(id, x, y, 0);
+    const visit = explorer(start);
+    const event = { player: visit.player, object, objectId: object.getId(), clickType: 1, handled: false };
+    hooks.object(event);
+    assert.equal(event.handled, true, `Enter on ${id}`);
+    runTicks(visit, 6);
+    const at = visit.player.getLocation();
+    assert.deepEqual([at.getX(), at.getY(), at.getZ()], landing, `from ${start}`);
+  }
+});
+
 test("Lletya's north and south tree passes cross the western wall from either side", () => {
   for (const [name, x, y, inside, outside] of [
     ["lletya_tree_pass_west_north", 2305, 3191, [2306, 3192, 0], [2304, 3192, 0]],

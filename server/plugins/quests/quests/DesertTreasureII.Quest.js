@@ -5006,7 +5006,7 @@ module.exports = function registerDesertTreasureII(api) {
   const has = (p, id) => p.getInventory().getAmount(id) > 0;
   const BLACKSTONE_FRAGMENTS = [I.BLACKSTONE_FRAGMENT, I.BLACKSTONE_FRAGMENT_2, I.BLACKSTONE_FRAGMENT_3];
   /** Ketla's fragment is replaced only when none is carried or banked. */
-  const ownsBlackstoneFragment = (p) => BLACKSTONE_FRAGMENTS.some((id) => has(p, id) || hasBankedItem(p, id));
+  const ownsBlackstoneFragment = (p) => BLACKSTONE_FRAGMENTS.some((id) => ownsAnywhere(api, p, id));
   function talk(p, npcId, variant, next) {
     const select = variant === "the-desert-treasure-aftermath" ? (steps) => {
       const selected = steps.slice();
@@ -7976,7 +7976,7 @@ module.exports = function registerDesertTreasureII(api) {
   const lassarCity = require("../dt2/Lassar.DesertTreasureII")(api, {
     LASSAR, setLassar, inChapter, has, talk, nextTicks, startRide, showChapterTitle, liftFade, statement, doubleItemStatement,
     markBossStarted: (p) => markBossStarted(p, "whisperer"), syncWhispererRemains, medallionOpen: whispererMedallionOpen,
-    ensureKetla: ensureLassarKetla, hasBanked: hasBankedItem, finished: (p) => stage(p) >= S.COMPLETE,
+    ensureKetla: ensureLassarKetla, finished: (p) => stage(p) >= S.COMPLETE,
     CISTERN_DRAIN: LASSAR_CISTERN_DRAIN_LOC, KETLA_WORKBENCH: LASSAR_KETLA_WORKBENCH,
   });
   // Read by the finale's handlers above at run time, after registration.

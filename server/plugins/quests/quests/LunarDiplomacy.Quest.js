@@ -88,6 +88,7 @@ module.exports = function registerLunarDiplomacyQuest(api) {
     Sounds,
   } = api.core;
   const { registerQuest, startTranscript, loadTranscripts } = require("../QuestRuntime");
+  const { ownsAnywhere } = require("../OwnedItems.Quests");
   const { createQuestScenes } = require("../QuestScenes");
   const { tileOf } = require("../../world/LastClick");
   const { createLunarDream } = require("../lunardiplomacy/Dream.LunarDiplomacy");
@@ -590,13 +591,7 @@ module.exports = function registerLunarDiplomacyQuest(api) {
    * Fremennik Exiles' woods ask the same question ("seal-of-passage:owned").
    */
   function sealOwned(player) {
-    if (hasSeal(player) || sealBanked(player)) return true;
-    const stored = { player, grave: null, office: [] };
-    api.emitCustomEvent("gravestones:state", stored);
-    if ([...(stored.grave?.items ?? []), ...(stored.office ?? [])].some((item) => item?.id === SEAL_OF_PASSAGE && item.amount > 0)) return true;
-    const kept = { player, items: [] };
-    api.emitCustomEvent("item-retrieval:items", kept);
-    return kept.items.some((item) => item?.itemId === SEAL_OF_PASSAGE && item.amount > 0);
+    return sealBanked(player) || ownsAnywhere(api, player, SEAL_OF_PASSAGE, { ground: false });
   }
 
   function stageBetween(player, min, max = Number.POSITIVE_INFINITY) {

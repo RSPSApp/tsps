@@ -1006,9 +1006,11 @@ module.exports = function registerDaddysHomeQuest(api) {
     if (!grant.granted) player.getInventory().forceAdd(player, new Item(Items.COINS, 1000));
   }
 
-  /** The scroll's lines after the Quest Point, in its order (capture tick 2158); the house is the Wiki's. */
+  /** The house precedes XP (dbfdf3f7 t1474), but coins follow it (fee9dc5a t24637). */
   function scrollRewards(player) {
-    return ["400 Construction XP", houseOnScroll.get(player) ? "A house in Rimmington" : "1,000 Coins", "A crate of supplies"];
+    return houseOnScroll.get(player)
+      ? ["A house in Rimmington", "400 Construction XP", "A crate of supplies"]
+      : ["400 Construction XP", "1,000 Coins", "A crate of supplies"];
   }
 
   /**
@@ -1198,6 +1200,10 @@ module.exports = function registerDaddysHomeQuest(api) {
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
     questPoints: 1,
+    completionJingleId: 154,
+    completionJingleLengthMs: 5869,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
     rewardItemId: MARLOS_CRATE,
     scrollItemId: Items.SAW, // poh_saw 8794 on the scroll
     otherRewards: scrollRewards,

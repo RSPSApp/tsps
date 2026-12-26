@@ -64,8 +64,12 @@
  * Gaps / approximations:
  *   - The capture's toy horsey is the grey one (2526); whether live picks a
  *     colour is uncaptured.
- *   - The CommOrb "Playback" log plays only the two Solus observation records;
- *     the dossiers are wiki sub-pages the transcript dump could not expand.
+ *   - The CommOrb "Playback" dossiers play from ../wanted/data/commorb-dossiers.json
+ *     (the Wiki's Transcript:Wanted! dossier sections, colours and line breaks kept), as
+ *     the generated dump carries those variants only as "unavailable" stubs. No recording
+ *     or cache interface shows how live draws a dossier; ours are message boxes of up to a
+ *     chatbox page each (../wanted/Playback.Wanted.js). Related dossiers are offered
+ *     without a collected gate, as the Wiki's playback tree shows none.
  *   - The Black Knight kill that intimidates Daquarius counts anywhere, not
  *     only inside his Taverley room (the wiki's leave-the-room rule is not
  *     modelled).
@@ -269,6 +273,10 @@ module.exports = function registerWantedQuest(api) {
   const V_RECORD_1 = "commorb-files-playback-solus-observation-record-1";
   const V_RECORD_2 = "commorb-files-playback-solus-observation-record-2";
   const V_RECORD_DOSSIER = "commorb-files-playback-dossier-of-solus-dellagar";
+  const V_DOSSIER_DAQUARIUS = "commorb-files-playback-dossier-of-lord-daquarius";
+  const V_DOSSIER_MAGE = "commorb-files-playback-dossier-of-zamorakian-research-mage";
+  /** The Wiki's {{mes|You have no previous information recorded for playback.}} in the dump's playback variant. */
+  const PLAYBACK_NO_PREVIOUS_STEP = "hJat88";
   const V_SAVANT_CANIFIS_CALL = "approaching-canifis";
   const V_SAVANT_FAILING = "approaching-canifis-failing-scans";
   const V_SAVANT_HINT = "approaching-canifis-talking-to-savant-again";
@@ -378,6 +386,12 @@ module.exports = function registerWantedQuest(api) {
       summonedKnightByPlayer.set(player, knight);
     },
     fight: (player, solus) => solusByPlayer.set(player, solus),
+  });
+  const Playback = require("../wanted/Playback.Wanted")(api, {
+    startTranscript,
+    page: PAGE,
+    savantNpcId: SAVANT_NPC_ID,
+    variants: { solus: V_RECORD_DOSSIER, daquarius: V_DOSSIER_DAQUARIUS, mage: V_DOSSIER_MAGE },
   });
   /** Player -> owner-only quest spawns. */
   const summonedKnightByPlayer = new Map();
@@ -1131,6 +1145,11 @@ module.exports = function registerWantedQuest(api) {
   function handleDialogueAction(event) {
     const { player, npcId, stepId } = event;
     if (!player) return;
+    // Dossier lines and Previous Assignments' {{mes}} (the dump's step hJat88) are message boxes, not game messages.
+    if (event.step?.commorbDossier || (stepId === PLAYBACK_NO_PREVIOUS_STEP && event.playing?.page === PAGE)) {
+      event.box = { statement: true };
+      return;
+    }
     if (npcId === SIR_TIFFY_CASHIEN_NPC_ID && stepId === "jx2XNl"
       && quest.getStage(player) === 0 && meetsRequirements(player)) {
       // The common post-Recruitment Drive menu's jobs reference enters the
@@ -1305,23 +1324,52 @@ module.exports = function registerWantedQuest(api) {
       player.sendMessage("There is nothing recorded on the CommOrb yet.");
       return;
     }
-    if (!inZone(player, WHITE_KNIGHTS_CASTLE_ZONE)) {
-      startTranscript(api, player, SAVANT_NPC_ID, PAGE, V_SAVANT_PLAYBACK, () => [
-        { type: "call", branch: "gqybR2" },
-      ]);
-      return;
-    }
+    const dismiss = () => player.getPacketSender().sendInterfaceRemoval();
+    // The records are classified outside the White Knights' Castle (the dump's
+    // playback variant carries both branches); the dossiers are not.
+    const playRecord = (variant) => {
+      if (!inZone(player, WHITE_KNIGHTS_CASTLE_ZONE)) {
+        startTranscript(api, player, SAVANT_NPC_ID, PAGE, V_SAVANT_PLAYBACK, () => [
+          { type: "call", branch: "gqybR2" },
+        ]);
+        return;
+      }
+      replayRecord(player, variant);
+    };
+    const relatedDossiers = () => api.sendMultiChatboxPrompt(
+      player,
+      "Select Dossier",
+      "Lord Daquarius",
+      () => Playback.playDossier(player, "daquarius"),
+      "Zamorakian Research Mage",
+      () => Playback.playDossier(player, "mage"),
+      "Cancel",
+      dismiss
+    );
+    const currentAssignment = () => api.sendMultiChatboxPrompt(
+      player,
+      "Select Information Log",
+      "Dossier on Solus Dellagar",
+      () => Playback.playDossier(player, "solus"),
+      "Solus Observation Record 1",
+      () => playRecord(V_RECORD_1),
+      "Solus Observation Record 2",
+      () => playRecord(V_RECORD_2),
+      "Related Dossiers",
+      relatedDossiers,
+      "Cancel",
+      dismiss
+    );
     api.sendMultiChatboxPrompt(
       player,
       "Select Information",
-      "Dossier on Solus Dellagar",
-      () => replayRecord(player, V_RECORD_DOSSIER),
-      "Solus Observation Record 1",
-      () => replayRecord(player, V_RECORD_1),
-      "Solus Observation Record 2",
-      () => replayRecord(player, V_RECORD_2),
+      "Current Assignment",
+      currentAssignment,
+      "Previous Assignments",
+      () => startTranscript(api, player, SAVANT_NPC_ID, PAGE, V_SAVANT_PLAYBACK, (steps) =>
+        steps[0]?.options?.find((option) => option.text === "Previous Assignments")?.steps ?? []),
       "Cancel",
-      () => player.getPacketSender().sendInterfaceRemoval()
+      dismiss
     );
   }
 

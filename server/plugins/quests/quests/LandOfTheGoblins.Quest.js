@@ -62,22 +62,42 @@
  *    starts the same descent.
  *  - Goblin form uses the supported player appearance transform
  *    (setNpcTransformationId with the six lotg unarmoured goblins), the type varbit and
- *    transform graphic/animation. It ends as a high priest rises and with the quest;
- *    sunlight/combat reversal and the custom name chathead
- *    are not simulated; "[goblin name]" placeholders play verbatim.
+ *    transform graphic/animation. It ends with the quest, and with the recorded change back as a high priest rises
+ *    (rsprox 1694 tick 1923), as the player attacks something and as they leave the Goblin Cave and the temple: the
+ *    Makeover Mage's "direct sunlight or ... fighting" (Transcript) and the Wiki's Goblin potion ("if the player
+ *    attacks something"). Ours: the Attack option is the attack, anywhere outside those two places is sunlight (a
+ *    goblin logging in out of them is human again), and nothing is said (no recording shows either). The Wiki's potion
+ *    is "usable only within the Goblin Cave and Goblin Temple": ours refuses it elsewhere without a message (none is
+ *    recorded). The player's own chathead is titled with the goblin name in goblin-form talks in the cave and temple,
+ *    the only places live shows it (217:4 "Wormnose": the guards 980, Bighead 1088-1238, the crypt 1920; not with
+ *    Zanik at 1037); the head stays the player's own. Not done: putting something on and teleporting in the temple
+ *    end the form and throw the player out ("You are caught and thrown out of the Goblin Temple.", 1694 tick 1282
+ *    after a house-portal teleport, 1702 tick 4552).
+ *  - Goblin names (Wiki: Goblin name, a prefix and a body part, 31 x 32): each "Is it [goblin name]?" of the guards
+ *    is a new guess, "No. You guess again." guesses again over the same options, and "Yes, me <name>." keeps the
+ *    name for every later "[goblin name]" (1694 ticks 977-982: Wormnose). Ours: a player never named (a save from
+ *    before) is given one, kept. lotg_goblin_name_a/b (varbits 13613/13614, 3 and 1 for Wormnose) are not sent: the
+ *    order of their names is unknown, and no client script reads them. An enclave guard's "[tribe name]" is his tribe.
  *  - Morris's Talk-to is owned by FishingContest, so the whitefish is caught with Bait on the Hemenster fishing spots, or by using a
  *    raw slimy eel on them (FishingContest owns Bait and asks here once the contest is won).
- *  - Grubfoot follows from "Follow me." (rsprox 1694) and joins the player again after a door or a teleport;
- *    his lines on the way and his turning back when led astray are not played, nor the pet-following
- *    lines (pet conditions answer false). A talk to Zanik or Oldak in the lab brings him there too.
+ *  - Grubfoot follows from "Follow me." (rsprox 1694) and joins the player again after a door or a teleport. In the
+ *    city outside Oldak's lab his Talk-to is the Wiki's "Entering the city"; led out of the Dorgeshuun mines and
+ *    Dorgesh-Kaan he says the Wiki's "If the player walks too far" line and goes back to the mine. Ours: the bounds
+ *    of those places (1694 shows neither); the line only while he is still in view (not after a teleport) and where
+ *    no other chat is open. The pet-following lines
+ *    are not played (pet conditions answer false). A talk to Zanik or Oldak in the lab brings him there too.
  *  - Temple/enclave NPC ids and tiles come from the RSProx 1694 actor adds, cross-checked
  *    against Quest Helper's guard/priest names (the ids are not sequential by tribe).
- *    Each tribe's priest/guard pair stands in its enclave. The Preacher's sermon has no
- *    interaction in the cache and is not played.
+ *    Each tribe's priest/guard pair stands in its enclave. All of them, Bighead, the Preacher and the caged Zanik are
+ *    the player's own and only spawned while the player is in the temple. The Preacher stands at 3744,4319 facing south and says the
+ *    Wiki's sermon overhead, a line every 8 ticks and 16 after "Thinkers must die!" and after the last, 200 ticks a
+ *    round, in the recorded words where they differ (1694 ticks 1017-1909, 1702 ticks 4543-4775). Ours: the round is
+ *    timed by the world's cycle, so every player hears the same line.
  *  - Crypt priests are called by name at their graves (HopespearsWill.Quest.js plays the call),
  *    give up into their Talk-to ghosts instead of dying, and are owned per player.
  *  - The 9-4-1 power distribution uses the real cache interface 738 (Add/Subtract on
- *    widgets 21-26, Confirm 38) and drives varbits 13603-13605.
+ *    widgets 21-26, Confirm 38) and drives varbits 13603-13605. Confirm shows "Oldak activates the fairy ring..."
+ *    as he works the machine, and the scene follows four ticks later (1694 ticks 2515-2519).
  */
 const { died } = require("../../world/Landing");
 
@@ -117,6 +137,12 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   const MACHINE_SUBTRACT = new Map([[22, 0], [24, 1], [26, 2]]);
   const MACHINE_CONFIRM = 38;
   const MACHINE_TARGET = [9, 4, 1];
+  const RING_ACTIVATION_TEXT = "Oldak activates the fairy ring...";
+  const OLDAK_ACTIVATES_ANIMATION = 9318; // lotg_oldak_activating_hacking_machine
+  const FAIRY_RING_ADJUST_SOUND = 5332; // lotg_fairyring_adjust
+  const FAIRY_RING_ADJUST_SOUND_DELAY = 50;
+  /** rsprox 1694: Confirm at tick 2515, the screen fading at 2519. */
+  const RING_ACTIVATION_TICKS = 4;
   const MACHINE_POWER_ATTRIBUTES = [
     "land-of-the-goblins:machine-1",
     "land-of-the-goblins:machine-2",
@@ -219,6 +245,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   const GRUBFOOT_NPC_IDS = new Set([GRUBFOOT_NPC_ID, GRUBFOOT_FOLLOWER_NPC_ID]);
   const FOLLOWER_VARP = 447; // follower_npc: id << 16 | index, or -1
   const FOLLOWER_LOST_DISTANCE = 12; // ours: a door or a teleport away
+  const NPC_VIEW_DISTANCE = 15; // ours: as far as the client shows NPCs
   const OLDAK_LAB_NPC_ID = NpcIdentifiers.OLDAK_3; // 11384 dorgesh_oldak_there, the world spawn 11398's form
   const OLDAK_CUTSCENE_NPC_ID = NpcIdentifiers.OLDAK; // 11265 lotg_oldak_cutscene (no spawn)
   const OLDAK_RING_NPC_ID = NpcIdentifiers.OLDAK_4; // 11385 dorgesh_oldak_there_1op, without Buy-sphere
@@ -230,6 +257,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   const ZANIK_PRISON_NPC_ID = NpcIdentifiers.ZANIK_21; // 11264
   const ZANIK_RING_NPC_ID = NpcIdentifiers.ZANIK_6; // 4506
   const ZANIK_YUBIUSK_NPC_ID = NpcIdentifiers.ZANIK_7; // 4508
+  const ZANIK_NPC_IDS = new Set([ZANIK_LAB_NPC_ID, ZANIK_CAVE_NPC_ID, ZANIK_PRISON_NPC_ID, ZANIK_RING_NPC_ID, ZANIK_YUBIUSK_NPC_ID]);
   const HIGH_PRIEST_BIGHEAD_NPC_ID = NpcIdentifiers.HIGH_PRIEST_BIGHEAD; // 11267
   const PREACHER_NPC_ID = NpcIdentifiers.PREACHER; // 11382
   const ENTRANCE_GUARD_NPC_IDS = new Set([
@@ -444,6 +472,8 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   const QUEST_COMPLETE_ACTION_ID = "dfkFWY";
   const BIGHEAD_TEST_DONE_ACTION_ID = "jarIa4";
   const AGGIE_WHITE_MAIL_ACTION_ID = "vioBcH";
+  /** The enclave guard's "You are thrown out of the [tribe name] enclave." message step. */
+  const ENCLAVE_THROWN_OUT_MESSAGE_ID = "joOXrn";
   const ACTION_STEP_IDS = new Set([
     GRUBFOOT_LEAVES_ACTION_ID,
     TELEPORT_TO_CAVE_ACTION_ID,
@@ -459,6 +489,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     QUEST_COMPLETE_ACTION_ID,
     BIGHEAD_TEST_DONE_ACTION_ID,
     AGGIE_WHITE_MAIL_ACTION_ID,
+    ENCLAVE_THROWN_OUT_MESSAGE_ID,
   ]);
 
   // Spawn tiles (cache placements; temple interior from the capture actor adds).
@@ -494,7 +525,18 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   const CRATE_SEARCH_ANIMATION = 9293; // lotg_goblin_searches_crates
   const CRATE_SEARCH_SOUND = 2581;
   const HIGH_PRIEST_TILE = { x: 3744, y: 4328 }; // rsprox 1694 ticks 995 and 1074
-  const PREACHER_TILE = { x: 3748, y: 4317 };
+  /** rsprox 1694 ticks 988-1909 and 1702: added at 3744,4319 facing south, and never moves. */
+  const PREACHER_TILE = { x: 3744, y: 4319 };
+  const SERMON_VARIANT = "the-temple-of-tribes-preacher-s-sermon";
+  const SERMON_LINE_TICKS = 8;
+  const SERMON_BREAK_TICKS = 16;
+  const SERMON_BREAK_AFTER = "Thinkers must die!";
+  /** The sermon's words where rsprox 1694 has them otherwise than the Wiki (ticks 1225, 1177 and 1185). */
+  const SERMON_RECORDED_WORDS = new Map([
+    ["This is what Big High War God say:", "This is what Big High War God say!"],
+    ["But some day he send new commander!", "But someday he send new commander!"],
+    ["New commander leads goblins to victory!", "New commander lead goblins to victory!"],
+  ]);
   // Temple spawn tiles are the capture 1694 actor adds (not the Quest Helper
   // interaction points, which are where the player stands). Order matches the tribes.
   const TRIBE_GUARD_TILES = [
@@ -536,8 +578,14 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   const LAB_RETURN_TILE = { x: 2703, y: 5367 };
 
   const BLACK_MUSHROOM_ZONE = { minX: 2560, maxX: 2630, minY: 9780, maxY: 9870, levels: [0] };
+  /** The Goblin Cave's map square: with the temple, where the goblin form holds (Wiki: Goblin potion). */
+  const GOBLIN_CAVE_ZONE = { minX: 2560, maxX: 2623, minY: 9792, maxY: 9855, levels: [0] };
   const MINE_ZONE = { minX: 3300, maxX: 3340, minY: 9590, maxY: 9640, levels: [0] };
   const CITY_ZONE = { minX: 2670, maxX: 2780, minY: 5270, maxY: 5440, levels: [0] };
+  /** Ours: the Dorgeshuun mines around Grubfoot and the city door (rsprox 1694 ticks 314-354), every plane. */
+  const DORGESHUUN_MINES_ZONE = { minX: 3264, maxX: 3340, minY: 9584, maxY: 9663 };
+  /** Ours: Oldak's lab, behind its door at 2709,5362 (rsprox 1694 ticks 412-424). */
+  const OLDAK_LAB_ZONE = { minX: 2696, maxX: 2708, minY: 5360, maxY: 5375 };
   /** The floor of each tribe's enclave. Walls close it but for the guard's gap, so no hall tile is in one. */
   const TRIBE_ENCLAVE_ZONES = [
     { minX: 3724, maxX: 3731, minY: 4313, maxY: 4322, levels: [0] }, // white
@@ -553,7 +601,23 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   const CRYPT_ZONE = { minX: 3739, maxX: 3745, minY: 4382, maxY: 4392, levels: [0] };
   const YUBIUSK_ZONE = { minX: 3500, maxX: 3900, minY: 4340, maxY: 4420, levels: [0] };
 
-  const GOBLIN_NAMES = ["Dung", "Grub", "Spit", "Wart", "Bone", "Zog"];
+  // Wiki (Goblin name): a prefix and a body part, 31 x 32 names; rsprox 1694 tick 977 guesses "Wormnose".
+  const GOBLIN_NAME_PREFIXES = [
+    "Beetle", "Bent", "Blob", "Bone", "Dirt", "Drip", "Earth", "Fat", "Foul", "Frog", "Grass", "Grub", "Lump", "Maggot",
+    "Moss", "Mud", "Roach", "Slime", "Slug", "Small", "Smelly", "Snail", "Snot", "Stupid", "Thick", "Thin", "Toad",
+    "Ugly", "Wart", "Weed", "Worm",
+  ];
+  const GOBLIN_NAME_BODY_PARTS = [
+    "arms", "beard", "blood", "bones", "bottom", "brain", "brains", "chin", "ear", "ears", "eye", "eyes", "face",
+    "feet", "finger", "fingers", "fists", "foot", "hair", "hands", "head", "knees", "knuckles", "legs", "nails", "neck",
+    "nose", "teeth", "thighs", "thumb", "toes", "tongue",
+  ];
+  const GOBLIN_NAME_ATTRIBUTE = "land-of-the-goblins:goblin-name";
+  const GOBLIN_NAME_PLACEHOLDER = "[goblin name]";
+  const TRIBE_NAME_PLACEHOLDER = "[tribe name]";
+  const GUESS_LINE = "Is it [goblin name]?";
+  const GUESS_AGAIN_OPTION = "No. You guess again.";
+  const NAME_TAKEN = /^Yes, me (.+)\.$/;
   const REQUIREMENTS_MESSAGE =
     "You must complete Another Slice of H.A.M. and Fishing Contest, and have 38 Agility, " +
     "40 Fishing, 45 Thieving and 48 Herblore to start this quest.";
@@ -580,6 +644,10 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   const givingUp = new WeakSet();
   /** Captured machine animation values 1/2 while the Yu'biusk cutscene plays. */
   const fairyRingAnimating = new WeakMap();
+  /** The guards' last guess at the player's goblin name, until the player takes one. */
+  const guardGuess = new WeakMap();
+  /** Player -> the fairy ring's activation while Oldak's box shows. */
+  const ringActivation = new WeakMap();
   const Scenes = createQuestScenes(api);
   /** Owner-only quest spawns per player, keyed by a stable key. */
   const trackedNpcs = new WeakMap();
@@ -1011,14 +1079,39 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
 
   function grubfootFollows(player) {
     const from = tracked(player).get("grubfoot")?.getLocation() ?? player.getLocation();
-    follows(player, "grubfoot", grubfootFollower(player, { x: from.getX(), y: from.getY() }));
+    follows(player, "grubfoot", grubfootFollower(player, { x: from.getX(), y: from.getY() }), grubfootTurnsBack);
   }
 
+  /**
+   * Wiki ("If the player walks too far"): led out of the Dorgeshuun mines and Dorgesh-Kaan, he says so and goes back to
+   * the mine to wait. Ours: the bounds, and the line only where no other chat is open.
+   */
+  function grubfootTurnsBack(player) {
+    if (!hasBit(player, BIT_FOLLOWING)) return false;
+    if (inZone(player, DORGESHUUN_MINES_ZONE) || inZone(player, CITY_ZONE)) return false;
+    // He says it where the player left him: walked out, he is a step behind; after a teleport he is out of view and
+    // says nothing. Ours: the view distance, and the line only where no other chat is open.
+    const npc = tracked(player).get("grubfoot");
+    const here = player.getLocation();
+    const inView = !!npc && npc.getLocation().getZ() === here.getZ() && npc.getLocation().isWithinDistance(here, NPC_VIEW_DISTANCE);
+    clearBit(player, BIT_FOLLOWING);
+    if (inView && !Scenes.chatOpen(player) && !player.isDyingReturn()) {
+      startTranscript(api, player, GRUBFOOT_FOLLOWER_NPC_ID, PAGE, GRUBFOOT_ASTRAY_VARIANT);
+    }
+    syncQuestNpcs(player);
+    return true;
+  }
+
+
+  /** Leaving the mines or the city is the Wiki's "walks too far" (also after a teleport). Ours: before the dream. */
+  function grubfootTurnsBackOnExit({ player }) {
+    if (quest.getStage(player) < STAGE_CUTSCENE) grubfootTurnsBack(player);
+  }
   const following = (player, key) => {
     const npc = tracked(player).get(key);
     return npc?.getFollowing?.() === player ? npc : null;
   };
-  const inGoblinCave = (tile) => tile.getX() >= 2560 && tile.getX() < 2624 && tile.getY() >= 9792 && tile.getY() < 9856;
+  const inGoblinCave = (tile) => tileInZone(tile, GOBLIN_CAVE_ZONE);
 
   /** Outside the Goblin Cave she waits at her tile, to be asked "Follow me." again (ours; the guide has the same talk). */
   function zanikFollows(player) {
@@ -1094,16 +1187,21 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
       removeTracked(player, "entrance-guard-2");
     }
 
-    const inTemple = stage >= STAGE_TEMPLE && (stage < STAGE_MACHINE || complete);
+    // Owner-only, so only while the player is in the temple (zone enter/exit sync them).
+    const inTemple = stage >= STAGE_TEMPLE && (stage < STAGE_MACHINE || complete) && tileInZone(player.getLocation(), TEMPLE_ZONE);
     if (inTemple) {
       moveTracked(player, "bighead", HIGH_PRIEST_BIGHEAD_NPC_ID, HIGH_PRIEST_TILE);
-      moveTracked(player, "preacher", PREACHER_NPC_ID, PREACHER_TILE);
+      const preaching = tracked(player).has("preacher");
+      const preacher = moveTracked(player, "preacher", PREACHER_NPC_ID, PREACHER_TILE, 0, api.core.Direction.SOUTH.getId());
+      if (!preaching && preacher) preach(preacher);
       for (let tribe = 0; tribe < TRIBE_COUNT; tribe++) {
         moveTracked(player, `tribe-guard-${tribe}`, TRIBE_GUARD_IDS[tribe], TRIBE_GUARD_TILES[tribe]);
         moveTracked(player, `tribe-priest-${tribe}`, TRIBE_PRIEST_IDS[tribe], TRIBE_PRIEST_TILES[tribe]);
       }
     } else {
       removeTracked(player, "bighead");
+      const preacher = tracked(player).get("preacher");
+      if (preacher) api.core.TaskManager.cancelTasks(preacher);
       removeTracked(player, "preacher");
       for (let tribe = 0; tribe < TRIBE_COUNT; tribe++) {
         removeTracked(player, `tribe-guard-${tribe}`);
@@ -1111,7 +1209,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
       }
     }
 
-    if (questActive(player) && stage >= STAGE_TEMPLE && stage < STAGE_FREED) {
+    if (questActive(player) && stage >= STAGE_TEMPLE && stage < STAGE_FREED && tileInZone(player.getLocation(), TEMPLE_ZONE)) {
       moveTracked(player, "zanik-prison", ZANIK_PRISON_NPC_ID, ZANIK_PRISON_TILE);
     } else {
       removeTracked(player, "zanik-prison");
@@ -1146,9 +1244,48 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     showZanikFollowing(player, zanikWith ?? null);
   }
 
+  let sermonRound;
+
+  /** The sermon's lines, the tick of its round each is said on, and the round's length. */
+  function sermon() {
+    if (sermonRound) return sermonRound;
+    const steps = loadTranscripts(api)?.[PAGE]?.variants?.[SERMON_VARIANT] ?? [];
+    const lines = steps.filter((step) => step.type === "line").map((step) => SERMON_RECORDED_WORDS.get(step.text) ?? step.text);
+    const at = [];
+    let tick = 0;
+    for (const line of lines) {
+      at.push(tick);
+      tick += line === SERMON_BREAK_AFTER ? SERMON_BREAK_TICKS : SERMON_LINE_TICKS;
+    }
+    // The last line has the longer break too, before "You goblins listen!" again (1694 ticks 1201 and 1217).
+    sermonRound = { lines, at, length: tick - SERMON_LINE_TICKS + SERMON_BREAK_TICKS };
+    return sermonRound;
+  }
+
+  /**
+   * Says `line` of the sermon over the player's Preacher and waits for the next. On his arrival a line due that tick is
+   * said with it (1694 tick 1065), and none before it (1260, 1265).
+   */
+  function preach(npc, line) {
+    const { lines, at, length } = sermon();
+    const owner = npc.getOwner?.();
+    // A Preacher removed or replaced, or an owner out of the temple, ends the sermon.
+    if (!lines.length || !npc.isRegistered?.() || !owner || tracked(owner).get("preacher") !== npc
+      || !tileInZone(owner.getLocation(), TEMPLE_ZONE)) return;
+    const now = api.core.World.processCycle % length;
+    const due = line ?? at.indexOf(now);
+    if (due !== -1) npc.forceChat?.(lines[due]);
+    const next = at.findIndex((tick) => tick > now);
+    const wait = next === -1 ? at[0] + length - now : at[next] - now;
+    api.core.TaskManager.submit(new api.core.CountdownTask(npc, wait, () => preach(npc, next === -1 ? 0 : next)));
+  }
+
   // ==========================================================================
   // Variant selection
   // ==========================================================================
+
+  const GRUBFOOT_CITY_VARIANT = "grubfoot-s-dream-walking-with-grubfoot-entering-the-city";
+  const GRUBFOOT_ASTRAY_VARIANT = "grubfoot-s-dream-walking-with-grubfoot-if-the-player-walks-too-far";
 
   function selectGrubfootVariant(player, stage) {
     if (stage >= STAGE_CAVE) return null;
@@ -1156,9 +1293,10 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
       return "grubfoot-s-dream-walking-with-grubfoot-in-oldak-s-lab";
     }
     if (stage >= STAGE_STARTED) {
-      return hasBit(player, BIT_FOLLOWING)
-        ? "grubfoot-s-dream-walking-with-grubfoot-whilst-following-the-player"
-        : "grubfoot-s-dream-walking-with-grubfoot-waiting-for-the-player";
+      if (!hasBit(player, BIT_FOLLOWING)) return "grubfoot-s-dream-walking-with-grubfoot-waiting-for-the-player";
+      return inZone(player, CITY_ZONE) && !inZone(player, OLDAK_LAB_ZONE)
+        ? GRUBFOOT_CITY_VARIANT
+        : "grubfoot-s-dream-walking-with-grubfoot-whilst-following-the-player";
     }
     return "grubfoot-s-dream-talking-to-grubfoot-mistag";
   }
@@ -1396,6 +1534,29 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     }
   }
 
+  /** The recorded change back to a human (rsprox 1694 tick 1923, 1702 tick 4552), for a player in goblin form. */
+  function revertGoblinForm(player) {
+    if (!hasBit(player, BIT_GOBLIN_FORM)) return;
+    const { Animation, Graphic } = api.core;
+    player.performGraphic(new Graphic(HUMAN_AGAIN_GRAPHICS[goblinType(player) - 1]));
+    transform(player, new Animation(HUMAN_AGAIN_ANIMATION), HUMAN_AGAIN_TICKS);
+    player.getPacketSender().sendSound(HUMAN_AGAIN_SOUND, 1, HUMAN_AGAIN_SOUND_DELAY);
+    setGoblinForm(player, false);
+  }
+
+  const underground = (player) =>
+    tileInZone(player.getLocation(), GOBLIN_CAVE_ZONE) || tileInZone(player.getLocation(), TEMPLE_ZONE);
+
+  /** Out of the Goblin Cave and the temple is the Makeover Mage's "direct sunlight" (Transcript). */
+  function leaveUnderground({ player }) {
+    if (!underground(player)) revertGoblinForm(player);
+  }
+
+  /** The Makeover Mage's "a strenuous activity like fighting" (Transcript); Wiki (Goblin potion): "if the player attacks something". */
+  function revertOnAttack({ player }) {
+    revertGoblinForm(player);
+  }
+
   // Oldak's trips to the Goblin Cave. The free one is captured (rsprox 1694, revision 226, ticks
   // 558-569): the chat closes, the player plays TeleportSpheres' Break animation, spot animation and
   // sound (the sound sent again without its delay), Zanik breaks her sphere, and both arrive 11 ticks
@@ -1487,7 +1648,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     const { ActionDialogue, DialogueChainBuilder, NpcDialogue, PlayerDialogue } = api.core;
     const chain = new DialogueChainBuilder();
     lines.forEach(([speaker, text, animation], index) => chain.add(speaker === "player"
-      ? new PlayerDialogue(index, text, animation)
+      ? new PlayerDialogue(index, text, animation, goblinTitle(player, npcId))
       : new NpcDialogue(index, npcId, text, undefined, animation)));
     if (then) chain.add(new ActionDialogue(lines.length, { execute: () => then() }));
     player.getDialogueManager().startDialogues(chain);
@@ -1582,8 +1743,79 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
       .add(new ItemStatementDialogue(0, sphere.itemId, count === 1
         ? "Oldak makes you a moving-over-distance sphere."
         : `Oldak makes you ${count} moving-over-distance spheres.`))
-      .add(new PlayerDialogue(1, "Thank you!", CHATHAP1))
+      .add(new PlayerDialogue(1, "Thank you!", CHATHAP1, goblinTitle(player, npcId)))
       .add(new NpcDialogue(2, npcId, "You're quite welcome! Now, where was I...", undefined, CHATHAP1)));
+  }
+
+  const randomOf = (list) => list[Math.floor(Math.random() * list.length)];
+  const drawGoblinName = () => randomOf(GOBLIN_NAME_PREFIXES) + randomOf(GOBLIN_NAME_BODY_PARTS);
+
+  function guessGoblinName(player) {
+    const guess = drawGoblinName();
+    guardGuess.set(player, guess);
+    return guess;
+  }
+
+  /** The name the player took at the guards. Ours: one who never took one (a save from before) is given one, kept. */
+  function goblinName(player) {
+    const name = player.getAttribute(GOBLIN_NAME_ATTRIBUTE);
+    if (typeof name === "string" && name) return name;
+    const given = drawGoblinName();
+    player.setAttribute(GOBLIN_NAME_ATTRIBUTE, given);
+    return given;
+  }
+
+  /**
+   * The player's chathead title in goblin form: rsprox 1694 titles his lines with the taken name from the
+   * naming (217:4 "Wormnose", ticks 980-1920), never before it (974) and never to Zanik (1037). Ours: Zanik throughout.
+   */
+  function goblinTitle(player, npcId) {
+    if (!hasBit(player, BIT_GOBLIN_FORM) || !underground(player) || ZANIK_NPC_IDS.has(npcId)) return undefined;
+    const name = player.getAttribute(GOBLIN_NAME_ATTRIBUTE);
+    return typeof name === "string" && name ? name : undefined;
+  }
+
+  /** The Wiki's "[goblin name]" (a new guess in "Is it [goblin name]?"), and an enclave guard's "[tribe name]". */
+  function fillBlanks({ player, npcId, playing }, text) {
+    let out = text;
+    if (out.includes(GOBLIN_NAME_PLACEHOLDER)) {
+      out = out.replaceAll(GOBLIN_NAME_PLACEHOLDER, text === GUESS_LINE ? guessGoblinName(player) : goblinName(player));
+    }
+    if (out.includes(TRIBE_NAME_PLACEHOLDER) && playing?.page === PAGE) {
+      const tribe = GUARD_TRIBE_BY_ID.get(npcId) ?? enclaveTribe.get(player)?.tribe;
+      if (tribe !== undefined) out = out.replaceAll(TRIBE_NAME_PLACEHOLDER, TRIBE_NAMES[tribe]);
+    }
+    return out;
+  }
+
+  /** Menu labels: "Yes, me [goblin name]." names the guards' last guess, any other the name the player took. */
+  function fillGoblinNameOptions(notice) {
+    const options = Array.isArray(notice?.options) ? notice.options : [];
+    if (!options.some((option) => String(option?.text ?? "").includes(GOBLIN_NAME_PLACEHOLDER))) return;
+    const { player } = notice;
+    notice.options = options.map((option) => {
+      const text = String(option?.text ?? "");
+      if (!text.includes(GOBLIN_NAME_PLACEHOLDER)) return option;
+      const name = NAME_TAKEN.test(text) ? guardGuess.get(player) ?? guessGoblinName(player) : goblinName(player);
+      return { ...option, text: text.replaceAll(GOBLIN_NAME_PLACEHOLDER, name) };
+    });
+  }
+
+  let guessMenu;
+
+  /** The guards' menu after a guess, as the Wiki writes it: "Yes, me [goblin name].", "No. You guess again." and no. */
+  function guardGuessMenu() {
+    if (guessMenu !== undefined) return guessMenu;
+    const find = (steps) => {
+      for (const step of steps ?? []) {
+        if (step?.type === "choice" && step.options?.some((option) => option.text === GUESS_AGAIN_OPTION)) return step;
+        const found = find(step?.steps) ?? (step?.options ?? []).map((option) => find(option.steps)).find(Boolean);
+        if (found) return found;
+      }
+      return null;
+    };
+    guessMenu = find(loadTranscripts(api)?.[PAGE]?.variants?.["the-temple-of-tribes-talking-to-goblin-guards"]);
+    return guessMenu;
   }
 
   function handleDialogueChoice(event) {
@@ -1604,7 +1836,18 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
       syncQuestNpcs(player);
       return;
     }
+    if (ENTRANCE_GUARD_NPC_IDS.has(npcId) && text === GUESS_AGAIN_OPTION) {
+      // Wiki (Goblin name): they guess again and ask the same. The Wiki's "previous" options after the new guess are
+      // this menu, which the runtime would take for the menu before it.
+      const menu = guardGuessMenu();
+      const again = menu?.options.find((entry) => entry.text === GUESS_AGAIN_OPTION);
+      if (again) event.steps = [...again.steps.filter((step) => step.type !== "jump"), menu];
+      return;
+    }
     if (ENTRANCE_GUARD_NPC_IDS.has(npcId) && /^Yes, me/.test(text)) {
+      const said = NAME_TAKEN.exec(text)?.[1];
+      player.setAttribute(GOBLIN_NAME_ATTRIBUTE, said && !said.includes("[") ? said : guardGuess.get(player) ?? drawGoblinName());
+      guardGuess.delete(player);
       setBit(player, BIT_GOBLIN_NAME);
       setStage(player, STAGE_TEMPLE);
       // "You go into temple now, <name>." follows; its continue starts the descent (handleDialogueLine).
@@ -1671,6 +1914,11 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   function handleDialogueAction(event) {
     const { player, stepId } = event;
     if (!stepId || !ACTION_STEP_IDS.has(stepId)) return;
+    if (stepId === ENCLAVE_THROWN_OUT_MESSAGE_ID) {
+      event.handled = true;
+      player.sendMessage(fillBlanks(event, String(event.text ?? "")));
+      return;
+    }
     if (stepId === GRUBFOOT_LEAVES_ACTION_ID) {
       // rsprox 1694 tick 552: stage 8 and Grubfoot gone on the resume after his last line, and Oldak's question opens
       // straight away (the Wiki's "continue" into "after Grubfoot leaves").
@@ -1776,6 +2024,18 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     const { player, npcId, text } = event;
     if (!text) return;
     const value = String(text);
+    // The player's own lines carry the goblin title in goblin form (1694 ticks 980-1920); `playerName` is the field NpcDialogues passes to PlayerDialogue.
+    const step = event.step;
+    const isPlayerLine = typeof step?.player === "string"
+      || (step?.type === "line" && typeof step.text === "string" && /^\[(?:player name|playername|player)\]$|^<player name>$/i.test(step.speaker ?? ""));
+    if (isPlayerLine) {
+      const title = goblinTitle(player, npcId);
+      if (title) event.playerName = title;
+    }
+    if (value.includes("[")) {
+      const filled = fillBlanks(event, value);
+      if (filled !== value) event.text = filled;
+    }
     if (value === "What was this new dream?") {
       // rsprox 1694 tick 439: stage 4 on the resume after the player's question (only the stage-2 talk asks it).
       event.after = () => setStage(player, STAGE_CUTSCENE);
@@ -2049,14 +2309,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     // The fight itself, Strongbones' skoblins too: hopespearswill/Combat.HopespearsWill.js.
     if (npc) api.emitCustomEvent("high-priest:rise", { player, npc });
     // rsprox 1694 ticks 1922-1923: the goblin form ends a tick after the priest rises.
-    Scenes.later(player, 1, () => {
-      if (!hasBit(player, BIT_GOBLIN_FORM)) return;
-      const { Animation, Graphic } = api.core;
-      player.performGraphic(new Graphic(HUMAN_AGAIN_GRAPHICS[goblinType(player) - 1]));
-      transform(player, new Animation(HUMAN_AGAIN_ANIMATION), HUMAN_AGAIN_TICKS);
-      player.getPacketSender().sendSound(HUMAN_AGAIN_SOUND, 1, HUMAN_AGAIN_SOUND_DELAY);
-      setGoblinForm(player, false);
-    });
+    Scenes.later(player, 1, () => revertGoblinForm(player));
   }
 
   /**
@@ -2335,20 +2588,49 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     }
     if (child === MACHINE_CONFIRM) {
       event.handled = true;
+      if (ringActivation.has(player)) return;
       if (values.some((value, index) => value !== MACHINE_TARGET[index])) {
         player.sendMessage("The relay buzzes; the power is not distributed correctly.");
         return;
       }
       player.getPacketSender().closeSubInterface(MACHINE_FLOATER_UID);
       setFairyRingAnimating(player, 1);
-      startTranscript(
-        api,
-        player,
-        OLDAK_RING_NPC_ID,
-        PAGE,
-        "through-the-fungus-ring-activating-the-machine"
-      );
+      activateFairyRing(player);
     }
+  }
+
+  /**
+   * rsprox 1694 ticks 2515-2519: on Confirm Oldak's box opens with no continue and his machine sound, he faces south;
+   * a tick later he works the machine with the sound again, and four ticks after Confirm the screen fades, where
+   * "Activating the machine" starts. Ours: the player is held meanwhile, and one who has died or left the ring or the
+   * stage by then is let go and the box closed.
+   */
+  function activateFairyRing(player) {
+    const { Animation, StatementDialogue } = api.core;
+    const activation = {};
+    ringActivation.set(player, activation);
+    const oldak = tracked(player).get("oldak-ring");
+    player.getDialogueManager().reset();
+    player.getMovementQueue().reset().setBlockMovement(true);
+    StatementDialogue.send(player, RING_ACTIVATION_TEXT, false);
+    oldak?.setPositionToFace?.(new Location(RING_OLDAK_TILE.x, RING_OLDAK_TILE.y - 1, 0));
+    player.getPacketSender().sendSound(FAIRY_RING_ADJUST_SOUND, 1, 0);
+    Scenes.later(player, 1, () => {
+      if (ringActivation.get(player) !== activation) return;
+      oldak?.performAnimation?.(new Animation(OLDAK_ACTIVATES_ANIMATION));
+      player.getPacketSender().sendSound(FAIRY_RING_ADJUST_SOUND, 1, FAIRY_RING_ADJUST_SOUND_DELAY);
+    });
+    Scenes.later(player, RING_ACTIVATION_TICKS, () => {
+      if (ringActivation.get(player) !== activation) return;
+      ringActivation.delete(player);
+      player.getMovementQueue().setBlockMovement(false);
+      if (player.isDyingReturn() || !questActive(player) || quest.getStage(player) !== STAGE_MACHINE || !inZone(player, RING_ZONE)) {
+        if (fairyRingAnimating.get(player) === 1) setFairyRingAnimating(player, 0);
+        if (!Scenes.chatOpen(player)) player.getPacketSender().sendInterfaceRemoval();
+        return;
+      }
+      startTranscript(api, player, OLDAK_RING_NPC_ID, PAGE, "through-the-fungus-ring-activating-the-machine");
+    });
   }
 
   function openStrangeBox(player) {
@@ -2629,7 +2911,6 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
       player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, line);
     }
     player.setAttribute(GOBLIN_TYPE_ATTRIBUTE, goblinType(player));
-    player.setAttribute("quest.land_of_the_goblins.goblin-name", Math.floor(Math.random() * GOBLIN_NAMES.length));
     if (quest.getStage(player) < STAGE_GOBLIN) setStage(player, STAGE_GOBLIN);
     setGoblinForm(player, true);
     player.getPacketSender().sendInterfaceRemoval();
@@ -2656,6 +2937,9 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     if (option !== "Drink") return;
     if (!GOBLIN_POTION_DOSE_ITEMS.includes(itemId)) return;
     event.handled = true;
+    // Wiki (Goblin potion): "usable only within the Goblin Cave and Goblin Temple". Ours: refused silently, before
+    // anything is taken (no source has live's words for it).
+    if (!underground(player)) return;
     openGoblinSelection(player, itemId);
   }
 
@@ -2714,6 +2998,8 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     // Saves from when she left the stage at 26 until the priest was asked.
     if (quest.getStage(player) === STAGE_FREED) zanikGone(player);
     refreshQuestList(player);
+    // A goblin who logs in out of the caves is in sunlight (the Makeover Mage's Transcript): human again at once.
+    if (hasBit(player, BIT_GOBLIN_FORM) && !underground(player)) setGoblinForm(player, false);
     if (!quest.isComplete(player) && quest.getStage(player) >= STAGE_STARTED) {
       player.getPacketSender().sendVarbit(VARBIT_GOBLIN_FORM, hasBit(player, BIT_GOBLIN_FORM) ? 1 : 0);
       if (hasBit(player, BIT_GOBLIN_FORM)) applyGoblinAppearance(player);
@@ -2730,6 +3016,8 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     finishGuardPass(player);
     finishCutscene(player);
     machinePower.delete(player);
+    ringActivation.delete(player);
+    player.getMovementQueue().setBlockMovement(false);
     fairyRingAnimating.delete(player);
     showZanikFollowing(player, null);
     removeAllTracked(player);
@@ -2877,7 +3165,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   api.persistAttribute(GOBLIN_TYPE_ATTRIBUTE, 1);
   MACHINE_POWER_ATTRIBUTES.forEach((key) => api.persistAttribute(key, 0));
   api.persistAttribute(MIGRATION_ATTRIBUTE, 0);
-  api.persistAttribute("quest.land_of_the_goblins.goblin-name");
+  api.persistAttribute(GOBLIN_NAME_ATTRIBUTE, "");
 
   quest = registerQuest(api, {
     key: "land_of_the_goblins",
@@ -2905,6 +3193,8 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   api.onCustomEvent("npc-dialogue:action", handleDialogueAction);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
   api.onCustomEvent("npc-dialogue:choice", handleDialogueChoice);
+  api.onCustomEvent("npc-dialogue:menu", fillGoblinNameOptions);
+  api.onNpcAttackOption(revertOnAttack);
   api.onNpcInteraction(handleNpcInteraction);
   api.onNpcBeforeDeath(handleNpcBeforeDeath);
   api.onItemOnItem(handleItemOnItem);
@@ -2922,6 +3212,11 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   api.onZoneEnter(TEMPLE_ZONE, handleQuestZoneEnter);
   api.onZoneEnter(RING_ZONE, handleQuestZoneEnter);
   api.onZoneEnter(YUBIUSK_ZONE, handleQuestZoneEnter);
+  api.onZoneExit(GOBLIN_CAVE_ZONE, leaveUnderground);
+  api.onZoneExit(TEMPLE_ZONE, leaveUnderground);
+  api.onZoneExit(TEMPLE_ZONE, ({ player }) => syncQuestNpcs(player));
+  api.onZoneExit(DORGESHUUN_MINES_ZONE, grubfootTurnsBackOnExit);
+  api.onZoneExit(CITY_ZONE, grubfootTurnsBackOnExit);
   // 1 on arriving (rsprox 1694 tick 1909, 1702 tick 4779), 0 on leaving (ticks 2246 and 5645).
   api.onZoneEnter(CRYPT_ZONE, ({ player }) => player.getPacketSender().sendVarbit(VARBIT_IN_CRYPT, 1));
   api.onZoneExit(CRYPT_ZONE, ({ player }) => player.getPacketSender().sendVarbit(VARBIT_IN_CRYPT, 0));

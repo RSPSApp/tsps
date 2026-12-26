@@ -28,9 +28,9 @@
  *   Garden of Tranquillity) are checked through the "does not meet the quest
  *   requirements" branch at Herman, and a 66-Magic boost is not required to
  *   start (the transcript gates nothing).
- * - Cutscenes (the Wise Old Man's flashbacks, the final battle) play as transcript
- *   dialogue only; there is no camera work and the emote/teleport stage directions
- *   just close the step.
+ * - Herman's tales of the Wise Old Man and the final battle play as recorded
+ *   (Scenes.SwanSong.js). The other emote and teleport stage directions just close
+ *   the step.
  * - The colony map has no metal press (13592-13596) or broken wall (13583-13585)
  *   placements - OSRS instances that area - so they are registered at runtime on
  *   free tiles near the small furnace (press 2334,3674; firebox 2335,3674) and the
@@ -49,8 +49,9 @@
  * - The nested "no hammer" jumps in Franklin's repair dialogue lost their target in
  *   the dump, so Franklin lends the hammer as soon as the sheets branch is chosen;
  *   Malignius takes every bone the player is carrying in one hand-in.
- * - The Sea Troll Queen rises from the water at the colony's north shore during the final
- *   cutscene; talking to Herman again at that stage offers the wiki's replay/teleport-to-her
+ * - The Sea Troll Queen waits off the colony's north shore on the real map once the final
+ *   cutscene is over, where live fights her in the cutscene's copy with the Wise Old Man still on
+ *   the ground; talking to Herman again at that stage offers the wiki's replay/teleport-to-her
  *   choice.
  * - Arnold's bank/trade/collect refusals and the poll booth/deposit box lines are
  *   not wired; Malignius has no post-seed variant in the dump, so the standard
@@ -59,6 +60,7 @@
  *   are filled from live counts.
  */
 module.exports = function registerSwanSongQuest(api) {
+  const createScenes = require("./Scenes.SwanSong");
   const { giveReward } = require("../QuestRuntime");
   const { talkMaySetOff } = require("../../world/LastClick");
   const {
@@ -213,12 +215,19 @@ module.exports = function registerSwanSongQuest(api) {
   const COLONY_ZONE = { minX: 2311, maxX: 2360, minY: 3663, maxY: 3700, levels: [0] };
 
   const MALIGNIUS_BONES_VARIANT = "talking-to-malignius-mortifer-giving-bones-to-malignius";
+  const STARTING_OUT_VARIANT = "starting-out";
   const FINAL_CUTSCENE_VARIANT = "the-final-battle-final-battle-cutscene";
+  /** "Cutscene begins". */
+  const FINAL_CUTSCENE_STEP = "3yw1h6";
+  /** Varbit 2098 while that cutscene plays; the queen's step follows it. */
+  const NATIVE_FINAL_CUTSCENE = 160;
 
   /** Sea-troll spawns per player, cleared on logout. */
   const BATTLE_TROLLS = new Map();
   const FISHING_TROLLS = new Map();
   const QUEENS = new Map();
+
+  const Cinema = createScenes(api, { recoveryAttribute: "quest.swan_song.scene" });
 
   let quest;
 
@@ -399,7 +408,7 @@ module.exports = function registerSwanSongQuest(api) {
     if (npcId === HERMAN_NPC_ID) {
       switch (stage) {
         case 0:
-          return "starting-out";
+          return STARTING_OUT_VARIANT;
         case STAGE_STARTED:
         case STAGE_RUNES_WANTED:
         case STAGE_COLONY:
@@ -644,6 +653,10 @@ module.exports = function registerSwanSongQuest(api) {
 
   function handleChoice(event) {
     const { player, npcId, option } = event;
+    if (npcId === HERMAN_NPC_ID && option === "Yes, I missed it. Show me the battle again.") {
+      event.steps = [{ type: "action", id: FINAL_CUTSCENE_STEP }]; // the Wiki's "same as above" has no steps of its own
+      return;
+    }
     if (npcId === FRUMSCONE_NPC_ID) {
       if (option === "Enough of this - I'm off.") {
         setFlag(player, FRUMSCONE_DECLINED_ATTRIBUTE);
@@ -698,6 +711,10 @@ module.exports = function registerSwanSongQuest(api) {
   function handleLine(event) {
     const { player, npcId, text } = event;
     if (typeof text !== "string") return;
+    if (npcId === HERMAN_NPC_ID && event.playing?.variant === STARTING_OUT_VARIANT && event.step.presentation === "overhead") {
+      event.skip = true; // said in his tales' cutscene
+      return;
+    }
     fillPlaceholders(event, player, npcId);
     const stage = quest.getStage(player);
 
@@ -788,8 +805,12 @@ module.exports = function registerSwanSongQuest(api) {
     const { player, npcId, stepId } = event;
 
     switch (stepId) {
-      // Flashback and battle stage directions: transcript text only.
-      case "u5jAzl":
+      case "u5jAzl": // Herman's tales of the Wise Old Man, where the Wiki has a box missing.
+        event.handled = true;
+        event.wait = (resume) => Cinema.tales(player, resume);
+        return;
+
+      // Stage directions: the shots of Herman's tales, and transcript text only.
       case "hNciWY":
       case "L5g_xg":
       case "rXW_xf":
@@ -801,10 +822,6 @@ module.exports = function registerSwanSongQuest(api) {
       case "DtMdnH":
       case "U_qTlY":
       case "NOSOn4":
-      case "gluoD6":
-      case "k5z-2w":
-      case "zcv-s8":
-      case "JTr54B":
       case "L-Xlyw":
       case "evQhgd":
       case "nhBFeR":
@@ -888,11 +905,10 @@ module.exports = function registerSwanSongQuest(api) {
         if (held(player, BONE_SEEDS_ITEM_ID)) player.getInventory().deleteNumber(BONE_SEEDS_ITEM_ID, 1);
         return;
 
-      case "3yw1h6": // Cutscene begins: the queen fight is spliced in as this branch's steps.
+      case FINAL_CUTSCENE_STEP:
         if (npcId !== HERMAN_NPC_ID) return;
         event.handled = true;
-        startQueenFight(player);
-        event.steps = variantSteps(FINAL_CUTSCENE_VARIANT);
+        event.wait = (resume) => playFinalBattle(player, resume);
         return;
 
       case "JFCRQM": // The player is transported in front of the queen.
@@ -1186,9 +1202,19 @@ module.exports = function registerSwanSongQuest(api) {
     spawnBattleTrolls(player, left);
   }
 
-  function startQueenFight(player) {
+  /** The final battle's cutscene. The queen is next from its start, so one who leaves it early finds her step at Herman's. */
+  function playFinalBattle(player, resume) {
     quest.setStage(player, STAGE_QUEEN);
-    ensureQueen(player);
+    player.getPacketSender().sendVarbit(VARBIT_SWAN_SONG, NATIVE_FINAL_CUTSCENE);
+    Cinema.battle(player, {
+      lastLine: variantSteps(FINAL_CUTSCENE_VARIANT).at(-1).text.replace("[player name]", player.getUsername()),
+      over: (_, logout) => {
+        if (logout) return;
+        player.getPacketSender().sendVarbit(VARBIT_SWAN_SONG, nativeStage(quest.getStage(player), player));
+        ensureQueen(player);
+      },
+      resume,
+    });
   }
 
   function ensureQueen(player) {

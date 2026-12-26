@@ -32869,6 +32869,7 @@
             "server/tests/hand-in-the-sand-stale-lines-2.test.cjs"
           ],
           "devNotes": [
+            "Normal world rev 242 https://rsprox.com/recordings/2ac658b79cca4c9da1e29898d79450c2/?from=9031&to=9033#t9032 shows completion jingle 152 with length 6325 ms. The sandpit scene sends jingle 114 with length 21102 ms on the region rebuild at https://rsprox.com/recordings/2ac658b79cca4c9da1e29898d79450c2/?from=8593&to=8598#t8596. The server now sends the recorded duration instead of zero. Live playback unchecked.",
             "Landed on tsps main in PR #198 (f17647f9): server/plugins/quests/quests/HandInTheSand.Quest.js is loaded by Quests.plugin.js and owns persisted quest stages, transcript variants/conditions, gameplay hooks, journal and completion rewards.",
             "Remaining parity: the sandpit cutscene/camera/sand animation, Bert's post-quest daily 84-bucket sand delivery and the Wizards' Guild shop unlock are not reproduced; Bert's requirement check (17 Thieving/49 Crafting) only closes the transcript branch at its wiki \"unavailable\" marker; pickpocket and distraction always succeed; the lens must be used on the counter without the doorway/light check.",
             "PR #417 (78214015): the quest audit (#410) replayed all 73 ported quests; systemic fixes (ground-items.json loaded, onNpcDeath killer, scoped dialogue/condition/object hooks, rev-241 object ids, completion scroll) make this one completable by normal play.",
@@ -46732,6 +46733,7 @@
             "server/plugins/quests/QuestRuntime.js"
           ],
           "devNotes": [
+            "Normal world rev 243 https://rsprox.com/recordings/78796958eaa94c7f876c99f2734fd7cf/?from=6765&to=6767#t6766 shows completion jingle 152 with length 6325 ms. The server now sends the recorded duration instead of zero. Live playback unchecked.",
             "PR #447 (bf3c8efb): ported in server/plugins/quests/quests/TrollRomance.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "No plugin exists yet; model the sled/wax item chains and the Arrg duel on server/plugins/quests/quests/DragonSlayer.Quest.js.",
             "The 'Troll Romance' page in npc-dialogues.json carries 23 variants ('getting-started-talking-to-ug'); source ids/slugs from npc-dialogue-index.json.",

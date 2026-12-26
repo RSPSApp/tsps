@@ -67,6 +67,13 @@ const TELEPORT_COLUMNS = ["to", ...Object.values(TELEPORT_FIELDS)];
 // Teleport", standard and Arceuus), whose cache name resolves to one of them only, so the other book's row would click a spell
 // that is not on its book. Of a shared name only the standard book's row (varbit 4070=0) is kept.
 const SPELL_OPTION = /: |\(.+\)$/;
+// Respawn Teleport is one spell, landing at the player's respawn point. The source has a row for each point ("Respawn Teleport: Falador")
+// and leaves the choice to a setting; these are the varbits its rows asked for before that (65314c02). Prifddinas had none of its own.
+const RESPAWN = /^(Respawn Teleport): (.+)$/;
+const RESPAWN_VARBITS = new Map([
+  ["Lumbridge", "668=0;3910=0;621=0;10528=0;12310=0;9805=0"], ["Falador", "668=1"], ["Camelot", "3910=1"], ["Edgeville", "621=1"],
+  ["Ferox Enclave", "10528=1"], ["Kourend Castle", "12310=1"], ["Civitas illa Fortis", "9805=1"],
+]);
 const spellbook = (varbits) => Number(/(?:^|;)4070=(\d+)/.exec(varbits ?? "")?.[1] ?? 0);
 
 function readTeleports(text, type, skipped) {
@@ -90,18 +97,19 @@ function readTeleports(text, type, skipped) {
       skipped.push(`${type}: ${line}`);
       continue;
     }
-    const name = value("Display info");
+    const [, spell, point] = RESPAWN.exec(value("Display info")) ?? [];
+    const name = RESPAWN_VARBITS.has(point) ? spell : value("Display info");
     if (SPELL_OPTION.test(name)) {
       skipped.push(`${type} (a spell option the SDK does not cast): ${line}`);
       continue;
     }
-    if (books.get(name).size > 1 && spellbook(value("Varbits")) !== 0) {
+    if ((books.get(name)?.size ?? 1) > 1 && spellbook(value("Varbits")) !== 0) {
       skipped.push(`${type} (the name is cast from another spellbook too): ${line}`);
       continue;
     }
     const row = [to];
     for (const [column, field] of Object.entries(TELEPORT_FIELDS)) {
-      const text = value(column);
+      const text = field === "info" ? name : field === "varbits" && name === spell ? `${value(column)};${RESPAWN_VARBITS.get(point)}` : value(column);
       row.push(!text ? null : field === "ticks" || field === "wilderness" ? Number(text) : text);
     }
     while (row.length && row.at(-1) === null) row.pop();
@@ -152,9 +160,11 @@ function readTable(text, type, skipped) {
       continue;
     }
     const row = [from, to, action.menu, action.id];
+    // A charter ship's port is picked by name on its map: the key the source puts before it ("1: Brimhaven") is dropped.
+    const named = (text) => (type === "charter_ships" ? text.replace(/^[0-9A-Z]: /, "") : text);
     for (const [column, field] of Object.entries(FIELDS)) {
       const text = value(column);
-      row.push(!text ? null : field === "ticks" ? Number(text) : text);
+      row.push(!text ? null : field === "ticks" ? Number(text) : field === "info" ? named(text) : text);
     }
     while (row[row.length - 1] === null) row.pop();
     rows.push(row);
@@ -296,6 +306,26 @@ function removedRow(transports, correction, seen, validTile) {
   return matches[0];
 }
 
+/** A gate that opens partway through its quest: the source asks for the whole quest, the game for a stage of it (`stage`, a varbit). */
+function stageCorrection(transports, correction, seen, validTile) {
+  const { table, from, to, menu, id, expectedQuest, stage } = correction;
+  if (!exactKeys(correction, ["table", "from", "to", "menu", "id", "expectedQuest", "stage"])
+      || !FILES.includes(`${table}.tsv`) || !validTile(from) || !validTile(to)
+      || typeof menu !== "string" || !menu.trim() || !Number.isInteger(id)
+      || typeof expectedQuest !== "string" || !expectedQuest.trim()
+      || typeof stage !== "string" || !VARBIT_NEEDS.test(stage)) {
+    throw new Error("Malformed transport correction");
+  }
+  const selection = JSON.stringify([table, from, to, menu, id]);
+  if (seen.has(selection)) throw new Error("Duplicate transport correction");
+  seen.add(selection);
+  const matches = (transports[table] || []).filter((row) => JSON.stringify(row.slice(0, 4)) === JSON.stringify([from, to, menu, id]));
+  if (matches.length !== 1) throw new Error(`Transport correction requires exactly one match; found ${matches.length}`);
+  const quests = COLUMNS.indexOf("quests"), varbits = COLUMNS.indexOf("varbits");
+  if (matches[0][quests] !== expectedQuest || (matches[0][varbits] ?? null) !== null) throw new Error("Stale transport correction: expected quest differs");
+  return [[matches[0], quests, null], [matches[0], varbits, stage]];
+}
+
 // `itemGroups` (the source's item-variations, when given): an items correction may name only those groups, numeric item ids or
 // UNLOCK_ names, so a misspelt group cannot leave a row nobody can cross.
 function applyCorrections(transports, input, itemGroups = null) {
@@ -321,6 +351,10 @@ function applyCorrections(transports, input, itemGroups = null) {
     }
     if (Object.hasOwn(correction, "varps")) {
       updates.push(...varpCorrection(transports, correction, seen));
+      continue;
+    }
+    if (Object.hasOwn(correction, "stage")) {
+      updates.push(...stageCorrection(transports, correction, seen, validTile));
       continue;
     }
     if (Object.hasOwn(correction, "removed")) {

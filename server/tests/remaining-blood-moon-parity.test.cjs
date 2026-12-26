@@ -591,6 +591,9 @@ test('real starting-out transcript keys on placeholders for two different player
   for (const name of ['Alice', 'ZezimaTwo']) {
     const h = harness(), p = player(name);
     enablePrereqs(h, new Set(PREREQS));
+    // The Suggested Settings warning (bmr/Books, its own flow in blood-moon-books.test.cjs) was answered before, as the
+    // rev 241 runs p2-p5 log in with myq6_suggested_settings 1; this test is about the placeholders.
+    p.attrs.set('the-blood-moon-rises:suggested-settings', true);
     startTranscript(h, p, N.SARIUS_GUILE_4, 'starting-out');
     continueUntil(p, () => Boolean(p.prompt));
     choose(p, 'Yes.');

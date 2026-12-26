@@ -286,7 +286,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     { id: ItemIdentifiers.FROM_MISTHALIN_TO_MORYTANIA, name: "From Misthalin to Morytania", varbitValue: 1, shelf: [3411, 3492] },
     { id: ItemIdentifiers.SCRUFFY_NOTEBOOK, name: "Scruffy notebook", varbitValue: 3, shelf: [3409, 3488] },
     { id: ItemIdentifiers.THE_LIFE_OF_FRIAR, name: "The Life of Friar", varbitValue: 5, shelf: [3414, 3491] },
-    { id: ItemIdentifiers.PIOUS_PROCEEDINGS, name: "Pious proceedings", varbitValue: 4, shelf: [3411, 3491] },
+    { id: ItemIdentifiers.PIOUS_PROCEEDINGS, name: "Pious Proceedings", varbitValue: 4, shelf: [3411, 3491] },
   ];
   const SLEPE_PLINTHS = [
     { x: 3409, y: 3483, window: "Essiandar", itemId: ItemIdentifiers.ESSIANDARS_NOTES },
@@ -3557,11 +3557,15 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
 
   function readSlepeJournal(event) {
     const player = event?.player;
-    if (!player || event.itemId !== ItemIdentifiers.SQUIRES_JOURNAL || stage(player) !== STAGE.SLEPE ||
-      !(player.getAttribute(SLEPE_STORY_ATTRIBUTE)?.journalGiven)) return;
+    if (!player || event.itemId !== ItemIdentifiers.SQUIRES_JOURNAL) return;
     event.handled = true;
-    player.setAttribute(SLEPE_STORY_ATTRIBUTE, { ...player.getAttribute(SLEPE_STORY_ATTRIBUTE), journalRead: true });
-    player.sendMessage("The squire records that Ivandis left a book describing the Seven Priestly Warriors somewhere within Paterdomus.");
+    // rsprox 4288 tick 1828: the first Read turns myq6 28 -> 30 as the book opens.
+    const story = slepeStory(player);
+    if (stage(player) === STAGE.SLEPE && story.journalGiven && !story.journalRead) {
+      player.setAttribute(SLEPE_STORY_ATTRIBUTE, { ...story, journalRead: true });
+      syncSlepeNativeStage(player);
+    }
+    books.read(player, "squires_journal");
   }
 
   function slepeStory(player) { return player?.getAttribute(SLEPE_STORY_ATTRIBUTE) ?? {}; }
@@ -3921,27 +3925,32 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
   function readPaterdomusBook(event) {
     const player = event?.player;
     const book = SLEPE_BOOKS.find(({ id }) => id === event?.itemId);
-    if (!player || !book || stage(player) !== STAGE.SLEPE || !slepeStory(player).upstairsTalked ||
-      !player.getInventory().contains(book.id)) return;
+    if (!player || !book) return;
     event.handled = true;
-    const identities = {
-      [ItemIdentifiers.ESSIANDARS_NOTES]: "Essiandar Gar",
-      [ItemIdentifiers.SARLS_JOURNAL]: "Sarl Dunegun",
-      [ItemIdentifiers.FROM_MISTHALIN_TO_MORYTANIA]: "Iriandul Caistlyn",
-      [ItemIdentifiers.SCRUFFY_NOTEBOOK]: "Derygull Templeton",
-      [ItemIdentifiers.THE_LIFE_OF_FRIAR]: "Friar Twiblick",
-      [ItemIdentifiers.PIOUS_PROCEEDINGS]: "Erysail the Pious",
-    };
-    player.sendMessage(`The book identifies ${identities[book.id]} as one of the Seven Priestly Warriors.`);
+    if (book.id === ItemIdentifiers.SARLS_JOURNAL) {
+      books.readSarlsJournal(player);
+      return;
+    }
+    books.read(player, {
+      [ItemIdentifiers.ESSIANDARS_NOTES]: "essiandars_notes",
+      [ItemIdentifiers.FROM_MISTHALIN_TO_MORYTANIA]: "from_misthalin",
+      [ItemIdentifiers.SCRUFFY_NOTEBOOK]: "scruffy_notebook",
+      [ItemIdentifiers.THE_LIFE_OF_FRIAR]: "life_of_friar",
+      [ItemIdentifiers.PIOUS_PROCEEDINGS]: "pious_proceedings",
+    }[book.id]);
   }
 
   function readIvandisWritings(event) {
     const player = event?.player;
-    if (!player || event?.itemId !== ItemIdentifiers.IVANDIS_WRITINGS || stage(player) !== STAGE.SLEPE ||
-      !slepeStory(player).writingsGiven || !player.getInventory().contains(ItemIdentifiers.IVANDIS_WRITINGS)) return;
+    if (!player || event?.itemId !== ItemIdentifiers.IVANDIS_WRITINGS) return;
     event.handled = true;
-    player.setAttribute(SLEPE_STORY_ATTRIBUTE, { ...slepeStory(player), writingsRead: true });
-    player.sendMessage("Ivandis describes his final attempt to reach Castle Drakan through a tunnel near his tomb.");
+    // rsprox 4288 tick 2470: the first Read turns myq6 42 -> 44 as the book opens.
+    const story = slepeStory(player);
+    if (stage(player) === STAGE.SLEPE && story.writingsGiven && !story.writingsRead) {
+      player.setAttribute(SLEPE_STORY_ATTRIBUTE, { ...story, writingsRead: true });
+      syncSlepeNativeStage(player);
+    }
+    books.read(player, "ivandis_writings");
   }
 
   function inspectHideoutShrine(event) {
@@ -7442,9 +7451,12 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
   }
 
   function buildJournal(player) {
-    if (quest.isComplete(player)) return ["The confrontation at the blood moon is over.", "The Myreque have survived the battle and must regroup."];
+    return books.journal(player);
+  }
+
+  /** This server's own lines, shown under the recorded journal only for a step no recording shows the wording of. */
+  function keptJournalLines(player) {
     const value = stage(player);
-    if (!quest.isStarted(player)) return ["I can start this quest by talking to <col=800000>Sarius Guile</col> in the <col=800000>Icyene Graveyard</col>."];
     if (value >= STAGE.FINAL) return ["The Myreque have set out for Castle Drakan.", "I must follow them and stop Lowerniel Drakan."];
     if (value >= STAGE.FENCE_FOUND) return ["Safalaan escaped toward Castle Drakan.", "I should join the Myreque in Burgh de Rott and prepare to pursue him."];
     if (value >= STAGE.WYRD_DEFEATED) return ["The Wyrd knocked me unconscious and fled north.", "I should inspect the broken fence beyond Barrows and follow Safalaan's trail."];
@@ -8997,6 +9009,9 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     "1JPVz5": STAGE.THEATRE,
     "4G5OZg": STAGE.WYRDS,
   };
+  const books = require("../bmr/Books.TheBloodMoonRises")({ api, quest: () => quest, stage, STAGE,
+    myq6: player => nativeStage(stage(player), player), prep: player => player.getAttribute(PREP_ATTRIBUTE) ?? {},
+    kept: keptJournalLines });
 
   quest = registerQuest(api, {
     key: "the_blood_moon_rises",

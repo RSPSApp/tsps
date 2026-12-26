@@ -13,6 +13,7 @@ const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
+const keepLoginName = require("./helpers/name-screen.cjs");
 const Journal = require("../plugins/interface/sidejournaldefaults/Layout.SideJournalDefaults");
 
 const PENDING_ATTRIBUTE = "ironman:initial-setup-pending";
@@ -82,8 +83,12 @@ const shortcut = (f, component) => send(f, [{ type: "widget_action", widgetId: J
 
 test("journal Teleports/Presets/Commands shortcuts wait for the initial account-type choice, then work", async t => {
   const f = actor(t);
-  PM.emitPlayerLogin({ player: f.p, username: f.p.getUsername(), isNewAccount: true });
+  PM.emitPlayerLogin({ player: f.p, username: f.p.getUsername(), isNewAccount: true, isNewLoginAccount: true });
   await flush();
+  await keepLoginName(f.p, {
+    send: (message) => send(f, [message]),
+    ticks: async (count) => { for (let i = 0; i < count; i++) { core.TaskManager.process(); await flush(); } },
+  });
   assert.equal(f.p.getInterfaceId(), DESIGNER, "PRE: the designer is up");
   assert.equal(f.p.getAttribute(PENDING_ATTRIBUTE), true);
   PM.emitCustomEvent("side-journal:mounted", { player: f.p, groupId: Journal.GROUP_ID });

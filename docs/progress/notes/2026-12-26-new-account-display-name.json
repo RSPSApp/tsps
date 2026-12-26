@@ -1,0 +1,5 @@
+{
+  "item": "Quests/Learning the Ropes",
+  "note": "2026-12-26, branch feat/new-account-display-name: a new account sets its display name on the Set display name screen (tutorial_displayname 558) before the character design, as recorded (rsprox local 1002400 ticks 0-56, local 1002546 ticks 0-185), with the chatbox text \"Setting your name\". What follows the design (Past Experience, the account type, a league's first page, Death's greeting) waits for the name. Existing accounts never see it. Ours: the suggested names and what their buttons do. Verified by server/tests/new-account-name-login.test.cjs, display-name.test.cjs, tutorial-island.test.cjs and ironman.test.cjs. Task statuses unchanged.",
+  "implementedIn": ["server/plugins/commands/TutorialScreen.DisplayName.js", "server/tests/new-account-name-login.test.cjs"]
+}

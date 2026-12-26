@@ -24,7 +24,8 @@ const STAIRS_UP = 33574; // 1584,3818
 const SOULS = new Set([8512, 8513]);
 const MAGES = new Set([8507, 8508, 8509, 8510, 8511]);
 const ENTER_PROMPT = 'Are you sure you want to enter the Tower of Magic?';
-const MAGE_SHOUTS = ['Clear off!', 'Get out of it!', 'Somebody deal with this!'];
+// Transcript:The Ascent of Arceuus, 'Overhead dialogue' (all five lines).
+const MAGE_SHOUTS = ['Clear off!', 'Get out of it!', 'Somebody deal with this!', 'Someone sort out these souls!', 'We need to deal with these souls!'];
 
 before(async () => {
     await CachePipeline.initialize(path.resolve(__dirname, '..'));
@@ -236,6 +237,19 @@ test('in the copy the souls fight the Tower Mages, and the upstairs stairs wait 
     assert.ok(f.sent.areaSounds.some(([id, , , , , , radius]) => id === 436 && radius === 12), 'ghost_attack, range 12');
     const hunter = souls.find((npc) => npc.getId() === 8512 && sourceOf(f, npc.getLocation()).getY() >= 3815);
     assert.equal(hunter.getCombat().getTarget() === f.player, true, 'one soul comes for the player');
+
+    // Each of the transcript's five overhead lines can be shouted: one strike per fixed random roll.
+    const random = Math.random;
+    t.after(() => { Math.random = random; });
+    const picked = [];
+    for (const roll of [0.1, 0.3, 0.5, 0.7, 0.9]) {
+        Math.random = () => roll;
+        const before = shouts.length;
+        for (let i = 0; i < 6 && shouts.length === before; i++) turns(f.core);
+        picked.push(shouts[before]);
+    }
+    Math.random = random;
+    assert.deepEqual(picked, MAGE_SHOUTS, 'all five lines, in the transcript order');
 
     // The stairs refuse while souls are left.
     f.player.getDialogueManager().reset();

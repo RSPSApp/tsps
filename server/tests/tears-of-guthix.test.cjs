@@ -202,7 +202,7 @@ test("the journal shows both outstanding requirements and eligible reminders hap
 });
 
 // rsprox local 1001964/1002071: nine tog_light_creature (401) drift over the chasm a tile a tick,
-// inside x 3211-3237, y 9505-9529; a creature the crossing has taken over is left alone.
+// inside x 3211-3239, y 9503-9530; a creature the crossing has taken over is left alone.
 test("the chasm's light creatures are nine multinpc spawns that drift a tile a tick inside the chasm", () => {
   const Chasm = require("../plugins/minigames/tearsofguthix/Chasm.TearsOfGuthix");
   const spawns = require("../data/definitions/npc-spawns.json")
@@ -223,11 +223,13 @@ test("the chasm's light creatures are nine multinpc spawns that drift a tile a t
   };
   Chasm._test.setApi({ core });
   Chasm._test.setRandom(seeded(11));
-  const drifting = npc(3237, 9529);
+  const drifting = npc(3239, 9530);
   const state = { heading: 1 }; // north-east, straight out of the corner
-  for (let tick = 0; tick < 400; tick++) Chasm._test.drift(drifting, state);
-  assert.ok(moves.length > 300, "it moves on most ticks");
-  let last = [3237, 9529];
+  for (let tick = 0; tick < 4000; tick++) Chasm._test.drift(drifting, state);
+  assert.ok(moves.length > 3000, "it moves on most ticks");
+  const reach = (axis) => [Math.min(...moves.map((move) => move[axis])), Math.max(...moves.map((move) => move[axis]))];
+  assert.deepEqual([reach(0), reach(1)], [[3211, 3239], [9503, 9530]], "to the edges the recordings show");
+  let last = [3239, 9530];
   for (const [x, y] of moves) {
     assert.ok(Math.abs(x - last[0]) <= 1 && Math.abs(y - last[1]) <= 1 && (x !== last[0] || y !== last[1]), "a tile a tick");
     assert.ok(x >= Chasm.BOUNDS.x0 && x <= Chasm.BOUNDS.x1 && y >= Chasm.BOUNDS.y0 && y <= Chasm.BOUNDS.y1, `inside the chasm: ${x},${y}`);

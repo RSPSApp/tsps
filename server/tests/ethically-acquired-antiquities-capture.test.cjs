@@ -86,3 +86,51 @@ test("B t25571-25574, A t200-204, N t7115-7119: the display's notice stays up un
     assert.equal(h.stage(f), 2);
   }
 });
+
+test("A t424, t1101, B t25875: 'Well, let's see...' and 'Well, what do we have here?' have their commas", async (t) => {
+  const f = actor(t, { stage: 8, at: at(E.REGULUS) });
+  await talkTo(f, E.REGULUS);
+  await until(f, says("Well, let's see... Come to think of it,"), ["Have you seen anybody suspicious around?"]);
+  const g = actor(t, { stage: 24, at: by.crate });
+  await click(g, E.CRATE);
+  await until(g, says("Well, what do we have here? I wonder what our local curator"));
+});
+
+test("A t598 against B t26053 and N t7354: only a player who has done One Small Favour is relieved by Artima's favour", async (t) => {
+  for (const [done, line] of [[E.DONE, "I will be sure to pass on the message when I get back there."],
+    [[...E.DONE, "one_small_favour"], "Oh, what a relief! I will be sure to pass on the message when I get back there."]]) {
+    const f = actor(t, { stage: 12, items: [E.TATTERED], at: at(E.ARTIMA), done });
+    await talkTo(f, E.ARTIMA);
+    await until(f, says("All I ask is that you tell the charter crew"), ["I was hoping for some help.", "Go on then."]);
+    assert.equal(await next(f), line);
+  }
+});
+
+test("the first menus of the crews (A t476, t666, B t26188), Haig (A t920, B t26364) and Regulus (B t25862, A t409) as recorded", async (t) => {
+  const menu = async (npc, options, set) => {
+    const f = actor(t, { at: at(npc), ...options });
+    set?.(f);
+    await talkTo(f, npc);
+    return [f, (await until(f, (line) => line.who === "menu")).text];
+  };
+  const crew = ["Yes, who are you?", "Yes, I would like to charter a ship.", "Yes, let's see what you're trading."].join("|");
+  const [f, first] = await menu(E.CREW, { stage: 10 });
+  assert.equal(first, `${crew}|Have you seen a man with a case?|No thanks.`);
+  assert.equal((await menu(E.CREW, { stage: 12, items: [E.SAILS] }))[1], `${crew}|So, about that man with the case.|No thanks.`);
+  assert.equal((await menu(E.STAN, { stage: 16 }))[1], `${crew}|Have you seen a grey-haired man with a case?|No thanks.`);
+  await h.choose(f, "Yes, let's see what you're trading.");
+  await until(f, says("Yes, let's see what you're trading."));
+  await h.continueLine(f);
+  h.ticks(f, 2);
+  assert.ok(f.player.getInterfaceId() >= 0, "the trading post opens");
+
+  const haig = "Have you any interesting news?|Do you know where I could find any treasure?|How do I get a medallion?";
+  assert.equal((await menu(E.HAIG, { stage: 22 }))[1], `I'm looking for Xerna's Diadem.|${haig}`);
+  assert.equal((await menu(E.HAIG, { stage: 28 }))[1], `I found Xerna's Diadem...|${haig}`);
+  assert.equal((await menu(E.HAIG, { stage: 22, done: [...E.DONE, "bone_voyage"] }))[1], `Talk about Fossil Island.|I'm looking for Xerna's Diadem.|${haig}`);
+
+  const renu = (f) => f.player.getPacketSender().sendVarbit(h.core.CacheDefinitions.getVarbitId("quetzal_base_appearance"), 1);
+  const regulus = "Yes please.|Have you seen anybody suspicious around?";
+  assert.equal((await menu(E.REGULUS, { stage: 8 }))[1], `${regulus}|No thanks.`);
+  assert.equal((await menu(E.REGULUS, { stage: 8 }, renu))[1], `${regulus}|I'd like to change Renu's appearance.|No thanks.`);
+});

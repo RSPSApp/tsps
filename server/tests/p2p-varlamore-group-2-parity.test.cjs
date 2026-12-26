@@ -215,6 +215,7 @@ const EAA_STAGE = 'quest.ethically_acquired_antiquities.stage';
 const at = (p, x, y) => p.moveTo(new core.Location(x, y, 0));
 function eaa() {
   const h = harness('EthicallyAcquiredAntiquities'), p = player();
+  require('../plugins/world/quetzals/Common.Quetzals').init(h.api); // whether Renu is the player's
   (h.events['quest:is-complete'] ??= []).push(event => { if (['children_of_the_sun', 'shield_of_arrav', 'one_small_favour'].includes(event.key)) event.complete = true; });
   return { h, p };
 }

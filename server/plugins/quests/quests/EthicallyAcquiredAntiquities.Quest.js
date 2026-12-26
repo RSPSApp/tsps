@@ -63,6 +63,7 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript, loadTranscripts, questStartMessage } = require("../QuestRuntime");
   const { taken } = require("../../world/Landing");
+  const { renuUnlocked } = require("../../world/quetzals/Common.Quetzals");
   const { crossingFor } = require("../../objects/WallDoor.Doors");
   const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
   ObstacleRunner.init(api);
@@ -344,6 +345,20 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
     jJSphm: null,
   };
 
+  /** Wordings of the 2026 recordings (8904ca58 t424, caac6192 t25875; 8904ca58 t1101) that the transcript has without their commas, as revision 226 did (1695 t7231, t7624). */
+  const LIVE_WORDS = new Map([
+    ["Well let's see... Come to think of it, there was this one person carrying some sort of case...",
+      "Well, let's see... Come to think of it, there was this one person carrying some sort of case..."],
+    ["Well what do we have here? I wonder what our local curator has to say about this...",
+      "Well, what do we have here? I wonder what our local curator has to say about this..."],
+  ]);
+  /** The player is only relieved that it is this small after One Small Favour (caac6192 t26053, 1695 t7354); without it, 8904ca58 t598. */
+  const RELIEVED_LINE = "Oh, what a relief! I will be sure to pass on the message when I get back there.";
+  const PROMISE_LINE = "I will be sure to pass on the message when I get back there.";
+  const CHARTER_OPTION = "Yes, I would like to charter a ship.";
+  const TRADE_OPTION = "Yes, let's see what you're trading.";
+  const FOSSIL_ISLAND_OPTION = "Talk about Fossil Island.";
+  const RENU_OPTION = "I'd like to change Renu's appearance.";
   const VISITOR_QUESTION_LINE = "I was wondering if you'd seen anything unusual around the museum lately?";
   // The varbit comes with the player's thanks after "No, I don't think so...", and with the visitor's own "Oh... Sorry" line.
   const VISITOR_NO_LEAD_LINES = new Set(["That's a shame. Well, thanks for your help.", "Oh... Sorry, but I don't think I can be much help."]);
@@ -645,6 +660,32 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
     }
   }
 
+  /** The page's menus as the 2026 recordings show them to this player. */
+  function handleMenu(notice) {
+    if (notice.playing?.page !== PAGE) return;
+    const { player, options } = notice;
+    const without = (text) => { notice.options = options.filter((option) => option.text !== text); };
+    // caac6192 t25862 has no such option before Renu is the player's; 8904ca58 t409 and 1695 t7225 have it.
+    if (notice.npcId === REGULUS_NPC_ID && !renuUnlocked(player)) without(RENU_OPTION);
+    // The curator's own page: "After Bone Voyage:". caac6192 t26364 and 1695 t7593 have it, 8904ca58 t920 has not.
+    if (notice.npcId === HAIG_NPC_ID && !isQuestComplete(player, "bone_voyage")) without(FOSSIL_ISLAND_OPTION);
+    // Since revision 226 the crews' first menu also trades (8904ca58 t476, t666, t737; caac6192 t25932, t26123, t26188), as their own page's does.
+    const charter = options.findIndex((option) => option.text === CHARTER_OPTION);
+    if (!isCrew(notice.npcId) || charter < 0 || options.some((option) => option.text === TRADE_OPTION)) return;
+    const trade = optionByText(options, TRADE_OPTION);
+    if (trade) notice.options = options.toSpliced(charter + 1, 0, trade);
+  }
+
+  /** The option with these words in the menus further down a menu's branches. */
+  function optionByText(options, text) {
+    for (const step of options.flatMap((option) => option.steps ?? [])) {
+      const nested = step.options ?? [];
+      const found = nested.find((option) => option.text === text) ?? optionByText(nested, text);
+      if (found) return found;
+    }
+    return null;
+  }
+
   /**
    * Lines that mark a milestone. Line events fire while a run of lines is queued, so
    * state that the capture changes as a line appears goes in `before`.
@@ -652,6 +693,8 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
   function handleDialogueLine(event) {
     const { player, npcId, text } = event;
     const stage = quest.getStage(player);
+    event.text = LIVE_WORDS.get(text) ?? text;
+    if (text === RELIEVED_LINE && !isQuestComplete(player, "one_small_favour")) event.text = PROMISE_LINE;
     const at = (expected, action) => { if (text === expected) event.before = action; };
     if (npcId === HERMINIUS_NPC_ID) {
       if (stage === STAGE_STARTED) at(HERMINIUS_STARTED_LINE, () => advanceStage(player, STAGE_INVESTIGATE));
@@ -1509,6 +1552,7 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
+  api.onCustomEvent("npc-dialogue:menu", handleMenu);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
   api.onCustomEvent("npc-dialogue:condition", handleChosenCondition);
   api.onCustomEvent("npc-dialogue:action", handleAction);

@@ -23,6 +23,8 @@ const npcs = new Map();
 async function setup() {
   await h.setup([[1712, 3163], [1700, 3143], [1742, 3133], [1766, 3101], [3257, 3447], [3012, 3259], [3040, 3192], [3222, 3218]]);
   new (require("../../dist/game/definition/loader/impl/NpcDefinitionLoader").NpcDefinitionLoader)().load();
+  assert.equal(new (require("../../dist/game/definition/loader/impl/ShopDefinitionLoader").ShopDefinitionLoader)().load(), true, "the server's shops");
+  h.core.ShopManager.initialize();
   for (const [id, [tile]] of Object.entries(NPCS)) npcs.set(Number(id), h.spawn({ npcs: [] }, Number(id), tile));
 }
 

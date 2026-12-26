@@ -56854,6 +56854,7 @@
             "server/tests/qh728-q098.test.cjs"
           ],
           "devNotes": [
+            "Islwyn completion shows the partly used reward. Normal rev 243 bow captures https://rsprox.com/recordings/16239b636be34ded8f45b7264502c931/?from=6600&to=6635#t6627 and https://rsprox.com/recordings/8b0b189ed5934cf3a6957801b7901680/?from=3075&to=3098#t3093 show 23983 at zoom 400 and (77,127), Access to Crystal Equipment and cue 154 for 5869 ms. roving-elves-reward.test.cjs checks both grants. Shield display follows the granted item by inference. Live rendering and playback unchecked.",
             "PR #447 (bf3c8efb): ported in server/plugins/quests/quests/RovingElves.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "Missing entirely: status is todo and no RovingElves.plugin.js exists. Model the file on DragonSlayer.plugin.js.",
             "Transcript page \"Roving Elves\" is present in server/data/definitions/npc-dialogues.json (19 variants, first \"roving-elves-talking-to-islwyn-or-eluned\"); npc-dialogue-index.json keys each cache npc id to that page/variant, so selectVariant must branch on npcId + quest stage.",

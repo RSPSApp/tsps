@@ -399,6 +399,7 @@ class PlayerActions {
   /**
    * Wait for a background search, never standing still meanwhile: whenever the player stood on one tile for a tick, a walk click at
    * most MEANWHILE_STEP tiles toward `toward` (an underground tile counted where it lies under the surface). Its answer, or null.
+   * Upstairs they do stand still: past a building's edge the tiles are empty but not blocked, and a step out there has no way back.
    */
   async _whilePlanning(job, toward, deadline) {
     const fold = (y) => (y >= 6400 ? y - 6400 : y);
@@ -406,7 +407,7 @@ class PlayerActions {
     let last = null;
     while (!job.done && this.sdk.client.read.tick() < deadline) {
       const here = this.sdk.client.read.getPlayer();
-      if (toward && (!last || sameTile(last, here))) {
+      if (toward && here.z === 0 && (!last || sameTile(last, here))) {
         const dx = step(toward.x - here.x), dy = step(fold(toward.y) - fold(here.y));
         if (dx || dy) this.sdk.client.write.walk(here.x + dx, here.y + dy);
       }

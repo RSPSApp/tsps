@@ -21,6 +21,8 @@ const CROSSING_TICKS = 4;
 const LAST_SEARCH = 6;
 /** With less left than this it goes on to the next rich room: the deeper one gives more for the same search. */
 const NEXT_ROOM = 200;
+/** So does it with so little food left: that is kept for the deeper room. */
+const LAST_FOOD = 1;
 
 const until = (sdk, condition, ticks) => sdk.client.actions.waitForCondition(condition, ticks).then(() => true, () => false);
 const locsOf = (sdk, { object, option }) => sdk.client.read.getNearbyLocs({ radius: SCENE }).filter((loc) => loc.name === object && loc.options.includes(option));
@@ -42,10 +44,12 @@ function richRooms({ chambers }, level, count) {
 }
 
 /** What to do in a room: past the trap first, then its urns and chest when it is a rich one, then on, or out from the last. */
-function next({ trapAhead, room, rich, urns, chest, full, left }) {
+function next({ trapAhead, room, rich, urns, chest, full, left, food = Infinity, hurt = false }) {
   if (left < LAST_SEARCH) return "wait";
+  // Hurt with nothing left to eat: what follows it bites on at every search, so it goes home with what it has.
+  if (hurt && food === 0) return "leave";
   if (trapAhead) return "trap";
-  const onward = room < rich.to && left < NEXT_ROOM;
+  const onward = room < rich.to && (left < NEXT_ROOM || food <= LAST_FOOD);
   if (room >= rich.from && !full && !onward) {
     if (chest) return "chest";
     if (urns > 0) return "urn";
@@ -104,7 +108,7 @@ const pyramidPlunder = {
         const urns = here({ object: facts.urn.object, option: facts.urn.closed });
         const full = read.getInventory().length >= BAG;
         const does = next({
-          room, full, urns: urns.length, trapAhead: beforeTrap(me, layout), rich: richRooms(facts, read.getSkill(facts.skill.name).level, params.rooms),
+          room, full, food: Supplies.foodCount(sdk), hurt: me.hitpoints < me.maxHitpoints * EAT_AT, urns: urns.length, trapAhead: beforeTrap(me, layout), rich: richRooms(facts, read.getSkill(facts.skill.name).level, params.rooms),
           chest: read.getVarbit(varbits.chest) === 0, left: facts.ticks - read.getVarbit(varbits.elapsed),
         });
         const go = async (loc, option, done) => {

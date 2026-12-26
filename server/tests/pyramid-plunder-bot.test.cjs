@@ -59,8 +59,9 @@ test("round after round it goes in with a full pack again and lives", async (t) 
 });
 
 test("at a lower level it empties the rooms that opens, and goes back in for a second round", async (t) => {
-  const { run, banked } = await rounds(t, { seed: 1, count: 2, skills: { thieving: 55 } });
+  const { run, banked, deaths } = await rounds(t, { seed: 1, count: 2, skills: { thieving: 55 } });
   assert.equal(run.status, "finished", run.error);
+  assert.equal(deaths, 0);
   assert.equal(run.logs.filter((line) => /room 4$/.test(line)).length, 2, run.logs.join("\n"));
   assert.ok(banked >= 20, `${banked} artefacts`);
 });
@@ -76,6 +77,9 @@ test("past the spears first, then the chest and the urns of a rich room, then on
   assert.equal(next({ ...room, trapAhead: false, chest: false, urns: 0 }), "leave");
   assert.equal(next({ ...room, trapAhead: false, full: true }), "leave");
   assert.equal(next({ ...room, left: 3 }), "wait");
+  assert.equal(next({ ...room, hurt: true, food: 0 }), "leave", "hurt and out of food");
+  assert.equal(next({ ...room, trapAhead: false, room: 2, food: 1 }), "door", "the last of the food is for the deeper room");
+  assert.equal(next({ ...room, trapAhead: false, food: 1 }), "chest");
   assert.equal(next({ ...room, trapAhead: false, room: 2, left: 100 }), "door", "a richer room is worth the last of the time");
   assert.equal(next({ ...room, trapAhead: false, left: 100 }), "chest", "the last room is emptied to the end");
 });

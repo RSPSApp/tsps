@@ -77,8 +77,10 @@ this table follow them; where the Wiki states a value it wins.
 - Going back into the cathedral at stages 18-19 shows the dead angel and the climbable pew; not
   recorded.
 - The hat pan leaves out `cam_rotateto` (pitch 2, yaw 240 over 600 cycles), which our packets lack.
-- The notebook, primer, warning note and observations still print a one-line summary: only the
-  notebook's first spread was recorded.
+- Only the notebook's first spread was recorded (P1 161). Its second spread, the primer's two and
+  the Observations indexed book (680, with its contents jumps) are the Wiki transcripts, broken as
+  the Wiki's interface pictures break them. The warning note still prints a one-line summary: no
+  recording shows which interface reads it.
 
 ## Findings
 

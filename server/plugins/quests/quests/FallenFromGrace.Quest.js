@@ -53,8 +53,8 @@
  *   quest is in progress; the pre-start "Someone's left their hat here" flavour is not shown.
  * - The monolith's Inspect is folded into its only cache option, Mine; the first Mine after
  *   Muriel plays the inspect transcript and hands over the notebook.
- * - The scrawled notebook, golem primer, warning note and observations still print a one-line
- *   summary: only the notebook's first spread is captured.
+ * - The warning note still prints a one-line summary: its text is on the Wiki's transcript page,
+ *   but no recording shows which interface reads it in.
  * - The hat's camera pan leaves out cam_rotateto (pitch 2, yaw 240), which our packets lack.
  */
 const { onTheWay } = require("../../world/Landing");
@@ -62,7 +62,7 @@ const { onTheWay } = require("../../world/Landing");
 module.exports = function registerFallenFromGraceQuest(api) {
   const { CountdownTask, Item, ItemIdentifiers, Location, NpcIdentifiers, ObjectIdentifiers, Skill, TaskManager } =
     api.core;
-  const { registerQuest, questClosed, refreshQuestList, startTranscript, openLongScroll } = require("../QuestRuntime");
+  const { registerQuest, questClosed, refreshQuestList, startTranscript, openBook, openIndexedBook, bookPagesFromSpreads, openLongScroll } = require("../QuestRuntime");
   const { createQuestLockpicking } = require("../QuestLockpicking");
   const { createDirectionalLock } = require("../QuestPuzzleLocks");
   const mining = require("../../skills/Mining.plugin.js");
@@ -352,11 +352,321 @@ module.exports = function registerFallenFromGraceQuest(api) {
   const CORMAC_CRYSTAL_MESSAGE_ID = "IjKWK4";
   const QUEST_COMPLETE_ACTION_ID = "gYcOjH";
 
+  // The notebook's first spread is as P1 sends it (tick 161: book 392 titled "Scrawled notes",
+  // busy set, human_readbook); its second spread and the primer's two spreads are the Wiki's
+  // interface pictures (Transcript:Scrawled notebook, Transcript:Golem primer; the Wiki
+  // lead calls the primer "Novel materials for crafting fascimiles", its picture
+  // "facsimiles" - ours follows the picture).
+  const NOTEBOOK_SPREADS = [
+    [
+      [
+        "<col=600000>*The book contains a",
+        "<col=600000>number of scrawled diagrams",
+        "<col=600000>and scratched out musings,",
+        "<col=600000>documenting a long series of",
+        "<col=600000>tests that have been",
+        "<col=600000>performed on the sunstone",
+        "<col=600000>monolith.*</col>",
+      ],
+      [
+        "I don't understand this stone",
+        "at all. It's solid. So much so",
+        "that it survived hitting the",
+        "rock below it without",
+        "shattering.",
+        "",
+        "Despite that, I'm able to",
+        "separate blocks from it with a",
+        "pickaxe swing, and I can",
+        "carve these blocks down with",
+        "just a chisel.",
+        "",
+        "There's enough evidence",
+        "about to show that I'm far",
+        "from the first to try this, yet",
+      ],
+    ],
+    [
+      [
+        "the monolith itself lacks the",
+        "scarring that years of usage",
+        "would cause.",
+        "",
+        "I've not taken measurements,",
+        "but I suspect it has some",
+        "regenerative quality, though",
+        "I've no way to know for",
+        "sure.",
+        "",
+        "There's also this inescapable",
+        "feeling that I'm being",
+        "watched by the monolith.",
+        "",
+        "I can't see anything that",
+      ],
+      [
+        "would confirm it knows I'm",
+        "here, but I can feel the hairs",
+        "on the back of my neck",
+        "stand on end so regularly",
+        "whilst out here. It doesn't",
+        "make sense, but this stone",
+        "defies so many conventions...",
+        "",
+        "I wonder if I'm approaching",
+        "the limits of my knowledge",
+        "here. Someone who'd been",
+        "around a long time might",
+        "know more, but there's only",
+        "one place on this island where",
+        "I'd find someone like that.",
+      ],
+    ],
+  ];
+
+  const GOLEM_PRIMER_SPREADS = [
+    [
+      [
+        "Whilst we have left behind a",
+        "significant number of our",
+        "tools in Hallowvale, the",
+        "abnormal stone of this island",
+        "is proving very versatile in",
+        "the creation of golems.",
+        "",
+        "The process is rather simple,",
+        "in fact.",
+        "",
+        "First, stack a collection of",
+        "sunstone to an appropriate",
+        "height. Its natural properties",
+        "seem to cause small-scale",
+        "fusions in the stone, allowing",
+      ],
+      [
+        "chunks to act as one",
+        "coherent block. We have",
+        "found four reasonable chunks",
+        "to be of an appropriate size",
+        "(our attempts at creating a",
+        "dwarven scaled golem were ill",
+        "advised).",
+        "",
+        "Once your stone is ready,",
+        "you may begin crafting. In",
+        "order to prevent any",
+        "unexpected collapses, work",
+        "from the head downward.",
+        "",
+        "Now, you may be asking how",
+      ],
+    ],
+    [
+      [
+        "in the world this statue will",
+        "become a golem. We have",
+        "discerned that the stone can",
+        "store significant energy from",
+        "exposure to sunlight. By",
+        "carving a chunk into a multi-",
+        "faceted core, we are able to",
+        "focus the light into the golem,",
+        "allowing it to be sufficiently",
+        "energised.",
+        "",
+        "As of yet we are unsure on",
+        "how to adequately control or",
+        "command them, so they are",
+        "wandering about rather",
+      ],
+      [
+        "aimlessly. Still, we are one",
+        "step closer to a new bloodless",
+        "soldier, and we cannot take",
+        "that for granted.",
+      ],
+    ],
+  ];
+
+  // The Observations book is the indexed book (680): its spreads carry the "First Page"
+  // button and a contents index, as the Wiki's six interface pictures show. Each chapter
+  // starts on the spread its contents entry opens (Recovery on spread 0's right page,
+  // Misfortune on spread 2, Bloodlust on spread 3, Escape on spread 4); the text is the
+  // Wiki transcript's, broken as the pictures break it, page 3's first line the blank
+  // paragraph break carried over from page 2.
+  const OBSERVATIONS_INDEX = { Recovery: 0, Misfortune: 2, Bloodlust: 3, Escape: 4 };
+  const OBSERVATIONS_SPREADS = [
+    [
+      [
+        "<u>Contents</u>",
+        "",
+        { index: "Recovery" },
+        { index: "Misfortune" },
+        { index: "Bloodlust" },
+        { index: "Escape" },
+      ],
+      [
+        "<u>Recovery</u>",
+        "",
+        "It has been no simple",
+        "measure retrieving her from",
+        "the clutches of the vampyres,",
+        "and our losses pain me to",
+        "count, but hope glimmers in",
+        "some of the others now that",
+        "she is free. I, however, am",
+        "not so sure.",
+        "",
+        "Her sleep is restless, and",
+        "when awake it is clear her",
+        "mind remains at unease after",
+        "her experiences.",
+      ],
+    ],
+    [
+      [
+        "",
+        "I have tried probing for",
+        "answers, yet I am greeted",
+        "by little more than a solemn",
+        "stare. Her scars must run",
+        "deeper than any one of us",
+        "can comprehend.",
+        "",
+        "For now at least, we can",
+        "take solace in her resolve.",
+        "Her blade seeks blood as if it",
+        "were itself a vampyre, and",
+        "when carving a path for us",
+        "through the battlefield, she",
+        "seems to be somehow more",
+      ],
+      [
+        "fearless than ever before.",
+        "I will maintain my",
+        "observations and records as",
+        "best I can, though the pace",
+        "of this bloodshed rather",
+        "outstrips my capacity to",
+        "write.",
+      ],
+    ],
+    [
+      [
+        "<u>Misfortune</u>",
+        "",
+        "It has become starkly clear",
+        "that whatever occurred in",
+        "her absence changed her at a",
+        "fundamental level.",
+        "",
+        "Whilst the light of Saradomin",
+        "still sparks in her eyes, her",
+        "skin has attained a pallor that",
+        "sneaks through beneath the",
+        "blood caked upon it. She has",
+        "begun to look ragged too, but",
+        "insists that she feels no worse",
+        "than before.",
+      ],
+      [
+        "I fear a sickness grows",
+        "within her that we may not",
+        "hold a cure for. A sickness",
+        "that sneaks behind her",
+        "accursed arrogance and puts",
+        "us all at risk.",
+        "",
+        "I pray to Saradomin that she",
+        "pauses for a moment to allow",
+        "us to examine her properly,",
+        "though I know she never will.",
+      ],
+    ],
+    [
+      [
+        "<u>Bloodlust</u>",
+        "",
+        "I had not expected her",
+        "sickness to be one of the soul",
+        "as well as the body. Her",
+        "blade today turned upon one",
+        "of her own, blind to his",
+        "markings and deaf to his",
+        "protestations. In that moment",
+        "her eyes saw nothing and",
+        "her heart sought blood.",
+        "",
+        "We have buried what was left",
+        "of him. During this process",
+        "she remained at a distance,",
+      ],
+      [
+        "weighed down with a mixture",
+        "of guilt and grief. I know",
+        "only a little of how she feels,",
+        "and even that gnaws at me.",
+        "I wonder perhaps if she will",
+        "ever see the other side of this",
+        "war.",
+      ],
+    ],
+    [
+      [
+        "<u>Escape</u>",
+        "",
+        "It became abundantly clear",
+        "that we could not continue to",
+        "fight with her condition",
+        "worsening further, and so we",
+        "have taken a decision I hope",
+        "we do not come to regret.",
+        "",
+        "We left Hallowvale at first",
+        "light to seek a cure for her",
+        "sickness. At her request, we",
+        "shall travel by sea until we",
+        "find somewhere where she",
+        "can be in isolation. It is her",
+      ],
+      [
+        "guilt that plagues her most.",
+        "",
+        "This ship provides little",
+        "comfort to any of us. She",
+        "stares at the moon as it",
+        "hangs in the sky, and I am",
+        "left wondering if we have",
+        "made a mistake in leaving.",
+        "Meanwhile, the pyrophoroi",
+        "are, by every measure, too",
+        "bored to function.",
+        "",
+        "Our hope lies now in the",
+        "future.",
+      ],
+    ],
+    [
+      [
+        "If Elessia can regain her",
+        "strength, perhaps she will lead",
+        "us once again to Hallowvale.",
+        "",
+        "If we can find new weapons",
+        "of war that can stand up to",
+        "the vampyres.",
+        "",
+        "If.",
+        "",
+        "That damned word.",
+      ],
+      [],
+    ],
+  ];
+
+  // No recording shows the warning note's reading interface, so it keeps its summary.
   const READ_MESSAGES = new Map([
-    [SCRAWLED_NOTEBOOK_ITEM_ID, "An almost scientific observation on sunstone: Keenan felt the monolith was watching him."],
-    [GOLEM_PRIMER_ITEM_ID, "A dusty primer on crafting golems out of sunstone."],
     [WARNING_NOTE_ITEM_ID, "Elessia had herself imprisoned in the cathedral. A substitution cipher is scrawled on the back."],
-    [OBSERVATIONS_ITEM_ID, "A delicate book on Elessia, the Mad Angel who once led the first settlers here."],
   ]);
 
   let quest;
@@ -1237,8 +1547,26 @@ module.exports = function registerFallenFromGraceQuest(api) {
       return true;
     }
     if (action === "read" && itemId === SCRAWLED_NOTEBOOK_ITEM_ID) {
+      event.handled = true;
       // As captured (P1 tick 161), the first read sets ffg_keenans_book (15762).
       setFlag(player, FLAG_KEENANS_BOOK);
+      openBook(player, "Scrawled notes", bookPagesFromSpreads(NOTEBOOK_SPREADS));
+      return true;
+    }
+    if (action === "read" && itemId === GOLEM_PRIMER_ITEM_ID) {
+      event.handled = true;
+      openBook(player, "Novel materials for crafting facsimiles", bookPagesFromSpreads(GOLEM_PRIMER_SPREADS));
+      return true;
+    }
+    if (action === "read" && itemId === OBSERVATIONS_ITEM_ID) {
+      event.handled = true;
+      openIndexedBook(player, {
+        title: "Observations",
+        spreads: OBSERVATIONS_SPREADS,
+        spreadOf: (entry) => OBSERVATIONS_INDEX[entry],
+        reading: true,
+      });
+      return true;
     }
     if (action === "read" && READ_MESSAGES.has(itemId)) {
       event.handled = true;

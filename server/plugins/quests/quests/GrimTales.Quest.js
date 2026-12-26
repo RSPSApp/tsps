@@ -54,9 +54,7 @@
  *   are in, so stage 3's variant is preprocessed (fixPendantSteps) to keep the
  *   "I need a key for the house." branch reachable;
  * - the import sends the right answer to Grimgnash into the next answer's attack, so his
- *   first conversation is preprocessed too (joinBedtimeStory);
- * - the finishing-up page's "Quest complete!" action sits after an end marker and
- *   never plays, so completion is driven by Sylas's last epilogue line.
+ *   first conversation is preprocessed too (joinBedtimeStory).
  */
 module.exports = function registerGrimTalesQuest(api) {
   const {
@@ -708,11 +706,37 @@ module.exports = function registerGrimTalesQuest(api) {
     }
   }
 
+  // World 512 rev 243 fa746e61c0834004a78ca44d04ed3a17, t12404–12460.
+  // Keep the transcript wording and the player's name. Each break follows the listed words.
+  const epilogue = [
+    ["Have you cut down", 567],
+    ["Yes, it's done.", 567],
+    ["Good work,", 569, "We've", "a great"],
+    ["I'm glad I could help.", 567],
+    ["Now, let me reward", 568, "wondered"],
+    ["It did indeed", 567],
+    ["Ah, yes! However", 569, "a tiny", "made by a"],
+    ["Not knowing", 568, "tucked it"],
+    ["Not more potions", 575],
+    ["Relax, my friend", 568, "It is"],
+    ["Oh! Well,", 567],
+    ["Yes, indeed!", 569, "never", "Poor"],
+    ["Anyway, I have removed", 570, "you may", "Don't worry,", "you in"],
+  ];
+
   function handleDialogueLine(event) {
     const { player, npcId, text } = event;
     if (!player || typeof text !== "string") return;
     const stage = quest.getStage(player);
     if (npcId === SYLAS_NPC_ID) {
+      if (event.playing?.page === PAGE && event.playing.variant === "finishing-the-quest-finishing-up") {
+        const line = epilogue.find(([start]) => text.startsWith(start));
+        if (line) {
+          event.expression = line[1];
+          for (const end of line.slice(2)) event.text = event.text.replace(end + " ", end + "<br>");
+        }
+        return;
+      }
       if (stage === 0 && text.startsWith("Ahhh, good day young adventurer. A good day indeed!")) {
         quest.setStage(player, STAGE_STARTED);
         return;
@@ -727,11 +751,6 @@ module.exports = function registerGrimTalesQuest(api) {
         player.getInventory().deleteNumber(GOLDEN_GOBLIN_ITEM_ID, 1);
         quest.setStage(player, STAGE_GOBLIN_GIVEN);
         return;
-      }
-      // The transcript puts the "Quest complete!" action after an end marker, so
-      // it never plays; finish on Sylas's last spoken line of the epilogue.
-      if (stage === STAGE_STALK_CUT && text.startsWith("Anyway, I have removed the potion now")) {
-        quest.complete(player);
       }
       return;
     }
@@ -825,7 +844,12 @@ module.exports = function registerGrimTalesQuest(api) {
         enterMouseHole(player);
         break;
       case "kDhVWf": // Congratulations! Quest complete!
-        if (quest.getStage(player) === STAGE_STALK_CUT) quest.complete(player);
+        if (quest.getStage(player) !== STAGE_STALK_CUT) return;
+        if (player.getInventory().isFull()) {
+          player.getInventory().full();
+          return;
+        }
+        quest.complete(player);
         break;
       default:
         break;
@@ -1476,6 +1500,14 @@ module.exports = function registerGrimTalesQuest(api) {
       { skillId: Skill.HERBLORE.getIndex(), amount: 15000, label: "Herblore" },
       { skillId: Skill.FARMING.getIndex(), amount: 10000, label: "Farming" },
       { skillId: Skill.HITPOINTS.getIndex(), amount: 5000, label: "Hitpoints" },
+    ],
+    // t12468: Continue runs kDhVWf. The scroll shows Rupert's helmet, the pack gets the wearable one.
+    scrollItemId: RUPERTS_HELMET_ITEM_ID,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
+    rewardText: [
+      "1 Quest Point", "60,000 Woodcutting XP", "25,000 Agility & Thieving XP",
+      "15,000 Herblore XP", "10,000 Farming XP", "5,000 Hitpoints XP", "A Dwarven Helmet",
     ],
     rewardItemId: DWARVEN_HELMET_ITEM_ID,
     rewardItemLabel: "Dwarven helmet",

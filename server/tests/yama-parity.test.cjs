@@ -923,7 +923,7 @@ test("the burn hits at once and every 4 ticks with its own splat, the varbit cou
   const damage = [];
   const varbits = [];
   Common.core.HitMask = { RED: "red", BLUE: "blue" };
-  Common.core.HitDamage = class { constructor(value) { this.value = value; } setSplatTypes(mine, others) { this.splat = [mine, others]; return this; } markMonsterHit() { return this; } };
+  Common.core.HitDamage = class { constructor(value) { this.value = value; } getDamage() { return this.value; } setSplatTypes(mine, others) { this.splat = [mine, others]; return this; } markMonsterHit() { return this; } };
   const fight = fakeFight([0, 0]);
   fight.stopped = false;
   fight.player.isRegistered = () => true;

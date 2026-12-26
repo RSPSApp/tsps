@@ -691,10 +691,8 @@ class OlmRoom extends Raid.Room {
       let total = 0;
       for (const player of this.raiders()) {
         if (player.getLocation().equals(first) || player.getLocation().equals(second)) continue;
-        const damage = Shared.random(15, 25);
-        total += damage;
+        total += Shared.bossHit(player, Shared.random(15, 25));
         this.perfect = false;
-        Shared.bossHit(player, damage);
         player.sendMessage("Your health is sapped!");
         player.performGraphic(Shared.gfx(147, { height: 124 }));
         Shared.animate(player, 424);
@@ -736,7 +734,7 @@ class OlmRoom extends Raid.Room {
       if (state.poolKey === key && state.poolTick === this.raid.ticks - 1) this.perfect = false;
       state.poolKey = key;
       state.poolTick = this.raid.ticks;
-      Shared.bossHit(player, Shared.random(3, 6));
+      Shared.damage(player, Shared.random(3, 6));
       // Severity, which poisonEntity takes: hit x 5 (the first hit is 2).
       CombatFactory.poisonEntity(player, 10);
     }

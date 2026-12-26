@@ -10,6 +10,8 @@
  * Wiki: https://oldschool.runescape.wiki/w/Tombs_of_Amascut
  */
 
+const { blockNow } = require("../../combat/effects/DinhsBulwark.EquipmentEffects");
+
 const state = { api: null, core: null };
 
 function bind(api) {
@@ -488,18 +490,25 @@ function graphicAt(viewer, id, location, { delay = 0, height = 0 } = {}) {
  * The room's own damage: it has no attacker, so it carries the raid's mark (Raid.damageTaken). A path's puzzle, a trap
  * or a fall; a boss's hit is `bossHit`.
  */
-function damage(target, amount, { monster = false } = {}) {
+function damage(target, amount) {
   const { HitDamage, HitMask } = core();
   if (!target || amount <= 0 || target.getHitpoints() <= 0) return;
   const hit = new HitDamage(Math.trunc(amount), HitMask.RED);
   hit.__toaRoom = true;
-  if (monster) hit.markMonsterHit();
   target.getCombat().getHitQueue().addPendingDamage([hit]);
 }
 
-/** `damage` that is a boss's or its fight's hit, which Block on Dinh's bulwark reduces (HitDamage.markMonsterHit). */
+/**
+ * `damage` that is a boss's or its fight's hit, which Block on Dinh's bulwark reduces (HitDamage.markMonsterHit). Returns
+ * what Block leaves of it, for what a boss gets by it: more than the target has left, if it is.
+ */
 function bossHit(target, amount) {
-  damage(target, amount, { monster: true });
+  const { HitDamage, HitMask } = core();
+  if (!target || amount <= 0 || target.getHitpoints() <= 0) return 0;
+  const hit = blockNow(target, new HitDamage(Math.trunc(amount), HitMask.RED).markMonsterHit());
+  hit.__toaRoom = true;
+  target.getCombat().getHitQueue().addPendingDamage([hit]);
+  return hit.getDamage();
 }
 
 /**

@@ -782,7 +782,7 @@ class WardensRoom extends WardenRoomBase {
       // one tile off is inside the block instead, so the orb appears and bursts where it is.
       const onTile = this.challengePlayers().find((player) => standingOn(player, origin));
       if (onTile) {
-        Shared.damage(onTile, ORB_DAMAGE);
+        Shared.bossHit(onTile, ORB_DAMAGE);
         continue;
       }
       const npc = this.spawnFixed(CHARGING_ORB, { ...ORB_SPAWNS[key], z: Z }, { scale: false, points: 0, face: key === "elidinis" ? 3 : 4 });
@@ -812,7 +812,7 @@ class WardensRoom extends WardenRoomBase {
     const { Animation } = Shared.core();
     orb.burst = true;
     orb.npc.performAnimation(new Animation(ANIMATION.ORB_CHARGE));
-    Shared.damage(victim, ORB_DAMAGE);
+    Shared.bossHit(victim, ORB_DAMAGE);
   }
 
   moveOrbs() {

@@ -337,7 +337,9 @@ class HesporiCombat extends core.CombatMethod {
             // Wiki: Protect from Missiles caps each spore at 2 (8+8 -> 2+2) and Protect from
             // Magic caps the wave at 3; it is a cap, not a quarter of the roll.
             const capped = prayer ? Math.min(damage, ranged ? 2 : 3) : damage;
-            hit.setTotalDamage(Math.min(target.getHitpoints(), capped));
+            hit.setTotalDamage(capped);
+            hit.getHits()[0].capTo(target.getHitpoints());
+            hit.updateTotalDamage();
             return hit;
         });
     }

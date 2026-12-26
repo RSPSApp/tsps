@@ -296,6 +296,11 @@ test("a pool under the player hits for 3 or 4 a tick, one more from the fifth on
   h.ticks(f, 6);
   assert.deepEqual(f.hits.slice(from).map((hit) => hit.damage), [3, 3, 3, 3, 4, 5]);
   assert.equal(f.player.isVenomed(), true);
+  // Dinh's bulwark on Block takes nothing off a pool of venom.
+  f.player.getEquipment().setItem(h.core.Equipment.WEAPON_SLOT, new h.core.Item(h.core.ItemIdentifiers.DINHS_BULWARK, 1));
+  f.player.setFightType(h.core.FightType.BULWARK_BLOCK);
+  h.ticks(f, 2);
+  assert.deepEqual(f.hits.slice(from + 6).map((hit) => hit.damage), [6, 7]);
   step(f, [3637, 4585]);
   const left = f.hits.length;
   h.ticks(f, 3);

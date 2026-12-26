@@ -23,9 +23,12 @@ None shows what Pummel or Block do. Nor do they show who is on which style.
   [Wiki's damage calculator](https://github.com/weirdgloop/osrs-dps-calc)'s.
 - **Block** can't attack, with the special either, and takes 20% less damage from monsters. That starts 8 ticks after
   the bulwark is put on. An ordinary attack is cut as its hit lands, as the Justiciar set's share is. A hit without an
-  attack roll is cut as it lands too, if it is a monster's: Cerberus' souls, the Corporeal Beast's stomp, Akkha's
-  detonations, a crystal the Great Olm brings down, the Hunllef's tornadoes, a burn or a bleed that a boss leaves.
-  `HitDamage.isMonsterHit` says which those are (below).
+  attack roll is cut too, if it is a monster's: Cerberus' souls, the Corporeal Beast's stomp, Akkha's detonations, a
+  crystal the Great Olm brings down, a support of the Nylocas' room that falls while others stand, the Hunllef's
+  tornadoes, a burn or a bleed that a boss leaves. `HitDamage.isMonsterHit` says which those are (below).
+- **What a boss gets by such a hit** goes by what Block leaves of it: the Maiden's, Verzik's and the Great Olm's heals, the
+  prayer the Maiden drains, the Colosseum's damage total and Blasphemy, what Vengeance returns of Zulrah's tail.
+- **A hit for more than the wearer has left** loses its fifth first, and kills if what is left still would.
 - **Leaving Block**, for Pummel, another weapon or bare hands, holds the next attack back 8 ticks. The update has the wait
   for another weapon as well; the Wiki has its length. A longer wait is kept.
 - **In either style** no combat spell can be cast: "Your bulwark gets in the way".
@@ -36,7 +39,7 @@ None shows what Pummel or Block do. Nor do they show who is on which style.
 
 **Not cut on Block,** though the update and the Wiki have all damage cut but a player's:
 
-- poison and venom, and the pools and clouds of them that a monster leaves;
+- poison and venom, and the pools and clouds of them that a monster leaves, the Great Olm's acid among them;
 - traps and falls;
 - the raids' puzzles and mazes, and the deaths that a room deals: the pit behind Ba-Ba's boulders, the last of the
   Nylocas' supports, the green ball nobody passed on in Verzik's Hard Mode, the quadrants Ocellus strikes, a contract of
@@ -47,7 +50,11 @@ Ours, as the Wiki doesn't say:
 
 - an attack tried on Block is given up without a line;
 - a poisonous attack is cut as it lands (a hydra's spit, Xarpus' retaliation), and only what comes after it isn't. The
-  Abyssal Sire's miasma is all cut, as no protection from poison helps against it;
+  Abyssal Sire's miasma is all cut, as no protection from poison helps against it. So is a pool that doesn't poison, such as
+  Vorkath's acid or Duke Sucellus' gas;
+- a heal that is decided before its hit lands still goes by the whole roll: Zebak's blood barrage, Nex's blood sacrifice,
+  Yama's flares, the metal dragons' life leech bolt, and the heals of ordinary attacks (the Corporeal Beast's magic, Nex's
+  and the Moons', the Phantom Muspah's Soul Split), which don't heed the Justiciar set either;
 - a burn or a bleed that a monster leaves is cut each time it hurts;
 - the reduced damage is rounded down, and with the Justiciar set on that set's share comes off first;
 - a special attack that comes at once, such as the granite maul's, doesn't wait for the 8 ticks after Block;
@@ -64,9 +71,14 @@ mark of its own, `HitDamage.markMonsterHit()`, which only Block reads.
 
 - `HitDamage.isMonsterHit()` is that mark. Without one it is `countsAsAttack()`: a monster is named, or the hit is marked
   as an attack, and it isn't a poison splat.
-- `markMonsterHit(false)` is for a death that a script deals through the same helper as its attacks.
+- `markMonsterHit(false)` is for a death, or a pool of poison, that a script deals through the same helper as its attacks.
 - The three raids' `Shared` files have `bossHit` beside `damage`. A boss's attack, what its fight throws or drops, and its
   minions' blasts go through `bossHit`; puzzles, mazes, traps and poison pools through `damage`.
+- `bossHit` returns what the hit deals, also when that is more than its target has left. A fight that heals, drains or
+  counts by its hit goes by that. Elsewhere `blockNow` (`DinhsBulwark.EquipmentEffects.js`) takes Block's share as the hit
+  is dealt, instead of as it lands.
+- A hit that shouldn't be larger than the hitpoints left is rolled first and then cut with `HitDamage.capTo`, so that Block
+  takes its share of the roll.
 - The Colosseum's `run.hurt` marks everything but the bees' poison, and the Hunllef's `damage` and the Sire's `hurtPlayer`
   mark everything.
 

@@ -354,7 +354,8 @@ class EchoFight {
           const max = PrayerHandler.isActivated(player, PrayerHandler.PROTECT_FROM_MISSILES) ? orbs.protectedMax : orbs.max;
           const damage = index === 0 ? max : Common.randomInt(0, max);
           hit.markProtectionBypassed();
-          hit.getHits()[0].setDamage(Math.min(damage, player.getHitpoints()));
+          hit.getHits()[0].setDamage(damage);
+          hit.getHits()[0].capTo(player.getHitpoints());
           hit.updateTotalDamage();
         }
         player.getCombat().getHitQueue().addPendingHit(hit, World.getProcessCycle());

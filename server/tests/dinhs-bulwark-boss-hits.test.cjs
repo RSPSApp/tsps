@@ -18,10 +18,17 @@ const HITPOINTS = 99;
 let core, api;
 /** The hits that came through an ordinary attack: Block cuts those before they land. */
 const rolled = new WeakSet();
+/** What a hit was before anything reduced it: what a boss gets by is cut as it is dealt, not as it lands. */
+const full = new WeakMap();
 
 before(async () => {
   ({ core, api } = await World.start([FIELD, CHASM_OF_FIRE, FORTIS_LOBBY, FORTIS_ARENA, ...ARCHIVE]));
   api.registerIncomingDamageModifier((target, hit) => { rolled.add(hit); });
+  const { multiplyDamage } = core.HitDamage.prototype;
+  core.HitDamage.prototype.multiplyDamage = function reduce(...args) {
+    if (!full.has(this)) full.set(this, this.getUncappedDamage());
+    return multiplyDamage.apply(this, args);
+  };
 });
 after(() => World.stop());
 
@@ -38,7 +45,7 @@ async function choose(player, style) {
   assert.equal(player.getFightType(), core.FightType[`BULWARK_${style}`], `${style} is chosen`);
 }
 
-/** Puts the bulwark on, on Block, and wears it long enough. `dealt` has each of their direct hits: [before it lands, what it takes]. */
+/** Puts the bulwark on, on Block, and wears it long enough. `dealt` has each of their direct hits: [all of it, what it takes]. */
 async function arm(player) {
   World.wear(player, 'DINHS_BULWARK');
   await choose(player, 'BLOCK');
@@ -46,8 +53,9 @@ async function arm(player) {
   player.dealt = [];
   const land = player.decrementHealth;
   player.decrementHealth = function decrementHealth(hit) {
-    const damage = hit.getDamage();
+    const arriving = hit.getUncappedDamage();
     const landed = land.call(this, hit);
+    const damage = full.get(hit) ?? arriving;
     if (damage > 0 && !rolled.has(hit)) this.dealt.push([damage, hit.getHealthLost()]);
     return landed;
   };
@@ -164,6 +172,44 @@ async function chambers(t, key) {
   return { raid, player, room: raid.rooms.find((room) => room.key === key) };
 }
 
+/** The Great Olm risen for his last phase, doing nothing but what the test starts. */
+async function olm(t) {
+  const { raid, player } = await chambers(t, 'TEKTON');
+  const room = raid.olmRoom;
+  room.attack = () => {};
+  Object.assign(room, { risen: true, phase: room.totalPhases });
+  player.moveTo(raid.map.landing(raid.map.olmCentre));
+  room.rise();
+  until(() => !room.rising && room.head?.isRegistered(), 40, 'the Olm rises', player);
+  return { room, player };
+}
+
+/** Verzik in `phase`, doing nothing but what the test starts. */
+async function verzik(t, phase) {
+  const { room, player, Shared } = await theatre(t, 'VERZIK');
+  for (let next = 2; next <= phase; next++) {
+    room.verzik.setHitpoints(0);
+    until(() => room.phase === next && !room.transition, 40, `phase ${next}`, player);
+  }
+  room.nextAttack = Infinity;
+  return { room, player, Shared };
+}
+
+/** Zulrah risen in front of the player, whose tail rolls its least: 20. */
+async function zulrah(t) {
+  const Fight = unit('bosses/zulrah/Fight.Zulrah');
+  const player = await bearer(t);
+  const fight = Fight.start(player, { rotation: 0 });
+  t.after(() => fight.end());
+  until(() => fight.zulrah, 20, 'Zulrah rises', player);
+  stand(player, [2272, 3074]);
+  fight.random = () => 0;
+  return { player, zulrah: fight.zulrah, tail() {
+    fight.tailTarget = player.getLocation().clone();
+    fight.strikeTail();
+  } };
+}
+
 /** A Fortis Colosseum run in its first wave, with `modifier` chosen before it. */
 async function colosseum(t, modifier) {
   const Run = unit('minigames/colosseum/Run.Colosseum');
@@ -268,6 +314,37 @@ const BOSSES = {
     const { player } = await entryMode(t);
     return [player, () => ticks(10, player)];
   },
+  "the Theatre of Blood: a support of the Nylocas' room, while others stand": async (t) => {
+    const { room, player } = await theatre(t, 'NYLOCAS');
+    return [player, () => {
+      const [support] = room.supports.values();
+      assert.ok(room.supports.size > 1);
+      support.setHitpoints(0);
+      ticks(8, player);
+    }];
+  },
+  "the Theatre of Blood's Entry Mode: a support of the Nylocas' room": async (t) => {
+    const { raid, player, Entry } = await entryMode(t);
+    Object.assign(raid, { room: 2, started: false, boss: null });
+    Entry.startRoom(raid);
+    return [player, () => {
+      const pillar = raid.pillars.find((each) => each.getHitpoints() > 0);
+      pillar.setHitpoints(1);
+      const beside = pillar.getLocation().transform(-2, 0);
+      Entry.splitNylocas(raid, { getLocation: () => beside }, { big: true, pillarTarget: pillar });
+      until(() => pillar.getHitpoints() <= 0, 40, 'it falls', player);
+      ticks(1, player);
+      assert.deepEqual(player.dealt.map(([damage]) => damage), [30], 'on the one who let it');
+    }];
+  },
+  "the Tombs of Amascut: an orb for the Wardens": async (t) => {
+    const { room, player } = await tombs(t, 'WARDENS_P1');
+    return [player, () => {
+      stand(player, [3805, 5154, 1]); // where they come out
+      room.orbTicks = 0;
+      ticks(2, player);
+    }];
+  },
   "the Tombs of Amascut: Akkha's detonation": async (t) => {
     const { room, player, party: [, other] } = await tombs(t, 'HET_BOSS', 2);
     return [player, () => {
@@ -278,13 +355,7 @@ const BOSSES = {
     }];
   },
   "the Chambers of Xeric: the Great Olm's life siphon": async (t) => {
-    const { raid, player } = await chambers(t, 'TEKTON');
-    const room = raid.olmRoom;
-    room.attack = () => {};
-    Object.assign(room, { risen: true, phase: room.totalPhases });
-    player.moveTo(raid.map.landing(raid.map.olmCentre));
-    room.rise();
-    until(() => !room.rising && room.head?.isRegistered(), 40, 'the Olm rises', player);
+    const { room, player } = await olm(t);
     return [player, () => {
       room.lifeSiphon();
       ticks(10, player);
@@ -365,6 +436,15 @@ const SCRIPTED = {
       ticks(2, player);
     }];
   },
+  "the Theatre of Blood: the last support of the Nylocas' room": async (t) => {
+    const { room, player } = await theatre(t, 'NYLOCAS');
+    return [player, () => {
+      const [[last, support]] = room.supports;
+      for (const key of [...room.supports.keys()]) if (key !== last) room.supports.delete(key);
+      support.setHitpoints(0);
+      World.until(() => player.getHitpoints() <= 0, 8);
+    }];
+  },
   "the Tombs of Amascut: a beam of Het's puzzle": async (t) => {
     const { room, player } = await tombs(t, 'HET_PUZZLE');
     return [player, () => {
@@ -386,6 +466,14 @@ const SCRIPTED = {
       until(() => room.focus?.isRegistered(), 40, 'an orb', player);
       player.moveTo(room.focus.getLocation().clone());
       ticks(3, player);
+    }];
+  },
+  "the Chambers of Xeric: a pool of the Great Olm's acid": async (t) => {
+    const { room, player } = await olm(t);
+    return [player, () => {
+      room.addPool(player.getLocation());
+      ticks(3, player);
+      assert.equal(player.isPoisoned(), true, 'which poisons');
     }];
   },
   "the Fortis Colosseum: a swarm of bees": async (t) => {
@@ -455,4 +543,208 @@ for (const [name, setup] of Object.entries(BOSSES)) {
 }
 for (const [name, setup] of Object.entries(SCRIPTED)) {
   test(`Block takes nothing off ${name}`, async (t) => uncut(...await setup(t)));
+}
+
+// ---------------------------------------------------------------- a hit for more than they have left
+
+test("Zulrah's tail kills on Block when what is left of it still would, and Vengeance returns three quarters of that", async (t) => {
+  const { player, zulrah: snake, tail } = await zulrah(t);
+  const { EffectSpells } = require('../dist/game/content/combat/magic/EffectSpells');
+  for (const rune of ['ASTRAL_RUNE', 'DEATH_RUNE', 'EARTH_RUNE']) player.getInventory().adds(core.ItemIdentifiers[rune], 10);
+  player.setSpellbook(EffectSpells.VENGEANCE.getSpellbook());
+  EffectSpells.handleSpell(player, EffectSpells.VENGEANCE.spellId());
+  assert.equal(player.hasVengeanceReturn(), true, player.messages.at(-1));
+  player.dealt.length = 0;
+  player.setHitpoints(15);
+  tail();
+  World.tick();
+  assert.deepEqual([player.dealt, player.getHitpoints()], [[[20, 15]], 0], '16 of the 20 is left');
+  const returned = snake.getCombat().getHitQueue().getLastAppliedHit();
+  assert.deepEqual([returned.getOrigin(), returned.getDamage()], ['vengeance', 12]);
+});
+
+test("Zulrah's tail leaves somebody on Block with 17 hitpoints on 1", async (t) => {
+  const { player, tail } = await zulrah(t);
+  player.dealt.length = 0;
+  player.setHitpoints(17);
+  tail();
+  World.tick();
+  assert.deepEqual([player.dealt, player.getHitpoints()], [[[20, 16]], 1]);
+});
+
+/** Dreadnoth's room, its slam landing on the player for 40. */
+async function dreadnoth(t) {
+  const { room, player } = await archive(t, 'DREADNOTH', 2);
+  const Shared = unit('minigames/tfa/Shared.FracturedArchive');
+  roll(t, Shared, [20, 40], 40);
+  const healed = [];
+  room.heal = (amount) => healed.push(amount);
+  return { player, healed, slam: () => room.slam(player.getLocation()) };
+}
+
+test("Dreadnoth's slam kills somebody on Block with 10 hitpoints, and heals it by those", async (t) => {
+  const { player, healed, slam } = await dreadnoth(t);
+  player.dealt.length = 0;
+  player.setHitpoints(10);
+  slam();
+  assert.deepEqual([player.dealt, player.getHitpoints(), healed], [[[40, 10]], 0, [10]]);
+});
+
+// ---------------------------------------------------------------- what a boss gets by its hit
+
+/** `Shared.random(min, max)` is `value` for these two bounds, and left alone for any other. */
+function roll(t, Shared, [min, max], value) {
+  const { random } = Shared;
+  t.mock.method(Shared, 'random', (low, high) => (low === min && high === max ? value : random(low, high)));
+}
+
+/**
+ * What `strike` returns on Block, then on Pummel, then on Pummel with fewer hitpoints than the hit is for (`few`), where
+ * the whole hit still counts.
+ */
+async function counted(player, strike, few) {
+  const results = [];
+  const once = async (hitpoints) => {
+    heal(player);
+    player.setHitpoints(hitpoints);
+    results.push(await strike());
+  };
+  await once(HITPOINTS);
+  await choose(player, 'PUMMEL');
+  await once(HITPOINTS);
+  if (few !== undefined) await once(few);
+  return results;
+}
+
+/** Ticks without healing anybody. */
+const pass = (count) => World.tick(count);
+
+/** What a boss, or its fight's helper for it, is healed from now on. */
+function heals(t, owner, name = 'heal') {
+  const healed = [];
+  t.mock.method(owner, name, (...args) => { healed.push(args.at(-1)); });
+  return () => healed.splice(0).filter((amount) => amount > 0);
+}
+
+test("the Maiden is healed by what her blood takes on Block, and drains half of it", async (t) => {
+  const { room, player, Shared } = await theatre(t, 'MAIDEN');
+  const healed = heals(t, Shared);
+  const skills = player.getSkillManager();
+  assert.deepEqual(await counted(player, () => {
+    skills.setCurrentLevel(core.Skill.PRAYER, 99, false);
+    room.splats.clear();
+    room.landSplat(Shared.tileOf(player), { stepped: false, spawned: false });
+    pass(1);
+    room.splats.clear();
+    return [healed(), 99 - skills.getCurrentLevel(core.Skill.PRAYER)];
+  }, 5), [[[8], 4], [[10], 5], [[10], 5]]);
+});
+
+test("Verzik's blood spell heals her by half of what it takes on Block", async (t) => {
+  const { room, player, Shared } = await verzik(t, 2);
+  const healed = heals(t, Shared);
+  roll(t, Shared, [0, room.damages.blood], 30);
+  assert.deepEqual(await counted(player, () => {
+    room.bloodSpell();
+    pass(8);
+    return healed();
+  }, 5), [[12], [15], [15]]);
+});
+
+test("Verzik's tornado heals her by three times what it takes on Block", async (t) => {
+  const { room, player, Shared } = await verzik(t, 3);
+  const healed = heals(t, Shared);
+  const touched = () => {
+    const { x, y } = Shared.tileOf(player);
+    const tornado = room.spawn(room.ids.TORNADO, { x, y, z: 0 }, { scale: false, scripted: true });
+    tornado.__tornado = { target: player };
+    room.minions.add(tornado);
+    pass(1);
+    return healed();
+  };
+  // Half of 99, or 5 of somebody's last 3.
+  assert.deepEqual(await counted(player, touched, 3), [[3 * 39], [3 * 49], [3 * 5]]);
+});
+
+test("the Great Olm's life siphon heals him by five times what it takes on Block", async (t) => {
+  const { room, player } = await olm(t);
+  const Shared = unit('minigames/cox/Shared.ChambersOfXeric');
+  const healed = heals(t, Shared, 'healSplat');
+  roll(t, Shared, [15, 25], 20);
+  assert.deepEqual(await counted(player, () => {
+    room.lifeSiphon();
+    pass(9);
+    return healed();
+  }, 5), [[80], [100], [100]]);
+});
+
+test("the Fortis Colosseum counts, and Blasphemy drains prayer by, what a hit takes on Block", async (t) => {
+  const BLASPHEMY = 4;
+  const { run, player } = await colosseum(t, BLASPHEMY);
+  const skills = player.getSkillManager();
+  assert.deepEqual(await counted(player, () => {
+    skills.setCurrentLevel(core.Skill.PRAYER, 99, false);
+    run.waveDamage = 0;
+    run.hurt(20, 'RED', true);
+    return [run.waveDamage, 99 - skills.getCurrentLevel(core.Skill.PRAYER)];
+  }, 5), [[16, 3], [20, 4], [20, 4]]);
+});
+
+test("the soul fragment Ocellus takes holds what it takes on Block", async (t) => {
+  const { room, player } = await archive(t, 'OCELLUS', 3);
+  Object.assign(room, { phase: 4, current: 'NE', voidFloor: 'near' });
+  stand(player, [4131, 5677, 1]);
+  assert.deepEqual(await counted(player, () => {
+    room.soulFragments(true, 18);
+    room.gen++; // nothing else of it comes
+    return [room.orbs.get(player).amount, HITPOINTS - player.getHitpoints()];
+  }), [[39, 39], [49, 49]]);
+});
+
+test("the Corporeal Beast's dark core heals it by what it takes on Block, and never by more than there was", async (t) => {
+  const DarkCore = unit('bosses/corporealbeast/DarkCore.CorporealBeast');
+  const Shared = unit('bosses/corporealbeast/Shared.CorporealBeast');
+  const player = await bearer(t);
+  const corp = api.spawnNpc({ id: core.NpcIdentifiers.CORPOREAL_BEAST, x: FIELD[0] + 2, y: FIELD[1] + 2, z: 0, wanderRadius: 0 });
+  corp.setNeverAttacks?.(true);
+  t.after(() => { DarkCore.beastDied(corp); api.removeNpc(corp); });
+  t.mock.method(Shared, 'playersNear', () => [player]);
+  t.mock.method(Shared, 'randomInclusive', () => 10);
+  const healed = heals(t, corp);
+  const state = DarkCore.sendOut(corp);
+  until(() => state.landed, 10, 'the core lands', player);
+  assert.deepEqual(await counted(player, () => {
+    healed();
+    state.leechIn = 1;
+    DarkCore.tickCore(state);
+    state.leechIn = Infinity;
+    return healed();
+  }, 4), [[8], [10], [4]]);
+});
+
+/** What each fight's own damage hands back to what heals or drains by it. */
+const DAMAGE = {
+  'the Theatre of Blood': () => unit('minigames/tob/Shared.TheatreOfBlood').bossHit,
+  'the Tombs of Amascut': () => unit('minigames/toa/Shared.TombsOfAmascut').bossHit,
+  'the Chambers of Xeric': () => unit('minigames/cox/Shared.ChambersOfXeric').bossHit,
+  'the Grotesque Guardians': () => unit('bosses/grotesqueguardians/Common.GrotesqueGuardians').hurtPlayer,
+  'the Nightmare': () => unit('bosses/nightmare/Common.Nightmare').damage,
+  'the Phantom Muspah': () => unit('bosses/phantommuspah/Hits.PhantomMuspah').damage,
+  'Yama': () => unit('bosses/yama/Hits.Yama').damage,
+  'the Moons of Peril': () => {
+    const { prototype } = unit('bosses/moonsofperil/Fight.MoonsOfPeril').Fight;
+    return (player, amount) => prototype.hurt.call({ player }, amount, { spared: true });
+  },
+};
+for (const [name, find] of Object.entries(DAMAGE)) {
+  test(`${name}: a hit gives what it takes on Block, and all of it off Block`, async (t) => {
+    const player = await bearer(t);
+    const damage = find();
+    assert.deepEqual(await counted(player, () => {
+      player.dealt.length = 0;
+      const dealt = damage(player, 20);
+      pass(1);
+      return [dealt, player.dealt.slice()];
+    }, 5), [[16, [[20, 16]]], [20, [[20, 20]]], [20, [[20, 5]]]]);
+  });
 }

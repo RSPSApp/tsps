@@ -30,6 +30,7 @@ const { ModifierSet, byKey } = require("./Modifiers.Colosseum");
 const CombatAchievements = require("./CombatAchievements.Colosseum");
 const Scoreboard = require("./Scoreboard.Colosseum");
 const { sendBossKillCount } = require("../../interface/BossKillCount.plugin");
+const { blockNow } = require("../../combat/effects/DinhsBulwark.EquipmentEffects");
 
 const ATTR_RUN = "colosseum:run";
 const WAVE_START_DELAY = 5;
@@ -655,7 +656,7 @@ class ColosseumRun {
     const hit = new HitDamage(amount, HitMask[mask]);
     if (mask !== "GREEN") hit.markMonsterHit();
     this.player.getCombat().getHitQueue().addPendingDamage([hit]);
-    Effects.damageTaken(this, amount, fromEnemy);
+    Effects.damageTaken(this, blockNow(this.player, hit).getDamage(), fromEnemy);
   }
 
   completeWave() {

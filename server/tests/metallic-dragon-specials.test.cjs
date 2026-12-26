@@ -315,6 +315,28 @@ test("Life Leech: up to 40 through Protect from Missiles, 2 ticks after launch, 
   assert.equal(healed, damage, "Wiki: heals for 100% of the damage dealt; rec 1851: on the launch tick");
 });
 
+test("Life Leech for more than the player has left: Vengeance returns three quarters of the whole roll (docs/vengeance.md)", (t) => {
+  always(t, Specials.Attack.BOLT);
+  const f = fight(t, { ...RUNE_FIGHT, hitpoints: 30 });
+  f.keep.hitpoints = 0;
+  sureHits.add(f.dragon);
+  t.mock.method(core.Misc, "randomInclusive", (_min, max) => max); // the leech rolls its 40
+  const returned = [];
+  t.mock.method(core.CombatFactory, "handleVengeance", (player, attacker, damage) => {
+    if (player === f.p) returned.push([attacker, damage]);
+  });
+  f.p.setHasVengeance(true);
+  const launch = firstAttack(f);
+  forced = Specials.Attack.MELEE;
+  f.dragon.getCombat().reset();
+  f.turn(3);
+  onlyOneAttack(f);
+  assert.deepEqual(hitsFrom(f, launch + 1, launch + 3).map(([, damage]) => damage), [30], "control: capped at the 30 left");
+  assert.equal(returned.length, 1);
+  assert.equal(returned[0][0], f.dragon);
+  assert.equal(returned[0][1], 40, "what it rolled, of which handleVengeance takes the 75%");
+});
+
 test("each shot lands floor(end / 30) ticks after launch (isolated attacks in rec 579/1851), within the Wiki's max for the style", (t) => {
   // rec 579, isolated attacks: dragonfire 54 ending at 56 hit at +1 (128), 66 at +2 (212), 116 at +3 (49); magic 165 at 56
   // +1, 61-86 +2; ranged 27 at 90 +3 (326). Projectile.ticksToLand's ceil would be a tick late for all but ranged.

@@ -6,6 +6,7 @@
  */
 const CameraShake = require("../../interface/CameraShake.plugin");
 const Common = require("./Common.Yama");
+const { blockNow } = require("../../combat/effects/DinhsBulwark.EquipmentEffects");
 
 const BURN_VARBIT = 10964;
 const BURN_HITSPLAT_VARBIT = 10965;
@@ -123,13 +124,15 @@ function strikeLands({ player, hit }) {
 function damage(player, amount, { soaked = false, splat = null, source, whole = false } = {}) {
   const { HitDamage, HitMask } = Common.core;
   const value = Math.max(0, Math.floor(amount));
-  felt(player, value, source);
   const part = new HitDamage(value, value > 0 ? HitMask.RED : HitMask.BLUE);
   if (!splat) part.markAttack(); // the burn is no attack
   part.markMonsterHit(!whole);
   if (soaked) glyphSplat(part);
   else if (splat && value > 0) part.setSplatTypes?.(splat.mine, splat.others);
+  const dealt = blockNow(player, part).getDamage();
+  felt(player, dealt, source);
   player.getCombat().getHitQueue().addPendingDamage([part]);
+  return dealt;
 }
 
 /**

@@ -6,6 +6,7 @@
  */
 const { isPoweredStaffSpell } = require("../../items/PoweredStaff");
 const Entering = require("../../combat/EnteringInCombat");
+const { blockNow } = require("../../combat/effects/DinhsBulwark.EquipmentEffects");
 const RAIDS = new WeakMap();
 const NPC_RAIDS = new WeakMap();
 const PARTY_ATTRIBUTE = "tob:entry-party";
@@ -140,14 +141,20 @@ const roll = max => Math.floor(Math.random() * (max + 1));
 const alive = npc => npc && npc.getHitpoints() > 0;
 const distance = (a,b) => Math.max(Math.abs(a.getX()-b.getX()),Math.abs(a.getY()-b.getY()));
 /** The room's damage: a maze's, a rebound's, a pool's of poison. A boss's hit is `bossHit`. */
-function damage(player, amount, { monster = false } = {}) {
+function damage(player, amount) {
   if (amount <= 0 || player.getHitpoints() <= 0) return;
-  const hit = new core.HitDamage(amount, core.HitMask.RED);
-  if (monster) hit.markMonsterHit();
-  player.getCombat().getHitQueue().addPendingDamage([hit]);
+  player.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(amount, core.HitMask.RED)]);
 }
-/** `damage` that is a boss's or its fight's hit, which Block on Dinh's bulwark reduces (HitDamage.markMonsterHit). */
-function bossHit(player, amount) { damage(player, amount, { monster: true }); }
+/**
+ * `damage` that is a boss's or its fight's hit, which Block on Dinh's bulwark reduces (HitDamage.markMonsterHit). Returns
+ * what Block leaves of it, for what a boss gets by it.
+ */
+function bossHit(player, amount) {
+  if (amount <= 0 || player.getHitpoints() <= 0) return 0;
+  const hit = blockNow(player, new core.HitDamage(amount, core.HitMask.RED).markMonsterHit());
+  player.getCombat().getHitQueue().addPendingDamage([hit]);
+  return hit.getDamage();
+}
 function restore(player) {
   player.setHitpoints(player.getSkillManager().getMaxLevel(core.Skill.HITPOINTS));
   player.getSkillManager().setCurrentLevel(core.Skill.PRAYER, player.getSkillManager().getMaxLevel(core.Skill.PRAYER), true);
@@ -298,7 +305,7 @@ function maiden(raid) {
       });
     }else {
       boss.performAnimation(new core.Animation(8091)); projectile(raid,1577);
-      later(raid,2,()=>{const hit=protection(p,2)?0:roll(20);bossHit(p,hit);if(raid.attacks%4===0)p.getSkillManager().decreaseCurrentLevel(core.Skill.STRENGTH,Math.ceil(hit/4),1);});
+      later(raid,2,()=>{const hit=bossHit(p,protection(p,2)?0:roll(20));if(raid.attacks%4===0)p.getSkillManager().decreaseCurrentLevel(core.Skill.STRENGTH,Math.ceil(hit/4),1);});
     }
   }
   if(raid.threshold<3 && boss.getHitpoints()/boss.getMaxHitpoints()<=[0.7,0.5,0.3][raid.threshold]) {
@@ -431,7 +438,7 @@ function nylocas(raid) {
       approachNylocas(npc,target);
     }else if(raid.tick%3===0) {
       if(target===raid.player)attackNylocas(npc,target,d.style);
-      else {target.setHitpoints(target.getHitpoints()-1);if(!alive(target))damage(raid.player,30);}
+      else {target.setHitpoints(target.getHitpoints()-1);if(!alive(target))bossHit(raid.player,30);}
     }
   }
   if(raid.mode==="bmr") {
@@ -575,7 +582,7 @@ function verzik(raid) {
   if(alive(raid.tornado)&&raid.tick%2===0) {
     const t=raid.tornado.getLocation(),dest=p.getLocation();raid.tornado.moveTo(t.transform(Math.sign(dest.getX()-t.getX()),Math.sign(dest.getY()-t.getY())));
     graphic(p,1602,raid.tornado.getLocation());
-    if(distance(t,dest)<=1){const amount=Math.floor(p.getHitpoints()/2);bossHit(p,amount);b.heal(amount);}
+    if(distance(t,dest)<=1)b.heal(bossHit(p,Math.floor(p.getHitpoints()/2)));
   }
   if(raid.tick%(enrage?5:7))return;
   if(++raid.attacks%5) {
@@ -613,7 +620,10 @@ function process(raid) {
   const due=raid.effects.filter(e=>e.at<=raid.tick);raid.effects=raid.effects.filter(e=>e.at>raid.tick);for(const e of due)e.fn();
   for(const pool of [...raid.pools]) {
     if(pool.until&&raid.tick>=pool.until){removeObject(raid,pool.o);raid.pools.splice(raid.pools.indexOf(pool),1);continue;}
-    if(distance(raid.player.getLocation(),loc(pool.tile))===0){(pool.heal?bossHit:damage)(raid.player,pool.amount);if(pool.heal&&alive(raid.boss))raid.boss.heal(pool.amount);}
+    if(distance(raid.player.getLocation(),loc(pool.tile))===0){
+      if(!pool.heal)damage(raid.player,pool.amount);
+      else {const dealt=bossHit(raid.player,pool.amount);if(alive(raid.boss))raid.boss.heal(dealt);}
+    }
   }
   [maiden,bloat,nylocas,sotetseg,xarpus,verzik][raid.room](raid);
   if(alive(raid.boss))raid.player.getPacketSender().sendVarbit(6448,Math.floor(100*(1-raid.boss.getHitpoints()/raid.boss.getMaxHitpoints())));

@@ -209,7 +209,8 @@ module.exports = function registerFight(api) {
         if (sound === null) PlayerHitSounds.playOwnHurtSound(player);
         else player.getPacketSender().sendSoundEffect(sound, 1, 0, 255);
       });
-      if (splat !== null) hit.setSplatTypes(splat, splat);
+      // The pools' venom splat: Block on Dinh's bulwark doesn't cut a pool of poison.
+      if (splat !== null) hit.setSplatTypes(splat, splat).markMonsterHit(false);
       player.getCombat().getHitQueue().addPendingDamage([hit]);
     }
 

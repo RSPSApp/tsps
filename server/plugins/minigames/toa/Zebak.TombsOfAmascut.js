@@ -596,9 +596,9 @@ class ZebakRoom extends Raid.Room {
       if (state.delay > 0) continue;
       for (const player of players) {
         if (!withinReach(cloud, player)) continue;
-        Shared.bossHit(player, 2);
+        const drained = Shared.bossHit(player, 2);
         this.failPerfect(player, "was hit by a blood spawn.");
-        cloud.setHitpoints(Math.min(cloud.getMaxHitpoints(), cloud.getHitpoints() + 2));
+        cloud.setHitpoints(Math.min(cloud.getMaxHitpoints(), cloud.getHitpoints() + drained));
       }
     }
   }

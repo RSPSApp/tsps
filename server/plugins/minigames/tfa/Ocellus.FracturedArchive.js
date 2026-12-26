@@ -1364,8 +1364,7 @@ class OcellusRoom extends Raid.Room {
     this.at(ticks, () => this.boss.performGraphicInSlot(2, Shared.gfx(-1)));
     this.orbs = new Map();
     for (const player of this.fighters()) {
-      const stolen = Math.floor(player.getHitpoints() / 2);
-      Shared.damageNow(player, stolen);
+      const stolen = Shared.damageNow(player, Math.floor(player.getHitpoints() / 2));
       player.performGraphic(spot("vfx_ocellus_soul_fragment_player_idle"));
       const [tile] = this.randomTiles((t) => p3Quadrant(t) === this.current && this.safeFromVoid(t) && Shared.distanceTo(player, t) >= 3, 1);
       if (!tile) continue;

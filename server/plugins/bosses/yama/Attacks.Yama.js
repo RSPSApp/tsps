@@ -273,10 +273,9 @@ function stomp(fight) {
       Glyphs.blocked(fight, "shadow");
       return;
     }
-    const value = Hits.randomInt(0, spec.maxHit);
-    Hits.damage(player, value, { source: "shadow" });
+    const dealt = Hits.damage(player, Hits.randomInt(0, spec.maxHit), { source: "shadow" });
     Hits.root(player, spec.rootTicks);
-    Hits.drainPrayer(player, value * spec.prayerDrainShare);
+    Hits.drainPrayer(player, dealt * spec.prayerDrainShare);
   });
 }
 

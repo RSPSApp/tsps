@@ -85,6 +85,15 @@ function blockDirectDamage({ target, hit }) {
   if (target.isPlayer() && !asked.has(hit) && hit.isMonsterHit()) blockDamage(target, hit, { attacker: hit.getSource() });
 }
 
+/**
+ * For a fight that goes on from what its hit deals (a heal, a drain, a count, Vengeance): Block takes its share of `hit`
+ * now, as it is dealt, and not again as it lands. Returns the hit, unchanged for anybody who isn't on Block.
+ */
+function blockNow(player, hit) {
+  if (api) blockDirectDamage({ target: player, hit }); // this plugin may be switched off
+  return hit;
+}
+
 /** Only an attack of the wearer's own has a method: Retribution, a cannon and the like ask without one. */
 function refuseAttack(event) {
   const { attacker, method } = event;
@@ -126,3 +135,4 @@ module.exports = function registerDinhsBulwarkEffects(pluginApi) {
 };
 
 module.exports.wearsBulwark = wearsBulwark;
+module.exports.blockNow = blockNow;

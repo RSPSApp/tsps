@@ -499,7 +499,10 @@ class NylocasRoom extends Raid.Room {
     player.performGraphic(Shared.gfx(GRAPHIC.ROCK, { delay: FLIGHT.rock.delay + FLIGHT.rock.duration }));
     Shared.areaSound(this.area, player, SOUND.ROCK, FLIGHT.rock.delay + FLIGHT.rock.duration);
     this.later(ticks, () => {
-      if (this.reaches(player)) Shared.damage(player, last ? player.getHitpoints() : Shared.random(1, COLLAPSE.max));
+      if (!this.reaches(player)) return;
+      // The last support's is the room's end, which nothing reduces.
+      if (last) Shared.damage(player, player.getHitpoints());
+      else Shared.bossHit(player, Shared.random(1, COLLAPSE.max));
     });
   }
 

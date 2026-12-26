@@ -160,26 +160,38 @@ function startEcho(request) {
   });
 }
 
-function beginEcho(player) {
-  if (echoSessions.has(player)) return;
+function echoLair(player) {
+  const { PrivateArea, Boundary } = core;
+  return new (class extends PrivateArea {
+    constructor() { super([new Boundary(2240, 2303, 4672, 4735, 0)]); }
+    isMulti() { return true; }
+    postLeave(mobile, logout) {
+      if (mobile === player) {
+        if (logout) player.setLocation(new Location(...SPIDER_ROOM_LEVER_LANDING));
+        const current = echoSessions.get(player);
+        if (current?.area === this) endEcho(current);
+      }
+      super.postLeave(mobile, logout);
+    }
+  })();
+}
+
+// Keep the lair and its loot, but give each King its own claim and combat state.
+// Old breath callbacks still point to the completed fight, even on a fast respawn.
+function beginEcho(player, previous) {
+  if (echoSessions.get(player) !== previous) return;
+  if (previous) {
+    if (previous.ended || player.getPrivateArea() !== previous.area || player.getHitpoints() <= 0) return;
+    api.emitCustomEvent("echo-boss:release", { player, token: previous.token });
+    previous.token = null;
+  }
   const claim = { player, boss: ECHO_BOSS, token: null };
   api.emitCustomEvent("echo-boss:claim", claim);
   if (!claim.token) return;
   const session = { player, token: claim.token, variant: "echo", role: "boss", npc: null, ended: false };
   echoSessions.set(player, session);
   try {
-    const { PrivateArea, Boundary } = core;
-    session.area = new (class extends PrivateArea {
-      constructor() { super([new Boundary(2240, 2303, 4672, 4735, 0)]); }
-      isMulti() { return true; }
-      postLeave(mobile, logout) {
-        if (mobile === player) {
-          if (logout) player.setLocation(new Location(...SPIDER_ROOM_LEVER_LANDING));
-          endEcho(session);
-        }
-        super.postLeave(mobile, logout);
-      }
-    })();
+    session.area = previous?.area ?? echoLair(player);
     session.npc = api.spawnNpc({ id: core.NpcIdentifiers.KING_BLACK_DRAGON, x: 2269, y: 4697, z: 0, owner: player, ownerOnly: true, wanderRadius: 0 });
     if (!session.npc) throw new Error("Echo KBD spawn failed");
     session.npc.__skipDefaultRespawn = true;
@@ -189,6 +201,7 @@ function beginEcho(player) {
     api.emitCustomEvent("echo-boss:configure", configure);
     if (!configure.configured) throw new Error("Echo KBD could not be configured");
     Echo.begin(session);
+    if (previous) return;
     session.area.enter(player);
     player.moveTo(new Location(...KING_BLACK_DRAGON_LAIR));
     player.setAttribute(ECHO_INSIDE_ATTRIBUTE, true);
@@ -203,21 +216,27 @@ function beginEcho(player) {
 function endEcho(session) {
   if (!session || session.ended) return;
   session.ended = true;
+  if (session.pools) Echo.clearPools(session);
   echoSessions.delete(session.player);
   session.player.setAttribute(ECHO_INSIDE_ATTRIBUTE, null);
   session.player.getCombat().reset();
   session.player.getCombat().getHitQueue().clear();
   session.npc?.getCombat().reset();
   session.npc?.getCombat().getHitQueue().clear();
-  session.area?.destroy();
-  api.emitCustomEvent("echo-boss:release", { player: session.player, token: session.token });
+  if (session.area) {
+    core.TaskManager.cancelTasks(session.area);
+    session.area.destroy();
+  }
+  if (session.token) api.emitCustomEvent("echo-boss:release", { player: session.player, token: session.token });
 }
 
 function echoDeath({ npc }) {
   const session = npc?.__kbdEchoSession;
   if (!session || session.ended || session.completed || npc !== session.npc) return; // the brood's deaths do not complete the fight
   session.completed = true;
+  Echo.clearPools(session);
   api.emitCustomEvent("echo-boss:completed", { player: session.player, boss: ECHO_BOSS, token: session.token, npcs: [npc], location: Projectile.centreOf(npc) });
+  Instance.scheduleRespawn(session.area, npc, () => beginEcho(session.player, session));
 }
 function echoLogout({ player }) {
   const session = echoSessions.get(player);
@@ -370,7 +389,7 @@ function combatClass(pluginApi) {
       const echo = character.__kbdEchoSession;
       if (echo && echo.npc === character && !Echo.isStandard(echo)) return [];
       // The burn lands when the fire does, not before it.
-      const hitDelay =
+      const hitDelay = echo?.npc === character ? Echo.flightTicks(echo) :
         this.currentAttackType === CombatType.MAGIC ? Projectile.arrivalTicks(character, target) : 1;
       if (this.currentAttackType !== CombatType.MAGIC) {
         return [new PendingHit(character, target, this, hitDelay)];

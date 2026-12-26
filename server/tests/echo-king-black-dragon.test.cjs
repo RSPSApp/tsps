@@ -14,24 +14,37 @@ const { Player } = require("../dist/game/entity/impl/player/Player");
 
 let core;
 let Echo;
-const handlers = { attackSpeed: null, damage: null, providers: [] };
-const lent = { drained: [], frozen: [], venom: 0 };
+let BossMethod;
+const Pacts = require("../plugins/modes/leaguepacts/Common.LeaguePacts");
+const { World } = require("../dist/game/World");
+const handlers = { attackSpeed: null, providers: [] };
+const lent = { drained: [], frozen: [] };
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   core = PluginManager.getCoreApi();
   core.RegionManager.init();
+  const api = PluginManager.createApi("EchoKbdTest");
+  api.onCustomEvent("league:profile", (query) => { query.league = 6; });
+  Pacts.init(api);
+  require("../plugins/modes/leaguepacts/Melee.LeaguePacts")(api);
+  require("../plugins/bosses/KingBlackDragon.plugin").register({
+    ...api,
+    registerNpcCombatMethodProvider: (ids, method) => {
+      if (ids.includes(core.NpcIdentifiers.KING_BLACK_DRAGON)) BossMethod = method;
+    },
+  });
   Echo = require("../plugins/bosses/kingblackdragon/Echo.KingBlackDragon");
   Echo.init({
     core,
     onAttackSpeed: (handler) => { handlers.attackSpeed = handler; },
-    onCombatHitDamage: (handler) => { handlers.damage = handler; },
+    onCustomEvent() {}, // The boss plugin above registered the real final-damage listener.
     registerNpcCombatMethodProvider: (ids, method) => handlers.providers.push({ ids, method }),
     spawnNpc: ({ id, x, y }) => { const npc = core.NPC.create(id, new core.Location(x, y, 0)); npc.setRegistered(true); return npc; },
   }, {
     drain: (player, amount) => lent.drained.push(amount),
     freeze: (player, ticks) => lent.frozen.push(ticks),
-    envenom: () => { lent.venom++; },
+    envenom: (player) => core.CombatFactory.poisonEntity(player, 6, 2),
     dragonfire: () => 10,
   });
 });
@@ -42,21 +55,35 @@ const KBD = () => core.NpcIdentifiers.KING_BLACK_DRAGON;
 function fight(x = 2270, y = 4690) {
   const player = new Player(null);
   player.setLocation(new core.Location(x, y, 0));
-  const sender = new Proxy({}, { get: () => () => sender });
+  player.setIndex(3);
+  player.needsPlacement = false;
+  player.getSkillManager().setCurrentLevels(core.Skill.HITPOINTS, 99, false);
+  const graphics = [], shots = [];
+  const sender = new Proxy({
+    sendGraphic: (graphic, tile) => graphics.push([graphic.id, tile.getX(), tile.getY()]),
+    sendProjectile: (from, to, _offset, end, id, _height, landing, lock, start) =>
+      shots.push({ x: to.getX(), y: to.getY(), id, start, end, lock, landing }),
+  }, { get: (obj, name) => obj[name] ?? (() => sender) });
   player.getPacketSender = () => sender;
   player.messages = [];
   player.sendMessage = (text) => player.messages.push(text);
-  const dealt = [];
+  const dealt = [], splats = [];
   const queue = player.getCombat().getHitQueue();
-  queue.addPendingDamage = (damages) => dealt.push(...damages.map((damage) => damage.getDamage()));
+  queue.addPendingDamage = (damages) => {
+    dealt.push(...damages.map((damage) => damage.getDamage()));
+    splats.push(...damages.map((damage) => damage.getSplatType(true)));
+  };
   const npc = core.NPC.create(KBD(), new core.Location(2269, 4697, 0));
   npc.setRegistered(true);
   npc.setMaxHitpoints(840);
   npc.setHitpoints(840);
-  const session = { player, npc, ended: false, area: { add() {} } };
+  const area = new core.PrivateArea([new core.Boundary(2240, 2303, 4672, 4735, 0)]);
+  area.add(player);
+  area.add(npc);
+  const session = { player, npc, ended: false, area };
   npc.__kbdEchoSession = session;
   Echo.begin(session);
-  return { player, npc, session, dealt };
+  return { player, npc, session, dealt, splats, graphics, shots };
 }
 
 const ticks = (count) => { for (let i = 0; i < count; i++) core.TaskManager.process(); };
@@ -78,7 +105,8 @@ test("explosive dragonfire hurts the player who stays on the tile and misses one
   assert.equal(stayer.dealt.length, 1);
   assert.ok(stayer.dealt[0] >= 12 && stayer.dealt[0] <= 18, "about 15");
   const mover = fight();
-  Echo.start({ ...mover.session, attack: "explosive" }, mover.npc, mover.player);
+  mover.session.attack = "explosive";
+  Echo.start(mover.session, mover.npc, mover.player);
   mover.player.setLocation(new core.Location(2273, 4690, 0));
   ticks(5);
   assert.deepEqual(mover.dealt, [], "moved off the X before it landed");
@@ -104,41 +132,52 @@ test("the enrage reaches breaths already in the air (Wiki: mid-flight)", () => {
 test("shocking breath drains 7 from every stat each tick the player stands in it, 3 ticks (12 enraged)", () => {
   const normal = fight();
   lent.drained.length = 0;
-  Echo.start({ ...normal.session, attack: "shock" }, normal.npc, normal.player);
+  normal.session.attack = "shock";
+  Echo.start(normal.session, normal.npc, normal.player);
   ticks(8);
   assert.deepEqual(lent.drained, [7, 7, 7], "three ticks");
+  assert.deepEqual(normal.dealt, [7, 7, 7], "Hitpoints drain once per tick through combat");
   const enraged = fight();
   enraged.session.enraged = true;
   lent.drained.length = 0;
-  Echo.start({ ...enraged.session, attack: "shock" }, enraged.npc, enraged.player);
+  enraged.session.attack = "shock";
+  Echo.start(enraged.session, enraged.npc, enraged.player);
   ticks(20);
   assert.equal(lent.drained.length, 12, "twelve ticks once enraged");
+  assert.deepEqual(enraged.dealt, Array(12).fill(7));
 });
 
 test("icy breath freezes a player left on the tile; toxic breath envenoms and splashes droplets; corrupting breath turns prayers off", () => {
   const icy = fight();
   lent.frozen.length = 0;
-  Echo.start({ ...icy.session, attack: "ice" }, icy.npc, icy.player);
+  icy.session.attack = "ice";
+  Echo.start(icy.session, icy.npc, icy.player);
   ticks(4);
   assert.deepEqual(lent.frozen, [10]);
   const moved = fight();
   lent.frozen.length = 0;
-  Echo.start({ ...moved.session, attack: "ice" }, moved.npc, moved.player);
+  moved.session.attack = "ice";
+  Echo.start(moved.session, moved.npc, moved.player);
   moved.player.setLocation(new core.Location(2272, 4690, 0));
   ticks(4);
   assert.deepEqual(lent.frozen, [], "one tile away is enough");
   const venom = fight();
-  lent.venom = 0;
-  Echo.start({ ...venom.session, attack: "toxic" }, venom.npc, venom.player);
+  venom.session.attack = "toxic";
+  Echo.start(venom.session, venom.npc, venom.player);
   ticks(5);
-  assert.ok(lent.venom >= 1, "the glob envenoms on contact");
+  assert.equal(venom.player.isVenomed(), true, "the glob envenoms on contact");
+  venom.session.ended = true;
   const prayers = fight();
   let deactivated = 0;
   const original = core.PrayerHandler.deactivatePrayers;
   core.PrayerHandler.deactivatePrayers = () => { deactivated++; };
   try {
-    Echo.start({ ...prayers.session, attack: "corrupt" }, prayers.npc, prayers.player);
-    ticks(5);
+    prayers.session.attack = "corrupt";
+    Echo.start(prayers.session, prayers.npc, prayers.player);
+    prayers.player.setLocation(new core.Location(2272, 4690, 0));
+    ticks(2);
+    assert.equal(deactivated, 0);
+    ticks(1);
   } finally {
     core.PrayerHandler.deactivatePrayers = original;
   }
@@ -148,6 +187,7 @@ test("icy breath freezes a player left on the tile; toxic breath envenoms and sp
 
 test("at half health four Echo black dragons rise and the dragon takes no damage until they are dead, then it enrages", () => {
   const { session, npc } = fight();
+  npc.setLocation(new core.Location(2274, 4693, 0)); // Lured away from spawn.
   npc.setHitpoints(430);
   ticks(1);
   assert.equal(session.risen, false, "just over half: not yet");
@@ -158,11 +198,23 @@ test("at half health four Echo black dragons rise and the dragon takes no damage
   assert.equal(session.shielded, true);
   const [dragon] = session.dragons;
   assert.deepEqual([dragon.getMaxHitpoints(), dragon.getHitpoints()], [190, 190], "the Wiki's 190 hitpoints");
-  const hit = { target: npc, damage: { setDamage(value) { this.value = value; } } };
-  handlers.damage(hit);
-  assert.equal(hit.damage.value, 0, "invulnerable while the brood lives");
-  for (const each of session.dragons) each.setHitpoints(0);
+  assert.deepEqual(session.dragons.map((d) => [d.getLocation().getX(), d.getLocation().getY()]),
+    [[2283, 4705], [2262, 4704], [2262, 4688], [2284, 4688]]);
+  assert.equal(npc.isTakingNoDamage(), true);
+  const blocked = new core.PendingHit(session.player, npc, core.CombatFactory.RANGED_COMBAT, { statusDamage: true, damage: 30, delay: 0 });
+  blocked.setTotalDamage(40);
+  assert.equal(blocked.getTotalDamage(), 0, "a later damage modifier cannot revive a shielded roll");
+  npc.decrementHealth(new core.HitDamage(30, core.HitMask.RED));
+  npc.decrementHealth(new core.HitDamage(30, core.HitMask.RED).markCounted());
+  assert.equal(npc.getHitpoints(), 420, "direct damage and hits rolled before the shield are both blocked");
+  for (const each of session.dragons.slice(1)) each.setHitpoints(0);
   ticks(1);
+  assert.equal(npc.isTakingNoDamage(), true, "the last living dragon still shields the King");
+  dragon.setHitpoints(0);
+  ticks(1);
+  assert.equal(npc.isTakingNoDamage(), false);
+  npc.decrementHealth(new core.HitDamage(30, core.HitMask.RED));
+  assert.equal(npc.getHitpoints(), 390);
   assert.equal(session.shielded, false);
   assert.equal(session.enraged, true);
   const speed = { attacker: npc, speed: 4 };
@@ -183,8 +235,174 @@ test("the dragon's explosive blast and shock hurt the brood 15-20, and the Echo 
   queue.addPendingDamage = (damages) => dealt.push(...damages.map((damage) => damage.getDamage()));
   const at = dragon.getLocation();
   player.setLocation(new core.Location(at.getX() + 1, at.getY() + 1, 0));
-  Echo.start({ ...session, attack: "explosive" }, npc, player);
+  session.attack = "explosive";
+  Echo.start(session, npc, player);
   ticks(5);
   assert.ok(dealt.length >= 1 && dealt.every((amount) => amount >= 15 && amount <= 20), JSON.stringify(dealt));
   assert.deepEqual(handlers.providers[0].ids, [14146, 15610]);
+});
+
+test("only standard and corrupting fire follow the player, with fixed flight and hit delays in both phases", (t) => {
+  const { session, player, npc, shots } = fight();
+  t.mock.method(World, "forEachNetworkPlayer", (send) => send(player));
+  const method = new BossMethod();
+  const ids = { standard: 393, explosive: 393, shock: 396, ice: 395, toxic: 394, corrupt: 1471 };
+  for (const enraged of [false, true]) {
+    session.enraged = enraged;
+    const delay = enraged ? 2 : 3;
+    for (const attack of Echo.ATTACKS) {
+      session.attack = attack;
+      method.start(npc, player);
+      const tracking = attack === "standard" || attack === "corrupt";
+      assert.deepEqual(shots.at(-1), {
+        x: 2270, y: 4690, id: ids[attack], start: 0, end: delay * 30,
+        lock: tracking ? -4 : 0, landing: tracking ? 31 : 0,
+      }, attack);
+      const hits = method.hits(npc, player);
+      assert.deepEqual(hits.map((hit) => hit.getDelay()), attack === "standard" ? [delay] : []);
+    }
+  }
+  session.ended = true;
+  ticks(3);
+});
+
+test("shock starts at impact, ice leaves a block even on a miss and both use the launch tile", () => {
+  for (const enraged of [false, true]) {
+    const { session, player, npc, graphics } = fight();
+    session.enraged = enraged;
+    session.attack = "shock";
+    lent.drained.length = 0;
+    Echo.start(session, npc, player);
+    ticks(enraged ? 1 : 2);
+    assert.deepEqual(graphics, []);
+    assert.deepEqual(lent.drained, []);
+    ticks(1);
+    assert.deepEqual(lent.drained, [7]);
+    assert.deepEqual(graphics, Echo.crossTiles({ x: 2270, y: 4690 }).map(({ x, y }) => [2429, x, y]));
+    ticks(12);
+    assert.equal(lent.drained.length, enraged ? 12 : 3);
+    assert.equal(graphics.length, (enraged ? 12 : 3) * 5);
+    session.attack = "ice";
+    Echo.start(session, npc, player);
+    player.setLocation(new core.Location(2271, 4690, 0));
+    ticks(enraged ? 2 : 3);
+    assert.deepEqual(graphics.at(-1), [369, 2270, 4690]);
+    session.ended = true;
+  }
+});
+
+test("venom splits on impact, lands two ticks later and each private pool lasts 150 ticks", (t) => {
+  const { session, npc, player, graphics, shots } = fight();
+  t.mock.method(World, "forEachNetworkPlayer", (send) => send(player));
+  session.attack = "toxic";
+  Echo.start(session, npc, player);
+  ticks(2);
+  assert.equal(session.pools.size, 0);
+  ticks(1);
+  assert.equal(session.pools.size, 1);
+  assert.equal(shots.length, 5);
+  for (const glob of shots.slice(1)) {
+    assert.deepEqual([glob.id, glob.end, glob.lock], [2924, 60, 0]);
+    assert.ok(Math.max(Math.abs(glob.x - 2270), Math.abs(glob.y - 4690)) <= 2);
+  }
+  ticks(1);
+  assert.equal(session.pools.size, 1);
+  ticks(1);
+  assert.equal(session.pools.size, 5);
+  assert.deepEqual(graphics, shots.slice(1).map(({ x, y }) => [2923, x, y]));
+  assert.equal(session.area.getObjects().length, 5);
+  assert.ok(session.area.getObjects().every((o) => o.getId() === 54148));
+  ticks(147);
+  assert.equal(session.pools.size, 5);
+  ticks(1);
+  assert.equal(session.pools.size, 4);
+  ticks(2);
+  assert.equal(session.area.getObjects().length, 0);
+  session.area.destroy();
+});
+
+test("enraged venom covers ten tiles and death clears them even with another splash in flight", () => {
+  const { session, npc, player } = fight();
+  session.attack = "toxic";
+  session.enraged = true;
+  Echo.start(session, npc, player);
+  ticks(4);
+  assert.equal(session.pools.size, 10);
+  Echo.start(session, npc, player);
+  ticks(2);
+  assert.equal(session.area.getObjects().length, 10, "the centre is refreshed in place");
+  npc.setHitpoints(0);
+  ticks(3);
+  assert.equal(session.pools.size, 0);
+  assert.equal(session.area.getObjects().length, 0);
+  session.area.destroy();
+});
+
+test("venom protection still allows one floor hit per tick, including a pool refresh", () => {
+  const { session, npc, player, dealt, splats } = fight();
+  player.getCombat().getPoisonClock().protectBriefly(60, true);
+  session.attack = "toxic";
+  Echo.start(session, npc, player);
+  ticks(3);
+  assert.equal(dealt.length, 1);
+  Echo.start(session, npc, player);
+  ticks(3);
+  assert.equal(player.isVenomed(), false);
+  assert.equal(dealt.length, 4);
+  assert.ok(dealt.every((amount) => amount === 4 || amount === 5));
+  assert.deepEqual(splats, [5, 5, 5, 5]);
+  player.setLocation(new core.Location(2274, 4690, 0));
+  ticks(2);
+  assert.equal(dealt.length, 4, "leaving the 5x5 area stops damage");
+  player.setLocation(new core.Location(2270, 4690, 0));
+  ticks(1);
+  assert.equal(dealt.length, 5, "returning to a live pool hurts again");
+  session.ended = true;
+  ticks(1);
+  session.area.destroy();
+});
+
+test("the brood can breathe from all four corners into the middle without extending the King's reach", () => {
+  const { session, npc, player } = fight(2271, 4696);
+  npc.setHitpoints(420);
+  ticks(1);
+  const breath = new handlers.providers[0].method();
+  for (const dragon of session.dragons) {
+    assert.equal(dragon.getCombat().resolveCanReachForCurrentCycle(breath, player), true);
+  }
+  assert.equal(new BossMethod().attackDistance(), 8);
+  session.ended = true;
+});
+
+test("the King's blast, shock pulses and occupied pools each trigger Thorns and shield reflect", (t) => {
+  t.mock.method(Math, "random", () => 0); // Force shield reflect when owned.
+  for (const effect of ["talent_thorns_damage", "talent_shield_reflect"]) {
+    const pact = Pacts.nodes.find((node) => node.varbit === effect);
+    for (const attack of ["explosive", "shock", "toxic"]) {
+      const { session, npc, player, dealt, splats } = fight();
+      player.getEquipment().setItem(core.Equipment.SHIELD_SLOT, new core.Item(core.ItemIdentifiers.RUNE_KITESHIELD, 1));
+      player.getSkillManager().setCurrentLevels(core.Skill.DEFENCE, 99, false);
+      Pacts.save(player, [pact.index]);
+      const answers = [];
+      npc.getCombat().getHitQueue().addPendingDamage = (hits) => answers.push(...hits);
+      session.attack = attack;
+      Echo.start(session, npc, player);
+      ticks(5);
+      const count = attack === "explosive" ? 1 : 3;
+      assert.equal(answers.length, count, effect + " " + attack);
+      assert.ok(answers.every((hit) => hit.isReflected() && hit.getSource() === player));
+      if (effect === "talent_shield_reflect") {
+        assert.deepEqual(dealt, Array(count).fill(0));
+        assert.deepEqual(splats, Array(count).fill(18));
+        const [min, max] = attack === "explosive" ? [12, 18] : attack === "shock" ? [7, 7] : [4, 5];
+        assert.ok(answers.every((hit) => hit.getDamage() >= min && hit.getDamage() <= max));
+      } else {
+        assert.ok(dealt.every((amount) => amount > 0));
+        assert.ok(answers.every((hit) => hit.getDamage() === pact.value));
+      }
+      session.ended = true;
+      ticks(1);
+      session.area.destroy();
+    }
+  }
 });

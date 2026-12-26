@@ -626,12 +626,19 @@ function onNpcDeath({ npc }) {
   const room = npc?.getPrivateArea?.();
   if (room?.isKbdInstance !== true || room.boss !== npc || room.isDestroyed()) return;
   room.boss = null;
+  scheduleRespawn(room, npc, () => {
+    if (room.getPlayers().length > 0 && room.boss == null) room.spawnBoss();
+  });
+}
+
+/** Both private lairs use the King's timer, including the league world's adjustment. */
+function scheduleRespawn(room, npc, spawn) {
   let respawn = PRIVATE_RESPAWN_TICKS;
   const timing = { npc, ticks: respawn };
   api.emitCustomEvent("npc:respawn-ticks", timing);
   if (Number.isFinite(timing.ticks) && timing.ticks > 0) respawn = Math.max(1, Math.trunc(timing.ticks));
   later(respawn, () => {
-    if (!room.isDestroyed() && room.getPlayers().length > 0 && room.boss == null) room.spawnBoss();
+    if (!room.isDestroyed()) spawn();
   }, room);
 }
 
@@ -777,6 +784,7 @@ function init(pluginApi, { hasOtherSession: checkOtherSession } = {}) {
 module.exports = {
   init,
   inInstance,
+  scheduleRespawn,
   leave,
   PRIVATE_FEE,
   PRIVATE_INSIDE_ATTRIBUTE,

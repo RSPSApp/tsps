@@ -280,11 +280,12 @@ function render(player, value) {
     return;
   }
   showOverlay(player, step);
-  // The experience screen follows the appearance designer and any further account setup.
+  // The experience screen follows the display name screen, the appearance designer and any further account setup.
   const designing = value === T.STEP.PAST_EXPERIENCE && player.getInterfaceId?.() === interfaces.appearance;
-  const creation = { player, pending: false };
+  const creation = { player, pending: false, displayName: false };
   if (value === T.STEP.PAST_EXPERIENCE && !designing) T.api.emitCustomEvent("account:creation-pending", creation);
   if (designing) showText(player, T.data.appearanceText[0], T.data.appearanceText[1]);
+  else if (creation.displayName) showText(player, T.data.displayNameText[0], T.data.displayNameText[1]);
   else if (creation.pending || step.text === null) hideText(player);
   else if (step.text) showText(player, step.text[0], step.text[1]);
   showArrow(player, step);

@@ -45,6 +45,10 @@ back to the caller. Leave a request alone when your plugin does not own the acti
   onboarding. Emit `account:creation-complete` with `{ player }` after releasing your modal.
   Tutorial Island, the welcome screen, and tutorial-off Ironman setup then resume normally.
   Honor `account:skip-onboarding` for clients such as the headless agent.
+- `account:initial-name` { player, login, then, handled } comes before a new character's first design:
+  set `handled` and call `then` when the designer may open. The Set display name screen
+  ([display names](../../../docs/display-names.md#a-new-accounts-name-screen-captured)) answers it, and
+  `account:creation-pending` while its name is still to be set.
 - `player:input` { player, packet, handled } comes first for every packet of a player in the world, whatever its kind;
   `handled` drops it. A view of another place (`plugins/world/ViewLock.js`) uses it to take nothing but what ends the view.
   For a scene's clicks use `holdSceneClicks` (`QuestScenes.js`).

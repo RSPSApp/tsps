@@ -110,6 +110,9 @@ the ground, and leagues recordings 1098, 1108, 1718, 1788, 1843 and 1846 for the
 none. No recording shows it. Ours: any two of the pot's four ingredients start it, the first is made after 3 ticks, the menu for more
 than one, and no message, animation or sound. The charcoal comes from the furnaces in [farming.md](farming.md#charcoal-furnaces).
 
+The dynamite pot, dynamite and dynamite(p) each have an Empty option (cache and Wiki), but nothing found says what it does. Ours: it
+works as a pot of flour's does and leaves a pot ([container-options.md](container-options.md#empty-on-vessels)).
+
 ## Poisoned dynamite
 
 `firemaking/PoisonDynamite.Firemaking.js`: a cave nightshade or a nightshade on a pot of dynamite makes

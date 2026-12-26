@@ -77,14 +77,40 @@ test("the loot keys plugin's own check follows the seam", (t) => {
   assert.equal(Keys.hasEnabledLootKeys(main), true);
 });
 
-test("Skully sells a Deadman character no loot keys", (t) => {
-  const p = character(t);
-  p.getInventory().add(new core.Item(995, 1_500_000), false);
+/** Clicks one of Skully's options and gives the chat lines and the words of the box it opened. */
+function askSkully(t, p, option) {
+  const { NPCOptionPacketListener } = require("../dist/net/packet/impl/NPCOptionPacketListener");
+  const { MultiChatboxPrompt } = require("../dist/game/model/menu/MultiChatboxPrompt");
   const sent = [];
   p.sendMessage = (m) => sent.push(m);
-  const npc = core.NPC.create(core.NpcIdentifiers.SKULLY, p.getLocation().clone());
-  const clickType = npc.getDefinition().getActions().indexOf("Talk-to") + 1;
-  assert.equal(PM.emitNpcInteraction({ player: p, npc, npcId: npc.getId(), definition: npc.getDefinition(), clickType, handled: false }), true);
-  assert.deepEqual(sent, [MESSAGE]);
+  const npc = core.NPC.create(core.NpcIdentifiers.SKULLY, p.getLocation().clone().add(1, 0));
+  core.World.getNpcs().add(npc);
+  t.after(() => core.World.getNpcs().remove(npc));
+  const definition = npc.getCurrentDefinition(p);
+  NPCOptionPacketListener.dispatch(p, npc, npc.getIndex(), definition.getActions().indexOf(option) + 1, definition, option.toLowerCase());
+  const page = p.getDialogueManager().getCurrent();
+  const said = page ? [page.getText?.() ?? page.text].flat().join(" ").replace(/<br>/g, " ") : null;
+  p.getDialogueManager().reset();
+  return { sent, said, menu: Boolean(MultiChatboxPrompt.getPending(p)) };
+}
+
+test("Skully sells a Deadman character no loot keys, in his own words", (t) => {
+  const p = character(t);
+  p.getInventory().add(new core.Item(995, 1_500_000), false);
+  const { LootKeys: Keys } = require("../plugins/items/LootKeys.plugin")._test;
+  const refusal = { sent: [], said: "Sorry mate, can't run the Loot Chest on a Deadman World.", menu: false };
+  for (const bought of [false, true]) {
+    if (bought) p.setAttribute(Keys.UNLOCK_ATTRIBUTE, true);
+    for (const option of ["Talk-to", "Settings"]) assert.deepEqual(askSkully(t, p, option), refusal, `${option}, bought: ${bought}`);
+  }
   assert.equal(p.getInventory().getAmount(995), 1_500_000);
+  assert.equal(askSkully(t, character(t, [], "main"), "Talk-to").menu, true, "an ordinary character still gets his menu");
+});
+
+test("where a mode without words for Skully turns loot keys off, the plain line stays", (t) => {
+  const p = character(t, [], "main");
+  let off = true;
+  PM.createApi("KeysOffTest").onCustomEvent("loot-keys:disabled", (request) => { if (off && request.player === p) request.disabled = true; });
+  t.after(() => { off = false; });
+  for (const option of ["Talk-to", "Settings"]) assert.deepEqual(askSkully(t, p, option), { sent: [MESSAGE], said: null, menu: false }, option);
 });

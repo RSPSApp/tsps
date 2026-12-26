@@ -4367,9 +4367,6 @@
    "items": {
     "If the player doesn't have enough coins:": 1
    },
-   "skill": {
-    "If the player's Sailing level is too low:": 3
-   },
    "state": {
     "After choosing a boat:": 1,
     "If the player's chosen boat has items in cargo:": 2,
@@ -4403,9 +4400,6 @@
   "Shipwright Sarah": {
    "items": {
     "If the player doesn't have enough coins:": 1
-   },
-   "skill": {
-    "If the player's Sailing level is too low:": 3
    },
    "state": {
     "After choosing a boat:": 1,
@@ -4463,9 +4457,6 @@
    "items": {
     "If the player doesn't have enough coins:": 1
    },
-   "skill": {
-    "If the player's Sailing level is too low:": 3
-   },
    "state": {
     "After choosing a boat:": 1,
     "If the player's chosen boat has items in cargo:": 2,
@@ -4482,9 +4473,6 @@
   "Shipwright Sigrun": {
    "items": {
     "If the player doesn't have enough coins:": 1
-   },
-   "skill": {
-    "If the player's Sailing level is too low:": 3
    },
    "state": {
     "After choosing a boat:": 1,
@@ -4503,9 +4491,6 @@
    "items": {
     "If the player doesn't have enough coins:": 1
    },
-   "skill": {
-    "If the player's Sailing level is too low:": 3
-   },
    "state": {
     "After choosing a boat:": 1,
     "If the player's chosen boat has items in cargo:": 2,
@@ -4522,9 +4507,6 @@
   "Shipwright Silrien": {
    "items": {
     "If the player doesn't have enough coins:": 1
-   },
-   "skill": {
-    "If the player's Sailing level is too low:": 3
    },
    "state": {
     "After choosing a boat:": 1,
@@ -4543,9 +4525,6 @@
    "items": {
     "If the player doesn't have enough coins:": 1
    },
-   "skill": {
-    "If the player's Sailing level is too low:": 3
-   },
    "state": {
     "After choosing a boat:": 1,
     "If the player's chosen boat has items in cargo:": 2,
@@ -4562,9 +4541,6 @@
   "Shipwright Soraya": {
    "items": {
     "If the player doesn't have enough coins:": 1
-   },
-   "skill": {
-    "If the player's Sailing level is too low:": 3
    },
    "state": {
     "After choosing a boat:": 1,
@@ -4600,9 +4576,6 @@
    "items": {
     "If the player doesn't have enough coins:": 1
    },
-   "skill": {
-    "If the player's Sailing level is too low:": 3
-   },
    "state": {
     "After choosing a boat:": 1,
     "If the player's chosen boat has items in cargo:": 2,
@@ -4619,9 +4592,6 @@
   "Shipwright Steve": {
    "items": {
     "If the player doesn't have enough coins:": 1
-   },
-   "skill": {
-    "If the player's Sailing level is too low:": 3
    },
    "state": {
     "After choosing a boat:": 1,

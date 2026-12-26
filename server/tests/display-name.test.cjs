@@ -20,6 +20,9 @@ const { Player } = require('../dist/game/entity/impl/player/Player');
 const { PlayerSession } = require('../dist/net/PlayerSession');
 const { MultiChatboxPrompt } = require('../dist/game/model/menu/MultiChatboxPrompt');
 const DisplayName = require('../plugins/commands/DisplayName.plugin');
+const FirstName = require('../plugins/commands/TutorialScreen.DisplayName');
+const nameScreenClient = require('./helpers/name-screen.cjs');
+const { TaskManager } = require('../dist/game/task/TaskManager');
 
 const DAY = 24 * 60 * 60 * 1000;
 const HOLD = 35 * DAY;
@@ -89,7 +92,7 @@ beforeEach(() => {
   pinLocked = false;
   pinRequests = [];
   interfaceHookCount = PluginManager.interfaceActionClickHooks.length;
-  customHookCounts = ['network:plugin-message', 'interface:closed'].map(key => [key, PluginManager.customEventHooks.get(key)?.length ?? 0]);
+  customHookCounts = ['network:plugin-message', 'interface:closed', 'account:initial-name', 'account:creation-pending', 'welcome-screen:skip', 'account:skip-onboarding'].map(key => [key, PluginManager.customEventHooks.get(key)?.length ?? 0]);
   const api = PluginManager.createApi('DisplayNameTest');
   DisplayName.register({
     ...api,
@@ -502,4 +505,315 @@ test('a name belonging to an account character is in use even without a save', (
   assert.equal(DisplayNames.loginNameInUse('unentered'), true);
   assert.equal(DisplayNames.refusal('someone', 'Unentered'), 'That name is not available.');
   assert.equal(DisplayNames.loginNameInUse('nobody'), false);
+});
+
+/**
+ * A new account's Set display name screen (tutorial_displayname, 558), as captured (rsprox
+ * captures local 1002400 ticks 0-56, local 1002546): what goes out, by kind, in order.
+ */
+function firstNameScreen(t, f) {
+  const sent = [];
+  const sender = f.who.getPacketSender();
+  const record = (kind) => (...args) => { sent.push([kind, ...args]); return sender; };
+  for (const [method, kind] of [['sendVarbit', 'varbit'], ['sendString', 'text'], ['sendInterfaceDisplayState', 'hide'],
+    ['sendInterfacePosition', 'position'], ['sendSound', 'sound'], ['sendClientScript', 'script']]) {
+    t.mock.method(sender, method, record(kind));
+  }
+  t.mock.method(sender, 'abortInputPrompt', () => { sent.push(['abort']); return sender; });
+  const ticks = (count) => { for (let i = 0; i < count; i++) TaskManager.process(); };
+  const click = (component) => f.input(nameScreenClient.button(component));
+  /** The client's Look up name: the typed name as a string answer, then the click (script 4147). */
+  const lookUp = async (name) => {
+    for (const message of nameScreenClient.lookUp(name)) await f.input(message);
+  };
+  const of = (kind) => sent.filter(([k]) => k === kind).map(([, ...args]) => args);
+  let designed = 0;
+  const start = () => {
+    saved.delete(DisplayNames.key(f.who.getUsername())); // a new account has no save yet
+    const request = { player: f.who, handled: false, then: () => designed++ };
+    PluginManager.emitCustomEvent('account:initial-name', request);
+    return request;
+  };
+  return { sent, of, ticks, click, lookUp, start, designed: () => designed };
+}
+
+const STATUS_VARBIT = 5605;
+const { uid } = nameScreenClient;
+/** The five components scripts 4139 and 4144 take, in the recorded order. */
+const inputArgs = () => ['look_up_name', 'set_name', 'name_text', 'name_highlight', 'name'].map(uid);
+const lastVarbit = (screen, id) => screen.of('varbit').filter(([varbit]) => varbit === id).at(-1)?.[1];
+
+test('a new account sets its name on the Set display name screen before the character design', async t => {
+  const f = nativePlayer(t);
+  const screen = firstNameScreen(t, f);
+  const request = screen.start();
+  assert.equal(request.handled, true, 'the designer waits');
+  assert.equal(f.who.getInterfaceId(), 558);
+  assert.equal(lastVarbit(screen, STATUS_VARBIT), 1);
+  assert.deepEqual(screen.of('script')[0], [4139, ...inputArgs(), 1], 'input on');
+  assert.equal(f.who.getAttribute(FirstName.PENDING_ATTRIBUTE), true);
+
+  // Enter name with the input still on: trigger_ondialogabort first (local 1002546 tick 5).
+  screen.sent.length = 0;
+  await screen.click('name');
+  assert.deepEqual(screen.sent.map(([kind, id]) => kind === 'script' ? id : kind), ['abort', 4139]);
+
+  // A taken name: 2 ticks, the two status texts, the suggestions (local 1002400 ticks 10-12).
+  screen.sent.length = 0;
+  await screen.lookUp('Carol');
+  assert.equal(lastVarbit(screen, STATUS_VARBIT), 2);
+  assert.deepEqual(screen.of('script').at(-1), [4144, ...inputArgs(), 'Carol']);
+  screen.ticks(1);
+  assert.equal(screen.of('text').length, 0, 'the answer takes 2 ticks');
+  screen.ticks(1);
+  assert.equal(lastVarbit(screen, STATUS_VARBIT), 1);
+  const texts = screen.of('text');
+  assert.deepEqual(texts.slice(0, 2).map(([text]) => text), [
+    'Sorry, the display name <col=ffffff>Carol</col> is <col=ff0000>not available</col>.',
+    'Sorry, the display name <col=ffffff>Carol</col> is <col=ff0000>not available</col>.<br>Try clicking one of our suggestions, instead:',
+  ]);
+  assert.equal(texts.length, 2, 'rev 243 suggestions are layers: no text goes to them');
+  assert.deepEqual(screen.of('hide'), [], 'script 5064 un-hides the layer');
+  assert.deepEqual(screen.of('position'), [], 'rev 243 places the status text itself');
+  const shown = screen.of('script').filter(([id]) => id === 5064);
+  assert.equal(shown.length, 1);
+  assert.deepEqual(shown[0].slice(0, 5), [5064, uid('suggestions'), uid('suggestion1'), uid('suggestion2'), uid('suggestion3')]);
+  const suggestions = shown[0].slice(5);
+  assert.equal(suggestions.length, 3);
+  for (const name of suggestions) {
+    assert.ok(name.length <= 12 && DisplayNames.refusal('Alice', name) === null, `${name}: a free name`);
+  }
+
+  // Another taken name: the same three suggestions, only the texts (1002546 lines 1225-1228).
+  screen.sent.length = 0;
+  await screen.lookUp('Bob');
+  screen.ticks(2);
+  assert.deepEqual(screen.of('text').map(([text]) => text), [
+    'Sorry, the display name <col=ffffff>Bob</col> is <col=ff0000>not available</col>.',
+    'Sorry, the display name <col=ffffff>Bob</col> is <col=ff0000>not available</col>.<br>Try clicking one of our suggestions, instead:',
+  ]);
+  assert.deepEqual([...screen.of('hide'), ...screen.of('position')], [], 'the suggestions stay as they are');
+  assert.ok(!screen.of('script').some(([id]) => id === 5064), 'and are not sent again');
+
+  // Enter name with the input off (after a look-up): no abort (local 1002546 tick 38).
+  screen.sent.length = 0;
+  await screen.click('name');
+  assert.deepEqual(screen.sent.map(([kind, id]) => kind === 'script' ? id : kind), [4139]);
+
+  // Set name does nothing until a looked-up name is available.
+  await screen.click('set_name');
+  screen.ticks(6);
+  assert.equal(f.who.getDisplayName(), 'Alice');
+
+  screen.sent.length = 0;
+  await screen.lookUp('Queen of Art');
+  screen.ticks(2);
+  assert.equal(lastVarbit(screen, STATUS_VARBIT), 4);
+  assert.deepEqual(screen.of('text').map(([text]) => text), [
+    'Great! The display name <col=ffffff>Queen of Art</col> is <col=00ff00>available</col>!<br>You may set this name now, or enter another to look up.',
+  ]);
+  assert.deepEqual(screen.of('hide'), [[uid('suggestions'), true]]);
+  assert.deepEqual(screen.of('position'), [], 'no rev 241/242 position');
+
+  // Set name: Requesting..., 2 ticks, the name, then the screen gives way to the design (1002546 ticks 231-234).
+  screen.sent.length = 0;
+  await screen.click('set_name');
+  assert.equal(lastVarbit(screen, STATUS_VARBIT), 5);
+  assert.deepEqual(screen.of('text'), [['Requesting...', uid('status')]]);
+  screen.ticks(1);
+  assert.equal(f.who.getDisplayName(), 'Alice');
+  screen.ticks(1);
+  assert.equal(f.who.getDisplayName(), 'Queen of Art');
+  assert.equal(f.who.getAttribute(FirstName.PENDING_ATTRIBUTE), false, 'nothing left to ask once the name is set');
+  const creation = { player: f.who, pending: false };
+  PluginManager.emitCustomEvent('account:creation-pending', creation);
+  assert.equal(creation.pending, true, 'what follows the design still waits');
+  assert.equal(lastVarbit(screen, 5607), undefined, 'rev 242 sets no displayname_changedthissession');
+  assert.deepEqual(screen.of('sound').map(([id]) => id), [2655]);
+  assert.ok(screen.of('script').some(([id]) => id === 4145));
+  assert.equal(f.who.getInterfaceId(), 558);
+  assert.equal(screen.designed(), 0);
+  assert.ok(!screen.of('script').some(([id]) => id === 2158), 'the chat input is kept until the screen goes');
+  screen.ticks(1);
+  assert.equal(lastVarbit(screen, 8119), 1);
+  assert.notEqual(f.who.getInterfaceId(), 558);
+  // The load script (2573 via 2157) took the chat input: script 2158 gives it back (varc 11).
+  assert.equal(screen.of('script').filter(([id]) => id === 2158).length, 1);
+  assert.equal(screen.designed(), 1, 'the character design opens');
+  assert.equal(f.who.getAttribute(FirstName.PENDING_ATTRIBUTE), false);
+  assert.deepEqual(events.map(event => event.type), ['display-names:changed', 'account:creation-complete']);
+  assert.ok(!f.who.getEnteredSyntaxAction(), 'no string answer left waiting');
+
+  // The first name isn't a change: no 28-day wait, and the login name isn't held as a previous name.
+  DisplayNames.reset();
+  assert.equal(DisplayNames.nameOf('Alice'), 'Queen of Art');
+  assert.equal(DisplayNames.previousNameOf('Alice'), '');
+  const alice = player('Alice');
+  run(alice, 'displayname Second Name');
+  assert.equal(prompts.length, 1, 'the Name Changer rules allow a change at once');
+});
+
+test('an account with a save on any of its worlds is not asked for a first name again', t => {
+  const f = nativePlayer(t);
+  const { PLAYER_PROFILES } = PluginManager.getCoreApi();
+  const ask = (login) => {
+    const request = { player: f.who, login, handled: false, then() {} };
+    PluginManager.emitCustomEvent('account:initial-name', request);
+    return request.handled;
+  };
+  for (const world of PLAYER_PROFILES) for (const other of PLAYER_PROFILES) {
+    f.who.setProfile(world);
+    GameConstants.PLAYER_PERSISTENCE = { exists: (name, profile) => profile === other };
+    // The same profile: a Hardcore character remade after its life ended, whose account isn't new.
+    assert.equal(ask({ isNewLoginAccount: false }), false, `a ${other} save, entering ${world}`);
+  }
+  assert.equal(f.who.getAttribute(FirstName.PENDING_ATTRIBUTE) === true, false);
+  GameConstants.PLAYER_PERSISTENCE = { exists: () => false, heldFromLogin: (name, profile) => profile === 'main' };
+  assert.equal(ask({ isNewLoginAccount: false }), false, 'progress waiting in a recovery file');
+  // A new account whose login has saved it by the time it is asked.
+  GameConstants.PLAYER_PERSISTENCE = { exists: (name, profile) => profile === f.who.getProfile() };
+  assert.equal(ask({ isNewLoginAccount: true }), true);
+});
+
+test('onboarding skipped before the screen opens keeps it away, for a new account and a returning one', async t => {
+  const f = nativePlayer(t);
+  saved.delete('alice');
+  PluginManager.emitCustomEvent('account:skip-onboarding', { player: f.who });
+  const request = { player: f.who, login: { isNewLoginAccount: true }, handled: false, then() {} };
+  PluginManager.emitCustomEvent('account:initial-name', request);
+  assert.equal(request.handled, false);
+  const back = nativePlayer(t);
+  back.who.setAttribute(FirstName.PENDING_ATTRIBUTE, true);
+  FirstName.login({ player: back.who, isNewAccount: false });
+  PluginManager.emitCustomEvent('account:skip-onboarding', { player: back.who });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.notEqual(back.who.getInterfaceId(), 558);
+  assert.equal(back.who.getAttribute(FirstName.PENDING_ATTRIBUTE), false);
+});
+
+test('a suggestion sets that name; a name taken meanwhile is looked up again', async t => {
+  const f = nativePlayer(t);
+  const screen = firstNameScreen(t, f);
+  screen.start();
+  await screen.lookUp('Bob');
+  screen.ticks(2);
+  const suggestion = screen.of('script').find(([id]) => id === 5064).at(-1);
+  await screen.click('suggestion3');
+  screen.ticks(5);
+  assert.equal(f.who.getDisplayName(), suggestion);
+  assert.equal(screen.designed(), 1);
+
+  const g = nativePlayer(t);
+  g.who.setUsername('Dora');
+  const other = firstNameScreen(t, g);
+  other.start();
+  await other.lookUp('Wonder');
+  other.ticks(2);
+  await other.click('set_name');
+  DisplayNames.set('Carol', 'Wonder', Date.now(), HOLD);
+  other.sent.length = 0;
+  other.ticks(4);
+  assert.equal(g.who.getDisplayName(), 'Dora');
+  assert.equal(lastVarbit(other, STATUS_VARBIT), 1, 'not available after all');
+  assert.equal(g.who.getInterfaceId(), 558, 'the screen stays');
+});
+
+test('the screen opens again when closed, after a logout, and not for test accounts or when switched off', async t => {
+  const f = nativePlayer(t);
+  firstNameScreen(t, f).start();
+  f.who.getPacketSender().sendInterfaceRemoval();
+  TaskManager.process();
+  assert.equal(f.who.getInterfaceId(), 558, 'no way out but a name');
+
+  FirstName.loggedOut({ player: f.who });
+  f.who.setInterfaceId(-1);
+  FirstName.login({ player: f.who, isNewAccount: false });
+  await new Promise(resolve => queueMicrotask(resolve));
+  assert.equal(f.who.getInterfaceId(), 558, 'a name still to set at the next login');
+
+  PluginManager.emitCustomEvent('account:skip-onboarding', { player: f.who });
+  assert.notEqual(f.who.getInterfaceId(), 558);
+  assert.equal(f.who.getAttribute(FirstName.PENDING_ATTRIBUTE), false);
+
+  const g = nativePlayer(t);
+  config[FirstName.ENABLED_CONFIG] = false;
+  const request = firstNameScreen(t, g).start();
+  assert.equal(request.handled, false, 'switched off, the design opens at once');
+  assert.notEqual(g.who.getInterfaceId(), 558);
+});
+
+test('every end of the screen gives the chat input back (script 2158), and only for a player who had it', async t => {
+  const restored = (screen) => screen.of('script').filter(([id]) => id === 2158).length;
+  // Onboarding skipped while the screen is up.
+  const skippedPlayer = nativePlayer(t);
+  const skipped = firstNameScreen(t, skippedPlayer);
+  skipped.start();
+  assert.equal(restored(skipped), 0);
+  PluginManager.emitCustomEvent('account:skip-onboarding', { player: skippedPlayer.who });
+  assert.equal(restored(skipped), 1);
+  // A name given elsewhere while the screen is up.
+  const named = nativePlayer(t);
+  const screen = firstNameScreen(t, named);
+  screen.start();
+  PluginManager.emitCustomEvent('display-names:changed', { player: named.who, previous: 'Alice', name: 'Elsewhere' });
+  screen.ticks(2);
+  assert.equal(restored(screen), 1);
+  assert.notEqual(named.who.getInterfaceId(), 558);
+  // Closed and opened again: still taken, nothing given back; logging out sends nothing.
+  const closedPlayer = nativePlayer(t);
+  const closed = firstNameScreen(t, closedPlayer);
+  closed.start();
+  closedPlayer.who.getPacketSender().sendInterfaceRemoval();
+  closed.ticks(2);
+  FirstName.loggedOut({ player: closedPlayer.who });
+  assert.equal(restored(closed), 0);
+  // A player who never had the screen: a test account's skip, a name given, an old account.
+  const neverPlayer = nativePlayer(t);
+  const never = firstNameScreen(t, neverPlayer);
+  PluginManager.emitCustomEvent('account:skip-onboarding', { player: neverPlayer.who });
+  PluginManager.emitCustomEvent('display-names:changed', { player: neverPlayer.who, previous: 'Alice', name: 'Other' });
+  never.ticks(3);
+  assert.equal(restored(never), 0);
+  const oldPlayer = nativePlayer(t);
+  DisplayNames.set('Alice', 'Probe Eff', Date.now(), HOLD);
+  const old = firstNameScreen(t, oldPlayer);
+  assert.equal(old.start().handled, false);
+  assert.equal(restored(old), 0);
+});
+
+test('an account that has a name is not asked for a first one', t => {
+  const f = nativePlayer(t);
+  DisplayNames.set('Alice', 'Probe Eff', Date.now(), HOLD);
+  assert.equal(firstNameScreen(t, f).start().handled, false);
+  assert.notEqual(f.who.getInterfaceId(), 558);
+});
+
+test('a first name is only for an account without one', () => {
+  const now = Date.now();
+  DisplayNames.set('Alice', 'One', now - 2, HOLD, { first: true });
+  assert.deepEqual(DisplayNames.entryOf('Alice'), { name: 'One', changedAt: 0, held: [] });
+  DisplayNames.set('Bob', 'Two', now - 2, HOLD);
+  DisplayNames.set('Bob', 'Three', now - 1, HOLD);
+  DisplayNames.set('Bob', 'Four', now, HOLD, { first: true });
+  const entry = DisplayNames.entryOf('Bob');
+  assert.equal(entry.changedAt, now - 1);
+  assert.deepEqual(entry.held.map((held) => held.name), ['Bob', 'Two', 'Three']);
+});
+
+test('without its components in the cache the screen stays away', t => {
+  const { CacheDefinitions } = PluginManager.getCoreApi();
+  const real = CacheDefinitions.getComponentId.bind(CacheDefinitions);
+  const file = require.resolve('../plugins/commands/TutorialScreen.DisplayName');
+  delete require.cache[file];
+  t.after(() => { delete require.cache[file]; require.cache[file] = { exports: FirstName, id: file, filename: file, loaded: true }; });
+  t.mock.method(CacheDefinitions, 'getComponentId', name => name.endsWith(':set_name') ? null : real(name));
+  const errors = t.mock.method(console, 'error', () => {});
+  const fresh = require(file);
+  fresh.attach(PluginManager.createApi('NameScreenCacheTest'));
+  const f = nativePlayer(t);
+  saved.delete('alice');
+  const request = { player: f.who, login: { isNewLoginAccount: true }, handled: false, then() {} };
+  fresh.initialName(request);
+  assert.equal(request.handled, false, 'straight to the design');
+  assert.match(String(errors.mock.calls[0]?.arguments[0]), /set_name/);
 });

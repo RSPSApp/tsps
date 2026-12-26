@@ -331,7 +331,7 @@
   },
   "actions_skipTutorial": {
     "signature": "sdk.client.actions.skipTutorial({ randomizeAppearance = true } = {})",
-    "description": "Make a new character's first steps: accept a random design if the designer is open.",
+    "description": "Make a new character's first steps: keep its own name on the Set display name screen, then accept a random design if the designer is open.",
     "section": "Getting about"
   },
   "actions_smithAtAnvil": {

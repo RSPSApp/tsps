@@ -54,10 +54,15 @@ They register `holdSceneClicks(api, inScene)` (`plugins/quests/QuestScenes.js`).
 nothing:
 
 - Escape, a world click, walking by key, the run toggle and the clicks that close a chat above;
-- a button that puts a question in the line's place, teleports, or opens a window over the scene, which only Escape or
-  its cross would close, and the chat with it: All Settings, the character summary's and the diaries' rows, the pages of
-  the channels tab, the XP drops' setup;
-- a typed command that opens such a window, such as `::settings` or `::group`.
+- a button that puts a question in the line's place, teleports, or opens a window over the scene that takes the chat with
+  it when it is closed: All Settings, the character summary's and the diaries' rows, the pages of the channels tab, the
+  XP drops' setup;
+- a typed command that asks something or opens a window, such as `::skull` or `::settings`. A new command of that kind goes
+  into `CHAT_CLOSING_COMMANDS`.
+
+Only the talk's own buttons, logging out and, where the scene lets the player teleport, `::home` still end it. Most scenes
+don't, as the player can't move in them; Desert Treasure II's last three cutscenes and Kasonde's do, and begin again on the
+way back.
 
 Buttons that close nothing keep working: the settings tab's sliders and switches, the attack styles, the music. A window
 that was up before the scene can't be closed in it, so a scene that can begin under one closes it first

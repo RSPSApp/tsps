@@ -174,8 +174,13 @@ const CHANNEL_PAGES = [(707 << 16) | 7, (727 << 16) | 8];
 const CHAT_CLOSING_BUTTONS = ["settings_side:settings_open", "settings_side:bondoptions", "skill_guide_v2:quest_journal_button_trigger",
   "cr_ui:quests_journal_buttons", "collection:combat_achievements", "settings:close", "journalscroll:close", "ca_overview:ca_buttons_click",
   ...["orbs", "orbs_nomap", "orbs_osm", "orbs_osm_nomap"].flatMap((orbs) => ["healthbutton", "prayerbutton", "xp_drops"].map((name) => `${orbs}:${name}`))];
-/** What a player can type that opens a window over the scene, which only such a cross or Escape would close. */
-const CHAT_CLOSING_COMMANDS = new Set(["settings", "keybinds", "commands", "group", "ge", "gecollect", "shops", "teleports", "presets", "kits", "bestiary"]);
+/**
+ * What a player can type that asks something in the line's place, after which the scene doesn't go on, or opens a window over it.
+ * Not `::home`: where a scene lets it, which few do, it is a way out for a player who wants to leave.
+ */
+const CHAT_CLOSING_COMMANDS = new Set(["skull", "redskull", "displayname", "rares",
+  "settings", "keybinds", "commands", "group", "ge", "gecollect", "shops", "teleports", "presets", "kits", "bestiary", "grid", "staff", "house",
+  "makeover", "mm", "makeovermage", "maxhits", "maxhit", "mh", "maxrangehit", "mrh", "maxmagehit", "mmh"]);
 /** The run orb's setting, which the client switches itself and sends; it closes a chat too. */
 const RUN_VARP = 173;
 
@@ -218,9 +223,12 @@ function holdSceneClicks(api, inScene, died = null) {
     // The orb goes back to what the player has.
     if (event.handled) event.player.getPacketSender().sendRunStatus();
   }
-  /** Walking by key closes the chat as the key goes down, without a step too. A key held since before the scene stops here as well. */
+  /**
+   * Walking by key closes the chat as the key goes down, without a step too. A key held since before the scene stops here as well,
+   * and `held` has FreeMovement (plugins/world) answer it as blocked for as long as it is down.
+   */
   function holdKeys(event) {
-    if (event?.packet && event.player && inScene(event.player)) event.packet.active = false;
+    if (event?.packet && event.player && inScene(event.player)) Object.assign(event.packet, { active: false, held: true });
   }
   api.onCustomEvent("interface:close", hold);
   api.onCustomEvent("player:world-input", hold);

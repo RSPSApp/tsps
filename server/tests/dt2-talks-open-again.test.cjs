@@ -108,6 +108,15 @@ const allSettings = () => button(SETTINGS_TAB, 32), settingsCross = inWindow(SET
 /** Walking by key, in the close camera: the client sends it many times a second for as long as the key is down. */
 let keySequence = 0;
 const heldKey = (dy = 0) => ({ type: "movement_input", seq: ++keySequence, dx: 0, dy, rotation: 0, duration: 20, active: true, running: false });
+/** What the client hears about the walking key from now on, one word an answer. */
+function keyAnswers(f) {
+  const MOVEMENT_POSITION = 23, FLAGS = 18, MOVING = 2, BLOCKED = 8, answers = [], session = f.player.getSession(), send = session.sendClientPacket;
+  session.sendClientPacket = function (packet, ...rest) {
+    if (packet[0] === MOVEMENT_POSITION && packet.readUInt16BE(1) === f.player.getIndex()) answers.push(packet[FLAGS] & BLOCKED ? "blocked" : packet[FLAGS] & MOVING ? "walks" : "stands");
+    return send.call(this, packet, ...rest);
+  };
+  return answers;
+}
 const QUEST_ID = 1;
 /** What closes a talk, or puts something else in its place: Escape, a click on the ground, one on something in the pack, a key, a side tab; one click or several. */
 const CLICKS = {
@@ -177,7 +186,7 @@ test("nothing closes Asgarnia Smith's talk before his smoke bomb, or walks the p
   assert.notDeepEqual(at(f), STATIC_VAULT, "they walk again");
 });
 
-async function hornRoom(t, { stray = false, meanwhile } = {}) {
+async function hornRoom(t, { stray = false, meanwhile, onTheWalk } = {}) {
   const f = login(t, OUTSIDE, { "smith-intro": true, "medallions-placed": 15 }, { stage: FINALE });
   f.player.moveTo(new h.core.Location(3166, 6430, 1));
   world(f);
@@ -187,6 +196,12 @@ async function hornRoom(t, { stray = false, meanwhile } = {}) {
     until(f, () => f.player.getPrivateArea(), 8, "the horn room");
     world(f, 6);
     await send(f, { type: "move", worldX: at(f)[0] + 3, worldY: at(f)[1], modifierFlags: 0, run: false });
+  }
+  if (onTheWalk) {
+    until(f, () => f.player.getPrivateArea(), 8, "the horn room");
+    world(f, 6);
+    assert.equal(said(f), null);
+    await onTheWalk(f);
   }
   until(f, () => said(f), 30, "they talk at the horn");
   return f;
@@ -247,10 +262,22 @@ for (const [name, begin] of Object.entries({ "Asgarnia Smith's betrayal": betray
     assert.equal(isUp(window, SETTINGS), false, "the scene closes the window");
     const key = await begin(t, { meanwhile: (f) => { f.keyDown = true; world(f); } }), tile = at(key);
     assert.equal(said(key).slice(0, 15), line.slice(0, 15));
+    const answers = keyAnswers(key);
     world(key, 5);
+    assert.deepEqual(answers, Array(5).fill("blocked"), "or the player walks on the spot");
     assert.deepEqual([said(key).slice(0, 15), key.player.getDialogueManager().isActive(), at(key)], [line.slice(0, 15), true, tile], "the key");
   });
 }
+
+test("a walking key is answered as blocked in the scene only while it is down, and works at once after it", async (t) => {
+  const f = await betrayal(t), answers = keyAnswers(f), answer = async (packet) => { answers.length = 0; await send(f, packet); return answers[0]; };
+  assert.equal(await answer(heldKey(-256)), "blocked");
+  assert.equal(await answer(heldKey()), "stands", "let go");
+  await hearsOut(f, () => at(f).join() === STATIC_VAULT.join(), "the static vault");
+  world(f, 8);
+  assert.equal(await answer(heldKey(-256)), "walks");
+  assert.equal(await answer({ ...heldKey(), active: false }), "stands");
+});
 
 /**
  * Every side tab and page of the channels tab, both prayer books, the frame with its stones, the chatbox, and the minimap's orbs as each client
@@ -314,12 +341,35 @@ test("nor does a clan member's own page", async (t) => {
   const { closing } = await pressEvery(t, [701], { meanwhile: (f) => { Clans.createClan("Held", [f.player]); } });
   assert.deepEqual(closing, []);
 });
-test("nor does a typed command, or open a window over it", async (t) => {
-  const f = await betrayal(t);
-  for (const command of ["settings", "keybinds", "commands", "group", "ge", "gecollect", "shops", "teleports", "presets", "kits", "bestiary"]) {
-    await send(f, { type: "chat", messageType: "public", text: `::${command}` });
-    assert.deepEqual([said(f), windowOver(f)], [BLIMEY, null], `::${command}`);
+/** The commands that may take the player out of the scene, and why. */
+const WAYS_OUT = { home: "a player who types it wants to leave" };
+/** Types every command that a player has, each with and without a word after it, within one tick: nothing on the screen changes. */
+async function typeEvery(f, what) {
+  const commands = h.PM.getRegisteredCommands(f.player).map(({ command }) => command);
+  assert.ok(commands.length > 30 && ["settings", "skull", "mm", "home"].every((command) => commands.includes(command)), commands.join());
+  const screen = () => [said(f), f.player.getDialogueManager().isActive(), f.player.getEnteredSyntaxAction() ?? null, [...f.player.getPacketSender().subInterfaceTargets.keys()].join(), at(f).join()], before = screen();
+  for (const command of commands) {
+    if (WAYS_OUT[command]) continue;
+    for (const words of [command, `${command} somebody`]) {
+      await f.connection.dispatch([{ type: "chat", messageType: "public", text: `::${words}` }]);
+      f.connection.processTurnPackets();
+      assert.deepEqual(screen(), before, `${what}, ::${words}`);
+    }
   }
+  // Those of worlds with other plugins or events on.
+  for (const base of ["presets", "kits", "bestiary", "grid", "rares"]) {
+    const told = f.messages.length;
+    assert.ok(h.PM.emitCommand({ player: f.player, raw: `::${base}`, base, parts: [base], handled: false }), `${what}, ::${base}`);
+    assert.equal(f.messages.length, told, `${what}, ::${base} does nothing`);
+  }
+  world(f);
+  assert.equal(said(f), before[0], `${what}, a tick later`);
+}
+test("nor does any command that a player can type, or open a window, but ::home", async (t) => {
+  await typeEvery(await betrayal(t), "his first line");
+});
+test("nor does a command open anything on the walk to the horn, before the first line", async (t) => {
+  await hornRoom(t, { onTheWalk: (f) => typeEvery(f, "the walk to the horn") });
 });
 test("nor does the health orb's cure", async (t) => {
   const f = await betrayal(t);

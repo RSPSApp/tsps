@@ -12,7 +12,7 @@ const SKELETON = 56595, SUN_STATUE = 56679, SUN_ALTAR = 56687, MOON_STATUE = 566
 
 before(async () => {
   h.key = "the_final_dawn";
-  await h.setup([[1717, 9706], [1310, 9531], [1325, 9445], [1310, 9438], [1330, 9368]], { definitions: true });
+  await h.setup([[1717, 9706], [1310, 9531], [1325, 9445], [1310, 9438], [1330, 9368], [1470, 9564]], { definitions: true });
 });
 after(() => h.teardown());
 
@@ -167,4 +167,52 @@ test("a stage-54 player who logs out or dies before the corridor comes back with
   const later = h.actor(t, { stage: 60, at: [1330, 9368, 0], done: ["the_heart_of_darkness"] });
   h.PM.emitPlayerDeath({ player: later.player, killer: null, itemsLost: true, handled: false });
   assert.equal(h.stage(later), 60, "other stages are left alone");
+});
+
+/** Continues the scene's lines until the player stands in its copy, far from the real map's `near` tile. */
+async function intoCopy(f, [x, y]) {
+  const away = () => { const l = f.player.getLocation(); return Math.abs(l.getX() - x) + Math.abs(l.getY() - y) > 400; };
+  for (let i = 0; i < 40 && !away(); i++) {
+    if (h.shown(f)) await h.continueLine(f);
+    else h.tick(f);
+  }
+  assert.ok(away(), `the scene's copy opened: ${at(f)}`);
+}
+
+/** Moves the player out of the copy (a forced move), then tries to carry on the lines. */
+async function forcedOut(f, tile) {
+  f.player.moveTo(new h.core.Location(...tile));
+  h.ticks(f, 3);
+  const said = f.said.length;
+  for (let i = 0; i < 6; i++) {
+    if (h.shown(f)) await h.continueLine(f);
+    else h.tick(f);
+  }
+  return f.said.slice(said);
+}
+
+test("a forced move out of the backroom cutscene ends its lines without stage 6, and the door plays it again", async (t) => {
+  const f = h.actor(t, { stage: 5, at: [1705, 9706, 0], done: ["the_heart_of_darkness"] });
+  await h.clickObject(f, 56528, [1706, 9706]);
+  await intoCopy(f, [1706, 9706]);
+  const after = await forcedOut(f, [1700, 9706, 0]);
+  assert.equal(h.shown(f), null, "no line follows the player out");
+  assert.deepEqual(after, [], "the cutscene's lines stop");
+  assert.equal(h.stage(f), 5, "the backroom is not counted as seen");
+  await h.clickObject(f, 56528, [1706, 9706]);
+  await intoCopy(f, [1706, 9706]);
+});
+
+test("a forced move out of the eavesdrop cutscene ends its lines without stage 35, and the hole plays it again", async (t) => {
+  // 3128 tick 1525: the entry (56478) at 1470,9565, reached from 1469,9566.
+  const f = h.actor(t, { stage: 34, at: [1469, 9566, 0], attributes: { "quest.the_final_dawn.bits": 1 << 3 }, done: ["the_heart_of_darkness"] });
+  await h.clickObject(f, 56478, [1470, 9565]);
+  await intoCopy(f, [1470, 9565]);
+  const after = await forcedOut(f, [1468, 9572, 0]);
+  assert.equal(h.shown(f), null, "no line follows the player out");
+  assert.deepEqual(after, [], "the cutscene's lines stop");
+  assert.equal(h.stage(f), 34, "the eavesdrop is not counted as heard");
+  assert.equal((Number(f.player.getAttribute("quest.the_final_dawn.bits")) & (1 << 9)), 0, "the hole is not marked seen");
+  await h.clickObject(f, 56478, [1470, 9565]);
+  await intoCopy(f, [1470, 9565]);
 });

@@ -2331,11 +2331,30 @@ module.exports = function registerTheFinalDawnQuest(api) {
     player.getPacketSender().sendSound(62, 1, 0);
   }
 
+  /**
+   * A scene's lines belong to it: moved out of its copy (a teleport, a forced move), the player loses the rest of them,
+   * so the line that ends it can't give its stage outside it.
+   */
+  function sceneRules(player, owner) {
+    return {
+      afterEnd: (logout) => {
+        if (logout || owner.scene?.done) return;
+        dropSceneLines(player);
+      },
+    };
+  }
+
+  function dropSceneLines(player) {
+    player.getDialogueManager().reset();
+    player.getPacketSender().sendInterfaceRemoval();
+  }
+
   /** Stage 5's opening camera (3128 tick 468); the walk into the north room rides the first line's continue. */
   function openBackroom(player, resume) {
     if (!Scenes.get(player) && quest.getStage(player) !== STAGE_BASEMENT) { resume(); return; }
     if (Scenes.get(player)?.name !== BACKROOM_SCENE) {
-      const opened = Scenes.open(player, BACKROOM_SCENE, BACKROOM_BOUNDS, {}, {
+      const owner = {};
+      const opened = owner.scene = Scenes.open(player, BACKROOM_SCENE, BACKROOM_BOUNDS, sceneRules(player, owner), {
         instance: BACKROOM_INSTANCE, at: BACKROOM_START, exit: BACKROOM_START,
       });
       Scenes.controls(player, true, true);
@@ -2352,6 +2371,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
       });
       whenIdle(player, () => {
         if (Scenes.get(player) === opened && quest.getStage(player) === STAGE_BASEMENT) {
+          opened.done = true;
           Scenes.end(player, false);
           Scenes.restoreTabs(player);
           Scenes.closeFade(player);
@@ -2393,25 +2413,25 @@ module.exports = function registerTheFinalDawnQuest(api) {
   /** Stage 6 as the screen goes black (3128 tick 516); the player re-enters from the north room (1712,9713). */
   function endBackroom(player, resume) {
     const scene = Scenes.get(player);
-    if (scene?.name === BACKROOM_SCENE) {
-      Scenes.walk(scene.metzli, [1708, 9707, 0]);
-      Scenes.walk(scene.furia, [1708, 9706, 0]);
-      Scenes.later(scene, 3, () => {
-        if (Scenes.get(player) !== scene) return;
-        setStage(player, STAGE_BACKROOM);
-        Scenes.fade(player, true);
-      });
-      Scenes.later(scene, 5, () => {
-        if (Scenes.get(player) !== scene) return;
-        Scenes.place(player, [BACKROOM_END_TILE.x, BACKROOM_END_TILE.y, BACKROOM_END_TILE.z]);
-        endBackroomScene(player, scene);
-        Scenes.later(player, 2, () => Scenes.fade(player, false));
-        Scenes.later(player, 4, () => { Scenes.closeFade(player); resume(); });
-      });
+    if (scene?.name !== BACKROOM_SCENE || quest.getStage(player) !== STAGE_BASEMENT) {
+      dropSceneLines(player);
       return;
     }
-    setStage(player, STAGE_BACKROOM);
-    resume();
+    Scenes.walk(scene.metzli, [1708, 9707, 0]);
+    Scenes.walk(scene.furia, [1708, 9706, 0]);
+    Scenes.later(scene, 3, () => {
+      if (Scenes.get(player) !== scene || quest.getStage(player) !== STAGE_BASEMENT) return;
+      setStage(player, STAGE_BACKROOM);
+      Scenes.fade(player, true);
+    });
+    Scenes.later(scene, 5, () => {
+      if (Scenes.get(player) !== scene) return;
+      Scenes.place(player, [BACKROOM_END_TILE.x, BACKROOM_END_TILE.y, BACKROOM_END_TILE.z]);
+      scene.done = true;
+      endBackroomScene(player, scene);
+      Scenes.later(player, 2, () => Scenes.fade(player, false));
+      Scenes.later(player, 4, () => { Scenes.closeFade(player); resume(); });
+    });
   }
 
   function endBackroomScene(player, scene) {
@@ -2428,7 +2448,8 @@ module.exports = function registerTheFinalDawnQuest(api) {
     if (quest.getStage(player) < STAGE_LEVER || quest.getStage(player) > STAGE_EAVESDROP) { resume(); return; }
     const existing = Scenes.get(player);
     if (existing?.name === EAVESDROP_SCENE) { resume(); return; }
-    const scene = Scenes.open(player, EAVESDROP_SCENE, [[1460, 1495, 9540, 9575, 0]], {}, {
+    const owner = {};
+    const scene = owner.scene = Scenes.open(player, EAVESDROP_SCENE, [[1460, 1495, 9540, 9575, 0]], sceneRules(player, owner), {
       instance: EAVESDROP_INSTANCE, at: EAVESDROP_START, exit: [TEUMO_BASEMENT_TILE.x, TEUMO_BASEMENT_TILE.y, TEUMO_BASEMENT_TILE.z],
     });
     Scenes.controls(player, true, true);
@@ -2447,6 +2468,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
     });
     whenIdle(player, () => {
       if (Scenes.get(player) === scene && !hasBit(player, BIT_HOLE_SEEN)) {
+        scene.done = true;
         Scenes.place(player, [TEUMO_BASEMENT_TILE.x, TEUMO_BASEMENT_TILE.y, TEUMO_BASEMENT_TILE.z]);
         Scenes.end(player, false);
         Scenes.restoreTabs(player);
@@ -2466,23 +2488,23 @@ module.exports = function registerTheFinalDawnQuest(api) {
   /** Stage 35 as the screen goes black (3128 tick 1579); back to the basement tile beside Servius. */
   function endEavesdrop(player, resume) {
     const scene = Scenes.get(player);
-    if (scene?.name === EAVESDROP_SCENE) {
-      setBit(player, BIT_HOLE_SEEN);
-      setStage(player, STAGE_EAVESDROP);
-      Scenes.fade(player, true);
-      Scenes.later(scene, 3, () => {
-        if (Scenes.get(player) !== scene) return;
-        Scenes.place(player, [TEUMO_BASEMENT_TILE.x, TEUMO_BASEMENT_TILE.y, TEUMO_BASEMENT_TILE.z]);
-        Scenes.end(player, false);
-        Scenes.restoreTabs(player);
-        Scenes.later(player, 2, () => Scenes.fade(player, false));
-        Scenes.later(player, 4, () => { Scenes.closeFade(player); resume(); });
-      });
+    const stage = quest.getStage(player);
+    if (scene?.name !== EAVESDROP_SCENE || stage < STAGE_LEVER || stage > STAGE_EAVESDROP) {
+      dropSceneLines(player);
       return;
     }
     setBit(player, BIT_HOLE_SEEN);
     setStage(player, STAGE_EAVESDROP);
-    resume();
+    Scenes.fade(player, true);
+    Scenes.later(scene, 3, () => {
+      if (Scenes.get(player) !== scene) return;
+      Scenes.place(player, [TEUMO_BASEMENT_TILE.x, TEUMO_BASEMENT_TILE.y, TEUMO_BASEMENT_TILE.z]);
+      scene.done = true;
+      Scenes.end(player, false);
+      Scenes.restoreTabs(player);
+      Scenes.later(player, 2, () => Scenes.fade(player, false));
+      Scenes.later(player, 4, () => { Scenes.closeFade(player); resume(); });
+    });
   }
 
   /** The descent (3128 ticks 3105-3157): out of the assault copy to the cavern's landing, Itzla behind fighting. */

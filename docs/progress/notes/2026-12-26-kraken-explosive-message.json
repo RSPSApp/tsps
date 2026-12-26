@@ -1,0 +1,8 @@
+{
+  "item": "Bosses/Kraken",
+  "note": "2026-12-26, branch fix/kraken-explosive-message: throwing a fishing explosive at the Kraken's whirlpool says \"You throw the fishing explosive into the whirlpool...\", as in 110 of 110 recorded throws, and disturbing it before its four tentacles says \"There was no response.\" (10 of 10) in place of an estimated line (rsprox 237/01150 and 237/01151, Leagues VI). Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/bosses/kraken/Disturb.Kraken.js",
+    "server/tests/kraken.test.cjs"
+  ]
+}

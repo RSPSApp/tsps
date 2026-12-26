@@ -306,15 +306,17 @@ test("a beast next to the player knocks them down for 30-50, once per cooldown (
   assert.ok(hits[0] >= 30 && hits[0] <= 50, `damage ${hits[0]}`);
 });
 
+const where = (f) => { const at = copy(f).toSource(f.p.getLocation()); return [at.getX(), at.getY()]; };
+
 test("a caught runner is knocked three tiles back, a walker stays put (p2 8013, 8961)", (t) => {
+  // The recorded run: thrown from 2907,7916 to 2904,7916 (p2 line 8013), with the beast a step further east.
   const f = cave(t);
   tickScene(f, 1);
-  const at = copy(f).toSource(beasts(f)[0].getLocation());
-  f.p.moveTo(inCopy(f, at.getX() - 3, at.getY()));
-  f.p.moveTo(inCopy(f, at.getX() - 1, at.getY())); // two tiles in one tick, into reach: a run
-  const beforeRun = copy(f).toSource(f.p.getLocation()).getX();
+  beasts(f)[0].moveTo(inCopy(f, 2908, 7915));
+  f.p.moveTo(inCopy(f, 2905, 7916));
+  f.p.moveTo(inCopy(f, 2907, 7916)); // two tiles in one tick, into reach: a run
   tickScene(f, 1);
-  assert.equal(copy(f).toSource(f.p.getLocation()).getX(), beforeRun - 3, "running into reach knocks three tiles back (knockback_50)");
+  assert.deepEqual(where(f), [2904, 7916], "running into reach knocks three tiles back (knockback_50)");
 
   const g = cave(t);
   tickScene(g, 1);
@@ -326,6 +328,19 @@ test("a caught runner is knocked three tiles back, a walker stays put (p2 8013, 
   tickScene(g, 1);
   assert.deepEqual([copy(g).toSource(g.p.getLocation()).getX(), copy(g).toSource(g.p.getLocation()).getY()],
     [beforeWalk[0] + 1, beforeWalk[1]], "walking into reach (knockback_30) does not move the player");
+});
+
+test("a knockback into the forest's walls stops on the last open tile", (t) => {
+  // The review's case: running east from 2904,7914 to 2906,7914 under the first beast (2907,7915); three tiles back
+  // would be 2903,7914, which the instance's map blocks, so the throw stops on 2904,7914.
+  const f = cave(t);
+  tickScene(f, 1);
+  assert.equal(copy(f).toSource(beasts(f)[0].getLocation()).getX(), 2907);
+  assert.equal(core.RegionManager.blocked(inCopy(f, 2903, 7914), copy(f)), true, "2903,7914 is a wall");
+  f.p.moveTo(inCopy(f, 2904, 7914));
+  f.p.moveTo(inCopy(f, 2906, 7914));
+  tickScene(f, 1);
+  assert.deepEqual(where(f), [2904, 7914]);
 });
 
 test("a beast that hears the player warns in red: running is 'quick movements', walking up is 'moving' (p2 7985, 8961)", (t) => {

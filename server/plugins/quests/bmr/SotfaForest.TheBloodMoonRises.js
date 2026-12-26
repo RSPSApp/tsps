@@ -568,8 +568,14 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
         if (noisy) {
           const stepX = Math.abs(dx) >= Math.abs(dy) ? Math.sign(dx) : 0;
           const stepY = stepX ? 0 : Math.sign(dy);
+          // Up to three tiles back, stopping at the last one the instance's map lets the player step onto.
           const ploc = player.getLocation();
-          player.moveTo(new api.core.Location(ploc.getX() + stepX * 3, ploc.getY() + stepY * 3, ploc.getZ()));
+          let x = ploc.getX(), y = ploc.getY();
+          for (let step = 0; step < 3; step++) {
+            if (!api.core.RegionManager.canMove(x, y, x + stepX, y + stepY, ploc.getZ(), 1, 1, scene.area)) break;
+            x += stepX; y += stepY;
+          }
+          if (x !== ploc.getX() || y !== ploc.getY()) player.moveTo(new api.core.Location(x, y, ploc.getZ()));
         }
         continue;
       }

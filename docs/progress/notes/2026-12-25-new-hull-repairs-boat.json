@@ -1,8 +1,0 @@
-{
-  "item": "Skills/Sailing",
-  "note": "2026-12-25, branch fix/new-hull-repairs-boat: building a hull or keel at the shipyard leaves the boat undamaged, as live does since 3 December 2025 (https://github.com/RSPSApp/tsps/issues/10371). Source: the Wiki's Boat page and rsprox.com recordings of revisions 242 and 243; ours: a lower tier heals too. Checked by server/tests/shipyard-new-hull-repairs.test.cjs and in game.",
-  "implementedIn": [
-    "server/plugins/skills/sailing/Shipyard.Sailing.js",
-    "server/tests/shipyard-new-hull-repairs.test.cjs"
-  ]
-}

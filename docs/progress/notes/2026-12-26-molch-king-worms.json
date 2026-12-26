@@ -1,8 +1,0 @@
-{
-  "item": "World, NPCs & transport/Object interactions",
-  "note": "2026-12-26, branch feat/molch-king-worms: Molch Island's king worm scenery (loc aerial_fishing_king_worm, Take) gives a king worm and stays, and the extra ground worm on its tile is gone (Wiki, King worm (scenery), revision 15330140). No recording of it was found: the timing, animation, sound and full-inventory line are the small fishing net's (ours). Existing task statuses are unchanged.",
-  "implementedIn": [
-    "server/plugins/objects/SceneryTake.plugin.js",
-    "server/tests/scenery-take.test.cjs"
-  ]
-}

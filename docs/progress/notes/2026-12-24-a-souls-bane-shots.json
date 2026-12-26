@@ -1,4 +1,0 @@
-{
-  "item": "Quests/A Soul's Bane",
-  "note": "2026-12-24, branch fix/a-souls-bane-rsprox-parity: the creatures' shots end and land on the recorded ticks and are heard from where they are; Tolna's heads shot at their bites' or a default pace, the north one every three ticks: now every 6, 8 and 20 (the Wiki has 5 and 7 for the first two). The side heads reach ten tiles, and the south one shoots nobody before its first hit. Sources: docs/quests/a-souls-bane/README.md. Existing task statuses are unchanged."
-}

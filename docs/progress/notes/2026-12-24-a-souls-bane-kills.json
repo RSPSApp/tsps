@@ -1,7 +1,0 @@
-{
-  "item": "Quests/A Soul's Bane",
-  "note": "2026-12-24, branch fix/a-souls-bane-rsprox-parity: a kill counts, and the next creatures come, on the tick after the last hit instead of when the body goes; an illusion falls on the tick its line is shown. Sources: docs/quests/a-souls-bane/README.md. Existing task statuses are unchanged.",
-  "implementedIn": [
-    "server/tests/souls-bane-fights.test.cjs"
-  ]
-}

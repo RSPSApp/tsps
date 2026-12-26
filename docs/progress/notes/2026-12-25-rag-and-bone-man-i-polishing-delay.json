@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Rag and Bone Man I",
-  "note": "2026-12-25, branch review/rag-and-bone-man-i-r3: polishing starts two ticks after the last step up to the fire, as live's arrive delay has it (rsprox.com 856ff56a ticks 1171-1173, 6d7bb68c 18948-18950), and at once for a player already there. Ours, unrecorded: walking off, another action, a teleport, a forced move, or a window, box or prompt that opens ends the wait and the polishing, and pouring vinegar and adding bones too, for the bones of both quests.",
-  "implementedIn": [
-    "server/plugins/objects/ArriveDelay.js"
-  ]
-}

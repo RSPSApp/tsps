@@ -1,4 +1,0 @@
-{
-  "item": "Quests/In Aid of the Myreque",
-  "note": "2026-12-25, branch fix/in-aid-of-the-myreque-rsprox-parity: The first way through Burgh de Rott's gate after the food sets varbit 1990 to 50 and shows \"The townspeople allow you to enter, curious as to what you put in the chest.\" on the tick the gate opens (rsprox.com f46dc501 t2788, 2bfb1300 t4250); it stayed at 40 without a word. The inn's line sets 60 from there."
-}

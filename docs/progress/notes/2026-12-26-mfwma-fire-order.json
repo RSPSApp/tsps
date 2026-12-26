@@ -1,4 +1,0 @@
-{
-  "item": "Quests/Making Friends with My Arm",
-  "note": "2026-12-26, branch fix/mfwma-fire-order: the water barrel and the Fire of Domination wait for their step of the quest: the bucket fills at any time but advances the quest only from 160, and the fire is put out from 160 until it is out (170); earlier, using the water on it does nothing. Verified by server/tests/mfwma-fire-order.test.cjs. Existing task statuses are unchanged."
-}

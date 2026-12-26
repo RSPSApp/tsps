@@ -1,9 +1,0 @@
-{
-  "item": "Quests/Witch's House",
-  "note": "2026-12-25, branch fix/witchs-house-rsprox-parity: the experiment's next form comes out a tick after the last hit, from the middle of the shed, with its sound (rsprox.com bbe608fb t689-690, b02447e6 t5912-5913, cc7613ae t18360-18361). For a player who has left the shed, died or is in a forced move on that tick none comes (ours). The blob's attack (2566), the bear's attack and hurt (300, 302) and the wolf's death (911) have their recorded sounds (bbe608fb t667-801, b02447e6 t5898-5989). Existing task statuses are unchanged.",
-  "implementedIn": [
-    "server/data/definitions/npc-combat-sounds.json",
-    "server/plugins/quests/quests/WitchsHouse.Quest.js",
-    "server/tests/witchs-house-capture.test.cjs"
-  ]
-}

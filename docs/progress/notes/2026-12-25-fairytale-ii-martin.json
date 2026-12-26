@@ -1,4 +1,0 @@
-{
-  "item": "Quests/Fairytale II - Cure a Queen",
-  "note": "2026-12-25, branch fix/fairytale-ii-rsprox-parity: Martin's first talk sets 2333 and stage 5 as its last line is continued, and the quest goes to 10 by itself 510 ticks logged in later; 5 came with the first pick, and 10 only on asking again after 5.5 minutes by the clock. An older save's wait goes on by the clock. rsprox.com 31ae2e18 t8787-9543 (revision 243, normal world), and the Wiki for the time counted logged in. Verified by server/tests/fairytale-ii-martin.test.cjs. Task statuses unchanged."
-}

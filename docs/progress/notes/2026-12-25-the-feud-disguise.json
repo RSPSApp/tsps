@@ -1,7 +1,0 @@
-{
-  "item": "Quests/The Feud",
-  "note": "2026-12-25, branch review/the-feud-r3: the desert disguise appears in the slot of the piece used on, with no message (rsprox.com 32902c15, t29927).",
-  "implementedIn": [
-    "server/tests/the-feud-recordings.test.cjs"
-  ]
-}

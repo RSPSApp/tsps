@@ -86,9 +86,9 @@ export function ProfileWidget({ recorder }: { recorder: FrameRecorder }) {
                 {crashed && <>
                     <small>The last visit ended without closing{crashed.hidden ? ", in the background" : ""}.
                         Kept up to {new Date(crashed.savedAt).toLocaleTimeString()}</small>
-                    <button disabled={busy} onClick={() => save(crashed.trace, () => { recorder.crashed = undefined; })}>
+                    <button disabled={busy} onClick={() => save(crashed.trace, () => { void crashed.discard(); })}>
                         Save before the crash</button>
-                    <button disabled={busy} onClick={() => { recorder.crashed = undefined; update(recorder.recent()); }}>
+                    <button disabled={busy} onClick={() => { void crashed.discard(); update(recorder.recent()); }}>
                         Discard</button>
                 </>}
                 {incident && <button disabled={busy} onClick={() => save(incident)}>Save spike</button>}

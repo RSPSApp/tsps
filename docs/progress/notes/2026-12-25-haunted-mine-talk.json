@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Haunted Mine",
-  "note": "2026-12-25, branch fix/haunted-mine-rsprox-parity: A player who has been moved, teleports, dies or logs out gets nothing from continuing a talk, and a cart run ends with them. The quest's game messages no longer close a window that is up. Verified by server/tests/haunted-mine-capture.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/hauntedmine/Talk.HauntedMine.js"
-  ]
-}

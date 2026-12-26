@@ -1,8 +1,0 @@
-{
-  "item": "Minigames/Last Man Standing",
-  "note": "2026-12-25, branch fix/lms-forfeit-ban-ends-with-the-day: three forfeits bar Competitive and High Stakes until 00:00 UTC instead of 24 hours after the first (https://github.com/RSPSApp/tsps/issues/10371). Source: the Wiki's \"for the rest of the day\"; ours: the day is UTC's, and a forfeit counts for the day it is made on. Checked by server/tests/lms-forfeit-day.test.cjs.",
-  "implementedIn": [
-    "server/plugins/minigames/lms/Lobby.LastManStanding.js",
-    "server/tests/lms-forfeit-day.test.cjs"
-  ]
-}

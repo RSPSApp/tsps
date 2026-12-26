@@ -1,8 +1,0 @@
-{
-  "item": "Quests/The Final Dawn",
-  "note": "2026-12-26, branch fix/final-dawn-crypt-assault: the crypt assault's cultists come from their recorded tiles (RSProx 1162 and 3128), the first wave in the hall and the later ones from its south way; placed round the player, one could stand inside a wall and the wave could not be finished. A player who left the assault (a death, a teleport, a logout) goes back in through the entrance to the wave, talk or fight they were on; that return is inferred, not recorded. The recorded mages (14405, 14406) and the exact mix of each wave are not added. Existing task statuses are unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/TheFinalDawn.Quest.js",
-    "server/tests/final-dawn-cultist-waves.test.cjs"
-  ]
-}

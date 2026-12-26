@@ -1,4 +1,0 @@
-{
-  "item": "Quests/Haunted Mine",
-  "note": "2026-12-25, branch fix/haunted-mine-rsprox-parity: the points panel draws the way the cart went when a run ends and hides it on Start and on every close, and the player is held during a run, as in recordings 73c0ea1a ticks 1002-1021 and ade3a5a1 ticks 853-873. The eight layers of the panel show that a cart goes through a junction it comes to from a leg, so the track has no crashes at junctions any more. Verified by server/tests/haunted-mine-track.test.cjs and server/tests/haunted-mine-capture.test.cjs. Task statuses unchanged."
-}

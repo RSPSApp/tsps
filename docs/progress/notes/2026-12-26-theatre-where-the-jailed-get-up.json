@@ -1,9 +1,0 @@
-{
-  "item": "Raids/Theatre of Blood",
-  "note": "2026-12-26, branch fix/theatre-where-the-jailed-get-up: raiders who died get up together on the room's own tile as it is won, in all six rooms (rsprox 1758, 1764, 1779, 1833, 1837, 1852 and 3299, temporary game modes). One who had died in an earlier room and lost the connection in Verzik's fight is no longer put into that earlier room. Existing task statuses are unchanged.",
-  "implementedIn": [
-    "server/plugins/minigames/tob/Shared.TheatreOfBlood.js",
-    "server/plugins/minigames/tob/RaidState.TheatreOfBlood.js",
-    "server/tests/theatre-get-up.test.cjs"
-  ]
-}

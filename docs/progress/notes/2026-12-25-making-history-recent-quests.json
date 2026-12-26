@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Making History",
-  "note": "2026-12-25, branch fix/making-history-rsprox-parity: Jorral's letter and the King's reply each put Making History first among the quests in progress again, and its completion puts The Enchanted Key there; the quest list only moved at the start and the end (rsprox.com 577cff7c3c554709a8a85bb1017992dc ticks 1374, 1473 and 1645, and two more). The Enchanted Key leaves that list with its own last box, first of the quests last completed.",
-  "implementedIn": [
-    "server/plugins/quests/Recent.QuestRuntime.js"
-  ]
-}

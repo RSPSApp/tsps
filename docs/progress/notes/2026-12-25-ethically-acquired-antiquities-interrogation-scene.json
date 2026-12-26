@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Ethically Acquired Antiquities",
-  "note": "2026-12-25, branch fix/ethically-acquired-antiquities-rsprox-parity: the interrogation and the curator's story play in copies of the two museums, tick by tick as recorded (rsprox.com caac6192 t26440-26609, 8904ca58 t1142-1300, rsprox.net 1695 t7649-7816): songs 537 and 787, the turns, the curator's 857, sounds 1243, 2566, 513, 2565, 512 and 2582, and the way back. The player is held and their clicks wait; death uses normal respawn and leaves the grave beside the curator. A logout or replacement window returns the player from the copy, and an external move stands. Ours: no public recording leaves it early.",
-  "implementedIn": [
-    "server/plugins/quests/ethicallyacquired/Scene.EthicallyAcquired.js"
-  ]
-}

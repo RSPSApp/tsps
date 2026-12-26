@@ -260,9 +260,12 @@ function createMaledictus(api, core, { inCaves, surge }) {
 
   // ---------------------------------------------------------------- death and loot
 
+  /** Read again on the next tick, with every hit of this one counted, just before the death's own task clears the record. */
   function rememberDamagers({ npc }) {
     if (npc?.getId?.() !== ID) return;
-    damagers.set(npc, npc.getCombat().getRecentDamagerEntries());
+    const read = () => damagers.set(npc, npc.getCombat().getRecentDamagerEntries());
+    read();
+    later(1, read);
   }
 
   function announce(watchers, player, itemId, amount) {
@@ -289,6 +292,12 @@ function createMaledictus(api, core, { inCaves, surge }) {
     api.emitCustomEvent("collection-log:obtain", { player, itemId, amount });
     if (bucket && amount > 0) bucket.push([id, amount]);
     announce(watchers, player, itemId, amount);
+  }
+
+  function isIron(player) {
+    const query = { player, mode: "none" };
+    api.emitCustomEvent("ironman:mode", query);
+    return query.mode !== "none";
   }
 
   function dropLoot({ npc }) {
@@ -332,7 +341,8 @@ function createMaledictus(api, core, { inCaves, surge }) {
     const others = rest.filter((player) => player.isRegistered());
     if (others.length === 0) supplies(top, topTracked);
     api.emitCustomEvent("loot-tracker:add-npc", { player: top, npcId: ID, items: topTracked });
-    for (const player of others) {
+    // "The Iron account will still only receive a drop if they are the MvP" (Wiki, Revenants, 25 March 2026).
+    for (const player of others.filter((other) => !isIron(other))) {
       const restTracked = [];
       supplies(player, restTracked);
       api.emitCustomEvent("loot-tracker:add-npc", { player, npcId: ID, items: restTracked });

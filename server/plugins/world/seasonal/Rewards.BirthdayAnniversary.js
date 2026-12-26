@@ -4,6 +4,7 @@
 // noted half full wine jugs, once per account; Diango keeps the cosmetics retrievable.
 const Data = require("./Data.BirthdayAnniversary");
 const Progress = require("./Progress.BirthdayAnniversary");
+const EventEnding = require("./EventEnding");
 const Room = require("./Room.SeasonalEvents");
 
 function items(api) {
@@ -22,14 +23,16 @@ function unlockEmotes(api, player, announce = true) {
   for (const varbit of ["emote_hotline_bling", "emote_gangnam", "emote_party"]) api.emitCustomEvent("emotes:unlock", { player, varbit, announce });
 }
 /** This year's four cosmetics, and every earlier birthday event's: Diango gives them all from now on. */
-function unlockItems(api, player) {
+function unlockItems(api, player, announce = false) {
   const names = api.core.CacheDefinitions.getObjNames();
   const request = { player, items: [...items(api).map(item => names.get(item.getId())), ...Data.PREVIOUS_REWARDS], accepted: false };
   api.emitCustomEvent("holiday-rewards:unlock", request);
   if (!request.accepted) api.log("25th Anniversary rewards are not in Diango's holiday catalogue", { items: request.items });
+  else if (announce) EventEnding.unlocked(api, player, request.added.filter(name => Data.PREVIOUS_REWARDS.includes(name)));
 }
-function unlock(api, player) {
-  unlockItems(api, player);
+/** `announce`: the earlier events' items get live's line each, as this year's are handed over. */
+function unlock(api, player, announce) {
+  unlockItems(api, player, announce);
   unlockEmotes(api, player);
 }
 function grant(api, { player }) {
@@ -55,7 +58,7 @@ function grant(api, { player }) {
   }
   Progress.markRewarded(player);
   Progress.advance(api, player, "rewarding", "complete");
-  unlock(api, player);
+  unlock(api, player, true);
 }
 function record(api, player) {
   api.emitCustomEvent("events:record-completion", { player, completion: Data.EVENT_KEY });

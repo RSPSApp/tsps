@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Meat and Greet",
-  "note": "2026-12-25, branch fix/meat-and-greet-rsprox-parity: every way out of the quest's scenes (a death, a teleport, a move, a forced movement, a logout, at each tick of the crawls, the advert, the fight and the way back) ends the scene, frees the player and pulls them back into nothing; during the advert no click does anything, and a second click starts no second scene; what another feature opens or holds meanwhile is left alone. A kill counts although the player leaves before it has played out. Ours: no public recording leaves one of them. Checked by server/tests/meat-and-greet-scenes.test.cjs.",
-  "implementedIn": [
-    "server/plugins/quests/quests/MeatAndGreet.Quest.js",
-    "server/tests/meat-and-greet-scenes.test.cjs"
-  ]
-}

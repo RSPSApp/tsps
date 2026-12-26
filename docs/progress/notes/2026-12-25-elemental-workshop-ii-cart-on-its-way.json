@@ -1,4 +1,0 @@
-{
-  "item": "Quests/Elemental Workshop II",
-  "note": "2026-12-25, branch fix/elemental-workshop-ii-rsprox-parity: the press flattens and the wind tunnel dries a bar whose cart is still on its way, as soon as jig_pos names their stop (rsprox.com a1475de85bcb4b23befb314fd5aed33f t1123-1134; f0b763e5aca74c989d1341cc686670be t1506-1517). Before, the press refused a cart more than two tiles out and the fan left the bar wet."
-}

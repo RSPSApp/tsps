@@ -1,5 +1,0 @@
-{
-  "item": "Quests/Roving Elves",
-  "note": "2026-12-26, branch wip/quest-gaps: Roving Elves no longer has its own pebble-on-tombstone entry, which loaded before the Waterfall Quest's and let a started player in with anything. The Waterfall Quest's tombstone now decides for everyone: carried or worn weapons, armour, runes and logs get 'You place the pebble in the gravestone's small indent but nothing happens.' (Wiki Transcript:Waterfall Quest) and nothing is taken; otherwise its travel beat lands in the tomb. The Waterfall Dungeon way in (raft, rope on rock and tree, ledge door, key, doors into the Chalice's raised room) was already the Waterfall Quest plugin's and reaches the planting zone, so the header's 'not modelled' gap was stale. Covered by server/tests/roving-elves-tomb.test.cjs, verified in #10615 (fresh build): 2/2.",
-  "implementedIn": ["server/tests/roving-elves-tomb.test.cjs"]
-}

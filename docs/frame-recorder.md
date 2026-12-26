@@ -14,7 +14,8 @@ last 10 seconds and the session timeline to the browser's storage every 2 second
 when the page goes to the background. A normal reload, close or navigation marks the visit as
 closed. When the next visit with `?profile` finds one that was not, the FPS button says **Crash
 kept**: tap it and **Save before the crash**, or **Discard**. The file is named `tsps-crash-…`
-and says when it was written and whether the page was in the background.
+and says when it was written and whether the page was in the background. Saving or discarding
+it also removes the copy from the browser's storage.
 
 The copy can be up to 2 seconds older than the crash, and only the most recent visit is kept.
 Profile in one tab at a time: two tabs share the copy. A copy from another build is not

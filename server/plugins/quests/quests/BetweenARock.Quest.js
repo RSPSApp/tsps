@@ -49,8 +49,10 @@
  *  - The page-3 rock drop and page-1 scorpion drop are guaranteed on the first success (the wiki
  *    says they may take several attempts).
  *  - The Being speaks up on one gold ore in two (the capture's rate varies); the Avatar's form follows
- *    the Wiki's highest-stat rule (the capture's three fights do not), and its health regeneration
- *    without enough gold ore is not simulated.
+ *    the Wiki's highest-stat rule (the capture's three fights do not). Its strength follows the gold
+ *    ore carried at any time (Wiki): blue and level 0 under six, regenerating all its hitpoints at
+ *    once; level 125 from six; level 75 from fifteen. Ours: a change keeps its share of hitpoints, it
+ *    is checked each tick, and meanwhile no hit on the blue form takes its last hitpoint.
  *  - A player who logs out inside the rock logs back in outside it; the post-quest visits have no
  *    time limit.
  *  - The post-quest granite-boot haggling uses an input step the runtime cannot run, so only the
@@ -114,6 +116,9 @@ module.exports = function registerBetweenARockQuest(api) {
     ARZINIAN_AVATAR_OF_MAGIC_2,
     ARZINIAN_AVATAR_OF_MAGIC_3,
   ]);
+  /** Gold ore the Avatar needs: six to be harmed at all (level 125), fifteen to weaken it to 75 (Wiki). */
+  const AVATAR_MIN_GOLD_ORE = 6;
+  const AVATAR_WEAKENED_GOLD_ORE = 15;
 
   const DWARVEN_LORE_ITEM = ItemIdentifiers.DWARVEN_LORE; // 4568
   const BOOK_PAGE_1_ITEM = ItemIdentifiers.BOOK_PAGE_1; // 4569
@@ -1303,17 +1308,28 @@ module.exports = function registerBetweenARockQuest(api) {
     }
   }
 
+  /**
+   * The Avatar's three forms by the player's best combat skill, each in its three strengths by the gold ore carried:
+   * blue and level 0 under six (it cannot be harmed), level 125 from six, level 75 from fifteen (Wiki).
+   */
+  const AVATAR_FORMS = {
+    melee: [ARZINIAN_AVATAR_OF_MAGIC, ARZINIAN_AVATAR_OF_MAGIC_2, ARZINIAN_AVATAR_OF_MAGIC_3],
+    ranged: [ARZINIAN_AVATAR_OF_STRENGTH, ARZINIAN_AVATAR_OF_STRENGTH_2, ARZINIAN_AVATAR_OF_STRENGTH_3],
+    magic: [ARZINIAN_AVATAR_OF_RANGING, ARZINIAN_AVATAR_OF_RANGING_2, ARZINIAN_AVATAR_OF_RANGING_3],
+  };
+
+  /** 0 (blue), 1 (level 125) or 2 (level 75), by the gold ore the player carries now. */
+  function avatarStrength(player) {
+    const ore = goldOre(player);
+    return ore >= AVATAR_WEAKENED_GOLD_ORE ? 2 : ore >= AVATAR_MIN_GOLD_ORE ? 1 : 0;
+  }
+
   /** The Avatar, by the player's best combat skill and the gold they carry, at 2375,4951 facing them (tick 3574). */
   function spawnAvatar(player) {
     if (stageOf(player) !== STAGE_MINE || avatarKilled(player)) return;
     const existing = activeAvatars.get(player);
     if (existing && existing.isRegistered?.() !== false) return;
-    const form = highestCombatStat(player);
-    const level75 = goldOre(player) >= 15;
-    let id;
-    if (form === "melee") id = level75 ? ARZINIAN_AVATAR_OF_MAGIC_3 : ARZINIAN_AVATAR_OF_MAGIC_2;
-    else if (form === "ranged") id = level75 ? ARZINIAN_AVATAR_OF_STRENGTH_3 : ARZINIAN_AVATAR_OF_STRENGTH_2;
-    else id = level75 ? ARZINIAN_AVATAR_OF_RANGING_3 : ARZINIAN_AVATAR_OF_RANGING_2;
+    const id = AVATAR_FORMS[highestCombatStat(player)][avatarStrength(player)];
     const [x, y] = DATA.avatar.spawn;
     const npc = api.spawnNpc({ id, x, y, z: 0, owner: player, ownerOnly: true });
     if (!npc) return;
@@ -1328,6 +1344,39 @@ module.exports = function registerBetweenARockQuest(api) {
     activeAvatars.delete(player);
     player.getPacketSender().sendEntityHintRemoval?.();
     api.removeNpc(npc);
+  }
+
+  /**
+   * Whether this Avatar cannot be harmed: its player carries under six gold ore, or it is still in its blue form until
+   * the next tick's change (Wiki). So a blue Avatar is never killed.
+   */
+  function avatarUnharmable(npc) {
+    const owner = npc.getOwner?.();
+    if (!owner || activeAvatars.get(owner) !== npc) return false;
+    return goldOre(owner) < AVATAR_MIN_GOLD_ORE || Object.values(AVATAR_FORMS).some(([blue]) => blue === npc.getId());
+  }
+
+  /** onNpcHitModify: a hit on an unharmable Avatar never takes its last hitpoint, the refill follows. */
+  function avatarHit({ npc, hit }) {
+    if (!ARZINIAN_AVATAR_NPC_IDS.has(npc.getId()) || !avatarUnharmable(npc)) return;
+    hit.setTotalDamage(Math.min(hit.getTotalDamage(), npc.getHitpoints() - 1));
+  }
+
+  /**
+   * Each tick of the fight: the Avatar takes the strength the gold carried now gives it ("fewer than six ores at any
+   * time", Wiki), keeping its share of hitpoints (ours), and while blue it has them all back at once.
+   */
+  function updateAvatar(player) {
+    const npc = activeAvatars.get(player);
+    if (!npc || npc.getHitpoints() <= 0) return;
+    const forms = Object.values(AVATAR_FORMS).find((ids) => ids.includes(npc.getId()));
+    const wanted = forms[avatarStrength(player)];
+    if (wanted !== npc.getId()) {
+      const share = npc.getHitpoints() / npc.getMaxHitpoints();
+      npc.setNpcTransformationId(wanted);
+      npc.setHitpoints(Math.max(1, Math.round(share * npc.getMaxHitpoints())));
+    }
+    if (avatarUnharmable(npc) && npc.getHitpoints() < npc.getMaxHitpoints()) npc.setHitpoints(npc.getMaxHitpoints());
   }
 
   // ==========================================================================
@@ -1360,6 +1409,8 @@ module.exports = function registerBetweenARockQuest(api) {
           return;
         }
         Mine.tickTimer(player);
+        // Wiki (Arzinian Avatar): its strength follows the gold ore carried, at any time.
+        updateAvatar(player);
       }
 
       /** However a visit ends (a teleport, a death), its time and Avatar end with it. */
@@ -1566,6 +1617,7 @@ module.exports = function registerBetweenARockQuest(api) {
   api.onObjectInteraction(handleObjectInteraction);
   api.onCustomEvent("mining:success", handleMiningSuccess);
   api.onNpcDeath(handleNpcDeath);
+  api.onNpcHitModify(avatarHit);
   api.onCustomEvent("npc-drops:context", handleDropContext);
   api.onPlayerLogin(handleLogin);
   api.onCustomEvent("player:bootstrap-complete", handleBootstrap);

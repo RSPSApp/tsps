@@ -3850,16 +3850,16 @@
       "from": [1259, 9758, 0],
       "to": [1262, 9758, 0],
       "menu": "Climb Rope",
-      "id": 57275,
-      "added": { "ticks": 2 }
+      "id": 57276,
+      "removed": "going east the near end of the rope is 57275; 57276 is across the gap, out of reach"
     },
     {
       "table": "transports",
-      "from": [1262, 9758, 0],
-      "to": [1259, 9758, 0],
+      "from": [1259, 9758, 0],
+      "to": [1262, 9758, 0],
       "menu": "Climb Rope",
       "id": 57275,
-      "added": { "ticks": 2 }
+      "added": { "quests": "Shadows of Custodia", "ticks": 3 }
     },
     {
       "table": "transports",

@@ -5,7 +5,7 @@
     "commit": "65314c02128302402c15c730328030a78ae28f44",
     "corrections": {
       "file": "scripts/shortest-path-corrections.json",
-      "sha256": "03500d9744a09f7cac0c485795ab18484bbcb3b6e34e2d73a842fbe2b04588b4"
+      "sha256": "17609d1f19a94b68ee8273c78b8be3dde2a10fd90b4bec2896903d77d73405d6"
     }
   },
   "license": "BSD 2-Clause License\n\nCopyright (c) <YEAR>, <COPYRIGHT HOLDER>\nAll rights reserved.\n\nRedistribution and use in source and binary forms, with or without\nmodification, are permitted provided that the following conditions are met:\n\n1. Redistributions of source code must retain the above copyright notice, this\n   list of conditions and the following disclaimer.\n\n2. Redistributions in binary form must reproduce the above copyright notice,\n   this list of conditions and the following disclaimer in the documentation\n   and/or other materials provided with the distribution.\n\nTHIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS \"AS IS\"\nAND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE\nIMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE\nDISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE\nFOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL\nDAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR\nSERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER\nCAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,\nOR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE\nOF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.",
@@ -5572,7 +5572,6 @@
       [[1296,3375,0],[1296,9767,0],"Enter Cave",56439,null,null,null,"16632>9",null,4],
       [[1296,9767,0],[1296,3375,0],"Exit Cave",56440,null,null,null,"16632>9"],
       [[1262,9758,0],[1259,9758,0],"Climb Rope",57276,null,null,"Shadows of Custodia",null,null,3],
-      [[1259,9758,0],[1262,9758,0],"Climb Rope",57276,null,null,"Shadows of Custodia"],
       [[1274,9770,0],[1297,9780,0],"Enter Cave",57273,null,null,"Shadows of Custodia"],
       [[1297,9780,0],[1274,9770,0],"Enter Cave",57274,null,null,"Shadows of Custodia"],
       [[1486,3232,0],[1361,3309,0],"Follow Mountain Guide",14529,null,null,null,null,null,5],
@@ -7057,8 +7056,7 @@
       [[1480,9570,1],[1478,9570,1],"Squeeze-through Door",51005,null,null,null,null,null,4],
       [[1334,10205,1],[1329,10205,0],"Climb Steps",34531,null,null,null,null,null,2],
       [[1334,10206,1],[1329,10206,0],"Climb Steps",34531,null,null,null,null,null,2],
-      [[1259,9758,0],[1262,9758,0],"Climb Rope",57275,null,null,null,null,null,2],
-      [[1262,9758,0],[1259,9758,0],"Climb Rope",57275,null,null,null,null,null,2],
+      [[1259,9758,0],[1262,9758,0],"Climb Rope",57275,null,null,"Shadows of Custodia",null,null,3],
       [[1463,9569,1],[1465,9569,1],"Squeeze-through Door",56475,null,null,null,null,null,4],
       [[1465,9570,1],[1463,9570,1],"Squeeze-through Door",56475,null,null,null,null,null,4],
       [[2659,2676,0],[2662,2676,1],"Cross Gangplank",14306,null,null,null,null,null,3],

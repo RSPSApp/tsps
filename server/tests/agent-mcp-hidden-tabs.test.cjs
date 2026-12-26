@@ -9,6 +9,7 @@ require("../dist/Server").Server.installProductionPathResolver();
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { PluginManager } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
+const { PlayerStatus } = require("../dist/game/model/PlayerStatus");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const { createContext } = require("../plugins/agent/mcp/Context.AgentMcp");
 const { PlayerSDK } = require("../plugins/player-sdk/runtime/Sdk.PlayerSdk");
@@ -37,9 +38,11 @@ function setup() {
   player.setRegistered(true);
   player.setLocation(new core.Location(3222, 3218, 0));
   const dispatched = [];
+  const handlers = new Map();
   const ctx = createContext({ ...core, dispatchClientMessages: (_player, messages) => (dispatched.push(...messages), true) },
-    { registerTool() {} });
-  return { player, sender: player.getPacketSender(), dispatched, send: (message) => ctx.send(player, message) };
+    { registerTool: (name, _definition, handler) => handlers.set(name, handler) });
+  require("../plugins/agent/mcp/World.AgentMcp")(ctx);
+  return { player, sender: player.getPacketSender(), dispatched, handlers, send: (message) => ctx.send(player, message) };
 }
 
 const slot = (child) => (161 << 16) | child;
@@ -72,6 +75,51 @@ test("a side panel over the tabs hides the inventory, and its own clicks still g
   send({ type: "widget_action", widgetId: (core.Bank.SIDE_INTERFACE_ID << 16) | 3, groupId: core.Bank.SIDE_INTERFACE_ID, buttonNum: 1 });
   sender.sendInterfaceRemoval();
   send(eat);
+  assert.equal(dispatched.length, 2);
+});
+
+test("with the bank open, inventory_option uses the bank side panel's Eat and Wield clicks", async (t) => {
+  const { player, sender, dispatched, handlers } = setup();
+  const byName = core.World.getPlayerByName;
+  core.World.getPlayerByName = (name) => name.toLowerCase() === player.getUsername().toLowerCase() ? player : byName.call(core.World, name);
+  t.after(() => { core.World.getPlayerByName = byName; });
+  player.getInventory().setItem(0, new core.Item(SHARK, 1));
+  player.getInventory().setItem(1, new core.Item(core.ItemIdentifiers.RUNE_SCIMITAR, 1));
+  player.setStatus(PlayerStatus.BANKING);
+  player.setInterfaceId(core.Bank.MAIN_INTERFACE_ID);
+  sender.sendSubInterface((161 << 16) | 74, core.Bank.SIDE_INTERFACE_ID, 3);
+
+  const eatResult = await handlers.get("inventory_option")({ player: player.getUsername(), item: "Shark", option: "Eat" });
+  assert.equal(eatResult.isError, undefined, JSON.stringify(eatResult));
+  assert.deepEqual(JSON.parse(eatResult.content[0].text).sent, {
+    type: "widget_action", widgetId: (core.Bank.SIDE_INTERFACE_ID << 16) | core.Bank.SIDE_ITEMS_CHILD,
+    groupId: core.Bank.SIDE_INTERFACE_ID, childId: core.Bank.SIDE_ITEMS_CHILD,
+    slot: 0, itemId: SHARK, buttonNum: core.Bank.SIDE_ITEM_OP, option: "Eat",
+  });
+
+  const wieldResult = await handlers.get("inventory_option")({ player: player.getUsername(), item: "Rune scimitar", option: "Wield" });
+  assert.equal(wieldResult.isError, undefined, JSON.stringify(wieldResult));
+  const wield = JSON.parse(wieldResult.content[0].text).sent;
+  assert.equal(wield.type, "widget_action");
+  assert.equal(wield.groupId, core.Bank.SIDE_INTERFACE_ID);
+  assert.equal(wield.childId, core.Bank.SIDE_WORN_CHILD);
+  assert.equal(wield.buttonNum, 1);
+  assert.equal(wield.slot, 1);
+  assert.equal(wield.itemId, core.ItemIdentifiers.RUNE_SCIMITAR);
+  assert.equal(wield.option, "Wield");
+
+  const dropResult = await handlers.get("inventory_option")({ player: player.getUsername(), item: "Shark", option: "Drop" });
+  assert.equal(dropResult.isError, true, "an option the panel does not show stays hidden");
+  assert.match(dropResult.content[0].text, HIDDEN);
+  assert.equal(dispatched.length, 2);
+
+  // Hide inventory options hides the side panel's op 9, so Eat is not a click the client can make then.
+  const hideId = core.CacheDefinitions.getVarbitId("bank_hidesideops");
+  sender.sendVarbit(hideId, 1);
+  const hiddenEat = await handlers.get("inventory_option")({ player: player.getUsername(), item: "Shark", option: "Eat" });
+  assert.equal(hiddenEat.isError, true);
+  assert.match(hiddenEat.content[0].text, HIDDEN);
+  sender.sendVarbit(hideId, 0);
   assert.equal(dispatched.length, 2);
 });
 

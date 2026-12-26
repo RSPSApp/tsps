@@ -30,6 +30,7 @@ const facilities = require("./BoatFacilities.Sailing");
 const { MODE, openBoatSelection } = require("./BoatSelection.Sailing");
 const { unlessBeforePandemonium } = require("./shipwright/Pandemonium.Shipwright");
 const { died } = require("../../world/Landing");
+const { settleAtShutdown } = require("../../quests/QuestShutdown");
 
 /** Where the player and their boat stand in the shipyard (map square 32, 42), as captured. */
 const SHIPYARD = {
@@ -355,11 +356,16 @@ function build(player, optionRow) {
   return true;
 }
 
-/** The XP of a swap still fading in; also given if the player logs out first. */
+/** The XP of a swap still fading in; also given if the player logs out, or the server stops, first. */
 function awardPendingXp(player, visit) {
   const xp = visit.pendingXp ?? 0;
   visit.pendingXp = 0;
   if (xp > 0) player.getSkillManager().addExperience(Skill.CONSTRUCTION, xp, true);
+}
+
+function awardSwapInProgress(player) {
+  const visit = visits.get(player);
+  if (visit) awardPendingXp(player, visit);
 }
 
 /** A Build in the parts customisation (facility builds are ShipyardFacilities.Sailing.js's). */
@@ -527,7 +533,7 @@ function visitedBoat(player) {
 function forgetVisit({ player }) {
   leaving.delete(player);
   const visit = visits.get(player);
-  if (visit) awardPendingXp(player, visit);
+  awardSwapInProgress(player);
   // Ours: saved back at the dock the visit started from, as the portal's Exit would leave them.
   if (visit) player.setLocation(visit.from);
   if (visit?.shown) BoatManager.dispose(visit.shown);
@@ -571,6 +577,7 @@ module.exports = {
     api.onCustomEvent("interface:closed", customisationClosed);
     api.onPlayerLogout(forgetVisit);
     api.onPlayerLogin(returnFromShipyard);
+    settleAtShutdown(api, awardSwapInProgress);
     Mobile.onBeforeTeleport(leaveOnMove);
   },
 };

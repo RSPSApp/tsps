@@ -121,11 +121,16 @@ function openClueNest(event) {
 /**
  * "woodcutting:give-clue-nest" { player, tier, given }: content that hands out a clue nest outside a chop
  * (the Vale Totems ent seed exchange). Sets `given` when the player may own one of that tier: the nest, or the
- * scroll box and an empty nest (dropped, as for a chop) once the box is unlocked, goes to the player.
+ * scroll box and an empty nest (dropped, as for a chop) once the box is unlocked, goes to the player. Otherwise
+ * the tier's warning, as for a chop.
  */
 function giveClueNest(request) {
   const tier = tiers.find((entry) => entry.name === request.tier);
-  if (!tier || ownsClue(request.player, tier)) return;
+  if (!tier) return;
+  if (ownsClue(request.player, tier)) {
+    pluginApi?.emitCustomEvent?.("treasure-trails:missed-clue", { player: request.player, tier: tier.name });
+    return;
+  }
   const reward = { player: request.player, itemId: tier.nestId, box: false };
   pluginApi?.emitCustomEvent?.("treasure-trails:clue-item", reward);
   request.player.getInventory().forceAdd(request.player, new core.Item(reward.itemId, 1));

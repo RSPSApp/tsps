@@ -1,6 +1,7 @@
 "use strict";
 
 const RewardScreen = require("../CasketRewardScreen.plugin");
+const awardClue = require("../Award.ClueCapacity");
 
 // Opens easy-to-master reward caskets from the exporter's clue-caskets.json tables.
 const Rolls = require("../Rolls.RewardCaskets");
@@ -80,12 +81,8 @@ function clueRewards(player, drops) {
   return drops.flatMap(drop => {
     const tier = /^Clue scroll \((\w+)\)$/.exec(core.ItemDefinition.forId(drop.itemId)?.getName?.() ?? "")?.[1];
     if (!tier) return [drop];
-    const receive = { player, tier, allowed: null };
-    api.emitCustomEvent("treasure-trails:can-receive", receive);
-    if (receive.allowed === false) return [];
-    const clue = { player, itemId: drop.itemId, box: false };
-    api.emitCustomEvent("treasure-trails:clue-item", clue);
-    return [{ ...drop, itemId: clue.itemId }];
+    const itemId = awardClue(api, player, tier, drop.itemId);
+    return itemId === null ? [] : [{ ...drop, itemId }];
   });
 }
 

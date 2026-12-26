@@ -14639,6 +14639,7 @@
             "server/tests/tutorial-island.test.cjs"
           ],
           "devNotes": [
+            "Rev 241 normal world https://rsprox.com/recordings/f31903ebe79747f59829d457af41bf24/?from=1026&to=1030#t1028 shows step 671, jingle 153 (9955 ms), a cleared model at (78, 128) and only 1 Quest Point and Access to the Mainland! on the scroll. quest-recorded-completion-scrolls.test.cjs exercises the tutorial step listener. Starter grants unchanged. Live rendering and audio unchecked.",
             "Synced with tsps main e811aff0c (15 October 2026): PR #516 adds the quest tracker over Tutorial Island varp 281, with journal, one quest point and completion at the tutorial endpoint; PR #500 fixes the tutorial tabs.",
             "Main 0a219d100 (2026-11-03): #1938 reproduces the captured 39-line completed Tutorial Island journal. The existing completion at step 671 and varp 281 progression through 1000 were already correct and remain unchanged.",
             "Main 3b61a15a8 (6 November 2026): #2304 Let players cross the West Ardougne wall gate; #2414 Walk through Dragon Slayer's Crandor shortcut wall. Existing completion credit and documented limitations are retained unless explicitly updated below.",

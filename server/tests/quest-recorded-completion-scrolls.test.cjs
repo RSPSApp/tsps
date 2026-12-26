@@ -7,6 +7,8 @@ before(() => h.setup([[3222, 3218]]));
 after(() => h.teardown());
 
 for (const [key, model, amount, cue, duration, rewards, at = [78, 128], title] of [
+  // Rev 241 f31903ebe79747f59829d457af41bf24 t1028: 65535 clears the model.
+  ["learning_the_ropes", -1, 0, 153, 9955, ["1 Quest Point", "Access to the Mainland!"], [78, 128], "You have completed Learning the Ropes!"],
   // c06a1a71b8794d08818bb20dab9f65d9 t15256
   ["scrambled", 30972, 0, 154, 5869, ["1 Quest Point", "5,000 Construction XP", "5,000 Cooking XP", "5,000 Smithing XP", "Your very own egg"], [78, 128], "You have completed Scrambled!"],
   // e20a6aa58be74c75b22794ea12089252 t6629
@@ -139,7 +141,8 @@ for (const [key, model, amount, cue, duration, rewards, at = [78, 128], title] o
 ]) {
   test(`${key} shows the recorded model and reward lines once`, t => {
     h.key = key;
-    const f = h.actor(t, { at: [3222, 3218, 0], done: [] });
+    const tutorial = key === "learning_the_ropes";
+    const f = h.actor(t, { at: tutorial ? [3141, 3088, 0] : [3222, 3218, 0], done: [] });
     const sender = f.player.getPacketSender();
     const jingles = [], positions = [];
     const jingle = sender.sendJingle.bind(sender);
@@ -152,9 +155,19 @@ for (const [key, model, amount, cue, duration, rewards, at = [78, 128], title] o
       if (uid === ((153 << 16) | 5)) positions.push([x, y]);
       return position(uid, x, y);
     };
-    assert.equal(h.quest().complete(f.player), true);
-    assert.equal(h.quest().complete(f.player), false);
-    assert.equal(f.player.getInventory().getAmount(model), amount);
+    if (tutorial) {
+      const { setProgress } = require("../plugins/areas/tutorialisland/Common.TutorialIsland");
+      setProgress(f.player, 670);
+      assert.equal(h.quest().isComplete(f.player), false);
+      setProgress(f.player, 671);
+      assert.equal(h.quest().isComplete(f.player), true);
+      setProgress(f.player, 671);
+      assert.equal(f.player.getAttribute("quest.points"), 1);
+    } else {
+      assert.equal(h.quest().complete(f.player), true);
+      assert.equal(h.quest().complete(f.player), false);
+    }
+    if (model !== -1) assert.equal(f.player.getInventory().getAmount(model), amount);
     if (key === "forgettable_tale") assert.equal(f.player.getInventory().getAmount(5747), 2);
     if (key === "contact") assert.equal(f.player.getInventory().getAmount(10586), 1);
     if (key === "current_affairs" || key === "prying_times") assert.equal(f.player.getInventory().getAmount(32085), 25);

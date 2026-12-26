@@ -434,7 +434,7 @@
     {"name":"myq6_castle_drakan_dungeon_stairs_north","id":61208,"display":"Stairs","option":"Climb-up","op":1,"x":3147,"y":7585,"z":0,"to":[3150,7717,0],"tick":4,"fade":true,"recordings":1},
     {"name":"myq6_castle_drakan_dungeon_stairs_north_top","id":61210,"display":"Stairs","option":"Climb-down","op":1,"x":3149,"y":7713,"z":0,"to":[3148,7584,0],"tick":4,"fade":true,"recordings":1},
     {"name":"myq6_castle_drakan_exit_to_lab","id":61206,"display":"Entry","option":"Enter","op":1,"x":3170,"y":7572,"z":0,"to":[3182,7469,0],"tick":4,"fade":true,"recordings":2},
-    {"name":"myq6_ivandis_tomb_tunnel_out","id":61196,"display":"Hole","option":"Enter","op":1,"x":3093,"y":7454,"z":2,"to":[3093,7456,2],"tick":2,"sound":2489,"fade":true,"recordings":1},
+    {"name":"myq6_ivandis_tomb_tunnel_out","id":61196,"display":"Hole","option":"Enter","op":1,"x":3093,"y":7454,"z":2,"to":[3505,9858,0],"tick":4,"sound":2489,"fade":true,"recordings":1},
     {"name":"myq6_vampyrification_lab_exit","id":61201,"display":"Tunnel","option":"Enter","op":1,"x":3168,"y":7456,"z":0,"to":[3116,7473,2],"tick":4,"fade":true,"recordings":1},
     {"name":"narrowstairs_wooden_bottom","id":16670,"display":"Staircase","option":"Climb-up","op":1,"x":3090,"y":3251,"z":0,"to":[3093,3251,1],"tick":2,"recordings":7},
     {"name":"narrowstairs_wooden_top","id":16669,"display":"Staircase","option":"Climb-down","op":1,"x":3091,"y":3251,"z":1,"to":[3089,3251,0],"tick":1,"recordings":2},

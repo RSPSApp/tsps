@@ -6,7 +6,51 @@ const h = require("./quest-capture-harness.cjs");
 before(() => h.setup([[3222, 3218]]));
 after(() => h.teardown());
 
-for (const [key, model, amount, cue, duration, rewards] of [
+for (const [key, model, amount, cue, duration, rewards, at = [78, 128]] of [
+  // 3b14d17c959d451686c0a768c7e28eab t9780
+  ["black_knights_fortress", 9591, 0, 152, 6325, ["3 Quest Points", "2 Antique Lamps", "2,500 Coins"], [78, 128]],
+  // 6b362d4666b3425d8978126d75a5a5d9 t573
+  ["demon_slayer", 2402, 0, 152, 6325, ["3 Quest Points", "Silverlight"], [78, 128]],
+  // f2d78b6760e1404bb83717557c94b738 t6561
+  ["imp_catcher", 1478, 1, 153, 9955, ["1 Quest Point", "875 Magic XP", "An Amulet of Accuracy"], [78, 123]],
+  // f5089c306358431e8e95309f6a9e9f20 t3651
+  ["prince_ali_rescue", 2424, 0, 153, 9955, ["3 Quest Points", "500 Smithing XP", "500 Crafting XP", "700 Coins", "Free use of the", "Al Kharid Toll Gate"], [75, 128]],
+  // 7443788f6bfd49d587a31f7638016966 t1222
+  ["pirates_treasure", 7956, 1, 153, 9955, ["2 Quest Points", "800 Cooking XP", "One-Eyed Hector's Treasure"], [77, 126]],
+  // 59a6ff70e49b49f29d121f34b536292e t5978
+  ["shilo_village", 616, 0, 154, 5869, ["2 Quest Points", "Access to Shilo Village", "3,875 Crafting XP"]],
+  // 7077741c4fef4651b3aa9f4692a20b6e t4752
+  ["royal_trouble", 7959, 0, 152, 6325, ["1 Quest Point", "5,000 Agility XP", "5,000 Slayer XP", "5,000 Hitpoints XP", "20,000 Coins", "Increased Miscellania", "Resources"]],
+  // 3dd07e20f24e4a20a3072093368e7bac t679
+  ["druidic_ritual", 251, 0, 152, 6325, ["4 Quest Points", "Access to the Herblore Skill", "250 Herblore XP"]],
+  // e044cb3f3e144241b5dc8ff3fa9357ec t801
+  ["murder_mystery", 1813, 0, 153, 9955, ["3 Quest Points", "1,406 Crafting XP", "2,000 Coins"]],
+  // 765b4881d8e34aedad9f98dd647ead40 t1959
+  ["the_queen_of_thieves", 21774, 0, 152, 6325, ["1 Quest Point", "2,000 Coins", "2,000 Thieving XP", "A Memoir Page"]],
+  // 693c29ddd846488aa901f313b183bc74 t18516
+  ["in_search_of_the_myreque", 1281, 0, 154, 5869, ["2 Quest Points", "Access to the Hollows", "600 XP each in Attack,", "Defence, Strength, Hitpoints", "& Crafting"]],
+  // f62310d81d9a4cc683d168777d967000 t3109
+  ["regicide", 3237, 0, 154, 5869, ["3 Quest Points", "Access to Tirannwn", "13,750 Agility XP", "15,000 Coins"], [79, 127]],
+  // 6b87f4f9a07440109b34a2a519bc0eb6 t777
+  ["watchtower", 2372, 0, 154, 5869, ["4 Quest Points", "15,250 Magic XP", "5,000 Coins", "The Watchtower Teleport Spell"], [77, 127]],
+  // 7746f46d78154600ae6a04453de1c1a0 t915
+  ["dragon_slayer_i", 11279, 0, 152, 6325, ["2 Quest Points", "18,650 Strength XP", "18,650 Defence XP", "Ability to equip Rune and", "Dragon Platebodies"], [75, 125]],
+  // cdf581c9ff7e4d6c9784e8fa5ba8e80b t7042
+  ["lunar_diplomacy", 9084, 0, 152, 6325, ["2 Quest Points", "5,000 Magic XP", "5,000 Runecraft XP", "Ability to use Lunar Spells", "50 Astral Runes"], [77, 128]],
+  // 669f0e7b69064cc08e0d278cd38744bd t1465
+  ["fight_arena", 75, 0, 152, 6325, ["2 Quest Points", "12,175 Attack XP", "2,175 Thieving XP", "1,000 Coins"], [78, 128]],
+  // 0fbd6c2925f642fab47e62900ccd9fae t1334
+  ["holy_grail", 19, 0, 153, 9955, ["2 Quest Points", "11,000 Prayer XP", "15,300 Defence XP"], [77, 128]],
+  // 1fa1d651aa3b43d8af911c5aaafdb3c0 t2496
+  ["rum_deal", 6714, 0, 152, 6325, ["2 Quest Points", "7,000 Prayer XP", "7,000 Fishing XP", "7,000 Farming XP", "A Holy Wrench"], [76, 128]],
+  // 97b00d434af94c929067bd53a73e0584 t1393
+  ["cabin_fever", 7144, 1, 152, 6325, ["2 Quest Points", "7,000 Smithing XP", "7,000 Crafting XP", "7,000 Agility XP", "The Little Book o' Piracy"], [77, 128]],
+  // 73c0ea1a269647479dd50a5ad3b60340 t2008
+  ["haunted_mine", 4081, 0, 152, 6325, ["2 Quest Points", "22,000 Strength XP", "Access to Tarn's Lair"], [78, 128]],
+  // 11abcd97b9aa4af7a5b56587e1d78942 t7583
+  ["temple_of_the_eye", 26903, 0, 153, 9955, ["1 Quest Point", "Temple of the Eye Access", "5,000 Runecraft XP", "A Medium Pouch"], [78, 126]],
+  // 1b129b1ce3e843878fbbef7a854ec8f8 t7945
+  ["death_to_the_dorgeshuun", 8870, 0, 153, 9955, ["1 Quest Point", "Access to Dorgesh-Kaan", "2,000 Thieving XP", "2,000 Ranged XP"], [78, 128]],
   // 300c2e36841f43ea9c1ae44288bc0a0e t4174: the unwound suit is only a scroll model.
   ["cold_war", 10595, 0, 152, 6325, ["1 Quest Point", "Access to the Iceberg", "5,000 Agility XP", "2,000 Crafting XP", "1,500 Construction XP"]],
   // c68244c56afa409ab981e8f49c64a2d3 t714 and 7f7b9c0157d144349b9f966b3d23d567 t512.
@@ -14,6 +58,16 @@ for (const [key, model, amount, cue, duration, rewards] of [
   // 379eaee5872d459a8e5ddf70bf32336e t2245 and dfc94ffa405245d99ed33c1057fb3c4b t825.
   ["dorics_quest", 1269, 0, 154, 5869, ["1 Quest Point", "1,300 Mining XP", "400 Coins", "Use of Doric's Anvils"]],
   ["the_knights_sword", 667, 0, 153, 9955, ["1 Quest Point", "12,725 Smithing XP"]],
+  // 47c392abf2b04b3282b51bbc63abc81e t2293
+  ["below_ice_mountain", 25631, 0, 152, 6325, ["1 Quest Point", "1,200 Mining XP", "2,000 Coins", "Access to the Ruins of", "Camdozaal"]],
+  // 2576473a863e4e7bbdff61089e510c96 t1023
+  ["ernest_the_chicken", 314, 0, 153, 9955, ["4 Quest Points", "An Antique Lamp", "500 Coins"]],
+  // 43df5a0b411c4901ab06ff923e7afeb3 t4152
+  ["misthalin_mystery", 21059, 0, 153, 9955, ["1 Quest Point", "600 Crafting XP", "An Uncut Ruby", "An Uncut Emerald", "An Uncut Sapphire"]],
+  // 8cba3165d6734bbf9e73618d277d208e t18913
+  ["the_corsair_curse", 273, 0, 154, 5869, ["2 Quest Points", "1,200 Firemaking XP", "Corsair Cove Bank Access"]],
+  // 330b02ca0a9646df8d0e97fc3a0cac20 t7925
+  ["vampyre_slayer", 1549, 0, 154, 5869, ["3 Quest Points", "4,825 Attack XP"]],
 ]) {
   test(`${key} shows the recorded model and reward lines once`, t => {
     h.key = key;
@@ -33,10 +87,12 @@ for (const [key, model, amount, cue, duration, rewards] of [
     assert.equal(h.quest().complete(f.player), true);
     assert.equal(h.quest().complete(f.player), false);
     assert.equal(f.player.getInventory().getAmount(model), amount);
+    if (key === "lunar_diplomacy") assert.equal(f.player.getInventory().getAmount(9075), 50);
+    if (key === "prince_ali_rescue") assert.equal(f.player.getInventory().getAmount(995), 700);
     const models = f.calls.filter(c => c.name === "sendItemOnInterfaces" && c.args[0] === ((153 << 16) | 5));
     const lines = f.calls.filter(c => c.name === "sendString" && (c.args[1] >>> 16) === 153 &&
       (c.args[1] & 65535) >= 9 && (c.args[1] & 65535) <= 15 && c.args[0]);
     assert.deepEqual({ jingles, positions, models: models.map(c => c.args.slice(1)), lines: lines.map(c => c.args[0]) },
-      { jingles: [[cue, duration]], positions: [[78, 128]], models: [[model, 400]], lines: rewards });
+      { jingles: [[cue, duration]], positions: [at], models: [[model, 400]], lines: rewards });
   });
 }

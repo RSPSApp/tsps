@@ -768,6 +768,9 @@ module.exports = function registerBlackKnightsFortressQuest(api) {
     varpId: VARP_BLACK_KNIGHTS_FORTRESS,
     startedValue: STAGE_INVESTIGATE,
     completionValue: STAGE_COMPLETE,
+    completionJingleLengthMs: 6325,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
     questPoints: 3,
     // The scroll as rev 242 sends it (tick 1113): the broken cauldron, then "2 Antique Lamps" before the coins.
     otherRewards: ["2 Antique Lamps"],

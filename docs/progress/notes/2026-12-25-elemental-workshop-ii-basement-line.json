@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Elemental Workshop II",
+  "note": "2026-12-25, branch fix/elemental-workshop-ii-rsprox-parity: \"You climb up the stairs.\" from the extractor room comes a tick after the landing, as the hatch's line does. Live waits for the client to load the floor (rsprox.com a1475de85bcb4b23befb314fd5aed33f t1380-1382, f0b763e5aca74c989d1341cc686670be t1644-1649)."
+}

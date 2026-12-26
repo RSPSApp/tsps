@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Making History",
+  "note": "2026-12-25, branch fix/making-history-rsprox-parity: After the tour of the outpost the song stays silent until the player goes where another plays, and the clear fade overlay stays until the talk ends or the completion scroll closes; the area's song came back at once and the overlay went 3 ticks after each fade (rsprox.com 577cff7c3c554709a8a85bb1017992dc ticks 381-413, 1374 and 1647, and four more)."
+}

@@ -1839,6 +1839,10 @@ module.exports = function registerRoyalTroubleQuest(api) {
     varbitId: VARBIT_ROYAL_QUEST,
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
+    completionJingleId: 152,
+    completionJingleLengthMs: 6325,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
     questPoints: 1,
     xpRewards: [
       { skillId: Skill.AGILITY.getIndex(), amount: 5000, label: "Agility" },
@@ -1846,11 +1850,8 @@ module.exports = function registerRoyalTroubleQuest(api) {
       { skillId: Skill.HITPOINTS.getIndex(), amount: 5000, label: "Hitpoints" },
     ],
     rewardItemLabel: "20,000 Coins",
-    otherRewards: [
-      "Access to Managing Miscellania",
-      "Etceteria docking (Sailing 65)",
-      "Bosun Zarah crewmate (Sailing 80)",
-    ],
+    scrollItemId: HEAVY_BOX_ITEM_ID,
+    otherRewards: ["Increased Miscellania", "Resources"],
     buildJournal,
     onReward: grantReward,
   });

@@ -1259,6 +1259,10 @@ module.exports = function registerInSearchOfTheMyrequeQuest(api) {
     varpId: VARP_IN_SEARCH_OF_THE_MYREQUE,
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
+    completionJingleId: 154,
+    completionJingleLengthMs: 5869,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
     questPoints: 2,
     xpRewards: [
       { skillId: Skill.ATTACK.getIndex(), amount: 600, label: "Attack" },
@@ -1267,7 +1271,7 @@ module.exports = function registerInSearchOfTheMyrequeQuest(api) {
       { skillId: Skill.HITPOINTS.getIndex(), amount: 600, label: "Hitpoints" },
       { skillId: Skill.CRAFTING.getIndex(), amount: 600, label: "Crafting" },
     ],
-    otherRewards: ["Access to the Hollows", "A boat shortcut between Mort'ton and the Hollows"],
+    rewardText: ["2 Quest Points", "Access to the Hollows", "600 XP each in Attack,", "Defence, Strength, Hitpoints", "& Crafting"],
     // The reward scroll's model (capture tick 1617: questscroll:quest_model shows steel_sword 1281).
     scrollItemId: STEEL_SWORD_ITEM_ID,
     buildJournal,

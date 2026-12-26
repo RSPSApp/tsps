@@ -8788,6 +8788,7 @@
             "server/tests/clock-tower-capture.test.cjs"
           ],
           "devNotes": [
+            "Normal world rev 242 https://rsprox.com/recordings/74938f9aaa0948ed964b0af3a92708aa/?from=11560&to=11561#t11560 shows completion jingle 152 with length 6325 ms. The server now sends that length instead of zero. Live playback unchecked.",
             "Landed on tsps main in PR #198 (f17647f9): server/plugins/quests/quests/ClockTower.Quest.js is loaded by Quests.plugin.js and owns persisted quest stages, transcript variants/conditions, gameplay hooks, journal and completion rewards.",
             "Remaining parity: the transcript dump has no post-quest Kojo variant, so a completed player replays \"starting-out\" (the start hook is guarded); the reference's lever/gate object swaps are not simulated - the cage gates pass the player through and the death-throes gate only opens once the rats are poisoned; the poisoned rats are removed without a death animation roll.",
             "PR #417 (78214015): the quest audit (#410) replayed all 73 ported quests; systemic fixes (ground-items.json loaded, onNpcDeath killer, scoped dialogue/condition/object hooks, rev-241 object ids, completion scroll) make this one completable by normal play.",
@@ -16087,6 +16088,7 @@
             "server/tests/pandemonium-scene-exits.test.cjs"
           ],
           "devNotes": [
+            "Normal world rev 243 https://rsprox.com/recordings/ef724086e59c45818cc3bb4adb258ec6/?from=1854&to=1862#t1860 shows completion jingle 152 with length 6325 ms. The server now sends that length instead of zero. Live playback unchecked.",
             "Synced with tsps main e811aff0c (15 October 2026): Registered quest stages, transcript dialogue handlers, world objectives, journal and once-only completion rewards are implemented in the current quest module.",
             "Quest objectives remain partial where the module documents substituted puzzles, travel, followers or encounters; completion alone is not treated as full OSRS equivalence.",
             "Documented implementation limits: - There is no Sailing API in api.core, so Will and Anne's ship and the raft are approximated. Boarding teleports the player to the quest's own cached boat deck (z=1 at 1498,4510: `sailing_intro_salvaging_hook` 60480, Sails 59553, Helm 59621, with the Wreck 58208 below), where the pair are owner-spawned; sailing to the wreck is represented by talking to them again, and arrival/deploy use the real Deploy salvaging hook. The ambient \"sailing-the-boat-*\" variants are not played (no moving boat to trigger them). - The shipyard build is represented by a Board `Gangplank` (59721) this plugin places at (2086,2723) beside the shipyard's own berth; with hammer and saw the Board plays the wiki's cargo-hold build. The raft, cargo hold and hold contents do not exist, so the crate of ship parts goes straight from the Port Sarim ledger table to the Pandemonium one (as Prying Times does), and the goods \"left in the hold\" are granted with the completion rewards. - Old Grog has no transcript page in npc-dialogues.json, so his lines in the finale borrow the talking NPC's (Steve's) chathead; he is owner-spawned for the scene and removed on \"Old Grog departs.\". - Will and Anne have no post-quest variant in the dump, so a completed player falls through to their standard page. Their short \"after starting the quest\" variants lost their jump targets (and the offer variant its boarding action), so the full interview is replayed while the quest is at stage 1. startTranscript has no speaker index, so a transcript's typed lines all use the talked-to NPC's chathead (Will/Anne swap heads between conversations). - SailingShipyard.plugin.js resets varbit 18314 to 0 when a shipyard visit ends, clobbering the mirrored stage until the next login re-sends it (the persisted stage attribute keeps the real value). Restoring it needs a shared change.",
@@ -20254,6 +20256,7 @@
             "server/plugins/quests/QuestRuntime.js"
           ],
           "devNotes": [
+            "Normal world rev 243 https://rsprox.com/recordings/157fad2b7c7049c39bd04be6af5c4207/?from=291&to=299#t297 shows completion jingle 154 with length 5869 ms. The server now sends that length instead of zero. Live playback unchecked.",
             "Ported in server/plugins/quests/quests/SheepHerder.Quest.js (transcript-driven variant selection, conditions and hand-ins); see the file header for documented gaps.",
             "Transcript page is \"Sheep Herder\"; the four sheep need distinct NPC ids/spawns and herd-path handling (there is no generic herding system yet).",
             "West Ardougne access is gated by Plague City, so the start check should read that quest's varp once implemented.",
@@ -22730,6 +22733,7 @@
             "server/plugins/quests/atfirstlight/Talk.AtFirstLight.js"
           ],
           "devNotes": [
+            "Normal world rev 243 https://rsprox.com/recordings/8c29c7615c86406f91d07e457a63a1a6/?from=1685&to=1693#t1691 shows completion jingle 152 with length 6325 ms. The server now sends that length instead of zero. Live playback unchecked.",
             "PR #447 (bf3c8efb): ported in server/plugins/quests/quests/AtFirstLight.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "No plugin exists yet; model on server/plugins/quests/quests/RuneMysteries.Quest.js.",
             "The 'At First Light' page in npc-dialogues.json carries 51 variants ('a-missing-fox-talking-to-guildmaster-apatura'); source ids/slugs from npc-dialogues.json + npc-dialogue-index.json / osrsreboxed.",
@@ -29283,6 +29287,7 @@
             "server/tests/forsaken-tower-chat-heads.test.cjs"
           ],
           "devNotes": [
+            "Normal world rev 242 https://rsprox.com/recordings/1782b288b9004348bfb07c657de11ee6/?from=29906&to=29907#t29906 shows completion jingle 154 with length 5869 ms. The server now sends that length instead of zero. Live playback unchecked.",
             "PR #447 (bf3c8efb): ported in server/plugins/quests/quests/ForsakenTower.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "No plugin exists yet; Kourend puzzle quest, so model on server/plugins/quests/quests/RuneMysteries.Quest.js.",
             "The 'The Forsaken Tower' page in npc-dialogues.json carries 15 variants ('the-assembly-talking-to-lady-lovakengj'); source ids/slugs from npc-dialogues.json + npc-dialogue-index.json / osrsreboxed.",
@@ -49056,6 +49061,7 @@
             "server/plugins/quests/data/chathead-animations.json"
           ],
           "devNotes": [
+            "Normal world rev 242 https://rsprox.com/recordings/3250b9889ded4cc6aeac858add7d569b/?from=17367&to=17375#t17373 shows completion jingle 152 with length 6325 ms. The server now sends that length instead of zero. Live playback unchecked.",
             "PR #462 (b0ba9f98): ported in server/plugins/quests/quests/WhatLiesBelow.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "No plugin exists yet; model the wand-infusion and boss fight on server/plugins/quests/quests/RuneMysteries.Quest.js and reuse the Runecrafting altars.",
             "The 'What Lies Below' page in npc-dialogues.json carries 36 variants ('starting-the-quest-before-the-quest-is-started'); source ids/slugs from npc-dialogue-index.json.",
@@ -49552,6 +49558,7 @@
             "server/data/definitions/npc-dialogue-index.json"
           ],
           "devNotes": [
+            "Normal world rev 243 https://rsprox.com/recordings/bbe608fb79bc4b9f86aa8fd4676cd7f4/?from=969&to=977#t975 shows completion jingle 154 with length 5869 ms. The server now sends that length instead of zero. Live playback unchecked.",
             "Ported in server/plugins/quests/quests/WitchsHouse.Quest.js (transcript-driven variant selection, conditions and hand-ins); see the file header for documented gaps.",
             "The 'Witch's House' page in npc-dialogues.json carries 26 variants ('getting-started'); source ids/slugs from npc-dialogue-index.json.",
             "Nora teleports the player out of the garden on sight and the experiment must be killed through all four forms in one attempt.",
@@ -56245,6 +56252,7 @@
             "server/plugins/quests/onesmallfavour/Dialogue.OneSmallFavour.js"
           ],
           "devNotes": [
+            "Normal world rev 243 https://rsprox.com/recordings/c5626bac1a624b5ba2c357712bce254c/?from=2831&to=2839#t2837 shows completion jingle 154 with length 5869 ms. The server now sends that length instead of zero. Live playback unchecked.",
             "Synced with tsps main e811aff0c (15 October 2026): Registered quest stages, transcript dialogue handlers, world objectives, journal and once-only completion rewards are implemented in the current quest module.",
             "Quest objectives remain partial where the module documents substituted puzzles, travel, followers or encounters; completion alone is not treated as full OSRS equivalence.",
             "Documented implementation limits: - Captain Bleemadge (10459), Wizard Cromperty (8480) and Gnormadium Avlafrim (7516) have no npc-spawns.json entry, so they are spawned once per world on the first login at their OSRS spots (White Wolf Mountain, NE Ardougne, Feldip Hills). - Rantz's spawn is the nameless cache placeholder 1470; its transform varp (293, Big Chompy) resolves to 14793, which has no npc-dialogue-index entry, so his quest variants are driven by our own Talk-to hook. - Gem cutting is already handled by the Crafting plugin (no crush chance), so the \"buy a replacement gem for 500 coins\" branch is only reachable if a gem is dropped; it then sells whichever gem type is missing. - Pot lid making: Crafting's potter's wheel has no pot-lid recipe and its handler cannot be pre-empted (item-on-object hooks all run), so Tassie's \"shows you how to make pot lids\" step turns the soft clay into an unfired pot lid; it is fired on a pottery oven and used on a pot to make the airtight pot. The pot spawn in the Barbarian Village helmet shop has no map placement here, so a pot is picked up just outside Tassie's pottery. - Brewing: the bowl of hot water can be made on any range/oven/fire and used on an empty cup (or the harralander used on the bowl directly) while the Sanfew favour is open. - The first cast summons a per-player Slagilith (the transcript's misfire); when the gang attacks, the three dwarf gang members in the Dwarven Mine are made to attack the player. - Lost broken/fixed vane parts are re-granted on searching the vane again (the wiki's 1,000-coin recovery from Phantuwti has no transcript lines). - The cache's maps have no upper end for the Seers' roof ladder (26118) or the trapdoor above it (26119), so the plugin supplies that climb link itself. - Petra is not spawned; freeing her replays her transcript with her chathead, and the post-quest small talk for the NPCs without a post-quest variant falls back to their own standard transcript page.",

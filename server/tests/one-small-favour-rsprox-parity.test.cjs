@@ -831,7 +831,7 @@ test("the scroll: the mahogany log at zoom 400, 78 across and 128 down, with jin
   const MODEL = (153 << 16) | 5;
   assert.deepEqual(sent.filter(([name, uid]) => name === "sendItemOnInterfaces" && uid === MODEL), [["sendItemOnInterfaces", MODEL, I.LOG, 400]]);
   assert.deepEqual(sent.filter(([name]) => name === "sendInterfacePosition"), [["sendInterfacePosition", MODEL, 78, 128]]);
-  assert.deepEqual(sent.filter(([name]) => name === "sendJingle").map(([, id]) => id), [154]);
+  assert.deepEqual(sent.filter(([name]) => name === "sendJingle"), [["sendJingle", 154, 5869]]);
   assert.deepEqual([h.stage(f), count(f, I.LOG), count(f, I.KEY_RING), count(f, I.LAMP)], [280, 0, 1, 2]);
   f.leave();
 });

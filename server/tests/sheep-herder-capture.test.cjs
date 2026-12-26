@@ -779,13 +779,13 @@ test('Completion: everything lands on the last continue, once', async (t) => {
   f.player.setAttribute(DISPOSAL, disposal(BURNT, BURNT, BURNT, BURNT));
   const jingles = [];
   const sender = f.player.getPacketSender();
-  t.mock.method(sender, 'sendJingle', (id) => { jingles.push(id); return sender; });
+  t.mock.method(sender, 'sendJingle', (...args) => { jingles.push(args); return sender; });
   const experience = f.player.getSkillManager().getExperience(core.Skill.HUNTER);
   const said = await talkTo(f, HALGRIVE);
   assert.ok(said.at(-2).includes(REIMBURSE) && said.at(-1).includes(FURTHER), said.join('\n'));
   assert.deepEqual([h.stage(f), count(f, COINS), count(f, FEED), f.player.getAttribute('quest.points')], [3, 3100, 0, 4]);
   assert.equal(f.player.getSkillManager().getExperience(core.Skill.HUNTER) - experience, 1000);
-  assert.deepEqual(jingles, [154]);
+  assert.deepEqual(jingles, [[154, 5869]]);
   assert.deepEqual(COLOURS.map(([, , bit]) => varbit(f, bit)), [0, 0, 0, 0]);
   assert.equal(f.player.getInterfaceId(), 153, 'the scroll is open');
   const model = f.calls.find((c) => c.name === 'sendItemOnInterfaces' && (c.args[0] >>> 16) === 153);

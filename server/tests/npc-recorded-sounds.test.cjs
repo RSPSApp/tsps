@@ -95,6 +95,12 @@ test('every seagull that fights is heard hitting, being hit and dying (#4745)', 
   }
 });
 
+test('abyssal demons are heard dying, the Catacombs one also attacking, the greater one attacking once', () => {
+  for (const id of [415, 7241, 7410]) {
+    assert.deepEqual(fight(id), { hit: [[278, 0]], attack: [[276, 0]], death: [[277, 0]] }, `abyssal demon ${id}`);
+  }
+});
+
 test('every recorded row plays once on its own event with all plugins loaded (#4745)', () => {
   const heard = new Map();
   for (const { npc, name, kind, sound, delay } of rows) {

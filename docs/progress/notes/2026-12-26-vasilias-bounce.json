@@ -1,0 +1,8 @@
+{
+  "item": "Raids/Theatre of Blood",
+  "note": "2026-12-26, branch fix/vasilias-bounce-cap: in Hard Mode Nylocas Vasilias' magic sends a ball to everyone off its target's tile at once, harder the further it flies, up to four tiles, and none after a hit of 0 (rsprox.net 1837 and 1852, Leagues V). A ball hurts nobody once the room is won or its raider has left. Existing task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/minigames/tob/Nylocas.TheatreOfBlood.js",
+    "server/tests/theatre-vasilias-bounce.test.cjs"
+  ]
+}

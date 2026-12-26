@@ -247,7 +247,8 @@ export class HitDamage {
 
     /**
      * Calls off a hit that is already on its way, because the fight or scene that gave it has ended. It still lands, as
-     * a 0, but nothing its target wears answers it: a miss is a hit for 0, this is none.
+     * a 0, but the ring of life, the capes with its effect, the phoenix necklace and the escape crystal leave it alone:
+     * a miss is a hit for 0, this is none.
      */
     public cancel(): void {
         this.setDamage(0);

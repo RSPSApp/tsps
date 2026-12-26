@@ -33,6 +33,8 @@ before(async () => {
   api.onCustomEvent('escape-crystal:settings', (request) => {
     if (request.player === crystalSet.player) Object.assign(request, crystalSet.set);
   });
+  // As a Hardcore World answers.
+  api.onCustomEvent('escape-crystal:anywhere', (query) => { if (query.player === crystalSet.player && crystalSet.anywhere) query.allowed = true; });
   api.onCanTeleport((event) => {
     if (event.player !== kept?.player) return;
     kept.asked++;
@@ -334,20 +336,24 @@ for (const [name, at, meet] of [
     return session.fight;
   }],
 ]) {
-  test(`${name}: a hit still on its way as the boss dies sets off neither the ring nor a phoenix necklace; a miss does`, (t) => {
-    for (const worn of ['RING_OF_LIFE', 'PHOENIX_NECKLACE']) {
+  test(`${name}: a hit still on its way as the boss dies sets off no ring, phoenix necklace or escape crystal; a miss does`, (t) => {
+    const crystal = plugin('items/escapecrystal/Common.EscapeCrystal').crystalId();
+    for (const worn of [ids.RING_OF_LIFE, ids.PHOENIX_NECKLACE, crystal]) {
       it = fresh(t, at, worn);
+      crystalSet = { player: it, set: { ring: true }, anywhere: true };
+      if (worn === crystal) it.getEquipment().getItems()[core.Equipment.RING_SLOT].setAmount(1); // it stacks
       const { fight, landed } = killWithOneWaiting(meet(), name === 'the Whisperer');
       assert.ok(fight.over && fight.boss.getHitpoints() <= 0, 'the boss falls on that tick');
       assert.ok(landed.length > 0 && landed.every((damage) => damage === 0), `and its hits do nothing: ${landed}`);
-      const wears = () => it.getEquipment().contains(ids[worn]);
+      const wears = () => it.getEquipment().contains(worn);
       for (let tick = 0; tick < 5; tick++) {
-        assert.deepEqual([wears(), it.isTeleportingReturn(), it.getHitpoints() < 12], [true, false, true], worn);
+        assert.deepEqual([wears(), it.isTeleportingReturn(), it.getHitpoints() < 12], [true, false, true], `item ${worn}`);
         World.tick();
       }
       queue(new core.HitDamage(0, core.HitMask.BLUE));
       World.tick();
-      assert.ok(worn === 'RING_OF_LIFE' ? it.isTeleportingReturn() : !wears(), `a miss still sets it off: ${worn}`);
+      assert.ok(worn === ids.RING_OF_LIFE ? it.isTeleportingReturn() : !wears(), `a miss still sets off item ${worn}`);
+      assert.equal(standsAt(LUMBRIDGE), worn === crystal);
     }
   });
 }

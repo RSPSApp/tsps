@@ -129,10 +129,10 @@ function teleport(event) {
 /**
  * Every damage as it's applied ("combat:damage-apply" { target, hit }): Auto-afk and the ring of
  * life fire here, outside the two raids' own units. Not on a hit that kills (that death is the
- * activity's or the player's), and once a tick.
+ * activity's or the player's), nor on one its fight has called off (`HitDamage.cancel`), and once a tick.
  */
 function damageApplied({ target, hit }) {
-  if (!target?.isPlayer?.()) return;
+  if (!target?.isPlayer?.() || hit?.isEscaped?.()) return;
   const player = target.getAsPlayer?.() ?? target;
   if (escapedCycles.get(player) === Common.cycle() || !Common.carries(player)) return;
   if (claimedByRaid(player)) return;

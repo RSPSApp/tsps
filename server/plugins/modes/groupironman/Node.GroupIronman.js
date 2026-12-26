@@ -184,6 +184,13 @@ function bank({ player }) {
   return true;
 }
 
+/** "bank:booth-closed": an item used on that chest is refused as its Bank is. */
+function refuseItems(request) {
+  if (!request.item || request.objectId !== locId("gim_bank_chest") || !Variants.isExperienced(request.player)) return;
+  request.closed = true;
+  request.message = BANK_REFUSED;
+}
+
 /** Tony's group management for a player in no group (create one) or a leader (everything). */
 function manage(player, group) {
   const prompt = (title, ...pairs) => Common.api.sendMultiChatboxPrompt(player, title, ...pairs);
@@ -228,5 +235,5 @@ function choice(event) {
 
 module.exports = {
   NODE_ARRIVAL, LUMBRIDGE_ARRIVAL, MESSAGE, LEAVING_MODES, BANK_REFUSED,
-  tutorialDestination, portal, rowboat, helmTeleport, chest, bank, choice,
+  tutorialDestination, portal, rowboat, helmTeleport, chest, bank, refuseItems, choice,
 };

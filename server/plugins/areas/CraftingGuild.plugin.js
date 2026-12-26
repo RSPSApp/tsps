@@ -21,6 +21,7 @@ const MID_AGE_VARIANT = "capeless-master-crafter";
 /** The guild is south of the door; its tile, under the porch, is outside. */
 const OUTSIDE_FROM_Y = 3289;
 const WALK_ANIMATION = 819;
+const BANK_REFUSAL = "Only those who have completed the hard Falador Diary or have 99 Crafting may use this.";
 const APRONS = /^(?:brown|golden) apron$/i;
 
 let api;
@@ -135,8 +136,15 @@ function canBank(player) {
 
 function useBank(event) {
   if (canBank(event.player)) return false;
-  event.player.sendMessage("Only those who have completed the hard Falador Diary or have 99 Crafting may use this.");
+  event.player.sendMessage(BANK_REFUSAL);
   return true;
+}
+
+/** "bank:booth-closed": an item used on the chest is refused as its options are. */
+function refuseItems(request) {
+  if (!request.item || request.objectId !== core.CacheDefinitions.getLocId("diary_guild_bankchest") || canBank(request.player)) return;
+  request.closed = true;
+  request.message = BANK_REFUSAL;
 }
 
 module.exports = {
@@ -150,6 +158,7 @@ module.exports = {
     api.onObjectFirstClick(CacheDefinitions.getLocId("craftingguilddoor"), openDoor);
     api.onObjectFirstClick(CacheDefinitions.getLocId("diary_guild_bankchest"), useBank);
     api.onObjectSecondClick(CacheDefinitions.getLocId("diary_guild_bankchest"), useBank);
+    api.onCustomEvent("bank:booth-closed", refuseItems);
     api.onObjectFirstClick(CacheDefinitions.getLocId("diary_guild_deposit_box"), useBank);
     // The first variant answered wins, so this one is added after every quest's.
     api.onCustomEvent("plugins:loaded", () => api.onNpcDialogueVariant(capelessVariant));

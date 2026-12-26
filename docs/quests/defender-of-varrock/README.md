@@ -98,7 +98,10 @@ and infinite hitpoints were on. Two `::tele`s were also needed after the start (
 - **fixed** (#7614) Cutscenes ran on the real map. The base is now a private copy while the quest
   needs it (below 28), and the dream and the finale each play in their own copy, with the
   recording's actors, walks, cameras and fades (see Scenes below). The scrolls' list opens
-  interface 203 on Read. The monk of Zamorak's arrival chatter still isn't shown.
+  interface 203 on Read.
+- **fixed** The invaded palace's Monk of Zamorak (dov_chaosmonk, 12618) never shouted. He now
+  shouts one of his six "upon arrival" lines overhead every 12 ticks, as rsprox recording 1636
+  (rev 226, ticks 3647-3707) shows.
 - **fixed** The base exit ladder dropped the player on (3345,3514), which is blocked. The recording
   lands on (3342,3515), and so does the plugin now (checked in game).
 - **fixed** Zombie hits closed the finale cutscene's dialogue. The player is untargetable during

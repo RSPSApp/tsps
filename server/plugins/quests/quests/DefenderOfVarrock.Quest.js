@@ -9,7 +9,8 @@
  *
  * Source: the user's revision 243 RSProx recording of a full run (DefenderOfVarrock.bin),
  * the OSRS Wiki (Defender of Varrock, its Quick guide and Transcript:Defender of Varrock)
- * and RuneLite Quest Helper for the route; ids from the cache gameval dump.
+ * and RuneLite Quest Helper for the route; ids from the cache gameval dump. The invaded
+ * palace monk's overhead shouts are rsprox recording 1636 (rev 226, ticks 3647-3707).
  *
  * Stage (varbit 9655 "dov", varp 4093 bits 0-8), where the recording sets each value:
  * 2 "Yes.", 4 Elias follows, 6/8/10 after the first, fourth and sixth clue (the clues
@@ -37,7 +38,6 @@
  * - the red mist is captured object 50690, spawned where an armoured zombie dies; using an
  *   empty bottle on it consumes the object and fills the bottle. The captured base bottle
  *   spawns are normal reusable ground pickups. Both gates return the three empty bottles;
- * - the monk of Zamorak's overhead chatter (a random "upon arrival" line) is not shouted;
  * - Curse of Arrav replaces the trapdoor multiloc 50689 with a permanently open 50141 and
  *   owns its clicks, so a Defender of Varrock descent can be its teleport: handleBaseEnter
  *   (a base-zone hook) then runs the stage transition;
@@ -182,6 +182,10 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
   const DOV_ROALD = 12621;
   const DOV_AEONISIG = 12620;
   const DOV_PRYSIN = 12622;
+  const DOV_CHAOS_MONK = 12618; // dov_chaosmonk, the invaded palace's Monk of Zamorak
+  // Recording 1636 (rev 226): he shouts a random "upon arrival" line overhead every 12 ticks
+  // (ticks 3647, 3659, 3671, 3683, 3695, 3707), repeats allowed.
+  const MONK_SHOUT_TICKS = 12;
   const ROVIN = NpcIdentifiers.CAPTAIN_ROVIN; // 5085 (upstairs, 3204,3496,2)
   const RELDO = NpcIdentifiers.RELDO; // 4242 (library, 3209,3495)
   const RAMARNO = NpcIdentifiers.RAMARNO_2; // 10684 (Talk-to + Exchange)
@@ -1035,6 +1039,38 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
     if (stage < STAGE_INVASION || stage >= STAGE_CUTSCENE) return false;
     play(player, event.npcId, `${V_ARRIVAL}${name}`);
     return true;
+  }
+
+  /**
+   * The invaded palace's Monk of Zamorak shouts one of his random "upon arrival" overhead
+   * lines on his own (recording 1636, ticks 3647-3707, every 12 ticks), whether or not anyone
+   * talks to him; he has no Talk-to option. The lines are the variant's, played overhead rather
+   * than through the dialogue manager.
+   */
+  let monkShoutLinesCache = null;
+  function monkShoutLines() {
+    if (monkShoutLinesCache) return monkShoutLinesCache;
+    const variant = loadedVariant(`${V_ARRIVAL}monk-of-zamorak`) ?? [];
+    const random = variant.find((step) => step?.type === "random");
+    monkShoutLinesCache = (random?.options ?? []).map((option) => option.steps?.[0]?.text).filter(Boolean);
+    return monkShoutLinesCache;
+  }
+
+  function shoutMonk() {
+    const lines = monkShoutLines();
+    if (!lines.length) return;
+    for (const npc of api.core.World.getActiveNpcsForUpdate()) {
+      if (npc?.getId?.() !== DOV_CHAOS_MONK || !npc.isRegistered?.()) continue;
+      npc.forceChat?.(lines[Math.floor(Math.random() * lines.length)]);
+    }
+  }
+
+  function startMonkShouts() {
+    const { Task, TaskManager } = api.core;
+    TaskManager.submit(new (class extends Task {
+      constructor() { super(MONK_SHOUT_TICKS, null, false); }
+      execute() { shoutMonk(); }
+    })());
   }
 
   function talkToEllamaria(event) {
@@ -2017,4 +2053,5 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
   api.onZoneEnter(BASE_ZONE, handleBaseEnter);
   api.onZoneExit(TRACKING_ZONE, handleTrackingExit);
   invasion.attach(api);
+  api.onServerStartup(startMonkShouts);
 };

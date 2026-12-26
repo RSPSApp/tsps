@@ -426,6 +426,22 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
   const warmHuman = (player) => choreValue(player, WARM_HUMAN_BITS);
   const feedHuman = (player) => choreValue(player, FEED_HUMAN_BITS);
   const tidyHuman = (player) => choreValue(player, TIDY_HUMAN_BITS);
+
+  function stageChanged({ player, key }) {
+    if (key === "a_tail_of_two_cats") player.getPacketSender().sendVarbit(VARBIT_CHORES_TIDYHUMAN, shownHair(player));
+  }
+
+  /**
+   * Unferth's hair as the client shows it (varbit 1032: 0 bald to 4 long, then cut back in 4 snips): it grows as the quest
+   * goes on, 1 when Hild asks for the runes, 2 with the amulet enchanted, 3 once Reldo has told of Robert the Strong
+   * (rsprox.com dee90af81a064f0c9aef3eb9bf6127e5 t16767, t16788, t17880) and 4 with the chores (f9b30c6f79494ebc8a358e863230864c t944).
+   */
+  function shownHair(player) {
+    const stage = quest.getStage(player);
+    const grown = stage >= STAGE_CHORES ? 4 : stage >= STAGE_ASKED_RELDO ? 3 : stage >= STAGE_AMULET_ENCHANTED ? 2
+      : stage === STAGE_STARTED && hasFlag(player, BIT_HILD_MET) ? 1 : 0;
+    return Math.max(tidyHuman(player), grown);
+  }
   const tidyGarden = (player) => choreValue(player, TIDY_GARDEN_BITS);
   const setTidyHouse = (player, value) => setChore(player, VARBIT_CHORES_TIDYHOUSE, TIDY_HOUSE_BITS, value);
   const setWarmHuman = (player, value) => setChore(player, VARBIT_CHORES_WARMHUMAN, WARM_HUMAN_BITS, value);
@@ -559,7 +575,7 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     sender.sendVarbit(VARBIT_CHORES_TIDYHOUSE, tidyHouse(player));
     sender.sendVarbit(VARBIT_CHORES_WARMHUMAN, warmHuman(player));
     sender.sendVarbit(VARBIT_CHORES_FEEDHUMAN, feedHuman(player));
-    sender.sendVarbit(VARBIT_CHORES_TIDYHUMAN, tidyHuman(player));
+    sender.sendVarbit(VARBIT_CHORES_TIDYHUMAN, shownHair(player));
     sender.sendVarbit(VARBIT_CHORES_TIDYGARDEN, tidyGarden(player));
     const stage = quest.getStage(player);
     sender.sendVarbit(VARBIT_BOB_INVISIBLE, stage >= STAGE_CHORES && stage < STAGE_CURED ? 1 : 0);
@@ -2082,6 +2098,7 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     buildJournal,
   });
 
+  api.onCustomEvent("quest:stage-changed", stageChanged);
   Talks.register(); // before the handlers below, which leave a talk that is over alone
   api.onCustomEvent("ground-items:take", refuseSecondAmulet);
   api.onNpcDialogueVariant(selectVariant);

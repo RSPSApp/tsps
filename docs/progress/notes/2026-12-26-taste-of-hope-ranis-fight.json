@@ -1,0 +1,8 @@
+{
+  "item": "Quests/A Taste of Hope",
+  "note": "2026-12-26, branch wip/quest-gaps: Ranis Drakan now changes form mid-fight through the new tasteofhope/Ranis.TasteOfHope.js unit (combat 8244, takeoff 8245, flying 8246, landing 8247, enrage 8248 via setNpcTransformationId): ground claw/magic/Blood Barrage (heals half), charge explosion falling off with distance, airborne blood bombs on the player's tile (his vyrewatch included), and the fast weak enrage. Dying to him resets the fight (stage back to Kael) so it can be retried. The roof steam vents now puff together every 14 ticks (rsprox-395-rev231 map_anims 1531/1532/1529 with area sound 3142, shown to players on their floor); which tick of the cycle is ours. The Wiki's 15-20 damage and knock-back on a vent climb are not wired: no recording shows a refused climb, and the bot SDK's walkTo avoids a transport for the rest of a walk once a click is refused, so it would need a retry for transports a game message refuses first; the broken vent's near-constant puff (spot 1530) is not reproduced. Ranis Drakan himself is listed tier 3 there (Wiki: Vampyre (tier 3)), so Efaritay's aid accuracy/damage apply to him as they do to other tier 3 vampyres. Sources: OSRS Wiki (Ranis Drakan, A Taste of Hope) and the cache form/animation ids; no recording of the fight exists locally or in the public archive (searched 2026-12-26), so the attack rates/chances are ours and marked in the code. Remaining: the epilogue corpse cutscene is still narration (no recording; actor tiles unsourced).",
+  "implementedIn": [
+    "server/plugins/quests/tasteofhope/Ranis.TasteOfHope.js",
+    "server/tests/taste-of-hope-ranis-fight.test.cjs"
+  ]
+}

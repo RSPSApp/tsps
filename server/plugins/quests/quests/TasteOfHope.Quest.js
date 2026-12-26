@@ -34,21 +34,25 @@
  *   teleporting the player back out; the abomination and Ranis fights are
  *   owner-only NPCs at the canonical tiles rather than instanced copies.
  * - The Ver Sinhaza roof route is wired as click-to-teleport, each obstacle to its
- *   own landing (ROOF_LANDINGS); the steam vents do not damage.
- * - Ranis cannot change appearance mid-fight: he keeps his combat form, turns
- *   invulnerable while his vyrewatch are alive, and the enrage phase is only
- *   gated by the final pair dying (the cache's faster enrage form has no
- *   server-side transform hook).
+ *   own landing (ROOF_LANDINGS). Its three steam vents puff together every 14
+ *   ticks (rsprox-395 map_anims and sound); which tick of the cycle is ours. The
+ *   steam does not damage or refuse a climb: no recording shows one (the Wiki's
+ *   15-20 damage and knock-back are not wired).
+ * - Ranis changes form mid-fight through Ranis.TasteOfHope.js (combat, takeoff,
+ *   flying, landing, enrage): he throws blood bombs and casts Blood Barrage in
+ *   the air, and his last phase is the fast, weak enrage. The rates are ours
+ *   (the Wiki gives max hits and shapes, no recording of the fight exists).
  * - Veliaf Hurtz's canonical Rod of Ivandis hand-over is used in its own
  *   stage 120-134 window: Darkness of Hallowvale and In Aid of the Myreque
  *   yield the shared NPC to this quest's page-qualified transcript variant.
- * - Only the quest's four summoned vyrewatch and Ranis are gated behind the
- *   Ivandis flail / Rod of Ivandis; the city vyrewatch are not (no vampyre
- *   immunity exists in the combat core).
+ * - Ranis is gated behind the Ivandis flail here, and the quest's four summoned
+ *   vyrewatch behind the flail or the Rod of Ivandis, whatever the hit (spells
+ *   included); the city vyrewatch are the combat plugin's vampyrebane tier 3.
  * - Lvl-2 Enchant uses the standard spell cast with a quest-provided sickle
  *   recipe; an enchant emerald tablet is the canonical alternative.
- * - The epilogue cutscene, Stepping-stone safespot and Ranis' blood bombs/
- *   Blood Barrage are flavour only (narration and a hp-heal at the spy window).
+ * - The epilogue's corpse cutscene is not staged: its lines play as narration
+ *   in the hideout (no recording; the actors' tiles are unsourced). The watch
+ *   at the spy window still refills health, prayer and run (Wiki).
  */
 module.exports = function registerTasteOfHopeQuest(api) {
   const {
@@ -56,6 +60,7 @@ module.exports = function registerTasteOfHopeQuest(api) {
     Boundary,
     CountdownTask,
     Equipment,
+    Graphic,
     Item,
     ItemIdentifiers,
     Location,
@@ -65,6 +70,7 @@ module.exports = function registerTasteOfHopeQuest(api) {
     DialogueChainBuilder,
     ItemStatementDialogue,
     StatementDialogue,
+    World,
   } = api.core;
   const { registerQuest, startTranscript, refreshQuestList } = require("../QuestRuntime");
 
@@ -329,9 +335,21 @@ module.exports = function registerTasteOfHopeQuest(api) {
   const START_HOOK = "quest:taste-of-hope:start";
 
   let quest;
+  let ranisFight;
   const spawnedByPlayer = new Map();
   const fightByPlayer = new Map();
   const RANIS_FIGHT_RADIUS = 16; // ours
+  // The roof vents puff together every 14 ticks (rsprox-395-rev231: west, east and north spots plus sound 3142,
+  // 6 loops, range 8).
+  const STEAM_CYCLE_TICKS = 14;
+  const STEAM_SOUND = 3142;
+  const STEAM_SOUND_LOOPS = 6;
+  const STEAM_SOUND_RANGE = 8;
+  const STEAM_VENTS = Object.freeze([
+    { spot: new Graphic(1531), tile: new Location(3644, 3213, 1) }, // myq4_steam_west_spot
+    { spot: new Graphic(1532), tile: new Location(3644, 3225, 1) }, // myq4_steam_east_spot
+    { spot: new Graphic(1529), tile: new Location(3640, 3235, 1) }, // myq4_steam_spot
+  ]);
   const warningPending = new WeakSet();
   const flailPurchasePending = new WeakSet();
   const lastImmuneMessage = new WeakMap();
@@ -1238,6 +1256,10 @@ module.exports = function registerTasteOfHopeQuest(api) {
     if (fresh.ranis && savedHp > 0 && fresh.ranis.getHitpoints?.() > savedHp) {
       fresh.ranis.setHitpoints(savedHp);
     }
+    if (fresh.ranis) {
+      ranisFight.bindFight(player, fresh.ranis);
+      ranisFight.applyForm(player, fresh.ranis, savedPhase);
+    }
     if (savedPhase === 1 || savedPhase === 3) {
       spawnVyrewatchPair(
         player,
@@ -1270,10 +1292,12 @@ module.exports = function registerTasteOfHopeQuest(api) {
     const state = fightState(player);
     if (state.phase !== 0) return;
     state.phase = 1;
+    player.setAttribute(RANIS_PHASE_ATTRIBUTE, 1);
     spawnVyrewatchPair(player, [8256, 8257], [
       { x: RANIS_TILE.x - 1, y: RANIS_TILE.y, z: 0 },
       { x: RANIS_TILE.x + 1, y: RANIS_TILE.y, z: 0 },
     ]);
+    if (state.ranis) ranisFight.takeoff(player, state.ranis);
     defer(player, () =>
       startTranscript(
         api,
@@ -1289,10 +1313,12 @@ module.exports = function registerTasteOfHopeQuest(api) {
     const state = fightState(player);
     if (state.phase !== 2) return;
     state.phase = 3;
+    player.setAttribute(RANIS_PHASE_ATTRIBUTE, 3);
     spawnVyrewatchPair(player, [8258, 8259], [
       { x: RANIS_TILE.x - 1, y: RANIS_TILE.y, z: 0 },
       { x: RANIS_TILE.x + 1, y: RANIS_TILE.y, z: 0 },
     ]);
+    if (state.ranis) ranisFight.takeoff(player, state.ranis);
     defer(player, () =>
       startTranscript(
         api,
@@ -1368,6 +1394,8 @@ module.exports = function registerTasteOfHopeQuest(api) {
     }
     if (!RANIS_FIGHT_IDS.has(npcId)) return;
     const current = fightState(player);
+    // Only the player's own Ranis: another player's never becomes theirs.
+    if ((npc.getOwner?.() ?? player) !== player) return;
     if (current.ranis !== npc) current.ranis = npc;
     // Rolled before he took off.
     if (ranisAloft(player)) {
@@ -1393,6 +1421,8 @@ module.exports = function registerTasteOfHopeQuest(api) {
       forgetSpawn(player, npc);
       if (state.vyrewatch.size === 0 && state.phase === 1) {
         state.phase = 2;
+        player.setAttribute(RANIS_PHASE_ATTRIBUTE, 2);
+        if (state.ranis) ranisFight.land(player, state.ranis);
         defer(player, () =>
           startTranscript(
             api,
@@ -1404,6 +1434,8 @@ module.exports = function registerTasteOfHopeQuest(api) {
         );
       } else if (state.vyrewatch.size === 0 && state.phase === 3) {
         state.phase = 4;
+        player.setAttribute(RANIS_PHASE_ATTRIBUTE, 4);
+        if (state.ranis) ranisFight.land(player, state.ranis, true);
         defer(player, () =>
           startTranscript(
             api,
@@ -1416,6 +1448,21 @@ module.exports = function registerTasteOfHopeQuest(api) {
       }
       return;
     }
+  }
+
+  /** A blood bomb on one of his vyrewatch (Wiki: it can hit them too, and aid the fight). */
+  function hurtVyrewatch(player, npc, damage) {
+    const state = fightByPlayer.get(player);
+    if (!state?.vyrewatch.has(npc)) return;
+    const hp = npc.getHitpoints?.() ?? 0;
+    if (damage >= hp) {
+      npc.showHitsplat?.(Math.max(1, hp), { mine: 16, others: 17 });
+      handleVyrewatchDeath(player, npc);
+      api.removeNpc(npc);
+      return;
+    }
+    npc.setHitpoints(hp - damage);
+    npc.showHitsplat?.(damage, { mine: 16, others: 17 });
   }
 
   /** Whether a death now is one to Ranis: his fight is in the open courtyard. */
@@ -1436,6 +1483,17 @@ module.exports = function registerTasteOfHopeQuest(api) {
     defer(player, () => {
       startTranscript(api, player, RANIS_HUMAN_NPC_ID, PAGE, "the-taste-of-hope-a-speech-of-hope");
     });
+  }
+
+  /** Dying to Ranis ends the fight (live's instance starts anew); Kael restarts it from the speech. */
+  function handleRanisFightDeath({ player }) {
+    if (!player || !fightingRanis(player)) return;
+    clearRanisFight(player);
+    despawnKey(player, "ranis");
+    for (const id of VYREWATCH_FIGHT_IDS) despawnKey(player, `ranis_vyre_${id}`);
+    player.setAttribute(RANIS_HP_ATTRIBUTE, 0);
+    player.setAttribute(RANIS_PHASE_ATTRIBUTE, 0);
+    if (quest.getStage(player) === STAGE_FIGHT) quest.setStage(player, STAGE_SENT_TO_RANIS);
   }
 
   function handleNpcDeath(event) {
@@ -1492,6 +1550,18 @@ module.exports = function registerTasteOfHopeQuest(api) {
       return;
     }
     startTranscript(api, player, HARPERT_CONTENT_NPC_ID, PAGE, "vampyric-espionage-attempting-to-climb-up-the-rubble-near-the-bank-after-paying-harpert");
+  }
+
+  /** Each cycle the vents puff where a player on their floor can see them. */
+  function puffVents({ player }) {
+    if (World.getProcessCycle() % STEAM_CYCLE_TICKS !== 0) return;
+    const here = player.getLocation();
+    for (const { spot, tile } of STEAM_VENTS) {
+      if (!tile.isViewableFrom(here)) continue;
+      const sender = player.getPacketSender();
+      sender.sendGraphic(spot, tile);
+      sender.sendAreaSound(STEAM_SOUND, tile.getX(), tile.getY(), tile.getZ(), STEAM_SOUND_LOOPS, 0, STEAM_SOUND_RANGE);
+    }
   }
 
   /** The roof route's vents and ledges (see ROOF_LANDINGS). */
@@ -2025,6 +2095,7 @@ module.exports = function registerTasteOfHopeQuest(api) {
   api.onCustomEvent("quest:stage-changed", handleStageChanged);
   api.onCustomEvent("ladders:climb", claimLadder);
   api.onNpcHitModify(handleNpcHitModify);
+  api.onPlayerProcess(puffVents);
   api.onNpcImmune([...RANIS_FIGHT_IDS], ranisImmune);
   api.onNpcImmune([...VYREWATCH_FIGHT_IDS], vyrewatchImmune);
   api.onNpcDeath(handleNpcDeath);
@@ -2039,6 +2110,11 @@ module.exports = function registerTasteOfHopeQuest(api) {
   api.onItemAction("Tome of Experience", { Read: readTome });
   api.registerArea(new HideoutWarningArea([HIDEOUT_BOUNDS]));
   api.onPlayerLogin(handleLogin);
+  ranisFight = require("../tasteofhope/Ranis.TasteOfHope")(api, {
+    fightOf: (player) => fightByPlayer.get(player) ?? null,
+    hurtVyrewatch,
+  });
+  api.onCustomEvent("player:died", handleRanisFightDeath);
   require("./Retrieval.TasteOfHope")(api, { fighting: fightingRanis });
   api.onPlayerLogout(handleLogout);
 };

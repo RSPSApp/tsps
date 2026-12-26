@@ -44,8 +44,8 @@
  *    when he asks for armour (the guide: "standing up" before leaving the
  *    cave at 70 health / 72 spirit), and his dressed form by combat style
  *    (3469/3470/3471) once geared. The transition seqs 6281/6283/6286 are
- *    played on those thresholds and 6287 admire_himself when he is first
- *    dressed; that timing is ours (no source sequences them). The figure is
+ *    played on those thresholds and 6287 admire_himself once he is dressed
+ *    and his health and spirit are both whole (975051 t2991-2994). The figure is
  *    there only while its player is in the cave (the cave's map extent,
  *    2336-2351,10356-10365,2), like a world NPC coming into view. Ours: he
  *    stays there, dressed, from the fear stage on and after the quest, as
@@ -67,21 +67,21 @@
  *    each piece. The Wiki has one example of the varying lines for a wrong and a
  *    right set, so each place always gets that line; it has none for wrong boots,
  *    which get the legs' (ours).
- *  - The Inadequacy periodically summons A Doubt (3477) beside it, and every
- *    remaining Doubt vanishes when the Inadequacy dies (Wiki: The Inadequacy,
- *    A Doubt). The summon cadence and the cap on living Doubts are ours: no
- *    source gives either. Doubts never advance the boss order.
+ *  - In the dream (975051, see the constants) the multi-combat marker shows,
+ *    the Inadequacy roars every 10 ticks and summons a walking A Doubt (3477)
+ *    about 4 ticks later, at most 4 at once; every remaining Doubt vanishes when
+ *    the Inadequacy dies (Wiki: The Inadequacy, A Doubt). Doubts never advance
+ *    the boss order.
  *  - Cyrisus stands in the dream in his battle form (3462/3463/3464 by combat
- *    style). While the player's damage builds his courage he speaks the
- *    not-full random overhead lines; at full courage he attacks the current
- *    boss ("Take this!"), casts Vengeance Other ("Have vengeance!"), heals the
- *    player ("Hope you're okay, <name>") and teleports round the arena
- *    ("You shall never get me!") per the transcript's overhead section.
- *    Ours: the courage rate (1 per point of damage the player deals; varbit
- *    3633 dream_damagedealt mirrors total damage dealt, capped at its 255),
- *    every cadence, the size of his heal, and respawning him if he falls (no
- *    source has him die). His lines come from the overhead variants by
- *    forceChat on the spawned NPC, never without him present.
+ *    style). The player's damage fills his courage, 250 to full (varbit 3633 and
+ *    the dream_couragebar); full, he attacks the boss once ("Take this!") and it
+ *    empties. While it fills he speaks the not-full random overhead lines,
+ *    casts Vengeance Other ("Have vengeance!"), heals 3 ("Hope you're okay,
+ *    <name>") and teleports round the arena ("You shall never get me!") per the
+ *    transcript's overhead section. Ours: the first roar, the Doubts' walk
+ *    radius, his line and special cadences, the bar's slot, and respawning him
+ *    if he falls (no source has him die). His lines come from the overhead
+ *    variants by forceChat on the spawned NPC, never without him present.
  *  - "Our lives" (11398) declares op1=Read in the cache loc and the Wiki page
  *    lists Read/Leave, but no source (Wiki "Our lives" and the Dream Mentor
  *    transcript, cache loc 11398) gives the Read text, so Read does nothing.
@@ -126,7 +126,7 @@ module.exports = function registerDreamMentorQuest(api) {
   /** Set as the first dream begins (rsprox.com 5ec3ef854ec5496cb5149b778364657c t3869) and kept: Quest Helper then sends the dreamer back in by the brazier and Cyrisus, not to make another potion. */
   const VARBIT_DREAM_SEEN = 3625; // dream_cutscene_seen
   const VARBIT_CYRIS_MULTI = 3634; // dream_cyris_multi, varp 1005 bits 8-10
-  const VARBIT_DAMAGE_DEALT = 3633; // dream_damagedealt, varp 1005 bits 0-7
+  const VARBIT_DAMAGE_DEALT = 3633; // dream_damagedealt, varp 1005 bits 0-7: the player's damage toward Cyrisus's next blow
   const VARBIT_BRAZIER_LIT = 2430; // lunar_brazier_lit, varp 675 bit 9
 
   const STAGE_STARTED = 2;
@@ -192,7 +192,7 @@ module.exports = function registerDreamMentorQuest(api) {
   const WAKE_TRANSITION_SEQ = 6281; // dream_cyrisus_barely_conscious_transition
   const SIT_UP_TRANSITION_SEQ = 6283; // dream_cyrisus_sit_up_transition
   const STAND_UP_TRANSITION_SEQ = 6286; // dream_cyrisus_stand_up_transition
-  const ADMIRE_SEQ = 6287; // dream_cyrisus_admire_himself (ours: on first being dressed)
+  const ADMIRE_SEQ = 6287; // dream_cyrisus_admire_himself: once dressed and restored
   const OUTSIDE_CYRISUS_IDS = new Set([
     CYRISUS_RANGER_NPC_ID,
     CYRISUS_MELEE_NPC_ID,
@@ -289,14 +289,26 @@ module.exports = function registerDreamMentorQuest(api) {
     { x: 1824, y: 5152, z: 2 },
   ];
 
-  // Fight tuning. Ours throughout: no source gives a summon cadence, a courage
-  // rate or an ally action cadence (see the header).
-  const FIGHT_TICK_TICKS = 4;
-  const DOUBT_EVERY_FIGHT_TICKS = 10;
+  // Fight values from rsprox_transcripts/243/975051.txt (members, revision 243, 24 December 2026; values as quoted in
+  // PR #10642's review, the transcript is not available to us): a roar every 10 ticks with a Doubt about 4 after each,
+  // at most 4 Doubts walking the arena; Cyrisus's courage fills with 250 damage, he strikes once and it empties; he
+  // teleports, heals 3 and casts Vengeance while it fills. Ours: the first roar, the Doubts' walk radius, the ally's
+  // line and special cadences and the courage bar's slot.
+  const FIRST_ROAR_TICKS = 2;
+  const ROAR_EVERY_TICKS = 10;
+  const DOUBT_AFTER_ROAR_TICKS = 4;
   const MAX_DOUBTS = 4;
+  const DOUBT_WANDER_RADIUS = 5;
+  const COURAGE_FULL = 250;
+  const FIGHT_TICK_TICKS = 4;
   const ALLY_NOT_FULL_LINE_EVERY = 6;
   const ALLY_SPECIAL_EVERY = 8;
-  const ALLY_HEAL = 10;
+  const ALLY_HEAL = 3;
+  const KEEP_TARGET_FLAG = "combat:keep-target";
+  // dream_couragebar (520): its ten "couragebarN" layers (children 3, 5, ... 21) start hidden.
+  const COURAGE_BAR = 520;
+  const COURAGE_SEGMENTS = 10;
+  const HUD_UID = (161 << 16) | 8;
   const OVERHEAD = {
     inadequacy: "cyrisus-courage-overhead-dialogue",
     attacking: "cyrisus-courage-overhead-dialogue-when-attacking",
@@ -340,7 +352,6 @@ module.exports = function registerDreamMentorQuest(api) {
   const BOSS_INDEX_ATTRIBUTE = "quest.dream_mentor.boss-index";
   const CONVO_ATTRIBUTE = "quest.dream_mentor.convo-active";
   const COURAGE_ATTRIBUTE = "quest.dream_mentor.courage";
-  const DAMAGE_DEALT_ATTRIBUTE = "quest.dream_mentor.damage-dealt";
 
   const bosses = new WeakMap();
   const doubts = new WeakMap();
@@ -381,15 +392,24 @@ module.exports = function registerDreamMentorQuest(api) {
   }
 
   function setHealth(player, value) {
+    const was = restored(player);
     player.setAttribute(HEALTH_ATTRIBUTE, value | 0);
     player.getPacketSender().sendVarbit(VARBIT_HEALTH, value | 0);
     publishProgress(player);
+    admireIfRestored(player, was);
   }
 
   function setSpirit(player, value) {
+    const was = restored(player);
     player.setAttribute(SPIRIT_ATTRIBUTE, value | 0);
     player.getPacketSender().sendVarbit(VARBIT_SPIRIT, value | 0);
     publishProgress(player);
+    admireIfRestored(player, was);
+  }
+
+  /** Dressed, he admires himself as his health and spirit are both whole (975051 t2991-2994). */
+  function admireIfRestored(player, wasRestored) {
+    if (!wasRestored && restored(player) && stageOf(player) >= STAGE_DRESSED) ensureCaveCyrisus(player, ADMIRE_SEQ);
   }
 
   /** The main varbit has steps of the recovery that are no saved stage: sent as he gets better. */
@@ -527,7 +547,7 @@ module.exports = function registerDreamMentorQuest(api) {
     sender.sendVarbit(VARBIT_ARMAMENT, armamentOf(player));
     sender.sendVarbit(VARBIT_BANKER_INTRO, player.getAttribute(BANKER_INTRO_ATTRIBUTE) === true ? 1 : 0);
     sender.sendVarbit(VARBIT_DREAM_SEEN, stage >= STAGE_DREAM ? 1 : 0);
-    sender.sendVarbit(VARBIT_DAMAGE_DEALT, Math.min(255, numberAttribute(player, DAMAGE_DEALT_ATTRIBUTE)));
+    sender.sendVarbit(VARBIT_DAMAGE_DEALT, courageOf(player));
     sendChestVarbits(player);
     const style = player.getAttribute(ARMOUR_STYLE_ATTRIBUTE);
     let cyris = 0;
@@ -1090,6 +1110,7 @@ module.exports = function registerDreamMentorQuest(api) {
     const friend = ally.get(player);
     if (friend) api.removeNpc(friend);
     ally.delete(player);
+    closeCourageBar(player);
     if (sweep) reconcileBosses(player);
   }
 
@@ -1162,7 +1183,11 @@ module.exports = function registerDreamMentorQuest(api) {
       owner: player,
       ownerOnly: true,
     });
-    if (npc) ally.set(player, npc);
+    if (npc) {
+      // Without it the open-world leash cancels his blow on a boss standing far from his own tile.
+      npc.setFlag(KEEP_TARGET_FLAG, true);
+      ally.set(player, npc);
+    }
     return npc;
   }
 
@@ -1175,7 +1200,7 @@ module.exports = function registerDreamMentorQuest(api) {
       x: at.getX() + dx,
       y: at.getY() + dy,
       z: at.getZ(),
-      wanderRadius: 0,
+      wanderRadius: DOUBT_WANDER_RADIUS,
       owner: player,
       ownerOnly: true,
     });
@@ -1197,18 +1222,7 @@ module.exports = function registerDreamMentorQuest(api) {
       owner: player,
       ownerOnly: true,
     });
-    if (npc) {
-      bosses.set(player, npc);
-      if (index === 0) {
-        // "Graaaaarrr!" over the Inadequacy as it spawns (transcript overhead
-        // section), a beat later so it is in view. Ours: also on a relog
-        // respawn - it is the same spawn path and no source separates them.
-        TaskManager.submit(new CountdownTask(player, 2, () => {
-          if (player.isRegistered?.() === false) return;
-          if (bosses.get(player) === npc) sayOverhead(npc, OVERHEAD.inadequacy, player);
-        }));
-      }
-    }
+    if (npc) bosses.set(player, npc);
     player.setAttribute(BOSS_INDEX_ATTRIBUTE, index);
     return npc;
   }
@@ -1227,7 +1241,6 @@ module.exports = function registerDreamMentorQuest(api) {
     // (Wiki: leaving restarts the whole fight from The Inadequacy).
     player.setAttribute(BOSS_INDEX_ATTRIBUTE, 0);
     player.setAttribute(COURAGE_ATTRIBUTE, 0);
-    player.setAttribute(DAMAGE_DEALT_ATTRIBUTE, 0);
     player.getPacketSender().sendVarbit(VARBIT_DAMAGE_DEALT, 0);
     spawnBoss(player, 0);
     spawnAlly(player);
@@ -1247,6 +1260,11 @@ module.exports = function registerDreamMentorQuest(api) {
 
     canTeleport(player) {
       return refuseTeleport(api.core, player);
+    }
+
+    /** 975051: the multi-combat marker shows for the whole dream, so Cyrisus and the Doubts never lock the boss. */
+    isMulti() {
+      return true;
     }
   }
 
@@ -1269,94 +1287,131 @@ module.exports = function registerDreamMentorQuest(api) {
     event.message = PRAYER_REFUSED;
   }
 
+  const courageOf = (player) => Math.max(0, Math.min(COURAGE_FULL, numberAttribute(player, COURAGE_ATTRIBUTE)));
+
+  function setCourage(player, value) {
+    player.setAttribute(COURAGE_ATTRIBUTE, Math.min(COURAGE_FULL, value));
+    player.getPacketSender().sendVarbit(VARBIT_DAMAGE_DEALT, courageOf(player));
+    drawCourageBar(player);
+  }
+
+  function drawCourageBar(player) {
+    const filled = Math.floor((courageOf(player) * COURAGE_SEGMENTS) / COURAGE_FULL);
+    const sender = player.getPacketSender();
+    for (let segment = 1; segment <= COURAGE_SEGMENTS; segment++) {
+      sender.sendInterfaceDisplayState((COURAGE_BAR << 16) | (1 + 2 * segment), segment > filled);
+    }
+  }
+
+  function openCourageBar(player) {
+    player.getPacketSender().sendSubInterface(HUD_UID, COURAGE_BAR, 1);
+    drawCourageBar(player);
+  }
+
+  function closeCourageBar(player) {
+    const sender = player.getPacketSender();
+    const mount = sender.getSubInterfaceAt?.(HUD_UID);
+    if (mount?.groupId === COURAGE_BAR) sender.closeSubInterfaceMount(mount);
+  }
+
   /**
-   * The fight's heartbeat: Doubt summons while the Inadequacy lives, and
-   * Cyrisus's part. Every step rechecks this attempt, the stage, the arena
+   * The fight's timers: the Inadequacy's roars and the Doubts that follow them,
+   * and Cyrisus's part. Every step rechecks this attempt, the stage, the arena
    * and that the actors are still standing; leaving by any exit bumps the
-   * attempt and takes the NPCs, so a stale tick does nothing.
+   * attempt and takes the NPCs, so a stale timer does nothing.
    */
   function startFightLoop(player) {
     const attempt = (fightAttempt.get(player) ?? 0) + 1;
     fightAttempt.set(player, attempt);
-    fightState.set(player, { doubtIn: 0, lineIn: 0, specialIn: 0, specialStep: 0, teleportStep: 0 });
+    fightState.set(player, { lineIn: 0, specialIn: 0, specialStep: 0, teleportStep: 0 });
+    openCourageBar(player);
+    const running = () => fightAttempt.get(player) === attempt && player.isRegistered?.() !== false
+      && player.getHitpoints?.() > 0 && stageOf(player) === STAGE_DREAM && inArena(player);
+    const after = (ticks, run) => TaskManager.submit(new CountdownTask(player, ticks, run));
+
+    const roar = () => {
+      const boss = bosses.get(player);
+      if (!running() || !aliveNpc(boss) || boss.getId?.() !== INADEQUACY_NPC_ID) return;
+      sayOverhead(boss, OVERHEAD.inadequacy, player);
+      after(DOUBT_AFTER_ROAR_TICKS, () => {
+        if (!running() || bosses.get(player) !== boss || !aliveNpc(boss)) return;
+        const living = doubts.get(player);
+        if (living) for (const npc of [...living]) if (!aliveNpc(npc)) living.delete(npc);
+        if ((living?.size ?? 0) < MAX_DOUBTS) spawnDoubt(player, boss);
+      });
+      after(ROAR_EVERY_TICKS, roar);
+    };
+
     const tick = () => {
       if (fightAttempt.get(player) !== attempt) return;
       if (player.isRegistered?.() === false || player.getHitpoints?.() <= 0) return;
-      if (stageOf(player) !== STAGE_DREAM || !inArena(player)) {
+      if (!running()) {
         despawnBosses(player);
         return;
       }
-      TaskManager.submit(new CountdownTask(player, FIGHT_TICK_TICKS, tick));
+      after(FIGHT_TICK_TICKS, tick);
       const state = fightState.get(player);
-      if (!state) return;
-      const boss = bosses.get(player);
-      const bossAlive = aliveNpc(boss) ? boss : null;
-      // Prune Doubts that died (killed by the player or Cyrisus alike).
-      const set = doubts.get(player);
-      if (set) for (const npc of [...set]) if (!aliveNpc(npc)) set.delete(npc);
-      // The Inadequacy summons Doubts; killing them is pointless and it may
-      // summon more (Wiki: Dream Mentor walkthrough, The Inadequacy).
-      if (bossAlive && bossAlive.getId?.() === INADEQUACY_NPC_ID) {
-        if (++state.doubtIn >= DOUBT_EVERY_FIGHT_TICKS) {
-          state.doubtIn = 0;
-          if ((doubts.get(player)?.size ?? 0) < MAX_DOUBTS) spawnDoubt(player, bossAlive);
-        }
-      }
       // Ours: he is put back if he fell; no source has him die in the dream.
       const friend = aliveNpc(ally.get(player)) ? ally.get(player) : spawnAlly(player);
-      if (!aliveNpc(friend)) return;
-      // He is the player's ally, never their opponent: drop any player target.
-      if (friend.getCombat?.()?.getTarget?.() === player) friend.getCombat().reset();
-      if (numberAttribute(player, COURAGE_ATTRIBUTE) < 100) {
+      if (!state || !aliveNpc(friend)) return;
+      const boss = bosses.get(player);
+      const bossAlive = aliveNpc(boss) ? boss : null;
+      const combat = friend.getCombat();
+      if (courageOf(player) < COURAGE_FULL) {
+        if (combat.getTarget()) combat.reset();
         if (++state.lineIn >= ALLY_NOT_FULL_LINE_EVERY) {
           state.lineIn = 0;
           sayOverhead(friend, OVERHEAD.notFull, player);
         }
-        return;
-      }
-      if (bossAlive && friend.getCombat?.()?.getTarget?.() !== bossAlive) {
-        friend.getCombat().attack(bossAlive);
-        if (state.attackedBoss !== bossAlive) {
-          state.attackedBoss = bossAlive;
-          sayOverhead(friend, OVERHEAD.attacking, player);
-        }
+      } else if (bossAlive && combat.getTarget() !== bossAlive) {
+        combat.attack(bossAlive);
+        sayOverhead(friend, OVERHEAD.attacking, player);
       }
       if (++state.specialIn < ALLY_SPECIAL_EVERY) return;
       state.specialIn = 0;
       const step = state.specialStep++ % 3;
       if (step === 0) {
-        // Vengeance Other: the same effect the spell puts on its target.
-        if (!player.hasVengeanceReturn?.() && typeof player.setHasVengeance === "function") {
-          player.setHasVengeance(true);
-          sayOverhead(friend, OVERHEAD.vengeance, player);
-        }
+        const tile = ALLY_TELEPORT_TILES[state.teleportStep++ % ALLY_TELEPORT_TILES.length];
+        friend.moveTo(new Location(tile.x, tile.y, tile.z));
+        sayOverhead(friend, OVERHEAD.teleporting, player);
       } else if (step === 1) {
         const maxHp = player.getSkillManager().getMaxLevel(Skill.HITPOINTS);
         if (player.getHitpoints() < maxHp) {
           player.setHitpoints(Math.min(maxHp, player.getHitpoints() + ALLY_HEAL));
           sayOverhead(friend, OVERHEAD.healing, player);
         }
-      } else {
-        const tile = ALLY_TELEPORT_TILES[state.teleportStep++ % ALLY_TELEPORT_TILES.length];
-        friend.moveTo(new Location(tile.x, tile.y, tile.z));
-        sayOverhead(friend, OVERHEAD.teleporting, player);
+      } else if (!player.hasVengeanceReturn?.() && typeof player.setHasVengeance === "function") {
+        // Vengeance Other: the same effect the spell puts on its target.
+        player.setHasVengeance(true);
+        sayOverhead(friend, OVERHEAD.vengeance, player);
       }
     };
-    TaskManager.submit(new CountdownTask(player, FIGHT_TICK_TICKS, tick));
+    after(FIRST_ROAR_TICKS, roar);
+    after(FIGHT_TICK_TICKS, tick);
   }
 
-  /** The player's blows on a fight NPC build Cyrisus's courage and the 3633 counter. */
+  /** The player's blows on a fight NPC build Cyrisus's courage; Cyrisus's blow on the boss spends it. */
   function noteFightDamage({ attacker, target, hit }) {
-    if (!attacker?.isPlayer?.() || !target) return;
+    if (!attacker || !target) return;
+    if (attacker.isNpc?.()) {
+      noteAllyBlow(attacker, target, hit);
+      return;
+    }
     const player = attacker;
-    if (stageOf(player) !== STAGE_DREAM || !inArena(player)) return;
+    if (!player.isPlayer?.() || stageOf(player) !== STAGE_DREAM || !inArena(player)) return;
     if (target !== bosses.get(player) && !doubts.get(player)?.has(target)) return;
     const damage = Math.max(0, Number(hit?.getTotalDamage?.() ?? 0));
-    if (!damage) return;
-    const dealt = numberAttribute(player, DAMAGE_DEALT_ATTRIBUTE) + damage;
-    player.setAttribute(DAMAGE_DEALT_ATTRIBUTE, dealt);
-    player.getPacketSender().sendVarbit(VARBIT_DAMAGE_DEALT, Math.min(255, dealt));
-    player.setAttribute(COURAGE_ATTRIBUTE, Math.min(100, numberAttribute(player, COURAGE_ATTRIBUTE) + damage));
+    if (damage) setCourage(player, courageOf(player) + damage);
+  }
+
+  function noteAllyBlow(friend, target, hit) {
+    const player = friend.getOwner?.();
+    if (!player || ally.get(player) !== friend || bosses.get(player) !== target) return;
+    // His damage counts for the dreamer, so a boss he alone finishes still pays out its death.
+    const damage = Number(hit?.getTotalDamage?.() ?? 0);
+    if (damage > 0) target.getCombat().addDamage(player, damage);
+    friend.getCombat().reset();
+    setCourage(player, 0);
   }
 
   function respawnDreamBossOnLogin(player) {
@@ -1404,7 +1459,7 @@ module.exports = function registerDreamMentorQuest(api) {
     if (stepId === "yaQkbS" && stageOf(player) === STAGE_ARMOUR) {
       player.setAttribute(ARMAMENT_ATTRIBUTE, 100);
       setStage(player, STAGE_DRESSED);
-      ensureCaveCyrisus(player, ADMIRE_SEQ);
+      ensureCaveCyrisus(player, restored(player) ? ADMIRE_SEQ : undefined);
       setChestItems(player, {});
     }
   }
@@ -1717,8 +1772,8 @@ module.exports = function registerDreamMentorQuest(api) {
     // its owner is the dreamer either way.
     const player = event.killer?.isPlayer?.() ? event.killer : event.npc?.getOwner?.();
     if (!player) return;
-    const tracked = bosses.get(player);
-    if (tracked && event.npc && tracked !== event.npc) return;
+    // Only this attempt's standing boss, fallen to a dreamer still in the arena, moves the order on.
+    if (!event.npc || bosses.get(player) !== event.npc || !inArena(player)) return;
     bosses.delete(player);
     if (stageOf(player) !== STAGE_DREAM) return;
     // All remaining Doubts die with the Inadequacy (Wiki: The Inadequacy).
@@ -1793,7 +1848,6 @@ module.exports = function registerDreamMentorQuest(api) {
       BOSS_INDEX_ATTRIBUTE,
       CONVO_ATTRIBUTE,
       COURAGE_ATTRIBUTE,
-      DAMAGE_DEALT_ATTRIBUTE,
     ]) {
       player.setAttribute(key, null);
     }
@@ -1829,7 +1883,6 @@ module.exports = function registerDreamMentorQuest(api) {
       BOSS_INDEX_ATTRIBUTE,
       CONVO_ATTRIBUTE,
       COURAGE_ATTRIBUTE,
-      DAMAGE_DEALT_ATTRIBUTE,
     ]) {
       api.persistAttribute(attribute, null); // resetQuestState's value
     }

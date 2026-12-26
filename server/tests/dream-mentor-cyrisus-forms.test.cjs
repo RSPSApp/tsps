@@ -119,3 +119,27 @@ test("away from the cave there is no figure: not on login or bootstrap, and leav
   h.ticks(f, 2);
   assert.equal(caveFigures(f).length, 0, "walking out of the cave takes the figure away");
 });
+
+// rsprox_transcripts/243/975051.txt t2991-2994, as quoted in PR #10642's review: dressed, he admires
+// himself (seq 6287) as his health and spirit both reach 100, not when the armour goes on.
+test("dressed, he admires himself once health and spirit are both whole", (t) => {
+  const ADMIRE = 6287;
+  const f = h.actor(t, {
+    at: [2347, 10361, 2], stage: 18, done: [], items: [LOBSTER],
+    attributes: { "quest.dream_mentor.armour-style": "melee", "quest.dream_mentor.health": 95, "quest.dream_mentor.spirit": 100, "quest.dream_mentor.woken": true },
+  });
+  h.ticks(f, 2);
+  const seqs = [];
+  const proto = h.core.NPC.prototype;
+  const original = proto.performAnimation;
+  proto.performAnimation = function (animation) { if (this.getOwner?.() === f.player) seqs.push(animation?.getId?.()); return original.apply(this, [animation]); };
+  t.after(() => { proto.performAnimation = original; });
+
+  const man = theFigure(f);
+  assert.ok(DRESSED_FORM_IDS.has(man.getId()));
+  const slot = f.player.getInventory().getSlotForItemId(LOBSTER);
+  h.PM.emitItemOnNpc({ player: f.player, target: man, definition: man.getCurrentDefinition(f.player), npcId: man.getId(),
+    targetIndex: man.getIndex(), interfaceId: 149 << 16, item: f.player.getInventory().forSlot(slot), itemId: LOBSTER, slot, handled: false });
+  assert.equal(f.player.getAttribute("quest.dream_mentor.health"), 100, "the meal makes him whole");
+  assert.deepEqual(seqs, [ADMIRE]);
+});

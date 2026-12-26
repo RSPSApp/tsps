@@ -104,3 +104,88 @@ test("logout takes the fight with it, a relog restarts it with fresh Doubts, and
   h.PM.emitPlayerDeath({ player: f.player });
   for (const id of FIGHT_IDS) assert.equal(owned(f, id).length, 0, `death leaves no owned ${id}`);
 });
+
+// The fight values below are from rsprox_transcripts/243/975051.txt, as quoted
+// in PR #10642's review (the transcript itself is not in this repository).
+const COURAGE = "quest.dream_mentor.courage";
+
+/** Ticks with the dreamer kept alive, so the fight outlasts the bosses' blows. */
+/**
+ * Ticks with the dreamer kept alive. The harness runs no NPC turns, so the
+ * NPCs passed in take theirs here: walking, attacking, taking their hits.
+ */
+function endure(f, count, npcs = []) {
+  for (let i = 0; i < count; i++) {
+    h.ticks(f, 1);
+    for (const npc of npcs) if (npc.isRegistered()) npc.process();
+    f.player.setHitpoints(99);
+  }
+}
+
+const blow = (attacker, target, damage) => h.PM.emitCombatHitResolved({ attacker, target, hit: {
+  getTotalDamage: () => damage, isAccurate: () => damage > 0, getCombatType: () => h.core.CombatType.MELEE,
+  getCombatMethod: () => null, getHandleAfterHitEffects: () => false, getHits: () => [],
+} });
+
+test("the arena is multi-combat, and roars ten ticks apart bring at most four walking Doubts", (t) => {
+  const f = dreamer(t);
+  const roars = [];
+  const npcProto = h.core.NPC.prototype;
+  const original = npcProto.forceChat;
+  npcProto.forceChat = function (text) { if (text === "Graaaaarrr!") roars.push(f.tick); return original?.apply(this, [text]); };
+  t.after(() => { npcProto.forceChat = original; });
+
+  login(f);
+  endure(f, 70);
+  assert.equal(f.player.getArea()?.isMulti(f.player), true, "multi-combat in the dream");
+  assert.ok(roars.length >= 6, `roars keep coming: ${roars}`);
+  assert.deepEqual(roars.slice(1, 6).map((at, i) => at - roars[i]), [10, 10, 10, 10, 10]);
+  const summoned = owned(f, A_DOUBT);
+  assert.equal(summoned.length, 4, "no more than four Doubts");
+  assert.ok(summoned.every((npc) => npc.getWalkingDistance?.() !== 0), "the Doubts walk");
+});
+
+test("250 damage fills his courage; he walks to the boss, strikes once, and it empties", (t) => {
+  const f = dreamer(t);
+  login(f);
+  endure(f, 3);
+  const [boss] = owned(f, INADEQUACY);
+  const [friend] = owned(f, BATTLE_CYRISUS_MELEE);
+
+  blow(f.player, boss, 249);
+  endure(f, 12, [friend]);
+  assert.equal(f.player.getAttribute(COURAGE), 249);
+  assert.notEqual(friend.getCombat().getTarget(), boss, "he holds back until it is full");
+
+  blow(f.player, boss, 10);
+  assert.equal(f.player.getAttribute(COURAGE), 250, "full at 250");
+  let struck = null;
+  for (let i = 0; i < 40 && struck === null; i++) {
+    endure(f, 1, [friend, boss]);
+    if (f.player.getAttribute(COURAGE) === 0) struck = i;
+  }
+  assert.notEqual(struck, null, "his blow lands on the boss from his own corner of the arena");
+  endure(f, 8, [friend]);
+  assert.notEqual(friend.getCombat().getTarget(), boss, "one blow, then he waits for the bar again");
+});
+
+test("a boss only Cyrisus hurt still falls to the next; one dying as the dreamer leaves brings none", async (t) => {
+  const f = dreamer(t);
+  login(f);
+  endure(f, 3);
+  const [boss] = owned(f, INADEQUACY);
+  const [friend] = owned(f, BATTLE_CYRISUS_MELEE);
+  blow(friend, boss, boss.getMaxHitpoints());
+  boss.setHitpoints(0);
+  h.ticks(f, 3);
+  assert.equal(owned(f, EVERLASTING).length, 1, "the Everlasting follows his kill");
+
+  const [next] = owned(f, EVERLASTING);
+  next.getCombat().addDamage(f.player, next.getMaxHitpoints());
+  next.setHitpoints(0);
+  await h.converse(f, () => h.clickObject(f, LECTERN, LECTERN_TILE, 2), ["Leave"]);
+  h.ticks(f, 6);
+  assert.deepEqual(at(f), [2074, 3913, 0], "left by the lectern");
+  for (const id of FIGHT_IDS) assert.equal(owned(f, id).length, 0, `no owned ${id} after leaving`);
+  assert.equal(f.player.getAttribute("quest.dream_mentor.boss-index"), 0, "the fight starts over next time");
+});

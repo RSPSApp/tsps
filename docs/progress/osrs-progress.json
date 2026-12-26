@@ -34327,65 +34327,313 @@
             "searchHints": [
               "text:In Aid of the Myreque"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "af14ac44e692782c2971613f126cdda5a06efffe",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
-            "wikiConflicts": [],
+            "wikiConflicts": [
+              "Ivan's eating message: the Wiki has \"just had too eat\", live \"just had to eat\" (2bfb1300 t8325-8362, f46dc501 t7322-7326).",
+              "Vampyre Juvinate: the Wiki groups 4487 with the juvinates of 85 hitpoints; the cache gives 65, and its health bar in f46dc501 (t5597-5608) fits 65."
+            ],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising In Aid of the Myreque core flows, refusal/failure states, and logout/recovery edge cases."
+                "Teleport, die or log out in a camera scene, a fade, the store fight and the escort, and continue the talk that was open.",
+                "Take Ivan through the swamp without food until he is hurt, and lose him once.",
+                "Take a full pack to Aurel's crate, Drezel's key and the free Gadderhammer, and ask for each again after losing it.",
+                "Talk to Veliaf without the requirements.",
+                "Bring a pet to the escort."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:f46dc50168b44648b4c41aea7090c7d0",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-15",
+                    "worldActivity": "normal world 531",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varbit 1990 through every stage from the job to 430, 20 with the message of a new quest (t2609), 40 to 50 with the first way through the gate after the food (t2788)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f46dc50168b44648b4c41aea7090c7d0/?from=2590&to=8400"
+                  },
+                  {
+                    "id": "rsprox.com:2bfb1300bc084a558d0dd900ec2594a4",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 395",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same stages in the same order; the start's message at t4066, 50 at t4250."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/2bfb1300bc084a558d0dd900ec2594a4/?from=4066&to=9911"
+                  },
+                  {
+                    "id": "rsprox.com:529de7200df44573a27a65b970ee9643",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-11",
+                    "worldActivity": "normal world 350",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The job to 300 in the same order; the start's message at t3290, 50 at t3465."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/529de7200df44573a27a65b970ee9643/?from=3282&to=7129"
+                  },
+                  {
+                    "id": "rsprox.com:00f9e47ab3884a55b2c1fd82c66653b4",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-10",
+                    "worldActivity": "normal world 547",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The job to 400 in the same order; the start's message at t1653."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/00f9e47ab3884a55b2c1fd82c66653b4/?from=1653&to=6233"
+                  },
+                  {
+                    "id": "rsprox.com:e20a6aa58be74c75b22794ea12089252",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 501",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "315 to 430 in the same order."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e20a6aa58be74c75b22794ea12089252/?from=6132&to=6629"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "The refusal without the requirements has no public recording; words from the Wiki transcript.",
+                  "The stage after a logout is covered by tests, not by a public recording."
+                ]
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:f46dc50168b44648b4c41aea7090c7d0",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-15",
+                    "worldActivity": "normal world 531",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Every talk of the quest with its menus and heads: the town's goodbyes (t2759, t2813), the greeting about the chest (t2809), the furnace menu that comes back (t5031-5039), Aurel's menu after his repairs are promised (t3739) and his request for mackerel with 1976 = 1 (t3852)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f46dc50168b44648b4c41aea7090c7d0/?from=2590&to=8400"
+                  },
+                  {
+                    "id": "rsprox.com:2bfb1300bc084a558d0dd900ec2594a4",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 395",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same talks and heads; the other greeting about the chest (t4261), Aurel's menu (t4891) and request (t5498)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/2bfb1300bc084a558d0dd900ec2594a4/?from=4066&to=9934"
+                  },
+                  {
+                    "id": "rsprox.com:529de7200df44573a27a65b970ee9643",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-11",
+                    "worldActivity": "normal world 350",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The third greeting about the chest (t3485), Aurel's menu after his repairs are promised (t4361) and his request for mackerel (t4465)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/529de7200df44573a27a65b970ee9643/?from=3282&to=6790"
+                  },
+                  {
+                    "id": "rsprox.com:00f9e47ab3884a55b2c1fd82c66653b4",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-10",
+                    "worldActivity": "normal world 547",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same talks and heads to Drezel's key; \"What should I do now?\" to Cornelius with one face before the bank is mended (t3668) and another after (t3724)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/00f9e47ab3884a55b2c1fd82c66653b4/?from=1641&to=5667"
+                  },
+                  {
+                    "id": "rsprox.com:e20a6aa58be74c75b22794ea12089252",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 501",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Drezel's talk and the hand-in, with the same words and heads."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e20a6aa58be74c75b22794ea12089252/?from=6125&to=6641"
+                  },
+                  {
+                    "id": "3060",
+                    "visibility": "public",
+                    "revision": 231,
+                    "captureDate": "2025-07-19",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Aurel's post-quest dialogue and chat heads (t178-3669), and the Gadderhammer bought from him with a full pack (t3661-3669)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/3060"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "Aurel's request for snails has no public recording read; the draw between the two and the new draw until the crate are the Wiki's.",
+                  "The goodbyes of the townspeople's menus during the inn and the store, and the furnace menu coming back for its other answers, are ours.",
+                  "A line, menu or box left on screen when a death, a teleport, a forced move or another move takes the player away, or another box, a window or a prompt opens over it, goes on to nothing (ours; no public recording continues one)."
+                ],
+                "notes": "Lines no recording shows keep the default head. Live wording that the transcript lacks is set in Words.InAidOfTheMyreque.js."
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:f46dc50168b44648b4c41aea7090c7d0",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-15",
+                    "worldActivity": "normal world 531",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The chest, the inn and its cellar (15 heaps, t2881; rubbish into the pack, t2973), a bucket used on the pile (t3628-3669), the store, bank and furnace (the player's steps, t5076-5105), the tithe and the store fight, route 1 through Canifis (t7208-7350), the keyhole's question (t7954-7969), the climb to the library (t7975-7976), the boards, tomb, mould, enchantment and well."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f46dc50168b44648b4c41aea7090c7d0/?from=2765&to=8395"
+                  },
+                  {
+                    "id": "rsprox.com:2bfb1300bc084a558d0dd900ec2594a4",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 395",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same steps with other heaps (t4348); the fighters' speeds and hits (t6891-6946), route 2, Ivan eating at 28 hitpoints or less for 8 (t8325-8362), and the way out of the swamp (t8415-8426)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/2bfb1300bc084a558d0dd900ec2594a4/?from=4226&to=9900"
+                  },
+                  {
+                    "id": "rsprox.com:529de7200df44573a27a65b970ee9643",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-11",
+                    "worldActivity": "normal world 350",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same steps to the store fight and Veliaf's return, with other heaps (t3563), a bucket used on the pile (t4260-4296) and Florin's throws forgotten every 201 ticks."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/529de7200df44573a27a65b970ee9643/?from=3465&to=6733"
+                  },
+                  {
+                    "id": "rsprox.com:00f9e47ab3884a55b2c1fd82c66653b4",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-10",
+                    "worldActivity": "normal world 547",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same steps to the tomb and the mould, with other heaps (t1892), the finds thrown into the bucket and back on the pile with a full pack (t1994, t2095, t2309), Distant Land in the inn's cellar (t1892-2230), and Ivan eating at 28 of his 40 hitpoints on route 2 (t5470-5471)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/00f9e47ab3884a55b2c1fd82c66653b4/?from=1745&to=6188"
+                  },
+                  {
+                    "id": "rsprox.com:e20a6aa58be74c75b22794ea12089252",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 501",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The keyhole, the library, the boards, the tomb, the mould, the enchantment and the well."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e20a6aa58be74c75b22794ea12089252/?from=6211&to=6520"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "After a change of map live waits for the client to load it, 1 to 5 ticks in the recordings; ours takes 1.",
+                  "The tiles of the heaps are those the recordings show, drawn at random; live's own rule is not known.",
+                  "A death, a teleport, a forced move, a logout, another box, a window or a prompt during a camera scene, a fade, timed work, the store fight or the escort: ours, no public recording shows one.",
+                  "Ivan without food leaves the fight below half his hitpoints: ours, the Wiki gives no number.",
+                  "Pets: Ivan does not leave while one follows, with the transcript's line, and none can be put down in the swamp (the Wiki; no public recording). A pet in the pack is not refused.",
+                  "A full pack at the crate, the library key and the free Gadderhammer: ours, no public recording. The key falls to the floor, the player's alone for 200 ticks, as the library's books and the hammer Aurel sells do in rsprox.net 365 and 3060."
+                ]
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:f46dc50168b44648b4c41aea7090c7d0",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-15",
+                    "worldActivity": "normal world 531",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The rod's hand-in, the reward lines, the scroll's rod at zoom 400 and 78,128, jingle 154, 2,000 experience each in Attack, Strength, Defence and Crafting, and \"So what now?\" after the scroll."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f46dc50168b44648b4c41aea7090c7d0/?from=8380&to=8403"
+                  },
+                  {
+                    "id": "rsprox.com:2bfb1300bc084a558d0dd900ec2594a4",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 395",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same (t9911)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/2bfb1300bc084a558d0dd900ec2594a4/?from=9890&to=9940"
+                  },
+                  {
+                    "id": "rsprox.com:e20a6aa58be74c75b22794ea12089252",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 501",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The hand-in, the completion (t6629) and \"So what now?\"."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e20a6aa58be74c75b22794ea12089252/?from=6613&to=6641"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "The quest journal's text was not opened in the recordings read.",
+                  "Recent.QuestRuntime.js sends the recent-quest varps 6230-6238 (#10304). Main also sends the rating box and quest row (6239), refills run energy and clears disease and bleed (#10274). At completion it sends varp 456 only as 0 to a diseased player, missing live's 0, -50, 0 pulse. Scripts 5931 [4499,0], 917 [-1,-1] and 4871 [0] are absent. Main uses 2524 in place of 917."
+                ]
               }
+            ],
+            "docs": [
+              "docs/quests/in-aid-of-the-myreque/README.md"
             ]
           }
         },

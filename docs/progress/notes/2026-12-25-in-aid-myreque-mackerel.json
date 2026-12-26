@@ -1,0 +1,4 @@
+{
+  "item": "Quests/In Aid of the Myreque",
+  "note": "2026-12-25, branch fix/in-aid-of-the-myreque-rsprox-parity: Aurel's request reads \"10 mackerel\" (it said \"10 raw mackerel\") and sets varbit 1976 to 1 with that line (rsprox.com f46dc501 and 2bfb1300 t5498); the recording that was asked for snails leaves it at 0."
+}

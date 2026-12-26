@@ -1,0 +1,4 @@
+{
+  "item": "Quests/In Aid of the Myreque",
+  "note": "2026-12-25, branch fix/in-aid-of-the-myreque-rsprox-parity: Route 1's ambush follows rsprox.com f46dc501 t7208-7350: \"You decide to take the route through Canifis.\", varbit 2001 left at 0 (it is one bit; the 2 written before could not fit), its own part of the swamp (source chunks 353-355 x 572-574, the player at 2836,4578, Ivan at 2836,4577, the juvinates at 2836,4582 and 2836,4581) and \"You manage to slay the last of the vampyre juvinates and continue on your journey.\" at the second kill. It played on route 2's ground with route 2's words."
+}

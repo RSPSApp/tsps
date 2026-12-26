@@ -25353,6 +25353,7 @@
             "server/tests/qh728-q019.test.cjs"
           ],
           "devNotes": [
+            "Normal world rev 243 https://rsprox.com/recordings/d174517363d44f45a4cc72e23763a6b9/?from=2542&to=2545#t2544 shows completion jingle 152 with length 6325 ms. The server now sends that length instead of zero. Live playback unchecked.",
             "PR #447 (bf3c8efb): ported in server/plugins/quests/quests/DepthsOfDespair.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "No plugin exists yet; model on server/plugins/quests/quests/PrinceAliRescue.Quest.js.",
             "The 'The Depths of Despair' page in npc-dialogues.json carries 28 variants ('starting-off'); source ids/slugs from npc-dialogues.json + npc-dialogue-index.json / osrsreboxed.",
@@ -25676,6 +25677,7 @@
             "server/tests/dig-site-after-quest.test.cjs"
           ],
           "devNotes": [
+            "Normal world rev 243 https://rsprox.com/recordings/f363cd11ee854661922f75cc57ffddb4/?from=4309&to=4312#t4311 shows completion jingle 152 with length 6325 ms. The server now sends that length instead of zero. Live playback unchecked.",
             "2026-12-19, #7366 item 6: the chemical compound bricks explosion sequence matches rev-243 recordings 243/923198 (97746f92), 243/920849 (996209c9) and 243/923372 (f363cd11): spreading plays anim 827, lighting plays anim 733 and sound 1488, continuing runs north to (3378, 9828) then west to (3367, 9830) via scripted run without draining run energy or altering the run toggle, shakes all five camera axes (random=20) with sound 1487 at t+7, and teleports to (3366, 9767) with cam_reset and sound 1687 at t+11 (Shafts.DigSite.js, MovementQueue.ts). Verified by server/tests/dig-site-quest.test.cjs. Task statuses unchanged.",
             "2026-12-19, fix/recheck-new-recordings-c-3: soil digs follow rev 243 recordings 923406, 923298, 923372, 920849, 923068 and 923152: the click says \"You dig through the earth...\" and gives the XP, the find comes six ticks later with its own line, level 3 finds add the specimen brush line and level 1 digs play digsite_dig_trowel. Verified by server/tests/dig-site-quest.test.cjs; see docs/quests/the-dig-site/README.md.",
             "2026-12-12: #7366 items 1 and 2: Look-at on the three certificates opens their cache pages with the holder's name, and the five Dig Site signposts read the Wiki's plot lines. A test covers the curator taking a level 3 certificate for a fruit blast after the quest. Verified by server/tests/dig-site-quest.test.cjs; see docs/quests/the-dig-site/README.md. Task statuses unchanged.",
@@ -28479,6 +28481,7 @@
             "server/plugins/quests/thefeud"
           ],
           "devNotes": [
+            "Normal world rev 243 https://rsprox.com/recordings/fbaa54ea908c4aa683981e972b6369d3/?from=3754&to=3757#t3756 shows completion jingle 152 with length 6325 ms. The server now sends that length instead of zero. Live playback unchecked.",
             "22 December 2026: rebuilt from a whole-quest recording (revision 243; docs/quests/the-feud/README.md has its ticks). Live's own stage numbers and varbits, every conversation and option, the safe's interface, the locked villa, the flute, the snake, the camels' dung, per-player leaders and fights, and the journal's recorded pages. This replaces the substitutes the notes below list (the chatbox safe, the open front door, messages without a source). Still ours, and marked so in the code: a few refusals' words and reaches no source gives.",
             "Synced with tsps main e811aff0c (15 October 2026): Registered quest stages, transcript dialogue handlers, world objectives, journal and once-only completion rewards are implemented in the current quest module.",
             "Quest objectives remain partial where the module documents substituted puzzles, travel, followers or encounters; completion alone is not treated as full OSRS equivalence.",
@@ -33577,6 +33580,7 @@
             "server/plugins/npcs/JossikPrayerbooks.plugin.js"
           ],
           "devNotes": [
+            "Normal world rev 243 https://rsprox.com/recordings/5d4fad13f5f447e281cab63cdba12507/?from=15094&to=15097#t15096 shows completion jingle 152 with length 6325 ms. The server now sends that length instead of zero. Live playback unchecked.",
             "2026-12-19, #7645 case 4, PR https://github.com/RSPSApp/tsps/pull/8694: the quest dagannoth rises on one of its three recorded water tiles (2509,4637, 2506,4643 or 2507,4646), walks three tiles ashore from the last two, and the camera follows the tile it rose on; the Dagannoth mother walks a tile east with each emerge form. Source: rsprox captures, rev 243, local 1002632, 1002955, 1003149 and 1003193. Verified by the per-tick arrival tests in server/tests/horror-from-the-deep-doors.test.cjs, server/tests/qh728-q059.test.cjs and an in-game run of both scenes (the dagannoth's also filmed in the web client). Limits: the even pick between the three tiles is ours; the mother's landing tile does not yet follow the player's position; the RuneLite check is pending. All tasks were already done; no status change. See docs/quests/horror-from-the-deep/README.md.",
             "2026-12-10, Refs #7645 case 5: active quest bosses now clear on their owner leaving the cave copy after arrival, through the existing location-change event. Mother inner-ladder health/phases and normal NPC-death progression remain; other owners are untouched. Actual World/teleport/NPC-death regression in server/tests/horror-from-the-deep-doors.test.cjs; original prepared-stage native Talk-to/Continue then Varrock Teleport reproduced the retained junior. Other five visual reports remain open; no task status change. See docs/quests/horror-from-the-deep/README.md.",
             "Main 63592d406: #1242 keeps the lighthouse doorway usable for repeat entry and exit after the key and bridge gates. Fix to credited content; native live checks still pending.",
@@ -39507,6 +39511,7 @@
             "server/tests/taverley-key-doors.test.cjs"
           ],
           "devNotes": [
+            "Normal world rev 243 https://rsprox.com/recordings/3f36c1561aa94790844c8031213e9995/?from=1350&to=1353#t1352 shows completion jingle 154 with length 5869 ms. The server now sends that length instead of zero. Live playback unchecked.",
             "Ported in server/plugins/quests/quests/ScorpionCatcher.Quest.js (transcript-driven variant selection, conditions and hand-ins); see the file header for documented gaps.",
             "The 'Scorpion Catcher' page in npc-dialogues.json carries 12 variants ('starting-off-without-the-requirements'), including starting-off-without-the-requirements and starting-off-with-the-requirements; source ids from npc-dialogue-index.json.",
             "The Taverley Dungeon false wall only opens after the Seer conversation; keep that condition in the shared object handler.",
@@ -44293,6 +44298,7 @@
             "server/tests/tears-of-guthix-recorded.test.cjs"
           ],
           "devNotes": [
+            "Normal world rev 243 https://rsprox.com/recordings/100229f78e154250b51397f255f5b133/?from=561&to=564#t563 shows completion jingle 152 with length 6325 ms. The server now sends that length instead of zero. Live playback unchecked.",
             "Landed on tsps main in PR #198 (f17647f9): server/plugins/quests/quests/TearsOfGuthix.Quest.js is loaded by Quests.plugin.js and owns persisted quest stages, transcript variants/conditions, gameplay hooks, journal and completion rewards.",
             "Remaining parity: the sapphire-lantern / light-creature travel to the chasm and the water-bowl minigame interface + timer are not reproduced (collection is a plain accumulate-then-settle); the seven-day cooldown and the reminder toggle are not modelled; the tear streams do not drift, a wall click always yields a blue tear and green only drains through the bowl on a green tears object; Temple of Ikov does not track the Lucien choice, so both Lucien story conditions answer false; Juna's post-quest minigame words are not on the transcript page, so the default \"starting-off\" variant plays.",
             "PR #403 (e8fd1e0d): Juna's loc plays her transcript and Story, varbit 451 syncs on login and the quest flow plays the random quest story; PR #417 verified completion by normal play.",
@@ -44849,6 +44855,7 @@
             "server/plugins/world/LastClick.js"
           ],
           "devNotes": [
+            "Normal world rev 243 https://rsprox.com/recordings/32f1e79893944fc487f63e00c043b025/?from=28823&to=28826#t28825 shows completion jingle 153 with length 9955 ms. The server now sends that length instead of zero. Live playback unchecked.",
             "Ported in server/plugins/quests/quests/TempleOfIkov.Quest.js (transcript-driven variant selection, conditions and hand-ins); see the file header for documented gaps.",
             "The 'Temple of Ikov' page in npc-dialogues.json carries 27 variants ('starting-out-talking-to-lucien'); source ids/slugs from npc-dialogue-index.json.",
             "Persist the Lucien/Guardians outcome as a side attribute because later quests reference it; ice arrows are required for the Fire Warrior.",
@@ -45561,6 +45568,7 @@
             "server/tests/tourist-trap-overlaps.test.cjs"
           ],
           "devNotes": [
+            "Normal world rev 243 https://rsprox.com/recordings/8292afa5a81342a999bd711229848baf/?from=7079&to=7082#t7081 shows completion jingle 154 with length 5869 ms. The server now sends that length instead of zero. Live playback unchecked.",
             "Main 688f96a69: #1250 the quest no longer claims other quests' Gate, Chest and Bookcase interactions, which had blocked Tribal Totem's chest.",
             "Ported in server/plugins/quests/quests/TouristTrap.Quest.js (transcript-driven variant selection, conditions and hand-ins); see the file header for documented gaps.",
             "The 'The Tourist Trap' page in npc-dialogues.json carries 123 variants ('starting-off'); source ids/slugs from npc-dialogue-index.json.",

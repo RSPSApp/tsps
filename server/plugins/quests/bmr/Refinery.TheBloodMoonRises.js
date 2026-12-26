@@ -33,6 +33,7 @@ module.exports = function registerRefinery(api, getQuestStage) {
   // processing room's tunnel lands on the floor in front of the mines' own. The tunnel's tile is inside its walls.
   const MINES_LANDING = Object.freeze({ x: 3093, y: 7453, z: 2 });
   const TUNNEL_FRONT = Object.freeze({ x: 3116, y: 7473, z: 2 });
+  const ROOM_TUNNEL = Object.freeze({ id: 61201, x: 3168, y: 7456, z: 0 }); // myq6_vampyrification_lab_exit
   // shortcut: Wiki says to leave north and climb the stairs but gives no landing tile;
   // this cache-walkable tile is in the same component as those canonical stairs.
   const CASTLE_LANDING = Object.freeze({ x: 3166, y: 7577, z: 0 });
@@ -327,6 +328,17 @@ module.exports = function registerRefinery(api, getQuestStage) {
       if (phase === "mined") setProgress(player, { phase: "tunnel" });
       player.getCombat().reset();
       player.moveTo(new Location(MINES_LANDING.x, MINES_LANDING.y, MINES_LANDING.z));
+      return true;
+    }
+    // The room's own tunnel, clicked in the player's copy: out to the mines, as the row for the room's map tiles does.
+    // rsprox 4273: the fade on 1286, the move on 1288. The fight stays as it stands (progress keeps who fell).
+    if (matchesObject(event, ROOM_TUNNEL.id, "Tunnel") && option === "enter" && x === ROOM_TUNNEL.x && y === ROOM_TUNNEL.y && z === ROOM_TUNNEL.z
+      && sessions.has(player)) {
+      event.handled = true;
+      player.getCombat().reset();
+      const trip = { player, entry: { ...ROOM_TUNNEL, to: [TUNNEL_FRONT.x, TUNNEL_FRONT.y, TUNNEL_FRONT.z], tick: 4, fade: true }, handled: false };
+      api.emitCustomEvent("loc-teleports:travel", trip);
+      if (!trip.handled) player.moveTo(new Location(TUNNEL_FRONT.x, TUNNEL_FRONT.y, TUNNEL_FRONT.z));
       return true;
     }
     // Older saved component accounts could be left on the source-map room

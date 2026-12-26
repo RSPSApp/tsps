@@ -20,6 +20,11 @@ function shownMyArms(f) {
   return { value, roof: at(ROOF) === MY_ARM, boat: at(BY_BOAT) === MY_ARM };
 }
 
+/** Wiki (Tree (Weiss)): the rope is climbed up with 68 Agility. */
+function agility(f, level) {
+  f.player.getSkillManager().setCurrentLevel(h.core.Skill.AGILITY, level, false).setMaxLevels(h.core.Skill.AGILITY, level, false);
+}
+
 test("the client is sent the guide's value at each step, with My Arm where the player finds him", (t) => {
   const f = h.actor(t, { stage: 5, at: [2829, 3698, 0], done: DONE });
   const steps = [[5, 10, true, false], [10, 20, true, false], [20, 25, false, true], [25, 30, false, true], [30, 30, false, true]];
@@ -93,6 +98,8 @@ test("the rope used on the trail is tied, and lands the player where the ledge i
 test("the rope used on the tree from the shore is tied too, and the tree is climbed by again", async (t) => {
   const SHORE = [2855, 3964, 0];
   const f = h.actor(t, { stage: 40, at: SHORE, done: DONE, items: [954] });
+  agility(f, 68);
+  t.mock.method(Math, "random", () => 0.99); // no slip on the way up (Wiki: Tree (Weiss) can be failed)
   const at = () => { const l = f.player.getLocation(); return [l.getX(), l.getY(), l.getZ()]; };
   await h.dispatch(f, { type: "item_on_object", itemId: 954, slot: 0, objectId: 33327, x: 2853, y: 3962, widgetId: 149 << 16 });
   h.ticks(f, 6);
@@ -106,6 +113,8 @@ test("the rope used on the tree from the shore is tied too, and the tree is clim
 
 test("a player back on the shore climbs by the rope already tied, and without one it is still wanted", async (t) => {
   const f = h.actor(t, { stage: 41, at: [2855, 3964, 0], done: DONE });
+  agility(f, 68);
+  t.mock.method(Math, "random", () => 0.99);
   const at = () => { const l = f.player.getLocation(); return [l.getX(), l.getY(), l.getZ()]; };
   const ROPE_TRAIL = 33328;
   await h.clickObject(f, ROPE_TRAIL, [2854, 3962]);
@@ -113,4 +122,22 @@ test("a player back on the shore climbs by the rope already tied, and without on
   f.player.setAttribute("making-friends-with-my-arm:rope-tied", true);
   await h.clickObject(f, ROPE_TRAIL, [2854, 3962]);
   assert.deepEqual(at(), [2853, 3961, 0]);
+});
+
+// Wiki (Tree (Weiss)): climbing the rope up needs 68 Agility, "it is possible to fail the rope climb while ascending the cliffside, in
+// which case the player will fall all the way back down below the first rockslide, and take a moderate amount of damage".
+test("a slip on the rope drops the player below the first rockslide, hurt and without the climb's XP", async (t) => {
+  const f = h.actor(t, { stage: 41, at: [2855, 3964, 0], done: DONE, attributes: { "making-friends-with-my-arm:rope-tied": true } });
+  agility(f, 68);
+  const xp = f.player.getSkillManager().getExperience(h.core.Skill.AGILITY);
+  const hitpoints = f.player.getHitpoints();
+  t.mock.method(Math, "random", () => 0);
+  await h.clickObject(f, 33328, [2854, 3962]);
+  h.ticks(f, 3);
+  const at = f.player.getLocation();
+  assert.deepEqual([at.getX(), at.getY(), at.getZ()], [2852, 3966, 0]);
+  // The harness ticks no combat turn; the queue is drained as the player's own turn would.
+  f.player.getCombat().getHitQueue().process(h.core.World.processCycle);
+  assert.ok(f.player.getHitpoints() < hitpoints, "the fall hurts");
+  assert.equal(f.player.getSkillManager().getExperience(h.core.Skill.AGILITY), xp);
 });

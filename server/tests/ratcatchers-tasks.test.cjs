@@ -133,6 +133,17 @@ for (const reverse of [false, true]) test(`poisoning cheese changes only the cho
   assert.equal(texts(f).filter(line => line === "You pour a tiny drop of rat poison on the cheese.").length, 1);
 });
 
+for (const reverse of [false, true]) test(`noted cheese gets the normal refusal and leaves plain cheese alone (note first: ${reverse})`, async (t) => {
+  const f = actor(t, { stage: 8, at: [3267, 3379, 0], items: [I.RAT_POISON, I.CHEESE_2, I.CHEESE] });
+  const poison = { slot: 0, itemId: I.RAT_POISON };
+  const note = { slot: 1, itemId: I.CHEESE_2 };
+  await h.dispatch(f, { type: "inventory_use_on", ...(reverse ? note : poison),
+    target: { kind: "inventory", ...(reverse ? poison : note) } });
+  assert.deepEqual(f.player.getInventory().getItems().slice(0, 3).map(item => item.getId()), [I.RAT_POISON, I.CHEESE_2, I.CHEESE]);
+  assert.equal(amount(f, I.POISONED_CHEESE), 0);
+  assert.equal(texts(f).filter(line => line === "Nothing interesting happens.").length, 1);
+});
+
 test("baiting a hole consumes the clicked cheese even if another comes first", async (t) => {
   const f = await upstairs(t, 8, [I.POISONED_CHEESE, I.POISONED_CHEESE]);
   f.messages.length = 0;

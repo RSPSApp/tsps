@@ -111,11 +111,10 @@ module.exports = function attachWarehouse(api, { state, talk, cats, Scenes }) {
 
   function poisonCheese(event) {
     const { player } = event;
-    if (!player) return;
-    event.handled = true;
+    if (!player) return false;
     const slot = event.usedItemId === ItemIdentifiers.CHEESE ? event.usedItemSlot : event.usedWithItemSlot;
     const inventory = player.getInventory();
-    if (inventory.getItems()[slot]?.getId() !== ItemIdentifiers.CHEESE) return;
+    if (inventory.getItems()[slot]?.getId() !== ItemIdentifiers.CHEESE) return false;
     inventory.setItem(slot, new Item(ItemIdentifiers.POISONED_CHEESE, 1)).refreshItems();
     player.sendMessage("You pour a tiny drop of rat poison on the cheese.");
     sound(player, SOUND.poison);

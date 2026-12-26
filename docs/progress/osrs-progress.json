@@ -53118,66 +53118,286 @@
             "schemaVersion": 2,
             "targetMode": "normal",
             "searchHints": [
-              "text:Haunted Mine"
+              "npc:3611",
+              "npc:3616"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "ae8f01d82dd43bc743135a000af87675f999f582",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
-            "wikiConflicts": [],
+            "wikiConflicts": [
+              "OSRS Wiki Treus Dayth gives the chamber's carts up to 9 damage a tick; rsprox.com 8904ca58 has 10.",
+              "OSRS Wiki Haunted Mine and Treus Dayth have him move more often as he nears death; in 137 recorded attacks on him (rsprox.com 73c0ea1a, ade3a5a1, 8904ca58) he left as often early in a fight as late.",
+              "OSRS Wiki Transcript:Haunted Mine opens the first talk with two greetings; the recordings have the second one only (rsprox.com 73c0ea1a t632, ade3a5a1 t495)."
+            ],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Haunted Mine core flows, refusal/failure states, and logout/recovery edge cases."
+                "Send the cart with the levers set wrong, once for each of the seven other ways the points panel draws.",
+                "Try the mid-quest Zealot questions before and after finding the valve locked.",
+                "Try his pocket before he has told of the key and after giving it back.",
+                "Leave Treus's fight by the door and come back; die in it; log out in it.",
+                "Stand beside Treus for a long time, for his melee attack, and fight him to his last hitpoints several times.",
+                "Try the first lift descent without water and with a tinderbox. Reach stairs 4971 without fungus.",
+                "Drop a glowing fungus, and carry one out by a cart tunnel.",
+                "Lose the crystal-mine key after the quest and take it again.",
+                "Open the quest journal at every stage.",
+                "Enter via 4913 during the quest for stage 3."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:73c0ea1a269647479dd50a5ad3b60340",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 507",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 382 through the whole quest: 1 (t711) directly to 5 (t1369), 7, 8, 9 (t1882), 10 and 11 (t2008); varbit 2397 at t726."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/73c0ea1a269647479dd50a5ad3b60340/?from=632&to=2012"
+                  },
+                  {
+                    "id": "rsprox.com:ade3a5a12aca403ab74dbdf39e8e4061",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 509",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 382 at 1 (t587) and on to 8; varbit 2397 at t604."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/ade3a5a12aca403ab74dbdf39e8e4061/?from=495&to=1310"
+                  },
+                  {
+                    "id": "rsprox.com:8904ca5819b044e3a71bbc038469772a",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 661",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 382 at 9 (t21717), 10 (t21823) and 11 (t21840)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/8904ca5819b044e3a71bbc038469772a/?from=21717&to=21840"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "A player without Priest in Peril: no public recording; the refusal follows the Wiki, its words are ours.",
+                  "No normal-world recording of varp 382 = 3. Only Leagues V 1768 t5049 shows that stage at entrance 4913."
+                ],
+                "notes": "As recorded: the quest starts as the line that ends the mines' history is continued, and the key is heard of as the Zealot's line about it is. The Wiki asks for 35 Crafting at the outcrop, and it is asked for there only."
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:73c0ea1a269647479dd50a5ad3b60340",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 507",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The first talk: every box, head and menu."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/73c0ea1a269647479dd50a5ad3b60340/?from=632&to=726"
+                  },
+                  {
+                    "id": "rsprox.com:ade3a5a12aca403ab74dbdf39e8e4061",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 509",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same talk."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/ade3a5a12aca403ab74dbdf39e8e4061/?from=495&to=604"
+                  },
+                  {
+                    "id": "3063",
+                    "visibility": "public",
+                    "revision": 231,
+                    "captureDate": "2025-07-20",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Post-quest Zealot dialogue and heads (t5798-6480), stealing and repeat refusal (t6202-6206), and key return (t6478)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/3063"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "Other mid-quest questions and the early pocket refusal use the Wiki and default heads. The transcript lacks the two lost-key lines seen in 3063.",
+                  "Not sent: varbit 12393 (busy) while a talk is open."
+                ],
+                "notes": "As recorded: the first talk opens with \"Hello there.\", without the greeting the Wiki has before it."
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:73c0ea1a269647479dd50a5ad3b60340",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 507",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The Zealot's pocket (t728), the ladders (t793-1301), the points panel and a cart run that gets across (t1002-1021), the cart searched (t1252-1258), the key on the valve (t1327), the ghost and the lift (t1349-1374), the key and the summon (t1430-1451), a fight (t1444-1886), the crystal-mine key (t1895-1897), and the fungus turned to ashes outside (t2019)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/73c0ea1a269647479dd50a5ad3b60340/?from=728&to=2019"
+                  },
+                  {
+                    "id": "rsprox.com:ade3a5a12aca403ab74dbdf39e8e4061",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 509",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same up to the fight: the pocket (t606), ladders (t679-906), a cart run (t853-873), the ghost and the lift (t1208-1233), the key (t1289-1310), and a fight left by a teleport (t1303-1585)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/ade3a5a12aca403ab74dbdf39e8e4061/?from=606&to=1585"
+                  },
+                  {
+                    "id": "rsprox.com:8904ca5819b044e3a71bbc038469772a",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 661",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The valve (t2804), later descents of the lift (t2843-2848, t4291-4296), the key (t2909-2930), fourteen fights, the first left by a teleport (t3217), the kill (t21717), the key (t21734), the crystal door (t21823) and the outcrop (t21840); another player's Treus in view (t18386).",
+                      "Cart 3620 stops short of the teleport at (2787,4462) at t17157 and stays there through removal at t17161."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/8904ca5819b044e3a71bbc038469772a/?from=2804&to=21840"
+                  },
+                  {
+                    "id": "3062",
+                    "visibility": "public",
+                    "revision": 231,
+                    "captureDate": "2025-07-19",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "23 hitsplats on 32 patrol cart shoves including five zero blocks. With 116/139 on revision 243, normal worlds total 139/171 (81.3%)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/3062"
+                  },
+                  {
+                    "id": "3063",
+                    "visibility": "public",
+                    "revision": 231,
+                    "captureDate": "2025-07-20",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "After completion, missing chisel and full pack refusals (t110, t197, t4513) and descents without fungus (t2488, t2780, t3261)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/3063"
+                  },
+                  {
+                    "id": "3064",
+                    "visibility": "public",
+                    "revision": 231,
+                    "captureDate": "2025-07-20",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Climb over 4918 and entry at 4913 after completion (t26, t35)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/3064"
+                  },
+                  {
+                    "id": "1846",
+                    "visibility": "public",
+                    "revision": 227,
+                    "captureDate": "2024-12-08",
+                    "worldActivity": "Leagues V world 451",
+                    "qualifiesForTargetMode": false,
+                    "covered": [
+                      "Sink at 37_47 (t5033-5048) and dark stairs 4971 warning (t5393, t5465, t5543)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/1846"
+                  },
+                  {
+                    "id": "1768",
+                    "visibility": "public",
+                    "revision": 227,
+                    "captureDate": "2024-12-03",
+                    "worldActivity": "Leagues V world 367",
+                    "qualifiesForTargetMode": false,
+                    "covered": [
+                      "Patrol cart 3621 halted at (2727,4501) through teleport removal (t5417-5419)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/1768"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "Six other unsuccessful routes lack recordings. Only Leagues V 1846 shows the sink at 37_47.",
+                  "No normal-world early entry at 4913 or dark stairs warning without fungus. The warning text follows the Wiki.",
+                  "Ours: the chance that an attack sends Treus off (0.56), of his melee attack (1 in 100) and of a hit from the level's carts (5 in 6), which recorded tile he takes at a place, and which tile a pickaxe comes from.",
+                  "Leaving the fight by the door, a death or a logout in it, and a death or a move in the middle of a scene: no public recording. Leaving by the door follows the Wiki; ten minutes until Treus goes is ours.",
+                  "Unverified on normal worlds: first use without water, soaked tinderbox, fungus dropped, carried through an exit, withdrawn or reclaimed, and replacement of a lost crystal-mine key. Daylight on withdrawal and reclaim is our rule.",
+                  "Missing tunnel animation delay (844), older post-quest light-source line and post-quest valve differences in 3063.",
+                  "Missing busy (12393) on ladders, in tunnels and taking the crystal-mine key (73c0ea1a t1895, 8904ca58 t21735)."
+                ],
+                "notes": "As recorded: ladders lead to the same tile of the next level; the panel draws the way the cart went; the ghost shuts the valve at +24, or +25 unheard for a player on the lift; every descent swims ashore; the player is held in the key scene, a cart run and the swim. Treus attacks every five ticks, glides between six places only when an attack lands on him, and falls on the killing hit's tick. Two points differ from the Wiki: chamber carts hit up to 10, not 9, and he does not glide more often near death."
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:73c0ea1a269647479dd50a5ad3b60340",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 507",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The shard, the quest, jingle 152, the scroll with the salve amulet at zoom 400 at 78,128 and its three lines, on one tick."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/73c0ea1a269647479dd50a5ad3b60340/?from=2008&to=2012"
+                  },
+                  {
+                    "id": "rsprox.com:8904ca5819b044e3a71bbc038469772a",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 661",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/8904ca5819b044e3a71bbc038469772a/?from=21840&to=21840"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "The quest journal: not opened in the public recordings followed here.",
+                  "Missing script 4871 at start and completion. At completion (73c0ea1a t2008, 8904ca58 t21840) live also sends 917 [-1,-1] (here 2524), 5931 [4499,0] and varp 456 from 0 to -50 to 0 (here only cleared if diseased)."
+                ],
+                "notes": "The first cut now completes the quest on the shard tick. Main (#10516) supplies jingle 152 (6,325 ms) and the salve amulet scroll (4081, zoom 400 at 78,128) with 2 Quest Points, 22,000 Strength XP and \"Access to Tarn's Lair\"."
               }
             ]
           }

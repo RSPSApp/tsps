@@ -63,6 +63,11 @@ before(async () => {
       getObjects: () => [...worldObjects],
     },
     ObjectManager: {
+      objectsAt: (location) => [...worldObjects].filter((object) => object.getLocation().equals(location)),
+      replaceInPlace: (outgoing, incoming) => {
+        worldObjects.delete(outgoing);
+        core.ObjectManager.register(incoming, true);
+      },
       register: (object, update) => {
         for (const other of [...worldObjects]) {
           if (other.getType() === object.getType() && other.getLocation().equals(object.getLocation()) && other.getOwner() === object.getOwner()) worldObjects.delete(other);

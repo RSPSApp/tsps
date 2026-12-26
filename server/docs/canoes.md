@@ -143,7 +143,7 @@ Both journeys reset station/type/cutscene/minimap state, released movement and a
 from the landing. Marten stored a rune axe, that stored axe felled Ferox's tree with an empty
 inventory, and withdrawal returned the axe. The provisional Ferox tile was live-walked and
 checked inside the enclave boundary. That live check passed with the server build and 20
-focused/adjacent tests; the focused tests above now total 43 (16 packet + 27 unit) and pass.
+focused/adjacent tests; the focused tests above now total 44 (17 packet + 27 unit) and pass.
 
 ## Limits
 
@@ -170,4 +170,4 @@ eight stations, and keeping a canoe the player has elsewhere, are inference. Liv
 (`hidelocops`, 9bb0c6e2 1162 and 1189); the server has no such packet, and the player is held. No public recording shows a failed Chop-down attempt. The Wilderness confirmation uses the existing chatbox prompt with a
 one-way warning; the captured native Wilderness warning interface was unavailable.
 Assistant right-click storage works; generated NPC teaching transcripts are not rewritten.
-Two arrivals at one station within three ticks: the later sinking canoe replaces the earlier one and runs its own three ticks; no recording shows overlapping arrivals, so the replacement timer is ours. Nearby visibility and removal are shown by a Leagues V capture (1723, ticks 9317-9320); normal worlds have no capture or Wiki page recording another player's sinking canoe, so they follow the same shared loc.
+Two arrivals at one station within three ticks: the later sinking canoe replaces the earlier one in place and runs its own three ticks; no recording shows overlapping arrivals, so the replacement timer is ours. The in-place replacement uses the shared object slot's missed-removal replay, so a nearby player away for the swap is sent the earlier canoe's removal on return; no overlapping-arrival recording covers that either. Nearby visibility and removal are shown by a Leagues V capture (1723, ticks 9317-9320); normal worlds have no capture or Wiki page recording another player's sinking canoe, so they follow the same shared loc.

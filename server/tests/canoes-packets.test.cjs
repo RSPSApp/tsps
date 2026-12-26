@@ -322,6 +322,53 @@ test("a second arrival at the same station keeps its sinking canoe for its full 
   }
 });
 
+test("a nearby player who leaves before a dugout replaces a log and returns after it expires is sent the log's removal (log then dugout two ticks apart)", async (t) => {
+  const first = await onMap(t, { station: champions, type: 1 });
+  const second = await onMap(t, { station: champions, type: 2 });
+  const near = canoeist(t, { at: [3231, 3238], axes: [], station: lumbridgeStation });
+  const away = canoeist(t, { at: [3231, 3238], axes: [], station: lumbridgeStation });
+  const sinkId = (type) => core.CacheDefinitions.getLocId(`canoeing_${["log", "dugout", "catamaran", "waka"][type - 1]}_sinking`);
+  const [x, y, face] = lumbridgeStation.sink;
+  const addedLog = Buffer.from(encodeLocAddChange(sinkId(1), x, y, 0, 10, face));
+  const addedDugout = Buffer.from(encodeLocAddChange(sinkId(2), x, y, 0, 10, face));
+  const removed = Buffer.from(encodeLocDel(x, y, 0, 10, face));
+  const count = (viewer, packet) => viewer.packets.filter((sent) => sent.equals(packet)).length;
+  tickAll([first, second, near, away]); // both maps open on the same tick
+  assert.equal(first.player.getInterfaceId(), MAP_LUM, "control: the first map is open");
+  assert.equal(second.player.getInterfaceId(), MAP_LUM, "control: the second map is open");
+  await first.connection.dispatch([pressPacket(7, MAP_LUM)]);
+  tickAll([first, second, near, away]);
+  tickAll([first, second, near, away]); // one tick before the second choice
+  await second.connection.dispatch([pressPacket(7, MAP_LUM)]);
+  tickAll([first, second, near, away]);
+  assert.equal(held(first), true, "control: the first ride has begun");
+  assert.equal(held(second), true, "control: the second ride has begun");
+  tickAll([first, second, near, away], 26); // one tick before the first arrival
+  assert.equal(count(near, addedLog), 0, "control: before the first arrival");
+  assert.equal(count(away, addedLog), 0, "control: before the first arrival");
+  tickAll([first, second, near, away]); // the first arrival
+  assert.equal(count(near, addedLog), 1, "the stationary observer sees the log sink");
+  assert.equal(count(away, addedLog), 1, "the leaving observer sees the log sink before leaving");
+  assert.equal(count(near, removed), 0, "nothing removed yet");
+  assert.equal(count(away, removed), 0, "nothing removed yet");
+  // The leaving observer moves out of the Lumbridge scene before the dugout arrives two ticks after the log.
+  away.player.moveTo(new core.Location(3170, 3238, 0));
+  tickAll([first, second, near, away]);
+  assert.equal(count(away, addedDugout), 0, "the leaving observer is out of the scene for the dugout");
+  tickAll([first, second, near, away]); // the second arrival, two ticks after the first
+  assert.equal(count(near, addedDugout), 1, "the stationary observer sees the dugout replace the log");
+  assert.equal(count(away, addedDugout), 0, "the leaving observer misses the dugout");
+  tickAll([first, second, near, away], 3); // the dugout expires three ticks after its arrival
+  assert.equal(count(near, removed), 1, "the stationary observer is sent one removal");
+  assert.equal(count(away, removed), 0, "nothing reaches the leaving observer while away");
+  away.packets.length = 0;
+  away.player.moveTo(new core.Location(3231, 3238, 0));
+  tickAll([first, second, near, away]); // return and flush the session
+  assert.equal(count(away, removed), 1, "the returning observer is sent the expired log's removal");
+  assert.equal(count(away, addedDugout), 0, "the expired dugout is not sent back either");
+  first.leave(); second.leave(); near.leave(); away.leave();
+});
+
 test("a ride cut short gives everything back: rowing or already on the landing, by a death, a teleport or a logout", async (t) => {
   for (const [ticks, where] of [[10, "rowing"], [28, "on the landing"]]) for (const cut of ["moved", "death", "teleport", "logout"]) {
     if (cut === "death" && ticks === 10) continue; // the scene lets nothing hit the player; a death there moves them, as "moved" does

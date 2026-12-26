@@ -525,8 +525,13 @@ function arrive(player, job, to, type) {
   const sinkId = core.CacheDefinitions.getLocId(`canoeing_${["log", "dugout", "catamaran", "waka"][type.id - 1]}_sinking`);
   const [x, y, face] = to.sink;
   // A shared world loc for its three ticks: live shows another player's log sinking (rsprox 1723, Lumbridge 3239,3240, ticks 9317-9320).
-  const sinking = new core.GameObject(sinkId, new core.Location(x, y, 0), 10, face, null);
-  core.ObjectManager.register(sinking, true);
+  const at = new core.Location(x, y, 0);
+  const sinking = new core.GameObject(sinkId, at, 10, face, null);
+  // A later arrival replaces the slot in place, so a nearby player who was away for the swap still gets the earlier canoe's removal on return.
+  const previous = core.ObjectManager.objectsAt(at).find((object) =>
+    object.getType() === sinking.getType() && object.getOwner() === sinking.getOwner() && object.getPrivateArea() === sinking.getPrivateArea());
+  if (previous) core.ObjectManager.replaceInPlace(previous, sinking);
+  else core.ObjectManager.register(sinking, true);
   player.getPacketSender().sendSound(ARRIVAL_SOUND, 1, 0);
   core.TaskManager.submit(new core.CountdownTask({}, 3, () => {
     // A later arrival at the same station replaced this loc and owns its own countdown; removing it here

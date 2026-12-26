@@ -84,6 +84,7 @@ function createGuard(api) {
   function end(player, talk) {
     if (talk.ended) return;
     talk.ended = true;
+    talk.onEnd?.();
     own(talk.owner);
     if (talks.get(player) === talk) talks.delete(player);
     const sender = player.getPacketSender(), dialogues = player.getDialogueManager();
@@ -142,10 +143,11 @@ function createGuard(api) {
 
   /**
    * Plays a talk of `npcId`'s: `variant` of `page`, with the steps `select(steps)` leaves of it, or with neither the talk
-   * the NPC has for this player. False when there is none.
+   * the NPC has for this player. `onEnd` runs once however it ends. False when there is none.
    */
-  function play(player, npcId, { npc = null, page, variant, select } = {}) {
+  function play(player, npcId, { npc = null, page, variant, select, onEnd } = {}) {
     const talk = begin(player);
+    talk.onEnd = onEnd;
     // The last step ends the talk itself: the transcript's own end would close every interface the player has open.
     talk.finish = { type: "end" };
     const request = {

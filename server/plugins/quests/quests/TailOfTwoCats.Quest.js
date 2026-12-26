@@ -908,7 +908,7 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
   }
 
   /** player -> { reldo, bookOpen }, from the reading to the talk's end. */
-  const readings = new Map();
+  const readings = new WeakMap();
 
   /**
    * Reldo reads from his book, and the quest shows 28 (rsprox 243/921209 ticks 17794-17831: varbit twocats_reldo stands the
@@ -920,21 +920,20 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     sender.sendVarbit(VARBIT_RELDO_READS, 1);
     sender.sendVarbit(VARBIT_TWOCATS_QUEST, WIRE_RELDO_READS);
     reldo?.performAnimation(new Animation(SEQ_READ_BOOK));
-    const reading = readings.get(player);
-    if (reading) { Object.assign(reading, { reldo, bookOpen: true }); return; }
     readings.set(player, { reldo, bookOpen: true });
-    // Not keyed by the player: a logout must still put the book away.
-    const watch = () => TaskManager.submit(new CountdownTask({}, 1, () => {
-      if (!readings.has(player)) return;
-      if (player.isRegistered() && player.getDialogueManager().isActive()) { watch(); return; }
-      putBookAway(player);
-      readings.delete(player);
-      if (quest.getStage(player) === STAGE_ASKED_GERTRUDE) sender.sendVarbit(VARBIT_TWOCATS_QUEST, wireStage(STAGE_ASKED_GERTRUDE));
-    }));
-    watch();
   }
 
-  /** The book only: the quest shows 28 until the talk ends, which the watch above waits for. */
+  /** Only this talk owns the reading. Another dialogue can be active when this one ends. */
+  function finishReading(player) {
+    if (!readings.has(player)) return;
+    putBookAway(player);
+    readings.delete(player);
+    if (quest.getStage(player) === STAGE_ASKED_GERTRUDE) {
+      player.getPacketSender().sendVarbit(VARBIT_TWOCATS_QUEST, wireStage(STAGE_ASKED_GERTRUDE));
+    }
+  }
+
+  /** The book only: the quest shows 28 until the talk ends. */
   function putBookAway(player) {
     const reading = readings.get(player);
     if (!reading?.bookOpen) return;
@@ -1588,7 +1587,8 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     if (UNFERTH_NPC_IDS.has(npcId) || BOB_NPC_IDS.has(npcId) || npcId === HILD_NPC_ID) {
       if (isQuestComplete(player, PREREQUISITE_KEY)) letCatOut(player);
     }
-    event.handled = Talks.play(player, npcId, { npc, select: npcId === HILD_NPC_ID ? enchantNow : undefined });
+    event.handled = Talks.play(player, npcId, { npc, select: npcId === HILD_NPC_ID ? enchantNow : undefined,
+      onEnd: RELDO_NPC_IDS.has(npcId) ? () => finishReading(player) : undefined });
     return event.handled;
   }
 

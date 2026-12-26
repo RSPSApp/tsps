@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Dream Mentor",
+  "note": "2026-12-26, branch fix/dream-mentor-gaps: the dream fight now summons A Doubt (3477) periodically while The Inadequacy lives and every Doubt vanishes the moment it dies (Wiki: The Inadequacy, Dream Mentor walkthrough); The Inadequacy roars overhead on spawn (transcript variant cyrisus-courage-overhead-dialogue); battle-form Cyrisus (3462/3463/3464 by combat style) stands in the arena, builds courage from the player's damage (varbit 3633 mirrors it), then attacks the boss, casts Vengeance Other, heals and teleports around with his transcript overhead lines. Every exit (lectern, death, logout, reset, relog reconcile) removes all owned fight NPCs, and Doubt kills never advance the boss order. Summon/courage/action cadences and heal size are ours (no source gives them) and are marked Ours in the quest header. 'Our lives' Read remains unimplemented: the cache loc declares op1=Read and the Wiki lists the option, but no source gives its text. A boss killed just before an exit is swept too, while its death plays; winning leaves the last boss to finish dying. Verified on this branch (fresh build, one file per run): dream-mentor-fight 2/2, dream-mentor-cyrisus-forms 2/2, dream-mentor-cave 5/5, dream-mentor-armour-chest 1/1, dream-mentor-cyrisus-bank 5/5, dream-mentor-lunar-spells 7/7, dream-world-restrictions 22/22, dreamy-lamp 3/3, enakhras-lament-npcs 7/7, dialogue-conditions-answered 2/2, quest-plugins 'Dream Mentor' 1/1.",
+  "implementedIn": [
+    "server/plugins/quests/quests/DreamMentor.Quest.js",
+    "server/tests/dream-mentor-fight.test.cjs"
+  ]
+}

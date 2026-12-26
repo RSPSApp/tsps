@@ -204,8 +204,10 @@ test("the order sets whether the cat may withdraw (varbit 1403)", async (t) => {
 
 test("the cat kills the King Rat: the message, the stage and the cat back once", async (t) => {
   const f = await fight(t, NASTY, (who) => who === "cat");
+  const jingle = t.mock.method(f.player.getPacketSender(), "sendJingle");
   h.ticks(f, 60);
   assert.ok(texts(f).includes("The rat is dead!"));
+  assert.deepEqual(jingle.mock.calls.map((call) => call.arguments), [[123, 9333]]);
   assert.equal(h.stage(f), 13);
   assert.equal(varbit(f, 1404), 85);
   assert.equal(catsLeft(f), 1);
@@ -221,6 +223,25 @@ test("a careful cat flees on its last hitpoint and comes back; one told not to b
   h.ticks(nasty, 60);
   assert.equal(catsLeft(nasty), 0);
   assert.equal(h.stage(nasty), 12);
+});
+
+// 75de82ea56fc48e0b32bb926a1108aaa t4225-4226: the cat answers on the feed tick and is healed for the next hit.
+test("feeding just before a King Rat hit saves a careful cat from fleeing", async (t) => {
+  const f = await fight(t, CAREFUL, (who) => who === "rat");
+  const hits = t.mock.method(h.core.NPC.prototype, "showHitsplat");
+  const catHp = () => hits.mock.calls.filter((call) => call.arguments[2]?.max === 6).map((call) => call.arguments[2].current);
+  for (let i = 0; i < 24 && catHp().at(-1) !== 2; i++) h.tick(f);
+  assert.equal(catHp().at(-1), 2);
+  h.ticks(f, 2);
+  const say = t.mock.method(h.core.NPC.prototype, "forceChat");
+  await use(f, I.SALMON, Warehouse.WALL_HOLE);
+  assert.equal(amount(f, I.SALMON), 1);
+  const answered = say.mock.calls.some((call) => call.arguments[0] === "Meoow!");
+  h.tick(f);
+  assert.equal(catHp().at(-1), 5, "the next blow takes one from full health");
+  assert.ok(answered, "the cat answered when the fish was taken");
+  h.ticks(f, 4);
+  assert.equal(catHp().at(-1), 4, "the cat stayed in the fight");
 });
 
 test("fish through the wall heals the cat: fed in time it outlives the blows that would have killed it", async (t) => {

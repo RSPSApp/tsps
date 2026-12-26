@@ -1,0 +1,5 @@
+{
+  "item": "Quests/Forgettable Tale...",
+  "note": "2026-12-26, branch fix/forgettable-tale-rsprox-parity: the Kelda hops patch is worked as live's: a rake swing every four ticks with a weed and 4 Farming XP each, the seeds planted three ticks after the dibbing with \"You plant 4 seeds in the hops patch.\" and 9 XP, a harvest that takes three ticks and gives 10 XP. It grows a stage on each of the player's Farming growth ticks and is grown on the fourth (15 to 20 minutes, as the Wiki says; 15 before), and the weeds come back on the bare patch (rsprox.com f0da29f3acf84751a16bf9cf54d3e906 ticks 11490-11518, 11660-13167, 13227-13230, 13668-14169; 3038ef54154c46ea9989051591be23bb ticks 2647-2678, 2827-4328, 4556-4559). Verified by server/tests/forgettable-tale-patch.test.cjs. Task statuses unchanged.",
+  "implementedIn": ["server/plugins/quests/forgettabletale/Patch.ForgettableTale.js", "server/tests/forgettable-tale-patch.test.cjs"]
+}

@@ -82,6 +82,7 @@ test("harvesting the kelda hops with a full inventory leaves them on the patch",
   assert.equal(quest.getStage(p), 6, "the quest does not move on");
   inv.setItem(27, new core.Item(-1, 0));
   harvest();
+  for (let tick = 0; tick < 3; tick++) core.TaskManager.process(); // the picking
   assert.equal(inv.getAmount(I.KELDA_HOPS), 1);
   assert.equal(quest.getStage(p), 7);
 });
@@ -104,16 +105,16 @@ test("dialogue hand-outs with a full inventory go to the floor, not nowhere", (t
   assert.equal(inv.getFreeSlots(), 0);
 });
 
-test("the Kelda hops keep their 15 minutes: the saved planting time is read whole, not cut to 32 bits", (t) => {
+test("the Kelda hops keep their 15 to 20 minutes: the saved planting time is read whole, not cut to 32 bits", (t) => {
   const p = talePlayer(t, 9053);
   QuestRuntime.questNamed("Forgettable Tale...").setStage(p, 6);
   p.setAttribute("quest.forgettable_tale.farming", 4);
   p.setAttribute("quest.forgettable_tale.plant-time", Date.now() - 5 * 60_000);
   const advance = (minutes) => PM.emitCustomEvent("agent:advance-time", { player: p, ms: minutes * 60_000, handledBy: [] });
   advance(1);
-  assert.equal(p.getAttribute("quest.forgettable_tale.farming"), 4, "six minutes in, still growing");
-  advance(9);
-  assert.equal(p.getAttribute("quest.forgettable_tale.farming"), 8, "grown at 15 minutes");
+  assert.ok(p.getAttribute("quest.forgettable_tale.farming") < 7, "six minutes in, still growing");
+  advance(14);
+  assert.equal(p.getAttribute("quest.forgettable_tale.farming"), 8, "grown by 20 minutes");
 });
 
 test("the Kelda stout keeps its 15 minutes: the saved brew time is read whole, not cut to 32 bits", (t) => {

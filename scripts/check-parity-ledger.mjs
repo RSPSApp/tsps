@@ -83,7 +83,7 @@ function isPlainObject(value) {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function assertExactKeys(obj, allowed, label) {
+export function assertExactKeys(obj, allowed, label) {
   assert.ok(isPlainObject(obj), `${label}: must be an object`);
   const allowedSet = new Set(allowed);
   for (const key of Object.keys(obj)) {
@@ -405,7 +405,8 @@ function validateProtocolAndEngine(proto, currentCacheTarget, pathChecker) {
   }
 }
 
-export function validateLedger({ repoRoot, progressPath, generatedIndexPath, censusPath, protocolPath, checkDrift = false } = {}) {
+/** `progress` validates that parsed inventory instead of the file; `onlyItem` ("<Category>/<Item>") stops after that item. */
+export function validateLedger({ repoRoot, progressPath, generatedIndexPath, censusPath, protocolPath, checkDrift = false, progress: givenProgress, onlyItem } = {}) {
   const root = repoRoot ?? path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
   const resolvedProgressPath = progressPath ?? path.join(root, 'docs', 'progress', 'osrs-progress.json');
   const resolvedGeneratedPath = generatedIndexPath ?? path.join(root, 'docs', 'parity', 'generated-index.json');
@@ -416,7 +417,7 @@ export function validateLedger({ repoRoot, progressPath, generatedIndexPath, cen
   assert.ok(existsSync(resolvedProgressPath), `Missing progress inventory: ${resolvedProgressPath}`);
   assert.ok(existsSync(resolvedGeneratedPath), `Missing generated parity index: ${resolvedGeneratedPath} (run: node scripts/refresh-parity-ledger.mjs)`);
 
-  const progress = readJsonStrict(resolvedProgressPath, 'docs/progress/osrs-progress.json');
+  const progress = givenProgress ?? readJsonStrict(resolvedProgressPath, 'docs/progress/osrs-progress.json');
   const generated = readJsonStrict(resolvedGeneratedPath, 'docs/parity/generated-index.json');
 
   assertSafeStrings(generated, 'generated-index.json');
@@ -456,6 +457,7 @@ export function validateLedger({ repoRoot, progressPath, generatedIndexPath, cen
 
   for (const cat of progress.categories) {
     for (const item of cat.items) {
+      if (onlyItem !== undefined && `${cat.name}/${item.name}` !== onlyItem) continue;
       if (item.parity === undefined) {
         untrackedItems.push(`${cat.name}/${item.name}`);
         continue;
@@ -757,6 +759,7 @@ export function validateLedger({ repoRoot, progressPath, generatedIndexPath, cen
   }
 
   assert.ok(trackedItems.length > 0, 'No items with a parity block found in docs/progress/osrs-progress.json');
+  if (onlyItem !== undefined) return { trackedItems };
   assert.equal(generated.itemCount, trackedItems.length, `generated-index.json.itemCount (${generated.itemCount}) must match tracked items (${trackedItems.length})`);
   for (const genKey of Object.keys(generated.items)) {
     assert.ok(seenKeys.has(genKey), `generated-index.json contains stale entry "${genKey}" with no item.parity in osrs-progress.json`);

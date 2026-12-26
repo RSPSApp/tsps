@@ -9,7 +9,8 @@ and the relevant item in [docs/progress/osrs-progress.json](docs/progress/osrs-p
 Reconcile recorded gaps with current source and merged PRs. Include the affected task
 statuses, delivered behavior, public evidence and remaining scope in the content PR;
 follow that guide rather than waiting for the external progress page to update.
-Run `node scripts/check-content-progress.mjs` after editing the inventory.
+When the PR follows a recording, list it as [evidence in the note](docs/progress/README.md#evidence-in-a-note),
+not only in its text. Run `node scripts/check-content-progress.mjs` after editing the inventory.
 
 ## Generated data
 

@@ -1768,7 +1768,6 @@ function attach(api) {
     ignoreInputWhenDue(api);
     api.onCustomEvent("player:world-input", Hespori.hesporiInput);
     api.onCustomEvent("npc-dialogue:action", Hespori.reentryAction);
-    api.onCustomEvent("npc-dialogue:action", Services.gardenerProtection);
     api.onCustomEvent("npc-dialogue:action", Services.gardenerTalkAction);
     api.onCustomEvent("interface:changed", Hespori.warningInterfaceChanged);
     api.onCustomEvent("player:world-input", cancelWork);

@@ -42,6 +42,7 @@ module.exports = function registerFairytaleIGrowingPainsQuest(api) {
     ItemIdentifiers,
     Location,
     Misc,
+    NpcDefinition,
     NpcIdentifiers,
     ObjectIdentifiers,
     Skill,
@@ -52,6 +53,7 @@ module.exports = function registerFairytaleIGrowingPainsQuest(api) {
   const QuestRuntime = require("../QuestRuntime");
   const { registerQuest, refreshQuestList, startTranscript, questStartMessage } = QuestRuntime;
   const { buildLines } = require("../fairytalei/Journal.FairytaleIGrowingPains");
+  const Gardeners = require("../../skills/farming/Gardeners.Farming");
   const createFairytaleIScenes = require("../fairytalei/Scenes.FairytaleIGrowingPains");
 
   const PAGE = "Fairytale I - Growing Pains";
@@ -304,7 +306,6 @@ module.exports = function registerFairytaleIGrowingPainsQuest(api) {
    */
   const OWN_PAGE_OPTIONS = {
     martin: { page: "Martin the Master Gardener", variant: "standard-dialogue", options: ["Ask about the Skillcape of Farming."] },
-    gardener: { options: ["Can you give me any farming advice?", "Can you sell me something?", "I'll come back another time."] },
     malignius: {
       page: "Malignius Mortifer", variant: "standard-dialogue",
       options: ["Who are you and what are you doing here?", "Where can I get clothes like those?"],
@@ -717,13 +718,10 @@ module.exports = function registerFairytaleIGrowingPainsQuest(api) {
     return true;
   }
 
-  function ownPageFor(npcId, definition) {
+  function ownPageFor(npcId) {
     if (npcId === MARTIN_NPC_ID) return OWN_PAGE_OPTIONS.martin;
     if (npcId === MALIGNIUS_NPC_ID) return OWN_PAGE_OPTIONS.malignius;
     if (FAIRY_NUFF_NPC_IDS.has(npcId)) return OWN_PAGE_OPTIONS.nuff;
-    if (GARDENER_NPC_IDS.has(npcId) || INVALID_GARDENER_NPC_IDS.has(npcId)) {
-      return { ...OWN_PAGE_OPTIONS.gardener, page: definition?.getName?.(), variant: "standard-dialogue" };
-    }
     return null;
   }
 
@@ -736,13 +734,13 @@ module.exports = function registerFairytaleIGrowingPainsQuest(api) {
   }
 
   function handleDialogueChoice(event) {
-    const { player, npc, npcId, option, definition } = event;
+    const { player, npc, npcId, option } = event;
     if (npcId === MALIGNIUS_NPC_ID) {
       if (option === SECATEURS_BUY_OPTION) secateursPurse.set(player, readPurse(player));
       else secateursPurse.delete(player);
     }
     speakOption(event);
-    const own = ownPageFor(npcId, definition);
+    const own = ownPageFor(npcId);
     if (!own?.options.includes(option)) return;
     // Nuff's first-meeting menu shares the subsequent menu's healing and goodbye branches.
     const fromQuest = onPage(event) || (FAIRY_NUFF_NPC_IDS.has(npcId) && event.pages?.some(({ page, variants }) =>
@@ -897,17 +895,23 @@ module.exports = function registerFairytaleIGrowingPainsQuest(api) {
     player.setAttribute(GARDENERS_ATTRIBUTE, asked.join(","));
   }
 
-  function gardenerMenu(steps) {
+  /**
+   * The quest's menu. Its everyday questions stand on the page without an answer (Wiki: `quest=No`), so they get the
+   * gardener's own from the Farming talk: which patch and its price, the advice (then this menu again), the shop.
+   */
+  function gardenerMenu(steps, npcId) {
+    const definition = NpcDefinition.forId(npcId);
+    // The Falador Park gardeners look after no patch and sell nothing: they have neither Pay nor Trade.
+    const farmer = definition?.getActions?.()?.some((action) => /^pay\b/i.test(action ?? ""));
+    const everyday = farmer ? Gardeners.menu(definition.getName())[0].options : [];
     return steps.map(step => step.type !== "choice" ? step : {
       ...step,
       options: step.options.map(option => {
         if (option.text === GARDENER_QUESTION) {
           return { ...option, steps: [...option.steps, { type: "action", action: GARDENER_REPORTED_ACTION }] };
         }
-        if (option.text === "Would you look after my crops for me?") {
-          return { ...option, steps: [{ type: "action", action: "farming:gardener-protect" }] };
-        }
-        return option;
+        const own = option.steps?.length ? null : everyday.find(({ text }) => text === option.text);
+        return own ? { ...option, steps: own.steps } : option;
       }),
     });
   }
@@ -927,7 +931,7 @@ module.exports = function registerFairytaleIGrowingPainsQuest(api) {
     else if (asked.length >= 5) variant = GARDENER_AFTER_FIVE_VARIANT;
     else variant = `talking-to-the-gardeners-gardener-${asked.length + 1}`;
     event.handled = true;
-    startTranscript(api, player, npcId, PAGE, variant, gardenerMenu, event.npc);
+    startTranscript(api, player, npcId, PAGE, variant, (steps) => gardenerMenu(steps, npcId), event.npc);
   }
 
   /** Malignius after the quest: his three options, no greeting (4454-4482). */

@@ -1,0 +1,9 @@
+{
+  "item": "Quests/Fairytale I - Growing Pains",
+  "note": "2026-12-26, branch fix/fairytale-gardener-question: while the player is asking gardeners about their crops, a gardener's four everyday questions are answered as in the ordinary talk. \"Would you look after my crops for me?\" asks which patch by name instead of opening a menu of raw coordinates, the advice returns to the quest's menu, and \"Can you sell me something?\" opens Farming Supplies. Before, 20 of the 30 gardeners gave no answer to the last three, and Kragen, Marisi and Taria sold from an older menu. Sources: the Wiki's transcripts of the quest, which lists the four without an answer, and of Kragen. No recording picks one during the quest. Checked by server/tests/fairytale-i-capture.test.cjs for all 30 gardeners. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/FairytaleIGrowingPains.Quest.js",
+    "server/plugins/skills/farming/Services.Farming.js",
+    "server/tests/fairytale-i-capture.test.cjs"
+  ]
+}

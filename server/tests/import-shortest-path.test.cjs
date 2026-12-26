@@ -629,3 +629,29 @@ test('ways of the newer source that the game refuses are not planned, and the Te
   assert.deepEqual(await walk(top, bottom, { inventory: ['Lit candle'] }), { planned: 'planned', ok: true, at: bottom }, 'down with a light');
   assert.deepEqual(await walk(bottom, landing), { planned: 'planned', ok: true, at: landing }, 'and back up');
 });
+
+test('no way the corrections take out is planned, and a way that waits for its quest is planned once that is done', async (t) => {
+  const { scenario } = require('./helpers/scenario.cjs');
+  const { corrections } = require('../scripts/shortest-path-corrections.json');
+  const crosses = async ({ from, to, menu, id }, setup = {}) => {
+    const bot = await scenario(t, { at: from, ...setup });
+    const { legs = [] } = await bot.sdk.client.queries.planTravel(...to);
+    return legs.some((leg) => leg.kind === 'transport' && leg.transport.menu === menu && leg.transport.id === id
+      && String(leg.transport.from) === String(from) && String(leg.transport.to) === String(to));
+  };
+  // One of each object: its other rows are the same way from the next tile.
+  const refused = [...new Map(corrections.filter((row) => /every quest finished/.test(row.removed)).map((row) => [row.id, row])).values()];
+  assert.ok(refused.length > 40);
+  const planned = [];
+  for (const row of refused) if (await crosses(row)) planned.push(`${row.menu} ${row.id}`);
+  assert.deepEqual(planned, []);
+  for (const [quest, menu, id, from, to] of [
+    ['Cabin Fever', 'Cross Gangplank', 11209, [3709, 3496, 0], [3712, 3496, 1]],
+    ['Death on the Isle', 'Enter Cellar entrance', 55047, [1450, 2938, 0], [1446, 9338, 0]],
+    ["Olaf's Quest", 'Exit Cave', 23158, [2690, 10124, 0], [2729, 3734, 0]],
+    ['Desert Treasure II - The Fallen Empire', 'Climb-up Rope', 48198, [2587, 6435, 0], [2922, 5826, 0]],
+  ]) {
+    assert.equal(await crosses({ from, to, menu, id }), false, `${quest}: not before it`);
+    assert.equal(await crosses({ from, to, menu, id }, { quests: { [quest]: 'complete' } }), true, `${quest}: after it`);
+  }
+});

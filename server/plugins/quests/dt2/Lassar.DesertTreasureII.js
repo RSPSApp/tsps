@@ -183,6 +183,8 @@ module.exports = function registerLassar(api, ctx) {
   }
   const FRAGMENTS = () => [I.BLACKSTONE_FRAGMENT, I.BLACKSTONE_FRAGMENT_2, I.BLACKSTONE_FRAGMENT_3];
   const holdsFragment = (p) => FRAGMENTS().some((id) => has(p, id));
+  /** Still theirs anywhere, a grave or Death's Office included (OwnedItems.Quests.js): not lost, so not replaced. */
+  const ownsFragment = (p) => FRAGMENTS().some((id) => ownsAnywhere(api, p, id));
   function usePuddle(p, x, y) {
     const puddle = PUDDLES.get(key(x, y));
     const state = stateOf(p);
@@ -638,8 +640,7 @@ module.exports = function registerLassar(api, ctx) {
     add(state.animaSchematic, I.ANIMA_PORTAL, "Anima Portal");
     // Wiki: a lost blackstone fragment comes back from Ketla or her workbench. From the vision on
     // she can't be spoken to (12399 has no options, as live), so the workbench has it.
-    const ownsFragment = FRAGMENTS().some((id) => has(p, id) || ctx.hasBanked?.(p, id));
-    if (state.blackstone && !ownsFragment) out.push({ itemId: I.BLACKSTONE_FRAGMENT_2, name: "blackstone fragment" });
+    if (state.blackstone && !ownsFragment(p)) out.push({ itemId: I.BLACKSTONE_FRAGMENT_2, name: "blackstone fragment" });
     return out;
   }
   function take(p, items) {
@@ -1119,7 +1120,7 @@ module.exports = function registerLassar(api, ctx) {
       case "5mQjA2": case "FLyW0o": {
         // "Ketla gives you the blackstone fragment." (rsprox 1703, 246724): the plain fragment.
         if (!state.cameTo || !state.ringShown && !state.blackstone) return;
-        const owns = FRAGMENTS().some((id) => has(p, id) || ctx.hasBanked?.(p, id));
+        const owns = ownsFragment(p);
         if (!owns && freeSlots(p) < 1) {
           // shortcut: 1703 had room; with none the fragment and its step wait for the next talk.
           event.text = "You don't have enough inventory space.";
@@ -1214,15 +1215,15 @@ module.exports = function registerLassar(api, ctx) {
    * Once the quest is finished the workbench is the way to a new blackstone fragment (Wiki, Blackstone fragment: "After quest:
    * You might be able to get another from Ketla's workbench"). It shows the fragment alone, whatever the quest left built
    * (rsprox 234/03285, 20828-20830: "There's a Blackstone Fragment on the workbench." Take it. | Leave it.), and nothing
-   * when one is carried or banked. Ketla is not there. The sinkhole and the exit are the Whisperer plugin's.
+   * while the player still owns one. Ketla is not there. The sinkhole and the exit are the Whisperer plugin's.
    */
   function afterQuest(p, tile, visibleId) {
     if (![ctx.KETLA_WORKBENCH, 49486].includes(visibleId) || tile.x !== 2645 || tile.y < 6438 || tile.y > 6442) return null;
-    if (FRAGMENTS().some((id) => has(p, id) || ctx.hasBanked?.(p, id))) return true;
+    if (ownsFragment(p)) return true;
     const item = { itemId: I.BLACKSTONE_FRAGMENT_2, name: "Blackstone Fragment" };
     const close = () => sender(p).sendInterfaceRemoval?.();
     api.sendMultiChatboxPrompt(p, "There's a Blackstone Fragment on the workbench.",
-      "Take it.", () => { close(); if (!FRAGMENTS().some((id) => has(p, id) || ctx.hasBanked?.(p, id))) take(p, [item]); }, "Leave it.", close);
+      "Take it.", () => { close(); if (!ownsFragment(p)) take(p, [item]); }, "Leave it.", close);
     return true;
   }
 

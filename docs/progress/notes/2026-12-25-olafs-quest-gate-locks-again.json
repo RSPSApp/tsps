@@ -1,4 +1,0 @@
-{
-  "item": "Quests/Olaf's Quest",
-  "note": "2026-12-25, branch fix/olafs-quest-rsprox-parity: the gate on the walkway locks again behind the player: a key each time from the west, also after the quest, and none from the east. Existing task statuses unchanged."
-}

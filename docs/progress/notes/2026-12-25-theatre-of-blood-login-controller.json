@@ -1,4 +1,0 @@
-{
-  "item": "Raids/Theatre of Blood",
-  "note": "2026-12-25, branch fix/theatre-of-blood-scoreboard-rsprox-parity: a login without a Theatre party sends varp 1740 as -1 (rsprox 231/409 tick 0). TSPS checks after resolving a saved return, including an ended raid or Escape Crystal exit, and skips the reset for a party or active raid. Verified by server/tests/raid-panel-after-login.test.cjs. Task statuses unchanged."
-}

@@ -1,4 +1,0 @@
-{
-  "item": "Quests/One Small Favour",
-  "note": "2026-12-25, branch review/one-small-favour-r2: Open on the airtight pot takes it apart: the pot stays in its slot and the lid goes to the first free one, and with a full pack a message says why not (rsprox.net 466 t2267, t2468). Verified by server/tests/one-small-favour-rsprox-parity.test.cjs. Task statuses unchanged."
-}

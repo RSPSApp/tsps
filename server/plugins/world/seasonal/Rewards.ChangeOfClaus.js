@@ -4,8 +4,7 @@
 // hat and Christmas cracker, which accounts under 24 hours of play time claim from Anti-Santa later. Finishing also
 // opens every earlier Christmas event's items at Diango, last year's included.
 const Progress = require("./Progress.ChangeOfClaus");
-const { UNLOCKS: PREVIOUS, COSMETICS: LAST_YEAR } = require("./Rewards.ChristmasDinner");
-const { UNLOCKED, COLLECT, announceItem } = require("../holidayrewards/Messages.HolidayRewards");
+const { UNLOCKS: PREVIOUS } = require("./Rewards.ChristmasDinner");
 const EventEnding = require("./EventEnding");
 const Room = require("./Room.SeasonalEvents");
 const { rewards } = require("./data/christmas-2026-scene.json");
@@ -58,12 +57,12 @@ function importClaim(api, { player }) {
   if (state.tradeableClaimed) record(api, player, TRADEABLES_COMPLETION);
 }
 /**
- * Live's lines as the rewards are given: the ones received, then last year's that only now wait at Diango, in live's order.
+ * Live's lines as the rewards are given: the ones received, then the earlier events' that only now wait at Diango.
  * The music's own line and the event's follow.
  */
 function announceRewards(api, player, unlocked) {
   EventEnding.received(api, player, rewards.items.map(symbol => Progress.itemId(api, symbol)));
-  for (const symbol of [...LAST_YEAR].reverse()) if (unlocked.includes(symbol)) announceItem(api, player, UNLOCKED, Progress.itemId(api, symbol), COLLECT);
+  EventEnding.unlocked(api, player, unlocked.filter(symbol => !rewards.items.includes(symbol)));
 }
 /** Finishes the event: every reward or none. */
 function claim(api, player) {

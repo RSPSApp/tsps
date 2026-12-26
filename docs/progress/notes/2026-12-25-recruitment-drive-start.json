@@ -1,4 +1,0 @@
-{
-  "item": "Quests/Recruitment Drive",
-  "note": "2026-12-25, branch review/recruitment-drive-r2: the quest starts, with \"You've started a new quest: Recruitment Drive\", as \"Sure thing Sir Amik, sign me up!\" is continued (rsprox.com 6b87f4f9a07440109b34a2a519bc0eb6 t1158-1162, e20a6aa58be74c75b22794ea12089252 t4442-4444 and d61678ec178543938e7709e258ebda14 t11552-11556). Before, it started with the \"Yes.\" and said nothing."
-}

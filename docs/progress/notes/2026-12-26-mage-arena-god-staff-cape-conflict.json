@@ -1,8 +1,0 @@
-{
-  "item": "Minigames/Mage Arena",
-  "note": "2026-12-26, branch wip/quest-gaps: a god staff and a god cape of different gods now refuse each other. Wield on a god staff under another god's cape says \"You may not wield this staff whilst wearing the cape of another god.<br>The conflicting powers of staff and cape drive them apart.\", and Wear on a god cape while another god's staff is wielded says \"You may not wear this cape whilst wielding the staff of another god.<br>The conflicting powers of staff and cape drive them apart.\" (game messages); nothing is equipped or moved. Before, TSPS let them be worn together. Source: rsprox 3344 (rev 235) ticks 4508, 5674, 5839 and 5842 (lines 109047, 124125, 125796, 125851); tick 5672 shows the Saradomin cape going on over a Staff of the dead, so that staff is not part of the rule. Covers the Saradomin, Guthix and Zamorak staves and capes (2412-2417). Not covered, for lack of any capture or Wiki line: whether the imbued god capes or the god max capes take part (left free), and whether the rule is limited to an area (it applies everywhere). Verified on this branch (fresh build, one file per run): mage-arena-god-gear 3/3, mage-arena 13/13, mage-arena-ii 38/38. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/minigames/magearena/GodGear.MageArena.js",
-    "server/tests/mage-arena-god-gear.test.cjs"
-  ]
-}

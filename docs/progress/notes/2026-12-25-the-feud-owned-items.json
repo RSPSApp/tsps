@@ -1,7 +1,0 @@
-{
-  "item": "Quests/The Feud",
-  "note": "2026-12-25, branch review/the-feud-r3: the keys, the jewels, the blackjack, the sauce, the flute, the baskets, the hag's poison and the camel receipts are not handed out again while one is in the bank, on the ground, in a grave or at Death's Office. Ours, no public recording shows it.",
-  "implementedIn": [
-    "server/tests/the-feud-play.test.cjs"
-  ]
-}

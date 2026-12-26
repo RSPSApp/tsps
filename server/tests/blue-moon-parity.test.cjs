@@ -134,6 +134,81 @@ test("a fighter who walks in during Weapon Freeze sees the target's glyph too", 
   assert.equal(last("focus"), fight.state.target);
 });
 
+/**
+ * The arena's real loop over a special, `joinAt` ticks into it for the fighter: [offset, focus] for each focus the
+ * client is sent, up to the next part's.
+ */
+function focusesOver(t, moon, special, { joinAt = 0, each = () => {} } = {}) {
+  const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+  const player = new Player(new PlayerSession(channel));
+  player.setIndex(index++); player.setUsername("focus" + player.getIndex()); player.setRegistered(true);
+  player.setAttribute("bot-skip-persistence", true);
+  player.setLocation(Common.tileAt(moon, [0, -2]));
+  player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(core.ItemIdentifiers.DRAGON_DAGGER, 1));
+  const arena = Cycle.arenaOf(moon);
+  const fight = new Fight(arena, player);
+  t.after(() => { fight.stopSpecial(); arena.fights.delete(player); arena.setHidden(false); player.setRegistered(false); });
+  const seen = [];
+  let offset = 0;
+  const sender = player.getPacketSender();
+  const send = sender.sendVarbit.bind(sender);
+  t.mock.method(sender, "sendVarbit", (id, value) => {
+    if (id === Common.data.varbits.focus) seen.push([offset, value]);
+    return send(id, value);
+  });
+  const segment = arena.segments.findIndex((s) => s.special === special);
+  arena.jumpTo(segment);
+  if (joinAt === 0) arena.fights.set(player, fight);
+  for (; offset <= arena.segments[segment].ticks; offset++) {
+    core.World.processCycle++;
+    player.setHitpoints(99);
+    core.TaskManager.process();
+    assert.equal(arena.position().offset, offset % arena.segments[segment].ticks);
+    if (joinAt > 0 && offset === joinAt) {
+      arena.fights.set(player, fight);
+      fight.begin();
+    }
+    each(fight, offset);
+  }
+  return { seen, fight };
+}
+
+/** Punches the marked block until it gives the weapon back. */
+function breakBlock(fight) {
+  const part = { setDamage() {}, setSplatTypes() {} };
+  const punch = { getHits: () => [part], getAttacker: () => fight.player, updateTotalDamage() {} };
+  while (!fight.state.retrieved) Blue.hitBlock(fight.state.blocks[fight.state.target], punch);
+}
+
+test("Weapon Freeze: the focus is 4 again at 56, two ticks before the next glyph (1693 t2711-2769)", (t) => {
+  let target;
+  const left = focusesOver(t, "blue", "freeze", { each: (fight) => { target ??= fight.state.target; } });
+  assert.deepEqual(left.seen, [[0, 4], [0, target], [56, 4], [58, 5]]);
+});
+
+test("Weapon Freeze: breaking the block early leaves the focus on it until 56 (1104 t24214-24272)", (t) => {
+  let target;
+  const broken = focusesOver(t, "blue", "freeze", { each: (fight, offset) => {
+    target ??= fight.state.target;
+    if (offset === 21) breakBlock(fight);
+  } });
+  assert.deepEqual(broken.seen, [[0, 4], [0, target], [56, 4], [58, 5]]);
+});
+
+test("Weapon Freeze: a fighter who walks in part-way has the focus back at 56 too (1104 t26921-26960)", (t) => {
+  let target;
+  const late = focusesOver(t, "blue", "freeze", { joinAt: 22, each: (fight, offset) => { if (offset === 22) target = fight.state.target; } });
+  assert.deepEqual(late.seen, [[22, 4], [22, target], [56, 4], [58, 5]]);
+});
+
+test("Blood Jaguar: the focus is 0 again at 45, eight ticks before the next glyph (1693 t2901-2954)", (t) => {
+  let safe;
+  const { seen } = focusesOver(t, "blood", "jaguars", { each: (fight) => { safe ??= fight.state.safe; } });
+  assert.deepEqual(seen, [[0, 0], [0, safe], [45, 0], [53, 1]]);
+  // In as the jaguars leave: no safe glyph any more.
+  assert.deepEqual(focusesOver(t, "blood", "jaguars", { joinAt: 46 }).seen.filter(([, focus]) => focus !== 0), [[53, 1]]);
+});
+
 test("Frost Storm's Moonfire walls off the north and south edges until the storm ends", (t) => {
   const { arena, fight } = enter(t, "blue", [2, -1]);
   const { fireRows, fireColumns } = Common.data.specials.storm;

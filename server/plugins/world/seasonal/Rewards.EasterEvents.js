@@ -3,6 +3,7 @@
 // Wiki 2026 Easter event, Rewards: Archibald; two noted Easter eggs with at least 25 hours
 // of play time; and every Easter reward from earlier years, reclaimable from Diango.
 const Progress = require("./Progress.EasterEvents");
+const EventEnding = require("./EventEnding");
 const Room = require("./Room.SeasonalEvents");
 const EVENT_KEY = "easter-2026";
 const COMPANION = "easter26_egg_companion";
@@ -63,6 +64,8 @@ function claim(api, player) {
     player, eventKey: EVENT_KEY, completion: EVENT_KEY,
     rewards: next.rows.map(row => ({ itemId: row.id, amount: row.amount })),
     take: [{ itemId: itemId(api, RUNAWAY), amount: 1 }], unlock: [...UNLOCKS],
+    // Archibald is handed over, so only the earlier events' items are said to wait at Diango.
+    announce: added => EventEnding.unlocked(api, player, added.filter(symbol => symbol !== COMPANION)),
   };
   api.emitCustomEvent("events:grant-reward", grant);
   if (grant.granted !== true) {

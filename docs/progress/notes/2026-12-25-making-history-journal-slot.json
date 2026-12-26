@@ -1,4 +1,0 @@
-{
-  "item": "Quests/Making History",
-  "note": "2026-12-25, branch fix/making-history-rsprox-parity: Opening the chest puts the journal in the first free slot and then takes the chest; it took the chest's slot (rsprox.com 577cff7c3c554709a8a85bb1017992dc tick 547 and four more)."
-}

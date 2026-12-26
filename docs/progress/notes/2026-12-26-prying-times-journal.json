@@ -1,5 +1,0 @@
-{
-  "item": "Quests/Prying Times",
-  "note": "2026-12-26, branch wip/quest-gaps: the journal was our own text, one invented page per state (including states live never shows). It now sends the pages rsprox 235/3455 sends at stages 5, 10, 15, 20, 25 and 30 (plugins/quests/pryingtimes/Journal.PryingTimes.js, journalAsSent). No page was recorded before stage 5 or after completion: the not-started page keeps its wording, and the completed page strikes the recorded parts and leaves out the last part, whose struck words no recording shows. Sources: docs/quests/prying-times/README.md.",
-  "implementedIn": ["server/tests/prying-times-journal.test.cjs"]
-}

@@ -1,8 +1,0 @@
-{
-  "item": "Quests/The Birds and the Wasps",
-  "note": "2026-12-25, branch fix/the-birds-and-the-wasps-rsprox-parity: a 35-tick cycle of the bee box that agitates nothing can still move the box to another slot, with no line and no sound (rsprox.com 40b873ba t2628, 105 ticks after the hand-over at t2523). Ours: one quiet cycle in three. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/birdsandthewasps/Items.BirdsAndTheWasps.js",
-    "server/tests/birds-and-the-wasps-parity.test.cjs"
-  ]
-}

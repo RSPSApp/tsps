@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Meat and Greet",
-  "note": "2026-12-25, branch fix/meat-and-greet-rsprox-parity: the player's prayers go off, without a sound, as they are moved into the Colosseum advert and back to the lobby after the kill, as recorded: d53c688b24434f6e8f477502f0e8de91 t2359 and t2491, 464c82fd0640467b905888cfb0ad4607 t728 and t1263, c610ddfe5d614d4bb1d40b25b10f4007 t6017. Checked by server/tests/meat-and-greet-minotaur.test.cjs.",
-  "implementedIn": [
-    "server/plugins/quests/quests/MeatAndGreet.Quest.js",
-    "server/tests/meat-and-greet-minotaur.test.cjs"
-  ]
-}

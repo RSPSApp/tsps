@@ -1,4 +1,0 @@
-{
-  "item": "Quests/Ethically Acquired Antiquities",
-  "note": "2026-12-25, branch fix/ethically-acquired-antiquities-rsprox-parity: a visitor who saw nothing counts as asked with the player's \"That's a shame. Well, thanks for your help.\" (rsprox.com 8904ca58 t323, caac6192 t25710, rsprox.net 1695 t7165), and Curator Haig Halen's stage 24 comes with \"Okay, if you say so...\" (t945, t26387, t7600); both came one line early."
-}

@@ -1,4 +1,0 @@
-{
-  "item": "Quests/Fairytale II - Cure a Queen",
-  "note": "2026-12-25, branch fix/fairytale-ii-rsprox-parity: On the first way up to Fairy Nuff's grotto the player is walked in from 2391,4465 and run over the last two tiles, busy until their line closes. A player taken out of the walk or the sweep is let go, with the camera back, and has it again next time (ours). rsprox.com 31ae2e18 t9714-9750 (revision 243, normal world). Verified by server/tests/fairytale-ii-grotto.test.cjs. Task statuses unchanged."
-}

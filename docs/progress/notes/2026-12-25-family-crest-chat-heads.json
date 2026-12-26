@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Family Crest",
-  "note": "2026-12-25, branch fix/family-crest-rsprox-parity: 92 lines of the quest's talks carry the chat animation live sends with them; most had the default. Seven normal-world recordings (8a4df274, 4e067f43, e65065e2, e36febb5, 5ed5d2d9 and 7c04cf0c of revision 243, 969d5633 of revision 242) agree on every line; the seven lines that ask Dimintheis for another quest afterwards are in 7c04cf0c only, ticks 3714-3747. The lines no public recording has keep the default: Johnathon's questions, the talks between steps, the lost pieces, Dimintheis's Other talk and lost gauntlets, and the sons' imbues. Verified by server/tests/family-crest-parity.test.cjs against the recordings' own chatboxes. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/ChatHeads.FamilyCrest.js",
-    "server/plugins/quests/data/family-crest-chatheads.json"
-  ]
-}

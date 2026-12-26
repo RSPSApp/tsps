@@ -1,4 +1,0 @@
-{
-  "item": "Quests/In Aid of the Myreque",
-  "note": "2026-12-25, branch fix/in-aid-of-the-myreque-rsprox-parity: the box after the last vampyre waits for its continue, the route map shows the second leg, the player arrives 6 ticks after its icons start, and Ivan is delivered as his thanks closes, however it does (rsprox.com f46dc501 t7332-7350, 2bfb1300 t8415-8437)."
-}

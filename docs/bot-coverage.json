@@ -660,7 +660,20 @@
       "covers": [
         "Bosses/Tempoross"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/tempoross_solo.json",
+        "server/plugins/bots/plans/tempoross-team.json",
+        "server/plugins/bots/plans/default/default-tempoross.json"
+      ],
+      "tests": [
+        "server/tests/tempoross-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-26",
+        "result": "tempoross-team (4 bots): all four rewarded for fight 1 and out again for the next. One bot alone (solo, collecting after every fight): fight 1 rewarded, 5 rewards taken from the pool and banked, fight 2 rewarded"
+      },
+      "notes": "Its own script (tempoross) on the round helper it shares with the Wintertodt. Alone it is rewarded on 10 of 10 test seeds in 670-870 ticks (20 of 20 in a separate run); at the least level with empty hands on 8 of 10; a crew of four on 3 of 3, every player over 2,000 points. Its facts are sdk.data.server.bossFight('Tempoross'), because sdk.data.server takes no new entries. Harpoon special attacks are not in the content, so the bot does not use them."
     },
     {
       "id": "thermonuclear-smoke-devil",

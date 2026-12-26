@@ -5,6 +5,8 @@
 // waits by the doors when it has nothing left to drink. Between rounds it empties the reward cart into the bank. Where things are and
 // what the HUD's numbers mean is `sdk.data`'s (bossFight("Wintertodt")).
 
+const { IDLE_TICKS, NO_JOB, SCENE, apart, inBox, nearest, due, takeWay, emptyReward } = require("./Rounds.BotScripts");
+
 const ACTIVITY = "Wintertodt";
 /** What it works with, each from its own crate in the prison when it has none; the way it is known among what it carries or wears. */
 const TOOLS = Object.freeze([
@@ -38,25 +40,11 @@ const LAST_LOAD = 5;
 const LAST_ENERGY_RATIO = 0.2;
 /** With less than this left it burns what it has as it is. */
 const HURRY_ENERGY_RATIO = 0.08;
-/** So many ticks without a motion, a step or anything gained, and it clicks again. */
-const IDLE_TICKS = 4;
 /** The cold stops a player's hands at these: it sees that sooner. */
 const STOPPED_TICKS = 2;
 const STOPS = Object.freeze(["fletch", "feed"]);
-/** A motion says it is at work, but the last one stays on show after a drink: with nothing gained for so long it clicks again all the same. */
 const WORKS = Object.freeze(["chop", "fletch", "feed", "pick", "light", "fix"]);
-const FRUITLESS_TICKS = 12;
-/** The whole prison: from its north corners the doors are nearly fifty tiles off. */
-const SCENE = 64;
 const NEAR_TILES = 14;
-const DOOR_TICKS = 12;
-const DOOR_TRIES = 5;
-const CART_TICKS = 60;
-const TRAVEL_TICKS = 2000;
-
-const apart = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
-const inBox = (tile, box) => tile.z === box.z && tile.x >= box.minX && tile.x <= box.maxX && tile.y >= box.minY && tile.y <= box.maxY;
-const nearest = (from, list) => [...list].sort((a, b) => apart(from, a) - apart(from, b))[0] ?? null;
 
 /** Whether a tile is inside the outline (its corners in order). */
 function inside({ x, y }, outline) {
@@ -248,12 +236,9 @@ function turn(ctx, facts) {
     write.walk(corner.brazier.x + 1, corner.brazier.y < me.y ? corner.brazier.y + 4 : corner.brazier.y - 3, true);
     return;
   }
-  const name = `${job.kind} ${job.option ?? ""}`;
   const sign = `${me.x},${me.y} ${JSON.stringify(bag)}`;
-  if (sign !== state.sign) Object.assign(state, { sign, gainedAt: tick, movedAt: tick });
-  else if (WORKS.includes(job.kind) && (me.animation ?? -1) >= 0 && tick - Math.max(state.gainedAt, state.clickedAt) < FRUITLESS_TICKS) state.movedAt = tick;
-  if (state.job === name && tick - Math.max(state.clickedAt, state.movedAt) < (STOPS.includes(job.kind) ? STOPPED_TICKS : IDLE_TICKS)) return;
-  Object.assign(state, { job: name, clickedAt: tick });
+  const click = { tick, name: `${job.kind} ${job.option ?? ""}`, sign, motion: me.animation ?? -1, works: WORKS.includes(job.kind), patience: STOPS.includes(job.kind) ? STOPPED_TICKS : IDLE_TICKS };
+  if (!due(state, click)) return;
   start(ctx, facts, corner, job, me);
 }
 
@@ -290,50 +275,12 @@ function countRounds({ sdk, state, log }) {
 }
 
 /** Whether it is time to empty the cart: its rounds are played, or it is owed enough. */
-const owedOf = (sdk, { cold }) => sdk.client.read.getVarbit(cold.varbits.owed);
+const owedOf = (sdk, { reward }) => sdk.client.read.getVarbit(reward.varbit);
 const playedOut = ({ params, state }) => params.rounds > 0 && state.rounds >= params.rounds;
 const wantsOut = (ctx, facts) => playedOut(ctx) || owedOf(ctx.sdk, facts) >= ctx.params.collectAt;
 
 /** Through the doors, in or out. */
-async function throughDoors({ sdk, log }, facts, way) {
-  const { read, write, actions } = sdk.client;
-  const there = way === facts.exit ? facts.camp : facts.lair;
-  const walked = await actions.walkTo(way.tile.x, way.tile.y, 2, { z: way.tile.z, timeoutTicks: TRAVEL_TICKS });
-  if (!walked.success) throw new Error(`Could not reach the ${way.object}: ${walked.message}`);
-  for (let tries = 0; tries < DOOR_TRIES; tries++) {
-    const doors = read.findNearbyLoc(way.object, { option: way.option });
-    if (doors) write.interactLoc(doors.x, doors.y, doors.id, way.option);
-    for (let waited = 0; waited < DOOR_TICKS; waited++) {
-      await actions.waitForTicks(1);
-      if (inBox(read.getPlayer(), there)) return true;
-      const dialog = read.getDialog();
-      if (dialog?.options?.length) write.clickDialog(Math.max(0, dialog.options.indexOf(way.confirm)));
-    }
-  }
-  log(`Could not get through the ${way.object}`);
-  return false;
-}
-
-/** Searches the cart until nothing is owed or the bag is full, and puts what it found in the bank. */
-async function emptyCart({ sdk, log }, facts) {
-  const { read, write, actions } = sdk.client;
-  // What it came with, not a second torch or axe the cart gave.
-  const kept = new Set(read.getInventory().map(({ name }) => name).filter((name) => TOOLS.some(({ has }) => has.test(name))));
-  while (owedOf(sdk, facts) > 0) {
-    const before = owedOf(sdk, facts);
-    const cart = read.findNearbyLoc(facts.cold.cart, { radius: SCENE, option: "Big-search" });
-    if (!cart) throw new Error(`No ${facts.cold.cart} in sight`);
-    write.interactLoc(cart.x, cart.y, cart.id, "Big-search");
-    await actions.waitForCondition(() => owedOf(sdk, facts) === 0 || read.getInventory().length >= 28, CART_TICKS).catch(() => null);
-    await actions.dismissBlockingUI();
-    log(`Took ${before - owedOf(sdk, facts)} rewards from the cart`);
-    const opened = await actions.openBank();
-    if (!opened.success) throw new Error(`Could not open the bank: ${opened.message}`);
-    for (const name of new Set(read.getInventory().map((item) => item.name))) if (!kept.has(name)) await actions.depositItem(name, -1);
-    await actions.closeBank();
-    if (owedOf(sdk, facts) === before) throw new Error("The cart gives nothing");
-  }
-}
+const throughDoors = (ctx, facts, way) => takeWay(ctx, way, () => inBox(ctx.sdk.client.read.getPlayer(), way === facts.exit ? facts.camp : facts.lair));
 
 const wintertodt = {
   id: "wintertodt",
@@ -348,7 +295,7 @@ const wintertodt = {
   },
   onStart({ sdk, state }) {
     const heard = sdk.client.read.getChat({ limit: 1 })[0]?.serial ?? -1;
-    Object.assign(state, { rounds: 0, heard, corner: null, phase: "chop", cold: false, worstHit: 0, warmth: 0, feeding: false, job: null, clickedAt: -Infinity, movedAt: -Infinity, gainedAt: -Infinity, sign: "" });
+    Object.assign(state, { rounds: 0, heard, corner: null, phase: "chop", cold: false, worstHit: 0, warmth: 0, feeding: false, ...NO_JOB });
     state.facts = sdk.data.server.bossFight(ACTIVITY);
     const [x, y] = [0, 1].map((axis) => Math.round(state.facts.cold.safe.reduce((sum, corner) => sum + corner[axis], 0) / state.facts.cold.safe.length));
     state.facts.entrance.inside = { x, y };
@@ -371,12 +318,7 @@ const wintertodt = {
     {
       name: "empty the cart",
       when: (ctx) => owedOf(ctx.sdk, ctx.state.facts) > 0 && wantsOut(ctx, ctx.state.facts),
-      async run(ctx) {
-        const { bank } = ctx.state.facts;
-        const walked = await ctx.sdk.client.actions.walkTo(bank.x, bank.y, 5, { z: bank.z, timeoutTicks: TRAVEL_TICKS });
-        if (!walked.success) throw new Error(`Could not reach the camp: ${walked.message}`);
-        await emptyCart(ctx, ctx.state.facts);
-      },
+      run: (ctx) => emptyReward(ctx, ctx.state.facts, (name) => TOOLS.some(({ has }) => has.test(name))),
     },
     {
       name: "done",

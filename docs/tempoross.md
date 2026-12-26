@@ -37,6 +37,7 @@ Status:
 | `Shrine.*`, `Supplies.*` | Cooking; supply crates and water pumps. |
 | `Lobby.*`, `Hosts.*` | The ruins, ferries and departures; Forfeit and Leave. |
 | `Rewards.*` | The reward pool, the Spirit Angler's net, the casket. |
+| `Facts.*` | What a player knows beforehand, for the player SDK (`sdk.data.server.bossFight("Tempoross")`). |
 | `Commands.*` | `::tempoross [lobby\|info\|surface\|energy n\|essence n\|storm n\|wave\|lightning\|torrent\|points n\|permits n]`. |
 
 Data: `server/plugins/minigames/data/tempoross.json` (tiles, timings, points, loot).
@@ -325,3 +326,10 @@ cooks half the catch, so their fishing is quicker than on a normal world:
 - Harpoon special attacks.
 - The Spirit Angler stats board, the Retired sailor's exchange, the hosts' Talk-to variants in
   the cove.
+
+## Bots
+
+The `tempoross` bot script (`plugins/bots/bot-scripts/minigames/Tempoross.BotScripts.js`) plays whole fights through the
+player SDK, alone (`tempoross_solo`) or as a crew (`tempoross-team`): it fishes, cooks and loads what his energy calls for, ties
+itself down before a wave, mends, puts out fires, harpoons the spirit pool and empties the reward pool into the bank. Below 10%
+energy he sends no attacks, so it fills its bag then and opens the next phase with it. Tests: `server/tests/tempoross-bot.test.cjs`.

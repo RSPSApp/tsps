@@ -51,6 +51,9 @@ class QueriesDataSkilling {
    * each that leads after it in `follow`.
    * `tephra` is a boss no weapon hurts (Zalcano): the names of its ore as it is mined, `refined` and `imbued`, the objects for each (`rock`, `furnace`, `altar`,
    * with how many tiles across), the `golem` that mends it, its id once `fallen`, what `empowers` a throw, its `range` and when the shockwave comes.
+   * `reward` is what pays for the rounds of an activity: the object, its option, the varbit of what is owed and the tool it is searched with. `cove` is
+   * Tempoross's (npc "Tempoross"), its tiles on the chart every crew has its own copy of: the `islands`, `tethers` and `crates`, what the `hud` script's
+   * numbers are, how long a wave takes, what the fish and the spirit pool do to him and at which share of his energy he is `calm`.
    * `cold` is the Wintertodt's (npc "Wintertodt"): its `corners`, what the `hud` script's numbers are, the `varbits` of the rest between rounds, the warmth and
    * the rewards owed, the outline nothing reaches (`safe`), the names of what is gathered and brewed there and the id of the `snow` that warns; `camp` is outside.
    * `rousedBy` is what is killed until the boss comes up (`npcs`, by name), what the game then `says` to everyone there and

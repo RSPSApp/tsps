@@ -284,8 +284,8 @@ export class NpcUpdateDecoder {
 
             const block: NpcUpdateBlock = {};
 
-            // ENABLED_OPS (0x2): one byte, written straight after the mask. Decoded for stream
-            // correctness; this client's menu does not use it (the official client's does).
+            // ENABLED_OPS (0x2): one byte, written straight after the mask. The menu leaves out the
+            // options that are off.
             if ((mask & 0x2) !== 0) {
                 block.enabledOps = stream.readUnsignedByteA();
             }

@@ -1,0 +1,4 @@
+{
+  "item": "Core engine/Player and NPC synchronisation",
+  "note": "2026-12-26, branch fix/client-hidden-npc-options: the web client's menu leaves out the options the server has switched off for one NPC (enabled ops), with a mouse and on touch, and a left click no longer picks one. Examine stays. Before, the client read the value and ignored it, so a downed bee swarm in the Colosseum still offered Attack. Verified by client/tests/npc-enabled-ops.test.ts and npc-pickpocket-left-click.test.ts."
+}

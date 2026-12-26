@@ -819,7 +819,7 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
                     return;
                 }
 
-                const actions = getNpcMenuActions(npcType, host.osrsClient.varManager);
+                const actions = getNpcMenuActions(npcType, host.osrsClient.varManager, npcEcs.getEnabledOps(ecsId));
                 // The NPC 'Attack' options setting moves only Attack: a higher-level NPC's other
                 // options (Pickpocket, Talk-to) stay the left click.
                 const followerDeprioritized = isFollowerLowPriority;

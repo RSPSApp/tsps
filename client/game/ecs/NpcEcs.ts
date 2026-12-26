@@ -134,6 +134,9 @@ export class NpcEcs {
     /** Fades in progress or held (OSRS npc transparency), by NPC. */
     private fades = new Map<number, { startCycle: number; endCycle: number; from: number; to: number }>();
 
+    /** Which of its five options an NPC offers, for those the server has told (OSRS npc enabled ops). */
+    private enabledOps = new Map<number, number>();
+
     // Spawn/meta
     private spawnTileX: Uint8Array; // 0..63
     private spawnTileY: Uint8Array; // 0..63
@@ -384,7 +387,7 @@ export class NpcEcs {
     ): number {
         const id = this.allocId();
         const mid = getMapSquareId(mapX, mapY);
-        this.movementOverrides.delete(id);this.modelHeightOverrides.delete(id);this.fades.delete(id);
+        this.movementOverrides.delete(id);this.modelHeightOverrides.delete(id);this.fades.delete(id);this.enabledOps.delete(id);
         this.active[id] = 1;
         this.mapId[id] = mid;
         this.npcTypeId[id] = npcTypeId | 0;
@@ -450,7 +453,7 @@ export class NpcEcs {
             if (idx !== -1) list.splice(idx, 1);
             if (list.length === 0) this.perMap.delete(mid);
         }
-        this.movementOverrides.delete(id);this.modelHeightOverrides.delete(id);this.fades.delete(id);
+        this.movementOverrides.delete(id);this.modelHeightOverrides.delete(id);this.fades.delete(id);this.enabledOps.delete(id);
         this.active[id] = 0;
         this.freeList.push(id);
         const sid = this.serverId[id] | 0;
@@ -557,7 +560,7 @@ export class NpcEcs {
                 continue;
             }
             this.notifyMutation({ kind: "despawn", index: id });
-            this.movementOverrides.delete(id);this.modelHeightOverrides.delete(id);this.fades.delete(id);
+            this.movementOverrides.delete(id);this.modelHeightOverrides.delete(id);this.fades.delete(id);this.enabledOps.delete(id);
             this.active[id] = 0;
             this.freeList.push(id);
             this.interactionIndex[id] = NO_INTERACTION;
@@ -1546,6 +1549,17 @@ export class NpcEcs {
 
     clearColorOverride(i: number): void {
         if (this.colorOverrideAmount) this.colorOverrideAmount[i] = 0;
+    }
+
+    // ── Enabled options (OSRS npc enabled ops) ───────────────────────────
+    /** Bit i set: this one NPC offers option i+1. */
+    setEnabledOps(i: number, mask: number): void {
+        this.enabledOps.set(i, mask & 0x1f);
+    }
+
+    /** The options this one NPC offers, or undefined for all its type's. */
+    getEnabledOps(i: number): number | undefined {
+        return this.enabledOps.get(i);
     }
 
     // ── Transparency (OSRS npc transparency: fades) ──────────────────────

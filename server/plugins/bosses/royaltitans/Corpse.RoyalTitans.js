@@ -60,9 +60,8 @@ const corpseKills = new WeakMap();
 
 const { alive, later, sessionOfNpc } = Shared;
 
-/** Whole-percent share of one player's combined titan damage (Wiki). */
-function shareOf(session, player) {
-  if (!session || !player) return 0;
+/** One player's titan damage, and everyone's. */
+function damageOf(session, player) {
   let mine = 0;
   let total = 0;
   for (const titan of [session.branda, session.eldric]) {
@@ -73,8 +72,25 @@ function shareOf(session, player) {
       if (key === keyOf(player)) mine += amount;
     }
   }
-  if (total <= 0 || mine <= 0) return 0;
-  return Math.floor((mine * 100) / total) / 100;
+  return { mine, total };
+}
+
+/** Whole-percent share of one player's combined titan damage (Wiki). */
+function shareOf(session, player) {
+  if (!session || !player) return 0;
+  const { mine, total } = damageOf(session, player);
+  return mine > 0 ? Math.floor((mine * 100) / total) / 100 : 0;
+}
+
+/**
+ * The part of a unique's rate a claimant has: their whole-percent share, as for the amounts (Wiki: 50% of the damage
+ * is 1/150 for the staff crown, 100% is 1/75). Below 1% the Wiki gives no unique rate: ours is the plain share.
+ */
+function uniqueShareOf(session, player) {
+  const share = shareOf(session, player);
+  if (share > 0) return share;
+  const { mine, total } = damageOf(session, player);
+  return mine > 0 ? mine / total : 0;
 }
 
 function keyOf(player) {
@@ -225,12 +241,14 @@ function hasRead(player, itemId) {
 
 /**
  * The claimant's own roll of the titan's table (Wiki: each player's loot is their own), Bran left to claimPet. The
- * scroll they have read is not rolled at all, so it takes no main roll with it.
+ * scroll they have read is not rolled at all, so it takes no main roll with it. A unique's chance follows the share of
+ * the damage: its row is in the roll that often.
  * `entries` narrows it to some of the table (a Sacrifice or Take pages keeps only its clue scrolls).
  */
 function ownRoll(player, npc, id, entries = () => true) {
   const request = { player, npc, npcId: id, drops: [],
-    entryFilter: (entry) => entry.item_id !== BRAN_ITEM_ID && !hasRead(player, entry.item_id) && entries(entry) };
+    entryFilter: (entry) => entry.item_id !== BRAN_ITEM_ID && !hasRead(player, entry.item_id) && entries(entry)
+      && (!entry.pre_roll || Math.random() < uniqueShareOf(sessionOfNpc(npc), player)) };
   api.emitCustomEvent("npc-drops:roll-table", request);
   return request.drops;
 }
@@ -509,5 +527,5 @@ module.exports = {
   attach,
   slayerXp,
   TITAN_SLAYER_XP,
-  _test: { shareOf, scaleDrops, spawnDrops },
+  _test: { shareOf, uniqueShareOf, ownRoll, scaleDrops, spawnDrops },
 };

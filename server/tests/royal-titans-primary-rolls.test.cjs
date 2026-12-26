@@ -12,7 +12,7 @@ const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 
-let core, Shared, Area, Drops;
+let core, Shared, Area, Corpse, Drops;
 const asked = [];
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
@@ -21,6 +21,7 @@ before(async () => {
   core = PM.getCoreApi();
   Shared = require("../plugins/bosses/royaltitans/Shared.RoyalTitans");
   Area = require("../plugins/bosses/royaltitans/Area.RoyalTitans");
+  Corpse = require("../plugins/bosses/royaltitans/Corpse.RoyalTitans");
   Drops = require("../plugins/npcs/NpcDrops.plugin");
   Drops.__internals.loadDrops();
   PM.createApi("TitanPrimaryWatch").onCustomEvent("npc-drops:extra-rolls", (request) => asked.push(request.rolls));
@@ -113,7 +114,7 @@ for (const [titan, id, scroll, unlocked] of [["branda", () => Shared.BRANDA_ID, 
     const outOf = row.out_of;
     row.out_of = 1; // every pre-roll that is made hits
     t.after(() => { row.out_of = outOf; });
-    t.mock.method(Math, "random", () => 0.99);
+    t.mock.method(Math, "random", () => 0.4); // each has half the damage, so half the scroll's chance
     const read = player(t), unread = player(t);
     read.setAttribute(core.PrayerHandler[unlocked], true);
     unread.getInventory().adds(scrollId, 1);
@@ -180,5 +181,38 @@ for (const [titan, id, unique] of [["branda", () => Shared.BRANDA_ID, "Fire elem
     assert.ok(claimed().length > 0 && !claimed().includes(row.item_id), "no unique: standard drops");
     row.out_of = 1;
     assert.deepEqual(claimed(), [row.item_id], "the unique alone");
+  });
+}
+
+// Wiki, Royal Titans (Rewards): unique rates scale with the whole-percent share of the damage: the staff crown is 1/75 at
+// 100% and 1/150 at 50%. Below 1% it gives no unique rate; ours is the plain share.
+for (const [titan, id] of [["branda", () => Shared.BRANDA_ID], ["eldric", () => Shared.ELDRIC_ID]]) {
+  test(`${titan}: a unique's chance follows the share of the damage`, (t) => {
+    const uniques = Drops.__internals.tablesByNpc.get(id())[0].entries.filter((entry) => entry.pre_roll);
+    assert.equal(uniques.length, 3);
+    const outOf = uniques.map((row) => row.out_of);
+    const restore = () => uniques.forEach((row, index) => { row.out_of = outOf[index]; });
+    t.after(restore);
+    const p = player(t), session = encounter(t, [p]);
+    const trials = 4000;
+    // Each unique alone, its roll always hitting: how often it comes is the share itself.
+    const chance = (row, mine, total) => {
+      uniques.forEach((other) => { other.out_of = other === row ? 1 : 1e12; });
+      session[titan].setAttribute(Shared.DAMAGE_DEALT_ATTRIBUTE, { [p.getUsername()]: mine, partner: total - mine });
+      assert.equal(Corpse._test.uniqueShareOf(session, p), mine >= 12 ? Math.floor(mine * 100 / total) / 100 : mine / total);
+      t.mock.method(Math, "random", seeded(11));
+      let hits = 0;
+      for (let i = 0; i < trials; i++) hits += Corpse._test.ownRoll(p, session[titan], id()).some((drop) => drop.itemId === row.item_id) ? 1 : 0;
+      t.mock.reset();
+      return hits / trials;
+    };
+    for (const row of uniques) {
+      assert.equal(chance(row, 1200, 1200), 1, `${row.name}: alone, the full rate`);
+      for (const [mine, share] of [[600, 0.5], [12, 0.01], [23, 0.01], [6, 0.005]]) {
+        const got = chance(row, mine, 1200);
+        assert.ok(Math.abs(got - share) < 4 * Math.sqrt(share * (1 - share) / trials), `${row.name}: ${mine} of 1200 gives ${got}, not ${share}`);
+      }
+      assert.equal(chance(row, 0, 1200), 0, `${row.name}: no damage, no unique`);
+    }
   });
 }

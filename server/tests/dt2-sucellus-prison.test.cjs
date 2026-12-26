@@ -440,6 +440,33 @@ test("dying to Jhallan wakes the player in the emerald room", () => {
   assert.ok(!t.messages.length, "live sends no wake-up message");
 });
 
+test("firecrackers lit before a logout or a server stop can be lit again, on any tick of it", () => {
+  const ATTRS = ["progress", "fireworks"].map((name) => `desert-treasure-ii:sucellus-prison-${name}`);
+  const light = (t) => {
+    const asked = t.prompts.length;
+    t.click(49515, 2972, 6367);
+    t.dialogues.at(-1)[1].args[1].execute();
+    assert.equal(t.prompts.length, asked + 1);
+    t.choose("Yes.");
+  };
+  for (const ticks of [0, 1, 2, 3]) {
+    const before = setup(52);
+    light(before);
+    before.tick(ticks);
+    const saved = ATTRS.map((key) => before.player.getAttribute(key));
+    assert.deepEqual(saved, [ticks < 2 ? 52 : 54, true], `after ${ticks} ticks`);
+
+    const t = setup(52);
+    ATTRS.forEach((key, i) => t.player.setAttribute(key, saved[i]));
+    t.handlers.custom["dt2:sucellus-prison-resume"]({ player: t.player, area: t.area });
+    assert.equal(t.state(), 52);
+    light(t);
+    t.tick(2);
+    assert.equal(t.state(), 54, `lit again after ${ticks} ticks`);
+    assert.equal(t.createdNpcs.filter((value) => value.getId() === 12354).length, 1);
+  }
+});
+
 test("frozen-scene progress restores the Assassin beside Jhallan after relog", () => {
   const t = setup(56);
   t.handlers.custom["dt2:sucellus-prison-resume"]({ player: t.player, area: t.area });

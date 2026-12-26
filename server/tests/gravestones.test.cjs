@@ -89,12 +89,8 @@ const graveOf = (player) => player.getAttribute("gravestones:grave");
 
 test("a charged Webweaver lost in PvM keeps its ether metadata through the normal grave and Office", (t) => {
   const Bow = require("../plugins/items/WebweaverBow.plugin");
-  Bow.register({
-    core, emitCustomEvent() {}, onItemOnItem() {}, onItemAction() {},
-    registerRangedAmmoHandler() {}, registerRangedCombatModifier() {}, onPlayerDeathItemDrop() {}, onCustomEvent() {},
-  });
+  Bow.register(PluginManager.createApi("WebweaverBow"));
   const { PlayerDeathTask } = require("../dist/game/task/impl/PlayerDeath");
-  t.mock.method(PluginManager, "emitPlayerDeathItemDrop", (event) => { Bow._test.deathItemDrop(event); return false; });
   t.mock.method(PluginManager, "emitPlayerDeathDrops", (event) => hooks.onPlayerDeathDrops(event));
   t.mock.method(core.ItemOnGroundManager, "registerLocation", () => assert.fail("ether must not also drop on the floor"));
   const player = account("webweaver-grave");

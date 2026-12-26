@@ -52735,60 +52735,303 @@
             "searchHints": [
               "text:Fairytale II - Cure a Queen"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "0ce079d1fd89a59610371e4fb8778f342d397911",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Fairytale II - Cure a Queen core flows, refusal/failure states, and logout/recovery edge cases."
+                "Ask Martin about the quest while his crops grow, and log out and in during the wait.",
+                "Refuse the Godfather, then sign up for his contract scroll, and walk away from the scroll once.",
+                "Show the certificate to the Godfather, the co-ordinator, a cow, a sheep and the Gatekeeper, and lose it and search the shelves.",
+                "Fail the pickpocket several times with Fat Rocco at different distances.",
+                "Talk to the Cosmic Being about star flowers, then to Fairy Nuff with both planes seen, with the unfinished potion and with the finished one.",
+                "Take the lamp with a full pack, and open the journal at every stage.",
+                "Leave the grotto's sweep, a failed pickpocket and the pour by a teleport and a logout."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:31ae2e183e8f41c5b7bbb6367b949c67",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 465",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varbit 2326: 0 to 5 as Martin's first talk ends (t8823), 10 by itself (t9333), 20 on Yes (t9543), 30 as the grotto's sweep ends (t9744), 40 with the Godfather's answer (t10095). With them 2333, 1807, 2332, 2327, 2339, 2336, 2337 (2), 2338 (4), 2328 and 2329, in the order sent here."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/31ae2e183e8f41c5b7bbb6367b949c67/?from=8787&to=10095"
+                  },
+                  {
+                    "id": "rsprox.com:e4097f31bef3486c90fefed1b76982c8",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 371",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "45 (t4406), 50 and 1808 (t4460), 60 (t4998), 65 and 1808 back (t5367), 70 (t5434), 2331 as the ring trip starts (t5661), 2382 with the kill (t5746)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e4097f31bef3486c90fefed1b76982c8/?from=4406&to=5746"
+                  },
+                  {
+                    "id": "rsprox.com:babfd30feea449b28afc486f74586d88",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 371",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "72 (t28055), 73 (t28072), 75 (t28082), 80 (t28086), 90 and then 2335 (t28212)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/babfd30feea449b28afc486f74586d88/?from=28055&to=28212"
+                  },
+                  {
+                    "id": "rsprox.com:bd5a527fbe1c408c8bb1e6e1f34b54b9",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-26",
+                    "worldActivity": "normal world 309",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same values from 65 to 90."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/bd5a527fbe1c408c8bb1e6e1f34b54b9/?from=8485&to=9180"
+                  },
+                  {
+                    "id": "rsprox.com:df2bbb33c8a84c9b9981b3d8de62df5d",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-17",
+                    "worldActivity": "normal world 332",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "90 to 100 as the first fairy ring trip after the quest starts (t1283), four ticks before it lands."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/df2bbb33c8a84c9b9981b3d8de62df5d/?from=1283&to=1287"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "The requirements (Fairytale I, 40 Thieving, 49 Farming, 57 Herblore) are the Wiki's; no public recording shows a player refused.",
+                  "What sets varbits 2330 and 2334 is ours, the Cosmic Being's answer about star flowers: neither is set at login in any public recording of a player past stage 40.",
+                  "That any ring trip takes a finished quest to 100 is inferred from one recorded trip."
+                ],
+                "notes": "The quest starts at 20, in the cache's own sense. The wait of 510 ticks is one recording's; that only the time logged in counts is the Wiki's. After the quest 2332 stays 1, as in every finished account's login.",
+                "audit": {
+                  "ref": "docs/quests/fairytale-ii-cure-a-queen/README.md",
+                  "date": "2026-12-25"
+                }
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:31ae2e183e8f41c5b7bbb6367b949c67",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 465",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Martin's two talks, the Fairy chef on the certificate, the Godfather's \"Yes, okay.\", the co-ordinator and Fairy Fixit: words, menus and chat heads."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/31ae2e183e8f41c5b7bbb6367b949c67/?from=8784&to=10260"
+                  },
+                  {
+                    "id": "rsprox.com:e4097f31bef3486c90fefed1b76982c8",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 371",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The co-ordinator, Fairy Fixit, Fairy Nuff's welcome with Fairy Very Wise's eight ticks to come in, the hand-over with the spell's six, and the recipe."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e4097f31bef3486c90fefed1b76982c8/?from=4038&to=5434"
+                  },
+                  {
+                    "id": "rsprox.com:bd5a527fbe1c408c8bb1e6e1f34b54b9",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-26",
+                    "worldActivity": "normal world 309",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The hand-over and the recipe, the recipe again after a Gorak, and the Queen's awakening."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/bd5a527fbe1c408c8bb1e6e1f34b54b9/?from=8468&to=9180"
+                  },
+                  {
+                    "id": "rsprox.com:babfd30feea449b28afc486f74586d88",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 371",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The recipe again after a Gorak, and the Queen's awakening."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/babfd30feea449b28afc486f74586d88/?from=28019&to=28212"
+                  },
+                  {
+                    "id": "rsprox.com:4db25cfc13354f28a25100ce7d2b694d",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 478",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The co-ordinator on the rings and Fairy Fixit."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/4db25cfc13354f28a25100ce7d2b694d/?from=13299&to=13425"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "In no public recording: Martin's waiting line and his talks after the start, the Godfather's refusal, contract scroll and later talk, the certificate shown to anyone but the Fairy chef, the hideout's fairies, the Cosmic Being, Fairy Nuff after losing the secateurs, both planes seen or with a potion, and a full pack at the lamp. Their words are the Wiki's and an unpublished revision 242 capture's, with the default chat head.",
+                  "A talk whose player is taken out of it, or that another box or window displaces, ends with nothing done: ours, no public recording.",
+                  "Not sent: varbit 12393 (busy) while a talk is open."
+                ],
+                "notes": "Every recorded line has the recorded words, menus and chat head animation (104 lines). The Queen's last speech breaks by the player's name, as live's does. Where the generated transcript has the co-ordinator's older words on a ring's protection, the quest says her present ones.",
+                "audit": {
+                  "ref": "docs/quests/fairytale-ii-cure-a-queen/README.md",
+                  "date": "2026-12-25"
+                }
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:31ae2e183e8f41c5b7bbb6367b949c67",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 465",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The player walked into the grotto and the camera's sweep (t9714-9750), the certificate taken and studied (t9764-9770), the sign (t9914)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/31ae2e183e8f41c5b7bbb6367b949c67/?from=9714&to=9914"
+                  },
+                  {
+                    "id": "rsprox.com:e4097f31bef3486c90fefed1b76982c8",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 371",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The rings AIR, DLR, DJQ and AJS to the hideout (t4165-4326), two failed pickpockets (t4680-4699, t4839-4858) and one that works (t4998), star flowers (t5477-5665), and a Gorak's kill and claws (t5678-5746)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e4097f31bef3486c90fefed1b76982c8/?from=4165&to=5746"
+                  },
+                  {
+                    "id": "rsprox.com:d53c688b24434f6e8f477502f0e8de91",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-05",
+                    "worldActivity": "normal world 547",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The pocket picked: 60, the secateurs, 47 Thieving experience and jingle 204 in one tick."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/d53c688b24434f6e8f477502f0e8de91/?from=3363&to=3369"
+                  },
+                  {
+                    "id": "rsprox.com:bd5a527fbe1c408c8bb1e6e1f34b54b9",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-26",
+                    "worldActivity": "normal world 309",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Star flowers from landing to the pick (t8597-8717), a Gorak (t8751-8831), the brewing (t9034-9054) and the pour with busy to its sixth tick (t9070-9076)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/bd5a527fbe1c408c8bb1e6e1f34b54b9/?from=8597&to=9076"
+                  },
+                  {
+                    "id": "rsprox.com:babfd30feea449b28afc486f74586d88",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 371",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The brewing and the pour."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/babfd30feea449b28afc486f74586d88/?from=28054&to=28086"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "Checking for Fat Rocco every other tick from +5 through +15 is our interpretation. FairyTale2's first blow came at +5 versus +7 on both e409 attempts. Movement and waking followed the blow by +6/+11 versus +7/+9 ticks. The failure line appeared on 1/3 versus 2/2 attempts. We always send it and use e409's post-blow timing, so a +5 blow gives a +14 wake where both examples woke at +16. The pickpocket's chance, a new star flower one tick in six and at most sixteen at once, a bloom's 100 ticks, and the blow at the fifteenth tick when Fat Rocco cannot get there are ours.",
+                  "In e4097f31 the first star flower took 80 ticks, not 46: one of three recordings, with no reason seen.",
+                  "A scene left by a teleport, a move, a death or a logout: ours, no public recording. The dose poured is spent and the Queen wakes.",
+                  "Brewing before Fairy Nuff's recipe is refused with a line of ours; the Wiki only warns that the ingredients would be lost.",
+                  "The refusals for a level, for a full pack at the certificate and the star flower, and for the sign before the certificate is studied have words of ours."
+                ],
+                "notes": "Checking for Fat Rocco every other tick from +5 through +15 is our interpretation. FairyTale2's first blow came at +5 versus +7 on both e409 attempts. Movement and waking followed the blow by +6/+11 versus +7/+9 ticks. The failure line appeared on 1/3 versus 2/2 attempts. We always send it and use e409's post-blow timing, so a +5 blow gives a +14 wake where both examples woke at +16. The Goraks' drain, drops and accuracy are the Goraks plugin's.",
+                "audit": {
+                  "ref": "docs/quests/fairytale-ii-cure-a-queen/README.md",
+                  "date": "2026-12-25"
+                }
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:babfd30feea449b28afc486f74586d88",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 371",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The lamp, 3,500 Herblore and 2,500 Thieving experience and 2 quest points with its box (t28212); as it closes, the message, jingle 154 and the scroll with the four-dose potion at zoom 400, 78,128 (t28215)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/babfd30feea449b28afc486f74586d88/?from=28212&to=28215"
+                  },
+                  {
+                    "id": "rsprox.com:bd5a527fbe1c408c8bb1e6e1f34b54b9",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-26",
+                    "worldActivity": "normal world 309",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/bd5a527fbe1c408c8bb1e6e1f34b54b9/?from=9180&to=9183"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "The journal is in no public recording: its pages are an unpublished revision 242 capture's, with those for 0-10, 45, 65, 72-80 and the finished quest ours.",
+                  "A lamp box left some other way than its continue: ours, no public recording. The scroll still comes once."
+                ],
+                "notes": "The rewards come with the lamp's box and the scroll as it closes. The recent, last started and last completed quest varps, the rating prompt and the run energy refill come from the shared quest runtime.",
+                "audit": {
+                  "ref": "docs/quests/fairytale-ii-cure-a-queen/README.md",
+                  "date": "2026-12-25"
+                }
               }
             ]
           }

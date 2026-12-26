@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Fairytale II - Cure a Queen",
+  "note": "2026-12-25, branch fix/fairytale-ii-rsprox-parity: Fairy Very Wise's news comes eight ticks after \"You see a fairy approaching ...\", and Fairy Nuff's next line six ticks after she takes the secateurs, with the chat closed meanwhile. rsprox.com e4097f31 t4406-4414 and t5367-5373, bd5a527f t8485-8491 (revision 243, normal worlds). Verified by server/tests/fairytale-ii-fairy-nuff.test.cjs. Task statuses unchanged."
+}

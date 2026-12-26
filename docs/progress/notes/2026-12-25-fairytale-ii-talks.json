@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Fairytale II - Cure a Queen",
+  "note": "2026-12-25, branch fix/fairytale-ii-rsprox-parity: Every talk and box of the quest is over once its player is taken out of it (moved, teleporting, in a forced move, dead, logged out), once another feature's chatbox comes in its place and once a window opens over it: nothing of it goes on, and what came is left as it is (ours, no public recording). The hand-over and the shown certificate look for the item again. A lost certificate and the Godfather's secateurs count what is banked or in a grave. Taking the certificate logs its words once (31ae2e18 t9766). Verified by server/tests/fairytale-ii-talks.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/fairytaleii/Talk.FairytaleIICureAQueen.js"
+  ]
+}

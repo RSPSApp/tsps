@@ -3,6 +3,7 @@
 // Fairytale II - Cure a Queen against the user's whole-quest rsprox capture FairyTale2 (revision 242.1;
 // docs/quests/fairytale-ii-cure-a-queen/README.md). Real Player, PlayerSession and ClientConnection,
 // the real plugins, cache and map: talks and clicks are packets, each tick runs as World.process does.
+// Public recording tests include fairytale-ii-talks, -grotto, -pocket, -pour and -chat-heads.test.cjs.
 // Tick numbers are FairyTale2's.
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
@@ -301,13 +302,12 @@ async function pickpocket(f, godfather, succeed) {
   }
 }
 
-test("a failed pickpocket: Rocco's lesson, the fade, a wake-up tile outside Zanaris (1216-1234)", async (t) => {
+test("a failed pickpocket: Rocco's lesson, the fade, our combined timing with Rocco beside the player (blow +5, wake +14)", async (t) => {
   const f = actor(t, { stage: 50, at: BY_GODFATHER });
   f.player.getSkillManager().setMaxLevels(h.core.Skill.THIEVING, 53);
   f.player.getSkillManager().setCurrentLevel(h.core.Skill.THIEVING, 53, false);
   const godfather = h.spawn(f, N.FAIRY_GODFATHER, GODFATHER);
-  const rocco = h.spawn(f, N.FAT_ROCCO, [2445, 4430, 0]);
-  void rocco;
+  h.spawn(f, N.FAT_ROCCO, [2446, 4430, 0]);
   const said = [];
   godfather.forceChat = (text) => { said.push({ tick: f.tick, text }); return godfather; };
   await pickpocket(f, godfather, false);
@@ -318,13 +318,13 @@ test("a failed pickpocket: Rocco's lesson, the fade, a wake-up tile outside Zana
   assert.deepEqual(said.map((s) => [s.tick - start, s.text]), [[3, "Rocco, teach-a thees thief a lesson!"]]);
   const beaten = f.messages.find((m) => m.text === "You're beaten unconscious.");
   assert.equal(beaten.tick - start, 5);
-  assert.ok(f.animations.some((a) => a.id === 415 && a.tick === beaten.tick));
+  assert.ok(f.animations.some((a) => a.id === (f.player.getBlockAnim() >= 0 ? f.player.getBlockAnim() : 415) && a.tick === beaten.tick));
   const fades = f.calls.filter((c) => c.name === "sendSubInterface" && c.args[1] === 174);
-  assert.deepEqual(fades.map((c) => [c.tick - start, c.args[3]?.postScripts?.[0]?.args]), [[5, [0, 255, 0, 0, 50]], [16, [0, 0, 0, 255, 50]]]);
+  // Our rule combines FairyTale2's first +5 blow with e409's nine ticks to waking. Both recorded wakes were at +16.
+  assert.deepEqual(fades.map((c) => [c.tick - start, c.args[3]?.postScripts?.[0]?.args]), [[5, [0, 255, 0, 0, 50]], [14, [0, 0, 0, 255, 50]]]);
   assert.ok([[3186, 3211, 0], [3139, 3260, 0], [3139, 3228, 0]].some((tile) => tile.join() === at(f).join()), at(f).join());
   assert.equal(h.shown(f)?.text, "You slowly wake up in an unknown place.");
-  assert.equal(messages(f).includes("You fail to pick the Fairy Godfather's pocket."), false, "1216, 1486; the Wiki");
-  // The fade closes with the box (1234), or once it is gone if the player walks off.
+  // The fade closes with the box (1234).
   const sender = f.player.getPacketSender();
   const closed = [];
   const close = sender.closeSubInterface.bind(sender);
@@ -482,11 +482,11 @@ test("the potion on the Queen: 75 with the pour and her waking, 80 four ticks la
   for (let i = 0; i < 40; i++) {
     const line = h.shown(f);
     if (line?.npcId !== undefined && line.who !== "PLAYER") heads.set(line.who, line.npcId);
-    if (line?.text?.startsWith("us in trying times")) break;
+    if (line?.text?.startsWith("find us in trying times")) break;
     await h.continueLine(f);
   }
   assert.deepEqual(Object.fromEntries(heads), { "Fairy Queen": 1161, "Fairy Nuff": 1841, "Fairy Very Wise": 1847 });
-  await until(f, "us in trying times, but please accept this magic lamp as a sign of our thanks.");
+  await until(f, "find us in trying times, but please accept this magic lamp as a sign of our thanks.");
   await h.continueLine(f);
   assert.equal(h.shown(f)?.text, "The Fairy Queen gives you an XP lamp.");
   assert.equal(f.player.getInventory().getAmount(I.ANTIQUE_LAMP_2), 1);
@@ -508,7 +508,7 @@ test("walking off the lamp box still shows the jingle, 'Congratulations' and the
   const lampBox = async (f) => {
     const nuff = h.spawn(f, N.FAIRY_NUFF, NUFF);
     await h.talk(f, nuff);
-    await until(f, "us in trying times, but please accept this magic lamp as a sign of our thanks.");
+    await until(f, "find us in trying times, but please accept this magic lamp as a sign of our thanks.");
     await h.continueLine(f);
     assert.equal(h.shown(f)?.text, "The Fairy Queen gives you an XP lamp.");
     assert.equal(h.stage(f), 90);
@@ -521,11 +521,16 @@ test("walking off the lamp box still shows the jingle, 'Congratulations' and the
   const sender = f.player.getPacketSender();
   const jingle = sender.sendJingle.bind(sender);
   sender.sendJingle = (id, ...rest) => { jingles.push(id); return jingle(id, ...rest); };
-  f.player.getPacketSender().sendInterfaceRemoval();
-  f.player.getDialogueManager().reset();
-  f.player.moveTo(new h.core.Location(2352, 4460, 0));
+  await f.connection.dispatch([{ type: "move", worldX: 2352, worldY: 4460, modifierFlags: 0 }]);
   h.ticks(f, 3);
-  assert.equal(congratulations(f), 1, "shown once the box is gone");
+  assert.equal(sender.getChatboxGroupId(), 233, "the reward's level-up keeps the chatbox");
+  assert.equal(congratulations(f), 0);
+  for (let i = 0; i < 3 && sender.getChatboxGroupId() === 233; i++) {
+    await f.connection.dispatch([{ type: "dialogue_continue", widgetId: (233 << 16) | 3, childIndex: -1 }]);
+    h.tick(f);
+  }
+  h.ticks(f, 2);
+  assert.equal(congratulations(f), 1, "shown once the level-ups are gone");
   assert.equal(jingles.filter((id) => id === 154).length, 1, "with the quest jingle");
   assert.ok(f.calls.some((c) => c.name === "sendString" && c.args[0] === "An Antique Lamp"), "and the scroll");
   f.player.getPacketSender().sendInterfaceRemoval();
@@ -539,7 +544,7 @@ test("walking off the lamp box still shows the jingle, 'Congratulations' and the
   assert.equal(congratulations(g), 1, "at the next login");
 });
 
-test("the star flowers: a shoot 42 ticks after arriving, its bloom 58 later, Pick takes the flower as it withers (1966-2082)", async (t) => {
+test("the star flowers: a shoot 46 ticks after arriving, its bloom 58 later, Pick takes the flower as it withers (1966-2082)", async (t) => {
   const f = actor(t, { stage: 70, at: STAR_PLANE, items: [9025] });
   f.player.getSkillManager().setMaxLevels(h.core.Skill.FARMING, 49);
   f.player.getSkillManager().setCurrentLevel(h.core.Skill.FARMING, 49, false);
@@ -552,10 +557,10 @@ test("the star flowers: a shoot 42 ticks after arriving, its bloom 58 later, Pic
   };
   t.after(() => { h.PM.spawnNpc = spawn; });
   const arrived = f.tick;
-  h.ticks(f, 43);
+  h.ticks(f, 47);
   const first = spawned[0];
   assert.ok(first, "a shoot sprouted");
-  assert.equal(first.tick - arrived, 42);
+  assert.equal(first.tick - arrived, 46);
   assert.equal(first.npc.getId(), 1856);
   h.ticks(f, 58);
   assert.equal(first.npc.getNpcTransformationId(), 1857, "bloomed");

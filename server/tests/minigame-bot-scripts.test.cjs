@@ -13,6 +13,7 @@ const DIR = "../plugins/bots/bot-scripts/minigames/";
 const LMS = require(DIR + "LastManStanding.BotScripts");
 const LMS_FACTS = require("../plugins/player-sdk/data/server.json").bossFights["Last Man Standing"];
 const BH = require(DIR + "BountyHunter.BotScripts");
+const BOUNTY_HUNTER = require("../plugins/player-sdk/data/server.json").bossFights["Bounty Hunter"];
 const SW = require(DIR + "SoulWars.BotScripts");
 const PC = require(DIR + "PestControl.BotScripts");
 const PC_LANDERS = require("../plugins/player-sdk/data/server.json").bossFights["Pest Control"].landers;
@@ -86,7 +87,7 @@ const WAITING_SPOTS = {
   "soul-wars": centre(require("../plugins/player-sdk/data/server.json").bossFights["Soul Wars"].waiting),
   "pest-control": centre(PC_LANDERS.novice.deck),
   "last-man-standing": centre(LMS_FACTS.modes.casual.waiting, LMS_FACTS.modes.casual.plane),
-  "bounty-hunter": centre(BH.ARENA),
+  "bounty-hunter": centre(BOUNTY_HUNTER.crater),
 };
 
 test("every minigame plan's trigger logs a bot in while a real player waits, and its idle bots out when none does", () => {
@@ -229,16 +230,12 @@ test("the top Bounty Hunter band leaves room for coffer coins, draws eligible bu
 test("Bounty Hunter follows distant targets and only picks a free rogue in range", () => {
   const here = { x: 3422, y: 4119, z: 0 };
   const hint = { kind: "tile", x: 3372, y: 4098, z: 0 };
-  const next = { x: 3411, y: 4118, z: 0 };
   let assigned = "Away";
   const flat = {
     self: () => "Me", location: () => here, healthRatio: () => 1, dying: () => false,
     equipment: () => [{ id: 1 }], target: () => null, attacker: () => null, moving: () => false,
     getWidgetText: () => assigned, getHintArrow: () => hint, playerNamed: name => name === "Away" ? null : name,
-    findPath: (x, y) => {
-      assert.deepEqual([x, y], [hint.x, hint.y]);
-      return { waypoints: [next] };
-    },
+    getNewChat: () => [],
     getPlayer: () => ({ combatLevel: 114 }),
     getNearbyPlayers: () => [
       { ...here, name: "Too low", combatLevel: 108 },
@@ -250,14 +247,14 @@ test("Bounty Hunter follows distant targets and only picks a free rogue in range
     isPlayer: () => true, online: () => true,
   };
   const sdk = require("./helpers/grouped.cjs")(flat);
-  sdk.data = { isFood: () => true };
+  sdk.data = { isFood: () => true, server: { bossFight: () => BOUNTY_HUNTER } };
   const ctx = { sdk, params: {}, minigame: { memo: {} } };
-  assert.deepEqual(BH._test.play(ctx, 0), { do: "walk", x: next.x, y: next.y, run: true });
+  assert.deepEqual(BH._test.play(ctx, 0), { do: "travel", x: hint.x, y: hint.y, z: 0, tolerance: 12 }, "to where the arrow points");
   assigned = "";
   assert.equal(BH._test.play(ctx, 3000).target, "Free");
   assigned = "Too low";
   assert.equal(BH._test.play(ctx, 6000).target, "Too low", "assigned fights ignore the rogue range");
-  flat.location = () => centre(BH.FORT);
+  flat.location = () => centre(BOUNTY_HUNTER.fort);
   flat.equipment = () => [];
   assert.equal(BH._test.play(ctx, 9000), "stop", "a respawn ends the round before trying to re-gear");
 });
@@ -266,11 +263,13 @@ test("Bounty Hunter lets a retreat reach the exit click and finish the round", (
   let here = { x: 3423, y: 4052, z: 0 };
   const flat = {
     self: () => 1, location: () => here, healthRatio: () => 1, dying: () => false,
-    equipment: () => [{ id: 1 }], getNearbyLocs: () => [{ id: 47344, name: "Arena", options: ["Exit"], x: 3423, y: 4053 }],
+    equipment: () => [{ id: 1 }], getNearbyLocs: () => [{ id: 47344, name: "Arena", options: ["Exit"], x: 3423, y: 4053 }], getNewChat: () => [],
   };
-  const ctx = { sdk: require("./helpers/grouped.cjs")(flat), minigame: { memo: { entered: true, retreat: here } } };
+  const sdk = require("./helpers/grouped.cjs")(flat);
+  sdk.data = { server: { bossFight: () => BOUNTY_HUNTER } };
+  const ctx = { sdk, minigame: { memo: { entered: true, retreat: here } } };
   assert.equal(BH._test.play(ctx, 0)[1].option, "Exit");
-  here = centre(BH.FORT);
+  here = centre(BOUNTY_HUNTER.fort);
   assert.equal(BH._test.play(ctx, 3000), "stop");
 });
 

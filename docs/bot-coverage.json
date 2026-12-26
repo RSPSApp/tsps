@@ -941,16 +941,40 @@
       "covers": [
         "Minigames/Bounty Hunter"
       ],
-      "status": "todo",
-      "notes": "Has a shipped bot script and plan (bounty-hunter.json); still to prove against the bar: a full scored round in a scenario test and a live run."
+      "status": "done",
+      "notes": "Headless, six of each band: 1 to 6 paid target kills in each of five runs.",
+      "plans": [
+        "server/plugins/bots/plans/bounty-hunter.json",
+        "server/plugins/bots/plans/solo/bounty_hunter_solo.json",
+        "server/plugins/bots/plans/default/default-bounty_hunter.json"
+      ],
+      "tests": [
+        "server/tests/bounty-hunter-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-26",
+        "result": "12 bots of the top band hunted in the crater: 11 target kills were paid 2 Bounty Hunter points each."
+      }
     },
     {
       "id": "castle-wars",
       "covers": [
         "Minigames/Castle Wars"
       ],
-      "status": "todo",
-      "notes": "Has a shipped bot script and plan (castle-wars.json); still to prove against the bar: a full scored round in a scenario test and a live run."
+      "status": "done",
+      "notes": "Headless, ten a side: scores up to 6-7 and every bot paid. A plan's bots play again after a game: the host starts a script that ended once more, with a new log.",
+      "plans": [
+        "server/plugins/bots/plans/castle-wars.json",
+        "server/plugins/bots/plans/solo/castle_wars_solo.json",
+        "server/plugins/bots/plans/default/default-castle_wars.json"
+      ],
+      "tests": [
+        "server/tests/castle-wars-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-26",
+        "result": "14 bots, seven a side, played a full twenty-minute game: a tie, and all 14 held 2 Castle Wars tickets."
+      }
     },
     {
       "id": "clan-wars",
@@ -1040,8 +1064,20 @@
       "covers": [
         "Minigames/Soul Wars"
       ],
-      "status": "todo",
-      "notes": "Has a shipped bot script and plan (soul-wars.json); still to prove against the bar: a full scored round in a scenario test and a live run."
+      "status": "done",
+      "notes": "The content fix (Attack option, activity refills from captures) is commit dd2f7be34e, to go in its own PR. In three headless matches the inactivity bar put out 5 of 60 bots.",
+      "plans": [
+        "server/plugins/bots/plans/soul-wars.json",
+        "server/plugins/bots/plans/solo/soul_wars_solo.json",
+        "server/plugins/bots/plans/default/default-soul_wars.json"
+      ],
+      "tests": [
+        "server/tests/soul-wars-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-26",
+        "result": "20 bots played a full match to a draw; 19 were paid 11 to 47 Zeal. They queued again and played on."
+      }
     },
     {
       "id": "temple-trekking",

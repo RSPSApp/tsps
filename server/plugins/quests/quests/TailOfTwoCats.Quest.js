@@ -57,10 +57,13 @@
 module.exports = function registerTailOfTwoCatsQuest(api) {
   const {
     Animation,
+    BonusManager,
     ChatType,
     CountdownTask,
     Skill,
     Equipment,
+    Flag,
+    Graphic,
     ItemDefinition,
     ItemIdentifiers,
     Location,
@@ -126,7 +129,12 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     [STAGE_COMPLETE, 70], // cache completion threshold
   ]);
   const WIRE_RELDO_READS = 28;
-  const wireStage = (stage) => WIRE_STAGE.get(stage) ?? stage;
+  /** Hild has said what she needs, still on STAGE_STARTED: rsprox.com dee90af81a064f0c9aef3eb9bf6127e5 t16767. */
+  const WIRE_HILD_ASKS = 10;
+  function wireStage(stage, player) {
+    if (stage === STAGE_STARTED && player && hasFlag(player, BIT_HILD_MET)) return WIRE_HILD_ASKS;
+    return WIRE_STAGE.get(stage) ?? stage;
+  }
 
   // ------------------------------------------------------------------ NPCs
 
@@ -322,6 +330,9 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
   const PATCH_ATTRIBUTE = "quest.a_tail_of_two_cats.patch";
 
   const BIT_HILD_MET = 1 << 0;
+
+  /** Hild's spell (rsprox.com dee90af81a064f0c9aef3eb9bf6127e5 t16788), its spotanim's height in the packet's units. */
+  const ENCHANT = { seq: 720, spotanim: 154, height: 92, sound: 139, ticks: 2 };
 
   const HAT_DOCTOR = 0;
   const HAT_NURSE = 1;
@@ -779,12 +790,9 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
       case "jJvdhF":
       case "lFgOmg":
         return !held(player, DEATH_RUNE_ITEM_ID, 5);
-      case "z6MmKU":
-        // The dump's "with runes" branch is a lost "below" jump; the hand-in is
-        // the again-before-enchanting variant's dGGdBa branch.
-        return false;
+      case "z6MmKU": // its steps are dGGdBa's (enchantNow)
       case "dGGdBa":
-        return held(player, DEATH_RUNE_ITEM_ID, 5) && hasCatspeakAmulet(player);
+        return canEnchant(player);
       // Chore hints from the player's cat.
       case "jTyME6":
         return tidyHouse(player) === 0;
@@ -951,35 +959,75 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     }
   }
 
-  function canReceiveEnchantedAmuletAfterOffer(player) {
-    const inventory = player.getInventory();
-    if (inventory.getFreeSlots() > 0) return true;
-    return inventory.getAmount(CATSPEAK_AMULET_ITEM_ID) >= 1
-      || inventory.getAmount(DEATH_RUNE_ITEM_ID) === 5;
-  }
+  /** Where the plain amulet Hild is given is: worn, or a slot of the pack (-1: neither). */
+  const WORN = "worn";
+  const isWorn = (player) => player.getEquipment().get(Equipment.AMULET_SLOT)?.getId?.() === CATSPEAK_AMULET_ITEM_ID;
+  const amuletPlace = (player) => isWorn(player) ? WORN
+    : player.getInventory().getItems().findIndex((item) => item?.getId() === CATSPEAK_AMULET_ITEM_ID);
+  const isAmuletAt = (player, place) => place === WORN ? isWorn(player)
+    : player.getInventory().getItems()[place]?.getId() === CATSPEAK_AMULET_ITEM_ID;
 
-  function consumeAmuletOffer(player) {
-    if (!held(player, DEATH_RUNE_ITEM_ID, 5) || !hasCatspeakAmulet(player)
-      || !canReceiveEnchantedAmuletAfterOffer(player)) return false;
-    player.getInventory().deleteNumber(DEATH_RUNE_ITEM_ID, 5);
-    if (held(player, CATSPEAK_AMULET_ITEM_ID)) {
-      player.getInventory().deleteNumber(CATSPEAK_AMULET_ITEM_ID, 1);
+  const canEnchant = (player) => held(player, DEATH_RUNE_ITEM_ID, 5) && hasCatspeakAmulet(player)
+    && !ownsAnywhere(api, player, CATSPEAK_AMULET_E_ITEM_ID);
+
+  /**
+   * The enchanted amulet takes the plain one's place, worn or in the pack (t16790: worn). False when the one at `place`
+   * has gone, the runes have, or the player has an enchanted one already.
+   */
+  function grantEnchantedAmulet(player, place = amuletPlace(player)) {
+    if (!canEnchant(player) || !isAmuletAt(player, place)) return false;
+    const inventory = player.getInventory(), equipment = player.getEquipment();
+    const enchanted = new api.core.Item(CATSPEAK_AMULET_E_ITEM_ID, 1);
+    if (place === WORN) {
+      equipment.setItem(Equipment.AMULET_SLOT, enchanted);
+      equipment.refreshItems();
+      BonusManager.update(player);
+      player.getUpdateFlag().flag(Flag.APPEARANCE);
     } else {
-      player.getEquipment().deleteNumber(CATSPEAK_AMULET_ITEM_ID, 1);
+      inventory.setItem(place, enchanted);
+      inventory.refreshItems();
     }
+    inventory.deleteNumber(DEATH_RUNE_ITEM_ID, 5);
+    if (quest.getStage(player) < STAGE_AMULET_ENCHANTED) quest.setStage(player, STAGE_AMULET_ENCHANTED);
     return true;
   }
 
-  function grantEnchantedAmulet(player) {
-    if (ownsAnywhere(api, player, CATSPEAK_AMULET_E_ITEM_ID) || !consumeAmuletOffer(player)) return false;
-    if (!held(player, CATSPEAK_AMULET_E_ITEM_ID)) {
-      player.getInventory().forceAdd(player, new api.core.Item(CATSPEAK_AMULET_E_ITEM_ID, 1));
-    }
-    if (!held(player, CATSPEAK_AMULET_E_ITEM_ID)) return false;
-    if (quest.getStage(player) < STAGE_AMULET_ENCHANTED) {
-      quest.setStage(player, STAGE_AMULET_ENCHANTED);
-    }
-    return true;
+  /** Hild's first talk goes straight on to the enchantment for a player with the runes (t16777); the dump has a lost jump there. */
+  function enchantNow(steps) {
+    const handIn = variantSteps("starting-out-talking-to-hild-again-before-enchanting-the-amulet").find((step) => step.id === "dGGdBa");
+    return steps.map((step) => (step.id === "z6MmKU" && handIn ? { ...step, steps: handIn.steps } : step));
+  }
+
+  /** What she needs, from here on (t16767). */
+  function hildAsks(event) {
+    if (event.playing?.page !== PAGE || event.playing.variant !== "starting-out-talking-to-hild"
+      || !event.text.startsWith("I see you have an Amulet of Catspeak.")) return;
+    event.before = () => {
+      if (quest.getStage(event.player) !== STAGE_STARTED || hasFlag(event.player, BIT_HILD_MET)) return;
+      setFlag(event.player, BIT_HILD_MET);
+      quest.setStage(event.player, STAGE_STARTED); // sends its 10
+    };
+  }
+
+  /**
+   * dee90af81a064f0c9aef3eb9bf6127e5 t16788-16790: the box closes on Hild's spell and the quest's next stage; two ticks later
+   * the runes are gone and the amulet is the enchanted one. A player who has them no longer keeps what is left, and Hild
+   * enchants it when asked again.
+   */
+  function enchant({ player, npc }, resume) {
+    const manager = player.getDialogueManager(), waiting = manager.getCurrent();
+    if (quest.getStage(player) !== STAGE_STARTED || !canEnchant(player)) return manager.reset();
+    const place = amuletPlace(player);
+    quest.setStage(player, STAGE_AMULET_ENCHANTED);
+    npc?.performAnimation(new Animation(ENCHANT.seq));
+    npc?.performGraphic(Graphic.atHeight(ENCHANT.spotanim, ENCHANT.height));
+    player.getPacketSender().sendSound(ENCHANT.sound, 1, 0);
+    TaskManager.submit(new CountdownTask({}, ENCHANT.ticks, () => {
+      const granted = player.isRegistered() && grantEnchantedAmulet(player, place);
+      if (manager.getCurrent() !== waiting) return;
+      if (granted) resume();
+      else manager.reset();
+    }));
   }
 
   /** Bob's list goes in the bag, or the talk ends and the chores wait: the Sphinx can be asked again. */
@@ -1125,15 +1173,14 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
         player.sendMessage("You need an open inventory slot before the Sphinx can give you an amulet.");
         return;
       case "4OiD70":
-        if (!held(player, DEATH_RUNE_ITEM_ID, 5) || !hasCatspeakAmulet(player)
-          || !canReceiveEnchantedAmuletAfterOffer(player)) {
-          event.handled = true;
-          player.sendMessage("I need an open inventory slot before Hild can enchant the amulet.");
-          return;
-        }
+        if (canEnchant(player)) event.box = { items: [CATSPEAK_AMULET_ITEM_ID] };
+        else event.end = true;
         return;
       case "XfUKZ6":
-        if (!grantEnchantedAmulet(player)) event.handled = true;
+        event.steps = [{ type: "action", action: "twocats_enchant" }, { type: "message", id: "twocats-enchanted", text }];
+        return;
+      case "twocats-enchanted":
+        event.box = { items: [CATSPEAK_AMULET_E_ITEM_ID] };
         return;
       case "twocats-summary":
         event.box = { statement: true };
@@ -1283,6 +1330,10 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
 
   function handleAction(event) {
     const { player, stepId, kind, text } = event;
+    if (event.action === "twocats_enchant") {
+      event.wait = (resume) => enchant(event, resume);
+      return;
+    }
     if (event.action === "twocats_sphinx") {
       event.wait = () => {
         const { variant, select } = sphinxTalks.get(player);
@@ -1300,7 +1351,7 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     }
     if (stepId === "GPZQex" && event.npcId === HILD_NPC_ID && quest.getStage(player) >= STAGE_AMULET_ENCHANTED) {
       event.handled = true;
-      if (!grantEnchantedAmulet(player)) player.sendMessage("You need the amulet, five death runes and room for the enchanted amulet.");
+      if (!grantEnchantedAmulet(player)) player.sendMessage("You need the amulet and five death runes.");
       return;
     }
     if (kind === "message") {
@@ -1521,8 +1572,7 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     if (UNFERTH_NPC_IDS.has(npcId) || BOB_NPC_IDS.has(npcId) || npcId === HILD_NPC_ID) {
       if (isQuestComplete(player, PREREQUISITE_KEY)) letCatOut(player);
     }
-    event.handled = Talks.play(player, npcId, { npc });
-    if (npcId === HILD_NPC_ID && quest.getStage(player) === STAGE_STARTED) setFlag(player, BIT_HILD_MET);
+    event.handled = Talks.play(player, npcId, { npc, select: npcId === HILD_NPC_ID ? enchantNow : undefined });
     return event.handled;
   }
 
@@ -2037,6 +2087,7 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:line", startLine);
+  api.onCustomEvent("npc-dialogue:line", hildAsks);
   api.onCustomEvent("npc-dialogue:choice", hearTopic);
   api.onCustomEvent("npc-dialogue:line", revealLead);
   api.onCustomEvent("npc-dialogue:action", handleAction);

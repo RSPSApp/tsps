@@ -7915,4 +7915,5 @@ module.exports = function registerDesertTreasureII(api) {
   const scarLive = require("../dt2/Scar.DesertTreasureII")(api, {
     has, setScarVarbit, enterScar, SCAR_VARBIT_SENT, SCAR_SHIP_BURNING: "desert-treasure-ii:scar-ship-burning",
   });
+  api.registerNpcCombatMethodProvider([N.CRIMSON_SANGUISPHERA, N.RADIANT_SANGUISPHERA], scarLive.SanguispheraCombat, { singleton: false });
 };

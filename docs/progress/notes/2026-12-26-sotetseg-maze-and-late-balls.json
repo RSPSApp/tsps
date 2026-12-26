@@ -1,0 +1,11 @@
+{
+  "item": "Raids/Theatre of Blood",
+  "note": "2026-12-26, branch fix/sotetseg-maze-and-late-balls: Sotetseg's maze hurts nobody before it has moved everyone (rsprox 3299 t5466, t7424, t7469, t9043, a temporary game mode), none of his balls lands once the room is won (3299, five wins), and somebody who leaves by escape crystal as the maze begins is no longer pulled back into it. The same for the maze's drain, the falling roof of the Nylocas' room and the throw of Verzik's body slam. Existing task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/minigames/tob/RaidState.TheatreOfBlood.js",
+    "server/plugins/minigames/tob/Sotetseg.TheatreOfBlood.js",
+    "server/plugins/minigames/tob/Nylocas.TheatreOfBlood.js",
+    "server/plugins/minigames/tob/Verzik.TheatreOfBlood.js",
+    "server/tests/theatre-late-hits.test.cjs"
+  ]
+}

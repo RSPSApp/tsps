@@ -263,6 +263,11 @@ class Room {
     });
   }
 
+  /** Whether what the room has on its way may still hurt or move them as it arrives: not once the room is won, nor outside its fight. */
+  reaches(player) {
+    return this.isStarted() && this.fighters().includes(player);
+  }
+
   roomPlayers() {
     return this.raid.players.filter((player) => this.raid.member(player).roomKey === this.key);
   }
@@ -306,6 +311,8 @@ class Room {
       if (this.def.next === "REWARDS") Shared.api().emitCustomEvent("tob:raid-won", { raid, player, wave });
       else player.sendMessage(`${wave} ${total}`);
       Shared.api().emitCustomEvent("tob:room-won", { raid, room: this, player });
+      // What reached them earlier this tick hasn't been taken off yet: it comes before the restore, not after.
+      player.getCombat().getHitQueue().clear();
       raid.restore(player);
       if (raid.member(player).jailed) raid.release(player, this);
     }

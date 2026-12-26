@@ -761,6 +761,7 @@ class VerzikRoom extends Raid.Room {
     const centre = this.centre();
     player.getMovementQueue().reset();
     this.later(1, () => {
+      if (!this.reaches(player)) return;
       this.stun(player, P2.stun);
       this.hurt(player, Shared.random(0, max), "body slam");
       const from = Shared.tileOf(player);
@@ -768,7 +769,10 @@ class VerzikRoom extends Raid.Room {
       const dy = Math.sign(from.y - centre.y) || (dx === 0 ? -1 : 0);
       const to = { x: from.x + dx * P2.knockback, y: from.y + dy * P2.knockback, z: 0 };
       player.performAnimation(new Animation(ANIMATION.KNOCKBACK));
-      if (inArena(to) && Shared.floorFree(this.area, to)) this.later(1, () => player.moveTo(Shared.loc(to)));
+      if (!inArena(to) || !Shared.floorFree(this.area, to)) return;
+      this.later(1, () => {
+        if (this.raid.players.includes(player)) player.moveTo(Shared.loc(to));
+      });
     });
   }
 

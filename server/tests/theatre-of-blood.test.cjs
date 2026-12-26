@@ -148,7 +148,7 @@ function fakePlayer(name) {
     },
     performGraphic() {},
     setUntargetable(value) { p.untargetable = value; },
-    getCombat: () => ({ reset() {} }),
+    getCombat: () => ({ reset() {}, getHitQueue: () => ({ clear() {} }) }),
     setRenderAnimations(value) { p.render = value; },
     getUpdateFlag: () => ({ flag() {} }),
     setSpecialPercentage() {},

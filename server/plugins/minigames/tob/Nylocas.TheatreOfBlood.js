@@ -490,7 +490,9 @@ class NylocasRoom extends Raid.Room {
     const ticks = Shared.projectile(this.area, { x: at.x + 1, y: at.y + 1, z: at.z }, player, PROJECTILE.ROCK, FLIGHT.rock);
     player.performGraphic(Shared.gfx(GRAPHIC.ROCK, { delay: FLIGHT.rock.delay + FLIGHT.rock.duration }));
     Shared.areaSound(this.area, player, SOUND.ROCK, FLIGHT.rock.delay + FLIGHT.rock.duration);
-    this.later(ticks, () => Shared.damage(player, last ? player.getHitpoints() : Shared.random(1, COLLAPSE.max)));
+    this.later(ticks, () => {
+      if (this.reaches(player)) Shared.damage(player, last ? player.getHitpoints() : Shared.random(1, COLLAPSE.max));
+    });
   }
 
   // -------------------------------------------------------------- Vasilias and the Prinkipas

@@ -994,7 +994,19 @@
       "covers": [
         "Minigames/Mage Arena"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/mage_arena_solo.json",
+        "server/plugins/bots/plans/default/default-mage_arena.json"
+      ],
+      "tests": [
+        "server/tests/mage-arena-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-26",
+        "result": "On a local server a plan bot beat Kolodion's five forms, took the cape and the staff and stood in the chamber at full health, not poisoned. An earlier run walked from Lumbridge."
+      },
+      "notes": "An earlier version died of Kolodion's poison after it had finished; it now cures itself and heals first."
     },
     {
       "id": "nightmare-zone",
@@ -1052,7 +1064,20 @@
       "covers": [
         "Minigames/TzHaar Fight Pit"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/tzhaar_fight_pit_solo.json",
+        "server/plugins/bots/plans/tzhaar-fight-pit.json",
+        "server/plugins/bots/plans/default/default-tzhaar_fight_pit.json"
+      ],
+      "tests": [
+        "server/tests/tzhaar-fight-pit-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-26",
+        "result": "On a local server the group plan's four bots fought at least three rounds, each with a winner; the wins were read from the bots' logs, the TokKul was not."
+      },
+      "notes": "Needs two or more players: the group plan logs in four. Kits are the plan's (pvpKit, game fight_pit)."
     },
     {
       "id": "tzhaar-ket-rak-s-challenges",
@@ -1085,7 +1110,19 @@
       "covers": [
         "Minigames/Brimhaven Agility Arena"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/brimhaven_agility_arena_solo.json",
+        "server/plugins/bots/plans/default/default-brimhaven_agility_arena.json"
+      ],
+      "tests": [
+        "server/tests/brimhaven-agility-arena-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-26",
+        "result": "On a local server a plan bot walked from Lumbridge, paid the fee and earned 15 tickets from 15 arrows."
+      },
+      "notes": "At the default level it tags nearly every arrow (96 tickets of 98 in a long trace); at level 1 about 3 of 8."
     },
     {
       "id": "fishing-trawler",
@@ -1207,7 +1244,19 @@
       "covers": [
         "Minigames/Rogues' Den"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/rogues_den_solo.json",
+        "server/plugins/bots/plans/default/default-rogues_den.json"
+      ],
+      "tests": [
+        "server/tests/rogues-den-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-26",
+        "result": "On a local server a plan bot walked from Lumbridge, was let in by Brian O'Richard, went through the whole maze, cracked a safe for a Rogue kit, and went in again."
+      },
+      "notes": "All 20 runs of the test reach a safe; what the safe gives is its own roll (13 of 20 found something at 80 Thieving). Two runs at the entry levels, 50 and 50, reached it too. The mosaic and gear side rooms are not visited."
     },
     {
       "id": "sorceress-s-garden",

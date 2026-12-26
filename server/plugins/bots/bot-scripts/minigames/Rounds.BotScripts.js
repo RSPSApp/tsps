@@ -97,4 +97,32 @@ async function emptyReward({ sdk, log }, { reward, bank }, mine) {
   }
 }
 
-module.exports = { IDLE_TICKS, NO_JOB, SCENE, apart, inBox, nearest, canUse, due, takeWay, emptyReward };
+/** Ticks for someone to come into view, and to begin to speak. */
+const SEEN_TICKS = 4;
+const ANSWER_TICKS = 20;
+
+/** Clicks through whatever is said, giving these answers where it is asked, until `done()`; whether that came true. */
+async function talk(sdk, answers, done, ticks) {
+  const { read, write, actions } = sdk.client;
+  for (let waited = 0; waited < ticks; waited++) {
+    if (done()) return true;
+    const dialog = read.getDialog();
+    if (dialog?.options?.length) write.clickDialog(Math.max(0, dialog.options.findIndex((option) => answers.includes(option))));
+    else if (dialog) write.continueDialog();
+    await actions.waitForTicks(1);
+  }
+  return done();
+}
+
+/** Walks up to someone and talks to them. */
+async function ask(sdk, { npc: name, option }) {
+  const seen = () => sdk.client.read.getNearbyNpcs({ radius: SCENE }).find((one) => one.name === name && one.options.includes(option));
+  // Just arrived, it may not have come into view yet.
+  await sdk.client.actions.waitForCondition(() => Boolean(seen()), SEEN_TICKS).catch(() => null);
+  const npc = seen();
+  if (!npc) throw new Error(`No ${name} in sight`);
+  sdk.client.write.interactNpc(npc.index, option);
+  await sdk.client.actions.waitForCondition(() => sdk.client.read.getDialog() !== null, ANSWER_TICKS).catch(() => null);
+}
+
+module.exports = { talk, ask, IDLE_TICKS, NO_JOB, SCENE, apart, inBox, nearest, canUse, due, takeWay, emptyReward };

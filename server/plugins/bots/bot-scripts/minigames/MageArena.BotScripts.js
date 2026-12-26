@@ -4,7 +4,7 @@
 // steps into the pool, prays to its god for a cape and has the Chamber guardian give it the staff. Who and where they are is `sdk.data`'s
 // (bossFight("Mage Arena")).
 
-const { apart, inBox, SCENE } = require("./Rounds.BotScripts");
+const { ask, talk, apart, inBox, SCENE } = require("./Rounds.BotScripts");
 const Supplies = require("../boss-fighter/Supplies.BotScripts");
 const Prayers = require("../pvp-fighter/Prayers.BotScripts");
 
@@ -25,30 +25,6 @@ const CAPE_TICKS = 12;
 const tileOf = ([x, y, z]) => ({ x, y, z });
 const stage = (sdk, { progress }) => sdk.client.read.getVarp(progress.varp);
 const has = (sdk, name) => [...sdk.client.read.getInventory(), ...sdk.client.read.getEquipment()].some((item) => item.name === name);
-
-/** Clicks through whatever is said, giving these answers where it is asked, until `done()`; whether that came true. */
-async function talk(sdk, answers, done, ticks) {
-  const { read, write, actions } = sdk.client;
-  for (let waited = 0; waited < ticks; waited++) {
-    if (done()) return true;
-    const dialog = read.getDialog();
-    if (dialog?.options?.length) write.clickDialog(Math.max(0, dialog.options.findIndex((option) => answers.includes(option))));
-    else if (dialog) write.continueDialog();
-    await actions.waitForTicks(1);
-  }
-  return done();
-}
-
-/** Walks up to someone and talks to them. */
-async function ask(sdk, { npc: name, option }) {
-  const seen = () => sdk.client.read.getNearbyNpcs({ radius: SCENE }).find((one) => one.name === name && one.options.includes(option));
-  // Just arrived, it may not have come into view yet.
-  await sdk.client.actions.waitForCondition(() => Boolean(seen()), CLICK_AGAIN_TICKS).catch(() => null);
-  const npc = seen();
-  if (!npc) throw new Error(`No ${name} in sight`);
-  sdk.client.write.interactNpc(npc.index, option);
-  await sdk.client.actions.waitForCondition(() => sdk.client.read.getDialog() !== null, TALK_TICKS).catch(() => null);
-}
 
 const mageArena = {
   id: "mage_arena",

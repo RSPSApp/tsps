@@ -1,0 +1,25 @@
+{
+  "id": "default-rogues_den",
+  "name": "Rogues' Den (default setup)",
+  "description": "A nimble thief with nothing on it: the maze lets in nobody who carries or wears anything.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "rogues_den"
+    ]
+  },
+  "rows": [
+    {
+      "script": "rogues_den",
+      "count": 1,
+      "params": {},
+      "setup": {
+        "skills": {
+          "thieving": 80,
+          "agility": 75,
+          "hitpoints": 50
+        }
+      }
+    }
+  ]
+}

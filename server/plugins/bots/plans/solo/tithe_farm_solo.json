@@ -1,0 +1,18 @@
+{
+  "id": "tithe_farm_solo",
+  "name": "Tithe Farm solo",
+  "description": "One player works the Tithe Farm sack after sack: it runs on a new bot, on you or on another player.",
+  "category": "skilling",
+  "requires": {
+    "scripts": [
+      "tithe_farm"
+    ]
+  },
+  "rows": [
+    {
+      "script": "tithe_farm",
+      "count": 1,
+      "params": {}
+    }
+  ]
+}

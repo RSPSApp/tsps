@@ -1,0 +1,45 @@
+{
+  "id": "default-tithe_farm",
+  "name": "Tithe Farm (default setup)",
+  "description": "The levels and tools of a player who farms at the Tithe Farm.",
+  "category": "skilling",
+  "requires": {
+    "scripts": [
+      "tithe_farm"
+    ]
+  },
+  "onDeath": [
+    "restore",
+    "return"
+  ],
+  "rows": [
+    {
+      "script": "tithe_farm",
+      "count": 1,
+      "params": {},
+      "setup": {
+        "quests": {
+          "all": "complete"
+        },
+        "skills": {
+          "farming": 75,
+          "agility": 60,
+          "hitpoints": 50
+        },
+        "equipment": [],
+        "inventory": [
+          "Seed dibber",
+          "Spade",
+          "Watering can(8)",
+          "Watering can(8)",
+          "Watering can(8)",
+          "Watering can(8)",
+          "Watering can(8)",
+          "Watering can(8)",
+          "Watering can(8)",
+          "Watering can(8)"
+        ]
+      }
+    }
+  ]
+}

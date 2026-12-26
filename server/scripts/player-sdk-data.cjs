@@ -19,6 +19,7 @@ const BOSS_FIGHTS = [
   "minigames/TzHaarKetRak.plugin",
   "minigames/TearsOfGuthix.plugin",
   "areas/motherlode/Facts.MotherlodeMine",
+  "skills/farming/Facts.Tithe.Farming",
   "minigames/wintertodt/Facts.Wintertodt",
   "minigames/tempoross/Facts.Tempoross",
   "bosses/zalcano/Facts.Zalcano",

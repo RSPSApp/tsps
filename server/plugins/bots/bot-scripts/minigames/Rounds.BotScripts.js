@@ -49,6 +49,7 @@ async function takeWay({ sdk, log }, way, arrived, { ticks = WAY_TICKS } = {}) {
       if (arrived()) return true;
       const dialog = read.getDialog();
       if (dialog?.options?.length) write.clickDialog(Math.max(0, dialog.options.indexOf(way.confirm)));
+      else if (dialog) write.continueDialog();
     }
   }
   log(`Could not get through the ${way.object}`);

@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Current Affairs",
+  "note": "2026-12-25, branch review/current-affairs-r2: Fish-in with the mayor and net but no suitable bowl sends the spam message from 3467 t4630.",
+  "implementedIn": [
+    "server/plugins/quests/quests/CurrentAffairs.Quest.js",
+    "server/tests/current-affairs-recordings.test.cjs"
+  ]
+}

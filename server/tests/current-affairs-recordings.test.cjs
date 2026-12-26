@@ -113,3 +113,11 @@ test("stage 20 sends the player to Harry before the catch and Arhein afterwards"
   assert.match(after.at(-1), /Arhein/);
   assert.ok(after.includes(history[18]));
 });
+
+test("3467 t4630: Fish-in after the catch sends the bowl refusal as spam", async (t) => {
+  const f = actor(t, { at: SHOP, stage: 20, items: [TINY_NET, MAYOR], attributes: BOUGHT });
+  h.tick(f);
+  await h.clickObject(f, AQUARIUM, TANK);
+  assert.equal(f.messages.at(-1)?.text, "You can't fish here as you don't have a suitable bowl to put your fish in.");
+  assert.equal(f.messages.at(-1)?.type, h.core.ChatType.SPAM);
+});

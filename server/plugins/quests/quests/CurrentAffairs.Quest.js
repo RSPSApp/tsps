@@ -101,6 +101,7 @@ module.exports = function registerCurrentAffairsQuest(api) {
   const MAYORAL_FISHBOWL_ITEM_ID = ItemIdentifiers.MAYORAL_FISHBOWL; // 31330
   const MAYOR_ITEM_ID = ItemIdentifiers.MAYOR_OF_CATHERBY; // 31331
   const CURRENT_DUCK_ITEM_ID = ItemIdentifiers.CURRENT_DUCK; // 31805
+  const SEAWEED_BOWL_ITEM_ID = 6669; // Kandarin Diary pet fish
   const FISH_FOOD_ITEM_ID = ItemIdentifiers.FISH_FOOD; // 272
   const SAWMILL_COUPON_ITEM_ID = ItemIdentifiers.SAWMILL_COUPON_OAK_PLANK_; // 32085
 
@@ -1052,7 +1053,16 @@ module.exports = function registerCurrentAffairsQuest(api) {
       searchCabinet(event);
       return;
     }
-    if (event.objectId === AQUARIUM_OBJECT_ID && event.clickType === 1) catchMayor(event);
+    if (event.objectId !== AQUARIUM_OBJECT_ID || event.clickType !== 1) return;
+    const { player } = event;
+    // 3467 t4630. A suitable pet-fish bowl still belongs to the Kandarin Diary.
+    if (quest.getStage(player) === STAGE_MAYOR_NEEDED && held(player, MAYOR_ITEM_ID) && held(player, TINY_NET_ITEM_ID)
+      && !held(player, SEAWEED_BOWL_ITEM_ID) && !held(player, MAYORAL_FISHBOWL_ITEM_ID)) {
+      event.handled = true;
+      player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, "You can't fish here as you don't have a suitable bowl to put your fish in.");
+      return;
+    }
+    catchMayor(event);
   }
 
   /**

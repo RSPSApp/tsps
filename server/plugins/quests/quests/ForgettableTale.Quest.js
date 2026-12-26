@@ -70,6 +70,7 @@ module.exports = function registerForgettableTaleQuest(api) {
   const { amountAnywhere } = require("../OwnedItems.Quests");
   const createTalks = require("../forgettabletale/Talk.ForgettableTale");
   const createLines = require("../forgettabletale/Lines.ForgettableTale");
+  const { readRecords, readLetter, readReport, bookInput } = require("../forgettabletale/Papers.ForgettableTale");
   const createPatch = require("../forgettabletale/Patch.ForgettableTale");
   const { talkMaySetOff } = require("../../world/LastClick");
 
@@ -198,9 +199,10 @@ module.exports = function registerForgettableTaleQuest(api) {
   const TUNNEL_CART = ObjectIdentifiers.TRAIN_CART_5; // 8924, Ride/Return
   const TUNNEL_RETURN_CART = ObjectIdentifiers.TRAIN_CART_6; // 8925, Ride
   const BOOKCASE = ObjectIdentifiers.BOOKCASE_37; // 8910, Search
-  const CRATE_ADMIN = ObjectIdentifiers.CRATE_73; // 8914, Search
-  const CRATE_LETTER = ObjectIdentifiers.CRATE_74; // 8915, Search
-  const CRATE_REPORT = ObjectIdentifiers.CRATE_75; // 8916, Search
+  // The letter and the report as recorded (C t1208, t1221; B bookcase t15886, crates t15899, t15913), and so the lists in the third.
+  const CRATE_LETTER = ObjectIdentifiers.CRATE_73; // 8914, Search
+  const CRATE_REPORT = ObjectIdentifiers.CRATE_74; // 8915, Search
+  const CRATE_ADMIN = ObjectIdentifiers.CRATE_75; // 8916, Search
   const BOARDED_TUNNEL = 8885; // keldagrim_boardedupdoor_multi, varbit-825 multiloc
 
   // Every object this quest owns, so the global object handler can bail immediately.
@@ -317,7 +319,8 @@ module.exports = function registerForgettableTaleQuest(api) {
   const LIB_LETTER = 2;
   const LIB_REPORT = 4;
   const LIB_BOOK = 8;
-  const LIB_ALL = LIB_ADMIN | LIB_LETTER | LIB_REPORT | LIB_BOOK;
+  /** What must be read before the way on: C (t1232) and B (exit t15925, menu t15930, acceptance t15932) go on without a look at the lists. */
+  const LIB_ALL = LIB_LETTER | LIB_REPORT | LIB_BOOK;
 
   const LETTER_NONE = -1; // nothing saved: he has not asked, or has been told no
   const LETTER_OFFERED = 0; // the player has taken it on
@@ -1236,6 +1239,7 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
       event.box = { statement: true };
       return;
     }
+    if (event.kind === "message" && event.playing?.page === PAGE && PAPERS.has(stepId)) return openPaper(event);
     switch (stepId) {
       case "oYdSOU": // "Continues below": resume at the shared start-prompt tail.
         event.handled = true;
@@ -1599,48 +1603,52 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
     play(player, RED_AXE_DIRECTOR_CUTSCENE, "exploring-the-closed-tunnel-room-6");
   }
 
-  function bookcaseInteraction(event) {
-    const { player } = event;
-    event.handled = true;
-    if (stageOf(player) < STAGE_TUNNEL_ENTERED || quest.isComplete(player)) return;
-    const state = library(player);
-    if ((state & LIB_BOOK) === 0) {
-      setLibrary(player, state | LIB_BOOK);
-      play(player, RED_AXE_DIRECTOR_CUTSCENE, "exploring-the-closed-tunnel-room-4-searching-the-bookcase");
-      return;
-    }
-    play(player, RED_AXE_DIRECTOR_CUTSCENE, "exploring-the-closed-tunnel-room-4-searching-the-bookcase-again");
+  /** The archive's papers: a box, and with its Continue the paper itself and its varbit. By the box's step. */
+  const PAPERS = new Map([
+    ["Ebb8_e", [LIB_BOOK, readRecords]],
+    ["oj0vPc", [LIB_BOOK, readRecords]],
+    ["G8SXQa", [LIB_LETTER, readLetter]],
+    ["bv636Q", [LIB_REPORT, readReport]],
+  ]);
+  /** The transcript goes on with the paper's text as steps it cannot play. */
+  function boxAlone(steps) { return steps.slice(0, 1); }
+
+  function search(player, variant) {
+    Talks.play(player, RED_AXE_DIRECTOR_CUTSCENE, `exploring-the-closed-tunnel-${variant}`, { select: boxAlone, singleBox: true });
   }
 
-  function crateInteraction(event, objectId) {
-    const { player } = event;
+  function openPaper(event) {
+    const { player } = event, [bit, read] = PAPERS.get(event.stepId);
+    event.box = { statement: true };
+    event.after = () => {
+      setLibrary(player, library(player) | bit);
+      read(player);
+    };
+  }
+
+  function mayExplore(event) {
     event.handled = true;
-    if (stageOf(player) < STAGE_TUNNEL_ENTERED || quest.isComplete(player)) return;
-    const state = library(player);
-    if (objectId === CRATE_ADMIN) {
-      if ((state & LIB_ADMIN) === 0) {
-        setLibrary(player, state | LIB_ADMIN);
-        play(player, RED_AXE_DIRECTOR_CUTSCENE, "exploring-the-closed-tunnel-room-4-searching-the-crate-with-administrative-info");
-      } else {
-        play(player, RED_AXE_DIRECTOR_CUTSCENE, "exploring-the-closed-tunnel-room-1-searching-a-box-again");
-      }
-      return;
-    }
-    if (objectId === CRATE_LETTER) {
-      if ((state & LIB_LETTER) === 0) {
-        setLibrary(player, state | LIB_LETTER);
-        play(player, RED_AXE_DIRECTOR_CUTSCENE, "exploring-the-closed-tunnel-room-4-searching-the-crate-with-the-boatman-s-letter");
-      } else {
-        play(player, RED_AXE_DIRECTOR_CUTSCENE, "exploring-the-closed-tunnel-room-1-searching-a-box-again");
-      }
-      return;
-    }
-    if ((state & LIB_REPORT) === 0) {
-      setLibrary(player, state | LIB_REPORT);
-      play(player, RED_AXE_DIRECTOR_CUTSCENE, "exploring-the-closed-tunnel-room-4-searching-the-third-crate");
-    } else {
-      play(player, RED_AXE_DIRECTOR_CUTSCENE, "exploring-the-closed-tunnel-room-1-searching-a-box-again");
-    }
+    return stageOf(event.player) >= STAGE_TUNNEL_ENTERED && !quest.isComplete(event.player);
+  }
+
+  function bookcaseInteraction(event) {
+    const { player } = event;
+    if (!mayExplore(event)) return;
+    search(player, (library(player) & LIB_BOOK) === 0 ? "room-4-searching-the-bookcase" : "room-4-searching-the-bookcase-again");
+  }
+
+  const CRATES = new Map([
+    [CRATE_LETTER, [LIB_LETTER, "room-4-searching-the-crate-with-the-boatman-s-letter"]],
+    [CRATE_REPORT, [LIB_REPORT, "room-4-searching-the-third-crate"]],
+    [CRATE_ADMIN, [LIB_ADMIN, "room-4-searching-the-crate-with-administrative-info"]],
+  ]);
+
+  function crateInteraction(event, objectId) {
+    const { player } = event, [bit, variant] = CRATES.get(objectId);
+    if (!mayExplore(event)) return;
+    const searched = (library(player) & bit) !== 0;
+    if (bit === LIB_ADMIN && !searched) setLibrary(player, library(player) | bit);
+    search(player, searched ? "room-1-searching-a-box-again" : variant);
   }
 
   function caveEntranceInteraction(event, objectId) {
@@ -2036,6 +2044,7 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
   api.onCustomEvent("npc-dialogue:action", Talks.hold);
   api.onCustomEvent("interface:opened", Talks.windowOpened);
   api.onCustomEvent("player:input", Talks.answered);
+  api.onCustomEvent("player:input", bookInput);
   api.onCustomEvent("keldagrim-tasks:giver-held", keldagrimGiverHeld);
   api.onCustomEvent("agent:advance-time", handleAdvanceTime);
   api.onCustomEvent("brewing:quest-brew", questBrew);

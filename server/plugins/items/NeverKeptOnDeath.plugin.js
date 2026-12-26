@@ -25,6 +25,9 @@ const NAMES = new Set([
 const LOST_NOT_DESTROYED = new Set(DATA.lostNotDestroyed.map((name) => name.toLowerCase()));
 const LOST_IN_WILDERNESS = new Set(DATA.lostInWilderness.map((name) => name.toLowerCase()));
 
+/** The Wilderness level the Items Kept on Death screen previews; 0 for a real death. */
+const PREVIEW_LEVEL_ATTRIBUTE = "items-kept-on-death:preview-level";
+
 let core;
 
 function isNeverKept(item) {
@@ -40,10 +43,10 @@ function isLostNotDestroyed(item) {
   return LOST_NOT_DESTROYED.has(String(item?.getDefinition?.()?.getName() ?? "").toLowerCase());
 }
 
-/** On the Wilderness map only, not a PvP world's other ground. */
+/** On the Wilderness map only, not a PvP world's other ground; or in the Wilderness the Items Kept on Death screen's level toggle previews. */
 function isLostHere(item, player) {
   return LOST_IN_WILDERNESS.has(String(item?.getDefinition?.()?.getName() ?? "").toLowerCase())
-    && core.Wilderness.isGeographicPvp(player?.getLocation?.());
+    && (core.Wilderness.isGeographicPvp(player?.getLocation?.()) || player?.getAttribute?.(PREVIEW_LEVEL_ATTRIBUTE) > 0);
 }
 
 /** Never one of the kept items, however valuable. */

@@ -278,6 +278,42 @@ test("loose revenant ether is never kept in the Wilderness, and elsewhere it is 
   assert.deepEqual(die(t, carrying(), null, LUMBRIDGE(), { kept: true }).kept.sort(), [I.REVENANT_ETHER, I.BRONZE_DAGGER].sort(), "Lumbridge");
 });
 
+test("the Items Kept on Death screen follows its Wilderness level toggle for ether, and a real death is not changed by it", (t) => {
+  const buttons = new Map();
+  require("../plugins/interface/ItemsKeptOnDeath.plugin").register({
+    core, getPrayerHandler: () => ({ isActivated: () => false, PROTECT_ITEM: 0 }),
+    onInterfaceActionButton: (uid, handler) => buttons.set(uid, handler),
+    emitCustomEvent: (name, query) => PM.emitCustomEvent(name, query),
+  });
+  const LEVEL_TOGGLE = 3;
+  const player = actor(t);
+  player.setLocation(LUMBRIDGE());
+  player.getInventory().setItem(0, new core.Item(I.REVENANT_ETHER, 500));
+  player.getInventory().setItem(1, new core.Item(I.BRONZE_DAGGER, 1));
+  let args, sent;
+  t.mock.method(player.getPacketSender(), "sendInterfaceScript", function (_id, values, _varps, _varbits, inventories) { args = values; sent = inventories; return this; });
+  const kept = () => args.slice(6, 6 + args[5]).sort();
+  const toggle = () => buttons.get((4 << 16) | 12)({ player, action: LEVEL_TOGGLE });
+  buttons.get((387 << 16) | 5)({ player });
+  assert.deepEqual(kept(), [I.REVENANT_ETHER, I.BRONZE_DAGGER].sort(), "Lumbridge");
+  toggle();
+  assert.equal(args[2], 21, "above level 20");
+  assert.deepEqual(kept(), [I.BRONZE_DAGGER], "above level 20 Wilderness");
+  const ether = sent[584].slots.find((slot) => slot.itemId === I.REVENANT_ETHER);
+  assert.equal(ether.quantity, 500);
+  assert.notEqual(sent[468].slots[ether.slot].itemId, 368, "lost, not deleted");
+  toggle();
+  assert.deepEqual(kept(), [I.REVENANT_ETHER, I.BRONZE_DAGGER].sort(), "off again");
+  // In the Wilderness it is lost whatever the toggle says.
+  player.setLocation(WILDERNESS());
+  buttons.get((387 << 16) | 5)({ player });
+  assert.equal(args[2], 0);
+  assert.deepEqual(kept(), [I.BRONZE_DAGGER], "standing in the Wilderness");
+  // With the toggle on, a real death in Lumbridge still keeps the ether.
+  toggle();
+  assert.deepEqual(die(t, player, null, LUMBRIDGE(), { kept: true }).kept.sort(), [I.REVENANT_ETHER, I.BRONZE_DAGGER].sort());
+});
+
 test("the Items Kept on Death screen lists them as lost, never among the kept items", (t) => {
   const buttons = new Map();
   require("../plugins/interface/ItemsKeptOnDeath.plugin").register({

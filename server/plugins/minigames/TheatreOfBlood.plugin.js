@@ -12,6 +12,7 @@ module.exports = {
     require("./tob/Entry.TheatreOfBlood")(api);
     require("./tob/Lobby.TheatreOfBlood")(api);
     require("./tob/Raid.TheatreOfBlood")(api);
+    api.onPlayerLogin(require("./tob/Lobby.TheatreOfBlood").syncPartyOnLogin);
     require("./tob/Retrieval.TheatreOfBlood")(api);
     require("./tob/Supplies.TheatreOfBlood")(api);
     require("./tob/Maiden.TheatreOfBlood")(api);

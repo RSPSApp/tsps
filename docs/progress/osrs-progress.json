@@ -89050,7 +89050,8 @@
               "steps": [
                 "Record a normal-world Theatre of Blood run (Normal and Hard Mode, post-2026-08-12) covering all six rooms without cutting boss HP.",
                 "Capture a non-leader party member during party disband to verify varp 1740 (tob_mycontroller) reset and positive in-party values.",
-                "Capture spectator view ledges, war table, and death-penalty loot rolls."
+                "Capture spectator view ledges, war table, and death-penalty loot rolls.",
+                "At the Ver Sinhaza scoreboard, read all three tabs: Normal, Entry and Hard."
               ]
             },
             "aspects": [
@@ -89096,14 +89097,31 @@
                       "Lobby/party notice board varp 1740 state transitions"
                     ],
                     "excerptRef": "docs/theatre-of-blood.md"
+                  },
+                  {
+                    "id": "231/409",
+                    "visibility": "public",
+                    "revision": 231,
+                    "captureDate": "2025-07-06",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Login without a party sends varp 1740 (tob_mycontroller) = -1 (tick 0)",
+                      "Scoreboard (363), Normal tab, all 26 cells: attempts, completions and deaths in 41-46, each Personal then Global, with thousands separators; from 47 four best times for each party size, Personal Overall, Personal Challenge, Global Overall, Global Challenge, with - for none (tick 10758)",
+                      "Scoreboard: walked up to, it opens two ticks after the last step, after script 2524 [-1, -1], with no busy and no tab varbit (ticks 10753-10758); it closes on the tick the player walks off (tick 10790)"
+                    ],
+                    "excerptRef": "docs/theatre-of-blood.md"
                   }
                 ],
                 "uncovered": [
                   "Non-leader party member varp 1740 reset on disband is inferred",
                   "Positive in-party varp 1740 values differ from recorded values (TSPS sends 0)",
-                  "Six-hour login warning not yet implemented"
+                  "Six-hour login warning not yet implemented",
+                  "Scoreboard: no public recording shows the Entry or Hard tab, a click on a tab, or a read from beside the board. The one grid serves the three tabs in the cache, so Entry and Hard use the recorded order; opening at once from beside the board is inferred",
+                  "Scoreboard tabs: the cache names component 4 story_tab, 5 normal_tab and 6 hard_tab; TSPS answers 4 with the Normal records and 5 with the Entry records",
+                  "Scoreboard wait (no public recording): TSPS cancels on death, logout, teleport including same-tile movement, forced movement, a changed tile or private area, or an open window, chatbox, creation menu or prompt at resolution. Only a successful delayed open ignores that tick's clicks"
                 ],
-                "notes": "Notice-board reordering and row selection also cite corroborating captures 237/1162, 237/1163, 227/1764, 227/1779, and 227/1852 in docs/theatre-of-blood.md."
+                "notes": "Only the scoreboard in Stats.TheatreOfBlood.js and the no-party login value in Lobby.TheatreOfBlood.js were rechecked against 231/409. Other changes since 3994a896bf35 across the four Theatre aspects remain unverified, including party handling, raid state, bosses and rewards. Notice-board reordering and row selection also cite corroborating captures 237/1162, 237/1163, 227/1764, 227/1779, and 227/1852 in docs/theatre-of-blood.md."
               },
               {
                 "id": "rooms-bosses-and-hard-mode",

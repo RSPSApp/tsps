@@ -104,6 +104,7 @@ The introductions are captured in [227/101](https://rsprox.net/download/101) tic
   0–44. Refresh, My/Make party and Friends/Clan (varbit 12988) resume children of component 3
   (enum 1938). Script 5220 adds the row's View party option on the client. Script 1568 resumes
   component 17 with the row's original index. The server uses the last list sent to that viewer.
+- Login without a party sends varp 1740 as -1 (231/409 tick 0). TSPS checks after resolving a saved raid return. A player outside after an ended raid or an Escape Crystal gets -1. Existing party members and players who rejoin a raid skip the reset. These return cases are unrecorded.
 - TSPS sends varp 1740 (`tob_mycontroller`) as 0 for party members and -1 otherwise. Leaving
   the lobby or the party, and a disband, set it back to -1 right after the message. The
   normal-world disband recordings show it: 224/01429 tick 156, 224/01430 tick 22 and 224/01431
@@ -285,7 +286,19 @@ The [shared retrieval service](gravestones.md#item-retrieval-services), `if1` 11
 
 `Stats.*`, in the saved attribute `tob:stats`, per mode: attempts (each entering), completions, deaths, and the best challenge and overall time per team size. The counts stay in `tob:completions` and `tob:entry-completions` (older saves) and `tob:hard-completions`.
 
-The scoreboard (363) has a View tab per mode (varbit 12270 `tob_scoreboard_tab`; script 4492) and a grid of text, components 41–66. No capture opens it, so which cell shows what is read off the labels' order and is unconfirmed. "Global" is the running server's totals since it started, not saved.
+The scoreboard (363) has a View tab per mode (varbit 12270 `tob_scoreboard_tab`; script 4492) and a grid of text, components 41–66. "Global" is the running server's totals since it started, not saved.
+
+The Normal tab, all 26 cells filled, is in [231/409](https://rsprox.net/download/409), a normal world, tick 10758:
+
+- **41–46:** attempts, completions and deaths, each Personal then Global.
+- **47–66:** four cells for each party size, one to five: Personal Overall, Personal Challenge, Global Overall, Global Challenge. A size without a time shows "-".
+- Counts have thousands separators ("16,974,465").
+- **Walked up to,** the board opens two ticks after the last step (10756, 10758), after a one-tick wait. Opening it at once from beside it is inferred.
+- Script 2524 `[-1, -1]` and the board come first, in the same tick. No `busy` and no tab varbit is sent. Walking off closes it on the tick of the step (10790).
+
+No public recording shows an interruption in that extra tick. TSPS cancels the read on death, logout, a teleport (even a move to the same tile), a forced move, a change of tile or private area, or if a window, chatbox, creation menu or input prompt is open when the wait ends. Only a successful delayed open ignores that tick's walk or second Read. A cancelled read leaves the next walk alone.
+
+The cache names the cells the same way (`data_a_p`, `data_solo_g_r`) and has one grid for the three tabs, so Entry and Hard use the same order. No public recording shows those tabs or a click on one.
 
 ## Escape crystal
 

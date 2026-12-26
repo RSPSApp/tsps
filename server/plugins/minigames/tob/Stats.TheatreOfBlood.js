@@ -12,8 +12,8 @@
  * Hard Mode uses the same words here (no Theatre capture has a Hard Mode raid inside its target).
  * Wiki (Scoreboard): personal and global attempts, completions, deaths and completion times.
  * Cache: tob_scoreboard (363), its View tabs (components 4-6, varbit 12270 tob_scoreboard_tab, script
- * 4492: 0 Normal, 1 Entry, 2 Hard) and its text grid, components 41-66. No capture opens it, so
- * which grid cell shows what is an estimate: read off the labels' order, Global then Personal.
+ * 4492: 0 Normal, 1 Entry, 2 Hard) and its text grid, components 41-66, named and placed for what they
+ * show. The Normal tab, every cell filled: rsprox 231/409 (a normal world) t10758.
  * This world's "global" values are the viewer's world totals since it started; nothing persists them.
  *
  * Sinhaza shrouds (Wiki: Sinhaza shroud tier 1, Theatre of Blood; Transcript:Mysterious Stranger): tiers 1-5
@@ -23,6 +23,7 @@
  */
 
 const Shared = require("./Shared.TheatreOfBlood");
+const ArriveDelay = require("../../objects/ArriveDelay");
 
 const ATTR_STATS = "tob:stats";
 /** Kept as they were: older saves and the quests read them. */
@@ -30,12 +31,12 @@ const ATTR_COMPLETIONS = { entry: "tob:entry-completions", normal: "tob:completi
 const COUNT_NAME = { entry: "Theatre of Blood: Entry Mode", normal: "Theatre of Blood", hard: "Theatre of Blood: Hard Mode" };
 const TAB_MODES = ["normal", "entry", "hard"];
 const SCOREBOARD = 363;
+const SCOREBOARD_NAME = "tob_scoreboard";
 /** toplevel_mainmodal_open (-1, -1), run before the board as live does (rsprox_transcripts/231/00409.txt):
  * a modal before it (the bank's -2) can leave the main modal stretched, which misplaces the board. */
 const SCRIPT_MAINMODAL_OPEN = 2524;
 const TAB_VARBIT = 12270;
 const TAB_FIRST = 4;
-const GRID_FIRST = 41;
 const SCOREBOARDS = ["Scoreboard"];
 const SIZES = [1, 2, 3, 4, 5];
 const SHROUD_COMPLETIONS = [100, 500, 1000, 1500, 2000];
@@ -229,17 +230,32 @@ function changeShroud(event) {
 
 // ---------------------------------------------------------------- the scoreboard
 
+/** "16,974,465" (231/409 t10758). */
+function countText(count) {
+  return Number(count).toLocaleString("en-US");
+}
+
 function timeText(ticks) {
   return ticks === undefined || ticks === Infinity ? "-" : Shared.formatTicks(ticks);
 }
 
-/** Global and Personal: attempts, completions, deaths; then each size's four best times. */
+/**
+ * The grid as [component name, text], in the order live sends it (231/409 t10758): attempts, completions and
+ * deaths, Global (_g) before Personal (_p); then each size's best times, Personal before Global, Overall (_o)
+ * before Challenge (_r).
+ */
 function gridOf(player, mode) {
   const mine = statsOf(player, mode);
   const all = world[mode];
-  const cells = [all.attempts, mine.attempts, all.completions, mine.completions, all.deaths, mine.deaths].map(String);
+  const cells = [];
+  for (const [name, stat] of [["data_a", "attempts"], ["data_c", "completions"], ["data_d", "deaths"]]) {
+    cells.push([`${name}_g`, countText(all[stat])], [`${name}_p`, countText(mine[stat])]);
+  }
   for (const size of SIZES) {
-    cells.push(timeText(all.overall[size]), timeText(all.challenge[size]), timeText(mine.overall[size]), timeText(mine.challenge[size]));
+    const name = size === 1 ? "data_solo" : `data_${size}man`;
+    for (const [column, stats] of [["p", mine], ["g", all]]) {
+      cells.push([`${name}_${column}_o`, timeText(stats.overall[size])], [`${name}_${column}_r`, timeText(stats.challenge[size])]);
+    }
   }
   return cells;
 }
@@ -247,7 +263,10 @@ function gridOf(player, mode) {
 function sendScoreboard(player) {
   const sender = player.getPacketSender();
   const tab = sender.getVarbit?.(TAB_VARBIT) ?? 0;
-  gridOf(player, TAB_MODES[tab] ?? "normal").forEach((text, index) => sender.sendString(text, (SCOREBOARD << 16) | (GRID_FIRST + index)));
+  const { CacheDefinitions } = Shared.core();
+  for (const [name, text] of gridOf(player, TAB_MODES[tab] ?? "normal")) {
+    sender.sendString(text, CacheDefinitions.getComponentId(`${SCOREBOARD_NAME}:${name}`));
+  }
 }
 
 function openScoreboard(event) {
@@ -255,6 +274,41 @@ function openScoreboard(event) {
   if (!Shared.inVerSinhaza(player.getLocation())) return false;
   player.getPacketSender().sendInterfaceScript(SCRIPT_MAINMODAL_OPEN, [-1, -1]).sendInterface(SCOREBOARD);
   sendScoreboard(player);
+  return true;
+}
+
+// World processes tasks before answering logout requests. Cancel just this pending Read at dispatch.
+const pendingReads = new WeakSet();
+
+function cancelReadOnLogout({ player, packet }) {
+  if (packet.type === "logout") pendingReads.delete(player);
+}
+
+function canOpenBoard(player) {
+  const { World } = Shared.core();
+  const sender = player.getPacketSender();
+  return player.isRegistered() && !player.isDyingReturn() && player.getHitpoints() > 0
+    && !World.getRemovePlayerQueue().includes(player)
+    && (player.getSession()?.getChannel() == null || World.isPlayerSessionConnected(player))
+    && !player.isTeleportingReturn() && player.getForceMovement() == null
+    && !(player.getInterfaceId() > 0) && !sender.hasModalInterface() && !sender.hasInputPrompt();
+}
+
+/** 231/409: last step t10756, board t10758. Only a successful delayed Read takes the tick's input. */
+function readScoreboard({ player }) {
+  if (!Shared.inVerSinhaza(player.getLocation())) return false;
+  const core = Shared.core();
+  if (ArriveDelay.isDelayed(core, player) || !canOpenBoard(player)) return true;
+  if (!player.getMovementQueue().didMovePreviousCycle()) return openScoreboard({ player });
+
+  const start = player.getLocation().clone(), serial = player.getTeleportSerial(), area = player.getPrivateArea();
+  pendingReads.add(player);
+  Shared.later(player, 1, () => {
+    if (!pendingReads.delete(player) || !canOpenBoard(player) || !player.getLocation().equals(start)
+      || player.getTeleportSerial() !== serial || player.getPrivateArea() !== area) return;
+    ArriveDelay.ignoreInputNow(core, player);
+    openScoreboard({ player });
+  });
   return true;
 }
 
@@ -276,7 +330,9 @@ module.exports = function registerTheatreStats(api) {
   api.onCustomEvent("npc-dialogue:choice", shroudChoice);
   api.onCustomEvent("npc-dialogue:action", shroudHanded);
   for (let tier = 1; tier <= SHROUD_NAMES.length; tier++) api.onItemAction(`Sinhaza shroud tier ${tier}`, { Change: changeShroud });
-  Shared.onObject(api, SCOREBOARDS, openScoreboard);
+  api.onCustomEvent("player:input", cancelReadOnLogout);
+  ArriveDelay.ignoreInputWhenDue(api);
+  Shared.onObject(api, SCOREBOARDS, readScoreboard);
   for (let component = TAB_FIRST; component < TAB_FIRST + TAB_MODES.length; component++) {
     api.onInterfaceActionButton((SCOREBOARD << 16) | component, clickTab);
   }

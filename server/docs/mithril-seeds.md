@@ -28,3 +28,38 @@ RSProx captures 446 and 1604 confirm the Plant message, flower object id 2986, t
 dialogue, sequence 827 on Pick, the orange-flower reward id 2470 in one observed pick, and flower
 removal about 499 ticks after planting. Capture 468 also shows the Plant/Pick flow. The captures
 do not show a planting animation. Account details and raw capture logs are intentionally omitted.
+
+## Places without flowers
+
+In these places no seed takes, whatever is on the tile. The seed stays in the pack.
+`plugins/items/data/mithril-seed-places.json` has their outlines and sources; a private copy on the same
+tiles counts too.
+
+| Place | What the player is told | Source |
+| --- | --- | --- |
+| Wintertodt, behind its doors | "It's far too cold for you to plant your flowers here." | [Mithril seeds](https://oldschool.runescape.wiki/w/Mithril_seeds?oldid=15365765) |
+| Ancient Guthixian Temple | "A strange magical force won't let you plant your flowers here." | the same |
+| Yama's Domain | "Yama's presence won't let you plant your flowers here." | the same |
+| Underwater, off Fossil Island | "It's just a little too damp for you to plant your flowers here." | the same |
+| Outside the Chaos Temple in Asgarnia | "The dwarves won't be happy if you plant your flowers here." | the same |
+| Around Gilbert | "A colourful magical force won't let you plant your flowers here." | [2022 Pride event](https://oldschool.runescape.wiki/w/2022_Pride_event?oldid=15375458) |
+| Realm of Memories | "The archaic atmosphere won't let you plant your flowers here." | [Realm of Memories](https://oldschool.runescape.wiki/w/Realm_of_Memories?oldid=15379492) |
+| Death's Office | "You can't plant your flowers here." | [Death's Office](https://oldschool.runescape.wiki/w/Death%27s_Office?oldid=15394837) |
+| Clan Wars, its battles and the free-for-all | the same line, ours: the Wiki has none | [Update of 20 October 2016](https://oldschool.runescape.wiki/w/Update:Halloween_2016?oldid=11842712) |
+| Kalphite Queen's chamber | the same, ours | [Kalphite Queen](https://oldschool.runescape.wiki/w/Kalphite_Queen?oldid=15438778), change of 27 February 2020 |
+| Elemental Workshop, upper level | the same, ours | [Mithril seeds](https://oldschool.runescape.wiki/w/Mithril_seeds?oldid=15365765), change of 7 April 2016 |
+| The ship to Tempoross Cove | the same, ours | [Tempoross](https://oldschool.runescape.wiki/w/Tempoross?oldid=15432987), change of 14 April 2021 |
+| Pest Control, the game itself | the same, ours | [Fire](https://oldschool.runescape.wiki/w/Fire?oldid=15428588) |
+
+The Wiki draws two of the outlines, both on its Fire page and for the same words about fires. The one around Gilbert is
+used whole; the Pride event's page draws a larger one. Of the one round the Dwarven Mine only the square with the
+Chaos Temple is used, as the Wiki names no other part of it for seeds. The other places have the outline that the
+server already had for them, so that Pest Control's landers and the Void Knights' Outpost are not part of it.
+
+The Fire page also names the Duel Arena (today's PvP Arena) as a minigame without fires and seeds. Recording 1604
+(rsprox.net, revision 225) has a seed refused there on tick 40, on 3382,3268 by the bank chests, and one that grew on
+tick 45, on 3383,3265. As nothing says where the rule ends, there is none for that place.
+
+Not done: Ignisia, at Wintertodt's camp, objects to seeds planted near her
+([transcript](https://oldschool.runescape.wiki/w/Transcript:Ignisia?oldid=14747653)). Here they grow without a word from
+her. The Wiki doesn't say how near, or whether the flowers still grow.

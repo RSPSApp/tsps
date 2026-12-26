@@ -128,8 +128,8 @@ const RECORDED = {
         "I now ask you to do one last thing for our village.",
         "We shall see, Bwana.",
         "My sons have returned to the village!",
-        "Roving adventurer, please accept my eternal gratitude!",
-        "Wandering wayfarer, please accept my eternal gratitude!",
+        "Adventurer, please accept my eternal gratitude!",
+        "Wayfarer, please accept my eternal gratitude!",
       ],
       589: [
         "Well then adventurer, you would do better to rove elsewhere.",
@@ -590,5 +590,27 @@ test("only the quest's own page: another page of the same NPC, and a line no rec
       assert.equal(said(id, who, text, NAMES[id]), said(id, who, text, NAMES[id], []), `${text}, on ${NAMES[id]}'s own page`);
     }
     assert.equal(said(id, who, "Nobody recorded this.", "Tai Bwo Wannai Trio"), undefined);
+  }
+});
+
+test("after the quest he welcomes the player back by the name they gave him", async (t) => {
+  for (const [title, name] of ["adventurer", "explorer", "wayfarer", "Nobody"].entries()) {
+    const [[, who, words]] = await hear(t, { npc: TIMFRAKU, stage: 6, attributes: K("title", title) });
+    assert.deepEqual([who, words], ["npc", `Ah, ${name}, welcome back to Tai Bwo Wannai.`]);
+  }
+});
+
+test("he thanks the player by the bare name: \"Adventurer,\" and \"Wayfarer,\" as recorded", async (t) => {
+  for (const [title, name] of ["Adventurer", "Explorer", "Wayfarer", "Nobody"].entries()) {
+    const lines = await hear(t, { npc: TIMFRAKU, stage: 4, attributes: K("title", title) });
+    assert.deepEqual(lines.map(([, , words]) => words).filter((words) => words.includes("eternal gratitude!")),
+      [`${name}, please accept my eternal gratitude!`]);
+  }
+});
+
+test("a started player is welcomed back by the bare name too: \"Adventurer\" and \"Wayfarer\" as recorded", async (t) => {
+  for (const [title, name] of ["adventurer", "explorer", "wayfarer", "Nobody"].entries()) {
+    const lines = await hear(t, { npc: TIMFRAKU, stage: 3, attributes: K("title", title) });
+    assert.deepEqual(lines.map(([, , words]) => words).filter((words) => words.startsWith("Welcome back, ")), [`Welcome back, ${name}.`]);
   }
 });

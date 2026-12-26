@@ -1,0 +1,5 @@
+{
+  "item": "Skills/Construction",
+  "note": "2026-12-26, branch cursor/poh-fireplace-cage-outfit-ace1: continuing the Demon butler's last outfit line changes the saved outfit and closes the chatbox. The Wiki transcript marks both \"You wish is my command\" and \"Of course not sir. Whatever you require.\" as the end of the dialogue. The same NPC stays spawned; the outfit is still a transformation. Verified by server/tests/poh-servants-dialogue.test.cjs. No butler capture shows the continue. Task statuses unchanged.",
+  "implementedIn": ["server/tests/poh-servants-dialogue.test.cjs"]
+}

@@ -250,7 +250,7 @@ test("a task done without the challenge scroll doesn't count, and Sherlock sets 
 
 test("a kill step's NPC drops the next clue for its killer, carrying the trail; without the clue it drops nothing", () => {
   const f = fixture();
-  const npc = { getLocation: () => new core.Location(3000, 3000, 0) };
+  const npc = { getLocation: () => new core.Location(3000, 3000, 0), getPrivateArea: () => null };
   for (const step of ofKind("cryptic", "kill").filter(entry => Runtime.data(ELITE).rollable.includes(entry))) {
     f.items.fill(null);
     f.place(step);

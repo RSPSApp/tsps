@@ -1163,12 +1163,12 @@ module.exports = function registerTreeGnomeVillageQuest(api) {
 
   /** "You spot the orbs of protection among his remains": they land on his tile, for his challenger alone, for 200 ticks
    * (rsprox.com, rev 242, bdc5aca34f664dc28e6c6d86b05183b4@2068). */
-  function dropOrbs(player, location) {
+  function dropOrbs(player, location, area) {
     // Bolren may already hold them, from a ceremony that was cut off: no second set.
     if (orbsHandedOver(player)) return false;
     const groundItems = api.getItemOnGroundManager();
-    if (groundItems.getGroundItem(player.getUsername(), ORBS_OF_PROTECTION_ITEM_ID, location, player.getPrivateArea())) return false;
-    groundItems.registerLocation(player, new api.core.Item(ORBS_OF_PROTECTION_ITEM_ID, 1), location.clone(), player.getPrivateArea(),
+    if (groundItems.getGroundItem(player.getUsername(), ORBS_OF_PROTECTION_ITEM_ID, location, area)) return false;
+    groundItems.registerLocation(player, new api.core.Item(ORBS_OF_PROTECTION_ITEM_ID, 1), location.clone(), area,
       { goesGlobal: false, despawnDelay: 200 });
     return true;
   }
@@ -1189,7 +1189,7 @@ module.exports = function registerTreeGnomeVillageQuest(api) {
     const stage = quest.getStage(player);
     if (stage < STAGE_RETURNED_FIRST_ORB || stage > STAGE_DEFEATED_WARLORD) return;
     if (stage === STAGE_RETURNED_FIRST_ORB) quest.setStage(player, STAGE_DEFEATED_WARLORD);
-    if (dropOrbs(player, npc.getLocation())) {
+    if (dropOrbs(player, npc.getLocation(), npc.getPrivateArea())) {
       startTranscript(api, player, WARLORD_COMBAT_ID, PAGE, WARLORD_DEFEATED_VARIANT);
     }
   }

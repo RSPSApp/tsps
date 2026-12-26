@@ -963,7 +963,27 @@ async function explosiveFixture(t, x, y, roomType = "private") {
   return { core, PluginManager, actor, player, boss, tentacles, throwExplosive };
 }
 
-test.skip("the fishing explosive sends its recorded throw line (mechanics-only: message omitted)");
+test("the fishing explosive says its recorded line once for each throw", async t => {
+  const { core, player, throwExplosive } = await explosiveFixture(t, 2280, 10031);
+  const messages = [];
+  t.mock.method(player.getPacketSender(), "sendMessage", (message) => { messages.push(message); return player.getPacketSender(); });
+  throwExplosive();
+  assert.deepEqual(messages, ["You throw the fishing explosive into the whirlpool..."]);
+  throwExplosive();
+  assert.equal(messages.length, 1, "no throw while the first is in flight, so no line");
+  assert.equal(player.getInventory().getAmount(core.ItemIdentifiers.FISHING_EXPLOSIVE), 1);
+});
+
+test("disturbing the boss's whirlpool before its tentacles gets the recorded answer", async t => {
+  const { core, PluginManager, player, boss } = await explosiveFixture(t, 2280, 10031);
+  const messages = [];
+  t.mock.method(player.getPacketSender(), "sendMessage", (message) => { messages.push(message); return player.getPacketSender(); });
+  const clickType = boss.getDefinition().getActions().indexOf("Disturb") + 1;
+  assert.ok(clickType > 0);
+  PluginManager.emitNpcInteraction({ player, npc: boss, npcId: boss.getId(), clickType, handled: false });
+  assert.deepEqual(messages, ["There was no response."]);
+  assert.equal(boss.getId(), core.NpcIdentifiers.WHIRLPOOL_2, "it stays down");
+});
 
 test("a three-tile explosive throw spends one item and sends the recorded launch", async t => {
   const { core, player, boss, throwExplosive } = await explosiveFixture(t, 2280, 10031);

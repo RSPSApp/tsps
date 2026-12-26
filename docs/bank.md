@@ -13,6 +13,25 @@ Our code does not shorten a withdrawal of a stackable item or of a noted one, so
 Not yet implemented, seen live: `Some of your items cannot be stored in the bank.` on Deposit inventory
 (recording 717), and `Upgrade to a Jagex Account to unlock more bank space.` (recording 1636).
 
+## Items used on a bank
+
+`objects/BankBooths` answers for a banker, and for every booth, chest, counter, table or animal that opens the bank:
+one whose options, as the player sees it, have Bank, Use beside Collect, or (named booth or chest) Use or Collect. A shut one has none.
+
+- A bank that turns the player away refuses items too. Its plugin answers `bank:booth-closed` { player, object, objectId, npc, item,
+  closed, message, answered }: `closed`, with its own `message`, or `answered` when it has told the player itself. The Colosseum's
+  chest below 2,000 Glory plays Minimus's line (4108 tick 266); the Crafting Guild's chest, the Cooks' Guild's booths on a
+  free-to-play world and The Node's chest give the line their options give.
+- The two questions below count only while the player still stands where they were asked, and the booth or chest is still there.
+- A note: "Un-note the banknotes?" ("the banknote?" for one, 910944 tick 187) Yes|No, then as many as fit, with
+  "The bank exchanges your banknotes for items." or "...your banknote for an item." (rsprox 1645, at a banker). Booths and chests do the same (Wiki, Bank note), Ultimate Ironmen included
+  (Wiki, Ultimate Ironman Mode). No PIN is asked for.
+- No room: the banker says "You don't have any inventory space." (1645). Ours: a booth or a chest shows it in a plain box.
+- Any other unnoted item: the banker says "Hand me a banknote, and I'll try to convert it to an item."; a booth or a chest
+  shows "Use a banknote on the bank to convert it to an item." (1647 tick 21; 4110 tick 49, a Colosseum bank).
+- Coins and platinum tokens are exchanged for each other. With fewer than 1,000 coins: "You need at least 1,000 coins to exchange them
+  for platinum tokens.", in a box at a booth or a chest (1647 tick 15), said by a banker (1646 tick 24).
+
 ## Bank space
 
 `plugins/interface/BankSpace.plugin.js` with `plugins/interface/data/bank-space.json`. Core

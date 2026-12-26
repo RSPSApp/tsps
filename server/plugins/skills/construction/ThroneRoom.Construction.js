@@ -94,6 +94,7 @@ function pull(event) {
 function activateCage(player, house, room, trap, floor, victims, leverAt, held) {
   pullCageLever(house, player, leverAt);
   const objects = held?.objects ?? spawnCage(house, trap, floor);
+  const seal = held?.seal ?? objects.seal;
   if (held) {
     for (const object of objects) {
       for (const occupant of house.getPlayers()) occupant.getPacketSender().sendObject(object);
@@ -107,7 +108,7 @@ function activateCage(player, house, room, trap, floor, victims, leverAt, held) 
   }
   for (const prisoner of held?.prisoners ?? []) prisoner.getMovementQueue().setBlockMovement(false);
   for (const victim of victims) victim.getMovementQueue().setBlockMovement(true).reset();
-  const prisoners = { objects, prisoners: victims, holding: true };
+  const prisoners = { objects, seal, prisoners: victims, holding: true };
   caged.set(house, prisoners);
   ownerChoice(player, house, room, trap, prisoners);
 }
@@ -245,6 +246,7 @@ function destinationTitle(name) {
 function dismiss(house, held) {
   caged.delete(house);
   for (const object of held.objects) house.removeExtraObject(object);
+  unsealCage(house, held.seal);
   freePrisoners(held);
 }
 
@@ -292,7 +294,61 @@ function spawnCage(house, trap, floor) {
     if (trap.steel) add(trap.cage, entry.location, 10, STEEL_FACE[key] ?? 0);
     add(WALL, entry.location, 2, WALL_FACE[key] ?? 0);
   }
+  // Live sends the same four type-2 walls (rsprox.net 2859 tick 2019). Each corner wall
+  // blocks only two edges, so one outer edge of every cage tile stays open and a player
+  // walks through the circle. Seal every edge whose neighbour is not part of the floor.
+  objects.seal = sealCage(house, floor);
   return objects;
+}
+
+const CAGE_EDGES = [
+  { dx: 0, dy: 1, here: 2, there: 32 },
+  { dx: 0, dy: -1, here: 32, there: 2 },
+  { dx: 1, dy: 0, here: 8, there: 128 },
+  { dx: -1, dy: 0, here: 128, there: 8 },
+];
+
+function tileKey(location) {
+  return `${location.getX()},${location.getY()},${location.getZ()}`;
+}
+
+function sealCage(house, floor) {
+  const inside = new Set(floor.map(entry => tileKey(entry.location)));
+  const seal = [];
+  for (const entry of floor) {
+    const at = entry.location;
+    for (const edge of CAGE_EDGES) {
+      const nx = at.getX() + edge.dx, ny = at.getY() + edge.dy, nz = at.getZ();
+      if (inside.has(`${nx},${ny},${nz}`)) continue;
+      RegionManager.addClipping(at.getX(), at.getY(), at.getZ(), edge.here, house);
+      RegionManager.addClipping(nx, ny, nz, edge.there, house);
+      seal.push({ x: at.getX(), y: at.getY(), z: at.getZ(), mask: edge.here }, { x: nx, y: ny, z: nz, mask: edge.there });
+    }
+  }
+  return seal;
+}
+
+function unsealCage(house, seal) {
+  if (!seal?.length) return;
+  const tiles = new Set();
+  for (const clip of seal) {
+    RegionManager.removeClipping(clip.x, clip.y, clip.z, clip.mask, house);
+    tiles.add(`${clip.x},${clip.y},${clip.z}`);
+  }
+  const near = (object) => {
+    const at = object.getLocation?.() ?? object.object?.getLocation?.();
+    if (!at) return false;
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+      if (tiles.has(`${at.getX() + dx},${at.getY() + dy},${at.getZ()}`)) return true;
+    }
+    return false;
+  };
+  for (const object of [...(house.furnitureObjects ?? []), ...(house.extraObjects ?? []), ...(house.templateClipObjects ?? [])]) {
+    if (near(object)) RegionManager.addObjectClipping(object);
+  }
+  for (const door of house.visibleDoors ?? []) {
+    if (door.object && near(door.object)) RegionManager.addObjectClipping(door.object);
+  }
 }
 
 function hasOubliette(house, room) {

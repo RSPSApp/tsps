@@ -193,7 +193,7 @@ function player() {
     getCombat: () => ({ reset: noop, getPoisonClock: () => ({ finished: () => false, isVenomImmune: () => true }) }),
     getHitpoints: () => 99, isVenomed: () => false, isNpc: () => false, isPlayer: () => true,
     // The cutscenes, trips and the jail hold the player still and animate them.
-    getMovementQueue: () => movement, performAnimation: noop, performGraphic: noop, forceChat: noop,
+    getMovementQueue: () => movement, performAnimation: noop, cancelOwnedAnimation: a => { p.endedAnimation = a.getId(); }, performGraphic: noop, forceChat: noop,
     setUntargetable: noop, setFlag: flag => flags.add(flag), removeFlag: flag => flags.delete(flag),
     hasFlag: flag => flags.has(flag), getInterfaceId: () => -1, isPoisoned: () => false,
     getPrivateArea: () => null, setLocation: to => { location = to; },
@@ -483,6 +483,7 @@ test('Monkey Madness I: stage 0 route reaches completion and grants the reward o
   }
   ticks(10);
   assert.deepEqual(here(p), [2802, 9167, 0], 'the hole drops into the mould room');
+  assert.equal(p.endedAnimation, 1407, 'the safe landing ends');
   h.object(p, O.CRATE_52, 'Search');
   ticks(3);
   p.manager.reset();

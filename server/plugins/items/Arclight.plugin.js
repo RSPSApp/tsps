@@ -5,6 +5,8 @@ const ARC_META = 'arclight';
 const MAX_CHARGES = 10000;
 let core;
 let pluginApi;
+/** Hit -> the charge it paid: { sword, infused } (whether it raised the infusion). */
+const paidHits = new WeakMap();
 
 function state(item) {
   const saved = item.getMetaValue(ARC_META);
@@ -97,10 +99,14 @@ function check({ player, item }) {
   player.sendMessage(`Your Arclight has ${current.charges} charges and ${Math.floor(current.infusion / 100)}% infusion.`);
 }
 
-function hitResolved({ attacker, hit }) {
-  if (!attacker?.isPlayer() || !hit.isAccurate() || hit.getTotalDamage() <= 0 || hit.getCombatType() !== core.CombatType.MELEE) return;
+/**
+ * "combat:hit-queued": the charge is paid on the attack's tick, as the amulet of blood fury's is recorded to be
+ * (docs/blood-fury.md). An emptied sword turns inactive when the hit has landed, so the last one counts in full.
+ */
+function hitQueued({ player, hit }) {
+  if (!hit.isAccurate() || hit.getTotalDamage() <= 0 || hit.getCombatType() !== core.CombatType.MELEE) return;
   if (hit.getCombatMethod() === core.CombatSpecial.getById('arclight')?.getCombatMethod()) return;
-  const player = attacker.getAsPlayer(), sword = player.getEquipment().getItems()[core.Equipment.WEAPON_SLOT];
+  const sword = player.getEquipment().getItems()[core.Equipment.WEAPON_SLOT];
   if (sword?.getId() !== core.ItemIdentifiers.ARCLIGHT) return;
   // Content may spare the charge (a league fragment): the same question every melee weapon with charges asks.
   // `extra`: charges given back on top (Demonic Pacts' Regenerate above 100%), up to the sword's most.
@@ -117,14 +123,46 @@ function hitResolved({ attacker, hit }) {
     return;
   }
   const current = state(sword);
+  if (current.charges > 0) paidHits.set(hit, { sword, infused: current.infusion < MAX_CHARGES });
   current.charges = Math.max(0, current.charges - 1);
   current.infusion = Math.min(MAX_CHARGES, current.infusion + 1);
   sword.setMetaValue(ARC_META, current);
-  if (!current.charges) {
-    sword.setId(core.ItemIdentifiers.ARCLIGHT_INACTIVE_);
-    refresh(player);
-    player.sendMessage('Your Arclight has run out of charges. Its infusion is preserved.');
+}
+
+/** Turns an emptied sword inactive. */
+function deactivate(player, sword) {
+  if (sword?.getId() !== core.ItemIdentifiers.ARCLIGHT || state(sword).charges > 0) return;
+  sword.setId(core.ItemIdentifiers.ARCLIGHT_INACTIVE_);
+  refresh(player);
+  player.sendMessage('Your Arclight has run out of charges. Its infusion is preserved.');
+}
+
+/** Every emptied one the player has turns inactive. */
+function deactivateCarried(player) {
+  for (const item of [...player.getEquipment().getItems(), ...player.getInventory().getItems()]) deactivate(player, item);
+}
+
+/** "combat:attack-started": a last hit that never landed (its target died first) has left the sword emptied. */
+function attackStarted({ attacker }) {
+  if (attacker?.isPlayer?.()) deactivate(attacker.getAsPlayer(), attacker.getAsPlayer().getEquipment().getItems()[core.Equipment.WEAPON_SLOT]);
+}
+
+/** The hit has landed. Ours: one that came to nothing (an immunity, an absorption) gets its charge back. */
+function hitResolved({ attacker, hit }) {
+  const paid = paidHits.get(hit);
+  if (!paid) return;
+  paidHits.delete(hit);
+  const { sword, infused } = paid;
+  if (hit.getTotalDamage() > 0) {
+    if (state(sword).charges <= 0) deactivateCarried(attacker.getAsPlayer());
+    return;
   }
+  if (![core.ItemIdentifiers.ARCLIGHT, core.ItemIdentifiers.ARCLIGHT_INACTIVE_].includes(sword.getId())) return;
+  const current = state(sword);
+  current.charges = Math.min(MAX_CHARGES, current.charges + 1);
+  if (infused) current.infusion = Math.max(0, current.infusion - 1);
+  sword.setId(core.ItemIdentifiers.ARCLIGHT).setMetaValue(ARC_META, current);
+  refresh(attacker.getAsPlayer());
 }
 
 const BANK_CHARGES = {
@@ -140,8 +178,10 @@ function attach(api) {
   api.onItemOnItem(charge, { noted: false });
   api.onItemAction('Arclight', { Check: check });
   api.onItemAction('Arclight (inactive)', { Check: check });
+  api.onCustomEvent('combat:attack-started', attackStarted);
+  api.onCustomEvent('combat:hit-queued', hitQueued);
   api.onCombatHitResolved(hitResolved);
   BankCharges.register(api, BANK_CHARGES);
 }
 
-module.exports = { name: 'Arclight', description: 'Arclight: made at an altar from the Darklight, charged with ancient shards, and infused per sword for extra damage against demons.', members: true, state, register(api) { attach(api); }, _test: { enhance, charge, hitResolved } };
+module.exports = { name: 'Arclight', description: 'Arclight: made at an altar from the Darklight, charged with ancient shards, and infused per sword for extra damage against demons.', members: true, state, register(api) { attach(api); }, _test: { enhance, charge, hitQueued, attackStarted, hitResolved } };

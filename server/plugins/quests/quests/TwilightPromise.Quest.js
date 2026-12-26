@@ -1042,8 +1042,9 @@ module.exports = function registerTwilightPromiseQuest(api) {
     V6x6Qr: FEED_ITEM_ID, "2fRkv2": FEED_ITEM_ID,
   };
 
+  /** Whether it is this quest's page that is being read. `pages` lists every page of the NPC, and Itzla has other quests' too. */
   function isQuestEvent(event) {
-    return Array.isArray(event.pages) && event.pages.some((page) => page?.page === PAGE);
+    return event.playing?.page === PAGE;
   }
 
   function handleAction(event) {

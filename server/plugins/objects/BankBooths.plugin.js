@@ -137,23 +137,57 @@ const COINS_PER_TOKEN = 1000;
 const MAX_STACK = 0x7fffffff;
 const BANK_OBJECT_NAMES = new Set(["Bank booth", "Bank Booth", "Bank chest", "Bank Chest"]);
 
-const banksForItems = (event, definition) => BANK_OBJECT_NAMES.has(definition?.getName?.()) || definition?.getName?.() === "Banker"
+/** A loc's definition as the player sees it: Sophanem's booths and others are named and given options by a varbit. */
+const objectDefinition = (event) => event.definition ?? event.object?.getDefinition?.();
+
+/**
+ * Whether items are used on this loc as on a bank, by the options the player sees on it: Bank (booths, counters, tables,
+ * bank animals), Use beside Collect (Sleeping Giants' "Big chest"), or either of the two on a booth or a chest by name.
+ * One with none of them (a shut chest, a booth nobody uses) is no bank.
+ */
+function isBankObject(event) {
+  if (!event.object) return false;
+  const definition = objectDefinition(event);
+  const options = definition?.getInteractions?.() ?? [];
+  const [use, collect] = [options.includes("Use"), options.includes("Collect")];
+  return options.includes("Bank") || (use && collect) || (BANK_OBJECT_NAMES.has(definition?.getName?.()) && (use || collect));
+}
+
+const banksForItems = (event, definition) => isBankObject(event) || definition?.getName?.() === "Banker"
   || (event.target && definition?.getActions?.()?.includes?.("Bank"));
 
 /**
  * Any item used on a booth, a chest or a banker where nobody serves yet: the same question as a booth's Bank
  * ("bank:booth-closed", here with the `item` and, at a banker, the `npc`). The content that answers gives its own
- * `message`; nothing is taken or exchanged. Heard before every handler below.
+ * `message`, or sets `answered` when it has told the player itself (a talk); nothing is taken or exchanged. Heard before
+ * every handler below.
  */
 function refuseWhereClosed(api, event) {
-  const definition = event.object ? event.object.getDefinition?.() : event.definition ?? event.target?.getDefinition?.();
-  // A booth whose parent has no name (Sophanem's fourth, 27262) is known by its Bank option.
-  if (!banksForItems(event, definition) && !(event.object && definition?.getInteractions?.()?.includes?.("Bank"))) return;
-  const request = { player: event.player, object: event.object, objectId: event.objectId, npc: event.target, item: event.item, closed: false, message: null };
+  const definition = event.object ? objectDefinition(event) : event.definition ?? event.target?.getDefinition?.();
+  if (!banksForItems(event, definition)) return;
+  const request = { player: event.player, object: event.object, objectId: event.objectId, npc: event.target, item: event.item, closed: false, message: null, answered: false };
   api.emitCustomEvent("bank:booth-closed", request);
   if (!request.closed) return;
   event.handled = true;
-  event.player.sendMessage(request.message ?? "Nothing interesting happens.");
+  if (!request.answered) event.player.sendMessage(request.message ?? "Nothing interesting happens.");
+}
+
+/** What the bank says about an item used on it: a banker says it himself, a booth or a chest shows it in a plain box. */
+function bankSays(api, event, text, expression) {
+  const { DialogueChainBuilder, NpcDialogue, StatementDialogue } = api.core;
+  const npcId = event.npcId ?? event.target?.getId?.() ?? api.core.CacheDefinitions.getNpcId("banker1_new");
+  event.player.getDialogueManager().startDialogues(new DialogueChainBuilder()
+    .add(event.object ? new StatementDialogue(0, text) : new NpcDialogue(0, npcId, text, "Banker", expression)));
+}
+
+/**
+ * For a bank's question: whether the player is still at the bank that asked when they answer. Walking off closes the
+ * question; this covers any other way of leaving, and a booth or a chest that is no longer there.
+ */
+function askedAt(api, { player, object }) {
+  const from = player.getLocation().clone();
+  return () => player.getLocation().equals(from)
+    && (!object || api.core.MapObjects.stillStands(player, object.getId(), object.getLocation(), object, true));
 }
 
 /**
@@ -206,11 +240,13 @@ function confirmExchange(api, event, slot) {
   event.handled = true;
   const replacement = exchangeItems(api, inventory, itemId, slot);
   if (!replacement) {
-    player.sendMessage(itemId === COINS && inventory.getAmount(COINS) < COINS_PER_TOKEN
-      ? "You need at least 1,000 coins to exchange for a platinum token."
-      : "You don't have room to exchange that currency.");
+    // Recorded on a booth (rsprox 226/01647 tick 15, a box) and at a banker (226/01646 tick 24, with chatsad2, 611).
+    if (itemId === COINS && inventory.getAmount(COINS) < COINS_PER_TOKEN) {
+      bankSays(api, event, "You need at least 1,000 coins to exchange them for platinum tokens.", 611);
+    } else player.sendMessage("You don't have room to exchange that currency.");
     return;
   }
+  const stillHere = askedAt(api, event);
   const signature = inventorySignature(inventory.getItems());
   const manager = player.getDialogueManager();
   let consumed = false;
@@ -219,7 +255,7 @@ function confirmExchange(api, event, slot) {
     if (option !== 1 && option !== 2) return;
     consumed = true;
     player.getPacketSender().sendInterfaceRemoval();
-    if (option !== 1 || inventorySignature(inventory.getItems()) !== signature) return;
+    if (option !== 1 || !stillHere() || inventorySignature(inventory.getItems()) !== signature) return;
     // Publish the fully validated inventory in one mutation. Container.add clamps
     // overflowing stacks, so delete/add would silently destroy currency here.
     inventory.setItems(replacement);
@@ -241,11 +277,8 @@ function useCurrencyOnBanker(api, event) {
   }
   // rsprox_transcripts/226/01645.txt (tick 4882, a Mort myre pear): any other unnoted item gets the banker's line.
   event.handled = true;
-  const { DialogueChainBuilder, NpcDialogue } = api.core;
-  const npcId = event.npcId ?? event.target?.getId?.();
-  event.player.getDialogueManager().startDialogues(new DialogueChainBuilder()
-    // Recorded with chatsad2 (611, DialogueExpression.VERY_SAD): rsprox 226/01645 tick 4882, 234/03299.
-    .add(new NpcDialogue(0, npcId, "Hand me a banknote, and I'll try to convert it to an item.", "Banker", 611)));
+  // Recorded with chatsad2 (611, DialogueExpression.VERY_SAD): rsprox 226/01645 tick 4882, 234/03299.
+  bankSays(api, event, "Hand me a banknote, and I'll try to convert it to an item.", 611);
 }
 
 /** How many of the notes in `slot` the inventory can take unnoted: the free slots, and the note's own once it empties. */
@@ -255,36 +288,47 @@ function unnoteCount(inventory, slot) {
   return held <= free + 1 ? held : free;
 }
 
-/**
- * A banknote used on a banker (rsprox_transcripts/226/01645.txt): "Un-note the banknotes?" Yes/No, then as many as
- * the inventory can take come back unnoted with "The bank exchanges your banknotes for items." ("your banknote for
- * an item." for one). With no room, the banker says "You don't have any inventory space." and asks nothing.
- */
+const NO_ROOM = "You don't have any inventory space.";
+
 function unnoteOnBanker(api, event) {
+  if ((event.definition ?? event.target?.getDefinition?.())?.getName?.() === "Banker") unnote(api, event, event.slot);
+}
+
+/** A booth or a chest exchanges notes as its banker does (Wiki: Bank note). Ours: with no room, his words in a plain box. */
+function unnoteOnBankObject(api, event) {
+  if (isBankObject(event)) unnote(api, event, event.itemSlot);
+}
+
+/**
+ * A banknote used on a banker (rsprox_transcripts/226/01645.txt), a booth or a chest: "Un-note the banknotes?" Yes/No
+ * ("the banknote?" for a single one, 229/910944.txt tick 187), then as many as the inventory can take come back unnoted
+ * with "The bank exchanges your banknotes for items." ("your banknote for an item." for one). With no room, only that line. No
+ * PIN is asked for, and Ultimate Ironmen may (Wiki: Bank note, Ultimate Ironman Mode), so this does not ask onCanBank. A
+ * note of no item is left alone.
+ */
+function unnote(api, event, slot) {
   const { player, itemId } = event;
-  if ((event.definition ?? event.target?.getDefinition?.())?.getName?.() !== "Banker") return;
-  const { ItemDefinition, CacheDefinitions, DialogueChainBuilder, NpcDialogue, ItemStatementDialogue } = api.core;
+  const { ItemDefinition, DialogueChainBuilder, ItemStatementDialogue } = api.core;
   const definition = ItemDefinition.forId(itemId);
-  const slot = event.slot;
   const inventory = player.getInventory();
   if (!definition?.isNoted?.() || !Number.isInteger(slot) || inventory.forSlot(slot)?.getId() !== itemId) return;
-  event.handled = true;
   const unnoted = definition.unNote();
-  const npcId = event.npcId ?? event.target?.getId?.() ?? CacheDefinitions.getNpcId("banker1_new");
+  if (unnoted === itemId) return;
+  event.handled = true;
   if (unnoteCount(inventory, slot) <= 0) {
-    player.getDialogueManager().startDialogues(new DialogueChainBuilder()
-      // Recorded with chatsad1 (610, DialogueExpression.SLIGHTLY_SAD): rsprox 226/01645.
-      .add(new NpcDialogue(0, npcId, "You don't have any inventory space.", "Banker", 610)));
+    // Recorded with chatsad1 (610, DialogueExpression.SLIGHTLY_SAD): rsprox 226/01645.
+    bankSays(api, event, NO_ROOM, 610);
     return;
   }
-  api.sendMultiChatboxPrompt(player, "Un-note the banknotes?", "Yes", () => {
-    if (inventory.forSlot(slot)?.getId() !== itemId) return;
+  const stillHere = askedAt(api, event);
+  api.sendMultiChatboxPrompt(player, inventory.forSlot(slot).getAmount() === 1 ? "Un-note the banknote?" : "Un-note the banknotes?", "Yes", () => {
+    if (!stillHere() || inventory.forSlot(slot)?.getId() !== itemId) return;
     const count = unnoteCount(inventory, slot);
     if (count <= 0) return;
     inventory.deleteNumber(itemId, count);
     inventory.adds(unnoted, count);
     inventory.refreshItems();
-    // "bank:unnoted" { player, itemId, count }: notes exchanged for items at a banker (Deadman's eating block hears it).
+    // "bank:unnoted" { player, itemId, count }: notes exchanged for items at a bank (Deadman's eating block hears it).
     api.emitCustomEvent("bank:unnoted", { player, itemId: unnoted, count });
     const text = count === 1 ? "The bank exchanges your banknote for an item." : "The bank exchanges your banknotes for items.";
     player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0, unnoted, text)));
@@ -330,11 +374,18 @@ function useRunePouchNoteOnBanker(api, event) {
 }
 
 function useRunePouchNoteOnBankObject(api, event) {
-  if (BANK_OBJECT_NAMES.has(event.object?.getDefinition?.()?.getName?.())) exchangeRunePouchNote(api, event, event.itemSlot);
+  if (isBankObject(event)) exchangeRunePouchNote(api, event, event.itemSlot);
 }
 
 function useCurrencyOnBankObject(api, event) {
-  if (BANK_OBJECT_NAMES.has(event.object?.getDefinition?.()?.getName?.())) confirmExchange(api, event, event.itemSlot);
+  if (isBankObject(event)) confirmExchange(api, event, event.itemSlot);
+}
+
+/** Any other unnoted item on a booth (rsprox 1647 tick 21, a tinderbox; also a Colosseum bank, 4110 tick 49): a box, nothing taken. */
+function useItemOnBankObject(api, event) {
+  if (!isBankObject(event)) return;
+  event.handled = true;
+  bankSays(api, event, "Use a banknote on the bank to convert it to an item.");
 }
 
 module.exports = {
@@ -358,10 +409,13 @@ module.exports = {
     api.onItemOnNpc(useRunePouchNoteOnBanker.bind(null, api));
     api.onItemOnObject(useRunePouchNoteOnBankObject.bind(null, api));
     api.onItemOnNpc((event) => useItemAtBank(api, event, event.definition ?? event.target?.getDefinition?.(), event.slot), { noted: false });
-    api.onItemOnObject((event) => useItemAtBank(api, event, event.object?.getDefinition?.(), event.itemSlot), { noted: false });
+    api.onItemOnObject((event) => useItemAtBank(api, event, objectDefinition(event), event.itemSlot), { noted: false });
     api.onItemOnNpc(useCurrencyOnBanker.bind(null, api), { noted: false });
     api.onItemOnNpc(unnoteOnBanker.bind(null, api), { noted: true });
     api.onItemOnObject(useCurrencyOnBankObject.bind(null, api), { noted: false });
+    api.onItemOnObject(unnoteOnBankObject.bind(null, api), { noted: true });
+    // After every item's own use there (Dream Mentor, a fish crate).
+    api.onItemOnObject(useItemOnBankObject.bind(null, api), { noted: false, fallback: true });
     api.onButtonClick(bankButton.bind(null, api));
     api.onInterfaceActionClick(bankInterfaceAction.bind(null, api));
   },

@@ -478,6 +478,14 @@ function applyWikiCorrections(tableById) {
   correctAlchemicalHydra(tableById.alchemical_hydra);
   correctAraxxor(tableById.araxxor);
   correctPhantomMuspah(tableById.phantom_muspah);
+  // Branda and Eldric roll their table twice per kill (Wiki, rolls=2). A world's own whole-table copy can lack the count, and the uniques' once_per_kill.
+  for (const id of ROYAL_TITANS_TABLES) {
+    const table = tableById[id];
+    if (!table) continue;
+    table.pre_roll_replaces_rolls = true;
+    if (table.rolls == null) table.rolls = 2;
+    for (const e of table.entries ?? []) if (e.pre_roll) e.once_per_kill ??= true;
+  }
   const kalphiteQueen = tableById.kalphite_queen;
   if (!kalphiteQueen) {
     return;
@@ -491,6 +499,13 @@ function applyWikiCorrections(tableById) {
     }
   }
 }
+
+/**
+ * Branda and Eldric (Wiki, Pre-roll): "If no unique item is received, then two standard drops are rolled instead." In
+ * rsprox 235/03398 and 235/03402 (Grid Master) 23 of 23 looted uniques came with no standard drop, only an elite clue
+ * beside one of them.
+ */
+const ROYAL_TITANS_TABLES = ["branda_the_fire_queen", "eldric_the_ice_king"];
 
 const MAD_ANGEL_TELEPORT = 34033;
 const MAD_ANGEL_SUPPLY_FISH = new Set([385, 32328]);
@@ -1154,9 +1169,9 @@ function rollWeighted(entries, outOf, rules, bonus = () => 1) {
 /**
  * One roll on a table: its pre-roll, main roll and separate rolls. Pre-roll and separate rolls
  * marked `once_per_kill` are made on the first of a table's `rolls` only. `rules` are the kill's
- * chance rules (chanceRules), applied to every entry.
+ * chance rules (chanceRules), applied to every entry. `outcome.preRollHit` tells the caller that a pre-roll hit.
  */
-function rollOnce(table, entries, player, first = true, context = null, rules = []) {
+function rollOnce(table, entries, player, first = true, context = null, rules = [], outcome = {}) {
   const drops = [];
   const main = [];
   const boostedMain = [];
@@ -1230,6 +1245,7 @@ function rollOnce(table, entries, player, first = true, context = null, rules = 
     if (entry) drops.push(...resolveEntry(entry, player, context));
   }
 
+  outcome.preRollHit = preRollHit;
   if (!preRollHit) {
     // A boosted rare on the main roll is rolled on its own rather than given a bigger weight
     // in the pool: a bigger weight there only takes chance from the other rows, and at high
@@ -1297,7 +1313,8 @@ function questItemVerdicts(player, npc, table) {
 /**
  * One kill: guaranteed drops, then a pre-roll (which replaces the main roll when it hits),
  * then a single weighted main-table roll, then independent separate/tertiary rolls. A table
- * with `rolls` repeats everything but the guaranteed, tertiary and `once_per_kill` drops that many times.
+ * with `rolls` repeats everything but the guaranteed, tertiary and `once_per_kill` drops that many times; with
+ * `pre_roll_replaces_rolls` a pre-roll that hits takes the place of the rolls left too.
  * `source` names the kill for npc-drops:chance (the NPC's name unless the caller says otherwise).
  * `location` is the south-west tile the monster died on (the NPC's, unless the table is rolled for another monster).
  */
@@ -1320,7 +1337,9 @@ function rollTable(table, player, npc, context = killContext(player, npc), sourc
   const rolls = Number.isInteger(table.rolls) && table.rolls > 1 ? table.rolls : 1;
   if (selected.entry) drops.push(...resolveEntry(selected.entry, player, context));
   else for (let roll = 0; roll < rolls; roll++) {
-    drops.push(...rollOnce(table, entries, player, roll === 0, context, chance));
+    const outcome = {};
+    drops.push(...rollOnce(table, entries, player, roll === 0, context, chance, outcome));
+    if (outcome.preRollHit && table.pre_roll_replaces_rolls) break;
   }
 
   const rules = table.tertiary?.length || table.tertiary_groups?.length ? tertiaryRules(player, npc) : [];
@@ -1486,22 +1505,31 @@ function dropFor(player, npc, npcId, location, damagers = [], killer = player) {
   pluginApi.emitCustomEvent("npc-drops:generated", event);
   if (event.handled) return drops.length;
   // Where the loot lands; a boss whose body is out of reach (Zulrah) moves it under the killer,
-  // and `public` gives it to everyone at once (the Chambers of Xeric). `area` is the instance it lies in, the
-  // killer's own unless answered; null is the open world (a kill that finishes after its player has left). `exit` is
+  // and `public` gives it to everyone at once (the Chambers of Xeric). `area` is the instance it lies in, unless
+  // answered see groundArea; null is the open world (a kill that finishes after its player has left). `exit` is
   // where loot in an instance goes if that instance closes within EXIT_TICKS. `lostWithDeath`: loot that belongs in the
   // room a player died in with the NPC, and nowhere else.
   const where = { player, npc, npcId, location, public: false, area: undefined, exit: undefined, lostWithDeath: false };
   pluginApi.emitCustomEvent("npc-drops:location", where);
-  landing(player, npc, npcId, drops, where);
+  const area = groundArea(npc, where.area);
+  landing(player, npc, npcId, drops, { location: where.location, area });
   const landed = [];
   const items = lostInDeath(where) ? []
-    : placeDrops(player, drops, where.location, where.public === true ? { public: true } : {}, where.area, landed);
+    : placeDrops(player, drops, where.location, where.public === true ? { public: true } : {}, area, landed);
   markLanded(landed, where);
   reportLoot(player, npcId, drops);
   // After every `npc-drops:generated` listener ran and the loot lies on the ground: `items` are the placed piles,
   // for a plugin that takes them through the ground pickup path (the League minion's auto-loot).
   pluginApi.emitCustomEvent("npc-drops:placed", { player, npc, npcId, drops, items });
   return drops.length;
+}
+
+/**
+ * The instance a kill's loot lies in when nobody answered an `area`: a monster of the open world leaves it there, also
+ * for a killer who has gone into an instance since (their house); else the killer's own (undefined).
+ */
+function groundArea(npc, area) {
+  return area === undefined && npc?.getPrivateArea?.() === null ? null : area;
 }
 
 /**
@@ -1715,8 +1743,9 @@ function groundOptions(event) {
 function placeRolled({ player, drops, location, area, exit, lostWithDeath, npc, npcId }) {
   const landed = [];
   const killed = npcId ?? npc?.getId?.();
-  if (Number.isInteger(killed)) landing(player, npc ?? null, killed, drops, { location, area });
-  if (!lostInDeath({ player, npc, area, exit, lostWithDeath })) placeDrops(player, drops, location, {}, area, landed);
+  const ground = groundArea(npc, area);
+  if (Number.isInteger(killed)) landing(player, npc ?? null, killed, drops, { location, area: ground });
+  if (!lostInDeath({ player, npc, area, exit, lostWithDeath })) placeDrops(player, drops, location, {}, ground, landed);
   markLanded(landed, { exit, lostWithDeath });
   if (Number.isInteger(npcId)) reportLoot(player, npcId, drops);
 }
@@ -1834,5 +1863,5 @@ module.exports = {
   _test: { loadDrops, tablesByNpc, sharedTables, sharedCategories, rollSharedTable, rollSharedRequest, sharedQuantity },
 
   // Exposed for the smoke test.
-  __internals: { questRequirement, npcCombatLevel, withoutOtherLocations, withoutOtherPlayers, withSouthWestTile, locationRequirement, DROP_LOCATIONS, loadDrops, rollTable, rollOnce, rollSharedTable, placeDrops, groundOptions, dropFor, tablesByNpc, sharedTables, applyOverrides, applyCustomDrops, isUniqueEntry, rareMultiplier, tableForNpc },
+  __internals: { questRequirement, npcCombatLevel, withoutOtherLocations, withoutOtherPlayers, withSouthWestTile, locationRequirement, DROP_LOCATIONS, loadDrops, rollTable, rollOnce, rollSharedTable, placeDrops, groundOptions, dropFor, tablesByNpc, sharedTables, applyOverrides, applyCustomDrops, applyWikiCorrections, isUniqueEntry, rareMultiplier, tableForNpc },
 };

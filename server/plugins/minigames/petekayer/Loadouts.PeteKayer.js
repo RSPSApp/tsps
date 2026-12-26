@@ -236,6 +236,9 @@ function kit(player, name) {
   return { worn: items(worn), inventory: items(inventory) };
 }
 
+/** The spellbook a tab is set to: 0 the standard one, 1 Ancient Magicks, 2 Lunar. */
+const spellbook = (player, name) => loadoutOf(player, tabNamed(name)).spellbook;
+
 /** Everything a tab's list has to offer. */
 const offered = (name) => [...listOf(tabNamed(name)).values()].map(Number).filter((id) => id > 0);
 
@@ -250,4 +253,4 @@ function attachLoadouts(api) {
   api.onCustomEvent("player:widget-action", drag);
 }
 
-module.exports = { COMBO, attachLoadouts, open, redraw, kit, offered, _test: { LOADOUTS_ATTRIBUTE, tabs, component, menuId, loadoutOf, original } };
+module.exports = { COMBO, attachLoadouts, open, redraw, kit, spellbook, offered, _test: { LOADOUTS_ATTRIBUTE, tabs, component, menuId, loadoutOf, original } };

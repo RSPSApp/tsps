@@ -976,7 +976,7 @@ module.exports = function registerPriestInPerilQuest(api) {
    * The hooded monk drops the golden key from the King's warning until the player has it. The generated drop table lists it as a 1/1 tertiary without a quest
    * condition, which NpcDrops skips, so the quest drops it.
    */
-  function handleHoodedMonkDeath({ killer, npcId, location }) {
+  function handleHoodedMonkDeath({ killer, npc, npcId, location }) {
     if (!killer || !HOODED_MONK_NPC_IDS.has(npcId) || !location) return;
     const stage = quest.getStage(killer);
     if (stage < STAGE_TOLD_KING_ROALD || stage >= STAGE_VAMPYRE_SEALED) return;
@@ -986,7 +986,7 @@ module.exports = function registerPriestInPerilQuest(api) {
       return;
     }
     api.getItemOnGroundManager().registerLocation(killer, new Item(GOLDEN_KEY_ITEM_ID, 1),
-      new Location(location.x, location.y, location.z));
+      new Location(location.x, location.y, location.z), npc?.getPrivateArea?.());
     // Live tells the killer about the untradeable drop (rev 241 capture, 2026-11-02).
     killer.sendMessage("<col=ef1020>Untradeable drop: Golden key</col>");
     killer.setAttribute(LEADER_DEAD_ATTRIBUTE, true);

@@ -123,6 +123,11 @@ function gateBankChest(event) {
   if ((option === "Use" || option === "Collect") && bankChest(event)) event.handled = true;
 }
 
+/** "bank:booth-closed": an item used on the chest gets the same words (rsprox 237/04108 tick 266). */
+function refuseItems(request) {
+  if (request.item && bankChest(request)) request.closed = request.answered = true;
+}
+
 /** Minimus's first talk is his introduction (and lets you through the tunnel). */
 function minimusVariant({ player, npcId }) {
   if (npcId !== Shared.NPC.MINIMUS_LOBBY || hadIntro(player)) return null;
@@ -158,6 +163,7 @@ module.exports = function registerColosseumLobby(api) {
   api.onObjectInteraction(Shared.OBJECT.TUNNEL, { Enter: tunnel });
   // Ahead of the generic bank and collection-box handlers, which would otherwise answer first.
   api.onBeforeObjectInteraction(gateBankChest);
+  api.onCustomEvent("bank:booth-closed", refuseItems);
   api.onNpcDialogueVariant(minimusVariant);
   api.onCustomEvent("npc-dialogue:line", fillRank);
   api.onCustomEvent("colosseum:has-rank", answerHasRank);

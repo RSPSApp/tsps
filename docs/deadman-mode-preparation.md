@@ -178,7 +178,7 @@ Also: a kill in a single-combat zone gives the killer 1 minute (100 ticks) in wh
 
 Nobody can attack another player inside a raid (the Chambers of Xeric, the Theatre of Blood, the Tombs of Amascut, The Fractured Archive) or a Barbarian Assault game: the Wiki calls "the Barbarian Assault active minigame area and the raid dungeons" the only places outside guarded areas without PvP. Their lobbies and entrances stay open to attack.
 
-Not done: the 500,000 risk near a Deadman chest (chest slice), guards patrolling the town and being attackable only by skulled players, Wizguard damage (the Wiki gives none), multicombat zones, teleporting away also ending the kill grace period (Wiki update history), the client's `deadman_guarded_mode` varbit (12425, not sent), and one guard and one Wizguard spawned next to the player instead of the real guard NPCs.
+Not done: the 500,000 risk near a Deadman chest (chest slice), guards patrolling the town and being attackable only by skulled players, Wizguard damage (the Wiki gives none), multicombat zones, the client's `deadman_guarded_mode` varbit (12425, not sent), and one guard and one Wizguard spawned next to the player instead of the real guard NPCs.
 
 ## Small rules (`deadman/Rules.DeadmanMode.js`)
 

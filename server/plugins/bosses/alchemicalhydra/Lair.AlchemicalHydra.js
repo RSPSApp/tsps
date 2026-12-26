@@ -16,7 +16,8 @@
  * - leaving the chamber (the door after a kill, a teleport, death, a dropped connection) ends it,
  *   the Hydra and its pools, currents and fires with it; a player whose connection drops inside
  *   comes back outside;
- * - the Hydra only takes damage from a player on a hydra Slayer task.
+ * - the Hydra only takes damage from a player on a hydra Slayer task;
+ * - the dungeon's extreme heat burns in the chamber too, without the boots or the diary's reward (Wiki).
  */
 const Common = require("./Common.AlchemicalHydra");
 const { Fight, logHitpointsChange } = require("./Fight.AlchemicalHydra");
@@ -154,6 +155,8 @@ function defineAreaClass() {
     process(mobile) {
       if (mobile === this.lair.player) {
         this.lair.tick();
+        // The dungeon's hot floor (KaruulmSlayerDungeon.plugin.js) runs on in here.
+        Common.api.emitCustomEvent("karuulm-dungeon:heat", { player: mobile.getAsPlayer() });
         return;
       }
       if (mobile !== this.lair.hydra) return;

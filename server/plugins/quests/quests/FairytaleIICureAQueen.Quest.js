@@ -1207,6 +1207,10 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
     // Cache DB unstartedstate is inclusive: 0..10 precedes acceptance; the start hook sets 20.
     startedValue: STAGE_INVESTIGATING,
     completionValue: STAGE_COMPLETE,
+    completionJingleId: 154,
+    completionJingleLengthMs: 5869,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
     questPoints: 2,
     xpRewards: [
       { skillId: Skill.HERBLORE.getIndex(), amount: 3500, label: "Herblore" },

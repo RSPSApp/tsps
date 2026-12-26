@@ -7,6 +7,20 @@ before(() => h.setup([[3222, 3218]]));
 after(() => h.teardown());
 
 for (const [key, model, amount, cue, duration, rewards, at = [78, 128], title] of [
+  // 76ed4c1bc7d24db79b4ea413ff6be017 t5116
+  ["desert_treasure_i", 4675, 0, 153, 9955, ["3 Quest Points", "20,000 Magic XP", "Ability to use", "Ancient Magicks"], [78, 125], "You have completed Desert Treasure I!"],
+  // c0a13f5c367f463f9e9a3d554be12b4a t18821
+  ["eagles_peak", 10092, 0, 152, 6325, ["2 Quest Points", "2,500 Hunter XP", "Eagle Transport Access", "Ability to use Box Traps"], [76, 128], "You have completed Eagles' Peak!"],
+  // 5ec3ef854ec5496cb5149b778364657c t4469
+  ["dream_mentor", 11154, 0, 152, 6325, ["2 Quest Points", "New Lunar Spells", "15,000 Hitpoints XP", "10,000 Magic XP", "A Dreamy Lamp"], [77, 128], "You have completed Dream Mentor!"],
+  // bd5a527fbe1c408c8bb1e6e1f34b54b9 t9183
+  ["fairytale_ii_cure_a_queen", 9021, 0, 154, 5869, ["2 Quest Points", "3,500 Herblore XP", "2,500 Thieving XP", "Fairy Ring Access", "An Antique Lamp"], [78, 128], "You have completed Fairytale II - Cure a Queen!"],
+  // 8034ff95a06a4edab1d5749a82a9639f t3852
+  ["underground_pass", 1492, 0, 152, 6325, ["5 Quest Points", "3,000 Agility XP", "3,000 Attack XP", "Use of the Iban Blast spell", "Iban's Staff"], [78, 128], "You have completed Underground Pass!"],
+  // 179baf6748454011ad1770edf5cf495f t11830
+  ["forgettable_tale", 6113, 0, 152, 6325, ["2 Quest Points", "5,000 Farming XP", "5,000 Cooking XP", "2 Mature Dwarven Stouts"], [74, 128], "You have completed Forgettable Tale..."],
+  // e56637e7af85445dae01523129a7e314 t2110
+  ["zogre_flesh_eaters", 4818, 0, 154, 5869, ["1 Quest Point", "2,000 Ranged XP", "2,000 Fletching XP", "2,000 Herblore XP", "Ability to make Relicym's Balm", "Ability to make Brutal Arrows"], [73, 127], "You have completed Zogre Flesh Eaters!"],
   // 0aa6caa37b274465b89edc1f63b2a2e1 t4152
   ["between_a_rock", 4567, 0, 152, 6325, ["2 Quest Points", "5,000 Defence XP", "5,000 Mining XP", "5,000 Smithing XP", "A Rune Pickaxe"], [78, 128], "You have been Between a Rock!"],
   // e8f98858bda646abb57ad2bc9351e800 t3164
@@ -101,6 +115,7 @@ for (const [key, model, amount, cue, duration, rewards, at = [78, 128], title] o
     assert.equal(h.quest().complete(f.player), true);
     assert.equal(h.quest().complete(f.player), false);
     assert.equal(f.player.getInventory().getAmount(model), amount);
+    if (key === "forgettable_tale") assert.equal(f.player.getInventory().getAmount(5747), 2);
     if (key === "lunar_diplomacy") assert.equal(f.player.getInventory().getAmount(9075), 50);
     if (key === "prince_ali_rescue") assert.equal(f.player.getInventory().getAmount(995), 700);
     if (title) assert.deepEqual(f.calls.filter(c => c.name === "sendString" && c.args[1] === ((153 << 16) | 4)).map(c => c.args[0]), [title]);

@@ -11049,6 +11049,7 @@
             "server/plugins/quests/QuestRuntime.js"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/c0a13f5c367f463f9e9a3d554be12b4a/?from=18819&to=18823#t18821 shows completion model 10092 at zoom 400, position (76, 128), jingle 152 for 6325 ms. Title and reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "PR #447 (bf3c8efb): ported in server/plugins/quests/quests/EaglesPeak.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "No plugin exists; greenfield. Model the item-on-object NPC interactions on ErnestTheChicken.plugin.js (ferret trap + eagle lair).",
             "Transcript page is \"Eagles' Peak\"; catching a ferret needs an NPC spawn and a hunting interaction the skill layer may own (Hunter.plugin.js absent).",
@@ -28854,6 +28855,7 @@
             "server/tests/conductor-after-story-forgettable-tale.test.cjs"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/179baf6748454011ad1770edf5cf495f/?from=11828&to=11832#t11830 shows completion model 6113 at zoom 400, position (74, 128), jingle 152 for 6325 ms. Title and reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Synced with tsps main e811aff0c (15 October 2026): Registered quest stages, transcript dialogue handlers, world objectives, journal and once-only completion rewards are implemented in the current quest module.",
             "Quest objectives remain partial where the module documents substituted puzzles, travel, followers or encounters; completion alone is not treated as full OSRS equivalence.",
             "Documented implementation limits: - The tunnel's cart platforms and junction interface are not on this server's map (only Room 1's machinery/box/cart, the listening room, the archive and the cave entrances are placed). The nine junction configurations are compressed into one solve per chasm: search the box for stones, use the machinery, then ride the cart. - The secret minecart object is not placed at the Keldagrim station; once the director has the boarding removed, the southern cart conductor sends the player into the tunnel. - Cutscenes play their transcript lines and move the player; no camera/interface effects. - The Keldagrim pot and rake ground spawns are the world's; a beer glass must be brought (pouring the barrel needs one). - The King's Axe Inn barman's post-brewing line is not wired (hijacking his normal pub menu would stop beer sales); the Laughing Miner barmaid's lost-stout replacement is. - Kelda hops grow and the stout ferments in 15 minutes; agent:advance-time moves it.",
@@ -49552,6 +49554,7 @@
             "server/tests/zogre-flesh-eaters-capture.test.cjs"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/e56637e7af85445dae01523129a7e314/?from=2108&to=2112#t2110 shows completion model 4818 at zoom 400, position (73, 127), jingle 154 for 5869 ms. Title and reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Landed on tsps main in PR #198 (f17647f9): server/plugins/quests/quests/ZogreFleshEaters.Quest.js is loaded by Quests.plugin.js and owns persisted quest stages, transcript variants/conditions, gameplay hooks, journal and completion rewards.",
             "Superseded by the 2026-11-18 note below (the cutscene camera, entry event, barricade climb, stairs, doors, balm and prism sale are now played). Remaining parity: the Jiggig cutscene camera and the blackened-area entry event are not played; the barricade climb, cave stairs and tomb-door movement rely on the generic object/teleport plugins (only the door key check and its transcript are wired here); the cup of tea is a ground item, so pouring is wired through item-on-ground-item (plus a raw 4838 object fallback); Relicym's balm mixing and brutal-arrow fletching are not reproduced (only the reward unlocks); Slash Bash is spawned owner-only with no disease/despawn simulation; the \"grows weary\" flee/despawn message is not triggered; the black-prism 2,000 coin sale to Zavistic is not wired.",
             "PR #417 (78214015): the quest audit (#410) replayed all 73 ported quests; systemic fixes (ground-items.json loaded, onNpcDeath killer, scoped dialogue/condition/object hooks, rev-241 object ids, completion scroll) make this one completable by normal play.",
@@ -52128,6 +52131,7 @@
             "server/plugins/quests/fairytaleii/Journal.FairytaleIICureAQueen.js"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/bd5a527fbe1c408c8bb1e6e1f34b54b9/?from=9181&to=9185#t9183 shows completion model 9021 at zoom 400, position (78, 128), jingle 154 for 5869 ms. Title and reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "PR #447 (bf3c8efb): ported in server/plugins/quests/quests/FairytaleIICureAQueen.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "No plugin exists yet; model the multi-plane investigation on server/plugins/quests/quests/RestlessGhost.Quest.js and the fairy-ring/portal content.",
             "The 'Fairytale II - Cure a Queen' page in npc-dialogues.json carries 31 variants ('starting-off-talking-to-martin'); source ids/slugs from npc-dialogue-index.json.",
@@ -58237,6 +58241,7 @@
             "server/plugins/quests/undergroundpass/Talk.UndergroundPass.js"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/8034ff95a06a4edab1d5749a82a9639f/?from=3850&to=3854#t3852 shows completion model 1492 at zoom 400, position (78, 128), jingle 152 for 6325 ms. Title and reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Landed on tsps main in PR #198 (f17647f9): server/plugins/quests/quests/UndergroundPass.Quest.js is loaded by Quests.plugin.js and owns persisted quest stages, transcript variants/conditions, gameplay hooks, journal and completion rewards.",
             "Remaining parity: the pass tile map is not reproduced, so obstacle interactions show the transcript words and advance the stage instead of teleporting; the unicorn boulder is folded into the smashed cage; the grid-tile maze, Iban's bolt pattern and the soulless bite damage are not simulated. Source: LostCity quest_upass (pinned in issue #196).",
             "PR #417 (78214015): the quest audit (#410) replayed all 73 ported quests; systemic fixes (ground-items.json loaded, onNpcDeath killer, scoped dialogue/condition/object hooks, rev-241 object ids, completion scroll) make this one completable by normal play.",
@@ -58765,6 +58770,7 @@
             "server/tests/smoke-overlay.test.cjs"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/76ed4c1bc7d24db79b4ea413ff6be017/?from=5114&to=5118#t5116 shows completion model 4675 at zoom 400, position (78, 125), jingle 153 for 9955 ms. Title and reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Missing entirely: status is todo and no DesertTreasureI.plugin.js exists. Model the file on DragonSlayer.plugin.js (four dungeons and four bosses).",
             "Transcript page \"Desert Treasure I\" is present in server/data/definitions/npc-dialogues.json (108 variants, first \"enchanting-the-mirrors-talking-to-asgarnia-without-the-required-quests\"); npc-dialogue-index.json keys each cache npc id to that page/variant, so selectVariant must branch on npcId + quest stage.",
             "registerQuest needs varpId, startedValue and completionValue; this slice carries no varp ids, so read the quest's VarPlayer from RuneLite VarPlayerID or the cache before calling it (never reuse another quest's varp).",
@@ -58936,6 +58942,7 @@
             "server/tests/dream-mentor-cyrisus-bank.test.cjs"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/5ec3ef854ec5496cb5149b778364657c/?from=4467&to=4471#t4469 shows completion model 11154 at zoom 400, position (77, 128), jingle 152 for 6325 ms. Title and reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Synced with tsps main e811aff0c (15 October 2026): Registered quest stages, transcript dialogue handlers, world objectives, journal and once-only completion rewards are implemented in the current quest module.",
             "Quest objectives remain partial where the module documents substituted puzzles, travel, followers or encounters; completion alone is not treated as full OSRS equivalence.",
             "Documented implementation limits: - Cyrisus keeps one cave model through the recovery; the cache's waking and sitting forms (3466/3467) are not swapped in. - Cyrisus's bank is not a real container: 'Bird's-Eye' Jack hands over the chest and the player stores the armour in it (item on item). The \"Using the bank\" menu option does nothing. - The world's Jack at 2099,3921 stands on the unwalkable bank counter, so the quest spawns its own owner-only Jack on the bank floor at 2099,3919 while stages 16-29 run (same pattern as Lunar Diplomacy's Baba Yaga/Jack). - NPC Contact reaches Cyrisus during the armour errand until the player has the chest (\"gearing-up-astral-contacting-cyrisus\"); \"gearing-up-showing-him-gear-through-astral-contact\" never plays, so the gear check itself is in person. - The fight is one owner-only boss at a time in the Dream World arena (1824,5144-5152,2). A Doubt is not summoned, the overhead dialogue variants are not played, and the arena's one static Inadequacy (1823,5149,2) is removed on entry and respawned on leaving. - \"Our lives\" has no Read text, and the vial/potion handovers use plain game messages.",

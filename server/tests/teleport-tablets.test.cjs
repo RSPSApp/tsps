@@ -16,6 +16,7 @@ function recordingPlayer() {
     const log = (entry) => ticks[ticks.length - 1].push(entry);
     const player = {
         getMovementQueue: () => ({
+            resetFollow: () => {},
             setBlockMovement: (blocked) => {
                 log(blocked ? 'locked' : 'free');
                 return { reset: () => {} };

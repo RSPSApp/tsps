@@ -118,6 +118,7 @@ function setup() {
   let teleporting = false;
   const movement = {
     reset() { return this; },
+    resetFollow() {},
     setBlockMovement() { return this; },
     handleRegionChange() {},
     isMovementBlocked: () => false,

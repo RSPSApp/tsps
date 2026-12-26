@@ -18,7 +18,7 @@ const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
 
-/** Barbarian Village: open ground, and 100 tiles from either landing. */
+/** Barbarian Village, 100 tiles from either landing: a tile nobody can walk from, and no case at it walks. */
 const AT = { x: 3109, y: 3424 };
 const LOC = { x: 3110, y: 3424 };
 const SPELLS = { "Varrock Teleport": 3, "Lumbridge Home Teleport": 25 };
@@ -217,6 +217,23 @@ for (const [spell, begin] of Object.entries(LONG_CASTS)) {
     });
   }
 }
+
+test("a home teleport ends the following: the leader walks off and the cast still lands", async (t) => {
+  const f = actor(t, [], { x: 3212, y: 3424 }), leader = actor(t, [], { x: 3213, y: 3424 });
+  await send(f, { type: "player_option", index: leader.p.getIndex(), option: 3 });
+  tick();
+  assert.equal(f.p.getFollowing(), leader.p);
+  const from = f.p.getLocation().clone();
+  await cast(f, "Lumbridge Home Teleport");
+  assert.equal(f.p.getFollowing(), null);
+  tick();
+  await send(leader, { type: "move", worldX: 3213, worldY: 3429, modifierFlags: 0 });
+  for (let i = 0; i < 12; i++) tick();
+  assert.ok(leader.p.getLocation().getDistance(from) > 3, "the leader is gone");
+  assert.ok(f.p.getLocation().equals(from), "the caster stays");
+  for (let i = 0; i < 13; i++) tick();
+  assert.ok(f.p.getLocation().isWithinDistance(new core.Location(3222, 3218, 0), 5), "it lands");
+});
 
 test("a teleport to the tile the player already stands on ends their work too", async (t) => {
   luck(t);

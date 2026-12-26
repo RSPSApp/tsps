@@ -72,7 +72,7 @@ function player(varbits = {}) {
     getLocation: () => location,
     setLocation: (to) => { location = to; },
     moveTo: (to) => { location = to; log.push([tick, "tele", to.getX(), to.getY()]); },
-    getMovementQueue: () => ({ reset() { return this; }, setBlockMovement() { return this; } }),
+    getMovementQueue: () => ({ reset() { return this; }, setBlockMovement() { return this; }, resetFollow() {} }),
     getForceMovement: () => null,
     setForceMovement() {},
     getSkillAnimation: () => -1,

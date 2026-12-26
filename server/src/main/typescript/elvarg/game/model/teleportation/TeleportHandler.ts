@@ -216,13 +216,14 @@ export class TeleportHandler {
 
     /**
      * What the player was doing ends as their teleport starts, a full stop as `Player.stopAction` is: every task keyed
-     * to them (a make-X loop, a route to a loc or an NPC) and a repeating action held outside the task keys (a chop, a
-     * catch, a smelt). osrs-docs, Entity Interactions - Interruptions, lists a teleport the player makes; its Queues page
+     * to them (a make-X loop, a route to a loc or an NPC), whom they follow, and a repeating action held outside the task
+     * keys (a chop, a catch, a smelt). osrs-docs, Entity Interactions - Interruptions, lists a teleport the player makes; its Queues page
      * has a make-X loop end whenever an interface closes, as a teleport closes them.
      */
     public static endActions(player: Player): void {
         player.getSkillManager().stopSkillable();
         TaskManager.cancelTasks(player.getIndex());
+        player.getMovementQueue().resetFollow();
         player.interactionCleared("teleport");
     }
 

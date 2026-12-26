@@ -41,6 +41,7 @@ function recordingPlayer(at = new Location(3222, 3218, 0)) {
         getMovementQueue: () => ({
             size: () => queued,
             reset: () => { resets++; },
+            resetFollow: () => {},
             setBlockMovement: (blocked) => (log(blocked ? 'locked' : 'free'), { reset: () => {} }),
         }),
         isRegistered: () => true,

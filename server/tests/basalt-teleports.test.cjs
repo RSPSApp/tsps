@@ -110,7 +110,7 @@ test('the basalt teleport plays out as in the captures, tick by tick', (t) => {
   Sounds.sendSound = (_player, sound) => log(`sound ${sound.getId()}`);
   t.after(() => { Sounds.playAreaSoundAt = playAreaSoundAt; Sounds.sendSound = sendSound; });
   const player = {
-    getMovementQueue: () => ({ setBlockMovement: (blocked) => { log(blocked ? 'locked' : 'free'); return { reset: () => {} }; }, reset: () => {} }),
+    getMovementQueue: () => ({ setBlockMovement: (blocked) => { log(blocked ? 'locked' : 'free'); return { reset: () => {} }; }, reset: () => {}, resetFollow: () => {} }),
     getSkillManager: () => ({ stopSkillable: () => {} }),
     getIndex: () => 1,
     interactionCleared: () => {},

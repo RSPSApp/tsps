@@ -12243,6 +12243,7 @@
             "server/tests/fishing-contest-capture.test.cjs"
           ],
           "devNotes": [
+            "Normal world rev 243 https://rsprox.com/recordings/3c2b27edff574d7d80fbd9f9d85d1f32/?from=5334&to=5336#t5335 shows completion jingle 152 with length 6325 ms. The server now sends that length instead of zero. The scroll test covers the title, item placement and reward lines. Live playback unchecked.",
             "2026-12-21, fix/contest-pass (#784): The initial pass appears in an item box. Continue gives the pass and starts Fishing Contest. Vestri capture https://rsprox.com/recordings/4562c610668e49d4937365bd039b972d/?from=528&to=536#t530. Headless qh728-q041 covers the shared dwarf dialogue, cancellation and full inventory. Replacement passes unchanged. All four statuses unchanged.",
             "Ported in server/plugins/quests/quests/FishingContest.Quest.js (transcript-driven variant selection, conditions and hand-ins); see the file header for documented gaps.",
             "2026-12-21, fix/bonzo-manual (#784): On the manual raw-carp route Bonzo waits nine ticks after the wait box closes. Talk-to during the pause (tick 928) leaves the handover on schedule. Talk-to once the handover opens restarts the chat. Animation 832 accompanies the handover and Continue exchanges the carp for the trophy with the winner line. https://rsprox.com/recordings/4562c610668e49d4937365bd039b972d/?from=916&to=938#t929. Headless qh728-q041 covers timing, interrupted handovers and retry. Cooked carp and automatic results are outside this change. All four statuses unchanged.",
@@ -18418,6 +18419,7 @@
             "server/plugins/quests/QuestRuntime.js"
           ],
           "devNotes": [
+            "Normal world rev 241 https://rsprox.com/recordings/d9f9946d29f5480cb840e58bbc5e2c43/?from=1753&to=1755#t1754 shows completion jingle 152 with length 6325 ms. The server now sends that length instead of zero. The scroll test covers the title, item placement and reward lines. Live playback unchecked.",
             "PR #447 (bf3c8efb): ported in server/plugins/quests/quests/RagAndBoneManI.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "No plugin exists; greenfield. Model the multi-item collection and in-progress counts on SheepShearer.plugin.js / WitchsPotion.plugin.js.",
             "Transcript page is \"Rag and Bone Man I\"; the bones are drops from specific creatures - use npc-drops.json, and clean the quest-only bones on completion.",
@@ -46377,6 +46379,7 @@
             "server/data/definitions/npc-dialogue-index.json"
           ],
           "devNotes": [
+            "Normal world rev 242 https://rsprox.com/recordings/c5ebcfaaf93d46f9bb935590bfaf8742/?from=16651&to=16653#t16652 shows completion jingle 154 with length 5869 ms. The server now sends that length instead of zero. The scroll test covers the title, item placement and reward lines. Live playback unchecked.",
             "Main 63592d406: #1237 opens the KURT combination lock before the generic door handler. Fix to credited content; native live checks still pending.",
             "Ported in server/plugins/quests/quests/TribalTotem.Quest.js (transcript-driven variant selection, conditions and hand-ins); see the file header for documented gaps.",
             "The 'Tribal Totem' page in npc-dialogues.json carries 20 variants ('getting-started-talking-to-kangai-mau'); source ids/slugs from npc-dialogue-index.json.",
@@ -48617,6 +48620,7 @@
             "server/plugins/objects/Doors.plugin.js"
           ],
           "devNotes": [
+            "Normal world rev 241 https://rsprox.com/recordings/e5579b81dc9c42dcace916ba2d46b71b/?from=2187&to=2189#t2188 shows completion jingle 154 with length 5869 ms. The server now sends that length instead of zero. The scroll test covers the title, item placement and reward lines. Live playback unchecked.",
             "Main 688f96a69: #1401 the bookcase is searchable again behind Tourist Trap's generic hook.",
             "Main 21a2a1daa: #1187 fixes rope crossings surviving the normal interaction queue reset and handles both raw/roped rock IDs. Existing walkable raft landing, Hudon talk range, downstream River Swim routing and dungeon door/collision paths are covered by focused regressions.",
             "This records fixes to an already-credited implementation, not a fresh complete native Waterfall route or additional score.",
@@ -56896,6 +56900,7 @@
             "server/plugins/quests/QuestRuntime.js"
           ],
           "devNotes": [
+            "Normal world rev 243 https://rsprox.com/recordings/d84ce3d49fd646b3863963e1fb568f2a/?from=11465&to=11467#t11466 shows completion jingle 152 with length 6325 ms. The server now sends that length instead of zero. The scroll test covers the title, item placement and reward lines. Live playback unchecked.",
             "PR #447 (bf3c8efb): ported in server/plugins/quests/quests/RagAndBoneManII.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "Missing entirely: status is todo and no RagAndBoneManII.plugin.js exists. Model the file on CooksAssistant.plugin.js (collect-and-hand-in) and Pickable.plugin.js.",
             "Transcript page \"Rag and Bone Man II\" is present in server/data/definitions/npc-dialogues.json (4 variants, first \"talking-to-the-odd-old-man-without-any-bones\"); npc-dialogue-index.json keys each cache npc id to that page/variant, so selectVariant must branch on npcId + quest stage.",
@@ -60544,6 +60549,7 @@
             "server/tests/legends-bowl-anvil.test.cjs"
           ],
           "devNotes": [
+            "Normal world rev 243 https://rsprox.com/recordings/e3c9417b978a45c0ba8c3d662e8fe1f9/?from=3003&to=3005#t3004 shows completion jingle 153 with length 9955 ms. The server now sends that length instead of zero. The scroll test covers the title, item placement and reward lines. Live playback unchecked.",
             "Landed on tsps main in PR #198 (f17647f9): server/plugins/quests/quests/LegendsQuest.Quest.js is loaded by Quests.plugin.js and owns persisted quest stages, transcript variants/conditions, gameplay hooks, journal and completion rewards.",
             "Remaining parity: - The cave trials between the entrance and the lower caves are compressed: the outer gate, mining boulders, strength gates and jagged wall are wired, but the gem puzzle is skipped. Inserting the five S.M.E.L.L. runes in the marked wall opens the way and grants the Book of Binding directly (OSRS spawns it in the gem room); the gem room itself is not reproduced. - The magic trial gate accepts any orb item instead of the Charge Orb spell. - The Yommi tree's 50-tick rot timers are not reproduced; the tree stays felled/trimmed/totem-carved until used. The dead/rotten variants are only reached by chopping an existing rotten object. - The heroes' crystal pieces are granted on their death (they are present in data/definitions/npc-spawns.json); the crystal is fused in the furnace. - Nezikchened, Echned Zekin, Viyeldi and Gujuo are spawned owner-only when the quest reaches them (they are not cache map spawns in this server). - Radimus Erkle's world spawn ids (10712/10713) are not in the dialogue index, so his Talk-to/item-on-NPC paths start the \"Legends' Quest\" page directly through startTranscript. - The requirement check reads quest points, the four prerequisite quests (Family Crest, Heroes' Quest, Shilo Village, Underground Pass) and the ten level-50 skills from the shared player attributes. - Radimus's four training rewards are granted from the guild training menu (7,650 XP each); the completion scroll lists them as an other-reward.",
             "PR #417 (78214015): the quest audit (#410) replayed all 73 ported quests; systemic fixes (ground-items.json loaded, onNpcDeath killer, scoped dialogue/condition/object hooks, rev-241 object ids, completion scroll) make this one completable by normal play.",

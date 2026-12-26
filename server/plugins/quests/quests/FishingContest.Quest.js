@@ -1367,6 +1367,7 @@ module.exports = function registerFishingContestQuest(api) {
     scrollItemZoom: 400,
     scrollItemPosition: [78, 128],
     completionJingleId: 152,
+    completionJingleLengthMs: 6325,
     otherRewards: ["Access to the White Wolf Mountain tunnel"],
     rewardText: ["1 Quest Point", "2,437 Fishing XP", "Access to the White Wolf", "Mountain Tunnel"],
     buildJournal,

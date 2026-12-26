@@ -152,6 +152,18 @@ for (const [key, model, amount, cue, duration, rewards, at = [78, 128], title] o
   ["the_corsair_curse", 273, 0, 154, 5869, ["2 Quest Points", "1,200 Firemaking XP", "Corsair Cove Bank Access"]],
   // 330b02ca0a9646df8d0e97fc3a0cac20 t7925
   ["vampyre_slayer", 1549, 0, 154, 5869, ["3 Quest Points", "4,825 Attack XP"]],
+  // Rev 241 e5579b81dc9c42dcace916ba2d46b71b t2188
+  ["waterfall_quest", 296, 0, 154, 5869, ["1 Quest Point", "13,750 Strength XP", "13,750 Attack XP", "2 Diamonds", "2 Gold Bars", "40 Mithril Seeds"], [78, 128], "You have completed the Waterfall Quest!"],
+  // Rev 243 3c2b27edff574d7d80fbd9f9d85d1f32 t5335
+  ["fishing_contest", 26, 0, 152, 6325, ["1 Quest Point", "2,437 Fishing XP", "Access to the White Wolf", "Mountain Tunnel"], [78, 128], "You have completed Fishing Contest!"],
+  // Rev 242 c5ebcfaaf93d46f9bb935590bfaf8742 t16652
+  ["tribal_totem", 1857, 0, 154, 5869, ["1 Quest Point", "1,775 Thieving XP", "5 Swordfish"], [78, 128], "You have completed Tribal Totem!"],
+  // Rev 243 e3c9417b978a45c0ba8c3d662e8fe1f9 t3004
+  ["legends_quest", 750, 0, 153, 9955, ["4 Quest Points", "Access to the Legends' Guild", "Four lots of 30,000 XP in any", "skill"], [74, 128], "You have completed the Legends' Quest!"],
+  // Rev 241 d9f9946d29f5480cb840e58bbc5e2c43 t1754
+  ["rag_and_bone_man_i", 7813, 0, 152, 6325, ["1 Quest Point", "500 Cooking XP", "500 Prayer XP"], [78, 128], "You have completed Rag and Bone Man I!"],
+  // Rev 243 d84ce3d49fd646b3863963e1fb568f2a t11466
+  ["rag_and_bone_man_ii", 7917, 1, 152, 6325, ["1 Quest Point", "5,000 Prayer XP", "A Ram Skull Helm", "A Bonesack"], [78, 128], "You have completed Rag and Bone Man II!"],
 ]) {
   test(`${key} shows the recorded model and reward lines once`, t => {
     h.key = key;

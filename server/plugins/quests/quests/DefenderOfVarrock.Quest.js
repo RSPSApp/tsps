@@ -132,6 +132,7 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
   const FAMILY_PEST_KEY = "family_pest";
   const CURSE_OF_ARRAV_KEY = "curse_of_arrav";
   const CURSE_ELIAS_DEPARTS = 42; // its "Elias departs."
+  const CURSE_CAUGHT = 52; // from the heart on: Zemouregal has caught the player (53)
   const CURSE_ELIAS_RETURNS = 56; // he brings the player back to the oasis after the heist
 
   const BIT_ENTERED_BASE = 1 << 0;
@@ -719,7 +720,7 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
 
   /**
    * Where The Curse of Arrav has him: the Uzer Oasis until "Elias departs." (its stage 42), then the
-   * heist, the oasis again after the rescue (Quest Helper: "Talk to Elias to finish the quest." at
+   * heist, nowhere from Zemouregal's catching the player on, the oasis again after the rescue (Quest Helper: "Talk to Elias to finish the quest." at
    * 3505,3037), and nowhere once it is complete ("I intend to go to ground for this one."). In the rsprox
    * recordings all 88 accounts that had finished it have 7, and 120 of 122 that had not started it have 5.
    */
@@ -728,7 +729,8 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
     api.emitCustomEvent("quest:is-complete", curse);
     if (curse.complete) return VIS_DEPARTED;
     api.emitCustomEvent("quest:get-stage", curse);
-    return curse.stage >= CURSE_ELIAS_DEPARTS && curse.stage < CURSE_ELIAS_RETURNS ? VIS_HEIST : VIS_OASIS;
+    if (curse.stage < CURSE_ELIAS_DEPARTS || curse.stage >= CURSE_ELIAS_RETURNS) return VIS_OASIS;
+    return curse.stage < CURSE_CAUGHT ? VIS_HEIST : VIS_DEPARTED;
   }
 
   function syncElias(player) {

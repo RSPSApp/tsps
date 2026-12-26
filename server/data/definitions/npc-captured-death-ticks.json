@@ -1046,6 +1046,7 @@
   "13801": {"name":"cave_crawler_ice_2","seq":228,"ticks":2,"seen":64},
   "13988": {"name":"aldarin_guard_m_3","seq":836,"ticks":2,"seen":5},
   "13994": {"name":"aldarin_guard_f_4","seq":836,"ticks":2,"seen":5},
+  "14125": {"name":"coa_mastaba_golem","seq":10779,"ticks":3,"seen":1},
   "14126": {"name":"coa_scarab","seq":11783,"ticks":4,"seen":3},
   "14150": {"name":"rt_summon_elemental_fire","seq":11957,"ticks":3,"seen":29},
   "14151": {"name":"rt_summon_elemental_ice","seq":11951,"ticks":3,"seen":32},

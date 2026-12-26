@@ -239,7 +239,8 @@ hours. The rsprox captures show how:
   "I 'new it were you matey! I remember your kebab stories! 'Ere, have some ob the good
   stuff!".
 - The dropped stack is owner-only with `despawn=18000` ticks (three hours). Tradeable
-  items turn public after the usual 100 ticks (`reveal=100`: a sandwich lady's meat pie in
+  items (between players: a mystery box's flyer too, which the Grand Exchange doesn't sell)
+  turn public after the usual 100 ticks (`reveal=100`: a sandwich lady's meat pie in
   recording 96, Maze runes, feathers and arrows in 1764); untradeable ones never do
   (`neverturnpublic=true`: Drill Demon camo top in 1852, Freaky Forester lederhosen in
   554 and 1757). These are Leagues V recordings; the Wiki statement above is the

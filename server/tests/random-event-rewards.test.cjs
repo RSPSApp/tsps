@@ -51,3 +51,31 @@ test('a random event reward is credited to the collection log once, even when it
   Rewards.give(f.api, f.player, [{ id: 6654, amount: 1 }, { id: I.COINS, amount: 80 }]);
   assert.deepEqual(f.obtains.map((event) => [event.itemId, event.amount]), [[6654, 1], [I.COINS, 80]]);
 });
+
+test('a dropped reward that players can trade is shown to others after 100 ticks, on the Exchange or not', () => {
+  // The definition loader brings the Wiki's player-tradeability.
+  require('../plugins/items/ItemDefinitionLoader.plugin').register({ log() {}, onPlayerLogin() {}, registerContentEndpoint() {} });
+  const { ItemOnGroundManager } = require('../dist/game/entity/impl/grounditem/ItemOnGroundManager');
+  const FLYER = 956, CAMO_TOP = 6654; // a mystery box's flyer; the Drill Demon's untradeable top
+  assert.equal(new Item(FLYER, 1).isTradeable(), false, 'the flyer is not on the Exchange');
+
+  function publicAfterReveal(id, options) {
+    const f = fixture();
+    f.player.getPrivateArea = () => null;
+    f.api.getItemOnGroundManager = () => ItemOnGroundManager;
+    for (let slot = 0; slot < 28; slot++) f.inventory.add(new Item(I.BRONZE_DAGGER));
+    Rewards.give(f.api, f.player, [id], options);
+    const [stack] = ItemOnGroundManager.ownedBy('RewardTest').filter(item => item.getItem().getId() === id);
+    const other = { getUsername: () => 'Passer', getLocation: () => new Location(3222, 3219), getPrivateArea: () => null };
+    const before = ItemOnGroundManager.canSee(other, stack);
+    for (let tick = 0; tick <= ItemOnGroundManager.PUBLIC_REVEAL_DELAY; tick++) stack.process();
+    const after = ItemOnGroundManager.canSee(other, stack);
+    ItemOnGroundManager.deregister(stack);
+    return [before, after];
+  }
+
+  assert.deepEqual(publicAfterReveal(FLYER), [false, true]);
+  assert.deepEqual(publicAfterReveal(I.KEBAB), [false, true]);
+  assert.deepEqual(publicAfterReveal(CAMO_TOP), [false, false]);
+  assert.deepEqual(publicAfterReveal(I.STRANGE_FRUIT, { alwaysPrivate: true }), [false, false]);
+});

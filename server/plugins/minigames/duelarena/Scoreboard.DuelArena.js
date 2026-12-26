@@ -5,11 +5,10 @@
  * pvp_arena_scoreboard. Wiki (Scoreboard (Emir's Arena)): "Records how many fights you've been
  * in"; away from the PvP Arena world it shows the reader's Legacy Duels record. This server has
  * the legacy duels only (DuelArena.plugin.js), so the board shows those. A duel that reaches the
- * arena and has a loser counts a win for one player and a loss for the other: a death, a forfeit,
- * leaving the arena or logging out, including during the 3-2-1 countdown (the plugin's fight
- * stage starts there). When both die in the same tick, the first death processed loses, as the
- * stake settlement already decides. A duel declined before the arena, or one that ends with
- * nobody beaten, counts for neither.
+ * arena and has a loser counts a win for one player and a loss for the other: a death, quitting
+ * or a lost connection, including during the count before the fight. When both die in the same
+ * tick, the first death processed loses, as the stake settlement already decides. A duel
+ * cancelled before the arena, or one that ends with nobody beaten, counts for neither.
  *
  * Not from a recording or the Wiki: the board's wording. The cache's onLoad (script 227, the
  * generic frame script) writes only the title, "Arena Scoreboard"; no cache script reads a var

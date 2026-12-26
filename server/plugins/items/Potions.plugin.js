@@ -847,19 +847,26 @@ function canEat(player, itemId) {
   return pluginApi.emitCanEat(player, itemId) !== false;
 }
 
+/** "food:refused" and "potions:refused" { player, itemId, message }: whoever refused it may have their own line. */
+function refusedLine(event, player, itemId, message) {
+  const refused = { player, itemId, message };
+  pluginApi.emitCustomEvent(event, refused);
+  return refused.message;
+}
+
 /**
  * Why `player` may not drink a dose of `entry` here, as the drink path decides it (the canDrink
  * hooks, the potion's area, food permission, content unlocks, its own canUse); null when they may.
  */
 function drinkPermissionRefusal(player, entry) {
   const itemId = entry.itemId;
-  if (!canDrink(player, itemId)) return "You cannot use potions here.";
+  if (!canDrink(player, itemId)) return refusedLine("potions:refused", player, itemId, "You cannot use potions here.");
   // Wiki (Blighted super restore): blighted potions are refused wherever blighted items are not allowed.
   if (isBlightedItem(pluginApi.core, itemId) && !allowsBlightedItems(pluginApi.core, player)) {
     return "The blighted potion can be used only in the Wilderness.";
   }
   if (entry.potion.area && !inArea(player, entry.potion.area)) return AREA_MESSAGES[entry.potion.area] ?? "You cannot use that here.";
-  if (entry.potion.requiresFoodPermission && !canEat(player, itemId)) return "You cannot eat here.";
+  if (entry.potion.requiresFoodPermission && !canEat(player, itemId)) return refusedLine("food:refused", player, itemId, "You cannot eat here.");
   const permission = { player, itemId, allowed: true, message: null };
   pluginApi.emitCustomEvent("potions:validate-drink", permission);
   if (permission.allowed === false) return permission.message ?? "You cannot use that here.";

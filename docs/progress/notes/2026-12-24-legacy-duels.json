@@ -1,0 +1,9 @@
+{
+  "item": "Minigames/Emir's Arena (Duel Arena)",
+  "note": "2026-12-24, branch fix/legacy-duels, #3387 items 3 to 5: Legacy Duels follow the sixteen in rsprox 1591-1596, 1599, 1600, 1603 and 1604: the options and confirm screens with their lines, refusals, waits, presets and Show Inventories; cancelling; the fight on a copy of the arena with the players' own items; the record, reminders and way out, with what lay on the ground. Stakes stay this server's own (DuelStaking), and can be put up from the inventory beside the window again. Not recorded, so ours: starting below full Hitpoints, the time running out, a lost connection. See docs/emirs-arena.md. Verified by server/tests/legacy-duel.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/minigames/duelarena/LegacyFight.DuelArena.js",
+    "server/plugins/minigames/duelarena/LegacyRules.DuelArena.js",
+    "server/tests/legacy-duel.test.cjs"
+  ]
+}

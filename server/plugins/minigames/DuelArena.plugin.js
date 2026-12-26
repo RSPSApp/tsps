@@ -1,17 +1,24 @@
+/**
+ * The Emir's Arena: Challenge, the Legacy Duel's two screens and its stakes, and the parts in duelarena/.
+ *
+ * A Legacy Duel as captured (rsprox 1591-1604, rev 225.1, October 2024; sixteen duels): "Challenging X...", and
+ * Challenge back opens the options (pvp_arena_legacyduel_options) for both. An option is changed by either: the
+ * other reads "Duel Option change - <name> ON!" and that they should check. Accepting is refused for 3 ticks after a
+ * change; once both have accepted, what the options can't be fought with is said on the screen, or the confirm screen
+ * (pvp_arena_legacyduel_confirm) opens, whose accept waits 4 ticks. Closing either cancels the challenge for both. The
+ * fight is LegacyFight.DuelArena.js, what the options allow LegacyRules.DuelArena.js.
+ * The stakes are this server's own (DuelStaking): live has had none since 2022, and its screens show without them.
+ */
 const { shutRemoteSupplies, PRESETS_AND_RARES } = require("../interface/RemoteSupplies");
+const WindowItems = require("../interface/WindowItems");
 const { CombatFactory } = require("../../src/main/typescript/elvarg/game/content/combat/CombatFactory");
 const { Skill } = require("../../src/main/typescript/elvarg/game/model/Skill");
-const { Location } = require("../../src/main/typescript/elvarg/game/model/Location");
 const { Boundary } = require("../../src/main/typescript/elvarg/game/model/Boundary");
-const { RegionManager } = require("../../src/main/typescript/elvarg/game/collision/RegionManager");
 const { World } = require("../../src/main/typescript/elvarg/game/World");
 const { DuelRule, DuelState } = require("../../src/main/typescript/elvarg/game/content/Duelling");
 const { WORLD_ZONE_BOUNDARIES } = require("../../src/main/typescript/elvarg/game/definition/WorldDefinition");
 const { PlayerStatus } = require("../../src/main/typescript/elvarg/game/model/PlayerStatus");
 const { Equipment } = require("../../src/main/typescript/elvarg/game/model/container/impl/Equipment");
-const { ItemOnGroundManager } = require("../../src/main/typescript/elvarg/game/entity/impl/grounditem/ItemOnGroundManager");
-const { Task } = require("../../src/main/typescript/elvarg/game/task/Task");
-const { TaskManager } = require("../../src/main/typescript/elvarg/game/task/TaskManager");
 const { FLAG_OP1, TYPE_GRAPHIC, TYPE_TEXT, createWidgetGroup } = require("../interface/widgetGroup");
 const { EQUIPMENT_SLOTS, addEquipmentWidgets } = require("../modes/pvp/PresetsWidget.PvpMode");
 const Scoreboard = require("./duelarena/Scoreboard.DuelArena");
@@ -22,11 +29,12 @@ const Stash = require("./duelarena/Stash.DuelArena");
 const Loadouts = require("./duelarena/Loadouts.DuelArena");
 const Battle = require("./duelarena/Battle.DuelArena");
 const UnrankedDuel = require("./duelarena/UnrankedDuel.DuelArena");
+const Rules = require("./duelarena/LegacyRules.DuelArena");
+const LegacyFight = require("./duelarena/LegacyFight.DuelArena");
 const Entering = require("../combat/EnteringInCombat");
 
 // Cache 237: confirmation group 756 and rule config varp 286.
 const ARENA = new Boundary(3326, 3383, 3197, 3295, 0);
-const EXIT = new Location(3366, 3266, 0);
 // The offer stage is server-defined; the cache-native confirmation screen remains group 756.
 const OPTIONS = 30011;
 const CACHE_OPTIONS = 755;
@@ -40,6 +48,41 @@ const CACHE_HIDDEN = [2, 3, 5, 29, 42, 70, 82, 83, 84, 88, 98]
   .map(component => (CACHE_OPTIONS << 16) | component);
 const CONFIRM = 756;
 const MAIN_MODAL_UID = (161 << 16) | 16;
+const SIDE_MODAL_UID = (161 << 16) | 74;
+/** The inventory beside both of the cache's screens, and the if_setevents bits the captures give its slots. */
+const DUEL_SIDE = 268;
+const DUEL_SIDE_EVENTS = 0x120002;
+/** The inventory beside the staking window (interface.equipment_side), with the options that stake from it. */
+const STAKE_SIDE = 85;
+const STAKE_OPTIONS = ["Stake-1", "Stake-5", "Stake-10", "Stake-All", "Stake-X"];
+const STAKE_EVENTS = 1180734;
+/** The options screen's line of text, its two "this is what you have" marks and the presets they belong to. */
+const OPTIONS_STATUS = 83;
+const SAVED_MARK = 91;
+const LAST_MARK = 93;
+const SAVE_PRESET = 89;
+const LOAD_PRESET = 90;
+const LOAD_LAST = 92;
+const WHIP_PRESET = 94;
+const BOXING_PRESET = 96;
+const CONFIRM_STATUS = 49;
+/** Cache scripts the captures run: the opponent's name, a preset's tick, a changed option, a held accept button. */
+const PARTNER_SCRIPT = 209;
+const SET_GRAPHIC_SCRIPT = 44;
+const OPTION_CHANGED_SCRIPT = 6176;
+const HOLD_ACCEPT_SCRIPT = 6213;
+const HOLD_ACCEPT_TICKS = 5;
+const TICKED = 699;
+const UNTICKED = 698;
+const CONFIRM_TEXT_SCRIPT = 6193;
+const OPPONENT_INVENTORY_SCRIPT = 6189;
+const OPPONENT_WORN_SCRIPT = 6190;
+/** The opponent's things on the confirm screen: the two components, the cache enum of the worn slots' own, and Examine. */
+const OPPONENT_INVENTORY = 13;
+const OPPONENT_WORN = 14;
+const OPPONENT_WORN_ENUM = 4387;
+const EXAMINE = 10;
+const EXAMINE_EVENTS = 0x400;
 const UI = {
   ROOT: 0, TITLE: 6,
   YOUR_STAKE_LABEL: 10, OPPONENT_STAKE_LABEL: 11,
@@ -57,7 +100,8 @@ const RULE_ROWS = [
   [37, DuelRule.NO_FOOD, "No Food", 364, 193],
   [38, DuelRule.NO_PRAYER, "No Prayer", 364, 215],
   [39, DuelRule.NO_MOVEMENT, "No Movement", 364, 237],
-  [40, new DuelRule(10, -1), "Obstacles", 364, 259],
+  [40, DuelRule.LOCK_WEAPON, "No Weapon Switching", 364, 259],
+  [41, DuelRule.SHOW_INVENTORIES, "Show Inventories", 364, 281],
 ].map(([component, rule, text, x, y]) => ({ component, rule, text, x, y }));
 const OPTION_RULE_BUTTONS = new Map(RULE_ROWS.map(({ component, rule }) => [component, rule]));
 const RULE_ICON_START = 220;
@@ -75,13 +119,7 @@ const DUEL_INTERFACE = buildDuelInterface();
  */
 const DUEL_OPTION = 1;
 const LOADOUTS_OPTION = Loadouts.LOADOUTS_OPTION;
-const FORFEIT_OPTION = 6;
 const uid = (group, child) => (group << 16) | child;
-const EQUIPMENT_RULES = [
-  DuelRule.NO_HELM, DuelRule.NO_CAPE, DuelRule.NO_AMULET, DuelRule.NO_WEAPON,
-  DuelRule.NO_BODY, DuelRule.NO_SHIELD, DuelRule.NO_LEGS, DuelRule.NO_GLOVES,
-  DuelRule.NO_BOOTS, DuelRule.NO_RING, DuelRule.NO_AMMUNITION,
-];
 const CACHE_RULE_BUTTONS = new Map([
   [30, DuelRule.NO_RANGED], [31, DuelRule.NO_MELEE], [32, DuelRule.NO_MAGIC], [33, DuelRule.NO_SPECIAL_ATTACKS], [34, DuelRule.FUN_WEAPONS], [35, DuelRule.NO_FORFEIT], [36, DuelRule.NO_PRAYER], [37, DuelRule.NO_POTIONS], [38, DuelRule.NO_FOOD], [39, DuelRule.NO_MOVEMENT], [40, DuelRule.LOCK_WEAPON], [41, DuelRule.SHOW_INVENTORIES], [48, DuelRule.NO_HELM], [49, DuelRule.NO_CAPE], [50, DuelRule.NO_AMULET], [51, DuelRule.NO_WEAPON], [52, DuelRule.NO_BODY], [53, DuelRule.NO_SHIELD], [54, DuelRule.NO_LEGS], [55, DuelRule.NO_GLOVES], [56, DuelRule.NO_BOOTS], [57, DuelRule.NO_RING], [58, DuelRule.NO_AMMUNITION],
 ]);
@@ -90,11 +128,10 @@ const requests = new WeakMap();
 const requestDelay = new WeakMap();
 const DUEL_REQUEST_DELAY_TICKS = 4;
 const menuState = new WeakMap();
-const presets = new WeakMap();
-const lastRules = new WeakMap();
-const pendingSafeDeaths = new WeakSet();
+/** The options a player saved, and their last duel's. Live keeps both between visits (rsprox 1591, 1604). */
+const SAVED_OPTIONS_ATTRIBUTE = "duel-arena:saved-options";
+const LAST_OPTIONS_ATTRIBUTE = "duel-arena:last-options";
 const duelIconVisible = new WeakMap();
-const OPPONENT_INVENTORY = 2000; // Server-supplied snapshot used only by the duel confirmation.
 let pluginApi;
 let stakingEnabled = false;
 function enableStaking() { stakingEnabled = true; }
@@ -183,7 +220,7 @@ function renderStakes(player, session) {
       [uid(OPTIONS, component), inventoryId, 4, 7, 1, -1,
         ...["Remove-1", "Remove-5", "Remove-10", "Remove-All", "Remove-X"].map(action => own ? action : "")],
       undefined, undefined, { [inventoryId]: { capacity: 28, slots } })
-      .sendInterfaceFlagsRange(uid(OPTIONS, component), 0, 27, own ? 1180734 : 0);
+      .sendInterfaceFlagsRange(uid(OPTIONS, component), 0, 27, own ? STAKE_EVENTS : 0);
   }
 }
 /** Content may refuse a stake (an Ironman cannot stake); the offer screen itself stays usable. */
@@ -229,6 +266,7 @@ function handleStake(event) {
     if (quantity) offer.set(inventorySlot, item.clone().setAmount(quantity));
     else offer.delete(inventorySlot);
     setRules(session, session.mask);
+    session.changedAt = World.getProcessCycle();
     session.snapshots = session.players.map(snapshot);
     for (const viewer of session.players) renderStakes(viewer, session);
   };
@@ -267,6 +305,14 @@ function nearby(a, b) {
 function hasRule(player, rule) {
   return player.getDueling().getRules()[rule.getButtonId()] === true;
 }
+function opponentOf(session, player) {
+  return session.players.find(p => p !== player);
+}
+/** A player on the Legacy Duel's arena copy, from the arrival until they leave it. */
+function inLegacyFight(player) {
+  return Battle.fightFor(player)?.mode.own === true;
+}
+/** The options as they stand, for both: nobody has accepted these yet. */
 function setRules(session, mask) {
   session.revision = (session.revision ?? 0) + 1;
   session.mask = mask;
@@ -282,18 +328,53 @@ function setRules(session, mask) {
     }
   }
 }
+/** The options screen's line of text. The staking window covers it, so there it is said in the chat. */
+function tellOnOptions(player, text) {
+  if (!stakingEnabled) player.getPacketSender().sendString(text, uid(CACHE_OPTIONS, OPTIONS_STATUS));
+  else if (text) player.sendMessage(text);
+}
+/** Which of the player's own option sets, and of the two presets, these are. */
+function markPresets(player, mask) {
+  if (stakingEnabled) return;
+  const sender = player.getPacketSender();
+  const { whip, boxing } = Common.data.legacy;
+  sender.sendInterfaceDisplayState(uid(CACHE_OPTIONS, SAVED_MARK), mask !== Common.number(player, SAVED_OPTIONS_ATTRIBUTE))
+    .sendInterfaceDisplayState(uid(CACHE_OPTIONS, LAST_MARK), mask !== Common.number(player, LAST_OPTIONS_ATTRIBUTE))
+    .sendInterfaceScript(SET_GRAPHIC_SCRIPT, [uid(CACHE_OPTIONS, WHIP_PRESET + 1), mask === whip ? TICKED : UNTICKED])
+    .sendInterfaceScript(SET_GRAPHIC_SCRIPT, [uid(CACHE_OPTIONS, BOXING_PRESET + 1), mask === boxing ? TICKED : UNTICKED]);
+}
+/** `player` changed the options: the other one is told, and warned not to accept what they haven't read. */
+function changeOptions(session, player, mask, rule = null) {
+  if (mask === session.mask) return;
+  // Whoever pressed keeps their line of text (captured), except the one that says they had accepted.
+  if (session.accepted.has(player)) tellOnOptions(player, "");
+  setRules(session, mask);
+  session.changedAt = World.getProcessCycle();
+  const other = opponentOf(session, player);
+  if (rule) {
+    const on = (mask & rule.getConfigId()) !== 0;
+    if (on && (rule === DuelRule.NO_WEAPON || rule === DuelRule.NO_SHIELD)) {
+      for (const p of session.players) Common.chat(p, Common.CHAT.TRADE, Common.message("noTwoHanded"));
+    }
+    Common.chat(other, Common.CHAT.TRADE, Rules.changeLine(rule, on));
+  }
+  for (const p of session.players) markPresets(p, mask);
+  if (stakingEnabled) return; // its window has none of what follows; the line above is in the chat
+  tellOnOptions(other, Common.message("optionWarning"));
+  const sender = other.getPacketSender();
+  if (rule) sender.sendInterfaceScript(OPTION_CHANGED_SCRIPT, [rule.getButtonId()]);
+  sender.sendInterfaceScript(HOLD_ACCEPT_SCRIPT, [HOLD_ACCEPT_TICKS, uid(CACHE_OPTIONS, 84), uid(CACHE_OPTIONS, 85)]);
+}
 function updateMenu({ player }) {
-  // An unranked fight's arena sets its own options (Battle.DuelArena.js).
+  // A fight's arena sets its own options (Battle.DuelArena.js).
   if (UnrankedDuel.inFight(player)) return;
-  const active = player.getDueling().inDuel();
-  const mode = active ? "fight" : inZone(player) && !Common.arenaClosed(player) ? "offer" : "none";
+  const mode = inZone(player) && !Common.arenaClosed(player) ? "offer" : "none";
   if (menuState.get(player) === mode) return;
   menuState.set(player, mode);
-  player.getPacketSender().sendPlayerOption(DUEL_OPTION, active ? "Attack" : mode === "offer" ? "Challenge" : "", active)
-    .sendPlayerOption(LOADOUTS_OPTION, mode === "offer" ? "Load-outs" : "")
-    .sendPlayerOption(FORFEIT_OPTION, active && !hasRule(player, DuelRule.NO_FORFEIT) ? "Forfeit" : "");
+  player.getPacketSender().sendPlayerOption(DUEL_OPTION, mode === "offer" ? "Challenge" : "", false)
+    .sendPlayerOption(LOADOUTS_OPTION, mode === "offer" ? "Load-outs" : "");
 }
-/** Back from an unranked fight: the Emir's Arena's options again. */
+/** Back from a fight: the Emir's Arena's options again. */
 function refreshMenu(player) {
   menuState.delete(player);
   updateMenu({ player });
@@ -317,7 +398,7 @@ function legacyBusy(player) {
   return sessions.has(player);
 }
 function syncDuelIcon(player) {
-  const visible = inZone(player);
+  const visible = inZone(player) || inLegacyFight(player);
   if (duelIconVisible.get(player) === visible) return;
   const sender = player.getPacketSender();
   if (visible) {
@@ -353,64 +434,63 @@ function resetState(player) {
   requests.delete(player);
   requestDelay.delete(player);
 }
+/** As a trade: when one of them can't be saved, no stake changes hands. */
 function canSettle(session) {
   if (![...session.offers.values()].some(offer => offer.size)) return true;
   const check = { players: session.players, allowed: true };
   pluginApi.emitCustomEvent("persistence:can-save", check);
   return check.allowed;
 }
+/** Theirs again, or won: into the inventory, and what it has no room for beside it until they are out of the arena copy. */
+function give(player, session, owners) {
+  if (!owners.some(owner => session.offers.get(owner).size)) return;
+  const winnings = { player, session, owners, handled: false };
+  pluginApi.emitCustomEvent("duelarena:settle-winnings", winnings);
+  if (winnings.handled) return;
+  const stakes = owner => [...session.offers.get(owner).values()].map(item => item.clone());
+  const won = owners.filter(owner => owner !== player).flatMap(stakes);
+  if (won.length > 0) pluginApi.emitCustomEvent("duelarena:winnings", { player, items: won });
+  WindowItems.hold(player, [...owners.includes(player) ? stakes(player) : [], ...won]);
+  if (!player.isLeavingWorld?.()) pluginApi.emitCustomEvent("window-items:return", { player });
+}
+/** The fight's result: the record, and both stakes to the winner. With nobody beaten each has their own back. */
+function settle(session, loser) {
+  if (sessions.get(session.players[0]) !== session) return;
+  const winner = loser ? opponentOf(session, loser) : null;
+  const wins = winner != null && canSettle(session);
+  // Both links go before anything else: a death, a closed window or a lost connection may come back here.
+  for (const player of session.players) sessions.delete(player);
+  if (winner) pluginApi.emitCustomEvent("duelarena:duel-won", { winner, loser });
+  for (const player of session.players) resetState(player);
+  for (const player of session.players) give(player, session, !wins ? [player] : player === winner ? session.players : []);
+  // Without a winner each has only their own stake back.
+  const saves = wins ? [{ players: session.players }] : session.players.map(player => ({ player }));
+  for (const save of saves) pluginApi.emitCustomEvent("persistence:save", { ...save, reason: "duel-settlement" });
+}
+/** Off before the fight: `player` cancelled it, by any way of closing the screen or by leaving. */
+function cancel(session, player) {
+  for (const p of session.players) sessions.delete(p);
+  Common.chat(player, Common.CHAT.TRADE, Common.message("cancelling"));
+  Common.chat(opponentOf(session, player), Common.CHAT.TRADE, Common.message("cancelled", { name: player.getDisplayName() }));
+  for (const p of session.players) {
+    resetState(p);
+    p.getCombat().reset();
+    p.getPacketSender().sendClientScript(PARTNER_SCRIPT, "");
+    p.getPacketSender().sendInterfaceRemoval();
+    p.setStatus(PlayerStatus.NONE);
+    menuState.delete(p);
+    updateMenu({ player: p });
+  }
+}
+/** Ends a duel at any stage. In the fight `loser` is out and has lost; without one nobody has, and both are out. */
 function end(session, loser) {
   if (sessions.get(session.players[0]) !== session) return;
-  session.task?.stop();
-  const fought = session.stage === "fight";
-  // As a trade: when one of them can't be saved, no stake changes hands.
-  if (fought && loser && !canSettle(session)) loser = undefined;
-  // Remove both links before resetting players: death/close/disconnect may re-enter.
-  for (const player of session.players) sessions.delete(player);
-  // A duel that reached the arena and has a loser: its record (the Emir's Arena scoreboards hear it).
-  const winner = fought && loser ? session.players.find(player => player !== loser) : null;
-  if (winner) pluginApi.emitCustomEvent("duelarena:duel-won", { winner, loser });
-  for (const player of session.players) {
-    if (fought && player.getHitpoints() <= 0) pendingSafeDeaths.add(player);
-    resetState(player);
-    if (fought) resetCombat(player);
-    else player.getCombat().reset();
-    player.getPacketSender().sendInterfaceRemoval();
-    if (fought) {
-      player.resetAttributes();
-      player.moveTo(EXIT.clone());
-    }
-    if (fought && (!loser || player !== loser)) {
-      const owners = loser ? session.players : [player];
-      if (owners.some(owner => session.offers.get(owner).size)) {
-        const winnings = { player, session, owners, handled: false };
-        pluginApi.emitCustomEvent("duelarena:settle-winnings", winnings);
-        if (!winnings.handled) for (const owner of owners) for (const item of session.offers.get(owner).values()) {
-        const inventory = player.getInventory();
-        const fits = item.getDefinition().isStackable()
-          ? (inventory.getFreeSlots() > 0 || inventory.getItems().some(existing => existing.getId() === item.getId()
-            && JSON.stringify(existing.getMeta?.() ?? null) === JSON.stringify(item.getMeta?.() ?? null)))
-            && inventory.getAmount(item.getId()) + item.getAmount() <= 2147483647
-          : inventory.getFreeSlots() >= item.getAmount();
-        if (fits) inventory.add(item.clone(), false);
-        else if (player.isLeavingWorld?.()) player.keepForNextLogin([item]); // Both leave: the second still has the winnings.
-        else {
-          ItemOnGroundManager.registerNonGlobal(player, item.clone());
-          player.sendMessage("Your inventory is full. Your duel stake is on the ground beneath you.");
-        }
-        }
-        if (!winnings.handled) player.getInventory().refreshItems();
-      }
-    }
-    player.setStatus(PlayerStatus.NONE);
-    player.getPacketSender().sendEntityHintRemoval(true);
-    player.sendMessage(loser ? player === loser ? "You lost the duel!" : "You won the duel!" : "Duel declined.");
-    menuState.delete(player);
-    updateMenu({ player });
-  }
-  // Without a loser each has only their own stake back.
-  const saves = loser ? [{ players: session.players }] : session.players.map(player => ({ player }));
-  for (const save of saves) pluginApi.emitCustomEvent("persistence:save", { ...save, reason: "duel-settlement" });
+  if (session.stage !== "fight") return cancel(session, loser ?? session.players[0]);
+  const { fight } = session;
+  if (!fight) return settle(session, loser);
+  if (loser) return fight.forfeit(loser);
+  fight.draw();
+  for (const player of fight.inArena()) fight.exit(player);
 }
 /** "persistence:window-items": a stake leaves the inventory as the fight starts, and is still its owner's until the end. */
 function savedStake({ player, items }) {
@@ -425,6 +505,21 @@ function inventorySnapshot(container) {
   return { capacity: container.capacity(), slots: container.getItems().map((item, slot) =>
     ({ slot, itemId: item.getId(), quantity: item.getAmount() })) };
 }
+/** `value` as the captures colour an opponent's level: green below your own, red above it, white when they are the same. */
+function coloured(value, own) {
+  const colour = value < own ? "0dc10d" : value > own ? "ff0000" : "ffffff";
+  return `<col=${colour}>${value}</col>`;
+}
+function combatLevel(player, other) {
+  return `Combat level: ${coloured(other.getSkillManager().getCombatLevel(), player.getSkillManager().getCombatLevel())}`;
+}
+/** One of the cache's two screens over the main modal, with the inventory beside it. */
+function openScreen(player, layout) {
+  player.getPacketSender().sendConfiguredInterface(layout)
+    .sendSubInterface(SIDE_MODAL_UID, DUEL_SIDE, 0)
+    .sendInterfaceFlagsRange(uid(DUEL_SIDE, 0), 0, 27, DUEL_SIDE_EVENTS);
+  player.setStatus(PlayerStatus.DUELING);
+}
 function showOptions(session, info = "") {
   if (session.snapshots && session.players.some((p, i) => snapshot(p) !== session.snapshots[i])) {
     for (const player of session.players) session.offers.set(player, new Map());
@@ -432,40 +527,51 @@ function showOptions(session, info = "") {
   session.stage = "options";
   setRules(session, session.mask);
   session.snapshots = session.players.map(snapshot);
-  if (!stakingEnabled) {
-    for (const player of session.players) {
-      const other = session.players.find(p => p !== player);
-      player.getPacketSender().sendConfiguredInterface("duel-offer");
-      player.setStatus(PlayerStatus.DUELING);
-      player.getPacketSender().sendString(other.getDisplayName(), uid(CACHE_OPTIONS, 6))
-        .sendString(`Combat level: ${other.getSkillManager().getCombatLevel()}`, uid(CACHE_OPTIONS, 7))
-        .sendString(info, uid(CACHE_OPTIONS, 83));
-      for (const [i, skill] of [Skill.ATTACK, Skill.STRENGTH, Skill.DEFENCE, Skill.HITPOINTS, Skill.RANGED, Skill.PRAYER, Skill.MAGIC].entries()) player.getPacketSender().sendString(String(other.getSkillManager().getMaxLevel(skill)), uid(CACHE_OPTIONS, 10 + i * 3));
-      for (const child of [...CACHE_RULE_BUTTONS.keys(), 86, 87, 89, 90, 92, 94, 96]) player.getPacketSender().sendInterfaceFlags(uid(CACHE_OPTIONS, child), 2);
-      updateMenu({ player });
-    }
-    return;
-  }
   for (const player of session.players) {
-    player.setInterfaceId(OPTIONS);
-    player.getPacketSender()
-      .sendSubInterface(MAIN_MODAL_UID, CACHE_OPTIONS, 0, {
-        hiddenUids: CACHE_HIDDEN,
-        postScripts: [{ scriptId: 227, args: [uid(CACHE_OPTIONS, 1), ""] }],
-      })
-      .sendSubInterface(uid(CACHE_OPTIONS, 0), OPTIONS, 1);
-    // The duel screens leave the sidebar alone: nothing mounts into the side modal
-    // (161:74), so the tabs stay up throughout instead of blinking out here and
-    // back on at the start of the fight. Rule enforcement lives in the onCan* hooks.
-    player.getPacketSender()
-      .sendString(`Dueling with: ${session.players.find(p => p !== player).getDisplayName()}`, uid(OPTIONS, UI.TITLE));
-    player.setStatus(PlayerStatus.DUELING);
-    if (info) player.sendMessage(info);
-    renderStakes(player, session);
-    renderEquipment(player);
-    renderRules(player, session.mask);
+    if (stakingEnabled) showStaking(player, session, info);
+    else showCacheOptions(player, session, info);
     updateMenu({ player });
   }
+}
+function showCacheOptions(player, session, info) {
+  const other = opponentOf(session, player);
+  openScreen(player, "duel-offer");
+  const sender = player.getPacketSender();
+  const [mine, theirs] = [player.getSkillManager(), other.getSkillManager()];
+  sender.sendString(other.getDisplayName(), uid(CACHE_OPTIONS, 6)).sendString(combatLevel(player, other), uid(CACHE_OPTIONS, 7));
+  for (const [i, skill] of [Skill.ATTACK, Skill.STRENGTH, Skill.DEFENCE, Skill.HITPOINTS, Skill.PRAYER, Skill.RANGED, Skill.MAGIC].entries()) {
+    sender.sendString(`${coloured(theirs.getCurrentLevel(skill), mine.getCurrentLevel(skill))}<br>${coloured(theirs.getMaxLevel(skill), mine.getMaxLevel(skill))}`,
+      uid(CACHE_OPTIONS, 10 + i * 3));
+  }
+  tellOnOptions(player, info);
+  for (const child of [...CACHE_RULE_BUTTONS.keys(), CACHE_ACCEPT, CACHE_DECLINE, SAVE_PRESET, LOAD_PRESET, LOAD_LAST, WHIP_PRESET, BOXING_PRESET]) {
+    sender.sendInterfaceFlags(uid(CACHE_OPTIONS, child), 2);
+  }
+  markPresets(player, session.mask);
+}
+/** This server's staking window over the cache's frame, and beside it the inventory the stakes come from. */
+function showStaking(player, session, info) {
+  player.setInterfaceId(OPTIONS);
+  player.getPacketSender()
+    .sendSubInterface(MAIN_MODAL_UID, CACHE_OPTIONS, 0, {
+      hiddenUids: CACHE_HIDDEN,
+      postScripts: [{ scriptId: 227, args: [uid(CACHE_OPTIONS, 1), ""] }],
+    })
+    .sendSubInterface(uid(CACHE_OPTIONS, 0), OPTIONS, 1)
+    .sendSubInterface(SIDE_MODAL_UID, STAKE_SIDE, 0)
+    .sendInterfaceScript(149, [uid(STAKE_SIDE, 0), 93, 4, 7, 1, -1, ...STAKE_OPTIONS])
+    .sendInterfaceFlagsRange(uid(STAKE_SIDE, 0), 0, 27, STAKE_EVENTS)
+    .sendString(`Dueling with: ${opponentOf(session, player).getDisplayName()}`, uid(OPTIONS, UI.TITLE));
+  player.setStatus(PlayerStatus.DUELING);
+  if (info) player.sendMessage(info);
+  renderStakes(player, session);
+  renderEquipment(player);
+  renderRules(player, session.mask);
+}
+/** The opening line's red goes by the chatbox's background: so in all 22 of them in rsprox 1591-1604. */
+function unofficialColour(player) {
+  const { opaque, transparent } = Common.data.legacy.unofficialColour;
+  return player.getPacketSender().getVarbit(Common.varbitId("chatbox_transparency")) === 1 ? transparent : opaque;
 }
 function request({ player, target }) {
   // Revalidate both players after walking; zone edits and other requests can race the route.
@@ -478,290 +584,260 @@ function request({ player, target }) {
   const reciprocal = requests.get(target) === player;
   if (!reciprocal && World.getProcessCycle() < (requestDelay.get(player) ?? 0)) return;
   requestDelay.set(player, World.getProcessCycle() + DUEL_REQUEST_DELAY_TICKS);
+  const line = requests.has(player) ? "cancellingPrevious" : "challenging";
   requests.set(player, target);
   player.getDueling().setState(DuelState.REQUESTED_DUEL);
   if (reciprocal) {
-    const session = { players: [player, target], mask: 0, accepted: new Set(), offers: new Map([[player, new Map()], [target, new Map()]]), stage: "options" };
+    const session = {
+      players: [player, target], mask: 0, accepted: new Set(), stage: "options", changedAt: -Infinity, fight: null,
+      offers: new Map([[player, new Map()], [target, new Map()]]),
+    };
     for (const p of session.players) {
       sessions.set(p, session);
       requests.delete(p);
       p.getMovementQueue().reset();
       resetCombat(p);
       p.getDueling().setInteract(p === player ? target : player);
+      p.sendMessage(Common.message("legacyUnofficial", { colour: unofficialColour(p) }));
+      p.getPacketSender().sendClientScript(PARTNER_SCRIPT, opponentOf(session, p).getDisplayName());
     }
     showOptions(session);
   } else {
-    player.sendMessage(`You've sent a duel challenge to ${target.getDisplayName()}.`);
-    target.sendMessage(`${player.getDisplayName()} challenges you to a duel. Right-click them and choose Challenge to accept.`);
+    Common.chat(player, Common.CHAT.TRADE, Common.message(line, { name: target.getDisplayName() }));
+    Common.chat(target, Common.CHAT.CHALREQ_TRADE, Common.message("legacyInvited", { name: player.getDisplayName() }), player);
   }
 }
-function equipmentToRemove(player) {
-  const slots = new Set(EQUIPMENT_RULES.filter(rule => hasRule(player, rule)).map(rule => rule.getEquipmentSlot()));
-  const weapon = player.getEquipment().getItems()[Equipment.WEAPON_SLOT];
-  if (hasRule(player, DuelRule.NO_SHIELD) && weapon.isValid() && weapon.getDefinition().isDoubleHanded()) slots.add(Equipment.WEAPON_SLOT);
-  return [...slots].filter(slot => player.getEquipment().getItems()[slot].isValid());
-}
-function isFunWeapon(item) {
-  // https://oldschool.runescape.wiki/w/Duel_Arena#Combat: negative melee attack bonuses.
-  const bonuses = item?.isValid() ? item.getDefinition().getBonuses() : null;
-  return !!bonuses && bonuses.length >= 3 && bonuses.slice(0, 3).every(bonus => bonus < 0);
-}
-function canStart(session) {
+/** Whether each could carry what they stand to win, beside all they wear. A duel without stakes always passes. */
+function roomForWinnings(session) {
   for (const player of session.players) {
-    const other = session.players.find(p => p !== player);
-    const winnings = [...session.offers.get(other).values()];
-    if (winnings.length || session.offers.get(player).size) {
-      const capacity = { player, session, winnings, handled: false };
-      pluginApi.emitCustomEvent("duelarena:validate-winnings", capacity);
-      if (!capacity.handled) {
-      // ponytail: reserve one slot per offered stack and worn item; simulate stacking if too restrictive.
-      const required = winnings.reduce((n, item) => n + (item.getDefinition().isStackable() ? 1 : item.getAmount()), 0)
-        + player.getEquipment().getValidItems().length;
-      if (player.getInventory().getFreeSlots() < required) {
-        player.sendMessage(`Leave ${required} inventory slots free for winnings and equipment.`);
+    const winnings = [...session.offers.get(opponentOf(session, player)).values()];
+    if (winnings.length === 0 && session.offers.get(player).size === 0) continue;
+    const capacity = { player, session, winnings, handled: false };
+    pluginApi.emitCustomEvent("duelarena:validate-winnings", capacity);
+    if (capacity.handled) continue;
+    // ponytail: reserve one slot per offered stack and worn item; simulate stacking if too restrictive.
+    const required = winnings.reduce((n, item) => n + (item.getDefinition().isStackable() ? 1 : item.getAmount()), 0)
+      + player.getEquipment().getValidItems().length;
+    if (player.getInventory().getFreeSlots() < required) {
+      player.sendMessage(`Leave ${required} inventory slots free for winnings and equipment.`);
+      return false;
+    }
+    for (const item of winnings) {
+      const total = player.getInventory().getAmount(item.getId()) + player.getEquipment().getAmount(item.getId())
+        + winnings.filter(i => i.getId() === item.getId()).reduce((n, i) => n + i.getAmount(), 0);
+      if (total > 2147483647) {
+        player.sendMessage("Your winnings would exceed the item stack limit.");
         return false;
       }
-      for (const item of winnings) {
-        const total = player.getInventory().getAmount(item.getId()) + player.getEquipment().getAmount(item.getId())
-          + winnings.filter(i => i.getId() === item.getId()).reduce((n, i) => n + i.getAmount(), 0);
-        if (total > 2147483647) {
-          player.sendMessage("Your winnings would exceed the item stack limit.");
-          return false;
-        }
-      }
-      }
-    }
-    const slots = equipmentToRemove(player);
-    // ponytail: conservatively reserve one slot per item; simulate stacking if this becomes restrictive.
-    if (player.getInventory().getFreeSlots() < slots.length) {
-      player.sendMessage(`You need ${slots.length} free inventory slots for the disabled equipment.`);
-      return false;
-    }
-    if (slots.some(slot => {
-      const item = player.getEquipment().getItems()[slot];
-      return item.getDefinition().isStackable() && player.getInventory().getAmount(item.getId()) + item.getAmount() > 2147483647;
-    })) {
-      player.sendMessage("Your inventory cannot hold the removed equipment stack.");
-      return false;
-    }
-    if (hasRule(player, DuelRule.NO_MELEE) && hasRule(player, DuelRule.NO_RANGED) && hasRule(player, DuelRule.NO_MAGIC)) {
-      player.sendMessage("Enable at least one combat style.");
-      return false;
-    }
-    if (hasRule(player, DuelRule.FUN_WEAPONS) && (slots.includes(Equipment.WEAPON_SLOT)
-        || !isFunWeapon(player.getEquipment().getItems()[Equipment.WEAPON_SLOT]))) {
-      player.sendMessage("Equip a fun weapon and allow the weapon slot, or disable Fun Weapons.");
-      return false;
     }
   }
   return true;
 }
 function showConfirm(session) {
   session.stage = "confirm";
+  session.shownAt = World.getProcessCycle();
   session.accepted.clear();
   for (const player of session.players) {
     player.getDueling().setState(DuelState.CONFIRM_SCREEN);
-    player.getPacketSender().sendConfig(3465, 0).sendConfiguredInterface("duel-confirm");
-    player.setStatus(PlayerStatus.DUELING);
+    player.getPacketSender().sendConfig(3465, 0);
+    openScreen(player, "duel-confirm");
     for (const child of [50, 51]) player.getPacketSender().sendInterfaceFlags(uid(CONFIRM, child), 2);
-    const other = session.players.find(p => p !== player);
-    // The cache renders your worn items from inventory 94 and the opponent's via 6190.
+    const other = opponentOf(session, player);
+    // The cache renders your worn items from inventory 94.
     player.getPacketSender().sendInterfaceScript(6177,
       [uid(CONFIRM, 0), uid(CONFIRM, 11), uid(CONFIRM, 12), uid(CONFIRM, 13), uid(CONFIRM, 14), uid(CONFIRM, 31), uid(CONFIRM, 51), uid(CONFIRM, 50), uid(CONFIRM, 56)],
       { 286: session.mask }, undefined, { 94: inventorySnapshot(player.getEquipment()) });
-    if (hasRule(player, DuelRule.SHOW_INVENTORIES)) {
-      player.getPacketSender().sendClientScript(6190, ...other.getEquipment().getItems().map(item => item.getId()));
-      player.getPacketSender().sendInterfaceScript(149,
-        [uid(CONFIRM, 13), OPPONENT_INVENTORY, 4, 7, 0, -1, "", "", "", "", ""],
-        undefined, undefined, { [OPPONENT_INVENTORY]: inventorySnapshot(other.getInventory()) });
-    }
-    confirmText(player, other);
+    tellOnConfirm(player, Common.message("checkOptions"));
+    // Script 6193 writes the opponent and what the options do; 6189 and 6190 what they carry and wear, or -1 throughout.
+    const shown = Rules.has(session.mask, "SHOW_INVENTORIES");
+    const ids = container => container.getItems().map(item => (shown && item.isValid() ? item.getId() : -1));
+    player.getPacketSender()
+      .sendInterfaceScript(CONFIRM_TEXT_SCRIPT, [opponentText(player, other), session.mask,
+        Common.number(player, SAVED_OPTIONS_ATTRIBUTE), Common.number(player, LAST_OPTIONS_ATTRIBUTE)])
+      .sendInterfaceScript(OPPONENT_INVENTORY_SCRIPT, ids(other.getInventory()))
+      .sendInterfaceScript(OPPONENT_WORN_SCRIPT, ids(other.getEquipment()));
+    if (!shown) continue;
+    player.getPacketSender().sendInterfaceFlagsRange(uid(CONFIRM, OPPONENT_INVENTORY), 0, 27, EXAMINE_EVENTS)
+      .sendInterfaceFlagsRange(uid(CONFIRM, OPPONENT_WORN), 0, 13, EXAMINE_EVENTS);
   }
 }
-function confirmText(player, other, status = "") {
-  // Cache script 6193 builds and sizes the scrollable summary in component 53.
-  player.getPacketSender().sendInterfaceScript(6193, [
-    sessions.get(player).mask, presets.get(player) ?? -1, lastRules.get(player) ?? -1,
-    `${other.getDisplayName()}<br>Your stake: ${stakeText(player)}<br>Opponent stake: ${stakeText(other)}${status ? `<br>${status}` : ""}<br>Hitpoints and boosted stats will be restored.`,
-  ]);
+/** Examine on what Show Inventories shows of the opponent (rsprox 1592 t388). The screen has no amounts, nor has this. */
+function examineOpponents(player, session, { buttonId, slot }) {
+  if (session.stage !== "confirm" || !Rules.has(session.mask, "SHOW_INVENTORIES")) return;
+  const other = opponentOf(session, player);
+  const worn = [...pluginApi.core.CacheDefinitions.getEnumValues(OPPONENT_WORN_ENUM)].find(([, component]) => component === buttonId);
+  const item = worn ? other.getEquipment().getItems()[worn[0]]
+    : buttonId === uid(CONFIRM, OPPONENT_INVENTORY) ? other.getInventory().getItems()[slot] : null;
+  if (item?.isValid()) pluginApi.core.examineItem(player, item.getId(), 1);
 }
-class DuelCountdown extends Task {
-  constructor(session) { super(1, session); this.session = session; this.ticks = 0; }
-  execute() {
-    const session = this.session;
-    if (sessions.get(session.players[0]) !== session) return this.stop();
-    if (session.players.some(player => !ARENA.inside(player.getLocation()))) return end(session, session.players.find(player => !ARENA.inside(player.getLocation())));
-    if (this.ticks % 2 === 0) {
-      const left = 3 - this.ticks / 2;
-      for (const player of session.players) {
-        player.forceChat(left > 0 ? `${left}..` : "FIGHT!!");
-        if (left === 0) player.getDueling().setState(DuelState.IN_DUEL);
-      }
-      if (left === 0) this.stop();
-    }
-    this.ticks++;
-  }
+function tellOnConfirm(player, text) {
+  player.getPacketSender().sendString(text, uid(CONFIRM, CONFIRM_STATUS));
 }
-function arenaSpawns() {
-  // Java's unobstructed arena bounds, validated against this cache's collision map.
-  const available = [];
-  for (let x = 3335; x <= 3346; x++) for (let y = 3246; y <= 3252; y++) {
-    if (RegionManager.canMove(x, y, x - 1, y, 0, 1, 1, null)
-        && RegionManager.canMove(x - 1, y, x, y, 0, 1, 1, null)
-        && !World.isPlayerOccupyingTile(new Location(x, y, 0), null, 1, null)
-        && !World.isPlayerOccupyingTile(new Location(x - 1, y, 0), null, 1, null)) available.push(new Location(x, y, 0));
-  }
-  const first = available[Math.floor(Math.random() * available.length)];
-  return first ? [first, first.clone().add(-1, 0)] : null;
+/** Who is fought: name, combat level and levels as captured, and any stakes. */
+function opponentText(player, other) {
+  const skills = other.getSkillManager();
+  const levels = [["Attack", Skill.ATTACK], ["Defence", Skill.DEFENCE], ["Strength", Skill.STRENGTH], ["Hitpoints", Skill.HITPOINTS],
+    ["Prayer", Skill.PRAYER], ["Ranged", Skill.RANGED], ["Magic", Skill.MAGIC]]
+    .map(([name, skill]) => `${name}: ${skills.getCurrentLevel(skill)}/${skills.getMaxLevel(skill)}`);
+  const staked = [player, other].some(p => sessions.get(p).offers.get(p).size > 0);
+  return [other.getDisplayName(), combatLevel(player, other), ...levels,
+    ...(staked ? [`Your stake: ${stakeText(player)}`, `Opponent stake: ${stakeText(other)}`] : [])].join("<br>");
 }
+/** Both have accepted twice: the stakes leave the inventories and the two fight on an arena copy of their own. */
 function start(session) {
-  const spawns = arenaSpawns();
-  if (!spawns) return showOptions(session, "No space is currently available in the arena.");
-  for (const player of session.players) {
-    for (const [slot, item] of session.offers.get(player)) {
-      player.getInventory().deleteAtSlot(slot, item.getAmount(), false);
-    }
+  const { players } = session;
+  if (players.some(player => Stash.stashed(player) || Battle.fightFor(player))) return end(session);
+  // Who gets which side is random (captured): neither the challenger nor the first to accept.
+  const fight = Battle.create(Math.random() < 0.5 ? players : [...players].reverse(), null, LegacyFight.mode(session.mask, {
+    begun: () => { for (const player of players) if (sessions.get(player) === session) player.getDueling().setState(DuelState.IN_DUEL); },
+    decided: loser => settle(session, loser),
+    left: player => player.getCombat().getKiller(true),
+  }));
+  if (!fight) return showOptions(session, "No space is currently available in the arena.");
+  for (const player of players) {
+    for (const [slot, item] of session.offers.get(player)) player.getInventory().deleteAtSlot(slot, item.getAmount(), false);
     player.getInventory().refreshItems();
   }
   session.stage = "fight";
-  for (const player of session.players) {
-    lastRules.set(player, session.mask);
+  for (const player of players) {
+    player.setAttribute(LAST_OPTIONS_ATTRIBUTE, session.mask);
     player.getDueling().setState(DuelState.STARTING_DUEL);
-    player.getPacketSender().sendInterfaceRemoval();
-    for (const slot of equipmentToRemove(player)) {
-      player.getEquipment().switchItems(player.getInventory(), player.getEquipment().getItems()[slot].clone(), false, false);
-    }
-    player.resetAttributes();
-    // The Wiki's one antifire reset: a "no potions" duel starts with it gone; any other keeps it, as a death does.
-    if (hasRule(player, DuelRule.NO_POTIONS)) require("../combat/DragonfireProtection").clearDragonfireProtection(player);
-    player.moveTo(spawns[session.players.indexOf(player)]);
     player.setStatus(PlayerStatus.NONE);
-    player.getPacketSender().sendEntityHint(player.getDueling().getInteract());
-    updateMenu({ player });
   }
-  session.task = new DuelCountdown(session);
-  TaskManager.submit(session.task);
+  // The session has the fight before anybody arrives: what a hook asks on the way in is answered by it.
+  session.fight = fight;
+  fight.begin();
+}
+/** Who has walked off, fallen, been attacked or lost their connection while the screens were open, if anybody. */
+function notReady(session) {
+  return session.players.find(p => !inZone(p) || p.getHitpoints() <= 0 || inCombat(p) || p.isQueuedToLeave())
+    ?? (nearby(...session.players) ? null : session.players[0]);
 }
 function accept(player, session) {
-  if (!session.players.every(inZone) || !nearby(...session.players) || session.players.some(p => p.getHitpoints() <= 0 || inCombat(p))) return end(session);
+  const absent = notReady(session);
+  if (absent) return end(session, absent);
   if (session.players.some((p, i) => snapshot(p) !== session.snapshots[i])) return showOptions(session, "Items changed. Please review the duel again.");
   // Either side's stake commits both: an Ironman refuses a staked duel even when the stake is
   // the opponent's, so they can never win it. Re-check both players on every acceptance, since
   // a mode can change between the two final confirmations. A free duel is still fine.
   if ([...session.offers.values()].some(offer => offer.size)
       && !session.players.map(p => allowStake(p, session)).every(Boolean)) return;
-  if (!canStart(session)) return;
+  if (!roomForWinnings(session)) return;
   if (session.accepted.has(player)) return;
   session.accepted.add(player);
   const confirm = session.stage === "confirm";
   player.getDueling().setState(confirm ? DuelState.ACCEPTED_CONFIRM_SCREEN : DuelState.ACCEPTED_DUEL_SCREEN);
   player.getPacketSender().sendVarbit(confirm ? 14030 : 14027, 1);
-  const other = session.players.find(p => p !== player);
-  if (confirm) confirmText(other, player, "Your opponent has accepted.");
-  else {
-    renderAccept(player, true);
-    other.sendMessage(`${player.getDisplayName()} has accepted.`);
-  }
-  if (session.accepted.size === 2) {
-    if (confirm) start(session); else showConfirm(session);
-  }
+  if (session.accepted.size === 2) return confirm ? start(session) : bothAccepted(session);
+  const tell = confirm ? tellOnConfirm : tellOnOptions;
+  const other = opponentOf(session, player);
+  tell(player, Common.message("waitingFor", { name: other.getDisplayName() }));
+  tell(other, Common.message("hasAccepted", { name: player.getDisplayName() }));
+  if (!confirm && stakingEnabled) renderAccept(player, true);
+}
+/** Only now is it said what the options can't be fought with (captured); both then accept again. */
+function bothAccepted(session) {
+  const refusals = Rules.startRefusals(session.players, session.mask);
+  if (refusals.length === 0) return showConfirm(session);
+  setRules(session, session.mask);
+  for (const [player, name] of refusals) tellOnOptions(player, Common.message(name));
+}
+/** An accept pressed too soon after the options changed, or after the second screen opened, is refused. */
+function pressAccept(player, session) {
+  const { acceptDelay, confirmDelay } = Common.data.legacy;
+  const now = World.getProcessCycle();
+  const early = session.stage === "options" ? now - session.changedAt < acceptDelay && "acceptTooSoon"
+    : now - session.shownAt < confirmDelay && "confirmTooSoon";
+  if (early) return Common.chat(player, Common.CHAT.TRADE, Common.message(early));
+  accept(player, session);
+}
+function pressOption(player, session, rule) {
+  const refusals = Rules.pressRefusals(session.mask, rule);
+  if (refusals.length === 0) return changeOptions(session, player, session.mask ^ rule.getConfigId(), rule);
+  for (const name of refusals) Common.chat(player, Common.CHAT.TRADE, Common.message(name));
 }
 function handleInterface(event) {
   const { player, buttonId } = event;
   const group = buttonId >>> 16;
   const child = buttonId & 0xffff;
-  if (stakingEnabled && (buttonId === (85 << 16) && sessions.has(player)
+  if (stakingEnabled && (buttonId === uid(STAKE_SIDE, 0) && sessions.has(player)
       || group === OPTIONS && child === UI.YOUR_ITEMS)) return handleStake(event);
   if (group !== CACHE_OPTIONS && group !== CONFIRM && (group !== OPTIONS || !stakingEnabled)) return;
   event.handled = true;
-  if (event.opId !== undefined && event.opId !== 1) return;
   const session = sessions.get(player);
   if (!session || session.stage === "fight") return;
   if (player.getInterfaceId() !== (session.stage === "options" ? (stakingEnabled ? OPTIONS : CACHE_OPTIONS) : CONFIRM)) return;
+  if (event.opId === EXAMINE) return examineOpponents(player, session, event);
+  if (event.opId !== undefined && event.opId !== 1) return;
   if (session.stage === "options" && group !== (stakingEnabled ? OPTIONS : CACHE_OPTIONS) && group !== CACHE_OPTIONS
       || session.stage === "confirm" && group !== CONFIRM) return;
   if (child === (group === CACHE_OPTIONS ? CACHE_DECLINE : group === CONFIRM ? 50 : -1)
-      || child === 1) return end(session);
+      || child === 1) return end(session, player);
   if (child === (group === CACHE_OPTIONS ? CACHE_ACCEPT : group === CONFIRM ? 51 : -1)) {
-    return accept(player, session);
+    return pressAccept(player, session);
   }
   if (group !== (stakingEnabled ? OPTIONS : CACHE_OPTIONS)) return;
   const rule = (stakingEnabled ? OPTION_RULE_BUTTONS : CACHE_RULE_BUTTONS).get(child);
-  if (rule) {
-    setRules(session, session.mask ^ rule.getConfigId());
-    return;
-  }
-  // The cache screen's preset row: store the current rules, recall them, recall the last
-  // duel's, and the two bulk presets. Only that screen has these components - showOptions
-  // flags them clickable - so the staking UI never reaches them.
+  if (rule) return pressOption(player, session, rule);
+  // The cache screen's preset row: keep the options as they are, recall them, recall the last
+  // duel's, and the two presets. Only that screen has these components - showCacheOptions
+  // flags them clickable - so the staking window never reaches them. Nobody pressed one in the
+  // captures: what the other player is told of it is an option's change without its name.
   if (group !== CACHE_OPTIONS) return;
-  if (child === 89) {
-    presets.set(player, session.mask);
-  } else if (child === 90 || child === 92) {
-    setRules(session, (child === 90 ? presets : lastRules).get(player) ?? 0);
-  } else if (child === 94 || child === 96) {
-    const rules = [DuelRule.NO_RANGED, DuelRule.NO_MAGIC, DuelRule.NO_SPECIAL_ATTACKS, DuelRule.NO_PRAYER, DuelRule.NO_POTIONS, DuelRule.NO_FOOD];
-    rules.push(...EQUIPMENT_RULES.filter(rule => child === 96 || rule !== DuelRule.NO_WEAPON));
-    if (child === 94) rules.push(DuelRule.LOCK_WEAPON);
-    setRules(session, rules.reduce((mask, rule) => mask | rule.getConfigId(), 0));
+  const { whip, boxing } = Common.data.legacy;
+  if (child === SAVE_PRESET) {
+    player.setAttribute(SAVED_OPTIONS_ATTRIBUTE, session.mask);
+    markPresets(player, session.mask);
+  } else if (child === LOAD_PRESET || child === LOAD_LAST) {
+    changeOptions(session, player, Common.number(player, child === LOAD_PRESET ? SAVED_OPTIONS_ATTRIBUTE : LAST_OPTIONS_ATTRIBUTE));
+  } else if (child === WHIP_PRESET || child === BOXING_PRESET) {
+    changeOptions(session, player, child === WHIP_PRESET ? whip : boxing);
   }
 }
 /** A Legacy Duel challenge: the choice on a normal world, or Challenge back on their request. */
 function legacyChallenge(player, target) {
   const session = sessions.get(player);
-  const expectedInterface = session?.stage === "options" ? (stakingEnabled ? OPTIONS : CACHE_OPTIONS) : CONFIRM;
-  if (session && session.stage !== "fight" && session.players.some(p => (p.getInterfaceId() !== expectedInterface || p.getStatus() !== PlayerStatus.DUELING))) {
-    end(session);
-  }
+  const closed = session && closedScreen(session);
+  if (closed) end(session, closed);
   if (sessions.has(player)) return;
   if (inZone(player) && inZone(target) && nearby(player, target)) request({ player, target });
 }
-function handleOption(event) {
-  if (event.option === FORFEIT_OPTION) {
-    const session = sessions.get(event.player);
-    if (session?.stage === "fight" && event.player.getDueling().getInteract() === event.target) {
-      event.handled = true;
-      if (!hasRule(event.player, DuelRule.NO_FORFEIT)) end(session, event.player);
-    }
-  }
+/** Whoever of the two no longer has the duel's screen open, before the fight. */
+function closedScreen(session) {
+  if (session.stage === "fight") return null;
+  const expected = session.stage === "options" ? (stakingEnabled ? OPTIONS : CACHE_OPTIONS) : CONFIRM;
+  return session.players.find(p => p.getInterfaceId() !== expected || p.getStatus() !== PlayerStatus.DUELING) ?? null;
 }
 function processPlayer({ player }) {
   syncDuelIcon(player);
   const session = sessions.get(player);
-  if (session) {
-    const expectedInterface = session.stage === "options" ? (stakingEnabled ? OPTIONS : CACHE_OPTIONS) : CONFIRM;
-    const outside = session.players.find(p => session.stage === "fight" ? !ARENA.inside(p.getLocation()) : !inZone(p));
-    if (outside) end(session, session.stage === "fight" ? outside : undefined);
-    else if (session.stage !== "fight" && session.players.some(p => (p.getInterfaceId() !== expectedInterface || p.getStatus() !== PlayerStatus.DUELING))) end(session);
+  if (session && session.stage !== "fight") {
+    const gone = session.players.find(p => !inZone(p)) ?? closedScreen(session);
+    if (gone) end(session, gone);
   }
   if (!inZone(player) && !sessions.has(player)) resetState(player);
   updateMenu({ player });
 }
+/** A lost connection or a logout in the fight loses it. */
 function disconnect({ player }) {
   const session = sessions.get(player);
-  if (session) end(session, session.stage === "fight" ? player : undefined);
+  if (session) end(session, player);
   resetState(player);
   menuState.delete(player);
 }
 /** "player:removing-now": no one has lost; each has their own stake back. */
 function callOff({ player }) {
   const session = sessions.get(player);
-  if (session) end(session);
+  if (session) end(session, session.stage === "fight" ? undefined : player);
 }
-function handleDeath(event) {
-  if (pendingSafeDeaths.has(event.player)) {
-    pendingSafeDeaths.delete(event.player);
-    event.handled = true;
-    return;
-  }
-  const session = sessions.get(event.player);
-  if (session?.stage !== "fight") return;
-  event.handled = true;
-  end(session, event.player);
-  pendingSafeDeaths.delete(event.player);
+/** The logout button in a Legacy Duel's arena, before and after its end (captured). */
+function holdLogout(event) {
+  if (!inLegacyFight(event.player)) return;
+  event.allow = false;
+  event.reason = Common.message("noLogout");
 }
 function preventDuringDuel(event) {
-  if (sessions.has(event.player)) event.allow = false;
+  if (sessions.has(event.player) || inLegacyFight(event.player)) event.allow = false;
 }
 /** Shops stay shut in a PvP Arena duel, like the Grand Exchange: ::shops and any other. */
 function shopsInDuel(event) {
@@ -769,58 +845,86 @@ function shopsInDuel(event) {
   event.allow = false;
   if ("message" in event) event.message = "You can't open shops here.";
 }
+function forbids(player, rule) {
+  return player.getDueling().inDuel() && hasRule(player, rule);
+}
 function canEat(event) {
-  if (event.player.getDueling().inDuel() && hasRule(event.player, DuelRule.NO_FOOD)) event.allow = false;
+  if (forbids(event.player, DuelRule.NO_FOOD)) event.allow = false;
+}
+function canDrink(event) {
+  if (forbids(event.player, DuelRule.NO_POTIONS)) event.allow = false;
+}
+/** The line for a bite or a dose refused by canEat or canDrink. */
+function foodRefused(event) {
+  if (forbids(event.player, DuelRule.NO_FOOD)) event.message = Common.message("useOff", { what: "food" });
+}
+function drinkRefused(event) {
+  if (forbids(event.player, DuelRule.NO_POTIONS)) event.message = Common.message("useOff", { what: "potions" });
+}
+/** Mithril seeds in a Legacy Duel: refused with No Movement (rsprox 1604 t339, t341), elsewhere the flowers can't be picked (t191). */
+function plantsFlowers(event) {
+  if (!inLegacyFight(event.player)) return;
+  event.canPick = false;
+  if (forbids(event.player, DuelRule.NO_MOVEMENT)) event.refusal = Common.message("noFlowers");
 }
 /** The phoenix necklace asks without eating anything: a No Food duel stops it too. */
 function necklaceEligible(event) {
-  if (event.player.getDueling().inDuel() && hasRule(event.player, DuelRule.NO_FOOD)) event.blocked = true;
+  if (forbids(event.player, DuelRule.NO_FOOD)) event.blocked = true;
 }
-function canDrink(event) {
-  if (event.player.getDueling().inDuel() && hasRule(event.player, DuelRule.NO_POTIONS)) event.allow = false;
-}
+/**
+ * What the options keep off. Taking a weapon off is never refused (captured in 1594 with No Weapon Switching and in 1604
+ * with Fun Weapons): putting it back is. Fun Weapons keeps nothing off, only the attack (canAttack): in 1603 t188 a
+ * Warped sceptre went on.
+ */
 function canEquip(event) {
-  if (!event.player.getDueling().inDuel()) return;
-  if (EQUIPMENT_RULES.some(rule => rule.getEquipmentSlot() === event.slot && hasRule(event.player, rule))
-      || event.slot === Equipment.WEAPON_SLOT && (hasRule(event.player, DuelRule.LOCK_WEAPON)
-        || hasRule(event.player, DuelRule.FUN_WEAPONS) && !isFunWeapon(event.item)
-        || hasRule(event.player, DuelRule.NO_SHIELD) && event.item.getDefinition().isDoubleHanded())) event.allow = false;
-}
-function canUnequip(event) {
-  // One fun weapon may take another's place (canEquip has checked it); a shield or bare hands may not.
-  const funSwap = event.replacement?.getDefinition().getEquipmentType().getSlot() === Equipment.WEAPON_SLOT;
-  if (event.player.getDueling().inDuel() && event.slot === Equipment.WEAPON_SLOT
-      && (hasRule(event.player, DuelRule.LOCK_WEAPON) || hasRule(event.player, DuelRule.FUN_WEAPONS) && !funSwap)) event.allow = false;
-}
-function shouldDrop(event) {
-  if (event.player.getDueling().inDuel() || pendingSafeDeaths.has(event.player)) event.shouldDrop = false;
+  const { player, slot, item } = event;
+  if (!player.getDueling().inDuel()) return;
+  const weapon = slot === Equipment.WEAPON_SLOT;
+  const disabled = Rules.slotRule(slot);
+  const refusal = disabled && hasRule(player, disabled) ? "cantEquip"
+    : weapon && hasRule(player, DuelRule.LOCK_WEAPON) ? "noSwitching"
+      : weapon && hasRule(player, DuelRule.NO_SHIELD) && item.getDefinition().isDoubleHanded() ? "cantEquip" : null;
+  if (!refusal) return;
+  event.allow = false;
+  if (!event.unprompted) player.sendMessage(Common.message(refusal));
 }
 function describeSafePvp(event) {
   const { attacker, target } = event;
-  const session = sessions.get(attacker);
-  if (session?.stage === "fight" && sessions.get(target) === session
-    && session.players.includes(attacker) && session.players.includes(target)
-    && !attacker.getPrivateArea() && !target.getPrivateArea()
-    && ARENA.inside(attacker.getLocation()) && ARENA.inside(target.getLocation())
-    && attacker.getDueling().getState() === DuelState.IN_DUEL && target.getDueling().getState() === DuelState.IN_DUEL
-    && attacker.getDueling().getInteract() === target && target.getDueling().getInteract() === attacker) Object.assign(event, { safe: true, place: "PvP Arena" });
+  const fight = Battle.fightFor(attacker);
+  if (fight && inLegacyFight(attacker) && Battle.fightFor(target) === fight && sessions.get(attacker)?.fight === fight
+    && attacker.getDueling().getState() === DuelState.IN_DUEL && target.getDueling().getState() === DuelState.IN_DUEL) {
+    Object.assign(event, { safe: true, place: "PvP Arena" });
+  }
 }
+/**
+ * Between the two while they fight. With Fun Weapons magic is off (rsprox 1603 t189, a Warped sceptre), and an attack
+ * with anything else in hand, or nothing, walks up and is refused at each swing: the line came every 4 ticks with bare
+ * hands until they walked off (1604 t107-t122).
+ */
 function canAttack(event) {
   const a = event.attacker.getAsPlayer?.();
   const b = event.target.getAsPlayer?.();
-  if ((a && sessions.has(a)) || (b && sessions.has(b))) {
-    event.allow = !!a && !!b && a.getDueling().getState() === DuelState.IN_DUEL
-      && b.getDueling().getState() === DuelState.IN_DUEL
-      && a.getDueling().getInteract() === b && b.getDueling().getInteract() === a;
-  }
+  if (!(a && sessions.has(a)) && !(b && sessions.has(b))) return;
+  event.allow = !!a && !!b && a.getDueling().getState() === DuelState.IN_DUEL
+    && b.getDueling().getState() === DuelState.IN_DUEL
+    && a.getDueling().getInteract() === b && b.getDueling().getInteract() === a;
+  if (!event.allow || !event.method || !hasRule(a, DuelRule.FUN_WEAPONS)) return;
+  const { CombatType, CombatRange } = pluginApi.core;
+  const magic = event.method.type() === CombatType.MAGIC;
+  if (!magic && Rules.isFunWeapon(a.getEquipment().getItems()[Equipment.WEAPON_SLOT])) return;
+  event.allow = false;
+  event.response = magic ? "DUEL_MAGIC_DISABLED" : "COMBAT_METHOD_NOT_ALLOWED"; // the second keeps the target
+  const combat = a.getCombat();
+  if (magic || combat.getTarget() !== b || combat.getAttackDelay() > 0 || !CombatRange.canReach(a, event.method, b)) return;
+  combat.setAttackDelay(event.method.attackSpeed(a));
+  a.sendMessage(Common.message("onlyFunWeapons"));
 }
 function shutdown() {
   for (const session of new Set(sessions.values())) end(session);
 }
 function excludePvpStats(event) {
   if ([event.killer, event.victim].some(player => player?.isPlayer?.()
-      && (sessions.has(player) || pendingSafeDeaths.has(player)
-        || (player.getPrivateArea() == null && ARENA.inside(player.getLocation()))))) event.allow = false;
+      && (sessions.has(player) || (player.getPrivateArea() == null && ARENA.inside(player.getLocation()))))) event.allow = false;
 }
 
 module.exports = {
@@ -841,17 +945,17 @@ module.exports = {
     api.registerCustomInterface(DUEL_INTERFACE);
     api.onPlayerLogin(processPlayer);
     api.onPlayerProcess(processPlayer);
-    api.onPlayerOption(handleOption);
     api.onInterfaceActionClick(handleInterface);
     api.onButtonClick(handleInterface);
     api.onPlayerDisconnect(disconnect);
     api.onPlayerLogout(disconnect);
     api.onCustomEvent("player:removing-now", callOff);
-    api.onPlayerDeath(handleDeath);
+    api.onCanLogout(holdLogout);
+    api.persistAttribute(SAVED_OPTIONS_ATTRIBUTE, 0);
+    api.persistAttribute(LAST_OPTIONS_ATTRIBUTE, 0);
     api.onCustomEvent("persistence:window-items", savedStake);
     api.onCustomEvent("pvp:count-stats", excludePvpStats);
     api.onCustomEvent("combat:safe-pvp", describeSafePvp);
-    api.onShouldDropItemsOnDeath(shouldDrop);
     api.onCanAttack(canAttack);
     api.onCanTeleport(preventDuringDuel);
     api.onCanTrade(preventDuringDuel);
@@ -863,18 +967,21 @@ module.exports = {
     api.onCustomEvent("phoenix-necklace:eligible", necklaceEligible);
     api.onCanDrink(canDrink);
     api.onCanEquip(canEquip);
-    api.onCanUnequip(canUnequip);
+    api.onCustomEvent("food:refused", foodRefused);
+    api.onCustomEvent("potions:refused", drinkRefused);
+    api.onCustomEvent("mithril-seeds:can-plant", plantsFlowers);
     api.onServerShutdown(shutdown);
     Scoreboard.attach(api);
     Hospital.attach(api);
     Matchmaking.attach(api, { inArena: inZone });
     Stash.attachStash(api);
     shutRemoteSupplies(api, (player) => Boolean(Stash.stashed(player)), PRESETS_AND_RARES); // they fight with lent things
+    shutRemoteSupplies(api, inLegacyFight);
     Loadouts.attachLoadouts(api, { offersLoadouts: offersChallenge });
     Battle.attachBattle(api, { leftFight: refreshMenu });
     UnrankedDuel.attachUnranked(api, { request: legacyChallenge, pending: legacyPending, busy: legacyBusy });
     api.onCustomEvent("player:option-route", routeChallenge);
   },
-  /** For server/tests/pvp-arena-scoreboard.test.cjs and server/tests/ironman.test.cjs. */
-  _test: { accept, end, sessions, snapshot, legacyChallenge, routeChallenge, updateMenu },
+  /** For the tests of server/tests/. */
+  _test: { accept, end, shutdown, sessions, snapshot, legacyChallenge, routeChallenge, updateMenu },
 };

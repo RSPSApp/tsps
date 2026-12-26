@@ -2291,15 +2291,13 @@ export class MovementQueue {
 
         switch (this) {
             // FROZEN_SPELL: live sends nothing when a frozen player clicks to walk.
+            // DUEL_MOVEMENT_DISABLED: nor in a No Movement duel (20 clicks in rsprox 1591, 1592 and 1604).
             case Mobility.STUNNED:
                 // Live sends the stun refusal as a filterable spam line.
                 player.getPacketSender().sendTypedMessage(ChatType.SPAM, "You're stunned!");
                 return;
             case Mobility.BUSY:
                 message = "You cannot do that right now.";
-                break;
-            case Mobility.DUEL_MOVEMENT_DISABLED:
-                message = "Movement has been disabled in this duel!";
                 break;
             default:
                 // No message associated with this Mobility
@@ -2348,15 +2346,13 @@ class Mobility {
 
         switch (this) {
             // FROZEN_SPELL: live sends nothing when a frozen player clicks to walk.
+            // DUEL_MOVEMENT_DISABLED: nor in a No Movement duel (20 clicks in rsprox 1591, 1592 and 1604).
             case Mobility.STUNNED:
                 // Live sends the stun refusal as a filterable spam line.
                 player.getPacketSender().sendTypedMessage(ChatType.SPAM, "You're stunned!");
                 return;
             case Mobility.BUSY:
                 message = "You cannot do that right now.";
-                break;
-            case Mobility.DUEL_MOVEMENT_DISABLED:
-                message = "Movement has been disabled in this duel!";
                 break;
             default:
                 // No message associated with this Mobility

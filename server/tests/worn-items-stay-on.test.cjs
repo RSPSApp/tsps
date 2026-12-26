@@ -321,7 +321,7 @@ test("a rule asked about a swap is told what is taking the slot, and Remove tell
   assert.deepEqual(asked, [[SHIELD_SLOT, I.RUNE_KITESHIELD, null]]);
 });
 
-test("a Fun Weapons duel still lets one fun weapon take another's place, and no shield or bare hands", async (t) => {
+test("a Fun Weapons duel keeps no weapon on or off: only the attack is refused (rsprox 1603 t188, 1604 t104)", async (t) => {
   const { DuelRule } = require("../dist/game/content/Duelling");
   const f = actor(t, [3222, 3218, 0], { worn: { WEAPON_SLOT: I.RUBBER_CHICKEN }, pack: [I.GOLDEN_TENCH, I.RUNE_SCIMITAR] });
   const rules = [];
@@ -331,6 +331,7 @@ test("a Fun Weapons duel still lets one fun weapon take another's place, and no 
   await wear(f, I.GOLDEN_TENCH);
   assert.equal(wornId(f, "WEAPON_SLOT"), I.GOLDEN_TENCH);
   await wear(f, I.RUNE_SCIMITAR);
+  assert.equal(wornId(f, "WEAPON_SLOT"), I.RUNE_SCIMITAR);
   await remove(f, "WEAPON_SLOT");
-  assert.equal(wornId(f, "WEAPON_SLOT"), I.GOLDEN_TENCH);
+  assert.ok(!(wornId(f, "WEAPON_SLOT") > 0));
 });

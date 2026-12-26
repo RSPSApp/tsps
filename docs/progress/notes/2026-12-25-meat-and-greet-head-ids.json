@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Meat and Greet",
-  "note": "2026-12-25, branch fix/meat-and-greet-rsprox-parity: the lines of Emelio and the connoisseurs name the heads of their multinpcs (14061; 14062 to 14064), as live's do: 14061 on all 38 of Emelio's lines in d53c688b24434f6e8f477502f0e8de91, 8b105f45c5924287a09411ccef9d1f0d and c610ddfe5d614d4bb1d40b25b10f4007, 14064 on Vincens' in the first two and 14063 on Renata's in the third. No public recording has a line of Lucas'; his follows the others. Checked by server/tests/meat-and-greet-chat-heads.test.cjs.",
-  "implementedIn": [
-    "server/plugins/quests/quests/MeatAndGreet.Quest.js",
-    "server/tests/meat-and-greet-chat-heads.test.cjs"
-  ]
-}

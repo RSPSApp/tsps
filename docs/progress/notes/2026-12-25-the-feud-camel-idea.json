@@ -1,7 +1,0 @@
-{
-  "item": "Quests/The Feud",
-  "note": "2026-12-25, branch review/the-feud-r3: the idea of the two camels reads \"good will\" after the Menaphite Thug (rsprox.com 32902c15, t30380) and \"goodwill\" after the Bandit (92150fad, t944; 9f684417, t937).",
-  "implementedIn": [
-    "server/tests/the-feud-recordings.test.cjs"
-  ]
-}

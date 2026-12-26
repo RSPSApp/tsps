@@ -1,7 +1,0 @@
-{
-  "item": "Quests/The Feud",
-  "note": "2026-12-25, branch review/the-feud-r3: varbit 329 holds which of the three villagers the urchin went for (rsprox.com 32902c15, t30839: 1; 286705da, t36: 2), and his second failure is told by the varbit for asking him again.",
-  "implementedIn": [
-    "server/tests/the-feud-recordings.test.cjs"
-  ]
-}

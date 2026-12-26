@@ -1,4 +1,0 @@
-{
-  "item": "Quests/Haunted Mine",
-  "note": "2026-12-25, branch fix/haunted-mine-rsprox-parity: clicking the outcrop or using a chisel gives the shard and completes the quest on the first cut tick with no extra Continue (73c0ea1a tick 2008, 8904ca58 tick 21840). Verified by server/tests/haunted-mine-capture.test.cjs. Task statuses unchanged."
-}

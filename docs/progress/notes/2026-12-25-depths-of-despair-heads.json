@@ -1,7 +1,0 @@
-{
-  "item": "Quests/The Depths of Despair",
-  "note": "2026-12-25, branch fix/the-depths-of-despair-rsprox-parity: Lord Hosidius, Olivia, Galana, Artur and the player have their recorded chat heads on the quest's page (54 lines), alike on rsprox.com d174517363d44f45a4cc72e23763a6b9 and 8d60194028b5415c94bb8c95f77d07ad; before, all had the default one. Lines no recording shows keep it. Verified box by box by server/tests/depths-of-despair-capture.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/depthsofdespair/Heads.DepthsOfDespair.js"
-  ]
-}

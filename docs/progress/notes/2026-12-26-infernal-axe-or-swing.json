@@ -1,9 +1,0 @@
-{
-  "item": "Weapons & equipment/Axes",
-  "note": "2026-12-26, branch fix/infernal-axe-or-swing: both Infernal axes (or), charged or not, swing their own axe while chopping. They played human_openheavychest (8778), the empty-handed heave at a chest's lid. Source: the cache, whose sequences 12026 and 11939 hold items 25066 and 30347, and rsprox.net 3254 (revision 233, a normal members' world, the Wintertodt), which plays both. Shaping a canoe played the chest too; the cache has no ordinary canoe carving with these axes, only the pyre ship's, so they carve with the first Trailblazer Dragon axe (or)'s 23 (ours). Checked by server/tests/woodcutting-axe-swings.test.cjs, for every axe, and canoes.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/skills/Woodcutting.plugin.js",
-    "server/plugins/world/canoes/Network.Canoes.js",
-    "server/tests/woodcutting-axe-swings.test.cjs"
-  ]
-}

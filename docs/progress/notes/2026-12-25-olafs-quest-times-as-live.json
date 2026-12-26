@@ -1,4 +1,0 @@
-{
-  "item": "Quests/Olaf's Quest",
-  "note": "2026-12-25, branch fix/olafs-quest-rsprox-parity: what the player walks up to begins two ticks after the last step, a level that runs out during the chop or the fire stops it, the dig and the open puzzles mark the player busy, the dig and the fall and hold the song of the place until they end, and the tree says after the quest that Olaf has all the logs he needs. Existing task statuses unchanged."
-}

@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Witch's House",
-  "note": "2026-12-25, branch fix/witchs-house-rsprox-parity: \"The boy sobs.\", \"A mouse runs out of the hole.\", the magnet's line and \"You give the ball back.\" are message boxes, as recorded (rsprox.com bbe608fb t309, t438, t442, t968), not game messages. The Boy's two other such lines, which no public recording has, are taken to be boxes too. Existing task statuses are unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/WitchsHouse.Quest.js",
-    "server/tests/witchs-house-capture.test.cjs"
-  ]
-}

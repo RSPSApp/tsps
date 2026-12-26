@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Shadows of Custodia",
-  "note": "2026-12-25, branch review/shadows-of-custodia-r2: the completion scroll shows the antler guard at live's zoom and position. Existing task statuses unchanged.",
-  "implementedIn": [
-    "server/tests/shadows-of-custodia-scroll.test.cjs"
-  ]
-}

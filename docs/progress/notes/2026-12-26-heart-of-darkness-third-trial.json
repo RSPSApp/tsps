@@ -1,8 +1,0 @@
-{
-  "item": "Quests/The Heart of Darkness",
-  "note": "2026-12-26, branch fix/heart-of-darkness-third-trial: in the Tower of Ascension's third trial Prince Itzla is asked for a plan first (the Wiki's words), and varbit 11134 says he was consulted from then on, as accounts recorded past the trial have it (RSProx 1053 and 1161). When live sets it within the talk is not recorded. Existing task statuses are unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/hod/Tower.TheHeartOfDarkness.js",
-    "server/tests/heart-of-darkness-third-trial.test.cjs"
-  ]
-}

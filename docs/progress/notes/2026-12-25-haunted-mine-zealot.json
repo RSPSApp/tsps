@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Haunted Mine",
-  "note": "2026-12-25, branch fix/haunted-mine-rsprox-parity: the Zealot's talks follow recordings 73c0ea1a (ticks 632-726) and ade3a5a1 (ticks 495-604), revision 243, normal worlds: the first talk opens with \"Hello there.\", every line has its recorded head, the quest starts as the mines' history ends in place of at \"Yes.\", and the Zealot's key can be stolen once he has told of it. The start no longer asks for 35 Crafting, which the Wiki asks for at the outcrop. Post-quest heads follow normal-world 3063 t5798-6480 on the lines in the transcript. Verified by server/tests/haunted-mine-capture.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/data/haunted-mine-chatheads.json"
-  ]
-}

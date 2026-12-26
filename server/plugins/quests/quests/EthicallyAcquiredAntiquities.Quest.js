@@ -62,6 +62,7 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
     TaskManager,
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript, loadTranscripts, questStartMessage } = require("../QuestRuntime");
+  const { taken } = require("../../world/Landing");
   const { crossingFor } = require("../../objects/WallDoor.Doors");
   const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
   ObstacleRunner.init(api);
@@ -184,7 +185,6 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
     "Be aware that the diadem normally displayed here was recently stolen. The Grand Museum is willing to pay a high price for information that leads to its return.",
     -3, 135, 0, 1938, 0, 560, 0,
   ];
-  const DISPLAY_NOTICE_TICKS = 4;
   // Betty's notes (interface 291): the captured text components; the rest are cleared.
   const NOTES_INTERFACE = 291;
   const NOTES_LINES = {
@@ -362,6 +362,8 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
 
   /** Player -> the running interrogation/cutscene. */
   const scenes = new Map();
+  /** Players with the display's notice open, before the quest. */
+  const readingDisplay = new WeakSet();
   /** Players with Betty's notes open for the first time. */
   const readingNotes = new WeakSet();
   /** Per-player keys for one-off delays outside a scene. */
@@ -785,7 +787,8 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
     const { player } = event;
     const stage = quest.getStage(player);
     if (stage === 0) {
-      showDisplayNotice(player);
+      // The click that closed the notice (8904ca58 t204) has already brought the thought up.
+      if (!player.getDialogueManager().isActive()) showDisplayNotice(player);
       return true;
     }
     if (stage === STAGE_INVESTIGATE) {
@@ -797,14 +800,10 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
     return true;
   }
 
-  /** The display's notice, then (four ticks on, as captured) the player's thought. */
+  /** The display's notice; the player's thought follows as it closes (handleInterfaceClosed). */
   function showDisplayNotice(player) {
     player.getPacketSender().sendInterface(DISPLAY_INTERFACE).sendClientScript(DISPLAY_SCRIPT, ...DISPLAY_SCRIPT_ARGS);
-    later(player, DISPLAY_NOTICE_TICKS, () => {
-      if (player.isRegistered?.() === false || quest.getStage(player) !== 0) return;
-      if (player.getInterfaceId?.() === DISPLAY_INTERFACE) player.getPacketSender().sendInterfaceRemoval();
-      startTranscript(api, player, HERMINIUS_NPC_ID, PAGE, V_DISPLAY_START);
-    });
+    readingDisplay.add(player);
   }
 
   function inspectDiademDisplay(event) {
@@ -895,10 +894,14 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
     return true;
   }
 
+  /** The display's notice and Betty's notes each leave the player with a thought, unless a death or a teleport closed them. */
   function handleInterfaceClosed({ player, interfaceId }) {
-    if (interfaceId !== NOTES_INTERFACE || !readingNotes.has(player)) return;
-    readingNotes.delete(player);
-    startTranscript(api, player, NpcIdentifiers.BETTY, PAGE, V_NOTES_FIRST);
+    if (interfaceId === DISPLAY_INTERFACE && readingDisplay.delete(player)) {
+      if (!taken(player) && quest.getStage(player) === 0) startTranscript(api, player, HERMINIUS_NPC_ID, PAGE, V_DISPLAY_START);
+    }
+    if (interfaceId === NOTES_INTERFACE && readingNotes.delete(player)) {
+      if (!taken(player)) startTranscript(api, player, NpcIdentifiers.BETTY, PAGE, V_NOTES_FIRST);
+    }
   }
 
   /**

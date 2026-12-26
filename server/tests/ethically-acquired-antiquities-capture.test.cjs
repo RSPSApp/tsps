@@ -63,3 +63,26 @@ test("A t945, B t26387, N t7600: Haig's stage 24 comes with the player's 'Okay, 
   assert.equal(await next(f), "Okay, if you say so...");
   assert.deepEqual([h.stage(f), sets(f, VB.STAGE)], [24, [24]]);
 });
+
+test("B t25571-25574, A t200-204, N t7115-7119: the display's notice stays up until it is closed, and the player's thought comes in that tick", async (t) => {
+  const DISPLAY_NOTICE = 873, THOUGHT = "A high price? I guess I am somewhat of an expert on finding things for museums...";
+  const closings = {
+    "its close button or Escape": (f) => f.connection.dispatch([{ type: "interface_close" }]),
+    "another click on the display": (f) => f.connection.dispatch([{ type: "object_option", id: E.DISPLAY[0], x: 1721, y: 3165, clickType: 1 }]),
+  };
+  for (const [how, close] of Object.entries(closings)) {
+    const f = actor(t, { at: by.display });
+    await click(f, E.DISPLAY);
+    for (let i = 0; i < 3 && f.player.getInterfaceId() !== DISPLAY_NOTICE; i++) h.tick(f);
+    h.ticks(f, 30);
+    assert.deepEqual([f.player.getInterfaceId(), h.shown(f)], [DISPLAY_NOTICE, null], how);
+    await close(f);
+    h.tick(f);
+    assert.deepEqual([f.player.getInterfaceId(), h.shown(f)?.text], [-1, THOUGHT], how);
+    h.ticks(f, 3);
+    assert.equal(h.shown(f)?.text, THOUGHT, `${how}: the thought stays`);
+    await h.continueLine(f);
+    await h.choose(f, "Yes.");
+    assert.equal(h.stage(f), 2);
+  }
+});

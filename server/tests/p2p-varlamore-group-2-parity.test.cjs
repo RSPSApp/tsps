@@ -226,8 +226,8 @@ test('EAA starts from the display notice, then Herminius, the tools and the disp
   assert.ok(p.log.some(row => row[0] === 'sendInterface' && row[1] === 873));
   const notice = p.log.find(row => row[0] === 'sendClientScript' && row[1] === 5006);
   assert.equal(notice[2], "Xerna's Diadem"); assert.equal(notice[3], 53130);
-  h.tick(3); assert.equal(p.text, '');
-  h.tick(1); assert.match(p.text, /somewhat of an expert/);
+  h.tick(30); assert.equal(p.text, '');
+  h.emit('interface:closed', { player: p, interfaceId: 873 }); assert.match(p.text, /somewhat of an expert/);
   continueToMenu(h, p); h.choose(p, 'Yes.'); assert.equal(h.quest.getStage(p), 2);
   assert.ok(p.messages.includes("You've started a new quest: <col=081190>Ethically Acquired Antiquities</col>"));
   p.manager.reset();
@@ -247,7 +247,7 @@ test('EAA starts from the display notice, then Herminius, the tools and the disp
 test('EAA start needs 25 base Thieving: a boost from 24 does not count (Wiki: not boostable)', () => {
   const { h, p } = eaa(); at(p, 1720, 3165); p.level = 24; p.magic = 30;
   h.namedObjects.get('Empty display').Inspect({ player: p, definition: { id: core.ObjectIdentifiers.EMPTY_DISPLAY_5 } });
-  h.tick(4);
+  h.emit('interface:closed', { player: p, interfaceId: 873 });
   const refusal = 'You do not meet all of the requirements to start the Ethically Acquired Antiquities quest.';
   h.continueUntil(p, () => p.text === refusal || Boolean(p.prompt) || !p.manager.getCurrent());
   // Wiki transcript: the refusal (step jJSphm) is a text box, not a chat message.

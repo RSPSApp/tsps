@@ -294,7 +294,7 @@ test('fresh stage 0 follows the mandatory route to the final hand-in and the cac
   // Stage 0: the display's notice, its requirements gate, then the Yes hook.
   assert.equal(h.namedObject('Empty display', 'Inspect', { definition: { id: objects.EMPTY_DISPLAY_5 } }), true);
   assert.ok(h.interfaces.some(([id]) => id === 873), 'the empty display opens its notice');
-  h.tasks.shift().callback();
+  h.fire('interface:closed', { interfaceId: 873 });
   assert.equal(h.lastTranscript().variant, 'xerna-s-stolen-diadem-inpecting-the-empty-display');
   assert.equal(h.answer('CAzpP4', npcs.CURATOR_HERMINIUS), false);
   assert.equal(h.answer('MBl5US', npcs.CURATOR_HERMINIUS), true);

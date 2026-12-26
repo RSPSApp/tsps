@@ -21,7 +21,8 @@ activating is indexed, so no recording ID backs any detail below).
   and hits held by an animation stall go with `clearIncoming`. The heal uses `Player.heal`.
 - The core only emits `combat:hit-landed` from `Mobile.decrementHealth`, for every hit, after HP is taken.
 - A 0 that an escape crystal has answered, by taking the wearer out, doesn't use the necklace up too (ours):
-  the crystals' plugins mark that hit (`HitDamage.markEscaped`).
+  the crystals' plugins mark that hit (`HitDamage.markEscaped`). Nor does one that a fight called off as it
+  ended (`HitDamage.cancel`), such as a boss's hit still on its way as it dies.
 
 ## Not verified
 

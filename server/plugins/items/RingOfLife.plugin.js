@@ -15,7 +15,8 @@
  *
  * The ring goes, and the line comes, as the wearer lands, three ticks after the hit (01503 t534, 00832 t25).
  * Someone the hit's script also moves or holds (a fall, a push) is judged once it lets go of them (ours). The hit
- * that set off an escape crystal (`isEscaped`) doesn't set off this too (ours); any other hit counts.
+ * that set off an escape crystal (`isEscaped`) doesn't set off this too, nor does one called off because its fight
+ * ended (`cancel`), such as a boss's last as it dies (ours); any other hit counts.
  *
  * The teleport works up to level 30 Wilderness, but Tele Block stops it and the effect never cures
  * poison. Where teleports are refused, "ring-of-life:can-escape" { player, allowed, refused } lets content

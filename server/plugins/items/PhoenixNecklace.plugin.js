@@ -48,7 +48,7 @@ function onHitLanded({ target, hit }) {
   if (!target?.isPlayer?.()) {
     return;
   }
-  // The 0 an escape crystal has answered, by taking them out (ours).
+  // The 0 an escape crystal has answered, by taking them out, or of a hit called off as its fight ended (ours).
   if (hit.getDamage() === 0 && hit.isEscaped()) {
     return;
   }

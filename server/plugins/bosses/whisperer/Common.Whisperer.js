@@ -84,7 +84,7 @@ function meleeDamage(fight, amount, avoidable) {
 }
 function cancelDamage(fight) {
   for (const hit of fight.pendingDamage ?? [])
-    hit.setDamage(0);
+    hit.cancel();
   // PendingHit also caches its total for recoil/Vengeance. Zeroing only the
   // displayed parts would still consume retaliation after finish/departure.
   for (const hit of fight.pendingMeleeHits ?? [])

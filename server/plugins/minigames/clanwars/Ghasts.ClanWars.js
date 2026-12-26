@@ -174,7 +174,7 @@ function spoil(player) {
 function damageApply({ target, hit }) {
   const npc = hit.getSource(), game = npc && owners.get(npc);
   if (!game) return;
-  if (!pair(game, npc, target)) { hit.setDamage(0); return; }
+  if (!pair(game, npc, target)) { hit.cancel(); return; }
   const proof = impacts.get(hit);
   impacts.delete(hit);
   if (!proof || proof.npc !== npc || proof.target !== target || proof.game !== game

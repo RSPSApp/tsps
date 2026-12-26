@@ -245,6 +245,15 @@ export class HitDamage {
         this.escaped = true;
     }
 
+    /**
+     * Calls off a hit that is already on its way, because the fight or scene that gave it has ended. It still lands, as
+     * a 0, but nothing its target wears answers it: a miss is a hit for 0, this is none.
+     */
+    public cancel(): void {
+        this.setDamage(0);
+        this.markEscaped();
+    }
+
     public isEscaped(): boolean {
         return this.escaped;
     }

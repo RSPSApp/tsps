@@ -177,7 +177,7 @@ function strike(fight, style, maximum, { accurate = true, avoidable = true, even
 }
 function cancelPending(fight) {
   for (const hit of fight.pending)
-    hit.setDamage(0);
+    hit.cancel();
   // Retaliation reads the cached PendingHit total, not its displayed parts.
   for (const hit of fight.pendingStrikes ?? [])
     hit.updateTotalDamage();

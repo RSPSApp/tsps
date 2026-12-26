@@ -10,6 +10,7 @@ const { NpcDefinitionLoader } = require('../dist/game/definition/loader/impl/Npc
 const HERE = [3256, 3270], LUMBRIDGE = [3222, 3218];
 const WILDERNESS_30 = [3100, 3759], WILDERNESS_31 = [3100, 3767];
 const CAMP = [2063, 6435], YAMAS_DOMAIN = [1440, 10080];
+const CATHEDRAL = [2656, 6380], PRISON = [3039, 6440];
 const RING_LINE = 'Your ring of life saves you and is destroyed in the process.';
 const CAPE_LINE = 'Your cape saves you.';
 const plugin = (file) => require(`../plugins/${file}`);
@@ -22,7 +23,8 @@ let kept = null;
 let crystalSet = {};
 
 before(async () => {
-  ({ core, api } = await World.start([HERE, LUMBRIDGE, WILDERNESS_30, WILDERNESS_31, CAMP, [2077, 6372], YAMAS_DOMAIN]));
+  ({ core, api } = await World.start([HERE, LUMBRIDGE, WILDERNESS_30, WILDERNESS_31, CAMP, [2077, 6372], YAMAS_DOMAIN,
+    CATHEDRAL, [2656, 6360], PRISON]));
   new NpcDefinitionLoader().load(); // the monsters' combat stats
   ids = core.ItemIdentifiers;
   api.onCustomEvent('combat:damage-apply', ({ target, hit }) => {
@@ -113,15 +115,20 @@ test('exactly 10% of the maximum does it, one more does not', () => {
   saved();
 });
 
-test("the Leviathan's own attacks save the wearer out of her fight, which ends", (t) => {
+/** Into the Leviathan's fight, by her own ways in. */
+function meetLeviathan() {
   const Site = plugin('bosses/leviathan/Site.Leviathan');
-  const { ids: hers } = plugin('bosses/leviathan/Common.Leviathan');
-  it = fresh(t, CAMP);
   Site.travel({ player: it, objectId: 49212 });
   World.tick(6);
-  Site.climb({ player: it, objectId: hers.locs.entry });
+  Site.climb({ player: it, objectId: plugin('bosses/leviathan/Common.Leviathan').ids.locs.entry });
   assert.ok(World.until(() => Site.sessionOf(it)?.fight?.boss?.isRegistered(), 20), 'she is there');
-  const { fight } = Site.sessionOf(it);
+  return Site.sessionOf(it).fight;
+}
+
+test("the Leviathan's own attacks save the wearer out of her fight, which ends", (t) => {
+  const Site = plugin('bosses/leviathan/Site.Leviathan');
+  it = fresh(t, CAMP);
+  const fight = meetLeviathan();
   assert.ok(World.until(() => {
     if (it.getHitpoints() < 99) return true;
     it.setHitpoints(99);
@@ -268,6 +275,82 @@ test('a hit for 0 does it for a wearer already that low (Wiki: Passive effect)',
   assert.equal(it.getHitpoints(), 9);
   saved();
 });
+
+/**
+ * The wearer, left on 9 Hitpoints, strikes the boss down on a tick on which one of its own hits waits for them.
+ * `twice`: the first time only starts its last phase. `landed`: what its hits did to them from then on.
+ */
+function killWithOneWaiting(fight, twice) {
+  const { boss } = fight, waits = it.getCombat().getHitQueue().pendingDamage, landed = [];
+  let killed = false;
+  dice = { npc: boss, damage: 1 };
+  api.onCustomEvent('combat:hit-landed', ({ target, hit }) => {
+    if (killed && target === it && hit.getSource() === boss) landed.push(hit.getDamage());
+  });
+  // It runs after the fight's own turn, and before the boss's, in which the wearer's hit lands.
+  core.TaskManager.submit(new (class extends core.Task {
+    execute() {
+      if (killed || !boss.isRegistered()) return void this.stop();
+      it.setHitpoints(99);
+      if (!twice || fight.enraged) {
+        if (!waits.some((hit) => hit.getSource() === boss && hit.getDamage() > 0)) return;
+        killed = true;
+        dice = null;
+        it.setHitpoints(9);
+      }
+      boss.getCombat().getHitQueue().addPendingDamage([red(boss.getHitpoints()).setSource(it)]);
+    }
+  })(1, it, false));
+  assert.ok(World.until(() => killed, 150), 'one of its hits waits');
+  return { fight, landed };
+}
+
+for (const [name, at, meet] of [
+  ['the Leviathan', CAMP, () => {
+    const fight = meetLeviathan(), { hazards } = fight;
+    // A rock of her roar shatters over the wearer.
+    fight.at(5, () => hazards.breakOver(hazards.playerTile().join(), 20));
+    return fight;
+  }],
+  ['the Whisperer', CATHEDRAL, () => {
+    const Site = plugin('bosses/whisperer/Site.Whisperer');
+    Site.enter(it, false);
+    assert.ok(World.until(() => Site.sessionOf(it)?.figure?.isRegistered(), 20), 'she is there');
+    const session = Site.sessionOf(it), from = session.figure.getLocation();
+    it.moveTo(new core.Location(from.getX() + 1, from.getY() - 5));
+    World.tick(2);
+    session.start();
+    session.fight.startedSpecials = 3; // on to her last phase, where her tentacles come every other attack
+    return session.fight;
+  }],
+  ['Duke Sucellus', PRISON, () => {
+    const Common = plugin('bosses/dukesucellus/Common.DukeSucellus');
+    plugin('bosses/dukesucellus/Site.DukeSucellus').enter(it);
+    World.tick(2);
+    const session = Common.sessionOf(it);
+    it.moveTo(session.tile([3039, 6451])); // by him, where his gas and gaze reach
+    World.tick(2);
+    session.fight.wake();
+    return session.fight;
+  }],
+]) {
+  test(`${name}: a hit still on its way as the boss dies sets off neither the ring nor a phoenix necklace; a miss does`, (t) => {
+    for (const worn of ['RING_OF_LIFE', 'PHOENIX_NECKLACE']) {
+      it = fresh(t, at, worn);
+      const { fight, landed } = killWithOneWaiting(meet(), name === 'the Whisperer');
+      assert.ok(fight.over && fight.boss.getHitpoints() <= 0, 'the boss falls on that tick');
+      assert.ok(landed.length > 0 && landed.every((damage) => damage === 0), `and its hits do nothing: ${landed}`);
+      const wears = () => it.getEquipment().contains(ids[worn]);
+      for (let tick = 0; tick < 5; tick++) {
+        assert.deepEqual([wears(), it.isTeleportingReturn(), it.getHitpoints() < 12], [true, false, true], worn);
+        World.tick();
+      }
+      queue(new core.HitDamage(0, core.HitMask.BLUE));
+      World.tick();
+      assert.ok(worn === 'RING_OF_LIFE' ? it.isTeleportingReturn() : !wears(), `a miss still sets it off: ${worn}`);
+    }
+  });
+}
 
 test('a rock cake does it too, as any damage the wearer does to themselves (Wiki)', async () => {
   it.setHitpoints(10);

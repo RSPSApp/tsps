@@ -871,6 +871,20 @@ test('Glough a staggered special that crosses a threshold cannot hurt him furthe
   assert.equal(quest.getStage(f.p), STAGE);
 });
 
+test('Glough struck down before the last room: his hit still on its way is called off, and sets off no ring of life', async t => {
+  const f = actor(t); await beginFight(f);
+  const { RING_OF_LIFE } = core.ItemIdentifiers;
+  f.p.getEquipment().setItem(core.Equipment.RING_SLOT, new core.Item(RING_OF_LIFE, 1));
+  f.p.getCombat().reset(); f.p.setHitpoints(9);
+  const his = new core.HitDamage(20, core.HitMask.RED).setSource(f.boss);
+  f.boss.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(575, core.HitMask.RED).setSource(f.p)]);
+  f.p.getCombat().getHitQueue().addPendingDamage([his]);
+  tick();
+  assert.equal(f.bossDeathBoundaries.at(-1)?.prevented, true, 'he lives on to walk to the last room');
+  assert.deepEqual([his.getDamage(), f.p.getHitpoints(), f.p.isTeleportingReturn()], [0, 9, false], 'no teleport out of the quest');
+  assert.ok(f.p.getEquipment().contains(RING_OF_LIFE));
+});
+
 test('Glough cannot be attacked while he moves between rooms, and fights on from where he arrives', async t => {
   const f = actor(t); await beginFight(f);
   adjacent(f); await attack(f);

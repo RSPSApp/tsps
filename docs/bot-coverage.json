@@ -1482,7 +1482,19 @@
       "covers": [
         "Minigames/Volcanic Mine"
       ],
-      "status": "doing"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/volcanic_mine_solo.json",
+        "server/plugins/bots/plans/default/default-volcanic_mine.json"
+      ],
+      "tests": [
+        "server/tests/volcanic-mine-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-26",
+        "result": "From Lumbridge it paid Pete, played one whole game alone, brought the boulder to its fifth stop and left before the eruption with 1,895 points."
+      },
+      "notes": "Needs the boulder-lane fix (fix/volcanic-mine-boulder-lane): without it the lava beside the boulder cannot be hardened."
     },
     {
       "id": "warriors-guild",

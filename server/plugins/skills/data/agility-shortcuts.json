@@ -3759,7 +3759,7 @@
       "level": 63,
       "xp": 10,
       "unverified": "the movement and both ends (no capture; ends from the map)",
-      "between": {"ends":[[1819,9946,0],[1821,9946,0]],"cross":[{"use":"jump","args":["to"]}]}
+      "between": {"ends":[[1820,9945,0],[1820,9947,0]],"cross":[{"use":"jump","args":["to"]}]}
     },
     {
       "name": "Stepping stone (Stalker Den)",

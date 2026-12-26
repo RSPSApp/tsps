@@ -173,7 +173,8 @@ them. What each uses on whom is from their Wiki pages:
 | Kimmie | Adam | the dark bow's special, then the dragon thrownaxe's |
 | Jack and Kate | each other | an ordinary attack with the abyssal whip, then the dragon dagger's special |
 
-Each move has the animation and graphics that a player's has, and the weapon in hand changes with it. Nobody can attack
+Each move has the animation, graphics and projectiles that a player's has, and the weapon in hand changes with it; the
+dark bow's and the thrownaxe's come from the two weapons' own files. The six make no sound. Nobody can attack
 them, and they strike nobody else. Hide, their one option, takes one away for this attempt, and the other of the pair
 then stops too.
 
@@ -330,8 +331,11 @@ at 1; Justine and the crate read the same varbit on the server.
   last two partners stay to be heard.
 - Bowman67's place, and the ticks and hits he falls to.
 - Where the six who practise around Special Attacks' arena stand, that the two of a pair take turns, a combination every
-  12 ticks, how soon the second weapon follows the first, what their hits come to, that these never wear them down, that
-  a pair stops when one is hidden, and that a hidden one is back at the next attempt.
+  12 ticks, how soon the second weapon follows the first, that Kimmie shoots dragon arrows, what their hits come to,
+  that these never wear them down, that a pair stops when one is hidden, and that a hidden one is back at the next
+  attempt. The 12 ticks hold two attacks and a pause. The cache has an attack speed for each of the six, 6 ticks for
+  Daniel and Rowenna, 4 for Adam and Kimmie, 3 for Jack and Kate; how live uses it isn't known.
+- That the six make no sound: nothing shows what live plays for them.
 - Special Attacks' ticks (how long the maul may follow the godsword, how soon a weapon is seen), where the opponents
   stand, how many arrows, knives and thrownaxes there are, that energy costs nothing, and that stage 1's kit gives
   way to the list in stage 2.

@@ -22,14 +22,14 @@ const { showcase } = Common.data.special;
 const NAMES = ["Daniel", "Rowenna", "Adam", "Kimmie", "Jack", "Kate"];
 const BESIDE_PETE = [3139, 3631];
 const [HIDE, ATTACK, QUICK_EXIT] = [1, 2, 3];
-/** A player's attack: [the item, its animation, the graphic on the attacker, the one on who is struck]. */
-const GODSWORD = ["Armadyl godsword", 7045, null, null];
-const MAUL = ["Granite maul", 1667, 340, null];
-const CLAWS = ["Dragon claws", 7514, 1171, null];
-const DARK_BOW = ["Dark bow", 426, null, 1100];
-const THROWNAXE = ["Dragon thrownaxe", 7521, 1317, 1318];
-const WHIP = ["Abyssal whip", 1658, null, null];
-const DAGGER = ["Dragon dagger(p++)", 1062, 252, null];
+/** A player's attack: [the item, its animation, the graphic on the attacker, the one on who is struck, what flies between them]. */
+const GODSWORD = ["Armadyl godsword", 7045, null, null, []];
+const MAUL = ["Granite maul", 1667, 340, null, []];
+const CLAWS = ["Dragon claws", 7514, 1171, null, []];
+const DARK_BOW = ["Dark bow", 426, 1111, 1100, [1099, 1120, 1099, 1120]];
+const THROWNAXE = ["Dragon thrownaxe", 7521, 1317, 1318, [1319]];
+const WHIP = ["Abyssal whip", 1658, null, null, []];
+const DAGGER = ["Dragon dagger(p++)", 1062, 252, null, []];
 /** What each uses on whom, as their Wiki pages have it, and how many hits that makes. */
 const COMBINATIONS = {
   Daniel: ["Rowenna", [GODSWORD, MAUL], 3],
@@ -134,12 +134,30 @@ function worn(itemName, name) {
   return assert.fail(itemName);
 }
 
+/** Every projectile from here on: who throws it at whom, and all that tells its flight. */
+function watchFlights(t) {
+  const flights = [];
+  const { Projectile } = core;
+  const { createProjectile } = Projectile;
+  t.mock.method(Projectile, "createProjectile", (from, to, ...numbers) => {
+    const projectile = createProjectile.call(Projectile, from, to, ...numbers);
+    const { sendProjectile } = projectile;
+    projectile.sendProjectile = function () {
+      const { projectileId, delay, speed, startHeight, endHeight, angle, progress } = this;
+      flights.push({ from, to, flight: { projectileId, delay, speed, startHeight, endHeight, angle, progress } });
+      return sendProjectile.call(this);
+    };
+    return projectile;
+  });
+  return flights;
+}
+
 /** What each of them does from here on: [tick, who, animation, model in hand], what is shown on whom, and what lands. */
 function watch(session) {
   const seen = { made: [], shown: [], landed: [] };
   for (const npc of six(session)) {
     const name = nameOf(npc);
-    const { performAnimation, performGraphic, decrementHealth } = npc;
+    const { performAnimation, performGraphic, performGraphicInSlot, decrementHealth } = npc;
     npc.performAnimation = function (animation) {
       const [{ slot, modelId }] = this.getModelCustomisationForUpdate();
       assert.equal(slot, showcase.weaponSlot);
@@ -149,6 +167,11 @@ function watch(session) {
     npc.performGraphic = function (graphic) {
       seen.shown.push([session.tick, name, graphic.getId()]);
       return performGraphic.call(this, graphic);
+    };
+    npc.performGraphicInSlot = function (slot, graphic) {
+      assert.notEqual(slot, 0);
+      seen.shown.push([session.tick, name, graphic.getId()]);
+      return performGraphicInSlot.call(this, slot, graphic);
     };
     npc.decrementHealth = function (hit) {
       seen.landed.push([session.tick, name, hit.getDamage()]);
@@ -188,6 +211,7 @@ test("each shows the partner what the Wiki has them show, in turn, and strikes n
   const session = begin(f);
   const health = f.p.getSkillManager().getCurrentLevel(core.Skill.HITPOINTS);
   const seen = watch(session);
+  const flights = watchFlights(t);
   for (let i = 0; i < 5 * showcase.turnTicks - 1; i++) await tick(f, session);
   for (const [name, [partner, moves, hits]] of Object.entries(COMBINATIONS)) {
     const expected = moves.map(([item, animation]) => [animation, worn(item, name)]);
@@ -199,11 +223,56 @@ test("each shows the partner what the Wiki has them show, in turn, and strikes n
     assert.deepEqual(during(seen.shown, name).map(([, , id]) => id), moves.map(([, , own]) => own).filter(Boolean), name);
     assert.deepEqual(during(seen.shown, partner).map(([, , id]) => id), moves.map(([, , , other]) => other).filter(Boolean), partner);
     assert.equal(during(seen.landed, partner).length, hits, `${name}'s hits on ${partner}`);
+    const thrown = flights.filter(({ from: by }) => by === named(session, name));
+    const twice = [...moves, ...moves].flatMap(([, , , , between]) => between);
+    assert.deepEqual(thrown.map(({ flight }) => flight.projectileId), twice, `what ${name} throws`);
+    assert.equal(thrown.every(({ to: whom }) => whom === named(session, partner)), true, `${name} throws at ${partner}`);
   }
   while (session.tick % showcase.turnTicks !== showcase.readyAt) await tick(f, session);
   assert.equal(six(session).some((npc) => npc.getModelCustomisationForUpdate()?.length > 0), false, "in between they hold their own");
   assert.equal(six(session).every((npc) => npc.getHitpoints() === 1000), true, "and are whole again");
   assert.equal(f.p.getSkillManager().getCurrentLevel(core.Skill.HITPOINTS), health);
+});
+
+test("Kimmie's bow and axe look as a player's do from where she stands", async (t) => {
+  const f = actor(t);
+  const session = begin(f);
+  const [adam, kimmie] = ["Adam", "Kimmie"].map((name) => named(session, name));
+  const { Ammunition, CombatSpecial, Equipment, Item, ItemIdentifiers, RangedWeapon, WeaponInterfaceManager } = core;
+  /** Animation and graphics of each move; one that covers another in the same tick is the one seen. */
+  const look = (who, seen) => {
+    for (const method of ["performAnimation", "performGraphic", "performGraphicInSlot"]) {
+      const real = who[method];
+      who[method] = function (...args) {
+        const { id, delay, height } = args.at(-1);
+        seen.at(-1)[[method, ...args.slice(0, -1)]] = { id, delay, height };
+        return real.apply(this, args);
+      };
+    }
+    return seen;
+  };
+  const flights = watchFlights(t);
+  const hers = look(kimmie, [{}]);
+  for (let moves = 0; moves < 2;) {
+    await tick(f, session);
+    if (Object.keys(hers.at(-1)).length > 0) moves = hers.push({}) - 1;
+  }
+  const own = look(f.p, []);
+  f.p.setLocation(kimmie.getLocation().clone());
+  for (const [weapon, ammunition] of [[ItemIdentifiers.DARK_BOW, Ammunition.DRAGON_ARROW], [ItemIdentifiers.DRAGON_THROWNAXE, Ammunition.DRAGON_THROWNAXE]]) {
+    f.p.getEquipment().set(Equipment.WEAPON_SLOT, new Item(weapon, 10));
+    f.p.getEquipment().set(Equipment.AMMUNITION_SLOT, new Item(ammunition.getItemId(), 10));
+    WeaponInterfaceManager.assign(f.p);
+    f.p.setSpecialPercentage(100);
+    f.p.getCombat().setRangedWeapon(RangedWeapon.getFor(f.p));
+    f.p.getCombat().setAmmunition(ammunition);
+    own.push({});
+    CombatSpecial.getForWeaponId(weapon).getCombatMethod().start(f.p, adam);
+  }
+  const thrownBy = (who) => flights.filter(({ from, to }) => from === who && to === adam).map(({ flight }) => flight);
+  assert.equal(thrownBy(f.p).length, 5);
+  assert.deepEqual(thrownBy(kimmie), thrownBy(f.p));
+  assert.deepEqual(hers.slice(0, 2), own);
 });
 
 test("Hide takes one away for this attempt, and the partner leaves off", async (t) => {

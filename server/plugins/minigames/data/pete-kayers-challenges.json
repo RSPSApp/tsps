@@ -399,8 +399,8 @@
         "maul": { "anim": 1667, "spot": [340, 100], "lands": 1, "hits": [40] },
         "maulTwice": { "anim": 1667, "spot": [340, 100], "lands": 1, "hits": [40, 40] },
         "claws": { "anim": 7514, "spot": [1171, 0], "lands": 1, "hits": [40, 20, 10, 10] },
-        "darkBow": { "anim": 426, "projectile": 1099, "impact": [1100, 96], "lands": 3, "hits": [48, 48] },
-        "thrownaxe": { "anim": 7521, "spot": [1317, 100], "impact": [1318, 0], "lands": 2, "hits": [40] },
+        "darkBow": { "lands": 3, "hits": [48, 48] },
+        "thrownaxe": { "lands": 2, "hits": [40] },
         "whip": { "anim": 1658, "lands": 1, "hits": [45] },
         "dagger": { "anim": 1062, "spot": [252, 100], "lands": 1, "hits": [35, 35] }
       }
@@ -778,7 +778,7 @@
     "that a line marked overhead after a talk's others waits until the chat box is closed, and freeze.staysTicks: how long the last stage's partners stay to be heard, as long as a line shows",
     "Talk-to on Pete inside: in a stage he repeats what it asks for, in Prayer Protection he lets the player out once the seven are done, and in Combo Eating he can also be asked in the middle of the extended challenge",
     "special.stages reaction: the ticks an opponent needs to pray against a weapon he sees. The Wiki only says that in stage 2 the weapon and the special have to come almost together, and in stage 3 together",
-    "special.showcase: where the six who practise around the arena stand, that the two of a pair take turns and how often, how soon the second weapon follows the first, and their hits, which wear nobody down. What they use on whom is the Wiki's; the animations and graphics are those of our own weapons",
+    "special.showcase: where the six who practise around the arena stand, that the two of a pair take turns and how often, how soon the second weapon follows the first, and their hits, which wear nobody down; that Kimmie shoots dragon arrows, and that none of the six makes a sound. What they use on whom is the Wiki's; the animations and graphics are those of our own weapons, and the dark bow's and the thrownaxe's come from the weapons' own files. The cache gives Daniel and Rowenna an attack speed of 6 ticks, Adam and Kimmie 4, Jack and Kate 3 (param 14); turnTicks holds two attacks and a pause",
     "special.showcase weaponSlot and each combination's third number: the item's worn model, so that the weapon in use is seen. The cache gives Adam and Kimmie a shortbow, which neither uses by the Wiki, so live changes what they hold as well; how isn't known",
     "special.comboTicks (how long the granite maul may follow the godsword), boastEvery, downTicks (how long a beaten opponent lies there) and where the opponents stand",
     "special: from stage 2 the player carries the client's own list (enum 6015) with nothing wielded, less its rune pouch, which only Vengeance would need; special.stack is how many of each arrow, knife and thrownaxe",

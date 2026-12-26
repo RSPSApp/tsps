@@ -1,13 +1,20 @@
 /**
  * The six who practise around the arena of Special Attacks (pvptut_sa_npc_showcase_1 to _6), whom Pete says to mimic.
  * The Wiki has a page for each that tells what they use on whom; each move looks as when a player makes it, with the
- * weapon in hand. Where the three pairs stand, how often they go at it and what their hits come to are ours. They are
- * no opponents: the cache gives them one option, Hide, which takes one away for this attempt.
+ * weapon in hand, but makes no sound. Where the three pairs stand, how often they go at it and what their hits come to
+ * are ours. They are no opponents: the cache gives them one option, Hide, which takes one away for this attempt.
  */
+const DarkBow = require("../../combat/specials/DarkBow.SpecialAttack");
+const DragonThrownaxe = require("../../combat/specials/DragonThrownaxe.SpecialAttack");
 const Common = require("./Common.PeteKayer");
 const Session = require("./Session.PeteKayer");
 
 const { pairs, names, moves, turnTicks, readyAt, weaponSlot } = Common.data.special.showcase;
+/** The two moves that send something through the air: the weapons' own files show those. */
+const shots = {
+  darkBow: { shoot: (npc, target) => DarkBow.showDescent(npc, target, Common.core.Ammunition.DRAGON_ARROW) },
+  thrownaxe: { shoot: DragonThrownaxe.showThrow, impact: DragonThrownaxe.showImpact },
+};
 
 function begin(session) {
   const npcId = (name) => Common.core.CacheDefinitions.getNpcId(name);
@@ -27,7 +34,7 @@ function live(session) {
     if (inTurn === readyAt) ready(pair);
     const [striker, struck] = turn % 2 === 1 ? pair : [...pair].reverse();
     for (const [at, name, weapon] of striker.combination) {
-      const move = moves[name];
+      const move = { ...moves[name], ...shots[name] };
       if (inTurn === at) show(striker.npc, struck.npc, move, weapon);
       if (inTurn === at + move.lands) land(struck.npc, move);
     }
@@ -48,17 +55,17 @@ function rest({ npc }) {
   npc.setModelCustomisation(null);
 }
 
-function show(npc, target, { anim, spot, projectile }, weapon) {
-  const { Animation, Graphic, Projectile } = Common.core;
+function show(npc, target, { anim, spot, shoot }, weapon) {
+  const { Animation, Graphic } = Common.core;
   npc.setModelCustomisation([{ slot: weaponSlot, modelId: weapon }]);
+  if (shoot) return void shoot(npc, target);
   npc.performAnimation(new Animation(anim));
   if (spot) npc.performGraphic(Graphic.atHeight(...spot));
-  if (projectile) Projectile.createProjectile(npc, target, projectile, 41, 60, 40, 36).sendProjectile();
 }
 
 function land(npc, { hits, impact }) {
-  const { Graphic, HitDamage, HitMask } = Common.core;
-  if (impact) npc.performGraphic(Graphic.atHeight(...impact));
+  const { HitDamage, HitMask } = Common.core;
+  impact?.(npc);
   npc.getCombat().getHitQueue().addPendingDamage(hits.map((most) => {
     const damage = Math.floor(Math.random() * (most + 1));
     return new HitDamage(damage, damage ? HitMask.RED : HitMask.BLUE);

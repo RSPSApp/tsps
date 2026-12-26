@@ -647,7 +647,7 @@ function decrementAmmo(player, pos, amount, delayTicks = 0, target) {
   // The arrow belongs to the scene it was fired in, even if its owner leaves before it lands.
   const privateArea = player.getPrivateArea?.();
   const land = () => {
-    if (!privateArea?.isDestroyed()) ItemOnGroundManager.registerLocation(player, new Item(ammoId, landed), pos, privateArea);
+    if (!privateArea?.isDestroyed()) ItemOnGroundManager.registerFiredAmmo(player, new Item(ammoId, landed), pos, privateArea);
   };
   if (delayTicks > 0) {
     TaskManager.submit(new (class extends Task {

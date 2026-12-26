@@ -757,6 +757,7 @@ for (const outcome of ['break', 'drop']) {
       // Landing only adds the dropped arrow: whatever the quiver holds by then is not touched.
       assert.deepEqual(Quiver.stored(player), replacement === 'stationary' ? { id: oldId, amount: 2 } : { id: newId, amount: 7 });
       assert.deepEqual(stores(), outcome === 'break' ? fired : { ...initial, floor: [[oldId, 1]] });
+      assert.deepEqual(ItemOnGroundManager.ownedBy(player.getUsername()).map(x => x.getDespawnDelay()), outcome === 'break' ? [] : [200]);
     });
   }
 }

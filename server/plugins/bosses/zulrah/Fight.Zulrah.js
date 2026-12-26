@@ -156,6 +156,19 @@ function idleMethod() {
   };
 }
 
+const ROOM_FLOOR_TICKS = 18_000;
+const SCROLL_BOX_TICKS = 200;
+/** What a player drops by hand in the shrine lies the ordinary 300 ticks (rsprox_transcripts/234/00820.txt t12029). */
+const HAND_DROP_TICKS = 300;
+
+let scrollBoxSet = null;
+function scrollBoxIds() {
+  if (scrollBoxSet) return scrollBoxSet;
+  const { ItemIdentifiers } = Shared.core();
+  scrollBoxSet = new Set(Object.keys(ItemIdentifiers).filter((key) => key.startsWith("SCROLL_BOX_")).map((key) => ItemIdentifiers[key]));
+  return scrollBoxSet;
+}
+
 let ArenaClass = null;
 
 function arenaClass() {
@@ -172,6 +185,12 @@ function arenaClass() {
       return "Zulrah's shrine";
     }
 
+    /**
+     * Live: what a kill leaves on this room's floor lasts 18,000 ticks, tradeable or not, a scroll box 200
+     * (rsprox_transcripts/234/00820.txt t10668, 237/01161.txt t17089). What a player drops by hand is {@link onItemDropPolicy}'s.
+     */
+    groundItemDespawnDelay(itemId) { return scrollBoxIds().has(itemId) ? SCROLL_BOX_TICKS : ROOM_FLOOR_TICKS; }
+
     isMulti() {
       return true;
     }
@@ -183,6 +202,13 @@ function arenaClass() {
     }
   };
   return ArenaClass;
+}
+
+/** A stack a player drops by hand in the shrine keeps the ordinary lifetime; one with its own (a juggled clue) is left as it is. */
+function onItemDropPolicy(event) {
+  if (!(event.player?.getPrivateArea?.() instanceof arenaClass())) return;
+  if (event.ground?.despawnDelay != null) return;
+  event.ground = { ...event.ground, despawnDelay: HAND_DROP_TICKS };
 }
 
 const fights = new Map();
@@ -633,4 +659,4 @@ function start(player, options) {
   return fight;
 }
 
-module.exports = { ZulrahFight, fightOf, start, idleMethod, TAIL, PROJECTILE, ANIM, MAX_HIT, FORM_ID };
+module.exports = { ZulrahFight, fightOf, start, idleMethod, TAIL, PROJECTILE, ANIM, MAX_HIT, FORM_ID, onItemDropPolicy, _test: { arenaClass } };

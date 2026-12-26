@@ -155,7 +155,7 @@ test('source-No ordinary and noted items remain owner-only after reveal; source-
     }
 });
 
-test('the registered NPC drop consumer keeps source-No lifetimes and existing source-Yes controls', () => {
+test('the registered NPC drop consumer gives source-No and source-Yes items one lifetime', () => {
     const handlers = new Map();
     const { Player } = require('../dist/game/entity/impl/player/Player');
     const { ItemOnGroundManager } = require('../dist/game/entity/impl/grounditem/ItemOnGroundManager');
@@ -173,7 +173,7 @@ test('the registered NPC drop consumer keeps source-No lifetimes and existing so
     const piles = World.getItems().filter(pile => !before.has(pile));
     try {
         assert.equal(piles.length, ids.length);
-        for (const pile of piles) assert.equal(pile.getDespawnDelay(), changed.includes(pile.getItem().getId()) ? 300 : 200);
+        for (const pile of piles) assert.equal(pile.getDespawnDelay(), 200);
     } finally { for (const pile of piles) ItemOnGroundManager.deregister(pile); }
 });
 

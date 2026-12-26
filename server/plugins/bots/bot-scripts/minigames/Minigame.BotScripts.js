@@ -167,7 +167,7 @@ function defineMinigameScript({ id, name, description, params = {}, play, activi
     id, name, description,
     params: {
       ...params,
-      // What the plan drew for its kit ({ profile, kit }), and its briefing (which players are the plan's bots, which instance).
+      // What the plan drew for its kit ({ profile, kit }), and its briefing (which players are the plan's bots).
       fighter: { type: "json", label: "Kit the plan drew", hidden: true, default: {} },
       briefing: { type: "json", label: "Briefing from the plan", hidden: true, default: {} },
     },

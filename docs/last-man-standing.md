@@ -151,14 +151,25 @@ tradeable rewards requires a win. This clarifies the recorded line, which mislea
 [Pete Kayer's final challenge](pete-kayers-challenges.md) completed; his vouchers used on Justine
 are worth a point each.
 
-## Bots
+## The bot
 
-PvP bots fill a mode's waiting area while a real player waits for it (world config
-`LastManStanding:seedBots`, on by default). In the arena they fight on the BotScripts PvP engine,
-pick the nearest free survivor, walk back into the safe zone when the fog has them, spend a key at
-once on its loot (and wear what fits), and never retreat. They log out when their game is over, and
-a game with only bots left ends. `LastManStanding:minPlayers` lowers the 24 (and Casual's 4) for
-small worlds.
+`last_man_standing` (`server/plugins/bots/bot-scripts/minigames/LastManStanding.BotScripts.js`) plays a whole game
+with what a player sees. The lobby, the modes, Lisa's menus and the end lines come from
+`sdk.data.server.bossFight("Last Man Standing")` (`lms/Facts.LastManStanding.js`).
+
+- It walks to Lisa, hears her introduction the first time and picks its mode. In the waiting area it waits.
+- Varbit `br_ingame` tells it that its game is on. While the overlay reads "Safe" for its kills it stands still.
+- The fog comes before everything, a fight too: outside the radius its client was sent it runs for the centre.
+- It wears what it finds, opens a chest with a key when nobody is close, and fights the nearest free survivor.
+- The players' option is "Fight" here, which the SDK's `queries.canAttack` counts as an attack option.
+- Prayers that the game shuts (Protect Item, Smite) are dropped after two clicks that did nothing.
+- Back in the lobby it logs its place, its kills and its points.
+
+The `last-man-standing` plan fills a mode's waiting area while a real player waits in it.
+`LastManStanding:minPlayers` lowers the 24 for small worlds.
+
+Headless (2026-12-26), a casual game of four and a competitive game of twenty-four were played to the last player.
+In the competitive one all 23 deaths were kills by another player, and 13 players were paid points.
 
 ## Not done yet
 

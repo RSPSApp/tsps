@@ -47,6 +47,7 @@ const BOSS_FIGHTS = [
   "minigames/pestcontrol/Facts.PestControl",
   "minigames/castlewars/Facts.CastleWars",
   "minigames/soulwars/Facts.SoulWars",
+  "minigames/lms/Facts.LastManStanding",
   "skills/construction/Facts.MahoganyHomes",
   "minigames/magetrainingarena/Facts.MageTrainingArena",
   "minigames/Facts.TzhaarFightPits",

@@ -85,7 +85,7 @@ test("the shipped minigame plans' areas match the places their scripts use", () 
   const CW = require("../plugins/player-sdk/data/server.json").bossFights["Castle Wars"];
   const SW = require("../plugins/player-sdk/data/server.json").bossFights["Soul Wars"];
   const { landers } = require("../plugins/player-sdk/data/server.json").bossFights["Pest Control"];
-  const LMS = require("../plugins/bots/bot-scripts/minigames/LastManStanding.BotScripts");
+  const LMS = require("../plugins/player-sdk/data/server.json").bossFights["Last Man Standing"];
   const Plan = require("../plugins/player-sdk/plan/Plan.PlayerSdk");
   Plan.configure({ shipped: require("node:path").join(__dirname, "../plugins/bots/plans") });
   const area = (plan, match) => Plans.DEFAULTS.find((entry) => entry.id === plan).trigger.args.areas.find((entry) => JSON.stringify(entry.match ?? null) === JSON.stringify(match ?? null));
@@ -100,10 +100,10 @@ test("the shipped minigame plans' areas match the places their scripts use", () 
   }
   for (const name of ["casual", "competitive"]) {
     const given = area("last-man-standing", { mode: name });
-    assert.deepEqual(given.box, LMS.MODES[name].waiting, `lms ${name}`);
-    assert.equal(given.plane, LMS.MODES[name].plane);
-    assert.equal(given.minimum.game, LMS.MODES[name].min);
-    assert.equal(given.minimum.floor, LMS.MIN_PLAYERS_FLOOR);
+    assert.deepEqual(given.box, LMS.modes[name].waiting, `lms ${name}`);
+    assert.equal(given.plane, LMS.modes[name].plane);
+    assert.equal(given.minimum.game, LMS.modes[name].players);
+    assert.equal(given.minimum.floor, LMS.fewest);
   }
   assert.deepEqual(area("castle-wars", { team: "saradomin" }).playing[0].box, CW.fields[0]);
 });

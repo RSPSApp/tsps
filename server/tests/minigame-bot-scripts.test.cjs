@@ -11,6 +11,7 @@ require("../dist/Server").Server.installProductionPathResolver();
 const SERVER = path.join(__dirname, "..");
 const DIR = "../plugins/bots/bot-scripts/minigames/";
 const LMS = require(DIR + "LastManStanding.BotScripts");
+const LMS_FACTS = require("../plugins/player-sdk/data/server.json").bossFights["Last Man Standing"];
 const BH = require(DIR + "BountyHunter.BotScripts");
 const SW = require(DIR + "SoulWars.BotScripts");
 const PC = require(DIR + "PestControl.BotScripts");
@@ -84,7 +85,7 @@ const WAITING_SPOTS = {
   "castle-wars": centre(CASTLE_WARS.teams.saradomin.waiting),
   "soul-wars": centre(require("../plugins/player-sdk/data/server.json").bossFights["Soul Wars"].waiting),
   "pest-control": centre(PC_LANDERS.novice.deck),
-  "last-man-standing": centre(LMS.MODES.casual.waiting, LMS.MODES.casual.plane),
+  "last-man-standing": centre(LMS_FACTS.modes.casual.waiting, LMS_FACTS.modes.casual.plane),
   "bounty-hunter": centre(BH.ARENA),
 };
 

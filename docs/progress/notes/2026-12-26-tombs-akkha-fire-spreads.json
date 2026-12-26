@@ -1,0 +1,4 @@
+{
+  "item": "Raids/Tombs of Amascut",
+  "note": "2026-12-26, branch fix/tombs-akkha-fire-spreads: fire in Akkha's room spreads on the tick of the flame and says \"Someone has set you alight!\" to whoever catches it and \"You have set someone alight!\" to the one who burns, all on the filtered channel. A caught fire goes on from the flame it was caught from, another hit starts it over, and a burn does 2 or 3 times the raid's factors (it was always 5). From rsprox.net recordings of Leagues V (227/00553, 00554, 00581, 01753, 01757, 01759, 01762, 01838, 01845, 01852). Ours: once out, a raider can catch another fire at once, but never the same one twice, and the fire of somebody who leaves the raid is over at once. Verified by server/tests/tombs-of-amascut.test.cjs and tombs-akkha-fire-leaving.test.cjs. Task statuses unchanged."
+}

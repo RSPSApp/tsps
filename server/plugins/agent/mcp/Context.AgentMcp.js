@@ -15,6 +15,10 @@ const MAX_CLICKS = 50;
 // Skilling plugins replay their animation every 4-5 ticks, so one this recent means still at it.
 const ANIMATION_TICKS = 5;
 
+// Some NPC and object names carry colour tags ("<col=00ffff>Boulder</col>"), drawn as a colour: a target matches without them.
+const plainName = (name) => String(name ?? "").replace(/<[^>]*>/g, "").trim().toLowerCase();
+const sameName = (shown, typed) => shown != null && plainName(shown) === plainName(typed);
+
 function createContext(core, server) {
   const {
     World, ItemDefinition, GameConstants, TaskManager, MultiChatboxPrompt,
@@ -134,7 +138,7 @@ function createContext(core, server) {
   const nearest = (p, target, option, radius) => {
     const here = p.getLocation();
     const { npcs, objects, groundItems } = nearby(p, radius);
-    const named = (thing) => thing.name?.toLowerCase() === target.toLowerCase();
+    const named = (thing) => sameName(thing.name, target);
     const hasOption = (thing) => !option || thing.options.some((o) => o.toLowerCase() === option.toLowerCase());
     // Ground items carry no option list, so any option is allowed on them.
     const candidates = [

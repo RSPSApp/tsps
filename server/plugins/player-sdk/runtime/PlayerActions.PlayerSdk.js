@@ -865,11 +865,12 @@ class PlayerActions {
         if (landed()) return ok(`${clicked.option} ${clicked.name}`, { clicked });
       }
       // With stopOnQuestion, what is only said first is clicked through, so a question after it (Femi's) stops the walk too.
+      const said = !!this.sdk.client.read.getDialog();
       const dialog = stopOnQuestion ? await this._throughStatements(budget()) : this.sdk.client.read.getDialog();
       if (dialog?.kind === "options") return fail("dialogue", `${clicked.name} asks a question: answer it, then walk on`, { clicked, dialog });
       if (!budget()) return outOfTime(clicked);
-      if (dialog) {
-        await this.dismissBlockingUI({ timeoutTicks: Math.min(10, budget()) });
+      if (said) {
+        if (dialog) await this.dismissBlockingUI({ timeoutTicks: Math.min(10, budget()) });
         // "The ship sails to Corsair Cove...": the ship is under way behind its box.
         if (transport.type === SHIPS) await this._waitUntil(() => landed() || onDeck(), ride());
         // So is Larry's boat, behind "You navigate Larry's boat to the coast near Weiss...".

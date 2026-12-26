@@ -34,11 +34,27 @@ function login({ player, isNewAccount }) {
     Arrival.holdGreeting(player);
     Arrival.start(player);
     Common.later(player, DESIGNER_GRACE_TICKS, () => {
-      if (player.getInterfaceId?.() !== DESIGNER_INTERFACE) Arrival.releaseGreeting(player);
+      if (!beingMade(player)) Arrival.releaseGreeting(player);
     });
     return;
   }
-  if (Number(player.getAttribute(Common.ARRIVAL_ATTRIBUTE)) === 1) Arrival.start(player);
+  if (Number(player.getAttribute(Common.ARRIVAL_ATTRIBUTE)) !== 1) return;
+  // Back on the display name screen, with the designer still to come.
+  if (beingMade(player)) Arrival.holdGreeting(player);
+  Arrival.start(player);
+}
+
+/** Still in the character designer, or in what comes before it ("account:creation-pending": the display name screen). */
+function beingMade(player) {
+  if (player.getInterfaceId?.() === DESIGNER_INTERFACE) return true;
+  const creation = { player, pending: false };
+  Common.api().emitCustomEvent("account:creation-pending", creation);
+  return creation.pending;
+}
+
+/** "account:creation-complete": with no designer to follow, Death greets now. */
+function creationComplete({ player }) {
+  if (Common.isHardcore(player) && !beingMade(player)) Arrival.releaseGreeting(player);
 }
 
 /** The new account's character designer closed: Death greets the soul it made. */
@@ -95,6 +111,7 @@ module.exports = function attach(api) {
   api.onCustomEvent("tutorial:completed", tutorialCompleted);
   api.onCustomEvent("welcome-screen:greeting", greeting);
   api.onCustomEvent("interface:closed", designerClosed);
+  api.onCustomEvent("account:creation-complete", creationComplete);
   api.onCustomEvent("ironman:can-open-setup", refuseIronman);
   api.onCustomEvent("ironman:change-mode", refuseIronman);
   api.onCustomEvent("presets:can-use", refusePresets);

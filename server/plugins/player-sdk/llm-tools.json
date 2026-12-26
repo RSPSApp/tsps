@@ -331,7 +331,7 @@
   },
   "actions_skipTutorial": {
     "signature": "sdk.client.actions.skipTutorial({ randomizeAppearance = true } = {})",
-    "description": "Make a new character's first steps: accept a random design if the designer is open.",
+    "description": "Make a new character's first steps: keep its own name on the Set display name screen, then accept a random design if the designer is open.",
     "section": "Getting about"
   },
   "actions_smithAtAnvil": {
@@ -1424,6 +1424,11 @@
     "description": "Turn autocast off through the combat tab's autocast selector (one click).",
     "section": "write"
   },
+  "write_bankConsume": {
+    "signature": "sdk.client.write.bankConsume(slot)",
+    "description": "Eat or Drink an inventory slot from the open bank's side panel: the bank stays open.",
+    "section": "write"
+  },
   "write_bankDeposit": {
     "signature": "sdk.client.write.bankDeposit(slot, amount = 1)",
     "description": "Deposit an inventory slot into the bank.",
@@ -1437,6 +1442,11 @@
   "write_bankDepositInventory": {
     "signature": "sdk.client.write.bankDepositInventory()",
     "description": "Click Deposit inventory in the bank.",
+    "section": "write"
+  },
+  "write_bankUnequip": {
+    "signature": "sdk.client.write.bankUnequip(equipmentSlot)",
+    "description": "Remove a worn item from the open bank's worn items panel: the bank stays open.",
     "section": "write"
   },
   "write_bankWear": {

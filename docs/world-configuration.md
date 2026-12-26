@@ -426,6 +426,7 @@ After changing a plugin's `description` or `config`, run `yarn --cwd server worl
 | --- | --- | --- | --- |
 | `DisplayName:cooldownDays` | number (>= 0) | `28` | **Display name change cooldown (days).** Days a player waits between display name changes. 0 lets them change at any time. |
 | `DisplayName:holdDays` | number (>= 0) | `35` | **Old display name hold (days).** Days a name a player gave up stays held for its old owner. |
+| `DisplayName:newAccountScreen` | boolean | `true` | **New accounts set a display name.** New accounts pick their display name on the Set display name screen before designing their character. Off, they show their login name. |
 | `DisplayName:sessionMinutes` | number (>= 1) | `10` | **Name changer session (minutes).** How long a Name Changer session lasts after Look up names, before it has to be started again. |
 
 #### Plugin area `events` (`pluginConfig`)
@@ -566,7 +567,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `EdgevilleMonastery` | EdgevilleMonastery | areas | yes | Edgeville Monastery's order: joining it with Abbot Langley at 31 Prayer, and the ladders only its members climb. |
 | `EnchantedValley` | EnchantedValley | areas | yes | Enchanted Valley's trees: chopping wakes a level-scaled tree spirit instead of cutting the tree. (members only) |
 | `FeroxEnclave` | FeroxEnclave | areas | yes | Ferox Enclave: its barriers and safe ground, the Pools of Refreshment and the Clan Wars free-for-all arena behind the white portal. |
-| `ForthosDungeon` | ForthosDungeon | areas | yes | Forthos Dungeon: the Spider's Den's multi-combat room, the grubby gate's 57 Thieving unlock and the one-way east Temple Door. (members only) |
+| `ForthosDungeon` | ForthosDungeon | areas | yes | Forthos Dungeon: the Spider's Den's multi-combat room, the grubby gate's 57 Thieving unlock and the Temple Doors, which the temple key unlocks for good. (members only) |
 | `ForthosTempleKey` | ForthosTempleKey | areas | yes | Forthos Dungeon's temple key: Olbertus' coin for dragonstones, the Stone Relief, the Sacred Bone Burner's faith, ashes and the key. (members only) |
 | `FossilBoneMachine` | FossilBoneMachine | areas | yes | Feed enriched bones into Fossil Island's strange machine for Prayer experience. (members only) |
 | `FossilCollector` | FossilCollector | areas | yes | The Fossil Collector at the Museum Camp trades numulites for Fossil Island fossils. (members only) |
@@ -720,7 +721,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `ThrallPlaces` | ThrallPlaces | combat | yes | The places where thralls can't be resurrected. (members only) |
 | `AdminCommands` | AdminCommands | commands | yes | Staff commands: teleporting, items and spawns, levels, kicks, mutes and bans, reloading data, and logging and debug tools. |
 | `ClickTeleport` | ClickTeleport | commands | yes | Lets staff teleport to a clicked tile with Ctrl+Shift click; for everyone else the click is a plain Ctrl-click walk. |
-| `DisplayName` | DisplayName | commands | yes | The ::displayname command, setting the name other players see within the 12-character, 28-day and 35-day reservation rules. |
+| `DisplayName` | DisplayName | commands | yes | The ::displayname command, setting the name other players see within the 12-character, 28-day and 35-day reservation rules, and a new account's Set display name screen. |
 | `ExactMoveCommand` | ExactMoveCommand | commands | yes | Developer ::exactmove command that makes a spawned NPC glide across tiles, to test exact moves. |
 | `HeadbarColourCommands` | HeadbarColourCommands | commands | yes | Developer commands ::headbar and ::ifcolour, to try NPC headbars and recolour interface components. |
 | `MaxGear` | MaxGear | commands | yes | Developer ::maxgear command that banks worn gear and equips best-in-slot melee, ranged or magic sets for boss testing. |
@@ -1138,12 +1139,14 @@ This table lists bundled plugins that have a description. The world config page 
 | `Killerwatt` | Killerwatt | npcs | yes | Killerwatts grow into their armed form when clicked, chase on a melee first attack, and answer at range with magical ranged attacks; hits are re-rolled to the Wiki's boots maxima. (members only) |
 | `LostProperty` | LostProperty | npcs | yes | Adds the Lost Property interface of Perdu and Chris, which sells back quest and diary rewards only to players who have unlocked them. |
 | `LumbridgeGuide` | LumbridgeGuide | npcs | yes | Plays the Lumbridge Guide's live dialogue and answers its conditions: first or later greeting, owed experience, and the Amulet of the Eye recovery. |
+| `MagicalMelee` | MagicalMelee | npcs | yes | Banshees, icefiends, pyrefiends, pyrelords, bloodvelds and jellies, with their superiors, roll their melee against Magic defence. |
 | `MakeOverMage` | MakeOverMage | npcs | yes | Makeover Mage and the ::makeover command: change body kits and colours, pick pronouns, and unlock Halloween skins; new accounts see it at creation. |
 | `Makeover` | Makeover | npcs | yes | Opens the clothes, hair and shoe makeover interface that providers use, with live previews and restore-on-cancel. |
 | `MartinThwait` | MartinThwait | npcs | yes | Martin Thwait's Lost and Found needs 50 Thieving and 50 Agility, or 99 Thieving, on Talk-to and Trade. |
 | `MistagOre` | MistagOre | npcs | yes | Mistag buys unnoted iron and silver ore at 80% of their value. (members only) |
 | `Mogre` | Mogre | npcs | yes | Lets players throw fishing explosives at Ominous Fishing Spots at Mudskipper Point to lure out a Mogre that attacks them. (members only) |
 | `MonkeySpeak` | MonkeySpeak | npcs | yes | Lets monkeys with an M'speak amulet section talk in words to a player wearing the amulet or past Monkey Madness II. |
+| `MossGuardian` | MossGuardian | npcs | yes | The Moss Guardian's melee, and its second try against Magic defence when that misses, which protection prayers don't stop. (members only) |
 | `NavigationTools` | NavigationTools | npcs | yes | The Observatory professor's chart and Murphy's sextant, handed over in their dialogue and replaced when lost. (members only) |
 | `Nechryael` | Nechryael | npcs | yes | Lets nechryael and greater nechryael summon up to two death spawns that hit through protection prayers and leave after a minute, and the superior nechryarch three chaotic death spawns at once, one of each combat style. (members only) |
 | `NoteExchange` | NoteExchange | npcs | yes | Banknote exchange merchants such as Phials: use a banknote on them to swap it for the real items for a fee per note. |

@@ -24,6 +24,34 @@ function inventorySubOp(core, itemId, slot, option, subOption) {
   };
 }
 
+/**
+ * With the bank open its side panel covers the inventory tab. Return the panel's own click for an option it shows:
+ * Eat/Drink (op 9 on its inventory, Bank.consumeFromSide) or Wield/Wear/Equip (its worn view, Bank.equipFromSide).
+ */
+function bankPanelOption(core, p, slot, itemId, option) {
+  const { Bank } = core;
+  if (!Bank?.isOpen?.(p)) return null;
+  const actions = core.CacheDefinitions.getItem(itemId)?.inventoryActions ?? [];
+  const index = actions.findIndex((label) => String(label ?? "").toLowerCase() === String(option).toLowerCase());
+  if (index < 0) return null;
+  const label = actions[index];
+  if (index === 0 && /^(eat|drink)$/i.test(label ?? "")) {
+    const hideId = core.CacheDefinitions.getVarbitId?.("bank_hidesideops");
+    if (hideId != null && p.getPacketSender?.()?.getVarbit?.(hideId) === 1) return null;
+    return {
+      type: "widget_action", widgetId: (Bank.SIDE_INTERFACE_ID << 16) | Bank.SIDE_ITEMS_CHILD,
+      groupId: Bank.SIDE_INTERFACE_ID, childId: Bank.SIDE_ITEMS_CHILD, slot, itemId, buttonNum: Bank.SIDE_ITEM_OP, option: label,
+    };
+  }
+  if (/^(wield|wear|equip)$/i.test(label ?? "")) {
+    return {
+      type: "widget_action", widgetId: (Bank.SIDE_INTERFACE_ID << 16) | Bank.SIDE_WORN_CHILD,
+      groupId: Bank.SIDE_INTERFACE_ID, childId: Bank.SIDE_WORN_CHILD, slot, itemId, buttonNum: 1, option: label,
+    };
+  }
+  return null;
+}
+
 /** A free-to-play world's client shows a members item as a "Members object": it can only be used, dropped or examined. */
 function isMembersObject(core, definition) {
   return definition.isMembers === true && core.WorldDefinition?.isMembersWorld?.() === false;
@@ -264,6 +292,7 @@ module.exports = function registerWorldTools(ctx) {
   tool(
     "inventory_option",
     "Click a menu option (e.g. Eat, Wield, Drop, Bury) on an inventory item, chosen by item name or slot: one of the item's `options` in observe's inventory (Use is use_item). "
+      + "With the bank open, Eat/Drink and Wield/Wear use the bank side panel's own clicks. "
       + "With subOption, click that entry of the option's submenu (e.g. option Rub, subOption Air Altar), "
       + "sent as the client's sub-op widget packet.",
     {
@@ -280,6 +309,8 @@ module.exports = function registerWorldTools(ctx) {
       if (!item || item.getId() < 0) throw new Error(`Inventory slot ${slot} is empty`);
       checkInventoryOption(core, item.getId(), option);
       if (subOption !== undefined) return send(p, inventorySubOp(core, item.getId(), slot, option, subOption));
+      const panel = bankPanelOption(core, p, slot, item.getId(), option);
+      if (panel) return send(p, panel);
       return send(p, { type: "inventory_action", slot, itemId: item.getId(), widgetId: 3214, option });
     }
   );

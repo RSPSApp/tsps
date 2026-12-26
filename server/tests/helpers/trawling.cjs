@@ -256,7 +256,7 @@ function onFeet(player, boat) {
     getMovementQueue: () => queue, getPrivateArea: () => BoatManager.getDeck(boat), getSize: () => 1, getTeleportSerial: () => 0,
     busy: () => false, getRights: () => PlayerRights.NONE, isPlayerBot: () => false, isRunningReturn: () => false,
     getCombat: () => ({ reset() {}, setCastSpell() {}, isAnimationStalled: () => false }),
-    getTimers: () => ({ has: () => false }), isNeedsPlacement: () => false, getForceMovement: () => null,
+    getTimers: () => ({ has: () => false }), isNeedsPlacement: () => false, getForceMovement: () => null, endHeldPose() {},
     getTrading: () => idle, getDueling: () => idle,
   });
   const click = (loc, option, ticks = 8) => {

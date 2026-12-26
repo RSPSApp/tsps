@@ -903,14 +903,17 @@ test('blood ancient spells heal one quarter of damage unless the target suppress
   const {PluginManager}=require('../dist/plugins/PluginManager'),{CombatSpells}=require('../dist/game/content/combat/magic/CombatSpells');
   const original=PluginManager.emitCustomEvent;let healed=0,currentHp=10;
   const attacker={heal:n=>{healed+=Math.min(n,12-currentHp);currentHp=Math.min(12,currentHp+n);}};
-  const hit={isAccurate:()=>true,getAttacker:()=>attacker,getTarget:()=>({}),getTotalDamage:()=>39};
+  const applied=[];
+  const hit={isAccurate:()=>true,getAttacker:()=>attacker,getTarget:()=>({}),getTotalDamage:()=>39,setSpellEffectApplied:value=>applied.push(value)};
   const bloodSpells=[CombatSpells.BLOOD_RUSH,CombatSpells.BLOOD_BURST,CombatSpells.BLOOD_BLITZ,CombatSpells.BLOOD_BARRAGE];
   try {
     PluginManager.emitCustomEvent=(name,e)=>{if(name==='magic:hit-effects')e.allowed=false;};
     for(const spell of bloodSpells){spell.onHitCalc(hit);assert.equal(healed,0);assert.equal(hit.getTotalDamage(),39);}
+    assert.deepEqual(applied,bloodSpells.map(()=>false),'each suppressed hit is marked as having no effect');applied.length=0;
     PluginManager.emitCustomEvent=()=>{};
     for(const spell of bloodSpells){spell.onHitCalc({...hit,isAccurate:()=>false});assert.equal(healed,0,`${spell.spellId()} does not heal on a miss`);}
     for(const spell of bloodSpells){spell.onHitCalc(hit);assert.equal(healed,2,`${spell.spellId()} heals floor(39 × 25%), capped at max HP`);healed=0;currentHp=10;}
+    assert.deepEqual(applied,[],'a hit whose effect goes through is not marked');
   } finally {PluginManager.emitCustomEvent=original;}
 });
 

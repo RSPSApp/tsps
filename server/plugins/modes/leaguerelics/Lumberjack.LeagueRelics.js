@@ -70,7 +70,7 @@ function room(request) {
   if (current === "fletch") {
     const shafts = { logId: itemId, itemId: null, amount: 0, xp: null };
     api.emitCustomEvent("fletching:shafts", shafts);
-    if (shafts.itemId && Common.bankHasRoom(player, shafts.itemId)) {
+    if (shafts.itemId && Common.bankHasRoom(player, shafts.itemId, shafts.amount)) {
       request.room = true;
       return;
     }

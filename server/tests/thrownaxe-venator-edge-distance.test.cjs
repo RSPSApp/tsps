@@ -46,6 +46,7 @@ test("Chainhit spends its axe on the tick its hit lands on a large NPC", (t) => 
   const method = core.CombatSpecial.getById("rune_thrownaxe").getCombatMethod();
   method.start(p, npc);
   const hit = method.hits(p, npc)[0];
+  method.finished(p, npc);
   assert.deepEqual(delays, [hit.getDelay() + 1], "the axe goes as the hit lands (+1 for an NPC's processing order)");
 });
 

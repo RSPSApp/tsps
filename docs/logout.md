@@ -6,7 +6,8 @@ How the logout button and a lost connection end a session, and the live OSRS fac
 
 - The press is queued and answered on the next game tick (`World.answerLogoutRequest`), not when
   the packet arrives. Live sends `logout_withreason reason=requested` 0-2 ticks after the click.
-- Plugins refuse first through `onCanLogout` (Fight Caves mid-wave). Then the combat check: a
+- Plugins refuse first through `onCanLogout` (Fight Caves mid-wave); an empty `reason` refuses with no message (the
+  [Inferno](./inferno.md#logging-out)'s wave start, after its line). Then the combat check: a
   player hit in the last **16 ticks** is refused with
   "You can't log out until 10 seconds after the end of combat." (an `engine` message). Nothing
   else is sent with a refusal. Only hits taken count: a player who hits an NPC can still log out

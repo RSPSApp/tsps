@@ -1,5 +1,6 @@
 const { DisplayNames } = require("../../src/main/typescript/elvarg/game/entity/impl/player/DisplayNames");
 const NameChanger = require("./NameChanger.DisplayName");
+const TutorialScreen = require("./TutorialScreen.DisplayName");
 
 /**
  * ::displayname <new name> - the name other players see; the login name stays the account's key
@@ -24,6 +25,11 @@ function cleanName(raw) {
 function days(config, fallback) {
   const value = Number(pluginApi.getPluginConfig(config, fallback));
   return Number.isFinite(value) && value >= 0 ? value : fallback;
+}
+
+/** How long a name given up stays held for its old owner. */
+function holdMs() {
+  return days(HOLD_DAYS_CONFIG, 35) * DAY_MS;
 }
 
 function daysLeft(ms) {
@@ -83,7 +89,7 @@ function changeDisplayName(player, name) {
   }
   const previous = player.getDisplayName();
   try {
-    DisplayNames.set(player.getUsername(), name, now, days(HOLD_DAYS_CONFIG, 35) * DAY_MS);
+    DisplayNames.set(player.getUsername(), name, now, holdMs());
   } catch (error) {
     console.error(`[display-name] failed to save ${player.getUsername()}'s new name`, error);
     player.sendMessage("Your display name could not be changed. Please try again later.");
@@ -132,11 +138,16 @@ function displayNameCommand({ player, raw }) {
 }
 
 NameChanger.useRules({ cleanName, problemOf, cooldownLeft, change: changeDisplayName, daysText: daysLeft });
+TutorialScreen.useRules({ cleanName, problemOf, holdMs });
 
 module.exports = {
   name: "DisplayName",
-  description: "The ::displayname command, setting the name other players see within the 12-character, 28-day and 35-day reservation rules.",
+  description: "The ::displayname command, setting the name other players see within the 12-character, 28-day and 35-day reservation rules, and a new account's Set display name screen.",
   config: {
+    [TutorialScreen.ENABLED_CONFIG]: {
+      type: "boolean", label: "New accounts set a display name", default: true,
+      help: "New accounts pick their display name on the Set display name screen before designing their character. Off, they show their login name.",
+    },
     "DisplayName:cooldownDays": {
       type: "number", label: "Display name change cooldown (days)", default: 28, min: 0,
       help: "Days a player waits between display name changes. 0 lets them change at any time.",
@@ -159,5 +170,16 @@ module.exports = {
     api.onCustomEvent("network:plugin-message", NameChanger.receiveRequest);
     api.onCustomEvent("interface:closed", NameChanger.closed);
     api.onPlayerLogout(NameChanger.loggedOut);
+    TutorialScreen.attach(api);
+    api.persistAttribute(TutorialScreen.PENDING_ATTRIBUTE, false);
+    api.onCustomEvent("account:initial-name", TutorialScreen.initialName);
+    api.onCustomEvent("account:creation-pending", TutorialScreen.creationPending);
+    api.onCustomEvent("welcome-screen:skip", TutorialScreen.skipWelcome);
+    api.onPlayerLogin(TutorialScreen.login);
+    api.onInterfaceActionClick(TutorialScreen.click);
+    api.onCustomEvent("display-names:changed", TutorialScreen.nameChanged);
+    api.onCustomEvent("interface:closed", TutorialScreen.closed);
+    api.onCustomEvent("account:skip-onboarding", TutorialScreen.skip);
+    api.onPlayerLogout(TutorialScreen.loggedOut);
   },
 };

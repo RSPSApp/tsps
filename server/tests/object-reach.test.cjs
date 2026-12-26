@@ -553,7 +553,7 @@ test('ladder click waits for arrival before animating and changes plane one tick
     getSkillManager: () => ({ stopSkillable: noop }),
     setFollowing: noop, setCombatFollowing: noop, setPositionToFace: noop,
     setDirection: noop, setWalkingDirection: noop, setRunningDirection: noop,
-    isRunningReturn: () => false, sendMessage: noop,
+    isRunningReturn: () => false, endHeldPose: noop, sendMessage: noop,
     performAnimation: (animation) => events.push(['anim', World.getProcessCycle(), animation.getId()]),
     moveTo: (destination) => { queue.reset(); location = destination.clone(); events.push(['tele', World.getProcessCycle()]); },
   };
@@ -651,7 +651,7 @@ test('a frozen player climbs a ladder in reach, and gets "I can\'t reach that!" 
     setFollowing: noop, setCombatFollowing: noop, setPositionToFace: (location) => faces.push(location),
     forcePositionToFace: (location) => faces.push(location),
     setDirection: noop, setWalkingDirection: noop, setRunningDirection: noop,
-    isRunningReturn: () => false, sendMessage: (message) => messages.push(message),
+    isRunningReturn: () => false, endHeldPose: noop, sendMessage: (message) => messages.push(message),
     getPacketSender: () => new Proxy({}, { get: (_target, key) => (key === 'sendTypedMessage' ? (type, message) => messages.push([type, message]) : () => {}) }),
     performAnimation: (animation) => events.push(['anim', animation.getId()]),
     moveTo: (destination) => { queue.reset(); location = destination.clone(); events.push(['tele']); },
@@ -732,7 +732,7 @@ test('an inventory item action cancels the queued object op but keeps the walk',
     getSkillManager: () => ({ stopSkillable: noop }),
     setFollowing: noop, setCombatFollowing: noop, setPositionToFace: noop,
     setDirection: noop, setWalkingDirection: noop, setRunningDirection: noop,
-    isRunningReturn: () => false, sendMessage: noop, performAnimation: noop,
+    isRunningReturn: () => false, endHeldPose: noop, sendMessage: noop, performAnimation: noop,
     moveTo: (destination) => { queue.reset(); location = destination.clone(); },
   };
   const queue = new MovementQueue(player);
@@ -821,7 +821,7 @@ function parityScene(t, start, blocked) {
     getSkillManager: () => ({ stopSkillable: noop }),
     setFollowing: noop, setCombatFollowing: noop, setPositionToFace: noop, setMobileInteraction: noop,
     setDirection: noop, setWalkingDirection: noop, setRunningDirection: noop,
-    isRunningReturn: () => false, sendMessage: (message) => messages.push(message),
+    isRunningReturn: () => false, endHeldPose: noop, sendMessage: (message) => messages.push(message),
     getArea: () => null,
     getPacketSender: () => new Proxy({}, { get: () => () => {} }),
   };

@@ -2,7 +2,8 @@
 
 /**
  * Who may attack whom on permanent Deadman (Wiki: Deadman Mode): the same combat bracket, neither in a
- * guarded town, neither under protection, and the attacker risking 100,000 in alchemy value. Attacking
+ * guarded town, neither under protection, and the attacker risking 100,000 in alchemy value. Nobody can attack
+ * another player inside a raid or a Barbarian Assault game (SAFE_ACTIVITIES). Attacking
  * gives a 5-minute skull anywhere, held in instances and while standing still; a kill in single combat gives the killer 1 minute of grace. The Wilderness's own boundary and level range do not apply.
  */
 const Safezones = require("./Safezones.DeadmanMode");
@@ -20,6 +21,11 @@ const GRACE_TICKS = 100;
 const STILL_TICKS = 100;
 const GRACE_ATTRIBUTE = "deadman:grace-until";
 const GUARDED_TOWN_MESSAGE = "The guards might get annoyed at you if you did that here."; // Wiki: Guard (Deadman Mode), trivia
+
+// Wiki: "The Barbarian Assault active minigame area and the raid dungeons are the only places in Deadman Mode where
+// players are unable to attack others outside of guarded areas." The plugins whose private areas those are: the raid or
+// the game itself, so its lobby and the way to it stay open to attack.
+const SAFE_ACTIVITIES = new Set(["BarbarianAssault", "ChambersOfXeric", "TheatreOfBlood", "TombsOfAmascut", "FracturedArchive"]);
 
 let api;
 let core;
@@ -51,11 +57,19 @@ function underProtection(player) {
   return request.remainingMilliseconds > 0;
 }
 
+function inSafeActivity(player) {
+  return SAFE_ACTIVITIES.has(player.getPrivateArea?.()?.pluginName);
+}
+
 function canAttack(event) {
   const { attacker, target } = event;
   if (!attacker?.isPlayer?.() || !target?.isPlayer?.()) return;
   // Every real player here is a participant; anything else is an invalid mixed deployment, which stays closed.
   if (!participant(attacker) || !participant(target)) {
+    event.allow = false;
+    return;
+  }
+  if (inSafeActivity(attacker) || inSafeActivity(target)) {
     event.allow = false;
     return;
   }

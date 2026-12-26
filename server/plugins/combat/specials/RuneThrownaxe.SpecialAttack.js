@@ -70,10 +70,8 @@ function buildRuneThrownaxeSpecialAttack(api) {
       Projectile.createProjectile(character, target, PROJECTILE_ID, PROJECTILE_DELAY, end, BOUNCE_START_HEIGHT, BOUNCE_END_HEIGHT)
         .withAngle(0).withProgress(11).sendProjectile();
       Sounds.sendSound(character, CHAINHIT_SOUND);
-      const player = character.getAsPlayer();
-      // The ammo goes when the hit lands: hits() is edge-based (landingDelays), so a large NPC isn't paid a tick late.
-      const delay = RangedCombatMethod.landingDelays(character, target)[0] + (target.isNpc() ? 1 : 0);
-      CombatFactory.decrementAmmo(player, target.getLocation(), 1, delay);
+      // The axe falls when the hit lands: hits() is edge-based (landingDelays), so a large NPC isn't a tick late.
+      this.payWhenRolled(character, target, 1, RangedCombatMethod.landingDelays(character, target)[0]);
       character.performAnimation(SPECIAL_ANIMATION);
       character.performGraphic(SPECIAL_VFX);
     }

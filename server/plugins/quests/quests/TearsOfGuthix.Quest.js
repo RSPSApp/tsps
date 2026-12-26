@@ -1061,6 +1061,7 @@ module.exports = function registerTearsOfGuthixQuest(api) {
     scrollItemZoom: SCROLL_BOWL_ZOOM,
     scrollItemPosition: SCROLL_BOWL_POSITION,
     completionJingleId: QUEST_COMPLETE_1_JINGLE,
+    completionJingleLengthMs: 6325,
     buildJournal,
     onReward: grantReward,
   });

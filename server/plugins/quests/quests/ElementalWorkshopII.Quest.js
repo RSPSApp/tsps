@@ -1482,7 +1482,7 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
       return item?.getId?.() === recipe.bar && item.getAmount() === 1 && item.getMeta?.() == null;
     };
     const firstBar = () => inventory.getItems().findIndex((_, index) => plain(index));
-    /** Still at the bench, alive and not moved, with the hammer, the book and the level. A spell's cast alone doesn't stop the work. */
+    /** Still at the bench, alive and not moved, with the hammer, the book and the level. */
     const stillThere = () => crafting.get(player) === job && player.getLocation().equals(start)
       && (player.getTeleportSerial?.() ?? 0) === teleports && !away(player, { casting: true }) && holdsHammer(api.core, player)
       && player.getSkillManager().getCurrentLevel(Skill.SMITHING) >= recipe.level
@@ -1788,6 +1788,7 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
     scrollItemZoom: 400,
     scrollItemPosition: [78, 128],
     completionJingleId: 152,
+    completionJingleLengthMs: 6325,
     otherRewards: ["Ability to make Mind", "Equipment"],
     buildJournal,
     onReward: grantReward,

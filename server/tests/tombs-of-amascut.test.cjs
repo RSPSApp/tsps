@@ -3059,6 +3059,23 @@ test('the raid pins the Scabaras room’s scene and leaves every other room play
   assert.deepEqual(flushAt(3535, 5408), [[441, 676]], 'the arena goes back to the player-centred base');
   assert.deepEqual(flushAt(3540, 5408), [], 'which then behaves as it always did');
 });
+
+/** Every value a hit can take, from its lowest roll to its highest: calls the hit once for each. */
+function rollEvery(t, Shared) {
+  let roll = 0;
+  let last = 0;
+  t.mock.method(Shared, 'random', (min, max) => { last = max - min; return Math.min(max, min + roll); });
+  return (hit) => {
+    const values = [];
+    for (roll = 0; roll === 0 || roll <= last; roll++) values.push(hit());
+    roll = 0;
+    return values;
+  };
+}
+
+/** The damage factor of Kephri, Zebak and everything else: raid level and path level together, up to 2.5. */
+const underOneCap = (raidLevel, pathLevel) => Math.min(2.5, 1 + 0.004 * raidLevel + (pathLevel && 0.03 + 0.05 * pathLevel));
+
 (() => {
 
 // ---------------------------------------------------------------- Path of Apmeken and Ba-Ba
@@ -3938,6 +3955,48 @@ test('the boulder knockback is live’s delayed knockdown, and a boulder spawns 
   room.rollBoulder({ x: 3813, y: 5407 }, false);
   assert.deepEqual(spawned.map(([, face]) => face), [PluginManager.getCoreApi().Direction.WEST.getId()],
     'west, as every live boulder add is');
+});
+
+test("the path level comes on top of the +150% cap for Ba-Ba's boulders and her rock in a party, and not for her other hits", (t) => {
+  const Shared = require('../plugins/minigames/toa/Shared.TombsOfAmascut');
+  const { Raid } = require('../plugins/minigames/toa/RaidState.TombsOfAmascut');
+  const everyRoll = rollEvery(t, Shared);
+  const hits = [];
+  t.mock.method(Shared, 'damage', (player, amount) => { hits.push(amount); });
+  t.mock.method(Shared, 'knockback', () => {});
+  const player = roomPlayer('hit', 3807, 5407);
+  // At the cap live has every one of the boulder's values at path levels 3 to 6 (rev 227). The rock's 67 to 70 are its 57 to
+  // 60 there before the 15% that the leagues take off.
+  for (const [raidLevel, pathLevel, boulder, rock] of [
+    [0, 0, [13, 14, 15, 16, 17], 25],
+    [40, 0, [15, 16, 17, 18, 19], 29],
+    [300, 3, [30, 33, 35, 38, 40], 59],
+    [500, 0, [32, 35, 37, 40, 42], 62],
+    [500, 3, [34, 37, 40, 42, 45], 67],
+    [520, 4, [35, 38, 40, 43, 46], 68],
+    [530, 5, [36, 38, 41, 44, 47], 69],
+    [500, 6, [36, 39, 42, 45, 48], 70],
+  ]) {
+    const at = `raid level ${raidLevel}, path level ${pathLevel}`;
+    const room = babaFixture({ pathLevel: () => pathLevel, teamSize: 3 });
+    delete room.maxHit;
+    delete room.damageFactor;
+    room.raid.settings.raidLevel = raidLevel;
+    room.raid.damageFactor = Raid.prototype.damageFactor;
+    const knock = () => {
+      room.contacts.clear();
+      room.collide({ getLocation: player.getLocation }, [player], player.getLocation(), 100);
+      room.timers.pop()[1]();
+      return hits.pop();
+    };
+    assert.deepEqual(everyRoll(knock), boulder, `a boulder, ${at}`);
+    room.landRock([player]);
+    assert.equal(hits.pop(), rock, `the rock in a party, ${at}`);
+    room.teamSize = 1;
+    room.landRock([player]);
+    assert.equal(hits.pop(), Math.floor(39 * underOneCap(raidLevel, pathLevel)), `the rock at one raider alone, ${at}`);
+    assert.equal(room.maxHit(24), Math.floor(24 * underOneCap(raidLevel, pathLevel)), `her other hits, ${at}`);
+  }
 });
 
 test('her track plays from the challenge start over the raid’s ambience, and the path has its own', (t) => {
@@ -6613,13 +6672,55 @@ test('his hit reaction is the room’s own area sound at his feet, not a synth f
     'toa_akkha_defend_01, an area sound of range 10 at the NPC (117 in one live room)');
 });
 
-test('the trailing orbs materialise around you, as live says', (t) => {
+test('the trailing orbs materialise behind you, and around you only with Feeling Special', (t) => {
   const { room, player } = akkhaFixture(t);
-  room.trailTicks = 21;
-  player.messages.length = 0;
-  room.tickTimers();
-  assert.deepEqual(player.messages, ['@mes_hl_pur@Magical orbs begin to materialise around you!</col>'],
-    'live 2046 and 2140; 227/00553 says the same, with the client’s purple tag');
+  const line = (feelingSpecial) => {
+    room.feelingSpecial = feelingSpecial;
+    room.trailTicks = 21;
+    player.messages.length = 0;
+    room.tickTimers();
+    return player.messages;
+  };
+  assert.deepEqual(line(false), ['@mes_hl_pur@Magical orbs begin to materialise behind you!</col>'],
+    '223/00014 (main game), four of four');
+  assert.deepEqual(line(true), ['@mes_hl_pur@Magical orbs begin to materialise around you!</col>'],
+    '227/00553 from 10195, 243/930108 at 2046 and 2140: both with blasts 2 ticks apart');
+});
+
+test('his detonation goes off sooner every second path level, and the white tint ends with it', (t) => {
+  // 8 ticks at levels 0 and 1, 6 at 3, 4 at 4 and 5 in 40 of 40 (227/00581, 01753, 01759, 01838, 01844, 01845, 01852);
+  // 245, 185 and 125 cycles in the 38 of them without Double Trouble. Levels 2 and 6 are the Wiki's "every two path
+  // levels" and "capping at four".
+  const expected = [[8, 245], [8, 245], [6, 185], [6, 185], [4, 125], [4, 125], [4, 125]];
+  for (const [level, [fuse, cycles]] of expected.entries()) {
+    const { room, raid, player, graphics } = akkhaFixture(t);
+    raid.pathLevels = [level, level, level, level];
+    room.build();
+    const raiders = [player, ...['second', 'third'].map((name) =>
+      Object.assign(raidPlayer(name, { roomKey: 'HET_BOSS' }), { getPrayerActive: () => [], getLocation: player.getLocation }))];
+    for (const raider of raiders) {
+      raider.messages.length = 0;
+      raider.tints = [];
+      raider.tint = (tint) => raider.tints.push(tint);
+    }
+    room.challengePlayers = (filter) => raiders.filter(filter ?? (() => true));
+    room.specialIndex = 2;
+    room.runSpecial();
+    assert.deepEqual(room.akkha.animations, [9776], `level ${level}: his special is the detonation`);
+    const at = { mark: 0, blast: 0 };
+    for (let tick = 1; tick <= 12; tick++) {
+      room.tickTimers();
+      if (!at.mark && raiders[0].messages.length > 0) at.mark = tick;
+      if (!at.blast && graphics.length > 0) at.blast = tick;
+    }
+    assert.equal(at.mark, 2, `level ${level}: the mark is 2 ticks after the animation`);
+    assert.equal(at.blast - at.mark, fuse, `level ${level}: the blast is ${fuse} ticks after the mark`);
+    for (const raider of raiders) {
+      assert.deepEqual(raider.messages, ['@mes_hl_pur@You have been marked for detonation!</col>']);
+      assert.deepEqual(raider.tints, [{ startCycle: 0, endCycle: cycles, hue: 8, saturation: 1, lightness: 100, weight: 112 }],
+        `level ${level}: white for ${cycles} cycles`);
+    }
+  }
 });
 
 test('the shadows line goes out alone: the immune line answers an attack', (t) => {
@@ -6633,6 +6734,144 @@ test('the shadows line goes out alone: the immune line answers an attack', (t) =
   room.isImmune = () => true;
   room.tickImmunity();
   assert.deepEqual(player.messages, [], 'nor does the tick loop send it');
+});
+
+const ALIGHT = { HIT: 'You have been set alight!', CAUGHT: 'Someone has set you alight!', GAVE: 'You have set someone alight!', OUT: 'The fire around you goes out.' };
+
+/** An Akkha room with raiders at `places` ([x, y]) and a clock: `step` runs one tick of what the room has put off. */
+function akkhaFire(t, places, { raidLevel = 0, pathLevel = 0 } = {}) {
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const { room, raid, player, State } = akkhaFixture(t);
+  const core = PluginManager.getCoreApi();
+  let now = 0;
+  const due = [];
+  const raiders = places.map((place, index) => {
+    const raider = index === 0 ? player : raidPlayer(`raider ${index}`, { roomKey: 'HET_BOSS' });
+    Object.assign(raider, {
+      place, says: [], flames: [], burns: [], lines: [],
+      getLocation: () => toaPoint(...raider.place, 1),
+      forceChat: (text) => raider.says.push([now, text]),
+      performGraphic: (graphic) => raider.flames.push([now, graphic.getId()]),
+      getCombat: () => ({ getHitQueue: () => ({ addPendingDamage: ([hit]) => raider.burns.push([now, hit.getDamage()]) }) }),
+      getPacketSender: () => ({ sendSound() {}, sendTypedMessage: (type, text) => raider.lines.push([now, type, text]) }),
+    });
+    return raider;
+  });
+  raid.settings.raidLevel = raidLevel;
+  raid.damageFactor = State.Raid.prototype.damageFactor;
+  room.pathLevel = () => pathLevel;
+  room.stage = State.STAGE.STARTED;
+  room.challengePlayers = (filter) => raiders.filter(filter ?? (() => true));
+  room.later = (ticks, action) => due.push({ at: now + ticks, action });
+  const step = (ticks = 1) => {
+    for (let i = 0; i < ticks; i++) {
+      now++;
+      for (const entry of due.filter(({ at }) => at <= now)) {
+        due.splice(due.indexOf(entry), 1);
+        entry.action();
+      }
+    }
+  };
+  const said = (raider, text) => raider.lines.filter(([, , line]) => line.includes(text)).map(([at]) => at);
+  const flames = (raider) => raider.flames.map(([at]) => at);
+  return { room, core, raiders, step, said, flames, due, now: () => now };
+}
+
+/** Beside Akkha's fire quadrant's first raider, and out of reach. */
+const BESIDE = [3674, 5411];
+const AWAY = [3678, 5410];
+
+test('fire caught from somebody comes on their flame and goes on from it', (t) => {
+  // From flame 1: 227/01845 1793 and 01838 1060; 2: 01852 31318; 4: 01852 31324 and 00581 5142; 5: 00581 5147. 3 follows them.
+  for (const [flame, own] of [[1, [2, 5, 8, 11, 14]], [2, [6, 9, 12, 15]], [3, [9, 12, 15]], [4, [12, 15]], [5, [15]]]) {
+    const { room, core, raiders: [first, second, away], step, said, flames } = akkhaFire(t, [[3673, 5410], AWAY, AWAY]);
+    const caught = 3 * flame - 2;
+    away.place = [3671, 5410]; // two tiles off: 13 such raiders in the recordings, none caught it
+    room.applyEffect(first, 3);
+    step(caught - 1);
+    assert.deepEqual(second.lines, [], `flame ${flame}: not before it`);
+    second.place = BESIDE;
+    step(30);
+    assert.deepEqual(flames(first), [1, 4, 7, 10, 13], 'five flames after a hit');
+    assert.deepEqual([said(first, ALIGHT.HIT), said(first, ALIGHT.OUT)], [[0], [15]]);
+    assert.deepEqual(said(first, ALIGHT.GAVE), [1, 4, 7, 10, 13].slice(flame - 1), `flame ${flame}: told at each with somebody burning beside them`);
+    assert.deepEqual(flames(second), own, `caught from flame ${flame}`);
+    assert.deepEqual([said(second, ALIGHT.CAUGHT), said(second, ALIGHT.HIT), second.says], [[caught], [], [[caught, 'Argh! It burns!']]]);
+    assert.deepEqual(said(second, ALIGHT.OUT), [own.at(-1) + 2]);
+    assert.deepEqual(second.burns.map(([at]) => at), own.map((at) => at + 1), 'each burn a tick after its flame');
+    assert.deepEqual([away.lines, away.says], [[], []], 'nobody else is told');
+    assert.deepEqual([...new Set([...first.lines, ...second.lines].map(([, type]) => type))], [core.ChatType.SPAM], 'all on the filtered channel: 47 of 47 in rev 227');
+    assert.deepEqual(second.lines[0], [caught, core.ChatType.SPAM, `@mes_hl_red@${ALIGHT.CAUGHT}</col>`]);
+  }
+});
+
+test('another hit by fire starts it over', (t) => {
+  // 227/01762: hit at 19874, 19877 and 19878, with flames at 19875, 19879, 19882, 19885, 19888 and 19891, and out at 19893.
+  const { room, raiders: [raider], step, said, flames } = akkhaFire(t, [[3673, 5410]]);
+  for (const at of [3, 4]) room.later(at, () => room.applyEffect(raider, 3));
+  room.applyEffect(raider, 3);
+  step(34);
+  assert.deepEqual([said(raider, ALIGHT.HIT), flames(raider), said(raider, ALIGHT.OUT)], [[0, 3, 4], [1, 5, 8, 11, 14, 17], [19]]);
+  // 227/01753 4953: twice on one tick, two lines and one fire.
+  raider.lines.length = raider.flames.length = 0;
+  room.applyEffect(raider, 3);
+  room.applyEffect(raider, 3);
+  step(30);
+  assert.deepEqual([said(raider, ALIGHT.HIT).length, flames(raider).length, said(raider, ALIGHT.OUT).length], [2, 5, 1]);
+});
+
+test('whoever is out can catch the next fire, but never the same one again', (t) => {
+  for (const together of [true, false]) {
+    const { room, raiders: [first, second, third], step, said, flames, due } = akkhaFire(t, [[3673, 5410], BESIDE, AWAY]);
+    room.applyEffect(first, 3);
+    step(16);
+    assert.deepEqual([said(first, ALIGHT.OUT), said(second, ALIGHT.OUT)], [[15], [16]]);
+    room.applyEffect(first, 3);
+    step(13);
+    assert.deepEqual([said(second, ALIGHT.CAUGHT), said(first, ALIGHT.GAVE).filter((at) => at > 15)], [[1, 17], [17, 20, 23, 26, 29]], 'a new fire, a tick after the last went out');
+    // The third joins at the second's last flame, and the first comes back once out: it doesn't go round again.
+    first.place = AWAY;
+    third.place = BESIDE;
+    step(2);
+    first.place = [3673, 5410];
+    if (!together) second.place = AWAY;
+    step(40);
+    assert.deepEqual([said(first, ALIGHT.CAUGHT), said(second, ALIGHT.CAUGHT), said(third, ALIGHT.CAUGHT)], [[], [1, 17], [30]]);
+    assert.deepEqual([flames(third), said(third, ALIGHT.GAVE)], [[32], together ? [32] : []], 'told only while somebody beside them burns');
+    assert.equal(due.length, 0, 'and it is over');
+  }
+});
+
+test('a burn is 2 or 3 at the raid level and path level', (t) => {
+  // Raid level, path level, and the two numbers: 120 of 121 burns in rev 227 (553, 554, 581, 1753, 1757, 1759, 1838, 1845, 1852).
+  for (const [raidLevel, pathLevel, low, high] of [[310, 0, 4, 6], [300, 3, 4, 7], [305, 4, 4, 7], [530, 0, 5, 7], [500, 1, 5, 7], [500, 3, 5, 8], [520, 4, 5, 8], [555, 5, 5, 8], [0, 0, 2, 3]]) {
+    const { room, raiders: [raider], step } = akkhaFire(t, [[3673, 5410]], { raidLevel, pathLevel });
+    for (let i = 0; i < 20; i++) {
+      room.applyEffect(raider, 3);
+      step(20);
+    }
+    const burns = raider.burns.map(([, damage]) => damage);
+    assert.equal(burns.length, 100);
+    assert.deepEqual([...new Set(burns)].sort(), [low, high], `raid level ${raidLevel}, path level ${pathLevel}`);
+  }
+});
+
+test("the path level comes on top of the +150% cap for the elements in Akkha's room, and not for his other hits", (t) => {
+  const everyRoll = rollEvery(t, require('../plugins/minigames/toa/Shared.TombsOfAmascut'));
+  for (const [raidLevel, pathLevel, hits] of [
+    [0, 0, [12, 13, 14, 15, 16]],
+    [300, 3, [28, 30, 33, 35, 38]],
+    [500, 0, [30, 32, 35, 37, 40]],
+    [500, 3, [32, 34, 37, 40, 42]],
+    [520, 4, [32, 35, 38, 40, 43]],
+    [530, 5, [33, 36, 38, 41, 44]],
+    [500, 6, [33, 36, 39, 42, 45]],
+  ]) {
+    const { room, raiders: [raider] } = akkhaFire(t, [[3673, 5410]], { raidLevel, pathLevel });
+    const element = () => { room.elementHit(raider, 3, 'an orb'); return raider.burns.pop()[1]; };
+    assert.deepEqual(everyRoll(element), hits, `raid level ${raidLevel}, path level ${pathLevel}`);
+    assert.equal(room.maxHit(22), Math.floor(22 * underOneCap(raidLevel, pathLevel)), 'his other hits stay under one cap');
+  }
 });
 
 test('Stay Vigilant keeps his style when he has not attacked since the last special', (t) => {

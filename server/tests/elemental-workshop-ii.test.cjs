@@ -489,7 +489,7 @@ test('the completion as the client is sent it: jingle 152, the mind helmet at zo
   const sent = [];
   const session = p.getSession(), send = session.sendClientPacket.bind(session);
   session.sendClientPacket = (frame) => {
-    if (frame[0] === PLAY_JINGLE) sent.push(['jingle', frame.readUInt16BE(1)]);
+    if (frame[0] === PLAY_JINGLE) sent.push(['jingle', frame.readUInt16BE(1), (frame[3] << 16) | frame.readUInt16LE(4)]);
     if (frame[0] === WIDGET_SET_ITEM && frame.readInt32BE(1) === SCROLL_MODEL) sent.push(['item', frame.readUInt16BE(5), frame.readInt32BE(7)]);
     if (frame[0] === WIDGET_SET_POSITION && frame.readInt32BE(1) === SCROLL_MODEL) sent.push(['place', frame.readInt16BE(5), frame.readInt16BE(7)]);
     return send(frame);
@@ -499,7 +499,7 @@ test('the completion as the client is sent it: jingle 152, the mind helmet at zo
   assert.deepEqual(sent, [], 'nothing before the helmet');
   ticks(1);
   assert.equal(amount(p, I.MIND_HELMET), 1);
-  assert.deepEqual(sent, [['jingle', 152], ['item', I.MIND_HELMET, 400], ['place', 78, 128]]);
+  assert.deepEqual(sent, [['jingle', 152, 6325], ['item', I.MIND_HELMET, 400], ['place', 78, 128]]);
 });
 
 test('the workbench menu: shield or claw with the crane schematic, mind shield or helmet after the quest', (t) => {

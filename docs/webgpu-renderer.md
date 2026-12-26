@@ -312,7 +312,7 @@ default when an adapter is available, with automatic WebGL fallback otherwise.
   `--enable-unsafe-webgpu`), boots the dev client at the worktree port, fails on any console
   error or `[webgpu]`/validation error, and captures a screenshot (`SMOKE_SCREENSHOT` names it).
   - Renderer + frames: `node client/tests/webgpu-smoke.browser.cjs`
-  - World (terrain/doors/locs/actors): `CLIENT_URL='http://localhost:3101/?username=<name>&password=<pass>' SMOKE_EXPECT_WORLD=1 node client/tests/webgpu-smoke.browser.cjs`
+  - World (terrain/doors/locs/actors): `CLIENT_URL='http://localhost:3101/?username=<name>&password=<pass>' SMOKE_EXPECT_WORLD=1 node client/tests/webgpu-smoke.browser.cjs` (the login in the address works on a local page only)
   - Fallback: `SMOKE_RENDERER=webgl ...` asserts the WebGL backend still comes up.
   - 117 HD on: add `SMOKE_ENABLE_HD=1 SMOKE_EXPECT_HD=1` (enables `osrsClient.hdPlugin` at
     runtime); combine with `SMOKE_RENDERER=webgl` for the WebGL reference.

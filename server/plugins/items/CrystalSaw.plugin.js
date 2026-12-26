@@ -19,12 +19,21 @@
  *
  * Construction asks "construction:level-boost" `{ player, buildable, boost }` and, when a build
  * went through only thanks to the boost, emits "construction:level-boost-used" `{ player, buildable }`.
+ *
+ * The client is told the charges left in varbit 2514 eyeglo_crystal_saw_charges, from the persisted
+ * count: on login, 26 in recordings 260 (rev 229) and 310 (rev 230), then 26 -> 25 on the tick of a
+ * build the boost was needed for and 28 as a seed is sung into a saw (310 ticks 480 and 1773). Ours:
+ * the varbit's 5 bits hold up to 31, so more than 28 left (the diary's 56) sets the 1-bit
+ * eyeglo_crystal_saw_charges_extended (4447) with 28 fewer in 2514, a reading of the names never
+ * recorded; and a medium diary tier finished sends both again.
  */
 
 const CHARGES_USED_ATTRIBUTE = "crystal-saw:charges-used";
 const BASE_CHARGES = 28;
 const DIARY_CHARGES = 56;
 const LEVEL_BOOST = 3;
+const CHARGES_VARBIT = 2514; // eyeglo_crystal_saw_charges
+const EXTENDED_CHARGES_VARBIT = 4447; // eyeglo_crystal_saw_charges_extended
 
 let api;
 let core;
@@ -39,6 +48,14 @@ function chargesLeft(player) {
   const used = player.getAttribute(CHARGES_USED_ATTRIBUTE);
   const max = maxCharges(player);
   return Math.max(0, max - (Number.isInteger(used) && used > 0 ? used : 0));
+}
+
+function sendCharges(player) {
+  const left = chargesLeft(player);
+  const extended = left > BASE_CHARGES;
+  player.getPacketSender()
+    .sendVarbit(CHARGES_VARBIT, extended ? left - BASE_CHARGES : left)
+    .sendVarbit(EXTENDED_CHARGES_VARBIT, extended ? 1 : 0);
 }
 
 function carriesSaw(player) {
@@ -64,6 +81,7 @@ function revertToSeed(player) {
   const slot = inventory.getSlotForItemId(core.ItemIdentifiers.CRYSTAL_SAW);
   if (slot < 0) return;
   player.setAttribute(CHARGES_USED_ATTRIBUTE, 0);
+  sendCharges(player);
   inventory.setItem(slot, new core.Item(core.ItemIdentifiers.CRYSTAL_SAW_SEED, 1));
   inventory.refreshItems();
   player.sendMessage("Your crystal saw has run out of charges and reverts to a seed."); // Ours: uncaptured
@@ -75,11 +93,18 @@ function boostUsed({ player }) {
   const used = player.getAttribute(CHARGES_USED_ATTRIBUTE);
   player.setAttribute(CHARGES_USED_ATTRIBUTE, (Number.isInteger(used) && used > 0 ? used : 0) + 1);
   if (chargesLeft(player) < 1) revertToSeed(player);
+  else sendCharges(player);
 }
 
 /** A seed sung into a saw (EyesOfGlouphrie's singing bowl) starts with every charge. */
 function sawMade({ player }) {
   player.setAttribute(CHARGES_USED_ATTRIBUTE, 0);
+  sendCharges(player);
+}
+
+/** On login and when a diary tier is finished (the medium Western Provinces gives 28 more). */
+function syncCharges({ player }) {
+  sendCharges(player);
 }
 
 module.exports = {
@@ -94,6 +119,8 @@ module.exports = {
     api.onCustomEvent("construction:level-boost", levelBoost);
     api.onCustomEvent("construction:level-boost-used", boostUsed);
     api.onCustomEvent("crystal-saw:made", sawMade);
+    api.onCustomEvent("diary:tier-complete", syncCharges);
+    api.onPlayerLogin(syncCharges);
   },
-  _test: { check, levelBoost, boostUsed, sawMade, chargesLeft, CHARGES_USED_ATTRIBUTE },
+  _test: { check, levelBoost, boostUsed, sawMade, chargesLeft, CHARGES_USED_ATTRIBUTE, CHARGES_VARBIT, EXTENDED_CHARGES_VARBIT },
 };

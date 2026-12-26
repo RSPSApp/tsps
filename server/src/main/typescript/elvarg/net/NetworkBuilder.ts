@@ -188,9 +188,14 @@ export async function connectHeadlessClient(username: string, password: string):
   return player ? { player } : { error: connection.getLoginFailure() ?? "Login did not complete." };
 }
 
+/** The name a player typed to log in, as shown in game. Underscores alone have always led to the save "player" (PlayerPersistence's normalizeUsername). */
+function typedLoginName(rawUsername: string): string {
+  return Misc.formatDisplayName(rawUsername) || (rawUsername.trim() ? "player" : "");
+}
+
 /** "Log out" on the remembered-account screen: the server drops that browser's token from this world's character's save. */
 async function forgetLoginToken(rawUsername: string, token: string): Promise<void> {
-  const username = Misc.formatDisplayName(rawUsername);
+  const username = typedLoginName(rawUsername);
   const protocolName = Misc.formatNameForProtocol(username);
   if (protocolName.length < 1 || protocolName.length > 12 || !Misc.isValidName(protocolName)) return;
   const profile = GameConstants.WORLD_PROFILE;
@@ -1811,7 +1816,7 @@ export class ClientConnection {
     // A league world logs the account's league character in: a separate save under the same name.
     const profile = GameConstants.WORLD_PROFILE;
     this.releasePendingName();
-    const typedName = Misc.formatDisplayName(rawUsername);
+    const typedName = typedLoginName(rawUsername);
     const protocolName = Misc.formatNameForProtocol(typedName);
     const key = protocolName.toLowerCase();
 
@@ -2163,7 +2168,8 @@ export class ClientConnection {
       console.error(`[login] failed to read the display name of ${pending.username}`, error);
     }
     player.setProfile(pending.profile);
-    player.setLongUsername(Misc.stringToLongBigInt(pending.username));
+    // Friends and ignore lists hold a name without its extra spaces, which a stored name can have.
+    player.setLongUsername(Misc.stringToLongBigInt(Misc.formatDisplayName(pending.username)));
     player.setHostAddress(this.channel.remoteAddress);
     // Transient (not persisted) so a mobile login never overwrites the layout
     // saved from a desktop session; resolveGameframeRoot reads it at boot.

@@ -8,6 +8,7 @@ const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
 const { ItemActionPacketListener } = require("../dist/net/packet/impl/ItemActionPacketListener");
+const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
 
 h.key = "big_chompy_bird_hunting";
 const RANTZ_AT = [2630, 2980, 0];
@@ -518,14 +519,15 @@ test("bellows from a chest someone else opened still move stage 15 to 20 (review
   h.ticks(f, 101);
 });
 
-for (const loggingOut of [false, true]) {
-  test(`a roast that lost a seasoning never loses the raw chompy, even into a full pack${loggingOut ? " at logout" : ""} (#6201 review)`, async (t) => {
+for (const [when, loggingOut, mode] of [["", false, null], [" at logout", true, null], [" at an Ultimate Ironman's logout", true, "ultimate"]]) {
+  test(`a roast that lost a seasoning never loses the raw chompy, even into a full pack${when} (#6201 review)`, async (t) => {
     const f = actor(t, { stage: 55, tile: BY_SPIT, items: [[I.RAW_CHOMPY, 1], [I.ONION, 1], [I.TOMATO, 1], [I.EQUA_LEAVES, 1]],
       attributes: {
         "big-chompy-bird-hunting:rantz-ingredient": I.ONION,
         "big-chompy-bird-hunting:fycie-ingredient": I.TOMATO,
         "big-chompy-bird-hunting:bugs-ingredient": I.EQUA_LEAVES,
       } });
+    f.player.setAttribute("ironman:mode", mode);
     const inventory = f.player.getInventory();
     while (inventory.getFreeSlots() > 0) inventory.add(new core.Item(I.RAKE, 1), false);
     await h.dispatch(f, { type: "item_on_object", objectId: 6895, x: SPIT[0], y: SPIT[1], itemId: I.RAW_CHOMPY,
@@ -540,6 +542,16 @@ for (const loggingOut of [false, true]) {
     if (loggingOut) h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
     else h.ticks(f, 6);
     assert.equal(amount(f, I.SEASONED_CHOMPY), 0);
+    if (mode === "ultimate") {
+      assert.deepEqual([amount(f, I.RAW_CHOMPY), onGround(), banked()], [0, 0, 0], "no bank to send it to");
+      const back = actor(t, { stage: 55, tile: BY_SPIT });
+      PlayerSave.fromPlayer(f.player).applyToPlayer(back.player);
+      back.player.getInventory().deleteNumber(I.RAKE, 1);
+      h.PM.emitPlayerLogin({ player: back.player, username: back.player.getUsername(), isNewAccount: false });
+      h.ticks(back, 2);
+      assert.equal(amount(back, I.RAW_CHOMPY), 1, "it waited for the next login");
+      return;
+    }
     assert.equal(amount(f, I.RAW_CHOMPY) + onGround() + banked(), 1, "the raw chompy is somewhere the player can get it");
     if (loggingOut) assert.equal(banked(), 1, "banked at logout");
     else assert.equal(onGround(), 1, "on the player's tile");

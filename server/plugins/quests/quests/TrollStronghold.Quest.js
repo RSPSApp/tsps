@@ -1300,6 +1300,7 @@ module.exports = function registerTrollStrongholdQuest(api) {
     scrollItemZoom: 400,
     scrollItemPosition: [78, 128],
     completionJingleId: 152,
+    completionJingleLengthMs: 6325,
     buildJournal,
     onReward: rewardOnCompletion,
   });

@@ -44,6 +44,56 @@ class SidebarExportTest {
   }
 
   @Test
+  void aSidebarPartAsksForTheStateItLacks() {
+    try (var engine = new BridgeEngine()) {
+      var req = BridgeTest.request("dig", 1, "the_dig_site");
+      var snapshot = req.getAsJsonObject("snapshot");
+      snapshot
+          .getAsJsonObject("questStates")
+          .addProperty(
+              "" + com.questhelper.questinfo.QuestHelperQuest.THE_DIG_SITE.getId(), "NOT_STARTED");
+      for (var skill : net.runelite.api.Skill.values())
+        snapshot
+            .getAsJsonObject("skills")
+            .add(skill.name(), JsonParser.parseString("{\"real\":1,\"boosted\":1,\"xp\":0}"));
+      var result = engine.evaluate(req);
+      // The step is fine; only the sidebar reads a varbit the snapshot lacks.
+      assertEquals("active", result.get("status").getAsString(), result.toString());
+      assertFalse(result.has("sections"), result.toString());
+      var requests = result.getAsJsonArray("requests");
+      assertEquals(
+          JsonParser.parseString("[{\"kind\":\"varbit\",\"id\":2544}]"),
+          requests,
+          result.toString());
+      for (var diagnostic : result.getAsJsonArray("diagnostics"))
+        assertFalse(diagnostic.getAsJsonObject().has("requests"), diagnostic.toString());
+      for (int sequence = 2; sequence < 20 && !requests.isEmpty(); sequence++) {
+        for (var request : requests)
+          snapshot
+              .getAsJsonObject("varbits")
+              .addProperty(request.getAsJsonObject().get("id").getAsString(), 0);
+        req.addProperty("sequence", sequence);
+        result = engine.evaluate(req);
+        requests = result.getAsJsonArray("requests");
+      }
+      assertTrue(result.getAsJsonArray("sections").size() > 0, result.toString());
+      assertTrue(result.getAsJsonObject("overview").has("itemRequirements"), result.toString());
+    }
+  }
+
+  @Test
+  void aFailedPartAsksForEveryMissingDefinition() {
+    var result = new com.google.gson.JsonObject();
+    result.add("diagnostics", new com.google.gson.JsonArray());
+    result.add("requests", new com.google.gson.JsonArray());
+    var missing = BridgeFailure.missingMany("objectDefinitions", java.util.List.of(100, 101));
+    BridgeEngine.report(result, PresentationExport.diagnostic("sections", missing));
+    BridgeEngine.report(result, PresentationExport.diagnostic("overview", missing));
+    assertEquals(2, result.getAsJsonArray("requests").size(), result.toString());
+    assertEquals(2, result.getAsJsonArray("diagnostics").size(), result.toString());
+  }
+
+  @Test
   void catalogCarriesUpstreamOrderingFields() {
     try (var engine = new BridgeEngine()) {
       var cook =

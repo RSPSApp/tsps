@@ -31,7 +31,6 @@ before(async () => {
       TaskManager: { submit: (task) => tasks.push(task), cancelTasks: (key) => cancelled.push(key) },
       ObjectManager: { deregister: (object) => removedObjects.push(object), register() {} },
       PathFinder: { calculateWalkRoute: (npc, x, y) => walks.push([npc, x, y]) },
-      ItemOnGroundManager: { registerLocation: (player, item) => player.floor.push([item.getId(), item.getAmount()]) },
     },
     persistAttribute: () => {},
     emitCustomEvent(name, event) {
@@ -147,10 +146,11 @@ function fakePlayer({ levels = {}, zuk = false } = {}) {
       getItems: () => inventory.map((item) => item ?? new core.Item(-1, 0)),
       contains: (id) => inventory.some((item) => item?.getId() === id),
       getFreeSlots: () => inventory.filter((item) => !item).length,
-      adds: (id, amount) => {
-        const at = inventory.findIndex((item) => item?.getId() === id);
-        if (at >= 0) inventory[at] = new core.Item(id, inventory[at].getAmount() + amount);
-        else inventory[inventory.indexOf(null)] = new core.Item(id, amount);
+      forceAdd: (owner, item) => {
+        const at = inventory.findIndex((held) => held?.getId() === item.getId());
+        if (at >= 0) inventory[at] = new core.Item(item.getId(), inventory[at].getAmount() + item.getAmount());
+        else if (inventory.includes(null)) inventory[inventory.indexOf(null)] = item;
+        else owner.floor.push([item.getId(), item.getAmount()]);
       },
       amount: (id) => inventory.filter((item) => item?.getId() === id).reduce((n, item) => n + item.getAmount(), 0),
     }),

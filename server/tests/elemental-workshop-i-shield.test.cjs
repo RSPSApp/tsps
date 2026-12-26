@@ -287,15 +287,13 @@ test("a teleport tablet stops the hammering: the bar and the quest stay as they 
   assert.deepEqual([inVarrock(f), h.count(f, I.VARROCK_TELEPORT), h.count(f, I.ELEMENTAL_SHIELD)], [false, 1, 1]);
 });
 
-// Ours: no public recording found shows what live does.
-test("a teleport cast from the spellbook does not stop the hammering: the shield is made and the quest completes during the cast", async (t) => {
+// No public recording found shows it. osrs-docs, Entity Interactions - Interruptions, lists a click on Varrock Teleport.
+test("a teleport cast from the spellbook stops the hammering as the tablet does: the bar and the quest stay as they were", async (t) => {
   for (const [from, ticks] of [[BESIDE, 1], [BESIDE, 2], [BESIDE, 3], [ABOVE, 2], [ABOVE, 3], [ABOVE, 4]]) {
     const f = await leaveAfter(t, from, ticks, castVarrock);
     assert.ok(inVarrock(f), `${from} ${ticks}`);
-    const made = f.seen.findIndex(([, line]) => line === MADE);
-    assert.ok(made > 0 && made < f.seen.findLastIndex(([, line]) => line.startsWith("at ")), "before the landing");
-    assert.deepEqual([h.count(f, I.LAW_RUNE), h.count(f, I.ELEMENTAL_SHIELD), h.count(f, I.ELEMENTAL_METAL)], [0, 1, 0], `${from} ${ticks}`);
-    assert.equal(h.quest().isComplete(f.p), true);
+    assert.deepEqual([h.count(f, I.LAW_RUNE), h.count(f, I.ELEMENTAL_SHIELD), h.count(f, I.ELEMENTAL_METAL)], [0, 0, 1], `${from} ${ticks}`);
+    assert.equal(h.stage(f), READY);
     h.logout(f);
   }
 });

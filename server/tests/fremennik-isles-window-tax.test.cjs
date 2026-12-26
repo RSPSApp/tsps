@@ -53,8 +53,11 @@ function actor(t, stage) {
 const ids = () => ({ skuli: core.NpcIdentifiers.SKULI_MYRKA, hring: core.NpcIdentifiers.HRING_HRING, flosi: core.NpcIdentifiers.FLOSI_DALKSSON,
   raum: core.NpcIdentifiers.RAUM_URDA_STEIN, vanligga: core.NpcIdentifiers.VANLIGGA_GASTFRIHET, keepa: core.NpcIdentifiers.KEEPA_KETTILON });
 
-/** Talks to someone through the whole conversation, taking the option that makes them pay; returns what was said and shown. */
-function collect(t, p, name) {
+/** What each payer is owed in Window Tax coins, as their transcript box settles it. */
+const DUE = { skuli: 6000, hring: 8000, flosi: 5000, raum: 8000, vanligga: 5000, keepa: 5000 };
+
+/** Talks to someone through the whole conversation, typing `entered` (default the right amount) when the amount prompt opens; returns the tax taken. */
+function collect(t, p, name, entered) {
   const { MultiChatboxPrompt } = require("../dist/game/model/menu/MultiChatboxPrompt");
   const npc = new NPC(ids()[name], new core.Location(SPOT.x, SPOT.y, 0));
   npc.setRegistered(true);
@@ -62,6 +65,12 @@ function collect(t, p, name) {
   p.getPacketSender().sendInterfaceRemoval();
   PM.emitNpcInteraction({ player: p, npc, npcId: npc.getId(), definition: npc.getCurrentDefinition(p), clickType: 1, handled: false });
   for (let n = 0; n < 60; n++) {
+    const amountAction = p.getEnteredAmountAction?.();
+    if (amountAction) {
+      p.setEnteredAmountAction(null);
+      amountAction.execute(entered ?? DUE[name] ?? 1000);
+      continue;
+    }
     const options = MultiChatboxPrompt.getPending(p)?.options;
     if (options) {
       const index = options.findIndex((option) => /Pay up!/.test(option));
@@ -139,13 +148,76 @@ test("the other person of each building can pay instead", (t) => {
   assert.equal(collect(t, p, "keepa"), 0);
 });
 
-test("the Beard Tax is still one payment a person, 29,000 coins in all", (t) => {
+test("the Beard Tax is still one payment a person, 29,000 coins in all, with no amount asked (rsprox.com 41540016 t5170-5506)", (t) => {
   const { p, sent } = actor(t, STAGE_WINDOW_PAID);
+  const prompts = [];
+  t.mock.method(p.getPacketSender(), "sendEnterAmountPrompt", (title) => { prompts.push(title); return p.getPacketSender(); });
   p.setAttribute("quest.the_fremennik_isles.tax", 24000);
   p.getInventory().adds(core.ItemIdentifiers.NORMAL_TAX_BAG, 1);
   for (const name of ["hring", "raum", "skuli", "keepa", "flosi"]) assert.equal(collect(t, p, name), 1000, name);
+  assert.deepEqual(prompts, [], "the beards are 1,000gp each, said and paid");
   assert.equal(coins(p), 29000);
   assert.equal(sent.get(TASK), 29);
   assert.deepEqual(paid(sent), ["flosi", "hring", "keepa", "raum", "skuli", "vanligga"]);
   assert.equal(bag(p), "HEFTY_TAX_BAG", "hefty at 29,000 (t5462)");
+});
+
+/** Records the chatbox text and amount prompts shown to the player from here on. */
+function watch(t, p) {
+  const seen = { text: [], prompts: [] };
+  const sender = p.getPacketSender();
+  const sendString = sender.sendString.bind(sender);
+  t.mock.method(sender, "sendString", (...args) => {
+    seen.text.push(...args.filter((arg) => typeof arg === "string"));
+    return sendString(...args);
+  });
+  const sendPrompt = sender.sendEnterAmountPrompt.bind(sender);
+  t.mock.method(sender, "sendEnterAmountPrompt", (title) => { seen.prompts.push(title); return sendPrompt(title); });
+  seen.said = () => seen.text.join(" ").replace(/<br>/g, " ").replace(/\s+/g, " ");
+  return seen;
+}
+const TOO_LOW = "What? Can't you count? I'm not paying my tax to someone who can't count.";
+const TOO_HIGH = "That's not right. I'm not paying you that much!";
+
+test("the Window Tax asks for the amount (\"Enter amount:\", rsprox.com 41540016 t5094); a wrong one gets its reply and takes nothing", (t) => {
+  for (const [name, wrong, reply] of [["keepa", 4000, TOO_LOW], ["flosi", 0, TOO_LOW], ["vanligga", 6000, TOO_HIGH],
+    ["skuli", 5000, TOO_LOW], ["skuli", 24000, TOO_HIGH], ["raum", 9000, TOO_HIGH], ["hring", 1000, TOO_LOW]]) {
+    const { p, sent } = actor(t, STAGE_WINDOW_TAX);
+    p.getInventory().adds(core.ItemIdentifiers.EMPTY_TAX_BAG, 1);
+    const seen = watch(t, p);
+    assert.equal(collect(t, p, name, wrong), 0, `${name} ${wrong}: nothing collected`);
+    assert.deepEqual(seen.prompts, ["Enter amount:"], `${name}: the amount is asked once`);
+    assert.ok(seen.said().includes(reply), `${name} ${wrong}: "${reply}" in ${seen.said()}`);
+    assert.doesNotMatch(seen.said(), /It seems a lot of money|into the tax bag/, `${name} ${wrong}: the payment branch does not play`);
+    assert.deepEqual(paid(sent), [], `${name} ${wrong}: nobody is marked paid`);
+    assert.equal(bag(p), "EMPTY_TAX_BAG");
+    assert.equal(quest().getStage(p), STAGE_WINDOW_TAX);
+    assert.equal(collect(t, p, name), DUE[name], `${name}: asked again, the right amount pays`);
+  }
+});
+
+test("an amount typed after walking away, or after the building has paid, resumes nothing", (t) => {
+  const { p } = actor(t, STAGE_WINDOW_TAX);
+  p.getInventory().adds(core.ItemIdentifiers.EMPTY_TAX_BAG, 1);
+  const npc = new NPC(ids().keepa, new core.Location(SPOT.x, SPOT.y, 0));
+  npc.setRegistered(true);
+  const open = () => {
+    p.getPacketSender().sendInterfaceRemoval();
+    PM.emitNpcInteraction({ player: p, npc, npcId: npc.getId(), definition: npc.getCurrentDefinition(p), clickType: 1, handled: false });
+    for (let n = 0; n < 20 && !p.getEnteredAmountAction?.(); n++) p.getDialogueManager().advance();
+    const action = p.getEnteredAmountAction();
+    assert.ok(action, "the amount prompt is open");
+    return action;
+  };
+  const walked = open();
+  p.setLocation(new core.Location(SPOT.x + 3, SPOT.y, 0));
+  walked.execute(5000);
+  assert.equal(p.getDialogueManager().isActive(), false, "no talk resumes away from where it was asked");
+  assert.equal(coins(p), 0);
+  p.setLocation(new core.Location(SPOT.x, SPOT.y, 0));
+  const stale = open();
+  p.setEnteredAmountAction(null); // left unanswered while the player talks to Flosi
+  assert.equal(collect(t, p, "flosi"), 5000, "Flosi pays for the fish shop meanwhile");
+  stale.execute(5000);
+  assert.equal(coins(p), 5000, "Keepa's late answer takes nothing more");
 });

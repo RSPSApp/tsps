@@ -762,6 +762,7 @@ module.exports = function registerDepthsOfDespairQuest(api) {
     rewardItemId: LANCALLIUMS_PAGE_ITEM_ID,
     // The scroll as live sends it (A tick 2544, B tick 1274): "quest complete 1", the Accord and four lines.
     completionJingleId: COMPLETION_JINGLE_ID,
+    completionJingleLengthMs: 6325,
     scrollItemId: ROYAL_ACCORD_ITEM_ID,
     scrollItemZoom: 400,
     scrollItemPosition: [78, 128],

@@ -48,6 +48,7 @@ module.exports = function registerLegendsQuest(api) {
     questPoints: 4,
     // The scroll as recorded (t8401).
     completionJingleId: 153,
+    completionJingleLengthMs: 9955,
     scrollTitle: "You have completed the Legends' Quest!",
     scrollItemId: ITEM.GILDED_TOTEM,
     scrollItemZoom: 400,

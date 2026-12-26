@@ -162,10 +162,11 @@ function start(player, row, begin) {
   const { PrayerHandler, CacheDefinitions } = Common.core;
   const area = new (arenaClass())(player);
   const session = { player, row, area, npcs: new Set(), tick: 0, over: false };
-  sessions.set(player, session);
   player.getCombat().reset();
   PrayerHandler.deactivatePrayers(player);
+  // Before the session, which refuses the bank: a clockwork toy still walking may have to go there.
   stash.save(player);
+  sessions.set(player, session);
   giveStats(player, row);
   area.enter(player);
   player.moveTo(area.at(data.arena.player));

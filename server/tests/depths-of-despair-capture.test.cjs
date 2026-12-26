@@ -1129,10 +1129,10 @@ test("A t2544, B t1274: the reward scroll: jingle 152, the Accord at zoom 400 on
   const f = actor(t, { tile: beside(LORD), stage: S.ACCORD, items: [[I.ROYAL_ACCORD_OF_TWILL]] });
   const sender = f.player.getPacketSender(), jingles = [], places = [];
   const jingle = sender.sendJingle.bind(sender), place = sender.sendInterfacePosition.bind(sender);
-  t.mock.method(sender, "sendJingle", (...args) => { jingles.push(args[0]); return jingle(...args); });
+  t.mock.method(sender, "sendJingle", (...args) => { jingles.push(args); return jingle(...args); });
   t.mock.method(sender, "sendInterfacePosition", (...args) => { places.push(args); return place(...args); });
   await talk(f, talkTo(f, LORD));
-  assert.deepEqual([jingles, places], [[152], [[(SCROLL << 16) | 5, 78, 128]]]);
+  assert.deepEqual([jingles, places], [[[152, 6325]], [[(SCROLL << 16) | 5, 78, 128]]]);
   const rows = new Map(f.calls.filter((c) => c.name === "sendString").map((c) => [c.args[1], c.args[0]]));
   assert.equal(rows.get((SCROLL << 16) | 4), "You have completed The Depths of Despair!");
   assert.deepEqual([9, 10, 11, 12, 13].map((child) => rows.get((SCROLL << 16) | child)), ["1 Quest Point", "4,000 Coins", "1,500 Agility XP", "A Memoir Page", ""]);

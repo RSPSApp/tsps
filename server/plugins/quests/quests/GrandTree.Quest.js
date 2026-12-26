@@ -1226,6 +1226,7 @@ module.exports = function registerGrandTreeQuest(api) {
     scrollItemZoom: 400,
     scrollItemPosition: [78, 128],
     completionJingleId: COMPLETION_JINGLE,
+    completionJingleLengthMs: 9955,
     // The scroll's lines as live writes them (capture local 1002189 t12894): no mine or spirit tree line.
     otherRewards: ["Gnome Glider Access"],
     buildJournal,

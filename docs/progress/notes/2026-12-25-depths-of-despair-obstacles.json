@@ -1,9 +1,0 @@
-{
-  "item": "Quests/The Depths of Despair",
-  "note": "2026-12-25, branch fix/the-depths-of-despair-rsprox-parity: the Crabclaw Caves' crevice, stepping stones and rocks are crossed as on rsprox.com d174517363d44f45a4cc72e23763a6b9 (ticks 2157-2329) and 8d60194028b5415c94bb8c95f77d07ad (ticks 1001-1135): three hops, the climb and the crawl with their animations and sounds, and slips that hurt. Before, a message moved the player across at once and nobody could slip. Ours: the chance of a slip, set from 14 recorded tries, that a boosted level is asked again after the wait before the crossing, and that a forced move by something else in that wait ends it. A logout in the one tick between the boost's end and that check still lands the player across, as the shared runner lands every crossing at a logout. Verified by server/tests/depths-of-despair-capture.test.cjs; docs/agility-shortcuts.md has the ticks. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/skills/agility/StopRun.Agility.js",
-    "server/plugins/skills/agility/shortcuts/Kourend.Agility.js",
-    "server/plugins/skills/data/agility-shortcuts.json"
-  ]
-}

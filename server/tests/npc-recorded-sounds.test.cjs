@@ -89,9 +89,19 @@ test('ice spiders, hobgoblins, crocodiles, jellies and cows are no longer silent
   assert.deepEqual(fight(2790).attack, [[369, 0]], 'cow');
 });
 
+test('a smoke devil is heard attacking; no hit or death sound of its own is recorded', () => {
+  assert.deepEqual(fight(498), { hit: [], attack: [[272, 0]], death: [] });
+});
+
 test('every seagull that fights is heard hitting, being hit and dying (#4745)', () => {
   for (const id of [1338, 1339, 14938]) {
     assert.deepEqual(fight(id), { hit: [[311, 0]], attack: [[309, 0]], death: [[310, 0]] }, `seagull ${id}`);
+  }
+});
+
+test('abyssal demons are heard dying, the Catacombs one also attacking, the greater one attacking once', () => {
+  for (const id of [415, 7241, 7410]) {
+    assert.deepEqual(fight(id), { hit: [[278, 0]], attack: [[276, 0]], death: [[277, 0]] }, `abyssal demon ${id}`);
   }
 });
 

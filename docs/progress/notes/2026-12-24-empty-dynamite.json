@@ -1,0 +1,8 @@
+{
+  "item": "Skills/Firemaking",
+  "note": "2026-12-24, branch fix/empty-dynamite: Empty on a dynamite pot, dynamite and dynamite(p) leaves a pot in the same slot; it did nothing. Ours, all of it: the cache and the OSRS Wiki give each item the option but not its result, so it copies the recorded pot of flour (rsprox 3181): the same line and sound, no question first. Verified by server/tests/empty-dynamite.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/items/EmptyContainers.plugin.js",
+    "server/tests/empty-dynamite.test.cjs"
+  ]
+}

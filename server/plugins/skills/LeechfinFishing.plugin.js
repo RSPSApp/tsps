@@ -81,6 +81,11 @@ function startCutting(player) {
   TaskManager.submit(task);
 }
 
+/** The player's teleport ends the cutting as it starts. */
+function interactionCleared({ player, reason }) {
+  if (reason === "teleport") stopCutting(player);
+}
+
 function onItemOnItem(event) {
   const { player } = event;
   const pair = [event.usedItemId, event.usedWithItemId];
@@ -119,6 +124,7 @@ module.exports = {
     pluginApi = api;
     ids = itemIds();
     api.onItemOnItem(onItemOnItem);
+    api.onCustomEvent("player:interaction-cleared", interactionCleared);
     api.onItemAction("Blood sac", { Squeeze: ({ player }) => { squeeze(player); return true; } });
     // Wiki (Leechfin, Trivia): leechfin have an Eat option but cannot be eaten; the line is spelled "a unwise" there
     // ({{sic}}) and is kept as written. Nothing is consumed, healed or delayed.

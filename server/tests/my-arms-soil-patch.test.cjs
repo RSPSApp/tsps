@@ -10,7 +10,7 @@ const SOIL = 18867, SOIL_AT = [2830, 3695], HERB_PATCH = 18816, HERB_AT = [2826,
 const DUNG = 4601, SUPERCOMPOST = 6034, SPADE = 952;
 const DONE = ["eadgars_ruse", "troll_stronghold", "jungle_potion"];
 
-before(() => h.setup([SOIL_AT], { definitions: true }));
+before(() => h.setup([SOIL_AT, [2863, 3590], [2855, 10052]], { definitions: true }));
 after(() => h.teardown());
 
 const count = (f, id) => f.player.getInventory().getAmount(id);
@@ -96,6 +96,115 @@ test("walking away from Burntmeat during the handover cancels the reward", async
   assert.equal(h.stage(f), 300);
   assert.equal(h.shown(f), null);
 });
+
+const LUMP = 9901, POT = 3662;
+async function dip(f) {
+  await h.dispatch(f, { type: "item_on_object", objectId: POT, x: 2863, y: 3590, itemId: 1925,
+    slot: f.player.getInventory().getSlotForItemId(1925), widgetId: 149 << 16 });
+}
+
+test("Death Plateau bucket search takes six ticks and keeps the bucket", async t => {
+  const f = h.actor(t, { stage: 60, at: [2864, 3592, 0], items: [1925], done: DONE });
+  const graphic = t.mock.method(f.player, "performGraphic");
+  await dip(f);
+  for (let i = 0; i < 8 && !f.messages.some(m => m.text.startsWith("You dip")); i++) h.tick(f);
+  assert.equal(f.messages.find(m => m.text.startsWith("You dip"))?.text, "You dip the bucket into the pot...");
+  const start = f.tick;
+  assert.ok(f.animations.some(a => a.tick === start && a.id === 5015));
+  assert.ok(graphic.mock.calls.some(c => c.arguments[0].getId() === 849));
+  assert.ok(f.calls.some(c => c.tick === start && c.name === "sendSoundEffect" && c.args[0] === 2600));
+  h.ticks(f, 5);
+  assert.equal(count(f, LUMP), 0);
+  h.tick(f);
+  assert.equal(f.messages.at(-1).text, "... and find something lumpy.");
+  assert.equal(count(f, LUMP), 1);
+  assert.equal(count(f, 1925), 1);
+  assert.equal(h.stage(f), 60);
+  await dip(f);
+  h.ticks(f, 10);
+  assert.equal(count(f, LUMP), 1);
+});
+
+async function kitchen(t, stage = 60) {
+  const f = h.actor(t, { stage, at: [2856, 10052, 1], items: [LUMP], done: DONE });
+  const arm = h.spawn(f, 743, [2855, 10052, 1]);
+  const moves = t.mock.method(arm, "performAnimation");
+  const heads = t.mock.method(f.player.getPacketSender(), "sendInterfaceAnimation");
+  await h.talk(f, arm);
+  assert.equal(h.shown(f)?.text, "You got da goutweedy lump yet?");
+  for (let i = 0; i < 4; i++) await h.continueLine(f);
+  assert.equal(h.shown(f)?.text, "... but it smelling like goutweed.");
+  assert.equal(count(f, LUMP), 1);
+  return { f, arm, moves, heads };
+}
+
+test("My Arm eats the lump on Continue and only then offers the roof trip", async t => {
+  const { f, moves, heads } = await kitchen(t);
+  await h.continueLine(f);
+  assert.equal(h.stage(f), 70);
+  assert.equal(count(f, LUMP), 0);
+  assert.equal(h.shown(f)?.text, "My Arm has eaten the goutweedy lump.");
+  assert.equal(f.player.getPacketSender().getChatboxGroupId(), 229);
+  assert.ok(moves.mock.calls.some(c => c.arguments[0].getId() === 4985));
+  assert.equal(f.calls.filter(c => c.tick === f.tick && c.name === "sendSoundEffect" && c.args[0] === 2393).length, 1);
+  for (let i = 0; i < 16; i++) await h.continueLine(f);
+  assert.equal(h.stage(f), 70);
+  assert.match(h.shown(f)?.text ?? "", /I show you/);
+  assert.deepEqual(heads.mock.calls.filter(c => [217, 231].includes(c.arguments[0] >>> 16)).map(c => c.arguments[1]),
+    [588, 567, 567, 588, 567, 614, 567, 562, 568, 562, 612, 554, 611, 605, 611, 606, 589, 592, 576, 593, 567]);
+  await h.continueLine(f);
+  assert.equal(h.stage(f), 80);
+});
+
+test("My Arm cannot eat a lump lost during the conversation", async t => {
+  const { f } = await kitchen(t);
+  f.player.getInventory().deleteNumber(LUMP, 1);
+  await h.continueLine(f);
+  assert.equal(h.stage(f), 60);
+  assert.equal(h.shown(f), null);
+});
+
+test("My Arm requests the lump on the Death Plateau instruction, not the first click", async t => {
+  const f = h.actor(t, { stage: 40, at: [2856, 10052, 1], done: DONE });
+  const arm = h.spawn(f, 743, [2855, 10052, 1]);
+  const heads = t.mock.method(f.player.getPacketSender(), "sendInterfaceAnimation");
+  await h.talk(f, arm);
+  for (let i = 0; i < 22 && !h.shown(f)?.text.startsWith("You go to Death Plateau"); i++) {
+    assert.equal(h.stage(f), i < 5 ? 40 : 50);
+    await h.continueLine(f);
+  }
+  assert.match(h.shown(f)?.text ?? "", /^You go to Death Plateau/);
+  assert.deepEqual(heads.mock.calls.filter(c => [217, 231].includes(c.arguments[0] >>> 16)).map(c => c.arguments[1]),
+    [589, 568, 554, 569, 605, 612, 606, 615, 605, 570, 588, 592, 568]);
+  assert.equal(h.stage(f), 60);
+});
+
+test("legacy stage 70 lump and interrupted meal can finish without a second item", async t => {
+  const { f, arm } = await kitchen(t, 70);
+  await h.continueLine(f);
+  assert.equal(count(f, LUMP), 0);
+  await f.connection.dispatch([{ type: "move", worldX: 2857, worldY: 10052, modifierFlags: 0, run: false }]);
+  h.ticks(f, 3);
+  await h.talk(f, arm);
+  assert.match(h.shown(f)?.text ?? "", /^You done good/);
+  for (let i = 0; i < 24 && h.stage(f) === 70; i++) await h.continueLine(f);
+  assert.equal(h.stage(f), 80);
+  assert.equal(f.calls.filter(c => c.name === "sendSoundEffect" && c.args[0] === 2393).length, 1);
+});
+
+for (const interruption of ["full", "lose bucket", "walk"]) {
+  test("Death Plateau bucket search stops on " + interruption, async t => {
+    const items = interruption === "full" ? [1925, ...Array(27).fill(SPADE)] : [1925];
+    const f = h.actor(t, { stage: 60, at: [2864, 3592, 0], items, done: DONE });
+    await dip(f);
+    h.ticks(f, 2);
+    if (interruption === "lose bucket") f.player.getInventory().deleteNumber(1925, 1);
+    if (interruption === "walk") await f.connection.dispatch([{ type: "move", worldX: 2865, worldY: 3592, modifierFlags: 0, run: false }]);
+    h.ticks(f, 8);
+    assert.equal(count(f, LUMP), 0);
+    assert.equal(h.stage(f), 60);
+  });
+}
 
 test("three dungs and seven supercomposts on My Arm's patch treat it", async (t) => {
   const items = [SPADE, ...Array(3).fill(DUNG), ...Array(7).fill(SUPERCOMPOST)];

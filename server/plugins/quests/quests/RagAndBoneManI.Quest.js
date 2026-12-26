@@ -68,6 +68,7 @@ module.exports = function registerRagAndBoneManIQuest(api) {
     completionValue: STAGE_COMPLETE,
     questPoints: 1,
     completionJingleId: 152, // quest complete 1 (tick 1451)
+    completionJingleLengthMs: 6325,
     xpRewards: [
       { skillId: Skill.COOKING.getIndex(), amount: 500, label: "Cooking" },
       { skillId: Skill.PRAYER.getIndex(), amount: 500, label: "Prayer" },

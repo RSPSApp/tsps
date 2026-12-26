@@ -2348,7 +2348,6 @@
   {"id":1993,"location":{"x":1315,"y":2917,"z":0},"amt":1,"respawn":100,"members":true,"description":"OSRS Wiki: Jug of wine — [[Darkmoon Ravine]] (inaccessible)"},
   {"id":1993,"location":{"x":4119,"y":5546,"z":0},"amt":1,"respawn":100,"members":true,"description":"OSRS Wiki: Jug of wine — [[The Fractured Archive]] lobby"},
   {"id":10885,"location":{"x":3793,"y":2872,"z":2},"amt":1,"respawn":20,"members":true,"description":"OSRS Wiki: Keg (dummy item) — [[Harmony Island]] - {{FloorNumber|uk=2}} of crashed ship"},
-  {"id":2162,"location":{"x":1365,"y":3632,"z":0},"amt":1,"respawn":100,"members":true,"description":"OSRS Wiki: King worm — [[Kebos Lowlands]] - [[Molch Island]]"},
   {"id":946,"location":{"x":1476,"y":9555,"z":1},"amt":1,"respawn":100,"members":true,"description":"OSRS Wiki: Knife — [[Cam Torum]]"},
   {"id":946,"location":{"x":2523,"y":2914,"z":0},"amt":1,"respawn":100,"members":true,"description":"OSRS Wiki: Knife — [[Feldip Hills]] - Hunting expert's house"},
   {"id":946,"location":{"x":2700,"y":3407,"z":0},"amt":1,"respawn":100,"members":true,"description":"OSRS Wiki: Knife — [[Sorcerer's Tower]] ({{FloorNumber|uk=0}})"},

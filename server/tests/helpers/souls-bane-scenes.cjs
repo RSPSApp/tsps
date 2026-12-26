@@ -86,7 +86,7 @@ function trace(f) {
   const NOTES = {
     sendCameraMoveTo: (x, y, height, speed) => `camera at ${tile(x, y)},${height} ${rates(speed)}`,
     sendCameraLookAt: (x, y, height, speed) => `camera on ${tile(x, y)},${height} ${rates(speed)}`,
-    sendJingle: (id) => `jingle ${id}`,
+    sendJingle: (id, length = 0) => `jingle ${id} ${length}ms`,
     sendSoundEffect: (id) => `sound ${id}`,
     sendInterfaceAnimation: (uid, id) => `head ${id}`,
     mountSubInterface: (uid, group, type, { postScripts } = {}) => group === FADE && (postScripts[0].args[1] ? "dark" : "light"),

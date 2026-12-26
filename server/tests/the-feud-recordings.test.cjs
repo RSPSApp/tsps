@@ -446,7 +446,7 @@ test("the end: jingle 152, and the blackjack at 78, 128 on the scroll (R1 t33468
   await h.continueLine(f);
   h.ticks(f, 2);
   assert.equal(h.stage(f), 28);
-  assert.equal(f.sent.find(({ name }) => name === "sendJingle")?.args[0], 152);
+  assert.deepEqual(f.sent.filter(({ name }) => name === "sendJingle").map(({ args }) => args), [[152, 6325]]);
   assert.deepEqual(f.sent.find(({ name, args }) => name === "sendInterfacePosition" && args[0] >> 16 === 153)?.args, [(153 << 16) | 5, 78, 128]);
 });
 

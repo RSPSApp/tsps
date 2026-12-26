@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Rag and Bone Man I",
-  "note": "2026-12-25, branch review/rag-and-bone-man-i-r3: the talks of both quests, Fortunato's before and after quest I and Bone Voyage's with the Odd Old Man have a chatbox owner of their own and end for a player who is moved away, dies, is teleporting or is on a forced move; their open line, box or menu, quest II's offer after the scroll and the pour menu then do nothing. Another feature's box or menu over one ends it and closes or answers on its own continue. The bank or another main modal, a creation menu or other chatbox modal, or an amount or name prompt opened over one ends it and stays open; over the pour menu it leaves nothing to pour. Ours: no public recording continues such a line.",
-  "implementedIn": [
-    "server/plugins/quests/ragandboneman/Hold.RagAndBoneMan.js"
-  ]
-}

@@ -29,6 +29,9 @@ const GE_BUY_SLOT = 3;
 const GE_SELL_SLOT = 4;
 const CHARACTER_DESIGN_GROUP = 679;
 const MAX_WALK_LEGS = 60;
+// A crossing that did nothing on this many walks is planned round, until this many ticks (15 minutes) after the last of them.
+const REFUSED_TIMES = 2;
+const REFUSED_TICKS = 1500;
 // How near the next planned walk the player must stand to follow it without planning again.
 const FOLLOW_SLACK = 3;
 // Route planning in one game tick, all bots together: a search runs in slices of PLAN_SLICE tiles (a few ms each) and, once this
@@ -146,6 +149,8 @@ const TRIP_TALK_TICKS = 60;
 // Such a trip, and any on a ship, may end short of the row's landing: on the ship's deck, a floor up behind the gangplank.
 const TRIP_DECK_REACH = 8;
 const SHIPS = "ships";
+const BOATS = "boats";
+const BOAT_WAIT_TICKS = 10; // past its own ticks: a boat that only says no is given up on soon after
 const LIT_BUG_LANTERN = 7053;
 // A travel leg is walked this many path tiles a click (inside the route finder's window).
 const WALK_STEP = 30;
@@ -397,6 +402,7 @@ class PlayerActions {
   /**
    * Wait for a background search, never standing still meanwhile: whenever the player stood on one tile for a tick, a walk click at
    * most MEANWHILE_STEP tiles toward `toward` (an underground tile counted where it lies under the surface). Its answer, or null.
+   * Upstairs they do stand still: past a building's edge the tiles are empty but not blocked, and a step out there has no way back.
    */
   async _whilePlanning(job, toward, deadline) {
     const fold = (y) => (y >= 6400 ? y - 6400 : y);
@@ -404,7 +410,7 @@ class PlayerActions {
     let last = null;
     while (!job.done && this.sdk.client.read.tick() < deadline) {
       const here = this.sdk.client.read.getPlayer();
-      if (toward && (!last || sameTile(last, here))) {
+      if (toward && here.z === 0 && (!last || sameTile(last, here))) {
         const dx = step(toward.x - here.x), dy = step(fold(toward.y) - fold(here.y));
         if (dx || dy) this.sdk.client.write.walk(here.x + dx, here.y + dy);
       }
@@ -418,6 +424,16 @@ class PlayerActions {
 
   async _travel(x, y, z, tolerance, deadline, { teleports = false, charters = false, stopOnQuestion = false } = {}) {
     const avoid = new Set(charters ? [] : [CHARTER_SHIPS]);
+    // Crossings that did nothing on two walks lately: planned round, so a script's short walks do not each go back to try the same one.
+    // They are only a preference: with no way but one of them, it is tried again.
+    const refused = this.sdk.refusedCrossings ??= new Map();
+    const recalled = [...refused].filter(([, seen]) => seen.fails >= REFUSED_TIMES && seen.until > this.sdk.client.read.tick()).map(([key]) => key);
+    for (const key of recalled) avoid.add(key);
+    const didNothing = (key) => {
+      const seen = refused.get(key), now = this.sdk.client.read.tick();
+      refused.set(key, { fails: (seen?.until > now ? seen.fails : 0) + 1, until: now + REFUSED_TICKS });
+      avoid.add(key);
+    };
     const legs = []; // what was taken, for the result
     const taken = new Set();
     const done = (result) => { pending?.job.cancel(); return { ...result, legs }; };
@@ -516,6 +532,10 @@ class PlayerActions {
       if (!ahead.length && !hops?.length && !pending) {
         const plan = (keys) => this.planRoute(x, y, z, { avoid: keys, exact: tolerance === 0, teleports, ...(coarseFailed ? { coarse: false } : {}) });
         let route = await plan([...avoid]);
+        if (route.result !== "planned" && recalled.length) {
+          for (const key of recalled.splice(0)) avoid.delete(key);
+          route = await plan([...avoid]);
+        }
         if (route.result !== "planned" && !charters) {
           // No other way: whether a charter ship goes there, so the script can decide to pay for it.
           const sailing = await plan([...avoid].filter((k) => k !== CHARTER_SHIPS));
@@ -589,7 +609,9 @@ class PlayerActions {
       const crossed = await this._takeTransport(next, deadline, { stopOnQuestion });
       legs.push({ transport: next.transport.menu, ...(crossed.success ? {} : { failed: crossed.message }) });
       if (crossed.reason === "dialogue") return done(crossed);
-      if (!crossed.success) avoid.add(next.key);
+      if (crossed.success) refused.delete(next.key);
+      else if (this.sdk.client.read.tick() < deadline) didNothing(next.key);
+      else avoid.add(next.key); // out of time, which says nothing about the crossing
       // Not where the route goes on from: planned again from there.
       if (!crossed.success || crossed.short) reset(); else { ahead.shift(); planned = false; }
     }
@@ -866,13 +888,16 @@ class PlayerActions {
         if (landed()) return ok(`${clicked.option} ${clicked.name}`, { clicked });
       }
       // With stopOnQuestion, what is only said first is clicked through, so a question after it (Femi's) stops the walk too.
+      const said = !!this.sdk.client.read.getDialog();
       const dialog = stopOnQuestion ? await this._throughStatements(budget()) : this.sdk.client.read.getDialog();
       if (dialog?.kind === "options") return fail("dialogue", `${clicked.name} asks a question: answer it, then walk on`, { clicked, dialog });
       if (!budget()) return outOfTime(clicked);
-      if (dialog) {
-        await this.dismissBlockingUI({ timeoutTicks: Math.min(10, budget()) });
+      if (said) {
+        if (dialog) await this.dismissBlockingUI({ timeoutTicks: Math.min(10, budget()) });
         // "The ship sails to Corsair Cove...": the ship is under way behind its box.
         if (transport.type === SHIPS) await this._waitUntil(() => landed() || onDeck(), ride());
+        // So is Larry's boat, behind "You navigate Larry's boat to the coast near Weiss...".
+        else if (transport.type === BOATS) await this._waitUntil(landed, Math.min(ride(), (transport.ticks ?? 1) + BOAT_WAIT_TICKS));
         if (landed()) return ok(`${clicked.option} ${clicked.name}`, { clicked });
         if (onDeck()) return ok(`${clicked.option} ${clicked.name}`, { clicked, short: true });
         if (!budget()) return outOfTime(clicked);

@@ -1,0 +1,4 @@
+{
+  "item": "Skills/Sailing",
+  "note": "2026-12-26, branch fix/giant-clam-damaged-save: a save that lost part of the giant clam's entry no longer makes every click on the clam fail. The clam gives the smallest pearl when the item's value is lost, and has the pearl ready in the next clam when the time is lost (both ours); then it takes items again. Sound saves are unchanged. Existing task statuses are unchanged."
+}

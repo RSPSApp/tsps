@@ -99,7 +99,7 @@ test("the end: the same skill can be chosen twice", async (t) => {
 test("the end: the scroll shows a bronze dart where live puts it, with its jingle and its five reward lines", async (t) => {
   const f = await finish(t);
   const model = (QUEST_SCROLL << 16) | 5;
-  assert.deepEqual(f.scroll.filter(([name]) => name === "sendJingle").at(-1).slice(0, 2), ["sendJingle", JINGLE]);
+  assert.deepEqual(f.scroll.filter(([name]) => name === "sendJingle").at(-1), ["sendJingle", JINGLE, 5869]);
   assert.deepEqual(f.scroll.find(([name, uid]) => name === "sendItemOnInterfaces" && uid === model), ["sendItemOnInterfaces", model, h.core.ItemIdentifiers.BRONZE_DART, 400]);
   assert.deepEqual(f.scroll.find(([name, uid]) => name === "sendInterfacePosition" && uid === model), ["sendInterfacePosition", model, 78, 128]);
   const rewards = [9, 10, 11, 12, 13].map((child) => f.calls.filter(({ name, args }) => name === "sendString" && args.includes((QUEST_SCROLL << 16) | child)).at(-1)?.args.find((arg) => typeof arg === "string"));

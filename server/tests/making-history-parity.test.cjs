@@ -572,7 +572,7 @@ test("577cff7c tick 1645, 98a0c03b 1661, d189294a 28657: the scroll's model, pla
   await h.continueLine(f);
   assert.equal(h.stage(f), COMPLETE);
   assert.equal(sender.getVarbit(VARBIT_MUSEUM), 1);
-  assert.deepEqual(sent.filter(([name]) => name === "sendJingle").map(([, id]) => id), [152]);
+  assert.deepEqual(sent.filter(([name]) => name === "sendJingle"), [["sendJingle", 152, 6325]]);
   assert.deepEqual(sent.find(([name, uid]) => name === "sendItemOnInterfaces" && uid === ((153 << 16) | 5))?.slice(2, 4), [I.ENCHANTED_KEY, 400]);
   assert.deepEqual(sent.find(([name]) => name === "sendInterfacePosition")?.slice(1), [(153 << 16) | 5, 78, 128]);
   const lines = new Map(f.calls.filter((c) => c.name === "sendString" && c.args[1] >>> 16 === 153).map((c) => [c.args[1] & 0xffff, c.args[0]]));

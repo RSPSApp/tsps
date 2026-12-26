@@ -936,12 +936,12 @@ test("t1429-1447: the implement opens the skull, the program completes once, the
   assert.equal(count(f, I.GOLEM_PROGRAM), 1);
   const sent = { jingles: [], places: [] };
   const sender = f.player.getPacketSender(), jingle = sender.sendJingle.bind(sender), place = sender.sendInterfacePosition.bind(sender);
-  t.mock.method(sender, "sendJingle", (...args) => { sent.jingles.push(args[0]); return jingle(...args); });
+  t.mock.method(sender, "sendJingle", (...args) => { sent.jingles.push(args); return jingle(...args); });
   t.mock.method(sender, "sendInterfacePosition", (...args) => { sent.places.push(args); return place(...args); });
   await h.continueLine(f);
   h.ticks(f, 3);
   assert.equal(stage(f), S.COMPLETE);
-  assert.deepEqual(sent.jingles, [152], "quest complete 1 (all four runs, rsprox.com db46b082 t1564)");
+  assert.deepEqual(sent.jingles, [[152, 6325]], "quest complete 1 (all four runs, rsprox.com db46b082 t1564)");
   assert.deepEqual(sent.places, [[(153 << 16) | 5, 78, 126]]);
   const rows = new Map(f.calls.filter((c) => c.name === "sendString").map((c) => [c.args[1], c.args[0]]));
   assert.equal(rows.get((153 << 16) | 4), "You have completed The Golem!");

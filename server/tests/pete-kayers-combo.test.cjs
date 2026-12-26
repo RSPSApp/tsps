@@ -33,8 +33,10 @@ const SHARK = 0;
 const BREW = 1;
 const KARAMBWAN = 2;
 const TRIPLE = [SHARK, BREW, KARAMBWAN];
+const FOODS = ["br_shark", "br_1dosepotionofsaradomin", "br_tbwt_cooked_karambwan"];
 const CRATE_SLOT = 27;
 const KIT_ROWS = 9;
+const COLUMNS = 4;
 const OPTIONS = 219;
 const GUIDE_PRICES = [387, 3];
 const ADD_ALL = [464, 10];
@@ -134,13 +136,16 @@ const held = (f) => f.inv.getItems().map((item) => item?.getId() ?? -1).filter((
 /** No test runs this long: a round that never ends fails instead of hanging. */
 const MOST_TICKS = 5000;
 
-/** One server tick, with the given foods of the kit's next row eaten in it. */
+/** One server tick, with the next of each given food eaten in it. */
 async function tick(f, foods = []) {
   f.ticks = (f.ticks ?? 0) + 1;
   assert.ok(f.ticks < MOST_TICKS, "the round never ends");
   core.TaskManager.process();
   f.p.setNeedsPlacement(false);
-  for (const column of foods) await click(f, f.row * 3 + column, column === BREW ? "Drink" : "Eat");
+  for (const food of foods) {
+    const slot = f.inv.getItems().findIndex((item) => item?.getId() === D().getObjId(FOODS[food]));
+    if (slot >= 0) await click(f, slot, food === BREW ? "Drink" : "Eat");
+  }
   if (foods.length) f.row++;
   f.p.getCombat().getHitQueue().process(++cycle);
   f.p.getTimers().process();
@@ -183,13 +188,13 @@ async function reach(f, session, wanted) {
   }
 }
 
-test("the kit is the client's own: nine rows of shark, brew and karambwan, and the crate that refills them", async (t) => {
+test("the kit has nine each of shark, brew and karambwan, and the crate that refills them", async (t) => {
   const f = actor(t);
   const session = begin(f);
   const names = [0, 1, 2, CRATE_SLOT].map((slot) => D().getItem(itemAt(f, slot)).name);
   assert.deepEqual(names, ["Shark", "Saradomin brew(1)", "Cooked karambwan", "Supply crate"]);
   const shark = itemAt(f, 0);
-  assert.equal(count(f, shark), KIT_ROWS);
+  for (const name of FOODS) assert.equal(count(f, D().getObjId(name)), KIT_ROWS, name);
   assert.equal(stage(f), 1);
   f.p.setHitpoints(10);
   for (const column of TRIPLE) await click(f, column, column === BREW ? "Drink" : "Eat");
@@ -362,8 +367,8 @@ test("a save made in the challenge has none of the kit, and what the player gain
   const { Item, ItemIdentifiers: Ids } = core;
   f.inv.setItem(4, new Item(Ids.SHARK, 1));
   begin(f);
-  await useOn(f, BREW + 3, BREW);
-  await click(f, BREW + 6, "Drink");
+  await useOn(f, BREW + COLUMNS, BREW);
+  await click(f, BREW + 2 * COLUMNS, "Drink");
   f.inv.setItem(SHARK, new Item(Ids.COAL, 1));
   const g = actor(t);
   PlayerSave.fromPlayer(f.p).applyToPlayer(g.p);
@@ -384,7 +389,7 @@ async function kitInWindow(t) {
   }
   const inside = f.p.__priceCheckerContainer.getValidItems().map((item) => item.getId());
   assert.deepEqual([inside.filter((id) => id === Ids.COAL).length, inside.filter((id) => id === shark).length], [1, KIT_ROWS - 1]);
-  for (const [slot, id] of Combo._test.kit()) f.inv.setItem(slot, new Item(id, 1));
+  for (const [slot, id] of Combo._test.kit(f.p)) f.inv.setItem(slot, new Item(id, 1));
   assert.equal(f.inv.getFreeSlots(), 0);
   return f;
 }
@@ -454,7 +459,7 @@ test("brews poured together are still the kit's: the crate takes their place and
   const brews = BREWS.map((name) => D().getObjId(name));
   const [four, three, two] = brews;
   for (const [index, poured] of [two, three, four].entries()) {
-    await useOn(f, BREW + 3 * (index + 1), BREW);
+    await useOn(f, BREW + COLUMNS * (index + 1), BREW);
     assert.equal(itemAt(f, BREW), poured, `${index + 2} doses`);
     core.TaskManager.process();
     f.p.getTimers().process();
@@ -462,7 +467,7 @@ test("brews poured together are still the kit's: the crate takes their place and
   Session.end(f.p);
   assert.deepEqual(held(f), []);
   begin(f);
-  await useOn(f, BREW + 3, BREW);
+  await useOn(f, BREW + COLUMNS, BREW);
   assert.equal(itemAt(f, BREW), two);
   await click(f, CRATE_SLOT, "Open");
   assert.equal(count(f, two), 0, "no stock of fuller ones builds up");

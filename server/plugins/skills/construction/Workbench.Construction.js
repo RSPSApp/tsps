@@ -116,6 +116,11 @@ function deliverOnLogout({ player }) {
   deliverFlatpacks(player);
 }
 
+/** "persistence:window-items": a flatpack still on its way is in every save, a server stop's too (no logout runs then). */
+function savedFlatpacks({ player, items }) {
+  for (const flatpack of pending.get(player) ?? []) items.push(new Item(flatpack, 1));
+}
+
 const nextTo = (a, b) => a.getZ() === b.getZ() && Math.max(Math.abs(a.getX() - b.getX()), Math.abs(a.getY() - b.getY())) <= 1;
 
 /** The bench's drawn stool: the stool loc of the same piece on a tile next to it. */
@@ -257,6 +262,7 @@ function attachWorkbench(api) {
   api.onCustomEvent("interface:close", closeBench);
   api.onItemOnObject(installFlatpack, { noted: false });
   api.onPlayerLogout(deliverOnLogout);
+  api.onCustomEvent("persistence:window-items", savedFlatpacks);
 }
 
 Object.assign(module.exports, { attachWorkbench, processSeat, standUp, isSeated, _test: { makeFlatpack, processSeat, standUp, FLATPACK_OF, FLATPACK_TICKS } });

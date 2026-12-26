@@ -322,13 +322,6 @@ export class PacketSender {
     return this;
   }
 
-  sendURL(url: string): this {
-    const out = new PacketBuilder(251, PacketType.VARIABLE);
-    out.putString(url);
-    this.player.getSession().write(out);
-    return this;
-  }
-
   sendSpecialMessage(name: string, type: number, message: string): this {
     this.player.getSession().sendClientPacket(encodeChatMessage(
       type === 16 ? "clan" : "channel", message, name

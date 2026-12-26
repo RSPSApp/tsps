@@ -118,6 +118,22 @@ function hops(...tiles) {
   return steps;
 }
 
+const HOP_SOUND = 2461;
+
+/**
+ * One recorded hop onto a stone: the player is on `tile` on the tick it starts, and the client draws the jump over the
+ * next (rsprox.net 936 ticks 17154-17158; the Crabclaw Caves' stones).
+ */
+const stoneHop = (tile) => [
+  { move: tile, anim: Anim.JUMP, delay: 15, speed: [30, 45], ticks: 0 },
+  { tele: tile, preserveForceMovement: true },
+  { sound: HOP_SOUND, delay: 15 },
+  { wait: 2 },
+];
+
+/** Recorded hops across each tile in turn, two ticks apart. */
+const stoneHops = (...tiles) => tiles.flatMap(stoneHop);
+
 /**
  * Squeezes through a pipe in two crawls, via its middle tile, as captured (rsprox: the Edgeville,
  * Taverley and Yanille dungeon pipes): each half moves from cycle 30 to 126 and lands 4 ticks
@@ -233,6 +249,7 @@ module.exports = {
   climbOver,
   jump,
   hops,
+  stoneHops,
   pipe,
   tunnel,
   underwall,

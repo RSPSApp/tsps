@@ -792,10 +792,10 @@ test("Bea at baw 45: no darts gets the ask again, some darts her 'best o' a bad 
   const jingles = [];
   const sender = f.player.getPacketSender();
   const sendJingle = sender.sendJingle.bind(sender);
-  sender.sendJingle = (id, ...rest) => { jingles.push(id); return sendJingle(id, ...rest); };
+  sender.sendJingle = (id, ...rest) => { jingles.push([id, ...rest]); return sendJingle(id, ...rest); };
   await h.continueLine(f);
   h.ticks(f, 3);
-  assert.deepEqual(jingles, [154], "quest complete 3 (1684)");
+  assert.deepEqual(jingles, [[154, 5869]], "quest complete 3 (1684)");
   assert.equal(h.stage(f), 55);
   assert.ok(h.quest().isComplete(f.player));
   assert.equal(xp(f, Skill.HUNTER) - hunter, 1000);

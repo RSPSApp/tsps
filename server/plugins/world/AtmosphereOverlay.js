@@ -26,4 +26,52 @@ function hold(player, wanted, family) {
   return true;
 }
 
-module.exports = { OVERLAY_ATMOSPHERE_UID, hold };
+const mounted = (player) => player.getPacketSender().getSubInterfaceAt?.(OVERLAY_ATMOSPHERE_UID);
+
+/** Whether `mount`, an opened layer, is still the one in the slot. */
+const holds = (player, mount) => Boolean(mount) && mounted(player) === mount;
+const closeOwn = (player, mount) => { if (holds(player, mount)) player.getPacketSender().closeSubInterfaceMount(mount); };
+
+/**
+ * What one scene has over the screen, a fade or a title at a time: `first` is the mount of its first fade to black. What somebody
+ * else opens there meanwhile keeps the slot until they close it: the scene's next layer opens only in the place of its own last
+ * one, or over an open screen, and otherwise the scene goes on without that layer.
+ */
+function sceneLayers(player, first = null) {
+  let mine = first, black = first;
+  function lay(open) {
+    const there = mounted(player);
+    if (there && there !== mine) return false;
+    mine = open();
+    return true;
+  }
+  return {
+    /** The mount of the scene's last black: what lifts at its end or for a player who has left it, if it is still there. */
+    black: () => black,
+    darken(open) { if (lay(open)) black = mine; },
+    /** A fade to the open screen, or a title: `open` returns its mount. False if somebody else has the slot. */
+    show: lay,
+    /** The fade that opens the screen again: as `show` for a player still in the scene (`here`), for one who has left it only from the scene's last black. */
+    lift(open, here = true) { if (here || holds(player, black)) lay(open); },
+    /** Closes the scene's last layer. */
+    close() { closeOwn(player, mine); },
+  };
+}
+
+/**
+ * A layer that stays for as long as its owner wants it, as a timer or a gauge does. `keep`, asked every tick, opens it over an
+ * open screen or in the place of `over`, the owner's own layer before it. What somebody else opens there keeps the slot until
+ * they close it, and this one comes back then.
+ */
+function lastingLayer(player, open) {
+  let mine = null;
+  return {
+    keep(over = null) {
+      const there = mounted(player);
+      if (!there || there === over) mine = open();
+    },
+    close() { closeOwn(player, mine); },
+  };
+}
+
+module.exports = { OVERLAY_ATMOSPHERE_UID, hold, holds, sceneLayers, lastingLayer };

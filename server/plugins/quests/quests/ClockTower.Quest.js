@@ -737,6 +737,7 @@ module.exports = function registerClockTowerQuest(api) {
     // Jingle 152 and the black cog at zoom 400 on 78,125, in all eight recordings (rsprox.com
     // 36efc1fd9cb24b5da3ae15375a5dbe61 tick 811).
     completionJingleId: COMPLETION_JINGLE_ID,
+    completionJingleLengthMs: 6325,
     scrollItemId: BLACK_COG_ITEM_ID,
     scrollItemZoom: SCROLL_ITEM_ZOOM,
     scrollItemPosition: [78, 125],

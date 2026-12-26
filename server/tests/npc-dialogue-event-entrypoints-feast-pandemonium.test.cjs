@@ -1176,7 +1176,8 @@ const REJECTED_START_ROUTES = [
   // (rsprox captures, the user's JunglePotion run ticks 158-160; docs/quests/jungle-potion/README.md).
   { page: 'Jungle Potion', key: 'jungle_potion', npc: 'TRUFITUS', quests: ['druidic_ritual'], startsAfterLines: 1,
     route: ['What does Bwana mean?', 'Yes, of course I do.', 'A proposition eh? Sounds interesting!', 'Me? How can I help?', 'Yes.'] },
-  { page: 'Haunted Mine', key: 'haunted_mine', npc: 'ZEALOT', skills: true, quests: ['priest_in_peril'],
+  // Live starts Haunted Mine as the Zealot's history ends (rsprox.com 73c0ea1a t711); its Crafting level is not asked for there.
+  { page: 'Haunted Mine', key: 'haunted_mine', npc: 'ZEALOT', quests: ['priest_in_peril'], startsAfterLines: 12,
     route: ['I follow the path of Saradomin.', 'I come seeking challenges and quests.', 'Yes.'] },
   { page: 'Between a Rock...', key: 'between_a_rock', npc: 'DONDAKAN_THE_DWARF', skills: true, quests: ['dwarf_cannon', 'fishing_contest'],
     route: ['Why are you firing a cannon at a wall?', 'Yes.'] },
@@ -1230,7 +1231,7 @@ for (const definition of REJECTED_START_ROUTES) test(`${definition.page} normal 
   await followNativeStartRoute(f, definition);
   for (let n = 0; n < (definition.startsAfterLines ?? 0); n++) await nextLine(f);
   assert.ok(registeredQuest(definition.key).getStage(f.player) > 0);
-  assert.ok(f.player.getDialogueManager().getCurrent(), 'eligible acceptance still plays its source branch');
+  assert.ok(f.player.getDialogueManager().getCurrent() ?? MultiChatboxPrompt.getPending(f.player), 'eligible acceptance still plays its source branch');
 });
 
 for (const mode of ['missing quests', 'skills only', 'drained skills']) test(`Rum Deal normal choice rejects ${mode} without knockout, items or quest points`, async t => {

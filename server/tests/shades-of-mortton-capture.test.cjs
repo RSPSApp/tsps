@@ -274,7 +274,7 @@ test("the completion as the client is sent it: jingle 154, the purple silver key
   const sent = [];
   const session = f.player.getSession(), send = session.sendClientPacket.bind(session);
   session.sendClientPacket = (frame) => {
-    if (frame[0] === PLAY_JINGLE) sent.push(["jingle", frame.readUInt16BE(1)]);
+    if (frame[0] === PLAY_JINGLE) sent.push(["jingle", frame.readUInt16BE(1), (frame[3] << 16) | frame.readUInt16LE(4)]);
     if (frame[0] === WIDGET_SET_ITEM && frame.readInt32BE(1) === SCROLL_MODEL) sent.push(["item", frame.readUInt16BE(5), frame.readInt32BE(7)]);
     if (frame[0] === WIDGET_SET_POSITION && frame.readInt32BE(1) === SCROLL_MODEL) sent.push(["place", frame.readInt16BE(5), frame.readInt16BE(7)]);
     return send(frame);
@@ -286,7 +286,7 @@ test("the completion as the client is sent it: jingle 154, the purple silver key
   assert.deepEqual(sent, [], "nothing before the line is continued");
   await h.continueLine(f);
   assert.equal(h.stage(f), 85);
-  assert.deepEqual(sent, [["jingle", 154], ["item", I.SILVER_KEY_PURPLE, 400], ["place", 78, 128]]);
+  assert.deepEqual(sent, [["jingle", 154, 5869], ["item", I.SILVER_KEY_PURPLE, 400], ["place", 78, 128]]);
 });
 
 test("a villager is cured, thanks the player and pays as that is continued", async (t) => {

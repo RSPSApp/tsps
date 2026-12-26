@@ -997,6 +997,7 @@ module.exports = function registerGertrudesCatQuest(api) {
     scrollItemZoom: 400,
     scrollItemPosition: [79, 126],
     completionJingleId: 152, // quest_complete_1
+    completionJingleLengthMs: 6325,
     rewardItemLabel: "A Kitten",
     otherRewards: ["A Chocolate Cake", "Some Stew"],
     buildJournal,

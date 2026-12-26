@@ -260,15 +260,24 @@ test('registered handler graph reaches the cache completion wire 1028=70, reward
   assert.equal(p.varbits.get(WIRE), 15, 'enchanted maps to helper stage 15');
 
   assert.equal(h.select(p, N.BOB), 'finding-bob');
+  assert.equal(stageOf(p), 2);
+  h.line({ player: p, npcId: N.BOB, playing: { page: 'A Tail of Two Cats', variant: 'finding-bob' },
+    text: "Player let's go and talk to Gertrude! Perhaps she knows who Bob's parents are!" }).before();
   assert.equal(stageOf(p), 3);
   assert.equal(p.varbits.get(WIRE), 20, 'found Bob maps to helper stage 20');
 
   assert.equal(h.select(p, N.GERTRUDE), null, 'Gertrude is owned by her Talk-to handler');
   h.choice(p, N.GERTRUDE, "Ask about Bob's parents.");
+  assert.equal(stageOf(p), 3);
+  h.line({ player: p, npcId: N.GERTRUDE, playing: { page: 'A Tail of Two Cats', variant: 'finding-bob-talking-to-gertrude' },
+    text: "No, sorry. If it's a legend, it's Reldo you need to talk to." }).before();
   assert.equal(stageOf(p), 4);
   assert.equal(p.varbits.get(WIRE), 25, 'asked Gertrude maps to helper stage 25');
 
   h.choice(p, N.RELDO, 'I have a cat related question.');
+  assert.equal(stageOf(p), 4);
+  h.line({ player: p, npcId: N.RELDO, playing: { page: 'A Tail of Two Cats', variant: 'finding-bob-talking-to-reldo' },
+    text: "Let's ask Bob!" }).before();
   assert.equal(stageOf(p), 5);
   assert.equal(p.varbits.get(WIRE), 30, 'asked Reldo maps to helper stage 30');
 

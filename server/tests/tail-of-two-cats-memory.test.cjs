@@ -111,3 +111,77 @@ test("no room for the chore list leaves the summary retryable", async t => {
   assert.equal(chores(f), 0);
   assert.notEqual(group(f), 193);
 });
+
+// World 550, rev 243, dee90af81a064f0c9aef3eb9bf6127e5 t17661 and t17880.
+for (const [npc, stage, option, trigger] of [
+  [3500, 3, "Ask about Bob's parents.", "No, sorry. If it's a legend, it's Reldo"],
+  [4242, 4, "I have a cat related question.", "Let's ask Bob!"],
+]) {
+  async function ask(f) {
+    await h.talk(f, h.spawn(f, npc, [3300, 2784, 0]));
+    for (let i = 0; i < 4 && h.shown(f)?.who !== "menu"; i++) await h.continueLine(f);
+    await h.choose(f, option);
+  }
+
+  test(`${option} advances only on the recorded lead`, async t => {
+    const f = actor(t, stage);
+    const heads = recordHeads(f);
+    await ask(f);
+    for (let i = 0; i < 50; i++) {
+      const line = h.shown(f);
+      assert.ok(line, JSON.stringify(f.said.slice(-3)));
+      if (line.text.startsWith(trigger)) {
+        assert.equal(h.stage(f), stage + 1);
+        assert.equal(f.player.getPacketSender().getVarbit(1028), stage === 3 ? 25 : 30);
+        assert.equal(heads.at(-1), stage === 3 ? 590 : 605);
+        if (stage === 4) assert.equal(line.npcId, 5597);
+        return;
+      }
+      assert.equal(h.stage(f), stage, line.text);
+      await h.continueLine(f);
+    }
+    assert.fail("missing lead");
+  });
+
+  test(`${option} can be interrupted before the lead`, async t => {
+    const f = actor(t, stage);
+    await ask(f);
+    await h.dispatch(f, { type: "move", x: 3301, y: 2785, running: false });
+    assert.equal(h.shown(f), null);
+    assert.equal(h.stage(f), stage);
+  });
+
+  test(`${option} without catspeak leaves the lead available`, async t => {
+    const f = actor(t, stage);
+    f.player.getEquipment().deleteNumber(6544, 1);
+    await ask(f);
+    for (let i = 0; i < 10 && h.shown(f); i++) await h.continueLine(f);
+    assert.equal(h.shown(f), null);
+    assert.equal(h.stage(f), stage);
+  });
+}
+
+test("finding Bob unlocks Gertrude only when the cat suggests visiting her", async t => {
+  const f = actor(t, 2);
+  const bob = h.spawn(f, 4113, [3300, 2784, 0]);
+  await h.talk(f, bob);
+  assert.equal(h.stage(f), 2);
+  await h.dispatch(f, { type: "move", x: 3301, y: 2785, running: false });
+  assert.equal(h.stage(f), 2);
+  const heads = recordHeads(f);
+  await h.talk(f, bob);
+  for (let i = 0; i < 55; i++) {
+    const line = h.shown(f);
+    assert.ok(line, JSON.stringify(f.said.slice(-3)));
+    if (line.text.includes("let's go and talk to Gertrude!")) {
+      assert.equal(h.stage(f), 3);
+      assert.equal(f.player.getPacketSender().getVarbit(1028), 20);
+      assert.equal(line.npcId, 5597);
+      assert.equal(heads.at(-1), 589);
+      return;
+    }
+    assert.equal(h.stage(f), 2, line.text);
+    await h.continueLine(f);
+  }
+  assert.fail("missing Gertrude lead");
+});

@@ -2400,7 +2400,7 @@ module.exports = function registerSinsOfTheFatherQuest(api) {
   });
   api.onObjectInteraction("Cracked wall", { Enter: darkmeyer.enterCrack });
   require("./Access.SinsOfTheFather")(api, {
-    stageOf: (player) => quest.getStage(player), wearsDisguise: wearsScented, play,
+    stageOf: (player) => quest.getStage(player), play,
   });
   // After every other line handler, so its writes follow theirs on the same line.
   const stageLines = createStageLines({ stageOf: (player) => quest.getStage(player), advance, flags: STAGE_FLAGS });

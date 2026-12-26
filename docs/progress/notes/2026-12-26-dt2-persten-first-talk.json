@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Desert Treasure II - The Fallen Empire",
+  "note": "2026-12-26, branch fix/persten-first-talk-closed-early: Wizard Persten's first talk in the Scar counted as heard when it opened. Whoever closed it before she told the plan got only her short talk from then on, which never opened the passage. The short talk now follows once she has told the plan (dt2_scar 14), and any other player hears the first talk again, which also frees anyone already saved like that. Verified by server/tests/dt2-chapters.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/dt2-chapters.test.cjs"
+  ]
+}

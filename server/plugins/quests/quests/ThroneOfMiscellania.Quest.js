@@ -32,7 +32,8 @@
  *
  * Requirements per the OSRS Wiki: The Fremennik Trials and Heroes' Quest
  * complete, both gated with quest:is-complete on the "Yes." start hook (the
- * dump has no "lacks the requirements" condition). There are no hard skill
+ * dump has no "lacks the requirements" condition) and as the heir is chosen,
+ * which is what starts the quest (rsprox.com recording f239706f, tick 674). There are no hard skill
  * requirements; the wiki's Woodcutting/Mining/Fishing/Farming levels only
  * unlock the optional support-gaining methods. Rewards per the wiki: 1 Quest
  * point, access to Managing Miscellania (10,000 coins inside the coffers,
@@ -61,9 +62,8 @@
  *    native value so the displayed percentage (and progress) is unchanged.
  *  - The wiki's "[number]%" and "[Fremennik name]" blanks are filled from
  *    state and the player name; "{{...}}" annotations are stripped from lines.
- *  - If the player declines at the start, the transcript's acceptance lines
- *    are dropped but its heir-choice menu still shows; the quest simply does
- *    not start.
+ *  - Without the requirements the transcript's acceptance lines are dropped
+ *    but its heir-choice menu still shows; the quest simply does not start.
  *  - The throne-room guard turns away anyone without Heroes' Quest; once he
  *    lets the player pass, the Throne Room Doors walk them through.
  *  - Gifts are consumed as their hand-over dialogue starts (declining the
@@ -1039,6 +1039,18 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
     sendSideVarbits(player);
   }
 
+  function meetsRequirements(player) {
+    return questComplete(player, "fremennik_trials") && questComplete(player, "heroes_quest");
+  }
+
+  /** The quest starts as the heir is chosen, not with the "Yes." before it. */
+  function startWithHeir(player, value) {
+    if (!meetsRequirements(player)) return;
+    setPartner(player, value);
+    quest.setStage(player, STAGE_STARTED);
+    sendSideVarbits(player);
+  }
+
   /** Trust belongs to one heir, so changing heir drops it and restarts the courtship. */
   function switchHeir(player, value) {
     const stage = quest.getStage(player);
@@ -1055,6 +1067,10 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
     const { player, npcId, option } = event;
     if (!player || typeof option !== "string" || event.end) return;
     if (npcId === KING_VARGAS_NPC_ID) {
+      if (quest.getStage(player) === 0 && option.startsWith("I want to earn ")) {
+        startWithHeir(player, option.includes("Prince Brand") ? PARTNER_BRAND : PARTNER_ASTRID);
+        return;
+      }
       if (option.startsWith("I want to earn Prince Brand")) {
         switchHeir(player, PARTNER_BRAND);
         return;
@@ -1127,13 +1143,10 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
     const { player, npcId, hook } = event;
     if (!player || npcId !== KING_VARGAS_NPC_ID || hook !== START_HOOK || event.end) return;
     if (quest.getStage(player) !== 0) return;
-    if (!questComplete(player, "fremennik_trials") || !questComplete(player, "heroes_quest")) {
+    if (!meetsRequirements(player)) {
       refusingStart.add(player);
       player.sendMessage("You must complete The Fremennik Trials and Heroes' Quest before you can help King Vargas.");
-      return;
     }
-    quest.setStage(player, STAGE_STARTED);
-    sendSideVarbits(player);
   }
 
   /** The Fremennik name from The Fremennik Trials (its "fremennik-trials:name" event), else the display name. */

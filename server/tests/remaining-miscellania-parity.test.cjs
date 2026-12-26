@@ -220,8 +220,9 @@ test('Throne of Miscellania: start gate, courtship varbits and emote gates', () 
 
   completeThronePrerequisites(done);
   h.emit('npc-dialogue:hook', { player: p, npcId: N.KING_VARGAS, hook: 'quest:throne-of-miscellania:start' });
-  assert.equal(h.quest.getStage(p), 10);
+  assert.equal(h.quest.getStage(p), 0, 'the heir starts it');
   h.choice(p, N.KING_VARGAS, "I want to earn Prince Brand's approval.");
+  assert.equal(h.quest.getStage(p), 10);
   assert.equal(p.varbits.get(14607), 1);
   assert.match(h.variant(5447, p).variant, /getting-started-talking-to-advisor-ghrim-after-starting-the-quest$/,
     'the resolved content id 5447 reaches the Throne selector');

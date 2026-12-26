@@ -10609,6 +10609,7 @@
             "docs/quests/dwarf-cannon/route.cjs"
           ],
           "devNotes": [
+            "Rev 241 normal world https://rsprox.com/recordings/835c79e45b2b4b4780a9079678645039/?from=5893&to=5897#t5895 shows completion model 1 at zoom 400, position (78, 128), jingle 152 for 6325 ms. Title and reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Main 63592d406: #1246 replays helper stages after the toolkit and restores the completed Nulodion shop/lost-cannon service. Fix to credited content; native live checks still pending.",
             "Ported in server/plugins/quests/quests/DwarfCannon.Quest.js (transcript-driven variant selection, conditions and hand-ins); see the file header for documented gaps.",
             "Transcript page is \"Dwarf Cannon\"; the multicannon itself is a combat/items feature and should live separately from the quest.",
@@ -11387,6 +11388,7 @@
             "server/plugins/quests/QuestRuntime.js"
           ],
           "devNotes": [
+            "Rev 242 normal world https://rsprox.com/recordings/c6dc7c4057794d92ab69992469c1d5e4/?from=2220&to=2224#t2222 shows completion model 2890 at zoom 400, position (78, 128), jingle 152 for 6325 ms. Title and reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Ported in server/plugins/quests/quests/ElementalWorkshopI.Quest.js (transcript-driven variant selection, conditions and hand-ins); see the file header for documented gaps.",
             "Transcript/source is minimal; the book item text and the four puzzle objects need item/object ids from the cache.",
             "The elemental shield recipe is Smithing content - the quest should only unlock it, not implement the skill.",
@@ -15148,6 +15150,7 @@
             "server/plugins/quests/QuestRuntime.js"
           ],
           "devNotes": [
+            "Rev 241 normal world https://rsprox.com/recordings/29dea3267cbf4eecba1aada91edf2acd/?from=1018&to=1022#t1020 shows completion model 90 at zoom 400, position (78, 128), jingle 152 for 6325 ms. Title and reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Ported in server/plugins/quests/quests/MonksFriend.Quest.js (transcript-driven variant selection, conditions and hand-ins); see the file header for documented gaps.",
             "Transcript page is \"Monk's Friend\"; the tree/blanket are object/item interactions.",
             "Confirm the exact reward and any Woodcutting level on the wiki before asserting a number.",
@@ -30253,6 +30256,7 @@
             "server/tests/garden-of-death-vines.test.cjs"
           ],
           "devNotes": [
+            "Rev 241 normal world https://rsprox.com/recordings/68af9cfd89fc42c7ba5ec91a8eedd215/?from=8063&to=8067#t8065 shows completion model 27519 at zoom 400, position (78, 128), jingle 153 for 9955 ms. Title and reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "PR #447 (bf3c8efb): ported in server/plugins/quests/quests/GardenOfDeath.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "No plugin exists yet; model on server/plugins/quests/quests/RuneMysteries.Quest.js.",
             "The 'The Garden of Death' page in npc-dialogues.json carries 19 variants ('starting-the-quest-climbing-down-hole-before-reading-journal'); source ids/slugs from npc-dialogues.json + npc-dialogue-index.json / osrsreboxed.",
@@ -35071,6 +35075,7 @@
             "server/tests/quest-floor-items-once.test.cjs"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/30e858e738e7480295c2732a4b990e60/?from=4195&to=4199#t4197 shows completion model 5008 at zoom 400, position (78, 128), jingle 154 for 5869 ms. Title and reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "PR #447 (bf3c8efb): ported in server/plugins/quests/quests/LostTribe.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "No plugin exists yet; goblin/diplomacy chain, so model on server/plugins/quests/quests/GoblinDiplomacy.Quest.js.",
             "The 'The Lost Tribe' page in npc-dialogues.json carries 41 variants ('a-hole-in-the-wall-the-duke-s-adviser'); source ids/slugs from npc-dialogues.json + npc-dialogue-index.json / osrsreboxed.",
@@ -54154,6 +54159,7 @@
             "server/tests/heroes-quest-capture-parity.test.cjs"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/41b45f22d0cc4629a80c3d544dcaea0c/?from=1926&to=1930#t1928 shows completion model 1377 at zoom 400, position (78, 128), jingle 153 for 9955 ms. Title and reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Missing entirely: status is todo and no HeroesQuest.plugin.js exists. Model the file on DragonSlayer.plugin.js and ShieldOfArrav.plugin.js.",
             "Transcript page \"Heroes' Quest\" is present in server/data/definitions/npc-dialogues.json (38 variants, first \"the-greatest-heroes-of-the-land-talking-to-achietties-or-trying-to-enter-the-guild\"); npc-dialogue-index.json keys each cache npc id to that page/variant, so selectVariant must branch on npcId + quest stage.",
             "registerQuest needs varpId, startedValue and completionValue; this slice carries no varp ids, so read the quest's VarPlayer from RuneLite VarPlayerID or the cache before calling it (never reuse another quest's varp).",
@@ -59824,6 +59830,7 @@
             "server/tests/qh728-q053.test.cjs"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/fa746e61c0834004a78ca44d04ed3a17/?from=12466&to=12470#t12468 shows completion model 11199 at zoom 400, position (78, 128), jingle 152 for 6325 ms. Title and reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Grim Tales finale, normal world 512 rev 243 https://rsprox.com/recordings/fa746e61c0834004a78ca44d04ed3a17/?from=12401&to=12470#t12468 . Sylas’s last line at t12460 waits for Continue. Completion at t12468 awards helmet 11200 and shows 11199 on the scroll. grim-tales-stuck-points.test.cjs checks the epilogue, reward, scroll and interruption. Live rendering and mid-dialogue full inventory behaviour unverified.",
             "Grim Tales beanstalk sounds, normal world 512 rev 243. Growth plays 3677 with four loops https://rsprox.com/recordings/fa746e61c0834004a78ca44d04ed3a17/?from=11919&to=11951#t11934 . Shrinking plays 3675 and collapse plays 3676 https://rsprox.com/recordings/fa746e61c0834004a78ca44d04ed3a17/?from=12291&to=12356#t12305 . grim-tales-beanstalk-multiloc.test.cjs checks private packets at the existing instant transitions. Live scene delays, animations and camera remain outstanding. Client playback unchecked.",
             "Grim Tales bean planting, normal world 512 rev 243 https://rsprox.com/recordings/fa746e61c0834004a78ca44d04ed3a17/?from=11904&to=11918#t11907 . The mound changes with animation 6584 and the beans leave the pack at 11907. The two-line reminder opens at 11911. grim-tales-stuck-points.test.cjs covers timing and interruption guards. Watering scene unchanged. Live clients unchecked. Task statuses unchanged.",

@@ -879,6 +879,8 @@ module.exports = function registerElementalWorkshopIQuest(api) {
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
     questPoints: 1,
+    completionJingleId: 152,
+    completionJingleLengthMs: 6325,
     xpRewards: [
       { skillId: Skill.CRAFTING.getIndex(), amount: 5000, label: "Crafting" },
       { skillId: Skill.SMITHING.getIndex(), amount: 5000, label: "Smithing" },

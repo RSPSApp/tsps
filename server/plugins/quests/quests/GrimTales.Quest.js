@@ -1493,6 +1493,8 @@ module.exports = function registerGrimTalesQuest(api) {
     completionValue: STAGE_COMPLETE,
     varbitValue: questHelperStageValue,
     questPoints: 1,
+    completionJingleId: 152,
+    completionJingleLengthMs: 6325,
     xpRewards: [
       { skillId: Skill.WOODCUTTING.getIndex(), amount: 60000, label: "Woodcutting" },
       { skillId: Skill.AGILITY.getIndex(), amount: 25000, label: "Agility" },

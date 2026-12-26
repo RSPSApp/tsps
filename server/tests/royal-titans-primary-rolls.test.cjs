@@ -161,3 +161,24 @@ for (const [titan, id] of [["branda", () => Shared.BRANDA_ID], ["eldric", () => 
   });
 }
 
+
+// Wiki, both titans' Pre-roll: "If no unique item is received, then two standard drops are rolled instead."
+for (const [titan, id, unique] of [["branda", () => Shared.BRANDA_ID, "Fire element staff crown"], ["eldric", () => Shared.ELDRIC_ID, "Ice element staff crown"]]) {
+  test(`${titan}: a unique takes the place of both standard drops`, (t) => {
+    const row = Drops.__internals.tablesByNpc.get(id())[0].entries.find((entry) => entry.name === unique);
+    const outOf = row.out_of;
+    t.after(() => { row.out_of = outOf; });
+    const claimed = () => {
+      const p = player(t), session = encounter(t, [p]);
+      die(session, session.branda, p);
+      die(session, session.eldric, p);
+      session[titan].setAttribute(Shared.DAMAGE_DEALT_ATTRIBUTE, { [p.getUsername()]: 600 });
+      loot(p, session[titan]);
+      return p.getInventory().getValidItems().map((item) => item.getId());
+    };
+    t.mock.method(Math, "random", () => 0.5); // no pre-roll, clue or Bran; a row of the main table every time
+    assert.ok(claimed().length > 0 && !claimed().includes(row.item_id), "no unique: standard drops");
+    row.out_of = 1;
+    assert.deepEqual(claimed(), [row.item_id], "the unique alone");
+  });
+}

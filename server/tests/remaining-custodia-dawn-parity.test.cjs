@@ -86,6 +86,7 @@ function harness(name) {
         getCombat: () => ({ attack: target => { npc.attacking = target; }, setAttackDelay: ticks => { npc.attackDelay = ticks; } }),
         getLocation: () => tile, moveTo: value => { tile = value; }, forceChat: text => { npc.chat = text; },
         remove() { npc.removed = true; },
+        isNeedsPlacement: () => false, getMovementQueue: () => ({ addCheckpoint: to => { tile = to; } }), // a step is walked at once
       };
       npcs.push(npc);
       return npc;
@@ -1541,9 +1542,14 @@ test('The Final Dawn Enforcer patrol spots the player and cleans up at the fight
   h.tick(1);
   assert.equal(p.messages.includes('A guard spots you in a restricted area and kicks you out.'), true);
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [1679, 9698]);
-  h.quest.setStage(p, 8);
-  h.login(p);
+  h.quest.setStage(p, 7);
+  h.action(p, 14268, 'eBkDUz'); // the chest is searched and the Enforcer comes
+  assert.equal(h.quest.getStage(p), 8);
   assert.ok(!h.npcs.some(npc => npc.id === 14266 && !npc.removed), 'patrol removed for the fight');
+  // A login finds no Enforcer: the player has to come past the guard to the chest again.
+  h.login(p);
+  assert.equal(h.quest.getStage(p), 7);
+  assert.equal(h.npcs.filter(npc => npc.id === 14266 && !npc.removed).length, 1, 'one patrol again after a fight that was left');
 });
 
 test('The Final Dawn safehouse loot is a ground pickup and the sack empties naturally', () => {

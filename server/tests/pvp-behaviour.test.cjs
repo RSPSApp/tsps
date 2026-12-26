@@ -110,11 +110,12 @@ test("retreats: a bot with no food gets away from a stronger player", async () =
 
 for (const scenario of ["teleports_out", "teleports_out_f2p"]) test(`teleports: out of food at a 100% chance it teleports away, and comes back restocked (${scenario})`, async () => {
   const { ticks } = await results.get(scenario);
+  const post = [...SCENARIOS[scenario].bots[0].at, 0];
   const gone = firstTick(ticks, (t) => t.tick > 20 && t[BOT].hp > 0 && distance(t[BOT].at, [3213, 3424, 0]) <= 5);
   assert.ok(gone > 0, "lands in Varrock");
   assert.ok(gone <= 20 + 18, `within a few seconds of its last food (${(gone - 20) * 0.6} s)`);
   assert.ok(ticks.slice(20, gone + 1).every((t) => t[BOT].hp > 0), "alive");
-  const back = ticks.slice(gone).find((t) => distance(t[BOT].at, [3100, 3630, 0]) <= 30);
+  const back = ticks.slice(gone).find((t) => distance(t[BOT].at, post) <= 30);
   assert.ok(back && back[BOT].hp === back[BOT].maxHp && count(back[BOT].inventory) >= count(ticks[2][BOT].inventory) - 1, "back at its post with its kit");
 });
 

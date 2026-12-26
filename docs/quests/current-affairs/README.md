@@ -42,8 +42,9 @@ The raft was put beside the duck's release spot with the `::chart go` dev comman
   correctness bit (18298-18305) as answered, and asks only the wrong questions again.
 - **fixed** Hand-outs were plain statements; they are 3467's item boxes (form, kit, mayor, form
   7r4-5h, signed form, duck), and the charcoal refusal is an item box with the form.
-- **fixed** The catch landed at once with no animation; it now lands a tick later with anim 827,
-  sound 2603 and 1 Fishing XP. Consult plays anim 13081.
+- **fixed** The catch landed at once with no animation; it now plays anim 827 and sound 2603 with
+  1 Fishing XP, on the tick the click is answered beside the tank and two ticks after the last
+  step of a walk to it (3467 t4623-4625). Consult plays anim 13081.
 - **fixed** The duck's messages say "the current duck" during the quest, as 3467 does.
 - **fixed** The passing audit cleared `current-affairs:form-answers` and sent q1-q8 (18290-18297)
   as unanswered. Capture 3467 keeps the completed answers (`4957` = **16751989**, q bits
@@ -54,7 +55,48 @@ The raft was put beside the duck's release spot with the `::chart go` dev comman
 - **fixed** `current_affairs_form_dialogue` (18284) and `current_affairs_harry_chat` (18286) were
   never mirrored. Login now sends 18284 from the form-given stage and 18286 from the signed-form
   hand-in stage, matching the capture.
-- Covered by `server/tests/remaining-sailing-errands-parity.test.cjs`.
+- **fixed** A talk's next line could still be continued after the player died, teleported or was
+  moved, or once another chatbox, a prompt or the bank had taken its place. The talk now ends there
+  (ours: no recording shows it).
+- **fixed** An item in the bank, on the ground, in a grave or at Death's Office counted as lost and
+  was handed out again, as did a duck at sea or in boat tools and a mayor in the Menagerie.
+  A full pack now blocks the hand-out. Two Feed or fish-food clicks in a tick spend one food.
+- **fixed** Arhein and Harry keep their shop options during the quest. Harry also offers the
+  pet-fish and fishfood choices when the player carries a suitable bowl. Destroying the mayor
+  or bowl shows its result on the confirming tick unless another action interrupts it. These cases have no public recording.
+- **fixed** The chat heads of 139 lines, the cabinet's sound (2582), and the completion scroll's
+  item, line order, wording and jingle (154) follow the recordings below.
+- Covered by `server/tests/remaining-sailing-errands-parity.test.cjs` and
+  `server/tests/current-affairs-*.test.cjs`.
+
+## Recordings compared
+
+| Recording | Revision, date, world | What it shows |
+| --- | --- | --- |
+| [a1f3b1ae](https://rsprox.com/recordings/a1f3b1aef1b04ca39ea2dc302b13ceec/?from=551&to=2106) | 243, 2026-12-11, 334 | the whole quest, start t551 to scroll t2106 |
+| [ec55f06b](https://rsprox.com/recordings/ec55f06b5f5d4ddb9faddfd49dfc5ff0/?from=3591&to=4409) | 243, 2026-12-12, 334 | start t3591 to the duck's hand-over t4409 |
+| [6434f838](https://rsprox.com/recordings/6434f838da9b4050825547ce6a44e95c/?from=1200&to=1581) | 243, 2026-12-12, 334 | the duck's run and the completion t1527 |
+| [3467](https://rsprox.net/download/3467) | 235.1, 2025-11-19, 367 | overview t3959, then the quest from t3976 to the scroll t5245 |
+
+- Stage 5 and the start message now arrive on "Thanks for the warning. I'll head over and see
+  what I can do." (a1f3b1ae t551, ec55f06b t3591, 3467 t4029). Choosing "Yes." leaves stage 0.
+- The journal follows 3467 at t4034, t4089, t4429, t4827, t4882 and t5127, including both
+  stage-40 pages. Active text at 20, 25, 30 and 45 is inferred. At 20 the journal directs the
+  player to Harry until the mayor is caught.
+- The tiny net precedes the bowl (a1f3b1ae t1003, ec55f06b t4037, 3467 t4606). Replacements
+  use that order by inference. Fish-in without a suitable bowl after the catch sends spam
+  (3467 t4630). A window or another action during the walk's wait cancels the catch (inferred).
+- Completion already sends song 147. Scripts 5931 and 4871 and the varp 456 change to -50
+  and back are absent (a1f3b1ae t2106, 6434f838 t1527). Only disease clearing sends 456 as 0.
+- The stages and flags match the recordings (a1f3b1ae: 18283 t513, stage 5 t551,
+  10 t637, 15 t798, 20 t934, 25 t1101, 30 t1241, 35 t1289, 40 t1365, 45 t2106).
+- The council office's door opens the tick after the player reaches it with sound 62 (a1f3b1ae
+  t585-587) and is the shared door code's; the duck's release, call and collection (t1820-1972)
+  are sea charting's. Neither was changed. The quest has no fight.
+- **No public recording found:** Arhein's sale, deliveries, lift and leave options, the start turned
+  down, the requirements refusal, "Not yet.", an unfilled form, a wrong audit answer, a lost kit,
+  form, duck or mayor, too few coins, a full pack, Catherine without a chained mayor, the talks
+  after the quest, and destroying the items.
 
 ## Runs
 

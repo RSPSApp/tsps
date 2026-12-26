@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Current Affairs",
+  "note": "2026-12-25, branch fix/current-affairs-rsprox-parity: Finding charcoal in the Council Office's cabinet plays sound 2582 (rsprox.com a1f3b1ae t672).",
+  "implementedIn": [
+    "server/plugins/quests/quests/CurrentAffairs.Quest.js",
+    "server/tests/current-affairs-cabinet.test.cjs"
+  ]
+}

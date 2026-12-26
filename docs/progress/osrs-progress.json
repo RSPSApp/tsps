@@ -9557,64 +9557,276 @@
             "searchHints": [
               "text:Current Affairs"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "a088a52f568fd6ab715b4f4081f5c162fc1fc7fd",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Current Affairs core flows, refusal/failure states, and logout/recovery edge cases."
+                "Turn Arhein's quest down, and ask him with a requirement missing.",
+                "Talk to Catherine with an unfilled form, answer her audit wrongly, and talk to her without the mayor and with one not chained.",
+                "Lose the form, the kit, the mayor and the duck, and ask for each again; ask with a full pack and with too few coins.",
+                "Destroy the fishbowl and the mayor.",
+                "Read the journal at 20, 25, 30 and 45, and talk to Arhein and Catherine after the quest."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:a1f3b1aef1b04ca39ea2dc302b13ceec",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-11",
+                    "worldActivity": "normal world 334",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Start message with the player's thanks and varbit 18282 at 5 (t551), 10 (t637), 15 (t798), 20 (t934), 25 (t1101), 30 (t1241), 35 (t1289), 40 (t1365) and 45 (t2106), and 18283-18289 at their lines (t513-1250)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/a1f3b1aef1b04ca39ea2dc302b13ceec/?from=513&to=2106"
+                  },
+                  {
+                    "id": "rsprox.com:ec55f06b5f5d4ddb9faddfd49dfc5ff0",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 334",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Start message with stage 5 at t3591, then the same stages up to 40 (t3591-4409), and 18283-18289 (t3549-4290)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/ec55f06b5f5d4ddb9faddfd49dfc5ff0/?from=3549&to=4409"
+                  },
+                  {
+                    "id": "rsprox.com:6434f838da9b4050825547ce6a44e95c",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 334",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varbit 18282 to 45 (t1527)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/6434f838da9b4050825547ce6a44e95c/?from=1527&to=1527"
+                  },
+                  {
+                    "id": "3467",
+                    "visibility": "public",
+                    "revision": 235,
+                    "captureDate": "2025-11-19",
+                    "worldActivity": "normal members world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Start message with the player's thanks and varbit 18282 at 5 (t4029), 10 (t4078), 15 (t4425), 20 (t4554), 25 (t4684), 30 (t4777), 35 (t4813), 40 (t4874) and 45 (t5245), and 18283-18289 at the same lines (t3979-4784)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/3467"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "The requirements refusal and the start turned down: no public recording found; the words are the Wiki's.",
+                  "Script 4871, sent at the start (a1f3b1ae t551, ec55f06b t3591), is not sent."
+                ],
+                "notes": "Stage 5 waits for the reply to Arhein's warning. The stage and flag varbits move at the recorded lines. A stage left behind by a conversation that ended early is caught up at the next talk (ours).",
+                "audit": {
+                  "ref": "docs/quests/current-affairs/README.md",
+                  "date": "2026-12-25"
+                }
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:a1f3b1aef1b04ca39ea2dc302b13ceec",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-11",
+                    "worldActivity": "normal world 334",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Every talk from Arhein's introduction to his last: boxes, menus, chat heads and item boxes."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/a1f3b1aef1b04ca39ea2dc302b13ceec/?from=495&to=2106"
+                  },
+                  {
+                    "id": "rsprox.com:ec55f06b5f5d4ddb9faddfd49dfc5ff0",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 334",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same talks up to the duck's hand-over."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/ec55f06b5f5d4ddb9faddfd49dfc5ff0/?from=3535&to=4409"
+                  },
+                  {
+                    "id": "rsprox.com:6434f838da9b4050825547ce6a44e95c",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 334",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Arhein's talk after the duck's run."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/6434f838da9b4050825547ce6a44e95c/?from=1514&to=1527"
+                  },
+                  {
+                    "id": "3467",
+                    "visibility": "public",
+                    "revision": 235,
+                    "captureDate": "2025-11-19",
+                    "worldActivity": "normal members world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Every talk of the quest, with the same heads (t3976-5243), and Catherine once the by-law is changed (t4818-4822)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/3467"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "No public recording found of: Arhein's sale, deliveries, lift and leave options, \"Not yet.\", an unfilled form, a wrong audit answer, a lost kit, form, duck or mayor, too few coins, a full pack, Catherine without a chained mayor, and the talks after the quest. The words are the Wiki's and the heads the server's default.",
+                  "A box continued after a death, a teleport or a move, or another box, prompt or window opened over a talk: no public recording found. Ours: the talk ends and gives nothing, and what took its place stays.",
+                  "Which items count as lost: no public recording found. Ours: only those that are nowhere (pack, bank, ground, grave, Death's Office; the duck also at sea or in boat tools, the mayor also in the Menagerie).",
+                  "Varbit 12393 (busy), on during a talk, is not sent."
+                ],
+                "notes": "139 lines have their recorded chat heads; the recordings agree on all of them. The rest of the lines are the Wiki's transcript.",
+                "audit": {
+                  "ref": "docs/quests/current-affairs/README.md",
+                  "date": "2026-12-25"
+                }
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:a1f3b1aef1b04ca39ea2dc302b13ceec",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-11",
+                    "worldActivity": "normal world 334",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The council office's door (t585-587), the cabinet's charcoal with sound 2582 (t671-672), the net before the bowl (t1003), the catch as the click is answered beside the tank (t1023), the duck's release, stop and collection (t1820-1972)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/a1f3b1aef1b04ca39ea2dc302b13ceec/?from=585&to=1972"
+                  },
+                  {
+                    "id": "rsprox.com:ec55f06b5f5d4ddb9faddfd49dfc5ff0",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 334",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The door (t3622-3624), the net before the bowl (t4037) and the catch (t4059)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/ec55f06b5f5d4ddb9faddfd49dfc5ff0/?from=3622&to=4059"
+                  },
+                  {
+                    "id": "rsprox.com:6434f838da9b4050825547ce6a44e95c",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 334",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The duck's run."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/6434f838da9b4050825547ce6a44e95c/?from=1200&to=1500"
+                  },
+                  {
+                    "id": "3467",
+                    "visibility": "public",
+                    "revision": 235,
+                    "captureDate": "2025-11-19",
+                    "worldActivity": "normal members world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The charcoal refusal (t4108), the form's answers (t4229-4311), the net before the bowl (t4606), the catch two ticks after the last step of a walk to the tank (t4623-4625), the Fish-in spam refusal without a suitable bowl (t4630), consulting the mayor (t4635, t4644) and the duck's run."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/3467"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "The duck's release, route and collection are sea charting's shared code and the door is the shared door code: read against the recordings, not changed.",
+                  "Destroying the fishbowl or the mayor: no public recording found.",
+                  "The catch refused before Arhein asks for a mayor, or while one is kept, is ours.",
+                  "Interruptions during the catch, duplicate Feed clicks and stored items have no public recording. Replacements follow the purchased kit order by inference."
+                ],
+                "notes": "The catch has animation 827, sound 2603, the mayor's box and 1 Fishing XP on one tick. The quest has no fight.",
+                "audit": {
+                  "ref": "docs/quests/current-affairs/README.md",
+                  "date": "2026-12-25"
+                }
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:a1f3b1aef1b04ca39ea2dc302b13ceec",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-11",
+                    "worldActivity": "normal world 334",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The completion: scroll item 31331 at zoom 400, its lines in order, jingle 154, 1,400 Sailing XP, 1,000 Fishing XP and 25 oak sawmill coupons (t2106)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/a1f3b1aef1b04ca39ea2dc302b13ceec/?from=2106&to=2106"
+                  },
+                  {
+                    "id": "rsprox.com:6434f838da9b4050825547ce6a44e95c",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 334",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same (t1527)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/6434f838da9b4050825547ce6a44e95c/?from=1527&to=1527"
+                  },
+                  {
+                    "id": "3467",
+                    "visibility": "public",
+                    "revision": 235,
+                    "captureDate": "2025-11-19",
+                    "worldActivity": "normal members world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Overview (t3959), cumulative journal pages (t4034, t4089, t4429, t4827, t4882, t5127), scroll, song 147, jingle and rewards (t5245)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/3467"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "The active journal wording at stages 20, 25, 30 and 45 is inferred. No public recording shows those openings.",
+                  "At completion (a1f3b1ae t2106, 6434f838 t1527), scripts 5931 and 4871 and the varp 456 change to -50 and back are absent. The runtime sends 456 as 0 only to a diseased player."
+                ],
+                "notes": "The six recorded journal pages match 3467. Completion silences music with song 147. The scroll shows the Mayor of Catherby, then the XP lines, \"Access to charting currents\" and the kept items in live's order.",
+                "audit": {
+                  "ref": "docs/quests/current-affairs/README.md",
+                  "date": "2026-12-25"
+                }
               }
             ]
           }

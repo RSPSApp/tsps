@@ -1657,6 +1657,14 @@ test('playlists: choosing one switches to Shuffle and plays from it; an empty on
   assert.ok(Progress.isUnlocked(player, session.getCurrentMusicTrack()));
 });
 
+test('playlists: All music keeps the mode the player had, whatever mode the client set for the click', async t => {
+  const { core, player } = await musicSession(t, 'musicplaylistallmusic', new Location(3222, 3218, 0));
+  player.getPacketSender().sendConfig(core.Music.MODE_VARP, 0);
+  player.applyAudioSettingFromClient(core.Music.MODE_VARP, 1); // the client's own Shuffle, sent before the click
+  MusicPlugin._test.choosePlaylist({ player, slot: 1, opId: 1 });
+  assert.equal(player.getAudioSettings()[core.Music.MODE_VARP], 0, 'still Area');
+});
+
 test('playlists: Single keeps a track the playlist has; the playlist setting off changes only the playlist', async t => {
   const { core, session, player, messages } = await musicSession(t, 'musicplaylistsingle', new Location(3222, 3218, 0));
   const Playlists = require('../plugins/world/Playlists.Music');

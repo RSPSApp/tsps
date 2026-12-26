@@ -69,7 +69,7 @@ const SENDER_METHODS = Object.freeze({
   getInterruptibleInterfaceOpens: "query", getSubInterfaceAt: "query", isSubInterfaceClosed: "query", getVarbit: "query", getVarp: "query",
   getWorldMapPosition: "query", hasInputPrompt: "query", hasInterruptibleInterface: "query",
   hasModalInterface: "query", isBusyModal: "query", isChatboxInterface: "query", isChatboxPauseOff: "query",
-  isChatboxHeld: "query",
+  isChatboxHeld: "query", noteClientVarp: "query",
   isSubInterfaceOpen: "query", isWorldMapOpen: "query", getOpenSubInterfaces: "query",
   // Presentation only.
   restoreCameraState: "presentation", sendAreaSound: "presentation", sendCameraLookAt: "presentation",

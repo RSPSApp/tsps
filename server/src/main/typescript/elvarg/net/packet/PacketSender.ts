@@ -368,6 +368,11 @@ export class PacketSender {
     return this;
   }
 
+  /** The client set this varp itself: remembered like a sent one, but nothing goes back to the client. */
+  noteClientVarp(id: number, value: number): void {
+    this.varps.set(id, value | 0);
+  }
+
   sendToggle(id: number, state: number): this {
     return this.sendConfig(id, state);
   }

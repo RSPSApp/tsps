@@ -86,8 +86,14 @@ test("another player takes the public pile, not the fresh drop its owner added o
   const COINS = core.ItemIdentifiers.COINS;
   const owner = actor(t, "pileowner");
   const other = actor(t, "passerby");
-  t.after(() => { for (const item of [...World.getItems()]) if (item.getItem().getId() === COINS) ItemOnGroundManager.deregister(item); });
+  const cycle = World.getProcessCycle();
+  t.after(() => {
+    World.processCycle = cycle;
+    for (const item of [...World.getItems()]) if (item.getItem().getId() === COINS) ItemOnGroundManager.deregister(item);
+  });
   const take = async ({ connection }) => {
+    // Past the pause after a pickup, which would refuse the next click before anyone asks whose pile it is.
+    World.processCycle = World.getProcessCycle() + 3;
     await connection.dispatch(decodeClientPackets(nativeTake(COINS)), true);
     for (let i = 0; i < 3; i++) { connection.processTurnPackets(); core.TaskManager.process?.(); }
   };
@@ -95,11 +101,17 @@ test("another player takes the public pile, not the fresh drop its owner added o
   const old = ItemOnGroundManager.registers(owner.player, new core.Item(COINS, 120));
   for (let i = 0; i < 120; i++) old.process();
   assert.equal(old.getState(), State.SEEN_BY_EVERYONE);
-  ItemOnGroundManager.registers(owner.player, new core.Item(COINS, 40));
+  const fresh = ItemOnGroundManager.registers(owner.player, new core.Item(COINS, 40));
   await take(other);
   assert.equal(coins(other), 120, "what lay there in public");
   await take(other);
   assert.equal(coins(other), 120, "the fresh 40 are the owner's alone");
   await take(owner);
   assert.equal(coins(owner), 40);
+  // The same click does take the next 40 once they are public, so it was the owner's time that stopped it.
+  assert.ok(fresh.isPendingRemoval());
+  const later = ItemOnGroundManager.registers(owner.player, new core.Item(COINS, 40));
+  for (let i = 0; i < 120; i++) later.process();
+  await take(other);
+  assert.equal(coins(other), 160);
 });

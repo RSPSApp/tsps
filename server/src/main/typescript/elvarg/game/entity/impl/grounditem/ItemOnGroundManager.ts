@@ -62,7 +62,7 @@ export class ItemOnGroundManager {
     }
     
 
-    /** World cycles (the client's tick numbers) at which this stack was created,
+    /** World cycles (the client's tick numbers) at which this stack was created or last topped up,
      * goes public (0 if never) and despawns (0 if never), per {@link ItemOnGround.process}. */
     public static getTiming(item: ItemOnGround): { createdTick: number; privateUntilTick: number; expiresTick: number } {
         const cycle = World.getProcessCycle();
@@ -73,7 +73,7 @@ export class ItemOnGroundManager {
         return {
             createdTick,
             privateUntilTick: item.getState() === State.SEEN_BY_PLAYER && item.getgoesGlobal()
-                ? tick(createdTick + this.PUBLIC_REVEAL_DELAY) : 0,
+                ? tick(createdTick + item.getTick() - item.getPrivateTick() + this.PUBLIC_REVEAL_DELAY) : 0,
             expiresTick: item.respawns() || item.isStaticSpawn() ? 0 : tick(createdTick + item.getDespawnDelay()),
         };
     }
@@ -186,6 +186,11 @@ export class ItemOnGroundManager {
                 continue;
             }
 
+            // An owner-only stack that never turns public must not join one that will, or it would be shown with it.
+            if (item_.getState() === State.SEEN_BY_PLAYER && item_.getgoesGlobal() !== item.getgoesGlobal()) {
+                continue;
+            }
+
             // Modify the existing item.
             if (item_.getItem().getId() === item.getItem().getId()) {
                 if (JSON.stringify(item_.getItem().getMeta() ?? null) !== JSON.stringify(item.getItem().getMeta() ?? null)) {
@@ -209,7 +214,7 @@ export class ItemOnGroundManager {
                 if (recurring) item_.mergeRespawnAmount(item);
                 item_.setOldAmount(oldAmount);
                 if (item.givers) item_.givers = GameConstants.PLAYER_PERSISTENCE.joinGivers(item_.givers, item.givers);
-                item_.restartLifetime();
+                item_.topUpLifetime();
                 ItemOnGroundManager.perform(item_, OperationType.ALTER);
                 return item_;
             }
@@ -446,8 +451,7 @@ export class ItemOnGroundManager {
             -1, privateArea, false, item.pickupReplacement);
         moved.setDespawnDelay(item.getDespawnDelay());
         moved.setEnabledOps(item.getEnabledOps());
-        moved.setTick(item.getTick());
-        moved.agedCycle = item.getAgedCycle();
+        moved.copyAge(item);
         moved.givers = item.givers;
         this.register(moved, true);
         return moved;

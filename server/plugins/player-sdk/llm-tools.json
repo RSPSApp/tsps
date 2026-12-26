@@ -661,7 +661,7 @@
   },
   "queries_planSail": {
     "signature": "sdk.client.queries.planSail(x, y, { tolerance = 2 } = {})",
-    "description": "A route over open water from the boat this player is aboard to within `tolerance` tiles of (x, y), the whole hull kept off the land (a wider berth first, a narrower one where a channel needs it; SeaRoutes.PlayerSdk.js): `{ result: \"planned\", waypoints: [{ x, y }], length, clearance }`, `{ result: \"no-route\", reason }` or `{ result: \"not-aboard\" }`. actions.sailTo steers along it.",
+    "description": "A route over open water from the boat this player is aboard to within `tolerance` tiles of (x, y), the whole hull kept off the land (a wider berth first, a narrower one where a channel needs it; SeaRoutes.PlayerSdk.js): `{ result: \"planned\", waypoints: [{ x, y }], length, clearance }`, `{ result: \"no-route\", reason }` or `{ result: \"not-aboard\" }`. actions.sailTo steers along it. It keeps off reefs, storms and the sea's other hazards where there is another way.",
     "section": "queries"
   },
   "queries_planTravel": {

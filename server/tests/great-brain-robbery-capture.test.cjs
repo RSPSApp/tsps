@@ -495,6 +495,26 @@ for (const [name, { has, play }] of Object.entries(FADES)) for (const [how, end]
   });
 }
 
+/** Something else moves the player and holds them there: what was going on ends without letting them go. */
+function heldElsewhere(f, what) {
+  put(f, ...AWAY);
+  const queue = f.player.getMovementQueue().setBlockMovement(true), hold = queue.getBlockMovementGeneration();
+  for (let i = 1; i <= 14; i++) {
+    h.tick(f);
+    assert.deepEqual([queue.isMovementBlocked(), queue.getBlockMovementGeneration()], [true, hold], `${what}: ${i} later`);
+  }
+  assert.deepEqual([at(f), overlay(f), f.player.getPrivateArea() == null], [AWAY, null, true], what);
+}
+for (const [name, { play }] of Object.entries(FADES)) {
+  test(`a hold of somebody else's outlives the fade ${name}, taken on any tick of it (ours)`, async (t) => {
+    for (let ticks = 0; ticks < 7; ticks++) {
+      const f = await play(t);
+      h.ticks(f, ticks);
+      heldElsewhere(f, `tick ${ticks}`);
+    }
+  });
+}
+
 test("a teleport on the way down in the gas leaves nobody held (ours)", (t) => {
   const f = actor(t, { stage: 5, at: [3786, 2821, 0], gear: false });
   h.ticks(f, 3);

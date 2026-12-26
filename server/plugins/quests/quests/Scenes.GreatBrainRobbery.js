@@ -54,6 +54,7 @@ module.exports = function createScenes(api, { recoveryAttribute, play, catSteps,
 
   const Scenes = createQuestScenes(api, {
     recoveryAttribute,
+    ownHold: true,
     onEnd: (player, scene, logout) => {
       if (scene.left || logout) {
         letGo(player);
@@ -85,6 +86,7 @@ module.exports = function createScenes(api, { recoveryAttribute, play, catSteps,
     Hold.fadeOut(player);
     Hold.later(player, ticks, () => {
       Hold.drop(player);
+      Scenes.adopt(player);
       begin(Scenes.open(player, name, bounds, {}, { instance: copy, at, exit }));
     });
   }

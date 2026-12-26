@@ -1,0 +1,18 @@
+{
+  "id": "trouble_brewing_solo",
+  "name": "Trouble Brewing solo",
+  "description": "One player joins a crew for Trouble Brewing, waits for the other side to have somebody too, and brews for it: it runs on a new bot, on you or on another player.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "trouble_brewing"
+    ]
+  },
+  "rows": [
+    {
+      "script": "trouble_brewing",
+      "count": 1,
+      "params": {}
+    }
+  ]
+}

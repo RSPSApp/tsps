@@ -1141,7 +1141,18 @@
       "covers": [
         "Minigames/Fishing Trawler"
       ],
-      "status": "doing"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/fishing_trawler_solo.json",
+        "server/plugins/bots/plans/default/default-fishing_trawler.json"
+      ],
+      "tests": [
+        "server/tests/fishing-trawler-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-26",
+        "result": "From Port Khazard it boarded with Murphy, helped for all 255 points it could earn, and took its share of the catch home."
+      }
     },
     {
       "id": "forestry",
@@ -1434,7 +1445,7 @@
       "covers": [
         "Minigames/Trouble Brewing"
       ],
-      "status": "todo"
+      "status": "doing"
     },
     {
       "id": "vale-totems",
@@ -1524,7 +1535,19 @@
       "covers": [
         "Minigames/Rat Pits"
       ],
-      "status": "doing"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/rat_pits_solo.json",
+        "server/plugins/bots/plans/rat-pits.json",
+        "server/plugins/bots/plans/default/default-rat_pits.json"
+      ],
+      "tests": [
+        "server/tests/rat-pits-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-26",
+        "result": "The pair plan: both walked down from Keldagrim, one challenged the other, and two matches were played out for 100 coins, 9 rats to 7 and 9 to 5."
+      }
     },
     {
       "id": "shades-of-mort-ton",

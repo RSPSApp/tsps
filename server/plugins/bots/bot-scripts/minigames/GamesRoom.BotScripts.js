@@ -10,8 +10,8 @@ const ACTIVITY = "Burthorpe Games Room";
 const TRAVEL_TICKS = 3000;
 const ROOM_RADIUS = 10;
 const ANSWER_TICKS = 10;
-/** It waits so long before it asks someone, so that two do not keep asking each other at once, and so long for an answer. */
-const PATIENCE = [4, 24];
+/** It waits so long before it asks someone, so that two do not keep asking each other at once and the last result is read first, and so long for an answer. */
+const PATIENCE = [20, 50];
 const UNANSWERED_TICKS = 50;
 /** As one thinks: a moment, not at once. */
 const THINK = [1, 3];

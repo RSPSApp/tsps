@@ -84,3 +84,12 @@ real guide (8989) is never on the ground in the recordings. From rsprox recordin
   ours has none.
 
 The spawns come from `server/scripts/import-osrs-ground-spawns.mjs`.
+
+## The bot
+
+`trouble_brewing` (`server/plugins/bots/bot-scripts/minigames/TroubleBrewing.BotScripts.js`) walks to Mos Le'Harmless empty-handed, joins the smaller crew with Honest Jimmy, and works a base alone: tools from the bench, logs on and under all three boilers, then water, coloured water, a sweetgrub, bark and a bitternut for one brew after another, up the ladder to the hoppers, and the bottle off the conveyor before it goes stale. No screen shows what is in the hoppers or on the fires, so it counts what it put there itself. Several in one crew each make brews of their own.
+
+- `trouble_brewing_solo`: one player, who waits in a crew until the other side has somebody too.
+- `trouble-brewing`: 2 to 16 players in two crews; you can join either.
+
+Where everything is, is `sdk.data.server.bossFight("Trouble Brewing")` (`Facts.TroubleBrewing.js`). Test: `server/tests/trouble-brewing-bot.test.cjs`, a whole game of one against one on three seeds: each collects at least four bottles of the five it brews.

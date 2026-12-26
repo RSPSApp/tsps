@@ -1,0 +1,33 @@
+{
+  "id": "trouble-brewing",
+  "name": "Trouble Brewing crews",
+  "description": "Two crews who play Trouble Brewing against each other at Mos Le'Harmless, game after game; Honest Jimmy puts you with the smaller one.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "trouble_brewing"
+    ]
+  },
+  "variables": {
+    "bots": {
+      "type": "number",
+      "label": "Bots",
+      "default": 4,
+      "min": 2,
+      "max": 16
+    }
+  },
+  "rows": [
+    {
+      "script": "trouble_brewing",
+      "count": "$bots",
+      "params": {},
+      "location": {
+        "x": 3684,
+        "y": 2960,
+        "z": 0
+      },
+      "prefix": "BrewBot"
+    }
+  ]
+}

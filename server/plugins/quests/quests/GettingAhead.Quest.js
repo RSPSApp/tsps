@@ -1,6 +1,7 @@
 /** Getting Ahead: recorded dialogue boundaries, crafting, encounter and final inspection.
 * RSProx1692 (rev226); current-cache ids. See docs/p2p-kourend-parity.md.
 */
+const CameraShake = require("../../interface/CameraShake.plugin");
 const { aboard, died } = require("../../world/Landing");
 const CHATHEADS = require("../data/getting-ahead-chatheads.json");
 
@@ -780,7 +781,7 @@ module.exports = function registerGettingAheadQuest(api) {
         if (!active()) return;
         sender.sendGraphic(Graphic.delayed(STOMP.rock, STOMP.rockDelay), tile);
         sender.sendAreaSound(STOMP.landSound, tile.getX(), tile.getY(), tile.getZ(), 1, STOMP.landDelay, STOMP.landRange);
-        for (const axis of STOMP.shakeAxes) sender.sendCameraShake(axis, between(STOMP.shake));
+        for (const axis of STOMP.shakeAxes) CameraShake.send(sender, "combat", axis, between(STOMP.shake));
         sender.sendSoundEffect(STOMP.rumble, STOMP.rumbleLoops, 0);
       });
       later(key, STOMP.landTicks, () => {

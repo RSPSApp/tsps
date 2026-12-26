@@ -5,6 +5,7 @@
  * - "One charge is consumed per attack while Efaritay's aid is equipped, provided the attack was a
  *   successful hit against a relevant target": an accurate melee or ranged hit on a vampyre (the
  *   ring does nothing for spells here). Each target of a chinchompa uses one.
+ *   It is paid on the attack's tick.
  * - At 10 left "Your ring has 10 charges left." (red); at none "Your ring crumbles to dust." (red).
  * - Check shows the charges; Break destroys the ring so the next one starts with all 200.
  * No recording has a Check or Break reply for this ring: Check follows the Flamtaer bracelet's
@@ -38,12 +39,11 @@ function isVampyre(entity) {
   return definition?.hasAttribute?.("vampyre") === true;
 }
 
-/** One charge for an accurate melee or ranged hit on a vampyre; the last one crumbles the worn ring. */
-function onHitResolved({ attacker, target, hit }) {
-  if (!attacker?.isPlayer?.() || !hit?.isAccurate?.() || !isVampyre(target)) return;
+/** "combat:hit-queued": one charge for an accurate melee or ranged hit on a vampyre; the last one crumbles the worn ring. */
+function onHitQueued({ player, target, hit }) {
+  if (!hit?.isAccurate?.() || !isVampyre(target)) return;
   const type = hit.getCombatType?.();
   if (type !== core.CombatType.MELEE && type !== core.CombatType.RANGED) return;
-  const player = attacker.getAsPlayer();
   const equipment = player.getEquipment();
   if (!isRing(equipment.getItems()[core.Equipment.RING_SLOT])) return;
   const left = charges(player) - 1;
@@ -105,10 +105,10 @@ module.exports = {
   register(api) {
     core = api.core;
     api.persistAttribute(CHARGES_ATTRIBUTE, MAX_CHARGES);
-    api.onCombatHitResolved(onHitResolved);
+    api.onCustomEvent("combat:hit-queued", onHitQueued);
     api.onItemAction("Efaritay's aid", { Check: check, Break: breakRing });
   },
   CHARGES_ATTRIBUTE,
   MAX_CHARGES,
-  _test: { onHitResolved, check, breakRing, shatter, charges },
+  _test: { onHitQueued, check, breakRing, shatter, charges },
 };

@@ -1257,97 +1257,106 @@ module.exports = function registerCurrentAffairsQuest(api) {
   // Journal + rewards
   // ==========================================================================
 
+  // 3467 t5127: the completed paragraphs differ from the active ones in wording and wrapping.
+  const history = [
+    "<str>I spoke to Arhein on the Catherby docks. He was having",
+    "<str>issues in using his newly acquired Current Duck to track the",
+    "<str>local currents due to a Local By-Law preventing him from",
+    "<str>doing so. I offered to look into this for him and he directed me",
+    "<str>to speak with Councillor Catherine in the Council Office in",
+    "<str>north east Catherby.",
+    "<str>I spoke to Councillor Catherine, but rather than discussing",
+    "<str>the By-Law, she first insisted that I fill out a Form to register",
+    "<str>as a sailor with the Catherby Council. With that done, I asked",
+    "<str>her about the By-Law, but she told me that only the Mayor of",
+    "<str>Catherby would be able to have it updated. However, for",
+    "<str>privacy reasons, she refused to tell me who the Mayor was.",
+    "<str>I spoke to Arhein and he revealed that the Mayor of Catherby",
+    "<str>was a Fish, but that it died a few days earlier. To prevent",
+    "<str>Catherine from finding out about this, he directed me to talk",
+    "<str>to Harry in the Catherby Fishing Shop about replacing the",
+    "<str>Fish.",
+    "<str>I spoke to Harry in the Catherby Fishing Shop and he helped",
+    "<str>me obtain a new Mayor of Catherby from one of his",
+    "<str>Aquariums.",
+    "<str>I took the Mayor to Catherine to get the By-Law changed.",
+    "<str>However, she first insisted that I review the Form I submitted",
+    "<str>earlier with her. Once that was done, she then gave me",
+    "<str>another Form which I had signed by the Mayor, finalising the",
+    "<str>change to the By-Law.",
+  ];
+
   function buildJournal(player, questHandle) {
     const stage = questHandle.getStage(player);
-    if (stage >= STAGE_COMPLETE) {
-      return [
-        "<str>Arhein explained that the Mayor of Catherby is, and</str>",
-        "<str>always has been, a fish.</str>",
-        "<str>I replaced the mayor before Councillor Catherine noticed</str>",
-        "<str>and she finally changed the non-human workers by-law.</str>",
-        "<str>I charted the Catherby currents with the duck and kept</str>",
-        "<str>both the duck and the mayor.</str>",
-        "",
-        "<col=ff0000>QUEST COMPLETE!</col>",
-      ];
-    }
-    if (stage >= STAGE_DUCK_GIVEN && currentsCharted(player)) {
-      return [
-        "<str>Arhein asked me to test whether his duck can track</str>",
-        "<str>the Catherby currents.</str>",
-        "",
-        "I should return to <col=800000>Arhein</col> and tell him I've charted the currents.",
-      ];
-    }
-    if (stage >= STAGE_DUCK_GIVEN) {
-      return [
-        "<str>Arhein gave me his duck and asked me to test it.</str>",
-        "",
-        "I should release the <col=800000>current duck</col> by the island east of",
-        "<col=800000>Catherby</col> and collect it once it stops south-west of Entrana.",
-      ];
-    }
-    if (stage >= STAGE_SIGNED_HANDED_IN) {
-      return [
-        "<str>The by-law has been changed!</str>",
-        "",
-        "I should tell <col=800000>Arhein</col> the good news.",
-      ];
-    }
-    if (stage >= STAGE_FORM2_GIVEN) {
-      return [
-        "<str>Councillor Catherine reviewed my form.</str>",
-        "",
-        "I should get <col=800000>form 7r4-5h</col> signed by the <col=800000>mayor</col>",
-        "and return it to Councillor Catherine.",
-      ];
-    }
-    if (stage >= STAGE_MAYOR_CHAINED) {
-      return [
-        "<str>Arhein put a mayoral chain on the new mayor.</str>",
-        "",
-        "I should show the <col=800000>mayor</col> to <col=800000>Councillor Catherine</col>.",
-      ];
-    }
-    if (stage >= STAGE_MAYOR_NEEDED) {
-      return [
-        "<str>I caught a fish to be the new Mayor of Catherby.</str>",
-        "",
-        "I should show it to <col=800000>Arhein</col>.",
-      ];
-    }
-    if (stage >= STAGE_FORM_HANDED_IN) {
-      return [
-        "<str>I gave Councillor Catherine my completed form.</str>",
-        "<str>Only the Mayor of Catherby can approve a by-law change.</str>",
-        "",
-        "I should speak to <col=800000>Arhein</col> about finding the mayor.",
-      ];
-    }
-    if (stage >= STAGE_FORM_GIVEN) {
-      if (formAnswers(player)) {
-        return [
-          "<str>I filled in form cr-4p.</str>",
-          "",
-          "I should return the completed <col=800000>form</col> to Councillor Catherine.",
-        ];
-      }
-      return [
-        "<str>Councillor Catherine gave me form cr-4p to register as a sailor.</str>",
-        "",
-        "I should fill it in with <col=800000>charcoal</col> from the cabinet",
-        "and return it to her.",
-      ];
-    }
-    if (stage >= STAGE_STARTED) {
-      return [
-        "<str>Arhein wants to test whether a duck can track sea currents, but</str>",
-        "<str>the Catherby Council by-law forbids non-human workers.</str>",
-        "",
-        "I should talk to <col=800000>Councillor Catherine</col> at the council",
-        "office north-east of the docks.",
-      ];
-    }
+    if (stage >= STAGE_COMPLETE) return [
+      ...history,
+      "<str>I charted the Catherby currents with the duck and kept",
+      "<str>both the duck and the mayor.",
+      "",
+      "<col=ff0000>QUEST COMPLETE!</col>",
+    ];
+    if (stage >= STAGE_DUCK_GIVEN && currentsCharted(player)) return [ // t5127
+      ...history.slice(0, 25),
+      "<col=000080>I returned to <col=800000>Arhein<col=000080> and let him know about the <col=800000>By-Law<col=000080>",
+      "<col=000080>change. He then asked me to take the <col=800000>Current Duck<col=000080> out to",
+      "<col=000080>track the local currents for him, which I did. I should now",
+      "<col=000080>return to him and let him know.",
+    ];
+    if (stage >= STAGE_DUCK_GIVEN) return [ // t4882
+      ...history.slice(0, 25),
+      "<col=000080>I returned to <col=800000>Arhein<col=000080> and let him know about the <col=800000>By-Law<col=000080>",
+      "<col=000080>change. He asked me to take the <col=800000>Current Duck<col=000080> out to track the",
+      "<col=000080>local currents for him. To do so, I'll need to sail over to the",
+      "<col=000080><col=800000>Small Island<col=000080> east of the <col=800000>Catherby<col=000080> docks, release the <col=800000>Duck<col=000080>,",
+      "<col=000080>follow it, and then pick it up from wherever it goes.",
+    ];
+    if (stage >= STAGE_SIGNED_HANDED_IN) return [ // t4827
+      ...history.slice(0, 20),
+      "<col=000080>I took the <col=800000>Mayor<col=000080> to <col=800000>Catherine<col=000080> to get the <col=800000>By-Law<col=000080> changed.",
+      "<col=000080>However, she first insisted that I review the <col=800000>Form<col=000080> I submitted",
+      "<col=000080>earlier with her. Once that was done, she then gave me",
+      "<col=000080>another <col=800000>Form<col=000080> which I had signed by the <col=800000>Mayor<col=000080>, finalising the",
+      "<col=000080>change to the <col=800000>By-Law<col=000080>. I should return to <col=800000>Arhein<col=000080> and let him",
+      "<col=000080>know.",
+    ];
+    // Inferred active instructions between recorded openings.
+    if (stage >= STAGE_FORM2_GIVEN) return [
+      ...history.slice(0, 20),
+      "<col=000080>I should get <col=800000>form 7r4-5h<col=000080> signed by the <col=800000>mayor",
+      "<col=000080>and return it to Councillor Catherine.",
+    ];
+    if (stage >= STAGE_MAYOR_CHAINED) return [
+      ...history.slice(0, 20),
+      "<col=000080>I should show the <col=800000>mayor<col=000080> to <col=800000>Councillor Catherine<col=000080>.",
+    ];
+    if (stage >= STAGE_MAYOR_NEEDED) return owns(player, MAYOR_ITEM_ID)
+      ? [...history.slice(0, 20), "<col=000080>I should show it to <col=800000>Arhein<col=000080>."]
+      : [...history.slice(0, 17), "<col=000080>I should speak to <col=800000>Harry<col=000080> about replacing the fish."];
+    if (stage >= STAGE_FORM_HANDED_IN) return [ // t4429
+      ...history.slice(0, 6),
+      "<col=000080>I spoke to <col=800000>Councillor Catherine<col=000080>, but rather than discussing",
+      "<col=000080>the <col=800000>By-Law<col=000080>, she first insisted that I fill out a <col=800000>Form<col=000080> to register",
+      "<col=000080>as a sailor with the <col=800000>Catherby Council<col=000080>. With that done, I asked",
+      "<col=000080>her about the <col=800000>By-Law<col=000080>, but she told me that only the <col=800000>Mayor of",
+      "<col=800000>Catherby<col=000080> can have it updated. However, for privacy reasons,",
+      "<col=000080>she refused to tell me who the <col=800000>Mayor<col=000080> is. I should see if <col=800000>Arhein<col=000080>",
+      "<col=000080>can help.",
+    ];
+    if (stage >= STAGE_FORM_GIVEN) return [ // t4089
+      ...history.slice(0, 6),
+      "<col=000080>I spoke to <col=800000>Councillor Catherine<col=000080>, but rather than discussing",
+      "<col=000080>the <col=800000>By-Law<col=000080>, she instead insisted that I had to fill out a <col=800000>Form<col=000080>",
+      "<col=000080>to register as a sailor with the <col=800000>Catherby Council<col=000080>. I should do",
+      "<col=000080>so and then return the <col=800000>Form<col=000080> to <col=800000>Catherine<col=000080>.",
+    ];
+    if (stage >= STAGE_STARTED) return [ // t4034
+      "<col=000080>I spoke to <col=800000>Arhein<col=000080> on the <col=800000>Catherby<col=000080> docks. He was having",
+      "<col=000080>issues using his newly acquired <col=800000>Current Duck<col=000080> to track the",
+      "<col=000080>local currents due to a <col=800000>By-Law<col=000080> preventing him from doing so. I",
+      "<col=000080>offered to look into this for him and he directed me to speak",
+      "<col=000080>with <col=800000>Councillor Catherine<col=000080> in the <col=800000>Council Office<col=000080> in north east",
+      "<col=000080><col=800000>Catherby<col=000080>.",
+    ];
     return [
       "I can start this quest by talking to <col=800000>Arhein</col> on the",
       "<col=800000>Catherby</col> docks.",
@@ -1400,6 +1409,7 @@ module.exports = function registerCurrentAffairsQuest(api) {
     rewardItemId: SAWMILL_COUPON_ITEM_ID,
     rewardItemLabel: "25 Sawmill coupons (oak)",
     otherRewards: ["Access to charting currents", "The current duck", "The Mayor of Catherby"],
+    journalAsSent: true,
     buildJournal,
     onReward: grantReward,
   });

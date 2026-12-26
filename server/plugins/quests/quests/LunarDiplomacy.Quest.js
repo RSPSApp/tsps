@@ -114,6 +114,7 @@ module.exports = function registerLunarDiplomacyQuest(api) {
   // inspect animation at T+1 (4369 at the cannon and the chest, 4368 at the others), the symbol shown
   // from T+3 to T+7, then "Ah-ha! I've found one!" and the rub-out menu; rubbing sets the varbit to 2.
   const PARROT = 3853; // lunar_captains_parrot
+  const PARROT_HAPPY = 7; // lore_bird_chathead_happy: all five of its recorded lines (rsprox 243/975238)
   const SYMBOL_LOCS = new Map([
     [15587, { varbit: 2431, animation: 4368 }], // support, 2224,3793,0
     [17015, { varbit: 2432, animation: 4369 }], // cannon, 2227,3785,3
@@ -1658,7 +1659,10 @@ module.exports = function registerLunarDiplomacyQuest(api) {
     const text = String(event.text ?? "");
     const stage = stageOf(player);
     // The Wiki's transcript names the parrot but gives it no id, so its line would show no head.
-    if (event.step?.speaker === "Parrot") event.speakerId = PARROT;
+    if (event.step?.speaker === "Parrot") {
+      event.speakerId = PARROT;
+      event.expression = PARROT_HAPPY;
+    }
     const sail = sailForLine(player, npcId, text);
     if (sail) {
       event.pauseTicks = sail.pauseTicks;

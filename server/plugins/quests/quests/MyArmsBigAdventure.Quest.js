@@ -33,14 +33,18 @@
  * disease-free Troll Stronghold herb patch and the rocks shortcut (the shortcut
  * already gates on quest key "my_arms_big_adventure").
  *
- * Gaps/approximations: no cutscene actors (Adventurer, Drunken Dwarf, unnamed
- * troll child, Qutiedoll, Jagbakoba, the broodoo victim) are spawned - their
- * lines play as typed transcript lines; the wiki's separate Captain Barnaby
- * step is folded into My Arm's post-treating variant, which already contains
- * the dock/ship scene, and the player is dropped at Brimhaven when it ends; the
- * Roc fight has no instance (owner-only spawns on the roof); the rake always
- * breaks once on the first hand-in (the real break is random); the quest patch
- * is permanently disease-free in the farming model regardless of quest state;
+ * Gaps/approximations: the Adventurer in Burntmeat's telling is not spawned -
+ * his lines play as typed transcript lines. The two cutscenes' cast (the
+ * Drunken Dwarf and Unnamed troll child on the roof; Qutiedoll, the broodoo
+ * victim and Jagbakoba at Tai Bwo Wannai) is the Cast unit's: the roof as
+ * recorded, the village staged beside the player rather than in live's
+ * cutscene copy (see its header for what is Ours). The wiki's separate Captain
+ * Barnaby step is folded into My Arm's post-treating variant, which already
+ * contains the dock/ship scene, and the player is dropped at Brimhaven when it
+ * ends; the Roc fight has no instance (owner-only spawns on the roof); the
+ * rake breaks on the first hand-in and never again, as in both rev 243
+ * recordings (the one-time joke of varbit 2795); the quest patch is
+ * permanently disease-free in the farming model regardless of quest state;
  * the post-quest My Arm repeats his final conversation (no post-quest variant
  * in the dump); "attempting to pick the goutweed" and the banknote hand-in are
  * covered only where the transcript provides a variant.
@@ -176,6 +180,7 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
   const TOOL_SPADE = 1 << 2;
 
   const PAGE = "My Arm's Big Adventure";
+  const AFTER_PLANTING_VARIANT = "the-rocs-after-my-arm-plants-the-gout-tubers";
   const START_HOOK = "quest:my-arm-s-big-adventure:start";
   const TRIP_END_LINE = "Oh, he's gone. I hope he knows the way to Tai Bwo Wannai Village.";
   const BABY_ALIVE_LINE = "You're worried about that?";
@@ -299,11 +304,13 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
     }
     if (stage >= STAGE_PLANTED) {
       if (!babyRocDead(player)) {
-        return { variant: "the-rocs-after-my-arm-plants-the-gout-tubers", select: fromLine(BABY_ALIVE_LINE) };
+        return { variant: AFTER_PLANTING_VARIANT, select: fromLine(BABY_ALIVE_LINE) };
       }
       return { variant: "the-rocs-after-killing-the-baby-roc" };
     }
     if (stage >= STAGE_TOOLS) {
+      // Planted, but the scene after it never ran (the player left during the planting): it plays now.
+      if (fakePatch(player) >= PATCH_PLANTED) return { variant: AFTER_PLANTING_VARIANT };
       return {
         variant: fakePatch(player) < PATCH_RAKED
           ? "the-rocs-giving-my-arm-farming-items-talking-to-my-arm-before-weeding"
@@ -993,8 +1000,15 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
       return;
     }
     setFakePatch(player, PATCH_PLANTED);
-    showWork(player, arm, { form: 8418, equip: 3, unequip: 13, work: 4993, sound: 2432, offsets: [5], returnTick: 13 });
-    play(player, "the-rocs-after-my-arm-plants-the-gout-tubers");
+    const job = { form: 8418, equip: 3, unequip: 13, work: 4993, sound: 2432, offsets: [5], returnTick: 13 };
+    showWork(player, arm, job);
+    // Rev 243 eb4e408053f84799a9a0ba42c756d1dd ticks 14245-14275: the Drunken Dwarf comes on as My Arm hands the dibber back.
+    const stage = quest.getStage(player);
+    Scenes.later(player, job.returnTick, () => {
+      if (player.getHitpoints() <= 0 || quest.getStage(player) !== stage || fakePatch(player) !== PATCH_PLANTED) return;
+      if (player.getDialogueManager().getCurrent()) return; // talking to My Arm meanwhile already started it
+      play(player, AFTER_PLANTING_VARIANT);
+    });
   }
 
   function givePlantCure(player) {
@@ -1661,4 +1675,9 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
   api.onPlayerLogout(handleLogout);
   api.onZoneEnter(ROOF_ZONE, handleZoneEnter);
   api.onZoneEnter(VILLAGE_ZONE, handleZoneEnter);
+
+  require("../myarmsbigadventure/Cast.MyArmsBigAdventure")(api, {
+    PAGE,
+    myArm: (player) => trackedNpcs.get(player)?.get("my-arm-planting") ?? trackedNpcs.get(player)?.get("my-arm-roof") ?? null,
+  }).attach();
 };

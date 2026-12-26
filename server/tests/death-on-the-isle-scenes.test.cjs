@@ -1,0 +1,161 @@
+// Run after `yarn build`: node --test tests/death-on-the-isle-scenes.test.cjs
+//
+// Death on the Isle's scenes tick by tick, as two full runs on normal worlds have them: rsprox.net 1695 (world 367) and
+// rsprox.com f56c6e47712843e9a9e87cd26aec2db0 (world 310). Real packets, every plugin, the real transcripts.
+const { before, after, test } = require("node:test");
+require("./helpers/clean-hook-log.cjs");
+const X = require("./helpers/death-on-the-isle.cjs");
+const { h, assert, at, tick, actor, varbit, has } = X;
+
+let core, I;
+before(async () => { ({ core, I } = await X.setup()); });
+after(h.teardown);
+
+/** Reads on until `text` is on screen. */
+async function readUntil(f, text, picks = []) {
+  for (let i = 0; i < 200 && !h.shown(f)?.text?.startsWith(text); i++) if (!await X.goOn(f, picks)) tick(f);
+  assert.ok(h.shown(f)?.text?.startsWith(text), `"${text}" comes, not "${h.shown(f)?.text}"`);
+}
+const xp = (f, skill) => f.player.getSkillManager().getExperience(core.Skill[skill]);
+/** Ticks on until `done`, and says how many it took. */
+function until(f, done, limit = 20) {
+  for (let i = 0; i <= limit; i++) { if (done()) return i; tick(f); }
+  assert.fail("it never comes");
+}
+
+// 1695 t5943-5961, f56c6e47712843e9a9e87cd26aec2db0 the same.
+test("the window: a squeeze, then a tick later the move, a chat message and 1 Agility XP, in and out", async (t) => {
+  const f = actor(t, { stage: 4, at: [1401, 2966, 0] });
+  for (const [to, stage] of [[[1401, 2967, 0], 6], [[1401, 2966, 0], 6]]) {
+    const was = xp(f, "AGILITY"), before = f.messages.length, animations = f.animations.length;
+    await X.click(X.LOC.WINDOW, [1401, 2967])(f);
+    until(f, () => f.animations.length > animations);
+    assert.equal(f.animations.at(-1).id, 828);
+    assert.equal(f.sounds.at(-1).id, 9527);
+    until(f, () => at(f)[1] === to[1], 1);
+    assert.deepEqual(at(f), to);
+    assert.equal(h.stage(f), stage);
+    assert.deepEqual(f.messages.slice(before).map(({ text }) => text), ["It's a tight fit, but you manage to squeeze through the boards covering the window."]);
+    assert.equal(xp(f, "AGILITY") - was, 1, "XP");
+    tick(f, 2);
+    assert.equal(h.shown(f), null, "no box");
+    assert.equal(f.player.getPacketSender().getChatboxGroupId(), -1);
+  }
+});
+
+// No public interruption. The wine clue is already earned when the glass breaks.
+test("the delayed glass sound and box stay with the original wine conversation", async () => {
+  for (const leave of [null, ...Object.values(X.AWAY), X.logout, f => X.force(f),
+    f => X.replaceTalk(f, "another dialogue"), ...Object.values(X.WINDOWS).map(([open]) => open)]) {
+    await X.each(async t => {
+      const [who, open] = X.TALKS["the wine"], f = actor(t, who);
+      await open(f);
+      for (let i = 0; i < 30 && !f.animations.some(a => a.id === 11591); i++) {
+        if (!await X.goOn(f, [])) tick(f);
+      }
+      assert.ok(f.animations.some(a => a.id === 11591));
+      const before = X.state(f);
+      await leave?.(f);
+      tick(f, 12);
+      assert.equal(f.sounds.some(s => s.id === 2589), !leave);
+      assert.equal(f.boxes.includes(193), !leave);
+      assert.deepEqual(X.state(f), before);
+    });
+  }
+});
+
+test("a shove during a loose-rock crossing owns the landing in either direction", async () => {
+  for (const [id, x, y, ox, oy] of [[54720, 1468, 2918, 1469, 2918], [54721, 1471, 2918, 1470, 2918],
+    [54722, 1474, 2922, 1474, 2923], [54722, 1474, 2924, 1474, 2923]]) await X.each(async t => {
+    const f = actor(t, { stage: 36, at: [x, y, 0] });
+    await X.send(f, { type: "object_option", id, x: ox, y: oy, clickType: 1 });
+    until(f, () => f.player.getForceMovement() != null);
+    const [fromX, fromY] = at(f);
+    X.force(f, 4);
+    const shove = f.player.getForceMovement();
+    tick(f, 2);
+    assert.equal(f.player.getForceMovement(), shove);
+    tick(f, 5);
+    assert.deepEqual(at(f), [fromX, fromY + 2, 0]);
+    assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+  });
+});
+
+// The rocks require the accusation to be over. Agility is a quest-start requirement.
+for (const [id, x, y, ox, oy] of [[54720, 1468, 2918, 1469, 2918], [54721, 1471, 2918, 1470, 2918],
+  [54722, 1474, 2922, 1474, 2923], [54722, 1474, 2924, 1474, 2923]]) {
+  for (const [name, interrupt] of Object.entries({
+    spell: X.AWAY["a spell"], tablet: X.AWAY["a teleport tab"],
+    relocation: f => f.player.moveTo(f.player.getLocation().clone()),
+    stage: f => f.player.setAttribute(X.STAGE, 30), shove: f => X.force(f, 4),
+  })) test(`rocks from ${x},${y}: ${name} on the landing tick`, async t => {
+    const f = actor(t, { stage: 36, at: [x, y, 0] });
+    await X.send(f, { type: "object_option", id, x: ox, y: oy, clickType: 1 });
+    until(f, () => f.player.getForceMovement() != null);
+    if (id !== 54722) tick(f);
+    const from = at(f);
+    await interrupt(f);
+    tick(f);
+    assert.deepEqual(at(f), from);
+    tick(f, 10);
+    assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+    if (name === "spell" || name === "tablet") assert.ok(X.near(f, X.LUMBRIDGE));
+    else assert.deepEqual(at(f), [x, y + (name === "shove" ? 2 : 0), 0]);
+  });
+}
+
+// 1695 t5950.
+test("the wardrobe: the uniform, its sound and a box with both pieces", async (t) => {
+  const f = actor(t, { stage: 6, at: [1401, 2968, 0] });
+  await X.click(X.LOC.WARDROBE, [1399, 2969])(f);
+  until(f, () => h.shown(f)?.text);
+  assert.equal(h.shown(f).text, "You steal a uniform from the wardrobe.");
+  assert.equal(f.player.getPacketSender().getChatboxGroupId(), 11, "objectbox_double");
+  assert.deepEqual([X.pack(f, I.BUTLERS_UNIFORM_3), X.pack(f, I.BUTLERS_UNIFORM_5)], [1, 1]);
+  assert.deepEqual(f.sounds.map(({ id }) => id), [9529]);
+});
+
+// 1695 t5982-5988, f56c6e47712843e9a9e87cd26aec2db0 t431-439.
+test("Adala heads inside: her box shows through the fade, and Patzi goes on after it", async (t) => {
+  const f = actor(t, { stage: 6, items: X.UNIFORM });
+  await X.talkTo("ADALA")(f);
+  await readUntil(f, "Just good fortune.");
+  await X.send(f, X.packetFor(f));
+  until(f, () => X.chatbox(f) === 229, 1);
+  const from = f.tick;
+  assert.deepEqual(X.watch(f, 4).map(([, stage, , , box, ready]) => [stage, box, ready]),
+    [[6, 229, false], [6, 229, false], [6, 229, false], [8, 229, false], [8, 229, true]]);
+  assert.equal(h.shown(f).text, "Adala heads inside.");
+  assert.deepEqual(X.fadesSince(f, from), [[0, "out"], [4, "in"]]);
+  await X.proceed(f);
+  assert.equal(h.shown(f).text, "Oh, she's in a rush, isn't she?");
+  await readUntil(f, "I'll bet Adala went through it.");
+  await X.proceed(f);
+  assert.equal(h.stage(f), 10);
+});
+
+for (const [stage, y] of [[4, 2966], [6, 2967]]) {
+  test('a displaced window squeeze at y=' + y + ' gives no move, message, stage or XP', async () => {
+    const exits = {
+      ...X.AWAY, logout: X.logout, force: f => X.force(f),
+      stage: f => f.player.setAttribute(X.STAGE, 14),
+      sameTile: f => f.player.moveTo(f.player.getLocation().clone()),
+      dialogue: f => X.replaceTalk(f, "another dialogue"),
+      ...Object.fromEntries(Object.entries(X.WINDOWS).map(([name, [open]]) => [name, open])),
+    };
+    for (const [name, leave] of Object.entries(exits)) await X.each(async t => {
+      const f = actor(t, { stage, at: [1401, y, 0] }), before = xp(f, "AGILITY");
+      await X.send(f, { type: "object_option", id: X.LOC.WINDOW, x: 1401, y: 2967, clickType: 1 });
+      until(f, () => f.sounds.some(sound => sound.id === 9527));
+      const other = await leave(f);
+      tick(f, 14);
+      assert.equal(xp(f, "AGILITY"), before, name);
+      assert.equal(h.stage(f), name === "stage" ? 14 : stage, name);
+      assert.ok(!f.messages.some(({ text }) => text.includes("squeeze through")), name);
+      if (X.AWAY[name]) assert.ok(X.near(f, X.LUMBRIDGE), name);
+      else if (name !== "force") assert.deepEqual(at(f), [1401, y, 0], name);
+      if (X.WINDOWS[name]) assert.ok(X.WINDOWS[name][1](f), name);
+      if (name === "dialogue") X.stillUp(f, other, name);
+    });
+  });
+}

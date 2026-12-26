@@ -40,6 +40,14 @@ module.exports = function createTalks(api, page) {
       || (sender.getChatboxGroupId() >= 0 && sender.getChatboxOwner() !== talk.owner);
   }
 
+  /** A delayed effect belongs to the exact playback that scheduled it. */
+  function during(player, run) {
+    const talk = active.get(player);
+    return () => {
+      if (talk && active.get(player) === talk && !over(player, talk)) run();
+    };
+  }
+
   function end(player, talk) {
     if (!talk || talk.ended) return;
     talk.ended = true;
@@ -136,5 +144,5 @@ module.exports = function createTalks(api, page) {
     if (talk?.owner === owner) end(player, talk);
   }
 
-  return { play, carried, cancel, settled, busy, covered, here, endsAt, hold, check, windowOpened, answered };
+  return { play, carried, cancel, settled, busy, covered, during, here, endsAt, hold, check, windowOpened, answered };
 };

@@ -16,6 +16,7 @@ const LOC = { WINDOW: 54701, WARDROBE: 54723, CELLAR: 55047, STAIRS: 54716, WINE
 const CLUE = { JUG: [55380, [1445, 9336]], BOX: [55383, [1439, 9321]], STOOL: [55384, [1446, 9315]], STORAGE: [55382, [1451, 9335]], POTTERY: [55381, [1456, 9328]] };
 const BY = { JUG: [1446, 9336, 0], BOX: [1440, 9321, 0], STOOL: [1446, 9316, 0], STORAGE: [1451, 9334, 0], POTTERY: [1456, 9329, 0] };
 const ON_STAGE = [1472, 2929, 0];
+const FADE_SCRIPT = 948;
 let core;
 
 async function setup() {
@@ -44,11 +45,20 @@ function actor(t, { stage = 0, at: tile = PATZI, items = [], flags = [], attribu
   if (name) f.player.setUsername(name);
   f.opened = [];
   f.boxes = [];
+  f.sounds = [];
+  f.fades = [];
   const sender = f.player.getPacketSender();
   for (const [method, list] of [["sendInterface", f.opened], ["sendChatboxInterface", f.boxes]]) {
     const real = sender[method];
     sender[method] = function (id, ...rest) { list.push(id); return real.call(this, id, ...rest); };
   }
+  const sound = sender.sendSound, mount = sender.mountSubInterface;
+  sender.sendSound = function (id, ...rest) { f.sounds.push({ tick: f.tick, id }); return sound.call(this, id, ...rest); };
+  sender.mountSubInterface = function (uid, group, type, options) {
+    const fade = options?.postScripts?.find(({ scriptId }) => scriptId === FADE_SCRIPT);
+    if (fade) f.fades.push({ tick: f.tick, out: fade.args[1] === 255 });
+    return mount.call(this, uid, group, type, options);
+  };
   if (stage > 0) h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername(), isNewAccount: false });
   tick(f, 3);
   return f;
@@ -333,5 +343,17 @@ function free(f, what) {
   assert.equal(sender.getChatboxGroupId(), -1, `${what}: a chatbox`);
 }
 
-module.exports = { near, logout, login, AWAY, CLICKS, KINDS, replaceTalk, stillUp, answer, WINDOWS, force, reply, state, items, free, h, assert, setup, at, flag, has, varbit, tick, send, pack, actor, each, talkTo, click, packetFor, proceed, goOn, readThrough, toActor, ownActor, boss, fightTick, fightAdala, beatAdala, stageStep, onItem, wear, evidence, UNIFORM,
+const chatbox = (f) => f.player.getPacketSender().getChatboxGroupId();
+/** A tick of a scene, as `[ticks since the first, stage, tile, minimap state, chatbox, whether its Continue is there]`. */
+const moment = (f, from) => [f.tick - from, h.stage(f), at(f), varbit(f, 6719), chatbox(f), !!h.shown(f)?.text];
+/** What the client was told on each tick from now, over `count` ticks. */
+function watch(f, count) {
+  const from = f.tick, seen = [moment(f, from)];
+  while (count-- > 0) { tick(f); seen.push(moment(f, from)); }
+  return seen;
+}
+/** The fades since `from`: [ticks after it, out or in]. */
+const fadesSince = (f, from) => f.fades.filter(({ tick }) => tick >= from).map(({ tick, out }) => [tick - from, out ? "out" : "in"]);
+
+module.exports = { chatbox, watch, fadesSince, near, logout, login, AWAY, CLICKS, KINDS, replaceTalk, stillUp, answer, WINDOWS, force, reply, state, items, free, h, assert, setup, at, flag, has, varbit, tick, send, pack, actor, each, talkTo, click, packetFor, proceed, goOn, readThrough, toActor, ownActor, boss, fightTick, fightAdala, beatAdala, stageStep, onItem, wear, evidence, UNIFORM,
   TALKS, MET, ASKED, CLUES, LIFTED, FOUND, NPC, LOC, CLUE, BY, ON_STAGE, LUMBRIDGE, PATZI, VILLA, CELLAR, TOP, BACKSTAGE, THEATRE, STAGE };

@@ -668,10 +668,32 @@ test("the puzzles mark the player busy from their box to their end", async (t) =
   assert.equal(left.log.findLast(([, what]) => what === `varbit ${V.BUSY}`)[2], 0, "a box walked away from lets go too");
 });
 
+const skeletonIds = [4491, 4492, 4493, 4494, 4495, 4496, 4497, 4498, 4499];
+const isKey = (id) => id === 275 || (id >= 11039 && id <= 11043);
+
+function checkOrdinaryDrops(ids) {
+  assert.ok(ids.includes(526), "missing bones");
+  assert.deepEqual(ids.filter(isKey), []);
+}
+
+for (const npcId of skeletonIds) {
+  test(`skeleton ${npcId} rolls bones and no key directly`, (t) => {
+    const player = caver(t, [2740, 10155, 0]);
+    const drops = [];
+    PM.emitCustomEvent("npc-drops:roll-table", { player, npcId, drops });
+    checkOrdinaryDrops(drops.map((drop) => drop.itemId));
+  });
+
+  test(`skeleton ${npcId} lists bones and no key in the SDK catalogue`, () => {
+    const { shared } = require("../plugins/player-sdk/runtime/Queries.PlayerSdk.js");
+    checkOrdinaryDrops(shared.dropCatalogue().get(npcId).items.map((item) => item.id));
+  });
+}
+
 // OA t2474, OB t11199, OE t8294: one key, the quest's own.
-test("a skeleton killed for real leaves the quest's key and not the export's, and neither before the cavern", async (t) => {
-  const keys = (p) => core.ItemOnGroundManager.ownedBy(p.getUsername()).map((item) => item.getItem().getId()).filter((id) => id === 275 || (id >= 11039 && id <= 11043));
-  for (const id of [4491, 4495, 4498]) for (const [stage, held, wanted] of [[70, [], 1], [80, [], 1], [70, [I.KEY], 0], [60, [], 0]]) {
+test("a real skeleton kill gives one quest key only in the cavern stage or later and without a held key", async (t) => {
+  const keys = (p) => core.ItemOnGroundManager.ownedBy(p.getUsername()).map((item) => item.getItem().getId()).filter(isKey);
+  for (const id of skeletonIds) for (const [stage, held, wanted] of [[70, [], 1], [80, [], 1], [70, [I.KEY], 0], [60, [], 0]]) {
     const p = caver(t, [2740, 10155, 0], { stage, items: held });
     const skeleton = PM.spawnNpc({ id, x: 2741, y: 10155, z: 0, wanderRadius: 0 });
     tick(p, 2);

@@ -37568,7 +37568,7 @@
                   "Live also marks the player busy while chopping and at the fire; not sent.",
                   "No public recording found of the tree after the quest clicked without an axe, below Woodcutting 50 or with a full pack: ours has the same line."
                 ],
-                "notes": "What a player walks up to begins two ticks after the last step, as in all five recordings; barrels and ropes one. A slip is rolled for on every tile of the walkway a player steps onto. The gate takes a key each time from the west. The clicked barrel, planks or key is the one that goes. Item 275, which the drop export gives these skeletons as well, is taken out of their drops."
+                "notes": "What a player walks up to begins two ticks after the last step, as in all five recordings; barrels and ropes one. A slip is rolled for on every tile of the walkway a player steps onto. The gate takes a key each time from the west. The clicked barrel, planks or key is the one that goes. Only the quest's kill callback rolls a key for an eligible player. The skeleton table no longer includes item 275."
               },
               {
                 "id": "implement-journal-rewards-and-completion",

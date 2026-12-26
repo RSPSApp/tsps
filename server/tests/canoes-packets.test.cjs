@@ -115,8 +115,10 @@ function tickAll(fs, count = 1) {
 function tick(f, count = 1) { tickAll([f], count); }
 /** Sends the packet and plays the tick that acts on it. */
 async function send(f, packet) { await f.connection.dispatch([packet]); tick(f); }
-const click = (f, action, station = champions) => send(f, { type: "object_option", id: core.CacheDefinitions.getLocId(station.loc), x: station.tree[0], y: station.tree[1], action });
-const press = (f, button, group = SHAPE_INTERFACE) => send(f, { type: "widget_action", widgetId: (group << 16) | button, groupId: group, childId: button, buttonNum: 1, opId: 1 });
+const clickPacket = (action, station = champions) => ({ type: "object_option", id: core.CacheDefinitions.getLocId(station.loc), x: station.tree[0], y: station.tree[1], action });
+const click = (f, action, station = champions) => send(f, clickPacket(action, station));
+const pressPacket = (button, group = SHAPE_INTERFACE) => ({ type: "widget_action", widgetId: (group << 16) | button, groupId: group, childId: button, buttonNum: 1, opId: 1 });
+const press = (f, button, group = SHAPE_INTERFACE) => send(f, pressPacket(button, group));
 const item = (f, id, option) => {
   const slot = f.player.getInventory().getSlotForItemId(id);
   assert.ok(slot >= 0, `control: carries ${id}`);
@@ -154,12 +156,19 @@ const WAKA = 4;
 const RIVER = [1817, 4515];
 const xpDropsUp = (f) => f.player.getPacketSender().getSubInterfaceAt(XP_DROPS)?.groupId === 122;
 
-/** A ready stable dugout (or `type`) at `station`, its map opened and `button` chosen: this tick is the choice's. */
-async function riding(t, { station = champions, type = STABLE_DUGOUT, button = 17, xpDrops = true } = {}) {
+/** A ready stable dugout (or `type`) at `station`, the Paddle Canoe click queued, not yet ticked. */
+async function onMap(t, { station = champions, type = STABLE_DUGOUT, xpDrops = true } = {}) {
   const f = canoeist(t, { at: station.shape, axes: [], station, state: READY + type });
   f.player.setAttribute(XPDROPS_ENABLED_ATTRIBUTE, xpDrops);
   if (xpDrops) f.player.getPacketSender().sendSubInterface(XP_DROPS, 122, 1);
-  await click(f, "Paddle Canoe", station);
+  await f.connection.dispatch([clickPacket("Paddle Canoe", station)]);
+  return f;
+}
+
+/** A ready stable dugout (or `type`) at `station`, its map opened and `button` chosen: this tick is the choice's. */
+async function riding(t, { station = champions, type = STABLE_DUGOUT, button = 17, xpDrops = true } = {}) {
+  const f = await onMap(t, { station, type, xpDrops });
+  tick(f); // the Paddle Canoe click opens the map
   const map = station.river ? MAP_DOUGNE : MAP_LUM;
   assert.equal(f.player.getInterfaceId(), map, "control: the map is open");
   await press(f, button, map);
@@ -213,7 +222,7 @@ test("the XP drops close 2 ticks after the destination and open again on the arr
   assert.equal(xpDropsUp(off), false, "a player who has them off gets none");
 });
 
-test("an arrival's sinking canoe is shown to nearby players and removed for them even if the traveller logs out (rsprox 1723 Lumbridge 3239,3240)", async (t) => {
+test("an arrival's sinking canoe is shown to nearby players and removed for them even if the traveller logs out (rsprox 1723 Lumbridge 3239,3240 ticks 9317-9320)", async (t) => {
   const f = await riding(t, { station: champions, type: 1, button: 7 });
   const near = canoeist(t, { at: [3231, 3238], axes: [], station: lumbridgeStation });
   const far = canoeist(t, { at: [3128, 3503], axes: [], station: edgeville });
@@ -236,10 +245,11 @@ test("an arrival's sinking canoe is shown to nearby players and removed for them
   assert.equal(has(far, removed), false);
 });
 
-test("a second arrival at the same station keeps its sinking canoe for its full three ticks, with no early or duplicate removal (same and different canoe type)", async (t) => {
-  for (const [firstType, secondType] of [[1, 1], [1, 2]]) {
-    const a = await riding(t, { station: champions, type: firstType, button: 7 });
-    const b = await riding(t, { station: champions, type: secondType, button: 7 });
+test("a second arrival at the same station keeps its sinking canoe for its full three ticks, with no early or duplicate removal (same and different canoe type; same, one and two ticks apart)", async (t) => {
+  for (const gap of [0, 1, 2]) for (const [firstType, secondType] of [[1, 1], [1, 2]]) {
+    const sameType = firstType === secondType;
+    const a = await onMap(t, { station: champions, type: firstType });
+    const b = await onMap(t, { station: champions, type: secondType });
     const near = canoeist(t, { at: [3231, 3238], axes: [], station: lumbridgeStation });
     const sinkId = (type) => core.CacheDefinitions.getLocId(`canoeing_${["log", "dugout", "catamaran", "waka"][type - 1]}_sinking`);
     const [x, y, face] = lumbridgeStation.sink;
@@ -248,35 +258,66 @@ test("a second arrival at the same station keeps its sinking canoe for its full 
     const removed = Buffer.from(encodeLocDel(x, y, 0, 10, face));
     const count = (viewer, packet) => viewer.packets.filter((sent) => sent.equals(packet)).length;
     const sunkAtTile = () => core.World.getObjects().filter((object) => object.getLocation().getX() === x && object.getLocation().getY() === y && object.getType() === 10);
-    // Each riding() takes two ticks, so the second player's destination is chosen two ticks after the first's.
-    tickAll([a, b, near], 10);
-    while (count(near, addedA) === 0) { assert.ok(a.tick < 40, "control: the first arrival"); tickAll([a, b, near]); }
-    assert.equal(count(near, addedB), firstType === secondType ? 1 : 0, "control: the second arrival is two ticks later");
-    const firstSinking = sunkAtTile();
-    assert.equal(firstSinking.length, 1, "control: the first sinking canoe is in the world");
+    tickAll([a, b, near]); // both maps open on the same tick
+    assert.equal(a.player.getInterfaceId(), MAP_LUM, `control: the first map is open (gap ${gap})`);
+    assert.equal(b.player.getInterfaceId(), MAP_LUM, `control: the second map is open (gap ${gap})`);
+    // Choose the first destination now and the second `gap` ticks later (0 is the same tick).
+    if (gap === 0) {
+      await a.connection.dispatch([pressPacket(7, MAP_LUM)]);
+      await b.connection.dispatch([pressPacket(7, MAP_LUM)]);
+      tickAll([a, b, near]);
+    } else {
+      await a.connection.dispatch([pressPacket(7, MAP_LUM)]);
+      tickAll([a, b, near]);
+      for (let n = 1; n < gap; n++) tickAll([a, b, near]);
+      await b.connection.dispatch([pressPacket(7, MAP_LUM)]);
+      tickAll([a, b, near]);
+    }
+    assert.equal(held(a), true, `control: the first ride has begun (gap ${gap})`);
+    assert.equal(held(b), true, `control: the second ride has begun (gap ${gap})`);
+    tickAll([a, b, near], 28 - gap); // one tick before the first arrival
+    assert.equal(count(near, addedA), 0, `control: before the first arrival (gap ${gap})`);
+    assert.equal(count(near, removed), 0, `control: nothing removed before the first arrival (gap ${gap})`);
+    tickAll([a, b, near]); // the first arrival
+    assert.equal(count(near, addedA), gap === 0 && sameType ? 2 : 1, `the first arrival sends its sinking canoe (gap ${gap})`);
+    if (gap === 0) {
+      assert.equal(count(near, addedB), sameType ? 2 : 1, "both arrivals are sent on the same tick");
+      const simultaneous = sunkAtTile();
+      assert.equal(simultaneous.length, 1, "one sinking canoe in the world for same-tick arrivals");
+      assert.equal(simultaneous[0].getId(), sinkId(secondType), "the later arrival in process order owns the same-tick loc");
+    } else {
+      assert.equal(count(near, addedB), sameType ? 1 : 0, `control: the second arrival is ${gap} ticks later`);
+      const firstSinking = sunkAtTile();
+      assert.equal(firstSinking.length, 1, `control: the first sinking canoe is in the world (gap ${gap})`);
+      assert.equal(firstSinking[0].getId(), sinkId(firstType));
+      for (let n = 1; n < gap; n++) {
+        tickAll([a, b, near]);
+        assert.equal(count(near, addedB), sameType ? 1 : 0, `one tick before the second arrival (gap ${gap})`);
+        assert.equal(count(near, removed), 0, `nothing removed before the second arrival (gap ${gap})`);
+      }
+      const beforeSecond = count(near, addedB);
+      tickAll([a, b, near]); // the second arrival
+      assert.equal(count(near, addedB), beforeSecond + 1, `the second arrival replaces the first sinking canoe (gap ${gap})`);
+      assert.equal(count(near, removed), 0, `the first canoe was replaced, not removed (gap ${gap})`);
+      const secondSinking = sunkAtTile();
+      assert.equal(secondSinking.length, 1, `one sinking canoe in the world (gap ${gap})`);
+      assert.notEqual(secondSinking[0], firstSinking[0], `the later arrival owns the world object (gap ${gap})`);
+      assert.equal(secondSinking[0].getId(), sinkId(secondType));
+    }
+    const secondSinking = sunkAtTile()[0];
+    assert.equal(secondSinking.getId(), sinkId(secondType), `the second sinking canoe owns the tile (gap ${gap})`);
+    // The first arrival's three-tick countdown is due 3-gap ticks after the second arrival.
     tickAll([a, b, near]);
-    assert.equal(count(near, addedB), firstType === secondType ? 1 : 0, "one tick before the second arrival");
-    assert.equal(count(near, removed), 0);
-    const beforeSecond = count(near, addedB);
+    assert.equal(count(near, removed), 0, `no early removal one tick after the second arrival (gap ${gap})`);
+    assert.equal(sunkAtTile()[0], secondSinking, `the second sinking canoe is still in the world (gap ${gap})`);
     tickAll([a, b, near]);
-    assert.equal(count(near, addedB), beforeSecond + 1, "the second arrival replaces the first sinking canoe");
-    assert.equal(count(near, removed), 0, "the first canoe was replaced, not removed");
-    const secondSinking = sunkAtTile();
-    assert.equal(secondSinking.length, 1, "one sinking canoe in the world");
-    assert.notEqual(secondSinking[0], firstSinking[0], "the later arrival owns the world object");
-    assert.equal(secondSinking[0].getId(), sinkId(secondType));
-    // The first arrival's three-tick countdown is due now.
+    assert.equal(count(near, removed), 0, `still sinking two ticks after the second arrival (gap ${gap})`);
+    assert.equal(sunkAtTile()[0], secondSinking, `the second sinking canoe is still in the world (gap ${gap})`);
     tickAll([a, b, near]);
-    assert.equal(count(near, removed), 0, "the first arrival's timer does not remove the second player's canoe");
-    assert.equal(count(a, removed), 0, "nor from the first traveller's client");
-    assert.equal(sunkAtTile()[0], secondSinking[0], "the second sinking canoe is still in the world");
-    tickAll([a, b, near]);
-    assert.equal(count(near, removed), 0, "still sinking two ticks after the second arrival");
-    tickAll([a, b, near]);
-    assert.equal(count(near, removed), 1, "removed once, three ticks after the second arrival");
-    assert.equal(count(a, removed), 1, "the first traveller sees one removal");
-    assert.equal(count(b, removed), 1, "the second traveller sees one removal");
-    assert.equal(sunkAtTile().length, 0, "gone from the world");
+    assert.equal(count(near, removed), 1, `removed once, three ticks after the second arrival (gap ${gap})`);
+    assert.equal(count(a, removed), 1, `the first traveller sees one removal (gap ${gap})`);
+    assert.equal(count(b, removed), 1, `the second traveller sees one removal (gap ${gap})`);
+    assert.equal(sunkAtTile().length, 0, `gone from the world (gap ${gap})`);
     a.leave(); b.leave(); near.leave();
   }
 });

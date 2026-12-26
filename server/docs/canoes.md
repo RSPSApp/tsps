@@ -34,9 +34,8 @@ does not move the player away from their normal respawn or logout position.
 - Arrival feedback, every arrival in 1710, 1723, 3996, 4005 and 4045: the arrival line is a spam
   chat message; sound 2731 plays with the push-in animation on the Float click and 2732 on
   arrival with the sinking canoe, which is removed three ticks later. The sinking canoe is a
-  shared world loc: nearby players see it too (1723 shows another player's log sinking at
-  Lumbridge, 3239,3240); that it is removed for them three ticks later is inferred from the
-  shared loc (1723's removal tick was not re-read). The shaping menu opens with
+  shared world loc: nearby players see it too (1723 shows another player's `canoeing_log_sinking`,
+  loc 12159, at Lumbridge 3239,3240 on tick 9317 and removed on tick 9320). The shaping menu opens with
   `toplevel_mainmodal_open` 3612928, 0; the travel maps with -1, -1.
 - [RSProx 1710](https://rsprox.net/download/1710), revision 227: Champions' Guild arrival
   3199,3344. [RSProx 1723](https://rsprox.net/download/1723), revision 227: Edgeville arrival
@@ -143,7 +142,8 @@ and Castle Wars log to Tree Gnome Village through native object options and widg
 Both journeys reset station/type/cutscene/minimap state, released movement and allowed walking
 from the landing. Marten stored a rune axe, that stored axe felled Ferox's tree with an empty
 inventory, and withdrawal returned the axe. The provisional Ferox tile was live-walked and
-checked inside the enclave boundary. Server build and 20 focused/adjacent tests pass.
+checked inside the enclave boundary. That live check passed with the server build and 20
+focused/adjacent tests; the focused tests above now total 43 (16 packet + 27 unit) and pass.
 
 ## Limits
 
@@ -170,4 +170,4 @@ eight stations, and keeping a canoe the player has elsewhere, are inference. Liv
 (`hidelocops`, 9bb0c6e2 1162 and 1189); the server has no such packet, and the player is held. No public recording shows a failed Chop-down attempt. The Wilderness confirmation uses the existing chatbox prompt with a
 one-way warning; the captured native Wilderness warning interface was unavailable.
 Assistant right-click storage works; generated NPC teaching transcripts are not rewritten.
-Two arrivals at one station within three ticks: the later sinking canoe replaces the earlier one and runs its own three ticks; no recording shows overlapping arrivals, so the replacement timer is ours. Nearby visibility and removal are shown by a Leagues V capture (1723) and inferred for normal worlds; no normal-world capture or Wiki page records another player's sinking canoe.
+Two arrivals at one station within three ticks: the later sinking canoe replaces the earlier one and runs its own three ticks; no recording shows overlapping arrivals, so the replacement timer is ours. Nearby visibility and removal are shown by a Leagues V capture (1723, ticks 9317-9320); normal worlds have no capture or Wiki page recording another player's sinking canoe, so they follow the same shared loc.

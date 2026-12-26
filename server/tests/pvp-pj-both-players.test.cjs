@@ -82,10 +82,11 @@ function scene(t, [x, y]) {
     for (let i = 0; i < limit && !done(); i++) tick();
     assert.ok(done(), what);
   };
+  const move = (who, dx) => { who.setLocation(new core.Location(x + dx, y, 0)); core.AreaManager.process(who); };
   t.after(() => {
     for (const who of players) { core.TaskManager.cancelTasks(who); who.getCombat().reset(); core.World.getPlayers().remove(who); who.setRegistered(false); }
   });
-  return { aggressor, target, third, tick, until, cycle: () => cycle };
+  return { aggressor, target, third, tick, until, move, cycle: () => cycle };
 }
 
 /** The rest of the test is on a PvP world: what world.json's `pvp` zone without bounds adds. */
@@ -127,16 +128,30 @@ test("a third player can't attack somebody whose target has not hit back", (t) =
   assert.equal(permission(s.target, s.aggressor), "CAN_ATTACK", "their target may hit back");
 });
 
-test("the aggressor is held from the swing, before the first hit lands", (t) => {
-  const s = scene(t, SINGLE);
+/** The aggressor shoots the target from 7 tiles away; the arrow is still in the air. */
+function arrowInTheAir(s) {
   [core.ItemIdentifiers.MAGIC_SHORTBOW, core.ItemIdentifiers.RUNE_ARROW].forEach((id, slot) => {
     s.aggressor.getInventory().setItem(slot, new core.Item(id, slot ? 100 : 1));
     EquipPacketListener.equip(s.aggressor, id, slot, core.Inventory.INTERFACE_ID);
   });
-  s.target.setLocation(new core.Location(SINGLE[0] + 7, SINGLE[1], 0));
+  s.move(s.target, 7);
   attack(s.aggressor, s.target);
   s.until(() => s.target.getCombat().getHitQueue().hasIncomingPlayerHit(), "the arrows are in the air");
   assert.ok(s.target.getCombat().getAttacker() == null, "setup: nothing has landed");
+}
+function skeleton(t, [x, y]) {
+  const npc = core.NPC.create(core.NpcIdentifiers.SKELETON, new core.Location(x, y + 1, 0));
+  npc.isRegistered = () => true;
+  npc.setNeedsPlacement(false);
+  npc.setHitpoints(50);
+  core.AreaManager.process(npc);
+  t.after(() => core.World.unregisterNpcPosition(npc));
+  return npc;
+}
+
+test("the aggressor is held from the swing, before the first hit lands", (t) => {
+  const s = scene(t, SINGLE);
+  arrowInTheAir(s);
   assert.equal(permission(s.third, s.aggressor), "TARGET_IN_COMBAT");
 });
 
@@ -191,17 +206,12 @@ test("Bounty Hunter holds only the player who was attacked, on a PvP world too",
 test("an aggressive monster can't join in single-way combat; in singles-plus it still can", (t) => {
   for (const [where, expected] of [[SINGLE, "TARGET_IN_COMBAT"], [AGILITY_COURSE, "CAN_ATTACK"]]) {
     const s = scene(t, where);
-    const npc = core.NPC.create(core.NpcIdentifiers.SKELETON, new core.Location(where[0], where[1] + 1, 0));
-    npc.isRegistered = () => true;
-    npc.setNeedsPlacement(false);
-    npc.setHitpoints(50);
-    core.AreaManager.process(npc);
+    const npc = skeleton(t, where);
     assert.equal(permission(npc, s.aggressor), "CAN_ATTACK", "setup");
     oneHit(s);
     assert.equal(permission(npc, s.aggressor), expected);
     npc.setOwner(s.target);
     assert.equal(CanAttackResponse[CombatFactory.canAttackPermission(npc, s.aggressor, true)], "CAN_ATTACK", "the target's own thrall");
-    core.World.unregisterNpcPosition(npc);
   }
 });
 
@@ -209,5 +219,64 @@ test("a player's death ends the hold on them", (t) => {
   const s = scene(t, SINGLE);
   oneHit(s);
   s.aggressor.getCombat().setUnderAttack(null); // as PlayerDeath and the ends of games do
+  assert.equal(permission(s.third, s.aggressor), "CAN_ATTACK");
+});
+
+test("a fight that comes from multi-combat into single-way goes on while the aggressor is held for another target", (t) => {
+  const s = scene(t, MULTI_EDGE);
+  s.move(s.target, 0);
+  s.move(s.aggressor, -1);
+  oneHit(s); // in single-way
+  s.move(s.aggressor, 2);
+  s.move(s.third, 1);
+  attack(s.third, s.aggressor);
+  s.until(() => attackedBy(s.aggressor, s.third), "the third player hits them in multi-combat");
+  s.move(s.aggressor, -1);
+  s.move(s.third, -2);
+  assert.equal(permission(s.third, s.aggressor), "CAN_ATTACK");
+  const npc = skeleton(t, [MULTI_EDGE[0] - 1, MULTI_EDGE[1]]);
+  assert.equal(permission(npc, s.aggressor), "TARGET_IN_COMBAT", "a monster that was not fighting them");
+  s.aggressor.getCombat().setUnderAttack(npc);
+  assert.equal(permission(npc, s.aggressor), "CAN_ATTACK", "one that was");
+});
+
+test("a shot that lands after its target left multi-combat doesn't end the fight the aggressor is in", (t) => {
+  const s = scene(t, [MULTI_EDGE[0] + 4, MULTI_EDGE[1]]);
+  attack(s.third, s.aggressor);
+  s.until(() => attackedBy(s.aggressor, s.third), "the third player hits them in multi-combat");
+  s.third.getCombat().reset();
+  arrowInTheAir(s);
+  s.aggressor.getCombat().reset();
+  s.move(s.target, -4);
+  s.until(() => attackedBy(s.target, s.aggressor), "it lands in single-way");
+  s.move(s.aggressor, -5);
+  s.move(s.third, -6);
+  assert.equal(permission(s.third, s.aggressor), "CAN_ATTACK");
+});
+
+for (const [name, where] of [["single-way", SINGLE], ["singles-plus", AGILITY_COURSE]]) {
+  // Jagex, PJ Timer Beta & Chat Changes (1 December 2021): "if Player A should attack the NPC themselves in this time, the
+  // PJ Timer will be removed".
+  test(`attacking a monster ends the aggressor's hold, in ${name} combat`, (t) => {
+    const s = scene(t, where), npc = skeleton(t, where);
+    oneHit(s);
+    s.aggressor.getCombat().attack(npc);
+    assert.equal(permission(s.third, s.aggressor), "TARGET_IN_COMBAT", "not before the swing");
+    s.until(() => npc.getCombat().getHitQueue().hasIncomingPlayerHit(), "they swing at the monster");
+    assert.equal(permission(s.third, s.aggressor), "CAN_ATTACK");
+    s.aggressor.getCombat().reset();
+    oneHit(s);
+    assert.equal(permission(s.third, s.aggressor), "TARGET_IN_COMBAT", "another swing at a player holds them again");
+  });
+}
+
+test("an arrow that lands after the aggressor turned to a monster doesn't start the hold again", (t) => {
+  const s = scene(t, SINGLE), npc = skeleton(t, SINGLE);
+  arrowInTheAir(s);
+  s.aggressor.getCombat().attack(npc);
+  assert.equal(s.aggressor.getCombat().performNewAttack(true), true);
+  assert.ok(s.target.getCombat().getAttacker() == null, "setup: it is still in the air");
+  s.aggressor.getCombat().reset();
+  s.until(() => attackedBy(s.target, s.aggressor), "it lands");
   assert.equal(permission(s.third, s.aggressor), "CAN_ATTACK");
 });

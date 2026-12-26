@@ -104,7 +104,10 @@ export class Combat {
     private autoRetaliating = false;
     private attacker: Mobile | null = null;
     private dyingOpponent: Mobile | null = null;
-    /** The player this one last attacked where the PJ timer holds both, and the cycle; -1 when not held (holdWith). */
+    /**
+     * The player this one last attacked where the PJ timer holds both, or a monster since (endHoldFor), and the cycle; -1
+     * when not held (holdWith).
+     */
     private heldWith: Mobile | null = null;
     private heldCycle = -1;
     /** Cycle a monster's PJ hold on this character last ran out by itself, -1 when never. */
@@ -238,12 +241,19 @@ export class Combat {
         this.heldCycle = World.getProcessCycle();
     }
 
+    /** This player swings at a monster: the hold ends, and a hit still on its way to a player doesn't start it again. */
+    public endHoldFor(monster: Mobile): void {
+        this.heldWith = monster;
+        this.heldCycle = -1;
+    }
+
     /**
      * Whether the PJ timer keeps `other` off this player for having attacked somebody else. Those they attacked may
-     * hit back. It counts from the swing and starts again as each hit lands, as the attacked player's does.
+     * hit back, and whoever is already fighting this player goes on. It counts from the swing and starts again as each
+     * hit lands, as the attacked player's does.
      */
     public holdsOffPvp(other: Mobile): boolean {
-        if (this.heldCycle < 0 || this.heldWith === other || other.getCombat().getAttacker() === this.character) return false;
+        if (this.heldCycle < 0 || this.heldWith === other || this.attacker === other || other.getCombat().getAttacker() === this.character) return false;
         const timer = Combat.pvpPjTimer(this.character, hasGlobalWorldTag("pvp"));
         return timer.both && (World.getProcessCycle() - this.heldCycle) * GameConstants.GAME_ENGINE_PROCESSING_CYCLE_RATE < timer.ms;
     }

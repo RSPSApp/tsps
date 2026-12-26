@@ -28,7 +28,7 @@ test("a Deadman character holds 24 ticks in single-way; a main character keeps t
   assert.equal(Combat.pvpPjTimerMs(at("main", 3200, 3200), true), 16 * 600);
 });
 
-// Wiki (PJ timer): that both players are held is "NOT applied in the Bounty Hunter or Deadman Mode worlds".
+// Our choice between sources that disagree (docs/deadman-mode-preparation.md, "PJ timer").
 test("a Deadman character who attacks is not held; a main character is", (t) => {
   t.mock.method(require("../dist/game/definition/WorldDefinition"), "hasGlobalWorldTag", (tag) => tag === "pvp");
   const held = (profile) => {

@@ -25,7 +25,14 @@ Nobody else may attack either of them for 20 ticks in the Wilderness, singles-pl
 
 - Somebody who has not been hit back may still turn on another player.
 - When the player attacked stands in multi-combat, the attacker in single-way is not held until they hit back.
-- In Bounty Hunter and Deadman only the player attacked is held (`pvp:pj-timer` answers `both: false`).
+- Whoever is already fighting the attacker goes on, player or monster: a fight that comes out of multi-combat is not
+  ended by a hold on somebody else.
+- A swing at a monster ends the attacker's hold (Jagex, PJ Timer Beta & Chat Changes, 1 December 2021): "if Player A
+  should attack the NPC themselves in this time, the PJ Timer will be removed".
+- In Bounty Hunter and Deadman only the player attacked is held (`pvp:pj-timer` answers `both: false`). For Deadman that
+  is our choice: the Wiki's PJ timer page and Jagex's newest post (Deadman: Annihilation, 10 November 2025) support it;
+  Chambers of Xeric (5 January 2017), Poll 70 (30 April 2020) and Deadman: Armageddon - First Look (21 May 2024) lean the
+  other way (docs/deadman-mode-preparation.md, "PJ timer").
 - Anywhere else players may fight, only the player attacked is held, for 10 ticks as before.
 
 Ours, where the Wiki says nothing:

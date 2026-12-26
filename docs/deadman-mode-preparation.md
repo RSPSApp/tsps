@@ -59,7 +59,12 @@ Not built: the Yanille/POH portal and minecart variants, and the unskulled "You 
 
 ## PJ timer (`deadman/PjTimer.DeadmanMode.js`)
 
-Iteration: permanent Deadman (world 345) only. A Deadman character attacked in single-way combat holds the PJ window for 24 ticks instead of 20 or 16 (Wiki: Deadman Mode#Changes, 21 January 2026). Multi-combat and the monster PJ timer are unchanged. Only the player attacked is held: that both players of a fight are held elsewhere is "NOT applied in the Bounty Hunter or Deadman Mode worlds" (Wiki: PJ timer).
+Iteration: permanent Deadman (world 345) only. A Deadman character attacked in single-way combat holds the PJ window for 24 ticks instead of 20 or 16 (Wiki: Deadman Mode#Changes, 21 January 2026). Multi-combat and the monster PJ timer are unchanged.
+
+Only the player attacked is held, not the one attacking. This is our choice; the sources disagree:
+
+- For it: the Wiki's PJ timer page says the mechanics that hold both players are "NOT applied in the Bounty Hunter or Deadman Mode worlds", and Jagex's Deadman: Annihilation blog (10 November 2025), the newest source, counts from the last hit taken.
+- Against it, all from Jagex and older: Chambers of Xeric (5 January 2017) brought back protection for a player who has been attacking another and names the permanent world; Poll 70 (30 April 2020) takes it away only when the target stands in multi-combat; Deadman: Armageddon - First Look (21 May 2024) gives attacking players a timer of their own.
 
 ## Safety nets and the skulled (`deadman/Survival.DeadmanMode.js`)
 

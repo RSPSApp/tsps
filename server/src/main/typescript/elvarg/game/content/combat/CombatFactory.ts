@@ -834,9 +834,11 @@ export class CombatFactory {
     /**
      * Wiki (PJ timer): in PvP "when one player is attacked by another player, both players start" the timer, but "if a
      * player in a single-way area attacks another player in a multi-combat area, the attacker's PJ timer is not set
-     * until the attacked player attacks back".
+     * until the attacked player attacks back". A swing at a monster ends it (Jagex, PJ Timer Beta & Chat Changes,
+     * 1 December 2021): "if Player A should attack the NPC themselves in this time, the PJ Timer will be removed".
      */
     public static holdAggressor(attacker: Mobile, target: Mobile, landing = false): void {
+        if (attacker.isPlayer() && target.isNpc() && !landing) attacker.getCombat().endHoldFor?.(target);
         if (!attacker.isPlayer() || !target.isPlayer() || attacker === target || AreaManager.inMulti(target)) return;
         attacker.getCombat().holdWith?.(target, landing);
     }

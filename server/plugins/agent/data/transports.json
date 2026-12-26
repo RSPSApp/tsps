@@ -5,7 +5,7 @@
     "commit": "ede6ea3ada70bd5b19c54fa6c69afe6836ed0524",
     "corrections": {
       "file": "scripts/shortest-path-corrections.json",
-      "sha256": "4916815455837dad1d0b7726def36335f10d82891c7271099169284e376b9630"
+      "sha256": "20ce4b676a072c085f9ef7f68a94b8a702b6259980285d23e428ee0e1b88c22c"
     }
   },
   "license": "BSD 2-Clause License\n\nCopyright (c) <YEAR>, <COPYRIGHT HOLDER>\nAll rights reserved.\n\nRedistribution and use in source and binary forms, with or without\nmodification, are permitted provided that the following conditions are met:\n\n1. Redistributions of source code must retain the above copyright notice, this\n   list of conditions and the following disclaimer.\n\n2. Redistributions in binary form must reproduce the above copyright notice,\n   this list of conditions and the following disclaimer in the documentation\n   and/or other materials provided with the distribution.\n\nTHIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS \"AS IS\"\nAND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE\nIMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE\nDISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE\nFOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL\nDAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR\nSERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER\nCAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,\nOR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE\nOF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.",
@@ -7673,6 +7673,12 @@
       [[3510,9957,0],[3511,9957,0],"Open Entrance",5170,null,"4184=1",null,null,null,1],
       [[3210,9897,0],[3210,9899,0],"Slash Web",733,null,"SLASH=1",null,null,null,4],
       [[3210,9899,0],[3210,9897,0],"Slash Web",733,null,"SLASH=1",null,null,null,4],
+      [[1847,9920,0],[1847,9919,0],"Slash Web",34898,null,"SLASH=1",null,null,null,4],
+      [[1847,9919,0],[1847,9920,0],"Slash Web",34898,null,"SLASH=1",null,null,null,4],
+      [[1833,9944,0],[1833,9943,0],"Slash Web",733,null,"SLASH=1",null,null,null,4],
+      [[1833,9943,0],[1833,9944,0],"Slash Web",733,null,"SLASH=1",null,null,null,4],
+      [[1841,9934,0],[1841,9933,0],"Slash Web",733,null,"SLASH=1",null,null,null,4],
+      [[1841,9933,0],[1841,9934,0],"Slash Web",733,null,"SLASH=1",null,null,null,4],
       [[2709,3495,0],[2709,3496,0],"Open Odd looking wall",26115,null,"2887=1|4446=1",null,null,null,2],
       [[2709,3496,0],[2709,3495,0],"Open Odd looking wall",26115,null,null,null,null,null,2],
       [[2710,3495,0],[2710,3496,0],"Open Odd looking wall",26114,null,"2887=1|4446=1",null,null,null,2],

@@ -1,0 +1,78 @@
+// The bar a boss bot has to clear: the same fight on ten seeds, each won only when the script gets its kill and
+// comes out without having died. The kit is the one the default plan gives a new bot. Run after `yarn build`.
+const { scenario, boot } = require("./scenario.cjs");
+const { applySetup } = require("../../plugins/accounts/setup/Setup.AccountSetup");
+const Plan = require("../../plugins/player-sdk/plan/Plan.PlayerSdk");
+
+const SEEDS = 10;
+/** How far around the boss the world is filled as the spawn table fills it: what else is there is part of the fight. */
+const POPULATED_TILES = 25;
+
+let spawnTable = null;
+function spawnsAround(id) {
+  if (!spawnTable) {
+    const table = require("../../data/definitions/npc-spawns.json");
+    spawnTable = Array.isArray(table) ? table : Object.values(table).flat();
+  }
+  const boss = spawnTable.find((spawn) => spawn.id === id);
+  if (!boss) throw new Error(`NPC ${id} is not in npc-spawns.json`);
+  return spawnTable.filter(({ x, y, level = 0 }) => level === (boss.level ?? 0)
+    && Math.max(Math.abs(x - boss.x), Math.abs(y - boss.y)) <= POPULATED_TILES);
+}
+
+/**
+ * The NPC definitions as GameBuilder loads them at boot. scenario.cjs does not: without them an NPC has the cache's
+ * levels only, no defence or attack bonuses, attack speed, poison or aggression, and any boss is far too easy.
+ */
+let definitionsLoaded = false;
+function loadNpcDefinitions() {
+  if (definitionsLoaded) return;
+  definitionsLoaded = true;
+  const { NpcDefinitionLoader } = require("../../dist/game/definition/loader/impl/NpcDefinitionLoader");
+  new NpcDefinitionLoader().load();
+}
+
+/**
+ * A player set up as the default plan sets up a new bot with these parameters, and, for a boss of the spawn table
+ * (`boss`, its NPC id), that boss and every NPC that stands around it.
+ */
+async function bossScenario(t, { at, seed, params, boss, respawns = true }) {
+  const s = await scenario(t, { at, seed });
+  loadNpcDefinitions();
+  const PM = s.core.PluginManager;
+  for (const part of Plan.expandSetup({ script: "boss_fighter", params })) applySetup(s.player, part, s.core);
+  const spawned = boss === undefined ? [] : spawnsAround(boss).map(({ id, x, y, level = 0, wanderRadius = 5 }) =>
+    PM.spawnNpc({ id, x, y, z: level, wanderRadius: id === boss ? 0 : wanderRadius }, "BossScenario"));
+  // Without this a boss killed in one fight comes back in the next one's world.
+  if (!respawns) for (const npc of spawned.filter((npc) => npc.getId() === boss)) npc.__skipDefaultRespawn = true;
+  t.after(() => { for (const npc of spawned) s.core.World.getNpcs().remove(npc); });
+  return { ...s, spawned };
+}
+
+function npcsOf({ World }) {
+  const all = [];
+  World.getNpcs().forEach((npc) => { if (npc) all.push(npc); });
+  return all;
+}
+
+/** `{ won, lines }`: how many of the fights were won, and a line on each. */
+async function seededFights(t, { params, maxTicks = 1500, seeds = SEEDS, ...setup }) {
+  const lines = [];
+  let won = 0;
+  const asked = { skill: "expert", kills: 1, ...params };
+  for (let seed = 1; seed <= seeds; seed++) {
+    const before = new Set(npcsOf(await boot()));
+    const s = await bossScenario(t, { ...setup, seed, params: asked, respawns: false });
+    const run = await s.runScript("boss_fighter", asked, { maxTicks });
+    // Everything the fight brought into the world goes, a boss's minions too: one left over would be in the next fight.
+    for (const npc of npcsOf(s.core)) if (!before.has(npc)) s.core.World.getNpcs().remove(npc);
+    const killed = run.logs.some((line) => /Kill 1:/.test(line));
+    const died = run.logs.some((line) => /^Died|Died \(/.test(line));
+    const win = run.status === "finished" && killed && !died;
+    if (win) won += 1;
+    lines.push(`seed ${seed}: ${win ? "won" : "lost"} in ${run.ticks} ticks${win ? "" : ` (${run.status} ${run.error ?? ""}) ${run.logs.slice(-3).join("; ")} at ${JSON.stringify(s.sdk.client.read.getPlayer(), ["x", "y", "z", "hitpoints"])}`}`);
+  }
+  return { won, lines };
+}
+
+module.exports = { bossScenario, seededFights, loadNpcDefinitions };

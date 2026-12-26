@@ -751,7 +751,8 @@ class PlayerActions {
 
   /**
    * Through a web: slashed until it falls apart, as a blade may fail to cut it, then walked across before it is whole again. One that
-   * somebody else has cut just now is walked through.
+   * somebody else has cut just now is walked through, and one that stays whole and lets the player through as it is slashed (the
+   * Forthos Dungeon's) is behind it then.
    */
   async _cutWeb(transport, arrive, deadline) {
     const { read, write, actions } = this.sdk.client;
@@ -759,16 +760,19 @@ class PlayerActions {
     const between = (loc) => chebyshev(loc, from) + chebyshev(loc, arrive) <= chebyshev(from, arrive) + 1;
     const web = () => read.getNearbyLocs({ radius: 4 }).find((loc) => loc.id === transport.id && loc.z === arrive.z && between(loc));
     const left = (ticks) => Math.min(ticks, Math.max(1, deadline - read.tick()));
+    const there = () => chebyshev(read.getPlayer(), arrive) === 0;
     let clicked = null;
-    while (web()) {
+    while (web() && !there()) {
       if (read.tick() >= deadline) return fail("timeout", "Ran out of time cutting the web", { clicked });
       clicked = actions.clickTransport(transport);
       if (clicked.error) return fail("blocked", clicked.error);
-      await this._waitUntil(() => !web(), left(WEB_CUT_TICKS));
+      await this._waitUntil(() => !web() || there(), left(WEB_CUT_TICKS));
     }
-    write.walk(arrive.x, arrive.y);
-    await actions.waitForSettle(left(10), arrive);
-    return chebyshev(read.getPlayer(), arrive) === 0 ? ok("Slashed the web", { clicked }) : fail("blocked", "Did not get through the web", { clicked });
+    if (!there()) {
+      write.walk(arrive.x, arrive.y);
+      await actions.waitForSettle(left(10), arrive);
+    }
+    return there() ? ok("Slashed the web", { clicked }) : fail("blocked", "Did not get through the web", { clicked });
   }
 
   /** Through a plant: waited for while it is a stump, then cut until the player is past it, however many tries that takes. */

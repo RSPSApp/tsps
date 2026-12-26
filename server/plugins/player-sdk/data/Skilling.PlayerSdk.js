@@ -31,9 +31,16 @@ class QueriesDataSkilling {
     return require("./DataServer.PlayerSdk").DataServer.fireNames();
   }
 
-  /** The logs a fire can be lit with, by item id. */
-  logIds() {
-    return require("./DataServer.PlayerSdk").DataServer.logIds();
+  /**
+   * What a player learns about a boss's fight from the wiki, by the boss's name; null for one TSPS has not described:
+   * `{ minions, minionWeapon?, healers?, lair?, floor?, projectiles, fallingGraphics, entrance?, exit?, arena?, calledBy?, healing? }`. `projectiles` and
+   * `fallingGraphics` are by id: the `style` to protect from, or the `area` (tiles around where it lands) to step out of, and `landsAfter`
+   * in ticks. `entrance` and `exit` are the objects and options to click. `arena` is the part of the lair the boss
+   * is fought in, with the object that is the way in and out of it; `calledBy` the object that brings the boss back after a kill;
+   * `minionWeapon` the kind of weapon only which kills the minions.
+   */
+  bossFight(npc) {
+    return require("./DataServer.PlayerSdk").DataServer.bossFight(npc);
   }
 
   /**

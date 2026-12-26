@@ -15,6 +15,8 @@ const MINUTE_MS = 60_000;
  * dead at t2897, refused t2899-2901) and answered on the 8th (rsprox 2155 t2902), both in Leagues worlds.
  */
 const COMBAT_WAIT_TICKS = 8;
+/** The pile, as its object is named and offers it. */
+const PILE = Object.freeze({ object: "Food Pile", option: "Eat" });
 /** When the player last ate from a pile (epoch ms). */
 const ATE_AT_ATTRIBUTE = "scurrius:food-pile-ate-at";
 
@@ -100,7 +102,7 @@ function attach(api) {
   api.persistAttribute(ATE_AT_ATTRIBUTE, 0);
   api.onPlayerLogin(onLogin);
   api.onPlayerLogout(onLogout);
-  api.onObjectInteraction("Food Pile", { Eat: eat });
+  api.onObjectInteraction(PILE.object, { [PILE.option]: eat });
 }
 
-module.exports = { attach, _test: { COOLDOWN_VARBIT, ATE_AT_ATTRIBUTE, MESSAGES, minutesLeft, eat, syncCooldown } };
+module.exports = { attach, PILE, COOLDOWN_VARBIT, _test: { COOLDOWN_VARBIT, ATE_AT_ATTRIBUTE, MESSAGES, minutesLeft, eat, syncCooldown } };

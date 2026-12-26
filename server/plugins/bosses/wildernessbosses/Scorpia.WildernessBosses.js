@@ -16,6 +16,8 @@ const SCORPIA = 6615;
 const GUARDIAN = 6617;
 const CAVERN = 26762; // wilderness_scorpion_entrance
 const CREVICE = 26763; // wilderness_scorpion_exit
+const ENTER_OPTION = "Enter";
+const LEAVE_OPTION = "Use";
 const LONG_CRAWL = 2796;
 
 /** Each pit cavern and the crevice nearest it: [cavern tile, cave arrival, crevice tile, pit arrival]. */
@@ -179,11 +181,19 @@ function died({ npc, preventDeath }) {
 function attach(pluginApi) {
   core = pluginApi.core;
   PrayerHandler = pluginApi.getPrayerHandler();
-  pluginApi.onObjectInteraction("Cavern", { Enter: enterCave });
-  pluginApi.onObjectInteraction("Crevice", { Use: leaveCave });
+  pluginApi.onObjectInteraction("Cavern", { [ENTER_OPTION]: enterCave });
+  pluginApi.onObjectInteraction("Crevice", { [LEAVE_OPTION]: leaveCave });
   pluginApi.onNpcHitModify(hitModify);
   pluginApi.onCombatHitResolved(hitResolved);
   pluginApi.onNpcBeforeDeath(died);
 }
 
-module.exports = { attach, GUARDIAN_KILLED_ATTRIBUTE, _test: { WAYS, reach, callGuardians, fightOf, died } };
+/** The fight's facts as a player can learn them, exported to sdk.data.server.bossFight (scripts/player-sdk-data.cjs). */
+const bossFight = {
+  npc: SCORPIA,
+  healers: [GUARDIAN],
+  entrance: { object: CAVERN, tile: [...WAYS[0][3], 0], options: { public: ENTER_OPTION } },
+  exit: { object: CREVICE, option: LEAVE_OPTION },
+};
+
+module.exports = { attach, bossFight, GUARDIAN_KILLED_ATTRIBUTE, _test: { WAYS, reach, callGuardians, fightOf, died } };

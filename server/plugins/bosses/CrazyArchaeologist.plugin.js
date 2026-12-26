@@ -28,6 +28,11 @@ const Attack = {
 const SPECIAL_IMPACT_TICKS = 4;
 /** One book splits and its two books explode "after a delay" (Wiki); the length is an approximation. */
 const BURST_IMPACT_TICKS = 2;
+/** The book of his standard ranged attack, and those of the special. */
+const BOOK_PROJECTILE = 1259;
+const SPECIAL_PROJECTILE = 1260;
+/** A special book explodes over the 3x3 centred on where it lands (Wiki). */
+const BLAST_RADIUS = 1;
 /** Do not start another attack until the split books have exploded. */
 const SPECIAL_SEQUENCE_TICKS = SPECIAL_IMPACT_TICKS + BURST_IMPACT_TICKS;
 /** The two other books land beside the player's tile (the Wiki gives no radius). */
@@ -74,7 +79,7 @@ function burstSpecialTiles(centre, opened, random) {
 
 /** A book's explosion covers the 3x3 centred on where it lands (Wiki). */
 function coversTile(book, tile) {
-  return Math.max(Math.abs(book.x - tile.x), Math.abs(book.y - tile.y)) <= 1;
+  return Math.max(Math.abs(book.x - tile.x), Math.abs(book.y - tile.y)) <= BLAST_RADIUS;
 }
 
 /** The combat method, built on api.core's classes. */
@@ -140,7 +145,7 @@ function combatClass(api) {
         const projectile = Projectile.createProjectile(
           character,
           target,
-          1259,
+          BOOK_PROJECTILE,
           40,
           end,
           31,
@@ -205,7 +210,7 @@ function combatClass(api) {
           start,
           new Location(book.x, book.y, z),
           null,
-          1260,
+          SPECIAL_PROJECTILE,
           40,
           80,
           31,
@@ -284,7 +289,17 @@ function attachCombat(api) {
   );
 }
 
+/** The fight's facts as a player can learn them, exported to sdk.data.server.bossFight (scripts/player-sdk-data.cjs). */
+const bossFight = {
+  npc: "Crazy archaeologist",
+  projectiles: {
+    [BOOK_PROJECTILE]: { style: "ranged" },
+    [SPECIAL_PROJECTILE]: { area: BLAST_RADIUS, landsAfter: SPECIAL_IMPACT_TICKS },
+  },
+};
+
 module.exports = {
+  bossFight,
   name: "CrazyArchaeologist",
   description: "The Crazy archaeologist's ranged and exploding-book attacks, with his shouted quotes and death lines.",
   members: true,

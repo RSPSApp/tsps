@@ -1,8 +1,8 @@
 /**
  * Desert Treasure II, Perseriya's chapter: the Scar's live effects, as rsprox 1703 (lines 83500-167000)
  * shows them. The quest file keeps its rooms and state; this unit owns what the player sees and hears:
- * the disturbance messages, the shipwreck searches, tablets and burning, the stepping-stone hops and
- * the Leviathan's exit.
+ * the disturbance messages, the shipwreck searches, tablets and burning, the stepping-stone hops,
+ * the sanguispheras' blood spell and the Leviathan's exit.
  *
  * Passage names follow the quest file (`one` = the 2160 region, `two` = 1696, `three` = 1856).
  */
@@ -157,6 +157,35 @@ const KNOCKOUT_LANDING = [2196, 6452];
 const TETHER = { x: 2210, y: 6433, severed: 49393, sound: 2566, snapSound: 2383 };
 
 /*
+ * The sanguispheras' blood spell (crimson 12369, radiant 12370), rsprox 1703:95093-96760, nine casts.
+ * Each plays seq 1789, area sound 106 (range 10) round the sphere and projectile 374 (launched at 20
+ * cycles, landing at 46 + 5 a tile, angle 15, progress 0, heights 0 to 19). An accurate cast sends the
+ * line (type 105) on its tick with graphic 375 and sound 104 timed to the landing: the eight lines
+ * follow the eight such casts, and the splash at 5728 (graphic 85 at height 124, sound 227) sends none.
+ * The damage shows 1 + (1 + tiles) / 3 ticks later (3 at 5 tiles, 2 at 2 and 3) and heals the sphere
+ * as much, as a heal splat of the same value (5678, 5682, 5702).
+ */
+const SANGUISPHERA = {
+  line: "<col=e00a19>The Sanguisphera leeches some of your life using blood magic.",
+  anim: 1789,
+  castSound: 106,
+  soundRadius: 10,
+  projectile: 374,
+  launch: 20,
+  landingBase: 46,
+  landingPerTile: 5,
+  angle: 15,
+  heights: [0, 19],
+  impact: 375,
+  impactSound: 104,
+  splash: 85,
+  splashHeight: 124,
+  splashSound: 227,
+};
+/** Hitsplat 6, the heal splat the spheres show (rsprox 1703 `hit id=6`). */
+const HEAL_SPLAT = Object.freeze({ mine: 6, others: 6 });
+
+/*
  * The summoning room (passage `two`, source region 1696,6400), rsprox 1703:142513-144545. Four
  * lesser demons (12376) kneel round the circle at 1744,6447 (seq 4630 every four ticks), each a
  * worshipper; four scarred imps (12377) feed the circle (projectile 2009, area sound 5237) and,
@@ -293,6 +322,50 @@ module.exports = function createScar(api, ctx) {
     chain(p, new ItemStatementDialogue(0, itemId, text));
   }
   function playerLine(p, text) { chain(p, new PlayerDialogue(0, text)); }
+
+  /**
+   * The blood spell of the Scar's sanguispheras (SANGUISPHERA above): the quest registers it for both. Made on first
+   * use, so a unit built over a partial core (the lair tests) needs no combat classes.
+   */
+  let sanguispheraCombat = null;
+  function sanguispheraCombatClass() {
+    if (sanguispheraCombat) return sanguispheraCombat;
+    const { MagicCombatMethod, PendingHit, Projectile, Graphic, Sound, Sounds } = api.core;
+    const sphereTiles = (npc, target) => Projectile.flightDistance(npc.getLocation(), target.getLocation(), target);
+    const sphereLanding = (npc, target) => SANGUISPHERA.landingBase + sphereTiles(npc, target) * SANGUISPHERA.landingPerTile;
+    sanguispheraCombat = class SanguispheraCombat extends MagicCombatMethod {
+      start(npc, target) {
+        animate(npc, SANGUISPHERA.anim);
+        Sounds.playAreaSoundAt(npc, new Sound(SANGUISPHERA.castSound, 1, 0, 0), SANGUISPHERA.soundRadius);
+        Projectile.createProjectile(npc, target, SANGUISPHERA.projectile, SANGUISPHERA.launch, sphereLanding(npc, target), ...SANGUISPHERA.heights)
+          .withAngle(SANGUISPHERA.angle).withProgress(0).sendProjectile();
+      }
+      hits(npc, target) {
+        const hit = new PendingHit(npc, target, this, { delay: 1 + Math.floor((1 + sphereTiles(npc, target)) / 3), handleAfterHitEffects: true });
+        const landing = sphereLanding(npc, target);
+        if (hit.isAccurate()) {
+          target.performGraphic(Graphic.delayed(SANGUISPHERA.impact, landing));
+          if (target.isPlayer?.()) {
+            spam(target, SANGUISPHERA.line);
+            sound(target, SANGUISPHERA.impactSound, landing);
+          }
+        } else {
+          target.performGraphic(Graphic.delayed(SANGUISPHERA.splash, landing, SANGUISPHERA.splashHeight));
+          if (target.isPlayer?.()) sound(target, SANGUISPHERA.splashSound, landing);
+        }
+        return [hit];
+      }
+      /** The life it leeches heals the sphere, unless it died meanwhile. Ours: a 0 hit heals nothing (1703 has none). */
+      handleAfterHitEffects(hit) {
+        const sphere = hit.getAttacker();
+        const damage = hit.getTotalDamage();
+        if (!hit.isAccurate() || damage <= 0 || !sphere?.isRegistered?.() || sphere.getHitpoints() <= 0) return;
+        sphere.heal(damage);
+        sphere.showHitsplat(damage, HEAL_SPLAT);
+      }
+    };
+    return sanguispheraCombat;
+  }
 
   /** "You ... disturb this level of the Scar": a full disturbance also shakes the camera for three ticks. */
   function disturb(p, level) {
@@ -965,6 +1038,7 @@ module.exports = function createScar(api, ctx) {
     DISTURBED, SHIP_BURNED, SMOKE_WARNING, SMOKE, TABLET_LINES, CHALLENGE_VARBITS,
     PATHFINDER, PATHBREAKER, KNOCKED_OUT, ORB_SPAWNS, SUMMONING, BOARDING, LEVIATHAN_REVEAL, LEVIATHAN_LAIR,
     PERSTEN_ROWS_OUT,
+    get SanguispheraCombat() { return sanguispheraCombatClass(); },
     setLairBoat, escapeLair, spawnRestingLeviathan, perstenRowsOut,
     onNeuronFloor, spawnNeuronOrbs, clearNeuronOrbs, pushNeuronOrb, neuronTick, neuronOrb, severTether,
     startSummoningRoom, summoningTick, worshipperKilled, wreckPassage, boardingScene, endBoardingScene, leviathanReveal,

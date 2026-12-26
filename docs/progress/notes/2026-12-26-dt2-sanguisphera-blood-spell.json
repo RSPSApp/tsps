@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Desert Treasure II - The Fallen Empire",
+  "note": "2026-12-26, branch wip/quest-gaps: the Scar's crimson and radiant sanguispheras cast their blood spell as rsprox 1703 (revision 226, ordinary world, lines 95093-96760, nine casts) shows: seq 1789, area sound 106 and projectile 374 (landing at 46 + 5 cycles a tile); an accurate cast sends \"<col=e00a19>The Sanguisphera leeches some of your life using blood magic.\" (type 105) once on its tick, with graphic 375 and sound 104 at the landing, and a splash (graphic 85, sound 227) sends nothing; the damage shows 1 + (1 + tiles) / 3 ticks later and heals the sphere by as much, with a heal splat. Before, they cast the server's default NPC spell (Wind Strike's projectile), with no line and no heal. Ours: an accurate 0 heals nothing (1703 has none). Remains: the spheres' max hit is the Wiki's 1 (its infobox is incomplete), while 1703 shows hits of 4 to 6; and the kill sends TSPS's own fibre line, where 1703 shows \"Untradeable drop: Crimson fibre\". Verified on this branch (fresh build, one file per run): dt2-scar-sanguisphera 2/2, quest-plugins Desert Treasure II cases 32/32. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/dt2/Scar.DesertTreasureII.js",
+    "server/tests/dt2-scar-sanguisphera.test.cjs"
+  ]
+}

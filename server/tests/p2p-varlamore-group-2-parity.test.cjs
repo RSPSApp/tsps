@@ -475,7 +475,9 @@ test('EAA flashback replays the Grand Museum scene and returns to Haig; the hand
   assert.equal(h.quest.getStage(p), 38); assert.deepEqual(p.xp, [[core.Skill.THIEVING.getIndex(), 6000]]);
   assert.equal(p.items.get(I.COINS), 5000); assert.equal(p.items.get(I.BETTYS_NOTES), 0);
   assert.ok(p.messages.includes("Congratulations, you've completed a quest: <col=081190>Ethically Acquired Antiquities</col>"));
-  h.tick(63); assert.notEqual(p.varbits.get(11207), 1); h.tick(1); assert.equal(p.varbits.get(11207), 1);
+  h.tick(64); assert.notEqual(p.varbits.get(11207), 1);
+  at(p, 1712, 3134); for (const left of h.hooks.onZoneExit) left({ player: p }); h.tick(1);
+  h.hooks.onPlayerProcess.forEach(fn => fn({ player: p })); assert.equal(p.varbits.get(11207), 1);
 });
 
 test('EAA failed interrogation and logout both return the player to Haig with controls back; talking again starts over', () => {

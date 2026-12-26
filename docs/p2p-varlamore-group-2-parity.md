@@ -14,7 +14,7 @@ each set as the line or box that carries it appears. The side varbits are mirror
 so the display no longer shows the diadem from the crate search on.
 
 - **Start:** the display opens interface 873 with clientscript 5006's captured arguments, and
-  the player's thought follows four ticks later.
+  the player's thought follows as they close it.
 - **NPCs:** every NPC is the world's own; the old per-player duplicates of Herminius, the
   visitors, Regulus, Artima and the crews are gone. Visitors are any Citizen, Tourist or Academic
   in the Grand Museum, greeting by kind ("Hi!" for tourists); the informant (citizen or tourist,
@@ -40,7 +40,8 @@ so the display no longer shows the diadem from the crate search on.
   (11736/11737), the thief's swing/fall (11738/9101), the pickup, the 210-cycle `ease_out_sine`
   pan and the captured tick offsets, then returns to Haig (34) for the hand-off (36).
 - **Completion** (38): 1 QP, 6,000 Thieving, 5,000 coins, Betty's notes removed, scroll model
-  29907; the diadem returns to the display 64 ticks later, as recorded.
+  29907; the diadem is back on display once the player has left the museum's map square
+  (t7933-7934; rsprox.com caac6192 t26803), as recorded.
 
 The client gained `cam_rotateby` (yaw) and the `ease_out_sine` easing for this route.
 

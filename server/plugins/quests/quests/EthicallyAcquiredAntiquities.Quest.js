@@ -201,8 +201,9 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
   const SCROLL_ITEM_ZOOM = 400;
   const SCROLL_ITEM_POSITION = [79, 127];
   const COMPLETION_JINGLE = 154;
-  // The diadem appears back on display this long after completion in the capture.
-  const DIADEM_RETURN_TICKS = 64;
+  // The map square of the museum. The diadem is back on display once the player has left it: the tick after a step over its
+  // edge (1695 t7933-7934), with the landing of a teleport (caac6192 t26803), and not while they stay (8904ca58 t1436-1441).
+  const MUSEUM_SQUARE = { minX: 1664, maxX: 1727, minY: 3136, maxY: 3199 };
   const PICKPOCKET_ANIMATION = 881;
   const ARTIMA_STITCH_ANIMATION = 10794;
   const ARTIMA_STITCH_TICKS = 4;
@@ -429,7 +430,7 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
 
   function within(player, zone) {
     const location = player.getLocation();
-    return location.getZ() === 0
+    return (zone === MUSEUM_SQUARE || location.getZ() === 0)
       && location.getX() >= zone.minX && location.getX() <= zone.maxX
       && location.getY() >= zone.minY && location.getY() <= zone.maxY;
   }
@@ -1508,9 +1509,35 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
     // registerQuest adds one coin; top the stack up to 5,000.
     giveReward(player, COINS_ITEM_ID, 4999);
     if (held(player, BETTYS_NOTES_ITEM_ID)) player.getInventory().deleteNumber(BETTYS_NOTES_ITEM_ID, 1);
-    later(player, DIADEM_RETURN_TICKS, () => {
-      if (player.isRegistered?.() !== false && !hasFlag(player, BIT_DIADEM)) setFlag(player, BIT_DIADEM, DIADEM_VARBIT);
+  }
+
+  function returnDiadem(player) {
+    if (quest.isComplete(player) && !hasFlag(player, BIT_DIADEM)) setFlag(player, BIT_DIADEM, DIADEM_VARBIT);
+  }
+
+  // A teleport can land just one tile beyond the boundary. Remember its destination
+  // until the zone update, including moves within the square before a later walk out.
+  const landings = new WeakMap();
+  function noteLanding(player, target) {
+    if (player.isPlayer() && within(player, MUSEUM_SQUARE) && quest.isComplete(player) && !hasFlag(player, BIT_DIADEM)) {
+      landings.set(player, target.clone());
+    }
+  }
+
+  function leftMuseumSquare({ player }) {
+    if (!quest.isComplete(player) || hasFlag(player, BIT_DIADEM) || player.isRegistered?.() === false) return;
+    const landed = landings.get(player)?.equals(player.getLocation());
+    landings.delete(player);
+    if (landed) returnDiadem(player);
+    else later(player, 1, () => {
+      if (player.isRegistered?.() !== false) dueAfterMovement.add(player);
     });
+  }
+
+  // Countdown tasks run before the next step. Wait for that turn's final tile.
+  const dueAfterMovement = new WeakSet();
+  function checkReturn({ player }) {
+    if (dueAfterMovement.delete(player) && !within(player, MUSEUM_SQUARE)) returnDiadem(player);
   }
 
   // ==========================================================================
@@ -1521,7 +1548,7 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
   function syncSideVarbits({ player }) {
     if (!player) return;
     const complete = quest.isComplete(player);
-    if (hasFlag(player, BIT_DIADEM) !== complete) {
+    if (complete ? !within(player, MUSEUM_SQUARE) : hasFlag(player, BIT_DIADEM)) {
       player.setAttribute(FLAGS_ATTRIBUTE, complete ? flags(player) | BIT_DIADEM : flags(player) & ~BIT_DIADEM);
     }
     const bits = flags(player);
@@ -1589,6 +1616,9 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
   // ItemIdentifiers.BETTYS_NOTES (29905): inventory option "Read".
   api.onItemAction("Betty's notes", { Read: readBettyNotes });
   api.onItemOnNpc(handleSailsOnCrewmember, { noted: false });
+  api.core.Mobile?.onBeforeTeleport(noteLanding);
+  api.onZoneExit(MUSEUM_SQUARE, leftMuseumSquare);
+  api.onPlayerProcess(checkReturn);
   api.onCustomEvent("player:bootstrap-complete", syncSideVarbits);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);

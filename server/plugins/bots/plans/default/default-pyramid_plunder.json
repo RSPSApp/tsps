@@ -36,6 +36,20 @@
           "Shark",
           "Shark",
           "Shark"
+        ],
+        "bank": [
+          [
+            "Lockpick",
+            10
+          ],
+          [
+            "Superantipoison(4)",
+            100
+          ],
+          [
+            "Shark",
+            1000
+          ]
         ]
       }
     }

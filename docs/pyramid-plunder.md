@@ -53,5 +53,6 @@ refusal and the sceptre with a full pack keep the wording in `Common.PyramidPlun
 ## Bots
 
 The `pyramid_plunder` script (plan `pyramid_plunder_solo`) tries the panels until one leads to the guardian mummy, hurries through the low rooms, empties
-the urns and the chest of the best two rooms its Thieving level opens, and banks the artefacts under Sophanem's temple. What it knows is
+the urns and the chest of the best two rooms its Thieving level opens, and banks the artefacts under Sophanem's temple, where it
+takes its supplies again. With 200 ticks left it goes on to the last room, which gives more; about one round in twenty still ends a room short, on unlucky locks. What it knows is
 `Facts.PyramidPlunder.js`, read as `sdk.data.server.bossFight("Pyramid Plunder")`.

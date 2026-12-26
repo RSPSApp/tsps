@@ -19,6 +19,8 @@ const PATIENCE = { trap: 9, chest: 4, urn: 7, door: 4, leave: 4 };
 const CROSSING_TICKS = 4;
 /** A last search takes so long: with less time left it is not begun. */
 const LAST_SEARCH = 6;
+/** With less left than this it goes on to the next rich room: the deeper one gives more for the same search. */
+const NEXT_ROOM = 200;
 
 const until = (sdk, condition, ticks) => sdk.client.actions.waitForCondition(condition, ticks).then(() => true, () => false);
 const locsOf = (sdk, { object, option }) => sdk.client.read.getNearbyLocs({ radius: SCENE }).filter((loc) => loc.name === object && loc.options.includes(option));
@@ -43,7 +45,8 @@ function richRooms({ chambers }, level, count) {
 function next({ trapAhead, room, rich, urns, chest, full, left }) {
   if (left < LAST_SEARCH) return "wait";
   if (trapAhead) return "trap";
-  if (room >= rich.from && !full) {
+  const onward = room < rich.to && left < NEXT_ROOM;
+  if (room >= rich.from && !full && !onward) {
     if (chest) return "chest";
     if (urns > 0) return "urn";
   }
@@ -59,6 +62,11 @@ function panelFor(sdk, state) {
 }
 
 const near = (me, [x, y, z], range) => me.z === z && apart(me, { x, y }) <= range;
+/** What it goes in with: its pack without the artefacts of a round before. */
+const supplies = (sdk, facts) => {
+  const found = new Set(loot(sdk, facts).map(({ name }) => name));
+  return Supplies.packed(sdk).filter(({ name }) => !found.has(name));
+};
 const loot = (sdk, { artefacts, sceptre }) => sdk.client.read.getInventory().filter(({ name }) => name.startsWith(sceptre) || artefacts.some((one) => one.name === name));
 
 const pyramidPlunder = {
@@ -71,7 +79,8 @@ const pyramidPlunder = {
     rooms: { type: "number", label: "Rooms to empty, the best ones its level opens", default: 2, min: 1, max: 8 },
   },
   onStart({ sdk, state }) {
-    Object.assign(state, { facts: sdk.data.server.bossFight(ACTIVITY), wrong: new Set(), right: null, panel: null, rounds: 0, playing: false, best: 0, looted: 0 });
+    const facts = sdk.data.server.bossFight(ACTIVITY);
+    Object.assign(state, { facts, pack: supplies(sdk, facts), wrong: new Set(), right: null, panel: null, rounds: 0, playing: false, best: 0, looted: 0 });
   },
   tasks: [
     {
@@ -147,17 +156,15 @@ const pyramidPlunder = {
       },
     },
     {
-      name: "bank the artefacts",
+      name: "bank the artefacts and restock",
       when: ({ sdk, state }) => loot(sdk, state.facts).length > 0,
-      async run({ sdk, state }) {
+      async run({ sdk, state, log }) {
         const { actions } = sdk.client;
         const { bank } = state.facts;
         const walked = await actions.walkTo(bank.x, bank.y, 4, { z: bank.z, timeoutTicks: TRAVEL_TICKS });
         if (!walked.success) throw new Error(`Could not reach the bank: ${walked.message}`);
-        const opened = await actions.openBank();
-        if (!opened.success) throw new Error(`Could not open the bank: ${opened.message}`);
-        for (const name of new Set(loot(sdk, state.facts).map((item) => item.name))) await actions.depositItem(name, -1);
-        await actions.closeBank();
+        const short = await Supplies.restock(sdk, state.pack);
+        if (short.length) log(`The bank is short of ${short.join(", ")}`);
       },
     },
     {

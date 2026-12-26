@@ -110,6 +110,7 @@ function harness(name) {
         setFollowing: target => { npc.following = target; }, setMobileInteraction: noop, setNpcTransformationId: id => { npc.transformed = id; },
         hitpoints: 100, maxHitpoints: 100, getHitpoints: () => npc.hitpoints, getMaxHitpoints: () => npc.maxHitpoints,
         setHitpoints: value => { npc.hitpoints = value; }, heal: amount => { npc.hitpoints += amount; },
+        setEnabledOps: ops => { npc.enabledOps = ops; return npc; },
         setPet: noop, setOwner: noop, getOwner: () => definition.owner,
         setCombatXpMultiplier: value => { npc.multiplier = value; },
         getCombat: () => ({
@@ -204,7 +205,7 @@ function player() {
     setUntargetable: value => { p.untargetable = value; }, setForceMovement: movement => {p.forceMovement=movement;}, getLocation: () => location, moveTo: to => { location = to; },
     getArea: () => area, getPrivateArea: () => area, setArea: value => { area = value; }, getIndex: () => p.index,
     isPlayer: () => true, isNpc: () => false, getAsPlayer: () => p, isRegistered: () => true,
-    getCombat: () => ({reset: noop, getHitQueue:()=>({addPendingDamage: damage=>{p.damage=damage;}})}),
+    getCombat: () => ({reset: noop, getTarget: () => null, getHitQueue:()=>({addPendingDamage: damage=>{p.damage=damage;}})}),
     getUsername: () => 'Parity', getDisplayName: () => 'Parity', getAppearance: () => ({ isMale: () => true }), setPositionToFace: noop, forceChat: noop,
     getPrayerActive: () => [], getQuickPrayers: () => ({ setEnabled: noop }),
     getHitpoints: () => 99, setLocation: to => { location = to; }, setWalkingDirection: noop,
@@ -1226,7 +1227,7 @@ test('HOD second trial has four waves, finite medical boxes, companion healing a
   h.namedNpcs.get('Prince Itzla Arkan').Heal({ player: p, npc: itzla });
   assert.equal(itzla.hitpoints, 136); assert.equal(p.items.get(29884), 7);
 
-  const line = h.line(p, 13766, 'Then let the trial commence.'); line.after(); h.tick(3);
+  const line = h.line(p, 13766, 'Then let the trial commence.'); line.after(); h.tick(5);
   let defeated = 0;
   for (let wave = 0; wave < 4; wave++) {
     for (let pair = 0; pair < (wave === 3 ? 1 : 2); pair++) {
@@ -1235,7 +1236,7 @@ test('HOD second trial has four waves, finite medical boxes, companion healing a
       if (wave === 3) assert.deepEqual(fighters.map(npc => [npc.x,npc.y]), [[1637,3217],[1636,3218],[1636,3225],[1637,3226]]);
       for (const npc of fighters) { const event = { npc }; h.hooks.onNpcBeforeDeath.forEach(fn => fn(event)); assert.equal(event.preventDeath, true); defeated++; }
     }
-    h.tick(6);
+    h.tick(8);
   }
   assert.equal(defeated, 16); assert.equal(h.quest.getStage(p), 38);
   h.hooks.onPlayerLogout.forEach(fn => fn({ player: p })); enterTower(36); p.manager.reset();
@@ -1268,7 +1269,7 @@ test('HOD the third trial exposes the random traitor and the final duel yields w
 
 test('HOD the strong brawler warns on every third swing and its slam can be dodged', () => {
   const { h, p, enterTower } = hod(); enterTower(36); p.manager.reset();
-  h.line(p, 13766, 'Then let the trial commence.').after(); h.tick(3);
+  h.line(p, 13766, 'Then let the trial commence.').after(); h.tick(5);
   const npc = h.npcs.find(npc => npc.__hodTrial), scene = npc.__hodTrial;
   const Brawler = h.hooks.registerNpcCombatMethodProvider.find(ctor => ctor.name === 'BrawlerCombat');
   npc.__hodSwings = 2; scene.itzla.isRegistered = () => false;

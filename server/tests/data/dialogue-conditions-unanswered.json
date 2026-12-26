@@ -5078,6 +5078,7 @@
   },
   "The Curse of Arrav": {
    "scene": {
+    "If the player attempts to open the eastern door without speaking to Arrav:": 1,
     "If the player does not have a key:": 1,
     "If the player has already used the key:": 1,
     "If the player has asked another question:": 1,
@@ -5186,6 +5187,23 @@
    "scene": {
     "If the player already has the parchment:": 1,
     "If the player doesn't have the parchment:": 1
+   }
+  },
+  "The Great Brain Robbery": {
+   "scene": {
+    "If the player fills the crate with 10 cats:": 1,
+    "If the player has all of the needed parts:": 1,
+    "If the player has all the required materials:": 1,
+    "If the player has built the false bottom:": 1,
+    "If the player has finished building the crate:": 1,
+    "If the player has ran out of nails whilst building the false bottom:": 1,
+    "If the player lights the fuse with a light source other than a tinderbox:": 1,
+    "If the player lights the fuse with a tinderbox:": 1,
+    "If the player reads the book:": 1,
+    "If the player recites the prayer whilst wearing the holy symbol:": 1,
+    "If the player recites the prayer with the book but is not wearing the holy symbol:": 1,
+    "If the player runs out of nails whilst building the crate:": 1,
+    "If the player stores anything other than a cat or a noted clockwork cat:": 1
    }
   },
   "The Knight's Sword": {

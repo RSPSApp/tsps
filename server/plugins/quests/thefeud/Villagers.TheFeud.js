@@ -84,7 +84,8 @@ module.exports = function createVillagers(api, ids, state, script, scenes, stay)
 
   const now = () => core.World.getProcessCycle();
   const skilled = (player) => player.getSkillManager().getCurrentLevel(core.Skill.THIEVING) >= POCKET_LEVEL;
-  const room = (player) => player.getInventory().getFreeSlots() > 0 || player.getInventory().getAmount(ids.ITEM.COINS) > 0;
+  const payout = (stage, out) => !out && stage === STAGE.POCKET_JOB ? FIRST_POCKET : POCKET;
+  const room = (player, amount) => player.getInventory().getAddableAmount(new core.Item(ids.ITEM.COINS, amount)) === amount;
   /** The Wiki's quest page: only the villager the urchin has distracted, and only while it lasts. */
   const isDistracted = (player, npc) => distracted.get(player)?.villager === npc && now() < distracted.get(player).until;
 
@@ -97,10 +98,10 @@ module.exports = function createVillagers(api, ids, state, script, scenes, stay)
     if (!skilled(player)) {
       return script.alone(player, event.npcId, [S.statement(`You need level ${POCKET_LEVEL} thieving to pick the villager's pocket.`)]);
     }
-    if (!room(player)) return player.getInventory().full();
     const stage = state.getStage(player);
     // The Wiki's quest page: it always fails until the Operator asks for it; after that pocket it needs a trick.
     const out = isUnconscious(npc);
+    if (!room(player, payout(stage, out))) return player.getInventory().full();
     player.setPositionToFace(npc.getLocation());
     pocketing.add(player);
     const there = stay.act(player, { reach: REACH, boxes: false });
@@ -134,11 +135,12 @@ module.exports = function createVillagers(api, ids, state, script, scenes, stay)
     if (!alive(npc)) return;
     // Both as they are now: a boost can have run out since the click, and the last slot been filled.
     if (!skilled(player)) return void player.sendMessage(`You need level ${POCKET_LEVEL} thieving to pick the villager's pocket.`);
-    if (!room(player)) return void player.getInventory().full();
+    const amount = payout(state.getStage(player), out);
+    if (!room(player, amount)) return void player.getInventory().full();
     animate(player, out ? SEQ.PICKPOCKET_UNCONSCIOUS : SEQ.PICKPOCKET);
     sound(player, SOUND.PICK);
     player.sendMessage("You pick the villager's pocket.");
-    player.getInventory().adds(ids.ITEM.COINS, !out && state.getStage(player) === STAGE.POCKET_JOB ? FIRST_POCKET : POCKET);
+    player.getInventory().adds(ids.ITEM.COINS, amount);
     if (!out) player.getSkillManager().addExperiences(core.Skill.THIEVING, THIEVING_XP);
     api.emitCustomEvent("pets:skilling-roll", { player, skill: core.Skill.THIEVING, petBase: PET_BASE, handled: false });
     if (out) return void state.advance(player, STAGE.KNOCKED_OUT, STAGE.POCKET_THREE);

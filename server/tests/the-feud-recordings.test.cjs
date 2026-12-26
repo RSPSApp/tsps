@@ -148,6 +148,27 @@ test("the first two pockets: over the villager a tick on, 3 coins and then 5 (R1
   }
 });
 
+for (const [stage, room, fill] of [[6, 1, 0], [6, 0, 0], [6, 3, 3], [7, 4, 0], [7, 5, 1]]) {
+  test(`pickpocket refuses a partial payout: stage ${stage}, room for ${room}, ${fill} added during the delay`, async (t) => {
+    const initial = 2_147_483_647 - room;
+    const f = actor(t, { stage, at: FIELD, items: [[COINS, initial]] });
+    const villager = h.spawn(f, VILLAGER, [FIELD[0] + 1, FIELD[1], 0]);
+    if (stage === 7) await distract(f, [FIELD[0], FIELD[1] - 1, 0]);
+    const before = h.stage(f);
+    const xp = () => f.player.getSkillManager().getExperience(h.core.Skill.THIEVING);
+    const had = xp();
+    await click(f, villager, 3);
+    h.tick(f);
+    assert.equal(f.player.getMovementQueue().isMovementBlocked(), fill > 0, "only start if the whole payout fits");
+    if (fill) pack(f).adds(COINS, fill);
+    h.ticks(f, 5);
+    assert.deepEqual([pack(f).getAmount(COINS), h.stage(f), xp()], [initial + fill, before, had]);
+    assert.equal(f.messages.some(({ text }) => text === "You pick the villager's pocket."), false);
+    assert.ok(f.messages.some(({ text }) => text === "Not enough space in your inventory."));
+    assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+  });
+}
+
 test("only the villager under the arrow, and only while it is there; the urchin does it again for nothing yet (R1 t30842-30849; R2 t39-45; R4 t3160-3169; R6 t51-62)", async (t) => {
   const f = actor(t, { stage: 7, at: FIELD, items: [[COINS, 50]] });
   const villager = h.spawn(f, VILLAGER, [FIELD[0] + 1, FIELD[1], 0]);

@@ -387,7 +387,7 @@ function mapSquareChanged({ player }) {
  * fight, which is a PvM one (`wilderness:pvp-death`).
  */
 function playerDied({ player, killer }) {
-  if (!feePaid(player) || !killer?.isPlayer?.()) return;
+  if (!feePaid(player) || !killer?.isPlayer?.() || core.PlayerDeathTask.costsNothing(player)) return;
   if (player.getAttribute(Common.VISITED_ATTRIBUTE) !== true) return;
   const query = { player, pvp: true };
   api.emitCustomEvent("wilderness:pvp-death", query);

@@ -603,12 +603,12 @@ tick of its first `add` there. Recordings are normal worlds unless marked.
 ## Queen Zyanyi and Servius in the Sunrise Palace
 
 The rows hold the multinpc parents of *The Final Dawn* (varbit 16663), so each player sees them where their quest has them.
-Tiles and directions are the recordings' and nobody walks.
+Tiles and directions are the recordings' and nobody walks but Itzla.
 
 | Where | Stages | Rows | From |
 |---|---|---|---|
 | The top floor | 3-24 | Queen (14293) 1673,3156 north; Servius (14376) 1671,3157 east; Ikniu (14378) 1671,3156 north-east; Kualti 14381 at 1675,3160 west, 14382 at 1672,3155 north, 14383 at 1674,3155 north, 14384 at 1671,3160 east | rsprox 232/3128, 237/1162 |
-| The throne | 68, the quest complete | Queen (14295) 1680,3174 south; Ikniu (14379) 1675,3175 south-east; Kualti 14385 at 1683,3169 west, 14386 at 1683,3174 south, 14387 at 1678,3169 east, 14388 at 1678,3174 south | rsprox 237/4101 |
+| The throne | 68, the quest complete | Queen (14295) 1680,3174 south; Ikniu (14379) 1675,3175 south-east; Kualti 14385 at 1683,3169 west, 14386 at 1683,3174 south, 14387 at 1678,3169 east, 14388 at 1678,3174 south; Itzla (14285) 1680,3170 west, `wanderRadius` 1 (he walks 1681 to 1679 at ticks 379-381; the centre and radius are ours) | rsprox 237/4101 |
 | The Teomat | 68 | Servius (14312) 1451,3172 | the Wiki's tile; not recorded |
 
 - Servius on the ground floor (14054) has his own varbit (16668): 1 from the end of *The Heart of Darkness* until stage 3, then 0 for good.

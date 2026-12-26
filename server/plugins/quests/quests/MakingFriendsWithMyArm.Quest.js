@@ -453,7 +453,11 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
       caughtInCave ? failed : (steps) => failed(steps).filter((step) => step.type === "message"));
   }
 
+  // The hide window's outcome (Throws), which the transcript's two branches after the hole ask about.
+  const hideOutcomes = new WeakMap(); // player -> true hid, false caught
+
   function hideResolved(player, hid) {
+    hideOutcomes.set(player, hid);
     if (hid) startTranscript(api, player, SQUIRREL_NPC_ID, PAGE, HIDE_VARIANT, hideBranch(CONDITION_HID_OK));
     else knockOut(player, true);
   }
@@ -959,6 +963,10 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
         return !held(player, WEISS_FIRE_NOTES_ITEM_ID) || fireNotesDelivered(player);
       case CONDITION_HAS_NOTES:
         return held(player, WEISS_FIRE_NOTES_ITEM_ID) && !fireNotesDelivered(player);
+      case CONDITION_HID_FAILED: // "If the player fails to hide in time:"
+        return hideOutcomes.get(player) === false;
+      case CONDITION_HID_OK: // "If the player successfully hid in time:" (not caught, so far as anything decided)
+        return hideOutcomes.get(player) !== false;
       default:
         break;
     }

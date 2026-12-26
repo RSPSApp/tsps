@@ -366,7 +366,7 @@ export class Misc {
         }
       }
     }
-    return s.replace("_", " ");
+    return s.replace(/_/g, " ");
   }
 
   public static getTotalAmount(j: number): string {
@@ -854,7 +854,7 @@ export class Misc {
   }
 
   public static formatName(name: string): string {
-    return Misc.fixName(name.replace(" ", "_"));
+    return Misc.fixName(name.replace(/ /g, "_"));
   }
 
   public static longToString(l: number | bigint): string {

@@ -40,6 +40,8 @@
  *   { objAnim: id }                   animate the obstacle object
  *   { fade: "out" | "in" }            fade the screen to black or back (`sendFade`); the overlay
  *                                     stays open until the run ends, which closes it
+ *   { busy: true }                    the client's BUSY varbit from here until the run ends (an entry's `busy`
+ *                                     sets it from the start)
  *   { merge: { start, end, minX, minZ, maxX, maxZ } }
  *                                     send the legacy merge contract in client cycles
  *   { xp: n }                         Agility XP part-way through, on top of the obstacle's own at the
@@ -378,6 +380,9 @@ function createObstacleTask(Task) {
         if (this.context.object) {
           player.getPacketSender().sendObjectAnimation(this.context.object, new Animation(step.objAnim));
         }
+      } else if (step.busy) {
+        player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
+        this.busyVarbit = true;
       } else if (step.fade) {
         sendFade(player, step.fade === "out");
         this.fadeOverlay = true;

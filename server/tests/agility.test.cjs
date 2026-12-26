@@ -1019,6 +1019,90 @@ test("the Draynor underwall tunnel plays the tunnel sound with the crawl (rsprox
   }
 });
 
+/** Clicks a loose railing from `from` and returns what the player gets as [ticks after the click, event] rows. */
+function squeeze(objectId, railing, from, justArrived = false) {
+  const player = createPlayer(...from, 0, 63);
+  const startTick = ticksPlayed;
+  const rows = [];
+  const log = (event) => rows.push([ticksPlayed - startTick, event]);
+  const { getMovementQueue, getPacketSender, setLocation, performAnimation, setForceMovement } = player;
+  player.getMovementQueue = () => Object.assign(getMovementQueue(), {
+    didMovePreviousCycle: () => justArrived && ticksPlayed === startTick,
+  });
+  player.getPacketSender = () => Object.assign(getPacketSender(), {
+    sendVarbit: (id, value) => log(id === 12393 ? `busy ${value}` : `varbit ${id}`),
+    sendTypedMessage: (type, text) => log(`spam: ${text}`),
+  });
+  player.sendMessage = (text) => log(`game: ${text}`);
+  player.setLocation = (next) => { log(`walk ${next.getX()},${next.getY()}`); return setLocation(next); };
+  player.performAnimation = (animation) => { log(`anim ${animation.getId()}`); performAnimation(animation); };
+  player.setForceMovement = (move) => {
+    if (move) log(`slide ${move.getSpeed()}-${move.getReverseSpeed()} ${["north", "east", "south", "west"][move.getDirection()]}`);
+    return setForceMovement(move);
+  };
+  operate(player, objectId, [...railing, 0]);
+  assert.equal(player.state.blocked, false, "free once across");
+  assert.equal(player.state.xp, 0, "no Agility XP");
+  return { rows, tile: tileOf(player).slice(0, 2) };
+}
+
+/** A squeeze's rows from tick `at`: the line, the railing's sequence and the slide, then BUSY off two ticks later. */
+const squeezed = (at, facing) => [
+  [at, "spam: You squeeze through the loose railing."], [at, "anim 3844"], [at, `slide 15-90 ${facing}`], [at + 2, "busy 0"],
+];
+
+test("Yanille's loose railing: the recorded line, squeeze and BUSY, a tick later for a player who just walked up (rsprox local 1001800, 1002235, 1003073, 1003208)", () => {
+  const railing = [2515, 3161];
+  const north = [2515, 3160];
+  assert.deepEqual(squeeze(2186, railing, north), { rows: [[0, "busy 1"], ...squeezed(1, "north")], tile: railing });
+  assert.deepEqual(squeeze(2186, railing, north, true), { rows: [[1, "busy 1"], ...squeezed(2, "north")], tile: railing });
+  assert.deepEqual(squeeze(2186, railing, railing), { rows: [[0, "busy 1"], ...squeezed(1, "south")], tile: north });
+  // local 1003073 ticks 3037-3045: clicked from inside the maze, the route ends beside the railing's tile;
+  // the player steps onto it with BUSY and squeezes out a tick later, in one click.
+  assert.deepEqual(squeeze(2186, railing, [2516, 3161], true), {
+    rows: [[1, "busy 1"], [1, "walk 2515,3161"], ...squeezed(2, "south")], tile: north,
+  });
+});
+
+test("McGrubor's Wood's loose railing: a tick facing it, then BUSY with the squeeze, the player facing west (rsprox local 1002816, 1003106, 1003155)", () => {
+  const railing = [2662, 3500];
+  const outside = [2661, 3500];
+  for (const justArrived of [false, true]) {
+    assert.deepEqual(squeeze(51, railing, outside, justArrived), { rows: [[1, "busy 1"], ...squeezed(1, "west")], tile: railing });
+  }
+  assert.deepEqual(squeeze(51, railing, railing), { rows: [[1, "busy 1"], ...squeezed(1, "west")], tile: outside });
+  for (const beside of [[2662, 3499], [2662, 3501]]) {
+    assert.deepEqual(squeeze(51, railing, beside), {
+      rows: [[0, "walk 2662,3500"], [1, "busy 1"], ...squeezed(1, "west")], tile: outside,
+    }, "one click crosses from beside the railing too");
+  }
+});
+
+test("Taverley Dungeon's loose railing has its own line and squeeze (rsprox 362, 3250, local 1002289)", () => {
+  const railing = [2935, 9810];
+  const inside = [2936, 9810];
+  const fence = (at, facing) => [[at, "game: You squeeze through the fence."], [at, "anim 1237"], [at, `slide 0-76 ${facing}`], [at + 1, "busy 0"]];
+  assert.deepEqual(squeeze(28849, railing, railing), { rows: [[0, "busy 1"], ...fence(1, "east")], tile: inside });
+  assert.deepEqual(squeeze(28849, railing, inside, true), { rows: [[1, "busy 1"], ...fence(2, "west")], tile: railing });
+});
+
+test("Hemenster's loose railing crosses both ways as Yanille's does", () => {
+  const railing = [2522, 3375];
+  const across = [2523, 3375];
+  assert.deepEqual(squeeze(19171, railing, [2522, 3374]), { rows: [[0, "busy 1"], [0, "walk 2522,3375"], ...squeezed(1, "east")], tile: across });
+  assert.deepEqual(squeeze(19171, railing, across), { rows: [[0, "busy 1"], ...squeezed(1, "west")], tile: railing });
+});
+
+test("a railing crossing cut short by a death clears BUSY and leaves the player unlocked where they are", () => {
+  const player = createPlayer(2515, 3160, 0, 1);
+  const { getHitpoints } = player;
+  player.getHitpoints = () => (player.state.varbits.get(12393) === 1 ? 0 : getHitpoints());
+  operate(player, 2186, [2515, 3161, 0]);
+  assert.deepEqual(player.state.varbitLog.filter(([id]) => id === 12393), [[12393, 1], [12393, 0]]);
+  assert.equal(player.state.blocked, false);
+  assert.deepEqual(tileOf(player), [2515, 3160, 0]);
+});
+
 test("the Piscatoris colony wall hole: a two-tick entry, three-tick crawl and exit, with its sounds (rsprox 224/1440)", () => {
   for (const [from, legs] of [
     [[2344, 3650], [[2344, 3651], [2344, 3654], [2344, 3655]]],

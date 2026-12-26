@@ -29,6 +29,7 @@ const { AreaManager } = require(path.join(ROOT, "dist/game/model/areas/AreaManag
 const { TaskManager } = require(path.join(ROOT, "dist/game/task/TaskManager"));
 const { WeaponInterfaceManager } = require(path.join(ROOT, "dist/game/content/combat/WeaponInterfaceManager"));
 const { PlayerSDK } = require(path.join(ROOT, "plugins/player-sdk/runtime/Sdk.PlayerSdk"));
+const { FriendsChatManager } = require(path.join(ROOT, "plugins/interface/FriendsChatManager"));
 const Runner = require(path.join(ROOT, "plugins/player-sdk/runtime/Runner.PlayerSdk"));
 const { planSetup, applySetup } = require(path.join(ROOT, "plugins/accounts/setup/Setup.AccountSetup"));
 
@@ -100,6 +101,7 @@ async function scenario(t, setup = {}) {
   const player = new Player(new BotPlayerSession(), new core.Location(x, y, z));
   const username = (name ?? `scenario${nextId++}`).slice(0, 12);
   player.setUsername(username);
+  player.setLongUsername(core.Misc.stringToLongBigInt(username)); // as a login does: chat-channels and friends lists go by it
   player.setPlayerBot(true);
   player.setAttribute("bot-skip-persistence", true);
   if (!core.World.getPlayers().add(player)) throw new Error("The world has no room for the scenario player");
@@ -117,6 +119,8 @@ async function scenario(t, setup = {}) {
     PM.emitCustomEvent("sdk:create", event);
     return event;
   };
+  // Chat-channels go by player index: without its login, a player given an index an earlier test used is taken for one who logged out.
+  FriendsChatManager.onLogin(player);
   const { sdk, actions } = createSdk({ execution: null });
 
   t.after(() => {

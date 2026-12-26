@@ -981,14 +981,39 @@
       "covers": [
         "Minigames/Clan Wars"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/clan-wars.json",
+        "server/plugins/bots/plans/solo/clan_wars_solo.json",
+        "server/plugins/bots/plans/default/default-clan_wars.json"
+      ],
+      "tests": [
+        "server/tests/clan-wars-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-27",
+        "result": "Two teams of 5 agreed a battle through their chat-channels and fought it to the last one standing: one team was told it won, the other that it lost. Both had then agreed a second battle."
+      },
+      "notes": "Captains accept the terms as they stand (Last Team Standing on Plateau). Clan Wars pays no rewards."
     },
     {
       "id": "emir-s-arena-duel-arena",
       "covers": [
         "Minigames/Emir's Arena (Duel Arena)"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/pvp-arena.json",
+        "server/plugins/bots/plans/solo/pvp_arena_solo.json"
+      ],
+      "tests": [
+        "server/tests/pvp-arena-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-26",
+        "result": "4 bots signed up, were paired and fought ranked duels: a winner was read as paid 25 rank and 16 Arena Reward Points, and was in its next duel."
+      },
+      "notes": "Ranked 1v1 duels, which are what the arena pays for. The arena hands out the gear, so there is no kit. Unranked and legacy duels pay nothing and are not played."
     },
     {
       "id": "fortis-colosseum",

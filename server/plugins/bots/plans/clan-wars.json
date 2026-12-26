@@ -1,0 +1,109 @@
+{
+  "id": "clan-wars",
+  "name": "Clan Wars battle",
+  "description": "Two captains open their chat-channels, call for fighters and fight each other's team, one battle after another. A player fights too by joining either chat-channel.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "clan_wars"
+    ],
+    "triggers": [
+      "clan-wars-hall"
+    ]
+  },
+  "trigger": {
+    "id": "clan-wars-hall",
+    "name": "A player is in the Clan Wars hall",
+    "description": "While a real player is in the hall at Ferox Enclave, two teams of bots log in outside it (the rows' counts at most); with no real player there, its bots not in a battle leave.",
+    "uses": "fill-areas",
+    "ask": true,
+    "question": "Fill Clan Wars with bots?",
+    "args": {
+      "areas": [
+        {
+          "box": [
+            3124,
+            3618,
+            3135,
+            3631
+          ],
+          "plane": 0,
+          "perTick": 2
+        }
+      ]
+    }
+  },
+  "variables": {
+    "fighters": {
+      "type": "number",
+      "label": "Fighters per team, besides the captain",
+      "default": 4,
+      "min": 1,
+      "max": 20
+    }
+  },
+  "rows": [
+    {
+      "script": "clan_wars",
+      "count": 1,
+      "params": {
+        "role": "captain",
+        "team": 1,
+        "size": "$fighters",
+        "again": true
+      },
+      "location": {
+        "x": 3129,
+        "y": 3615,
+        "z": 0
+      },
+      "prefix": "CwCap"
+    },
+    {
+      "script": "clan_wars",
+      "count": 1,
+      "params": {
+        "role": "captain",
+        "team": 2,
+        "size": "$fighters",
+        "again": true
+      },
+      "location": {
+        "x": 3129,
+        "y": 3615,
+        "z": 0
+      },
+      "prefix": "CwCap"
+    },
+    {
+      "script": "clan_wars",
+      "count": "$fighters",
+      "params": {
+        "role": "fighter",
+        "team": 1,
+        "again": true
+      },
+      "location": {
+        "x": 3129,
+        "y": 3615,
+        "z": 0
+      },
+      "prefix": "CwBot"
+    },
+    {
+      "script": "clan_wars",
+      "count": "$fighters",
+      "params": {
+        "role": "fighter",
+        "team": 2,
+        "again": true
+      },
+      "location": {
+        "x": 3129,
+        "y": 3615,
+        "z": 0
+      },
+      "prefix": "CwBot"
+    }
+  ]
+}

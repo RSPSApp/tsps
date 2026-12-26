@@ -21642,6 +21642,7 @@
             "server/plugins/skills/Woodcutting.plugin.js"
           ],
           "devNotes": [
+            "Malcolm's chicken chase now sends lengths of 104000 ms for jingle 235 and 5000 ms for 236. Normal-world rev 243 https://rsprox.com/recordings/6a2e12566b9e46298af1fce846130f3c/?from=1190&to=1234#t1199 and https://rsprox.com/recordings/6a2e12566b9e46298af1fce846130f3c/?from=1272&to=1316#t1304. animal-magnetism-capture.test.cjs checks both sends. Live playback unverified.",
             "PR #462 (b0ba9f98): ported in server/plugins/quests/quests/AnimalMagnetism.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "No plugin exists; greenfield. Model the multi-quest prerequisite checks and staged device assembly on DemonSlayer.plugin.js (multi-item key hunt) plus the multi-quest gating from DragonSlayer.plugin.js.",
             "Transcript page is \"Animal Magnetism\"; the undead chicken is an NPC interaction and the device is an onItemOnItem/onItemOnObject chain.",

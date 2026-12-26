@@ -980,6 +980,8 @@ module.exports = function registerRoyalTroubleQuest(api) {
     if (ADVISOR_GHRIM_NPC_IDS.has(event.npcId) && text === GHRIM_NAMES_SAILOR) {
       event.after = () => advanceMisc(player, MISC_GHRIM);
     }
+    // Signy: the player's heir, whoever the player is ("The one who married the princess.", RSProx 975876 tick 4102).
+    event.text = event.text.replace(/^(So you're the adventurer .* the )\[prince\/princess\]/, `$1${partnerIsBrand(player) ? "prince" : "princess"}`);
     if (!event.text.includes("[Fremennik name]") && !event.text.includes("Dalkar") &&
       !event.text.includes("[dear/dear friend]") && !event.text.includes("[dear/[Fremennik name]]")) {
       return;

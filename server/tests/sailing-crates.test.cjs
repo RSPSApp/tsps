@@ -180,7 +180,7 @@ test("a crate used on a bank chest or a banker is emptied into the pack (Jagex, 
   const { captain } = at;
   try {
     const target = { player: captain, itemId: BLUEFIN_CRATE, handled: false };
-    const definition = (name, actions) => ({ getName: () => name, getActions: () => actions });
+    const definition = (name, actions) => ({ getName: () => name, getActions: () => actions, getInteractions: () => actions });
     give(captain, [BLUEFIN_CRATE, 2]);
     empty(captain, BLUEFIN_CRATE);
     assert.equal(captain.chat.at(-1), "This crate can only be emptied at a bank.");

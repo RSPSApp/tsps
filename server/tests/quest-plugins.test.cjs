@@ -2680,6 +2680,7 @@ test('Blood Moon Paterdomus books must be placed on all six matching plinths bef
     getDialogueManager: () => ({ reset() {}, startDialogues() {} }),
     getPacketSender: () => new Proxy({ sendVarbit: (id, value) => bits.set(id, value) }, { get: (target, key) => target[key] ?? (() => {}) }),
     moveTo: location => moveCalls.push(location),
+    performAnimation() {},
     sendMessage() {},
     getLocation: () => new api.core.Location(3408, 3488, 1),
   };

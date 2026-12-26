@@ -98,7 +98,7 @@ test("a private copy on the same tiles is the same place: While Guthix Sleeps' t
     const f = planter(t, at);
     const copy = enterCopy(f);
     assert.deepEqual(await plant(f), refused(line), name);
-    assert.equal(f.player.getPrivateArea(), copy, name);
+    assert.equal(f.player.getPrivateArea() === copy, true, name);
   }
 });
 
@@ -129,10 +129,10 @@ test("a battle of Clan Wars, but not every instance", async (t) => {
   battle.area.enter(f.player);
   assert.equal(f.player.getPrivateArea()?.getName(), "Clan Wars");
   assert.deepEqual(await plant(f), refused(USUAL));
-  assert.equal(f.player.getPrivateArea(), battle.area);
+  assert.equal(f.player.getPrivateArea() === battle.area, true, "still in the battle");
 
   const g = planter(t, OUTSIDE);
   const copy = enterCopy(g);
   assert.deepEqual(await plant(g), GROWS);
-  assert.equal(g.player.getPrivateArea(), copy);
+  assert.equal(g.player.getPrivateArea() === copy, true, "still in the copy");
 });

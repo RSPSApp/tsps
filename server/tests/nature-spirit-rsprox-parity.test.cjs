@@ -114,7 +114,7 @@ test("the completion scroll: the points and experience alone, the sickle at zoom
   h.ticks(f, 12);
   assert.equal(h.stage(f), 110);
   assert.equal(f.player.getInterfaceId(), SCROLL_GROUP);
-  assert.deepEqual(jingles.map(([id]) => id), [154]);
+  assert.deepEqual(jingles, [[154, 5869]]);
   assert.deepEqual(positions, [[(SCROLL_GROUP << 16) | 5, 78, 128]]);
   const item = f.calls.filter((c) => c.name === "sendItemOnInterfaces" && c.args[0] === ((SCROLL_GROUP << 16) | 5));
   assert.deepEqual(item.map((c) => c.args.slice(1, 3)), [[I.SILVER_SICKLE_B_, 400]]);

@@ -89,7 +89,7 @@ function setupQuest() {
   require('../plugins/quests/quests/HauntedMine.Quest')(api);
   const quest = runtime.getRegisteredQuests().filter((entry) => entry.key === 'haunted_mine').at(-1);
   const attrs = new Map(), inventory = new Map(), varbits = new Map(), messages = [], sounds = [], animations = [], packets = [];
-  let location = new core.Location(2807, 4496, 0), dying = false;
+  let location = new core.Location(2807, 4496, 0), moves = 0, dying = false;
   const sender = new Proxy({
     sendVarbit(id, value) { varbits.set(id, value); return sender; },
     sendSoundEffect(id) { sounds.push(id); return sender; },
@@ -109,14 +109,15 @@ function setupQuest() {
       add(id, n = 1) { inventory.set(id, (inventory.get(id) ?? 0) + n); },
       deleteNumber(id, n) { inventory.set(id, Math.max(0, (inventory.get(id) ?? 0) - n)); },
       getFreeSlots: () => freeSlots }),
-    getUsername: () => 'Valve',
+    getUsername: () => 'Valve', getTeleportSerial: () => moves,
+    getMovementQueue: () => ({ setBlockMovement() { return this; }, reset() { return this; }, getBlockMovementGeneration: () => 1 }),
     getSkillManager: () => ({ getCurrentLevel: () => 99, getMaxLevel: () => 99, addExperiences() {} }),
     getLocation: () => location, moveTo() {}, isDyingReturn: () => dying, getHitpoints: () => (dying ? 0 : 99),
     getDialogueManager: () => ({ reset() {}, isActive: () => false, startDialogues() {} }),
     isPlayer: () => true, getAsPlayer: () => player, isNpc: () => false, isRegistered: () => true, isPlayerBot: () => false,
   };
   return { api, hooks, quest, attrs, inventory, spawned, tasks, varbits, player, core, messages, sounds, animations, ground, packets,
-    setLocation(x, y, z = 0) { location = new core.Location(x, y, z); },
+    setLocation(x, y, z = 0) { moves++; location = new core.Location(x, y, z); },
     setDying(value) { dying = value; },
     setFreeSlots(count) { freeSlots = count; },
     tick(count) { while (count-- > 0) { tick++; for (const task of [...tasks]) if (!task.__done && task.due <= tick) { task.__done = true; task.run(); } } },
@@ -308,22 +309,6 @@ for (const kind of ['success', 'sink', 'returned']) {
   });
 }
 
-test('the panel does not reopen after the cart-moved line if the player left before continuing it', () => {
-  const h = startCartRun('success');
-  h.player.setAttribute('quest.haunted_mine.bits', (1 << 7) | 1); // puzzle started, fungus in the start cart
-  let request = null;
-  h.api.onCustomEvent('npc-dialogue:line', (line) => { if (line.after) request = line; });
-  h.tick(30);
-  assert.equal(h.player.getAttribute('quest.haunted_mine.bits') & 1, 0, 'the fungus moved to the end cart');
-  assert.ok(request, 'the cart-moved line played');
-  h.setLocation(3222, 3218);
-  const left = h.packets.length;
-  assert.equal(typeof request.after, 'function', 'the line is the cart-moved one');
-  request.after();
-  h.tick(2);
-  assert.deepEqual(h.packets.slice(left).filter(([type]) => type === 'panel'), []);
-});
-
 for (const kind of ['success', 'sink', 'returned']) {
   for (const dieAfter of [1, 5]) {
     test(`a ${kind} cart run ends for a player who starts dying ${dieAfter} tick(s) in, on the same tile`, () => {
@@ -352,21 +337,6 @@ for (const kind of ['success', 'sink', 'returned']) {
     assert.deepEqual(h.packets.slice(left).filter(([type]) => type !== 'reset'), []);
   });
 }
-
-test('player:death-held drops a pending panel reopen after the cart-moved line', () => {
-  const h = startCartRun('success');
-  h.player.setAttribute('quest.haunted_mine.bits', (1 << 7) | 1);
-  let request = null;
-  h.api.onCustomEvent('npc-dialogue:line', (line) => { if (line.after) request = line; });
-  h.tick(30);
-  assert.ok(request, 'the cart-moved line played');
-  h.api.emitCustomEvent('player:death-held', { player: h.player, killer: null });
-  h.setDying(true);
-  const left = h.packets.length;
-  request.after();
-  h.tick(2);
-  assert.deepEqual(h.packets.slice(left).filter(([type]) => type === 'panel'), []);
-});
 
 test('captured (3063 ticks 3095, 3098): turning the open valve says it is already open', () => {
   const h = setupQuest();

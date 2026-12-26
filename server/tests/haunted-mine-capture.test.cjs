@@ -233,6 +233,13 @@ test("the Zealot's page: his key comes up once the valve has been found locked, 
   }
 });
 
+async function finishBox(t, f) {
+  const remove = t.mock.method(f.player.getPacketSender(), "sendInterfaceRemoval");
+  await h.continueLine(f);
+  assert.equal(remove.mock.callCount(), 0);
+  assert.equal(chatbox(f), -1);
+}
+
 test("3063 t5798-6480: each post-quest Zealot line in the transcript has its recorded heads", async (t) => {
   const expected = [
     ["player", 567, "What powers does the salve amulet have?"],
@@ -269,9 +276,183 @@ test("3063 t5798-6480: each post-quest Zealot line in the transcript has its rec
       else {
         const [who, head, text] = box(f);
         said.push([who, head, text.replaceAll("<br>", " ")]);
-        await h.continueLine(f);
+        if (said.length === indexes.length) await finishBox(t, f);
+        else await h.continueLine(f);
       }
     }
     assert.deepEqual(said, indexes.map((index) => expected[index]));
   }
 });
+
+// --- A talk its player has left ------------------------------------------------------------------------
+
+const KEY_TILE = [2788, 4454], CART_AT = [2774, 4537];
+/** Every step of a talk that changes something: how to come to it, and the menu answer it takes. */
+const STEPS = {
+  "the start": async (t) => {
+    const f = actor(t, { tile: [3444, 3258] });
+    await talkTo(f);
+    await readTo(f, "Further, Zamorak's then ruler", FIRST_PICKS.slice(0, 3));
+    return f;
+  },
+  "the key's line": async (t) => {
+    const f = actor(t, { tile: [3444, 3258], stage: 1 });
+    await talkTo(f);
+    await readTo(f, "Further, I have come into possession", ["Is there any other way into the mines?"]);
+    return f;
+  },
+  "the key given back": async (t) => {
+    const f = actor(t, { tile: [3444, 3258], stage: 11, bits: BIT.heard, items: [I.ZEALOTS_KEY] });
+    await talkTo(f);
+    await readTo(f, "Ok, I've finished with it now anyway.", ["I've done it, I've managed to recreate the salve amulet!", "Correction, the key that was in your possession.", "Ok, I've finished with it now anyway."]);
+    return f;
+  },
+  "the fungus in the cart": async (t) => {
+    const f = actor(t, { tile: [2775, 4537], stage: 1, bits: BIT.endCart });
+    await clickLoc(f, 4974, CART_AT);
+    until(f, () => h.shown(f), "the question");
+    return Object.assign(f, { pick: "Take it." });
+  },
+};
+const crateKey = (f) => [...h.core.World.getNpcs()].find((npc) => npc?.getId() === KEY_NPC) ?? h.spawn(f, KEY_NPC, [2788, 4455]);
+const kept = (f) => ({
+  stage: h.stage(f), bits: f.player.getAttribute(BITS), key: count(f, I.ZEALOTS_KEY), fungus: count(f, I.GLOWING_FUNGUS),
+  treus: [...h.core.World.getNpcs()].filter((npc) => npc?.getId() === TREUS && npc.getOwner() === f.player).length,
+});
+const goOn = (f) => (f.pick ? h.choose(f, f.pick) : h.continueLine(f));
+/** What takes a player out of a talk; the spell by its click. */
+const WAYS_OUT = {
+  "moved away": (f) => moveTo(f, FAR),
+  "moved on the spot": (f) => f.player.moveTo(f.player.getLocation().clone()),
+  dead: (f) => { f.player.setHitpoints(0); f.player.appendDeath(); },
+  "in a forced move": (f) => {
+    const { ForceMovement, Location } = h.core;
+    f.player.setForceMovement(new ForceMovement(f.player.getLocation().clone(), new Location(1, 0), 0, 60, 1, 819));
+  },
+  "casting a teleport": async (f) => {
+    for (const [id, amount] of [[I.LAW_RUNE, 1], [I.AIR_RUNE, 3], [I.FIRE_RUNE, 1]]) f.player.getInventory().add(new h.core.Item(id, amount), false);
+    await f.connection.dispatch([{ type: "widget_action", widgetId: (218 << 16) | 26, groupId: 218, childId: 26, buttonNum: 1 }]);
+    f.connection.processTurnPackets();
+    assert.equal(f.player.isTeleportingReturn(), true);
+  },
+  "the bank opened": (f) => f.player.getBank(0).open(),
+  "logged out": (f) => {
+    h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
+    f.player.setRegistered(false);
+  },
+};
+/** The client's answer to the box that is up now, for whatever is up by then. */
+function answerNow(f) {
+  const group = chatbox(f);
+  const packet = f.pick
+    ? { type: "dialogue_continue", widgetId: h.MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex: h.MultiChatboxPrompt.getPending(f.player).options.indexOf(f.pick) + 1 }
+    : { type: "dialogue_continue", widgetId: (group << 16) | ([231, 217].includes(group) ? 5 : group === 229 ? 4 : 0), childIndex: -1 };
+  return async () => { await f.connection.dispatch([packet], true); h.tick(f); };
+}
+for (const [step, reach] of Object.entries(STEPS)) {
+  test(`a talk left behind: ${step}`, async (t) => {
+    const f = await reach(t), was = kept(f);
+    await goOn(f);
+    assert.notDeepEqual(kept(f), was, "the step changes something for a player who is there");
+    for (const [way, leave] of Object.entries(WAYS_OUT)) {
+      if (step === "the voice" && way === "casting a teleport") continue; // held: no spell can be cast there
+      const g = await reach(t), before = kept(g), answer = answerNow(g);
+      await leave(g);
+      await answer();
+      if (way !== "logged out") ticks(g, 2);
+      assert.deepEqual({ ...kept(g), fungus: before.fungus }, before, way);
+      assert.equal(h.shown(g), null, `${way}: no line, box or menu comes after it`);
+    }
+  });
+}
+
+const MAIN_MODAL = (161 << 16) | 16, CHAT_MODAL = (162 << 16) | 568;
+const mounted = (f, target) => f.player.getPacketSender().getSubInterfaceAt(target)?.groupId;
+/** Boxes and windows, opened over a talk by the calls features open them with: how, and whether it is still there. */
+const OVER = {
+  "a message box": [(f) => h.core.StatementDialogue.send(f.player, "Something else entirely."), (f) => chatbox(f) === 229],
+  "an item box": [(f) => h.core.ItemStatementDialogue.send(f.player, I.BRONZE_DAGGER, "Something else entirely."), (f) => chatbox(f) === 193],
+  "another's line": [(f) => new h.core.NpcDialogue(0, 385, "Something else entirely.").send(f.player), (f) => chatbox(f) === 231],
+  "the bank": [(f) => f.player.getBank(0).open(), (f) => f.player.getInterfaceId() === 12 && mounted(f, MAIN_MODAL) === 12],
+  "a main modal": [(f) => f.player.getPacketSender().sendSubInterface(MAIN_MODAL, 259, 0), (f) => mounted(f, MAIN_MODAL) === 259],
+  "a creation menu": [(f) => f.player.getPacketSender().sendCreationMenu(new h.core.CreationMenu("How many?", [I.BRONZE_DAGGER], { execute() {} })),
+    (f) => mounted(f, CHAT_MODAL) === 270 && f.player.getCreationMenu() !== null],
+  "an amount prompt": [(f) => { f.player.setEnteredAmountAction({ execute() {} }); f.player.getPacketSender().sendEnterAmountPrompt("How many?"); },
+    (f) => f.player.getEnteredAmountAction() !== null],
+  "a name prompt": [(f) => { f.player.setEnteredSyntaxAction({ execute() {} }); f.player.getPacketSender().sendEnterInputPrompt("What name?"); },
+    (f) => f.player.getEnteredSyntaxAction() !== null],
+};
+for (const [step, reach] of Object.entries(STEPS)) {
+  test(`something opened over a talk ends it and stays: ${step}`, async (t) => {
+    for (const [what, [open, isUp]] of Object.entries(OVER)) {
+      const f = await reach(t), before = kept(f), answer = answerNow(f);
+      open(f);
+      ticks(f, 1);
+      assert.ok(isUp(f), `${what}: it is up`);
+      assert.equal(f.player.getDialogueManager().isActive(), false, `${what}: the talk is over by itself`);
+      const g = await reach(t), was = kept(g), late = answerNow(g);
+      open(g);
+      await late();
+      assert.deepEqual(kept(g), was, `${what}: an answer in its tick comes to nothing`);
+      assert.equal(h.shown(g), null, what);
+      if (["the bank", "a main modal"].includes(what)) { await answer(); assert.ok(isUp(f), `${what}: it stays`); }
+      assert.deepEqual(kept(f), before);
+    }
+  });
+}
+
+test("a creation menu over a talk opens once and survives a stale reply", async (t) => {
+  const opened = [];
+  h.PM.createApi("MineMenuProbe").onCustomEvent("interface:opened", ({ groupId }) => {
+    if (groupId === 270) opened.push(groupId);
+  });
+  for (const reach of Object.values(STEPS)) {
+    const f = await reach(t), answer = answerNow(f), was = kept(f);
+    opened.length = 0;
+    OVER["a creation menu"][0](f);
+    assert.deepEqual(opened, [270]);
+    await answer();
+    assert.ok(OVER["a creation menu"][1](f));
+    assert.deepEqual(kept(f), was);
+    assert.ok(!h.MultiChatboxPrompt.getPending(f.player));
+  }
+});
+
+for (const delay of [0, 1]) {
+  test(`a modal on another target ends a line, menu or box before Continue +${delay}`, async (t) => {
+    for (const target of [(164 << 16) | 16, (548 << 16) | 16, (161 << 16) | 74]) for (const type of [0, 3]) {
+      for (const step of Object.keys(STEPS)) {
+        const f = await STEPS[step](t), answer = answerNow(f), was = kept(f);
+        f.player.getPacketSender().sendSubInterface(target, 259, type);
+        ticks(f, delay);
+        assert.ok(!f.player.getDialogueManager().isActive() && !h.MultiChatboxPrompt.getPending(f.player));
+        await answer();
+        assert.equal(mounted(f, target), 259);
+        assert.deepEqual(kept(f), was);
+      }
+    }
+  });
+
+  test(`a prompt answered immediately ends a line, menu or box before Continue +${delay}`, async (t) => {
+    for (const step of Object.keys(STEPS)) for (const amount of [true, false]) {
+      const f = await STEPS[step](t), answer = answerNow(f), was = kept(f), sender = f.player.getPacketSender();
+      const replies = [], action = { execute(value) { replies.push(value); } };
+      if (amount) {
+        f.player.setEnteredAmountAction(action);
+        sender.sendEnterAmountPrompt("How many?");
+      } else {
+        f.player.setEnteredSyntaxAction(action);
+        sender.sendEnterInputPrompt("What name?");
+      }
+      await f.connection.dispatch([amount ? { type: "dialogue_amount", amount: 5 } : { type: "dialogue_input", value: "hello" }], true);
+      f.connection.processTurnPackets();
+      assert.deepEqual(replies, [amount ? 5 : "hello"]);
+      ticks(f, delay);
+      await answer();
+      assert.deepEqual(kept(f), was);
+      assert.ok(!f.player.getDialogueManager().isActive() && !h.MultiChatboxPrompt.getPending(f.player));
+    }
+  });
+}
+
+// --- The mine ------------------------------------------------------------------------------------------

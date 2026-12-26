@@ -187,6 +187,25 @@ test("the battle can be seen again from Herman while the queen lives", async (t)
   assert.equal(h.stage(f), 140);
 });
 
+// Ours: poison goes on hurting the queen while the battle is seen again.
+test("a queen who dies while the battle is seen again does not come back after it (ours)", async (t) => {
+  const f = general(t, 140), seen = watch(f);
+  h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+  turn(f);
+  const queens = () => own(f).filter((npc) => npc.getId() === QUEEN);
+  const [queen, ...others] = queens();
+  assert.ok(queen && !others.length, "she is there to fight");
+  await talkTo(f, seen, ["Yes, I missed it. Show me the battle again."]);
+  for (let i = 0; i < 60; i++) turn(f);
+  queen.getCombat().addDamage(f.player, queen.getHitpoints());
+  queen.setHitpoints(0);
+  for (let i = 0; i < 145; i++) turn(f);
+  free(f);
+  assert.equal(h.stage(f), 150);
+  assert.equal(varbit(f), 180);
+  assert.equal(queens().length, 0, "no second queen");
+});
+
 // Ours: no recording leaves either scene early.
 for (const [name, ticks] of [["behind the first fade", 1], ["in the first shot", 8], ["as the Wise Old Man", 95]]) {
   test(`a logout ${name} of Herman's tales leaves the player where they stood, the quest not started (ours)`, async (t) => {

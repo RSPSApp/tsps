@@ -1211,7 +1211,7 @@ module.exports = function registerSwanSongQuest(api) {
       over: (_, logout) => {
         if (logout) return;
         player.getPacketSender().sendVarbit(VARBIT_SWAN_SONG, nativeStage(quest.getStage(player), player));
-        ensureQueen(player);
+        if (quest.getStage(player) === STAGE_QUEEN) ensureQueen(player); // poison may have killed her meanwhile
       },
       resume,
     });

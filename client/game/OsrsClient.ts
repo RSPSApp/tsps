@@ -3586,6 +3586,11 @@ export class OsrsClient {
                 ) {
                     return;
                 }
+                if (message.channel === "teleport:destination") {
+                    const { x, y, level } = message.data;
+                    if ([x, y, level].every(Number.isInteger)) this.renderer?.prepareTeleport(x as number, y as number, level as number);
+                    return;
+                }
                 const renderer=this.renderer as any;
                 receiveActorVisual(message,renderer?.gfxManager??renderer?.actors?.getActorGfxManager?.());
             });

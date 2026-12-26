@@ -20,7 +20,7 @@ const MAX_VISUALS = 64;
  * - "state": kept in the mirror (varbits, interfaces, prompts, ...), readable at any time;
  * - "event": appended to the event log (`sdk.client.read.getClientEvents()`), newest last;
  * - "query": reads the sender's own state, nothing goes to the client;
- * - "presentation": camera, sound and music only, which change nothing a player acts on.
+ * - "presentation": camera, sound, music and map loading only, which change nothing a player acts on.
  */
 const SENDER_METHODS = Object.freeze({
   // State.
@@ -80,6 +80,7 @@ const SENDER_METHODS = Object.freeze({
   sendSong: "presentation", sendSound: "presentation", sendSoundEffect: "presentation",
   // Bookkeeping: sends nothing.
   forgetClosedSubInterfaces: "presentation",
+  sendTeleportDestination: "presentation",
 });
 
 // Methods recorded in the event log as well as the state they update, so order is kept.

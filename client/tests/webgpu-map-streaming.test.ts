@@ -316,6 +316,10 @@ function loaderFixture() {
         locUpdates: { applyGamemode() {}, version: () => 0 },
         getExtraLocs: () => undefined,
         getPlayerRawPlane: () => 0,
+        earlyScene: { take: () => undefined, clear() {} },
+        sceneFrameHold: { isHolding: false },
+        squareInput: WebGPURenderer.prototype.squareInput,
+        sceneBuildSettings: WebGPURenderer.prototype.sceneBuildSettings,
         loadSceneData: WebGPURenderer.prototype.loadSceneData,
         cancelObsoleteSceneBuilds: WebGPURenderer.prototype.cancelObsoleteSceneBuilds,
         applyQueuedMap: WebGPURenderer.prototype.applyQueuedMap,
@@ -457,6 +461,32 @@ test("a stale streamed replacement releases its marker while the old map remains
     assert.equal(renderer.mapsToLoad.length, 0);
     assert.equal(maps.loadingMapIds.has(mapId), false);
     assert.equal(maps.getMap(48, 55), resident);
+});
+
+test("a square built during the teleport's cast is used without another build", async () => {
+    const f = loaderFixture();
+    const early = { mapX: 48, mapY: 55, prepared: true };
+    let asked: any;
+    f.renderer.earlyScene.take = (input: any) => { asked = input; return Promise.resolve(early); };
+    await WebGPURenderer.prototype.loadMapData.call(f.renderer, 48, 55, 1);
+    assert.equal(f.weatherRequests.length, 0, "no worker build");
+    assert.equal(asked.weatherGround, false, "compared with the settings the worker would get now");
+    assert.equal(f.renderer.mapsToLoad.peekFront().mapData, early);
+
+    // An early build that no longer fits is built normally.
+    const stale = loaderFixture();
+    stale.renderer.earlyScene.take = () => Promise.resolve(undefined);
+    const build = WebGPURenderer.prototype.loadMapData.call(stale.renderer, 48, 55, 1);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(stale.weatherRequests.length, 1);
+    stale.resolve({ mapX: 48, mapY: 55 });
+    await build;
+
+    // A reload of a square on screen is about what changed there: never an early build.
+    const reload = loaderFixture();
+    reload.renderer.earlyScene.take = () => assert.fail("not for a reload");
+    void WebGPURenderer.prototype.loadMapData.call(reload.renderer, 48, 55).catch(() => {});
+    assert.equal(reload.weatherRequests.length, 1);
 });
 
 test("WebGPU does not report idle while a required region waits for retry backoff", async () => {

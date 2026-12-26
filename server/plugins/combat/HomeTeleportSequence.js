@@ -40,6 +40,8 @@ const BUSY_VARBIT = 12393;
 const SOUND_RANGE = 4;
 const LOCK_TICK = 21;
 const LAND_TICK = 24;
+/** The client keeps the map it builds at the destination for 10 s: an item's long cast waits this close to landing. */
+const ANNOUNCE_TICKS = 10;
 const STEPS = new Map([
   [1, { graphic: 800, animation: 4847, sound: 193 }],
   [7, { animation: 4850, sound: 196 }],
@@ -219,6 +221,7 @@ function startCast(core, player, destination, onArrival, cast, itemCast) {
 
   let tick = -1;
   let locked = itemCast;
+  let announced = false;
   if (itemCast) {
     core.TeleportHandler.onTeleporting(player);
     player.getMovementQueue().setBlockMovement(true).reset();
@@ -255,6 +258,10 @@ function startCast(core, player, destination, onArrival, cast, itemCast) {
         player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
         player.getMovementQueue().setBlockMovement(true).reset();
         player.setTeleporting(true);
+      }
+      if (locked && !announced && LAND_TICK - tick <= ANNOUNCE_TICKS) {
+        announced = true;
+        core.TeleportHandler.announceDestination(player, destination);
       }
       if (tick === LAND_TICK) {
         player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);

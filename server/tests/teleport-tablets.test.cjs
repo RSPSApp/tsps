@@ -68,6 +68,26 @@ test('a teleport tablet plays out as in the OSRS capture, tick by tick', (t) => 
     assert.deepEqual(ticks.slice(6).flat(), [], 'nothing after');
 });
 
+test('the client hears the destination once, on the tick the teleport starts', (t) => {
+    const sendSound = Sounds.sendSound;
+    Sounds.sendSound = () => {};
+    t.after(() => { Sounds.sendSound = sendSound; });
+    const { player, ticks, log, nextTick } = recordingPlayer();
+    const sender = player.getPacketSender();
+    player.getPacketSender = () => ({
+        ...sender, sendTeleportDestination: (to) => log(`destination ${to.getX()},${to.getY()},${to.getZ()}`),
+    });
+    TeleportHandler.teleport(player, new Location(3213, 3424, 1), TeleportType.NORMAL, false);
+    nextTick();
+    for (let tick = 0; tick < 7; tick++) {
+        TaskManager.process();
+        nextTick();
+    }
+    const at = (entry) => ticks.flatMap((sent, tick) => sent.includes(entry) ? [tick] : []);
+    assert.deepEqual(at('destination 3213,3424,1'), [0]);
+    assert.ok(at('teleport 3213,3424')[0] >= 2, 'the client has the ticks of the animation');
+});
+
 test('every teleport frees the player on the tick they land, not two ticks later', (t) => {
     const sendSound = Sounds.sendSound;
     Sounds.sendSound = () => {};

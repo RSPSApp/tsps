@@ -193,6 +193,7 @@ import { cleanUpRenderer } from "./handlers";
 
 export function clearSessionCaches(host: WebGLOsrsRendererHost, ): void {
         cancelPendingMapUploads(host);
+        host.earlyScene.clear();
         host.setSkybox(-1);
         // Clear NPC type caches (grow with each unique NPC type seen)
         host.npcDefaultHeightCache.clear();
@@ -272,6 +273,7 @@ export function clearSessionCaches(host: WebGLOsrsRendererHost, ): void {
 }
 
 export async function cleanUp(host: WebGLOsrsRendererHost, ): Promise<void> {
+        host.earlyScene.clear();
         WebGLMapSquare.cancelPreparedLoads(host.app);
         cleanUpRenderer(host);
         host.canvas.removeEventListener("touchstart", host.onCanvasTouchStart, true);

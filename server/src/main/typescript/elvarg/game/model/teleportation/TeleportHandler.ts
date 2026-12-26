@@ -164,8 +164,18 @@ export class TeleportHandler {
             Sounds.sendSound(player, sound);
         }
         if (options.busy) player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
+        TeleportHandler.announceDestination(player, targetLocation);
         TaskManager.submit(new TeleportTask(player, targetLocation, teleportType, onArrival, onMiddle));
         player.getClickDelay().reset();
+    }
+
+    /**
+     * Lets the player's client build the map at the destination before they land. For a teleport that can no longer be
+     * called off: `teleport` does it as it starts, a cast of its own (HomeTeleportSequence) once it is locked in.
+     */
+    public static announceDestination(player: Player, destination: Location): void {
+        // Test doubles of the sender have only the methods their test looks at.
+        player.getPacketSender().sendTeleportDestination?.(destination);
     }
 
     /**

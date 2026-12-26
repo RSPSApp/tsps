@@ -38,6 +38,8 @@ import type { WorldEntityAnimator } from "../WorldEntityAnimator";
 import { pickSeaPoint, projectDeckToWorld, updateWorldEntityMotion } from "../render/worldEntityMotion";
 import { RoofCutaway } from "../RoofCutaway";
 import { WebGPUMapSquare, type SceneryDrawContext } from "./WebGPUMapSquare";
+import { mapUploadBudget } from "../MapGeometryUpload";
+import { isMapProfileEnabled } from "../render/mapLoadProfile";
 import { fogSettings, resolveFogRange, resolveTerrainCutoff, smoothBandingEnabled } from "../RenderDistancePolicy";
 import { WorldResources } from "./WorldResources";
 import { scenePipelinesCompiled } from "./multisample";
@@ -108,7 +110,6 @@ export interface LocReloadBatch {
 }
 
 const SKY_BLEND_PER_FRAME = 0.15;
-const MAP_APPLY_BUDGET_MS = 4;
 /** The longest the world waits for its pipelines' background compile; a cold cache needs about 2 s. */
 const SCENE_PIPELINE_WAIT_MS = 15_000;
 
@@ -340,6 +341,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
 
     private cancelMapGeometryLoads(): void {
         this.mapLoadEpoch++;
+        this.earlyScene.clear();
         this.cancelObsoleteSceneBuilds();
         this.instances.invalidate();
         WebGPUMapSquare.cancelPreparedLoads(this.device);
@@ -535,17 +537,9 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         }
     }
 
-    private async loadMapData(
-        mapX: number,
-        mapY: number,
-        streamGeneration?: number,
-        partial?: "door" | "loc",
-        batch?: LocReloadBatch,
-    ): Promise<void> {
-        const epoch = this.mapLoadEpoch;
-        this.locUpdates.applyGamemode();
-        const locVersion = this.locUpdates.version(mapX, mapY);
-        const input: SdMapLoaderInput = snapshotMapInput({
+    private squareInput(mapX: number, mapY: number, partial?: "door" | "loc"): SdMapLoaderInput {
+        return snapshotMapInput({
+            mapProfileEnabled: isMapProfileEnabled(),
             persistentCache: true,
             minimapLevel: this.getPlayerRawPlane(),
             mapX,
@@ -565,10 +559,44 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
             doorOnly: partial === "door",
             locOnly: partial === "loc",
         });
+    }
+
+    /** The settings every scene build shares (loadSceneData adds them). */
+    private sceneBuildSettings() {
+        return {
+            weatherGround: !!this.osrsClient.clientPlugins.realWeather()?.weather,
+            hdMaterials: this.hdMapMaterials,
+            roofCutawayGeometry: this.roofCutawayGeometry,
+            loadedTextureIds: this.world?.loadedTextureIds ?? new Set<number>(),
+        };
+    }
+
+    protected override earlySquareInput(mapX: number, mapY: number, level: number): SdMapLoaderInput {
+        this.locUpdates.applyGamemode();
+        return { ...this.squareInput(mapX, mapY), ...this.sceneBuildSettings(), farOnly: false, minimapLevel: level };
+    }
+
+    protected override getMapDataLoader(): SdMapDataLoader {
+        return this.dataLoader;
+    }
+
+    private async loadMapData(
+        mapX: number,
+        mapY: number,
+        streamGeneration?: number,
+        partial?: "door" | "loc",
+        batch?: LocReloadBatch,
+    ): Promise<void> {
+        const epoch = this.mapLoadEpoch;
+        this.locUpdates.applyGamemode();
+        const locVersion = this.locUpdates.version(mapX, mapY);
+        const input = this.squareInput(mapX, mapY, partial);
         try {
+            const early = streamGeneration === undefined || input.farOnly ? undefined
+                : this.earlyScene.take({ ...input, ...this.sceneBuildSettings() }, this.osrsClient.varManager);
             const mapData = await this.loadSceneData(input, () => epoch === this.mapLoadEpoch &&
                 !this.instanceActive && this.locUpdates.version(mapX, mapY) === locVersion &&
-                (streamGeneration === undefined || this.mapManager.isMapInTargetGrid(mapX, mapY)));
+                (streamGeneration === undefined || this.mapManager.isMapInTargetGrid(mapX, mapY)), early);
             if (epoch !== this.mapLoadEpoch || this.instanceActive) return;
             if (streamGeneration !== undefined && !this.mapManager.isMapInTargetGrid(mapX, mapY)) {
                 this.mapManager.loadingMapIds.delete(getMapSquareId(mapX, mapY));
@@ -599,6 +627,8 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         regionX: number,
         regionY: number,
     ): Promise<void> {
+        // The workers are needed for the instance now.
+        this.earlyScene.clear();
         return this.instances.load(templateChunks, regionX, regionY);
     }
 
@@ -683,10 +713,14 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         return { entityIndex, overlay, transform };
     }
 
-    /** Builds a scene in the map worker (instances build theirs through here). */
+    /**
+     * Builds a scene in the map worker (instances build theirs through here). `early` is the build a
+     * teleport's animation already started; it is used instead unless it resolves to undefined.
+     */
     async loadSceneData(
         input: Omit<SdMapLoaderInput, "loadedTextureIds">,
         current?: () => boolean,
+        early?: Promise<SdMapData | undefined>,
     ): Promise<SdMapData | undefined> {
         const epoch = this.mapLoadEpoch;
         const controller = new AbortController();
@@ -700,14 +734,16 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         if (mapId !== undefined && !this.mapManager.getMap(input.mapX, input.mapY)) this.mapManager.loadingMapIds.add(mapId);
         this.pendingMapBuilds++;
         try {
+            if (early) {
+                const built = await early;
+                controller.signal.throwIfAborted();
+                if (built) return built;
+            }
             return await this.osrsClient.workerPool.queueLoad<SdMapLoaderInput, SdMapData | undefined, SdMapDataLoader>(
                 this.dataLoader,
                 {
                     ...input,
-                    weatherGround: !!this.osrsClient.clientPlugins.realWeather()?.weather,
-                    hdMaterials: this.hdMapMaterials,
-                    roofCutawayGeometry: this.roofCutawayGeometry,
-                    loadedTextureIds: this.world?.loadedTextureIds ?? new Set<number>(),
+                    ...this.sceneBuildSettings(),
                 },
                 controller.signal,
             );
@@ -745,7 +781,8 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         }
         this.mapsToLoad.clear();
         const world = this.world;
-        const mapData = world ? this.instances.takeBuiltScene((data) => WebGPUMapSquare.prepareLoad(this.device, data)) : null;
+        const mapData = world ? this.instances.takeBuiltScene((data) =>
+            WebGPUMapSquare.prepareLoad(this.device, data, mapUploadBudget(this.sceneFrameHold.isHolding))) : null;
         if (!world) return;
         if (!mapData) {
             // A door or loc rebuild only replaces that group of the drawn scene.
@@ -800,8 +837,9 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         const world = this.world;
         if (!world) return;
         const startedAt = performance.now();
+        const budget = mapUploadBudget(this.sceneFrameHold.isHolding);
         while (this.mapsToLoad.length > 0) {
-            if (performance.now() - startedAt > MAP_APPLY_BUDGET_MS) break;
+            if (performance.now() - startedAt > budget.applyMs) break;
             const queued = this.mapsToLoad.peekFront();
             if (!queued) break;
             if (queued.batch) {
@@ -827,7 +865,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
                 }
                 continue;
             }
-            if (!mapData.doorOnly && !mapData.locOnly && !WebGPUMapSquare.prepareLoad(this.device, mapData)) break;
+            if (!mapData.doorOnly && !mapData.locOnly && !WebGPUMapSquare.prepareLoad(this.device, mapData, budget)) break;
             this.mapsToLoad.shift();
             this.applyQueuedMap(world, queued, frameCount);
         }
@@ -1664,6 +1702,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
     override clearSessionCaches(): void {
         this.setSkybox(-1);
         this.mapLoadEpoch++;
+        this.earlyScene.clear();
         this.cancelObsoleteSceneBuilds();
         WebGPUMapSquare.cancelPreparedLoads(this.device);
         this.locUpdates.dispose();
@@ -1687,6 +1726,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
 
     override cleanUp(): void {
         this.mapLoadEpoch++;
+        this.earlyScene.clear();
         this.cancelObsoleteSceneBuilds();
         WebGPUMapSquare.cancelPreparedLoads(this.device);
         this.locUpdates.dispose();

@@ -178,8 +178,9 @@ tile, swing and synth 81 on the next tick, doors back two ticks later).
 
 A soul on a mage strikes every 4 ticks: seq 5532 (`ghost_update_normal_attack`), area sound 436
 (`ghost_attack`, range 12) on the soul's tile, a blocked 0 hitsplat on the mage (type 12/13, its
-health bar staying full) and the mage shouting one of "Clear off!", "Get out of it!" or "Somebody
-deal with this!" on the same tick. Their beats are offset: the soul at 1582,3827 strikes on build
+health bar staying full) and the mage shouting one of the transcript's five overhead lines
+("Clear off!", "Get out of it!", "Somebody deal with this!", "Someone sort out these souls!",
+"We need to deal with these souls!") on the same tick. Their beats are offset: the soul at 1582,3827 strikes on build
 tick 0, those at 1588,3817 and 1576,3825 on tick 1, the one at 1574,3812 on tick 2. The mages walk
 about and the souls keep beside them. A soul the player attacks fights back as any monster does.
 The stage goes 4 → 5 a tick after the fifth death.

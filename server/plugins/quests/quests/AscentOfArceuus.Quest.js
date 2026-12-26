@@ -74,8 +74,10 @@
  *    loc-teleport rows; the plugin itself does not move the player there.
  *  - a lost A Dark Disposition page is replaced by Lord Trobin's canonical
  *    lost-page branch only before varbit 7917 records it in the memoir.
- *  - the "ghost busting" overhead shouts are not played; a Tower Mage talked
- *    to during the fight says the one-line ghost-busting variant instead.
+ *  - the Tower Mages' "ghost busting" overhead shouts are the transcript's
+ *    own overhead lines (a-death-entering-the-tower-of-magic-overhead-dialogue
+ *    in npc-dialogues.json), one picked at random per strike (ours: the
+ *    captures show a shout per strike but not the pick).
  */
 module.exports = function registerAscentOfArceuusQuest(api) {
   const { settleAtShutdown } = require("../QuestShutdown");
@@ -92,7 +94,7 @@ module.exports = function registerAscentOfArceuusQuest(api) {
     Task,
     TaskManager,
   } = api.core;
-  const { registerQuest, refreshQuestList, startTranscript, questStartMessage } = require("../QuestRuntime");
+  const { registerQuest, refreshQuestList, startTranscript, questStartMessage, loadTranscripts } = require("../QuestRuntime");
   const { createQuestScenes } = require("../QuestScenes");
   const { afterArrival, ignoreInputWhenDue } = require("../../objects/ArriveDelay");
 
@@ -137,6 +139,7 @@ module.exports = function registerAscentOfArceuusQuest(api) {
   // Action/message step ids.
   const ENTER_TOWER_VARIANT = "a-death-entering-the-tower-of-magic";
   const GHOST_BUSTING_VARIANT = "a-death-entering-the-tower-of-magic-ghost-busting";
+  const OVERHEAD_DIALOGUE_VARIANT = "a-death-entering-the-tower-of-magic-overhead-dialogue";
   const DEVICE_SMASH_MESSAGE_ID = "mMumh3";
   const COMPLETE_ACTION_ID = "vkpouM";
 
@@ -281,7 +284,11 @@ module.exports = function registerAscentOfArceuusQuest(api) {
   const GHOST_BUSTING_LINE = "Somebody deal with these souls!";
   const SOULS_FIRST_MESSAGE = "You should deal with the tormented souls before going upstairs.";
   const SOULS_FIRST_LINE = "I should probably deal with these souls first.";
-  const MAGE_SHOUTS = ["Clear off!", "Get out of it!", "Somebody deal with this!"];
+  // The shouts themselves, from the transcript's overhead section, so each
+  // mage says the words the Wiki transcript gives him.
+  const MAGE_SHOUTS = (loadTranscripts(api)?.[PAGE]?.variants?.[OVERHEAD_DIALOGUE_VARIANT] ?? [])
+    .filter((step) => step.presentation === "overhead" && typeof step.text === "string" && step.text.length > 0)
+    .map((step) => step.text);
   // rebuild_region: 9 x 9 chunks of every plane from 1544,3784, unturned; the player stays on the door tile.
   const TOWER_INSTANCE = { sourceChunk: [193, 473], size: 9 };
   const TOWER_BOUNDS = [[1544, 1615, 3784, 3855, 0]];
@@ -831,7 +838,7 @@ module.exports = function registerAscentOfArceuusQuest(api) {
     const at = npc.getLocation();
     player.getPacketSender().sendAreaSound(SOUL_ATTACK_SOUND, at.getX(), at.getY(), at.getZ(), 1, 0, SOUL_ATTACK_RANGE);
     mage.showHitsplat(0, BLOCK_SPLAT, undefined, npc);
-    mage.forceChat(MAGE_SHOUTS[Math.floor(Math.random() * MAGE_SHOUTS.length)]);
+    if (MAGE_SHOUTS.length > 0) mage.forceChat(MAGE_SHOUTS[Math.floor(Math.random() * MAGE_SHOUTS.length)]);
   }
 
   function refuseStairs(player) {

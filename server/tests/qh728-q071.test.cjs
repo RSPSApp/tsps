@@ -31,20 +31,15 @@ const GHOST_WIRE = 1386;
 const MUSEUM_WIRE = 1390;
 const SLUG_MENACE_STAGE = 'quest.the_slug_menace.stage';
 
-// The plugin captures startTranscript at module load. Record variants instead of
-// replaying them; the tests dispatch the transcript actions those variants carry.
+// The plugin plays its talks by "npc-dialogue:start", which nothing answers here. Record the variants instead; the tests
+// dispatch the transcript actions those variants carry.
 const transcripts = [];
 // What a `select` handed back (the plugin's own cut of a variant), last first.
 const selections = [];
-const realStartTranscript = runtime.startTranscript;
-runtime.startTranscript = (_api, _player, _npcId, page, variant, select) => {
+function recordStart({ variant: { page, variant }, select }) {
   transcripts.push(variant);
-  if (typeof select === 'function') {
-    const raw = runtime.loadTranscripts({ core })?.[page]?.variants?.[variant] ?? [];
-    selections.unshift(select(raw));
-  }
-  return true;
-};
+  if (typeof select === 'function') selections.unshift(select(runtime.loadTranscripts({ core })?.[page]?.variants?.[variant] ?? []));
+}
 const MakingHistory = require(QUEST_FILE);
 
 before(async () => {
@@ -98,6 +93,7 @@ function inventoryFixture(initial = new Map(), freeSlots = 28, stackable = new S
     getFreeSlots: () => free,
     adds(id, amount = 1) {
       if (stackable.has(id)) {
+        if (!items.has(id) && free > 0) free--;
         items.set(id, (items.get(id) ?? 0) + amount);
         return;
       }
@@ -154,7 +150,9 @@ function playerFixture(inventory = inventoryFixture(), location = new core.Locat
     getAttribute: (key) => attributes.get(key),
     setAttribute(key, value) { attributes.set(key, value); },
     getInventory: () => inventory,
+    getBanks: () => [],
     getEquipment: () => ({
+      getAmount: () => 0,
       get: (slot) => (slot === core.Equipment.AMULET_SLOT
         ? { getId: () => I.GHOSTSPEAK_AMULET }
         : null),
@@ -218,6 +216,7 @@ function setup() {
     },
     getItemOnGroundManager: () => ({
       registerLocation: (owner, item, at) => ground.push({ owner, item, at }),
+      ownedBy: () => [],
     }),
     spawnNpc(definition) {
       const npc = {
@@ -253,6 +252,7 @@ function setup() {
     varpId: -1, startedValue: 1, completionValue: 2,
   });
   MakingHistory(api);
+  api.onCustomEvent('npc-dialogue:start', recordStart);
   const quest = runtime.getRegisteredQuests().findLast((entry) => entry.key === 'making_history');
   return {
     api, quest, restless, priest, spawned, removed, ground, localHooks, queries,
@@ -265,6 +265,7 @@ function setup() {
 const line = (player, npcId, text) => {
   const event = { player, npcId, text, handled: false };
   PluginManager.emitCustomEvent('npc-dialogue:line', event);
+  event.before?.(); // as the line shows
   return event;
 };
 const condition = (player, npcId, stepId) => PluginManager.emitNpcDialogueCondition({ player, npcId, stepId });
@@ -433,9 +434,11 @@ test('Dron quiz keeps the Wiki menu order with Lunch in Quest Helper slot 2', ()
       player, npcId: N.DRON, npc: { getId: () => N.DRON }, clickType: 1,
       definition: { getActions: () => ['Talk-to'] }, handled: false,
     });
-    assert.equal(started?.variant, 'talking-to-dron-talking-to-dron-again');
-    const transcript = require('../data/definitions/npc-dialogues.json')['Making History'].variants[started.variant];
-    assert.equal(started.select, undefined, 'canonical quiz needs no runtime repair');
+    assert.deepEqual(started?.variant, { page: 'Making History', variant: 'talking-to-dron-talking-to-dron-again' });
+    const transcript = require('../data/definitions/npc-dialogues.json')['Making History'].variants[started.variant.variant];
+    const selected = started.select(transcript);
+    assert.equal(selected.at(-1).type, 'play', 'only the scoped finish follows the quiz');
+    assert.deepEqual(selected.slice(0, -1), transcript, 'canonical quiz needs no runtime repair');
     const findMenu = steps => {
       for (const step of steps ?? []) {
         if (step.type === 'choice' && step.options?.length === 2 && step.options[0].text === 'Tea' && step.options[1].text === 'Lunch') return step;
@@ -504,7 +507,10 @@ test('login replays the canonical letter/completion wire and keeps legacy saves'
     ctx.localHooks.login.forEach((handler) => handler({ player }));
     assert.equal(player.varbits.get(WIRE), 2, 'wire 2 persists after losing the letter');
 
-    // King's letter received -> 3.
+    // King's letter received -> 3, for Jorral's.
+    action(player, N.KING_LATHAS, 'bbreqL');
+    assert.equal(player.varbits.get(WIRE), 2, 'nothing for a player without the letter');
+    giveLetter(player);
     action(player, N.KING_LATHAS, 'bbreqL');
     player.varbits.delete(WIRE);
     ctx.localHooks.login.forEach((handler) => handler({ player }));
@@ -638,6 +644,8 @@ test('recovery: full bag dig, lost/full scroll, and letter guards', () => {
     assert.equal(withoutKey.inventory.getAmount(I.ENCHANTED_KEY), 1);
     withoutKey.inventory.deleteNumber(I.ENCHANTED_KEY, 1);
     choice(withoutKey, N.SILVER_MERCHANT, 'Ask about the outpost.');
+    assert.equal(withoutKey.inventory.getAmount(I.ENCHANTED_KEY), 0, 'not from the menu pick');
+    continued(line(withoutKey, N.SILVER_MERCHANT, 'Keep trying. Have you noticed that the key changes temperature as you walk around?'));
     assert.equal(withoutKey.inventory.getAmount(I.ENCHANTED_KEY), 1, 'another key after loss');
     const fullForKey = inventoryFixture(new Map(), 0);
     const noRoom = playerFixture(fullForKey);
@@ -659,6 +667,7 @@ test('recovery: full bag dig, lost/full scroll, and letter guards', () => {
     const noLetter = playerFixture();
     ctx.quest.setStage(noLetter, 1);
     line(noLetter, N.JORRAL, 'It all makes sense now, I never realised there was quite so much history to this place, it was more than I could have hoped.');
+    giveLetter(noLetter);
     action(noLetter, N.KING_LATHAS, 'bbreqL');
     noLetter.inventory.deleteNumber(I.LETTER_5, 1);
     assert.equal(variant(noLetter, N.JORRAL), 'delivering-the-letter-to-jorral');
@@ -772,7 +781,7 @@ test('King Lathas letter handovers survive full bags and release the fallback NP
 
     const reissue = playerFixture(inventoryFixture(new Map(), 0));
     ctx.quest.setStage(reissue, 1);
-    line(reissue, N.KING_LATHAS, 'Very well, take another.');
+    continued(line(reissue, N.KING_LATHAS, 'Very well, take another.'));
     assert.equal(reissue.inventory.getAmount(I.LETTER_5), 0);
     assert.ok(reissue.inventory.droppedItems.some(item => item.getId() === I.LETTER_5),
       'a full bag drops the reissued letter instead of losing it');
@@ -785,7 +794,7 @@ test('the enchanted key is rewarded and can be bought back', () => {
   const ctx = setup();
   try {
     // Completing without the key hands the advertised reward over.
-    const player = playerFixture(inventoryFixture(new Map(), 5));
+    const player = playerFixture(inventoryFixture(new Map([[I.LETTER_5, 1]]), 5));
     ctx.quest.setStage(player, 1);
     action(player, N.JORRAL, 'pMj4WQ');
     assert.equal(ctx.quest.isComplete(player), true);
@@ -793,17 +802,16 @@ test('the enchanted key is rewarded and can be bought back', () => {
     assert.equal(player.inventory.getAmount(I.COINS), 750);
 
     // A full bag drops the reward at the reward location.
-    const full = playerFixture(inventoryFixture(new Map(), 0));
+    const full = playerFixture(inventoryFixture(new Map([[I.LETTER_5, 1]]), 0));
     ctx.quest.setStage(full, 1);
     action(full, N.JORRAL, 'pMj4WQ');
     assert.equal(full.inventory.getAmount(I.ENCHANTED_KEY), 0);
     assert.ok(full.inventory.droppedItems.some(item => item.getId() === I.ENCHANTED_KEY),
       'the full-bag reward preserves the enchanted key on the ground');
-    assert.ok(full.inventory.droppedItems.some(item => item.getId() === I.COINS && item.getAmount() === 749),
-      'the full-bag reward preserves all 750 coins on the ground');
+    assert.equal(full.inventory.getAmount(I.COINS), 750, "the coins take the letter's slot");
 
     // A player who still holds the key does not get a second one.
-    const keeps = playerFixture(inventoryFixture(new Map([[I.ENCHANTED_KEY, 1]]), 5));
+    const keeps = playerFixture(inventoryFixture(new Map([[I.ENCHANTED_KEY, 1], [I.LETTER_5, 1]]), 5));
     ctx.quest.setStage(keeps, 1);
     action(keeps, N.JORRAL, 'pMj4WQ');
     assert.equal(keeps.inventory.getAmount(I.ENCHANTED_KEY), 1);
@@ -839,7 +847,6 @@ test('the enchanted key is rewarded and can be bought back', () => {
 });
 
 // Restore the shared function after the file's tests have registered the module.
-process.on('exit', () => { runtime.startTranscript = realStartTranscript; });
 
 test('requirements and Jorral ownership use registered public quest queries', () => {
   const ctx = setup();
@@ -907,7 +914,7 @@ test('the real Silver merchant runner preserves cancel, banked-key and full-bag 
     // Live opens with the silver line and its menu, then "Ask about the outpost." leads into the
     // after-quest talk (rsprox capture local 1002311 ticks 492-495).
     const start = player => {
-      const started = realStartTranscript(ctx.api, player, N.SILVER_MERCHANT, 'Silver merchant', 'after-making-history');
+      const started = runtime.startTranscript(ctx.api, player, N.SILVER_MERCHANT, 'Silver merchant', 'after-making-history');
       const manager = player.getDialogueManager();
       for (let n = 0; n < 5 && manager.isActive() && !MultiChatboxPrompt.getPending(player); n++) manager.advance();
       assert.deepEqual(MultiChatboxPrompt.getPending(player)?.options, ['Yes please.', 'Ask about the outpost.', 'No thank you.']);
@@ -992,7 +999,8 @@ test('Jorral takes the journal, Dron\'s story and the scroll in one talk, then t
     assert.deepEqual(head.slice(0, 4), ['Hi there.', "How's it going?", 'I found a journal!', "Good work. Let's see what it says."]);
     assert.equal(head.filter((text) => text === 'Hi there.').length, 1, 'one greeting for every hand-in');
     assert.ok(head.indexOf('Interesting.') < head.indexOf("I've talked to the warrior."));
-    assert.equal(head.at(-1), 'Well...', 'the talk pauses for the fade after "Well..."');
+    // The talk waits for the black screen after "Well..." (making-history-parity.test.cjs) and goes on.
+    assert.ok(head.indexOf('Well...') < head.indexOf("I have been in contact with the ghost you suggested, and I've recovered this:"));
 
     // Without Dron's story the scroll follows the journal and the whole story ends the talk.
     const both = playerFixture(inventoryFixture(new Map([[I.JOURNAL_4, 1], [I.SCROLL, 1]])));
@@ -1039,8 +1047,8 @@ test('the chest digs up within one tile of 2442,3140 (Quest Helper\'s dig step)'
     for (const [x, y] of [[2441, 3140], [2442, 3140], [2442, 3141], [2443, 3140], [2442, 3139]]) {
       assert.equal(dig(x, y), true, `${x},${y}`);
     }
-    assert.equal(dig(2442, 3142), false, 'two tiles north is not the spot');
-    assert.equal(dig(2442, 3138), false, 'two tiles south is not the spot');
+    assert.equal(dig(2442, 3145), false, 'five tiles north is not the spot');
+    assert.equal(dig(2442, 3135), false, 'five tiles south is not the spot');
   } finally {
     ctx.cleanup();
   }

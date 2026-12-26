@@ -241,6 +241,8 @@ test('Current Affairs moves its stages and flags where rsprox 3467 does, and gat
   assert.equal(h.hooks.conditions[0]({ player: h.player, npcId: N.ARHEIN, stepId: 'mNhEI-' }), false);
 
   h.emit('npc-dialogue:hook', { npcId: N.ARHEIN, hook: 'quest:current-affairs:start' });
+  assert.equal(h.quest.getStage(h.player), 0);
+  shown(h.line(N.ARHEIN, "Thanks for the warning. I'll head over and see what I can do."));
   assert.equal(h.quest.getStage(h.player), 5);
 
   shown(h.line(N.COUNCILLOR_CATHERINE, 'Wait... What?'));

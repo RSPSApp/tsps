@@ -72,6 +72,7 @@ module.exports = function registerCurrentAffairsQuest(api) {
   const { Item, Skill, ItemIdentifiers, Location, NpcIdentifiers, ObjectIdentifiers } = api.core;
   const {
     questClosed,
+    questStartMessage,
     registerQuest,
     refreshQuestList,
     loadTranscripts,
@@ -132,7 +133,7 @@ module.exports = function registerCurrentAffairsQuest(api) {
   const STAGE_DUCK_GIVEN = 40;
   const STAGE_COMPLETE = 45; // capture 3467: 40 -> 45 on the Arhein completion action
 
-  const START_HOOK = "quest:current-affairs:start";
+  const START_LINE = "Thanks for the warning. I'll head over and see what I can do.";
   const AUDIT_ANSWER_ACTION = "current-affairs:audit-answer";
   const AUDIT_FINISH_ACTION = "current-affairs:audit-finish";
   const FORM_LOOKED_OVER_ID = "Gsxlse";
@@ -637,11 +638,6 @@ module.exports = function registerCurrentAffairsQuest(api) {
   // Dialogue side effects
   // ==========================================================================
 
-  function handleStartHook({ player, npcId, hook, end }) {
-    if (end || npcId !== ARHEIN_NPC_ID || hook !== START_HOOK) return;
-    if (quest.getStage(player) === 0) quest.setStage(player, STAGE_STARTED);
-  }
-
   function handleChoice(event) {
     const state = fillStates.get(event.player);
     if (event.end || !state || event.npcId !== CATHERINE_NPC_ID) return;
@@ -665,7 +661,12 @@ module.exports = function registerCurrentAffairsQuest(api) {
     const { player, npcId, text } = event;
     if (typeof text !== "string") return;
     if (npcId === ARHEIN_NPC_ID) {
-      if (text.startsWith(ARHEIN_INTRO_LINE)) {
+      if (text === START_LINE && quest.getStage(player) === 0) {
+        event.before = () => {
+          quest.setStage(player, STAGE_STARTED);
+          player.sendMessage(questStartMessage(player, PAGE));
+        };
+      } else if (text.startsWith(ARHEIN_INTRO_LINE)) {
         event.before = () => setFlag(player, ARHEIN_MET_ATTRIBUTE, VARBIT_ARHEIN_MET);
       } else if (text.startsWith(HARRY_TOLD_LINE) && quest.getStage(player) === STAGE_FORM_HANDED_IN) {
         event.before = () => quest.setStage(player, STAGE_MAYOR_NEEDED);
@@ -1406,7 +1407,6 @@ module.exports = function registerCurrentAffairsQuest(api) {
   talks.register();
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
-  api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);

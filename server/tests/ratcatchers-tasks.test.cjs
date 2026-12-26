@@ -115,12 +115,30 @@ async function upstairs(t, stage, items) {
 }
 /** The holes' tiles as clicked in 1003249 (ticks 3456-3506 and 4095). */
 const HOLE_TILES = { 10346: [3265, 3378], 10347: [3273, 3377], 10348: [3273, 3381], 10349: [3271, 3384], 10320: [3271, 3380] };
-async function use(f, itemId, objectId) {
+async function use(f, itemId, objectId, slot = f.player.getInventory().getSlotForItemId(itemId)) {
   const [x, y] = f.at(...HOLE_TILES[objectId]);
-  const slot = f.player.getInventory().getSlotForItemId(itemId);
   await h.dispatch(f, { type: "item_on_object", itemId, slot, objectId, x, y });
   for (let i = 0; i < 14 && !h.shown(f) && !f.messages.length; i++) h.tick(f);
 }
+
+for (const reverse of [false, true]) test(`poisoning cheese changes only the chosen slot (cheese first: ${reverse})`, async (t) => {
+  const f = actor(t, { stage: 8, at: [3267, 3379, 0], items: [I.VIAL, I.CHEESE, I.RAT_POISON, I.CHEESE] });
+  const inv = f.player.getInventory();
+  inv.deleteAtSlot(0);
+  const poison = { slot: 2, itemId: I.RAT_POISON };
+  const cheese = { slot: 3, itemId: I.CHEESE };
+  await h.dispatch(f, { type: "inventory_use_on", ...(reverse ? cheese : poison),
+    target: { kind: "inventory", ...(reverse ? poison : cheese) } });
+  assert.deepEqual(inv.getItems().slice(0, 4).map(item => item.getId()), [-1, I.CHEESE, I.RAT_POISON, I.POISONED_CHEESE]);
+  assert.equal(texts(f).filter(line => line === "You pour a tiny drop of rat poison on the cheese.").length, 1);
+});
+
+test("baiting a hole consumes the clicked cheese even if another comes first", async (t) => {
+  const f = await upstairs(t, 8, [I.POISONED_CHEESE, I.POISONED_CHEESE]);
+  f.messages.length = 0;
+  await use(f, I.POISONED_CHEESE, Warehouse.HOLES[0], 1);
+  assert.deepEqual(f.player.getInventory().getItems().slice(0, 2).map(item => item.getId()), [I.POISONED_CHEESE, -1]);
+});
 
 test("poisoned cheese at the four holes sets their bits, takes the cheese and ends the job with the last", async (t) => {
   const f = await upstairs(t, 8, Array(4).fill(I.POISONED_CHEESE));

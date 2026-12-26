@@ -113,8 +113,10 @@ module.exports = function attachWarehouse(api, { state, talk, cats, Scenes }) {
     const { player } = event;
     if (!player) return;
     event.handled = true;
-    player.getInventory().deleteNumber(ItemIdentifiers.CHEESE, 1);
-    player.getInventory().adds(ItemIdentifiers.POISONED_CHEESE, 1);
+    const slot = event.usedItemId === ItemIdentifiers.CHEESE ? event.usedItemSlot : event.usedWithItemSlot;
+    const inventory = player.getInventory();
+    if (inventory.getItems()[slot]?.getId() !== ItemIdentifiers.CHEESE) return;
+    inventory.setItem(slot, new Item(ItemIdentifiers.POISONED_CHEESE, 1)).refreshItems();
     player.sendMessage("You pour a tiny drop of rat poison on the cheese.");
     sound(player, SOUND.poison);
   }
@@ -134,8 +136,10 @@ module.exports = function attachWarehouse(api, { state, talk, cats, Scenes }) {
     if (itemId !== ItemIdentifiers.POISONED_CHEESE) {
       return talk.talk(player, JACK, "hooknosed-jack-before-poisoning-the-rat-holes-putting-anything-but-cheese-in-the-rat-hole");
     }
+    const inventory = player.getInventory();
+    if (inventory.getItems()[event.itemSlot]?.getId() !== itemId) return;
     busy.add(player);
-    player.getInventory().deleteNumber(ItemIdentifiers.POISONED_CHEESE, 1);
+    inventory.deleteAtSlot(event.itemSlot, 1);
     player.performAnimation(seq("human_pickupfloor"));
     player.sendMessage(PLACE);
     // Saved with the cheese it cost; the client hears of it with the player's line.

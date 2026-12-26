@@ -493,7 +493,7 @@ test("caught out five times, not in a row, completes it, and Pete says so", asyn
   assert.equal(session.stage, PRACTICE);
   assert.equal(varbit(f, "pvptut_special_attack_complete"), 1);
   assert.deepEqual([stage(f), score(f)], [4, 0]);
-  assert.equal(npcs(session)[0], kevin, "he is still the one the player was fighting");
+  assert.equal(npcs(session)[0] === kevin, true, "he is still the one the player was fighting");
   const [, , [, message]] = special.won;
   assert.equal(f.messages.includes(message), false, "Pete is heard out first");
   assert.deepEqual(await listen(f), lines(special.won));

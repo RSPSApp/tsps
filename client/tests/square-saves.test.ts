@@ -73,3 +73,11 @@ test("past the memory limit a square is stored before it is handed over, a chang
     await saves.save("a|4", square(80));
     assert.deepEqual(keys(), ["a|2", "a|1"], "a stored square makes room again");
 });
+
+test("a newer changed build of a square takes the place of the one still waiting", async (t) => {
+    const { saves, keys, idle } = setup(t, 100);
+    await saves.save("a|1~tree", square(80));
+    await saves.save("a|1~stump", square(80));
+    await idle();
+    assert.deepEqual(keys(), ["a|1~stump"]);
+});

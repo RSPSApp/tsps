@@ -202,40 +202,104 @@ test("pool skips cancelled queued jobs and forwards cancellation to a running wo
     assert.equal(cancelId, requestId, "only the dispatched job is cancelled");
 });
 
-test("full and first loc rebuilds share a worker, serialize, and retain parallel map streaming", async () => {
+/** Two workers behind a pool that, like the real one, gives a queued job to the first free worker. */
+async function twoWorkers() {
     const { RenderDataWorkerPool } = await import("../game/worker/RenderDataWorkerPool");
-    let queued = 0, scheduled = 0;
-    const pool = { queue: () => { queued++; return {}; }, scheduleWork: () => { scheduled++; } };
+    const counts = { queued: 0, scheduled: 0 };
     const log: string[] = [];
+    const gates = new Map<string, () => void>();
     const worker = (name: string) => {
-        const thread = { load: async (_loader: unknown, input: { tag: string }) => { log.push(`${name} ${input.tag}`); return input.tag; }, cancelLoad: async () => {} };
+        const thread = {
+            load: async (_loader: unknown, input: { tag: string; held?: boolean }) => {
+                log.push(`${name} ${input.tag}`);
+                if (input.held) await new Promise<void>((resolve) => gates.set(input.tag, resolve));
+                return input.tag;
+            },
+            cancelLoad: async () => {},
+        };
         return { init: Promise.resolve(thread), runningTasks: [] as Promise<unknown>[] };
     };
-    const first = worker("first"), second = worker("second");
-    const workers = [first, second] as any;
-    const pooled = new RenderDataWorkerPool(pool as any, workers, 2);
+    const workers = [worker("first"), worker("second")];
+    const waiting: (() => void)[] = [];
+    const next = () => { while (waiting.length > 0 && workers.some((w) => w.runningTasks.length === 0)) waiting.shift()!(); };
+    const pool = {
+        queue: (task: (thread: any) => Promise<unknown>) => {
+            counts.queued++;
+            const done = new Promise<unknown>((resolve, reject) => waiting.push(() => {
+                const free = workers.find((w) => w.runningTasks.length === 0)!;
+                const running = free.init.then(task);
+                free.runningTasks.push(running);
+                const release = () => { free.runningTasks = free.runningTasks.filter((t) => t !== running); next(); };
+                running.then((value) => { release(); resolve(value); }, (error) => { release(); reject(error); });
+            }));
+            done.catch(() => {});
+            next();
+            return done;
+        },
+        scheduleWork: () => { counts.scheduled++; next(); },
+    };
+    const pooled = new RenderDataWorkerPool(pool as any, workers as any, 2);
+    await Promise.resolve();
     const loader = { __type: "sdMapDataLoader" } as any;
+    const load = (mapX: number, tag: string, more: object = {}, signal?: AbortSignal) =>
+        pooled.queueLoad(loader, { mapX, mapY: 48, tag, ...more } as any, signal) as unknown as Promise<string>;
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
+    return { pool, pooled, workers, counts, log, load, loader, settle, finish: (tag: string) => gates.get(tag)!() };
+}
+
+test("a slow square never makes another wait while a worker is free", async () => {
+    const f = await twoWorkers();
+    const slow = f.load(1, "slow", { held: true });
+    for (const [mapX, tag] of [[2, "b"], [3, "c"], [4, "d"]] as const) assert.equal(await f.load(mapX, tag), tag);
+    assert.deepEqual(f.log, ["first slow", "second b", "second c", "second d"]);
+    f.finish("slow");
+    await slow;
+    assert.equal(await f.load(4, "d2"), "d2");
+    assert.equal(f.log.at(-1), "second d2", "a square goes back to the worker that has its chunks");
+    const busy = f.load(4, "d3", { held: true });
+    await f.settle();
+    await f.load(4, "d4");
+    assert.deepEqual(f.log.slice(-2), ["second d3", "first d4"], "unless that one is busy");
+    f.finish("d3");
+    await busy;
+});
+
+test("full and first loc rebuilds share a worker, serialize, and retain parallel map streaming", async () => {
+    const { RenderDataWorkerPool } = await import("../game/worker/RenderDataWorkerPool");
+    const f = await twoWorkers();
+    const { pool, pooled, loader, log } = f;
+    const [first] = f.workers;
     const square = { mapX: 26, mapY: 48 };
 
-    // A build already running on the first worker: the loc-only one waits for it.
-    let finishRunning!: () => void;
-    const running = new Promise<void>((resolve) => { finishRunning = resolve; });
-    // The pool takes a build off its worker's running tasks when it ends; so does this.
-    void running.then(() => { first.runningTasks = first.runningTasks.filter((task) => task !== running); });
-    first.runningTasks.push(running);
-    const a = pooled.queueLoad(loader, { ...square, tag: "a" } as any) as unknown as Promise<string>;
-    const b = pooled.queueLoad(loader, { ...square, locOnly: true, tag: "b" } as any) as unknown as Promise<string>;
-    assert.equal(await pooled.queueLoad(loader, { mapX: 27, mapY: 48, tag: "parallel" } as any) as unknown, "parallel");
-    assert.deepEqual(log.splice(0), ["second parallel"], "another square starts while the first worker is busy");
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    assert.deepEqual(log, [], "nothing starts while the worker is busy");
-    assert.equal(first.runningTasks.length, 3, "the reservations keep the pool from handing the worker anything else");
-    finishRunning();
+    // Both workers are busy: the full build waits for one, its loc update for the full build.
+    const held = [f.load(1, "x", { held: true }), f.load(2, "y", { held: true })];
+    await f.settle();
+    const a = f.load(26, "a", { held: true }), b = f.load(26, "b", { locOnly: true });
+    await f.settle();
+    assert.deepEqual(log.splice(0), ["first x", "second y"]);
+    f.finish("y");
+    await f.settle();
+    assert.deepEqual(log.splice(0), ["second a"], "the loc update waits for the build it changes");
+    f.finish("x");
+    assert.equal(await f.load(27, "parallel"), "parallel");
+    assert.deepEqual(log.splice(0), ["first parallel"], "another square starts meanwhile");
+    f.finish("a");
     assert.deepEqual(await Promise.all([a, b]), ["a", "b"]);
-    assert.deepEqual(log, ["first a", "first b"], "both ran on the first worker, in order");
-    assert.equal(first.runningTasks.length, 0, "reservations are released");
-    assert.ok(scheduled >= 2, "the pool is told the worker is free again");
-    assert.equal(queued, 0, "loc-only rebuilds do not go through the pool's own queue");
+    assert.deepEqual(log, ["second b"], "the loc update ran on the worker with the square's chunks");
+    await Promise.all(held);
+    await f.settle();
+    assert.ok(f.workers.every((w) => w.runningTasks.length === 0), "reservations are released");
+    assert.ok(f.counts.scheduled >= 1, "the pool is told the worker is free again");
+
+    // A failed build does not hold up its loc update.
+    const failed = new AbortController();
+    failed.abort();
+    const c = f.load(30, "c", {}, failed.signal), d = f.load(30, "d", { locOnly: true });
+    await assert.rejects(c, { name: "AbortError" });
+    assert.equal(await d, "d");
+    let queued = f.counts.queued;
+    pool.queue = () => { queued++; return {} as any; };
+    queued = 0;
 
     // Unrelated jobs retain the ordinary pool (including far squares and minimaps).
     pooled.queueLoad({} as any, { tag: "full" } as any);

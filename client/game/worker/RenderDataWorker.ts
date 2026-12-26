@@ -454,11 +454,13 @@ const worker = {
                     ? fnv(JSON.stringify([...new Set(squareNpcs.map((npc) => npc.typeId))].sort((a, b) => a - b)))
                     : "";
                 key = cacheKey(workerState.cache.info, sdInput, npcsHash, getDefinitionArchiveKey());
+                const readStart = performance.now();
                 await squareSaves.settle(key);
                 const hit = await readSquare(key);
+                const readMs = Math.round(performance.now() - readStart);
                 build.check();
                 const varsMatch = !!hit && varReadsMatch(workerState.varManager, hit.reads);
-                if (sdInput.mapProfileEnabled) console.info(`[map-profile] ${sdInput.mapX},${sdInput.mapY} stored square: ${!hit ? "none" : varsMatch ? "hit" : "vars differ"} key=${key.split("|")[1]} npcs=${npcsHash || "-"}`);
+                if (sdInput.mapProfileEnabled) console.info(`[map-profile] ${sdInput.mapX},${sdInput.mapY} stored square: ${!hit ? "none" : varsMatch ? "hit" : "vars differ"} key=${key.split("|")[1]} npcs=${npcsHash || "-"} read=${readMs}ms`);
                 if (hit && varsMatch) {
                     if (hit.chunks) getSceneChunkCache(workerState).store(getMapSquareId(sdInput.mapX, sdInput.mapY), hit.chunks);
                     // Geometry is shared across planes. Return it immediately; missing
@@ -497,14 +499,17 @@ const worker = {
                 : { result: await run(), reads: [] };
             build.check();
             const { data, transferables } = built;
+            let saveMs = 0;
             if (cacheable && shouldStore(outcome.complete, data)) {
                 const square = data as unknown as SdMapData;
                 const chunks = sdInput.farOnly ? undefined : getSceneChunkCache(workerState).geometryView(
                     getMapSquareId(sdInput.mapX, sdInput.mapY), square.loc.vertices, square.loc.indices);
+                const saveStart = performance.now();
                 await squareSaves.save(key, { data: square, reads, chunks });
+                saveMs = Math.round(performance.now() - saveStart);
             }
             if (cacheable && sdInput.mapProfileEnabled) {
-                console.info(`[map-profile] ${sdInput.mapX},${sdInput.mapY} store: ${shouldStore(outcome.complete, data) ? "written" : `skipped (complete=${outcome.complete}${BaseTypeLoader.decodeFailures.size > 0 ? `, ${BaseTypeLoader.decodeFailureSummary()}` : ""})`} reads=${reads.length}`);
+                console.info(`[map-profile] ${sdInput.mapX},${sdInput.mapY} store: ${shouldStore(outcome.complete, data) ? "written" : `skipped (complete=${outcome.complete}${BaseTypeLoader.decodeFailures.size > 0 ? `, ${BaseTypeLoader.decodeFailureSummary()}` : ""})`} reads=${reads.length} copy=${saveMs}ms`);
             }
             if (cacheable && data) {
                 dropLoadedTextures(data as unknown as SdMapData, sdInput.loadedTextureIds);

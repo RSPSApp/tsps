@@ -171,8 +171,10 @@ export function squareKey(input: SdMapLoaderInput, npcsHash = "", definitionArch
 /** Between a square's own key and the hash of the runtime changes built into it. */
 const CHANGED = "~";
 
-export function hasSceneChanges(key: string): boolean {
-    return key.includes(CHANGED, key.indexOf("|") + 1);
+/** What the keys of all changed builds of `key`'s square start with; undefined for an unchanged build. */
+export function changedVariants(key: string): string | undefined {
+    const end = key.indexOf(CHANGED, key.indexOf("|") + 1);
+    return end < 0 ? undefined : key.slice(0, end + CHANGED.length);
 }
 
 export function cachePrefix(key: string): string {
@@ -276,10 +278,12 @@ export async function readSquare(key: string): Promise<SquareEntry | undefined> 
     try {
         const db = await openDb();
         if (!db) return undefined;
-        const tx = db.transaction(["data", "meta"], "readwrite");
-        const entry = (await req(tx.objectStore("data").get(key))) as SquareEntry | undefined;
+        // Read-only, so the workers' reads after a teleport run together instead of in turn.
+        const entry = (await req(db.transaction("data", "readonly").objectStore("data").get(key))) as SquareEntry | undefined;
         if (entry) {
-            if (compactSquareGeometry(entry.data)) {
+            const compacted = compactSquareGeometry(entry.data);
+            const tx = db.transaction(compacted ? ["data", "meta"] : "meta", "readwrite");
+            if (compacted) {
                 try { tx.objectStore("data").put(entry, key); } catch {}
             }
             tx.objectStore("meta").put({ lastUsed: Date.now() }, key);
@@ -311,10 +315,10 @@ export async function writeSquare(key: string, entry: SquareEntry): Promise<void
             const all = (await req(meta.getAllKeys())) as string[];
             for (const k of all) if (!k.startsWith(prefix)) drop(k);
         }
-        if (hasSceneChanges(key)) {
+        const variants = changedVariants(key);
+        if (variants) {
             // Felled trees and opened doors make a new variant on nearly every visit. Only the last
             // one is kept, or a few busy squares would push all the others out.
-            const variants = key.slice(0, key.lastIndexOf(CHANGED) + 1);
             const all = (await req(meta.getAllKeys())) as string[];
             for (const k of all) if (k !== key && k.startsWith(variants)) drop(k);
         }

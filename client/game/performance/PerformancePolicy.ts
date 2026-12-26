@@ -54,7 +54,7 @@ export interface PerformancePolicy {
     oneMapSquarePerFrame: boolean;
     /** Map geometry a frame may upload while a teleport holds the last scene on screen. */
     heldMapUploadBytes: number;
-    /** Built squares a worker may keep a copy of, to store them once it is idle (0 = store before handing over). */
+    /** Built squares a worker may keep a copy of, to store them once it is idle (0 = store before handing over). One is up to 45 MB. */
     deferredSaveBytes: number;
     /** Build a teleport's destination while its animation plays; both scenes are in memory meanwhile. */
     prepareTeleports: boolean;
@@ -361,7 +361,7 @@ function presetValues(preset: PerformancePreset, facts: PerformanceFacts) {
                 nearbyOnlyMaps: false,
                 oneMapSquarePerFrame: false,
                 heldMapUploadBytes: 32 << 20,
-                deferredSaveBytes: 32 << 20,
+                deferredSaveBytes: 48 << 20,
                 prepareTeleports: true,
                 hudMaxHz: 0,
                 hudSizeCacheMs: 0,
@@ -389,7 +389,7 @@ function presetValues(preset: PerformancePreset, facts: PerformanceFacts) {
                 nearbyOnlyMaps: false,
                 oneMapSquarePerFrame: false,
                 heldMapUploadBytes: 64 << 20,
-                deferredSaveBytes: 64 << 20,
+                deferredSaveBytes: 96 << 20,
                 prepareTeleports: true,
                 hudMaxHz: 0,
                 hudSizeCacheMs: 0,

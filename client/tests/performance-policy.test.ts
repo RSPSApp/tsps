@@ -62,7 +62,7 @@ assert.equal(medium.maxPlayersPerMap, 64);
 assert.equal(medium.reducedOverlayWork, false);
 
 for (const [policy, uploadMb, saveMb, prepare] of [
-    [low, 8, 0, false], [medium, 32, 32, true], [policyFor(PerformanceMode.HIGH), 64, 64, true],
+    [low, 8, 0, false], [medium, 32, 48, true], [policyFor(PerformanceMode.HIGH), 64, 96, true],
     // A phone holding the old and the new scene, or copies of squares, may run out of memory.
     [policyFor(PerformanceMode.HIGH, phone), 8, 0, false],
 ] as const) {
@@ -123,7 +123,7 @@ assert.deepEqual(getWorkerPerformancePolicy(), {
     mapSquareCacheLimit: 128,
     sceneChunkMaxSquares: 2,
     sceneChunkMaxBytes: 64 << 20,
-    deferredSaveBytes: 32 << 20,
+    deferredSaveBytes: 48 << 20,
 });
 
 console.log("performance policy: tier table, Auto rule, overrides and worker payload");

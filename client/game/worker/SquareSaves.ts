@@ -1,5 +1,5 @@
 import { mapGeometrySources } from "../../render/MapGeometryUpload";
-import { hasSceneChanges, writeSquare, type SquareEntry } from "./MapSquareCache";
+import { changedVariants, writeSquare, type SquareEntry } from "./MapSquareCache";
 
 /**
  * Stores built squares once the worker has nothing to build. Storing one takes the worker 40-155 ms
@@ -9,6 +9,8 @@ import { hasSceneChanges, writeSquare, type SquareEntry } from "./MapSquareCache
  */
 export class SquareSaves {
     static readonly IDLE_MS = 500;
+    /** Between two stored squares: a build that arrives meanwhile goes first. */
+    static readonly NEXT_MS = 20;
 
     limitBytes = 0;
     private readonly waiting = new Map<string, { entry: SquareEntry; bytes: number }>();
@@ -31,10 +33,13 @@ export class SquareSaves {
 
     /** Resolves when the caller may give the entry's buffers away. */
     async save(key: string, entry: SquareEntry): Promise<void> {
+        const variants = changedVariants(key);
+        // Only a square's last changed build is stored (writeSquare): an earlier one need not wait on.
+        if (variants) for (const waiting of [...this.waiting.keys()]) if (waiting.startsWith(variants)) this.forget(waiting);
         const bytes = mapGeometrySources(entry.data, true).reduce((sum, source) => sum + source.data.byteLength, 0);
         if (this.waitingBytes + bytes > this.limitBytes) {
             // A square with runtime changes may never look like this again: not worth a wait.
-            if (!hasSceneChanges(key)) await this.write(key, entry);
+            if (!variants) await this.write(key, entry);
             return;
         }
         this.forget(key);
@@ -61,12 +66,12 @@ export class SquareSaves {
         this.waiting.delete(key);
     }
 
-    private schedule(): void {
+    private schedule(delay = SquareSaves.IDLE_MS): void {
         clearTimeout(this.timer);
         if (this.builds > 0 || this.waiting.size === 0) return;
         this.timer = setTimeout(() => {
             const [key] = this.waiting.keys();
-            void this.settle(key).then(() => this.schedule());
-        }, SquareSaves.IDLE_MS);
+            void this.settle(key).then(() => this.schedule(SquareSaves.NEXT_MS));
+        }, delay);
     }
 }

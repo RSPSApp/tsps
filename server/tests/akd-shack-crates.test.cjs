@@ -21,6 +21,7 @@ test("the crates lead to the basement without a look under the bed", async (t) =
   await h.clickObject(f, ...CRATES);
   assert.deepEqual(h.shown(f), { who: "menu", text: "Climb through it.|Leave it alone.", title: "There's a trapdoor hidden under the crates." });
   await h.choose(f, "Climb through it.");
+  h.ticks(f, 2); // the basement's scene puts the player there two ticks into its fade
   assert.ok(y(f) > 10000);
   assert.equal(h.stage(f), 82);
   assert.deepEqual(descentMessages(f), []);

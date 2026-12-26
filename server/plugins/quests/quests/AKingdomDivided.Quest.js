@@ -76,18 +76,33 @@
  * ungated in commit 77809f79), so nothing needed removing.
  *
  * Gaps / approximations (see also the final report):
- *  - Cutscenes are played as transcript dialogue plus summary messages; the
- *    cinematic camera/fade presentation is not reproduced. The Judge's fight
- *    plays on the pier as recorded (akd/Judge.AKingdomDivided.js). Xamphur's
- *    plays in a copy of the lab as recorded, from the talk overheard behind
- *    its gate on (akd/Xamphur.AKingdomDivided.js).
- *  - The Hughes house optional clue objects each give their wiki item once,
- *    but the exact per-object clue mapping is approximate.
- *  - Yama: the boss NPCs exist in the cache (14176 Yama, 14179-14185) but
- *    there is no Yama lair/boss implementation in this server, so the reward
- *    is the flag/ability only; the actual fight remains unimplemented.
- *  - The Architectural Alliance miniquest does not exist here, so both lamps
- *    are always claimable (the wiki's one-lamp exception cannot trigger).
+ *  - Cutscenes play over their transcript dialogues inside QuestScenes, from the
+ *    two rsprox.com rev 243 recordings (`832babad...` ticks 2038-3162: Kingstown,
+ *    the Fuggy earthquake, the Port confrontation; `9405d683...`: the Andrews
+ *    meeting, Fullore heading back into the castle, Martin's arrest, the Sleeping
+ *    Princess, the Disciples of Yama's sleep, the lookout meeting, Rose's Accord,
+ *    the Council's arrest and the coronation). The Judge's fight plays on the pier
+ *    as recorded (akd/Judge.AKingdomDivided.js) and Xamphur's in a copy of the lab
+ *    as recorded (akd/Xamphur.AKingdomDivided.js). Every scene ends through
+ *    Scenes.end (fade, busy, camera, controls, tabs) on its end step, on a closed
+ *    chat, on death or on logout (which saves the player at the scene's way out).
+ *    Ours: the live scenes are instance copies and these are plain scenes on the
+ *    real tiles, so tiles and cameras follow the recordings' relative layouts; the
+ *    coronation's thrown knife is one projectile packet; the Royal Accord dummy on
+ *    the lookout table and the protestors' emotes are not reproduced; the world
+ *    Fullore outside the castle is shared, so she is hidden only by the scene.
+ *  - Hughes house clues: the receipt is in akd_hughes_drawers_3, the drawers by the
+ *    bedroom door (Wiki; 832babad tick 2215), and the other two drawers hold nothing;
+ *    the skeleton's Bone is by elimination from the Wiki's clue list. Ours (no
+ *    source found: the Wiki item pages say only "searching the house", Quest Helper
+ *    has only the drawers, and the cache locs carry no clue transforms): the
+ *    order-form/confirmation cabinet split and the bath/desk/dresser/wardrobe items.
+ *  - Yama: implemented in plugins/bosses/Yama.plugin.js; entering the domain asks
+ *    quest:is-complete for a_kingdom_divided (yama/Domain.Yama.js canEnter), which
+ *    QuestRuntime answers from this quest's completion stage.
+ *  - The Architectural Alliance miniquest has no plugin here (only league-deed
+ *    references), so both lamps are always claimable; the wiki's one-lamp exception
+ *    cannot trigger.
  */
 module.exports = function registerAKingdomDividedQuest(api) {
   const {
@@ -102,9 +117,12 @@ module.exports = function registerAKingdomDividedQuest(api) {
     DialogueChainBuilder,
     ItemStatementDialogue,
     ActionDialogue,
+    Animation,
+    Graphic,
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
   const { talkMaySetOff } = require("../../world/LastClick");
+  const CameraShake = require("../../interface/CameraShake.plugin");
   const SCENE_EXIT_ATTRIBUTE = "quest.a_kingdom_divided.judge-exit";
   const { cinematicState, createQuestScenes, holdSceneClicks } = require("../QuestScenes");
   const Scenes = createQuestScenes(api, { recoveryAttribute: SCENE_EXIT_ATTRIBUTE });
@@ -113,6 +131,23 @@ module.exports = function registerAKingdomDividedQuest(api) {
   const FUNERAL_END = "tWEgbY";
   const FULLORE_RETURN = "fullore-return";
   const returningToFullore = (player) => Scenes.get(player)?.name === FULLORE_RETURN;
+  /** The transcript-driven cutscenes (header): their world clicks, Escape and tab clicks are held while they play. */
+  const KINGSTOWN_SCENE = "kingstown";
+  const PORT_SCENE = "port";
+  const ANDREWS_SCENE = "andrews";
+  const ARREST_SCENE = "arrest";
+  const PRINCESS_SCENE = "sleeping-princess";
+  const LOOKOUT_SCENE = "lookout";
+  const ACCORD_SCENE = "accord";
+  const COUNCIL_SCENE = "council";
+  const CORONATION_SCENE = "coronation";
+  const FULLORE_LEAVES_SCENE = "fullore-leaves";
+  const FULLORE_LEAVES_BOX = "qknJkn-box";
+  const WIPE_SCENE = "disciples-wipe";
+  const HELD_SCENES = new Set([KINGSTOWN_SCENE, PORT_SCENE, ANDREWS_SCENE, ARREST_SCENE, LOOKOUT_SCENE, ACCORD_SCENE, COUNCIL_SCENE, CORONATION_SCENE, WIPE_SCENE]);
+  const CUTSCENE_SCENES = new Set([...HELD_SCENES, PRINCESS_SCENE, FULLORE_LEAVES_SCENE]);
+  const cutsceneOf = (player) => { const scene = Scenes.get(player); return scene && CUTSCENE_SCENES.has(scene.name) ? scene : null; };
+  const inCutscene = (player) => HELD_SCENES.has(Scenes.get(player)?.name);
 
   const PAGE = "A Kingdom Divided";
   const FULLORE_PAGE = "Commander Fullore";
@@ -296,9 +331,45 @@ module.exports = function registerAKingdomDividedQuest(api) {
   ]);
   const LIZARDMAN_BRUTE_QUEST_ID = 10947;
   const ICE_CHUNKS_IDS = new Set([11028, 11029, 11030, 11031, 11142]);
+  // The cutscene-only forms the recordings spawn (npc.akd_*_cutscene); names are the cache's.
+  const CUTSCENE_TOMAS_ID = NpcIdentifiers.TOMAS_LAWRY_2; // 10928 akd_tomas_lawry_cutscene
+  const CUTSCENE_TOMAS_BIG_ID = NpcIdentifiers.TOMAS_LAWRY_3; // 10929 akd_tomas_lawry_cutscene_size2
+  const CUTSCENE_GINEA_ID = NpcIdentifiers.CAPTAIN_GINEA_2; // 10931 akd_ginea_cutscene
+  const CUTSCENE_SOPHIA_ID = NpcIdentifiers.SOPHIA_HUGHES_2; // 10935 akd_sophia_hughes_cutscene
+  const CUTSCENE_JUDGE_ID = NpcIdentifiers.JUDGE_OF_YAMA; // 10936 akd_judge_of_yama_cutscene
+  const CUTSCENE_MAN_ID = NpcIdentifiers.MAN_36; // 10945 akd_councillor_orson_cutscene_anon
+  const CUTSCENE_ORSON_ID = NpcIdentifiers.COUNCILLOR_ORSON_2; // 10944 akd_councillor_orson_cutscene
+  const CUTSCENE_ORSON_BODY_ID = 10946; // akd_councillor_orson_cutscene_floor
+  const CUTSCENE_MARTIN_ID = NpcIdentifiers.MARTIN_HOLT_5; // 10894 akd_martin_holt_cutscene
+  const CUTSCENE_MARTIN_BIG_ID = NpcIdentifiers.MARTIN_HOLT_6; // 10895 akd_martin_holt_cutscene_size2
+  const CUTSCENE_GUARD_ID = NpcIdentifiers.GUARD_125; // 10913 akd_guard_cutscene
+  const CUTSCENE_GUARD_2_ID = NpcIdentifiers.GUARD_126; // 10914 akd_guard_2_cutscene
+  const CUTSCENE_GUARD_ALT_ID = NpcIdentifiers.GUARD_129; // 10917 akd_guard_cutscene_alt
+  const CUTSCENE_GUARD_2_ALT_ID = NpcIdentifiers.GUARD_132; // 10920 akd_guard_4_cutscene_alt
+  const CUTSCENE_ROYAL_GUARD_ID = NpcIdentifiers.ROYAL_GUARD_3; // 10924 kourend_royal_guard_male_cutscene
+  const CUTSCENE_ROYAL_GUARD_2_ID = NpcIdentifiers.ROYAL_GUARD_4; // 10925 kourend_royal_guard_female_cutscene
+  const CUTSCENE_ANDREWS_ID = NpcIdentifiers.COUNCILLOR_ANDREWS; // 10926 akd_councillor_andrews_cutscene
+  const CUTSCENE_UNKAR_ID = NpcIdentifiers.COUNCILLOR_UNKAR; // 10960 akd_councillor_unkar_cutscene
+  const CUTSCENE_TROBIN_ID = NpcIdentifiers.LORD_TROBIN_ARCEUUS_3; // 10961 akd_trobin_arceuus_cutscene
+  const CUTSCENE_SHIRO_ID = NpcIdentifiers.LORD_SHIRO_SHAYZIEN; // 10963 akd_shiro_shayzien_cutscene
+  const CUTSCENE_SHIRO_BIG_ID = NpcIdentifiers.LORD_SHIRO_SHAYZIEN_2; // 10964 akd_shiro_shayzien_cutscene_size2
+  const CUTSCENE_KANDUR_ID = NpcIdentifiers.LORD_KANDUR_HOSIDIUS; // 10966 akd_kandur_hosidius_cutscene
+  const CUTSCENE_KANDUR_BIG_ID = NpcIdentifiers.LORD_KANDUR_HOSIDIUS_2; // 10970 akd_kandur_hosidius_cutscene_size2
+  const CUTSCENE_VULCANA_ID = NpcIdentifiers.LADY_VULCANA_LOVAKENGJ; // 10972 akd_vulcana_lovakengj_cutscene
+  const CUTSCENE_SHAUNA_ID = NpcIdentifiers.LADY_SHAUNA_PISCARILIUS_2; // 10974 akd_shauna_piscarilius_cutscene
+  const CUTSCENE_KING_ID = NpcIdentifiers.KING_KANDUR_HOSIDIUS; // 10967 akd_kandur_hosidius_king_cutscene
+  const CUTSCENE_KING_BIG_ID = NpcIdentifiers.KING_KANDUR_HOSIDIUS_2; // 10968 akd_kandur_hosidius_king_cutscene_size3
+  const CUTSCENE_KING_DOWN_ID = NpcIdentifiers.KING_KANDUR_HOSIDIUS_3; // 10969 akd_kandur_hosidius_king_cutscene_size3_alt
+  const CUTSCENE_ASSASSIN_ID = NpcIdentifiers.ASSASSIN_4; // 10942 akd_assassin_cutscene
+  const CUTSCENE_ZYANYI_ID = NpcIdentifiers.QUEEN_ZYANYI_ARKAN; // 11012 akd_zyanyi_arkan_cutscene
+  const CUTSCENE_KUALTI_IDS = [11013, 11014, 11015, 11016, 11017, 11018]; // akd_kualti_*_cutscene
+  const CUTSCENE_RACHELLE_ID = NpcIdentifiers.CAPTAIN_RACHELLE_2; // 10992 akd_rachelle_cutscene
+  const CASTLE_PROTESTER_FIRST_ID = 10993; // akd_castle_protester_1 .. akd_castle_protester_16 (11008)
+  const CASTLE_PROTESTER_COUNT = 16;
 
   // Items.
   const RECEIPT_ITEM_ID = ItemIdentifiers.RECEIPT_2; // 25793
+  const BONE_ITEM_ID = 25794; // akd_hughes_bone
   const ROSE_ITEM_ID = ItemIdentifiers.ROSE; // 25795
   const DELIVERY_CONFIRMATION_ITEM_ID = ItemIdentifiers.DELIVERY_CONFIRMATION; // 25796
   const ORDER_FORM_ITEM_ID = ItemIdentifiers.ORDER_FORM; // 25797
@@ -352,6 +423,9 @@ module.exports = function registerAKingdomDividedQuest(api) {
   // Object multi-loc parents, from this cache's map placements. The house uses
   // two parallel parent sets for the same furniture (the 4177x/4179x aliases at
   // the first-floor placements), so each entry carries the clue slot it shares.
+  // Clue mapping: the receipt is in akd_hughes_drawers_3 (41798), "the drawers by the door to the
+  // bedroom" (Wiki; recorded 832babad tick 2215); the other two drawers hold nothing. The skeleton's
+  // bone is by elimination from the Wiki's clue list; the rest follow the clue varbits (Ours, see header).
   const HUGHES_OBJECTS = new Map([
     [42431, { slot: 0, item: ROSE_ITEM_ID, name: "the roses" }],
     [42432, { slot: 1, item: ORDER_FORM_ITEM_ID, name: "a cabinet", varbit: VARBIT_HUGHES_ORDER }],
@@ -363,12 +437,12 @@ module.exports = function registerAKingdomDividedQuest(api) {
     [42436, { slot: 5, item: BLOODY_KNIFE_ITEM_ID, name: "the dresser" }],
     [42437, { slot: 6, item: CULTIST_ROBE_ITEM_ID, name: "the wardrobe" }],
     [41794, { slot: 6, item: CULTIST_ROBE_ITEM_ID, name: "the wardrobe" }],
-    [42438, { slot: 7, item: RECEIPT_ITEM_ID, name: "the drawers" }],
-    [41797, { slot: 7, item: RECEIPT_ITEM_ID, name: "the drawers" }],
+    [42438, { slot: 11, item: null, name: "the drawers" }],
+    [41797, { slot: 11, item: null, name: "the drawers" }],
     [41798, { slot: 7, item: RECEIPT_ITEM_ID, name: "the drawers" }],
     [42439, { slot: 8, item: null, name: "the bed" }],
     [42440, { slot: 9, item: null, name: "the table" }],
-    [42441, { slot: 10, item: null, name: "the skeleton" }],
+    [42441, { slot: 10, item: BONE_ITEM_ID, name: "the skeleton" }],
   ]);
   const HUGHES_DRAWERS_SLOT = 7;
   const HUGHES_JUDGE_PORTAL_ID = 42442; // (1823,3684,0) Port Piscarilius re-entry
@@ -412,7 +486,8 @@ module.exports = function registerAKingdomDividedQuest(api) {
   const XAMPHUR_LAB_TILE = { x: 3032, y: 5938, z: 0 };
   /** Outside the temple door. */
   const XAMPHUR_EXIT = [1323, 10079, 0];
-  const CHASM_FOREST_TILE = { x: 1404, y: 3660, z: 0 };
+  /** Where the Disciples leave the player asleep (recorded 9405d683 tick 13761). */
+  const WIPE_TILE = [1449, 3630, 0];
   const KOUREND_CASTLE_RESPAWN = { x: 1634, y: 3679, z: 0 };
 
   const KANDUR_BASEMENT_TILE = { x: 1568, y: 9955, z: 0 };
@@ -1128,6 +1203,11 @@ module.exports = function registerAKingdomDividedQuest(api) {
     const { player, npcId } = event;
     if (!player || typeof player.getAttribute !== "function") return false;
     if (event.clickType !== undefined && event.clickType !== 1) return false;
+    // The Andrews meeting at stage 24 plays over its cutscene; the generic dialogue still plays it.
+    if ((npcId === CUTSCENE_ANDREWS_ID || npcId === NpcIdentifiers.COUNCILLOR_ANDREWS_2) &&
+      stageOf(player) >= STAGE_JUDGE_DEAD && stageOf(player) < STAGE_FULLORE_OUTSIDE && !Scenes.get(player)) {
+      beginAndrews(player);
+    }
     if (!isStoryNpc(npcId)) return false;
     const stage = stageOf(player);
 
@@ -1151,6 +1231,15 @@ module.exports = function registerAKingdomDividedQuest(api) {
       if (stage >= STAGE_COMPLETE) {
         event.handled = true;
         handleFullorePostQuest(player, npcId);
+        return true;
+      }
+      // A return cut short leaves the player by her in the basement: talking to her plays it from "You're back.",
+      // funeral and all, rather than the bare conversation.
+      const at = player.getLocation();
+      if (stage >= STAGE_NOTES_READ && stage < STAGE_HOUSES && !Scenes.get(player) &&
+        inZone(BASEMENT_ZONE, { x: at.getX(), y: at.getY(), z: at.getZ() })) {
+        event.handled = true;
+        returnToFullore(player, false);
         return true;
       }
       const variant = fulloreVariant(player, npcId);
@@ -1299,11 +1388,9 @@ module.exports = function registerAKingdomDividedQuest(api) {
       player.sendMessage("You agree to help Martin Holt investigate the disappearance of Councillor Hughes.");
       return;
     }
-    if (FULLORE_STORY_IDS.has(npcId) && option === "Let's get going." && stage < STAGE_HOUSE) {
-      if (!talkMaySetOff(event)) return;
-      player.moveTo(new Location(HUGHES_HOUSE_TILE.x, HUGHES_HOUSE_TILE.y, HUGHES_HOUSE_TILE.z));
-      quest.setStage(player, STAGE_HOUSE);
-      player.sendMessage("Commander Fullore leads you to Councillor Hughes' house.");
+    if (FULLORE_STORY_IDS.has(npcId) && option === "Let's do this." && stage >= STAGE_ACCORD && stage < STAGE_ARREST &&
+      countAttribute(player, KANDUR_ACCORD_ATTRIBUTE)) {
+      beginCouncil(player);
       return;
     }
     if (npcId === FUGGY_ID && /Ship|ship|which/i.test(String(option))) {
@@ -1359,6 +1446,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
       text = text.replace(/\[player name\]/gi, String(player.getDisplayName?.() ?? ""));
       event.text = text;
     }
+    handleCutsceneLine(player, text);
 
     // Once the accord cutscene has sent the player to gather the five Houses,
     // their invite conversations mark each leader as on their way.
@@ -1431,10 +1519,15 @@ module.exports = function registerAKingdomDividedQuest(api) {
         player.sendMessage("The Deeper Lode is the pub in Lovakengj, north-west of Kingstown.");
         return;
       }
-      if (text.includes("Rose. If she's still alive, then she's the key to the truth.")) {
-        advance(player, STAGE_FULLORE_OUTSIDE);
-        return;
-      }
+      return;
+    }
+    if (npcId === FUGGY_ID && text.includes("The ground shakes")) {
+      // Recorded (832babad tick 2438): axes 0-2 shake at random 8, stopped four ticks later.
+      const sender = player.getPacketSender();
+      for (const axis of [0, 1, 2]) CameraShake.send(sender, "atmospheric", axis, 8, 0, 0);
+      Scenes.later(player, 4, () => {
+        for (const axis of [0, 1, 2]) CameraShake.send(sender, "atmospheric", axis, 0, 0, 0);
+      });
       return;
     }
 
@@ -1539,9 +1632,704 @@ module.exports = function registerAKingdomDividedQuest(api) {
     }
   }
 
+  // ==========================================================================
+  // Dialogue cutscenes: the transcript dialogues play inside QuestScenes; their
+  // action steps (begin/transition/end) drive the staging, as the recordings show.
+  // Holds use the dialogue's `wait(resume)` so a beat plays out before the next line.
+  // Every exit (end action, dialogue closed early by the watchdog, death, logout)
+  // restores the camera, controls, tabs and fade through Scenes.end/beforeEnd.
+  // ==========================================================================
+
+  const CAMERA_SNAP = { rate: 232, rate2: 100 }; // the recordings' cutscenes-open shot
+
+  const atTile = (player) => { const at = player.getLocation(); return [at.getX(), at.getY(), at.getZ()]; };
+
+  function openCutscene(player, name, bounds, { exit = null, abort = null, rules = {} } = {}) {
+    if (Scenes.get(player) || player.getHitpoints() <= 0) return null;
+    const [x, y, z] = atTile(player);
+    // The talk tile stays in bounds: leaving a scene's tiles ends it, and the player waits there until the first shot.
+    const scene = Scenes.open(player, name, [...bounds, [x - 1, x + 1, y - 1, y + 1, z]], {
+      ...rules,
+      beforeEnd() {
+        Scenes.closeFade(player);
+        player.getPacketSender().sendVarbit(VARBIT_BUSY, 0);
+        // A beat's idle entry would otherwise hold the chat with nothing left to release it.
+        if (scene.data.waiting) player.getDialogueManager().reset();
+      },
+    });
+    scene.data = { exit, abort: abort ?? exit, waiting: false, done: false, walk: 0 };
+    player.getPacketSender().sendVarbit(VARBIT_BUSY, 1);
+    Scenes.controls(player, true, true);
+    Scenes.fade(player, true);
+    watchCutscene(scene);
+    return scene;
+  }
+
+  /** If the dialogue closes without its end action (natural end, Escape where not held), the scene still closes. */
+  function watchCutscene(scene) {
+    const player = scene.owner;
+    let closed = 0;
+    const poll = () => {
+      if (Scenes.get(player) !== scene || scene.data.done) return;
+      if (Scenes.chatOpen(player)) closed = 0;
+      else if (++closed >= 2) return abortCutscene(player);
+      Scenes.later(scene, 1, poll);
+    };
+    Scenes.later(scene, 1, poll);
+  }
+
+  /** Fade out, move to the exit tile, end the scene and fade back in. No exit tile: end at once (the Judge's pier takes over). */
+  function finishCutscene(player, scene, exitTile, { cycles = 50 } = {}) {
+    if (!scene || Scenes.get(player) !== scene || scene.data.done) return;
+    scene.data.done = true;
+    if (!exitTile) {
+      Scenes.end(player, false);
+      return;
+    }
+    Scenes.fade(player, true, cycles);
+    Scenes.later(scene, 2, () => {
+      if (Scenes.get(player) !== scene) return;
+      if (player.getHitpoints() > 0) Scenes.place(player, exitTile);
+      Scenes.end(player, false);
+      Scenes.fade(player, false);
+    });
+  }
+
+  function abortCutscene(player) {
+    const scene = cutsceneOf(player);
+    if (scene) finishCutscene(player, scene, scene.data.abort);
+  }
+
+  /** Hold the conversation `ticks` while `fn` stages the beat, then carry on. A scene that ends first drops the held chat (beforeEnd). */
+  function beat(scene, event, ticks, fn) {
+    const player = scene.owner;
+    event.handled = true;
+    event.wait = (resume) => {
+      scene.data.waiting = true;
+      Scenes.later(scene, ticks, () => {
+        if (Scenes.get(player) !== scene || scene.data.done || player.getHitpoints() <= 0) return;
+        fn();
+        scene.data.waiting = false;
+        resume();
+      });
+    };
+  }
+
+  /** A later shot of the scene; none moves a player who is dying (the death then ends the scene). */
+  function shot(scene, ticks, fn) {
+    Scenes.later(scene, ticks, () => { if (scene.owner.getHitpoints() > 0) fn(); });
+  }
+
+  /**
+   * The player walks a recorded step. The scene's controls block movement, under which a walk never starts, so
+   * movement is let go for the walk and held again once the path is spent; `delay` waits out a placement this tick.
+   */
+  function walkPlayer(scene, tile, delay = 0) {
+    const player = scene.owner;
+    const walk = ++scene.data.walk;
+    const queue = player.getMovementQueue();
+    const start = () => {
+      if (Scenes.get(player) !== scene || scene.data.walk !== walk) return;
+      queue.reset().setBlockMovement(false);
+      Scenes.walk(player, tile);
+      let ticks = 0;
+      const hold = () => {
+        if (Scenes.get(player) !== scene || scene.data.walk !== walk) return;
+        if (queue.size() > 0 && ++ticks < 30) return Scenes.later(scene, 1, hold);
+        queue.reset().setBlockMovement(true);
+      };
+      Scenes.later(scene, 1, hold);
+    };
+    if (delay > 0) Scenes.later(scene, delay, start);
+    else start();
+  }
+
+  /** Live ends the basement cutscene on any click outside the chatbox and puts the player back in the shack (Wiki). */
+  function handleBasementClick({ player }) {
+    if (!player || Scenes.get(player)?.name !== PRINCESS_SCENE) return;
+    player.getDialogueManager().reset();
+    abortCutscene(player);
+  }
+
+  function sceneActor(scene, id, tile, faceTile) {
+    return Scenes.actor(scene, id, tile, faceTile);
+  }
+
+  function clearSceneActors(scene) {
+    for (const npc of [...scene.actors]) Scenes.removeActor(scene, npc);
+  }
+
+  // --- Beginnings -----------------------------------------------------------
+
+  function enterKingstown(player, event) {
+    const scene = openCutscene(player, KINGSTOWN_SCENE, [[1600, 1692, 3655, 3692, 0]], { exit: [1677, 3674, 0] });
+    if (!scene) return;
+    beat(scene, event, 2, () => {
+      Scenes.place(player, [1668, 3673, 0]);
+      Scenes.face(player, [1675, 3673]);
+      sceneActor(scene, NpcIdentifiers.COMMANDER_FULLORE_2, [1668, 3674, 0], [1675, 3674]);
+      sceneActor(scene, CUTSCENE_TOMAS_ID, [1677, 3674, 0], [1677, 3673]);
+      sceneActor(scene, CUTSCENE_GINEA_ID, [1677, 3673, 0], [1677, 3674]);
+      Scenes.camera(player, [1683, 3672, 470], [1672, 3675, 270], CAMERA_SNAP);
+      Scenes.fade(player, false);
+    });
+  }
+
+  function enterPort(player, event) {
+    const scene = openCutscene(player, PORT_SCENE, [[1804, 1844, 3676, 3704, 0]], { rules: { musicTrack: 450 } });
+    if (!scene) return;
+    beat(scene, event, 2, () => {
+      Scenes.place(player, [1824, 3690, 0]);
+      Scenes.face(player, [1814, 3689]);
+      scene.data.fullore = sceneActor(scene, NpcIdentifiers.COMMANDER_FULLORE_2, [1814, 3689, 0], [1824, 3689]);
+      Scenes.camera(player, [1815, 3683, 660], [1824, 3704, 220], CAMERA_SNAP);
+      Scenes.camera(player, [1824, 3683, 660], [1824, 3704, 220], { rate: 3, rate2: 0 }, { rate: 1, rate2: 0 });
+      Scenes.fade(player, false);
+    });
+  }
+
+  function beginAndrews(player) {
+    const scene = openCutscene(player, ANDREWS_SCENE, [[1600, 1630, 3660, 3692, 0]], { exit: [1615, 3669, 0] });
+    if (!scene) return;
+    shot(scene, 2, () => {
+      Scenes.place(player, [1620, 3669, 0]);
+      Scenes.face(player, [1618, 3669]);
+      scene.data.fullore = sceneActor(scene, NpcIdentifiers.COMMANDER_FULLORE_2, [1613, 3668, 0], [1613, 3670]);
+      scene.data.andrews = sceneActor(scene, CUTSCENE_ANDREWS_ID, [1613, 3670, 0], [1613, 3668]);
+      Scenes.camera(player, [1621, 3669, 490], [1611, 3669, 290], CAMERA_SNAP);
+    });
+    Scenes.later(scene, 4, () => {
+      Scenes.fade(player, false);
+      walkPlayer(scene, [1615, 3669, 0]);
+    });
+  }
+
+  function beginArrest(player) {
+    const scene = openCutscene(player, ARREST_SCENE, [[1760, 1790, 3670, 3695, 0], [1760, 1790, 3670, 3695, 1]], { exit: [1772, 3683, 1] });
+    if (scene) {
+      shot(scene, 2, () => {
+        Scenes.place(player, [1770, 3683, 1]);
+        Scenes.face(player, [1772, 3683]);
+      });
+    }
+    play(player, 10890, "kourend-s-last-princess-martin-s-arrest");
+  }
+
+  function enterBasement(player) {
+    const scene = openCutscene(player, PRINCESS_SCENE, [[1270, 1292, 3752, 3772, 0], [1175, 1205, 10250, 10285, 0]],
+      { exit: [1187, 10264, 0], abort: [SHACK_LANDING.x, SHACK_LANDING.y, 0] });
+    if (!scene) return false;
+    shot(scene, 2, () => {
+      Scenes.place(player, [1182, 10264, 0]);
+      Scenes.face(player, [1184, 10264]);
+      scene.data.orson = sceneActor(scene, CUTSCENE_MAN_ID, [1188, 10271, 0], [1188, 10273]);
+      Scenes.camera(player, [1191, 10264, 400], [1181, 10264, 200], CAMERA_SNAP);
+    });
+    Scenes.later(scene, 4, () => {
+      Scenes.fade(player, false);
+      walkPlayer(scene, [1185, 10264, 0]);
+    });
+    return true;
+  }
+
+  function enterLookout(player, event) {
+    const scene = openCutscene(player, LOOKOUT_SCENE, [[1580, 1600, 3515, 3535, 0], [1555, 1585, 9945, 9970, 0]], { exit: atTile(player) });
+    if (!scene) return;
+    beat(scene, event, 2, () => {
+      Scenes.place(player, [1565, 9951, 0]);
+      Scenes.face(player, [1566, 9953]);
+      const face = [1566, 9953];
+      scene.data.actors = {
+        shayzien: sceneActor(scene, CUTSCENE_SHIRO_ID, [1568, 9953, 0], face),
+        trobin: sceneActor(scene, CUTSCENE_TROBIN_ID, [1568, 9955, 0], face),
+        vulcana: sceneActor(scene, CUTSCENE_VULCANA_ID, [1564, 9955, 0], face),
+        orson: sceneActor(scene, CUTSCENE_ORSON_ID, [1562, 9953, 0], face),
+        kandur: sceneActor(scene, CUTSCENE_KANDUR_ID, [1566, 9956, 0], face),
+        fullore: sceneActor(scene, NpcIdentifiers.COMMANDER_FULLORE_2, [1567, 9951, 0], face),
+        shauna: sceneActor(scene, CUTSCENE_SHAUNA_ID, [1569, 9951, 0], face),
+      };
+      Scenes.camera(player, [1558, 9954, 780], [1566, 9953, 80], CAMERA_SNAP);
+      Scenes.fade(player, false);
+    });
+  }
+
+  function enterAccordOutdoors(player, event) {
+    const scene = openCutscene(player, ACCORD_SCENE, [[1578, 1600, 3512, 3540, 0], [1555, 1585, 9945, 9970, 0]], { exit: atTile(player) });
+    if (!scene) return;
+    beat(scene, event, 2, () => {
+      Scenes.place(player, [1589, 3522, 0]);
+      Scenes.face(player, [1592, 3522]);
+      scene.data.fullore = sceneActor(scene, NpcIdentifiers.COMMANDER_FULLORE_2, [1589, 3523, 0], [1592, 3523]);
+      scene.data.body = sceneActor(scene, CUTSCENE_ORSON_BODY_ID, [1594, 3522, 0], [1594, 3523]);
+      Scenes.camera(player, [1584, 3520, 900], [1594, 3523, 5], CAMERA_SNAP);
+      Scenes.fade(player, false);
+      walkPlayer(scene, [1592, 3522, 0], 1);
+      Scenes.walk(scene.data.fullore, [1592, 3523, 0]);
+    });
+  }
+
+  function beginCouncil(player) {
+    const scene = openCutscene(player, COUNCIL_SCENE, [[1618, 1652, 3668, 3700, 0], [1602, 1624, 3666, 3680, 1]], { exit: atTile(player) });
+    if (!scene) return;
+    shot(scene, 2, () => {
+      Scenes.place(player, [1634, 3692, 0]);
+      Scenes.face(player, [1634, 3684]);
+      const guardIds = [10915, 10914, 10913, 10915, 10916, 10913, 10914, 10916];
+      scene.data.actors = {};
+      guardIds.forEach((id, i) => {
+        scene.data.actors[`guard${i}`] = sceneActor(scene, id, [1628 + i, 3680, 0], [1628 + i, 3684]);
+      });
+      for (let i = 0; i < CASTLE_PROTESTER_COUNT; i++) {
+        const x = 1626 + (i % 8) * 2, y = 3683 + Math.floor(i / 8) * 2;
+        scene.data.actors[`protester${i}`] = sceneActor(scene, CASTLE_PROTESTER_FIRST_ID + i, [x, y, 0], [x, 3680]);
+      }
+      scene.data.rachelle = sceneActor(scene, CUTSCENE_RACHELLE_ID, [1634, 3681, 0], [1634, 3684]);
+      Scenes.camera(player, [1626, 3688, 700], [1634, 3682, 600], CAMERA_SNAP);
+    });
+    Scenes.later(scene, 4, () => Scenes.fade(player, false));
+  }
+
+  function enterCoronation(player, event) {
+    const scene = openCutscene(player, CORONATION_SCENE, [[1618, 1660, 3676, 3702, 0], [1606, 1624, 3668, 3680, 1]],
+      { exit: [1617, 3669, 0], abort: atTile(player), rules: { musicTrack: 697 } });
+    if (!scene) return;
+    beat(scene, event, 2, () => {
+      Scenes.place(player, [1652, 3688, 0]);
+      Scenes.face(player, [1642, 3688]);
+      const centre = [1636, 3688];
+      scene.data.actors = {
+        king: sceneActor(scene, CUTSCENE_KING_ID, [1630, 3688, 0], [1640, 3688]),
+        zyanyi: sceneActor(scene, CUTSCENE_ZYANYI_ID, [1633, 3688, 0], [1630, 3688]),
+        martin: sceneActor(scene, CUTSCENE_MARTIN_ID, [1648, 3688, 0], [1640, 3688]),
+        trobin: sceneActor(scene, CUTSCENE_TROBIN_ID, [1641, 3681, 0], centre),
+        fullore: sceneActor(scene, NpcIdentifiers.COMMANDER_FULLORE_2, [1633, 3680, 0], centre),
+        roald: sceneActor(scene, NpcIdentifiers.KING_ROALD_6, [1644, 3691, 0], centre),
+        amik: sceneActor(scene, NpcIdentifiers.SIR_AMIK_VARZE_6, [1645, 3692, 0], centre),
+        tiffy: sceneActor(scene, NpcIdentifiers.SIR_TIFFY_CASHIEN_6, [1635, 3698, 0], centre),
+        lathas: sceneActor(scene, NpcIdentifiers.KING_LATHAS_4, [1646, 3682, 0], centre),
+        horacio: sceneActor(scene, NpcIdentifiers.DUKE_HORACIO_4, [1641, 3685, 0], centre),
+        ellamaria: sceneActor(scene, NpcIdentifiers.QUEEN_ELLAMARIA_2, [1641, 3686, 0], centre),
+        artur: sceneActor(scene, NpcIdentifiers.ARTUR_HOSIDIUS_3, [1630, 3681, 0], centre),
+        asteros: sceneActor(scene, NpcIdentifiers.ASTEROS_ARCEUUS_3, [1633, 3695, 0], centre),
+        pandur: sceneActor(scene, NpcIdentifiers.PANDUR_HOSIDIUS, [1630, 3695, 0], centre),
+        elena: sceneActor(scene, NpcIdentifiers.ELENA_HOSIDIUS_2, [1630, 3696, 0], centre),
+        vulcana: sceneActor(scene, CUTSCENE_VULCANA_ID, [1641, 3695, 0], centre),
+        shauna: sceneActor(scene, CUTSCENE_SHAUNA_ID, [1645, 3682, 0], centre),
+        ginea: sceneActor(scene, CUTSCENE_GINEA_ID, [1632, 3679, 0], centre),
+      };
+      CUTSCENE_KUALTI_IDS.forEach((id, i) => {
+        scene.data.actors[`kualti${i}`] = sceneActor(scene, id, [1634, 3685 + i, 0], [1630, 3688]);
+      });
+      Scenes.camera(player, [1656, 3688, 900], [1642, 3688, 300], CAMERA_SNAP);
+      Scenes.fade(player, false);
+    });
+  }
+  // --- Port confrontation ---------------------------------------------------
+
+  function portHughesArrives(player, scene) {
+    const hughes = sceneActor(scene, CUTSCENE_SOPHIA_ID, [1810, 3689, 0], [1819, 3689]);
+    scene.data.hughes = hughes;
+    Scenes.walk(hughes, [1819, 3689, 0]);
+    scene.rules.musicTrack = 701; // Confrontation (recorded)
+    player.getPacketSender().sendSong(701);
+    Scenes.camera(player, [1832, 3690, 680], [1815, 3690, 40], { rate: 3, rate2: 0 }, { rate: 2, rate2: 0 });
+  }
+
+  function portHughesCasts(scene) {
+    const hughes = scene.data.hughes;
+    if (!hughes) return;
+    hughes.performAnimation(new Animation(1979)); // zaros_vertical_casting
+    hughes.performGraphic(Graphic.delayed(1912, 30, 56)); // akd_judge_summon
+  }
+
+  function portHughesBurns(player, scene) {
+    const hughes = scene.data.hughes;
+    if (!hughes) return;
+    hughes.performAnimation(new Animation(8644)); // drakan_incinerate_death
+    hughes.performGraphic(new Graphic(1813)); // drakan_incinerate_death spotanim
+    Scenes.later(scene, 3, () => {
+      Scenes.removeActor(scene, hughes);
+      const judge = sceneActor(scene, CUTSCENE_JUDGE_ID, [1818, 3688, 0], [1824, 3688]);
+      judge.performAnimation(new Animation(4681)); // demon_update_appear
+    });
+  }
+
+  // --- Martin's arrest --------------------------------------------------------
+
+  function arrestBalcony(player, scene, event) {
+    beat(scene, event, 2, () => {
+      Scenes.camera(player, [1775, 3677, 500], [1771, 3685, 300], CAMERA_SNAP);
+      Scenes.fade(player, false);
+      walkPlayer(scene, [1772, 3683, 1]);
+    });
+  }
+
+  function arrestGround(player, scene) {
+    Scenes.place(player, [1772, 3683, 0]);
+    Scenes.face(player, [1779, 3682]);
+    scene.data.tomas = sceneActor(scene, CUTSCENE_TOMAS_BIG_ID, [1783, 3682, 0], [1776, 3682]);
+    scene.data.martin = sceneActor(scene, CUTSCENE_MARTIN_BIG_ID, [1779, 3682, 0], [1787, 3682]);
+    sceneActor(scene, CUTSCENE_GUARD_2_ID, [1784, 3684, 0], [1779, 3683]);
+    sceneActor(scene, CUTSCENE_GUARD_ID, [1784, 3681, 0], [1779, 3682]);
+    Scenes.camera(player, [1785, 3673, 750], [1782, 3683, 20], CAMERA_SNAP);
+  }
+
+  // --- The Sleeping Princess --------------------------------------------------
+
+  function princessPans(player, scene, event) {
+    beat(scene, event, 6, () => {
+      Scenes.camera(player, [1186, 10269, 400], [1186, 10259, 200], { rate: 5, rate2: 0 });
+    });
+  }
+
+  function princessManAppears(scene, event) {
+    beat(scene, event, 3, () => {
+      const player = scene.owner;
+      Scenes.camera(player, [1181, 10264, 400], [1191, 10264, 200], { rate: 5, rate2: 0 });
+      if (scene.data.orson) Scenes.walk(scene.data.orson, [1188, 10266, 0]);
+    });
+  }
+
+  function princessFulloreArrives(player, scene, event) {
+    beat(scene, event, 2, () => {
+      Scenes.fade(player, true);
+      shot(scene, 2, () => {
+        Scenes.place(player, [1186, 10265, 0]);
+        Scenes.face(player, [1188, 10265]);
+        if (scene.data.orson) Scenes.removeActor(scene, scene.data.orson);
+        scene.data.orson = sceneActor(scene, CUTSCENE_ORSON_ID, [1188, 10271, 0], [1188, 10273]);
+        scene.data.fullore = sceneActor(scene, NpcIdentifiers.COMMANDER_FULLORE_2, [1186, 10263, 0], [1188, 10263]);
+        Scenes.camera(player, [1183, 10264, 800], [1190, 10264, 20], CAMERA_SNAP);
+        Scenes.fade(player, false);
+        walkPlayer(scene, [1188, 10265, 0], 1);
+        Scenes.walk(scene.data.fullore, [1188, 10263, 0]);
+        Scenes.later(scene, 10, () => Scenes.camera(player, [1183, 10262, 400], [1192, 10267, 380], CAMERA_SNAP));
+      });
+    });
+  }
+
+  function princessOrsonOut(scene) {
+    if (scene.data.orson) Scenes.walk(scene.data.orson, [1188, 10266, 0]);
+    walkPlayer(scene, [1187, 10264, 0]);
+  }
+
+  // --- Rose's Accord ------------------------------------------------------------
+
+  function accordBasement(player, scene, event) {
+    beat(scene, event, 2, () => {
+      Scenes.fade(player, true);
+      shot(scene, 2, () => {
+        clearSceneActors(scene);
+        Scenes.place(player, [1565, 9951, 0]);
+        Scenes.face(player, [1566, 9953]);
+        const face = [1566, 9953];
+        scene.data.actors = {
+          trobin: sceneActor(scene, CUTSCENE_TROBIN_ID, [1568, 9955, 0], face),
+          vulcana: sceneActor(scene, CUTSCENE_VULCANA_ID, [1565, 9955, 0], face),
+          fullore: sceneActor(scene, NpcIdentifiers.COMMANDER_FULLORE_2, [1567, 9951, 0], face),
+          shauna: sceneActor(scene, CUTSCENE_SHAUNA_ID, [1569, 9951, 0], face),
+        };
+        Scenes.camera(player, [1558, 9954, 780], [1566, 9953, 80], CAMERA_SNAP);
+        Scenes.fade(player, false);
+      });
+    });
+  }
+
+  function accordLeadersArrive(scene) {
+    const shayzien = sceneActor(scene, CUTSCENE_SHIRO_ID, [1564, 9950, 0], [1564, 9953]);
+    Scenes.walk(shayzien, [1568, 9950, 0]);
+    Scenes.walk(shayzien, [1568, 9953, 0]);
+    const kandur = sceneActor(scene, CUTSCENE_KANDUR_ID, [1564, 9950, 0], [1564, 9953]);
+    Scenes.walk(kandur, [1564, 9953, 0]);
+    scene.data.actors.shayzien = shayzien;
+    scene.data.actors.kandur = kandur;
+  }
+
+  // --- The Council's arrest -----------------------------------------------------
+
+  function councilLeadersArrive(scene) {
+    const shayzien = sceneActor(scene, CUTSCENE_SHIRO_ID, [1622, 3686, 0], [1631, 3686]);
+    const kandur = sceneActor(scene, CUTSCENE_KANDUR_ID, [1622, 3688, 0], [1631, 3688]);
+    const fullore = sceneActor(scene, NpcIdentifiers.COMMANDER_FULLORE_2, [1622, 3690, 0], [1631, 3690]);
+    Scenes.walk(shayzien, [1631, 3686, 0]);
+    Scenes.walk(kandur, [1631, 3688, 0]);
+    Scenes.walk(fullore, [1631, 3690, 0]);
+    walkPlayer(scene, [1634, 3686, 0]);
+    Scenes.camera(player, [1639, 3684, 460], [1634, 3686, 160], CAMERA_SNAP);
+  }
+
+  function councilMeeting(player, scene, event) {
+    beat(scene, event, 2, () => {
+      Scenes.fade(player, true, 30);
+      shot(scene, 2, () => {
+        clearSceneActors(scene);
+        Scenes.place(player, [1607, 3674, 1]);
+        Scenes.face(player, [1613, 3674]);
+        const actors = {
+          kandur: sceneActor(scene, CUTSCENE_KANDUR_BIG_ID, [1608, 3673, 1], [1614, 3673]),
+          shayzien: sceneActor(scene, CUTSCENE_SHIRO_BIG_ID, [1608, 3672, 1], [1614, 3672]),
+          andrews: sceneActor(scene, CUTSCENE_ANDREWS_ID, [1619, 3673, 1], [1616, 3673]),
+          unkar: sceneActor(scene, CUTSCENE_UNKAR_ID, [1620, 3674, 1], [1616, 3673]),
+          guardA: sceneActor(scene, CUTSCENE_GUARD_ALT_ID, [1616, 3676, 1], [1616, 3673]),
+          guardB: sceneActor(scene, CUTSCENE_GUARD_2_ALT_ID, [1616, 3670, 1], [1616, 3673]),
+          royalA: sceneActor(scene, CUTSCENE_ROYAL_GUARD_ID, [1618, 3672, 1], [1616, 3672]),
+          royalB: sceneActor(scene, CUTSCENE_ROYAL_GUARD_2_ID, [1618, 3674, 1], [1616, 3674]),
+          fullore: sceneActor(scene, NpcIdentifiers.COMMANDER_FULLORE_2, [1607, 3672, 1], [1613, 3672]),
+          trobin: sceneActor(scene, CUTSCENE_TROBIN_ID, [1606, 3672, 1], [1612, 3672]),
+          vulcana: sceneActor(scene, CUTSCENE_VULCANA_ID, [1606, 3673, 1], [1612, 3673]),
+          shauna: sceneActor(scene, CUTSCENE_SHAUNA_ID, [1606, 3674, 1], [1612, 3674]),
+        };
+        scene.data.actors = actors;
+        Scenes.walk(actors.kandur, [1609, 3673, 1]);
+        Scenes.walk(actors.shayzien, [1609, 3672, 1]);
+        Scenes.walk(actors.fullore, [1608, 3672, 1]);
+        Scenes.walk(actors.trobin, [1607, 3672, 1]);
+        Scenes.walk(actors.vulcana, [1607, 3673, 1]);
+        Scenes.walk(actors.shauna, [1607, 3674, 1]);
+        walkPlayer(scene, [1608, 3674, 1], 1);
+        Scenes.camera(player, [1608, 3671, 490], [1621, 3674, 190], CAMERA_SNAP);
+        Scenes.fade(player, false);
+      });
+    });
+  }
+
+  function councilGuardsLeave(scene) {
+    const { royalA, royalB } = scene.data.actors ?? {};
+    if (royalA) Scenes.walk(royalA, [1618, 3682, 1]);
+    if (royalB) Scenes.walk(royalB, [1618, 3684, 1]);
+    Scenes.later(scene, 10, () => {
+      if (royalA) Scenes.removeActor(scene, royalA);
+      if (royalB) Scenes.removeActor(scene, royalB);
+    });
+  }
+
+  function councilKnockout(scene) {
+    const { guardA, andrews } = scene.data.actors ?? {};
+    if (guardA) {
+      Scenes.face(guardA, [1619, 3673]);
+      guardA.performAnimation(new Animation(422)); // human_unarmedpunch
+    }
+    if (andrews) {
+      Scenes.later(scene, 1, () => andrews.performAnimation(new Animation(9101))); // human_death_loop
+    }
+  }
+
+  // --- Coronation ---------------------------------------------------------------
+
+  function coronationThrone(player, scene, event) {
+    beat(scene, event, 2, () => {
+      Scenes.fade(player, true);
+      shot(scene, 2, () => {
+        clearSceneActors(scene);
+        Scenes.place(player, [1612, 3673, 1]);
+        Scenes.face(player, [1615, 3673]);
+        scene.data.king = sceneActor(scene, CUTSCENE_KING_ID, [1620, 3673, 1], [1614, 3673]);
+        Scenes.camera(player, [1612, 3670, 490], [1621, 3671, 190], CAMERA_SNAP);
+        Scenes.fade(player, false);
+        walkPlayer(scene, [1615, 3673, 1], 1);
+      });
+    });
+  }
+
+  function coronationKnife(player, scene) {
+    if (scene.data.king) Scenes.removeActor(scene, scene.data.king);
+    const king = scene.data.king = sceneActor(scene, CUTSCENE_KING_BIG_ID, [1619, 3673, 1], [1614, 3673]);
+    const assassin = scene.data.assassin = sceneActor(scene, CUTSCENE_ASSASSIN_ID, [1621, 3673, 1], [1619, 3673]);
+    assassin.performGraphic(new Graphic(409)); // abyssal_demon_teleport
+    player.getPacketSender().sendSong(701);
+    Scenes.walk(king, [1616, 3673, 1]);
+    assassin.performAnimation(new Animation(929)); // human_stake2
+    player.getPacketSender().sendProjectile(assassin.getLocation(), king.getLocation(), 0, 49, 1921, 163, 146, null, 41, 15, 11);
+  }
+
+  function coronationKingFalls(scene) {
+    if (scene.data.king) Scenes.removeActor(scene, scene.data.king);
+    const king = scene.data.king = sceneActor(scene, CUTSCENE_KING_DOWN_ID, [1616, 3673, 1], [1612, 3673]);
+    king.performAnimation(new Animation(9101)); // human_death_loop
+    if (scene.data.assassin) Scenes.face(scene.data.assassin, [1615, 3673]);
+  }
+
+  // --- Dispatch -----------------------------------------------------------------
+
+  /** Stage directions of the cutscenes above. True when the step is spent (the dialogue then carries on). */
+  function handleCutsceneAction(event) {
+    const { player, stepId } = event;
+    if (!player || typeof player.getAttribute !== "function") return false;
+    const scene = cutsceneOf(player);
+    switch (stepId) {
+      // A step's stage goes on whether or not its scene could open: one that could not must not stall the quest.
+      // The trip goes from this step, the talk's last click: held to the player still being by Fullore, alive and free (LastClick).
+      case "d8IG31":
+        if (!talkMaySetOff(event)) return true;
+        advance(player, STAGE_HOUSE);
+        enterKingstown(player, event);
+        return true;
+      case "231zxS": if (scene?.name === KINGSTOWN_SCENE) finishCutscene(player, scene, [1677, 3674, 0]); return true;
+      case "wlKZ4D": enterPort(player, event); return true;
+      case "6QOGRc": if (scene?.name === PORT_SCENE) portHughesArrives(player, scene); return true;
+      case "1EkpG2": portHughesCasts(scene); return true;
+      case "gWoLVD": if (scene?.name === PORT_SCENE) portHughesBurns(player, scene); return true;
+      case "f56Idz": if (scene?.name === ANDREWS_SCENE && scene.data.andrews) Scenes.walk(scene.data.andrews, [1613, 3686, 0]); return true;
+      case "m_Z6Ey": if (scene?.name === ANDREWS_SCENE && scene.data.fullore) Scenes.walk(scene.data.fullore, [1620, 3668, 0]); return true;
+      case "3ptK2K": if (scene?.name === ARREST_SCENE) arrestBalcony(player, scene, event); return true;
+      case "s2Knyp": if (scene?.name === ARREST_SCENE) arrestGround(player, scene); return true;
+      case "RHcx_4": if (scene?.name === PRINCESS_SCENE) princessPans(player, scene, event); return true;
+      case "na8xLx": if (scene?.name === PRINCESS_SCENE) princessManAppears(scene, event); return true;
+      case "VgRDPt": if (scene?.name === PRINCESS_SCENE) princessFulloreArrives(player, scene, event); return true;
+      case "_L4ost": if (scene?.name === PRINCESS_SCENE) princessOrsonOut(scene); return true;
+      case "NNKsTw": advance(player, STAGE_MEETING); enterLookout(player, event); return true;
+      case "B9lKpC": {
+        const kandur = scene?.data.actors?.kandur;
+        if (scene?.name === LOOKOUT_SCENE && kandur) {
+          Scenes.walk(kandur, [1566, 9955, 0]);
+          kandur.performAnimation(new Animation(832)); // human_pickuptable
+          player.getPacketSender().sendSoundEffect(2739, 1, 0);
+        }
+        return true;
+      }
+      case "UxZG8S": if (scene?.name === LOOKOUT_SCENE) finishCutscene(player, scene, scene.data.exit); return true;
+      case "k3QL50": advance(player, STAGE_ACCORD); enterAccordOutdoors(player, event); return true;
+      case "8SiDYx": if (scene?.name === ACCORD_SCENE) accordBasement(player, scene, event); return true;
+      case "2CIliL": if (scene?.name === ACCORD_SCENE) accordLeadersArrive(scene); return true;
+      case "lwB0ru": if (scene?.name === ACCORD_SCENE) finishCutscene(player, scene, scene.data.exit); return true;
+      case "1V4vkQ": {
+        if (stageOf(player) >= STAGE_ACCORD) advance(player, STAGE_ARREST);
+        if (scene?.name === COUNCIL_SCENE) councilLeadersArrive(scene);
+        return true;
+      }
+      case "wANP4I": if (scene?.name === COUNCIL_SCENE) councilMeeting(player, scene, event); return true;
+      case "mSVhed": if (scene?.name === COUNCIL_SCENE) councilGuardsLeave(scene); return true;
+      case "2OT96R": if (scene?.name === COUNCIL_SCENE) councilKnockout(scene); return true;
+      case "C4IzdV": {
+        if (stageOf(player) >= STAGE_ARREST) advance(player, STAGE_CORONATION);
+        if (scene?.name === COUNCIL_SCENE) finishCutscene(player, scene, scene.data.exit);
+        return true;
+      }
+      case "dtzThL": enterCoronation(player, event); return true;
+      case "VjcdfU":
+        if (scene?.name === CORONATION_SCENE) {
+          walkPlayer(scene, [1640, 3682, 0]);
+          Scenes.camera(player, [1651, 3685, 680], [1637, 3680, 500], { rate: 2, rate2: 0 }, { rate: 1, rate2: 0 });
+        }
+        return true;
+      case "ulYTOM":
+        if (scene?.name === CORONATION_SCENE) {
+          walkPlayer(scene, [1634, 3681, 0]);
+          if (scene.data.actors?.fullore) Scenes.walk(scene.data.actors.fullore, [1634, 3682, 0]);
+          Scenes.camera(player, [1645, 3681, 500], [1631, 3683, 400], { rate: 4, rate2: 0 }, { rate: 1, rate2: 0 });
+          Scenes.later(scene, 3, () => Scenes.camera(player, [1641, 3677, 500], [1628, 3690, 400], { rate: 4, rate2: 0 }, { rate: 2, rate2: 0 }));
+        }
+        return true;
+      case "29xCAw":
+        if (scene?.name === CORONATION_SCENE) {
+          Scenes.camera(player, [1638, 3684, 500], [1627, 3690, 200], CAMERA_SNAP);
+          Scenes.later(scene, 3, () => Scenes.camera(player, [1641, 3677, 500], [1628, 3690, 400], CAMERA_SNAP));
+        }
+        return true;
+      case "yInr-Y":
+        if (scene?.name === CORONATION_SCENE) {
+          const zyanyi = scene.data.actors?.zyanyi;
+          if (zyanyi) Scenes.walk(zyanyi, [1643, 3694, 0]);
+          const kualti = CUTSCENE_KUALTI_IDS.map((_, i) => scene.data.actors?.[`kualti${i}`]).filter(Boolean);
+          for (const guard of kualti) Scenes.walk(guard, [1642, 3693, 0]);
+          Scenes.later(scene, 10, () => {
+            if (zyanyi) Scenes.removeActor(scene, zyanyi);
+            for (const guard of kualti) Scenes.removeActor(scene, guard);
+          });
+        }
+        return true;
+      case "MqhlDI":
+        if (scene?.name === CORONATION_SCENE) {
+          walkPlayer(scene, [1633, 3688, 0]);
+          Scenes.camera(player, [1631, 3681, 460], [1631, 3695, 310], { rate: 4, rate2: 0 }, { rate: 1, rate2: 0 });
+        }
+        return true;
+      case "qos4Ds": if (scene?.name === CORONATION_SCENE) coronationThrone(player, scene, event); return true;
+      case "jtBJCo": if (scene?.name === CORONATION_SCENE) coronationKnife(player, scene); return true;
+      case "rhQyvH": if (scene?.name === CORONATION_SCENE) coronationKingFalls(scene); return true;
+      case "KEdt_6":
+        if (scene?.name === CORONATION_SCENE) {
+          if (scene.data.assassin) {
+            scene.data.assassin.performGraphic(Graphic.delayed(409, 20));
+            Scenes.removeActor(scene, scene.data.assassin);
+          }
+          finishCutscene(player, scene, [1617, 3669, 0], { cycles: 120 });
+        }
+        return true;
+      case "qknJkn": {
+        // Recorded (9405d683 ticks 4485-4494): the screen fades out under a box with no continue, the stage moves on,
+        // the fade lifts four ticks later and the box gains its continue; continuing it clears the overlay.
+        if (stageOf(player) < STAGE_JUDGE_DEAD) return true;
+        advance(player, STAGE_FULLORE_OUTSIDE);
+        const leaving = openCutscene(player, FULLORE_LEAVES_SCENE, []);
+        if (!leaving) return true;
+        Scenes.later(leaving, 4, () => Scenes.fade(player, false));
+        event.steps = [{ type: "message", text: event.text, id: FULLORE_LEAVES_BOX }];
+        return true;
+      }
+      case FULLORE_LEAVES_BOX:
+        if (scene?.name === FULLORE_LEAVES_SCENE) {
+          event.box = { statement: true, holdTicks: 4 };
+          event.after = () => finishCutscene(player, scene, null);
+        }
+        return true;
+      // The Disciples of Yama put the player to sleep (recorded 9405d683 ticks 13740-13772): the two narrations
+      // are boxes, the last continue fades out, four ticks later the nullifier is gone and the player lies in
+      // the forest, and two after that the fade lifts under "You wake up in the forest.".
+      case "4SJtB9":
+      case "zpY26z":
+        event.box = { statement: true };
+        return true;
+      case "bTpKUc": {
+        const asleep = () => {
+          take(player, DARK_NULLIFIER_ITEM_ID, 1);
+          setHelped(player, "piscarilius", HELPED_TASK_STARTED.piscarilius + 1);
+        };
+        const [x, y, z] = WIPE_TILE;
+        const wipe = openCutscene(player, WIPE_SCENE, [[x - 2, x + 2, y - 2, y + 2, z]]);
+        if (!wipe) {
+          asleep();
+          return true;
+        }
+        beat(wipe, event, 4, () => {
+          asleep();
+          Scenes.place(player, WIPE_TILE);
+        });
+        return true;
+      }
+      case "jmDwK4":
+        if (scene?.name === WIPE_SCENE) {
+          event.box = { statement: true, delayTicks: 2 };
+          Scenes.later(scene, 2, () => Scenes.fade(player, false));
+        } else {
+          event.box = { statement: true };
+        }
+        return true;
+      default:
+        return false;
+    }
+  }
+
+  /** Line-tied staging inside the cutscenes (a reveal, a walk-in, the guards stepping in). */
+  function handleCutsceneLine(player, text) {
+    const scene = cutsceneOf(player);
+    if (!scene) return;
+    if (scene.name === PRINCESS_SCENE && scene.data.orson && text.includes("I'm Councillor Liam Orson")) {
+      const at = scene.data.orson.getLocation();
+      Scenes.removeActor(scene, scene.data.orson);
+      scene.data.orson = sceneActor(scene, CUTSCENE_ORSON_ID, [at.getX(), at.getY(), at.getZ()], [1185, 10264]);
+    } else if (scene.name === LOOKOUT_SCENE && text.includes("My lords and ladies")) {
+      if (scene.data.actors?.orson) Scenes.walk(scene.data.actors.orson, [1564, 9953, 0]);
+    } else if (scene.name === COUNCIL_SCENE && text === "Guards.") {
+      const { guardA, guardB } = scene.data.actors ?? {};
+      if (guardA) Scenes.walk(guardA, [1619, 3674, 1]);
+      if (guardB) Scenes.walk(guardB, [1619, 3672, 1]);
+    }
+  }
   function handleAction(event) {
     const { player, stepId } = event;
     if (!player || typeof player.getAttribute !== "function") return;
+    if (handleCutsceneAction(event)) return;
     const stage = stageOf(player);
     switch (stepId) {
       case "h011LV": // the voices behind the temple door: a message box (recorded)
@@ -1569,14 +2357,21 @@ module.exports = function registerAKingdomDividedQuest(api) {
         }
         return;
       }
-      case "l6apnj": // Martin is taken away; the arrest cutscene ends
+      case "l6apnj": { // Martin is taken away; the arrest cutscene ends
         quest.setStage(player, STAGE_MARTIN_ARRESTED);
-        player.sendMessage("Martin is arrested by Tomas Lawry. Read Rose's final note.");
+        const scene = Scenes.get(player);
+        if (scene?.name === ARREST_SCENE) {
+          if (scene.data.martin) Scenes.walk(scene.data.martin, [1781, 3682, 0]);
+          finishCutscene(player, scene, [1772, 3683, 1]);
+        }
         return;
-      case "I2Qmi5": // the basement cutscene ends
+      }
+      case "I2Qmi5": { // the basement cutscene ends
         quest.setStage(player, STAGE_ORSON);
-        player.sendMessage("You leave Orson and Rose. Head to the Lizardman Temple in Molch.");
+        const scene = Scenes.get(player);
+        if (scene?.name === PRINCESS_SCENE) finishCutscene(player, scene, [1187, 10264, 0]);
         return;
+      }
       case "fJgRkX": // You give the egg to Kaht B'alam
         take(player, LIZARDMAN_EGG_ITEM_ID, 1);
         return;
@@ -1600,20 +2395,6 @@ module.exports = function registerAKingdomDividedQuest(api) {
         if (stepId === FUNERAL_END) return;
         player.setAttribute(FUNERAL_ATTRIBUTE, 1);
         quest.setStage(player, STAGE_HOUSES);
-        player.sendMessage("You and Fullore bury Rose. Gather the five House leaders and send them to Xeric's Lookout.");
-        return;
-      case "NNKsTw": // the leaders gather at the lookout
-        quest.setStage(player, STAGE_MEETING);
-        player.sendMessage("The five leaders have gathered. Speak to each of them at the lookout.");
-        return;
-      case "k3QL50": // Orson found dead outside the lookout
-        advance(player, STAGE_ACCORD);
-        return;
-      case "1V4vkQ": // the leaders arrive at Kourend Castle to arrest the Council
-        if (stage >= STAGE_ACCORD) quest.setStage(player, STAGE_ARREST);
-        return;
-      case "C4IzdV": // the council arrest cutscene ends
-        if (stage >= STAGE_ARREST) quest.setStage(player, STAGE_CORONATION);
         return;
       case "ba1Q60": // Congratulations! Quest complete!
         event.handled = true;
@@ -1668,18 +2449,6 @@ module.exports = function registerAKingdomDividedQuest(api) {
       case "pbYYih": // Mori gives you a Dark Nullifier
         if (!held(player, DARK_NULLIFIER_ITEM_ID)) give(player, DARK_NULLIFIER_ITEM_ID, 1);
         setHelped(player, "piscarilius", HELPED_TASK_STARTED.piscarilius);
-        return;
-      case "4SJtB9": // transcript message text is the wipe narration
-      case "zpY26z":
-        return;
-      case "bTpKUc":
-        return;
-      case "jmDwK4": // you wake in the forest, believing the nullifier planted
-        event.handled = true;
-        take(player, DARK_NULLIFIER_ITEM_ID, 1);
-        setHelped(player, "piscarilius", HELPED_TASK_STARTED.piscarilius + 1);
-        player.moveTo(new Location(CHASM_FOREST_TILE.x, CHASM_FOREST_TILE.y, CHASM_FOREST_TILE.z));
-        player.sendMessage("You wake up in the forest south of the chasm, believing the nullifier was planted.");
         return;
       default:
         return;
@@ -1750,7 +2519,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
 
   const riddles = require("../akd/Riddles.AKingdomDivided")(api, {
     stageOf, setStage: (player, stage) => quest.setStage(player, stage), giveNote, noteIds: ROSE_NOTE_ITEM_IDS,
-    arrest: (player) => play(player, 10890, "kourend-s-last-princess-martin-s-arrest"),
+    arrest: beginArrest,
   });
 
   const xamphurFight = require("../akd/Xamphur.AKingdomDivided")(api, {
@@ -1766,7 +2535,10 @@ module.exports = function registerAKingdomDividedQuest(api) {
   function startJudgeAfterLine(player) {
     const from = player.getLocation().clone();
     const wait = () => {
-      if (stageOf(player) !== STAGE_JUDGE || Scenes.get(player) || player.getHitpoints() <= 0) return;
+      const scene = Scenes.get(player);
+      if (scene?.name === PORT_SCENE) finishCutscene(player, scene, null);
+      else if (scene) return;
+      if (stageOf(player) !== STAGE_JUDGE || player.getHitpoints() <= 0) return;
       if (player.getLocation().getDistance(from) > 15) return;
       if (Scenes.chatOpen(player)) Scenes.later(player, 1, wait);
       else judgeFight.start(player);
@@ -2004,14 +2776,16 @@ module.exports = function registerAKingdomDividedQuest(api) {
       return;
     }
     if (returning) return returnToFullore(player);
-    player.moveTo(new Location(BASEMENT_LANDING.x, BASEMENT_LANDING.y, BASEMENT_LANDING.z));
     if (stage < STAGE_BASEMENT) quest.setStage(player, STAGE_BASEMENT);
     // Interrupted attempts can re-inspect the crates until Orson has been revealed (I2Qmi5 sets 84).
+    if (!enterBasement(player)) {
+      player.moveTo(new Location(BASEMENT_LANDING.x, BASEMENT_LANDING.y, BASEMENT_LANDING.z));
+    }
     play(player, 10943, "kourend-s-last-princess-the-sleeping-princess");
   }
 
   /** From Inspect to "You're back." (rsprox 243/970867 ticks 8386-8396), with no further click. */
-  function returnToFullore(player) {
+  function returnToFullore(player, climbed = true) {
     if (Scenes.get(player)) return;
     const fullore = NpcIdentifiers.COMMANDER_FULLORE_2;
     const variant = fulloreVariant(player, fullore);
@@ -2026,7 +2800,8 @@ module.exports = function registerAKingdomDividedQuest(api) {
         player.getDialogueManager().reset();
       },
     });
-    player.getPacketSender().sendVarbit(VARBIT_BUSY, 1).sendTypedMessage(api.core.ChatType.SPAM, "You climb through the hidden trapdoor.");
+    player.getPacketSender().sendVarbit(VARBIT_BUSY, 1);
+    if (climbed) player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, "You climb through the hidden trapdoor.");
     Scenes.controls(player, true);
     Scenes.hold(player);
     Scenes.fade(player, true);
@@ -2476,6 +3251,9 @@ module.exports = function registerAKingdomDividedQuest(api) {
 
   function handleLogout({ player }) {
     clearNpcs(player);
+    // A scene on the real map saves where it left the player: put them back where it would have.
+    const cutscene = cutsceneOf(player);
+    if (cutscene?.data.abort) player.setLocation(new Location(...cutscene.data.abort));
     Scenes.end(player, true);
     Scenes.cancel(player);
   }
@@ -2890,6 +3668,10 @@ module.exports = function registerAKingdomDividedQuest(api) {
   });
 
   holdSceneClicks(api, returningToFullore, (player) => Scenes.end(player, false));
+  holdSceneClicks(api, inCutscene, (player) => Scenes.end(player, false));
+  // A cutscene lets go of the player as the death takes them, so no shot of it moves them while they die.
+  api.onCustomEvent("player:death-held", ({ player }) => { if (player && cutsceneOf(player)) Scenes.end(player, false); });
+  api.onCustomEvent("player:world-input", handleBasementClick);
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onNpcInteraction(handleTalk);

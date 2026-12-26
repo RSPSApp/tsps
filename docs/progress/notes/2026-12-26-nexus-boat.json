@@ -1,0 +1,4 @@
+{
+  "item": "Skills/Construction",
+  "note": "2026-12-26, branch fix/nexus-boat: a portal nexus's Boat and Last Boat work. Boat opens the boat selection and Last Boat goes straight to the boat last teleported to; the player, owner or guest, leaves the house for the dock of their own moored boat. The boats and refusals are the Teleport to Boat spell's (Wiki: https://oldschool.runescape.wiki/w/Portal_nexus and https://oldschool.runescape.wiki/w/Teleport_to_Boat). Not captured. This replaces the older entries that say it is not built. Verified by server/tests/portal-nexus-scry.test.cjs."
+}

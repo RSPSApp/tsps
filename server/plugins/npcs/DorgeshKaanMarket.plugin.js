@@ -28,7 +28,7 @@ const COUNCILLORS = Object.freeze(Object.fromEntries(
   Object.values(COUNCILLOR_BY_VALUE).map((councillor) => [councillor.name, councillor])
 ));
 
-const WORLDS = 1; // GatewayTarget.WORLD_ID
+const WORLDS = 1; // this world, as players' permissions are already saved; no client script reads the varbit
 const VARBIT_LAST_WORLD = 3455; // dorgesh_food_market_last_world, varp 987 bits 17-26
 const VARBIT_COUNCILLOR = 3456; // dorgesh_food_market_councillor_to_ask, bits 27-29
 const PERMISSION_ATTRIBUTE = "dorgesh-market:last-world";

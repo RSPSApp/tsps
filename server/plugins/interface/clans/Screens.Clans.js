@@ -340,7 +340,7 @@ function sendForm(player, form) {
 function openForm(player, clan, editing = null) {
   const form = editing
     ? { ...editing }
-    : { world: 1, type: 0, activity: 0, subtype: 0, date: Core.runeDay(), duration: 1, time: 720, rank: -1 };
+    : { world: Core.worldNumber(), type: 0, activity: 0, subtype: 0, date: Core.runeDay(), duration: 1, time: 720, rank: -1 };
   eventForms.set(player, { form, editing });
   const sender = player.getPacketSender();
   sender.sendVarbit(EDIT_SLOT_VARBIT, editing ? clan.events.indexOf(editing) + 1 : 0);

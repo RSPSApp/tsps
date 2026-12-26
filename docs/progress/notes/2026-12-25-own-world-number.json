@@ -1,0 +1,9 @@
+{
+  "item": "Social & multiplayer/Friends & ignore lists",
+  "note": "2026-12-25, branch fix/friends-world-301: friends on this server show in green with the number of the list's own title (World 301), and no longer have a \"Switch world\" option. Before, the server sent world 1 for them while the client's own world (map_world) is 301, so the scripts took them for players on another world. The same number now goes out for chat-channel, clan and Group Ironman members, the clan's home world, the Emir's Arena group and its invitation, which now says \"Join your opponents upstairs in the Arena building. Hurry!\" with a Join fight button instead of \"Waiting for you on world 1...\" with Switch world. It is one constant, GameConstants.WORLD_NUMBER; the RuneLite gateway tells the official client the same number. Friends who are logged out or have private chat off stay Offline. Verified in the browser client with two accounts and by server/tests/world-number.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/src/main/typescript/elvarg/game/GameConstants.ts",
+    "server/plugins/interface/FriendsChatManager.js",
+    "server/tests/world-number.test.cjs"
+  ]
+}

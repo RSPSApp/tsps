@@ -11,6 +11,7 @@ Server.installProductionPathResolver();
 const protocol = require('../dist/net/protocol/ClientProtocol');
 const { TaskManager } = require('../dist/game/task/TaskManager');
 const { Task } = require('../dist/game/task/Task');
+const { GameConstants } = require('../dist/game/GameConstants');
 const { PlayerRights } = require('../dist/game/model/rights/PlayerRights');
 const { Dialogue } = require('../dist/game/model/dialogues/entries/Dialogue');
 const Clans = require('../plugins/interface/clans/Clans.plugin');
@@ -258,7 +259,7 @@ beforeEach(() => {
       ...protocol,
       Task,
       TaskManager,
-      GameConstants: { PLAYER_PERSISTENCE: { flush: async () => {} } },
+      GameConstants: { WORLD_NUMBER: GameConstants.WORLD_NUMBER, PLAYER_PERSISTENCE: { flush: async () => {} } },
       PlayerRights,
       ItemIdentifiers: require('../dist/util/ItemIdentifiers').ItemIdentifiers,
       Misc: require('../dist/util/Misc').Misc,
@@ -413,7 +414,7 @@ test('creating a clan makes the player its owner, in its channel, with status 3 
   const self = player('Founder');
   createClan(self, 'Blur Clan');
   assert.equal(self.varbits.get(933), 3);
-  assert.equal(self.varbits.get(12167), 1);
+  assert.equal(self.varbits.get(12167), 301, 'the home world is this one, by the number the client has for it');
   const settings = sent(self, CLAN_SETTINGS_FULL)[0].toString('latin1');
   assert.match(settings, /Blur Clan/);
   assert.match(settings, /Founder/);
@@ -525,7 +526,7 @@ test('channel users are told of joins and leaves as deltas with a rising update 
   createClan(owner);
   addMember(owner, member);
   assert.deepEqual(sent(owner, CLAN_CHANNEL_DELTA).at(-1), protocol.encodeClanChannelDelta(0, 1, 2, [
-    { type: 'add', user: { name: 'Member', rank: 0, world: 1 } },
+    { type: 'add', user: { name: 'Member', rank: 0, world: 301 } },
   ]));
   hooks.logout({ player: member });
   assert.deepEqual(sent(owner, CLAN_CHANNEL_DELTA).at(-1), protocol.encodeClanChannelDelta(0, 1, 3, [
@@ -1225,6 +1226,7 @@ test('event form Exit (704:26, rev 241 clans_events_create:exit) goes back to th
   clickGroup(owner, 690, 19);
   clickGroup(owner, 703, 5);
   assert.equal(owner.mounted.at(-1), 704);
+  assert.equal(owner.varbits.get(12216), 301, 'the form starts on this world');
   clickGroup(owner, 704, 26);
   assert.equal(owner.mounted.at(-1), 703);
   assert.equal((clan.events ?? []).length, 0);
@@ -1348,7 +1350,7 @@ test('finding a clan fetches, brings the tab up, then loads it as the listened c
   assert.equal(self.tab, 7);
   runTicks(1);
   assert.equal(GuestStatus(self), 3);
-  assert.equal(self.varbits.get(12168), 1);
+  assert.equal(self.varbits.get(12168), 301, "its home world, by the number the client has for this one");
   assert.equal(sent(self, CLAN_SETTINGS_FULL).at(-1)[3], 255, 'clan type -1');
   assert.equal(CoreClans().guestClanOf(self), clan);
 });
@@ -1362,7 +1364,7 @@ test('a guest chats with /// as type 44 to everyone there, and members see their
   assert.equal(sent(self, CLAN_CHANNEL_FULL).at(-1)[3], 255, 'clan type -1');
   assert.match(sent(self, CLAN_CHANNEL_FULL).at(-1).toString('latin1'), /Owner/);
   assert.deepEqual(sent(owner, CLAN_CHANNEL_DELTA).at(-1), protocol.encodeClanChannelDelta(0, 1, 4, [
-    { type: 'add', user: { name: 'Guest', rank: -1, world: 1 } },
+    { type: 'add', user: { name: 'Guest', rank: -1, world: 301 } },
   ]));
   const before = chatText(owner).length;
   say(self, 'hello', -1);

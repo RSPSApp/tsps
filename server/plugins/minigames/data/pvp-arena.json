@@ -355,7 +355,7 @@
     "potions:divine:state": null
   },
   "ranked": {
-    "$comment": "Captured: the invitation takes 15 rank (pvpa_upfront_paid); arriving owes it back (pvpa_owed_join_refund); once both are up each gets it back and stakes what a loss costs (25 between equal ranks); a win returns the stake with the gain. An ignored invitation lapses after 566 ticks and keeps the 15; the one who came gets theirs back. The staging timer starts at 299. Reminders every 10 ticks, the popup every 20. The pairing interval and the abandon's opponent outcome are inferred. world: the number the gateway lists this world under (GatewayTarget.WORLD_ID). tiers: [title, from, the board's Rank icon]; captured: the steel scimitar for Steel (objectbox, zoom 400); the other metals follow, the Dragon tiers a dragon scimitar (inferred).",
+    "$comment": "Captured: the invitation takes 15 rank (pvpa_upfront_paid); arriving owes it back (pvpa_owed_join_refund); once both are up each gets it back and stakes what a loss costs (25 between equal ranks); a win returns the stake with the gain. An ignored invitation lapses after 566 ticks and keeps the 15; the one who came gets theirs back. The staging timer starts at 299. Reminders every 10 ticks, the popup every 20. The pairing interval and the abandon's opponent outcome are inferred. tiers: [title, from, the board's Rank icon]; captured: the steel scimitar for Steel (objectbox, zoom 400); the other metals follow, the Dragon tiers a dragon scimitar (inferred).",
     "startRank": 2500,
     "maxRank": 15000,
     "k": 50,
@@ -462,7 +462,6 @@
       ]
     ],
     "numeralTiersBelow": 6000,
-    "world": 1,
     "group": {
       "$comment": "The 1v1 Duels group as captured: the clan's name, owner and channel key, clan setting 33 (its battletype), its creation, and the chatbox's loading texts.",
       "name": "1v1Duels",

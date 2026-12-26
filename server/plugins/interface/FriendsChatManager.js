@@ -486,7 +486,7 @@ class FriendsChatManager {
             return {
                 name: online?.getDisplayName() ?? shownName(display, display),
                 previousName: DisplayNames.previousNameOf(display),
-                world: visible ? 1 : 0,
+                world: visible ? GameConstants.WORLD_NUMBER : 0,
                 rank: relations.getFriendRank(encoded),
                 isOnline: visible,
             };
@@ -510,7 +510,7 @@ class FriendsChatManager {
                     .filter((member) => !this.offlinePlayerIds.has(member.getIndex()))
                     .map((member) => ({
                     name: member.getDisplayName(),
-                    world: 1,
+                    world: GameConstants.WORLD_NUMBER,
                     rank: this.memberRank(channel.profile, member),
                 }))
                     .sort((a, b) => a.name.localeCompare(b.name)),

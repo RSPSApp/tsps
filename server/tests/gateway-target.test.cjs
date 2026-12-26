@@ -54,6 +54,14 @@ test("the world list carries the world type's flags and activity", () => {
   }
 });
 
+test("the official client's own world is the number the server sends for everyone here", () => {
+  const { GameConstants } = require("../dist/game/GameConstants");
+  assert.match(javConfig(), new RegExp(`^param=12=${GameConstants.WORLD_NUMBER}$`, "m"));
+  const list = GatewayTarget.resolve(GatewayTarget.WORLD_LIST_PATH, PORT).body;
+  assert.equal(list.readUInt16BE(4), 1, "one world");
+  assert.equal(list.readUInt16BE(6), GameConstants.WORLD_NUMBER);
+});
+
 test("username/password logins stay allowed: param 30 is true", () => {
   // False makes the client show "You now need to play via the Jagex Launcher", with no way to log in.
   assert.match(javConfig(), /^param=30=true$/m);

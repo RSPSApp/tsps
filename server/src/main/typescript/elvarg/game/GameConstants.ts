@@ -60,6 +60,13 @@ export class GameConstants {
      * its own claims it through `setWorldType` from its plugin config.
      */
     public static WORLD_TYPE: WorldType = { label: "REGULAR", flags: 0, activity: null };
+    /**
+     * This world's number, as its own clients have it: map_world in the browser client
+     * (LOCAL_WORLD in client/rs/cs2/SocialSort.ts) and the official client's through the gateway
+     * (GatewayTarget). Every world number sent for somebody who is here is this one: the cache's
+     * scripts compare the two for the same-world colour and for the "Switch world" option.
+     */
+    public static readonly WORLD_NUMBER: number = 301;
     public static readonly DEBUG_ATTACK_DISTANCE: boolean = false;
     // Verbose NPC face-change debug is expensive in large fights; keep off unless diagnosing.
     public static readonly DEBUG_NPC_FACE_POSITION_CHANGES: boolean = false;

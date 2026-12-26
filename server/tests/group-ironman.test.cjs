@@ -913,6 +913,8 @@ test("the Group Ironman tab: Create Group on The Node, the creation panel while 
   const settings = Tab.settingsSnapshot(groupOf(alice) && emit("grouping:get", { player: alice }).group, recordOf(alice));
   assert.deepEqual(settings.members.map(({ name, rank, extraInfo }) => [name, rank, extraInfo]),
     [["alice", 126, 1 << 28], ["bob", 0, 1 << 28]], "the leader owns it; originals have the prestige star");
+  assert.deepEqual(Tab.channelSnapshot(emit("grouping:get", { player: alice }).group).users.map(({ name, world }) => [name, world]),
+    [["alice", 301], ["bob", 301]], "both on the client's own world (script 5257)");
   assert.equal(settings.ownerSlot, 0);
   assert.deepEqual(settings.settings.map(({ id, value }) => [id, value]), [[37, 2], [39, 1], [40, 0], [41, 0]]);
 

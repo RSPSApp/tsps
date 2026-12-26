@@ -63,7 +63,7 @@ Use a **separate RuneLite/RSProx profile for this server**. An explicitly config
 
 1. Put `LoginUtilities.jar` in the profile's supported `sideloaded-plugins` directory. Sideloading must be enabled by the host's RuneLite distribution.
 2. Install the storage helper at an absolute local path.
-3. Copy `host.properties.example` to `<RuneLite user.home>/.login-utilities/host.properties`. Set your HTTPS endpoint, world number, exact client-facing world hosts, helper path, and `enabled=true`. Use forward slashes in Windows property paths.
+3. Copy `host.properties.example` to `<RuneLite user.home>/.login-utilities/host.properties`. Set your HTTPS endpoint, world number (301, the server's `GameConstants.WORLD_NUMBER`), exact client-facing world hosts, helper path, and `enabled=true`. Use forward slashes in Windows property paths.
 4. In RuneLite's **Login Utilities** plugin settings, enable **Remember account**. It defaults to off.
 
 Missing/disabled/invalid host configuration does not intercept login. HTTPS redirects are not followed, and credentials are only submitted for the configured world/host. Server addresses are supplied by the profile configuration; none are hardcoded into the plugin.
@@ -72,7 +72,7 @@ Sign in through the original username/password form, then click native **Play No
 
 Log out before switching accounts. **Forget account**, or disabling **Remember account**, removes this profile/server's local token, asks the server to revoke it, and restores the ordinary login screen. The revoke is best effort: if the server cannot be reached the token stays valid there until it expires (up to 30 days), and a password change revokes all server-side remembered sessions. Explicit invalid-token rejection returns to password login. Temporary errors such as an account still logging out do not erase saved credentials.
 
-The helper stores each server/profile namespace separately under `%LOCALAPPDATA%/TSPS/LoginUtilities/<scope>/login-token.bin`. The scope is derived from endpoint and configured world identity, and participates in DPAPI entropy. Changing the host configuration does not migrate a token to the new server. Secrets travel to/from the helper only through redirected pipes; the command line contains only an operation and nonsecret namespace hash.
+The helper stores each server/profile namespace separately under `%LOCALAPPDATA%/TSPS/LoginUtilities/<scope>/login-token.bin`. The scope is derived from endpoint and configured world identity, and participates in DPAPI entropy. Changing the host configuration does not migrate a token to the new server. A profile provisioned while tsps called itself world 1 needs `world=301` and one more password sign-in; until then the ordinary login screen shows. Behind RSProx its `worldHosts` changes too: RSProx makes the client-facing address from the world number, `127.0.1.x` for world 1 and `127.1.45.x` for world 301, with the same last number. Secrets travel to/from the helper only through redirected pipes; the command line contains only an operation and nonsecret namespace hash.
 
 ## Validation
 

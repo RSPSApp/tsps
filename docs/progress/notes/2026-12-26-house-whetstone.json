@@ -1,0 +1,4 @@
+{
+  "item": "Skills/Construction",
+  "note": "2026-12-26, branch fix/house-whetstone: the whetstone in a house workshop repairs broken arrows, broken staves and rusty swords (Wiki, Whetstone), with the chances, results, experience and lines the repair bench and armour stand already use. Armour still needs the stand. Checked by server/tests/poh-repair-finds.test.cjs. No recording uses the whetstone. Task statuses unchanged."
+}

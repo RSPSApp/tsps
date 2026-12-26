@@ -177,12 +177,13 @@ function paint(player, entry) {
   }));
 }
 
-// The Dig Site's finds on the repair bench (arrows, staves) and the armour repair stand (those and swords, armour): a chance
-// of breaking them rising with the level (Wiki "Skilling success chart": low and high out of 256), else one of the listed
-// results. The bench's arrow plays seq 3654 with sound 2104 and answers in a message box (rsprox 2601, tick 1231).
+// The Dig Site's finds on the repair bench (arrows, staves), the whetstone (those and swords) and the armour repair stand
+// (all of them, and armour): a chance of mending them rising with the level (Wiki "Skilling success chart": low and high out
+// of 256), then one of the listed results. The bench's arrow plays seq 3654 with sound 2104 and answers in a message box (rsprox 2601, tick 1231).
 const REPAIR_SEQ = 3654;
 const REPAIR_SOUND = 2104;
 const BENCH = () => Ids.loc("poh_repair_1");
+const WHETSTONE = () => Ids.loc("poh_repair_2");
 const STAND = () => Ids.loc("poh_repair_3");
 
 function repairChance(find, level) {
@@ -224,9 +225,13 @@ function repairFind(event, find) {
 function repairAtWorkshop(event) {
   if (!House.houseFor(event.player)) return;
   const bench = event.objectId === BENCH();
-  if (!bench && event.objectId !== STAND()) return;
+  const whetstone = event.objectId === WHETSTONE();
+  if (!bench && !whetstone && event.objectId !== STAND()) return;
   const find = REPAIRS[ItemDefinition.forId(event.itemId)?.getName()];
-  if (find && (!bench || find.bench)) {
+  if (whetstone) {
+    if (!find?.whetstone) return; // no source gives the whetstone a line of its own
+    repairFind(event, find);
+  } else if (find && (!bench || find.bench)) {
     repairFind(event, find);
   } else if (bench && find) {
     event.player.sendMessage("You need an armour repair stand to repair armour.");

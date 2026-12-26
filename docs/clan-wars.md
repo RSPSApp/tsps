@@ -255,7 +255,8 @@ level 109 form, with no drops and no Prayer experience
 ([Ghast, revision 15368042](https://oldschool.runescape.wiki/w/Ghast?oldid=15368042)).
 
 - Two ghasts start at 3410,4936 and 3438,4983. Killed ghasts don't return.
-- A ghast's hit that would do damage rots one piece of food instead, or hurts if there is none.
+- A ghast's attack misses 7 times in 10, whatever the player wears. Otherwise it rots one piece of food, or does
+  1 to 3 damage if there is none (Ghast page, which describes ghasts in general).
 - Deaths to a ghast are safe and score nobody a kill.
 
 ## TSPS choices
@@ -270,7 +271,7 @@ No source settles these. A recording of a team battle would replace them.
 | Hill markers | On the square's open tiles only. Ethereal's middle island is narrow and shows seven |
 | Skull timing | First points four ticks after taking it; 100 ticks on the ground before it returns |
 | Symbols | One sprite each, beside it. The traveller lands next to the facing symbol |
-| Ghasts | How many, where they start, that they don't return, and that a hit always rots food |
+| Ghasts | How many, where they start and that they don't return. They stay melee attackers, so Protect from Melee stops the rot and the damage |
 | Watchers | Go to their own team's jail |
 | Place in the team | Kept for 200 ticks after taking the jail's portal, so a 1v1 doesn't end while somebody walks back |
 | Empty sides | A team with nobody left loses. If both are empty, or time ends level, nobody wins |

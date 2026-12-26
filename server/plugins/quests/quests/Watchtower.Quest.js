@@ -1919,6 +1919,10 @@ module.exports = function registerWatchtowerQuest(api) {
     varpId: W.VARP_QUEST,
     startedValue: STAGES.STARTED,
     completionValue: STAGES.COMPLETE,
+    completionJingleId: 154,
+    completionJingleLengthMs: 5869,
+    scrollItemZoom: 400,
+    scrollItemPosition: [77, 127],
     questPoints: 4,
     xpRewards: [{ skillId: Skill.MAGIC.getIndex(), amount: 15250, label: "Magic" }],
     // The scroll shows the relic (t6062); the coins and the spell scroll come with grantReward, on the lever.

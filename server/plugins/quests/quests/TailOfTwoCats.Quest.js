@@ -796,15 +796,31 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     if (stage === STAGE_CHORES_DONE) request.variant = { page: PAGE, variant: "unferth-s-chores-talking-to-your-cat-after-finishing-the-chores" };
   }
 
-  function handleChoice({ player, npcId, option }) {
-    const stage = quest.getStage(player);
-    const text = String(option ?? "");
-    if (GERTRUDE_NPC_IDS.has(npcId) && text === "Ask about Bob's parents." && stage === STAGE_FOUND_BOB) {
-      quest.setStage(player, STAGE_ASKED_GERTRUDE);
-      return;
-    }
-    if (RELDO_NPC_IDS.has(npcId) && text === "I have a cat related question." && stage === STAGE_ASKED_GERTRUDE) {
-      quest.setStage(player, STAGE_ASKED_RELDO);
+  function useFollowerHead(event) {
+    const cat = catFollower(event.player);
+    if (!cat) return;
+    event.speakerId = cat.getId();
+    event.speakerName = cat.getDefinition().getName();
+  }
+
+  // World 550, rev 243, dee90af81a064f0c9aef3eb9bf6127e5 t17661 and t17880.
+  // Both menus can lead to a dead end without catspeak. Wait for the actual clue.
+  function revealLead(event) {
+    if (event.playing?.page !== PAGE) return;
+    const { player, text } = event;
+    if (event.playing.variant === "finding-bob-talking-to-gertrude" &&
+        text.startsWith("No, sorry. If it's a legend, it's Reldo")) {
+      event.text = text.replace("talk to.", "talk<br>to.").replace("that kind", "that<br>kind");
+      event.expression = 590;
+      event.before = () => {
+        if (quest.getStage(player) === STAGE_FOUND_BOB) quest.setStage(player, STAGE_ASKED_GERTRUDE);
+      };
+    } else if (event.playing.variant === "finding-bob-talking-to-reldo" && text === "Let's ask Bob!") {
+      event.expression = 605;
+      useFollowerHead(event);
+      event.before = () => {
+        if (quest.getStage(player) === STAGE_ASKED_GERTRUDE) quest.setStage(player, STAGE_ASKED_RELDO);
+      };
     }
   }
 
@@ -1244,11 +1260,7 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     event.text = line.text;
     event.expression = line.expression;
     if (event.step.speaker === "Cat") {
-      const cat = catFollower(event.player);
-      if (cat) {
-        event.speakerId = cat.getId();
-        event.speakerName = cat.getDefinition().getName();
-      }
+      useFollowerHead(event);
     } else if (event.step.speaker === "Bob") {
       event.speakerId = event.npc?.getId() ?? event.npcId;
     }
@@ -1834,7 +1846,7 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
-  api.onCustomEvent("npc-dialogue:choice", handleChoice);
+  api.onCustomEvent("npc-dialogue:line", revealLead);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:line", memoryLine);
   api.onCustomEvent("npc-dialogue:line", referToApothecary);

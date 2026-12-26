@@ -350,6 +350,59 @@ for (const [name, league, relics, click] of [
   });
 }
 
+const LUMBRIDGE = [3222, 3218];
+const CARRIED = ["ABYSSAL_WHIP", "RUNE_2H_SWORD", "RUNE_SCIMITAR", "BRONZE_DAGGER", "IRON_DAGGER"]; // three are kept without a skull
+/** What a player may have been hurt by in the Wilderness: `hurt` has `other` do it to `victim`, and nothing else. */
+const HURTS = {
+  "an ordinary attack": { async hurt(other, victim) {
+    World.fixDice(other, victim, [20]);
+    await attackOnce(other, victim);
+  } },
+  "a Flask of Fervour explosion": { relics: FLASK_OF_FERVOUR, hurt: activateFlask },
+  "a Thunder khopesh's bolt": { league: 5, async hurt(other, victim, t) {
+    const target = inWilderness(t, 1, {}, 5); // the attack's; the bolt's 3x3 takes in the victim as well
+    World.wear(other, 30388); // its own id: others share the name
+    World.fixDice(other, target, [5, 5]);
+    World.armSpecial(other);
+    t.mock.method(Math, "random", () => 0.4);
+    await attackOnce(other, target);
+  } },
+  // Its damage is no attack of its wearer's; here the victim attacked first, so nothing of theirs is kept.
+  "a ring of recoil": { counts: false, async hurt(other, victim) {
+    World.wear(other, "RING_OF_RECOIL");
+    World.fixDice(victim, other, [40]);
+    await attackOnce(victim, other);
+  } },
+};
+/** `victim`, hurt that way, leaves the Wilderness and falls there to nobody: what is in their grave, and on the ground for `other`. */
+async function diesOutside(t, { league = 6, relics, hurt }) {
+  const [other, victim] = [inWilderness(t, 0, relics, league), inWilderness(t, 2, {}, league)];
+  for (const item of CARRIED) victim.getInventory().adds(core.ItemIdentifiers[item], 1);
+  World.tick(2);
+  await hurt(other, victim, t);
+  assert.ok(World.until(() => victim.getHitpoints() < 99, 12), "hurt");
+  t.mock.restoreAll();
+  assert.equal(victim.getCombat().damageMapContains(other), true, "by the other");
+  victim.moveTo(new core.Location(...LUMBRIDGE, 0));
+  assert.equal(core.Wilderness.isIn(victim), false);
+  World.tick(20);
+  victim.setHitpoints(0);
+  World.tick(9);
+  assert.equal(victim.isDyingReturn(), false, "the death is over");
+  const names = (ids) => CARRIED.filter((name) => ids.includes(core.ItemIdentifiers[name]));
+  return {
+    grave: names((victim.getAttribute("gravestones:grave")?.items ?? []).map(({ id }) => id)),
+    ground: names(core.World.getItems().filter((each) => !each.isPendingRemoval() && each.getOwner() === other.getUsername())
+      .map((each) => each.getItem().getId())),
+  };
+}
+for (const [what, { counts = true, ...how }] of Object.entries(HURTS)) {
+  test(`${what} in the Wilderness, and a death outside it within 30 seconds: ${counts ? "the league's rule for a player's kill there" : "no attack, so the ground's own rule"}`, async (t) => {
+    // That rule (Wiki, Areas/Wilderness): a death to a player is as one to a monster, so the items go to the grave.
+    assert.deepEqual(await diesOutside(t, how), counts ? { grave: ["BRONZE_DAGGER", "IRON_DAGGER"], ground: [] } : { grave: [], ground: CARRIED });
+  });
+}
+
 /** A Goblin beside the player, through the real NPC and world. */
 function goblin(t, dx, dy) {
   const id = [...Array(20000).keys()].find((each) => {

@@ -82,6 +82,29 @@ test("sailTo keeps the boat off Crandor's reefs, which lie on the shortest way t
   assert.equal(seen.sailed.success, true, seen.sailed.message);
 });
 
+// A long leg passes the rocks north of Wyrmscraig, (2577, 2357): steered by its far end alone the boat drifted onto them and stayed there.
+test("sailTo keeps to its route on a long leg: past the rocks north of Wyrmscraig", async (t) => {
+  const to = { x: 2568, y: 2295 };
+  const s = await scenario(t, { at: [3069, 2987], skills: { sailing: 99, construction: 50 }, quests: { all: "complete" }, boat: "raft" });
+  const seen = {};
+  const run = await s.run(async (sdk) => {
+    const { read, actions } = sdk.client;
+    await actions.waitForTicks(4);
+    await actions.interactLoc(/^Gangplank$/, "Board");
+    await actions.waitForTicks(4);
+    await actions.interactLoc(/^Helm$/, "Navigate");
+    await actions.waitForTicks(2);
+    // In stages of 250 ticks, each planned from where the last one ended: the fourth is the one that ran aground.
+    for (let stage = 0; stage < 8 && (!seen.sailed || seen.sailed.reason === "timeout"); stage++) {
+      seen.sailed = await actions.sailTo(to.x, to.y, 4, { timeoutTicks: 250 });
+    }
+    seen.at = read.boatAt(read.self());
+  }, { maxTicks: 2400 });
+  assert.equal(run.error ?? null, null);
+  assert.equal(seen.sailed.success, true, seen.sailed.message);
+  assert.ok(Math.max(Math.abs(seen.at.x - to.x), Math.abs(seen.at.y - to.y)) <= 5, JSON.stringify(seen.at));
+});
+
 test("a player aboard sees the creatures on the sea round the boat: a current duck, followed and collected", async (t) => {
   const s = await scenario(t, { at: [3069, 2987], skills: { sailing: 50, construction: 50 }, quests: { all: "complete" }, inventory: ["Current duck"], boat: "raft" });
   const seen = {};

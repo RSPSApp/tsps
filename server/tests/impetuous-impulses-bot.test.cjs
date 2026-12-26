@@ -21,8 +21,8 @@ before(async () => {
   require("../plugins/minigames/impetuousimpulses/Roaming.ImpetuousImpulses").start();
 });
 
-async function hunt(t, { seed, trips = 1, setup = {}, maxTicks = 6000 }) {
-  const s = await scenario(t, { at: [2420, 4446, 0], seed });
+async function hunt(t, { seed, at = [2420, 4446, 0], trips = 1, setup = {}, maxTicks = 6000 }) {
+  const s = await scenario(t, { at, seed });
   for (const part of Plan.expandSetup({ script: SCRIPT, params: {} })) applySetup(s.player, part, s.core);
   applySetup(s.player, setup, s.core);
   const run = await s.runScript(SCRIPT, { trips }, { maxTicks });
@@ -50,6 +50,12 @@ test("at the least level it catches what it can, and goes in again with new jars
   assert.equal(run.status, "finished", run.error);
   assert.ok(run.logs.filter((line) => line.startsWith("Trip")).every((line) => /: banked \d+ baby impling jar$/.test(line)), run.logs.join("; "));
   assert.ok(implings > 0);
+});
+
+test("from Lumbridge's swamp it goes in through the shed, its staff in hand, and hunts with its net", async (t) => {
+  const { run, implings } = await hunt(t, { seed: 1, at: [3215, 3185, 0] });
+  assert.equal(run.status, "finished", run.error);
+  assert.ok(implings >= LEAST_BANKED, `${implings} banked`);
 });
 
 test("a level short, it does not go in", async (t) => {

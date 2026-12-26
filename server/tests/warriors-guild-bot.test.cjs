@@ -44,6 +44,18 @@ test(`with a rune defender it is let into the basement and earns the dragon defe
   }
 });
 
+test("started again while its armour is up, it finishes the fight and takes the set back", async (t) => {
+  const s = await scenario(t, { at: [2851, 3541, 0], seed: 1 });
+  for (const part of Plan.expandSetup({ script: SCRIPT, params: {} })) applySetup(s.player, part, s.core);
+  const { read } = s.sdk.client;
+  const alive = () => read.getNearbyNpcs({ radius: 5 }).some(({ name, hitpoints }) => /^animated .* armour$/i.test(name) && hitpoints > 0);
+  await s.runScript(SCRIPT, {}, { maxTicks: 500, until: alive });
+  assert.ok(alive() && !read.getInventory().some(({ name }) => /platebody$/.test(name)), "its armour is not up");
+  const armour = () => read.getInventory().filter(({ name }) => /(full helm|platebody|platelegs)$/.test(name)).length;
+  const run = await s.runScript(SCRIPT, {}, { maxTicks: 1000, until: () => armour() === 3 });
+  assert.ok(run.reached, `${run.why} ${run.logs.join("; ")}`);
+});
+
 test("under the levels the guild asks for, it stops at once", async (t) => {
   const { run } = await enter(t, { seed: 1, setup: { skills: { attack: 64, strength: 65 } }, maxTicks: 50 });
   assert.deepEqual(run.logs, ["The guild asks for 130 levels of attack and strength together, or 99 of either"]);

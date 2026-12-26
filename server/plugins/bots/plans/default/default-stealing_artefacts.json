@@ -1,0 +1,39 @@
+{
+  "id": "default-stealing_artefacts",
+  "name": "Stealing artefacts (default setup)",
+  "description": "A thief in graceful clothes with a lockpick.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "stealing_artefacts"
+    ]
+  },
+  "rows": [
+    {
+      "script": "stealing_artefacts",
+      "count": 1,
+      "params": {},
+      "setup": {
+        "quests": {
+          "all": "complete"
+        },
+        "skills": {
+          "thieving": 55,
+          "agility": 60,
+          "hitpoints": 40
+        },
+        "equipment": [
+          "Graceful hood",
+          "Graceful top",
+          "Graceful legs",
+          "Graceful gloves",
+          "Graceful boots",
+          "Graceful cape"
+        ],
+        "inventory": [
+          "Lockpick"
+        ]
+      }
+    }
+  ]
+}

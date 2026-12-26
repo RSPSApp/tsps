@@ -104,8 +104,9 @@ const warriorsGuild = {
   },
   onStart({ sdk, state, params }) {
     const facts = sdk.data.server.bossFight(ACTIVITY);
-    // Of armour, only what it came with: another player's may lie there too.
-    const mine = new Set(facts.sets.flatMap(({ pieces }) => pieces).filter((piece) => held(sdk, piece) > 0));
+    // Of armour, only what it came with, and what it is fighting already: another player's may lie there too.
+    const fought = armourOf(sdk, facts)?.name.toLowerCase();
+    const mine = new Set(facts.sets.flatMap(({ foe, pieces }) => pieces.filter((piece) => held(sdk, piece) > 0 || foe.toLowerCase() === fought)));
     Object.assign(state, {
       wants: ({ name }) => name === facts.token || (mine.has(name) && held(sdk, name) === 0),
       facts, leave: false, outOfFood: false, clicked: null, clickedAt: -Infinity, foughtAt: -Infinity,

@@ -23,6 +23,8 @@ function bossFight(core) {
     wayOut: { object: "Portal", option: "Exit" },
     wheat: { object: "Magical wheat", option: "Push-through" },
     jar: itemName(core.ItemIdentifiers.IMPLING_JAR),
+    // The shed in Lumbridge's swamp leads to Zanaris for who wields one of these.
+    zanaris: { box: { minX: 2368, maxX: 2495, minY: 4352, maxY: 4479, z: 0 }, staffs: [core.ItemIdentifiers.DRAMEN_STAFF, core.ItemIdentifiers.LUNAR_STAFF].map(itemName) },
     net: { plain: itemName(core.ItemIdentifiers.INSECT_NET), magic: itemName(core.ItemIdentifiers.MAGIC_INSECT_NET) },
     catch: "Catch",
     // Commonest first; the level is for a catch with a net.

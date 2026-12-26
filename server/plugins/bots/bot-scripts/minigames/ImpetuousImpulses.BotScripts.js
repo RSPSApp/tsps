@@ -31,6 +31,16 @@ const key = (x, y) => `${x},${y}`;
 const held = (sdk, name) => sdk.client.read.getInventory().filter((item) => item.name === name).reduce((sum, { count }) => sum + count, 0);
 const owns = (sdk, name) => [...sdk.client.read.getInventory(), ...sdk.client.read.getEquipment()].some((item) => item.name === name);
 
+/** What it should have in hand and has in its pack: the staff on the way to Zanaris, its net there. */
+function handful(sdk, { zanaris, maze, net }) {
+  const { read } = sdk.client;
+  const me = read.getPlayer();
+  const there = inBox(me, zanaris.box) || inBox(me, maze);
+  const wanted = there ? [net.magic, net.plain] : zanaris.staffs;
+  if (read.getEquipment().some(({ name }) => wanted.includes(name))) return null;
+  return read.getInventory().find(({ name }) => wanted.includes(name)) ?? null;
+}
+
 /** The maze as steps: where a walk goes from each tile, and the wheat one can push through. */
 function chart(sdk, { maze, wheat }) {
   const { read, queries } = sdk.client;
@@ -124,6 +134,14 @@ const impetuousImpulses = {
     Object.assign(state, { facts: sdk.data.server.bossFight(ACTIVITY), chart: null, prey: null, trips: 0, restocked: false, lastTile: null, still: 0, trading: false });
   },
   tasks: [
+    {
+      name: "take it in hand",
+      when: ({ sdk, state }) => handful(sdk, state.facts) !== null,
+      async run({ sdk, state }) {
+        sdk.client.write.useItem(handful(sdk, state.facts).slot, 1);
+        await sdk.client.actions.waitForCondition(() => handful(sdk, state.facts) === null, 3).catch(() => null);
+      },
+    },
     {
       name: "put the better net on",
       when: ({ sdk, state }) => held(sdk, state.facts.net.magic) > 0 && !sdk.client.read.getEquipment().some(({ name }) => name === state.facts.net.magic),
@@ -260,13 +278,19 @@ const impetuousImpulses = {
           log(`Puro-Puro asks for ${level} hunter`);
           return "stop";
         }
-        if (!read.getEquipment().some(({ name }) => name === net.plain || name === net.magic)) {
-          log("It wields no net to catch implings with");
+        if (!owns(sdk, net.plain) && !owns(sdk, net.magic)) {
+          log("It has no net to catch implings with");
+          return "stop";
+        }
+        const { zanaris } = state.facts;
+        if (!inBox(read.getPlayer(), zanaris.box) && !zanaris.staffs.some((name) => owns(sdk, name))) {
+          log("It has no staff to go to Zanaris with");
           return "stop";
         }
         const [x, y, z] = circle.beside;
         const walked = await actions.walkTo(x, y, 1, { z, timeoutTicks: TRAVEL_TICKS });
         if (!walked.success) throw new Error(`Could not reach the crop circle: ${walked.message}`);
+        if (handful(sdk, state.facts)) return undefined;
         const loc = read.findNearbyLoc(circle.object, { radius: SCENE, option: circle.option });
         if (!loc) throw new Error("No crop circle in sight");
         write.interactLoc(loc.x, loc.y, loc.id, circle.option);

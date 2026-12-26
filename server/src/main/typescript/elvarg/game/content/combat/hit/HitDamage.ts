@@ -194,8 +194,8 @@ export class HitDamage {
 
     /**
      * Whether this damage counts as its source's for the kill, for as many hitpoints as it takes and before
-     * a death it causes reads the killer. For damage queued by itself (an explosion), not for an attack's
-     * hit, which CombatFactory.executeHit counts already. A reflection is not normally anyone's damage — a
+     * a death it causes reads the killer. For damage queued by itself (an explosion, a lightning bolt), not for an
+     * attack's hit, which CombatFactory.executeHit counts already. A reflection is not normally anyone's damage — a
      * monster killed by ring of recoil alone drops nothing (Wiki: Ring of recoil) — but a League's Thorns
      * damage does count as the wearer's, which is why it could stop a "specific type of damage only"
      * Combat Achievement and needed a fix (Jagex, Further Leagues VI Changes).

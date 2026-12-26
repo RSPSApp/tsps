@@ -232,9 +232,10 @@ course's `marks` block:
   which with the cooldown gives the Wiki's 5-6 marks an hour at 95 laps an hour; the Shayzien
   courses and Werewolf use the rooftop 2/6 (Werewolf's one tile, 3540,9888, is the Wiki's). The
   Shayzien marks spawn only before the courses split (Wiki), so both use the same guessed tiles.
-  The Gnome Stronghold and Barbarian Outpost courses (since 8 May 2024) use 2/6 too: worked out
-  with the cooldown, about 13-14 marks an hour on 40-47 second Gnome laps (the Wiki says 10-12) and 15-16 on
-  29-32 second Barbarian ones (13.5-15). Their one tile each is partly ours: the Wiki's Gnome pin, 2486,3422,
+  The Gnome Stronghold and Barbarian Outpost courses (since 8 May 2024) use 1/4 (ours; 2/6 would give
+  13-16 an hour, over the Wiki's ranges): worked out with the cooldown, about 11.4-12.3 marks an hour on 40-47
+  second Gnome laps (the Wiki says 10-12) and 13.6-14.2 on 29-32 second Barbarian ones (13.5-15). Marks left
+  on the floor don't change it: the cooldown starts when a mark spawns. Their one tile each is partly ours: the Wiki's Gnome pin, 2486,3422,
   is blocked in the cache, so the mark lies a tile south of it, before the branch down; for the
   Barbarian Outpost it only says "after the Balancing Ledge", so the mark lies on the tile the ledge
   ends on (2532,3547,1). The laps found in recordings (923339 and 923854, one Gnome lap each) spawned no mark.

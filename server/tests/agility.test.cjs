@@ -2640,8 +2640,8 @@ test("a lap of the Gnome Stronghold or Barbarian Outpost course can leave a mark
     const { marks, beforeLast } = lapWithMarkRolls(key, createPlayer(3200, 3200, 0, level), [0]);
     assert.equal(beforeLast, 0, key);
     assert.deepEqual(marks.map(({ position }) => [position.getX(), position.getY(), position.getZ()]), [at], key);
-    assert.deepEqual([0.33, 0.34].map((roll) => markCount(key, level + 19, [roll])), [1, 0], `${key}: two in six`);
-    assert.deepEqual([0.06, 0.07].map((roll) => markCount(key, level + 20, [roll])), [1, 0], `${key}: a fifth of it 20 levels over`);
+    assert.deepEqual([0.24, 0.26].map((roll) => markCount(key, level + 19, [roll])), [1, 0], `${key}: one in four`);
+    assert.deepEqual([0.04, 0.06].map((roll) => markCount(key, level + 20, [roll])), [1, 0], `${key}: a fifth of it 20 levels over`);
   }
 });
 

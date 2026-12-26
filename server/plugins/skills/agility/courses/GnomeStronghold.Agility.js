@@ -31,9 +31,11 @@ module.exports = {
   },
   // Marks since 8 May 2024, "before climbing down the Tree Branch" (Wiki, Template:Mark of grace spawns, revision
   // 15350592). Its pin, 2486,3422, is a blocked tile of the canopy, so the mark lies on the open one south of it (ours).
-  // The Wiki gives no roll chance: the rooftops' 2/6 is ours (docs/agility-courses.md).
+  // The Wiki gives no roll chance: 1/4 is ours, which with the cooldown gives about 11-12 marks an hour on 40-47 second
+  // laps (the Wiki says 10-12; docs/agility-courses.md).
   marks: {
     level: 1,
+    chance: 1 / 4,
     tiles: [[2486, 3421, 2]],
   },
   obstacles: [

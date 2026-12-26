@@ -1,0 +1,10 @@
+{
+  "item": "Bosses/Alchemical Hydra",
+  "note": "2026-12-26, branch fix/hydra-chamber-heat: the Alchemical Hydra's private chamber burns a player for 4 damage a tick without boots of stone, Boots of Brimstone or granite boots or the claimed elite Kourend & Kebos Diary reward, as the rest of the Karuulm Slayer Dungeon does (Wiki, Alchemical Hydra). The burn line and the warning with \"Proceed regardless?\" at the rocks out of the entrance chamber are now sent, and the burn starts the tick after the climb, from rsprox 227/910513 (Leagues V). The pipe out of the chamber warns too (Wiki, Extreme heat). Remaining: no recording shows an unprotected player at the pipe, so its wording and timing follow the rocks. Checked by server/tests/karuulm-heat-in-play.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/areas/KaruulmSlayerDungeon.plugin.js",
+    "server/plugins/bosses/alchemicalhydra/Lair.AlchemicalHydra.js",
+    "server/plugins/skills/Agility.plugin.js",
+    "server/tests/karuulm-heat-in-play.test.cjs"
+  ]
+}

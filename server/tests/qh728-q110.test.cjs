@@ -93,6 +93,9 @@ function makePlayer() {
     setLocation: (x, y, z = 0) => { location = new core.Location(x, y, z); },
     moveTo: (next) => { location = next; moves.push([next.getX(), next.getY(), next.getZ()]); },
     getDialogueManager: () => ({ isActive: () => false, getCurrent: () => null, reset: noop, startDialogues: noop }),
+    getIndex: () => 1,
+    performAnimation(animation) { this.animation = animation; },
+    isLastAppliedAnimation(animation) { return this.animation === animation; },
     getUsername: () => 'qh728-q110',
     sendMessage: (text) => messages.push(text),
     isRegistered: () => true,
@@ -294,8 +297,10 @@ test('registered handler graph reaches the cache completion wire 1028=70, reward
   h.itemOnNpc(p, I.SHEARS, N.UNFERTH);
   assert.equal(p.varbits.get(1032), 8);
   h.itemOnObject(p, I.RAKE, PATCH);
+  for (let i = 0; i < 12; i++) core.TaskManager.process();
   assert.equal(p.varbits.get(1033), 3);
   h.itemOnObject(p, I.POTATO_SEED, PATCH);
+  for (let i = 0; i < 3; i++) core.TaskManager.process();
   assert.equal(p.items.get(I.POTATO_SEED) ?? 0, 0, 'four potato seeds consumed');
   assert.equal(p.varbits.get(1033), 4);
   assert.ok(Number(p.attrs.get(PATCH_ATTR)) > Date.now(), 'potato growth timer set');

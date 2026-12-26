@@ -53,7 +53,10 @@
  */
 module.exports = function registerTailOfTwoCatsQuest(api) {
   const {
+    Animation,
+    ChatType,
     CountdownTask,
+    Skill,
     Equipment,
     ItemDefinition,
     ItemIdentifiers,
@@ -382,9 +385,13 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     return (chores(player) >>> bits.shift) & bits.mask;
   }
 
-  function setChore(player, varbitId, bits, value) {
+  function saveChore(player, bits, value) {
     const packed = (chores(player) & ~(bits.mask << bits.shift)) | ((value & bits.mask) << bits.shift);
     player.setAttribute(CHORES_ATTRIBUTE, packed);
+  }
+
+  function setChore(player, varbitId, bits, value) {
+    saveChore(player, bits, value);
     player.getPacketSender().sendVarbit(varbitId, value & bits.mask);
   }
 
@@ -1189,12 +1196,33 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     }
   }
 
+  // World 551, rev 243 f9b30c6f79494ebc8a358e863230864c: swings 1016/20/24, weeds and XP 1020/24/28.
+  function rakeGarden(player, rakeId, cleared) {
+    const origin = player.getLocation().clone();
+    const swing = new Animation(2273);
+    player.performAnimation(swing);
+    player.getPacketSender().sendSoundEffect(2442, 1, 0);
+    TaskManager.submit(new CountdownTask(player.getIndex(), 4, () => {
+      if (!player.isRegistered() || player.busy() || !player.getLocation().equals(origin) ||
+          !player.isLastAppliedAnimation(swing) || !held(player, rakeId) ||
+          quest.getStage(player) !== STAGE_CHORES || tidyGarden(player) !== cleared) return;
+      setTidyGarden(player, cleared + 1);
+      const inventory = player.getInventory();
+      if (!inventory.isFull()) inventory.adds(ItemIdentifiers.WEEDS, 1);
+      player.getSkillManager().addExperience(Skill.FARMING, 4, true);
+      // A level-up may have interrupted the rake while awarding XP.
+      if (!player.isLastAppliedAnimation(swing)) return;
+      if (cleared + 1 < 3) rakeGarden(player, rakeId, cleared + 1);
+      else player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
+    }));
+  }
+
   function useOnPatch(event, player, itemId) {
     refreshPatch(player);
     if (quest.getStage(player) !== STAGE_CHORES) return;
     if (RAKE_ITEM_IDS.has(itemId)) {
       event.handled = true;
-      if (tidyGarden(player) < 3) setTidyGarden(player, 3);
+      if (tidyGarden(player) < 3 && held(player, itemId)) rakeGarden(player, itemId, tidyGarden(player));
       return;
     }
     if (itemId !== POTATO_SEED_ITEM_ID) return;
@@ -1209,7 +1237,16 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
       return;
     }
     player.getInventory().deleteNumber(POTATO_SEED_ITEM_ID, 4);
-    setTidyGarden(player, 4);
+    // Commit the planting with the seeds so logout cannot lose them or allow a second planting.
+    // Live plays the dibber at 1037 and updates the visible patch and chat at 1040.
+    saveChore(player, TIDY_GARDEN_BITS, 4);
+    player.performAnimation(new Animation(2291));
+    player.getPacketSender().sendSoundEffect(2432, 1, 0);
+    TaskManager.submit(new CountdownTask({}, 3, () => {
+      if (!player.isRegistered() || quest.getStage(player) !== STAGE_CHORES || tidyGarden(player) !== 4) return;
+      player.getPacketSender().sendVarbit(VARBIT_CHORES_TIDYGARDEN, 4);
+      player.getPacketSender().sendTypedMessage(ChatType.SPAM, "You plant 4 potato seeds in Unferth's patch.");
+    }));
     player.setAttribute(PATCH_ATTRIBUTE, Date.now() + PATCH_GROWTH_MS);
     potatoGrowth.start(player);
   }

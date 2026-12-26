@@ -578,6 +578,21 @@ for (const [what, prepare, stack] of [["with a full pack", fill, 0], ["on a full
   });
 }
 
+for (const [way, end] of [
+  ["staying to the end", async (client) => { await until(() => !Challenge.challengeOf(client.player), "back outside"); return client; }],
+  ["a logout", async ({ name, player }) => { await leave(player); await saves().flush(); return connect(name, saves().load(name)); }],
+  ["a stop", stopAndLogIn],
+]) {
+  test(`a won TzHaar-Ket-Rak challenge: with room for 50 more on the stack, ${way} pays all of its TokKul, the rest on the floor`, async () => {
+    const winner = await fightJads(1, 1);
+    winner.player.getInventory().adds(I.TOKKUL, 2147483597);
+    const client = await end(winner);
+    const piles = World.getItems().filter((item) => item.getOwner() === client.name).map((item) => [item.getItem().getId(), item.getItem().getAmount(), item.getPosition().toString()]);
+    assert.deepEqual([tokkul(client), piles], [2147483647, [[I.TOKKUL, 30, client.player.getLocation().toString()]]]);
+    assert.equal(Challenge.challengeOf(client.player) ?? null, null);
+  });
+}
+
 for (const [what, before] of [["", async () => {}], [" with the player dying", kill]]) {
   test(`a won TzHaar-Ket-Rak challenge${what}: every save has its TokKul, and a stop called off pays it once`, async (t) => {
     const client = await fightJads(1, 1);

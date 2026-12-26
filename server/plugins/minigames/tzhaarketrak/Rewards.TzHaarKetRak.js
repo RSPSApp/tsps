@@ -26,14 +26,9 @@ const Scoreboard = require("./Scoreboard.TzHaarKetRak");
 const SECONDS_PER_TICK = 0.6;
 const STYLES = ["MELEE", "RANGED", "MAGIC"];
 
+/** Into the pack; what it has no room for, or a full stack can't take, lies at the player's feet. */
 function give(player, itemId, amount) {
-  const { core } = Common;
-  const inventory = player.getInventory();
-  if (inventory.contains(itemId) || inventory.getFreeSlots() > 0) {
-    inventory.adds(itemId, amount);
-    return;
-  }
-  core.ItemOnGroundManager.registerLocation(player, new core.Item(itemId, amount), player.getLocation().clone(), null);
+  player.getInventory().forceAdd(player, new Common.core.Item(itemId, amount));
 }
 
 /** The Elite Karamja Diary doubles the TokKul (Wiki: Karamja Diary). */

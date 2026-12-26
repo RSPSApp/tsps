@@ -7,6 +7,14 @@ before(() => h.setup([[3222, 3218]]));
 after(() => h.teardown());
 
 for (const [key, model, amount, cue, duration, rewards, at = [78, 128]] of [
+  // f62310d81d9a4cc683d168777d967000 t3109
+  ["regicide", 3237, 0, 154, 5869, ["3 Quest Points", "Access to Tirannwn", "13,750 Agility XP", "15,000 Coins"], [79, 127]],
+  // 6b87f4f9a07440109b34a2a519bc0eb6 t777
+  ["watchtower", 2372, 0, 154, 5869, ["4 Quest Points", "15,250 Magic XP", "5,000 Coins", "The Watchtower Teleport Spell"], [77, 127]],
+  // 7746f46d78154600ae6a04453de1c1a0 t915
+  ["dragon_slayer_i", 11279, 0, 152, 6325, ["2 Quest Points", "18,650 Strength XP", "18,650 Defence XP", "Ability to equip Rune and", "Dragon Platebodies"], [75, 125]],
+  // cdf581c9ff7e4d6c9784e8fa5ba8e80b t7042
+  ["lunar_diplomacy", 9084, 0, 152, 6325, ["2 Quest Points", "5,000 Magic XP", "5,000 Runecraft XP", "Ability to use Lunar Spells", "50 Astral Runes"], [77, 128]],
   // 669f0e7b69064cc08e0d278cd38744bd t1465
   ["fight_arena", 75, 0, 152, 6325, ["2 Quest Points", "12,175 Attack XP", "2,175 Thieving XP", "1,000 Coins"], [78, 128]],
   // 0fbd6c2925f642fab47e62900ccd9fae t1334
@@ -57,6 +65,7 @@ for (const [key, model, amount, cue, duration, rewards, at = [78, 128]] of [
     assert.equal(h.quest().complete(f.player), true);
     assert.equal(h.quest().complete(f.player), false);
     assert.equal(f.player.getInventory().getAmount(model), amount);
+    if (key === "lunar_diplomacy") assert.equal(f.player.getInventory().getAmount(9075), 50);
     const models = f.calls.filter(c => c.name === "sendItemOnInterfaces" && c.args[0] === ((153 << 16) | 5));
     const lines = f.calls.filter(c => c.name === "sendString" && (c.args[1] >>> 16) === 153 &&
       (c.args[1] & 65535) >= 9 && (c.args[1] & 65535) <= 15 && c.args[0]);

@@ -1,14 +1,17 @@
 // Run after `yarn build`: node --test tests/clockwork-toy-put-aside.test.cjs
 // A clockwork toy still walking as its owner's things are put aside (the Gauntlet, Last Man Standing, the PvP Arena, Pete
-// Kayer's Challenges) comes back with them, once, and so does a pet rock on a pressure pad. Every plugin, real clicks for
-// the toy, the rock, the Gauntlet's entrance and the barrier, and real saves.
+// Kayer's Challenges) comes back with them, once, and so do a pet rock on a pressure pad and the token of a gnome's food
+// order. Every plugin, real clicks for the toy, the rock, the token, the Gauntlet's entrance and the barrier, and real saves.
 const assert = require("node:assert/strict");
 const { after, before, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
+h.tick = h.worldTick;
 
 const LOBSTER = 379;
 const SWORD = 1319;
 const PET_ROCK = 3695;
+const TOKEN = 9474;
+const CREDITS = "gnome-restaurant:credits";
 const FULL = 28;
 const AT = { gauntlet: [3032, 6127, 1], lms: [3141, 3637, 1], arena: [3366, 3270, 0], pete: [3139, 3631, 0], pad: [2490, 10162, 0] };
 let Toys, toy;
@@ -192,6 +195,62 @@ for (const [name, { at, enter }] of Object.entries(PLACES)) {
     assert.deepEqual(carried(f), mine);
   });
 }
+
+/** Orders four gnome foods with the token's 48 credits; the gnome brings them on the third tick. */
+async function order(f) {
+  f.player.getInventory().adds(TOKEN, 1);
+  f.player.setAttribute(CREDITS, 48);
+  await clickItem(f, TOKEN, "Activate");
+  assert.equal(gnomes().pendingDeliveries.size, 1, "ordered");
+  assert.deepEqual(carried(f), own());
+}
+const gnomes = () => require("../plugins/minigames/gnomerestaurant/Orders.GnomeRestaurant");
+/** What the player has of an order: tokens, credits and foods. */
+const ordered = (f) => [f.player.getInventory().getAmount(TOKEN), f.player.getAttribute(CREDITS),
+  f.player.getInventory().getValidItems().filter((item) => ![TOKEN, LOBSTER, SWORD].includes(item.getId())).length];
+
+// Every place to order near the barrier is three ticks from it for a runner, so there the food is always first. A game
+// starts from the waiting area, where nobody has a token.
+const PLACE_BY_BARRIER = [3140, 3635, 1];
+for (const [name, at] of Object.entries({ "the Gauntlet": AT.gauntlet, "Last Man Standing's waiting area": PLACE_BY_BARRIER,
+  "a PvP Arena duel": AT.arena, "Pete Kayer's Challenges": AT.pete })) {
+  test(`${name}: food ordered from a gnome is there first, or its token is back`, async (t) => {
+    for (const ticks of [0, 1, 2, 3]) {
+      const f = actor(t, at, []);
+      f.player.setRunning(true);
+      await order(f);
+      h.ticks(f, ticks);
+      const leave = await PLACES[name].enter(f, t);
+      h.ticks(f, 3);
+      await leave();
+      h.ticks(f, 3);
+      const [token] = ordered(f);
+      assert.deepEqual(ordered(f), token ? [1, 48, 0] : [0, 0, 4], `after ${ticks} ticks`);
+      if (at === PLACE_BY_BARRIER || ticks === 3) assert.equal(token, 0, `after ${ticks} ticks`);
+      else if (ticks === 0) assert.equal(token, 1);
+      assert.deepEqual([onFloor(f), gnomes().pendingDeliveries.size], [[], 0]);
+      f.player.onLogout();
+    }
+  });
+}
+
+test("without room for the token its credits stay, and Gianne gives one again", async (t) => {
+  for (const mode of ["none", "ultimate"]) {
+    const f = actor(t, AT.arena, []);
+    if (mode !== "none") require("../plugins/modes/ironman/Common.Ironman").setMode(f.player, mode);
+    await order(f);
+    while (f.player.getInventory().getFreeSlots() > 0) f.player.getInventory().adds(LOBSTER, 1);
+    const leave = await PLACES["a PvP Arena duel"].enter(f, t);
+    h.ticks(f, 5);
+    await leave();
+    h.ticks(f, 3);
+    assert.deepEqual([ordered(f), onFloor(f)], [[0, 48, 0], []]);
+    f.player.getInventory().deleteNumber(LOBSTER, 1);
+    for (let i = 0; i < 2; i++) gnomes().ensureToken(f.player);
+    assert.deepEqual(ordered(f), [1, 48, 0]);
+    f.player.onLogout();
+  }
+});
 
 test("a save made in the Gauntlet, and a logout there, hold the toy once", async (t) => {
   const f = actor(t, AT.gauntlet);

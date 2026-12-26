@@ -440,7 +440,10 @@ function refundToken(player, order) {
   player.getInventory().adds(TOKEN_ID, 1);
 }
 
-/** Logout, disconnect or death before the gnome arrives returns the token; the credits never left. */
+/**
+ * Logout, disconnect, death or a minigame putting the player's things aside before the gnome arrives returns the token;
+ * the credits never left. Without room for it, Gianne gives a new one.
+ */
 function cancelPendingDelivery({ player }) {
   const order = pendingDeliveries.get(player);
   if (!order) return;
@@ -574,6 +577,7 @@ function attach(pluginApi) {
   api.onPlayerDisconnect(cancelPendingDelivery);
   api.onPlayerDeath(abandon);
   api.onPlayerDeath(cancelPendingDelivery);
+  api.onCustomEvent("belongings:put-aside", cancelPendingDelivery);
   api.onServerStartup(startTimer);
   api.onCustomEvent("agent:advance-time", advanceTime);
 }

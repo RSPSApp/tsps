@@ -11,6 +11,7 @@ const Raid = require("./RaidState.TombsOfAmascut");
 const CombatAchievements = require("./CombatAchievements.TombsOfAmascut");
 const Retrieval = require("./Retrieval.TombsOfAmascut");
 const Supplies = require("./Supplies.TombsOfAmascut");
+const Potions = require("../../items/Potions.plugin");
 
 /** TOA_DAMAGE_DONE and _TAKEN hold 16 bits (cache). */
 const MAX_DAMAGE_VARBIT = 65535;
@@ -358,6 +359,7 @@ function damageTaken({ target, hit }) {
 // ------------------------------------------------------------------ restrictions
 
 const itemName = (itemId) => Shared.core().ItemDefinition.forId(itemId)?.getName?.() ?? "";
+const isDietPotion = (itemId) => itemName(itemId).startsWith(DIET_POTION);
 
 function onADiet(event) {
   const raid = Raid.raidOf(event.player);
@@ -369,13 +371,20 @@ function onADiet(event) {
   // Wiki: no food at all, honey locusts included (the spirit and the paths stop giving them). The
   // exceptions are Saradomin brews and Grid Master's corrupted shark (Wiki "Corrupted shark").
   if (raid.settings.isActive("ON_A_DIET") && event.itemId !== Shared.core().CacheDefinitions.getObjId("event_corrupted_shark")
-    && !itemName(event.itemId).startsWith(DIET_POTION)) {
+    && !isDietPotion(event.itemId)) {
     event.player.sendMessage("You've been prevented from consuming food within the Tombs of Amascut.");
     event.allow = false;
     return;
   }
-  raid.tally(event.player, "foodEaten");
+  // A brew counts once it is drunk (dietPotionDrunk): this is asked for a click that drinks nothing as well.
+  if (!isDietPotion(event.itemId)) raid.tally(event.player, "foodEaten");
   noteConsumed(raid, event);
+}
+
+/** "potions:drunk": a dose of a brew counts as food for The Picky Eater and The Glutton (Summary unit). */
+function dietPotionDrunk({ player, itemId }) {
+  const raid = Raid.raidOf(player);
+  if (raid && Shared.inTombs(player.getLocation()) && isDietPotion(itemId)) raid.tally(player, "foodEaten");
 }
 
 /** The phoenix necklace asks without eating: ghosts and On a Diet stop it, with no message or tally. */
@@ -406,7 +415,8 @@ function dehydration(event) {
       return;
     }
   }
-  noteConsumed(raid, event);
+  // A drink that counts as food is asked about as food next, and can still be refused there (onADiet notes it).
+  if (!Potions.doseOf(event.itemId)?.entry.potion.requiresFoodPermission) noteConsumed(raid, event);
 }
 
 /**
@@ -492,6 +502,7 @@ module.exports = function registerTombsRaid(api) {
   api.onCanEat(onADiet);
   api.onCustomEvent("phoenix-necklace:eligible", necklaceEligible);
   api.onCanDrink(dehydration);
+  api.onCustomEvent("potions:drunk", dietPotionDrunk);
   Raid.onRaidArea("canTeleport", ghostsCantTeleport);
   api.onCanEquip(ghostsCantEquip);
   api.onCanUnequip(ghostsCantEquip);

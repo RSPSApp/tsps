@@ -95,21 +95,26 @@ function op(itemId, option) {
 
 /** Clicks `option` on a fresh `itemId` at 50 hitpoints: what was healed, what is left in the slot, and what was said. */
 async function use(client, itemId, option = "Drink") {
-  const { player, connection, lines } = client;
+  const { player, lines } = client;
   ticks(6); // the last dose's delay is over
   player.setHitpoints(50);
   const inventory = player.getInventory();
   inventory.setItem(0, new core.Item(itemId, 1));
   lines.length = 0;
+  await click(client, itemId, option);
+  return { healed: player.getHitpoints() - 50, left: held(player), lines: [...lines] };
+}
+
+const held = (player) => player.getInventory().getItems()[0]?.getId() ?? -1;
+
+async function click({ connection }, itemId, option = "Drink") {
   await connection.dispatch([{ type: "widget_action", widgetId: 149 << 16, groupId: 149, childId: 0, buttonNum: op(itemId, option), slot: 0, itemId }]);
   connection.processTurnPackets();
-  const left = inventory.getItems()[0]?.getId() ?? -1;
-  return { healed: player.getHitpoints() - 50, left, lines: [...lines] };
 }
 
 test("On a Diet: a Saradomin brew is drunk, food and Guthix rest are refused", async (t) => {
   const client = await raiding(t, ["ON_A_DIET"]);
-  const eaten = () => client.member.tallies?.foodEaten ?? 0;
+  const eaten = () => client.member.tallies.foodEaten ?? 0;
   const drinks = [[I.SARADOMIN_BREW_4_, I.SARADOMIN_BREW_3_], [I.SARADOMIN_BREW_2_, I.SARADOMIN_BREW_1_], [I.SARADOMIN_BREW_1_, I.VIAL]];
   for (const [full, after] of drinks) {
     const drunk = await use(client, full);
@@ -117,7 +122,7 @@ test("On a Diet: a Saradomin brew is drunk, food and Guthix rest are refused", a
     assert.deepEqual([drunk.healed, drunk.left], [16, after], `${full} heals and loses its dose`);
     assert.ok(!drunk.lines.some((line) => NO_FOOD.includes(line)), "and nothing is refused");
   }
-  assert.equal(eaten(), 3, "each counts as it does without the invocation");
+  assert.equal(eaten(), 3, "each counts as food");
   for (const [itemId, option] of [[I.GUTHIX_REST_4_, "Drink"], [I.SHARK, "Eat"], [I.PRAYER_MIX_2_, "Drink"]]) {
     const refused = await use(client, itemId, option);
     assert.deepEqual([refused.healed, refused.left], [0, itemId], `${itemId} is kept`);
@@ -126,13 +131,36 @@ test("On a Diet: a Saradomin brew is drunk, food and Guthix rest are refused", a
   assert.equal(eaten(), 3);
 });
 
-test("On a Diet: the chugging barrel drinks its brew, and the phoenix necklace stays blocked", async (t) => {
+for (const invocations of [["ON_A_DIET"], []]) {
+  test(`brews count by the dose, not by the click, ${invocations[0] ?? "with no invocation"}`, async (t) => {
+    const client = await raiding(t, invocations);
+    const { player, member } = client;
+    await use(client, I.SARADOMIN_BREW_4_);
+    for (let i = 0; i < 5; i++) await click(client, held(player)); // still busy with the first dose
+    assert.deepEqual([held(player), member.tallies.foodEaten], [I.SARADOMIN_BREW_3_, 1], "one dose of six clicks");
+    player.getTimers().registers(core.TimerKey.STUN, 20);
+    const stunned = await use(client, I.SARADOMIN_BREW_4_);
+    assert.deepEqual([stunned.healed, stunned.left, member.tallies.foodEaten], [0, I.SARADOMIN_BREW_4_, 1], "stunned: nothing drunk");
+  });
+}
+
+test("On a Diet: a refused Guthix rest doesn't count as supplies used, a brew does", async (t) => {
   const client = await raiding(t, ["ON_A_DIET"]);
-  const { player, lines } = client;
-  const Potions = require("../plugins/items/Potions.plugin");
-  // The barrel asks this for every dose it holds.
-  assert.equal(Potions.drinkPermissionRefusal(player, Potions.doseOf(I.SARADOMIN_BREW_4_).entry), null);
-  assert.equal(Potions.drinkPermissionRefusal(player, Potions.doseOf(I.GUTHIX_REST_4_).entry), NO_FOOD[1]);
+  const failed = () => client.member.failedTasks.has("You are not prepared");
+  for (const [itemId, option] of [[I.GUTHIX_REST_4_, "Drink"], [I.PRAYER_MIX_2_, "Drink"], [I.SHARK, "Eat"]]) {
+    assert.equal((await use(client, itemId, option)).left, itemId);
+    assert.equal(failed(), false, `${itemId} was kept`);
+  }
+  await use(client, I.SARADOMIN_BREW_4_);
+  assert.equal(failed(), true);
+  const without = await raiding(t, []);
+  assert.equal((await use(without, I.BEER)).left, I.BEER_GLASS);
+  assert.ok(without.member.failedTasks.has("You are not prepared"), "a drink that counts as food is still noted once it is allowed");
+  assert.equal(without.member.tallies.foodEaten, 1);
+});
+
+test("On a Diet: the phoenix necklace stays blocked", async (t) => {
+  const { player, lines } = await raiding(t, ["ON_A_DIET"]);
   player.getEquipment().setItem(core.Equipment.AMULET_SLOT, new core.Item(I.PHOENIX_NECKLACE, 1));
   player.setHitpoints(30);
   lines.length = 0;

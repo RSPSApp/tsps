@@ -1,7 +1,8 @@
 {
   "item": "Raids/Tombs of Amascut",
-  "note": "2026-12-26, branch fix/tombs-on-a-diet-saradomin-brew: Saradomin brews can be drunk with On a Diet on (the invocation's own text, \"with the exception of potions that restore health\", and the Wiki's change of 26 August 2022). Guthix rest and all food stay refused there, Dehydration still refuses brews, and the phoenix necklace stays blocked. Verified by server/tests/tombs-on-a-diet-brew.test.cjs. Task statuses unchanged.",
+  "note": "2026-12-26, branch fix/tombs-on-a-diet-saradomin-brew: Saradomin brews can be drunk with On a Diet on (the invocation's own text, \"with the exception of potions that restore health\", and the Wiki's change of 26 August 2022). Guthix rest and all food stay refused there, Dehydration still refuses brews, and the phoenix necklace stays blocked. A brew counts as food for the summary's The Picky Eater and The Glutton by the dose drunk, no longer by the click, and a Guthix rest that On a Diet refuses no longer fails \"You are not prepared\". Verified by server/tests/tombs-on-a-diet-brew.test.cjs. Task statuses unchanged.",
   "implementedIn": [
+    "server/plugins/minigames/toa/Raid.TombsOfAmascut.js",
     "server/tests/tombs-on-a-diet-brew.test.cjs"
   ]
 }

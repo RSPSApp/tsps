@@ -141,9 +141,9 @@ const MODES = {
  * spectators stand and the jail tiles the dead wait on (mostly alcoves in the walls,
  * solid in the map). `entering` says which way through a barrier leads into the fight.
  * `getUp` is where the jailed get up as the room is won, everyone on the one tile. Captured, each tile set in its instance by the
- * jail tile they came from: Bloat (rsprox 1852 t1104, 3299 t809 and t2804), the Nylocas (1837 t2635, 1852 t1934), Sotetseg
- * (1837 t3044, 1852 t2342 and t7078, 3299 t5699), Xarpus (1852 t7423), Verzik (1758 t166, 1764 t27932 and t31751, 1833 t6156,
- * 1852 t4391 and t9391, 3299 t10423). The Maiden's isn't known: in 1837 two got up on two tiles (t1790, t1792).
+ * jail tile they came from: the Maiden (rsprox 1764 t26066, 1837 t1790, 1852 t879 and t5984), Bloat (1852 t1104, 3299 t809 and
+ * t2804), the Nylocas (1837 t2635, 1852 t1934), Sotetseg (1837 t3044, 1852 t2342 and t7078, 3299 t5699), Xarpus (1852 t7423),
+ * Verzik (1758 t166, 1764 t27932 and t31751, 1833 t6156, 1852 t4391 and t9391, 3299 t10423).
  */
 const ROOMS = {
   MAIDEN: {
@@ -153,6 +153,7 @@ const ROOMS = {
     orator: { id: OBJECT.ORATOR, x: 3192, y: 4447, z: 0, type: 11, face: 0 },
     spectate: { x: 3190, y: 4453, z: 0 },
     entering: (barrier, at) => at.x > barrier.x,
+    getUp: { x: 3191, y: 4445, z: 0 },
     jails: [{ x: 3166, y: 4460 }, { x: 3167, y: 4460 }, { x: 3166, y: 4433, face: "N" }, { x: 3167, y: 4433, face: "N" }],
   },
   BLOAT: {

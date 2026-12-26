@@ -6,21 +6,23 @@ const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const { Shared, FULL, again, at, fight, hitpoints, reconnect, ticks } = h;
 
-/** Captured (rsprox.net 1758, 1764, 1833, 1837, 1852 and 3299): everyone jailed gets up on the room's one tile. */
-const UP = { BLOAT: [3281, 4447, 0], NYLOCAS: [3294, 4259, 0], SOTETSEG: [3280, 4305, 0], XARPUS: [3170, 4396, 1], VERZIK: [3168, 4310, 0] };
+/** Captured (rsprox.net 1758, 1764, 1779, 1833, 1837, 1852 and 3299): everyone jailed gets up on the room's one tile. */
+const UP = {
+  MAIDEN: [3191, 4445, 0], BLOAT: [3281, 4447, 0], NYLOCAS: [3294, 4259, 0], SOTETSEG: [3280, 4305, 0],
+  XARPUS: [3170, 4396, 1], VERZIK: [3168, 4310, 0],
+};
 // Assertions compare names, ids and numbers: printing a player or a raid that differs takes gigabytes.
 
 /** Two of three die in the room's fight; the third is kept alive to win it. */
 async function twoDown(t, key) {
   const { raid, room, party } = await fight(t, 3, key);
   if (key === "VERZIK") room.start();
-  const crossedFrom = party.map(({ player }) => raid.member(player).beforeBarrier);
-  const [alive, ...dead] = party;
+  const dead = party.slice(1);
   t.mock.method(room, "tick", () => {}); // nothing else happens in the room meanwhile
   for (const { player } of dead) Shared.damage(player, FULL);
   for (let tick = 0; tick < 15 && dead.some(({ player }) => !raid.member(player).jailed); tick++) ticks(1);
   assert.deepEqual(dead.map(({ player }) => raid.member(player).jailed), [true, true], "both wait in the jail");
-  return { raid, room, alive, dead, crossedFrom };
+  return { raid, room, dead };
 }
 
 for (const [key, tile] of Object.entries(UP)) {
@@ -40,13 +42,6 @@ for (const [key, tile] of Object.entries(UP)) {
     assert.deepEqual(at(dead[0]), [x + dx, y + dy, z], "and walk");
   });
 }
-
-test("MAIDEN: no recording settles her room's tile, so they get up where they crossed in", async (t) => {
-  const { room, dead, crossedFrom } = await twoDown(t, "MAIDEN");
-  room.complete();
-  ticks(1);
-  assert.deepEqual(dead.map(at), crossedFrom.slice(1).map(({ x, y, z }) => [x, y, z]));
-});
 
 test("a death still under way as the room is won ends on the same tile", async (t) => {
   // rsprox.net 1852: no hitpoints left at t1099, the Bloat beaten at t1102, up at t1110.

@@ -135,8 +135,6 @@ class Member {
     this.jailed = false;
     this.inFight = false;
     this.deaths = 0;
-    /** Where the player stood before crossing into the fight: the Maiden's jail returns them there. */
-    this.beforeBarrier = null;
     this.hud = new Map();
     /** Supply points (varbit 6460), and a stamina potion bought at the current chest. */
     this.supplyPoints = 0;
@@ -365,7 +363,6 @@ class Room {
     const member = this.raid.member(player);
     member.roomStats(this.key).fought = true;
     this.start();
-    member.beforeBarrier = Shared.tileOf(player);
     member.inFight = true;
     cross(player, side);
     this.raid.refreshHealthBars();
@@ -860,7 +857,7 @@ class Raid {
     for (const { uid } of JAIL_TABS) player.getPacketSender().closeSubInterface(uid);
   }
 
-  /** Out of the jail, to where the room's dead get up; where that isn't known (the Maiden), back where they crossed into the fight. */
+  /** Out of the jail, to where the room's dead get up. */
   release(player, room) {
     const member = this.member(player);
     if (!member.jailed) return;
@@ -873,7 +870,7 @@ class Raid {
     for (const { uid, group } of JAIL_TABS) sender.sendSubInterface(uid, group, 1);
     player.getInventory().refreshItems();
     player.getEquipment().refreshItems();
-    player.moveTo(Shared.loc(room.def.getUp ?? member.beforeBarrier ?? room.def.entrance));
+    player.moveTo(Shared.loc(room.def.getUp));
   }
 
   /** Hitpoints, prayer, special attack and run energy back to full, with the captured message. */

@@ -981,10 +981,12 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
 
   class DrakanEncounterArea extends PrivateArea {
     constructor(owner, mode = "final", player = null) {
-      super([mode === "first-blood"
-        ? new Boundary(FIRST_BLOOD_ARENA.minX, FIRST_BLOOD_ARENA.maxX,
-          FIRST_BLOOD_ARENA.minY, FIRST_BLOOD_ARENA.maxY, FIRST_BLOOD_ARENA.z)
-        : new Boundary(2495, 2514, 7823, 7853, 3)]);
+      // The final arena, plus the column the four eastern portals (2x2, at x 2515) stand in: an NPC outside every
+      // boundary leaves the private area and the player stops seeing it.
+      super(mode === "first-blood"
+        ? [new Boundary(FIRST_BLOOD_ARENA.minX, FIRST_BLOOD_ARENA.maxX,
+          FIRST_BLOOD_ARENA.minY, FIRST_BLOOD_ARENA.maxY, FIRST_BLOOD_ARENA.z)]
+        : [new Boundary(2495, 2514, 7823, 7853, 3), new Boundary(2515, 2516, 7832, 7845, 3)]);
       this.owner = owner;
       this.mode = mode;
       this.player = player;

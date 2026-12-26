@@ -1025,3 +1025,44 @@ test("the Lady Lumbridge's ladder leads down into the hold, where Quest Helper's
   const deck = ClimbLinks.destination(up, ClimbLinks.UP, hold);
   assert.deepEqual([deck.getX(), deck.getY(), deck.getZ()], [3048, 3208, 1], 'back up on the deck');
 });
+
+test('Dragon Slayer projects its varp 177 bits into the headless Quest Helper snapshot', () => {
+  // The headless snapshot holds the registered varp 176 only, and the bridge reads any other varp as 0
+  // without asking: the guide's VarplayerRequirement on DRAGONQUESTVAR (177) never saw the shortcut,
+  // the offerings, or (a set bit means "not asked yet") the questions still to ask.
+  const h = harness(), p = player();
+  h.quest.setStage(p, 2);
+  p.attrs.set('dragon-slayer:instructions', 31);
+  p.moveTo(new core.Location(2836, 9601, 0));
+  const pack = (varbits) => Object.entries(varbits).reduce((word, [id, value]) => {
+    const { baseVar, startBit, endBit } = core.CacheDefinitions.getVarbit(Number(id));
+    assert.equal(baseVar, 177, `varbit ${id} is a bit of dragonquestvar`);
+    const mask = ((2 ** (endBit - startBit + 1)) - 1) << startBit;
+    return (word & ~mask) | ((value << startBit) & mask);
+  }, 0);
+  const project = () => {
+    const request = { player: p, varps: {}, varbits: {} };
+    h.emit('quest-helper:project-state', request);
+    return request;
+  };
+
+  const asking = pack(project().varbits);
+  assert.equal((asking >>> 11) & 31, 31, 'Oziach has sent the player: all five questions are still to ask');
+  assert.equal((asking >>> 17) & 15, 0, 'no offering used yet');
+  p.attrs.set('dragon-slayer:instructions', 31 & ~(1 << 2));
+  p.attrs.set('dragon-slayer:offerings', 0b1001);
+  const partly = pack(project().varbits);
+  assert.equal((partly >>> 11) & 31, 31 & ~(1 << 2), 'only the answered question is clear');
+  assert.equal((partly >>> 17) & 15, 0b1001, 'the used offerings are bits 17-20');
+
+  h.quest.setStage(p, 9);
+  const before = project();
+  assert.equal(before.varbits[3741], 0);
+  assert.equal((pack(before.varbits) >>> 6) & 1, 0, 'shortcut bit clear before the wall');
+
+  clickCrandorWall(h, p);
+  const after = project();
+  assert.equal(after.varbits[3741], 1);
+  assert.equal((pack(after.varbits) >>> 6) & 1, 1, "the guide's unlockedShortcut (varp 177 bit 6) is set");
+  assert.deepEqual(Object.keys(after.varps), [], 'no raw varp is made up: the runtime packs the varbits');
+});

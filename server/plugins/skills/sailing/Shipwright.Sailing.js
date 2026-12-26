@@ -357,6 +357,8 @@ function levelTooLow({ player, definition, text }) {
 /** Buy-boat and Recover-boat, refused before Pandemonium. */
 const buyBoat = BeforePandemonium.unlessBeforePandemonium(() => pluginApi, BoatShop.openShop);
 const recoverBoatOption = BeforePandemonium.unlessBeforePandemonium(() => pluginApi, recoverBoat);
+/** Talk-to: the talk before Pandemonium; after it, false leaves the click to NpcDialogues. */
+const talk = BeforePandemonium.unlessBeforePandemonium(() => pluginApi, () => false, BeforePandemonium.TALK_VARIANT);
 
 module.exports = {
   recoverSlot,
@@ -367,14 +369,13 @@ module.exports = {
     BoatShop.bind(api);
     require("./shipwright/Destroy.Shipwright")(api);
     api.onCustomEvent("npc-dialogue:action", shipwrightDialogue);
-    api.onNpcDialogueVariant(BeforePandemonium.selectVariant);
     api.onNpcDialogueCondition(levelTooLow);
     api.onCustomEvent("omnishop:describe", BoatShop.describe);
     api.onCustomEvent("omnishop:can-buy", BoatShop.canBuy);
     api.onCustomEvent("omnishop:purchase", BoatShop.deliver);
     const { docks } = content();
     for (const shipwright of new Set(docks.map((dock) => dock.shipwright).filter(Boolean))) {
-      api.onNpcInteraction(shipwright, { "Buy-boat": buyBoat, "Recover-boat": recoverBoatOption });
+      api.onNpcInteraction(shipwright, { "Talk-to": talk, "Buy-boat": buyBoat, "Recover-boat": recoverBoatOption });
     }
   },
 };

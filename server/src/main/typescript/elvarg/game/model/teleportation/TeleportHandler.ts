@@ -111,7 +111,8 @@ class TeleportTask extends Task {
  *   2. `confirm(player, destination, go, wildernessLevel, { item, refused })`: content may ask first (the boat-at-sea
  *      warning, All Settings 471); `go` runs at once when nothing asks, else on the player's yes.
  *   3. Inside `go`: use the item up (a charge, the tablet, the runes), then `teleport` (or the teleport's own
- *      movement, such as the home-teleport cast or the ectophial's pour).
+ *      movement, such as the home-teleport cast or the ectophial's pour; that one calls `announceDestination` once
+ *      it can't be called off, so the client loads the map in time: docs/teleport-loading.md).
  *
  *   if (!TeleportHandler.checkReqs(player, target, WILDERNESS_LEVEL)) return;
  *   TeleportHandler.confirm(player, target, (carried) => {

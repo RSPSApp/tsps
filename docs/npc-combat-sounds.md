@@ -28,6 +28,8 @@ The dark beast (4005) shows all three (rsprox captures local 1000730, local 1001
 
 The seagulls (1338, 1339 and Sailing's 14938) are such rows: in the public rsprox.net captures other players' fights outnumber the recording player's own and the rest are too few, so a scan of those misses them. With the local imports it finds the hits and 1339's death, but still no attack. In the recording player's own fights 309 plays in every tick of the attack animation 3467, 311 in every tick a hit lands and 310 in every tick of the death animation 1015, always with delay 0 (rsprox captures 1003, 1029, 3455, local 1002317, local 1002343, local 1002457, local 1003263, all normal worlds). Two Hardcore World recordings (local 1002482, local 1002490) carry the same three sounds; 14938's attack is only in the second of them. The Wiki's Seagull page lists the same three (`seagull_attack`, `seagull_hit`, `seagull_death`) and covers 14938.
 
+The regular smoke devil (498) is one too: its attack is 272, the number the Thermonuclear smoke devil's own plugin plays for 499. 272 is in all 534 ticks in which one attacked the recording player and nothing else fought them (rsprox captures 4099 and 1161; both are Leagues VI, no normal-world capture has one attacking the recording player). No sound goes with its hits or deaths there, so it has none. The Nuclear smoke devil (7406) is only recorded attacking other players, whose sounds the recording does not get, so it has no row.
+
 ## Not covered
 
 Bosses that script their own sounds keep doing so. The player's own weapon-swing and armour/shield hit sounds are not here: they depend on the worn item, and per-item association in the captures is confounded by whole sets being worn together.

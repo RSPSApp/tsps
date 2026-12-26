@@ -2,7 +2,7 @@
 
 // How a holiday event starts and ends: its chat lines, and the scroll with its jingle.
 const { questLink } = require("../../quests/QuestRuntime");
-const { RECEIVED, red, announceItem } = require("../holidayrewards/Messages.HolidayRewards");
+const { RECEIVED, UNLOCKED, COLLECT, red, announceItem } = require("../holidayrewards/Messages.HolidayRewards");
 const scrolls = new WeakSet();
 
 /** `event` is { holiday, title }: "Christmas", "A Change of Claus". */
@@ -10,6 +10,15 @@ function started(player, { holiday, title }) {
   player.sendMessage(`You've started the ${holiday} event: ${questLink(player, title)}`);
 }
 function received(api, player, ids) { for (const id of ids) announceItem(api, player, RECEIVED, id); }
+/**
+ * One line for each item that only now waits at Diango, as `holiday-rewards:unlock` answered them in `added`. Our lists
+ * run from the oldest event to the newest; live's lines run the other way (rsprox 241/900136 t219, 61 items). They come
+ * after the received items and before the event's own line, or before the emotes when there is no such ending.
+ */
+function unlocked(api, player, symbols = []) {
+  const cache = api.core.CacheDefinitions;
+  for (const symbol of [...symbols].reverse()) announceItem(api, player, UNLOCKED, cache.getObjId(symbol), COLLECT);
+}
 function completed(player, { holiday, title }) {
   player.sendMessage(`You've completed the ${holiday} event: ${questLink(player, title)}`);
   player.sendMessage(red(`All current and previous ${holiday} event rewards have been unlocked at Diango in Draynor village.`));
@@ -47,4 +56,4 @@ function close(api, event) {
   player.getPacketSender().sendInterfaceRemoval();
 }
 
-module.exports = { started, received, completed, show, close };
+module.exports = { started, received, unlocked, completed, show, close };

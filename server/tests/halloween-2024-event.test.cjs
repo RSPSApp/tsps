@@ -12,6 +12,7 @@ const { PlayerSession } = require("../dist/net/PlayerSession");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
 const { MultiChatboxPrompt } = require("../dist/game/model/menu/MultiChatboxPrompt");
 const { setWindow } = require("./helpers/event-window.cjs");
+const { unlockLines, unlockSaid } = require("./helpers/holiday-unlock-lines.cjs");
 const Progress = require("../plugins/world/seasonal/Progress.PumpkinByNumbers");
 const Scene = require("../plugins/world/seasonal/Scene.PumpkinByNumbers");
 const Actors = require("../plugins/world/seasonal/Actors.PumpkinByNumbers");
@@ -239,6 +240,12 @@ test("the whole event runs through its own dialogue, once per account", async t 
 
   const reunited = await choose(f, 1);
   assert.equal(state(f).stage, STAGE.COMPLETE, reunited.slice(-3).join(" / "));
+  const received = f.messages.findIndex(message => message.startsWith("You've received a holiday item: "));
+  const earlier = unlockLines(core.CacheDefinitions, require("../plugins/world/seasonal/data/halloween-2025-scene.json").previousRewards
+    .filter(symbol => !data.rewards.items.includes(symbol)));
+  assert.deepEqual(f.messages.slice(received + data.rewards.items.length).slice(0, earlier.length), earlier, "after the received items");
+  assert.deepEqual(unlockSaid(f.messages), earlier);
+  assert.ok(f.messages.findIndex(message => message.startsWith("You've completed the Halloween event")) > received + earlier.length);
   assert.equal(Cutscene.active(f.player), false);
   for (const symbol of data.rewards.items) assert.equal(holds(f, symbol), 1, symbol);
   for (const symbol of data.rewards.tradeables) assert.equal(holds(f, symbol), data.rewards.tradeableAmount, symbol);

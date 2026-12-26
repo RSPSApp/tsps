@@ -6,6 +6,8 @@
 /** How far from its spawn tile such a creature is a danger, in tiles: what it notices, the boat's length and a little wandering. */
 const REACH = 12;
 const CELL_SHIFT = 5;
+/** The kinds that take on a boat, by name: the sailable test alone also passes some pirates, muggers and others by the shore. */
+const TAKES_ON_BOATS = /\b(?:shark|kraken)$/i;
 const NOWHERE = () => false;
 
 const byCore = new WeakMap();
@@ -21,7 +23,7 @@ function watchedBy(core) {
   const cells = new Map();
   for (const spawn of spawns) {
     const definition = core.NpcDefinition.forId(spawn.getId());
-    if (!definition?.isAggressive() || !definition.isAttackable()) continue;
+    if (!definition?.isAggressive() || !definition.isAttackable() || !TAKES_ON_BOATS.test(definition.getName() ?? "")) continue;
     const at = spawn.getPosition(), x = at.getX(), y = at.getY();
     if (at.getZ() !== 0 || !core.BoatManager.isSailable(x, y, 0)) continue;
     for (let cx = (x - REACH) >> CELL_SHIFT; cx <= (x + REACH) >> CELL_SHIFT; cx++) {

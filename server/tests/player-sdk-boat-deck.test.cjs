@@ -140,6 +140,25 @@ test("a player aboard sees the creatures on the sea round the boat: a current du
   assert.equal(seen.back, true, "collected from the deck");
 });
 
+// The game's own list of sea creatures is used here only to check the reading, never by the planner.
+test("the water the planner goes round is that of the game's aggressive sea creatures, and of nothing on land", async (t) => {
+  const s = await scenario(t, { at: [3069, 2987], spawns: true });
+  new (require("../dist/game/definition/loader/impl/NpcDefinitionLoader").NpcDefinitionLoader)().load();
+  const { BoatManager, NpcDefinition, NpcSpawnDefinition } = s.core;
+  const seaCreatures = new Set(require("../plugins/skills/sailing/data/sea-combat.json").creatures.map((creature) => creature.npc));
+  const watched = require("../plugins/player-sdk/data/SeaCreatures.PlayerSdk").watchedBy(s.core);
+  const met = { sea: new Set(), land: new Set() };
+  for (const spawn of NpcSpawnDefinition.all()) {
+    const definition = NpcDefinition.forId(spawn.getId()), at = spawn.getPosition();
+    if (at.getZ() !== 0 || !definition?.isAggressive() || !definition.isAttackable() || !BoatManager.isSailable(at.getX(), at.getY(), 0)) continue;
+    const sea = seaCreatures.has(spawn.getId());
+    met[sea ? "sea" : "land"].add(definition.getName());
+    assert.equal(watched(at.getX(), at.getY()), sea, `${definition.getName()} at ${at.getX()},${at.getY()}`);
+  }
+  assert.ok(met.sea.size >= 8, [...met.sea].join(", "));
+  assert.ok(met.land.has("Pirate") && met.land.has("Mugger"), [...met.land].join(", "));
+});
+
 test("the way to Dognose Island keeps out of the tiger sharks' reach", async (t) => {
   const TIGER_SHARK = 15198, NOTICES = 8; // tiles from the boat at which an aggressive sea creature takes it on
   const dock = { x: 3069, y: 2987 }, southOfKaramja = { x: 2770, y: 2880 }, island = { x: 3061, y: 2638 };

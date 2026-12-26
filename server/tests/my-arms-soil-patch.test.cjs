@@ -114,7 +114,7 @@ test("My Arm returns the dibber after planting without recording another tool de
 
 // Rev 243 eb4e408053f84799a9a0ba42c756d1dd, offsets from the first hand-off.
 function roofScene(t, item, patch) {
-  const f = h.actor(t, { stage: 240, at: [2834, 3696, 0], items: [item], done: DONE,
+  const f = h.actor(t, { stage: 240, at: [2829, 3694, 0], items: [item], done: DONE,
     attributes: { "my-arms-big-adventure:rake-joke": true, "my-arms-big-adventure:tubers-given": patch === 8, [PATCH]: patch } });
   h.tick(f);
   const arm = h.core.NPC.ownedBy(f.player).find(n => n.getId() === 8411);
@@ -212,3 +212,63 @@ test("cancelling the rake action leaves another transformation alone", async t =
   h.ticks(f, 16);
   assert.equal(arm.getId(), 742);
 });
+
+// Rev 243 eb4e408053f84799a9a0ba42c756d1dd, 14176–14186.
+for (const interrupt of [false, true]) {
+  test(`first rake breaks once and lands privately beside the patch (interrupt=${interrupt})`, async t => {
+    const { ItemOnGroundManager: ground } = require("../dist/game/entity/impl/grounditem/ItemOnGroundManager");
+    const f = h.actor(t, { stage: 240, at: [2829, 3694, 0], items: [SPADE, RAKE, ...Array(26).fill(SPADE)], done: DONE,
+      attributes: { [PATCH]: 2 } });
+    h.tick(f);
+    const arm = h.core.NPC.ownedBy(f.player).find(n => n.getId() === 8411);
+    const tile = new h.core.Location(2829, 3696, 0);
+    const head = () => ground.getVisibleGroundItem(f.player, HEAD, tile);
+    const { encodeProjectiles } = require("../dist/net/protocol/ClientProtocol");
+    const flight = encodeProjectiles([{
+      projectileId: 840,
+      source: { x: 2829, y: 3695, level: 0 }, target: { x: 2829, y: 3696, level: 0 },
+      sourceHeight: 60, endHeight: 0, slope: 3, startPos: 0, startCycleOffset: 0, endCycleOffset: 60,
+    }]);
+    const shots = [];
+    const session = f.player.getSession();
+    const send = session.sendClientPacket.bind(session);
+    t.mock.method(session, "sendClientPacket", frame => {
+      if (frame.equals(flight)) shots.push(f.tick);
+      return send(frame);
+    });
+    const effects = [];
+    for (const method of ["performAnimation", "performGraphic", "setNpcTransformationId"]) {
+      const original = arm[method].bind(arm);
+      t.mock.method(arm, method, (value, ...args) => {
+        effects.push([f.tick, value.getId?.() ?? value]);
+        return original(value, ...args);
+      });
+    }
+    await handOver(f, 1, arm);
+    assert.equal(arm.getId(), 752);
+    const start = effects[0][0];
+    assert.equal(count(f, RAKE), 0);
+    assert.equal(f.player.getInventory().getItems()[1].getId(), HANDLE);
+    assert.equal(head(), null);
+    if (interrupt) f.player.getMovementQueue().walkToReset();
+    h.ticks(f, 3);
+    if (!interrupt) assert.equal(head(), null);
+    h.tick(f);
+    const pile = head();
+    assert.ok(pile);
+    t.after(() => ground.deregister(pile));
+    assert.equal(pile.getOwner(), f.player.getUsername());
+    assert.equal(pile.getgoesGlobal(), false);
+    assert.equal(pile.despawnDelay, 200);
+    h.ticks(f, 6);
+    assert.equal(arm.getId(), 8411);
+    assert.equal(count(f, HANDLE), 1);
+    assert.equal(count(f, SPADE), 27);
+    assert.ok(!f.messages.some(m => m.text.includes("breaks the rake")));
+    assert.deepEqual(effects.map(([tick,id]) => [tick-start,id]), interrupt
+      ? [[0,4999],[3,752],[3,-1]] : [[0,4999],[3,752],[4,-1],[4,846],[4,4998],[10,847],[10,4999]]);
+    assert.deepEqual(f.calls.filter(c => c.name === "sendSoundEffect" && c.args[0] === 2311)
+      .map(c => [c.tick-start,...c.args.slice(0,3)]), interrupt ? [] : [[5,2311,1,0]]);
+    assert.deepEqual(shots.map(tick => tick - start), interrupt ? [] : [5]);
+  });
+}

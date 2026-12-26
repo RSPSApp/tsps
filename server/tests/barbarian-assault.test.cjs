@@ -488,6 +488,31 @@ test("every supplied arrow resolves as bow ammunition and the shot consumes it",
   match.finish(false);
 });
 
+// Arena arrows are taken when the shot is fired, like worn ammunition.
+for (const [change, move] of [
+  ["left alone", () => {}],
+  ["taken off", (player) => EquipPacketListener.unequip(player, Equipment.AMMUNITION_SLOT)],
+  ["swapped", (player) => { Items.give(player, data.ITEM.FIELD_ARROW, 3); equipFromInventory(player, data.ITEM.FIELD_ARROW, 3); }],
+]) {
+  test(`an arena arrow is used once, on the shot's own tick: stack ${change}`, (t) => {
+    const { match, players: [attacker] } = createMatch([data.ROLE.ATTACKER, data.ROLE.COLLECTOR]);
+    t.after(() => match.finish(false));
+    const arrow = data.ITEM.BULLET_ARROW;
+    const left = () => attacker.getInventory().getAmount(arrow)
+      + attacker.getEquipment().getItems().filter((item) => item.getId() === arrow).reduce((sum, item) => sum + item.getAmount(), 0);
+    assert.equal(equipFromInventory(attacker, SHORTBOW), true);
+    Items.give(attacker, arrow, 5);
+    assert.equal(equipFromInventory(attacker, arrow, 5), true);
+    assert.equal(CombatFactory.getMethod(attacker), CombatFactory.RANGED_COMBAT);
+    CombatFactory.decrementAmmo(attacker, null, 1, 3);
+    const fired = left();
+    move(attacker);
+    if (change !== "left alone") assert.notEqual(attacker.getEquipment().get(Equipment.AMMUNITION_SLOT).getId(), arrow, "moved");
+    for (let tick = 0; tick < 4; tick++) core.TaskManager.process();
+    assert.deepEqual([fired, left()], [4, 4]);
+  });
+}
+
 test("the active combat method, not leftover arrows, decides an attacker's style", () => {
   const { match, players } = createMatch([data.ROLE.ATTACKER, data.ROLE.COLLECTOR]);
   const [attacker] = players;

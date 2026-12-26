@@ -87,40 +87,21 @@ function checkArrowAmmo(player, amountRequired, silent) {
 }
 
 /**
- * The shot uses the arrow when its hit lands. Arena arrows are consumed, never dropped:
- * a floor drop would lose the arena marker cleanup relies on.
+ * The arrow is taken when the shot is fired, like worn ammunition (CombatFactory.decrementAmmo). Arena arrows are
+ * consumed, never dropped: a floor drop would lose the arena marker cleanup relies on. So nothing waits for the landing.
  */
-function decrementArrowAmmo(player, pos, amount, delayTicks = 0) {
+function decrementArrowAmmo(player, _pos, amount) {
   const arrow = matchArrow(player);
   if (!arrow) return false;
-  const itemId = arrow.getId();
-  const apply = () => {
-    const equipment = player.getEquipment();
-    const current = equipment.get(core.Equipment.AMMUNITION_SLOT);
-    // A swap mid-flight moved this stack out of the slot; leave the new one alone.
-    if (!current || current.getId() !== itemId) return;
-    if (current.getAmount() > amount) {
-      current.setAmount(current.getAmount() - amount);
-      equipment.refreshItems();
-      return;
-    }
-    // The last arrow goes without a line, as CombatFactory's (rsprox_transcripts/227/00096.txt:101682).
-    equipment.deleteAtSlot(core.Equipment.AMMUNITION_SLOT, current.getAmount(), false);
-    refreshEquipment(player);
-  };
-  if (delayTicks > 0) {
-    core.TaskManager.submit(new (class extends core.Task {
-      constructor() {
-        super(delayTicks);
-      }
-      execute() {
-        this.stop();
-        apply();
-      }
-    })());
-  } else {
-    apply();
+  const equipment = player.getEquipment();
+  if (arrow.getAmount() > amount) {
+    arrow.setAmount(arrow.getAmount() - amount);
+    equipment.refreshItems();
+    return true;
   }
+  // The last arrow goes without a line, as CombatFactory's (rsprox_transcripts/227/00096.txt:101682).
+  equipment.deleteAtSlot(core.Equipment.AMMUNITION_SLOT, arrow.getAmount(), false);
+  refreshEquipment(player);
   return true;
 }
 

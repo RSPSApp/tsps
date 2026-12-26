@@ -53,8 +53,10 @@
  *    condition), and pays its XP; the rope drops a failing player below the
  *    first rockslide ("a moderate amount of damage") and the ledge just below
  *    the roped tree ("a small amount"). The refusal is the Agility plugin's
- *    standard shortcut line. The fall chance (20% at 68, none from 88) and
- *    damage numbers are Ours.
+ *    standard shortcut line. The rope's fall deals up to 15 (the quest
+ *    page: "failing the rockslides can deal up to 15 damage"); the fall
+ *    chance (20% at 68, none from 88), the spread below 15 and the ledge's 5
+ *    are Ours.
  *  - The Weiss sneak, the cave's thrown rocks, the stepping stones and the
  *    hide window after the hole are the Throws unit (see its header for what
  *    is Ours: no recording of this section exists). Caught players are put
@@ -72,8 +74,9 @@
  *  - Wolfbone's post-quest hand-in (rsprox rev 233/000739, the Wolfbone page;
  *    the full inventory of burnt meat from the Wiki's Burnt meat page) is
  *    recorded in varbit 6529 so it is given once.
- *  - The prison escort walks the gang to the mine steps before the climb;
- *    the walk and arrival tiles are Ours.
+ *  - The prison escort upstairs is a move rather than a walk: the player goes
+ *    up alone (a click on the steps is the recorded loc teleport) and the gang
+ *    stays in the cells.
  */
 const Saws = require("../../items/Saws");
 const { createQuestScenes } = require("../QuestScenes");
@@ -730,13 +733,19 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
     return false; // My Arm's Big Adventure loads after this plugin and answers him otherwise
   }
 
-  /** Wolfbone's own talk after the quest (his page's post-quest variant; rsprox rev 233/000739). */
+  /**
+   * Wolfbone's own talk after the quest (his page's post-quest variant; rsprox rev 233/000739), and once the fire notes
+   * are handed in his page's variant for after that.
+   */
   function talkToWolfbone(event) {
     const { player } = event;
     if (!quest.isComplete(player)) return false;
     event.handled = true;
     // He is spawned as his multi (8423); the head is the ambassador form, as recorded.
-    startTranscript(api, player, WOLFBONE_NPC_ID, "Wolfbone", "standard-dialogue-after-making-friends-with-my-arm");
+    const variant = fireNotesDelivered(player)
+      ? "standard-dialogue-after-quest-and-after-delivering-fire-notes"
+      : "standard-dialogue-after-making-friends-with-my-arm";
+    startTranscript(api, player, WOLFBONE_NPC_ID, "Wolfbone", variant);
     return true;
   }
 
@@ -1133,7 +1142,10 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
   const cliffFails = (player) => Math.random() < CLIFF_FAIL_AT_REQUIREMENT
     * Math.max(0, CLIFF_NEVER_FAIL_LEVEL - player.getSkillManager().getCurrentLevel(Skill.AGILITY))
     / (CLIFF_NEVER_FAIL_LEVEL - CLIFF_AGILITY_LEVEL);
-  const ROPE_FALL_DAMAGE = 10, LEDGE_FALL_DAMAGE = 5; // Ours
+  // Wiki (the quest page's items needed): "failing the rockslides can deal up to 15 damage". The rope's fall, below the
+  // first rockslide, is the long one; its spread from 1 to 15 and the ledge's "small amount" of 5 are Ours.
+  const ROPE_FALL_MAX_DAMAGE = 15, LEDGE_FALL_DAMAGE = 5;
+  const ropeFallDamage = () => 1 + Math.floor(Math.random() * ROPE_FALL_MAX_DAMAGE);
   const ROPE_IDS = new Set([ROPETRAIL_MULTI_OBJECT_ID, ROPE_TREE_MULTI_OBJECT_ID]);
 
   /** A failed climb (Wiki: no XP): down to the given climb's foot, with damage. No message is sourced. */
@@ -1174,7 +1186,7 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
         return true;
       }
       if (ROPE_IDS.has(objectId) && cliffFails(player)) {
-        cliffFall(player, ObjectIdentifiers.ROCKSLIDE_50, ROPE_FALL_DAMAGE); // below the first rockslide
+        cliffFall(player, ObjectIdentifiers.ROCKSLIDE_50, ropeFallDamage()); // below the first rockslide
         return true;
       }
       if (objectId === LEDGE_OBJECT_ID && cliffFails(player)) {
@@ -1444,42 +1456,9 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
     player.sendMessage("You squeeze out of the smelly hole by the coast.");
   }
 
-  /**
-   * Up the mine steps with the gang: a walk to the steps, then the climb.
-   * The steps loc stands in the prison (mine) copy; the throne room is the
-   * surface copy, so the climb itself is the fade between the two (the walk
-   * and arrival tiles are the escort's staging, Ours).
-   */
-  function climbToThroneRoom(player, stepsObject) {
-    const gang = ["mfwma:my-arm", "mfwma:snowflake", "mfwma:wom"]
-      .map((key) => trackedNpcs.get(player)?.get(key))
-      .filter((npc) => npc?.isRegistered?.() !== false);
-    const from = player.getLocation().clone();
-    const stepsAt = stepsObject?.getLocation?.();
-    const walkToSteps = stepsAt && stepsAt.getZ() === from.getZ()
-      && Math.abs(stepsAt.getX() - from.getX()) <= 20 && Math.abs(stepsAt.getY() - from.getY()) <= 20;
-    Scenes.controls(player, true);
-    if (walkToSteps) {
-      player.getMovementQueue().reset().setBlockMovement(false)
-        .requestWalk(new Location(stepsAt.getX(), stepsAt.getY(), stepsAt.getZ()), false);
-      let i = 0;
-      for (const npc of gang) {
-        Scenes.walk(npc, new Location(stepsAt.getX() + (i++ - 1), stepsAt.getY(), stepsAt.getZ()));
-      }
-    }
-    Scenes.later(player, walkToSteps ? 4 : 1, () => {
-      Scenes.controls(player, false);
-      if (!player.isRegistered() || player.getHitpoints() <= 0) return;
-      const near = player.getLocation().getDistance(from) <= 8;
-      if (walkToSteps && !near && player.getLocation().getDistance(stepsAt) > 8) return;
-      player.moveTo(THRONE_ROOM_LOCATION.clone());
-      const spots = [[2870, 3934], [2867, 3936], [2872, 3934]];
-      gang.forEach((npc, i) => {
-        const [x, y] = spots[i] ?? [2869, 3935];
-        npc.moveTo(new Location(x, y, 0));
-      });
-      player.sendMessage("You climb the steps into Mother's throne room.");
-    });
+  function climbToThroneRoom(player) {
+    player.moveTo(THRONE_ROOM_LOCATION);
+    player.sendMessage("You climb the steps into Mother's throne room.");
   }
 
   // The coastal boat is a multiloc; its Weiss/Iceberg options appear after the first trip.
@@ -1577,7 +1556,7 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
     }
     if (objectId === STEPS_OBJECT_ID) {
       event.handled = true;
-      climbToThroneRoom(player, event.object);
+      climbToThroneRoom(player);
       return;
     }
     if (objectId === SMELLY_HOLE_OBJECT_ID) {
@@ -1630,8 +1609,8 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
     if (!player) return;
     if (npcId === DKW_BATTLE_NPC_ID) {
       advanceTo(player, STAGE_DKW_DEAD);
+      player.moveTo(THRONE_ROOM_LOCATION);
       player.sendMessage("Don't Know What collapses. You climb the steps to the throne room.");
-      climbToThroneRoom(player, null);
       return;
     }
     const mother = trackedNpcs.get(player)?.get("mfwma:mother");
@@ -1645,6 +1624,7 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
     syncPrisonNpcs(player);
     syncCoffinVarbit(player);
     player.getPacketSender().sendVarbit(VARBIT_EXTRA_STRONGHOLD_REWARD, fireNotesDelivered(player) ? 1 : 0);
+    Throws.restore(player);
     Throws.sync(player);
     Bosses.sync(player);
     refreshQuestList(player);
@@ -1824,7 +1804,7 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
   api.persistAttribute(CLIMB_WARNED_ATTRIBUTE);
   api.persistAttribute(WATER_CROSSINGS_ATTRIBUTE);
   api.persistAttribute(FIRE_NOTES_DELIVERED_ATTRIBUTE);
-  api.persistAttribute(STONES_ATTRIBUTE);
+  api.persistAttribute(STONES_ATTRIBUTE, 0);
 
   quest = registerQuest(api, {
     key: "making_friends_with_my_arm",

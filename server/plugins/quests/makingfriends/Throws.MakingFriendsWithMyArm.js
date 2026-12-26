@@ -65,6 +65,9 @@ module.exports = function createMakingFriendsThrows(api, ctx) {
 
   const inSurface = (at) => at.getZ() === 0
     && at.getX() >= 2840 && at.getX() <= 2900 && at.getY() >= 3915 && at.getY() <= 3965;
+  // The town inside the fence (33219 at 2890,3948): the surface box without the coast and the ledge above Weiss to its
+  // north (Ours: the fence's line).
+  const insideFence = (at) => inSurface(at) && at.getY() < 3947;
   const inCave = (at) => at.getZ() === 0
     && at.getX() >= 2690 && at.getX() <= 2760 && at.getY() >= 5760 && at.getY() <= 5840;
   // Between the western and eastern shore crossings (main file CAVE_CROSSINGS).
@@ -218,6 +221,12 @@ module.exports = function createMakingFriendsThrows(api, ctx) {
     sync(player);
   }
 
+  /** A player who logged out sneaking through the town is still sneaking when they log back in there. */
+  function restore(player) {
+    const stage = stageOf(player);
+    if (stage >= STAGE_SNEAK && stage < STAGE_MINED && insideFence(player.getLocation())) sneaking.add(player);
+  }
+
   function stop(player) {
     if (!player) return;
     loops.delete(player);
@@ -248,5 +257,5 @@ module.exports = function createMakingFriendsThrows(api, ctx) {
     onHideResolved(player, true);
   }
 
-  return { sync, stop, enterTown, beginHide, crossedGap, showStones };
+  return { sync, stop, restore, enterTown, beginHide, crossedGap, showStones };
 };

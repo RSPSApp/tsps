@@ -111,3 +111,15 @@ test("Burntmeat hands the player to Wolfbone, and the fire notes buy a full inve
   assert.ok(saidText(f).includes("I plan to stay here, in the Stronghold, with my friend Burntmeat, but it good to hear of my home. Thank you."));
   assert.equal(inventory.getAmount(BURNT_MEAT), 0, "given once");
 });
+
+// Review of #10634: with the notes handed in, Wolfbone's own talk is his page's "after delivering fire notes" variant, not the
+// one that asks for the book again.
+test("after the hand-in, Wolfbone's own talk no longer asks for the fire notes", async (t) => {
+  const f = h.actor(t, { stage: 200, at: [2845, 10059, 1], done: [], attributes: { "making-friends-with-my-arm:fire-notes-delivered": true } });
+  const wolfbone = h.spawn(f, 8423, [2844, 10057, 1]);
+  await h.talk(f, wolfbone);
+  for (let i = 0; i < 40 && h.shown(f) && h.shown(f).who !== "menu"; i++) await h.continueLine(f);
+  assert.equal(f.said[0]?.text, "Ah, you come back again.");
+  assert.ok(saidText(f).includes("I plan to stay here, in the Stronghold, with my friend Burntmeat, but it good to hear of my home. Thank you."));
+  assert.ok(!saidText(f).includes("Hopefully Snowflake will give me another one."));
+});

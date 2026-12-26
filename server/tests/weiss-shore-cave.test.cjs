@@ -127,6 +127,39 @@ test("a rock landing on a player standing in the mid-water piece knocks them out
   assert.equal(h.stage(f), 65, "the way in is the fence again, nothing more is lost");
 });
 
+// Review of #10634: a player who logs out while sneaking through the town and back in there is still under fire; one who logs
+// in above Weiss, outside the fence, is not.
+test("a relog inside the town keeps the trolls throwing; a login above Weiss does not start them", async (t) => {
+  const f = h.actor(t, { stage: 50, at: [2870, 3930, 0], done: [] });
+  h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+  for (let i = 0; i < 20 && tile(f).join() !== ABOVE_WEISS.join(); i++) h.tick(f);
+  assert.ok(f.calls.some((call) => call.name === "sendGraphic" && call.args[0].getId() === 1615), "a throw is marked");
+  assert.deepEqual(tile(f), ABOVE_WEISS, "and it knocks the player out of Weiss");
+  await finishTalk(f);
+  const g = h.actor(t, { stage: 50, at: ABOVE_WEISS, done: [] });
+  h.PM.emitPlayerLogin({ player: g.player, username: g.player.getUsername() });
+  h.ticks(g, 20);
+  assert.ok(!g.calls.some((call) => call.name === "sendGraphic" && call.args[0].getId() === 1615), "nothing is thrown outside the fence");
+});
+
+// Wiki (the quest page): "failing the rockslides can deal up to 15 damage" - the rope's fall, the long one, can deal the full 15.
+test("a slip on the rope can deal up to 15 damage", async (t) => {
+  const f = h.actor(t, { stage: 200, at: [2855, 3964, 0], done: [] });
+  const skills = f.player.getSkillManager();
+  skills.setMaxLevels(h.core.Skill.AGILITY, 68);
+  skills.setCurrentLevel(h.core.Skill.AGILITY, 68, false);
+  skills.setMaxLevels(h.core.Skill.HITPOINTS, 99);
+  skills.setCurrentLevel(h.core.Skill.HITPOINTS, 99, false);
+  // The fall roll always fails the climb; the damage roll is the top of its range.
+  t.mock.method(Math, "random", () => (new Error().stack.includes("ropeFallDamage") ? 0.999 : 0));
+  const hitpoints = f.player.getHitpoints();
+  await h.clickObject(f, 33328, [2854, 3962]);
+  h.ticks(f, 4);
+  f.player.getCombat().getHitQueue().process(h.core.World.processCycle);
+  assert.deepEqual(tile(f), [2852, 3966, 0], "below the first rockslide");
+  assert.equal(hitpoints - f.player.getHitpoints(), 15);
+});
+
 test("each crossing of the quest's cave leads back as well", async (t) => {
   const f = h.actor(t, { stage: 70, at: [2737, 5810, 0], done: [] });
   const back = [[33331, [2737, 5808], [2737, 5807]], [33331, [2734, 5792], [2734, 5791]], [33238, [2730, 5781], [2729, 5781]],

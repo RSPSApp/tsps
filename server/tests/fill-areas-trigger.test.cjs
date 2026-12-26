@@ -82,17 +82,17 @@ test("bad arguments are refused when a plan is saved", () => {
 });
 
 test("the shipped minigame plans' areas match the places their scripts use", () => {
-  const CW = require("../plugins/bots/bot-scripts/minigames/CastleWars.BotScripts");
-  const SW = require("../plugins/bots/bot-scripts/minigames/SoulWars.BotScripts");
+  const CW = require("../plugins/player-sdk/data/server.json").bossFights["Castle Wars"];
+  const SW = require("../plugins/player-sdk/data/server.json").bossFights["Soul Wars"];
   const { landers } = require("../plugins/player-sdk/data/server.json").bossFights["Pest Control"];
   const LMS = require("../plugins/bots/bot-scripts/minigames/LastManStanding.BotScripts");
   const Plan = require("../plugins/player-sdk/plan/Plan.PlayerSdk");
   Plan.configure({ shipped: require("node:path").join(__dirname, "../plugins/bots/plans") });
   const area = (plan, match) => Plans.DEFAULTS.find((entry) => entry.id === plan).trigger.args.areas.find((entry) => JSON.stringify(entry.match ?? null) === JSON.stringify(match ?? null));
-  for (const [name, team] of Object.entries(CW.TEAMS)) assert.deepEqual(area("castle-wars", { team: name }).box, team.waiting, `castle wars ${name}`);
-  assert.deepEqual(area("soul-wars").box, SW.WAITING);
-  assert.equal(area("soul-wars").minimum.game, SW.MIN_PLAYERS);
-  assert.equal(area("soul-wars").minimum.floor, SW.MIN_PLAYERS_FLOOR);
+  for (const [name, team] of Object.entries(CW.teams)) assert.deepEqual(area("castle-wars", { team: name }).box, team.waiting, `castle wars ${name}`);
+  assert.deepEqual(area("soul-wars").box, SW.waiting);
+  assert.equal(area("soul-wars").minimum.game, SW.players.game);
+  assert.equal(area("soul-wars").minimum.floor, SW.players.floor);
   for (const [name, lander] of Object.entries(landers)) {
     assert.deepEqual(area("pest-control", { lander: name }).box, lander.deck, `lander ${name}`);
     const { x, y } = area("pest-control", { lander: name }).at;
@@ -105,7 +105,7 @@ test("the shipped minigame plans' areas match the places their scripts use", () 
     assert.equal(given.minimum.game, LMS.MODES[name].min);
     assert.equal(given.minimum.floor, LMS.MIN_PLAYERS_FLOOR);
   }
-  assert.deepEqual(area("castle-wars", { team: "saradomin" }).playing[0].box, CW.ARENA);
+  assert.deepEqual(area("castle-wars", { team: "saradomin" }).playing[0].box, CW.fields[0]);
 });
 
 test("a plan is JSON only: plugins/bots/plans holds no code", () => {

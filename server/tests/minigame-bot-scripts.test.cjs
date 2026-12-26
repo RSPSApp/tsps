@@ -16,7 +16,7 @@ const SW = require(DIR + "SoulWars.BotScripts");
 const PC = require(DIR + "PestControl.BotScripts");
 const PC_LANDERS = require("../plugins/player-sdk/data/server.json").bossFights["Pest Control"].landers;
 const CW = require(DIR + "CastleWars.BotScripts");
-const { ROUTES, stepFloor, stepTiles } = require(DIR + "data/CastleWarsRoutes.BotScripts");
+const CASTLE_WARS = require("../plugins/player-sdk/data/server.json").bossFights["Castle Wars"];
 
 const inside = (tile, [x0, y0, x1, y1], z) =>
   tile.x >= x0 && tile.x <= x1 && tile.y >= y0 && tile.y <= y1 && (z == null || (tile.z ?? 0) === z);
@@ -81,8 +81,8 @@ function world({ planId, players = [], ask = false, variables = null, answer = n
 }
 
 const WAITING_SPOTS = {
-  "castle-wars": centre(CW.TEAMS.saradomin.waiting),
-  "soul-wars": centre(SW.WAITING),
+  "castle-wars": centre(CASTLE_WARS.teams.saradomin.waiting),
+  "soul-wars": centre(require("../plugins/player-sdk/data/server.json").bossFights["Soul Wars"].waiting),
   "pest-control": centre(PC_LANDERS.novice.deck),
   "last-man-standing": centre(LMS.MODES.casual.waiting, LMS.MODES.casual.plane),
   "bounty-hunter": centre(BH.ARENA),
@@ -285,32 +285,21 @@ test("Castle Wars kits leave food, headgear and capes out", async () => {
 });
 
 test("Castle Wars roles leave spawn using only the player's visible surroundings", () => {
-  for (const [team, { cloak, spawn }] of Object.entries(CW.TEAMS)) {
+  for (const [team, { cloak, spawn, barrier, climbs }] of Object.entries(CASTLE_WARS.teams)) {
     const flat = {
       self: () => 1, location: () => centre(spawn, 1), healthRatio: () => 1, dying: () => false,
-      data: { slots: { cape: 1, weapon: 3 } }, equipment: () => [null, { id: cloak }],
-      target: () => null, attacker: () => null, nearbyPlayers: () => [1, 2],
+      data: { slots: { cape: 1, weapon: 3 }, bossFight: () => CASTLE_WARS }, equipment: () => [null, { id: cloak }],
+      target: () => null, attacker: () => null, nearbyPlayers: () => [1, 2], getNearbyLocs: () => [],
       isPlayer: () => true, online: () => true, canAttack: () => false,
     };
     const sdk = { ...require('./helpers/grouped.cjs')(flat), data: { server: flat.data } };
     for (const role of ["guard", "flag", "attacker", "doorman"]) {
       const order = CW._test.play({ sdk, params: { role }, minigame: { memo: {} } }, 1000);
-      const [x, y] = (role === "guard" ? ROUTES[team].guardUp : ROUTES[team].flagOut)[0].stand;
-      assert.deepEqual([order.do, order.x, order.y], ["walk", x, y], team + " " + role);
+      assert.equal(order.do, "walk", `${team} ${role}`);
+      assert.ok(barrier.inside.some(([x, y]) => x === order.x && y === order.y), `${team} ${role} walks to a barrier`);
     }
-  }
-});
-
-test("Castle Wars routes lead to the right flag stands", () => {
-  const end = (route) => [...stepTiles(route.at(-1)).at(-1).slice(0, 2), stepFloor(route.at(-1))];
-  const at = (tile, stand) => tile[0] === stand.x && tile[1] === stand.y && tile[2] === stand.z;
-  for (const [team, enemy] of [["saradomin", "zamorak"], ["zamorak", "saradomin"]]) {
-    const routes = ROUTES[team];
-    assert.ok(at(end(routes.flagOut), CW.TEAMS[enemy].stand), `${team} flagOut ends at the enemy stand`);
-    for (const attacker of routes.attackers) assert.ok(at(end(attacker.raid), CW.TEAMS[enemy].stand), `${team} raid ends at the enemy stand`);
-    assert.ok(at(end(routes.flagHome), CW.TEAMS[team].stand), `${team} flagHome ends at its own stand`);
-    assert.ok(at(end(routes.carryHome), CW.TEAMS[team].stand), `${team} carryHome ends at its own stand`);
-    assert.ok(at(end(routes.guardUp), CW.TEAMS[team].stand), `${team} guardUp ends at its own stand`);
+    const floors = climbs.map(({ from, to }) => `${from[2]}${to[2]}`);
+    for (const step of ["01", "12", "23", "32", "21", "10"]) assert.ok(floors.includes(step), `${team}: stairs ${step}`);
   }
 });
 

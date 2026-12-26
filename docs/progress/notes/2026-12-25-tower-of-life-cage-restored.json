@@ -1,4 +1,0 @@
-{
-  "item": "Quests/Tower of Life",
-  "note": "2026-12-25, branch fix/tower-of-life-rsprox-parity: a creation cut short after \"Run away!\" shows the cage whole again (tol_cage_state 1), as tol_prog is still 10; it stayed broken until the next login. Every other varbit a scene sends was already put back. Ours: no public recording shows a scene cut short."
-}

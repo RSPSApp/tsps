@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Recruitment Drive",
+  "note": "2026-12-24, branch review/recruitment-drive-r2: every line, menu and prompt of the quest now has a chatbox of its own and one check: once the player is moved, dying or teleporting, or another chatbox takes its place, nothing goes on, is given or completes, and the other box stays and takes its own continue. Ms. Hynn's amount prompt and Sir Ren's lock are followed in the same way: another box, window or prompt opened over them, or a forced move that is over again, ends them, and a later answer or click on them does nothing. While Sir Tiffy's trip or a held line of Lady Table runs, a click does nothing, as live, which has the player busy (rsprox.com 7e4359b12abe4d389fde4551c579c757 t9235-9249 and t9498-9516, e20a6aa58be74c75b22794ea12089252 t4640-4642). Ours (no public recording): Sir Leye's talk in the fight is his transcript line, and a talk to anyone in the grounds does nothing while a room is being lost and is turned down without a run. The trip, the doors, a lost test, the show of statues and the finish keep their own clocks, wait for another's box and always give the screen, the minimap and the player's feet back.",
+  "implementedIn": [
+    "server/plugins/quests/recruitmentdrive/Talk.RecruitmentDrive.js"
+  ]
+}

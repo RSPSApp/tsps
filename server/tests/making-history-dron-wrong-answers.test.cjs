@@ -32,6 +32,8 @@ test("every wrong answer to Dron in the current dialogue ends the talk", (t) => 
   const wrong = steps(require('../data/definitions/npc-dialogues.json')['Making History']
     .variants['talking-to-dron-talking-to-dron-again']);
   assert.equal(wrong.length, 19);
+  const insults = require('../data/definitions/npc-dialogues.json')['Making History'].variants['talking-to-dron-if-the-player-chooses-the-wrong-option'];
+  assert.equal(insults[0].options.length, 4);
   const channel = { kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
   const p = new Player(new PlayerSession(channel)); p.setIndex(2730); p.setUsername('mhtest');
   p.setRegistered(true); p.setLocation(new core.Location(3492, 3473, 0)); p.needsPlacement = false;
@@ -39,7 +41,6 @@ test("every wrong answer to Dron in the current dialogue ends the talk", (t) => 
   for (const step of wrong) {
     const event = { player: p, npcId: core.NpcIdentifiers.DRON, step, text: step.text, stepId: step.id, handled: false };
     PM.emitCustomEvent('npc-dialogue:action', event);
-    assert.equal(event.handled, true, step.id);
-    assert.equal(event.end, true, step.id);
+    assert.deepEqual(event.steps, [...insults, { type: 'end' }], step.id);
   }
 });

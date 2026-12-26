@@ -167,7 +167,6 @@ module.exports = function registerKingsRansomQuest(api) {
     court.wake(player);
     state.sync(player);
     mansion.syncDoors(player);
-    mansion.placePaper(player);
     refreshQuestList(player);
   }
 

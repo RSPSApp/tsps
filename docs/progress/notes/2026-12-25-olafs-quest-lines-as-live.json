@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Olaf's Quest",
+  "note": "2026-12-25, branch fix/olafs-quest-rsprox-parity: \"You've started a new quest: Olaf's Quest\" comes with stage 10; the damp planks and stage 40 come with the player's own \"Well, at least give me the map like you promised!\", a line later than before; ten lines are spaced as live sends them, Volf's greeting before the quest has its recorded head, and the embers come after the stage. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/olafs-quest-talks.test.cjs"
+  ]
+}

@@ -1,0 +1,438 @@
+// Run after `yarn build`: node --test tests/shutdown-activities.test.cjs
+// A server stop saves players without their logout hooks (docs/player-saves.md). What an activity holds for them then
+// is in that save, and nothing is given twice when the stop is called off. Real client messages, the real shutdown,
+// SQLite saves, logins and game engine, with every plugin loaded.
+process.env.DISABLE_PLAYER_BOTS = "1";
+process.env.NODE_ENV = "test";
+require("./helpers/isolated-plugin-runtime.cjs")("shutdown-activities");
+require("./helpers/clean-hook-log.cjs");
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const { before, beforeEach, afterEach, test } = require("node:test");
+const { Server } = require("../dist/Server");
+Server.installProductionPathResolver();
+const { CachePipeline } = require("../dist/game/cache/CachePipeline");
+const { PluginManager: PM } = require("../dist/plugins/PluginManager");
+const { ClientConnection } = require("../dist/net/NetworkBuilder");
+const { World } = require("../dist/game/World");
+const { GameEngine } = require("../dist/game/GameEngine");
+const { GameConstants } = require("../dist/game/GameConstants");
+const { NpcDefinitionLoader } = require("../dist/game/definition/loader/impl/NpcDefinitionLoader");
+const QuestRuntime = require("../plugins/quests/QuestRuntime");
+const { pyres } = require("../plugins/minigames/shadesofmortton/Pyres.ShadesOfMortton");
+const { rocks } = require("../plugins/areas/WaterbirthPressureDoors.plugin.js")._test;
+const Foundry = require("../plugins/minigames/giantsfoundry/Shared.GiantsFoundry");
+
+let core, engine, exit, I, LOGS, REMAINS;
+let next = 0;
+
+before(async () => {
+  await CachePipeline.initialize(path.resolve(__dirname, ".."));
+  require("./helpers/without-tutorial-island.cjs")();
+  new NpcDefinitionLoader().load();
+  core = PM.getCoreApi();
+  I = core.ItemIdentifiers;
+  LOGS = core.CacheDefinitions.getObjId("logs_pyre");
+  REMAINS = core.CacheDefinitions.getObjId("shade_bones1");
+  core.ObjectDefinition.init();
+  core.RegionManager.init();
+  PM.emitServerStartup({});
+  engine = new GameEngine();
+  engine.scheduleNextRun = () => {}; // ticks are driven by hand
+});
+beforeEach((t) => {
+  // The process lives on here after a stop, so it may not end and the world keeps its objects and NPCs.
+  exit = t.mock.method(process, "exit", () => {});
+  t.mock.method(core.ObjectManager, "removePluginObjects", () => 0);
+  t.mock.method(PM, "removeUnownedPluginNpcs", () => 0);
+});
+afterEach(async () => {
+  goOn();
+  for (const player of [...World.getPlayers()]) if (player) await leave(player);
+  await saves().flush();
+});
+
+const saves = () => GameConstants.PLAYER_PERSISTENCE;
+const ticks = async (n) => { for (let i = 0; i < n; i++) await engine.run(); };
+const count = ({ player }, id) => player.getInventory().getAmount(id);
+const onFloor = ({ player }, id) => World.getItems().filter((item) => item.getOwner() === player.getUsername() && (id === undefined || item.getItem().getId() === id)).length;
+const xp = ({ player }) => ["FIREMAKING", "PRAYER"].map((skill) => player.getSkillManager().getExperience(core.Skill[skill]));
+const BURNT = [50, 25]; // plain pyre logs and Loar remains (Wiki)
+
+/** After a stop: the world goes on. */
+function goOn() {
+  Server.shuttingDown = false;
+  saves().resumeSaves();
+}
+
+async function leave(player) {
+  player.getSession().getChannel().close();
+  for (let i = 0; i < 200 && player.isRegistered(); i++) { player.getCombat().reset(); await engine.run(); }
+  assert.equal(player.isRegistered(), false);
+}
+
+function connect(name, save) {
+  const listeners = [];
+  const connection = new ClientConnection({
+    kind: "test", remoteAddress: "127.0.0.1", readyState: 1, connected: true,
+    isOpen() { return this.readyState === 1; },
+    send() { return true; }, onData() {}, onError() {}, onClose(listener) { listeners.push(listener); },
+    close() {
+      if (this.readyState !== 1) return;
+      this.readyState = 3;
+      this.connected = false;
+      for (const listener of listeners) listener(1006, "");
+    },
+    disconnect() { this.close(); },
+  });
+  connection.pending = {
+    username: name, credentialName: name, isNewLoginAccount: !save, profile: "main",
+    passwordHash: "x", save, loginTokens: null, reconnect: false,
+  };
+  connection.enterWorld(0, 0);
+  return { name, connection, player: connection.player };
+}
+
+async function enter({ at, items = {}, quests = {} }) {
+  const client = connect(`activity${next++}`, null);
+  const { player } = client;
+  for (const skill of [core.Skill.HITPOINTS, core.Skill.FIREMAKING, core.Skill.PRAYER, core.Skill.SMITHING]) {
+    player.getSkillManager().setExperience(skill, core.SkillManager.getExperienceForLevel(80)).setMaxLevels(skill, 80, false).setCurrentLevel(skill, 80, false);
+  }
+  PM.emitCustomEvent("account:skip-onboarding", { player });
+  core.RegionManager.loadMapFiles(at[0], at[1], true);
+  player.moveTo(new core.Location(...at));
+  player.needsPlacement = false;
+  await new Promise((resolve) => setImmediate(resolve));
+  player.getPacketSender().sendInterfaceRemoval();
+  player.getInventory().resetItems();
+  player.getEquipment().resetItems();
+  for (const [key, stage] of Object.entries(quests)) QuestRuntime.getRegisteredQuests().findLast((entry) => entry.key === key).setStage(player, stage);
+  for (const [id, amount] of Object.entries(items)) player.getInventory().adds(Number(id), amount);
+  await ticks(2);
+  return client;
+}
+
+// ---------------------------------------------------------------------------------------------- the player's clicks
+
+const PACK = 149 << 16; // the inventory's items
+const slotOf = ({ player }, id) => player.getInventory().getSlotForItemId(id);
+const clickItem = (client, itemId, option) => client.connection.dispatch([{ type: "inventory_action", widgetId: PACK, slot: slotOf(client, itemId), itemId, option }]);
+const clickLoc = (client, { id, x, y }, option) => client.connection.dispatch([{ type: "object_option", id, x, y, clickType: core.ObjectDefinition.forPlayer(id, client.player).interactions.indexOf(option) + 1 }]);
+
+async function until(done, what, limit = 20) {
+  for (let i = 0; i < limit && !done(); i++) await ticks(1);
+  assert.ok(done(), what);
+}
+
+/** Every shade key and coin the player has: what a cremation gives. */
+const rewards = ({ player }) => player.getInventory().getValidItems().filter((item) => item.getId() === I.COINS || /shade key|^\w+ key/i.test(item.getDefinition().getName()));
+
+// ---------------------------------------------------------------------------------------------- the server stops
+
+/** Stops the server, starts it again and logs everyone in from the saves the stop made. */
+async function stopAndLogIn(...clients) {
+  await Server.gracefulShutdown("test");
+  assert.equal(exit.mock.callCount(), 1);
+  const loaded = clients.map(({ name }) => {
+    assert.equal(saves().listSnapshots(name, 1)[0].reason, "shutdown");
+    return saves().load(name);
+  });
+  goOn();
+  const back = [];
+  for (const [i, { name, player }] of clients.entries()) {
+    await leave(player);
+    World.getItems().filter((item) => item.getOwner() === name).forEach((item) => core.ItemOnGroundManager.deregister(item)); // the floor went with the server
+    const client = connect(name, loaded[i]);
+    client.player.needsPlacement = false;
+    back.push(client);
+  }
+  await ticks(3);
+  return clients.length === 1 ? back[0] : back;
+}
+
+/** The disk refuses this player's save, so the stop is called off and the world goes on. */
+async function stopCalledOff(t, { name, player }) {
+  const persistence = saves();
+  persistence.save(player, "autosave");
+  await persistence.flush();
+  persistence.database.exec(`CREATE TRIGGER full BEFORE UPDATE ON player_saves WHEN NEW.username = '${name}' BEGIN SELECT RAISE(ABORT, 'disk full'); END`);
+  const log = t.mock.method(console, "error", () => {});
+  const reasons = [];
+  try {
+    await Server.gracefulShutdown("test", "exit", { onCancelled: (reason) => reasons.push(reason) });
+  } finally {
+    persistence.database.exec("DROP TRIGGER full");
+    log.mock.restore();
+  }
+  assert.match(reasons.join(), /disk full/);
+  assert.doesNotMatch(log.mock.calls.map((call) => call.arguments.join(" ")).join("\n"), /settling|\[plugins\]/);
+  assert.equal(exit.mock.callCount(), 0);
+  assert.equal(Server.isShuttingDown(), false);
+}
+
+/** What the next login would have, without a stop. */
+const saved = ({ name }) => { saves().save([...World.getPlayers()].find((player) => player?.getUsername() === name), "autosave"); return saves().load(name); };
+const savedCount = (client, id) => saved(client).getInventory().filter((item) => item.getId() === id).length;
+
+const fill = ({ player }) => { while (player.getInventory().getFreeSlots() > 0) player.getInventory().add(new core.Item(I.BUCKET, 1), false); };
+/** A deadly hit has landed and the death is under way. */
+async function kill({ player }) {
+  player.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(player.getHitpoints(), core.HitMask.RED)]);
+  await until(() => player.isFinishingDeath(), "dying");
+}
+const move = ({ player }, at) => { core.RegionManager.loadMapFiles(at[0], at[1], true); player.moveTo(new core.Location(...at)); };
+
+// ---------------------------------------------------------------------------------------------- the pet rock
+
+const PAD = [2490, 10130, 0], OTHER_PAD = [2490, 10132, 0];
+const rockAt = (at) => rocks.get(at.join(","));
+
+async function dropRock(at = PAD) {
+  const client = await enter({ at, items: { [I.PET_ROCK]: 1, [I.COINS]: 5 } });
+  await clickItem(client, I.PET_ROCK, "Drop");
+  await until(() => rockAt(at)?.npc.isRegistered(), "the rock is on the pad");
+  assert.equal(count(client, I.PET_ROCK), 0);
+  return client;
+}
+
+test("a pet rock on a pressure pad: each owner has theirs after a stop, wherever they are", async () => {
+  const near = await dropRock(), far = await dropRock(OTHER_PAD);
+  move(far, [3222, 3218, 0]);
+  await ticks(2);
+  for (const client of await stopAndLogIn(near, far)) assert.deepEqual([count(client, I.PET_ROCK), count(client, I.COINS)], [1, 5]);
+});
+
+for (const mode of ["normal", "ultimate"]) {
+  test(`a pet rock on a pressure pad: with a full pack it lies at its owner's feet at the next login (${mode})`, async () => {
+    const client = await dropRock();
+    client.player.setAttribute("ironman:mode", mode);
+    fill(client);
+    const back = await stopAndLogIn(client);
+    assert.deepEqual([count(back, I.PET_ROCK), onFloor(back, I.PET_ROCK), onFloor(back)], [0, 1, 1]);
+  });
+}
+
+test("a pet rock on a pressure pad: a stop called off leaves the one rock there, and Take gives it back", async (t) => {
+  const client = await dropRock();
+  await stopCalledOff(t, client);
+  await ticks(3);
+  assert.deepEqual([count(client, I.PET_ROCK), onFloor(client), savedCount(client, I.PET_ROCK)], [0, 0, 1]);
+  await client.connection.dispatch([{ type: "npc_option", index: rockAt(PAD).npc.getIndex(), clickType: rockAt(PAD).npc.getCurrentDefinition(client.player).getActions().indexOf("Take") + 1 }]);
+  await until(() => count(client, I.PET_ROCK) === 1, "taken");
+  assert.equal(rockAt(PAD), undefined);
+  assert.equal(savedCount(client, I.PET_ROCK), 1);
+});
+
+test("a pet rock on a pressure pad: a logout click and the stop on one tick give one rock", async () => {
+  const client = await dropRock();
+  await client.connection.dispatch([{ type: "logout" }]);
+  assert.equal(count(await stopAndLogIn(client), I.PET_ROCK), 1);
+});
+
+test("a pet rock on a pressure pad: a dying owner has it after a stop, and once when the stop is called off", async (t) => {
+  const client = await dropRock();
+  await kill(client);
+  await stopCalledOff(t, client);
+  assert.deepEqual([count(client, I.PET_ROCK), savedCount(client, I.PET_ROCK)], [0, 1]);
+  assert.equal(count(await stopAndLogIn(client), I.PET_ROCK), 1);
+});
+
+// ---------------------------------------------------------------------------------------------- clockwork toys
+
+const TOYS = [["TOY_SOLDIER", "TOY_SOLDIER_WOUND_"], ["TOY_MOUSE", "TOY_MOUSE_WOUND_"]];
+
+async function releaseToys(kinds = TOYS) {
+  const client = await enter({ at: [3222, 3225, 0], items: Object.fromEntries(kinds.map(([unwound]) => [I[unwound], 1])) });
+  for (const [unwound, wound] of kinds) {
+    await clickItem(client, I[unwound], "Wind");
+    await until(() => count(client, I[wound]) === 1, "wound up");
+    await clickItem(client, I[wound], "Release");
+    await until(() => count(client, I[wound]) === 0, "let go");
+  }
+  return client;
+}
+
+test("clockwork toys walking about: a stop gives each back, unwound", async (t) => {
+  t.mock.method(Math, "random", () => 0.9); // the longest walks
+  const back = await stopAndLogIn(await releaseToys());
+  assert.deepEqual(TOYS.map(([unwound, wound]) => [count(back, I[unwound]), count(back, I[wound])]), [[1, 0], [1, 0]]);
+});
+
+test("a clockwork toy walking about: a stop called off lets it walk on, and there is one", async (t) => {
+  t.mock.method(Math, "random", () => 0.9);
+  const client = await releaseToys([TOYS[0]]);
+  await stopCalledOff(t, client);
+  assert.equal(count(client, I.TOY_SOLDIER), 0);
+  await until(() => onFloor(client, I.TOY_SOLDIER) === 1, "it has walked its way and fallen over", 90);
+  assert.deepEqual([count(client, I.TOY_SOLDIER), savedCount(client, I.TOY_SOLDIER)], [0, 0], "an ordinary item on the floor now");
+});
+
+// ---------------------------------------------------------------------------------------------- the funeral pyre
+
+const PYRE = { x: 3507, y: 3276, from: [3507, 3275, 0] }, OTHER_PYRE = { x: 3500, y: 3269, from: [3500, 3268, 0] };
+const pyreAt = ({ x, y }) => pyres.get(`${x},${y},0`);
+const VARBIT_PYRE = 10;
+
+async function readyPyre(pyre = PYRE, items = {}) {
+  const client = await enter({ at: pyre.from, items: { [LOGS]: 1, [REMAINS]: 1, [I.TINDERBOX]: 1, ...items }, quests: { shades_of_mortton: 85 } });
+  client.xp = xp(client);
+  await clickLoc(client, { id: core.CacheDefinitions.getLocId("temple_pyre"), ...pyre }, "Build");
+  await until(() => pyreAt(pyre), "logs on");
+  await clickLoc(client, { id: pyreAt(pyre).object.getId(), ...pyre }, "Use");
+  await until(() => pyreAt(pyre).remains, "remains on");
+  return client;
+}
+
+async function light(client, pyre) {
+  await clickLoc(client, { id: pyreAt(pyre).object.getId(), ...pyre }, "Light");
+  await until(() => pyreAt(pyre).burning, "lit");
+  assert.deepEqual([count(client, LOGS), count(client, REMAINS), xp(client)], [0, 0, client.xp]);
+  return client;
+}
+const lightPyre = async (pyre = PYRE, items = {}) => light(await readyPyre(pyre, items), pyre);
+
+const gained = (client, before) => xp(client).map((now, i) => now - before[i]);
+const cremated = (client, before) => {
+  assert.deepEqual(gained(client, before), BURNT);
+  assert.equal(rewards(client).length, 1);
+};
+
+test("a lit pyre: a stop pays the experience and the reward, before the fire and after it, each burner their own", async () => {
+  const before = await readyPyre(), after = await lightPyre(OTHER_PYRE);
+  await until(() => xp(after)[0] > after.xp[0], "the fire has taken");
+  await light(before, PYRE);
+  assert.equal(pyreAt(OTHER_PYRE)?.burning, true, "still burning");
+  const backs = await stopAndLogIn(before, after);
+  cremated(backs[0], before.xp);
+  cremated(backs[1], after.xp);
+});
+
+test("a lit pyre: with a full pack the reward lies at the burner's feet at the next login", async () => {
+  const client = await lightPyre();
+  fill(client);
+  const back = await stopAndLogIn(client);
+  assert.deepEqual([gained(back, client.xp), rewards(back).length, onFloor(back)], [BURNT, 0, 1]);
+});
+
+test("a lit pyre: coins that don't fit on a full stack lie at the burner's feet at the next login", async (t) => {
+  const MAX = 2147483647;
+  const client = await lightPyre(PYRE, { [I.COINS]: MAX });
+  t.mock.method(Math, "random", () => 0.99); // the coins, not a key
+  const back = await stopAndLogIn(client);
+  const pile = World.getItems().find((item) => item.getOwner() === back.name);
+  assert.deepEqual([gained(back, client.xp), count(back, I.COINS), pile?.getItem().getId()], [BURNT, MAX, I.COINS]);
+  assert.ok(pile.getItem().getAmount() >= 200 && pile.getItem().getAmount() <= 300, `${pile.getItem().getAmount()} coins`);
+});
+
+test("a lit pyre: a burner on their way out by teleport is paid once", async (t) => {
+  const client = await lightPyre(PYRE, { [I.VARROCK_TELEPORT]: 1 });
+  await clickItem(client, I.VARROCK_TELEPORT, "Break");
+  await ticks(2);
+  assert.deepEqual([client.player.isTeleportingReturn(), pyreAt(PYRE)?.burning], [true, true]);
+  await stopCalledOff(t, client);
+  await ticks(8);
+  assert.notDeepEqual([client.player.getLocation().getX(), client.player.getLocation().getY()], PYRE.from.slice(0, 2), "the teleport goes on");
+  assert.deepEqual([gained(client, client.xp), rewards(client).length, onFloor(client)], [BURNT, 1, 0]);
+  cremated(await stopAndLogIn(client), client.xp);
+});
+
+for (const full of [false, true]) {
+  test(`a lit pyre: a stop called off pays once${full ? ", at the burner's feet when the pack is full" : ""}, and the pyre is free again`, async (t) => {
+    const client = await lightPyre();
+    if (full) fill(client);
+    await stopCalledOff(t, client);
+    assert.equal(client.player.getPacketSender().getVarbit(VARBIT_PYRE), 0);
+    await ticks(20);
+    assert.deepEqual([gained(client, client.xp), rewards(client).length, onFloor(client)], [BURNT, full ? 0 : 1, full ? 1 : 0]);
+    assert.equal(client.player.getMovementQueue().isMovementBlocked(), false);
+    assert.equal(pyreAt(PYRE), undefined);
+    const next = await lightPyre();
+    await until(() => !pyreAt(PYRE), "the next one burns as ever");
+    assert.deepEqual([gained(next, next.xp), onFloor(next)], [BURNT, 1]);
+  });
+}
+
+test("a lit pyre: a stop called off and then another pay once", async (t) => {
+  const client = await lightPyre();
+  fill(client);
+  await stopCalledOff(t, client);
+  const back = await stopAndLogIn(client); // no tick in between
+  assert.deepEqual([gained(back, client.xp), rewards(back).length, onFloor(back)], [BURNT, 0, 1]);
+});
+
+test("a lit pyre: a dying burner, and one who clicked logout on the tick of the stop, are paid once", async () => {
+  const dying = await readyPyre(), leaving = await readyPyre(OTHER_PYRE);
+  await light(dying, PYRE);
+  await light(leaving, OTHER_PYRE);
+  await kill(dying);
+  assert.deepEqual([pyreAt(PYRE)?.burning, pyreAt(OTHER_PYRE)?.burning], [true, true], "still burning");
+  await leaving.connection.dispatch([{ type: "logout" }]);
+  const backs = await stopAndLogIn(dying, leaving);
+  cremated(backs[0], dying.xp);
+  cremated(backs[1], leaving.xp);
+});
+
+for (const [what, end] of Object.entries({
+  "a burn left alone": async (client) => until(() => onFloor(client), "the reward"),
+  "a stop called off before the fire": async (client, t) => stopCalledOff(t, client),
+  "a stop called off after the fire": async (client, t) => {
+    await until(() => xp(client)[0] > client.xp[0], "the fire has taken");
+    await stopCalledOff(t, client);
+  },
+  "a logout": async (client) => {
+    await client.connection.dispatch([{ type: "logout" }]);
+    await until(() => !client.player.isRegistered(), "gone");
+  },
+})) {
+  test(`a lit pyre: ${what} puts the remains and their reward into the loot tracker once`, async (t) => {
+    const client = await readyPyre();
+    const sent = t.mock.method(client.player.getPacketSender(), "sendClientScript");
+    await light(client, PYRE);
+    await end(client, t);
+    await ticks(10);
+    const [reward] = [...rewards(client), ...World.getItems().filter((item) => item.getOwner() === client.name).map((item) => item.getItem())];
+    const tracked = sent.mock.calls.map((call) => call.arguments).filter(([script]) => script === 7195 || script === 7196);
+    assert.deepEqual(tracked, [[7195, REMAINS, 1, 3, -1], [7196, REMAINS, 1, reward.getId(), reward.getAmount()]]);
+  });
+}
+
+test("an unlit pyre: a stop pays nothing, and one called off lets the burner light it", async (t) => {
+  const client = await readyPyre();
+  await stopCalledOff(t, client);
+  assert.deepEqual([gained(client, client.xp), rewards(client).length], [[0, 0], 0]);
+  await light(client, PYRE);
+  await until(() => !pyreAt(PYRE), "it burns as ever");
+  assert.deepEqual([gained(client, client.xp), onFloor(client)], [BURNT, 1]);
+});
+
+// ---------------------------------------------------------------------------------------------- Giants' Foundry
+
+const { VARBIT, ITEM, INTERFACE } = Foundry;
+const hud = ({ player }) => player.getPacketSender().getOpenSubInterfaces().some((mount) => mount.groupId === INTERFACE.HUD);
+const preform = (client) => [Boolean(Foundry.wornPreform(client.player)), Foundry.get(client.player, VARBIT.PREFORM_STORED), hud(client)];
+
+async function takePreform() {
+  const client = await enter({ at: [3369, 11500, 0], quests: { sleeping_giants: 13 } });
+  for (const [varbit, value] of [[VARBIT.PREFORM_DIFFICULTY, 60], [VARBIT.PREFORM_QUALITY, 60], [VARBIT.TEMPERATURE, 900], [VARBIT.PREFORM_STORED, 1]]) Foundry.set(client.player, varbit, value);
+  await clickLoc(client, { id: 44778, x: 3369, y: 11501 }, "Take-preform");
+  await until(() => Foundry.wornPreform(client.player), "in hand");
+  assert.deepEqual(preform(client), [true, 0, true]);
+  return client;
+}
+
+test("a preform in hand: after a stop it is in the storage, as after a logout, and the client is told", async () => {
+  const client = await takePreform();
+  const heat = Foundry.get(client.player, VARBIT.TEMPERATURE);
+  const back = await stopAndLogIn(client);
+  assert.deepEqual(preform(back), [false, 1, false]);
+  assert.equal(Foundry.get(back.player, VARBIT.TEMPERATURE), heat);
+  assert.equal(count(back, ITEM.PREFORM), 0);
+});
+
+test("a preform in hand: a stop called off leaves it there", async (t) => {
+  const client = await takePreform();
+  await stopCalledOff(t, client);
+  await ticks(3);
+  assert.deepEqual(preform(client), [true, 0, true]);
+});

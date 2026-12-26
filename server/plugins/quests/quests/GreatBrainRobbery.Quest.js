@@ -80,6 +80,8 @@ const StoryVarbits = require("./StoryVarbits.GreatBrainRobbery");
 module.exports = function registerGreatBrainRobberyQuest(api) {
   const {
     CountdownTask,
+    DialogueChainBuilder,
+    DoubleItemStatementDialogue,
     Equipment,
     GameObject,
     Item,
@@ -239,6 +241,8 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
   const MONASTERY_ENTRANCE_OBJECT_ID = 22119; // Open; cache transforms on varbit 3393
   const VARBIT_MONASTERY_ENTRANCE = 3393;
   const MONASTERY_ENTRANCE_TILE = new Location(3805, 2844, 0);
+  const WINDMILL_DOOR_OBJECT_IDS = new Set([22435, 22437]); // 3786,2822 and 3787,2822, Open
+  const SENT_AWAY_LINE = "You are suddenly, mysteriously and instantly teleported away from Harmony.";
   // brain_barrel_setup: 0 the door, 2 with the keg against it, 3 with the fuse on the keg, 4 crumbling, 5 the hole.
   const DOOR_WITH_KEG = 2, DOOR_WITH_FUSE = 3, DOOR_CRUMBLING = 4, DOOR_BLOWN = 5;
   // The fuse in front of the door, two map multilocs: 0 nothing, 1 unlit, 2 burning.
@@ -260,6 +264,14 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
   const PEEPHOLE_TILE = new Location(3817, 2844, 0);
   const BOOKCASE_TILE = new Location(3049, 3483, 0);
   const TUNNEL_TILE = new Location(3786, 9254, 0);
+  /**
+   * The statue's hole, without an animation (rsprox 3032): the player arrives beside the statue (tick 6423), walks round it
+   * to the hole from the second tick on (6425-6427), and lands three ticks later (6430).
+   */
+  const HOLE_PATH = [[3794, 2843], [3795, 2843], [3796, 2843]];
+  const HOLE_LANDING = [3785, 9254, 0];
+  const HOLE_LINE = "You climb down into a dank, cramped cavern.";
+  const FLOODED_LINE = "It seems this area is flooded. Good job you have your diving equipment!";
   const SECRET_ROOM_TILE = new Location(3818, 2844, 0);
   const TUNNEL_LADDER_TILE = new Location(3830, 9254, 0);
   const HARMONY_TILE = new Location(3788, 2830, 0);
@@ -1030,10 +1042,18 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
   // Objects and items
   // ==========================================================================
 
+  /** Somebody on Harmony who never started the quest, trying the windmill or the statue (the Wiki's Harmony Island page). Ours: where they land. */
+  function sendAway(player) {
+    if (quest.isStarted(player)) return false;
+    player.sendMessage(SENT_AWAY_LINE);
+    teleport(player, MOS_LANDING_TILE);
+    return true;
+  }
+
   function pullStatue(event) {
     event.handled = true;
     const player = event.player;
-    if (!quest.isStarted(player) || quest.isComplete(player)) return;
+    if (sendAway(player) || quest.isComplete(player)) return;
     statuePulled.add(player);
     sendStory(player);
     startTranscript(
@@ -1046,20 +1066,25 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
     );
   }
 
+  /**
+   * Down the hole into the tunnel's dry end, with or without the diving gear (rsprox 3032 tick 6430, a finished account
+   * without it). Somebody with the gear on gets the transcript's box about it there.
+   */
   function climbDownStatue(event) {
     event.handled = true;
     const player = event.player;
-    if (!quest.isStarted(player) || quest.isComplete(player)) return;
-    const gear = hasDivingGear(player);
-    startTranscript(
-      api,
-      player,
-      TRANQUILITY_CHAT_ID,
-      PAGE,
-      "starting-off-exploring-the-island-before-investigating-the-statue-pulling-the-saradomin-statue",
-      (steps) => selectCondition(steps, gear ? "STglHL" : "znLFz8")
-    );
-    if (gear) teleport(player, TUNNEL_TILE);
+    if (sendAway(player) || ObstacleRunner.isBusy(player) || !player.getMovementQueue().getMobility().canMove()) return;
+    ObstacleRunner.run({ player }, [
+      { wait: 1 }, { walk: HOLE_PATH, arrive: true }, { wait: 3 }, { tele: HOLE_LANDING }, { run: () => tellOfHole(player) },
+    ]);
+  }
+
+  function tellOfHole(player) {
+    player.sendMessage(HOLE_LINE);
+    if (!hasDivingGear(player)) return;
+    const box = new DialogueChainBuilder();
+    box.add(new DoubleItemStatementDialogue(0, ItemIdentifiers.DIVING_APPARATUS, ItemIdentifiers.FISHBOWL_HELMET, FLOODED_LINE));
+    player.getDialogueManager().startDialogues(box);
   }
 
   function peerThroughPeephole(event) {
@@ -1591,8 +1616,12 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
   }
 
   function handleDoorToggle(request) {
-    if (request.objectId !== MONASTERY_ENTRANCE_OBJECT_ID) return;
     const player = request.player;
+    if (WINDMILL_DOOR_OBJECT_IDS.has(request.objectId)) {
+      if (player && sendAway(player)) request.handled = true;
+      return;
+    }
+    if (request.objectId !== MONASTERY_ENTRANCE_OBJECT_ID) return;
     if (!player || !nearLocation(mapTile(player, locationOf(request.location)), MONASTERY_ENTRANCE_TILE, 1)) return;
     if (!quest.isStarted(player)) return;
     request.handled = true;

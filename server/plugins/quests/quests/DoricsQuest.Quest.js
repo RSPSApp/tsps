@@ -185,6 +185,8 @@ module.exports = function registerDoricsQuestQuest(api) {
     completionValue: STAGE_COMPLETE,
     questPoints: 1,
     completionJingleId: 154,
+    completionJingleLengthMs: 5869,
+    scrollItemZoom: 400,
     xpRewards: [{ skillId: Skill.MINING.getIndex(), amount: 1300, label: "Mining" }],
     scrollItemId: ItemIdentifiers.STEEL_PICKAXE,
     scrollItemPosition: [78, 128], // if_setposition on the scroll model (rsprox 105413 tick 959)

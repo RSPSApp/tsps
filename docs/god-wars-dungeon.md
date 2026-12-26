@@ -74,11 +74,11 @@ Boulder NPC 6621 at 3053,10165,3 needs 60 Strength, which can be boosted, and gi
 
 ## Strongholds
 
-All need a level of 70 (Wiki). Ticks count from arrival.
+All need a level of 70 (Wiki). Strength, Ranged and Agility go by the real level, as they "cannot be boosted"; Hitpoints by the current one, which the Wiki's Ice bridge page says can be. Ticks count from arrival.
 
 | Stronghold | Crossing | Captured |
 | --- | --- | --- |
-| Bandos | Big door (26461), with a hammer | Gong animation 7214; at +3 sound 71 and a step west. From the west side the door just opens. |
+| Bandos | Big door (26461), with a hammer, an Imcando hammer, any warhammer or the elder maul (Wiki), worn or in the pack | Gong animation 7214, or the cache's own `godwars_hammer_gong_*` for each of the others (unrecorded). It has none for Statius's warhammers, which show 7214 (ours); at +3 sound 71 and a step west. From the west side the door just opens. |
 | Armadyl | Pillar (26380), crossbow and mithril grapple | "You fire your grapple at the pillar..."; at +1 `dorgesh_xbow_swing` 6067, grapple spot 1036, sounds 2928 and 3503, the pillar's swing 6072; exact-moves at +4 (cycles 15-29) and +5 (0-21); "...and swing safely to the other side." Without a grapple: "You need a mithril grapple-tipped bolt with a rope to do that." One use in 25 breaks it (agility-shortcuts.md). |
 | Saradomin | Two rocks (26561, 26562), a rope each | Tie-rope spends a rope and sets `godwars_saradomin_rope1/2` (3967/3968) for good. Climb-down: "You climb down the rope.", the move a tick later. The ropes back up are in loc-teleports. |
 | Zamorak | Ice bridge (26518) | A swim (6993, sound 3862) at +3, out at +8: "Dripping, you climb out of the water." Going north also "The extreme evil of this area leaves your Prayer drained." and Prayer drops to 0. |

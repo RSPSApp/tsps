@@ -129,7 +129,7 @@ function arceuusPlayer({ magic = 99, prayer = 50, energy = 40, weapon = -1 } = {
             sendSoundEffect: (id) => player.sounds.push(id),
             getVarbit: (id) => (id === CHATBOX_TRANSPARENCY ? player.transparentChat : 0),
         }),
-        getCombat: () => ({ ticksSinceAttackedByPlayer: () => player.ticksSincePlayerHit }),
+        getCombat: () => ({ ticksSinceAttackedByPlayer: () => player.ticksSincePlayerHit, getHitQueue: () => ({ getIncomingGeneration: () => 0 }) }),
         getLocation: () => player.location,
         varbits: [], sounds: [], location: new Location(3200, 3200, 0), transparentChat: 1, ticksSincePlayerHit: Infinity,
     };

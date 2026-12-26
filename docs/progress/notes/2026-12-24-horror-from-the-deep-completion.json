@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Horror from the Deep",
+  "note": "2026-12-24, branch fix/horror-from-the-deep-rsprox-parity: the end plays jingle 152 (it was the general 238) and draws the casket at zoom 400 on 78,128 (rsprox.com 5d4fad13f5f447e281cab63cdba12507 tick 15096, 1a591ab3cbb643cba9f693cd25873639 tick 1763, 062f9a696a544b7aaf2d622c1e1929ff tick 4360, bddf481588aa420ea6249abd7f2f843b tick 2552). Verified by server/tests/horror-from-the-deep-completion.test.cjs. Task statuses unchanged."
+}

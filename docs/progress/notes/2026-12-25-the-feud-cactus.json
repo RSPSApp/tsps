@@ -1,0 +1,7 @@
+{
+  "item": "Quests/The Feud",
+  "note": "2026-12-25, branch review/the-feud-r3: the words and the animation come as the player gets behind the cactus, the box one tick later (rsprox.com 32902c15, t31404 and t31405; 286705da, t224 and t225).",
+  "implementedIn": [
+    "server/tests/the-feud-recordings.test.cjs"
+  ]
+}

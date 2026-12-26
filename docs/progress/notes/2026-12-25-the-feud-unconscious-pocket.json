@@ -1,0 +1,7 @@
+{
+  "item": "Quests/The Feud",
+  "note": "2026-12-25, branch review/the-feud-r3: an unconscious villager gives one pocket during the quest; a second try says \"You fail to pick the villager's pocket.\" (rsprox.com 286705da, t116).",
+  "implementedIn": [
+    "server/tests/the-feud-recordings.test.cjs"
+  ]
+}

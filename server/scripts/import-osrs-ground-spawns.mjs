@@ -51,7 +51,6 @@ const OWNED_EXACT = new Map([
   ["532:1478:9497:1", "MeatAndGreet.Quest.js post-Alpha private scene"],
   ["1351:1683:2975:0", "RibbitingTale.Quest.js takes the axe from the Locus logs loc"],
   ["2349:1466:9573:0", "TheFinalDawn.Quest.js Teumo's basement barrels"],
-  ["946:1646:3095:0", "TheFinalDawn.Quest.js safehouse loot"],
   ["307:1331:3330:0", "ShadowsOfCustodia.Quest.js definition provider"],
   ["245:3018:10353:0", "WineOfZamorak.plugin.js Deep Wilderness Dungeon wine"],
   // Its 7-tick respawn is taken from the Deep Wilderness Dungeon page and captures (4abb2bfb7).

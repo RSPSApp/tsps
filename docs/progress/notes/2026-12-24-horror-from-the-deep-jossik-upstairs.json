@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Horror from the Deep",
+  "note": "2026-12-24, branch review/horror-from-the-deep-r2: after the quest Jossik walks about the lighthouse's upper floor between (2506,3638) and (2512,3642), and stands still turned to a player who has his prayerbooks open (rsprox.net 4254 ticks 1-15 and 4255 ticks 62-95, revision 239; rsprox.com c3e724855b63454b9477ec92b5ecc275 tick 6310, revision 241). He stayed within a tile of his spawn. Verified by server/tests/horror-from-the-deep-jossik.test.cjs. Task statuses unchanged."
+}

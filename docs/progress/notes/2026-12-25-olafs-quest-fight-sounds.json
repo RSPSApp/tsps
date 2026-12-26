@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Olaf's Quest",
+  "note": "2026-12-25, branch fix/olafs-quest-rsprox-parity: the level 40 skeleton 4491 of the Brine Rat Cavern and Ulfric have their recorded attack, hit and death sounds. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/scripts/npc-recorded-sounds.json"
+  ]
+}

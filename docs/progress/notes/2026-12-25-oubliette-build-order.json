@@ -1,0 +1,4 @@
+{
+  "item": "Skills/Construction",
+  "note": "2026-12-25, branch fix/10269-oubliette-build-order: the house save records the order its rooms were built in, so a teleport trap drops its victim into the last built of two equal-cost oubliettes, as the Wiki's Teleport trap page says (https://github.com/RSPSApp/tsps/issues/10269). Rooms from older saves count as the oldest. No recording covers two oubliettes. Tests: server/tests/construction-teleport-trap.test.cjs."
+}

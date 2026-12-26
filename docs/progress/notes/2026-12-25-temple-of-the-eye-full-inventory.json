@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Temple of the Eye",
-  "note": "2026-12-25, branch fix/rift-full-inventory-leftovers: the Rift tutorial no longer loses items with a full inventory. The workbench stops with \"Your inventory is too full to hold any more essence.\" and sound 2277 and keeps the fragments, as the same workbench does in the minigame (rsprox.net 566, t761 and t1006, and 1840, t455 and t546; both rev 227, Leagues V); the last fragment needs no free slot (566, t1259-1261). The Mind and Water Altars refuse without room for the runes, the stone, the charged cell and the talisman, with nothing spent; before, the stone was lost and Apprentice Tamara had to replace it. With Rune-picking on, their runes go into a rune pouch that holds them (OSRS Wiki, Rune pouch). A death ends the work at the workbench and the rock. Ours: the altars' refusal and its line, because the OSRS Wiki doesn't say and no recording was found; the end of the work on a death. Verified by server/tests/temple-of-the-eye-full-inventory.test.cjs (real Work-at, Mine and Craft-rune clicks). Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/TempleOfTheEye.Quest.js",
-    "server/tests/temple-of-the-eye-full-inventory.test.cjs"
-  ]
-}

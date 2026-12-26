@@ -1,4 +1,0 @@
-{
-  "item": "Quests/Tears of Guthix",
-  "note": "2026-12-24, branch fix/tears-of-guthix-rsprox-parity: climbing down either slope the player turns their back to it a tick before they go, to the tile west of them (rsprox.com 162a4e1eb2d446bd91eed60a3a507608 t19354 and t19638, 55eb951085de40f1bdfe8a34ded7649e t5685 and t5847, 100229f78e154250b51397f255f5b133 t529, 97d9f5be173a4026a085bbd28ea1b14d t640, effb000732a746e581cd5cf6c8002369 t20330 and t20563). Before, they went down facing it. Task statuses unchanged."
-}

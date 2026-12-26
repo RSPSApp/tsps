@@ -29,6 +29,7 @@ h.setup = async function setup(regions, { definitions = false } = {}) {
   h.core.ObjectDefinition.init();
   h.core.RegionManager.init();
   for (const [x, y] of regions) h.core.RegionManager.loadMapFiles(x, y);
+  require("../plugins/skills/shootingstars/Noticeboard.ShootingStars").resetForTests();
   PM.emitServerStartup({});
 };
 h.teardown = () => PM.emitServerShutdown({});

@@ -22,12 +22,10 @@ const createHopeRoom = require("../soulsbane/Hope.SoulsBane");
 const createTolnaRoom = require("../soulsbane/Tolna.SoulsBane");
 const registerSoulsBaneCombat = require("../soulsbane/Combat.SoulsBane");
 const buildJournal = require("../soulsbane/Journal.SoulsBane");
+const Talk = require("../soulsbane/Talk.SoulsBane");
 
 const { STAGE, VARBIT, NPC, PAGE } = Common;
-const START_HOOK = "quest:a-soul-s-bane:start";
 const OWED_CUTSCENE_ATTRIBUTE = "souls-bane:cutscene-owed";
-/** Longer than any of the quest's deaths takes, walking to a stop included. */
-const UNCREDITED_DEATH_TICKS = 12;
 const TRANSCRIPT_STEP = { RESCUE: "yRpBoz", COMPLETE: "xHblVY" };
 
 const LOC = {
@@ -38,6 +36,9 @@ const LOC = {
   WAYS_UP: new Set([13878, 13901, 13904, 13932, 13879]), // each room's own way back to the surface
   SIGN: 14001,
 };
+/** What the rooms left behind, cleared as the quest ends (rsprox ef167fcf tick 4241). */
+const ROOM_VARBITS = [VARBIT.FEAR_HOLE, ...[0, 1, 2, 3, 4].map((door) => VARBIT.CONFUSION_DOOR + door), VARBIT.FEAR_KILLS, VARBIT.HOPE_KILLS,
+  ...[0, 1, 2].map((head) => VARBIT.TOLNA_HEAD_DEAD + head)];
 /** A confusing door's multi-loc forms: base 13907 shows 13913 closed and 13914 open, and so on. */
 const FIRST_DOOR = 13907;
 const FIRST_DOOR_FORM = 13913;
@@ -60,7 +61,7 @@ const LAUNA_VARIANTS = new Map([
 
 module.exports = function registerSoulsBaneQuest(api) {
   const { BonusManager, ChatType, Flag, ItemIdentifiers, Location, Skill, WeaponInterfaceManager } = api.core;
-  const { giveReward, refreshQuestList, registerQuest, startTranscript } = require("../QuestRuntime");
+  const { giveReward, questStartMessage, refreshQuestList, registerQuest } = require("../QuestRuntime");
 
   const ctx = { stage, setStage, oweCutscene, owesCutscene, roomLeft, weaponChanged, spam };
   const S = ctx.S = createSoulsBaneScenes(api, ctx);
@@ -139,19 +140,25 @@ module.exports = function registerSoulsBaneQuest(api) {
   // Conversations
   // ==========================================================================
 
-  function selectVariant({ npcId, player }) {
+  function talkToLauna({ player, npc, npcId }) {
     const at = stage(player);
-    if (npcId === NPC.LAUNA || npcId === NPC.LAUNA_YOUNG) {
-      if (at >= STAGE.COMPLETE) return null;
-      return LAUNA_VARIANTS.get(at) ?? "talking-with-launa-to-start";
-    }
-    if (npcId !== NPC.BRANA || at < STAGE.TOLNA) return null;
-    return at >= STAGE.TOLNA_HUMAN ? "finding-tolna-talking-to-brana-after-defeating-tolna-s-body" : "finding-tolna-talking-to-brana";
+    if (at >= STAGE.COMPLETE) return false;
+    Talk.play(api, player, npc, npcId, LAUNA_VARIANTS.get(at) ?? "talking-with-launa-to-start");
   }
 
-  function startQuest({ player, npcId, hook }) {
-    if (hook !== START_HOOK || (npcId !== NPC.LAUNA && npcId !== NPC.LAUNA_YOUNG)) return;
+  function talkToBrana({ player, npc, npcId }) {
+    const at = stage(player);
+    if (at < STAGE.TOLNA) return false;
+    Talk.play(api, player, npc, npcId, at >= STAGE.TOLNA_HUMAN
+      ? "finding-tolna-talking-to-brana-after-defeating-tolna-s-body" : "finding-tolna-talking-to-brana");
+  }
+
+  /** The message with the line, as in rsprox 00053d5d tick 395 and ef167fcf tick 1714. */
+  function startQuest(event) {
+    const { player } = event;
+    if (!Talk.starts(event) || stage(player) >= STAGE.STARTED) return;
     setStage(player, STAGE.STARTED);
+    player.sendMessage(questStartMessage(player, PAGE));
   }
 
   function dialogueAction(event) {
@@ -162,14 +169,15 @@ module.exports = function registerSoulsBaneQuest(api) {
     else if (stage(event.player) === STAGE.RESCUED) quest.complete(event.player);
   }
 
-  /** Tolna on the path below, and by the rift until the quest is done; after that his own page answers. */
+  /** Tolna on the path below and by the rift; after the quest from his own page. */
   function talkToTolna({ player, npc, npcId }) {
     if (S.runOf(player) && stage(player) === STAGE.TOLNA_HUMAN) {
       tolna.talkToHuman(player, npc);
       return;
     }
-    if (stage(player) !== STAGE.RESCUED) return false;
-    startTranscript(api, player, npcId, PAGE, "talking-to-tolna-on-the-surface", undefined, npc);
+    if (stage(player) < STAGE.RESCUED) return false;
+    if (quest.isComplete(player)) Talk.play(api, player, npc, npcId, "after-a-soul-s-bane", { page: Talk.AFTER_PAGE });
+    else Talk.play(api, player, npc, npcId, "talking-to-tolna-on-the-surface");
   }
 
   // ==========================================================================
@@ -221,6 +229,7 @@ module.exports = function registerSoulsBaneQuest(api) {
   function hitResolved({ attacker, target }) {
     const meta = S.metaOf(target);
     if (meta?.kind === "hopeless" && attacker === meta.run.player) hope.hitLanded(meta.run);
+    if (meta?.kind === "confusion") confusion.hitLanded(meta);
     if (meta?.kind === "tolna") tolna.hitLanded(meta.run, meta);
   }
 
@@ -230,15 +239,11 @@ module.exports = function registerSoulsBaneQuest(api) {
     ROOMS_BY_KIND[meta.kind].dying?.(meta.run, meta, event);
     if (event.preventDeath) return;
     meta.dead = true;
-    // The engine only reports a death it can credit: one poison finished long after the last hit counts here.
-    S.Scenes.later(meta.run.scene, UNCREDITED_DEATH_TICKS, () => npcDied({ npc: event.npc }));
-  }
-
-  function npcDied({ npc }) {
-    const meta = S.metaOf(npc);
-    if (!meta) return;
-    meta.run.monsters.delete(npc);
-    ROOMS_BY_KIND[meta.kind].killed(meta.run, meta);
+    // A kill counts the tick after its last hit, whoever dealt it (a late poison too), while the monster still falls.
+    S.Scenes.later(meta.run.scene, 1, () => {
+      if (!meta.run.monsters.delete(meta.npc)) return;
+      ROOMS_BY_KIND[meta.kind].killed(meta.run, meta);
+    });
   }
 
   function gainExperience(event) {
@@ -276,6 +281,7 @@ module.exports = function registerSoulsBaneQuest(api) {
     giveReward(player, ItemIdentifiers.COINS, 499);
     player.getSkillManager().addExperiences(Skill.DEFENCE, 500);
     player.getSkillManager().addExperiences(Skill.HITPOINTS, 500);
+    for (const id of ROOM_VARBITS) S.setVarbit(player, id, 0);
     syncSurface(player);
   }
 
@@ -296,16 +302,28 @@ module.exports = function registerSoulsBaneQuest(api) {
       { skillId: Skill.HITPOINTS.getIndex(), amount: 500, label: "Hitpoints" },
     ],
     rewardItemId: ItemIdentifiers.COINS,
+    // The scroll and its jingle, the same in rsprox 00053d5d (tick 3379) and ef167fcf (tick 4241).
     rewardItemLabel: "500 Coins",
     otherRewards: ["Access to Tolna's Rift"],
+    rewardOrder: ["other", "xp", "item"],
+    scrollItemId: ItemIdentifiers.ANGER_SWORD,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
+    completionJingleId: 152,
     buildJournal: (player) => buildJournal(stage(player)),
     onReward: grantReward,
   });
 
   registerSoulsBaneCombat(api);
-  api.onNpcDialogueVariant(selectVariant);
-  api.onCustomEvent("npc-dialogue:hook", startQuest);
+  api.onInterfaceActionClick(Talk.onContinue);
+  api.onCustomEvent("interface:opened", Talk.onWindow);
+  api.onCustomEvent("npc-dialogue:line", startQuest);
+  api.onCustomEvent("npc-dialogue:line", Talk.holdLine);
+  api.onCustomEvent("npc-dialogue:choice", Talk.holdChoice);
+  api.onCustomEvent("npc-dialogue:menu", Talk.holdMenu);
   api.onCustomEvent("npc-dialogue:action", dialogueAction);
+  api.onNpcInteraction("Launa", { "Talk-to": talkToLauna });
+  api.onNpcInteraction("Brana", { "Talk-to": talkToBrana });
   api.onNpcInteraction("Tolna", { "Talk-to": talkToTolna });
   api.onObjectInteraction(useScenery);
   api.onItemOnObject(useRope, { noted: false });
@@ -313,7 +331,6 @@ module.exports = function registerSoulsBaneQuest(api) {
   api.onNpcHitModify(hitLands);
   api.onCombatHitResolved(hitResolved);
   api.onNpcBeforeDeath(beforeDeath);
-  api.onNpcDeath(npcDied);
   api.onCanGainExperience(gainExperience);
   api.onPlayerDeathItemDrop(loseRackWeapon);
   api.onShouldKeepItemOnDeath(neverKeepRackWeapon);

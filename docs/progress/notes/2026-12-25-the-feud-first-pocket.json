@@ -1,0 +1,7 @@
+{
+  "item": "Quests/The Feud",
+  "note": "2026-12-25, branch review/the-feud-r3: the first pocket has 3 coins (rsprox.com 32902c15, t30716; 31fc40d3, t3036; 92150fad, t1230) and the next ones 5 (32902c15, t30849 and t31278; 286705da, t45 and t115).",
+  "implementedIn": [
+    "server/tests/the-feud-recordings.test.cjs"
+  ]
+}

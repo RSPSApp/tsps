@@ -1,0 +1,4 @@
+{
+  "item": "Quests/One Small Favour",
+  "note": "2026-12-25, branch fix/one-small-favour-rsprox-parity: the Apothecary asked again before the pot is smashed (stage 62) gets the salts out again (e7f12737 t1406-t1433), with a one-tick empty box where he looks, picks up and stumbles (t1385, t1400, t1404); Sanfew's menu has the dwarf only after \"Do you accept dwarves?\" (e7f12737 t1911-t1923, fc1f7ab9 t1892-t1904); Cromperty goes straight to his questions without the essence claim (7f3bb30e t3442-t3451); Arhein introduces himself to a player he has not met (a21ec6db t7439-t7455). Verified by server/tests/one-small-favour-rsprox-parity.test.cjs. Task statuses unchanged."
+}

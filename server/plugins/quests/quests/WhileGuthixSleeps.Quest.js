@@ -177,10 +177,11 @@ module.exports = function registerWhileGuthixSleeps(api) {
   function track(event){
     const {player,itemId,target:npc}=event;
     if(itemId!==DIRTY_SHIRT||npc?.getId()!==BROAV||npc.getOwner?.()!==player)return false;
-    event.handled=true;
     const p=player.getLocation();
-    if(Math.abs(p.getX()-2519)>15||Math.abs(p.getY()-3249)>15){player.sendMessage('The broav cannot pick up a scent here. Try the ruined building near the battlefield.');return true;}
-    if(val(player,TRAIL_ATTRIBUTE)||sniffing.has(player))return true;
+    if(Math.abs(p.getX()-2519)>15||Math.abs(p.getY()-3249)>15){event.handled=true;player.sendMessage('The broav cannot pick up a scent here. Try the ruined building near the battlefield.');return true;}
+    if(val(player,TRAIL_ATTRIBUTE))return false;
+    event.handled=true;
+    if(sniffing.has(player))return true;
     // rsprox 226/01698.txt:32945-33145: the sniff line with wgs_player_gives_clothes and wgs_broav_clothes_scent, then 7 ticks
     // later "The broav seems to have found something interesting..." with the table varbit. The shirt is kept until the descent.
     // The broav doesn't move: it stays on (2518,3248) from the sniff to the descent, with no walk (226/01698.txt:32944-33924).

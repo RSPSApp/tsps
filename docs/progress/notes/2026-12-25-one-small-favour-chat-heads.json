@@ -1,0 +1,9 @@
+{
+  "item": "Quests/One Small Favour",
+  "note": "2026-12-25, branch fix/one-small-favour-rsprox-parity: 419 lines of the quest's page carry the chat animation the public recordings show (the five that play the quest, and c5ebcfaa for Cromperty's teleport block), all agreeing, and Johanhus's welcome and one line of the Apothecary's have live's words (e7f12737 t892, t1447); seven lines have live's own line breaks and one its opening space (7f3bb30e t4765, t5407; a21ec6db t6267, t6397, t7073, t7504, t8171, t7919). Verified by server/tests/one-small-favour-chat-heads.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/onesmallfavour/Heads.OneSmallFavour.js",
+    "server/plugins/quests/data/one-small-favour-chatheads.json",
+    "server/tests/one-small-favour-chat-heads.test.cjs"
+  ]
+}

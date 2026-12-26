@@ -1,4 +1,0 @@
-{
-  "item": "Quests/Tears of Guthix",
-  "note": "2026-12-24, branch fix/tears-of-guthix-rsprox-parity: the tick after the light creature arrives, the player and the creature turn to the way across, to the tile ten ahead, in this quest too (rsprox.com 162a4e1eb2d446bd91eed60a3a507608 t19498, 55eb951085de40f1bdfe8a34ded7649e t5779, 100229f78e154250b51397f255f5b133 t470, 97d9f5be173a4026a085bbd28ea1b14d t584, effb000732a746e581cd5cf6c8002369 t20432). Before, only the crossings after the quest did. Task statuses unchanged."
-}

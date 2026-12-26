@@ -278,6 +278,22 @@ test('Interactions route memento sources by cache name, and the event Thief by a
   } finally { setActive(false); }
 });
 
+test('an item used on an event character with no words for it is left to the game', () => {
+  setActive(true);
+  try {
+    const { p } = fixture('bdayitem');
+    for (const [from, to] of [['new', 'agreed'], ['agreed', 'briefed'], ['briefed', 'collecting']]) assert.ok(Progress.advance(api, p, from, to));
+    const there = ['outside', 'hat', 'inside', 'portal', 'thief', 'realm', 'grayzag'].map((role) => Actors.parentFor(api, role))
+      .filter((npc) => npc?.getCurrentDefinition(p));
+    assert.ok(there.length > 0, 'the player sees some of them');
+    for (const target of there) {
+      const event = { player: p, target, itemId: core.ItemIdentifiers.LOGS, handled: false };
+      Interactions.itemOnNpc(api, event);
+      assert.equal(event.handled, false, Actors.role(api, target));
+    }
+  } finally { setActive(false); }
+});
+
 test('BigRedJapan yields to his event version through the spawn loader, loaded or still pending', () => {
   const { NpcSpawnDefinitionLoader } = require('../dist/game/definition/loader/impl/NpcSpawnDefinitionLoader');
   const { NpcSpawnDefinition } = require('../dist/game/definition/NpcSpawnDefinition');

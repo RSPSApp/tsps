@@ -224,7 +224,7 @@ function tickAcid(npc, fight) {
     if (!fight.pools.has(poolKey(position.getX(), position.getY()))) continue;
     const damage = Shared.POOL_MIN + core.Misc.getRandom(Shared.POOL_MAX - Shared.POOL_MIN);
     const leeched = damagePlayer(player, damage);
-    CombatAchievements.specialDamage(player, damage, { acid: true });
+    CombatAchievements.specialDamage(player, leeched, { acid: true });
     healNpc(npc, leeched, player);
   }
 }

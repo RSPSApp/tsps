@@ -212,9 +212,7 @@ class GuardiansRoom extends Raid.Room {
       Shared.areaSound(this.raiders(), SOUND.STOMP_HIT, at, { range: 6 });
       for (const player of this.raiders()) {
         if (player.getLocation().getDistance(at) > 1) continue;
-        const amount = Shared.random(0, max);
-        if (amount > 0) this.hitByRocks.add(player);
-        Shared.bossHit(player, amount);
+        if (Shared.bossHit(player, Shared.random(0, max)) > 0) this.hitByRocks.add(player);
       }
     });
   }

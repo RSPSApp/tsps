@@ -20,10 +20,13 @@ let core, api;
 const rolled = new WeakSet();
 /** What a hit was before anything reduced it: what a boss gets by is cut as it is dealt, not as it lands. */
 const full = new WeakMap();
+/** The Combat Achievements players have done what it takes for: { player, task }. */
+const finished = [];
 
 before(async () => {
   ({ core, api } = await World.start([FIELD, CHASM_OF_FIRE, FORTIS_LOBBY, FORTIS_ARENA, ...ARCHIVE]));
   api.registerIncomingDamageModifier((target, hit) => { rolled.add(hit); });
+  api.onCustomEvent('combat-achievements:complete', (done) => { finished.push(done); });
   const { multiplyDamage } = core.HitDamage.prototype;
   core.HitDamage.prototype.multiplyDamage = function reduce(...args) {
     if (!full.has(this)) full.set(this, this.getUncappedDamage());
@@ -620,10 +623,10 @@ test("Dreadnoth's slam kills somebody on Block with 10 hitpoints, and heals it b
 
 // ---------------------------------------------------------------- what a boss gets by its hit
 
-/** `Shared.random(min, max)`, or what a fight calls it, is `value` for these two bounds, and left alone for any other. */
-function roll(t, Shared, [min, max], value, name = 'random') {
+/** `Shared.random(min, max)`, or what a fight calls it, is `value` for these bounds, and left alone for any other. */
+function roll(t, Shared, bounds, value, name = 'random') {
   const random = Shared[name];
-  t.mock.method(Shared, name, (low, high) => (low === min && high === max ? value : random(low, high)));
+  t.mock.method(Shared, name, (...asked) => (String(asked) === String(bounds) ? value : random.apply(Shared, asked)));
 }
 
 /**
@@ -794,6 +797,163 @@ test("Yama's shadow spike drains prayer by a third of what it takes on Block", a
     pass(6);
     return [99 - skills.getCurrentLevel(core.Skill.PRAYER), player.dealt.slice()];
   }, 5), [[10, [[40, 32]]], [13, [[40, 40]]], [13, [[40, 5]]]]);
+});
+
+// ---------------------------------------------------------------- tasks that forbid damage
+
+/** Whether what `kill` does finishes `task` for the player, for the first time or again. */
+function finishes(player, task, kill) {
+  finished.length = 0;
+  kill();
+  return finished.some((done) => done.player === player && done.task === task);
+}
+
+function boss(t, id, dx, dy) {
+  const npc = api.spawnNpc({ id, x: FIELD[0] + dx, y: FIELD[1] + dy, z: 0, wanderRadius: 0 });
+  npc.setNeverAttacks?.(true);
+  t.after(() => api.removeNpc(npc));
+  return npc;
+}
+
+/** Vorkath's acid phase, nothing else of it coming: `touch` has a pool of it under the player for a tick. */
+async function acid(t) {
+  const Specials = unit('bosses/vorkath/Specials.Vorkath');
+  const Shared = unit('bosses/vorkath/Shared.Vorkath');
+  const player = await bearer(t);
+  const vorkath = boss(t, Shared.AWAKE_ID, 6, 6);
+  t.mock.method(vorkath.getCombat(), 'getTarget', () => player);
+  Specials.startAcid(vorkath, player);
+  const fight = Specials.fights.get(vorkath);
+  t.after(() => Specials.endFight(vorkath));
+  Object.assign(fight, { rapidNextCycle: Infinity, acidEndCycle: Infinity });
+  const under = Shared.tileKey(...FIELD);
+  const Tasks = unit('bosses/vorkath/CombatAchievements.Vorkath');
+  return { player, Tasks, touch(value) {
+    roll(t, core.Misc, [Shared.POOL_MAX - Shared.POOL_MIN], value - Shared.POOL_MIN, 'getRandom');
+    fight.pools.set(under, null);
+    pass(1);
+    fight.pools.delete(under);
+  }, walk() {
+    for (let hits = 0; hits < 12; hits++) Tasks.dealt({ player, target: vorkath });
+  } };
+}
+
+/** A tile of a dream of The Nightmare's or Phosani's, where the berries of one line reach the player. */
+async function corpseFlowers(t, phosani, task) {
+  const Common = unit('bosses/nightmare/Common.Nightmare');
+  const player = await bearer(t);
+  const { cross: [x, y], maxHit } = Common.data.flowers;
+  return { player, strike(value) {
+    roll(t, Common, [1, maxHit], value, 'randomInt');
+    const fight = {
+      phosani, state: 'fighting', players: () => [player], at: (_ticks, action) => action(), healShield() {},
+      dream: { area: null, arenaTile: () => [x + 1, y + 1], tile: () => player.getLocation().clone() },
+      flowers: { active: true, arms: { east: [[x + 1, y]] }, safeArms: new Set(['north']) },
+    };
+    unit('bosses/nightmare/Flowers.Nightmare').processPlayer(fight, player);
+    pass(1);
+    return finishes(player, task, () => unit('bosses/nightmare/CombatAchievements.Nightmare').judge(fight, player, Infinity));
+  } };
+}
+
+/** Tasks that forbid the damage of a special. `strike(value)` has it hit for `value`, and says whether the task can still be done. */
+const FORBIDDEN = {
+  "Vorkath's acid, for Dodging the Dragon": async (t) => {
+    const { player, Tasks, touch } = await acid(t);
+    return { player, strike: (value) => finishes(player, 'Dodging the Dragon', () => {
+      for (let kills = 0; kills < 5; kills++) {
+        Tasks.woke(player);
+        if (kills === 0) touch(value);
+        Tasks.killed(player);
+      }
+    }) };
+  },
+  "Araxxor's cleave, for Perfect Araxxor": async (t) => {
+    const Shared = unit('bosses/araxxor/Shared.Araxxor');
+    const Tasks = unit('bosses/araxxor/CombatAchievements.Araxxor');
+    t.mock.method(unit('bosses/araxxor/Specials.Araxxor'), 'spawnPool', () => {}); // the acid beside it hurts by itself
+    const player = await bearer(t);
+    const araxxor = boss(t, Shared.BOSS_ID, 8, 0);
+    return { player, strike(value) {
+      roll(t, core.Misc, [Shared.MELEE_MAX], value, 'getRandom');
+      Tasks.spawned(player, araxxor);
+      unit('bosses/araxxor/Combat.Araxxor').startCleave(araxxor, player);
+      pass(3);
+      return finishes(player, 'Perfect Araxxor', () => Tasks.killed(player, 1));
+    } };
+  },
+  "the Hueycoatl's lightning, for Perfect Hueycoatl": async (t) => {
+    const Shared = unit('bosses/hueycoatl/Shared.Hueycoatl');
+    const Tasks = unit('bosses/hueycoatl/CombatAchievements.Hueycoatl');
+    const player = await bearer(t);
+    const [tile] = Shared.SYMBOLS.summit.fixed;
+    return { player, strike(value) {
+      roll(t, Shared, [1, Shared.LIGHTNING_MAX], value, 'randomBetween');
+      const strikes = [];
+      const session = {
+        inBounds: (_player, bounds) => bounds === Shared.SUMMIT_BOUNDS, arenaPlayers: () => [player], authored: () => tile,
+        schedule: (_ticks, strike) => strikes.push(strike), viewers: () => [], setLoc() {}, graphic() {}, sound() {},
+      };
+      unit('bosses/hueycoatl/Attacks.Hueycoatl').symbols(session, [player]);
+      for (const strike of strikes) strike();
+      pass(1);
+      return finishes(player, 'Perfect Hueycoatl', () => {
+        for (let kills = 0; kills < 5; kills++) Tasks.killed(player, session, Infinity, 1);
+      });
+    } };
+  },
+  'the corpse flowers, for Perfect Nightmare': (t) => corpseFlowers(t, false, 'Perfect Nightmare'),
+  "the corpse flowers, for Perfect Phosani's Nightmare": (t) => corpseFlowers(t, true, "Perfect Phosani's Nightmare"),
+  "the Stone Guardians' rocks, for Dancing with Statues": async (t) => {
+    const { room, player } = await chambers(t, 'GUARDIANS');
+    room.attack = () => {};
+    const [guardian] = room.guardians;
+    const away = (tile) => tile.getDistance(room.blocked[0]);
+    const [near] = [[-1, 0], [2, 0], [0, -1], [0, 2]].map(([x, y]) => guardian.getLocation().transform(x, y))
+      .sort((a, b) => away(b) - away(a)); // not between them, where they sweep
+    return { player, strike(value) {
+      roll(t, unit('minigames/cox/Shared.ChambersOfXeric'), [0, unit('minigames/cox/Guardians.ChambersOfXeric').maxHitOf(guardian)], value);
+      room.hitByRocks.clear();
+      player.moveTo(near.clone());
+      room.stomp(guardian, player);
+      pass(2);
+      return !room.hitByRocks.has(player);
+    } };
+  },
+  "Tekton's stomp, for Blind Spot": async (t) => {
+    const { room, player } = await chambers(t, 'TEKTON');
+    room.tick = () => {};
+    return { player, strike(value) {
+      roll(t, unit('minigames/cox/Shared.ChambersOfXeric'), [1, 3], value);
+      room.hurt.clear();
+      player.moveTo(room.tekton.getLocation().clone());
+      room.stomp();
+      pass(1);
+      return !room.hurt.has(player);
+    } };
+  },
+};
+for (const [name, setup] of Object.entries(FORBIDDEN)) {
+  test(`${name}: a hit that Block takes to nothing doesn't lose the task`, async (t) => {
+    const { player, strike } = await setup(t);
+    const struck = (value) => {
+      heal(player);
+      player.dealt.length = 0;
+      const left = strike(value);
+      return [player.dealt.slice(), left];
+    };
+    const onBlock = [struck(1), struck(3)];
+    await choose(player, 'PUMMEL');
+    assert.deepEqual([...onBlock, struck(1)], [[[[1, 0]], true], [[[3, 2]], false], [[[1, 1]], false]]);
+  });
+}
+
+test("Vorkath's acid that Block takes to nothing is still a hit, which The Walk forbids", async (t) => {
+  const { player, Tasks, touch, walk } = await acid(t);
+  touch(1);
+  assert.deepEqual([player.dealt, finishes(player, 'The Walk', walk)], [[[1, 0]], false]);
+  Tasks.acidStarted(player);
+  assert.equal(finishes(player, 'The Walk', walk), true, 'without it');
 });
 
 /** What each fight's own damage hands back to what heals, drains or counts by it. */

@@ -149,7 +149,7 @@ function processPlayer(fight, player) {
     fight.at(1, () => {
       if (!player.isRegistered()) return;
       const dealt = Common.damage(player, amount, fight);
-      CombatAchievements.imperfect(fight, player, "got hit by a corpse flower.");
+      if (dealt > 0) CombatAchievements.imperfect(fight, player, "got hit by a corpse flower.");
       fight.healShield(dealt * 2);
     });
   }

@@ -183,10 +183,10 @@ function clearObject(fight, object) {
 function damage(target, amount, fight = null, allowedForPerfect = false) {
   const { HitDamage, HitMask } = core;
   const value = Math.max(0, Math.floor(amount));
-  if (fight?.phosani && !allowedForPerfect) {
-    require("./CombatAchievements.Nightmare").damageTaken(fight, target, value);
-  }
   const hit = blockNow(target, new HitDamage(value, value > 0 ? HitMask.RED : HitMask.BLUE).markAttack());
+  if (fight?.phosani && !allowedForPerfect) {
+    require("./CombatAchievements.Nightmare").damageTaken(fight, target, hit.getDamage());
+  }
   target.getCombat().getHitQueue().addPendingDamage([hit]);
   return hit.getDamage();
 }

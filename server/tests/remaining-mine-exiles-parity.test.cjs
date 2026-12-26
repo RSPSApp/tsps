@@ -220,117 +220,6 @@ const NPCS = (h) => h.core.NpcIdentifiers;
 const OBJECTS = (h) => h.core.ObjectIdentifiers;
 const HM_BITS = 'quest.haunted_mine.bits';
 
-test('Haunted Mine captured stage route reaches the shard once through real interactions', () => {
-  const h = setup('../plugins/quests/quests/HauntedMine.Quest', 'haunted_mine');
-  const I = ITEMS(h), N = NPCS(h), O = OBJECTS(h);
-  h.setSkill(h.core.Skill.CRAFTING, 35);
-  h.player.setAttribute('quest.points', 0);
-
-  h.api.emitCustomEvent('npc-dialogue:hook', { player: h.player, npcId: N.ZEALOT, hook: 'quest:haunted-mine:start' });
-  assert.equal(h.quest.getStage(h.player), 1);
-  assert.equal(h.player.getAttribute('haunted-mine:schema'), 1, 'new native saves are marked');
-  assert.equal(h.hooks.namedNpcs.get('Zealot').Pickpocket({ player: h.player, npcId: N.ZEALOT }), undefined);
-  assert.equal(h.inventory.get(I.ZEALOTS_KEY), 1);
-  assert.equal(h.varbits.get(2397), 1, 'heard-about-key varbit follows the start');
-
-  h.object(O.CART_TUNNEL);
-  assert.equal(h.quest.getStage(h.player), 3, 'first mine entrance is the captured second entrance');
-
-  h.inventory.set(I.GLOWING_FUNGUS, 1);
-  h.itemOnObject(I.GLOWING_FUNGUS, O.MINE_CART_6, { object: { getLocation: () => new h.core.Location(2778, 4506, 0) } });
-  assert.equal(h.inventory.get(I.GLOWING_FUNGUS), 0);
-  // The first pull scrambles the levers (captured); pin the scramble to all-off, so the lever it
-  // pulls ends on and the pulls below are known.
-  const random = Math.random;
-  Math.random = () => 0.99;
-  try { h.object(O.LEVER_28); } finally { Math.random = random; }
-  assert.equal(h.varbits.get(2384), 1, 'the first lever pull starts the points puzzle');
-  assert.equal(h.player.getAttribute(HM_BITS) & 2, 0, 'pulling levers never moves the cart by itself');
-  h.object(O.LEVER_28);
-  h.object(O.LEVER_26);
-  assert.equal(h.varbits.get(2385), 1, 'physical lever A drives cache varbit HAUNTEDMINE_LEVER_B');
-  assert.equal(h.varbits.get(2386), 0, 'physical lever A never touches cache varbit HAUNTEDMINE_LEVER_A');
-  assert.equal(h.player.getAttribute('haunted-mine:levers') & 3, 1, 'pulling A alone only sets the varbit-B rail bit');
-  h.object(O.LEVER_27);
-  assert.equal(h.varbits.get(2386), 1, 'physical lever B drives cache varbit HAUNTEDMINE_LEVER_A');
-  assert.equal(h.player.getAttribute('haunted-mine:levers') & 3, 3, 'A and B keep their own internal rail bits');
-  h.object(O.LEVER_30);
-  h.object(O.LEVER_31);
-  assert.equal(h.player.getAttribute(HM_BITS) & 2, 0, 'the Wiki levers alone leave the cart put');
-  h.object(O.POINTS_SETTINGS);
-  assert.ok(h.subInterfaces.has(144), 'the captured points-settings interface opens');
-  assert.equal(h.subInterfaces.get(144).target,
-    h.core.CacheDefinitions.getComponentId('toplevel_osrs_stretch:mainmodal'),
-    'points settings open in the mounted modern main modal');
-  assert.equal(h.subInterfaces.get(144).type, 0, 'points settings open as a main modal, not an overlay');
-  h.interfaceButton((144 << 16) | 155);
-  h.tick(12);
-  assert.ok(h.cameras.moves.length >= 2 && h.cameras.looks.length >= 2, 'captured cart camera tracks play');
-  assert.equal(h.spawned.filter((npc) => npc.getId() === 3610).length, 2, 'both captured cart actors appear');
-  assert.equal(h.cameras.resets, 1, 'camera resets after the cart run');
-  assert.equal(h.quest.getStage(h.player), 3, 'cart puzzle must not invent a stage');
-  assert.equal(h.player.getAttribute(HM_BITS) & 2, 2, 'Start on the solved track sends the fungus cart across');
-  h.object(O.MINE_CART_6, { object: { getLocation: () => new h.core.Location(2774, 4537, 0) } });
-  h.action(N.ZEALOT, 'Rx786B');
-  assert.equal(h.inventory.get(I.GLOWING_FUNGUS), 1);
-
-  h.itemOnObject(I.ZEALOTS_KEY, O.WATER_VALVE);
-  assert.equal(h.inventory.get(I.ZEALOTS_KEY), 1, 'the valve keeps the key (captured)');
-  h.action(N.ZEALOT, 'TbCdkn', 'You open the valve.', 'message');
-  h.tick(20);
-  assert.equal(h.spawned.filter((npc) => npc.getId() === 3627).length, 0, 'the ghost waits for the corridor');
-  h.hooks.areas.find((area) => area.constructor.name === 'GhostCorridor').postEnter(h.player);
-  const ghost = h.spawned.find((npc) => npc.getId() === 3627);
-  assert.ok(ghost, 'the captured ghost actor appears');
-  assert.deepEqual([ghost.getLocation().getX(), ghost.getLocation().getY()], [2802, 4516]);
-  assert.equal(ghost.chat, 'Ooooo Wooooo Woo');
-  assert.equal(ghost.animation, 5478);
-  h.tick(2);
-  assert.ok(ghost.getLocation().getY() < 4516, 'ghost walks the captured route toward the valve');
-  h.object(O.LIFT_2);
-  assert.equal(h.quest.getStage(h.player), 5, 'lift ride is captured stage 5');
-
-  const beforeStairs = h.player.getLocation();
-  h.object(O.STAIRS_29);
-  assert.equal(h.quest.getStage(h.player), 7);
-  assert.equal(h.player.getLocation(), beforeStairs, 'quest code leaves transport to LocTeleports');
-  h.object(O.STAIRS_29);
-  assert.equal(h.quest.getStage(h.player), 7, 're-entering the stairs is stable');
-
-  h.player.getDialogueManager().reset();
-  h.setLocation(new h.core.Location(2788, 4454, 0)); // the stairs' landing, as LocTeleports places it
-  h.hooks.namedNpcs.get('Innocent-looking key').Take({ player: h.player, npcId: N.INNOCENT_LOOKING_KEY });
-  h.action(N.INNOCENT_LOOKING_KEY, 'jQG-HE', 'Treus Dayth appears.');
-  assert.equal(h.quest.getStage(h.player), 8);
-  const treus = h.spawned.find((npc) => npc.getId() === N.TREUS_DAYTH);
-  assert.ok(treus, 'first key attempt wakes Treus Dayth');
-  assert.deepEqual([treus.getLocation().getX(), treus.getLocation().getY()], [2788, 4458]);
-  assert.equal(treus.animation, 1437, 'Treus plays the captured spawn sequence');
-  assert.ok(h.cameras.moves.length >= 3, 'Treus spawn sends captured camera moves');
-  h.death(N.TREUS_DAYTH, treus);
-  assert.equal(h.quest.getStage(h.player), 9, 'Quest Helper killed-Dayth predicate is >=9');
-
-  h.hooks.namedNpcs.get('Innocent-looking key').Take({ player: h.player, npcId: N.INNOCENT_LOOKING_KEY });
-  assert.equal(h.inventory.get(I.CRYSTAL_MINE_KEY), 1);
-  assert.equal(h.quest.getStage(h.player), 9, 'taking the key leaves stage 9 (captured)');
-  const door = { player: h.player, objectId: 4964, object: { getLocation: () => new h.core.Location(2772, 4450, 0) }, handled: false };
-  h.api.emitCustomEvent('door:toggle', door);
-  assert.equal(h.quest.getStage(h.player), 10, 'unlocking the crystal door with the key sets stage 10 (captured)');
-  assert.equal(door.handled, false, 'the door itself is left to Doors');
-
-  h.inventory.set(I.CHISEL, 1);
-  h.object(O.CRYSTAL_OUTCROP);
-  h.action(N.ZEALOT, 'mFurEC');
-  assert.equal(h.quest.getStage(h.player), 11);
-  assert.equal(h.inventory.get(I.SALVE_SHARD), 1);
-  const points = h.player.getAttribute('quest.points');
-  h.object(O.CRYSTAL_OUTCROP);
-  assert.equal(h.inventory.get(I.SALVE_SHARD), 2, 'the outcrop remains cuttable after the quest, silently (captured)');
-  assert.equal(h.quest.getStage(h.player), 11);
-  assert.equal(h.player.getAttribute('quest.points'), points, 'repeat shards never pay points again');
-  assert.equal(h.xp.filter((entry) => entry.skill === h.core.Skill.STRENGTH).length, 1, 'repeat shards never pay XP again');
-});
-
 test('Haunted Mine physical A/B levers bind to the crossed cache varbits Quest Helper uses', () => {
   const { RegionManager } = require('../dist/game/collision/RegionManager');
   const { MapObjects } = require('../dist/game/entity/impl/object/MapObjects');
@@ -389,7 +278,7 @@ test('Haunted Mine legacy saves migrate once without replaying completion reward
     assert.equal(h.quest.getStage(h.player), expected, `legacy ${legacy} maps to ${expected}`);
     assert.equal(h.player.getAttribute('quest.points'), 0, 'migration must not pay quest points');
     assert.equal(h.xp.length, 0, 'migration must not pay XP');
-    assert.equal(h.player.getAttribute('haunted-mine:schema'), 1);
+    assert.equal(h.player.getAttribute('haunted-mine:schema'), 2);
     h.hooks.logins[0]({ player: h.player });
     assert.equal(h.quest.getStage(h.player), expected, 'relog repeats no migration');
   }

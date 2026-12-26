@@ -126,30 +126,6 @@ function setupQuest() {
   };
 }
 
-test('a Zealot key dropped on a full inventory counts as picked: no second steal while it lies there', () => {
-  const h = setupQuest();
-  const pickpocket = h.hooks.npcs.get('Zealot').Pickpocket;
-  h.quest.setStage(h.player, 2);
-  h.player.setAttribute('quest.haunted_mine.bits', 0);
-  const zealotsKey = h.core.ItemIdentifiers.ZEALOTS_KEY;
-  h.setFreeSlots(0);
-
-  pickpocket({ player: h.player, npcId: 3611 });
-  assert.equal(h.inventory.get(zealotsKey), undefined, 'no room: the key is not in the inventory');
-  assert.equal(h.ground.filter((entry) => entry.getItem().getId() === zealotsKey).length, 1, 'it drops to the ground');
-  assert.deepEqual(h.animations, [881]);
-
-  pickpocket({ player: h.player, npcId: 3611 });
-  assert.deepEqual(h.animations, [881], 'no second animation');
-  assert.deepEqual(h.sounds, [2581], 'no second sound');
-  assert.equal(h.messages.at(-1), "I've already picked his pockets.");
-  assert.equal(h.ground.length, 1, 'no second key');
-
-  h.ground.length = 0; // despawned
-  pickpocket({ player: h.player, npcId: 3611 });
-  assert.deepEqual(h.animations, [881, 881], 'once it is gone the key can be stolen again');
-});
-
 test('captured valve->lift route exists under the real PathFinder and fits the ghost window', () => {
   const result = route(valve, { x: 2807, y: 4493, z: 0 });
   assert.ok(result.steps > 0, 'PathFinder finds a route around the solid lift sides');
@@ -281,26 +257,6 @@ test('captured: first lever pull starts the puzzle and flips only that lever aft
   assert.equal(h.varbits.get(2385), first ^ 1, 'the pulled lever toggles');
   h.quest.setStage(h.player, 11);
   assert.equal(pull().handled, true, 'levers still work after the lift and the quest');
-});
-
-test('captured Zealot pickpocket plays the steal, then refuses while the key is held', () => {
-  const h = setupQuest();
-  const pickpocket = h.hooks.npcs.get('Zealot').Pickpocket;
-  h.quest.setStage(h.player, 2);
-  h.player.setAttribute('quest.haunted_mine.bits', 0);
-  const zealotsKey = h.core.ItemIdentifiers.ZEALOTS_KEY;
-
-  assert.notEqual(pickpocket({ player: h.player, npcId: 3611 }), false);
-  assert.deepEqual(h.animations, [881], 'human_pickpocket (rsprox rec 3063 tick 6202)');
-  assert.deepEqual(h.sounds, [2581], 'synth 2581');
-  assert.deepEqual(h.messages, ["You pick the zealot's pocket and retrieve a small silvery key."]);
-  assert.equal(h.inventory.get(zealotsKey), 1);
-
-  assert.notEqual(pickpocket({ player: h.player, npcId: 3611 }), false);
-  assert.deepEqual(h.animations, [881], 'no second animation (rec 3063 tick 6206)');
-  assert.deepEqual(h.sounds, [2581], 'no second sound');
-  assert.equal(h.messages.at(-1), "I've already picked his pockets.");
-  assert.equal(h.inventory.get(zealotsKey), 1, 'no second key');
 });
 
 /** Lever masks for each cart outcome, from the track graph the plugin uses. */

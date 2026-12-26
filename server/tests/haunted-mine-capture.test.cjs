@@ -1,0 +1,277 @@
+// Run after `yarn build`: node --test tests/haunted-mine-capture.test.cjs
+//
+// Haunted Mine against the public normal-world recordings of revision 243 on rsprox.com, cited by their first eight
+// characters; docs/quests/haunted-mine/README.md has the table of them. Real Player, PlayerSession and ClientConnection,
+// plugins, cache and map: clicks are packets and every tick is World.process's own.
+const assert = require("node:assert/strict");
+const { before, after, test } = require("node:test");
+require("./helpers/clean-hook-log.cjs");
+const h = require("./quest-capture-harness.cjs");
+
+const ZEALOT = 3611, TREUS = 3616, KEY_NPC = 3619, GHOST = 3627;
+const BITS = "quest.haunted_mine.bits", LEVERS = "haunted-mine:levers", SCHEMA = "haunted-mine:schema";
+const BIT = { startCart: 1, endCart: 2, valveUnlocked: 4, valveOpen: 8, poweredOnce: 16, depths: 32, ghostSeen: 64, puzzle: 128, returned: 512, heard: 1024, tried: 2048 };
+const HEARD = 2397, POWERED_NOW = 2394, BUSY = 12393;
+const FAR = [3222, 3218, 0];
+const ZEALOT_AT = [3445, 3258];
+let I, ticks;
+
+before(async () => {
+  h.key = "haunted_mine";
+  await h.setup([[3445, 3258], [3428, 3225], [3409, 9623], [2783, 4569], [2734, 4504], [2789, 4487], [2778, 4506], [2807, 4496], [2725, 4456], [2788, 4454],
+    [2787, 4429], [2772, 4577], [3222, 3218]], { definitions: true });
+  I = h.core.ItemIdentifiers;
+  // The harness's tick with everything World.process does in one, NPCs included.
+  h.tick = (f) => {
+    f.tick++;
+    h.core.World.process();
+    const line = h.shown(f), last = f.said.at(-1);
+    if (line && (last?.text !== line.text || last?.who !== line.who)) f.said.push({ tick: f.tick, ...line });
+  };
+  ticks = (f, count) => { for (let i = 0; i < count; i++) h.tick(f); };
+});
+after(() => h.teardown());
+
+const count = (f, id) => f.player.getInventory().getAmount(id);
+const at = (f) => [f.player.getLocation().getX(), f.player.getLocation().getY()];
+const moveTo = (f, [x, y, z = 0]) => f.player.moveTo(new h.core.Location(x, y, z));
+const texts = (f) => f.messages.filter((m) => m.type === undefined).map((m) => String(m.text))
+  .filter((text) => !/You have unlocked a new music track|Achievement Diary/.test(text));
+const chatbox = (f) => f.player.getPacketSender().getChatboxGroupId();
+const varbit = (f, id) => f.player.getPacketSender().getVarbit(id);
+const sounds = (f) => f.calls.filter((c) => c.name === "sendSoundEffect").map((c) => c.args[0]);
+const clear = (f) => { f.calls.length = 0; f.messages.length = 0; f.animations.length = 0; f.camera.length = 0; f.heads.length = 0; f.layers.length = 0; };
+
+function actor(t, { tile, stage = 0, bits = 0, items = [], done = ["priest_in_peril"], schema = 2, level = 70, attributes = {} } = {}) {
+  const f = h.actor(t, { at: [tile[0], tile[1], tile[2] ?? 0], stage, done, attributes: { [BITS]: bits, [SCHEMA]: schema, ...attributes } });
+  f.player.getSession().setTurnPacketProcessor(() => f.connection.processTurnPackets());
+  const skills = f.player.getSkillManager(), { Skill } = h.core;
+  for (const skill of [Skill.CRAFTING, Skill.HITPOINTS, Skill.MAGIC, Skill.AGILITY]) { skills.setMaxLevels(skill, level); skills.setCurrentLevel(skill, level, false); }
+  for (const id of items) f.player.getInventory().add(new h.core.Item(id, 1), false);
+  // What this quest is recorded by, besides the harness's own.
+  const sender = f.player.getPacketSender();
+  Object.assign(f, { camera: [], heads: [], layers: [] });
+  for (const [name, list] of [["sendCameraMoveTo", "camera"], ["sendCameraLookAt", "camera"], ["sendCameraReset", "camera"], ["sendInterfaceAnimation", "heads"], ["sendInterfaceDisplayState", "layers"]]) {
+    const send = sender[name].bind(sender);
+    sender[name] = (...args) => { f[list].push({ tick: f.tick, name, args }); return send(...args); };
+  }
+  ticks(f, 3);
+  clear(f);
+  return f;
+}
+async function npcOption(f, npc, option) {
+  const clickType = h.core.NpcDefinition.forId(npc.getId()).getActions().indexOf(option) + 1;
+  assert.ok(clickType > 0, option);
+  await f.connection.dispatch([{ type: "npc_option", index: npc.getIndex(), clickType }]);
+}
+async function clickLoc(f, id, [x, y], option = null) {
+  const actions = h.core.ObjectDefinition.forId(id).getInteractions();
+  const clickType = option ? actions.indexOf(option) + 1 : actions.findIndex(Boolean) + 1;
+  assert.ok(clickType > 0, `${id} ${option}`);
+  await f.connection.dispatch([{ type: "object_option", id, x, y, clickType }]);
+}
+const slotOf = (f, id) => f.player.getInventory().getSlotForItemId(id);
+async function useOnLoc(f, itemId, id, [x, y]) {
+  await f.connection.dispatch([{ type: "inventory_use_on", slot: slotOf(f, itemId), itemId, target: { kind: "loc", id, x, y } }]);
+}
+/** Ticks until `done`, at most `most`; the number it took. */
+function until(f, done, what, most = 30) {
+  for (let i = 0; i <= most; i++) {
+    if (done()) return i;
+    h.tick(f);
+  }
+  return assert.fail(`${what} never came`);
+}
+async function readTo(f, words, picks = []) {
+  const queue = [...picks];
+  for (let i = 0; i < 80; i++) {
+    const line = h.shown(f);
+    if (!line) { h.tick(f); assert.ok(i < 60, `the talk ended before "${words}"`); continue; }
+    if (line.text.includes(words) && !(line.who === "menu" && queue.length)) return line;
+    if (line.who === "menu") await h.choose(f, queue.shift());
+    else await h.continueLine(f);
+  }
+  return assert.fail(`"${words}" never came`);
+}
+
+// --- The Zealot --------------------------------------------------------------------------------------
+
+/** The first talk as it was recorded: the box, its head, and the stage and heardaboutkey as it shows. */
+const FIRST_TALK = [
+  ["player", 588, "Hello there.", 0, 0],
+  ["Zealot", 614, "State thy allegiance stranger.", 0, 0],
+  ["player", 568, "I follow the path of Saradomin. Strength through<br>wisdom.", 0, 0],
+  ["Zealot", 568, "Ah, a wise choice my friend. But if you truly follow<br>Saradomin, what brings you to these evil lands?", 0, 0],
+  ["player", 588, "I come seeking challenges and quests.", 0, 0],
+  ["Zealot", 569, "A noble cause indeed. One that I can sympathise with,<br>for I myself am upon a quest.  One that will allow<br>Saradomin to be glorified even in these dark lands.", 0, 0],
+  ["player", 554, "What quest is that then?", 0, 0],
+  ["Zealot", 595, "Well, below the very ground you stand upon lies an<br>intricate network of tunnels that make up the<br>abandoned Mort Ridge mines. These mines used to be<br>a valuable resource to the inhabitants of Morytania.", 0, 0],
+  ["Zealot", 590, "As with many things, this changed when Misthalin was<br>finally able to push the minions of Morytania back, and<br>Saradomin himself blessed the River Salve.", 0, 0],
+  ["Zealot", 570, "The mines are also the site where the legendary<br>artefact, the salve amulet, was thought to have been<br>carved from the crystals that grow in the lower levels of<br>the mine.", 0, 0],
+  ["Zealot", 569, "These crystals are thought to be formed by the blessed<br>water of the River Salve as it percolates through the<br>rocks to the lower levels of the mine.", 0, 0],
+  ["Zealot", 591, "It is not known what happened to the salve amulet, but<br>it is generally believed that by encapsulating within it<br>some of the goodness of Saradomin himself, it afforded<br>the bearer power over evil.", 0, 0],
+  ["Zealot", 615, "Saradomin has entrusted me alone with the task of<br>regaining access to the mines, whatever the dangers.", 0, 0],
+  ["player", 554, "How can an abandoned mine be dangerous?", 0, 0],
+  ["Zealot", 590, "Because the mines are said to be haunted. The crystals<br>and the ridge used to be protected by Zamorak's mage,<br>Treus Dayth.", 0, 0],
+  ["Zealot", 590, "Dayth failed and fell during an incursion by<br>Saradominists, who then made it into the mines and<br>were able to remove a shard of crystal.", 0, 0],
+  ["Zealot", 591, "Zamorak, furious at his mage, condemned Dayth's soul<br>indefinitely to an existence of turmoil in the mines.<br>Dayth's soul is bound to prevent the crystals from ever<br>being reached again.", 0, 0],
+  ["Zealot", 612, "Further, Zamorak's then ruler upon the land ordered<br>the slaughter of anyone within the mines and that the<br>mines be sealed.", 0, 0],
+  ["player", 554, "Is there any other way into the mines?", 1, 0],
+  ["Zealot", 569, "Indeed I have found hope that this may be so. By<br>making discreet inquiries I have been led to believe that<br>a second entrance may exist into the mines.", 1, 0],
+  ["Zealot", 590, "Further, I have come into possession of a key that will<br>apparently afford entrance to the lower levels of the<br>mines once inside.", 1, 0],
+];
+const FIRST_PICKS = ["I follow the path of Saradomin.", "I come seeking challenges and quests.", "Yes.", "Is there any other way into the mines?"];
+/** The line or message box the client has: who speaks, the head's animation and the words as sent. */
+function box(f) {
+  const group = chatbox(f), said = f.calls.filter((c) => c.name === "sendString" && c.args[1] === ((group << 16) | 6)).at(-1)?.args[0];
+  return [group === 217 ? "player" : "Zealot", f.heads.filter((c) => c.args[0] === ((group << 16) | 2)).at(-1)?.args[1],
+    h.core.ChatTextLayout.wrap(said).join("<br>")];
+}
+async function talkTo(f, tile = ZEALOT_AT) {
+  const npc = h.spawn(f, ZEALOT, tile);
+  await npcOption(f, npc, "Talk-to");
+  until(f, () => h.shown(f), "the talk");
+  return npc;
+}
+
+test("73c0ea1a t632-726, ade3a5a1 t495-604: the first talk, every box, head and menu, the quest from the end of the history on and the key from its line on", async (t) => {
+  const f = actor(t, { tile: [3444, 3258] }), picks = [...FIRST_PICKS], said = [], menus = [];
+  await talkTo(f);
+  for (let i = 0; i < 40; i++) {
+    const line = h.shown(f);
+    if (line.who === "menu") {
+      menus.push(line.text);
+      if (!picks.length) break;
+      await h.choose(f, picks.shift());
+      continue;
+    }
+    said.push([...box(f), h.stage(f), varbit(f, HEARD)]);
+    await h.continueLine(f);
+  }
+  assert.deepEqual(said, FIRST_TALK.map((line) => line.map((part) => (typeof part === "string" ? part.replace("  ", " ") : part))));
+  assert.equal(varbit(f, HEARD), 1);
+  assert.deepEqual(menus.slice(2), ["Yes.|No.",
+    "Is there any other way into the mines?|How does a lost artefact that was only legendary help?|Why was everyone in the mines slaughtered?|I must be going now.",
+    "Where is the second entrance to the mines?|How can you be discreet with THAT star emblazoned on your robes?|Can I borrow your key?|How does a lost artefact that was only legendary help?|Why was everyone in the mines slaughtered?"]);
+  const started = f.messages.filter((m) => String(m.text).startsWith("You've started a new quest"));
+  assert.equal(started.length, 1);
+});
+
+test("the Wiki: the start asks for Priest in Peril and no Crafting level", async (t) => {
+  const f = actor(t, { tile: [3444, 3258], done: [] });
+  await talkTo(f);
+  await readTo(f, "Yes.|No.", FIRST_PICKS.slice(0, 2));
+  await h.choose(f, "Yes.");
+  ticks(f, 3);
+  assert.deepEqual([h.stage(f), h.shown(f), texts(f)], [0, null, ["You must complete Priest in Peril to start this quest."]]);
+  const low = actor(t, { tile: [3444, 3258], level: 1 });
+  await talkTo(low);
+  await readTo(low, "I must be going now.", FIRST_PICKS.slice(0, 3));
+  assert.equal(h.stage(low), 1);
+});
+
+test("73c0ea1a t728, ade3a5a1 t606: the key is there to steal once he has told of it (Wiki: not before), and not twice", async (t) => {
+  const steal = async (options, bank = false) => {
+    const f = actor(t, { tile: [3444, 3258], ...options });
+    if (bank) f.player.getBank(0).add(new h.core.Item(I.ZEALOTS_KEY, 1), false);
+    await npcOption(f, h.spawn(f, ZEALOT, ZEALOT_AT), "Pickpocket");
+    ticks(f, 3);
+    return [texts(f), count(f, I.ZEALOTS_KEY), f.animations.map((a) => a.id), sounds(f)];
+  };
+  const nothing = ["I doubt he's got much of value on him."];
+  assert.deepEqual(await steal({}), [nothing, 0, [], []]);
+  assert.deepEqual(await steal({ stage: 1 }), [nothing, 0, [], []], "started, but not told of the key");
+  assert.deepEqual(await steal({ stage: 1, bits: BIT.heard }), [["You pick the zealot's pocket and retrieve a small silvery key."], 1, [881], [2581]]);
+  const picked = [["I've already picked his pockets."], 1, [], []];
+  assert.deepEqual(await steal({ stage: 1, bits: BIT.heard, items: [I.ZEALOTS_KEY] }), picked);
+  assert.deepEqual(await steal({ stage: 1, bits: BIT.heard }, true), [picked[0], 0, [], []]);
+  assert.deepEqual(await steal({ stage: 11, bits: BIT.heard | BIT.returned }), [["I don't want to annoy him any further."], 0, [], []]);
+});
+
+test("the Wiki (Haunted Mine): the key drops to the floor for a full pack, and is not stolen again while it lies there", async (t) => {
+  const f = actor(t, { tile: [3444, 3258], stage: 1, bits: BIT.heard, items: Array(28).fill(I.BRONZE_DAGGER) }), npc = h.spawn(f, ZEALOT, ZEALOT_AT);
+  for (let i = 0; i < 2; i++) { await npcOption(f, npc, "Pickpocket"); ticks(f, 3); }
+  const lying = h.core.World.getItems().filter((item) => item.getOwner() === f.player.getUsername() && item.getItem().getId() === I.ZEALOTS_KEY);
+  assert.deepEqual([lying.length, count(f, I.ZEALOTS_KEY), texts(f).at(-1)], [1, 0, "I've already picked his pockets."]);
+});
+
+test("one steal for two clicks in a tick", async (t) => {
+  const f = actor(t, { tile: [3444, 3258], stage: 1, bits: BIT.heard }), npc = h.spawn(f, ZEALOT, ZEALOT_AT);
+  await npcOption(f, npc, "Pickpocket");
+  await npcOption(f, npc, "Pickpocket");
+  ticks(f, 3);
+  assert.equal(count(f, I.ZEALOTS_KEY), 1);
+});
+
+test("a save from before the key had its own mark keeps the key it could steal", (t) => {
+  for (const [stage, expected] of [[0, 0], [1, 1], [9, 1], [11, 1]]) {
+    const f = actor(t, { tile: [3444, 3258], stage, schema: 1 });
+    h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+    assert.deepEqual([varbit(f, HEARD), h.stage(f), f.player.getAttribute(SCHEMA)], [expected, stage, 2], `stage ${stage}`);
+  }
+  const back = actor(t, { tile: [3444, 3258], stage: 11, schema: 1, bits: BIT.returned });
+  h.PM.emitPlayerLogin({ player: back.player, username: back.player.getUsername() });
+  assert.equal(varbit(back, HEARD), 0);
+});
+
+test("the Zealot's page: his key comes up once the valve has been found locked, and in the first menu only until he has told of it", async (t) => {
+  const menu = async (bits, stage = 1) => {
+    const f = actor(t, { tile: [3444, 3258], stage, bits });
+    await talkTo(f);
+    return { f, text: (await readTo(f, "|")).text };
+  };
+  assert.ok((await menu(0)).text.includes("Is there any other way into the mines?"));
+  const told = (await menu(BIT.heard)).text;
+  assert.ok(!told.includes("Is there any other way") && told.includes("Where is the second entrance to the mines?"), told);
+  for (const [bits, asks] of [[0, false], [BIT.tried, true], [BIT.tried | BIT.valveUnlocked | BIT.heard, false]]) {
+    const { f } = await menu(bits, 3);
+    await h.choose(f, "I've found the second entrance to the mine.");
+    const lines = [];
+    for (let i = 0; i < 8 && h.shown(f) && h.shown(f).who !== "menu"; i++) { lines.push(h.shown(f).text); await h.continueLine(f); }
+    assert.equal(lines.some((line) => line.startsWith("Unfortunately I need a key to use the lift")), asks);
+    assert.equal(varbit(f, HEARD), asks || (bits & BIT.heard) ? 1 : 0, "his answer tells of it too");
+  }
+});
+
+test("3063 t5798-6480: each post-quest Zealot line in the transcript has its recorded heads", async (t) => {
+  const expected = [
+    ["player", 567, "What powers does the salve amulet have?"],
+    ["Zealot", 590, "From what I have heard they would be put to best use in the slaying of the evil undead, the zombies and skeletons that walk this land."],
+    ["player", 567, "Thanks for the tip."],
+    ["player", 568, "I've done it, I've managed to recreate the salve amulet that you spoke of."],
+    ["Zealot", 577, "That hardly seems likely. There is no way you could have made it to the bottom of the mines without the key which is in my possession."],
+    ["player", 588, "I, er... found another way down."],
+    ["Zealot", 616, "Mock me not, this is a serious task I am undertaking. I don't have the time for your halfwitted attempt at humour."],
+    ["player", 614, "Fine, don't believe me."],
+    ["player", 567, "Correction, the key that was in your possession."],
+    ["Zealot", 571, "My key, where is it? You stole it?"],
+    ["Zealot", 614, "Return that key to me now!"],
+    ["player", 567, "Actually, maybe I'll just keep hold of it for now."],
+    ["Zealot", 616, "Meddling fool, there are bigger things at stake here than you and your petty thieving intellect can understand."],
+    ["player", 588, "Ok, I've finished with it now anyway."],
+    ["Zealot", 615, "Good, maybe all is not lost, despite your apparent lack of common sense."],
+    ["player", 575, "Er... you're welcome?"],
+  ];
+  const done = "I've done it, I've managed to recreate the salve amulet!";
+  const correct = "Correction, the key that was in your possession.";
+  for (const [picks, indexes] of [
+    [["What powers does the salve amulet have?"], [0, 1, 2]],
+    [[done, "I found another way down."], [3, 4, 5, 6]],
+    [[done, "Fine, don't believe me."], [3, 4, 7]],
+    [[done, correct, "Actually maybe I'll just keep hold of it for now."], [3, 4, 8, 9, 10, 11, 12]],
+    [[done, correct, "Ok, I've finished with it now anyway."], [3, 4, 8, 9, 10, 13, 14, 15]],
+  ]) {
+    const f = actor(t, { tile: [3444, 3258], stage: 11, bits: BIT.heard, items: picks.length === 3 ? [I.ZEALOTS_KEY] : [] });
+    await talkTo(f);
+    const said = [];
+    for (let i = 0; i < 14 && h.shown(f); i++) {
+      if (h.shown(f).who === "menu") await h.choose(f, picks.shift());
+      else {
+        const [who, head, text] = box(f);
+        said.push([who, head, text.replaceAll("<br>", " ")]);
+        await h.continueLine(f);
+      }
+    }
+    assert.deepEqual(said, indexes.map((index) => expected[index]));
+  }
+});

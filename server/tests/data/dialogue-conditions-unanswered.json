@@ -2430,12 +2430,6 @@
     "If the player has achieved Grand Champion rank:": 2
    }
   },
-  "Haunted Mine": {
-   "quest": {
-    "After asking if there is another way into the mines:": 1,
-    "Before asking if there is any other way in:": 1
-   }
-  },
   "Helpful Spirit": {
    "items": {
     "If claiming items would result in more than 28 items inside the bag of supplies:": 1

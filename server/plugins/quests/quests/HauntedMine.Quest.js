@@ -1,6 +1,8 @@
 const { settleAtShutdown } = require("../QuestShutdown");
 const { landing } = require("../../world/Landing");
 const { hasKey } = require("../../items/KeyAvailability");
+const { ownsAnywhere } = require("../OwnedItems.Quests");
+const CHATHEADS = require("../data/haunted-mine-chatheads.json");
 /**
  * Haunted Mine (members).
  *
@@ -69,7 +71,7 @@ module.exports = function registerHauntedMineQuest(api) {
     RegionManager,
     TaskManager,
   } = api.core;
-  const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
+  const { registerQuest, refreshQuestList, startTranscript, loadTranscripts, questStartMessage } = require("../QuestRuntime");
   const { createQuestScenes } = require("../QuestScenes");
   const { cartOutcome, LEVER_JUNCTION_VARBITS } = require("../hauntedmine/Track.HauntedMine");
   const Scenes = createQuestScenes(api);
@@ -287,9 +289,14 @@ module.exports = function registerHauntedMineQuest(api) {
   const BIT_PUZZLE_STARTED = 1 << 7;
   // 1 << 8 was the old cart-tutorial flag; left unused so old saves keep their meaning.
   const BIT_KEY_RETURNED = 1 << 9;
+  /** The Zealot has told of his key (varbit 2397): only then is there anything to steal. */
+  const BIT_HEARD_ABOUT_KEY = 1 << 10;
+  /** The player has found the valve locked, which the Zealot's talk asks for. */
+  const BIT_VALVE_TRIED = 1 << 11;
 
   const SCHEMA_ATTRIBUTE = "haunted-mine:schema";
-  const SCHEMA_VERSION = 1;
+  /** 1: the recorded stage values; 2: heardaboutkey is its own bit. */
+  const SCHEMA_VERSION = 2;
   const LEVERS_ATTRIBUTE = "haunted-mine:levers";
 
   // Interface 144 is the points/track panel. Component 155 is its Start button.
@@ -383,6 +390,12 @@ module.exports = function registerHauntedMineQuest(api) {
   const V_LEAVE_BEFORE_SHARD = "inside-the-mine-taking-the-crystal-mine-key-trying-to-leave-through-the-cart-tunnel-before-cutting-a-shard";
   const V_CUT = "inside-the-mine-chiseling-a-crystal-outcrop";
 
+  // Lines that change something, by how they begin.
+  const LAST_HISTORY_LINE = "Further, Zamorak's then ruler upon the land";
+  const KEY_LINES = ["Further, I have come into possession of a key", "Indeed? My own inquiries have led me into possession of a key"];
+  /** The transcript opens the first talk with two greetings; live says the second one. */
+  const UNSAID_GREETING = "Hello there. What are you doing here?";
+
   // Condition step ids on the "Haunted Mine" page.
   const C_BEFORE_SIXTH_LEVEL = "ZMc1L2";
   const C_AFTER_SIXTH_LEVEL = "qfcjFk";
@@ -390,6 +403,8 @@ module.exports = function registerHauntedMineQuest(api) {
   const C_VALVE_LOCKED = "9rwlRu";
   const C_VALVE_UNLOCKED = "u2Bebu";
   const C_VALVE_CLOSED = "Pqa1M3";
+  const C_BEFORE_ASKING = "tAqKN7";
+  const C_AFTER_ASKING = "QJchG1";
   const C_NO_LIGHT = "6VVRI1";
   const C_HAS_LIGHT = "cq3L1v";
   const MY_CONDITION_IDS = new Set([
@@ -399,6 +414,8 @@ module.exports = function registerHauntedMineQuest(api) {
     C_VALVE_LOCKED,
     C_VALVE_UNLOCKED,
     C_VALVE_CLOSED,
+    C_BEFORE_ASKING,
+    C_AFTER_ASKING,
     C_NO_LIGHT,
     C_HAS_LIGHT,
     C_KEY_NOT_RETURNED,
@@ -410,6 +427,7 @@ module.exports = function registerHauntedMineQuest(api) {
   const A_KEY_FLOATS = "gGSELk";
   const M_DISEMBODIED_VOICE = "y31713";
   const A_TREUS_APPEARS = "jQG-HE";
+  const M_VALVE_LOCKED = "PDqlbO";
   const A_VALVE_OPENED = "TbCdkn"; // "You open the valve. Water begins to flow..."
   const A_COMPLETE = "mFurEC"; // "Congratulations! Quest complete!"
 
@@ -485,9 +503,18 @@ module.exports = function registerHauntedMineQuest(api) {
   function migrateSave(player) {
     if ((Number(player.getAttribute(SCHEMA_ATTRIBUTE)) || 0) >= SCHEMA_VERSION) return;
     const stage = quest.getStage(player);
-    const migrated = LEGACY_STAGE.get(stage);
-    if (migrated !== undefined && migrated !== stage) quest.setStage(player, migrated);
+    if ((Number(player.getAttribute(SCHEMA_ATTRIBUTE)) || 0) < 1) {
+      const migrated = LEGACY_STAGE.get(stage);
+      if (migrated !== undefined && migrated !== stage) quest.setStage(player, migrated);
+    }
+    // Before schema 2 the key could be stolen from the start on: a quest under way or done keeps that.
+    if (stage >= STAGE_STARTED) setBit(player, BIT_HEARD_ABOUT_KEY);
     player.setAttribute(SCHEMA_ATTRIBUTE, SCHEMA_VERSION);
+  }
+
+  function hearAboutKey(player) {
+    setBit(player, BIT_HEARD_ABOUT_KEY);
+    sendStateVarps(player);
   }
 
   function markNewSave(player) {
@@ -504,9 +531,9 @@ module.exports = function registerHauntedMineQuest(api) {
     return hasBit(player, BIT_VALVE_OPEN) || hasBit(player, BIT_LIFT_POWERED_ONCE);
   }
 
-  /** heardaboutkey: set from the start until the key goes back to the Zealot (capture: 383 = 615). */
+  /** heardaboutkey: from the Zealot's line about it until the key goes back to him. */
   function heardAboutKey(player) {
-    return quest.getStage(player) >= STAGE_STARTED && !hasBit(player, BIT_KEY_RETURNED);
+    return hasBit(player, BIT_HEARD_ABOUT_KEY) && !hasBit(player, BIT_KEY_RETURNED);
   }
 
   function atTile(location, tile) {
@@ -530,6 +557,22 @@ module.exports = function registerHauntedMineQuest(api) {
       );
     player.sendMessage("You don't have enough inventory space, so it drops to the ground.");
   }
+
+  /** The words of a game message on the transcript: a variant's first, or the one with `stepId`. */
+  function messageText(variant, stepId = null, page = PAGE) {
+    const find = (steps) => {
+      for (const step of steps ?? []) {
+        if (step.type === "message" && (stepId === null || step.id === stepId)) return step.text;
+        const inner = find(step.steps);
+        if (inner) return inner;
+      }
+      return null;
+    };
+    return find(loadTranscripts(api)?.[page]?.variants?.[variant]);
+  }
+
+  /** Says one of the page's game messages, leaving whatever window is up alone. */
+  const tell = (player, ...message) => player.sendMessage(messageText(...message));
 
   /** Mirrors the persisted sub-state to the cache's hauntedmine_bits varbits. */
   function sendStateVarps(player) {
@@ -607,11 +650,14 @@ module.exports = function registerHauntedMineQuest(api) {
     if (stepId === C_BEFORE_SIXTH_LEVEL) return !hasBit(player, BIT_REACHED_DEPTHS);
     if (stepId === C_AFTER_SIXTH_LEVEL) return hasBit(player, BIT_REACHED_DEPTHS);
     if (stepId === C_AFTER_VALVE) {
-      return hasBit(player, BIT_VALVE_KEY_USED) && !hasBit(player, BIT_REACHED_DEPTHS);
+      // The player's line there is that they need a key: the valve has been tried, and found locked.
+      return hasBit(player, BIT_VALVE_TRIED) && !hasBit(player, BIT_VALVE_KEY_USED);
     }
     if (stepId === C_VALVE_LOCKED) return !hasBit(player, BIT_VALVE_KEY_USED);
     if (stepId === C_VALVE_UNLOCKED) return hasBit(player, BIT_VALVE_KEY_USED);
     if (stepId === C_VALVE_CLOSED) return false;
+    if (stepId === C_BEFORE_ASKING) return !hasBit(player, BIT_HEARD_ABOUT_KEY);
+    if (stepId === C_AFTER_ASKING) return hasBit(player, BIT_HEARD_ABOUT_KEY);
     if (stepId === C_NO_LIGHT) return !hasPortableLight(player);
     if (stepId === C_HAS_LIGHT) return hasPortableLight(player);
     if (stepId === C_KEY_NOT_RETURNED) return !hasBit(player, BIT_KEY_RETURNED);
@@ -619,46 +665,49 @@ module.exports = function registerHauntedMineQuest(api) {
     return null;
   }
 
-  /** "Yes." starts the quest. */
-  /** Wiki: 35 Crafting and Priest in Peril. */
-  const CRAFTING_REQUIREMENT = 35;
-
   function questIsComplete(player, key) {
     const request = { player, key, complete: undefined };
     api.emitCustomEvent("quest:is-complete", request);
     return request.complete === true;
   }
 
-  function meetsSkillRequirements(player) {
-    return player.getSkillManager().getMaxLevel(Skill.CRAFTING) >= CRAFTING_REQUIREMENT;
-  }
-
-  function notifySkillRequirements(player) {
-    if (!meetsSkillRequirements(player)) {
-      player.sendMessage(
-        `You need a Crafting level of at least ${CRAFTING_REQUIREMENT} to start this quest.`
-      );
-    }
-  }
-
+  /** "Yes." is for those who have done Priest in Peril; the Wiki asks for its Crafting level only at the outcrop. */
   function handleStartHook(event) {
     const { player, npcId, hook } = event;
-    if (npcId !== ZEALOT_NPC_ID || hook !== START_HOOK) return;
-    if (quest.getStage(player) === 0) {
-      if (!meetsSkillRequirements(player)) {
-        event.end = true;
-        notifySkillRequirements(player);
-        return;
-      }
-      if (!questIsComplete(player, "priest_in_peril")) {
-        event.end = true;
-        player.sendMessage("You must complete Priest in Peril to start this quest.");
-        return;
-      }
-      quest.setStage(player, STAGE_STARTED);
-      markNewSave(player);
-      sendStateVarps(player);
+    if (npcId !== ZEALOT_NPC_ID || hook !== START_HOOK || quest.getStage(player) > 0 || questIsComplete(player, "priest_in_peril")) return;
+    event.end = true;
+    player.sendMessage("You must complete Priest in Peril to start this quest.");
+  }
+
+  function startQuest(player) {
+    if (quest.getStage(player) !== 0 || !questIsComplete(player, "priest_in_peril")) return;
+    quest.setStage(player, STAGE_STARTED);
+    markNewSave(player);
+    sendStateVarps(player);
+    player.sendMessage(questStartMessage(player, PAGE));
+  }
+
+  function andThen(event, action) {
+    const previous = event.after;
+    event.after = () => { previous?.(); action(); };
+  }
+
+  /** The talks' recorded words and heads, and the lines that change something once they are continued. */
+  function handleLine(event) {
+    const { player, step, playing } = event;
+    if (playing?.page !== PAGE && playing?.page !== ZEALOT_PAGE) return;
+    const speaker = typeof step?.player === "string" ? "player" : "Zealot", words = step?.player ?? step?.text ?? step?.npc;
+    if (words === UNSAID_GREETING) {
+      event.skip = true;
+      return;
     }
+    event.expression = CHATHEADS[speaker][words] ?? event.expression;
+    // Live writes the river's name with a capital; the Wiki's transcript doesn't.
+    event.text = String(event.text ?? "").replace("the river Salve", "the River Salve");
+    if (speaker === "player") return;
+    // The quest starts as the history has been told, with the menu that follows it.
+    if (words.startsWith(LAST_HISTORY_LINE)) andThen(event, () => startQuest(player));
+    if (KEY_LINES.some((line) => words.startsWith(line)) && !hasBit(player, BIT_HEARD_ABOUT_KEY)) andThen(event, () => hearAboutKey(player));
   }
 
   // ==========================================================================
@@ -804,7 +853,7 @@ module.exports = function registerHauntedMineQuest(api) {
   // ==========================================================================
 
   /**
-   * Steals the Zealot's key once the quest has been started. rsprox captures (rec 3063 ticks
+   * Steals the Zealot's key once he has told of it. rsprox captures (rec 3063 ticks
    * 6202/6206, Leagues rec 1768 tick 5020): the steal plays human_pickpocket and sound 2581 with
    * the key message and the key on the tick the player reaches him, and no Thieving XP; with the
    * key already held he only gets the "already picked" line (no animation or sound).
@@ -812,16 +861,18 @@ module.exports = function registerHauntedMineQuest(api) {
   function pickpocketZealot(event) {
     const { player, npcId } = event;
     if (npcId !== ZEALOT_NPC_ID) return false;
-    // "Zealot" transcript page: before the quest, and once the key has gone back to him.
-    if (!quest.isStarted(player)) {
-      startTranscript(api, player, ZEALOT_NPC_ID, ZEALOT_PAGE, V_ZEALOT_PICKPOCKET_BEFORE);
+    // "Zealot" transcript page: before he has told of the key (Wiki, Zealot: "before learning about the key"), and once it
+    // has gone back to him.
+    if (!hasBit(player, BIT_HEARD_ABOUT_KEY)) {
+      tell(player, V_ZEALOT_PICKPOCKET_BEFORE, null, ZEALOT_PAGE);
       return;
     }
     if (hasBit(player, BIT_KEY_RETURNED)) {
-      startTranscript(api, player, ZEALOT_NPC_ID, ZEALOT_PAGE, V_ZEALOT_PICKPOCKET_KEY_BACK);
+      tell(player, V_ZEALOT_PICKPOCKET_KEY_BACK, null, ZEALOT_PAGE);
       return;
     }
-    if (held(player, ZEALOTS_KEY_ITEM_ID) || keyOnGround(player)) {
+    // Ours: a key that lies in the bank, a grave or on the ground (full inventory) counts as picked; the recordings hold it.
+    if (ownsAnywhere(api, player, ZEALOTS_KEY_ITEM_ID)) {
       player.sendMessage(ZEALOT_ALREADY_PICKED_MESSAGE);
       return;
     }
@@ -829,16 +880,6 @@ module.exports = function registerHauntedMineQuest(api) {
     Sounds.sendSound(player, Sound.THIEVING_PICKPOCKET);
     player.sendMessage(ZEALOT_PICKPOCKET_MESSAGE);
     giveItem(player, ZEALOTS_KEY_ITEM_ID);
-    player.getPacketSender().sendVarbit(VARBIT_HEARD_ABOUT_KEY, 1);
-  }
-
-  /**
-   * Ours: a key that dropped to the ground (full inventory) counts as picked until it despawns, so
-   * the steal is not repeated with its animation, sound and message; no source covers this case.
-   */
-  function keyOnGround(player) {
-    return api.getItemOnGroundManager().ownedBy(player.getUsername())
-      .some((groundItem) => groundItem.getItem().getId() === ZEALOTS_KEY_ITEM_ID);
   }
 
   /** Take on the innocent-looking key: first take wakes Treus; later takes claim it. */
@@ -1322,7 +1363,8 @@ module.exports = function registerHauntedMineQuest(api) {
     const { player } = event;
     event.handled = true;
     if (!hasBit(player, BIT_VALVE_KEY_USED)) {
-      startTranscript(api, player, ZEALOT_NPC_ID, PAGE, V_VALVE);
+      setBit(player, BIT_VALVE_TRIED);
+      tell(player, V_VALVE, M_VALVE_LOCKED);
       return;
     }
     if (hasBit(player, BIT_VALVE_OPEN)) {
@@ -1738,6 +1780,7 @@ module.exports = function registerHauntedMineQuest(api) {
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:choice", handleZealotChoice);
   api.onCustomEvent("npc-dialogue:action", handleDialogueAction);
+  api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
   api.onCustomEvent("door:toggle", handleDoorToggle);
   api.onCustomEvent("ladders:climb", claimHauntedLadder);

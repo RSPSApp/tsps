@@ -1609,7 +1609,18 @@
       "covers": [
         "Minigames/Tai Bwo Wannai Cleanup"
       ],
-      "status": "doing"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/tai_bwo_wannai_cleanup_solo.json",
+        "server/plugins/bots/plans/default/default-tai_bwo_wannai_cleanup.json"
+      ],
+      "tests": [
+        "server/tests/tai-bwo-wannai-cleanup-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-26",
+        "result": "From Lumbridge it walked to the village, heard Murcaily, hacked jungle, mended the fence and was paid 6 and then 22 trading sticks, with a trip to Shilo Village's bank between."
+      }
     },
     {
       "id": "tears-of-guthix",

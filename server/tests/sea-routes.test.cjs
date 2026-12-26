@@ -58,6 +58,20 @@ test("a narrow channel takes a smaller berth when the full one does not fit", ()
   assertClear(water, { x: 40, y: 149 }, route, route.clearance);
 });
 
+test("a boat already in range looks over no water, and a wide tolerance is not looked over whole before the search", () => {
+  let looks = 0;
+  const counted = (isSailable) => (x, y) => { looks++; return isSailable(x, y); };
+  const water = sea(() => false, 1000), from = { x: 500, y: 500 };
+  const there = planSail(counted(water), from, { x: 540, y: 500 }, { hull: raft, tolerance: 75, isHazardous: () => false });
+  assert.deepEqual([there.result, there.waypoints, there.length, there.clearance], ["planned", [], 0, clearances(raft)[0]]);
+  assert.equal(looks, 0);
+  // One tile out of range of a goal square of 361 x 361 tiles (130,321): the step into it is found without going over it all.
+  const near = planSail(counted(water), from, { x: 681, y: 500 }, { hull: raft, tolerance: 180 });
+  assert.equal(near.result, "planned");
+  assert.equal(near.waypoints.length, 1);
+  assert.ok(looks < 25_000, `${looks} looks`);
+});
+
 test("a sea's hazard is gone round, left when it starts in one, and crossed only when there is no other way", () => {
   const reef = (x, y) => Math.hypot(x - 100, y - 50) <= 15;
   const met = (route, from) => {

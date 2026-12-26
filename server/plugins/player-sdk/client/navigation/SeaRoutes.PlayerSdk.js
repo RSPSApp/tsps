@@ -71,6 +71,7 @@ function planSail(isSailable, from, to, { hull, tolerance = 2, maxNodes = MAX_NO
     return value;
   };
   const reach = Math.max(0, tolerance);
+  if (cheb(from, to) <= reach) return { result: "planned", waypoints: [], length: 0, clearance: clearances(hull)[0] };
   for (const safeOnly of safeWayPossible(open, risky, from, to, reach) ? [true, false] : [false]) {
     for (const clearance of clearances(hull)) {
       const found = search(open, from, to, clearance, reach, maxNodes, risky, safeOnly);
@@ -82,7 +83,8 @@ function planSail(isSailable, from, to, { hull, tolerance = 2, maxNodes = MAX_NO
 
 /**
  * Whether a way that keeps out of the hazards could reach the goal: false when the goal lies in one, or in a small water a hazard shuts
- * off, so that the whole sea is not searched for it.
+ * off, so that the whole sea is not searched for it. It looks at ENCLOSED_TILES tiles round the goal and as many on from there; with
+ * no answer by then it says true, and the search decides.
  */
 function safeWayPossible(open, risky, from, to, tolerance) {
   const safe = (x, y) => open(x, y) && !risky(x, y);
@@ -94,7 +96,13 @@ function safeWayPossible(open, risky, from, to, tolerance) {
     seen.add(key);
     queue.push([x, y]);
   };
-  for (let dx = -tolerance; dx <= tolerance; dx++) for (let dy = -tolerance; dy <= tolerance; dy++) visit(to.x + dx, to.y + dy);
+  let looked = 0;
+  for (let dx = -tolerance; dx <= tolerance; dx++) {
+    for (let dy = -tolerance; dy <= tolerance; dy++) {
+      if (++looked > ENCLOSED_TILES) return true;
+      visit(to.x + dx, to.y + dy);
+    }
+  }
   if (!queue.length) return false;
   if (risky(from.x, from.y)) return true;
   const start = keyOf(from.x, from.y);

@@ -72,6 +72,25 @@ test("Dallas's talk rows over and goes on once the player is ashore", async (t) 
   assert.equal(v.said(), "Look at this place! I'm going to explore and see what I can find.");
 });
 
+test("a crossing Dallas started and a death cut short leaves nothing of his talk for the next crossing", async (t) => {
+  const v = await atTheBoat(t);
+  const dallas = v.spawn(DALLAS);
+  v.input(() => v.clickNpc(dallas, "Talk-to"));
+  v.ticks(2);
+  for (let i = 0; i < 20 && !MultiChatboxPrompt.getPending(v.player); i++) v.player.getDialogueManager().advance();
+  MultiChatboxPrompt.handleInterfaceActionClick({ player: v.player, buttonId: MultiChatboxPrompt.OPTIONS_WIDGET_ID, groupId: 219, slot: 1 });
+  v.input(() => v.player.getDialogueManager().advance());
+  v.ticks(1);
+  v.player.setHitpoints(0); // dies on the boat
+  v.ticks(10);
+  assert.ok(v.at()[0] > 3200 && v.at()[0] < 3300, "respawned");
+  v.stand(new v.core.Location(3661, 3849, 0));
+  v.ticks(2);
+  v.input(() => v.clickObject(ROWBOAT, ROWBOAT_AT, "Travel"));
+  v.lands();
+  v.ticks(10);
+  assert.equal(v.said(), null, "Dallas is not on the shore, so his line is not said");
+});
 test("a boat not built yet takes nobody over", async (t) => {
   const v = await atTheBoat(t, { built: false });
   const jardric = v.spawn(JARDRIC);

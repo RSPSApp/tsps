@@ -1132,6 +1132,7 @@ module.exports = function registerDragonSlayerII(api) {
   const mayCrossToLithkren = (p) => p.getAttribute(ATTR_ROWBOAT_BUILT) && stage(p) >= S.TO_LITHKREN && stage(p) < S.COMPLETE;
   /** Rows the player over, however they asked for it; false when the trip does not go. */
   function crossToLithkren(p, npc = null, from = tileOf(p)) {
+    lithkrenTalks.delete(p); // a talk left from a crossing that never landed; Dallas's own is set again after this returns
     const trip = { player: p, npc, from, route: "lithkren", handled: false };
     api.emitCustomEvent("ferries:travel", trip);
     return trip.handled === true;

@@ -125,6 +125,14 @@ test("only the quest's own state takes an NPC's talk: before and after it they h
   }
 });
 
+test("Curator Herminius talks of the museum again once the quest is over, not of the empty display", async (t) => {
+  const f = E.actor(t, { stage: 38, at: E.at(E.HERMINIUS) });
+  await E.talkTo(f, E.HERMINIUS);
+  const menu = await E.until(f, (line) => line.who === "menu");
+  assert.ok(menu.text.includes("Could you tell me more about the early history of Varlamore?"), menu.text);
+  assert.ok(!menu.text.includes("empty display"), menu.text);
+});
+
 test("Haig stamps Dig Site letters and discusses The Golem before the diadem", async (t) => {
   for (const stage of [22, 24, 28, 30, 32, 34, 35, 36]) {
     const g = E.actor(t, { stage, at: E.at(E.HAIG), attributes: { "quest.the_golem.stage": 3, "quest.the_golem.letter": 3 } });

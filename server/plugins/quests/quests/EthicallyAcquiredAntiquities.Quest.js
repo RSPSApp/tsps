@@ -516,7 +516,8 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
 
   function selectHerminiusVariant(player) {
     const stage = quest.getStage(player);
-    if (stage < STAGE_STARTED) return null;
+    // Once the diadem has been returned he has only his own page.
+    if (stage < STAGE_STARTED || quest.isComplete(player)) return null;
     if (stage >= STAGE_RETURN) return V_HERMINIUS_FINAL;
     if (stage >= STAGE_INVESTIGATE) return V_HERMINIUS_CLUES;
     return V_HERMINIUS_INTRO;

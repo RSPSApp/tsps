@@ -459,12 +459,11 @@ test('fresh stage 0 follows the mandatory route to the final hand-in and the cac
   runtime.sendQuestVarps({ player: p });
   assert.equal(h.varbits.get(STAGE_VARBIT), STAGE.complete, 'login/bootstrap resends the saved completion stage');
 
-  // Post-quest shared NPCs fall through; Herminius keeps the finished quest page.
-  for (const npcId of [npcs.BETTY, npcs.REGULUS_CENTO_3, npcs.CURATOR_HAIG_HALEN]) {
+  // After the quest everyone has their own talk again.
+  for (const npcId of [npcs.CURATOR_HERMINIUS, npcs.BETTY, npcs.REGULUS_CENTO_3, npcs.CURATOR_HAIG_HALEN]) {
     assert.equal(h.variant(npcId), null, `finished save must not claim shared NPC ${npcId}`);
   }
   assert.equal(h.namedNpc('Curator Haig Halen', 'Talk-to', { npcId: npcs.CURATOR_HAIG_HALEN }), false);
-  assert.equal(h.variant(npcs.CURATOR_HERMINIUS), 'in-varrock-museum-talking-to-curator-herminius');
   assert.equal(h.crewTalk(9312), false, 'finished quest leaves the charter crew menu alone');
 });
 

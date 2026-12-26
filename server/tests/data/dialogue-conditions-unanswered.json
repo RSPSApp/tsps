@@ -5626,12 +5626,6 @@
     "If the player has the supplies:": 5
    }
   },
-  "Wolfbone": {
-   "refused": {
-    "If the player does not have the Weiss fire notes:": 1,
-    "If the player has a copy of the Weiss fire notes:": 1
-   }
-  },
   "Woman (East Ardougne)": {
    "quest": {
     "After Song of the Elves:": 1

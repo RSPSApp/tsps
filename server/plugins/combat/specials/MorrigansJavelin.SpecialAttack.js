@@ -1,6 +1,6 @@
 // TODO: ported from xrsps-typescript; untested.
 module.exports = function registerMorrigansJavelinSpecialAttack(api) {
-  const { Animation, CombatSpecial, Equipment, Flag, HitDamage, HitMask, Item, ItemIdentifiers, Projectile, RangedCombatMethod, Sound, Sounds, Task, TaskManager, WeaponInterfaceManager } = api.core;
+  const { Animation, CombatSpecial, HitDamage, HitMask, ItemIdentifiers, Projectile, RangedCombatMethod, Sound, Sounds, Task, TaskManager } = api.core;
 
   const DRAIN = 50;
   const ACCURACY_MULTIPLIER = 1.5;
@@ -84,7 +84,7 @@ module.exports = function registerMorrigansJavelinSpecialAttack(api) {
       // Phantom Strike throws Morrigan's own javelin (SpotanimID.MORRIGANS_JAVELIN_TRAVEL 1620);
       // 1622 is Araxxor's magic projectile.
       Projectile.createProjectile(character, target, 1620, 30, 60, 40, 36).sendProjectile();
-      MorrigansJavelinCombatMethod.decrementThrownWeapon(player, 1);
+      this.payWhenRolled(character, target, 1, RangedCombatMethod.landingDelays(character, target)[0]);
     }
 
     handleAfterHitEffects(hit) {
@@ -92,22 +92,6 @@ module.exports = function registerMorrigansJavelinSpecialAttack(api) {
         return;
       }
       applyBleed(hit.getAttacker(), hit.getTarget(), hit.getTotalDamage());
-    }
-
-    static decrementThrownWeapon(player, amount) {
-      const item = player.getEquipment().get(Equipment.WEAPON_SLOT);
-      // Wiki: the Bounty Hunter one has unlimited throws (BountyHunterWeapons.plugin.js keeps it on an ordinary throw).
-      if (item.getId() === ItemIdentifiers.MORRIGANS_JAVELIN_BH_) return;
-      item.decrementAmountBy(amount);
-
-      if (item.getAmount() <= 0) {
-        player.sendMessage("You have run out of ammunition!");
-        player.getEquipment().set(Equipment.WEAPON_SLOT, new Item(-1));
-        WeaponInterfaceManager.assign(player);
-        player.getUpdateFlag().flag(Flag.APPEARANCE);
-      }
-
-      player.getEquipment().refreshItems();
     }
   }
 

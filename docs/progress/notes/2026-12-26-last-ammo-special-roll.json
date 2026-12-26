@@ -1,0 +1,8 @@
+{
+  "item": "Weapons & equipment/Special attacks",
+  "note": "2026-12-26, branch fix/last-ammo-special-roll: a shooting special is paid like an ordinary shot, on its firing tick but after its hits are rolled (RangedCombatMethod.payWhenRolled). The dragon knife, rune thrownaxe, magic shortbow, magic longbow, dark bow, Armadyl and Zaryte crossbow, ballista and Morrigan's javelin specials took their ammunition first, so the last of it was gone at the roll: a last pair of poisoned dragon knives never poisoned, and the magic bows and the rune thrownaxe rolled without its Ranged strength. What falls to the floor now lands with the hit, and Morrigan's javelin's special goes through the shared payment, so Ava's devices can save the javelin and it can drop. Checked by server/tests/special-last-ammo.test.cjs with client messages in a loaded world. Task statuses unchanged.",
+  "implementedIn": [
+    "server/src/main/typescript/elvarg/game/content/combat/method/impl/RangedCombatMethod.ts",
+    "server/tests/special-last-ammo.test.cjs"
+  ]
+}

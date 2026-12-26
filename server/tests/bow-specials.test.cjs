@@ -147,7 +147,7 @@ test("Snapshot uses its delayed slot-1 graphic and the two captured trajectories
     projectiles.length = 0;
     const attacker = fakePlayer({ weapon: I.MAGIC_SHORTBOW_I_, rangedWeapon: RangedWeapon.MAGIC_SHORTBOW, special: "magic_shortbow" });
     attacker.getLocation = () => new Location(3200, 3200, 0);
-    const victim = { getLocation: () => new Location(3200 + distance, 3200, 0) };
+    const victim = { getLocation: () => new Location(3200 + distance, 3200, 0), isNpc: () => false };
     CombatSpecial.getById("magic_shortbow").getCombatMethod().start(attacker, victim);
     assert.deepEqual(attacker.state.slotGraphics.map(({ slot, graphic }) => [slot, graphic.getId(), graphic.getDelay(), graphic.getHeight()]), [[1, 256, 30, 92]], "RSProx 412 ticks 92/99");
     assert.deepEqual(projectiles.map(({ args, angle, progress }) => [args[2], args[3], args[4], args[5] * 4, args[6] * 4, angle, progress]), [

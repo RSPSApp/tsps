@@ -957,6 +957,12 @@ module.exports = function registerPryingTimesQuest(api) {
     varbitId: VARBIT_STAGE,
     startedValue: STAGE_ACCEPTED,
     completionValue: STAGE_COMPLETE,
+    completionJingleId: 152,
+    completionJingleLengthMs: 6325,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
+    scrollItemId: CROWBAR_ITEM_ID,
+    rewardOrder: ["xp", "other", "item"],
     questPoints: 1,
     xpRewards: [
       { skillId: Skill.SAILING.getIndex(), amount: SAILING_XP, label: "Sailing" },
@@ -964,7 +970,7 @@ module.exports = function registerPryingTimesQuest(api) {
     ],
     rewardItemId: SAWMILL_COUPON_ITEM_ID,
     rewardItemLabel: "25 Sawmill coupons (oak)",
-    otherRewards: ["Access to charting forgotten drinks"],
+    otherRewards: ["Access to charting forgotten", "drinks"],
     buildJournal,
     onReward: grantReward,
   });

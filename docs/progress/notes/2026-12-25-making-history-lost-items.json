@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Making History",
+  "note": "2026-12-25, branch fix/making-history-rsprox-parity: A quest item counts as lost only when it isn't carried, banked, in a grave, at Death's Office or on the ground: the key, chest, journal, scroll and both letters came a second time to a player who had left one there. Asking Jorral for a lost letter has the Wiki's short talk instead of the whole story again, his letter waits for room in the pack, a chest or journal that is gone can be dug up again, and every item is looked at again at the box that takes it. The quest journal named the King's letter as lost while the player had it."
+}

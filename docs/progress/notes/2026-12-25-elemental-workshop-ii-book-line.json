@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Elemental Workshop II",
+  "note": "2026-12-25, branch fix/elemental-workshop-ii-rsprox-parity: the beaten book's first line has live's semicolon, \"The book has two parts; an introduction and an instruction section.\" (rsprox.com a1475de85bcb4b23befb314fd5aed33f t272, f0b763e5aca74c989d1341cc686670be t444), in place of the Wiki's colon."
+}

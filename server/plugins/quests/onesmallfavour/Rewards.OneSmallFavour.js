@@ -4,7 +4,8 @@
  *     2401); a herb on the cup of hot water with two guam leaves, a harralander and a marrentill held makes the
  *     three-dose tea at once: "You make some Guthix Rest Tea.", anim 10097, sound 2134, 59 Herblore XP (the Wiki's
  *     14 + 14.5 + 15 + 15.5). Sanfew's recipe (stage 80) is what lets a player make and drink it.
- *   The airtight pot (t7397): a pot lid on an empty pot, "You slide the lid onto the pot." a tick later.
+ *   The airtight pot: a pot lid on an empty pot, or the other way round, "You slide the lid onto the pot." at once, the
+ *     airtight pot in the pot's slot (c5626bac t1645, 7f3bb30e t5366, rsprox.net 466 t2146 and t3672). Open takes them apart.
  *   The finish (t8486): continuing Yanni's lamp box gives the key ring and two lamps, sets 280 and shows the scroll
  *     (the mahogany log, "2 Quest Points", "2 Antique Lamps", "A Steel Key Ring", "Access to the", "Feldip Hills
  *     Glider"). Each lamp (t8520-8529) is 10,000 XP in a skill of level 30 or more; reward_lamps_used (varbit 257)
@@ -12,7 +13,7 @@
  */
 module.exports = function attachRewards(api, osf) {
   const { STAGE, BIT, ITEM, NPC, state, has, add, take, amount, lampsOwned } = osf;
-  const { Animation, Skill, ObjectDefinition } = api.core;
+  const { Item, Animation, Skill, ObjectDefinition } = api.core;
   const { giveReward } = require("../QuestRuntime");
 
   const BREW_ANIMATION = 10097; // human_grind
@@ -71,13 +72,12 @@ module.exports = function attachRewards(api, osf) {
     const pair = new Set([usedItemId, usedWithItemId]);
     if (pair.has(ITEM.POT_LID) && pair.has(ITEM.POT)) {
       event.handled = true;
-      osf.later(player, 1, () => {
-        if (!has(player, ITEM.POT_LID) || !has(player, ITEM.POT)) return;
-        take(player, ITEM.POT_LID, 1);
-        take(player, ITEM.POT, 1);
-        add(player, ITEM.AIRTIGHT_POT);
-        player.sendMessage("You slide the lid onto the pot.");
-      });
+      const potFirst = usedItemId === ITEM.POT;
+      const pot = potFirst ? event.usedItemSlot : event.usedWithItemSlot, lid = potFirst ? event.usedWithItemSlot : event.usedItemSlot;
+      const inventory = player.getInventory();
+      if (inventory.getItems()[pot]?.getId() !== ITEM.POT || inventory.getItems()[lid]?.getId() !== ITEM.POT_LID) return;
+      inventory.setItem(lid, new Item(-1, 0)).setItem(pot, new Item(ITEM.AIRTIGHT_POT, 1)).refreshItems();
+      player.sendMessage("You slide the lid onto the pot.");
       return;
     }
     if (pair.has(ITEM.BOWL_OF_HOT_WATER) && pair.has(ITEM.EMPTY_CUP)) {
@@ -96,6 +96,20 @@ module.exports = function attachRewards(api, osf) {
       event.handled = true;
       brew(player);
     }
+  }
+
+  /** Open on the airtight pot: the pot stays in its slot, the lid goes to the first free one (rsprox.net 466 t2267; full, t2468). */
+  function openAirtightPot(event) {
+    const { player, slot } = event, inventory = player.getInventory();
+    if (event.itemId !== ITEM.AIRTIGHT_POT || inventory.getItems()[slot]?.getId() !== ITEM.AIRTIGHT_POT) return false;
+    if (inventory.getFreeSlots() < 1) {
+      player.sendMessage("You don't have enough inventory space to separate the lid from the pot.");
+      return true;
+    }
+    inventory.setItem(slot, new Item(ITEM.POT, 1));
+    inventory.add(new Item(ITEM.POT_LID, 1), true);
+    player.sendMessage("You open the pot.");
+    return true;
   }
 
   /** Water heated on a range or fire (Wiki); the message is Ours, no capture heats it. */
@@ -123,17 +137,17 @@ module.exports = function attachRewards(api, osf) {
   // --------------------------------------------------------------------------
 
   function reward(player) {
-    if (state.getStage(player) !== STAGE.MAHOGANY) return;
-    take(player, ITEM.RED_MAHOGANY_LOG, 1);
+    if (state.getStage(player) !== STAGE.MAHOGANY || !take(player, ITEM.RED_MAHOGANY_LOG, 1)) return false;
     const lampsUsed = state.field(player, BIT.LAMPS_USED, 2);
     osf.quest.complete(player);
     // complete() writes the end state, and with it the "both lamps used" bits an end state implies; the finish is 280
     // (t8486) with no lamp used yet, and the lamps move it on (t8529).
     state.setStage(player, STAGE.REWARDED);
     state.setField(player, BIT.LAMPS_USED, 2, lampsUsed);
+    return true;
   }
 
-  /** Lamps still owed: two, less those used and those owned (carried or banked). */
+  /** Lamps still owed: two, less those used and those owned, wherever they are. */
   function lampsOwed(player) {
     if (state.getStage(player) !== STAGE.REWARDED) return 0;
     const used = state.field(player, BIT.LAMPS_USED, 2);
@@ -204,6 +218,7 @@ module.exports = function attachRewards(api, osf) {
   api.onItemOnItem(onItemOnItem);
   api.onCustomEvent("potions:validate-drink", validateDrink);
   api.onItemAction("Antique lamp", { Rub: rubLamp });
+  api.onItemAction("Airtight pot", { Open: openAirtightPot });
 
   Object.assign(osf, { lampsOwed, returnLamps, knowsGuthixRest, hasGuthixRest, takeGuthixRest, reward, grantReward,
     confirmLamp, brew, amountOf: amount });

@@ -101,6 +101,9 @@ module.exports = function registerEaglesPeakQuest(api) {
     varbitId: state.VARBIT.QUEST,
     startedValue: state.STAGE.STARTED,
     completionValue: state.STAGE.COMPLETE,
+    completionJingleId: 152,
+    completionJingleLengthMs: 6325,
+    scrollItemZoom: 400,
     questPoints: 2,
     xpRewards: [{ skillId: Skill.HUNTER.getIndex(), amount: 2500, label: "Hunter" }],
     // The scroll's lines and model (t2438): the ferret at 76,128.

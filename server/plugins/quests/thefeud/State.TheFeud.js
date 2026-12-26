@@ -50,8 +50,8 @@ const FIELDS = Object.freeze({
   compGangs: { attribute: "the-feud:comp-gangs", varbit: VARBIT.COMP_GANGS }, // GANG bits given a receipt
   drink: { attribute: "the-feud:drink", varbit: VARBIT.DRINK }, // Drunken Ali's beers, 0-3
   urchin: { attribute: "the-feud:urchin", varbit: VARBIT.URCHIN }, // 1 paid, 2 refused
-  urchinAgain: { attribute: "the-feud:urchin-again", varbit: VARBIT.URCHIN_AGAIN }, // asked to distract somebody
-  closestVillager: { attribute: "the-feud:closest-villager", varbit: VARBIT.CLOSEST_VILLAGER }, // 1 one was near, 2 fooled once
+  urchinAgain: { attribute: "the-feud:urchin-again", varbit: VARBIT.URCHIN_AGAIN }, // asked to distract somebody, until he has failed once
+  closestVillager: { attribute: "the-feud:closest-villager", varbit: VARBIT.CLOSEST_VILLAGER }, // which of the three villagers the urchin went for
   mayorsDoor: { attribute: "the-feud:mayors-door", varbit: VARBIT.MAYORS_DOOR }, // unlocked
   drinkFound: { attribute: "the-feud:drink-found", varbit: VARBIT.DRINK_FOUND }, // the barman told where his beer is
   menaBoss: { attribute: "the-feud:mena-boss", varbit: VARBIT.MENA_BOSS }, // the leader has called his guard

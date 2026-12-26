@@ -164,6 +164,13 @@ function showProc(target) {
   );
 }
 
+/** "blood-fury:heal" { player, target, allowed }: content can say that the amulet never heals from this target. */
+function healsFrom(player, target) {
+  const event = { player, target, allowed: true };
+  pluginApi.emitCustomEvent("blood-fury:heal", event);
+  return event.allowed;
+}
+
 /**
  * Runs on the attack's tick ("combat:hit-queued", after protection prayers and damage caps):
  * the charge, the 500-hit countdown, the 20% roll and its graphic all go with the swing, a tick
@@ -189,7 +196,7 @@ function applyBloodFuryEffect(player, target, hit) {
     if (charges > 0 && charges % BLOOD_FURY_COUNTDOWN_STEP === 0) {
       player.sendMessage(`Your Amulet of blood fury can perform ${charges.toLocaleString("en-US")} more hits.`);
     }
-    if (Misc.getRandom(4) !== 0) continue;
+    if (Misc.getRandom(4) !== 0 || !healsFrom(player, target)) continue;
     // One graphic per attack: a second proc in a multi-hit swing would only replace it.
     if (!shown) showProc(target);
     shown = true;

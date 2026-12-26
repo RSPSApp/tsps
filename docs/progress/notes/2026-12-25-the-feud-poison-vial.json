@@ -1,0 +1,7 @@
+{
+  "item": "Quests/The Feud",
+  "note": "2026-12-25, branch review/the-feud-r3: the poison stays in the pack while it is poured and becomes a vial in its own slot with \"You poison the drink.\" (rsprox.com 32902c15, t32623 to t32627; 286705da, t1114 to t1118; fbaa54ea, t3037 to t3041).",
+  "implementedIn": [
+    "server/tests/the-feud-recordings.test.cjs"
+  ]
+}

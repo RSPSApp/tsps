@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Elemental Workshop II",
+  "note": "2026-12-25, branch fix/elemental-workshop-ii-rsprox-parity: the junction box closes and the player says \"I hope I got that right.\" a tick after the third pipe, with head animation 588 (rsprox.com a1475de85bcb4b23befb314fd5aed33f t783-784, f0b763e5aca74c989d1341cc686670be t983-984). It came with the pipe and with 589. Ours: the inlets work only with the box open and the player still at it, and one who has left it or has anything else open says nothing."
+}

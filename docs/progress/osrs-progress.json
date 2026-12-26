@@ -6938,6 +6938,7 @@
             "server/tests/qh728-q094.test.cjs"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/47c392abf2b04b3282b51bbc63abc81e/?from=2291&to=2295#t2293 shows completion model 25631 at zoom 400 and (78,128), jingle 152 lasting 6325 ms. Server coverage in quest-recorded-completion-scrolls.test.cjs. Live playback and rendering unchecked.",
             "Main sync 9949ef068: PR #601 reworks Below Ice Mountain against capture 1636: the 16 quest-point start gate, Flex requirement, recipe/RPS/workout scenes, the private Guardian arena and distinct pillar mining, with one reward (docs/below-ice-mountain.md).",
             "Remaining limits are visual (actor microsteps, crew trap choreography, lighting); the pillar mining delay follows the Wiki.",
             "Main 8403b60db (4 November 2026): #2139 — Keep Ancient Guardian pillar damage during Below Ice Mountain. Prior task credit and any documented puzzle/follower/cutscene substitutions remain unchanged.",
@@ -9295,6 +9296,7 @@
             "server/plugins/objects/Pickable.plugin.js"
           ],
           "devNotes": [
+            "Rev 241 normal world https://rsprox.com/recordings/c221acf6f68b47eb96e6a98193df3e39/?from=1522&to=1526#t1524 shows completion model 1891 at zoom 400, position (78, 128), jingle 152 for 6325 ms. Title and reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Fully implemented in CooksAssistant.plugin.js: registerQuest key cooks_assistant, varp 29, start hook, variant selector/condition answers and the hand-in loop (HAND_IN_CONDITION_IDS).",
             "Collection is delegated - milk to DairyCow.plugin.js, flour to Windmill.plugin.js, egg to Pickable.plugin.js/ground spawns; the plugin only owns branching and hand-in.",
             "Verified path: talk to Cook, gather, hand in; refreshQuestList on login. No known gaps for the base quest.",
@@ -9465,6 +9467,7 @@
             "server/tests/quest-plugins.test.cjs"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/a1f3b1aef1b04ca39ea2dc302b13ceec/?from=2104&to=2108#t2106 shows completion model 31331 at zoom 400, position (78, 128), jingle 154 for 5869 ms. Title and reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "PR #447 (bf3c8efb): ported in server/plugins/quests/quests/CurrentAffairs.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "Transcript page is \"Current Affairs\"; the cr-4p quiz is repeated verbatim, so persist the answer set rather than re-rolling it.",
             "PR #483 (fdcb6763): start requires Pandemonium completed, checked through quest:is-complete; existing skill requirements stay enforced.",
@@ -10116,6 +10119,7 @@
             "server/plugins/quests/QuestRuntime.js"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/6b362d4666b3425d8978126d75a5a5d9/?from=571&to=575#t573 shows completion model 2402 at zoom 400, position [78, 128], cue 152 for 6325 ms. Reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Fully implemented in DemonSlayer.plugin.js: registerQuest key demon_slayer, varp 222, start hook, key/bone hand-ins and the drain/water sub-objective (drainState attribute).",
             "Delrith is an owner-only spawned encounter with a weakened phase and an incantation choice (banishWeakenedDelrith); zone events are in DELRITH_ZONE.",
             "Known gap: Delrith 5079 / Weakened Delrith 5080 are absent from npc-dialogue-index.json, so the final-battle transcript variants are unreachable; the plugin drives the win through the incantation menu instead.",
@@ -10279,6 +10283,7 @@
             "server/plugins/quests/QuestRuntime.js"
           ],
           "devNotes": [
+            "Rev 243 normal world, completion model zoom 400 at (78,128) and jingle length 5869 ms. https://rsprox.com/recordings/379eaee5872d459a8e5ddf70bf32336e/?from=2243&to=2247#t2245 Server test in quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Fully implemented in DoricsQuest.plugin.js: registerQuest key dorics_quest, varp 31, start hook gives a bronze pickaxe, hand-in action ids wEuzw0/M4gVPX.",
             "Condition answers cover has-all/has-exact via hasAllMaterials/hasExactMaterials; the anvil unlock is the post-quest reward.",
             "No known gaps for the base quest.",
@@ -10442,6 +10447,7 @@
             "server/docs/quest-helper-728-verification.md"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/3dd07e20f24e4a20a3072093368e7bac/?from=677&to=681#t679 shows scroll model 251 at zoom 400, position (78,128), cue 152 for 6325 ms. Reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Main 21a2a1daa includes #1113 alignment and #1198 prison-door registration. The old accepted completion went through ordinary Door 1549 after both prison leaves failed; that did not verify the intended gate step. The corrected ledger records the alternate entrance honestly.",
             "The #1198 focused native checkpoint earned stage 2 through real NPC dialogue, opened either actual prison leaf, crossed to the cauldron, enchanted all four meats and checked exit/re-entry/relog. It used declared test positioning/supplies and is not a new full natural-route proof. Implementation status stays complete; no additional percentage or accepted-quest count is inferred.",
             "Main 3b61a15a8 (6 November 2026): #2304 Let players cross the West Ardougne wall gate; #2414 Walk through Dragon Slayer's Crandor shortcut wall; #2506 Keep Troll Stronghold's prison door and arena exit shut to locked players; #2534 Implement Ardougne Hard and Elite diary gameplay tasks. Existing completion credit and documented limitations are retained unless explicitly updated below."
@@ -11045,6 +11051,7 @@
             "server/plugins/quests/QuestRuntime.js"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/c0a13f5c367f463f9e9a3d554be12b4a/?from=18819&to=18823#t18821 shows completion model 10092 at zoom 400, position (76, 128), jingle 152 for 6325 ms. Title and reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "PR #447 (bf3c8efb): ported in server/plugins/quests/quests/EaglesPeak.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "No plugin exists; greenfield. Model the item-on-object NPC interactions on ErnestTheChicken.plugin.js (ferret trap + eagle lair).",
             "Transcript page is \"Eagles' Peak\"; catching a ferret needs an NPC spawn and a hunting interaction the skill layer may own (Hunter.plugin.js absent).",
@@ -11713,6 +11720,7 @@
             "server/tests/quest-lamp-replacements.test.cjs"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/2576473a863e4e7bbdff61089e510c96/?from=1021&to=1025#t1023 shows completion model 314 at zoom 400 and (78,128), jingle 153 lasting 9955 ms. Server coverage in quest-recorded-completion-scrolls.test.cjs. Live playback and rendering unchecked.",
             "Fully implemented in ErnestTheChicken.plugin.js: registerQuest key ernest_the_chicken, varp 32, lever attribute synced to varp 33, item-on-item fish-food poison.",
             "Known gaps: Oddenstein pre-quest lacks a busy line; Ernest 3563 has no chicken transcript; the finishing-up conversation's non-clicked-speaker lines are consumed; lever/door visuals are attribute-only.",
             "The lever puzzle helpers getErnestPuzzleDoorStates/usePuzzleDoor and the fixed object/lever id lists are the model for other object puzzles.",
@@ -11885,6 +11893,7 @@
             "server/plugins/quests/QuestRuntime.js"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/caac6192b53a40d294328f77b8ba6343/?from=26764&to=26768#t26766 shows completion model 29907 at zoom 400, position (79, 127), jingle 154 for 5869 ms. Title and reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "PR #447 (bf3c8efb): ported in server/plugins/quests/quests/EthicallyAcquiredAntiquities.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "No plugin exists; greenfield. Model the multi-NPC investigation and staged item hand-ins on PrinceAliRescue.plugin.js.",
             "Requires Children of the Sun and Shield of Arrav - both must expose completion via their varps before this can start-check.",
@@ -13206,6 +13215,7 @@
             "server/plugins/quests/QuestRuntime.js"
           ],
           "devNotes": [
+            "Rev 241 normal world https://rsprox.com/recordings/d197c6b7bed8405f839e1481e466a95e/?from=1797&to=1801#t1799 shows completion model 288 at zoom 400, position (78, 128), jingle 153 for 9955 ms. Title and reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Fully implemented in GoblinDiplomacy.plugin.js: registerQuest key goblin_diplomacy, varp 2378, variant selector for orange/blue/brown and Grubfoot, hand-in condition ids.",
             "Dyes come from Aggie/the dye system and the gold bar is the reward item; mail crates are object interactions.",
             "No known gaps for the base quest.",
@@ -13945,6 +13955,7 @@
             "server/tests/recorded-refusal-lines.test.cjs"
           ],
           "devNotes": [
+            "Rev 241 normal world https://rsprox.com/recordings/1d928f8fcd02478bb3efd7a8b37f3b51/?from=1390&to=1394#t1392 shows completion model 33130 at zoom 400, position (78, 128), jingle 154 for 5869 ms. Title and reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "PR #447 (bf3c8efb): ported in server/plugins/quests/quests/IdesOfMilk.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "No plugin exists; greenfield (2026 F2P quest). Model the staged Lumbridge item/dialogue flow on CooksAssistant.plugin.js and the boss gate on DemonSlayer.plugin.js.",
             "Brutus is a level-? instanced boss with a ground-slam and a charge special (see wiki); add him to the bosses plugin and gate his spawn on the quest stage.",
@@ -14113,6 +14124,7 @@
             "docs/f2p-coastal-parity.md"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/f2d78b6760e1404bb83717557c94b738/?from=6559&to=6563#t6561 shows completion model 1478 at zoom 400, position [78, 123], cue 153 for 9955 ms. Reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Fully implemented in ImpCatcher.plugin.js: registerQuest key imp_catcher, varp 160, condition answers for 0/some/all beads and the post-quest spare-set trade.",
             "Bead drops live in npc-drops.json (\"imp\") and are delivered by NpcDrops.plugin.js - no loot code in the quest plugin.",
             "Mizgog has three cache forms (5005 transformed, 7746/7747); all are handled via MIZGOG_NPC_IDS.",
@@ -14793,6 +14805,7 @@
             "server/tests/quest-scene-clicks.test.cjs"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/43df5a0b411c4901ab06ff923e7afeb3/?from=4150&to=4154#t4152 shows completion model 21059 at zoom 400 and (78,128), jingle 153 lasting 9955 ms. Server coverage in quest-recorded-completion-scrolls.test.cjs. Live playback and rendering unchecked.",
             "Landed on tsps main in PR #198 (f17647f9): server/plugins/quests/quests/MisthalinMystery.Quest.js is loaded by Quests.plugin.js and owns persisted quest stages, transcript variants/conditions, gameplay hooks, journal and completion rewards.",
             "Remaining parity: - the sapphire-room mirror/boss fight is not reproduced; the confrontation, unmasking and rescue are replayed from the sapphire door in stage order and the killer's knife is granted at Hewey's death (OpenRune drops it on the floor); - the piano and gem-switch interfaces (cache 554/555) are replaced by chatbox sequence prompts holding the same D-E-A-D and sapphire-diamond-zenyte-emerald- onyx-ruby answers; - coloured doors are not physically swapped and only front/interior door crossing moves the player; the manor objects are otherwise handled in place.",
             "PR #417 (78214015): the quest audit (#410) replayed all 73 ported quests; systemic fixes (ground-items.json loaded, onNpcDeath killer, scoped dialogue/condition/object hooks, rev-241 object ids, completion scroll) make this one completable by normal play.",
@@ -15428,6 +15441,7 @@
             "server/plugins/quests/QuestRuntime.js"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/e044cb3f3e144241b5dc8ff3fa9357ec/?from=799&to=803#t801 shows scroll model 1813 at zoom 400, position (78,128), cue 153 for 9955 ms. Reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Ported in server/plugins/quests/quests/MurderMystery.Quest.js (transcript-driven variant selection, conditions and hand-ins); see the file header for documented gaps.",
             "Transcript page is \"Murder Mystery\"; the evidence items need ItemIdentifiers ids and the crime-scene objects need ObjectIdentifiers ids.",
             "The culprit is fixed (read the wiki) - do not randomise it, or the clue chain will not line up.",
@@ -16343,6 +16357,7 @@
             "server/tests/pirates-treasure-journal.test.cjs"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/7443788f6bfd49d587a31f7638016966/?from=1220&to=1224#t1222 shows completion model 7956 at zoom 400, position [77, 126], cue 153 for 9955 ms. Reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "2026-11-20: Follow-up to #6313 applies the Wiki's carried Karamjan rum431 teleport spill rule to mainland and intra-Karamja journeys as well as leaving Karamja. Actual TeleportHandler/World-tick regressions include a bottle retrieved from Wydin's placed crate, all carried bottles lost only on landing, refused/cancelled casts, banked and shipped cargo retention, other rum item3164 unaffected, and existing customs/boat controls. Twelve selected tests pass. This does not duplicate the shared door lifetime fix merged in #6386 or claim a new native/retail capture; task statuses and broader quest scope stay unchanged. Sources: https://oldschool.runescape.wiki/w/Karamjan_rum and https://oldschool.runescape.wiki/w/Pirate%27s_Treasure.",
             "Fully implemented in PiratesTreasure.plugin.js: registerQuest key pirates_treasure, varp 71, employment/banana/rum attributes and the crate/chest/dig handlers.",
             "Gaps noted in the plugin: Frank carrying the key/message/note variants, the attacking gardener during the dig (needs a spawn), and banana/apron sources.",
@@ -18045,6 +18060,7 @@
             "server/plugins/npcs/DialogueHandouts.plugin.js"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/f5089c306358431e8e95309f6a9e9f20/?from=3649&to=3653#t3651 shows completion model 2424 at zoom 400, position [75, 128], cue 153 for 9955 ms. Reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Fully implemented in PrinceAliRescue.plugin.js: registerQuest key prince_ali_rescue, varp 273 with the 10..110 stage ladder, per-speaker variant selector and item-on-item dye/key/staff interactions.",
             "Gaps noted in the plugin: the prison gate open + jail actor spawns, a Leela line for stage 50, and two dangling die/rope options that stay on the generic pages.",
             "The wig (WIG/WIG_2), key print, paste and dye ids are all resolved through ItemIdentifiers.",
@@ -19142,6 +19158,7 @@
             "server/plugins/quests/QuestRuntime.js"
           ],
           "devNotes": [
+            "Rev 241 normal world https://rsprox.com/recordings/b63de824bdba4e69aa92d65753388aa8/?from=2655&to=2659#t2657 shows completion model 553 at zoom 400, position (78, 128), jingle 152 for 6325 ms. Title and reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Fully implemented in RestlessGhost.plugin.js: registerQuest key the_restless_ghost, varp 107, amulet hand-over/give-back and the coffin/skull-altar object swaps.",
             "The ghost and skeleton NPCs and the graveyard coffin placement are server content spawned separately; the plugin owns branching and item state.",
             "Gaps noted: no lost-skull line for Aereck, no post-quest ghost refusal variant, and the bank/Death's Office storage check always reads \"not stored\".",
@@ -20588,6 +20605,7 @@
             "server/plugins/quests/QuestRuntime.js"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/f3fc927e934042eeafca730c6555ffa7/?from=566&to=570#t568 shows completion model 11165 at zoom 400, position (78, 124), jingle 154 for 5869 ms. Title and reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Fully implemented in ShieldOfArrav.plugin.js: registerQuest key shield_of_arrav, varp 145, gang choice/attribute (GANG_ATTRIBUTE), the two task paths and certificate combine/exchange.",
             "Gaps: Curator Haig Halen (5214) is indexed but not against the page, so the curator branch is not selectable without a shared-data fix; reference ids 6203/5211 are absent from the index (4242/4243/14137 handled).",
             "Book reading, item-on-player certificate exchange and the hideout door crossing are all handled; stage 5 is intentionally unused.",
@@ -21086,6 +21104,7 @@
             "server/plugins/quests/QuestRuntime.js"
           ],
           "devNotes": [
+            "Rev 241 normal world https://rsprox.com/recordings/d0d49b036f294dd896da637d77e4861c/?from=1257&to=1261#t1259 shows completion model 221 at zoom 400, position (78, 128), jingle 154 for 5869 ms. Title and reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Fully implemented in WitchsPotion.plugin.js: registerQuest key witchs_potion, varp 67, the four-ingredient condition answers and the cauldron drink completion.",
             "Rat tails drop from the RAT_NPC_IDS set; eye of newt/onion/burnt meat sourcing is world content not owned by the plugin.",
             "No known gaps in the quest logic; the missing-world-content note (onion spawn / eye-of-newt shop) is a separate shops/spawns task.",
@@ -21250,6 +21269,7 @@
             "server/plugins/quests/QuestRuntime.js"
           ],
           "devNotes": [
+            "Rev 241 normal world https://rsprox.com/recordings/68af9cfd89fc42c7ba5ec91a8eedd215/?from=3715&to=3719#t3717 shows completion model 23071 at zoom 400, position (78, 128), jingle 154 for 5869 ms. Title and reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "PR #447 (bf3c8efb): ported in server/plugins/quests/quests/XMarksTheSpot.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "No plugin exists; greenfield. Model the short travel/delivery flow on RuneMysteries.plugin.js.",
             "Transcript page is \"X Marks the Spot\"; Veos also starts Client of Kourend and Pandemonium, so keep his per-quest variants disjoint by stage.",
@@ -21806,6 +21826,7 @@
             "server/tests/transport-last-clicks.test.cjs"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/70d75f90624e4db28046ffbd5c264556/?from=2102&to=2106#t2104 shows completion model 11061 at zoom 400, position (78, 128), jingle 153 for 9955 ms. Title and reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Main 21a2a1daa: #1192 requires the full artefact handoff, preserves mace/payment transfers with a full inventory, restores stage 9/10 actors after relog and supports crate hiding, guard lure, NPC combat and railway return. The bounded native stage 9→10 checkpoint passed.",
             "Objectives remain partial: cutscene/camera presentation, real Zanik following and Sigmund prayer-immunity mechanics still have documented substitutions. Recovery fixes and a bounded checkpoint do not establish complete quest equivalence.",
             "Main 82657e165: #1624 orders the three objectives: the train agreement, Sigmund's Saradomin prayer absorbing every hit until an accurate ancient mace special, then untying Zanik and the train opening before completion; dropped cleaned artefacts roll back so the hand-ins cannot soft-lock. Cutscene presentation and Zanik following remain substituted.",
@@ -23460,6 +23481,7 @@
             "server/tests/own-scene-side-tabs.test.cjs"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/3b14d17c959d451686c0a768c7e28eab/?from=9778&to=9782#t9780 shows completion model 9591 at zoom 400, position [78, 128], cue 152 for 6325 ms. Reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Implemented in server/plugins/quests/quests/BlackKnightsFortress.Quest.js with QuestRuntime.registerQuest; stage attribute quest.black_knights_fortress.stage mirrors varp 130.",
             "Dialogue comes from the 'Black Knights' Fortress' page in npc-dialogues.json (17 variants); the selector/hook/action slugs are enumerated in the plugin header.",
             "Known gaps: the 12 Quest Point gate lives only in the journal; guard ids 4774-4776 have no npc-dialogue-index entry; there is no post-quest Sir Amik variant.",
@@ -23866,6 +23888,7 @@
             "server/tests/transport-last-clicks.test.cjs"
           ],
           "devNotes": [
+            "Rev 243 normal worlds, completion cue 152, model zoom 400 at (78,128). The completion scroll shows the unwound suit without granting one and lists Access to the Iceberg before XP. https://rsprox.com/recordings/300c2e36841f43ea9c1ae44288bc0a0e/?from=4172&to=4176#t4174 Server test in quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "PR #462 (b0ba9f98): ported in server/plugins/quests/quests/ColdWar.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "No plugin exists yet; multi-room item puzzle chain, so model on server/plugins/quests/quests/ErnestTheChicken.Quest.js.",
             "The 'Cold War' page in npc-dialogues.json carries 58 variants ('getting-started-speaking-to-larry-at-ardougne-zoo'); source ids/slugs from npc-dialogues.json + npc-dialogue-index.json / osrsreboxed.",
@@ -24056,6 +24079,7 @@
             "server/plugins/quests/QuestRuntime.js"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/8cba3165d6734bbf9e73618d277d208e/?from=18911&to=18915#t18913 shows completion model 273 at zoom 400 and (78,128), jingle 154 lasting 5869 ms. The unlock line reads Corsair Cove Bank Access. Server coverage in quest-recorded-completion-scrolls.test.cjs. Live playback and rendering unchecked.",
             "PR #447 (bf3c8efb): ported in server/plugins/quests/quests/CorsairCurse.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "No plugin exists yet; pirate-themed single chain, so model on server/plugins/quests/quests/PiratesTreasure.Quest.js.",
             "The 'The Corsair Curse' page in npc-dialogues.json carries 53 variants ('the-cursed-crew-talking-to-captain-tock'); source ids/slugs from npc-dialogues.json + npc-dialogue-index.json / osrsreboxed.",
@@ -24752,6 +24776,7 @@
             "server/tests/safe-deaths-end-with-the-activity.test.cjs"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/f56c6e47712843e9a9e87cd26aec2db0/?from=2665&to=2669#t2667 shows completion model 29929 at zoom 400, position (78, 128), jingle 154 for 5869 ms. Title and reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "PR #680 reworked it against RSProx recording 1695: native stages 0-50, the staff entrance, party/cellar investigation, evidence and accusations, the real nonlethal Adala fight, backstage clues and the staged finale; the butler holds and returns the original inventory/equipment. Remaining inferences are in docs/p2p-varlamore-group-2-parity.md.",
             "Main 8403b60db (4 November 2026): #2063 — Quests: restore captured auxiliary varbits on login. Prior task credit and any documented puzzle/follower/cutscene substitutions remain unchanged.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3485 Restore twin weapon hits while preserving combat overrides and passives.",
@@ -24946,6 +24971,7 @@
             "server/tests/dorgeshuun-zanik-waits.test.cjs"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/1b129b1ce3e843878fbbef7a854ec8f8/?from=7943&to=7947#t7945 shows scroll model 8870 at zoom 400, position [78, 128], cue 153 for 9955 ms. Reward lines checked in quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Main 4b1eac7f6: #1249 Kazgar's and Mistag's recorded quick travel through the tunnels. Fix to credited content.",
             "Synced with tsps main e811aff0c (15 October 2026): Registered quest stages, transcript dialogue handlers, world objectives, journal and once-only completion rewards are implemented in the current quest module.",
             "Quest objectives remain partial where the module documents substituted puzzles, travel, followers or encounters; completion alone is not treated as full OSRS equivalence.",
@@ -26448,7 +26474,7 @@
             "searchHints": [
               "text:Elemental Workshop II"
             ],
-            "verifiedCommit": "dab52f7b28487c11d0f09c26a5ee863318c8945d",
+            "verifiedCommit": "b149ac1b52930e4b890c86ad3214a2fd4bff443a",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -26458,8 +26484,10 @@
                 "Play the quest from the bookcase to the mind helmet, opening the journal at every step.",
                 "At the workbench hold two bars with only a shield, a helmet or the mind shield to make, and make several items in one go.",
                 "Make the crane claw with one bar only.",
-                "Use the press with a cold bar, the fan with cogs missing and the east valve before the pipe is mended, and search the crates with a full pack.",
-                "Log out, die or teleport on the machine floor and at the extractor hat, then come back.",
+                "Use the press with a cold bar, the fan with cogs missing and the east valve before the pipe is mended, pull the cart, crane and corkscrew levers while the cart is on its way, and search the crates with a full pack.",
+                "Teleport, die and log out while a machine runs and at the extractor hat, then come back.",
+                "Bank, drop and lose the book, the note, the key, a cog and the pipe in turn, then ask for each again.",
+                "Open the mind doors before the bar is primed, and start the quest with a boosted level that runs out while the menu is open.",
                 "After the quest make a mind shield and another mind helmet."
               ]
             },
@@ -26467,26 +26495,79 @@
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:a1475de85bcb4b23befb314fd5aed33f",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 507",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varbit 2639 from 0 to 11, each at its step: 1 (t267), 2 (t272), 3 (t278), 4 (t348), 5 (t369), 6 (t676), 7 (t1308), 8 (t1331), 9 (t1341), 10 (t1356), 11 (t1401)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/a1475de85bcb4b23befb314fd5aed33f/?from=263&to=1401"
+                  },
+                  {
+                    "id": "rsprox.com:f0b763e5aca74c989d1341cc686670be",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-15",
+                    "worldActivity": "normal world 424",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same eleven values: 1 (t438), 2 (t444), 3 (t450), 4 (t525), 5 (t548), 6 (t849), 7 (t1558), 8 (t1585), 9 (t1596), 10 (t1616), 11 (t1672)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f0b763e5aca74c989d1341cc686670be/?from=432&to=1672"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "A player without Elemental Workshop I, 20 Magic or 30 Smithing: no public recording. The refusals' words are our own.",
+                  "Live rolls varbit 2664 at the start (5 in a1475de8 t267, 6 in f0b763e5 t438), which goes with where the crates' things are; not sent. The crates' places are rolled here from every arrangement, and two values are too few to tell live's."
+                ],
+                "notes": "As recorded: the start's menu, its message, the book and its box, and each stage at its step. Ours: the first quest and the levels are looked at again as Yes is chosen, and the mind doors move the quest on from stage 7 only."
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:a1475de85bcb4b23befb314fd5aed33f",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 507",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The start's menu and box (t263-t270), the book's line, bookmark and page (t272-t276), the key (t348), the hatch (t369), the schematics (t691-t699), the junction box's line with head animation 588 a tick after the third pipe (t783-t784), and the boxes of every machine (t747-t1283), the primed bar, the gun and the extractor (t1308-t1362). Varbit busy (12393) from each box, menu and window to its answer or close, through a chain (t264-t270, t272-t281, t692-t699, t769-t784, t836-t840, t1272-t1277)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/a1475de85bcb4b23befb314fd5aed33f/?from=263&to=1362"
+                  },
+                  {
+                    "id": "rsprox.com:f0b763e5aca74c989d1341cc686670be",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-15",
+                    "worldActivity": "normal world 424",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same boxes and lines, head animation 588 included (t983-t984), and busy with them (t433-t453, t967-t984, t1517-t1532)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f0b763e5aca74c989d1341cc686670be/?from=432&to=1624"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "A box whose player dies, teleports or is moved, or that another box, a window or a prompt replaces: no public recording. Ours: its answer gives nothing and what replaced it stays, the workbench's menu and the junction box included; a machine says nothing over what has opened while it ran.",
+                  "The refusals (no key, a full tank, the claw down, a broken press, wrong pipes) follow the Wiki; no public recording shows them.",
+                  "Varbit 10670, on with the player's own line (a1475de8 t784), is not sent with it."
+                ],
+                "notes": "As recorded: the words, in their boxes. \"The book has two parts; an introduction and an instruction section.\" has the recordings' semicolon (a1475de8 t272, f0b763e5 t444) where the Wiki has a colon."
               },
               {
                 "id": "implement-objectives-and-world-interactions",
@@ -26507,6 +26588,8 @@
                     "worldActivity": "normal world 507",
                     "qualifiesForTargetMode": true,
                     "covered": [
+                      "The crane (t741-t745, t1068-t1119), cart (t1123-t1124, t1144-t1145, t1261-t1262, t1290-t1291), press (t1132-t1136), tank (t1158-t1250) and wind tunnel (t1272-t1279), tick by tick: varbits, animations, sounds with their loops, locs, and how long each holds the player; the press on a cart four tiles short (t1134).",
+                      "The arrive delay of the levers, gantry stairs and stairs 18597 and 18598, cogs put on from the tile west of their pin (t857-t858, t1027-t1028, t1047), the extractor (t1349-t1360).",
                       "The workbench: the menu for a shield or a claw (t717), the claw three ticks after the choice (t724, t727), and the mind helmet of a player who walked up, hammering a tick after the click (t1397, t1398) and done four ticks after it (t1401); the furnace, whose bar comes four ticks after the ore (t441-t445, t659-t663)."
                     ],
                     "excerptRef": "https://rsprox.com/recordings/a1475de85bcb4b23befb314fd5aed33f/?from=436&to=1401"
@@ -26519,19 +26602,24 @@
                     "worldActivity": "normal world 424",
                     "qualifiesForTargetMode": true,
                     "covered": [
+                      "The same machines at the same ticks (t932-t1542), the fan on a cart three tiles short (t1507, t1517), the cogs (t1073-t1074, t1107-t1108, t1262-t1263), the extractor (t1609-t1620).",
                       "The menu \"How many would you like to smith?\" for two bars and the claw alone (t897), the claw three ticks after the choice (t905, t908), and the mind helmet of a player already there, four ticks after the click (t1668, t1672); the furnace (t632-t636, t835-t839)."
                     ],
                     "excerptRef": "https://rsprox.com/recordings/f0b763e5aca74c989d1341cc686670be/?from=627&to=1672"
                   }
                 ],
                 "uncovered": [
-                  "Only the workbench and the furnace were compared with public recordings. The bookcase, the hatch, the machine floor with its crane, press, tank, wind tunnel and extractor hat, the junction box and the crates follow a contributor's recording that is not public. Both recordings cited here play them too, but they were not read for that.",
+                  "A machine or the extractor cut short by a death, a teleport, a forced move or a logout: no public recording. Ours: the player is let go, what the machine had reached stays and the rest doesn't happen.",
+                  "The pack, the run orb, an emote, a spell or Escape during a hold: no public recording. Ours: they do nothing.",
+                  "The crane, the corkscrew and the cart's own lever while the cart is on its way: no public recording. Ours: they wait for it.",
+                  "Lost things: no public recording. Ours: the book, note, key, cogs and pipe come again only to a player who owns none anywhere. An item used on something comes out of the slot it was used from or not at all.",
+                  "The line after a climb onto the machine floor waits on live until the client has loaded it, two to five ticks (a1475de8 t676-t679, t1380-t1382; f0b763e5 t849-t854, t1644-t1649), the player busy meanwhile; here it always comes one tick later.",
+                  "Live builds the floor anew for each trip between it and the extractor room (f0b763e5 t1572, t1644); here one copy lasts the visit.",
                   "The menu for two bars and only a shield, a helmet or the mind shield to make, and no menu for one bar and only the claw or the mind shield, are inferred from the number of bars.",
                   "Later items of a batch take the Wiki's four ticks each; no public recording found shows a batch.",
-                  "The lines for a full pack, the press with a cold bar, the east valve before the pipe is mended, the fan with cogs missing and a crate after the quest are our own.",
-                  "Live holds varbit busy (12393) while the workbench's menu is open (a1475de8 t717-t723, f0b763e5 t898-t904); not on main."
+                  "The lines for a full pack, the press with a cold bar, the east valve before the pipe is mended, the fan with cogs missing and a crate after the quest are our own."
                 ],
-                "notes": "Now as recorded (#9725): the workbench waits a tick for a player who has just walked up, an item made without the menu comes four ticks after the click and one from the menu three ticks after the choice, more than one bar opens the menu, and the lines for the claw (a1475de8 t727, f0b763e5 t908) and the mind helmet (a1475de8 t1401, f0b763e5 t1672) are live's. The furnace, shared with Elemental Workshop I, holds the player and gives the bar four ticks after the ore (#9694)."
+                "notes": "As recorded: each machine's ticks and its hold on the player, whose clicks are dropped until it lets go (a1475de8 t1072-t1074); the press and the fan go by jig_pos, not by where the cart is. The workbench waits a tick for a player who has just walked up, an item made without the menu comes four ticks after the click and one from the menu three ticks after the choice, and more than one bar opens the menu, busy until the choice (a1475de8 t717-t724, f0b763e5 t898-t905). The furnace, shared with Elemental Workshop I, holds the player and gives the bar four ticks after the ore (#9694)."
               },
               {
                 "id": "implement-journal-rewards-and-completion",
@@ -26552,7 +26640,7 @@
                     "worldActivity": "normal world 507",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "The reward as the mind helmet is made: varbit 2639 from 10 to 11, the helmet at zoom 400 placed at 78,128, jingle 152, 1 quest point, 7,500 Crafting and 7,500 Smithing XP and \"Ability to make Mind Equipment\"."
+                      "The reward as the mind helmet is made: varbit 2639 from 10 to 11, the helmet at zoom 400 placed at 78,128, jingle 152, 1 quest point, 7,500 Crafting and 7,500 Smithing XP and \"Ability to make Mind Equipment\". The note and the crane schematic go with it; the lever schematic and the beaten book stay."
                     ],
                     "excerptRef": "https://rsprox.com/recordings/a1475de85bcb4b23befb314fd5aed33f/?from=1401&to=1404"
                   },
@@ -26571,7 +26659,7 @@
                 ],
                 "uncovered": [
                   "The journal's words follow a recording that is not public, at steps 3 and 7 only; no public recording of the opened journal was read for this audit.",
-                  "At the end live also sends script 4871 and the recent-quests varps and holds varbit busy (12393) while the scroll is open; not sent by this quest on main."
+                  "At the end live also sends script 4871 and holds varbit busy (12393) while the scroll is open; not sent by this quest."
                 ],
                 "notes": "Now as recorded (#9725): the scroll shows the mind helmet at zoom 400 and 78,128 on the tick it is made (a1475de8 t1401, f0b763e5 t1672). Its lines were as recorded already. Since 2026-12-24 jingle 152 plays with it, as on the same ticks."
               }
@@ -28274,61 +28362,303 @@
             "schemaVersion": 2,
             "targetMode": "normal",
             "searchHints": [
-              "text:The Feud"
+              "varbit:334",
+              "npc:3533",
+              "npc:11888",
+              "loc:6276"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "afbb003d4dff5ba1b13e556c6ac735d03cf74e6b",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
-            "wikiConflicts": [],
+            "wikiConflicts": [
+              "Every pocket gives 5 coins on the Wiki; the first one gives 3 in 32902c15 (t30716), 31fc40d3 (t3036) and 92150fad (t1230)."
+            ],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising The Feud core flows, refusal/failure states, and logout/recovery edge cases."
+                "Ask Ali Morrisane for the quest below 30 Thieving.",
+                "Hide behind the cactus and open the safe, and log out, teleport or walk away before each ends.",
+                "Knock out each of the three kinds of villager and wait for the words each wakes with.",
+                "After the urchin's distraction, try the pocket of a villager other than the one under the arrow, and of that one after the arrow has gone.",
+                "Leave during the Tough Guy's and the Bandit Champion's fights, come back and speak to their leaders.",
+                "Take the keys, the jewels and the reward with a full inventory.",
+                "Use the snake charm on a snake without a basket, and with one several times at different Agility levels."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:32902c15687f460da50b2f0ee1fc422e",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-22",
+                    "worldActivity": "normal world 615",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "varbit 334 at every change from 1 (t29893) to 28 (t33468): 1 to 18, then 22 to 28."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/32902c15687f460da50b2f0ee1fc422e/?from=29893&to=33468"
+                  },
+                  {
+                    "id": "rsprox.com:286705da8ec644fab64464fb0646a753",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 421",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same changes from 7 to 28."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/286705da8ec644fab64464fb0646a753/?from=0&to=1752"
+                  },
+                  {
+                    "id": "rsprox.com:fbaa54ea908c4aa683981e972b6369d3",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 490",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same changes from 10 to 28."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/fbaa54ea908c4aa683981e972b6369d3/?from=1734&to=3756"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                  "The refusal below 30 Thieving has no public recording.",
+                  "A login between two stages is covered by tests, not by a public recording.",
+                  "Live also sends busy (varbit 12393) around the talks and acts; ours does not."
                 ]
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:32902c15687f460da50b2f0ee1fc422e",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-22",
+                    "worldActivity": "normal world 615",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Every line and menu from Ali Morrisane's first words to his last, with the chat head of each; the third beer's answer (t30182), \"good will\" after the thug (t30380), the hag given the snake in her first talk (t32476-t32531)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/32902c15687f460da50b2f0ee1fc422e/?from=29816&to=33464"
+                  },
+                  {
+                    "id": "rsprox.com:286705da8ec644fab64464fb0646a753",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 421",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The lines from the Operator's pickpocketing job to the end, with their chat heads; the Operator's answer in two boxes (t388, t391)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/286705da8ec644fab64464fb0646a753/?from=0&to=1748"
+                  },
+                  {
+                    "id": "rsprox.com:fbaa54ea908c4aa683981e972b6369d3",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 490",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The lines from the blackjack to the end, with their chat heads."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/fbaa54ea908c4aa683981e972b6369d3/?from=1734&to=3753"
+                  },
+                  {
+                    "id": "rsprox.com:92150fad96c5444f91a2877889aa4589",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-17",
+                    "worldActivity": "normal world 535",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "\"goodwill\" in the camel idea after the Bandit (t944)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/92150fad96c5444f91a2877889aa4589/?from=944&to=944"
+                  },
+                  {
+                    "id": "rsprox.com:9f684417d73b4711b52816200cbd62cf",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 557",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "\"goodwill\" in the camel idea after the Bandit (t937)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/9f684417d73b4711b52816200cbd62cf/?from=937&to=937"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                  "Menu options no recording picks, a refused job and most repeated talks have no public recording; their words are the transcript's.",
+                  "What ends a talk when its player is moved, teleports or dies has no public recording.",
+                  "The Menaphite Leader's words after Beneath Cursed Sands were not built."
                 ]
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:32902c15687f460da50b2f0ee1fc422e",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-22",
+                    "worldActivity": "normal world 615",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Pockets of 3, 5 and 5 coins (t30716, t30849, t31278), each from over the villager, the arrow's 15 ticks (t30842-t30857), the knock-out, the cactus (t31404), the safe (t31447), the charmer's kit (t32076), three failed charms with the step to the snake (t32120-t32123, t32176-t32178, t32231-t32233), the charm (t32309-t32322), the poison (t32623-t32627) and both fighters (t32757, t33022) with their swings' sounds."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/32902c15687f460da50b2f0ee1fc422e/?from=30716&to=33048"
+                  },
+                  {
+                    "id": "rsprox.com:286705da8ec644fab64464fb0646a753",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 421",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same acts: arrow t39-t54, pocket t43-t45, villager t113-t121, cactus t224, safe t267, kit t690, charm t725-t738, poison t1114-t1118, fighters t1216 and t1420 with their swings' sounds."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/286705da8ec644fab64464fb0646a753/?from=0&to=1500"
+                  },
+                  {
+                    "id": "rsprox.com:fbaa54ea908c4aa683981e972b6369d3",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 490",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The third pocket (t2014), \"My head hurts.\" (t2021), the sauce and the dung (t2643-t2676), the poison (t3037-t3041) and both fighters (t3153, t3367) with their swings' sounds."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/fbaa54ea908c4aa683981e972b6369d3/?from=2021&to=3409"
+                  },
+                  {
+                    "id": "rsprox.com:31fc40d3fe4b4b9091796079efe93855",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-24",
+                    "worldActivity": "normal world 387",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The first pocket: the step onto the villager (t3034) and 3 coins (t3036); the second within the arrow's ticks (t3160-t3169)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/31fc40d3fe4b4b9091796079efe93855/?from=3034&to=3169"
+                  },
+                  {
+                    "id": "rsprox.com:92150fad96c5444f91a2877889aa4589",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-17",
+                    "worldActivity": "normal world 535",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The first pocket: the step onto the villager (t1228) and 3 coins (t1230)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/92150fad96c5444f91a2877889aa4589/?from=1228&to=1230"
+                  },
+                  {
+                    "id": "rsprox.com:6952933b25c347328eddd6818c1dc87c",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-17",
+                    "worldActivity": "normal world 521",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The second pocket within the arrow's ticks: the step onto the villager (t60) and 5 coins (t62)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/6952933b25c347328eddd6818c1dc87c/?from=51&to=62"
+                  },
+                  {
+                    "id": "rsprox.com:9a73aee775e04ed2b06b18d8efcc25be",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-23",
+                    "worldActivity": "normal world 410",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The unconscious villager's pocket (t991), \"Ow, my poor head.\" (t998), a failed charm with a basket (t1786-t1788)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/9a73aee775e04ed2b06b18d8efcc25be/?from=991&to=1788"
+                  }
+                ],
                 "uncovered": [
-                  "Task is marked in-progress in osrs-progress.json; remaining behaviour requires implementation and Wiki/RSProx verification."
+                  "That a villager's waking words go by the villager is inferred from four wakings.",
+                  "Whether another villager can be picked after the distraction, or the one under the arrow once it has gone, and how a fighter who was left comes back, have no public recording.",
+                  "The snake charm without a basket rests solely on 243/930113 (t4143), which main was built from and which can no longer be downloaded; no public recording has it.",
+                  "The camels wander and either may eat in the recordings; ours stand still and one eats.",
+                  "Live leaves the hint arrow's varbit (14192) set when a fighter dies; ours clears the arrow.",
+                  "Acts cut short by a teleport, a move, a death or a logout have no public recording."
                 ]
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:32902c15687f460da50b2f0ee1fc422e",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-22",
+                    "worldActivity": "normal world 615",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Jingle 152 and the scroll with the oak blackjack at zoom 400 and 78,128."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/32902c15687f460da50b2f0ee1fc422e/?from=33468&to=33478"
+                  },
+                  {
+                    "id": "rsprox.com:286705da8ec644fab64464fb0646a753",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 421",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/286705da8ec644fab64464fb0646a753/?from=1752&to=1755"
+                  },
+                  {
+                    "id": "rsprox.com:fbaa54ea908c4aa683981e972b6369d3",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 490",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "500 coins (t3674), the junk for 10 coins (t3750), stage 28 and the scroll (t3756)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/fbaa54ea908c4aa683981e972b6369d3/?from=3674&to=3756"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                  "The journal at the stages no recording opened it has our own words.",
+                  "A full inventory at the reward has no public recording.",
+                  "Live also sends varp 456 at completion; ours does not."
                 ]
               }
             ]
@@ -28356,6 +28686,7 @@
             "server/plugins/quests/fightarena/Scenes.FightArena.js"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/669f0e7b69064cc08e0d278cd38744bd/?from=1463&to=1467#t1465 shows scroll model 75 at zoom 400, position [78, 128], cue 152 for 6325 ms. Reward lines checked in quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Landed on tsps main in PR #198 (f17647f9): server/plugins/quests/quests/FightArena.Quest.js is loaded by Quests.plugin.js and owns persisted quest stages, transcript variants/conditions, gameplay hooks, journal and completion rewards.",
             "Remaining parity: the cutscenes/camera moves and NPC pathing are not reproduced; the arena beasts are not spawned or caged, so progression reads their world spawns (1224/1225/1226) and their deaths; the Khazard barman (1214) is indexed to the \"Khazard Barman\" page, whose flat transcript has no Khali-brew option, so this plugin plays the Fight Arena barman branch directly through startTranscript once the brew is known.",
             "PR #417 (78214015): the quest audit (#410) replayed all 73 ported quests; systemic fixes (ground-items.json loaded, onNpcDeath killer, scoped dialogue/condition/object hooks, rev-241 object ids, completion scroll) make this one completable by normal play.",
@@ -28534,6 +28865,7 @@
             "server/tests/conductor-after-story-forgettable-tale.test.cjs"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/179baf6748454011ad1770edf5cf495f/?from=11828&to=11832#t11830 shows completion model 6113 at zoom 400, position (74, 128), jingle 152 for 6325 ms. Title and reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Synced with tsps main e811aff0c (15 October 2026): Registered quest stages, transcript dialogue handlers, world objectives, journal and once-only completion rewards are implemented in the current quest module.",
             "Quest objectives remain partial where the module documents substituted puzzles, travel, followers or encounters; completion alone is not treated as full OSRS equivalence.",
             "Documented implementation limits: - The tunnel's cart platforms and junction interface are not on this server's map (only Room 1's machinery/box/cart, the listening room, the archive and the cave entrances are placed). The nine junction configurations are compressed into one solve per chasm: search the box for stones, use the machinery, then ride the cart. - The secret minecart object is not placed at the Keldagrim station; once the director has the boarding removed, the southern cart conductor sends the player into the tunnel. - Cutscenes play their transcript lines and move the player; no camera/interface effects. - The Keldagrim pot and rake ground spawns are the world's; a beer glass must be brought (pouring the barrel needs one). - The King's Axe Inn barman's post-brewing line is not wired (hijacking his normal pub menu would stop beer sales); the Laughing Miner barmaid's lost-stout replacement is. - Kelda hops grow and the stout ferments in 15 minutes; agent:advance-time moves it.",
@@ -30189,6 +30521,7 @@
             "server/tests/garden-elstan-handover-native.test.cjs"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/e8f98858bda646abb57ad2bc9351e800/?from=3162&to=3166#t3164 shows completion model 6470 at zoom 400, position (77, 128), jingle 152 for 6325 ms. Title and reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "PR #447 (bf3c8efb): ported in server/plugins/quests/quests/GardenOfTranquillity.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "No plugin exists yet; farming/errand chain, so model on server/plugins/quests/quests/SheepShearer.Quest.js.",
             "The 'Garden of Tranquillity' page in npc-dialogues.json carries 40 variants ('starting-off-talking-to-ellamaria'); source ids/slugs from npc-dialogues.json + npc-dialogue-index.json / osrsreboxed.",
@@ -30951,6 +31284,7 @@
             "server/tests/transport-last-clicks.test.cjs"
           ],
           "devNotes": [
+            "Rev 243 normal worlds, completion cue 152, model zoom 400 at (78,128). The completion scroll positions the Ectophial without changing its grant. https://rsprox.com/recordings/c68244c56afa409ab981e8f49c64a2d3/?from=712&to=716#t714 and https://rsprox.com/recordings/7f7b9c0157d144349b9f966b3d23d567/?from=510&to=514#t512 Server test in quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Main fdf193b28: #1281 Port Phasmatys energy barriers with the ecto-token toll, ghostspeak and the Ghost guards.",
             "Landed on tsps main in PR #198 (f17647f9): server/plugins/quests/quests/GhostsAhoy.Quest.js is loaded by Quests.plugin.js and owns persisted quest stages, transcript variants/conditions, gameplay hooks, journal and completion rewards.",
             "Remaining parity: Runedraw is not simulated (the bow is signed by using it on Robin), nettle tea is accepted by the crone without brewing the milky special cup, the giant lobster is spawned but its combat stats come from the cache, the bedsheet has no player transform, and the Dragontooth/rock-jumping fades and port barrier are simplified to teleports and messages.",
@@ -32859,6 +33193,7 @@
             "server/plugins/quests/QuestRuntime.js"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/0fbd6c2925f642fab47e62900ccd9fae/?from=1332&to=1336#t1334 shows scroll model 19 at zoom 400, position [77, 128], cue 153 for 9955 ms. Reward lines checked in quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Ported in server/plugins/quests/quests/HolyGrail.Quest.js (transcript-driven variant selection, conditions and hand-ins); see the file header for documented gaps.",
             "The 'Holy Grail' page in npc-dialogues.json carries 30 variants ('starting-off'); source ids/slugs from npc-dialogues.json + npc-dialogue-index.json / osrsreboxed.",
             "The Black Knight Titan is fightable with Excalibur; model on VampyreSlayer's required-weapon pattern.",
@@ -33703,6 +34038,7 @@
             "server/plugins/quests/QuestRuntime.js"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/e20a6aa58be74c75b22794ea12089252/?from=6627&to=6631#t6629 shows completion model 7639 at zoom 400, position (78, 128), jingle 154 for 5869 ms. Title and reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "PR #447 (bf3c8efb): ported in server/plugins/quests/quests/InAidOfTheMyreque.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "No plugin exists yet; town-rebuilding multi-stage quest, so model on server/plugins/quests/quests/BlackKnightsFortress.Quest.js.",
             "The 'In Aid of the Myreque' page in npc-dialogues.json carries 70 variants ('the-myreque-s-job-offer-veliaf-hurtz'); source ids/slugs from npc-dialogues.json + npc-dialogue-index.json / osrsreboxed.",
@@ -33878,6 +34214,7 @@
             "server/plugins/quests/insearchofthemyreque/Hideout.InSearchOfTheMyreque.js"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/693c29ddd846488aa901f313b183bc74/?from=18514&to=18518#t18516 shows scroll model 1281 at zoom 400, position (78,128), cue 154 for 5869 ms. Reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Landed on tsps main in PR #198 (f17647f9): server/plugins/quests/quests/InSearchOfTheMyreque.Quest.js is loaded by Quests.plugin.js and owns persisted quest stages, transcript variants/conditions, gameplay hooks, journal and completion rewards.",
             "(Superseded by the 2026-11-20 note below for the quiz, the punch and the bridge clipping.) Remaining parity: the quest NPCs themselves are not spawned by this file (central registration/world spawns own them); only the Skeleton Hellhound is spawned owner-only. The Curpile quiz dump lists all six questions as one menu, so the runtime only ever plays one question - a single correct answer passes (ponytail: wiki dump flattens the three-random-question quiz, split it when the runtime can replay sub-menus). Curpile's 3-damage punch is not applied. Per-player bridge rungs live in a persisted attribute mirrored to varbits 176-178/3928; the world clipping is not edited.",
             "PR #417 (78214015): the quest audit (#410) replayed all 73 ported quests; systemic fixes (ground-items.json loaded, onNpcDeath killer, scoped dialogue/condition/object hooks, rev-241 object ids, completion scroll) make this one completable by normal play.",
@@ -34051,6 +34388,7 @@
             "server/plugins/quests/QuestRuntime.js"
           ],
           "devNotes": [
+            "Rev 243 normal world, completion model zoom 400 at (78,128) and jingle length 9955 ms. https://rsprox.com/recordings/dfc94ffa405245d99ed33c1057fb3c4b/?from=823&to=827#t825 Server test in quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Implemented in server/plugins/quests/quests/KnightsSword.Quest.js with QuestRuntime.registerQuest; stage attribute quest.the_knights_sword.stage mirrors varp 122 (stages 0-7).",
             "Dialogue comes from the 'The Knight's Sword' page in npc-dialogues.json (19 variants) plus the 'Squire' and 'Thurgo' post-quest pages; slugs are enumerated in the plugin header.",
             "Known gaps listed at the end of the plugin: no stage-3 Squire variant, no dedicated 'ask the squire' Thurgo variant, blurite mining has no depletion/respawn, and option-level prose conditions are not resolved.",
@@ -35013,64 +35351,346 @@
             "searchHints": [
               "text:Making History"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "7e6ea06b7087d4a93ce631ea2ef5752e4e646165",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Making History core flows, refusal/failure states, and logout/recovery edge cases."
+                "Feel the enchanted key at every distance during the quest, before the chest is dug up, and again with the chest, the journal and after handing the journal in.",
+                "Dig at the edges of the square round 2442,3140 (four and five tiles off), with and without a free slot.",
+                "Lose the key, chest, journal, scroll and each letter in turn (drop, bank, death) and ask for each again; take each hand-out with a full pack.",
+                "Give Dron each wrong answer, North West side of town among them.",
+                "Talk to Jorral between the hand-ins, ask him all three questions, and pick Talk about something else. to King Lathas.",
+                "Open Erin's shop during the quest. Talk to Erin after the key dissolves and to Dron, Blanin, Droalak and Jorral after the quest; read the journal and study the museum.",
+                "Leave a talk by a teleport, and be attacked by the hobgoblin during the tour.",
+                "Open the quest journal at every stage."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:577cff7c3c554709a8a85bb1017992dc",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 521",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 604 through the whole quest, each change on the tick it has here: makinghistory_prog 1 (t389), 2 (t1374), 3 (t1473), 4 (t1645); trader 1 (t483), 2 (t537), 4 (t1293); warr 2 (t739), 3 (t895), 4 (t1316); ghost 2 (t1002), 4 with melina_pres (t1068), 5 (t1098), 6 (t1329); objloc (t1638); enchantedkey 1 (t1645).",
+                      "The quests in progress: Making History first again with each letter (t1374, t1473) and The Enchanted Key first at the end (t1645)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/577cff7c3c554709a8a85bb1017992dc/?from=389&to=1645"
+                  },
+                  {
+                    "id": "rsprox.com:98a0c03b270e49ae9ebe7c38440a82ff",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-15",
+                    "worldActivity": "normal world 310",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same changes (start t382, letters t1377 and t1496, end t1661)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/98a0c03b270e49ae9ebe7c38440a82ff/?from=382&to=1661"
+                  },
+                  {
+                    "id": "rsprox.com:d189294a39d94941a9b860579e1b0b0b",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-09",
+                    "worldActivity": "normal world 407",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same changes with the ghosts before Dron (start t26951, letters t28394 and t28596, end t28657)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/d189294a39d94941a9b860579e1b0b0b/?from=26951&to=28657"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "The refusal of a player without Priest in Peril or The Restless Ghost: no public recording. It follows the Wiki.",
+                  "Not sent: varbit 12393 (busy) while a talk is open."
+                ],
+                "notes": "The varbits are one varp's bit fields and move on the continue past their line, as recorded. The saved stage is 1 or 2; the finer progress is in its own saved attributes. The recent, last started and last completed quest varps come from the shared quest runtime, with the letters' and The Enchanted Key's moves added by the quest."
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:577cff7c3c554709a8a85bb1017992dc",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 521",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Every talk of the shortest route, its menus and boxes, and the animation and head of each line.",
+                      "Quest-start message on the tick varp 604 becomes 1 (t389)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/577cff7c3c554709a8a85bb1017992dc/?from=270&to=1645"
+                  },
+                  {
+                    "id": "rsprox.com:98a0c03b270e49ae9ebe7c38440a82ff",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-15",
+                    "worldActivity": "normal world 310",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same lines, menus and heads.",
+                      "Quest-start message on the tick varp 604 becomes 1 (t382)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/98a0c03b270e49ae9ebe7c38440a82ff/?from=267&to=1661"
+                  },
+                  {
+                    "id": "rsprox.com:d189294a39d94941a9b860579e1b0b0b",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-09",
+                    "worldActivity": "normal world 407",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same lines, menus and heads.",
+                      "Quest-start message on the tick varp 604 becomes 1 (t26951)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/d189294a39d94941a9b860579e1b0b0b/?from=26829&to=28657"
+                  },
+                  {
+                    "id": "rsprox.com:d36f26853cc8493ba5f2ff09ea587d3b",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-10-30",
+                    "worldActivity": "normal world 470",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Jorral's first talk to \"There are three people that may be able to help:\"; the same heads.",
+                      "Quest-start message on the tick varp 604 becomes 1 (t657)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/d36f26853cc8493ba5f2ff09ea587d3b/?from=507&to=678"
+                  },
+                  {
+                    "id": "rsprox.com:093cf5f97be84acbac9b41bbde709826",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-18",
+                    "worldActivity": "normal world 478",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Jorral's first talk and Erin's; the same heads.",
+                      "Quest-start message on the tick varp 604 becomes 1 (t700)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/093cf5f97be84acbac9b41bbde709826/?from=524&to=855"
+                  },
+                  {
+                    "id": "rsprox.com:08cdf3ea34bd4992a1429b85f1418cd6",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-18",
+                    "worldActivity": "normal world 478",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Jorral's first talk and Erin's; the same heads.",
+                      "Quest-start message on the tick varp 604 becomes 1 (t4222)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/08cdf3ea34bd4992a1429b85f1418cd6/?from=4078&to=4348"
+                  },
+                  {
+                    "id": "1702",
+                    "visibility": "public",
+                    "revision": 226,
+                    "captureDate": "2024-11-01",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Revision 226.1 t1705-1728, post-quest Erin with the keyring banked. Outpost heads 588, 588, 588, 590 (t1713-1716). The shop opens directly from the menu (t1725, 300/301 without 217)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/1702"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "Jorral's answers on the three people, his talk between hand-ins, Dron's wrong answers, the lost items' talks, King Lathas's second talk and post-quest talks apart from Erin in 1702: no public recording found by their words. They follow the Wiki's transcript and keep the default chat animation.",
+                  "\"North West side of town\" (ours: one of Dron's insults), Jorral's refusal of a lost letter with a full pack (ours) and \"Talk about something else.\" (it ends the talk) have no words in any source. Droalak says nothing between the scroll's hand-in and the end.",
+                  "No public recording shows these interruptions. Moving, teleporting, dying or opening another box, window or prompt ends the talk. The last treasure still counts when its box is displaced. Missing hand-overs and the King's exit option close only the quest chat. A teleport keeps its own protection during the tour.",
+                  "Not sent: varbit 12393 (busy) while a talk is open.",
+                  "The during-quest shop follows the recorded post-quest menu by inference. No public recording shows it or the theft refusal."
+                ],
+                "notes": "As recorded: 162 lines with their animation, the multinpcs' heads for Droalak, Melina and King Lathas, the row break in Jorral's line before the tour, the message boxes for what is read, and every piece handed in in one talk with the black screen after \"Well...\". Erin opens his shop directly after the quest."
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:577cff7c3c554709a8a85bb1017992dc",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 521",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The tour (t324 to t381): its captions, camera, jingle, varps and overlay, and no song at its end. The dig at 2442,3140 (t532), the chest's box and the journal's slot (t538 to t547), the two black screens (t1303 to t1309, t1635 to t1641), the items' slots at each hand-over."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/577cff7c3c554709a8a85bb1017992dc/?from=324&to=1641"
+                  },
+                  {
+                    "id": "rsprox.com:98a0c03b270e49ae9ebe7c38440a82ff",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-15",
+                    "worldActivity": "normal world 310",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same; the dig at 2442,3140 (t528)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/98a0c03b270e49ae9ebe7c38440a82ff/?from=318&to=1657"
+                  },
+                  {
+                    "id": "rsprox.com:d189294a39d94941a9b860579e1b0b0b",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-09",
+                    "worldActivity": "normal world 407",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same; the dig at 2439,3139 (t27180)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/d189294a39d94941a9b860579e1b0b0b/?from=26885&to=28650"
+                  },
+                  {
+                    "id": "rsprox.com:d36f26853cc8493ba5f2ff09ea587d3b",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-10-30",
+                    "worldActivity": "normal world 470",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The tour, and the dig at 2438,3142 (t1017). The overlay goes as the talk is left (t684)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/d36f26853cc8493ba5f2ff09ea587d3b/?from=587&to=1035"
+                  },
+                  {
+                    "id": "rsprox.com:093cf5f97be84acbac9b41bbde709826",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-18",
+                    "worldActivity": "normal world 478",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The tour, and the dig at 2438,3144 (t920)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/093cf5f97be84acbac9b41bbde709826/?from=630&to=940"
+                  },
+                  {
+                    "id": "rsprox.com:08cdf3ea34bd4992a1429b85f1418cd6",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-18",
+                    "worldActivity": "normal world 478",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The tour, and the dig at 2440,3140 (t4419)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/08cdf3ea34bd4992a1429b85f1418cd6/?from=4155&to=4435"
+                  },
+                  {
+                    "id": "rsprox.com:ba7ba008e2e84947a5ee401cb30b2ea4",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-20",
+                    "worldActivity": "normal world 343",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "After the quest, The Enchanted Key's whole route: 29 Feels with their synths and eleven digs, from tiles the Wiki's pins for five sites do not allow, and its end in the quests last completed (t6134)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/ba7ba008e2e84947a5ee401cb30b2ea4/?from=4245&to=6134"
+                  },
+                  {
+                    "id": "1702",
+                    "visibility": "public",
+                    "revision": 226,
+                    "captureDate": "2024-11-01",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Revision 226.1 t1837-3379, 48 Feels and eleven treasure digs agree with the chosen sites. The Rellekka dig at t1918 narrows 49 possible tiles to 36 (x 2713..2718, y 3608..3613). Warm at t2215 rules out the Lumbridge Swamp pin 3161,3176 under the Wiki cuts.",
+                      "At t3379-3383 the key dissolves in item box 193 (6754, zoom 400), without scroll 153 or a jingle."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/1702"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "The key's messages during the quest, their distances (50, 100, 150 and 200 squares) and any synth: no public recording feels it before the chest. They follow the Wiki's transcript.",
+                  "The far edges of the square the chest comes up from, and the exact tile of The Enchanted Key's sites, are ours inside what the recordings allow.",
+                  "Lost items, full packs and the ways out of the tour and the black screens: no public recording. Ours: an item is lost when it is nowhere, a hand-over is checked at the box that takes it, and a scene lets the player go.",
+                  "Not sent: varp 5991 as the tour starts, and if_sethide 303:5 with script 2249 beside each fade.",
+                  "The hobgoblin whose attack cancels the talk after the tour (Wiki): the player can't be attacked in it here.",
+                  "Only the 4/5 temperature boundary is bracketed by the 151 Feels. The Wiki supplies the cuts in gaps at 17..42, 59, 115..122 and 451..504."
+                ],
+                "notes": "Five sites move one to three Chebyshev squares from the Wiki pins. The ghosts are understood with either ghostspeak amulet or Morytania legs 2 or better (Wiki). Reading the journal and the museum's displays follow the Wiki."
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:577cff7c3c554709a8a85bb1017992dc",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 521",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "750 coins, 1,000 Prayer and Crafting experience and 3 quest points on the last continue, jingle 152, and the scroll: the key at zoom 400 and 78,128 and its five lines. The clear overlay goes with the scroll (t1647)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/577cff7c3c554709a8a85bb1017992dc/?from=1645&to=1647"
+                  },
+                  {
+                    "id": "rsprox.com:98a0c03b270e49ae9ebe7c38440a82ff",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-15",
+                    "worldActivity": "normal world 310",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/98a0c03b270e49ae9ebe7c38440a82ff/?from=1661&to=1663"
+                  },
+                  {
+                    "id": "rsprox.com:d189294a39d94941a9b860579e1b0b0b",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-09",
+                    "worldActivity": "normal world 407",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/d189294a39d94941a9b860579e1b0b0b/?from=28657&to=28678"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "The quest journal: no public recording opens it, and its words are ours.",
+                  "A full pack at the reward: no public recording."
+                ],
+                "notes": "As recorded. The key stays with the player who has it anywhere; one without it gets it with the reward (Wiki)."
               }
             ]
           }
@@ -37320,38 +37940,159 @@
             "searchHints": [
               "text:Olaf's Quest"
             ],
-            "verifiedCommit": "0ef979c470e7b80a1ef33d0a00a7bddd478b2a3f",
+            "verifiedCommit": "77f2e648b24bb4d15b07b11e2fa508b80cc54430",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Olaf's Quest core flows, refusal/failure states, and logout/recovery edge cases."
+                "Before The Fremennik Trials and before starting: talk to Olaf, his wife and his son; pick \"No.\" at the start.",
+                "Between steps: talk to Olaf without the logs, with one and with no present delivered, and before lighting the fire; talk to Ingrid and Volf again; lose the carvings, planks and map and ask for them.",
+                "Chop, light and mend without the tools, levels, planks or ropes; answer the picture wall and the gate wrongly; walk over the walkway's broken sections without mending them.",
+                "Leave Ulfric's fight by walking off, a teleport and a death, then open the chest again; open it after the quest with and without the parchment.",
+                "Cross the gate from the east; roll the boulder and leave by the cave.",
+                "Open the quest journal at every stage."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:5c233a3a07df4e2fa5e7d38ec2bddf4c",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-15",
+                    "worldActivity": "normal world 534",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varbit 3534 at 10 (t1843), 20 (t1921), 30 (t2100), 40 (t2282), 50 (t2306), 60 (t2391) and 70 (t2422), and \"You've started a new quest: Olaf's Quest\" with the first."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/5c233a3a07df4e2fa5e7d38ec2bddf4c/?from=1785&to=2425"
+                  },
+                  {
+                    "id": "rsprox.com:262fc23ac5d74db8bb3016c683aefb16",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-07",
+                    "worldActivity": "normal world 356",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same stages, t10522 to t11146."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/262fc23ac5d74db8bb3016c683aefb16/?from=10395&to=11150"
+                  },
+                  {
+                    "id": "rsprox.com:e8d95320d9fb458fa9a45d11a81be8ae",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-23",
+                    "worldActivity": "normal world 409",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same stages, t7746 to t8243."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e8d95320d9fb458fa9a45d11a81be8ae/?from=7640&to=8250"
+                  },
+                  {
+                    "id": "rsprox.com:b2614bb21a4d4a9c917e44aaf5e3671b",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-16",
+                    "worldActivity": "normal world 334",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same stages, t21212 to t21741."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/b2614bb21a4d4a9c917e44aaf5e3671b/?from=21125&to=21745"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "No public recording found of a player without The Fremennik Trials, or of the level and tool refusals: the Wiki's requirements, with our own words for them.",
+                  "Live also sends script 4871 with the start; not sent."
+                ],
+                "notes": "The Fremennik Trials to start; Woodcutting 50 at the tree and Firemaking 40 at the fire, asked again when the logs come and the fire catches (ours). Each stage comes with the line, box or tick the recordings have it on."
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:5c233a3a07df4e2fa5e7d38ec2bddf4c",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-15",
+                    "worldActivity": "normal world 534",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Every talk from Olaf's menu to the map, by the food option (t2338-2391): words, head animations, hand-overs and boxes."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/5c233a3a07df4e2fa5e7d38ec2bddf4c/?from=1785&to=2395"
+                  },
+                  {
+                    "id": "rsprox.com:e8d95320d9fb458fa9a45d11a81be8ae",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-23",
+                    "worldActivity": "normal world 409",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Every talk from Olaf's first line, by \"Not a chance.\" (t8168-8205)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e8d95320d9fb458fa9a45d11a81be8ae/?from=7640&to=8210"
+                  },
+                  {
+                    "id": "rsprox.com:262fc23ac5d74db8bb3016c683aefb16",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-07",
+                    "worldActivity": "normal world 356",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Every talk from Olaf's first line (t10401), by \"Not a chance.\" (t11066-11108)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/262fc23ac5d74db8bb3016c683aefb16/?from=10395&to=11110"
+                  },
+                  {
+                    "id": "rsprox.com:b2614bb21a4d4a9c917e44aaf5e3671b",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-16",
+                    "worldActivity": "normal world 334",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Every talk from Olaf's first line (t21130), by \"Not a chance.\" (t21659), in revision 242: the ten lines still have no space after their dots."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/b2614bb21a4d4a9c917e44aaf5e3671b/?from=21125&to=21700"
+                  },
+                  {
+                    "id": "rsprox.com:8178bcaa8c4b4d9f9894032732487ada",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-10-31",
+                    "worldActivity": "normal world 465",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Volf's pre-quest greeting \"Hello there. Enjoying the view?\" with chathead animation 588 (t3598)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/8178bcaa8c4b4d9f9894032732487ada/?from=3595&to=3602"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "No public recording found of Olaf before the Trials, the answer \"No.\", the talks between steps, the lost map, Ingrid and Volf spoken to again, or either of them after the carvings are made by a player without theirs (ours: their talk from before the quest): the Wiki's words with their default heads.",
+                  "Live marks the player busy (varbit 12393) through every talk; not sent.",
+                  "Olaf and Volf are drawn by multi-NPCs 16976 and 16978 on live since revision 243, which show 4488 and 4489; ours are 4488 and 4489 themselves.",
+                  "What ends a talk whose player is taken away, or which another box, prompt, creation menu or window covers, is ours: no public recording found."
+                ],
+                "notes": "Ten lines are spaced as live sends them since revision 243, where the transcript is not. Volf's greeting before the quest has its recorded head, 588 (rsprox.com 8178bcaa8c4b4d9f9894032732487ada t3598, revision 241). Olaf asks after both presents in one talk. A hand-over whose item has gone by then ends the talk with nothing given (ours)."
               },
               {
                 "id": "implement-objectives-and-world-interactions",
@@ -37372,10 +38113,10 @@
                     "worldActivity": "normal world 534",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "The dig: sequence 830 (t2415), \"You dig a hole...\" (t2417), the landing at 2696,10121 (t2421) and \"...and fall into a dark and slimy pit!\" (t2422).",
-                      "The chest: \"You open the chest and the vengeful spirit of a fremennik captain appears!\" with the captain beside it (t2715), and the one to fight five ticks later (t2720)."
+                      "The tree (t1876-1880), the fire (t2303-2306), the dig (t2414-2425) with \"Rising Damp\" at its end, the picture wall (t2500-2537), barrels and ropes (t2553-2618), both repairs (t2647-2658), all twelve walkway tiles (t2645-2683), the gate (t2665-2676) with no varbit for it, and the chest with Ulfric's rise (t2713-2722).",
+                      "The first skeleton: its sounds 28, 2498 and 512, and the one key it leaves, for its killer for 500 ticks (t2458-2474)."
                     ],
-                    "excerptRef": "https://rsprox.com/recordings/5c233a3a07df4e2fa5e7d38ec2bddf4c/?from=2413&to=2723"
+                    "excerptRef": "https://rsprox.com/recordings/5c233a3a07df4e2fa5e7d38ec2bddf4c/?from=1870&to=2723"
                   },
                   {
                     "id": "rsprox.com:262fc23ac5d74db8bb3016c683aefb16",
@@ -37385,9 +38126,10 @@
                     "worldActivity": "normal world 356",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "A fall off the walkway: the line, sequence 6124 and the slide (t11355), sound 1436 (t11356), the coast (t11359) and \"You end up washed up on the coast a little north of Olaf Hradson's camp.\" (t11364)."
+                      "Two slips, from tile 2721 (t11353-11364, t11579-11590): the counter a tick after the step, the slide, the swimming stance 773 and 772 from the splash (t11356, t11582) to the coast (t11359, t11585) and \"I can't reach that!\" at the end. With a full pack the weapon stays in hand (t11356).",
+                      "The gate (t11783-11796), varp 996 unchanged."
                     ],
-                    "excerptRef": "https://rsprox.com/recordings/262fc23ac5d74db8bb3016c683aefb16/?from=11350&to=11366"
+                    "excerptRef": "https://rsprox.com/recordings/262fc23ac5d74db8bb3016c683aefb16/?from=11140&to=11865"
                   },
                   {
                     "id": "rsprox.com:9834b296c050474f88565f5f718f2e42",
@@ -37397,26 +38139,120 @@
                     "worldActivity": "normal world 629",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "\"You can't run on this walkway - it is far, far too slippery.\" (t768)."
+                      "\"You can't run on this walkway - it is far, far too slippery.\" the tick after the step onto tile 2721 (t767-768); the gate (t770-784); Ulfric's death and varbit 3539 two ticks later (t870-872)."
                     ],
-                    "excerptRef": "https://rsprox.com/recordings/9834b296c050474f88565f5f718f2e42/?from=764&to=770"
+                    "excerptRef": "https://rsprox.com/recordings/9834b296c050474f88565f5f718f2e42/?from=730&to=875"
+                  },
+                  {
+                    "id": "rsprox.com:e8d95320d9fb458fa9a45d11a81be8ae",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-23",
+                    "worldActivity": "normal world 409",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Slips from tiles 2722 (t8434-8445) and 2720 (t8667-8678), the weapon and shield going to the pack (t8437); the busy varbit in the dig (t8236-8246), the fall (t8436-8445), a repair (t8424-8427), the wall's puzzle (t8332-8356), the gate's (t8853-8860) and the rise (t8907-8915); one key from a skeleton (t8294); Ulfric's sounds 23, 2547 and 777 (t8917-8959)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e8d95320d9fb458fa9a45d11a81be8ae/?from=7775&to=8965"
+                  },
+                  {
+                    "id": "rsprox.com:b2614bb21a4d4a9c917e44aaf5e3671b",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-16",
+                    "worldActivity": "normal world 334",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "A slip from the gate's tile, 2725, after both repairs (t21943-21954), the weapon and shield going to the pack (t21946); a second key and the same gate (t22178-22187)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/b2614bb21a4d4a9c917e44aaf5e3671b/?from=21255&to=22185"
+                  },
+                  {
+                    "id": "711",
+                    "visibility": "public",
+                    "revision": 231,
+                    "captureDate": "2025-06-21",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The windswept tree after the quest: the click at t8156, the last step at t8162 and \"Olaf Hradson has all the logs he needs for now.\" at t8164, with no swing, sound or logs."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/711"
                   }
                 ],
                 "uncovered": [
-                  "The tree, carvings, presents, fire, food, picture wall, gate and reward follow the same recordings by the fix's own account; those ticks were not read again here.",
-                  "The odds of a fall, the cave exit's tile, wrong locks and pictures, and the lines for missing tools are ours."
-                ]
+                  "The chance to slip is Mod Ash's formula from the Wiki; five falls fit it but don't prove it. No public recording shows a player crossing an unmended section, which ours allows.",
+                  "The gate from the east without a key and its locking after the quest are the Wiki's.",
+                  "The boulder can't be rolled: the Wiki has it before the cave's way out, and no public recording shows it. The exit's tile is ours.",
+                  "Wrong locks and pictures, the lines for missing tools, ropes and keys, what becomes of Ulfric when his player leaves, of a player who dies in the water, and of a scene or a puzzle whose player is taken away or whose window is covered are ours.",
+                  "Of the skeletons only 4491 has its recorded sounds. rsprox.com b2614bb21a4d4a9c917e44aaf5e3671b has one hit and one death of 4492 with the same two (t21786-21787), too few for the sound table; no public recording found of a fight with the other six.",
+                  "Live also marks the player busy while chopping and at the fire; not sent.",
+                  "No public recording found of the tree after the quest clicked without an axe, below Woodcutting 50 or with a full pack: ours has the same line."
+                ],
+                "notes": "What a player walks up to begins two ticks after the last step, as in all five recordings; barrels and ropes one. A slip is rolled for on every tile of the walkway a player steps onto. The gate takes a key each time from the west. The clicked barrel, planks or key is the one that goes. Only the quest's kill callback rolls a key for an eligible player. The skeleton table no longer includes item 275."
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:5c233a3a07df4e2fa5e7d38ec2bddf4c",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-15",
+                    "worldActivity": "normal world 534",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The note (t2772), then the treasure two ticks later: varbits 3540 and 3534 = 80, 20,000 coins, four single rubies, jingle 152 and the scroll with the key at zoom 400 (t2774)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/5c233a3a07df4e2fa5e7d38ec2bddf4c/?from=2765&to=2785"
+                  },
+                  {
+                    "id": "rsprox.com:262fc23ac5d74db8bb3016c683aefb16",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-07",
+                    "worldActivity": "normal world 356",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same (t11877-11879)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/262fc23ac5d74db8bb3016c683aefb16/?from=11870&to=11885"
+                  },
+                  {
+                    "id": "rsprox.com:9834b296c050474f88565f5f718f2e42",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-01",
+                    "worldActivity": "normal world 629",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same (t914-916)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/9834b296c050474f88565f5f718f2e42/?from=905&to=920"
+                  },
+                  {
+                    "id": "rsprox.com:e8d95320d9fb458fa9a45d11a81be8ae",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-23",
+                    "worldActivity": "normal world 409",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same (t8976-8978), with the busy varbit from the note until the scroll is closed (t8976-9007)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e8d95320d9fb458fa9a45d11a81be8ae/?from=8970&to=8990"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "No public recording found of the quest journal at any stage, or of a full pack at the chest: the journal's words are ours.",
+                  "No public recording found of the chest after the quest: the Wiki has it give a lost parchment again, with our own lines for a player who has one.",
+                  "Live also sends scripts 917 and 4871 with the scroll; not sent."
+                ],
+                "notes": "12,000 Defence experience, 1 quest point, 20,000 coins, four rubies and the parchment, once. What has no room lands under the player."
               }
             ]
           }
@@ -37443,6 +38279,7 @@
             "server/tests/quest-plugins.test.cjs"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/462c4b27737d454a9931ec754ad71435/?from=2219&to=2223#t2221 shows completion model 31807 at zoom 400, position (78, 128), jingle 152 for 6325 ms. Title and reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "PR #447 (bf3c8efb): ported in server/plugins/quests/quests/PryingTimes.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "The 'Prying Times' page in npc-dialogues.json carries 24 variants ('starting-off'); source ids/slugs from npc-dialogues.json + npc-dialogue-index.json / osrsreboxed.",
             "Thurgo's crowbar step reuses the same NPC as The Knight's Sword; keep the two quests' selectors independent.",
@@ -37616,6 +38453,7 @@
             "server/plugins/quests/QuestRuntime.js"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/765b4881d8e34aedad9f98dd647ead40/?from=1957&to=1961#t1959 shows scroll model 21774 at zoom 400, position (78,128), cue 152 for 6325 ms. Reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "PR #447 (bf3c8efb): ported in server/plugins/quests/quests/QueenOfThieves.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "No plugin exists yet; model the stage selectors/hooks/actions on server/plugins/quests/quests/ShieldOfArrav.Quest.js and registerQuest in server/plugins/quests/QuestRuntime.js.",
             "The 'The Queen of Thieves' page in npc-dialogues.json carries 18 variants ('a-bit-of-tomas-and-lawry-talking-to-tomas'); source cache ids from server/data/definitions/npc-dialogue-index.json.",
@@ -38546,6 +39384,7 @@
             "server/tests/quest-floor-items-once.test.cjs"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/c06a1a71b8794d08818bb20dab9f65d9/?from=15254&to=15258#t15256 shows completion model 30972 at zoom 400, position (78, 128), jingle 154 for 5869 ms. Title and reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "PR #462 (b0ba9f98): ported in server/plugins/quests/quests/Scrambled.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "No plugin exists yet; model the multi-helper sub-quest structure on server/plugins/quests/quests/CooksAssistant.Quest.js and the item/dialogue hooks in QuestRuntime.js.",
             "The 'Scrambled!' page in npc-dialogues.json carries 46 variants ('starting-off'); source ids/slugs from npc-dialogue-index.json.",
@@ -39521,6 +40360,7 @@
             "server/tests/golem-storm-quest-parity.test.cjs"
           ],
           "devNotes": [
+            "Shadow of the Storm completion reads the saved combat skill per player. Rev 243 normal worlds https://rsprox.com/recordings/e188f12e1a404689a9a9a723708f8d32/?from=300&to=317#t314 and https://rsprox.com/recordings/db1de8c79abf40dcbc4a6e81251646b3/?from=14470&to=14487#t14484 show 10,000 Ranged XP, Darklight, sigil 6748 at zoom 400 and (78,128), cue 152 for 6325 ms. Cross-player replay is a server regression check in shadow-of-the-storm-capture.test.cjs. Live client playback and rendering unchecked.",
             "Main 21a2a1daa: #1192 binds the ritual chorus to seven actual player-owned actors in the correct private scene, fills the emphasized final word and temporarily includes the distant captured actor in NPC range. Real dialogue-manager regressions cover correct/wrong rituals, cancellation and range restoration.",
             "Existing quest implementation remains credited; this source/regression repair is not a new full native quest proof.",
             "Main 281766303 (2 November 2026): #1837 fixes early-game quest progression/interaction reports.",
@@ -39721,6 +40561,7 @@
             "server/plugins/npcs/NpcDialogues.plugin.js"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/59a6ff70e49b49f29d121f34b536292e/?from=5976&to=5980#t5978 shows scroll model 616 at zoom 400, position (78,128), cue 154 for 5869 ms. Reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Landed on tsps main in PR #198 (f17647f9): server/plugins/quests/quests/ShiloVillage.Quest.js is loaded by Quests.plugin.js and owns persisted quest stages, transcript variants/conditions, gameplay hooks, journal and completion rewards.",
             "Remaining parity: no world object hot-swapping (rope on the fissure, opened doors) and no raft/waterfall/cave-in cinematic - the waterfall exit and Bervirius crawl teleport straight to the next tile; Shilo's roaming undead and Rashiliyia's timed summon are only spawned by the transcript's own action markers; the locating crystal's leading \"missing\" export step aborts that transcript, so its glow tiers are sent directly and the always-draw option is not offered; reading the scrolls/notes plays their messages but the nested reference pages are not opened; Trufitus is shared with Jungle Potion, so once this quest has started the plugin plays his Shilo variant itself from a Talk-to interaction instead of relying on selector registration order; the requirements condition only checks combat level.",
             "2026-12-22, branch fix/shilo-village-messages-rsprox-parity: the spade used on the mound of earth digs it as soon as the quest has started, without a search or a sound, two ticks after a walk there, with BUSY set and cleared on the recorded ticks (the spade's own Dig option is unchanged: no public recording), and Nazastarool's curse is split over its two chat lines as live splits it; normal-world recordings on rsprox.com, rev 243 be4024c7, 59a6ff70, c01f812a, 961aabd8, 0854cee5 and rev 242 491323d8. Verified by server/tests/shilo-village-ahzarhoon.test.cjs, server/tests/shilo-village-rashiliyia.test.cjs. Existing task statuses are unchanged.",
@@ -42183,6 +43024,11 @@
             "server/tests/quest-plants-grow-online.test.cjs"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/91ccd60ef3f64047adcb3029131b470a/?from=761&to=765#t763 shows completion model 6542 at zoom 400, position (78, 128), jingle 152 for 6325 ms. Title and reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
+            "A Tail of Two Cats, world 550 rev 243. The cat suggests visiting Gertrude https://rsprox.com/recordings/dee90af81a064f0c9aef3eb9bf6127e5/?from=17514&to=17534#t17526 . Gertrude unlocks Reldo on her library referral https://rsprox.com/recordings/dee90af81a064f0c9aef3eb9bf6127e5/?from=17655&to=17672#t17661 . The cat unlocks the return to Bob at the end of Reldo’s story https://rsprox.com/recordings/dee90af81a064f0c9aef3eb9bf6127e5/?from=17868&to=17884#t17880 . tail-of-two-cats-memory.test.cjs checks the three leads, interruptions and missing catspeak. Reldo’s intermediate value 28 at t17794 remains unmodelled. Live clients unchecked.",
+            "Bob’s memory conversation unlocks the Sphinx on the cat’s laugh, with recorded expressions and wrapping https://rsprox.com/recordings/f9b30c6f79494ebc8a358e863230864c/?from=695&to=760#t743 . The Sphinx’s help dialogue and skip option show two summary pages then hand over the chore list on Continue in Sophanem https://rsprox.com/recordings/f9b30c6f79494ebc8a358e863230864c/?from=872&to=948#t930 . See tail-of-two-cats-memory.test.cjs. Full cutscene, music unlock and live client rendering unverified.",
+            "Unferth’s referral advances on the cat’s Varrock line at t2829 https://rsprox.com/recordings/f9b30c6f79494ebc8a358e863230864c/?from=2797&to=2836#t2829 . Apothecary disguise, normal world 551 rev 243 https://rsprox.com/recordings/f9b30c6f79494ebc8a358e863230864c/?from=2928&to=3089#t3073 . The first hat arrives with box 193 and quest progress before the vial instructions. Twelve recorded expressions and line breaks on the nurse path. See tail-of-two-cats-hats.test.cjs. Doctor shares the handover. Full pack, single replacement and stale selection checks are local safeguards. Live clients unchecked.",
+            "Unferth’s cure, normal world 551 rev 243 https://rsprox.com/recordings/f9b30c6f79494ebc8a358e863230864c/?from=3155&to=3246#t3191 . Vial box at 3191, NPC drink and private sound at 3219, vial consumed and quest 55 to 60 at 3222. Treatment expressions and separate recovery pages follow the nurse route. See tail-of-two-cats-cure.test.cjs. Doctor uses the shared conversation. Live clients and interruptions on OSRS unverified.",
             "Unferth’s haircut, normal world 551 rev 243 https://rsprox.com/recordings/f9b30c6f79494ebc8a358e863230864c/?from=1098&to=1135#t1102 . One use of shears starts five snips six ticks apart. The final four update the hair from 4 to 8. See tail-of-two-cats-haircut.test.cjs. Interruptions and partial retries are local safeguards. Live rendering and audio unchecked.",
             "Unferth’s house, normal world 551 rev 243 https://rsprox.com/recordings/f9b30c6f79494ebc8a358e863230864c/?from=1043&to=1097#t1048 . Bed and logs complete one tick after their animations, lighting takes four ticks, cake takes two and milk returns the empty bucket in the offered slot after one. See tail-of-two-cats-house.test.cjs. Milk-first order, interruptions and full inventory are server safeguards. Live rendering and playback unchecked.",
             "Unferth’s garden, normal world 551 rev 243 https://rsprox.com/recordings/f9b30c6f79494ebc8a358e863230864c/?from=1015&to=1041#t1016 . Rake strokes every four ticks with weeds when space permits and 4 base Farming XP each. Dibber and seed removal precede the patch update and spam line by three ticks. quest-plants-grow-online.test.cjs covers both actions. Growth duration unchanged. Live client rendering and playback unchecked. No task status changes.",
@@ -44035,6 +44881,7 @@
             "server/tests/temple-of-the-eye-full-inventory.test.cjs"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/11abcd97b9aa4af7a5b56587e1d78942/?from=7581&to=7585#t7583 shows scroll model 26903 at zoom 400, position [78, 126], cue 153 for 9955 ms. Reward lines checked in quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Main 21a2a1daa: #1175 restricts the earned portal to its owner and fixes quest-world registration. Riddle/energy progression, tutorial flow, rewards and the native completion wire remain implemented.",
             "The Enter the Abyss prerequisite is still substituted with Rune Mysteries, and the quest's tutorial remains simplified. Guardians of the Rift itself now exists on main; the older claim that the minigame is absent is obsolete. Requirements and objectives retain partial credit.",
             "Main 82657e165: #1652 Enter the Abyss is now a real prerequisite (legacy saves can still finish) and the 10 Runecraft requirement is enforced; #1640 the six objectives run end to end with named handlers, stage checks on every action, the Guardians of the Rift tutorial objects and reclaimable eye amulet/Abyssal incantation. Cell/barrier visuals and cosmetic rune guardians keep objectives partial.",
@@ -44725,6 +45572,7 @@
             "server/data/definitions/npc-dialogue-index.json"
           ],
           "devNotes": [
+            "Tree Gnome Village ceremony, normal world 389 rev 243 https://rsprox.com/recordings/b9e15fc81e874479a697afdb35598566/?from=1606&to=1676#t1606 . The 13 spoken lines use the recorded expressions and breaks. Completion uses cue 154 (5869 ms) and shows amulet 589 at zoom 400 and (78,128), also at https://rsprox.com/recordings/bdc5aca34f664dc28e6c6d86b05183b4/?from=2318&to=2321#t2320 . See tree-gnome-village-capture.test.cjs. Live playback and rendering unchecked.",
             "Ported in server/plugins/quests/quests/TreeGnomeVillage.Quest.js (transcript-driven variant selection, conditions and hand-ins); see the file header for documented gaps.",
             "The 'Tree Gnome Village' page in npc-dialogues.json carries 67 variants ('tree-gnome-king'); source ids/slugs from npc-dialogue-index.json.",
             "The warlord only drops orbs two and three after orb one is returned to the King; the third tracker's clue encodes a single-digit coordinate.",
@@ -46765,6 +47613,7 @@
             "server/plugins/quests/QuestRuntime.js"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/330b02ca0a9646df8d0e97fc3a0cac20/?from=7923&to=7927#t7925 shows completion model 1549 at zoom 400 and (78,128), jingle 154 lasting 5869 ms. Server coverage in quest-recorded-completion-scrolls.test.cjs. Live playback and rendering unchecked.",
             "Implemented: server/plugins/quests/quests/VampyreSlayer.Quest.js registers via registerQuest(api, {key: \"vampyre_slayer\", varpId: 178, questPoints: 3, xpRewards Attack 4,825}).",
             "Dialogue comes from the 'Vampyre Slayer' page in npc-dialogues.json (10 variants, first 'starting-off'); verify id slugs against npc-dialogue-index.json.",
             "Keep this as the reference sibling for the greenfield quests; Count Draynor kill credit lives in server/plugins/bosses/CountDraynor.plugin.js.",
@@ -46930,6 +47779,7 @@
             "server/plugins/quests/QuestRuntime.js"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/8f6aed1f6b034e76b626a22a85691089/?from=1712&to=1716#t1714 shows completion model 6636 at zoom 400, position (76, 128), jingle 152 for 6325 ms. Title and reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "PR #447 (bf3c8efb): ported in server/plugins/quests/quests/Wanted.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "No plugin exists yet; model the staged chase on server/plugins/quests/quests/BlackKnightsFortress.Quest.js and registerQuest in QuestRuntime.js.",
             "The 'Wanted!' page in npc-dialogues.json carries 47 variants ('starting-off'); source ids/slugs from npc-dialogue-index.json.",
@@ -47107,6 +47957,7 @@
             "server/tests/is-dying-is-a-field.test.cjs"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/6b87f4f9a07440109b34a2a519bc0eb6/?from=775&to=779#t777 shows completion model 2372 at zoom 400, position [77, 127], cue 154 for 5869 ms. Reward lines checked in quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Landed on tsps main in PR #198 (f17647f9): server/plugins/quests/quests/Watchtower.Quest.js is loaded by Quests.plugin.js and owns persisted quest stages, transcript variants/conditions, gameplay hooks, journal and completion rewards.",
             "Remaining parity: the tower ladder and Gu'Tanoth gate objects are not wired (the trellis, bushes, chest, lever, rock and skavid cave entrances are); the dark-cave fallback, the enclave cutscene and the crystal-on-pillar placement are not simulated (the lever completes the quest directly); the \"Gor cur\" skavid that teaches \"Ar\" is absent from the transcript dump, so the mad skavid accepts the three teachable words; guard gate/bridge/southern roles are best-effort from their spawn coordinates; the rock cake source and the bank-storage branches rely on the shared item/bank systems.",
             "PR #417 (78214015): the quest audit (#410) replayed all 73 ported quests; systemic fixes (ground-items.json loaded, onNpcDeath killer, scoped dialogue/condition/object hooks, rev-241 object ids, completion scroll) make this one completable by normal play.",
@@ -48716,6 +49567,7 @@
             "server/tests/zogre-flesh-eaters-capture.test.cjs"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/e56637e7af85445dae01523129a7e314/?from=2108&to=2112#t2110 shows completion model 4818 at zoom 400, position (73, 127), jingle 154 for 5869 ms. Title and reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Landed on tsps main in PR #198 (f17647f9): server/plugins/quests/quests/ZogreFleshEaters.Quest.js is loaded by Quests.plugin.js and owns persisted quest stages, transcript variants/conditions, gameplay hooks, journal and completion rewards.",
             "Superseded by the 2026-11-18 note below (the cutscene camera, entry event, barricade climb, stairs, doors, balm and prism sale are now played). Remaining parity: the Jiggig cutscene camera and the blackened-area entry event are not played; the barricade climb, cave stairs and tomb-door movement rely on the generic object/teleport plugins (only the door key check and its transcript are wired here); the cup of tea is a ground item, so pouring is wired through item-on-ground-item (plus a raw 4838 object fallback); Relicym's balm mixing and brutal-arrow fletching are not reproduced (only the reward unlocks); Slash Bash is spawned owner-only with no disease/despawn simulation; the \"grows weary\" flee/despawn message is not triggered; the black-prism 2,000 coin sale to Zavistic is not wired.",
             "PR #417 (78214015): the quest audit (#410) replayed all 73 ported quests; systemic fixes (ground-items.json loaded, onNpcDeath killer, scoped dialogue/condition/object hooks, rev-241 object ids, completion scroll) make this one completable by normal play.",
@@ -49032,6 +49884,7 @@
             "server/tests/keldagrim-ore-boatman.test.cjs"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/0aa6caa37b274465b89edc1f63b2a2e1/?from=4150&to=4154#t4152 shows completion model 4567 at zoom 400, position (78, 128), jingle 152 for 6325 ms. Title and reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Synced with tsps main e811aff0c (15 October 2026): Registered quest stages, transcript dialogue handlers, world objectives, journal and once-only completion rewards are implemented in the current quest module.",
             "Quest objectives remain partial where the module documents substituted puzzles, travel, followers or encounters; completion alone is not treated as full OSRS equivalence.",
             "Documented implementation limits: - The three book pages stay separate items; the combined \"Pages\" items (4572/4573) are never created. The page-3 rock drop and page-1 scorpion drop are guaranteed on the first success (the wiki says they may take several attempts); when the inventory is full the page is dropped on the ground as the transcript says. - The schematic-assembly puzzle interface is not simulated: \"Assemble\" on a schematic part consumes all four parts and grants the assembled schematic. - The gold helmet and golden cannonball are made with direct messages (\"Assemble\"/use gold bar on anvil/furnace); the cache's smithing/smelting interfaces have no Between a Rock recipes, so this is the documented fallback. - The cutscene has no scenes: choosing \"Yes.\" on \"Skip cutscene?\" fires the player immediately; the \"between-a-rock-golden-helmet-timer\" and \"between-a-rock-randomly-while-mining-gold\" page variants are replayed as messages (an 8-minute area timer in Dondakan's mine) and the mining taunts are skipped. The Avatar's health regeneration without enough gold ore is not simulated (it only changes the spawned level). - The post-quest granite-boot haggling uses an input step the runtime cannot run, so only the wear/not-wear branches answer.",
@@ -49203,6 +50056,7 @@
             "server/plugins/quests/cabinfever/Scenes.CabinFever.js"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/97b00d434af94c929067bd53a73e0584/?from=1391&to=1395#t1393 shows scroll model 7144 at zoom 400, position [77, 128], cue 152 for 6325 ms. Reward lines checked in quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "2026-11-20: Follow-up to #6312 quietly deregisters Cabin Fever's session-owned open lockers and swing ropes on logout, releasing the old Player references while preserving interrupted-swing landing recovery. Real requestLogout/World.process regression coverage in server/tests/qh728-q009.test.cjs exercises pending-open cancellation, both open locker forms across same-name new Player sessions, ObjectManager/World removal and PlayerSave snapshot/apply bootstrap recovery; the affected file passes 26 tests including existing quest-route cases. No new timing, rendering or capture-parity claim; disk-backend and native walkthrough verification are not included in this follow-up. Existing task statuses and generated dialogue data are unchanged.",
             "Synced with tsps main e811aff0c (15 October 2026): Registered quest stages, transcript dialogue handlers, world objectives, journal and once-only completion rewards are implemented in the current quest module.",
             "Quest objectives remain partial where the module documents substituted puzzles, travel, followers or encounters; completion alone is not treated as full OSRS equivalence.",
@@ -49497,6 +50351,7 @@
             "server/tests/lunar-diplomacy-issue-7786.test.cjs"
           ],
           "devNotes": [
+            "Rev 242 normal world https://rsprox.com/recordings/7539c31931d0430dbba4779a72d1d18c/?from=2944&to=2948#t2946 shows completion model 10581 at zoom 400, position (78, 128), jingle 154 for 5869 ms. Title and reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "PR #462 (b0ba9f98): ported in server/plugins/quests/quests/Contact.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "No plugin exists yet; model the dungeon-trap route and boss on server/plugins/quests/quests/PrinceAliRescue.Quest.js.",
             "The 'Contact!' page in npc-dialogues.json carries 24 variants ('starting-out-talking-to-the-high-priest'); source ids/slugs from npc-dialogue-index.json.",
@@ -49702,6 +50557,7 @@
             "server/tests/darkness-of-hallowvale-hassle.test.cjs"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/98a0c03b270e49ae9ebe7c38440a82ff/?from=6850&to=6854#t6852 shows completion model 9661 at zoom 400, position (78, 117), jingle 154 for 5869 ms. Title and reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Synced with tsps main e811aff0c (15 October 2026): Registered quest stages, transcript dialogue handlers, world objectives, journal and once-only completion rewards are implemented in the current quest module.",
             "Quest objectives remain partial where the module documents substituted puzzles, travel, followers or encounters; completion alone is not treated as full OSRS equivalence.",
             "Historical implementation limits from the October checkpoint (superseded where later notes record fixes): - The Meiyerditch rooftop maze is approximated. The route objects that are placed (pots/door key, wall ladders, locked shortcut door, rocky surface, barricade, ladder repair) are wired where the cache places them, but the rooftop jumps, crawl walls, tightropes and push-walls are not simulated; the barricade opens straight onto the Drakan walls. The old diary/bed beat is skipped: this cache revision has no bed transcript object and no old diary item. - The vyrewatch do not patrol or notice the player; the \"being noticed\" encounter plays on Talk-to during the contact phase. The tithe costs 6 hitpoints, fighting only damages and ends the chat (no mine punishment), and the distraction succeeds deterministically at 40+ Thieving. - The Meiyerditch mine punishment (\"Send me to the mines!\") is not implemented; its transcripts are marked unavailable in the dump. Daeyalt ore and the mine cart exist but are not part of the verifier route. - The fireplace only has Look-at on the cache object; the knife/sickle interactions are item-on-object. The inner laboratory door is a state check rather than a real door swap, and the laboratory stairs teleport. - Sketches need the player near the marked approach (north 3556,3379, west 3522,3357, south 3572,3331); a short guidance line is sent when using charcoal on papyrus away from all three (the wiki page has no line for that case). - The quest's skill requirements (Construction 5, Mining 20, Thieving 22, Agility 26, Crafting 32, Magic 33, Strength 40) are not enforced, matching the other quest plugins. Only In Aid of the Myreque completion gates the start, so the shared Veliaf is not stolen from that quest. - The post-quest shortcut doors and the tome's three 2,000 XP charges are not simulated; the tome is handed over as the 3-charge item.",
@@ -50519,6 +51375,7 @@
             "server/tests/elvarg-gone-once-slain.test.cjs"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/7746f46d78154600ae6a04453de1c1a0/?from=913&to=917#t915 shows completion model 11279 at zoom 400, position [75, 125], cue 152 for 6325 ms. Reward lines checked in quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "2026-12-21, fix/oracle-riddle (#784) — The Oracle’s map riddle uses two four-line verses and the recorded expressions. Chat history keeps one line per speech. Normal rev 243 https://rsprox.com/recordings/9105ee12712c45c9a9b914fc02b94c1b/?from=2776&to=2802#t2788. Covered by f2p-adventure-parity.test.cjs. Live rendering unverified.",
             "2026-12-21, fix/thalzar-inscription (#784) — Thalzar’s chest inscription uses the recorded 3, 4 and 3 lines in box 229. Chat history keeps spaces and the 200-character limit. Normal rev 243 https://rsprox.com/recordings/9105ee12712c45c9a9b914fc02b94c1b/?from=2889&to=2937#t2911. Covered in f2p-adventure-parity.test.cjs. Live rendering unverified.",
             "2026-12-21, fix/klarense-sale (#784) — The Lady Lumbridge sale matches the expressions and line breaks in https://rsprox.com/recordings/654dcbf7620f4d91ac9750ce95749130/?from=11221&to=11263#t11242 and https://rsprox.com/recordings/654dcbf7620f4d91ac9750ce95749130/?from=11264&to=11302#t11299 (normal rev 243). A stale offer cannot show a false sale confirmation. Covered by f2p-adventure-parity.test.cjs. Interrupted payments are server safeguards. Live rendering and refusal expressions unverified.",
@@ -51288,6 +52145,7 @@
             "server/plugins/quests/fairytaleii/Journal.FairytaleIICureAQueen.js"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/bd5a527fbe1c408c8bb1e6e1f34b54b9/?from=9181&to=9185#t9183 shows completion model 9021 at zoom 400, position (78, 128), jingle 154 for 5869 ms. Title and reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "PR #447 (bf3c8efb): ported in server/plugins/quests/quests/FairytaleIICureAQueen.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "No plugin exists yet; model the multi-plane investigation on server/plugins/quests/quests/RestlessGhost.Quest.js and the fairy-ring/portal content.",
             "The 'Fairytale II - Cure a Queen' page in npc-dialogues.json carries 31 variants ('starting-off-talking-to-martin'); source ids/slugs from npc-dialogue-index.json.",
@@ -52241,6 +53099,7 @@
             "server/tests/fremennik-isles-window-tax.test.cjs"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/41540016e140460593ad99f3313e1091/?from=8142&to=8146#t8144 shows completion model 10828 at zoom 400, position (78, 125), jingle 152 for 6325 ms. Title and reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Synced with tsps main e811aff0c (15 October 2026): Registered quest stages, transcript dialogue handlers, world objectives, journal and once-only completion rewards are implemented in the current quest module.",
             "Quest objectives remain partial where the module documents substituted puzzles, travel, followers or encounters; completion alone is not treated as full OSRS equivalence.",
             "Documented implementation limits: - King Sorvott, Mawnis, Kjedelig and Trogen are played through this plugin's own Talk-to interception because their quest variants are not indexed to their NPC ids; their post-quest own-page dialogues still play when this plugin returns no variant (indexed NPCs only). - The window/beard tax's number-entry step is absent, so the \"right amount\" condition is answered true and the too low/high ones false. - The tax bag is tracked in the persisted \"quest.the_fremennik_isles.tax\" attribute and mirrored onto the 5 cache tax bag items (0/10k/20k/29k thresholds); its Check option prints the exact wiki line. - Thorkel's alternative ore hand-in (starting-off-ore-delivery-talking-to- thorkel) is not wired to consume ore; the King's hand-in is the path. - The Ice Troll King (5822) has no spawn in npc-spawns.json: he, his lair's copy, his corpse and his head are server/plugins/quests/fremennikisles/King.FremennikIsles.js (2026-12-22 note). - The stump shield recipe enforces current Woodcutting level 56 (the shop path does not need it); rope spinning enforces Crafting 30 with a system message. The chest, splitting, curing and shield-making steps use short system messages where the wiki transcript has no line. - The weapon/shield \"hands free\" check follows Cold War: WEAPON_SLOT and SHIELD_SLOT empty. ponytail: the tax input step is approximated as above; the upgrade path is the real interface if that is ever added.",
@@ -52762,6 +53621,7 @@
             "server/plugins/quests/QuestRuntime.js"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/73c0ea1a269647479dd50a5ad3b60340/?from=2006&to=2010#t2008 shows scroll model 4081 at zoom 400, position [78, 128], cue 152 for 6325 ms. Reward lines checked in quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "PR #462 (b0ba9f98): ported in server/plugins/quests/quests/HauntedMine.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "No plugin exists yet; model the mine routing and ghost boss on server/plugins/quests/quests/RestlessGhost.Quest.js.",
             "The 'Haunted Mine' page in npc-dialogues.json carries 29 variants ('starting-out'); source ids/slugs from npc-dialogue-index.json.",
@@ -53823,6 +54683,7 @@
             "server/plugins/quests/akd/Riddles.AKingdomDivided.js"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/9405d6837b8244138374f753124a1f84/?from=16078&to=16082#t16080 shows completion model 25821 at zoom 400, position (78, 128), jingle 153 for 9955 ms. Title and reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Synced with tsps main e811aff0c (15 October 2026): Registered quest stages, transcript dialogue handlers, world objectives, journal and once-only completion rewards are implemented in the current quest module.",
             "The implemented objective chain and completion/reward flow are reconciled with the current quest module.",
             "Main 3b61a15a8 (6 November 2026): #2481 Stop A Kingdom Divided's lamps being unlimited. Existing completion credit and documented limitations are retained unless explicitly updated below.",
@@ -54416,6 +55277,7 @@
             "server/tests/lunar-ore-pickaxe.test.cjs"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/cdf581c9ff7e4d6c9784e8fa5ba8e80b/?from=7040&to=7044#t7042 shows completion model 9084 at zoom 400, position [77, 128], cue 152 for 6325 ms. Reward lines checked in quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Synced with tsps main e811aff0c (15 October 2026): Registered quest stages, transcript dialogue handlers, world objectives, journal and once-only completion rewards are implemented in the current quest module.",
             "Quest objectives remain partial where the module documents substituted puzzles, travel, followers or encounters; completion alone is not treated as full OSRS equivalence.",
             "Historical implementation limits from the October checkpoint (superseded where later notes record fixes): - Minigames are chatbox/dialogue driven, not simulated: the woodcutting race, the hurdle race, the dice game, the number sequences, the memory path and the emote mimic complete after the transcript conversation (documented per NPC); no dream puff/platform/dice/number object is stepped on. - The Dream World NPCs are spawned owner-only on the z=2 map where the dream scenery actually sits; the static z=0 Ethereal spawns in npc-spawns.json are never reachable from the entry. The spring platforms ferry between the centre island and each challenge island (and back), but no dream puff or dice/number object is stepped on. - npc-spawns.json has Baba Yaga at (2450,4647) instead of her chicken house (2088,3931) and has no Lady Zay navigator (3861) at all, so the quest spawns owner-only copies of both for the player while it is running (one navigator per ship, moved to the Lunar Isle deck at stage 125). - Me is a normal owner-only spawn beside the central island rather than a scripted arena fight; the lectern teleports back to Lunar Isle. - The Lunar Isle mine stalagmites are mined directly (no Mining XP/level roll); lunar bars are smithed on any anvil with a hammer, no Smithing interface. - Suqah leather is crafted through a chatbox menu with a needle; thread is not consumed. Hides/tiara/tooth still come from the existing Suqah drop table. - The Pirate's Cove jinx symbols can be rubbed from any cannon/wallchart/chest/ support/crate on either ship deck, one symbol per object; the wiki's exact five tiles are not enforced. - The \"no Seal of Passage\" teleport-off-Lunar-Isle rule, the boat cutscenes, the town-entry cutscene and the Astral Altar permission messages are not played. - Crew members the wiki gives no \"before setting sail\" variant fall back to their \"after sailing in a circle\" lines while the ship is still at Pirates' Cove. - The emerald lantern can be lit with a tinderbox straight from the frame (the wiki's unlit-lantern oil step is not simulated), and Baba Yaga's \"anything to trade\" menu action opens no shop. - Baba Yaga's/Meteora's/Selene's alternative topics and the full replacement item flow are reachable but not every alt line is exercised.",
@@ -54587,6 +55449,7 @@
             "server/plugins/quests/QuestRuntime.js"
           ],
           "devNotes": [
+            "Rev 242 normal world https://rsprox.com/recordings/d53c688b24434f6e8f477502f0e8de91/?from=2643&to=2647#t2645 shows completion model 29898 at zoom 400, position (78, 127), jingle 152 for 6325 ms. Title and reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "PR #462 (b0ba9f98): ported in server/plugins/quests/quests/MeatAndGreet.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "Missing entirely: status is todo and no MeatAndGreet.plugin.js exists. Model the file on CooksAssistant.plugin.js (item hand-ins) and RomeoAndJuliet.plugin.js.",
             "Transcript page \"Meat and Greet\" is present in server/data/definitions/npc-dialogues.json (44 variants, first \"starting-out-talking-to-emelio\"); npc-dialogue-index.json keys each cache npc id to that page/variant, so selectVariant must branch on npcId + quest stage.",
@@ -55005,64 +55868,342 @@
             "searchHints": [
               "text:One Small Favour"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "881967cbc1a821842c20de8f2071c316ea2b3e46",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
-            "wikiConflicts": [],
+            "wikiConflicts": [
+              "Sanfew: the transcript offers \"A dwarf I know wants to become an initiate.\" from his first menu on; live only once \"Do you accept dwarves?\" has been asked (e7f12737 t1911-t1923, fc1f7ab9 t1892-t1904).",
+              "The Apothecary: the transcript has one conversation from the herbal tincture to the smashed pot; live lets a player who left it before the pot is smashed ask for the salts again (e7f12737 t1406-t1433).",
+              "Johanhus: the transcript's welcome ends \"We have no quarrel with a fellow brother.\"; live's does not (all five recordings).",
+              "Rewards: the page lists no Smithing XP; the recordings pay 333 for the pillar (c5626bac t673, 7f3bb30e t4443) and 333 or 334 for the directionals (c5626bac t696, 7f3bb30e t4425)."
+            ],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising One Small Favour core flows, refusal/failure states, and logout/recovery edge cases."
+                "Ask Captain Shanks to take the axe, before and after he has refused.",
+                "Refuse each favour once, and ask each NPC again while their favour is open.",
+                "Drop, bank and lose each quest item, then ask for another: the blunt axe, the tincture, both mattresses, the oxide, the scroll, the vane parts, the weather report, the salts, the cages, the sharpened axe, the log.",
+                "Talk to each NPC who hands something over with a full inventory.",
+                "Teleport, log out and die during the sculpture scene, both casts and the light switch; leave the Slagilith for five minutes; read the scroll with it up.",
+                "Break a gem while cutting it and buy a second red topaz; then mend the pillar.",
+                "Open the journal after both lamps."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "audit": {
+                  "ref": "docs/quests/one-small-favour/README.md",
+                  "date": "2026-12-25"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:e7f127373dd146d79ac1b1603ea7f384",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-19",
+                    "worldActivity": "normal world 407",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 416 from 0 to 80: 5 on \"Yes.\" with the start message (t410), 10 (t527), 20 (t653), 25 (t773), 45 (t950), 50 (t1068), 55 (t1200), 60 (t1289), 62 (t1375), 63 (t1433), 65 (t1468), 70 (t1612), 75 (t1805), 80 (t1975)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e7f127373dd146d79ac1b1603ea7f384/?from=380&to=2010"
+                  },
+                  {
+                    "id": "rsprox.com:fc1f7ab9c36e4a679f535cbdc740a0b3",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-20",
+                    "worldActivity": "normal world 452",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 416 from 0 to 115: 84 with the tea (t2268), 86 (t2346), 88 (t2418), 90 (t2565), 95 (t2724), 100 with the search (t2800), 105 (t2910), 110 (t3115), 115 (t3279)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/fc1f7ab9c36e4a679f535cbdc740a0b3/?from=380&to=3290"
+                  },
+                  {
+                    "id": "rsprox.com:a21ec6dbc3d6490bac21c937a4a143b1",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-17",
+                    "worldActivity": "normal world 409",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 416 from 0 (t5262) to 145 (t9515), and varp 417 for the eight lights (t8921-t9100)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/a21ec6dbc3d6490bac21c937a4a143b1/?from=5230&to=9520"
+                  },
+                  {
+                    "id": "rsprox.com:7f3bb30ef5774ffe830869429df59511",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 352",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 416 from 115 to 285: 120 (t2750), 125 with the eighth light's own box (t2941), 130 (t2973), 150 (t3914), 152 (t3973), 155 (t3980), 160 (t4019), the vane's 175 to 185 (t4294-t4531), 280 (t6427), 285 (t6440). Varp 417: the lights, the vane, bit 19 as the directionals are mended (t4425, 334 XP), bit 17 as the pillar is (t4443, 333 XP)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/7f3bb30ef5774ffe830869429df59511/?from=2700&to=6450"
+                  },
+                  {
+                    "id": "rsprox.com:c5626bac1a624b5ba2c357712bce254c",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-17",
+                    "worldActivity": "normal world 410",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 416 from 145 (t28) to 285 (t2864); varp 417 for the vane (bit 17 with the pillar t673, bit 19 with the directionals t696, to t777) and the lamps (t2854, t2864)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/c5626bac1a624b5ba2c357712bce254c/?from=1&to=2870"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "Stage 15 (Captain Shanks) is the Wiki's and Quest Helper's: no public recording.",
+                  "The start's requirements are the Wiki's, boosts counting; the refusal's words are ours.",
+                  "Ordinary talks still lack busy (varbit 12393).",
+                  "A gang member's kill moves varp 416 a tick before its drop and the Slagilith's a tick after (c5626bac t1391, t185); here both move with the drop.",
+                  "The eighth light's box and the last vane part's, left another way than by their continue, settle 125 and 185 too: ours, no public recording."
+                ],
+                "notes": "The stages of varp 416 and the bits of varp 417 are set on the recorded lines and boxes. Saves from before the live stages are moved to them once, at login."
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "audit": {
+                  "ref": "docs/quests/one-small-favour/README.md",
+                  "date": "2026-12-25"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:e7f127373dd146d79ac1b1603ea7f384",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-19",
+                    "worldActivity": "normal world 407",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Yanni's start to Sanfew's deal by the shortest way; the Apothecary asked again at 62 (t1406-t1433) and his empty boxes (t1385, t1400, t1404); Sanfew's menu before and after \"Do you accept dwarves?\" (t1911-t1923)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e7f127373dd146d79ac1b1603ea7f384/?from=380&to=2010"
+                  },
+                  {
+                    "id": "rsprox.com:fc1f7ab9c36e4a679f535cbdc740a0b3",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-20",
+                    "worldActivity": "normal world 452",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same way, on to Bleemadge, Arhein, Phantuwti, Cromperty, Tindel and Rantz (t2331-t3282)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/fc1f7ab9c36e4a679f535cbdc740a0b3/?from=380&to=3290"
+                  },
+                  {
+                    "id": "rsprox.com:a21ec6dbc3d6490bac21c937a4a143b1",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-17",
+                    "worldActivity": "normal world 409",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same way with more answers: Brian (t5545-t5585), Hammerspike (t6780-t6851); Arhein met for the first time (t7439-t7455)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/a21ec6dbc3d6490bac21c937a4a143b1/?from=5230&to=9520"
+                  },
+                  {
+                    "id": "rsprox.com:7f3bb30ef5774ffe830869429df59511",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 352",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Gnormadium to Yanni's finish; Cromperty straight to his questions (t3442-t3451); Petra's talk left and had again (t3984-t4022)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/7f3bb30ef5774ffe830869429df59511/?from=2700&to=6450"
+                  },
+                  {
+                    "id": "rsprox.com:c5626bac1a624b5ba2c357712bce254c",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-17",
+                    "worldActivity": "normal world 410",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Petra to Yanni's finish, with Phantuwti's \"You're talking in riddles\" answer (t374-t411)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/c5626bac1a624b5ba2c357712bce254c/?from=1&to=2870"
+                  },
+                  {
+                    "id": "rsprox.com:c5ebcfaaf93d46f9bb935590bfaf8742",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-10",
+                    "worldActivity": "normal world 309",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Not this quest: Cromperty's \"So what have you invented?\" and his teleport offer, which are on this quest's page too (t16139-t16209)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/c5ebcfaaf93d46f9bb935590bfaf8742/?from=16100&to=16399"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "Refusals, the talks with a favour still open, and every lost-item talk are the Wiki's: no public recording.",
+                  "419 lines of the page carry their recorded chat animation; the others keep the default 589.",
+                  "Sanfew's first option is \"Chat regarding Eadgar.\" on live (e7f12737 t1902); here it has the words of his own page.",
+                  "With Current Affairs under way or done, Arhein's menu has \"I think I might have misplaced that duck.\" and \"More options...\" (fc1f7ab9 t2502, 7f3bb30e t4670); not built.",
+                  "The jungle forester's menu differs from recording to recording (e7f12737 t508, fc1f7ab9 t511); what decides it is not known, and one form is built.",
+                  "Moving away, another chatbox, a modal on any target or a prompt answered even in the same turn ends the old action. Creation menus stay mounted without a second open event. Ours, no public recording."
+                ],
+                "notes": "The words are the Wiki transcript's, with live's where two lines differ, and its breaks in the seven lines, and opening space in the one, that wrap otherwise (7f3bb30e t4765, t5407; a21ec6db t6267, t6397, t7073, t7504, t8171, t7919). The recordings agree on every chat animation. The Apothecary's \"No, I can... I can order plenty\" is the newer wording (e7f12737, fc1f7ab9); a21ec6db t6452 has the transcript's."
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "audit": {
+                  "ref": "docs/quests/one-small-favour/README.md",
+                  "date": "2026-12-25"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:e7f127373dd146d79ac1b1603ea7f384",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-19",
+                    "worldActivity": "normal world 407",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The blunt axe and the tincture given with the continue of their boxes (t527, t1375); Brian and Horvik taking theirs (t653, t1289)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e7f127373dd146d79ac1b1603ea7f384/?from=380&to=2010"
+                  },
+                  {
+                    "id": "rsprox.com:fc1f7ab9c36e4a679f535cbdc740a0b3",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-20",
+                    "worldActivity": "normal world 452",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Guthix rest (t2263-t2268); the sculpture's camera from 2608,9834 (t2774-t2788), busy from t2780 and clicks dropped meanwhile; the note (t2800)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/fc1f7ab9c36e4a679f535cbdc740a0b3/?from=380&to=3290"
+                  },
+                  {
+                    "id": "rsprox.com:a21ec6dbc3d6490bac21c937a4a143b1",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-17",
+                    "worldActivity": "normal world 409",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The camera again, the walk going on after it (t7773-t7792); the eight lights (t8921-t9104); the switch (t9131-t9146)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/a21ec6dbc3d6490bac21c937a4a143b1/?from=5230&to=9520"
+                  },
+                  {
+                    "id": "rsprox.com:7f3bb30ef5774ffe830869429df59511",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 352",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The lights and the switch (t2770-t2990), busy at t2959-t2990; both casts (t3912-t3984), the second hitting the wall (t3980); the roof climbs (t4332-t4553); the scroll read with Petra out (t3985); the vane and the anvil (t4345-t4531); the gang (t4969-t5005); pot lids and the airtight pot (t5336-t5366); the hand-ins to the end."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/7f3bb30ef5774ffe830869429df59511/?from=2700&to=6450"
+                  },
+                  {
+                    "id": "rsprox.com:c5626bac1a624b5ba2c357712bce254c",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-17",
+                    "worldActivity": "normal world 410",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Both casts and the Slagilith (t21-t241), busy at t22-t33 and t189, the second hitting the wall (t196); the roof climbs (t510-t794); the vane and the anvil (t535-t777); the gang (t1377-t1426); the airtight pot (t1645); Horvik's, Seth's, Brian's and the forester's hand-ins (t1741-t2622)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/c5626bac1a624b5ba2c357712bce254c/?from=1&to=2870"
+                  },
+                  {
+                    "id": "466",
+                    "visibility": "public",
+                    "revision": 233,
+                    "captureDate": "2025-09-11",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Not this quest, complete at login: the lid slid onto the pot in both click orders (t2146, t2273, t2662, t3672); Open on the airtight pot with room (t2267) and with a full pack (t2468)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/466"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "The Wiki's stepwise herb-tea mixes are not built; heating a bowl or cup of water, and its message, are ours.",
+                  "The hot water poured into a cup comes two ticks after the click here; the recordings show one (fc1f7ab9 t2264) and two (a21ec6db t7228).",
+                  "No public recording of replacement gems, spare vane parts or full packs at hand-outs. Here a full pack sends the item to the floor. Missing coins or cages end the sale without a handover. Only the gem offered can be sold, while still needed and in stock.",
+                  "The Slagilith goes after exactly five minutes, the longest the Wiki's \"within 5 minutes\" allows.",
+                  "The far sides of the area that starts the sculpture scene, and the scroll's message with the Slagilith up, are inferred.",
+                  "A teleport, a death, a logout, another chat or a window opened in the middle of a scene ends it with nothing left behind: ours, no public recording.",
+                  "What a hand-in takes is checked again as its box is continued, and a lost item (a lamp and a chicken cage too) is replaced only for a player who has it nowhere, and paid for only then: ours.",
+                  "A Smithing boost that runs out during the hammering, or an Agility one during the climb, stops it, and a second click meanwhile does nothing: ours.",
+                  "Smithing XP of 333.3 for the pillar and for the directionals is inferred from 333 and 334 in the recordings."
+                ],
+                "notes": "Items change hands on the recorded continue. The sculpture scene, the casts and the switch send busy (varbit 12393) and ignore clicks. The sculpture sets it one tick after the camera starts."
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "audit": {
+                  "ref": "docs/quests/one-small-favour/README.md",
+                  "date": "2026-12-25"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:7f3bb30ef5774ffe830869429df59511",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 352",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The key ring and two lamps with 280 (t6427); the scroll: the mahogany log at zoom 400 at 78,128, jingle 154, five reward lines; both lamps on Runecraft, 10,000 XP each (t6432, t6440)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/7f3bb30ef5774ffe830869429df59511/?from=2700&to=6450"
+                  },
+                  {
+                    "id": "rsprox.com:c5626bac1a624b5ba2c357712bce254c",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-17",
+                    "worldActivity": "normal world 410",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same finish (t2837), and the lamps on Herblore and Firemaking (t2854, t2864)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/c5626bac1a624b5ba2c357712bce254c/?from=1&to=2870"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "The journal's lines come from one recorded run that is not on the public sites; the journal after both lamps is ours.",
+                  "Cromperty's second scroll costs 100 coins in his words; the transcript has no step that hands it over, so when it changes hands is ours. A lamp dropped and given back by Yanni is the Wiki's, in our words: no public recording.",
+                  "The order of the completion's packets was not compared."
+                ],
+                "notes": "The quest counts as complete at 285, with the second lamp, as the Wiki has it for King's Ransom and Swan Song."
               }
             ]
           }
@@ -55099,6 +56240,7 @@
             "server/tests/poison-waste-tar.test.cjs"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/2325d95e5ef64b31aebeca3c6ba4ca78/?from=6601&to=6605#t6603 shows completion model 28577 at zoom 400, position (78, 128), jingle 152 for 6325 ms. Title and reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "PR #447 (bf3c8efb): ported in server/plugins/quests/quests/PathOfGlouphrie.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "Missing entirely: status is todo and no ThePathOfGlouphrie.plugin.js exists. Model the file on DragonSlayer.plugin.js and GoblinDiplomacy.plugin.js.",
             "Transcript page \"The Path of Glouphrie\" is present in server/data/definitions/npc-dialogues.json (34 variants, first \"the-king-s-little-dumpling-talking-to-king-bolren\"); npc-dialogue-index.json keys each cache npc id to that page/variant, so selectVariant must branch on npcId + quest stage.",
@@ -55643,6 +56785,7 @@
             "server/tests/regicide-obstacles.test.cjs"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/f62310d81d9a4cc683d168777d967000/?from=3107&to=3111#t3109 shows completion model 3237 at zoom 400, position [79, 127], cue 154 for 5869 ms. Reward lines checked in quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Landed on tsps main in PR #198 (f17647f9): server/plugins/quests/quests/Regicide.Quest.js is loaded by Quests.plugin.js and owns persisted quest stages, transcript variants/conditions, gameplay hooks, journal and completion rewards.",
             "Remaining parity: the King's Messenger now spawns only once Underground Pass is complete and Regicide has not started (PR #233, 92eec687); the Regicide NPCs are not in npc-spawns.json, so the King's Messenger is owner-spawned on login while the rest must be spawned by content/admin tools; the Isafdar traps, the Tyras guard fight and the fractionalising still minigame are not simulated (a crossing advances the guard stage and a barrel of coal tar on the still gives naphtha directly); Arianwyn is met by talking to him rather than a zone ambush; completion happens on the hand-over message, so the king's remaining lines are skipped.",
             "PR #233 (92eec687) checks the registered Underground Pass quest's completion before spawning the King's Messenger; the start requirements (Underground Pass, Crafting 10, Agility 56) are shown in the journal, and the unspawned quest NPCs still need adding before entry is done.",
@@ -55806,6 +56949,7 @@
             "server/tests/qh728-q098.test.cjs"
           ],
           "devNotes": [
+            "Islwyn completion shows the partly used reward. Normal rev 243 bow captures https://rsprox.com/recordings/16239b636be34ded8f45b7264502c931/?from=6600&to=6635#t6627 and https://rsprox.com/recordings/8b0b189ed5934cf3a6957801b7901680/?from=3075&to=3098#t3093 show 23983 at zoom 400 and (77,127), Access to Crystal Equipment and cue 154 for 5869 ms. roving-elves-reward.test.cjs checks both grants. Shield display follows the granted item by inference. Live rendering and playback unchecked.",
             "PR #447 (bf3c8efb): ported in server/plugins/quests/quests/RovingElves.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "Missing entirely: status is todo and no RovingElves.plugin.js exists. Model the file on DragonSlayer.plugin.js.",
             "Transcript page \"Roving Elves\" is present in server/data/definitions/npc-dialogues.json (19 variants, first \"roving-elves-talking-to-islwyn-or-eluned\"); npc-dialogue-index.json keys each cache npc id to that page/variant, so selectVariant must branch on npcId + quest stage.",
@@ -55974,6 +57118,7 @@
             "server/tests/remaining-miscellania-parity.test.cjs"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/7077741c4fef4651b3aa9f4692a20b6e/?from=4750&to=4754#t4752 shows scroll model 7959 at zoom 400, position (78,128), cue 152 for 6325 ms. Reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Synced with tsps main e811aff0c (15 October 2026): Registered quest stages, transcript dialogue handlers, world objectives, journal and once-only completion rewards are implemented in the current quest module.",
             "Quest objectives remain partial where the module documents substituted puzzles, travel, followers or encounters; completion alone is not treated as full OSRS equivalence.",
             "Documented implementation limits: - No cutscene or instance engine: the two \"(cutscene begins)\" teleports play their transcript in place, and the Giant Sea Snake is an owner-only spawn in the shared boss room rather than an instance (killing it despawns it). - Doors 15204, steam-vent/rockfall damage while walking, the lift manual's read text and the \"approaching the first fire remains\" line are not implemented (no walk-over hook/interface in scope). - \"the burnt diary\" Read shows the wiki diary text as a book; nothing in the cache is read for its [] page count beyond the item id. - The \"(Continues with Changing heirs dialogue.)\"/relationship continuation markers close the chat instead of replaying Throne of Miscellania's page. - Throne of Miscellania's Advisor Ghrim action q1HFEt still says \"Royal Trouble is not yet available on this world.\"; this plugin's Ghrim selector returns the Royal Trouble menu at stage 0 instead, so the message is never reached (shared change would be needed to remove it). - Fisherman Frodi has no Royal Trouble transcript variant in the pack, so only Gunnhild, Leif and Magnus advance the theft investigation. - The 20,000 coins are handed over by Queen Sigrid's transcript action (oTxB6D), matching OSRS; the completion scroll lists them as a reward line.",
@@ -56147,6 +57292,7 @@
             "server/plugins/npcs/NpcDialogues.plugin.js"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/1fa1d651aa3b43d8af911c5aaafdb3c0/?from=2494&to=2498#t2496 shows scroll model 6714 at zoom 400, position [76, 128], cue 152 for 6325 ms. Reward lines checked in quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "2026-11-20: Follow-up to #6285 preserves a paid pressure-barrel operation across saves during its two-tick presentation: a saved pending marker settles at login, while connected stage and control varbits retain the existing delay. Fever-spider bodies now require the completed instruction at stage15 while the quest is incomplete, matching https://oldschool.runescape.wiki/w/Rum_Deal. Eleven selected tests in server/tests/rum-deal-capture.test.cjs pass, including actual JSON save/flush/load at delays0/1/2 with autosave and logout, actual NPC drop-table stages, unchanged captured lever timing and recovery guards. No native walkthrough or new retail timing capture; old already-lost saves lack evidence for automatic recovery. Existing task statuses and broader parity limits are unchanged.",
             "Landed on tsps main in PR #198 (f17647f9): server/plugins/quests/quests/RumDeal.Quest.js is loaded by Quests.plugin.js and owns persisted quest stages, transcript variants/conditions, gameplay hooks, journal and completion rewards.",
             "Remaining parity: the intro cutscene camera/transform, the grow-cutscene and the fishing roll are text/state only; the blindweed growth is a flat 60s timer instead of the real farming tick cycle; the bailing bucket named in the issue belongs to Fishing Trawler, not this quest (the reference uses a plain bucket); 50% Luke and the gate are handled by NPC dialogue + a one-tile pass-through rather than the reference's object swap; zombie swabs only play the six insult variants (roam-away/re-intimidate are not fired); the Fishing spot uses NPC 635 (the only spot spawned on Braindeath Island in this cache).",
@@ -56434,6 +57580,7 @@
             "server/plugins/quests/QuestRuntime.js"
           ],
           "devNotes": [
+            "Rev 242 normal world https://rsprox.com/recordings/55eb951085de40f1bdfe8a34ded7649e/?from=8076&to=8080#t8078 shows completion model 31081 at zoom 400, position (78, 128), jingle 153 for 9955 ms. Title and reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "PR #462 (b0ba9f98): ported in server/plugins/quests/quests/ShadowsOfCustodia.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "Missing entirely: status is todo and no ShadowsOfCustodia.plugin.js exists. Model the file on RomeoAndJuliet.plugin.js and RestlessGhost.plugin.js.",
             "Transcript page \"Shadows of Custodia\" is present in server/data/definitions/npc-dialogues.json (45 variants, first \"parents-anguish-reading-the-noticeboard\"); npc-dialogue-index.json keys each cache npc id to that page/variant, so selectVariant must branch on npcId + quest stage.",
@@ -57112,6 +58259,7 @@
             "server/plugins/quests/undergroundpass/Talk.UndergroundPass.js"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/8034ff95a06a4edab1d5749a82a9639f/?from=3850&to=3854#t3852 shows completion model 1492 at zoom 400, position (78, 128), jingle 152 for 6325 ms. Title and reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Landed on tsps main in PR #198 (f17647f9): server/plugins/quests/quests/UndergroundPass.Quest.js is loaded by Quests.plugin.js and owns persisted quest stages, transcript variants/conditions, gameplay hooks, journal and completion rewards.",
             "Remaining parity: the pass tile map is not reproduced, so obstacle interactions show the transcript words and advance the stage instead of teleporting; the unicorn boulder is folded into the smashed cage; the grid-tile maze, Iban's bolt pattern and the soulless bite damage are not simulated. Source: LostCity quest_upass (pinned in issue #196).",
             "PR #417 (78214015): the quest audit (#410) replayed all 73 ported quests; systemic fixes (ground-items.json loaded, onNpcDeath killer, scoped dialogue/condition/object hooks, rev-241 object ids, completion scroll) make this one completable by normal play.",
@@ -57640,6 +58788,7 @@
             "server/tests/smoke-overlay.test.cjs"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/76ed4c1bc7d24db79b4ea413ff6be017/?from=5114&to=5118#t5116 shows completion model 4675 at zoom 400, position (78, 125), jingle 153 for 9955 ms. Title and reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Missing entirely: status is todo and no DesertTreasureI.plugin.js exists. Model the file on DragonSlayer.plugin.js (four dungeons and four bosses).",
             "Transcript page \"Desert Treasure I\" is present in server/data/definitions/npc-dialogues.json (108 variants, first \"enchanting-the-mirrors-talking-to-asgarnia-without-the-required-quests\"); npc-dialogue-index.json keys each cache npc id to that page/variant, so selectVariant must branch on npcId + quest stage.",
             "registerQuest needs varpId, startedValue and completionValue; this slice carries no varp ids, so read the quest's VarPlayer from RuneLite VarPlayerID or the cache before calling it (never reuse another quest's varp).",
@@ -57811,6 +58960,7 @@
             "server/tests/dream-mentor-cyrisus-bank.test.cjs"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/5ec3ef854ec5496cb5149b778364657c/?from=4467&to=4471#t4469 shows completion model 11154 at zoom 400, position (77, 128), jingle 152 for 6325 ms. Title and reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Synced with tsps main e811aff0c (15 October 2026): Registered quest stages, transcript dialogue handlers, world objectives, journal and once-only completion rewards are implemented in the current quest module.",
             "Quest objectives remain partial where the module documents substituted puzzles, travel, followers or encounters; completion alone is not treated as full OSRS equivalence.",
             "Documented implementation limits: - Cyrisus keeps one cave model through the recovery; the cache's waking and sitting forms (3466/3467) are not swapped in. - Cyrisus's bank is not a real container: 'Bird's-Eye' Jack hands over the chest and the player stores the armour in it (item on item). The \"Using the bank\" menu option does nothing. - The world's Jack at 2099,3921 stands on the unwalkable bank counter, so the quest spawns its own owner-only Jack on the bank floor at 2099,3919 while stages 16-29 run (same pattern as Lunar Diplomacy's Baba Yaga/Jack). - NPC Contact reaches Cyrisus during the armour errand until the player has the chest (\"gearing-up-astral-contacting-cyrisus\"); \"gearing-up-showing-him-gear-through-astral-contact\" never plays, so the gear check itself is in person. - The fight is one owner-only boss at a time in the Dream World arena (1824,5144-5152,2). A Doubt is not summoned, the overhead dialogue variants are not played, and the arena's one static Inadequacy (1823,5149,2) is removed on entry and respawned on leaving. - \"Our lives\" has no Read text, and the vial/potion handovers use plain game messages.",
@@ -58497,6 +59647,8 @@
             "server/tests/qh728-q053.test.cjs"
           ],
           "devNotes": [
+            "Grim Tales finale, normal world 512 rev 243 https://rsprox.com/recordings/fa746e61c0834004a78ca44d04ed3a17/?from=12401&to=12470#t12468 . Sylas’s last line at t12460 waits for Continue. Completion at t12468 awards helmet 11200 and shows 11199 on the scroll. grim-tales-stuck-points.test.cjs checks the epilogue, reward, scroll and interruption. Live rendering and mid-dialogue full inventory behaviour unverified.",
+            "Grim Tales beanstalk sounds, normal world 512 rev 243. Growth plays 3677 with four loops https://rsprox.com/recordings/fa746e61c0834004a78ca44d04ed3a17/?from=11919&to=11951#t11934 . Shrinking plays 3675 and collapse plays 3676 https://rsprox.com/recordings/fa746e61c0834004a78ca44d04ed3a17/?from=12291&to=12356#t12305 . grim-tales-beanstalk-multiloc.test.cjs checks private packets at the existing instant transitions. Live scene delays, animations and camera remain outstanding. Client playback unchecked.",
             "Grim Tales bean planting, normal world 512 rev 243 https://rsprox.com/recordings/fa746e61c0834004a78ca44d04ed3a17/?from=11904&to=11918#t11907 . The mound changes with animation 6584 and the beans leave the pack at 11907. The two-line reminder opens at 11911. grim-tales-stuck-points.test.cjs covers timing and interruption guards. Watering scene unchanged. Live clients unchecked. Task statuses unchanged.",
             "Synced with tsps main e811aff0c (15 October 2026): Registered quest stages, transcript dialogue handlers, world objectives, journal and once-only completion rewards are implemented in the current quest module.",
             "Quest objectives remain partial where the module documents substituted puzzles, travel, followers or encounters; completion alone is not treated as full OSRS equivalence.",
@@ -63465,6 +64617,7 @@
             "docs/wandering-dogs.md"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/669f0e7b69064cc08e0d278cd38744bd/?from=3477&to=3481#t3479 shows completion model 34602 at zoom 400, position (78, 128), jingle 154 for 5869 ms. Title and reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Main 4b1eac7f6: #1238 completes Baraek's paid fur sale used by the quest's shop route; #1240 records its verified route (25/106 scoped main routes).",
             "Main sync 9949ef068: PR #606 reworks A Ruff Situation against captures: varp 5742 stages 5-120, recorded dog routes, den inspections, four private camera scenes, both outlaw kills, real puppy items, goblin craft/trade, shelter and completion; post-quest shelter puppies follow through Pets.plugin.js.",
             "Remaining evidence gaps: the dog's exact follow-distance pause, alternate refusal branches, death recovery and puppy feeding/adulthood.",
@@ -109216,6 +110369,7 @@
             "server/tests/party-room-shouts.test.cjs"
           ],
           "devNotes": [
+            "Daddy's Home lists the house before XP and coins after XP (https://rsprox.com/recordings/fee9dc5a58874755b306308624739243/?from=24635&to=24639#t24637). Rev 243 normal world https://rsprox.com/recordings/dbfdf3f7b6c545cfbf2f8e1bf9eb547a/?from=1472&to=1476#t1474 shows completion model 8794 at zoom 400, position (78, 128), jingle 154 for 5869 ms. Title and reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Main 21a2a1daa: #1087 provides canonical multi-speaker/overhead dispatch with strict player/actor/area ownership, continuation-safe condition/jump handling and cancellation cleanup. Missing or unplayable transcripts log one clear warning per NPC name.",
             "#1048 adds requirement-menu warnings; #1192 repairs Shadow of the Storm chorus binding, private-scene actors and the emphasized final word. Dialogue tests cover the missing-transcript warning and terminal/cancelled chains; a package test script is not a scoring requirement.",
             "Main 281766303 (2 November 2026): #1680/#1681/#1683 improve In Search of Knowledge, Bear Your Soul and Daddy's Home; #1877 fixes Hairdresser services and #1856 Hans. Miniquests are supporting evidence here and are not added to the full-quest inventory.",

@@ -1,0 +1,8 @@
+{
+  "item": "Bosses/The Hueycoatl",
+  "note": "2026-12-24, branch fix/hueycoatl-death-charge: the last hit on a body segment or on the head, a thrall's included, sets off that player's Death Charge (15% special attack energy); breaking the tail doesn't (Wiki, The Hueycoatl/Strategies). Ours: the energy comes a tick after the killing hit, the tail leaves the charge for the next kill, and any hit on the beaten head does 0. Verified by server/tests/hueycoatl-death-charge.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/src/main/typescript/elvarg/game/task/impl/NPCDeathTask.ts",
+    "server/tests/hueycoatl-death-charge.test.cjs"
+  ]
+}

@@ -295,7 +295,7 @@ test('fresh stage 0 -> completion: start, seed, enchant, plant, hand-in, wire an
   assert.equal(h.stage(), 6);
   assert.equal(h.configs.get(402), 6);
   assert.equal(h.inventory.get(I.CRYSTAL_SHIELD), 1);
-  assert.equal(h.roving.scrollItemId(h.player), I.CRYSTAL_SHIELD_3, 'the completion scroll matches the chosen shield');
+  assert.equal(h.roving.scrollItemId(h.player), I.CRYSTAL_SHIELD, 'the completion scroll matches the chosen shield');
   assert.equal(h.xp.filter(([skill, amount]) => skill === core.Skill.STRENGTH.getIndex() && amount === 10000).length, 1);
 
   h.fire('npc-dialogue:action', { npcId: N.ISLWYN, stepId: 'xMZIqj' });
@@ -427,11 +427,11 @@ test('completion scroll icons follow each player’s persisted bow or shield cho
   h.fire('npc-dialogue:choice', { player: bowPlayer, npcId: N.ISLWYN, option: 'Bow please.' });
   h.fire('npc-dialogue:choice', { player: shieldPlayer, npcId: N.ISLWYN, option: 'Shield please.' });
 
-  assert.equal(h.roving.scrollItemId(bowPlayer), I.CRYSTAL_BOW_3);
-  assert.equal(h.roving.scrollItemId(shieldPlayer), I.CRYSTAL_SHIELD_3);
+  assert.equal(h.roving.scrollItemId(bowPlayer), I.CRYSTAL_BOW);
+  assert.equal(h.roving.scrollItemId(shieldPlayer), I.CRYSTAL_SHIELD);
   const legacyShieldPlayer = {
     getAttribute: () => undefined,
     getInventory: () => ({ getAmount: (itemId) => itemId === I.CRYSTAL_SHIELD_3 ? 1 : 0 }),
   };
-  assert.equal(h.roving.scrollItemId(legacyShieldPlayer), I.CRYSTAL_SHIELD_3, 'older shield rewards still show the matching icon');
+  assert.equal(h.roving.scrollItemId(legacyShieldPlayer), I.CRYSTAL_SHIELD, 'older shield rewards still show the matching icon');
 });

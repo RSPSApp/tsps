@@ -213,6 +213,7 @@ export class PacketSender {
     return this;
   }
   private groundItemSerial = 0;
+  private hintArrowGeneration = 0;
   private readonly varps = new Map<number, number>();
   /** The spell unlock states go out with the session's first spellbook mount only. */
   private spellUnlocksSent = false;
@@ -711,6 +712,17 @@ export class PacketSender {
     return this;
   }
 
+  /** A delayed reset can tell whether another hint has taken its place. */
+  public getHintArrowGeneration(): number {
+    return this.hintArrowGeneration;
+  }
+
+  private sendHintArrow(packet: Buffer): this {
+    this.hintArrowGeneration++;
+    this.player.getSession().sendClientPacket(packet);
+    return this;
+  }
+
   /**
    * Points the native hint arrow at a tile. The arrow follows the player's
    * plane; `height` lifts it above the tile (in tiles) for targets on tall
@@ -731,13 +743,10 @@ export class PacketSender {
     ) {
       return this;
     }
-    this.player
-      .getSession()
-      .sendClientPacket(encodeHintArrow(
-        2, position.getX(), position.getY(), height,
-        (((tilePosition >= 2 && tilePosition <= 6 ? tilePosition : 2) & 0x07) << 2) | (plane & 0x03),
-      ));
-    return this;
+    return this.sendHintArrow(encodeHintArrow(
+      2, position.getX(), position.getY(), height,
+      (((tilePosition >= 2 && tilePosition <= 6 ? tilePosition : 2) & 0x07) << 2) | (plane & 0x03),
+    ));
   }
 
   /** Points the native hint arrow at an NPC; the marker follows the actor. */
@@ -745,8 +754,7 @@ export class PacketSender {
     if (!mobile || typeof mobile.getIndex !== "function") {
       return this;
     }
-    this.player.getSession().sendClientPacket(encodeHintArrow(1, mobile.getIndex(), 0, 0));
-    return this;
+    return this.sendHintArrow(encodeHintArrow(1, mobile.getIndex(), 0, 0));
   }
 
   /** An overhead arrow over a player (Type 3); the client renders it as a head icon. */
@@ -754,20 +762,17 @@ export class PacketSender {
     if (!player || typeof player.getIndex !== "function") {
       return this;
     }
-    this.player.getSession().sendClientPacket(encodeHintArrow(3, player.getIndex(), 0, 0));
-    return this;
+    return this.sendHintArrow(encodeHintArrow(3, player.getIndex(), 0, 0));
   }
 
   /** An arrow over a world entity (a boat) by its index, `height` as a tile hint's (type 4, ours). */
   public sendWorldEntityHint(entityIndex: number, height = 0): this {
-    this.player.getSession().sendClientPacket(encodeHintArrow(4, entityIndex, 0, height));
-    return this;
+    return this.sendHintArrow(encodeHintArrow(4, entityIndex, 0, height));
   }
 
   /** Clears any active hint arrow. */
   public clearHintArrow(): this {
-    this.player.getSession().sendClientPacket(encodeHintArrow(0, 0, 0, 0));
-    return this;
+    return this.sendHintArrow(encodeHintArrow(0, 0, 0, 0));
   }
 
   public sendEntityHintRemoval(_playerHintRemoval = false): this {

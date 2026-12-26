@@ -32,6 +32,9 @@ function areaClass() {
       return "Amoxliatl's chamber";
     }
 
+    /** Live: everything that lands on this room's floor lasts 18,000 ticks, tradeable or not (rsprox_transcripts/237/01140.txt, a Leagues world). */
+    groundItemDespawnDelay() { return 18_000; }
+
     /** Her own chamber's copy: league tasks judge its tiles as map square 5446's (Common.LeagueTasks sourceTile). */
     countsAsSourceMap() {
       return true;

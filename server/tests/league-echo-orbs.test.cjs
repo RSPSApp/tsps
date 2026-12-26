@@ -279,7 +279,7 @@ test("a dropped orb stays the killer's and lies 18,000 ticks; the rest of the lo
   assert.deepEqual(placed, [
     { id: ORB().ASGARNIA_ECHO_ORB, options: { loot: true, public: false, goesGlobal: false, despawnDelay: 18000 } },
     // Both are a kill's loot, which its killer keeps if they leave the world as it falls (`loot`; NpcDrops ownerLeaves).
-    // A tradeable monster drop lasts 200 ticks (Wiki, Drops; NpcDrops TRADEABLE_DROP_DESPAWN_TICKS).
+    // A tradeable monster drop lasts 200 ticks (Wiki, Drops; NpcDrops MONSTER_DROP_DESPAWN_TICKS).
     { id: core.ItemIdentifiers.ASHES, options: { loot: true, public: false, despawnDelay: 200 } },
   ]);
 });

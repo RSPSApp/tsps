@@ -1,9 +1,15 @@
 {
   "item": "Economy, trading & banking/Item drops",
-  "note": "2026-12-26, branch fix/ground-item-lifetimes: Fired ammunition and thrown weapons that land last 200 ticks on the floor, not 300 (rsprox 243/920587), and lie apart from a kill's arrows on the same tile (242/920096). An untradeable monster drop lasts 200 ticks like a tradeable one (242/920003 t14620, 242/920024 t4153); champion scrolls last 18,000, the fire feather and jail key 100, the fresh crab claw and heavy box 500, as recorded. The giant, ghoul and hobgoblin scrolls are recorded; the other seven are inferred. A room's own floor lifetime still comes first, and what a player drops by hand keeps 300. Checked by server/tests/fired-ammo-lifetime.test.cjs and server/tests/npc-drops-lifetime.test.cjs. Task statuses unchanged.",
+  "note": "2026-12-26, branch fix/ground-item-lifetimes: Fired ammunition and thrown weapons that land last 200 ticks on the floor, not 300 (rsprox 243/920587), and lie apart from a kill's arrows on the same tile (242/920096). An untradeable monster drop lasts 200 ticks like a tradeable one (242/920003 t14620, 242/920024 t4153); champion scrolls last 18,000, the fire feather and jail key 100, the fresh crab claw and heavy box 500, as recorded. The giant, ghoul, hobgoblin and imp scrolls are recorded; the other six are inferred. A room's own floor lifetime still comes first: the Vorkath, Zulrah, Phantom Muspah, Vardorvis and Amoxliatl rooms now give everything on their floor 18,000 ticks, as recorded (234/00787, 234/00820, 234/03282, 235/03344, 237/01140), and what a player drops by hand keeps 300. The Hueycoatl's 400 is not in (its arena is a public area with no floor lifetime of its own). Checked by server/tests/fired-ammo-lifetime.test.cjs, server/tests/npc-drops-lifetime.test.cjs and server/tests/boss-room-ground-lifetimes.test.cjs. Task statuses unchanged.",
   "implementedIn": [
     "server/plugins/npcs/NpcDrops.plugin.js",
     "server/src/main/typescript/elvarg/game/entity/impl/grounditem/ItemOnGroundManager.ts",
-    "server/tests/fired-ammo-lifetime.test.cjs"
+    "server/plugins/bosses/vorkath/Area.Vorkath.js",
+    "server/plugins/bosses/zulrah/Fight.Zulrah.js",
+    "server/plugins/bosses/phantommuspah/Lair.PhantomMuspah.js",
+    "server/plugins/bosses/vardorvis/Site.Vardorvis.js",
+    "server/plugins/bosses/amoxliatl/Chamber.Amoxliatl.js",
+    "server/tests/fired-ammo-lifetime.test.cjs",
+    "server/tests/boss-room-ground-lifetimes.test.cjs"
   ]
 }

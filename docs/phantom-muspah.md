@@ -200,6 +200,8 @@ A new corruption while one runs starts it again.
 
 ## The kill
 
+**Floor items.** Whatever lands on the room's floor, a kill's drops and what the player drops alike, tradeable or not, lasts 18,000 ticks (rsprox 234/03282), through the room's `groundItemDespawnDelay`. The usual 200 or 300 ticks apply everywhere else.
+
 At 0 hitpoints, seq 9941. Five ticks later "Your Phantom Muspah kill count is: N." (varp
 `total_muspah_kills` 3752), the fight's length against the personal best ("Fight duration: m:ss.SS
 (new personal best)" or "... Personal best: ..."; m:ss to the nearest second with precise timing

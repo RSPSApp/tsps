@@ -172,6 +172,9 @@ function arenaClass() {
       return "Zulrah's shrine";
     }
 
+    /** Live: everything that lands on this room's floor lasts 18,000 ticks, tradeable or not (rsprox_transcripts/234/00820.txt). */
+    groundItemDespawnDelay() { return 18_000; }
+
     isMulti() {
       return true;
     }
@@ -633,4 +636,4 @@ function start(player, options) {
   return fight;
 }
 
-module.exports = { ZulrahFight, fightOf, start, idleMethod, TAIL, PROJECTILE, ANIM, MAX_HIT, FORM_ID };
+module.exports = { ZulrahFight, fightOf, start, idleMethod, TAIL, PROJECTILE, ANIM, MAX_HIT, FORM_ID, _test: { arenaClass } };

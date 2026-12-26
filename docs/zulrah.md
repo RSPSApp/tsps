@@ -169,6 +169,8 @@ Near-Reality's tables were checked against the Wiki and corrected:
 
 ## A kill
 
+**Floor items.** Whatever lands on the room's floor, a kill's drops and what the player drops alike, tradeable or not, lasts 18,000 ticks (rsprox 234/00820), through the room's `groundItemDespawnDelay`. The usual 200 or 300 ticks apply everywhere else.
+
 **On the kill:**
 - Zulrah dies with anim 5804.
 - Its snakelings die and its clouds clear (Wiki).

@@ -42,6 +42,9 @@ function areaClass() {
       return "Vardorvis' ritual site";
     }
 
+    /** Live: everything that lands on this room's floor lasts 18,000 ticks, tradeable or not (rsprox_transcripts/235/03344.txt). */
+    groundItemDespawnDelay() { return 18_000; }
+
     allowSummonPet() {
       return false;
     }
@@ -293,4 +296,4 @@ function attachSite(api) {
   api.onCustomEvent("vardorvis:quest-enter", questEnter);
 }
 
-module.exports = { attachSite, enter, enterQuest, leave, sessionOf, diedAtSite, LOC_SHAPE };
+module.exports = { attachSite, enter, enterQuest, leave, sessionOf, diedAtSite, LOC_SHAPE, _test: { areaClass } };

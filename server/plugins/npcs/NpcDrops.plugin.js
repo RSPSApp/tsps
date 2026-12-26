@@ -48,8 +48,8 @@ const MONSTER_DROP_DESPAWN_TICKS = 200;
 const CHAMPION_SCROLL_DESPAWN_TICKS = 18000;
 /** The drops recorded with another lifetime, by item id. */
 const RECORDED_DROP_DESPAWN_TICKS = new Map([
-  // Giant 242/920224.txt tick 350, ghoul 242/920576.txt tick 743, hobgoblin 243/922051.txt tick 11434; the other seven
-  // follow them.
+  // Giant 242/920224.txt tick 350, ghoul 242/920576.txt tick 743, hobgoblin 243/922051.txt tick 11434 and imp
+  // 241/911426.txt tick 3004 (a Deadman world); the other six follow them.
   ...[6798, 6799, 6800, 6801, 6802, 6803, 6804, 6805, 6806, 6807].map((itemId) => [itemId, CHAMPION_SCROLL_DESPAWN_TICKS]),
   [1583, 100], // Fire feather: 243/970029.txt tick 1842
   [1591, 100], // Jail key: 243/923357.txt tick 634

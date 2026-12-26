@@ -142,6 +142,8 @@ Not explained yet: 1703's last dash comes 17 ticks after the one before it (at a
 
 ### The kill
 
+**Floor items.** Whatever lands on the room's floor, a kill's drops and what the player drops alike, tradeable or not, lasts 18,000 ticks (rsprox 235/03344), through the room's `groundItemDespawnDelay`. The usual 200 or 300 ticks apply everywhere else.
+
 - Death anim 10346 (npc-combat-defs).
 - Four ticks later:
   - The kill count: "Your Vardorvis kill count is: N." through Combat Achievements (varp 3970), or awakened "Your Vardorvis (Awakened) kill count is: N." (varp 3971).

@@ -77,3 +77,5 @@ Left out:
   land inside. The swap of the two Vorkaths is on one tick either way.
 - The explosion line keeps `<col=ff3045>`: no explosion happened in these kills.
 - The spawn lands 8 tiles away, as in every recording; the Wiki says 10.
+
+**Floor items.** Whatever lands on the room's floor, a kill's drops and what the player drops alike, tradeable or not, lasts 18,000 ticks (rsprox 234/00787), through the room's `groundItemDespawnDelay`. The usual 200 or 300 ticks apply everywhere else.

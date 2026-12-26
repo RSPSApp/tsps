@@ -47,6 +47,9 @@ function areaClass() {
       return "Phantom Muspah's lair";
     }
 
+    /** Live: everything that lands on this room's floor lasts 18,000 ticks, tradeable or not (rsprox_transcripts/234/03282.txt). */
+    groundItemDespawnDelay() { return 18_000; }
+
     /** Secrets of the North, and More Than Meets the Eye while the Muspah is fought. */
     getMusicTrack() {
       const { arrival, fight } = Common.data.lair.music;
@@ -333,6 +336,7 @@ function attachLair(api) {
 
 module.exports = {
   attachLair, enter, leave, sessionOf, exitLocation, diedInLair,
+  _test: { areaClass },
   /** Tests: stands `player` in a lair whose area is `area`, without building it. */
   _setSession(player, area) { sessions.set(player, { player, area, end() { sessions.delete(player); } }); },
 };

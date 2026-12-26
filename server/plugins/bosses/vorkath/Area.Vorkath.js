@@ -54,6 +54,9 @@ function defineAreaClass() {
       this.ownerName = ownerName ?? "unknown";
     }
 
+    /** Live: everything that lands on this room's floor lasts 18,000 ticks, tradeable or not (rsprox_transcripts/234/00787.txt). */
+    groundItemDespawnDelay() { return 18_000; }
+
     destroy() {
       if (this.isDestroyed?.() === true) {
         return;

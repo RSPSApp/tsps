@@ -42,7 +42,7 @@ module.exports = function registerRagAndBoneManIQuest(api) {
     event.allowed = bone.collection.active(event.player) && !bone.collection.handed(event.player, bone);
   }
 
-  /** Quest II's bones keep the ordinary untradeable drop's time: no recording read for this shows one fall. */
+  /** Quest II's bones keep the ordinary monster drop's time (200 ticks): no recording read for this shows one fall. */
   function bonesLie({ drops }) {
     for (const drop of drops) if (common.byRaw.get(drop.itemId)?.collection === common.first) drop.ground = OWN_DROP;
   }

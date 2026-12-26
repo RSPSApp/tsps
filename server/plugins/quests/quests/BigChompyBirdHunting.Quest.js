@@ -1356,6 +1356,7 @@ module.exports = function registerBigChompyBirdHuntingQuest(api) {
     scrollItemZoom: SCROLL_ITEM_ZOOM,
     scrollItemPosition: SCROLL_ITEM_POSITION,
     completionJingleId: COMPLETION_JINGLE,
+    completionJingleLengthMs: 5869,
     rewardItemLabel: "An Ogre Bow",
     otherRewards: ["Ability to make Ogre Arrows"],
     buildJournal,

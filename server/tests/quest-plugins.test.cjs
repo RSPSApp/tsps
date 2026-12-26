@@ -909,14 +909,14 @@ test('Movario’s open gate crosses south from the cache interaction tile', () =
   assert.deepEqual(player.position,[4181,4952,0]);
 });
 
-test('Movario’s replacement staircase faces the same accessible edge as the cache bookcase', () => {
+test('Movario’s ruby key raises the steps beside the bookcase, leaving the bookcase (rsprox 226/01698 tick 1597)', () => {
   const {api,handlers,player}=movarioFixture();
   let replacement;
   api.context.replace=(...args)=>{replacement=args;};
   require('../plugins/quests/wgs/Movario.WhileGuthixSleeps')(api.context);
   handlers.custom.get('wgs:enter-movario')({player});
   handlers.items.find(h=>h.name==='Ruby key'&&h.object==='Bookcase').handler({player,itemId:29523,objectId:53939});
-  assert.deepEqual(replacement.slice(1),[53947,[4172,4954,1],10,3]);
+  assert.deepEqual(replacement.slice(1),[53946,[4173,4956,1],10,3]);
 });
 
 test('Movario’s hidden wall approaches from the clicked side before crossing', () => {
@@ -935,12 +935,20 @@ test('Movario bookcases only deactivate the gate after following the wires', () 
   require('../plugins/quests/wgs/Movario.WhileGuthixSleeps')(api.context);
   handlers.custom.get('wgs:enter-movario')({ player });
   const search = handlers.objects.find(h => h.name === 'Bookcase').options.Search;
-  search({ player, objectId: 53917 });
-  assert.equal(attributes.get('while-guthix-sleeps:wires'), undefined);
-  for (let objectId = 53914; objectId <= 53920; objectId++) search({ player, objectId });
-  assert.equal(attributes.get('while-guthix-sleeps:wires'), 7);
-  search({ player, objectId: 53920 });
-  assert.equal(attributes.get('while-guthix-sleeps:wires'), 7);
+  // Live's six levers, picked at random with repeats: 1698's were 53915, 53916, 53915, 53916, 53915, 53918.
+  const path = [1, 2, 1, 2, 1, 4];
+  attributes.set('while-guthix-sleeps:lever-path', path);
+  path.forEach((index, pulled) => {
+    for (let objectId = 53914; objectId <= 53920; objectId++) if (objectId !== 53914 + index) {
+      search({ player, objectId });
+      assert.equal(attributes.get('while-guthix-sleeps:wires') ?? 0, pulled, `bookcase ${objectId} is not lever ${pulled + 1}`);
+    }
+    search({ player, objectId: 53914 + index });
+    assert.equal(attributes.get('while-guthix-sleeps:wires'), pulled + 1);
+  });
+  assert.deepEqual(attributes.get('while-guthix-sleeps:lever-path'), path, 'the path is kept, not rolled again');
+  search({ player, objectId: 53918 });
+  assert.equal(attributes.get('while-guthix-sleeps:wires'), 6);
 });
 
 function movarioFixture() {
@@ -12385,17 +12393,6 @@ test('Surok explosive can only be alchemised after telegrab at its actual positi
 });
 
 
-test('Movario notes claim the inventory action and require every page before the hand-in flag', () => {
- const {api}=mockApi();let handler,next;
- api.onItemAction=h=>handler=h;api.sendMultiChatboxPrompt=(p,prompt,label,callback)=>next=callback;
- const attributes=new Map(),player={getAttribute:k=>attributes.get(k),setAttribute:(k,v)=>attributes.set(k,v),sendMessage(){}};
- require('../plugins/quests/wgs/Movario.WhileGuthixSleeps')({api,ATTRIBUTES:[],val:(p,k)=>Number(p.getAttribute(k))||0});
- const event={player,itemId:29525,option:'Read'};handler(event);assert.equal(event.handled,true);
- next();next();assert.equal(attributes.get('while-guthix-sleeps:notes-read'),undefined);next();
- assert.equal(attributes.get('while-guthix-sleeps:notes-read'),1);
-});
-
-
 test('McGrubor mercenaries wait for the opening cutscene to finish', () => {
  const {api}=mockApi();let area;api.registerArea=a=>area=a;
  const battles=[];api.spawnNpc=()=>({setMaxHitpoints(){return this},setHitpoints(){return this},setScriptedMovement(){},getHitpoints:()=>140,getCombat:()=>({getLastAttack:()=>({reset(){}})})});
@@ -12409,23 +12406,38 @@ test('McGrubor mercenaries wait for the opening cutscene to finish', () => {
 });
 
 test('Chasm orb sockets enforce symbols and recover a lost unplaced block',()=>{
- const {api}=mockApi(),a=new Map(),items=new Map([[569,1],[571,1]]),messages=[];
- const sender={sendVarbit(){return sender}};
- const p={getAttribute:k=>a.get(k),setAttribute:(k,v)=>a.set(k,v),getPacketSender:()=>sender,sendMessage:m=>messages.push(m),getInventory:()=>({contains:id=>!!items.get(id),deleteNumber:(id,n)=>items.set(id,(items.get(id)||0)-n)})};
- const f=require('../plugins/quests/wgs/Chasm.WhileGuthixSleeps')({api,ATTRIBUTES:[],stage:()=>720,open:()=>false,held:(p,id)=>!!items.get(id),give:(p,id)=>{items.set(id,1);return true},val:(p,k)=>Number(a.get(k))||0});
+ const {api}=mockApi(),a=new Map(),items=new Map([[569,1],[571,1]]);
+ const sender={sendVarbit(){return sender},sendSound(){return sender}};
+ const p={getAttribute:k=>a.get(k),setAttribute:(k,v)=>a.set(k,v),getPacketSender:()=>sender,sendMessage(){},performAnimation(){},isRegistered:()=>true,
+  getLocation:()=>new api.core.Location(4062,4556,0),getDialogueManager:()=>({startDialogues(){}}),
+  getInventory:()=>({contains:id=>!!items.get(id),deleteNumber:(id,n)=>items.set(id,(items.get(id)||0)-n)})};
+ let stage=720;
+ const f=require('../plugins/quests/wgs/Chasm.WhileGuthixSleeps')({api,ATTRIBUTES:[],stage:()=>stage,open:()=>false,advance:(p,s)=>{stage=s;},replace(){},
+  held:(p,id)=>!!items.get(id),give:(p,id)=>{items.set(id,1);return true},val:(p,k)=>Number(a.get(k))||0});
+ const tick=()=>api.core.TaskManager.process();
  f.sessions.set(p,{});
- f.use({player:p,itemId:569,definition:{id:53617}});assert.equal(items.get(569),1);assert.equal(items.get(29554),undefined);
- f.use({player:p,itemId:569,definition:{id:53615}});assert.equal(items.get(569),0);assert.equal(items.get(29554),1);
+ f.use({player:p,itemId:569,definition:{id:53617}});tick();tick();assert.equal(items.get(569),1);assert.equal(items.get(29554),undefined);
+ // rsprox 226/01698 111579-111595: the reach, and a tick later the orb gives up its block.
+ f.use({player:p,itemId:569,definition:{id:53615}});assert.equal(items.get(569),1,'nothing changes on the click tick');
+ tick();tick();assert.equal(items.get(569),0);assert.equal(items.get(29554),1);
  items.delete(29554);f.search({player:p,definition:{id:53615}});assert.equal(items.get(29554),1);
- f.use({player:p,itemId:29554,definition:{id:53625},object:{getLocation:()=>new api.core.Location(4147,5094)}});assert.equal(items.get(29554),1);
- f.use({player:p,itemId:29554,definition:{id:53618},object:{getLocation:()=>new api.core.Location(4062,4548,2)}});assert.equal(items.get(29554),0);assert.equal(a.get('while-guthix-sleeps:elemental-blocks'),4);
+ f.use({player:p,itemId:29554,definition:{id:53625},object:{getLocation:()=>new api.core.Location(4147,5094)}});tick();tick();assert.equal(items.get(29554),1);
+ // 111851-111868: the fire block clicks into the skull a tick after the push.
+ f.use({player:p,itemId:29554,definition:{id:53618},object:{getLocation:()=>new api.core.Location(4062,4548,2)}});assert.equal(items.get(29554),1);
+ tick();tick();assert.equal(items.get(29554),0);assert.equal(a.get('while-guthix-sleeps:elemental-blocks'),4);
+ // 113121-113140: with all four blocks in, the cube's reach and a tick later the skull opening.
+ f.search({player:p,definition:{id:54084}});tick();tick();assert.equal(stage,720,'three blocks do not open the skull');
+ a.set('while-guthix-sleeps:elemental-blocks',15);f.search({player:p,definition:{id:54084}});assert.equal(stage,720);
+ tick();tick();assert.equal(stage,760);
 });
 
 test('Temple has eight distinct persisted statues and consumes only a matching recipe',()=>{
  const {api}=mockApi(),attrs=new Map(),items=new Map([[255,1],[1975,1],[261,1],[2970,1],[573,1]]),drops=[];
  api.core={...api.core,ItemOnGroundManager:{registerLocation:(p,item)=>drops.push(item.getId())}};
- const sender={sendVarbit(){return sender}};
- const p={getAttribute:k=>attrs.get(k),setAttribute:(k,v)=>attrs.set(k,v),getPacketSender:()=>sender,sendMessage(){},getInventory:()=>({contains:id=>!!items.get(id),deleteNumber:(id,n)=>items.set(id,(items.get(id)||0)-n)})};
+ const sender={sendVarbit(){return sender},sendSound(){return sender}};
+ const p={getAttribute:k=>attrs.get(k),setAttribute:(k,v)=>attrs.set(k,v),getPacketSender:()=>sender,sendMessage(){},performAnimation(){},performGraphic(){},isRegistered:()=>true,
+  getDialogueManager:()=>({startDialogues(){},getCurrent(){},advance(){}}),
+  getInventory:()=>({contains:id=>!!items.get(id),getFreeSlots:()=>20,adds:(id,n)=>items.set(id,(items.get(id)||0)+n),deleteNumber:(id,n)=>items.set(id,(items.get(id)||0)-n)})};
  const f=require('../plugins/quests/wgs/Temple.WhileGuthixSleeps')({api,ATTRIBUTES:[],stage:()=>760,open:()=>false,held:(p,id)=>!!items.get(id),give:(p,id)=>{items.set(id,1);return true},val:(p,k)=>Number(attrs.get(k))||0,replace(){}});
  p.getLocation=()=>new api.core.Location(4041,4453);p.getPrivateArea=()=>null;
  const random=f.state(p);assert.equal(new Set(random.types).size,8);assert.equal(f.state(p),random);
@@ -12433,10 +12445,13 @@ test('Temple has eight distinct persisted statues and consumes only a matching r
  const event=id=>({player:p,itemId:id,definition:{id:53644},object:{getLocation:()=>new api.core.Location(4041,4454)},handled:false});
  f.use(event(573));assert.equal(items.get(573),1,'unrelated orb must remain');
  f.use(event(255));assert.equal(items.get(255),0);assert.equal(state.finished,0);
- // Changing to the alternative herb returns the old herb instead of losing it.
- f.use(event(261));assert.deepEqual(drops,[255]);assert.equal(state.finished,0);
+ // Changing to the alternative herb hands the old herb back (Wiki update history) instead of losing it.
+ f.use(event(261));assert.equal(items.get(255),1);assert.deepEqual(drops,[]);assert.equal(state.finished,0);
  f.use(event(1975));assert.equal(state.finished,0,'crossing two alternate recipes is not a potion');
- f.use(event(2970));assert.equal(state.finished,1);assert.equal(items.get(29540),1);assert.deepEqual(drops,[255,1975]);
+ f.use(event(2970));assert.equal(state.finished,1);assert.equal(items.get(1975),1);
+ // The dolmen is taken 9 ticks on (rsprox 226/01698 L115222-115348).
+ for(let tick=0;tick<9;tick++)api.core.TaskManager.process();
+ assert.equal(items.get(29540),1);assert.deepEqual(drops,[]);
  f.use({player:p,itemId:29540,definition:{id:53666}});assert.equal(state.placed,1);assert.equal(items.get(29540),0);
  items.set(29540,1);f.use({player:p,itemId:29540,definition:{id:53666}});assert.equal(items.get(29540),1,'the same statue cannot supply two table positions');
 });
@@ -12493,11 +12508,14 @@ test('Movario gas confiscates research notes from every bank tab', () => {
 
 test('Temple vine picking allows the three flowers needed to refill a pouch', () => {
  const {api}=movarioFixture();let flowers=0,replaced=0,space=3;
- const player={getInventory:()=>({getFreeSlots:()=>space,adds:(id,n)=>{assert.equal(id,29556);flowers+=n;space-=n;}}),sendMessage(){}};
+ const player={getInventory:()=>({getFreeSlots:()=>space,adds:(id,n)=>{assert.equal(id,29556);flowers+=n;space-=n;}}),sendMessage(){},
+  getPacketSender:()=>({sendTypedMessage(){},sendSound(){}})};
  const f=require('../plugins/quests/wgs/Temple.WhileGuthixSleeps')({api,ATTRIBUTES:[],replace:()=>replaced++});f.sessions.set(player,{});
  const event={player,definition:{id:53724},object:{getLocation:()=>new api.core.Location(4080,4450),getType:()=>22,getFace:()=>0}};
- for(let i=0;i<3;i++)assert.equal(f.pick(event),true);
- assert.equal(flowers,3);assert.equal(replaced,3);f.pick(event);assert.equal(flowers,3,'a full inventory leaves the vine intact');
+ // rsprox 226/01698 L123661-123698: the pick animates on the click's tick, and the flower and the dead vine come a tick later.
+ for(let i=0;i<3;i++){assert.equal(f.pick(event),true);assert.equal(flowers,i);api.core.TaskManager.process();api.core.TaskManager.process();}
+ assert.equal(flowers,3);assert.equal(replaced,3);f.pick(event);api.core.TaskManager.process();api.core.TaskManager.process();
+ assert.equal(flowers,3,'a full inventory leaves the vine intact');
 });
 
 

@@ -19,7 +19,8 @@ against live OSRS, never against another private server.
 6. **Members content exports `members: true`**, or it leaks into free-to-play worlds.
 7. **Area-scoped content is an `Area`**, registered with `api.registerArea`, not global
    `onPlayerProcess` / `onCanAttack` / `onCanTeleport` hooks that run for every player.
-8. **Commands declare their rank:** `api.registerCommand("npc", spawnNpc, PlayerRights.OWNER)`.
+8. **Commands declare their rank:** `api.registerCommand("npc", spawnNpc, PlayerRights.OWNER)`,
+   and `PlayerRights.NONE` for a command anyone may run (no rank, `undefined` or `null` doesn't count).
    Handlers never check rights themselves.
 9. **Ids come from the cache** (`yarn dump:widget`, `dump:cs2`, `dump:enum` ...), never from
    guesswork or old RSPS constants.

@@ -191,7 +191,7 @@ function later(ticks, owner, execute) {
 /** Damage that no prayer or roll touches, with the given hitmask, from `source` (its killer, if it kills). */
 function damagePlayer(player, amount, mask, source) {
   if (!alive(player) || amount <= 0) return;
-  const hit = new (core().HitDamage)(amount, mask);
+  const hit = new (core().HitDamage)(amount, mask).markMonsterHit();
   hit.setSource?.(source);
   player.getCombat().getHitQueue().addPendingDamage([hit]);
 }

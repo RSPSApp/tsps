@@ -334,7 +334,7 @@ class TektonRoom extends Raid.Room {
     for (const player of this.raiders()) {
       if (!this.under(player.getLocation())) continue;
       this.hurt.add(player);
-      Shared.damage(player, Shared.random(1, 3));
+      Shared.bossHit(player, Shared.random(1, 3));
     }
   }
 
@@ -405,7 +405,7 @@ class TektonRoom extends Raid.Room {
       for (const raider of this.raiders()) {
         if (raider.getLocation().getDistance(to) > 1) continue;
         this.hurt.add(raider);
-        Shared.damage(raider, Shared.random(SPARK.MIN, SPARK.MAX));
+        Shared.bossHit(raider, Shared.random(SPARK.MIN, SPARK.MAX));
       }
     });
   }

@@ -245,6 +245,23 @@ export class HitDamage {
         return this.attack || this.source?.isNpc() === true;
     }
 
+    private monsterHit: boolean | null = null;
+
+    /**
+     * For damage that is a monster's hit though it neither names one nor counts for the logout timer (a raid boss's
+     * special, a burn it leaves), so that what reduces monsters' hits reduces it. `false`: a death a script deals, which
+     * nothing may reduce. Nothing else changes.
+     */
+    public markMonsterHit(monsterHit = true): HitDamage {
+        this.monsterHit = monsterHit;
+        return this;
+    }
+
+    /** Whether what reduces monsters' hits reduces this one: as marked, or else when it counts as an attack. */
+    public isMonsterHit(): boolean {
+        return !this.reflected && (this.monsterHit ?? this.countsAsAttack());
+    }
+
     /**
      * Where a hit queued straight to the target came from, past the NPC hit-modify hooks:
      * a thrall's attack, a ring's recoil or vengeance. Content whose rules live in those hooks

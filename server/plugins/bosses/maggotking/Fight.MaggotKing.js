@@ -468,7 +468,7 @@ class Fight {
     if (!this.inFloor(location)) return;
     if (location.equals(this.player.getLocation())) {
       this.ca.imperfect = true; // struck by it as it falls, whatever protects from the bile
-      this.contact(id);
+      this.contact(id, true);
       return;
     }
     this.placeFloor(location, id, rand(0, 3));
@@ -505,8 +505,11 @@ class Fight {
     this.contact(object.getId());
   }
 
-  /** Bile contact: poisonous bile hits with the poison splat, sticky with splat 4 and a stat drain. */
-  contact(id) {
+  /**
+   * Bile contact: poisonous bile hits with the poison splat, sticky with splat 4 and a stat drain.
+   * `falling`: bile that hits them as it falls, a hit of the King's, and not a pool they step in.
+   */
+  contact(id, falling = false) {
     const { HitDamage, HitMask, Skill } = Common.core();
     if (id !== BILE_POISON && id !== BILE_STICKY) return;
     if (id === BILE_POISON && poisonousBileProtected(this.player)) return;
@@ -523,7 +526,9 @@ class Fight {
       this.player.sendMessage(STICKY_MESSAGE);
       return;
     }
-    this.player.getCombat().getHitQueue().addPendingDamage([new HitDamage(amount, HitMask.GREEN)]);
+    const hit = new HitDamage(amount, HitMask.GREEN);
+    if (falling) hit.markMonsterHit();
+    this.player.getCombat().getHitQueue().addPendingDamage([hit]);
     const clock = this.player.getCombat().getPoisonClock();
     if (!clock.finished()) {
       this.player.sendMessage(POISON_MESSAGE);

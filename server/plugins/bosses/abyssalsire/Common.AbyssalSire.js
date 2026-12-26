@@ -86,12 +86,12 @@ function tileGraphic(players, location, id, delay = 0) {
   for (const player of players) player.getPacketSender().sendGraphic(Graphic.delayed(id, delay), location);
 }
 
-/** Typeless damage on the player now: a red splat, or a green one for `poison`. */
+/** The Sire's typeless damage on the player now, his hit all the same: a red splat, or a green one for `poison`. */
 function hurtPlayer(player, amount, poison = false) {
   const { HitDamage, HitMask } = core;
   const damage = Math.max(0, Math.floor(amount));
   const mask = damage <= 0 ? HitMask.BLUE : poison ? HitMask.GREEN : HitMask.RED;
-  player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, mask)]);
+  player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, mask).markMonsterHit()]);
   return damage;
 }
 

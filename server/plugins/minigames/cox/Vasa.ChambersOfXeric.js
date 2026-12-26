@@ -160,7 +160,7 @@ class VasaRoom extends Raid.Room {
     if (!this.alive()) return;
     if (this.state !== "asleep" && this.state !== "waking") {
       // Wiki: up to 8 a tick; Strategies: Protect from Melee when running through him.
-      for (const player of this.raiders()) if (this.under(player) && !Shared.isProtected(player, "melee")) Shared.damage(player, Shared.random(1, STOMP_MAX));
+      for (const player of this.raiders()) if (this.under(player) && !Shared.isProtected(player, "melee")) Shared.bossHit(player, Shared.random(1, STOMP_MAX));
     }
     switch (this.state) {
       case "asleep": return this.watch();

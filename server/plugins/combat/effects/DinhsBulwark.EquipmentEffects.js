@@ -1,7 +1,7 @@
 /**
  * Dinh's bulwark's two styles (docs/dinhs-bulwark.md; https://oldschool.runescape.wiki/w/Dinh%27s_bulwark).
  * Pummel adds strength bonus from the wearer's defence bonuses. Block can't attack and takes 20% less damage
- * from monsters' attacks, from the eighth tick after the bulwark is put on. Going from Block to Pummel or to
+ * from monsters, from the eighth tick after the bulwark is put on. Going from Block to Pummel or to
  * another weapon holds the next attack back 8 ticks. No combat spell can be cast with it in either style, and
  * a cannon's owner on Block keeps it from firing.
  */
@@ -80,9 +80,9 @@ function blockDamage(entity, hitDamage, { attacker } = {}) {
   hitDamage.multiplyDamage(BLOCKED_SHARE);
 }
 
-/** "combat:damage-apply": a monster's attack that rolls no hit (a stomp, a special on a tile) is only seen as it lands. */
+/** "combat:damage-apply": a monster's hit that is rolled by no attack (a stomp, a special on a tile) is only seen as it lands. */
 function blockDirectDamage({ target, hit }) {
-  if (target.isPlayer() && !asked.has(hit) && hit.countsAsAttack()) blockDamage(target, hit, { attacker: hit.getSource() });
+  if (target.isPlayer() && !asked.has(hit) && hit.isMonsterHit()) blockDamage(target, hit, { attacker: hit.getSource() });
 }
 
 /** Only an attack of the wearer's own has a method: Retribution, a cannon and the like ask without one. */

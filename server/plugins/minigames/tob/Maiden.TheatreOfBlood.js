@@ -342,7 +342,7 @@ class MaidenRoom extends Raid.Room {
         splat.volley.stepped = true;
         const { base, perNylo } = Shared.byMode(this.raid, SPLAT);
         const damage = base + perNylo * this.nylosAbsorbed;
-        Shared.damage(player, damage);
+        Shared.bossHit(player, damage);
         Shared.heal(this.maiden, damage);
         const { Skill } = Shared.core();
         player.getSkillManager().decreaseCurrentLevel?.(Skill.PRAYER, Math.floor(damage / 2), 0);
@@ -350,7 +350,7 @@ class MaidenRoom extends Raid.Room {
       } else if (this.trails.has(here)) {
         const { min, max } = Shared.byMode(this.raid, TRAIL);
         const damage = Shared.random(min, max);
-        Shared.damage(player, damage);
+        Shared.bossHit(player, damage);
         Shared.heal(this.maiden, damage);
         this.raid.failTask(TASK.PERFECT, `${Shared.displayName(player)} stepped on a blood trail.`);
       }

@@ -430,10 +430,14 @@ class VerzikRoom extends Raid.Room {
     }
   }
 
-  /** Hurts a player with one of her attacks: anything but a prayed spider-form attack fails the task. */
-  hurt(player, amount, attack, mask) {
+  /**
+   * Hurts a player with one of her attacks: anything but a prayed spider-form attack fails the task.
+   * `bossHit: false`: her pools' poison, and a death she deals outright.
+   */
+  hurt(player, amount, attack, mask, { bossHit = true } = {}) {
     if (amount <= 0) return;
-    Shared.damage(player, amount, mask);
+    if (bossHit) Shared.bossHit(player, amount, mask);
+    else Shared.damage(player, amount, mask);
     this.raid.failTask("Perfect Verzik", `${Shared.displayName(player)} was hit by Verzik Vitur's ${attack}.`);
   }
 
@@ -820,7 +824,7 @@ class VerzikRoom extends Raid.Room {
     }
     for (const player of this.fighters()) {
       if (!this.pools.has(key(Shared.tileOf(player)))) continue;
-      this.hurt(player, Shared.random(...POOL.damage), "pool of poison", "GREEN");
+      this.hurt(player, Shared.random(...POOL.damage), "pool of poison", "GREEN", { bossHit: false });
       // Severity, not the hit: the pool's 4 sets the poison varp 0 -> 16, 5 x 4 - 4 (rsprox_transcripts/227/01852.txt:83927).
       CombatFactory.poisonEntity(player, POOL.poison * 5 - 4);
     }
@@ -1476,7 +1480,8 @@ class VerzikRoom extends Raid.Room {
     const { Skill } = Shared.core();
     player.performGraphic(Shared.gfx(GRAPHIC.BLAST_HIT, { height: 96 }));
     if (ball.lethal) {
-      this.hurt(player, ball.passes === 0 ? player.getHitpoints() : GREEN.hard[ball.passes], "green ball");
+      if (ball.passes === 0) this.hurt(player, player.getHitpoints(), "green ball", "RED", { bossHit: false });
+      else this.hurt(player, GREEN.hard[ball.passes], "green ball");
       return;
     }
     const level = player.getSkillManager().getMaxLevel(Skill.HITPOINTS);

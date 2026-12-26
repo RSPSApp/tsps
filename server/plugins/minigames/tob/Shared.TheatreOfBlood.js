@@ -414,11 +414,18 @@ function areaSound(area, source, id, delay = 0) {
   }
 }
 
-/** Typeless damage, queued for the next hit processing. */
-function damage(target, amount, mask = "RED") {
+/** Typeless damage, queued for the next hit processing: a maze's, a collapse's, a pool's. A boss's hit is `bossHit`. */
+function damage(target, amount, mask = "RED", { monster = false } = {}) {
   const { HitDamage, HitMask } = core();
   if (!target || amount <= 0 || target.getHitpoints() <= 0) return;
-  target.getCombat().getHitQueue().addPendingDamage([new HitDamage(Math.trunc(amount), HitMask[mask])]);
+  const hit = new HitDamage(Math.trunc(amount), HitMask[mask]);
+  if (monster) hit.markMonsterHit();
+  target.getCombat().getHitQueue().addPendingDamage([hit]);
+}
+
+/** `damage` that is a boss's or its fight's hit, which Block on Dinh's bulwark reduces (HitDamage.markMonsterHit). */
+function bossHit(target, amount, mask = "RED") {
+  damage(target, amount, mask, { monster: true });
 }
 
 function heal(npc, amount) {
@@ -601,7 +608,7 @@ function removeDawnbringer(player, { overflowAt } = {}) {
 }
 
 module.exports = {
-  removeDawnbringer, removeBandages, takeDawnbringer, holdsDawnbringer, unscript, restoreDefence, random, randomOf, shuffle, gfx, graphicAt, sound, areaSound, damage, heal, projectile, lineOfSight, floorFree,
+  removeDawnbringer, removeBandages, takeDawnbringer, holdsDawnbringer, unscript, restoreDefence, random, randomOf, shuffle, gfx, graphicAt, sound, areaSound, damage, bossHit, heal, projectile, lineOfSight, floorFree,
   distanceTo, covers, walkStraight, frozen, isProtected,
   bind, core, api,
   THEATRE, THEATRE_PLANES, VER_SINHAZA, OUTSIDE, NPC, OBJECT, ITEM, INTERFACE, SCRIPT, VARP, VARBIT,

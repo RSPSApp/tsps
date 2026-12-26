@@ -1336,10 +1336,10 @@ test('a Demonic Pacts Challenge Mode monster has +50% hitpoints and +25% Defence
 test("the Guardians' knock-back faces the way the raider is thrown (rsprox 3282 t6457, 820 t1690/t4235)", () => {
   const { GuardiansRoom } = require('../plugins/minigames/cox/Guardians.ChambersOfXeric');
   const { submit } = TaskManager;
-  const { animate, areaSound, damage } = Shared;
+  const { animate, areaSound, bossHit } = Shared;
   try {
     TaskManager.submit = () => {};
-    Object.assign(Shared, { animate() {}, areaSound() {}, damage() {} });
+    Object.assign(Shared, { animate() {}, areaSound() {}, bossHit() {} });
     for (const [dx, dy, direction] of [[0, 1, 0], [1, 0, 1], [0, -1, 2], [-1, 0, 3]]) {
       let movement;
       const player = { getLocation: () => new Location(3000 + dx, 5000 + dy), getMovementQueue: () => ({ reset() {} }), getCombat: () => ({ reset() {} }), setForceMovement: (value) => { movement = value; } };
@@ -1349,6 +1349,6 @@ test("the Guardians' knock-back faces the way the raider is thrown (rsprox 3282 
     }
   } finally {
     TaskManager.submit = submit;
-    Object.assign(Shared, { animate, areaSound, damage });
+    Object.assign(Shared, { animate, areaSound, bossHit });
   }
 });

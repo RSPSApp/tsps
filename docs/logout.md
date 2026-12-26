@@ -25,7 +25,8 @@ How the logout button and a lost connection end a session, and the live OSRS fac
 - Scripted damage doesn't count where leaving has a rule of its own that settles the fight. An ordinary attack still
   counts there.
   - The Theatre of Blood and the Tombs of Amascut: leaving a fight is a death (below). Their damage helpers also serve
-    the puzzles, mazes and bleeds, which have no attacker.
+    the puzzles, mazes and bleeds, which have no attacker. A boss's hit there has a mark that only Dinh's bulwark reads
+    ([dinhs-bulwark.md](./dinhs-bulwark.md#which-hits-are-a-monsters)).
   - The Chambers of Xeric: a raider who logs out is put back in while the raid goes on
     ([chambers-of-xeric.md](./chambers-of-xeric.md)).
   - The Gauntlet and the Fortis Colosseum: leaving ends the run and loses what it earned

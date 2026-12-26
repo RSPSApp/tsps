@@ -421,7 +421,7 @@ class NylocasRoom extends Raid.Room {
     const at = Shared.tileOf(nylo);
     const hits = (NYLO_HITS[this.raid.mode] ?? NYLO_HITS.normal)[state.size];
     for (const player of this.fighters()) {
-      if (Shared.distanceTo(nylo, player.getLocation()) <= NYLO.explodeReach) Shared.damage(player, Shared.random(1, hits.explode));
+      if (Shared.distanceTo(nylo, player.getLocation()) <= NYLO.explodeReach) Shared.bossHit(player, Shared.random(1, hits.explode));
     }
     if (state.size === "small") {
       Shared.graphicAt(this.area, GRAPHIC.detonate[state.style], at);
@@ -643,7 +643,7 @@ class NylocasRoom extends Raid.Room {
       const share = MAGIC_BOUNCE.perTile * Math.min(tiles, MAGIC_BOUNCE.furthest) - MAGIC_BOUNCE.less;
       const dealt = Math.min(MAGIC_BOUNCE.most, Math.floor((damage * share) / 100));
       this.later(Shared.projectile(this.area, first, other, PROJECTILE.magic.boss, FLIGHT.magic), () => {
-        if (this.isStarted() && this.fighters().includes(other)) Shared.damage(other, dealt);
+        if (this.isStarted() && this.fighters().includes(other)) Shared.bossHit(other, dealt);
       });
     }
   }

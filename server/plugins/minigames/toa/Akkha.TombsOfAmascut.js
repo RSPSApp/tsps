@@ -772,7 +772,7 @@ class AkkhaRoom extends Raid.Room {
 
   /** Memory, shadow, orb and detonation damage, with the quadrant's element. */
   elementHit(player, quadrant, cause) {
-    Shared.damage(player, Math.floor(Shared.random(ELEMENT_HIT.min, ELEMENT_HIT.max) * this.damageFactorPastCap()));
+    Shared.bossHit(player, Math.floor(Shared.random(ELEMENT_HIT.min, ELEMENT_HIT.max) * this.damageFactorPastCap()));
     this.failPerfect(`${Shared.displayName(player)} was hit by ${cause}.`);
     this.applyEffect(player, quadrant);
   }
@@ -1067,7 +1067,7 @@ class AkkhaRoom extends Raid.Room {
       const victims = this.challengePlayers().filter((player) => player.getLocation().equals(location));
       if (victims.length > 0) {
         for (const victim of victims) {
-          Shared.damage(victim, this.unstableDamage(victim, victims.length));
+          Shared.bossHit(victim, this.unstableDamage(victim, victims.length));
           this.failPerfect(`${Shared.displayName(victim)} was hit by an unstable orb.`);
         }
         // What an orb that runs into a player leaves behind is an orb that ran into a wall: live
@@ -1138,7 +1138,7 @@ class AkkhaRoom extends Raid.Room {
     this.repeat(1, () => {
       if (!this.affected(player) || ticks++ >= DARKNESS_TICKS) return false;
       Shared.sound(player, SOUND.DARKNESS, 30);
-      Shared.damage(player, this.maxHit(MAX_HIT.DARKNESS));
+      Shared.bossHit(player, this.maxHit(MAX_HIT.DARKNESS));
       return true;
     });
   }
@@ -1172,7 +1172,7 @@ class AkkhaRoom extends Raid.Room {
     for (const other of beside) if (!this.fires.has(other) && !fire.has(other)) this.setAlight(other, flame, fire);
     // One line a flame, also beside somebody who burns already.
     if (beside.some((other) => this.fires.has(other))) this.fireLine(player, "red", "You have set someone alight!");
-    this.later(1, () => this.canBurn(player) && Shared.damage(player, this.burnHit()));
+    this.later(1, () => this.canBurn(player) && Shared.bossHit(player, this.burnHit()));
     if (flame < BURNS) this.later(BURN_INTERVAL, () => this.burn(player, fire, flame + 1));
     else this.later(2, () => this.putOut(player, fire));
   }

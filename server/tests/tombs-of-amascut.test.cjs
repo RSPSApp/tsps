@@ -3495,9 +3495,9 @@ test('one boulder contact is one hit, and its box is the three tiles its model c
   const Shared = require('../plugins/minigames/toa/Shared.TombsOfAmascut');
   const knockback = Shared.knockback;
   Shared.knockback = (player, dx, dy) => knockbacks.push([player.name, dx, dy]);
-  const damage = Shared.damage;
+  const { bossHit } = Shared;
   const hurt = [];
-  Shared.damage = (target, amount) => hurt.push([target.name, amount]);
+  Shared.bossHit = (target, amount) => hurt.push([target.name, amount]);
   try {
     // Live's hit: a size-3 boulder anchored at 3809 covering x 3809-3811 and a player on its own column.
     const boulder = {
@@ -3534,7 +3534,7 @@ test('one boulder contact is one hit, and its box is the three tiles its model c
     assert.equal(knockbacks.length, after + 2, 'once the grace is up a later wave hits him again');
   } finally {
     Shared.knockback = knockback;
-    Shared.damage = damage;
+    Shared.bossHit = bossHit;
   }
 });
 
@@ -3842,10 +3842,10 @@ test('the rock throw, the slam and the rockfall land on live’s tick, not a tic
   // cycle's room phase and lose its first tick, which put every one of these a tick early.
   let cycle = 1000;
   t.mock.method(core.World, 'getProcessCycle', () => cycle);
-  const damage = Shared.damage;
+  const { bossHit } = Shared;
   const floorFree = Shared.floorFree;
   const landed = [];
-  Shared.damage = (player, amount) => landed.push([cycle, player.name, amount]);
+  Shared.bossHit = (player, amount) => landed.push([cycle, player.name, amount]);
   Shared.floorFree = () => true;
   const ticking = (overrides = {}) => {
     const room = babaFixture(overrides);
@@ -3892,7 +3892,7 @@ test('the rock throw, the slam and the rockfall land on live’s tick, not a tic
     assert.deepEqual(landed.filter(([tick]) => tick >= 3000).map(([tick, name]) => [tick, name]), [[3006, 'under-rock']],
       'the mark + 6');
   } finally {
-    Shared.damage = damage;
+    Shared.bossHit = bossHit;
     Shared.floorFree = floorFree;
   }
 });
@@ -3900,9 +3900,9 @@ test('the rock throw, the slam and the rockfall land on live’s tick, not a tic
 test('a rock that lands behind cover draws the cover’s impact, not the rock’s, on the player', () => {
   const { Location } = require('../dist/game/model/Location');
   const Shared = require('../plugins/minigames/toa/Shared.TombsOfAmascut');
-  const damage = Shared.damage;
+  const { bossHit } = Shared;
   const hits = [];
-  Shared.damage = (player, amount) => hits.push([player.name, amount]);
+  Shared.bossHit = (player, amount) => hits.push([player.name, amount]);
   try {
     const room = babaFixture();
     const player = roomPlayer('sheltered', 3800, 5408);
@@ -3922,7 +3922,7 @@ test('a rock that lands behind cover draws the cover’s impact, not the rock’
       'the shared attack’s impact on the player, the rock’s own on the rubble');
     assert.deepEqual(hits, [], 'the cover takes it, so the player takes nothing');
   } finally {
-    Shared.damage = damage;
+    Shared.bossHit = bossHit;
   }
 });
 
@@ -3962,7 +3962,7 @@ test("the path level comes on top of the +150% cap for Ba-Ba's boulders and her 
   const { Raid } = require('../plugins/minigames/toa/RaidState.TombsOfAmascut');
   const everyRoll = rollEvery(t, Shared);
   const hits = [];
-  t.mock.method(Shared, 'damage', (player, amount) => { hits.push(amount); });
+  t.mock.method(Shared, 'bossHit', (player, amount) => { hits.push(amount); });
   t.mock.method(Shared, 'knockback', () => {});
   const player = roomPlayer('hit', 3807, 5407);
   // At the cap live has every one of the boulder's values at path levels 3 to 6 (rev 227). The rock's 67 to 70 are its 57 to

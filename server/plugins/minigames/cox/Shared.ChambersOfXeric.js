@@ -436,11 +436,18 @@ function graphicAt(viewers, id, location, options) {
   for (const viewer of viewers) viewer.getPacketSender().sendGlobalGraphic(gfx(id, options), location);
 }
 
-/** Unblockable damage. */
-function damage(target, amount) {
+/** Unblockable damage: a puzzle's, a trap's. A boss's hit is `bossHit`. */
+function damage(target, amount, { monster = false } = {}) {
   const { HitDamage, HitMask } = core();
   if (!target || amount <= 0 || target.getHitpoints() <= 0) return;
-  target.getCombat().getHitQueue().addPendingDamage([new HitDamage(Math.trunc(amount), HitMask.RED)]);
+  const hit = new HitDamage(Math.trunc(amount), HitMask.RED);
+  if (monster) hit.markMonsterHit();
+  target.getCombat().getHitQueue().addPendingDamage([hit]);
+}
+
+/** `damage` that is a boss's or its fight's hit, which Block on Dinh's bulwark reduces (HitDamage.markMonsterHit). */
+function bossHit(target, amount) {
+  damage(target, amount, { monster: true });
 }
 
 function isProtected(player, style) {
@@ -623,6 +630,6 @@ module.exports = {
   MAX_POINTS, PARTY_SKILLS, ATTR, OVERLAY_UID, MAIN_MODAL_UID, EVENT,
   LAYOUT_POOL, LAYOUT_NAMES, isRaidItem, restoreStats, loc, inBox, onMount, cycle, later, repeat, statement, options, raidNotice, spam, raidMessage, fadeMove, sound,
   channelOf, channelByKey, joinChannel, leaveChannel, formatTicks, displayName,
-  balanceWalk, crossFire, ownWalk, random, randomOf, shuffle, gfx, graphicAt, areaSound, healSplat, damage, isProtected, projectile, besideFootprint, walkStraight, styleMethod, strike,
+  balanceWalk, crossFire, ownWalk, random, randomOf, shuffle, gfx, graphicAt, areaSound, healSplat, damage, bossHit, isProtected, projectile, besideFootprint, walkStraight, styleMethod, strike,
   onObjectIds, replaceObject, action, stopAction, level, baseLevel, addXp, has, wielding, give, animate, axeOf, pickaxeOf,
 };

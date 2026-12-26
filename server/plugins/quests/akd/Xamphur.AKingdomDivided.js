@@ -516,7 +516,7 @@ module.exports = function createXamphurFight(api, { scenes, exit, onSpawn, say, 
     const { player, scene, xamphur, fallen, at } = fight;
     fight.fallen = null;
     if (fallen && fallen[0] === at[0] && fallen[1] === at[1]) {
-      const hit = new HitDamage(between(PURSUIT.damage), HitMask.RED);
+      const hit = new HitDamage(between(PURSUIT.damage), HitMask.RED).markMonsterHit();
       hit.onApplied(() => player.getCombat().markHeldHit(xamphur));
       player.getCombat().getHitQueue().addPendingDamage([hit]);
     }

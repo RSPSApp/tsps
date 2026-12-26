@@ -484,13 +484,22 @@ function graphicAt(viewer, id, location, { delay = 0, height = 0 } = {}) {
   viewer.getPacketSender().sendGlobalGraphic(gfx(id, { delay, height }), location);
 }
 
-/** The room's own damage: it has no attacker, so it carries the raid's mark (Raid.damageTaken). */
-function damage(target, amount) {
+/**
+ * The room's own damage: it has no attacker, so it carries the raid's mark (Raid.damageTaken). A path's puzzle, a trap
+ * or a fall; a boss's hit is `bossHit`.
+ */
+function damage(target, amount, { monster = false } = {}) {
   const { HitDamage, HitMask } = core();
   if (!target || amount <= 0 || target.getHitpoints() <= 0) return;
   const hit = new HitDamage(Math.trunc(amount), HitMask.RED);
   hit.__toaRoom = true;
+  if (monster) hit.markMonsterHit();
   target.getCombat().getHitQueue().addPendingDamage([hit]);
+}
+
+/** `damage` that is a boss's or its fight's hit, which Block on Dinh's bulwark reduces (HitDamage.markMonsterHit). */
+function bossHit(target, amount) {
+  damage(target, amount, { monster: true });
 }
 
 /**
@@ -721,6 +730,7 @@ module.exports = {
   gfx,
   graphicAt,
   damage,
+  bossHit,
   kill,
   escapeCrystalId,
   highlight,

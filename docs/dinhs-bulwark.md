@@ -21,10 +21,11 @@ None shows what Pummel or Block do. Nor do they show who is on which style.
 - **Pummel** adds strength bonus from the wearer's stab, slash, crush and ranged defence bonuses:
   (their sum - 800) / 12 - 38, rounded down before the 38 comes off, and never less than nothing. The rounding is the
   [Wiki's damage calculator](https://github.com/weirdgloop/osrs-dps-calc)'s.
-- **Block** can't attack, with the special either, and takes 20% less damage from monsters' attacks. That starts 8
-  ticks after the bulwark is put on. It is worked out as a hit lands, as the Justiciar set's is. An attack that deals its
-  damage straight, such as Cerberus' souls or the Corporeal Beast's stomp, is cut too, if the damage names the monster or is
-  marked as its attack (`HitDamage.countsAsAttack`, [logout.md](logout.md)).
+- **Block** can't attack, with the special either, and takes 20% less damage from monsters. That starts 8 ticks after
+  the bulwark is put on. An ordinary attack is cut as its hit lands, as the Justiciar set's share is. A hit without an
+  attack roll is cut as it lands too, if it is a monster's: Cerberus' souls, the Corporeal Beast's stomp, Akkha's
+  detonations, a crystal the Great Olm brings down, the Hunllef's tornadoes, a burn or a bleed that a boss leaves.
+  `HitDamage.isMonsterHit` says which those are (below).
 - **Leaving Block**, for Pummel, another weapon or bare hands, holds the next attack back 8 ticks. The update has the wait
   for another weapon as well; the Wiki has its length. A longer wait is kept.
 - **In either style** no combat spell can be cast: "Your bulwark gets in the way".
@@ -35,20 +36,39 @@ None shows what Pummel or Block do. Nor do they show who is on which style.
 
 **Not cut on Block,** though the update and the Wiki have all damage cut but a player's:
 
-- poison and venom;
-- damage with no monster behind it, such as a trap or a fall;
-- damage the rooms of the Theatre of Blood, the Tombs of Amascut and the Chambers of Xeric deal straight, and that of a few
-  arenas and bosses which neither names a monster nor is marked (the Colosseum's, the Crystalline and Corrupted Hunllef's,
-  the Abyssal Sire's). The raids' helpers also serve puzzles, mazes and scripted deaths.
+- poison and venom, and the pools and clouds of them that a monster leaves;
+- traps and falls;
+- the raids' puzzles and mazes, and the deaths that a room deals: the pit behind Ba-Ba's boulders, the last of the
+  Nylocas' supports, the green ball nobody passed on in Verzik's Hard Mode, the quadrants Ocellus strikes, a contract of
+  Yama's that is broken;
+- the wearer's own hit thrown back at them.
 
 Ours, as the Wiki doesn't say:
 
 - an attack tried on Block is given up without a line;
+- a poisonous attack is cut as it lands (a hydra's spit, Xarpus' retaliation), and only what comes after it isn't. The
+  Abyssal Sire's miasma is all cut, as no protection from poison helps against it;
+- a burn or a bleed that a monster leaves is cut each time it hurts;
 - the reduced damage is rounded down, and with the Justiciar set on that set's share comes off first;
 - a special attack that comes at once, such as the granite maul's, doesn't wait for the 8 ticks after Block;
 - leaving Pummel for another weapon holds nothing back;
 - someone who logs in with the bulwark on has not just put it on, and changing style doesn't start the 8 ticks again;
 - the cannon's line comes each time it faces something it would have shot.
+
+### Which hits are a monster's
+
+An attack of a monster's own (a `PendingHit`) names it. Damage that a fight's script deals often names nobody, and naming
+the monster there would do more than let Block cut it: some Combat Achievements, the message about a hardcore player's
+death and the logout timer go by a hit's source, or by `HitDamage.markAttack` ([logout.md](logout.md)). So such a hit has a
+mark of its own, `HitDamage.markMonsterHit()`, which only Block reads.
+
+- `HitDamage.isMonsterHit()` is that mark. Without one it is `countsAsAttack()`: a monster is named, or the hit is marked
+  as an attack, and it isn't a poison splat.
+- `markMonsterHit(false)` is for a death that a script deals through the same helper as its attacks.
+- The three raids' `Shared` files have `bossHit` beside `damage`. A boss's attack, what its fight throws or drops, and its
+  minions' blasts go through `bossHit`; puzzles, mazes, traps and poison pools through `damage`.
+- The Colosseum's `run.hurt` marks everything but the bees' poison, and the Hunllef's `damage` and the Sire's `hurtPlayer`
+  mark everything.
 
 ## What Shield Bash does
 

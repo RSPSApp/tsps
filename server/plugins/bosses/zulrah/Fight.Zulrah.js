@@ -514,7 +514,7 @@ class ZulrahFight {
     CombatFactory.stun(player, TAIL.stunSeconds, true);
     const roll = Shared.randomInt(this.random, ...TAIL.damage);
     const damage = Math.min(roll, player.getHitpoints());
-    const hit = new HitDamage(damage, HitMask.RED);
+    const hit = new HitDamage(damage, HitMask.RED).markMonsterHit();
     const combat = player.getCombat();
     // It skips the ordinary hit path, so it starts the logout timer itself.
     hit.onApplied(() => combat.markHeldHit(this.zulrah));

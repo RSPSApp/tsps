@@ -99,7 +99,7 @@ function updateNyloExpiry(raid,npc,d) {
     return true;
   }
   if(raid.tick<d.expires)return false;
-  if(distance(npc.getLocation(),raid.player.getLocation())<2)damage(raid.player,8);
+  if(distance(npc.getLocation(),raid.player.getLocation())<2)bossHit(raid.player,8);
   if(d.big){d.exploding=true;d.despawnsAt=raid.tick+3;}
   else remove(raid,npc);
   return true;
@@ -139,9 +139,15 @@ const now = () => core.World.getProcessCycle();
 const roll = max => Math.floor(Math.random() * (max + 1));
 const alive = npc => npc && npc.getHitpoints() > 0;
 const distance = (a,b) => Math.max(Math.abs(a.getX()-b.getX()),Math.abs(a.getY()-b.getY()));
-function damage(player, amount) {
-  if (amount > 0 && player.getHitpoints() > 0) player.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(amount, core.HitMask.RED)]);
+/** The room's damage: a maze's, a rebound's, a pool's of poison. A boss's hit is `bossHit`. */
+function damage(player, amount, { monster = false } = {}) {
+  if (amount <= 0 || player.getHitpoints() <= 0) return;
+  const hit = new core.HitDamage(amount, core.HitMask.RED);
+  if (monster) hit.markMonsterHit();
+  player.getCombat().getHitQueue().addPendingDamage([hit]);
 }
+/** `damage` that is a boss's or its fight's hit, which Block on Dinh's bulwark reduces (HitDamage.markMonsterHit). */
+function bossHit(player, amount) { damage(player, amount, { monster: true }); }
 function restore(player) {
   player.setHitpoints(player.getSkillManager().getMaxLevel(core.Skill.HITPOINTS));
   player.getSkillManager().setCurrentLevel(core.Skill.PRAYER, player.getSkillManager().getMaxLevel(core.Skill.PRAYER), true);
@@ -292,7 +298,7 @@ function maiden(raid) {
       });
     }else {
       boss.performAnimation(new core.Animation(8091)); projectile(raid,1577);
-      later(raid,2,()=>{const hit=protection(p,2)?0:roll(20);damage(p,hit);if(raid.attacks%4===0)p.getSkillManager().decreaseCurrentLevel(core.Skill.STRENGTH,Math.ceil(hit/4),1);});
+      later(raid,2,()=>{const hit=protection(p,2)?0:roll(20);bossHit(p,hit);if(raid.attacks%4===0)p.getSkillManager().decreaseCurrentLevel(core.Skill.STRENGTH,Math.ceil(hit/4),1);});
     }
   }
   if(raid.threshold<3 && boss.getHitpoints()/boss.getMaxHitpoints()<=[0.7,0.5,0.3][raid.threshold]) {
@@ -320,13 +326,13 @@ function bloat(raid) {
     const phase=Math.floor(raid.bloatStep/11),from=path[phase],to=path[(phase+1)%4];
     const step=raid.bloatStep%11;
     b.moveTo(new core.Location(Math.round(from[0]+(to[0]-from[0])*step/11),Math.round(from[1]+(to[1]-from[1])*step/11),0));
-    if(!behindBloatPillar(p,b))damage(p,protection(p,1)?2+roll(4):3+roll(7));
+    if(!behindBloatPillar(p,b))bossHit(p,protection(p,1)?2+roll(4):3+roll(7));
     if(health<0.9&&t%(health<0.6?4:6)===0) {
       const tiles=bloatHands(raid);for(const tile of tiles)graphic(p,1570+roll(3),tile);
-      later(raid,3,()=>{if(tiles.some(tile=>distance(p.getLocation(),tile)===0)){damage(p,15+roll(15));p.getMovementQueue().setBlockMovement(true);later(raid,3,()=>p.getMovementQueue().setBlockMovement(false));}});
+      later(raid,3,()=>{if(tiles.some(tile=>distance(p.getLocation(),tile)===0)){bossHit(p,15+roll(15));p.getMovementQueue().setBlockMovement(true);later(raid,3,()=>p.getMovementQueue().setBlockMovement(false));}});
     }
   }else if(cycle===42)b.performAnimation(new core.Animation(8082));
-  else if(cycle===72){if(!behindBloatPillar(p,b))damage(p,20+roll(20));b.performAnimation(new core.Animation(8080));}
+  else if(cycle===72){if(!behindBloatPillar(p,b))bossHit(p,20+roll(20));b.performAnimation(new core.Animation(8080));}
 }
 function bloatHands(raid) {
   const candidates=[];
@@ -405,7 +411,7 @@ function nylocas(raid) {
       raid.boss.setHitpoints(Math.min(hitpoints,raid.boss.getMaxHitpoints()));
       raid.player.getCombat().reset();raid.nextStyle=raid.tick+10;
     }
-    if(raid.tick%5===0){const s=NPC_RAIDS.get(raid.boss).style;damage(raid.player,protection(raid.player,s)?0:roll(15));}
+    if(raid.tick%5===0){const s=NPC_RAIDS.get(raid.boss).style;bossHit(raid.player,protection(raid.player,s)?0:roll(15));}
     return;
   }
   if(raid.mode==="bmr")sendArrivals(raid);
@@ -485,11 +491,11 @@ function sotetseg(raid) {
   if(raid.threshold<2&&raid.boss.getHitpoints()/raid.boss.getMaxHitpoints()<=[2/3,1/3][raid.threshold]) {raid.threshold++;startMaze(raid);return;}
   if(raid.tick%4===0) {
     const p=raid.player,type=distance(p.getLocation(),raid.boss.getLocation())<=5?0:1+roll(1);
-    if(type===0) {raid.boss.performAnimation(new core.Animation(8138));damage(p,protection(p,0)?0:roll(25));}
+    if(type===0) {raid.boss.performAnimation(new core.Animation(8138));bossHit(p,protection(p,0)?0:roll(25));}
     else {
       const big=++raid.attacks%10===0;
       raid.boss.performAnimation(new core.Animation(8139));projectile(raid,big?1604:type===2?1606:1607);
-      later(raid,2,()=>damage(p,big?15:protection(p,type)?0:roll(20)));
+      later(raid,2,()=>bossHit(p,big?15:protection(p,type)?0:roll(20)));
     }
   }
 }
@@ -519,7 +525,7 @@ function xarpus(raid) {
     if(raid.tick%8===0){raid.look=roll(3);raid.player.sendMessage(`Xarpus turns to face the ${['north-east','north-west','south-west','south-east'][raid.look]} quadrant.`);}
   }else if(raid.tick%4===0) {
     const t=raid.player.getLocation(),tile=[t.getX(),t.getY(),t.getZ()];raid.boss.performAnimation(new core.Animation(8059));projectile(raid,1555);
-    later(raid,2,()=>{if(distance(raid.player.getLocation(),loc(tile))<=1)damage(raid.player,roll(15));addPool(raid,tile,ACID_POOL,0,3);});
+    later(raid,2,()=>{if(distance(raid.player.getLocation(),loc(tile))<=1)bossHit(raid.player,roll(15));addPool(raid,tile,ACID_POOL,0,3);});
   }
 }
 function quadrant(player,centre) { const p=player.getLocation();return p.getX()>=centre[0]?(p.getY()>=centre[1]?0:3):(p.getY()>=centre[1]?1:2); }
@@ -527,7 +533,7 @@ function phaseVerzik(raid,next) {
   raid.phase=next;raid.attacks=0;raid.redShield=0;raid.player.getCombat().reset();
   raid.boss.setNpcTransformationId(VERZIK_PHASES[next]).setMaxHitpoints(next===1?400:600).setHitpoints(next===1?400:600);
   raid.boss.moveTo(new core.Location(3167,4318,0));
-  if(next===1)for(const pillar of raid.pillars){if(pillar.hp>0&&distance(raid.player.getLocation(),loc(pillar.tile))<=1)damage(raid.player,10+roll(10));if(raid.objects.has(pillar.o))removeObject(raid,pillar.o);object(raid,COLLAPSED_PILLAR,pillar.tile);}
+  if(next===1)for(const pillar of raid.pillars){if(pillar.hp>0&&distance(raid.player.getLocation(),loc(pillar.tile))<=1)bossHit(raid.player,10+roll(10));if(raid.objects.has(pillar.o))removeObject(raid,pillar.o);object(raid,COLLAPSED_PILLAR,pillar.tile);}
   raid.player.sendMessage(next===1?"Verzik leaves her throne. Keep moving to avoid her bombs.":"Verzik transforms into a nylocas. Watch her attacks and special attacks.");
 }
 function spawnVerzikAdds(raid,red=false) {
@@ -546,7 +552,7 @@ function verzik(raid) {
       later(raid,3,()=>{
         const pos=p.getLocation();const cover=raid.pillars.find(pillar=>pillar.hp>0&&pos.getY()<pillar.tile[1]&&Math.abs(pos.getX()-pillar.tile[0])<=1);
         if(cover){if(--cover.hp===0){removeObject(raid,cover.o);object(raid,COLLAPSED_PILLAR,cover.tile);}}
-        else damage(p,protection(p,2)?roll(15):roll(45));
+        else bossHit(p,protection(p,2)?roll(15):roll(45));
       });
     }
     return;
@@ -555,10 +561,10 @@ function verzik(raid) {
     if(raid.tick%4===0) {
       const tile=p.getLocation().clone(),mage=b.getHitpoints()/b.getMaxHitpoints()<0.35;
       b.performAnimation(new core.Animation(8114));projectile(raid,mage?1591:1583);
-      later(raid,2,()=>{if(distance(p.getLocation(),tile)===0)damage(p,protection(p,mage?2:1)?roll(5):roll(18));});
-      if(distance(p.getLocation(),b.getLocation())<=4){damage(p,roll(20));p.moveTo(p.getLocation().transform(0,-2));}
+      later(raid,2,()=>{if(distance(p.getLocation(),tile)===0)bossHit(p,protection(p,mage?2:1)?roll(5):roll(18));});
+      if(distance(p.getLocation(),b.getLocation())<=4){bossHit(p,roll(20));p.moveTo(p.getLocation().transform(0,-2));}
       if(++raid.attacks%5===0) {
-        projectile(raid,1585);later(raid,2,()=>damage(p,p.getEquipment().contains(core.ItemIdentifiers.INSULATED_BOOTS)?roll(2):roll(20)));
+        projectile(raid,1585);later(raid,2,()=>bossHit(p,p.getEquipment().contains(core.ItemIdentifiers.INSULATED_BOOTS)?roll(2):roll(20)));
         spawnVerzikAdds(raid,raid.attacks%10===0);
       }
     }
@@ -569,27 +575,27 @@ function verzik(raid) {
   if(alive(raid.tornado)&&raid.tick%2===0) {
     const t=raid.tornado.getLocation(),dest=p.getLocation();raid.tornado.moveTo(t.transform(Math.sign(dest.getX()-t.getX()),Math.sign(dest.getY()-t.getY())));
     graphic(p,1602,raid.tornado.getLocation());
-    if(distance(t,dest)<=1){const amount=Math.floor(p.getHitpoints()/2);damage(p,amount);b.heal(amount);}
+    if(distance(t,dest)<=1){const amount=Math.floor(p.getHitpoints()/2);bossHit(p,amount);b.heal(amount);}
   }
   if(raid.tick%(enrage?5:7))return;
   if(++raid.attacks%5) {
     const type=distance(p.getLocation(),b.getLocation())<=4?0:1+roll(1);
     b.performAnimation(new core.Animation(type===0?8123:type===1?8125:8124));
     if(type!==0)projectile(raid,type===1?1593:1594);
-    later(raid,2,()=>damage(p,type===0?roll(30):protection(p,type)?roll(3):roll(20)));return;
+    later(raid,2,()=>bossHit(p,type===0?roll(30):protection(p,type)?roll(3):roll(20)));return;
   }
   const special=Math.floor(raid.attacks/5-1)%4;
   if(special===0) {
     const n=spawn(raid,NYLO_SMALL[roll(2)],[3160,4317,0],{explosive:true});
-    later(raid,8,()=>{if(alive(n)){if(distance(n.getLocation(),p.getLocation())<2)damage(p,roll(25));remove(raid,n);}});
+    later(raid,8,()=>{if(alive(n)){if(distance(n.getLocation(),p.getLocation())<2)bossHit(p,roll(25));remove(raid,n);}});
   }else if(special===1) {
     b.performAnimation(new core.Animation(8127));
-    for(let i=0;i<4;i++){const t=p.getLocation().clone();graphic(p,1601,t);later(raid,2+i,()=>{if(distance(p.getLocation(),t)===0){const web=spawn(raid,VERZIK_WEB,[t.getX(),t.getY(),0],{web:true});p.getMovementQueue().setBlockMovement(true);later(raid,5,()=>{if(alive(web))damage(p,20);remove(raid,web);p.getMovementQueue().setBlockMovement(false);});}});}
+    for(let i=0;i<4;i++){const t=p.getLocation().clone();graphic(p,1601,t);later(raid,2+i,()=>{if(distance(p.getLocation(),t)===0){const web=spawn(raid,VERZIK_WEB,[t.getX(),t.getY(),0],{web:true});p.getMovementQueue().setBlockMovement(true);later(raid,5,()=>{if(alive(web))bossHit(p,20);remove(raid,web);p.getMovementQueue().setBlockMovement(false);});}});}
   }else if(special===2) {
     const tile=[3160+roll(18),4310+roll(12),0];b.performAnimation(new core.Animation(8126));graphic(p,1595,loc(tile));
     raid.safe=raid.tick+7;p.sendMessage(`Stand on the yellow pool at ${tile[0]}, ${tile[1]}!`);
-    later(raid,7,()=>{if(distance(p.getLocation(),loc(tile))!==0)damage(p,30+roll(15));raid.safe=0;});
-  }else {projectile(raid,1598);later(raid,2,()=>damage(p,25));}
+    later(raid,7,()=>{if(distance(p.getLocation(),loc(tile))!==0)bossHit(p,30+roll(15));raid.safe=0;});
+  }else {projectile(raid,1598);later(raid,2,()=>bossHit(p,25));}
   for(const n of raid.npcs)if(NPC_RAIDS.get(n)?.explosive){const t=n.getLocation(),dest=p.getLocation();n.moveTo(t.transform(Math.sign(dest.getX()-t.getX()),Math.sign(dest.getY()-t.getY())));}
 }
 function process(raid) {
@@ -607,7 +613,7 @@ function process(raid) {
   const due=raid.effects.filter(e=>e.at<=raid.tick);raid.effects=raid.effects.filter(e=>e.at>raid.tick);for(const e of due)e.fn();
   for(const pool of [...raid.pools]) {
     if(pool.until&&raid.tick>=pool.until){removeObject(raid,pool.o);raid.pools.splice(raid.pools.indexOf(pool),1);continue;}
-    if(distance(raid.player.getLocation(),loc(pool.tile))===0){damage(raid.player,pool.amount);if(pool.heal&&alive(raid.boss))raid.boss.heal(pool.amount);}
+    if(distance(raid.player.getLocation(),loc(pool.tile))===0){(pool.heal?bossHit:damage)(raid.player,pool.amount);if(pool.heal&&alive(raid.boss))raid.boss.heal(pool.amount);}
   }
   [maiden,bloat,nylocas,sotetseg,xarpus,verzik][raid.room](raid);
   if(alive(raid.boss))raid.player.getPacketSender().sendVarbit(6448,Math.floor(100*(1-raid.boss.getHitpoints()/raid.boss.getMaxHitpoints())));
@@ -725,7 +731,7 @@ function dealtDamage({player,target,hit}) {
   }
   if(target===raid.boss&&raid.room===2&&type!==d.style){hit.setTotalDamage(0);target.heal(amount);damage(player,amount);}
   if(target===raid.boss&&raid.room===1){if(amount>0)raid.attacks++;if((raid.tick-1)%74<42)hit.multiplyRolls(0.5);}
-  if(target===raid.boss&&raid.room===4&&raid.look===quadrant(player,ROOMS[4].centre)){hit.setTotalDamage(0);damage(player,amount*2);}
+  if(target===raid.boss&&raid.room===4&&raid.look===quadrant(player,ROOMS[4].centre)){hit.setTotalDamage(0);bossHit(player,amount*2);}
   if(raid.room===5&&target===raid.boss&&raid.redShield>raid.tick){hit.setTotalDamage(0);target.heal(amount);}
   if(d.purple){const weapon=player.getEquipment().get(core.Equipment.WEAPON_SLOT)?.getId();const name=core.ItemDefinition.forId(weapon??-1)?.getName?.()||"";if(/\(p\+*\)|tentacle|blowpipe/i.test(name)){hit.setTotalDamage(target.getHitpoints());}else hit.setTotalDamage(0);}
 }

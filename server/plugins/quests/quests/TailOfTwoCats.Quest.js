@@ -589,10 +589,7 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
 
   function selectBobVariant(player, stage) {
     if (canReclaimMouseToy(player)) return { page: "Bob (cat)", variant: BOB_RECLAIM_VARIANT };
-    if (stage === STAGE_AMULET_ENCHANTED) {
-      quest.setStage(player, STAGE_FOUND_BOB);
-      return "finding-bob";
-    }
+    if (stage === STAGE_AMULET_ENCHANTED) return "finding-bob";
     if (stage === STAGE_FOUND_BOB || stage === STAGE_ASKED_GERTRUDE) {
       return "finding-bob-talking-to-bob-again";
     }
@@ -803,12 +800,19 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     event.speakerName = cat.getDefinition().getName();
   }
 
-  // World 550, rev 243, dee90af81a064f0c9aef3eb9bf6127e5 t17661 and t17880.
+  // World 550, rev 243, dee90af81a064f0c9aef3eb9bf6127e5 t17526, t17661 and t17880.
   // Both menus can lead to a dead end without catspeak. Wait for the actual clue.
   function revealLead(event) {
     if (event.playing?.page !== PAGE) return;
     const { player, text } = event;
-    if (event.playing.variant === "finding-bob-talking-to-gertrude" &&
+    if (event.playing.variant === "finding-bob" && text.includes("let's go and talk to Gertrude!")) {
+      event.text = text.replace("she knows", "she<br>knows");
+      event.expression = 589;
+      useFollowerHead(event);
+      event.before = () => {
+        if (quest.getStage(player) === STAGE_AMULET_ENCHANTED) quest.setStage(player, STAGE_FOUND_BOB);
+      };
+    } else if (event.playing.variant === "finding-bob-talking-to-gertrude" &&
         text.startsWith("No, sorry. If it's a legend, it's Reldo")) {
       event.text = text.replace("talk to.", "talk<br>to.").replace("that kind", "that<br>kind");
       event.expression = 590;

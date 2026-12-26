@@ -160,3 +160,28 @@ for (const [npc, stage, option, trigger] of [
     assert.equal(h.stage(f), stage);
   });
 }
+
+test("finding Bob unlocks Gertrude only when the cat suggests visiting her", async t => {
+  const f = actor(t, 2);
+  const bob = h.spawn(f, 4113, [3300, 2784, 0]);
+  await h.talk(f, bob);
+  assert.equal(h.stage(f), 2);
+  await h.dispatch(f, { type: "move", x: 3301, y: 2785, running: false });
+  assert.equal(h.stage(f), 2);
+  const heads = recordHeads(f);
+  await h.talk(f, bob);
+  for (let i = 0; i < 55; i++) {
+    const line = h.shown(f);
+    assert.ok(line, JSON.stringify(f.said.slice(-3)));
+    if (line.text.includes("let's go and talk to Gertrude!")) {
+      assert.equal(h.stage(f), 3);
+      assert.equal(f.player.getPacketSender().getVarbit(1028), 20);
+      assert.equal(line.npcId, 5597);
+      assert.equal(heads.at(-1), 589);
+      return;
+    }
+    assert.equal(h.stage(f), 2, line.text);
+    await h.continueLine(f);
+  }
+  assert.fail("missing Gertrude lead");
+});

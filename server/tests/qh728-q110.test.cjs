@@ -260,6 +260,9 @@ test('registered handler graph reaches the cache completion wire 1028=70, reward
   assert.equal(p.varbits.get(WIRE), 15, 'enchanted maps to helper stage 15');
 
   assert.equal(h.select(p, N.BOB), 'finding-bob');
+  assert.equal(stageOf(p), 2);
+  h.line({ player: p, npcId: N.BOB, playing: { page: 'A Tail of Two Cats', variant: 'finding-bob' },
+    text: "Player let's go and talk to Gertrude! Perhaps she knows who Bob's parents are!" }).before();
   assert.equal(stageOf(p), 3);
   assert.equal(p.varbits.get(WIRE), 20, 'found Bob maps to helper stage 20');
 

@@ -126,6 +126,8 @@ module.exports = function createOpening(api, ctx) {
         screen.lift(false);
         return;
       }
+      // A window that another player opened under the black doesn't come along: as it closed, it would take Smith's line with it.
+      p.getPacketSender().sendInterfaceRemoval?.();
       const area = ctx.enterVault(p, { scene: true });
       setCutsceneInterface(p, true);
       p.getPacketSender().sendHideNpcOps?.(true);

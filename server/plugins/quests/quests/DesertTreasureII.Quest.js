@@ -7937,6 +7937,10 @@ module.exports = function registerDesertTreasureII(api) {
     return vault instanceof AncientVaultArea && !vault.isDestroyed() && p.getPrivateArea?.() === vault;
   }
   holdSceneClicks(api, (p) => rides.has(p) || (inDt2Scene(p) && p.getDialogueManager?.().isActive?.() === true));
+  /** No trade in a scene, whoever asks: the window would open over its talk, and take the talk along when it closes. */
+  api.onCanTrade((event) => {
+    if ([event.player, event.target].some((p) => p && (inDt2Scene(p) || p.__dt2VaultScenePlaying === true || finale.inScene(p)))) event.allow = false;
+  });
 
   stranglewood = require("../dt2/Stranglewood.DesertTreasureII")(api, {
     I, N, inChapter, has, syncNativeProgress, markBossStarted, showChapterTitle, openAfterLanding, ghorrock, nextTicks, infection,

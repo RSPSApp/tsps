@@ -3,19 +3,22 @@
 // guard's ambush, the escape from the cell, the Scar's rift and its memory room) belong to where the player was when they began.
 // A player who teleports out or dies meanwhile isn't moved by them any more; one who stays gets all of it. And what every scene
 // without a title has over the screen (dt2-chapter-title-screen.test.cjs has the titles), with somebody else's layer there on any tick,
-// and what a player who leaves one on any tick gets back, and how it goes on when they are back.
+// and what a player who leaves one on any tick gets back, and how it goes on when they are back; and that no trade opens in one.
 // Every plugin is loaded and the world ticks; the clicks are the player's own. Supplied, not played: the account, its quest
 // progress and where it stands.
 const assert = require("node:assert/strict");
+const path = require("node:path");
 const { afterEach, before, test } = require("node:test");
 const { boot } = require("./helpers/scenario.cjs");
 const { bossVisit } = require("./helpers/boss-visit.cjs");
 const { MultiChatboxPrompt } = require("../dist/game/model/menu/MultiChatboxPrompt");
+const { OptionDialogue } = require("../dist/game/model/dialogues/entries/impl/OptionDialogue");
 const { PacketSender } = require("../dist/net/packet/PacketSender");
 const { ObjectActionPacketListener } = require("../dist/net/packet/impl/ObjectActionPacketListener");
 
 const QUEST = "Desert Treasure II - The Fallen Empire", CHAPTERS_STAGE = 7, PREFIX = "desert-treasure-ii:";
 const BOAT = 49491, PRISON_DOOR = 49513, VARROCK_TELEPORT = 8007;
+process.env.TSPS_CLANS_FILE = path.join(path.dirname(process.env.PLAYER_SAVE_DATABASE_PATH), "clans.json"); // with the file's own saves
 
 before(async () => {
   await boot();
@@ -337,8 +340,25 @@ const WAKE = [[2655, 6390, 0], {}], WALK_IN = [[2655, 6380, 0], { cameTo: true, 
 
 test("the Whisperer's wake-up puts the player beside Ketla", async (t) => {
   const v = await atCathedral(t, ...WAKE);
-  v.ticks(14);
+  v.until(() => String(v.at()) === String(KETLA), 9, "the landing");
+  const seen = [[screen(v), varbit(v, MINIMAP)]];
+  for (let i = 0; i < 3; i++) { v.ticks(1); seen.push([screen(v), varbit(v, MINIMAP)]); }
+  assert.deepEqual(seen, [[DARK, 2], [LIFTS, 0], [LIFTS, 0], [OPEN, 0]], "rsprox 1703: 12260 the landing, 12261 the light and the minimap, 12263 her talk");
+  assert.ok(talking(v), "she talks");
+  v.ticks(4);
   assert.deepEqual(v.at(), KETLA);
+});
+test("Ketla doesn't talk to somebody who has left her after the Whisperer's wake-up", async (t) => {
+  for (const who of ["is taken elsewhere", "dies"]) {
+    for (const later of [0, 1, 2]) {
+      clear();
+      const v = await atCathedral(t, ...WAKE);
+      openPack(v);
+      v.until(() => String(v.at()) === String(KETLA), 9, "the landing");
+      v.ticks(later);
+      leaves(v, who, `${who} ${later} after the landing`);
+    }
+  }
 });
 test("the Whisperer's way in puts the player at the fight, and the HUD comes up", async (t) => {
   const v = await atCathedral(t, ...WALK_IN);
@@ -656,7 +676,7 @@ const SCENES = {
   "the drain in Lassar": [async (t) => { const v = await atCathedral(t, [2653, 6422, 0], { cameTo: true, pubRemnant: true }); click(v, 49488, [2654, 6422], "Enter"); return v; }, [[0, DARK], [2, LIFTS], [4, OPEN]]],
   "a puddle into the Shadow Realm": [intoTheShadow, [[0, REALMS], [4, HUD]], 6],
   "a puddle back": [outOfTheShadow, [[0, REALMS], [4, HUD], [12, OPEN]]],
-  "the Whisperer's wake-up": [(t) => atCathedral(t, ...WAKE), [[0, DARK], [7, LIFTS], [10, OPEN]]],
+  "the Whisperer's wake-up": [(t) => atCathedral(t, ...WAKE), [[0, DARK], [8, LIFTS], [10, OPEN]]],
   "the Figure's knockout": [atVaultDoor, [[0, OPEN], [5, DARK], [16, LIFTS], [19, OPEN]]],
   "the altar in her cell": [async (t) => { const v = await visit(t, [3087, 9260], LOCKED_UP); click(v, 49498, [3086, 9259], "Inspect"); return v; }, [[0, OPEN], [1, DARK], [5, LIFTS], [10, OPEN]]],
   "the way back to her": [backToTheFigure, [[0, OPEN], [1, DARK], [5, LIFTS], [7, OPEN]]],
@@ -934,6 +954,150 @@ for (const [who, last] of [["is taken elsewhere", 12], ["teleports", 12], ["dies
     }
   });
 }
+
+const FIGURE = 12298;
+/** The Mysterious Figure's two talks: how each is begun, its pages, and what has come of it once she has said her last word. */
+const TALKS = {
+  "the Mysterious Figure's talk at the vault": {
+    at: (t) => visit(t, [3510, 2971], TO_THE_VAULT[0], TO_THE_VAULT[1].inventory), pages: 17,
+    begin(v) { goTo(v, [3510, 2971]); click(v, VAULT_DOOR, [3511, 2970]); },
+    talks: (v) => talking(v), done: (v) => quest(v, "pursuer-events") === 1,
+  },
+  "her talk at the altar": {
+    at: (t) => visit(t, [3087, 9260], LOCKED_UP), pages: 12,
+    begin(v) { goTo(v, [3087, 9260]); click(v, 49498, [3086, 9259], "Inspect"); },
+    talks: (v) => talking(v) && quest(v, "final-altar-scene") === true, done: (v) => quest(v, "final-figure-started") === true,
+  },
+};
+const beside = (t, v, ...more) => { const [x, y, z] = v.at(); return visit(t, [x - 1, y, z], ...more); };
+/** Somebody beside `v` with the runes for it: the function casts Teleother on them, which opens its window. */
+async function teleother(t, v) {
+  const caster = await beside(t, v, {}, ["Law rune", "Soul rune", "Earth rune"]);
+  return () => {
+    caster.input(() => v.PM.emitCustomEvent("magic:spell-on-player", { player: caster.player, target: v.player, spellName: "Teleother Lumbridge", handled: false }));
+    assert.equal(v.player.getInterfaceId(), v.core.CacheDefinitions.getInterfaceId("teleport_other"), JSON.stringify(caster.messages));
+  };
+}
+/** What can take a talk away without a click of the player's own: each does it to `v`, who has left the talk by its end. */
+const CLOSERS = {
+  "something that closes every window": (t, v) => v.player.getPacketSender().sendInterfaceRemoval(),
+  "somebody's Teleother, declined": async (t, v) => {
+    (await teleother(t, v))();
+    const decline = v.core.CacheDefinitions.getComponentId("teleport_other:teleport_decline");
+    v.input(() => v.PM.emitInterfaceActionClick({ player: v.player, buttonId: decline, action: 1, handled: false }));
+    assert.ok(!(v.player.getInterfaceId() > 0), "it is declined");
+  },
+  ...Object.fromEntries([["Yes", 1], ["No", 2]].map(([answer, option]) => [`a clan's invitation, answered ${answer}`, async (t, v) => {
+    const inviter = await beside(t, v), Clans = require("../plugins/interface/clans/Core.Clans"), Screens = require("../plugins/interface/clans/Screens.Clans");
+    const clan = Clans.createClan(`Clan ${inviter.player.getUsername()}`, [inviter.player]);
+    inviter.player.getEquipment().set(v.core.Equipment.WEAPON_SLOT, new v.core.Item(Screens.vexillumFor(clan)));
+    inviter.input(() => v.PM.emitPlayerOption({ player: inviter.player, target: v.player, option: 5, handled: false }));
+    assert.ok(v.player.getDialogueManager().getCurrent() instanceof OptionDialogue, JSON.stringify(inviter.messages));
+    v.input(() => assert.equal(v.player.getDialogueManager().handleResume(OptionDialogue.OPTIONS_WIDGET_ID, option), true));
+    assert.equal(Clans.clanOf(v.player)?.key, option === 1 ? clan.key : undefined, "the invitation is answered");
+  }])),
+};
+for (const [name, { at, begin, talks, pages, done }] of Object.entries(TALKS)) {
+  const until = (v, what) => v.until(() => talks(v), 12, `${what}: she talks`);
+  /** Presses "Click here to continue" on `count` pages. */
+  const turn = (v, count, what) => { for (let i = 0; i < count; i++) { assert.ok(talks(v), `${what}: ${i} pages on, she talks`); goOn(v); } };
+  const finished = (v, what) => {
+    assert.ok(!talking(v), `${what}: her last word`);
+    v.ticks(8);
+    assert.ok(done(v), `${what}: it counts`);
+    hasAll(v, `${what}, after it`);
+    assert.equal(ownNpcs(v, FIGURE), 0, `${what}: she is gone`);
+    assert.equal(v.player.getMovementQueue().isMovementBlocked(), false, `${what}: their feet`);
+  };
+
+  test(`nobody trades with a player during ${name}, which goes on to its end, and they can trade after it`, async (t) => {
+    for (const page of [0, 1, Math.ceil(pages / 2), pages]) {
+      clear();
+      const v = await at(t), other = await beside(t, v), what = page ? `answered on page ${page}` : "answered before she talks";
+      openPack(v);
+      const trading = () => [v, other].filter(({ player, core }) => player.getStatus() === core.PlayerStatus.TRADING).length;
+      const refused = () => {
+        other.messages.length = 0;
+        other.player.getTrading().requestTrade(v.player);
+        assert.equal(trading(), 0, `${what}: no window opens`);
+        assert.ok(other.messages.includes("You cannot trade here."), `${what}: ${JSON.stringify(other.messages)}`);
+      };
+      v.player.getTrading().requestTrade(other.player); // before the scene
+      begin(v);
+      if (page === 0) for (let tick = 0; !talks(v); tick++) { assert.ok(tick < 12, `${what}: she talks`); refused(); v.ticks(1); }
+      else until(v, what);
+      turn(v, Math.max(page - 1, 0), what);
+      refused();
+      v.ticks(2);
+      turn(v, pages - Math.max(page - 1, 0), what);
+      finished(v, what);
+      other.player.getTrading().requestTrade(v.player);
+      assert.equal(trading(), 2, `${what}: after it they trade`);
+    }
+  });
+
+  for (const [closer, close] of Object.entries(CLOSERS)) {
+    test(`${name} lets go of a player who has lost it to ${closer}, on any page, and the next click plays it again`, async (t) => {
+      for (const page of closer.startsWith("something") ? Array.from({ length: pages }, (_, i) => i + 1) : [1, Math.ceil(pages / 2), pages]) {
+        clear();
+        const v = await at(t), what = `on page ${page}`;
+        openPack(v);
+        begin(v);
+        until(v, what);
+        turn(v, page - 1, what);
+        assert.ok(talks(v), `${what}: she talks`);
+        await close(t, v);
+        v.ticks(1);
+        hasAll(v, what);
+        assert.equal(ownNpcs(v, FIGURE), 0, `${what}: she is gone`);
+        assert.equal(v.player.getMovementQueue().isMovementBlocked(), false, `${what}: their feet`);
+        v.ticks(8);
+        assert.ok(!done(v) && !talking(v), `${what}: it hasn't counted`);
+        assert.equal(screen(v), OPEN, `${what}: nothing is left over the screen`);
+        begin(v);
+        until(v, `${what}, then again`);
+        assert.equal(ownNpcs(v, FIGURE), 1, `${what}: one of her`);
+        turn(v, pages, `${what}, then again`);
+        finished(v, `${what}, then again`);
+      }
+    });
+  }
+}
+test("Asgarnia Smith's scene in the vault goes on for a player on whom somebody casts Teleother under its first black", async (t) => {
+  const v = await visit(t, [3510, 2971], SMITH_SCENE[0], undefined, SMITH_SCENE[1].stage), cast = await teleother(t, v);
+  openPack(v);
+  click(v, VAULT_DOOR, [3511, 2970]);
+  cast();
+  v.ticks(1);
+  assert.ok(!(v.player.getInterfaceId() > 0), "the window stays behind");
+  v.until(() => talking(v), 30, "he talks");
+  goOn(v);
+  v.ticks(8);
+  assert.equal(quest(v, "vault-scene"), false, "the scene has ended");
+  hasAll(v, "after it");
+});
+test("nobody trades with a player in the quest's other scenes that end from their own talk", async (t) => {
+  const IN_A_SCENE = {
+    ...Object.fromEntries(["Asgarnia Smith in the vault", "Persten's boat, first tried", "the Figure's knockout", "Asgarnia Smith's betrayal"]
+      .map((name) => [name, SCENES[name][0]])),
+    "Kasonde behind the temple's doors": async (t) => {
+      const v = await SCENES["Kasonde behind the temple's doors"][0](t);
+      v.until(() => v.player.__dt2KasondeScene === true, 6, "his cutscene"); // before it they are alone in the temple's copy
+      return v;
+    },
+    "Kasonde in the ruins": async (t) => { const v = await visit(t, [1193, 3406], { "vardorvis-progress": 6 }); v.until(() => talking(v), 6, "he talks"); return v; },
+  };
+  for (const [name, begin] of Object.entries(IN_A_SCENE)) {
+    clear();
+    const other = await visit(t, [3222, 3218]), third = await visit(t, [3223, 3218]);
+    const v = await begin(t);
+    for (let tick = 0; tick < 5; tick++, v.ticks(1)) {
+      assert.equal(v.PM.emitCanTrade(v.player, other.player), false, `${name}, tick ${tick}: theirs`);
+      assert.equal(v.PM.emitCanTrade(other.player, v.player), false, `${name}, tick ${tick}: somebody else's`);
+      assert.notEqual(v.PM.emitCanTrade(other.player, third.player), false, `${name}, tick ${tick}: between two others`);
+    }
+  }
+});
 
 test("Jhallan's bar goes with a player who leaves the prison or dies in it, and the firecrackers can be lit again", async (t) => {
   const JHALLAN = 12354, progress = (v) => quest(v, "sucellus-prison-progress");

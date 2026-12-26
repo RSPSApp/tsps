@@ -414,8 +414,8 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
     if (inScene(p) || !p.getAttribute(A.FINAL_CELL_CHEST) || p.getAttribute(A.FINAL_FIGURE_STARTED)) return true;
     face(p, 512);
     blockMovement(p, true);
-    // Whoever dies or lands elsewhere has all of it back, and the altar plays its scene again. A death or a teleport under way
-    // keeps hold of their feet until its own end.
+    // Whoever dies, lands elsewhere or loses her talk has all of it back, and the altar plays its scene again. A death or a
+    // teleport under way keeps hold of their feet until its own end.
     const leave = () => {
       scenes.delete(p);
       endAltar(p);
@@ -447,10 +447,11 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
         dt2.startTranscript(api, p, N.MYSTERIOUS_FIGURE_3, PAGE, "the-desert-treasure-inspecting-the-altar-in-the-temple");
       })],
     ]);
-    // Asked every tick until the fight, her talk included.
+    // Asked every tick until the fight. Whatever closes a window closes her talk too, and only her last word starts the fight.
     const watch = () => later(p, 1, () => {
-      if (!inScene(p, "altar") && p.getAttribute("desert-treasure-ii:final-altar-scene") !== true) return;
-      if (there()) watch();
+      const talking = p.getAttribute("desert-treasure-ii:final-altar-scene") === true;
+      if (!inScene(p, "altar") && !talking) return;
+      if (there() && !(talking && p.getDialogueManager().isActive() === false)) watch();
       else leave();
     });
     watch();

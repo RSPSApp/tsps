@@ -494,11 +494,12 @@ module.exports = function createStranglewood(api, ctx) {
     p.setAttribute(MEETING_PENDING, true);
     p.getMovementQueue?.().reset?.();
     const stillComing = onTheWay(p), screen = ghorrock.blackout(p);
-    let figure = null, over = false;
+    let figure = null, over = false, talking = false;
     const step = (ticks, action) => nextTicks(p, ticks, () => {
       if (over || !inMeeting(p)) return;
-      if (stillComing()) return action();
-      // Teleported out or dead meanwhile: she waits for the next visit.
+      // Whatever closes a window closes her talk too. It turns its pages within a tick, and her last word ends the meeting itself.
+      if (stillComing() && !(talking && p.getDialogueManager().isActive() === false)) return action();
+      // Teleported out, dead or without her talk meanwhile: she waits for the next visit.
       over = true;
       p.setAttribute(MEETING_PENDING, false);
       if (figure?.isRegistered?.()) api.removeNpc(figure);
@@ -519,6 +520,7 @@ module.exports = function createStranglewood(api, ctx) {
       figure?.setPositionToFace?.(p.getLocation?.());
       screen.lift();
       talk(p, N.MYSTERIOUS_FIGURE_2, "carnifex-maximus-vardorvis-returning-the-first-medallion");
+      talking = true;
     });
   }
   function endPursuerMeeting(p, stepId, { countMeeting, setCutscene }) {

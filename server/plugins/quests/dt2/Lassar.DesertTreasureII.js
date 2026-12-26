@@ -880,28 +880,27 @@ module.exports = function registerLassar(api, ctx) {
     freeze(p, true);
     animate(p, 8584);
     sound(p, 4311);
-    const stillComing = onTheWay(p), screen = sceneLayers(p, fade(p, true));
+    const screen = sceneLayers(p, fade(p, true));
+    let here = onTheWay(p); // the landing below is taken into account
     minimap(p, true);
-    let left = false;
+    const wake = () => {
+      screen.lift(() => fade(p, false), here());
+      minimap(p, false);
+    };
     nextTicks(p, 7, () => {
       // Teleported out or dead meanwhile: they do not wake beside Ketla, and the scene is not told again.
-      if (!stillComing()) {
-        left = true;
-        screen.lift(() => fade(p, false), false);
-        minimap(p, false);
-        return;
-      }
+      if (!here()) return wake();
       p.moveTo(new core.Location(KETLA_TILE[0], KETLA_TILE[1], 0));
+      here = onTheWay(p);
       update(p, { cameTo: true });
       ctx.ensureKetla?.(p);
-      screen.lift(() => fade(p, false));
-      minimap(p, false);
+      nextTicks(p, 1, wake); // 12260 the landing, 12261 the light and the minimap
     });
     nextTicks(p, 10, () => {
       scenes.delete(p);
       freeze(p, false);
       screen.close();
-      if (!left) talk(p, N.KETLA, "the-whisperer-talking-to-ketla-after-coming-to");
+      if (here()) talk(p, N.KETLA, "the-whisperer-talking-to-ketla-after-coming-to");
     });
   }
   // rsprox 1703, 293586-294175 (ticks 15802-15829), counted from the fade: the cutscene starts at +2,

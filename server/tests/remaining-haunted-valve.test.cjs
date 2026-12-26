@@ -210,30 +210,6 @@ test('captured ghost waits for the corridor, then closes the valve as it reaches
   assert.equal(ghost.removed, true, 'gone at +28');
 });
 
-// rsprox rev 243 Haunted Mine run, ticks 1475-1476.
-test('captured: reaching for the key makes it hop a tile north off the crate and back the tick after', () => {
-  const h = setupQuest();
-  h.quest.setStage(h.player, 7);
-  const hops = [];
-  const key = { isRegistered: () => true, getSpawnPosition: () => new h.core.Location(2788, 4455, 0),
-    getLocation: () => new h.core.Location(2788, 4456, 0), // mid-hop for someone else: the crate is still its rest
-    teleportInView(tile) { hops.push([tile.getX(), tile.getY()]); }, moveTo() { hops.push('jump'); } };
-  h.hooks.npcs.get('Innocent-looking key').Take({ player: h.player, npcId: 3619, npc: key });
-  assert.deepEqual(hops, [], 'nothing until the dialogue reaches the float step');
-  const event = h.action('gGSELk');
-  assert.equal(event.handled, true);
-  assert.ok(h.animations.includes(832), 'human_pickuptable');
-  assert.ok(h.sounds.includes(432), 'ghast_appear');
-  assert.deepEqual(hops, [[2788, 4456]]);
-  // The key is shared: a logout in that tick must not leave it off the crate for everyone.
-  for (const fn of h.hooks.logouts) fn({ player: h.player });
-  h.tick(1);
-  assert.deepEqual(hops, [[2788, 4456], [2788, 4455]]);
-  // The float step with no key reached for (a replayed dialogue) moves nothing.
-  h.action('gGSELk'); h.tick(1);
-  assert.equal(hops.length, 2);
-});
-
 test('captured: the Zealot key unlocks the valve and stays in the inventory', () => {
   const h = setupQuest();
   const key = h.core.ItemIdentifiers.ZEALOTS_KEY;

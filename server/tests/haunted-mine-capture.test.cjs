@@ -313,6 +313,12 @@ const STEPS = {
     until(f, () => h.shown(f), "the question");
     return Object.assign(f, { pick: "Take it." });
   },
+  "the voice": async (t) => {
+    const f = actor(t, { tile: KEY_TILE, stage: 7, bits: BIT.heard | BIT.depths });
+    await npcOption(f, crateKey(f), "Take");
+    await readTo(f, "You hear a disembodied voice");
+    return f;
+  },
 };
 const crateKey = (f) => [...h.core.World.getNpcs()].find((npc) => npc?.getId() === KEY_NPC) ?? h.spawn(f, KEY_NPC, [2788, 4455]);
 const kept = (f) => ({
@@ -827,6 +833,18 @@ const HELD_CLICKS = {
   "an item": { type: "widget_action", widgetId: 149 << 16, groupId: 149, childId: 0, slot: 0, buttonNum: 2 },
 };
 const HELD_SCENES = {
+  "the reach for the key": async (t) => {
+    const f = actor(t, { tile: KEY_TILE, stage: 7, bits: DEEP });
+    await npcOption(f, crateKey(f), "Take");
+    until(f, () => f.animations.length, "the reach");
+    return Object.assign(f, { runs: 2, done: (g) => h.shown(g)?.text === "What the... ?" });
+  },
+  "the voice": async (t) => Object.assign(await STEPS["the voice"](t), { runs: 0, done: (g) => chatbox(g) === 229 }),
+  "the summon": async (t) => {
+    const f = await STEPS["the voice"](t);
+    await h.continueLine(f);
+    return Object.assign(f, { runs: 6, done: (g) => g.camera.at(-1).name === "sendCameraReset" && !g.player.getMovementQueue().isMovementBlocked() });
+  },
   "a cart's run": async (t) => Object.assign(await runCart(t), { runs: 9, done: (g) => h.shown(g)?.text.startsWith("I wonder if that cart") }),
   "the swim": async (t) => {
     const f = actor(t, { tile: LIFT_TILE, stage: 1, bits: POWERED, items: [I.GLOWING_FUNGUS] });
@@ -982,4 +1000,124 @@ test("leaving a swim cancels the queued stroke and any later soaking", async (t)
   g.player.setForceMovement(null);
   ticks(g, 2);
   assert.deepEqual(at(g), where);
+});
+
+// --- The key and Treus ----------------------------------------------------------------------------------
+
+const DEEP = BIT.heard | BIT.depths | BIT.valveUnlocked | BIT.poweredOnce;
+const treusOf = (f) => [...h.core.World.getNpcs()].find((npc) => npc?.getId() === TREUS && npc.getOwner() === f.player) ?? null;
+const looks = (f) => f.camera.map((c) => [c.tick - f.from, c.name.slice(10), ...c.args.slice(0, 3)]);
+
+test("73c0ea1a t1430-1451, ade3a5a1 t1289-1310, 8904ca58 t2909-2930: the reach for the key and the summon, tick by tick", async (t) => {
+  const f = actor(t, { tile: KEY_TILE, stage: 7, bits: DEEP }), key = crateKey(f), hops = [];
+  await npcOption(f, key, "Take");
+  until(f, () => f.animations.length, "the reach");
+  f.from = f.tick;
+  for (let k = 0; k < 4; k++) {
+    hops.push(key.getLocation().getY());
+    if (k === 2) await npcOption(f, key, "Take"); // recorded: a second click meanwhile does nothing
+    assert.equal(h.shown(f), null);
+    h.tick(f);
+  }
+  assert.deepEqual([hops, f.animations.map((a) => a.id), sounds(f)], [[4456, 4455, 4455, 4455], [832], [432]]);
+  assert.deepEqual(looks(f), [[0, "MoveTo", 2792, 4456, 400], [0, "LookAt", 2788, 4455, 80], [4, "Reset"]]);
+  assert.deepEqual([h.shown(f).text, box(f)[1]], ["What the... ?", 575]);
+  await h.continueLine(f);
+  assert.equal(chatbox(f), 229);
+  assert.deepEqual(f.calls.filter((c) => c.name === "sendString" && c.args[1] === ((229 << 16) | 3)).map((c) => c.args[0]).at(-1),
+    "You hear a disembodied voice laughing at you....<col=800000>Poor puny mortal.<br><col=800000>I'm going to have fun with you.");
+  assert.equal(h.stage(f), 7);
+  clear(f);
+  await h.continueLine(f);
+  f.from = f.tick;
+  const treus = treusOf(f);
+  assert.deepEqual([h.stage(f), treus.getLocation().getX(), treus.getLocation().getY(), sounds(f), chatbox(f)], [8, 2788, 4458, [1595], -1]);
+  ticks(f, 6);
+  assert.deepEqual([varbit(f, BUSY), f.player.getMovementQueue().isMovementBlocked()], [1, true]);
+  h.tick(f);
+  assert.deepEqual([varbit(f, BUSY), f.player.getMovementQueue().isMovementBlocked()], [0, false], "t1451");
+  assert.deepEqual(looks(f), [[0, "MoveTo", 2788, 4454, 400], [0, "LookAt", 2788, 4458, 80], [2, "MoveTo", 2782, 4455, 800], [2, "LookAt", 2788, 4455, 80], [7, "Reset"]]);
+});
+
+test("a player who goes elsewhere before speaking has the camera back at once, no line, and the key to reach for again", async (t) => {
+  for (const way of ["moved away", "moved on the spot", "dead", "in a forced move"]) for (const after of [0, 1, 3]) {
+    const f = actor(t, { tile: KEY_TILE, stage: 7, bits: DEEP });
+    await npcOption(f, crateKey(f), "Take");
+    until(f, () => f.animations.length, "the reach");
+    ticks(f, after);
+    WAYS_OUT[way](f);
+    ticks(f, 1);
+    assert.equal(f.camera.at(-1).name, "sendCameraReset", `${way} after ${after}`);
+    if (way !== "dead") assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, `${way} after ${after}`);
+    ticks(f, 5);
+    assert.deepEqual([h.shown(f), h.stage(f)], [null, 7], `${way} after ${after}`);
+    if (way !== "moved away") continue;
+    moveTo(f, KEY_TILE);
+    h.tick(f);
+    await npcOption(f, crateKey(f), "Take");
+    until(f, () => h.shown(f), "the line", 12);
+  }
+});
+
+for (const [scene, tick] of [["key reach", 2], ["key line", 4], ["voice", 5]]) {
+  testWindowRelease(scene, async (t) => {
+    const f = await HELD_SCENES["the reach for the key"](t);
+    ticks(f, Math.min(4, tick));
+    if (tick === 5) await h.continueLine(f);
+    assert.equal(chatbox(f), tick === 2 ? -1 : tick === 4 ? 217 : 229);
+    return f;
+  });
+}
+
+test("a bank or busy modal over the reach, line or voice keeps busy", async (t) => {
+  for (const tick of [0, 2, 4, 5]) for (const bank of [true, false]) {
+    const f = await HELD_SCENES["the reach for the key"](t), sender = f.player.getPacketSender();
+    ticks(f, Math.min(4, tick));
+    if (tick === 5) await h.continueLine(f);
+    const sent = t.mock.method(sender, "sendVarbit");
+    if (bank) f.player.getBank(0).open();
+    else {
+      sender.setBusyModal(true);
+      f.player.setInterfaceId(259);
+      sender.sendSubInterface(MAIN_MODAL, 259, 0);
+    }
+    ticks(f, 7);
+    assert.deepEqual([mainModal(f), varbit(f, BUSY), h.stage(f), chatbox(f)], [bank ? 12 : 259, 1, 7, -1]);
+    assert.ok(!sent.mock.calls.some(({ arguments: [id, value] }) => id === BUSY && !value));
+  }
+});
+
+test("a teleport taking over the key scene keeps busy until landing", async (t) => {
+  for (const type of ["NORMAL", "TELE_TAB"]) {
+    const f = await HELD_SCENES["the reach for the key"](t), sender = f.player.getPacketSender();
+    ticks(f, 2);
+    const writes = t.mock.method(sender, "sendVarbit");
+    h.core.TeleportHandler.teleport(f.player, new h.core.Location(...FAR), h.core.TeleportType[type], false);
+    h.tick(f);
+    assert.equal(f.player.isTeleportingReturn(), true);
+    assert.equal(varbit(f, BUSY), 1);
+    assert.ok(!writes.mock.calls.some(({ arguments: [id, value] }) => id === BUSY && !value));
+    ticks(f, 8);
+    assert.deepEqual([at(f), varbit(f, BUSY), h.stage(f), chatbox(f)], [FAR.slice(0, 2), 0, 7, -1]);
+  }
+});
+
+test("the last item box closes just its chatbox", async (t) => {
+  const f = actor(t, { tile: KEY_TILE, stage: 9 });
+  await npcOption(f, crateKey(f), "Take");
+  until(f, () => chatbox(f) === 193, "key box");
+  const remove = t.mock.method(f.player.getPacketSender(), "sendInterfaceRemoval");
+  await h.continueLine(f);
+  assert.equal(remove.mock.callCount(), 0);
+  assert.equal(chatbox(f), -1);
+});
+
+test("the Wiki (Crystal-mine key): a lost one is taken from the crate again, also after the quest; one in the bank is not lost", async (t) => {
+  for (const [stage, banked, expected] of [[9, false, 1], [11, false, 1], [11, true, 0]]) {
+    const f = actor(t, { tile: KEY_TILE, stage, bits: DEEP });
+    if (banked) f.player.getBank(0).add(new h.core.Item(I.CRYSTAL_MINE_KEY, 1), false);
+    await npcOption(f, crateKey(f), "Take");
+    ticks(f, 4);
+    assert.equal(count(f, I.CRYSTAL_MINE_KEY), expected, `stage ${stage}, banked ${banked}`);
+  }
 });

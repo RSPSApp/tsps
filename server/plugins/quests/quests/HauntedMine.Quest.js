@@ -171,11 +171,13 @@ module.exports = function registerHauntedMineQuest(api) {
   const TREUS_CAMERA = [[2788, 4454, 400], [2788, 4458, 80]];
   const TREUS_CAMERA_WIDE = [[2782, 4455, 800], [2788, 4455, 80]];
   const TREUS_TILE = { x: 2788, y: 4458 };
+  /** The key scene, recorded: the camera turns to the key as it hops off the crate, and four ticks later the player speaks. */
+  const KEY_CAMERA = [[2792, 4456, 400], [2788, 4455, 80]];
+  const KEY_LINE_TICKS = 4;
   const KEY_GRAB_ANIMATION = 832; // human_pickuptable
   const KEY_GRAB_ANIMATION_DELAY = 10;
   const KEY_FLOAT_SOUND = 432; // ghast_appear
-  /** The key NPC each player last reached for, for the float that follows. */
-  const grabbedKey = new WeakMap();
+  const VOICE_TEXT = "You hear a disembodied voice laughing at you....<col=800000>Poor puny mortal.<br><col=800000>I'm going to have fun with you.";
   const GHOST_START = { x: 2802, y: 4516 };
   const GHOST_VALVE = { x: 2807, y: 4496 };
   const GHOST_PATH = (() => {
@@ -422,6 +424,7 @@ module.exports = function registerHauntedMineQuest(api) {
   const A_KEY_FLOATS = "gGSELk";
   const M_DISEMBODIED_VOICE = "y31713";
   const A_TREUS_APPEARS = "jQG-HE";
+  const M_KEY_TAKEN = "Csacl-";
   const M_VALVE_LOCKED = "PDqlbO";
   const M_VALVE_UNLOCKED = "Ri-oE-";
   const M_VALVE_OPENED = "TbCdkn"; // "You open the valve. Water begins to flow..."
@@ -520,7 +523,6 @@ module.exports = function registerHauntedMineQuest(api) {
   const held = (player, itemId) => player.getInventory().getAmount(itemId) > 0;
 
   const hasFungus = (player) => held(player, GLOWING_FUNGUS_ITEM_ID);
-  const hasCrystalKey = (player) => held(player, CRYSTAL_MINE_KEY_ITEM_ID);
   const hasPortableLight = (player) => held(player, TINDERBOX_ITEM_ID);
 
   function liftPowered(player) {
@@ -617,7 +619,7 @@ module.exports = function registerHauntedMineQuest(api) {
   function stands(player) {
     const here = talks.here(player), from = player.getLocation(), sender = player.getPacketSender();
     return () => here() && atTile(player.getLocation(), { x: from.getX(), y: from.getY() })
-      && !(player.getInterfaceId?.() > 0) && !(sender.getChatboxGroupId?.() >= 0);
+      && !otherWindow(player) && !sender.isBusyModal();
   }
 
   /** Mirrors the persisted sub-state to the cache's hauntedmine_bits varbits. */
@@ -764,7 +766,7 @@ module.exports = function registerHauntedMineQuest(api) {
   // Treus Dayth and the mischievous ghost
   // ==========================================================================
 
-  const TREUS_SUMMON_SOUND = 1595; // RSProx 1768, tick 5917.
+  const TREUS_SUMMON_SOUND = 1595;
 
   function spawnTreus(player) {
     const existing = liveTreus.get(player);
@@ -781,11 +783,19 @@ module.exports = function registerHauntedMineQuest(api) {
     if (!treus) return;
     liveTreus.set(player, treus);
     treus.performAnimation?.(new Animation(CacheDefinitions.getSeqId("bossghost_summon")));
-    player.getPacketSender().sendSoundEffect(TREUS_SUMMON_SOUND); // RSProx 1768: summon tick.
+    player.getPacketSender().sendSoundEffect(TREUS_SUMMON_SOUND);
     treusEncounter.start(player, treus);
     Scenes.camera(player, TREUS_CAMERA[0], TREUS_CAMERA[1], { rate: 0, rate2: 100 });
-    Scenes.later(player, 2, () => Scenes.camera(player, TREUS_CAMERA_WIDE[0], TREUS_CAMERA_WIDE[1], { rate: 1, rate2: 50 }));
-    Scenes.later(player, 7, () => player.getPacketSender().sendCameraReset());
+    const here = talks.here(player), held = holds.get(player) ?? hold(player);
+    held.summoned = true;
+    const over = () => {
+      player.getPacketSender().sendCameraReset();
+      letGo(player, held);
+    };
+    wait(player, 2, here, () => {
+      Scenes.camera(player, TREUS_CAMERA_WIDE[0], TREUS_CAMERA_WIDE[1], { rate: 1, rate2: 50 });
+      wait(player, 5, here, over, over);
+    }, over);
   }
 
   function removeTreus(player) {
@@ -942,16 +952,11 @@ module.exports = function registerHauntedMineQuest(api) {
     giveItem(player, ZEALOTS_KEY_ITEM_ID);
   }
 
-  /** Take on the innocent-looking key: first take wakes Treus; later takes claim it. */
-  /**
-   * Captured (rev 243 run, ticks 1475-1476): the player reaches for the key, which hops a tile
-   * north off the crate and is back on it the tick after.
-   */
-  function keyFloats(player) {
+  /** The player reaches for the key, which hops a tile north off the crate and is back on it the tick after (recorded). */
+  function keyFloats(player, key) {
     player.performAnimation(new Animation(KEY_GRAB_ANIMATION, KEY_GRAB_ANIMATION_DELAY));
     player.getPacketSender().sendSound(KEY_FLOAT_SOUND, 1, 0);
-    const key = grabbedKey.get(player);
-    grabbedKey.delete(player);
+    Scenes.camera(player, KEY_CAMERA[0], KEY_CAMERA[1], { rate: 0, rate2: 100 });
     if (!key?.isRegistered?.()) return;
     const rest = key.getSpawnPosition().clone();
     key.teleportInView(new Location(rest.getX(), rest.getY() + 1, rest.getZ()));
@@ -961,25 +966,42 @@ module.exports = function registerHauntedMineQuest(api) {
     }));
   }
 
+  /** The first reach wakes Treus. Ours: a player taken elsewhere before he comes has the key to reach for again. */
+  function reachForKey(player, key) {
+    const held = hold(player);
+    keyFloats(player, key);
+    const reset = () => player.getPacketSender().sendCameraReset();
+    wait(player, KEY_LINE_TICKS, stands(player), () => {
+      reset();
+      talks.play(player, INNOCENT_LOOKING_KEY_NPC_ID, { page: PAGE, variant: V_TAKE_KEY },
+        (steps) => steps.filter((step) => step.id !== A_KEY_FLOATS), key, () => { if (!held.summoned) letGo(player, held); });
+    }, () => {
+      reset();
+      letGo(player, held);
+    });
+  }
+
+  /** With Treus gone the key comes along: its box a tick after it is in the pack, while the crate is empty for a tick. */
+  function takeCrystalKey(player, key) {
+    // Recorded: taking the key leaves the stage at 9; the large door sets 10.
+    player.performAnimation(new Animation(KEY_GRAB_ANIMATION, KEY_GRAB_ANIMATION_DELAY));
+    giveItem(player, CRYSTAL_MINE_KEY_ITEM_ID);
+    wait(player, 1, stands(player), () => talks.play(player, INNOCENT_LOOKING_KEY_NPC_ID, { page: PAGE, variant: V_TAKE_CRYSTAL_KEY }, undefined, key));
+    if (!key?.isRegistered?.()) return;
+    TaskManager.submit(new CountdownTask(key, 1, () => key.setVisible(false)));
+    TaskManager.submit(new CountdownTask(key, 2, () => key.setVisible(true)));
+  }
+
+  /** Take on the innocent-looking key. Wiki (Crystal-mine key): one lost is taken again here, also after the quest. */
   function takeInnocentKey(event) {
-    const { player, npcId } = event;
+    const { player, npcId, npc } = event;
     if (npcId !== INNOCENT_LOOKING_KEY_NPC_ID) return false;
-    if (event.npc) grabbedKey.set(player, event.npc);
-    if (hasCrystalKey(player) || quest.isComplete(player)) {
-      talks.play(player, INNOCENT_LOOKING_KEY_NPC_ID, { page: PAGE, variant: V_KEY_AGAIN });
-      return;
-    }
-    if (liveTreus.get(player)?.isRegistered?.()) {
-      talks.play(player, INNOCENT_LOOKING_KEY_NPC_ID, { page: PAGE, variant: V_KEY_WHILE_TREUS });
-      return;
-    }
-    if (quest.getStage(player) >= STAGE_TREUS_DEAD) {
-      // Captured: taking the key leaves the stage at 9; the large door sets 10.
-      giveItem(player, CRYSTAL_MINE_KEY_ITEM_ID);
-      talks.play(player, INNOCENT_LOOKING_KEY_NPC_ID, { page: PAGE, variant: V_TAKE_CRYSTAL_KEY });
-      return;
-    }
-    talks.play(player, INNOCENT_LOOKING_KEY_NPC_ID, { page: PAGE, variant: V_TAKE_KEY });
+    if (isHeld(player)) return;
+    if (hasKey(api, player, CRYSTAL_MINE_KEY_ITEM_ID) || ownsAnywhere(api, player, CRYSTAL_MINE_KEY_ITEM_ID)) return void tell(player, V_KEY_AGAIN);
+    if (liveTreus.get(player)?.isRegistered?.()) return void tell(player, V_KEY_WHILE_TREUS);
+    if (quest.getStage(player) >= STAGE_TREUS_DEAD) return void takeCrystalKey(player, npc);
+    // Ours: before the quest the crate has nothing to say.
+    if (quest.isStarted(player)) reachForKey(player, npc);
   }
 
   // ==========================================================================
@@ -988,14 +1010,11 @@ module.exports = function registerHauntedMineQuest(api) {
 
   function handleDialogueAction(event) {
     const { player, stepId } = event;
-    // Message steps carry the wiki's stage directions; side effects only, the
-    // NpcDialogues runtime still prints the line.
     if (event.kind === "message") {
-      if (stepId === M_DISEMBODIED_VOICE) {
-        // Captured: a click-through message box (229); Treus appears when it is continued.
-        event.box = { statement: true };
-        return;
-      }
+      // Recorded: click-through boxes (229), and one with the key (193). Treus appears when the voice's is continued.
+      if (stepId === M_DISEMBODIED_VOICE) event.text = VOICE_TEXT;
+      if (stepId === M_DISEMBODIED_VOICE) event.box = { statement: true };
+      if (stepId === M_KEY_TAKEN) event.box = { items: [CRYSTAL_MINE_KEY_ITEM_ID] };
       return;
     }
     if (stepId === A_RETURN_KEY) {
@@ -1009,12 +1028,6 @@ module.exports = function registerHauntedMineQuest(api) {
     if (stepId === A_RECEIVE_FUNGUS) {
       event.handled = true;
       takeCartFungus(player);
-      return;
-    }
-    // Stage directions: the capture shows neither as a message.
-    if (stepId === A_KEY_FLOATS) {
-      event.handled = true;
-      keyFloats(player);
       return;
     }
     if (stepId === A_TREUS_APPEARS) {
@@ -1771,7 +1784,7 @@ module.exports = function registerHauntedMineQuest(api) {
     removeCarts(player);
     stopGhost(player);
     removeTreus(player);
-    player.getPacketSender().sendCameraReset().closeSubInterface?.((161 << 16) | 1);
+    player.getPacketSender().sendCameraReset();
   }
 
   // ==========================================================================

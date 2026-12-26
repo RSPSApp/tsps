@@ -415,39 +415,6 @@ test('replacing a suspended encounter cannot let its old timeout retire the new 
   assert.equal(f.encounter.get(f.p).npc,next);assert.equal(f.retired.length,0);
 });
 
-test('the quest summon starts the controller and only its owned boss death unlocks the crystal key',t=>{
-  const f=treusFixture(t),events=new Map(),deaths=[],interactions=new Map();
-  const api=new Proxy({...f.api,
-    persistAttribute(){},
-    spawnNpc(def){return f.actor(def.id,def.x,def.y,def.owner);},
-    onNpcDeath(fn){deaths.push(fn);},
-    onCustomEvent(name,fn){const list=events.get(name)??[];list.push(fn);events.set(name,list);},
-    emitCustomEvent(name,event){for(const fn of events.get(name)??[])fn(event);},
-    onNpcInteraction(name,options){interactions.set(name,options);},
-  },{get:(target,property)=>property in target?target[property]:()=>{}});
-  require('../plugins/quests/quests/HauntedMine.Quest')(api);
-  const quest=require('../plugins/quests/QuestRuntime').getRegisteredQuests().find(q=>q.key==='haunted_mine');
-  quest.setStage(f.p,7);
-  const summon={player:f.p,stepId:'jQG-HE',text:'A ghost appears.',handled:false};
-  for(const fn of events.get('npc-dialogue:action')??[])fn(summon);
-  assert.equal(summon.handled,true);assert.equal(quest.getStage(f.p),8);
-  const boss=f.npcs.at(-1);assert.ok(boss.__hauntedMineEncounter,'the real quest hook starts the encounter');
-  assert.equal(f.animations.find(a => a.npc === boss).id, f.core.CacheDefinitions.getSeqId('bossghost_summon'));
-  assert.ok(f.sounds.some(s => s.args[0] === 1595), 'recorded summon sound on spawn');
-  assert.equal(boss.__hauntedMineEncounter.readyAt - f.cycle(), 3);
-  for(const fn of deaths)fn({npcId:boss.getId(),npc:boss,killer:f.player()});
-  assert.equal(quest.getStage(f.p),8,'another killer cannot advance the owner quest');
-  for(const fn of deaths)fn({npcId:boss.getId(),npc:boss,killer:f.p});
-  assert.equal(quest.getStage(f.p),9);assert.equal(boss.__hauntedMineEncounter,undefined);
-  for(const fn of deaths)fn({npcId:boss.getId(),npc:boss,killer:f.p});
-  assert.equal(quest.getStage(f.p),9,'repeated death event does not advance further');
-  const take=interactions.get('Innocent-looking key').Take;
-  take({player:f.p,npcId:f.core.NpcIdentifiers.INNOCENT_LOOKING_KEY});
-  assert.equal(quest.getStage(f.p),9,'captured: taking the key leaves stage 9');assert.equal(f.p.getInventory().getAmount(f.core.ItemIdentifiers.CRYSTAL_MINE_KEY),1);
-  take({player:f.p,npcId:f.core.NpcIdentifiers.INNOCENT_LOOKING_KEY});
-  assert.equal(f.p.getInventory().getAmount(f.core.ItemIdentifiers.CRYSTAL_MINE_KEY),1);
-});
-
 for (const [dx,dy,angle] of [[-1,1,512],[3,1,1536],[1,-1,0],[1,3,1024]]) {
   test(`crane faces the target side ${angle} before swinging`,t=>{
     const f=treusFixture(t),crane=f.npcs.find(n=>n.getId()===f.encounter.ids.crane);

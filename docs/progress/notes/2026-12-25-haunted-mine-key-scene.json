@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Haunted Mine",
+  "note": "2026-12-25, branch fix/haunted-mine-rsprox-parity: reaching for the innocent-looking key plays as recorded: the hop at once, the camera on the key, \"What the... ?\" four ticks later, and the player held until the summon's camera is over (73c0ea1a ticks 1430-1451, ade3a5a1 ticks 1289-1310, 8904ca58 ticks 2909-2930). Taking the key after the fight has its reach, its item box and the crate empty for a tick (73c0ea1a ticks 1895-1897). A lost crystal-mine key can be taken again after the quest (Wiki). Verified by server/tests/haunted-mine-capture.test.cjs. Task statuses unchanged."
+}

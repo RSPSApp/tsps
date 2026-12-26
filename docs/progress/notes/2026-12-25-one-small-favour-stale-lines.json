@@ -1,0 +1,9 @@
+{
+  "item": "Quests/One Small Favour",
+  "note": "2026-12-25, branch fix/one-small-favour-rsprox-parity: a line, box or menu of the quest still open when something has moved the player away, a forced move included, or when another chatbox or a window (a bank, a main modal, a creation menu, an input prompt) has opened over it, moves no stage, takes and gives nothing and says nothing more, and what was opened stays (ours: no public recording continues one). Verified by server/tests/one-small-favour-stale-lines.test.cjs and one-small-favour-windows.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/onesmallfavour/Talk.OneSmallFavour.js",
+    "server/tests/one-small-favour-stale-lines.test.cjs",
+    "server/tests/one-small-favour-windows.test.cjs"
+  ]
+}

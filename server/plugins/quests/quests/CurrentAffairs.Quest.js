@@ -298,7 +298,7 @@ module.exports = function registerCurrentAffairsQuest(api) {
   const ownsDuck = (player) => owns(player, CURRENT_DUCK_ITEM_ID) || duckAtSea(player)
     || player.getSailing()?.tools?.includes(DUCK_TOOL_SLOT) === true;
   /** What the player lacks of the mayoral election kit. */
-  const missingKit = (player) => [MAYORAL_FISHBOWL_ITEM_ID, TINY_NET_ITEM_ID].filter((itemId) => !owns(player, itemId));
+  const missingKit = (player) => [TINY_NET_ITEM_ID, MAYORAL_FISHBOWL_ITEM_ID].filter((itemId) => !owns(player, itemId));
   const freeSlots = (player) => player.getInventory().getFreeSlots();
 
   /** Whether form 7r4-5h, signed or not, is still the player's. */
@@ -766,7 +766,7 @@ module.exports = function registerCurrentAffairsQuest(api) {
   function buyKit(event) {
     const { player } = event;
     if (player.getAttribute(KIT_BOUGHT_ATTRIBUTE) === true || !held(player, COINS_ITEM_ID, KIT_PRICE)) return refuse(event);
-    if (!handOver(event, MAYORAL_FISHBOWL_ITEM_ID, TINY_NET_ITEM_ID)) return;
+    if (!handOver(event, TINY_NET_ITEM_ID, MAYORAL_FISHBOWL_ITEM_ID)) return;
     player.getInventory().deleteNumber(COINS_ITEM_ID, KIT_PRICE);
     player.setAttribute(KIT_BOUGHT_ATTRIBUTE, true);
     player.getPacketSender().sendVarbit(VARBIT_KIT_PURCHASED, 1);

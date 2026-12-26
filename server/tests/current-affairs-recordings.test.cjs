@@ -121,3 +121,9 @@ test("3467 t4630: Fish-in after the catch sends the bowl refusal as spam", async
   assert.equal(f.messages.at(-1)?.text, "You can't fish here as you don't have a suitable bowl to put your fish in.");
   assert.equal(f.messages.at(-1)?.type, h.core.ChatType.SPAM);
 });
+
+for (const name of ["Harry, the kit", "Harry, the kit lost"]) test(name + ": net before bowl", async (t) => {
+  const f = await begin(t, TALKS[name]);
+  for (let i = 0; i < 30 && await step(f); i++);
+  assert.ok(slotOf(f, TINY_NET) >= 0 && slotOf(f, TINY_NET) < slotOf(f, BOWL));
+});

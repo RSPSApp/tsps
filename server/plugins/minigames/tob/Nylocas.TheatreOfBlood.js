@@ -625,13 +625,15 @@ class NylocasRoom extends Raid.Room {
   }
 
   /**
-   * Hard Mode: as the first hit lands, a ball from that tile to everyone who isn't on it, all at once; a hit of 0 sends none, and
-   * a ball's damage is set as it leaves (captured: 1852 t6701 and t6812 to t6815, and t6661).
+   * Hard Mode: his magic has just taken `damage` off `first`. A ball leaves that tile for everyone who isn't on it, all at once;
+   * a hit of 0 sends none, and a ball's damage is set as it leaves (captured: 1852 t6701 and t6812 to t6815, and t6661).
+   * This is in `first`'s own turn: one who has already stepped onto the tile on this tick gets none (1852 t1771), nor one who
+   * steps off it later in the tick (t6681).
    * Ours: it ends with the fight, and one to somebody who has left it meanwhile hurts nobody.
    */
-  bounceMagic(npc, first, damage) {
-    // At no hitpoints his own hits in the air are dropped (HitQueue), so this one hit nobody.
-    if (damage <= 0 || npc.getHitpoints() <= 0 || !this.isStarted() || !this.fighters().includes(first)) return;
+  bounceMagic(first, damage) {
+    // A hit that took the last hitpoints sends them too, so not only from `fighters()`.
+    if (damage <= 0 || !this.isStarted() || !this.raid.players.includes(first)) return;
     for (const other of this.fighters()) {
       const tiles = Shared.distanceTo(first, other.getLocation());
       if (tiles === 0) continue;
@@ -804,7 +806,8 @@ function combatMethods({ CombatMethod, CombatType }) {
       }
       const delay = launch(target);
       const hit = room.styledHit(npc, target, style, boss.max, delay, options);
-      if (hardVasilias && style === "magic") room.later(delay, () => room.bounceMagic(npc, target, hit.getTotalDamage()));
+      // By what it takes as it lands: nothing if it never does, as with a raider who has just left.
+      if (hardVasilias && style === "magic") for (const part of hit.getHits()) part.onApplied((taken) => room.bounceMagic(target, taken));
       if (!boss.prinkipas) room.noteOffPrayer(target, style, hit);
       return [hit];
     }

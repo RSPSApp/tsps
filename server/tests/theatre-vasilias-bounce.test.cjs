@@ -10,11 +10,13 @@ const { Raid, Shared, FULL, OUTSIDE, at, crystal, fight, heal, hitpoints, stand,
 /** What he hits, and what else his balls dealt: the eight in rsprox.net 1837 and 1852 that didn't kill, [first hit, tiles, ball]. */
 const RECORDED = [[23, 1, 13], [15, 4, 35], [12, 2, 13], [9, 1, 5], [13, 1, 7], [7, 1, 3], [7, 2, 8], [6, 1, 3]];
 /** The first raider's tile, that tile again, and one, two and four tiles off it. */
-const HERE = { x: 3291, y: 4244 };
-const TILES = [HERE, HERE, { x: 3292, y: 4245 }, { x: 3291, y: 4246 }, { x: 3295, y: 4243 }];
+const HERE = { x: 3291, y: 4245 };
+const TILES = [HERE, HERE, { x: 3292, y: 4246 }, { x: 3291, y: 4247 }, { x: 3295, y: 4244 }];
 /** The last ball has landed by then: his shot and one ball, up to 7 ticks each. */
 const ALL_LANDED = 16;
 const BALL = 1610;
+/** How long his shot flies to the first raider, in ticks. */
+const FLIES = 3;
 // Assertions compare names, ids and numbers: printing a player or a raid that differs takes gigabytes.
 
 /** Vasilias in his magic form, who only attacks when told to: `swing(roll)` hits the first player for `roll`, or for what the dice say. */
@@ -125,6 +127,7 @@ test("a hit of 0 sends no ball, and his hit on the first raider is an ordinary o
     assert.equal(Shared.isProtected(player, "magic"), true);
     hits.push(swing());
     ticks(ALL_LANDED);
+    assert.equal(sent.length, hits.at(-1) > 0 ? 3 : 0, `balls after a hit of ${hits.at(-1)}`);
   }
   assert.equal(Math.max(...hits) <= 26 && Math.max(...hits) > 0, true, `prayed: ${hits}`);
 });
@@ -216,4 +219,86 @@ test("a hit that kills the first raider sends its balls all the same, and one wh
   next.raid.leave(next.party[0].player, "");
   ticks(ALL_LANDED);
   assert.deepEqual(next.sent, []);
+});
+
+test("the balls deal their share of what his hit takes as it lands, not of what he rolled", async (t) => {
+  const { party, npc, swing, lands, sent, balls } = await vasilias(t);
+  const [first] = party;
+  const { ELYSIAN_SPIRIT_SHIELD } = h.core.ItemIdentifiers;
+  // An elysian spirit shield takes a quarter off as it lands: 15 of 20.
+  heal(party);
+  first.player.getEquipment().setItem(h.core.Equipment.SHIELD_SLOT, new h.core.Item(ELYSIAN_SPIRIT_SHIELD, 1));
+  swing(20);
+  const luck = t.mock.method(Math, "random", () => 0); // it does so 7 times in 10
+  lands();
+  luck.mock.restore();
+  assert.equal(hitpoints(first), FULL - 15);
+  ticks(ALL_LANDED);
+  assert.deepEqual(balls(), [[], [], [8], [17], [35]], "the shield");
+  first.player.getEquipment().setItem(h.core.Equipment.SHIELD_SLOT, new h.core.Item(-1, 0));
+  // Fewer hitpoints left by then than he rolled: 12 of 20.
+  heal(party);
+  swing(20);
+  first.player.setHitpoints(12);
+  lands();
+  assert.equal(hitpoints(first), 0);
+  ticks(ALL_LANDED);
+  assert.deepEqual(balls(), [[], [], [6], [13], [28]], "the last hitpoints");
+  assert.equal(npc.getHitpoints() > 0 && new Set(sent.map(({ tick }) => tick)).size === 1, true);
+});
+
+/** How the first raider leaves, and how many ticks after the attack is too late to get out before his hit lands. */
+const LEAVES = {
+  "uses an escape crystal": { goes: crystal, tooLate: FLIES - 1 }, // outside the tick after the click has been acted on
+  resigns: { goes: async ({ player }, raid) => raid.leave(player, ""), tooLate: FLIES },
+  "logs out": { goes: async ({ player }) => { player.getForcedLogoutTimer().start(0); player.requestLogout(); }, tooLate: FLIES },
+};
+for (const [how, { goes, tooLate }] of Object.entries(LEAVES)) {
+  test(`the first raider ${how} with his hit in the air: no ball leaves unless it lands on them in the raid`, async (t) => {
+    for (let waited = 0; waited <= tooLate + 1; waited++) {
+      const { raid, party, swing, sent, balls } = await vasilias(t);
+      const [first] = party;
+      heal(party);
+      swing(20);
+      for (let tick = 0; tick < ALL_LANDED; tick++) {
+        if (tick === waited) await goes(first, raid);
+        ticks(1);
+      }
+      const when = `${waited} ticks after the attack`;
+      assert.equal(raid.players.includes(first.player), false, when);
+      const lands = waited >= tooLate;
+      assert.deepEqual([sent.length, balls()], lands ? [3, [[], [], [11], [23], [46]]] : [0, [[], [], [], [], []]], when);
+      for (const player of [...raid.players]) raid.leave(player, "");
+      ticks(4);
+    }
+  });
+}
+
+test("everybody's tile is the one they are on in the first raider's own turn", async (t) => {
+  const { World, core: { Location } } = h;
+  const { party, line, swing, sent } = await vasilias(t);
+  const [first, , one] = party;
+  const beside = { x: HERE.x + 1, y: HERE.y };
+  // [their turn comes before the first raider's, steps onto the tile or off it, how many balls]. 1852 t1771 is the first, t6681 the last.
+  for (const [before, onto, flies] of [[true, true, 0], [false, true, 1], [true, false, 1], [false, false, 0]]) {
+    line();
+    for (const client of party.slice(1)) stand(client, HERE);
+    stand(one, onto ? beside : HERE);
+    ticks(1);
+    heal(party);
+    const others = World.playerProcessOrder.filter((player) => player !== one.player);
+    others.splice(others.indexOf(first.player) + (before ? 0 : 1), 0, one.player);
+    World.playerProcessOrder = others;
+    World.nextPlayerOrderShuffleCycle = Shared.cycle() + 100;
+    swing(12);
+    ticks(FLIES - 1);
+    const { x, y } = onto ? HERE : beside;
+    one.player.setNeedsPlacement(false); // no client here says it has placed them
+    one.player.getMovementQueue().addFirstStep(new Location(x, y, 0));
+    ticks(1);
+    const when = `${before ? "before" : "after"} the first raider's turn, ${onto ? "onto" : "off"} the tile`;
+    assert.deepEqual([hitpoints(first), at(one).slice(0, 2)], [FULL - 12, [x, y]], when);
+    assert.deepEqual(sent.map(({ to }) => to), flies ? [2] : [], when);
+    ticks(ALL_LANDED);
+  }
 });

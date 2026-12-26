@@ -115,3 +115,6 @@ server/data/definitions/world-admin.restart.json
 
 # Shared client compatibility identifier, generated before server builds
 server/src/main/typescript/elvarg/ClientVersion.generated.ts
+
+# Custom content of this server (addins/README.md)
+/addins/installed/

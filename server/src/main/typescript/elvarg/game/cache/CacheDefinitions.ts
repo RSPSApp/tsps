@@ -44,12 +44,12 @@ const FILE_CONFIGS: Partial<Record<ArchivedFileKind, number>> = {
     varbit: ConfigType.DAT2.varbits, enum: ConfigType.DAT2.enums, dbrow: ConfigType.OSRS.dbRow,
 };
 const CACHE_EDITOR_SOURCE = "cache-editor";
-type CustomDefinitionFields = { baseId: number | null; fields: Record<string, unknown> };
+type CustomDefinitionFields = { baseId: number | null; fields: Record<string, unknown>; override?: boolean };
 
 function customDefinitionRows(definitions: ReadonlyMap<string, CustomDefinitionFields>) {
     return [...definitions].map(([key, row]) => {
         const [kind, id] = key.split(":");
-        return { kind, id: Number(id), baseId: row.baseId, fields: structuredClone(row.fields) };
+        return { kind, id: Number(id), baseId: row.baseId, fields: structuredClone(row.fields), ...(row.override ? { override: true } : {}) };
     });
 }
 
@@ -1284,9 +1284,12 @@ export class CacheDefinitions {
      * source's previous rows only: the cache editor's document (the default) and generated rows
      * such as the custom pets' followers live side by side. An id another source already has is
      * refused.
+     *
+     * A row with `override: true` changes a definition of the cache itself, everywhere it is used: its id is the
+     * cache's, and `baseId` the row it starts from (its own id, another one or null). Addins use these.
      */
     static registerCustomDefinitions(
-        rows: readonly { kind: string; id: number; baseId: number | null; fields?: Record<string, unknown> }[],
+        rows: readonly { kind: string; id: number; baseId: number | null; fields?: Record<string, unknown>; override?: boolean }[],
         source = CACHE_EDITOR_SOURCE,
     ): number {
         const next = new Map<string, CustomDefinitionFields>();
@@ -1294,14 +1297,15 @@ export class CacheDefinitions {
         for (const row of rows) {
             const count = row?.kind === "loc" ? counts.objects : row?.kind === "npc" ? counts.npcs : counts.items;
             const validBase = row?.baseId === null || (!!row && Number.isInteger(row.baseId) && row.baseId >= 0 && row.baseId < count);
-            if (!row || !["loc", "npc", "item"].includes(row.kind) || !Number.isInteger(row.id) || row.id < Math.max(50000, count) || row.id >= 65535 ||
+            const validId = row?.override === true ? row.id >= 0 && row.id < count : row?.id >= Math.max(50000, count) && row.id < 65535;
+            if (!row || !["loc", "npc", "item"].includes(row.kind) || !Number.isInteger(row.id) || !validId ||
                 !validBase || next.has(`${row.kind}:${row.id}`)) throw new Error("Invalid custom definition identity");
             if (row.kind === "item" && this.customItems.has(row.id)) throw new Error("Item ID already belongs to custom-items");
             const owner = this.getCustomDefinitionOwner(row.kind, row.id);
             if (owner !== undefined && owner !== source) throw new Error(`Custom ${row.kind} ${row.id} already belongs to ${owner}`);
             const fields = structuredClone(row.fields ?? {});
             if (Object.keys(fields).some(key => ["id", "cacheInfo", "cacheType", "__proto__", "constructor", "prototype"].includes(key))) throw new Error("Invalid custom definition field");
-            next.set(`${row.kind}:${row.id}`, { baseId: row.baseId, fields });
+            next.set(`${row.kind}:${row.id}`, row.override === true ? { baseId: row.baseId, fields, override: true } : { baseId: row.baseId, fields });
         }
         if (next.size) {
             try {
@@ -1343,7 +1347,8 @@ export class CacheDefinitions {
 
     /** True when this id is authored here rather than read from the cache. */
     static hasCustomDefinition(kind: string, id: number): boolean {
-        return this.customDefinitions.has(`${kind}:${id}`);
+        const row = this.customDefinitions.get(`${kind}:${id}`);
+        return row !== undefined && row.override !== true;
     }
 
     /**
@@ -1425,6 +1430,12 @@ export class CacheDefinitions {
             floor[field] = Math.max(floor[field], Number(id) + 1);
         }
         return floor;
+    }
+
+    /** The items that aren't in the cache: custom-items, the cache editor's and the addins'. */
+    static getCustomItemIds(): number[] {
+        const added = [...this.customDefinitions].filter(([key, row]) => key.startsWith("item:") && !row.override);
+        return [...this.customItems.keys(), ...added.map(([key]) => Number(key.slice("item:".length)))];
     }
 
     static getBaseCounts(): { npcs: number; items: number; objects: number; seqs: number } {

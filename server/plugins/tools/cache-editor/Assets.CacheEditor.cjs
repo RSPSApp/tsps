@@ -54,9 +54,9 @@ function libraryRoot(root) {
     return path.join(root, "data", "models");
 }
 
-/** The asset rows of the overlay document, next to the definition rows. */
+/** The asset rows of the overlay document, next to the definition rows, and those of the addins (addins/README.md). */
 function assetsOf(root) {
-    return Document.read(root).assets ?? [];
+    return [...(Document.read(root).assets ?? []), ...(globalThis.__tspsAddins?.assets ?? [])];
 }
 
 function isCacheModel(bytes) {
@@ -366,7 +366,7 @@ function addAnimation(root, { name, files, library, replace, id: requested }, co
     storeFolder(root, "animation", hash, keep);
     return commit(root, document, {
         kind: "animation", id, name: rowName, file: `animation/${hash}`, hash, size: totalSize(keep),
-        frames: checked.ids.length, framemaps: checked.framemaps,
+        frames: checked.length ?? checked.ids.length, framemaps: checked.framemaps,
     }, replace);
 }
 

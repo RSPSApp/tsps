@@ -5,6 +5,10 @@ receives them at login in the `GAMEMODE_DATA` packet and resolves them alongside
 no client changes are needed. [Architecture](ARCHITECTURE.md#custom-content) explains the
 pipeline; this page covers custom items and plugin pets.
 
+Making custom content for your own server, or to share? Put it in an
+[addin](https://github.com/RSPSApp/tsps/blob/main/addins/README.md), so main stays as it is. Its
+`cache/` rows use the pipeline below.
+
 Other custom definitions:
 
 - Custom locs, NPCs and items made in the cache editor:

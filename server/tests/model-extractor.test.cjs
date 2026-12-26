@@ -130,13 +130,19 @@ test("a graphic is extracted with its model and its animation in anim/, as io_os
   assert.ok(fs.readFileSync(path.join(result.directory, "README.md"), "utf8").includes(`anim/frames/ (${frames} files)`), "the README counts the files");
 });
 
-test("a skeletal animation is shown but can't be extracted", () => {
+test("a skeletal animation is extracted as its seq, keyframes and frame map, which the asset store accepts", () => {
   const skeletal = extractor.index("animation").find((row) => row.tag === "skeletal");
   const details = extractor.details("animation", skeletal.id);
-  assert.deepEqual(details.files.map((f) => f.file), ["seq.dat"]);
-  assert.match(details.unsupported, /Skeletal animations can't be extracted/);
-  assert.throws(() => extractor.extract("animation", skeletal.id, "skeletal"), /Skeletal animations can't be extracted/);
-  assert.ok(!fs.existsSync(path.join(extractor.modelsDir, "skeletal")), "nothing is written");
+  const framemap = details.files[2].file;
+  assert.deepEqual(details.files.map((f) => f.file), ["seq.dat", "keyframes.dat", framemap]);
+  assert.match(framemap, /^framemap-\d+\.dat$/);
+  const { directory } = extractor.extract("animation", skeletal.id, "skeletal");
+  const Files = require("../plugins/world/CustomAnimationFiles.cjs");
+  const files = new Map(["seq.dat", "keyframes.dat", framemap].map((file) => [file, fs.readFileSync(path.join(directory, file))]));
+  const checked = Files.animationFiles(files, "skeletal", extractor.cache);
+  const row = Files.animationRow(checked, 50000, "skeletal", 30000);
+  assert.equal(row.skeletal, true);
+  assert.ok(Buffer.concat(Object.values(row.frames).map((piece) => Buffer.from(piece, "base64"))).equals(files.get("keyframes.dat")));
 });
 
 test("the preview decodes models with the client's decoder and hides what the game hides", () => {

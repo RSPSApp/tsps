@@ -85,6 +85,7 @@ module.exports = {
 
 | Topic | File |
 | --- | --- |
+| Custom content that OSRS doesn't have: an addin, never a change here (skill `tsps-addins`) | [addins/README.md](../addins/README.md) |
 | Plugin structure, splitting large plugins, events, members, commands | [docs/agents/plugins.md](docs/agents/plugins.md) |
 | Area-scoped content (wilderness, minigames, boss rooms) | [docs/agents/areas.md](docs/agents/areas.md) |
 | Finding ids: cache dump scripts, generated identifiers | [docs/agents/cache.md](docs/agents/cache.md) |

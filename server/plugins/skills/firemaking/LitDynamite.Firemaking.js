@@ -292,6 +292,7 @@ function blast(player, npc) {
   }
   combat.getHitQueue().addPendingDamage(hit.getHits());
   combat.setUnderAttack(player);
+  player.getCombat().endHoldFor(npc); // the PJ timer: hurting a monster ends it, as a swing at one does
   CombatFactory.handleRetaliation(player, npc);
   NpcCombatSounds.hit(npc, player);
 }

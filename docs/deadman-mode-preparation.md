@@ -61,6 +61,11 @@ Not built: the Yanille/POH portal and minecart variants, and the unskulled "You 
 
 Iteration: permanent Deadman (world 345) only. A Deadman character attacked in single-way combat holds the PJ window for 24 ticks instead of 20 or 16 (Wiki: Deadman Mode#Changes, 21 January 2026). Multi-combat and the monster PJ timer are unchanged.
 
+Only the player attacked is held, not the one attacking. This is our choice; the sources disagree:
+
+- For it: the Wiki's PJ timer page says the mechanics that hold both players are "NOT applied in the Bounty Hunter or Deadman Mode worlds", and Jagex's Deadman: Annihilation blog (10 November 2025), the newest source, counts from the last hit taken.
+- Against it, all from Jagex and older: Chambers of Xeric (5 January 2017) brought back protection for a player who has been attacking another and names the permanent world; Poll 70 (30 April 2020) takes it away only when the target stands in multi-combat; Deadman: Armageddon - First Look (21 May 2024) gives attacking players a timer of their own.
+
 ## Safety nets and the skulled (`deadman/Survival.DeadmanMode.js`)
 
 Iteration: permanent Deadman (world 345) only. A Deadman character's ring of life and Defence cape effect never fires, and the escape crystal does nothing outside the Theatre of Blood and the Tombs of Amascut (their own units answer it there: not built). While skulled, the Colosseum's tunnel, a private Hueycoatl fight and the Fossil Island rowboat dive are refused (Wiki: Deadman Mode#Changes, 30 August 2023, 13 November 2024, 12 and 26 March 2025). During any combat Death's Office is refused (23 July 2020), and the Theatre of Blood during combat with another player (24 February 2021; its entrance asks that of everyone), until 16 ticks after the last attack. The refusal lines and that time are ours; no recording exists.

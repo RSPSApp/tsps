@@ -250,3 +250,7 @@ Guessed (no capture or Wiki figure; constants at the top of the file):
 - A freed impling stays for 100 ticks and isn't replaced.
 - Another player trying to catch it reads "You can't catch that impling."
 
+
+## The bot
+
+The `impetuous_impulses` script (plan `impetuous_impulses_solo`) goes in from Zanaris and hunts the implings its level allows, the dearer the farther it will go. It plans its way over the maze's own collision and pushes through the wheat where that is shorter. Out of jars, it trades with Elnock: a tool of his it lacks when it can pay, else its commonest impling for three jars. When its pack is full it banks the catch in Zanaris and goes in again. The maze, levels and offers are `sdk.data.server.bossFight("Impetuous Impulses")` (`Facts.ImpetuousImpulses.js`).

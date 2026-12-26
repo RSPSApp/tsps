@@ -1190,7 +1190,8 @@
       "covers": [
         "Minigames/Impetuous Impulses"
       ],
-      "status": "todo"
+      "status": "doing",
+      "notes": "Bot (impetuous_impulses), plan and test exist and pass; waiting for its live run."
     },
     {
       "id": "mage-training-arena",
@@ -1398,7 +1399,8 @@
       "covers": [
         "Minigames/Shades of Mort'ton"
       ],
-      "status": "todo"
+      "status": "doing",
+      "notes": "Bot (shades_of_mortton), plan and test exist and pass; waiting for its live run."
     },
     {
       "id": "tai-bwo-wannai-cleanup",

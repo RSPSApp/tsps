@@ -52211,6 +52211,7 @@
             "server/tests/qh728-q032.test.cjs"
           ],
           "devNotes": [
+            "The four limb doors, pedestal and final scene now send the recorded jingle lengths instead of zero. Normal-world rev 243 https://rsprox.com/recordings/545344dee44043a1aa9cb3153306871d/?from=3578&to=3627#t3607 and ticks 3663, 3745, 3819, 3920 and 4304. enakhras-lament-jingles.test.cjs checks the outgoing packets. Scene timing is unchanged. Live playback unverified.",
             "Normal world rev 241 https://rsprox.com/recordings/835c79e45b2b4b4780a9079678645039/?from=3909&to=3911#t3910 shows completion jingle 152 with length 6325 ms. The server now sends that length instead of zero. The scroll test covers the title, item placement and reward lines. Live playback unchecked.",
             "Synced with tsps main e811aff0c (15 October 2026): Registered quest stages, transcript dialogue handlers, world objectives, journal and once-only completion rewards are implemented in the current quest module.",
             "Quest objectives remain partial where the module documents substituted puzzles, travel, followers or encounters; completion alone is not treated as full OSRS equivalence.",

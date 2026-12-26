@@ -34,8 +34,14 @@
  * - the beanstalk is the cache map's own multiloc 24884 at 2921,3424 (varbit 3714: Earth Mound
  *   24730, Bean Mound 24731, Beanstalk 24733 and, shrunk, 24735, Beanstump 24738), so each player
  *   sees their own. The climbs and Glod's fight are in Glod.GrimTales.js;
- * - the piano has no cache interface: Play opens a two-step chatbox prompt
- *   (right-hand keys, then left-hand keys) instead of the piano interface;
+ * - the piano is the cache's interface 535 (grim_piano), played as rsprox 3246
+ *   (rev 233, a finished account) ticks 3263-4982 plays it: Play resets grim_pianotrack and
+ *   silences the music (song 147), every key always answers "Play a(n) <note>" with its synth
+ *   sound, a wrong note resets the track, the Demo button plays its melody over song 147, and
+ *   its X says "You decide to leave the piano alone." with jingle 266 before the area's song
+ *   comes back. The right tune leaves the track at 10, and on the pendant task opens the
+ *   compartment. Ours: finishing the tune shows the compartment layers the way that capture
+ *   shows them on opening; any other close restores the music without the line;
  * - the music sheet is given silently (the transcript page has no line for
  *   searching the music stand);
  * - Grimgnash's lash-out drains 20% of current hitpoints (wiki) but is floored
@@ -48,8 +54,6 @@
  *   beard's Agility checks use current (boostable) levels;
  * - start requirements (Witch's House and the five skills) are checked in the
  *   transcript's requirement condition;
- * - quest-scoped transcript replays all use one chathead (the transcript runner
- *   flattens multi-speaker pages), so a few cut-scene lines show the wrong head;
  * - Miazrqa's pendant menu "jump above"/"previous" jumps re-enter the branch they
  *   are in, so stage 3's variant is preprocessed (fixPendantSteps) to keep the
  *   "I need a key for the house." branch reachable;
@@ -211,21 +215,57 @@ module.exports = function registerGrimTalesQuest(api) {
   const MOUSE_HOLE_AREA = { minX: 2895, maxX: 2915, minY: 3455, maxY: 3480 };
   const CELLAR_AREA = { minX: 2890, maxX: 2940, minY: 9855, maxY: 9885 };
 
-  // Piano: the wiki tune is E F E D C (right hand), then A E G A (left hand).
+  // Piano (interface 535, grim_piano): the wiki tune is E F E D C (right hand), then A E G A
+  // (left hand). Components 68-81 are the keys (lower C..B then upper C..B), 82 the Demo
+  // button, 84 Open compartment and 86 Search compartment. Every press is in rsprox 3246
+  // (rev 233) ticks 3263-4014: "Play a(n) <note>" and that key's synth sound, grim_pianotrack
+  // counting the tune and a wrong note putting it back to 0; the finished account there logs
+  // in with the track at 10 and the compartment open.
   const PIANO_TUNE = ["upper-e", "upper-f", "upper-e", "upper-d", "upper-c", "a", "e", "g", "a"];
   const PIANO_INTERFACE_ID = 535;
+  const pianoKey = (child, note, message, sound) => [(PIANO_INTERFACE_ID << 16) | child, { note, message, sound }];
   const PIANO_BUTTON_NOTES = new Map([
-    [(PIANO_INTERFACE_ID << 16) | 77, "upper-e"],
-    [(PIANO_INTERFACE_ID << 16) | 78, "upper-f"],
-    [(PIANO_INTERFACE_ID << 16) | 76, "upper-d"],
-    [(PIANO_INTERFACE_ID << 16) | 75, "upper-c"],
-    [(PIANO_INTERFACE_ID << 16) | 73, "a"],
-    [(PIANO_INTERFACE_ID << 16) | 70, "e"],
-    [(PIANO_INTERFACE_ID << 16) | 72, "g"],
+    pianoKey(68, "c", "Play a C", 3696),
+    pianoKey(69, "d", "Play a D", 3698),
+    pianoKey(70, "e", "Play an E", 3700),
+    pianoKey(71, "f", "Play an F", 3702),
+    pianoKey(72, "g", "Play a G", 3704),
+    pianoKey(73, "a", "Play an A", 3692),
+    pianoKey(74, "b", "Play a B", 3694),
+    pianoKey(75, "upper-c", "Play an Upper C", 3697),
+    pianoKey(76, "upper-d", "Play an Upper D", 3699),
+    pianoKey(77, "upper-e", "Play an Upper E", 3701),
+    pianoKey(78, "upper-f", "Play an Upper F", 3703),
+    pianoKey(79, "upper-g", "Play an Upper G", 3705),
+    pianoKey(80, "upper-a", "Play an Upper A", 3693),
+    pianoKey(81, "upper-b", "Play an Upper B", 3695),
   ]);
+  const PIANO_DEMO_BUTTON = (PIANO_INTERFACE_ID << 16) | 82;
+  const PIANO_OPEN_BUTTON = (PIANO_INTERFACE_ID << 16) | 84;
+  const PIANO_SEARCH_BUTTON = (PIANO_INTERFACE_ID << 16) | 86;
+  const PIANO_OPEN_LAYER = (PIANO_INTERFACE_ID << 16) | 2;
+  const PIANO_OPEN_COMPARTMENT_LAYER = (PIANO_INTERFACE_ID << 16) | 83;
+  const PIANO_SEARCH_LAYER = (PIANO_INTERFACE_ID << 16) | 85;
+  const PIANO_TRACK_DONE = 10;
   const PIANO_PROGRESS_ATTRIBUTE = "grim-tales:piano-progress";
-  const PIANO_NOTE_MESSAGES = ["ZNc_gU", "J4H8Je", "p6_WrQ", "YyCouY", "-KzTuA", "oItvCU", "DOh0JW", "_Xs4C4", "4kmCmc"];
   const PIANO_OPEN_MESSAGE_ID = "j_cFAe";
+  const PIANO_PLAY_MESSAGE = "You decide to play on the piano."; // rsprox 3246 tick 3263
+  const PIANO_DEMO_MESSAGE = "The piano plays a nice melody..."; // rsprox 3246 tick 3921
+  const PIANO_DEMO_JINGLE_ID = 262; // the Demo button's 32,000 ms midi_jingle (rsprox 3246 tick 3921)
+  const PIANO_CLOSE_JINGLE_ID = 266; // the 1,000 ms "silence" jingle of leaving the piano (rsprox 3246 tick 4982)
+  const PIANO_LEAVE_MESSAGE = "You decide to leave the piano alone."; // rsprox 3246 tick 4982
+  const PIANO_CLOSE_BUTTON = (PIANO_INTERFACE_ID << 16) | 66;
+  /** The area track playing before the piano silenced it, to start again when the piano closes. */
+  const pianoSavedTracks = new WeakMap();
+  /** Who closed the piano with its own X (535:66), which alone sends the leaving line and jingle. */
+  const pianoClosedByButton = new WeakSet();
+  // rsprox 3246 tick 3263: the area's song, then 147 fading out at 50, and the window's "Now playing" blanked.
+  const PIANO_SILENCE_FADES = { fadeOutDelay: 0, fadeOutSpeed: 50, fadeInDelay: 0, fadeInSpeed: 0 };
+  const SONG_NO_FADES = { fadeOutDelay: 0, fadeOutSpeed: 0, fadeInDelay: 0, fadeInSpeed: 0 };
+  const PIANO_SPACE_MESSAGE = "You need more inventory space to search the piano.";
+  // The found-piano copies, rsprox 3246 tick 4008 (the transcript's first search merges these).
+  const PIANO_RECIPE_LINE = "You find another copy of the Shrinking Potion Recipe sealed in a small part of the piano.";
+  const PIANO_TODOLIST_LINE = "There is another copy of the Witch's To-Do List attached to the back of the panel door.";
 
   const BITS_ATTRIBUTE = "quest.grim_tales.bits";
   const RUPERT_HELMET_GIVEN_ATTRIBUTE = "grim-tales:rupert-helmet-given";
@@ -280,7 +320,7 @@ module.exports = function registerGrimTalesQuest(api) {
   }
 
   function pianoProgress(player) {
-    return Math.max(0, Math.min(PIANO_TUNE.length, Number(player.getAttribute(PIANO_PROGRESS_ATTRIBUTE)) || 0));
+    return Math.max(0, Math.min(PIANO_TRACK_DONE, Number(player.getAttribute(PIANO_PROGRESS_ATTRIBUTE)) || 0));
   }
 
   function questHelperStageValue(stage, player) {
@@ -778,7 +818,7 @@ module.exports = function registerGrimTalesQuest(api) {
       ? Number(!held(player, SHRUNK_OGLEROOT_ITEM_ID))
       : missingRoots;
     if (missingSlots + rootSlots > inventory.getFreeSlots()) {
-      player.sendMessage("You need more inventory space to search the piano.");
+      player.sendMessage(PIANO_SPACE_MESSAGE);
       return;
     }
     if (!held(player, SHRINKING_RECIPE_ITEM_ID)) inventory.adds(SHRINKING_RECIPE_ITEM_ID, 1);
@@ -994,56 +1034,151 @@ module.exports = function registerGrimTalesQuest(api) {
   }
 
   function showPianoMenu(player) {
-    player.getPacketSender().sendInterface(PIANO_INTERFACE_ID);
+    const sender = player.getPacketSender();
+    const opened = hasBit(player, BIT_PIANO_OPEN);
+    sender.sendInterface(PIANO_INTERFACE_ID);
+    // The cache hides all three layers by default; a piano already played shows its open
+    // compartment model and the Search compartment button (rsprox 3246 tick 3263).
+    sender.sendInterfaceDisplayState(PIANO_OPEN_LAYER, !opened);
+    sender.sendInterfaceDisplayState(PIANO_SEARCH_LAYER, !opened);
+    sender.sendInterfaceDisplayState(PIANO_OPEN_COMPARTMENT_LAYER, true);
   }
 
-  function pressPianoNote(player, note) {
+  /** The tune's end: the compartment is there to open, its button in the keys' place. */
+  function showPianoCompartment(player) {
+    const sender = player.getPacketSender();
+    sender.sendInterfaceDisplayState(PIANO_OPEN_COMPARTMENT_LAYER, false);
+    sender.sendInterfaceDisplayState(PIANO_SEARCH_LAYER, true);
+  }
+
+  function pressPianoNote(player, key) {
+    player.sendMessage(key.message);
+    player.getPacketSender().sendSoundEffect(key.sound, 1, 0);
     const progress = pianoProgress(player);
-    if (PIANO_TUNE[progress] !== note) {
+    if (PIANO_TUNE[progress] !== key.note) {
       player.setAttribute(PIANO_PROGRESS_ATTRIBUTE, 0);
       syncQuestHelperState(player);
       return;
     }
-    const message = pageMessage(PIANO_NOTE_MESSAGES[progress]);
-    if (message) player.sendMessage(message);
     const next = progress + 1;
     if (next >= PIANO_TUNE.length) {
-      player.setAttribute(PIANO_PROGRESS_ATTRIBUTE, 0);
+      player.setAttribute(PIANO_PROGRESS_ATTRIBUTE, PIANO_TRACK_DONE);
+      // The compartment opens only on the pendant task; after it every key still sounds (rsprox 3246,
+      // a finished account, ticks 3266-4001: messages, sounds and the track counting and resetting).
+      if (quest.getStage(player) !== STAGE_PENDANT_TASK || hasBit(player, BIT_PIANO_OPEN)) {
+        syncQuestHelperState(player);
+        return;
+      }
       setBit(player, BIT_PIANO_OPEN);
       const opened = pageMessage(PIANO_OPEN_MESSAGE_ID);
       if (opened) player.sendMessage(opened);
+      showPianoCompartment(player);
       return;
     }
     player.setAttribute(PIANO_PROGRESS_ATTRIBUTE, next);
     syncQuestHelperState(player);
   }
 
+  /** Silence under the piano (rsprox 3246 ticks 3263 and 4982: song 147 both ways), with the session's own
+   *  bookkeeping so the area's music is free to start again; the saved track restores it when the window closes. */
+  function silenceForPiano(player) {
+    const session = player.getSession();
+    const silence = api.core.Music.SILENCE_TRACK;
+    pianoSavedTracks.set(player, session.getCurrentMusicTrack());
+    player.getPacketSender().sendSong(silence, PIANO_SILENCE_FADES);
+    session.silenceMusic();
+  }
+
+  /** The piano closed, by its X or any other way (rsprox 3246 tick 4982): the area's music starts again. */
+  function handlePianoClosed({ player, interfaceId }) {
+    if (interfaceId !== PIANO_INTERFACE_ID || !player) return;
+    const closedByButton = pianoClosedByButton.has(player);
+    pianoClosedByButton.delete(player);
+    if (closedByButton) {
+      player.sendMessage(PIANO_LEAVE_MESSAGE);
+      player.getPacketSender().sendJingle(PIANO_CLOSE_JINGLE_ID, 1000);
+    }
+    const track = pianoSavedTracks.get(player);
+    pianoSavedTracks.delete(player);
+    if (Number.isInteger(track) && track >= 0) player.getPacketSender().sendSong(track, SONG_NO_FADES);
+  }
+
   function playPiano(event) {
     const { player } = event;
     event.handled = true;
-    if (quest.getStage(player) !== STAGE_PENDANT_TASK) {
+    if (quest.getStage(player) < STAGE_PENDANT_TASK) {
       player.sendMessage(PIANO_IDLE_MESSAGE);
       return;
     }
-    if (hasBit(player, BIT_PIANO_OPEN)) return;
+    player.setAttribute(PIANO_PROGRESS_ATTRIBUTE, 0);
+    syncQuestHelperState(player);
+    player.sendMessage(PIANO_PLAY_MESSAGE);
+    silenceForPiano(player);
     showPianoMenu(player);
   }
 
-  function handlePianoButton({ player, buttonId, handled = false }) {
-    const note = PIANO_BUTTON_NOTES.get(buttonId);
-    if (handled || !player || !note || quest.getStage(player) !== STAGE_PENDANT_TASK || hasBit(player, BIT_PIANO_OPEN)) return;
-    pressPianoNote(player, note);
+  /** `fromButton`: the interface's Search compartment, whose repeat answers are game messages (rsprox 3246 ticks 4010-4014). */
+  function searchPianoCompartment(player, fromButton = false) {
+    if (!hasBit(player, BIT_PIANO_OPEN)) return;
+    if (!hasBit(player, BIT_PIANO_SEARCHED)) {
+      playVariant(player, MIAZRQA_NPC_ID, "looking-for-miazrqa-s-pendant-searching-the-piano");
+      return;
+    }
+    const missing = [];
+    if (!held(player, SHRINKING_RECIPE_ITEM_ID)) missing.push(SHRINKING_RECIPE_ITEM_ID);
+    if (!held(player, TO_DO_LIST_ITEM_ID)) missing.push(TO_DO_LIST_ITEM_ID);
+    if (!missing.length) {
+      const empty = fromButton ? pageMessage("YC422s") : null;
+      if (empty) player.sendMessage(empty);
+      else playVariant(player, MIAZRQA_NPC_ID, "looking-for-miazrqa-s-pendant-searching-the-piano-again");
+      return;
+    }
+    if (missing.length > player.getInventory().getFreeSlots()) {
+      player.sendMessage(PIANO_SPACE_MESSAGE);
+      return;
+    }
+    // A found copy of each list, in rsprox 3246 tick 4008's order; the ogleroot line is the
+    // transcript's searching-the-piano-again message.
+    if (missing.includes(SHRINKING_RECIPE_ITEM_ID)) player.sendMessage(PIANO_RECIPE_LINE);
+    if (missing.includes(TO_DO_LIST_ITEM_ID)) player.sendMessage(PIANO_TODOLIST_LINE);
+    const empty = pageMessage("YC422s");
+    if (empty) player.sendMessage(empty);
+    for (const itemId of missing) player.getInventory().adds(itemId, 1);
   }
 
   function searchPiano(event) {
     const { player } = event;
     event.handled = true;
-    if (!hasBit(player, BIT_PIANO_OPEN)) return;
-    if (hasBit(player, BIT_PIANO_SEARCHED)) {
-      playVariant(player, MIAZRQA_NPC_ID, "looking-for-miazrqa-s-pendant-searching-the-piano-again");
+    searchPianoCompartment(player);
+  }
+
+  function handlePianoButton({ player, buttonId, handled = false }) {
+    // Only an open piano answers: a forged button would otherwise search the compartment from anywhere.
+    if (handled || !player || player.getInterfaceId() !== PIANO_INTERFACE_ID) return;
+    if (buttonId === PIANO_DEMO_BUTTON) {
+      player.sendMessage(PIANO_DEMO_MESSAGE);
+      // rsprox 3246 tick 3921: the silent track under the jingle, as under the piano.
+      player.getPacketSender().sendSong(api.core.Music.SILENCE_TRACK, SONG_NO_FADES).sendJingle(PIANO_DEMO_JINGLE_ID, 32000);
       return;
     }
-    playVariant(player, MIAZRQA_NPC_ID, "looking-for-miazrqa-s-pendant-searching-the-piano");
+    if (buttonId === PIANO_CLOSE_BUTTON) {
+      pianoClosedByButton.add(player);
+      return;
+    }
+    if (buttonId === PIANO_OPEN_BUTTON) {
+      const sender = player.getPacketSender();
+      sender.sendInterfaceDisplayState(PIANO_OPEN_COMPARTMENT_LAYER, true);
+      sender.sendInterfaceDisplayState(PIANO_SEARCH_LAYER, false);
+      sender.sendInterfaceDisplayState(PIANO_OPEN_LAYER, false);
+      return;
+    }
+    if (buttonId === PIANO_SEARCH_BUTTON) {
+      searchPianoCompartment(player, true);
+      return;
+    }
+    const key = PIANO_BUTTON_NOTES.get(buttonId);
+    if (!key) return;
+    pressPianoNote(player, key);
   }
 
   function drinkShrinkPotion(event) {
@@ -1523,7 +1658,8 @@ module.exports = function registerGrimTalesQuest(api) {
   api.onCustomEvent("destroy-item:destroyed", handleItemDestroyed);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
-  api.onInterfaceActionButton([...PIANO_BUTTON_NOTES.keys()], handlePianoButton);
+  api.onInterfaceActionButton([...PIANO_BUTTON_NOTES.keys(), PIANO_DEMO_BUTTON, PIANO_OPEN_BUTTON, PIANO_SEARCH_BUTTON, PIANO_CLOSE_BUTTON], handlePianoButton);
+  api.onCustomEvent("interface:closed", handlePianoClosed);
   api.persistAttribute(PIANO_PROGRESS_ATTRIBUTE, 0);
   api.onNpcInteraction("Grimgnash", { "Talk-To": talkToGrimgnash });
   api.onNpcInteraction("Miazrqa", { "Talk-to": talkToMiazrqa });

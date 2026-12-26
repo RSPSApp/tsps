@@ -1837,7 +1837,7 @@ module.exports = function registerWhatLiesBelowQuest(api) {
     if (papersInFolder(killer) + killer.getInventory().getAmount(PAPER_ITEM_ID) >= PAPERS_NEEDED) return;
     const location = npc.getLocation?.() ?? npc.getSpawnLocation?.();
     if (!location) return;
-    api.getItemOnGroundManager().registerLocation(killer, new Item(PAPER_ITEM_ID, 1), location);
+    api.getItemOnGroundManager().registerLocation(killer, new Item(PAPER_ITEM_ID, 1), location, npc.getPrivateArea?.());
     killer.sendMessage(RAT_PAPER_DROP_MESSAGE);
   }
 

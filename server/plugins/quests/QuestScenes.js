@@ -37,6 +37,10 @@
  * scene holds the player (a reward a full pack has no room for) could not be picked up, so it comes out with them. Anything
  * they could have picked up goes with the scene, as with live's instances (OSRS Wiki, Dream Mentor), and so do the scene's
  * own floor items, named with `prop`.
+ *
+ * `ownHold: true` makes `controls`, and so the end of a scene, leave a hold alone that is not the scene's: one that something
+ * else has taken since (the player was moved out of the scene and held there) stays. `adopt(player)` makes the hold a player
+ * is in already the scene's.
  */
 const FADE_UID = (161 << 16) | 1;
 const FADE_INTERFACE = 174;
@@ -199,7 +203,7 @@ const heldTicks = new WeakMap();
 /** Floor items that are a scene's own. */
 const floorProps = new WeakSet();
 
-function createQuestScenes(api, { onEnd, recoveryAttribute } = {}) {
+function createQuestScenes(api, { onEnd, recoveryAttribute, ownHold = false } = {}) {
   init(api.core);
   const {
     ActionDialogue, Boundary, CountdownTask, DialogueChainBuilder, GameObject, Location, MultiChatboxPrompt,
@@ -405,6 +409,24 @@ function createQuestScenes(api, { onEnd, recoveryAttribute } = {}) {
     player.getPacketSender().closeSubInterface(FADE_UID);
   }
 
+  /** With `ownHold`: the generation of the hold each player is in for a scene. */
+  const holds = ownHold ? new WeakMap() : null;
+
+  function adopt(player) {
+    holds?.set(player, player.getMovementQueue().getBlockMovementGeneration());
+  }
+
+  function holdMovement(player, active) {
+    const queue = player.getMovementQueue();
+    if (holds) {
+      const own = holds.get(player) === queue.getBlockMovementGeneration();
+      if (!active) holds.delete(player);
+      if (!own && (!active || queue.isMovementBlocked())) return;
+    }
+    queue.reset().setBlockMovement(active);
+    if (active) adopt(player);
+  }
+
   /** Movement and the minimap; `cutscene` also sets cutscene_status and stops attacks on the player. */
   function controls(player, active, cutscene = false) {
     noteHeld(player, active);
@@ -413,7 +435,7 @@ function createQuestScenes(api, { onEnd, recoveryAttribute } = {}) {
     } else if (!active && closedTabs.get(player) === true) {
       restoreTabs(player);
     }
-    player.getMovementQueue().reset().setBlockMovement(active);
+    holdMovement(player, active);
     player.setUntargetable(active && cutscene);
     player.getPacketSender().sendVarbit(MINIMAP_STATE_VARBIT, active ? MINIMAP_OFF : 0);
     if (cutscene || !active) cinematicState(player, active && cutscene);
@@ -639,7 +661,7 @@ function createQuestScenes(api, { onEnd, recoveryAttribute } = {}) {
   api.onCustomEvent?.("gravestones:grave-location", graveAtExit);
 
   return {
-    CAMERA_RATES, later, cancel, fade, closeFade, controls, hold, face, camera, open, swap, get, actor, removeActor, loc, end,
+    CAMERA_RATES, later, cancel, fade, closeFade, controls, adopt, hold, face, camera, open, swap, get, actor, removeActor, loc, end,
     chatOpen, place, walk, toSource, tileFor, hideTabs, restoreTabs, prop,
   };
 }

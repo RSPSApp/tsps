@@ -1,4 +1,0 @@
-{
-  "item": "Quests/In Aid of the Myreque",
-  "note": "2026-12-25, branch fix/in-aid-of-the-myreque-rsprox-parity: the free Gadderhammer that waits with Aurel for a full pack is never sold for 3,000 coins instead; asked with a pack still full, the player hears there is no room and it waits on (Wiki; the message is ours)."
-}

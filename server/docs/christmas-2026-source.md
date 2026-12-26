@@ -105,8 +105,8 @@ T is the tick of the click, or of the box before it closing. All of it is in `ch
   videos show him by the palace, north of the fountain, and we follow them.
 - **The invasion:** three shots over 30 ticks, an icefiend, four spiders and three crabs. The two cuts, the third shot's
   glide, each minion's path and where it starts are in the data.
-- **The lines:** "You've started the Christmas event", the received items, last year's four when they were still locked,
-  the music track, "You've completed", and the line about Diango, with live's colours and links.
+- **The lines:** "You've started the Christmas event", the received items, last year's four when they were still locked
+  (every earlier Christmas item for somebody without them, as Halloween's 241/900136 shows), the music track, "You've completed", and the line about Diango, with live's colours and links.
 - **The scroll:** its title colour, its lines and its two models.
 
 ## Choices without a source

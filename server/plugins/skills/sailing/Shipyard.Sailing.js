@@ -30,6 +30,7 @@ const facilities = require("./BoatFacilities.Sailing");
 const { MODE, openBoatSelection } = require("./BoatSelection.Sailing");
 const { unlessBeforePandemonium } = require("./shipwright/Pandemonium.Shipwright");
 const { died } = require("../../world/Landing");
+const { settleAtShutdown } = require("../../quests/QuestShutdown");
 
 /** Where the player and their boat stand in the shipyard (map square 32, 42), as captured. */
 const SHIPYARD = {
@@ -75,6 +76,14 @@ const PART_NAMES = {
   sails: "mast and sails on", helm: "helm on", flag: "flag on", brazier: "brazier on",
   sailPattern: "sail pattern on",
 };
+/**
+ * The parts whose build leaves the boat undamaged: "Boats will now heal to full whenever their keel or hull is upgraded"
+ * (Wiki, Boat, 3 December 2025; before that a build kept the damage: rsprox 934, rev 235). rsprox.com, normal worlds:
+ * 7fcb1387b9424ebf9195eef3778122fa (rev 242) t6066, a hull, 70 of 80 to 95 of 95; e648697243264f219a2878e7c2640553 (rev 242)
+ * t17764, a keel that adds no hitpoints, 85 to 95 of 95. New sails leave the damage (c397a48a0a214ac1be3a218ffbbd5bb1, rev 243,
+ * t541, 90 of 110). Ours: a lower tier heals too.
+ */
+const REPAIRING_PARTS = new Set(["hull", "keel"]);
 /** Played with the rebuild, the tick after a part is swapped. */
 const SOUND_SWAP = 2104;
 const SOUND_SWAP_AFTER = 2103;
@@ -331,6 +340,7 @@ function build(player, optionRow) {
     if (!parts.KEPT_MATERIALS.has(item)) player.getInventory().delete(item, count);
   }
   boat.parts = parts.withOption(boat, option);
+  if (REPAIRING_PARTS.has(option.part)) boat.damage = 0;
   const xp = parts.constructionXp(boat.type, option.part, option.tier);
   closeCustomisation(player);
   // As captured: the message shows while the screen fades and the boat is rebuilt, and can be
@@ -355,11 +365,16 @@ function build(player, optionRow) {
   return true;
 }
 
-/** The XP of a swap still fading in; also given if the player logs out first. */
+/** The XP of a swap still fading in; also given if the player logs out, or the server stops, first. */
 function awardPendingXp(player, visit) {
   const xp = visit.pendingXp ?? 0;
   visit.pendingXp = 0;
   if (xp > 0) player.getSkillManager().addExperience(Skill.CONSTRUCTION, xp, true);
+}
+
+function awardSwapInProgress(player) {
+  const visit = visits.get(player);
+  if (visit) awardPendingXp(player, visit);
 }
 
 /** A Build in the parts customisation (facility builds are ShipyardFacilities.Sailing.js's). */
@@ -527,7 +542,7 @@ function visitedBoat(player) {
 function forgetVisit({ player }) {
   leaving.delete(player);
   const visit = visits.get(player);
-  if (visit) awardPendingXp(player, visit);
+  awardSwapInProgress(player);
   // Ours: saved back at the dock the visit started from, as the portal's Exit would leave them.
   if (visit) player.setLocation(visit.from);
   if (visit?.shown) BoatManager.dispose(visit.shown);
@@ -571,6 +586,7 @@ module.exports = {
     api.onCustomEvent("interface:closed", customisationClosed);
     api.onPlayerLogout(forgetVisit);
     api.onPlayerLogin(returnFromShipyard);
+    settleAtShutdown(api, awardSwapInProgress);
     Mobile.onBeforeTeleport(leaveOnMove);
   },
 };

@@ -142,7 +142,7 @@ function clearSlot(player, index, slot) {
 /** The client opens its item search on the click and answers with the pick. */
 function clickSlot(player, index, slot) {
   if (slot < 0 || slot >= Pouch.SLOTS) return;
-  player.setEnteredSyntaxAction({ execute: (picked) => pickRune(player, index, slot, picked) });
+  player.setEnteredSyntaxAction({ search: "item", execute: (picked) => pickRune(player, index, slot, picked) });
 }
 
 // ------------------------------------------------------------------ loading

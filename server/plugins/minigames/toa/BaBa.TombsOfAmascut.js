@@ -72,10 +72,12 @@
  *
  * Estimates (fits, from few samples):
  * - Slam by rings out, 24/15/10/6 x factor: 9 hits, raid level 0-555.
- * - Boulder collision 14-21 x factor: 3280 (14, 17, 17), 3431 (43), 844 (42, 45, 52).
+ * - Boulder collision 13-17 x factor, the path level on top of the cap (docs/tombs-of-amascut.md, "The cap on
+ *   damage"). 844 (42, 45, 52) is raid level 750.
  * - Banana peel 6 x factor +- 1: 8 hits of 14-16 at raid level 520.
- * - Rock with no cover in a party, 24 x factor: 57-60 at the cap, 8 hits. Half of that beside one
- *   other player (28-29, 4 hits).
+ * - Rock with no cover in a party, 25 x factor, the path level on top of the cap: 57-60 after the leagues'
+ *   15%, 15 hits. About half of it on one raider with nobody beside them (28-29, 5 hits), cause unknown; that
+ *   two neighbours take half each is ours.
  * - First baboons 42 ticks in and every 150 ticks: first 39-50 in 10 fights; 3 repeats.
  * - First rockfall 12 ticks in (9-14, 12 fights); first slam on her third swing, then every
  *   fifth; rock 11+ ticks after rockfall on her next swing (11-25, 14 samples), 34 if no rubble fell.
@@ -164,9 +166,10 @@ const SOUND_RADIUS = { DEFEND: 10, SLAM_RINGS: 10, SHADOW_END: 7, BABOON_SHOT: 5
 /** The slam's rings go out four times, 30 cycles apart, on the centre. */
 const SLAM_RING_DELAY = 30;
 
-const MAX_HIT = { MELEE: 24, ROCK_SOLO: 39, ROCK_PARTY: 24, RUBBLE: 19, SARCO: 8, BANANA: 6, BABOON: 12 };
+const MAX_HIT = { MELEE: 24, ROCK_SOLO: 39, ROCK_PARTY: 25, RUBBLE: 19, SARCO: 8, BANANA: 6, BABOON: 12 };
 const SLAM_BY_RING = [24, 15, 10, 6];
-const COLLISION = { min: 14, max: 21 };
+/** 123 of 128 live hits at the damage cap, and all 18 below it. */
+const COLLISION = { min: 13, max: 17 };
 const COVER_COST = { rubble: 10, sarcophagus: 30, baboon: 12 };
 const RUBBLE_HEALTH = 10;
 const SARCOPHAGUS_HEALTH = 100;
@@ -624,7 +627,9 @@ class BaBaRoom extends Raid.Room {
    * June 2025 "always split completely"); beside another player the two share it.
    */
   landRock(players) {
-    const base = this.maxHit(this.teamSize > 1 ? MAX_HIT.ROCK_PARTY : MAX_HIT.ROCK_SOLO);
+    // In a party live shows 57, 58, 59 and 60 at path levels 3 to 6: 67 to 70 less the leagues' 15% (docs, "The cap on
+    // damage"). The 1e-9 is for raid level 40, where 25 * 1.16 comes to 28.999... No recording has the rock at one alone.
+    const base = this.teamSize > 1 ? Math.floor(MAX_HIT.ROCK_PARTY * this.damageFactorPastCap() + 1e-9) : this.maxHit(MAX_HIT.ROCK_SOLO);
     for (const player of players) {
       const cover = this.coverFor(player);
       // Behind cover live draws the shared attack's impact (1605) on the player and the rock's (1463) on the
@@ -1064,7 +1069,7 @@ class BaBaRoom extends Raid.Room {
         // Live sends `human_knockdown` (7210) with its delay at 20 on the push tick (1 of 1); ours had none.
         player.performAnimation(new Animation(ANIMATION.COLLISION, KNOCKDOWN_DELAY));
         Shared.knockback(player, Math.max(PIT_WALL_X, pushTo) - at.getX(), 0, { ticks: 1, speed: 30 });
-        this.later(1, () => Shared.damage(player, Math.floor(Shared.random(COLLISION.min, COLLISION.max) * this.damageFactor())));
+        this.later(1, () => Shared.damage(player, Math.floor(Shared.random(COLLISION.min, COLLISION.max) * this.damageFactorPastCap())));
       }
       this.failPerfect(`${Shared.displayName(player)} was hit by a rolling boulder.`);
     }

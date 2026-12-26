@@ -2386,16 +2386,17 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   // RFD-EvilDave capture (2026-12-16, ticks 1232-3160): every hell-rat the cat catches leaves its ashes
   // (others see them after 100 ticks) and one spice of 1-4 doses, owner-only, both for 200 ticks, with
   // no game message. Wiki (Hell-Rat): before Doris has been spoken to it leaves only the ashes.
-  function dropDaveSpice({ player, verminName, location }) {
+  function dropDaveSpice({ player, vermin, verminName, location }) {
     if (verminName !== "Hell-Rat" || !location) return;
+    const area = vermin?.getPrivateArea?.() ?? null; // the rat's, wherever the cat's owner is by now
     api.getItemOnGroundManager().registerLocation(player, new api.core.Item(ItemIdentifiers.ASHES, 1), location.clone(),
-      player.getPrivateArea(), { despawnDelay: 200 });
+      area, { despawnDelay: 200 });
     if (stage(player) < STAGE_OPENING_COMPLETE || !(Number(player.getAttribute(DAVE_STATE_ATTRIBUTE)) & 2)) return;
     const spice = DAVE_SPICES[Math.floor(Math.random() * DAVE_SPICES.length)];
     const dose = 1 + Math.floor(Math.random() * spice.ids.length);
     const { Item, Location } = api.core;
     api.getItemOnGroundManager().registerLocation(player, new Item(spice.ids[spice.ids.length - dose], 1),
-      new Location(location.getX(), location.getY(), location.getZ()), player.getPrivateArea(),
+      new Location(location.getX(), location.getY(), location.getZ()), area,
       { goesGlobal: false, despawnDelay: 200 });
   }
 
@@ -5323,7 +5324,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     setAwowogeiBits(player, AWOWOGEI_SNAKE_FOUND);
     const { ItemOnGroundManager, Item } = api.core;
     const at = event.npc?.getLocation?.() ?? player.getLocation();
-    ItemOnGroundManager.registerLocation(player, new Item(ItemIdentifiers.SNAKE_CORPSE, 1), at);
+    ItemOnGroundManager.registerLocation(player, new Item(ItemIdentifiers.SNAKE_CORPSE, 1), at, event.npc?.getPrivateArea?.());
   }
 
   /** The drop table's "Always" corpse is the one handleBigSnakeDeath gives; left in, a kill drops two (#8321). */

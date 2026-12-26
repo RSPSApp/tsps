@@ -162,6 +162,7 @@ test("a dialogue box opened again resends its texts: the client turns 'Click her
     chatboxGroupId: -1,
     chatboxPauseOff: new Set(),
     subInterfaceTargets: new Map(),
+    closedSubInterfaceTargets: new Set(),
     rememberSubInterface: PacketSender.prototype.rememberSubInterface,
     emitInterfaceClosed() {},
     setChatboxUnclamped() {},
@@ -190,6 +191,7 @@ test('chatbox replacement, explicit close and interface removal notify their pre
     chatboxGroupId: -1,
     chatboxPauseOff: new Set(),
     subInterfaceTargets: new Map(),
+    closedSubInterfaceTargets: new Set(),
     inventoryOwners: new Map(),
     player: {
       getSession: () => ({ sendClientPacket: () => true }),

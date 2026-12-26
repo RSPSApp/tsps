@@ -238,14 +238,35 @@ test("the hammer dropped, or the pool and the materials used up, ends it with it
   assert.equal(g.animations.at(-1).id, 65535);
 });
 
-test("a full pool takes no set, and one with room takes one only when all of it fits", async (t) => {
+test("a full pool takes no set, and one under 100% takes one even past it (rsprox 1846 t9159, t9231)", async (t) => {
   rolls(t, () => 0);
-  for (const [start, paste, left] of [[15000, 5, 14850], [14201, 5, 14051], [14200, 0, 14850]]) {
+  for (const [start, paste, left] of [[15000, 5, 14850], [14986, 0, 15636], [14200, 0, 14850]]) {
     const f = actor(t, { sets: 1, resources: start / 150 });
     await click(f);
     h.ticks(f, 3);
     assert.deepEqual([f.player.getInventory().getAmount(I.SWAMP_PASTE), units(f)], [paste, left]);
   }
+});
+
+test("a build that finds the pool full says so once as a game message and takes no set; a set going in again lets it say so again (rsprox 1846 t9159-t9239)", async (t) => {
+  let roll = 0.99;
+  rolls(t, () => roll);
+  const f = actor(t, { sets: 2, resources: 15432 / 150 });
+  const at = await click(f);
+  h.ticks(f, 3);
+  roll = 0;
+  const steps = [];
+  for (let i = 0; i < 5; i++) {
+    h.ticks(f, 4);
+    steps.push([f.tick - at, units(f), f.player.getInventory().getAmount(I.SWAMP_PASTE)]);
+  }
+  assert.deepEqual(steps, [[7, 15282, 10], [11, 15132, 10], [15, 14982, 10], [19, 15632, 5], [23, 15482, 5]]);
+  const told = f.messages.filter((m) => m.text === "Your temple repair resource pool is full.");
+  assert.deepEqual(told.map((m) => [m.tick - at, m.type]), [[7, undefined], [23, undefined]], "not on the failed attempt at 3, once per full spell");
+  // Varbit 10970 is varp 340's bit 31, sent with the pool it goes with.
+  const multi = f.varps.filter(([tick, varp]) => tick >= at && varp === MULTI)
+    .map(([tick, , value]) => [tick - at, value >>> 31, (value >>> 14) & 0x3fff]);
+  assert.deepEqual(multi, [[7, 1, 15282], [11, 1, 15132], [15, 1, 14982], [19, 0, 15782], [19, 0, 15632], [23, 1, 15482]]);
 });
 
 test("at stage 50 the first build moves the quest to 55, between the set and what is spent, not the click (t23, t29)", async (t) => {

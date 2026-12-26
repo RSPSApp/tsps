@@ -1,4 +1,0 @@
-{
-  "item": "Raids/Theatre of Blood",
-  "note": "2026-12-25, branch fix/theatre-of-blood-scoreboard-rsprox-parity: walked up to, the scoreboard opens two ticks after the last step, not one (rsprox 231/409 t10756-10758). TSPS cancels the wait on death, teleport, displacement, forced movement or logout and yields to open windows, chatboxes and prompts. Only an actual delayed open ignores that tick's clicks (no public recording of interruptions). Verified by server/tests/theatre-of-blood-scoreboard.test.cjs. Task statuses unchanged."
-}

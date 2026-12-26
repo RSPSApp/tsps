@@ -12,7 +12,7 @@
  *   front of them, checked after movement on the strike tick; up to 9, healing the Moon three times that.
  * - Hitting the jaguar by the safe glyph gives back the sapped hitpoints (Wiki: up to 25); "This
  *   jaguar doesn't possess any of your blood!" once none is left, or on any other jaguar.
- * - 43: the sigils fade, 45 the jaguars stop, 49 they go.
+ * - 43: the sigils fade, 45 the jaguars stop and the focus is the New Moon's again, 49 they go.
  * Blood Rain (Full Moon):
  * - 3: the player is thrown to a random tile; 4: blood fire rings the arena; 8 the Moon fades and
  *   leaves at 10. 7-25: blood pools rain down every tick; each explodes 4 ticks after it lands
@@ -41,17 +41,19 @@ function ring() {
 }
 
 const RING = ring();
+/** The focus of Blood Jaguar's own part of the loop. */
+const NEW_MOON_FOCUS = 0;
 const sameTile = ([ax, ay], [bx, by]) => ax === bx && ay === by;
 
 function jaguarsStart(fight, offset) {
-  const { safeGlyphs, sapped } = spec();
+  const { safeGlyphs, sapped, retreat: retreatAt } = spec();
   fight.state.safe = Common.pick(safeGlyphs);
   fight.state.sapped = sapped;
   fight.state.jaguars = [];
   fight.state.pools = [];
   fight.state.poolWaves = 0;
   fight.state.jaguarImpacts = [];
-  Common.varbit(fight.player, "focus", fight.state.safe);
+  if (offset < retreatAt) fight.setFocus(fight.state.safe);
   Common.varbit(fight.player, "sapped", sapped);
   // Joined part-way: what has already happened is set up at once.
   for (let tick = 0; tick < offset; tick++) jaguarsTick(fight, tick, { catchingUp: true });
@@ -205,6 +207,7 @@ function retreat(fight) {
     if (jaguar.npc?.isRegistered?.()) Common.animate(jaguar.npc, s.retreatAnim);
   }
   fight.state.retreated = true;
+  fight.setFocus(NEW_MOON_FOCUS);
 }
 
 function jaguarsStop(fight) {

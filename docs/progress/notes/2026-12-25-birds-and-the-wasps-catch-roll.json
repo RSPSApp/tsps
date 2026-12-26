@@ -1,8 +1,0 @@
-{
-  "item": "Quests/The Birds and the Wasps",
-  "note": "2026-12-25, branch fix/the-birds-and-the-wasps-rsprox-parity: not every throw of the net catches. At Hunter 1 the public recording has 50 catches in 100 throws (rsprox.com 40b873ba t2845-2987), so a throw rolls the usual Hunter chance, about one in two at level 1 and certain at 99. CATCH_LOW = 127 is a one-sample fit. Rates above level 1 and all killer wasp rates are guesses. A throw that misses gives no sting, XP or swarm sound and cannot enrage the swarm. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/birdsandthewasps/Wasps.BirdsAndTheWasps.js",
-    "server/tests/birds-and-the-wasps-parity.test.cjs"
-  ]
-}

@@ -1,7 +1,0 @@
-{
-  "item": "Quests/The Feud",
-  "note": "2026-12-25, branch review/the-feud-r3: jingle 152 at completion (rsprox.com 32902c15, t33468; 286705da, t1752; fbaa54ea, t3756).",
-  "implementedIn": [
-    "server/tests/the-feud-recordings.test.cjs"
-  ]
-}

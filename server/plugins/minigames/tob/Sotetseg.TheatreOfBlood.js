@@ -28,6 +28,9 @@
  * - Sections by rows; Hard's wrong tiles in the realm; the tile the tornado starts on, a tile a tick.
  * - Teleports: a white fade, moved 3 ticks later, faded in the tick after; the return tile and those of the
  *   ones pulled away; Sotetseg back in its waiting form through the maze; the light floor from the start.
+ * - Nobody is hurt where the maze finds them: no tile is wrong until everyone has been moved (3299 ticks 5466, 7424, 7469
+ *   and 9043). The win comes 3 ticks after his death, and what is on its way still hurts until then, last on the tick of the win
+ *   itself, before the restore; nothing lands after it (38 wins, WIN_TICKS).
  * - The animations, projectiles and sounds, the big ball's message (only to its target, unlike the Wiki's
  *   wording); the hitpoints each mode's kills show.
  * - Hitpoints: Normal is the Wiki's; Hard took 4500/5250/6000 for 3/4/5 players (1.5x the Wiki's infobox;
@@ -53,6 +56,13 @@ const MAZE = { minX: 3273, maxX: 3286, minY: 4310, maxY: 4324, z: 0 };
 const REALM = { minX: 3354, maxX: 3367, minY: 4311, maxY: 4325, z: 3, start: { x: 3360, y: 4309, z: 3 } };
 const PULLED_TO = { x: 3274, y: 4307, z: 0 };
 const RETURN = { x: 3275, y: 4327, z: 0 };
+/**
+ * From his hitpoints running out to the win. He falls on the tick after, and the win comes 3 ticks later in each of the 38 of rsprox
+ * 101, 553, 554, 582, 788, 1162, 1163, 1758, 1764, 1779, 1833, 1837, 1852, 3285 and 3299. Balls still hurt until then, on the
+ * win's own tick too: 22 (1837 t6286), 17 (788 t7348), 50 (1162 t14298), a big one shared for 35 each (1779 t9776) and one of 75
+ * at 75 hitpoints, where only the league's relic Last Stand kept its raider up (1837 t8224). The room's time runs to the win.
+ */
+const WIN_TICKS = 4;
 /** Row of the maze a tornado starts past: the fourth (index 3). */
 const TORNADO_ROW = 3;
 /** Client varbit tob_sotetseg_hard_tiles_visible: which section a Hard runner's client shows red. */
@@ -126,6 +136,7 @@ class SotetsegRoom extends Raid.Room {
     npc.setNpcTransformationId?.(this.ids.FIGHTING);
     this.ticks = 0;
     this.balls = 0;
+    this.beaten = false;
   }
 
   healthBar() {
@@ -138,7 +149,12 @@ class SotetsegRoom extends Raid.Room {
     const npc = this.sotetseg;
     if (!this.isStarted() || !npc) return;
     if (npc.getHitpoints() <= 0) {
-      this.complete();
+      if (this.beaten) return;
+      this.beaten = true;
+      // Ours: at once in a maze, where nothing is on its way and the raiders are waiting to get out.
+      if (this.maze) this.complete();
+      // A WALK_TO task runs after everybody's turn: what is due on that tick lands before the win.
+      else this.later(WIN_TICKS, () => this.win()).type = Shared.core().TaskType.WALK_TO;
       return;
     }
     if (this.anyDeath && !this.deathNoted) {
@@ -156,6 +172,15 @@ class SotetsegRoom extends Raid.Room {
       return;
     }
     if (++this.ticks % ATTACK_TICKS === 0) this.attack();
+  }
+
+  /** Everybody is restored on the tick of the win, but the bar over a raider hit on it shows what the hit left (7 of 30, 1837 t6286). */
+  win() {
+    const { HITPOINTS } = Shared.core().Skill;
+    for (const player of this.raid.players) {
+      if (player.getTickHits().length > 0) player.setDisplayedHealth({ current: player.getHitpoints(), max: player.getSkillManager().getMaxLevel(HITPOINTS) });
+    }
+    this.complete();
   }
 
   onComplete() {
@@ -194,9 +219,10 @@ class SotetsegRoom extends Raid.Room {
       return;
     }
     this.balls++;
+    const { mazesDone } = this;
     const ticks = Shared.projectile(this.area, npc, target, GRAPHIC.MAGIC, PROJECTILE.BALL);
     this.later(ticks, () => {
-      if (this.maze || !this.fighters().includes(target)) return;
+      if (!this.lands(target, mazesDone)) return;
       this.ballLands(target, "magic");
       this.ricochet(target);
     });
@@ -206,15 +232,21 @@ class SotetsegRoom extends Raid.Room {
   ricochet(from) {
     const others = Shared.shuffle(this.fighters().filter((player) => player !== from)).slice(0, 2);
     const first = Math.random() < 0.5 ? "magic" : "ranged";
+    const { mazesDone } = this;
     others.forEach((player, index) => {
       const style = index === 0 ? first : (first === "magic" ? "ranged" : "magic");
       const ticks = style === "magic"
         ? Shared.projectile(this.area, from, player, GRAPHIC.MAGIC, PROJECTILE.SPLIT_MAGIC)
         : Shared.projectile(this.area, from, player, GRAPHIC.RANGED, PROJECTILE.SPLIT_RANGED);
       this.later(ticks, () => {
-        if (!this.maze && this.fighters().includes(player)) this.ballLands(player, style);
+        if (this.lands(player, mazesDone)) this.ballLands(player, style);
       });
     });
+  }
+
+  /** Whether a ball thrown when `mazes` were over still lands on `player`: none thrown before a maze does, nor after it (75 mazes). */
+  lands(player, mazes) {
+    return !this.maze && this.mazesDone === mazes && this.reaches(player);
   }
 
   /** Blocked by the right prayer; otherwise it hits and turns protection prayers off. */
@@ -239,10 +271,11 @@ class SotetsegRoom extends Raid.Room {
 
   bigBall(target, fighters) {
     target.sendMessage(MESSAGE.BIG_BALL);
+    const { mazesDone } = this;
     const ticks = Shared.projectile(this.area, this.sotetseg, target, GRAPHIC.BIG_BALL, PROJECTILE.BIG_BALL);
     this.later(ticks, () => {
+      if (!this.lands(target, mazesDone)) return;
       const present = this.fighters();
-      if (this.maze || !present.includes(target)) return;
       const sharing = present.filter((player) => Shared.distanceTo(target, player.getLocation()) <= 1);
       const damage = Shared.byMode(this.raid, BIG_BALL);
       const total = present.length <= 1 ? damage.solo : Math.round(damage.group + (present.length - 2) * damage.perPlayer);
@@ -273,15 +306,17 @@ class SotetsegRoom extends Raid.Room {
     const runners = this.raid.isHard ? fighters.filter((player) => player !== left) : [Shared.randomOf(fighters)];
     const path = generatePath();
     const sections = this.raid.isHard ? sectionsOf(runners.length) : null;
-    this.maze = {
-      runners, path, sections, solo: fighters.length === 1,
+    const maze = {
+      runners, path, sections, solo: fighters.length === 1, begun: false,
       pathKeys: new Set(path.map(key)), realTiles: new Set(path.map((tile) => key(toReal(tile)))),
       glows: new Map(), wrong: new Map(), tornadoes: new Map(), drain: 0,
     };
+    this.maze = maze;
     this.sotetseg.setNpcTransformationId?.(this.ids.WAITING);
     this.sotetseg.performAnimation(new Animation(ANIMATION.MAGIC));
     this.later(TELEPORT.inMove, () => {
-      if (!this.maze) return;
+      if (this.maze !== maze) return;
+      maze.begun = true;
       this.setMazeFloor(OBJECT.DARK);
       for (const tile of path) this.placeObject(sections ? OBJECT.SECTION_BASE + sections[tile.y - REALM.minY] : OBJECT.RED, tile, 22, 0);
     });
@@ -291,9 +326,16 @@ class SotetsegRoom extends Raid.Room {
       player.getCombat().reset?.();
       player.getPacketSender().sendClientScript(Shared.SCRIPT.FADE_WHITE, text);
       if (slot >= 0 && sections) player.getPacketSender().sendVarbit(VARBIT_SECTION, slot + 1);
-      this.later(TELEPORT.inMove, () => player.moveTo(Shared.loc(slot >= 0 ? REALM.start : PULLED_TO)));
-      this.later(TELEPORT.inFade, () => Shared.fade(player, TELEPORT.fadeIn, text));
+      this.later(TELEPORT.inMove, () => {
+        if (this.maze === maze && this.reaches(player)) player.moveTo(Shared.loc(slot >= 0 ? REALM.start : PULLED_TO));
+      });
+      this.later(TELEPORT.inFade, () => this.fadeIn(player, text));
     }
+  }
+
+  /** The white screen clears, moved or not. Whoever has left the raid or gone to the jail meanwhile had a fade of their own. */
+  fadeIn(player, text) {
+    if (this.raid.players.includes(player) && !this.raid.member(player).jailed) Shared.fade(player, TELEPORT.fadeIn, text);
   }
 
   setMazeFloor(id) {
@@ -313,9 +355,13 @@ class SotetsegRoom extends Raid.Room {
       maze.drain = 0;
       for (const runner of alive) {
         runner.performGraphic(Shared.gfx(GRAPHIC.DRAIN));
-        this.later(2, () => Shared.damage(runner, Shared.random(REALM_DRAIN.min, REALM_DRAIN.max)));
+        this.later(2, () => {
+          if (this.reaches(runner)) Shared.damage(runner, Shared.random(REALM_DRAIN.min, REALM_DRAIN.max));
+        });
       }
     }
+    // Everyone stands where they fought until the move. Captured (3299): no tile is wrong before it.
+    if (!maze.begun) return;
     for (const runner of alive) this.mirrorRunner(runner);
     const arena = this.fighters().filter((player) => !alive.includes(player) && Shared.tileOf(player).z === MAZE.z);
     this.punishWrongTiles(arena, MAZE.z, (at) => at.z === MAZE.z && inBox(at, MAZE) && !maze.realTiles.has(key(at)));
@@ -446,7 +492,7 @@ class SotetsegRoom extends Raid.Room {
       this.later(TELEPORT.outMove, () => {
         if (Shared.tileOf(runner).z === REALM.z) runner.moveTo(Shared.loc(RETURN));
       });
-      this.later(TELEPORT.outFade, () => Shared.fade(runner, TELEPORT.fadeIn, ""));
+      this.later(TELEPORT.outFade, () => this.fadeIn(runner, ""));
     }
   }
 }

@@ -1,9 +1,0 @@
-{
-  "item": "World, NPCs & transport/Spell teleports",
-  "note": "2026-12-26, branch fix/teleport-ends-actions: a teleport ends what the player was doing on the tick its cast starts: a chop, mining, fishing, a fire, a make-X loop, a clicked route, an Ent trunk, cutting leechfin, repairing the fishing crane, and at sea the net, a cannon, the salvaging hook, sorting and cutting fish. Before, the work went on and paid until the landing. A refused teleport ends nothing. The home and minigame teleports are refused while the player chops, mines or fishes, and a click on a loc, an NPC, another player or an item ends their cast before tick 21; before, both went on side by side. A spell on an item, an emote and a window still don't end it. Elemental Workshop's hammering and Lost City's branch follow the same rule. Source: osrs-docs, Entity Interactions and Queues; rsprox.com 7feea696aa1a4ec4b9cf37adbb3c06f2 t480 (a click on a tree ends the home cast); Leagues V, corroboration only: rsprox.net 1718 t6948 and 75 t3210 (refused while fishing). I found no normal-world recording with a payout due during a cast. Checked by server/tests/teleport-ends-actions.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/src/main/typescript/elvarg/game/model/teleportation/TeleportHandler.ts",
-    "server/plugins/combat/HomeTeleportSequence.js",
-    "server/tests/teleport-ends-actions.test.cjs"
-  ]
-}

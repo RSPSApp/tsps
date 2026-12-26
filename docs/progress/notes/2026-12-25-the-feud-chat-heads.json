@@ -1,8 +1,0 @@
-{
-  "item": "Quests/The Feud",
-  "note": "2026-12-25, branch review/the-feud-r3: the chat head animation of every line the first three recordings show (rsprox.com 32902c15, 286705da and fbaa54ea), also where another quest's line is the same, for a thought (still) and for a line over two boxes.",
-  "implementedIn": [
-    "server/tests/the-feud-recordings.test.cjs",
-    "server/tests/the-feud-exits.test.cjs"
-  ]
-}

@@ -1,8 +1,8 @@
 {
-  "source": "Wiki Broken arrow 15221215, Broken staff 15432808, Rusty sword 15391363 (POH repair), Damaged armour 15394947, Broken armour 15221226 (Jagex's success charts and drop rates); Transcript:Armour stand 15403481 (the lines); rsprox 2601 rev 229 (the bench's arrow: seq 3654, sound 2104, 'mesbox' with the result)",
+  "source": "Wiki Broken arrow 15221215, Broken staff 15432808, Rusty sword 15391363 (POH repair), Damaged armour 15394947, Broken armour 15221226 (Jagex's success charts and drop rates), Whetstone (what it repairs); Transcript:Armour stand 15403481 (the lines); rsprox 2601 rev 229 (the bench's arrow: seq 3654, sound 2104, 'mesbox' with the result)",
   "finds": {
     "Broken arrow": {
-      "skill": "FLETCHING", "low": 180, "high": 240, "experience": 8, "bench": true,
+      "skill": "FLETCHING", "low": 180, "high": 240, "experience": 8, "bench": true, "whetstone": true,
       "fail": "You accidentally break the arrow beyond repair.",
       "results": [
         [884, 57, "You repair the arrow and find it is an iron arrow."],
@@ -13,7 +13,7 @@
       ]
     },
     "Broken staff": {
-      "skill": "CRAFTING", "low": 150, "high": 240, "experience": 14.5, "bench": true,
+      "skill": "CRAFTING", "low": 150, "high": 240, "experience": 14.5, "bench": true, "whetstone": true,
       "fail": "You accidentally break the staff beyond repair.",
       "results": [
         [1379, 57, "You repair the staff and find it is an ordinary staff."],
@@ -25,7 +25,7 @@
       ]
     },
     "Rusty sword": {
-      "skill": "SMITHING", "low": 100, "high": 240, "experience": 25, "bench": false,
+      "skill": "SMITHING", "low": 100, "high": 240, "experience": 25, "bench": false, "whetstone": true,
       "fail": "You accidentally break the sword.",
       "results": [
         [1293, 37, "You remove the dust to reveal a long sword."],

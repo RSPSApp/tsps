@@ -150,7 +150,7 @@ function hungry(plan, at = { x: 3213, y: 3424, z: 0 }) {
     getInventory: () => ({ getItems: () => Array.from({ length: world.food }, () => ({ getId: () => SHARK })) }),
     getCombat: () => ({ getTarget: () => null, getAttacker: () => (world.fighting ? {} : null), ticksSinceAttacked: () => (world.fighting ? 1 : 999), getHitQueue: () => ({ hasIncomingPlayerHit: () => false }) }),
   });
-  const S = { resolve: (h) => h, playerNamed: (name) => (name === "Bot1" ? bot : null), location: () => world.at, wildernessTile: (tile) => tile.y >= 3525, log: () => {} };
+  const S = { resolve: (h) => h, worldCycle: () => cycle, playerNamed: (name) => (name === "Bot1" ? bot : null), location: () => world.at, wildernessTile: (tile) => tile.y >= 3525, log: () => {} };
   log.length = 0;
   const passes = (state) => { Object.assign(world, state); Plans.runOutOfFood(S, deps(), (id) => id === SHARK); return [...log]; };
   return passes;
@@ -171,9 +171,10 @@ test("out of food and out of combat, a bot is restored and returned, once", () =
 function fedKiller(onKill) {
   start({ onKill, onOutOfFood: ["restore", "return"], rows: [{ script: "fighter", count: 1, location: AT }] });
   const bag = { food: 1 };
+  let tile = { x: 3090, y: 3530, z: 0 };
   const bot = player("Bot1", { getInventory: () => ({ getItems: () => (bag.food ? [{ getId: () => SHARK }] : []) }) });
   const { S, handlers } = world();
-  Object.assign(S, { playerNamed: () => bot, location: () => AT, wildernessTile: () => false });
+  Object.assign(S, { playerNamed: () => bot, location: () => tile, wildernessTile: () => false });
   const host = { ...deps(), restore: (name) => { log.push(["restore", name]); bag.food = 1; } };
   Plans.startKeeper(S, host);
   log.length = 0;
@@ -181,7 +182,7 @@ function fedKiller(onKill) {
   at(1000);
   handlers["player:defeated"]({ killer: bot, victim: player("Victim") });
   bag.food = 0;
-  return { bot, handlers, at };
+  return { bot, handlers, at, move: (to) => { tile = to; } };
 }
 
 test("out of food after a kill, a bot waits for the kill's quiet time, is restored once, and is returned", () => {
@@ -225,7 +226,7 @@ test("a roaming bot that got out of the Wilderness is replaced; one still in it 
   Plans._keeper.died.clear();
   const world = { food: 1, y: 3424 };
   const bot = player("Bot1", { getInventory: () => ({ getItems: () => (world.food ? [{ getId: () => SHARK }] : []) }) });
-  const S = { resolve: (h) => h, playerNamed: () => bot, location: () => ({ x: 3213, y: world.y, z: 0 }), wildernessTile: (tile) => tile.y >= 3525, log: () => {} };
+  const S = { resolve: (h) => h, worldCycle: () => cycle, playerNamed: () => bot, location: () => ({ x: 3213, y: world.y, z: 0 }), wildernessTile: (tile) => tile.y >= 3525, log: () => {} };
   const pass = () => Plans.runOutOfFood(S, deps(), (id) => id === SHARK);
   pass(); world.food = 0; pass();
   assert.deepEqual(log, []);
@@ -234,6 +235,73 @@ test("a roaming bot that got out of the Wilderness is replaced; one still in it 
   world.food = 1; world.y = 3600; pass(); world.food = 0; pass();
   assert.deepEqual(log, [["restore", "Bot1"]]);
   assert.equal(Plans._keeper.died.size, 0);
+});
+
+// A bot that teleported out is brought back shortly after it lands, also while players follow and attack it there (issue 8420: on a
+// PvP world Varrock is PvP ground, and attacks kept a bot standing there).
+const FIGHT = { x: 3090, y: 3530, z: 0 }, VARROCK = { x: 3213, y: 3424, z: 0 };
+const ATTACKED = () => ({ getTarget: () => null, getAttacker: () => ({}), ticksSinceAttacked: () => 1, getHitQueue: () => ({ hasIncomingPlayerHit: () => true }) });
+
+test("a bot that teleported out is restored and returned about 8 ticks later, whoever attacks it there", () => {
+  const pass = hungry({ onOutOfFood: ["restore", "return"], rows: [{ script: "fighter", count: 1, location: AT }] }, FIGHT);
+  pass({});
+  assert.deepEqual(pass({ food: 0, fighting: true }), [], "still in its fight");
+  cycle = 1004;
+  assert.deepEqual(pass({ at: VARROCK }), [], "just landed");
+  cycle = 1011;
+  assert.deepEqual(pass({}), []);
+  cycle = 1012;
+  assert.deepEqual(pass({}), [["restore", "Bot1"], ["setup", "Bot1", RETURN]]);
+  cycle = 1100;
+  assert.equal(pass({}).length, 2, "once");
+});
+
+test("a bot that runs away on foot still waits until nobody has attacked it for 50 ticks", () => {
+  const pass = hungry({ onOutOfFood: ["restore", "return"], rows: [{ script: "fighter", count: 1, location: AT }] }, FIGHT);
+  pass({});
+  for (let i = 1; i < 30; i++) { cycle = 1000 + i * 4; pass({ food: 0, fighting: true, at: { ...FIGHT, y: FIGHT.y - i * 8 } }); }
+  assert.deepEqual(log, []);
+});
+
+test("a bot that teleported out after a kill does not wait for the kill either: one restore, one return", () => {
+  const { bot, handlers, at, move } = fedKiller(["restore"]);
+  assert.deepEqual(at(1004), []);
+  move(VARROCK);
+  assert.deepEqual(at(1008), []);
+  bot.getCombat = ATTACKED;
+  handlers["combat:hit-prepare"]({ target: bot });
+  assert.deepEqual(at(1016), [["restore", "Bot1"], ["setup", "Bot1", RETURN]]);
+  bot.getCombat = player("x").getCombat;
+  assert.equal(at(1200).length, 2);
+  assert.equal(Plans._keeper.kills.size, 0);
+});
+
+test("a respawn is not taken for a teleport", () => {
+  const { bot, handlers, at, move } = fedKiller(["restore"]);
+  at(1004);
+  handlers["player:defeated"]({ killer: player("Victim"), victim: bot });
+  bot.getHitpoints = () => 0;
+  at(1008);
+  bot.getHitpoints = () => 50;
+  bot.getCombat = ATTACKED;
+  move(VARROCK);
+  at(1012);
+  assert.deepEqual(at(1030), []);
+});
+
+test("a roaming bot that teleported out is replaced, also where the town is PvP ground", () => {
+  const plan = { onOutOfFood: ["restore", "return"], rows: [{ script: "fighter", count: 1, near: "wilderness-players", perRegion: 1 }] };
+  Plan.save({ id: "roam", name: "Roam", ...plan });
+  Plans._state.deployed.set("roam", { bots: ["Bot1"], players: [], setUp: [], onOutOfFood: plan.onOutOfFood, rows: plan.rows, rowOf: new Map([["Bot1", 0]]), at: AT });
+  Plans._keeper.died.clear();
+  const world = { food: 1, at: FIGHT };
+  const bot = player("Bot1", { getInventory: () => ({ getItems: () => (world.food ? [{ getId: () => SHARK }] : []) }), getCombat: ATTACKED });
+  const S = { resolve: (h) => h, worldCycle: () => cycle, playerNamed: () => bot, location: () => world.at, wildernessTile: () => true, log: () => {} };
+  const pass = (tick) => { cycle = tick; Plans.runOutOfFood(S, deps(), (id) => id === SHARK); };
+  pass(1000); world.food = 0; pass(1004); world.at = VARROCK; pass(1008); pass(1016);
+  assert.deepEqual(log, []);
+  assert.ok(Plans._keeper.died.has("bot1"));
+  Plans._keeper.died.clear();
 });
 
 test("onOutOfFood is checked, and the shipped PvP plan has it", () => {

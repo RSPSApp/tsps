@@ -11,6 +11,7 @@ const { PlayerSession } = require("../dist/net/PlayerSession");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
 const { MultiChatboxPrompt } = require("../dist/game/model/menu/MultiChatboxPrompt");
 const { setWindow } = require("./helpers/event-window.cjs");
+const { unlockLine, unlockSaid } = require("./helpers/holiday-unlock-lines.cjs");
 const Progress = require("../plugins/world/seasonal/Progress.AllTrickNoTreats");
 const Scene = require("../plugins/world/seasonal/Scene.AllTrickNoTreats");
 const Actors = require("../plugins/world/seasonal/Actors.AllTrickNoTreats");
@@ -213,6 +214,20 @@ test("before Angel and Henja ask, nobody can be spooked and nothing smashed", as
   assert.equal(state(f).smashed, 0);
 });
 
+// rsprox 241/900136 t219: the items Angel and Henja's request unlocks at Diango, in live's order.
+const UNLOCKED_ITEMS = [
+  "Grim reaper gloves", "Grim reaper bottoms", "Grim reaper top", "Spooky chair", "Spooky pumpkin lantern",
+  "Halloween scarecrow", "Scarecrow shirt", "Beige pumpkin (disgusted)", "Spider hat", "Cobweb cape", "Halloween wig",
+  "Witch cape", "Witch boots", "Witch robes", "Witch top", "Witch hat", "Treat cauldron", "Haunted wine bottle",
+  "Ugly halloween jumper (orange)", "Saucepan", "Magical pumpkin", "Headless head", "Spookier boots",
+  "Spookier gloves", "Spookier skirt", "Spookier robe", "Spookier hood", "Skeleton lantern", "Pumpkin lantern",
+  "Spooky boots", "Spooky gloves", "Spooky skirt", "Spooky robe", "Spooky hood", "Eek", "Clown shoes",
+  "Clown trousers", "Clown bow tie", "Clown gown", "Clown mask", "Jonas mask", "Hunting knife", "Banshee robe",
+  "Banshee top", "Banshee mask", "Gravedigger gloves", "Gravedigger boots", "Gravedigger leggings", "Gravedigger top",
+  "Gravedigger mask", "Anti-panties", "Grim reaper hood", "Black h'ween mask", "Skeleton mask", "Skeleton shirt",
+  "Skeleton leggings", "Skeleton gloves", "Skeleton boots", "Jack lantern mask", "Zombie head", "Scythe",
+];
+
 test("the whole event runs through its own dialogue, once per account", async t => {
   lifetime = DAY;
   const f = fixture(t);
@@ -229,8 +244,11 @@ test("the whole event runs through its own dialogue, once per account", async t 
   assert.deepEqual(f.sounds, Array(Progress.LANTERNS).fill(data.sounds.smash));
   assert.equal(state(f).stage, STAGE.SMASHED);
 
+  const before = f.messages.length;
   await talk(f);
   assert.equal(state(f).stage, STAGE.SPOOKING);
+  assert.deepEqual(f.messages.slice(before, before + UNLOCKED_ITEMS.length), UNLOCKED_ITEMS.map(unlockLine));
+  assert.equal(f.messages[before + UNLOCKED_ITEMS.length], "You've unlocked an emote: <col=ef1020>Scared</col>", "the emotes follow the items");
   assert.ok(f.player.getAttribute("holiday-rewards:unlocked").length > 50, "earlier Halloween items open at Diango");
 
   // Without a costume the child is not frightened.
@@ -305,6 +323,7 @@ test("the whole event runs through its own dialogue, once per account", async t 
   f.player.getPacketSender().sendInterfaceRemoval();
   await talk(f);
   assert.equal(f.player.getInventory().getValidItems().length, total, "nothing is given twice");
+  assert.equal(unlockSaid(f.messages).length, UNLOCKED_ITEMS.length, "the event's own four are received, not unlocked");
 });
 
 test("a costume is any three Halloween items worn", async t => {

@@ -1,8 +1,0 @@
-{
-  "item": "Quests/The Birds and the Wasps",
-  "note": "2026-12-25, branch fix/the-birds-and-the-wasps-rsprox-parity: the completion scroll shows the insect net at zoom 400 on 78,128 (rsprox.com 40b873ba t3665), not at zoom 1 where the scroll has it. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/TheBirdsAndTheWasps.Quest.js",
-    "server/tests/birds-and-the-wasps-parity.test.cjs"
-  ]
-}

@@ -1,4 +1,0 @@
-{
-  "item": "Quests/Elemental Workshop II",
-  "note": "2026-12-25, branch fix/elemental-workshop-ii-rsprox-parity: the cart's rumble (3167) is sent with 12 loops and the tank's running water (3183) with 2, as in rsprox.com a1475de85bcb4b23befb314fd5aed33f (t1124, t1185, t1207) and f0b763e5aca74c989d1341cc686670be (t1346, t1426, t1439). Each played once before."
-}

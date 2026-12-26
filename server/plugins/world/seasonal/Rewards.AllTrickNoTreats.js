@@ -22,6 +22,7 @@ function eligibleForTradeables(api, player) {
 function unlockPrevious(api, player) {
   const request = { player, items: [...LAST_YEAR] };
   api.emitCustomEvent("holiday-rewards:unlock", request);
+  EventEnding.unlocked(api, player, request.added);
   return Previous.unlockPrevious(api, player) && request.accepted === true;
 }
 function rows(api, { cosmetics, tradeables }) {

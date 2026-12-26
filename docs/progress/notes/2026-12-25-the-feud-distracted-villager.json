@@ -1,7 +1,0 @@
-{
-  "item": "Quests/The Feud",
-  "note": "2026-12-25, branch review/the-feud-r3: after the urchin's distraction only the villager under the arrow can be picked, and only while the arrow is there; asked again before the pocket he does it again without a word about his money (the Wiki; every recorded second pocket is off that villager within the arrow's 15 ticks: rsprox.com 32902c15, t30842 to t30849; 286705da, t39 to t45; 6952933b, t51 to t62; 31fc40d3, t3160 to t3169). That his moment is as long as the arrow's is ours.",
-  "implementedIn": [
-    "server/tests/the-feud-recordings.test.cjs"
-  ]
-}

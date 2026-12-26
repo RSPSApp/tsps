@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Dragon Slayer II",
-  "note": "2026-12-25, branch fix/dragon-slayer-map-puzzle: the map of Fossil Island can be put together. Its grid now lets the pieces be dragged and turned, and the server reads those two clicks as the client sends them; it waited for a script message no client sends. The first piece goes in varbit 6157, as the interface's own scripts read it. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/DragonSlayerII.Quest.js",
-    "server/tests/dragon-slayer-ii-map-puzzle.test.cjs"
-  ]
-}

@@ -20,7 +20,7 @@
  *   through gives a smaller block, scaled to the time left (iceLeft).
  * - 51: the blocks burst; a weapon still inside costs up to 28 (Wiki) and comes back. 55: the Moon
  *   returns. A player who logs out with their weapon frozen gets it back: at once if there is room for it, else when they
- *   log in.
+ *   log in. 56: the focus is the Full Moon's again.
  * Frost Storm (New Moon):
  * - 0: the Moon loses a fifth of its health (capture).
  * - 1: blue fire along the north and south edges, which blocks movement (a solid loc); 3: the
@@ -131,6 +131,9 @@ function retrieve(fight) {
 
 // ------------------------------------------------------------------ Weapon Freeze
 
+/** The focus of Weapon Freeze's own part of the loop. */
+const FULL_MOON_FOCUS = 4;
+
 function freezeStart(fight, offset) {
   const s = freeze();
   fight.state.target = Common.randomInt(0, s.blocks.length - 1);
@@ -186,6 +189,7 @@ function freezeTick(fight, offset) {
     }
   }
   if (offset === s.removeAt) Pieces.clear(fight);
+  if (offset === s.focusBackAt) fight.setFocus(FULL_MOON_FOCUS);
 }
 
 function raiseBlocks(fight) {

@@ -1,4 +1,0 @@
-{
-  "item": "Quests/Making History",
-  "note": "2026-12-25, branch fix/making-history-rsprox-parity: The completion scroll plays jingle 152 and shows the key at zoom 400 in its recorded place; it played 238 and the key was tiny (rsprox.com 577cff7c3c554709a8a85bb1017992dc tick 1645, 98a0c03b270e49ae9ebe7c38440a82ff tick 1661, d189294a39d94941a9b860579e1b0b0b tick 28657)."
-}

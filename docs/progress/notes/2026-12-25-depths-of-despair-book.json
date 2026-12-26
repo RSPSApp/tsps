@@ -1,7 +1,0 @@
-{
-  "item": "Quests/The Depths of Despair",
-  "note": "2026-12-25, branch fix/the-depths-of-despair-rsprox-parity: reading the Envoy to Varlamore opens the two-page book with the reading animation, as on rsprox.com d174517363d44f45a4cc72e23763a6b9 (tick 1998) and 8d60194028b5415c94bb8c95f77d07ad (tick 892), instead of twelve message boxes. The first two pages are the recorded ones, line for line; the other eight are the Wiki's pictures of the book. Verified by server/tests/depths-of-despair-capture.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/data/varlamore-envoy-book.json"
-  ]
-}

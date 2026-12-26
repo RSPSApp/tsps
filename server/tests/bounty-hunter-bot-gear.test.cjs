@@ -169,7 +169,9 @@ test("Morrigan's javelin (bh) is still held after its special", (t) => {
   wields(p, I.MORRIGANS_JAVELIN_BH_);
   p.setSpecialPercentage(100);
   p.setSpecialActivated(true);
-  CombatSpecial.getForWeaponId(I.MORRIGANS_JAVELIN_BH_).getCombatMethod().start(p, target);
+  const method = CombatSpecial.getForWeaponId(I.MORRIGANS_JAVELIN_BH_).getCombatMethod();
+  method.start(p, target);
+  method.finished(p, target);
   assert.equal(p.getSpecialPercentage(), 50, "it fired");
   assert.deepEqual([weapon(p).getId(), weapon(p).getAmount()], [I.MORRIGANS_JAVELIN_BH_, 1]);
 });

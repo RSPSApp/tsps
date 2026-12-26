@@ -1,4 +1,0 @@
-{
-  "item": "Quests/One Small Favour",
-  "note": "2026-12-25, branch fix/one-small-favour-rsprox-parity: the vane's three broken parts come with 180 (c5626bac t576, 7f3bb30e t4376); on an anvil the part is mended a tick after the hammering and its box comes a tick later, the pillar and the directionals pay Smithing XP (recorded as 333 and 333, 334 and 333; 333.3 each is inferred) and set varp 417's bits 17 and 19 (c5626bac t672-t697, 7f3bb30e t4424-t4444), and the mended part is in the slot of the broken one clicked; 185 comes as the last part's own box is continued (c5626bac t777, 7f3bb30e t4531). Verified by server/tests/one-small-favour-rsprox-parity.test.cjs. Task statuses unchanged."
-}

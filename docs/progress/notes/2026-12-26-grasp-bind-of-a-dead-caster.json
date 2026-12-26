@@ -1,0 +1,8 @@
+{
+  "item": "Combat, prayers & spellbooks/Arceuus spellbook",
+  "note": "2026-12-26, branch fix/grasp-bind-of-a-dead-caster (https://github.com/RSPSApp/tsps/issues/10529): a Grasp's bind roll belongs to its own cast. When a caster died with the spell on its way, the roll stayed on the target and the next Grasp used it, so a Ghostly Grasp that showed no bind could still hold the target, or one that showed a bind could fail to. Source: the Wiki's Grasp spells page. Checked by server/tests/grasp-bind-of-a-dead-caster.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/src/main/typescript/elvarg/game/content/combat/magic/CombatSpells.ts",
+    "server/tests/grasp-bind-of-a-dead-caster.test.cjs"
+  ]
+}

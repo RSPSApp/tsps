@@ -489,6 +489,61 @@ test("a square built during the teleport's cast is used without another build", 
     assert.equal(reload.weatherRequests.length, 1);
 });
 
+test("both renderers use what prepareTeleport built when the player lands", async () => {
+    const { EarlySceneLoads } = require("../render/EarlySceneLoads");
+    const { WebGLOsrsRenderer } = require("../render/WebGLOsrsRenderer");
+    const { queueLoadMap } = require("../render/render/streaming2");
+    const shared = (plane: () => number) => {
+        const builds: any[] = [];
+        const clientPlugins = { objectSettings: () => ({}), realWeather: () => ({ weather: true }), hdEnabled: () => true, roofCutawayEnabled: () => true };
+        return {
+            builds, stats: { frameCount: 1 }, earlyScene: new EarlySceneLoads(), dataLoader: {},
+            osrsClient: {
+                loadedCache: {}, isLoggedIn: () => true, clientPlugins, varManager: { getVarbit: () => 1, getVarp: () => 1 },
+                workerPool: { queueLoad: async (_loader: unknown, input: any) => {
+                    builds.push(input);
+                    return { mapX: input.mapX, mapY: input.mapY, varReads: [] };
+                } },
+            },
+            resolveEffectiveRenderDistanceTiles: () => 25,
+            getPlayerRawPlane: plane,
+            locOverrides: new Map([["3213,3424,0,1", { newId: 2 }]]), locSpawns: new Map(), terrainOverrides: new Map(),
+            mapRegionReplacements: new Map([[(50 << 8) | 53, { terrainData: new Uint8Array(1) }]]),
+        };
+    };
+    let plane = 0;
+    const gpu = loaderFixture();
+    Object.assign(gpu.renderer, shared(() => plane), {
+        hdMapMaterials: true, roofCutawayGeometry: true,
+        earlySquareInput: WebGPURenderer.prototype.earlySquareInput, getMapDataLoader: WebGPURenderer.prototype.getMapDataLoader,
+    });
+    const received: any[] = [];
+    const maps = new MapManager<any>(1, () => {});
+    const gl: any = Object.assign(shared(() => plane), {
+        mapManager: maps, definitionContentEpoch: 0, maxLevel: 3, loadNpcs: false, smoothTerrain: false, hasMultiDraw: true,
+        loadedTextureIds: new Set(), locReloadVersions: new Map(), instanceActive: false,
+        pendingLocUpdates: new Set(), pendingLocGeometryUpdates: new Set(), pendingDoorLocUpdates: new Set(),
+        applyGamemodeWorldLocs() {}, getExtraLocsForMap: () => undefined, isValidMapData: () => true,
+        queueStreamMapData: (data: any) => received.push(data),
+        earlySquareInput: WebGLOsrsRenderer.prototype.earlySquareInput, getMapDataLoader: WebGLOsrsRenderer.prototype.getMapDataLoader,
+    });
+    for (const [renderer, land] of [
+        [gpu.renderer, (x: number, y: number) => WebGPURenderer.prototype.loadMapData.call(gpu.renderer, x, y, 1)],
+        [gl, (x: number, y: number) => queueLoadMap(gl, x, y, 1)],
+    ] as const) {
+        plane = 0;
+        GameRenderer.prototype.prepareTeleport.call(renderer, 3213, 3424, 1);
+        const squares = renderer.builds.map((input: any) => [input.mapX, input.mapY]);
+        assert.ok(squares.length >= 2);
+        plane = 1;
+        for (const [x, y] of squares) await land(x, y);
+        assert.equal(renderer.builds.length, squares.length, "the landing asks for exactly the squares already built");
+        assert.equal(renderer.earlyScene.size, 0);
+    }
+    assert.equal(received.length, gl.builds.length);
+    assert.equal(gpu.renderer.mapsToLoad.length, gpu.renderer.builds.length);
+});
+
 test("WebGPU does not report idle while a required region waits for retry backoff", async () => {
     const f = loaderFixture();
     f.maps.removeMap(48, 55);

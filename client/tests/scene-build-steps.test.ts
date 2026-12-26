@@ -275,6 +275,24 @@ test("a slow square never makes another wait while a worker is free", async () =
     await busy;
 });
 
+test("near squares go ahead of distant scenery and minimaps, in the order asked for", async () => {
+    const { Pool } = await import("threads");
+    const { RenderDataWorkerPool } = await import("../game/worker/RenderDataWorkerPool");
+    const order: string[] = [];
+    const thread = { load: async (_loader: unknown, input: { tag: string }) => { order.push(input.tag); return input.tag; }, cancelLoad: async () => {} };
+    const pool = Pool(() => Promise.resolve(thread) as any, 2) as any;
+    const pooled = new RenderDataWorkerPool(pool, pool.workers, 2);
+    await Promise.resolve();
+    const load = (mapX: number, tag: string, more: object = {}) =>
+        pooled.queueLoad({ __type: "sdMapDataLoader" } as any, { mapX, mapY: 48, tag, ...more } as any) as unknown as Promise<string>;
+    // Two far squares start, the others wait.
+    const jobs = [1, 2, 3, 4, 5].map((x) => load(x, `far${x}`, { farOnly: true }));
+    jobs.push(load(6, "map", { minimapOnly: true }), load(10, "near1"), load(11, "near2"), load(12, "near3"));
+    await Promise.all(jobs);
+    assert.deepEqual(order, ["far1", "far2", "near1", "near2", "near3", "far3", "far4", "far5", "map"]);
+    await pool.terminate(true).catch(() => {});
+});
+
 test("full and first loc rebuilds share a worker, serialize, and retain parallel map streaming", async () => {
     const { RenderDataWorkerPool } = await import("../game/worker/RenderDataWorkerPool");
     const f = await twoWorkers();

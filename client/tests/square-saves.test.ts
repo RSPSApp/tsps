@@ -37,6 +37,18 @@ test("a square is stored when the worker is idle, from a copy the renderer can't
     assert.equal(written[0][1].data.vertices.length, 60);
 });
 
+test("a copy that can't be made costs the save, not the square", async (t) => {
+    const { saves, keys, idle } = setup(t, 1 << 20);
+    const entry = square();
+    entry.data.uncloneable = () => {};
+    await saves.save("a|1", entry);
+    await idle();
+    assert.deepEqual(keys(), []);
+    await saves.save("a|1", square());
+    await idle();
+    assert.deepEqual(keys(), ["a|1"], "the next build of it is stored");
+});
+
 test("waiting squares are stored one at a time, a new build in between comes first", async (t) => {
     const { saves, keys, idle } = setup(t, 1 << 20);
     await saves.save("a|1", square());

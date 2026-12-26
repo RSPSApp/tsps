@@ -346,8 +346,14 @@ export class PlayerSession {
     return this.channel;
   }
 
-  /** Sends the replaced map regions of the scene around a tile this player is about to arrive on. */
+  /**
+   * Sends the replaced map regions of the scene around a tile this player is about to arrive on. Within the
+   * present scene the client has them: sending one again would rebuild its square on screen.
+   */
   public announceMapRegions(tileX: number, tileY: number): void {
+    this.announcedRegionIds = [];
+    const localX = tileX - this.sceneBaseX, localY = tileY - this.sceneBaseY;
+    if (this.hasReplayedScene && localX >= 16 && localX < 88 && localY >= 16 && localY < 88) return;
     // The centre an arrival's rebuild gives the scene (see flush).
     const centreX = Math.max(0, (tileX - 48) & ~7) + 48;
     const centreY = Math.max(0, (tileY - 48) & ~7) + 48;

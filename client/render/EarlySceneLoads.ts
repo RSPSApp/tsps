@@ -33,8 +33,11 @@ export class EarlySceneLoads {
         if (inputs.length > 0) this.expiry = setTimeout(() => this.clear(), EarlySceneLoads.KEEP_MS);
     }
 
-    /** The early build of the square `input` asks for, if there is one; resolves to undefined if it can't be used. */
-    take(input: SdMapLoaderInput, vars: VarManager): Promise<SdMapData | undefined> | undefined {
+    /**
+     * The early build of the square `input` asks for, if there is one; resolves to undefined if it can't be used.
+     * It is the caller's from then on: `signal` cancels it, `clear` no longer does.
+     */
+    take(input: SdMapLoaderInput, vars: VarManager, signal?: AbortSignal): Promise<SdMapData | undefined> | undefined {
         const id = `${input.mapX},${input.mapY}`;
         const early = this.squares.get(id);
         if (!early) return undefined;
@@ -44,6 +47,8 @@ export class EarlySceneLoads {
             early.build.abort();
             return undefined;
         }
+        if (signal?.aborted) early.build.abort();
+        else signal?.addEventListener("abort", () => early.build.abort(), { once: true });
         return early.data.then((data) => data?.varReads && varReadsMatch(vars, data.varReads) ? data : undefined);
     }
 

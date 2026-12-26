@@ -44,6 +44,16 @@ test("a square that would now be built differently is not used", async (t) => {
     assert.equal(await loads.take(input(52), vars(2)), undefined, "a varbit it was built with has another value");
 });
 
+test("whoever took a square can still cancel its build", async (t) => {
+    const { loads, signals } = started(t, input(50), input(51));
+    const landing = new AbortController();
+    void loads.take(input(50), vars(), landing.signal);
+    loads.clear();
+    assert.deepEqual(signals.map((signal) => signal.aborted), [false, true], "taken, so no longer cleared with the rest");
+    landing.abort();
+    assert.equal(signals[0].aborted, true);
+});
+
 test("a failed early build is built again, without an error", async (t) => {
     const { loads } = started(t, input(50, { fails: true }));
     assert.equal(await loads.take(input(50), vars()), undefined);

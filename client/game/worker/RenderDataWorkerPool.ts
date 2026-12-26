@@ -50,6 +50,7 @@ export class RenderDataWorkerPool {
     /** The worker that last built each square, and the squares' builds still waiting or running. */
     private readonly squareOwners = new Map<number, WorkerDescriptor<RenderDataWorkerThread>>();
     private readonly squareBuilds = new Map<number, Promise<void>>();
+    private readonly squareTasks = new WeakSet<object>();
     private readonly npcPoseRequests = new Set<() => void>();
     private readonly npcPoseWorkers = new Map<WorkerDescriptor<RenderDataWorkerThread>, PoseReservation>();
 
@@ -186,18 +187,31 @@ export class RenderDataWorkerPool {
         if (before) return before.then(() => this.runSquare(task, id, locOnly));
         const owner = this.squareOwners.get(id);
         const pinned = owner && (locOnly || !owner.runningTasks?.length);
-        const run = pinned ? this.runPinned(task, owner) : Promise.resolve(this.pool.queue((worker) => {
+        const run = pinned ? this.runPinned(task, owner) : this.queueSquare((worker) => {
             const descriptor = this.descriptors.get(worker);
             this.squareOwners.delete(id);
             if (descriptor) this.squareOwners.set(id, descriptor);
             if (this.squareOwners.size > SQUARE_OWNERS) this.squareOwners.delete(this.squareOwners.keys().next().value!);
             return task(worker);
-        }) as unknown as Promise<T>);
+        });
         const build = run.then(() => {}, () => {}).then(() => {
             if (this.squareBuilds.get(id) === build) this.squareBuilds.delete(id);
         });
         this.squareBuilds.set(id, build);
         return run;
+    }
+
+    /** Queues a square's build behind other squares only: the player waits for it, not for distant scenery or a minimap. */
+    private queueSquare<T>(run: (worker: RenderDataWorkerThread) => Promise<T>): Promise<T> {
+        const task = this.pool.queue(run);
+        this.squareTasks.add(task);
+        const waiting = (this.pool as any).taskQueue as object[] | undefined;
+        if (waiting?.at(-1) === task) {
+            waiting.pop();
+            const behind = waiting.findIndex((other) => !this.squareTasks.has(other));
+            waiting.splice(behind < 0 ? waiting.length : behind, 0, task);
+        }
+        return Promise.resolve(task as unknown as Promise<T>);
     }
 
     /**

@@ -75,6 +75,18 @@ test('the landing leaves out the regions sent ahead, once', (t) => {
     assert.deepEqual(left[1], [], 'a later scene change sends every region again');
 });
 
+test('a hop within the present scene sends no region again: the client has them', (t) => {
+    replaceRegions(t);
+    const { session: here, sender, sent } = session();
+    sender.sendTeleportDestination(new Location(3213, 3424, 0));
+    assert.equal(sent.length, 3);
+    // Landed: the scene is Varrock's now.
+    Object.assign(here, { sceneBaseX: 3160, sceneBaseY: 3376 });
+    sent.length = 0;
+    sender.sendTeleportDestination(new Location(3220, 3430, 0));
+    assert.equal(sent.length, 1, 'only the tile');
+});
+
 test('a bot, with no client on the other end, is sent nothing', (t) => {
     replaceRegions(t);
     const { sender, sent } = session(false);

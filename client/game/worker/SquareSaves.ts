@@ -43,7 +43,13 @@ export class SquareSaves {
             return;
         }
         this.forget(key);
-        this.waiting.set(key, { entry: structuredClone(entry), bytes });
+        let copy: SquareEntry;
+        try {
+            copy = structuredClone(entry);
+        } catch {
+            return; // No memory for a copy: the square is shown, not stored.
+        }
+        this.waiting.set(key, { entry: copy, bytes });
         this.waitingBytes += bytes;
         this.schedule();
     }

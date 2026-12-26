@@ -593,7 +593,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         const input = this.squareInput(mapX, mapY, partial);
         try {
             const early = streamGeneration === undefined || input.farOnly ? undefined
-                : this.earlyScene.take({ ...input, ...this.sceneBuildSettings() }, this.osrsClient.varManager);
+                : (signal: AbortSignal) => this.earlyScene.take({ ...input, ...this.sceneBuildSettings() }, this.osrsClient.varManager, signal);
             const mapData = await this.loadSceneData(input, () => epoch === this.mapLoadEpoch &&
                 !this.instanceActive && this.locUpdates.version(mapX, mapY) === locVersion &&
                 (streamGeneration === undefined || this.mapManager.isMapInTargetGrid(mapX, mapY)), early);
@@ -714,13 +714,13 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
     }
 
     /**
-     * Builds a scene in the map worker (instances build theirs through here). `early` is the build a
-     * teleport's animation already started; it is used instead unless it resolves to undefined.
+     * Builds a scene in the map worker (instances build theirs through here). `early` gives the build
+     * a teleport's animation already started, if any; it is used instead unless it resolves to undefined.
      */
     async loadSceneData(
         input: Omit<SdMapLoaderInput, "loadedTextureIds">,
         current?: () => boolean,
-        early?: Promise<SdMapData | undefined>,
+        early?: (signal: AbortSignal) => Promise<SdMapData | undefined> | undefined,
     ): Promise<SdMapData | undefined> {
         const epoch = this.mapLoadEpoch;
         const controller = new AbortController();
@@ -734,8 +734,9 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         if (mapId !== undefined && !this.mapManager.getMap(input.mapX, input.mapY)) this.mapManager.loadingMapIds.add(mapId);
         this.pendingMapBuilds++;
         try {
-            if (early) {
-                const built = await early;
+            const building = early?.(controller.signal);
+            if (building) {
+                const built = await building;
                 controller.signal.throwIfAborted();
                 if (built) return built;
             }

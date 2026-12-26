@@ -132,6 +132,10 @@ const REGROW_TICKS = 15;
 const CUT_THROUGH_TICKS = 150;
 // The transport rows of the charter ships: a fare of hundreds of coins, so walkTo takes one only when the script asks (`charters`).
 const CHARTER_SHIPS = "charter_ships";
+/** A carpet passes near where it lands while still in the air: it is down once the rider has kept their tile for so long. */
+const CARPET = "magic_carpets";
+const CARPET_DOWN_TICKS = 5;
+const CARPET_LANDING_TICKS = 30;
 // A charter ship: a move this long is the voyage, the map answers a picked port at once, and the passenger is held a tick or two on landing.
 const CHARTER_SHORTEST_TRIP = 20;
 const CHARTER_ANSWER_TICKS = 5;
@@ -623,6 +627,7 @@ class PlayerActions {
       }
       taken.add(next.key);
       const crossed = await this._takeTransport(next, deadline, { stopOnQuestion });
+      if (crossed.success && next.transport.type === CARPET) await this._landCarpet();
       legs.push({ transport: next.transport.menu, ...(crossed.success ? {} : { failed: crossed.message }) });
       if (crossed.reason === "dialogue") return done(crossed);
       if (crossed.success) refused.delete(next.key);
@@ -835,6 +840,17 @@ class PlayerActions {
       else if (read.tick() - since >= HOP_IDLE_TICKS) return tried ? "tried" : "still";
     }
     return null;
+  }
+
+  /** Waits for a carpet to be down: near the end of its way it is still flying, over ground nobody walks. */
+  async _landCarpet() {
+    const { read } = this.sdk.client;
+    let at = read.getPlayer(), since = read.tick();
+    await this._waitUntil(() => {
+      const now = read.getPlayer();
+      if (now.z !== at.z || chebyshev(now, at) > 0) [at, since] = [now, read.tick()];
+      return read.tick() - since >= CARPET_DOWN_TICKS;
+    }, CARPET_LANDING_TICKS);
   }
 
   /** Click a planned transport and wait to land near where it goes. */

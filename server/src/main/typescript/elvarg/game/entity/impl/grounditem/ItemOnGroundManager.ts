@@ -136,7 +136,7 @@ export class ItemOnGroundManager {
         const areaDelay = item.getPrivateArea()?.groundItemDespawnDelay?.();
         if (item.despawnDelay == null && areaDelay != null) item.setDespawnDelay(areaDelay);
         // Check for merge with existing stackables.. A moved stack stays its own: a merge would restart the
-        // other stack's timer and could make an owner-only stack public.
+        // other stack's timer.
         if (!keepLifetime && item.getItem().getDefinition().isStackable()) {
             const merged = this.merge(item);
             if (merged) {
@@ -179,6 +179,13 @@ export class ItemOnGroundManager {
                 continue;
             }
 
+            // Nor does a fresh drop join its owner's pile that everyone can see already, or anyone could take it at
+            // once: rsprox_transcripts/243/923975.txt adds 40 coins at tick 1125 beside 120 from tick 984, and the
+            // two go apart, at 1324 and 1183.
+            if (item_.getState() !== item.getState()) {
+                continue;
+            }
+
             // Modify the existing item.
             if (item_.getItem().getId() === item.getItem().getId()) {
                 if (JSON.stringify(item_.getItem().getMeta() ?? null) !== JSON.stringify(item.getItem().getMeta() ?? null)) {
@@ -190,7 +197,6 @@ export class ItemOnGroundManager {
                 if (recurring || incomingRecurring) {
                     if (!recurring || !incomingRecurring
                         || item_.getRespawnTimer() !== item.getRespawnTimer()
-                        || item_.getState() !== item.getState()
                         || item_.getgoesGlobal() !== item.getgoesGlobal()
                         || item_.isAgingPaused() !== item.isAgingPaused()
                         || item_.getRespawnAmount() + item.getRespawnAmount() > MAX_STACK_AMOUNT) continue;

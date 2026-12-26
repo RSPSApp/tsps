@@ -83,16 +83,8 @@ export class ItemOnGround {
                         }
                     }
 
-                    // Check if we need to merge this ground item.
-                    // This basically puts together two stackables that are on the same tile.
-                    if (this.getItem().getDefinition().isStackable()) {
-                        if (ItemOnGroundManager.merge(this)) {
-                            this.setPendingRemoval(true);
-                            return;
-                        }
-                    }
-
-                    // Spawn the item globally.
+                    // Spawn the item globally. It stays a pile of its own beside an older public one: each goes at its
+                    // own time (see ItemOnGroundManager.merge), and joining would start the older one's timer again.
                     this.setState(State.SEEN_BY_EVERYONE);
                     ItemOnGroundManager.perform(this, OperationType.CREATE);
                     return;

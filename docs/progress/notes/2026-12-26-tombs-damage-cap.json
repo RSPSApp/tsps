@@ -1,0 +1,4 @@
+{
+  "item": "Raids/Tombs of Amascut",
+  "note": "2026-12-26, branch fix/tombs-damage-cap: in the Tombs of Amascut what the path level adds comes on top of the +150% damage cap for the elements in Akkha's room and for Ba-Ba's rolling boulders and her rock in a party; everything else stays under one cap. A boulder does 13 to 17 times the factors (it was 14 to 21) and the party's rock 25 (it was 24). From rsprox.net recordings of Leagues V (227/00101, 00553, 00554, 00581, 01751, 01753, 01757, 01759, 01762, 01838, 01844, 01845, 01852) and the Grid Master event (234/03280, 235/03429, 235/03431); the list by attack is in docs/tombs-of-amascut.md. Ours: that the rock's recorded 57 to 60 are after the leagues' 15% less damage taken, and its damage below the cap. Verified by server/tests/tombs-of-amascut.test.cjs. Task statuses unchanged."
+}

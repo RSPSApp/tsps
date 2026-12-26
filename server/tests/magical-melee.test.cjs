@@ -69,7 +69,7 @@ test('every listed monster rolls its own melee against Magic defence, with its o
   for (const key of MAGICAL_MELEE) {
     const id = N[key];
     assert.ok(Number.isInteger(id), key);
-    assert.match(NpcDefinition.forId(id).getName(), /banshee|icefiend|pyrefiend|pyrelord|bloodveld|jelly/i, key);
+    assert.match(NpcDefinition.forId(id).getName(), /banshee|icefiend|pyrefiend|pyrelord|bloodveld|jelly|abomination/i, key);
     const { rolls, damage, max, played, npc } = attack(t, id, () => true);
     assert.deepEqual(rolls, [CombatType.MAGIC], key);
     assert.equal(damage, max, `${key}'s max hit`);

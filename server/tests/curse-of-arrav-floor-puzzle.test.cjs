@@ -199,9 +199,6 @@ test("the whole floor by clicks, the lever, and the copy without tiles", async (
 
 test("another colour's tile hurts, a raised one can't be stepped on, and nor can one further off", async (t) => {
   const f = await descend(t);
-  // With the 10 hitpoints of a new player the tile's 5 to 10 damage can kill.
-  f.player.getSkillManager().setMaxLevels(h.core.Skill.HITPOINTS, 99);
-  f.player.setHitpoints(99);
   // The first pair of neighbours along the edge, walkable one after the other, of two pairs of colours.
   const colours = grid(f).map(([colour]) => colour);
   let found = null;

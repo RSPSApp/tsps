@@ -11,11 +11,14 @@ export class PlayerDialogue extends Dialogue {
     private static readonly CONTINUE_UID = (PlayerDialogue.GROUP_ID << 16) | 5;
     private text: string;
     private expression: number | DialogueExpression;
+    private name: string | undefined;
 
-    constructor(index: number, text: string, expression?: number | DialogueExpression) {
+    /** `name` titles the box and its chat line in place of the player's own name (a disguise's name, as live). */
+    constructor(index: number, text: string, expression?: number | DialogueExpression, name?: string) {
         super(index);
         this.text = text;
         this.expression = expression ?? DialogueExpression.CALM;
+        this.name = name;
     }
 
     public getText(): string {
@@ -23,7 +26,7 @@ export class PlayerDialogue extends Dialogue {
     }
 
     send(player: Player) {
-        PlayerDialogue.send(player, this.text, this.expression);
+        PlayerDialogue.send(player, this.text, this.expression, this.name);
     }
 
     /** The line with its "Click here to continue" held back: blank and not clickable (a cutscene's camera move). */
@@ -34,13 +37,14 @@ export class PlayerDialogue extends Dialogue {
             .sendInterfaceFlagsRange(PlayerDialogue.CONTINUE_UID, -1, -1, 0);
     }
 
-    static send(player: Player, text: string, expression: number | DialogueExpression) {
-        Dialogue.sendDialogueChatLine(player, player.getDisplayName(), text);
+    static send(player: Player, text: string, expression: number | DialogueExpression, name?: string) {
+        const shownName = name ?? player.getDisplayName();
+        Dialogue.sendDialogueChatLine(player, shownName, text);
         player.getPacketSender()
             .sendChatboxInterface(PlayerDialogue.GROUP_ID)
             .sendPlayerHeadOnInterface(PlayerDialogue.HEAD_UID)
             .sendInterfaceAnimation(PlayerDialogue.HEAD_UID, typeof expression === "number" ? expression : expression.getExpression())
-            .sendString(player.getDisplayName(), PlayerDialogue.NAME_UID);
+            .sendString(shownName, PlayerDialogue.NAME_UID);
         PlayerDialogue.sendChatText(player, text, PlayerDialogue.TEXT_UID, PlayerDialogue.CONTINUE_UID);
     }
 }

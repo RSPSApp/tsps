@@ -1,5 +1,5 @@
 // Run after `yarn build`: node --test tests/scenery-take.test.cjs
-// Free items from scenery: a small fishing net in Lumbridge Swamp, the chicken coops and the Rimmington mine spade
+// Free items from scenery: a small fishing net in Lumbridge Swamp, Molch Island's king worm, the chicken coops and the Rimmington mine spade
 // (plugins/objects/SceneryTake.plugin.js, plugins/objects/ScenerySearch.plugin.js). Real engine: every plugin loaded,
 // a real Player, real object_option packets, tick by tick. No client ran.
 const assert = require("node:assert/strict");
@@ -16,6 +16,9 @@ const { PrivateArea } = require("../dist/game/model/areas/impl/PrivateArea");
 
 const NET_LOC = 674;
 const NET = 303;
+const WORM_LOC = 34648;
+const WORM = 2162;
+const WORM_TILE = [1365, 3632, 0];
 const EGG = 1944;
 const SPADE = 952;
 const SPADE_LOC = 9662;
@@ -82,7 +85,7 @@ const here = (f) => `${f.p.getLocation().getX()},${f.p.getLocation().getY()}`;
  * One tick in World.process's order (tasks, then each player's packets, steps and reach, in the order given): notes
  * each player's steps and the items that came in.
  */
-function worldTick(fs, ids = [NET, EGG, SPADE]) {
+function worldTick(fs, ids = [NET, EGG, SPADE, WORM]) {
   const before = fs.map((f) => ({ items: ids.map((id) => count(f, id)), at: here(f) }));
   core.World.processCycle++;
   for (const f of fs) f.clock++;
@@ -227,6 +230,54 @@ test("the net with a full inventory: the no-room line a tick after the arrival, 
   await click(f, NET_LOC, NET_TILE);
   settle(f);
   assert.deepEqual(sinceArrival(f), [`+1 message ${NO_ROOM}`]);
+});
+
+test("Molch Island's king worm: one a take, as the net, and it stays for the next taker (Wiki)", async (t) => {
+  core.RegionManager.loadMapFiles(WORM_TILE[0], WORM_TILE[1]);
+  const [f, g] = [actor(t, [1365, 3635, 0]), actor(t, [1365, 3633, 0])];
+  await click(f, WORM_LOC, WORM_TILE);
+  settle(f);
+  assert.deepEqual(sinceArrival(f), [`+2 anim ${PICKUPFLOOR}`, `+3 item ${WORM}x1`, "+3 sound 2582"]);
+  await clickEveryTick(f, WORM_LOC, WORM_TILE, 4);
+  assert.deepEqual(sinceArrival(f).filter((line) => line.includes("item")), [`+2 item ${WORM}x1`, `+4 item ${WORM}x1`]);
+  await click(g, WORM_LOC, WORM_TILE);
+  settle(g);
+  assert.equal(count(g, WORM), 1);
+  const there = core.MapObjects.getObjectsAt(new core.Location(...WORM_TILE), null).map((object) => object.getId());
+  assert.ok(there.includes(WORM_LOC));
+});
+
+test("the king worm with a full inventory: the no-room line only; a pack filled before it arrives gets none", async (t) => {
+  core.RegionManager.loadMapFiles(WORM_TILE[0], WORM_TILE[1]);
+  const f = actor(t, [1365, 3633, 0]);
+  fill(f, 1);
+  await click(f, WORM_LOC, WORM_TILE);
+  tick(f);
+  fill(f);
+  settle(f);
+  assert.equal(count(f, WORM), 0);
+  f.seen.length = 0;
+  await click(f, WORM_LOC, WORM_TILE);
+  settle(f);
+  assert.deepEqual(f.seen.map((line) => line.split(" ").slice(1).join(" ")), [`message ${NO_ROOM}`]);
+});
+
+test("a player who logs out with the king worm on its way gets none", async (t) => {
+  core.RegionManager.loadMapFiles(WORM_TILE[0], WORM_TILE[1]);
+  const f = actor(t, [1365, 3633, 0]);
+  await click(f, WORM_LOC, WORM_TILE);
+  tick(f);
+  assert.ok(f.seen.some((line) => line.endsWith(`anim ${PICKUPFLOOR}`)), "reaching for it");
+  PM.emitPlayerLogout({ player: f.p, username: f.p.getUsername() });
+  f.p.setRegistered(false);
+  settle(f);
+  assert.equal(count(f, WORM), 0);
+});
+
+test("Molch Island's four ground king worms stay, and none lies on the scenery's tile (Wiki)", () => {
+  const rows = require("../data/definitions/ground-items.json").filter((row) => row.id === WORM);
+  const island = rows.map(({ location: { x, y } }) => `${x},${y}`).filter((at) => at.startsWith("13"));
+  assert.deepEqual(island, ["1363,3636", "1364,3635", "1371,3633", "1372,3635"]);
 });
 
 for (const [id, x, y, z] of COOPS) {

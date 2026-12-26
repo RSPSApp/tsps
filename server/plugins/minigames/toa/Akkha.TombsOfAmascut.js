@@ -73,7 +73,13 @@
  * - Trail: 9778, message +2, ends 20 later (00844 973-995). An orb appears a tick after each move
  *   on the tile left, one a tick however far the run went (00553 8196-8197), and with Feeling
  *   Special another one tile ahead (00553 10320). Lives 7 ticks (every orb in 553/554).
- * - Detonate: message +2, tiles 8 after that (227/01753 1066-1074), 245-cycle white tint.
+ * - Detonate: message +2, tiles 8 after that at path levels 0 and 1 (227/01753 1066-1074), 6 at level 3 (227/00581
+ *   7538-7544) and 4 at levels 4 and 5 (227/01759 1500-1504, 3972-3976): 40 of 40, all Leagues V, with a white tint of
+ *   245, 185 and 125 cycles in the 38 without Double Trouble. Level 2 has no capture: 6 there is ours, from the Wiki's
+ *   "every two path levels". His next attack comes 6 ticks after the animation at every level (15 of 15).
+ * - The trail's orbs are "behind you" (00014, main game), and "around you" with Feeling Special: in every fight that says
+ *   so the memory's blasts are 2 ticks apart (nine in rev 227; 243/930108 says it at 2046 and 2140, and its memory from
+ *   2080 to 2102 fits no other spacing).
  * - Final stand: his bar reads 0 on the killing hit (2231), then 9779, 11793 and the line a tick on (2232),
  *   11794 and the heal at +2, vanish +4, 11795 and 11798s appear +5 (2234, 2236, 2237), orbs from +7 every 3
  *   (03280 5908-5924). Each of his
@@ -209,7 +215,7 @@ const TINT = {
   IMMUNE: { startCycle: 0, endCycle: 600, hue: 0, saturation: 0, lightness: 106, weight: 40 },
   NONE: { startCycle: 0, endCycle: 0, hue: -1, saturation: -1, lightness: -1, weight: 0 },
   TRAIL: { startCycle: 0, endCycle: 605, hue: 0, saturation: 0, lightness: 0, weight: 112 },
-  DETONATE: { startCycle: 0, endCycle: 245, hue: 8, saturation: 1, lightness: 100, weight: 112 },
+  DETONATE: { startCycle: 0, hue: 8, saturation: 1, lightness: 100, weight: 112 },
 };
 const IMMUNE_TINT_REFRESH = 15;
 /** The fewest ticks between two "currently immune" lines to one player, however fast they attack. */
@@ -222,7 +228,13 @@ const UNSTABLE_PRAYER_THROUGH = 0.75;
 const SHADOW_TIMER = 50;
 const TRAIL_TICKS = 22;
 const TRAIL_START = 20;
-const DETONATION_TICKS = 10;
+/** Ticks from his animation to the mark, and from the mark to the blast: 2 fewer for every second path level, twice at most. */
+const DETONATION_MARK = 2;
+const DETONATION_FUSE = 8;
+const DETONATION_FASTER = 2;
+/** The white tint covers the wait: 30 client cycles a tick, and 5 more. */
+const TICK_CYCLES = 30;
+const TINT_EXTRA = 5;
 const TRAIL_ORB_LIFE = 7;
 const UNSTABLE_INTERVAL = 3;
 const UNSTABLE_BATCH = { min: 3, max: 6 };
@@ -300,7 +312,9 @@ class AkkhaRoom extends Raid.Room {
     /** player -> the cycle they were last told he is immune. */
     this.immuneToldAt = new WeakMap();
     this.blastSoundTick = -1;
-    this.memoryIterations = 4 + Math.min(2, Math.floor(this.pathLevel() / 2));
+    const steps = Math.min(2, Math.floor(this.pathLevel() / 2));
+    this.memoryIterations = 4 + steps;
+    this.detonationFuse = DETONATION_FUSE - DETONATION_FASTER * steps;
     // He stands in the arena in his spawn form until the challenge starts: live adds akkha_spawn
     // (11789) three ticks before the click and transforms him to akkha_melee (11790) on it.
     this.akkha = this.spawn(NpcIdentifiers.AKKHA, SPAWN, { points: 1 });
@@ -548,10 +562,10 @@ class AkkhaRoom extends Raid.Room {
 
   tickTimers() {
     if (this.detonationTicks > 0) {
-      if (--this.detonationTicks === DETONATION_TICKS - 2) {
+      if (--this.detonationTicks === this.detonationFuse) {
         for (const player of this.challengePlayers()) {
           player.sendMessage(`${Shared.highlight("pur")}You have been marked for detonation!</col>`);
-          player.tint(TINT.DETONATE);
+          player.tint({ ...TINT.DETONATE, endCycle: this.detonationFuse * TICK_CYCLES + TINT_EXTRA });
         }
       } else if (this.detonationTicks <= 0) {
         this.detonate();
@@ -560,7 +574,7 @@ class AkkhaRoom extends Raid.Room {
     if (this.trailTicks > 0) {
       if (--this.trailTicks === TRAIL_START) {
         for (const player of this.challengePlayers()) {
-          player.sendMessage(`${Shared.highlight("pur")}Magical orbs begin to materialise around you!</col>`);
+          player.sendMessage(`${Shared.highlight("pur")}Magical orbs begin to materialise ${this.feelingSpecial ? "around" : "behind"} you!</col>`);
           player.tint(TINT.TRAIL);
         }
       } else if (this.trailTicks <= 0) {
@@ -698,7 +712,7 @@ class AkkhaRoom extends Raid.Room {
   startDetonation() {
     const { Animation } = Shared.core();
     this.akkha.performAnimation(new Animation(ANIMATION.DETONATION));
-    this.detonationTicks = DETONATION_TICKS;
+    this.detonationTicks = DETONATION_MARK + this.detonationFuse;
   }
 
   /** Three tiles out from every player in a plus (or with Feeling Special, maybe an x). */

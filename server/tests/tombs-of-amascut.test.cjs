@@ -6613,13 +6613,55 @@ test('his hit reaction is the room’s own area sound at his feet, not a synth f
     'toa_akkha_defend_01, an area sound of range 10 at the NPC (117 in one live room)');
 });
 
-test('the trailing orbs materialise around you, as live says', (t) => {
+test('the trailing orbs materialise behind you, and around you only with Feeling Special', (t) => {
   const { room, player } = akkhaFixture(t);
-  room.trailTicks = 21;
-  player.messages.length = 0;
-  room.tickTimers();
-  assert.deepEqual(player.messages, ['@mes_hl_pur@Magical orbs begin to materialise around you!</col>'],
-    'live 2046 and 2140; 227/00553 says the same, with the client’s purple tag');
+  const line = (feelingSpecial) => {
+    room.feelingSpecial = feelingSpecial;
+    room.trailTicks = 21;
+    player.messages.length = 0;
+    room.tickTimers();
+    return player.messages;
+  };
+  assert.deepEqual(line(false), ['@mes_hl_pur@Magical orbs begin to materialise behind you!</col>'],
+    '223/00014 (main game), four of four');
+  assert.deepEqual(line(true), ['@mes_hl_pur@Magical orbs begin to materialise around you!</col>'],
+    '227/00553 from 10195, 243/930108 at 2046 and 2140: both with blasts 2 ticks apart');
+});
+
+test('his detonation goes off sooner every second path level, and the white tint ends with it', (t) => {
+  // 8 ticks at levels 0 and 1, 6 at 3, 4 at 4 and 5 in 40 of 40 (227/00581, 01753, 01759, 01838, 01844, 01845, 01852);
+  // 245, 185 and 125 cycles in the 38 of them without Double Trouble. Levels 2 and 6 are the Wiki's "every two path
+  // levels" and "capping at four".
+  const expected = [[8, 245], [8, 245], [6, 185], [6, 185], [4, 125], [4, 125], [4, 125]];
+  for (const [level, [fuse, cycles]] of expected.entries()) {
+    const { room, raid, player, graphics } = akkhaFixture(t);
+    raid.pathLevels = [level, level, level, level];
+    room.build();
+    const raiders = [player, ...['second', 'third'].map((name) =>
+      Object.assign(raidPlayer(name, { roomKey: 'HET_BOSS' }), { getPrayerActive: () => [], getLocation: player.getLocation }))];
+    for (const raider of raiders) {
+      raider.messages.length = 0;
+      raider.tints = [];
+      raider.tint = (tint) => raider.tints.push(tint);
+    }
+    room.challengePlayers = (filter) => raiders.filter(filter ?? (() => true));
+    room.specialIndex = 2;
+    room.runSpecial();
+    assert.deepEqual(room.akkha.animations, [9776], `level ${level}: his special is the detonation`);
+    const at = { mark: 0, blast: 0 };
+    for (let tick = 1; tick <= 12; tick++) {
+      room.tickTimers();
+      if (!at.mark && raiders[0].messages.length > 0) at.mark = tick;
+      if (!at.blast && graphics.length > 0) at.blast = tick;
+    }
+    assert.equal(at.mark, 2, `level ${level}: the mark is 2 ticks after the animation`);
+    assert.equal(at.blast - at.mark, fuse, `level ${level}: the blast is ${fuse} ticks after the mark`);
+    for (const raider of raiders) {
+      assert.deepEqual(raider.messages, ['@mes_hl_pur@You have been marked for detonation!</col>']);
+      assert.deepEqual(raider.tints, [{ startCycle: 0, endCycle: cycles, hue: 8, saturation: 1, lightness: 100, weight: 112 }],
+        `level ${level}: white for ${cycles} cycles`);
+    }
+  }
 });
 
 test('the shadows line goes out alone: the immune line answers an attack', (t) => {

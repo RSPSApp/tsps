@@ -618,8 +618,16 @@ full-inventory line, which no capture shows.
   blocked to a 0 sends none: 0 of 30 such ticks). Both captures carry it on the hit
   tick as an area sound and never as a synth on the attacker, so the shared combat-sound table never sends it for him:
   the miner's scoped list keeps it for the other NPC that makes it and leaves it to the room.
-- **Wording and ordering:** the trailing orbs materialise *around* you, and the shadows line goes out a tick after the
+- **Wording and ordering:** the trailing orbs materialise *behind* you, and *around* you with Feeling Special. All nine
+  recorded fights with "around" (`227/00553`, `00554`, `01751`, `01753`, `01757`, `01762`, Leagues V) have memory blasts 2
+  ticks apart, the 32 others with 4 ticks say "behind", as does the main game's `223/00014`. `243/930108` says "around" (2046
+  and 2140) and its memory from 2080 to 2102 fits only the 2-tick blasts. The shadows line goes out a tick after the
   crossing hit (live 4 of 4).
+- **The detonation** goes off 8 ticks after "You have been marked for detonation!" at path levels 0 and 1, 6 at level 3 and
+  4 at levels 4 and 5: 40 of 40 in `227/00581`, `01753`, `01759`, `01838`, `01844`, `01845` and `01852`, all Leagues V. The
+  white tint lasts as long (245, 185 and 125 cycles) in 38 of them; the two with Double Trouble (`01753` 4891 and 4998) have
+  other tints. The Wiki has it faster every two path levels, capping at four, without numbers; the 6 ticks at level 2 are
+  ours, as no recording has it. He attacks again 6 ticks after the special at every level.
 - **Thresholds:** a roll is no more than the hitpoints he has above the next threshold as the attack is made, and pays
   XP for that (1751 with 25, 31, 4 and 47 left is paid for exactly those; the same in 844, 1753, 1757, 1759, 3280, 3429
   and 3431, and no swing there pays for more). It is cut again as it lands if other hits have used up the room, and he

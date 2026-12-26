@@ -49,6 +49,7 @@ function createContext(core, server) {
     const poll = () => (World.getProcessCycle() >= target ? resolve() : setTimeout(poll, pollMs));
     setTimeout(poll, pollMs);
   });
+  const movementBlocked = (p) => p.getMovementQueue?.()?.isMovementBlocked?.() === true;
   // What the player is in the middle of; empty means idle.
   const activity = (p) => {
     const busy = [];
@@ -58,6 +59,8 @@ function createContext(core, server) {
     if (p.getCombat?.()?.hasPendingWork()) busy.push("combat");
     const now = World.getProcessCycle?.();
     if (now !== undefined && now - track(p, World).animatedAt <= ANIMATION_TICKS) busy.push("animating");
+    // Held in place by a scene, a climb or a teleport under way: not over because nothing moves. A spell's freeze is separate.
+    if (movementBlocked(p)) busy.push("held");
     return busy;
   };
   // An open input box, dialogue or interface needs the agent's input before anything else happens.
@@ -91,7 +94,6 @@ function createContext(core, server) {
     const current = p.getArea?.();
     return current ? { name: current.getName(), plugin: current.pluginName ?? null, private: !!p.getPrivateArea?.() } : null;
   };
-  const movementBlocked = (p) => p.getMovementQueue?.()?.isMovementBlocked?.() === true;
   const status = (p) => ({
     ...tile(p.getLocation()), hitpoints: p.getHitpoints(), movementBlocked: movementBlocked(p),
     busy: activity(p), open: waitingOn(p),

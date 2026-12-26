@@ -18,6 +18,9 @@
 //   cannon (46 + 5 per tile cycles; heights 30 to a quarter of the creature's impact height, as
 //   rsprox prints map_projanim_v2 heights four times over: 120 -> 210 for an osprey), its impact
 //   (3541) delayed to land with it, and the hit floor(cycles / 30) ticks later with sound 10927.
+// - Attack on an enemy aboard another ship (its crew) while a crewmate on a cannon follows the
+//   captain's target: "That enemy cannot be fired on by boats.", and no cannon takes it (rsprox:
+//   The Red Reef tick 640, Mute Jack 15681). Ours: said on each such click; live says it on some.
 // - Max hit: the player's ranged max hit with the cannon's and cannonball's strength added to the
 //   worn gear the cannon counts (not the weapon, shield or ammo slots); accuracy the same way
 //   against the creature's heavy ranged defence. XP: 1 Sailing and 4 Ranged per point of the
@@ -70,6 +73,7 @@ const PREFERRED_RESET = "Your preferred ammunition type has been reset.";
 const CREW_NO_AMMO = "Your crewmate on the cannon can't find any ammo in the cargo hold.";
 const CREW_NO_AMMO_LINE = "I can't find any ammo in the cargo hold.";
 const WATCHING = "You gain some experience by watching your crew work.";
+const NOT_FIRED_ON = "That enemy cannot be fired on by boats.";
 
 /** `${boat}:${hotspot}` -> the cannon's gunner: the player or a crewmate. */
 const gunners = new Map();
@@ -499,6 +503,9 @@ function attackOption(event) {
   const boat = common.core().Sailing.instanceAboard(player);
   if (boat && validTarget(npc)) captainTargets(player, boat, npc);
   const gunner = mannedBy(player);
+  if (!gunner && boat && common.creatureOf(npc) === undefined && aboardAnotherShip(npc, boat) && crewFollows(boat)) {
+    player.sendMessage(NOT_FIRED_ON);
+  }
   if (!gunner) return;
   event.handled = true;
   player.getMovementQueue().reset();
@@ -519,6 +526,20 @@ function captainTargets(player, boat, npc) {
     called = true;
   }
   if (called) player.forceChat("Fire!");
+}
+
+/** Whether an NPC stands on another ship's deck (an enemy crew), not on this boat or the sea. */
+function aboardAnotherShip(npc, boat) {
+  const ship = common.core().BoatManager.getBoatAboard(npc);
+  return ship !== undefined && ship !== null && ship !== boat;
+}
+
+/** Whether a crewmate on one of the boat's cannons follows the captain's target. */
+function crewFollows(boat) {
+  for (const gunner of gunners.values()) {
+    if (gunner.boat === boat && gunner.crew && orderOf(boat, gunner.hotspot) === ORDER.CAPTAINS_TARGET) return true;
+  }
+  return false;
 }
 
 /** A target for a crewmate firing at will: the nearest creature the cannon reaches. */

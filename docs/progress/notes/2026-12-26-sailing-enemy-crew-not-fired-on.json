@@ -1,0 +1,9 @@
+{
+  "item": "Skills/Sailing",
+  "note": "2026-12-26, branch wip/quest-gaps: clicking Attack on an enemy aboard another ship (a pirate ship's crew, such as The Red Reef's Mute Jack 15681) now says \"That enemy cannot be fired on by boats.\" (a plain game message) when the captain is not on a cannon and a crewmate on one of the boat's cannons follows the captain's target. No cannon takes the target, nothing is fired and no cannonball is used. Core now passes Attack clicks on an NPC aboard another ship, within its 16-tile reach, to the plugins' attack-option hook. It still starts no fight across ships: clicks further away stay silent as before, and a captain manning a cannon still gets \"I can't reach that!\" as recorded. Evidence: The Red Reef recording line 13717 (tick 640, opnpc2 on trr_5, Captain Siad on a cannon, the player 15 tiles off). The line comes 39 times in that capture and 17 in rsprox 4152 (rev 238). Ours: the line plays on each such click. Live plays it on some clicks only, and also when the attack on a crewman ends (an interrupting click or the retaliation stopping), a pattern the captures do not explain. Not done: live lets the player fight enemy crews across ships with ranged weapons, and TSPS still does not. The added test (server/tests/sea-combat-enemy-crew.test.cjs) has not been run.",
+  "implementedIn": [
+    "server/plugins/skills/sailing/seacombat/Cannon.SeaCombat.js",
+    "server/src/main/typescript/elvarg/net/packet/impl/NPCOptionPacketListener.ts",
+    "server/tests/sea-combat-enemy-crew.test.cjs"
+  ]
+}

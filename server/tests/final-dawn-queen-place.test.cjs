@@ -13,6 +13,8 @@ const SERVIUS_NAME = "Servius, Teokan of Ralos";
 /** Row, its form for the player, and where it stands; the top floor's and the throne's. */
 const GUARD_UPSTAIRS = [[14378, 14380, 1671, 3156, 2], [14381, 14367, 1675, 3160, 2], [14382, 14368, 1672, 3155, 2], [14383, 14369, 1674, 3155, 2], [14384, 14370, 1671, 3160, 2]];
 const GUARD_THRONE = [[14379, 14380, 1675, 3175, 0], [14385, 14371, 1683, 3169, 0], [14386, 14372, 1683, 3174, 0], [14387, 14369, 1678, 3169, 0], [14388, 14370, 1678, 3174, 0]];
+/** vmq4_itzla_palace: the prince, by the throne once the quest is over (237/4101 ticks 379-381). */
+const ITZLA = 14285, ITZLA_FORM = 14286;
 const BASEMENT_QUEEN = 14251, GATE_QUEEN = 14261;
 const STAIRS_UP = 52626, STAIRS_DOWN = 52627, TRAPDOOR = 56512, WINDOW = 56498;
 const DONE = ["the_heart_of_darkness", "perilous_moons"];
@@ -130,6 +132,24 @@ test("a save at every stage: Servius is downstairs before 3, upstairs at 3-24 an
     for (const npc of f.npcs.splice(0)) h.core.World.getNpcs().remove(npc);
     h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
   }
+});
+
+test("Prince Itzla walks by the throne once the quest is over, and sells a lost Arkan blade back there", async (t) => {
+  assert.deepEqual(rows(ITZLA).map((row) => [row.x, row.y, row.level]), [[1680, 3170, 0]]);
+  assert.equal(rows(ITZLA_FORM).length, 0, "the form that shows to everyone has no row");
+  for (const stage of STAGES) {
+    const f = actor(t, stage, [1680, 3168, 0]);
+    assert.equal(stand(f, ITZLA).getContentId(f.player) === ITZLA_FORM, stage === 68, `there at ${stage}`);
+    for (const npc of f.npcs.splice(0)) h.core.World.getNpcs().remove(npc);
+  }
+  const { COINS, ARKAN_BLADE } = h.core.ItemIdentifiers;
+  const f = actor(t, 68, [1680, 3168, 0]);
+  f.player.getInventory().adds(COINS, 250000);
+  const itzla = stand(f, ITZLA);
+  h.ticks(f, 3);
+  const said = await h.converse(f, () => talkTo(f, itzla), ["You don't happen to have another sword do you?", "Yes."]);
+  assert.ok(said.includes("Prince Itzla Arkan: Use it well, iknami."), JSON.stringify(said));
+  assert.deepEqual([f.player.getInventory().getAmount(COINS), f.player.getInventory().getAmount(ARKAN_BLADE)], [0, 1]);
 });
 
 test("Servius takes the report upstairs too, and has his own words before and after it", async (t) => {

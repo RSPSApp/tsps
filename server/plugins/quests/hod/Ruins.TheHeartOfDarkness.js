@@ -350,10 +350,13 @@ module.exports = function ruins(shared) {
   function defeated({ player }) {
     won({ player });
     if (stage(player) !== S.BANISHED) return;
+    // A player dying since the 0 HP tick keeps the won fight but is not moved and gets no talk now: the respawn is the
+    // ordinary one, and `banishTalk` in the saved state plays the talk at the next login.
+    if (died(player)) return;
     player.moveTo(new Location(1615, 3211, 0));
     // Her "Zema ami miki!" and the teleport were the chamber's (Amoxliatl's questEnd); as captured,
     // the banishment line comes a tick after the player lands.
-    Scenes.later(player, 1, () => banishTalk(player));
+    Scenes.later(player, 1, () => { if (!died(player)) banishTalk(player); });
   }
   function cleanupHostiles(player) {
     for (const npc of hostiles.get(player) ?? []) if (npc.isRegistered()) api.removeNpc(npc);

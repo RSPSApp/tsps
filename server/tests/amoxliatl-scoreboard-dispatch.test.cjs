@@ -178,6 +178,27 @@ test('a player already past the banishment, saved before it was remembered, is n
   assert.deepEqual(talk(relog(t, p)), []);
 });
 
+test('a player who dies after the quest guardian reaches 0 HP is not banished then, and gets the talk at the next login', (t) => {
+  const p = reader(t);
+  quest.setStage(p, 72);
+  PluginManager.emitCustomEvent('amoxliatl:quest-fight', { player: p, handled: false });
+  tick(8);
+  const session = Chamber.sessionOf(p);
+  session.boss.setHitpoints(0);
+  session.boss.appendDeath();
+  tick(2);
+  p.setHitpoints(0);
+  p.appendDeath();
+  tick(14);
+  const at = [p.getLocation().getX(), p.getLocation().getY()];
+  assert.equal(quest.getStage(p), 74, 'the won fight counts');
+  assert.equal(Chamber.sessionOf(p), null, 'the chamber is cleaned up');
+  assert.equal(p.getMovementQueue().isMovementBlocked(), false, 'the hold is given back');
+  assert.notDeepEqual(at, [1615, 3211], 'not moved to where she banishes you');
+  assert.equal(p.getDialogueManager().isActive(), false, 'no talk after the respawn');
+  assert.deepEqual(talk(relog(t, p)), BANISH_TALK, 'the talk comes at the next login');
+});
+
 test("a death in the quest's own fight in her chamber is not counted", (t) => {
   const p = reader(t);
   PluginManager.emitCustomEvent('amoxliatl:quest-fight', { player: p, handled: false });

@@ -64,6 +64,19 @@ test("escape packs every kit a way to teleport out, and leaves it food", () => {
   assert.ok(!plain.inventory.some(([item]) => item === I.VARROCK_TELEPORT), "only when the draw asks for it");
 });
 
+test("a mage's runes last two fights: 96 casts of its spell", () => {
+  const { listKits } = require("../plugins/player-sdk/plan/pvp/Kits.PlanPvp");
+  const I = require("../plugins/player-sdk/data/Data.PlayerSdk").gameData().items;
+  let ancient = 0, f2p = 0;
+  for (const { id } of listKits()) {
+    const { setup } = Plan.rollKit({ kit: id, profile: "standard", style: null, hotspot: null, escape: true });
+    const amount = (item) => setup.inventory.filter(([each]) => each === item).reduce((sum, [, n]) => sum + n, 0);
+    if ([...setup.equipment, ...setup.inventory].some(([item]) => item === I.ANCIENT_STAFF)) { ancient++; assert.equal(amount(I.BLOOD_RUNE), 96 * 2, id); }
+    else if (id.startsWith("f2p_") && (amount(I.CHAOS_RUNE) || amount(I.DEATH_RUNE))) { f2p++; assert.equal(amount(I.CHAOS_RUNE) + amount(I.DEATH_RUNE), 96, id); }
+  }
+  assert.ok(ancient > 0 && f2p > 0, `${ancient} ancient, ${f2p} free-to-play`);
+});
+
 test("a client can tell whether it can cast a teleport, and a frozen one can teleport", () => {
   const { ClientQueries } = require("../plugins/player-sdk/runtime/Queries.PlayerSdk");
   const data = require("../plugins/player-sdk/data/Data.PlayerSdk").gameData();

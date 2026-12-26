@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Dragon Slayer I",
+  "note": "2026-12-26, branch dragon-slayer-shortcut: Quest Helper now sees the quest's varp 177 bits in its headless snapshot, so after the Crandor secret door it points to the volcano instead of saying the shortcut was not unlocked, and it shows the questions still to ask and the offerings used. Verified by server/tests/qh-f2p-dragon-parity.test.cjs and by the guide text from the real bridge before and after. The in-client Quest Helper panel, which receives the same values, was not checked.",
+  "implementedIn": [
+    "server/plugins/quests/quests/DragonSlayer.Quest.js"
+  ]
+}

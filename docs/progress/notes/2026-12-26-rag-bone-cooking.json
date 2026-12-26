@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Rag and Bone Man I",
+  "note": "2026-12-26, branch fix/rag-bone-cooking: using a bone in vinegar on a fire or range now ends the player's cooking; both used to run together. Raw food used on the fire already ended the polishing. Verified by server/tests/rag-and-bone-man.test.cjs.",
+  "implementedIn": [
+    "server/plugins/quests/ragandboneman/Vinegar.RagAndBoneMan.js",
+    "server/tests/rag-and-bone-man.test.cjs"
+  ]
+}

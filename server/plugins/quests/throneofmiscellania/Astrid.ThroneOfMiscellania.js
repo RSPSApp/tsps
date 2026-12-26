@@ -4,6 +4,13 @@
  */
 const PAGE = "Throne of Miscellania";
 const RANDOM_OPTION = "[Random option]";
+/** Any of her talks on the page does: only the answer is played. */
+const ANY_TALK = "gaining-the-approval-of-princess-astrid-talking-to-princess-astrid-after-finishing-the-third-set-of-dialogues";
+/** Her answers to the emotes that count (Wiki transcript; f239706f has the first of each). */
+const EMOTE_REPLIES = {
+  dance: ["Impressive. I like someone who knows how to dance."],
+  kiss: ["*giggle* My, aren't you the charmer?", "That's very sweet, darling."],
+};
 
 /** The fourth option of her topics: one of these (Wiki transcript), which she answers with "...What?". */
 const JOKES = [
@@ -103,6 +110,12 @@ module.exports = function createAstrid(api, { talks, bits, courted, credit, acce
     offer({ player, itemId, slot, npc, npcId, target }, variant) {
       offered.set(player, { itemId, slot });
       talks.play(player, npcId ?? target?.getId() ?? NPC_ID, PAGE, variant, { npc: npc ?? target ?? null });
+    },
+    /** Her answer to the emote that counts. */
+    answerEmote(player, emote) {
+      const replies = EMOTE_REPLIES[emote];
+      const reply = says(replies[Math.floor(Math.random() * replies.length)]);
+      talks.play(player, NPC_ID, PAGE, ANY_TALK, { select: () => [reply] });
     },
     /** What a line brings happens as it is shown. */
     noteLine(event) {

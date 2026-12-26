@@ -54,6 +54,8 @@ const PRINCE = { "throne-of-miscellania:partner": 1 }, WON = { "throne-of-miscel
 const his = (bits, more = {}) => ({ ...BRAND, stage: 10, bits, picks: [], ...more, attributes: { ...PRINCE, ...more.attributes } });
 const hers = (bits, more = {}) => ({ ...ASTRID, stage: 10, bits, picks: [], ...more });
 const at = (place, stage, more = {}) => ({ ...place, stage, picks: [], ...more });
+/** Her answers to the emotes: `emote` is the slot of the one that opens the talk. */
+const [DANCE, BLOW_KISS] = [12, 17];
 
 /** Every other talk of the quest before it is complete, and the other ways through those above. "*" picks a menu's first option. */
 const MORE_TALKS = {
@@ -97,6 +99,8 @@ const MORE_TALKS = {
   "Astrid, a ring too early": hers(UP_TO.third, { items: [GOLD_RING], use: 0 }),
   "Astrid, a ring without a proposal": hers(UP_TO.kiss, { items: [GOLD_RING], use: 0, picks: ["Yes", "No"] }),
   "Astrid, something else": hers(UP_TO.met, { items: [IRON_BAR], use: 0 }),
+  "Astrid, the dance": hers(UP_TO.flowers, { emote: DANCE }),
+  "Astrid, the kiss": hers(UP_TO.third, { emote: BLOW_KISS }),
   "Astrid, won": hers(UP_TO.kiss, { stage: 20, attributes: WON, picks: ["*"] }),
   "Astrid, engaged": hers(UP_TO.kiss, { stage: 20, attributes: MARRIED, picks: ["*"] }),
   "Astrid, not courted": at(ASTRID, 10, { attributes: PRINCE }),
@@ -136,7 +140,8 @@ const useOn = (f, npc, itemId, slot) => h.dispatch(f, { type: "item_on_npc", tar
 async function start(f, talk) {
   const npc = h.spawn(f, talk.npc, talk.by);
   f.picks = [...talk.picks];
-  if (talk.use === undefined) await h.talk(f, npc);
+  if (talk.emote !== undefined) await send(f, widget(216, 2, { slot: talk.emote }));
+  else if (talk.use === undefined) await h.talk(f, npc);
   else {
     await useOn(f, npc, talk.items[talk.use], talk.use);
     for (let i = 0; i < 10 && !h.shown(f); i++) h.tick(f);

@@ -4,8 +4,8 @@
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 const {
-  h, each, begin, answer, step, play, varbit, slots, items, progress, TALKS, BIT, UP_TO, AFFECTION, AFFECTION_VARBIT,
-  AUDIENCE, TRUSTED, ASTRID, FLOWERS, SHORTBOW, GOLD_RING, EMERALD_RING,
+  h, each, send, widget, actor, begin, answer, step, play, varbit, slots, items, progress, TALKS, BIT, UP_TO, AFFECTION,
+  AFFECTION_VARBIT, AUDIENCE, TRUSTED, ASTRID, COURT, FLOWERS, SHORTBOW, GOLD_RING, EMERALD_RING,
 } = require("./helpers/throne-of-miscellania.cjs");
 const { STAYS, chat, setupElse, replyWatched } = require("./helpers/throne-of-miscellania-exits.cjs");
 
@@ -172,5 +172,25 @@ for (const [name, given] of [
       if (!opened) return;
       assert.deepEqual([chat(f), items(f)], [STAYS["another chatbox"], had], label);
     });
+  });
+}
+
+/** f239706f 830 and 1038: the emote, its varbit and her answer on one tick. */
+for (const [emote, slot, bits, id, answers] of [
+  ["a dance", 12, UP_TO.flowers, 96, ["Impressive. I like someone who knows how to dance."]],
+  ["a blown kiss", 17, UP_TO.third, 97, ["*giggle* My, aren't you the charmer?", "That's very sweet, darling."]],
+]) {
+  test(`she answers ${emote}`, async (t) => {
+    const f = actor(t, { ...ASTRID, stage: 10, bits }), affection = varbit(f, AFFECTION_VARBIT);
+    h.spawn(f, ASTRID.npc, ASTRID.by);
+    await send(f, widget(216, 2, { slot }));
+    const line = h.shown(f);
+    assert.equal(line?.who, "Princess Astrid");
+    assert.ok(answers.includes(line.text), line.text);
+    assert.deepEqual([varbit(f, id), varbit(f, AFFECTION_VARBIT) - affection], [1, 1]);
+    assert.equal((await play(f)).length, 1);
+    const elsewhere = actor(t, { at: COURT, stage: 10, bits });
+    await send(elsewhere, widget(216, 2, { slot }));
+    assert.deepEqual([h.shown(elsewhere), varbit(elsewhere, id)], [null, 0]);
   });
 }

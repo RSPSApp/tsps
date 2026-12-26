@@ -969,15 +969,13 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
     const value = bits(player);
     const firstSetEmote = brand ? EMOTE_SLOT_CLAP : EMOTE_SLOT_DANCE;
     if ((value & BIT_S1_GIVE) !== 0 && (value & BIT_S1_EMOTE) === 0 && slot === firstSetEmote) {
-      setBits(player, value | BIT_S1_EMOTE);
-      addAffection(player, 1);
-      sendSideVarbits(player);
+      creditCourtship(player, BIT_S1_EMOTE, 1);
+      if (!brand) astrid.answerEmote(player, "dance");
       return;
     }
     if ((value & S3_ALL) === S3_ALL && (value & BIT_KISS) === 0 && slot === EMOTE_SLOT_BLOW_KISS) {
-      setBits(player, value | BIT_KISS);
-      addAffection(player, 1);
-      sendSideVarbits(player);
+      creditCourtship(player, BIT_KISS, 1);
+      if (!brand) astrid.answerEmote(player, "kiss");
     }
   }
 

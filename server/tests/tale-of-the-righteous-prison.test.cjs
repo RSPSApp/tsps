@@ -319,6 +319,121 @@ test("a sealed player who logs in inside the cell comes back on the landing, wit
   assert.ok(f.player.getPrivateArea(), "and gets the visit");
 });
 
+const ownedOnGround = (f, id) => h.core.ItemOnGroundManager.ownedBy(f.player.getUsername()).find((g) => g.getItem().getId() === id);
+async function drop(f, id) {
+  const slot = f.player.getInventory().getItems().findIndex((item) => item?.getId() === id);
+  await f.connection.dispatch([{ type: "inventory_action", slot, itemId: id, widgetId: 3214, option: "Drop" }]);
+  ticks(f, 2);
+}
+async function take(f, pile) {
+  const at = pile.getPosition();
+  await f.connection.dispatch([{ type: "ground_item_action", itemId: pile.getItem().getId(), x: at.getX(), y: at.getY(), option: "Take" }]);
+  ticks(f, 20);
+}
+
+test("a pile dropped in the prison outlives the portal and a logout, and is taken back before the puzzle returns", async (t) => {
+  const f = recorded(t);
+  f.player.getInventory().add(new h.core.Item(h.core.ItemIdentifiers.BRONZE_PICKAXE, 1), false);
+  await drop(f, h.core.ItemIdentifiers.BRONZE_PICKAXE);
+  const dropped = ownedOnGround(f, h.core.ItemIdentifiers.BRONZE_PICKAXE);
+  assert.ok(dropped && dropped.getPrivateArea() === f.player.getPrivateArea(), "dropped in the visit");
+  const lifetime = dropped.getDespawnDelay();
+  await h.clickObject(f, PORTAL, [1590, 10199]);
+  assert.deepEqual(at(f), ARCHIVE, "out through the portal");
+  const kept = ownedOnGround(f, h.core.ItemIdentifiers.BRONZE_PICKAXE);
+  assert.ok(kept, "the pile is still there");
+  assert.equal(kept.getPrivateArea(), null, "on the shared ground");
+  assert.deepEqual([kept.getPosition().getX(), kept.getPosition().getY()], LANDING.slice(0, 2), "where it was dropped");
+  assert.equal(kept.getDespawnDelay(), lifetime, "with its lifetime");
+
+  // Back in, the prison is the ordinary map until the pile is collected.
+  place(f, ...LANDING);
+  assert.equal(f.player.getPrivateArea(), null, "no visit while the pile waits");
+  assert.equal(device(f), undefined, "and no device");
+  await take(f, kept);
+  assert.equal(f.player.getInventory().getAmount(h.core.ItemIdentifiers.BRONZE_PICKAXE), 1, "Take collects it");
+  place(f, ...ARCHIVE, 0);
+  place(f, ...LANDING);
+  assert.ok(f.player.getPrivateArea(), "then the next visit is built");
+  assert.deepEqual(deviceAt(f), [1577, 10199]);
+
+  // A logout keeps the pile too, and the login lands on the ordinary map beside it.
+  await drop(f, h.core.ItemIdentifiers.BRONZE_PICKAXE);
+  h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
+  ticks(f, 2);
+  const logged = ownedOnGround(f, h.core.ItemIdentifiers.BRONZE_PICKAXE);
+  assert.ok(logged && logged.getPrivateArea() === null, "the pile moved to the shared ground on logout");
+  h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+  ticks(f, 2);
+  assert.equal(f.player.getPrivateArea(), null, "no visit while it waits");
+  await take(f, logged);
+  assert.equal(f.player.getInventory().getAmount(h.core.ItemIdentifiers.BRONZE_PICKAXE), 1, "and Take collects it");
+});
+
+test("a death in the prison leaves the grave and supplies on the shared ground, collectable without the puzzle's progress", async (t) => {
+  const Grave = require("../plugins/world/gravestones/Grave.Gravestones");
+  const f = recorded(t);
+  for (const id of [1265, 1127, 1079, 1163, 385]) f.player.getInventory().add(new h.core.Item(id, 1), false);
+  place(f, 1575, 10204);
+  const room = f.player.getPrivateArea();
+  f.player.setHitpoints(0);
+  ticks(f, 30);
+  assert.equal(room.isDestroyed(), true, "the visit closed");
+  const state = { player: f.player };
+  h.PM.emitCustomEvent("gravestones:state", state);
+  assert.ok(state.grave?.items.some((item) => item.id === 1265), "a grave holds the pickaxe");
+  assert.deepEqual([state.grave.location.getX?.() ?? state.grave.location.x, state.grave.location.getY?.() ?? state.grave.location.y], [1575, 10204], "on the death tile");
+  const shark = ownedOnGround(f, 385);
+  assert.ok(shark && shark.getPrivateArea() === null, "the shark lies on the shared ground");
+
+  place(f, ...LANDING);
+  assert.equal(f.player.getPrivateArea(), null, "no visit while the grave waits");
+  walkTowards(f, 1575, 10204);
+  assert.deepEqual(at(f), [1575, 10204], "walked back to the death tile");
+  await take(f, shark);
+  assert.equal(f.player.getInventory().getAmount(385), 1, "Take collects the shark");
+  await f.connection.dispatch([{ type: "npc_option", index: Grave.npcOf(f.player).getIndex(), clickType: 1 }]);
+  ticks(f, 4);
+  assert.equal(Grave.isOpen(f.player), true, "the grave opens");
+
+  // The ordinary map has no gates, but the skeleton stays shut until the crystals are clean.
+  place(f, 1577, 10212);
+  await h.clickObject(f, SKELETON, [1576, 10213]);
+  assert.equal(h.stage(f), 2, "the skeleton gives nothing while sealed");
+});
+
+/** Melee from the south at the west end; once the firestrike beam leaves, `change` runs and the attack stops. */
+async function swingThen(f, change) {
+  const start = f.packets.length;
+  await clickNpc(f, device(f), 2);
+  for (let i = 0; i < 12 && beamTicks({ packets: f.packets.slice(start) }, 100, 1574, 10199, 1574, 10203).length === 0; i++) tick(f);
+  assert.equal(beamTicks({ packets: f.packets.slice(start) }, 100, 1574, 10199, 1574, 10203).length, 1, "one firestrike swing");
+  tick(f);
+  change();
+  f.player.getCombat().reset();
+  ticks(f, 3);
+}
+
+test("melee's weapon is judged on the swing: changing it during the beam changes nothing", async (t) => {
+  const f = recorded(t);
+  for (let i = 0; i < 3; i++) await pushDevice(f, "east");
+  assert.deepEqual(deviceAt(f), [1574, 10199]);
+
+  // A sword swing, the sword taken off a tick later: the cyan crystal still cleanses.
+  place(f, 1574, 10198);
+  equip(f, h.core.Equipment.WEAPON_SLOT, h.core.ItemIdentifiers.BRONZE_SHORTSWORD);
+  await swingThen(f, () => equip(f, h.core.Equipment.WEAPON_SLOT, -1, 0));
+  assert.equal(crystalId(f, 1574, 10203), WHITE_CRYSTAL, "the sword swing cleansed it");
+
+  // Leave and come back for a fresh puzzle; a bare-fisted swing, a sword put on a tick later: nothing.
+  await h.clickObject(f, PORTAL, [1590, 10199]);
+  place(f, ...LANDING);
+  for (let i = 0; i < 3; i++) await pushDevice(f, "east");
+  place(f, 1574, 10198);
+  await swingThen(f, () => equip(f, h.core.Equipment.WEAPON_SLOT, h.core.ItemIdentifiers.BRONZE_SHORTSWORD));
+  assert.equal(crystalId(f, 1574, 10203), 31957, "the bare-fisted swing did not cleanse it");
+});
+
 test("Read on the dusty note opens its words", async (t) => {
   const f = actor(t, 2, LANDING);
   f.player.getInventory().add(new h.core.Item(DUSTY_NOTE, 1), false);

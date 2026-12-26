@@ -257,7 +257,11 @@ its area sound (212/161/133, range 10), both delayed 60 cycles; the crystal chan
 t706/708, t714/716, t770/772). The last cleanse sends varbit 6358 = 4, "The cell gates
 spring open." and iron_door_open (71), and the open gates (31955/31956) replace the closed ones; one recording
 (4489e72b t2180) then refuses an attack with "You have no reason to do that anymore." No recording attacks out of
-order, pushes north or south, or clicks a crystal or a closed gate: those are ours (see the unit's header).
+order, pushes north or south, or clicks a crystal or a closed gate: those are ours (see the unit's header). The
+melee weapon rule is judged on the swing tick. Items dropped in the copy move to the shared prison ground when it
+closes (portal, teleport, death or logout), keeping their owner and lifetime, and a death in it leaves the grave
+there. Until the player collects them the prison is the ordinary map, as the Quidamortem cave does; the skeleton
+stays shut until the crystals are clean.
 Read on the dusty note from the south-west skeleton opens Transcript:Dusty note's words in the long scroll; no
 recording reads it, so the presentation is ours. Covered by `server/tests/tale-of-the-righteous-prison.test.cjs`.
 

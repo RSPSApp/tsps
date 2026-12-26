@@ -27,17 +27,22 @@
  * Ours: north and south pushes (bounded so the device never covers a crystal
  * tile), the beam's target and colour rules for those unrecorded positions
  * (the crystal beyond the device in the line of the attack, cleansed only on
- * its colour's style, melee needing a weapon equipped as the Wiki says),
- * silent clicks on a closed gate, the same refusal message for a post-solve
- * push, the device stepped server-side on a push (live walks it a tile),
- * the blocked 0 an immune NPC shows (live shows no hitsplat and the device's
- * health bar stays 1/1), no combat experience from hitting it, a sealed
- * player who logs in inside the north cell coming back on the landing, and
- * leaving the prison resets the device and the crystals, as the Wiki says of
- * leaving part-way.
+ * its colour's style, melee needing a weapon equipped as the Wiki says, all
+ * judged on the swing tick), silent clicks on a closed gate, the same refusal
+ * message for a post-solve push, the device stepped server-side on a push
+ * (live walks it a tile), the blocked 0 an immune NPC shows (live shows no
+ * hitsplat and the device's health bar stays 1/1), no combat experience from
+ * hitting it, a sealed player who logs in inside the north cell coming back
+ * on the landing, and leaving the prison resets the device and the crystals,
+ * as the Wiki says of leaving part-way.
  *
  * The visit mirrors the Quidamortem cave's (Quidamortem.TaleOfTheRighteous):
- * a private area over the prison ground, owned by the one player in it.
+ * a private area over the prison ground, owned by the one player in it. Its
+ * floor items move to the shared ground when it closes (portal, teleport,
+ * death or logout), keeping their owner and lifetime, and a death in it
+ * leaves the grave on the shared ground. While the player has a pile or a
+ * grave there, the prison stays the ordinary map so they can collect it, and
+ * the skeleton stays shut until the crystals are clean.
  */
 const STRANGE_DEVICE_NPC_ID = 7598; // shayzienquest_puzzle_piece
 const INVISIBLE_BLOCKER_ID = 26209; // invisible_type8_blocking
@@ -122,6 +127,29 @@ function createPrison(api, { zone, outside, visitKind, markSolved }) {
   /** Whether the northern cell is still shut to this player (the skeleton guard). */
   const sealedHere = (player) => sealed(player) && inCell(player.getLocation());
 
+  /**
+   * Whether the player has a floor pile or a grave on the shared prison ground (a drop
+   * drained from a closed visit, or a death in it). Until they collect it the prison is the
+   * ordinary map, so they can, and no visit is built (as the Quidamortem cave does).
+   */
+  function hasRetrieval(player) {
+    const ground = api.getItemOnGroundManager();
+    if (ground.ownedBy(player.getUsername()).some((item) => !item.getPrivateArea() && inZone(item.getPosition()))) return true;
+    const query = { player, grave: null };
+    api.emitCustomEvent("gravestones:state", query);
+    return query.grave?.items?.length > 0 && inZone(query.grave.location);
+  }
+
+  /** Moves a closing visit's floor items onto the shared ground, keeping owner, age and lifetime. */
+  function drain(room) {
+    const ground = api.getItemOnGroundManager();
+    for (const item of [...c.World.getItems()]) {
+      if (!item.isPendingRemoval() && item.getPrivateArea() === room) {
+        ground.relocate(item, item.getPosition().clone(), null);
+      }
+    }
+  }
+
   class PrisonVisit extends c.PrivateArea {
     constructor(owner) {
       super([new c.Boundary(zone.minX, zone.maxX, zone.minY, zone.maxY, 0)]);
@@ -130,6 +158,7 @@ function createPrison(api, { zone, outside, visitKind, markSolved }) {
     destroy() {
       if (this.isDestroyed() || this.closing) return;
       this.closing = true;
+      drain(this); // Before PrivateArea.destroy's floor removal, on every exit.
       if (visits.get(this.owner)?.room === this) visits.delete(this.owner);
       super.destroy();
     }
@@ -178,6 +207,7 @@ function createPrison(api, { zone, outside, visitKind, markSolved }) {
       if (player.getPrivateArea() !== existing.room) existing.room.enter(player);
       return;
     }
+    if (hasRetrieval(player)) return;
     const room = new PrisonVisit(player);
     const visit = {
       room,
@@ -341,10 +371,9 @@ function createPrison(api, { zone, outside, visitKind, markSolved }) {
     return aligned.sort((a, b) => distance(a) - distance(b))[0];
   }
 
-  /** The crystal's change, two ticks after the swing: only its own colour's style cleanses it. */
-  function cleanse(player, visit, crystal, style) {
-    const matches = crystal.style === style && (style !== "melee" || hasWeapon(player));
-    if (crystal.clean || !matches) return;
+  /** The crystal's change, two ticks after the swing, decided by what the swing was. */
+  function cleanse(player, visit, crystal, eligible) {
+    if (crystal.clean || !eligible) return;
     c.ObjectManager.deregister(crystal.object, true);
     crystal.clean = true;
     crystal.object = placeObject(visit, WHITE_CRYSTAL_ID, crystal.x, crystal.y, 10, crystal.rotation);
@@ -375,6 +404,9 @@ function createPrison(api, { zone, outside, visitKind, markSolved }) {
     const key = `${crystal.x},${crystal.y}`;
     if (visit.pending.has(key)) return;
     visit.pending.add(key);
+    // Only the crystal's own colour's style cleanses it, melee only with a weapon in hand:
+    // judged on the swing, so a weapon taken off or put on during the beam changes nothing.
+    const eligible = crystal.style === style && (style !== "melee" || hasWeapon(attacker));
     const beam = BEAMS[style];
     const sender = attacker.getPacketSender();
     const atCrystal = new c.Location(crystal.x, crystal.y, 0);
@@ -387,7 +419,7 @@ function createPrison(api, { zone, outside, visitKind, markSolved }) {
     sender.sendAreaSound(beam.sound, crystal.x, crystal.y, 0, 1, IMPACT_DELAY, IMPACT_SOUND_RANGE);
     afterTicks(attacker, visit.room, CLEANSE_TICKS, () => {
       visit.pending.delete(key);
-      if (!visit.solved) cleanse(attacker, visit, crystal, style);
+      if (!visit.solved) cleanse(attacker, visit, crystal, eligible);
     });
   }
 

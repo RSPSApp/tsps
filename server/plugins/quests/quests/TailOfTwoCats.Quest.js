@@ -438,9 +438,41 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
 
   const hasCatFollower = (player) => catFollower(player) !== null;
 
+  /** A cat with the player, or kept somewhere: the bank, their house. */
   function ownsCat(player) {
     if (hasCatFollower(player)) return true;
-    return CAT_ITEM_IDS.some((itemId) => held(player, itemId));
+    return CAT_ITEM_IDS.some((itemId) => {
+      if (held(player, itemId) || ownsAnywhere(api, player, itemId)) return true;
+      const request = { player, itemId, held: false };
+      api.emitCustomEvent("pets:held-elsewhere", request);
+      return request.held;
+    });
+  }
+
+  /**
+   * A cat carried in the pack jumps out to follow as the quest's talks begin (OSRS Wiki), and miaows on the topic reply or one tick after a direct talk or final chore:
+   * rsprox.com dee90af81a064f0c9aef3eb9bf6127e5 t16604, t16726, t17444, t17579, t17772; f9b30c6f79494ebc8a358e863230864c
+   * t697, t872, t2778, t2798, t2928; 91ccd60ef3f64047adcb3029131b470a t501, t738. With another follower out it stays where it is.
+   */
+  function letCatOut(player, onTopic = false) {
+    const current = { player, pet: null };
+    api.emitCustomEvent("pets:current", current);
+    if (current.pet) return;
+    const inventory = player.getInventory(), items = inventory.getItems();
+    const slot = items.findIndex((item) => item && CAT_ITEM_IDS.includes(item.getId()));
+    if (slot < 0) return;
+    const item = items[slot];
+    inventory.set(slot, new api.core.Item(-1, 0));
+    const request = { player, itemId: item.getId(), summoned: false, following: false, pet: null };
+    api.emitCustomEvent("pets:summon", request);
+    if (!request.summoned) inventory.set(slot, item);
+    inventory.refreshItems();
+    if (!request.summoned || !request.following) return;
+    const miaow = () => {
+      if (request.pet?.isRegistered()) request.pet.forceChat("Miaow!");
+    };
+    if (onTopic) miaow();
+    else TaskManager.submit(new CountdownTask({}, 1, miaow));
   }
 
   function wearingCatspeak(player) {
@@ -542,6 +574,7 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
   function finishChore(player) {
     if (quest.getStage(player) !== STAGE_CHORES || !choresDone(player)) return;
     quest.setStage(player, STAGE_CHORES_DONE);
+    if (wearingCatspeak(player)) letCatOut(player);
     const cat = catFollower(player);
     if (cat) {
       playTalk(player, cat.getContentId(player), "unferth-s-chores-after-finishing-the-chores");
@@ -1466,10 +1499,20 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     return false;
   }
 
+  /** The option that turns Gertrude's, Reldo's, the Sphinx's or the Apothecary's talk to the quest. */
+  const QUEST_TOPICS = new Set(["Ask the Sphinx for help for Bob.", "Ask about Bob's parents.", "I have a cat related question.", "Talk about A Tail of Two Cats."]);
+  function hearTopic({ player, playing, option, end }) {
+    if (!end && playing?.page === PAGE && QUEST_TOPICS.has(option)) letCatOut(player, true);
+  }
+
   /** Talk-to with someone who has a talk of the quest's for this player; anyone else's is the dialogue runner's. */
   function talkTo(event) {
     const { player, npc, npcId } = event;
     if (event.handled || !selectVariant({ npcId, player })) return false;
+    // The others have it come out at their menu's option (hearTopic).
+    if (UNFERTH_NPC_IDS.has(npcId) || BOB_NPC_IDS.has(npcId) || npcId === HILD_NPC_ID) {
+      if (isQuestComplete(player, PREREQUISITE_KEY)) letCatOut(player);
+    }
     event.handled = Talks.play(player, npcId, { npc });
     if (npcId === HILD_NPC_ID && quest.getStage(player) === STAGE_STARTED) setFlag(player, BIT_HILD_MET);
     return event.handled;
@@ -1986,6 +2029,7 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
+  api.onCustomEvent("npc-dialogue:choice", hearTopic);
   api.onCustomEvent("npc-dialogue:line", revealLead);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:line", memoryLine);

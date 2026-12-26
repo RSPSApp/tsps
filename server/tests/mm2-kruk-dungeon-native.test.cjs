@@ -360,7 +360,24 @@ test("crossing the bronze door without visiting the hole sends a failed vine bac
   assert.deepEqual(position(f), [2607, 9189, 1]);
 });
 
-test("a failed squeeze back from the northern corridor leads to hole 4", async (t) => {
+test("a failed squeeze back from the northern corridor returns an agility route player to hole 3", async (t) => {
+  const f = actor(t, [2589, 9251, 1]);
+  let roll = 0.5; // the squeeze at 2589,9252 is the open way of the three
+  t.mock.method(Math, "random", () => roll);
+  await click(f, 28764, 2589, 9252, "Squeeze-through", 12);
+  assert.deepEqual(position(f), [2589, 9254, 1]);
+  f.player.moveTo(new h.core.Location(2595, 9265, 1));
+  ticks(2);
+  await click(f, 28764, 2595, 9266, "Squeeze-through");
+  assert.deepEqual(position(f), [2595, 9268, 1], "in the corridor");
+  roll = 0.001;
+  await click(f, 28764, 2595, 9267, "Squeeze-through");
+  assert.deepEqual(position(f), [2414, 9193, 1]);
+  await click(f, 28775, 2414, 9188, "Climb-up", 20);
+  assert.deepEqual(position(f), [2607, 9189, 1]);
+});
+
+test("a player of the tank route, who came past hole 4, returns to it", async (t) => {
   const f = actor(t, [2607, 9189, 1]);
   f.player.moveTo(new h.core.Location(2595, 9268, 1));
   ticks(2);

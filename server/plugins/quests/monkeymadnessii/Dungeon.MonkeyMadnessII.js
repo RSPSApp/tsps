@@ -33,8 +33,11 @@ const CHECKPOINTS = [
 // The upper and lower tunnels have different layouts. Resolve a fall by the
 // section the player is in, including the far side of each checkpoint room.
 // The next hole can be closer across a wall than the one behind the player.
-function checkpointFor([x, y]) {
-  if (y >= 9268) return CHECKPOINTS[3]; // northern corridor above the last squeeze
+// Only the last squeeze can fail in the northern corridor. The agility route reaches it from hole 3 and never passes
+// hole 4, shut in behind a web and a rockfall; every way up to that squeeze crosses the northFloor fork. The tank
+// route comes past hole 4.
+function checkpointFor([x, y], route) {
+  if (y >= 9268) return CHECKPOINTS[route?.northFloor != null ? 2 : 3];
   if (y >= 9225 && x < 2567) return CHECKPOINTS[4]; // both approaches to Kruk
   if (y >= 9196 || (y >= 9188 && x <= 2610)) return CHECKPOINTS[2]; // through the bronze door
   // The two ways into hole 2 are the pad from the south and the swing from the north.
@@ -326,7 +329,7 @@ function attach(api, { hasAccess, entry }) {
   // The Wiki describes the danger from the monkeys below. No separate
   // impact hit is documented for falling through the floor.
   function fall(player, tile, floor = null) {
-    const checkpoint = checkpointFor(tile);
+    const checkpoint = checkpointFor(tile, player.getAttribute(ROUTE_ATTRIBUTE));
     if (floor) player.getPacketSender().sendObjectAnimation(floor, new Animation(TILE_BREAK));
     obstacle.run({ player }, [
       { anim: FALL },

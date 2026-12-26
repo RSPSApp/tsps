@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Monkey Madness II",
+  "note": "2026-12-26, branch fix/kruks-dungeon-squeeze-checkpoint: in Kruk's Dungeon a player of the Agility route who fails the squeeze south out of the northern corridor (2595,9268) now comes back up at hole 3, the last hole they passed (Wiki, Monkey Madness II: \"they will reappear at the last hole they passed\"). It was hole 4, which that route never passes: a web and a rockfall close it off. A player of the tank route still returns to hole 4. Verified by server/tests/mm2-kruk-dungeon-native.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/monkeymadnessii/Dungeon.MonkeyMadnessII.js",
+    "server/tests/mm2-kruk-dungeon-native.test.cjs"
+  ]
+}

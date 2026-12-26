@@ -31,6 +31,13 @@ module.exports = {
     diary: "kandarin",
     task: "complete-a-lap-of-the-barbarian-agility-course",
   },
+  // Marks since 8 May 2024, "after the Balancing Ledge" (Wiki, Template:Mark of grace spawns, revision 15350592). It has
+  // no tile, so the one the ledge ends on is ours. The Wiki gives no roll chance: the rooftops' 2/6 is ours
+  // (docs/agility-courses.md).
+  marks: {
+    level: 35,
+    tiles: [[2532, 3547, 1]],
+  },
   obstacles: [
     {
       object: ObjectIds.ROPESWING_5,

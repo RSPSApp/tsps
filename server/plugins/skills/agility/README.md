@@ -73,7 +73,7 @@ said by that NPC's chathead (Gu'Tanoth's guards), with `then` sent once the play
 - **Animations by name**, from `Constants.Agility.js` (`Anim`) and `shortcuts/Builders.Agility.js` (`ShortcutAnim`):
   `{ "anim": "CLIMB_ROCKS" }`; `-1` resets.
 - **Builders as macros**: `{ "use": "hops", "args": ["object", "to"] }`. `climbOver`, `jump`,
-  `hops`, `pipe`, `tunnel`, `underwall`, `hole`, `crevice`, `crawlDown`, `crawlUp`, `ropeSwing`, `hurdle`, `climb`.
+  `hops`, `stoneHops`, `pipe`, `tunnel`, `underwall`, `hole`, `crevice`, `crawlDown`, `crawlUp`, `ropeSwing`, `hurdle`, `climb`.
 - **Tokens**: `"object"` (the clicked loc's tile), `"to"` and `"from"` (a crossing's ends),
   `"via0"`, `"via1"` ... and `"...via"` (its `via` tiles in travel order), single coordinates
   (`"pos.x"`, `"object.y"`).

@@ -29,6 +29,13 @@ module.exports = {
     diary: "western",
     task: "complete-a-lap-of-the-gnome-agility-course",
   },
+  // Marks since 8 May 2024, "before climbing down the Tree Branch" (Wiki, Template:Mark of grace spawns, revision
+  // 15350592). Its pin, 2486,3422, is a blocked tile of the canopy, so the mark lies on the open one south of it (ours).
+  // The Wiki gives no roll chance: the rooftops' 2/6 is ours (docs/agility-courses.md).
+  marks: {
+    level: 1,
+    tiles: [[2486, 3421, 2]],
+  },
   obstacles: [
     {
       object: ObjectIds.LOG_BALANCE_21,

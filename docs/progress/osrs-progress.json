@@ -44729,6 +44729,7 @@
             "server/data/definitions/npc-dialogue-index.json"
           ],
           "devNotes": [
+            "Tree Gnome Village ceremony, normal world 389 rev 243 https://rsprox.com/recordings/b9e15fc81e874479a697afdb35598566/?from=1606&to=1676#t1606 . The 13 spoken lines use the recorded expressions and breaks. Completion uses cue 154 (5869 ms) and shows amulet 589 at zoom 400 and (78,128), also at https://rsprox.com/recordings/bdc5aca34f664dc28e6c6d86b05183b4/?from=2318&to=2321#t2320 . See tree-gnome-village-capture.test.cjs. Live playback and rendering unchecked.",
             "Ported in server/plugins/quests/quests/TreeGnomeVillage.Quest.js (transcript-driven variant selection, conditions and hand-ins); see the file header for documented gaps.",
             "The 'Tree Gnome Village' page in npc-dialogues.json carries 67 variants ('tree-gnome-king'); source ids/slugs from npc-dialogue-index.json.",
             "The warlord only drops orbs two and three after orb one is returned to the King; the third tracker's clue encodes a single-digit coordinate.",

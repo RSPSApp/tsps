@@ -1020,8 +1020,20 @@
       "covers": [
         "Minigames/Pest Control"
       ],
-      "status": "todo",
-      "notes": "Has a shipped bot script and plan (pest-control.json); still to prove against the bar: a full scored round in a scenario test and a live run."
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/pest-control.json",
+        "server/plugins/bots/plans/solo/pest_control_solo.json",
+        "server/plugins/bots/plans/default/default-pest_control.json"
+      ],
+      "tests": [
+        "server/tests/pest-control-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-26",
+        "result": "50 bots filled the veteran and the novice lander (the plan's rows, run without its trigger, which waits for a real player). Both games were won: all 25 veterans were paid 5 commendation points and all 25 novices 3, and they boarded again."
+      },
+      "notes": "Headless, a full lander won 29 of 30 games. Five players, the fewest a lander leaves with, lose."
     },
     {
       "id": "soul-wars",
@@ -1220,7 +1232,20 @@
       "covers": [
         "Minigames/Guardians of the Rift"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/rift-guards.json",
+        "server/plugins/bots/plans/solo/guardians_of_the_rift_solo.json",
+        "server/plugins/bots/plans/default/default-guardians_of_the_rift.json"
+      ],
+      "tests": [
+        "server/tests/guardians-of-the-rift-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-26",
+        "result": "Four bots (rift-guards) closed the rift with 246-314 elemental and 292-384 catalytic energy each, took their rewards and went on into the next game. In the run before, one bot won four games in a row."
+      },
+      "notes": "Needs the Whisperer doorway fix (fix/whisperer-doorway-teleport): without it a trip to the Earth altar throws the player out. Alone it wins about half its games; the team won every trial."
     },
     {
       "id": "hallowed-sepulchre",

@@ -203,3 +203,80 @@ test("the Items Kept on Death screen marks never-kept items deleted, not to the 
   for (const id of [I.LUNAR_HELM, I.CHRONICLE, I.AMULET_OF_THE_DAMNED, I.CLUE_BOX]) assert.equal(marker[id], 368, `${id} is deleted`);
   for (const id of [I.GHOSTSPEAK_AMULET, I.ABYSSAL_WHIP]) assert.equal(marker[id], 367, `${id} goes to the grave`);
 });
+
+// Ancient artefacts ("always dropped on death", Wiki), Larran's keys and zombie pirate keys ("always"; a killer gets them, any
+// other death puts them in the gravestone): never kept, but lost as other items are, not destroyed.
+const [EMBLEM, NOTED_EMBLEM, RELIC, LARRANS_KEY, PIRATE_KEY] = [21807, 21808, 22305, 23490, 29449];
+const LOST = [EMBLEM, 21810, 21813, 22299, 22302, RELIC, LARRANS_KEY, PIRATE_KEY];
+
+test("every name that is lost but not destroyed is an item in the cache", () => {
+  for (const id of [...LOST, NOTED_EMBLEM]) {
+    const item = new core.Item(id, 1);
+    assert.equal(NeverKept._test.isLostNotDestroyed(item), true, `${id}`);
+    assert.equal(NeverKept._test.isNeverKept(item), false, `${id} is not destroyed`);
+  }
+});
+
+test("a player's kill takes an ancient artefact or key even as the only item, with Protect Item on, and it drops for the killer", (t) => {
+  for (const id of [...LOST, NOTED_EMBLEM]) {
+    const victim = actor(t);
+    const killer = actor(t);
+    victim.setPrayerActive(core.PrayerHandler.PROTECT_ITEM, true);
+    victim.getInventory().setItem(0, new core.Item(id, 2));
+    const { floor, kept } = die(t, victim, killer, WILDERNESS(), { kept: true });
+    assert.deepEqual(kept, [], `${id} is not kept`);
+    assert.deepEqual(floor.slice(-1), [[id, 2]], `${id} drops`);
+    const pile = core.World.getItems().filter((item) => item.getItem().getId() === id && item.getOwner() === killer.getUsername());
+    assert.equal(pile.length, 1, `${id} is the killer's`);
+  }
+});
+
+test("an artefact takes no kept slot: the three items under it are kept", (t) => {
+  const victim = actor(t);
+  const killer = actor(t);
+  const others = [I.ABYSSAL_WHIP, I.RUNE_PLATEBODY, I.BRONZE_DAGGER];
+  [RELIC, ...others].forEach((id, slot) => victim.getInventory().setItem(slot, new core.Item(id, 1)));
+  const { floor, kept } = die(t, victim, killer, WILDERNESS(), { kept: true });
+  assert.deepEqual(kept.sort(), [...others].sort());
+  assert.deepEqual(floor, [[RELIC, 1]]);
+});
+
+test("a death to a monster puts them in the gravestone, and in the Revenant Caves on the floor", (t) => {
+  const victim = actor(t);
+  LOST.forEach((id, slot) => victim.getInventory().setItem(slot, new core.Item(id, 1)));
+  const { floor, kept } = die(t, victim, null, LUMBRIDGE(), { kept: true });
+  assert.deepEqual(kept, []);
+  assert.deepEqual(floor, []);
+  assert.deepEqual(victim.getAttribute("gravestones:grave").items.map((item) => item.id).sort(), [...LOST].sort());
+
+  const caver = actor(t);
+  caver.getInventory().setItem(0, new core.Item(EMBLEM, 1));
+  const caves = new core.Location(3210, 10100, 0);
+  caver.setLocation(caves);
+  PM.emitCustomEvent("player:death-began", { player: caver, killer: null });
+  const lost = die(t, caver, null, caves, { kept: true });
+  assert.deepEqual(lost.kept, []);
+  assert.deepEqual(lost.floor.slice(-1), [[EMBLEM, 1]]);
+});
+
+test("the Items Kept on Death screen lists them as lost, never among the kept items", (t) => {
+  const buttons = new Map();
+  require("../plugins/interface/ItemsKeptOnDeath.plugin").register({
+    core, getPrayerHandler: () => ({ isActivated: () => false, PROTECT_ITEM: 0 }),
+    onInterfaceActionButton: (uid, handler) => buttons.set(uid, handler),
+    emitCustomEvent: (name, query) => PM.emitCustomEvent(name, query),
+  });
+  const ids = [RELIC, LARRANS_KEY, I.BRONZE_DAGGER];
+  for (const [at, marker] of [[LUMBRIDGE(), 367], [new core.Location(3210, 10100, 0), null]]) {
+    const player = actor(t);
+    player.setLocation(at);
+    ids.forEach((id, slot) => player.getInventory().setItem(slot, new core.Item(id, 1)));
+    let args, sent;
+    t.mock.method(player.getPacketSender(), "sendInterfaceScript", function (_id, values, _varps, _varbits, inventories) { args = values; sent = inventories; return this; });
+    buttons.get((387 << 16) | 5)({ player });
+    assert.deepEqual(args.slice(5, 7), [1, I.BRONZE_DAGGER], "only the dagger is kept");
+    const states = Object.fromEntries(sent[584].slots.map((slot) => [slot.itemId, sent[468].slots[slot.slot].itemId]));
+    for (const id of [RELIC, LARRANS_KEY]) assert.equal(states[id], marker ?? states[RELIC], `${id}`);
+    assert.notEqual(states[RELIC], 368, "not deleted");
+  }
+});

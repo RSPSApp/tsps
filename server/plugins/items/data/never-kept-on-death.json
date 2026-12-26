@@ -22,6 +22,16 @@
     "Amulet of the damned"
   ],
   "objs": ["mm2_monkey"],
+  "lostNotDestroyed": [
+    "Ancient emblem",
+    "Ancient totem",
+    "Ancient statuette",
+    "Ancient medallion",
+    "Ancient effigy",
+    "Ancient relic",
+    "Larran's key",
+    "Zombie pirate key"
+  ],
   "leagueTrophies": {
     "leagues": ["Twisted", "Trailblazer", "Shattered relics", "Trailblazer reloaded", "Raging echoes"],
     "tiers": ["bronze", "iron", "steel", "mithril", "adamant", "rune", "dragon"]

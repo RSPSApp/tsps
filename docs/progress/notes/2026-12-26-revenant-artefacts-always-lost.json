@@ -1,0 +1,7 @@
+{
+  "item": "Combat, prayers & spellbooks/Death mechanics",
+  "note": "2026-12-26, branch fix/revenant-artefacts-always-lost: The ancient artefacts from revenants, Larran's keys and zombie pirate keys are never kept on an unsafe death, whatever they are worth and with Protect Item on. A player's kill drops them for the killer; a death to a monster puts them in the gravestone.",
+  "implementedIn": [
+    "server/plugins/items/NeverKeptOnDeath.plugin.js"
+  ]
+}

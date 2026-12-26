@@ -1,0 +1,8 @@
+{
+  "item": "Combat, prayers & spellbooks/Accuracy & damage formulas",
+  "note": "2026-12-26, branch fix/magical-melee-defence-roll: Banshees, icefiends, pyrefiends, pyrelords, bloodvelds and jellies, with their superiors, roll their melee against Magic defence, and Protect from Melee still blocks it. The Moss Guardian tries melee, then the same roll against Magic defence, which protection prayers don't stop.",
+  "implementedIn": [
+    "server/plugins/npcs/MagicalMelee.plugin.js",
+    "server/plugins/npcs/MossGuardian.plugin.js"
+  ]
+}

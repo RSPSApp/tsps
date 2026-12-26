@@ -1,5 +1,5 @@
 {
-  "_description": "Monsters some Magic spells don't work on, by cache name. deathCharge: killing one restores no special attack energy (https://oldschool.runescape.wiki/w/Death_Charge). lifeLeech: Blood Rush, Burst, Blitz and Barrage don't heal from one (https://oldschool.runescape.wiki/w/Blood_spells, and https://oldschool.runescape.wiki/w/Life_leech for the totems and Lowerniel Drakan). The page's other Death Charge monsters never set it off here anyway (docs/arceuus-death-charge.md). Sea creatures, which Death Charge also excludes, are answered by Sailing.",
+  "_description": "Monsters some effects don't work on, by cache name. deathCharge: killing one restores no special attack energy (https://oldschool.runescape.wiki/w/Death_Charge). lifeLeech: neither Blood Rush, Burst, Blitz and Barrage nor an amulet of blood fury heal from one (https://oldschool.runescape.wiki/w/Life_leech: Zebak \"Has immunity to Blood spells and other sources with the life-leech tag\", and the wights' source names the amulet; Drakan's second and third fights are from rsprox 4288, docs/blood-fury.md). bloodSpells: only those spells don't (https://oldschool.runescape.wiki/w/Blood_spells); the amulet does heal from the totems (https://oldschool.runescape.wiki/w/The_Nightmare/Strategies) and the Wardens (since 22 July 2026, https://oldschool.runescape.wiki/w/Tumeken%27s_Warden), and no source says it doesn't from Sotetseg. The page's other Death Charge monsters never set it off here anyway (docs/arceuus-death-charge.md). Sea creatures, which Death Charge also excludes, are answered by Sailing.",
   "deathCharge": {
     "Ice block (Amoxliatl)": ["amoxliatl_ice_block"],
     "Boulder (Path of Apmeken)": ["toa_baba_boulder", "toa_baba_boulder_weak"],
@@ -7,12 +7,15 @@
     "Great Olm's claws": ["olm_hand_right", "olm_hand_right_spawning", "olm_hand_left", "olm_hand_left_spawning"]
   },
   "lifeLeech": {
-    "Totems (The Nightmare, Phosani's Nightmare)": ["nightmare_totem_*"],
     "Lowerniel Drakan (The Blood Moon Rises, last fight)": ["myq6_lowerniel_final_combat"],
+    "Lowerniel Drakan (his second and third fights)": ["myq6_lowerniel_combat_2", "myq6_lowerniel_combat_3"],
     "Zebak": ["toa_zebak", "toa_zebak_enraged", "toa_zebak_transmog"],
+    "Wights (Desert Treasure II)": ["dt2_assassin_wight_combat", "dt2_ketla_wight_combat", "dt2_ketla_wight_combat_clone", "dt2_kasonde_wight_combat", "dt2_kasonde_wight_combat_opbreak", "dt2_persten_wight_combat", "dt2_wight_persten_npc"]
+  },
+  "bloodSpells": {
+    "Totems (The Nightmare, Phosani's Nightmare)": ["nightmare_totem_*"],
     "Sotetseg": ["tob_sotetseg_*", "tobquest_sotetseg"],
     "Elidinis' Warden": ["toa_warden_elidinis_phase*"],
-    "Tumeken's Warden": ["toa_warden_tumeken_phase*"],
-    "Wights (Desert Treasure II)": ["dt2_assassin_wight_combat", "dt2_ketla_wight_combat", "dt2_ketla_wight_combat_clone", "dt2_kasonde_wight_combat", "dt2_kasonde_wight_combat_opbreak", "dt2_persten_wight_combat", "dt2_wight_persten_npc"]
+    "Tumeken's Warden": ["toa_warden_tumeken_phase*"]
   }
 }

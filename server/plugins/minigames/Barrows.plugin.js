@@ -1329,7 +1329,7 @@ function crumbleWarnedLockpickOnDeath(event) {
  * death (the Death's Office tutorial on a first grave), so it is not used for this.
  */
 function crumbleKeptLockpicksOnDeath({ victim: player }) {
-  if (player?.isPlayer?.() && inTunnels(player)) crumbleWarnedLockpicks(player);
+  if (player?.isPlayer?.() && inTunnels(player) && !pluginApi.core.PlayerDeathTask.costsNothing(player)) crumbleWarnedLockpicks(player);
 }
 
 function playerDeath(event) {

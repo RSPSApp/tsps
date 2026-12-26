@@ -972,6 +972,11 @@ export class Player extends Mobile {
         return this.deathTask?.isRunning() === true;
     }
 
+    /** The latest death, over or not (ShutdownDeaths finishes one that a server stop cuts short). */
+    getDeathTask(): PlayerDeathTask | null {
+        return this.deathTask;
+    }
+
     /**
      * Whether a player queued for removal must wait for their death to finish, so that what is saved is the death's
      * outcome. Every way out waits (a lost connection, a kick, an update). A death that never ends holds them for

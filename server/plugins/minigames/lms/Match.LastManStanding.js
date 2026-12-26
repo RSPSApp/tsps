@@ -577,6 +577,11 @@ function bypassPrayerUnlocks(event) {
   if (gameOf(event.player)) event.bypass = true;
 }
 
+/** The game's items, whatever quests the account did: they are the match's, as its prayers are. */
+function waiveQuests(request) {
+  if (gameOf(request.player)) request.waived = true;
+}
+
 /**
  * In a game the client draws Zeal in Piety's place whatever the account unlocked (cs2 10157 ->
  * 10194), and live players use it there (rsprox 20261026T161730, Max/Med games).
@@ -629,6 +634,7 @@ function attachMatch(api) {
   api.onCanGainExperience(noExperience);
   api.onPrayerDisabled(prayerDisabled);
   api.onCustomEvent("prayer:unlocks-bypass", bypassPrayerUnlocks);
+  api.onCustomEvent("quest:equipment-waived", waiveQuests);
   api.onCustomEvent("prayer:zeal-replaces-piety", zealReplacesPiety);
   api.registerRunEnergyDrainModifier(noDrain);
 }

@@ -60,6 +60,7 @@ function begin(run, enter) {
   }
   player.closeInterruptibleInterfaces?.();
   player.getPacketSender().sendInterfaceRemoval?.();
+  Shared.api().emitCustomEvent("belongings:put-aside", { player });
   // Before replacement, recovery keeps the real containers. An aborted entry must never
   // restore an older snapshot over items changed while its write was pending.
   const escrow = { version: 1, stored: false, inventory: snapshot(player.getInventory()), equipment: snapshot(player.getEquipment()) };

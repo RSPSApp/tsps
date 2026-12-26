@@ -218,6 +218,7 @@ export class PacketSender {
   /** The spell unlock states go out with the session's first spellbook mount only. */
   private spellUnlocksSent = false;
   private subInterfaceTargets = new Map<number, SubInterfaceMount>();
+  private readonly closedSubInterfaceTargets = new Set<number>();
   private interruptibleInterfaceOpens = 0;
   /** Last interface owning each transmitted client container; never authoritative contents. */
   private inventoryOwners = new Map<number, number>();
@@ -1678,7 +1679,21 @@ export class PacketSender {
     }
     const mount: SubInterfaceMount = Object.freeze({ targetUid, groupId, type });
     this.subInterfaceTargets.set(groupId, mount);
+    this.closedSubInterfaceTargets.delete(targetUid);
     return mount;
+  }
+
+  /**
+   * Whether `targetUid` was closed and nothing tracked has been mounted there since. The login gameframe's
+   * mounts are not tracked, so for a side tab this, not getSubInterfaceAt, says it is gone.
+   */
+  isSubInterfaceClosed(targetUid: number): boolean {
+    return this.closedSubInterfaceTargets.has(targetUid);
+  }
+
+  /** The gameframe was sent again, with every side tab mounted: nothing closed before it still is. */
+  forgetClosedSubInterfaces(): void {
+    this.closedSubInterfaceTargets.clear();
   }
 
   getSubInterfaceAt(targetUid: number): SubInterfaceMount | undefined {
@@ -1794,6 +1809,7 @@ export class PacketSender {
 
   closeSubInterface(targetUid: number): this {
     if (targetUid === CHATBOX_MODAL_TARGET_UID) this.setChatboxUnclamped(false);
+    this.closedSubInterfaceTargets.add(targetUid);
     for (const [groupId, entry] of this.subInterfaceTargets) {
       if (entry.targetUid === targetUid) {
         this.subInterfaceTargets.delete(groupId);

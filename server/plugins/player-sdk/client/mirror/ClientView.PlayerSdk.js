@@ -66,7 +66,7 @@ const SENDER_METHODS = Object.freeze({
   sendURL: "event", sendUrlOpen: "event", holdBusyModal: "event", setBusyModal: "event",
   // Reads of the sender's own state.
   constructor: "query", getCameraState: "query", getChatboxGroupId: "query", getChatboxOwner: "query",
-  getInterruptibleInterfaceOpens: "query", getSubInterfaceAt: "query", getVarbit: "query", getVarp: "query",
+  getInterruptibleInterfaceOpens: "query", getSubInterfaceAt: "query", isSubInterfaceClosed: "query", getVarbit: "query", getVarp: "query",
   getWorldMapPosition: "query", hasInputPrompt: "query", hasInterruptibleInterface: "query",
   hasModalInterface: "query", isBusyModal: "query", isChatboxInterface: "query", isChatboxPauseOff: "query",
   isChatboxHeld: "query",
@@ -78,6 +78,8 @@ const SENDER_METHODS = Object.freeze({
   sendCameraShake: "presentation", sendCameraSkybox: "presentation", sendCameraTarget: "presentation",
   sendCameraTranslate: "presentation", sendCameraUnlock: "presentation", sendJingle: "presentation",
   sendSong: "presentation", sendSound: "presentation", sendSoundEffect: "presentation",
+  // Bookkeeping: sends nothing.
+  forgetClosedSubInterfaces: "presentation",
 });
 
 // Methods recorded in the event log as well as the state they update, so order is kept.

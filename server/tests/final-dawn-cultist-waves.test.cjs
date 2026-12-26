@@ -45,3 +45,84 @@ test("each wave of cultists comes from its recorded tiles, never out of a wall b
   for (let i = 0; i < 20 && h.stage(f) !== STAGE_WAVES_END; i++) h.tick(f);
   assert.equal(h.stage(f), STAGE_WAVES_END);
 });
+
+const OUTSIDE = [1306, 3036, 0], IN_HALL = [1331, 9353, 2], ENNIUS = 14331, WAVE = "the-final-dawn:wave";
+const STAGE_ENNIUS = 51, STAGE_ENNIUS_DEAD = 52;
+const everyCultist = (f) => [...h.core.World.getNpcs()].filter((npc) => [14401, 14407].includes(npc?.getId?.())
+  && npc.getOwner?.() === f.player && npc.isRegistered() && npc.getHitpoints() > 0);
+const enter = async (f) => {
+  await h.dispatch(f, { type: "object_option", id: ENTRANCE, x: 1305, y: 3033, clickType: 1 });
+  for (let i = 0; i < 6; i++) h.tick(f);
+};
+function saved(t, stage, at, wave = 1) {
+  const f = h.actor(t, { stage, at, attributes: { [WAVE]: wave }, done: ["the_heart_of_darkness", "perilous_moons"] });
+  h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+  for (let i = 0; i < 3; i++) h.tick(f);
+  return f;
+}
+/** In the hall's own scene with one wave of `count`, every cultist in it. */
+function inAssault(f, count) {
+  assert.equal(f.player.getLocation().getZ(), 2, "in the hall");
+  assert.ok(f.player.getPrivateArea(), "in a scene of their own");
+  assert.equal(everyCultist(f).length, count, "one wave");
+  assert.equal(cultists(f).length, count, "all of it in the player's scene");
+}
+
+test("a login outside places no cultists; the entrance leads back to the saved wave, and it can be won", async (t) => {
+  const f = saved(t, STAGE_WAVES, OUTSIDE, WAVES);
+  assert.equal(everyCultist(f).length, 0);
+  await enter(f);
+  inAssault(f, 4);
+  for (const npc of cultists(f)) kill(f, npc);
+  for (let i = 0; i < 20 && h.stage(f) !== STAGE_WAVES_END; i++) h.tick(f);
+  assert.equal(h.stage(f), STAGE_WAVES_END);
+});
+
+test("a player the first wave killed goes back in to that wave, once", async (t) => {
+  const f = h.actor(t, { stage: STAGE_CRYPT, at: OUTSIDE, done: ["the_heart_of_darkness", "perilous_moons"] });
+  await enter(f);
+  inAssault(f, 4);
+  f.player.setHitpoints(0);
+  f.player.appendDeath();
+  for (let i = 0; i < 40 && (f.player.getHitpoints() <= 0 || f.player.isDyingFunction?.()); i++) h.tick(f);
+  for (let i = 0; i < 5; i++) h.tick(f);
+  assert.notEqual(f.player.getLocation().getZ(), 2, "respawned elsewhere");
+  f.player.moveTo(new h.core.Location(...OUTSIDE));
+  h.tick(f);
+  await enter(f);
+  inAssault(f, 4);
+});
+
+test("a cultist left over from before the login does not keep the wave from coming", async (t) => {
+  const f = saved(t, STAGE_WAVES, OUTSIDE);
+  // As the server knew the player before: another Player of the same name.
+  const before = Object.create(f.player);
+  const left = h.spawn(f, 14401, [1310, 9356, 2]);
+  left.setOwner(before);
+  await enter(f);
+  inAssault(f, 4);
+  assert.equal(left.isRegistered(), false, "it is gone");
+});
+
+test("a login in the hall takes the assault up where it was", (t) => {
+  inAssault(saved(t, STAGE_WAVES, IN_HALL, 2), 3);
+});
+
+for (const [where, at] of [["outside", OUTSIDE], ["in the hall", IN_HALL]]) {
+  test(`left ${where} after the waves or after Ennius, the talk that leads on plays again`, async (t) => {
+    for (const stage of [STAGE_WAVES_END, STAGE_ENNIUS_DEAD]) {
+      const f = saved(t, stage, at);
+      if (at === OUTSIDE) await enter(f);
+      assert.equal(f.player.getLocation().getZ(), 2);
+      assert.ok(h.shown(f), `somebody speaks at ${stage}`);
+    }
+  });
+  test(`left ${where} during his fight, Ennius is there again`, async (t) => {
+    const f = saved(t, STAGE_ENNIUS, at);
+    if (at === OUTSIDE) await enter(f);
+    const his = [...h.core.World.getNpcs()].filter((npc) => npc?.getId?.() === ENNIUS && npc.getOwner?.() === f.player && npc.isRegistered());
+    assert.equal(his.length, 1);
+    assert.equal(his[0].getPrivateArea(), f.player.getPrivateArea());
+    assert.ok(f.player.getPrivateArea());
+  });
+}

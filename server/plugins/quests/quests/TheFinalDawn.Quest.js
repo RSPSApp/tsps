@@ -2642,13 +2642,11 @@ module.exports = function registerTheFinalDawnQuest(api) {
         spawnCultistWave(player);
         return;
       }
-      if (stage === STAGE_WAVES) spawnCultistWave(player);
-      if (stage === STAGE_ENNIUS) {
-        // A death or a logout during the fight leaves no Ennius: going back in starts it again.
+      // Left in the middle of it (a death, a teleport): going back in takes the assault up again.
+      if (stage > STAGE_CRYPT) {
         fadePulse(player);
-        openCryptScene(player);
-        syncTracked(player, "ennius-boss", null);
-        spawnEnnius(player);
+        player.moveTo(new Location(1331, 9353, 2));
+        resumeAssault(player);
       }
     }
   }
@@ -2981,10 +2979,51 @@ module.exports = function registerTheFinalDawnQuest(api) {
     return npc;
   }
 
+  const CRYPT_HALL = [1300, 1343, 9340, 9385, 2];
+
   function openCryptScene(player) {
     if (Scenes.get(player)) return;
-    const scene = Scenes.open(player, "crypt-assault", [[1300, 1343, 9340, 9385, 2]]);
+    const scene = Scenes.open(player, "crypt-assault", [CRYPT_HALL]);
     for (const [id, x, y, face] of CRYPT_SCENE_LOCS) Scenes.loc(scene, { id, x, y, z: 2, face });
+  }
+
+  /**
+   * The assault from where the quest stands, for a player in the hall (back through the entrance, or logged in there): the
+   * wave they were on, the fight with Ennius, or the talk after either, which leads on. Ours: no recording leaves it.
+   */
+  function resumeAssault(player) {
+    const stage = quest.getStage(player);
+    openCryptScene(player);
+    if (stage === STAGE_WAVES) {
+      removeCultists(player);
+      spawnCultistWave(player);
+    } else if (stage === STAGE_WAVES_END) {
+      play(player, QUEEN_TALK_ID, "crypt-assault-upon-clearing-the-waves-of-cultists");
+    } else if (stage === STAGE_ENNIUS) {
+      syncTracked(player, "ennius-boss", null);
+      spawnEnnius(player);
+    } else if (stage === STAGE_ENNIUS_DEAD) {
+      play(player, QUEEN_TALK_ID, "crypt-assault-upon-killing-ennius");
+    }
+  }
+
+  function inCryptHall(player) {
+    const at = player.getLocation();
+    const [minX, maxX, minY, maxY, z] = CRYPT_HALL;
+    return at.getZ() === z && at.getX() >= minX && at.getX() <= maxX && at.getY() >= minY && at.getY() <= maxY;
+  }
+
+  /**
+   * The player's cultists, wherever they stand: one left over would keep their wave from coming again. By name too, as
+   * ownedNpcAlive counts them (a login makes a new Player).
+   */
+  function removeCultists(player) {
+    const username = player.getUsername?.();
+    for (const npc of [...(api.getWorld()?.getNpcs?.() ?? [])]) {
+      if (![CULTIST_MELEE_ID, CULTIST_RANGED_ID].includes(npc?.getId?.())) continue;
+      const owner = npc.getOwner?.();
+      if (owner === player || (username && owner?.getUsername?.() === username)) api.removeNpc(npc);
+    }
   }
 
   const WAVE_COMPOSITION = [
@@ -3541,7 +3580,8 @@ module.exports = function registerTheFinalDawnQuest(api) {
     ensureSafehouseTopObjects(player);
     syncNeypotzliCheckpoint(player);
     syncQuestVarbits(player);
-    if (quest.getStage(player) === STAGE_WAVES) spawnCultistWave(player);
+    // Out of the hall the assault waits for them at the entrance.
+    if (quest.getStage(player) >= STAGE_WAVES && quest.getStage(player) < STAGE_DESCEND && inCryptHall(player)) resumeAssault(player);
     if (quest.getStage(player) === STAGE_METZLI && inMetzliChamber(player)) beginMetzliFight(player);
     if (quest.getStage(player) === STAGE_QUEEN_CAM && inInterrogationZone(player)) resumeInterrogation(player);
     if (quest.getStage(player) === STAGE_TRAVEL && inInterrogationZone(player)) handleInterrogationZoneEnter({ player });
@@ -3568,11 +3608,8 @@ module.exports = function registerTheFinalDawnQuest(api) {
     clearSafehouseLoot(player);
     clearTeumoBarrels(player);
     clearTrackedNpcs(player);
-    // The next login starts the crypt's wave again (handleLogin).
-    const world = api.getWorld();
-    for (const npc of [...(world?.getNpcsOwnedBy?.(player) ?? world?.getNpcs?.() ?? [])]) {
-      if ([CULTIST_MELEE_ID, CULTIST_RANGED_ID].includes(npc?.getId?.()) && npc.getOwner?.() === player) api.removeNpc(npc);
-    }
+    // A login in the hall, or the entrance, starts the crypt's wave again (resumeAssault).
+    removeCultists(player);
   }
 
   function buildJournal(player, questHandle) {

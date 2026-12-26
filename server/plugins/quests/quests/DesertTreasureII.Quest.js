@@ -3302,18 +3302,49 @@ module.exports = function registerDesertTreasureII(api) {
       : "praefectus-classis-perseriya-talking-to-the-catalytic-guardian");
   }
 
-  /** The ride a player is on under a black screen, from the fade until it lifts: the Guardian's, the boat's, the prison door's. */
+  /** The black a player is held under, until they may click again: on one of the ways in, or at the end of a boss's scene. */
   const rides = new WeakMap();
 
   /**
-   * The ways into the chapters' places, as rsprox 1703 (rev 226, an ordinary world) plays all of them. The first time, with the
-   * place's `title`: the fade (The Stranglewood 1922, The Scar 4856, Ghorrock Prison 9009), the name on the black from 5 to 13, the
-   * landing on 16. After that: no title, and the landing on 3 (the boat 3886, the Scar 8235; for the prison's door see there). The
-   * minimap goes on the tick after the fade and is back as the black lifts, two ticks after the landing. That the player is held for
-   * just as long is ours: their two mouse clicks on the first way into the Scar (4871, 4874) led to no action, and the first one is
-   * on 4876. `land` takes them there; `from` and `to`: how far the screen was open, and how far it opens again.
+   * Holds the player, without their minimap, under `black`. On the tick `light` it lifts, as far as `to`, and the minimap is back; live
+   * still refuses a click on that tick and takes one on the next (rsprox 1703: refused on 15639, the light's own; 3285: refused on 19787,
+   * a step on 19788; 1751 at the Scar: light on 12452, a step on 12453), so only then may they go. A player who has left (`there`) has
+   * all of it back at once. `moments`: what else happens on a tick, up to the light's.
    */
-  function startRide(p, { title = null, land, from = 255, to = 255 }) {
+  function holdUnder(p, black, { light, there, moments = {}, to = 255 }) {
+    let tick = 0;
+    // The task has its own key: a TaskManager.cancelTasks(player) elsewhere must not leave the player held under the black.
+    const ride = new (class extends api.core.Task {
+      constructor() { super(1, {}); }
+      execute() {
+        if (rides.get(p) !== this) return this.stop(); // logged out
+        tick++;
+        const riding = there();
+        if (tick < light && riding) return moments[tick]?.();
+        const sender = p.getPacketSender();
+        // A title lifts its own black, and what has taken the overlay since keeps it.
+        if (sender.getSubInterfaceAt?.(OVERLAY_ATMOSPHERE) === black) liftFade(p, riding ? to : 255);
+        if (tick === light && riding) {
+          sender.sendVarbit(MINIMAP_STATE, 0);
+          return moments[tick]?.();
+        }
+        this.stop();
+        rides.delete(p);
+        holdRider(p, false);
+      }
+    })();
+    rides.set(p, ride);
+    api.core.TaskManager.submit(ride);
+  }
+
+  /**
+   * The ways into the chapters' places, as rsprox 1703 (rev 226, an ordinary world) plays all of them. The first time, with the
+   * place's `title`: the fade (The Stranglewood 1922, The Scar 4856, Ghorrock Prison 9009, Lassar Undercity 11926), the name on the
+   * black from 5 to 13, the landing on 16. After that: no title, and the landing on 3 (the boat 3886, the Scar 8235, the rope 15634;
+   * for the prison's door see there). The minimap goes on the tick after the fade, and the black lifts two ticks after the landing.
+   * `land` takes them there, `lit` comes with the light; `from` and `to`: how far the screen was open, and how far it opens again.
+   */
+  function startRide(p, { title = null, land, lit, from = 255, to = 255 }) {
     if (rides.has(p)) return;
     endTrade(p);
     p.getMovementQueue?.().reset?.();
@@ -3326,27 +3357,10 @@ module.exports = function registerDesertTreasureII(api) {
         land();
         stillRiding = onTheWay(p); // asked anew: the ride's own move is not the player leaving
       },
+      [arrival + 2]: lit,
     };
     if (title) moments[3] = () => showChapterTitle(p, title, () => stillRiding(), { place: true, clear: to });
-    let tick = 0;
-    // The task has its own key: a TaskManager.cancelTasks(player) elsewhere must not leave the player held under the black.
-    const ride = new (class extends api.core.Task {
-      constructor() { super(1, {}); }
-      execute() {
-        if (rides.get(p) !== this) return this.stop(); // logged out
-        tick++;
-        const riding = stillRiding();
-        if (tick < arrival + 2 && riding) return moments[tick]?.();
-        // The black lifts; at once for a player taken elsewhere or dead meanwhile: no more title, and nobody is landed.
-        this.stop();
-        rides.delete(p);
-        holdRider(p, false);
-        // A title lifts its own black, and what has taken the overlay since keeps it.
-        if (p.getPacketSender().getSubInterfaceAt?.(OVERLAY_ATMOSPHERE) === black) liftFade(p, riding ? to : 255);
-      }
-    })();
-    rides.set(p, ride);
-    api.core.TaskManager.submit(ride);
+    holdUnder(p, black, { light: arrival + 2, there: () => stillRiding(), moments, to });
   }
   /** The Guardian's ride. */
   function rideToTheScar(p, first) {
@@ -3365,8 +3379,7 @@ module.exports = function registerDesertTreasureII(api) {
    * talk's end has closed an open trade already; one that is still there is closed, which gives both offers back.
    */
   function endTrade(p) {
-    const trading = p.getTrading?.();
-    if (!trading) return; // a test's stub player
+    const trading = p.getTrading();
     if (trading.getState() === api.core.TradeState.REQUESTED_TRADE) trading.resetAttributes();
     else trading.closeTrade();
   }
@@ -5166,23 +5179,11 @@ module.exports = function registerDesertTreasureII(api) {
   }
   /**
    * The end of a boss's scene: rsprox 1703 lands the player with the camera and the tabs back, but keeps the black and the hidden
-   * minimap for two ticks more (Vardorvis 3528 and 3530, The Leviathan 8357 and 8359). Whoever leaves in those two ticks has both
-   * back at once.
+   * minimap for two ticks more (Vardorvis 3528 and 3530, The Leviathan 8357 and 8359).
    */
   function openAfterLanding(p) {
-    const sender = p.getPacketSender(), stillThere = onTheWay(p), black = sender.getSubInterfaceAt?.(OVERLAY_ATMOSPHERE);
-    sender.sendVarbit(MINIMAP_STATE, 2);
-    let tick = 0;
-    api.core.TaskManager.submit(new (class extends api.core.Task {
-      constructor() { super(1, {}); }
-      execute() {
-        if (p.isRegistered?.() === false) return this.stop();
-        if (++tick < 2 && stillThere()) return;
-        this.stop();
-        sender.sendVarbit(MINIMAP_STATE, 0);
-        if (sender.getSubInterfaceAt?.(OVERLAY_ATMOSPHERE) === black) liftFade(p);
-      }
-    })());
+    holdRider(p, true);
+    holdUnder(p, p.getPacketSender().getSubInterfaceAt?.(OVERLAY_ATMOSPHERE), { light: 2, there: onTheWay(p) });
   }
   function doubleItemStatement(p, firstItemId, secondItemId, text) {
     const { DialogueChainBuilder, DoubleItemStatementDialogue } = api.core;
@@ -7939,7 +7940,7 @@ module.exports = function registerDesertTreasureII(api) {
   });
   // The Lassar Undercity (rsprox 1703, 232200-310100); read by the Lassar handlers above at run time.
   const lassarCity = require("../dt2/Lassar.DesertTreasureII")(api, {
-    LASSAR, setLassar, inChapter, has, talk, nextTicks, showChapterTitle, statement, doubleItemStatement,
+    LASSAR, setLassar, inChapter, has, talk, nextTicks, startRide, showChapterTitle, statement, doubleItemStatement,
     markBossStarted: (p) => markBossStarted(p, "whisperer"), syncWhispererRemains, medallionOpen: whispererMedallionOpen,
     ensureKetla: ensureLassarKetla, hasBanked: hasBankedItem, finished: (p) => stage(p) >= S.COMPLETE,
     CISTERN_DRAIN: LASSAR_CISTERN_DRAIN_LOC, KETLA_WORKBENCH: LASSAR_KETLA_WORKBENCH,

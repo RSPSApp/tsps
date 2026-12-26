@@ -2,9 +2,9 @@
 // Desert Treasure II: the chapters' titles, tick by tick against rsprox 1703 (rev 226, an ordinary world). A place's stands on
 // black, a boss's over the scene that shows the boss. Each belongs to the scene the player is in: whoever teleports out, is taken
 // elsewhere or dies meanwhile has their screen back at once; who stays sees all of it; and what takes the overlay in the meantime
-// keeps it. The boat and the prison's door have no title on a way back in, and hold the player under the black either way. The
-// players' own clicks through the client's packets, every plugin loaded; supplied are the accounts, the quest stage, what they
-// carry and where they stand.
+// keeps it. The boat, the prison's door and the rope to Lassar have no title on a way back in, and hold the player either way,
+// until the tick after the black lifts. The players' own clicks through the client's packets, every plugin loaded; supplied are
+// the accounts, the quest stage, what they carry and where they stand.
 const assert = require("node:assert/strict");
 const { before, test } = require("node:test");
 const { boot, scenario } = require("./helpers/scenario.cjs");
@@ -20,7 +20,7 @@ const PLACE = { name: 2, wiped: 10, landing: 13, lifts: 15, closes: 17 };
 /** A boss's (Vardorvis 3511, The Leviathan 8339, Duke Sucellus 10443, The Whisperer 15812). `closes`: ours, if no fade came before. */
 const BOSS = { name: 1, wiped: 13, closes: 20 };
 const LIFT_TICKS = 2;
-const VARROCK = [3213, 3424, 0], MINIMAP = 6719; // minimap_state
+const VARROCK = [3213, 3424, 0], MINIMAP = 6719, RING_OF_VISIBILITY = 4657, QUEST_VARDORVIS = 12224; // 6719: minimap_state
 
 const PRISON = { "sucellus-captain-accepted": true };
 const PAST_THE_CELL = { ...PRISON, "sucellus-prison-entered": true, "sucellus-cell-entered": true, "sucellus-cell-escaped": true };
@@ -38,13 +38,16 @@ const shade = (opacity) => (opacity === 0 ? DARK : opacity === PRISON_DUSK ? DIM
 const ARRIVAL = { ticks: PLACE, opens: 3, lands: 16, screen: [[0, BLACK], [3, TITLE], [20, undefined]], view: [[0, DARK], [5, NAMED], [13, DARK], [18, OPEN]] };
 /** The prison's: the black lifts to the dusk, which stays. */
 const INTO_THE_PRISON = { ...ARRIVAL, title: "Ghorrock Prison", from: PRISON_DUSK, lit: PRISON_DUSK, after: DUSK, screen: [[0, BLACK], [3, TITLE], [20, DUSK]], view: [[0, DARK], [5, NAMED], [13, DARK], [18, DIM]] };
-/** The boat and the prison's door take the minimap from the tick after the fade until the black lifts, and hold the player as long. */
+/**
+ * The boat, the prison's door and the rope take the minimap from the tick after the fade until the black lifts, and hold the player
+ * for one tick more: live refuses a click on the light's own tick (1703, 15639) and takes one on the next (3285, 19787 and 19788).
+ */
 const RIDE = { held: true, hidden: [1, 18] };
 
 /**
  * The scenes with a title: `opens` is its tick, counted from the scene's fade to black (0); `screen` is what is over the screen
  * and `view` what the player sees of it, each by the tick it changes. `held`: the player's own clicks lead to nothing meanwhile.
- * `hidden`: the ticks without a minimap, from the first until it is back. `after`: the layer the place itself has over the screen, if any.
+ * `hidden`: the ticks without a minimap, from the first until it is back with the light. `after`: the layer the place itself has over the screen, if any.
  * `fades`: the scene's own later fades still come for a player who has left it. `replays`: it plays on when their tasks are cancelled.
  */
 const SCENES = {
@@ -57,7 +60,7 @@ const SCENES = {
     at: [2927, 10353], progress: PRISON, start: (s) => click(s, [2926, 10354], "Enter"),
   },
   "the first climb down to Lassar": {
-    ...ARRIVAL, title: "Lassar Undercity", held: true,
+    ...ARRIVAL, ...RIDE, title: "Lassar Undercity",
     at: [2922, 5826], progress: { lassar: { rope: true, ropeTied: true, entered: false } }, start: (s) => click(s, [2922, 5827], "Climb-rope"),
   },
   // Here the gate's scene shows nothing behind the name, which stands on the scene's black until the landing.
@@ -90,7 +93,7 @@ const SCENES = {
 };
 /**
  * A way back in: no title, the landing on 3 and the light on 5 (the boat in 1703, 3886 to 3893, and after the quest in 3285 and
- * 3344; the door after it in 91, 1751, 1827 and 3285).
+ * 3344; the rope in 1703, 15634 to 15641; the door after the quest in 91, 1751, 1827 and 3285).
  */
 const AGAIN = { held: true, hidden: [1, 5], lands: 3, screen: [[0, BLACK], [7, undefined]], view: [[0, DARK], [5, OPEN]] };
 const PRISON_DOOR = {
@@ -107,9 +110,10 @@ const RETURNS = {
     ...AGAIN, ...PRISON_DOOR,
     progress: { ...PAST_THE_CELL, "sucellus-prison-complete": true, "sucellus-prison-gear-returned": true, "sucellus-defeated": true },
   },
+  "a later climb down to Lassar": { ...SCENES["the first climb down to Lassar"], ...AGAIN, title: undefined, progress: { lassar: { rope: true, ropeTied: true, entered: true } } },
 };
 const WAYS = { ...SCENES, ...RETURNS };
-const RIDES = ["the first boat to the Stranglewood", "the door of Ghorrock Prison", ...Object.keys(RETURNS)];
+const RIDES = ["the first boat to the Stranglewood", "the door of Ghorrock Prison", "the first climb down to Lassar", ...Object.keys(RETURNS)];
 /** The tick after a scene's title: its own close, or the scene's next fade. */
 const titleGone = ({ screen }) => screen[screen.findIndex(([, group]) => group === TITLE) + 1][0];
 /** The scenes whose player may click under the black, a tablet too. */
@@ -258,24 +262,46 @@ for (const [name, { title, ticks, opens, lands, hidden, screen, view, fades, rep
   });
 }
 
-// ---- The boat and the prison's door: the player is held under the black ------------------------------------------------------
-/** From `tick` on the player has their minimap; on their feet, they are free to go as well. */
-function letGo(r, tick, what) {
+// ---- The boat, the prison's door and the rope: the player is held under the black, and a tick longer ----------------------------
+/** From `tick` on the player has their minimap; from `free` on, on their feet, they may go as well. */
+function letGo(r, tick, what, free = tick) {
   assert.ok(r.minimap.slice(tick).every(Boolean), `${what}: the minimap ${JSON.stringify(runs(r.minimap))}`);
-  assert.ok(r.held.slice(tick).every((held, i) => !held || !r.alive[tick + i]), `${what}: held ${JSON.stringify(runs(r.held))}`);
+  assert.ok(r.held.slice(free).every((held, i) => !held || !r.alive[free + i]), `${what}: held ${JSON.stringify(runs(r.held))}`);
+}
+const SIDES = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+/** A click on the tile beside the player before `tick`, and the first tick on which they then stand on it (-1: never). */
+async function step(t, name, tick, [dx, dy], length) {
+  let to;
+  const r = await play(t, name, { [tick]: ({ sdk, player }) => {
+    const l = player.getLocation();
+    to = [l.getX() + dx, l.getY() + dy, l.getZ()].join();
+    sdk.client.write.walk(l.getX() + dx, l.getY() + dy);
+  } }, length);
+  return r.where.indexOf(to);
+}
+for (const name of [...RIDES, "Vardorvis' rocks", "the rowboat to the Leviathan"]) {
+  const light = WAYS[name].hidden[1];
+
+  test(`${name}: a click on the light's own tick, ${light}, leads nowhere, and one on the next is a step`, async (t) => {
+    let taken = null;
+    for (const side of SIDES) if (!taken && await step(t, name, light + 1, side, light + 4) === light + 1) taken = side;
+    assert.ok(taken, "a click on the tick after the light is a step on that tick");
+    assert.equal(await step(t, name, light, taken, light + 6), -1, "the same click a tick earlier");
+  });
 }
 for (const name of RIDES) {
   const { screen, view, lands, hidden: [from, until], from: open = CLEAR } = WAYS[name];
-  const every = Array.from({ length: until }, (_, i) => i + 1);
+  const every = Array.from({ length: until + 1 }, (_, i) => i + 1);
+  /** The minimap comes back with the light, the player's feet on the tick after it. */
+  const map = [[0, true], [from, false], [until, true]], feet = [[0, false], [from, true], [until + 1, false]];
 
-  test(`${name}: the minimap and the player's feet are taken from tick ${from} to ${until}, the landing is on ${lands}`, async (t) => {
+  test(`${name}: the minimap is taken from tick ${from} to ${until} and the player's feet until ${until + 1}, the landing is on ${lands}`, async (t) => {
     const r = await play(t, name, {}, until + 6);
     assert.deepEqual([runs(r.screen), runs(r.view)], [screen, view]);
     assert.equal(r.drawn.from, open, "how far the screen was open before the fade");
     if (RETURNS[name]) assert.deepEqual(runs(r.text), [[0, null]], "no title");
     assert.deepEqual([r.where.findIndex((tile) => tile !== r.where[0]), new Set(r.where).size], [lands, 2]);
-    assert.deepEqual(runs(r.minimap), [[0, true], [from, false], [until, true]]);
-    assert.deepEqual(runs(r.held), [[0, false], [from, true], [until, false]]);
+    assert.deepEqual([runs(r.minimap), runs(r.held)], [map, feet]);
     await walks(r, name);
   });
 
@@ -302,10 +328,10 @@ for (const name of RIDES) {
   });
 
   test(`${name}: it goes on as ever when the player's tasks are cancelled on any tick of it`, async (t) => {
-    for (const tick of [...every, until + 1]) {
+    for (const tick of [...every, until + 2]) {
       const what = `${name}, cancelled before tick ${tick}`, r = await play(t, name, { [tick]: cancel }, until + 6);
       assert.deepEqual([runs(r.screen), runs(r.view)], [screen, view], what);
-      assert.deepEqual([runs(r.minimap), runs(r.held)], [[[0, true], [from, false], [until, true]], [[0, false], [from, true], [until, false]]], what);
+      assert.deepEqual([runs(r.minimap), runs(r.held)], [map, feet], what);
     }
   });
 
@@ -317,17 +343,31 @@ for (const name of RIDES) {
       Escape: ({ sdk }) => sdk.client.write.closeModal(),
     };
     for (const [clicked, action] of Object.entries(clicks)) {
-      for (const tick of clicked === "the same again" ? every.slice(0, lands) : [...new Set([1, 2, lands, until - 1])]) {
+      for (const tick of clicked === "the same again" ? every.slice(0, lands) : [...new Set([1, 2, lands, until - 1, until])]) {
         const what = `${name}, ${clicked} before tick ${tick}`, r = await play(t, name, { [tick]: action }, until + 6);
         assert.deepEqual([runs(r.screen), runs(r.view)], [screen, view], what);
         assert.deepEqual(runs(r.text), RETURNS[name] ? [[0, null]] : [[0, null], [5, WAYS[name].title], [13, null]], what);
         assert.deepEqual([r.where.findIndex((tile) => tile !== r.where[0]), new Set(r.where).size], [lands, 2], `${what}: ${JSON.stringify(runs(r.where))}`);
-        assert.deepEqual([runs(r.minimap), runs(r.held)], [[[0, true], [from, false], [until, true]], [[0, false], [from, true], [until, false]]], what);
+        assert.deepEqual([runs(r.minimap), runs(r.held)], [map, feet], what);
         assert.equal(r.sdk.client.read.countInventoryItems(/^Varrock teleport$/), 1, `${what}: the tablet is whole`);
       }
     }
   });
 }
+
+test("the ring of visibility comes off with the light at the foot of the rope, and stays on for a player who has left", async (t) => {
+  for (const name of ["the first climb down to Lassar", "a later climb down to Lassar"]) {
+    const light = WAYS[name].hidden[1], worn = [];
+    const ring = ({ player, core }) => player.getEquipment().getItems()[core.Equipment.RING_SLOT]?.getId() === RING_OF_VISIBILITY;
+    const wear = ({ player, core }) => player.getEquipment().setItem(core.Equipment.RING_SLOT, new core.Item(RING_OF_VISIBILITY, 1));
+    // `play` runs a step before each tick, which finds what the tick before left.
+    const look = Object.fromEntries(Array.from({ length: light + 3 }, (_, i) => [i + 1, (r) => { worn.push(ring(r)); }]));
+    await play(t, name, look, light + 3, wear);
+    assert.deepEqual(runs(worn), [[0, true], [light, false]], name); // 1703: the light and the ring on 11944
+    const left = await play(t, name, { [light]: elsewhere }, light + 3, wear);
+    assert.ok(ring(left), `${name}: taken elsewhere before the light`);
+  }
+});
 
 for (const name of OPEN_SCENES) {
   test(`${name}: a teleport tablet takes the player out from under the title, and they walk about with an open screen`, async (t) => {
@@ -437,17 +477,19 @@ test("the Leviathan's reveal plays to its end when the player's tasks are cancel
   }
 });
 
-test("a player who leaves Vardorvis or the Leviathan right after the landing has the light and their minimap back at once", async (t) => {
+test("Vardorvis' scene and the Leviathan's hold the player from the landing until the tick after the light, and let one who leaves go at once", async (t) => {
   for (const name of ["Vardorvis' rocks", ROWBOAT]) {
     const { lands, hidden: [, until] } = SCENES[name];
     assert.equal(until - lands, 2);
-    for (let tick = lands + 1; tick <= until; tick++) {
+    const stays = await play(t, name, {}, until + 6);
+    assert.deepEqual(runs(stays.held.slice(lands)), [[0, true], [until + 1 - lands, false]], name);
+    await walks(stays, name);
+    for (let tick = lands + 1; tick <= until + 1; tick++) {
       for (const [how, leave] of Object.entries({ taken: elsewhere, struck: strike, cancelled: cancel })) {
         const what = `${name}, ${how} before tick ${tick}`, r = await play(t, name, { [tick]: leave }, how === "struck" ? 62 : until + 8);
-        const gone = how === "cancelled" ? until : how === "struck" ? r.alive.indexOf(false) + 1 : tick;
-        assert.ok(gone >= tick, what);
+        const gone = how === "cancelled" ? until : how === "struck" ? r.alive.indexOf(false) + 1 : Math.min(tick, until);
         if (how === "taken") assert.deepEqual(at(r), VARROCK, what);
-        letGo(r, gone, what);
+        letGo(r, gone, what, how === "cancelled" ? until + 1 : Math.max(gone, tick));
         assert.ok(!r.view.includes(DARK, gone), `${what}: ${JSON.stringify(runs(r.view))}`);
         assert.equal(r.screen.at(-1), undefined, what);
       }
@@ -458,7 +500,7 @@ test("a player who leaves Vardorvis or the Leviathan right after the landing has
 // ---- The prison's guard, its dusk, other layers, a second player ---------------------------------------------------------------
 test("the guard's ambush keeps its own black to its end, however early the player walks into it", async (t) => {
   const name = "the door of Ghorrock Prison", { opens, ticks } = SCENES[name], struckOn = [];
-  for (let start = opens + ticks.lifts; start <= opens + ticks.closes + 2; start++) {
+  for (let start = opens + ticks.lifts + 1; start <= opens + ticks.closes + 2; start++) {
     // The player runs north from the prison's door; five tiles on the guard strikes.
     const r = await play(t, name, {
       [start]: ({ player, sdk }) => { player.setRunning(true); const l = player.getLocation(); sdk.client.write.walk(l.getX(), l.getY() + 6); },
@@ -470,7 +512,7 @@ test("the guard's ambush keeps its own black to its end, however early the playe
     assert.deepEqual(runs(r.screen.slice(struck)), [[0, BLACK], [14, DUSK]], seen);
     assert.equal(r.screen.slice(opens, struck).indexOf(TITLE, ticks.closes), -1, seen);
   }
-  assert.equal(struckOn[0], 18, `the earliest is on the tick after the title closes: ${struckOn}`);
+  assert.equal(struckOn[0], ticks.closes + 2, `the earliest, after a click on the first tick that takes one: ${struckOn}`);
 });
 
 test("the prison's dusk lies over it on every tick between two fades, up to the stairs to the asylum, and stays behind with it", async (t) => {
@@ -558,7 +600,7 @@ test("another fade that comes over the black of a way back in, or of a boss's sc
         const r = await play(t, name, { [tick]: (run) => { fadeOver(run); if (leaves) elsewhere(run); } }, until + 6);
         const what = `${name}, before tick ${tick}${leaves ? ", then taken elsewhere" : ""}`;
         assert.deepEqual([r.screen.slice(tick).every((group) => group === BLACK), r.view.slice(tick).every((seen) => seen === DARK)], [true, true], `${what}: ${JSON.stringify(runs(r.screen))} ${JSON.stringify(runs(r.view))}`);
-        letGo(r, leaves ? tick : until, what);
+        letGo(r, leaves ? tick : until, what, leaves ? tick : until + 1);
       }
     }
   }
@@ -574,6 +616,16 @@ test("a title is only on the screen of the player it is for", async (t) => {
     assert.ok(other.player.getLocation().equals(feet), `${name}: they stand where they stood`);
     await walks(other, name);
     other.player.moveTo(new other.core.Location(...VARROCK));
+  }
+});
+
+test("Vardorvis can be attacked from the tick after the light on, and not before", async (t) => {
+  const name = "Vardorvis' rocks", light = SCENES[name].hidden[1];
+  const attack = ({ sdk }) => sdk.client.write.interactNpc(sdk.client.read.getNearbyNpcs({ radius: 20 }).find((npc) => npc.id === QUEST_VARDORVIS).index, "Attack");
+  for (const [tick, taken] of [[light - 1, false], [light, false], [light + 1, true]]) {
+    let target;
+    await play(t, name, { [tick]: attack, [light + 2]: ({ player }) => { target = player.getCombat().getTarget()?.getId(); } }, light + 2);
+    assert.equal(target, taken ? QUEST_VARDORVIS : undefined, `clicked before tick ${tick}`);
   }
 });
 
@@ -596,18 +648,28 @@ const LEAVES = {
   // Server.gracefulShutdown: the plugins' own stop, then the saves; nobody is logged out first.
   "has their server stop": ({ player, core }) => { PluginManager.emitServerShutdown({ timestamp: Date.now() }); core.World.getRemovePlayerQueue().push(player); },
 };
+test("a player who leaves the world on one of the ways in is not landed", async (t) => {
+  for (const name of RIDES) {
+    for (const [how, leave] of Object.entries(LEAVES)) {
+      const r = await play(t, name, { 2: leave }), from = at(r);
+      assert.equal(r.player.isRegistered(), false, name);
+      await r.ticks(WAYS[name].hidden[1]);
+      assert.deepEqual(at(r), from, `${name}: a player who ${how}`);
+    }
+  }
+});
 for (const [how, leave] of Object.entries(LEAVES)) {
   test(`a player who ${how} in one of these scenes comes back to an open screen, and walks`, async (t) => {
     for (const name of Object.keys(WAYS)) {
       const { opens, ticks, lands, hidden } = WAYS[name];
       const every = SCENES[name] ? titleTicks(name) : [];
-      const when = name === ROWBOAT ? Array.from({ length: hidden[1] }, (_, i) => i + 1)
-        : RIDES.includes(name) ? [1, 2, hidden[1] - 2, hidden[1] - 1, hidden[1]]
-        : how === "has their server stop" ? every.filter((_, i) => i % 3 === 0 || i === every.length - 1) : [opens + ticks.name, opens + ticks.wiped, ...(ticks === BOSS && lands ? [lands + 1, lands + 2] : [])];
+      const when = name === ROWBOAT ? Array.from({ length: hidden[1] + 1 }, (_, i) => i + 1)
+        : RIDES.includes(name) ? [1, 2, hidden[1] - 2, hidden[1] - 1, hidden[1], hidden[1] + 1]
+        : how === "has their server stop" ? every.filter((_, i) => i % 3 === 0 || i === every.length - 1) : [opens + ticks.name, opens + ticks.wiped, ...(ticks === BOSS && lands ? [lands + 1, lands + 2, lands + 3] : [])];
       for (const tick of when) {
         const what = `${name}, before tick ${tick}`;
         let back;
-        const r = await play(t, name, { [tick]: (run) => { back = save(run.player); leave(run); } });
+        const r = await play(t, name, { [tick]: (run) => { back = save(run.player); leave(run); } }, tick + 4);
         assert.equal(r.player.isRegistered(), false, what);
         assert.equal(leviathans(r), 0, `${what}: the reveal's Leviathan goes with them`);
         const again = await back(t, name);

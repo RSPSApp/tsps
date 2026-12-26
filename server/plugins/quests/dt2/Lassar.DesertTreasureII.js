@@ -4,11 +4,11 @@
  * hands this module its Lassar objects, items, doors, dialogue steps and ticks. The fight itself is
  * the Whisperer boss plugin's, started for a quest player through "whisperer:quest-eligible".
  */
-const { died, aboard, onTheWay } = require("../../world/Landing");
+const { died, onTheWay } = require("../../world/Landing");
 const { ownsAnywhere } = require("../OwnedItems.Quests");
 
 module.exports = function registerLassar(api, ctx) {
-  const { LASSAR, setLassar, has, talk, nextTicks, showChapterTitle, statement } = ctx;
+  const { LASSAR, setLassar, has, talk, nextTicks, startRide, showChapterTitle, statement } = ctx;
   const core = api.core;
   const I = core.ItemIdentifiers, N = core.NpcIdentifiers;
   const inChapter = (p) => ctx.inChapter(p, "whisperer");
@@ -84,7 +84,6 @@ module.exports = function registerLassar(api, ctx) {
   }
 
   // ---- Arrival: Prescott's rope, the sinkhole and the ring -----------------------------------
-  const descending = new WeakSet();
   function tieRope(p) {
     const state = stateOf(p);
     if (state.ropeTied || !has(p, I.VERY_LONG_ROPE)) return false;
@@ -100,35 +99,17 @@ module.exports = function registerLassar(api, ctx) {
   function askToDescend(p) {
     yesNo(p, "Climb down the rope?", () => descend(p));
   }
-  // rsprox 1703, 240388-240600 (ticks 11926-11946): the first descent fades, shows the Lassar Undercity
-  // title at +3 and lands at +16, still black; at +18 the ring is taken, the minimap is back and the title
-  // lifts its black. A later climb (291096-291351, ticks 15628-15641) has no title: the fade, the landing at
-  // +3, the fade in at +5 and the overlay gone at +7.
-  const FIRST_DESCENT = { land: 16, done: 18 }, RETURN_DESCENT = { land: 3, fadeIn: 5, done: 7 };
+  // rsprox 1703: the first climb (ticks 11926-11946) is under the title "Lassar Undercity", a later one (15628-15641) has none.
   function descend(p) {
     const state = stateOf(p);
-    if (descending.has(p) || !state.ropeTied) return;
-    descending.add(p);
-    const first = !state.entered;
-    const timing = first ? FIRST_DESCENT : RETURN_DESCENT;
-    freeze(p, true);
-    fade(p, true);
-    minimap(p, true);
-    let onRope = aboard(p);
-    if (first) nextTicks(p, 3, () => showChapterTitle(p, "Lassar Undercity", () => onRope(), { place: true }));
-    nextTicks(p, timing.land, () => {
-      if (!onRope()) return; // the title has opened the screen for them
-      p.moveTo(new core.Location(ARRIVAL[0], ARRIVAL[1], 0));
-      update(p, { entered: true, inShadow: false, sanity: 100 });
-      onRope = onTheWay(p); // they are down, and may walk about under the end of the title
-    });
-    if (!first) nextTicks(p, timing.fadeIn, () => { fade(p, false); minimap(p, false); });
-    nextTicks(p, timing.done, () => {
-      descending.delete(p);
-      freeze(p, false);
-      minimap(p, false);
-      if (!first) sender(p).closeSubInterface?.(OVERLAY);
-      stripRing(p);
+    if (!state.ropeTied) return;
+    startRide(p, {
+      title: state.entered ? null : "Lassar Undercity",
+      land: () => {
+        p.moveTo(new core.Location(ARRIVAL[0], ARRIVAL[1], 0));
+        update(p, { entered: true, inShadow: false, sanity: 100 });
+      },
+      lit: () => stripRing(p), // 11944
     });
   }
   function ringSlot() { return core.Equipment?.RING_SLOT ?? 12; }

@@ -10,6 +10,7 @@ before(async () => {
 
 const { PluginManager } = require('../dist/plugins/PluginManager');
 const freeToAct = require('./free-to-act.cjs');
+const noTrade = () => ({ getState() {}, closeTrade() {} });
 const { withRolls } = require('./helpers/roll-hit.cjs');
 const apiMethods = new Set(Object.keys(PluginManager.createApi('QuestTest')));
 const questTestButtons = new Map();
@@ -7110,7 +7111,7 @@ test('Desert Treasure II starts the Vardorvis trail through Elissa, Barus, the b
         deleteNumber: (id, amount) => counts.set(id, Math.max(0, (counts.get(id) ?? 0) - amount)),
         adds: (id, amount) => counts.set(id, (counts.get(id) ?? 0) + amount),
       }),
-      getPacketSender: () => new Proxy({}, { get: () => () => {} }), getDialogueManager: () => ({ startDialogues() {}, reset() {} }), performAnimation() {},
+      getPacketSender: () => new Proxy({}, { get: () => () => {} }), getDialogueManager: () => ({ startDialogues() {}, reset() {} }), performAnimation() {}, getTrading: noTrade,
       moveTo(location) { this.location = location; },
       sendMessage() {},
     };
@@ -7529,7 +7530,7 @@ test('DT2 enters the barricaded house through its ruins scene and restores Kason
       getPacketSender:()=>new Proxy({}, {get:()=>()=>{}}), getMovementQueue:()=>({reset(){}}),
       getPrivateArea:()=>attrs.get('desert-treasure-ii:stranglewood-hideout'), moveTo(tile){this.tile=tile;},
       getLocation(){ return this.tile ?? new api.core.Location(1201,3396,0); },
-      sendMessage:text=>messages.push(text), getUsername:()=> 'ruins-check' };
+      sendMessage:text=>messages.push(text), getUsername:()=> 'ruins-check', getTrading:noTrade };
     const messages = [];
     quest.setStage(player,7);
     const actor = {isPlayer:()=>true,getAsPlayer:()=>player}, area = handlers.area[0];
@@ -7627,7 +7628,7 @@ test('Desert Treasure II requires Kasonde dialogue and the full three-minute hid
     const p = {
       getAttribute: (key) => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value),
       getUsername: () => 'dt2-defence-test', getDisplayName: () => 'dt2-defence-test', getAsPlayer() { return this; }, isPlayer: () => true,
-      getPacketSender: () => sender, getMovementQueue: () => ({ reset() {} }), performAnimation: (anim) => anims.push(anim.getId?.() ?? anim.id),
+      getPacketSender: () => sender, getMovementQueue: () => ({ reset() {} }), getTrading: noTrade, performAnimation: (anim) => anims.push(anim.getId?.() ?? anim.id),
       setEnteredAmountAction: (action) => { amountAction = action; }, getEnteredAmountAction: () => amountAction,
       getInventory: () => ({ adds: (id, n) => items.set(id, (items.get(id) ?? 0) + n), deleteNumber: (id, n) => items.set(id, (items.get(id) ?? 0) - n),
         getAmount: (id) => items.get(id) ?? 0, getFreeSlots: () => 20 }),
@@ -11352,6 +11353,12 @@ function lassarHarness() {
     talk: (_p, npcId, variant) => talks.push({ npcId, variant }),
     nextTicks: (_p, ticks, action) => timers.push({ at: now + ticks, action }),
     showChapterTitle: (_p, text) => titles.push(text),
+    // The landing and the light; the black, the minimap and the hold are in dt2-chapter-title-screen.test.cjs, tick by tick.
+    startRide: (_p, { title, land, lit }) => {
+      const landing = title ? 16 : 3;
+      if (title) titles.push(title);
+      timers.push({ at: now + landing, action: land }, { at: now + landing + 2, action: lit });
+    },
     statement: (_p, text) => dialogues.push([{ kind: 'statement', args: [text] }]),
     doubleItemStatement: (_p, first, second, text) => dialogues.push([{ kind: 'double', args: [first, second, text] }]),
     markBossStarted: () => { flags.bossStarted = true; },
@@ -11399,7 +11406,6 @@ test('DT2 Lassar: Prescott needs no Ramarno step, and the rope, descent and ring
   assert.equal(h.prompts.at(-1).title, 'Climb down the rope?', 'asked straight after the rope is attached (1703, 11923)');
   h.equipment[12] = { getId: () => I.RING_OF_VISIBILITY };
   h.answer(h.prompts.at(-1), 'Yes.');
-  assert.equal(h.varbits.get(6719), 2, 'the minimap is hidden for the descent');
   h.advance(3);
   assert.deepEqual(h.titles, ['Lassar Undercity']);
   h.advance(12);
@@ -11410,7 +11416,6 @@ test('DT2 Lassar: Prescott needs no Ramarno step, and the rope, descent and ring
   h.advance(2);
   assert.equal(player.unequipped, 12);
   assert.equal(h.messages.at(-1), 'A strange magic rips your ring of visibility from your finger.');
-  assert.equal(h.varbits.get(6719), 0);
   const wear = { player, item: { getId: () => I.RING_OF_VISIBILITY }, allow: null };
   for (const handler of h.handlers.canEquip) handler(wear);
   assert.equal(wear.allow, false);
@@ -11428,7 +11433,6 @@ test('DT2 Lassar: Prescott needs no Ramarno step, and the rope, descent and ring
   assert.deepEqual([player.location.getX(), player.location.getY()], [2588, 6435]);
   h.advance(4);
   assert.deepEqual(h.titles, ['Lassar Undercity'], 'the title only on the first descent');
-  assert.equal(h.varbits.get(6719), 0);
 });
 
 test('DT2 Lassar: puddles and the fragment switch realms on the recorded tiles; sanity waits before it returns', () => {
@@ -12184,7 +12188,7 @@ test('Desert Treasure II Ghorrock cell, escape and odd-key gate follow rsprox 17
     getSkillManager: () => ({ getCurrentLevel: () => 99, getMaxLevel: () => 99 }),
     getDialogueManager: () => ({ reset() {}, startDialogues() {}, isActive: () => false }),
     getMovementQueue: () => ({ reset() { return this; }, setBlockMovement() {}, addSteps(location) { player.location = location; } }),
-    performGraphic() {}, performAnimation() {}, setUntargetable() {},
+    performGraphic() {}, performAnimation() {}, setUntargetable() {}, getTrading: noTrade,
     getPacketSender: () => new Proxy({}, { get: (_t, prop) => prop === 'sendVarbit' ? (id, value) => varbits.set(id, value) : () => {} }),
     getEquipment: () => ({ getAmount: () => 0, getItems: () => [], setItems() {}, refreshItems() {}, capacity: () => 14 }),
     getInventory: () => ({ getAmount: (id) => inventory.get(id) ?? 0,

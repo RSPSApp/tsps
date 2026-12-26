@@ -178,17 +178,15 @@ export class RenderDataWorkerPool {
     /**
      * A square's full build goes to the worker that built it last if that one is free (it may still
      * hold the packed chunks), else to the next free one: squares differ tenfold in build time, so
-     * any fixed share leaves workers idle while a teleport waits. Its loc updates run after it, on
-     * the same worker, to find those chunks.
+     * any fixed share leaves workers idle while a teleport waits. Builds of one square run in turn:
+     * a loc update or a repeat (a loc changed meanwhile) finds the chunks of the one before it.
      */
     private runSquare<T>(task: (worker: RenderDataWorkerThread) => Promise<T>, id: number, locOnly: boolean): Promise<T> {
-        if (locOnly) {
-            const build = this.squareBuilds.get(id);
-            if (build) return build.then(() => this.runSquare(task, id, true));
-        }
+        const before = this.squareBuilds.get(id);
+        if (before) return before.then(() => this.runSquare(task, id, locOnly));
         const owner = this.squareOwners.get(id);
-        if (owner && (locOnly || !owner.runningTasks?.length)) return this.runPinned(task, owner);
-        const run = Promise.resolve(this.pool.queue((worker) => {
+        const pinned = owner && (locOnly || !owner.runningTasks?.length);
+        const run = pinned ? this.runPinned(task, owner) : Promise.resolve(this.pool.queue((worker) => {
             const descriptor = this.descriptors.get(worker);
             this.squareOwners.delete(id);
             if (descriptor) this.squareOwners.set(id, descriptor);

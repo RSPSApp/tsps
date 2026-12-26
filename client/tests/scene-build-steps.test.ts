@@ -256,11 +256,22 @@ test("a slow square never makes another wait while a worker is free", async () =
     await slow;
     assert.equal(await f.load(4, "d2"), "d2");
     assert.equal(f.log.at(-1), "second d2", "a square goes back to the worker that has its chunks");
-    const busy = f.load(4, "d3", { held: true });
+    const other = f.load(5, "e", { held: true });
+    const again = [f.load(4, "d3", { held: true }), f.load(4, "d4")];
     await f.settle();
-    await f.load(4, "d4");
-    assert.deepEqual(f.log.slice(-2), ["second d3", "first d4"], "unless that one is busy");
+    assert.deepEqual(f.log.slice(-2), ["first e", "second d3"]);
+    f.finish("e");
+    await other;
+    await f.settle();
+    assert.equal(f.log.at(-1), "second d3", "a repeat waits for the build that has its chunks, though a worker is free");
     f.finish("d3");
+    await Promise.all(again);
+    assert.equal(f.log.at(-1), "second d4");
+    const busy = f.load(4, "f", { held: true });
+    await f.settle();
+    await f.load(3, "c2");
+    assert.equal(f.log.at(-1), "first c2", "a square whose worker is busy with another goes to a free one");
+    f.finish("f");
     await busy;
 });
 

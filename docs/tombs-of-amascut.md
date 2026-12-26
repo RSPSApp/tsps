@@ -882,12 +882,15 @@ kneeling Warden rises. If that hit kills it, it stays down: the other one has be
 
 **Penetration.** An obelisk hit turns the protection prayers off, with "You've been injured and can't use protection
 prayers!" (a plain game message), and takes 30% of the current Defence, rounded down: 124 to 87 (`227/00553` 11013), 116
-to 82 (`01753` 7126 and 7297; `01759` 4894 and 10952), 117 to 82 (`01852`, seven times) and 107 to 75 (24587). No other
-skill falls. That is 15 of 16 hits, 14 with skull bombs and one with the beams, all Leagues V: no main-game recording has the
-invocation on, and the Wiki says "lower defence level" without a number. The sixteenth hit came at 82, five ticks after
-another, and took nothing (`01852` 19994). Ours therefore takes nothing from a Defence that is already below the raider's
-own level, and lets lightning and the windmill do the same as the other two. A second hit on the next tick has no line
-(`01753` 7127, `01852` 19990).
+to 82 (`01753` 7126 and 7297; `01759` 4894 and 10952), 117 to 82 (`01852`, seven times) and 107 to 75 (24587). That is 15 of
+16 hits, all Leagues V: no main-game recording has the invocation on, and the Wiki says "lower defence level" without a
+number. The sixteenth hit came at 82, five ticks after another, and took no Defence (`01852` 19994), so ours takes nothing
+from a Defence that is already below the raider's own level.
+All 16 also take 30% of the current Prayer points, rounded down, which the Wiki doesn't name: 85 to 60 (`00553` 11013). With
+Deadly Prayers its fifth of the damage goes on top, the 30% being of the points before it: 69 to 43 by a hit of 32 (`01753`
+7126). No other skill falls. Of the 16, 11 are skull bombs, 3 the windmill (`01759` 4894, `01852` 20245 and 24909) and 2 the
+beams (`00553` 11013, `01852` 25020); that lightning does the same is ours. Two of its strikes one tick apart, and one that
+does no damage, aren't recorded: ours takes both levels at each.
 
 **Left out of this section, with the reason:**
 

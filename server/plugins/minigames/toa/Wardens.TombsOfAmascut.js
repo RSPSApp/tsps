@@ -169,7 +169,7 @@ const DAMAGE = {
   BEAM: [15, 18], WINDMILL: [12, 14], BOMB: [9, 14], LIGHTNING: [9, 12], PENETRATION: 2,
   BLADES: [11, 17], THUNDER: [7, 12], SLAM: [9, MAX_HIT.FINAL],
 };
-/** Penetration: the share of the current Defence an obelisk hit takes (see `penetrate`). */
+/** Penetration: the share of the current Defence and Prayer an obelisk hit takes (see `penetrate`). */
 const PENETRATION_DRAIN = 0.3;
 const BALL = { elidinis: { SOLO: 18, PARTY: 12 }, tumeken: { SOLO: 12, PER_EXTRA: 0.26, SPLIT: 3 } };
 
@@ -546,22 +546,23 @@ class WardenRoomBase extends Raid.Room {
   }
 
   /**
-   * What Penetration adds to an obelisk hit: the protection prayers go off and 30% of the current Defence, rounded down,
-   * is lost (227/00553 11013, 124 to 87; 227/01753 7126, 116 to 82): 15 of 16 hits, all Leagues V. The Wiki says "lower
-   * defence level" and gives no number. The sixteenth came at 82, five ticks after another, and took nothing (227/01852
-   * 19994), so ours leaves a Defence below the raider's own level alone. A second hit on the next tick has no line of its
-   * own (227/01753 7127, 227/01852 19990).
+   * What Penetration adds to an obelisk hit: the protection prayers go off and 30% of the current Defence and of the
+   * current Prayer points is lost, each rounded down (227/00553 11013: 124 to 87 and 85 to 60). All Leagues V; the Wiki
+   * says "lower defence level", without a number and without the Prayer. The hits: 11 skull bombs, 3 of the windmill and 2
+   * of the beams. Lightning doing the same is ours.
+   * - Prayer: 16 of 16 hits, before Deadly Prayers takes its fifth of the damage (227/01753 7126: 69 to 43, 20 and 6 of 32).
+   * - Defence: 15 of 16. The sixteenth came at 82, five ticks after another, and took none (227/01852 19994), so ours leaves
+   *   a Defence below the raider's own level alone.
    */
   penetrate(player) {
     const { PrayerHandler, Skill } = Shared.core();
     for (const prayer of PrayerHandler.PROTECTION_PRAYERS) PrayerHandler.deactivatePrayer(player, prayer);
-    const now = Shared.cycle();
-    if (now - (this.penetratedAt.get(player) ?? -Infinity) > 1) player.sendMessage("You've been injured and can't use protection prayers!");
-    this.penetratedAt.set(player, now);
     player.getCombat().getPrayerBlockTimer().start(5);
+    player.sendMessage("You've been injured and can't use protection prayers!");
     const skills = player.getSkillManager();
-    const defence = skills.getCurrentLevel(Skill.DEFENCE);
-    if (defence >= skills.getMaxLevel(Skill.DEFENCE)) skills.decreaseCurrentLevel(Skill.DEFENCE, Math.floor(defence * PENETRATION_DRAIN), 0);
+    const drain = (skill) => skills.decreaseCurrentLevel(skill, Math.floor(skills.getCurrentLevel(skill) * PENETRATION_DRAIN), 0);
+    drain(Skill.PRAYER);
+    if (skills.getCurrentLevel(Skill.DEFENCE) >= skills.getMaxLevel(Skill.DEFENCE)) drain(Skill.DEFENCE);
   }
 
   /** Throws a player one tile (two if need be) off something landing on them. */
@@ -591,8 +592,6 @@ class WardensRoom extends WardenRoomBase {
     this.ancientHaste = settings.isActive("ANCIENT_HASTE");
     this.acceleration = settings.isActive("ACCELERATION");
     this.penetration = settings.isActive("PENETRATION");
-    /** player -> the cycle of their last obelisk hit under Penetration. */
-    this.penetratedAt = new WeakMap();
     this.phase = 0;
     this.ready = new Set();
     this.readyDeadline = -1;

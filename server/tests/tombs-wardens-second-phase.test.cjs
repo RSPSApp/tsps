@@ -1,7 +1,7 @@
 // Run after `yarn build`: node --test tests/tombs-wardens-second-phase.test.cjs
 // Tombs of Amascut, the Wardens' second phase.
-// - Penetration: a hit from the obelisk turns the protection prayers off and takes 30% of the current Defence (rsprox
-//   227/00553, 01753, 01759, 01852, all Leagues V).
+// - Penetration: a hit from the obelisk turns the protection prayers off and takes 30% of the current Defence and Prayer
+//   (rsprox 227/00553, 01753, 01759, 01852, all Leagues V).
 // - A Warden killed as its core goes back into it stays down: the other one has already been restored.
 // Real engine: every plugin loaded, real logins, the raid's own rooms and World ticks.
 process.env.DISABLE_PLAYER_BOTS = "1";
@@ -101,13 +101,13 @@ async function secondPhase(t, size, invocations = []) {
 const level = ({ player }, name) => player.getSkillManager().getCurrentLevel(core.Skill[name]);
 const praying = ({ player }) => TombsShared.isProtected(player, "magic");
 
-/** Full hitpoints and prayer, `defence` as it stands, protected from magic. */
-function ready(client, defence) {
+/** Full hitpoints, `defence` and `prayer` as they stand, protected from magic. */
+function ready(client, defence, prayer = 99) {
   const { player, lines } = client;
   const { PrayerHandler, Skill } = core;
   player.getCombat().getPrayerBlockTimer().stop();
   player.setHitpoints(99);
-  player.getSkillManager().setCurrentLevel(Skill.PRAYER, 99, false).setCurrentLevel(Skill.DEFENCE, defence, false);
+  player.getSkillManager().setCurrentLevel(Skill.PRAYER, prayer, false).setCurrentLevel(Skill.DEFENCE, defence, false);
   PrayerHandler.activatePrayerPrayerId(player, PrayerHandler.PROTECT_FROM_MAGIC);
   assert.ok(praying(client), "prays");
   lines.length = 0;
@@ -126,14 +126,16 @@ const ATTACKS = {
 };
 
 for (const [name, aim] of Object.entries(ATTACKS)) {
-  test(`Penetration: the obelisk's ${name} takes 30% of the Defence and the protection prayers`, async (t) => {
+  test(`Penetration: the obelisk's ${name} takes 30% of the Defence and Prayer, and the protection prayers`, async (t) => {
     const { room, party: [client] } = await secondPhase(t, 1, ["PENETRATION"]);
     // 99 is ours; the others are live's, on the tick of the hit.
-    for (const [from, to] of [[124, 87], [117, 82], [116, 82], [107, 75], [99, 70]]) {
+    for (const [from, to, prayer, left] of [[124, 87, 85, 60], [117, 82, 50, 35], [116, 82, 69, 49], [107, 75, 33, 24], [99, 70, 99, 70]]) {
       const attack = aim(room, client);
-      ready(client, from);
+      ready(client, from, prayer);
       attack();
       assert.deepEqual([level(client, "DEFENCE"), praying(client)], [to, false], `${from} to ${to}`);
+      // The beam and the windmill come a tick or more later: the prayer may have used up a point by then.
+      assert.ok(level(client, "PRAYER") === left || (/beam|windmill/.test(name) && level(client, "PRAYER") === left - 1), `Prayer ${prayer} to ${level(client, "PRAYER")}`);
       assert.deepEqual(client.lines.filter((line) => /protection prayers/.test(line)), [INJURED], "the line, once");
       assert.deepEqual(["ATTACK", "STRENGTH", "RANGED", "MAGIC"].map((skill) => level(client, skill)), [99, 99, 99, 99], "and nothing else");
       ticks(4);
@@ -146,21 +148,40 @@ for (const [name, aim] of Object.entries(ATTACKS)) {
 const bomb = (room, client) => { room.explodeSkullBomb(client.player.getLocation()); return level(client, "DEFENCE"); };
 const said = ({ lines }) => lines.filter((line) => /protection prayers/.test(line)).length;
 
-test("Penetration: a Defence already taken down falls no further until it is restored", async (t) => {
+test("Penetration: a Defence already taken down falls no further until it is restored, the Prayer does", async (t) => {
   const { room, party: [client] } = await secondPhase(t, 1, ["PENETRATION"]);
   const { player } = client;
   place(client, OBELISK.x, OBELISK.y - 6);
-  ready(client, 117);
-  assert.deepEqual([bomb(room, client), said(client)], [82, 1]);
+  ready(client, 117, 59);
+  assert.deepEqual([bomb(room, client), level(client, "PRAYER"), said(client)], [82, 42, 1]);
   ticks(1);
-  assert.deepEqual([bomb(room, client), said(client)], [82, 1], "a hit on the next tick has no line (227/01753 7127)");
+  assert.deepEqual([bomb(room, client), level(client, "PRAYER"), said(client)], [82, 30, 2], "one tick after the first (ours: not recorded)");
   player.setHitpoints(99);
   ticks(4);
-  assert.deepEqual([bomb(room, client), said(client)], [82, 2], "five ticks after the first it has (227/01852 19994)");
+  assert.deepEqual([bomb(room, client), level(client, "PRAYER"), said(client)], [82, 21, 3], "five ticks after the first it has the line and takes Prayer, but no Defence (227/01852 19994)");
   // Something that raises it (82 to 107 in the recordings) puts it in reach again.
   player.getSkillManager().setCurrentLevel(core.Skill.DEFENCE, 107, false);
   ticks(3);
-  assert.deepEqual([bomb(room, client), said(client)], [75, 3], "227/01852 24587");
+  assert.deepEqual([bomb(room, client), said(client)], [75, 4], "227/01852 24587");
+});
+
+test("Penetration with Deadly Prayers: 30% of the points before the hit, and a fifth of the damage, at every hit", async (t) => {
+  const { room, party: [client] } = await secondPhase(t, 1, ["PENETRATION", "DEADLY_PRAYERS"]);
+  const { player } = client;
+  place(client, OBELISK.x, OBELISK.y - 6);
+  const land = () => { const from = player.getHitpoints(); ticks(1); return Math.floor((from - player.getHitpoints()) / 5); };
+  for (let i = 0; i < 20; i++) {
+    ready(client, 116, 69);
+    bomb(room, client);
+    const first = land();
+    assert.ok(first > 0, "it lands on the next tick");
+    const left = 69 - 20 - first;
+    assert.equal(level(client, "PRAYER"), left, "227/01753 7126: 69 to 43 by a hit of 32");
+    bomb(room, client);
+    const second = land();
+    assert.equal(level(client, "PRAYER"), left - Math.floor(left * 0.3) - second, "and the next one from what is left");
+    ticks(2);
+  }
 });
 
 test("Penetration: each raider loses only their own, from whatever Defence they have", async (t) => {
@@ -172,7 +193,8 @@ test("Penetration: each raider loses only their own, from whatever Defence they 
   ready(second, 1);
   ready(away, 117);
   room.explodeSkullBomb(first.player.getLocation());
-  assert.deepEqual([first, second, away].map((client) => [level(client, "DEFENCE"), praying(client), said(client)]), [[82, false, 1], [1, false, 1], [117, true, 0]]);
+  assert.deepEqual([first, second, away].map((client) => [level(client, "DEFENCE"), level(client, "PRAYER"), praying(client), said(client)]),
+    [[82, 70, false, 1], [1, 70, false, 1], [117, 99, true, 0]]);
   // The one beside the blast walks into the next one: their first, with a line of its own.
   ticks(1);
   place(away, OBELISK.x, OBELISK.y - 6);
@@ -184,7 +206,7 @@ test("Penetration off: an obelisk hit only hurts", async (t) => {
   const { room, party: [client] } = await secondPhase(t, 1);
   place(client, OBELISK.x, OBELISK.y - 6);
   ready(client, 117);
-  assert.deepEqual([bomb(room, client), said(client), praying(client)], [117, 0, true]);
+  assert.deepEqual([bomb(room, client), level(client, "PRAYER"), said(client), praying(client)], [117, 99, 0, true]);
   ticks(1);
   assert.ok(client.player.getHitpoints() < 99);
 });

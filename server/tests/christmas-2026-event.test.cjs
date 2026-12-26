@@ -11,6 +11,7 @@ const { PlayerSession } = require("../dist/net/PlayerSession");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
 const { MultiChatboxPrompt } = require("../dist/game/model/menu/MultiChatboxPrompt");
 const { setWindow } = require("./helpers/event-window.cjs");
+const { unlockLine, unlockLines } = require("./helpers/holiday-unlock-lines.cjs");
 const Progress = require("../plugins/world/seasonal/Progress.ChangeOfClaus");
 const Scene = require("../plugins/world/seasonal/Scene.ChangeOfClaus");
 const Actors = require("../plugins/world/seasonal/Actors.ChangeOfClaus");
@@ -548,8 +549,12 @@ test("the start and the end of the event say and show what live does", async t =
   const DONE = { stage: STAGE.RETREAT, decorations: 15, delivered: 7, dusted: 7, briefed: true };
   const received = ["Wrapping paper", "Pyjama top", "Pyjama bottoms"].map(name => "You've received a holiday item: " + red(name));
   const ending = ["You've completed the Christmas event: " + LINK, red("All current and previous Christmas event rewards have been unlocked at Diango in Draynor village.")];
-  const lastYear = ["Jad jumper", "Beer belly sweater", "Christmas dinner", "Lovley jubbly bib"].map(name => `You've unlocked a holiday item: ${red(name)} - collect it from Diango.`);
-  for (const [had, unlocks] of [[[], lastYear], [["xmas25_bib", "xmas25_christmas_dinner", "xmas25_beer_belly_sweater", "xmas25_contest_jumper"], []], [["xmas25_contest_jumper"], lastYear.slice(1)]]) {
+  const lastYear = ["Jad jumper", "Beer belly sweater", "Christmas dinner", "Lovley jubbly bib"].map(unlockLine);
+  const { UNLOCKS, COSMETICS } = require("../plugins/world/seasonal/Rewards.ChristmasDinner");
+  const older = UNLOCKS.filter(symbol => !COSMETICS.includes(symbol));
+  // The videos' player had all but last year's four; somebody new to Christmas events hears of every earlier item.
+  for (const [had, unlocks] of [[older, lastYear], [[...UNLOCKS], []], [[...older, "xmas25_contest_jumper"], lastYear.slice(1)],
+    [[], [...lastYear, ...unlockLines(core.CacheDefinitions, older)]]]) {
     const f = fixture(t, DONE), sender = f.player.getPacketSender(), sent = {};
     f.player.setAttribute("holiday-rewards:unlocked", had);
     const part = uid => ["event_title", "event_model", "event_type_model"].find(name => core.CacheDefinitions.getComponentId("eventscroll:" + name) === uid);

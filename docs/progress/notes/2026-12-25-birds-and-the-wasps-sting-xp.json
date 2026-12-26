@@ -1,8 +1,0 @@
-{
-  "item": "Quests/The Birds and the Wasps",
-  "note": "2026-12-25, branch fix/the-birds-and-the-wasps-rsprox-parity: a sting is 1.5 Hunter XP and a killer sting 2.5 (Wiki), so the whole points shown go 1, 2, 1, 2 on from one Catch to the next (rsprox.com 40b873ba t2847-2987). It was 1, then 2, starting again at each Catch. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/birdsandthewasps/Wasps.BirdsAndTheWasps.js",
-    "server/tests/birds-and-the-wasps-parity.test.cjs"
-  ]
-}

@@ -1,4 +1,0 @@
-{
-  "item": "Quests/In Aid of the Myreque",
-  "note": "2026-12-25, branch fix/in-aid-of-the-myreque-rsprox-parity: Breaking up the tomb's boards, casting Lvl-1 Enchant on the rod and dipping it in the Salve hold the player until their box is up, as live does (its `busy` varbit is 1 meanwhile: rsprox.com f46dc50168b44648b4c41aea7090c7d0 t8108-8111, t8196-8204, t8283-8286). The player could walk off while the work went on, and it was finished wherever they were, dead or teleported too. Now a walk does nothing, and a death, a teleport, a forced move or a logout ends the work with nothing changed; the stage, 410 from the cast on, goes back to 400, also when a Magic boost has run out by the end."
-}

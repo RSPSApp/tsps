@@ -93,6 +93,9 @@ function areaClass() {
   const { PrivateArea, Boundary } = Shared.core();
   const { TOMBS_REGION, TOMBS_PLANES } = Shared;
   AreaClass = class TombsOfAmascutArea extends PrivateArea {
+    /** Whatever opened it (a chat option runs as no plugin): Deadman knows a raid by it. */
+    pluginName = "TombsOfAmascut";
+
     constructor(raid) {
       super(TOMBS_PLANES.map((z) =>
         new Boundary(TOMBS_REGION.minX, TOMBS_REGION.maxX, TOMBS_REGION.minY, TOMBS_REGION.maxY, z)));
@@ -415,6 +418,15 @@ class Room {
 
   damageFactor() {
     return this.raid.damageFactor(this.pathLevel());
+  }
+
+  /**
+   * The same with the path level's part on top of the cap instead of under it: the fire and the other elements in Akkha's
+   * room, Ba-Ba's boulders and her rock in a party. On live Kephri's fireball and Zebak's volley stay under the one cap
+   * (docs/tombs-of-amascut.md, "The cap on damage").
+   */
+  damageFactorPastCap() {
+    return this.raid.damageFactor(0) + (pathFactor(this.pathLevel()) - 1);
   }
 
   maxHit(base) {
@@ -1974,7 +1986,6 @@ module.exports = {
   ATTR_RAID,
   Room,
   Raid,
-  pathFactor,
   registerRoom,
   onRaidArea,
   suppressBossTableDrops,

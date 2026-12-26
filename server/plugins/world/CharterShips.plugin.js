@@ -21,6 +21,9 @@
  *   stays where they fell and keeps the death's movement lock. Ours, as on the ferries: whoever
  *   leaves on the way (a logout, a lost connection, a server stop) has paid, and is on the deck
  *   when they come back.
+ * - Trade and Talk-to open that port's own Trading Post: the same goods everywhere, but what is
+ *   bought or sold at one port changes nothing at another (portShops). League additions
+ *   (ShopStock.LeagueMode.js) go by the shop's name, so every port's copy has them.
  *
  * Fares are not in the cache (chartering_costs is empty): data/charter-ships.json is the Wiki's
  * directed fare table. A worn ring of charos(a) and Cabin Fever each halve a fare; the table's
@@ -68,6 +71,8 @@ const SKIP_CONFIRMATION_SETTING = 294;
 
 const CABIN_FEVER = "cabin_fever";
 const TRADING_POST_SHOP_ID = 1354; // shops.json "Trader Stan's Trading Post"
+/** Each port's copy of the Trading Post is this plus its table row: clear of shops.json, custom shops and plugin shops. */
+const PORT_SHOP_BASE_ID = 900000;
 const TRADERS = ["Trader Crewmember", "Trader crewmember", "Trader Stan"];
 const CHARTER_TO = "Charter-to ";
 const CURRENT_PORT_VARIANT = "right-click-charter-to-current-location";
@@ -640,6 +645,26 @@ function openTradingPost({ player }) {
   return core.ShopManager.open(player, TRADING_POST_SHOP_ID);
 }
 
+/**
+ * A Trading Post for every port, each with its own stock, for the shop loader: "There is a separate shop instance at each
+ * of the charter ship locations", all with the same goods (Wiki: Trader Stan's Trading Post, revision 15361626).
+ * rsprox.net 3467 opens Port Sarim's as inventory trader_stan_shop, 1695 the Cothon's as trader_shop_fortis.
+ */
+function portShops() {
+  const file = path.join(core.GameConstants.DEFINITIONS_DIRECTORY, "shops.json");
+  const base = JSON.parse(fs.readFileSync(file, "utf8")).find((shop) => shop.id === TRADING_POST_SHOP_ID);
+  if (!base) return [];
+  return destinations().filter((port) => port.zone)
+    .map((port) => ({ ...base, id: PORT_SHOP_BASE_ID + port.index, npcInteractions: [] }));
+}
+
+/** The Trading Post, however it is opened (Trade, Talk-to), is the one of the port the player is at. */
+function openPortShop(event) {
+  if (event.shopId !== TRADING_POST_SHOP_ID) return;
+  const port = portAt(event.player.getLocation?.());
+  if (port && core.ShopManager.open(event.player, PORT_SHOP_BASE_ID + port.index, true)) event.allow = false;
+}
+
 function restore({ player }) {
   if (!player) return;
   setVarbit(player, PREVIOUS_DESTINATION_VARBIT, Number(player.getAttribute(PREVIOUS_DESTINATION_ATTRIBUTE) ?? 0));
@@ -658,7 +683,7 @@ module.exports = {
   _test: {
     destinations, portAt, portOf, available, fareBetween, fareFor, choose, sail, offerFare, openMap,
     charter, charterToLast, chooseOnMap, mapClosed, transcriptOpensMap, answerTranscriptCondition, confirmationSettingClicked,
-    traders,
+    traders, portShops,
     reset: () => { rows = null; fareData = null; },
     PREVIOUS_DESTINATION_ATTRIBUTE, SKIP_CONFIRMATION_ATTRIBUTE,
   },
@@ -671,6 +696,8 @@ module.exports = {
     api.onServerShutdown(landEveryone);
     api.onCustomEvent("settings:setting-clicked", confirmationSettingClicked);
     api.core.Mobile.onBeforeTeleport(voyageInterrupted);
+    api.registerDefinitionSource("shops", { name: "charter-ships", load: portShops });
+    api.onCanShop(openPortShop);
     api.onNpcsInteraction(TRADERS, { Charter: charter, Trade: openTradingPost });
     api.onNpcInteraction(charterToLast);
     api.onInterfaceActionClick(chooseOnMap);

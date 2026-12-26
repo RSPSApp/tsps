@@ -33,12 +33,16 @@ const serialiseItem = (item) => validItem({ id: item?.getId?.(), amount: item?.g
 const keyItems = (key) => (key?.getMetaValue?.(KEY_DATA)?.items ?? []).filter(validItem);
 const createKey = (items, index = 0) => new Item(KEY_IDS[Math.max(0, Math.min(MAX_KEYS - 1, index))], 1, { [KEY_DATA]: { items: items.map(serialiseItem).filter(Boolean) } });
 const reindexKey = (key, index) => new Item(KEY_IDS[Math.max(0, Math.min(MAX_KEYS - 1, index))], 1, key?.getMeta?.());
-/** "loot-keys:disabled" { player, disabled }: a world mode may turn loot keys off (Raging Echoes, Demonic Pacts, Deadman). */
-const lootKeysDisabled = (player) => {
+/**
+ * "loot-keys:disabled" { player, disabled, skullyVariant? }: a world mode may turn loot keys off (Raging Echoes, Demonic
+ * Pacts, Deadman), and name the variant of Skully's transcript in which he says so.
+ */
+const lootKeysStatus = (player) => {
   const request = { player, disabled: false };
   pluginApi?.emitCustomEvent("loot-keys:disabled", request);
-  return request.disabled === true;
+  return request;
 };
+const lootKeysDisabled = (player) => lootKeysStatus(player).disabled === true;
 const hasEnabledLootKeys = (player) => player?.getAttribute?.(ENABLED_ATTRIBUTE) === true && !lootKeysDisabled(player);
 // Legacy saves only wrote this boolean after buying keys (including disabling them).
 const hasUnlockedLootKeys = (player) => player?.getAttribute?.(UNLOCK_ATTRIBUTE) === true ||
@@ -365,8 +369,17 @@ function setFloorValue(player) {
 
 const KEYS_OFF = "That isn't available on this world.";
 
+/** Never sells what the mode turned off: he says so in his own words where his transcript has them. */
+function skullyRefuses(api, { player, npc, npcId }) {
+  const { disabled, skullyVariant } = lootKeysStatus(player);
+  if (disabled !== true) return false;
+  const talk = { player, npc, npcId, variant: { page: "Skully", variant: skullyVariant }, exact: true, handled: false };
+  if (skullyVariant) api.emitCustomEvent("npc-dialogue:start", talk);
+  if (!talk.handled) player.sendMessage(KEYS_OFF);
+  return true;
+}
+
 function openSkullyPrompt(api, player) {
-  if (lootKeysDisabled(player)) return player.sendMessage(KEYS_OFF); // never sell what the mode turned off
   const enabled = LootKeys.hasEnabledLootKeys(player);
   const settings = LootKeys.getSettings(player);
   api.sendMultiChatboxPrompt(
@@ -394,16 +407,18 @@ function openSkullyPrompt(api, player) {
   );
 }
 
-function talkToSkully(api, { player }) {
-  openSkullyPrompt(api, player);
+function talkToSkully(api, event) {
+  if (!skullyRefuses(api, event)) openSkullyPrompt(api, event.player);
   return true;
 }
 
 /** Skully's "Settings" (Wiki, Loot key): the same settings as his talk, for a player who has bought the enchantment. */
 const SKULLY_NOT_BOUGHT = { page: "Skully", variant: "standard-dialogue-using-settings-option-without-loot-keys-access" };
 
-function skullySettings(api, { player, npc, npcId }) {
-  if (lootKeysDisabled(player) || LootKeys.hasUnlockedLootKeys(player)) openSkullyPrompt(api, player);
+function skullySettings(api, event) {
+  const { player, npc, npcId } = event;
+  if (skullyRefuses(api, event)) return true;
+  if (LootKeys.hasUnlockedLootKeys(player)) openSkullyPrompt(api, player);
   else api.emitCustomEvent("npc-dialogue:start", { player, npc, npcId, variant: SKULLY_NOT_BOUGHT, exact: true, handled: false });
   return true;
 }

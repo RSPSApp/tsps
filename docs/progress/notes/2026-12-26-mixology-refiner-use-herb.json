@@ -1,0 +1,8 @@
+{
+  "item": "Minigames/Mastering Mixology",
+  "note": "2026-12-26, branch fix/mixology-refiner-use-herb: a herb or unfinished potion used on the refiner is refined, that kind first and then the rest, with the same rhythm as Operate (rsprox.net 821 and 4179). Verified by server/tests/mixology-refiner-use-herb.test.cjs. Task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/minigames/mixology/Refiner.Mixology.js",
+    "server/tests/mixology-refiner-use-herb.test.cjs"
+  ]
+}

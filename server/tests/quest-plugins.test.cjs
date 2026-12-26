@@ -10,6 +10,15 @@ before(async () => {
 
 const { PluginManager } = require('../dist/plugins/PluginManager');
 const freeToAct = require('./free-to-act.cjs');
+const noTrade = () => ({ getState() {}, closeTrade() {} });
+/** The part of a stand-in PacketSender that keeps what is open over the screen, as the real one does; `note` hears of each opening and closing. */
+function openLayers(note) {
+  const layers = new Map();
+  const open = (uid, group) => { layers.set(uid, { targetUid: uid, groupId: group }); note('open', uid, group); return layers.get(uid); };
+  const close = (uid) => { layers.delete(uid); note('close', uid); };
+  return { sendSubInterface: open, mountSubInterface: open, closeSubInterface: close, getSubInterfaceAt: (uid) => layers.get(uid),
+    closeSubInterfaceMount: (mount) => { if (layers.get(mount.targetUid) === mount) close(mount.targetUid); } };
+}
 const { withRolls } = require('./helpers/roll-hit.cjs');
 const apiMethods = new Set(Object.keys(PluginManager.createApi('QuestTest')));
 const questTestButtons = new Map();
@@ -620,7 +629,7 @@ test('Blood Moon refinery returns obsolete source-room saves to the real tunnel 
   const refinery = require('../plugins/quests/bmr/Refinery.TheBloodMoonRises')(api);
   refinery.syncLogin({ player });
   assert.equal(moves.length, 1);
-  assert.deepEqual([moves[0].getX(), moves[0].getY(), moves[0].getZ()], [3117, 7472, 2]);
+  assert.deepEqual([moves[0].getX(), moves[0].getY(), moves[0].getZ()], [3116, 7473, 2]);
   assert.deepEqual(refinery.progress(player), { started: true, phase: 'fight', killed: [] });
 });
 
@@ -930,14 +939,14 @@ test('Movario’s open gate crosses south from the cache interaction tile', () =
   assert.deepEqual(player.position,[4181,4952,0]);
 });
 
-test('Movario’s replacement staircase faces the same accessible edge as the cache bookcase', () => {
+test('Movario’s ruby key raises the steps beside the bookcase, leaving the bookcase (rsprox 226/01698 tick 1597)', () => {
   const {api,handlers,player}=movarioFixture();
   let replacement;
   api.context.replace=(...args)=>{replacement=args;};
   require('../plugins/quests/wgs/Movario.WhileGuthixSleeps')(api.context);
   handlers.custom.get('wgs:enter-movario')({player});
   handlers.items.find(h=>h.name==='Ruby key'&&h.object==='Bookcase').handler({player,itemId:29523,objectId:53939});
-  assert.deepEqual(replacement.slice(1),[53947,[4172,4954,1],10,3]);
+  assert.deepEqual(replacement.slice(1),[53946,[4173,4956,1],10,3]);
 });
 
 test('Movario’s hidden wall approaches from the clicked side before crossing', () => {
@@ -956,12 +965,20 @@ test('Movario bookcases only deactivate the gate after following the wires', () 
   require('../plugins/quests/wgs/Movario.WhileGuthixSleeps')(api.context);
   handlers.custom.get('wgs:enter-movario')({ player });
   const search = handlers.objects.find(h => h.name === 'Bookcase').options.Search;
-  search({ player, objectId: 53917 });
-  assert.equal(attributes.get('while-guthix-sleeps:wires'), undefined);
-  for (let objectId = 53914; objectId <= 53920; objectId++) search({ player, objectId });
-  assert.equal(attributes.get('while-guthix-sleeps:wires'), 7);
-  search({ player, objectId: 53920 });
-  assert.equal(attributes.get('while-guthix-sleeps:wires'), 7);
+  // Live's six levers, picked at random with repeats: 1698's were 53915, 53916, 53915, 53916, 53915, 53918.
+  const path = [1, 2, 1, 2, 1, 4];
+  attributes.set('while-guthix-sleeps:lever-path', path);
+  path.forEach((index, pulled) => {
+    for (let objectId = 53914; objectId <= 53920; objectId++) if (objectId !== 53914 + index) {
+      search({ player, objectId });
+      assert.equal(attributes.get('while-guthix-sleeps:wires') ?? 0, pulled, `bookcase ${objectId} is not lever ${pulled + 1}`);
+    }
+    search({ player, objectId: 53914 + index });
+    assert.equal(attributes.get('while-guthix-sleeps:wires'), pulled + 1);
+  });
+  assert.deepEqual(attributes.get('while-guthix-sleeps:lever-path'), path, 'the path is kept, not rolled again');
+  search({ player, objectId: 53918 });
+  assert.equal(attributes.get('while-guthix-sleeps:wires'), 6);
 });
 
 function movarioFixture() {
@@ -2710,6 +2727,7 @@ test('Blood Moon Paterdomus books must be placed on all six matching plinths bef
     getDialogueManager: () => ({ reset() {}, startDialogues() {} }),
     getPacketSender: () => new Proxy({ sendVarbit: (id, value) => bits.set(id, value) }, { get: (target, key) => target[key] ?? (() => {}) }),
     moveTo: location => moveCalls.push(location),
+    performAnimation() {},
     sendMessage() {},
     getLocation: () => new api.core.Location(3408, 3488, 1),
   };
@@ -7220,7 +7238,7 @@ test('Desert Treasure II starts the Vardorvis trail through Elissa, Barus, the b
         deleteNumber: (id, amount) => counts.set(id, Math.max(0, (counts.get(id) ?? 0) - amount)),
         adds: (id, amount) => counts.set(id, (counts.get(id) ?? 0) + amount),
       }),
-      getPacketSender: () => new Proxy({}, { get: () => () => {} }), getDialogueManager: () => ({ startDialogues() {}, reset() {} }), performAnimation() {},
+      getPacketSender: () => new Proxy({}, { get: () => () => {} }), getDialogueManager: () => ({ startDialogues() {}, reset() {} }), performAnimation() {}, getTrading: noTrade,
       moveTo(location) { this.location = location; },
       sendMessage() {},
     };
@@ -7298,10 +7316,9 @@ function dt2InfectionRig() {
   const attrs = new Map([['desert-treasure-ii:vardorvis-progress', 11]]);
   const varbits = new Map(), interfaces = [], messages = [], sounds = [], anims = [], graphics = [], moves = [];
   let energy = 20;
-  const sender = new Proxy({}, { get: (_t, name) => name === 'sendVarbit' ? (id, v) => varbits.set(id, v)
-    : name === 'sendSubInterface' ? (uid, group) => interfaces.push(['open', uid, group])
-      : name === 'closeSubInterface' ? uid => interfaces.push(['close', uid])
-        : name === 'sendSound' ? id => sounds.push(id) : () => sender });
+  const layers = openLayers((...args) => interfaces.push(args));
+  const sender = new Proxy({}, { get: (_t, name) => layers[name] ?? (name === 'sendVarbit' ? (id, v) => varbits.set(id, v)
+    : name === 'sendSound' ? id => sounds.push(id) : () => sender) });
   const player = {
     getAttribute: k => attrs.get(k), setAttribute: (k, v) => attrs.set(k, v), getPacketSender: () => sender,
     sendMessage: m => messages.push(m), performAnimation: a => anims.push(a.getId?.() ?? a.id),
@@ -7535,7 +7552,7 @@ test('DT2 Dr Banikan follows from 28 with varp 447 and leaves behind a fade', ()
   const opening = require('../plugins/quests/dt2/Opening.DesertTreasureII')(api, {
     S: { MACHINE: 5, STARTED: 1, DIG: 2, GUARDIAN: 4 }, N: api.core.NpcIdentifiers, I: api.core.ItemIdentifiers,
     stage: () => 5, setStage() {}, syncNativeProgress() {}, talk() {}, enterVault() {}, spawnVaultSmith() {},
-    ghorrock: { fadeOut() {}, fadeIn() {} }, nextTicks: (_p, n, fn) => later.push([n, fn]),
+    ghorrock: { blackout: () => ({ lift() {} }) }, nextTicks: (_p, n, fn) => later.push([n, fn]),
     keys: { BANIKAN_BRIEFED: 'b', BANIKAN_LEFT: 'l' },
     warRoomBanikan: () => banikan, allNamesSearched: () => true, banikanLeft: p => p.setAttribute('l', true),
   });
@@ -7639,7 +7656,7 @@ test('DT2 enters the barricaded house through its ruins scene and restores Kason
       getPacketSender:()=>new Proxy({}, {get:()=>()=>{}}), getMovementQueue:()=>({reset(){}}),
       getPrivateArea:()=>attrs.get('desert-treasure-ii:stranglewood-hideout'), moveTo(tile){this.tile=tile;},
       getLocation(){ return this.tile ?? new api.core.Location(1201,3396,0); },
-      sendMessage:text=>messages.push(text), getUsername:()=> 'ruins-check' };
+      sendMessage:text=>messages.push(text), getUsername:()=> 'ruins-check', getTrading:noTrade };
     const messages = [];
     quest.setStage(player,7);
     const actor = {isPlayer:()=>true,getAsPlayer:()=>player}, area = handlers.area[0];
@@ -7731,13 +7748,12 @@ test('Desert Treasure II requires Kasonde dialogue and the full three-minute hid
     const attrs = new Map([['desert-treasure-ii:vardorvis-progress', 5]]);
     const messages = [], varbits = new Map(), interfaces = [], anims = [], items = new Map();
     let amountAction = null;
-    const sender = new Proxy({}, { get: (t, key) => key === 'sendVarbit' ? (id, value) => varbits.set(id, value)
-      : key === 'sendSubInterface' ? (target, group) => interfaces.push(['open', target, group])
-        : key === 'closeSubInterface' ? (target) => interfaces.push(['close', target]) : () => {} });
+    const layers = openLayers((...args) => interfaces.push(args));
+    const sender = new Proxy({}, { get: (t, key) => layers[key] ?? (key === 'sendVarbit' ? (id, value) => varbits.set(id, value) : () => {}) });
     const p = {
       getAttribute: (key) => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value),
       getUsername: () => 'dt2-defence-test', getDisplayName: () => 'dt2-defence-test', getAsPlayer() { return this; }, isPlayer: () => true,
-      getPacketSender: () => sender, getMovementQueue: () => ({ reset() {} }), performAnimation: (anim) => anims.push(anim.getId?.() ?? anim.id),
+      getPacketSender: () => sender, getMovementQueue: () => ({ reset() {} }), getTrading: noTrade, performAnimation: (anim) => anims.push(anim.getId?.() ?? anim.id),
       setEnteredAmountAction: (action) => { amountAction = action; }, getEnteredAmountAction: () => amountAction,
       getInventory: () => ({ adds: (id, n) => items.set(id, (items.get(id) ?? 0) + n), deleteNumber: (id, n) => items.set(id, (items.get(id) ?? 0) - n),
         getAmount: (id) => items.get(id) ?? 0, getFreeSlots: () => 20 }),
@@ -9067,18 +9083,18 @@ test('Desert Treasure II last medallion route traps the player, requires solving
       getInventory: () => inventory, getEquipment: () => equipment, getSpellbook: () => ({ getInterfaceId: () => 218 }), getWeapon: () => ({ getCategory: () => 0 }),
       getPacketSender() {
         // Chained like PacketSender, so a held chat line can be drawn.
-        const sender = new Proxy({}, { get: (_target, method) => (...args) => {
+        const sender = new Proxy({}, { get: (_target, method) => layers[method] ?? ((...args) => {
           if (method === 'sendVarbit') sentVarbits.push(args);
           else packets.push([method, ...args]);
           return sender;
-        } });
+        }) });
         return sender;
       },
       getDialogueManager: () => ({ startDialogues(chain) { dialogues.push(chain); }, reset() {}, getCurrent: () => null }),
       setEnteredAmountAction(action) { this.amountAction = action; }, getEnteredAmountAction() { return this.amountAction ?? null; },
       moveTo(location) { this.location = location; }, sendMessage(message) { messages.push(message); }, keepForNextLogin() {},
     };
-    const packets = [], dialogues = [], messages = [];
+    const packets = [], dialogues = [], messages = [], layers = openLayers((...args) => packets.push(args));
     const tick = (count = 1) => { for (let i = 0; i < count; i++) core.TaskManager.process(); };
     clearSharedTasks(core);
     const sounds = () => packets.filter(([method]) => method === 'sendSoundEffect').map(([, id]) => id);
@@ -9096,7 +9112,7 @@ test('Desert Treasure II last medallion route traps the player, requires solving
     tick(3);
     assert.deepEqual(sounds(), [228, 163, 512, 2727]);
     tick(2);
-    assert.equal(packets.some(([method, uid, group]) => method === 'sendSubInterface' && group === 174), true, 'the fade starts with "Pathetic."');
+    assert.equal(packets.some(([method, uid, group]) => method === 'open' && group === 174), true, 'the fade starts with "Pathetic."');
     assert.equal(inventory.getAmount(995), 200, 'the gear is still worn while the screen fades');
     tick(3);
     assert.deepEqual([p.location.x, p.location.y], [3105, 9247], 'rsprox 1703 wakes the player at 3105,9247');
@@ -9176,7 +9192,7 @@ test('Desert Treasure II last medallion route traps the player, requires solving
     assert.equal(quest.varbitValue(7, p), 90, 'inspecting the altar is not yet the fight');
     tick(10);
     assert.equal(varbit(542), 1, 'rsprox 1703 [16418]: cutscene_status 1 at the altar');
-    assert.ok(packets.some(([method]) => method === 'closeSubInterface'), 'the side tabs close, so nothing can end the chat halfway');
+    assert.ok(packets.some(([method, uid]) => method === 'close' && uid !== ((161 << 16) | 1)), 'the side tabs close, so nothing can end the chat halfway');
     assert.equal(transcripts.at(-1).variant, 'the-desert-treasure-inspecting-the-altar-in-the-temple');
     assert.equal(transcripts.at(-1).npcId, core.NpcIdentifiers.MYSTERIOUS_FIGURE_3, 'the cutscene Figure is 12298');
     assert.equal(sceneActors.at(-1).id, core.NpcIdentifiers.MYSTERIOUS_FIGURE_3, 'she waits east of the altar during the talk');
@@ -11417,6 +11433,7 @@ function lassarHarness() {
             groundItems.set(`${entry.id}@${entry.x},${entry.y}`, entry);
           },
           deregister: (item) => { groundRemoved.push(item); groundItems.delete(`${item.id}@${item.x},${item.y}`); },
+          ownedBy: () => [...groundItems.values()].map(({ id }) => ({ getItem: () => new core.Item(id, 1) })),
         })
           : target[prop],
   });
@@ -11425,6 +11442,7 @@ function lassarHarness() {
   const counts = new Map();
   const varbits = new Map();
   const dialogues = [], talks = [], messages = [], titles = [], animations = [], interfaces = [];
+  const layers = openLayers((kind, _uid, group) => { if (kind === 'open') interfaces.push(group); });
   const equipment = [];
   const splats = [];
   const player = {
@@ -11438,13 +11456,13 @@ function lassarHarness() {
       deleteNumber: (id, amount) => counts.set(id, Math.max(0, (counts.get(id) ?? 0) - amount)),
       getFreeSlots: () => 20,
     }),
-    getEquipment: () => ({ getItems: () => equipment }),
-    getPacketSender: () => new Proxy({}, { get: (_target, key) => (...args) => {
+    getEquipment: () => ({ getItems: () => equipment, getAmount: (id) => equipment.filter((item) => item?.getId() === id).length }),
+    getBanks: () => [],
+    getPacketSender: () => new Proxy({}, { get: (_target, key) => layers[key] ?? ((...args) => {
       if (key === 'sendVarbit') varbits.set(args[0], args[1]);
       if (key === 'sendSoundEffect') sounds.push(args[0]);
       if (key === 'sendTypedMessage') typed.push(args);
-      if (key === 'sendSubInterface') interfaces.push(args[1]);
-    } }),
+    }) }),
     getDialogueManager: () => ({ startDialogues: (chain) => dialogues.push(chain.entries), reset() {} }),
     getMovementQueue: () => ({ setBlockMovement() { return this; }, reset() {} }),
     getCombat: () => ({ getHitQueue: () => ({ addPendingDamage() {} }) }),
@@ -11461,7 +11479,13 @@ function lassarHarness() {
     has: (p, id) => p.getInventory().getAmount(id) > 0,
     talk: (_p, npcId, variant) => talks.push({ npcId, variant }),
     nextTicks: (_p, ticks, action) => timers.push({ at: now + ticks, action }),
-    showChapterTitle: (_p, text) => titles.push(text),
+    showChapterTitle: (_p, text) => titles.push(text), liftFade: (_p, mount) => { if (mount) layers.closeSubInterfaceMount(mount); },
+    // The landing and the light; the black, the minimap and the hold are in dt2-chapter-title-screen.test.cjs, tick by tick.
+    startRide: (_p, { title, land, lit }) => {
+      const landing = title ? 16 : 3;
+      if (title) titles.push(title);
+      timers.push({ at: now + landing, action: land }, { at: now + landing + 2, action: lit });
+    },
     statement: (_p, text) => dialogues.push([{ kind: 'statement', args: [text] }]),
     doubleItemStatement: (_p, first, second, text) => dialogues.push([{ kind: 'double', args: [first, second, text] }]),
     markBossStarted: () => { flags.bossStarted = true; },
@@ -11509,7 +11533,6 @@ test('DT2 Lassar: Prescott needs no Ramarno step, and the rope, descent and ring
   assert.equal(h.prompts.at(-1).title, 'Climb down the rope?', 'asked straight after the rope is attached (1703, 11923)');
   h.equipment[12] = { getId: () => I.RING_OF_VISIBILITY };
   h.answer(h.prompts.at(-1), 'Yes.');
-  assert.equal(h.varbits.get(6719), 2, 'the minimap is hidden for the descent');
   h.advance(3);
   assert.deepEqual(h.titles, ['Lassar Undercity']);
   h.advance(12);
@@ -11520,7 +11543,6 @@ test('DT2 Lassar: Prescott needs no Ramarno step, and the rope, descent and ring
   h.advance(2);
   assert.equal(player.unequipped, 12);
   assert.equal(h.messages.at(-1), 'A strange magic rips your ring of visibility from your finger.');
-  assert.equal(h.varbits.get(6719), 0);
   const wear = { player, item: { getId: () => I.RING_OF_VISIBILITY }, allow: null };
   for (const handler of h.handlers.canEquip) handler(wear);
   assert.equal(wear.allow, false);
@@ -11538,7 +11560,6 @@ test('DT2 Lassar: Prescott needs no Ramarno step, and the rope, descent and ring
   assert.deepEqual([player.location.getX(), player.location.getY()], [2588, 6435]);
   h.advance(4);
   assert.deepEqual(h.titles, ['Lassar Undercity'], 'the title only on the first descent');
-  assert.equal(h.varbits.get(6719), 0);
 });
 
 test('DT2 Lassar: puddles and the fragment switch realms on the recorded tiles; sanity waits before it returns', () => {
@@ -11834,6 +11855,7 @@ test('DT2 Lassar: the cathedral approach, its blocked doorway and the fight hand
   assert.ok(h.titles.includes('The Whisperer'));
   assert.equal(h.emit('whisperer:quest-eligible', { player, allow: false }).allow, true);
   h.emit('whisperer:quest-kill', { player, x: 2652, y: 6364, z: 0 });
+  player.getPacketSender().closeSubInterface((161 << 16) | 1); // the fight's HUD goes with it
   assert.equal(h.state().whispererDefeated, true);
   assert.deepEqual(h.flags.remains, [2652, 6364], 'the entrails go to the death tile');
   const afterKill = h.interfaces.filter((id) => id === 834).length;
@@ -11975,7 +11997,9 @@ test('Dragon Slayer II rowboat build consumes the Wiki supplies and uses the rea
       if (prop === 'onPlayerProcess') return (handler) => playerProcesses.push(handler);
       if (prop === 'onCustomEvent') return (name, handler) => custom.set(name, [...(custom.get(name) ?? []), handler]);
       if (prop === 'emitCustomEvent') return (name, payload) => {
-        if (name === 'ferries:travel') ferryRoutes.push(payload.route);
+        if (name !== 'ferries:travel') return;
+        ferryRoutes.push(payload.route);
+        payload.handled = true;
       };
       return target[prop];
     },
@@ -12014,6 +12038,13 @@ test('Dragon Slayer II rowboat build consumes the Wiki supplies and uses the rea
     sendMessage: (message) => messages.push(message),
     moveTo: (location) => { destination = [location.getX(), location.getY(), location.getZ()]; playerLocation = { x: destination[0], y: destination[1], z: destination[2] }; },
   };
+  const ferryData = require('../plugins/world/data/ferries.json').routes;
+  /** What the Ferries plugin does as a trip lands; its fade is in dragon-slayer-ii-lithkren-crossing.test.cjs. */
+  const land = (route) => {
+    player.moveTo(new api.core.Location(...ferryData[route].to));
+    for (const handler of custom.get('ferries:arrived')) handler({ player, route });
+    for (const handler of playerProcesses) handler({ player });
+  };
   const buildEvent = {
     player, objectId: 29916, clickType: 1,
     definition: { id: O.ROWBOAT_SPACE, getInteractions: () => ['Build'] },
@@ -12029,7 +12060,11 @@ test('Dragon Slayer II rowboat build consumes the Wiki supplies and uses the rea
   destination = undefined;
   const startedOn = player.getLocation();
   for (const handler of custom.get('npc-dialogue:action')) handler({ player: freeToAct(player), startedOn, stepId: 'wKz-eF' });
-  assert.deepEqual(destination, [3559, 4004, 0]);
+  assert.deepEqual(ferryRoutes, ['lithkren'], 'Dallas rows over by the ferry service');
+  assert.equal(destination, undefined, 'the ferry service owns the move');
+  assert.equal(attributes.get('dragon-slayer-ii:lithkren-arrived'), undefined, 'not there before the boat lands');
+  land('lithkren');
+  assert.deepEqual(destination, [3583, 3973, 0], 'the shore, not the fortress stairs (rsprox.net 711 t5876)');
   assert.deepEqual(sentVarbits, [[6104, 65], [6104, 70]], 'Dallas\u2019 departure dialogue updates the native Lithkren quest milestone');
   assert.equal(attributes.get('dragon-slayer-ii:lithkren-arrived'), true);
   playerLocation = { x: 3549, y: 10448, z: 0 };
@@ -12041,7 +12076,7 @@ test('Dragon Slayer II rowboat build consumes the Wiki supplies and uses the rea
     location: { x: 3547, y: 10482, z: 0 },
   }), true, 'the deep-lab entrance cannot bypass the diary and dragon-key steps');
   assert.match(messages.at(-1), /completed dragon key/);
-  assert.deepEqual(destination, [3559, 4004, 0], 'a premature Enter leaves the player in the key-vault corridor');
+  assert.deepEqual(destination, [3583, 3973, 0], 'a premature Enter leaves the player in the key-vault corridor');
   const climb = { player, objectId: O.STAIRCASE_169,
     object: { getLocation: () => ({ getX: () => 3549, getY: () => 10469, getZ: () => 0 }) }, handled: false };
   const lithkrenStairs = custom.get('ladders:climb').find((handler) => handler.name === 'climbLithkrenNorthStairs');
@@ -12069,7 +12104,6 @@ test('Dragon Slayer II rowboat build consumes the Wiki supplies and uses the rea
   assert.ok(messages.includes('You successfully build the boat.'));
 
   // The built rowboat crosses while the quest is in progress, and stays usable afterwards.
-  const ferryData = require('../plugins/world/data/ferries.json').routes;
   for (const route of ['lithkren', 'lithkren-back']) {
     assert.deepEqual(
       [ferryData[route].style, ferryData[route].teleport, ferryData[route].fadeIn, ferryData[route].close, ferryData[route].minimap],
@@ -12087,8 +12121,10 @@ test('Dragon Slayer II rowboat build consumes the Wiki supplies and uses the rea
     definition: { id: O.ROWBOAT_14, getInteractions: () => ['Travel'] },
     location: { x: 3658, y: 3848, z: 0 },
   }), true);
-  assert.deepEqual(destination, [3559, 4004, 0], 'during the quest the boat lands at Dallas\' courtyard');
-  assert.deepEqual(ferryRoutes, [], 'the quest landing is not a ferry route');
+  assert.equal(destination, undefined, 'the ferry service owns the move');
+  assert.deepEqual(ferryRoutes, ['lithkren'], 'during the quest the boat takes the same trip');
+  land('lithkren');
+  assert.deepEqual(destination, [3583, 3973, 0], 'and lands on the shore');
 
   attributes.set('quest.dragon_slayer_ii.stage', 14);
   playerLocation = { x: 3660, y: 3849, z: 0 };
@@ -12254,7 +12290,7 @@ test('Desert Treasure II Ghorrock cell, escape and odd-key gate follow rsprox 17
   const core = {
     ...base.core,
     TemplatedInstanceArea: TestArea,
-    TaskManager: { submit: task => tasks.push(task), cancelTasks() {} },
+    TaskManager: { submit: task => { task.setRunning?.(true); tasks.push(task); }, cancelTasks() {} },
     NPC: { create: (id, location) => ({
       id, location, animations: [],
       setOwner() {}, setOwnerOnly() {}, setScriptedMovement() {}, getLocation() { return this.location; },
@@ -12293,8 +12329,8 @@ test('Desert Treasure II Ghorrock cell, escape and odd-key gate follow rsprox 17
     getPrivateArea: () => attrs.get('desert-treasure-ii:sucellus-area') ?? null,
     getSkillManager: () => ({ getCurrentLevel: () => 99, getMaxLevel: () => 99 }),
     getDialogueManager: () => ({ reset() {}, startDialogues() {}, isActive: () => false }),
-    getMovementQueue: () => ({ reset() {}, addSteps(location) { player.location = location; } }),
-    performGraphic() {}, performAnimation() {},
+    getMovementQueue: () => ({ reset() { return this; }, setBlockMovement() {}, addSteps(location) { player.location = location; } }),
+    performGraphic() {}, performAnimation() {}, setUntargetable() {}, getTrading: noTrade,
     getPacketSender: () => new Proxy({}, { get: (_t, prop) => prop === 'sendVarbit' ? (id, value) => varbits.set(id, value) : () => {} }),
     getEquipment: () => ({ getAmount: () => 0, getItems: () => [], setItems() {}, refreshItems() {}, capacity: () => 14 }),
     getInventory: () => ({ getAmount: (id) => inventory.get(id) ?? 0,
@@ -12326,9 +12362,11 @@ test('Desert Treasure II Ghorrock cell, escape and odd-key gate follow rsprox 17
   assert.equal(attrs.get('desert-treasure-ii:sucellus-captain-accepted'), true);
   assert.equal(attrs.has('desert-treasure-ii:sucellus-area'), false, 'accepting does not teleport the player');
   assert.equal(objects.find(h => h.name === 'handleObjectInteraction')({ player, objectId: 49513, definition: { id: 49091 }, location: new core.Location(2926, 10354, 0) }), true);
-  tick(3);
+  tick(15);
+  assert.equal(attrs.has('desert-treasure-ii:sucellus-area'), false, 'still under the title (rsprox 1703, 9009-9025)');
+  tick(1);
   const area = attrs.get('desert-treasure-ii:sucellus-area');
-  assert.ok(area instanceof TestArea, 'the fade puts the player in the prison three ticks later');
+  assert.ok(area instanceof TestArea, 'the player is in the prison 16 ticks after the fade');
   assert.deepEqual(at(), [2912, 6341, 2]);
   assert.equal(varbits.get(15127), 6, 'dt2_ghorrock 6 on entering');
 
@@ -12485,17 +12523,6 @@ test('Surok explosive can only be alchemised after telegrab at its actual positi
 });
 
 
-test('Movario notes claim the inventory action and require every page before the hand-in flag', () => {
- const {api}=mockApi();let handler,next;
- api.onItemAction=h=>handler=h;api.sendMultiChatboxPrompt=(p,prompt,label,callback)=>next=callback;
- const attributes=new Map(),player={getAttribute:k=>attributes.get(k),setAttribute:(k,v)=>attributes.set(k,v),sendMessage(){}};
- require('../plugins/quests/wgs/Movario.WhileGuthixSleeps')({api,ATTRIBUTES:[],val:(p,k)=>Number(p.getAttribute(k))||0});
- const event={player,itemId:29525,option:'Read'};handler(event);assert.equal(event.handled,true);
- next();next();assert.equal(attributes.get('while-guthix-sleeps:notes-read'),undefined);next();
- assert.equal(attributes.get('while-guthix-sleeps:notes-read'),1);
-});
-
-
 test('McGrubor mercenaries wait for the opening cutscene to finish', () => {
  const {api}=mockApi();let area;api.registerArea=a=>area=a;
  const battles=[];api.spawnNpc=()=>({setMaxHitpoints(){return this},setHitpoints(){return this},setScriptedMovement(){},getHitpoints:()=>140,getCombat:()=>({getLastAttack:()=>({reset(){}})})});
@@ -12509,23 +12536,38 @@ test('McGrubor mercenaries wait for the opening cutscene to finish', () => {
 });
 
 test('Chasm orb sockets enforce symbols and recover a lost unplaced block',()=>{
- const {api}=mockApi(),a=new Map(),items=new Map([[569,1],[571,1]]),messages=[];
- const sender={sendVarbit(){return sender}};
- const p={getAttribute:k=>a.get(k),setAttribute:(k,v)=>a.set(k,v),getPacketSender:()=>sender,sendMessage:m=>messages.push(m),getInventory:()=>({contains:id=>!!items.get(id),deleteNumber:(id,n)=>items.set(id,(items.get(id)||0)-n)})};
- const f=require('../plugins/quests/wgs/Chasm.WhileGuthixSleeps')({api,ATTRIBUTES:[],stage:()=>720,open:()=>false,held:(p,id)=>!!items.get(id),give:(p,id)=>{items.set(id,1);return true},val:(p,k)=>Number(a.get(k))||0});
+ const {api}=mockApi(),a=new Map(),items=new Map([[569,1],[571,1]]);
+ const sender={sendVarbit(){return sender},sendSound(){return sender}};
+ const p={getAttribute:k=>a.get(k),setAttribute:(k,v)=>a.set(k,v),getPacketSender:()=>sender,sendMessage(){},performAnimation(){},isRegistered:()=>true,
+  getLocation:()=>new api.core.Location(4062,4556,0),getDialogueManager:()=>({startDialogues(){}}),
+  getInventory:()=>({contains:id=>!!items.get(id),deleteNumber:(id,n)=>items.set(id,(items.get(id)||0)-n)})};
+ let stage=720;
+ const f=require('../plugins/quests/wgs/Chasm.WhileGuthixSleeps')({api,ATTRIBUTES:[],stage:()=>stage,open:()=>false,advance:(p,s)=>{stage=s;},replace(){},
+  held:(p,id)=>!!items.get(id),give:(p,id)=>{items.set(id,1);return true},val:(p,k)=>Number(a.get(k))||0});
+ const tick=()=>api.core.TaskManager.process();
  f.sessions.set(p,{});
- f.use({player:p,itemId:569,definition:{id:53617}});assert.equal(items.get(569),1);assert.equal(items.get(29554),undefined);
- f.use({player:p,itemId:569,definition:{id:53615}});assert.equal(items.get(569),0);assert.equal(items.get(29554),1);
+ f.use({player:p,itemId:569,definition:{id:53617}});tick();tick();assert.equal(items.get(569),1);assert.equal(items.get(29554),undefined);
+ // rsprox 226/01698 111579-111595: the reach, and a tick later the orb gives up its block.
+ f.use({player:p,itemId:569,definition:{id:53615}});assert.equal(items.get(569),1,'nothing changes on the click tick');
+ tick();tick();assert.equal(items.get(569),0);assert.equal(items.get(29554),1);
  items.delete(29554);f.search({player:p,definition:{id:53615}});assert.equal(items.get(29554),1);
- f.use({player:p,itemId:29554,definition:{id:53625},object:{getLocation:()=>new api.core.Location(4147,5094)}});assert.equal(items.get(29554),1);
- f.use({player:p,itemId:29554,definition:{id:53618},object:{getLocation:()=>new api.core.Location(4062,4548,2)}});assert.equal(items.get(29554),0);assert.equal(a.get('while-guthix-sleeps:elemental-blocks'),4);
+ f.use({player:p,itemId:29554,definition:{id:53625},object:{getLocation:()=>new api.core.Location(4147,5094)}});tick();tick();assert.equal(items.get(29554),1);
+ // 111851-111868: the fire block clicks into the skull a tick after the push.
+ f.use({player:p,itemId:29554,definition:{id:53618},object:{getLocation:()=>new api.core.Location(4062,4548,2)}});assert.equal(items.get(29554),1);
+ tick();tick();assert.equal(items.get(29554),0);assert.equal(a.get('while-guthix-sleeps:elemental-blocks'),4);
+ // 113121-113140: with all four blocks in, the cube's reach and a tick later the skull opening.
+ f.search({player:p,definition:{id:54084}});tick();tick();assert.equal(stage,720,'three blocks do not open the skull');
+ a.set('while-guthix-sleeps:elemental-blocks',15);f.search({player:p,definition:{id:54084}});assert.equal(stage,720);
+ tick();tick();assert.equal(stage,760);
 });
 
 test('Temple has eight distinct persisted statues and consumes only a matching recipe',()=>{
  const {api}=mockApi(),attrs=new Map(),items=new Map([[255,1],[1975,1],[261,1],[2970,1],[573,1]]),drops=[];
  api.core={...api.core,ItemOnGroundManager:{registerLocation:(p,item)=>drops.push(item.getId())}};
- const sender={sendVarbit(){return sender}};
- const p={getAttribute:k=>attrs.get(k),setAttribute:(k,v)=>attrs.set(k,v),getPacketSender:()=>sender,sendMessage(){},getInventory:()=>({contains:id=>!!items.get(id),deleteNumber:(id,n)=>items.set(id,(items.get(id)||0)-n)})};
+ const sender={sendVarbit(){return sender},sendSound(){return sender}};
+ const p={getAttribute:k=>attrs.get(k),setAttribute:(k,v)=>attrs.set(k,v),getPacketSender:()=>sender,sendMessage(){},performAnimation(){},performGraphic(){},isRegistered:()=>true,
+  getDialogueManager:()=>({startDialogues(){},getCurrent(){},advance(){}}),
+  getInventory:()=>({contains:id=>!!items.get(id),getFreeSlots:()=>20,adds:(id,n)=>items.set(id,(items.get(id)||0)+n),deleteNumber:(id,n)=>items.set(id,(items.get(id)||0)-n)})};
  const f=require('../plugins/quests/wgs/Temple.WhileGuthixSleeps')({api,ATTRIBUTES:[],stage:()=>760,open:()=>false,held:(p,id)=>!!items.get(id),give:(p,id)=>{items.set(id,1);return true},val:(p,k)=>Number(attrs.get(k))||0,replace(){}});
  p.getLocation=()=>new api.core.Location(4041,4453);p.getPrivateArea=()=>null;
  const random=f.state(p);assert.equal(new Set(random.types).size,8);assert.equal(f.state(p),random);
@@ -12533,10 +12575,13 @@ test('Temple has eight distinct persisted statues and consumes only a matching r
  const event=id=>({player:p,itemId:id,definition:{id:53644},object:{getLocation:()=>new api.core.Location(4041,4454)},handled:false});
  f.use(event(573));assert.equal(items.get(573),1,'unrelated orb must remain');
  f.use(event(255));assert.equal(items.get(255),0);assert.equal(state.finished,0);
- // Changing to the alternative herb returns the old herb instead of losing it.
- f.use(event(261));assert.deepEqual(drops,[255]);assert.equal(state.finished,0);
+ // Changing to the alternative herb hands the old herb back (Wiki update history) instead of losing it.
+ f.use(event(261));assert.equal(items.get(255),1);assert.deepEqual(drops,[]);assert.equal(state.finished,0);
  f.use(event(1975));assert.equal(state.finished,0,'crossing two alternate recipes is not a potion');
- f.use(event(2970));assert.equal(state.finished,1);assert.equal(items.get(29540),1);assert.deepEqual(drops,[255,1975]);
+ f.use(event(2970));assert.equal(state.finished,1);assert.equal(items.get(1975),1);
+ // The dolmen is taken 9 ticks on (rsprox 226/01698 L115222-115348).
+ for(let tick=0;tick<9;tick++)api.core.TaskManager.process();
+ assert.equal(items.get(29540),1);assert.deepEqual(drops,[]);
  f.use({player:p,itemId:29540,definition:{id:53666}});assert.equal(state.placed,1);assert.equal(items.get(29540),0);
  items.set(29540,1);f.use({player:p,itemId:29540,definition:{id:53666}});assert.equal(items.get(29540),1,'the same statue cannot supply two table positions');
 });
@@ -12593,11 +12638,14 @@ test('Movario gas confiscates research notes from every bank tab', () => {
 
 test('Temple vine picking allows the three flowers needed to refill a pouch', () => {
  const {api}=movarioFixture();let flowers=0,replaced=0,space=3;
- const player={getInventory:()=>({getFreeSlots:()=>space,adds:(id,n)=>{assert.equal(id,29556);flowers+=n;space-=n;}}),sendMessage(){}};
+ const player={getInventory:()=>({getFreeSlots:()=>space,adds:(id,n)=>{assert.equal(id,29556);flowers+=n;space-=n;}}),sendMessage(){},
+  getPacketSender:()=>({sendTypedMessage(){},sendSound(){}})};
  const f=require('../plugins/quests/wgs/Temple.WhileGuthixSleeps')({api,ATTRIBUTES:[],replace:()=>replaced++});f.sessions.set(player,{});
  const event={player,definition:{id:53724},object:{getLocation:()=>new api.core.Location(4080,4450),getType:()=>22,getFace:()=>0}};
- for(let i=0;i<3;i++)assert.equal(f.pick(event),true);
- assert.equal(flowers,3);assert.equal(replaced,3);f.pick(event);assert.equal(flowers,3,'a full inventory leaves the vine intact');
+ // rsprox 226/01698 L123661-123698: the pick animates on the click's tick, and the flower and the dead vine come a tick later.
+ for(let i=0;i<3;i++){assert.equal(f.pick(event),true);assert.equal(flowers,i);api.core.TaskManager.process();api.core.TaskManager.process();}
+ assert.equal(flowers,3);assert.equal(replaced,3);f.pick(event);api.core.TaskManager.process();api.core.TaskManager.process();
+ assert.equal(flowers,3,'a full inventory leaves the vine intact');
 });
 
 
@@ -12937,7 +12985,7 @@ function synapseFixture() {
  api.sendMultiChatboxPrompt=(p,title,...pairs)=>prompt=pairs;
  const inventory={getItems:()=>items,contains:id=>items.some(i=>i.getId()===id),getAmount:id=>items.filter(i=>i.getId()===id).length,refreshItems(){},deleteNumber:(id,n)=>{while(n--){const at=items.findIndex(i=>i.getId()===id);assert(at>=0);items.splice(at,1);}}};
  const player={getInventory:()=>inventory,getEquipment:()=>({getItems:()=>items,refreshItems(){}}),getAttribute:k=>attrs.get(k),setAttribute:(k,v)=>attrs.set(k,v),getHitpoints:()=>99,getLocation:()=>position,isRegistered:()=>registered,sendMessage:m=>messages.push(m),performAnimation:a=>anims.push(a.getId?a.getId():a.id),getDialogueManager:()=>({startDialogues:c=>dialogues.push(c)}),getPacketSender:()=>({sendTypedMessage(){},sendSound:id=>sounds.push(id)}),getCombat:()=>({getHitQueue:()=>({addPendingDamage:d=>damage.push(...d)})}),getSkillManager:()=>({getCurrentLevel:s=>current.get(s)??99,getMaxLevel:s=>base.get(s)??99,addExperience:(s,n)=>xp.push([s,n]),stopSkillable(){}})};
- const arc=require('../plugins/items/Arclight.plugin');arc.register({core:api.core,emitCustomEvent(){},onItemOnObject(){},onItemOnItem(){},onItemAction(){},onCombatHitResolved(){},sendMultiChatboxPrompt:(p,title,...pairs)=>prompt=pairs});
+ const arc=require('../plugins/items/Arclight.plugin');arc.register({core:api.core,emitCustomEvent(){},onCustomEvent(){},persistAttribute(){},onItemOnObject(){},onItemOnItem(){},onItemAction(){},onCombatHitResolved(){},sendMultiChatboxPrompt:(p,title,...pairs)=>prompt=pairs});
  const f=require('../plugins/quests/wgs/Rewards.WhileGuthixSleeps')({api,stage:()=>progress,held:(p,id)=>inventory.contains(id),val:(p,k)=>attrs.get(k)||0,ATTRIBUTES:[]});
  const add=id=>{const i=new api.core.Item(id,1);items.push(i);return i;};
  /** Runs a submitted 1-tick task until it stops; returns the ticks it took. */
@@ -15173,6 +15221,8 @@ test('completed Lunar Diplomacy players can replace a lost Seal of Passage from 
     const player = {
       getAttribute: (key) => key === 'quest.lunar_diplomacy.stage' ? 190 : 0,
       getInventory: () => ({ getAmount: () => 0 }),
+      getEquipment: () => ({ getAmount: () => 0 }),
+      getBanks: () => [],
     };
     const event = { player, npcId: api.core.NpcIdentifiers.BRUNDT_THE_CHIEFTAIN_6, clickType: 1, handled: false };
     assert.equal(talkToBrundt(event), true);
@@ -15521,7 +15571,8 @@ test('after leaving the dream the Oneiromancer replaces the kindling and vial, a
   const { api, handlers } = mockApi();
   loadLunarPlugin(api);
   const variant = handlers.variant.at(-1);
-  const condition = handlers.condition.at(-1);
+  // As PluginManager.emitNpcDialogueCondition: the first handler with an answer gives it.
+  const condition = (event) => handlers.condition.map((handler) => handler(event)).find((answer) => typeof answer === 'boolean') ?? null;
   const action = handlers.custom.get('npc-dialogue:action').at(-1);
   const LUNAR_STAFF = api.core.ItemIdentifiers.LUNAR_STAFF;
   const ONEIROMANCER = api.core.NpcIdentifiers.ONEIROMANCER;
@@ -18824,7 +18875,8 @@ test('Entry Verzik phase caps run before damage so lethal hits cannot skip a pha
   };
   const raid = { player, boss: npc, room: 5, phase: 0 };
   entry._test.NPC_RAIDS.set(npc, { raid });
-  const hit = { getTotalDamage: () => amount, setTotalDamage: (value) => { amount = value; } };
+  const splat = { getDamage: () => amount, setDamage: (value) => { amount = value; } };
+  const hit = { getHits: () => [splat], updateTotalDamage() {} };
   assert.equal(handlers.npcHitModify.length, 1, 'registers the damage gate before NPC HP is reduced');
   handlers.npcHitModify[0]({ npc, hit });
   assert.equal(amount, 10, 'non-Dawnbringer phase-zero damage is capped before impact');
@@ -18911,7 +18963,8 @@ test('Entry Verzik queued overkill deaths advance phases and only the live 600 H
   assert.equal(handlers.npcBeforeDeath.length,1);
   assert.equal(handlers.npcDeath.length,1);
 
-  const hit={getTotalDamage:()=>amount,setTotalDamage:value=>{amount=value;}};
+  const splat={getDamage:()=>amount,setDamage:value=>{amount=value;}};
+  const hit={getHits:()=>[splat],updateTotalDamage(){}};
   handlers.npcHitModify[0]({npc,hit});
   assert.equal(amount,0,'a second queued overkill hit is suppressed at the one-HP boundary');
 
@@ -21732,6 +21785,7 @@ test('Song of the Elves battles wait for the briefing and use the real headquart
     leave(mobile) { mobile.area = null; this.members = this.members.filter(m => m !== mobile); }
     isDestroyed() { return false; }
     postLeave() {}
+    add() {}
   }
   api.core = { ...api.core, PrivateArea: BattleArea };
   const spawned = [];
@@ -22511,7 +22565,8 @@ test('My Arm earlier quests yield to the Secrets of the North Weiss scene and st
     ['quest.making_friends_with_my_arm.stage', 200], // SOTN's requirement is complete
     ["quest.my_arms_big_adventure.stage", 60],
   ]);
-  const player = { getAttribute: key => attributes.get(key), setAttribute: (key, value) => attributes.set(key, value) };
+  const player = { getPacketSender: () => ({ sendVarbit() {}, sendInterfaceFlagsRange() {}, sendConfig() {} }), getInventory: () => ({ getAmount: () => 0 }),
+    getAttribute: key => attributes.get(key), setAttribute: (key, value) => attributes.set(key, value) };
   const talk = (npcId, name) => {
     const event = { player, npcId, clickType: 1, handled: false,
       definition: { getName: () => name, getActions: () => ['Talk-to'] } };

@@ -76,6 +76,9 @@ reward. Ticks are the capture's.
 ## Findings
 
 - **fixed** Scenes were missing; repeated NPC conversations could be needed to progress. [#1257](https://github.com/RSPSApp/tsps/pull/1257) The fittings and the mid-quest menu follow the capture since [#4685](https://github.com/RSPSApp/tsps/pull/4685).
+- **fixed** The journal was our own text (one page per colour). It now uses the recorded pages for
+  each colour carried and the completed quest, and the Wiki's words for the same stages without that
+  mail.
 
 ## Runs
 

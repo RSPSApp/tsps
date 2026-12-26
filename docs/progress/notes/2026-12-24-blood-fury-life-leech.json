@@ -1,9 +1,0 @@
-{
-  "item": "Armour & jewellery/Amulets & necklaces",
-  "note": "2026-12-24, branch fix/blood-fury-life-leech: the amulet of blood fury no longer heals from Zebak, the Desert Treasure II wights or Lowerniel Drakan's last fight (Wiki, Zebak, Life leech and The Blood Moon Rises), nor in Drakan's second and third fights (rsprox 4288, revision 239, normal world: 173 damaging hits, no proc). It still heals from the Nightmare's totems, the Wardens and Sotetseg, whose immunity is to Blood spells only. The hit still spends a charge. Ours: no proc graphic on Zebak and the wights, and Blood spells not healing in Drakan's second and third fights. Verified by server/tests/blood-fury-life-leech.test.cjs. The other sources of life leech don't check these monsters yet. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/combat/SpellExemptNpcs.plugin.js",
-    "server/plugins/combat/data/spell-exempt-npcs.json",
-    "server/tests/blood-fury-life-leech.test.cjs"
-  ]
-}

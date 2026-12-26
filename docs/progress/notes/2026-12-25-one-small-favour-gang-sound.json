@@ -1,7 +1,0 @@
-{
-  "item": "Quests/One Small Favour",
-  "note": "2026-12-25, branch review/one-small-favour-r2: the dwarf gang members (1354-1356) attack with warhammer_crush (2567), in 9 of 9 recorded attacks (c5626bac t1385, t1401, t1413, t1418, t1423; 7f3bb30e t4973, t4978, t4983, t4994). Verified by server/tests/one-small-favour-rsprox-parity.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/scripts/npc-recorded-sounds.json"
-  ]
-}

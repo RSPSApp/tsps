@@ -9,8 +9,8 @@ const { KIT_DEFINITIONS, VENGEANCE_RUNES, getKit, isF2pKit, kitStats, kitStyle }
 
 const BOT_LOADOUT_DEFINITIONS = KIT_DEFINITIONS;
 
-/** Casts a magic kit has runes for: a cast every 5 ticks, about as long as its food lasts it in a fight. */
-const SPELL_CASTS = 48;
+/** Casts a magic kit has runes for: two fights of a cast every 5 ticks, each about as long as its food lasts. */
+const SPELL_CASTS = 96;
 /** The Magic level of Varrock Teleport, the free-to-play way out. */
 const VARROCK_TELEPORT_LEVEL = 25;
 

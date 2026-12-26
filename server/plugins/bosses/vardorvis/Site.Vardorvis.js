@@ -258,11 +258,15 @@ function recoverOnLogin({ player }) {
   player.moveTo(Common.toWorld(Common.data.site.outside));
 }
 
+/** Wiki (Vardorvis): 75% off the grave's fee until 5 kills, as at the other three Desert Treasure II bosses. */
+const DISCOUNTED_KILLS = 5;
+
 /** A death here leaves its grave outside the rocks. */
 function graveOutside(request) {
   if (!sessionOf(request.player)) return;
   const [x, y, z] = Common.data.site.outside;
   request.tile = { x, y, z };
+  if (Common.normalKills(request.player) < DISCOUNTED_KILLS) request.feeMultiplier = 0.25;
 }
 
 /**

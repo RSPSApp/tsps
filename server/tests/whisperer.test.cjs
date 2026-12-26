@@ -1729,6 +1729,7 @@ test('Ketla replacement uses her generated conversation and grants the plain fra
     const f = fixture(), variants = [], actions = [], npcHooks = [];
     const api = new Proxy({core,
         emitCustomEvent(name, event) {if(name==='quest:is-complete') event.complete=true;},
+        getItemOnGroundManager: () => core.ItemOnGroundManager,
         onNpcDialogueVariant(handler) {variants.push(handler);},
         onCustomEvent(name, handler) {if(name==='npc-dialogue:action')actions.push(handler);},
         onNpcInteraction(name, handlers) {npcHooks.push({name,handlers});},
@@ -1901,7 +1902,7 @@ test('melee recovery retains launched volley impacts and removes future shots; e
 });
 
 test('Ketla reclaims a lost blackstone fragment, but not while one is banked', () => {
-    Common.init({ core, emitCustomEvent(name, request) { if (name === 'quest:is-complete') request.complete = true; }, removeNpc() { } });
+    Common.init({ core, emitCustomEvent(name, request) { if (name === 'quest:is-complete') request.complete = true; }, removeNpc() { }, getItemOnGroundManager: () => core.ItemOnGroundManager });
     try {
         const reclaimAt = (player) => {
             const event = { player, npcId: core.NpcIdentifiers.KETLA, stepId: '5mQjA2', handled: false };

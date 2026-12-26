@@ -378,20 +378,15 @@ test('one in three shots spends a charge, and exhausting it leaves the uncharged
   const getRandom = Misc.getRandom;
   try {
     Misc.getRandom = () => 0;
-    Quiver._test.spendCharge({ attacker: player, hit: { getCombatType: () => core.CombatType.RANGED } });
+    Quiver._test.spendCharge({ player, hit: { getCombatType: () => core.CombatType.RANGED } });
     assert.equal(Quiver._test.itemCharges(player.worn[Equipment.CAPE_SLOT]), 1);
     assert.equal(player.worn[Equipment.CAPE_SLOT].getId(), I.DIZANAS_QUIVER);
-    Quiver._test.spendCharge({ attacker: player, hit: { getCombatType: () => core.CombatType.RANGED } });
+    Quiver._test.spendCharge({ player, hit: { getCombatType: () => core.CombatType.RANGED } });
     assert.equal(player.worn[Equipment.CAPE_SLOT].getId(), I.DIZANAS_QUIVER_UNCHARGED_);
     assert.equal(player.messages.at(-1), "Your Dizana's quiver has run out of charges.");
   } finally {
     Misc.getRandom = getRandom;
   }
-});
-
-test("an NPC attacker never spends the quiver charge", () => {
-  const npc = { isPlayer: () => false };
-  assert.doesNotThrow(() => Quiver._test.spendCharge({ attacker: npc, hit: { getCombatType: () => core.CombatType.RANGED } }));
 });
 
 test("Ava's device applies its recovery without being consumed", () => {
@@ -580,7 +575,7 @@ test('Check reports charges and blessing progress; Venator bow does not spend qu
   try {
     for (const bow of [I.VENATOR_BOW, I.ECHO_VENATOR_BOW]) {
       player.worn[Equipment.WEAPON_SLOT] = new Item(bow, 1);
-      Quiver._test.spendCharge({ attacker: player, hit: { getCombatType: () => core.CombatType.RANGED } });
+      Quiver._test.spendCharge({ player, hit: { getCombatType: () => core.CombatType.RANGED } });
     }
   } finally {
     Misc.getRandom = origRandom;
@@ -736,64 +731,55 @@ for (const outcome of ['break', 'drop']) {
       try { method.start(player, target); method.finished(player, target); } finally { Misc.getRandom = getRandom; }
       assert.equal(ammoRolls, 1);
       const ammoTask = scheduled.find(x => x.key === Task.DEFAULT_KEY && x.getDelay() === flight);
-      assert.ok(ammoTask?.isRunning(), 'real default-key deferred ammo task');
-      assert.deepEqual(stores(), initial, 'launch preserves all ammo stores');
-      let selected;
+      assert.equal(ammoTask?.isRunning(), outcome === 'drop' ? true : undefined, 'only a floor drop waits for the landing');
+      // Taken when fired, as worn ammunition is; a dropped arrow is on the floor only once it has landed.
+      const fired = { ...initial, old: initial.old - 1 };
+      assert.deepEqual(stores(), fired, 'the shot is taken on its firing tick');
+      assert.deepEqual(Quiver.stored(player), { id: oldId, amount: 2 });
       if (replacement !== 'stationary') {
         slot(1); // Full Quiver-Remove: old contents returned before refill.
         assert.equal(Quiver.stored(player), null);
-        assert.equal(inv.getAmount(oldId), newId === oldId ? 10 : 3);
+        assert.equal(inv.getAmount(oldId), newId === oldId ? 9 : 2);
         inv.deleteNumber(newId, 7);
         eq.set(Equipment.AMMUNITION_SLOT, new Item(newId, 7));
         slot(2); // Canonical Fill of an empty quiver, not a same-store top-up.
-        selected = player.getAttribute(Quiver.ATTRIBUTE);
         assert.deepEqual(Quiver.stored(player), { id: newId, amount: 7 });
-        assert.equal(inv.getAmount(oldId), 3, 'old returned contents retained');
-        assert.deepEqual(stores(), initial, 'Remove/equip/Fill conserves all stores');
+        assert.equal(inv.getAmount(oldId), 2, 'what the shot left was returned');
+        assert.deepEqual(stores(), fired, 'Remove/equip/Fill conserves all stores');
       }
       for (let phase = 1; phase < flight; phase++) {
         TaskManager.process();
-        assert.equal(ammoTask.isRunning(), true);
-        assert.deepEqual(stores(), initial, `pre-impact task phase ${phase}`);
+        assert.equal(ammoTask?.isRunning() ?? true, true);
+        assert.deepEqual(stores(), fired, `pre-impact task phase ${phase}`);
       }
       TaskManager.process();
-      assert.equal(ammoTask.isStopped(), true, 'shot task reached terminal apply');
-      if (replacement === 'stationary') {
-        assert.deepEqual(Quiver.stored(player), { id: oldId, amount: 2 });
-        assert.deepEqual(stores(), { old: outcome === 'break' ? 2 : 3, other: 0,
-          floor: outcome === 'break' ? [] : [[oldId, 1]] });
-      } else {
-        // TSPS's existing swap/empty contract leaves new contents alone. No retail policy inferred.
-        assert.equal(inv.getAmount(oldId), 3, 'old returned ammo is untouched');
-        assert.deepEqual(Quiver.stored(player), { id: newId, amount: 7 }, 'replacement contents untouched');
-        assert.equal(player.getAttribute(Quiver.ATTRIBUTE), selected, 'replacement store identity retained');
-        assert.deepEqual(stores(), initial, 'replacement shot causes no cross-store debit or floor credit');
-      }
+      assert.equal(ammoTask?.isStopped() ?? true, true, 'the drop task is done');
+      // Landing only adds the dropped arrow: whatever the quiver holds by then is not touched.
+      assert.deepEqual(Quiver.stored(player), replacement === 'stationary' ? { id: oldId, amount: 2 } : { id: newId, amount: 7 });
+      assert.deepEqual(stores(), outcome === 'break' ? fired : { ...initial, floor: [[oldId, 1]] });
     });
   }
 }
 
-// Partial removal and another pending shot leave the selected stack in place.
-for (const change of ['partial removal', 'another shot']) {
-  test(`in-flight quiver shot after ${change} still consumes its selected stack`, (t) => {
-    const player = fakePlayer({ ammo: [I.DRAGON_ARROW, 3] });
-    click(player, 2);
-    const selected = player.getAttribute(Quiver.ATTRIBUTE);
-    const tasks = [];
-    t.mock.method(core.TaskManager, 'submit', (task) => { tasks.push(task); });
-    t.mock.method(Misc, 'getRandom', () => 10); // Both shots break.
-    assert.equal(PluginManager.decrementRangedAmmo(player, null, 1, 3), true);
-    if (change === 'partial removal') {
-      t.mock.method(player.getInventory(), 'getAddableAmount', () => 1);
-      click(player, 1);
-      assert.equal(player.getInventory().getAmount(I.DRAGON_ARROW), 1);
-    } else {
-      assert.equal(PluginManager.decrementRangedAmmo(player, null, 1, 3), true);
-      tasks[1].execute();
-    }
-    assert.equal(player.getAttribute(Quiver.ATTRIBUTE), selected);
-    assert.deepEqual(Quiver.stored(player), { id: I.DRAGON_ARROW, amount: 2 });
-    tasks[0].execute();
-    assert.deepEqual(Quiver.stored(player), { id: I.DRAGON_ARROW, amount: 1 });
-  });
-}
+// Two shots in the air, part of the stack removed between them: each is taken once, when it is fired.
+test('each quiver shot is taken once, when it is fired', (t) => {
+  const player = fakePlayer({ ammo: [I.DRAGON_ARROW, 4] });
+  click(player, 2);
+  const tasks = [];
+  const drops = [];
+  t.mock.method(core.TaskManager, 'submit', (task) => { tasks.push(task); });
+  t.mock.method(core.ItemOnGroundManager, 'registerLocation', (who, item) => drops.push([item.getId(), item.getAmount()]));
+  t.mock.method(Misc, 'getRandom', () => 50); // Both shots drop.
+  const at = new core.Location(3204, 3200);
+  assert.equal(PluginManager.decrementRangedAmmo(player, at, 1, 3), true);
+  assert.deepEqual(Quiver.stored(player), { id: I.DRAGON_ARROW, amount: 3 });
+  t.mock.method(player.getInventory(), 'getAddableAmount', () => 1);
+  click(player, 1);
+  assert.equal(player.getInventory().getAmount(I.DRAGON_ARROW), 1);
+  assert.equal(PluginManager.decrementRangedAmmo(player, at, 1, 3), true);
+  assert.deepEqual(Quiver.stored(player), { id: I.DRAGON_ARROW, amount: 1 });
+  assert.deepEqual(drops, []);
+  for (const task of tasks) task.execute();
+  assert.deepEqual(Quiver.stored(player), { id: I.DRAGON_ARROW, amount: 1 });
+  assert.deepEqual(drops, [[I.DRAGON_ARROW, 1], [I.DRAGON_ARROW, 1]]);
+});

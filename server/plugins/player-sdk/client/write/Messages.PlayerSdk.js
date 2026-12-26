@@ -119,6 +119,9 @@ function inventoryItem(p, slot) {
 /** An item's cache definition: its inventory options and their submenus. */
 const itemType = (core, itemId) => core.CacheDefinitions.getItem(itemId);
 
+/** An item's cache inventory actions (the five right-click slots, empty ones null). */
+const inventoryActions = (core, itemId) => itemType(core, itemId)?.inventoryActions ?? [];
+
 /**
  * An inventory option by its label (Eat, Wield, Drop, Bury, ...) or its 1-based number. A client sends the label it shows, and item
  * handlers read it ("Read", "Dig"), so a number is sent with the item's own label; a number the item has no option at goes as it is.
@@ -175,6 +178,14 @@ function unequip(p, equipmentSlot) {
   const item = sentItem(clientView().clientEquipment(p, world()), equipmentSlot);
   if (!item) throw new Error(`Nothing is worn in equipment slot ${equipmentSlot}`);
   return { type: "widget_action", ...widget(EQUIPMENT_GROUP_ID, EQUIPMENT_FIRST_CHILD + position), buttonNum: 1, itemId: item.getId() };
+}
+
+/** Remove a worn item from the bank's worn items panel (bankmain wornslot0-13): op 1, while the bank stays open. */
+function bankUnequip(core, equipmentSlot, itemId) {
+  const position = EQUIPMENT_SLOTS.indexOf(equipmentSlot);
+  if (position < 0) throw new Error(`No worn-equipment button for slot ${equipmentSlot}`);
+  const { Bank } = core;
+  return { type: "widget_action", ...widget(Bank.MAIN_INTERFACE_ID, Bank.WORN_SLOT_FIRST_CHILD + position), buttonNum: 1, itemId };
 }
 
 /** The prayer id for a name ("Protect from Melee", "PIETY", "protect_item") or an id. */
@@ -377,6 +388,14 @@ function bankWear(core, slot, itemId, option) {
   return { type: "widget_action", ...widget(Bank.SIDE_INTERFACE_ID, Bank.SIDE_WORN_CHILD), slot, itemId, buttonNum: 1, option };
 }
 
+/** Eat or Drink on the bank's side panel: op 9 on its inventory, which Bank.consumeFromSide handles. `slot` is the inventory slot. */
+function bankConsume(core, slot, itemId, option) {
+  const { Bank } = core;
+  return {
+    type: "widget_action", ...widget(Bank.SIDE_INTERFACE_ID, Bank.SIDE_ITEMS_CHILD), slot, itemId, buttonNum: Bank.SIDE_ITEM_OP, option,
+  };
+}
+
 function bankDepositInventory(core) {
   const { Bank } = core;
   return { type: "widget_action", ...widget(Bank.MAIN_INTERFACE_ID, Bank.DEPOSIT_INVENTORY_CHILD), buttonNum: 1 };
@@ -499,8 +518,8 @@ module.exports = {
   INVENTORY_GROUP_ID, INVENTORY_ACTION_WIDGET_ID, PRAYER_GROUP_ID, COMBAT_GROUP_ID, EQUIPMENT_GROUP_ID,
   EQUIPMENT_SLOTS, VARP_COMBAT_STYLE, VARP_AUTO_RETALIATE, VARP_RUN, PLAYER_OPTIONS, SHOP_AMOUNTS,
   itemName, itemIdByName, npcOption, objectOption, groundItemOption, playerOption, inventoryItem, inventoryOption,
-  inventorySubOption, useItemOn, dropItem, unequip, prayerId, togglePrayer, specialAttack, combatStyle,
+  inventorySubOption, useItemOn, dropItem, unequip, bankUnequip, inventoryActions, prayerId, togglePrayer, specialAttack, combatStyle,
   setRun, setAutoRetaliate, spell, castSpell, autocast, autocastOff, walk, say, privateMessage, closeModal, continueDialogue,
-  chooseDialogueOption, creationMenuPick, furnitureMenuPick, roomMenuPick, CREATION_MENU_MAX_QUANTITY, enterAmount, enterText, clickComponent, bankWithdraw, bankDeposit, bankWear,
+  chooseDialogueOption, creationMenuPick, furnitureMenuPick, roomMenuPick, CREATION_MENU_MAX_QUANTITY, enterAmount, enterText, clickComponent, bankWithdraw, bankDeposit, bankWear, bankConsume,
   bankDepositInventory, shopBuy, shopSell, splitClicks, tradeAction, worldEntityOption, setHeading, emote,
 };

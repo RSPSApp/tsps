@@ -1,9 +1,0 @@
-{
-  "item": "Minigames/Last Man Standing",
-  "note": "2026-12-24, issue https://github.com/RSPSApp/tsps/issues/7855: the spell a player autocasts, with defensive casting, is held with their things in Last Man Standing and in Pete Kayer's Challenges and set again as they leave, also in a save made inside. A Spellbook Swap cast in there ends as they leave, so it no longer turns their own spellbook Lunar later. Verified by server/tests/minigame-save-own-things.test.cjs. Task statuses are unchanged. Not tried in a live client.",
-  "implementedIn": [
-    "server/plugins/minigames/belongings/Stash.Belongings.js",
-    "server/plugins/minigames/lms/Snapshot.LastManStanding.js",
-    "server/tests/minigame-save-own-things.test.cjs"
-  ]
-}

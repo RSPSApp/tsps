@@ -1,4 +1,0 @@
-{
-  "item": "Quests/Recruitment Drive",
-  "note": "2026-12-24, branch review/recruitment-drive-r2: with a full pack in Miss Cheevers' room nothing is found, taken from a shelf or used up: \"You don't have enough inventory space.\" Before, the find was marked as taken and lost, which could leave the room unsolvable. The spade comes back on its table every 7 ticks, so a pack can fill. Ours: the refusal and its words (no public recording)."
-}

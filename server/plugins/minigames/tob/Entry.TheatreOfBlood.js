@@ -738,11 +738,18 @@ function dawnbringerHit(hit) {
   const spell=hit.getSpell?.();
   return isPoweredStaffSpell(spell)&&spell.spellId()===core.ItemIdentifiers.DAWNBRINGER;
 }
+function capSplats(hit,each,all){
+  let left=all;
+  for(const part of hit.getHits()){const damage=Math.min(part.getDamage(),each,left);if(damage<part.getDamage())part.setDamage(damage);left-=damage;}
+  hit.updateTotalDamage();
+}
 function modifyVerzikHit({npc,hit}) {
   const d=NPC_RAIDS.get(npc),raid=d?.raid;
   if(!raid||raid.room!==5||npc!==raid.boss)return;
-  if(raid.phase===0&&!dawnbringerHit(hit))hit.setTotalDamage(Math.min(hit.getTotalDamage(),10));
-  if(raid.phase<2)hit.setTotalDamage(Math.min(hit.getTotalDamage(),Math.max(0,npc.getHitpoints()-npc.getCombat().getHitQueue().getQueuedDamage()-1)));
+  // As in normal mode (Verzik.TheatreOfBlood.js): the first phase limits each splat; the hitpoints she has left are shared by the whole hit.
+  const each=raid.phase===0&&!dawnbringerHit(hit)?10:Infinity;
+  const all=raid.phase<2?Math.max(0,npc.getHitpoints()-npc.getCombat().getHitQueue().getQueuedDamage()-1):Infinity;
+  if(each!==Infinity||all!==Infinity)capSplats(hit,each,all);
 }
 function verzikBeforeDeath(event) {
   const {npc}=event;

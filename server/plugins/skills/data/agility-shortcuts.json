@@ -4950,6 +4950,32 @@
       "params": {"northY": 3331, "north": [3440,3331,0], "south": [3441,3329,0], "fall": [3439,3330,0], "fallOut": {"north": [[3438,3331,0],[3438,3332,0]], "south": [[3438,3328,0],[3438,3327,0]]}},
       "unverified": "the fall's damage range is the Wiki's 1-7 (captured hits 2-5)",
       "note": "rsprox captures 1638, local 1001447, 1001455, 1001895, 1001899 (rev 226-242); OSRS Wiki Bridge (Nature Grotto) for level, XP and the success chart"
+    },
+    {
+      "name": "Rocky outcrop (Anglers' Retreat)",
+      "object": 60126,
+      "level": 52,
+      "keepAnimation": true,
+      "between": {"ends":[[2475,2726,0],[2475,2732,0]],"via":[[2475,2728,0],[2475,2730,0]],"cross":[{"use":"stoneHops","args":["...via","to"]}]},
+      "note": "rsprox.net 936 (rev 235, normal world), ticks 17154-17158 north and 17171-17175 back: a click crosses all the way, a hop every 2 ticks on the tile at once (human_spot_jump delay 15, exact move cycles 30-45, sound 2461 delay 15), with no message, XP, BUSY or animation reset. Level: OSRS Wiki, Rocky outcrop (Anglers' Retreat), revision 15161061"
+    },
+    {
+      "name": "Rocky outcrop (Laguna Aurorae, channel)",
+      "object": 60127,
+      "level": 61,
+      "keepAnimation": true,
+      "unverified": "the ends and the movement: no recording, so it plays as the recorded outcrops at Anglers' Retreat",
+      "between": {"ends":[[1148,2804,0],[1157,2804,0]],"via":[[1151,2804,0],[1154,2804,0]],"cross":[{"use":"stoneHops","args":["...via","to"]}]},
+      "note": "OSRS Wiki, Rocky outcrop (Laguna Aurorae), revision 15161062, for the level and the stones; the banks are the cache map's"
+    },
+    {
+      "name": "Rocky outcrop (Laguna Aurorae, chest island)",
+      "object": 60128,
+      "level": 61,
+      "keepAnimation": true,
+      "unverified": "the ends and the movement: no recording, so it plays as the recorded outcrops at Anglers' Retreat",
+      "between": {"ends":[[1142,2801,0],[1142,2805,0]],"via":[[1142,2803,0]],"cross":[{"use":"stoneHops","args":["...via","to"]}]},
+      "note": "OSRS Wiki, Rocky outcrop (Laguna Aurorae), revision 15161062, for the level and the stones; the banks are the cache map's"
     }
   ]
 }

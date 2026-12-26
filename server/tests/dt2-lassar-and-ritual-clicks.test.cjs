@@ -307,8 +307,8 @@ function atRocks(t) {
   v.actors = 0;
   PM.createApi(`ritual-${v.name}`).onCustomEvent("vardorvis:quest-enter", ({ player }) => { if (player === v.player) v.entered++; });
   const sender = v.player.getPacketSender();
-  const open = sender.sendSubInterface.bind(sender), arc = sender.sendCameraMoveArc.bind(sender);
-  sender.sendSubInterface = (...args) => { if (args[1] === 174) v.fades++; return open(...args); };
+  const open = sender.mountSubInterface.bind(sender), arc = sender.sendCameraMoveArc.bind(sender);
+  sender.mountSubInterface = (...args) => { if (args[1] === 174) v.fades++; return open(...args); };
   sender.sendCameraMoveArc = (...args) => { v.pans++; return arc(...args); };
   v.rocks = () => v.clickObject(ROCKS, 1118, 3428, "Climb-into");
   v.count = () => [...World.getNpcs()].filter((npc) => npc?.getId?.() === CUTSCENE_VARDORVIS && npc.getOwner?.() === v.player).length;

@@ -1,4 +1,0 @@
-{
-  "item": "Quests/One Small Favour",
-  "note": "2026-12-25, branch fix/one-small-favour-rsprox-parity: a lid slides onto a pot at once and the airtight pot takes the pot's slot (c5626bac t1645, 7f3bb30e t5366; rsprox.net 466 t2146, t2273, t2662, t3672, in both click orders); the sculpture's note is in blue on lines of its own (fc1f7ab9 t2800). Verified by server/tests/one-small-favour-rsprox-parity.test.cjs. Task statuses unchanged."
-}

@@ -66,7 +66,7 @@ Use a **separate RuneLite/RSProx profile for this server**. An explicitly config
 3. Copy `host.properties.example` to `<RuneLite user.home>/.login-utilities/host.properties`. Set your HTTPS endpoint, world number, exact client-facing world hosts, helper path, and `enabled=true`. Use forward slashes in Windows property paths.
 4. In RuneLite's **Login Utilities** plugin settings, enable **Remember account**. It defaults to off.
 
-Missing/disabled/invalid host configuration does not intercept login. HTTPS redirects are not followed, and credentials are only submitted for the configured world/host. Server addresses are supplied by the profile configuration; none are hardcoded into the plugin.
+Missing/disabled/invalid host configuration does not intercept login. HTTPS redirects are not followed, and credentials are only submitted for the configured world/host. Hosts of `runescape.com` and `jagex.com`, including their subdomains, are refused in `worldHosts`, and the current world is checked again right before each sign-in request. Server addresses are supplied by the profile configuration; none are hardcoded into the plugin.
 
 Sign in through the original username/password form, then click native **Play Now**. Later logins and client launches can use Play Now without entering the password again. Finish the initial login before its 45-second ticket expires; a new account has no persisted token until it first enters the world.
 

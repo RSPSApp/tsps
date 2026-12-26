@@ -1,4 +1,0 @@
-{
-  "item": "Quests/Family Crest",
-  "note": "2026-12-25, branch fix/family-crest-rsprox-parity: Avan's crest piece can be had again once the player has had Johnathon's (it was lost for good, and the crest with it), and his own talk about the pieces plays from then on. His piece, Caleb's and Dimintheis's gauntlets count as lost only when they are nowhere: on the ground, in a grave or at Death's Office they are still the player's (the gauntlets never reach a grave: a death destroys them, and he gives them back). The Wiki's Crest part page (Trivia) and the quest's transcript; no public recording. Verified by server/tests/family-crest-parity.test.cjs. Task statuses unchanged."
-}

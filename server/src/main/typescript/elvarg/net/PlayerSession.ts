@@ -171,6 +171,8 @@ export class PlayerSession {
   private replayedScenePinned = false;
   private replayedSceneVersion = 0;
   protected hasReplayedScene = false;
+  /** Sent by announceMapRegions, so the next scene change leaves them out. */
+  private announcedRegionIds: number[] = [];
   private playerSyncState?: PlayerSyncState;
   private npcSyncState: NpcSyncState = createNpcSyncState();
   private readonly npcSpecificEffects = new NpcSpecificEffects();
@@ -342,6 +344,21 @@ export class PlayerSession {
 
   public getChannel(): SessionChannel {
     return this.channel;
+  }
+
+  /**
+   * Sends the replaced map regions of the scene around a tile this player is about to arrive on. Within the
+   * present scene the client has them: sending one again would rebuild its square on screen.
+   */
+  public announceMapRegions(tileX: number, tileY: number): void {
+    this.announcedRegionIds = [];
+    const localX = tileX - this.sceneBaseX, localY = tileY - this.sceneBaseY;
+    if (this.hasReplayedScene && localX >= 16 && localX < 88 && localY >= 16 && localY < 88) return;
+    // The centre an arrival's rebuild gives the scene (see flush).
+    const centreX = Math.max(0, (tileX - 48) & ~7) + 48;
+    const centreY = Math.max(0, (tileY - 48) & ~7) + 48;
+    this.announcedRegionIds = MapRegionReplacementManager.visibleReplacementIds(centreX, centreY)
+      .filter((regionId) => MapRegionReplacementManager.sendReplacementToPlayer(this.player, regionId));
   }
 
   /** The south-west tile of the scene whose loc changes this client has, or null before its first. */
@@ -741,9 +758,10 @@ export class PlayerSession {
         this.sceneBaseX + 48,
         this.sceneBaseY + 48,
         6,
-        [],
+        this.hasReplayedScene ? this.announcedRegionIds : [],
         true
       );
+      this.announcedRegionIds = [];
       if (!this.isBinaryChannelOpen()) return;
     }
     let playerSync: Buffer;

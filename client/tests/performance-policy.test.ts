@@ -61,6 +61,15 @@ assert.equal(medium.unanimatedPlayerCount, 100);
 assert.equal(medium.maxPlayersPerMap, 64);
 assert.equal(medium.reducedOverlayWork, false);
 
+for (const [policy, uploadMb, saveMb, prepare] of [
+    [low, 8, 0, false], [medium, 32, 48, true], [policyFor(PerformanceMode.HIGH), 64, 96, true],
+    // A phone holding the old and the new scene, or copies of squares, may run out of memory.
+    [policyFor(PerformanceMode.HIGH, phone), 8, 0, false],
+] as const) {
+    assert.deepEqual([policy.heldMapUploadBytes, policy.deferredSaveBytes, policy.prepareTeleports],
+        [uploadMb << 20, saveMb << 20, prepare], `${policy.preset} teleport loading`);
+}
+
 const high = policyFor(PerformanceMode.HIGH);
 assert.equal(high.preset, "high");
 assert.equal(high.sceneResolution, 1);
@@ -114,6 +123,7 @@ assert.deepEqual(getWorkerPerformancePolicy(), {
     mapSquareCacheLimit: 128,
     sceneChunkMaxSquares: 2,
     sceneChunkMaxBytes: 64 << 20,
+    deferredSaveBytes: 48 << 20,
 });
 
 console.log("performance policy: tier table, Auto rule, overrides and worker payload");

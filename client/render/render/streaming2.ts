@@ -190,6 +190,43 @@ import type { WebGLOsrsRendererHost } from "./hostInterface";
 import { RENDER_CONSTANTS } from "./constants";
 import { markMapWorkerReady, isMapProfileEnabled } from "./mapLoadProfile";
 
+/** One square's build as the renderer is set up now. */
+export function squareInput(
+    host: WebGLOsrsRendererHost,
+    mapX: number,
+    mapY: number,
+    { doorOnly = false, locOnly = false, instance }: Pick<SdMapLoaderInput, "doorOnly" | "locOnly" | "instance"> = {},
+): SdMapLoaderInput {
+    const scenery = sceneryBuildOptions(host.osrsClient, mapX, mapY);
+    return snapshotMapInput({
+        mapProfileEnabled: isMapProfileEnabled(),
+        persistentCache: true,
+        weatherGround: !!host.osrsClient.clientPlugins.realWeather()?.weather,
+        minimapLevel: host.getPlayerRawPlane(),
+        mapX,
+        mapY,
+        maxLevel: Math.max(0, Math.min(Scene.MAX_LEVELS - 1, host.maxLevel | 0)),
+        ...scenery,
+        loadNpcs: host.loadNpcs && !scenery.farOnly,
+        smoothTerrain: host.smoothTerrain,
+        ...host.osrsClient.clientPlugins.objectSettings(),
+        minimizeDrawCalls: !host.hasMultiDraw,
+        doorOnly,
+        locOnly,
+        hdMaterials: host.osrsClient.clientPlugins.hdEnabled(),
+        roofCutawayGeometry: host.osrsClient.clientPlugins.roofCutawayEnabled(),
+        loadedTextureIds: host.loadedTextureIds,
+        locOverrides: host.locOverrides,
+        instance,
+        extraLocs: instance
+            ? host.getInstanceExtraLocs(mapX, mapY)
+            : host.getExtraLocsForMap(mapX, mapY),
+        locSpawns: instance ? undefined : host.locSpawns,
+        terrainOverrides: host.terrainOverrides,
+        mapRegionReplacements: host.mapRegionReplacements,
+    });
+}
+
 export async function queueLoadMap(host: WebGLOsrsRendererHost, 
         mapX: number,
         mapY: number,
@@ -232,39 +269,16 @@ export async function queueLoadMap(host: WebGLOsrsRendererHost,
                       regionY: host.instanceRegionY,
                   }
                 : undefined;
-        const scenery = sceneryBuildOptions(host.osrsClient, mapX, mapY);
-        const input: SdMapLoaderInput = snapshotMapInput({
-            mapProfileEnabled: isMapProfileEnabled(),
-            persistentCache: true,
-            weatherGround: !!host.osrsClient.clientPlugins.realWeather()?.weather,
-            minimapLevel: host.getPlayerRawPlane(),
-            mapX,
-            mapY,
-            maxLevel: Math.max(0, Math.min(Scene.MAX_LEVELS - 1, host.maxLevel | 0)),
-            ...scenery,
-            loadNpcs: host.loadNpcs && !scenery.farOnly,
-            smoothTerrain: host.smoothTerrain,
-            ...host.osrsClient.clientPlugins.objectSettings(),
-            minimizeDrawCalls: !host.hasMultiDraw,
-            doorOnly,
-            locOnly,
-            hdMaterials: host.osrsClient.clientPlugins.hdEnabled(),
-            roofCutawayGeometry: host.osrsClient.clientPlugins.roofCutawayEnabled(),
-            loadedTextureIds: host.loadedTextureIds,
-            locOverrides: host.locOverrides,
-            instance,
-            extraLocs: instance
-                ? host.getInstanceExtraLocs(mapX, mapY)
-                : host.getExtraLocsForMap(mapX, mapY),
-            locSpawns: instance ? undefined : host.locSpawns,
-            terrainOverrides: host.terrainOverrides,
-            mapRegionReplacements: regionReplacements,
-        });
+        const input = squareInput(host, mapX, mapY, { doorOnly, locOnly, instance });
 
         let mapData: SdMapData | undefined;
         try {
             if (input.mapProfileEnabled) console.info(`[map-profile] ${mapX},${mapY} queued for region build`);
-            mapData = await host.osrsClient.workerPool.queueLoad<
+            // A square this teleport's animation already built (GameRenderer.prepareTeleport).
+            const early = streamGeneration === undefined || typeof locReloadBatchId === "number" || input.farOnly ? undefined
+                : host.earlyScene.take(input, host.osrsClient.varManager);
+            mapData = early && await early;
+            mapData ??= await host.osrsClient.workerPool.queueLoad<
                 SdMapLoaderInput,
                 SdMapData | undefined,
                 SdMapDataLoader

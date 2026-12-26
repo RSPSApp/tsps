@@ -49,28 +49,53 @@ assert.ok(!isCacheable({ ...input, mapRegionReplacements: new Map([["k", {}]]) }
 assert.ok(!isCacheable({ ...input, extraLocs: [{}] }));
 assert.ok(!isCacheable({ ...input, extraNpcs: [{}] }));
 
+/** A change inside the source scene is stored under a key of its own, never the unchanged square's. */
+const keyed = (changed: any, message?: string) => {
+    assert.ok(isCacheable(changed), message);
+    assert.notEqual(cacheKey(info, changed, "a"), cacheKey(info, input, "a"), message);
+};
 const withOverride = (key: string, value: any = { newId: 1 }) => ({
     ...input, locOverrides: new Map([[key, value]]),
 });
 assert.ok(isCacheable(withOverride("1000,1000,0,1")), "unrelated global loc changes must not disable this square's cache");
 assert.equal(cacheKey(info, withOverride("1000,1000,0,1"), "a"), cacheKey(info, input, "a"));
 for (const [x, y] of [[3200, 3200], [3194, 3194], [3269, 3269], [3194, 3232], [3232, 3269]]) {
-    assert.ok(!isCacheable(withOverride(`${x},${y},3,1`)), "the complete six-tile source border can affect geometry, lighting and metadata");
+    keyed(withOverride(`${x},${y},3,1`), "the complete six-tile source border can affect geometry, lighting and metadata");
 }
 for (const [x, y] of [[3193, 3232], [3270, 3232], [3232, 3193], [3232, 3270]]) {
-    assert.ok(isCacheable(withOverride(`${x},${y},0,1`)), "loc origins outside the loader's source scene are clipped before model placement");
+    assert.equal(cacheKey(info, withOverride(`${x},${y},0,1`), "a"), cacheKey(info, input, "a"), "loc origins outside the loader's source scene are clipped before model placement");
 }
-assert.ok(!isCacheable(withOverride("1000,1000,0,1", { newId: 1, moveToX: 3201, moveToY: 3201 })), "a moved loc entering the scene stays uncached");
-assert.ok(!isCacheable(withOverride("3201,3201,0,1", { newId: 1, moveToX: 1000, moveToY: 1000 })), "a moved loc leaving the scene still changes its source");
+keyed(withOverride("1000,1000,0,1", { newId: 1, moveToX: 3201, moveToY: 3201 }), "a moved loc entering the scene changes it");
+keyed(withOverride("3201,3201,0,1", { newId: 1, moveToX: 1000, moveToY: 1000 }), "a moved loc leaving the scene changes it");
 assert.ok(isCacheable(withOverride("1000,1000,0,1", { newId: 1, moveToX: 1010, moveToY: 1010 })));
 assert.ok(!isCacheable(withOverride("1000,1000,0,1", { newId: 1, moveToX: NaN, moveToY: 1010 })), "unknown coordinates must fail closed");
 assert.ok(isCacheable({ ...input, locSpawns: new Map([["1000,1000,0,extra", {}]]) }));
-assert.ok(!isCacheable({ ...input, locSpawns: new Map([["3194,3200,0,extra", {}]]) }));
+keyed({ ...input, locSpawns: new Map([["3194,3200,0,extra", {}]]) });
 assert.ok(isCacheable({ ...input, terrainOverrides: new Map([["1000,1000,0", {}]]) }));
-assert.ok(!isCacheable({ ...input, terrainOverrides: new Map([["3269,3200,0", {}]]) }));
+keyed({ ...input, terrainOverrides: new Map([["3269,3200,0", {}]]) });
 assert.ok(isCacheable({ ...input, mapRegionReplacements: new Map([[(48 << 8) | 50, {}]]) }));
-assert.ok(!isCacheable({ ...input, mapRegionReplacements: new Map([[(49 << 8) | 49, {}]]) }), "a replacement in a neighbouring source region may change the border");
-assert.ok(!isCacheable({ ...input, mapRegionReplacements: new Map([[(51 << 8) | 51, {}]]) }));
+const region = (id: number, ...bytes: number[]) => ({
+    ...input, mapRegionReplacements: new Map([[id, { terrainData: new Int8Array(bytes) }]]),
+});
+keyed(region((49 << 8) | 49, 1), "a replacement in a neighbouring source region may change the border");
+keyed(region((51 << 8) | 51, 1));
+assert.equal(cacheKey(info, region((50 << 8) | 50, 1, -2), "a"), cacheKey(info, region((50 << 8) | 50, 1, -2), "a"));
+assert.notEqual(cacheKey(info, region((50 << 8) | 50, 1, -2), "a"), cacheKey(info, region((50 << 8) | 50, 1, -3), "a"),
+    "the replaced region's own data decides the key");
+
+const keyOf = (changes: object) => cacheKey(info, { ...input, ...changes }, "a");
+const tree = ["3210,3210,0,1", { newId: 5, newRotation: 1 }], door = ["3220,3210,0,2", { newId: 6 }];
+assert.equal(keyOf({ locOverrides: new Map([tree, door] as any) }), keyOf({ locOverrides: new Map([door, tree] as any) }),
+    "overrides are looked up by tile: the order the server sent them in makes no difference");
+assert.notEqual(keyOf({ locOverrides: new Map([tree] as any) }), keyOf({ locOverrides: new Map([tree, door] as any) }));
+assert.notEqual(keyOf({ locOverrides: new Map([tree] as any) }),
+    keyOf({ locOverrides: new Map([[tree[0], { newId: 5, newRotation: 2 }]] as any) }));
+const crate = { id: 1, x: 3210, y: 3210, level: 0, shape: 10, rotation: 0 }, barrel = { ...crate, id: 2 };
+assert.ok(isCacheable({ ...input, extraLocs: [crate] }));
+assert.notEqual(keyOf({ extraLocs: [crate, barrel] }), keyOf({ extraLocs: [barrel, crate] }),
+    "added locs are placed in turn: the order on a shared tile is part of the result");
+assert.notEqual(keyOf({ locSpawns: new Map([["3210,3210,0,a", { id: 1 }], ["3210,3210,0,b", { id: 2 }]]) }),
+    keyOf({ locSpawns: new Map([["3210,3210,0,b", { id: 2 }], ["3210,3210,0,a", { id: 1 }]]) }));
 
 assert.ok(shouldStore(true, {}));
 assert.ok(!shouldStore(false, {}));

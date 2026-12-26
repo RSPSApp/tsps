@@ -183,6 +183,13 @@ export class MapRegionReplacementManager {
     return sent;
   }
 
+  /** The replaced regions within `chunkRadius` of the tile, in id order. */
+  public static visibleReplacementIds(tileX: number, tileY: number, chunkRadius: number = 6): number[] {
+    return [...this.computeVisibleRegionIds(tileX, tileY, chunkRadius)]
+      .filter((regionId) => this.replacements.has(regionId))
+      .sort((a, b) => a - b);
+  }
+
   public static sendVisibleReplacementsToPlayer(
     player: any,
     tileX: number,
@@ -195,22 +202,12 @@ export class MapRegionReplacementManager {
       return 0;
     }
     const excluded = new Set<number>(excludeRegionIds);
-    const visibleRegionIds = this.computeVisibleRegionIds(tileX, tileY, chunkRadius);
-    if (visibleRegionIds.size === 0) {
-      return 0;
-    }
-
     let sent = 0;
-    const orderedIds = Array.from(visibleRegionIds).sort((a, b) => a - b);
-    for (const regionId of orderedIds) {
+    for (const regionId of this.visibleReplacementIds(tileX, tileY, chunkRadius)) {
       if (excluded.has(regionId)) {
         continue;
       }
-      const replacement = this.replacements.get(regionId);
-      if (!replacement) {
-        continue;
-      }
-      if (this.sendPayloadToPlayer(player, replacement, allowReload)) {
+      if (this.sendReplacementToPlayer(player, regionId, allowReload)) {
         sent++;
       }
     }

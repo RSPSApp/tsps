@@ -204,6 +204,8 @@ export async function loadInstanceScene(host: WebGLOsrsRendererHost,
 
         // Suppress normal map streaming while the instance is active
         host.instanceActive = true;
+        // The workers are needed for the instance now.
+        host.earlyScene.clear();
         host.instanceTemplateChunks = templateChunks;
         host.instanceRegionX = regionX;
         host.instanceRegionY = regionY;

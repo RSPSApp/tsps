@@ -14,7 +14,7 @@ import PicoGL, {
 } from "picogl";
 
 import { ACTOR_AUTHORED_MATERIAL_OFFSET, ACTOR_VERTEX_STRIDE } from "./buffer/ActorNormals";
-import { MapGeometryUpload, mapGeometrySources } from "./MapGeometryUpload";
+import { MapGeometryUpload, mapGeometrySources, type MapUploadBudget } from "./MapGeometryUpload";
 import { BasTypeLoader } from "../rs/config/bastype/BasTypeLoader";
 import { NpcTypeLoader } from "../rs/config/npctype/NpcTypeLoader";
 import { SeqTypeLoader } from "../rs/config/seqtype/SeqTypeLoader";
@@ -378,7 +378,7 @@ export class WebGLMapSquare {
     private static readonly pendingGeometry = new Map<SdMapData,
         { app: PicoApp; upload: MapGeometryUpload<VertexBuffer> }>();
 
-    static prepareLoad(app: PicoApp, data: SdMapData): boolean {
+    static prepareLoad(app: PicoApp, data: SdMapData, budget?: MapUploadBudget): boolean {
         prepareMapTriangleCorners(data);
         let pending = this.pendingGeometry.get(data);
         if (!pending) {
@@ -392,7 +392,7 @@ export class WebGLMapSquare {
             this.pendingGeometry.set(data, pending);
         }
         try {
-            return pending.upload.step();
+            return pending.upload.step(budget);
         } catch (error) {
             this.cancelPreparedLoad(data);
             throw error;

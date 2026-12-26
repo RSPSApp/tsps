@@ -37,53 +37,86 @@ const DB_NAME = "map-square-cache";
 /** [0 = varbit, 1 = varp, id, value] read while building; a hit needs the same values now. */
 export type VarRead = [number, number, number];
 
+/** 53-bit hash (cyrb53): region data and change lists are too varied for the 32-bit `fnv`. */
+function hash53(values: ArrayLike<number>): string {
+    let a = 0xdeadbeef, b = 0x41c6ce57;
+    for (let i = 0; i < values.length; i++) {
+        a = Math.imul(a ^ (values[i] & 0xff), 2654435761);
+        b = Math.imul(b ^ (values[i] & 0xff), 1597334677);
+    }
+    a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+    b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+    return `${(4294967296 * (2097151 & b) + (a >>> 0)).toString(36)}.${values.length.toString(36)}`;
+}
+
+/** Region data is replaced, never edited, so its hash is kept while the array lives. */
+const regionHashes = new WeakMap<object, string>();
+function regionHash(bytes: ArrayLike<number> | undefined): string {
+    if (!bytes) return "";
+    let hash = regionHashes.get(bytes);
+    if (hash === undefined) regionHashes.set(bytes, hash = hash53(bytes));
+    return hash;
+}
+
 /**
- * Cache base builds with no runtime changes in their source scene. Global changes elsewhere
- * cannot affect them; changes in the full border can affect lighting, collision and metadata.
+ * The runtime changes (loc overrides, spawned and added locs, terrain edits, replaced regions) that
+ * can affect this square's build, as key fields. SdMapDataLoader builds a 64-tile core with six
+ * source tiles on every side: a change in that border can affect lighting, collision and metadata,
+ * one outside it can't. Undefined when a change can't be placed: never cache that.
  */
+export function sceneChanges(input: SdMapLoaderInput): string[] | undefined {
+    const minX = input.mapX * Scene.MAP_SQUARE_SIZE - 6;
+    const minY = input.mapY * Scene.MAP_SQUARE_SIZE - 6;
+    const maxX = minX + Scene.MAP_SQUARE_SIZE + 12;
+    const maxY = minY + Scene.MAP_SQUARE_SIZE + 12;
+    const inside = (x: number, y: number) => x >= minX && x < maxX && y >= minY && y < maxY;
+    // The builder looks these up by tile or region, so the order they arrived in makes no difference.
+    const lookedUp: string[] = [];
+    // These it places one after another: locs sharing a tile come out in this order.
+    const placed: string[] = [];
+    const collections = [
+        ["o", input.locOverrides, lookedUp], ["s", input.locSpawns, placed], ["t", input.terrainOverrides, lookedUp],
+    ] as const;
+    for (const [kind, entries, changes] of collections) {
+        for (const [key, value] of (entries ?? []) as Iterable<[string, { moveToX?: number; moveToY?: number }]>) {
+            const [x, y, level] = key.split(",").map(Number);
+            if (!Number.isInteger(x) || !Number.isInteger(y) || !Number.isInteger(level) ||
+                level < 0 || level >= Scene.MAX_LEVELS) return undefined;
+            let affects = inside(x, y);
+            if (value.moveToX !== undefined || value.moveToY !== undefined) {
+                if (!Number.isInteger(value.moveToX) || !Number.isInteger(value.moveToY)) return undefined;
+                affects ||= inside(value.moveToX!, value.moveToY!);
+            }
+            if (affects) changes.push(`${kind}${key}=${JSON.stringify(value, Object.keys(value).sort())}`);
+        }
+    }
+    for (const { id, x, y, level, shape, rotation } of input.extraLocs ?? []) {
+        const loc = [id, x, y, level, shape, rotation];
+        if (!loc.every(Number.isInteger)) return undefined;
+        placed.push(`x${loc}`);
+    }
+    for (const [regionId, region] of input.mapRegionReplacements ?? []) {
+        if (!Number.isInteger(regionId) || regionId < 0 || regionId > 0xffff) return undefined;
+        const x = (regionId >> 8) * Scene.MAP_SQUARE_SIZE;
+        const y = (regionId & 0xff) * Scene.MAP_SQUARE_SIZE;
+        if (x < maxX && x + Scene.MAP_SQUARE_SIZE > minX && y < maxY && y + Scene.MAP_SQUARE_SIZE > minY) {
+            lookedUp.push(`r${regionId}=${regionHash(region.terrainData)}/${regionHash(region.objectData)}`);
+        }
+    }
+    return [...lookedUp.sort(), ...placed];
+}
+
+/** Whole squares of the world map can be stored; the changes inside them are part of the key. */
 export function isCacheable(input: SdMapLoaderInput): boolean {
-    if (!(
-        input.persistentCache === true &&
+    return input.persistentCache === true &&
         Number.isInteger(input.mapX) && Number.isInteger(input.mapY) &&
         !input.doorOnly &&
         !input.locOnly &&
         !input.minimapOnly &&
         !input.instance &&
         !input.overrideRenderPos &&
-        !input.extraLocs?.length &&
-        !input.extraNpcs?.length
-    )) return false;
-
-    // SdMapDataLoader builds a 64-tile core with six source tiles on every side.
-    const minX = input.mapX * Scene.MAP_SQUARE_SIZE - 6;
-    const minY = input.mapY * Scene.MAP_SQUARE_SIZE - 6;
-    const maxX = minX + Scene.MAP_SQUARE_SIZE + 12;
-    const maxY = minY + Scene.MAP_SQUARE_SIZE + 12;
-    const affectsPoint = (x: number, y: number) =>
-        !Number.isInteger(x) || !Number.isInteger(y) ||
-        (x >= minX && x < maxX && y >= minY && y < maxY);
-    const affectsKey = (key: string) => {
-        const [x, y, level] = key.split(",").map(Number);
-        return !Number.isInteger(level) || level < 0 || level >= Scene.MAX_LEVELS || affectsPoint(x, y);
-    };
-    for (const [key, override] of input.locOverrides ?? []) {
-        if (affectsKey(key)) return false;
-        if (override.moveToX !== undefined || override.moveToY !== undefined) {
-            if (override.moveToX === undefined || override.moveToY === undefined ||
-                affectsPoint(override.moveToX, override.moveToY)) return false;
-        }
-    }
-    for (const changes of [input.locSpawns, input.terrainOverrides]) {
-        for (const key of changes?.keys() ?? []) if (affectsKey(key)) return false;
-    }
-    for (const regionId of input.mapRegionReplacements?.keys() ?? []) {
-        if (!Number.isInteger(regionId) || regionId < 0 || regionId > 0xffff) return false;
-        const x = (regionId >> 8) * Scene.MAP_SQUARE_SIZE;
-        const y = (regionId & 0xff) * Scene.MAP_SQUARE_SIZE;
-        if (x < maxX && x + Scene.MAP_SQUARE_SIZE > minX &&
-            y < maxY && y + Scene.MAP_SQUARE_SIZE > minY) return false;
-    }
-    return true;
+        !input.extraNpcs?.length &&
+        sceneChanges(input) !== undefined;
 }
 
 /**
@@ -107,6 +140,11 @@ export function fnv(text: string): string {
 /** "<cache identity>|<hash of every input that changes the output>". */
 export function cacheKey(info: CacheInfo, input: SdMapLoaderInput, npcsHash: string, definitionArchiveKey = ""): string {
     const prefix = `${info.game}/${info.environment}/${info.name}/${info.revision}/${info.timestamp}/${info.size}/v${CACHE_FORMAT}`;
+    return `${prefix}|${squareKey(input, npcsHash, definitionArchiveKey)}`;
+}
+
+/** Everything but the cache itself that decides what a square's build looks like. */
+export function squareKey(input: SdMapLoaderInput, npcsHash = "", definitionArchiveKey = ""): string {
     const fields = [
         input.mapX,
         input.mapY,
@@ -125,7 +163,18 @@ export function cacheKey(info: CacheInfo, input: SdMapLoaderInput, npcsHash: str
         // Only when on, so squares cached before this option keep their keys.
         ...(input.smoothLocAnimations ? [`smoothLocAnimations:${input.smoothLocAnimationSteps ?? 4}`] : []),
     ];
-    return `${prefix}|${fnv(JSON.stringify(fields))}-${input.mapX},${input.mapY}`;
+    const changes = sceneChanges(input);
+    return `${fnv(JSON.stringify(fields))}-${input.mapX},${input.mapY}` +
+        (changes?.length ? CHANGED + hash53(new TextEncoder().encode(JSON.stringify(changes))) : "");
+}
+
+/** Between a square's own key and the hash of the runtime changes built into it. */
+const CHANGED = "~";
+
+/** What the keys of all changed builds of `key`'s square start with; undefined for an unchanged build. */
+export function changedVariants(key: string): string | undefined {
+    const end = key.indexOf(CHANGED, key.indexOf("|") + 1);
+    return end < 0 ? undefined : key.slice(0, end + CHANGED.length);
 }
 
 export function cachePrefix(key: string): string {
@@ -170,7 +219,7 @@ export function varReadsMatch(vm: VarManager, reads: VarRead[]): boolean {
     return reads.every(([kind, id, value]) => (kind === 0 ? vm.getVarbit(id) : vm.getVarp(id)) === value);
 }
 
-type Entry = { data: SdMapData; reads: VarRead[]; chunks?: ReturnType<SceneChunkCache["geometryView"]> };
+export type SquareEntry = { data: SdMapData; reads: VarRead[]; chunks?: ReturnType<SceneChunkCache["geometryView"]> };
 
 function req<T>(r: IDBRequest<T>): Promise<T> {
     return new Promise((resolve, reject) => {
@@ -225,14 +274,16 @@ export function compactSquareGeometry(data: SdMapData): boolean {
 }
 
 /** Every failure resolves to "no cache": map loading must never depend on storage. */
-export async function readSquare(key: string): Promise<Entry | undefined> {
+export async function readSquare(key: string): Promise<SquareEntry | undefined> {
     try {
         const db = await openDb();
         if (!db) return undefined;
-        const tx = db.transaction(["data", "meta"], "readwrite");
-        const entry = (await req(tx.objectStore("data").get(key))) as Entry | undefined;
+        // Read-only, so the workers' reads after a teleport run together instead of in turn.
+        const entry = (await req(db.transaction("data", "readonly").objectStore("data").get(key))) as SquareEntry | undefined;
         if (entry) {
-            if (compactSquareGeometry(entry.data)) {
+            const compacted = compactSquareGeometry(entry.data);
+            const tx = db.transaction(compacted ? ["data", "meta"] : "meta", "readwrite");
+            if (compacted) {
                 try { tx.objectStore("data").put(entry, key); } catch {}
             }
             tx.objectStore("meta").put({ lastUsed: Date.now() }, key);
@@ -243,7 +294,7 @@ export async function readSquare(key: string): Promise<Entry | undefined> {
     }
 }
 
-export async function writeSquare(key: string, entry: Entry): Promise<void> {
+export async function writeSquare(key: string, entry: SquareEntry): Promise<void> {
     try {
         const db = await openDb();
         if (!db) return;
@@ -263,6 +314,13 @@ export async function writeSquare(key: string, entry: Entry): Promise<void> {
             purged.add(prefix);
             const all = (await req(meta.getAllKeys())) as string[];
             for (const k of all) if (!k.startsWith(prefix)) drop(k);
+        }
+        const variants = changedVariants(key);
+        if (variants) {
+            // Felled trees and opened doors make a new variant on nearly every visit. Only the last
+            // one is kept, or a few busy squares would push all the others out.
+            const all = (await req(meta.getAllKeys())) as string[];
+            for (const k of all) if (k !== key && k.startsWith(variants)) drop(k);
         }
         const count = await req(meta.count());
         if (count > MAX_SQUARES) {

@@ -24952,6 +24952,7 @@
             "server/tests/dorgeshuun-zanik-waits.test.cjs"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/1b129b1ce3e843878fbbef7a854ec8f8/?from=7943&to=7947#t7945 shows scroll model 8870 at zoom 400, position [78, 128], cue 153 for 9955 ms. Reward lines checked in quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Main 4b1eac7f6: #1249 Kazgar's and Mistag's recorded quick travel through the tunnels. Fix to credited content.",
             "Synced with tsps main e811aff0c (15 October 2026): Registered quest stages, transcript dialogue handlers, world objectives, journal and once-only completion rewards are implemented in the current quest module.",
             "Quest objectives remain partial where the module documents substituted puzzles, travel, followers or encounters; completion alone is not treated as full OSRS equivalence.",
@@ -28604,6 +28605,7 @@
             "server/plugins/quests/fightarena/Scenes.FightArena.js"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/669f0e7b69064cc08e0d278cd38744bd/?from=1463&to=1467#t1465 shows scroll model 75 at zoom 400, position [78, 128], cue 152 for 6325 ms. Reward lines checked in quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Landed on tsps main in PR #198 (f17647f9): server/plugins/quests/quests/FightArena.Quest.js is loaded by Quests.plugin.js and owns persisted quest stages, transcript variants/conditions, gameplay hooks, journal and completion rewards.",
             "Remaining parity: the cutscenes/camera moves and NPC pathing are not reproduced; the arena beasts are not spawned or caged, so progression reads their world spawns (1224/1225/1226) and their deaths; the Khazard barman (1214) is indexed to the \"Khazard Barman\" page, whose flat transcript has no Khali-brew option, so this plugin plays the Fight Arena barman branch directly through startTranscript once the brew is known.",
             "PR #417 (78214015): the quest audit (#410) replayed all 73 ported quests; systemic fixes (ground-items.json loaded, onNpcDeath killer, scoped dialogue/condition/object hooks, rev-241 object ids, completion scroll) make this one completable by normal play.",
@@ -33108,6 +33110,7 @@
             "server/plugins/quests/QuestRuntime.js"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/0fbd6c2925f642fab47e62900ccd9fae/?from=1332&to=1336#t1334 shows scroll model 19 at zoom 400, position [77, 128], cue 153 for 9955 ms. Reward lines checked in quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Ported in server/plugins/quests/quests/HolyGrail.Quest.js (transcript-driven variant selection, conditions and hand-ins); see the file header for documented gaps.",
             "The 'Holy Grail' page in npc-dialogues.json carries 30 variants ('starting-off'); source ids/slugs from npc-dialogues.json + npc-dialogue-index.json / osrsreboxed.",
             "The Black Knight Titan is fightable with Excalibur; model on VampyreSlayer's required-weapon pattern.",
@@ -44289,6 +44292,7 @@
             "server/tests/temple-of-the-eye-full-inventory.test.cjs"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/11abcd97b9aa4af7a5b56587e1d78942/?from=7581&to=7585#t7583 shows scroll model 26903 at zoom 400, position [78, 126], cue 153 for 9955 ms. Reward lines checked in quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Main 21a2a1daa: #1175 restricts the earned portal to its owner and fixes quest-world registration. Riddle/energy progression, tutorial flow, rewards and the native completion wire remain implemented.",
             "The Enter the Abyss prerequisite is still substituted with Rune Mysteries, and the quest's tutorial remains simplified. Guardians of the Rift itself now exists on main; the older claim that the minigame is absent is obsolete. Requirements and objectives retain partial credit.",
             "Main 82657e165: #1652 Enter the Abyss is now a real prerequisite (legacy saves can still finish) and the 10 Runecraft requirement is enforced; #1640 the six objectives run end to end with named handlers, stage checks on every action, the Guardians of the Rift tutorial objects and reclaimable eye amulet/Abyssal incantation. Cell/barrier visuals and cosmetic rune guardians keep objectives partial.",
@@ -49459,6 +49463,7 @@
             "server/plugins/quests/cabinfever/Scenes.CabinFever.js"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/97b00d434af94c929067bd53a73e0584/?from=1391&to=1395#t1393 shows scroll model 7144 at zoom 400, position [77, 128], cue 152 for 6325 ms. Reward lines checked in quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "2026-11-20: Follow-up to #6312 quietly deregisters Cabin Fever's session-owned open lockers and swing ropes on logout, releasing the old Player references while preserving interrupted-swing landing recovery. Real requestLogout/World.process regression coverage in server/tests/qh728-q009.test.cjs exercises pending-open cancellation, both open locker forms across same-name new Player sessions, ObjectManager/World removal and PlayerSave snapshot/apply bootstrap recovery; the affected file passes 26 tests including existing quest-route cases. No new timing, rendering or capture-parity claim; disk-backend and native walkthrough verification are not included in this follow-up. Existing task statuses and generated dialogue data are unchanged.",
             "Synced with tsps main e811aff0c (15 October 2026): Registered quest stages, transcript dialogue handlers, world objectives, journal and once-only completion rewards are implemented in the current quest module.",
             "Quest objectives remain partial where the module documents substituted puzzles, travel, followers or encounters; completion alone is not treated as full OSRS equivalence.",
@@ -53018,6 +53023,7 @@
             "server/plugins/quests/QuestRuntime.js"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/73c0ea1a269647479dd50a5ad3b60340/?from=2006&to=2010#t2008 shows scroll model 4081 at zoom 400, position [78, 128], cue 152 for 6325 ms. Reward lines checked in quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "PR #462 (b0ba9f98): ported in server/plugins/quests/quests/HauntedMine.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "No plugin exists yet; model the mine routing and ghost boss on server/plugins/quests/quests/RestlessGhost.Quest.js.",
             "The 'Haunted Mine' page in npc-dialogues.json carries 29 variants ('starting-out'); source ids/slugs from npc-dialogue-index.json.",
@@ -56681,6 +56687,7 @@
             "server/plugins/npcs/NpcDialogues.plugin.js"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/1fa1d651aa3b43d8af911c5aaafdb3c0/?from=2494&to=2498#t2496 shows scroll model 6714 at zoom 400, position [76, 128], cue 152 for 6325 ms. Reward lines checked in quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "2026-11-20: Follow-up to #6285 preserves a paid pressure-barrel operation across saves during its two-tick presentation: a saved pending marker settles at login, while connected stage and control varbits retain the existing delay. Fever-spider bodies now require the completed instruction at stage15 while the quest is incomplete, matching https://oldschool.runescape.wiki/w/Rum_Deal. Eleven selected tests in server/tests/rum-deal-capture.test.cjs pass, including actual JSON save/flush/load at delays0/1/2 with autosave and logout, actual NPC drop-table stages, unchanged captured lever timing and recovery guards. No native walkthrough or new retail timing capture; old already-lost saves lack evidence for automatic recovery. Existing task statuses and broader parity limits are unchanged.",
             "Landed on tsps main in PR #198 (f17647f9): server/plugins/quests/quests/RumDeal.Quest.js is loaded by Quests.plugin.js and owns persisted quest stages, transcript variants/conditions, gameplay hooks, journal and completion rewards.",
             "Remaining parity: the intro cutscene camera/transform, the grow-cutscene and the fishing roll are text/state only; the blindweed growth is a flat 60s timer instead of the real farming tick cycle; the bailing bucket named in the issue belongs to Fishing Trawler, not this quest (the reference uses a plain bucket); 50% Luke and the gate are handled by NPC dialogue + a one-tile pass-through rather than the reference's object swap; zombie swabs only play the six insult variants (roam-away/re-intimidate are not fired); the Fishing spot uses NPC 635 (the only spot spawned on Braindeath Island in this cache).",

@@ -6,7 +6,21 @@ const h = require("./quest-capture-harness.cjs");
 before(() => h.setup([[3222, 3218]]));
 after(() => h.teardown());
 
-for (const [key, model, amount, cue, duration, rewards] of [
+for (const [key, model, amount, cue, duration, rewards, at = [78, 128]] of [
+  // 669f0e7b69064cc08e0d278cd38744bd t1465
+  ["fight_arena", 75, 0, 152, 6325, ["2 Quest Points", "12,175 Attack XP", "2,175 Thieving XP", "1,000 Coins"], [78, 128]],
+  // 0fbd6c2925f642fab47e62900ccd9fae t1334
+  ["holy_grail", 19, 0, 153, 9955, ["2 Quest Points", "11,000 Prayer XP", "15,300 Defence XP"], [77, 128]],
+  // 1fa1d651aa3b43d8af911c5aaafdb3c0 t2496
+  ["rum_deal", 6714, 0, 152, 6325, ["2 Quest Points", "7,000 Prayer XP", "7,000 Fishing XP", "7,000 Farming XP", "A Holy Wrench"], [76, 128]],
+  // 97b00d434af94c929067bd53a73e0584 t1393
+  ["cabin_fever", 7144, 1, 152, 6325, ["2 Quest Points", "7,000 Smithing XP", "7,000 Crafting XP", "7,000 Agility XP", "The Little Book o' Piracy"], [77, 128]],
+  // 73c0ea1a269647479dd50a5ad3b60340 t2008
+  ["haunted_mine", 4081, 0, 152, 6325, ["2 Quest Points", "22,000 Strength XP", "Access to Tarn's Lair"], [78, 128]],
+  // 11abcd97b9aa4af7a5b56587e1d78942 t7583
+  ["temple_of_the_eye", 26903, 0, 153, 9955, ["1 Quest Point", "Temple of the Eye Access", "5,000 Runecraft XP", "A Medium Pouch"], [78, 126]],
+  // 1b129b1ce3e843878fbbef7a854ec8f8 t7945
+  ["death_to_the_dorgeshuun", 8870, 0, 153, 9955, ["1 Quest Point", "Access to Dorgesh-Kaan", "2,000 Thieving XP", "2,000 Ranged XP"], [78, 128]],
   // 300c2e36841f43ea9c1ae44288bc0a0e t4174: the unwound suit is only a scroll model.
   ["cold_war", 10595, 0, 152, 6325, ["1 Quest Point", "Access to the Iceberg", "5,000 Agility XP", "2,000 Crafting XP", "1,500 Construction XP"]],
   // c68244c56afa409ab981e8f49c64a2d3 t714 and 7f7b9c0157d144349b9f966b3d23d567 t512.
@@ -47,6 +61,6 @@ for (const [key, model, amount, cue, duration, rewards] of [
     const lines = f.calls.filter(c => c.name === "sendString" && (c.args[1] >>> 16) === 153 &&
       (c.args[1] & 65535) >= 9 && (c.args[1] & 65535) <= 15 && c.args[0]);
     assert.deepEqual({ jingles, positions, models: models.map(c => c.args.slice(1)), lines: lines.map(c => c.args[0]) },
-      { jingles: [[cue, duration]], positions: [[78, 128]], models: [[model, 400]], lines: rewards });
+      { jingles: [[cue, duration]], positions: [at], models: [[model, 400]], lines: rewards });
   });
 }

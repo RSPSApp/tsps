@@ -225,8 +225,10 @@ exit portal).
   41; dropping it without runes prints the captured 2000 law, earth and water refusal (4260 tick
   45). Adding Boat needs Pandemonium and Magic 67 (Wiki). New destinations cost 1,000x
   the spell's runes from the inventory on Done and need its Magic level, removing refunds
-  nothing, and a nexus holds 4, 8 or 41 (Wiki). Using Teleport to Boat or Last Boat from the
-  nexus is not in any local or public recording, so a pick still has no landing.
+  nothing, and a nexus holds 4, 8 or 41 (Wiki). Boat opens the boat selection and
+  Last Boat goes straight to a boat, the player's own even in another player's house; the player
+  leaves the house for its dock at once. Neither is in any local or public recording: the boats and
+  refusals are the Teleport to Boat spell's (Wiki). Scry Mode doesn't show them.
 - Older saves' destination lists on the nexus become the player's slots.
 - **Remove** (building mode) first opens a message box, "Warning: If you remove this nexus you
   will have to pay for your upgrades and teleports to be used again." (rsprox recording 2904 on

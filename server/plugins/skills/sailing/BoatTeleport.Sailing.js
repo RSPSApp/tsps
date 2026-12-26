@@ -186,8 +186,34 @@ function capeTeleport(request) {
   });
 }
 
-/** A cape teleport; busy (set by the selection) clears when it lands or doesn't happen. */
-function teleportTo(player, landing) {
+/**
+ * "sailing:nexus-teleport" `{ player, lastBoat, travel, handled }`: a portal nexus's Boat, or its Last Boat. The spell's
+ * boats, refusals and "Last Boat", without its runes: the nexus was paid. `travel(landing)` moves the player, who leaves
+ * a house as its other destinations do. Not captured.
+ */
+function nexusTeleport(request) {
+  const { player, lastBoat, travel } = request;
+  if (!player || request.handled) return;
+  request.handled = true;
+  const boats = spellBoats(player);
+  if (boats.length === 0) {
+    player.sendMessage(NO_GREATER_FOCUS);
+    return;
+  }
+  const choose = (slot) => {
+    const landing = landingOf(player, slot, spellBoats(player));
+    if (!landing) return;
+    teleportTo(player, { x: landing.getX(), y: landing.getY(), z: landing.getZ() }, (destination) => {
+      if (travel(destination)) player.setAttribute(LAST_TELEPORTED_ATTRIBUTE, slot);
+      clearBusy(player);
+    });
+  };
+  if (lastBoat) choose(lastBoatOf(player, boats).slot);
+  else openBoatSelection(player, MODE.TELEPORT_TO_BOAT, currentDock(player, boats), choose);
+}
+
+/** A cape teleport, or `travel`'s own way there; busy (set by the selection) clears when it lands or doesn't happen. */
+function teleportTo(player, landing, travel = null) {
   if (!landing) return;
   const destination = new core.Location(landing.x, landing.y, landing.z);
   if (!core.TeleportHandler.checkReqs(player, destination)) {
@@ -195,7 +221,8 @@ function teleportTo(player, landing) {
     return;
   }
   core.TeleportHandler.confirm(player, destination,
-    () => core.TeleportHandler.teleport(player, destination, core.TeleportType.NORMAL, false, () => clearBusy(player)),
+    () => travel ? travel(destination)
+      : core.TeleportHandler.teleport(player, destination, core.TeleportType.NORMAL, false, () => clearBusy(player)),
     20, { refused: () => clearBusy(player) });
 }
 
@@ -341,6 +368,7 @@ module.exports = {
     api.onItemAction("Teleport to boat", { Break: breakTablet });
     api.onSpellCast(castSpell);
     api.onCustomEvent("sailing:cape-teleport", capeTeleport);
+    api.onCustomEvent("sailing:nexus-teleport", nexusTeleport);
     api.onCustomEvent("sailing:cape-rename-boat", capeRenameBoat);
   },
   _test: {

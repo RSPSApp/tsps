@@ -14,6 +14,16 @@ for (const [key, model, amount, cue, duration, rewards] of [
   // 379eaee5872d459a8e5ddf70bf32336e t2245 and dfc94ffa405245d99ed33c1057fb3c4b t825.
   ["dorics_quest", 1269, 0, 154, 5869, ["1 Quest Point", "1,300 Mining XP", "400 Coins", "Use of Doric's Anvils"]],
   ["the_knights_sword", 667, 0, 153, 9955, ["1 Quest Point", "12,725 Smithing XP"]],
+  // 47c392abf2b04b3282b51bbc63abc81e t2293
+  ["below_ice_mountain", 25631, 0, 152, 6325, ["1 Quest Point", "1,200 Mining XP", "2,000 Coins", "Access to the Ruins of", "Camdozaal"]],
+  // 2576473a863e4e7bbdff61089e510c96 t1023
+  ["ernest_the_chicken", 314, 0, 153, 9955, ["4 Quest Points", "An Antique Lamp", "500 Coins"]],
+  // 43df5a0b411c4901ab06ff923e7afeb3 t4152
+  ["misthalin_mystery", 21059, 0, 153, 9955, ["1 Quest Point", "600 Crafting XP", "An Uncut Ruby", "An Uncut Emerald", "An Uncut Sapphire"]],
+  // 8cba3165d6734bbf9e73618d277d208e t18913
+  ["the_corsair_curse", 273, 0, 154, 5869, ["2 Quest Points", "1,200 Firemaking XP", "Corsair Cove Bank Access"]],
+  // 330b02ca0a9646df8d0e97fc3a0cac20 t7925
+  ["vampyre_slayer", 1549, 0, 154, 5869, ["3 Quest Points", "4,825 Attack XP"]],
 ]) {
   test(`${key} shows the recorded model and reward lines once`, t => {
     h.key = key;

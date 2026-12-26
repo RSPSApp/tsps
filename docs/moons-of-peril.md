@@ -10,9 +10,10 @@ It is one plugin, `server/plugins/bosses/MoonsOfPeril.plugin.js`, with one unit 
 `server/plugins/bosses/moonsofperil/` and its data in `server/plugins/bosses/data/moons-of-peril.json`.
 The Perilous Moons quest lets the player through the statues during its fight stages
 (`moons-of-peril:can-enter`), counts each kill (`moons-of-peril:killed`, re-sent at login for a
-kill whose landing a logout cut short), and opens the camps from the camp stage (10) on
+kill whose landing a logout cut short), opens the camps from the camp stage (10) on
 (`moons-of-peril:camps-open`): crates, stoves, saplings and river spots are this plugin's from
-there, not the quest's own copies (#6552).
+there, not the quest's own copies (#6552); and keeps the Moons' HUD in Neypotzli from the quest's
+glyph line (28) on (`moons-of-peril:hud-open`; `Hud.MoonsOfPeril.js`).
 
 ## Layout
 
@@ -30,6 +31,7 @@ there, not the quest's own copies (#6552).
 | `Camps.MoonsOfPeril.js` | The cooking stove, supply crates, grubs, paste and potions, and Neypotzli's resources fizzling on the way out. |
 | `River.MoonsOfPeril.js` | Bream from the two river spots, and (a spot's `method`) Vampyrium's leechfin: [docs/leechfin-fishing.md](leechfin-fishing.md). |
 | `Chest.MoonsOfPeril.js` | The Lunar Chest and its loot, and Eyatlalli's offerings. |
+| `Hud.MoonsOfPeril.js` | The Neypotzli HUD (`pmoon_hud`, 869) under the fights: open from stage 28 (or once the quest is done) until a fade or the portal takes the atmosphere layer, reopening after; closed outside Neypotzli. |
 | `Scoreboard.MoonsOfPeril.js` | Eyatlalli's Scoreboard: chests opened and deaths, the player's and the world's. |
 | `CombatAchievements.MoonsOfPeril.js` | The ten Combat Achievements judged from the fights and the chest. |
 | `Commands.MoonsOfPeril.js` | `::moon <moon>`, `::moonphase <moon> <focus>`, `::moonhp <hitpoints>`, `::moonreset`, `::moondead [moon]`. |
@@ -109,7 +111,8 @@ Varp 4153, plus bits of 4154 and 4157, carry the fight to the HUD (`pmoon_hud`, 
 
 On entry: `multiway_indicator` 1, `hpbar_hud_basehp` 500, `hpbar_hud_boss` 1, varp `hpbar_hud_npc`
 set to the Moon's id, `pmoon_boss_in_combat` 1, then `pmoon_hud` opens on the HUD overlay and
-music 786 (The Moons of Ruin) plays. `gotr_overlay` (745) opens on the atmosphere layer while the
+music 786 (The Moons of Ruin) plays. The HUD is already open in Neypotzli (`Hud.MoonsOfPeril.js`);
+on entry the portal closes it and the fight opens it again. `gotr_overlay` (745) opens on the atmosphere layer while the
 player walks in. Script 5984 runs with [52840, 12584775] for Blood and [38742, 10861264] for Blue,
 and script 5985 runs when they arrive.
 
@@ -431,8 +434,8 @@ Perilous Moons (`PerilousMoons.Quest.js`) builds the camps in copies of Neypotzl
 The quest opens them (`moons-of-peril:camps-open`) from its camp stage (10) on, so a player gathering
 for Eyatlalli's ritual (stage 23) gets the same crates, grubs and bream as at the Moons and after the
 quest; before the camps Jessamine only warns the player off. The quest's own steps are the knife
-recipes, whose scales line, cutting animation and sounds are from capture 1693 tick 2095. Moonlight moths
-and the moss lizard traps (below) are the Hunter plugin's.
+recipes, whose lines, cutting animation and sounds are from capture 1693 ticks 2095 (the bream's
+scales) and 2180 ("You cut the tail off the lizard."). Moonlight moths and the moss lizard traps (below) are the Hunter plugin's.
 
 | Thing | What happens | Source |
 | --- | --- | --- |
@@ -668,7 +671,13 @@ From capture 1693 and the Wiki, in `PerilousMoons.Quest.js`:
   12860, which the generated dialogue index does not list, so by name they got his own page (his
   post-quest talk). His Talk-to now plays the quest's variant for the stage.
 
-Not done: the Neypotzli HUD (interface 869) and the glyph action.
+Closed (recs 1693, 2278, 2282, 2287): the Neypotzli HUD (869) is open all over Neypotzli from the
+glyph line (28) on, quest done included; a fade or the portal overlay closes it, it opens again
+once the overlay has gone (that tick or the next, 1-4 ticks after the move), and leaving Neypotzli
+closes it. At the glyph line Eyatlalli casts (10997) and a glyph (`pmoon_boss_overlay_new`, 13407)
+rises on the player's tile facing south, sinks eight ticks on (10983) and is gone the tick after
+(rise 10981). Ours: asking "Could you remind me what your glyphs look like?" draws the same glyph,
+and the HUD is settled a tick after login.
 
 ## Open questions
 

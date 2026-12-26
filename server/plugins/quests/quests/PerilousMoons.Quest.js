@@ -68,14 +68,20 @@
  *    the antechamber, the blacksmith's forge, the ritual and the finishing fade.
  *    Ours: a jeer comes from whichever citizen or guard is nearest, and the city's
  *    own citizens and guards are the wiki's spawns, not the capture's.
- *  - Not done: the Moons' HUD (869) that live keeps open in Neypotzli from the
- *    glyph line on, and the glyph Eyatlalli draws when asked about it.
+ *  - The Moons' HUD (869) opens at the glyph line, which moves the quest to 28 (rec 1693 tick
+ *    2256); from there the MoonsOfPeril plugin keeps it in Neypotzli (Hud.MoonsOfPeril asks
+ *    "moons-of-peril:hud-open"). At that line Eyatlalli draws her glyph (13407) on the player's
+ *    tile (ticks 2256-2265). Ours: "Could you remind me what your glyphs look like?" draws the
+ *    same (no recording asks; the Wiki has her create one where the player stands), and a later
+ *    replay of the glyph line draws none. A ritual talk left part-way (stages 24-27) resumes the
+ *    item talk at the step it stopped at (talkEyatlalli): the transcript's after-placing variants
+ *    jump to the menu instead. Ours: that resume point; no recording leaves the talk part-way.
  *  - The Moons themselves are the MoonsOfPeril plugin's (bosses/MoonsOfPeril):
  *    during the fight stages it lets the player through the statues
  *    ("moons-of-peril:can-enter"), each kill ("moons-of-peril:killed")
  *    counts here, and two ticks later Eyatlalli's voice speaks for that Moon (rec 1693:
- *    no conversation), and from the camp stage on
- *    it runs the camps ("moons-of-peril:camps-open").
+ *    no conversation), from the camp stage on it runs the camps
+ *    ("moons-of-peril:camps-open"), and from the glyph line on its HUD ("moons-of-peril:hud-open").
  *  - The talisman "Locate" step only acts within one tile of the target fitted
  *    to rec 1693 (1485,9694,0). Away from the spot each talisman pulls toward it ("The talisman pulls you
  *    north.", earth on the north-south axis and water on the east-west one), as rec
@@ -83,8 +89,8 @@
  *  - The long-winding tunnels at 51377 (1527,9670) -> (1513,9596) and
  *    (1512,9560) -> (1355,9538) use the captured fade and message; the 1493,9579
  *    gate is a walk-through opening, not a tunnel, and stays unteleported.
- *  - The knife recipes give the scales and tail, with short system messages the dump
- *    does not contain. The lizard traps are the Hunter plugin's (Dungeon.Hunter), and
+ *  - The knife cuts the scales and the tail as rec 1693 ticks 2095 and 2180 (its animation, three
+ *    scrapes and the line; the dump has neither line). The lizard traps are the Hunter plugin's (Dungeon.Hunter), and
  *    the supply crates, grubby saplings and river fishing spot (62193, unnamed in the
  *    cache) the MoonsOfPeril plugin's from the camps on, as at the Moons (Camps and
  *    River.MoonsOfPeril); before the camps Jessamine only stops the player.
@@ -383,6 +389,16 @@ module.exports = function registerPerilousMoonsQuest(api) {
   const RITUAL_MONOLITH_ANIMATIONS = [11052, 11053];
   // Rec 1693 tick 2256: the glyph line moves the quest to 28.
   const LINE_GLYPHS = "Whilst you fight them, look for my glyphs. They will protect and guide you. If the Moons become too enraged, I will transport you out of their chambers.";
+  // Rec 1693 ticks 2256-2265: at the glyph line Eyatlalli casts and her glyph, the New Moon overlay,
+  // rises on the player's tile facing south, sinks eight ticks on and is gone the tick after.
+  const GLYPH_KEY = "eyatlalli-glyph";
+  const GLYPH_NPC_ID = 13407; // pmoon_boss_overlay_new (not in NpcIdentifiers)
+  const GLYPH_FACE = 6; // south, a Direction id
+  const GLYPH_RISE_ANIMATION = 10981;
+  const GLYPH_SINK_ANIMATION = 10983;
+  const GLYPH_SINK_TICKS = 8;
+  const GLYPH_GONE_TICKS = 9;
+  const EYATLALLI_CAST_ANIMATION = 10997;
   // Rec 1693 ticks 2814, 3046, 3350: two ticks after each landing at a camp, Eyatlalli speaks.
   const MOON_VOICE_TICKS = 2;
   // Recs 226/01693 and 228/02278 (normal worlds) both end the message "..."; the Wiki prints a full stop.
@@ -391,10 +407,10 @@ module.exports = function registerPerilousMoonsQuest(api) {
   // Rec 1693 ticks 3505-3511: the last line fades the screen; the quest completes as it fades back.
   const COMPLETE_FADE_TICKS = 4;
   const COMPLETE_TICKS = 6;
-  // Rec 1693 tick 2095: knife on a raw bream.
-  const SCALE_CUT_ANIMATION = 10937;
-  const SCALE_CUT_SOUND = 2605;
-  const SCALE_CUT_SOUND_DELAYS = [0, 22, 44];
+  // Rec 1693 ticks 2095 (knife on a raw bream) and 2180 (on a raw moss lizard): the same cut.
+  const KNIFE_CUT_ANIMATION = 10937;
+  const KNIFE_CUT_SOUND = 2605;
+  const KNIFE_CUT_SOUND_DELAYS = [0, 22, 44];
   const SURFACE_LANDING = { x: 1435, y: 3128, z: 0 };
   const CAM_TORUM_LANDING = { x: 1439, y: 9509, z: 1 };
   const CAM_TORUM_EXIT = { x: 1439, y: 9599, z: 1 };
@@ -704,6 +720,9 @@ module.exports = function registerPerilousMoonsQuest(api) {
   const LINE_CAMPS_POINT = "You make a good point.";
   const LINE_TALISMANS_TASK = "Hmm... Nahta will know what to do with these. [player name], take them to him in Cam Torum's magic shop. Tell him I sent you.";
   const LINE_RITUAL_BEGINS = "The ritual is in motion, but the wound to the seal will not close with the Moons still raging against it. I must ask you for one more small favour.";
+  // The item talk's instructions (rec 1693 ticks 2238 and 2240), where a talk left part-way resumes.
+  const LINE_PLACE_TAIL = "Place the lizard tail beneath it as the earth.";
+  const LINE_PLACE_PASTE = "Now carve the earth in two with the paste, as the stream carves the earth.";
   const LINE_EYAT_SHAKE = "Argh!";
   const LINE_EYAT_ATTALA = "I knew I shouldn't have let that fool priest in!";
   const LINE_EYAT_ZUMA = "Zuma must have done something!";
@@ -1054,8 +1073,8 @@ module.exports = function registerPerilousMoonsQuest(api) {
     if (stage === STAGE_STARTED) wanted.add("nagua");
 
     const map = tracked(player);
-    // The Locate scene's Eyatlalli goes with her own leaving animation.
-    for (const key of [...map.keys()]) if (!wanted.has(key) && key !== LOCATE_NPC_KEY) removeTracked(player, key);
+    // The Locate scene's Eyatlalli goes with her own leaving animation, the glyph on its own timer.
+    for (const key of [...map.keys()]) if (!wanted.has(key) && key !== LOCATE_NPC_KEY && key !== GLYPH_KEY) removeTracked(player, key);
 
     if (wanted.has("surface-attala")) {
       spawnTracked(player, "surface-attala", { id: ATTALA_NPC_ID, ...SURFACE_ATTALA_TILE, wanderRadius: 0 });
@@ -1179,7 +1198,8 @@ module.exports = function registerPerilousMoonsQuest(api) {
     if (stage === STAGE_LOCATE) return V_LOCATE;
     if (stage < STAGE_EYAT_FOUND) return null;
     if (stage < STAGE_GATHER) return V_EYAT_AGAIN;
-    // Each placement takes its own item (rec 1693): a talk left part-way picks up after the last one.
+    // Each placement takes its own item (rec 1693). Talk-to resumes 24-27 itself (talkEyatlalli);
+    // these variants still answer other ways in, and their lost-item lines.
     if (stage === STAGE_GATHER) return hasAllRitualItems(player) ? V_EYAT_ITEMS : V_EYAT_AGAIN;
     if (stage === STAGE_GATHER + 1) return V_EYAT_AFTER_SCALES;
     if (stage === STAGE_GATHER + 2) return V_EYAT_AFTER_TAIL;
@@ -1352,6 +1372,33 @@ module.exports = function registerPerilousMoonsQuest(api) {
     return startTranscript(api, player, npcId, PAGE, variant, undefined, npc);
   }
 
+  /**
+   * The ritual talk left part-way (stages 24-27): the after-scales/-tail/-paste variants end in a
+   * "same as above" jump that lands on the options menu, so the remaining items could never be
+   * placed nor the glyph line reached. Live does it all in one talk (rec 1693 ticks 2237-2256); a
+   * resumed talk plays that talk from the step the stage stopped at. Ours: the resume point (no
+   * recording leaves the talk part-way). Without the next item, the variant's lost-item line plays.
+   */
+  function talkEyatlalli({ player, npcId, npc }) {
+    if (!player || !EYATLALLI_NPC_IDS.has(npcId)) return false;
+    const from = ritualResumeLine(player);
+    if (!from) return false;
+    const select = (steps) => {
+      const at = steps.findIndex((step) => step.type === "line" && step.text === from);
+      return at < 0 ? [] : steps.slice(at);
+    };
+    return startTranscript(api, player, npcId, PAGE, V_EYAT_ITEMS, select, npc);
+  }
+
+  function ritualResumeLine(player) {
+    const stage = stageOf(player);
+    if (stage === STAGE_GATHER + 1) return held(player, MOSS_LIZARD_TAIL_ITEM_ID) ? LINE_PLACE_TAIL : null;
+    if (stage === STAGE_GATHER + 2) return held(player, MOONLIGHT_GRUB_PASTE_ITEM_ID) ? LINE_PLACE_PASTE : null;
+    // 26: the paste placed, the ritual not yet started (its line starts it); 27: before the glyph line.
+    if (stage === STAGE_RITUAL - 1 || stage === STAGE_RITUAL) return LINE_RITUAL_BEGINS;
+    return null;
+  }
+
   function gateBuildersVariant(player) {
     if (stageOf(player) !== STAGE_CITY_OPEN) return null;
     if (player.getAttribute(GATE_BUILDERS_ATTRIBUTE) === true) return V_GATE_BUILDERS_AGAIN;
@@ -1399,6 +1446,9 @@ module.exports = function registerPerilousMoonsQuest(api) {
         if (stageOf(player) === STAGE_ENCHANTED && !Scenes.get(player)) event.wait = (resume) => playSmithCutscene(player, resume);
         return;
       case ACTION_EYAT_GLYPH:
+        event.handled = true;
+        drawGlyph(player);
+        return;
       case ACTION_CUTSCENE_APPROACH:
         event.handled = true;
         return;
@@ -1446,11 +1496,17 @@ module.exports = function registerPerilousMoonsQuest(api) {
         giveToolIfMissing(player, HAMMER_ITEM_ID);
         giveToolIfMissing(player, SAW_ITEM_ID);
         return;
+      case MESSAGE_SHOW_TALISMANS:
+        // Rec 1693 tick 1660: both talismans in the box, water then earth.
+        event.box = { items: [WATER_TALISMAN_ITEM_ID, EARTH_TALISMAN_ITEM_ID] };
+        return;
       case MESSAGE_GIVE_TALISMANS:
         if (stageOf(player) >= STAGE_CAMPS_DONE && stageOf(player) < STAGE_TALISMANS && player.getInventory().getFreeSlots() >= 2) {
           player.getInventory().adds(WATER_TALISMAN_ITEM_ID, 1);
           player.getInventory().adds(EARTH_TALISMAN_ITEM_ID, 1);
           quest.setStage(player, STAGE_TALISMANS);
+          // Rec 1693 tick 1663.
+          event.box = { items: [WATER_TALISMAN_ITEM_ID, EARTH_TALISMAN_ITEM_ID] };
         }
         return;
       case MESSAGE_NAHTA_CAST:
@@ -1487,6 +1543,8 @@ module.exports = function registerPerilousMoonsQuest(api) {
           player.getInventory().adds(INFUSED_WATER_TALISMAN_ITEM_ID, 1);
           player.getInventory().adds(INFUSED_EARTH_TALISMAN_ITEM_ID, 1);
           quest.setStage(player, STAGE_INFUSED);
+          // Rec 1693 tick 1804: the infused earth talisman, then the water one.
+          event.box = { items: [INFUSED_EARTH_TALISMAN_ITEM_ID, INFUSED_WATER_TALISMAN_ITEM_ID] };
         }
         return;
       case MESSAGE_SMITH_EARTH:
@@ -1538,7 +1596,6 @@ module.exports = function registerPerilousMoonsQuest(api) {
       case MESSAGE_CRATE_TAKE_6:
       case MESSAGE_CRATE_TAKE_7:
       case MESSAGE_REQUIREMENTS:
-      case MESSAGE_SHOW_TALISMANS:
       case MESSAGE_NAHTA_SHOW:
         return;
       default:
@@ -1577,6 +1634,26 @@ module.exports = function registerPerilousMoonsQuest(api) {
     sender.sendSoundEffect(LOCATE_SHAKE_SOUND, LOCATE_SHAKE_SOUND_LOOPS, 0);
     Scenes.later(player, 3, () => {
       if (monolith) player.getPacketSender().sendObjectAnimation(monolith, new Animation(RITUAL_MONOLITH_ANIMATIONS[1]));
+    });
+  }
+
+  /**
+   * Rec 1693 ticks 2256-2265: Eyatlalli casts and her glyph rises on the player's tile, sinks eight
+   * ticks on and is gone the tick after. Only the player sees it.
+   */
+  function drawGlyph(player) {
+    removeTracked(player, GLYPH_KEY);
+    const at = player.getLocation();
+    tracked(player).get("eyatlalli")?.performAnimation(new Animation(EYATLALLI_CAST_ANIMATION));
+    const glyph = spawnTracked(player, GLYPH_KEY, { id: GLYPH_NPC_ID, x: at.getX(), y: at.getY(), z: at.getZ(), face: GLYPH_FACE, wanderRadius: 0 });
+    if (!glyph) return;
+    glyph.__skipDefaultRespawn = true;
+    glyph.performAnimation(new Animation(GLYPH_RISE_ANIMATION));
+    Scenes.later(player, GLYPH_SINK_TICKS, () => {
+      if (tracked(player).get(GLYPH_KEY) === glyph) glyph.performAnimation(new Animation(GLYPH_SINK_ANIMATION));
+    });
+    Scenes.later(player, GLYPH_GONE_TICKS, () => {
+      if (tracked(player).get(GLYPH_KEY) === glyph) removeTracked(player, GLYPH_KEY);
     });
   }
 
@@ -1760,8 +1837,15 @@ module.exports = function registerPerilousMoonsQuest(api) {
     whenShown(event, () => playRitualStirs(player));
   }
 
-  function handleGlyphsLine({ player }) {
-    if (stageOf(player) === STAGE_RITUAL) quest.setStage(player, STAGE_MOONS);
+  /** Rec 1693 tick 2256: the glyph line moves the quest to 28 (the HUD opens) and draws the glyph. */
+  function handleGlyphsLine(event) {
+    const { player } = event;
+    if (stageOf(player) !== STAGE_RITUAL) return;
+    whenShown(event, () => {
+      if (stageOf(player) !== STAGE_RITUAL) return;
+      quest.setStage(player, STAGE_MOONS);
+      drawGlyph(player);
+    });
   }
 
   /** Jessamine's "Argh!": the antechamber's Eyatlalli shows from this stage (rec 1693 tick 1972). */
@@ -2008,22 +2092,23 @@ module.exports = function registerPerilousMoonsQuest(api) {
     // Grinding grubs into paste is the MoonsOfPeril plugin's (Camps.MoonsOfPeril), for everyone.
     if (pair.has(KNIFE_ITEM_ID) && pair.has(RAW_BREAM_ITEM_ID)) {
       event.handled = true;
-      if (!held(player, RAW_BREAM_ITEM_ID)) return;
-      player.getInventory().deleteNumber(RAW_BREAM_ITEM_ID, 1);
-      player.getInventory().adds(BREAM_SCALES_ITEM_ID, 1);
-      // Rec 1693 tick 2095: the cutting animation, three scrapes of sound and this line.
-      player.performAnimation(new Animation(SCALE_CUT_ANIMATION));
-      for (const delay of SCALE_CUT_SOUND_DELAYS) player.getPacketSender().sendSoundEffect(SCALE_CUT_SOUND, 1, delay);
-      player.sendMessage("You cut some scales off the bream.");
+      cutWithKnife(player, RAW_BREAM_ITEM_ID, BREAM_SCALES_ITEM_ID, "You cut some scales off the bream.");
       return;
     }
     if (pair.has(KNIFE_ITEM_ID) && pair.has(RAW_MOSS_LIZARD_ITEM_ID)) {
       event.handled = true;
-      if (!held(player, RAW_MOSS_LIZARD_ITEM_ID)) return;
-      player.getInventory().deleteNumber(RAW_MOSS_LIZARD_ITEM_ID, 1);
-      player.getInventory().adds(MOSS_LIZARD_TAIL_ITEM_ID, 1);
-      player.sendMessage("You cut the tail from the lizard.");
+      cutWithKnife(player, RAW_MOSS_LIZARD_ITEM_ID, MOSS_LIZARD_TAIL_ITEM_ID, "You cut the tail off the lizard.");
     }
+  }
+
+  /** Rec 1693 ticks 2095 and 2180: the cutting animation, three scrapes of sound and the line. */
+  function cutWithKnife(player, fromItemId, toItemId, message) {
+    if (!held(player, fromItemId)) return;
+    player.getInventory().deleteNumber(fromItemId, 1);
+    player.getInventory().adds(toItemId, 1);
+    player.performAnimation(new Animation(KNIFE_CUT_ANIMATION));
+    for (const delay of KNIFE_CUT_SOUND_DELAYS) player.getPacketSender().sendSoundEffect(KNIFE_CUT_SOUND, 1, delay);
+    player.sendMessage(message);
   }
 
   // ==========================================================================
@@ -2584,6 +2669,11 @@ module.exports = function registerPerilousMoonsQuest(api) {
     if (request?.player && stageOf(request.player) >= STAGE_CAMPS) request.open = true;
   }
 
+  /** The Moons' HUD shows in Neypotzli from the glyph line (28) on (rec 1693 ticks 2256-3633). */
+  function handleHudOpen(request) {
+    if (request?.player && stageOf(request.player) >= STAGE_MOONS) request.open = true;
+  }
+
   function handleNpcDeath(event) {
     const npc = event.npc;
     const player = npc?.getOwner?.() ?? (event.killer?.isPlayer?.() ? event.killer : null);
@@ -2909,12 +2999,14 @@ module.exports = function registerPerilousMoonsQuest(api) {
   api.onNpcDeath(handleNpcDeath);
   api.onNpcInteraction("Builder", { "Talk-to": talkBuilder });
   api.onNpcInteraction("Zuma", { "Talk-to": talkZuma });
+  api.onNpcInteraction("Eyatlalli", { "Talk-to": talkEyatlalli });
   api.onCustomEvent("moons-of-peril:before-enter", handleBeforeMoonEnter);
   holdSceneClicks(api, inMeeting);
   api.onCustomEvent("player:movement-input", holdMeetingKeyboard);
   api.onCustomEvent("moons-of-peril:can-enter", handleCanEnter);
   api.onCustomEvent("moons-of-peril:killed", handleMoonKilled);
   api.onCustomEvent("moons-of-peril:camps-open", handleCampsOpen);
+  api.onCustomEvent("moons-of-peril:hud-open", handleHudOpen);
   api.onCustomEvent("cam-torum:arrived", handleCamTorumArrival);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);

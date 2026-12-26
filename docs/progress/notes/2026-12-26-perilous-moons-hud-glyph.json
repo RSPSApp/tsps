@@ -1,0 +1,13 @@
+{
+  "item": "Quests/Perilous Moons",
+  "note": "2026-12-26, branch fix/perilous-moons-hud-glyph: the Moons' HUD (pmoon_hud, 869) now shows through Neypotzli as live does (recs 1693, 2278, 2282, 2287): open from Eyatlalli's glyph line (stage 28) on, quest done included; a fade or the portal overlay closes it and it opens again once the overlay has gone (1-4 ticks after the move); a fight's end re-opens it for a player still in Neypotzli; leaving Neypotzli closes it on the tick of the move; a login in Neypotzli opens it. It lives in the boss plugin (Hud.MoonsOfPeril), which also owns the fights' own open/close; the quest only answers moons-of-peril:hud-open from stage 28. The glyph line (tick 2256) now has Eyatlalli cast (10997) and pmoon_boss_overlay_new (13407) rise on the player's tile, sink eight ticks on and go the tick after. Ours: 'Could you remind me what your glyphs look like?' draws the same glyph (the Wiki has her create one where the player stands; no recording asks), and the HUD is settled a tick after login. A ritual talk left part-way (stages 24-27) now resumes the item talk at the step it stopped at instead of the transcript's jump to the options menu, which had left the player unable to place the remaining items or reach the glyph line (Ours: the resume point; no recording leaves the talk part-way). The knife's lizard cut says 'You cut the tail off the lizard.' with the scales' animation and sounds (rec 1693 ticks 2095, 2180). The talisman hand-overs use the two-item box live shows (water then earth at ticks 1660/1663, infused earth then water at 1804), only when the hand-over happens.",
+  "implementedIn": [
+    "server/plugins/bosses/moonsofperil/Hud.MoonsOfPeril.js",
+    "server/plugins/bosses/moonsofperil/Common.MoonsOfPeril.js",
+    "server/plugins/bosses/moonsofperil/Fight.MoonsOfPeril.js",
+    "server/plugins/bosses/MoonsOfPeril.plugin.js",
+    "server/plugins/quests/quests/PerilousMoons.Quest.js",
+    "server/tests/moons-of-peril-hud.test.cjs",
+    "server/tests/perilous-moons-ritual-resume.test.cjs"
+  ]
+}

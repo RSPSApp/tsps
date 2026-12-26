@@ -199,6 +199,9 @@ class Fight {
       this.hud = false;
       Common.api.emitCustomEvent("boss-hud:hide", { player, fade: false, afterTicks: 0 });
     }
+    // The Neypotzli-wide HUD (Hud.MoonsOfPeril) re-settles: the fight's own close above must not
+    // leave it shut for a player still standing in Neypotzli.
+    Common.api.emitCustomEvent("moons-of-peril:fight-ended", { player });
   }
 }
 

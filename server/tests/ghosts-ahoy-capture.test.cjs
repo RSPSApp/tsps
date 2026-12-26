@@ -536,6 +536,22 @@ test('Jump-To: the route steps until the rock is in sight, then the jump walks o
   }
 });
 
+test('Jump-To on the rock the player stands on leaps the gap beside it, at every gap and either way', (t) => {
+  Shipwreck._test.setFallRoll(() => false);
+  t.after(() => Shipwreck._test.setFallRoll(() => Math.random() < 0.1));
+  // Recorded at the first and the last gap (937, 975, 1001); the three between are inferred from them.
+  const gaps = [[[3604, 3550], [3602, 3550]], [[3599, 3552], [3597, 3552]], [[3595, 3554], [3595, 3556]], [[3597, 3559], [3597, 3561]], [[3599, 3564], [3601, 3564]]];
+  for (const [near, far] of gaps.flatMap(([a, b]) => [[a, b], [b, a]])) {
+    const p = actor(t, { x: near[0], y: near[1], stage: 4 });
+    p.getSkillManager().setCurrentLevel(core.Skill.AGILITY, 25, false);
+    const object = core.MapObjects.get(16115, new core.Location(...near, 0), null);
+    assert.ok(object, `rock at ${near}`);
+    assert.equal(Shipwreck.jumpToRock({ player: p, object, location: { x: near[0], y: near[1], z: 0 } }), true);
+    for (let i = 0; i < 8; i++) tick();
+    assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], far, `from ${near}`);
+  }
+});
+
 test('Jump-To never walks across the water to a take-off past a gap (issue #6497 review)', (t) => {
   Shipwreck._test.setFallRoll(() => false);
   t.after(() => Shipwreck._test.setFallRoll(() => Math.random() < 0.1));

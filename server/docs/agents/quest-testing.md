@@ -222,7 +222,7 @@ and say so in the run's declaration. `command { player, text: "item 2351 1", tic
 (it grants developer rights for that call and restores them); never public chat.
 
 `dialogue_continue` and `dialogue_choose` already sleep one tick. Do not add generic extra
-sleeps. `interact`/`walk_to` settle on arrival, a dialogue/interface, or two idle ticks; still
+sleeps. `interact`/`walk_to` settle on arrival, a dialogue, an input box or an interface, or two idle ticks; still
 assert the resulting position/state before the next action. Climbing or scene task completion
 is not "three ticks later": wait bounded and verify the new plane/area/object.
 
@@ -253,7 +253,7 @@ arguments; do not search for a developer command when the documented tool exists
 For travel between quest steps, use `travel_to`. It plans across floors and the live game's
 transports (doors, stairs, ladders, shortcuts, boats; from the Shortest Path plugin's tables,
 `plugins/agent/data/transports.json`) and plays each hop as a normal click. A call returns on
-arrival, on a dialogue to answer (a boat's fare, then call it again), on a failed hop, or when
+arrival, on a dialogue or input box to answer (a boat's fare, then call it again), on a failed hop, or when
 `budgetTicks` runs out (call again). Read `legs` for what it clicked: a `blocked` leg names the
 loc or NPC, option and game messages, and a `note` marks where this server differs from the
 live data (an id, a menu entry, a landing tile). A blocked hop is routed around on the next

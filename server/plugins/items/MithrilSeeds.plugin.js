@@ -66,6 +66,8 @@ function chooseFlowers(player, object, option) {
 
   const state = flowers.get(object);
   if (!state?.active || state.owner !== player || !state.choiceOpen) return;
+  // Flowers in a private area are for a player who is in it.
+  if (object.getPrivateArea() !== player.getPrivateArea()) return;
   if (Number(option) !== 1) {
     state.choiceOpen = false;
     return;

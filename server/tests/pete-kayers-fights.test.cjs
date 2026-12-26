@@ -913,6 +913,23 @@ test("Pete hands over the vouchers that are due and one ancient fabric, once eac
   assert.equal(f.inv.getAmount(id(fights.vouchers.item)), 25);
 });
 
+test("flowers grown in a fight stay behind, picked or not", async (t) => {
+  const f = outsider(t);
+  const session = await fighting(f, EXPERT);
+  const flowers = new Set(fights.picked.map(id));
+  const picked = () => f.inv.getItems().filter((item) => flowers.has(item?.getId())).length;
+  await tick(f, session, use("Shark", "Eat")); // room for one
+  await tick(f, session, use(SEEDS, "Plant"));
+  await choose(f, "Pick the flowers.");
+  assert.equal(picked(), 1);
+  await tick(f, session, use(SEEDS, "Plant"));
+  WAYS_OUT["being moved elsewhere"](f);
+  assert.equal(session.over, true);
+  ownAgain(f, "moved out with the menu open");
+  await choose(f, "Pick the flowers.");
+  ownAgain(f, "chosen outside");
+});
+
 test("leaving in the middle of a fight gives back exactly what the player came with", async (t) => {
   const f = actor(t);
   f.inv.setItem(0, new core.Item(id("shark"), 1));

@@ -491,9 +491,12 @@ function answerStage(query) {
   query.stage = stage === null ? flow.final : resumeStage(flow, stage);
 }
 
-/** Opens the current page once nothing else is up (the welcome screen, the character design). */
+/** Opens the current page once nothing else is up (the welcome screen, the display name screen, the character design). */
 function openWhenReady(player) {
   if (!awaitingOpen.has(player) || welcomeShown.has(player) || player.getInterfaceId?.() > 0) return;
+  const creation = { player, pending: false };
+  Common.api.emitCustomEvent("account:creation-pending", creation);
+  if (creation.pending) return;
   awaitingOpen.delete(player);
   const flow = flowOf(Common.leagueOf(player));
   const stage = activeStage(player);
@@ -509,6 +512,11 @@ function login({ player }) {
   player.setAttribute(STAGE_ATTRIBUTE, resumeStage(flow, stage));
   awaitingOpen.add(player);
   Common.later(player, 2, () => openWhenReady(player));
+}
+
+/** "account:creation-complete": what held the page back is done. */
+function creationComplete({ player }) {
+  if (player && awaitingOpen.has(player)) Common.later(player, 1, () => openWhenReady(player));
 }
 
 function welcomeScreenShown({ player }) {
@@ -615,6 +623,7 @@ module.exports = function attach(api) {
   api.onCustomEvent("league:tutorial-stage", answerStage);
   api.onCustomEvent("league:login", login);
   api.onCustomEvent("account:skip-onboarding", skipInitialOnboarding);
+  api.onCustomEvent("account:creation-complete", creationComplete);
   api.onCustomEvent("league:content-rows", content);
   api.onCustomEvent("league:area-unlocked", areaUnlocked);
   api.onCustomEvent("league:relic-unlocked", relicUnlocked);

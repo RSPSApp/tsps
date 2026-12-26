@@ -1,0 +1,4 @@
+{
+  "item": "Quests/While Guthix Sleeps",
+  "note": "2026-12-26, branch fix/wgs-spy-cell-gate: the shady stranger (Surok from stage 620) stands inside the barred cell at (2989, 3344) instead of in the corridor at (2987, 3343); its gate (loc 53281 at 2988,3343) leads north into the cell and back out instead of east and west along the corridor; he is talked to through the bars from outside, and the truth serum is used on him from inside. Evidence: rsprox 482 (revision 233) shows him at that tile (npc 13630, tick 1889) and a talk through the bars from (2989, 3343) at tick 2896; the cell's extent is the map's bars and Quest Helper's cell zone. No recording of the gate or of the serum being used was found. Verified by server/tests/wgs-spy-cell.test.cjs. Task statuses unchanged."
+}

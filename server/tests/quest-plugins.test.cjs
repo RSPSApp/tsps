@@ -12711,7 +12711,7 @@ test('WGS super truth serum starts the captive conversation only for its owner a
  const {api,player,removed}=movarioFixture(), handlers=[],played=[];
  let progress=300,carrying=true;
  api.onItemOnNpc=h=>handlers.push(h);
- player.getLocation=()=>new api.core.Location(2987,3343,0);
+ player.getLocation=()=>new api.core.Location(2988,3344,0);
  require('../plugins/quests/wgs/Fellowship.WhileGuthixSleeps')({...api.context,stage:()=>progress,held:()=>carrying,play:(p,id,v)=>played.push([id,v])});
  const target={getId:()=>13546,getOwner:()=>player},handler=handlers.at(-1);
  const attempt=(itemId=29531,npc=target)=>{const e={player,itemId,target:npc};handler(e);return e;};

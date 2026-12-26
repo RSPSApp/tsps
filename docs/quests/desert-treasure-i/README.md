@@ -55,7 +55,10 @@ blocks and the cold. Tick numbers below are that capture's.
   warriors' areas, underground or upstairs); banking the diamonds stops him, and once killed he never
   comes again. He says the diamond's line as he appears ("Hand over the Diamond of Smoke, or suffer!",
   capture tick 3142), hits up to 115% of the player's own max hit (Wiki), and stays when the player
-  leaves (capture tick 3723). His repeated dragon dagger specials are not implemented.
+  leaves (capture tick 3723). He punctures with his dragon dagger without a special bar ("capable of
+  using the dragon dagger's special attack repeatedly", Wiki): animation 1062 with spotanim 252 at
+  height 96 and no sound, two hits (rsprox 231/00414 ticks 1119, 1131, 1147, a Stranger fought at the
+  Grand Exchange). Ours: a 3 in 11 chance per swing, that recording's share, as no source gives a rate.
 - **fixed** Asgarnia's "Read book" opens the Translation Primer (book 392, capture ticks 464-470) and
   keeps the translation; it no longer advanced the stage with an invented message.
 - **fixed** Spiked boots go on only on the Ice Path ("Trying to walk in those would be difficult. I'll
@@ -77,8 +80,13 @@ blocks and the cold. Tick numbers below are that capture's.
 - **open** The pyramid's floor traps (#8561 item 19): the Wiki has them on Levels 1-3, random, checked
   against Agility and Thieving (Mod Ash), landing the player outside on the pyramid's south side with no
   damage; no source gives their chance, save formula or message, and the capture crossed every floor
-  without one, so they are not modelled. Kamil's immunity to binding is not modelled either; the player
-  report's "spiked boots can be removed on the trail" has no source and was left as it is.
+  without one, so they are not modelled (searched again 2026-12-26: no recording of one firing in the
+  local rsprox database or the public archive). The player report's "spiked boots can be removed on
+  the trail" has no source and was left as it is.
+- **fixed** Kamil now takes no effect from non-fire magic, as he already took no damage from it: Bind, Snare, Entangle, the
+  ice spells' freezes, curses and an Arceuus grasp's bind are refused on him; fire spells keep theirs
+  (Wiki, Kamil: "immune to all other magic damage and effects, including ... bind, snare, and
+  entangle").
 - **open** Eblis's "Thank you, that is all the molten glass that I will need for the spell." (capture
   tick 1177) and the transcript's "take a ready of this" are generated transcript issues, for the
   osrsreboxed-db dumper.

@@ -3,7 +3,11 @@
  * Dungeon unit; Kamil's attacks in npcs/Kamil.plugin.js).
  *
  * Kamil (3458, the quest copy): "immune to all non-fire magic" (Wiki, Kamil), so a magic hit from
- * any spell but Fire Strike to Fire Surge does no damage and pays no experience for any.
+ * any spell but Fire Strike to Fire Surge does no damage and pays no experience for any, and a
+ * non-fire spell's effects (bind, snare, entangle, the ice spells' freezes, curses) never take
+ * hold on him either: "immune to all other magic damage and effects, including Iban Blast,
+ * powered staves, Flames of Zamorak, bind, snare, and entangle" (Wiki, Kamil). Fire spells
+ * keep their effects.
  *
  * Damis' second form (683): while he stands beside the player he raised for, each tick drains 5% of
  * their current Prayer, plus 1 (Wiki, Desert Treasure I: "draining 5% + 1 of your current Prayer
@@ -22,13 +26,26 @@ module.exports = function createDesertTreasureIBosses(api) {
 
   let fireSpellIds = null;
 
+  const fireIds = () => (fireSpellIds ??= new Set(FIRE_SPELL_KEYS.map((key) => Number(CombatSpells[key]?.spellId?.()))));
+
   function isFireSpell(hit) {
-    fireSpellIds ??= new Set(FIRE_SPELL_KEYS.map((key) => Number(CombatSpells[key]?.spellId?.())));
-    return fireSpellIds.has(Number(common.spellOf(hit)?.spellId?.()));
+    return fireIds().has(Number(common.spellOf(hit)?.spellId?.()));
   }
 
   function kamilMagic(event) {
     if (event.combatType === CombatType.MAGIC && !isFireSpell(event.hit)) event.immune = true;
+  }
+
+  /**
+   * "magic:hit-effects" and "magic:utility-effect-check": a non-fire spell's effect is refused
+   * on Kamil, as its damage is. This is what keeps Bind/Snare/Entangle and the ice spells'
+   * freezes off him: they land through these events after the accuracy roll, where setting
+   * `immune` on the damage alone would still let the hold take.
+   */
+  function kamilMagicEffects(event) {
+    if (event.target?.getId?.() !== KAMIL_ID) return;
+    const spellId = Number(event.spell?.spellId?.() ?? common.spellOf(event.hit)?.spellId?.());
+    if (!fireIds().has(spellId)) event.allowed = false;
   }
 
   /** The prayer Damis' second form takes in one tick: 5% of what is left, plus 1. */
@@ -63,5 +80,5 @@ module.exports = function createDesertTreasureIBosses(api) {
     return task;
   }
 
-  return { KAMIL_ID, kamilMagic, damisTick, startDamisDrain, damisDrain, isFireSpell };
+  return { KAMIL_ID, kamilMagic, kamilMagicEffects, damisTick, startDamisDrain, damisDrain, isFireSpell };
 };

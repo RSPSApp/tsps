@@ -46,6 +46,9 @@ test("the jobs' varbits follow Franklin's walls and Arnold's fish", (t) => {
     attributes: { "quest.swan_song.franklin-met": 1, "quest.swan_song.arnold-met": 1 },
   });
   for (const [id, amount] of [[LOGS, 1], [TINDERBOX, 1], [HAMMER, 1], [IRON_BAR, 5], [NET, 1]]) f.player.getInventory().adds(id, amount);
+  // Wiki (Fresh monkfish): catching one takes level 62 Fishing.
+  f.player.getSkillManager().setMaxLevels(h.core.Skill.FISHING, 62);
+  f.player.getSkillManager().setCurrentLevel(h.core.Skill.FISHING, 62, false);
   const sent = (varbit) => f.calls.findLast((c) => c.name === "sendVarbit" && c.args[0] === varbit)?.args[1];
   const use = (itemId, { id, x, y }) => PluginManager.emitItemOnObject({
     player: f.player, itemId, ...mapObject(id, x, y), handled: false,

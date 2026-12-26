@@ -451,6 +451,8 @@ module.exports = function registerAKingdomDividedQuest(api) {
   const SETTLEMENT_NOTE_ATTRIBUTE = "quest.a_kingdom_divided.settlement-note-seen";
   const MARTIN_PRISON_ATTRIBUTE = "quest.a_kingdom_divided.martin-prison-told";
   const KANDUR_ACCORD_ATTRIBUTE = "quest.a_kingdom_divided.kandur-accord";
+  const FULLORE_ACCORD_ATTRIBUTE = "quest.a_kingdom_divided.fullore-accord";
+  const SHAUNA_ASKED_ATTRIBUTE = "quest.a_kingdom_divided.shauna-asked";
 
   const RESPAWN_KOUREND = "kourend";
 
@@ -470,6 +472,8 @@ module.exports = function registerAKingdomDividedQuest(api) {
     ["shayzien", VARBIT_SHAYZIEN_HELPED],
   ]);
   const HELPED_DONE = 14;
+  /** What live's own varbit of each House reads once it has been helped (rsprox.com 9405d6837b8244138374f753124a1f84 ticks 14113-14496). */
+  const HELPED_NATIVE_DONE = { piscarilius: 12, arceuus: 12, lovakengj: 16, hosidius: 10, shayzien: 8 };
   const HELPED_TASK_STARTED = {
     piscarilius: 2,
     arceuus: 2,
@@ -560,6 +564,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
     setBitAttribute(player, RECRUITED_ATTRIBUTE, RECRUIT_BITS[house]);
     const varbit = RECRUITED_VARBITS.get(house);
     if (varbit !== undefined) player.getPacketSender().sendVarbit(varbit, 1);
+    sendStage(player);
   }
 
   function allRecruited(player) {
@@ -573,8 +578,64 @@ module.exports = function registerAKingdomDividedQuest(api) {
   function setHelped(player, house, value) {
     if (helpedValue(player, house) >= value) return;
     player.setAttribute(`${HELPED_ATTRIBUTE}.${house}`, value);
-    const varbit = HELPED_VARBITS.get(house);
-    if (varbit !== undefined) player.getPacketSender().sendVarbit(varbit, value);
+    sendHelped(player, house);
+    if (value >= HELPED_DONE) sendStage(player);
+  }
+
+  /** The House's varbit as live has it at this point of its favour (rsprox.com 9405d6837b8244138374f753124a1f84 ticks 10173-14496). */
+  function nativeHelped(player, house) {
+    const helped = helpedValue(player, house);
+    if (helped >= HELPED_DONE) return HELPED_NATIVE_DONE[house];
+    switch (house) {
+      case "piscarilius":
+        if (helped >= 3) return 10; // back to Lady Piscarilius
+        if (helped >= 2) return 8; // the nullifier to the Chasm of Fire
+        if (helped >= 1) return 4; // the materials to Mori
+        return countAttribute(player, SHAUNA_ASKED_ATTRIBUTE) ? 2 : 0; // talk to Mori
+      case "arceuus":
+        if (helped >= 5) return 10; // back to Lord Arceuus
+        if (helped >= 4) return 8; // the potion to the Doors of Dinh
+        if (helped >= 3) return 6; // sulphur in a defence potion
+        return helped >= 2 ? 2 : 0; // talk to the Tasakaal
+      case "lovakengj":
+        if (helped >= 7) return 14; // back to Lady Lovakengj
+        if (countAttribute(player, JORRA_DONE_ATTRIBUTE)) return 12; // talk to Jorra again
+        if (countAttribute(player, JORRA_TASK_ATTRIBUTE)) return 10; // the assassin
+        if (helped >= 6) return countAttribute(player, MARTIN_PRISON_ATTRIBUTE) ? 6 : 4; // talk to Jorra, or first to Martin
+        return helped >= 5 ? 2 : 0; // talk to Commander Fullore
+      case "hosidius":
+        if (helped >= 4) return 8; // back to Lord Hosidius
+        if (helped >= 3) return 6; // talk to Phileas
+        return helped >= 2 ? 2 : 0; // the Barbarian Warlord
+      default:
+        if (helped >= 2 || (helped >= 1 && held(player, SHAYZIEN_JOURNAL_ITEM_ID))) return 6; // back to Lord Shayzien
+        return helped >= 1 ? 2 : 0; // the journal in Lord Hosidius' office
+    }
+  }
+
+  function sendHelped(player, house) {
+    player.getPacketSender().sendVarbit(HELPED_VARBITS.get(house), nativeHelped(player, house));
+  }
+
+  /**
+   * Varbit 12296 for a durable stage. It also counts the leaders asked (110-120) and the Houses helped (124-134), and moves on with
+   * Fullore's and Lord Hosidius' words after the accord (138-142): rsprox.com 9405d6837b8244138374f753124a1f84 ticks 8656-15149.
+   * The recording asks the leaders in one order; that each counts the same in another is inferred from their separate varbits.
+   */
+  function nativeStage(stage, player) {
+    if (stage === STAGE_HOUSES) return stage + 2 * Object.keys(RECRUIT_BITS).filter((house) => recruited(player, house)).length;
+    if (stage === STAGE_MEETING) {
+      return stage + 2 + 2 * [...HELPED_VARBITS.keys()].filter((house) => helpedValue(player, house) >= HELPED_DONE).length;
+    }
+    if (stage === STAGE_ACCORD) {
+      if (countAttribute(player, KANDUR_ACCORD_ATTRIBUTE)) return stage + 4;
+      return countAttribute(player, FULLORE_ACCORD_ATTRIBUTE) ? stage + 2 : stage;
+    }
+    return NATIVE_STAGES.get(stage) ?? stage;
+  }
+
+  function sendStage(player) {
+    player.getPacketSender().sendVarbit(VARBIT_STAGE, nativeStage(stageOf(player), player));
   }
 
   function allHelped(player) {
@@ -591,9 +652,8 @@ module.exports = function registerAKingdomDividedQuest(api) {
     for (const [house, varbit] of RECRUITED_VARBITS) {
       sender.sendVarbit(varbit, recruited(player, house) ? 1 : 0);
     }
-    for (const [house, varbit] of HELPED_VARBITS) {
-      sender.sendVarbit(varbit, helpedValue(player, house));
-    }
+    for (const house of HELPED_VARBITS.keys()) sendHelped(player, house);
+    sendStage(player);
     syncStageVarbits(player);
   }
 
@@ -1344,6 +1404,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
     if (JORRA_IDS.has(npcId) && /Evil only triumphs/i.test(String(option))) {
       player.setAttribute(JORRA_TASK_ATTRIBUTE, 1);
       setHelped(player, "lovakengj", HELPED_TASK_STARTED.lovakengj);
+      sendHelped(player, "lovakengj");
       spawnAssassin(player, ASSASSIN_SHAYZIEN_ID, 1496, 3554);
       player.sendMessage("You speak the passphrase. An assassin leaps from the shadows!");
       return;
@@ -1416,12 +1477,19 @@ module.exports = function registerAKingdomDividedQuest(api) {
       }
       if (text.includes("Evil only triumphs when the good do nothing") && stage >= STAGE_MEETING && stage < STAGE_ACCORD) {
         player.setAttribute(MARTIN_PRISON_ATTRIBUTE, 1);
+        sendHelped(player, "lovakengj");
         return;
       }
       if (text.includes(MARTIN_ARRESTS_TEXT) && stage >= STAGE_MEETING && stage < STAGE_ACCORD) {
         markRecruited(player, "hosidius");
         return;
       }
+      return;
+    }
+
+    if (stage === STAGE_ACCORD && text.includes("Lord Hosidius wants to have a word with you")) {
+      player.setAttribute(FULLORE_ACCORD_ATTRIBUTE, 1);
+      sendStage(player);
       return;
     }
 
@@ -1471,6 +1539,8 @@ module.exports = function registerAKingdomDividedQuest(api) {
           take(player, DARK_ESSENCE_BLOCK_ITEM_ID, 1);
           give(player, DARK_NULLIFIER_ITEM_ID, 1, "Mori gives you a dark nullifier. Plant it in the Chasm of Fire.");
           setHelped(player, "piscarilius", HELPED_TASK_STARTED.piscarilius);
+        } else {
+          setHelped(player, "piscarilius", HELPED_TASK_STARTED.piscarilius - 1);
         }
       }
       return;
@@ -1500,6 +1570,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
       if (stage >= STAGE_ACCORD && stage < STAGE_ARREST) {
         if (text.includes("You should speak with Commander Fullore")) {
           player.setAttribute(KANDUR_ACCORD_ATTRIBUTE, 1);
+          sendStage(player);
         }
         return;
       }
@@ -1517,9 +1588,16 @@ module.exports = function registerAKingdomDividedQuest(api) {
       return;
     }
 
+    if (PHILEAS_IDS.has(npcId) && stage >= STAGE_MEETING && stage < STAGE_ACCORD) {
+      if (text.includes("I'll go get help")) setHelped(player, "hosidius", HELPED_TASK_STARTED.hosidius + 2);
+      return;
+    }
+
     if (LADY_SHAUNA_IDS.has(npcId) && stage >= STAGE_MEETING && stage < STAGE_ACCORD) {
       if (text.includes("Mori") && helpedValue(player, "piscarilius") < HELPED_TASK_STARTED.piscarilius) {
         markRecruited(player, "piscarilius");
+        player.setAttribute(SHAUNA_ASKED_ATTRIBUTE, 1);
+        sendHelped(player, "piscarilius");
       } else if (text.includes("still a stupid idea")) {
         setHelped(player, "piscarilius", HELPED_DONE);
       }
@@ -1870,6 +1948,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
         if (stage >= STAGE_MEETING && stage < STAGE_ACCORD) {
           removeNpc(killer, "assassin-shayzien");
           killer.setAttribute(JORRA_DONE_ATTRIBUTE, 1);
+          sendHelped(killer, "lovakengj");
           killer.sendMessage("The assassin is dead. Speak to Jorra again.");
         }
         return;
@@ -2279,6 +2358,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
           } else {
             player.sendMessage("The chest is empty.");
           }
+          if (held(player, SHAYZIEN_JOURNAL_ITEM_ID)) setHelped(player, "shayzien", HELPED_TASK_STARTED.shayzien + 1);
         } else {
           player.sendMessage("You have no reason to open this chest.");
         }
@@ -2843,6 +2923,8 @@ module.exports = function registerAKingdomDividedQuest(api) {
   api.persistAttribute(FUNERAL_ATTRIBUTE);
   api.persistAttribute(MARTIN_PRISON_ATTRIBUTE);
   api.persistAttribute(KANDUR_ACCORD_ATTRIBUTE);
+  api.persistAttribute(FULLORE_ACCORD_ATTRIBUTE);
+  api.persistAttribute(SHAUNA_ASKED_ATTRIBUTE);
   api.persistAttribute("quest.a_kingdom_divided.clues");
   api.persistAttribute(FUGGY_TOLD_ATTRIBUTE);
   api.persistAttribute(RECEIPT_READ_ATTRIBUTE);
@@ -2866,7 +2948,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
     name: "A Kingdom Divided",
     varpId: VARP_AKD,
     varbitId: VARBIT_STAGE,
-    varbitValue: (stage) => NATIVE_STAGES.get(stage) ?? stage,
+    varbitValue: nativeStage,
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
     completionJingleId: 153,

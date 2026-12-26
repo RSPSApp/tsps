@@ -11,6 +11,8 @@ module.exports=function registerFellowship({api,stage,advance,held,give,val,play
  api.persistAttribute(HERB_PICKED_ATTRIBUTE, 0);
  const IDRIA=13540,WOOD_IDRIA=13542,THAERISK=13511,AKRISAE=13543,SILIF=13519;
  const MERCENARIES=[13535,13536,13537],SPY=13545,CAPTIVE=13546,OUTSIDER=13555,DRUID=13554;
+ // The cell is the barred room x 2988-2990, y 3344-3346, north of its gate at (2988, 3343); its prisoner is Surok from stage 620.
+ const SUROK=13548,IN_CELL_Y=3344;
  const TELEORB=29536,SEED=5300,ENRICHED_SEED=29538,ENRICHED_HERB=29530;
  const DYE=6955,LENS=4542,ROSE_LENS=6956,SERUM=29532,SUPER_SERUM=29531,SKETCH=29533;
  const PAPYRUS=970,CHARCOAL=973,COINS=995;
@@ -38,7 +40,7 @@ module.exports=function registerFellowship({api,stage,advance,held,give,val,play
   const s=stage(player),l=player.getLocation(),spawns=[],inSquare=(x,y)=>(l.getX()>>6)===x&&(l.getY()>>6)===y;
   if(inSquare(46,52)&&s>=220&&s<=900){
    spawns.push([IDRIA,2989,3343,0],[AKRISAE,2989,3342,0],[THAERISK,2990,3342,0],[SILIF,2990,3343,0]);
-   if(s>=250)spawns.push([s>=620?13548:CAPTIVE,2987,3343,0]);
+   if(s>=250)spawns.push([s>=620?SUROK:CAPTIVE,2989,3344,0]);
    if(s>=280&&s<320)spawns.push([DRUID,2963,3338,3]);
   }else if(s===230&&inSquare(48,50))spawns.push([SPY,3096,3248,0],[OUTSIDER,3088,3251,0]);
   else if(s===210&&inSquare(41,54))spawns.push([WOOD_IDRIA,2657,3504,0]);
@@ -77,7 +79,7 @@ module.exports=function registerFellowship({api,stage,advance,held,give,val,play
   if([SPY,OUTSIDER].includes(npcId)&&s===230){player.setAttribute(SPY_ALERT_ATTRIBUTE,World.getProcessCycle()+SPY_ALERT_TICKS);play(player,npcId,PREFIX+'capturing-a-spy-talking-to-a-'+(npcId===SPY?'shady-stranger':'suspicious-outsider'));return true;}
   if(npcId===CAPTIVE&&s>=250&&s<=310){
    if(s<300){play(player,npcId,PREFIX+'capturing-a-spy-talking-to-the-shady-stranger-after-the-truth-serum-breaks');return true;}
-   if(player.getLocation().getX()>=2988){player.sendMessage('Go inside the cell to speak privately with the stranger.');return true;}
+   if(player.getLocation().getY()<IN_CELL_Y){player.sendMessage('Go inside the cell to speak privately with the stranger.');return true;}
    let v='using-the-serum-talking-to-the-shady-stranger-while-inside-the-cell-with-the-serum';
    if(s===310)v+='-talking-to-the-shady-stranger-again-'+(val(player,SKETCHED_ATTRIBUTE)||held(player,SKETCH)?'after-sketching-the-suspect':held(player,PAPYRUS)&&held(player,CHARCOAL)?'with-the-materials-to-make-a-sketch':'without-the-materials-to-make-a-sketch');
    else if(!held(player,SUPER_SERUM)){player.sendMessage('Bring the super truth serum to the spy.');return true;}
@@ -244,7 +246,12 @@ module.exports=function registerFellowship({api,stage,advance,held,give,val,play
  }
  function inspect({player,objectId,definition}){objectId=definition?.id??objectId;if(!PATCHES.includes(objectId)||stage(player)<250)return false;player.sendMessage(stage(player)>=300?'The enriched snapdragon is ready to harvest.':stage(player)>=280?'The enriched snapdragon is growing.':'A specially prepared herb patch.');return true;}
  function drawers({player,objectId}){if(!DRAWERS.includes(objectId)||stage(player)<250)return false;give(player,PAPYRUS);give(player,CHARCOAL);return true;}
- function cell({player,objectId}){if(objectId!==CELL||stage(player)<220)return false;if(stage(player)<300){player.sendMessage('The gate is securely locked.');return true;}const l=player.getLocation();player.moveTo(new Location(l.getX()<2988?2989:2987,3343,0));return true;}
+ function cell({player,objectId}){if(objectId!==CELL||stage(player)<220)return false;if(stage(player)<300){player.sendMessage('The gate is securely locked.');return true;}player.moveTo(new Location(2988,player.getLocation().getY()<IN_CELL_Y?IN_CELL_Y:IN_CELL_Y-1,0));return true;}
+ // The prisoner is talked to through the bars from (2989, 3343): rsprox.net 482 t2896.
+ function reachThroughBars(event){
+  if(![CAPTIVE,SUROK].includes(event.npc?.getId?.())||event.npc.getOwner?.()!==event.player)return;
+  event.range=1;event.ignoreProjectileClip=true;
+ }
  function killed({npc,killer}){const p=npc.getOwner?.()||killer?.getAsPlayer?.(),i=MERCENARIES.indexOf(npc.getId());if(p&&i>=0&&battles.has(p))p.setAttribute(MERCENARIES_ATTRIBUTE,val(p,MERCENARIES_ATTRIBUTE)|(1<<i));}
  function logout({player}){removeActors(player);}
  api.registerArea(new McGruborArrival());
@@ -254,6 +261,7 @@ module.exports=function registerFellowship({api,stage,advance,held,give,val,play
  for(const name of ['Idria','Akrisae','Thaerisk','Shady stranger','Suspicious outsider','Druid'])api.onNpcInteraction(name,{'Talk-to':talk});
  api.onNpcInteraction('Betty',{'Talk-to':betty});
  for(const name of [...FIRST,...SECOND])api.onNpcInteraction(name,{'Talk-to':recruit});
+ api.onNpcRoute(reachThroughBars);
  api.onNpcDeath(killed);
  api.onItemOnNpc(plantOrb,{noted:false});
  api.onItemOnNpc(serumOnSpy,{noted:false});

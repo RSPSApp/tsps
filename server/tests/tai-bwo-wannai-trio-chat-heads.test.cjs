@@ -607,3 +607,10 @@ test("he thanks the player by the bare name: \"Adventurer,\" and \"Wayfarer,\" a
       [`${name}, please accept my eternal gratitude!`]);
   }
 });
+
+test("a started player is welcomed back by the bare name too: \"Adventurer\" and \"Wayfarer\" as recorded", async (t) => {
+  for (const [title, name] of ["adventurer", "explorer", "wayfarer", "Nobody"].entries()) {
+    const lines = await hear(t, { npc: TIMFRAKU, stage: 3, attributes: K("title", title) });
+    assert.deepEqual(lines.map(([, , words]) => words).filter((words) => words.startsWith("Welcome back, ")), [`Welcome back, ${name}.`]);
+  }
+});

@@ -117,7 +117,7 @@ The brothers' field NPCs (6235/6237/6239) are multinpcs on varp 320 at 0-5 and t
   ticks later with them (t7316-7324). After the quest: "Tamayu trains you in fighting technique." is a message
   box; the XP and the spear come as it is continued (75 t5102-5103).
 - **Chat heads.** 258 lines carry their recorded animation (`data/tai-bwo-wannai-trio-chatheads.json`), by whom the
-  player talks to, who speaks and the words. All the public recordings agree on every line. "..." is 562 to Tiadeche and 588
+  player talks to, who speaks and the words. All the public recordings agree on every line, except the titles in Timfraku's greetings (see "Recorded differences"). "..." is 562 to Tiadeche and 588
   to Tinsay. Timfraku's thanks to an adventurer and to a wayfarer have their recorded 588 (fbeb42e0
   t8077, ad3d17b3 t22285). A line no recording has keeps the default, and so do the NPCs' own pages.
 - **At home.** Tiadeche's and Tinsay's XP comes with their item box (ec55f06b t3030, t3087), Tamayu's with his spear's
@@ -225,6 +225,9 @@ rsprox.com, normal worlds: fbeb42e0 (revision 241), ec55f06b, f4b5faa8 and 8c29c
   roving adventurer (RSProx 911547 t8077, 923991 t3158) and "Wayfarer, ..." for a wandering wayfarer
   (971032 t22285, 970559 t19091); the Wiki has "Roving adventurer, ..." and "Wandering wayfarer, ...". "Explorer, ..." for a
   travelling explorer is ours, by the same pattern: no recording has it.
+- Changed to the recordings' words: while the quest runs Timfraku's greeting is "Welcome back, adventurer." (RSProx 910220, Leagues V;
+  1102, Leagues VI), not the Wiki's "Welcome back, roving adventurer."; "wandering wayfarer" and "travelling explorer" drop their first
+  word the same way (ours, by the same pattern); "Welcome back, Nobody." has none.
 - Live words these lines differently from the Wiki transcript, whose wording is kept: "You ask too many
   questions! Now begone!" (the Wiki has a full stop; JunglePotion t553); and
   Lubufu's menu ends "Leave..." when it has "Talk about Karambwan..." (fbeb42e0 t5658), "Leave" when it hasn't.

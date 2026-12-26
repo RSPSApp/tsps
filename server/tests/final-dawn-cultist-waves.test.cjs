@@ -126,3 +126,18 @@ for (const [where, at] of [["outside", OUTSIDE], ["in the hall", IN_HALL]]) {
     assert.ok(f.player.getPrivateArea());
   });
 }
+
+test("a logout looks only at the player's own NPCs, not at every one in the world, and takes their cultists along", (t) => {
+  const f = saved(t, STAGE_WAVES, IN_HALL);
+  assert.equal(everyCultist(f).length, 4);
+  const npcs = h.core.World.getNpcs(), each = npcs[Symbol.iterator];
+  let scans = 0;
+  npcs[Symbol.iterator] = function () {
+    if (/TheFinalDawn\.Quest/.test(new Error().stack)) scans++;
+    return each.call(this);
+  };
+  t.after(() => delete npcs[Symbol.iterator]);
+  h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
+  assert.equal(scans, 0);
+  assert.equal(everyCultist(f).length, 0);
+});

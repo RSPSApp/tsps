@@ -2995,7 +2995,9 @@ module.exports = function registerTheFinalDawnQuest(api) {
     const stage = quest.getStage(player);
     openCryptScene(player);
     if (stage === STAGE_WAVES) {
-      removeCultists(player);
+      // By name, over every NPC: one left from before a login has the earlier Player for its owner.
+      const username = player.getUsername?.();
+      removeCultists(api.getWorld()?.getNpcs?.(), (owner) => owner === player || (username && owner?.getUsername?.() === username));
       spawnCultistWave(player);
     } else if (stage === STAGE_WAVES_END) {
       play(player, QUEEN_TALK_ID, "crypt-assault-upon-clearing-the-waves-of-cultists");
@@ -3013,16 +3015,10 @@ module.exports = function registerTheFinalDawnQuest(api) {
     return at.getZ() === z && at.getX() >= minX && at.getX() <= maxX && at.getY() >= minY && at.getY() <= maxY;
   }
 
-  /**
-   * The player's cultists, wherever they stand: one left over would keep their wave from coming again. By name too, as
-   * ownedNpcAlive counts them (a login makes a new Player).
-   */
-  function removeCultists(player) {
-    const username = player.getUsername?.();
-    for (const npc of [...(api.getWorld()?.getNpcs?.() ?? [])]) {
-      if (![CULTIST_MELEE_ID, CULTIST_RANGED_ID].includes(npc?.getId?.())) continue;
-      const owner = npc.getOwner?.();
-      if (owner === player || (username && owner?.getUsername?.() === username)) api.removeNpc(npc);
+  /** The cultists among `npcs` whose owner is the player's: one left over would keep their wave from coming again. */
+  function removeCultists(npcs, owns) {
+    for (const npc of [...(npcs ?? [])]) {
+      if ([CULTIST_MELEE_ID, CULTIST_RANGED_ID].includes(npc?.getId?.()) && owns(npc.getOwner?.())) api.removeNpc(npc);
     }
   }
 
@@ -3609,7 +3605,9 @@ module.exports = function registerTheFinalDawnQuest(api) {
     clearTeumoBarrels(player);
     clearTrackedNpcs(player);
     // A login in the hall, or the entrance, starts the crypt's wave again (resumeAssault).
-    removeCultists(player);
+    // Their own NPCs only: this runs at every logout, whoever leaves.
+    const world = api.getWorld();
+    removeCultists(world?.getNpcsOwnedBy?.(player) ?? world?.getNpcs?.(), (owner) => owner === player);
   }
 
   function buildJournal(player, questHandle) {

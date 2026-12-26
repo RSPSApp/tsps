@@ -57,8 +57,11 @@
  *    own Talk-to interception because their quest variants are not indexed to
  *    their NPC ids; their post-quest own-page dialogues still play when this
  *    plugin returns no variant (indexed NPCs only).
- *  - The window/beard tax's number-entry step is absent, so the "right amount"
- *    condition is answered true and the too low/high ones false.
+ *  - The Window Tax asks for the amount first ("Enter amount:", rsprox.com
+ *    41540016e140460593ad99f3313e1091 t5094): too low, too high and the right
+ *    amount play the transcript's own branches and only the right one collects.
+ *    The Beard Tax has no number entry in live (the same recording and the Wiki
+ *    transcript state the 1,000gp and pay it), so none is asked there.
  *  - The tax bag is tracked in the persisted "quest.the_fremennik_isles.tax"
  *    attribute and mirrored onto the 5 cache tax bag items (see taxBag); its Check option prints the exact wiki line.
  *  - The transcript has no Window Tax talk for Hring Hring, who works in Raum's
@@ -69,13 +72,17 @@
  *    copy, his corpse and his head are fremennikisles/King.FremennikIsles.js.
  *  - Rope spinning enforces Crafting 30 with a system message. The chest,
  *    curing and shield-making steps use short system messages where the wiki
- *    transcript has no line. The shield Woodcutting level refusal is silent
- *    until wording is sourced.
+ *    transcript has no line. The shield Woodcutting 56 refusal is silent
+ *    until wording is sourced: no recording, Wiki page or transcript has it
+ *    (searched the rsprox archive and the local database for "Woodcutting level
+ *    of 56", read recording 3027 whole, and searched the Wiki snapshot's
+ *    dialogue, Neitiznot shield, Woodcutting stump and Transcript:Woodcutting),
+ *    and the repo has no shared level-refusal helper to call.
  *  - The weapon/shield "hands free" check follows Cold War: WEAPON_SLOT and
  *    SHIELD_SLOT empty.
  *
- * ponytail: the tax input step is approximated as above; the upgrade path is
- * the real interface if that is ever added.
+ * ponytail: the tax amount prompt replays the transcript's condition branches
+ * rather than a client count dialog of its own.
  */
 const createKingEncounter = require("../fremennikisles/King.FremennikIsles");
 
@@ -363,6 +370,16 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     [SKULI_MYRKA, { flag: TAX_FLAG_SKULI, variant: "return-to-jatizso-tax-time-windows-skuli-myrka" }],
     [RAUM_URDA_STEIN, { flag: TAX_FLAG_RAUM, variant: "return-to-jatizso-tax-time-windows-raum-urda-stein" }],
   ]);
+  /** Each payer's Window Tax in coins, as their transcript box ("puts [amount]gp into the tax bag") settles it. */
+  const WINDOW_TAX_DUE = new Map([
+    [FLOSI_DALKSSON, 5000], [KEEPA_KETTILON, 5000], [VANLIGGA_GASTFRIHET, 5000],
+    [SKULI_MYRKA, 6000], [RAUM_URDA_STEIN, 8000], [HRING_HRING, 8000],
+  ]);
+  const WINDOW_PAY_VARIANTS = new Set([...WINDOW_TAX_VARIANTS.values()].map((spec) => spec.variant));
+  /** Player -> the open tax amount prompt, so a stale answer cannot resume a talk that has moved on. */
+  const taxPrompts = new WeakMap();
+  /** Player -> the amount typed at it, which the resumed talk's amount branches are judged against. */
+  const taxEntered = new WeakMap();
   const BEARD_TAX_VARIANTS = new Map([
     [RAUM_URDA_STEIN, { flag: TAX_FLAG_RAUM, variant: "return-to-jatizso-tax-time-beards-raum-urda-stein" }],
     [FLOSI_DALKSSON, { flag: TAX_FLAG_FLOSI, variant: "return-to-jatizso-tax-time-beards-flosi-dalksson" }],
@@ -1089,6 +1106,50 @@ module.exports = function registerTheFremennikIslesQuest(api) {
   }
 
   /**
+   * The Window Tax's number entry, after the payer asks how much ("Enter amount:",
+   * rsprox.com 41540016e140460593ad99f3313e1091 t5094). The talk is closed, the
+   * amount typed, and the talk resumed at its amount branches, which
+   * answerCondition judges against what was entered. A building that has since
+   * paid (or a player no longer at the Window Tax) resumes nothing.
+   */
+  function askTaxAmount(player, npc, npcId, variant) {
+    const spec = WINDOW_TAX_VARIANTS.get(npcId);
+    const flag = npcId === HRING_HRING ? TAX_FLAG_HRING : spec?.flag;
+    if (flag == null) return;
+    player.getDialogueManager?.().reset?.();
+    player.getPacketSender().sendInterfaceRemoval();
+    taxEntered.delete(player);
+    const prompt = { action: null, at: player.getLocation().clone() };
+    // Ours: 0 counts as too low an amount and gets that reply; no recording or transcript enters 0.
+    prompt.action = {
+      acceptsZero: true,
+      execute: (entered) => {
+        if (taxPrompts.get(player) !== prompt) return;
+        taxPrompts.delete(player);
+        player.setEnteredAmountAction(null);
+        if (!player.isRegistered?.() || player.getHitpoints() <= 0 || !player.getLocation().equals(prompt.at)
+          || stageOf(player) !== STAGE_WINDOW_TAX || windowTaxPaid(player, flag)) return;
+        taxEntered.set(player, Math.max(0, Math.floor(Number(entered) || 0)));
+        startTranscript(api, player, npcId, PAGE, variant, (steps) => {
+          const own = npcId === HRING_HRING ? hringsWords(steps) : steps;
+          const at = own.findIndex((step) => step.type === "condition");
+          return at < 0 ? own : own.slice(at);
+        }, npc ?? null);
+      },
+    };
+    taxPrompts.set(player, prompt);
+    player.setEnteredAmountAction(prompt.action);
+    player.getPacketSender().sendEnterAmountPrompt("Enter amount:");
+  }
+
+  function clearTaxPrompt({ player } = {}) {
+    const prompt = player ? taxPrompts.get(player) : null;
+    if (!prompt) return;
+    taxPrompts.delete(player);
+    if (player.getEnteredAmountAction?.() === prompt.action) player.setEnteredAmountAction(null);
+  }
+
+  /**
    * Tax merchants: NpcDialogues' default for an indexed NPC
    * is the first variant on "The Fremennik Isles" page, so this Talk-to hook
    * plays their own-page dialogue instead when the round selector has no quest
@@ -1256,24 +1317,27 @@ module.exports = function registerTheFremennikIslesQuest(api) {
       case "eSUzAi":
       case "2S1YkU":
         return !isFull(player);
-      // Window tax amount entries (no number input here: the right one wins).
+      // Window tax amount entries, judged against what was typed at the prompt
+      // (the payer's "how much" line always opens it before these branches).
       case "q_p22M":
       case "9vmJbL":
       case "AA2I5B":
       case "736YVn":
-      case "W8BZBc":
-        return true;
+      case "W8BZBc": {
+        return taxEntered.get(player) === (WINDOW_TAX_DUE.get(event.npcId) ?? -1);
+      }
       case "Wyf_Jl":
-      case "bY8ffg":
       case "bckxrK":
-      case "H3s5Mf":
       case "_musjU":
-      case "A9sUuM":
       case "xEmceu":
-      case "AJC842":
       case "-LQCx1":
+        return taxEntered.has(player) && taxEntered.get(player) < (WINDOW_TAX_DUE.get(event.npcId) ?? -1);
+      case "bY8ffg":
+      case "H3s5Mf":
+      case "A9sUuM":
+      case "AJC842":
       case "sRfY49":
-        return false;
+        return taxEntered.has(player) && taxEntered.get(player) > (WINDOW_TAX_DUE.get(event.npcId) ?? -1);
       case "lkRiBG":
       case "J1kYcm":
         return !hasItem(player, COINS, 5000);
@@ -1689,6 +1753,18 @@ module.exports = function registerTheFremennikIslesQuest(api) {
         event.text = understands ? translation[2] : translation[1];
       }
       return;
+    }
+    // The Window Tax payer's "how much" line is where live asks for the amount:
+    // continuing past it closes the talk and opens the entry prompt instead.
+    if (stageOf(event.player) === STAGE_WINDOW_TAX
+      && WINDOW_TAX_DUE.has(event.npcId)
+      && WINDOW_PAY_VARIANTS.has(event.playing?.variant)
+      && /how much/i.test(value)) {
+      const { player, npc, npcId } = event;
+      const variant = event.playing.variant;
+      event.after = () => {
+        if (stageOf(player) === STAGE_WINDOW_TAX) askTaxAmount(player, npc, npcId, variant);
+      };
     }
     if (!BLANK_SPEAKERS.has(event.definition?.getName?.())) return;
     if (
@@ -2124,6 +2200,18 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     varbitValue: stageWire,
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
+    completionJingleId: 152,
+    completionJingleLengthMs: 6325,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 125],
+    rewardText: [
+      "1 Quest Point",
+      "10,000 Woodcutting XP",
+      "5,000 Crafting XP",
+      "5,000 Construction XP",
+      "The Helm of Neitiznot",
+      "2 lots of 10,000 Combat XP",
+    ],
     questPoints: 1,
     xpRewards: [
       { skillId: Skill.CONSTRUCTION.getIndex(), amount: 5000, label: "Construction" },
@@ -2143,6 +2231,7 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     publishTask(player);
     publishTaxes(player);
   });
+  api.onPlayerLogout(clearTaxPrompt);
   api.onCustomEvent("quest:stage-changed", handleStageChanged);
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);

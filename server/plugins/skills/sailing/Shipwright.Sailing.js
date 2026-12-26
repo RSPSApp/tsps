@@ -20,6 +20,7 @@ const { MODE, openBoatSelection } = require("./BoatSelection.Sailing");
 const BoatShop = require("./BoatShop.Sailing");
 const { customiseBoat } = require("./Shipyard.Sailing");
 const BeforePandemonium = require("./shipwright/Pandemonium.Shipwright");
+const { questComplete } = require("./crew/Common.Crew");
 
 const COINS = 995;
 /** Port Wizards Perrie, Peter and Petra; one appears for each recovery (Paulie never does). */
@@ -338,6 +339,21 @@ function shipwrightDialogue(event) {
   });
 }
 
+/**
+ * Talk-to's "If the player's Sailing level is too low:", asked before each boat service by the shipwrights whose
+ * transcript has it: true below the dock's level (a port's level can be boosted, as at its gangplank), or without the
+ * quest the dock's refusal also names (`quest` in sailing-docks.json: Corsair Cove, Rellekka).
+ */
+const LEVEL_TOO_LOW = "If the player's Sailing level is too low:";
+function levelTooLow({ player, definition, text }) {
+  if (text !== LEVEL_TOO_LOW) return null;
+  const name = definition?.getName?.();
+  const dock = content().docks.find((candidate) => candidate.shipwright === name);
+  if (!dock) return null;
+  if (dock.quest && !questComplete(player, dock.quest)) return true;
+  return player.getSkillManager().getCurrentLevel(pluginApi.core.Skill.SAILING) < (dock.level ?? 1);
+}
+
 /** Buy-boat and Recover-boat, refused before Pandemonium. */
 const buyBoat = BeforePandemonium.unlessBeforePandemonium(() => pluginApi, BoatShop.openShop);
 const recoverBoatOption = BeforePandemonium.unlessBeforePandemonium(() => pluginApi, recoverBoat);
@@ -352,6 +368,7 @@ module.exports = {
     require("./shipwright/Destroy.Shipwright")(api);
     api.onCustomEvent("npc-dialogue:action", shipwrightDialogue);
     api.onNpcDialogueVariant(BeforePandemonium.selectVariant);
+    api.onNpcDialogueCondition(levelTooLow);
     api.onCustomEvent("omnishop:describe", BoatShop.describe);
     api.onCustomEvent("omnishop:can-buy", BoatShop.canBuy);
     api.onCustomEvent("omnishop:purchase", BoatShop.deliver);

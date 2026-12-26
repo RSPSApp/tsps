@@ -880,7 +880,7 @@ test('Monkey Madness I reward: a full inventory drops the reward instead of losi
   assert.equal(p.inventory.overflow.length, dropped.length, 'the reward is granted once');
 });
 
-test('MM1 yields throne object 4771 once MM2 is complete; MM2 canonical dialogue remains reachable', () => {
+test('MM1 yields throne object 4771 once MM2 has briefed the player; MM2 answers it, also after completion', () => {
   const calls = [];
   const originalStartTranscript = runtime.startTranscript;
   runtime.startTranscript = function (...args) {
@@ -925,16 +925,20 @@ test('MM1 yields throne object 4771 once MM2 is complete; MM2 canonical dialogue
   assert.equal(afterEvent.handled, true);
   assert.equal(after.getAttribute('quest.monkey_madness_i.awowogei-met'), undefined);
   assert.ok(
-    calls.some(call => call.page === 'Awowogei' && call.variant === 'after-completing-monkey-madness-ii'),
-    `expected MM2's canonical variant, got ${JSON.stringify(calls)}`,
+    calls.some(call => call.npcId === N.AWOWOGEI_4 && call.page === 'Awowogei' && call.variant === 'after-completing-monkey-madness-ii'),
+    `expected MM2's canonical variant with its Awowogei chathead, got ${JSON.stringify(calls)}`,
   );
 
-  // MM2's own after-completion Awowogei conversation is still selected.
-  const talk = h.npc(after, N.AWOWOGEI_4, 'Talk-to');
-  assert.equal(talk.handled, true);
-  assert.ok(
-    calls.some(call => call.page === 'Awowogei' && call.variant === 'after-completing-monkey-madness-ii'),
-    `expected MM2 canonical variant, got ${JSON.stringify(calls)}`
+  // From Garkor's briefing (MM2 stage 60) the throne plays MM2's chapter II talk, not MM1's.
+  const briefed = player();
+  mm1.setStage(briefed, 9);
+  mm2.setStage(briefed, 60);
+  calls.length = 0;
+  const briefedEvent = h.object(briefed, O.AWOWOGEI, 'Talk-to');
+  assert.equal(briefedEvent.handled, true);
+  assert.deepEqual(
+    calls.map(call => [call.npcId, call.page, call.variant]),
+    [[N.AWOWOGEI_4, 'Monkey Madness II', 'chapter-ii-talking-to-awowogei']],
   );
 });
 

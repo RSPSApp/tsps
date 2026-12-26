@@ -17,6 +17,9 @@ Community-reported completion accepted for scheduling (skip full manual replay).
 
 ## Findings
 
+- **fixed** After the Crandor secret door was found, the headless Quest Helper still said "As you did not
+  unlock the shortcut": its snapshot lacked varp 177, which also holds the offering and question bits, so it
+  also took every question for asked and no offering for used.
 - **open** Some optional dialogue was incomplete or missing; completion was possible. [#1257](https://github.com/RSPSApp/tsps/pull/1257)
 
 ## Runs

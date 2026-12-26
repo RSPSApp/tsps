@@ -913,9 +913,10 @@ test('existing marked Undead Grasp bind releases the player during Whisperer pur
         if (marked) core.ArceuusSpells.placeMark(f.player);
         assert.equal(core.ArceuusSpells.hasMark(f.player), marked);
         const spell = core.CombatSpells.UNDEAD_GRASP;
-        const hit = { isAccurate: () => true, getAttacker: () => f.player, getTarget: () => f.boss, getTotalDamage: () => 0 };
+        const context = { spell, tick: 0, data: new Map() };
+        const hit = { isAccurate: () => true, getAttacker: () => f.player, getTarget: () => f.boss, getTotalDamage: () => 0, getSpellContext: () => context };
         spell.onHitCalc(hit);
-        spell.finishCast(f.player, f.boss, true, 0);
+        spell.finishCast(f.player, f.boss, true, 0, context);
         assert.equal(f.boss.getTimers().has(core.TimerKey.FREEZE), marked);
         f.fight.pursueBound();
         assert.equal(f.player.getTimers().has(core.TimerKey.FREEZE), !marked);
@@ -1728,6 +1729,7 @@ test('Ketla replacement uses her generated conversation and grants the plain fra
     const f = fixture(), variants = [], actions = [], npcHooks = [];
     const api = new Proxy({core,
         emitCustomEvent(name, event) {if(name==='quest:is-complete') event.complete=true;},
+        getItemOnGroundManager: () => core.ItemOnGroundManager,
         onNpcDialogueVariant(handler) {variants.push(handler);},
         onCustomEvent(name, handler) {if(name==='npc-dialogue:action')actions.push(handler);},
         onNpcInteraction(name, handlers) {npcHooks.push({name,handlers});},
@@ -1900,7 +1902,7 @@ test('melee recovery retains launched volley impacts and removes future shots; e
 });
 
 test('Ketla reclaims a lost blackstone fragment, but not while one is banked', () => {
-    Common.init({ core, emitCustomEvent(name, request) { if (name === 'quest:is-complete') request.complete = true; }, removeNpc() { } });
+    Common.init({ core, emitCustomEvent(name, request) { if (name === 'quest:is-complete') request.complete = true; }, removeNpc() { }, getItemOnGroundManager: () => core.ItemOnGroundManager });
     try {
         const reclaimAt = (player) => {
             const event = { player, npcId: core.NpcIdentifiers.KETLA, stepId: '5mQjA2', handled: false };

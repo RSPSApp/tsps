@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Witch's House",
-  "note": "2026-12-25, branch fix/witchs-house-rsprox-parity: a caught player's walk goes on after the shout (rsprox.com cc7613ae t18586-18590) and is held for the last tick before the teleport; a death, a teleport or a forced move ends the catch, which used to bring the player back to the Boy. The ball and the shed key are lost whichever way a catch ends, a logout included, and a player who is already dying, teleporting or in a forced move is not caught (both ours). Existing task statuses are unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/WitchsHouse.Quest.js",
-    "server/tests/witchs-house-capture.test.cjs"
-  ]
-}

@@ -133,7 +133,7 @@ async function enterPrison(f) {
   await dismiss(f);
   at(f, 2927, 10353);
   await h.dispatch(f, { type: "object_option", id: 49513, x: 2926, y: 10354, clickType: 1 });
-  h.ticks(f, 12);
+  h.ticks(f, 20); // the first time under the prison's title
 }
 
 /** On foot from the door's landing: out of the asylum by its gate, then through the west gate. */

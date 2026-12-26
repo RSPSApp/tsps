@@ -292,14 +292,11 @@ export class PlayerRelations {
     }
 
     public isFriendWith(player: string): boolean {
-        return this.hasFriend(Misc.stringToLongBigInt(player));
+        return this.hasFriend(Misc.stringToLongBigInt(Misc.formatDisplayName(player)));
     }
 
     public deleteFriend(username: bigint): void {
         const name = Misc.formatName(Misc.longToString(username));
-        if (username === this.player.getLongUsername()) {
-            return;
-        }
         const friendIndex = this.friendList.indexOf(username);
         if (friendIndex !== -1) {
             this.friendList.splice(friendIndex, 1);
@@ -345,9 +342,6 @@ export class PlayerRelations {
 
     public deleteIgnore(username: bigint): void {
         const name = Misc.formatName(Misc.longToString(username));
-        if (username === this.player.getLongUsername()) {
-            return;
-        }
         const ignoreIndex = this.ignoreList.indexOf(username);
         if (ignoreIndex !== -1) {
             this.ignoreList.splice(ignoreIndex, 1);

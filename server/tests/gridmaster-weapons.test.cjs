@@ -22,7 +22,7 @@ const core = {
   Location: class { constructor(x, y, z) { Object.assign(this, { x, y, z }); } },
   CombatType: { MELEE: "melee", RANGED: "ranged" },
   CombatFactory: { canAttackSecondaryTarget: () => secondary },
-  HitDamage: class { constructor(damage) { this.damage = damage; } setSource() { return this; } onApplied() { return this; } },
+  HitDamage: class { constructor(damage) { this.damage = damage; } setSource() { return this; } markCreditsSource() { return this; } },
   HitMask: { RED: 1, BLUE: 2 },
   MeleeCombatMethod: class {},
   Animation: class {},

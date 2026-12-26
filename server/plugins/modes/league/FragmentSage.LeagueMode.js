@@ -10,6 +10,7 @@
 const Common = require("./Common.LeagueMode");
 const Fragments = require("./Fragments.LeagueMode");
 const { data, isShattered } = require("./Shattered.LeagueMode");
+const { ownsAnywhere } = require("../../quests/OwnedItems.Quests");
 
 /** Where the character's last teleport began, kept for the crystal. */
 const RECALL_ATTRIBUTE = "league:last-recall";
@@ -36,16 +37,7 @@ function itemName(itemId) {
  * death (`item-retrieval:items`: Zulrah's priestess, Vorkath's Torfinn, the Nightmare's Shura, ...).
  */
 function holds(player, itemId) {
-  const containers = [player.getInventory(), player.getEquipment()];
-  for (let tab = 0; tab < core().Bank.TOTAL_BANK_TABS; tab++) containers.push(player.getBank(tab));
-  const held = (id, amount) => id === itemId && amount > 0;
-  if (containers.some((container) => container?.getItems?.().some((item) => item && held(item.getId(), item.getAmount())))) return true;
-  const storage = { player, grave: null, office: [] };
-  Common.api.emitCustomEvent("gravestones:state", storage);
-  if ([...(storage.grave?.items ?? []), ...(storage.office ?? [])].some((entry) => entry && held(entry.id, entry.amount))) return true;
-  const retrieval = { player, items: [] };
-  Common.api.emitCustomEvent("item-retrieval:items", retrieval);
-  return retrieval.items.some((entry) => entry && held(entry.itemId, entry.amount));
+  return ownsAnywhere(Common.api, player, itemId, { ground: false });
 }
 
 /** Each active set's item, to a character who holds none: into the inventory, else the bank, else the floor. */

@@ -93,6 +93,7 @@ async function build() {
     ...(at.object && { object: typeof at.object === "string" ? at.object : core.CacheDefinitions.getObject(at.object).name }),
     ...(at.tile && { tile: tile(at.tile) }),
     ...(at.inside && { inside: tile(at.inside) }),
+    ...(at.outer && { outer: { ...way(at.outer), to: tile(at.outer.to) } }),
   };
   const bossFights = Object.fromEntries(BOSS_FIGHTS.flatMap((file) => req(file).bossFight).map(({ npc, entrance, ...fight }) => [npcName(npc), JSON.parse(JSON.stringify({
     minions: [], projectiles: {}, fallingGraphics: {}, restingStyle: null, ...fight,

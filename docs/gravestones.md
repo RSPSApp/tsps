@@ -188,6 +188,18 @@ With auto-equip on, the next tick puts the worn items back on, and in revision 2
   - the rest cost 1,000 (under 1m), 10,000 (under 10m) or 100,000 coins each;
   - 500,000 at most in all, and ironmen pay half.
   - The client works out the same bands.
+- **75% off a grave for newcomers:** a death in these fights costs a quarter, after the 500,000 cap. The instance plugin sets `feeMultiplier` in its `gravestones:grave-location` answer, by the numbers the Wiki gives ([Discounted deaths](https://oldschool.runescape.wiki/w/Items_Kept_on_Death#Discounted_deaths)):
+
+  | Fight | Until | Set in |
+  |---|---|---|
+  | Duke Sucellus | 5 kills | `bosses/dukesucellus/Site.DukeSucellus.js` |
+  | Vardorvis | 5 kills | `bosses/vardorvis/Site.Vardorvis.js` |
+  | The Leviathan | 5 kills | `bosses/leviathan/Site.Leviathan.js` |
+  | The Whisperer | 5 kills | `bosses/whisperer/Site.Whisperer.js` |
+  | Maggot King | 5 kills | `bosses/maggotking/Recovery.MaggotKing.js` |
+  | Yama | 10 successes | `bosses/yama/Voice.Yama.js` |
+  | Doom of Mokhaiotl | 20 delves completed | `bosses/doom/Delve.DoomOfMokhaiotl.js` |
+  | Fortis Colosseum | 100 waves completed | `minigames/colosseum/Arena.Colosseum.js` |
 - **Death's Office:** 5% of each item worth 100,000 or more, and ironmen pay half.
 - **What an item is worth** ([below](#item-values)): a tradeable item's official Grand Exchange guide price (`item-guide-prices.json`; the live quote when it has none). An untradeable is worth the most of its cache value and either Perdu's repair cost, if it breaks on a PvP death (`plugins/items/data/broken-items.json`), or else what it is made of, each part at its own worth (`untradeable-components.json`, from osrsreboxed-db: the Wiki's recipes, and a used or degraded item's new version). Every death fee uses this (`Fees.feeValue`): graves, Death's Office, Items Kept on Death's expected fees and the Tombs of Amascut. That screen's risk value counts [charged, used and ornamented items and stacks](items-kept-on-death.md#untradeables-in-the-risk-value) a little differently.
 - **Paying at a grave:** Death's Coffer pays what it can, then the coins carried. The coins in the grave pay the rest if they cover it, otherwise the bank does. The retrieval services pay the same way: [the rule and its recordings](alchemical-hydra.md#paying-the-fee). `gravestones/Payment.Gravestones.js` has it for all of them.
@@ -307,7 +319,6 @@ The treads and the Nightmare staffs take their parts' worth too: 100,000 at a gr
 - **Not built:**
   - the "Always empty … on death" settings;
   - grave items discarded into the Coffer;
-  - the boss kill-count fee discounts;
   - the `busy` varbit;
   - the login warning's place after "Did you know?".
 - **Guessed, tagged UNVERIFIED in the code:**

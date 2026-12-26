@@ -155,7 +155,7 @@ function openBank(player, event) {
     event.handled = true;
     return;
   }
-  T.giveBankCoins(player);
+  if (T.canUseBank(player)) T.giveBankCoins(player); // Otherwise they come with the starter kit.
   T.advance(player, STEP.POLL_BOOTH);
   // The bank booth plugin opens the bank.
 }

@@ -18,7 +18,7 @@ const MASKED = [30176];
 const ROPE = "Shadows of Custodia";
 
 test("the ladders added to the routes take the player where they lead", async (t) => {
-  assert.ok(added.length > 200, `${added.length} rows`);
+  assert.ok(added.length > 150, `${added.length} rows`); // those the source lacks: a row it takes over leaves the corrections
   const stuck = [];
   for (const { from, to, menu, id, added: needs } of added) {
     const bot = await scenario(t, { at: from, equipment: MASKED.includes(id) ? ["Facemask"] : [], ...(needs.quests ? { quests: { [needs.quests]: "complete" } } : {}) });

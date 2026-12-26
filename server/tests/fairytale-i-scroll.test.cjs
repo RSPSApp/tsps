@@ -23,7 +23,7 @@ test("the scroll: the Queen's secateurs at zoom 400 and 78,128, live's five line
   assert.equal(sentAt(f, encodeWidgetSetText(component(TITLE), "You have completed Fairytale I - Growing Pains!")).length, 1);
   assert.equal(sentAt(f, encodeWidgetSetItem(component(MODEL), QUEENS_SECATEURS, 400)).length, 1, "zoom 400");
   assert.equal(sentAt(f, encodeWidgetSetPosition(component(MODEL), 78, 128)).length, 1, "placed at 78,128");
-  assert.equal(sentAt(f, encodePlayJingle(154, 0)).length, 1, "jingle 154");
+  assert.equal(sentAt(f, encodePlayJingle(154, 5869)).length, 1, "jingle 154");
   const texts = Object.fromEntries(f.calls.filter(({ name }) => name === "sendString").map(({ args: [text, uid] }) => [uid, text]));
   assert.deepEqual(Array.from({ length: LINES }, (_, i) => texts[component(FIRST_LINE + i)]),
     ["You are awarded:", "2 Quest Points", "3,500 Farming XP", "2,000 Attack XP", "1,000 Magic XP", "Some Magic Secateurs", "", ""]);

@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Witch's House",
-  "note": "2026-12-25, branch fix/witchs-house-rsprox-parity: the experiment is beaten as the wolf's body goes, six ticks after the last hit, not as it falls (rsprox.com bbe608fb t800-806, b02447e6 t5988-5994). A logout or a way back into the shed in between counts too (ours). Existing task statuses are unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/WitchsHouse.Quest.js",
-    "server/tests/witchs-house-capture.test.cjs"
-  ]
-}

@@ -5,6 +5,9 @@
  *   equipment are emptied;
  * - restore: everything is put back as it was;
  * - snapshot: a save made in the middle ("persistence:snapshot") gets the player's own character in place of the lent one.
+ * Before anything puts a player's things aside, "belongings:put-aside" { player } has what is theirs but not on them (a
+ * clockwork toy still walking, a pet rock on a pressure pad, the token of a gnome's food order) come back to them, to be put
+ * aside with the rest. The Gauntlet and the PvP Arena send it too.
  * Each minigame has its own attribute. Last Man Standing writes its own snapshot (Snapshot.LastManStanding.js), and
  * still gives back at login what a save from before that holds.
  */
@@ -52,7 +55,7 @@ function itemsOf(container) {
 }
 
 /**
- * @param source what holds the plugin api's `core` once the minigame has it
+ * @param source what holds the plugin `api` and its `core` once the minigame has them
  * @param attribute the saved attribute the belongings are kept in
  * @param keepEffects whether the player's own poison, venom and unused Vengeance are held too, instead of ending
  * @param onHeld, onReturned what the minigame tells the client as they are taken and given back
@@ -75,6 +78,7 @@ function createStash({ source, attribute, keepEffects = false, onHeld = () => {}
   function save(player) {
     if (stashed(player)) return;
     closeWindows(player);
+    source.api.emitCustomEvent("belongings:put-aside", { player });
     // A Spellbook Swap running as they come in ends here, as a save does (PlayerSave): the stash keeps the Lunar book
     // it returns to, and no swap is left to flip the game's book to Lunar or to strand the swapped book after it.
     source.core.Spell.endSpellbookSwap(player);
@@ -194,13 +198,28 @@ function createStash({ source, attribute, keepEffects = false, onHeld = () => {}
     return true;
   }
 
-  /** Into the save's inventory, or its bank once that is full: a save has no ground to drop anything on. */
-  function pack(save, item) {
+  /** An Ultimate Ironman, who can't use a bank. Asked by mode: a minigame may refuse everybody the bank while it lasts. */
+  function hasNoBank(player) {
+    const query = { player };
+    source.core.PluginManager.emitCustomEvent("ironman:mode", query);
+    return query.mode === "ultimate";
+  }
+
+  /**
+   * Into the save's inventory, or its bank once that is full: a save has no ground to drop anything on. Without a bank
+   * (`banks`) it waits beside the inventory instead, for OpenWindowItems to give back at the login.
+   */
+  function pack(save, item, banks) {
     const inventory = save.getInventory();
     if (item.getDefinition().isStackable() && stackOnto(inventory, item)) return;
     const free = inventory.findIndex((entry) => entry.getId() <= 0);
     if (free >= 0) {
       inventory[free] = item.clone();
+      return;
+    }
+    if (!banks) {
+      const waiting = save.attributes[WINDOW_ITEMS_ATTRIBUTE] ?? [];
+      save.attributes[WINDOW_ITEMS_ATTRIBUTE] = [...waiting, { id: item.getId(), amount: item.getAmount(), meta: item.getMeta() ?? null }];
       return;
     }
     const banked = new source.core.Item(item.getDefinition().unNote(), item.getAmount(), item.getMeta());
@@ -236,7 +255,8 @@ function createStash({ source, attribute, keepEffects = false, onHeld = () => {}
     snapshotEffects(save, stash);
     snapshotStyles(save, stash);
     save.setPosition(new Location(exit[0], exit[1], 0));
-    gained.forEach((item) => pack(save, item));
+    const banks = !hasNoBank(player);
+    gained.forEach((item) => pack(save, item, banks)); // After snapshotEffects: `gained` has what was waiting, too.
   }
 
   /** The player's own timers and effects, not the game's. A save never carries a Tele Block or Vengeance (PlayerSave). */

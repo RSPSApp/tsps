@@ -8,6 +8,10 @@
  * carried; a click on the tick the net arrives does nothing, so clicking every tick gives a net
  * every other tick. Ours: with a full inventory, the spade's line.
  *
+ * Molch Island's king worm (loc `aerial_fishing_king_worm`): the Wiki (King worm (scenery), revision
+ * 15330140) gives one worm a take and says it "does not disappear after being picked up". No recording
+ * of it was found, so its timing, animation, sound and full-inventory line are the net's (ours).
+ *
  * The spade in Rimmington mine (loc `rimmington_mining_spade`), rsprox 233/00468 ticks 247-249:
  * human_pickuptable, the spade, synth 2733 and the loc's empty version
  * (`rimmington_mining_no_spade`) on one tick, with no message. With a full inventory, only "You
@@ -37,23 +41,27 @@ let core;
 /** Loc id -> its row in data/take-from.json. */
 let rows = null;
 
-/** Players whose net is on its way, until the end of the tick it arrives. */
+/** Players whose net or king worm is on its way, until the end of the tick it arrives. */
 const reaching = new WeakSet();
 /** Tiles whose spade is taken and not back yet. */
 const takenSpades = new Set();
 
 const tileKey = (location) => `${location.getX()},${location.getY()},${location.getZ()}`;
 
-function takeNet(event) {
+/** Takes `itemId` from the loc named `loc`, which stays. */
+function takeStaying(event, loc, itemId) {
   const { player } = event;
-  if (event.objectId !== core.CacheDefinitions.getLocId("net")) return false;
+  if (event.objectId !== core.CacheDefinitions.getLocId(loc)) return false;
   if (reaching.has(player) || isDelayed(core, player)) return;
   if (player.getInventory().getFreeSlots() < 1) return void player.sendMessage(NO_ROOM);
-  afterArrival(core, player, () => reachForNet(player));
+  afterArrival(core, player, () => reachFor(player, itemId));
 }
 
-/** The animation now; the net on the next tick, and no new take until the tick after. */
-function reachForNet(player) {
+const takeNet = (event) => takeStaying(event, "net", core.ItemIdentifiers.SMALL_FISHING_NET);
+const takeKingWorm = (event) => takeStaying(event, "aerial_fishing_king_worm", core.ItemIdentifiers.KING_WORM);
+
+/** The animation now; the item on the next tick, and no new take until the tick after. */
+function reachFor(player, itemId) {
   reaching.add(player);
   player.performAnimation(new core.Animation(core.CacheDefinitions.getSeqId("human_pickupfloor")));
   let delivered = false;
@@ -62,7 +70,7 @@ function reachForNet(player) {
       if (delivered) return void this.stop();
       delivered = true;
       if (!player.isRegistered() || player.getInventory().getFreeSlots() < 1) return void this.stop();
-      player.getInventory().adds(core.ItemIdentifiers.SMALL_FISHING_NET, 1);
+      player.getInventory().adds(itemId, 1);
       core.Sounds.sendSound(player, core.Sound.PICK_UP_ITEM);
     }
 
@@ -162,11 +170,12 @@ function emptyFor(player, object, { loc, ticks, line }) {
 
 module.exports = {
   name: "SceneryTake",
-  description: "Taking small fishing nets, which stay for the next taker, the spade in Rimmington mine and its other places, which comes back 77 ticks after it is taken, and what barrels, nets and a sack hold: the Lady Zay's apples and tar, Piscatoris's seaweed, Cam Torum's pickaxes and the knife by the Mage Arena.",
+  description: "Taking small fishing nets and Molch Island's king worm, which stay for the next taker, the spade in Rimmington mine and its other places, which comes back 77 ticks after it is taken, and what barrels, nets and a sack hold: the Lady Zay's apples and tar, Piscatoris's seaweed, Cam Torum's pickaxes and the knife by the Mage Arena.",
   register(api) {
     core = api.core;
     ignoreInputWhenDue(api);
     api.onObjectInteraction("<col=ff9040>Small fishing net</col>", { Take: takeNet });
+    api.onObjectInteraction("<col=ff9040>King worm</col>", { Take: takeKingWorm });
     api.onObjectInteraction("Spade", { Take: takeSpade });
     for (const [name, option] of TAKE_FROM_CLICKS) api.onObjectInteraction(name, { [option]: takeFrom.bind(null, api) });
   },

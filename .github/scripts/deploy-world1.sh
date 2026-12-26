@@ -61,5 +61,8 @@ if [ -n "$id" ]; then
     # Only the last verified upload is needed as the next transfer's checksum/delta basis.
     rm -rf "/var/lib/rsps-web/$id"
 fi
+# The world is live by now, so a page that can't be updated is reported and doesn't fail the deploy.
+node ../.github/scripts/web-deploy.mjs progress ../docs/progress/osrs-progress.json /var/www/flarum \
+    || printf 'World 1 is deployed, but not every copy of the rsps.app/progress file was updated (see above)\n' >&2
 install -m 755 ../.github/scripts/deploy-world1.sh /usr/local/bin/tsps-deploy
 git log -1 --format='World 1 is running %h %s'

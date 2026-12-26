@@ -1,7 +1,0 @@
-{
-  "item": "Skills/Magic",
-  "note": "2026-12-25, branch fix/telegrab-own-stack: Telekinetic Grab on a tile with several stacks of one item brings the one Take would pick up: the caster's own first, then one that belongs to nobody, then another player's. The order is ours, as for Take. Verified by server/tests/telegrab-own-stack.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/tests/telegrab-own-stack.test.cjs"
-  ]
-}

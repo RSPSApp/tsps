@@ -122,7 +122,8 @@ Ours, as no public recording shows them: an item used on something comes out of 
 holds it by then, nothing happens; the book, the note, the key, the cogs and the pipe are given again only to a player who
 has none anywhere (carried, banked, in a grave, at Death's Office or on the ground). The mind doors move the quest on only from
 stage 7, so opening them before the bar is primed skips nothing. Magic 20 is looked at again as the bar is charged, Smithing, the
-hammer and the book as each bench item is made. A teleport spell's cast doesn't stop the hammering, its landing does.
+hammer and the book as each bench item is made. A teleport stops the hammering as its cast starts
+([interface-interruption.md](../../interface-interruption.md)).
 
 ## Not modelled
 

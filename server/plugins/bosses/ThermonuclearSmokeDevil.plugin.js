@@ -26,7 +26,11 @@ const bossFight = {
   // Its spawn, out of sight of the crevice.
   centre: Common.DATA.spawnTile,
   // Its one attack ignores protection prayers (Typeless.ThermonuclearSmokeDevil.js): there is no style to name.
-  entrance: { object: "Crevice", tile: Common.OUTSIDE_TILE, options: { public: "Use" } },
+  // `outer`: the cave's mouth above ground, where Breive stops whoever has no protection from the smoke.
+  entrance: {
+    object: "Crevice", tile: Common.OUTSIDE_TILE, options: { public: "Use" },
+    outer: { object: "Smoky cave", option: "Enter", tile: [2412, 3060, 0], to: [2404, 9415, 0] },
+  },
   exit: { object: "Crevice", option: "Use" },
 };
 

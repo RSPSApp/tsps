@@ -392,6 +392,7 @@ function click(iface, event) {
 /** Seek: an item search, then the list scrolls to it (captured script 6319). */
 function seek(player, iface, build) {
   player.setEnteredSyntaxAction({
+    search: "item",
     execute: (input) => {
       const id = Number(input);
       if (!Number.isInteger(id) || !valueOf(id)) return;

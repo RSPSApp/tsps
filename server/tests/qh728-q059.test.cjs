@@ -26,7 +26,7 @@ before(async () => {
 function setup({ barcrawl = true } = {}) {
   const hooks = {
     custom: new Map(), variants: [], conditions: [], login: [], logout: [], npcDeaths: [],
-    objects: [], itemOnObject: [], npcs: [], hits: [], process: [],
+    objects: [], itemOnObject: [], npcs: [], process: [],
   };
   const spawned = [];
   const skills = new Map();
@@ -125,7 +125,7 @@ function setup({ barcrawl = true } = {}) {
     onObjectInteraction(fn) { hooks.objects.push(fn); },
     onItemOnObject(fn) { hooks.itemOnObject.push(fn); },
     onNpcDeath(fn) { hooks.npcDeaths.push(fn); },
-    onNpcHitModify(fn) { hooks.hits.push(fn); },
+    onNpcImmune: PluginManager.createApi('qh728-q059').onNpcImmune, // for real: hit() asks PluginManager, as combat does
     onPlayerProcess(fn) { hooks.process.push(fn); },
     onPlayerLogin(fn) { hooks.login.push(fn); },
     onPlayerLogout(fn) { hooks.logout.push(fn); },
@@ -189,16 +189,10 @@ function setup({ barcrawl = true } = {}) {
     },
     process() { for (const task of tasks) if (task.isRunning()) task.tick(); },
     tasks,
+    /** What a hit of `damage` does to the NPC: nothing while it is immune, as PendingHit rolls it. */
     hit(npc, attacker, combatType, spellId, damage = 12) {
-      const hit = {
-        damage,
-        getAttacker: () => attacker,
-        getCombatType: () => combatType,
-        getSpell: () => spellId === undefined ? null : { spellId: () => spellId },
-        setTotalDamage(value) { this.damage = value; },
-      };
-      for (const fn of hooks.hits) fn({ npc, hit });
-      return hit.damage;
+      const hit = { getSpell: () => spellId === undefined ? null : { spellId: () => spellId } };
+      return PluginManager.isNpcImmune(npc, hit, combatType, attacker) ? 0 : damage;
     },
     action(npcId, stepId) { emit('npc-dialogue:action', { npcId, stepId }); },
     /** Jossik's last line: the camera moves, and she rises a tick later (rsprox.com bddf4815 ticks 2157-2158). */

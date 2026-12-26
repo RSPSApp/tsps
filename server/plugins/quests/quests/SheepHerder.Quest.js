@@ -819,6 +819,7 @@ module.exports = function registerSheepHerderQuest(api) {
     scrollItemZoom: 400,
     scrollItemPosition: [78, 128],
     completionJingleId: COMPLETION_JINGLE,
+    completionJingleLengthMs: 5869,
     journalAsSent: true,
     buildJournal,
     onReward: grantReward,

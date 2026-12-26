@@ -382,6 +382,7 @@ test("Curse of Arrav: the shelves' jar goes by what is held, as 3168 has it", as
 });
 
 test("Curse of Arrav: the chest's code key waits for room and comes back", async (t) => {
+  t.mock.method(Math, "random", () => 0); // the lock gives at the first try
   const f = actor(t, CURSE, 44);
   fill(f);
   await clickLoc(t, f, O.CHEST_237);

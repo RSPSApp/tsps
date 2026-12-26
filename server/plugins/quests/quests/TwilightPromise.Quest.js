@@ -2087,6 +2087,7 @@ module.exports = function registerTwilightPromiseQuest(api) {
     questPoints: 1,
     // The jingle and the crest's zoom and place, as every public recording's completion shows them (rsprox.com 7c529e18 tick 2746).
     completionJingleId: 154,
+    completionJingleLengthMs: 5869,
     scrollItemId: CREST_ITEM_ID,
     scrollItemZoom: 400,
     scrollItemPosition: [78, 128],

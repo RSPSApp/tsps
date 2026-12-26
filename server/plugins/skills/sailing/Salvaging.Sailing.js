@@ -207,6 +207,11 @@ function handsTaken({ player, by = player, hotspot }) {
   if (session.hook) windInLater(by, session);
 }
 
+/** The player's teleport takes the hook or the sorting out of their hands as it starts. */
+function interactionCleared({ player, reason }) {
+  if (reason === "teleport") handsTaken({ player });
+}
+
 /**
  * Whether the player left where they began, which ends a hook (rsprox 3792 ticks 101 to 110, 908 tick 10963)
  * and sorting (1016 ticks 636 to 646). A step is over by the tick that looks.
@@ -565,6 +570,7 @@ module.exports = {
     api.setDeckReach?.(Object.values(salvageData().wrecks).map((type) => type.active), WRECK_INSPECT_REACH);
     api.onObjectInteraction("Salvaging station", { "Sort-salvage": sortSalvage });
     for (const event of HANDS_TAKEN_EVENTS) api.onCustomEvent(event, handsTaken);
+    api.onCustomEvent("player:interaction-cleared", interactionCleared);
     api.onPlayerLogout(forgetSession);
   },
 };

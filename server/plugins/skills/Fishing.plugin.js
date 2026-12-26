@@ -1474,6 +1474,11 @@ function interruptFishingForInteraction({ player }) {
   stopFishing(activeSessionsRef, player, false);
 }
 
+/** The long home teleport can't be cast while fishing, and the fishing goes on (HomeTeleportSequence). */
+function refuseHomeTeleport(cast) {
+  if (isFishingActive(cast.player)) cast.refused = true;
+}
+
 /** An accepted emote replaces fishing while keeping the emote's animation. */
 function interruptFishingForEmote({ player }) {
   stopFishing(activeSessionsRef, player, false);
@@ -1527,6 +1532,7 @@ module.exports = {
     api.onCustomEvent("skills:delay", SkillingTimer.delay);
     api.onCustomEvent("level-up:popup-opened", pauseFishing);
     api.onCustomEvent("player:interaction-cleared", interruptFishingForInteraction);
+    api.onCustomEvent("home-teleport:cast", refuseHomeTeleport);
     api.onCustomEvent("player:emote", interruptFishingForEmote);
 
     // Returning false leaves spots this plugin doesn't fish (aerial...) to others.

@@ -157,6 +157,7 @@ module.exports = function registerTheFeudQuest(api) {
     scrollItemZoom: 400,
     scrollItemPosition: [78, 128],
     completionJingleId: ids.JINGLE.COMPLETE, // rsprox.com 32902c15, t33468
+    completionJingleLengthMs: 6325,
     otherRewards: ["An Oak Blackjack", "A Desert Disguise"],
     buildJournal: journal,
     onReward: reward,

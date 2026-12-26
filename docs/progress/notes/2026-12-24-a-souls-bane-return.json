@@ -1,4 +1,0 @@
-{
-  "item": "Quests/A Soul's Bane",
-  "note": "2026-12-24, branch fix/a-souls-bane-rsprox-parity: as the last head fades the player walks up the path, a tile a tick from wherever they stand, to where Tolna will lie, who looks at them. Sources: docs/quests/a-souls-bane/README.md. Existing task statuses are unchanged."
-}

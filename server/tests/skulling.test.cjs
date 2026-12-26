@@ -25,21 +25,12 @@ const CAPE_SLOT = 1;
 
 before(async () => {
   await CachePipeline.initialize();
-  const core = PluginManager.getCoreApi();
-  // Avarice listens for custom events since #3700.
-  Avarice({ core, persistAttribute() {}, onPlayerProcess() {}, onPlayerLogin() {}, onCustomEvent() {}, ...modifierStubs() });
-  CapeOfSkulls.register({ core, onCanEquip() {}, onCustomEvent() {}, onPlayerLogin() {} });
-  SkullPrevention.register({ core: { CombatFactory }, onCanAttack() {} });
+  // The real plugin api: a hand-written one fails with every hook a plugin starts to use.
+  const api = PluginManager.createApi("SkullingTest");
+  Avarice(api);
+  CapeOfSkulls.register(api);
+  SkullPrevention.register(api);
 });
-
-function modifierStubs() {
-  const stubs = {};
-  for (const style of ["Melee", "Ranged", "Magic"]) {
-    stubs[`register${style}AttackAccuracyModifier`] = () => {};
-    stubs[`register${style}HitModifier`] = () => {};
-  }
-  return stubs;
-}
 
 let nextName = 0;
 function player({ at = WILDERNESS, timer = 0, type = SkullType.WHITE_SKULL } = {}) {
@@ -237,7 +228,6 @@ function answer(p, option) {
 
 test("putting the cape of skulls on warns first; No changes nothing, Yes equips and skulls", () => {
   const { EquipPacketListener, Inventory } = PluginManager.getCoreApi();
-  CapeOfSkulls.register(PluginManager.createApi("CapeOfSkullsTest"));
   const capeId = () => p.getEquipment().getItems()[CAPE_SLOT].getId();
 
   const p = nativeCapeHolder();

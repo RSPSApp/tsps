@@ -366,7 +366,7 @@ export class Misc {
         }
       }
     }
-    return s.replace("_", " ");
+    return s.replace(/_/g, " ");
   }
 
   public static getTotalAmount(j: number): string {
@@ -844,17 +844,18 @@ export class Misc {
     return null;
   }
 
+  /** The form two spellings of one login name share: capitals, and extra spaces or underscores, don't count. */
   public static formatNameForProtocol(name: string): string {
-    return name.toLowerCase().replace(/ /g, "_");
+    return Misc.formatDisplayName(name).toLowerCase().replace(/ /g, "_");
   }
 
-  /** A typed login name as shown in game: capitals kept, underscores as spaces. */
+  /** A typed login name as shown in game: capitals kept, each run of spaces and underscores as one space, none at the ends. */
   public static formatDisplayName(name: string): string {
-    return name.trim().replace(/_/g, " ");
+    return name.replace(/[ _]+/g, " ").trim();
   }
 
   public static formatName(name: string): string {
-    return Misc.fixName(name.replace(" ", "_"));
+    return Misc.fixName(name.replace(/ /g, "_"));
   }
 
   public static longToString(l: number | bigint): string {

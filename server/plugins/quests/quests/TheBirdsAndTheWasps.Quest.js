@@ -54,6 +54,7 @@ module.exports = function registerTheBirdsAndTheWaspsQuest(api) {
     completionValue: STAGE.COMPLETE,
     questPoints: 1,
     completionJingleId: 154, // quest complete 3 (1684)
+    completionJingleLengthMs: 5869,
     xpRewards: [
       { skillId: Skill.HUNTER.getIndex(), amount: 1000, label: "Hunter" },
       { skillId: Skill.FLETCHING.getIndex(), amount: 250, label: "Fletching" },

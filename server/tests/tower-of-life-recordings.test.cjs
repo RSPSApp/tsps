@@ -459,13 +459,13 @@ test("the completion's jingle and scroll model (2791)", async (t) => {
   const f = builder(t, 17, { at: [3041, 4394, 0] });
   const sender = f.player.getPacketSender(), jingles = [];
   const jingle = sender.sendJingle.bind(sender);
-  sender.sendJingle = (id, delay) => { jingles.push(id); return jingle(id, delay); };
+  sender.sendJingle = (id, lengthMs) => { jingles.push([id, lengthMs]); return jingle(id, lengthMs); };
   const placed = [];
   const place = sender.sendInterfacePosition.bind(sender);
   sender.sendInterfacePosition = (...args) => { placed.push(args); return place(...args); };
   await talk(f, FREED);
   assert.equal(h.stage(f), 18);
-  assert.deepEqual(jingles.slice(0, 1), [152]);
+  assert.deepEqual(jingles[0], [152, 6325]);
   const model = f.calls.find(({ name, args }) => name === "sendItemOnInterfaces" && args[1] === ITEM.SHIRT);
   assert.deepEqual(model?.args, [(153 << 16) | 5, ITEM.SHIRT, 400]);
   assert.deepEqual(placed, [[(153 << 16) | 5, 78, 128]]);

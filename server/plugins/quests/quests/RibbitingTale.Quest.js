@@ -1394,6 +1394,7 @@ module.exports = function registerRibbitingTaleQuest(api) {
     scrollItemZoom: SCROLL_ITEM_ZOOM,
     scrollItemPosition: SCROLL_ITEM_POSITION,
     completionJingleId: COMPLETION_JINGLE,
+    completionJingleLengthMs: 5869,
     buildJournal,
     onReward: grantReward,
   });

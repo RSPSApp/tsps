@@ -45,7 +45,8 @@ class QueriesDataSkilling {
    * `minionWeapon` the kind of weapon only which kills the minions; `wokenBy` the NPCs (ids, in order) to use
    * `option` on until it comes up; `haunts` the tiles a boss that moves about its lair turns up
    * at, its spawn first; `quest` the quest of a boss that is gone once it is complete. An exit that `shows` is there only inside: the lair lies
-   * over open ground. An entrance with an `item` is gone in by using that item's option on the entrance's tile.
+   * over open ground. An entrance with an `item` is gone in by using that item's option on the entrance's tile. An
+   * entrance's `outer` is a door on the way there that no planned route takes (someone there turns the unprepared away), and `to` where it leads.
    */
   bossFight(npc) {
     return require("./DataServer.PlayerSdk").DataServer.bossFight(npc);

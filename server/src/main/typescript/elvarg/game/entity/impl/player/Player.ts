@@ -1373,10 +1373,11 @@ export class Player extends Mobile {
      * `player:interaction-cleared` { player, reason }: the player's interaction was replaced, so a
      * repeating action held outside the task keys (a chop, a fire, a smelt) ends. `reason` is "item"
      * (an inventory or equipment action), "attack" (an Attack click, a spell on a target, or
-     * auto-retaliate) or "interface" (a full stop from an interface button, `stopAction`).
+     * auto-retaliate), "interface" (a full stop from an interface button, `stopAction`) or "teleport"
+     * (the player's teleport starts, `TeleportHandler.endActions`).
      * osrs-docs: Entity Interactions - Interruptions.
      */
-    interactionCleared(reason: "item" | "attack" | "interface"): void {
+    interactionCleared(reason: "item" | "attack" | "interface" | "teleport"): void {
         PluginManager.emitCustomEvent("player:interaction-cleared", { player: this, reason });
     }
 

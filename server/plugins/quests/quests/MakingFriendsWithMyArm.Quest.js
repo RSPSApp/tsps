@@ -1193,16 +1193,20 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
     }
     player.getInventory().deleteNumber(BUCKET_ITEM_ID, 1);
     player.getInventory().adds(BUCKET_OF_WATER_ITEM_ID, 1);
-    if (quest.getStage(player) < STAGE_FIRE) advanceTo(player, STAGE_FIRE);
+    if (quest.getStage(player) === STAGE_DKW_DEAD) advanceTo(player, STAGE_FIRE);
     player.sendMessage("You fill the bucket with water.");
   }
 
+  /** The fire is put out from Mother's hall (160) until it is out (170); false when it is not yet or no longer that time. */
   function douseFire(player) {
-    if (!held(player, BUCKET_OF_WATER_ITEM_ID)) return;
+    const stage = quest.getStage(player);
+    if (stage < STAGE_DKW_DEAD || stage >= STAGE_FIRE_OUT) return false;
+    if (!held(player, BUCKET_OF_WATER_ITEM_ID)) return true;
     player.getInventory().deleteNumber(BUCKET_OF_WATER_ITEM_ID, 1);
     player.getInventory().adds(BUCKET_ITEM_ID, 1);
     advanceTo(player, STAGE_FIRE_OUT);
     player.sendMessage("You douse the Fire of Domination.");
+    return true;
   }
 
   function tryBuildCoffin(player) {
@@ -1414,8 +1418,7 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
       return;
     }
     if (itemId === BUCKET_OF_WATER_ITEM_ID && objectId === FIRE_OF_DOMINATION_OBJECT_ID) {
-      event.handled = true;
-      douseFire(player);
+      event.handled = douseFire(player);
       return;
     }
     if (itemId === BUCKET_ITEM_ID && objectId === GOAT_POO_OBJECT_ID) {

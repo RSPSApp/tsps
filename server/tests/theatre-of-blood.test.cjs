@@ -1,4 +1,4 @@
-﻿// Run after `yarn build`: node --test tests/theatre-of-blood.test.cjs
+// Run after `yarn build`: node --test tests/theatre-of-blood.test.cjs
 const assert = require('node:assert/strict');
 const { test, before, beforeEach } = require('node:test');
 
@@ -148,7 +148,7 @@ function fakePlayer(name) {
     },
     performGraphic() {},
     setUntargetable(value) { p.untargetable = value; },
-    getCombat: () => ({ reset() {} }),
+    getCombat: () => ({ reset() {}, getHitQueue: () => ({ clear() {} }) }),
     setRenderAnimations(value) { p.render = value; },
     getUpdateFlag: () => ({ flag() {} }),
     setSpecialPercentage() {},
@@ -603,7 +603,7 @@ test('the leader starts the fight at the barrier; the dead wait in the jail unti
   assert.ok(bob.messages.includes('You must stay and fight!'));
   raid.room.complete();
   assert.equal(raid.member(ann).jailed, false);
-  assert.deepEqual([ann.location.getX(), ann.location.getY()], [3186, 4446], 'back where they crossed');
+  assert.deepEqual([ann.location.getX(), ann.location.getY()], [3191, 4445], "up on the room's own tile");
   assert.equal(ann.hp, 99, 'restored');
   raid.dispose();
 });
@@ -2547,8 +2547,9 @@ test('the solo raid\'s Verzik: Pulsate and the staff\'s own spell pass her cap b
   class DawnbringerCombatMethod {}
   const landed = ({ spell = null, method = {} }) => {
     let total = 40;
+    const part = { getDamage: () => total, setDamage: (value) => { total = value; } };
     Entry._test.modifyVerzikHit({ npc: boss, hit: {
-      getSpell: () => spell, getCombatMethod: () => method, getTotalDamage: () => total, setTotalDamage: (value) => { total = value; },
+      getSpell: () => spell, getCombatMethod: () => method, getHits: () => [part], updateTotalDamage() {},
     } });
     return total;
   };

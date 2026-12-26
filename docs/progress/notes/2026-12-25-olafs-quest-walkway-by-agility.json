@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Olaf's Quest",
-  "note": "2026-12-25, branch fix/olafs-quest-rsprox-parity: each of the walkway's twelve tiles can be slipped from by whoever steps there, with Agility x 0.86 + 32.47 + 2.4 for each earlier fall as the chance in 100 to stay on (Mod Ash). A fall ends the click it interrupts and washes the weapon and shield into the pack, and the player swims until the coast. A repair takes the barrel that was clicked, and is dropped with its player's teleport, death or forced move. A runner is slowed on any of the tiles. Existing task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/olafsquest/Cavern.OlafsQuest.js",
-    "server/tests/olafs-quest-cavern.test.cjs"
-  ]
-}

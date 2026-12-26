@@ -232,6 +232,7 @@ module.exports = function registerOneSmallFavourQuest(api) {
     scrollItemZoom: 400, // c5626bac t2837
     scrollItemPosition: [78, 128],
     completionJingleId: 154,
+    completionJingleLengthMs: 5869,
     rewardText: ["2 Quest Points", "2 Antique Lamps", "A Steel Key Ring", "Access to the", "Feldip Hills Glider"],
     buildJournal: (player, handle) => buildJournal(handle.getStage(player)),
     journalAsSent: true,

@@ -297,6 +297,21 @@ test('SCOPED_SOUNDS allows 272 on Aberrant Spectre (5) and 4085 on Wyrmling (130
   assert.equal(npcs['8611']?.attack, undefined);
 });
 
+test('abyssal demons keep attack 276 and Dagannoth Rex 1075; the greater abyssal demon (7410), whose plugin plays 276, does not get it twice', () => {
+  const fights = [[415, 'slayer_abyssal', 'abyssal_demon_attack', 1537, 276], [7410, 'superior_abyssal_demon', 'abyssal_demon_attack', 1537, 276],
+    [2267, 'dagcave_melee_boss', 'dagannoth_king_attack', 2853, 1075]];
+  const { status, stderr, npcs } = mine(fights.flatMap(([id, name, seq, seqId, sound]) => Array.from({ length: 15 }, (_, t) => [
+    `${id}.txt:[${t + 1}]`,
+    `${id}.txt:    [synth_sound] id=${sound}`,
+    `${id}.txt:    [npc_info_small_v5] `,
+    `${id}.txt:        [idle] npc=(index=31, id=${name} (${id}), coord=(3000, 3000, 0))`,
+    `${id}.txt:            [sequence] id=${seq} (${seqId})`,
+  ]).flat()));
+  assert.equal(status, 0, stderr);
+  assert.deepEqual([415, 11239, 2267].map((id) => npcs[id]?.attack), [[[276, 0]], [[276, 0]], [[1075, 0]]]);
+  assert.equal(npcs[7410]?.attack, undefined);
+});
+
 test('SOUNDS_LIKE filters scoped sounds via !isKnown for Wyrms (8610, 8611) while populating Spectres, Black Demons, Lesser Demons, Dust Devils and Wyrmlings without leaking into unrelated runs', () => {
   const lines = [];
   let t = 1;

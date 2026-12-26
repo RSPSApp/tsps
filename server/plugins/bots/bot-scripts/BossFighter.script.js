@@ -32,6 +32,9 @@ const BOSSES = Object.freeze(Object.fromEntries([
   require("./boss-fighter/data/vorkath.json"),
 ].map((boss) => [boss.id, boss])));
 
+/** Tiles that count as at the outer door, or as within it; ticks for getting through. */
+const OUTER_REACH = 100;
+const OUTER_TICKS = 20;
 const ENTER_TRIES = 8;
 /** A bank and a boss can be the whole Wilderness apart. */
 const TRAVEL_TICKS = 2000;
@@ -85,6 +88,21 @@ async function walkTo(ctx, tile, tolerance, what) {
   }
   await walk;
   if (!walked.success && ctx.state.diedAt === null) throw new Error(`Could not reach ${what}: ${walked.message}`);
+}
+
+/** To the lair's entrance: first through its outer door, where it has one no route goes through (someone there turns the unprepared away). */
+async function travel(ctx, boss) {
+  const { read, write, actions } = ctx.sdk.client;
+  const { outer, tile } = boss.entrance;
+  const through = () => !near(read.getPlayer(), outer.tile, OUTER_REACH) && near(read.getPlayer(), outer.to, OUTER_REACH);
+  if (outer && !near(read.getPlayer(), tile, OUTER_REACH)) {
+    await walkTo(ctx, outer.tile, 2, `the way to ${boss.name}`);
+    if (ctx.state.diedAt !== null) return;
+    const door = read.findNearbyLoc(outer.object, { option: outer.option });
+    if (door) write.interactLoc(door.x, door.y, door.id, outer.option);
+    await actions.waitForCondition(through, OUTER_TICKS).catch(() => { throw new Error(`Was not let through to ${boss.name}`); });
+  }
+  await walkTo(ctx, tile, 2, `${boss.name}'s lair`);
 }
 
 /** Goes in by the lair's entrance, answering its question; to a boss in the open it just walks up. */
@@ -260,7 +278,7 @@ const bossFighter = {
     {
       name: "travel",
       when: (ctx) => !near(ctx.sdk.client.read.getPlayer(), bossOf(ctx).entrance.tile, 4),
-      run: (ctx) => walkTo(ctx, bossOf(ctx).entrance.tile, 2, `${bossOf(ctx).name}'s lair`),
+      run: (ctx) => travel(ctx, bossOf(ctx)),
     },
     { name: "go in", run: (ctx) => enter(ctx, bossOf(ctx)) },
   ],

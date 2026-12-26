@@ -931,6 +931,10 @@ export abstract class Mobile extends Entity {
             // nothing either way.
             if (source.isPlayer() && (this.isPlayer() || hit.creditsItsSource()))
                 this.getCombat().addDamage(source, hit.getHealthLost());
+        } else if (hit.creditsItsSource() && source?.isPlayer() && source !== this && hit.getHealthLost() > 0) {
+            // Damage queued by itself that says it counts (HitDamage.markCreditsSource). Here and not in the hit's
+            // onApplied, since a player who dies of it has their killer read in setHitpoints below.
+            this.getCombat().addDamage(source, hit.getHealthLost());
         }
         this.setHitpoints(outcome);
         if (hit.getHealthLost() > 0) {

@@ -6,9 +6,11 @@
  * rsprox captures (local 1001964 and 1002071, rev 242): nine tog_light_creature (401) are in the
  * chasm, each the cache multinpc that varbit 451 (tog_juna_bowl) turns into the inert
  * tog_light_creature_noop (5434) before the quest and the Attract-able tog_light_creature_op
- * (5435) once Juna has asked for the bowl. They float over the clipped pool (x 3211-3237,
- * y 9505-9529) one tile a tick: of 1,001 consecutive recorded steps 76% kept their heading, 13%
- * turned 45 degrees, 4% 90, 5% 135 and 3% turned back.
+ * (5435) once Juna has asked for the bowl. They float over the clipped pool one tile a tick: of
+ * 1,001 consecutive recorded steps 76% kept their heading, 13% turned 45 degrees, 4% 90, 5% 135
+ * and 3% turned back. They reach the ledges: normal-world recordings step them onto y 9530
+ * (rsprox.net 1696 t1211, 3187), x 3239 (3929) and y 9503 (923537 t511 and t534), and x 3211
+ * is the farthest west any goes. One recorded step goes a tile further north, to y 9531.
  *
  * Ours: the drift is a random walk fitted to those step counts, inside those bounds. The nine
  * spawns (data/definitions/npc-spawns.json) stand on the tiles the first recording first saw
@@ -19,7 +21,7 @@
 const CHASM_PLANE = 2;
 /** Far enough from the chasm's middle to find every spawn in BOUNDS. */
 const SEARCH_RADIUS = 20;
-const BOUNDS = { x0: 3211, x1: 3237, y0: 9505, y1: 9529 };
+const BOUNDS = { x0: 3211, x1: 3239, y0: 9503, y1: 9531 };
 /** The eight headings, clockwise from north. */
 const HEADINGS = [[0, 1], [1, 1], [1, 0], [1, -1], [0, -1], [-1, -1], [-1, 0], [-1, 1]];
 /** Turns (in 45-degree steps) by their share of the recorded consecutive steps. */

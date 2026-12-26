@@ -296,6 +296,7 @@ public class LoginUtilitiesPlugin extends Plugin {
                     try {
                       if (stopped || generation.get() != epoch) return;
                       standard();
+                      if (!target()) return; // another world was selected meanwhile
                       client.setUsername(username);
                       client.setPassword(password);
                       bypassPassword = true;
@@ -446,6 +447,8 @@ public class LoginUtilitiesPlugin extends Plugin {
   }
 
   private Reply request(String kind, String username, String secret) throws Exception {
+    // The selected world may have changed since the login began.
+    if (!target()) throw new IOException("The current world is not the configured one");
     HttpRequest request =
         HttpRequest.newBuilder(host.endpoint)
             .timeout(Duration.ofSeconds(25))

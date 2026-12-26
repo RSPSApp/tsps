@@ -1,4 +1,0 @@
-{
-  "item": "Quests/A Soul's Bane",
-  "note": "2026-12-24, branch fix/a-souls-bane-rsprox-parity: the quest starts with \"Don't worry. I'll investigate.\", not with the answer three lines before it, and says so in the chat; the answers are \"Yes.\" and \"No.\"; \"Hi there.\", \"Thanks.\" and one part of Tolna's tale have the recorded head. Sources: docs/quests/a-souls-bane/README.md. Existing task statuses are unchanged."
-}

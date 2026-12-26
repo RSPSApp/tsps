@@ -92,6 +92,18 @@ test("the stomp: its two sounds, then the rock, rumble and shake, and the landin
   assert.equal(f.player.getHitpoints(), hitpoints - 12, "the tick after it");
 });
 
+test("with combat camera shakes off in All Settings the stomp shakes nothing, and all the rest of it stays", async (t) => {
+  const f = await fight(t, 0);
+  const from = until(f, STOMP);
+  // "Toggle all combat camera shake effects".
+  f.player.getPacketSender().sendVarbit(16106, 1);
+  while (f.tick < from + 3) tick(f);
+  assert.deepEqual(since(f, from, ["sendSoundEffect", "sendAreaSound", "sendGraphic", "sendCameraShake"]).map((row) => row.slice(0, 3)), [
+    [0, "sendSoundEffect", 2406], [0, "sendSoundEffect", 4460],
+    [2, "sendGraphic", [317, 20]], [2, "sendAreaSound", 4459], [2, "sendSoundEffect", 1678],
+  ]);
+});
+
 for (const [name, step] of [["a tick before the shake ends", 6], ["on the tick the shake ends", 7]]) test(`a player who steps off the tile ${name} is not hurt`, async (t) => {
   const f = await fight(t, 0);
   const from = until(f, STOMP);

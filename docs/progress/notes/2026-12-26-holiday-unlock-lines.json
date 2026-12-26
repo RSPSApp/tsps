@@ -1,0 +1,4 @@
+{
+  "item": "Holiday & seasonal events/Holiday reward items",
+  "note": "2026-12-26, branch fix/holiday-unlock-lines: a holiday event that opens the earlier events' items at Diango now says \"You've unlocked a holiday item: <name> - collect it from Diango.\" for each one that was still locked, the newest event first, as live does in the 2026 Halloween event (rsprox 241/900136 tick 219). It covers the 2024 to 2026 Halloween events, both Christmas events, Easter 2026 and the 25th Anniversary. An item handed over at the same time keeps its \"received\" line only, and a login stays silent. The place of the lines in the Easter and anniversary events is ours: no recording shows those. Existing task statuses are unchanged."
+}

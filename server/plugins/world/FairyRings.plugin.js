@@ -527,6 +527,8 @@ function fairyTeleport(player, ring, from, fromClick) {
   const expectedTile = locationSnapshot(player);
   const delay = onRing && !fromClick ? 0 : 1;
   const sameRing = ring.own && from ? true : ring.destination.getDistance(from ?? player.getLocation()) <= 1;
+  // "fairy-rings:departing" { player, code }: a trip that will leave, as the dials' Confirm goes through.
+  if (!ring.refusal && !ring.invalid && !sameRing) pluginApi.emitCustomEvent("fairy-rings:departing", { player, code: ring.code });
   const vanish = () => {
     sender.sendVarbit(BUSY_VARBIT, 1);
     player.performGraphic(new core.Graphic(FLOWERS_GRAPHIC));

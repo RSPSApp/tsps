@@ -1517,6 +1517,7 @@ module.exports = function registerPlagueCityQuest(api) {
     scrollItemZoom: SCROLL_MASK_ZOOM,
     scrollItemPosition: SCROLL_MASK_POSITION,
     completionJingleId: COMPLETION_JINGLE,
+    completionJingleLengthMs: 9955,
     rewardItemLabel: "An Ardougne Teleport Scroll",
     buildJournal,
     onReward: grantReward,

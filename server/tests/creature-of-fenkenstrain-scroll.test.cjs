@@ -20,7 +20,7 @@ test("the scroll: the ring at zoom 400 and 78,128, live's three lines and jingle
   assert.equal(sentAt(f, encodeWidgetSetText(component(TITLE), "You have completed Creature of Fenkenstrain!")).length, 1);
   assert.equal(sentAt(f, encodeWidgetSetItem(component(MODEL), itemId("RING_OF_CHAROS"), 400)).length, 1, "zoom 400");
   assert.equal(sentAt(f, encodeWidgetSetPosition(component(MODEL), 78, 128)).length, 1, "placed at 78,128");
-  assert.equal(sentAt(f, encodePlayJingle(152, 0)).length, 1, "jingle 152");
+  assert.equal(sentAt(f, encodePlayJingle(152, 6325)).length, 1, "jingle 152");
   const texts = Object.fromEntries(f.calls.filter(({ name }) => name === "sendString").map(({ args: [text, uid] }) => [uid, text]));
   assert.deepEqual(Array.from({ length: LINES }, (_, i) => texts[component(FIRST_LINE + i)]),
     ["You are awarded:", "2 Quest Points", "1,000 Thieving XP", "The Ring of Charos", "", "", "", ""]);

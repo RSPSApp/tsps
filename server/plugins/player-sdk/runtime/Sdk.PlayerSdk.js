@@ -114,6 +114,7 @@ class PlayerSDK {
     this.sent = 0;
     this.lastSentTick = -1;
     this.blockedDoors = new Map();
+    this.refusedCrossings = new Map(); // walkTo's: transport key -> { fails, until (tick) }
   }
   // ---------------------------------------------------------------------------------------
   // The player
@@ -318,8 +319,10 @@ class PlayerSDK {
 
   _withDistance(p, list) {
     const here = require("../client/mirror/ClientScene.PlayerSdk").clientScene(this.core, p).self; // where the client is
+    // Aboard a boat, what is out on the sea is as far off as it is from the boat.
+    const from = here.aboard && here.boat ? [here, here.boat] : [here];
     return list.map((entry) => ({
-      ...entry, distance: Math.max(Math.abs(entry.x - here.x), Math.abs(entry.y - here.y)),
+      ...entry, distance: Math.min(...from.map((spot) => Math.max(Math.abs(entry.x - spot.x), Math.abs(entry.y - spot.y)))),
     })).sort((a, b) => a.distance - b.distance);
   }
 
@@ -447,6 +450,7 @@ function chunk(text, size) {
 // The dialogue the client shows in its chatbox, read from what it was sent: the mounted chatbox group, its widget texts, the NPC or
 // player head, the item on the box, and the option list (client script 58: title, "a|b|c").
 const OPTIONS_GROUP = 219, PLAYER_GROUP = 217, STATEMENT_GROUP = 229, ITEM_GROUP = 193, DOUBLE_ITEM_GROUP = 11, OPTIONS_SCRIPT = 58;
+const BOTH_HEADS_GROUP = 60; // an NPC and the player saying one line: the names and the words sit a child further on
 function readDialogue(core, p) {
   const view = track(p, core.World);
   const { widgets } = view;
@@ -465,8 +469,10 @@ function readDialogue(core, p) {
     return { kind: "options", title: title && title !== "Select an Option" ? title : undefined, options: String(options ?? "").split("|").filter(Boolean) };
   }
   if (widgets.npcHead.has(uid(2))) {
-    const speaker = core.NpcDefinition.forId(widgets.npcHead.get(uid(2)))?.getName()?.replace(/_/g, " ");
-    return { kind: "npc", speaker, text: text(6) };
+    // The name the box shows. A line can name its own speaker, and the head's definition can have none (a multi-form NPC's
+    // base form, a voice from behind a door).
+    const [name, line] = group === BOTH_HEADS_GROUP ? [5, 7] : [4, 6];
+    return { kind: "npc", speaker: text(name), text: text(line) };
   }
   if (group === PLAYER_GROUP) return { kind: "player", speaker: text(4), text: text(6) };
   if (group === STATEMENT_GROUP) return { kind: "statement", text: text(3) };

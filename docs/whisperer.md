@@ -1,6 +1,6 @@
 # The Whisperer
 
-The members-only plugin owns the postquest normal encounter after Desert Treasure II. A completed player needs a real Blackstone fragment; the bank placeholder does not qualify. Ketla's generated reclaim conversation grants a lost plain fragment at its handout step. The owner-only private cathedral includes both realms, inherits cache clipping and preserves each approach tile. North/south wakes push three tiles away from the figure; no east/west/diagonal displacement is invented. Public rope/teleporter access uses named hooks independently of quest progress.
+The members-only plugin owns the postquest normal encounter after Desert Treasure II. A completed player needs a real Blackstone fragment; the bank placeholder does not qualify. Ketla's generated reclaim conversation grants a lost plain fragment at its handout step; one in a bank, a grave, Death's Office or an item retrieval service isn't lost. The owner-only private cathedral includes both realms, inherits cache clipping and preserves each approach tile. North/south wakes push three tiles away from the figure; no east/west/diagonal displacement is invented. Public rope/teleporter access uses named hooks independently of quest progress.
 
 ## Current behavior
 

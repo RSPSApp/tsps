@@ -723,6 +723,7 @@ module.exports = function registerLostCityQuest(api) {
     xpRewards: COMPLETION_XP.map(([skill, amount, label]) => ({ skillId: skill.getIndex(), amount, label })),
     scrollItemId: DRAMEN_STAFF_ITEM_ID,
     completionJingleId: COMPLETION_JINGLE,
+    completionJingleLengthMs: 9955,
     // The scroll as sent on rsprox.com 577cff7c3c554709a8a85bb1017992dc t2688 (revision 243).
     scrollItemZoom: 400,
     scrollItemPosition: [78, 128],

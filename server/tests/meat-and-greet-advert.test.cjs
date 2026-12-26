@@ -59,6 +59,7 @@ function advert(t) {
     return sendString.apply(this, arguments);
   });
   quest.setStage(p, 18);
+  p.getInventory().add(new core.Item(core.ItemIdentifiers.TEST_KEBAB_2, 1), false);
   PM.emitCustomEvent("npc-dialogue:action", { player: p, npcId: core.NpcIdentifiers.LELIA, stepId: ADVERT_STEP, pages: [{ page: "Meat and Greet" }] });
   const s = {
     p, y: () => p.getLocation().getY(), active: () => p.getDialogueManager().isActive(), text: () => text,

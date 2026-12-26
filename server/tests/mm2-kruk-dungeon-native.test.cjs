@@ -604,7 +604,8 @@ for (const { name, id, count, stage, items, meet, at } of [
   { name: "the lab's gorillas", id: 7095, count: 3, stage: 83, items: [19525], meet: 7098, at: [2207, 5450, 0] },
   { name: "the Stronghold's gorillas", id: 7097, count: 4, stage: 140, items: [], meet: 7108, at: [2434, 3520, 0] },
 ]) {
-  test(`${name} and Awowogei leave with the player who logs out, and only theirs`, async (t) => {
+  // Awowogei is the throne object (4771): logging in at these stages spawns no owned mm2_awowogei (6812) stand-in.
+  test(`${name} leave with the player who logs out, and only theirs; no Awowogei stand-in is spawned`, async (t) => {
     h.core.RegionManager.loadMapFiles(at[0], at[1]);
     const players = [0, 1].map(() => actor(t, [at[0], at[1] - 1, at[2]], [], stage));
     for (const f of players) {
@@ -614,14 +615,14 @@ for (const { name, id, count, stage, items, meet, at } of [
       await input(f, { type: "npc_option", index: npc.getIndex(), clickType: 1 }, 4);
       h.core.World.getNpcs().remove(npc);
       assert.equal(ownNpcs(f, id).length, count);
-      assert.equal(ownNpcs(f, 6812).length, 1);
+      assert.equal(ownNpcs(f, 6812).length, 0);
     }
     const [f, other] = players;
     h.core.World.getRemovePlayerQueue().push(f.player);
     ticks(3);
     assert.equal(f.player.isRegistered(), false);
     assert.deepEqual([ownNpcs(f, id).length, ownNpcs(f, 6812).length], [0, 0]);
-    assert.deepEqual([ownNpcs(other, id).length, ownNpcs(other, 6812).length], [count, 1]);
+    assert.deepEqual([ownNpcs(other, id).length, ownNpcs(other, 6812).length], [count, 0]);
   });
 }
 

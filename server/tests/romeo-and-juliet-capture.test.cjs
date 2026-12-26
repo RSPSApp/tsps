@@ -9,7 +9,7 @@ const h = require("./quest-capture-harness.cjs");
 const MESSAGE = 755, BERRIES = 753, POTION = 756, VIAL = 229, LAMP = 34754;
 const ROMEO = 5037, JULIET = 6268, JULIET_ACTOR = 5035, PHILLIPA = 5040, DRAUL = 5039, LAWRENCE = 5038, APOTHECARY = 5036;
 const BUSH = 33183, BUSH_VARBIT = 6530, JULIET_VARBIT = 1838, CUTSCENE = 542, MINIMAP = 6719;
-const EXTRA = ["sendTabInterface", "sendCameraShake", "sendJingle", "sendCameraMoveTo", "sendCameraLookAt", "sendCameraReset", "sendCameraUnlock", "mountSubInterface",
+const EXTRA = ["sendInterfacePosition", "sendTabInterface", "sendCameraShake", "sendJingle", "sendCameraMoveTo", "sendCameraLookAt", "sendCameraReset", "sendCameraUnlock", "mountSubInterface",
   "sendInterfaceAnimation", "sendPlayerHeadOnInterface", "sendNpcHeadOnInterface", "sendSoundEffect"];
 
 before(async () => {
@@ -322,8 +322,14 @@ test("the crypt: the recorded camera tour, then it ends clean on the talk's tile
   const scroll = f.calls.filter((c) => c.tick >= done && c.tick <= done + 3 && c.name === "sendString").map((c) => c.args[0]);
   assert.ok(scroll.includes("5 Quest Points") && scroll.includes("An Antique Lamp"), JSON.stringify(scroll));
   assert.ok(!scroll.includes("Cadava potion"), JSON.stringify(scroll));
-  assert.ok(f.calls.some((c) => c.tick >= done && c.name === "sendItemOnInterfaces" && c.args[1] === POTION) ||
-    f.calls.some((c) => c.tick >= done && c.name === "sendItemOnInterface" && c.args.includes(POTION)), "the potion model");
+  // Rev 241, 428dcf6b t12015: model and jingle only. The lamp above follows rev 243.
+  const model = (153 << 16) | 5;
+  const sent = name => f.calls.filter(c => c.tick >= done && c.name === name).map(c => c.args);
+  assert.deepEqual({
+    jingles: sent("sendJingle"),
+    models: sent("sendItemOnInterfaces").filter(args => args[0] === model),
+    positions: sent("sendInterfacePosition").filter(args => args[0] === model),
+  }, { jingles: [[154, 5869]], models: [[model, POTION, 400]], positions: [[model, 78, 128]] });
   assert.equal(f.player.getPrivateArea?.() ?? null, null);
   assert.deepEqual(loc(f), [3215, 3425, 0]);
   assert.ok(f.calls.some((c) => c.name === "sendTabInterface" && c.args[1] === 149), "the inventory tab is back");

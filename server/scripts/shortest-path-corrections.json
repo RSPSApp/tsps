@@ -344,6 +344,54 @@
     },
     {
       "table": "transports",
+      "from": [1847, 9920, 0],
+      "to": [1847, 9919, 0],
+      "menu": "Slash Web",
+      "id": 34898,
+      "added": { "items": "SLASH=1", "ticks": 4 }
+    },
+    {
+      "table": "transports",
+      "from": [1847, 9919, 0],
+      "to": [1847, 9920, 0],
+      "menu": "Slash Web",
+      "id": 34898,
+      "added": { "items": "SLASH=1", "ticks": 4 }
+    },
+    {
+      "table": "transports",
+      "from": [1833, 9944, 0],
+      "to": [1833, 9943, 0],
+      "menu": "Slash Web",
+      "id": 733,
+      "added": { "items": "SLASH=1", "ticks": 4 }
+    },
+    {
+      "table": "transports",
+      "from": [1833, 9943, 0],
+      "to": [1833, 9944, 0],
+      "menu": "Slash Web",
+      "id": 733,
+      "added": { "items": "SLASH=1", "ticks": 4 }
+    },
+    {
+      "table": "transports",
+      "from": [1841, 9934, 0],
+      "to": [1841, 9933, 0],
+      "menu": "Slash Web",
+      "id": 733,
+      "added": { "items": "SLASH=1", "ticks": 4 }
+    },
+    {
+      "table": "transports",
+      "from": [1841, 9933, 0],
+      "to": [1841, 9934, 0],
+      "menu": "Slash Web",
+      "id": 733,
+      "added": { "items": "SLASH=1", "ticks": 4 }
+    },
+    {
+      "table": "transports",
       "from": [2709, 3495, 0],
       "to": [2709, 3496, 0],
       "menu": "Open Odd looking wall",
@@ -719,20 +767,6 @@
     },
     {
       "table": "transports",
-      "menu": "Chop-down Jungle Bush",
-      "rows": 61,
-      "expectedVarps": "139>49",
-      "varps": "139>0"
-    },
-    {
-      "table": "transports",
-      "menu": "Chop-down Jungle tree",
-      "rows": 31,
-      "expectedVarps": "139>49",
-      "varps": "139>0"
-    },
-    {
-      "table": "transports",
       "from": [2446, 9417, 2],
       "to": [2442, 9418, 0],
       "menu": "Climb-down Stairs",
@@ -793,38 +827,6 @@
       "to": [1214, 3557, 0],
       "menu": "Climb Rope",
       "id": 31967,
-      "added": { "ticks": 2 }
-    },
-    {
-      "table": "transports",
-      "from": [2150, 5109, 0],
-      "to": [2153, 5108, 1],
-      "menu": "Climb-up Wooden Stair",
-      "id": 10136,
-      "added": { "ticks": 2 }
-    },
-    {
-      "table": "transports",
-      "from": [2153, 5108, 1],
-      "to": [2151, 5109, 0],
-      "menu": "Climb-down Wooden Stair",
-      "id": 10137,
-      "added": { "ticks": 2 }
-    },
-    {
-      "table": "transports",
-      "from": [2138, 5105, 0],
-      "to": [2138, 5105, 1],
-      "menu": "Climb-up Ladder",
-      "id": 10167,
-      "added": { "ticks": 2 }
-    },
-    {
-      "table": "transports",
-      "from": [2138, 5105, 1],
-      "to": [2138, 5105, 0],
-      "menu": "Climb-down Ladder",
-      "id": 10168,
       "added": { "ticks": 2 }
     },
     {
@@ -908,606 +910,6 @@
       "menu": "Chop down Dead tree",
       "id": 5904,
       "added": { "items": "AXE=1", "ticks": 6 }
-    },
-    {
-      "table": "transports",
-      "from": [1439, 9599, 1],
-      "to": [1440, 9615, 1],
-      "menu": "Pass-through Entrance",
-      "id": 51375,
-      "added": { "varbits": "9819>6", "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1440, 9599, 1],
-      "to": [1440, 9615, 1],
-      "menu": "Pass-through Entrance",
-      "id": 51375,
-      "added": { "varbits": "9819>6", "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1439, 9615, 1],
-      "to": [1439, 9599, 1],
-      "menu": "Pass-through Entrance",
-      "id": 51377,
-      "added": { "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1440, 9615, 1],
-      "to": [1439, 9599, 1],
-      "menu": "Pass-through Entrance",
-      "id": 51377,
-      "added": { "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1441, 9615, 1],
-      "to": [1439, 9599, 1],
-      "menu": "Pass-through Entrance",
-      "id": 51377,
-      "added": { "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1421, 9615, 1],
-      "to": [1388, 9575, 0],
-      "menu": "Pass-through Entrance",
-      "id": 51376,
-      "added": { "varbits": "9819>9", "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1422, 9615, 1],
-      "to": [1388, 9575, 0],
-      "menu": "Pass-through Entrance",
-      "id": 51376,
-      "added": { "varbits": "9819>9", "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1423, 9613, 1],
-      "to": [1388, 9575, 0],
-      "menu": "Pass-through Entrance",
-      "id": 51376,
-      "added": { "varbits": "9819>9", "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1423, 9614, 1],
-      "to": [1388, 9575, 0],
-      "menu": "Pass-through Entrance",
-      "id": 51376,
-      "added": { "varbits": "9819>9", "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1423, 9615, 1],
-      "to": [1388, 9575, 0],
-      "menu": "Pass-through Entrance",
-      "id": 51376,
-      "added": { "varbits": "9819>9", "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1388, 9575, 0],
-      "to": [1423, 9615, 1],
-      "menu": "Pass-through Entrance",
-      "id": 51375,
-      "added": { "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1389, 9575, 0],
-      "to": [1423, 9615, 1],
-      "menu": "Pass-through Entrance",
-      "id": 51375,
-      "added": { "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1421, 9649, 1],
-      "to": [1403, 9717, 0],
-      "menu": "Pass-through Entrance",
-      "id": 51376,
-      "added": { "varbits": "9819>9", "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1422, 9649, 1],
-      "to": [1403, 9717, 0],
-      "menu": "Pass-through Entrance",
-      "id": 51376,
-      "added": { "varbits": "9819>9", "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1423, 9649, 1],
-      "to": [1403, 9717, 0],
-      "menu": "Pass-through Entrance",
-      "id": 51376,
-      "added": { "varbits": "9819>9", "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1423, 9650, 1],
-      "to": [1403, 9717, 0],
-      "menu": "Pass-through Entrance",
-      "id": 51376,
-      "added": { "varbits": "9819>9", "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1403, 9716, 0],
-      "to": [1423, 9649, 1],
-      "menu": "Pass-through Entrance",
-      "id": 51375,
-      "added": { "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1403, 9717, 0],
-      "to": [1423, 9649, 1],
-      "menu": "Pass-through Entrance",
-      "id": 51375,
-      "added": { "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1457, 9649, 1],
-      "to": [1481, 9669, 0],
-      "menu": "Pass-through Entrance",
-      "id": 51376,
-      "added": { "varbits": "9819>9", "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1457, 9650, 1],
-      "to": [1481, 9669, 0],
-      "menu": "Pass-through Entrance",
-      "id": 51376,
-      "added": { "varbits": "9819>9", "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1458, 9649, 1],
-      "to": [1481, 9669, 0],
-      "menu": "Pass-through Entrance",
-      "id": 51376,
-      "added": { "varbits": "9819>9", "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1480, 9669, 0],
-      "to": [1457, 9649, 1],
-      "menu": "Pass-through Entrance",
-      "id": 51375,
-      "added": { "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1481, 9669, 0],
-      "to": [1457, 9649, 1],
-      "menu": "Pass-through Entrance",
-      "id": 51375,
-      "added": { "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1347, 9590, 0],
-      "to": [1374, 9667, 0],
-      "menu": "Pass-through Entrance",
-      "id": 51375,
-      "added": { "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1347, 9591, 0],
-      "to": [1374, 9667, 0],
-      "menu": "Pass-through Entrance",
-      "id": 51375,
-      "added": { "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1373, 9667, 0],
-      "to": [1347, 9590, 0],
-      "menu": "Pass-through Entrance",
-      "id": 51377,
-      "added": { "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1374, 9667, 0],
-      "to": [1347, 9590, 0],
-      "menu": "Pass-through Entrance",
-      "id": 51377,
-      "added": { "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1375, 9667, 0],
-      "to": [1347, 9590, 0],
-      "menu": "Pass-through Entrance",
-      "id": 51377,
-      "added": { "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1521, 9719, 0],
-      "to": [1390, 9676, 0],
-      "menu": "Pass-through Entrance",
-      "id": 51378,
-      "added": { "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1522, 9719, 0],
-      "to": [1390, 9676, 0],
-      "menu": "Pass-through Entrance",
-      "id": 51378,
-      "added": { "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1523, 9719, 0],
-      "to": [1390, 9676, 0],
-      "menu": "Pass-through Entrance",
-      "id": 51378,
-      "added": { "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1389, 9676, 0],
-      "to": [1522, 9719, 0],
-      "menu": "Pass-through Entrance",
-      "id": 51378,
-      "added": { "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1390, 9676, 0],
-      "to": [1522, 9719, 0],
-      "menu": "Pass-through Entrance",
-      "id": 51378,
-      "added": { "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1391, 9676, 0],
-      "to": [1522, 9719, 0],
-      "menu": "Pass-through Entrance",
-      "id": 51378,
-      "added": { "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1526, 9670, 0],
-      "to": [1513, 9596, 0],
-      "menu": "Pass-through Entrance",
-      "id": 51377,
-      "added": { "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1526, 9671, 0],
-      "to": [1513, 9596, 0],
-      "menu": "Pass-through Entrance",
-      "id": 51377,
-      "added": { "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1526, 9672, 0],
-      "to": [1513, 9596, 0],
-      "menu": "Pass-through Entrance",
-      "id": 51377,
-      "added": { "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1511, 9597, 0],
-      "to": [1526, 9671, 0],
-      "menu": "Pass-through Entrance",
-      "id": 51377,
-      "added": { "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1512, 9596, 0],
-      "to": [1526, 9671, 0],
-      "menu": "Pass-through Entrance",
-      "id": 51377,
-      "added": { "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1513, 9596, 0],
-      "to": [1526, 9671, 0],
-      "menu": "Pass-through Entrance",
-      "id": 51377,
-      "added": { "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1514, 9596, 0],
-      "to": [1526, 9671, 0],
-      "menu": "Pass-through Entrance",
-      "id": 51377,
-      "added": { "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1515, 9597, 0],
-      "to": [1526, 9671, 0],
-      "menu": "Pass-through Entrance",
-      "id": 51377,
-      "added": { "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1511, 9562, 0],
-      "to": [1355, 9538, 0],
-      "menu": "Pass-through Entrance",
-      "id": 51377,
-      "added": { "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1512, 9563, 0],
-      "to": [1355, 9538, 0],
-      "menu": "Pass-through Entrance",
-      "id": 51377,
-      "added": { "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1513, 9563, 0],
-      "to": [1355, 9538, 0],
-      "menu": "Pass-through Entrance",
-      "id": 51377,
-      "added": { "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1514, 9563, 0],
-      "to": [1355, 9538, 0],
-      "menu": "Pass-through Entrance",
-      "id": 51377,
-      "added": { "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1515, 9562, 0],
-      "to": [1355, 9538, 0],
-      "menu": "Pass-through Entrance",
-      "id": 51377,
-      "added": { "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1354, 9538, 0],
-      "to": [1513, 9563, 0],
-      "menu": "Pass-through Entrance",
-      "id": 51375,
-      "added": { "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1355, 9538, 0],
-      "to": [1513, 9563, 0],
-      "menu": "Pass-through Entrance",
-      "id": 51375,
-      "added": { "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1356, 9538, 0],
-      "to": [1513, 9563, 0],
-      "menu": "Pass-through Entrance",
-      "id": 51375,
-      "added": { "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1357, 9538, 0],
-      "to": [1513, 9563, 0],
-      "menu": "Pass-through Entrance",
-      "id": 51375,
-      "added": { "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1403, 9703, 0],
-      "to": [1440, 9653, 0],
-      "menu": "Pass-through Entrance",
-      "id": 51377,
-      "added": { "varbits": "9819>27", "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1403, 9704, 0],
-      "to": [1440, 9653, 0],
-      "menu": "Pass-through Entrance",
-      "id": 51377,
-      "added": { "varbits": "9819>27", "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1403, 9705, 0],
-      "to": [1440, 9653, 0],
-      "menu": "Pass-through Entrance",
-      "id": 51377,
-      "added": { "varbits": "9819>27", "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1439, 9653, 0],
-      "to": [1403, 9704, 0],
-      "menu": "Pass-through Entrance",
-      "id": 51377,
-      "added": { "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1440, 9653, 0],
-      "to": [1403, 9704, 0],
-      "menu": "Pass-through Entrance",
-      "id": 51377,
-      "added": { "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1441, 9653, 0],
-      "to": [1403, 9704, 0],
-      "menu": "Pass-through Entrance",
-      "id": 51377,
-      "added": { "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1438, 9666, 0],
-      "to": [1441, 9637, 1],
-      "menu": "Quick-escape Stairs",
-      "id": 53004,
-      "added": { "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1439, 9666, 0],
-      "to": [1441, 9637, 1],
-      "menu": "Quick-escape Stairs",
-      "id": 53004,
-      "added": { "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1440, 9666, 0],
-      "to": [1441, 9637, 1],
-      "menu": "Quick-escape Stairs",
-      "id": 53004,
-      "added": { "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1441, 9666, 0],
-      "to": [1441, 9637, 1],
-      "menu": "Quick-escape Stairs",
-      "id": 53004,
-      "added": { "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1442, 9666, 0],
-      "to": [1441, 9637, 1],
-      "menu": "Quick-escape Stairs",
-      "id": 53004,
-      "added": { "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1387, 9589, 0],
-      "to": [1418, 9632, 0],
-      "menu": "Pass-through Entrance",
-      "id": 51375,
-      "added": { "varbits": "9819>27", "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1387, 9590, 0],
-      "to": [1418, 9632, 0],
-      "menu": "Pass-through Entrance",
-      "id": 51375,
-      "added": { "varbits": "9819>27", "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1387, 9591, 0],
-      "to": [1418, 9632, 0],
-      "menu": "Pass-through Entrance",
-      "id": 51375,
-      "added": { "varbits": "9819>27", "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1387, 9592, 0],
-      "to": [1418, 9632, 0],
-      "menu": "Pass-through Entrance",
-      "id": 51375,
-      "added": { "varbits": "9819>27", "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1418, 9631, 0],
-      "to": [1387, 9591, 0],
-      "menu": "Pass-through Entrance",
-      "id": 51377,
-      "added": { "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1418, 9632, 0],
-      "to": [1387, 9591, 0],
-      "menu": "Pass-through Entrance",
-      "id": 51377,
-      "added": { "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1418, 9633, 0],
-      "to": [1387, 9591, 0],
-      "menu": "Pass-through Entrance",
-      "id": 51377,
-      "added": { "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1406, 9631, 0],
-      "to": [1441, 9637, 1],
-      "menu": "Quick-escape Stairs",
-      "id": 53003,
-      "added": { "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1406, 9632, 0],
-      "to": [1441, 9637, 1],
-      "menu": "Quick-escape Stairs",
-      "id": 53003,
-      "added": { "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1406, 9633, 0],
-      "to": [1441, 9637, 1],
-      "menu": "Quick-escape Stairs",
-      "id": 53003,
-      "added": { "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1474, 9631, 0],
-      "to": [1441, 9637, 1],
-      "menu": "Quick-escape Stairs",
-      "id": 53003,
-      "added": { "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1474, 9632, 0],
-      "to": [1441, 9637, 1],
-      "menu": "Quick-escape Stairs",
-      "id": 53003,
-      "added": { "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [1474, 9633, 0],
-      "to": [1441, 9637, 1],
-      "menu": "Quick-escape Stairs",
-      "id": 53003,
-      "added": { "ticks": 5 }
     },
     {
       "table": "transports",
@@ -1668,38 +1070,6 @@
       "menu": "Climb-down Stairs",
       "id": 54518,
       "added": { "varbits": "16663>4", "ticks": 2 }
-    },
-    {
-      "table": "transports",
-      "from": [2847, 9636, 0],
-      "to": [2845, 9636, 0],
-      "menu": "Climb-over Wall",
-      "id": 25161,
-      "added": { "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [2847, 9635, 0],
-      "to": [2845, 9635, 0],
-      "menu": "Climb-over Wall",
-      "id": 25161,
-      "added": { "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [2845, 9636, 0],
-      "to": [2847, 9636, 0],
-      "menu": "Climb-over Wall",
-      "id": 25161,
-      "added": { "quests": "Dragon Slayer I", "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [2845, 9635, 0],
-      "to": [2847, 9635, 0],
-      "menu": "Climb-over Wall",
-      "id": 25161,
-      "added": { "quests": "Dragon Slayer I", "ticks": 5 }
     },
     {
       "table": "transports",
@@ -2023,14 +1393,6 @@
     },
     {
       "table": "transports",
-      "from": [3679, 9797, 0],
-      "to": [3658, 3407, 0],
-      "menu": "Exit Cave",
-      "id": 42595,
-      "added": { "ticks": 4 }
-    },
-    {
-      "table": "transports",
       "from": [1638, 3810, 1],
       "to": [1639, 3803, 2],
       "menu": "Climb Stairs",
@@ -2052,46 +1414,6 @@
       "menu": "Climb-up Staircase",
       "id": 51854,
       "added": { "ticks": 2 }
-    },
-    {
-      "table": "transports",
-      "from": [3445, 9248, 2],
-      "to": [3412, 2848, 0],
-      "menu": "Climb-up Stairs",
-      "id": 43955,
-      "added": { "ticks": 4 }
-    },
-    {
-      "table": "transports",
-      "from": [3438, 9254, 0],
-      "to": [3437, 9251, 2],
-      "menu": "Climb-up Stairs",
-      "id": 43956,
-      "added": { "ticks": 1 }
-    },
-    {
-      "table": "transports",
-      "from": [3438, 9242, 0],
-      "to": [3437, 9245, 2],
-      "menu": "Climb-up Stairs",
-      "id": 43957,
-      "added": { "ticks": 1 }
-    },
-    {
-      "table": "transports",
-      "from": [3437, 9251, 2],
-      "to": [3438, 9254, 0],
-      "menu": "Climb-down Stairs",
-      "id": 43958,
-      "added": { "ticks": 2 }
-    },
-    {
-      "table": "transports",
-      "from": [3437, 9245, 2],
-      "to": [3438, 9242, 0],
-      "menu": "Climb-down Stairs",
-      "id": 43959,
-      "added": { "ticks": 1 }
     },
     {
       "table": "transports",
@@ -2231,14 +1553,6 @@
     },
     {
       "table": "transports",
-      "from": [3288, 8868, 1],
-      "to": [3271, 2463, 0],
-      "menu": "Climb Steps",
-      "id": 57903,
-      "added": { "ticks": 2 }
-    },
-    {
-      "table": "transports",
       "from": [2296, 4297, 0],
       "to": [2116, 4364, 2],
       "menu": "Climb-up Ladder",
@@ -2268,38 +1582,6 @@
       "menu": "Climb-up Ladder",
       "id": 20284,
       "added": { "ticks": 3 }
-    },
-    {
-      "table": "transports",
-      "from": [2544, 3741, 0],
-      "to": [2545, 10143, 0],
-      "menu": "Enter Cave entrance",
-      "id": 8930,
-      "added": { "ticks": 2 }
-    },
-    {
-      "table": "transports",
-      "from": [2545, 10143, 0],
-      "to": [2544, 3741, 0],
-      "menu": "Climb-up Iron ladder",
-      "id": 10177,
-      "added": { "ticks": 1 }
-    },
-    {
-      "table": "transports",
-      "from": [2545, 10143, 0],
-      "to": [1799, 4406, 3],
-      "menu": "Climb-down Iron ladder",
-      "id": 10177,
-      "added": { "ticks": 3 }
-    },
-    {
-      "table": "transports",
-      "from": [2442, 10146, 0],
-      "to": [2523, 3740, 0],
-      "menu": "Climb Steps",
-      "id": 8966,
-      "added": { "ticks": 1 }
     },
     {
       "table": "transports",
@@ -2511,46 +1793,6 @@
     },
     {
       "table": "transports",
-      "from": [3746, 3779, 0],
-      "to": [3604, 10231, 0],
-      "menu": "Enter Cave Entrance",
-      "id": 30869,
-      "added": { "ticks": 2 }
-    },
-    {
-      "table": "transports",
-      "from": [3604, 10231, 0],
-      "to": [3746, 3779, 0],
-      "menu": "Exit Cave Exit",
-      "id": 30878,
-      "added": { "ticks": 2 }
-    },
-    {
-      "table": "transports",
-      "from": [2641, 9764, 0],
-      "to": [2649, 9805, 0],
-      "menu": "Climb-up Stairs",
-      "id": 96,
-      "added": { "ticks": 1 }
-    },
-    {
-      "table": "transports",
-      "from": [2636, 9510, 2],
-      "to": [2636, 9517, 0],
-      "menu": "Walk-down Stairs",
-      "id": 21726,
-      "added": { "ticks": 1 }
-    },
-    {
-      "table": "transports",
-      "from": [2636, 9517, 0],
-      "to": [2636, 9510, 2],
-      "menu": "Walk-up Stairs",
-      "id": 21725,
-      "added": { "ticks": 1 }
-    },
-    {
-      "table": "transports",
       "from": [1311, 10188, 0],
       "to": [1311, 3808, 0],
       "menu": "Exit Cave exit",
@@ -2564,30 +1806,6 @@
       "menu": "Activate Elevator",
       "id": 34359,
       "added": { "ticks": 3 }
-    },
-    {
-      "table": "transports",
-      "from": [1313, 10189, 1],
-      "to": [1318, 10189, 2],
-      "menu": "Climb Steps",
-      "id": 34530,
-      "added": { "ticks": 2 }
-    },
-    {
-      "table": "transports",
-      "from": [1329, 10205, 0],
-      "to": [1334, 10205, 1],
-      "menu": "Climb Steps",
-      "id": 34530,
-      "added": { "ticks": 2 }
-    },
-    {
-      "table": "transports",
-      "from": [1318, 10189, 2],
-      "to": [1313, 10189, 1],
-      "menu": "Climb Steps",
-      "id": 34531,
-      "added": { "ticks": 2 }
     },
     {
       "table": "transports",
@@ -2643,22 +1861,6 @@
       "to": [1386, 3823, 0],
       "menu": "Climb-down Staircase",
       "id": 33551,
-      "added": { "ticks": 3 }
-    },
-    {
-      "table": "transports",
-      "from": [1378, 3823, 0],
-      "to": [1377, 3826, 1],
-      "menu": "Climb-up Staircase",
-      "id": 33550,
-      "added": { "ticks": 3 }
-    },
-    {
-      "table": "transports",
-      "from": [1377, 3826, 1],
-      "to": [1378, 3823, 0],
-      "menu": "Climb-down Staircase",
-      "id": 33552,
       "added": { "ticks": 3 }
     },
     {
@@ -2719,30 +1921,6 @@
     },
     {
       "table": "transports",
-      "from": [1966, 3097, 0],
-      "to": [1933, 9519, 0],
-      "menu": "Enter Cave entrance",
-      "id": 60173,
-      "added": { "ticks": 4 }
-    },
-    {
-      "table": "transports",
-      "from": [1933, 9519, 0],
-      "to": [1966, 3097, 0],
-      "menu": "Exit Opening",
-      "id": 60174,
-      "added": { "ticks": 4 }
-    },
-    {
-      "table": "transports",
-      "from": [2128, 5647, 0],
-      "to": [2026, 5611, 0],
-      "menu": "Climb-up Rope",
-      "id": 28687,
-      "added": { "ticks": 2 }
-    },
-    {
-      "table": "transports",
       "from": [2508, 9159, 1],
       "to": [2316, 9159, 1],
       "menu": "Enter Hole",
@@ -2759,107 +1937,11 @@
     },
     {
       "table": "transports",
-      "from": [1292, 10076, 0],
-      "to": [1292, 3676, 0],
-      "menu": "Jump-in Strange hole",
-      "id": 34422,
-      "added": { "ticks": 3 }
-    },
-    {
-      "table": "transports",
-      "from": [1292, 3659, 0],
-      "to": [1292, 10057, 0],
-      "menu": "Enter Lizard dwelling",
-      "id": 34402,
-      "added": { "ticks": 3 }
-    },
-    {
-      "table": "transports",
-      "from": [1314, 3665, 0],
-      "to": [1314, 10063, 0],
-      "menu": "Enter Lizard dwelling",
-      "id": 34403,
-      "added": { "ticks": 3 }
-    },
-    {
-      "table": "transports",
-      "from": [1329, 3669, 0],
-      "to": [1330, 10069, 0],
-      "menu": "Enter Lizard dwelling",
-      "id": 34404,
-      "added": { "ticks": 3 }
-    },
-    {
-      "table": "transports",
-      "from": [1313, 3685, 0],
-      "to": [1312, 10086, 0],
-      "menu": "Enter Lizard dwelling",
-      "id": 34405,
-      "added": { "ticks": 3 }
-    },
-    {
-      "table": "transports",
       "from": [3604, 9610, 0],
       "to": [3606, 3215, 0],
       "menu": "Climb-up Ladder",
       "id": 32579,
       "added": { "ticks": 3 }
-    },
-    {
-      "table": "transports",
-      "from": [3148, 7584, 0],
-      "to": [3150, 7717, 0],
-      "menu": "Climb-up Stairs",
-      "id": 61208,
-      "added": { "ticks": 4 }
-    },
-    {
-      "table": "transports",
-      "from": [3150, 7717, 0],
-      "to": [3148, 7584, 0],
-      "menu": "Climb-down Stairs",
-      "id": 61210,
-      "added": { "ticks": 4 }
-    },
-    {
-      "table": "transports",
-      "from": [3169, 7456, 0],
-      "to": [3116, 7473, 2],
-      "menu": "Enter Tunnel",
-      "id": 61201,
-      "added": { "ticks": 4 }
-    },
-    {
-      "table": "transports",
-      "from": [3046, 2996, 0],
-      "to": [3042, 9399, 0],
-      "menu": "Enter Cave entrance",
-      "id": 58092,
-      "added": { "ticks": 4 }
-    },
-    {
-      "table": "transports",
-      "from": [3042, 9399, 0],
-      "to": [3046, 2996, 0],
-      "menu": "Exit Opening",
-      "id": 58093,
-      "added": { "ticks": 5 }
-    },
-    {
-      "table": "transports",
-      "from": [3046, 2979, 0],
-      "to": [1503, 4642, 0],
-      "menu": "Climb-down Ladder",
-      "id": 58029,
-      "added": { "ticks": 3 }
-    },
-    {
-      "table": "transports",
-      "from": [1503, 4642, 0],
-      "to": [3046, 2979, 0],
-      "menu": "Climb-up Ladder",
-      "id": 58027,
-      "added": { "ticks": 1 }
     },
     {
       "table": "transports",
@@ -3071,22 +2153,6 @@
     },
     {
       "table": "transports",
-      "from": [2453, 3231, 0],
-      "to": [3015, 5629, 0],
-      "menu": "Climb Ladder",
-      "id": 29635,
-      "added": { "ticks": 3 }
-    },
-    {
-      "table": "transports",
-      "from": [3015, 5629, 0],
-      "to": [2453, 3231, 0],
-      "menu": "Climb Ladder",
-      "id": 29636,
-      "added": { "ticks": 3 }
-    },
-    {
-      "table": "transports",
       "from": [2312, 3216, 0],
       "to": [2314, 9624, 0],
       "menu": "Enter Cave entrance",
@@ -3116,30 +2182,6 @@
       "menu": "Climb-up Ladder",
       "id": 35799,
       "added": { "ticks": 3 }
-    },
-    {
-      "table": "transports",
-      "from": [2278, 3610, 0],
-      "to": [2276, 9988, 0],
-      "menu": "Enter Cave Entrance",
-      "id": 30177,
-      "added": { "ticks": 2 }
-    },
-    {
-      "table": "transports",
-      "from": [2276, 9988, 0],
-      "to": [2278, 3610, 0],
-      "menu": "Leave Cave Exit",
-      "id": 30178,
-      "added": { "ticks": 3 }
-    },
-    {
-      "table": "transports",
-      "from": [2404, 9415, 0],
-      "to": [2412, 3060, 0],
-      "menu": "Use Crevice",
-      "id": 534,
-      "added": { "ticks": 1 }
     },
     {
       "table": "transports",
@@ -3175,22 +2217,6 @@
     },
     {
       "table": "transports",
-      "from": [2310, 2919, 0],
-      "to": [2167, 9308, 0],
-      "menu": "Enter Cave",
-      "id": 40736,
-      "added": { "ticks": 4 }
-    },
-    {
-      "table": "transports",
-      "from": [2167, 9308, 0],
-      "to": [2310, 2919, 0],
-      "menu": "Exit Opening",
-      "id": 40737,
-      "added": { "ticks": 4 }
-    },
-    {
-      "table": "transports",
       "from": [1940, 9451, 0],
       "to": [2132, 2994, 0],
       "menu": "Climb-up Ladder",
@@ -3219,22 +2245,6 @@
       "to": [1315, 3617, 0],
       "menu": "Climb-up Rope",
       "id": 46333,
-      "added": { "ticks": 3 }
-    },
-    {
-      "table": "transports",
-      "from": [1289, 3136, 0],
-      "to": [1245, 9527, 0],
-      "menu": "Enter Cave",
-      "id": 57591,
-      "added": { "ticks": 4 }
-    },
-    {
-      "table": "transports",
-      "from": [1245, 9527, 0],
-      "to": [1289, 3136, 0],
-      "menu": "Enter Cave",
-      "id": 57592,
       "added": { "ticks": 3 }
     },
     {
@@ -3276,38 +2286,6 @@
       "menu": "Exit Passageway",
       "id": 56637,
       "added": { "ticks": 4 }
-    },
-    {
-      "table": "transports",
-      "from": [1316, 9420, 0],
-      "to": [1314, 9420, 2],
-      "menu": "Climb Rope",
-      "id": 56711,
-      "added": { "ticks": 3 }
-    },
-    {
-      "table": "transports",
-      "from": [1314, 9420, 2],
-      "to": [1316, 9420, 0],
-      "menu": "Climb Rope",
-      "id": 56712,
-      "added": { "ticks": 3 }
-    },
-    {
-      "table": "transports",
-      "from": [1307, 9420, 1],
-      "to": [1309, 9420, 2],
-      "menu": "Climb Rope",
-      "id": 56713,
-      "added": { "ticks": 3 }
-    },
-    {
-      "table": "transports",
-      "from": [1309, 9420, 2],
-      "to": [1307, 9420, 1],
-      "menu": "Climb Rope",
-      "id": 56714,
-      "added": { "ticks": 3 }
     },
     {
       "table": "transports",
@@ -3375,75 +2353,11 @@
     },
     {
       "table": "transports",
-      "from": [3066, 10143, 3],
-      "to": [3062, 10130, 0],
-      "menu": "Use Crevice",
-      "id": 26767,
-      "added": { "ticks": 3 }
-    },
-    {
-      "table": "transports",
-      "from": [3065, 10159, 3],
-      "to": [3017, 3740, 0],
-      "menu": "Use Crevice",
-      "id": 26767,
-      "added": { "ticks": 3 }
-    },
-    {
-      "table": "transports",
-      "from": [3062, 10130, 0],
-      "to": [3066, 10143, 3],
-      "menu": "Use Crevice",
-      "id": 26769,
-      "added": { "ticks": 3 }
-    },
-    {
-      "table": "transports",
-      "from": [3034, 10158, 0],
-      "to": [3050, 10165, 3],
-      "menu": "Use Crevice",
-      "id": 26769,
-      "added": { "ticks": 3 }
-    },
-    {
-      "table": "transports",
-      "from": [3017, 3740, 0],
-      "to": [3065, 10159, 3],
-      "menu": "Enter Cave",
-      "id": 26766,
-      "added": { "ticks": 3 }
-    },
-    {
-      "table": "transports",
       "from": [3352, 9815, 0],
       "to": [3370, 3427, 0],
       "menu": "Climb-up Rope",
       "id": 2352,
       "added": { "ticks": 2 }
-    },
-    {
-      "table": "transports",
-      "from": [3370, 9762, 0],
-      "to": [3354, 3417, 0],
-      "menu": "Climb-up Rope",
-      "id": 2353,
-      "added": { "ticks": 2 }
-    },
-    {
-      "table": "transports",
-      "from": [2219, 3477, 0],
-      "to": [2292, 9914, 0],
-      "menu": "Enter Cave entrance",
-      "id": 60169,
-      "added": { "ticks": 4 }
-    },
-    {
-      "table": "transports",
-      "from": [2292, 9914, 0],
-      "to": [2219, 3477, 0],
-      "menu": "Exit Cave exit",
-      "id": 60170,
-      "added": { "ticks": 4 }
     },
     {
       "table": "transports",
@@ -3511,14 +2425,6 @@
     },
     {
       "table": "transports",
-      "from": [1824, 4379, 3],
-      "to": [1824, 4382, 2],
-      "menu": "Climb-down Ladder",
-      "id": 10220,
-      "added": { "ticks": 1 }
-    },
-    {
-      "table": "transports",
       "from": [1838, 4377, 3],
       "to": [1838, 4374, 2],
       "menu": "Climb-down Ladder",
@@ -3543,22 +2449,6 @@
     },
     {
       "table": "transports",
-      "from": [1414, 9569, 1],
-      "to": [1416, 9569, 1],
-      "menu": "Squeeze-through Door",
-      "id": 51005,
-      "added": { "ticks": 4 }
-    },
-    {
-      "table": "transports",
-      "from": [1416, 9569, 1],
-      "to": [1414, 9569, 1],
-      "menu": "Squeeze-through Door",
-      "id": 51005,
-      "added": { "ticks": 4 }
-    },
-    {
-      "table": "transports",
       "from": [1414, 9570, 1],
       "to": [1416, 9570, 1],
       "menu": "Squeeze-through Door",
@@ -3569,22 +2459,6 @@
       "table": "transports",
       "from": [1416, 9570, 1],
       "to": [1414, 9570, 1],
-      "menu": "Squeeze-through Door",
-      "id": 51005,
-      "added": { "ticks": 4 }
-    },
-    {
-      "table": "transports",
-      "from": [1426, 9587, 1],
-      "to": [1426, 9589, 1],
-      "menu": "Squeeze-through Door",
-      "id": 51005,
-      "added": { "ticks": 4 }
-    },
-    {
-      "table": "transports",
-      "from": [1426, 9589, 1],
-      "to": [1426, 9587, 1],
       "menu": "Squeeze-through Door",
       "id": 51005,
       "added": { "ticks": 4 }
@@ -3607,22 +2481,6 @@
     },
     {
       "table": "transports",
-      "from": [1430, 9555, 1],
-      "to": [1432, 9555, 1],
-      "menu": "Squeeze-through Door",
-      "id": 51005,
-      "added": { "ticks": 4 }
-    },
-    {
-      "table": "transports",
-      "from": [1432, 9555, 1],
-      "to": [1430, 9555, 1],
-      "menu": "Squeeze-through Door",
-      "id": 51005,
-      "added": { "ticks": 4 }
-    },
-    {
-      "table": "transports",
       "from": [1430, 9556, 1],
       "to": [1432, 9556, 1],
       "menu": "Squeeze-through Door",
@@ -3633,22 +2491,6 @@
       "table": "transports",
       "from": [1432, 9556, 1],
       "to": [1430, 9556, 1],
-      "menu": "Squeeze-through Door",
-      "id": 51005,
-      "added": { "ticks": 4 }
-    },
-    {
-      "table": "transports",
-      "from": [1430, 9567, 1],
-      "to": [1432, 9567, 1],
-      "menu": "Squeeze-through Door",
-      "id": 51005,
-      "added": { "ticks": 4 }
-    },
-    {
-      "table": "transports",
-      "from": [1432, 9567, 1],
-      "to": [1430, 9567, 1],
       "menu": "Squeeze-through Door",
       "id": 51005,
       "added": { "ticks": 4 }
@@ -3671,22 +2513,6 @@
     },
     {
       "table": "transports",
-      "from": [1447, 9555, 1],
-      "to": [1449, 9555, 1],
-      "menu": "Squeeze-through Door",
-      "id": 51005,
-      "added": { "ticks": 4 }
-    },
-    {
-      "table": "transports",
-      "from": [1449, 9555, 1],
-      "to": [1447, 9555, 1],
-      "menu": "Squeeze-through Door",
-      "id": 51005,
-      "added": { "ticks": 4 }
-    },
-    {
-      "table": "transports",
       "from": [1447, 9556, 1],
       "to": [1449, 9556, 1],
       "menu": "Squeeze-through Door",
@@ -3697,22 +2523,6 @@
       "table": "transports",
       "from": [1449, 9556, 1],
       "to": [1447, 9556, 1],
-      "menu": "Squeeze-through Door",
-      "id": 51005,
-      "added": { "ticks": 4 }
-    },
-    {
-      "table": "transports",
-      "from": [1448, 9587, 1],
-      "to": [1448, 9589, 1],
-      "menu": "Squeeze-through Door",
-      "id": 51005,
-      "added": { "ticks": 4 }
-    },
-    {
-      "table": "transports",
-      "from": [1448, 9589, 1],
-      "to": [1448, 9587, 1],
       "menu": "Squeeze-through Door",
       "id": 51005,
       "added": { "ticks": 4 }
@@ -3735,22 +2545,6 @@
     },
     {
       "table": "transports",
-      "from": [1463, 9553, 1],
-      "to": [1465, 9553, 1],
-      "menu": "Squeeze-through Door",
-      "id": 51005,
-      "added": { "ticks": 4 }
-    },
-    {
-      "table": "transports",
-      "from": [1465, 9553, 1],
-      "to": [1463, 9553, 1],
-      "menu": "Squeeze-through Door",
-      "id": 51005,
-      "added": { "ticks": 4 }
-    },
-    {
-      "table": "transports",
       "from": [1463, 9554, 1],
       "to": [1465, 9554, 1],
       "menu": "Squeeze-through Door",
@@ -3761,22 +2555,6 @@
       "table": "transports",
       "from": [1465, 9554, 1],
       "to": [1463, 9554, 1],
-      "menu": "Squeeze-through Door",
-      "id": 51005,
-      "added": { "ticks": 4 }
-    },
-    {
-      "table": "transports",
-      "from": [1478, 9553, 1],
-      "to": [1480, 9553, 1],
-      "menu": "Squeeze-through Door",
-      "id": 51005,
-      "added": { "ticks": 4 }
-    },
-    {
-      "table": "transports",
-      "from": [1480, 9553, 1],
-      "to": [1478, 9553, 1],
       "menu": "Squeeze-through Door",
       "id": 51005,
       "added": { "ticks": 4 }
@@ -3799,22 +2577,6 @@
     },
     {
       "table": "transports",
-      "from": [1478, 9569, 1],
-      "to": [1480, 9569, 1],
-      "menu": "Squeeze-through Door",
-      "id": 51005,
-      "added": { "ticks": 4 }
-    },
-    {
-      "table": "transports",
-      "from": [1480, 9569, 1],
-      "to": [1478, 9569, 1],
-      "menu": "Squeeze-through Door",
-      "id": 51005,
-      "added": { "ticks": 4 }
-    },
-    {
-      "table": "transports",
       "from": [1478, 9570, 1],
       "to": [1480, 9570, 1],
       "menu": "Squeeze-through Door",
@@ -3831,22 +2593,6 @@
     },
     {
       "table": "transports",
-      "from": [1334, 10205, 1],
-      "to": [1329, 10205, 0],
-      "menu": "Climb Steps",
-      "id": 34531,
-      "added": { "ticks": 2 }
-    },
-    {
-      "table": "transports",
-      "from": [1334, 10206, 1],
-      "to": [1329, 10206, 0],
-      "menu": "Climb Steps",
-      "id": 34531,
-      "added": { "ticks": 2 }
-    },
-    {
-      "table": "transports",
       "from": [1259, 9758, 0],
       "to": [1262, 9758, 0],
       "menu": "Climb Rope",
@@ -3860,14 +2606,6 @@
       "menu": "Climb Rope",
       "id": 57275,
       "added": { "quests": "Shadows of Custodia", "ticks": 3 }
-    },
-    {
-      "table": "transports",
-      "from": [1463, 9569, 1],
-      "to": [1465, 9569, 1],
-      "menu": "Squeeze-through Door",
-      "id": 56475,
-      "added": { "ticks": 4 }
     },
     {
       "table": "transports",
@@ -3943,67 +2681,1713 @@
     },
     {
       "table": "transports",
-      "from": [1642, 3222, 0],
-      "to": [1631, 9632, 0],
-      "menu": "Use Lift Platform",
-      "id": 54524,
-      "added": { "quests": "The Heart of Darkness", "ticks": 4 }
+      "from": [3709, 3496, 0],
+      "to": [3712, 3496, 0],
+      "menu": "Cross Gangplank",
+      "id": 11209,
+      "newFrom": [3709, 3496, 0],
+      "newTo": [3712, 3496, 1]
     },
     {
       "table": "transports",
-      "from": [1631, 9632, 0],
-      "to": [1642, 3222, 0],
-      "menu": "Use Lift Platform",
-      "id": 54521,
-      "added": { "quests": "The Heart of Darkness", "ticks": 4 }
+      "from": [3712, 3496, 0],
+      "to": [3709, 3496, 0],
+      "menu": "Cross Gangplank",
+      "id": 11210,
+      "newFrom": [3712, 3496, 1],
+      "newTo": [3709, 3496, 0]
     },
     {
       "table": "transports",
-      "from": [1847, 9920, 0],
-      "to": [1847, 9919, 0],
-      "menu": "Slash Web",
-      "id": 34898,
-      "added": { "items": "SLASH=1", "ticks": 4 }
+      "menu": "Chop-down Jungle Bush",
+      "rows": 46,
+      "expectedVarps": "139>49",
+      "varps": "139>0"
     },
     {
       "table": "transports",
-      "from": [1847, 9919, 0],
-      "to": [1847, 9920, 0],
-      "menu": "Slash Web",
-      "id": 34898,
-      "added": { "items": "SLASH=1", "ticks": 4 }
+      "menu": "Chop-down Jungle tree",
+      "rows": 7,
+      "expectedVarps": "139>49",
+      "varps": "139>0"
     },
     {
       "table": "transports",
-      "from": [1833, 9944, 0],
-      "to": [1833, 9943, 0],
-      "menu": "Slash Web",
-      "id": 733,
-      "added": { "items": "SLASH=1", "ticks": 4 }
+      "from": [2845, 9636, 0],
+      "to": [2847, 9636, 0],
+      "menu": "Climb-over Wall",
+      "id": 25161,
+      "expectedQuest": null,
+      "quest": "Dragon Slayer I"
     },
     {
       "table": "transports",
-      "from": [1833, 9943, 0],
-      "to": [1833, 9944, 0],
-      "menu": "Slash Web",
-      "id": 733,
-      "added": { "items": "SLASH=1", "ticks": 4 }
+      "from": [2845, 9635, 0],
+      "to": [2847, 9635, 0],
+      "menu": "Climb-over Wall",
+      "id": 25161,
+      "expectedQuest": null,
+      "quest": "Dragon Slayer I"
     },
     {
       "table": "transports",
-      "from": [1841, 9934, 0],
-      "to": [1841, 9933, 0],
-      "menu": "Slash Web",
-      "id": 733,
-      "added": { "items": "SLASH=1", "ticks": 4 }
+      "from": [1435, 3128, 0],
+      "to": [1439, 9509, 1],
+      "menu": "Pass-through Entrance",
+      "id": 51375,
+      "expectedQuest": "Perilous Moons",
+      "stage": "9819>4"
     },
     {
       "table": "transports",
-      "from": [1841, 9933, 0],
-      "to": [1841, 9934, 0],
-      "menu": "Slash Web",
-      "id": 733,
-      "added": { "items": "SLASH=1", "ticks": 4 }
+      "from": [1436, 3128, 0],
+      "to": [1439, 9509, 1],
+      "menu": "Pass-through Entrance",
+      "id": 51375,
+      "expectedQuest": "Perilous Moons",
+      "stage": "9819>4"
+    },
+    {
+      "table": "transports",
+      "from": [1439, 9509, 1],
+      "to": [1435, 3128, 0],
+      "menu": "Pass-through Entrance",
+      "id": 51375,
+      "expectedQuest": "Perilous Moons",
+      "stage": "9819>4"
+    },
+    {
+      "table": "transports",
+      "from": [1440, 9509, 1],
+      "to": [1435, 3128, 0],
+      "menu": "Pass-through Entrance",
+      "id": 51375,
+      "expectedQuest": "Perilous Moons",
+      "stage": "9819>4"
+    },
+    {
+      "table": "transports",
+      "from": [2867, 9674, 0],
+      "to": [2859, 9647, 0],
+      "menu": "Enter Cave Entrance",
+      "id": 32198,
+      "removed": "the game lands this loc on another tile (loc-teleports.json), which has a row of its own here"
+    },
+    {
+      "table": "transports",
+      "from": [2804, 9591, 0],
+      "to": [2805, 9591, 3],
+      "menu": "Climb Climbing rope",
+      "id": 3610,
+      "removed": "the game lands this loc on another tile (loc-teleports.json), which has a row of its own here"
+    },
+    {
+      "table": "transports",
+      "from": [1744, 5321, 1],
+      "to": [1744, 5325, 0],
+      "menu": "Climb-down Rough hewn steps",
+      "id": 32211,
+      "removed": "the game lands this loc on another tile (loc-teleports.json), which has a row of its own here"
+    },
+    {
+      "table": "transports",
+      "from": [1849, 4386, 2],
+      "to": [1850, 4384, 1],
+      "menu": "Climb-down Ladder",
+      "id": 10223,
+      "removed": "the game lands this loc on another tile (loc-teleports.json), which has a row of its own here"
+    },
+    {
+      "table": "transports",
+      "from": [1311, 10188, 0],
+      "to": [1311, 3806, 0],
+      "menu": "Exit Cave exit",
+      "id": 34514,
+      "removed": "the game lands this loc on another tile (loc-teleports.json), which has a row of its own here"
+    },
+    {
+      "table": "transports",
+      "from": [1311, 3808, 0],
+      "to": [1312, 10188, 0],
+      "menu": "Activate Elevator",
+      "id": 34359,
+      "removed": "the game lands this loc on another tile (loc-teleports.json), which has a row of its own here"
+    },
+    {
+      "table": "transports",
+      "from": [1305, 9410, 0],
+      "to": [1302, 9409, 1],
+      "menu": "Climb Rope",
+      "id": 56715,
+      "removed": "the game lands this loc on another tile (loc-teleports.json), which has a row of its own here"
+    },
+    {
+      "table": "transports",
+      "from": [2649, 9808, 0],
+      "to": [2641, 9741, 0],
+      "menu": "Climb-down Stairs",
+      "id": 98,
+      "removed": "without a light the stairs only give a warning, and with one they land on 2641,9764, which has a row of its own"
+    },
+    {
+      "table": "transports",
+      "from": [2641, 9741, 0],
+      "to": [2649, 9805, 0],
+      "menu": "Climb-up Stairs",
+      "id": 96,
+      "removed": "the stairs up stand 23 tiles north of here, at 2641,9764, which has a row of its own"
+    },
+    {
+      "table": "transports",
+      "from": [2026, 5611, 0],
+      "to": [2128, 5647, 0],
+      "menu": "Enter Cavern entrance",
+      "id": 28686,
+      "removed": "the way in opens late in Monkey Madness II, whose stages the source does not name, and one of them starts a boss fight"
+    },
+    {
+      "table": "transports",
+      "from": [2412, 3060, 0],
+      "to": [2404, 9415, 0],
+      "menu": "Enter Smoky cave",
+      "id": 30176,
+      "removed": "Breive stops a player without protection from the smoke and asks, which the planner has no need or answer for"
+    },
+    {
+      "table": "transports",
+      "from": [2896, 10478, 0],
+      "to": [2896, 10480, 0],
+      "menu": "Climb Large stone ledges",
+      "id": 60119,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [2896, 10480, 0],
+      "to": [2896, 10478, 0],
+      "menu": "Climb Large stone ledges",
+      "id": 60119,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [2933, 3243, 2],
+      "to": [2933, 3243, 1],
+      "menu": "Climb-down Ladder",
+      "id": 16679,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [2935, 3244, 2],
+      "to": [2935, 3244, 1],
+      "menu": "Climb-down Ladder",
+      "id": 16679,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [2821, 3374, 0],
+      "to": [2822, 9774, 0],
+      "menu": "Climb-down Ladder",
+      "id": 2408,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [2503, 7382, 0],
+      "to": [3702, 3186, 0],
+      "menu": "Climb-down Stairs",
+      "id": 61609,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [2130, 5096, 1],
+      "to": [2129, 5094, 0],
+      "menu": "Climb-down Wooden Stair",
+      "id": 10137,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [2387, 4727, 0],
+      "to": [2388, 4728, 0],
+      "menu": "Climb-over Rocks",
+      "id": 2962,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [2390, 4725, 0],
+      "to": [2390, 4723, 0],
+      "menu": "Climb-over Rocks",
+      "id": 2963,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [2390, 4719, 0],
+      "to": [2390, 4717, 0],
+      "menu": "Climb-over Rocks",
+      "id": 2964,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [2378, 4717, 0],
+      "to": [2376, 4717, 0],
+      "menu": "Climb-over Rocky Ledge",
+      "id": 2959,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [2377, 4727, 0],
+      "to": [2378, 4728, 0],
+      "menu": "Climb-over Rocky Ledge",
+      "id": 2960,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [2382, 4730, 0],
+      "to": [2382, 4728, 0],
+      "menu": "Climb-over Rocky Ledge",
+      "id": 2961,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [2632, 9695, 0],
+      "to": [2632, 3295, 0],
+      "menu": "Climb-up Ladder",
+      "id": 17385,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [2928, 9659, 0],
+      "to": [2928, 3259, 0],
+      "menu": "Climb-up Ladder",
+      "id": 25038,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1187, 9763, 0],
+      "to": [1191, 3410, 0],
+      "menu": "Climb-up Ladder",
+      "id": 48732,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [2587, 6435, 0],
+      "to": [2922, 5826, 0],
+      "menu": "Climb-up Rope",
+      "id": 48198,
+      "expectedVarbits": null,
+      "varbits": "15126>7"
+    },
+    {
+      "table": "transports",
+      "from": [2784, 6282, 1],
+      "to": [2623, 6408, 0],
+      "menu": "Climb-up Rope",
+      "id": 48299,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1183, 9812, 0],
+      "to": [1174, 3427, 0],
+      "menu": "Climb-up Stairs",
+      "id": 48730,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [3709, 3496, 0],
+      "to": [3712, 3496, 0],
+      "menu": "Cross Gangplank",
+      "id": 11209,
+      "expectedVarps": null,
+      "varps": "655>0"
+    },
+    {
+      "table": "transports",
+      "from": [3567, 3489, 0],
+      "to": [3569, 3487, 0],
+      "menu": "Cross Stepping stone",
+      "id": 33158,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [3569, 3487, 0],
+      "to": [3567, 3489, 0],
+      "menu": "Cross Stepping stone",
+      "id": 33158,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [2803, 3994, 0],
+      "to": [2719, 10482, 0],
+      "menu": "Enter Cave entrance",
+      "id": 63856,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1942, 2805, 0],
+      "to": [1957, 9190, 0],
+      "menu": "Enter Cave",
+      "id": 60166,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1450, 2938, 0],
+      "to": [1446, 9338, 0],
+      "menu": "Enter Cellar entrance",
+      "id": 55047,
+      "expectedVarbits": null,
+      "varbits": "11210>15"
+    },
+    {
+      "table": "transports",
+      "from": [1450, 2939, 0],
+      "to": [1446, 9338, 0],
+      "menu": "Enter Cellar entrance",
+      "id": 55047,
+      "expectedVarbits": null,
+      "varbits": "11210>15"
+    },
+    {
+      "table": "transports",
+      "from": [3093, 7453, 2],
+      "to": [3505, 9858, 0],
+      "menu": "Enter Hole",
+      "id": 61196,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1305, 3573, 0],
+      "to": [1305, 9973, 0],
+      "menu": "Enter Lizardman lair",
+      "id": 30380,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1305, 3574, 0],
+      "to": [1305, 9973, 0],
+      "menu": "Enter Lizardman lair",
+      "id": 30380,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1305, 3575, 0],
+      "to": [1305, 9973, 0],
+      "menu": "Enter Lizardman lair",
+      "id": 30380,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1306, 3572, 0],
+      "to": [1305, 9973, 0],
+      "menu": "Enter Lizardman lair",
+      "id": 30380,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1306, 3576, 0],
+      "to": [1305, 9973, 0],
+      "menu": "Enter Lizardman lair",
+      "id": 30380,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1307, 3572, 0],
+      "to": [1305, 9973, 0],
+      "menu": "Enter Lizardman lair",
+      "id": 30380,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1307, 3576, 0],
+      "to": [1305, 9973, 0],
+      "menu": "Enter Lizardman lair",
+      "id": 30380,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1308, 3572, 0],
+      "to": [1305, 9973, 0],
+      "menu": "Enter Lizardman lair",
+      "id": 30380,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1308, 3576, 0],
+      "to": [1305, 9973, 0],
+      "menu": "Enter Lizardman lair",
+      "id": 30380,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1309, 3573, 0],
+      "to": [1305, 9973, 0],
+      "menu": "Enter Lizardman lair",
+      "id": 30380,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1309, 3574, 0],
+      "to": [1305, 9973, 0],
+      "menu": "Enter Lizardman lair",
+      "id": 30380,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1309, 3575, 0],
+      "to": [1305, 9973, 0],
+      "menu": "Enter Lizardman lair",
+      "id": 30380,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "teleportation_portals",
+      "from": [1788, 6418, 0],
+      "to": [1731, 6435, 0],
+      "menu": "Enter Neural Teleporter",
+      "id": 49413,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "teleportation_portals",
+      "from": [2236, 6444, 0],
+      "to": [2182, 6425, 0],
+      "menu": "Enter Neural Teleporter",
+      "id": 49413,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "teleportation_portals",
+      "from": [1731, 6435, 0],
+      "to": [1788, 6418, 0],
+      "menu": "Enter Neural Teleporter",
+      "id": 49414,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "teleportation_portals",
+      "from": [2182, 6425, 0],
+      "to": [2236, 6444, 0],
+      "menu": "Enter Neural Teleporter",
+      "id": 49414,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "teleportation_portals",
+      "from": [1742, 6403, 0],
+      "to": [1731, 6459, 0],
+      "menu": "Enter Neural Teleporter",
+      "id": 49415,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "teleportation_portals",
+      "from": [1862, 6409, 0],
+      "to": [1892, 6455, 0],
+      "menu": "Enter Neural Teleporter",
+      "id": 49415,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "teleportation_portals",
+      "from": [2234, 6460, 0],
+      "to": [2179, 6403, 0],
+      "menu": "Enter Neural Teleporter",
+      "id": 49415,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "teleportation_portals",
+      "from": [1731, 6459, 0],
+      "to": [1742, 6403, 0],
+      "menu": "Enter Neural Teleporter",
+      "id": 49416,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "teleportation_portals",
+      "from": [1892, 6456, 0],
+      "to": [1862, 6408, 0],
+      "menu": "Enter Neural Teleporter",
+      "id": 49416,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "teleportation_portals",
+      "from": [2179, 6403, 0],
+      "to": [2234, 6460, 0],
+      "menu": "Enter Neural Teleporter",
+      "id": 49416,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1755, 6421, 0],
+      "to": [1758, 6421, 0],
+      "menu": "Enter Passage",
+      "id": 49410,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1758, 6421, 0],
+      "to": [1755, 6421, 0],
+      "menu": "Enter Passage",
+      "id": 49410,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1896, 6437, 0],
+      "to": [1899, 6437, 0],
+      "menu": "Enter Passage",
+      "id": 49410,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1899, 6437, 0],
+      "to": [1896, 6437, 0],
+      "menu": "Enter Passage",
+      "id": 49410,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1913, 6426, 0],
+      "to": [1913, 6429, 0],
+      "menu": "Enter Passage",
+      "id": 49410,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1913, 6429, 0],
+      "to": [1913, 6426, 0],
+      "menu": "Enter Passage",
+      "id": 49410,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [2197, 6453, 0],
+      "to": [2197, 6456, 0],
+      "menu": "Enter Passage",
+      "id": 49410,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [2197, 6456, 0],
+      "to": [2197, 6453, 0],
+      "menu": "Enter Passage",
+      "id": 49410,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1782, 6419, 0],
+      "to": [1782, 6422, 0],
+      "menu": "Enter Passage",
+      "id": 49411,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1782, 6422, 0],
+      "to": [1782, 6419, 0],
+      "menu": "Enter Passage",
+      "id": 49411,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1862, 6420, 0],
+      "to": [1862, 6423, 0],
+      "menu": "Enter Passage",
+      "id": 49411,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1862, 6423, 0],
+      "to": [1862, 6420, 0],
+      "menu": "Enter Passage",
+      "id": 49411,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1871, 6440, 0],
+      "to": [1871, 6443, 0],
+      "menu": "Enter Passage",
+      "id": 49411,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1871, 6443, 0],
+      "to": [1871, 6440, 0],
+      "menu": "Enter Passage",
+      "id": 49411,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [2189, 6412, 0],
+      "to": [2192, 6412, 0],
+      "menu": "Enter Passage",
+      "id": 49411,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [2192, 6412, 0],
+      "to": [2189, 6412, 0],
+      "menu": "Enter Passage",
+      "id": 49411,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [2207, 6413, 0],
+      "to": [2210, 6413, 0],
+      "menu": "Enter Passage",
+      "id": 49411,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [2210, 6413, 0],
+      "to": [2207, 6413, 0],
+      "menu": "Enter Passage",
+      "id": 49411,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1745, 6456, 0],
+      "to": [1745, 6459, 0],
+      "menu": "Enter Passage",
+      "id": 49412,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1745, 6459, 0],
+      "to": [1745, 6456, 0],
+      "menu": "Enter Passage",
+      "id": 49412,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1903, 6410, 0],
+      "to": [1903, 6413, 0],
+      "menu": "Enter Passage",
+      "id": 49412,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1903, 6413, 0],
+      "to": [1903, 6410, 0],
+      "menu": "Enter Passage",
+      "id": 49412,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [2226, 6420, 0],
+      "to": [2226, 6423, 0],
+      "menu": "Enter Passage",
+      "id": 49412,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [2226, 6423, 0],
+      "to": [2226, 6420, 0],
+      "menu": "Enter Passage",
+      "id": 49412,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1773, 6459, 0],
+      "to": [1770, 6459, 0],
+      "menu": "Enter Passage",
+      "id": 49418,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1901, 6456, 0],
+      "to": [1898, 6456, 0],
+      "menu": "Enter Passage",
+      "id": 49418,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [2222, 6403, 0],
+      "to": [2219, 6403, 0],
+      "menu": "Enter Passage",
+      "id": 49418,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [2719, 10482, 0],
+      "to": [2802, 3994, 0],
+      "menu": "Exit Cave exit",
+      "id": 63699,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [2690, 10124, 0],
+      "to": [2729, 3734, 0],
+      "menu": "Exit Cave",
+      "id": 23158,
+      "newFrom": [2690, 10124, 0],
+      "newTo": [2726, 3731, 0]
+    },
+    {
+      "table": "transports",
+      "from": [2690, 10124, 0],
+      "to": [2729, 3734, 0],
+      "menu": "Exit Cave",
+      "id": 23158,
+      "expectedVarbits": null,
+      "varbits": "3534>69"
+    },
+    {
+      "table": "transports",
+      "from": [1957, 9190, 0],
+      "to": [1942, 2805, 0],
+      "menu": "Exit Cave",
+      "id": 60167,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1880, 6437, 0],
+      "to": [2046, 6438, 0],
+      "menu": "Exit Fleshy Strand",
+      "id": 49409,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1789, 6405, 0],
+      "to": [2047, 6436, 0],
+      "menu": "Exit Passage",
+      "id": 49408,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [2178, 6459, 0],
+      "to": [2046, 6436, 0],
+      "menu": "Exit Passage",
+      "id": 49408,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1269, 10170, 0],
+      "to": [1269, 10175, 0],
+      "menu": "Jump Lava gap",
+      "id": 34515,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1269, 10175, 0],
+      "to": [1269, 10170, 0],
+      "menu": "Jump Lava gap",
+      "id": 34515,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1270, 10170, 0],
+      "to": [1270, 10175, 0],
+      "menu": "Jump Lava gap",
+      "id": 34515,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1270, 10175, 0],
+      "to": [1270, 10170, 0],
+      "menu": "Jump Lava gap",
+      "id": 34515,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1271, 10170, 0],
+      "to": [1271, 10175, 0],
+      "menu": "Jump Lava gap",
+      "id": 34515,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1271, 10175, 0],
+      "to": [1271, 10170, 0],
+      "menu": "Jump Lava gap",
+      "id": 34515,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1272, 10170, 0],
+      "to": [1272, 10175, 0],
+      "menu": "Jump Lava gap",
+      "id": 34515,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1272, 10175, 0],
+      "to": [1272, 10170, 0],
+      "menu": "Jump Lava gap",
+      "id": 34515,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1307, 10252, 0],
+      "to": [1307, 10257, 0],
+      "menu": "Jump Lava gap",
+      "id": 34515,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1307, 10257, 0],
+      "to": [1307, 10252, 0],
+      "menu": "Jump Lava gap",
+      "id": 34515,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1308, 10252, 0],
+      "to": [1308, 10257, 0],
+      "menu": "Jump Lava gap",
+      "id": 34515,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1308, 10257, 0],
+      "to": [1308, 10252, 0],
+      "menu": "Jump Lava gap",
+      "id": 34515,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1309, 10252, 0],
+      "to": [1309, 10257, 0],
+      "menu": "Jump Lava gap",
+      "id": 34515,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1309, 10257, 0],
+      "to": [1309, 10252, 0],
+      "menu": "Jump Lava gap",
+      "id": 34515,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1310, 10252, 0],
+      "to": [1310, 10257, 0],
+      "menu": "Jump Lava gap",
+      "id": 34515,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1310, 10257, 0],
+      "to": [1310, 10252, 0],
+      "menu": "Jump Lava gap",
+      "id": 34515,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1119, 3428, 0],
+      "to": [1117, 3428, 0],
+      "menu": "Leave Rocks",
+      "id": 48742,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [2810, 9313, 0],
+      "to": [2810, 9314, 0],
+      "menu": "Open Ancient Gate",
+      "id": 2922,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [2809, 9313, 0],
+      "to": [2809, 9314, 0],
+      "menu": "Open Ancient Gate",
+      "id": 2923,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [2564, 3356, 0],
+      "to": [2565, 3356, 0],
+      "menu": "Open Door",
+      "id": 11723,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1987, 5568, 0],
+      "to": [2435, 3519, 0],
+      "menu": "Pass-through Opening",
+      "id": 28807,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [2799, 9340, 0],
+      "to": [2795, 9338, 0],
+      "menu": "Search Crevice",
+      "id": 2918,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [2823, 3119, 0],
+      "to": [2830, 9520, 0],
+      "menu": "Search Rocks",
+      "id": 2584,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1305, 9973, 0],
+      "to": [1309, 3574, 0],
+      "menu": "Squeeze-through Crevice",
+      "id": 30381,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1305, 9953, 0],
+      "to": [1305, 9957, 0],
+      "menu": "Squeeze-through Crevice",
+      "id": 30382,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1318, 9956, 0],
+      "to": [1318, 9960, 0],
+      "menu": "Squeeze-through Crevice",
+      "id": 30382,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1305, 9957, 0],
+      "to": [1305, 9953, 0],
+      "menu": "Squeeze-through Crevice",
+      "id": 30383,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1318, 9960, 0],
+      "to": [1318, 9956, 0],
+      "menu": "Squeeze-through Crevice",
+      "id": 30383,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1295, 9959, 0],
+      "to": [1299, 9959, 0],
+      "menu": "Squeeze-through Crevice",
+      "id": 30384,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1319, 9966, 0],
+      "to": [1323, 9966, 0],
+      "menu": "Squeeze-through Crevice",
+      "id": 30384,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1299, 9959, 0],
+      "to": [1295, 9959, 0],
+      "menu": "Squeeze-through Crevice",
+      "id": 30385,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1323, 9966, 0],
+      "to": [1319, 9966, 0],
+      "menu": "Squeeze-through Crevice",
+      "id": 30385,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [2573, 8655, 0],
+      "to": [2573, 8649, 0],
+      "menu": "Squeeze-through Crevice",
+      "id": 62257,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1403, 9556, 1],
+      "to": [1403, 9558, 1],
+      "menu": "Squeeze-through Door",
+      "id": 51005,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1403, 9558, 1],
+      "to": [1403, 9556, 1],
+      "menu": "Squeeze-through Door",
+      "id": 51005,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1403, 9565, 1],
+      "to": [1403, 9567, 1],
+      "menu": "Squeeze-through Door",
+      "id": 51005,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1403, 9567, 1],
+      "to": [1403, 9565, 1],
+      "menu": "Squeeze-through Door",
+      "id": 51005,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1414, 9553, 1],
+      "to": [1416, 9553, 1],
+      "menu": "Squeeze-through Door",
+      "id": 51005,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1416, 9553, 1],
+      "to": [1414, 9553, 1],
+      "menu": "Squeeze-through Door",
+      "id": 51005,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1429, 9585, 0],
+      "to": [1431, 9585, 0],
+      "menu": "Squeeze-through Door",
+      "id": 51005,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1431, 9585, 0],
+      "to": [1429, 9585, 0],
+      "menu": "Squeeze-through Door",
+      "id": 51005,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1918, 4365, 0],
+      "to": [1918, 4367, 0],
+      "menu": "Step-over Root",
+      "id": 30170,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [1918, 4367, 0],
+      "to": [1918, 4365, 0],
+      "menu": "Step-over Root",
+      "id": 30170,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [2906, 3336, 2],
+      "to": [3217, 3176, 0],
+      "menu": "Talk-to Zandar Horfyre",
+      "id": 5841,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "boats",
+      "from": [2066, 6370, 0],
+      "to": [2064, 6436, 0],
+      "menu": "Travel Rowboat",
+      "id": 49213,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [2775, 9303, 0],
+      "to": [2780, 9305, 0],
+      "menu": "Use Marked wall",
+      "id": 2927,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [2776, 9302, 0],
+      "to": [2780, 9305, 0],
+      "menu": "Use Marked wall",
+      "id": 2927,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [2779, 9306, 0],
+      "to": [2776, 9302, 0],
+      "menu": "Use Marked wall",
+      "id": 2927,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [2780, 9305, 0],
+      "to": [2776, 9302, 0],
+      "menu": "Use Marked wall",
+      "id": 2927,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [2460, 4356, 0],
+      "to": [2453, 4476, 0],
+      "menu": "Use Portal",
+      "id": 12260,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [2461, 4356, 0],
+      "to": [2453, 4476, 0],
+      "menu": "Use Portal",
+      "id": 12260,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [2462, 4356, 0],
+      "to": [2453, 4476, 0],
+      "menu": "Use Portal",
+      "id": 12260,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [2463, 4356, 0],
+      "to": [2453, 4476, 0],
+      "menu": "Use Portal",
+      "id": 12260,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [2643, 9595, 2],
+      "to": [2649, 9591, 0],
+      "menu": "Walk-down Stairs",
+      "id": 21724,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [2649, 9591, 0],
+      "to": [2643, 9595, 2],
+      "menu": "Walk-up Stairs",
+      "id": 21722,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
+    },
+    {
+      "table": "transports",
+      "from": [3352, 3416, 0],
+      "to": [3369, 9763, 0],
+      "menu": "Operate Winch",
+      "id": 2350,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [3354, 3417, 0],
+      "to": [3369, 9763, 0],
+      "menu": "Operate Winch",
+      "id": 2350,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [3370, 3427, 0],
+      "to": [3352, 9817, 0],
+      "menu": "Operate Winch",
+      "id": 2351,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [3370, 3430, 0],
+      "to": [3352, 9817, 0],
+      "menu": "Operate Winch",
+      "id": 2351,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [3357, 2713, 0],
+      "to": [3359, 9128, 0],
+      "menu": "Enter Entry",
+      "id": 44596,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [2490, 10146, 0],
+      "to": [2492, 10147, 0],
+      "menu": "Open Door",
+      "id": 8959,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [2490, 10132, 0],
+      "to": [2492, 10131, 0],
+      "menu": "Open Door",
+      "id": 8960,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [2545, 10140, 0],
+      "to": [2545, 10142, 0],
+      "menu": "Attack Door-support",
+      "id": 2250,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [2599, 3425, 0],
+      "to": [2614, 3440, 0],
+      "menu": "Travel to platform Row boat",
+      "id": 30376,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [2453, 4476, 0],
+      "to": [2461, 4356, 0],
+      "menu": "Use Raw chicken -> Chicken Shrine",
+      "id": 12093,
+      "rows": 2,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [2810, 9314, 0],
+      "to": [2810, 9313, 0],
+      "menu": "Open Ancient Gate",
+      "id": 2922,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [2725, 10168, 0],
+      "to": [2726, 10168, 0],
+      "menu": "Open Gate",
+      "id": 23216,
+      "rows": 2,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [2590, 7819, 0],
+      "to": [2590, 7818, 0],
+      "menu": "Open Chained door",
+      "id": 61840,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [2615, 7838, 0],
+      "to": [2614, 7838, 0],
+      "menu": "Open Myrmel door",
+      "id": 61827,
+      "rows": 2,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [2604, 7817, 0],
+      "to": [2603, 7817, 0],
+      "menu": "Open Vitur door",
+      "id": 61836,
+      "rows": 2,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "agility_shortcuts",
+      "from": [2082, 9203, 0],
+      "to": [2076, 9203, 0],
+      "menu": "Squeeze-through Crevice",
+      "id": 60146,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [3353, 3416, 0],
+      "to": [3369, 9763, 0],
+      "menu": "Operate Winch",
+      "id": 2350,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [3352, 3418, 0],
+      "to": [3369, 9763, 0],
+      "menu": "Operate Winch",
+      "id": 2350,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [3371, 3428, 0],
+      "to": [3352, 9817, 0],
+      "menu": "Operate Winch",
+      "id": 2351,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [3371, 3429, 0],
+      "to": [3352, 9817, 0],
+      "menu": "Operate Winch",
+      "id": 2351,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [2490, 10162, 0],
+      "to": [2492, 10163, 0],
+      "menu": "Open Door",
+      "id": 8958,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [2490, 10148, 0],
+      "to": [2492, 10147, 0],
+      "menu": "Open Door",
+      "id": 8959,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [2545, 10146, 0],
+      "to": [2545, 10144, 0],
+      "menu": "Attack Door-support",
+      "id": 2250,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [1975, 4407, 3],
+      "to": [2510, 10019, 0],
+      "menu": "Climb-up Ladder",
+      "id": 10194,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [2600, 3425, 0],
+      "to": [2614, 3440, 0],
+      "menu": "Travel to platform Row boat",
+      "id": 30376,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [2454, 4477, 0],
+      "to": [2461, 4356, 0],
+      "menu": "Use Raw chicken -> Chicken Shrine",
+      "id": 12093,
+      "rows": 2,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [3271, 2463, 0],
+      "to": [3288, 8868, 1],
+      "menu": "Climb Steps",
+      "id": 57904,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [2593, 7806, 0],
+      "to": [2593, 7807, 0],
+      "menu": "Open Jovkai door",
+      "id": 61822,
+      "rows": 2,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [2614, 7838, 0],
+      "to": [2615, 7838, 0],
+      "menu": "Open Myrmel door",
+      "id": 61827,
+      "rows": 2,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [2435, 3519, 0],
+      "to": [1987, 5568, 0],
+      "menu": "Pass-through Opening",
+      "id": 28807,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "agility_shortcuts",
+      "from": [2656, 7816, 0],
+      "to": [2658, 7816, 0],
+      "menu": "Crawl-through Bush",
+      "id": 40787,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [3351, 3417, 0],
+      "to": [3369, 9763, 0],
+      "menu": "Operate Winch",
+      "id": 2350,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [3353, 3418, 0],
+      "to": [3369, 9763, 0],
+      "menu": "Operate Winch",
+      "id": 2350,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [3369, 3428, 0],
+      "to": [3352, 9817, 0],
+      "menu": "Operate Winch",
+      "id": 2351,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [3369, 3429, 0],
+      "to": [3352, 9817, 0],
+      "menu": "Operate Winch",
+      "id": 2351,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [2490, 10164, 0],
+      "to": [2492, 10163, 0],
+      "menu": "Open Door",
+      "id": 8958,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [2490, 10130, 0],
+      "to": [2492, 10131, 0],
+      "menu": "Open Door",
+      "id": 8960,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [2542, 10143, 0],
+      "to": [2544, 10143, 0],
+      "menu": "Attack Door-support",
+      "id": 2250,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [1974, 4408, 3],
+      "to": [2510, 10019, 0],
+      "menu": "Climb-up Ladder",
+      "id": 10194,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [2601, 3425, 0],
+      "to": [2614, 3440, 0],
+      "menu": "Travel to platform Row boat",
+      "id": 30376,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [2452, 4477, 0],
+      "to": [2461, 4356, 0],
+      "menu": "Use Raw chicken -> Chicken Shrine",
+      "id": 12093,
+      "rows": 2,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [2795, 9338, 0],
+      "to": [2799, 9340, 0],
+      "menu": "Search Bookcase",
+      "id": 2911,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [2809, 9314, 0],
+      "to": [2809, 9313, 0],
+      "menu": "Open Ancient Gate",
+      "id": 2923,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [3271, 2464, 0],
+      "to": [3288, 8868, 1],
+      "menu": "Climb Steps",
+      "id": 57904,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [2590, 7818, 0],
+      "to": [2590, 7819, 0],
+      "menu": "Open Chained door",
+      "id": 61840,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [2593, 7807, 0],
+      "to": [2593, 7806, 0],
+      "menu": "Open Jovkai door",
+      "id": 61822,
+      "rows": 2,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [2603, 7817, 0],
+      "to": [2604, 7817, 0],
+      "menu": "Open Vitur door",
+      "id": 61836,
+      "rows": 2,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "transports",
+      "from": [2657, 9875, 0],
+      "to": [2664, 9876, 0],
+      "menu": "Talk-to Winelda",
+      "id": 3447,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "agility_shortcuts",
+      "from": [2076, 9203, 0],
+      "to": [2082, 9203, 0],
+      "menu": "Squeeze-through Crevice",
+      "id": 60146,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "agility_shortcuts",
+      "from": [2668, 7837, 0],
+      "to": [2666, 7837, 0],
+      "menu": "Crawl-through Bush",
+      "id": 40787,
+      "removed": "the game refuses it or leads elsewhere, also with every level at 99, every quest finished and the items the source names in the bag"
+    },
+    {
+      "table": "agility_shortcuts",
+      "from": [2874, 3127, 0],
+      "to": [2874, 3133, 0],
+      "menu": "Swim-to Strong Tree",
+      "id": 17074,
+      "newMenu": "Grapple Strong Tree"
+    },
+    {
+      "table": "agility_shortcuts",
+      "from": [2874, 3133, 0],
+      "to": [2874, 3127, 0],
+      "menu": "Swim-to Strong Tree",
+      "id": 17074,
+      "newMenu": "Grapple Strong Tree"
     },
     {
       "table": "transports",
@@ -4132,30 +4516,6 @@
       "menu": "Chop Thick vine",
       "id": 30646,
       "added": { "items": "AXE=1", "ticks": 4 }
-    },
-    {
-      "table": "transports",
-      "from": [2412, 3060, 0],
-      "to": [2404, 9415, 0],
-      "menu": "Enter Smoky cave",
-      "id": 30176,
-      "added": { "ticks": 1 }
-    },
-    {
-      "table": "transports",
-      "from": [3682, 3717, 0],
-      "to": [3682, 3715, 0],
-      "menu": "Climb Decaying trunk",
-      "id": 31842,
-      "added": { "ticks": 3 }
-    },
-    {
-      "table": "transports",
-      "from": [3682, 3715, 0],
-      "to": [3682, 3717, 0],
-      "menu": "Climb Decaying trunk",
-      "id": 31842,
-      "added": { "ticks": 3 }
     }
   ]
 }

@@ -6,6 +6,9 @@
 const { CHARACTER_DESIGN_GROUP, FINE_UNITS_PER_TILE, HEADING_ANGLE, PLAN_ACTIVE, PLAN_SLICE, PLAN_TURN_MS, SAIL_CHECK_TICKS, SAIL_MAX_REPLANS, SAIL_REACHED_TILES, SAIL_REPLAN_TICKS, SAIL_STALL_TICKS, chebyshev, fail, headingToward, ok, runPlanning } = require("../../runtime/PlayerActions.PlayerSdk").shared;
 const { travelFor } = require("../../runtime/Sdk.PlayerSdk").shared;
 
+/** Whether a boat on `here` has come level with `to`, or gone by it, on the leg from `from`. */
+const sailedPast = (here, from, to) => (here.x - to.x) * (to.x - from.x) + (here.y - to.y) * (to.y - from.y) >= 0;
+
 // Installed on PlayerActions by PlayerActions.PlayerSdk.js, which holds the class, its state and its shared helpers.
 class ActionsActionsGettingAbout {
   /**
@@ -125,17 +128,20 @@ class ActionsActionsGettingAbout {
       if (this.sdk.client.read.tick() >= deadline) return fail("timeout", `Sailing timed out at (${here.x}, ${here.y}), destination (${x}, ${y})`);
       stalledFor = lastTile && here.x === lastTile.x && here.y === lastTile.y && boat.moveMode !== 0 ? stalledFor + SAIL_CHECK_TICKS : 0;
       lastTile = here;
-      if (!route || stalledFor >= SAIL_STALL_TICKS || this.sdk.client.read.tick() - routeAt >= SAIL_REPLAN_TICKS) {
-        if (route && stalledFor >= SAIL_STALL_TICKS && ++replans > SAIL_MAX_REPLANS) return fail("aground", `The boat makes no headway at (${here.x}, ${here.y})`);
+      const stalled = stalledFor >= SAIL_STALL_TICKS;
+      if (!route || stalled || this.sdk.client.read.tick() - routeAt >= SAIL_REPLAN_TICKS) {
+        if (route && stalled && ++replans > SAIL_MAX_REPLANS) return fail("aground", `The boat makes no headway at (${here.x}, ${here.y})`);
         const planned = this.sdk.client.queries.planSail(x, y, { tolerance: Math.max(0, tolerance - 1) });
         if (planned.result === "not-aboard") return fail("not_aboard", "Not aboard a boat");
         if (planned.result !== "planned") return fail("cant_reach", `No way over open water from (${here.x}, ${here.y}) to (${x}, ${y}): ${planned.reason}`);
-        route = planned;
+        // Held up against something: this route's first turns may be a tile or two away and are what gets it clear, so each is sailed past.
+        route = { waypoints: [here, ...planned.waypoints], close: Boolean(route) && stalled };
         routeAt = this.sdk.client.read.tick();
-        next = 0;
+        next = 1;
         stalledFor = 0;
       }
-      while (next < route.waypoints.length - 1 && chebyshev(here, route.waypoints[next]) <= SAIL_REACHED_TILES) next++;
+      while (next < route.waypoints.length - 1 && (route.close ? sailedPast(here, route.waypoints[next - 1], route.waypoints[next])
+        : chebyshev(here, route.waypoints[next]) <= SAIL_REACHED_TILES)) next++;
       const heading = headingToward(here, route.waypoints[next]);
       if ((Math.round(boat.heading / HEADING_ANGLE) & 15) !== heading) this.sdk.client.write.setHeading(heading);
       // With the sails down (stopped, e.g. after an earlier sailTo) a heading only turns the boat: set them.

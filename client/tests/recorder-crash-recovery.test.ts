@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { FrameRecorder } from "../common/debug/FrameRecorder";
-import { SAVE_EVERY_MS, startCrashRecovery, type CrashDeps, type CrashStore } from "../common/debug/RecorderPersistence";
+import { crashStore, SAVE_EVERY_MS, startCrashRecovery, type CrashDeps, type CrashStore } from "../common/debug/RecorderPersistence";
 import { RenderStats } from "../game/render/RenderStats";
 
 function frame(r: FrameRecorder, start: number, maps = 9) {
@@ -22,13 +22,19 @@ function frame(r: FrameRecorder, start: number, maps = 9) {
 function browser() {
     let saved: Awaited<ReturnType<CrashStore["get"]>>;
     let flag: string | null = null;
+    /** Awaited by each write before it lands. */
+    const disk = { ready: Promise.resolve() };
     const visit = (session: string, clock = { now: 0 }) => {
         const listeners = new Map<string, (e: Event) => void>();
         let tick = () => {};
         let hidden = false;
         const deps: CrashDeps = {
             // Stored as IndexedDB would: a structured clone, not the live arrays.
-            store: { get: async () => saved && structuredClone(saved), put: async s => { saved = structuredClone(s); } },
+            store: {
+                get: async () => saved && structuredClone(saved),
+                put: async s => { const copy = structuredClone(s); await disk.ready; saved = copy; },
+                delete: async () => { saved = undefined; },
+            },
             flag: { get: () => flag, set: s => { flag = s; }, clear: () => { flag = null; } },
             events: { addEventListener: (type: string, fn: any) => listeners.set(type, fn) },
             hidden: () => hidden,
@@ -46,7 +52,7 @@ function browser() {
         };
     };
     const edit = (fn: (s: typeof saved) => typeof saved) => { saved = fn(saved); };
-    return { visit, edit };
+    return { visit, edit, disk, stored: () => saved?.session };
 }
 
 const flush = () => new Promise(resolve => setTimeout(resolve, 0));
@@ -119,6 +125,130 @@ test("leaving for the background saves at once and says so; nothing is written w
     await second.started;
     assert.equal(second.recorder.crashed!.hidden, true);
     assert.ok(!second.recorder.crashed!.trace().traceEvents.some(e => e.args?.loadedMaps === 99));
+});
+
+/** A visit "a" that was killed, and the visit "b" that is offered its copy. */
+async function afterCrash() {
+    const b = browser();
+    const first = b.visit("a");
+    await first.started;
+    frame(first.recorder, 0);
+    first.tick();
+    await flush();
+    const second = b.visit("b");
+    await second.started;
+    frame(second.recorder, 0);
+    assert.equal(b.stored(), "a");
+    return { ...b, second, crashed: second.recorder.crashed! };
+}
+
+test("discarding a crash removes the stored copy too", async () => {
+    const { stored, second, crashed } = await afterCrash();
+    const done = crashed.discard();
+    assert.equal(second.recorder.crashed, undefined, "gone from the widget at once");
+    await done;
+    assert.equal(stored(), undefined);
+    second.tick();
+    await flush();
+    assert.equal(stored(), "b", "this visit is still kept");
+});
+
+test("a discard during a write neither brings the crash back nor drops this visit's copy", async () => {
+    const { stored, disk, second, crashed } = await afterCrash();
+    let land = () => {};
+    disk.ready = new Promise(resolve => { land = resolve; });
+    second.tick();
+    const done = crashed.discard();
+    second.tick(); // skipped: one change at a time
+    await flush();
+    assert.equal(stored(), "a", "the write is still on its way");
+    land();
+    await done;
+    assert.equal(stored(), "b");
+});
+
+test("a discard after a failed write still removes the crash", async () => {
+    const { stored, disk, second, crashed } = await afterCrash();
+    disk.ready = Promise.reject(new Error("full"));
+    disk.ready.catch(() => {});
+    second.tick();
+    await crashed.discard();
+    assert.equal(stored(), undefined);
+});
+
+/** As much of IndexedDB as the store uses. `lose()` closes the connection as a browser does; `fail` breaks the next calls. */
+function fakeIndexedDb() {
+    const rows = new Map<string, unknown>();
+    const state = { opened: 0, failOpen: 0, abort: 0 };
+    let connection: any;
+    const later = (fn: () => void) => setTimeout(fn, 0);
+    const factory = {
+        open: () => {
+            const request: any = {};
+            state.opened++;
+            later(() => {
+                if (state.failOpen > 0) { state.failOpen--; request.error = new Error("open"); return request.onerror(); }
+                let closed = false;
+                connection = request.result = {
+                    close: () => { closed = true; },
+                    transaction: () => {
+                        if (closed) throw new Error("InvalidStateError");
+                        const transaction: any = {};
+                        const call = (fn: () => unknown) => {
+                            const result: any = {};
+                            later(() => {
+                                if (state.abort > 0) { state.abort--; transaction.error = new Error("abort"); return transaction.onabort(); }
+                                result.result = fn();
+                                transaction.oncomplete();
+                            });
+                            return result;
+                        };
+                        return Object.assign(transaction, { objectStore: () => ({
+                            get: (key: string) => call(() => rows.get(key)),
+                            put: (value: unknown, key: string) => call(() => { rows.set(key, value); }),
+                            delete: (key: string) => call(() => { rows.delete(key); }),
+                        }) });
+                    },
+                };
+                request.onsuccess();
+            });
+            return request;
+        },
+    } as unknown as IDBFactory;
+    return { factory, state, lose: (notified: boolean) => { connection.close(); if (notified) connection.onclose?.(); } };
+}
+const record = (session: string) => ({ session }) as any;
+
+test("the stored copy survives a connection that closes or fails", async () => {
+    const { factory, state, lose } = fakeIndexedDb();
+    state.failOpen = 1;
+    const store = crashStore(factory);
+    await assert.rejects(store.get(), /open/);
+    await store.put(record("a"));
+    assert.equal(state.opened, 2, "a failed open is not kept");
+    assert.equal((await store.get())!.session, "a");
+    assert.equal(state.opened, 2, "a working one is");
+    for (const notified of [true, false]) {
+        lose(notified);
+        await store.put(record(`${notified}`));
+        assert.equal((await store.get())!.session, `${notified}`, "written on a new connection");
+    }
+    assert.equal(state.opened, 4);
+    lose(false);
+    await store.delete();
+    assert.equal(await store.get(), undefined);
+});
+
+test("a write the browser aborts is reported, and the next one works", async () => {
+    const { factory, state } = fakeIndexedDb();
+    const store = crashStore(factory);
+    state.abort = 1;
+    await assert.rejects(store.put(record("a")), /abort/);
+    assert.equal(await store.get(), undefined);
+    await store.put(record("b"));
+    state.abort = 2; // the retry fails as well
+    await assert.rejects(store.put(record("c")), /abort/);
+    assert.equal((await store.get())!.session, "b");
 });
 
 test("the analyzer shows how the session grew", () => {

@@ -202,7 +202,7 @@ const REASONS = Object.freeze({
   "queries.maxHit": "derived from read.prayerActive, read.level, queries.strengthBonus",
   "queries.measure": "a rule over constants, the cache and the map (no live read)",
   "queries.movementBlocked": "derived from read.frozen, queries.onCooldown",
-  "queries.planSail": "derived from queries.getWorldEntities, the static deck map (boats.json), the sailable-sea rule",
+  "queries.planSail": "derived from queries.getWorldEntities, the static deck map (boats.json), the sailable-sea rule, the hazards' scenery on the map (SeaHazards.PlayerSdk.js)",
   "queries.planTravel": "derived from read.player",
   "queries.unmetRequirements": "derived from read.player",
   "queries.questStates": "derived from read.getVarp, read.getVarbit",

@@ -2635,6 +2635,16 @@ test("a mark of grace is rolled when a lap is completed, and lasts 10 minutes fo
   assert.ok(draynor.marks.tiles.some((tile) => tile[0] === x && tile[1] === y && tile[2] === z), "on one of the course's mark tiles");
 });
 
+test("a lap of the Gnome Stronghold or Barbarian Outpost course can leave a mark on its one tile (Wiki: since 8 May 2024)", () => {
+  for (const [key, level, at] of [["gnome", 1, [2486, 3421, 2]], ["barbarian", 35, [2532, 3547, 1]]]) {
+    const { marks, beforeLast } = lapWithMarkRolls(key, createPlayer(3200, 3200, 0, level), [0]);
+    assert.equal(beforeLast, 0, key);
+    assert.deepEqual(marks.map(({ position }) => [position.getX(), position.getY(), position.getZ()]), [at], key);
+    assert.deepEqual([0.24, 0.26].map((roll) => markCount(key, level + 19, [roll])), [1, 0], `${key}: one in four`);
+    assert.deepEqual([0.04, 0.06].map((roll) => markCount(key, level + 20, [roll])), [1, 0], `${key}: a fifth of it 20 levels over`);
+  }
+});
+
 test("every course's loot tracker source is the cache's entry for it (enum 4976)", () => {
   const sources = CacheDefinitions.getEnumValues(4976);
   // The enum's names for courses this server names otherwise.

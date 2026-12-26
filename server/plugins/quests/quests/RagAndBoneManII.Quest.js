@@ -38,6 +38,7 @@ module.exports = function registerRagAndBoneManIIQuest(api) {
     completionValue: STAGE_COMPLETE,
     questPoints: 1,
     completionJingleId: 152, // quest complete 1 (tick 5697)
+    completionJingleLengthMs: 6325,
     xpRewards: [{ skillId: Skill.PRAYER.getIndex(), amount: PRAYER_XP, label: "Prayer" }],
     otherRewards: ["A Ram Skull Helm", "A Bonesack"],
     scrollItemId: ItemIdentifiers.RAM_SKULL_HELM,

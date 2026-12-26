@@ -4,7 +4,7 @@
  * The words come from the "Prying Times" transcript page; this plugin supplies the
  * variant selector for 'Squawking' Steve Beanie, the prose-condition answers, the
  * ledger-table and crate interactions, the crowbar hand-out from Thurgo, the drink
- * troll, the journal and the rewards.
+ * troll, the rewards, and the journal (../pryingtimes/Journal, as RSProx 3455 sends it).
  *
  * Stages (varbit 18317 "quest_pry", varp 4960 bits 0-6; the Wiki lists no values, so
  * the quest-helper stage map is the authority, corroborated in-cache by the cargo
@@ -48,6 +48,7 @@
  *   Steve has no post-quest variant, so a completed player replays the "subsequent" one.
  */
 const { holdsHammer } = require("../../items/Hammers");
+const { journalLines } = require("../pryingtimes/Journal.PryingTimes");
 
 module.exports = function registerPryingTimesQuest(api) {
   const {
@@ -837,96 +838,7 @@ module.exports = function registerPryingTimesQuest(api) {
   // ==========================================================================
 
   function buildJournal(player, questHandle) {
-    const stage = questHandle.getStage(player);
-    if (stage >= STAGE_COMPLETE) {
-      return [
-        "<str>Steve Beanie sent me to collect a crate of 'pirate looty'</str>",
-        "<str>from Port Sarim, then had Thurgo forge me a crowbar.</str>",
-        "<str>I tested it on a crate of grog (and met a drink troll),</str>",
-        "<str>told Steve, and opened his crate full of crowbars.</str>",
-        "",
-        "<col=ff0000>QUEST COMPLETE!</col>",
-      ];
-    }
-    if (stage >= STAGE_OPEN_CRATE) {
-      return [
-        "<str>Steve said I can take as many crowbars as I like.</str>",
-        "",
-        "I should open the <col=800000>crate</col> next to Steve.",
-      ];
-    }
-    if (stage >= STAGE_TEST_KEY) {
-      if (drankStout(player)) {
-        return [
-          "<str>I sampled the fish bladder stout from the sealed crate</str>",
-          "<str>north-west of The Pandemonium and a drink troll attacked.</str>",
-          "",
-          "I should tell <col=800000>Steve Beanie</col> the 'key' works, then open",
-          "the crate next to him.",
-        ];
-      }
-      if (held(player, STOUT_ITEM_ID)) {
-        return [
-          "<str>The sealed crate held a bottle of fish bladder stout.</str>",
-          "",
-          "I should drink it back at the crate on deck, then tell",
-          "<col=800000>Steve Beanie</col> on The Pandemonium.",
-        ];
-      }
-      return [
-        "<str>Steve wants the crowbar tested before it is used on his looty.</str>",
-        "",
-        "I should find the <col=800000>sealed crate</col> north-west of The",
-        "<col=800000>Pandemonium</col> and pry it open with the crowbar.",
-      ];
-    }
-    if (stage >= STAGE_HAS_CROWBAR) {
-      return [
-        "<str>Thurgo made me a crowbar out of my steel bar.</str>",
-        "",
-        "I should show the <col=800000>crowbar</col> to <col=800000>Steve Beanie</col>",
-        "on The Pandemonium.",
-      ];
-    }
-    if (stage >= STAGE_TOLD_STEVE) {
-      return [
-        "<str>Steve wants a 'special key' to open his crate of looty.</str>",
-        "",
-        "I should ask <col=800000>Thurgo</col> near Mudskipper Point to make",
-        "a crowbar. He needs a <col=800000>hammer</col>, a <col=800000>steel bar</col>",
-        "and a <col=800000>redberry pie</col>.",
-      ];
-    }
-    if (stage >= STAGE_DELIVERED) {
-      return [
-        "<str>I delivered the crate of looty to The Pandemonium.</str>",
-        "",
-        "I should let <col=800000>Steve Beanie</col> know.",
-      ];
-    }
-    if (stage >= STAGE_ACCEPTED) {
-      if (!steveLogWritten(player)) {
-        return [
-          "<str>Steve wants to write his courier task in my captain's log.</str>",
-          "",
-          "I need my <col=800000>captain's log</col> for him.",
-        ];
-      }
-      return [
-        "<str>Steve Beanie gave me a pirate looty delivery task.</str>",
-        "",
-        "I should collect the <col=800000>crate of looty</col> from the ledger",
-        "table in <col=800000>Port Sarim</col> and deposit it at the ledger",
-        "table on <col=800000>The Pandemonium</col>.",
-      ];
-    }
-    return [
-      "I can start this quest by talking to <col=800000>'Squawking' Steve",
-      "Beanie</col> in <col=800000>The Pandemonium</col> pub.",
-      "",
-      "I need level 30 Smithing, level 12 Sailing and to have completed",
-      "<col=800000>The Knight's Sword</col>.",
-    ];
+    return journalLines(questHandle.getStage(player));
   }
 
   function grantReward(player) {
@@ -957,6 +869,12 @@ module.exports = function registerPryingTimesQuest(api) {
     varbitId: VARBIT_STAGE,
     startedValue: STAGE_ACCEPTED,
     completionValue: STAGE_COMPLETE,
+    completionJingleId: 152,
+    completionJingleLengthMs: 6325,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
+    scrollItemId: CROWBAR_ITEM_ID,
+    rewardOrder: ["xp", "other", "item"],
     questPoints: 1,
     xpRewards: [
       { skillId: Skill.SAILING.getIndex(), amount: SAILING_XP, label: "Sailing" },
@@ -964,8 +882,9 @@ module.exports = function registerPryingTimesQuest(api) {
     ],
     rewardItemId: SAWMILL_COUPON_ITEM_ID,
     rewardItemLabel: "25 Sawmill coupons (oak)",
-    otherRewards: ["Access to charting forgotten drinks"],
+    otherRewards: ["Access to charting forgotten", "drinks"],
     buildJournal,
+    journalAsSent: true,
     onReward: grantReward,
   });
 

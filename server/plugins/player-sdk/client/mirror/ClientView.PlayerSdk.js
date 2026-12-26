@@ -63,7 +63,7 @@ const SENDER_METHODS = Object.freeze({
   sendDeleteIgnore: "event", sendShowClanChatOptions: "event", sendToggle: "event",
   sendWorldMapPosition: "event", toggleWorldMap: "event", closeWorldMap: "event", worldMapLocation: "event",
   sendEnableNoclip: "event", sendSystemUpdate: "event", sendLogout: "event", sendExit: "event",
-  sendURL: "event", sendUrlOpen: "event", holdBusyModal: "event", setBusyModal: "event",
+  sendUrlOpen: "event", holdBusyModal: "event", setBusyModal: "event",
   // Reads of the sender's own state.
   constructor: "query", getCameraState: "query", getChatboxGroupId: "query", getChatboxOwner: "query",
   getInterruptibleInterfaceOpens: "query", getSubInterfaceAt: "query", getVarbit: "query", getVarp: "query",
@@ -89,6 +89,11 @@ const ALSO_LOGGED = new Set([
 ]);
 
 const tracked = new WeakMap();
+
+// The client scripts that open something to type into: a count (108), a name (109), text (110) and the search (750).
+const COUNT_BOX_SCRIPT = 108;
+const SEARCH_BOX_SCRIPT = 750;
+const INPUT_BOX_SCRIPTS = new Set([COUNT_BOX_SCRIPT, 109, 110, SEARCH_BOX_SCRIPT]);
 
 const emptyClientLog = () => ({ varbits: {}, varps: {}, interfaces: [], graphics: [], interactionModes: [] });
 
@@ -264,6 +269,18 @@ function track(player, World) {
     state.running = player.isRunningReturn?.() === true;
     state.weightKg = Number(player.getWeightKg?.() ?? 0); // the run orb packet carries the carried weight
   };
+  // A script that opens a chatbox input box or the item search, its kind and question first: kept beside the action
+  // it asks for.
+  const inputBox = (script, question) => {
+    if (!INPUT_BOX_SCRIPTS.has(script)) return;
+    const kind = script === COUNT_BOX_SCRIPT ? "amount" : script === SEARCH_BOX_SCRIPT ? "search" : "text";
+    const box = { kind, question: String(question ?? "") };
+    state.inputBox = box;
+    // Content arms the action before or after sending the box, in the same synchronous handler.
+    queueMicrotask(() => {
+      box.action = kind === "amount" ? player.getEnteredAmountAction?.() : player.getEnteredSyntaxAction?.();
+    });
+  };
   // `record` updates the mirror before the real method runs.
   const records = {
     sendMessage: (message) => {
@@ -329,9 +346,11 @@ function track(player, World) {
       id: projectileId, from: describe(start), to: describe(end), speed, startHeight, endHeight,
       target: describe(lockon), tick: tick(),
     }, MAX_VISUALS),
+    sendClientScript: (script, question) => inputBox(script, question),
+    sendInterfaceScript: (script, args) => inputBox(script, args?.[0]),
     sendEnterAmountPrompt: (title) => { state.prompt = { kind: "amount", title }; },
     sendEnterInputPrompt: (title) => { state.prompt = { kind: "text", title }; },
-    abortInputPrompt: () => { state.prompt = null; },
+    abortInputPrompt: () => { state.prompt = null; state.inputBox = null; },
     // The packet is built from the menu's title, its first 18 item ids and their labels.
     sendCreationMenu: (menu) => {
       const items = (menu?.getItems?.() ?? []).filter((id) => Number.isInteger(id)).slice(0, 18);

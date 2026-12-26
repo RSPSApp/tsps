@@ -30,6 +30,13 @@ test("a player who flicks goes by whose turn is next, and takes the hardest when
   assert.equal(worst(foes(2, 0), false), "magic", "one who does not flick keeps the hardest up");
 });
 
+test("between Jad's blows one who flicks is free to pray against his healers", () => {
+  const foes = [foe(JAD, 8), foe(HURKOT, 1)];
+  assert.equal(worst(foes, true), "melee", "what he does from afar his wind-up tells");
+  assert.equal(worst(foes, false), "magic");
+  assert.equal(worst([foe(JAD, 1), foe(HURKOT, 1)], true), "melee");
+});
+
 test("a monster's turn is counted from the last blow it was seen to strike, not from a flinch", () => {
   const visit = {};
   const zek = (animation, animationTick) => ({ index: 7, animation, animationTick });
@@ -61,6 +68,26 @@ test("it steps off a mage that would bite, onto a free tile", () => {
 
 test("the turn that decides the cave: his wind-ups are watched for", () => {
   assert.deepEqual(Object.values(animations).map(({ style, watched }) => [style, watched]).sort(), [["magic", true], ["ranged", true]]);
+});
+
+test("one challenge of TzHaar-Ket-Rak after another, each the hardest it may enter, up to six Jads at once", async (t) => {
+  const params = { boss: "jaltok-jad", skill: "expert", kills: 6 };
+  const s = await bossScenario(t, { at: [2544, 5111], seed: 1, params, passes: [[2545, 5110]], respawns: false });
+  let most = 0;
+  let rewarded = 0;
+  const run = await s.runScript("boss_fighter", params, {
+    maxTicks: 12000,
+    until: ({ client: { read } }) => {
+      most = Math.max(most, read.getNearbyNpcs({ radius: 64 }).filter(({ name }) => name === "JalTok-Jad").length);
+      rewarded = Math.max(rewarded, read.countInventoryItems(/^tokkul$/i));
+      return false;
+    },
+  });
+  s.clear();
+  assert.equal(run.status, "finished", run.logs.join("\n"));
+  assert.equal(most, 6);
+  assert.ok(rewarded > 0, "it was paid in TokKul");
+  for (let n = 1; n <= 6; n++) assert.ok(s.player.getAttribute(`tzhaar-ket-rak:challenge-${n}-completions`) >= 1, `challenge ${n}`);
 });
 
 test("after the cape it packs again at the bank outside and goes back in", async (t) => {

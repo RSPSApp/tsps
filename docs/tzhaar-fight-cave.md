@@ -241,6 +241,9 @@ rule for a healer letting go, which they do not contradict often enough to chang
   `sdk.data.server.bossFight("TzTok-Jad")`.
 - An expert prays by their turns: each monster strikes every 4 ticks from the last blow it was seen to strike, so the prayer
   up is the one against whoever is next. The average and learner kits keep the hardest hitter's up and die about waves 45 and 31.
+- TzHaar-Ket-Rak's Challenges are `boss: "jaltok-jad"`: he is asked for the hardest challenge the player may enter, and a win
+  is the game's own "Challenge duration" line. An expert puts the prayer against a Jad up for the one tick it counts and
+  protects from the healers' melee in between. Facts: `tzhaarketrak/Facts.TzHaarKetRak.js`.
 
 ## Not covered
 

@@ -37,6 +37,8 @@ function freshCaves() {
 const REVENANTS = require("../data/definitions/npc-spawns.json").filter(({ name, x, y }) => /^Revenant /.test(name) && x >= 3136 && x <= 3271 && y >= 10036 && y <= 10249).map(({ x, y }) => [x, y]);
 
 const FIGHTS = {
+  // The first of TzHaar-Ket-Rak's Challenges; all six are in boss-fighter-waves.test.cjs.
+  "jaltok-jad": { at: [2544, 5111], passes: [[2545, 5110]] },
   // All 63 waves of the Fight Cave, from outside it.
   "tztok-jad": { at: [2440, 5170], maxTicks: 6500 },
   zalcano: { at: [3283, 6058], maxTicks: 3000, team: 4 },

@@ -17,6 +17,7 @@ function describeEncounters({ npcIds }) {
 }
 
 module.exports = {
+  bossFight: (core) => require("./tzhaarketrak/Facts.TzHaarKetRak").factsOf(core, require("./data/tzhaar-ket-rak.json")),
   name: "TzHaarKetRak",
   description: "Adds TzHaar-Ket-Rak's Challenges: fights against one to six JalTok-Jads, their rewards and a scoreboard.",
   members: true,

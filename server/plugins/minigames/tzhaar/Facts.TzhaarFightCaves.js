@@ -20,7 +20,7 @@ function factsOf({ core, bounds, exit, entrance, wait }) {
     lair: { ...bounds, z: 0 },
     centre: [wait.x, wait.y, 0],
     entrance: { object: entrance, tile: [exit.x, exit.y, 0], options: { public: "Enter" } },
-    animations: { 2652: { style: "ranged", landsAfter: JAD_TELL_TICKS, watched: true }, 2656: { style: "magic", landsAfter: JAD_TELL_TICKS, watched: true } },
+    animations: { 2652: { style: "ranged", landsAfter: JAD_TELL_TICKS, watched: true, flick: true }, 2656: { style: "magic", landsAfter: JAD_TELL_TICKS, watched: true, flick: true } },
     horde: {
       // In the order to kill them: what drains prayer, then what shoots, what heals, and the slow one everybody prays against. `close`: what
       // it does to a player beside it instead. `blows`: the animations of its turns, `every` so many ticks.
@@ -32,10 +32,9 @@ function factsOf({ core, bounds, exit, entrance, wait }) {
         ...kind([N.YT_MEJKOT, N.YT_MEJKOT_2], { order: 4, uses: "melee", blows: [2637, 2639], every: 4 }),
         ...kind([N.KET_ZEK, N.KET_ZEK_2], { order: 5, uses: "magic", close: "melee", blows: [2644, 2647], every: 4 }),
         // His healers: one blow each draws them off him.
-        ...kind([N.YT_HURKOT], { order: 0, uses: "melee", draw: true }),
+        ...kind([N.YT_HURKOT], { order: 0, uses: "melee", draw: true, blows: [2637, 2639], every: 4 }),
         ...kind([N.TZTOK_JAD], { order: 6, uses: "magic", close: "melee", last: true }),
       },
-      wave: "Wave: ",
     },
   };
 }

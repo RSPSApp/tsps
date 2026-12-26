@@ -25,10 +25,11 @@ const styleOf = (monster, tiles) => (tiles <= 1 && monster.close ? monster.close
 
 /**
  * The style to pray against: of what is on the player and can reach it, the hardest hitter's; null with nothing near. A player who
- * `flicks` goes by their turns: only what strikes next counts (`waits`: the ticks until its next blow), and the hardest of those.
+ * `flicks` goes by their turns: only what strikes next counts (`waits`: the ticks until its next blow), and the hardest of those; the
+ * last one shows what it does from afar by its wind-up (a cue), and between those the prayer is free for the others.
  */
 function worst(foes, flicks = false) {
-  const near = foes.filter(({ monster, tiles, onMe, sees }) => onMe && sees !== false && tiles <= (monster.uses === "melee" ? COMES_CLOSE : SHOOTS_FROM));
+  const near = foes.filter(({ monster, tiles, onMe, sees }) => onMe && !(flicks && monster.last && tiles > 1) && sees !== false && tiles <= (monster.uses === "melee" ? COMES_CLOSE : SHOOTS_FROM));
   const soonest = flicks ? Math.min(...near.map(({ waits = 0 }) => waits)) : Infinity;
   const [hardest] = near.filter(({ waits = 0 }) => waits <= soonest).sort((a, b) => b.hits - a.hits || a.tiles - b.tiles);
   return hardest ? styleOf(hardest.monster, hardest.tiles) : null;
@@ -90,20 +91,22 @@ function turn(ctx, onMap, skill, fight, random = Math.random) {
   if (me.hitpoints <= 0) return;
   const boss = fight.placed(sdk, onMap);
   const all = foesOf(sdk, state, boss, me, tick);
-  const dead = all.find(({ npc, monster }) => monster.last && npc.hitpoints <= 0);
-  if (dead && visit.killedAt === -Infinity) {
+  // Over with the last one's death, or when the game says so (`over`).
+  const chat = read.getChat({ limit: 10 });
+  visit.since ??= chat.at(-1)?.serial ?? -1;
+  const { over } = boss.horde;
+  const beaten = over ? chat.some(({ serial, text }) => serial > visit.since && text.startsWith(over)) : all.some(({ npc, monster }) => monster.last && npc.hitpoints <= 0);
+  if (beaten && visit.killedAt === -Infinity) {
     state.kills += 1;
     visit.killedAt = tick;
     visit.leaving = params.kills > 0 && state.kills >= params.kills ? fight.DONE : fight.KILLED;
     log(`Kill ${state.kills}: ${boss.name}`);
   }
   const foes = all.filter(({ npc }) => npc.hitpoints > 0);
-  const wave = read.getChat({ limit: 10 }).findLast(({ text }) => text.includes(boss.horde.wave))?.text.match(/(\d+)/g)?.at(-1);
-  if (wave) visit.wave = Number(wave);
   Cues.remember(visit.memory, boss, { tick, myIndex: me.index, projectiles: [], graphics: [], me, bodies: foes.map(({ npc }) => npc) }, skill, random);
   const { style: own, distance = 1 } = queries.attackReach(read.self());
   const last = foes.find(({ monster }) => monster.last);
-  const cue = Cues.incomingStyle(visit.memory, boss, tick) ?? (last ? visit.memory.last : null);
+  const cue = Cues.incomingStyle(visit.memory, boss, tick) ?? (last && !skill.flicks ? visit.memory.last : null);
   fight.pray(sdk, state, { style: foes.length ? cue ?? worst(foes, skill.flicks) : null, fighting: foes.length > 0 }, own, skill);
 
   // It keeps more in hand than the hardest blow of what it does not pray against.

@@ -53,7 +53,8 @@ class QueriesDataSkilling {
    * with how many tiles across), the `golem` that mends it, its id once `fallen`, what `empowers` a throw, its `range` and when the shockwave comes.
    * `horde` is a fight against waves of mixed monsters (npc "TzTok-Jad", the Fight Cave): the `monsters` by id, each with the `order` to kill
    * them in, the style it `uses` and what it does to a player `close` to it, the animations of its `blows` and how many ticks lie between
-   * them (`every`), whether one blow is to `draw` it off the boss and which is the `last`; and how a `wave` is announced. An animation that is
+   * them (`every`), whether one blow is to `draw` it off the boss and which is the `last`; `over` is how the game says it is won, where
+   * that is not the last one's death. An entrance may be an `npc` to ask, with a `menu` of what there is to go into. An animation that is
    * `watched` is one nobody misses.
    * `reward` is what pays for the rounds of an activity: the object, its option, the varbit of what is owed and the tool it is searched with. `cove` is
    * Tempoross's (npc "Tempoross"), its tiles on the chart every crew has its own copy of: the `islands`, `tethers` and `crates`, what the `hud` script's

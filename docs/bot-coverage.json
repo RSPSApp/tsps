@@ -1188,7 +1188,19 @@
       "covers": [
         "Minigames/Pyramid Plunder"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/pyramid_plunder_solo.json",
+        "server/plugins/bots/plans/default/default-pyramid_plunder.json"
+      ],
+      "tests": [
+        "server/tests/pyramid-plunder-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-26",
+        "result": "On a local server a plan bot walked from Lumbridge, played two rounds in a row to room 8 for 14 and 12 artefacts, and banked and restocked after each."
+      },
+      "notes": "About one round in twenty ends in room 7 on unlucky locks. Before it restocked it died of poison and wounds within seven rounds (4 of 4 runs); since then no death in more than 50 runs of 15 rounds. Needs the content fix in fix/pyramid-plunder-time-up-crossing: without it a player whose time runs out on the trap can be stranded."
     },
     {
       "id": "rogues-den",

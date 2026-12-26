@@ -1,0 +1,10 @@
+{
+  "item": "Quests/Mourning's End Part II",
+  "note": "2026-12-26, branch wip/quest-gaps: the Temple of Light light puzzle is now simulated instead of skipping straight to the altar door on a dispenser reset. Pillars take mirrors (rotated through interface 635, with the pre-placed mirrors at 1_1, 1_13 and 1_b fixed in place) and coloured and fractured crystals; beams are traced per pillar contents across all three floors from the cache's beam varbits, with the green and magenta crystals fused into 2_10 and 3_2; light doors open for the complementary colour; and the final pillar lights the black altar door only when its east, north and south arms join into white. The dispenser holds the earned set less what is carried or placed, its lever resets the pillars, and the five chests give their mirrors and crystals once per player behind their parts varbits. The rope alcove, low walls and wall supports are scripted, searching the blackened crystal shows its detail, puzzle state is per player and survives relog, and saves already past the puzzle keep the solved temple. Evidence: cache placements and varbits, Quest Helper's pillar conditions, and the Wiki chest solutions, all replayed against the trace engine; no recording plays the puzzle (960001 passes through it unrecorded), so the dispenser's menu labels, the magenta crystal's identity, the crystal search text, landing tiles and the fall-not-killing are Ours. Unsourced borrowed lines were removed after the first test run (silent, or the item's own examine); the placed-crystal line is Quest Helper's live widget text. First run in a clean checkout: 5 pass, 2 fail on a placement bug since fixed; not re-run here. Not verified by running the test file in this session.",
+  "implementedIn": [
+    "server/plugins/quests/mourningsendpartii/LightBeams.MourningsEndPartII.js",
+    "server/plugins/quests/mourningsendpartii/LightPuzzle.MourningsEndPartII.js",
+    "server/plugins/quests/quests/MourningsEndPartII.Quest.js",
+    "server/tests/mournings-end-part-ii-light-puzzle.test.cjs"
+  ]
+}

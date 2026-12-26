@@ -203,7 +203,7 @@ six: 1 at [t12806](https://rsprox.com/recordings/6a25e3c85741436da4ddc61d997041b
 Leaving a talk before one of these lines changes nothing. The step to 12 is not in the table: it comes after a line, behind a fade
 ("Duffy's team leaves for the cave", above). Covered by `server/tests/tale-of-the-righteous-stages.test.cjs`.
 
-Not sent here: varbit 4, which live sends as the prison's crystals are all clean.
+Varbit 4 is sent here as the prison's crystals are all clean (see below).
 
 `server/tests/tale-of-the-righteous-mining-xp.test.cjs` covers actual
 ClientConnection/World entry and Mine/Push, base-level and pickaxe refusals,
@@ -235,7 +235,31 @@ t4898 the cast on arrival and t4901 the landing on 1625,3807, beside Archeio. Th
 not known, and the cast from her talk is taken from Archeio's.
 Covered by `server/tests/tale-of-the-righteous-teleports.test.cjs`.
 
-On live the prison is an instance of its own with a device and crystals; ours is the ordinary map, without them.
+On live the prison is an instance of its own with a device and crystals; ours builds the same private copy (see below).
+
+## Public recordings: the Tower of Magic prison
+
+Five recordings on normal worlds (revision 243) solve the prison the same way and agree:
+[44d8e050](https://rsprox.com/recordings/44d8e050b28d435994838b4c3f8d6dbf/?from=674&to=795) ticks 674-795,
+[4bbd86b7](https://rsprox.com/recordings/4bbd86b7a66f4eca88f06a02cae7c9a8/?from=9532&to=9662) ticks 9532-9662,
+[2cb95ba6](https://rsprox.com/recordings/2cb95ba6b64e4410b2a93b7bb350556b/?from=949&to=1081) ticks 949-1081,
+[4489e72b](https://rsprox.com/recordings/4489e72b748545f59b1bfe4957adf49f/?from=2081&to=2180) ticks 2081-2180 and
+[6a25e3c8](https://rsprox.com/recordings/6a25e3c85741436da4ddc61d997041b8/?from=13153&to=13276) ticks 13153-13276.
+
+Pagida's teleport lands at 1588,10199 in a built copy: the Strange Device (7598) at 1577,10199 with four invisible
+blockers (26209) under it, crystals cyan (31957) at 1574,10203, magenta (31958) at 1581,10203, yellow (31959) at
+1574,10196 and white (31960) already clean at 1581,10196, and closed gates (31953/31954) at 1577-1578,10209.
+Pushing (2572, scrape 1396) walks the device one tile a click, stopping at 1574 and 1580. Attacking it beams from
+the device to the crystal beyond: magic (waterstrike 94) from the north cleanses the yellow, melee (firestrike
+100, a weapon in hand) from the south the cyan, ranged (earthstrike 97) from the south at the east end the
+magenta. On the swing tick the beam goes out with its impact spotanim (95/101/98, height 20) on the crystal and
+its area sound (212/161/133, range 10), both delayed 60 cycles; the crystal changes two ticks later (44d8e050
+t706/708, t714/716, t770/772). The last cleanse sends varbit 6358 = 4, "The cell gates
+spring open." and iron_door_open (71), and the open gates (31955/31956) replace the closed ones; one recording
+(4489e72b t2180) then refuses an attack with "You have no reason to do that anymore." No recording attacks out of
+order, pushes north or south, or clicks a crystal or a closed gate: those are ours (see the unit's header).
+Read on the dusty note from the south-west skeleton opens Transcript:Dusty note's words in the long scroll; no
+recording reads it, so the presentation is ours. Covered by `server/tests/tale-of-the-righteous-prison.test.cjs`.
 
 Recordings 243/923028 (ticks 2957-2961, 2983) and 243/923982 (ticks 10294-10298,
 10357) give the action presentation. Mine sends "You swing your pickaxe at the

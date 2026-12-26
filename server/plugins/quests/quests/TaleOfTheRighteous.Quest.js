@@ -47,11 +47,13 @@
  * so they arrive with the kill.
  *
  * Gaps/approximations:
- * - The Tower of Magic prison puzzle (Strange Device 7598 and the four
- *   crystals 31957-31960, all dynamic spawns in this cache) is not simulated;
- *   the cell gates are not placed in this cache's maps, so the skeleton is
- *   reachable directly. The palace archive exit portal 31961 returns to the
- *   archive.
+ * - The Tower of Magic prison puzzle (Prison.TaleOfTheRighteous under
+ *   taleoftherighteous/): Pagida's teleport builds the player's private copy
+ *   (Strange Device 7598, crystals 31957-31960 and the closed cell gates,
+ *   none of which this cache's maps place), the device is pushed and
+ *   attacked with each style to cleanse the crystals, and varbit 6358=4
+ *   opens the gates. Leaving part-way resets it. The palace archive exit
+ *   portal 31961 returns to the archive.
  * - The crevice/rope state is Jagex's own cave-mouth multi-loc 32502 driven by
  *   varbit 6358, so no object is registered; the rope is consumed when the
  *   attach message plays and the loc turns roped because the stage reaches 9.
@@ -59,8 +61,10 @@
  *   through their cache transform parents (7596->7999 until varbit 6358 is 15,
  *   8191->8163, 8190->8023, 11148->11038, 11151->11112), which is why the
  *   selectors key on the resolved ids.
- * - Searching the south-west skeleton gives the dusty note silently: the wiki
- *   has no search message and the note's transcript is not in npc-dialogues.
+ * - Searching the south-west skeleton gives the dusty note silently: the
+ *   wiki has no search message. Read on the note opens its words in the long
+ *   scroll (Transcript:Dusty note; the presentation is ours, as no recording
+ *   reads it).
  * - The dump has no post-quest Phileas variant (he goes missing), so a
  *   completed player replays the last "another expedition" repeat variant.
  * - Killing the lizardman without inspecting the altar answers both Duffy
@@ -79,7 +83,7 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
     ObjectIdentifiers,
     Skill,
   } = api.core;
-  const { registerQuest, refreshQuestList, startTranscript, questStartMessage } = require("../QuestRuntime");
+  const { registerQuest, refreshQuestList, startTranscript, questStartMessage, openLongScroll } = require("../QuestRuntime");
   const { maySetOff, placeOf, talkMaySetOff } = require("../../world/LastClick");
   const scenes = require("../QuestScenes").createQuestScenes(api);
 
@@ -88,6 +92,13 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
   const VARP_SHAYZIEN_QUEST = 1729; // "shayzienquest_main"
   const VARBIT_SHAYZIEN_QUEST = 6358; // "shayzienquest" bits 0-5
   const VARBIT_SHAYZIEN_REWARD = 6359; // "shayzienquest_reward" bit 6
+  // Live reaches varbit 4 at the prison stage once its crystals are all clean
+  // (the cell gates open), before the skeleton writing takes it to 5. Our
+  // durable stage stays 2 there, so the cleansed state is its own attribute
+  // and stageVarbitValue reads 4 while it stands; saves already past the
+  // skeleton keep their stage and never consult it.
+  const PRISON_SOLVED_ATTRIBUTE = "tale-of-the-righteous:prison-solved";
+  api.persistAttribute(PRISON_SOLVED_ATTRIBUTE, 0);
 
   const STAGE_STARTED = 1;
   const STAGE_PRISON = 2;
@@ -119,7 +130,12 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
     [STAGE_CREVICE_FOUND, 8],
   ]);
 
-  function stageVarbitValue(stage) {
+  function prisonSolved(player) {
+    return Number(player.getAttribute(PRISON_SOLVED_ATTRIBUTE)) === 1;
+  }
+
+  function stageVarbitValue(stage, player) {
+    if (stage === STAGE_PRISON && player && prisonSolved(player)) return 4;
     return VARBIT_VALUE_BY_STAGE.get(stage) ?? stage;
   }
 
@@ -153,9 +169,15 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
   ]);
   const CORRUPT_LIZARDMAN_NPC_ID = NpcIdentifiers.CORRUPT_LIZARDMAN_2; // 8000
   const MYSTERIOUS_VOICE_NPC_ID = NpcIdentifiers.MYSTERIOUS_VOICE; // 8022, narrator for the object transcripts
+  const STRANGE_DEVICE_NPC_ID = NpcIdentifiers.COL_00FFFF_STRANGE_DEVICE_COL; // 7598, the prison's pushable device
 
   const ROPE_ITEM_ID = ItemIdentifiers.ROPE; // 954
   const DUSTY_NOTE_ITEM_ID = ItemIdentifiers.DUSTY_NOTE; // 25706
+  // Transcript:Dusty note, the whole of it. The long scroll is ours: no
+  // recording reads the note, and the tatty note by a skeleton opens the
+  // same way (MeiyerditchTattyNote.plugin.js).
+  const DUSTY_NOTE_NAME = "Dusty note";
+  const DUSTY_NOTE_TEXT = "Of all the traps in the Tower of Magic, this one has got to be the strangest. It's used to keep the cell gates locked, but it's like no lock I've ever seen. The crystals are the key. When all of them are cleansed, the gates will open. The strange device can be used to cleanse them, provided it is powered with the right kind of energy.";
   const HISTORY_AND_HEARSAY_ITEM_ID = ItemIdentifiers.HISTORY_AND_HEARSAY; // 21766
   const COINS_ITEM_ID = ItemIdentifiers.COINS; // 995
   const SCROLL_CRYSTAL_ITEM_ID = 22366; // shayzienquest_crystal_dummy, only ever a model on the scroll
@@ -201,6 +223,12 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
   // nothing until they stepped inside (docs/quests/tale-of-the-righteous/README.md).
   const PHILEAS_HOUSE_ZONE = { minX: 1541, maxX: 1547, minY: 3567, maxY: 3574, levels: [0] };
   const CAVE_ZONE = { minX: 1158, maxX: 1210, minY: 9920, maxY: 9985, levels: [0] };
+  // The whole prison room as its collision encloses it: the north cell behind
+  // the gates, the south alcove (x1576-1579, y10191), the landing Pagida's
+  // teleport puts the player on (1588,10199) and the corridor tiles beside
+  // it. Stepping anywhere in it builds the visit; live keeps all of it in
+  // one instance.
+  const PRISON_ZONE = { minX: 1568, maxX: 1592, minY: 10191, maxY: 10213, levels: [0] };
 
   let quest;
   const caveEncounters = new Map();
@@ -209,6 +237,31 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
     outside: CREVICE_SURFACE_TILE,
     onClose: player => clearCaveNpcs(player),
     active: player => quest.getStage(player) >= STAGE_ROPE_ATTACHED && quest.getStage(player) < STAGE_LIZARD_KILLED,
+  });
+
+  /** Which prison a player gets: the sealed puzzle at the prison stage, the
+   * open one once its crystals are clean or the writing was read, else none. */
+  function prisonVisitKind(player) {
+    const stage = quest.getStage(player);
+    if (stage === STAGE_PRISON) return prisonSolved(player) ? "open" : "sealed";
+    if (stage > STAGE_PRISON && stage < STAGE_COMPLETE) return "open";
+    return null;
+  }
+
+  function markPrisonSolved(player) {
+    player.setAttribute(PRISON_SOLVED_ATTRIBUTE, 1);
+    // The stage is unchanged: only the client's varbit (6358 = 4, the gates
+    // open) and the journal line it may feed need telling.
+    const stage = quest.getStage(player);
+    player.getPacketSender().sendVarbit(VARBIT_SHAYZIEN_QUEST, stageVarbitValue(stage, player));
+    refreshQuestList(player);
+  }
+
+  const prison = require("../taleoftherighteous/Prison.TaleOfTheRighteous").createPrison(api, {
+    zone: PRISON_ZONE,
+    outside: PRISON_LANDING_TILE,
+    visitKind: prisonVisitKind,
+    markSolved: markPrisonSolved,
   });
 
   /** Players for whom the team is leaving right now, and when: ticks from the end of Duffy's last line. */
@@ -608,6 +661,7 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
 
   function handleObjectInteraction(event) {
     caveBoulders.interact(event);
+    prison.interact(event);
     if (event.handled) return;
     const { player } = event;
     const locId = event.definition?.id ?? event.objectId;
@@ -631,6 +685,7 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
         return;
       case SKELETON_CELL_OBJECT_ID:
         if (quest.getStage(player) < STAGE_STARTED || quest.isComplete(player)) return;
+        if (prison.sealedHere(player)) { event.handled = true; return; }
         event.handled = true;
         startTranscript(api, player, MYSTERIOUS_VOICE_NPC_ID, PAGE, "perhaps-the-archives-are-incomplete-investigating-the-skeleton");
         return;
@@ -660,6 +715,7 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
         return;
       case PRISON_PORTAL_OBJECT_ID:
         event.handled = true;
+        prison.leave(player);
         moveTo(player, ARCHIVE_LANDING_TILE);
         return;
       default:
@@ -810,6 +866,7 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
 
   function handleLogin({ player }) {
     caveBoulders.login(player);
+    prison.login(player);
     if (inZone(CAVE_ZONE, player.getLocation())) ensureCaveNpcs(player);
     sendRewardVarbit(player);
     refreshQuestList(player);
@@ -822,7 +879,24 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
   function handleLogout({ player }) {
     clearCaveNpcs(player);
     caveBoulders.leave(player);
+    prison.leave(player);
     talkAfterScroll.delete(player);
+  }
+
+  // ==========================================================================
+  // Tower of Magic prison
+  // ==========================================================================
+
+  function handlePrisonZoneEnter({ player }) { prison.ensure(player); }
+  function handlePrisonZoneExit({ player }) { prison.leave(player); }
+  function handleDevicePush(event) { prison.push(event); }
+  function handleDeviceImmune(event) { prison.immune(event); }
+  function handleDeviceHitPrepare(event) { prison.hitPrepare(event); }
+  function handleDeviceCanAttack(event) { prison.canAttack(event); }
+
+  /** Read on the dusty note from the south-west skeleton: its words, in the long scroll. */
+  function readDustyNote({ player }) {
+    openLongScroll(player, "", [DUSTY_NOTE_TEXT]);
   }
 
   quest = registerQuest(api, {
@@ -866,9 +940,17 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
   api.onZoneEnter(PHILEAS_HOUSE_ZONE, lookAroundHouse);
   api.onZoneEnter(CAVE_ZONE, handleCaveZoneEnter);
   api.onZoneExit(CAVE_ZONE, handleCaveZoneExit);
+  api.onZoneEnter(PRISON_ZONE, handlePrisonZoneEnter);
+  api.onZoneExit(PRISON_ZONE, handlePrisonZoneExit);
+  api.onNpcClick([STRANGE_DEVICE_NPC_ID], 1, handleDevicePush);
+  api.onNpcImmune([STRANGE_DEVICE_NPC_ID], handleDeviceImmune);
+  api.onCombatHitPrepare(handleDeviceHitPrepare);
+  api.onCanAttack(handleDeviceCanAttack);
+  api.onItemAction(DUSTY_NOTE_NAME, { Read: readDustyNote });
   api.onCustomEvent("player:bootstrap-complete", handleBootstrapComplete);
   api.onCustomEvent("npc-dialogue:line", handleChatHead);
   api.onCustomEvent("player:death-held", caveBoulders.playerDying);
+  api.onCustomEvent("player:death-held", prison.playerDying);
   api.onCustomEvent("gravestones:grave-location", caveBoulders.graveLocation);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);

@@ -62,7 +62,7 @@ function harness(options = {}) {
     later: (_p, _ticks, fn) => tasks.push(fn),
   };
   const sender = {
-    subInterfaceTargets: new Map(), varbits: new Map(),
+    subInterfaceTargets: new Map(), closedSubInterfaceTargets: new Set(), varbits: new Map(),
     getSubInterfaceAt: getMount, closeSubInterfaceMount: closeMount,
     mountSubInterface(targetUid, groupId, type = 1) {
       for (const [g, m] of this.subInterfaceTargets) if (m.targetUid === targetUid || g === groupId) this.subInterfaceTargets.delete(g);

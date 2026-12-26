@@ -2,6 +2,7 @@ const { z } = require("zod");
 // What a player's client was told (messages, client updates) and the scene it shows are the
 // player SDK's (plugins/player-sdk); the tools here read them the same way scripts do.
 const { track, takeMessages: takeTrackedMessages, takeClient: takeTrackedClient } = require("../../player-sdk/client/mirror/ClientView.PlayerSdk");
+const { assertTabShown } = require("../../player-sdk/runtime/SideTabs.PlayerSdk");
 const { scene, tile } = require("./WorldLists.AgentMcp");
 
 // Shared helpers for the AgentMcp tool files: finding and driving players, waiting for them to
@@ -31,6 +32,7 @@ function createContext(core, server) {
     return player;
   };
   const sendAll = (player, messages) => {
+    for (const message of messages) assertTabShown(player, message);
     if (!core.dispatchClientMessages(player, messages)) {
       throw new Error(`${player.getUsername()} has no client connection (bots cannot be driven)`);
     }

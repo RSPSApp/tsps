@@ -282,6 +282,8 @@ Raw writes: one message a client sends. The return value means sent, not done.
 | `sdk.client.write.bankWithdraw(bankSlot, amount = 1)` | script + draft + MCP | sends one `widget_action` client message | Withdraw from a bank slot (amount: 1, 5, 10, a number, or all). |
 | `sdk.client.write.bankDeposit(slot, amount = 1)` | script + draft + MCP | sends one `inventory_action` client message | Deposit an inventory slot into the bank. |
 | `sdk.client.write.bankWear(slot)` | script + draft + MCP | sends one `widget_action` client message | Wear or Wield an inventory slot from the open bank's side panel (its worn view): the bank stays open. |
+| `sdk.client.write.bankConsume(slot)` | script + draft + MCP | sends one `widget_action` client message | Eat or Drink an inventory slot from the open bank's side panel: the bank stays open. |
+| `sdk.client.write.bankUnequip(equipmentSlot)` | script + draft + MCP | sends one `widget_action` client message | Remove a worn item from the open bank's worn items panel: the bank stays open. |
 | `sdk.client.write.bankDepositInventory()` | script + draft + MCP | sends one `widget_action` client message | Click Deposit inventory in the bank. |
 | `sdk.client.write.moveBankItem(from, to, mode = "swap", tab)` | script + draft + MCP | sends one `bank_move` client message | Drag a bank item to another slot, swapping or inserting (and into a tab). |
 | `sdk.client.write.bankDepositEquipment()` | script + draft + MCP | sends one `bank_deposit_equipment` client message | Click Deposit worn items in the bank. |
@@ -420,10 +422,10 @@ Derived writes: writes and waits composed, using queries and reads. They return 
 | `async sdk.client.actions.pickupItem(target, { timeoutTicks = 30 } = {})` | script + draft + MCP | composes writes: pickup; reads: findGroundItem, countInventoryItems; actions: waitForCondition; waits | Pick up an item from the ground, walking to it; succeeds once it is in the inventory. |
 | `async sdk.client.actions.dropItem(target, amount = "all")` | script + draft + MCP | composes actions: waitForTicks; waits | Drop an item (a string is its whole name, a RegExp as written): `amount` stacks/slots, or "all". |
 | `async sdk.client.actions.equipItem(target)` | script + draft + MCP | composes writes: useItem, bankWear; reads: getEquipment, isBankOpen; actions: waitForCondition; waits | Wield or wear an inventory item; with the bank open, from its side panel, and the bank stays open. |
-| `async sdk.client.actions.unequipItem(target)` | script + draft + MCP | composes writes: useEquipmentItem; reads: findEquipmentItem, getEquipmentItem; actions: waitForCondition; waits | Take off a worn item (by slot name, item or pattern). |
+| `async sdk.client.actions.unequipItem(target)` | script + draft + MCP | composes writes: useEquipmentItem, bankUnequip; reads: findEquipmentItem, getEquipmentItem, isBankOpen; actions: waitForCondition; waits | Take off a worn item (by slot name, item or pattern). |
 | `sdk.client.actions.getEquipment()` | script + draft + MCP | composes reads: player | What the player wears, as sdk.getEquipment. |
 | `sdk.client.actions.findEquippedItem(pattern)` | script + draft + MCP | composes reads: findEquipmentItem | The worn item matching a name or pattern, or null. |
-| `async sdk.client.actions.eatFood(target)` | script + draft + MCP | composes writes: useItem; reads: getInventory, getPlayer; actions: waitForTicks; waits | Eat (or drink) the given food, or the first edible item. |
+| `async sdk.client.actions.eatFood(target)` | script + draft + MCP | composes writes: useItem, bankConsume; reads: getInventory, getPlayer, isBankOpen; actions: waitForTicks; waits | Eat (or drink) the given food, or the first edible item. |
 
 ### sdk.client.actions.* Quest Helper and quest journals
 

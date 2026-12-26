@@ -52,6 +52,26 @@ class SdkWriteExchange {
     return this.send(Messages.bankWear(this.core, slot, item.id, option));
   }
 
+  /** Eat or Drink an inventory slot from the open bank's side panel: the bank stays open. */
+  sendBankConsume(slot) {
+    if (!this.isBankOpen()) throw new Error("The bank is not open");
+    const item = this.getInventory().find((entry) => entry.slot === slot);
+    if (!item) throw new Error(`The inventory has nothing in slot ${slot}`);
+    const option = Messages.inventoryActions(this.core, item.id)[0];
+    if (!/^(eat|drink)$/i.test(option ?? "")) throw new Error(`${item.name} has no Eat or Drink on the bank's side panel`);
+    const hideId = this.data.cache.varbit("bank_hidesideops");
+    if (hideId != null && this.getVarbit(hideId) === 1) throw new Error(`The bank's Hide inventory options setting hides ${option}`);
+    return this.send(Messages.bankConsume(this.core, slot, item.id, option));
+  }
+
+  /** Remove a worn item from the open bank's worn items panel: the bank stays open. */
+  sendBankUnequip(equipmentSlot) {
+    if (!this.isBankOpen()) throw new Error("The bank is not open");
+    const item = this.getEquipment().find((entry) => entry.slot === equipmentSlot);
+    if (!item) throw new Error(`Nothing is worn in equipment slot ${equipmentSlot}`);
+    return this.send(Messages.bankUnequip(this.core, equipmentSlot, item.id));
+  }
+
   /** Click Deposit inventory in the bank. */
   sendBankDepositInventory() {
     return this.send(Messages.bankDepositInventory(this.core));

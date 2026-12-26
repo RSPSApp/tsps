@@ -8,6 +8,7 @@ const TRADE_CONFIRM_GROUP = 334; // Trading.CONFIRM_INTERFACE
 const BANK_GROUP = 12; // the bank interface (`bankmain` in the cache)
 const { clientWorld } = require("../client/mirror/ClientWorld.PlayerSdk");
 const Messages = require("../client/write/Messages.PlayerSdk");
+const { assertTabShown } = require("./SideTabs.PlayerSdk");
 const { planRoute } = require("../client/navigation/LongRoutePlanner.PlayerSdk");
 const Travel = require("../client/navigation/Travel.PlayerSdk");
 const SeaRoutes = require("../client/navigation/SeaRoutes.PlayerSdk");
@@ -275,6 +276,7 @@ class PlayerSDK {
     const p = this.player();
     // A server bot gets a client input queue the first time the SDK drives it.
     if (p.isPlayerBot?.() === true) this.core.attachBotInput?.(p);
+    assertTabShown(p, message);
     if (!this.core.dispatchClientMessages(p, [message])) {
       throw new Error(`${this.username} cannot take input (no connection or bot input)`);
     }

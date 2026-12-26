@@ -1,0 +1,5 @@
+{
+  "item": "Quests/Between a Rock...",
+  "note": "2026-12-26, quest-gaps wave: the Arzinian Avatar now follows the Wiki's gold rule (Arzinian Avatar: \"If the player has fewer than six ores at any time, its avatar will appear blue (with no combat level) and instantly regenerate all its hitpoints\"; Between a Rock... walkthrough: \"at least six gold ore. Otherwise, it will keep regenerating its hitpoints\"). Its strength follows the gold ore carried at any time, checked each tick: blue and level 0 under six (1227/1230/1233), level 125 from six, level 75 from fifteen, in the form the player's best combat skill picks. While blue it is restored to full hitpoints every tick and no hit takes its last hitpoint, so it cannot be killed; mining up to six turns it into the level-125 form, and dropping below six turns it blue again. Ours (no recording of a fight under six ore): the check each tick rather than on each hit, and a change keeping the Avatar's share of hitpoints.",
+  "implementedIn": ["server/tests/between-a-rock.test.cjs"]
+}

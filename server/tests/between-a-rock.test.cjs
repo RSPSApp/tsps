@@ -561,3 +561,35 @@ test("a visit ended without the helmet coming off (a teleport) takes its time wi
   H.ticks(g, 5);
   assert.equal(Mine.timing(g.player), false);
 });
+
+test("the Avatar follows the gold ore carried at any time: blue and regenerating under six, level 125 at six, blue again below (Wiki)", async (t) => {
+  const f = H.actor(t, { stage: 90, worn: [ITEMS.helmet], items: Array(3).fill(ITEMS.goldOre), at: [2374, 4956, 0] });
+  Mine.startTimer(f.player);
+  await H.objectOption(f, 5979, [2373, 4956], 2);
+  H.ticks(f, 2);
+  const findAvatar = () => [...H.core.World.getNpcs()].find((npc) => npc && npc.getOwner?.() === f.player && npc.getId() >= 1227 && npc.getId() <= 1235);
+  for (let i = 0; i < 150 && !findAvatar(); i++) {
+    if (H.shown(f)) await H.continueLine(f);
+    else H.tick(f);
+  }
+  const avatar = findAvatar();
+  assert.ok(avatar, "the Avatar comes after the Being's last line");
+  assert.ok([1227, 1230, 1233].includes(avatar.getId()), `with three ore it comes blue (level 0), got ${avatar.getId()}`);
+  avatar.setHitpoints(50);
+  H.ticks(f, 2);
+  assert.equal(avatar.getHitpoints(), avatar.getMaxHitpoints(), "under six ore every hit regenerates at once");
+
+  f.player.getInventory().add(new H.core.Item(ITEMS.goldOre, 3), false);
+  H.ticks(f, 2);
+  assert.equal(avatar.getId(), avatar.getRealId() + 1, "six ore carried: the same form's level-125 strength");
+  assert.ok([1228, 1231, 1234].includes(avatar.getId()), `no longer blue, got ${avatar.getId()}`);
+  assert.equal(avatar.getHitpoints(), avatar.getMaxHitpoints(), "it kept its share of hitpoints (ours: it was full)");
+  avatar.setHitpoints(40);
+  H.ticks(f, 2);
+  assert.equal(avatar.getHitpoints(), 40, "with six ore carried the damage sticks");
+
+  f.player.getInventory().deleteNumber(ITEMS.goldOre, 3);
+  H.ticks(f, 2);
+  assert.equal(avatar.getId(), avatar.getRealId(), "dropping under six turns it blue again");
+  assert.equal(avatar.getHitpoints(), avatar.getMaxHitpoints(), "and it is regenerating again");
+});

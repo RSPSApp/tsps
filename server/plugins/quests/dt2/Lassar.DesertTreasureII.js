@@ -700,7 +700,7 @@ module.exports = function registerLassar(api, ctx) {
       constructor() { super(1, p, true); }
       execute() {
         const now = here(p);
-        if (!now || now.x !== start.x || now.y !== start.y || p.isRegistered?.() === false) { picking.delete(p); this.stop(); return; }
+        if (!now || now.x !== start.x || now.y !== start.y || taken(p) || p.isRegistered?.() === false) { picking.delete(p); this.stop(); return; }
         if (ticks < 36) {
           if (ticks % 8 === 0 && ticks / 8 < PICK_LINES.length) p.sendMessage(PICK_LINES[ticks / 8]);
           if (ticks % 4 === 0) { animate(p, 10095); sound(p, 2407, 5); }
@@ -764,7 +764,7 @@ module.exports = function registerLassar(api, ctx) {
     nextTicks(p, 4, () => {
       picking.delete(p);
       const now = here(p);
-      if (!now || now.x !== start.x || now.y !== start.y || !has(p, chest.key)) return;
+      if (!now || now.x !== start.x || now.y !== start.y || taken(p) || !has(p, chest.key)) return;
       p.getInventory().deleteNumber(chest.key, 1);
       p.getInventory().adds(chest.reward, 1);
       sound(p, 2419); sound(p, 52); sound(p, 51);

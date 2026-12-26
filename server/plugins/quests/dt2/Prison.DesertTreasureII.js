@@ -3,7 +3,7 @@
  * (lines 174400-205800; the prison instance de-instances at -8768/+4160). The progress attribute
  * is dt2_ghorrock (15127) from 22, when the Assassin leaves the player at the cell door, to 60.
  */
-const { onTheWay } = require("../../world/Landing");
+const { onTheWay, staying } = require("../../world/Landing");
 const createGhorrock = require("./Ghorrock.DesertTreasureII");
 
 module.exports = function registerSucellusPrison(api) {
@@ -214,7 +214,9 @@ module.exports = function registerSucellusPrison(api) {
       sound(player, 52, 10);
       player.getInventory().adds(KEYS[chest.key], 1);
       setState(player, chest.to);
+      const there = staying(player);
       later(player, 1, () => {
+        if (!there()) return;
         showOpenChest(object, player.getAttribute(AREA));
         sound(player, 51, 45);
         objectbox(player, KEYS[chest.key], `You unlock the chest and find ${chest.article} ${chest.key} key inside.`);

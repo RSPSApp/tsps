@@ -7,7 +7,7 @@
  * functions.
  */
 const { holds, sceneLayers } = require("../../world/AtmosphereOverlay");
-const { onTheWay, taken, watchScene } = require("../../world/Landing");
+const { onTheWay, taken, talkOn, watchScene } = require("../../world/Landing");
 
 module.exports = function registerDesertTreasureIIFinale(api, dt2) {
   const { createQuestLockpicking } = require("../QuestLockpicking");
@@ -254,7 +254,7 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
     const p = event.player;
     event.wait = (resume) => {
       blankBox(p);
-      later(p, ticks, resume);
+      later(p, ticks, talkOn(p, resume));
     };
   }
 

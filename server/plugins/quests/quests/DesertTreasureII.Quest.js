@@ -1,5 +1,5 @@
 /** Desert Treasure II - The Fallen Empire. */
-const { died, landing, onTheWay, taken } = require("../../world/Landing");
+const { died, landing, onTheWay, staying, taken } = require("../../world/Landing");
 const { holds, sceneLayers } = require("../../world/AtmosphereOverlay");
 
 module.exports = function registerDesertTreasureII(api) {
@@ -1022,6 +1022,10 @@ module.exports = function registerDesertTreasureII(api) {
     }
     process(actor) {
       if (actor?.isPlayer?.() && actor.getUsername() === this.owner) processGuardian(this, actor.getAsPlayer());
+    }
+    postLeave(actor, logout) {
+      super.postLeave(actor, logout);
+      if (!logout && actor?.isPlayer?.() && actor.getUsername() === this.owner) opening.hideGuardianBar(actor.getAsPlayer());
     }
     allowSummonPet() { return false; }
     destroy() {
@@ -2408,9 +2412,11 @@ module.exports = function registerDesertTreasureII(api) {
     p.__dt2PickingIngredient = true;
     p.getMovementQueue?.().reset?.();
     p.performAnimation?.(new api.core.Animation(PICK_INGREDIENT_ANIM));
+    const there = staying(p);
     nextTicks(p, PICK_INGREDIENT_SOUND_TICKS, () => ghorrock.sound(p, PICK_INGREDIENT_SOUND, PICK_INGREDIENT_SOUND_DELAY));
     nextTicks(p, PICK_INGREDIENT_TICKS, () => {
       p.__dt2PickingIngredient = false;
+      if (!there()) return; // gone before they had it: it can still be picked
       if (give && p.getInventory().getFreeSlots() < 1) return;
       if (give) p.getInventory().adds(itemId, 1);
       finishStranglewoodPick(p, key, itemId, text);
@@ -2939,7 +2945,7 @@ module.exports = function registerDesertTreasureII(api) {
       p.setAttribute(SUCELLUS_CELL_PROGRESS, 7);
       p.setAttribute(SUCELLUS_CELL_ESCAPED, true);
       p.moveTo(area.tile(CELL_DOOR[0] + 2 - 2872, CELL_DOOR[1] - 6336, 2));
-      const atDoor = onTheWay(p); // asked anew: the escape's own move is not the player leaving
+      const atDoor = staying(p); // asked anew: the escape's own move is not the player leaving
       spawnSucellusCellAssassin(p, area);
       syncNativeProgress(p);
       ghorrock.sound(p, 2419);
@@ -2954,6 +2960,7 @@ module.exports = function registerDesertTreasureII(api) {
         // 1703 [9101-9103]: the player walks out through the door and the Assassin speaks once they
         // are through; starting the chat earlier would cancel the walk and leave them in the cell.
         const speak = (left) => nextTicks(p, 1, () => {
+          if (!atDoor()) return;
           const here = p.getLocation();
           if (out && left > 0 && (here.getX() !== out.getX() || here.getY() !== out.getY())) return speak(left - 1);
           talk(p, N.ASSASSIN_7, "duke-sucellus-of-the-sixth-legion-escaping-the-prison-cell");
@@ -5749,7 +5756,8 @@ module.exports = function registerDesertTreasureII(api) {
           const gate = event.object;
           const area = p.getAttribute(SUCELLUS_AREA);
           spawnSucellusWestAssassin(p, area);
-          if (gate) nextTicks(p, 3, () => ghorrock.passGate(p, area, gate));
+          const atGate = staying(p); // for who has left, it opens from now on as any unlocked gate does
+          if (gate) nextTicks(p, 3, () => atGate() && ghorrock.passGate(p, area, gate));
           return true;
         }
         // 1703 (230159-230207): sounds 52 and 51, the medallion's objectbox, 68 (dt2 +2) and 15161 back to 0.
@@ -6293,8 +6301,9 @@ module.exports = function registerDesertTreasureII(api) {
       // (dt2 18 -> 20), sound 3600 and the player's "That's the rocks cleared."
       p.performAnimation?.(pickaxe.animation);
       p.sendMessage("You swing your pickaxe at the rocks...");
+      const there = staying(p);
       nextTicks(p, ROCKS_MINE_TICKS, () => {
-        if (stage(p) !== S.ROCKS) return;
+        if (stage(p) !== S.ROCKS || !there()) return;
         p.performAnimation?.(new api.core.Animation(-1));
         p.sendMessage("...and successfully mine them away.");
         p.getPacketSender().sendSound(ROCKS_CLEARED_SOUND, 0, 0);
@@ -7594,8 +7603,11 @@ module.exports = function registerDesertTreasureII(api) {
       execute() { this.stop(); if (player.isRegistered?.() !== false) action(); }
     })());
   }
-  /** Runs after the transcript that called it has closed its chatbox. */
-  function nextTick(player, action) { nextTicks(player, 1, action); }
+  /** Runs after the transcript that called it has closed its chatbox, for a player who is still there. */
+  function nextTick(player, action) {
+    const there = staying(player);
+    nextTicks(player, 1, () => there() && action());
+  }
   function handleDialogueAction(event) {
     if (event?.player && (opening.banikanArrives(event) || opening.banikanDeparts(event) || stranglewood.keyAction(event)
       || stranglewood.kasondeCutscene(event))) return;
@@ -7901,6 +7913,7 @@ module.exports = function registerDesertTreasureII(api) {
     S, N, I, stage, setStage, syncNativeProgress, ghorrock, nextTicks, talk, enterVault, spawnVaultSmith,
     keys: { ATTR_SMITH_INTRO, BANIKAN_BRIEFED, BANIKAN_LEFT, GOLEM_INSPECTED, GOLEM_SOLVED },
     warRoomBanikan: (p) => spawned.get(p)?.banikan ?? null,
+    inWarRoom: (p) => p.getPrivateArea() === p.getAttribute(ATTR_WAR_ROOM),
     statement, golemReactionLine,
     allNamesSearched: (p) => Number(p.getAttribute(SEARCHED_NAMES)) === 15,
     banikanLeft: (p) => {

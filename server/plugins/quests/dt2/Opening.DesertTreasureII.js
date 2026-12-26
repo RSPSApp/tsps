@@ -20,7 +20,7 @@
  */
 const CameraShake = require("../../interface/CameraShake.plugin");
 const { setCutsceneInterface } = require("../QuestScenes");
-const { onTheWay, taken, watchScene } = require("../../world/Landing");
+const { onTheWay, staying, taken, talkOn, watchScene } = require("../../world/Landing");
 
 const OPENING_STEP = "desert-treasure-ii:opening-step";
 const VAULT_SCENE = "desert-treasure-ii:vault-scene";
@@ -286,6 +286,11 @@ module.exports = function createOpening(api, ctx) {
     api.emitCustomEvent(`boss-hud:${event}`, { player: p, ...values });
   }
 
+  /** Its bar goes with whoever leaves its room, the shield's or the body's: no other boss's does. */
+  function hideGuardianBar(p) {
+    for (const npcId of [GUARDIAN.shield, GUARDIAN.body]) hud(p, "hide", { npcId, fade: false, afterTicks: 0 });
+  }
+
   function spawnGuardian(p, area, tile) {
     const guardian = api.core.NPC.create(GUARDIAN.shield, tile);
     guardian.setOwner?.(p);
@@ -341,7 +346,8 @@ module.exports = function createOpening(api, ctx) {
     npc.setMaxHitpoints(GUARDIAN.bodyMax);
     npc.setHitpoints(state.bodyHp);
     state.shownHp = state.bodyHp;
-    hud(player, "update", { npcId: GUARDIAN.body, current: state.bodyHp, maximum: GUARDIAN.bodyMax });
+    // The blow may have been under way as they left the room, and their bar is gone then.
+    if (player.getPrivateArea?.() === npc.getPrivateArea?.()) hud(player, "update", { npcId: GUARDIAN.body, current: state.bodyHp, maximum: GUARDIAN.bodyMax });
   }
 
   function processGuardian(player, boss, protectedFromMelee) {
@@ -417,14 +423,16 @@ module.exports = function createOpening(api, ctx) {
   /**
    * The death (rsprox 1703 [1204-1225]): sound 4985; five ticks on, 24 and the call to Dr Banikan
    * (familiar-faces-entering-the-military-installation); its action _3MLgG clears the HUD behind a
-   * fade, and he arrives with 26 and dt2_banikan_war_room set.
+   * fade, and he arrives with 26 and dt2_banikan_war_room set. Whoever has left meanwhile hears it from him in the war room.
    */
   function guardianKilled(p) {
     p.getPacketSender().sendSound(GUARDIAN.deathSound, 0, 0);
+    const there = staying(p);
     later(p, 5, () => {
       setStage(p, S.MACHINE);
       ctx.guardianCleared(p);
-      talk(p, N.DR_BANIKAN, "familiar-faces-entering-the-military-installation");
+      // Asked for the room as well: its last blow may land once they have left. He tells them there when they are back.
+      if (there() && ctx.inWarRoom(p)) talk(p, N.DR_BANIKAN, "familiar-faces-entering-the-military-installation");
     });
   }
 
@@ -433,13 +441,13 @@ module.exports = function createOpening(api, ctx) {
     if (event.stepId !== "_3MLgG" || stage(p) !== S.MACHINE || p.getAttribute(keys.BANIKAN_BRIEFED) || stepValue(p) >= 26) return false;
     event.wait = (resume) => {
       hud(p, "hide", { fade: false, afterTicks: 0 });
-      const there = onTheWay(p), screen = ghorrock.blackout(p);
+      const there = onTheWay(p), goOn = talkOn(p, resume), screen = ghorrock.blackout(p);
       later(p, 3, () => {
         setStep(p, 26);
         p.getPacketSender().sendVarbit(BANIKAN_WAR_ROOM_VARBIT, 1);
         ctx.spawnWarRoomBanikan(p);
         screen.lift(there());
-        later(p, 1, resume);
+        later(p, 1, goOn);
       });
     };
     return true;
@@ -473,13 +481,13 @@ module.exports = function createOpening(api, ctx) {
     if (event.stepId !== BANIKAN_DEPARTS_STEP || stage(p) !== S.MACHINE || p.getAttribute(keys.BANIKAN_LEFT)
       || !ctx.allNamesSearched?.(p)) return false;
     event.wait = (resume) => {
-      const there = onTheWay(p), screen = ghorrock.blackout(p);
+      const there = onTheWay(p), goOn = talkOn(p, resume), screen = ghorrock.blackout(p);
       later(p, BANIKAN_DEPARTS_TICKS, () => {
         const npc = ctx.warRoomBanikan?.(p);
         banikanUnfollow(p, npc);
         ctx.banikanLeft?.(p);
         screen.lift(there());
-        resume();
+        goOn();
       });
     };
     return true;
@@ -488,6 +496,6 @@ module.exports = function createOpening(api, ctx) {
   return {
     banikanFollow, banikanUnfollow, banikanDeparts,
     OPENING_STEP, VAULT_SCENE, setStep, stepValue, inScene, playVaultScene, leaveVault, useWinch, searchCrate,
-    enterCrevice, dialogueLine, spawnGuardian, modifyHit, processGuardian, guardianKilled, banikanArrives, GUARDIAN,
+    enterCrevice, dialogueLine, spawnGuardian, hideGuardianBar, modifyHit, processGuardian, guardianKilled, banikanArrives, GUARDIAN,
   };
 };

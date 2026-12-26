@@ -24,6 +24,24 @@ function onTheWay(player) {
   return () => !died(player) && player.getTeleportSerial?.() === serial;
 }
 
+/** For what opens a talk or sets them walking: `onTheWay`, and no death or teleport has begun either, which would take it along. */
+function staying(player) {
+  const there = onTheWay(player);
+  return () => there() && !taken(player);
+}
+
+/**
+ * How a talk that one of its actions holds (`event.wait`) goes on: for a player who is `staying`, with its next line. For one who
+ * has left it ends, unless they have begun another since.
+ */
+function talkOn(player, resume) {
+  const there = staying(player), manager = player.getDialogueManager(), held = manager.getCurrent?.();
+  return () => {
+    if (there()) resume();
+    else if (held && manager.getCurrent() === held) player.getPacketSender().sendInterfaceRemoval();
+  };
+}
+
 /** A forced movement's task, made to end without its landing when the player has died on the way, or whenever `there` no longer holds. */
 function landing(task, player, there = () => !died(player)) {
   const execute = task.execute.bind(task);
@@ -45,4 +63,4 @@ function watchScene(player, later, scene) {
   });
 }
 
-module.exports = { died, taken, aboard, onTheWay, landing, watchScene };
+module.exports = { died, taken, aboard, onTheWay, staying, talkOn, landing, watchScene };

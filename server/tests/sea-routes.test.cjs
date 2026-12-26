@@ -185,3 +185,37 @@ test("aimAlong aims at the leg's end once it is near, and never beyond it", () =
   assert.deepEqual(aimAlong({ x: 5, y: 5 }, to, to), to, "a leg of no length");
   assert.ok(aimAlong({ x: 2, y: 10 }, from, to).y < 40);
 });
+
+test("water that monsters watch is gone round when the way round is not much longer, and crossed when it is", () => {
+  const water = sea(() => false);
+  const watched = (height) => (x, y) => x >= 100 && x <= 130 && y >= 0 && y <= height;
+  const from = { x: 60, y: 60 }, to = { x: 180, y: 60 };
+  const round = planSail(water, from, to, { hull: raft, tolerance: 0, isWatched: watched(90) });
+  assert.equal(round.result, "planned");
+  let a = from;
+  for (const b of round.waypoints) {
+    const steps = Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y)) * 4;
+    for (let i = 0; i <= steps; i++) assert.ok(!watched(90)(Math.round(a.x + ((b.x - a.x) * i) / steps), Math.round(a.y + ((b.y - a.y) * i) / steps)), "past them");
+    a = b;
+  }
+  const through = planSail(water, from, to, { hull: raft, tolerance: 0, isWatched: watched(290) });
+  assert.equal(through.result, "planned");
+  assert.ok(through.length < 125, `straight across: ${through.length}`);
+});
+
+test("watched water is taken before a hazard", () => {
+  const water = sea(() => false);
+  const isHazardous = (x, y) => x >= 100 && x <= 104 && y >= 40;
+  const isWatched = (x, y) => x >= 90 && x <= 114 && y < 40;
+  const route = planSail(water, { x: 60, y: 100 }, { x: 160, y: 100 }, { hull: raft, tolerance: 0, isHazardous, isWatched });
+  assert.equal(route.result, "planned");
+  assert.ok(route.waypoints.some(({ y }) => y < 40), JSON.stringify(route.waypoints));
+});
+
+test("a search that runs out looking for a way round watched water takes the way through it", () => {
+  const water = sea(() => false);
+  const isWatched = (x) => x >= 100 && x <= 130;
+  const route = planSail(water, { x: 60, y: 150 }, { x: 180, y: 150 }, { hull: raft, tolerance: 0, maxNodes: 3000, isWatched });
+  assert.equal(route.result, "planned", route.reason);
+  assert.deepEqual(route.waypoints.at(-1), { x: 180, y: 150 });
+});

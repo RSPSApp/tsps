@@ -139,3 +139,35 @@ test("a player aboard sees the creatures on the sea round the boat: a current du
   assert.ok(seen.stopped, "the duck where it stopped is in view");
   assert.equal(seen.back, true, "collected from the deck");
 });
+
+test("the way to Dognose Island keeps out of the tiger sharks' reach", async (t) => {
+  const TIGER_SHARK = 15198, NOTICES = 8; // tiles from the boat at which an aggressive sea creature takes it on
+  const dock = { x: 3069, y: 2987 }, southOfKaramja = { x: 2770, y: 2880 }, island = { x: 3061, y: 2638 };
+  const s = await scenario(t, { at: [dock.x, dock.y], skills: { sailing: 50, construction: 50 }, quests: { all: "complete" }, boat: "raft", spawns: true });
+  new (require("../dist/game/definition/loader/impl/NpcDefinitionLoader").NpcDefinitionLoader)().load(); // which of them are aggressive
+  const { BoatManager, NpcSpawnDefinition } = s.core;
+  const sharks = NpcSpawnDefinition.all().filter((spawn) => spawn.getId() === TIGER_SHARK).map((spawn) => spawn.getPosition());
+  let route = null;
+  const run = await s.run(async (sdk) => {
+    const { actions, queries } = sdk.client;
+    await actions.waitForTicks(4);
+    await actions.interactLoc(/^Gangplank$/, "Board");
+    await actions.waitForTicks(4);
+    BoatManager.teleport(BoatManager.getBoatAboard(s.player), { fineX: southOfKaramja.x * 128, fineY: southOfKaramja.y * 128, angle: 0 });
+    await actions.waitForTicks(2);
+    route = queries.planSail(island.x, island.y, { tolerance: 4 });
+  }, { maxTicks: 60 });
+  assert.equal(run.error ?? null, null);
+  assert.ok(sharks.length > 20, "their spawns are loaded");
+  assert.equal(route.result, "planned", route.reason);
+  let from = southOfKaramja;
+  for (const to of route.waypoints) {
+    const steps = Math.max(Math.abs(to.x - from.x), Math.abs(to.y - from.y));
+    for (let i = 0; i <= steps; i++) {
+      const x = from.x + ((to.x - from.x) * i) / steps, y = from.y + ((to.y - from.y) * i) / steps;
+      const near = sharks.find((shark) => Math.max(Math.abs(shark.getX() - x), Math.abs(shark.getY() - y)) <= NOTICES);
+      assert.equal(near, undefined, `a shark lives by (${Math.round(x)}, ${Math.round(y)})`);
+    }
+    from = to;
+  }
+});

@@ -5078,6 +5078,7 @@
   },
   "The Curse of Arrav": {
    "scene": {
+    "If the player attempts to open the eastern door without speaking to Arrav:": 1,
     "If the player does not have a key:": 1,
     "If the player has already used the key:": 1,
     "If the player has asked another question:": 1,

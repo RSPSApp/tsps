@@ -942,22 +942,38 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     reading.reldo?.performAnimation(new Animation(-1));
   }
 
+  /** The same words can belong to different speakers in one transcript. */
+  const lineKey = (speaker, text) => JSON.stringify([speaker, text]);
+  const recordedLines = new Map(Object.entries(require("../tailoftwocats/data/lines.json"))
+    .filter(([name]) => name !== "_source")
+    .map(([name, lines]) => [name, new Map(lines.map((line) => [lineKey(line[2], line[1].replaceAll("<br>", " ")), line]))]));
+  // Her first talk can go on to the lines of the second (enchantNow).
+  for (const entry of recordedLines.get("starting-out-talking-to-hild-again-before-enchanting-the-amulet")) {
+    recordedLines.get("starting-out-talking-to-hild").set(...entry);
+  }
+
+  /** The quest's lines as recorded; the player's own cat and the Bob they talk to say theirs. */
+  function recordedLine(event) {
+    if (event.playing?.page !== PAGE) return;
+    const { step } = event;
+    // By the transcript's words: another plugin may have put the player's name in the event's already.
+    const line = recordedLines.get(event.playing.variant)?.get(lineKey(step?.speaker ?? "Player", step?.text ?? step?.player));
+    if (line) [event.expression, event.text] = line;
+    if (step?.speaker === "Cat") useFollowerHead(event);
+    else if (step?.speaker === "Bob" && BOB_NPC_IDS.has(event.npcId)) event.speakerId = event.npc?.getId() ?? event.npcId;
+  }
+
   // World 550, rev 243, dee90af81a064f0c9aef3eb9bf6127e5 t17526, t17661 and t17880.
   // Both menus can lead to a dead end without catspeak. Wait for the actual clue.
   function revealLead(event) {
     if (event.playing?.page !== PAGE) return;
     const { player, text } = event;
     if (event.playing.variant === "finding-bob" && text.includes("let's go and talk to Gertrude!")) {
-      event.text = text.replace("she knows", "she<br>knows");
-      event.expression = 589;
-      useFollowerHead(event);
       event.before = () => {
         if (quest.getStage(player) === STAGE_AMULET_ENCHANTED) quest.setStage(player, STAGE_FOUND_BOB);
       };
     } else if (event.playing.variant === "finding-bob-talking-to-gertrude" &&
         text.startsWith("No, sorry. If it's a legend, it's Reldo")) {
-      event.text = text.replace("talk to.", "talk<br>to.").replace("that kind", "that<br>kind");
-      event.expression = 590;
       event.before = () => {
         if (quest.getStage(player) === STAGE_FOUND_BOB) quest.setStage(player, STAGE_ASKED_GERTRUDE);
       };
@@ -966,8 +982,6 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     } else if (event.playing.variant === "finding-bob-talking-to-reldo" && text === "Hmm... Doesn't sound very believable.") {
       event.before = () => putBookAway(player);
     } else if (event.playing.variant === "finding-bob-talking-to-reldo" && text === "Let's ask Bob!") {
-      event.expression = 605;
-      useFollowerHead(event);
       event.before = () => {
         if (quest.getStage(player) === STAGE_ASKED_GERTRUDE) quest.setStage(player, STAGE_ASKED_RELDO);
       };
@@ -1472,11 +1486,6 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     }
     event.text = line.text;
     event.expression = line.expression;
-    if (event.step.speaker === "Cat") {
-      useFollowerHead(event);
-    } else if (event.step.speaker === "Bob") {
-      event.speakerId = event.npc?.getId() ?? event.npcId;
-    }
   }
 
   // The transcript marks the summary missing. The two 229:3 packets at
@@ -2115,6 +2124,7 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
   api.onCustomEvent("npc-dialogue:line", nameDisguise);
   api.onCustomEvent("npc-dialogue:line", treatmentLine);
   api.onCustomEvent("npc-dialogue:line", handleReclaimLine);
+  api.onCustomEvent("npc-dialogue:line", recordedLine); // after the lines above, which know theirs by the transcript's words
   api.onCustomEvent("agent:advance-time", handleAdvanceTime);
   api.onCustomEvent("pets:cat-talk", answerCatTalk);
   // An inventory action can interrupt without replacing the animation or stopping the timer.

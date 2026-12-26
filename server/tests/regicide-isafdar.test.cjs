@@ -12,7 +12,7 @@ let core;
 
 before(async () => {
   h.key = "regicide";
-  await h.setup(Object.values(AT).map(([x, y]) => [x, y]));
+  await h.setup([...Object.values(AT).map(([x, y]) => [x, y]), [2285, 3188], [2294, 3243]]);
   core = h.core;
 });
 after(() => h.teardown());
@@ -185,6 +185,40 @@ test("a post is stepped over by its wire, and all four arrow traps fire (230/297
     assert.deepEqual(walked, path, `post ${post} from ${from}`);
     assert.deepEqual(fired.sort(), ["2250,3167", "2250,3169", "2253,3167", "2253,3169"], `post ${post} from ${from}`);
   }
+});
+
+// A post clicked from beside it, off the wire's line, walks round (clipping on) to the wire's end on the player's side first.
+test("a post clicked from off the wire's line never has the step go through the post", async (t) => {
+  const { RegionManager, Location } = core;
+  for (const [post, from, path] of [
+    [[2216, 3154], [2217, 3155], ["2216,3156", "2215,3156", "2215,3155", "2215,3154", "2215,3153"]],
+    [[2216, 3154], [2217, 3156], ["2215,3156", "2215,3155", "2215,3154", "2215,3153"]],
+    [[2251, 3167], [2253, 3167], ["2253,3168", "2252,3168", "2251,3168", "2250,3168"]],
+    [[2285, 3189], [2284, 3190], ["2284,3188", "2285,3188", "2286,3188", "2287,3188"]],
+  ]) {
+    const f = h.actor(t, { stage: 8, at: [...from, 0], done: ["underground_pass"], attributes: { [BITS]: 0 } });
+    t.mock.method(Math, "random", () => 0.999);
+    const walked = [];
+    const tick = h.tick;
+    h.tick = (g) => { tick(g); const now = tile(g).join(","); if (walked.at(-1) !== now) walked.push(now); };
+    try {
+      await h.dispatch(f, { type: "object_option", id: 3920, x: post[0], y: post[1], clickType: 1 });
+      for (let i = 0; i < 14; i++) h.tick(f);
+    } finally { h.tick = tick; t.mock.restoreAll(); }
+    const trail = walked.filter((now) => now !== from.join(","));
+    assert.deepEqual(trail.filter((now) => RegionManager.blocked(new Location(...now.split(",").map(Number), 0), null)), [], `post ${post} from ${from}: ${walked}`);
+    assert.deepEqual(trail, path, `post ${post} from ${from}`);
+  }
+});
+
+test("a post whose wire end cannot be reached from where the player stands says so and does not move", async (t) => {
+  const f = h.actor(t, { stage: 8, at: [2296, 3244, 0], done: ["underground_pass"], attributes: { [BITS]: 0 } });
+  t.mock.method(Math, "random", () => 0.999);
+  await h.dispatch(f, { type: "object_option", id: 3920, x: 2295, y: 3243, clickType: 1 });
+  for (let i = 0; i < 10; i++) h.tick(f);
+  t.mock.restoreAll();
+  assert.equal(tile(f).join(","), "2296,3244");
+  assert.ok(texts(f).includes("I can't reach that!"), texts(f).join(" | "));
 });
 
 test("a clean step over the wire says so and counts for the league's trap task", async (t) => {

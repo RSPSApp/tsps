@@ -84,6 +84,14 @@
  *   Each orb slides by an in-view teleport, spawns facing the direction it travels (spawnangle, 8
  *   values) and ends silently 1-2 ticks after its last move (57 of 58 in a live kill): the impact
  *   graphic 2260 plays only where an orb hits a player (1 of 58).
+ * - Fire (rev 227, all Leagues V): "Argh! It burns!" on the hit, flames 1, 4, 7, 10 and 13 ticks later, each burn a tick
+ *   after its flame, "goes out" at 15 (01757 30277-30292). Whoever stands beside somebody's flame n and doesn't burn yet
+ *   catches it on that tick and has 6 - n flames: from the next tick on after a first flame, from the second after a later
+ *   one (01845 1793, 01838 1060, 00581 5142 and 5147, 01852 31318 and 31324: 17 of 17). Beside is where the two stood before
+ *   that tick's steps (00581 7707). Another direct hit starts it over, line and all (01753 4953, 01762 19877 and 19878).
+ *   Catching the same fire once each is ours: no capture shows a second.
+ * - A burn is 2 or 3 x the raid's factor, whose cap of 2.5 is on the raid level alone: 4 or 6 at raid level 310, 4 or 7 at
+ *   300 with path level 3, 5 or 7 at 500 with 1, 5 or 8 at 500 to 555 with 3 to 5 (121 burns).
  * - The killing blow is not one of the hits that move him in the final stand: live's kill (2275)
  *   plays no vanish and makes no hop.
  *
@@ -97,8 +105,8 @@
  *   from Magic (00014, one sample: 13 x 0.75).
  * - Post-rework batches of 3-6 unstable orbs: 20 batches in 03280, 03429, 03431, 00844 (old 5-8).
  *
- * Still only from Near-Reality: the element cooldowns in applyEffect, and how long lightning
- * blocks prayer.
+ * Still only from Near-Reality: the cooldowns of darkness, lightning and ice in applyEffect, and how
+ * long lightning blocks prayer.
  */
 
 const Shared = require("./Shared.TombsOfAmascut");
@@ -215,7 +223,7 @@ const IMMUNE_TINT_REFRESH = 15;
 /** The fewest ticks between two "currently immune" lines to one player, however fast they attack. */
 const IMMUNE_LINE_SPACING = 6;
 
-const MAX_HIT = { melee: 22, ranged: 18, magic: 18, UNSTABLE: 13, UNSTABLE_CAP: 25, BURN: 5, DARKNESS: 2 };
+const MAX_HIT = { melee: 22, ranged: 18, magic: 18, UNSTABLE: 13, UNSTABLE_CAP: 25, DARKNESS: 2 };
 const ELEMENT_HIT = { min: 12, max: 16 };
 const PRAYER_THROUGH = { melee: 0.25, ranged: 0.15, magic: 0.15 };
 const UNSTABLE_PRAYER_THROUGH = 0.75;
@@ -234,6 +242,8 @@ const AUTOS_VIGILANT = 5;
 const ATTACK_SPEED = 6;
 const STYLE_TIMEOUT = 100; // Wiki: 60 seconds
 const STAT_DRAIN = 3;
+/** Fire: what one flame does before the raid's scaling, how many there are and how far apart. */
+const BURN_HIT = { min: 2, max: 3 };
 const BURNS = 5;
 const BURN_INTERVAL = 3;
 const DARKNESS_TICKS = 5;
@@ -287,6 +297,8 @@ class AkkhaRoom extends Raid.Room {
     this.unstableOrbs = new Set();
     this.unstableTicks = -1;
     this.effects = new Map();
+    /** player -> the fire they burn with, until it goes out: a set of all who have caught that one. */
+    this.fires = new Map();
     this.standing = false;
     this.falling = false;
     /** The final stand's 20% restore has landed, so a hit now is the killing blow. */
@@ -1058,10 +1070,14 @@ class AkkhaRoom extends Raid.Room {
 
   /** Each quadrant's element: darkness, lightning, ice or fire. */
   applyEffect(player, quadrant) {
+    const kind = QUADRANT_NAMES[quadrant];
+    if (kind === "fire") {
+      this.setAlight(player);
+      return;
+    }
     const now = Shared.cycle();
     const last = this.effects.get(player) ?? {};
-    const kind = QUADRANT_NAMES[quadrant];
-    const cooldown = { shadow: 4, lightning: 6, ice: 25, fire: 30 }[kind];
+    const cooldown = { shadow: 4, lightning: 6, ice: 25 }[kind];
     if (now <= (last[kind] ?? -Infinity) + cooldown) return;
     last[kind] = now;
     this.effects.set(player, last);
@@ -1071,14 +1087,10 @@ class AkkhaRoom extends Raid.Room {
       player.sendMessage(`${Shared.highlight("red")}You have been struck by lightning and can't use protection prayers!</col>`);
       for (const prayer of PrayerHandler.PROTECTION_PRAYERS) PrayerHandler.deactivatePrayer(player, prayer);
       player.getCombat().getPrayerBlockTimer().start(5);
-    } else if (kind === "ice") {
+    } else {
       player.sendMessage(`${Shared.highlight("red")}Your attacks have been slowed by some ice!</col>`);
       player.__toaIcedUntil = now + ICE_TICKS;
       this.later(ICE_TICKS, () => this.affected(player) && player.sendMessage(`${Shared.highlight("gre")}The ice around you melts away.</col>`));
-    } else {
-      player.forceChat?.("Argh! It burns!");
-      player.sendMessage(`${Shared.highlight("red")}You have been set alight!</col>`);
-      this.later(1, () => this.burn(player, 1));
     }
   }
 
@@ -1099,20 +1111,49 @@ class AkkhaRoom extends Raid.Room {
     });
   }
 
-  /** Flames, the burn a tick later and "goes out" a tick after the last (01757 30277-30292). */
-  burn(player, count) {
-    if (!this.affected(player)) return;
+  /** A fire's lines go on the filtered channel: 47 of 47 on live. */
+  fireLine(player, colour, text) {
+    player.getPacketSender().sendTypedMessage(Shared.core().ChatType.SPAM, `${Shared.highlight(colour)}${text}</col>`);
+  }
+
+  /** A hit starts a fire of five flames, also on somebody who burns; caught from a `flame` of `fire`, it goes on from there. */
+  setAlight(player, flame = 0, fire = new Set()) {
+    fire.add(player);
+    this.fires.set(player, fire);
+    player.forceChat?.("Argh! It burns!");
+    this.fireLine(player, "red", flame ? "Someone has set you alight!" : "You have been set alight!");
+    this.later(flame > 1 ? 2 : 1, () => this.burn(player, fire, Math.max(1, flame)));
+  }
+
+  /** One flame: it catches whoever is beside them, burns a tick later, and two ticks after the last the fire is out. */
+  burn(player, fire, flame) {
+    if (this.fires.get(player) !== fire) return;
+    if (!this.affected(player)) {
+      this.fires.delete(player);
+      return;
+    }
     Shared.sound(player, SOUND.FIRE, 30);
     player.performGraphic(Shared.gfx(GRAPHIC.FIRE, { height: 124 }));
-    this.later(1, () => {
-      if (!this.affected(player)) return;
-      Shared.damage(player, MAX_HIT.BURN);
-      for (const other of this.challengePlayers()) {
-        if (other !== player && other.getLocation().getDistance(player.getLocation()) <= 1) this.applyEffect(other, 3);
-      }
-    });
-    if (count < BURNS) this.later(BURN_INTERVAL, () => this.burn(player, count + 1));
-    else this.later(2, () => this.affected(player) && player.sendMessage(`${Shared.highlight("gre")}The fire around you goes out.</col>`));
+    const beside = this.challengePlayers((other) => other !== player && other.getLocation().getDistance(player.getLocation()) <= 1);
+    // Each fire once a raider: three side by side could pass its last flame round for ever otherwise.
+    for (const other of beside) if (!this.fires.has(other) && !fire.has(other)) this.setAlight(other, flame, fire);
+    // One line a flame, also beside somebody who burns already.
+    if (beside.some((other) => this.fires.has(other))) this.fireLine(player, "red", "You have set someone alight!");
+    this.later(1, () => this.affected(player) && Shared.damage(player, this.burnHit()));
+    if (flame < BURNS) this.later(BURN_INTERVAL, () => this.burn(player, fire, flame + 1));
+    else this.later(2, () => this.putOut(player, fire));
+  }
+
+  putOut(player, fire) {
+    if (this.fires.get(player) !== fire) return;
+    this.fires.delete(player);
+    if (this.affected(player)) this.fireLine(player, "gre", "The fire around you goes out.");
+  }
+
+  /** 2 or 3, scaled; the Wiki caps what the raid level adds (+150%), and what the path level adds comes on top of that. */
+  burnHit() {
+    const factor = this.raid.damageFactor(0) + Raid.pathFactor(this.pathLevel()) - 1;
+    return Math.floor(Shared.random(BURN_HIT.min, BURN_HIT.max) * factor);
   }
 
   affected(player) {

@@ -1959,6 +1959,7 @@ module.exports = {
   ATTR_RAID,
   Room,
   Raid,
+  pathFactor,
   registerRoom,
   onRaidArea,
   suppressBossTableDrops,

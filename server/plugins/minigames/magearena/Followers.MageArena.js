@@ -592,11 +592,20 @@ function createCombatMethod() {
 
 // ---- Hooks ----
 
-/** Only its own god spell hurts a follower (Wiki). */
-function godSpellOnly({ npc, hit }) {
-  const state = stateOf(npc);
+/** The followers' npcs, as they rise and as they fight. */
+function followerNpcIds() {
+  return MageArenaII.getFollowers().flatMap((follower) => [follower.npcId, follower.spawningId]);
+}
+
+/**
+ * Only its own god spell hurts a follower (Wiki), so nothing else pays damage experience. While a hit is rolled only its
+ * cast has the spell.
+ */
+function godSpellOnly(event) {
+  const state = stateOf(event.npc);
   if (!state) return;
-  if (hit.getSpell?.()?.spellId?.() !== state.follower.spellId) hit.setTotalDamage(0);
+  const spell = event.hit.getSpellContext?.()?.spell ?? event.hit.getSpell?.();
+  if (spell?.spellId?.() !== state.follower.spellId) event.immune = true;
 }
 
 /** Its remains only for an owner who doesn't already carry them. */
@@ -687,7 +696,7 @@ module.exports = function registerFollowers(pluginApi) {
   core = api.core;
   const method = createCombatMethod();
   for (const follower of MageArenaII.getFollowers()) api.registerNpcCombatMethodProvider(follower.npcId, method, { singleton: false });
-  api.onNpcHitModify(godSpellOnly);
+  api.onNpcImmune(followerNpcIds(), godSpellOnly);
   api.onCustomEvent("npc-drops:roll", remainsDrop);
   api.onCustomEvent("npc-drops:location", dropOnMiddle);
   api.onNpcDeath(followerDied);

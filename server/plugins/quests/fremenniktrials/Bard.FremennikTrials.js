@@ -18,7 +18,9 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
   const { NPC, T, FLAG, I } = ctx;
   const { Location, Animation, Graphic, GameObject, Skill } = api.core;
   const { ObjectIdentifiers, NpcIdentifiers } = api.core;
-  const { startTranscript, loadTranscripts, QUEST_POINTS_ATTRIBUTE } = require("../QuestRuntime");
+  const { holdSceneClicks } = require("../QuestScenes");
+  const { closeOwn, displaced, playTalk } = require("./Talk.FremennikTrials");
+  const { loadTranscripts, QUEST_POINTS_ATTRIBUTE } = require("../QuestRuntime");
 
   /** Bard-only progress bits: Lalli's plan heard, Askeladden's rock handed over. */
   const BARD_ATTRIBUTE = "quest.fremennik_trials.bard";
@@ -91,7 +93,9 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
   const LOC_INVISWALL = 38848; // inviswall
   const LOC_DOOR_INACTIVE = 4249; // viking_door_inactive
   const IGNORE_CLIPPING_FLAG = "movement:ignore-clipping"; // MovementQueue.IGNORE_CLIPPING_FLAG
-  const FRIDGEIR = NpcIdentifiers.FRIDGEIR; // viking_heckler_4
+  /** viking_heckler_1..4, who stand below the stage. */
+  const HECKLERS = [NpcIdentifiers.OSPAK, NpcIdentifiers.STYRMIR, NpcIdentifiers.TORBRUND, NpcIdentifiers.FRIDGEIR];
+  const V_HECKLES = "overhead-dialogue-when-performing-on-stage-during-the-fremennik-trials";
 
   // Capture XP deltas (whole numbers in the transcripts; no Wiki values): branch 1 Woodcutting (1002236 t3756),
   // unstrung lyre 1 Crafting (t3762), stringing 1 Fletching (t4419). Golden wool: Wiki 2.5 Crafting.
@@ -100,6 +104,9 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
   const STRING_LYRE_XP = 1;
   const GOLDEN_WOOL_XP = 2.5;
   const STRING_FLETCHING_LEVEL = 25;
+  /** Wiki (Swaying tree, Unstrung lyre): the levels for the branch and the carving; like the Fletching, boosts count. */
+  const BRANCH_WOODCUTTING_LEVEL = 40;
+  const CARVE_CRAFTING_LEVEL = 40;
   const CHAMPIONS_GUILD_QUEST_POINTS = 32;
 
   const WORTHY_FISH = [I.RAW_SHARK, I.RAW_MANTA_RAY, I.RAW_SEA_TURTLE];
@@ -123,7 +130,14 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
   /** The Champions' Guild ballad as live sings it (1002236/1002250/1001364). */
   const CHAMPIONS_BALLAD = ["The thought of lots of questing,", "Leaves some people unfulfilled,",
     "But I have done my simple best, in", "Entering the Champions' Guild."];
-  const HECKLES = ["Is that supposed to impress us outerlander?", "I do such feats before breakfast!"];
+  /** Heckles of two overheads, the second HECKLE_GAP ticks later (d6aa7129 t5745, 1ceb8397 t1693, both rsprox.com). */
+  const HECKLE_PAIRS = [
+    ["Is that supposed to impress us outerlander?", "I do such feats before breakfast!"],
+    ["When do you get to the pillaging, ", "looting and drinking part?"],
+  ];
+  const HECKLE_GAP = 3;
+  /** The transcript has only one half of these two pairs, so they are not said. */
+  const HALF_HECKLES = new Set(["would torture us so, outerlander?", "If you stopped singing"]);
   const OLAF_LINES = [
     ["Wow! That was awesome! You are one of the greatest bards I have ever had the pleasure of watching performing!", CHATNEU3],
     ["You have certainly earned my vote! I hope we can duet together soon!", CHATNEU2],
@@ -144,9 +158,11 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
   const started = (player) => ctx.trialState(player, T.BARD) >= 1;
   const active = (player) => ctx.trialState(player, T.BARD) === 1;
   const soupDone = (player) => [...SOUP_ITEMS.values()].every(({ bit }) => ctx.flag(player, bit));
-  const soupStarted = (player) => [...SOUP_ITEMS.values()].some(({ bit }) => ctx.flag(player, bit));
-  /** Old saves have no plan bit: any soup ingredient means the plan was heard. */
-  const planHeard = (player) => bard(player, BIT_PLAN) || soupStarted(player);
+  /**
+   * The rock in the soup counts as the plan. Vegetables alone do not: with three of them in, Lalli still
+   * opens on the first talk (rsprox.com b1a6e22da5004b6d9b3c2a097f753da9 t730-t1066, t1280).
+   */
+  const planHeard = (player) => bard(player, BIT_PLAN) || ctx.flag(player, FLAG.SOUP_ROCK);
   const rockGiven = (player) => bard(player, BIT_ROCK_GIVEN) || ctx.flag(player, FLAG.SOUP_ROCK);
   const onStage = (player) => ctx.inBox(player, ...STAGE);
   const at = ([x, y, z]) => new Location(x, y, z);
@@ -240,12 +256,25 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
     };
   }
 
+  /**
+   * A fleece in the bank is still the player's; one on the ground is not: the Wiki (Golden fleece) has players drop
+   * theirs to be given more.
+   */
+  const hasFleece = (player) => ctx.owns(player, I.GOLDEN_FLEECE);
+  /** Wiki (The Fremennik Trials): once Olaf's trial is complete, no more fleece from Lalli until the quest is. */
+  const fleeceOver = (player) => ctx.trialState(player, T.BARD) === 2;
+
   function answerCondition({ player, npcId, value }) {
     const has = (id) => ctx.held(player, id);
+    if (NPC.ASKELADDEN.has(npcId)) {
+      // A rock banked or dropped is not lost.
+      if (value.includes("does not have the pet rock")) return !ctx.ownsStill(player, I.PET_ROCK);
+      if (value.includes("has the pet rock")) return ctx.ownsStill(player, I.PET_ROCK);
+    }
     if (value.includes("does not have the pet rock")) return !has(I.PET_ROCK);
     if (value.includes("has the pet rock")) return has(I.PET_ROCK);
-    if (value.includes("does not have the golden fleece")) return !has(I.GOLDEN_FLEECE);
-    if (value.includes("already has golden fleece")) return has(I.GOLDEN_FLEECE);
+    if (value.includes("does not have the golden fleece")) return !fleeceOver(player) && !hasFleece(player);
+    if (value.includes("already has golden fleece")) return !fleeceOver(player) && hasFleece(player);
     if (npcId === NPC.FOSSEGRIMEN) {
       if (value.includes("does not have a raw shark")) return !has(I.RAW_SHARK);
       if (value.includes("has a raw shark")) return has(I.RAW_SHARK);
@@ -279,7 +308,8 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
     // The lost-rock branch is the same: the rock arrives as "Sure thing buddy!..." shows (1002313 t119).
     if (NPC.ASKELADDEN.has(npcId) && (text === "Do you have any spare rocks then?" || text === "Can I have another rock? I lost mine...")) {
       event.after = () => {
-        if (!ctx.held(player, I.PET_ROCK)) ctx.give(player, I.PET_ROCK, 1);
+        // Ours: with a full pack it lies at the player's feet; he counts it as handed over either way.
+        giveRock(player);
         setBard(player, BIT_ROCK_GIVEN);
         sendRockVarbit(player);
       };
@@ -287,12 +317,23 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
     }
     // The fleece comes with "Here you go. Hah! Me trick you human!..." (1002236 t4213).
     if (NPC.LALLI.has(npcId) && text.startsWith("Here you go. Hah! Me trick you human!")) {
-      if (!ctx.held(player, I.GOLDEN_FLEECE)) ctx.give(player, I.GOLDEN_FLEECE, 1);
+      if (!hasFleece(player)) ctx.giveReward(player, I.GOLDEN_FLEECE, 1);
       return;
     }
+    // Ours: with no fleece to give, his talk ends before the player asks for it.
+    if (NPC.LALLI.has(npcId) && fleeceOver(player) && event.playing?.variant === V.lalliSoup && FLEECE_TALK.some((line) => text.startsWith(line))) {
+      event.skip = true;
+      return;
+    }
+    // Rev 243 dropped "the" here too (rsprox.com c79d4cad t11700; rev 242, b4d3a501 t4949, still had it). His later
+    // reminder, which no public recording has, stays as the Wiki writes it.
+    if (NPC.OLAF.has(npcId) && event.playing?.variant === V.olafAgain) event.text = text.replace("the blessing of the Fossegrimen", "the blessing of Fossegrimen");
     if (npcId === NPC.FOSSEGRIMEN && text === "What can I do for you?") event.expression = CHATQUIZ1; // 1001364 t2661
     if (NPC.OLAF.has(npcId) && text === "So how would I go about writing this epic?") setBard(player, BIT_OLAF_EXPLAINED);
   }
+
+  const giveRock = (player) => { if (!ctx.ownsStill(player, I.PET_ROCK)) ctx.giveReward(player, I.PET_ROCK, 1); };
+  const FLEECE_TALK = ["I. DON'T. WANT. ANY. GOLDEN. APPLES.", "Gee, sorry human, all you have do is ask"];
 
   /** The data's receive step sits before "What pet is this then?": the rock comes with the last line instead. */
   function rockOnLastLine(event) {
@@ -301,7 +342,7 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
 
   function rockAgain(event) {
     const { player } = event;
-    if (!ctx.held(player, I.PET_ROCK)) ctx.give(player, I.PET_ROCK, 1);
+    giveRock(player);
     setBard(player, BIT_ROCK_GIVEN);
     sendRockVarbit(player);
     event.handled = true;
@@ -339,13 +380,24 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
   // --------------------------------------------------------------------------------------------------------------
   // The lyre
 
+  /** The axe the player would swing, if any. */
+  function usableAxe(player) {
+    const request = { player, itemId: null, axe: null };
+    api.emitCustomEvent("woodcutting:axe", request);
+    return request.axe;
+  }
+
   /** Cut-branch: 1002236 t3749-3756, 1001364 t2102 (no axe), t2295-2319 (several branches). */
   function cutBranch(event) {
     const { player } = event;
     if (busy.has(player)) return true;
-    const request = { player, itemId: null, axe: null };
-    api.emitCustomEvent("woodcutting:axe", request);
-    if (!request.axe) {
+    if (ctx.skill(player, Skill.WOODCUTTING) < BRANCH_WOODCUTTING_LEVEL) {
+      // The line every tree answers with; no capture at this one.
+      player.sendMessage(`You need a Woodcutting level of ${BRANCH_WOODCUTTING_LEVEL} to chop down this tree.`);
+      return true;
+    }
+    const axe = usableAxe(player);
+    if (!axe) {
       player.sendMessage("You need an axe to chop down this tree.<br>You do not have an axe that you have the Woodcutting level to use.");
       return true;
     }
@@ -354,16 +406,14 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
       player.sendMessage("You do not have enough free space in your inventory to chop this tree.");
       return true;
     }
-    const from = player.getLocation().clone();
     busy.add(player);
     spam(player, "You swing your axe at the tree.");
-    animate(player, request.axe.animationId);
-    ctx.later(player, 3, () => {
-      busy.delete(player);
-      // Ours: walking off cancels it (live never shows an interrupted cut).
-      if (!player.getLocation().equals(from)) return;
+    animate(player, axe.animationId);
+    ctx.later(player, 3, () => busy.delete(player));
+    // Ours: walking off cancels it (live never shows an interrupted cut), and so does losing the axe, the level or the space.
+    ctx.laterHere(player, 3, () => {
       animate(player, SEQ_RESET);
-      if (ctx.freeSlots(player) < 1) return;
+      if (ctx.freeSlots(player) < 1 || ctx.skill(player, Skill.WOODCUTTING) < BRANCH_WOODCUTTING_LEVEL || !usableAxe(player)) return;
       ctx.give(player, I.BRANCH, 1);
       xp(player, Skill.WOODCUTTING, BRANCH_XP);
       player.sendMessage("You cut a branch from the strangely musical tree.");
@@ -378,11 +428,16 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
     const used = event.usedItemId === I.BRANCH ? event.usedItemSlot : event.usedWithItemSlot;
     const slot = slotOf(player, I.BRANCH, used);
     if (slot < 0) return true;
+    if (ctx.skill(player, Skill.CRAFTING) < CARVE_CRAFTING_LEVEL) {
+      // Ours: the words, after the stringing's line; no capture is under the level.
+      player.sendMessage(`You need to have a Crafting level of ${CARVE_CRAFTING_LEVEL} to craft the lyre.`);
+      return true;
+    }
     player.sendMessage("You craft an unstrung lyre out of the branch.");
     animate(player, SEQ_FLETCHING);
-    ctx.later(player, 1, () => {
+    ctx.laterStaying(player, 1, () => {
       const now = slotOf(player, I.BRANCH, slot);
-      if (now < 0 || !ctx.held(player, I.KNIFE)) return;
+      if (now < 0 || !ctx.held(player, I.KNIFE) || ctx.skill(player, Skill.CRAFTING) < CARVE_CRAFTING_LEVEL) return;
       setInSlot(player, now, I.UNSTRUNG_LYRE);
       xp(player, Skill.CRAFTING, UNSTRUNG_LYRE_XP);
     });
@@ -395,7 +450,7 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
    */
   function stringLyre(event) {
     const { player } = event;
-    if (player.getSkillManager().getMaxLevel(Skill.FLETCHING) < STRING_FLETCHING_LEVEL) {
+    if (ctx.skill(player, Skill.FLETCHING) < STRING_FLETCHING_LEVEL) {
       player.sendMessage("You need to have a Fletching level of 25 to string the lyre.");
       return true;
     }
@@ -426,8 +481,9 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
     animate(player, SEQ_SPINNING);
     if (wheel) player.getPacketSender().sendObjectAnimation(wheel, new Animation(LOC_ANIM_SPINNING_WHEEL));
     player.getPacketSender().sendSound(SOUND_SPINNING, 1, 0);
-    ctx.later(player, 3, () => {
-      busy.delete(player);
+    ctx.later(player, 3, () => busy.delete(player));
+    // Ours: walking off cancels it, as it does the tree's cut.
+    ctx.laterHere(player, 3, () => {
       // Only the fleece still in that slot is spun, in place.
       if (player.getInventory().forSlot(slot)?.getId() !== I.GOLDEN_FLEECE) return;
       setInSlot(player, slot, I.GOLDEN_WOOL);
@@ -439,10 +495,8 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
   function spinFleeceOnWheel(event) {
     event.handled = true;
     const { player } = event;
-    const from = player.getLocation().clone();
-    ctx.later(player, 2, () => {
+    ctx.laterHere(player, 2, () => {
       // Spin only the fleece still in the used slot, and only if the player stayed at the wheel.
-      if (!player.getLocation().equals(from)) return;
       if (player.getInventory().forSlot(event.itemSlot)?.getId() !== I.GOLDEN_FLEECE) return;
       spinFleece(player, event.object, event.itemSlot);
     });
@@ -460,18 +514,24 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
     return true;
   }
 
-  /** A short chat of our own lines; `done` runs on the last continue. */
-  function startLines(player, lines, done) {
+  /** A short chat of our own lines; `done` runs on the last continue. It ends once `goesOn()` is false, or another's chatbox is over it. `owner`: the scene it is of. */
+  function startLines(player, lines, done, goesOn = ctx.staying(player), owner = {}) {
     const { DialogueChainBuilder, NpcDialogue, PlayerDialogue, ActionDialogue } = api.core;
     const builder = new DialogueChainBuilder();
-    lines.forEach((line, index) => builder.add(line.player !== undefined
-      ? new PlayerDialogue(index, line.player)
-      : new NpcDialogue(index, line.npcId, line.text, line.name, line.expression)));
-    builder.add(new ActionDialogue(lines.length, { execute: () => {
-      player.getPacketSender().sendInterfaceRemoval();
-      done?.();
-    } }));
-    player.getDialogueManager().startDialogues(builder);
+    const manager = player.getDialogueManager();
+    lines.forEach((line, index) => {
+      builder.add(line.player !== undefined
+        ? new PlayerDialogue(index * 2, line.player)
+        : new NpcDialogue(index * 2, line.npcId, line.text, line.name, line.expression));
+      builder.add(new ActionDialogue(index * 2 + 1, { execute: () => {
+        if (!goesOn() || displaced(player)) return closeOwn(player);
+        if (index < lines.length - 1) return manager.advance();
+        // First: closing the chat ends the scene it is of.
+        done?.();
+        closeOwn(player, owner);
+      } }));
+    });
+    manager.startDialogues(builder, owner);
   }
 
   // --------------------------------------------------------------------------------------------------------------
@@ -484,7 +544,7 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
     event.handled = true;
     const { player } = event;
     if (!active(player)) {
-      startTranscript(api, player, [...NPC.LALLI][0], PAGE_LALLI, V.stewRefuse); // Wiki
+      playTalk(api, player, [...NPC.LALLI][0], PAGE_LALLI, V.stewRefuse); // Wiki
       return true;
     }
     if (ctx.flag(player, entry.bit) || slotOf(player, event.itemId, event.itemSlot) < 0) {
@@ -493,7 +553,6 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
     }
     ctx.take(player, event.itemId, 1);
     ctx.setFlag(player, entry.bit);
-    setBard(player, BIT_PLAN);
     player.sendMessage(entry.message);
     const lalli = [...NPC.LALLI][0];
     if (soupDone(player)) {
@@ -607,7 +666,7 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
     if (!active(player)) return false;
     const npc = spawnFossegrimen(player);
     if (npc) faceEachOther(player, npc);
-    startTranscript(api, player, NPC.FOSSEGRIMEN, ctx.PAGE, V.fossegrimen, undefined, npc);
+    ctx.play(player, NPC.FOSSEGRIMEN, V.fossegrimen, undefined, npc);
     return true;
   }
 
@@ -616,7 +675,7 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
     const { player, npc } = event;
     if (!npc || fossegrimen.get(player) !== npc) return false;
     faceEachOther(player, npc);
-    startTranscript(api, player, NPC.FOSSEGRIMEN, ctx.PAGE, V.fossegrimen, undefined, npc);
+    ctx.play(player, NPC.FOSSEGRIMEN, V.fossegrimen, undefined, npc);
     return true;
   }
 
@@ -643,6 +702,9 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
     const queue = player.getMovementQueue();
     queue.reset();
     queue.addSteps(destination);
+    // The doorway's clipping comes back at once for a player taken away before the step.
+    const passing = ctx.staying(player);
+    ctx.later(player, 1, () => { if (!had && !passing()) player.removeFlag?.(flag); });
     ctx.later(player, 2, () => {
       if (!had) player.removeFlag?.(flag);
       out.sendObject(door);
@@ -663,14 +725,14 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
     const bouncer = NPC.LONGHALL_BOUNCER;
     if (!ctx.held(player, I.ENCHANTED_LYRE)) {
       // Never captured: the bouncer page's lines (Wiki).
-      startTranscript(api, player, bouncer, PAGE_BOUNCER,
+      playTalk(api, player, bouncer, PAGE_BOUNCER,
         ctx.trialState(player, T.BARD) === 2 ? V.bouncerAfter : V.bouncerRefuse);
       return;
     }
     swapDoorOpen(player, at(BACKSTAGE_TILE));
-    ctx.later(player, 1, () => {
+    ctx.laterStaying(player, 1, () => {
       // The next tick the two face each other (1002313 t805, 1002250, 1002236).
-      ctx.play(player, bouncer, V.bouncerBackstage);
+      ctx.playNext(player, bouncer, V.bouncerBackstage);
       const npc = nearbyNpc(player, bouncer);
       if (!npc) return;
       npc.setPositionToFace(player.getLocation().clone());
@@ -700,7 +762,29 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
   function stopPlaying(player, session) {
     if (playing.get(player) !== session) return;
     playing.delete(player);
-    if (session.locked) player.getMovementQueue().setBlockMovement(false);
+    if (session.locked) ctx.release(player);
+  }
+
+  /** Cut short: the lyre goes quiet in the player's hands (its animation loops), and what the session had in the chat closes. */
+  function breakOff(player, session) {
+    if (playing.get(player) !== session) return;
+    stopPlaying(player, session);
+    ctx.stopAnimation(player);
+    session.chat.close();
+  }
+
+  /** Every tick, and as the chat closes or changes: off once the player is taken away, walks off a tuning, or another chat opens. */
+  function watchPlaying(player, session = playing.get(player)) {
+    if (!session || playing.get(player) !== session) return false;
+    if (session.goesOn() && !session.chat.lost()) return true;
+    breakOff(player, session);
+    return false;
+  }
+
+  /** On stage with the performance on: clicks that would close Olaf's lines do nothing. */
+  function onShow(player) {
+    const session = playing.get(player);
+    return session?.locked === true && session.goesOn();
   }
 
   /**
@@ -709,15 +793,15 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
    * (1002313 t536); 1001364's T+1/T+2 withdraws came after a step. Walking stops it (t2723, 1002313 t539).
    */
   function tune(player) {
-    const session = { locked: false };
-    playing.set(player, session);
     const from = player.getLocation().clone();
-    const alive = () => playing.get(player) === session && player.getLocation().equals(from)
-      && (player.getMovementQueue().size?.() ?? 0) === 0;
-    const at = (tick, fn) => ctx.later(player, tick, () => {
-      if (!alive()) return stopPlaying(player, session);
-      fn();
-    });
+    const here = ctx.staying(player);
+    const session = {
+      locked: false, chat: ctx.sceneChat(player),
+      goesOn: () => here() && player.getLocation().equals(from) && (player.getMovementQueue().size?.() ?? 0) === 0,
+    };
+    playing.set(player, session);
+    ctx.everyTick(player, () => watchPlaying(player, session));
+    const at = (tick, fn) => ctx.later(player, tick, () => { if (watchPlaying(player, session)) fn(); });
     const out = player.getPacketSender();
     player.sendMessage("You withdraw your lyre.");
     animate(player, SEQ_LYRE_READY);
@@ -742,22 +826,24 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
    * the refrain end and Olaf's two lines. The last continue passes the trial. No camera; the player is held.
    */
   function perform(player) {
-    const session = { locked: true, finished: false };
+    // A player who dies or is taken off the stage (a teleport, any other move) is let go at once: no vote, the lyre
+    // stays enchanted. So is one whose chat something else opens in, before Olaf speaks or over his lines.
+    const performing = ctx.staying(player);
+    const session = { locked: true, finished: false, goesOn: performing, chat: ctx.sceneChat(player) };
     playing.set(player, session);
     const out = player.getPacketSender();
     player.getMovementQueue().reset().setBlockMovement(true);
     player.setPositionToFace(at(AUDIENCE_FACE));
     player.sendMessage("You withdraw your lyre.");
-    const step = (tick, fn) => ctx.later(player, tick, () => {
-      if (playing.get(player) === session) fn();
-    });
+    ctx.everyTick(player, () => watchPlaying(player, session));
+    const step = (tick, fn) => ctx.later(player, tick, () => { if (watchPlaying(player, session)) fn(); });
     step(1, () => animate(player, SEQ_LYRE_READY));
     ballad(player).forEach((line, index) => step(2 + index * 4, () => {
       player.forceChat(line);
       animate(player, SEQ_LYRE_LOOP);
       out.sendSong(SONG_SILENCE).sendJingle(index === 0 ? JINGLE_REFRAIN_START : JINGLE_REFRAIN_LOOP);
     }));
-    heckle(player, session);
+    heckle(player, session, performing);
     step(18, () => {
       player.sendMessage("Your lyre is perfectly tuned.");
       player.sendMessage("Congratulations! You have completed the Bard's Trial!");
@@ -765,31 +851,15 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
       animate(player, SEQ_LYRE_PUTAWAY);
       out.sendSong(SONG_SILENCE).sendJingle(JINGLE_REFRAIN_END);
       const olaf = [...NPC.OLAF][0];
-      startLines(player, OLAF_LINES.map(([text, expression]) => ({ npcId: olaf, name: "Olaf the Bard", text, expression })),
-        () => finishPerformance(player, session));
-      watchOlafLines(player, session);
+      session.chat.speak((owner) => startLines(player,
+        OLAF_LINES.map(([text, expression]) => ({ npcId: olaf, name: "Olaf the Bard", text, expression })),
+        () => finishPerformance(player, session), performing, owner));
     });
-  }
-
-  /** Ours: a chat closed some other way than its continue still ends the performance, so nobody stays held. */
-  function watchOlafLines(player, session) {
-    const task = new api.core.Task(1, false);
-    task.execute = () => {
-      if (session.finished || playing.get(player) !== session || player.isRegistered?.() === false) {
-        task.stop();
-        return;
-      }
-      if (!player.getDialogueManager().isActive?.()) {
-        task.stop();
-        finishPerformance(player, session);
-      }
-    };
-    api.core.TaskManager.submit(task);
   }
 
   /** On the last continue, in one tick (1002250 t846): the message, the vote, the lyre back to strung. */
   function finishPerformance(player, session) {
-    if (session.finished) return;
+    if (session.finished || playing.get(player) !== session) return;
     session.finished = true;
     stopPlaying(player, session);
     // Rev 243 dropped "the" (1002313 t863; rev 241/242 said "from the Fossegrimen").
@@ -803,24 +873,39 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
     }
   }
 
-  /**
-   * Fridgeir heckles from the crowd at a random point (1002236 M+21/M+24, 1002250 M+14/M+17), but not every
-   * time: none in 1001364 or 1002313 though he stood in view. Ours: half the performances.
-   */
-  function heckle(player, session) {
-    if (Math.random() >= HECKLE_CHANCE) return;
-    const start = 14 + Math.floor(Math.random() * 8); // Ours: the window between the two captured starts
-    HECKLES.forEach((line, index) => ctx.later(player, start + index * 3, () => {
-      if (playing.get(player) !== session && !session.finished) return;
-      nearbyNpc(player, FRIDGEIR)?.forceChat(line);
-    }));
+  /** Every heckle: the pairs above and the transcript's single lines, the same list for all four. */
+  function heckles() {
+    const paired = new Set(HECKLE_PAIRS.flat());
+    const lines = loadTranscripts(api)?.Fridgeir?.variants?.[V_HECKLES]?.[0]?.options ?? [];
+    const single = lines.map((option) => option.steps?.[0]?.npc).filter((line) => line && !paired.has(line) && !HALF_HECKLES.has(line));
+    return [...HECKLE_PAIRS, ...single.map((line) => [line])];
   }
 
-  const HECKLE_CHANCE = 0.5;
+  /**
+   * The four hecklers below the stage, each on his own (rsprox.com, ticks after the withdrawal): Fridgeir's first pair at
+   * +21 (d6aa7129) and +14 (0a959fc5), Torbrund's pair at +13 (1ceb8397), Fridgeir and Ospak a line each at +14
+   * (b1a6e22d), none in 04622a96. Ours: the chance (six heckles from four men over eight performances), any
+   * tick between the earliest and the latest start, every line alike.
+   */
+  const HECKLE_CHANCE = 0.2;
+  const HECKLE_FROM = 13;
+  const HECKLE_UNTIL = 21;
+  function heckle(player, session, performing) {
+    const all = heckles();
+    for (const id of HECKLERS) {
+      if (Math.random() >= HECKLE_CHANCE) continue;
+      const start = HECKLE_FROM + Math.floor(Math.random() * (HECKLE_UNTIL - HECKLE_FROM + 1));
+      all[Math.floor(Math.random() * all.length)].forEach((line, index) => ctx.later(player, start + index * HECKLE_GAP, () => {
+        if (playing.get(player) !== session && !session.finished) return;
+        if (performing()) nearbyNpc(player, id)?.forceChat(line);
+      }));
+    }
+  }
 
   function playEnchantedLyre(event) {
     const { player } = event;
-    if (playing.has(player)) return true;
+    // The click has closed the chat by now, as every item's does; one that is still open is not played over.
+    if (playing.has(player) || ctx.inChat(player)) return true;
     if (onStage(player) && active(player)) perform(player);
     else tune(player);
     return true;
@@ -876,6 +961,8 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
   api.onItemOnObject("Potato", "Lalli's Stew", addToSoup);
   api.onItemOnObject("Onion", "Lalli's Stew", addToSoup);
   api.onBeforeObjectInteraction(handleLonghallDoor);
+  holdSceneClicks(api, onShow, (player) => breakOff(player, playing.get(player)));
+  ctx.watchScene(onShow, watchPlaying);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
 };

@@ -158,8 +158,9 @@ function attack(player, minion, target) {
   const accurate = Math.random() < hitChance(DATA.attackRoll, defenceRoll(target, minion.style));
   const max = maxHit(player);
   const damage = accurate ? DATA.minHit + Math.floor(Math.random() * (max - DATA.minHit + 1)) : 0;
+  const sameFight = target.getCombat().sameFight();
   const land = () => {
-    if (!target.isRegistered?.() || target.getHitpoints() <= 0) return;
+    if (!sameFight() || target.getHitpoints() <= 0) return;
     const hit = new core.HitDamage(damage, damage > 0 ? core.HitMask.RED : core.HitMask.BLUE).setSource(player)
       .onApplied((dealt) => target.getCombat().addDamage(player, dealt));
     target.getCombat().getHitQueue().addPendingDamage([hit]);

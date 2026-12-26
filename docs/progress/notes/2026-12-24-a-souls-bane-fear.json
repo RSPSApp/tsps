@@ -1,0 +1,4 @@
+{
+  "item": "Quests/A Soul's Bane",
+  "note": "2026-12-24, branch fix/a-souls-bane-rsprox-parity: a reaper strikes the tick after it appears, while it is still dark; the lit hole goes dark as the player takes it. Sources: docs/quests/a-souls-bane/README.md. Existing task statuses are unchanged."
+}

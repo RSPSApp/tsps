@@ -105,6 +105,7 @@ function isStaircase(name) {
 /** The climb animation for this op: none when the caller says so or the object is a staircase. */
 function climbAnimation(event, animation) {
   if (event.animate === false) return null;
+  if (Number.isInteger(event.animation)) return new Animation(event.animation);
   if (event.animate === true) return animation;
   return isStaircase(interactObjectName(event)) ? null : animation;
 }
@@ -160,7 +161,8 @@ function climbMessage(event) {
 /**
  * Callers may pass an explicit `destination` (ladders:climbUp custom event), an `onArrival`
  * callback, run once the climb has landed, `animate: false` (or `true`) to override the
- * default animation (none for staircases, the climb for everything else), an `onStart` callback,
+ * default animation (none for staircases, the climb for everything else), an `animation` id where
+ * live plays another one, an `onStart` callback,
  * run as the climb animation starts (so never for a climb without one), and `arriveDelay: false`
  * for a loc live climbs a tick sooner after a walk up to it, or
  * an object interaction event carrying the ladder's `location` and the tile the

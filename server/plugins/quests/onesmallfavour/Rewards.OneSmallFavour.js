@@ -12,7 +12,7 @@
  */
 module.exports = function attachRewards(api, osf) {
   const { STAGE, BIT, ITEM, NPC, state, has, add, take, amount, lampsOwned } = osf;
-  const { Item, Location, Animation, Skill, ObjectDefinition } = api.core;
+  const { Animation, Skill, ObjectDefinition } = api.core;
   const { giveReward } = require("../QuestRuntime");
 
   const BREW_ANIMATION = 10097; // human_grind
@@ -24,8 +24,6 @@ module.exports = function attachRewards(api, osf) {
   const LAMP_SOUND = 2655;
   /** Wiki (Bowl of hot water; Cup of hot water): heated "on a stove, a range, or a fire". */
   const HEAT_SOURCES = new Set(["Cooking range", "Range", "Fire", "Stove", "Oven", "Clay oven", "Small oven", "Large oven"]);
-  const PIGEON_CAGE_TILES = [2615, 2616, 2617, 2618, 2619].map((x) => new Location(x, 3321, 0));
-  const TASSIE_POT_TILE = new Location(3086, 3408, 0);
   /** Ours: no capture drinks or brews the tea before Sanfew's recipe. */
   const LOCKED_MESSAGE = "You need to learn how to make Guthix rest from Sanfew during One Small Favour first.";
   const REQUIRED_HERBS = [[ITEM.GUAM_LEAF, 2], [ITEM.HARRALANDER, 1], [ITEM.MARRENTILL, 1]];
@@ -203,34 +201,11 @@ module.exports = function attachRewards(api, osf) {
     return `Your wish has been granted!<br>You have been awarded ${LAMP_XP.toLocaleString("en-GB")} experience in ${name ?? skill.getName()}!`;
   }
 
-  // --------------------------------------------------------------------------
-  // World spawns and ground items
-  // --------------------------------------------------------------------------
-
-  /** The pigeon cages behind Horvik's (stage 245) and a pot at Tassie's (stage 235), for the player alone. */
-  function syncGroundItems(player) {
-    if (!player) return;
-    const manager = api.getItemOnGroundManager();
-    if (!manager?.registerLocation || !manager?.getGroundItem) return;
-    const stage = state.getStage(player);
-    const privateArea = player.getPrivateArea?.() ?? null;
-    if (stage >= STAGE.MEDICINE && stage < STAGE.CHICKEN_CAGES) {
-      for (const tile of PIGEON_CAGE_TILES) {
-        if (manager.getGroundItem(player.getUsername(), ITEM.PIGEON_CAGE, tile, privateArea)) continue;
-        manager.registerLocation(player, new Item(ITEM.PIGEON_CAGE, 1), tile);
-      }
-    }
-    if (stage >= STAGE.POT_LIDS && stage < STAGE.MEDICINE && !has(player, ITEM.POT) && !has(player, ITEM.AIRTIGHT_POT)
-        && !manager.getGroundItem(player.getUsername(), ITEM.POT, TASSIE_POT_TILE, privateArea)) {
-      manager.registerLocation(player, new Item(ITEM.POT, 1), TASSIE_POT_TILE);
-    }
-  }
-
   api.onItemOnItem(onItemOnItem);
   api.onCustomEvent("potions:validate-drink", validateDrink);
   api.onItemAction("Antique lamp", { Rub: rubLamp });
 
-  Object.assign(osf, { lampsOwed, returnLamps, knowsGuthixRest, hasGuthixRest, takeGuthixRest, reward, grantReward, syncGroundItems,
+  Object.assign(osf, { lampsOwed, returnLamps, knowsGuthixRest, hasGuthixRest, takeGuthixRest, reward, grantReward,
     confirmLamp, brew, amountOf: amount });
   osf.chain("onItemOnObject", onItemOnObject);
 };

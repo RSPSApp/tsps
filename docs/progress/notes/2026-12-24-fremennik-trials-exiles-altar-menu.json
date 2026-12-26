@@ -1,0 +1,9 @@
+{
+  "item": "Quests/The Fremennik Trials",
+  "note": "2026-12-24, branch fix/the-fremennik-trials-rsprox-parity: Fossegrimen's menu on The Fremennik Exiles' page still enchanted a lyre for a player who had died, teleported or been moved from her altar with it open. Ours (no public recording): the pick now ends the talk unless the player is still at the altar.",
+  "implementedIn": [
+    "server/plugins/quests/fremenniktrials/Altar.FremennikTrials.js",
+    "server/plugins/quests/quests/FremennikTrials.Quest.js",
+    "server/tests/fremennik-trials-stale-places.test.cjs"
+  ]
+}

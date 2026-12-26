@@ -1,7 +1,0 @@
-{
-  "item": "Bosses/The Forgotten Four",
-  "note": "2026-12-25, branch fix/duke-heavy-door-landing: after Desert Treasure II the heavy door in Ghorrock Dungeon fades to black and lands beside the stairs of Duke Sucellus' asylum, 3039,6417, in the recorded ticks (rsprox 3285 ticks 19761 to 19768, revision 234, a Grid Master world; the same landing in 91, 1751 and 1827, revision 227, Leagues V). It moved the player at once, 15 tiles further on. Task statuses unchanged.",
-  "implementedIn": [
-    "server/tests/duke-heavy-door.test.cjs"
-  ]
-}

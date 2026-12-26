@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Enakhra's Lament",
+  "note": "2026-12-24, branch fix/enakhras-lament-rsprox-parity: The rubble by the wall holds five stones for each player (varbit 8067, 0 to 5), before and after the quest; the fifth comes with \"You take the last block from the rubble.\" and leaves the cache's form without an option (rsprox.net 3021, 3330-3406). One who has left or died by the tick the stone comes gets none. Task statuses unchanged."
+}

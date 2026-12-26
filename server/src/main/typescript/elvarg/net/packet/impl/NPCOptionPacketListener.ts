@@ -218,6 +218,18 @@ export class NPCOptionPacketListener {
     return true;
   }
 
+  /**
+   * A sight line to the NPC's south-west tile, or for a large one to its tile nearest the player: the ice over Enakhra's
+   * fountain is two tiles wide and is hit from the east (rsprox.com 7471478c65284343bc2a59e9b52ddf2f tick 5035). The size
+   * is that of the form this player sees: a multi NPC's own can be smaller.
+   */
+  private static seesNpc(player: any, npc: any): boolean {
+    if (RegionManager.canProjectileAttackTarget(player, npc)) return true;
+    const size = npc.getCurrentDefinition?.(player)?.getSize?.() ?? 1;
+    return size > 1 && RegionManager.withProjectileActors([player, npc], () => RegionManager.canProjectileAttackBounds(
+      player.getLocation(), npc.getLocation(), 1, 1, size, size, player.getPrivateArea()));
+  }
+
   private static castSpellOnScriptedNpc(player: any, index: number, npc: any, spell: any, approached = false): boolean {
     const targetLocation = npc.getLocation();
     const playerLocation = player.getLocation();
@@ -233,7 +245,7 @@ export class NPCOptionPacketListener {
         (npcBoat && npcBoat !== playerBoat) ||
         !spell.canCastOnTarget(player, npc) || !spell.canCast(player, false)) return false;
     const inApproachDistance = playerLocation.isWithinDistance(targetLocation, 10) &&
-        (!needsLineOfSight || RegionManager.canProjectileAttackTarget(player, npc));
+        (!needsLineOfSight || NPCOptionPacketListener.seesNpc(player, npc));
     if (!inApproachDistance) {
       // A spell on an NPC is an approach-distance op (LostCity apnpct, live: Wind Strike on
       // the Draynor tree): out of 10 tiles or out of sight, the player walks in and the cast
@@ -250,6 +262,8 @@ export class NPCOptionPacketListener {
         !needsLineOfSight,
         false,
         1,
+        false,
+        () => NPCOptionPacketListener.seesNpc(player, npc),
       );
       return false;
     }

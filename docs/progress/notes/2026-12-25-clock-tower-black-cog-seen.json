@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Clock Tower",
-  "note": "2026-12-25, branch fix/clock-tower-black-cog: a bucket or jug of water used on the black cog takes the cog that Take would pick up, one the player sees; the player walks to it first and gets Take's answers. Verified by server/tests/clock-tower-capture.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/tests/clock-tower-capture.test.cjs"
-  ]
-}

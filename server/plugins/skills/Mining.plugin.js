@@ -608,7 +608,7 @@ function rollGemTable(player) {
   return { itemId: row.name ? pluginApi.core.ItemIdentifiers[row.name] : null };
 }
 
-/** "You just found a Sapphire!" / "an Emerald!" (rsprox recordings 403 and 90; Emerald, Ruby, Diamond on Leagues worlds). */
+/** "You just found a Sapphire!" / "an Emerald!" (all four gems use spam on normal worlds, see docs/mining.md). */
 function gemMessage(itemId) {
   const gem = pluginApi.core.CacheDefinitions.getItem(itemId).name.replace(/^Uncut /, "");
   const name = gem.charAt(0).toUpperCase() + gem.slice(1);
@@ -1016,7 +1016,7 @@ function giveGem(player, { itemId }) {
   if (itemId == null) return;
   // "mining:gem" { player, itemId }: the gem pre-roll's find, for a league's "Obtain a Gem While Mining".
   pluginApi.emitCustomEvent("mining:gem", { player, itemId });
-  player.sendMessage(gemMessage(itemId));
+  spam(player, gemMessage(itemId));
   // The find line is the only message. With no room in the inventory or an open gem bag, the gem is dropped.
   const { pendingOre } = prepareOre(player, itemId, 1, 0);
   deliverOre(player, pendingOre);

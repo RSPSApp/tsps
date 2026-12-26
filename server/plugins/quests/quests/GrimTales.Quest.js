@@ -59,6 +59,7 @@
  */
 module.exports = function registerGrimTalesQuest(api) {
   const {
+    Animation,
     CountdownTask,
     Equipment,
     GameObject,
@@ -1151,8 +1152,19 @@ module.exports = function registerGrimTalesQuest(api) {
     if (!held(player, SEED_DIBBER_ITEM_ID)) return;
     event.handled = true;
     player.getInventory().deleteNumber(MAGIC_BEANS_ITEM_ID, 1);
-    playVariant(player, SYLAS_NPC_ID, "the-final-battle-planting-the-bean-in-the-earth-mound");
+    // World 512, rev 243, fa746e61c0834004a78ca44d04ed3a17: mound and dibber at 11907, box at 11911.
     quest.setStage(player, STAGE_BEAN_PLANTED);
+    const origin = player.getLocation().clone();
+    const planting = new Animation(6584);
+    player.performAnimation(planting);
+    TaskManager.submit(new CountdownTask(player.getIndex(), 4, () => {
+      if (!player.isRegistered() || player.busy() || player.getDialogueManager().isActive() ||
+          !player.getLocation().equals(origin) || !player.isLastAppliedAnimation(planting) ||
+          quest.getStage(player) !== STAGE_BEAN_PLANTED) return;
+      const line = pageMessage("8GrLdn").replace("give them", "give<br>them");
+      player.getDialogueManager().startDialogues(new api.core.DialogueChainBuilder()
+        .add(new api.core.StatementDialogue(0, line)));
+    }));
   }
 
   function waterMound(event) {

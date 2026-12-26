@@ -551,7 +551,7 @@ test("Blood Sacrifice heals 15% of the target's max Hitpoints, capped at 25 on N
       getHitpoints: () => hitpoints,
       sendMessage() {},
       performGraphic() {},
-      getCombat: () => ({ getHitQueue: () => ({ addPendingDamage: (hits) => pending.push(hits) }) }),
+      getCombat: () => ({ sameFight: () => () => true, getHitQueue: () => ({ addPendingDamage: (hits) => pending.push(hits) }) }),
     });
     ags.handleAfterHitEffects(hit(target, 30, true, attacker));
     assert.equal(tasks.length, 1, "the mark waits eight ticks");
@@ -585,7 +585,7 @@ test("Blood Sacrifice no longer affects a player who teleported or left an insta
       isPlayer: () => true, isNpc: () => false, getAsPlayer() { return this; }, getSkillManager: () => ({ getMaxLevel: () => 99 }),
       isRegistered: () => true, getHitpoints: () => 99, performGraphic() {},
       sendMessage: (line) => said.push(line),
-      getCombat: () => ({ getHitQueue: () => ({ addPendingDamage: (hits) => pending.push(hits) }) }),
+      getCombat: () => ({ sameFight: () => () => true, getHitQueue: () => ({ addPendingDamage: (hits) => pending.push(hits) }) }),
     };
     ags.handleAfterHitEffects(hit(target, 30, true, attacker));
     if (moves) emitCustomEvent("teleport:landed", { player: target });
@@ -616,7 +616,7 @@ test("Blood Sacrifice heals only the damage it does to a target with fewer than 
     getHitpoints: () => 6,
     sendMessage() {},
     performGraphic() {},
-    getCombat: () => ({ getHitQueue: () => ({ addPendingDamage() {} }) }),
+    getCombat: () => ({ sameFight: () => () => true, getHitQueue: () => ({ addPendingDamage() {} }) }),
   };
   ags.handleAfterHitEffects(hit(target, 30, true, attacker));
   tasks[0].execute();

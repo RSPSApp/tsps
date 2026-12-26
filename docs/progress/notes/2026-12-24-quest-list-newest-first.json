@@ -1,8 +1,0 @@
-{
-  "note": "2026-12-24, branch feat/recent-quests: the quest list shows the quests in progress in the order they last moved, the newest first, as live does; they were in no order of the player's own before. The server keeps the last ten quests moved, the last four started and the last four finished with the account and sends them in live's varbits (16741 to 16756, 16760 to 16763, 16767 to 16773) at login and when a quest changes. From rsprox.com recordings c8df92f4 tick 438 (a start), 521d9861 tick 1875 (an end), 82ff82a5 tick 1957 (an end and a start on one tick) and 580bbfa5 tick 16620 (progress); docs/quest-journal.md. The remaining-work lines under single quests that say the recent-quests varps (6230 to 6238) are not sent are out of date with this; varp 6239 belongs to the rating prompt. Remaining: Recipe for Disaster counts as one quest here, where live lists its parts, and playing Barbarian Training or The Enchanted Key puts them in no list. Verified by server/tests/recent-quests.test.cjs and in the browser client. Existing task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/Recent.QuestRuntime.js",
-    "server/tests/recent-quests.test.cjs"
-  ],
-  "item": "Client & interfaces/Quest journal"
-}

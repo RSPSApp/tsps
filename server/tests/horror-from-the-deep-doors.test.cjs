@@ -253,16 +253,16 @@ test("both quest bosses take their owner as target the tick after they land, and
     core.World.getPlayers().remove(player);
     core.TaskManager.cancelTasks(player);
   });
-  // Capture ticks 930-931 and 1592-1593: each lands on the scene's 8th tick and attacks on the 9th.
-  for (const [stage, stepId, landed] of [[4, "fhKQH9", null], [5, "yh8sGI", [2517, 4653]]]) {
+  // Capture ticks 930-931 and 1592-1593: each lands 8 ticks after it rises and attacks on the 9th.
+  for (const [stage, stepId, landed] of [[4, "fhKQH9", null], [5, "yh8sGI", [[2517, 4653], [2516, 4643]]]]) {
     quest.setStage(player, stage);
     PluginManager.emitCustomEvent("npc-dialogue:action", { player, npcId: core.NpcIdentifiers.JOSSIK_2, stepId });
-    for (let tick = 0; tick < 10; tick++) core.World.process();
+    for (let tick = 0; tick < 11; tick++) core.World.process();
     // The mother's scene clears the dagannoth first.
     const bosses = owned(player);
     assert.equal(bosses.length, 1, `stage ${stage}: one boss is in the world`);
     const [boss] = bosses;
-    if (landed) assert.deepEqual([boss.getSpawnPosition().getX(), boss.getSpawnPosition().getY()], landed, "her landing is her spawn tile");
+    if (landed) assert.ok(landed.some(([x, y]) => boss.getSpawnPosition().getX() === x && boss.getSpawnPosition().getY() === y), "her landing is her spawn tile");
     for (let tick = 0; tick < 6; tick++) {
       assert.equal(boss.getCombat().getTarget(), player, `stage ${stage}: still fighting its owner ${tick} ticks on`);
       core.World.process();
@@ -273,12 +273,14 @@ test("both quest bosses take their owner as target the tick after they land, and
 // rsprox captures, rev 243, with the player on 2517,4633 as here: the boss's tile and form on each tick of its
 // scene up to the landing. Dagannoth: local 1002632 ticks 922-930 and 1003149 ticks 1514-1522 (it stays in the
 // water), 1002955 ticks 14631-14639 and 1003193 ticks 4063-4071 (it walks ashore). Mother: 1002955 ticks
-// 14759-14767 and 1003149 ticks 1639-1647.
+// 14759-14767 and 1003149 ticks 1639-1647. The dagannoth on 2508,4636: rsprox.com bddf481588aa420ea6249abd7f2f843b ticks
+// 2037-2045. The mother rises a tick after her scene starts.
 const JR_FORMS = [976, 976, 977, 977, 978, 978, 979, 979];
 const ARRIVALS = [
   { name: "the dagannoth on 2509,4637", stage: 4, stepId: "fhKQH9", pick: 0, forms: JR_FORMS, from: [2509, 4637], east: [0, 0, 0, 0, 0, 0, 0, 0], camera: 2509 },
-  { name: "the dagannoth on 2506,4643", stage: 4, stepId: "fhKQH9", pick: 0.5, forms: JR_FORMS, from: [2506, 4643], east: [0, 0, 0, 1, 2, 2, 3, 3], camera: 2506 },
-  { name: "the dagannoth on 2507,4646", stage: 4, stepId: "fhKQH9", pick: 0.99, forms: JR_FORMS, from: [2507, 4646], east: [0, 0, 0, 1, 2, 2, 3, 3], camera: 2507 },
+  { name: "the dagannoth on 2506,4643", stage: 4, stepId: "fhKQH9", pick: 0.25, forms: JR_FORMS, from: [2506, 4643], east: [0, 0, 0, 1, 2, 2, 3, 3], camera: 2506 },
+  { name: "the dagannoth on 2507,4646", stage: 4, stepId: "fhKQH9", pick: 0.5, forms: JR_FORMS, from: [2507, 4646], east: [0, 0, 0, 1, 2, 2, 3, 3], camera: 2507 },
+  { name: "the dagannoth on 2508,4636", stage: 4, stepId: "fhKQH9", pick: 0.99, forms: JR_FORMS, from: [2508, 4636], east: [0, 0, 0, 1, 2, 2, 3, 3], camera: 2508 },
   { name: "the mother", stage: 5, stepId: "yh8sGI", pick: 0, forms: [980, 980, 981, 981, 982, 982, 983, 983], from: [2506, 4642], east: [0, 0, 1, 1, 2, 2, 3, 3] },
 ];
 for (const [index, arrival] of ARRIVALS.entries()) {
@@ -312,6 +314,7 @@ for (const [index, arrival] of ARRIVALS.entries()) {
     const random = t.mock.method(Math, "random", () => arrival.pick);
     PluginManager.emitCustomEvent("npc-dialogue:action", { player, npcId: core.NpcIdentifiers.JOSSIK_2, stepId: arrival.stepId });
     random.mock.restore();
+    if (arrival.stage === 5) core.World.process();
     const boss = [...core.World.getNpcs()].concat([...(core.World.getAddNPCQueue?.() ?? [])])
       .find((npc) => npc?.getOwner?.() === player);
     assert.ok(boss, "the boss is spawned with its scene");

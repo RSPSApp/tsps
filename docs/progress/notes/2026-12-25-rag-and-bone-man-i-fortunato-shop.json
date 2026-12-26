@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Rag and Bone Man I",
+  "note": "2026-12-25, branch review/rag-and-bone-man-i-r3: Fortunato's shop opens as his first quest talk ends (rsprox.com 2f5a2889 tick 1234, 2b821256 1386, 856ff56a 347, 9b261fad 11973, 66fe4088 10659), where it did not open at all, and on the continue's own tick there and after \"Yes please.\" (0dfe66b7 7779), where it came a tick late."
+}

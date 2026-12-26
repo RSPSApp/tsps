@@ -1,0 +1,4 @@
+{
+  "item": "Quests/A Soul's Bane",
+  "note": "2026-12-24, branch fix/a-souls-bane-rsprox-parity: a hopeless creature shoots first whatever the player's level; risen again it lets go of the player until it is hit, and the player's click is spent; they roam fourteen tiles; one line's wording. Sources: docs/quests/a-souls-bane/README.md. Existing task statuses are unchanged."
+}

@@ -1,0 +1,13 @@
+{
+  "item": "Quests/The Fremennik Trials",
+  "note": "2026-12-24, branch fix/the-fremennik-trials-rsprox-parity: 124 lines of Sigli, Brundt, Olaf, Lalli, Askeladden, Manni, the poison salesman, Peer, Koschei and the player had another chat head than live: 115 in the shared table, eight short player lines set by who hears them (other pages share the words, or the player says them with another head), and Koschei's short fourth-form line (590, now 589). They now play the recorded one, the same in every rsprox.com recording that shows it (b1a6e22d, 6cbc3414, d6aa7129, 0a959fc5, 04622a96, 1ceb8397, 8178bcaa, c79d4cad, b4d3a501, eb72382c). 19 more recorded lines are in the table with the default head they already had.",
+  "implementedIn": [
+    "server/plugins/quests/data/chathead-animations.json",
+    "server/plugins/quests/fremenniktrials/PlayerHeads.FremennikTrials.js",
+    "server/plugins/quests/fremenniktrials/Warrior.FremennikTrials.js",
+    "server/tests/fremennik-trials-chat-heads.test.cjs",
+    "server/tests/fremennik-trials-bard.test.cjs",
+    "server/tests/fremennik-trials-warrior.test.cjs",
+    "server/plugins/quests/quests/FremennikTrials.Quest.js"
+  ]
+}

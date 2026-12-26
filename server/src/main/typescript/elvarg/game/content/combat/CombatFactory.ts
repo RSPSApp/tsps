@@ -1413,10 +1413,11 @@ export class CombatFactory {
     public static rewardExp(player: Player, hit: PendingHit) {
         const hitDamage = Number.isFinite(hit.getTotalDamage()) ? hit.getTotalDamage() : 0;
         const hitSkills = hit.getSkills();
+        const paysMagic = (hit.getCombatMethod?.()?.experienceType?.() ?? hit.getCombatType()) === CombatType.MAGIC;
         // Defensive autocast should split hit XP between Magic and Defence.
         // Non-defensive magic keeps legacy magic-only hit XP behavior.
         const defensiveMagicSplit =
-            hit.getCombatType() === CombatType.MAGIC &&
+            paysMagic &&
             hitSkills.length > 1 &&
             hitSkills.includes(Skill.MAGIC.getIndex()) &&
             hitSkills.includes(Skill.DEFENCE.getIndex()) &&
@@ -1432,15 +1433,11 @@ export class CombatFactory {
         const OSRS_DAMAGE_XP = 4 * CombatFactory.combatXpMultiplier(target, player);
         // A spell's base XP is paid once per cast by MagicCombatMethod.hits (a splash
         // gets only that), so each target's hit adds just its per-damage Magic XP.
-        if (hit.getCombatType() === CombatType.MAGIC) {
-            // The hit is queued before MagicCombatMethod.finished() moves the
-            // active cast into previousCast, so the first cast of a session
-            // must read castSpell or it would award no Magic XP at all.
-            if ((player.getCombat().getCastSpell() ?? player.getCombat().getPreviousCast()) != null) {
-                if (hit.isAccurate() && !defensiveMagicSplit) {
-                    CombatFactory.awardCombatExperience(player, target, Skill.MAGIC, (hitDamage * OSRS_DAMAGE_XP) / 2);
-                }
-            }
+        // A special attack's magic hit has no spell and pays the same (Wiki, Combat: "2 experience per damage in
+        // Magic combat style"), whether or not a spell was cast before it. A special whose hit is another style's
+        // says so itself (experienceType).
+        if (paysMagic && hit.isAccurate() && !defensiveMagicSplit) {
+            CombatFactory.awardCombatExperience(player, target, Skill.MAGIC, (hitDamage * OSRS_DAMAGE_XP) / 2);
         }
 
         // Don't add any exp to other skills if total damage is 0.
@@ -1452,7 +1449,7 @@ export class CombatFactory {
         CombatFactory.awardCombatExperience(player, target, Skill.HITPOINTS, (hitDamage * OSRS_DAMAGE_XP) / 3);
 
         // Magic xp was already added
-        if (hit.getCombatType() === CombatType.MAGIC) {
+        if (paysMagic) {
             if (!defensiveMagicSplit) {
                 return;
             }

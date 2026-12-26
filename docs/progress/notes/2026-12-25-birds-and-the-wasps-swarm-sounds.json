@@ -1,0 +1,9 @@
+{
+  "item": "Quests/The Birds and the Wasps",
+  "note": "2026-12-25, branch fix/the-birds-and-the-wasps-rsprox-parity: the swarm's sound, 818 or 819, comes with a Catch's first sting and then with the first sting at least 11 throws after the last sound, also while the swarm stands still (rsprox.com 40b873ba t2847-2982). Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/birdsandthewasps/Wasps.BirdsAndTheWasps.js",
+    "server/tests/birds-and-the-wasps-parity.test.cjs",
+    "server/tests/birds-and-the-wasps-capture.test.cjs"
+  ]
+}

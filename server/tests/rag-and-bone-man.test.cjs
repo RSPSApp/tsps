@@ -5,18 +5,23 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const { before, after, test } = require('node:test');
 process.env.DISABLE_PLAYER_BOTS = '1';
+require('./helpers/clean-hook-log.cjs');
 require('../dist/Server').Server.installProductionPathResolver();
 const { CachePipeline } = require('../dist/game/cache/CachePipeline');
 const { PluginManager: PM } = require('../dist/plugins/PluginManager');
 const { Player } = require('../dist/game/entity/impl/player/Player');
 const { PlayerSession } = require('../dist/net/PlayerSession');
 const { ClientConnection } = require('../dist/net/NetworkBuilder');
+const { ForceMovement } = require('../dist/game/model/ForceMovement');
+const { ForceMovementTask } = require('../dist/game/task/impl/ForceMovementTask');
 const Runtime = require('../plugins/quests/QuestRuntime');
 
 const INVENTORY = 149 << 16;
 const OOM_TILE = [3361, 3505];
 const FIRE = 26185, FIRE_TILE = [3360, 3505];
 const SPAM = 105, GAME = 0;
+/** The component each chatbox is continued on (or picked from): a head left and right, a message, an item, two items, a menu. */
+const CONTINUES = { 231: 5, 217: 5, 229: 4, 193: 0, 11: 4, 219: 1 };
 const ALL_II = (1 << 27) - 1;
 const A = {
   stageI: 'quest.rag_and_bone_man_i.stage', handedI: 'quest.rag_and_bone_man_i.handed',
@@ -65,7 +70,7 @@ function actor(t, attributes = {}, items = []) {
   connection.player = p;
   p.getSession().setPlayer(p);
   p.getSession().setTurnPacketProcessor(() => connection.processTurnPackets());
-  const log = [];
+  const log = [], heads = new Map(), frames = [];
   const sender = p.getPacketSender();
   const spy = (target, method, note) => {
     const real = target[method];
@@ -80,6 +85,8 @@ function actor(t, attributes = {}, items = []) {
   spy(sender, 'sendVarbit', (id, value) => [2044, 2047, 2048, 2049, 16875, 16876].includes(id) && ['varbit', id, value]);
   spy(sender, 'sendClientScript', (id, ...args) => id === 418 && ['script', id, ...args]);
   spy(sender, 'sendInterfaceScript', (id, args) => id === 2046 && ['script', id, ...args]);
+  spy(sender, 'sendInterfaceAnimation', (uid, id) => void heads.set(uid, id));
+  spy(p.getSession(), 'sendClientPacket', (frame) => void frames.push(frame));
   const npcs = [];
   t.after(() => {
     core.TaskManager.cancelTasks(p);
@@ -103,6 +110,11 @@ function actor(t, attributes = {}, items = []) {
     },
     oom() { return (self.old ??= self.npc(core.NpcIdentifiers.ODD_OLD_MAN, ...OOM_TILE)); },
     send: (message) => connection.dispatch([message]),
+    /** The same message acted on now, as in the player's turn. */
+    now: (message) => connection.dispatch([message], true),
+    /** The chatbox's own continue, or option `slot` (from 1) of a menu. */
+    resume: (slot = -1, group = sender.getChatboxGroupId()) => self.now({ type: 'dialogue_continue', widgetId: (group << 16) | CONTINUES[group], childIndex: slot }),
+    frames,
     /** Talk-to, then every line, box and menu up to the end or the first menu with no choice left. */
     async talk(npc = self.oom(), choices = []) {
       const option = npc.getCurrentDefinition(p).getActions().findIndex((action) => action === 'Talk-to');
@@ -111,7 +123,7 @@ function actor(t, attributes = {}, items = []) {
       for (let i = 0; i < 6 && !p.getDialogueManager().getCurrent(); i++) self.tick();
       return self.converse(choices);
     },
-    converse(choices = []) {
+    async converse(choices = []) {
       const said = [], queue = [...choices];
       for (let i = 0; i < 200; i++) {
         const menu = core.MultiChatboxPrompt.getPending(p);
@@ -120,7 +132,7 @@ function actor(t, attributes = {}, items = []) {
           if (!queue.length) return said;
           const slot = menu.options.indexOf(queue.shift());
           assert.ok(slot >= 0, `the menu offers the choice: ${menu.options}`);
-          core.MultiChatboxPrompt.handleInterfaceActionClick({ player: p, groupId: 219, slot: slot + 1 });
+          await self.resume(slot + 1);
           continue;
         }
         const line = p.getDialogueManager().getCurrent();
@@ -128,12 +140,12 @@ function actor(t, attributes = {}, items = []) {
         const kind = line.constructor.name;
         if (kind === 'PlayerDialogue') said.push(`ME: ${line.getText()}`);
         else if (kind === 'NpcDialogue') {
-          if (line.speakerName === 'Sack') assert.equal(line.getNpcId(), 1266, 'the sack has its own head');
+          if (line.speakerName === 'Sack') assert.deepEqual([line.getNpcId(), heads.get((231 << 16) | 2)], [1266, -1], 'the sack has its own head, and it is still');
           said.push(`${{ 'Odd Old Man': 'OOM', Sack: 'SACK', Fortunato: 'FORT' }[line.speakerName ?? core.NpcDefinition.forId(line.getNpcId()).getName()] ?? line.speakerName}: ${line.getText()}`);
         } else if (kind === 'DoubleItemStatementDialogue') said.push(`BOX ${line.getItemIds()}: ${line.getText()}`);
         else if (kind === 'ItemStatementDialogue') said.push(`BOX ${line.getItemId()}: ${line.getText()}`);
         else if (kind === 'StatementDialogue') said.push(`TEXT: ${line.getText?.() ?? line.text}`);
-        p.getDialogueManager().advance();
+        await self.resume();
       }
       assert.deepEqual(queue, [], `every choice was offered: ${said.join('\n')}`);
       return said;
@@ -153,6 +165,9 @@ function actor(t, attributes = {}, items = []) {
   return self;
 }
 
+const nothingUp = (a) => ({ talk: a.p.getDialogueManager().isActive(), chat: a.p.getPacketSender().getChatboxGroupId(), menu: !!core.MultiChatboxPrompt.getPending(a.p) });
+const CLEAR = { talk: false, chat: -1, menu: false };
+const WINE_SHOP_PANEL = 300;
 const chat = (entries, type) => entries.filter((entry) => entry[0] === 'chat' && entry[1] === type).map((entry) => entry[2]);
 const byName = (names) => names.map((name) => I[name]);
 const II_NAMES = ['WOLF_BONE', 'BAT_WING', 'RAT_BONE', 'BABY_DRAGON_BONE', 'OGRE_RIBS', 'JOGRE_BONE', 'ZOGRE_BONE', 'MOGRE_BONE',
@@ -250,7 +265,7 @@ test('several pots ask how many, then one is poured a tick, the first on the cho
   assert.match(menu[3], /^How many pots would you like to fill\?\|Pot of vinegar/);
   assert.equal(menu[4], 3, 'the most is what the jugs fill');
   assert.equal(a.count(I.POT_OF_VINEGAR), 0);
-  a.p.getCreationMenu().execute(I.POT_OF_VINEGAR, 3);
+  await a.now({ type: 'dialogue_continue', widgetId: (270 << 16) | 15, childIndex: 3 });
   assert.equal(a.count(I.POT_OF_VINEGAR), 1);
   a.tick();
   assert.equal(a.count(I.POT_OF_VINEGAR), 2);
@@ -346,7 +361,7 @@ test('quest I: the last bones end it at varp 714 = 4, and he asks for more once 
   assert.equal(a.p.getInterfaceId(), 153, 'the completion scroll');
   await a.send({ type: 'widget_action', widgetId: (153 << 16) | 16, groupId: 153, childId: 16, buttonNum: 1 });
   a.tick();
-  const more = a.converse(['No.']);
+  const more = await a.converse(['No.']);
   assert.deepEqual(more, [
     'OOM: Hmm... You know, while you were out collecting bones, I did do another review of the ones I already had here, and I did notice something...',
     ...PITCH, 'ME: Sorry, but I think one set of bones was enough for me.',
@@ -385,7 +400,7 @@ test('quest II: he counts what is left after a hand-in, by talk or by using a bo
   a.p.getInventory().adds(polishedOf('JACKAL_BONE'), 1);
   await a.use(a.slots().indexOf(polishedOf('JACKAL_BONE')), a.oom());
   a.tick(2);
-  assert.deepEqual(a.converse(), [`BOX ${polishedOf('WOLF_BONE')},${polishedOf('JACKAL_BONE')}: You give some bones to the Odd Old Man.`,
+  assert.deepEqual(await a.converse(), [`BOX ${polishedOf('WOLF_BONE')},${polishedOf('JACKAL_BONE')}: You give some bones to the Odd Old Man.`,
     'OOM: Many thanks! Come see me again once you have the last one.']);
   assert.equal(a.p.getAttribute(A.handedII), left(['BAT_WING']));
 });
@@ -395,7 +410,7 @@ test('quest II: the last bone gives both rewards and no choice (II t5676-t5697)'
   login(a);
   await a.use(0, a.oom());
   a.tick(2);
-  const said = a.converse();
+  const said = await a.converse();
   assert.equal(said[0], `BOX ${polishedOf('BAT_WING')}: You give a bone to the Odd Old Man.`);
   assert.deepEqual(a.take().filter((entry) => entry[0] === 'jingle'), [['jingle', 152]]);
   assert.equal(said.at(-1), 'OOM: Anyway, I have a couple of fun things here I can give to you as thanks. Enjoy!');
@@ -534,12 +549,41 @@ test('Fortunato is asked once, then offers a refill (I t1044-t1086)', async (t) 
   const first = await a.talk(fortunato);
   assert.equal(first.at(-1), 'FORT: Aaaah... say no more, friend. I have some in specially.');
   assert.equal(a.varbit(2047), 1);
+  assert.deepEqual([a.p.getInterfaceId(), nothingUp(a)], [WINE_SHOP_PANEL, CLEAR], 'the shop opens on the continue');
+  await a.now({ type: 'interface_close' });
+  assert.ok(a.p.getInterfaceId() <= 0);
   const refill = await a.talk(fortunato, ['Not today.']);
   assert.deepEqual(refill, ['FORT: Ah! Good afternoon to you. I take it you have come for a vinegar refill?', '[Yes please.|Not today.]',
     'ME: Not today.', 'FORT: Well, just remember I have some in stock for you when you want it.']);
+  assert.ok(a.p.getInterfaceId() <= 0);
   await a.talk(fortunato, ['Yes please.']);
+  assert.deepEqual([a.p.getInterfaceId(), nothingUp(a)], [WINE_SHOP_PANEL, CLEAR], 'and again');
   a.tick(2);
-  assert.ok(a.p.getInterfaceId() > 0, 'the wine shop opens');
+  assert.equal(a.p.getInterfaceId(), WINE_SHOP_PANEL, 'it stays');
+});
+
+test("Fortunato's own talks before and after quest I open the shop on the continue too", async (t) => {
+  for (const [stage, choice] of [[0, 'Yes, what are you selling?'], [2, 'Yes.']]) {
+    const a = actor(t, { [A.stageI]: stage });
+    a.p.moveTo(new core.Location(3085, 3250, 0));
+    a.tick();
+    await a.talk(a.npc(core.NpcIdentifiers.FORTUNATO, 3085, 3251), [choice]);
+    assert.deepEqual([a.p.getInterfaceId(), nothingUp(a)], [WINE_SHOP_PANEL, CLEAR], choice);
+  }
+});
+
+test('a recent wine thief still gets no talk from Fortunato before or after quest I', async (t) => {
+  for (const stage of [0, 2]) {
+    const a = actor(t, { [A.stageI]: stage, 'thieving:stall-thefts': { wine: Date.now() + 60_000 } });
+    a.p.moveTo(new core.Location(3085, 3250, 0));
+    a.tick();
+    const fortunato = a.npc(core.NpcIdentifiers.FORTUNATO, 3085, 3251), said = [];
+    fortunato.forceChat = (text) => said.push(text);
+    await a.send({ type: 'npc_option', index: fortunato.getIndex(), clickType: fortunato.getCurrentDefinition(a.p).getActions().indexOf('Talk-to') + 1 });
+    a.tick(3);
+    assert.equal(said[0], "You're the thief who stole from me!");
+    assert.deepEqual(nothingUp(a), CLEAR);
+  }
 });
 
 test('Bone Voyage keeps him for its lucky charm, and "something else" reaches the bones', async (t) => {
@@ -565,4 +609,626 @@ test('Rag and Bone Man II needs only the first quest', async (t) => {
   const said = await a.talk();
   assert.equal(said[0], 'OOM: Oh, hello there. Can I help you with something?');
   assert.equal(questII().getStage(a.p), 0);
+});
+
+// ---------------------------------------------------------------------------
+// Against the public rsprox.com recordings of quest I after the update (ids in docs/quests/rag-and-bone-man-i)
+// ---------------------------------------------------------------------------
+
+/** The ground items of these ids that the client was sent (packets 54 and 55): what, and for how many ticks. */
+function groundItems(a, ids) {
+  const seen = [];
+  for (const frame of a.frames) {
+    if (frame[0] !== 54 && frame[0] !== 55) continue;
+    for (let i = 0, at = 3 + 6; i < frame.readUInt16BE(3 + 4); i++, at += 34) {
+      const itemId = frame.readUInt16BE(at + 4), created = frame.readInt32BE(at + 15), until = frame.readInt32BE(at + 19);
+      if (ids.includes(itemId)) seen.push({ itemId, publicAfter: until && until - created, lies: frame.readInt32BE(at + 23) - created });
+    }
+  }
+  return seen;
+}
+
+test("quest I's bones lie 200 ticks with no public time, and only their killer is sent them (2f5a2889 t608-t966)", (t) => {
+  const FOES = { GOBLIN_SKULL: 'GOBLIN', BEAR_RIBS: 'GRIZZLY_BEAR', BIG_FROG_LEG: 'BIG_FROG', RAM_SKULL: 'RAM', UNICORN_BONE: 'UNICORN',
+    MONKEY_PAW: 'MONKEY_4', GIANT_RAT_BONE: 'GIANT_RAT', GIANT_BAT_WING: 'GIANT_BAT' };
+  const a = actor(t, { [A.stageI]: 1 }), bystander = actor(t, { [A.stageI]: 1 });
+  a.tick();
+  for (const foe of Object.values(FOES)) PM.emitNpcDeath({ npc: a.npc(core.NpcIdentifiers[foe], ...OOM_TILE), npcId: core.NpcIdentifiers[foe], killer: a.p });
+  const ids = byName(I_NAMES);
+  const lying = () => core.ItemOnGroundManager.ownedBy(a.p.getUsername()).filter((entry) => ids.includes(entry.getItem().getId()));
+  a.tick();
+  const sent = groundItems(a, ids);
+  assert.deepEqual([...new Set(sent.map((entry) => entry.itemId))].sort(), [...ids].sort(), 'one of each');
+  for (const entry of sent) assert.deepEqual([entry.publicAfter, entry.lies], [0, 200]);
+  a.tick(197);
+  assert.equal(lying().length, 8);
+  a.tick(3);
+  assert.equal(lying().length, 0, 'gone after 200');
+  assert.deepEqual(groundItems(bystander, ids), [], 'nobody else was sent one');
+});
+
+test("quest II's bones keep the server's ordinary time for an untradeable drop", (t) => {
+  const a = actor(t, { [A.stageI]: 2, [A.stageII]: 1 }), bystander = actor(t);
+  a.tick();
+  PM.emitNpcDeath({ npc: a.npc(core.NpcIdentifiers.WOLF, ...OOM_TILE), npcId: core.NpcIdentifiers.WOLF, killer: a.p });
+  a.tick();
+  const [bone] = groundItems(a, [I.WOLF_BONE]);
+  assert.deepEqual([bone.publicAfter, bone.lies], [100, 300]);
+  a.tick(150);
+  assert.deepEqual(groundItems(bystander, [I.WOLF_BONE]), []);
+});
+
+test('polishing waits a tick more after walking up, and starts at once when already there (856ff56a t1171-t1176, 6d7bb68c t18948-t18953; 2f5a2889 t1543)', async (t) => {
+  for (const [from, wait] of [[[FIRE_TILE[0] + 3, FIRE_TILE[1] - 1], 2], [[FIRE_TILE[0], FIRE_TILE[1] - 1], null]]) {
+    const a = actor(t, { [A.stageI]: 1 }, byName(['GOBLIN_SKULL_IN_VINEGAR', 'BEAR_RIBS_IN_VINEGAR']));
+    a.p.moveTo(new core.Location(...from, 0));
+    a.tick(2);
+    a.take();
+    await a.use(0, 'fire');
+    let stepped = null, at = a.p.getLocation().clone();
+    const seen = [];
+    for (let tick = 1; tick <= 16; tick++) {
+      a.tick();
+      if (!a.p.getLocation().equals(at)) { stepped = tick; at = a.p.getLocation().clone(); }
+      for (const entry of a.take()) if (entry[0] === 'anim' || /polished/.test(entry[2])) seen.push([tick, entry[0]]);
+    }
+    const start = wait === null ? 1 : stepped + wait;
+    assert.equal(stepped === null, wait === null);
+    assert.deepEqual(seen, [[start, 'anim'], [start + 3, 'chat'], [start + 4, 'anim'], [start + 7, 'chat']]);
+  }
+});
+
+/** On a forced move of a few ticks, as an obstacle's or a scene's. */
+const forced = (a) => core.TaskManager.submit(new ForceMovementTask(a.p, 3, new ForceMovement(a.p.getLocation().clone(), new core.Location(0, -1, 0), 0, 90, 0, -1)));
+const FIRE_USE = (a, id) => a.now({ type: 'item_on_object', objectId: FIRE, x: FIRE_TILE[0], y: FIRE_TILE[1], itemId: id, slot: a.slots().indexOf(id), widgetId: INVENTORY });
+/** What ends the polishing, and what is left to show for it. */
+const ENDS = {
+  'another inventory action': (a) => a.p.clearPendingAction(),
+  'cooking on the same fire': (a) => FIRE_USE(a, I.RAW_SHRIMPS),
+  'lighting a log': (a) => a.now({ type: 'inventory_use_on', slot: a.slots().indexOf(I.TINDERBOX), itemId: I.TINDERBOX,
+    target: { kind: 'inventory', slot: a.slots().indexOf(I.LOGS), itemId: I.LOGS } }),
+  'a teleport being cast': (a) => a.p.setTeleporting(true),
+  'a move elsewhere': (a) => a.p.moveTo(new core.Location(3222, 3218, 0)),
+  'a forced move': forced,
+};
+for (const [end, act] of Object.entries(ENDS)) test(`polishing ends with ${end}, in the wait after walking up and between two bones`, async (t) => {
+  const items = ['GOBLIN_SKULL_IN_VINEGAR', 'BEAR_RIBS_IN_VINEGAR', 'RAW_SHRIMPS', 'LOGS', 'TINDERBOX'];
+  const potted = (a) => byName(items.slice(0, 2)).map(a.count);
+  /** Whether a bone went on the fire since the last look; food on it sounds the same. */
+  const begins = (a) => a.take().some((entry) => entry[0] === 'sound' && entry[1] === 2577) && !end.startsWith('cooking');
+  const a = actor(t, { [A.stageI]: 1 }, byName(items));
+  a.p.moveTo(new core.Location(FIRE_TILE[0] + 3, FIRE_TILE[1] - 1, 0));
+  a.tick(2);
+  await a.use(0, 'fire');
+  const from = a.p.getLocation().clone();
+  for (let i = 0; i < 6 && a.p.getLocation().equals(from); i++) a.tick();
+  a.tick(); // the op has come; the arrive delay's tick is next
+  assert.ok(!a.take().some((entry) => entry[0] === 'sound'), 'not begun');
+  await act(a);
+  const slots = potted(a);
+  a.tick(12);
+  assert.equal(begins(a), false, 'nothing begins');
+  assert.deepEqual([slots, potted(a), a.count(polishedOf('GOBLIN_SKULL')), a.count(polishedOf('BEAR_RIBS'))], [[1, 1], [1, 1], 0, 0], 'in the wait');
+  const b = actor(t, { [A.stageI]: 1 }, byName(items));
+  b.p.moveTo(new core.Location(FIRE_TILE[0], FIRE_TILE[1] - 1, 0));
+  b.tick(2);
+  await b.use(0, 'fire');
+  for (let i = 0; i < 12 && b.count(polishedOf('GOBLIN_SKULL')) === 0; i++) b.tick();
+  b.take();
+  await act(b);
+  b.tick(12);
+  assert.equal(begins(b), false, 'no other begins');
+  assert.deepEqual([b.count(polishedOf('GOBLIN_SKULL')), ...potted(b)], [1, 0, 1], 'after the first');
+});
+
+test('a use of a bone on the fire in the tick of the arrive delay is ignored, and nothing is polished on a teleport', async (t) => {
+  const useNow = (a) => {
+    const object = core.MapObjects.getPrivateArea(a.p, FIRE, new core.Location(...FIRE_TILE, 0));
+    return PM.emitItemOnObject({ player: a.p, object, objectId: FIRE, itemId: I.GOBLIN_SKULL_IN_VINEGAR, item: a.p.getInventory().getItems()[0], itemSlot: 0, location: {}, handled: false });
+  };
+  const animations = (a) => a.take().filter((entry) => entry[0] === 'anim' && entry[1] === 897).length;
+  const a = actor(t, { [A.stageI]: 1 }, byName(['GOBLIN_SKULL_IN_VINEGAR', 'BEAR_RIBS_IN_VINEGAR']));
+  a.p.moveTo(new core.Location(FIRE_TILE[0] + 3, FIRE_TILE[1] - 1, 0));
+  a.tick(2);
+  await a.use(0, 'fire');
+  let begun = 0;
+  for (let i = 0; i < 12 && !begun; i++) { a.tick(); begun = animations(a); }
+  assert.equal(begun, 1);
+  assert.equal(useNow(a), true);
+  assert.equal(animations(a), 0, 'the delay eats it');
+  const b = actor(t, { [A.stageI]: 1 }, byName(['GOBLIN_SKULL_IN_VINEGAR']));
+  b.p.moveTo(new core.Location(FIRE_TILE[0], FIRE_TILE[1] - 1, 0));
+  b.tick(2);
+  b.p.setTeleporting(true);
+  b.take();
+  useNow(b);
+  assert.equal(animations(b), 0);
+});
+
+const AWAY = [3222, 3218];
+const RUN_VARP = 173, SPELLBOOK = 218, VARROCK_TABLET = 8007;
+const whole = (a) => ({
+  stages: [questI().getStage(a.p), questII().getStage(a.p)],
+  attributes: Object.values(A).concat(['quest.rag_and_bone_man_i.briefed', 'quest.rag_and_bone_man_i.declined', 'quest.rag_and_bone_man_i.vinegar-asked'])
+    .map((key) => Number(a.p.getAttribute(key)) || 0),
+  items: a.slots(),
+  xp: ['COOKING', 'PRAYER'].map((skill) => a.p.getSkillManager().getExperience(core.Skill[skill])),
+  floor: core.ItemOnGroundManager.ownedBy(a.p.getUsername()).length,
+  panel: Math.max(0, a.p.getInterfaceId()),
+});
+/** What is up: a menu, a line or a box; null when the talk is over. */
+const up = (a) => core.MultiChatboxPrompt.getPending(a.p) ?? a.p.getDialogueManager().getCurrent() ?? null;
+/** Continues it, or picks the next of `choices`. */
+function answer(a, choices) {
+  const menu = core.MultiChatboxPrompt.getPending(a.p);
+  if (!menu) return a.resume();
+  const slot = menu.options.indexOf(choices.shift() ?? menu.options[0]);
+  assert.ok(slot >= 0, `the menu offers the choice: ${menu.options}`);
+  return a.resume(slot + 1);
+}
+const BONES = 'So about these bones I need to collect...';
+const FORTUNATO_TILE = [3085, 3251];
+const LOW = (a) => a.p.getSkillManager().setMaxLevel(core.Skill.SLAYER, 1);
+/** Every talk of quest I, and those that lead on to quest II: the state, the pack, the choices. */
+const TALKS = {
+  'the start': [{}, [], ['Who are you, and what are all these bones doing here?', 'Where is that mumbling coming from?', 'Anything I can do to help?', 'Yes.']],
+  'no bones': [{ [A.stageI]: 1 }, [], [BONES, 'Do you know where I can find the bones I need?']],
+  'some bones': [{ [A.stageI]: 1 }, ['GOBLIN_SKULL_2', 'BEAR_RIBS_2'], [BONES]],
+  'the last bones': [{ [A.stageI]: 1, [A.handedI]: 0b11111100 }, ['GOBLIN_SKULL_2', 'BEAR_RIBS_2'], [BONES]],
+  'the last bone used on him': [{ [A.stageI]: 1, [A.handedI]: 0b11111110 }, ['GOBLIN_SKULL_2'], [], { use: true }],
+  "quest II's offer": [{ [A.stageI]: 2 }, [], ['So how are those displays coming along?', 'Yes.', "I'd best get to it."]],
+  "quest II's offer with its warning": [{ [A.stageI]: 2 }, [], ['So how are those displays coming along?', 'Yes.', "I'd best get to it."], { prepare: LOW }],
+  'a lost helm': [{ [A.stageI]: 2, [A.stageII]: 2 }, [], ['I think I lost that helmet you gave me.', "I'd best be off."]],
+  "Bone Voyage's way here": [{ [A.stageI]: 2, 'quest.bone_voyage.stage': 9, 'quest.bone_voyage.charm': 1 }, [], ['Talk about something else.', "I'd best be off."]],
+  "Bone Voyage's own words": [{ [A.stageI]: 2, 'quest.bone_voyage.stage': 9, 'quest.bone_voyage.charm': 1 }, [], ['Talk about lucky charms.']],
+  "Bone Voyage's charm": [{ [A.stageI]: 2, 'quest.bone_voyage.stage': 9 }, [], ['Talk about lucky charms.', "I'm making a cursed voyage."]],
+  'Fortunato asked': [{ [A.stageI]: 1 }, [], [], { fortunato: true }],
+  "Fortunato's refill": [{ [A.stageI]: 1, 'quest.rag_and_bone_man_i.vinegar-asked': 1 }, [], ['Yes please.'], { fortunato: true }],
+  'Fortunato before the quest': [{}, [], ['Yes, what are you selling?'], { fortunato: true }],
+  'Fortunato after the quest': [{ [A.stageI]: 2 }, [], ['Yes.'], { fortunato: true }],
+};
+/** Begins the talk and goes `steps` continues into it; null when it is over before that. */
+async function into(t, name, steps) {
+  const [attributes, items, choices, { fortunato, use, prepare } = {}] = TALKS[name];
+  const a = actor(t, attributes, byName(items));
+  prepare?.(a);
+  let npc = a.oom();
+  if (fortunato) {
+    a.p.moveTo(new core.Location(FORTUNATO_TILE[0], FORTUNATO_TILE[1] - 1, 0));
+    npc = a.npc(core.NpcIdentifiers.FORTUNATO, ...FORTUNATO_TILE);
+  }
+  a.tick();
+  if (use) await a.use(0, npc);
+  else await a.send({ type: 'npc_option', index: npc.getIndex(), clickType: npc.getCurrentDefinition(a.p).getActions().indexOf('Talk-to') + 1 });
+  for (let i = 0; i < 6 && !up(a); i++) a.tick();
+  assert.ok(up(a), `${name} begins`);
+  a.choices = [...choices];
+  for (let i = 0; i < steps; i++) {
+    await answer(a, a.choices);
+    if (!up(a)) return null;
+  }
+  a.npcTalkedTo = npc;
+  return a;
+}
+/** Takes this talk's actor out of the world now, so the walk through every step doesn't fill it. */
+function leaveWorld(a) {
+  core.TaskManager.cancelTasks(a.p);
+  core.TaskManager.cancelTasks(a.p.getIndex());
+  for (const npc of [a.old, a.npcTalkedTo]) if (npc?.isRegistered()) core.World.getNpcs().remove(npc);
+  if (a.p.isRegistered()) core.World.getPlayers().remove(a.p);
+}
+
+const TAKES = { 'moved away': (a) => a.p.moveTo(new core.Location(...AWAY, 0)), 'taken on a forced move': forced };
+for (const name of Object.keys(TALKS)) for (const [way, take] of Object.entries(TAKES)) test(`${name}: every line, box and menu continued after being ${way} does nothing`, async (t) => {
+  let steps = 0;
+  for (; steps < 60; steps++) {
+    const a = await into(t, name, steps);
+    if (!a) break;
+    take(a);
+    const was = whole(a);
+    if (up(a)) await answer(a, a.choices);
+    assert.deepEqual(nothingUp(a), CLEAR, `step ${steps}: nothing follows`);
+    assert.deepEqual(whole(a), was, `step ${steps}: nothing done`);
+    a.tick(4);
+    assert.deepEqual(whole(a), was, `step ${steps}: nothing done later`);
+    assert.deepEqual(nothingUp(a), CLEAR, `step ${steps}: nothing later either`);
+    leaveWorld(a);
+  }
+  assert.ok(steps > 1 && steps < 60, `${steps} steps`);
+});
+
+const OTHER = 'Something else altogether.';
+/** The boxes another feature may open over a talk, as it opens them. */
+const LONE = {
+  217: (a) => core.PlayerDialogue.send(a.p, OTHER, 588),
+  231: (a) => new core.NpcDialogue(0, core.NpcIdentifiers.GOBLIN, OTHER).send(a.p),
+  229: (a) => core.StatementDialogue.send(a.p, OTHER),
+  193: (a) => core.ItemStatementDialogue.send(a.p, I.COINS, OTHER),
+};
+const otherMenu = (a, picked) => core.MultiChatboxPrompt.showPrompt('test', a.p, OTHER, ['One', () => picked.push('One'), 'Two', () => picked.push('Two')]);
+/** With `a`'s talk or menu under it: the other box or menu comes, has its own continue at once or a tick on, and works as if alone. */
+async function coveredBy(a, kind, ticks, stale, what) {
+  const was = whole(a);
+  if (kind === 'menu') {
+    const picked = [];
+    otherMenu(a, picked);
+    if (ticks) a.tick(ticks);
+    await stale();
+    assert.deepEqual([whole(a), core.MultiChatboxPrompt.getPending(a.p)?.title], [was, OTHER], `${what}: the menu stays`);
+    await a.resume(2);
+    assert.deepEqual(picked, ['Two'], what);
+  } else {
+    LONE[kind](a);
+    if (ticks) a.tick(ticks);
+    assert.equal(a.p.getPacketSender().getChatboxGroupId(), Number(kind), what);
+    await a.resume();
+  }
+  assert.deepEqual(nothingUp(a), CLEAR, `${what}: closed by its own continue`);
+  await stale();
+  a.tick(3);
+  assert.deepEqual([whole(a), nothingUp(a)], [was, CLEAR], `${what}: the talk under it does nothing`);
+}
+const KINDS = [...Object.keys(LONE), 'menu'];
+for (const name of Object.keys(TALKS)) test(`${name}: a box or menu that comes over any of it closes on its own continue, and the talk is over`, async (t) => {
+  let steps = 0;
+  for (; steps < 60; steps++) {
+    for (const [at, kind] of KINDS.entries()) {
+      const a = await into(t, name, steps);
+      if (!a) return assert.ok(steps > 1, `${steps} steps`);
+      const group = a.p.getPacketSender().getChatboxGroupId();
+      await coveredBy(a, kind, (steps + at) % 2, () => a.resume(group === 219 ? 1 : -1, group === 219 ? 231 : group), `step ${steps}, ${kind}`);
+      leaveWorld(a);
+    }
+  }
+  assert.fail('no end');
+});
+
+test("a box over the last line, at once and a tick on: the quest isn't ended, and is by talking to him again", async (t) => {
+  for (const kind of KINDS) for (const ticks of [0, 1]) {
+    let steps = 0, a;
+    for (; steps < 30; steps++) {
+      a = await into(t, 'the last bones', steps);
+      if (/Many thanks for your help!$/.test(up(a)?.getText?.() ?? '')) break;
+      leaveWorld(a);
+    }
+    await coveredBy(a, kind, ticks, () => a.resume(-1, 231), `${kind} ${ticks}`);
+    assert.equal(questI().getStage(a.p), 1);
+    await a.talk(undefined, [BONES]);
+    assert.equal(questI().isComplete(a.p), true);
+    leaveWorld(a);
+  }
+});
+
+const button = (groupId, childId, extra = {}) => ({ type: 'widget_action', widgetId: (groupId << 16) | childId, groupId, childId, slot: -1, itemId: -1, buttonNum: 1, ...extra });
+function varrockSpell() {
+  for (let child = 0; child < 400; child++) if (core.CacheDefinitions.getSpellName((SPELLBOOK << 16) | child, -1) === 'Varrock Teleport') return child;
+  return assert.fail('no Varrock Teleport');
+}
+const WAYS = {
+  'a step': (a) => a.send({ type: 'move', worldX: a.p.getLocation().getX() + 1, worldY: a.p.getLocation().getY(), modifierFlags: 0, run: false }),
+  'a far walk': (a) => a.send({ type: 'move', worldX: a.p.getLocation().getX() + 5, worldY: a.p.getLocation().getY(), modifierFlags: 0, run: false }),
+  'a teleport spell': (a) => a.send(button(SPELLBOOK, varrockSpell(), { option: 'Cast' })),
+  'a teleport tablet': (a) => a.send({ type: 'inventory_action', itemId: VARROCK_TABLET, slot: a.slots().indexOf(VARROCK_TABLET), widgetId: INVENTORY, option: 'Break' }),
+  Escape: (a) => a.send({ type: 'interface_close' }),
+  'the run orb': (a) => a.send({ type: 'varp_transmit', varpId: RUN_VARP, value: a.p.isRunningReturn() ? 0 : 1 }),
+  'an emote': (a) => a.send(button(216, 2, { slot: 0 })),
+  'a side tab': (a) => a.send(button(399, 7, { slot: 0 })),
+  'a real death': (a) => { a.p.setHitpoints(0); a.p.appendDeath(); },
+  'a logout': (a) => a.p.onLogout(),
+};
+/** What the bones handed in come to: the quest ends once, by this talk or by the next. */
+const SCENES = {
+  'before the bones are taken': ['the last bones', /^Great! Let me take a look/, 0],
+  'at the box with the bones': ['the last bones', /^You give some bones/, 0b11],
+  'at the last line': ['the last bones', /Many thanks for your help!$/, 0b11],
+};
+for (const [scene, [name, line, taken]] of Object.entries(SCENES)) test(`the hand-in left ${scene}, in every way: nothing is lost and the quest still ends once`, async (t) => {
+  for (const [way, leave] of Object.entries(WAYS)) {
+    let a;
+    for (let steps = 0; steps < 30; steps++) {
+      a = await into(t, name, steps);
+      assert.ok(a, `${line} comes`);
+      if (line.test(up(a).getText?.() ?? '')) break;
+      leaveWorld(a);
+    }
+    for (const id of [I.LAW_RUNE, I.FIRE_RUNE]) a.p.getInventory().adds(id, 5);
+    a.p.getInventory().adds(I.AIR_RUNE, 10);
+    a.p.getInventory().adds(VARROCK_TABLET, 1);
+    a.p.getSkillManager().setMaxLevel(core.Skill.MAGIC, 50).setCurrentLevel?.(core.Skill.MAGIC, 50);
+    await leave(a);
+    if (way !== 'a logout') a.tick(way === 'a real death' ? 12 : 8);
+    assert.deepEqual([questI().getStage(a.p), (a.p.getAttribute(A.handedI) & 0b11)], [1, taken], way);
+    if (way.startsWith('a teleport')) assert.ok(Math.abs(a.p.getLocation().getX() - OOM_TILE[0]) > 20, `${way}: gone`);
+    if (way === 'a real death') assert.match(up(a).getText(), /^So, mortal/, "Death's own talk, not his");
+    else if (way === 'a side tab') assert.match(up(a).getText(), line, 'it leaves the talk as it is');
+    else if (way !== 'a logout') assert.deepEqual(nothingUp(a), CLEAR, `${way}: the talk is over`);
+    if (!['a logout', 'a real death'].includes(way)) {
+      if (way === 'a side tab') await a.converse();
+      else {
+        a.p.moveTo(new core.Location(OOM_TILE[0], OOM_TILE[1] - 1, 0));
+        a.tick(3);
+        await a.talk(undefined, [BONES]);
+      }
+      assert.equal(questI().isComplete(a.p), true, `${way}: this talk or the next ends it`);
+      assert.equal(a.p.getSkillManager().getExperience(core.Skill.COOKING), 500, way);
+    }
+    leaveWorld(a);
+  }
+});
+
+test("quest II's offer follows the scroll, or its rating box, closed on the spot, and not one closed elsewhere (2f5a2889, 856ff56a t1281)", async (t) => {
+  for (const [closes, take, offered] of [[[153, 16], null, true], [[983, 14], null, true], [[153, 16], TAKES['moved away'], false], [[153, 16], forced, false]]) {
+    const a = await into(t, 'the last bones', 0);
+    await a.converse([...a.choices]);
+    a.tick(2);
+    assert.equal(a.p.getInterfaceId(), 153);
+    take?.(a);
+    await a.now(button(...closes));
+    a.tick(6); // the level-ups the scroll held back have come by now
+    assert.equal(up(a) !== null, offered, `${closes} ${offered}`);
+    if (offered) assert.match(up(a).getText(), /^Hmm\.\.\. You know, while you were out collecting bones/);
+    if (offered) assert.match((await a.converse(['No.'])).at(-1), /you know where I am if you change your mind/);
+    leaveWorld(a);
+  }
+});
+
+test("a box or menu over quest II's offer after the scroll closes on its own continue", async (t) => {
+  for (const [at, kind] of KINDS.entries()) {
+    const a = await into(t, 'the last bones', 0);
+    // Far from a level, so no level-up box is due.
+    for (const skill of ['COOKING', 'PRAYER']) a.p.getSkillManager().setMaxLevel(core.Skill[skill], 60).setExperience(core.Skill[skill], 280_000);
+    await a.converse([...a.choices]);
+    a.tick(2);
+    await a.now(button(153, 16));
+    a.tick(6);
+    assert.match(up(a).getText(), /^Hmm/);
+    await coveredBy(a, kind, at % 2, () => a.resume(-1, 231), kind);
+    leaveWorld(a);
+  }
+});
+
+const pots = (a) => [a.count(I.JUG_OF_VINEGAR), a.count(I.POT), a.count(I.POT_OF_VINEGAR)];
+const chooseTwo = (a) => a.now({ type: 'dialogue_continue', widgetId: (270 << 16) | 15, childIndex: 2 });
+async function pourMenu(t) {
+  const a = actor(t, {}, [I.JUG_OF_VINEGAR, I.JUG_OF_VINEGAR, I.POT, I.POT]);
+  await a.use(0, 2);
+  a.tick();
+  assert.ok(a.p.getPacketSender().isSubInterfaceOpen(270));
+  return a;
+}
+test('the pour menu answered on the spot pours, and after being moved away or on a forced move pours nothing', async (t) => {
+  for (const [take, left] of [[null, [0, 0, 2]], [TAKES['moved away'], [2, 2, 0]], [forced, [2, 2, 0]]]) {
+    const a = await pourMenu(t);
+    take?.(a);
+    await chooseTwo(a);
+    a.tick(3);
+    assert.deepEqual(pots(a), left);
+  }
+});
+
+test('the pour menu under another box or menu pours nothing, and that one still works', async (t) => {
+  for (const kind of KINDS) for (const ticks of [0, 1]) {
+    const a = await pourMenu(t);
+    const box = kind === 'menu' ? null : Number(kind);
+    if (box) {
+      LONE[box](a);
+      if (ticks) a.tick();
+      await chooseTwo(a);
+      assert.deepEqual([a.p.getPacketSender().getChatboxGroupId(), a.p.getPacketSender().isSubInterfaceOpen(box)], [box, true], `${kind} stays`);
+      await a.resume();
+      await chooseTwo(a);
+      a.tick(3);
+      assert.deepEqual(nothingUp(a), CLEAR);
+    } else await coveredBy(a, kind, ticks, () => chooseTwo(a), kind);
+    assert.deepEqual(pots(a), [2, 2, 0], `${kind} ${ticks}`);
+    leaveWorld(a);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Windows and prompts opened by something else, with the real calls
+// ---------------------------------------------------------------------------
+
+const MAIN_MODAL = (161 << 16) | 16, CHAT_MODAL = (162 << 16) | 568;
+const mounted = (a, target) => a.p.getPacketSender().getSubInterfaceAt(target)?.groupId;
+/** What another feature may open: how, and whether it is still there and whole. */
+const WINDOWS = {
+  'the bank': [(a) => a.p.getBank(0).open(), (a) => a.p.getInterfaceId() === 12 && mounted(a, MAIN_MODAL) === 12],
+  'a main modal': [(a) => a.p.getPacketSender().sendSubInterface(MAIN_MODAL, 214, 0), (a) => mounted(a, MAIN_MODAL) === 214],
+  'a chatbox modal': [(a) => a.p.getPacketSender().sendSubInterface(CHAT_MODAL, 709, 0), (a) => mounted(a, CHAT_MODAL) === 709],
+  'a creation menu': [(a) => {
+    a.made = [];
+    a.menu = new core.CreationMenu('What?', [I.POT], { execute: (id, count) => a.made.push([id, count]) }, {});
+    a.p.getPacketSender().sendCreationMenu(a.menu);
+  }, (a) => mounted(a, CHAT_MODAL) === 270 && a.p.getCreationMenu() === a.menu],
+  'an amount prompt': [(a) => {
+    a.asked = { execute() {} };
+    a.p.setEnteredAmountAction(a.asked);
+    a.p.getPacketSender().sendEnterAmountPrompt('How many?');
+  }, (a) => a.p.getEnteredAmountAction() === a.asked],
+  'a name prompt': [(a) => {
+    a.asked = { execute() {} };
+    a.p.setEnteredSyntaxAction(a.asked);
+    a.p.getPacketSender().sendEnterInputPrompt('Who?');
+  }, (a) => a.p.getEnteredSyntaxAction() === a.asked],
+};
+/** With `a`'s talk up: the window comes and ends it, there or (a prompt says nothing) by the next tick or continue, and stays. */
+async function openedOver(a, kind, ticks, what) {
+  const [open, stays] = WINDOWS[kind];
+  const group = a.p.getPacketSender().getChatboxGroupId();
+  open(a);
+  const was = whole(a);
+  if (ticks || !kind.endsWith('prompt')) {
+    a.tick(ticks);
+    assert.deepEqual([nothingUp(a), stays(a)], [CLEAR, true], `${what}: the talk is over, the window is up`);
+  }
+  await a.resume(group === 219 ? 1 : -1, group);
+  assert.deepEqual([whole(a), nothingUp(a), stays(a)], [was, CLEAR, true], `${what}: its continue does nothing`);
+  a.tick(3);
+  assert.deepEqual([whole(a), nothingUp(a), stays(a)], [was, CLEAR, true], `${what}: nor does anything later`);
+  if (kind === 'a creation menu') {
+    await a.now({ type: 'dialogue_continue', widgetId: (270 << 16) | 15, childIndex: 2 });
+    assert.deepEqual(a.made, [[I.POT, 2]], `${what}: it still answers`);
+  }
+}
+for (const name of Object.keys(TALKS)) test(`${name}: a window or prompt opened over any of it ends the talk and stays`, async (t) => {
+  for (let steps = 0; steps < 60; steps++) {
+    // A window ends it as it opens; a prompt by the next tick, or by the continue on its own tick.
+    for (const [at, kind] of Object.keys(WINDOWS).entries()) for (const ticks of kind.endsWith('prompt') ? [0, 1] : [(steps + at) % 2]) {
+      const a = await into(t, name, steps);
+      if (!a) return assert.ok(steps > 1, `${steps} steps`);
+      await openedOver(a, kind, ticks, `step ${steps}, ${kind}, ${ticks}`);
+      leaveWorld(a);
+    }
+  }
+  assert.fail('no end');
+});
+
+/** The quest ended by the last bones, with its scroll up. */
+async function scrollUp(t) {
+  const a = await into(t, 'the last bones', 0);
+  for (const skill of ['COOKING', 'PRAYER']) a.p.getSkillManager().setMaxLevel(core.Skill[skill], 60).setExperience(core.Skill[skill], 280_000);
+  await a.converse([...a.choices]);
+  a.tick(2);
+  assert.equal(a.p.getInterfaceId(), 153);
+  return a;
+}
+test("a window or prompt opened over quest II's offer after the scroll ends it and stays", async (t) => {
+  for (const kind of Object.keys(WINDOWS)) for (const ticks of [0, 1]) {
+    const a = await scrollUp(t);
+    await a.now(button(153, 16));
+    a.tick(6);
+    assert.match(up(a).getText(), /^Hmm/);
+    await openedOver(a, kind, ticks, `${kind} ${ticks}`);
+    leaveWorld(a);
+  }
+});
+
+test("quest II's offer doesn't come over a window or prompt that is up as the scroll's close is heard", async (t) => {
+  for (const [kind, [open, stays]] of Object.entries(WINDOWS)) {
+    const a = await scrollUp(t);
+    await a.now({ type: 'interface_close' });
+    open(a);
+    PM.emitCustomEvent('quest:completed-scroll-closed', { player: a.p, key: 'rag_and_bone_man_i' });
+    assert.deepEqual([nothingUp(a), stays(a)], [CLEAR, true], kind);
+    leaveWorld(a);
+  }
+});
+
+test('a menu left by a move is gone by the next tick, and its answer on the same tick closes no window', async (t) => {
+  for (const kind of ['the bank', 'an amount prompt', null]) {
+    const a = await into(t, "quest II's offer", 1);
+    assert.equal(a.p.getPacketSender().getChatboxGroupId(), 219);
+    TAKES['moved away'](a);
+    if (kind) {
+      WINDOWS[kind][0](a);
+      await a.resume(1, 219);
+      assert.deepEqual([nothingUp(a), WINDOWS[kind][1](a)], [CLEAR, true], kind);
+    } else {
+      a.tick();
+      assert.deepEqual(nothingUp(a), CLEAR, 'by itself');
+    }
+    leaveWorld(a);
+  }
+});
+
+test('a box over a talk that closes before the player continues leaves nothing stuck', async (t) => {
+  for (const ticks of [0, 1]) {
+    const a = await into(t, 'the last bones', 0), sender = a.p.getPacketSender(), other = {};
+    sender.withChatboxOwner(other, () => core.StatementDialogue.send(a.p, OTHER));
+    if (ticks) a.tick(ticks);
+    assert.equal(sender.closeChatboxFor(other), true);
+    assert.deepEqual([nothingUp(a), a.p.hasBlockingInterface()], [CLEAR, false]);
+    leaveWorld(a);
+  }
+});
+
+test('the pour menu pours nothing once a window, a prompt or another menu 270 has come over it', async (t) => {
+  const over = { ...WINDOWS, 'another mount of 270': [(a) => a.p.getPacketSender().sendSubInterface(CHAT_MODAL, 270, 0), (a) => mounted(a, CHAT_MODAL) === 270] };
+  for (const [kind, [open, stays]] of Object.entries(over)) for (const ticks of [0, 1]) {
+    const a = await pourMenu(t);
+    open(a);
+    if (ticks) a.tick();
+    if (kind !== 'a creation menu') {
+      await chooseTwo(a);
+      a.tick(3);
+      assert.equal(stays(a), true, `${kind} stays`);
+    } else {
+      await chooseTwo(a);
+      assert.deepEqual(a.made, [[I.POT, 2]], 'the other menu answers');
+      a.tick(3);
+    }
+    assert.deepEqual(pots(a), [2, 2, 0], `${kind} ${ticks}`);
+    leaveWorld(a);
+  }
+});
+
+const BY_FIRE = [FIRE_TILE[0], FIRE_TILE[1] - 1];
+/** Each thing done one after another: begun and with (all but the wait) one done, how many are done, how many it would come to. */
+const BATCHES = {
+  pouring: [['JUG_OF_VINEGAR', 'JUG_OF_VINEGAR', 'JUG_OF_VINEGAR', 'POT', 'POT', 'POT'], async (a) => {
+    await a.use(0, 3);
+    a.tick();
+    await a.now({ type: 'dialogue_continue', widgetId: (270 << 16) | 15, childIndex: 3 });
+  }, (a) => a.count(I.POT_OF_VINEGAR), 3],
+  'adding bones': [['GOBLIN_SKULL', 'BEAR_RIBS', 'RAM_SKULL', 'POT_OF_VINEGAR', 'POT_OF_VINEGAR', 'POT_OF_VINEGAR'], async (a) => {
+    await a.use(0, 3);
+    a.tick();
+  }, (a) => a.count(I.GOBLIN_SKULL_IN_VINEGAR) + a.count(I.BEAR_RIBS_IN_VINEGAR) + a.count(I.RAM_SKULL_IN_VINEGAR), 3],
+  'the wait to polish': [['GOBLIN_SKULL_IN_VINEGAR', 'BEAR_RIBS_IN_VINEGAR'], async (a) => {
+    a.p.moveTo(new core.Location(FIRE_TILE[0] + 3, FIRE_TILE[1] - 1, 0));
+    a.tick(2);
+    await a.use(0, 'fire');
+    const from = a.p.getLocation().clone();
+    for (let i = 0; i < 6 && a.p.getLocation().equals(from); i++) a.tick();
+    a.tick();
+  }, (a) => a.count(I.GOBLIN_SKULL_2) + a.count(I.BEAR_RIBS_2), 2],
+  polishing: [['GOBLIN_SKULL_IN_VINEGAR', 'BEAR_RIBS_IN_VINEGAR'], async (a) => {
+    a.p.moveTo(new core.Location(...BY_FIRE, 0));
+    a.tick(2);
+    await a.use(0, 'fire');
+    for (let i = 0; i < 12 && a.count(I.GOBLIN_SKULL_2) === 0; i++) a.tick();
+  }, (a) => a.count(I.GOBLIN_SKULL_2) + a.count(I.BEAR_RIBS_2), 2],
+};
+const BOXES = {
+  'a lone box': [LONE[229], (a) => a.p.getPacketSender().getChatboxGroupId() === 229],
+  'another menu': [(a) => otherMenu(a, []), (a) => core.MultiChatboxPrompt.getPending(a.p)?.title === OTHER],
+  'a lone box closed again at once': [(a) => { LONE[229](a); a.p.getPacketSender().closeInterface(229); }, () => true],
+};
+for (const [batch, [items, begin, done, all]] of Object.entries(BATCHES)) {
+  test(`${batch} stops for a window, box or prompt, which stays; left alone it goes on`, async (t) => {
+    for (const [kind, [open, stays]] of Object.entries({ ...WINDOWS, ...BOXES })) {
+      const a = actor(t, { [A.stageI]: 1 }, byName(items));
+      a.tick();
+      await begin(a);
+      const before = done(a);
+      assert.equal(before, batch.startsWith('the wait') ? 0 : 1, `${kind}: begun`);
+      open(a);
+      a.tick(12);
+      assert.deepEqual([done(a), stays(a)], [before, true], kind);
+      leaveWorld(a);
+    }
+    const b = actor(t, { [A.stageI]: 1 }, byName(items));
+    b.tick();
+    await begin(b);
+    b.tick(12);
+    assert.equal(done(b), all);
+  });
+}
+
+for (const batch of ['pouring', 'adding bones']) test(`${batch} stops for a walk, another action, a teleport and a forced move`, async (t) => {
+  const [items, begin, done, all] = BATCHES[batch];
+  const ways = { 'a walk': WAYS['a far walk'], ...ENDS };
+  delete ways['cooking on the same fire'];
+  for (const [way, act] of Object.entries(ways)) {
+    const a = actor(t, { [A.stageI]: 1 }, byName([...items, 'LOGS', 'TINDERBOX']));
+    a.tick();
+    await begin(a);
+    assert.equal(done(a), 1, `${way}: begun`);
+    await act(a);
+    a.tick(12);
+    // A click is acted on in the player's own turn, after that tick's pot.
+    assert.ok(done(a) < all && done(a) <= (way === 'a walk' ? 2 : 1), `${way}: ${done(a)}`);
+    leaveWorld(a);
+  }
 });

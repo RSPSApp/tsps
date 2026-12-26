@@ -119,3 +119,14 @@ test("Making Friends with My Arm: the started quest is sent as the talk with My 
   friends.setStage(p, 76);
   assert.equal(formAt(CacheDefinitions.getNpc(8432), sent(p, MY_ARM)), 8431);
 });
+
+// rsprox 1695 ticks around t10262: 12276 goes to 32 as the eggs are handed over, 34 as the second memory ends, 36 as the third does, and
+// 38 once the Stranger has told where the bark is to come from. Quest Helper sends the player to the grotto at 38 alone.
+test("A Night at the Theatre's stages between the eggs and the bark are sent as recorded", () => {
+  const theatre = questOf("a_night_at_the_theatre");
+  for (const [stage, value] of [[30, 30], [31, 32], [32, 34], [33, 36], [35, 38], [40, 40], [41, 42], [44, 44], [48, 48], [80, 86]]) {
+    const p = player();
+    theatre.setStage(p, stage);
+    assert.equal(sent(p, 12276), value, `saved ${stage}`);
+  }
+});

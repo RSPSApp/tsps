@@ -88,6 +88,7 @@ function mockApi() {
     playerBeforeDeath: [],
     npcBeforeDeath: [],
     npcDeath: [],
+    npcDeathAnimation: [],
     npcHitModify: [],
     combatHitRoll: [],
     canBankItem: [],
@@ -119,6 +120,7 @@ function mockApi() {
     onPlayerBeforeDeath: h => handlers.playerBeforeDeath.push(h),
     onNpcBeforeDeath: h => handlers.npcBeforeDeath.push(h),
     onNpcDeath: h => handlers.npcDeath.push(h),
+    onNpcDeathAnimation: h => handlers.npcDeathAnimation.push(h),
     onNpcHitModify: (h) => handlers.npcHitModify.push(h),
     onCombatHitRoll: h => handlers.combatHitRoll.push(h),
     onCanBankItem: h => handlers.canBankItem.push(h),
@@ -334,7 +336,10 @@ test('Family Crest brothers swap gauntlets for free or 25,000 coins, and Chronoz
   assert.equal(coinAnswer, undefined, "other NPCs' coin checks are not answered with the 25,000 gauntlet price");
 
   const { CombatSpells, CombatType } = api.core;
+  const laid = [];
+  api.getItemOnGroundManager = () => ({ registerLocation: (owner, item) => laid.push([owner, item.getId()]) });
   const caster = { ...player, isPlayer: () => true, getAsPlayer() { return this; }, getAttribute: () => 10,
+    getEquipment: () => null, getBanks: () => [],
     getCombat: () => ({ getSelectedSpell: () => CombatSpells.FIRE_BLAST, getPreviousCast: () => null }) };
   const other = { ...caster };
   let creditedKiller = caster;
@@ -343,6 +348,7 @@ test('Family Crest brothers swap gauntlets for free or 25,000 coins, and Chronoz
     getDefinition: () => ({ getHitpoints: () => 170 }),
     setHitpoints(v) { this.hp = v; },
     getCombat: () => ({ getKiller: () => creditedKiller }),
+    getPrivateArea: () => null,
   };
   const impact = (spell, attacker = caster, damage = 5) => {
     const hit = { getAttacker: () => attacker, getCombatType: () => CombatType.MAGIC, isAccurate: () => damage > 0, getTotalDamage: () => damage, getSpell: () => spell };
@@ -373,12 +379,16 @@ test('Family Crest brothers swap gauntlets for free or 25,000 coins, and Chronoz
   assert.equal(beforeDeath(), true, 'Chronozon heals when nobody has damage credit');
 
   const award = killer => {
-    for (const handler of handlers.npcDeath) handler({ killer, npcId: NpcIdentifiers.CHRONOZON });
+    creditedKiller = killer;
+    if (beforeDeath()) return;
+    for (const handler of handlers.npcDeathAnimation) handler({ npc, npcId: NpcIdentifiers.CHRONOZON, location: { x: 3089, y: 9934, z: 0 } });
   };
   award(other);
   assert.equal(items.get(Items.CREST_PART_3) ?? 0, 0, 'a new killer selected at death still needs all four blasts');
+  assert.equal(laid.length, 0);
   award(caster);
-  assert.equal(items.get(Items.CREST_PART_3) ?? 0, 0, 'death does not duplicate the canonical ground drop in the inventory');
+  assert.deepEqual(laid.map(([owner, id]) => [owner === caster, id]), [[true, Items.CREST_PART_3]], 'one piece on the ground, the killer’s');
+  assert.equal(items.get(Items.CREST_PART_3) ?? 0, 0, 'and none in the inventory');
   creditedKiller = caster;
   assert.equal(beforeDeath(), true, 'death consumes the killer’s Blast progress');
 });
@@ -16179,17 +16189,12 @@ test('Dragon Slayer II Fossil Island map caches yield all 24 distinct, reclaimab
     const openMap = firstClicks.find((handler) => handler.name === 'interactWithFossilMap');
     assert.equal(openMap({ player, objectId: 29910, definition: { id: 32443 }, location: { x: 3764, y: 3869, z: 0 } }), true,
       'the cache placement opens the map puzzle after the canonical completion choice morph');
-    assert.equal(sentVarbits.get(6156), 2, 'the cache receives a shuffled tile position');
+    assert.equal(sentVarbits.get(6157), 2, 'the cache receives a shuffled tile position');
     assert.equal(sentVarbits.get(6166), 1, 'the cache receives a non-solved tile rotation');
-    const clickPuzzle = interfaceClicks.at(-1);
-    const encodeArgs = (values) => Buffer.from(values.flatMap((value) => {
-      let encoded = (value << 1) ^ (value >> 31);
-      const bytes = [];
-      while (encoded > 0x7f) { bytes.push((encoded & 0x7f) | 0x80); encoded >>>= 7; }
-      bytes.push(encoded);
-      return bytes;
-    }));
-    const grid = (305 << 16) | 1;
+    player.getInterfaceId = () => 305;
+    const puzzleActions = handlers.custom.get('player:widget-action');
+    const act = (packet) => puzzleActions.forEach((handler) => handler({ player, packet, handled: false }));
+    const grid = (305 << 16) | 2;
     const editable = [0, 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 19, 21, 22, 23, 24, 25, 26, 27, 28, 29, 31, 32, 33, 34, 35];
     const positions = attrs.get('dragon-slayer-ii:fossil-map-positions');
     const rotations = attrs.get('dragon-slayer-ii:fossil-map-rotations');
@@ -16197,11 +16202,11 @@ test('Dragon Slayer II Fossil Island map caches yield all 24 distinct, reclaimab
       const target = editable.indexOf(index) + 1;
       if (positions[index] === target) continue;
       const from = positions.indexOf(target);
-      clickPuzzle({ player, groupId: 305, action: 0, scriptTrigger: true, argsData: encodeArgs([grid, index, grid, from]) });
+      act({ type: 'widget_drag', sourceWidgetId: grid, sourceSlot: index, sourceItemId: -1, targetWidgetId: grid, targetSlot: from, targetItemId: -1 });
     }
     for (const index of editable) {
       while (rotations[index] !== 0) {
-        clickPuzzle({ player, groupId: 305, action: 0, scriptTrigger: true, argsData: encodeArgs([2, grid, index]) });
+        act({ type: 'widget_action', widgetId: grid, buttonNum: 2, slot: index, itemId: -1 });
       }
     }
   assert.equal(attrs.get('dragon-slayer-ii:fossil-map-solved'), true);

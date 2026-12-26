@@ -15,7 +15,7 @@ const SCROLL_MODEL = (SCROLL << 16) | 5;
 const MAIN_MODAL = (161 << 16) | 16;
 // The packets of the ending, as the client gets them.
 const WIRE = {
-  "quest jingle": encodePlayJingle(154, 0),
+  "quest jingle": encodePlayJingle(154, 5869),
   scroll: encodeWidgetOpenSub(MAIN_MODAL, SCROLL, 0),
   "window closed": encodeWidgetCloseSub(MAIN_MODAL),
   "level-up jingle": encodePlayJingle(41, 0),

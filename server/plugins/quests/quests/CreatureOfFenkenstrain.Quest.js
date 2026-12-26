@@ -133,6 +133,7 @@ module.exports = function registerCreatureOfFenkenstrainQuest(api) {
     scrollItemZoom: SCROLL_RING_ZOOM,
     scrollItemPosition: SCROLL_RING_POSITION,
     completionJingleId: COMPLETION_JINGLE,
+    completionJingleLengthMs: 6325,
     buildJournal,
   });
 

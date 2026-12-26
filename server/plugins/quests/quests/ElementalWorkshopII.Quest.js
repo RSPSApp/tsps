@@ -1788,6 +1788,7 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
     scrollItemZoom: 400,
     scrollItemPosition: [78, 128],
     completionJingleId: 152,
+    completionJingleLengthMs: 6325,
     otherRewards: ["Ability to make Mind", "Equipment"],
     buildJournal,
     onReward: grantReward,

@@ -19500,6 +19500,7 @@
             "server/tests/ribbiting-tale-evidence.test.cjs"
           ],
           "devNotes": [
+            "Normal world rev 242 https://rsprox.com/recordings/00f9e47ab3884a55b2c1fd82c66653b4/?from=1368&to=1369#t1368 shows jingle 154 at quest completion with length 5869 ms. The server now sends that length instead of zero. Live playback unchecked.",
             "PR #462 (b0ba9f98): ported in server/plugins/quests/quests/RibbitingTale.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "No plugin exists; greenfield. Model the staged multi-NPC dialogue on PrinceAliRescue.plugin.js; the chest passcode (Nalia) is a keypad-style interface step.",
             "Requires Children of the Sun and 15 Woodcutting; both must be checkable at the start handler.",
@@ -24447,6 +24448,7 @@
             "server/tests/creature-of-fenkenstrain-stale-lines.test.cjs"
           ],
           "devNotes": [
+            "Normal world rev 243 https://rsprox.com/recordings/f7b90a4870f943268c4ce094d791a998/?from=2097&to=2098#t2097 shows jingle 152 at quest completion with length 6325 ms. The server now sends that length instead of zero. Live playback unchecked.",
             "Landed on tsps main in PR #198 (f17647f9): server/plugins/quests/quests/CreatureOfFenkenstrain.Quest.js is loaded by Quests.plugin.js and owns persisted quest stages, transcript variants/conditions, gameplay hooks, journal and completion rewards.",
             "Remaining parity: doors/ladders/travel are not simulated (the star-locked easternmost memorial is the only cave entrance); the Gardener Ghost does not physically follow the player, but digging his grave in the Haunted Woods still yields the head; the costume-needle branch and the letter's readable text are not reproduced; the ground pickled brain is not removed after purchase; and because npc-spawns.json still carries the stale 2013-2017 Fenkenstrain ids, the plugin spawns Dr Fenkenstrain, the Gardener Ghost and the monster owner-only.",
             "PR #417 (78214015): the quest audit (#410) replayed all 73 ported quests; systemic fixes (ground-items.json loaded, onNpcDeath killer, scoped dialogue/condition/object hooks, rev-241 object ids, completion scroll) make this one completable by normal play.",
@@ -26562,6 +26564,7 @@
             "server/plugins/quests/QuestRuntime.js"
           ],
           "devNotes": [
+            "Normal world rev 243 https://rsprox.com/recordings/a1475de85bcb4b23befb314fd5aed33f/?from=1401&to=1402#t1401 shows jingle 152 at quest completion with length 6325 ms. The server now sends that length instead of zero. Live playback unchecked.",
             "PR #447 (bf3c8efb): ported in server/plugins/quests/quests/ElementalWorkshopII.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "No plugin exists yet; purely object/item puzzle, so model on server/plugins/quests/quests/KnightsSword.Quest.js (cupboard + blurite interactions).",
             "The 'Elemental Workshop II' page in npc-dialogues.json carries 37 variants ('starting-out-searching-the-bookcase'); source ids/slugs from npc-dialogues.json + npc-dialogue-index.json / osrsreboxed.",
@@ -27933,6 +27936,7 @@
             "server/tests/fairytale-i-talks.test.cjs"
           ],
           "devNotes": [
+            "Normal world rev 243 https://rsprox.com/recordings/39e3bdf7192f4aca8656d74c4aab3351/?from=408&to=409#t408 shows jingle 154 at quest completion with length 5869 ms. The server now sends that length instead of zero. Live playback unchecked.",
             "PR #447 (bf3c8efb): ported in server/plugins/quests/quests/FairytaleIGrowingPains.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "No plugin exists yet; farming-task chain, so model on server/plugins/quests/quests/SheepShearer.Quest.js.",
             "The 'Fairytale I - Growing Pains' page in npc-dialogues.json carries 33 variants ('starting-the-quest'); source ids/slugs from npc-dialogues.json + npc-dialogue-index.json / osrsreboxed.",
@@ -39745,6 +39749,7 @@
             "server/tests/quest-crossings.test.cjs"
           ],
           "devNotes": [
+            "Normal world rev 241 https://rsprox.com/recordings/dc66ff420374457db30ec0894ac9cf87/?from=14375&to=14376#t14375 shows jingle 154 at quest completion with length 5869 ms. The server now sends that length instead of zero. Live playback unchecked.",
             "Ported in server/plugins/quests/quests/SeaSlug.Quest.js (transcript-driven variant selection, conditions and hand-ins); see the file header for documented gaps.",
             "The 'Sea Slug' page in npc-dialogues.json carries 30 variants ('starting-off'); source ids/slugs from npc-dialogue-index.json.",
             "The Fishing Platform area and the damp-sticks/glass torch chain are new world content; reuse the Picket/Pickable object patterns.",
@@ -40104,6 +40109,7 @@
             "server/tests/shades-of-mortton-capture.test.cjs"
           ],
           "devNotes": [
+            "Normal world rev 243 https://rsprox.com/recordings/ea2716803db74e4eaff10031ee015b01/?from=407&to=408#t407 shows jingle 154 at quest completion with length 5869 ms. The server now sends that length instead of zero. Live playback unchecked.",
             "Main 63592d406: #1231 replaces the cremation stand-in (flags plus 100-2,000 coins) with the minigame's real pyres; the quest hears its two steps through custom events.",
             "Landed on tsps main in PR #198 (f17647f9): server/plugins/quests/quests/ShadesOfMortton.Quest.js is loaded by Quests.plugin.js and owns persisted quest stages, transcript variants/conditions, gameplay hooks, journal and completion rewards.",
             "Remaining parity: the afflicted/cured and no-fire/lit altar object transformations are modelled with per-player flags rather than NPC/object changes; the diary book interface, the Flamtaer resource-pool percentages, the shade lair/chests and the full cremation reward table are not reproduced; pyre-log sacred-oil dose counts and the cremation coin reward are approximates.",

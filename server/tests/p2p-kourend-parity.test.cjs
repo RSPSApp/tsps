@@ -78,7 +78,7 @@ function player() {
     sendInterface(id) { p.interfaceId=id; log.push(['sendInterface',id]); return packet; },
     sendInterfaceRemoval() { p.manager.reset(); p.prompt = null; p.interfaceId = -1; p.removals = (p.removals ?? 0) + 1; return packet; },
   }, { get: (t, key) => t[key] ?? ((...args) => { log.push([key, ...args]); return packet; }) });
-  const p = { setEnteredSyntaxAction: action => { p.syntaxAction = action; }, setEnteredAmountAction: action => { p.amountAction = action; }, attrs, items, configs, varbits, log, xp, messages: [], animations: [], prompt: null, text: '', index: nextIndex++,
+  const p = { setEnteredSyntaxAction: action => { p.syntaxAction = action; }, setEnteredAmountAction: action => { p.amountAction = action; }, attrs, items, configs, varbits, log, xp, messages: [], animations: [], endedAnimations: [], prompt: null, text: '', index: nextIndex++,
     getAttribute: key => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value), getInventory: () => inv,
     getBanks: () => [{ getAmount: id => p.bank?.get(id) ?? 0 }], getEquipment: () => ({ get: slot => { const id = slot === core.Equipment.WEAPON_SLOT ? p.weapon : slot === core.Equipment.SHIELD_SLOT ? p.shield : slot === core.Equipment.AMULET_SLOT ? p.amulet : null; return id ? { getId: () => id } : null; } }),
     getPacketSender: () => packet, getInterfaceId: () => p.interfaceId ?? -1, getDialogueManager: () => p.manager, getUpdateFlag: () => ({ flag: noop }),
@@ -89,7 +89,7 @@ function player() {
     isPlayer: () => true, isNpc: () => false, getAsPlayer: () => p, isRegistered: () => true,
     getCombat: () => ({reset: noop, getHitQueue:()=>({addPendingDamage: damage=>{p.damage=damage;}})}), getForceMovement: () => p.forceMovement ?? null,
     getUsername: () => 'Parity', getDisplayName: () => 'Parity', getAppearance: () => ({ isMale: () => true }), setPositionToFace: noop, forceChat: noop,
-    performAnimation: a => p.animations.push(a.getId()), sendMessage: text => p.messages.push(text),
+    performAnimation: a => p.animations.push(a.getId()), cancelOwnedAnimation: a => p.endedAnimations.push(a.getId()), sendMessage: text => p.messages.push(text),
   }; p.manager = new DialogueManager(p); return require("./side-tabs-stand-in.cjs")(p);
 }
 const continueToMenu = (h,p) => h.continueUntil(p, () => Boolean(p.prompt));
@@ -124,7 +124,7 @@ test('Garden replays all27 captured typed answers, vines, full-inventory note re
   for(const word of ['island','water','time','vessel','north'])translate(h,p,word);assert.equal(h.quest.getStage(p),16);
   object(h,p,46434,1364,3637,'Climb-down');assert.equal(h.quest.getStage(p),20);h.tick(1);assert.equal(h.quest.getStage(p),20);
   object(h,p,46437,1375,10024,'Inspect');assert.equal(h.quest.getStage(p),22);assert.equal(p.items.get(I.DIRTY_NOTE_2),1);
-  h.hooks.onItemOnObject[0]({player:p,objectId:46437,itemId:I.SECATEURS});h.tick(2);assert.equal(h.quest.getStage(p),22);h.tick(1);assert.equal(h.quest.getStage(p),24);assert.ok(p.animations.includes(2275));
+  h.hooks.onItemOnObject[0]({player:p,objectId:46437,itemId:I.SECATEURS});h.tick(2);assert.equal(h.quest.getStage(p),22);assert.deepEqual(p.endedAnimations,[]);h.tick(1);assert.equal(h.quest.getStage(p),24);assert.ok(p.animations.includes(2275));assert.deepEqual(p.endedAnimations,[2275]);
   object(h,p,core.ObjectIdentifiers.STONE_TABLE_36,1373,10014);read(h,p,I.STONE_TABLET_7);assert.equal(h.quest.getStage(p),28);
   for(const word of ['west','poison','body','food','earth'])translate(h,p,word);assert.equal(h.quest.getStage(p),30);
   object(h,p,46435,1314,3617,'Climb-down');h.tick(1);assert.equal(h.quest.getStage(p),34);

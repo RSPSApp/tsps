@@ -1,0 +1,5 @@
+{
+  "item": "Quests/Goblin Diplomacy",
+  "note": "2026-12-26, branch wip/quest-gaps: the journal was our own text, one page per colour. It now sends the recorded pages for each colour carried and the completed quest (the 20261016T082141 recording, rev 241), and for the same stages without that mail the Wiki's words (Transcript:Goblin_Diplomacy/Journal rev 14633349), including Aggie and the crates lines; brown accepted already sends the completed varbit value, so it sends the completed page. Sources: docs/quests/goblin-diplomacy/README.md.",
+  "implementedIn": ["server/tests/goblin-diplomacy-journal.test.cjs"]
+}

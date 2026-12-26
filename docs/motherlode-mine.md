@@ -141,3 +141,9 @@ Bold is captured; the rest are OpenRune's.
 
 - The coal bag and gem bag work (docs/storage-items.md), but the sack's ore and gems don't go into them.
 - Mercy's other dialogue.
+
+## Bots
+
+The `motherlode_mine` script (plan `motherlode_mine_solo`) works the lower level's near veins, feeds the hopper, mends a wheel once none turns (it takes a
+hammer from a crate when it has none) and empties the sack into the bank when another bagful no longer fits. What it knows of the mine is
+`Facts.MotherlodeMine.js`, read as `sdk.data.server.bossFight("Motherlode Mine")`.

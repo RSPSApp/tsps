@@ -7,6 +7,7 @@
  * The quest itself is plugins/quests/quests/TearsOfGuthix.Quest.js.
  */
 module.exports = {
+  bossFight: () => require("./tearsofguthix/Facts.TearsOfGuthix").factsOf(require("./tearsofguthix/Cave.TearsOfGuthix").PLACE),
   name: "TearsOfGuthix",
   description: "Adds the weekly Tears of Guthix minigame: Juna's entry check, the timed cave with its bowl, the tear streams and the chasm's light creatures.",
   members: true,

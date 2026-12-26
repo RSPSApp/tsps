@@ -17,6 +17,8 @@ const BOSS_FIGHTS = [
   "minigames/Barrows.plugin",
   "minigames/TzhaarFightCaves.plugin",
   "minigames/TzHaarKetRak.plugin",
+  "minigames/TearsOfGuthix.plugin",
+  "areas/motherlode/Facts.MotherlodeMine",
   "minigames/wintertodt/Facts.Wintertodt",
   "minigames/tempoross/Facts.Tempoross",
   "bosses/zalcano/Facts.Zalcano",
@@ -144,7 +146,7 @@ async function build() {
     rooms: fight.rooms?.map((room) => ({ ...room, centre: tile(room.centre), entrance: way(room.entrance), exit: way(room.exit) })),
     haunts: fight.haunts?.map(tile),
     centre: fight.centre && tile(fight.centre),
-    bank: tile(fight.bank),
+    bank: fight.bank && tile(fight.bank),
     ...(fight.builtBank && { builtBank: { ...fight.builtBank, tile: tile(fight.builtBank.tile) } }),
     ...(fight.arena && { arena: { ...fight.arena, way: way(fight.arena.way) } }),
   }))]).sort(([a], [b]) => (a < b ? -1 : 1)));

@@ -27431,6 +27431,7 @@
             "server/tests/eyes-of-glouphrie-stages.test.cjs"
           ],
           "devNotes": [
+            "The Eyes of Glouphrie sends the recorded durations for 16 scene jingles in Hazelmere's battle and banishment story, the sabotage and the machine activation. Normal-world rev 243 https://rsprox.com/recordings/dcbee9961a27437eb608e8d6c704ae2d/ at ticks 996–1079, 1135–1272, 1486–1566 and 2290–2322. Scene timing unchanged. Live playback unchecked.",
             "Normal world rev 243 https://rsprox.com/recordings/dcbee9961a27437eb608e8d6c704ae2d/?from=2729&to=2730#t2729 shows completion jingle 152 with length 6325 ms. The server now sends that length instead of zero. Live playback unchecked.",
             "PR #447 (bf3c8efb): ported in server/plugins/quests/quests/EyesOfGlouphrie.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP. Remaining gap: the machine panel cs2 puzzle is replayed as chatbox prompts.",
             "No plugin exists yet; model on server/plugins/quests/quests/RuneMysteries.Quest.js.",

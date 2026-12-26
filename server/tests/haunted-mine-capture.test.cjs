@@ -1253,3 +1253,100 @@ test("the Wiki (Crystal-mine key): a lost one is taken from the crate again, als
     assert.equal(count(f, I.CRYSTAL_MINE_KEY), expected, `stage ${stage}, banked ${banked}`);
   }
 });
+
+// --- The crystal ----------------------------------------------------------------------------------------
+
+test("73c0ea1a t2008: the first cut gives the shard and completes the quest on the same tick", async (t) => {
+  const f = actor(t, { tile: [2787, 4429], stage: 10, bits: DEEP, items: [I.CHISEL], level: 35 });
+  const { Skill } = h.core, strength = () => f.player.getSkillManager().getExperience(Skill.STRENGTH), xp = strength();
+  await clickLoc(f, 4926, [2787, 4428]);
+  until(f, () => count(f, I.SALVE_SHARD), "the shard");
+  assert.deepEqual([h.stage(f), f.player.getInterfaceId(), f.animations.map((a) => a.id), sounds(f), strength() - xp], [11, 153, [9401], [3220], 22000]);
+  assert.equal(texts(f)[0], "You cut a shard from the crystal.");
+  clear(f);
+  f.player.getPacketSender().sendInterfaceRemoval();
+  await clickLoc(f, 4926, [2787, 4428]);
+  ticks(f, 3);
+  assert.deepEqual([count(f, I.SALVE_SHARD), f.player.getInterfaceId() === 153, texts(f).filter((text) => text.includes("shard"))], [2, false, []]);
+});
+
+test("using a chisel on the outcrop cuts the shard and finishes the quest", async (t) => {
+  const f = actor(t, { tile: [2787, 4429], stage: 10, bits: DEEP, items: [I.CHISEL], level: 35 });
+  await useOnLoc(f, I.CHISEL, 4926, [2787, 4428]);
+  ticks(f, 3);
+  assert.deepEqual([count(f, I.SALVE_SHARD), count(f, I.CHISEL), h.stage(f)], [1, 1, 11]);
+});
+
+test("no shard without the level, a chisel or room for it", async (t) => {
+  for (const [options, line] of [[{ level: 34, items: [I.CHISEL] }, "You need a Crafting level of 35 to cut a shard from the crystal."],
+    [{ level: 35 }, "You don't have anything suitable for cutting the crystals."],
+    [{ level: 35, items: [I.CHISEL, ...Array(27).fill(I.BRONZE_DAGGER)] }, "You don't have enough inventory space to hold the crystal."]]) {
+    const f = actor(t, { tile: [2787, 4429], stage: 10, bits: DEEP, ...options });
+    await clickLoc(f, 4926, [2787, 4428]);
+    ticks(f, 3);
+    assert.deepEqual([count(f, I.SALVE_SHARD), h.stage(f), texts(f)], [0, 10, [line]]);
+  }
+});
+
+test("the whole quest by its clicks, from the Zealot to the scroll", async (t) => {
+  const f = actor(t, { tile: [3444, 3258], items: [I.CHISEL] }), I_ = h.core.ItemIdentifiers;
+  const zealot = await talkTo(f);
+  await readTo(f, "Where is the second entrance", FIRST_PICKS);
+  await npcOption(f, zealot, "Pickpocket");
+  ticks(f, 3);
+  assert.deepEqual([h.stage(f), count(f, I_.ZEALOTS_KEY)], [1, 1]);
+  const go = async (tile, id, loc, done) => { moveTo(f, tile); h.tick(f); await clickLoc(f, id, loc); until(f, done, `${id}`); };
+  await go([3428, 3225], 4915, [3429, 3225], () => at(f)[1] > 9000);
+  assert.equal(h.stage(f), 1, "t776: this tunnel leaves it at 1");
+  await go([2794, 4493], 4933, [2793, 4493], () => count(f, I_.GLOWING_FUNGUS));
+  moveTo(f, [2778, 4505]);
+  h.tick(f);
+  await useOnLoc(f, I_.GLOWING_FUNGUS, 4974, [2778, 4506]);
+  ticks(f, 2);
+  assert.deepEqual([count(f, I_.GLOWING_FUNGUS), bits(f) & BIT.startCart, texts(f).at(-1)], [0, 1, "You place the glowing fungus in the mine cart."]);
+  // Pull each lever that stands wrong for the Wiki's solution.
+  moveTo(f, [2785, 4516]);
+  h.tick(f);
+  await clickLoc(f, 4950, [2785, 4517]);
+  ticks(f, 2);
+  assert.ok(texts(f).at(-1).startsWith("You pull the lever."));
+  f.player.setAttribute(LEVERS, SOLVED);
+  await go(PANEL_TILE, 4949, [2769, 4522], () => mainModal(f) === PANEL);
+  await f.connection.dispatch([{ type: "widget_action", widgetId: (PANEL << 16) | 155, groupId: PANEL, childId: 155, buttonNum: 1 }]);
+  until(f, () => h.shown(f), "the cart", 16);
+  await h.continueLine(f);
+  await go([2775, 4537], 4974, CART_AT, () => h.shown(f));
+  await h.choose(f, "Take it.");
+  moveTo(f, VALVE_TILE);
+  h.tick(f);
+  await useOnLoc(f, I_.ZEALOTS_KEY, VALVE, VALVE_AT);
+  ticks(f, 2);
+  await go(LIFT_TILE, LIFT, LIFT_AT, () => at(f).join() === "2725,4456");
+  ticks(f, 6);
+  assert.equal(h.stage(f), 5);
+  await go([2750, 4436], 4971, [2746, 4436], () => at(f)[0] > 2800);
+  assert.deepEqual([h.stage(f), at(f)], [7, [2811, 4454]]);
+  moveTo(f, KEY_TILE);
+  h.tick(f);
+  await npcOption(f, crateKey(f), "Take");
+  await readTo(f, "You hear a disembodied voice");
+  await h.continueLine(f);
+  assert.equal(h.stage(f), 8);
+  f.player.getSkillManager().setMaxLevels(h.core.Skill.HITPOINTS, 99);
+  moveTo(f, [2779, 4457]);
+  for (let i = 0; i < 14; i++) { f.player.setHitpoints(99); h.tick(f); }
+  const treus = treusOf(f);
+  treus.setHitpoints(1);
+  strikeDead(f, treus);
+  h.tick(f);
+  assert.equal(h.stage(f), 9);
+  ticks(f, 6);
+  moveTo(f, KEY_TILE);
+  h.tick(f);
+  await npcOption(f, crateKey(f), "Take");
+  until(f, () => h.shown(f), "the key's box");
+  await go([2772, 4452], 4964, [2772, 4450], () => at(f)[1] < 4450);
+  assert.equal(h.stage(f), 10);
+  await go([2787, 4429], 4926, [2787, 4428], () => count(f, I_.SALVE_SHARD));
+  assert.deepEqual([h.stage(f), f.player.getInterfaceId()], [11, 153]);
+});

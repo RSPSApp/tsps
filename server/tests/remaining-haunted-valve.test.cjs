@@ -347,5 +347,6 @@ test('a stage-9 player with the key who slipped through the crystal door can sti
   assert.equal(h.quest.getStage(h.player), 9, 'without the key: still stage 9');
   h.inventory.set(h.core.ItemIdentifiers.CRYSTAL_MINE_KEY, 1);
   assert.equal(h.object(4926, 2787, 4428).handled, true);
-  assert.equal(h.quest.getStage(h.player), 10, 'past the door with the key: stage 10');
+  assert.equal(h.quest.getStage(h.player), 11, 'past the door with the key: the shard and the quest');
+  assert.equal(h.inventory.get(h.core.ItemIdentifiers.SALVE_SHARD), 1);
 });

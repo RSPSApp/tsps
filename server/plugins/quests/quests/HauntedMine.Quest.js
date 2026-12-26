@@ -31,8 +31,8 @@ const CHATHEADS = require("../data/haunted-mine-chatheads.json");
  * - The flooded chamber is walked across normally (recorded route). The cache clips the one crossing tile;
  *   installFloodedChannelFix clears only that BLOCKED_TILE after each region load, leaving every other terrain flag
  *   and object unchanged.
- * - A few system lines have no wiki transcript and are authored: the unpowered lift, the Agility 15 / chisel /
- *   Crafting 35 requirements and the full-inventory refusals.
+ * - A few system lines have no wiki transcript and are authored: the unpowered lift, the Agility 15 /
+ *   Crafting 35 requirements and the full-pack refusal at the cart.
  * - Damp tinderboxes never dry out, and the level-4 chisel crate (4975) has no placement in this cache, so the chisel
  *   must be brought.
  */
@@ -429,7 +429,6 @@ module.exports = function registerHauntedMineQuest(api) {
   const M_VALVE_LOCKED = "PDqlbO";
   const M_VALVE_UNLOCKED = "Ri-oE-";
   const M_VALVE_OPENED = "TbCdkn"; // "You open the valve. Water begins to flow..."
-  const A_COMPLETE = "mFurEC"; // "Congratulations! Quest complete!"
 
   let quest;
 
@@ -1048,17 +1047,6 @@ module.exports = function registerHauntedMineQuest(api) {
       }
       return;
     }
-    if (stepId === A_COMPLETE) {
-      event.handled = true;
-      if (!mayCutCrystal(player)) return;
-      if (player.getInventory().getFreeSlots() < 1) {
-        player.sendMessage("You don't have enough inventory space to cut a shard.");
-        return;
-      }
-      // The outcrop stays cuttable after the quest; only completion is once-only.
-      player.getInventory().adds(SALVE_SHARD_ITEM_ID, 1);
-      if (!quest.isComplete(player)) quest.complete(player);
-    }
   }
 
   // ==========================================================================
@@ -1133,7 +1121,7 @@ module.exports = function registerHauntedMineQuest(api) {
     if (!mayCutCrystal(player)) return;
     if (quest.getStage(player) === STAGE_TREUS_DEAD) quest.setStage(player, STAGE_DOOR_UNLOCKED);
     if (!held(player, CHISEL_ITEM_ID)) {
-      player.sendMessage("You need a chisel to cut a shard from the crystal.");
+      player.sendMessage("You don't have anything suitable for cutting the crystals.");
       return;
     }
     if (player.getSkillManager().getCurrentLevel(Skill.CRAFTING) < CRAFTING_SHARD_REQUIREMENT) {
@@ -1141,16 +1129,15 @@ module.exports = function registerHauntedMineQuest(api) {
       return;
     }
     if (player.getInventory().getFreeSlots() < 1) {
-      player.sendMessage("You don't have enough inventory space to cut a shard.");
+      player.sendMessage("You don't have enough inventory space to hold the crystal.");
       return;
     }
     player.performAnimation(new Animation(CRYSTAL_CUT_ANIMATION, CRYSTAL_CUT_DELAY));
     player.getPacketSender().sendSound(CRYSTAL_CUT_SOUND, 1, CRYSTAL_CUT_DELAY);
-    if (quest.isComplete(player)) {
-      player.getInventory().adds(SALVE_SHARD_ITEM_ID, 1);
-      return;
-    }
-    talks.play(player, ZEALOT_NPC_ID, { page: PAGE, variant: V_CUT });
+    player.getInventory().adds(SALVE_SHARD_ITEM_ID, 1);
+    if (quest.isComplete(player)) return;
+    tell(player, V_CUT);
+    quest.complete(player);
   }
 
   /**
@@ -1657,6 +1644,7 @@ module.exports = function registerHauntedMineQuest(api) {
 
   function handleItemOnObject(event) {
     const { player, itemId, objectId, object } = event;
+    if (itemId === CHISEL_ITEM_ID && CRYSTAL_OUTCROP_OBJECT_IDS.has(objectId)) return cutCrystal(event);
     if (itemId === ZEALOTS_KEY_ITEM_ID && objectId === WATER_VALVE_OBJECT_ID) {
       useKeyOnValve(event);
       return;

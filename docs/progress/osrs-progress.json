@@ -10279,6 +10279,7 @@
             "server/plugins/quests/QuestRuntime.js"
           ],
           "devNotes": [
+            "Rev 243 normal world, completion model zoom 400 at (78,128) and jingle length 5869 ms. https://rsprox.com/recordings/379eaee5872d459a8e5ddf70bf32336e/?from=2243&to=2247#t2245 Server test in quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Fully implemented in DoricsQuest.plugin.js: registerQuest key dorics_quest, varp 31, start hook gives a bronze pickaxe, hand-in action ids wEuzw0/M4gVPX.",
             "Condition answers cover has-all/has-exact via hasAllMaterials/hasExactMaterials; the anvil unlock is the post-quest reward.",
             "No known gaps for the base quest.",
@@ -23866,6 +23867,7 @@
             "server/tests/transport-last-clicks.test.cjs"
           ],
           "devNotes": [
+            "Rev 243 normal worlds, completion cue 152, model zoom 400 at (78,128). The completion scroll shows the unwound suit without granting one and lists Access to the Iceberg before XP. https://rsprox.com/recordings/300c2e36841f43ea9c1ae44288bc0a0e/?from=4172&to=4176#t4174 Server test in quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "PR #462 (b0ba9f98): ported in server/plugins/quests/quests/ColdWar.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "No plugin exists yet; multi-room item puzzle chain, so model on server/plugins/quests/quests/ErnestTheChicken.Quest.js.",
             "The 'Cold War' page in npc-dialogues.json carries 58 variants ('getting-started-speaking-to-larry-at-ardougne-zoo'); source ids/slugs from npc-dialogues.json + npc-dialogue-index.json / osrsreboxed.",
@@ -30951,6 +30953,7 @@
             "server/tests/transport-last-clicks.test.cjs"
           ],
           "devNotes": [
+            "Rev 243 normal worlds, completion cue 152, model zoom 400 at (78,128). The completion scroll positions the Ectophial without changing its grant. https://rsprox.com/recordings/c68244c56afa409ab981e8f49c64a2d3/?from=712&to=716#t714 and https://rsprox.com/recordings/7f7b9c0157d144349b9f966b3d23d567/?from=510&to=514#t512 Server test in quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Main fdf193b28: #1281 Port Phasmatys energy barriers with the ecto-token toll, ghostspeak and the Ghost guards.",
             "Landed on tsps main in PR #198 (f17647f9): server/plugins/quests/quests/GhostsAhoy.Quest.js is loaded by Quests.plugin.js and owns persisted quest stages, transcript variants/conditions, gameplay hooks, journal and completion rewards.",
             "Remaining parity: Runedraw is not simulated (the bow is signed by using it on Robin), nettle tea is accepted by the crone without brewing the milky special cup, the giant lobster is spawned but its combat stats come from the cache, the bedsheet has no player transform, and the Dragontooth/rock-jumping fades and port barrier are simplified to teleports and messages.",
@@ -34051,6 +34054,7 @@
             "server/plugins/quests/QuestRuntime.js"
           ],
           "devNotes": [
+            "Rev 243 normal world, completion model zoom 400 at (78,128) and jingle length 9955 ms. https://rsprox.com/recordings/dfc94ffa405245d99ed33c1057fb3c4b/?from=823&to=827#t825 Server test in quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Implemented in server/plugins/quests/quests/KnightsSword.Quest.js with QuestRuntime.registerQuest; stage attribute quest.the_knights_sword.stage mirrors varp 122 (stages 0-7).",
             "Dialogue comes from the 'The Knight's Sword' page in npc-dialogues.json (19 variants) plus the 'Squire' and 'Thurgo' post-quest pages; slugs are enumerated in the plugin header.",
             "Known gaps listed at the end of the plugin: no stage-3 Squire variant, no dedicated 'ask the squire' Thurgo variant, blurite mining has no depletion/respawn, and option-level prose conditions are not resolved.",

@@ -140,11 +140,6 @@
       "requires": [
         {"item": 22093, "refuse": {"message": "You need the ancient key to open the Mithril door."}}
       ]},
-    {"name": "ancient_cavern_whirlpool", "x": 2510, "y": 3506, "z": 0, "source": "https://oldschool.runescape.wiki/w/Ancient_Cavern",
-      "requires": [
-        {"varbit": 3759, "atLeast": 3, "refuse": {"message": "You must learn barbarian firemaking from Otto before diving into the Ancient Cavern."}},
-        {"varbit": 3764, "atLeast": 1, "refuse": {"message": "You must speak to Otto about pyre ships before diving into the Ancient Cavern."}}
-      ]},
     {"name": "prif_wall_gate_left", "source": "https://oldschool.runescape.wiki/w/Prifddinas (All methods of entering the city require completion of Song of the Elves); TSPS wording for the refusal",
       "requires": [
         {"quest": "song_of_the_elves", "refuse": {"message": "You need to complete Song of the Elves to enter Prifddinas."}}

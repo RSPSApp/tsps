@@ -385,7 +385,31 @@ test('water: a throw hardens lava for 74 + 65 + 10 ticks; the channel is refused
   assert.equal(game.lava.get(Common.key(...tile)).stage, 1);
   ticks(75);
   assert.equal(game.lava.get(Common.key(...tile)).stage, -1, 'lava again');
-  assert.equal(Mine.onChannel([3805, 10140, 1]), true);
+  assert.equal(Mine.onChannel(game, [3805, 10140, 1]), true);
+});
+
+test('water: only the way the boulder still has to go is refused, so it can be mined from beside it (recorded)', () => {
+  const p = enter();
+  const game = Game.gameOf(p);
+  ticks(51);
+  const thrown = (from, facing) => {
+    p.moveTo(game.area.at(from));
+    p.__vmFacing = facing;
+    hooks.items['Heat-proof vessel']['Throw-water']({ player: p });
+    return game.lava?.get(Common.key(from[0] + facing[0], from[1] + facing[1], from[2]))?.stage === 0;
+  };
+  assert.equal(thrown([3803, 10130, 1], [1, 0]), false, 'in its way');
+  assert.equal(p.messages.at(-1), 'It would be unwise to block the channel by hardening the lava there.');
+  game.boulder.hp = 0;
+  Boulder.breakStage(game);
+  ticks(12);
+  // rsprox 227/1858: from (3802,10137) the lava at (3803,10137) hardens, and the giant boulder is mined from there.
+  assert.equal(thrown([3802, 10137, 1], [1, 0]), true, 'west of the giant boulder');
+  assert.equal(thrown([3813, 10137, 1], [-1, 0]), true, 'east of it');
+  assert.equal(Mine.onChannel(game, [3805, 10145, 1]), true, 'ahead');
+  assert.equal(Mine.onChannel(game, [3804, 10145, 1]), false, 'the large boulder is narrower');
+  assert.equal(Mine.onChannel(game, [3805, 10130, 1]), false, 'behind');
+  assert.equal(Mine.onChannel(game, [3807, 10195, 1]), false, 'past the last stop');
 });
 
 test('the boulder: chips (+1, 5 XP), a fragment by the Wiki odds, and the giant floats to (3804,10133)', () => {

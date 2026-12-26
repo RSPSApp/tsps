@@ -7,6 +7,7 @@
 const { died } = require("../../world/Landing");
 const Common = require("./Common.VolcanicMine");
 const Game = require("./Game.VolcanicMine");
+const Boulder = require("./Boulder.VolcanicMine");
 
 /**
  * Clearing a blockage (recorded, rsprox 1858): the swing line and animation the tick after the
@@ -231,9 +232,17 @@ function lavaAt(game, tile) {
   return game.area.getTemplateObjects(game.area.at(tile)).some((o) => o.getId() === Common.data.locs.lava);
 }
 
-function onChannel([x, y, z]) {
-  const [x0, y0, x1, y1, cz] = Common.data.boulder.channel;
-  return z === cz && x >= x0 && x <= x1 && y >= y0 && y <= y1;
+/** Whether a tile is in the way a boulder still has to go: each stretch is as wide as the boulder that floats it, and what it has passed is free. */
+function onChannel(game, [x, y, z]) {
+  const { widths } = Common.data.boulder;
+  return (game.boulders ?? []).some((boulder) => {
+    const stops = Boulder.stageTiles(boulder.channel);
+    return !boulder.done && stops.some(([west, south, plane], stage) => {
+      if (stage < boulder.stage || plane !== z || x < west || x >= west + widths[stage]) return false;
+      const from = stage === boulder.stage ? south : stops[stage - 1][1];
+      return y >= from && y < south + widths[stage];
+    });
+  });
 }
 
 /** The lava tile the player throws at: the one in front, else the nearest next to them. */
@@ -284,7 +293,7 @@ function throwWater(event) {
   }
   const tile = target(game, player);
   if (!tile) return true;
-  if (onChannel(tile)) {
+  if (onChannel(game, tile)) {
     player.sendMessage(Common.message("channel"));
     return true;
   }

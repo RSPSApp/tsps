@@ -236,7 +236,7 @@ test('content stalls preserve longer full stalls, expire by game tick and clear 
   assert.equal(combat.isAnimationStalled(), false);
 });
 
-// Locked-emote texts. Recorded: Drill Demon (rsprox 228/910841 t1477, 230/911252 t734), Party (232/3147 t932),
+// Locked-emote texts. Recorded: Drill Demon (rsprox 228/910841 t1477), Party (232/3147 t932),
 // Relic unlock (228/910841 t1490, 229/00688 t1568) and Fortis Salute (228/910841 t1482). No indexed recording
 // shows the others in these words: they came from a contributor's own recording.
 for (const [slot, text] of [

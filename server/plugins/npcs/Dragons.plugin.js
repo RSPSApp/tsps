@@ -56,9 +56,11 @@ const DRAGON_MELEE_ANIMATION = new Animation(80);
 const DRAGON_HEAD_ATTACK_ANIMATION = new Animation(91);
 // Picked anew for each attack, half and half (normal worlds): blue 80 7,549 times and 91 7,457 (31 recordings, 243/974039
 // t16685 and t16689), green 675 and 679 (5, 911465), reanimated 26 and 20 (2, 1672). After one blue attack the next was
-// the same animation 7,062 times and the other 6,978. Red and black dragons play both too, but were seen too rarely to say
-// how often (12 and 11 attacks), and the scrambled red one only 80 (27 of 27).
-const EITHER_BITE_IDS = new Set(idsForFamilies(["BLUE_DRAGON", "GREEN_DRAGON", "REANIMATED_DRAGON"]));
+// the same animation 7,062 times and the other 6,978. Red (80 6 times, 91 8), black (5 and 9) and lava dragons (4 and 10,
+// in another mode) were seen less, but play both and fit the same split. The scrambled red dragon only plays 80 (29 of 29).
+const EITHER_BITE_IDS = new Set(idsForFamilies([
+  "BLUE_DRAGON", "GREEN_DRAGON", "REANIMATED_DRAGON", "RED_DRAGON", "BLACK_DRAGON", "LAVA_DRAGON",
+]).filter((id) => id !== NpcIdentifiers.RED_DRAGON_9));
 // Bronze, iron and steel dragons were never seen with 80: 4,202 of 4,202 (12 recordings, 911554, 974433).
 const HEAD_BITE_IDS = new Set(idsForFamilies(["BRONZE_DRAGON", "IRON_DRAGON", "STEEL_DRAGON"]));
 function biteAnimation(id) {

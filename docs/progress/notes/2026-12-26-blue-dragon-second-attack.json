@@ -1,6 +1,6 @@
 {
   "item": "Combat, prayers & spellbooks/Melee combat",
-  "note": "2026-12-26, branch fix/blue-dragon-second-attack: Blue, green and reanimated dragons now use either of their two close-attack animations, half the time each, and bronze, iron and steel dragons use the second one (91) every time, as on live. Sounds, damage and timing are unchanged.",
+  "note": "2026-12-26, branch fix/blue-dragon-second-attack: Blue, green, red, black, lava and reanimated dragons now use either of their two close-attack animations, half the time each, and bronze, iron and steel dragons use the second one (91) every time, as on live. The scrambled red dragon keeps the first (80). Sounds, damage and timing are unchanged.",
   "implementedIn": [
     "server/plugins/npcs/Dragons.plugin.js"
   ]

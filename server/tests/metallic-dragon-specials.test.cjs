@@ -480,8 +480,9 @@ function bites(t, id) {
   return f.log;
 }
 
-// Live recordings: 243/974039 (blue), 911465 (green), 1672 (reanimated).
-for (const [id, name] of [[265, "blue"], [5879, "Stronghold Slayer Cave blue"], [260, "green"], [7039, "reanimated"]]) {
+// Live recordings: 243/974039 (blue), 911465 (green), 1672 (reanimated). Red, black and lava dragons play both as well.
+for (const [id, name] of [[265, "blue"], [5879, "Stronghold Slayer Cave blue"], [260, "green"], [7039, "reanimated"],
+  [247, "red"], [252, "black"], [6593, "lava"]]) {
   test(`a ${name} dragon's bite plays 80 or 91, with the same hit timing`, (t) => {
     const log = bites(t, id);
     const seen = new Set(log.attacks.map(([, anim]) => anim));

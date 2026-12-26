@@ -9,9 +9,9 @@ const Shared = require("../plugins/bosses/hueycoatl/Shared.Hueycoatl");
 const Fight = require("../plugins/bosses/hueycoatl/Fight.Hueycoatl");
 
 const RESTORED = /Some of your special attack energy has been restored/;
-let core;
+let core, api;
 before(async () => {
-  ({ core } = await world.start([[1512, 3280], [1528, 3280], [1512, 3264], [1528, 3264], [1512, 3296]]));
+  ({ core, api } = await world.start([[1512, 3280], [1528, 3280], [1512, 3264], [1528, 3264], [1512, 3296]]));
 });
 after(() => world.stop());
 
@@ -100,6 +100,35 @@ test("it goes to the last hitter, not to whoever did the most damage", async (t)
   await shoot(last, npc, 5);
   assert.deepEqual([energy(last), energy(most)], [65, 50]);
   assert.equal(ArceuusSpells.hasDeathCharge(most), true, "the other keeps the charge");
+});
+
+// Wiki (Death Charge): "In a multicombat scenario, the restoration effect is triggered for the last player to queue a hit
+// against the creature before it died."
+test("of two players' arrows landing in one tick, the last one shot pays, though the other took the last hitpoints", async (t) => {
+  const session = fresh();
+  const players = [await charged(t, FOOT), await charged(t, [FOOT[0], FOOT[1] + 1])];
+  const { npc } = session.fight.segments[0];
+  npc.setHitpoints(5);
+  const queued = [];
+  const noteQueued = ({ player, target }) => { if (target === npc) queued.push(player); };
+  api.onCustomEvent("combat:hit-queued", noteQueued);
+  const landed = [];
+  const take = npc.decrementHealth.bind(npc);
+  t.mock.method(npc, "decrementHealth", (hit) => {
+    const applied = take(hit);
+    landed.push({ player: hit.getSource(), lost: hit.getHealthLost(), tick: core.World.getProcessCycle() });
+    return applied;
+  });
+  for (const player of players) await attack(player, npc, 5);
+  assert.ok(world.until(() => landed.length === 2, 12), "both arrows landed");
+  world.tick(1);
+  const [killer, last] = landed.map(({ player }) => player);
+  assert.notEqual(killer, last);
+  assert.deepEqual(queued.map((it) => it.getUsername()), [killer, last].map((it) => it.getUsername()), "the order they were shot in");
+  assert.equal(landed[0].tick, landed[1].tick);
+  assert.deepEqual(landed.map(({ lost }) => lost), [5, 0]);
+  assert.deepEqual([energy(killer), energy(last)], [50, 65]);
+  assert.equal(ArceuusSpells.hasDeathCharge(killer), true, "the other keeps the charge");
 });
 
 test("a thrall's last hit pays its owner, though another player hit last before it", async (t) => {

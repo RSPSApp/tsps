@@ -20,10 +20,15 @@ OSRS Wiki, [Extreme heat](https://oldschool.runescape.wiki/w/Extreme_heat),
   reward from Elise does not protect.
 - The burn line, "The heat of the dungeon floor rapidly burns you." (spam), comes a tick before the first damage and
   again 16 ticks on [rsprox 227/910513 t13007, t13023: a player without boots or diary, Leagues V].
+- Out of the entrance chamber the floor burns from the tick after the crossing: the climb over the rocks starts at
+  t13004 and ends at t13006, the burn line comes at t13007 and the first damage at t13008 [227/910513]. The Mysterious
+  pipe does the same (ours: nobody without protection is recorded there).
 - A player without protection who clicks one of the three "Rocks" out of the entrance chamber first gets the warning
   box "Warning: The heat of the ground beyond this point can burn you as you walk upon it. It is recommended you wear
   appropriate boots for this.", then "Proceed regardless?" with "Yes." and "No"; Yes. crosses [227/910513 t12979-13004,
-  t13271-13275, all at the north rocks]. The plugin answers Agility's `agility:confirm` for it.
+  t13271-13275, all at the north rocks]. The Mysterious pipe out of the chamber asks the same: players without
+  protection "will be warned if they attempt to explore beyond the entrance chamber" (Wiki, Extreme heat). The way back
+  in never asks. The plugin answers Agility's `agility:confirm` for it.
 
 ## Where it burns
 
@@ -49,7 +54,5 @@ in it (rsprox 227/910176, 910504, 910506, 910513, 910530) are with boots of ston
 
 ## Not covered
 
-- Whether the Mysterious pipe out of the entrance chamber warns too: no recording shows an unprotected player there, so
-  it does not.
-- In the one recording of an unprotected crossing the burn starts as the climb over the rocks ends, 3 ticks after the
-  player is across; ours starts with the crossing.
+- No recording shows an unprotected player at the Mysterious pipe: its warning follows the Wiki, and its wording and the
+  tick the heat starts follow the rocks.

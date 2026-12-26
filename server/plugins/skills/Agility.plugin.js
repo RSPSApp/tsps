@@ -835,7 +835,7 @@ function attemptObstacle(player, context, entry) {
     }
   }
   if (!context.confirmed) {
-    // Content may ask first ("agility:confirm": the Karuulm rocks' heat warning).
+    // Content may ask first ("agility:confirm": Karuulm's heat warning).
     const request = { player, objectId, location: context.obj, confirm: obstacle.confirm ?? null };
     pluginApi.emitCustomEvent("agility:confirm", request);
     if (request.confirm) {
@@ -913,7 +913,8 @@ function attemptObstacle(player, context, entry) {
 
 /**
  * A shortcut whose message box comes first (`confirm`): the crossing starts when the player continues
- * it, from where they then stand, and is checked again then. Closing the box (walking off) drops it.
+ * it, and is checked again then. Closing the box (walking off) drops it, and the answer counts only
+ * while the player is still at the obstacle.
  * With a `question` the box leads to its `yes` and `no` options, and only `yes` crosses.
  */
 function confirmObstacle(player, context, entry, { mesbox, question, yes, no }) {
@@ -921,8 +922,11 @@ function confirmObstacle(player, context, entry, { mesbox, question, yes, no }) 
     player.getDialogueManager().reset();
     player.getPacketSender().sendInterfaceRemoval();
   };
+  const from = player.getLocation().clone();
+  const area = player.getPrivateArea?.() ?? null;
   const cross = () => {
     close();
+    if (!player.getLocation().equals(from) || (player.getPrivateArea?.() ?? null) !== area) return;
     if (ObstacleRunner.isBusy(player)) return;
     const fresh = context.object ? objectContext(player, context.object) : tileContext(player, entry);
     attemptObstacle(player, { ...fresh, confirmed: true }, entry);

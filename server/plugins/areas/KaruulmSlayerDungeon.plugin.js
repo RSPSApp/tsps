@@ -17,8 +17,13 @@
  *
  * rsprox 227/910513 (Leagues V, a player without the boots or the diary):
  * - t12979, t13271, t13273: the rocks out of the entrance chamber warn first, then ask "Proceed regardless?";
- * - t13007 the burn line, a tick before the first 4 damage, and again 16 ticks on (t13023).
+ * - the climb starts at t13004 and ends with its line at t13006; t13007 the burn line, a tick before the first 4 damage,
+ *   and again 16 ticks on (t13023).
+ * The pipe warns too: players "will be warned if they attempt to explore beyond the entrance chamber" (Wiki, Extreme heat).
+ * Its heat starting the tick after the crossing, as at the rocks, is ours: nobody without protection is recorded there.
  */
+const ObstacleRunner = require("../skills/agility/ObstacleRunner.Agility");
+
 const DAMAGE_PER_TICK = 4;
 const BURN_MESSAGE = "The heat of the dungeon floor rapidly burns you.";
 const BURN_MESSAGE_TICKS = 16;
@@ -28,8 +33,10 @@ const WARNING = {
   yes: "Yes.",
   no: "No",
 };
-/** karuulm_safe_stepover: the three "Rocks" out of the entrance chamber. */
-const STEPOVER_ROCKS = 34544;
+/** The ways out of the entrance chamber: karuulm_safe_stepover, the three "Rocks", and the Mysterious pipe. */
+const WAYS_OUT = new Set([34544, 34655]);
+/** player -> the cycle their crossing out of the entrance chamber ended on, null while it lasts: the floor burns from the next. */
+const leaving = new WeakMap();
 /** player -> { ticks, cycle }: how long they have been burning, for the line's repeat. */
 const burning = new WeakMap();
 /**
@@ -99,9 +106,30 @@ function heat({ player }) {
   else burn(player);
 }
 
-/** `agility:confirm`: the rocks out of the entrance chamber warn a player without protection; the way back in does not. */
-function warnAtRocks(request) {
-  if (request.objectId !== STEPOVER_ROCKS || inHeat(request.player.getLocation()) || isProtected(request.player)) return;
+/** `agility:obstacle-start`: a crossing out of the entrance chamber. */
+function crossingStarted({ player, objectId }) {
+  if (WAYS_OUT.has(objectId) && !inHeat(player.getLocation())) leaving.set(player, null);
+}
+
+/** `agility:obstacle`: it is done. */
+function crossingEnded({ player }) {
+  if (leaving.has(player)) leaving.set(player, core.World.getProcessCycle());
+}
+
+/** Whether the player is still on the way out, or came out this very tick. */
+function onTheWayOut(player) {
+  if (!leaving.has(player)) return false;
+  const ended = leaving.get(player);
+  const cycle = core.World.getProcessCycle();
+  // One cut short never ends: it only counts while it lasts.
+  if (ended === null ? ObstacleRunner.isCrossingAgilityObstacle(player, cycle) : cycle <= ended) return true;
+  leaving.delete(player);
+  return false;
+}
+
+/** `agility:confirm`: the ways out of the entrance chamber warn a player without protection; the way back in does not. */
+function warnOnTheWayOut(request) {
+  if (!WAYS_OUT.has(request.objectId) || inHeat(request.player.getLocation()) || isProtected(request.player)) return;
   request.confirm = WARNING;
 }
 
@@ -114,7 +142,7 @@ function karuulmSlayerDungeon() {
     process(mobile) {
       if (!mobile.isPlayer?.()) return;
       const player = mobile.getAsPlayer();
-      if (inHeat(player.getLocation())) heat({ player });
+      if (inHeat(player.getLocation()) && !onTheWayOut(player)) heat({ player });
     }
   }
   return new KaruulmSlayerDungeon(DUNGEON.map(
@@ -132,6 +160,8 @@ module.exports = {
     pluginApi = api;
     api.registerArea(karuulmSlayerDungeon());
     api.onCustomEvent("karuulm-dungeon:heat", heat);
-    api.onCustomEvent("agility:confirm", warnAtRocks);
+    api.onCustomEvent("agility:confirm", warnOnTheWayOut);
+    api.onCustomEvent("agility:obstacle-start", crossingStarted);
+    api.onCustomEvent("agility:obstacle", crossingEnded);
   },
 };

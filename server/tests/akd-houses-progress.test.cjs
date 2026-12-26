@@ -81,6 +81,19 @@ test("Lord Hosidius' favour", async (t) => {
   assert.equal(varbit(f, STAGE), 126);
 });
 
+test("Phileas' words do not stand in for the Barbarian Warlord's death", async (t) => {
+  const f = atLookout(t, { [`${ATTRIBUTE}helped.hosidius`]: 2 });
+  login(f);
+  await talk(f, PHILEAS);
+  assert.equal(f.player.getAttribute(`${ATTRIBUTE}helped.hosidius`), 2);
+  assert.equal(helped(f, "hosidius"), 2, "the Warlord is still to be killed");
+  await talk(f, LEADERS.hosidius);
+  assert.equal(helped(f, "hosidius"), 2, "Lord Hosidius does not take the favour as done");
+  f.player.setAttribute(`${ATTRIBUTE}helped.hosidius`, 3); // the Barbarian Warlord killed
+  await talk(f, PHILEAS);
+  assert.equal(helped(f, "hosidius"), 8, "the same words count after the fight");
+});
+
 test("Lord Shayzien's favour", async (t) => {
   const f = atLookout(t);
   await talk(f, LEADERS.shayzien);

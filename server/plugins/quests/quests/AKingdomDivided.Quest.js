@@ -1589,7 +1589,10 @@ module.exports = function registerAKingdomDividedQuest(api) {
     }
 
     if (PHILEAS_IDS.has(npcId) && stage >= STAGE_MEETING && stage < STAGE_ACCORD) {
-      if (text.includes("I'll go get help")) setHelped(player, "hosidius", HELPED_TASK_STARTED.hosidius + 2);
+      // He can be spoken to while the Barbarian Warlord lives, and the favour still needs that fight.
+      if (text.includes("I'll go get help") && helpedValue(player, "hosidius") > HELPED_TASK_STARTED.hosidius) {
+        setHelped(player, "hosidius", HELPED_TASK_STARTED.hosidius + 2);
+      }
       return;
     }
 

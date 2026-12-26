@@ -42105,6 +42105,7 @@
             "server/plugins/quests/QuestRuntime.js"
           ],
           "devNotes": [
+            "A Soul's Bane now sends the recorded durations for all ten scene jingles from the first descent to Tolna's fight, including both one-second silence cues. Normal-world rev 243 runs https://rsprox.com/recordings/00053d5da5cb4fbdbfb6a77609269945/?from=3055&to=3170#t3078 and https://rsprox.com/recordings/ef167fcf0e574c6e8a2779b2f3f738b0/?from=3920&to=4020#t3931 agree on the finale. Scene timing unchanged. Live playback unchecked.",
             "Normal world rev 243 https://rsprox.com/recordings/00053d5da5cb4fbdbfb6a77609269945/?from=3378&to=3380#t3379 shows completion jingle 152 with length 6325 ms. The server now sends that length instead of zero. The scroll test covers the title, item placement and reward lines. Live playback unchecked.",
             "PR #447 (bf3c8efb): ported in server/plugins/quests/quests/SoulsBane.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "No plugin exists yet; model the four-room stage machine on server/plugins/quests/quests/ImpCatcher.Quest.js and the registerQuest stage/complete helpers.",

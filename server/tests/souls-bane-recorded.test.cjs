@@ -50,7 +50,7 @@ const SCENES = {
   }, [
     { 0: ["you face 3310,3452", "camera at 3307,3444,450 100,100", "camera on 3310,3452,25 100,100"], 1: ["you play 3838"], 2: ["dark"],
       5: ["you play -1", '""', "1060 at 3025,5234", "1061 at 3014,5228"],
-      7: ["jingle 180", "camera at 3039,5237,425 232,100", "camera on 3034,5239,300 232,100", "light"],
+      7: ["jingle 180 13030ms", "camera at 3039,5237,425 232,100", "camera on 3034,5239,300 232,100", "light"],
       8: [`"${VOICE.anger}"`, "camera at 3032,5245,475 4,4", "camera on 3008,5219,300 4,4"], 13: [`"${VOICE.anger}"`, "may go on"] },
     { 0: [`"${VOICE.rage}"`, "sound 1776", "camera at 3017,5237,475 4,4", "camera on 3025,5216,300 4,4"],
       6: ["camera at 3029,5227,625 4,4", "camera on 3035,5228,300 4,4"], 11: [`"${VOICE.rage}"`, "may go on"] },
@@ -59,7 +59,7 @@ const SCENES = {
   "Tolna leaves home": [3, { owed: true }, through(LOC.TUNNEL, seen), [
     { 0: ["you face 3038,5228", "dark"],
       5: ["1055 at 3248,3396", "1055 face 3258,3396", "1059 at 3249,3396", "1059 face 3239,3396", "camera at 3257,3392,650 232,100", "camera on 3248,3397,25 232,100"],
-      6: ["light", "jingle 178"], 8: line(1055, "3248,3396", "Where are you going?", 588), 9: ["1059 face 3248,3396"] },
+      6: ["light", "jingle 178 45250ms"], 8: line(1055, "3248,3396", "Where are you going?", 588), 9: ["1059 face 3248,3396"] },
     { 0: line(1059, "3250,3398", "I can't live with your rules any more, Mother.", 588, "I can't live with your rules any longer, Mother.") },
     { 0: line(1059, "3250,3398", "I'm tired of working hard for very little money. There's great wealth that's mine for the taking!", 589) },
     { 0: line(1055, "3248,3396", "But why? We're surviving perfectly fine on what we're earning.", 555) },
@@ -69,7 +69,7 @@ const SCENES = {
     { 0: ["dark"], 4: ["light"] },
   ]],
   "into the room of fear": [3, {}, through(LOC.TUNNEL, stage(4)), [
-    { 0: ["you face 3038,5228", "dark"], 3: ['""'], 5: ["jingle 182", "camera at 3047,5246,400 232,100", "camera on 3053,5218,200 232,100"],
+    { 0: ["you face 3038,5228", "dark"], 3: ['""'], 5: ["jingle 182 15808ms", "camera at 3047,5246,400 232,100", "camera on 3053,5218,200 232,100"],
       6: [`"${VOICE.fear}"`, "light", "camera at 3052,5226,375 4,4"], 14: ["camera at 3067,5235,375 100,100", "camera on 3069,5216,150 100,100"],
       18: [`"${VOICE.fear}"`, "may go on"] },
     { 0: [`"${VOICE.help}"`, "camera at 3051,5234,400 100,100", "camera on 3045,5236,100 100,100"],
@@ -79,12 +79,12 @@ const SCENES = {
     {},
   ]],
   "Tolna falls into the rift": [5, { owed: true }, through(LOC.LIT_HOLE, seen), [
-    { 0: ["you face 3046,5235", "dark"], 5: ["1059 at 3304,3424", "jingle 180", "camera at 3300,3428,950 232,100", "camera on 3299,3421,75 232,100"],
+    { 0: ["you face 3046,5235", "dark"], 5: ["1059 at 3304,3424", "jingle 180 13030ms", "camera at 3300,3428,950 232,100", "camera on 3299,3421,75 232,100"],
       8: ["light"], 14: ["1059 face 3300,3421"], 15: ["1059 face 3298,3422"], 16: ["1059 face 3297,3419"],
       19: ["1059 play 3836", "loc 13925 plays 3835", "sound 1777"], 25: ["dark"], 29: ["light"] },
   ]],
   "into the room of confusion": [5, {}, through(LOC.LIT_HOLE, stage(6)), [
-    { 0: ["you face 3046,5235", "dark"], 3: ['""', "five beasts"], 5: ["jingle 181", "camera at 3043,5195,650 232,100", "camera on 3057,5199,500 232,100"],
+    { 0: ["you face 3046,5235", "dark"], 3: ['""', "five beasts"], 5: ["jingle 181 24000ms", "camera at 3043,5195,650 232,100", "camera on 3057,5199,500 232,100"],
       6: [`"${VOICE.confusion}"`, "light", "camera at 3052,5212,825 4,4", "camera on 3057,5197,500 4,4"],
       14: ["camera at 3069,5204,825 4,4", "camera on 3057,5199,500 4,4"], 22: ["camera at 3058,5185,625 4,4"], 30: [`"${VOICE.confusion}"`, "may go on"] },
     { 0: [`"${VOICE.confused}"`, "camera at 3054,5201,250 4,4", "camera on 3054,5207,200 4,4"], 8: [`"${VOICE.confused}"`, "may go on"] },
@@ -92,22 +92,22 @@ const SCENES = {
   ]],
   "Tolna in his own mind": [7, { owed: true }, through(LOC.LAST_DOOR, seen), [
     { 0: ["you face 3051,5200", "dark"],
-      5: ["1059 at 3064,5187", "1059 face 3064,5197", "1059 play 3837", "jingle 182", "camera at 3064,5199,350 232,232", "camera on 3064,5187,25 100,100"],
+      5: ["1059 at 3064,5187", "1059 face 3064,5197", "1059 play 3837", "jingle 182 15808ms", "camera at 3064,5199,350 232,232", "camera on 3064,5187,25 100,100"],
       6: ["light"], 8: ["camera at 3064,5191,350 5,5", ...line(1059, "3064,5187", "Leave me... But I don't want to... How can you say that...", 597)] },
     { 5: line(1059, "3064,5187", "I've done nothing wrong... Arrrghhh...", 571) },
     { 2: ["dark"], 7: ["light"] },
   ]],
   "into the room of hopelessness": [7, {}, through(LOC.LAST_DOOR, stage(8)), [
-    { 0: ["you face 3051,5200", "you play 3071", "sound 1775", "dark"], 3: ['""'], 5: ["jingle 183", "camera at 3095,5194,275 232,100", "camera on 3093,5194,25 232,100"],
+    { 0: ["you face 3051,5200", "you play 3071", "sound 1775", "dark"], 3: ['""'], 5: ["jingle 183 17454ms", "camera at 3095,5194,275 232,100", "camera on 3093,5194,25 232,100"],
       6: [`"${VOICE.hope}"`, "light", "camera at 3095,5194,925 4,4"], 10: ["camera on 3083,5194,25 4,4"], 13: ["camera at 3072,5206,925 4,4"], 21: [`"${VOICE.hope}"`, "may go on"] },
     { 0: [`"${VOICE.hopeless}"`, "camera on 3084,5207,25 4,4"], 8: [`"${VOICE.hopeless}"`, "may go on"] },
     { 0: ['""', "dark"], 4: ["light"],
-      6: [...["3077,5203", "3088,5201", "3076,5197", "3085,5199", "3096,5199"].flatMap((tile) => [`1072 at ${tile}`, `1072 face ${tile.slice(0, 5)}${tile.slice(5) - 5}`]), "jingle 266"] },
+      6: [...["3077,5203", "3088,5201", "3076,5197", "3085,5199", "3096,5199"].flatMap((tile) => [`1072 at ${tile}`, `1072 face ${tile.slice(0, 5)}${tile.slice(5) - 5}`]), "jingle 266 1000ms"] },
   ]],
   "Brana pleads with the heads": [9, {}, through(LOC.BRIDGE_EXIT, stage(10)), [
     { 0: ["you face 3020,5188", "dark"],
       3: ["1075 at 2986,5211", "1075 face 2986,5206", "1076 at 2983,5209", "1076 face 2983,5204", "1077 at 2983,5213", "1077 face 2983,5208", "1056 at 2979,5210", "1056 face 2981,5210"],
-      5: ["jingle 184", "camera at 2960,5219,600 232,100", "camera on 2982,5211,100 232,100"], 6: ["light"], 7: ["camera at 2977,5220,700 5,5"],
+      5: ["jingle 184 76110ms", "camera at 2960,5219,600 232,100", "camera on 2982,5211,100 232,100"], 6: ["light"], 7: ["camera at 2977,5220,700 5,5"],
       17: line(1056, BRANA, "Son! Is that you?", 571) },
     pleads("Please speak to me! Tolna?", 571),
     { 1: ['"Why should I speak to you? Besides, I\'m no longer the boy you once knew."', "may go on"] },
@@ -124,7 +124,7 @@ const SCENES = {
     { 1: ['you shout "Your father isn\'t lying."', "head 588", '"you: Your father isn\'t lying."'] },
     { 1: ['"Hah! If that\'s the way you think, then you shall both die!"', "may go on"] },
     { 0: ["dark"],
-      5: ["light", "1056 at 2969,5210", "1056 face 2981,5210", "1075 at 2986,5211", "1075 face 2986,5206", "1076 at 2983,5209", "1076 face 2983,5204", "1077 at 2983,5213", "1077 face 2983,5208", "jingle 266"] },
+      5: ["light", "1056 at 2969,5210", "1056 face 2981,5210", "1075 at 2986,5211", "1075 face 2986,5206", "1076 at 2983,5209", "1076 face 2983,5204", "1077 at 2983,5213", "1077 face 2983,5208", "jingle 266 1000ms"] },
   ]],
 };
 
@@ -356,7 +356,7 @@ test("the whole quest: every line has its recorded head, and no other line is sp
   assert.equal(drawn("sendString", scroll(4))[0], "You have completed A Soul's Bane!");
   assert.deepEqual([9, 10, 11, 12, 13, 14, 15].map((child) => drawn("sendString", scroll(child))[0]),
     ["1 Quest Point", "Access to Tolna's Rift", "500 Defence XP", "500 Hitpoints XP", "500 Coins", "", ""]);
-  assert.equal(f.trace.findLast(([, words]) => words.startsWith("jingle"))[1], "jingle 152");
+  assert.equal(f.trace.findLast(([, words]) => words.startsWith("jingle"))[1], "jingle 152 6325ms");
   assert.equal(f.player.getInventory().getAmount(995), 500);
   for (const id of [2012, 2014, 2015, 2016, 2017, 2018, 2019, 2021, 2022, 2023, 2024]) assert.equal(varbit(f, id), 0, `varbit ${id} is cleared`);
   assert.equal(varbit(f, 2034), 1);

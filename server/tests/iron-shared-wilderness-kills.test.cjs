@@ -8,6 +8,8 @@ process.env.NODE_ENV = "test";
 require("./helpers/isolated-plugin-runtime.cjs")("iron-shared-wilderness-kills");
 const assert = require("node:assert/strict");
 const path = require("node:path");
+// The Ironman groups of this file, beside its player saves, which are deleted when it ends.
+process.env.TSPS_GROUPS_FILE = path.join(path.dirname(process.env.PLAYER_SAVE_DATABASE_PATH), "groups.json");
 const { before, test } = require("node:test");
 const { Server } = require("../dist/Server");
 Server.installProductionPathResolver();
@@ -15,6 +17,7 @@ const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
 const { World } = require("../dist/game/World");
+const Groups = require("../plugins/interface/grouping/Store.Grouping");
 
 const TEMPLE = [3240, 3610], CAVES = [3213, 10191];
 const PIRATE = 13491, MALEDICTUS = 11246;
@@ -113,7 +116,7 @@ async function fights(who, npc, done, everyone) {
 
 /**
  * The first of `blows` ([who, damage to deal first]) fights, then the next; the last one until it is dead, or `finish`
- * kills it. Its loot by owner, and who dealt what.
+ * kills it. Who has 0 to deal only stands there. Its loot by owner, and who dealt what.
  */
 async function killedBy(t, npc, blows, finish = null) {
   const everyone = blows.map(([who]) => who);
@@ -126,7 +129,7 @@ async function killedBy(t, npc, blows, finish = null) {
   const [x, y] = [npc.getLocation().getX(), npc.getLocation().getY()];
   for (const { player } of everyone) place(player, x - 1, y);
   await arm(everyone.at(-1));
-  for (const [who, amount = Infinity] of blows) await fights(who, npc, () => dealt(npc, who) >= amount, everyone);
+  for (const [who, amount = Infinity] of blows) if (amount > 0) await fights(who, npc, () => dealt(npc, who) >= amount, everyone);
   await finish?.();
   assert.ok(npc.getHitpoints() <= 0, "dead");
   const damage = new Map(npc.getCombat().getRecentDamagerEntries().map((entry) => [entry.player, entry.damage])); // until the next tick
@@ -134,6 +137,35 @@ async function killedBy(t, npc, blows, finish = null) {
   mock.mock.restore();
   const of = ({ player }) => loot.filter(([owner]) => owner === player).map(([, id, amount]) => [id, amount]);
   return { of, damage: ({ player }) => damage.get(player) ?? 0 };
+}
+
+/**
+ * `blows` ([who, damage]) in this order, each the player's own melee hit of just that much; the last one kills the pirate. Its
+ * loot by owner, who dealt what, and for whom the kill counts.
+ */
+async function struckBy(t, blows) {
+  const pirate = monster(t, PIRATE, TEMPLE), killers = [];
+  api.onNpcDeath(({ npc, killer }) => { if (npc === pirate) killers.push(killer); });
+  pirate.setHitpoints(blows.reduce((sum, [, damage]) => sum + damage, 0));
+  const kill = await killedBy(t, pirate, [...new Set(blows.map(([who]) => who))].map((who) => [who, 0]), () => {
+    for (const [{ player }, damage] of blows) {
+      core.CombatFactory.addPendingHit(new core.PendingHit(player, pirate, core.CombatFactory.MELEE_COMBAT, { damage, delay: 0, rollAccuracy: false, experience: false }));
+      for (let tick = 0; tick < 3 && dealt(pirate, { player }) < damage; tick++) ticks(1);
+      assert.equal(dealt(pirate, { player }), damage, "the hit");
+    }
+  });
+  assert.equal(killers.length, 1);
+  return { ...kill, killer: killers[0] };
+}
+
+/** Group Ironmen in one group of the Grouping plugin. */
+function group(t, size = 2) {
+  const members = Array.from({ length: size }, () => enter(t, TEMPLE, "group"));
+  const account = ({ player }) => core.Misc.stringToLongBigInt(player.getUsername());
+  const made = Groups.create(members[0].player.getProfile(), account(members[0]), Date.now(), true);
+  for (const member of members.slice(1)) Groups.addMember(made, account(member), Date.now());
+  t.after(() => Groups.remove(made));
+  return members;
 }
 
 /** Casts Resurrect Greater Ghost from the spellbook, for which A Kingdom Divided must be done. */
@@ -221,6 +253,54 @@ test("alone, only with a group mate, or no Ironman: the whole loot; a group mate
   const kill = await killedBy(t, monster(t, PIRATE, TEMPLE), [[outsider, 1], [second, 1], [first]]);
   const group = kill.damage(first) + kill.damage(second), all = group + kill.damage(outsider);
   assert.deepEqual(kill.of(first), [[I.CHAOS_RUNE, Math.floor((60 * group) / all)], [I.COINS, Math.floor((1001 * group) / all)]], "a mate and an outsider");
+});
+
+/** The loot's stacks in proportion to `part` of `all` damage. */
+const shareOf = (part, all) => [[I.CHAOS_RUNE, Math.floor((60 * part) / all)], [I.COINS, Math.floor((1001 * part) / all)]];
+
+test("the members of an Ironman group count together for whose loot a pirate's is: the mate with the most damage has the group's share", async (t) => {
+  const [first, second] = group(t), outsider = enter(t, TEMPLE), loner = enter(t, TEMPLE, "ironman");
+  const cases = {
+    "ahead of an outsider only together, with equal damage: whoever hit first": { blows: [[outsider, 20], [first, 15], [second, 15]], gets: first, share: shareOf(30, 50) },
+    "the same, the other mate first": { blows: [[second, 15], [outsider, 20], [first, 15]], gets: second, share: shareOf(30, 50) },
+    "the mate with more damage, though they hit last": { blows: [[first, 12], [outsider, 20], [second, 18]], gets: second, share: shareOf(30, 50) },
+    "ahead of an Ironman of no group": { blows: [[loner, 20], [first, 15], [second, 15]], gets: first, share: shareOf(30, 50) },
+    "ahead of two outsiders, who don't count together": { blows: [[outsider, 20], [loner, 20], [first, 15], [second, 15]], gets: first, share: shareOf(30, 70) },
+    "as much as an outsider, and first to hit": { blows: [[first, 10], [outsider, 20], [second, 10]], gets: first, share: shareOf(20, 40) },
+    "as much as an outsider, who hit first": { blows: [[outsider, 20], [first, 10], [second, 10]], gets: outsider, share: LOOT() },
+    "behind an outsider": { blows: [[first, 10], [outsider, 25], [second, 14]], gets: outsider, share: LOOT() },
+    "behind an Ironman of no group, who has their own share": { blows: [[first, 10], [loner, 25], [second, 14]], gets: loner, share: shareOf(25, 49) },
+  };
+  for (const [what, { blows, gets, share }] of Object.entries(cases)) {
+    pirateLoot = LOOT();
+    const kill = await struckBy(t, blows);
+    for (const who of [first, second, outsider, loner]) assert.deepEqual(kill.of(who), who === gets ? share : [], what);
+  }
+});
+
+test("the kill itself counts for whoever did the most damage alone, and a mate from another group is an outsider", async (t) => {
+  const [first, second] = group(t), [third, fourth] = group(t), outsider = enter(t, TEMPLE);
+  pirateLoot = LOOT();
+  const kill = await struckBy(t, [[outsider, 20], [first, 15], [second, 15]]);
+  assert.equal(kill.killer, outsider.player);
+  assert.deepEqual([kill.of(first), kill.of(outsider)], [shareOf(30, 50), []]);
+
+  pirateLoot = LOOT();
+  const groups = await struckBy(t, [[first, 20], [third, 13], [second, 4], [fourth, 12]]);
+  assert.equal(groups.killer, first.player);
+  assert.deepEqual([first, second, third, fourth].map(groups.of), [[], [], shareOf(25, 49), []]);
+});
+
+test("Ironmen without a group never count together", async (t) => {
+  const [one, two] = [enter(t, TEMPLE, "ironman"), enter(t, TEMPLE, "ironman")], [loose, other] = [enter(t, TEMPLE, "group"), enter(t, TEMPLE, "group")], outsider = enter(t, TEMPLE);
+  for (const [mine, theirs] of [[one, two], [loose, other]]) {
+    pirateLoot = LOOT();
+    const kill = await struckBy(t, [[mine, 15], [theirs, 15], [outsider, 20]]);
+    assert.deepEqual([mine, theirs, outsider].map(kill.of), [[], [], LOOT()]);
+    pirateLoot = LOOT();
+    const most = await struckBy(t, [[mine, 15], [theirs, 20], [outsider, 15]]);
+    assert.deepEqual([mine, theirs, outsider].map(most.of), [[], shareOf(20, 50), []]);
+  }
 });
 
 test("a pirate somebody else did the most to gives an Ironman nothing", async (t) => {

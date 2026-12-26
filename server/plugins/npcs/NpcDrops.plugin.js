@@ -1800,7 +1800,8 @@ module.exports = {
       }
       // "npc-drops:claim": a boss that shares its loot between players (the Wilderness bosses)
       // takes the kill over, rolling each share with npc-drops:roll-table and placing it with
-      // npc-drops:place.
+      // npc-drops:place. Or `killer` becomes the player whose loot it is, by the monster's own rule
+      // (Chaos Temple zombie pirates, for an Ironman group); the kill still counts for the killer.
       const claim = { killer, npc, npcId: id, damagers: damagers ?? [], handled: false };
       api.emitCustomEvent("npc-drops:claim", claim);
       if (claim.handled) {
@@ -1808,7 +1809,7 @@ module.exports = {
       }
       try {
         ensureDrops();
-        dropFor(killer, npc, id, npc.getLocation(), damagers ?? []);
+        dropFor(claim.killer, npc, id, npc.getLocation(), damagers ?? []);
       } catch (error) {
         console.error("[NpcDrops] failed to roll drops for npc", id, error);
       }

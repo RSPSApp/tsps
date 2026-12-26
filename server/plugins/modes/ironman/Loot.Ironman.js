@@ -18,7 +18,8 @@
  * A Group Ironman's group mates aren't "other players" here (Wiki, Group Ironman Mode): their drops
  * can be picked up, a kill only group mates helped with still drops (to whoever the killer is, the
  * top damager), and a group mate killed in the Wilderness can be looted. Anyone outside the group
- * helping still means no loot.
+ * helping still means no loot. A monster whose loot is shared by damage may count a group together
+ * (`ironman:top-damager`).
  */
 const Common = require("./Common.Ironman");
 
@@ -79,6 +80,25 @@ function rolledDrops(event) {
   restrictionMessage(player, "sharedKill");
 }
 
+/**
+ * "ironman:top-damager" { entries, player }: whose loot a kill is when the members of an Ironman group count together.
+ * `entries` ([{ player, damage }]) come in the order of each player's first hit; `player` becomes the one with the most
+ * damage of the group, or of the player on their own, with the most together. A tie goes to whoever hit first, as for any
+ * kill (Combat.getKiller).
+ */
+function topDamager(request) {
+  const sides = [];
+  for (const entry of request.entries) {
+    const side = sides.find(({ members }) => Common.groupMate(members[0].player, entry.player));
+    if (side) {
+      side.members.push(entry);
+      side.damage += entry.damage;
+    } else sides.push({ members: [entry], damage: entry.damage });
+  }
+  const most = (list) => list.reduce((top, next) => (next.damage > top.damage ? next : top));
+  if (sides.length > 0) request.player = most(most(sides).members).player;
+}
+
 function restrictionMessage(player, key) {
   if (player.getPacketSender?.()?.getVarbit?.(LOOT_MESSAGES_DISABLED_VARBIT) === 1) return;
   player.sendMessage(Common.message(key));
@@ -124,6 +144,7 @@ module.exports = function attach(api) {
   api.onCustomEvent("magic:can-telekinetic-grab", telegrab);
   api.onCustomEvent("ground-item:can-store", telegrab);
   api.onCustomEvent("npc-drops:roll", rolledDrops);
+  api.onCustomEvent("ironman:top-damager", topDamager);
   api.onCustomEvent("slayer:kill-share", slayerShare);
   api.onCanAttack(attacking);
   api.onPlayerDeathItemDrop(playerLoot);

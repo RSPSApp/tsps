@@ -14,7 +14,8 @@
  * The level-57 zombie pirates (Braindeath Island, Harmony Island) are a different monster with a
  * single table and are not touched here.
  *
- * An Ironman whom other players helped keeps loot in proportion to their own damage (keepOwnShare).
+ * An Ironman whom other players helped keeps loot in proportion to their own damage (keepOwnShare), and the members of an
+ * Ironman group count together, for whose loot it is too (groupsTogether).
  */
 const ZOMBIE_PIRATE_IDS = new Set([13489, 13490, 13491, 13492, 13493]);
 const DIARY_TABLE = "zombie_pirate";
@@ -52,14 +53,25 @@ function rememberDamage({ npc, preventDeath }) {
 const damageOf = (entries) => entries.reduce((sum, { damage }) => sum + damage, 0);
 
 /**
+ * "npc-drops:claim" { killer, npc, npcId }: the loot is the top damager's, with the members of an Ironman group counted
+ * together, as in their share of it (ours: no source says how a group counts).
+ */
+function groupsTogether(claim) {
+  if (!ZOMBIE_PIRATE_IDS.has(claim.npcId)) return;
+  const request = { entries: damageAtDeath.get(claim.npc) ?? [], player: claim.killer };
+  api.emitCustomEvent("ironman:top-damager", request);
+  claim.killer = request.player;
+}
+
+/**
  * "ironman:shared-kill-keeps" { player, npc, npcId, drops, helpers, keep }: every amount becomes the Ironman's share of
  * it by damage, rounded down, and what comes to 0 is gone. Wiki, Zombie pirate, 28 January 2026: "the loot obtained will
  * be proportional to the damage dealt"; the update's own post: "This number always rounds down, meaning alchables that
  * drop as a single item won't appear, but things like runes, coins or blighted supplies will still drop."
  * Ours: the loot is the top damager's, as for any kill, so an Ironman with less damage gets none (no source says what they
- * get); only players' damage counts, so not the druids'; and a group mate's counts with the Ironman's own here, not for who
- * did the most. With nothing left the drops stay as they are, unkept, so the Ironman gets the usual line for a kill others
- * helped with.
+ * get); only players' damage counts, so not the druids'; and a group mate's counts with the Ironman's own, here and for who
+ * did the most (groupsTogether). With nothing left the drops stay as they are, unkept, so the Ironman gets the usual line
+ * for a kill others helped with.
  */
 function keepOwnShare({ npc, npcId, drops, helpers, keep }) {
   if (!ZOMBIE_PIRATE_IDS.has(npcId)) return;
@@ -88,6 +100,7 @@ module.exports = {
     api = pluginApi;
     pluginApi.onCustomEvent("npc-drops:table", chooseTable);
     pluginApi.onNpcBeforeDeath(rememberDamage);
+    pluginApi.onCustomEvent("npc-drops:claim", groupsTogether);
     pluginApi.onCustomEvent("ironman:shared-kill-keeps", keepOwnShare);
     pluginApi.onServerStartup(addTempleRivalry);
   },

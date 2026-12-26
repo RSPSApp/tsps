@@ -1,7 +1,7 @@
 {
   "meta": {
     "about": "Gryphons' knockback (docs/gryphons.md). `recorded` values are from an rsprox recording of a normal-world session of October 2026: seven throws by ordinary gryphons (14858), five by the Shellbane gryphon (14860), one of them after its stun. The Shellbane gryphon's own numbers are in plugins/bosses/data/shellbane-gryphon.json.",
-    "ids": "the two ordinary gryphons (14857, 14858). The quest's gryphon (15009) was recorded without a knockback. The dire gryphon (14859) has its own numbers under dire; no recording of it was found."
+    "ids": "the two ordinary gryphons (14857, 14858) and Troubled Tortugans' lair Gryphon (15009), which the Wiki's quest guide gives the same knockback ('Tracking the attacker'); it was recorded without one, so its numbers are the ordinary gryphon's. The dire gryphon (14859) has its own numbers under dire; no recording of it was found."
   },
   "knockback": {
     "_attacksBetween": "recorded: 5, 6, 5, 6, 6 and 6 ordinary attacks between throws, 4 before the first; the even spread over 4-6 is ours",

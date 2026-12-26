@@ -8,6 +8,8 @@
  * the Shellbane and dire gryphons, it does nothing to a player who misses that chance (Wiki).
  * The dire gryphon, their superior (https://oldschool.runescape.wiki/w/Dire_gryphon), needs 40 kg, throws
  * whoever misses the chance after all, and without a tortugan shield worn its melee is devastating.
+ * Troubled Tortugans' lair Gryphon (15009) has the ordinary knockback (Wiki: Troubled_Tortugans,
+ * "Tracking the attacker"); inside a private area (its quest lair) a throw or shove never leaves it.
  */
 const Knockback = require("./gryphons/Knockback.Gryphons");
 
@@ -26,10 +28,16 @@ function stateOf(npc, kind) {
   return state;
 }
 
+/** Inside the player's private area (a quest lair), if they are in one. */
+function insideArea(player) {
+  const area = player.getPrivateArea?.();
+  return (tile) => !area || area.getBoundaries().some((boundary) => boundary.inside(tile));
+}
+
 /** Thrown from the gryphon's own (south-west) tile, not the middle of its body (recorded); the hit is a tick later. */
 function throwPlayer(npc, player, method, kind, message) {
   const at = npc.getLocation();
-  Knockback.throwBack(core, player, { centre: [at.getX(), at.getY()], message });
+  Knockback.throwBack(core, player, { centre: [at.getX(), at.getY()], allowed: insideArea(player), message });
   // Queued now, it would be dropped while the player is between tiles.
   Knockback.nextTick(core, () => {
     if (!player.isRegistered()) return;
@@ -104,7 +112,7 @@ function counter({ player, npc }) {
   npc.getCombat().extendAttackDelay(state.stun.nextAttack - now);
   state.stun = null;
   state.freeAttack = player;
-  Knockback.shove(core, npc, player);
+  Knockback.shove(core, npc, player, insideArea(player));
 }
 
 function hasFreeAttack(attacker, target) {
@@ -121,12 +129,13 @@ function spendFreeAttack({ attacker, target }) {
 
 module.exports = {
   name: "Gryphons",
-  description: "Ordinary gryphons' knockback: every few attacks a player under 30 kg equipped is thrown up to 3 tiles and hurt; a heavier one leaves the gryphon stunned, and clicking it then shoves it back for an attack free of attack delay. The dire gryphon's needs 40 kg and throws whoever doesn't click it in time, and its melee is far worse without a tortugan shield.",
+  description: "Ordinary gryphons' knockback (and Troubled Tortugans' lair Gryphon's): every few attacks a player under 30 kg equipped is thrown up to 3 tiles and hurt; a heavier one leaves the gryphon stunned, and clicking it then shoves it back for an attack free of attack delay. The dire gryphon's needs 40 kg and throws whoever doesn't click it in time, and its melee is far worse without a tortugan shield.",
   members: true,
   register(api) {
     core = api.core;
-    const { GRYPHON, GRYPHON_2, DIRE_GRYPHON } = api.core.NpcIdentifiers;
-    api.registerNpcCombatMethodProvider([GRYPHON, GRYPHON_2], combatMethod(knockback), { singleton: false });
+    const { GRYPHON, GRYPHON_2, GRYPHON_3, DIRE_GRYPHON } = api.core.NpcIdentifiers;
+    // GRYPHON_3 (15009) is the quest lair's; the Shellbane gryphons (14860, 15010) are bosses/shellbane's.
+    api.registerNpcCombatMethodProvider([GRYPHON, GRYPHON_2, GRYPHON_3], combatMethod(knockback), { singleton: false });
     api.registerNpcCombatMethodProvider([DIRE_GRYPHON], combatMethod(dire), { singleton: false });
     api.onNpcAttackOption(counter);
     api.onAttackTiming(freeAttackTiming);

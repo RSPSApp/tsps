@@ -76,7 +76,7 @@ async function relog(t, { player }) {
   connection.enterWorld(0, 0);
   const f = { t, player: connection.player, connection, tick: 0, said: [], calls: [], messages: [] };
   t.after(() => World.removeNow(f.player));
-  assert.notEqual(f.player, player);
+  assert.equal(f.player === player, false);
   f.player.needsPlacement = false;
   world(f, 3);
   return f;

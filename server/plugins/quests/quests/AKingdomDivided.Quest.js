@@ -2336,6 +2336,8 @@ module.exports = function registerAKingdomDividedQuest(api) {
       case LOOKOUT_TRAPDOOR_ID: {
         if (!inZone(LOOKOUT_ZONE, tile)) return;
         event.handled = true;
+        // The cache draws it closed ("Open") while varbit 12296 is below this, and open ("Climb-down") from it on.
+        if (nativeStage(stageOf(player), player) < STAGE_LOOKOUT) return;
         player.moveTo(new Location(LOOKOUT_BASEMENT_TILE.x, LOOKOUT_BASEMENT_TILE.y, LOOKOUT_BASEMENT_TILE.z));
         return;
       }

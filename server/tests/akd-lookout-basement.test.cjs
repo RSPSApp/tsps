@@ -19,6 +19,18 @@ for (const stage of [120, 122, 134, 138, 146, 150]) test(`the trapdoor leads dow
   assert.deepEqual(tile(f), BASEMENT);
 });
 
+// The cache's trapdoor is the closed one while the quest's varbit (12296) is below 119. It reads 120 once all five leaders are asked.
+const asked = (houses) => ({ "quest.a_kingdom_divided.recruited": houses });
+for (const [when, stage, attributes, opens] of [
+  ["before the quest", 0, {}, false], ["at stage 80", 80, {}, false], ["at stage 118", 118, {}, false],
+  ["with four leaders asked", 110, asked(0b01111), false], ["with all five leaders asked", 110, asked(0b11111), true],
+]) test(`the trapdoor is ${opens ? "open" : "closed"} ${when}`, async (t) => {
+  const f = h.actor(t, { stage, at: LOOKOUT, attributes });
+  await h.clickObject(f, ...TRAPDOOR);
+  h.ticks(f, 4);
+  assert.deepEqual(tile(f), opens ? BASEMENT : LOOKOUT);
+});
+
 test("the basement's ladder leads back up to the trapdoor", async (t) => {
   const f = h.actor(t, { stage: 122, at: BASEMENT });
   await h.clickObject(f, ...LADDER);

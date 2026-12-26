@@ -1,4 +1,4 @@
 {
   "item": "Quests/A Kingdom Divided",
-  "note": "2026-12-26, branch fix/akd-lookout-basement: the trapdoor of Xeric's Lookout leads down to its basement, where Lord Hosidius waits during the leaders' meeting, and the basement's ladder leads back up. Before, the trapdoor moved the player only from the Council's arrest on, and the ladder never did. Both landing tiles are the recording's (rsprox.com 9405d6837b8244138374f753124a1f84, revision 243, ticks 10202 and 10343). Verified by server/tests/akd-lookout-basement.test.cjs. Task statuses unchanged."
+  "note": "2026-12-26, branch fix/akd-lookout-basement: the trapdoor of Xeric's Lookout leads down to its basement once the game draws it open (varbit 12296 at 119 or more), where Lord Hosidius waits during the leaders' meeting, and the basement's ladder leads back up. Before, the trapdoor moved the player only from the Council's arrest on, and the ladder never did. Both landing tiles are the recording's (rsprox.com 9405d6837b8244138374f753124a1f84, revision 243, ticks 10202 and 10343). Verified by server/tests/akd-lookout-basement.test.cjs. Task statuses unchanged."
 }

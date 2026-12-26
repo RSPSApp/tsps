@@ -112,6 +112,7 @@ const TALKS = {
   reward: [{ stage: 36 }, talk(HERMINIUS), ["About that empty display..."]],
   // The Wiki's, which no recording has.
   "the crew, put off": [{ stage: 10, at: at(CREW), attributes: { [ATTR("declined-favour")]: true } }, talk(CREW), []],
+  "the crew, once there is room": [{ stage: 10, at: at(CREW), attributes: { [ATTR("pending-sails")]: true } }, talk(CREW), ["So, about that man with the case."]],
   "the tattered sails lost": [{ stage: 12, at: at(CREW), attributes: flags(F.GIVEN) }, talk(CREW), ["So, about that man with the case."]],
   "the repaired sails lost": [{ stage: 12, items: [TATTERED], at: at(ARTIMA), attributes: flags(F.GIVEN | F.CRAFT | F.FIXED) }, talk(ARTIMA), ["So about those sails..."]],
   "the notes lost": [{ stage: 20, at: at(BETTY), attributes: flags(F.NOTES) }, talk(BETTY), ["About those notes..."]],

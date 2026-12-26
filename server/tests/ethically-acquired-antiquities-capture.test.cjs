@@ -301,6 +301,17 @@ test("8904ca58: every talk of the quest has the recorded words, in order, each w
   }
 });
 
+test("Betty advances on her notes line (A 856, B 26292, N 7518), then gives the notes in 193", async (t) => {
+  const f = await E.begin("betty");
+  t.after(() => f.leave());
+  await until(f, says("Have you got any idea what runes"), TALKS.betty[2]);
+  assert.equal(h.stage(f), 18);
+  assert.match(await next(f), /^I did take some notes/);
+  assert.deepEqual([h.stage(f), sets(f, VB.STAGE), count(f, E.NOTES), sets(f, VB.NOTES)], [20, [20], 0, []]);
+  await until(f, () => E.chat(f) === 193);
+  assert.deepEqual([count(f, E.NOTES), sets(f, VB.NOTES)], [1, [1]]);
+});
+
 test("visitor roles, alternate favour, the notes thought and N t7269 use the recorded heads", async (t) => {
   const random = Math.random;
   t.after(() => { Math.random = random; });

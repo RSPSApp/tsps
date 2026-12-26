@@ -58,7 +58,7 @@ function harness(name) {
     registerArea: area => areas.push(area),
     registerCombatMethodResolver: resolver => combatResolvers.push(resolver),
     getObjectManager: () => objectManager,
-    getItemOnGroundManager: () => ({ registerLocation: (...args) => ground.push(args) }),
+    getItemOnGroundManager: () => ({ registerLocation: (...args) => ground.push(args), ownedBy: () => [] }),
     onInterfaceActionButton: (ids, fn) => [].concat(ids).forEach(id => { const callbacks=buttons.get(id) ?? []; callbacks.push(fn); buttons.set(id,callbacks); }),
     onObjectClick: (ids, click, fn) => [].concat(ids).forEach(id => clicks.set(id, fn)),
     onNpcInteraction: (name, actions) => { if (typeof name === 'function') (hooks.onNpcInteraction ??= []).push(name); else attach(namedNpcs, name, actions); },
@@ -189,7 +189,7 @@ function player() {
   }, { get: (t, key) => t[key] ?? ((...args) => { log.push([key, ...args]); return packet; }) });
   const p = { setEnteredAmountAction: action => { if (action !== null) assert.equal(typeof action.execute, 'function'); p.amountAction = action; }, attrs, items, configs, varbits, log, xp, messages: [], animations: [], prompt: null, text: '', index: nextIndex++,
     getAttribute: key => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value), getInventory: () => inv,
-    getBanks: () => [{ getAmount: id => p.bank?.get(id) ?? 0 }], getEquipment: () => ({ get: () => p.amulet ? { getId: () => p.amulet } : null, getItems: () => p.equipment ??= [],
+    getBanks: () => [{ getAmount: id => p.bank?.get(id) ?? 0 }], getEquipment: () => ({ get: () => p.amulet ? { getId: () => p.amulet } : null, getItems: () => p.equipment ??= [], getAmount: id => p.amulet === id ? 1 : 0,
       setItem(slot, item) { (p.equipment ??= [])[slot] = item; return this; }, refreshItems: noop }),
     getSpellbook: () => ({ getInterfaceId: () => 218 }), getWeapon: () => ({ getCategory: () => 0 }),
     setInterfaceId: id => { p.interfaceId = id; }, getInterfaceId: () => p.interfaceId ?? -1,
@@ -341,10 +341,10 @@ test('EAA charter crews and Artima follow the capture: favour flag, sails boxes,
 test("EAA Betty's notes open interface 291 and the Varrock storeroom runs pickpocket, pass-through door and crate as captured", () => {
   const { h, p } = eaa(); h.quest.setStage(p, 18);
   h.talk(p, N.BETTY); continueToMenu(h, p); h.choose(p, 'Have you seen a grey-haired man with a case?');
-  h.continueUntil(p, () => p.text.startsWith('I did take some notes')); assert.equal(h.quest.getStage(p), 18);
+  h.continueUntil(p, () => p.text.startsWith('I did take some notes')); assert.equal(h.quest.getStage(p), 20);
   assert.equal(p.items.get(I.BETTYS_NOTES) ?? 0, 0, 'mentioning the notes does not hand them over');
   h.continueUntil(p, () => /Betty hands you the notes/.test(p.text)); assert.equal(p.items.get(I.BETTYS_NOTES), 1);
-  assert.equal(h.quest.getStage(p), 20, 'the inventory-checked handoff earns the read-notes stage');
+  assert.equal(h.quest.getStage(p), 20, 'the handoff leaves the read-notes stage unchanged');
   assert.equal(p.varbits.get(11206), 1); assert.notEqual(p.varbits.get(11202), 1, 'the capture never sets betty_told_about_note');
   p.manager.reset();
   h.itemActions.get("Betty's notes").Read({ player: p, itemId: I.BETTYS_NOTES });

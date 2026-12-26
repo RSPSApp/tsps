@@ -398,6 +398,8 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
   const readingDisplay = new WeakMap();
   /** The same for Betty's notes, open for the first time. */
   const readingNotes = new WeakMap();
+  /** Players whose tattered sails Artima has taken and not yet handed back. */
+  const stitching = new WeakSet();
   /** Per-player keys for one-off delays outside a scene. */
   const playerTasks = new WeakMap();
 
@@ -435,6 +437,14 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
   }
 
   const owns = (player, itemId) => ownsAnywhere(api, player, itemId);
+  const lostSails = (player) => !owns(player, TATTERED_SAILS_ITEM_ID) && !owns(player, SAILS_ITEM_ID);
+
+  /** Whether the player holds the item, given now if they did not and had room for it. */
+  function handed(player, itemId) {
+    const inventory = player.getInventory();
+    if (!held(player, itemId) && inventory.getFreeSlots() > 0) inventory.adds(itemId, 1);
+    return held(player, itemId);
+  }
 
   function within(player, zone) {
     const location = player.getLocation();
@@ -556,6 +566,8 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
     // Cothon crew: stages 10-15.
     if (stage < STAGE_CREW || stage >= STAGE_PORT_SARIM || quest.isComplete(player)) return null;
     if (stage >= STAGE_RETURN_SAILS) return V_FORTIS_RETURNED;
+    // They agreed with a full pack and come back for the sails.
+    if (player.getAttribute(PENDING_SAILS_ATTRIBUTE) === true) return V_FORTIS_AGREED;
     if (stage >= STAGE_REPAIR) {
       return held(player, SAILS_ITEM_ID) ? V_FORTIS_WITH_SAILS : V_FORTIS_AGREED;
     }
@@ -641,8 +653,9 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
       case "Vr0XnM":
       case "wQ6LNT":
         return isQuestComplete(player, "one_small_favour");
-      case "1yeeSP":
       case "Y9Jo6i":
+        return player.getInventory().isFull() && lostSails(player);
+      case "1yeeSP":
       case "2mcH7X":
       case "4TczKs":
         return player.getInventory().isFull();
@@ -651,17 +664,15 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
       case "pVAcnS":
         return !player.getInventory().isFull();
       case "t_CApx":
-        return held(player, TATTERED_SAILS_ITEM_ID);
+        return !lostSails(player);
       case "QbESwT":
-        return !held(player, TATTERED_SAILS_ITEM_ID)
-          && !held(player, SAILS_ITEM_ID)
-          && !player.getInventory().isFull();
+        return quest.getStage(player) >= STAGE_REPAIR && lostSails(player) && !player.getInventory().isFull();
       case "jcDmva":
-        return player.getAttribute(PENDING_SAILS_ATTRIBUTE) === true;
+        return player.getAttribute(PENDING_SAILS_ATTRIBUTE) === true && !player.getInventory().isFull();
       case "zMEiLB":
-        return held(player, BETTYS_NOTES_ITEM_ID);
+        return owns(player, BETTYS_NOTES_ITEM_ID);
       case "HItAxB":
-        return !held(player, BETTYS_NOTES_ITEM_ID);
+        return !owns(player, BETTYS_NOTES_ITEM_ID);
       case "krLq4g":
         return player.getInventory().isFull();
       default:
@@ -747,12 +758,12 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
     }
     if (npcId === ARTIMA_NPC_ID) {
       if (stage === STAGE_REPAIR) at(ARTIMA_FAVOUR_LINE, () => setFlag(player, BIT_CRAFTING_FAVOUR_ASKED, CRAFTING_FAVOUR_VARBIT));
-      if (ARTIMA_STITCH_LINES.includes(text)) event.before = () => stitch(player, event.npc, text);
-      at(ARTIMA_REPAIRED_LINE, () => repairSails(player));
+      if (ARTIMA_STITCH_LINES.includes(text)) event.before = () => stitch(event, text);
+      at(ARTIMA_REPAIRED_LINE, () => handBackSails(player));
       return;
     }
     if (npcId === NpcIdentifiers.BETTY) {
-      // The notes action advances the stage, so a full bag cannot skip the hand-over.
+      if (stage === STAGE_BETTY) at("I did take some notes. It was driving me crazy trying to make sense of it!", () => advanceStage(player, STAGE_READ_NOTES));
       return;
     }
     if (isCrew(npcId)) {
@@ -801,26 +812,21 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
       event.box = item === null ? { statement: true } : { items: [item] };
     }
     if (isCrew(npcId) && SAILS_GIVEN_STEP_IDS.has(stepId)) {
-      if (!held(player, TATTERED_SAILS_ITEM_ID)) player.getInventory().adds(TATTERED_SAILS_ITEM_ID, 1);
-      if (!held(player, TATTERED_SAILS_ITEM_ID)) return;
+      if (!handed(player, TATTERED_SAILS_ITEM_ID)) return talks.endAt(event);
       setFlag(player, BIT_GIVEN_SAILS, GIVEN_SAILS_VARBIT);
       player.setAttribute(PENDING_SAILS_ATTRIBUTE, false);
       advanceStage(player, STAGE_REPAIR);
       return;
     }
-    if (npcId === ARTIMA_NPC_ID && (stepId === SAILS_REPAIRED_STEP || stepId === SAILS_REPLACED_STEP)) {
-      repairSails(player);
-      return;
-    }
     if (isCrew(npcId) && stepId === SAILS_RETURNED_STEP) {
-      if (held(player, SAILS_ITEM_ID)) player.getInventory().deleteNumber(SAILS_ITEM_ID, 1);
+      if (!held(player, SAILS_ITEM_ID)) return talks.endAt(event);
+      player.getInventory().deleteNumber(SAILS_ITEM_ID, 1);
       advanceStage(player, STAGE_RETURN_SAILS);
       return;
     }
     if (npcId === NpcIdentifiers.BETTY && NOTES_GIVEN_STEP_IDS.has(stepId)) {
-      if (!held(player, BETTYS_NOTES_ITEM_ID)) player.getInventory().adds(BETTYS_NOTES_ITEM_ID, 1);
+      if (!handed(player, BETTYS_NOTES_ITEM_ID)) return talks.endAt(event);
       setFlag(player, BIT_GIVEN_NOTES, GIVEN_NOTES_VARBIT);
-      advanceStage(player, STAGE_READ_NOTES);
       return;
     }
     if (npcId === HAIG_NPC_ID && stepId === CRATE_SEARCH_STEP) {
@@ -839,24 +845,25 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
   }
 
   /** Artima's three stitching lines play on their own, four ticks each, as she works. */
-  function stitch(player, artima, text) {
-    const manager = player.getDialogueManager();
-    if (text === ARTIMA_STITCH_LINES[0] && held(player, TATTERED_SAILS_ITEM_ID)) {
+  function stitch(event, text) {
+    const { player, npc: artima } = event, manager = player.getDialogueManager();
+    if (text === ARTIMA_STITCH_LINES[0]) {
+      if (!held(player, TATTERED_SAILS_ITEM_ID)) return talks.endAt(event);
       player.getInventory().deleteNumber(TATTERED_SAILS_ITEM_ID, 1);
+      stitching.add(player);
     }
     manager.advance();
     const line = manager.getCurrent?.();
     player.getPacketSender().sendString("", (231 << 16) | 5).sendInterfaceFlagsRange((231 << 16) | 5, -1, -1, 0);
     artima?.performAnimation?.(new Animation(ARTIMA_STITCH_ANIMATION));
     player.getPacketSender().sendSound(ARTIMA_STITCH_SOUND, 1, 0);
-    later(player, ARTIMA_STITCH_TICKS, () => {
-      if (manager.getCurrent?.() === line) manager.advance();
-    });
+    talks.pause(player, line, ARTIMA_STITCH_TICKS, () => stitching.delete(player));
   }
 
-  function repairSails(player) {
-    if (held(player, TATTERED_SAILS_ITEM_ID)) player.getInventory().deleteNumber(TATTERED_SAILS_ITEM_ID, 1);
-    if (!held(player, SAILS_ITEM_ID)) player.getInventory().adds(SAILS_ITEM_ID, 1);
+  /** The repaired sails for the tattered ones taken as she began; on the floor if the slot they left has been filled since. */
+  function handBackSails(player) {
+    if (!stitching.delete(player)) return;
+    giveReward(player, SAILS_ITEM_ID);
     if (!hasFlag(player, BIT_FIXED_SAILS)) setFlag(player, BIT_FIXED_SAILS, FIXED_SAILS_VARBIT);
   }
 
@@ -971,7 +978,8 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
   /** Using the repaired sails on a Cothon crewmember opens the hand-over. */
   function handleSailsOnCrewmember(event) {
     if (event.itemId !== SAILS_ITEM_ID || !isCrew(event.npcId) || !within(event.player, COTHON)) return;
-    if (quest.getStage(event.player) >= STAGE_RETURN_SAILS) return;
+    const stage = quest.getStage(event.player);
+    if (stage < STAGE_REPAIR || stage >= STAGE_RETURN_SAILS) return;
     event.handled = true;
     talks.play(event.player, event.npcId, V_FORTIS_WITH_SAILS, undefined, event.npc ?? null);
   }
@@ -1019,12 +1027,20 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
     return true;
   }
 
-  /** Pickpocketing Haig during the storeroom step always yields the key. */
+  /**
+   * Pickpocketing Haig during the storeroom step always yields the key, unless they still have it somewhere; what he then has is
+   * The Golem's to say.
+   */
   function pickCuratorPocket(event) {
     if (event.npcId !== HAIG_NPC_ID) return false;
     const { player } = event;
-    if (quest.getStage(player) !== STAGE_STOREROOM || held(player, STOREROOM_KEY_ITEM_ID)) return false;
+    if (quest.getStage(player) !== STAGE_STOREROOM || owns(player, STOREROOM_KEY_ITEM_ID)) return false;
     event.handled = true;
+    if (player.getInventory().getFreeSlots() < 1) {
+      // Ours: no public recording picks the pocket with a full pack.
+      player.sendMessage("You don't have enough inventory space.");
+      return true;
+    }
     player.performAnimation(new Animation(PICKPOCKET_ANIMATION));
     player.getPacketSender().sendSound(...PICKPOCKET_SOUND);
     player.getInventory().adds(STOREROOM_KEY_ITEM_ID, 1);
@@ -1546,8 +1562,8 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
   function grantReward(player) {
     player.getSkillManager().addExperiences(Skill.THIEVING, 6000);
     // registerQuest adds one coin; top the stack up to 5,000.
-    giveReward(player, COINS_ITEM_ID, 4999);
     if (held(player, BETTYS_NOTES_ITEM_ID)) player.getInventory().deleteNumber(BETTYS_NOTES_ITEM_ID, 1);
+    giveReward(player, COINS_ITEM_ID, 4999);
   }
 
   function returnDiadem(player) {

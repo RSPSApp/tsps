@@ -73,6 +73,7 @@ function setup({ boneVoyage = false, handInTheSand = false } = {}) {
     core,
     persistAttribute() {},
     getTaskManager: () => TaskManager,
+    getItemOnGroundManager: () => ({ ownedBy: () => [] }),
     onNpcDialogueVariant(fn) { hooks.variants.push(fn); },
     onNpcDialogueCondition(fn) { hooks.conditions.push(fn); },
     onNpcInteraction(name, handlers) { hooks.npc.set(name, handlers); },
@@ -115,6 +116,7 @@ function setup({ boneVoyage = false, handInTheSand = false } = {}) {
   let location = new realCore.Location(1721, 3165, 0);
   let full = false;
   const sender = new Proxy({
+    getChatboxGroupId: () => -1, getOpenSubInterfaces: () => [], hasInputPrompt: () => false, getInterruptibleInterfaceOpens: () => 0,
     sendVarbit(id, value) { varbits.set(id, value); return sender; },
     sendConfig() { return sender; },
     sendJingle(id) { jingles.push(id); return sender; },
@@ -147,7 +149,7 @@ function setup({ boneVoyage = false, handInTheSand = false } = {}) {
   const player = {
     getAttribute: (key) => attrs.get(key),
     setAttribute(key, value) { attrs.set(key, value); },
-    getTeleportSerial: () => 0,
+    getTeleportSerial: () => 0, getInterfaceId: () => -1,
     getInventory: () => inventoryApi,
     getEquipment: () => ({ get: () => null, getItems: () => [], getAmount: () => 0 }),
     getBanks: () => [],
@@ -158,7 +160,7 @@ function setup({ boneVoyage = false, handInTheSand = false } = {}) {
     }),
     getPacketSender: () => sender,
     getDialogueManager: () => ({
-      startDialogues() {}, getCurrent: () => null, reset() {}, isActive: () => false, advance() {},
+      startDialogues() {}, getOwner: () => undefined, getCurrent: () => null, reset() {}, isActive: () => false, advance() {},
     }),
     getMovementQueue: () => ({ reset() { return this; }, setBlockMovement() {}, addSteps() {} }),
     getLocation: () => location,
@@ -181,7 +183,7 @@ function setup({ boneVoyage = false, handInTheSand = false } = {}) {
   };
   const fire = emit;
   const line = (npcId, text) => {
-    const event = { player, npcId, text, step: {}, pages: [{ page: PAGE }] };
+    const event = { player, npcId, text, step: { npc: text }, playing: { page: PAGE }, startedOn: {}, pages: [{ page: PAGE }] };
     for (const fn of hooks.custom.get('npc-dialogue:line') ?? []) fn(event);
     event.before?.();
     event.after?.();
@@ -355,6 +357,7 @@ test('fresh stage 0 follows the mandatory route to the final hand-in and the cac
 
   // Stage 12: Artima repairs the tattered sails without needing a free slot.
   assert.equal(h.variant(npcs.ARTIMA), 'clues-in-civitas-illa-fortis-talking-to-artima');
+  h.line(npcs.ARTIMA, "Let's see... Thread that through there...");
   h.line(npcs.ARTIMA, "There we have it! They might not look the prettiest, but they'll be sturdy enough for the job at least.");
   assert.equal(h.inventory.get(ids.TATTERED_SAILS) ?? 0, 0);
   assert.equal(h.inventory.get(ids.SAILS), 1);
@@ -378,14 +381,14 @@ test('fresh stage 0 follows the mandatory route to the final hand-in and the cac
   h.line(9312, 'Wandered up north, I think. Said something about trying to get hold of some runes.');
   assert.equal(h.quest.getStage(p), 18);
 
-  // Stage 18: a full bag does not earn the notes or the stage.
+  // Stage 18: Betty mentions the notes even with a full bag.
   assert.equal(h.variant(npcs.BETTY), 'clues-in-port-sarim-talking-to-betty');
   h.setFull(true);
   h.line(npcs.BETTY, "I did take some notes. It was driving me crazy trying to make sense of it!");
-  assert.equal(h.quest.getStage(p), STAGE.betty);
+  assert.equal(h.quest.getStage(p), STAGE.readNotes);
   assert.equal(h.inventory.get(ids.BETTYS_NOTES) ?? 0, 0);
   assert.equal(h.answer('2mcH7X', npcs.BETTY), true);
-  assert.equal(h.quest.getStage(p), STAGE.betty);
+  assert.equal(h.quest.getStage(p), STAGE.readNotes);
   h.setFull(false);
   assert.equal(h.answer('94fUqn', npcs.BETTY), true);
   h.action('zLd3nC', npcs.BETTY);

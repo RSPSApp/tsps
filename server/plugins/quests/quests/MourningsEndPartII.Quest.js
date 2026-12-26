@@ -50,12 +50,12 @@
  *  - The light-mirror puzzle is simulated by mourningsendpartii/LightPuzzle.MourningsEndPartII.js (with
  *    LightBeams.MourningsEndPartII.js): pillars take mirrors and coloured crystals, mirrors rotate through
  *    interface 635, beams are traced per pillar contents, doors open for the complementary colour, and the altar
- *    door opens only when the final pillar joins its three arms into white. The dispenser no longer opens anything
- *    by itself. Saves already past the puzzle keep the solved temple. Neither door crossing is captured (rsprox
- *    local and rsprox.com), so the pass-through steps one tile past the door.
+ *    door opens only when the final pillar joins its three arms into white. The dispenser works from the temple
+ *    found and opens nothing by itself; solving early moves the quest on once Eluned's crystal is made. Saves
+ *    already past the puzzle keep the solved temple with the central mirror turned to the door from the stairs.
+ *    The pass-through steps one tile past the door: the crossing's movement is not in the quoted recording values.
  *  - The wiki's chisel message text is an image alt ("Blackened crystal detail.png") in the dump; the chisel's
- *    line is the recording's (960001 tick 770). Searching the crystal shows the crystal's examine (Ours, for the
- *    same reason).
+ *    line is the recording's (960001 tick 770), and so is searching the crystal's (tick 756).
  *  - The crystal is charged on the Death Altar (960001 tick 4621). Using it on the ruins
  *    outside with a death talisman also still charges it, which live is not known to do.
  *  - Lletya's static Eluned covers the "Eluned appears" stage direction; if a
@@ -891,19 +891,12 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
     }
   }
 
-  function collectFromDispenser(player) {
-    if (stageOf(player) < STAGE_CRYSTAL_MADE) {
-      player.sendMessage("The crystal dispenser hums quietly. Eluned's crystal is not ready yet."); // original line
-      return;
-    }
-  }
-
 
   function handleObjectInteraction(event) {
     const { player, objectId, location } = event;
     if (CRYSTAL_DISPENSERS.has(objectId)) {
+      // From the temple found on the light puzzle answers; before that the dispenser does nothing.
       event.handled = true;
-      collectFromDispenser(player);
       return;
     }
     if (objectId === GUARD_WITH_JOURNAL || GUARDS_OUTSIDE.has(objectId)) {
@@ -1153,8 +1146,15 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
   lightPuzzle = createLightPuzzle(api, {
     stageOf: (player) => stageOf(player),
     playVariant: (player, variant) => playVariant(player, ARIANWYN_CHATHEAD, variant),
-    onSolved: (player) => { if (stageOf(player) < STAGE_PUZZLE) setStage(player, STAGE_PUZZLE); },
+    // The temple's doors light from the moment it is found; the quest only moves on once Eluned's crystal is made,
+    // so a puzzle solved early counts when the crystal is (the stage change sends the beams again).
+    onSolved: (player) => {
+      const stage = stageOf(player);
+      if (stage >= STAGE_CRYSTAL_MADE && stage < STAGE_PUZZLE) setStage(player, STAGE_PUZZLE);
+    },
     onDoorPassed: (player) => { syncThorgelAppearance(player); markLightDoorPassed(player); },
+    foundStage: STAGE_TEMPLE_FOUND,
+    solvedStage: STAGE_PUZZLE,
   });
   lightPuzzle.register();
 

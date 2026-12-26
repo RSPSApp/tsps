@@ -6,13 +6,21 @@
  * runs into a wall or a light door) on each floor, mourning_light_temple_<floor>_<pillar>_up between floors,
  * mourning_pillar_light_cross_<floor>_<pillar> where a beam crosses a broken pillar, and mourning_door_<door> for the
  * light doors. A pillar is <floor>_<index> (floors 1-3 are planes 0-2); "b" is the central pillar, "d" the final one.
- * Light enters from the crystal dispenser into 2_9 heading west, white. Pillars with no mirror or crystal in them let
- * light straight through; the pillar at 2_10 has a green crystal fused into it and 3_2 a magenta one. The final pillar
- * joins the beams from its east, north and south sides: only all three together, making white, light the 1_d_west beam
- * into the altar door.
+ * Light enters 2_9 from below, white, out of the crystal dispenser: an empty 2_9 sends it up into the roof. Pillars
+ * with no mirror or crystal in them let light straight through; the pillar at 2_10 has a green crystal fused into it
+ * and 3_2 a magenta one. A fractured crystal splits a beam travelling along one level axis into straight on and both
+ * sides, and stops a beam travelling along the other: crystal 6646 (the "horizontal" one) splits north-south light,
+ * crystal 6647 (the "vertical" one) east-west light. The final pillar joins the beams from its east, north and south
+ * sides: the 1_d_west beam shows the colour they make together, and only all three, making white, open the altar
+ * door.
  *
- * Sources: the cache (beam loc placements and their varbits, the doors' closed locs showing their colours, the pillar
- * varbits' colour order 1 red, 2 yellow, 3 green, 4 cyan, 5 blue, 6 magenta, 7 white), the Quest Helper guide's pillar
+ * Sources: rsprox_transcripts/243/960001.txt (normal world, revision 243; values as quoted in review of PR #10641,
+ * transcript not available to us): an empty 2_9 lights 2_9_up (tick 697) and picture 5 turns it north (tick 1105);
+ * in 1_6, where the final setting brings the light west from 1_7, crystal 6646 stops it and 6647 splits it (ticks
+ * 3844-3860); door_2_4_west opens while door_2_4_south stays shut (tick 1702); 1_d_west shows the mixed colour before
+ * it is white (ticks 4089, 4167). Quest Helper puts 6646 in 3_11 and 1_11, where the light comes from the north. The
+ * cache (beam loc placements and their varbits, the doors' closed locs showing their colours, the pillar varbits'
+ * colour order 1 red, 2 yellow, 3 green, 4 cyan, 5 blue, 6 magenta, 7 white), the Quest Helper guide's pillar
  * conditions, and the Wiki guide's chest solutions (which colours arrive where, and that the final pillar takes a
  * white beam into the black door). A light door opens when the beam that reaches it has the complementary colour
  * (Wiki, Light door: red/cyan, green/magenta, blue/yellow, white/black).
@@ -21,8 +29,8 @@
  * Song of the Elves' library), which pillars a fractured crystal fits (those with a passage on at least three level
  * sides: the ones the guides use), and the colour a beam keeps when two colours meet at a crossing (the stronger
  * axis's).
- * The south door of the magenta chest room (2_4_south) is given the same beam as that room's west door: no beam loc
- * reaches it in the cache, and both doors guard the one room.
+ * No beam reaches the south door of the magenta chest room (2_4_south): no beam loc in the cache runs to it, and the
+ * recording keeps it shut while the room's west door opens.
  */
 const COLOURS = Object.freeze({ red: 1, yellow: 2, green: 3, cyan: 4, blue: 5, magenta: 6, white: 7 });
 const NAME_OF = Object.freeze(Object.fromEntries(Object.entries(COLOURS).map(([name, code]) => [code, name])));
@@ -39,8 +47,8 @@ const MIRRORS = {
 };
 const ROTATION = [2, 1, 3, 4, 5, 6];
 
-/** Where light enters the temple: the dispenser beside 2_9. */
-const SOURCE = { pillar: "2_9", heading: "west", colour: COLOURS.white };
+/** Where light enters the temple: 2_9, from the crystal dispenser below it. */
+const SOURCE = { pillar: "2_9", heading: "up", colour: COLOURS.white };
 
 /** Crystals fused into their pillars for good (Wiki chest solutions: white goes green at 2_10, cyan goes blue and yellow goes red at 3_2). */
 const FUSED = { "2_10": "green", "3_2": "magenta" };
@@ -162,9 +170,9 @@ const DOORS = [
   ["door_1_16_north", "yellow", ["1_16_north"]],
   ["door_1_16_west", "magenta", ["1_16_west", "1_14_east"]],
   ["door_1_b", "cyan", ["1_b_east"]],
-  ["door_1_c", "black", ["1_d_west"]],
+  ["door_1_c", "black", []], // opened by the final pillar's white, not by any one beam's colour
   ["door_2_4_west", "magenta", ["2_3_east"]],
-  ["door_2_4_south", "magenta", ["2_3_east"]],
+  ["door_2_4_south", "magenta", []],
   ["door_2_16_north", "blue", ["2_16_north"]],
   ["door_2_16_west", "blue", ["2_16_west", "2_15_east"]],
 ];
@@ -245,6 +253,8 @@ module.exports = function createLightBeams(varbitNames) {
       return pair ? [pair[0] === side ? pair[1] : pair[0]] : [];
     }
     if (typeof content === "string" && content.startsWith("fractured") && LEVEL.includes(heading)) {
+      const eastWest = heading === "east" || heading === "west";
+      if (eastWest !== (content === "fractured_v")) return [];
       const at = LEVEL.indexOf(heading);
       return [heading, LEVEL[(at + 3) % 4], LEVEL[(at + 1) % 4]];
     }
@@ -284,14 +294,13 @@ module.exports = function createLightBeams(varbitNames) {
     reach(SOURCE.pillar, SOURCE.heading, SOURCE.colour, null, null);
 
     let solved = false;
-    if (arrivals.east !== undefined && arrivals.north !== undefined && arrivals.south !== undefined) {
-      const sum = [arrivals.east, arrivals.north, arrivals.south]
-        .reduce((rgb, colour) => rgb.map((part, index) => part || RGB[colour][index]), [0, 0, 0]);
-      if (sum.join() === "1,1,1") {
-        lit.push({ varbit: beamId("1_d_west"), value: COLOURS.white });
-        litColour[beamId("1_d_west")] = COLOURS.white;
-        solved = true;
-      }
+    const arms = ["east", "north", "south"].filter((side) => arrivals[side] !== undefined);
+    if (arms.length) {
+      const sum = arms.reduce((rgb, side) => rgb.map((part, index) => part || RGB[arrivals[side]][index]), [0, 0, 0]);
+      const colour = Number(Object.keys(RGB).find((code) => RGB[code].join() === sum.join()));
+      lit.push({ varbit: beamId("1_d_west"), value: colour });
+      litColour[beamId("1_d_west")] = colour;
+      solved = arms.length === 3 && colour === COLOURS.white;
     }
 
     for (const [pillar, [cross, ew, ns, verts]] of Object.entries(CROSSES)) {
@@ -309,7 +318,8 @@ module.exports = function createLightBeams(varbitNames) {
 
     const doors = DOORS.map(([short, colour, beams]) => {
       const need = COLOURS[COMPLEMENT[colour]];
-      return { varbit: doorId(short), value: beams.some((beam) => litColour[beamId(beam)] === need) ? 1 : 0 };
+      const open = short === "door_1_c" ? solved : beams.some((beam) => litColour[beamId(beam)] === need);
+      return { varbit: doorId(short), value: open ? 1 : 0 };
     });
 
     return { beams: lit, doors, solved };
@@ -324,5 +334,7 @@ module.exports = function createLightBeams(varbitNames) {
     pillars: () => [...passages.keys()],
     varbits: [...allVarbits].filter((id) => id !== undefined),
     doorVarbit: Object.fromEntries(DOORS.map(([short]) => [short, doorId(short)])),
+    /** The colour of light that opens each door, by name. */
+    doorLight: Object.fromEntries(DOORS.map(([short, colour]) => [short, COMPLEMENT[colour]])),
   };
 };

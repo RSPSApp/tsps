@@ -29,8 +29,8 @@
  * - Teleports: a white fade, moved 3 ticks later, faded in the tick after; the return tile and those of the
  *   ones pulled away; Sotetseg back in its waiting form through the maze; the light floor from the start.
  * - Nobody is hurt where the maze finds them: no tile is wrong until everyone has been moved (3299 ticks 5466, 7424, 7469
- *   and 9043). The win comes 3 ticks after his death, and what is on its way still hurts until then; nothing lands after it
- *   (38 wins, WIN_TICKS).
+ *   and 9043). The win comes 3 ticks after his death, and what is on its way still hurts until then, last on the tick of the win
+ *   itself, before the restore; nothing lands after it (38 wins, WIN_TICKS).
  * - The animations, projectiles and sounds, the big ball's message (only to its target, unlike the Wiki's
  *   wording); the hitpoints each mode's kills show.
  * - Hitpoints: Normal is the Wiki's; Hard took 4500/5250/6000 for 3/4/5 players (1.5x the Wiki's infobox;
@@ -58,8 +58,9 @@ const PULLED_TO = { x: 3274, y: 4307, z: 0 };
 const RETURN = { x: 3275, y: 4327, z: 0 };
 /**
  * From his hitpoints running out to the win. He falls on the tick after, and the win comes 3 ticks later in each of the 38 of rsprox
- * 101, 553, 554, 582, 788, 1162, 1163, 1758, 1764, 1779, 1833, 1837, 1852, 3285 and 3299. Balls still hurt until then, up to 71
- * (554 t1139). The room's time runs to the win.
+ * 101, 553, 554, 582, 788, 1162, 1163, 1758, 1764, 1779, 1833, 1837, 1852, 3285 and 3299. Balls still hurt until then, on the
+ * win's own tick too: 22 (1837 t6286), 17 (788 t7348), 50 (1162 t14298), a big one shared for 35 each (1779 t9776) and one of 75
+ * at 75 hitpoints, where only the league's relic Last Stand kept its raider up (1837 t8224). The room's time runs to the win.
  */
 const WIN_TICKS = 4;
 /** Row of the maze a tornado starts past: the fourth (index 3). */
@@ -135,8 +136,7 @@ class SotetsegRoom extends Raid.Room {
     npc.setNpcTransformationId?.(this.ids.FIGHTING);
     this.ticks = 0;
     this.balls = 0;
-    /** The tick the room is won, once he is beaten. */
-    this.winCycle = Infinity;
+    this.beaten = false;
   }
 
   healthBar() {
@@ -149,12 +149,12 @@ class SotetsegRoom extends Raid.Room {
     const npc = this.sotetseg;
     if (!this.isStarted() || !npc) return;
     if (npc.getHitpoints() <= 0) {
-      if (this.winCycle < Infinity) return;
+      if (this.beaten) return;
+      this.beaten = true;
       // Ours: at once in a maze, where nothing is on its way and the raiders are waiting to get out.
-      const wait = this.maze ? 0 : WIN_TICKS;
-      this.winCycle = Shared.cycle() + wait;
-      if (wait === 0) this.complete();
-      else this.later(wait, () => this.complete());
+      if (this.maze) this.complete();
+      // A WALK_TO task runs after everybody's turn: what is due on that tick lands before the win.
+      else this.later(WIN_TICKS, () => this.win()).type = Shared.core().TaskType.WALK_TO;
       return;
     }
     if (this.anyDeath && !this.deathNoted) {
@@ -172,6 +172,15 @@ class SotetsegRoom extends Raid.Room {
       return;
     }
     if (++this.ticks % ATTACK_TICKS === 0) this.attack();
+  }
+
+  /** Everybody is restored on the tick of the win, but the bar over a raider hit on it shows what the hit left (7 of 30, 1837 t6286). */
+  win() {
+    const { HITPOINTS } = Shared.core().Skill;
+    for (const player of this.raid.players) {
+      if (player.getTickHits().length > 0) player.setDisplayedHealth({ current: player.getHitpoints(), max: player.getSkillManager().getMaxLevel(HITPOINTS) });
+    }
+    this.complete();
   }
 
   onComplete() {
@@ -235,12 +244,9 @@ class SotetsegRoom extends Raid.Room {
     });
   }
 
-  /**
-   * Whether a ball thrown when `mazes` were over still lands on `player`: none thrown before a maze does, nor after it (75 mazes),
-   * and none on the tick of the win, where it can't kill any more (rsprox 1837 t8224).
-   */
+  /** Whether a ball thrown when `mazes` were over still lands on `player`: none thrown before a maze does, nor after it (75 mazes). */
   lands(player, mazes) {
-    return !this.maze && this.mazesDone === mazes && Shared.cycle() < this.winCycle && this.reaches(player);
+    return !this.maze && this.mazesDone === mazes && this.reaches(player);
   }
 
   /** Blocked by the right prayer; otherwise it hits and turns protection prayers off. */

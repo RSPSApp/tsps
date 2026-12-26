@@ -205,6 +205,7 @@
     "12763": {"name": "Armoured zombie", "anims": {"attack": 5568, "block": 5567, "death": 5569}},
     "13789": {"name": "Frost Crab", "anims": {"death": 1314}},
     "13791": {"name": "Frost Crab", "anims": {"death": 1314}},
+    "13815": {"name": "Minotaur", "deathTicks": 4},
     "13968": {"name": "Porcupine", "anims": {"attack": 11597, "block": -1, "death": 11598}},
     "15437": {"name": "Giant ant", "anims": {"attack": 13495, "block": 13497, "death": 13496}},
     "113": {"name": "Wild dog", "anims": {"death": 6564}},

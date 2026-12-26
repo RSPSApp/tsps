@@ -1,0 +1,9 @@
+{
+  "item": "Quests/Meat and Greet",
+  "note": "2026-12-25, branch fix/meat-and-greet-rsprox-parity: the quest's talks end when the player is taken out of them (moved, teleporting, in a forced movement, dead) or when another chatbox, a creation menu, an amount or text prompt or the bank opens over them: no stage, item or line follows, and what was opened stays. A late continue wipes nothing that was opened since. The Spice Merchant's keypad opens on the tick of the continue before it (d53c688b24434f6e8f477502f0e8de91 t1342, ba7ba008e2e84947a5ee401cb30b2ea4 t627, rsprox.net 1695 t8056), only for a player still there, and takes one code, until something else takes its place. Ours: no public recording shows an interrupted talk. Checked by server/tests/meat-and-greet-talks.test.cjs.",
+  "implementedIn": [
+    "server/plugins/quests/quests/MeatAndGreet.Quest.js",
+    "server/plugins/quests/meatandgreet/Talk.MeatAndGreet.js",
+    "server/tests/meat-and-greet-talks.test.cjs"
+  ]
+}

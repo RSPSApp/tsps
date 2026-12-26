@@ -282,7 +282,7 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
     const stage = quest.getStage(player);
     if (stage < STAGE_STARTED) return null;
     if (stage >= STAGE_REWARDED) {
-      return { variant: "the-rocs-talking-to-my-arm-after-talking-to-burntmeat" };
+      return { variant: SECRET_VARIANT, select: stage === STAGE_REWARDED ? secretSteps : undefined };
     }
     if (stage >= STAGE_HARVESTED) {
       return { variant: "the-rocs-talking-to-my-arm-again-before-talking-to-burntmeat" };
@@ -443,6 +443,78 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
     }
   }
 
+  // Normal world 464, eb4e408053f84799a9a0ba42c756d1dd t15076–15119.
+  const SECRET_VARIANT = "the-rocs-talking-to-my-arm-after-talking-to-burntmeat";
+  const Scenes = require("../QuestScenes").createQuestScenes(api);
+  const SECRET_LINES = [
+    ["Did Burntmeat", 567], ["No, he jolly", 615], ["Aww, dat", 612],
+    ["You said you might", 593], ["Yup, an'", 568], ["Now you know", 569],
+  ];
+
+  function secretLine(event) {
+    if (event.playing?.page !== PAGE || event.playing.variant !== SECRET_VARIANT) return;
+    const match = SECRET_LINES.find(([prefix]) => event.text.startsWith(prefix));
+    if (!match) return;
+    event.expression = match[1];
+    event.text = event.text.replace("didn't. He", "didn't.<br>He")
+      .replace("It his", "It<br>his").replace("any other", "any<br>other")
+      .replace("something better?", "something<br>better?").replace("tell you big", "tell you<br>big")
+      .replace("new farming", "new<br>farming").replace("you plant", "you<br>plant");
+  }
+
+  // The secret and overhead are one timed action. Only this conversation can announce its completion.
+  function secretSteps(steps) {
+    const lesson = {};
+    return steps.flatMap(step => {
+      if (step.id === "SjSq1u") return [{ ...step, type: "action", lesson }];
+      if (step.presentation === "overhead") {
+        lesson.say = step.player;
+        return [];
+      }
+      return [step.id === "Q3LdZt" ? { ...step, lesson } : step];
+    });
+  }
+
+  function teachSecret(player, step, resume) {
+    const manager = player.getDialogueManager();
+    const waiting = manager.getCurrent();
+    const tile = player.getLocation().clone();
+    const sender = player.getPacketSender();
+    sender.withChatboxOwner(step.lesson, () => api.core.StatementDialogue.send(player, step.text, false));
+    const fade = Scenes.fade(player, true);
+    let tick = 0;
+    TaskManager.submit(new (class extends Task {
+      execute() {
+        tick++;
+        if (!player.isRegistered() || manager.getCurrent() !== waiting || player.getHitpoints() <= 0 ||
+            player.isTeleportingReturn() || !player.getLocation().equals(tile) || quest.getStage(player) !== STAGE_REWARDED) {
+          sender.closeSubInterfaceMount(fade);
+          if (manager.getCurrent() === waiting) {
+            manager.reset();
+            sender.closeChatboxFor(step.lesson);
+          }
+          return this.stop();
+        }
+        if (tick === 5) {
+          sender.closeChatboxFor(step.lesson);
+          Scenes.fade(player, false);
+        }
+        if (tick === 7) {
+          player.performGraphic(new Graphic(712));
+          player.forceChat(step.lesson.say);
+          player.performAnimation(new Animation(4276));
+          sender.sendSoundEffect(98, 2, 0, 1);
+        }
+        if (tick === 10) {
+          this.stop();
+          step.lesson.completed = quest.complete(player, { scroll: false, announce: false });
+          syncNpcs(player);
+          resume();
+        }
+      }
+    })(1, player, false));
+  }
+
   function handleAction(event) {
     const { player, npcId, stepId } = event;
     if (!player || !OWN_NPC_IDS.has(npcId)) return;
@@ -487,10 +559,12 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
         if (quest.getStage(player) !== STAGE_REPORTED) event.end = true;
         else event.wait = resume => handOverMeat(player, event.npc, resume);
         return;
+      case "SjSq1u":
+        if (event.step.lesson) event.wait = resume => teachSecret(player, event.step, resume);
+        return;
       case "Q3LdZt":
         event.handled = true;
-        if (!quest.isComplete(player)) quest.complete(player);
-        syncNpcs(player);
+        if (event.step.lesson?.completed) quest.announceCompletion(player);
         return;
       default:
         return;
@@ -1508,7 +1582,12 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
       { skillId: Skill.HERBLORE.getIndex(), amount: HERBLORE_REWARD_XP, label: "Herblore" },
       { skillId: Skill.FARMING.getIndex(), amount: FARMING_REWARD_XP, label: "Farming" },
     ],
-    scrollItemId: BURNT_MEAT_ITEM_ID,
+    scrollTitle: "You have tolerated My Arm's Big Adventure!",
+    scrollItemId: ItemIdentifiers.GOUTWEED,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
+    completionJingleId: 152,
+    rewardText: ["1 Quest Point", "10,000 Herblore XP", "5,000 Farming XP", "A Disease-Free Herb Patch"],
     rewardItemLabel: `${BURNT_MEAT_REWARD} Burnt meat`,
     otherRewards: [
       "Access to a disease-free herb patch on top of the Troll Stronghold",
@@ -1528,6 +1607,7 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("npc-dialogue:line", harvestLine);
   api.onCustomEvent("npc-dialogue:line", rewardLine);
+  api.onCustomEvent("npc-dialogue:line", secretLine);
   api.onCustomEvent("npc-dialogue:line", fillTranscriptBlanks);
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.onItemOnItem(handleItemOnItem);

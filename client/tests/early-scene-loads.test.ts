@@ -35,10 +35,12 @@ test("the square built during the cast is handed out once", async (t) => {
 
 test("a square that would now be built differently is not used", async (t) => {
     const changed = { locOverrides: new Map([["3210,3410,0,1", { newId: 2 }]]) };
-    const { loads, signals } = started(t, input(50), input(51), input(52));
+    const { loads, signals } = started(t, input(50), input(51), input(52), input(53));
     assert.equal(loads.take(input(50, changed), vars()), undefined, "the server changed a loc there on arrival");
     assert.equal(signals[0].aborted, true);
     assert.equal(loads.take(input(51, { hdMaterials: true }), vars()), undefined, "117 HD was switched on");
+    const unplaced = { locOverrides: new Map([["?,3410,0,1", { newId: 2 }]]) };
+    assert.equal(loads.take(input(53, unplaced), vars()), undefined, "a change whose tile is unknown may be anywhere");
     assert.equal(await loads.take(input(52), vars(2)), undefined, "a varbit it was built with has another value");
 });
 

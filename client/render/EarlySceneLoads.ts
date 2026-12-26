@@ -1,4 +1,4 @@
-import { varReadsMatch, squareKey } from "../game/worker/MapSquareCache";
+import { isCacheable, squareKey, varReadsMatch } from "../game/worker/MapSquareCache";
 import type { VarManager } from "../rs/config/vartype/VarManager";
 import type { SdMapData } from "./loader/SdMapData";
 import type { SdMapLoaderInput } from "./loader/SdMapLoaderInput";
@@ -39,7 +39,8 @@ export class EarlySceneLoads {
         const early = this.squares.get(id);
         if (!early) return undefined;
         this.squares.delete(id);
-        if (squareKey(early.input) !== squareKey(input)) {
+        // An input that can't be stored has changes its key doesn't show.
+        if (!isCacheable(input) || squareKey(early.input) !== squareKey(input)) {
             early.build.abort();
             return undefined;
         }

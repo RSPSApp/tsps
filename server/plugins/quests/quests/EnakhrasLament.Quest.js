@@ -39,12 +39,21 @@
  * Magic XP and the Camulet.
  *
  * Gaps / approximations:
- *   - The transcript dump has no refusal lines for locked doors or an unsolved
- *     barrier; short system messages are used. It also marks the Lazim/Zamorak/
- *     Icthlarin granite-chisel results and the "after choosing a head" variant as
- *     missing. Lazim's carving message comes from capture 105537 and the camel's
- *     from the transcript; the Zamorak and Icthlarin carvings have no message, and
- *     the head menu repeats.
+ *   - Ours: the locked limb-door, locked sigil-door and unsolved-barrier
+ *     refusals are short invented system messages. No recorded wording exists:
+ *     the transcript dump has no refusal lines, and rsprox.com's five Enakhra's
+ *     Lament playthroughs (545344de, 7471478c, 835c79e4, 83712eb7, 83b96692),
+ *     rsprox.net's temple captures (3021, 1788) and the Wiki transcript and
+ *     walkthrough were searched; every playthrough arrives with the limb, sigil
+ *     or globes already done, so no refusal is ever shown. The sigil pedestal's
+ *     refusal is recorded (rsprox.net 3021, tick 926).
+ *   - The transcript dump still marks the Zamorak/Icthlarin granite-chisel
+ *     results and the "after choosing a head" variant as missing. Lazim's
+ *     carving message comes from capture 105537 and the camel's from the
+ *     transcript; no recording anywhere carves the Zamorak or Icthlarin head
+ *     (rsprox.com's archive-wide "likeness" and "granite block" event searches
+ *     return only the five Lazim carvings), so those two carvings still send
+ *     no message. The head menu repeats.
  *   - The cache door names pin each limb to its door (11066 right arm, 11068
  *     left leg, 11064 left arm, 11070 right leg); the transcript names the four
  *     cutscenes by compass direction. Lazim's lost-limb conditions only re-grant
@@ -543,6 +552,13 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     [ObjectIdentifiers.PEDESTAL_19, Z_SIGIL], // 11060 enakh_pedestal_sigil_z
     [ObjectIdentifiers.PEDESTAL_21, R_SIGIL], // 11062 enakh_pedestal_sigil_r
     [ObjectIdentifiers.PEDESTAL_22, K_SIGIL], // 11063 enakh_pedestal_sigil_k
+  ]);
+  /** The letter each sigil's door carries (cache door names Z/M/R/K), for the pedestal's refusal line. */
+  const SIGIL_DOOR_LETTERS = new Map([
+    [Z_SIGIL, "Z"],
+    [M_SIGIL, "M"],
+    [R_SIGIL, "R"],
+    [K_SIGIL, "K"],
   ]);
 
   const TEMPLE_ARRIVAL_TILE = [3128, 9326, 0];
@@ -2090,6 +2106,12 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     event.handled = true;
     const { player } = event;
     if (quest.getStage(player) < STAGE_IN_TEMPLE || has(player, sigil)) return;
+    const door = [...INNER_DOORS.values()].find((entry) => entry.sigil === sigil);
+    if (door && hasBit(player, door.bit)) {
+      // rsprox.net 3021 (rev 231) t926: the pedestal refuses a second sigil once its door is unlocked.
+      player.sendMessage(`You've already unlocked the ${SIGIL_DOOR_LETTERS.get(sigil)} door; you don't need another sigil.`);
+      return;
+    }
     if (!give(player, sigil, 1)) return;
     startTranscript(api, player, LAZIM_NPC_ID, PAGE, "bottom-floor-of-enakhra-s-temple-take-sigil-from-pedestal");
   }

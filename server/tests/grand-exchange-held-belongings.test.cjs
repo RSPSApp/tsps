@@ -16,6 +16,7 @@ const OFFERS = "grand-exchange-offers";
 const BONES = 536;
 const LOBBY = [3141, 3637, 1];
 const OUTSIDE = [3165, 3487, 0];
+const PRISON_WAY_IN = 20; // ticks: the first time under the title "Ghorrock Prison"
 
 before(async () => {
   await h.setup([[3141, 3635], [3366, 3270], [3165, 3487], [2997, 3373], [3036, 6123], [2475, 4940], [2926, 10353], [3510, 2971], [3105, 9250], [1426, 2919], [1446, 9338]]);
@@ -226,7 +227,7 @@ test("Ghorrock Prison: shut from the cell, through a relog, until its chest give
   setStage(f, "desert_treasure_ii", 7);
   f.player.setAttribute("desert-treasure-ii:sucellus-captain-accepted", true);
   await f.connection.dispatch([{ type: "object_option", id: 49513, x: 2926, y: 10354, clickType: 1 }]);
-  h.ticks(f, 6);
+  h.ticks(f, PRISON_WAY_IN);
   const area = f.player.getPrivateArea();
   assert.match(area.getName(), /Ghorrock Prison/);
   f.player.needsPlacement = false;
@@ -245,6 +246,89 @@ test("Ghorrock Prison: shut from the cell, through a relog, until its chest give
   assert.equal(request.restored, true);
   await collectsOutside(f);
 });
+
+/** Through the prison's door to the guard, who strikes on the second tick there, and on into the cell. */
+async function toGuard(f) {
+  await f.connection.dispatch([{ type: "object_option", id: 49513, x: 2926, y: 10354, clickType: 1 }]);
+  h.ticks(f, PRISON_WAY_IN);
+  f.player.needsPlacement = false;
+  f.player.moveTo(f.player.getPrivateArea().tile(40, 12, 2));
+}
+async function toCell(f) {
+  await toGuard(f);
+  h.ticks(f, 16);
+  f.player.needsPlacement = false;
+  assert.equal(f.player.getAttribute("desert-treasure-ii:sucellus-cell-entered"), true);
+}
+/** Out of the cell with `::home` and back at the prison's door, empty-handed. */
+function outOfCell(f) {
+  command(f, "home");
+  h.ticks(f, 10);
+  assert.equal(f.player.getPrivateArea(), null, "::home takes them out");
+  f.player.moveTo(new h.core.Location(2926, 10353, 0));
+  h.ticks(f, 2);
+  f.player.needsPlacement = false;
+}
+function atPrisonDoor(t) {
+  const f = actor(t, [2926, 10353, 0]);
+  setStage(f, "desert_treasure_ii", 7);
+  f.player.setAttribute("desert-treasure-ii:sucellus-captain-accepted", true);
+  return f;
+}
+const carried = (f) => [...f.player.getInventory().getValidItems(), ...f.player.getEquipment().getValidItems()].map((item) => item.getId());
+function prisonChest(f) {
+  const request = { player: f.player, restored: false };
+  emit("dt2:sucellus-prison-return-stash", request);
+  assert.equal(request.restored, true);
+}
+
+test("Ghorrock Prison: a player who gets out of the cell brings nothing back into it, and the chest gives back both hauls", async (t) => {
+  const { ItemIdentifiers: I, Equipment, Item } = h.core;
+  const f = atPrisonDoor(t);
+  f.player.getEquipment().setItem(Equipment.WEAPON_SLOT, new Item(I.IRON_SCIMITAR, 1));
+  await toCell(f);
+  outOfCell(f);
+  f.player.getInventory().adds(I.LOBSTER, 3);
+  f.player.getEquipment().setItem(Equipment.WEAPON_SLOT, new Item(I.RUNE_SCIMITAR, 1));
+  await toCell(f);
+  assert.deepEqual(carried(f), [], "the guard took the second haul too");
+  prisonChest(f);
+  f.player.getPacketSender().sendInterfaceRemoval();
+  h.ticks(f, 2);
+  assert.equal(lobsters(f), 4);
+  assert.equal(f.player.getEquipment().getItems()[Equipment.WEAPON_SLOT].getId(), I.IRON_SCIMITAR);
+  assert.equal(f.player.getInventory().getAmount(I.RUNE_SCIMITAR), 1);
+});
+
+for (const [who, banks] of [["a player", true], ["an Ultimate Ironman", false], ["a player with a full bank", false]]) {
+  test(`Ghorrock Prison: what ${who} has no room for from a second haul ${banks ? "goes to the bank" : "waits beside the pack"}`, async (t) => {
+    const { ItemIdentifiers: I, Equipment, Item, Bank } = h.core;
+    const f = atPrisonDoor(t);
+    f.player.getInventory().adds(I.LOBSTER, 27);
+    f.player.getEquipment().setItem(Equipment.WEAPON_SLOT, new Item(I.IRON_SCIMITAR, 1));
+    await toCell(f);
+    outOfCell(f);
+    f.player.getInventory().adds(I.SHARK, 28);
+    f.player.getEquipment().setItem(Equipment.WEAPON_SLOT, new Item(I.RUNE_SCIMITAR, 1));
+    f.player.getEquipment().setItem(Equipment.SHIELD_SLOT, new Item(I.IRON_KITESHIELD, 1));
+    await toCell(f);
+    assert.deepEqual(carried(f), []);
+    if (who === "an Ultimate Ironman") emit("ironman:set-mode", { player: f.player, mode: "ultimate" });
+    if (who === "a player with a full bank") t.mock.method(Bank, "freeSlots", () => 0);
+    f.messages.length = 0;
+    prisonChest(f);
+    h.ticks(f, 2);
+    assert.equal(lobsters(f), 28);
+    assert.equal(f.player.getEquipment().getItems()[Equipment.WEAPON_SLOT].getId(), I.IRON_SCIMITAR);
+    const beside = f.player.getAttribute("inventory:window-items") ?? [];
+    const late = [[I.SHARK, 28], [I.RUNE_SCIMITAR, 1], [I.IRON_KITESHIELD, 1]];
+    const amounts = (of) => late.map(([id]) => [id, of(id)]);
+    const none = late.map(([id]) => [id, 0]);
+    assert.deepEqual(amounts((id) => f.player.getBank(0).getAmount(id)), banks ? late : none);
+    assert.deepEqual(amounts((id) => beside.filter((row) => row.id === id).reduce((sum, row) => sum + row.amount, 0)), banks ? none : late);
+    assert.equal(f.messages.some((m) => m.text === "Your belongings have been recovered. Supplies that would not fit were sent to your bank."), banks);
+  });
+}
 
 test("Desert Treasure II's last cell: shut inside until the chest, open outside it", async (t) => {
   const medallion = h.core.ItemIdentifiers.SUCELLUS_MEDALLION;
@@ -337,7 +421,7 @@ for (const delay of [1, 2]) {
     setStage(f, "desert_treasure_ii", 7);
     f.player.setAttribute("desert-treasure-ii:sucellus-captain-accepted", true);
     await f.connection.dispatch([{ type: "object_option", id: 49513, x: 2926, y: 10354, clickType: 1 }]);
-    h.ticks(f, 6);
+    h.ticks(f, PRISON_WAY_IN);
     f.player.needsPlacement = false;
     f.player.moveTo(f.player.getPrivateArea().tile(40, 12, 2));
     h.ticks(f, delay);
@@ -350,6 +434,22 @@ for (const delay of [1, 2]) {
     swordBack(f);
   });
 }
+
+test("Ghorrock Prison: a second haul that is all in Guide prices as the guard strikes is taken too", async (t) => {
+  const f = atPrisonDoor(t);
+  await toCell(f);
+  outOfCell(f);
+  f.player.getInventory().adds(SWORD, 1);
+  await toGuard(f);
+  h.tick(f);
+  await guidePrices(f);
+  h.ticks(f, 15);
+  f.player.needsPlacement = false;
+  assert.deepEqual(carried(f), []);
+  swordHeld(f, "desert-treasure-ii:sucellus-prison-gear");
+  prisonChest(f);
+  swordBack(f);
+});
 
 const FILLER = [1265, 1267, 1269, 1271, 1273, 1275, 1205, 1277, 1279, 1281, 1283, 1285, 1287, 1289, 1291, 1293, 1295, 1297, 1299, 1301, 1303, 1305, 1307, 1309, 1311, 1313, 1315, 1317];
 /** Fills the pack behind the window, as things taken off do. */
@@ -393,7 +493,7 @@ const CELLS = {
       setStage(f, "desert_treasure_ii", 7);
       f.player.setAttribute("desert-treasure-ii:sucellus-captain-accepted", true);
       await f.connection.dispatch([{ type: "object_option", id: 49513, x: 2926, y: 10354, clickType: 1 }]);
-      h.ticks(f, 6);
+      h.ticks(f, PRISON_WAY_IN);
       f.player.needsPlacement = false;
       f.player.moveTo(f.player.getPrivateArea().tile(40, 12, 2));
       h.tick(f);

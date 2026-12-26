@@ -225,8 +225,10 @@ exit portal).
   41; dropping it without runes prints the captured 2000 law, earth and water refusal (4260 tick
   45). Adding Boat needs Pandemonium and Magic 67 (Wiki). New destinations cost 1,000x
   the spell's runes from the inventory on Done and need its Magic level, removing refunds
-  nothing, and a nexus holds 4, 8 or 41 (Wiki). Using Teleport to Boat or Last Boat from the
-  nexus is not in any local or public recording, so a pick still has no landing.
+  nothing, and a nexus holds 4, 8 or 41 (Wiki). Boat opens the boat selection and
+  Last Boat goes straight to a boat, the player's own even in another player's house; the player
+  leaves the house for its dock at once. Neither is in any local or public recording: the boats and
+  refusals are the Teleport to Boat spell's (Wiki). Scry Mode doesn't show them.
 - Older saves' destination lists on the nexus become the player's slots.
 - **Remove** (building mode) first opens a message box, "Warning: If you remove this nexus you
   will have to pay for your upgrades and teleports to be used again." (rsprox recording 2904 on
@@ -303,12 +305,12 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
     repair armour."; tick 884, Torag's hammers on the bench give "That can't be repaired.".
   - From the Wiki: the skill, experience and success chart (low/high) of each find and the
     furniture that repairs it (Broken arrow, Broken staff, Rusty sword, Damaged armour, Broken
-    armour), the results and their weights from the same pages' drop tables, and every result
+    armour, Whetstone: the whetstone, `poh_repair_2`, mends arrows, staves and swords), the results and their weights from the same pages' drop tables, and every result
     and break line (Transcript:Armour stand).
   - Not recorded: the seq and sound for anything but the bench's arrow (staves, swords, armour,
-    and every repair on the stand reuse them), the break line's plain message box, and the line
-    for a rusty sword on the bench (the code gives it the armour line). The Wiki also lists the
-    whetstone (`poh_repair_2`) for arrows, staves and swords; it does not repair them here.
+    and every repair on the whetstone and the stand reuse them), the break line's plain message
+    box, the line for a rusty sword on the bench (the code gives it the armour line), and what the
+    whetstone says to anything it can't mend (nothing of its own here).
 - **Larders, shelves:** "Select an option", four at a time with More... (captures; contents
   from the Wiki). The shelves' cup is from captures (the Wiki's table leaves it out).
 - **Barrels:** a beer glass on a barrel fills it, with the barrel's pour animation.
@@ -614,9 +616,16 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
 - **Hangman:** the Wiki's words, single letters or up to five with Guess, a piece of armour
   (armour1-10) per wrong guess, turns, and the captured word and winner messages. The
   no-winner ending is ours.
-- **Elemental balance:** strike to surge spells move the orb 1-5 shades towards their element
-  (Wiki), shown as the cache's colour and brightness NPCs; runes from the inventory only.
-  Turning it white wins. How unbalanced it starts is ours.
+- **Elemental balance:** Activate plays area sound 975 range 5 and `elemental_orb_opens`, and
+  the orb is out on the same tick as "Offer the prize for this game?" (rsprox 2745 tick 2427).
+  Strike to surge spells move the orb 1-5 shades towards their element (Wiki), shown as the
+  cache's colour and brightness NPCs; runes from the inventory only. A shade that does not
+  balance it plays no sphere sound. Turning it white plays 973 and 974, `elemental_orb_closes`,
+  and "You have put the sphere in perfect balance!"; the orb despawns 3 ticks later (2746 ticks
+  9124-9127). Banish asks "Banish the sphere?" Yes|No; Yes plays 974 and `elemental_orb_closes`,
+  and the orb despawns 3 ticks later (2745 ticks 2444-2448). The close timer belongs to the
+  house, so a guest leaving does not leave the furniture hidden. A prize answer from a finished
+  round does not mark the next round. How unbalanced it starts is ours.
 - **Attack stones:** Set-up, Hit; the stone cracks by crush/stab/slash damage, "Fragments of stone
   hit you in the face!", "You shatter the stone!" (captures); 2.5% experience, none in Hitpoints
   (Wiki). Most damage wins.
@@ -824,7 +833,9 @@ a blue 0. Ours: at 2 hitpoints it takes 1, as no recording touches at 2.
   Magic cages add `poh_magic_cage_lesser` or `poh_magic_cage_greater` and four
   `poh_inviswall_active` walls; Release takes them off, while Drop into oubliette and
   Expel from house leave the circle up (2873 ticks 1139-1142 and 1209; 2859 ticks 2269
-  and 2320). The circle is a 2x2 loc, drawn from its south-west tile so it sits on the
+  and 2320). Each type-2 corner wall blocks only two edges, so the raised cage also seals
+  every floor edge whose neighbour is outside the 2x2; Release takes that seal off with the
+  walls. The circle is a 2x2 loc, drawn from its south-west tile so it sits on the
   trapdoors. Live packets place that loc on the north-west tile (2873 tick 1139).
   Release, Drop, Expel and a Teleport pick pull the lever again (2873 ticks 1142 and 1209;
   2859 ticks 787, 2269 and 2320; 2857 tick 1899). Cancel on the steel cage closes the menu
@@ -1322,6 +1333,24 @@ Wiki:
   "Repeat last task?" with "<kind>: N x <item>" while the item is still where the task takes
   it from; else the servant's greeting (or "You rang" from the bell) and the menu
   "Serve... / Go to the bank... / Go to the sawmill... / Greet guests / You're fired".
+  Hiring pays on the continue of "You're hired!" and the hired line then closes on one
+  continue (rsprox 305 ticks 111-112). The Chief servant's "Can I hire a servant?" answers
+  match the Wiki transcript and recording 2947.
+- The Demonic pacts demon butler scroll (Wiki transcript) is Read, then "Read and consume
+  the scroll." consumes it and says "You may change the Demon Butlers appearance by talking
+  to them inside your Player Owned House." A Demon butler whose owner has read it offers
+  Outfits. The Wiki lists Outfits as a sixth house option; the chatbox prompt holds five, so
+  the menu pages as three and "More options...", then the rest and "Previous options...".
+  That paging is the usual chatbox rule; no butler capture shows it. Outfit lines are the
+  Wiki's, including "chaning" and "You wish is my command", with sir, madam or neither from
+  the player's pronouns. Chatheads are ours. The Leagues VI form is NPC
+  `poh_servant_demon_leagues_6` (15711). Unlock and the worn outfit are also sent as varbits
+  `league_6_butler_unlocked` and `poh_demon_butler_cosmetics` (1 while that form is worn; the
+  worn value is inferred from the two-bit varbit, not captured). The house NPC is spawned as
+  the base Demon butler and the saved outfit is a transformation, so Default appearance returns
+  it to 229. Outfit address uses the player's pronoun choice. The Wiki marks both last outfit
+  lines as the end of the dialogue; one continue of "You wish is my command" or "Of course not
+  sir. Whatever you require." changes the outfit and closes the chatbox.
 - Fetch: the player's line, the bank PIN if not yet entered, the servant's reply, then the
   pages "Wooden planks..Mahogany planks", "Soft clay..Cloth", "Gold leaf..Magic housing
   stone", each ending in "More..." (the last back to the first).
@@ -1381,8 +1410,10 @@ Remove stays the usual furniture Remove. Manual play confirmed Read.
 Fireplaces (`Fireplaces`): Light on a clay, limestone or marble fireplace, including a
 goblin-decorated limestone or marble one, needs ordinary logs and a tinderbox. Building mode
 refuses with "You can't light the fire in building mode." (rsprox.net 261 ticks 84/86, rev
-229, world 367, activity `-`; 262 the same day). Using teak logs or a tinderbox on the
-fireplace says "Only ordinary logs can be used to light the fireplace." (261). A successful
+229, world 367, activity `-`; 262 the same day). Using teak logs on the fireplace says "You don't have any normal logs to light a fire with."
+Light with no normal logs says the same line, and Light with normal logs but no tinderbox
+says "You need a tinderbox to light the fire." (live confirmation). Using a tinderbox on the
+fireplace still says "Only ordinary logs can be used to light the fireplace." (261). A successful
 Light plays `poh_fireplace_light`, consumes one ordinary logs, plays synth 2596, then about
 five ticks later spam "You light the fireplace.", draws the lit loc (plain loc + 1, or the
 decorated loc + 1) and gives 80 Firemaking (262 ticks 151-158 limestone 6782 to 6783; 261
@@ -1390,8 +1421,7 @@ ticks 386-391 decorated 40774 to 40775). The tinderbox stays. Recorded burns las
 131 ticks; ours last 100-139 ticks (Wiki: 1-2 minutes). The Wiki furniture pages give 80
 Firemaking; the general Fireplace page's "equivalent to burning logs" (ordinary logs 40)
 disagrees with the recordings, and the recordings win. Clay lighting follows the same Light
-option and Wiki clay page; no separate clay Light capture. Not recorded, so not given a
-made-up line: Light with no logs or no tinderbox (the click consumes nothing). Wiki, not
+option and Wiki clay page; no separate clay Light capture. Wiki, not
 captured here: marble goes out in building mode; any fireplace goes out when the house is
 empty. A guest leaving while others remain keeps the fire. Manual play confirmed lighting.
 
@@ -1416,7 +1446,6 @@ currently allowed. Manual play confirmed the swarm.
 ## Not done yet
 
 - League hall Spin-globe and statue Inspect.
-- Fireplace Light with missing logs or a missing tinderbox has no recorded refusal line.
 - The spice rack's build menu text: live shows "Spice rack|Teak plank: 3<br>Soft clay: 6<br>4 dose
   spice shaker<br>of each colour" (captures). Ours lists the cache name and its first four materials.
 - Fish trophy experience the Wiki doesn't list (haddock and orangefin on teak use the

@@ -63,7 +63,19 @@ let core;
 /** Clam npc -> `{ left, walking, placing }`: its ticks to go, and the players whose hand is on its way to it. */
 const clams = new Map();
 
-const held = (player) => player.getAttribute(ATTRIBUTE) ?? null;
+/**
+ * The item in the player's clam, or null. A damaged save must not lock the clam, and the player did give an item: without
+ * its value they get the smallest pearl, and without its time the next clam has it ready (ours).
+ */
+function held(player) {
+  const item = player.getAttribute(ATTRIBUTE);
+  if (!item) return null;
+  const { value, placedAt, ripe } = item;
+  const knownValue = Number.isFinite(value) && value >= 0;
+  const knownTime = Number.isFinite(placedAt) && placedAt <= Date.now() + HOUR_MS;
+  if (knownValue && knownTime && typeof ripe === "boolean") return item;
+  return { value: knownValue ? value : 0, placedAt: knownTime ? placedAt : 0, ripe: ripe === true };
+}
 const stateOf = (player) => {
   const item = held(player);
   return !item ? OPEN : item.ripe ? PEARL : CLOSED;

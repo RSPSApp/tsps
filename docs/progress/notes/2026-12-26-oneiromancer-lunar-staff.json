@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Lunar Diplomacy",
+  "note": "2026-12-26, branch fix/oneiromancer-lunar-staff: once the quest is done the Oneiromancer sells a lost Lunar staff for 30,000 coins and then each other lost Lunar piece at the Wiki's price (Wiki, Oneiromancer and Transcript:Oneiromancer), in her own talk and in her Dream Mentor and Dragon Slayer II menus. She always said the player had too few coins, and after the quest she made no offer at all. A piece carried, worn, banked or in the house's costume room is not lost. No recording has this talk. Verified by server/tests/oneiromancer-lunar-sales.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/lunardiplomacy/Sales.LunarDiplomacy.js",
+    "server/tests/oneiromancer-lunar-sales.test.cjs"
+  ]
+}

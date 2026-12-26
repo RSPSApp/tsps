@@ -48,7 +48,7 @@ These come from a survey of every placed object in the cache with a climb option
   - No source found for where they lead, though players come by: the watchtowers of Pest Control (14296) and Last Man Standing (29092) and the stairs in the Theatre of Blood's treasure room (32995).
   - No source either for two flights on the ships of Dragon Slayer II's sea battle (16945). Nothing lies above them on the map.
   - The raid or quest answers the click itself while a player is in it: the first room's steps in the Chambers of Xeric (29778 and 49999) and the ladder in Movario's base (53892).
-  - No way in on this server: an unused copy of the Castle Wars map (4417 to 4420), the 2025 Easter event (56253), a second copy of the Curse of Arrav tomb (55786 at 3765,4713) and a cave beside the skavids' (2825).
+  - No way in on this server: an unused copy of the Castle Wars map (4417 to 4420), the 2025 Easter event (56253) and a cave beside the skavids' (2825).
 
 ## Animation and timing
 

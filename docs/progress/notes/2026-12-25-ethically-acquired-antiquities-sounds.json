@@ -1,4 +1,0 @@
-{
-  "item": "Quests/Ethically Acquired Antiquities",
-  "note": "2026-12-25, branch fix/ethically-acquired-antiquities-rsprox-parity: Artima's three stitches sound 2591 (rsprox.com 8904ca58 t608-616, caac6192 t26063-26071, rsprox.net 1695 t7357-7365), picking the curator's pocket sounds 2581 with delay 10 (t1077, t26395, t7605), and the storeroom door's message is a filtered one (t1090, t26404, t7618)."
-}

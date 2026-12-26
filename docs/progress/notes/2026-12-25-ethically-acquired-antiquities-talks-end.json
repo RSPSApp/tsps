@@ -1,4 +1,0 @@
-{
-  "item": "Quests/Ethically Acquired Antiquities",
-  "note": "2026-12-25, branch fix/ethically-acquired-antiquities-rsprox-parity: a talk of the quest ends when its player is moved, dies or is in a forced move, and when another chatbox, a main interface, a make menu or a prompt comes over it; nothing more of it follows, and what came stays. Ours: no public recording has a talk cut short."
-}

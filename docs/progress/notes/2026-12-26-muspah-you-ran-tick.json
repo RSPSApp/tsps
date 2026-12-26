@@ -1,0 +1,8 @@
+{
+  "item": "Bosses/Phantom Muspah",
+  "note": "2026-12-26, branch fix/muspah-you-ran-tick: the two \"You ran.\" lines (Phantom Muspah Manipulator, Can't Escape) come two ticks after the first step with Run on, as recorded (rsprox.net 227/1762, a Leagues V world), instead of one. A step taken just before the Muspah falls still fails both. Verified by server/tests/phantom-muspah-combat-achievements.test.cjs. Task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/bosses/phantommuspah/CombatAchievements.PhantomMuspah.js",
+    "server/tests/phantom-muspah-combat-achievements.test.cjs"
+  ]
+}

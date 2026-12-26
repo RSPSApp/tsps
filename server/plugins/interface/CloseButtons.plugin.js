@@ -9,6 +9,7 @@ const CLOSE_BUTTONS = [
   "warguild_defence:close", // 410:3
   "warguild_dummy:close", // 412:18
   "ballot:close", // 928:4, the poll window
+  "coa_tablet_1:close", "coa_tablet_2:close", "coa_tablet_3:close", "coa_tablet_4:close", // 904, 901, 899, 902:3, The Curse of Arrav
 ];
 
 function closeButtonIds(api) {

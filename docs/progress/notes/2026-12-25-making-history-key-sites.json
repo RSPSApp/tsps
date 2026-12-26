@@ -1,4 +1,0 @@
-{
-  "item": "Quests/Making History",
-  "note": "2026-12-25, branch fix/making-history-rsprox-parity: The Enchanted Key's treasures come up, and its readings change, where rsprox.com ba7ba008e2e84947a5ee401cb30b2ea4 (revision 243, all eleven sites, ticks 4245-6130) has them: five sites move one to three squares (Chebyshev) off the Wiki's pin (Rellekka, South Ardougne, south of Falador, Lumbridge Swamp, Mudskipper Point), where digs that found the treasure live found nothing here, and the cuts are the Wiki's present ones (29, 59, 119, 499). The readings leave 17..42, 59, 115..122 and 451..504 untested."
-}

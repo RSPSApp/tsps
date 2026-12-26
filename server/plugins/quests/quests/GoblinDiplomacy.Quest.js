@@ -1,10 +1,12 @@
 /**
  * Goblin Diplomacy, as live plays it: revision 242 capture 20261112T150929-5ab63b4 (the whole quest:
  * the start, the orange, blue and brown fittings and the reward) and the OSRS Wiki transcript.
- * The capture facts are in docs/quests/goblin-diplomacy/README.md.
+ * The capture facts are in docs/quests/goblin-diplomacy/README.md; the journal is ../goblindiplomacy/Journal
+ * (other-submissions/20261016T082141's pages and the Wiki's).
  */
 const CameraShake = require("../../interface/CameraShake.plugin");
 const { createQuestScenes } = require("../QuestScenes");
+const { journalLines } = require("../goblindiplomacy/Journal.GoblinDiplomacy");
 
 module.exports = function registerGoblinDiplomacyQuest(api) {
   const { Skill, Location, Animation, ItemStatementDialogue, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers, CacheDefinitions } = api.core;
@@ -32,6 +34,7 @@ module.exports = function registerGoblinDiplomacyQuest(api) {
   const BLUE_GOBLIN_MAIL_ITEM_ID = ItemIdentifiers.BLUE_GOBLIN_MAIL;
   const GOBLIN_MAIL_ITEM_ID = ItemIdentifiers.GOBLIN_MAIL;
   const GOLD_BAR_ITEM_ID = ItemIdentifiers.GOLD_BAR;
+  const BLUE_DYE_ITEM_ID = ItemIdentifiers.BLUE_DYE;
 
   const GOBLIN_MAIL_CRATE_LOC_IDS = new Set([
     ObjectIdentifiers.CRATE_139,
@@ -142,42 +145,12 @@ module.exports = function registerGoblinDiplomacyQuest(api) {
   }
 
   function buildJournal(player, questHandle) {
-    const stage = questHandle.getStage(player);
-    if (stage >= STAGE_COMPLETE) {
-      return [
-        "<str>I helped the Goblin Generals choose brown armour.</str>",
-        "<str>The goblins have stopped arguing about colours.</str>",
-        "",
-        "<col=ff0000>QUEST COMPLETE!</col>",
-      ];
-    }
-    if (stage >= STAGE_BLUE_REJECTED) {
-      return [
-        "<str>The generals rejected orange and blue armour.</str>",
-        "They now want to try the original <col=800000>brown goblin mail</col>.",
-      ];
-    }
-    if (stage >= STAGE_ORANGE_REJECTED) {
-      return [
-        "<str>The generals rejected orange armour.</str>",
-        "They now want a suit of <col=800000>blue goblin mail</col>.",
-      ];
-    }
-    if (stage >= STAGE_STARTED) {
-      return [
-        "The Goblin Generals want a suit of",
-        "<col=800000>orange goblin mail</col> to test on Grubfoot.",
-        "Goblin mail can be found in crates around the village.",
-        "<col=800000>Aggie</col> in Draynor Village knows about dyes.",
-      ];
-    }
-    return [
-      "I can start this quest by speaking to either",
-      "<col=800000>Goblin General</col> in the hut at",
-      "<col=800000>Goblin Village</col>.",
-      "",
-      "There aren't any requirements for this quest.",
-    ];
+    return journalLines(questHandle.getStage(player), {
+      orangeMail: has(player, ORANGE_GOBLIN_MAIL_ITEM_ID),
+      blueMail: has(player, BLUE_GOBLIN_MAIL_ITEM_ID),
+      goblinMail: has(player, GOBLIN_MAIL_ITEM_ID),
+      blueDye: has(player, BLUE_DYE_ITEM_ID),
+    });
   }
 
   function reward(player) {
@@ -613,6 +586,7 @@ module.exports = function registerGoblinDiplomacyQuest(api) {
     // The scroll shows the goblin armour (questscroll:quest_model, tick 290).
     scrollItemId: GOBLIN_MAIL_ITEM_ID,
     buildJournal,
+    journalAsSent: true,
     onReward: reward,
   });
 

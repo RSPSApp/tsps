@@ -85,7 +85,7 @@ function dropLoot({ killer, npc, npcId }) {
     Revenants.api.emitCustomEvent("npc-drops:generated", { player, npc, npcId, drops, handled: false });
   }
   if (drops.length > 0) {
-    Revenants.api.emitCustomEvent("npc-drops:place", { player, drops, location: npc.getLocation().clone(), npcId });
+    Revenants.api.emitCustomEvent("npc-drops:place", { player, npc, drops, location: npc.getLocation().clone(), npcId });
   }
   // "Valuable drop: Larran's key (138,506 coins)" (rsprox 3395 tick 539), which Deadman's roll above already brings.
   if (!deadman) Revenants.api.emitCustomEvent("drops:notices", { player, drops });

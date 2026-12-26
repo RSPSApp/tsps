@@ -1,4 +1,0 @@
-{
-  "item": "Quests/Recruitment Drive",
-  "note": "2026-12-24, branch review/recruitment-drive-r2: the fox, the chicken and the grain are worn, and gone from their pile, the tick after the player reaches it; the sound and rd_room1_initiated come first (rsprox.com 832af650e6ca474db5aba69fa37c5778 t5420-5421, t5494-5495, t5516-5517 and t5545-5546, 413f63545a9a43f68cd884ee46c17681 t978-979). Before, all came on one tick. Ours: a player who walks off on that tick leaves it on its pile (no public recording)."
-}

@@ -1,9 +1,0 @@
-{
-  "item": "Quests/Making History",
-  "note": "2026-12-25, branch fix/making-history-rsprox-parity: The talks, boxes and menus of the quest went on for a player who had been moved, was teleporting, in a forced move or dead, or who had another box or window up: progress, items and the completion came all the same. They now end there and leave what has come in their place. The tour of the outpost and the two black screens play inside the talk, hold its clicks, and let the player go however they end. Ours: no public recording continues such a line.",
-  "implementedIn": [
-    "server/plugins/quests/makinghistory/Talk.MakingHistory.js",
-    "server/plugins/quests/makinghistory/Cutscene.MakingHistory.js",
-    "server/tests/making-history-parity.test.cjs"
-  ]
-}

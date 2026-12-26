@@ -21,6 +21,9 @@ Listed in the PR index only; no native playthrough recorded.
   from the boat (a quest-placed 58405 "Open" crate; the deck answered "I can't do that from
   here!"). Fixed in [#7670](https://github.com/RSPSApp/tsps/pull/7670): it is sea charting's drink crate (59283
   "Pry-open", rsprox 3455).
+- **fixed** The journal was our own text (one invented page per state). It now uses the pages
+  rsprox 3455 sends at stages 5, 10, 15, 20, 25 and 30; no page was recorded before stage 5 or
+  after completion, so those keep our wording (the completed page leaves out the last part).
 
 ## Runs
 

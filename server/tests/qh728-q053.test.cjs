@@ -275,7 +275,6 @@ function setup() {
     groundItems, xp, variant, condition, line, choice, action, object, onObject, onNpc, useItems,
     playNote,
     emit: (name, event) => api.emitCustomEvent(name, event),
-    drink: (itemId) => itemActions.get('Shrink-me-quick').Drink({ player, itemId }),
     setLocation(x, y, z = 0) { location = new core.Location(x, y, z); },
     getLocation: () => location,
     setFull(value) { full = value; },
@@ -381,13 +380,9 @@ function routeToCompletion(h) {
   assert.equal(h.itemAmounts.get(I.SHRINK_ME_QUICK), 2);
   assert.equal(h.itemAmounts.get(I.SHRUNK_OGLEROOT) ?? 0, 0);
 
-  // Drink one potion in the house; the transcript action enters the mouse hole.
-  h.setLocation(2903, 3466, 0);
-  h.drink(I.SHRINK_ME_QUICK);
-  assert.equal(h.itemAmounts.get(I.SHRINK_ME_QUICK), 1, 'the second potion is kept for the beanstalk');
-  h.action(N.MIAZRQA, 'i7lDh5');
-  assert.deepEqual([h.getLocation().getX(), h.getLocation().getY(), h.getLocation().getZ()],
-    [MOUSE_HOLE_ENTRY.x, MOUSE_HOLE_ENTRY.y, MOUSE_HOLE_ENTRY.z]);
+  // One potion is drunk on the way into the mouse hole, a scene that shrink-me-quick.test.cjs plays; the second is for the beanstalk.
+  h.itemAmounts.set(I.SHRINK_ME_QUICK, 1);
+  h.setLocation(MOUSE_HOLE_ENTRY.x, MOUSE_HOLE_ENTRY.y, MOUSE_HOLE_ENTRY.z);
 
   // Nail climbs mirror the player one plane at a time.
   h.setLocation(2282, 5543, 0);

@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Shadows of Custodia",
-  "note": "2026-12-25, branch fix/shadows-of-custodia-rsprox-parity: the den's and the town's song, and the note of a new track, come as the screen fades back in, where they came with the move behind the dark. Existing task statuses unchanged.",
-  "implementedIn": [
-    "server/tests/shadows-of-custodia-scene-exits.test.cjs"
-  ]
-}

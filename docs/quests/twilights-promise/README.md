@@ -126,7 +126,8 @@ name a recording by its first eight characters.
   carry them off, speak to them there or leave its box up, and the aftermath's last lines, continued from anywhere,
   completed the quest. A step away from Renu while she eats, or the feed dropped, leaves her to feed again. No line, box or
   menu of the quest's talks goes on for a player moved away from it: Itzla's offer of The Heart of Darkness could be
-  taken from anywhere. Ours (no public recording).
+  taken from anywhere. Only what is read from this quest's own page counts: its people's talks in other quests, such as
+  Itzla's in Children of the Sun, go on through a scene that moves the player. Ours (no public recording).
 - **fixed** While a scene holds the player, Escape, the run orb, the side tabs and the world do nothing. Each closed the open
   line, and in the judgement and the aftermath the player stayed there until a relog. A line closed with nothing in its
   place comes again. Ours (no public recording), as in the other quests' scenes (`holdSceneClicks`).

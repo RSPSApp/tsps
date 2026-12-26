@@ -64,8 +64,8 @@ function claim(api, player) {
   }
   settle(tradeables);
   if (tradeables) record(api, player, TRADEABLES_COMPLETION);
-  Previous.unlockPrevious(api, player);
   EventEnding.received(api, player, list.filter(row => row.cosmetic).map(row => row.id));
+  Previous.unlockPrevious(api, player);
   EventEnding.completed(player, rewards);
   return true;
 }

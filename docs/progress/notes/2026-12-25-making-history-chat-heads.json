@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Making History",
-  "note": "2026-12-25, branch fix/making-history-rsprox-parity: The 158 recorded lines of the quest's talks each have their recorded chat animation instead of the default one, Droalak, Melina and King Lathas the head of their multinpc, and Jorral's line before the tour its break (rsprox.com 577cff7c3c554709a8a85bb1017992dc, 98a0c03b270e49ae9ebe7c38440a82ff, d189294a39d94941a9b860579e1b0b0b and three part-way recordings, which agree on every line).",
-  "implementedIn": [
-    "server/plugins/quests/makinghistory/ChatHeads.MakingHistory.js",
-    "server/plugins/quests/makinghistory/data/chatheads.json"
-  ]
-}

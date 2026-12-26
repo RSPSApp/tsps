@@ -1,13 +1,13 @@
 // Run after `yarn build`: node --test tests/swan-song-gaps.test.cjs
 //
-// The Swan Song gaps closed from the Wiki and the transcript page: fresh
-// monkfish take level 62 Fishing and pay 1 XP (Wiki "Fresh monkfish"), Arnold
-// refuses bank/trade/collect and the colony poll booth and deposit box refuse
-// during the quest (transcript variants), the Wise Old Man casts Saradomin
-// Strike in the eight-troll battle (Wiki) as the one Wise Old Man his player
-// sees, and leaves (varbit 60, ours) after his transcript line asking for Herman;
-// the Wave emote stage direction is performed. No recording plays the quest (936 rev235 has
-// it complete at login), so the cutscene camera work stays unimplemented.
+// The Swan Song gaps closed from the Wiki, the transcript page and recording 976020
+// (rev 243): fresh monkfish take level 62 Fishing and pay 1 XP (Wiki "Fresh
+// monkfish"), Arnold refuses bank/trade/collect and the colony poll booth and
+// deposit box refuse during the quest (transcript variants), the Wise Old Man
+// casts Saradomin Strike in the eight-troll battle (Wiki, recording) as the one
+// Wise Old Man his player sees, his kills count toward the eight, and he leaves
+// (varbit 60, recorded) as his line asking for Herman opens; the Wave emote
+// stage direction is performed.
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
@@ -16,6 +16,10 @@ const { PluginManager } = require("../dist/plugins/PluginManager");
 const [NET, FRESH_MONKFISH] = [303, 7942];
 const SPOT = { id: 13477, x: 2311, y: 3696 };
 const DEPOSIT_BOX = { id: 29104, x: 2330, y: 3686 };
+const POLL_BOOTH = { id: 26813, x: 2329, y: 3693 };
+const COINS = 995;
+const VARBIT_SWAN_SONG = 2098;
+const BLOOD_RUNE = 565;
 const ARNOLD = 4293;
 const HERMAN = 4291;
 const SEA_TROLL = 4308;
@@ -66,16 +70,21 @@ test("Arnold refuses bank and trade while the quest runs", async (t) => {
   assert.ok(trade.some((line) => line.includes("I not have spare stuff to trade")), trade.join("\n"));
 });
 
-test("the colony deposit box refuses during the quest", (t) => {
-  const f = h.actor(t, { at: [2330, 3688, 0], stage: 65, done: [] });
-  PluginManager.emitObjectInteraction({
-    player: f.player, ...mapObject(DEPOSIT_BOX.id, DEPOSIT_BOX.x, DEPOSIT_BOX.y), clickType: 1, handled: false,
+test("the colony deposit box and poll booth refuse during the quest, item uses included", async (t) => {
+  const f = h.actor(t, { at: [2330, 3688, 0], stage: 65, done: [], items: [COINS] });
+  const refused = () => f.messages.filter((m) => m.text.includes("instead of trying to deposit items")).length;
+  await h.clickObject(f, DEPOSIT_BOX.id, [DEPOSIT_BOX.x, DEPOSIT_BOX.y]);
+  h.ticks(f, 3);
+  assert.equal(refused(), 1, JSON.stringify(f.messages));
+  await h.dispatch(f, {
+    type: "item_on_object", objectId: DEPOSIT_BOX.id, x: DEPOSIT_BOX.x, y: DEPOSIT_BOX.y,
+    itemId: COINS, slot: 0, widgetId: 149 << 16,
   });
   h.ticks(f, 3);
-  assert.ok(
-    f.messages.some((m) => m.text.includes("focus your attention on that instead of trying to deposit")),
-    JSON.stringify(f.messages)
-  );
+  assert.equal(refused(), 2, JSON.stringify(f.messages));
+  assert.equal(f.player.getInventory().getAmount(COINS), 1, "nothing was deposited");
+  const poll = await h.converse(f, () => h.clickObject(f, POLL_BOOTH.id, [POLL_BOOTH.x, POLL_BOOTH.y]));
+  assert.ok(poll.some((line) => line.includes("That thing broken")), poll.join("\n"));
 });
 
 /** The battle at login, with the world's queued spawns in it; the player's own Wise Old Man and trolls. */
@@ -102,6 +111,73 @@ test("the Wise Old Man casts Saradomin Strike in the eight-troll battle", (t) =>
   assert.ok(f.player.getAttribute("quest.swan_song.wom-casts-left") < 10, "casts were spent");
 });
 
+test("trolls the Wise Old Man kills alone count toward the eight", (t) => {
+  const random = Math.random;
+  t.after(() => { Math.random = random; });
+  Math.random = () => 0.99; // no splash; each strike lands 45
+  const { f, own } = battle(t, [2344, 3656, 0]);
+  const left = () => f.player.getAttribute("quest.swan_song.trolls-left");
+  for (let i = 0; i < 100 && left() === 8; i++) h.tick(f);
+  assert.equal(left(), 7, "his kill counts, with no player killer");
+  // Those out of his reach (Ours, ten tiles from where he stands) die by other means; he finishes the rest.
+  for (const troll of own(SEA_TROLL)) {
+    const at = troll.getLocation();
+    if (Math.max(Math.abs(at.getX() - 2344), Math.abs(at.getY() - 3660)) > 8 && troll.getHitpoints() > 0) troll.setHitpoints(0);
+  }
+  for (let i = 0; i < 300 && left() > 0; i++) h.tick(f);
+  assert.equal(left(), 0, "his last kill ends the battle");
+  const sent = f.calls.filter((c) => c.name === "sendVarbit" && c.args[0] === VARBIT_SWAN_SONG);
+  assert.equal(sent.at(-1)?.args[1], 55, JSON.stringify(sent.map((c) => c.args[1])));
+});
+
+test("his fight is as recorded: a cast every 5 ticks, splashes cost none, then the message and stones", (t) => {
+  // rsprox_transcripts/243/976020.txt: casts 1609, 1614, ...; splash graphic 85; message at 1669; human_throw + 663 from 1674.
+  const random = Math.random;
+  t.after(() => { Math.random = random; });
+  Math.random = () => 0; // a splash
+  const { f, own } = battle(t, [2344, 3656, 0], { "quest.swan_song.trolls-left": 8, "quest.swan_song.wom-casts-left": 1 });
+  const [wom] = own(WISE_AMBUSH);
+  let tick = 0;
+  const seen = [];
+  const animate = wom.performAnimation.bind(wom);
+  wom.performAnimation = (a) => { seen.push({ tick, anim: a.getId() }); return animate(a); };
+  const graphic = wom.performGraphic.bind(wom);
+  wom.performGraphic = (g) => { seen.push({ tick, gfx: g.getId() }); return graphic(g); };
+  const step = (n) => { for (let i = 0; i < n; i++) { tick++; h.tick(f); } };
+  const casts = () => f.player.getAttribute("quest.swan_song.wom-casts-left");
+  for (let i = 0; i < 20 && !seen.some((s) => s.anim === 811); i++) step(1);
+  const first = seen.find((s) => s.anim === 811)?.tick;
+  assert.ok(first, JSON.stringify(seen));
+  assert.equal(casts(), 1, "a splash costs no cast");
+  Math.random = () => 0.99;
+  step(5);
+  assert.ok(seen.some((s) => s.anim === 811 && s.tick === first + 5), JSON.stringify(seen));
+  assert.equal(casts(), 0);
+  assert.ok(f.messages.some((m) => m.text === "The Wise Old Man has run out of runes!"), JSON.stringify(f.messages));
+  step(5);
+  assert.ok(seen.some((s) => s.anim === 385 && s.tick === first + 10), JSON.stringify(seen));
+  assert.ok(seen.some((s) => s.gfx === 663 && s.tick === first + 10), JSON.stringify(seen));
+});
+
+test("he takes a rune only while trolls remain", async (t) => {
+  const use = (f, npc) => h.dispatch(f, {
+    type: "item_on_npc", targetIndex: npc.getIndex(), itemId: BLOOD_RUNE, slot: 0, widgetId: 149 << 16,
+  });
+  const fighting = battle(t, [2344, 3658, 0], { "quest.swan_song.trolls-left": 8, "quest.swan_song.wom-casts-left": 0 });
+  fighting.f.player.getInventory().add(new h.core.Item(BLOOD_RUNE, 2), false);
+  await use(fighting.f, fighting.own(WISE_AMBUSH)[0]);
+  h.ticks(fighting.f, 2);
+  assert.equal(fighting.f.player.getInventory().getAmount(BLOOD_RUNE), 1);
+  assert.equal(fighting.f.player.getAttribute("quest.swan_song.wom-casts-left"), 1);
+  const done = battle(t, [2345, 3653, 0], { "quest.swan_song.trolls-left": 0, "quest.swan_song.wom-casts-left": 0 });
+  done.f.player.getInventory().add(new h.core.Item(BLOOD_RUNE, 2), false);
+  const tunnel = h.spawn(done.f, TUNNEL_WOM, [2345, 3651, 0]);
+  await use(done.f, tunnel);
+  h.ticks(done.f, 2);
+  assert.equal(done.f.player.getInventory().getAmount(BLOOD_RUNE), 2, "kept once the trolls are dead");
+  assert.equal(done.f.player.getAttribute("quest.swan_song.wom-casts-left"), 0);
+});
+
 test("he does not fight while his player is away from the battle", (t) => {
   const { f, own } = battle(t, [2355, 3670, 0]);
   h.ticks(f, 12);
@@ -118,9 +194,9 @@ test("a save from before he fought starts him with ten casts; none once the trol
 });
 
 test("the player sees one Wise Old Man in the battle, and he answers it", async (t) => {
-  // From the tunnel's side of the fence (y 3653), where he stands.
-  const { f, own } = battle(t, [2345, 3649, 0]);
-  const shared = h.spawn(f, TUNNEL_WOM, [2345, 3651, 0]); // the map's multinpc on the same tile
+  // On the battle side of the fence, where he stands (recorded); the map's multinpc waits by the tunnel.
+  const { f, own } = battle(t, [2344, 3658, 0]);
+  const shared = h.spawn(f, TUNNEL_WOM, [2345, 3651, 0]);
   const [actor] = own(WISE_AMBUSH);
   assert.ok(actor, "his fighting actor is there");
   assert.equal(shared.canBeObservedBy(f.player), false, "the shared one is hidden from the fighter");
@@ -138,17 +214,15 @@ test("the player sees one Wise Old Man in the battle, and he answers it", async 
   assert.ok(!f.said.some((s) => /Greetings/.test(s.text)), JSON.stringify(f.said));
 });
 
-test("the Wise Old Man goes (60) once he has asked for Herman, not before", async (t) => {
+test("the Wise Old Man goes (60) as his line asking for Herman opens", async (t) => {
   const f = h.actor(t, {
     at: [2345, 3664, 0], stage: 40, done: [],
     attributes: { "quest.swan_song.trolls-left": 0 },
   });
-  const sent = () => f.calls.filter((c) => c.name === "sendVarbit" && c.args[0] === 2098);
+  const sent = () => f.calls.filter((c) => c.name === "sendVarbit" && c.args[0] === VARBIT_SWAN_SONG);
   h.ticks(f, 3);
   assert.equal(h.stage(f), 55);
   assert.ok(h.shown(f)?.text.startsWith("Please go and tell Herman"), JSON.stringify(h.shown(f)));
-  assert.ok(!sent().some((c) => c.args[1] === 60), "still there while he speaks");
-  await h.converse(f, async () => {});
   assert.equal(sent().at(-1)?.args[1], 60, JSON.stringify(sent().map((c) => c.args[1])));
 });
 

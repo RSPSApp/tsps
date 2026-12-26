@@ -780,6 +780,44 @@ test("3063 t4513: a full pack cannot hold the fungus", async (t) => {
   assert.deepEqual(texts(f), ["You don't have enough inventory space to hold the fungus."]);
 });
 
+// --- The valve, the ghost and the lift ------------------------------------------------------------------
+
+const VALVE = 4924, VALVE_AT = [2808, 4496], VALVE_TILE = [2807, 4496], LIFT = 4938, LIFT_AT = [2807, 4492], LIFT_TILE = [2807, 4493];
+const bits = (f) => f.player.getAttribute(BITS);
+
+test("73c0ea1a t1327, 8904ca58 t2804: the key unlocks the valve and stays; a turn after that opens it; before it, it is locked", async (t) => {
+  const f = actor(t, { tile: VALVE_TILE, stage: 1, bits: BIT.heard, items: [I.ZEALOTS_KEY] });
+  await clickLoc(f, VALVE, VALVE_AT);
+  ticks(f, 2);
+  assert.deepEqual([texts(f), sounds(f), bits(f)], [["The valve seems to be locked in position. There is a small keyhole in the side."], [], BIT.heard | BIT.tried]);
+  clear(f);
+  await useOnLoc(f, I.ZEALOTS_KEY, VALVE, VALVE_AT);
+  ticks(f, 2);
+  assert.deepEqual([texts(f), sounds(f), count(f, I.ZEALOTS_KEY), varbit(f, 2393), varbit(f, POWERED_NOW)],
+    [["The key unlocks the valve.", "You open the valve. Water begins to flow through the lift mechanism."], [1541], 1, 1, 1]);
+  clear(f);
+  await clickLoc(f, VALVE, VALVE_AT);
+  ticks(f, 2);
+  assert.deepEqual([texts(f), sounds(f)], [["The valve is already open."], []]);
+  const g = actor(t, { tile: VALVE_TILE, stage: 5, bits: BIT.heard | BIT.valveUnlocked | BIT.depths | BIT.poweredOnce });
+  await clickLoc(g, VALVE, VALVE_AT);
+  ticks(g, 2);
+  assert.deepEqual([texts(g), sounds(g), varbit(g, POWERED_NOW)], [["You open the valve. Water begins to flow through the lift mechanism."], [1541], 1]);
+});
+
+const POWERED = BIT.heard | BIT.valveUnlocked | BIT.valveOpen;
+/** The descent by tick from the lift's move: the tile, the stance and what is said. */
+function descend(f, most = 9) {
+  const rows = [];
+  for (let k = 0; k <= most; k++) {
+    rows.push([at(f).join(), f.player.getRenderAnimations()?.[0] ?? null, texts(f).splice(0).join(" / ")]);
+    f.messages.length = 0;
+    h.tick(f);
+  }
+  return rows;
+}
+const SECOND = "...plunging you straight into the middle of a chamber flooded with water.";
+/** The clicks a client can make while a scene holds the player: each leaves the scene, the player and the box as they are. */
 const HELD_CLICKS = {
   Escape: { type: "interface_close" },
   "a walk": { type: "walk", worldX: 2700, worldY: 4500 },
@@ -790,6 +828,12 @@ const HELD_CLICKS = {
 };
 const HELD_SCENES = {
   "a cart's run": async (t) => Object.assign(await runCart(t), { runs: 9, done: (g) => h.shown(g)?.text.startsWith("I wonder if that cart") }),
+  "the swim": async (t) => {
+    const f = actor(t, { tile: LIFT_TILE, stage: 1, bits: POWERED, items: [I.GLOWING_FUNGUS] });
+    await clickLoc(f, LIFT, LIFT_AT);
+    until(f, () => at(f).join() === "2725,4456", "the lift");
+    return Object.assign(f, { runs: 3, done: (g) => at(g).join() === "2725,4452" });
+  },
 };
 for (const [scene, reach] of Object.entries(HELD_SCENES)) test(`held: ${scene} goes on through every click`, async (t) => {
   for (const [what, packet] of Object.entries(HELD_CLICKS)) {
@@ -802,4 +846,140 @@ for (const [scene, reach] of Object.entries(HELD_SCENES)) test(`held: ${scene} g
     until(f, () => f.done(f), `${what}: the end of it`, f.runs + 8);
     assert.equal(f.player.isTeleportingReturn(), false, what);
   }
+});
+
+const DESCENT = (first) => [["2725,4456", 777, first], ["2725,4456", 777, ""], ["2725,4455", 777, SECOND], ["2725,4454", 777, ""], ["2725,4453", 777, ""], ["2725,4452", null, ""],
+  ["2725,4452", null, ""], ["2725,4452", null, ""], ["2725,4452", null, ""], ["2725,4452", null, ""]];
+
+test("73c0ea1a t1349-1374, ade3a5a1 t1208-1233: the ghost of a player who catches the lift shuts the valve 25 ticks after he came, unheard", async (t) => {
+  const f = actor(t, { tile: [2802, 4517], stage: 1, bits: POWERED, items: [I.GLOWING_FUNGUS] });
+  moveTo(f, [2802, 4515]);
+  const ghost = () => [...h.core.World.getNpcs()].find((npc) => npc?.getId() === GHOST && npc.getOwner() === f.player);
+  until(f, ghost, "the ghost");
+  const from = f.tick;
+  ticks(f, 16);
+  moveTo(f, LIFT_TILE);
+  h.tick(f);
+  await clickLoc(f, LIFT, LIFT_AT);
+  clear(f);
+  until(f, () => at(f).join() === "2725,4456", "the lift");
+  assert.deepEqual([h.stage(f), sounds(f)], [5, [1610]]);
+  const rows = [];
+  let shut = null;
+  f.calls.length = 0;
+  for (let k = 0; k < 12; k++) { rows.push(...texts(f)); f.messages.length = 0; if (!(bits(f) & BIT.valveOpen)) shut ??= f.tick - from; h.tick(f); }
+  assert.equal(shut, 25);
+  assert.deepEqual(rows, ["You get in the lift. Now powered, the lift descends further into the mines...", SECOND]);
+  assert.ok(!sounds(f).includes(1541));
+});
+
+test("a ghost nobody outruns shuts the valve with a squeak and a line, 24 ticks after he came", async (t) => {
+  const f = actor(t, { tile: [2802, 4515], stage: 1, bits: POWERED });
+  const from = f.tick;
+  clear(f);
+  const shut = until(f, () => bits(f) !== undefined && !(bits(f) & BIT.valveOpen), "the valve", 40);
+  assert.ok(shut >= 20 && shut <= 24, `${shut}`);
+  assert.deepEqual([texts(f), sounds(f).includes(1541)], [["You hear the sound of a valve being turned."], true]);
+  assert.ok(f.tick > from);
+});
+
+test("73c0ea1a t1369-1374, ade3a5a1 t1225-1230, 8904ca58 t2843-2848, t4291-4296: down the lift and a swim ashore, the first time and later", async (t) => {
+  for (const [stage, extra, line] of [[1, 0, "You get in the lift. Now powered, the lift descends further into the mines..."], [8, BIT.depths | BIT.poweredOnce, "The lift descends further into the mines..."]]) {
+    for (const [id, tile, loc] of [[LIFT, LIFT_TILE, LIFT_AT], [4937, LIFT_TILE, [2807, 4494]]]) {
+      const f = actor(t, { tile, stage, bits: POWERED | extra, items: [I.GLOWING_FUNGUS] });
+      await clickLoc(f, id, loc);
+      until(f, () => at(f).join() === "2725,4456", "the lift");
+      // Recorded clicks into the water meanwhile lead nowhere.
+      await f.connection.dispatch([{ type: "walk", worldX: 2725, worldY: 4450 }]).catch(() => {});
+      assert.deepEqual(descend(f), DESCENT(line), `${id} at stage ${stage}`);
+      assert.deepEqual([h.stage(f), bits(f) & BIT.valveOpen, f.player.getMovementQueue().isMovementBlocked()], [Math.max(stage, 5), BIT.valveOpen, false]);
+    }
+  }
+});
+
+test("the descent soaks a tinderbox (Wiki), and a player taken out of the swim is let go at once", async (t) => {
+  const f = actor(t, { tile: LIFT_TILE, stage: 1, bits: POWERED, items: [I.GLOWING_FUNGUS, I.TINDERBOX] });
+  await clickLoc(f, LIFT, LIFT_AT);
+  until(f, () => at(f).join() === "2725,4456", "the lift");
+  ticks(f, 4);
+  assert.deepEqual([count(f, I.TINDERBOX), count(f, I.DAMP_TINDERBOX), texts(f).at(-1)], [0, 1, "The water soaks your tinderbox!"]);
+  for (const [way, leave] of Object.entries({ "moved away": WAYS_OUT["moved away"], dead: WAYS_OUT.dead })) for (const after of [0, 1, 2, 3, 4]) {
+    const g = actor(t, { tile: LIFT_TILE, stage: 1, bits: POWERED, items: [I.GLOWING_FUNGUS] });
+    await clickLoc(g, LIFT, LIFT_AT);
+    until(g, () => at(g).join() === "2725,4456", "the lift");
+    ticks(g, after);
+    clear(g);
+    leave(g);
+    const where = at(g);
+    ticks(g, 1);
+    assert.equal(g.player.getRenderAnimations(), null, `${way} after ${after}`);
+    if (way === "moved away") assert.equal(g.player.getMovementQueue().isMovementBlocked(), false, `${way} after ${after}`);
+    ticks(g, 2);
+    if (way === "moved away") assert.deepEqual(at(g), where, `${way} after ${after}: no stroke follows`);
+    assert.ok(!texts(g).includes(SECOND) || after >= 2, `${way} after ${after}`);
+  }
+});
+
+test("a logout before the water reaches the tinderbox soaks it all the same", async (t) => {
+  const f = actor(t, { tile: LIFT_TILE, stage: 1, bits: POWERED, items: [I.GLOWING_FUNGUS, I.TINDERBOX] });
+  await clickLoc(f, LIFT, LIFT_AT);
+  until(f, () => at(f).join() === "2725,4456", "the lift");
+  assert.equal(count(f, I.TINDERBOX), 1);
+  h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
+  assert.deepEqual([count(f, I.TINDERBOX), count(f, I.DAMP_TINDERBOX)], [0, 1]);
+});
+
+test("3063 t2488: the lift needs power the first time, the dark stairs need fungus", async (t) => {
+  const f = actor(t, { tile: LIFT_TILE, stage: 1, bits: BIT.heard, items: [I.GLOWING_FUNGUS] });
+  await clickLoc(f, LIFT, LIFT_AT);
+  ticks(f, 3);
+  assert.deepEqual([at(f), h.stage(f)], [LIFT_TILE, 1]);
+  const g = actor(t, { tile: LIFT_TILE, stage: 11, bits: BIT.depths | BIT.valveUnlocked | BIT.poweredOnce });
+  await clickLoc(g, LIFT, LIFT_AT);
+  until(g, () => at(g).join() === "2725,4456", "descent without fungus");
+  ticks(g, 5);
+  assert.deepEqual(at(g), [2725, 4452]);
+  moveTo(g, [2750, 4436]);
+  h.tick(g);
+  await clickLoc(g, 4971, [2746, 4436]);
+  until(g, () => chatbox(g) === 217, "dark stairs");
+  assert.match(h.shown(g).text, /^It's kind of dark down here/);
+  await finishBox(t, g);
+  ticks(g, 3);
+  assert.ok(at(g)[0] < 2800);
+});
+
+test("Haunted Mine stairs cannot start or skip an ineligible quest", async (t) => {
+  for (const [stage, bits, expected] of [[0, 0, 0], [1, 0, 1], [5, 0, 5], [5, BIT.depths, 7], [11, BIT.depths, 11]]) {
+    const f = actor(t, { tile: [2750, 4436], stage, bits, items: [I.GLOWING_FUNGUS] });
+    await clickLoc(f, 4971, [2746, 4436]);
+    until(f, () => at(f)[0] > 2800, "down the stairs");
+    assert.equal(h.stage(f), expected, "from stage " + stage + " with bits " + bits);
+  }
+});
+
+testWindowRelease("swim", async (t) => {
+  const f = await HELD_SCENES["the swim"](t);
+  ticks(f, 2);
+  return f;
+});
+
+test("leaving a swim cancels the queued stroke and any later soaking", async (t) => {
+  const f = await HELD_SCENES["the swim"](t);
+  h.tick(f);
+  moveTo(f, FAR);
+  h.tick(f);
+  f.player.getInventory().adds(I.TINDERBOX, 1);
+  WAYS_OUT["logged out"](f);
+  assert.equal(count(f, I.TINDERBOX), 1);
+  const g = await HELD_SCENES["the swim"](t);
+  ticks(g, 2);
+  const queue = g.player.getMovementQueue();
+  queue.stepWhileHeld(0, -1);
+  WAYS_OUT["in a forced move"](g);
+  const where = at(g);
+  h.tick(g);
+  g.player.setForceMovement(null);
+  ticks(g, 2);
+  assert.deepEqual(at(g), where);
 });

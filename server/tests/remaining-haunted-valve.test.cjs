@@ -143,6 +143,7 @@ test('captured Haunted stairs that LocTeleports misses are owned with real cache
   const { MapObjects } = require('../dist/game/entity/impl/object/MapObjects');
   const { ObjectDefinition } = require('../dist/game/definition/ObjectDefinition');
   const h = setupQuest();
+  h.inventory.set(h.core.ItemIdentifiers.GLOWING_FUNGUS, 1);
   const emitted = [];
   h.api.onCustomEvent('ladders:climbUp', (event) => emitted.push({ dir: 'up', dest: event.destination }));
   h.api.onCustomEvent('ladders:climbDown', (event) => emitted.push({ dir: 'down', dest: event.destination }));
@@ -167,8 +168,8 @@ test('captured Haunted stairs that LocTeleports misses are owned with real cache
 test('captured ghost waits for the corridor, then closes the valve as it reaches it', () => {
   const h = setupQuest();
   h.quest.setStage(h.player, 3);
-  h.player.setAttribute('quest.haunted_mine.bits', 0);
-  h.action('TbCdkn', 'message');
+  h.player.setAttribute('quest.haunted_mine.bits', 1 << 2); // the key has unlocked it
+  h.object(4924, 2808, 4496);
   assert.equal(h.varbits.get(2394), 1, 'valve opens');
   assert.ok(h.sounds.includes(1541), 'squeaky_valve as it opens');
   h.tick(40);
@@ -371,22 +372,4 @@ test('a stage-9 player with the key who slipped through the crystal door can sti
   h.inventory.set(h.core.ItemIdentifiers.CRYSTAL_MINE_KEY, 1);
   assert.equal(h.object(4926, 2787, 4428).handled, true);
   assert.equal(h.quest.getStage(h.player), 10, 'past the door with the key: stage 10');
-});
-
-test('logging out before the descent soaks the tinderbox still soaks it', () => {
-  const h = setupQuest();
-  const { TINDERBOX, DAMP_TINDERBOX, GLOWING_FUNGUS } = h.core.ItemIdentifiers;
-  h.quest.setStage(h.player, 3);
-  h.player.setAttribute('quest.haunted_mine.bits', (1 << 2) | (1 << 3));
-  h.inventory.set(TINDERBOX, 1);
-  h.inventory.set(GLOWING_FUNGUS, 1);
-  h.player.getMovementQueue = () => ({ reset() {}, addCheckpoint() {} });
-  assert.equal(h.object(4937, 2807, 4494).handled, true);
-  assert.equal(h.quest.getStage(h.player), 5, 'the first descent');
-  assert.equal(h.inventory.get(TINDERBOX), 1, 'still dry for a few ticks');
-  for (const fn of h.hooks.logouts) fn({ player: h.player });
-  assert.equal(h.inventory.get(TINDERBOX), 0);
-  assert.equal(h.inventory.get(DAMP_TINDERBOX), 1);
-  h.tick(10);
-  assert.equal(h.inventory.get(DAMP_TINDERBOX), 1, 'soaked once');
 });

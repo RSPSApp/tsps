@@ -43,6 +43,7 @@ module.exports = function registerHauntedMineQuest(api) {
     Boundary,
     CacheDefinitions,
     CountdownTask,
+    Flag,
     ForceMovement,
     ForceMovementTask,
     GameObject,
@@ -58,6 +59,7 @@ module.exports = function registerHauntedMineQuest(api) {
     ObjectManager,
     RegionManager,
     TaskManager,
+    World,
   } = api.core;
   const { registerQuest, refreshQuestList, loadTranscripts, questStartMessage } = require("../QuestRuntime");
   const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
@@ -124,7 +126,6 @@ module.exports = function registerHauntedMineQuest(api) {
     ObjectIdentifiers.CRYSTAL_OUTCROP_3, // 4928
   ]);
   const WATER_VALVE_OBJECT_ID = ObjectIdentifiers.WATER_VALVE; // 4924
-  const FLOODED_LIFT_OBJECT_ID = ObjectIdentifiers.LIFT_4; // 4942, floors the flooded chamber up to the lift room
   const DAYTH_STAIRS_OBJECT_ID = ObjectIdentifiers.STAIRS_29; // 4971, flooded chamber down to Treus Dayth
   const LIFT_DOWN_OBJECT_IDS = new Set([
     ObjectIdentifiers.LIFT, // 4937
@@ -156,7 +157,6 @@ module.exports = function registerHauntedMineQuest(api) {
   // The two searchable level-4 carts: the central start cart by the fungus pool and the
   // northern cart by Ladder 10 that the fungus is sent to.
   const CART_END_TILE = { x: 2774, y: 4537 };
-  const LIFT_ROOM_TILE = { x: 2807, y: 4492 };
   const LEVEL_6_LIGHT_LEVEL = 0;
   const FLOODED_CHANNEL_TILE = { x: 2725, y: 4453 };
   const FLOODED_CHANNEL_REGION = 10821;
@@ -213,19 +213,23 @@ module.exports = function registerHauntedMineQuest(api) {
   });
   const GHOST_FACE_TICKS = GHOST_PATH.length + 1;
   const GHOST_CLOSE_TICKS = 24;
+  /** Recorded twice: a tick later for a player who has caught the lift, with nothing to hear. */
+  const GHOST_CLOSE_UNSEEN_TICKS = 25;
   const GHOST_LEAVE_TICKS = 28;
-  /** Captured: the second lift line lands 2 ticks after the first (LocTeleports' afterMove). */
-  const LIFT_MESSAGE_TICKS = 2;
-  // Captured first descent. The transcript's second line drops "chamber" ("middle of a flooded
-  // with water"); the capture's wording is used.
+  /**
+   * The lift's descent, recorded in ticks from the move: the second line at +2, as the player starts to swim off it, a tile
+   * a tick south, and lands at +5.
+   */
+  const LIFT_LINE_TICKS = 2;
+  const LIFT_LANDED_TICKS = 5;
   const LIFT_FIRST_LINE = "You get in the lift. Now powered, the lift descends further into the mines...";
+  const LIFT_AGAIN_LINE = "The lift descends further into the mines...";
+  // The transcript drops "chamber" ("middle of a flooded with water").
   const LIFT_SECOND_LINE = "...plunging you straight into the middle of a chamber flooded with water.";
   const LIFT_LANDING = { x: 2725, y: 4456 };
   const LIFT_SOUND = 1610;
-  /** Captured: the forced walk off the lift lands the player at 2725,4452. */
-  const LIFT_LANDING_WALK = { x: 2725, y: 4452 };
-  /** Captured: liftpowerednow drops about 8 ticks after the descent. */
-  const LIFT_POWER_DROP_TICKS = 8;
+  /** The swim's 777 and 776: stand, turn, walk, turn180, turn90cw, turn90ccw, run. */
+  const SWIM_ANIMATIONS = Object.freeze([777, 777, 776, 777, 777, 777, -1]);
 
   // Captured sounds and animations (rev 243 run unless noted).
   const POINTS_CHANGE_SOUND = 1612; // points_change, every lever pull
@@ -419,7 +423,8 @@ module.exports = function registerHauntedMineQuest(api) {
   const M_DISEMBODIED_VOICE = "y31713";
   const A_TREUS_APPEARS = "jQG-HE";
   const M_VALVE_LOCKED = "PDqlbO";
-  const A_VALVE_OPENED = "TbCdkn"; // "You open the valve. Water begins to flow..."
+  const M_VALVE_UNLOCKED = "Ri-oE-";
+  const M_VALVE_OPENED = "TbCdkn"; // "You open the valve. Water begins to flow..."
   const A_COMPLETE = "mFurEC"; // "Congratulations! Quest complete!"
 
   let quest;
@@ -792,11 +797,8 @@ module.exports = function registerHauntedMineQuest(api) {
   }
 
   function stopGhost(player) {
-    const timer = ghostTimer.get(player);
-    if (timer) {
-      timer.stop();
-      ghostTimer.delete(player);
-    }
+    ghostTimer.get(player)?.task.stop();
+    ghostTimer.delete(player);
     // The ghost's queued moves check liveGhost, so they lapse without cancelling other scenes.
     const ghost = liveGhost.get(player);
     if (ghost) api.removeNpc(ghost);
@@ -846,9 +848,21 @@ module.exports = function registerHauntedMineQuest(api) {
     spawnGhost(player);
     if (!liveGhost.get(player)) return;
     setBit(player, BIT_GHOST_SEEN);
-    const timer = new CountdownTask(player, GHOST_CLOSE_TICKS, () => closeValve(player));
-    ghostTimer.set(player, timer);
-    TaskManager.submit(timer);
+    turnBack(player, GHOST_CLOSE_TICKS, World.getProcessCycle());
+  }
+
+  /** The ghost, who appeared on `since`, shuts the valve in `ticks`. */
+  function turnBack(player, ticks, since) {
+    const task = new CountdownTask(player, ticks, () => closeValve(player));
+    ghostTimer.set(player, { task, since });
+    TaskManager.submit(task);
+  }
+
+  /** The player gets away on the lift: the ghost goes on to the valve without them. */
+  function outrunGhost(player) {
+    const since = ghostTimer.get(player)?.since;
+    stopGhost(player);
+    if (since !== undefined) turnBack(player, Math.max(1, since + GHOST_CLOSE_UNSEEN_TICKS - World.getProcessCycle()), since);
   }
 
   /**
@@ -861,6 +875,7 @@ module.exports = function registerHauntedMineQuest(api) {
     if (!hasBit(player, BIT_VALVE_OPEN)) return;
     clearBit(player, BIT_VALVE_OPEN);
     sendStateVarps(player);
+    if (!onCartLevel(player.getLocation())) return;
     player.getPacketSender().sendSound(SQUEAKY_VALVE_SOUND, 1, 0);
     tell(player, V_GHOST_WINS);
   }
@@ -980,13 +995,6 @@ module.exports = function registerHauntedMineQuest(api) {
         // Captured: a click-through message box (229); Treus appears when it is continued.
         event.box = { statement: true };
         return;
-      }
-      if (stepId === A_VALVE_OPENED) {
-        // Captured: squeaky_valve with the line, liftpowerednow on. The ghost waits for the
-        // player to walk up the corridor (GhostCorridor).
-        setBit(player, BIT_VALVE_OPEN);
-        sendStateVarps(player);
-        player.getPacketSender().sendSound(SQUEAKY_VALVE_SOUND, 1, 0);
       }
       return;
     }
@@ -1426,21 +1434,9 @@ module.exports = function registerHauntedMineQuest(api) {
     keepFromSunlight(player);
   }
 
-  /** The valve's own line for a step id, for a turn that skips the key's line. */
-  function onlyStep(stepId) {
-    return (steps) => {
-      for (const step of steps) {
-        const found = (step.steps ?? []).find((inner) => inner.id === stepId);
-        if (found) return [found];
-      }
-      return [];
-    };
-  }
-
   /**
-   * Turn on the valve. Captured: locked until the key has been used on it; after that a turn
-   * reopens it with only "You open the valve..." and the squeak, and a turn while it is open gets
-   * "The valve is already open." with no sound or varbit (capture 3063, ticks 3095 and 3098).
+   * Turn on the valve. Recorded: once the key has been used on it a turn reopens it with only "You open the valve..." and
+   * the squeak, and a turn while it is open gets "The valve is already open." with no sound or varbit (rsprox.net 3063).
    */
   function turnValve(event) {
     const { player } = event;
@@ -1454,10 +1450,18 @@ module.exports = function registerHauntedMineQuest(api) {
       player.sendMessage("The valve is already open.");
       return;
     }
-    talks.play(player, ZEALOT_NPC_ID, { page: PAGE, variant: V_VALVE }, onlyStep(A_VALVE_OPENED));
+    openValve(player);
   }
 
-  /** The Zealot's key on the valve. Captured: the key unlocks it and stays in the inventory. */
+  /** squeaky_valve with the line, liftpowerednow on. The ghost waits for the player to walk up the corridor (GhostCorridor). */
+  function openValve(player) {
+    tell(player, V_VALVE, M_VALVE_OPENED);
+    setBit(player, BIT_VALVE_OPEN);
+    sendStateVarps(player);
+    player.getPacketSender().sendSound(SQUEAKY_VALVE_SOUND, 1, 0);
+  }
+
+  /** The Zealot's key on the valve. Recorded: the key unlocks it, stays in the inventory, and the valve opens with it. */
   function useKeyOnValve(event) {
     const { player } = event;
     event.handled = true;
@@ -1465,12 +1469,12 @@ module.exports = function registerHauntedMineQuest(api) {
       turnValve(event);
       return;
     }
+    tell(player, V_VALVE, M_VALVE_UNLOCKED);
     setBit(player, BIT_VALVE_KEY_USED);
-    sendStateVarps(player);
-    talks.play(player, ZEALOT_NPC_ID, { page: PAGE, variant: V_VALVE });
+    openValve(player);
   }
 
-  /** Players whose first descent has yet to soak their tinderbox (a logout or a server stop soaks it at once). */
+  /** Players whose descent has yet to soak their tinderbox (a logout or a server stop soaks it at once). */
   const pendingDamp = new WeakSet();
 
   function dampTinderbox(player) {
@@ -1480,50 +1484,51 @@ module.exports = function registerHauntedMineQuest(api) {
     return true;
   }
 
-  /**
-   * Takes the water-powered lift down to the flooded level. Captured first descent: "You get in
-   * the lift. Now powered, ..." with stage 5, the move to 2725,4456 and lift sound 1610 on the
-   * tick it is used, the second line 2 ticks later, a walk off the lift to 2725,4452, and
-   * liftpowerednow dropping about 8 ticks after. Later descents are LocTeleports' own entries.
-   */
+  function swim(player, swimming) {
+    player.setRenderAnimations(swimming ? SWIM_ANIMATIONS : null);
+    player.getUpdateFlag().flag(Flag.APPEARANCE);
+  }
+
+  /** Off the lift, a tile a tick south as a swim, held until the shallows. */
+  function swimAshore(player) {
+    const movement = player.getMovementQueue(), held = hold(player), here = talks.here(player);
+    swim(player, true);
+    const land = (arrived = false) => {
+      pendingDamp.delete(player);
+      // On +5 the final stroke is still queued for this tick's movement pass.
+      if (!arrived) movement.clearHeldStep();
+      letGo(player, held);
+      if (player.getRenderAnimations() === SWIM_ANIMATIONS) swim(player, false);
+    };
+    const stroke = (tick) => {
+      if (tick === LIFT_LINE_TICKS) player.sendMessage(LIFT_SECOND_LINE);
+      if (tick === LIFT_LINE_TICKS + 1 && dampTinderbox(player)) tell(player, V_LIFT_TINDERBOX);
+      if (tick >= LIFT_LINE_TICKS) movement.stepWhileHeld(0, -1);
+      if (tick === LIFT_LANDED_TICKS) return land(true);
+      wait(player, 1, here, () => stroke(tick + 1), land);
+    };
+    wait(player, 1, here, () => stroke(1), land);
+  }
+
+  /** Takes the water-powered lift down to the flooded level. The first descent also sets stage 5. */
   function takeLiftDown(event) {
     const { player } = event;
     event.handled = true;
+    if (player.getMovementQueue().isMovementBlocked()) return;
     if (!liftPowered(player)) {
       player.sendMessage("The lift doesn't seem to be working. Water must need to flow through the mechanism.");
       return;
     }
-    if (!hasFungus(player)) {
-      talks.play(player, ZEALOT_NPC_ID, { page: PAGE, variant: V_LIFT_NO_FUNGUS });
-      return;
-    }
-    if (hasBit(player, BIT_REACHED_DEPTHS)) {
-      event.handled = false; // LocTeleports owns the later descents.
-      return;
-    }
-    stopGhost(player);
+    const first = !hasBit(player, BIT_REACHED_DEPTHS);
+    outrunGhost(player);
     setBit(player, BIT_REACHED_DEPTHS);
     setBit(player, BIT_LIFT_POWERED_ONCE);
-    sendStateVarps(player);
     if (quest.getStage(player) < STAGE_LIFT_DOWN) quest.setStage(player, STAGE_LIFT_DOWN);
-    player.getMovementQueue().reset();
-    player.sendMessage(LIFT_FIRST_LINE);
+    player.sendMessage(first ? LIFT_FIRST_LINE : LIFT_AGAIN_LINE);
     player.moveTo(new Location(LIFT_LANDING.x, LIFT_LANDING.y, 0));
     player.getPacketSender().sendSound(LIFT_SOUND, 1, 0);
-    Scenes.later(player, LIFT_MESSAGE_TICKS, () => {
-      player.sendMessage(LIFT_SECOND_LINE);
-      player.getMovementQueue().addCheckpoint(new Location(LIFT_LANDING_WALK.x, LIFT_LANDING_WALK.y, 0));
-    });
     pendingDamp.add(player);
-    Scenes.later(player, LIFT_MESSAGE_TICKS + 1, () => {
-      if (!dampTinderbox(player)) return;
-      talks.play(player, ZEALOT_NPC_ID, { page: PAGE, variant: V_LIFT_TINDERBOX });
-    });
-    Scenes.later(player, LIFT_POWER_DROP_TICKS, () => {
-      if (!hasBit(player, BIT_VALVE_OPEN)) return;
-      clearBit(player, BIT_VALVE_OPEN);
-      sendStateVarps(player);
-    });
+    swimAshore(player);
   }
 
   /**
@@ -1575,7 +1580,13 @@ module.exports = function registerHauntedMineQuest(api) {
     const destination = shift ? { x: from.getX() + shift[0], y: from.getY() + shift[1] } : down ? stair?.down : stair?.up;
     if (!destination) return;
     event.handled = true;
-    if (event.objectId === DAYTH_STAIRS_OBJECT_ID && down) reachTreusRoom(event.player);
+    if (event.objectId === DAYTH_STAIRS_OBJECT_ID && down) {
+      if (!hasFungus(event.player)) {
+        talks.play(event.player, ZEALOT_NPC_ID, { page: PAGE, variant: V_LIFT_NO_FUNGUS });
+        return;
+      }
+      reachTreusRoom(event.player);
+    }
     api.emitCustomEvent(down ? "ladders:climbDown" : "ladders:climbUp", {
       player: event.player,
       object,
@@ -1585,7 +1596,7 @@ module.exports = function registerHauntedMineQuest(api) {
   }
 
   function handleObjectInteraction(event) {
-    const { player, objectId } = event;
+    const { objectId } = event;
     if (objectId === CLIMB_OVER_CART_OBJECT_ID) {
       climbOverCart(event);
       return;
@@ -1600,15 +1611,6 @@ module.exports = function registerHauntedMineQuest(api) {
     }
     if (objectId === WATER_VALVE_OBJECT_ID) {
       turnValve(event);
-      return;
-    }
-    if (objectId === DAYTH_STAIRS_OBJECT_ID) {
-      reachTreusRoom(player);
-      return; // The ladder links own the descent.
-    }
-    if (objectId === FLOODED_LIFT_OBJECT_ID) {
-      event.handled = true;
-      player.moveTo(new Location(LIFT_ROOM_TILE.x, LIFT_ROOM_TILE.y, 0));
       return;
     }
     if (LIFT_DOWN_OBJECT_IDS.has(objectId)) {
@@ -1696,6 +1698,12 @@ module.exports = function registerHauntedMineQuest(api) {
     inventory.deleteNumber(GLOWING_FUNGUS_ITEM_ID, amount);
     inventory.adds(ASHES_ITEM_ID, amount);
     tell(player, variant);
+  }
+
+  /** Level 4 of the mine: the carts, the levers and the valve. */
+  function onCartLevel(location) {
+    const x = location.getX(), y = location.getY();
+    return x >= 2756 && x <= 2820 && y >= 4480 && y <= 4543;
   }
 
   function isInsideMine(location) {

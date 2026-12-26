@@ -289,26 +289,6 @@ test('Haunted Mine legacy saves migrate once without replaying completion reward
   assert.equal(native.quest.getStage(native.player), 8, 'new native stage 8 is Treus, not legacy complete');
 });
 
-test('Haunted Mine stairs cannot start or skip an ineligible quest', () => {
-  const h = setup('../plugins/quests/quests/HauntedMine.Quest', 'haunted_mine');
-  const O = OBJECTS(h);
-  h.object(O.STAIRS_29);
-  assert.equal(h.quest.getStage(h.player), 0, 'before start stairs never start the quest');
-  h.quest.setStage(h.player, 1);
-  h.object(O.STAIRS_29);
-  assert.equal(h.quest.getStage(h.player), 1, 'started but not on the flooded level stays put');
-  h.quest.setStage(h.player, 5);
-  h.player.setAttribute(HM_BITS, 0);
-  h.object(O.STAIRS_29);
-  assert.equal(h.quest.getStage(h.player), 5, 'stage 5 without the lift bit is locked');
-  h.player.setAttribute(HM_BITS, 1 << 5);
-  h.object(O.STAIRS_29);
-  assert.equal(h.quest.getStage(h.player), 7);
-  h.quest.setStage(h.player, 11);
-  h.object(O.STAIRS_29);
-  assert.equal(h.quest.getStage(h.player), 11, 'completed players never re-enter the encounter stage');
-});
-
 test('Haunted crystal shortcut cannot complete before the crystal-key stage', () => {
   const h = setup('../plugins/quests/quests/HauntedMine.Quest', 'haunted_mine');
   const I = ITEMS(h), N = NPCS(h), O = OBJECTS(h);

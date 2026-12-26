@@ -45,6 +45,7 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
     ActionDialogue,
     Animation,
     Boundary,
+    ChatType,
     CountdownTask,
     DialogueChainBuilder,
     GameObject,
@@ -205,7 +206,9 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
   // edge (1695 t7933-7934), with the landing of a teleport (caac6192 t26803), and not while they stay (8904ca58 t1436-1441).
   const MUSEUM_SQUARE = { minX: 1664, maxX: 1727, minY: 3136, maxY: 3199 };
   const PICKPOCKET_ANIMATION = 881;
+  const PICKPOCKET_SOUND = [2581, 1, 10]; // id, times, delay
   const ARTIMA_STITCH_ANIMATION = 10794;
+  const ARTIMA_STITCH_SOUND = 2591;
   const ARTIMA_STITCH_TICKS = 4;
   const DOOR_RESET_TICKS = 2;
   const DOOR_UNLOCK_SOUND = 2419;
@@ -825,6 +828,7 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
     const line = manager.getCurrent?.();
     player.getPacketSender().sendString("", (231 << 16) | 5).sendInterfaceFlagsRange((231 << 16) | 5, -1, -1, 0);
     artima?.performAnimation?.(new Animation(ARTIMA_STITCH_ANIMATION));
+    player.getPacketSender().sendSound(ARTIMA_STITCH_SOUND, 1, 0);
     later(player, ARTIMA_STITCH_TICKS, () => {
       if (manager.getCurrent?.() === line) manager.advance();
     });
@@ -989,6 +993,7 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
     if (quest.getStage(player) !== STAGE_STOREROOM || held(player, STOREROOM_KEY_ITEM_ID)) return false;
     event.handled = true;
     player.performAnimation(new Animation(PICKPOCKET_ANIMATION));
+    player.getPacketSender().sendSound(...PICKPOCKET_SOUND);
     player.getInventory().adds(STOREROOM_KEY_ITEM_ID, 1);
     startTranscript(api, player, HAIG_NPC_ID, PAGE, V_HAIG_PICKPOCKET);
     return true;
@@ -1013,7 +1018,7 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
     }
     const sender = player.getPacketSender();
     if (entering) {
-      player.sendMessage("You use the key to unlock the door.");
+      sender.sendTypedMessage(ChatType.SPAM, "You use the key to unlock the door.");
       sender.sendSound(DOOR_UNLOCK_SOUND, 1, 0);
     }
     const z = location.getZ(), face = object.getFace();

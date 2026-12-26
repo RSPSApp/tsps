@@ -58,7 +58,7 @@ const slotOf = (f, id) => f.player.getInventory().getItems().findIndex((item) =>
 const fill = (f, free = 0) => { while (f.player.getInventory().getFreeSlots() > free) f.player.getInventory().add(new h.core.Item(FILLER, 1), false); };
 const varbit = (f, id) => f.player.getPacketSender().getVarbit(id);
 const sets = (f, id) => f.calls.filter((c) => c.name === "sendVarbit" && c.args[0] === id).map((c) => c.args[1]);
-const sounds = (f) => f.calls.filter((c) => c.name === "sendSoundEffect" || c.name === "sendSound").map((c) => [c.args[0], c.args[2] ?? 0]);
+const sounds = (f) => f.calls.filter((c) => c.name === "sendSound").map((c) => [c.args[0], c.args[2] ?? 0]);
 const chat = (f) => f.player.getPacketSender().getChatboxGroupId();
 
 /** Continues until `done(line)` (the line on show is then still open); menus take `picks` in turn. */

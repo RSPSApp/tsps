@@ -246,3 +246,26 @@ test("N t7933-7934, B t26803, A t1436-1441: the diadem is back on display once t
   h.ticks(early, 3);
   assert.deepEqual(sets(early, VB.DIADEM), [], "not before the quest is done");
 });
+
+test("A t608-616, B t26063-26071, N t7357-7365: Artima's three stitches each have sound 2591", async (t) => {
+  const f = actor(t, { stage: 12, items: [E.TATTERED], at: at(E.ARTIMA) });
+  await talkTo(f, E.ARTIMA);
+  await until(f, says("Let's see... Thread that through there..."), ["I was hoping for some help.", "Go on then."]);
+  h.ticks(f, 14);
+  assert.ok(says("There we have it!")(h.shown(f)));
+  const stitches = f.calls.filter((c) => c.name === "sendSound" && c.args[0] === 2591).map((c) => c.tick);
+  assert.deepEqual(stitches.map((tick) => tick - stitches[0]), [0, 4, 8]);
+});
+
+test("A t1077, B t26395, N t7605: the curator's pocket is picked with sound 2581, delay 10; A t1090, B t26404, N t7618: the door's message is a filtered one", async (t) => {
+  const f = actor(t, { stage: 24, at: at(E.HAIG) });
+  await talkTo(f, E.HAIG, 3);
+  await until(f, says("You pick the curator's pocket and steal a key."));
+  assert.deepEqual(sounds(f), [[2581, 10]]);
+  assert.equal(count(f, E.KEY), 1);
+  await h.continueLine(f);
+  E.place(f, [3266, 3455, 0]);
+  clear(f);
+  await click(f, E.DOOR);
+  assert.deepEqual(f.messages.filter((m) => m.text.includes("unlock")).map((m) => [m.text, m.type]), [["You use the key to unlock the door.", 105]]);
+});

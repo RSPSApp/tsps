@@ -363,7 +363,7 @@ test("EAA Betty's notes open interface 291 and the Varrock storeroom runs pickpo
   p.manager.reset();
   const door = { getLocation: () => new core.Location(3266, 3456, 0), getType: () => 0, getFace: () => 3 };
   at(p, 3266, 3455); h.emit('door:toggle', { player: p, object: door, objectId: core.ObjectIdentifiers.DOOR_746 });
-  assert.ok(p.messages.includes('You use the key to unlock the door.'));
+  assert.ok(p.log.some(row => row[0] === 'sendTypedMessage' && row[2] === 'You use the key to unlock the door.'));
   h.namedObjects.get('Crate').Search({ player: p, definition: { id: core.ObjectIdentifiers.CRATE_340 } });
   assert.equal(h.quest.getStage(p), 28); assert.match(p.text, /find Xerna's Diadem/); assert.ok(p.log.some(row => row.includes(29907)));
   assert.notEqual(p.varbits.get(11207), 1, 'the display stays empty until after completion');

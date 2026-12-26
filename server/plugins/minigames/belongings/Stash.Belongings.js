@@ -5,6 +5,8 @@
  *   equipment are emptied;
  * - restore: everything is put back as it was;
  * - snapshot: a save made in the middle ("persistence:snapshot") gets the player's own character in place of the lent one.
+ * Before anything puts a player's things aside, "belongings:put-aside" { player } has what is theirs but not on them (a
+ * clockwork toy still walking) come back to them, to be put aside with the rest. The Gauntlet and the PvP Arena send it too.
  * Each minigame has its own attribute. Last Man Standing writes its own snapshot (Snapshot.LastManStanding.js), and
  * still gives back at login what a save from before that holds.
  */
@@ -52,7 +54,7 @@ function itemsOf(container) {
 }
 
 /**
- * @param source what holds the plugin api's `core` once the minigame has it
+ * @param source what holds the plugin `api` and its `core` once the minigame has them
  * @param attribute the saved attribute the belongings are kept in
  * @param keepEffects whether the player's own poison, venom and unused Vengeance are held too, instead of ending
  * @param onHeld, onReturned what the minigame tells the client as they are taken and given back
@@ -75,6 +77,7 @@ function createStash({ source, attribute, keepEffects = false, onHeld = () => {}
   function save(player) {
     if (stashed(player)) return;
     closeWindows(player);
+    source.api.emitCustomEvent("belongings:put-aside", { player });
     // A Spellbook Swap running as they come in ends here, as a save does (PlayerSave): the stash keeps the Lunar book
     // it returns to, and no swap is left to flip the game's book to Lunar or to strand the swapped book after it.
     source.core.Spell.endSpellbookSwap(player);

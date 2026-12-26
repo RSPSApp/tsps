@@ -1,4 +1,4 @@
-﻿// Run after `yarn build`: node --test tests/theatre-of-blood.test.cjs
+// Run after `yarn build`: node --test tests/theatre-of-blood.test.cjs
 const assert = require('node:assert/strict');
 const { test, before, beforeEach } = require('node:test');
 
@@ -2547,8 +2547,9 @@ test('the solo raid\'s Verzik: Pulsate and the staff\'s own spell pass her cap b
   class DawnbringerCombatMethod {}
   const landed = ({ spell = null, method = {} }) => {
     let total = 40;
+    const part = { getDamage: () => total, setDamage: (value) => { total = value; } };
     Entry._test.modifyVerzikHit({ npc: boss, hit: {
-      getSpell: () => spell, getCombatMethod: () => method, getTotalDamage: () => total, setTotalDamage: (value) => { total = value; },
+      getSpell: () => spell, getCombatMethod: () => method, getHits: () => [part], updateTotalDamage() {},
     } });
     return total;
   };

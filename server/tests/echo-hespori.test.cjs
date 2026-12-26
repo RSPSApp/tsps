@@ -125,9 +125,9 @@ function enter(f, seed = 7) {
 }
 
 /** A player's attack on `target` through the real hit queue, landing `delay` ticks later. */
-function queue(f, target, damage, type = core.CombatType.MELEE, delay = 0) {
+function queue(f, target, damage, type = core.CombatType.MELEE, delay = 0, hitAmount = 1) {
   const method = new (class extends core.CombatMethod { type() { return type; } })();
-  core.CombatFactory.addPendingHit(new core.PendingHit(f.player, target, method, { delay, damage, rollAccuracy: false, experience: false, handleAfterHitEffects: false }));
+  core.CombatFactory.addPendingHit(new core.PendingHit(f.player, target, method, { delay, damage, hitAmount, rollAccuracy: false, experience: false, handleAfterHitEffects: false }));
 }
 
 /** A player's hit landing on `target` this tick. */
@@ -512,4 +512,18 @@ test('::echohesporihp sets the Echo Hespori\'s hitpoints, and ::echohespori brin
   assert.equal(f.boss.getHitpoints(), 300);
   Commands.setHitpoints({ player: f.player, parts: ['echohesporihp', '5000'] });
   assert.equal(f.boss.getHitpoints(), 900);
+});
+
+test('one attack of several splats takes what a single splat would from a flower: 6 of 10 from a praying one, no more than it has from the rest', (t) => {
+  const f = character(t);
+  const fight = enter(f, 9);
+  strike(f, f.boss, 230);
+  const north = fight.echo.flowers.find(n => n.getLocation().getX() === 1243 && n.getLocation().getY() === 10091);
+  queue(f, north, 3, core.CombatType.RANGED, 0, 2);
+  tick();
+  assert.equal(north.getHitpoints(), 4);
+  const south = fight.echo.flowers.find(n => n.getLocation().getX() === 1243 && n.getLocation().getY() === 10083);
+  queue(f, south, 1, core.CombatType.MELEE, 0, 3);
+  tick();
+  assert.equal(south.getHitpoints(), 0);
 });

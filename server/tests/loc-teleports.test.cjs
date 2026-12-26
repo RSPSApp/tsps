@@ -1450,6 +1450,32 @@ test("a staircase used from either end takes the side the player stands on", () 
   assert.deepEqual(destinationFor(entry, new core.Location(3549, 10473, 0)), [3549, 10468, 0]);
 });
 
+test("the hole at the end of Castle Drakan's mines comes out in Ivandis' tomb", () => {
+  // Captured (4273): the player crawls in from 3093,7453 to 3093,7456, inside the rock, and two ticks
+  // later stands at 3505,9858,0. The crawl is no landing: nothing leads on from there.
+  const object = locAt(61196, 3093, 7454, 2);
+  const visit = explorer([3093, 7453, 2]);
+  const event = { player: visit.player, object, objectId: object.getId(), clickType: 1, handled: false };
+  hooks.object(event);
+  assert.equal(event.handled, true);
+  runTicks(visit, 6);
+  const at = visit.player.getLocation();
+  assert.deepEqual([at.getX(), at.getY(), at.getZ()], [3505, 9858, 0]);
+});
+
+test("the cave between Ivandis' tomb and the Meiyerditch laboratories is passed both ways", () => {
+  for (const [id, x, y, start, landing] of [[12771, 3492, 9861, [3492, 9862, 0], [3513, 9811, 0]], [38016, 3512, 9811, [3513, 9811, 0], [3492, 9862, 0]]]) {
+    const object = locAt(id, x, y, 0);
+    const visit = explorer(start);
+    const event = { player: visit.player, object, objectId: object.getId(), clickType: 1, handled: false };
+    hooks.object(event);
+    assert.equal(event.handled, true, `Enter on ${id}`);
+    runTicks(visit, 6);
+    const at = visit.player.getLocation();
+    assert.deepEqual([at.getX(), at.getY(), at.getZ()], landing, `from ${start}`);
+  }
+});
+
 test("Lletya's two trees open as one gate: a player crosses straight over on the row they stand on", () => {
   // Captured (1103, 1107): the south tree, clicked at 2304,3195, crosses to 2306,3195; the north
   // tree, clicked at 2306,3192, was passed at 3194 and crossed to 2304,3194, both trees opening.

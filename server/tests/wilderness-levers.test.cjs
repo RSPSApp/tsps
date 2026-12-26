@@ -87,6 +87,8 @@ function player(varbits = {}) {
     isUntargetable: () => self.untargetable,
     setTeleporting: (value) => { self.teleporting = value; },
     getSkillManager: () => ({ stopSkillable() {} }),
+    getIndex: () => 1,
+    interactionCleared() {},
     getCombat: () => ({ reset: () => { self.combatResets++; } }),
     getUpdateFlag: () => ({ flag() {} }),
     performAnimation: (animation) => log.push([tick, "anim", animation.getId()]),

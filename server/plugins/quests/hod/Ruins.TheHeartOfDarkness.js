@@ -3,7 +3,7 @@ const CameraShake = require("../../interface/CameraShake.plugin");
 const { died } = require("../../world/Landing");
 
 module.exports = function ruins(shared) {
-  const { api, S, NPC, Scenes, play, after, advance, held, stage, stopFollowing } = shared;
+  const { api, S, NPC, Scenes, play, after, advance, held, stage, stopFollowing, heldStatement } = shared;
   const { Animation, Graphic, HitDamage, HitMask, Location, Skill, TimerKey } = api.core;
   const ObstacleRunner = require('../../skills/agility/ObstacleRunner.Agility');
   const STATE_ATTRIBUTE = 'the-heart-of-darkness:ruins';
@@ -16,6 +16,24 @@ module.exports = function ruins(shared) {
   const PLATFORM = 54539, PLATFORM_LEDGE = 54538, HIGH_LEDGE = 54531, LOW_LEDGE = 54541, ICY_LEDGES = [54533,54534];
   const PLATFORM_TILES = [[1698,9655],[1696,9655],[1694,9655],[1694,9657],[1694,9659],[1692,9659]];
   const NUMBER_WORDS = ['Zema', 'Oma', 'Yeya', 'Naui'];
+  /**
+   * Each mural's riddle names its own element: the same words sit on the same mural in RSProx 1695 (ticks 4589-4663)
+   * and 1140 (ticks 7392-7441); only the number word before them differs. That word is the element's place in the
+   * player's random touch order (Zema 1 ... Naui 4, Wiki walkthrough), so every order reads out from the four murals.
+   */
+  const RIDDLES = [
+    'You may well perish from the warmth you so desire.', 'Your hands must be cleansed or they will freeze in the darkness.',
+    'You dare to catch a chill from the song without words.', 'You face a future of sorrow in the deep underground.',
+  ];
+  // The touches, as RSProx 1695 ticks 4719-4746 and 1140 ticks 7492-7523 record them.
+  const TOUCH_ANIMATION = 543, GLOW_SOUND = 9740, SHAKE_SOUND = 9739, WAVE_SOUND = 9708, DOOR_UNLOCK = 11560, GLOWING = 3, SPENT = 1;
+  const GLOW_MESSAGE = 'You touch the statue and it begins to glow with power.';
+  const SHAKE_MESSAGE = 'The room shakes as the statues unleash their power on the locked door.';
+  const OPENED_STEP = '1Ycq9h'; // the transcript's "The room shakes ..." that opens V.OPEN, a box with its continue
+  /** Each statue's surge at the frozen door, in STATUES order: [projectile, from, to] (1695 tick 4740, 1140 tick 7517). */
+  const SURGES = [[1465, [1605, 9628], [1601, 9631]], [1459, [1608, 9625], [1601, 9631]], [1456, [1608, 9638], [1601, 9632]], [1462, [1605, 9635], [1601, 9632]]];
+  const DOOR_TILE = [1601, 9630, 0], DOOR_FACE = 3;
+  const CHAIN_ANIMATION = 832, CHAIN_SOUND = 9763;
   const FROST_NAGUA_ACTOR = api.core.NpcIdentifiers.FROST_NAGUA;
   const FROST_NAGUA = api.core.NpcIdentifiers.FROST_NAGUA_3;
   const FROST_CRAB = api.core.NpcIdentifiers.FROST_CRAB_2;
@@ -27,7 +45,7 @@ module.exports = function ruins(shared) {
     AGAIN: 'initiation-talking-to-prince-itzla-again', OPEN: 'initiation-after-opening-the-door',
     BOSS: 'heart-of-the-ruins', BANISH: 'heart-of-the-ruins-after-defeating-amoxliatl',
   };
-  const hostiles = new Map(), mining = new WeakSet();
+  const hostiles = new Map(), mining = new WeakSet(), touching = new WeakMap();
   const SPEARS = [1682, 1684, 1686, 1688, 1690].flatMap(x => [9602, 9604].map(y => [54503, x, y, 2, 1]));
   const TRAPS = [
     ...SPEARS,
@@ -51,7 +69,8 @@ module.exports = function ruins(shared) {
     if (stage(player) < S.RUINS) return;
     const data = state(player), sender = player.getPacketSender();
     LEVERS.forEach((_, i) => sender.sendVarbit(11136 + i, (data.levers >> i) & 1));
-    STATUES.forEach((_, i) => sender.sendVarbit(STATUE_VARBITS[i], stage(player) >= S.DOOR_OPEN ? 3 : allRepaired(player) ? 2 : (data.repaired & (1 << i)) || data.intact === i ? 1 : 0));
+    // A touched statue glows until the fourth touch; once their power has gone into the door they hold their icons again.
+    STATUES.forEach((_, i) => sender.sendVarbit(STATUE_VARBITS[i], stage(player) >= S.DOOR_OPEN ? SPENT : allRepaired(player) ? (data.touches.includes(i) ? GLOWING : 2) : (data.repaired & (1 << i)) || data.intact === i ? 1 : 0));
     sender.sendVarbit(11174, data.shortcut ? 1 : 0);
     sender.sendVarbit(11181, data.stepping ? 1 : 0);
   }
@@ -164,6 +183,7 @@ module.exports = function ruins(shared) {
   function handleAction(event) {
     const { player, stepId } = event;
     if (stepId === 'hod-ruins-box') { event.handled = true; event.box = event.step.items.length ? { items: event.step.items } : { statement: true }; return; }
+    if (stepId === OPENED_STEP) { event.handled = true; event.box = { statement: true }; return; }
     const scene = Scenes.get(player);
     if (scene?.name === 'nagua') {
       if (stepId === 'viWDPg') { event.handled = true; CameraShake.send(player.getPacketSender(), "atmospheric", 0, 2, 0, 0); }
@@ -221,7 +241,7 @@ module.exports = function ruins(shared) {
   function mural({ player, definition, objectId }) {
     const index = MURALS.indexOf(objectId ?? definition?.id);
     if (index < 0 || stage(player) < S.CHASM) return false;
-    box(player, `The mural depicts ${ELEMENTS[index]}. The word '${NUMBER_WORDS[state(player).order.indexOf(index)]}' is carved into it.`); return true;
+    box(player, `Some words are carved into the wall:<br>'<col=0000b2>${NUMBER_WORDS[state(player).order.indexOf(index)]} - ${RIDDLES[index]}'</col>`); return true;
   }
 
   function urn({ player, definition, objectId, object }) {
@@ -250,6 +270,12 @@ module.exports = function ruins(shared) {
     player.getInventory().deleteNumber(itemId, 1); change(player, { repaired: state(player).repaired | (1 << index) });
     box(player, 'You place the icon on the statue.', [itemId]); event.handled = true; return true;
   }
+  /**
+   * Touch: the hand goes up and a tick on the statue glows. A fourth touch in the murals' order unleashes them instead: a
+   * box with no continue and a shake, the surges three ticks on, the door's unlock three after, the stage two after that
+   * and the box again with its continue (then Itzla) a tick later. Ours: a wrong fourth touch hurts on that tick (the
+   * Wiki's falling rocks; no recording has one) and the glows go out.
+   */
   function statue(event) {
     const { player } = event, index = statueIndex(event);
     if (index < 0 || stage(player) < S.LEVERS || stage(player) >= S.AMOXLIATL) return false;
@@ -261,17 +287,46 @@ module.exports = function ruins(shared) {
       return true;
     }
     if (stage(player) >= S.DOOR_OPEN) return true;
-    const touches = [...data.touches, index];
-    change(player, { touches });
-    if (touches.length < 4) return true;
-    change(player, { touches: [] });
-    if (!touches.every((value, i) => value === data.order[i])) {
-      player.getCombat().getHitQueue().addPendingDamage([new HitDamage(10, HitMask.RED)]); return true;
-    }
-    advance(player, 66); advance(player, S.DOOR_OPEN);
-    cleanupHostiles(player);
-    play(player, NPC.ITZLA, V.OPEN); return true;
+    const owner = Scenes.get(player) ?? player;
+    if (touching.get(player)?.owner === owner) return true;
+    const attempt = { owner }, touches = [...data.touches, index];
+    const solved = touches.length === 4 && touches.every((value, i) => value === data.order[i]);
+    // Kept at once, and a fourth touch clears them, so a logout part way leaves no touch half counted.
+    player.setAttribute(STATE_ATTRIBUTE, { ...data, touches: touches.length < 4 ? touches : [] });
+    touching.set(player, attempt);
+    player.performAnimation(new Animation(TOUCH_ANIMATION));
+    const later = (ticks, run) => Scenes.later(player, ticks, () => {
+      if (touching.get(player) !== attempt) return;
+      if ((Scenes.get(player) ?? player) === owner && !died(player)) { run(); return; }
+      touching.delete(player); syncVarbits(player);
+    });
+    const sender = player.getPacketSender();
+    later(1, () => {
+      if (!solved) {
+        touching.delete(player); syncVarbits(player);
+        if (touches.length < 4) { player.sendMessage(GLOW_MESSAGE); sender.sendSound(GLOW_SOUND, 255, 0); }
+        else player.getCombat().getHitQueue().addPendingDamage([new HitDamage(10, HitMask.RED)]);
+        return;
+      }
+      cleanupHostiles(player);
+      sender.sendVarbit(STATUE_VARBITS[index], GLOWING);
+      heldStatement(player, SHAKE_MESSAGE);
+      sender.sendSound(GLOW_SOUND, 255, 0); shake(player, 4); sender.sendSound(SHAKE_SOUND, 255, 0);
+      later(3, () => {
+        for (const varbit of STATUE_VARBITS) sender.sendVarbit(varbit, SPENT);
+        for (const [id, [fx, fy], [tx, ty]] of SURGES) sender.sendProjectile(new Location(fx, fy, 0), new Location(tx, ty, 0), 0, 90, id, 75, 45, null, 0, 20, 0);
+        sender.sendSound(WAVE_SOUND, 255, 90);
+      });
+      later(6, () => {
+        sender.sendObjectAnimation(new api.core.GameObject(DOOR, new Location(...DOOR_TILE), 10, DOOR_FACE, null), new Animation(DOOR_UNLOCK));
+        shake(player, 2);
+      });
+      later(8, () => { advance(player, 66); advance(player, S.DOOR_OPEN); shake(player, 1); });
+      later(9, () => { touching.delete(player); sender.sendCameraReset(); play(player, NPC.ITZLA, V.OPEN); });
+    });
+    return true;
   }
+  const shake = (player, random) => { for (const axis of [0, 1, 2]) CameraShake.send(player.getPacketSender(), 'atmospheric', axis, random, 0, 0); };
 
   function platformRoute(event) {
     if (![PLATFORM_LEDGE, PLATFORM].includes(event.objectId) || stage(event.player) < S.CHASM || Scenes.get(event.player)?.name !== 'ruins') return;
@@ -297,9 +352,16 @@ module.exports = function ruins(shared) {
       steps = [{ move: [at.getX(), at.getY(), 1], anim: 741, ticks: 2 }];
       if (id === PLATFORM_LEDGE) steps.push({ run: () => change(player, { stepping: 0 }) });
     } else if (id === CHAIN || id === CHAIN_TOP) {
-      const pull = id === CHAIN && !state(player).shortcut;
+      if (id === CHAIN && !state(player).shortcut) {
+        // RSProx 1695 tick 4568: the shortcut's varbit, the pull and its sound, and the box, all as the player gets there.
+        change(player, { shortcut: 1 });
+        player.performAnimation(new Animation(CHAIN_ANIMATION));
+        player.getPacketSender().sendSound(CHAIN_SOUND, 255, 20);
+        box(player, 'You pull on the chain and hear a gate opening above. You should be able to use this to get back to the top of the ruins now.');
+        return true;
+      }
       change(player, { shortcut: 1 });
-      steps = pull ? [{ anim: 828 }] : [{ anim: 828 }, { wait: 2 }, { tele: [1670, 9632, player.getLocation().getZ() === 0 ? 2 : 0] }];
+      steps = [{ anim: 828 }, { wait: 2 }, { tele: [1670, 9632, player.getLocation().getZ() === 0 ? 2 : 0] }];
     } else return false;
     ObstacleRunner.run({ player, object }, steps); return true;
   }
@@ -346,7 +408,7 @@ module.exports = function ruins(shared) {
     hostiles.delete(player);
   }
   function logout(player) {
-    mining.delete(player); cleanupHostiles(player);
+    mining.delete(player); touching.delete(player); cleanupHostiles(player);
     const at = player.getLocation();
     if (stage(player) < S.BANISHED && at.getX() >= 1344 && at.getX() <= 1407 && at.getY() >= 4480 && at.getY() <= 4543) player.moveTo(new Location(1602, 9631, 0));
   }

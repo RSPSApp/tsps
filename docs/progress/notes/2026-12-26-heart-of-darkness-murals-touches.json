@@ -1,0 +1,9 @@
+{
+  "item": "Quests/The Heart of Darkness",
+  "note": "2026-12-26, branch wip/quest-gaps: the ruins murals now show only the recorded riddle (RSProx 1695 ticks 4589-4663, 1140 ticks 7392-7441). The riddle word stays on its own mural in both captures; only the carved number word changes, and it is the element's place in the player's touch order, so every arrangement reads out of the four murals. Touches answer a tick on with the glow line, anim 543 and sound 9740; a fourth touch in order shakes the room (locked box, camera shake axes 0-2, sounds 9740/9739), spends the statues upright and fires their four surges at the door (projectiles 1456/1459/1462/1465, sound 9708 delayed 90), unlocks the door (loc anim 11560), moves the stage 66/68 and opens the box with its continue into Itzla's line. Statue varbits follow: touched 3, spent 1 once the door opens. The chain pull plays the recorded box, anim 832 and sound 9763. Ours: a wrong fourth touch hurts on its tick (Wiki falling rocks; no recording), and a touch during the answer tick is ignored. In the tower, Pick-lock on the gate plays the recorded attempt, anim 10095 and sound 2407, failing three ticks on unless the player left the tile; Heal with no bandages to hand sends 'You need some bandages in order to heal Itzla.' (1695 tick 3523). Left: the opened-door line Itzla says in the captures ('Nice job, Blurite Rock. Looks like we can travel deeper into the ruins now.') differs from the transcript's, which is generated data and is left as is.",
+  "implementedIn": [
+    "server/plugins/quests/hod/Ruins.TheHeartOfDarkness.js",
+    "server/plugins/quests/hod/Tower.TheHeartOfDarkness.js",
+    "server/tests/heart-of-darkness-recorded-lines.test.cjs"
+  ]
+}

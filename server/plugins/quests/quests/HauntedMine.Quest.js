@@ -310,23 +310,18 @@ module.exports = function registerHauntedMineQuest(api) {
     [ObjectIdentifiers.LEVER_33, 2392], // K
   ]);
   // Quest Helper's lever route: A, B, E and I on; C, D, J and K off.
-  /*
-   * Haunted Mine's levels are separate z0 map areas, so ClimbLinks cannot pair them.
-   * These are the captured 1768 landings for the cart/fungus/valve ladders.
+  /**
+   * Haunted Mine's levels are separate z0 map areas, so ClimbLinks cannot pair them. A ladder takes the player from the
+   * tile they climb it on to the same tile of the next level (recorded): the shift between the levels, by ladder.
    */
-  const HAUNTED_LADDER_LINKS = new Map([
-    ['3422,9625', { down: { x: 2783, y: 4569 } }],
-    ['2782,4569', { up: { x: 3421, y: 9625 } }],
-    ['2798,4567', { down: { x: 2734, y: 4504 } }],
-    ['2734,4503', { up: { x: 2798, y: 4568 } }],
-    ['2725,4486', { down: { x: 2789, y: 4487 } }],
-    ['2789,4486', { up: { x: 2725, y: 4487 } }],
-    ['3413,9633', { down: { x: 2772, y: 4577 } }],
-    ['2797,4599', { down: { x: 2733, y: 4534 } }],
-    ['2733,4535', { up: { x: 2798, y: 4599 } }],
-    ['2710,4540', { down: { x: 2774, y: 4539 } }],
-    ['2774,4540', { up: { x: 2710, y: 4539 } }],
-    ['2732,4529', { down: { x: 2796, y: 4528 } }],
+  const LADDER_ANIMATION = 828;
+  const LADDER_SHIFTS = new Map([
+    [ObjectIdentifiers.LADDER_48, [-640, -5056]], // 4965, level 1 down to 2
+    [ObjectIdentifiers.LADDER_49, [640, 5056]], // 4966, up again
+    [ObjectIdentifiers.LADDER_52, [-64, -64]], // 4969, level 2 down to 3
+    [ObjectIdentifiers.LADDER_53, [64, 64]], // 4970
+    [ObjectIdentifiers.LADDER_50, [64, 0]], // 4967, level 3 down to 4
+    [ObjectIdentifiers.LADDER_51, [-64, 0]], // 4968
   ]);
 
   // Captured stair transitions missing from LocTeleports (4971 Walk-down).
@@ -1471,15 +1466,15 @@ module.exports = function registerHauntedMineQuest(api) {
     const actions = ObjectDefinition.forId(event.objectId)?.getInteractions?.() ?? [];
     const down = actions.some((action) => /down/i.test(action || ""));
     const stair = HAUNTED_STAIR_LINKS.get(`${event.objectId}:${location.getX()},${location.getY()}`);
-    const link = stair ?? HAUNTED_LADDER_LINKS.get(`${location.getX()},${location.getY()}`);
-    if (!link) return;
-    const destination = down ? link.down : link.up;
+    const shift = isInsideMine(location) && LADDER_SHIFTS.get(event.objectId), from = event.player.getLocation();
+    const destination = shift ? { x: from.getX() + shift[0], y: from.getY() + shift[1] } : down ? stair?.down : stair?.up;
     if (!destination) return;
     event.handled = true;
     if (event.objectId === DAYTH_STAIRS_OBJECT_ID && down) reachTreusRoom(event.player);
     api.emitCustomEvent(down ? "ladders:climbDown" : "ladders:climbUp", {
       player: event.player,
       object,
+      ...(shift ? { animation: LADDER_ANIMATION } : {}),
       destination: new Location(destination.x, destination.y, 0),
     });
   }

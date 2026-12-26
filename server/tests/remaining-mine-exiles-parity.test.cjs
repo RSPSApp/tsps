@@ -753,6 +753,8 @@ test('Haunted ladder links use real cache objects, reachable landings and both d
     [2710, 4540, 'down', 2774, 4539], [2774, 4540, 'up', 2710, 4539],
     [2732, 4529, 'down', 2796, 4528],
   ];
+  // A ladder leads from the tile it is climbed on to the same tile of the next level (rsprox.com 73c0ea1a t794-1301).
+  const shifts = { 4965: [-640, -5056], 4966: [640, 5056], 4969: [-64, -64], 4970: [64, 64], 4967: [64, 0], 4968: [-64, 0] };
   const emitted = [];
   h.api.onCustomEvent('ladders:climbUp', (event) => emitted.push({ dir: 'up', dest: event.destination }));
   h.api.onCustomEvent('ladders:climbDown', (event) => emitted.push({ dir: 'down', dest: event.destination }));
@@ -765,6 +767,8 @@ test('Haunted ladder links use real cache objects, reachable landings and both d
     });
     assert.ok(object, `real cache ladder at ${x},${y} ${dir}`);
     assert.equal(ClimbLinks.climbs(object.getId(), dir === 'up' ? ClimbLinks.UP : ClimbLinks.DOWN), true);
+    const [sx, sy] = shifts[object.getId()];
+    h.setLocation(new core.Location(dx - sx, dy - sy, 0));
     const event = { player: h.player, object, objectId: object.getId(), handled: false };
     h.api.emitCustomEvent('ladders:climb', event);
     assert.equal(event.handled, true, `owned ladder ${x},${y}`);

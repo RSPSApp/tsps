@@ -457,6 +457,41 @@ for (const delay of [0, 1]) {
 
 // --- The mine ------------------------------------------------------------------------------------------
 
+test("73c0ea1a t793-1301, ade3a5a1 t679-906: a ladder leads to the same tile of the next level", async (t) => {
+  // The tile climbed on, the ladder, and where it led.
+  for (const [from, id, ladder, to] of [
+    [[3421, 9625], 4965, [3422, 9625], [2781, 4569]], [[3422, 9626], 4965, [3422, 9625], [2782, 4570]], [[3412, 9633], 4965, [3413, 9633], [2772, 4577]],
+    [[2782, 4570], 4966, [2782, 4569], [3422, 9626]],
+    [[2799, 4567], 4969, [2798, 4567], [2735, 4503]], [[2797, 4567], 4969, [2798, 4567], [2733, 4503]], [[2798, 4599], 4969, [2797, 4599], [2734, 4535]],
+    [[2735, 4503], 4970, [2734, 4503], [2799, 4567]],
+    [[2725, 4487], 4967, [2725, 4486], [2789, 4487]], [[2710, 4539], 4967, [2710, 4540], [2774, 4539]], [[2732, 4528], 4967, [2732, 4529], [2796, 4528]],
+    [[2789, 4485], 4968, [2789, 4486], [2725, 4485]], [[2790, 4486], 4968, [2789, 4486], [2726, 4486]], [[2775, 4540], 4968, [2774, 4540], [2711, 4540]],
+  ]) {
+    const f = actor(t, { tile: from, stage: 1 });
+    await clickLoc(f, id, ladder);
+    until(f, () => at(f).join() !== from.join(), `${id} ${ladder}`);
+    assert.ok(f.animations.some(({ id }) => id === 828), "ladder " + id);
+    assert.deepEqual(at(f), to, `${id} from ${from}`);
+  }
+});
+
+test("every ladder of the mine leads from each open tile beside it to an open tile", () => {
+  const { MapObjects, RegionManager, Location } = h.core, shifts = { 4965: [-640, -5056], 4966: [640, 5056], 4969: [-64, -64], 4970: [64, 64], 4967: [64, 0], 4968: [-64, 0] };
+  const open = (x, y) => !RegionManager.blocked(new Location(x, y, 0), null);
+  let ladders = 0;
+  for (const list of [...MapObjects.mapObjects.values()]) for (const object of [...list]) {
+    const shift = shifts[object.getId()];
+    if (!shift) continue;
+    const x = object.getLocation().getX(), y = object.getLocation().getY();
+    RegionManager.loadMapFiles(x + shift[0], y + shift[1]);
+    const beside = [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]].filter(([bx, by]) => open(bx, by));
+    if (!beside.length) continue; // behind the debris: nobody gets to it
+    ladders++;
+    for (const [bx, by] of beside) assert.ok(open(bx + shift[0], by + shift[1]), `${object.getId()} at ${x},${y} from ${bx},${by}`);
+  }
+  assert.ok(ladders >= 12, `${ladders} ladders`);
+});
+
 test("73c0ea1a t1252-1258: the fungus comes out of the cart it is in, once, and stays there for a full pack", async (t) => {
   const f = await STEPS["the fungus in the cart"](t);
   assert.deepEqual([h.shown(f).title, h.shown(f).text], ["There's a glowing fungus I placed in here earlier.", "Take it.|Leave it."]);

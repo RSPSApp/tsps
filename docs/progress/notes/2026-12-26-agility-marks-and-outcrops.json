@@ -1,0 +1,9 @@
+{
+  "item": "Skills/Agility",
+  "note": "2026-12-26, branch feat/agility-marks-and-outcrops: laps of the Gnome Stronghold and Barbarian Outpost courses roll for a mark of grace (Wiki, Mark of Grace: since 8 May 2024), and the rocky outcrops at Anglers' Retreat (52 Agility) and Laguna Aurorae (61) can be crossed, hop by hop as rsprox.net 936 records at Anglers' Retreat. Ours: the marks' 1/4 chance (about 12 an hour at Gnome Stronghold, 14 at Barbarian Outpost, against the Wiki's 10-12 and 13.5-15) and exact tiles, and that Laguna Aurorae's outcrops play as the recorded one. Existing task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/data/agility-shortcuts.json",
+    "server/tests/agility.test.cjs",
+    "server/tests/dead-agility-shortcuts.test.cjs"
+  ]
+}

@@ -316,6 +316,7 @@ module.exports = function registerRecruitmentDriveQuest(api) {
     scrollItemZoom: 400,
     scrollItemPosition: [78, 128],
     completionJingleId: 154,
+    completionJingleLengthMs: 5869,
     buildJournal,
     onReward: grantReward,
   });

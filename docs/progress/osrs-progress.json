@@ -18939,6 +18939,7 @@
             "server/plugins/quests/QuestRuntime.js"
           ],
           "devNotes": [
+            "Normal world rev 243 https://rsprox.com/recordings/6b87f4f9a07440109b34a2a519bc0eb6/?from=1840&to=1844#t1843 shows completion jingle 154 with length 5869 ms. The server now sends that length instead of zero. Live playback unchecked.",
             "PR #447 (bf3c8efb): ported in server/plugins/quests/quests/RecruitmentDrive.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "No plugin exists; greenfield. Model the multi-room puzzle state on ErnestTheChicken.plugin.js (per-room flags in attributes).",
             "Transcript page is \"Recruitment Drive\"; each training room has distinct mechanics, so implement one shared handler with per-room guards.",
@@ -26114,6 +26115,7 @@
             "server/tests/eadgars-ruse-stale-lines.test.cjs"
           ],
           "devNotes": [
+            "Normal world rev 243 https://rsprox.com/recordings/ecddac52ebfe4430917c02d771fcb34f/?from=3766&to=3770#t3769 shows completion jingle 152 with length 6325 ms. The server now sends that length instead of zero. Live playback unchecked.",
             "Landed on tsps main in PR #198 (f17647f9): server/plugins/quests/quests/EadgarsRuse.Quest.js is loaded by Quests.plugin.js and owns persisted quest stages, transcript variants/conditions, gameplay hooks, journal and completion rewards.",
             "Remaining parity: the patrolling-guard and goutweed-guard knockouts are not simulated; the stage-85 \"Did you get that parrot back?\" line and the generic Eadgar stew exchange are absent from the transcript dump; Trollheim Teleport is reward text only (no spell-unlock API); goutweed is exchanged for ranarr weed rather than the level-scaled herb table; Troll thistle NPC movement is not simulated.",
             "PR #417 (78214015): the quest audit (#410) replayed all 73 ported quests; systemic fixes (ground-items.json loaded, onNpcDeath killer, scoped dialogue/condition/object hooks, rev-241 object ids, completion scroll) make this one completable by normal play.",
@@ -26902,6 +26904,7 @@
             "server/tests/enlightened-journey-stale-lines.test.cjs"
           ],
           "devNotes": [
+            "Normal world rev 243 https://rsprox.com/recordings/bcc1c3e98acf4e3ebfe2ab5190bfe919/?from=2709&to=2713#t2712 shows completion jingle 152 with length 6325 ms. The server now sends that length instead of zero. Live playback unchecked.",
             "PR #462 (b0ba9f98): ported in server/plugins/quests/quests/EnlightenedJourney.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "No plugin exists yet; material-gathering then a scripted flight, so model on server/plugins/quests/quests/ErnestTheChicken.Quest.js.",
             "The 'Enlightened Journey' page in npc-dialogues.json carries 28 variants ('starting-off'); source ids/slugs from npc-dialogues.json + npc-dialogue-index.json / osrsreboxed.",
@@ -30909,6 +30912,7 @@
             "server/tests/getting-ahead-scroll.test.cjs"
           ],
           "devNotes": [
+            "Normal world rev 243 https://rsprox.com/recordings/157fad2b7c7049c39bd04be6af5c4207/?from=1661&to=1665#t1664 shows completion jingle 154 with length 6325 ms. The server now sends that length instead of zero. Live playback unchecked.",
             "PR #447 (bf3c8efb): ported in server/plugins/quests/quests/GettingAhead.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "No plugin exists yet; model on server/plugins/quests/quests/DemonSlayer.Quest.js.",
             "The 'Getting Ahead' page in npc-dialogues.json carries 42 variants ('a-strange-event-talking-to-gordon'); source ids/slugs from npc-dialogues.json + npc-dialogue-index.json / osrsreboxed.",
@@ -65667,6 +65671,7 @@
             "docs/quests/the-birds-and-the-wasps/README.md"
           ],
           "devNotes": [
+            "Normal world rev 243 https://rsprox.com/recordings/40b873ba36644ef7809271e7f50db530/?from=3662&to=3666#t3665 shows completion jingle 154 with length 5869 ms. The server now sends that length instead of zero. Live playback unchecked.",
             "2026-12-15, branch feat/quest-the-birds-and-the-wasps: added to the inventory (released after the 11 November import) and implemented from a whole-quest capture (local 1002658, revision 243). Farmer Bea's start, cider and every stage 5-55 talk; the bee dealer and bee box (agitation, Shake, Destroy); the farm gate; the three farm cutscenes in a private copy; the equipment crate; Catch and Spray on wasp and killer wasp swarms; honey buzzard catches in bird snares; wasp dart fletching; the recorded journal; 1 QP, 1,000 Hunter and 250 Fletching XP; Bea's post-quest menus, dart trades, supplies and shop. Verified by server/tests/birds-and-the-wasps-capture.test.cjs and hunter-honey-buzzards.test.cjs, with a revert check, and a fresh-account playthrough on the agent MCP; the insect net no longer asks for 15 Hunter (Wiki: no requirement). The cutscenes' look is unchecked (the headless vision client rendered the copies as flat grass). Not capture-verified (Wiki or ours): refusals without a net, hat or room, the level gates, the enrage and agitation chances, Swap-darts and the journal at stages 20/30/40/50 (docs/quests/the-birds-and-the-wasps/README.md)."
           ],
           "taskDetails": [

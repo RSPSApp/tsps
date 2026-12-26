@@ -352,3 +352,21 @@ test("visitor roles, alternate favour, the notes thought and N t7269 use the rec
   await h.dispatch(notes, { type: "interface_close" });
   await check(notes, "What could this mean?", 554);
 });
+
+test("the journal points to the next step at every stage", async (t) => {
+  const { questMetadata } = require("../plugins/quests/QuestList.QuestRuntime");
+  const slot = questMetadata(h.quest(), h.core.CacheDefinitions).id[0];
+  const next = [
+    /Ethically Acquired Antiquities/, /should speak to Curator Herminius/, /investigate the tools/, /should ask the museum visitors/,
+    /ask Regulus Cento/, /ask a trader crewmember/, /tattered sails/, /should ask them about the man/, /southern dock/,
+    /should ask Betty/, /should read Betty's notes/, /should ask him about Xerna/, /pickpocket him/, /search the crate/,
+    /should confront/, /should shame/, /hear his explanation/, /ask him to send it back/, /should tell Curator Herminius/, /QUEST COMPLETE/,
+  ];
+  for (const [index, expectation] of next.entries()) {
+    const stage = index * 2, f = actor(t, { stage });
+    await h.dispatch(f, { type: "widget_action", widgetId: (399 << 16) | 7, groupId: 399, childId: 7, slot, buttonNum: 2, option: "Read journal" });
+    const text = f.calls.filter((c) => c.name === "sendString" && (!stage || c.args[1] >>> 16 === 119))
+      .map((c) => c.args[0]).join(" ").replace(/<[^>]+>/g, "").replace(/\s+/g, " ");
+    assert.match(text, expectation, String(stage));
+  }
+});

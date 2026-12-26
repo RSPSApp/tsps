@@ -1156,6 +1156,15 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
         "that the diadem is on its way back.",
       ];
     }
+    if (stage >= STAGE_CUTSCENE) {
+      return [
+        "I confronted <col=800000>Curator Haig Halen</col> about the diadem.",
+        "",
+        stage >= STAGE_CUTSCENE_END
+          ? "I should ask him to send it back to the Grand Museum."
+          : "I should hear his explanation.",
+      ];
+    }
     if (stage >= STAGE_SHAME) {
       return [
         "I found Xerna's Diadem in the Varrock Museum storeroom.",
@@ -1215,10 +1224,9 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
     }
     if (stage >= STAGE_RETURN_SAILS) {
       return [
-        "The trader crew told me the grey-haired man with the case",
-        "chartered a ship to Port Sarim.",
+        "I returned the repaired sails to the trader crew.",
         "",
-        "I should make my way to Port Sarim and ask about him there.",
+        "I should ask them about the man with the case.",
       ];
     }
     if (stage >= STAGE_REPAIR) {
@@ -1249,10 +1257,9 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
     }
     if (stage >= STAGE_CLUE) {
       return [
-        "I found evidence the diadem was stolen by a professional",
-        "thief and asked the museum visitors about it.",
+        "I found evidence the diadem was stolen by a professional thief.",
         "",
-        "I should follow the lead to the quetzal landing site.",
+        "I should ask the museum visitors what they saw.",
       ];
     }
     if (stage >= STAGE_INVESTIGATE) {
@@ -1266,10 +1273,9 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
     }
     if (stage >= STAGE_STARTED) {
       return [
-        "I inspected the empty display in the Grand Museum and spoke",
-        "to <col=800000>Curator Herminius</col> about the stolen diadem.",
+        "I inspected the empty display in the Grand Museum.",
         "",
-        "I should ask him how I can help.",
+        "I should speak to <col=800000>Curator Herminius</col> about the theft.",
       ];
     }
     return [

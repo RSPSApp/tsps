@@ -1820,8 +1820,11 @@ const keyGate = (key, chestId, chest, id, gate, progress) => (v, what) => {
   v.use(id, gate);
   v.until(() => quest(v, "sucellus-prison-progress") === progress, 6, `${what}: through the gate`);
 };
-/** In the Shadow Realm of Lassar, by a lock with its key: the way in is the rope's and the puddle's. */
-const SHADOW = { rope: true, ropeTied: true, entered: true, cameTo: true, inShadow: true };
+/**
+ * In the Shadow Realm of Lassar, by a lock with its key: the way in is the rope's and the puddle's. The shadow blocker stands in its place
+ * by the pub's door, whose lock takes 36 ticks: the realm and its souls may take a player's whole sanity in that time.
+ */
+const SHADOW = { rope: true, ropeTied: true, entered: true, cameTo: true, inShadow: true, placed: { "2641,6428": 28367 } };
 const shadowLock = (at, key, use) => async (t) => {
   const v = await visit(t, at, { lassar: SHADOW }, [{ item: VARROCK_TELEPORT, amount: 2 }]);
   giveBack(v, key);
@@ -1829,11 +1832,11 @@ const shadowLock = (at, key, use) => async (t) => {
   use(v);
   return v;
 };
-/** Back at it, with the key a death has dropped. */
+/** Back at it, with the key a death has dropped, the full sanity that the climb down the rope gives, and the blocker in its place. */
 const shadowAgain = (at, key, use, flag) => (v, what) => {
   goTo(v, at);
   assert.notEqual(quest(v, "lassar")[flag], true, `${what}: still locked`);
-  v.player.setAttribute(PREFIX + "lassar", { ...quest(v, "lassar"), inShadow: true });
+  v.player.setAttribute(PREFIX + "lassar", { ...quest(v, "lassar"), inShadow: true, sanity: 100, placed: SHADOW.placed });
   giveBack(v, key);
   v.ticks(2);
   use(v);

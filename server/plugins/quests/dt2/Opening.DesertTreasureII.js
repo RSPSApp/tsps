@@ -346,8 +346,7 @@ module.exports = function createOpening(api, ctx) {
     npc.setMaxHitpoints(GUARDIAN.bodyMax);
     npc.setHitpoints(state.bodyHp);
     state.shownHp = state.bodyHp;
-    // The blow may have been under way as they left the room, and their bar is gone then.
-    if (player.getPrivateArea?.() === npc.getPrivateArea?.()) hud(player, "update", { npcId: GUARDIAN.body, current: state.bodyHp, maximum: GUARDIAN.bodyMax });
+    hud(player, "update", { npcId: GUARDIAN.body, current: state.bodyHp, maximum: GUARDIAN.bodyMax });
   }
 
   function processGuardian(player, boss, protectedFromMelee) {

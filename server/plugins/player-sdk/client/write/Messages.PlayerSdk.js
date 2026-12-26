@@ -119,6 +119,9 @@ function inventoryItem(p, slot) {
 /** An item's cache definition: its inventory options and their submenus. */
 const itemType = (core, itemId) => core.CacheDefinitions.getItem(itemId);
 
+/** An item's cache inventory actions (the five right-click slots, empty ones null). */
+const inventoryActions = (core, itemId) => itemType(core, itemId)?.inventoryActions ?? [];
+
 /**
  * An inventory option by its label (Eat, Wield, Drop, Bury, ...) or its 1-based number. A client sends the label it shows, and item
  * handlers read it ("Read", "Dig"), so a number is sent with the item's own label; a number the item has no option at goes as it is.
@@ -515,7 +518,7 @@ module.exports = {
   INVENTORY_GROUP_ID, INVENTORY_ACTION_WIDGET_ID, PRAYER_GROUP_ID, COMBAT_GROUP_ID, EQUIPMENT_GROUP_ID,
   EQUIPMENT_SLOTS, VARP_COMBAT_STYLE, VARP_AUTO_RETALIATE, VARP_RUN, PLAYER_OPTIONS, SHOP_AMOUNTS,
   itemName, itemIdByName, npcOption, objectOption, groundItemOption, playerOption, inventoryItem, inventoryOption,
-  inventorySubOption, useItemOn, dropItem, unequip, bankUnequip, prayerId, togglePrayer, specialAttack, combatStyle,
+  inventorySubOption, useItemOn, dropItem, unequip, bankUnequip, inventoryActions, prayerId, togglePrayer, specialAttack, combatStyle,
   setRun, setAutoRetaliate, spell, castSpell, autocast, autocastOff, walk, say, privateMessage, closeModal, continueDialogue,
   chooseDialogueOption, creationMenuPick, furnitureMenuPick, roomMenuPick, CREATION_MENU_MAX_QUANTITY, enterAmount, enterText, clickComponent, bankWithdraw, bankDeposit, bankWear, bankConsume,
   bankDepositInventory, shopBuy, shopSell, splitClicks, tradeAction, worldEntityOption, setHeading, emote,

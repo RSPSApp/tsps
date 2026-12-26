@@ -57,9 +57,9 @@ class SdkWriteExchange {
     if (!this.isBankOpen()) throw new Error("The bank is not open");
     const item = this.getInventory().find((entry) => entry.slot === slot);
     if (!item) throw new Error(`The inventory has nothing in slot ${slot}`);
-    const option = (this.core.CacheDefinitions.getItem(item.id)?.inventoryActions ?? [])[0];
+    const option = Messages.inventoryActions(this.core, item.id)[0];
     if (!/^(eat|drink)$/i.test(option ?? "")) throw new Error(`${item.name} has no Eat or Drink on the bank's side panel`);
-    const hideId = this.core.CacheDefinitions.getVarbitId?.("bank_hidesideops");
+    const hideId = this.data.cache.varbit("bank_hidesideops");
     if (hideId != null && this.getVarbit(hideId) === 1) throw new Error(`The bank's Hide inventory options setting hides ${option}`);
     return this.send(Messages.bankConsume(this.core, slot, item.id, option));
   }

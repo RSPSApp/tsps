@@ -401,6 +401,34 @@ test("Abundance: coins past the bank's full stack go to the inventory", () => {
   assert.deepEqual([banked(relic, I.COINS), relic.getInventory().getAmount(I.COINS)], [2147483647 - 5, 21]);
 });
 
+// Nothing the relic pays may vanish: what neither the bank nor the inventory takes lands on the floor for the owner.
+test("Abundance: coins neither the bank nor the inventory can take fall to the floor, exactly what is left", (t) => {
+  const MAX = 2147483647;
+  const ground = [];
+  let owner = null;
+  t.mock.method(core.ItemOnGroundManager, "registers", (player, item) => ground.push([player === owner, item.getId(), item.getAmount()]));
+  const pay = (relic) => emit("skills:experience-gained", { player: relic, skill: Skill.COOKING, experience: 10.5, multiplied: true });
+  const total = (relic) => banked(relic, I.COINS) + relic.getInventory().getAmount(I.COINS);
+
+  // A full inventory with no coin stack, and a bank at the limit: all 21 fall.
+  const full = cases(ABUNDANCE).relic;
+  owner = full;
+  toggle(full, "league_relic_abundance_toggle_coins_inv");
+  full.getBank(0).add(new core.Item(I.COINS, MAX), false);
+  while (full.getInventory().getFreeSlots() > 0) full.getInventory().add(new core.Item(1205, 1), false);
+  pay(full);
+  assert.deepEqual([total(full), ground], [MAX, [[true, I.COINS, 21]]]);
+
+  // An inventory stack near the limit takes part of them: 5 stack, 16 fall, none twice.
+  ground.length = 0;
+  const near = cases(ABUNDANCE).relic;
+  owner = near;
+  toggle(near, "league_relic_abundance_toggle_coins_inv");
+  near.getBank(0).add(new core.Item(I.COINS, MAX), false);
+  near.getInventory().add(new core.Item(I.COINS, MAX - 5), false);
+  pay(near);
+  assert.deepEqual([near.getInventory().getAmount(I.COINS), ground], [MAX, [[true, I.COINS, 16]]]);
+});
 test("Abundance: a visible +10 to non-combat skills, 2 more XP a drop, and 2 coins an XP to the inventory (the bank when toggled)", () => {
   const who = cases(ABUNDANCE);
   const skills = (player) => player.getSkillManager();

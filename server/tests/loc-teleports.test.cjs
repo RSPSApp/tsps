@@ -1450,25 +1450,22 @@ test("a staircase used from either end takes the side the player stands on", () 
   assert.deepEqual(destinationFor(entry, new core.Location(3549, 10473, 0)), [3549, 10468, 0]);
 });
 
-test("Lletya's north and south tree passes cross the western wall from either side", () => {
-  for (const [name, x, y, inside, outside] of [
-    ["lletya_tree_pass_west_north", 2305, 3191, [2306, 3192, 0], [2304, 3192, 0]],
-    ["lletya_tree_pass_west_south", 2305, 3195, [2306, 3195, 0], [2304, 3195, 0]],
-  ]) {
-    const entry = data.locs.find((loc) => loc.name === name);
-    assert.deepEqual(entry?.sides.map((side) => [side.from, side.to]), [[inside, outside], [outside, inside]]);
-    const object = locAt(8742, x, y, 0);
-    for (const [start, destination] of [[inside, outside], [outside, inside]]) {
-      const visit = explorer(start);
-      const event = { player: visit.player, object, objectId: object.getId(), clickType: 1, handled: false };
-      hooks.object(event);
-      assert.equal(event.handled, true, `${name} claims Pass from ${start}`);
-      runTicks(visit, 2);
-      assert.deepEqual(
-        [visit.player.getLocation().getX(), visit.player.getLocation().getY(), visit.player.getLocation().getZ()],
-        destination,
-        `${name} moves to the tile on the opposite side`,
-      );
+test("Lletya's two trees open as one gate: a player crosses straight over on the row they stand on", () => {
+  // Captured (1103, 1107): the south tree, clicked at 2304,3195, crosses to 2306,3195; the north
+  // tree, clicked at 2306,3192, was passed at 3194 and crossed to 2304,3194, both trees opening.
+  // The other rows of the opening (3192 to 3195) follow the same rule.
+  for (const [name, y] of [["lletya_tree_pass_west_north", 3191], ["lletya_tree_pass_west_south", 3195]]) {
+    const object = locAt(8742, 2305, y, 0);
+    for (const row of [3192, 3193, 3194, 3195]) {
+      for (const [x, far] of [[2306, 2304], [2304, 2306]]) {
+        const visit = explorer([x, row, 0]);
+        const event = { player: visit.player, object, objectId: object.getId(), clickType: 1, handled: false };
+        hooks.object(event);
+        assert.equal(event.handled, true, `${name} claims Pass from ${x},${row}`);
+        runTicks(visit, 2);
+        const at = visit.player.getLocation();
+        assert.deepEqual([at.getX(), at.getY(), at.getZ()], [far, row, 0], `${name} from ${x},${row}`);
+      }
     }
   }
 });

@@ -140,7 +140,8 @@ The video shows avoidance, so neither damage value is measured from it.
 
 The King is the attacker for the explosion, each occupied shock pulse and each occupied pool
 tick. These are fixed hits that bypass protection prayers. The usual combat hooks handle
-Thorns, shield reflect and recoil. Skill drains and venom status apply separately. This pact
+Thorns, shield reflect and recoil. Skill drains and venom status apply separately,
+and these hits skip the shared poison roll that NPC 239's other hits make. This pact
 interaction is inferred from the attacks belonging to the King, without an Echo hit recording.
 
 **Visual matches.** The [fight video](https://www.youtube.com/watch?v=vzsl6vDgRM8) is a visual reference.
@@ -156,7 +157,8 @@ and the brood's dragonfire protection table remain approximations.
 
 Each kill drops normal loot and emits one Echo completion for equipment and progression.
 The player keeps the same room and ground loot. Each returning King requires a fresh orb
-check and gets a new encounter timer, full health and a clean arena. No normal kill credit
+check and gets a new encounter timer, full health and a clean arena. If an attack already in
+the air kills the King while its brood lives, the living dragons leave with it. No normal kill credit
 or achievement callback is added here.
 
 The [Echo fight description](https://oldschool.runescape.wiki/w/King_Black_Dragon_(Echo))

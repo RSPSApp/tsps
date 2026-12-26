@@ -17,8 +17,8 @@ let Echo;
 let BossMethod;
 const Pacts = require("../plugins/modes/leaguepacts/Common.LeaguePacts");
 const { World } = require("../dist/game/World");
-const handlers = { attackSpeed: null, providers: [] };
-const lent = { drained: [], frozen: [] };
+const handlers = { attackSpeed: null, death: null, providers: [] };
+const lent = { drained: [], frozen: [], removed: [] };
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
@@ -30,6 +30,7 @@ before(async () => {
   require("../plugins/modes/leaguepacts/Melee.LeaguePacts")(api);
   require("../plugins/bosses/KingBlackDragon.plugin").register({
     ...api,
+    onNpcDeath: (handler) => { handlers.death = handler; },
     registerNpcCombatMethodProvider: (ids, method) => {
       if (ids.includes(core.NpcIdentifiers.KING_BLACK_DRAGON)) BossMethod = method;
     },
@@ -38,6 +39,8 @@ before(async () => {
   Echo.init({
     core,
     onAttackSpeed: (handler) => { handlers.attackSpeed = handler; },
+    onCustomEvent() {}, // The real plugin above registered it.
+    removeNpc: (npc) => { lent.removed.push(npc); api.removeNpc(npc); },
     registerNpcCombatMethodProvider: (ids, method) => handlers.providers.push({ ids, method }),
     spawnNpc: ({ id, x, y }) => { const npc = core.NPC.create(id, new core.Location(x, y, 0)); npc.setRegistered(true); return npc; },
   }, {
@@ -375,6 +378,50 @@ test("the brood can breathe from all four corners into the middle without extend
   }
   assert.equal(new BossMethod().attackDistance(), 8);
   session.ended = true;
+});
+
+test("a King killed by an attack in the air takes its living brood with it, so the next fight starts clean", () => {
+  const { session, npc } = fight();
+  npc.setHitpoints(420);
+  ticks(1);
+  const brood = [...session.dragons];
+  for (const dragon of brood) session.area.add(dragon);
+  brood[0].setHitpoints(0); // Dying already: left to its own death.
+  handlers.death({ npc: brood[0] });
+  assert.equal(session.dragons.length, 4, "a brood death clears nothing");
+  npc.setHitpoints(0);
+  handlers.death({ npc });
+  assert.equal(session.completed, true);
+  assert.equal(session.dragons.length, 0);
+  assert.deepEqual(brood.map((dragon) => lent.removed.includes(dragon)), [false, true, true, true], "the living three leave the world");
+  assert.deepEqual(brood.map((dragon) => dragon.getPrivateArea() === session.area), [true, false, false, false]);
+  session.ended = true;
+  session.area.destroy();
+});
+
+test("the blast, shock and pools never roll the poisonous King's own poison", (t) => {
+  new (require("../dist/game/definition/loader/impl/NpcDefinitionLoader").NpcDefinitionLoader)().load();
+  t.mock.method(Math, "random", () => 0); // The poison roll always succeeds.
+  for (const attack of ["explosive", "shock", "toxic"]) {
+    const { session, npc, player, dealt } = fight();
+    assert.equal(npc.getCurrentDefinition().isPoisonous(), true);
+    session.attack = attack;
+    Echo.start(session, npc, player);
+    ticks(5);
+    assert.ok(dealt.length > 0, attack);
+    assert.equal(player.isPoisoned() && !player.isVenomed(), false, attack);
+    assert.equal(player.isVenomed(), attack === "toxic", attack);
+    assert.ok(!player.messages.some((text) => text === "You have been poisoned!"), attack + ": " + player.messages);
+    if (attack === "explosive") {
+      // The King's other hits keep the shared roll.
+      const { CombatFactory, PendingHit } = core;
+      CombatFactory.executeHit(new PendingHit(npc, player, CombatFactory.MAGIC_COMBAT, { delay: 0, rollAccuracy: false, damage: 1, experience: false, handleAfterHitEffects: false }));
+      assert.equal(player.isPoisoned(), true);
+    }
+    session.ended = true;
+    ticks(1);
+    session.area.destroy();
+  }
 });
 
 test("the King's blast, shock pulses and occupied pools each trigger Thorns and shield reflect", (t) => {

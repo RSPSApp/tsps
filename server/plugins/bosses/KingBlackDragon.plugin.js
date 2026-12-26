@@ -235,6 +235,7 @@ function echoDeath({ npc }) {
   if (!session || session.ended || session.completed || npc !== session.npc) return; // the brood's deaths do not complete the fight
   session.completed = true;
   Echo.clearPools(session);
+  Echo.clearBrood(session);
   api.emitCustomEvent("echo-boss:completed", { player: session.player, boss: ECHO_BOSS, token: session.token, npcs: [npc], location: Projectile.centreOf(npc) });
   Instance.scheduleRespawn(session.area, npc, () => beginEcho(session.player, session));
 }

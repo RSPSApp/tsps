@@ -42,6 +42,7 @@ const ENRAGED_SPEED = 3;
 let api = null;
 let core = null;
 let helpers = null;
+let fixedHitFrom = null; // The King whose fixed hit is being dealt right now.
 
 const random = (min, max) => core.Misc.randomInclusive(min, max);
 const pick = (list) => list[random(0, list.length - 1)];
@@ -64,7 +65,13 @@ function hitPlayer(session, amount, splat) {
     experience: false, handleAfterHitEffects: false,
   });
   if (splat !== undefined) hit.getHits()[0].setSplatTypes(splat, splat);
-  CombatFactory.executeHit(hit);
+  fixedHitFrom = session.npc;
+  try { CombatFactory.executeHit(hit); } finally { fixedHitFrom = null; }
+}
+
+// The King counts as poisonous, so a hit of its may also poison. The blast, shock and pools don't: only toxic breath envenoms.
+function fixedHitPoison(event) {
+  if (fixedHitFrom && event.attacker === fixedHitFrom) event.handled = true;
 }
 
 function ground(session, id, tile) {
@@ -169,6 +176,17 @@ function pool(session, tile) {
 function clearPools(session) {
   for (const { object } of session.pools.values()) core.ObjectManager.deregister(object, true);
   session.pools.clear();
+}
+
+/** The King can die to an attack already in the air while its brood lives: the next King starts without them. */
+function clearBrood(session) {
+  for (const dragon of session.dragons) {
+    if (!dragon.isRegistered?.() || dragon.getHitpoints() <= 0) continue; // Already dying: its own death removes it.
+    dragon.getCombat().reset();
+    session.area.remove(dragon);
+    api.removeNpc(dragon);
+  }
+  session.dragons = [];
 }
 
 function tickPools(session) {
@@ -348,7 +366,8 @@ function init(pluginApi, lent) {
   core = pluginApi.core;
   helpers = lent;
   api.onAttackSpeed(attackSpeed);
+  api.onCustomEvent("combat:npc-poison", fixedHitPoison);
   api.registerNpcCombatMethodProvider(BLACK_DRAGON_IDS, dragonMethod());
 }
 
-module.exports = { init, begin, clearPools, choose, start, flightTicks, isStandard, BREATHS, ATTACKS, xTiles, crossTiles, tick, riseDragons, dress, BLACK_DRAGON };
+module.exports = { init, begin, clearPools, clearBrood, choose, start, flightTicks, isStandard, BREATHS, ATTACKS, xTiles, crossTiles, tick, riseDragons, dress, BLACK_DRAGON };

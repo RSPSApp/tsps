@@ -129,7 +129,7 @@ function arceuusPlayer({ magic = 99, prayer = 50, energy = 40, weapon = -1 } = {
             sendSoundEffect: (id) => player.sounds.push(id),
             getVarbit: (id) => (id === CHATBOX_TRANSPARENCY ? player.transparentChat : 0),
         }),
-        getCombat: () => ({ ticksSinceAttackedByPlayer: () => player.ticksSincePlayerHit, getHitQueue: () => ({ getIncomingGeneration: () => 0 }) }),
+        getCombat: () => ({ ticksSinceAttackedByPlayer: () => player.ticksSincePlayerHit }),
         getLocation: () => player.location,
         varbits: [], sounds: [], location: new Location(3200, 3200, 0), transparentChat: 1, ticksSincePlayerHit: Infinity,
     };
@@ -151,9 +151,10 @@ test('grasps: the bind is rolled at the cast (doubled by the Mark) and shown 30 
     const delays = [];
     const cast = (spell, caster, target, accurate, random) => {
         target.performGraphic = (graphic) => { target.graphics.push(graphic?.getId?.() ?? null); delays.push(graphic?.delay ?? graphic?.getDelay?.()); };
-        const hit = { isAccurate: () => accurate, getAttacker: () => caster, getTarget: () => target, getTotalDamage: () => 5 };
+        const context = { spell, tick: 0, data: new Map() };
+        const hit = { isAccurate: () => accurate, getAttacker: () => caster, getTarget: () => target, getTotalDamage: () => 5, getSpellContext: () => context };
         withRandom(random, () => spell.onHitCalc(hit));
-        spell.finishCast(caster, target, accurate, 5);
+        spell.finishCast(caster, target, accurate, 5, context);
     };
     try {
         const spell = CombatSpells.UNDEAD_GRASP;

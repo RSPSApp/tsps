@@ -585,18 +585,32 @@ function register(api, common, talk) {
     common.sound(player, SOUND_EXTRA.tripwire_with_arrows, 20);
   }
 
+  /** The wire between the two posts: a post is stepped over by its wire (rsprox 230/2972 t20157-20162). */
+  function wireOf(object, location, z) {
+    if (object?.getId?.() === LOC.TRIPWIRE) return object;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const wire = MapObjects.get(LOC.TRIPWIRE, new Location(location.x + dx, location.y + dy, z), null);
+      if (wire) return wire;
+    }
+    return object;
+  }
+
   function stepOverWire(event) {
-    const { player, location } = event;
+    const { player } = event;
     const pos = player.getLocation();
     const [px, py, z] = [pos.getX(), pos.getY(), pos.getZ()];
-    const face = event.object?.getFace?.() ?? 0;
-    const span = (event.definition ?? event.object?.getDefinition?.())?.getSizeY?.() ?? 2;
-    // The wire's two tiles lie across the path (t1815-t1819: 3152 -> 3153 -> 3154 -> 3155).
+    const wire = wireOf(event.object, event.location, z);
+    const at = wire?.getLocation?.();
+    const location = at ? { x: at.getX(), y: at.getY(), z } : event.location;
+    const face = wire?.getFace?.() ?? 0;
+    const span = (wire?.getDefinition?.() ?? event.definition)?.getSizeY?.() ?? 2;
+    // The wire's two tiles lie across the path (t1815-t1819: 3152 -> 3153 -> 3154 -> 3155). From one of the two, on over
+    // the other (230/2972 t20158-20162: 2251 -> 2252 -> 2253).
     const alongY = face % 2 === 0;
-    const near = alongY ? (py < location.y ? location.y : location.y + span - 1) : (px < location.x ? location.x : location.x + span - 1);
-    const far = alongY ? (py < location.y ? location.y + span - 1 : location.y) : (px < location.x ? location.x + span - 1 : location.x);
+    const [low, high] = alongY ? [location.y, location.y + span - 1] : [location.x, location.x + span - 1];
+    const [near, far] = (alongY ? py : px) <= low ? [low, high] : [high, low];
     const after = far + (near < far ? 1 : -1);
-    const tile = (v) => (alongY ? [px, v] : [v, py]);
+    const tile = (v) => (alongY ? [location.x, v] : [v, location.y]);
     const dir = alongY ? (near < far ? "north" : "south") : (near < far ? "east" : "west");
     const snagged = Math.random() >= chance(agility(player), 30, 155);
     common.run(player, [

@@ -158,6 +158,35 @@ test("a snagged trip wire: stepped over, the four arrow traps, poison, two 5s fo
   assert.deepEqual(passed, []);
 });
 
+// The wire at 2251,3168 lies east-west, with a post on each side: rsprox 230/2972 t20157-20162 clicked the north one.
+test("a post is stepped over by its wire, and all four arrow traps fire (230/2972 t20157-20162)", async (t) => {
+  for (const [post, from, path] of [
+    [[2251, 3169], [2250, 3168], ["2251,3168", "2252,3168", "2253,3168"]],
+    [[2251, 3167], [2250, 3168], ["2251,3168", "2252,3168", "2253,3168"]],
+    [[2251, 3169], [2253, 3168], ["2252,3168", "2251,3168", "2250,3168"]],
+  ]) {
+    const f = h.actor(t, { stage: 8, at: [...from, 0], done: ["underground_pass"], attributes: { [BITS]: 0 } });
+    t.mock.method(Math, "random", () => 0.999);
+    const fired = [];
+    const sender = f.player.getPacketSender();
+    const send = sender.sendObjectAnimation.bind(sender);
+    t.mock.method(sender, "sendObjectAnimation", (object, animation) => {
+      fired.push(`${object.getLocation().getX()},${object.getLocation().getY()}`);
+      return send(object, animation);
+    });
+    await h.dispatch(f, { type: "object_option", id: 3920, x: post[0], y: post[1], clickType: 1 });
+    const walked = [];
+    for (let i = 0; i < 10; i++) {
+      h.tick(f);
+      const now = tile(f).join(",");
+      if (now !== from.join(",") && walked.at(-1) !== now) walked.push(now);
+    }
+    t.mock.restoreAll();
+    assert.deepEqual(walked, path, `post ${post} from ${from}`);
+    assert.deepEqual(fired.sort(), ["2250,3167", "2250,3169", "2253,3167", "2253,3169"], `post ${post} from ${from}`);
+  }
+});
+
 test("a clean step over the wire says so and counts for the league's trap task", async (t) => {
   const passed = [];
   h.PM.createApi("regicide wire test 2").onCustomEvent("regicide:trap-passed", ({ trap }) => passed.push(trap));

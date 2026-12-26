@@ -1,0 +1,18 @@
+{
+  "id": "giants_foundry_solo",
+  "name": "Giants' Foundry solo",
+  "description": "One player makes giant swords for Kovac: it runs on a new bot, on you or on another player.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "giants_foundry"
+    ]
+  },
+  "rows": [
+    {
+      "script": "giants_foundry",
+      "count": 1,
+      "params": {}
+    }
+  ]
+}

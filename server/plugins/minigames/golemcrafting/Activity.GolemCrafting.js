@@ -18,6 +18,8 @@ const FURS = [
   ["LARUPIA_FUR", 1060], ["FELDIP_WEASEL_FUR", 1030], ["COMMON_KEBBIT_FUR", 1000],
   ["DESERT_DEVIL_FUR", 960], ["POLAR_KEBBIT_FUR", 920], ["WYRMSCRAIG_GOAT_FUR", 880],
 ];
+/** The side a golem looks to, by how its plinth is turned. */
+const FRONT = [2, 3, 0, 1];
 const STATIONS = [[2596, 2257], [2595, 2253]];
 let api, core;
 const works = new WeakMap();
@@ -101,7 +103,8 @@ function sideOf(player, object) {
 function cancel({ player }) { works.delete(player); }
 function worldInput({ player, packet }) {
   const w = works.get(player);
-  if (w && packet?.type === "object_option" && packet.clickType === 1
+  // A click names its option by number or, from the player SDK, by its text: a plinth has but one.
+  if (w && packet?.type === "object_option" && (packet.clickType ?? 1) === 1
     && packet.x === w.object.getLocation().getX() && packet.y === w.object.getLocation().getY()
     && sideOf(player, w.object) === w.side
     && (packet.id === w.object.getId() || packet.id === core.ObjectDefinition.forPlayer(w.object.getId(), player)?.id)) return;
@@ -154,7 +157,7 @@ function finish(player, object, n) {
   const s = state(player, n);
   if (stage(s) !== 5) { player.sendMessage("You must shape all four sides of the golem first."); return; }
   // A loc's quarter-turn rotates the model's south-facing front with it.
-  const front = [2, 3, 0, 1][object.getFace() & 3];
+  const front = FRONT[object.getFace() & 3];
   if (sideOf(player, object) !== front) {
     player.sendMessage("You can't insert the core from this side of the golem."); return;
   }
@@ -281,4 +284,4 @@ function attach(value) {
   api.onPlayerDisconnect(cleanup);
 }
 
-module.exports = { attach };
+module.exports = { attach, FRONT, FURS, LEVEL, SIDES, STATIONS, STROKES };

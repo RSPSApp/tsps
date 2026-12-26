@@ -212,7 +212,10 @@ module.exports = function attachMould(api) {
   api.onInterfaceActionButton(group | COMPONENT.SET, setMould);
 };
 
+/** The screen's parts, as a client clicks them. */
+const SCREEN = { tabs: COMPONENT.SIDE_MENU, list: COMPONENT.CONTENT, set: COMPONENT.SET, slotsPerTab: SIDE_MENU_PER_TAB, slotsPerPart: CONTENT_PER_PART };
+
 Object.assign(module.exports, {
-  TABS, allParts, part, unlockVarbit, isUnlocked, wordScore, score, selectionOf, playerScore, clearSelection,
+  SCREEN, TABS, allParts, part, unlockVarbit, isUnlocked, wordScore, score, selectionOf, playerScore, clearSelection,
   hasCommission, MESSAGE,
 });

@@ -1,0 +1,45 @@
+{
+  "id": "default-giants_foundry",
+  "name": "Giants' Foundry (default setup)",
+  "description": "A smith with ice gloves and free hands, and mithril and adamantite bars in the bank.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "giants_foundry"
+    ]
+  },
+  "rows": [
+    {
+      "script": "giants_foundry",
+      "count": 1,
+      "params": {},
+      "setup": {
+        "quests": {
+          "all": "complete"
+        },
+        "skills": {
+          "smithing": 75,
+          "agility": 60
+        },
+        "equipment": [
+          "Ice gloves"
+        ],
+        "inventory": [],
+        "bank": [
+          [
+            "Adamantite bar",
+            700
+          ],
+          [
+            "Mithril bar",
+            1000
+          ],
+          [
+            "Steel bar",
+            500
+          ]
+        ]
+      }
+    }
+  ]
+}

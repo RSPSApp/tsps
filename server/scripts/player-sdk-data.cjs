@@ -31,6 +31,8 @@ const BOSS_FIGHTS = [
   "minigames/stealingartefacts/Facts.StealingArtefacts",
   "minigames/themess/Facts.TheMess",
   "minigames/blastfurnace/Facts.BlastFurnace",
+  "minigames/giantsfoundry/Facts.GiantsFoundry",
+  "minigames/golemcrafting/Facts.GolemCrafting",
   "skills/construction/Facts.MahoganyHomes",
   "minigames/magetrainingarena/Facts.MageTrainingArena",
   "minigames/Facts.TzhaarFightPits",

@@ -1155,7 +1155,18 @@
       "covers": [
         "Minigames/Giants' Foundry"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/giants_foundry_solo.json",
+        "server/plugins/bots/plans/default/default-giants_foundry.json"
+      ],
+      "tests": [
+        "server/tests/giants-foundry-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-26",
+        "result": "Walked in from Lumbridge, took a commission and handed in a sword of quality 139."
+      }
     },
     {
       "id": "gnome-ball",
@@ -1226,8 +1237,18 @@
       "covers": [
         "Minigames/Mahogany Homes"
       ],
-      "status": "doing",
-      "notes": "Bot (mahogany_homes), plan and test exist; waiting for its live run."
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/mahogany_homes_solo.json",
+        "server/plugins/bots/plans/default/default-mahogany_homes.json"
+      ],
+      "tests": [
+        "server/tests/mahogany-homes-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-26",
+        "result": "Bought the house the contractors ask for, then finished two contracts (Norman's and Jeff's, 5 points each) from Lumbridge without help."
+      }
     },
     {
       "id": "mastering-mixology",
@@ -1427,7 +1448,7 @@
       "covers": [
         "Minigames/Golem crafting"
       ],
-      "status": "todo"
+      "status": "doing"
     },
     {
       "id": "barracuda-trials",
@@ -1500,7 +1521,18 @@
       "covers": [
         "Minigames/Blast Furnace"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/blast_furnace_solo.json",
+        "server/plugins/bots/plans/default/default-blast_furnace.json"
+      ],
+      "tests": [
+        "server/tests/blast-furnace-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-26",
+        "result": "From Lumbridge it smelted two full loads and took out 56 runite bars, banking between them."
+      }
     },
     {
       "id": "chambers-of-xeric",

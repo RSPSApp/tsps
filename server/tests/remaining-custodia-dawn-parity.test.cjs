@@ -119,6 +119,13 @@ function harness(name) {
       for (const fn of hooks.onObjectInteraction ?? []) fn(event);
       return event;
     },
+    itemAction(player, itemId, option) {
+      const event = { player, itemId, option, handled: false };
+      for (const fn of hooks.onItemAction ?? []) {
+        if (fn(event) === true || event.handled) break;
+      }
+      return event;
+    },
     action(player, npcId, stepId) {
       const event = { player, npcId, stepId };
       this.emit('npc-dialogue:action', event);
@@ -407,6 +414,10 @@ test('The Final Dawn mirrors Quest Helper progress varbits from actual progress 
   h.object(p, 56613, 1, { x: 1310, y: 9533, z: 1 });
   assert.equal(p.varbits.get(16717), 1, 'door inspect mirrored');
   h.object(p, 56595, 1, { x: 1307, y: 9532, z: 1 });
+  assert.equal(p.items.get(I.STONE_TABLET_12), 1, 'the search hands over the tablet');
+  assert.equal(p.varbits.get(16697) ?? 0, 0, 'finding it is not reading it');
+  assert.equal(h.quest.getStage(p), 65);
+  h.itemAction(p, I.STONE_TABLET_12, 'Read');
   assert.equal(p.varbits.get(16697), 1, 'tablet inspect mirrored');
   assert.equal(h.quest.getStage(p), 66);
 
@@ -923,8 +934,12 @@ test('The Final Dawn safehouse stairs advance 18 to 19 on the normal Ladders cli
 test('The Final Dawn basement, archive and safe-house hooks emit captured camera/fade beats and clean actors', () => {
   const h = harness('TheFinalDawn'), p = player();
   h.quest.setStage(p, 5);
-  h.action(p, 13706, '1cZjnd');
-  assert.ok(p.camera.some(packet => packet[0] === 'move' && packet[1] === 1705));
+  // The opening shot comes as the cutscene starts (3128 tick 468): move 1705,9706 at 1000, look 1707,9706 at 680,
+  // sent at the same tiles of the backroom's copy.
+  h.action(p, 13706, 'pyiN3N').wait(() => {});
+  const move = p.camera.find(packet => packet[0] === 'move'), look = p.camera.find(packet => packet[0] === 'look');
+  assert.ok(move && look, JSON.stringify(p.camera));
+  assert.deepEqual([look[1] - move[1], look[2] - move[2], move[3], look[3]], [2, 0, 1000, 680]);
 
   h.quest.setStage(p, 22);
   p.attrs.set('quest.the_final_dawn.last', 0);
@@ -1724,6 +1739,8 @@ test('The Final Dawn final chamber follows captured stages 65 to 66', () => {
   h.object(p, 56603);
   h.object(p, 56615);
   h.object(p, 56595);
-  assert.equal(h.quest.getStage(p), 66);
   assert.equal(p.items.get(I.STONE_TABLET_12), 1);
+  assert.equal(h.quest.getStage(p), 65, 'finding the tablet is not reading it');
+  h.itemAction(p, I.STONE_TABLET_12, 'Read');
+  assert.equal(h.quest.getStage(p), 66);
 });

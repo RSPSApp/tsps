@@ -112,8 +112,17 @@ export class NPCOptionPacketListener {
   private static operateAcross(player: any, npc: any, index: number, clickType: number): void {
     const definition = npc.getCurrentDefinition(player);
     const option = definition?.getActions()?.[clickType - 1]?.toLowerCase();
-    if (!option || NpcDefinition.isCombatOption(option, definition?.getId?.())) return;
-    if (!BoatManager.rootLocation(player).isWithinDistance(BoatManager.rootLocation(npc), OTHER_SHIP_REACH_TILES)) {
+    if (!option) return;
+    const inReach = BoatManager.rootLocation(player).isWithinDistance(BoatManager.rootLocation(npc), OTHER_SHIP_REACH_TILES);
+    if (NpcDefinition.isCombatOption(option, definition?.getId?.())) {
+      // No fight across ships here; content only answers the click (sailing: "That enemy cannot
+      // be fired on by boats.", rsprox The Red Reef tick 640, 15 tiles off).
+      if (inReach && definition?.isAttackable() && npc.getHitpoints?.() > 0) {
+        PluginManager.emitNpcAttackOption({ player, npc, npcId: npc.getContentId(player), clickType, handled: false });
+      }
+      return;
+    }
+    if (!inReach) {
       player.sendMessage("I can't reach that!");
       return;
     }

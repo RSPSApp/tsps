@@ -39,9 +39,6 @@ export class BoatManager {
     private static readonly headingListeners: HeadingListener[] = [];
     private static readonly afterTickListeners: Array<() => void> = [];
 
-    /** Where the sea hurts a boat (reefs, storms, ice): the sailing plugin says (`marksHazards`); nowhere without it. */
-    private static hazardCheck: (x: number, y: number) => boolean = () => false;
-
     /** Whether a tile is in the coordinate space reserved for boat decks. */
     public static isDeckTile(x: number, y: number): boolean {
         return x >= DECK_REGION_BASE * 8 && y >= DECK_REGION_BASE * 8;
@@ -316,16 +313,6 @@ export class BoatManager {
         if (level !== 0) return false;
         if (!RegionManager.isWater(new Location(x, y, 0))) return false;
         return (RegionManager.getClipping(x, y, 0, null) & (SOLID_OBJECT | RegionManager.BLOCKED_TILE)) === 0;
-    }
-
-    /** Sets what `isHazardous` answers. */
-    public static marksHazards(check: (x: number, y: number) => boolean): void {
-        BoatManager.hazardCheck = check;
-    }
-
-    /** Whether a sea tile lies in a hazard a boat may not be fit for, as the water there shows. */
-    public static isHazardous(x: number, y: number): boolean {
-        return BoatManager.hazardCheck(x, y);
     }
 
     /** Whether the boat's hull, bow and all, covers a sea tile. */

@@ -80,6 +80,55 @@ test("a sea's hazard is gone round, left when it starts in one, and crossed only
   assert.equal(strait.result, "planned", "the only way leads through");
 });
 
+/** The fewest hazard tiles a route passes over, sampled along each leg. */
+function hazardMet(isHazardous, from, route) {
+  let met = 0, a = from;
+  for (const b of route.waypoints) {
+    const steps = Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y)) || 1;
+    for (let i = 1; i <= steps; i++) if (isHazardous(Math.round(a.x + ((b.x - a.x) * i) / steps), Math.round(a.y + ((b.y - a.y) * i) / steps))) met++;
+    a = b;
+  }
+  return met;
+}
+
+test("a long way round a thin hazard is taken, however much longer than crossing it", () => {
+  const line = (x, y) => x === 100 && y <= 180;
+  const from = { x: 40, y: 50 }, to = { x: 160, y: 50 };
+  const route = planSail(sea(() => false), from, to, { hull: raft, isHazardous: line });
+  assert.equal(route.result, "planned");
+  assert.equal(hazardMet(line, from, route), 0);
+  assert.ok(route.waypoints.some((point) => point.y > 180), "round its end");
+});
+
+test("a narrow safe channel is taken before a wide way through a hazard", () => {
+  // Land on x 100-110, but for a safe channel three tiles wide and a wide one that is all hazard.
+  const land = (x, y) => x >= 100 && x <= 110 && !(y >= 248 && y <= 250) && !(y >= 30 && y <= 70);
+  const reef = (x, y) => x >= 100 && x <= 110 && y >= 25 && y <= 75;
+  const from = { x: 40, y: 50 }, to = { x: 170, y: 50 };
+  const route = planSail(sea(land), from, to, { hull: raft, isHazardous: reef });
+  assert.equal(route.result, "planned");
+  assert.equal(hazardMet(reef, from, route), 0);
+  assert.ok(route.clearance < clearances(raft)[0], "with the smaller berth");
+});
+
+test("from inside a hazard the nearest edge is the way out, then the hazard is not entered again", () => {
+  const field = (x, y) => x >= 90 && x <= 140 && y <= 150;
+  const from = { x: 94, y: 50 }, to = { x: 200, y: 50 };
+  const route = planSail(sea(() => false), from, to, { hull: raft, isHazardous: field });
+  assert.equal(route.result, "planned");
+  assert.ok(hazardMet(field, from, route) <= 6, `${hazardMet(field, from, route)} hazard tiles`);
+});
+
+test("a goal ringed by a hazard is still reached, through it, without searching the whole sea for a safe way", () => {
+  const ring = (x, y) => { const d = Math.hypot(x - 500, y - 500); return d >= 20 && d <= 26; };
+  const from = { x: 300, y: 500 }, to = { x: 500, y: 500 };
+  let asked = 0;
+  const water = sea(() => false, 1000);
+  const route = planSail((x, y) => { asked++; return water(x, y); }, from, to, { hull: raft, isHazardous: ring });
+  assert.equal(route.result, "planned", "the only way leads through");
+  assert.ok(asked < 300_000, `${asked} tiles looked at`);
+});
+
 test("a goal with no open water leading to it has no route", () => {
   const land = (x, y) => x >= 100 && x <= 110 && y >= 100 && y <= 110 && !(x > 102 && x < 108 && y > 102 && y < 108);
   const lake = sea(land); // the inner 5 x 5 water is walled in

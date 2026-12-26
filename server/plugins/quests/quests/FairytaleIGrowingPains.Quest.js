@@ -1196,6 +1196,7 @@ module.exports = function registerFairytaleIGrowingPainsQuest(api) {
     scrollItemZoom: SCROLL_SECATEURS_ZOOM,
     scrollItemPosition: SCROLL_SECATEURS_POSITION,
     completionJingleId: COMPLETION_JINGLE,
+    completionJingleLengthMs: 5869,
     buildJournal,
     onReward: grantReward,
   });

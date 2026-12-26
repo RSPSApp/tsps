@@ -13,7 +13,7 @@ const VENT = 32551;
 const RANIS_PHASE = "quest.taste_of_hope.ranis.phase";
 const RANIS_HP = "quest.taste_of_hope.ranis.hp";
 
-before(() => h.setup([[3649, 3227], [3644, 3214]], { definitions: true }));
+before(() => h.setup([[3649, 3227], [3644, 3214], [3222, 3218]], { definitions: true }));
 after(() => h.teardown());
 
 const at = (f) => { const tile = f.player.getLocation(); return [tile.getX(), tile.getY(), tile.getZ()]; };
@@ -146,6 +146,78 @@ test("dying to Ranis resets the fight so Kael can restart it", async (t) => {
   assert.equal(Number(f.player.getAttribute(RANIS_HP)) || 0, 0, "his lost hitpoints are forgotten");
   assert.equal(phase(f), 0, "his phase is forgotten");
   assert.equal(ranisOf(f), undefined, "he is gone from the courtyard");
+});
+
+/** The animations an NPC plays from now on. */
+function seqsOf(npc) {
+  const seqs = [];
+  const play = npc.performAnimation.bind(npc);
+  npc.performAnimation = (animation) => { seqs.push(animation.getId()); return play(animation); };
+  return seqs;
+}
+
+const LUMBRIDGE = [3222, 3218, 0];
+const teleport = (f, [x, y, z]) => h.core.TeleportHandler.teleport(f.player, new h.core.Location(x, y, z), h.core.TeleportType.NORMAL, false);
+
+test("a charge explosion does not reach a player who left the fight before it went off", async (t) => {
+  const f = fighter(t, 150);
+  f.player.setAutoRetaliate(false);
+  const ranis = ranisOf(f);
+  const seqs = seqsOf(ranis);
+  ranis.getCombat().attack(f.player);
+  for (let i = 0; i < 200 && !seqs.includes(8035); i++) { heal(f); run(f); }
+  assert.ok(seqs.includes(8035), "he charges (every tenth attack)");
+  // Gone the tick he starts it; the explosion's own damage (queued as plain damage) must not follow.
+  f.player.moveTo(new h.core.Location(...LUMBRIDGE));
+  const queue = f.player.getCombat().getHitQueue();
+  const blasts = [];
+  const add = queue.addPendingDamage.bind(queue);
+  queue.addPendingDamage = (hits) => { blasts.push(hits); return add(hits); };
+  const random = Math.random;
+  Math.random = () => 0.99; // the farthest step's top roll, 6: never a 0 that would pass by luck
+  try { run(f, 6); } finally { Math.random = random; }
+  assert.ok(seqs.includes(8036), "the charge still goes off");
+  assert.deepEqual(blasts, [], "it does not hit the player in Lumbridge");
+});
+
+/** Takes him into the air with his first pair and returns once he flies. */
+function airborne(f) {
+  const ranis = ranisOf(f);
+  ranis.setHitpoints(255);
+  untilPhase(f, ranis, 1);
+  for (let i = 0; i < 20 && ranis.getNpcTransformationId() !== 8246; i++) run(f);
+  assert.equal(ranis.getNpcTransformationId(), 8246, "he flies");
+  f.player.getCombat().reset();
+  f.player.setAutoRetaliate(false);
+}
+
+/** His airborne attacks (flying magic and bombs share 8040) over `ticks`. */
+function airAttacks(f, ranis, ticks) {
+  const seqs = seqsOf(ranis);
+  for (let i = 0; i < ticks; i++) { heal(f); run(f); }
+  return seqs.filter((id) => id === 8040).length;
+}
+
+test("in the air he takes up his player again after they teleport out and come back", async (t) => {
+  const f = fighter(t, 150);
+  airborne(f);
+  teleport(f, LUMBRIDGE);
+  run(f, 10);
+  assert.deepEqual(at(f), LUMBRIDGE, "away from the fight");
+  teleport(f, [3649, 3234, 0]);
+  run(f, 6);
+  assert.ok(airAttacks(f, ranisOf(f), 40) > 0, "he casts and bombs again once they are back");
+});
+
+test("in the air he takes up his player again after a relog", async (t) => {
+  const f = fighter(t, 150);
+  airborne(f);
+  h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
+  h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+  run(f, 2);
+  const ranis = ranisOf(f);
+  assert.equal(ranis?.getNpcTransformationId(), 8246, "the restored fight is in the air");
+  assert.ok(airAttacks(f, ranis, 40) > 0, "he casts and bombs again after the relog");
 });
 
 /** Ticks until the world cycle sits at `phase` of the vents' 14-tick cycle. */

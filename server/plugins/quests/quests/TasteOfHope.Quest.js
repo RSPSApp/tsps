@@ -39,8 +39,8 @@
  *   steam does not damage or refuse a climb: no recording shows one (the Wiki's
  *   15-20 damage and knock-back are not wired).
  * - Ranis changes form mid-fight through Ranis.TasteOfHope.js (combat, takeoff,
- *   flying, landing, enrage): he throws blood bombs and casts Blood Barrage in
- *   the air, and his last phase is the fast, weak enrage. The rates are ours
+ *   flying, landing, enrage): he casts Blood Barrage on the ground, throws blood
+ *   bombs in the air, and his last phase is the fast, weak enrage. The rates are ours
  *   (the Wiki gives max hits and shapes, no recording of the fight exists).
  * - Veliaf Hurtz's canonical Rod of Ivandis hand-over is used in its own
  *   stage 120-134 window: Darkness of Hallowvale and In Aid of the Myreque
@@ -2113,6 +2113,8 @@ module.exports = function registerTasteOfHopeQuest(api) {
   ranisFight = require("../tasteofhope/Ranis.TasteOfHope")(api, {
     fightOf: (player) => fightByPlayer.get(player) ?? null,
     hurtVyrewatch,
+    inFight: fightingRanis,
+    healed: (player, npc) => player.setAttribute(RANIS_HP_ATTRIBUTE, npc.getHitpoints()),
   });
   api.onCustomEvent("player:died", handleRanisFightDeath);
   require("./Retrieval.TasteOfHope")(api, { fighting: fightingRanis });

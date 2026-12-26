@@ -3,11 +3,13 @@
  *
  * Forms (cache ids, changed with setNpcTransformationId as the Alchemical Hydra and the Abyssal
  * Sire change form): combat 8244, takeoff 8245, flying 8246, landing 8247, enrage 8248. On the
- * ground he never moves: adjacent he claws (8034), at range he casts grounded magic (8039) or
+ * ground, adjacent he claws (8034), at range he casts grounded magic (8039) or
  * Blood Barrage (8041), which heals him half the damage dealt. Occasionally he charges (8035) and
  * explodes (8036), hitting up to 30, less the further away the player is (Wiki: down to 6). In the
  * air (8040) he casts flying magic and throws blood bombs at the tile the player stands on, hitting
- * up to 40 on that tile, his vyrewatch included. Enraged he is much faster for a max hit of 6.
+ * up to 40 on that tile, his vyrewatch included; he keeps after his player while airborne (his
+ * flying forms have no Attack, so he is never drawn back by being attacked). An explosion or bomb
+ * reaches only a player still in the fight. Enraged he is much faster for a max hit of 6.
  * Protection prayers halve his ground hits but do not stop them (Wiki quest guide). Max hits are
  * the Wiki's 20 and 6, not the definitions', so the flying forms (which have no monster definition
  * of their own) keep them.
@@ -53,10 +55,12 @@ const HEAL_SPLAT = { mine: 6, others: 6 };
  * @param {object} ctx the quest's fight bookkeeping
  * @param {(player) => {ranis: object|null, phase: number, vyrewatch: Set<object>}|null} ctx.fightOf
  * @param {(player, npc, damage: number) => void} ctx.hurtVyrewatch a blood bomb landing on one of his vyrewatch
+ * @param {(player) => boolean} ctx.inFight whether the player is still at his fight (his floor, near him)
+ * @param {(player, npc) => void} ctx.healed his hitpoints rose (Blood Barrage): the fight saves them
  */
 module.exports = function createTasteOfHopeRanis(api, ctx) {
   const {
-    Animation, CombatMethod, CombatType, CountdownTask, Graphic, HitDamage, HitMask, PendingHit, PrayerHandler, TaskManager,
+    Animation, CombatMethod, CombatType, CountdownTask, Graphic, HitDamage, HitMask, PendingHit, PrayerHandler, Task, TaskManager,
   } = api.core;
 
   const npcPlayer = new WeakMap(); // ranis npc -> his player
@@ -97,13 +101,40 @@ module.exports = function createTasteOfHopeRanis(api, ctx) {
     return random([0, cap]);
   }
 
-  function landed(fight, blow, dealt) {
+  function landed(player, fight, blow, dealt) {
     if (blow !== "barrage" || dealt <= 0) return;
     const npc = fight.ranis;
     const healed = Math.min(Math.floor(dealt / 2), npc.getMaxHitpoints() - npc.getHitpoints());
     if (healed <= 0) return;
     npc.heal(healed);
     npc.showHitsplat(healed, HEAL_SPLAT);
+    ctx.healed(player, npc);
+  }
+
+  /**
+   * Airborne he cannot be attacked, so nothing draws him back to a player who left and came back (a
+   * teleport, a relog): while he flies he keeps after his player whenever they are at the fight.
+   */
+  function keepAfter(player, npc) {
+    if (!Task || !TaskManager) return;
+    const fight = fightOfNpc(npc)?.fight;
+    if (!fight || fight.watching) return;
+    fight.watching = true;
+    TaskManager.submit(new (class extends Task {
+      constructor() { super(1, npc, false); }
+      execute() {
+        const bound = fightOfNpc(npc);
+        if (!bound || bound.player !== player || player.isRegistered?.() === false
+          || (bound.fight.phase !== 1 && bound.fight.phase !== 3)) {
+          this.stop();
+          return;
+        }
+        if ((player.getHitpoints?.() ?? 1) > 0 && ctx.inFight(player) && npc.getCombat().getTarget() !== player) {
+          npc.getCombat().attack(player);
+        }
+      }
+      stop() { fight.watching = false; super.stop(); }
+    })());
   }
 
   /** A blood bomb comes down on the tile the player stood on when it was thrown (Wiki: up to 40, his vyrewatch included). */
@@ -116,7 +147,7 @@ module.exports = function createTasteOfHopeRanis(api, ctx) {
       player.getPacketSender().sendGraphic(new Graphic(SPOT_IMPACT), tile);
       const damage = random([1, BOMB_MAX_HIT]);
       const at = (mobile) => mobile.getLocation().getX() === tile.getX() && mobile.getLocation().getY() === tile.getY();
-      if (at(player)) hurtPlayer(player, damage);
+      if (at(player) && ctx.inFight(player)) hurtPlayer(player, damage);
       // A copy: the quest may take a vyrewatch the bomb finishes out of the set.
       for (const vyrewatch of [...current.vyrewatch]) {
         if (at(vyrewatch)) ctx.hurtVyrewatch(player, vyrewatch, damage);
@@ -131,6 +162,7 @@ module.exports = function createTasteOfHopeRanis(api, ctx) {
     later(player, npc, CHARGE_TICKS, () => {
       if (ctx.fightOf(player)?.phase !== 0 && ctx.fightOf(player)?.phase !== 2) return;
       animate(npc, SEQ_RELEASE);
+      if (!ctx.inFight(player)) return;
       player.getPacketSender().sendGraphic(new Graphic(SPOT_IMPACT), npc.getLocation());
       hurtPlayer(player, chargeDamage(chebyshev(player.getLocation(), npc.getLocation())));
     });
@@ -214,7 +246,7 @@ module.exports = function createTasteOfHopeRanis(api, ctx) {
       );
       hit.setTotalDamage(prayed ? Math.floor(rolled / 2) : rolled);
       if (blow === "barrage") {
-        later(player, npc, MAGIC_DELAY, () => landed(fight, blow, hit.getTotalDamage()));
+        later(player, npc, MAGIC_DELAY, () => landed(player, fight, blow, hit.getTotalDamage()));
       }
       return [hit];
     }
@@ -243,11 +275,14 @@ module.exports = function createTasteOfHopeRanis(api, ctx) {
     },
     /** The form a restored fight (saved phase) starts in. */
     applyForm(player, npc, phase) {
-      if (phase === 1 || phase === 3) npc.setNpcTransformationId(FORM_FLYING);
-      else if (phase === 4) npc.setNpcTransformationId(FORM_ENRAGE);
+      if (phase === 1 || phase === 3) {
+        npc.setNpcTransformationId(FORM_FLYING);
+        keepAfter(player, npc);
+      } else if (phase === 4) npc.setNpcTransformationId(FORM_ENRAGE);
     },
     takeoff(player, npc) {
       setForm(player, npc, FORM_TAKEOFF, FORM_TICKS, FORM_FLYING, SEQ_TAKEOFF);
+      keepAfter(player, npc);
     },
     land(player, npc, enrage = false) {
       setForm(player, npc, FORM_LANDING, FORM_TICKS, enrage ? FORM_ENRAGE : FORM_COMBAT, SEQ_LAND);

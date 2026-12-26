@@ -253,6 +253,11 @@ test("the chest gives them again after the stage moved, and none with a candlest
 // ------------------------------------------------------------------ Arkan blade
 
 const BLADE_ANSWERS = ["You don't happen to have another sword", "Yes."];
+/**
+ * vmq4_itzla_palace, whom a player past The Final Dawn sees in the Sunrise Palace (rsprox 237/4101 ticks 379-381).
+ * PRINCE_ITZLA_ARKAN (12650) is the one on Varrock Palace's roof: he plays the scene of Children of the Sun alone.
+ */
+const PALACE_ITZLA = 14285;
 
 function bladeBuyer(t, coins) {
   const f = actor(t);
@@ -263,17 +268,17 @@ function bladeBuyer(t, coins) {
 
 test("Arkan blade: a full bag keeps its coins and the conversation stops", async (t) => {
   const control = bladeBuyer(t, 300000);
-  await talk(t, control, N.PRINCE_ITZLA_ARKAN, BLADE_ANSWERS);
+  await talk(t, control, PALACE_ITZLA, BLADE_ANSWERS);
   assert.deepEqual([control.inv.getAmount(I.COINS), control.inv.getAmount(I.ARKAN_BLADE)], [50000, 1], "control: room");
 
   const exact = bladeBuyer(t, 250000);
   fill(exact);
-  await talk(t, exact, N.PRINCE_ITZLA_ARKAN, BLADE_ANSWERS);
+  await talk(t, exact, PALACE_ITZLA, BLADE_ANSWERS);
   assert.deepEqual([exact.inv.getAmount(I.COINS), exact.inv.getAmount(I.ARKAN_BLADE)], [0, 1], "control: exact coins free their slot");
 
   const f = bladeBuyer(t, 300000);
   fill(f);
-  await talk(t, f, N.PRINCE_ITZLA_ARKAN, BLADE_ANSWERS);
+  await talk(t, f, PALACE_ITZLA, BLADE_ANSWERS);
   assert.deepEqual([f.inv.getAmount(I.COINS), f.inv.getAmount(I.ARKAN_BLADE)], [300000, 0], "nothing changes hands");
   assert.ok(f.messages.includes(NO_ROOM), JSON.stringify(f.messages));
   assert.equal(f.messages.some((text) => text.startsWith("You give Itzla")), false, "and it isn't said to");

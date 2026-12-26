@@ -2,7 +2,7 @@ const { z } = require("zod");
 // What a player's client was told (messages, client updates) and the scene it shows are the
 // player SDK's (plugins/player-sdk); the tools here read them the same way scripts do.
 const { track, takeMessages: takeTrackedMessages, takeClient: takeTrackedClient } = require("../../player-sdk/client/mirror/ClientView.PlayerSdk");
-const { scene, tile } = require("./WorldLists.AgentMcp");
+const { scene, tile, npcOptions } = require("./WorldLists.AgentMcp");
 
 // Shared helpers for the AgentMcp tool files: finding and driving players, waiting for them to
 // finish, and resolving things by name.
@@ -123,7 +123,7 @@ function createContext(core, server) {
     return { result: "timeout", ticks: maxTicks, ...status(find(username)) };
   };
   const npcClick = (p, npc, option) => {
-    const actions = npc.getCurrentDefinition(p)?.getActions() ?? [];
+    const actions = npcOptions(p, npc);
     const clickType = actions.findIndex((action) => action?.toLowerCase() === option.toLowerCase()) + 1;
     if (!clickType) throw new Error(`NPC has no "${option}" option; options: ${actions.filter(Boolean).join(", ")}`);
     return { type: "npc_option", index: npc.getIndex(), clickType };

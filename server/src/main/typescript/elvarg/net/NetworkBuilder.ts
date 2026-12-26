@@ -346,7 +346,8 @@ function clickedNpcIndex(packet: ClientMessages[number]): number | undefined {
 function clickedNpc(player: Player, packet: ClientMessages[number]): NPC | undefined {
   const index = clickedNpcIndex(packet);
   const npc = index === undefined ? undefined : World.getNpcs().get(index);
-  return npc && NPCOptionPacketListener.clickDropReason(player, npc) === null ? npc : undefined;
+  const option = packet.type === "npc_option" ? packet.clickType : undefined;
+  return npc && NPCOptionPacketListener.clickDropReason(player, npc, option) === null ? npc : undefined;
 }
 
 /** Clicks that walk the player somewhere, replacing their interaction. */

@@ -1705,8 +1705,20 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
     // Forthos Dungeon's east Temple Door (hosdun_east_door at 1825,9973, face 0; rsprox capture 3926
     // ticks 613-616): inviswall on the doorway and hosdun_grubby_door_open on the tile west, sound
     // 62, the opener's plain walk step east (no exactmove in player_info, tick 614) over the
-    // clipped doorway, and the door back two ticks later. Only eastward, and only through
-    // door:open: areas/ForthosDungeon.plugin.js owns the one-way rule.
+    // clipped doorway, and the door back two ticks later. Only through door:open:
+    // areas/ForthosDungeon.plugin.js owns who may pass, and which way. The west door (1802,9957, face 1)
+    // opens the same way, unrecorded.
+    Object.freeze({
+      closed: [[core.CacheDefinitions.getLocId("hosdun_west_door"), 1802, 9957, 0, 1]],
+      opened: [
+        [core.CacheDefinitions.getLocId("hosdun_grubby_door_open"), 1802, 9958, 0, 2],
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 1802, 9957, 0, 1],
+      ],
+      crossY: 9958,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 62,
+    }),
     Object.freeze({
       closed: [[core.CacheDefinitions.getLocId("hosdun_east_door"), 1825, 9973, 0, 0]],
       opened: [

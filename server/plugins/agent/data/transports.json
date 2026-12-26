@@ -5,7 +5,7 @@
     "commit": "ede6ea3ada70bd5b19c54fa6c69afe6836ed0524",
     "corrections": {
       "file": "scripts/shortest-path-corrections.json",
-      "sha256": "4916815455837dad1d0b7726def36335f10d82891c7271099169284e376b9630"
+      "sha256": "a7f3de0a17703ce37ef742a05e678979ad57187775a70707279d4cb9bc00a435"
     }
   },
   "license": "BSD 2-Clause License\n\nCopyright (c) <YEAR>, <COPYRIGHT HOLDER>\nAll rights reserved.\n\nRedistribution and use in source and binary forms, with or without\nmodification, are permitted provided that the following conditions are met:\n\n1. Redistributions of source code must retain the above copyright notice, this\n   list of conditions and the following disclaimer.\n\n2. Redistributions in binary form must reproduce the above copyright notice,\n   this list of conditions and the following disclaimer in the documentation\n   and/or other materials provided with the distribution.\n\nTHIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS \"AS IS\"\nAND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE\nIMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE\nDISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE\nFOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL\nDAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR\nSERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER\nCAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,\nOR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE\nOF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.",
@@ -6175,8 +6175,8 @@
       [[1670,3566,0],[1800,9968,0],"Climb-down Staircase",34865,null,null,null,null,null,1],
       [[1824,9973,0],[1825,9973,0],"Open Temple Door",34843,null,null,null,null,null,2],
       [[1825,9973,0],[1824,9973,0],"Open Temple Door",34843,null,null,null,"8398=1",null,2],
-      [[1802,9958,0],[1802,9956,0],"Open Temple Door",34843,null,null,null,"8397=1",null,2],
-      [[1802,9956,0],[1802,9958,0],"Open Temple Door",34843,null,null,null,"8397=1",null,2],
+      [[1802,9958,0],[1802,9957,0],"Open Temple Door",34843,null,null,null,"8397=1",null,2],
+      [[1802,9957,0],[1802,9958,0],"Open Temple Door",34843,null,null,null,"8397=1",null,2],
       [[1803,9968,0],[1726,9994,0],"Enter Strange passage",28918,null,null,null,"5087=1",null,1],
       [[1803,9967,0],[1726,9994,0],"Enter Strange passage",28918,null,null,null,"5087=1",null,1],
       [[1469,3653,0],[1650,9987,0],"Enter Hole",28915,null,null,null,"5088=1",null,2],

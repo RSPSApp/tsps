@@ -4,7 +4,9 @@
 // then one slot of the free-to-play, members or Entrana table. The members tables are 15 slots:
 // 12 items, 2 of the clue table (easy/medium/hard 10:6:4; nothing when that tier can't be taken)
 // and 1 of the rare drop table, rolled by NpcDrops from the server's shared drop data.
+// A refused clue gives its warning before the box's own line (rsprox 235/941, tick 795).
 const { onEntrana } = require("../../areas/entrana/Bounds.Entrana");
+const awardClue = require("../../treasuretrails/Award.ClueCapacity");
 const ids = { LAMP: 2528, CABBAGE: 1965, DIAMOND: 1601, BUCKET: 1925, FLYER: 956,
   STEEL_PLATEBODY: 1119, OLD_BOOT: 685, BODY_RUNE: 559, ONION: 1957, MITHRIL_SCIMITAR: 1329,
   CASKET: 405, NATURE_RUNE: 561, STALE_BAGUETTE: 20590, NOTED_MITHRIL_BAR: 2360, NOTED_STEEL_BAR: 2354 };
@@ -20,12 +22,8 @@ const ENTRANA_TABLE = [...COMMON_MEMBERS_SLOTS, [ids.NOTED_MITHRIL_BAR, 5], [ids
 function rollClue(api, player) {
   let roll = Math.floor(Math.random() * CLUE_WEIGHTS.reduce((sum, [, weight]) => sum + weight, 0));
   const [tier] = CLUE_WEIGHTS.find(([, weight]) => (roll -= weight) < 0);
-  const receive = { player, tier, allowed: null };
-  api.emitCustomEvent("treasure-trails:can-receive", receive);
-  if (receive.allowed === false) return [];
-  const clue = { player, itemId: api.core.ItemIdentifiers[`CLUE_SCROLL_${tier.toUpperCase()}_`], box: false };
-  api.emitCustomEvent("treasure-trails:clue-item", clue);
-  return [{ id: clue.itemId, amount: 1, clue: true }];
+  const id = awardClue(api, player, tier, api.core.ItemIdentifiers[`CLUE_SCROLL_${tier.toUpperCase()}_`]);
+  return id === null ? [] : [{ id, amount: 1, clue: true }];
 }
 
 function rollRare(api, player) {

@@ -84,7 +84,9 @@ marker, so a new native stage 20/22 is never reinterpreted as old progress.
   later, and three ticks after that the screen fades in and the empty chatbox closes.
   Ours: a talk closed early (Esc) ends the scene the same way at stage 52, and at stage 52 the
   open door plays the scene again (also after a logout inside it); no capture shows either.
-- Darkmeyer bank/attack restrictions and the Hallowed Sepulchre/daeyalt
+- Darkmeyer's newcomer rules (bank, booths, most shops, attacking the city's vampyres,
+  the corpse cart) are `Access.SinsOfTheFather.js`; the bank booths' refusal voice and
+  the city-wall bounds of the cover rules are ours. The Hallowed Sepulchre/daeyalt
   entrances are outside this quest's mandatory route.
 - Vanstrom uses the real stats, enrage, lightning, pets, darkness and orb
   mechanics; exact damage prayer interactions/animations are approximated.

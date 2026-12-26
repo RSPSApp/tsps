@@ -53,8 +53,9 @@
  * - The mausoleum lock is the real cache Kakurasu interface 665: it opens
  *   after the briefing, shows captured row/column sums and accepts OP1 clicks
  *   on buttons 0-24; only a matching grid advances the quest.
- * - Darkmeyer's bank/shop/attack gating (the newcomers transcripts) and the
- *   Daeyalt mine/Hallowed Sepulchre entrances are not wired.
+ * - Darkmeyer's newcomer bank/shop/attack rules are Access.SinsOfTheFather.js. The
+ *   Daeyalt mine and Hallowed Sepulchre entrances sit in their own plugins (both need
+ *   this quest done); their during-quest refusal line is still theirs to play.
  * - Damien's magical fires (cast, Stamp-out, damage reduction) are
  *   Fires.SinsOfTheFather.js. The medallion's destination UI belongs to A
  *   Taste of Hope; this plugin only answers the medallion once this quest is
@@ -2398,6 +2399,9 @@ module.exports = function registerSinsOfTheFatherQuest(api) {
     cutscenes, stageOf: (player) => quest.getStage(player), advance, wearsDisguise: wearsScented,
   });
   api.onObjectInteraction("Cracked wall", { Enter: darkmeyer.enterCrack });
+  require("./Access.SinsOfTheFather")(api, {
+    stageOf: (player) => quest.getStage(player), wearsDisguise: wearsScented, play,
+  });
   // After every other line handler, so its writes follow theirs on the same line.
   const stageLines = createStageLines({ stageOf: (player) => quest.getStage(player), advance, flags: STAGE_FLAGS });
   api.onCustomEvent("npc-dialogue:line", stageLines.handleLine);

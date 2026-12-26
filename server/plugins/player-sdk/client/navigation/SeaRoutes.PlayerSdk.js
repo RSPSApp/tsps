@@ -20,6 +20,8 @@ const ESCAPE_COST = 1000;
 const ENCLOSED_TILES = 20_000;
 /** How far off a hazard the boat's middle keeps, in tiles: it doesn't steer to the tile. */
 const HAZARD_BERTH = 3;
+/** How far on along its leg a boat is pointed, in tiles: nearer it swings from side to side, further it drifts off the leg. */
+const LOOK_AHEAD = 6;
 const DIAGONAL = Math.SQRT2;
 const NEIGHBOURS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 
@@ -251,4 +253,20 @@ function headingToward(from, to) {
   return Math.round(angle / (ANGLE_UNITS / HEADINGS)) & (HEADINGS - 1);
 }
 
-module.exports = { planSail, clearances, headingToward, FINE_UNITS_PER_TILE };
+/**
+ * Where to point a boat on `here` so that it keeps to the leg `from`-`to`: a few tiles on along the leg from the place on it nearest to the
+ * boat, or its end. A boat has 16 headings, so one that points at the far end of a long leg runs up to 11 degrees beside it, onto rocks the
+ * route goes clear of.
+ */
+function aimAlong(here, from, to) {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const length = Math.hypot(dx, dy);
+  if (length === 0) return to;
+  const along = ((here.x - from.x) * dx + (here.y - from.y) * dy) / length + LOOK_AHEAD;
+  if (along >= length) return to;
+  const part = Math.max(0, along) / length;
+  return { x: from.x + dx * part, y: from.y + dy * part };
+}
+
+module.exports = { planSail, clearances, headingToward, aimAlong, FINE_UNITS_PER_TILE };

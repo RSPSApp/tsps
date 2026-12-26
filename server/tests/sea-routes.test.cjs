@@ -4,7 +4,7 @@
 // goes round it, squeezes through a narrow channel with a smaller berth, and says no when there is no way.
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
-const { planSail, clearances, headingToward } = require("../plugins/player-sdk/client/navigation/SeaRoutes.PlayerSdk");
+const { planSail, clearances, headingToward, aimAlong } = require("../plugins/player-sdk/client/navigation/SeaRoutes.PlayerSdk");
 
 const TILE = 128;
 const raft = { width: 2 * TILE, length: 4 * TILE }; // 2 x 4 tiles
@@ -159,4 +159,29 @@ test("headings: 0 south, 4 west, 8 north, 12 east, eight neighbours in between",
   assert.equal(headingToward(o, { x: 60, y: 50 }), 12);
   assert.equal(headingToward(o, { x: 40, y: 40 }), 2, "south-west");
   assert.equal(headingToward(o, { x: 60, y: 60 }), 10, "north-east");
+});
+
+test("a boat of 16 headings steered by aimAlong stays within two tiles of a long leg, and still arrives", () => {
+  for (const to of [{ x: 57, y: 224 }, { x: 260, y: 150 }, { x: 108, y: 10 }, { x: 100, y: 300 }]) {
+    const from = { x: 100, y: 100 };
+    const length = Math.hypot(to.x - from.x, to.y - from.y);
+    let at = { ...from };
+    let furthest = 0;
+    for (let i = 0; i < 400 && Math.hypot(to.x - at.x, to.y - at.y) > 3; i++) {
+      const angle = headingToward(at, aimAlong(at, from, to)) * (Math.PI / 8); // 0 is south, clockwise
+      at = { x: at.x - Math.sin(angle) * 3, y: at.y - Math.cos(angle) * 3 }; // three tiles between two looks
+      furthest = Math.max(furthest, Math.abs((at.x - from.x) * (to.y - from.y) - (at.y - from.y) * (to.x - from.x)) / length);
+    }
+    assert.ok(Math.hypot(to.x - at.x, to.y - at.y) <= 3, JSON.stringify({ to, at }));
+    assert.ok(furthest <= 2, `${furthest.toFixed(1)} tiles off the leg to ${to.x},${to.y}`);
+  }
+});
+
+test("aimAlong aims at the leg's end once it is near, and never beyond it", () => {
+  const from = { x: 0, y: 0 };
+  const to = { x: 0, y: 40 };
+  assert.deepEqual(aimAlong({ x: 2, y: 38 }, from, to), to);
+  assert.deepEqual(aimAlong({ x: 2, y: 50 }, from, to), to);
+  assert.deepEqual(aimAlong({ x: 5, y: 5 }, to, to), to, "a leg of no length");
+  assert.ok(aimAlong({ x: 2, y: 10 }, from, to).y < 40);
 });

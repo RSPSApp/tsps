@@ -92,6 +92,7 @@ module.exports = function registerLunarDiplomacyQuest(api) {
   const { createQuestScenes } = require("../QuestScenes");
   const { tileOf } = require("../../world/LastClick");
   const { createLunarDream } = require("../lunardiplomacy/Dream.LunarDiplomacy");
+  const { createLunarSales } = require("../lunardiplomacy/Sales.LunarDiplomacy");
   const { findBestPickaxe } = require("../../skills/Mining.plugin");
 
   const PAGE = "Lunar Diplomacy";
@@ -551,6 +552,12 @@ module.exports = function registerLunarDiplomacyQuest(api) {
     extinguishBrazier: (player) => extinguishBrazier(player),
     hasAnyAxe: (player) => hasAnyAxe(player),
     legacyChallengesAttribute: CHALLENGES_ATTRIBUTE,
+  });
+
+  const Sales = createLunarSales(api, {
+    npcIds: ONEIROMANCER_IDS,
+    isComplete: (player) => quest.isComplete(player),
+    transcripts: () => loadTranscripts(api),
   });
 
   // ==========================================================================
@@ -1223,7 +1230,7 @@ module.exports = function registerLunarDiplomacyQuest(api) {
 
   function selectOneiromancer(player) {
     const stage = stageOf(player);
-    if (stage >= STAGE_COMPLETE) return "post-quest-talking-to-the-oneiromancer-after-the-quest";
+    if (stage >= STAGE_COMPLETE) return Sales.variant;
     if (stage >= STAGE_DEFEATED) return "finishing-up-talking-to-the-oneiromancer-after-defeating-me";
     if (stage >= STAGE_DREAM) {
       if (Dream.allWon(player)) {
@@ -2648,6 +2655,11 @@ module.exports = function registerLunarDiplomacyQuest(api) {
 
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
+  api.onNpcDialogueCondition(Sales.answerCondition);
+  api.onCustomEvent("npc-dialogue:condition", Sales.handleCondition);
+  api.onCustomEvent("npc-dialogue:line", Sales.handleLine);
+  api.onCustomEvent("npc-dialogue:menu", Sales.handleMenu);
+  api.onCustomEvent("npc-dialogue:action", Sales.handleAction);
   api.onNpcInteraction(talkToBrundt);
   api.onCustomEvent("seal-of-passage:owned", (event) => { if (event?.player) event.owned = sealOwned(event.player); });
   api.onCustomEvent("npc-dialogue:condition", handleCondition);

@@ -41,10 +41,10 @@ test("a monster's turn is counted from the last blow it was seen to strike, not 
   const visit = {};
   const zek = (animation, animationTick) => ({ index: 7, animation, animationTick });
   const monster = horde.monsters[ZEK];
-  assert.equal(waitOf(visit, zek(-1, 0), monster, 100), 0, "it may strike at any time");
-  assert.equal(waitOf(visit, zek(monster.blows[1], 100), monster, 100), 3);
-  assert.equal(waitOf(visit, zek(2645, 102), monster, 102), 1, "the flinch changes nothing");
-  assert.equal(waitOf(visit, zek(2645, 102), monster, 103), 0);
+  assert.equal(waitOf(visit, zek(-1, 0), monster, 100, 4), 0, "it may strike at any time");
+  assert.equal(waitOf(visit, zek(monster.blows[1], 100), monster, 100, 4), 3);
+  assert.equal(waitOf(visit, zek(2645, 102), monster, 102, 4), 1, "the flinch changes nothing");
+  assert.equal(waitOf(visit, zek(2645, 102), monster, 103, 4), 0);
 });
 
 test("it kills them in their order, stays on one, and draws each healer off Jad once", () => {

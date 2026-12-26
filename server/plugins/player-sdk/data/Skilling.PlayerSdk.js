@@ -52,8 +52,8 @@ class QueriesDataSkilling {
    * `tephra` is a boss no weapon hurts (Zalcano): the names of its ore as it is mined, `refined` and `imbued`, the objects for each (`rock`, `furnace`, `altar`,
    * with how many tiles across), the `golem` that mends it, its id once `fallen`, what `empowers` a throw, its `range` and when the shockwave comes.
    * `horde` is a fight against waves of mixed monsters (npc "TzTok-Jad", the Fight Cave): the `monsters` by id, each with the `order` to kill
-   * them in, the style it `uses` and what it does to a player `close` to it, the animations of its `blows` and how many ticks lie between
-   * them (`every`), whether one blow is to `draw` it off the boss and which is the `last`; `over` is how the game says it is won, where
+   * them in, the style it `uses` and what it does to a player `close` to it, the animations of its `blows`, the `range` of one that
+   * shoots less far than most, how many ticks before a shot it `reads` which protection is up (it uses the other), whether one blow is to `draw` it off the boss and which is the `last`; `over` is how the game says it is won, where
    * that is not the last one's death. An entrance may be an `npc` to ask, with a `menu` of what there is to go into. An animation that is
    * `watched` is one nobody misses.
    * `reward` is what pays for the rounds of an activity: the object, its option, the varbit of what is owed and the tool it is searched with. `cove` is

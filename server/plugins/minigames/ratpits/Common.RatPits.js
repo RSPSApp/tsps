@@ -400,7 +400,15 @@ function catDisplayName(player) {
   return `${displayName(player)}'s cat`;
 }
 
+/** "minigame:closed" { player, minigame, closed, line }: a world mode may shut the matches (Deadman). The line, or null while open. */
+function closedLine(player) {
+  const request = { player, minigame: "rat-pits", closed: false, line: null };
+  api.emitCustomEvent("minigame:closed", request);
+  return request.closed ? request.line : null;
+}
+
 module.exports = {
+  closedLine,
   MIN_BET,
   MAX_BET,
   BET_STEP,

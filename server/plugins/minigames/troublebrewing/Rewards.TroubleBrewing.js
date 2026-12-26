@@ -42,6 +42,10 @@ function open({ player }) {
 // must reach the same wallet and cache prices as the named Trade action.
 function canShop(event) {
   if (event.shopId !== LEGACY_SHOP_ID) return;
+  // "content:closed" { player, shopId, closed }: a world mode that shuts the shop (Deadman) refuses it with its own onCanShop.
+  const request = { player: event.player, shopId: LEGACY_SHOP_ID, closed: false };
+  Common.api.emitCustomEvent("content:closed", request);
+  if (request.closed) return;
   event.allow = false;
   open(event);
 }

@@ -52,9 +52,17 @@ function open(player) {
   sender.sendInterfaceFlagsRange(Common.component("br_reward_shop:confirm"), 0, stockOf().length - 1, OP1);
 }
 
+/** "content:closed" { player, shopId, closed, line }: a world mode may shut the shop (Deadman) and says so with its line. */
+function shut(player) {
+  const request = { player, shopId: SHOP_ID, closed: false, line: null };
+  Common.api.emitCustomEvent("content:closed", request);
+  return request.closed ? request : null;
+}
+
 /** Justine's Trade: the recorded shop, after her line for a player who can't buy the tradeable rewards yet. */
 function canShop(event) {
-  if (event.shopId !== SHOP_ID || !event.player) return;
+  // Shut: the mode that shut it refuses the shop with its own onCanShop.
+  if (event.shopId !== SHOP_ID || !event.player || shut(event.player)) return;
   event.allow = false;
   const player = event.player;
   if (tradeablesUnlocked(player)) {
@@ -137,6 +145,11 @@ function exchangeVouchers(event) {
   event.handled = true;
   const inventory = player.getInventory();
   if (inventory.getItems()[event.slot] !== item) return;
+  const closed = shut(player);
+  if (closed) {
+    player.sendMessage(closed.line);
+    return;
+  }
   if (item.isPresetItem() || item.isUntradeable() || item.isUnbankable()) {
     player.sendMessage("Preset items cannot be used for this.");
     return;

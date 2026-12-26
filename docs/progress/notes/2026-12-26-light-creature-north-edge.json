@@ -1,6 +1,6 @@
 {
   "item": "Quests/Tears of Guthix",
-  "note": "2026-12-26, branch fix/light-creature-north-edge: the Chasm of Tears' light creatures drift out to x 3239, y 9503 and y 9530, as normal-world recordings show, and one on those tiles answers the lantern and Attract (rsprox.net 1696 t1220).",
+  "note": "2026-12-26, branch fix/light-creature-north-edge: the Chasm of Tears' light creatures drift out to x 3239, y 9503 and y 9531, as normal-world recordings show, and one on those tiles answers the lantern and Attract (rsprox.net 1696 t1220).",
   "implementedIn": [
     "server/tests/tears-of-guthix-chasm.test.cjs",
     "server/tests/tears-of-guthix.test.cjs"

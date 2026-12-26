@@ -217,7 +217,7 @@ test("a creature on the chasm's outermost tiles answers the lantern: the menu fo
   s.tick([3233, 9529]);
   s.tick([3233, 9528], () => s.pick(INTO));
   assert.deepEqual(s.messages, [ATTRACT_LINE]);
-  for (const [name, from, at] of [["togedge2", [3230, 9529], [3232, 9530]], ["togedge3", [3236, 9524], [3239, 9522]], ["togedge4", [3224, 9504], [3229, 9503]]]) {
+  for (const [name, from, at] of [["togedge2", [3230, 9529], [3232, 9530]], ["togedge5", [3212, 9526], [3212, 9531]], ["togedge3", [3236, 9524], [3239, 9522]], ["togedge4", [3224, 9504], [3229, 9503]]]) {
     for (const click of ["use", "attract"]) {
       const edge = lanternScene(t, name + click, from, at);
       edge.tick(null, edge[click]);

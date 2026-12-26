@@ -10,7 +10,7 @@
  * 1,001 consecutive recorded steps 76% kept their heading, 13% turned 45 degrees, 4% 90, 5% 135
  * and 3% turned back. They reach the ledges: normal-world recordings step them onto y 9530
  * (rsprox.net 1696 t1211, 3187), x 3239 (3929) and y 9503 (923537 t511 and t534), and x 3211
- * is the farthest west any goes.
+ * is the farthest west any goes. One recorded step goes a tile further north, to y 9531.
  *
  * Ours: the drift is a random walk fitted to those step counts, inside those bounds. The nine
  * spawns (data/definitions/npc-spawns.json) stand on the tiles the first recording first saw
@@ -21,7 +21,7 @@
 const CHASM_PLANE = 2;
 /** Far enough from the chasm's middle to find every spawn in BOUNDS. */
 const SEARCH_RADIUS = 20;
-const BOUNDS = { x0: 3211, x1: 3239, y0: 9503, y1: 9530 };
+const BOUNDS = { x0: 3211, x1: 3239, y0: 9503, y1: 9531 };
 /** The eight headings, clockwise from north. */
 const HEADINGS = [[0, 1], [1, 1], [1, 0], [1, -1], [0, -1], [-1, -1], [-1, 0], [-1, 1]];
 /** Turns (in 45-degree steps) by their share of the recorded consecutive steps. */

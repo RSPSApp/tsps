@@ -104,7 +104,7 @@ the stories for other quests than the eleven told.
 
 - Nine `tog_light_creature` (401) in the chasm. It is the multinpc of varbit 451:
   `tog_light_creature_noop` (5434, no options) before the quest and `tog_light_creature_op` (5435,
-  Attract) from stage 1. They drift over the clipped pool and its edges, inside x 3211-3239, y 9503-9530
+  Attract) from stage 1. They drift over the clipped pool and its edges, inside x 3211-3239, y 9503-9531
   (rsprox.net 1696 t1211, 3929, 923537 t511), a tile a tick; one at y 9530 answers the lantern (1696 t1220). Of 1,001 consecutive recorded steps, 76% kept their heading, 13% turned 45 degrees,
   4% turned 90, 5% turned 135 and 3% turned back. The drift in `Chasm.TearsOfGuthix.js` is a random
   walk fitted to those counts (ours).

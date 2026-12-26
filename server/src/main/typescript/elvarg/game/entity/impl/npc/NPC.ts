@@ -1048,6 +1048,11 @@ export class NPC extends Mobile {
         return this.enabledOps;
     }
 
+    /** Whether menu option `option` (1 to 5) is on for this NPC: one switched off can't be clicked. */
+    public isOptionEnabled(option: number): boolean {
+        return this.enabledOps === undefined || (this.enabledOps & (1 << (option - 1))) !== 0;
+    }
+
     /** The customisation to send this update, or undefined when there is none (or a reset expired). */
     public getModelCustomisationForUpdate(): { slot: number; modelId: number }[] | undefined {
         if (this.modelCustomisation === undefined) {

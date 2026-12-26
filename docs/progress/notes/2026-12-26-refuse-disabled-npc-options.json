@@ -1,0 +1,9 @@
+{
+  "item": "Core engine/Networking & packets",
+  "note": "2026-12-26, branch fix/refuse-disabled-npc-options: the server refuses a click on an NPC option it has switched off for that NPC (NPC.setEnabledOps), Attack and the others alike, and doesn't do an option switched off while the player is still walking to the NPC. That last part doesn't cover Attack: a click on Attack hands over to combat at once, so switching Attack off after the click doesn't stop the fight. Before this it carried out clicks on switched-off options, so a client that showed the option could use it: a brawler waiting at his post in The Heart of Darkness, a downed bee swarm in the Colosseum, Akkha as he dies. The agent tools list and click only the options left on. The browser client's menu still shows the switched-off options (separate work). Checked by server/tests/npc-switched-off-options.test.cjs and server/tests/heart-of-darkness-second-trial.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/src/main/typescript/elvarg/net/packet/impl/NPCOptionPacketListener.ts",
+    "server/src/main/typescript/elvarg/game/entity/impl/npc/NPC.ts",
+    "server/plugins/agent/mcp/WorldLists.AgentMcp.js"
+  ]
+}

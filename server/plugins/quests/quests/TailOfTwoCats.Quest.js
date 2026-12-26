@@ -1114,26 +1114,31 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
   // Normal world 551 rev 243 f9b30c6f79494ebc8a358e863230864c. The vial box
   // (3191) precedes the drink. Chat closes at 3217, Unferth drinks at 3219,
   // and only at 3222 does the vial disappear and varp 568 advance to 60.
-  function waitForDrink({ player, npc }, resume) {
+  const handovers = new WeakMap();
+  function waitForDrink({ player, npc, startedOn }, resume) {
     const manager = player.getDialogueManager();
     const waiting = manager.getCurrent();
-    const vial = offeredVial(player);
+    const offer = handovers.get(startedOn);
+    if (!offer) return manager.reset();
+    const { vial, slot } = offer;
     const origin = player.getLocation().clone();
     function ready() {
       if (!player.isRegistered() || manager.getCurrent() !== waiting) return false;
       if (!player.busy() && player.getLocation().equals(origin) && npc?.isRegistered() &&
           npc.canBeObservedBy(player) && origin.isWithinDistance(npc.getLocation(), 3) &&
-          quest.getStage(player) === STAGE_APOTHECARY && canCure(player) && held(player, vial)) return true;
+          quest.getStage(player) === STAGE_APOTHECARY && canCure(player) &&
+          player.getInventory().getItems()[slot]?.getId() === vial) return true;
       manager.reset();
       return false;
     }
+    if (!ready()) return;
     TaskManager.submit(new CountdownTask(player, 2, () => {
       if (!ready()) return;
       npc.performAnimation(new Animation(829));
       player.getPacketSender().sendSoundEffect(2401, 1, 0);
       TaskManager.submit(new CountdownTask(player, 3, () => {
         if (!ready()) return;
-        player.getInventory().deleteNumber(vial, 1);
+        player.getInventory().deleteAtSlot(slot, 1);
         quest.setStage(player, STAGE_CURED);
         syncVarbits(player);
         resume();
@@ -1264,7 +1269,12 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
         return;
       case "Ijadj5":
         if (quest.getStage(player) !== STAGE_APOTHECARY || !canCure(player)) event.end = true;
-        else event.box = { items: [ItemIdentifiers.VIAL_OF_WATER] };
+        else {
+          const vial = offeredVial(player);
+          const slot = player.getInventory().getItems().findIndex((item) => item?.getId() === vial);
+          handovers.set(event.startedOn, { vial, slot });
+          event.box = { items: [vial] };
+        }
         return;
       default:
         return;

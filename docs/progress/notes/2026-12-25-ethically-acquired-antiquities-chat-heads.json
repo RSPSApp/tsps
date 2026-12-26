@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Ethically Acquired Antiquities",
+  "note": "2026-12-25, branch fix/ethically-acquired-antiquities-rsprox-parity: each line of the quest that a recording has shows its recorded chat animation (rsprox.com 8904ca58 and caac6192, rsprox.net 1695; 181 recorded lines and three inferred visitor variants, kept in server/plugins/quests/data/ethically-acquired-antiquities-chatheads.json); most showed the default. Lines in no public recording keep the default."
+}

@@ -11980,64 +11980,238 @@
             "searchHints": [
               "text:Ethically Acquired Antiquities"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "c10920f59c5ef2257f9bb3f06cc58187918084f0",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Ethically Acquired Antiquities core flows, refusal/failure states, and logout/recovery edge cases."
+                "Fail the interrogation with every wrong argument in turn, to show how far the meter falls, and face the curator again.",
+                "Lose the sails, the notes and the key in turn and ask for each again; ask for each with a full pack.",
+                "Search the storeroom's two crates until the book and the label come up.",
+                "Continue a talk after being moved out of it, and log out during the interrogation and the story.",
+                "Start the quest without its requirements, and open the quest journal at every stage."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
+                "audit": {
+                  "ref": "docs/quests/ethically-acquired-antiquities/README.md",
+                  "date": "2026-12-25"
+                },
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:8904ca5819b044e3a71bbc038469772a",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 661",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The display's notice closed by the player with their thought the same tick (t200-t204), and every value of varbit 11193 from 0 to 38, each with the line or box that carries it. Betty mentions her notes at t856 (stage 20) and gives them at t867 (11206)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/8904ca5819b044e3a71bbc038469772a/?from=200&to=1441"
+                  },
+                  {
+                    "id": "rsprox.com:caac6192b53a40d294328f77b8ba6343",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-27",
+                    "worldActivity": "normal world 551",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same start (t25571-t25574) and values, including stage 20 at t26292 before 11206 at t26301."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/caac6192b53a40d294328f77b8ba6343/?from=25571&to=26803"
+                  },
+                  {
+                    "id": "1695",
+                    "visibility": "public",
+                    "revision": 226,
+                    "captureDate": "2024-10-30",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same values (t7114-t7934), including stage 20 at t7518 and 11206 at t7522."
+                    ],
+                    "excerptRef": "docs/quests/ethically-acquired-antiquities/README.md"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "A player without the requirements: no public recording. The refusal follows the Wiki.",
+                  "Not sent: varbit 12393 (busy) while a talk is open. The shared runtime sends recent quest varps 6230-6238. Scripts 2379, 5931, 917 and 4871 are absent. Varp 456 is only reset for disease."
+                ],
+                "notes": "As recorded: the notice (interface 873) stays until it is closed; the quest starts on \"Yes.\"; a visitor who saw nothing counts as asked with the player's \"That's a shame. Well, thanks for your help.\" (8904ca58 t323), and stage 24 comes with \"Okay, if you say so...\" (t945)."
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
+                "audit": {
+                  "ref": "docs/quests/ethically-acquired-antiquities/README.md",
+                  "date": "2026-12-25"
+                },
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:8904ca5819b044e3a71bbc038469772a",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 661",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Every talk of the quest from the display to the hand-in, with the chat animation of each head, for a player with Renu (t409) but without One Small Favour or Bone Voyage."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/8904ca5819b044e3a71bbc038469772a/?from=200&to=1441"
+                  },
+                  {
+                    "id": "rsprox.com:caac6192b53a40d294328f77b8ba6343",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-27",
+                    "worldActivity": "normal world 551",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same talks and heads for a player with One Small Favour and Bone Voyage done but without Renu (t25862)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/caac6192b53a40d294328f77b8ba6343/?from=25571&to=26766"
+                  },
+                  {
+                    "id": "1695",
+                    "visibility": "public",
+                    "revision": 226,
+                    "captureDate": "2024-10-30",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The player declines with animation 610 at t7269. The same talks, though revision 226 lacks two commas of today's lines and the trade option of the crews' first menu."
+                    ],
+                    "excerptRef": "docs/quests/ethically-acquired-antiquities/README.md"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "The talks between steps, a lost item asked for again, a full pack, the start put off, the failed interrogation and most of its arguments: no public recording. They follow the Wiki's transcript and keep the default chat animation.",
+                  "What live does with a talk whose player has been moved, dies or opens something else: no public recording.",
+                  "Trader Stan's \"Do you have any paints for sale?\" and his paged menu are not built; they belong to his own talk."
+                ],
+                "notes": "The dialogue uses scripts 600, 2868 and 58, the notice 5006 and the scroll 2524. Three cross-role visitor heads are inferred from the same words spoken by other visitors. Haig's Fossil Island, Regulus' Renu and Artima's \"Oh, what a relief!\" options need Bone Voyage, Renu and One Small Favour. Our choice (no public recording): a talk ends when its player is moved, dies or is in a forced move, and when another box, a main interface, a make menu or a prompt opens over it, which stays."
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
+                "audit": {
+                  "ref": "docs/quests/ethically-acquired-antiquities/README.md",
+                  "date": "2026-12-25"
+                },
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:8904ca5819b044e3a71bbc038469772a",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 661",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The tools and the display, the three visitors, the sails and Artima's three stitches with sound 2591 (t608-t616), Betty's notes, the curator's pocket with sound 2581 (t1077), \"he doesn't have anything of note\" with the key held (t1079), the storeroom door (t1090), the crates, and the interrogation and story in copies of the two museums (t1142-t1300)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/8904ca5819b044e3a71bbc038469772a/?from=200&to=1310"
+                  },
+                  {
+                    "id": "rsprox.com:caac6192b53a40d294328f77b8ba6343",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-27",
+                    "worldActivity": "normal world 551",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same, with the two crates setting varbit 11208 to 2 (t26413), and the interrogation and story tick by tick: copy, camera, meter, song, blows, sounds and the way back (t26440-t26609). The glory argument raises shame from 79 to 93 at t26521. The return tile is 3258,3450 at t26605."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/caac6192b53a40d294328f77b8ba6343/?from=25571&to=26610"
+                  },
+                  {
+                    "id": "1695",
+                    "visibility": "public",
+                    "revision": 226,
+                    "captureDate": "2024-10-30",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same (t7114-t7816)."
+                    ],
+                    "excerptRef": "docs/quests/ethically-acquired-antiquities/README.md"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "A failed interrogation, wrong answers and interruptions have no public recording. We infer a uniform 4-14 rise from the observed extremes and choose a 4-9 fall. Argument dependence is unknown.",
+                  "The book and the label from the storeroom's two crates: no public recording. The Wiki supplies their words and item boxes (13534 and 29910). Their varbit values are unknown.",
+                  "Scene omissions include overlays 122, 532 and 90, the remount of 160, varbit 4606 = 3, hidelocops, cam_shake reset and cam_unlock. The light after the scene comes back over two ticks here and in caac6192 and 1695, over four in 8904ca58."
+                ],
+                "notes": "As recorded: the camera, the turns, the walks, the blows and the sounds of both scenes, each on its tick. Our choice (no public recording): a window or logout returns the player from the copy to 3258,3447 (the normal exit in 8904ca58 t1294 and 1695 t7812). An external move stands. A death uses normal respawn and leaves the grave at the exit. Clicks wait through the black fade. An item is given again only when the player has none in the pack, bank, gravestone, Death's Office or on the ground, and is handed over only with room for it."
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
+                "audit": {
+                  "ref": "docs/quests/ethically-acquired-antiquities/README.md",
+                  "date": "2026-12-25"
+                },
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:8904ca5819b044e3a71bbc038469772a",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 661",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The completion scroll with the diadem at (79, 127) and zoom 400, jingle 154 for 5,869 ms, 6,000 Thieving XP and 5,000 coins; a player who stays does not see the diadem on display."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/8904ca5819b044e3a71bbc038469772a/?from=1400&to=1441"
+                  },
+                  {
+                    "id": "rsprox.com:caac6192b53a40d294328f77b8ba6343",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-27",
+                    "worldActivity": "normal world 551",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same scroll, and the diadem back on display after a teleport out (t26803)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/caac6192b53a40d294328f77b8ba6343/?from=26730&to=26803"
+                  },
+                  {
+                    "id": "1695",
+                    "visibility": "public",
+                    "revision": 226,
+                    "captureDate": "2024-10-30",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same, and the diadem back the tick after a step out of the museum's map square (t7933-t7934)."
+                    ],
+                    "excerptRef": "docs/quests/ethically-acquired-antiquities/README.md"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "The quest journal at any stage: no public recording. Its text is ours.",
+                  "A reward with a full pack: no public recording. It follows the Wiki."
+                ],
+                "notes": "As recorded: Betty's notes go with the completion, and varbit 11207 is set once the player leaves the museum's map square."
               }
             ]
           }

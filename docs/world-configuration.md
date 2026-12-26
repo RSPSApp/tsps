@@ -575,6 +575,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `GrandTree` | GrandTree | areas | yes | Opens and shuts the Grand Tree's front doors and the stronghold's main gate and walks the player through, as captured. (members only) |
 | `GrimstoneDungeon` | GrimstoneDungeon | areas | yes | Travel between Grimstone and its dungeon. (members only) |
 | `GryphonCaves` | GryphonCaves | areas | yes | Stops anyone without a gryphon Slayer task from attacking the gryphons in the south-eastern Gryphon Cave, with Elder Kelmo warning them off. (members only) |
+| `HarmonyTunnel` | HarmonyTunnel | areas | yes | Harmony Island's flooded tunnel: the water over the screen, run switched off on the way in, and diving gear that stays on. (members only) |
 | `HouseOnTheHillChest` | HouseOnTheHillChest | areas | yes | Fossil Island's House on the Hill stone chest: numulites for the ten Fossil Island Notes, or a clunk or a spike. (members only) |
 | `KalphiteCave` | KalphiteCave | areas | yes | Makes the Kalphite Cave multi-combat and lets only players on a kalphite Slayer task attack its kalphites, with Buggie warning the rest off. (members only) |
 | `Karamja` | Karamja | areas | yes | Karamja volcano access: the rocks, cave entrance and climbing rope between the surface and the TzHaar city. |
@@ -710,7 +711,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `Retribution` | Retribution | combat | yes | The Retribution prayer: when its user dies, nearby enemies take damage up to a quarter of their Prayer level, with its graphic and sound. |
 | `SkullPrevention` | SkullPrevention | combat | yes | The PK Skull Prevention setting, which refuses attacks that would skull the player. |
 | `SpecialAttacks` | SpecialAttacks | combat | yes | Weapon special attacks, one handler per weapon from the dragon dagger to the Osmumten's fang, each with its own combat method and drain. |
-| `SpellExemptNpcs` | SpellExemptNpcs | combat | yes | Exempts the Wiki's lists of monsters from Death Charge's special attack energy and from the healing of Blood spells. (members only) |
+| `SpellExemptNpcs` | SpellExemptNpcs | combat | yes | Exempts the Wiki's lists of monsters from Death Charge's special attack energy and from the healing of Blood spells and the amulet of blood fury. (members only) |
 | `SpellTeleports` | SpellTeleports | combat | yes | Teleport tablets and spell teleports, including house tablets and redirected scrolls, from the teleport-tablets data file. |
 | `StandardBindings` | Standard Bindings | combat | yes | Standard-spellbook Bind, Snare and Entangle rules, including Swampbark armour. |
 | `StandardCurses` | Standard Curses | combat | yes | Standard-spellbook Confuse, Weaken and Curse, Vulnerability, Enfeeble and Stun stat drains. |
@@ -1097,7 +1098,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `Caique` | Caique | npcs | yes | Lets players pet the sitting caiques of Kastori and the Tlati Rainforest, which peck back for 1 damage with the captured animations. (members only) |
 | `CamdozaalGolems` | CamdozaalGolems | npcs | yes | Lets players Awaken golem rubble in the Ruins of Camdozaal into Flawed, Mind, Body or (members) Chaos golems, which disintegrate if left behind. |
 | `CandleSeller` | CandleSeller | npcs | yes | The Candle seller by the Lumbridge Swamp Caves sells a lit candle for 1,000 coins through his Talk-to dialogue. (members only) |
-| `CanifisCitizens` | CanifisCitizens | npcs | yes | Turns Canifis citizens into werewolves when a player attacks them without a Wolfbane, keeping their remaining health. (members only) |
+| `CanifisCitizens` | CanifisCitizens | npcs | yes | Turns Canifis citizens into werewolves when a player attacks them without a Wolfbane, keeping their remaining health, and back into humans after five minutes. (members only) |
 | `Catablepon` | Catablepon | npcs | yes | Catablepons cast their weakening glare (Weaken) on players until 8% + 3 of their Strength is drained. |
 | `ChaosDruid` | ChaosDruid | npcs | yes | Chaos druids punch and cast their Bind-and-Confuse spell, holding the player for a tick and lowering their Attack, with the captured animations, projectile and sounds. (members only) |
 | `CivilianCats` | CivilianCats | npcs | yes | West Ardougne civilians buy adult, overgrown, wily, lazy and hell cats for 100 Death runes (200 after the Ardougne easy diary) when the cat is used on them; Talk-to offers the price. (members only) |
@@ -1146,6 +1147,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `NavigationTools` | NavigationTools | npcs | yes | The Observatory professor's chart and Murphy's sextant, handed over in their dialogue and replaced when lost. (members only) |
 | `Nechryael` | Nechryael | npcs | yes | Lets nechryael and greater nechryael summon up to two death spawns that hit through protection prayers and leave after a minute, and the superior nechryarch three chaotic death spawns at once, one of each combat style. (members only) |
 | `NoteExchange` | NoteExchange | npcs | yes | Banknote exchange merchants such as Phials: use a banknote on them to swap it for the real items for a fee per note. |
+| `NothingInteresting` | NothingInteresting | npcs | yes | Some NPCs answer an item they have no use for on the game's chat channel instead of the engine's. |
 | `NpcChatter` | NpcChatter | npcs | yes | NPCs say their ambient overhead lines (ducks, sheep, GE experts, town criers, Goblin Village soldiers) with live timing. |
 | `NpcDialogues` | NpcDialogues | npcs | yes | Plays Talk-to dialogue transcripts for NPCs from the generated dialogue data, with hooks so quests can alter lines, choices and conditions. |
 | `NpcDrops` | NpcDrops | npcs | yes | Rolls NPC drop tables from the Wiki-derived drop data, with subtables, tertiary drops and hand-edited overrides. |

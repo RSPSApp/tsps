@@ -1099,13 +1099,14 @@ module.exports = function registerFairytaleIGrowingPainsQuest(api) {
     event.handled = digDraynorGrave(event.player);
   }
 
-  /** Only magic secateurs harm the Tanglefoot and its babies (the Wiki); other hits land as 0s. */
-  function handleNpcHitModify({ npc, hit }) {
-    if (!SECATEURS_ONLY_NPC_IDS.has(npc?.getContentId?.() ?? npc?.getId?.())) return;
-    const attacker = hit?.getAttacker?.();
-    if (!attacker?.isPlayer?.() || wieldsMagicSecateurs(attacker)) return;
-    for (const single of hit?.getHits?.() ?? []) single.setDamage(0);
-    hit?.updateTotalDamage?.();
+  /**
+   * Only magic secateurs harm the Tanglefoot and its babies (the Wiki), and what is in hand as the hit is rolled decides.
+   * rsprox.com b85fec742e26406f99241ade6214c86a (rev 241): a spell pays its own experience alone (ticks 2990-3023), a
+   * bare-handed swing none (3033, 3037); secateurs drawn while a spell flies don't make it hurt (3023-3025), and taken
+   * off as their own hit lands they still deal its 10 (3028-3029).
+   */
+  function tanglefootImmune(event) {
+    if (event.attacker?.isPlayer?.() && !wieldsMagicSecateurs(event.attacker)) event.immune = true;
   }
 
   /**
@@ -1229,7 +1230,7 @@ module.exports = function registerFairytaleIGrowingPainsQuest(api) {
   api.onCustomEvent("ground-items:taken", handleItemTaken);
   api.onItemOnObject(handleSpadeOnGrave, { noted: false });
   api.onItemAction("Spade", { Dig: handleSpadeDig });
-  api.onNpcHitModify(handleNpcHitModify);
+  api.onNpcImmune([...SECATEURS_ONLY_NPC_IDS], tanglefootImmune);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
   api.onPlayerDeath(handlePlayerDeath);

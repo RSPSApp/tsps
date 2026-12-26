@@ -13,9 +13,13 @@
  * Fremennik Exiles, Dragon Slayer II ...) answers first; this is only the fallback.
  */
 const QuestRuntime = require("../QuestRuntime");
+const { createTalkGuard, followTalks } = require("./Talk.FremennikTrials");
+const { ownsAnywhere } = require("../OwnedItems.Quests");
 
 const QUEST_KEY = "fremennik_trials";
 const QUEST_PAGE = "The Fremennik Trials";
+/** The quest page and its two helpers' own, whose talks are the quest file's to guard. */
+const QUEST_PAGES = new Set([QUEST_PAGE, "Fossegrimen", "Council workman"]);
 const NOT_COUNCIL = "the-non-council-members-";
 /** The Sailor's op3 version, not his Talk-to. */
 const NOT_COUNCIL_EXTRA = "-travelling-to-miscellania-during-the-trials";
@@ -57,6 +61,11 @@ const AFTER = new Map([
   ["Longhall Bouncer", "after-completing-the-bard-s-trial"],
 ]);
 
+const talk = createTalkGuard((page) => AFTER.has(page));
+/** What follows their last line is the ferries', set after our handlers, which hold that click to where the talk was had themselves. */
+const FERRYMEN = new Set(["Jarvald", "Haskell", "Torfinn"]);
+const holdLine = (event) => FERRYMEN.has(event.playing?.page) ? talk.checkLine(event) : talk.holdLine(event);
+
 function questDone(player, key) {
   const request = { player, key, complete: false };
   api.emitCustomEvent("quest:is-complete", request);
@@ -86,25 +95,49 @@ function questRunning(player) {
 
 /**
  * From the dialogue index: NPC id -> its page among those above, and NPC id -> its "not a council
- * member" variant on the quest page.
+ * member" variant on the quest page. `talkers`: everyone with a page this quest guards.
  */
 function pagesById(index) {
   const byId = new Map();
   const notCouncil = new Map();
+  const talkers = new Set();
   for (const [id, entries] of Object.entries(index ?? {})) {
     for (const entry of entries ?? []) {
       const page = String(entry.page ?? "").replace(/^Transcript:/, "");
+      if (AFTER.has(page) || QUEST_PAGES.has(page)) talkers.add(Number(id));
       if (AFTER.has(page) && !byId.has(Number(id))) byId.set(Number(id), page);
       if (page !== QUEST_PAGE) continue;
       const variant = (entry.variants ?? []).find((name) => name.startsWith(NOT_COUNCIL) && !name.endsWith(NOT_COUNCIL_EXTRA));
       if (variant) notCouncil.set(Number(id), variant);
     }
   }
-  return { byId, notCouncil };
+  return { byId, notCouncil, talkers };
+}
+
+/**
+ * Whether this quest has the talk of a Talk-to: it chose the variant, before any other quest, for the player as they are now.
+ * The Fish monger's is the Thieving plugin's while he remembers a theft from his stall (Stalls.Thieving.js).
+ */
+const STALL_THEFTS = "thieving:stall-thefts";
+function ownTalk({ player, npc, npcId, definition }) {
+  ensurePages();
+  if (!talkerIds.has(npcId)) return false;
+  if (pageById.get(npcId) === "Fish monger" && player.getAttribute(STALL_THEFTS)?.fish) return false;
+  const choice = core.PluginManager.emitNpcDialogueVariant({ player, npc, npcId, definition });
+  if (!choice) return false;
+  const { page, variant } = typeof choice === "string" ? { variant: choice } : choice;
+  if (questComplete(player)) {
+    const own = townsfolkVariant({ npcId, player });
+    return own !== null && own.page === page && own.variant === variant;
+  }
+  const data = require("../../../data/definitions/npc-dialogues.json");
+  return (page ? [page] : [...QUEST_PAGES, ...AFTER.keys()]).some((name) =>
+    (QUEST_PAGES.has(name) || AFTER.has(name)) && Object.hasOwn(data[name]?.variants ?? {}, variant));
 }
 
 let pageById = null;
 let notCouncilById = null;
+let talkerIds = null;
 
 function townsfolkVariant({ npcId, player }) {
   ensurePages();
@@ -199,7 +232,7 @@ const freeSlots = (player) => inventory(player).getFreeSlots();
 const unnoted = (item) => item?.getDefinition?.()?.isNoted?.() !== true;
 const holdsNamed = (player, name) => inventory(player).getValidItems().some((item) =>
   unnoted(item) && String(item.getDefinition?.()?.getName?.() ?? "").toLowerCase() === name);
-const petRockKept = (player) => core.Bank.owns(player, core.ItemIdentifiers.PET_ROCK);
+const petRockKept = (player) => ownsAnywhere(api, player, core.ItemIdentifiers.PET_ROCK);
 
 /**
  * Askeladden on Waterbirth after the quest (Transcript:Askeladden): kegs of beer for 700 coins each, and
@@ -219,16 +252,17 @@ const kegs = (player) => inventory(player).getAmount(core.ItemIdentifiers.KEG_OF
 const hasParts = (player, names = ALL_PARTS) => names.some((name) => holdsNamed(player, name));
 const everyGroup = (player) => PART_GROUPS.every((names) => hasParts(player, names));
 
-/** Only as many kegs as the coin stack can take: nothing is sold for coins that would not arrive. */
+/** Only as many kegs as the coin stack can take: nothing is sold for coins that would not arrive. Whether any was sold. */
 function sellKegs(player, count) {
   const room = Math.floor((MAX_COINS - inventory(player).getAmount(core.ItemIdentifiers.COINS)) / KEG_PRICE);
   const sold = Math.min(count, kegs(player), room);
-  if (sold <= 0) return;
+  if (sold <= 0) return false;
   inventory(player).deleteNumber(core.ItemIdentifiers.KEG_OF_BEER, sold);
   inventory(player).adds(core.ItemIdentifiers.COINS, sold * KEG_PRICE);
+  return true;
 }
 
-/** Each part named goes, and a lobster for each (to the floor if it should not fit). */
+/** Each part named goes, and a lobster for each (to the floor if it should not fit). Whether any was traded. */
 function tradeParts(player, names) {
   const inv = inventory(player);
   let traded = 0;
@@ -239,6 +273,23 @@ function tradeParts(player, names) {
   });
   inv.refreshItems();
   if (traded > 0) QuestRuntime.giveReward(player, core.ItemIdentifiers.LOBSTER, traded);
+  return traded > 0;
+}
+
+/** The talks (`playing`) whose fleece is paid for. */
+const paidTalks = new WeakSet();
+function payForFleece(player, playing) {
+  if (inventory(player).getAmount(core.ItemIdentifiers.COINS) < FLEECE_PRICE || !playing) return false;
+  inventory(player).deleteNumber(core.ItemIdentifiers.COINS, FLEECE_PRICE);
+  paidTalks.add(playing);
+  return true;
+}
+
+/** What does not fit goes on the floor: the coins are already paid. */
+function handOverFleece(player, playing) {
+  if (!playing || !paidTalks.delete(playing)) return false;
+  QuestRuntime.giveReward(player, core.ItemIdentifiers.GOLDEN_FLEECE, 1);
+  return true;
 }
 
 /** Condition text -> answer, for the pages above only. */
@@ -281,13 +332,15 @@ function answerCondition({ player, npcId, text }) {
   return item && ARMOUR_COMPONENTS.includes(item) ? holdsNamed(player, item) : null;
 }
 
-/** Hand-outs by step id: Askeladden's new pet rock, Lalli's fleece for 1,000 coins (Wiki: The Fremennik Trials). */
+/**
+ * Hand-outs by step id: Askeladden's new pet rock, Lalli's fleece for 1,000 coins (Wiki: The Fremennik Trials). One that
+ * answers false found nothing to take any more (the coins, kegs or parts left the pack during the talk): the talk ends there.
+ */
 const ACTIONS = new Map([
-  ["JdNEob", (player) => inventory(player).adds(core.ItemIdentifiers.PET_ROCK, 1)],
-  ["8crW88", (player) => inventory(player).adds(core.ItemIdentifiers.PET_ROCK, 1)],
-  ["-DoHQL", (player) => inventory(player).deleteNumber(core.ItemIdentifiers.COINS, FLEECE_PRICE)],
-  // What does not fit goes on the floor: the coins are already paid (QuestRuntime.giveReward).
-  ["7l2lk5", (player) => QuestRuntime.giveReward(player, core.ItemIdentifiers.GOLDEN_FLEECE, 1)],
+  ["JdNEob", (player) => QuestRuntime.giveReward(player, core.ItemIdentifiers.PET_ROCK, 1)],
+  ["8crW88", (player) => QuestRuntime.giveReward(player, core.ItemIdentifiers.PET_ROCK, 1)],
+  ["-DoHQL", payForFleece],
+  ["7l2lk5", handOverFleece],
   ["w-VJub", (player) => sellKegs(player, kegs(player))],
   ["Y5BiSE", (player) => tradeParts(player, ALL_PARTS)],
   ["Lg0hW-", (player) => tradeParts(player, PART_GROUPS[0])],
@@ -301,14 +354,15 @@ const SELL_ONE_KEG = new Set(["8XXesy", "p60THq"]);
 
 function handleAction(event) {
   ensurePages();
+  if (!FERRYMEN.has(event.playing?.page) && talk.endsAt(event)) return;
   if (event.kind === "message" && SELL_ONE_KEG.has(event.stepId) && event.player && questComplete(event.player)) {
-    sellKegs(event.player, 1);
+    if (!sellKegs(event.player, 1)) event.handled = event.end = true;
     return;
   }
   const act = ACTIONS.get(event.stepId);
   if (!act || !event.player || !pageById.has(event.npcId) || !questComplete(event.player)) return;
   event.handled = true;
-  act(event.player);
+  if (act(event.player, event.playing) === false) event.end = true;
 }
 
 /**
@@ -375,17 +429,23 @@ function optionSteps(steps, text) {
 
 function ensurePages() {
   if (pageById) return;
-  ({ byId: pageById, notCouncil: notCouncilById } = pagesById(require("../../../data/definitions/npc-dialogue-index.json")));
+  ({ byId: pageById, notCouncil: notCouncilById, talkers: talkerIds } = pagesById(require("../../../data/definitions/npc-dialogue-index.json")));
 }
 
 module.exports = function registerFremennikTrialsTownsfolk(pluginApi) {
   api = pluginApi;
   core = pluginApi.core;
+  followTalks(api, ownTalk);
   api.onNpcDialogueVariant(townsfolkVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:action", brundtBox);
   api.onCustomEvent("npc-dialogue:menu", brundtMenu);
   api.onCustomEvent("npc-dialogue:line", torfinnTrip);
+  api.onCustomEvent("npc-dialogue:choice", talk.endsAt);
+  api.onCustomEvent("npc-dialogue:line", talk.skips);
+  api.onCustomEvent("npc-dialogue:line", holdLine);
+  api.onCustomEvent("npc-dialogue:action", talk.holdLine);
+  api.onCustomEvent("npc-dialogue:menu", talk.holdMenu);
   api.onCustomEvent("npc-dialogue:menu", ownPageOptions);
 };

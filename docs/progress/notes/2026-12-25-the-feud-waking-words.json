@@ -1,0 +1,7 @@
+{
+  "item": "Quests/The Feud",
+  "note": "2026-12-25, branch review/the-feud-r3: \"My head hurts.\" from the villager with id 6139 (rsprox.com fbaa54ea, t2021), \"Ow, my poor head.\" from 6140 (9a73aee7, t998), \"Ouch, my head.\" from 6141 (32902c15, t31282; 286705da, t121). That it goes by the villager is ours, from those four wakings.",
+  "implementedIn": [
+    "server/tests/the-feud-recordings.test.cjs"
+  ]
+}

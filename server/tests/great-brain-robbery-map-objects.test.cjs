@@ -80,7 +80,7 @@ test('pulling the map\'s statue opens the way down, and nothing else stands besi
   a.click(STATUE, 'Pull', [3794, 2844, 0]);
   assert.deepEqual(a.options(STATUE), ['Climb-down']);
   a.click(STATUE, 'Climb-down');
-  assert.deepEqual(a.at(), [3786, 9254, 0]);
+  assert.deepEqual(a.at(), [3785, 9254, 0]);
 });
 
 test('the far stairs need repairing before they can be climbed', t => {

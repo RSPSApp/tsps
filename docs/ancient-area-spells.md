@@ -55,9 +55,11 @@ damage dealt, and the XP paid for it, stay capped.
   Tumeken's Wardens and the Desert Treasure II wights (Persten's Wighted Leech is one, by the Wiki's
   Wight page). The [Life leech](https://oldschool.runescape.wiki/w/Life_leech) page adds the totems of the
   Nightmare and Phosani's Nightmare, and Lowerniel Drakan in "the finale of The Blood Moon Rises", which we take as
-  his last fight only (npc 16204). They take the damage, but the cast heals nothing, bloodbark's and the Ancient
-  sceptre's extra included, and "You drain some of your opponent's health." isn't sent for them: the page ties that
-  line to "activation of the life leech effect". `SpellExemptNpcs.plugin.js` holds the list. The Wardens'
+  his last fight (npc 16204). Ours: nor do they heal in his second and third fights (16210, 16209), where a recording shows no
+  proc of the amulet of blood fury ([blood-fury.md](blood-fury.md#monsters-it-doesnt-heal-from)).
+  They all take the damage, but the cast heals nothing, bloodbark's and the Ancient sceptre's extra included, and "You drain some of your opponent's health." isn't sent for them: the page ties that
+  line to "activation of the life leech effect". `SpellExemptNpcs.plugin.js` holds the lists: an amulet of blood fury
+  shares only part of them ([blood-fury.md](blood-fury.md#monsters-it-doesnt-heal-from)). The Wardens'
   core and the Wardens of the Deadman breaches aren't on the Wiki's list, so they still heal.
 - Between players, the heal is taken at the roll, before the protection prayer's cut at the hit. No
   source covers this.

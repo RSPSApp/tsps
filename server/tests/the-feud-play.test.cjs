@@ -5,6 +5,7 @@ process.env.DISABLE_PLAYER_BOTS = "1";
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { test, before, after } = require("node:test");
+require("./helpers/clean-hook-log.cjs");
 require("../dist/Server").Server.installProductionPathResolver();
 const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
@@ -221,7 +222,7 @@ test("the whole quest, in the recording's order", async (t) => {
   f.click(urchin);
   await f.talkOn(["No thanks."]);
   said(f.log, "I think I need to try a different tactic. Sorry, kid!");
-  assert.equal(f.attr("closest-villager"), 2);
+  assert.equal(f.attr("closest-villager"), 1, "still the first of the three villagers");
 
   await f.talk(11888, "Yeah, I could do with a bit of advice.");
   assert.equal(f.carried(I.OAK_BLACKJACK), 1);
@@ -266,7 +267,6 @@ test("the whole quest, in the recording's order", async (t) => {
   said(f.log, "The coast is clear, nobody's home.");
   assert.equal(f.stage(), 14);
   f.useOn(I.KEYS, 6240, 3370, 2970);
-  f.turn(2);
   assert.equal(f.attr("mayors-door"), 1);
   f.operate(6275, 3367, 2966, 0, "Search");
   await f.talkOn();
@@ -276,7 +276,6 @@ test("the whole quest, in the recording's order", async (t) => {
   assert.equal(f.carried(I.NOTE), 1);
   f.operate(6276, 3374, 2974, 1, "Search");
   await f.talkOn();
-  f.turn(1);
   assert.equal(f.player.getInterfaceId(), 330);
   for (const digit of [1, 1, 2, 3, 5, 8]) { f.press(330, digit + 2); f.turn(1); f.press(330, digit + 2); f.turn(2); } // the second is too soon
   assert.equal(f.varbits.get(varb().SAFE_DIGIT), 6);
@@ -287,8 +286,9 @@ test("the whole quest, in the recording's order", async (t) => {
 
   lines = await f.talk(11888);
   assert.deepEqual([f.stage(), f.attr("given-jewels"), f.carried(I.JEWELS)], [16, 1, 0]);
-  assert.ok(lines.indexOf("Aw! You can count on me to find the traitor.") === lines.indexOf("You can count on me to find out.") + 1
-    && lines.includes("You can count on me to find out."), "t3290, t3294");
+  const found = lines.indexOf("You can count on me to find out.");
+  assert.deepEqual(lines.slice(found, found + 3), ["You can count on me to find out.", "You can count on me to find out.",
+    "Aw! You can count on me to find the traitor."], "rsprox.com 32902c15, t31620-31627");
   await f.talk(6138);
   assert.equal(f.attr("found-trait"), 1);
   await f.talk(11888);
@@ -342,6 +342,7 @@ test("the whole quest, in the recording's order", async (t) => {
   // The bandits' (t4814-5092).
   await f.talk(6139, "Okay, I'll get to it.");
   assert.deepEqual([f.attr("talk-villager"), f.varbits.get(varb().BANDIT_BOSS_VIS)], [1, 1]);
+  f.player.setLocation(new core.Location(3353, 2998, 0)); // his words are for whoever is still there
   assert.equal(f.click(f.place(1974)), true);
   await f.talkOn();
   assert.equal(f.attr("bandit-boss"), 1);
@@ -478,7 +479,6 @@ test("a delay cut short: nothing is given for an act that was left", async (t) =
   hider.wear(core.Equipment.HANDS_SLOT, I.LEATHER_GLOVES);
   hider.wear(core.Equipment.HEAD_SLOT, I.DESERT_DISGUISE);
   hider.operate(6277, 3363, 2967, 0, "Hide-behind");
-  hider.turn(1);
   hider.player.setLocation(new core.Location(3222, 3218, 0));
   hider.turn(6);
   assert.equal(hider.stage(), 13);
@@ -617,6 +617,31 @@ test("a fighter left behind is sent again by his leader, and the reward is paid 
   assert.equal(pack.carried(I.COINS), 500);
 });
 
+test("a fighter who has left the world on his own is sent again too", async (t) => {
+  const f = character(t, { stage: 24, at: [3334, 2954, 0] });
+  const leader = f.place(6136);
+  f.click(leader);
+  await f.talkOn();
+  const first = f.spawned(core.NpcIdentifiers.TOUGH_GUY);
+  core.World.getNpcs().remove(first);
+  first.setRegistered(false);
+  f.click(leader);
+  const second = f.spawned(core.NpcIdentifiers.TOUGH_GUY);
+  assert.ok(second && second !== first);
+});
+
+test("the villa's keys on the ground are still the player's: the operator has no others for them", async (t) => {
+  const { ItemOnGroundManager } = require("../dist/game/entity/impl/grounditem/ItemOnGroundManager");
+  const lost = character(t, { stage: 13 });
+  await lost.talk(11888);
+  assert.equal(lost.carried(I.KEYS), 1, "lost for good, they are given again");
+  const f = character(t, { stage: 13 });
+  const pile = ItemOnGroundManager.registers(f.player, new core.Item(I.KEYS, 1));
+  t.after(() => ItemOnGroundManager.deregister(pile));
+  await f.talk(11888);
+  assert.equal(f.carried(I.KEYS), 0);
+});
+
 test("the snake charm's Play opens the flute before Ratcatchers, and the two notes read", async (t) => {
   const f = character(t, { stage: 17 });
   const act = (itemId, option) => {
@@ -680,4 +705,25 @@ test("what lies in another bank tab is not handed over again", async (t) => {
   const reward = banked({ stage: 26 }, [I.OAK_BLACKJACK, I.DESERT_DISGUISE]);
   quest.complete(reward.player);
   assert.deepEqual([reward.carried(I.OAK_BLACKJACK), reward.carried(I.DESERT_DISGUISE)], [0, 0]);
+});
+
+test("the hag's poison and the camel receipts: none handed out for one in the bank or on the floor", async (t) => {
+  const bank = (f, id, amount) => { f.player.getBank(2).add(new core.Item(id, amount), false); };
+  const floor = (f, id, amount) => { for (let n = 0; n < amount; n++) core.ItemOnGroundManager.registers(f.player, new core.Item(id, 1)); };
+  for (const put of [bank, floor]) {
+    const poisoner = character(t, { stage: 22 });
+    put(poisoner, I.HAGS_POISON, 1);
+    await poisoner.talk(11880);
+    assert.equal(poisoner.carried(I.HAGS_POISON), 0);
+    for (const [has, given] of [[2, 0], [1, 1]]) {
+      const buyer = character(t, { stage: 4 });
+      put(buyer, I.RECEIPT, has);
+      buyer.click(buyer.place(11877));
+      await buyer.talkOn(["About those camels. I've lost the receipt. Can I have another?"]);
+      assert.equal(buyer.carried(I.RECEIPT), given, `${has} put away`);
+    }
+  }
+  const lost = character(t, { stage: 22 });
+  await lost.talk(11880);
+  assert.equal(lost.carried(I.HAGS_POISON), 1, "really lost: another");
 });

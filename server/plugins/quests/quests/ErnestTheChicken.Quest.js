@@ -988,6 +988,9 @@ module.exports = function registerErnestTheChickenQuest(api) {
     otherRewards: ["An Antique Lamp"],
     scrollItemId: ItemIdentifiers.FEATHER,
     completionJingleId: 153,
+    completionJingleLengthMs: 9955,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
     rewardItemLabel: "500 Coins",
     // rsprox 106205 [12458]: the scroll lists the lamp, then the coins.
     rewardOrder: ["xp", "other", "item"],

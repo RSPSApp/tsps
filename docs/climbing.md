@@ -22,13 +22,31 @@ These come from a survey of every placed object in the cache with a climb option
 
 ## A plain "Climb"
 
-- **With Climb-up and Climb-down beside it** (the middle of a flight, like Lumbridge castle's first floor): the click asks which way. Live asks there too: all 14 "Climb up or down the stairs?" and "... the ladder?" menus on [rsprox.com](https://rsprox.com/) are at such a loc (16672 and 12965).
+- **With Climb-up and Climb-down beside it** (the middle of a flight, like Lumbridge castle's first floor): the click asks which way. Live asks there too, and only there. `Ladders` asks in live's words:
+
+  | Loc | Question | Options | Recorded |
+  | --- | --- | --- | --- |
+  | Staircases | Climb up or down the stairs? | Climb up the stairs. / Climb down the stairs. | 16672: rsprox.com 3fb34705@4338 (revision 241, Deadman world 345), 9ec5d04b@221 (revision 242, normal world 443), cc6a4a26@906 (revision 242, normal world 342); the house's 13503: rsprox 3121@4055 (revision 232, normal world 367) |
+  | Ladders | Climb up or down the ladder? | Climb Up. / Climb Down. | 16684: rsprox 2818@182 (revision 230, normal world 367); 12965: 3181@1221 (revision 232, normal world 367); 10177: 3433@115 (revision 235, Grid Master world 679) |
+  | The Grand Tree's first floor (56233) | as a ladder | and "Climb all the way up." | 1151@89 (revision 237, Leagues VI) |
+  | The Wizards' Tower (12537) | Which way do you want to go? | Up / Down | 1693@4406 (revision 226, normal world 367) |
+  | The Wilderness' spiral stairs (14736) | Select an option | Climb up / Climb down | 463@3 (revision 233, normal world 367) |
+  | The Dark Warriors' Fortress' ladders (14747) | Select an option | Climb up / Climb down | rsprox.com 387b0757@4027 and c16ac862@2212 (both revision 241, Deadman world 345) |
+  | The Dark Wizards' Tower (11889) | Select an option | Climb up / Climb down | rsprox.com 6b502198@3585 (revision 243, normal world 591), e0026b10@1505 (revision 243, normal world 425), b85fec74@1655 (revision 241, normal world 662) |
+  | The Lighthouse (4569) | Select an option | Climb up. / Climb down. | rsprox.com 1a591ab3@931 (revision 243, normal world 348), in the copy its quest uses |
+  | Fortis' wooden stairs (52631) | Climb up or down the stairs? | Climb up. / Climb down. | 1162@8636 (revision 237, Leagues VI) |
+
+  Both sites were searched by loc id on 2026-12-25 for all 180 loc ids with a plain "Climb"; 102 are recorded. The question comes only at locs with the three options, and there are 32 of those:
+  - **12 are recorded asking**, in the words above: the ones in the table.
+  - **8 are recorded without the question**, as players there took Climb-up or Climb-down: 2609, 11792, 13505, 16676, 22433, 52619, 56232 (the Grand Tree's second floor) and 60021.
+  - **12 are in no recording:** 6262, 8745, 8956, 11791, 17027, 17121, 24248, 24249, 31612, 35389, 48042 and 52618.
+
+  Ours: without a recording of its question, a staircase or ladder asks as its kind does. Anything else, a rope, keeps "Which way would you like to climb?".
 - **As the only option:** the click goes the one way the stairs lead, without a question, as live does (rsprox 1049, 1702, 2320 and 3013). `ClimbLinks.directions` finds that way. It looks both up and down for the other end, and an end counts only when it leads back to the clicked loc. Otherwise the foot of the next flight, a few tiles off, would look like a second way.
 - **Falador Party Room's two staircases** (24248 and 24249) ask as well: up to the bar, or down to the Old School Museum. The museum isn't below them on the map, so `Stairs.PartyRoom.js` claims their Climb and asks the question itself, in live's words: "Climb up or down the stairs?", "Climb up the stairs.", "Climb down the stairs." (rsprox.com 9ec5d04b6f074fdba0f1d55610584e71, revision 242, normal world, tick 221, at other stairs). The museum's own staircase, between its two levels, is a pair in `climb-links.json`: the levels lie 64 tiles apart on the same plane.
 - **When neither way or both ways lead somewhere**, the click still asks. Give such a place a row in `loc-teleports.json` or a pair in `climb-links.json` when a source turns up. What is left, and why:
-  - The rope at Weiss (33328 at 2854,3962) belongs to Making Friends with My Arm but does nothing after that quest either. Shortest Path's route data has a way up it, from 2855,3964 to 2853,3961.
-  - No source found for where they lead, though players come by: the watchtowers of Pest Control (14296) and Last Man Standing (29092), the stairs in the Theatre of Blood's treasure room (32995), the stairs out of Ghorrock's asylum (49101; the way in is recorded) and the second copy of Lithkren's stairs that Dragon Slayer II uses (32113 at 3549,10410).
-  - No source either for two flights on the ships of that quest's sea battle (16945). Nothing lies above them on the map.
+  - No source found for where they lead, though players come by: the watchtowers of Pest Control (14296) and Last Man Standing (29092) and the stairs in the Theatre of Blood's treasure room (32995).
+  - No source either for two flights on the ships of Dragon Slayer II's sea battle (16945). Nothing lies above them on the map.
   - The raid or quest answers the click itself while a player is in it: the first room's steps in the Chambers of Xeric (29778 and 49999) and the ladder in Movario's base (53892).
   - No way in on this server: an unused copy of the Castle Wars map (4417 to 4420), the 2025 Easter event (56253), a second copy of the Curse of Arrav tomb (55786 at 3765,4713) and a cave beside the skavids' (2825).
 

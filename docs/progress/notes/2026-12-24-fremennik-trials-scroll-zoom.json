@@ -1,0 +1,8 @@
+{
+  "item": "Quests/The Fremennik Trials",
+  "note": "2026-12-24, branch fix/the-fremennik-trials-rsprox-parity: The completion scroll showed the Fremennik helm at another zoom than live's 400 (rsprox.com b1a6e22d t6374, 6cbc3414 t2742, 0a959fc5 t5389, 04622a96 t5736).",
+  "implementedIn": [
+    "server/plugins/quests/quests/FremennikTrials.Quest.js",
+    "server/tests/fremennik-trials-hand-outs.test.cjs"
+  ]
+}

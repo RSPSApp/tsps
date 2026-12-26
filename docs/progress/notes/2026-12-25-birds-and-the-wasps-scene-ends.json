@@ -1,0 +1,9 @@
+{
+  "item": "Quests/The Birds and the Wasps",
+  "note": "2026-12-25, branch fix/the-birds-and-the-wasps-rsprox-parity: after each of Bea's scenes the farm fades back in two ticks after the way back and she goes on two ticks later, and the wasps' scene fades out on the tick its line is continued (rsprox.com 40b873ba t2700-2742, t3091-3097, t3588-3594). Main's own capture, not public, had the fade in at five, five and four ticks. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/birdsandthewasps/data/scenes.json",
+    "server/tests/birds-and-the-wasps-parity.test.cjs",
+    "server/tests/birds-and-the-wasps-capture.test.cjs"
+  ]
+}

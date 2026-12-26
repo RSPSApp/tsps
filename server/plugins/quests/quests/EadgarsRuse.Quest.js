@@ -1177,8 +1177,8 @@ module.exports = function registerEadgarsRuseQuest(api) {
 
   function handleItemOnNpc(event) {
     if (event.itemId !== FAKE_MAN || (event.npcId ?? event.target?.getId?.()) !== BURNTMEAT_NPC_ID) return;
-    event.handled = true;
     if (quest.getStage(event.player) !== STAGE_GOT_FAKE_MAN) return;
+    event.handled = true;
     playVariant(
       event.player,
       BURNTMEAT_NPC_ID,

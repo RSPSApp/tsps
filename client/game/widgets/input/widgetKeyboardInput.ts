@@ -1,16 +1,36 @@
 import { processWidgetShortcutInput } from "./widgetShortcutInput";
 import { chatHistory } from "../../../rs/cs2/ChatHistory";
 import type { ScriptEvent } from "../../../rs/cs2/Cs2Vm";
+import { Opcodes } from "../../../rs/cs2/Opcodes";
 import { VARBIT_KEYBINDING_ESC_TO_CLOSE } from "../../../common/vars";
 import { collectWidgetsWithKeyHandlers } from "../../../widgets/menu/utils";
 import { ClientPacket, createPacket, queuePacket } from "../../../network/packet";
 import { sendChat } from "../../../network/serverConnection/outgoing/inventoryChat";
 import type { WidgetInputControllerDeps, WidgetInputFrame } from "./widgetInputTypes";
 import type { WidgetManager } from "../../../widgets/WidgetManager";
+import type { KeyEvent } from "../../InputManager";
 import { ENTERED_AMOUNT, parseEnteredAmount } from "./enteredAmount";
 
 /** chatbox:0, whose key listener (script 73) types into the chat line and sends it. */
 const CHATBOX_TYPING_UID = (162 << 16) | 0;
+
+/** Puts a typed key into a line of text, for the chat, the chatbox prompts and most search boxes. */
+const TYPE_KEY_SCRIPT = 74;
+
+/** Whether a key listener types the key. Every other one acts on it, as dialogue options and menus do. */
+function typesText(deps: WidgetInputControllerDeps, w: any): boolean {
+    const script = deps.getCs2Vm().context.loadScript(w.eventHandlers?.onKey?.scriptId ?? w.onKey?.[0]);
+    return !!script?.instructions.some((opcode, i) => opcode === Opcodes.APPEND_CHAR ||
+        (opcode === Opcodes.INVOKE && script.intOperands[i] === TYPE_KEY_SCRIPT));
+}
+
+/** The frame's keys. Those of an edit on a phone's keyboard follow from what the game made of the last one. */
+function* typedKeys(input: WidgetInputFrame["input"]): Generator<KeyEvent> {
+    for (const keyEvent of input.keyEvents) {
+        if (keyEvent.edit) yield* keyEvent.edit();
+        else yield keyEvent;
+    }
+}
 
 /** The dynamic child holding a build menu option's number, "1:", which script 1631 writes. */
 const BUILD_OPTION_NUMBER_SLOT = 6;
@@ -23,7 +43,7 @@ const BUILD_OPTION_NUMBER_SLOT = 6;
 function pickBuildMenuOption(
     deps: WidgetInputControllerDeps,
     widgetManager: WidgetManager,
-    keyEvent: WidgetInputFrame["input"]["keyEvents"][number],
+    keyEvent: KeyEvent,
 ): boolean {
     const number = keyEvent.keyPressed - 48;
     if (number < 1 || number > 9) return false;
@@ -60,7 +80,7 @@ export function processConstructionKeyboardInput(
         vm.inputDialogString = "";
         deps.setPendingInputDialogAction(null);
         deps.setPendingTradeQuantityAction(null);
-        for (const keyEvent of input.keyEvents) {
+        for (const keyEvent of typedKeys(input)) {
             const text = vars.getVarcString(335) ?? "";
             if (keyEvent.keyTyped === 13) {
                 queuePacket(createPacket(ClientPacket.IF_CLOSE));
@@ -72,8 +92,9 @@ export function processConstructionKeyboardInput(
                     const friendsChat = text.startsWith("/") && !text.startsWith("//");
                     sendChat(friendsChat ? text.slice(1) : text, friendsChat ? "friends_chat" : "public", friendsChat ? 2 : 0);
                     vars.setVarcString(335, "");
+                    vm.context?.hideMobileKeyboard?.(); // As script 73 does.
                 }
-            } else if (!text && pickBuildMenuOption(deps, widgetManager, keyEvent)) {
+            } else if (!text && !keyEvent.textOnly && pickBuildMenuOption(deps, widgetManager, keyEvent)) {
                 // With a message already started, digits are part of it.
                 continue;
             } else if (keyEvent.keyPressed >= 32 && text.length < 80) {
@@ -118,11 +139,11 @@ export function processWidgetKeyboardInput(
         const chatboxPromptOpen = (deps.getVarManager().getVarcInt(VARC_MESLAYERMODE) | 0) > 0;
         const customInterfaceSearchHandled =
             !dialogActive && !chatboxPromptOpen &&
-            deps.getCustomInterfaces().handleSearchKeyEvents(input.keyEvents);
+            deps.getCustomInterfaces().handleSearchKeyEvents(typedKeys(input));
 
         // Process keyboard input for active dialog before widget handlers
         if (dialogActive) {
-            for (const keyEvent of input.keyEvents) {
+            for (const keyEvent of typedKeys(input)) {
                 // OSRS internal key codes: 84 = Enter, 85 = Backspace, 13 = Escape
                 const OSRS_KEY_ENTER = 84;
                 const OSRS_KEY_BACKSPACE = 85;
@@ -230,10 +251,11 @@ export function processWidgetKeyboardInput(
 
         // Widget setters and variable transmit handlers redraw what actually changes.
         // A key listener alone must not force a full repaint (held camera keys repeat).
-        for (const keyEvent of input.keyEvents) {
+        for (const keyEvent of typedKeys(input)) {
             for (const w of keyWidgetsByUid.values()) {
                 // WASD camera mode: dialogues and other listeners still get the key.
                 if (keyEvent.chatBlocked && ((w.uid ?? 0) | 0) === CHATBOX_TYPING_UID) continue;
+                if (keyEvent.textOnly && !typesText(deps, w)) continue;
                 const keyCtx: Partial<ScriptEvent> = {
                     mouseX: mx - (w._absX ?? w.x ?? 0),
                     mouseY: my - (w._absY ?? w.y ?? 0),

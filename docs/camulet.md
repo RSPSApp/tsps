@@ -27,6 +27,8 @@ Wiki (https://oldschool.runescape.wiki/w/Camulet, https://oldschool.runescape.wi
 
 ## Implementation notes
 
+- Varbit 1574 tells the client the charges left: 4 as the Camulet is given (rsprox.com 545344de, tick 4304), 0 to 4 as
+  they are used or renewed, and 7 once they are unlimited (3021, tick 5709).
 - Only the temple teleport credits the "Teleport to Enakhra's Temple with the Camulet" task.
 - The rev 241 cache lists only `Check` and `Teleport` as worn options (the Wiki also names
   `Temple` and `Surface`), so the worn Teleport follows Rub.

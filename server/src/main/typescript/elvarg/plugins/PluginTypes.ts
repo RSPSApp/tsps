@@ -361,6 +361,7 @@ export interface PluginNpcHitModifyEvent {
  * (hit.isStatusDamage()): set `immune` when nothing of it can hurt the
  * NPC now. Every hitsplat is then a 0 from the roll, so it pays no damage XP; the hit keeps what they would
  * have done (PendingHit.getBlockedDamage). A hit rolled before the immunity began still lands in full.
+ * The hit has no spell of its own yet: a rule about spells asks its cast, hit.getSpellContext()?.spell.
  */
 export interface PluginNpcImmuneEvent {
   npc: any;
@@ -969,6 +970,8 @@ export interface PluginItemOnGroundItemEvent {
   player: any;
   inventoryItem: any;
   inventoryItemId: number;
+  /** The stack that was clicked. Act on this one: another of its id can lie on the same tile. */
+  groundItem: any;
   groundItemId: number;
   location: { x: number; y: number; z: number };
   handled: boolean;

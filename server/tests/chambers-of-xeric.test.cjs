@@ -558,15 +558,14 @@ test('scaling follows the Wiki DPS calculator (CM Tekton at 126 combat, 99 Hitpo
   assert.equal(Monsters.scale(7551, { size: 1, maxCombat: 126, maxHitpoints: 99 }).hitpoints, 800, 'the Olm head solo');
 });
 
-test('a Guardian hits 33 in Challenge Mode and 20 in Normal (Wiki), the rest as they were', () => {
+test('a Guardian hits 33 in Challenge Mode and 20 in Normal, Tekton 78 and 52 (Wiki)', () => {
   const solo = { size: 1, maxCombat: 126, maxHitpoints: 99 };
   assert.equal(Monsters.scale(7569, solo).maxHit, 20, 'Wiki: 20 Normal');
   assert.equal(Monsters.scale(7569, { ...solo, challenge: true }).maxHit, 33, 'Wiki: 33 Challenge Mode');
   // A guardian scaled by a party grows from 33, not from the 29 its Normal max hit would give.
   assert.equal(Monsters.scale(7569, { ...solo, size: 3, challenge: true }).maxHit, 35);
-  // Other monsters' derived max hits are untouched.
   assert.equal(Monsters.scale(7540, solo).maxHit, 52);
-  assert.equal(Monsters.scale(7540, { ...solo, challenge: true }).maxHit, 77);
+  assert.equal(Monsters.scale(7540, { ...solo, challenge: true }).maxHit, 78, 'Wiki, Tekton: 78 Challenge Mode');
 });
 
 test('the ice demon follows rsprox captures: the storm bar, the boulder flight, the burst pattern', () => {
@@ -822,7 +821,8 @@ test('the Vanguards give the Wiki\'s combat XP bonus for each form in both modes
     check('risen');
     room.shuffle();
     assert.ok(room.vanguards.every((npc) => npc.getNpcTransformationId() === 7526), 'in their shells');
-    // They stand up 9-13 ticks later.
+    // They stand up 9-13 ticks later, once all are on their spots. Nothing walks in this test.
+    for (const npc of room.vanguards) npc.setLocation(room.spots[npc.__coxSpot].clone());
     ticks(13);
     assert.equal(room.stage, 'fighting');
     assert.deepEqual(room.vanguards.map((npc) => npc.getNpcTransformationId()).sort(), [7527, 7528, 7529]);

@@ -3,157 +3,17 @@
 //   OA = 5c233a3a07df4e2fa5e7d38ec2bddf4c (the whole quest, ticks 1843-2784)
 //   OB = 262fc23ac5d74db8bb3016c683aefb16 (two falls off the walkway, ticks 11350-11590)
 //   OL = 9834b296c050474f88565f5f718f2e42 (the "can't run" walkway message, tick 768)
+//   OE = e8d95320d9fb458fa9a45d11a81be8ae (the whole quest, two falls, ticks 7746-8978)
 // Links: https://rsprox.com/recordings/<id>/?from=A&to=B#tN
 // Real engine: every plugin loaded, a real Player, the world's own locs, and the messages a client sends.
-//
-// Tick convention: `C` is the tick a click is sent on (rsprox's tick of the client packet), so the
-// first server tick that handles it is C+1, as on live (a lever pulled at OA t2508 sounds at t2509).
-process.env.DISABLE_PLAYER_BOTS = "1";
+// The ticks are counted as tests/helpers/olafs-quest.cjs says.
 const assert = require("node:assert/strict");
-const path = require("node:path");
-const { before, after, test } = require("node:test");
-require("../dist/Server").Server.installProductionPathResolver();
-const { CachePipeline } = require("../dist/game/cache/CachePipeline");
-const { PluginManager: PM } = require("../dist/plugins/PluginManager");
-const { Player } = require("../dist/game/entity/impl/player/Player");
-const { PlayerSession } = require("../dist/net/PlayerSession");
-const { ClientConnection } = require("../dist/net/NetworkBuilder");
-const { getRegisteredQuests } = require("../plugins/quests/QuestRuntime");
-
-const PAGE = "Olaf's Quest";
-const [OLAF, VOLF, INGRID, ULFRIC, ULFRIC_RISE] = [4488, 4489, 4490, 4500, 4505];
-const I = {
-  BRONZE_AXE: 1351, LOGS: 11035, CRUDE: 11032, CRUDER: 11033, PLANKS: 11031, MAP: 11034, TINDERBOX: 590,
-  SPADE: 952, BREAD: 2309, SHARK: 385, BARREL: 11045, ROPE: 954, KEY: 11039, NOTE: 11036, COINS: 995, RUBY: 1603,
-};
-const V = { STAGE: 3534, VOLF: 3535, INGRID: 3536, EMBERS: 3537, ULFRIC: 3539, TREASURE: 3540, DISKS: [3541, 3542, 3543, 3544], WALL: 3545, WALK1: 3547, WALK2: 3548, FALLS: 3549 };
-const WALL_UID = (child) => (253 << 16) | child;
-const GATE_UID = (child) => (252 << 16) | child;
-const FADE_OUT = [0, 255, 0, 0, 50];
-const FADE_IN = [0, 0, 0, 255, 50];
-let core, next = 9850;
-const quest = (key) => getRegisteredQuests().filter((entry) => entry.key === key).at(-1);
-const olaf = () => quest("olafs_quest");
-
-before(async () => {
-  await CachePipeline.initialize(path.resolve(__dirname, ".."));
-  PM.loadFromDirectory(path.resolve(__dirname, "../plugins"));
-  core = PM.getCoreApi();
-  core.RegionManager.init();
-  for (const [x, y] of [[2724, 3728], [2748, 3734], [2729, 3749], [2697, 10120], [2707, 10147], [2725, 10168], [2740, 10164]]) {
-    core.RegionManager.loadMapFiles(x, y);
-  }
-  PM.emitServerStartup({});
-});
-after(() => PM.emitServerShutdown({}));
-
-function actor(t, at, stage = 0) {
-  const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
-  const p = new Player(new PlayerSession(channel));
-  p.setIndex(next++); p.setUsername("olaf" + p.getIndex()); p.setRegistered(true); p.setAttribute("bot-skip-persistence", true);
-  p.setLocation(new core.Location(...at)); p.needsPlacement = false;
-  const f = {
-    p, c: new ClientConnection(channel), tick: 0, log: [], sounds: [], anims: [], gfx: [], varbits: [], scripts: [], subs: {},
-    overlays: [], closed: [], opened: [], camera: [], hints: [], models: [], angles: [], ifanims: [], forced: [], jingles: [], scroll: {}, path: [],
-  };
-  f.c.player = p;
-  const sender = p.getPacketSender();
-  const spy = (target, name, record) => {
-    const original = target[name].bind(target);
-    target[name] = (...args) => { record(...args); return original(...args); };
-  };
-  spy(sender, "sendTypedMessage", (type, text) => f.log.push([f.tick, type === core.ChatType.SPAM ? "spam" : "game", text]));
-  spy(sender, "sendSoundEffect", (id) => f.sounds.push([f.tick, id]));
-  spy(sender, "sendVarbit", (id, value) => f.varbits.push([f.tick, id, value]));
-  spy(sender, "sendClientScript", (id, ...args) => f.scripts.push([f.tick, id, args]));
-  spy(sender, "sendSubInterface", (target, group, type, options) => {
-    f.subs[target] = group; f.overlays.push([f.tick, "open", group]);
-    for (const script of options?.postScripts ?? []) f.scripts.push([f.tick, script.scriptId, script.args]);
-  });
-  spy(sender, "closeSubInterface", (target) => { f.overlays.push([f.tick, "close", f.subs[target]]); });
-  spy(sender, "sendInterface", (id) => f.opened.push([f.tick, id]));
-  spy(sender, "closeInterface", (id) => f.closed.push([f.tick, id]));
-  spy(sender, "sendCameraMoveTo", (x, y, height) => f.camera.push([f.tick, "moveto", x, y, height]));
-  spy(sender, "sendCameraLookAt", (x, y, height) => f.camera.push([f.tick, "lookat", x, y, height]));
-  spy(sender, "sendCameraReset", () => f.camera.push([f.tick, "reset"]));
-  spy(sender, "sendEntityHint", (mobile) => f.hints.push([f.tick, mobile?.getId?.()]));
-  spy(sender, "sendInterfaceRawModel", (uid, model) => f.models.push([uid, model]));
-  spy(sender, "sendInterfaceModel", (uid, itemId) => f.models.push([uid, "item", itemId]));
-  spy(sender, "sendInterfaceAngle", (uid, ax, ay, zoom) => f.angles.push([f.tick, uid, ax, ay, zoom]));
-  spy(sender, "sendInterfaceAnimation", (uid, anim) => f.ifanims.push([f.tick, uid, anim]));
-  spy(sender, "sendJingle", (id) => f.jingles.push([f.tick, id]));
-  spy(sender, "sendItemOnInterfaces", (uid, item, zoom) => { f.scroll[uid] = [item, zoom]; });
-  spy(sender, "sendInterfacePosition", (uid, x, y) => { f.scroll.position = [x, y]; });
-  spy(sender, "sendString", (text, uid) => { f.scroll["text" + uid] = text; });
-  spy(p, "performAnimation", (animation) => f.anims.push([f.tick, animation?.getId?.()]));
-  spy(p, "performGraphic", (graphic) => f.gfx.push([f.tick, graphic?.getId?.(), graphic?.getDelay?.(), graphic?.getHeight?.()]));
-  spy(p, "setForceMovement", (movement) => { if (movement) { f.forced.push(f.tick); f.forcedDirection = movement.getDirection(); f.anims.push([f.tick, movement.getAnimation()]); } });
-  const send = p.sendMessage.bind(p);
-  p.sendMessage = (text, ...rest) => { f.log.push([f.tick, "game", text]); return send(text, ...rest); };
-  if (stage) olaf().setStage(p, stage);
-  t.after(() => { core.TaskManager.cancelTasks(p); core.TaskManager.cancelTasks(p.getIndex()); p.getDialogueManager().reset(); p.setRegistered(false); });
-  return f;
-}
-
-/** One server tick, in the server's order: tasks, then the player's packets, movement and walk-to. */
-function tick(f) {
-  f.tick++;
-  core.TaskManager.process();
-  f.c.processTurnPackets();
-  const queue = f.p.getMovementQueue();
-  queue.beginCycle(); queue.processEntityPursuit(); if (queue.hasPendingWork()) queue.process();
-  core.TaskManager.processWalkTo(f.p.getIndex());
-  f.path.push([f.tick, ...xyz(f)]);
-}
-async function send(f, packet, ticks = 1) {
-  await f.c.dispatch([packet]);
-  for (let i = 0; i < ticks; i++) tick(f);
-}
-const ticks = (f, n) => { for (let i = 0; i < n; i++) tick(f); };
-const xyz = (f) => [f.p.getLocation().getX(), f.p.getLocation().getY(), f.p.getLocation().getZ()];
-const current = (f) => f.p.getDialogueManager().getCurrent();
-const line = (f) => current(f)?.getText?.();
-const resume = (f) => send(f, { type: "dialogue_continue", widgetId: (f.p.getPacketSender().getChatboxGroupId() << 16) | 5, childIndex: -1 }, 1);
-const menu = (f) => core.MultiChatboxPrompt.getPending(f.p)?.options;
-async function answer(f, option) {
-  const index = menu(f)?.indexOf(option) ?? -1;
-  assert.ok(index >= 0, `the menu offers "${option}": ${JSON.stringify(menu(f))}`);
-  await send(f, { type: "dialogue_continue", widgetId: core.MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex: index + 1 });
-}
-async function until(f, text, max = 20) {
-  for (let i = 0; i < max && line(f) !== text && !menu(f); i++) await resume(f);
-  assert.equal(line(f), text);
-}
-function start(f, npcId, variant) {
-  PM.emitCustomEvent("npc-dialogue:start", { player: f.p, npcId, variant: { page: PAGE, variant }, handled: false });
-}
-const varbit = (f, id) => f.p.getPacketSender().getVarbit(id);
-const has = (f, id) => f.p.getInventory().getAmount(id);
-const give = (f, id, amount = 1) => f.p.getInventory().add(new core.Item(id, amount), false);
-const level = (f, skill, value) => { f.p.getSkillManager().setMaxLevel(skill, value); f.p.getSkillManager().setCurrentLevel(skill, value, false); };
-const reset = (id) => id === -1 || id === 65535; // the reset animation, signed or not
-const slotOf = (f, id) => f.p.getInventory().getItems().findIndex((item) => item?.getId?.() === id);
-const said = (f, text) => f.log.filter((entry) => entry[2] === text);
-const loc = (id, x, y) => core.MapObjects.get(id, new core.Location(x, y, 0), null);
-const at = (list, tickNo) => list.filter((entry) => entry[0] === tickNo);
-const clickLoc = (f, id, x, y) => send(f, { type: "object_option", id, x, y, clickType: 1 });
-const useOn = (f, itemId, objectId, x, y) => send(f, { type: "item_on_object", objectId, x, y, itemId, slot: slotOf(f, itemId), widgetId: 149 << 16 });
-const button = (f, uid) => send(f, { type: "widget_action", widgetId: uid, groupId: uid >>> 16, childId: uid & 0xffff, buttonNum: 1, opId: 1, slot: -1, itemId: -1 });
-function finishTrials(p) {
-  const trials = quest("fremennik_trials");
-  trials.setStage(p, 1 << 20);
-  assert.equal(trials.isComplete(p), true);
-}
-/** Math.random answers `value` until the test ends. Convention: a roll below the fall chance falls. */
-function mockRandom(t, value) {
-  const original = Math.random;
-  Math.random = () => value;
-  t.after(() => { Math.random = original; });
-}
-function npcsNear(ids, x, y) {
-  const all = [...core.World.getNpcs().stream?.() ?? core.World.getNpcs(), ...core.World.getAddNPCQueue()];
-  return all.filter((npc) => npc && ids.includes(npc.getId()) && Math.abs(npc.getLocation().getX() - x) <= 3 && Math.abs(npc.getLocation().getY() - y) <= 3);
-}
+const { test } = require("node:test");
+require("./helpers/clean-hook-log.cjs");
+const world = require("./helpers/olafs-quest.cjs");
+const {
+  quest, olaf, actor, tick, send, ticks, xyz, current, line, resume, menu, answer, until, start, varbit, has, give, level, reset, slotOf, said, loc, at, clickLoc, useOn, button, finishTrials, mockRandom, npcsNear, OLAF, VOLF, INGRID, ULFRIC, ULFRIC_RISE, I, V, WALL_UID, GATE_UID, FADE_OUT, FADE_IN, PM,
+} = world;
 
 // https://rsprox.com/recordings/5c233a3a07df4e2fa5e7d38ec2bddf4c/?from=1800&to=1847#t1843
 test("starting: the stage goes 0 -> 10 on \"Wow, you must have pretty good eyes...\" [OA 1843]", async (t) => {
@@ -168,13 +28,14 @@ test("starting: the stage goes 0 -> 10 on \"Wow, you must have pretty good eyes.
   assert.match(line(f), /^Wow, you must have pretty good eyes/);
   assert.equal(varbit(f, V.STAGE), 10, "the stage comes with this line");
   assert.equal(olaf().getStage(f.p), 10);
+  assert.deepEqual(f.log.filter(([, , text]) => /started a new quest/.test(text)).map(([, , text]) => text.replace(/<[^>]*>/g, "")), ["You've started a new quest: Olaf's Quest"]);
 });
 
 // https://rsprox.com/recordings/5c233a3a07df4e2fa5e7d38ec2bddf4c/?from=1870&to=1885#t1876
 test("chop: \"You swing your axe\" with the axe animation, then the logs 4 ticks later and the animation stops [OA 1876-1880]", async (t) => {
   const f = actor(t, [2748, 3732, 0], 10);
   give(f, I.BRONZE_AXE);
-  level(f, core.Skill.WOODCUTTING, 60);
+  level(f, world.core.Skill.WOODCUTTING, 60);
   await clickLoc(f, 18137, 2748, 3734);
   for (let i = 0; i < 10 && !said(f, "You swing your axe at the tree.").length; i++) tick(f);
   const [swing] = said(f, "You swing your axe at the tree.");
@@ -237,6 +98,8 @@ test("Ingrid and Volf: each carving goes on the hand-over line, the gift on the 
   assert.equal(has(f, I.CRUDER), 0);
   assert.equal(varbit(f, V.EMBERS), 1, "the embers come with the second delivery");
   assert.equal(varbit(f, V.STAGE), 30);
+  // OA t2100, OB t10879, OE t8025: varp 995 8 -> 24, 994 20 -> 30, 995 24 -> 25
+  assert.deepEqual(f.varbits.filter(([, id]) => [V.VOLF, V.STAGE, V.EMBERS].includes(id)).slice(-3), [[f.tick, V.VOLF, 1], [f.tick, V.STAGE, 30], [f.tick, V.EMBERS, 1]]);
   assert.equal(has(f, I.SHARK), 0);
   for (let i = 0; i < 10 && !/^Wait! Here, take this/.test(line(f) ?? ""); i++) await resume(f);
   assert.match(line(f), /^Wait! Here, take this/);
@@ -248,15 +111,18 @@ test("Ingrid and Volf: each carving goes on the hand-over line, the gift on the 
 test("planks and fire: Olaf's planks give stage 40; planks on the embers animate next tick and light the fire 2 ticks after [OA 2282, 2316-2318]", async (t) => {
   const f = actor(t, [2723, 3727, 0], 30);
   start(f, OLAF, "talking-to-olaf-after-the-presents-have-been-delivered");
-  for (let i = 0; i < 15 && line(f) !== "Well, at least give me the map like you promised!"; i++) await resume(f);
+  for (let i = 0; i < 15 && line(f) !== "Well, at least give me the map like you promised!"; i++) {
+    assert.deepEqual([olaf().getStage(f.p), has(f, I.PLANKS)], [30, 0], "nothing before the player's own line");
+    await resume(f);
+  }
   assert.equal(olaf().getStage(f.p), 40);
   assert.equal(has(f, I.PLANKS), 1);
   f.p.getDialogueManager().reset();
 
   give(f, I.TINDERBOX);
-  level(f, core.Skill.FIREMAKING, 45);
+  level(f, world.core.Skill.FIREMAKING, 45);
   f.p.getPacketSender().sendVarbit(V.EMBERS, 1); // as Volf's delivery left it
-  f.p.setLocation(new core.Location(2723, 3728, 0));
+  f.p.setLocation(new world.core.Location(2723, 3728, 0));
   const c = f.tick;
   await useOn(f, I.PLANKS, 14172, 2724, 3728);
   assert.ok(at(f.anims, c + 1).some(([, id]) => id === 733), `animation 733 at C+1: ${JSON.stringify(f.anims)}`);
@@ -404,7 +270,7 @@ test("walkway: running stops onto (2722,10168); each section takes a barrel and 
   assert.equal(said(f, "You can't run on this walkway - it is far, far too slippery.").length, 1);
 
   for (const [stand, objectId, objectX, bit] of [[2721, 23213, 2722, V.WALK1], [2723, 23214, 2724, V.WALK2]]) {
-    f.p.setLocation(new core.Location(stand, 10168, 0));
+    f.p.setLocation(new world.core.Location(stand, 10168, 0));
     give(f, I.BARREL); give(f, I.ROPE, 1); give(f, I.ROPE, 1); give(f, I.ROPE, 1);
     const ropes = has(f, I.ROPE);
     f.log.length = 0;
@@ -427,17 +293,20 @@ test("walkway: running stops onto (2722,10168); each section takes a barrel and 
 // https://rsprox.com/recordings/262fc23ac5d74db8bb3016c683aefb16/?from=11577&to=11592#t11580
 test("repeated falls at the first section: keeping the barrel and ropes, holding the player, then the coast [OB 11354-11364]", async (t) => {
   mockRandom(t, 0);
-  const f = actor(t, [2721, 10168, 0], 70);
+  const f = actor(t, [2720, 10168, 0], 70);
   for (const falls of [1, 2, 3]) {
     ticks(f, 5); // back from the coast: OB's second fall is ~200 ticks after the first
-    f.p.setLocation(new core.Location(2721, 10168, 0));
+    f.p.setLocation(new world.core.Location(2720, 10168, 0));
     f.p.needsPlacement = false; // the session clears it once the client is placed
     if (!has(f, I.BARREL)) give(f, I.BARREL);
     while (has(f, I.ROPE) < 3) give(f, I.ROPE);
     f.log.length = 0; f.sounds.length = 0; f.anims.length = 0;
     const c = f.tick;
-    const t0 = c + 1; // OB t11354, the tick the barrel would have gone down
+    const t0 = c + 2; // OB t11354, the tick after the step onto 2721
     await useOn(f, I.BARREL, 23213, 2722, 10168);
+    assert.deepEqual(xyz(f), [2721, 10168, 0]);
+    assert.equal(varbit(f, V.FALLS), falls - 1);
+    tick(f);
     assert.equal(varbit(f, V.FALLS), falls, `fall ${falls}: 3549 at T0`);
     assert.equal(varbit(f, V.WALK1), 0);
     tick(f);
@@ -463,6 +332,7 @@ test("repeated falls at the first section: keeping the barrel and ropes, holding
     assert.deepEqual(said(f, "You end up washed up on the coast a little north of Olaf Hradson's camp.").map(([at, kind]) => [at - t0, kind]), [[10, "game"]]);
     assert.ok(f.overlays.some(([at, kind, group]) => at === t0 + 10 && kind === "close" && group === 174), JSON.stringify(f.overlays));
     assert.deepEqual(xyz(f), [2729, 3749, 0], "the clicks during the fall did not move the player");
+    assert.deepEqual(said(f, "I can't reach that!").map(([at]) => at - t0), [10], "the barrel's section is out of reach (OB t11364, t11590)");
     assert.deepEqual([has(f, I.BARREL), has(f, I.ROPE)], [1, 3], "barrel and ropes kept");
   }
 });
@@ -491,9 +361,9 @@ test("a fall at the rusty gate after both repairs keeps the key and survives log
 test("the fall is safe on logout: a player who leaves mid-fall is left on the walkway or the coast, never in the water, and keeps the barrel and ropes", async (t) => {
   mockRandom(t, 0);
   for (const leaveAt of [1, 3, 6]) {
-    const f = actor(t, [2721, 10168, 0], 70);
+    const f = actor(t, [2720, 10168, 0], 70);
     give(f, I.BARREL); give(f, I.ROPE); give(f, I.ROPE); give(f, I.ROPE);
-    const t0 = f.tick + 1;
+    const t0 = f.tick + 2;
     await useOn(f, I.BARREL, 23213, 2722, 10168);
     while (f.tick < t0 + leaveAt) tick(f);
     PM.emitPlayerLogout({ player: f.p, username: f.p.getUsername() });
@@ -521,10 +391,10 @@ test("the gate shows the model of each rusty key", async (t) => {
 test("skeletons still drop keys after unlocking the gate and completing the quest unless one is held", async (t) => {
   mockRandom(t, 0.999);
   const f = actor(t, [2725, 10168, 0], 70);
-  const ground = core.ItemOnGroundManager;
+  const ground = world.core.ItemOnGroundManager;
   const keys = () => ground.ownedBy(f.p.getUsername()).filter((item) => item.getItem().getId() >= 11039 && item.getItem().getId() <= 11043).length;
-  const skeleton = { getId: () => 4491, getOwner: () => null, getLocation: () => new core.Location(2725, 10160, 0) };
-  const kill = () => PM.emitNpcDeath({ killer: f.p, npc: skeleton, npcId: 4491 });
+  const skeleton = PM.spawnNpc({ id: 4491, x: 2708, y: 10146, z: 0, wanderRadius: 0 });
+  const kill = () => PM.emitNpcDeath({ killer: f.p, damagers: [f.p], npc: skeleton, npcId: 4491, location: { x: 2708, y: 10146, z: 0 } });
   kill();
   assert.equal(keys(), 1);
   give(f, I.KEY);
@@ -535,7 +405,7 @@ test("skeletons still drop keys after unlocking the gate and completing the ques
   ticks(f, 2);
   assert.equal(has(f, I.KEY), 0);
   kill();
-  assert.equal(keys(), 2, "the open gate and a key on the ground do not prevent a drop");
+  assert.equal(keys(), 2, "a key on the ground does not prevent a drop");
   olaf().complete(f.p);
   assert.equal(varbit(f, V.STAGE), 80);
   kill();
@@ -549,6 +419,7 @@ test("skeletons still drop keys after unlocking the gate and completing the ques
 test("rusty gate: the message box, then 252 with only the key slot's model; the right lock opens it, the wrong one does not [OA 2665-2676]", async (t) => {
   mockRandom(t, 0.999);
   const f = actor(t, [2725, 10168, 0], 70);
+  f.p.setRunning(false);
   give(f, I.KEY);
   let c = f.tick;
   await clickLoc(f, 23216, 2725, 10168);
@@ -591,6 +462,14 @@ test("rusty gate: the message box, then 252 with only the key slot's model; the 
   assert.deepEqual(f.varbits.filter(([, id]) => id === V.WALL), [], "the gate does not touch 3545 (the wall's varbit)");
 });
 
+/** Ulfric dies as every NPC does, from the killing blow. */
+function killUlfric(f, ulfric) {
+  ulfric.getCombat().addDamage(f.p, 60);
+  ulfric.setHitpoints(0);
+  ulfric.appendDeath();
+  for (let i = 0; i < 8 && !varbit(f, V.ULFRIC); i++) tick(f);
+}
+
 async function openFirstChest(t, f) {
   const c = f.tick;
   await clickLoc(f, 14197, 2740, 10164);
@@ -628,7 +507,7 @@ test("chest and Ulfric: open, the message with the camera and the spirit at +2, 
   tick(f);
   assert.ok(loc(14197, 2740, 10164) && !loc(14196, 2740, 10164), "the chest shuts at +9");
   assert.equal(varbit(f, V.ULFRIC), 0);
-  PM.emitNpcDeath({ killer: f.p, npc: ulfric, npcId: ULFRIC });
+  killUlfric(f, ulfric);
   assert.equal(varbit(f, V.ULFRIC), 1, "3539 on Ulfric's death");
 });
 
@@ -639,9 +518,9 @@ test("second chest and reward: the note, then the treasure 2 ticks later with st
   ticks(f, 7);
   const ulfric = npcsNear([ULFRIC, ULFRIC_RISE], 2744, 10161).at(-1);
   assert.ok(ulfric, "Ulfric to kill");
-  PM.emitNpcDeath({ killer: f.p, npc: ulfric, npcId: ULFRIC });
+  killUlfric(f, ulfric);
   ticks(f, 4);
-  const defence = f.p.getSkillManager().getExperience(core.Skill.DEFENCE);
+  const defence = f.p.getSkillManager().getExperience(world.core.Skill.DEFENCE);
   f.log.length = 0; f.sounds.length = 0;
   const { o } = await openFirstChest(t, f);
   assert.deepEqual(said(f, "You find a note in the chest...").map(([at, kind]) => [at - o, kind]), [[0, "game"]]);
@@ -654,7 +533,7 @@ test("second chest and reward: the note, then the treasure 2 ticks later with st
   assert.equal(has(f, I.COINS), 20000);
   const rubies = f.p.getInventory().getItems().filter((item) => item?.getId?.() === I.RUBY);
   assert.deepEqual(rubies.map((item) => item.getAmount()), [1, 1, 1, 1], "4 rubies, one per slot");
-  assert.equal(f.p.getSkillManager().getExperience(core.Skill.DEFENCE) - defence, 12000);
+  assert.equal(f.p.getSkillManager().getExperience(world.core.Skill.DEFENCE) - defence, 12000);
   assert.deepEqual(f.jingles.map(([, id]) => id), [152]);
   assert.deepEqual(f.scroll[(153 << 16) | 5], [I.KEY, 400]);
   assert.deepEqual(f.scroll.position, [78, 128]);

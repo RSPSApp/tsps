@@ -1,0 +1,8 @@
+{
+  "item": "Quests/The Fremennik Trials",
+  "note": "2026-12-24, branch fix/the-fremennik-trials-rsprox-parity: Olaf's walkthrough said \"the blessing of the Fossegrimen\". Revision 243 dropped the article (rsprox.com c79d4cad t11700), as it did in the performance's message; revision 242 still had it (b4d3a501 t4949).",
+  "implementedIn": [
+    "server/plugins/quests/fremenniktrials/Bard.FremennikTrials.js",
+    "server/tests/fremennik-trials-chat-heads.test.cjs"
+  ]
+}

@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Dragon Slayer II",
-  "note": "2026-12-25, The mural room beyond the blockage in Elvarg's lair has a way out: its Cave Entrance leads to the lair beside the tunnel, and the open tunnel leads back in after the first visit. The landing tiles are the walkable ones beside each entrance, not recorded. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/DragonSlayerII.Quest.js",
-    "server/tests/dragon-slayer-ii-mural-room.test.cjs"
-  ]
-}

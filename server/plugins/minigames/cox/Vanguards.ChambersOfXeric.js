@@ -53,9 +53,9 @@ const Achievements = require("./CombatAchievements.ChambersOfXeric");
 const FORM = { BURIED: 7525, SHELL: 7526, MELEE: 7527, RANGED: 7528, MAGIC: 7529 };
 const CRYSTAL = 30017;
 const STYLE = {
-  [FORM.MELEE]: { rise: 7438, fall: 7442, attack: 7441, base: 18, stat: 1, style: "melee", sound: 3308 },
+  [FORM.MELEE]: { rise: 7438, fall: 7442, attack: 7441, style: "melee", sound: 3308 },
   [FORM.RANGED]: {
-    rise: 7443, fall: 7447, attack: 7446, base: 22, stat: 3, style: "ranged", sound: 239,
+    rise: 7443, fall: 7447, attack: 7446, style: "ranged", sound: 239,
     impact: { gfx: 305, gfxDelay: 0, sound: 360 },
     flights: [
       { id: 1334, start: 23, angle: 10 }, { id: 1333, start: 25, angle: 16 }, { id: 1332, start: 26, angle: 19 },
@@ -63,7 +63,7 @@ const STYLE = {
     end: 40, endPerTile: 6, progress: 96, startHeight: 25,
   },
   [FORM.MAGIC]: {
-    rise: 7433, fall: 7437, attack: 7436, base: 22, stat: 4, style: "magic", sound: 3530,
+    rise: 7433, fall: 7437, attack: 7436, style: "magic", sound: 3530,
     impact: { gfx: 659, gfxDelay: 10, sound: 156 },
     flights: [
       { id: 1331, start: 45, angle: 60 }, { id: 1331, start: 30, angle: 61 }, { id: 1331, start: 30, angle: 62 },
@@ -82,7 +82,7 @@ const ANIM = { RISE: 7428, HEAL: 7431 };
  */
 const COMBAT_XP = { [FORM.MELEE]: { normal: 1.075, challenge: 1.125 }, [FORM.MAGIC]: { normal: 1.275 } };
 const SWIRL = { HIGH: 57, LOW: 56, FROM: 0.5 };
-const TIMING = { BALANCE: 2, RISE: 5, FIRST_ATTACK: 5, HEAL: 4, STAND_UP: [9, 13], TRAMPLE: 3 };
+const TIMING = { BALANCE: 2, RISE: 5, FIRST_ATTACK: 5, HEAL: 4, STAND_UP: [9, 13], STAND_UP_LATEST: 40, TRAMPLE: 3 };
 const TOGETHER_TICKS = Math.floor(10 / 0.6);
 
 /** Cache tiles by version: the three spots' centres. */
@@ -146,6 +146,7 @@ class VanguardRoom extends Raid.Room {
       if (this.raiders().some((player) => this.vanguards.some((npc) => player.getLocation().getDistance(npc.getLocation()) < 7))) this.rise();
       return;
     }
+    if (this.stage === "shuffling") this.walkOn();
     if (this.stage !== "fighting" || this.living().length === 0) return;
     for (const npc of this.living()) if (this.raid.ticks >= npc.__coxAttackFrom) this.engage(npc);
     if (this.raid.ticks % TIMING.BALANCE === 0) this.swirl();
@@ -171,9 +172,14 @@ class VanguardRoom extends Raid.Room {
     });
   }
 
+  /** Only the melee one walks to its target; the others fight from their spots. */
   standUp() {
     for (const npc of this.living()) {
       npc.__coxShell = false;
+      npc.setFlag("combat:no-retaliate", false);
+      // Only its walk in the shell goes through walls (Shared.walkStraight).
+      npc.setFlag("movement:ignore-clipping", false);
+      npc.getMovementQueue().setBlockMovement(npc.__coxForm !== FORM.MELEE);
       npc.__coxAttackFrom = this.raid.ticks + TIMING.FIRST_ATTACK;
     }
     this.stage = "fighting";
@@ -197,6 +203,7 @@ class VanguardRoom extends Raid.Room {
     const clockwise = Shared.random(0, 1) === 0;
     for (const npc of this.living()) {
       npc.__coxShell = true;
+      npc.setFlag("combat:no-retaliate");
       npc.getCombat().reset();
       Shared.animate(npc, STYLE[npc.__coxForm].fall);
       npc.setNpcTransformationId(FORM.SHELL);
@@ -213,13 +220,30 @@ class VanguardRoom extends Raid.Room {
         }
       });
     }
-    Shared.later(this.raid, Shared.random(...TIMING.STAND_UP), () => {
-      for (const npc of this.living()) {
-        npc.setNpcTransformationId(npc.__coxForm);
-        Shared.animate(npc, STYLE[npc.__coxForm].rise);
-      }
-      this.standUp();
-    });
+    this.standFrom = this.raid.ticks + Shared.random(...TIMING.STAND_UP);
+    this.standBy = this.raid.ticks + TIMING.STAND_UP_LATEST;
+  }
+
+  /**
+   * On to their spots, and up once all are there (Strategies): two of them are 10 tiles apart, walked in 10 ticks (843
+   * t772-782); a melee one lured far off takes longer. The latest they stand up is ours, for one that can't walk.
+   */
+  walkOn() {
+    let there = true;
+    for (const npc of this.living()) {
+      const spot = this.spots[npc.__coxSpot];
+      if (npc.getLocation().equals(spot)) continue;
+      there = false;
+      // A hit from just before the shell can still turn it to its attacker, which stops its walk: it lets go and walks on.
+      if (npc.getCombat().getTarget()) npc.getCombat().reset();
+      if (!npc.getMovementQueue().isMovings()) Shared.walkStraight(npc, spot);
+    }
+    if (this.raid.ticks < (there ? this.standFrom : this.standBy)) return;
+    for (const npc of this.living()) {
+      npc.setNpcTransformationId(npc.__coxForm);
+      Shared.animate(npc, STYLE[npc.__coxForm].rise);
+    }
+    this.standUp();
   }
 
   /** In its shell; what was on its way when it fell in still counts. */
@@ -285,11 +309,11 @@ class VanguardRoom extends Raid.Room {
   attack(npc, target) {
     const form = STYLE[npc.__coxForm];
     if (!form) return;
-    const max = Monsters.maxHitFor(npc, form.base, form.stat);
+    const max = npc.getDefinition().getMaxHit();
     Shared.animate(npc, form.attack);
     Shared.areaSound(this.raiders(), form.sound, npc.getLocation(), { range: 10 });
     if (npc.__coxForm === FORM.MELEE) {
-      for (let i = 0; i < 3; i++) Shared.strike(npc, target, "melee", max, 1, { prayerMultiplier: 1 / 3 });
+      for (let i = 0; i < 3; i++) Shared.strike(npc, target, "melee", max, 0, { prayerMultiplier: 1 / 3 });
       return;
     }
     const { Projectile } = Shared.core();
@@ -343,10 +367,6 @@ function vanguardCombat(api) {
 
     canAttack(npc) {
       return !npc.__coxShell && npc.__coxRoom?.raid.ticks >= npc.__coxAttackFrom;
-    }
-
-    canPursue(npc) {
-      return npc.__coxForm === FORM.MELEE;
     }
 
     start(npc, target) {

@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Enakhra's Lament",
+  "note": "2026-12-24, branch fix/enakhras-lament-rsprox-parity: The temple's NPCs are the world's own multi NPCs, each showing the form its player's varbits pick. The quest never sent varbit 1604, so Lazim stayed by the statue for ever and the quest spawned a second set of everyone a tile off. Lazim is beside the wreck, at the pedestal and on the top floor in turn, the second boneguard has its own spawn row (12396 at 3104,9296,1) and none of them wanders (rsprox.com 545344dee44043a1aa9cb3153306871d ticks 3435-4147, 7471478c65284343bc2a59e9b52ddf2f ticks 4217-5181). Verified by server/tests/enakhras-lament-npcs.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/enakhras-lament-npcs.test.cjs"
+  ]
+}

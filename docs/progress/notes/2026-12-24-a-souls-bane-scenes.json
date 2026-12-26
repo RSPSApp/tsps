@@ -1,0 +1,8 @@
+{
+  "item": "Quests/A Soul's Bane",
+  "note": "2026-12-24, branch fix/a-souls-bane-rsprox-parity: the climb, the eight cut scenes, the rack and the dark holes follow the recordings tick by tick (cameras, boxes, looks, heads, the walk to the heads, the player held after a room's last kill). A scene knows its own box and its own overlay: another box ends it and stays, and another overlay in its place stays. A death, teleport, move (a forced one from its start) or logout ends it at once, and a rack weapon dropped on the floor no longer comes up the rope. Sources: docs/quests/a-souls-bane/README.md. Existing task statuses are unchanged.",
+  "implementedIn": [
+    "server/tests/souls-bane-interrupts.test.cjs",
+    "server/tests/souls-bane-recorded.test.cjs"
+  ]
+}

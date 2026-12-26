@@ -22,13 +22,8 @@ const core = PluginManager.getCoreApi();
 
 const transcripts = [];
 const books = [];
-const originalStartTranscript = runtime.startTranscript;
 const originalOpenBook = runtime.openBook;
-after(() => { runtime.startTranscript = originalStartTranscript; runtime.openBook = originalOpenBook; });
-runtime.startTranscript = (_api, _player, npcId, page, variant) => {
-  transcripts.push({ npcId, page, variant });
-  return true;
-};
+after(() => { runtime.openBook = originalOpenBook; });
 runtime.openBook = (_player, title, pages) => { books.push({ title, pages }); };
 
 const N = core.NpcIdentifiers;
@@ -76,12 +71,13 @@ function setup({ combatLevel = 35 } = {}) {
   const sounds = [];
   const hits = [];
   const levels = new Map();
-  stubs.TaskManager = { submit(task) { tasks.push(task); } };
+  stubs.TaskManager = { submit(task) { if (task.fn) tasks.push(task); } }; // the talks' own watch has none
   stubs.CountdownTask = class { constructor(_key, ticks, fn) { this.ticks = ticks; this.fn = fn; } };
   stubs.Sounds = { sendSound(_player, sound) { sounds.push(sound); }, playAreaSound(options) { sounds.push(options); } };
-  stubs.DialogueChainBuilder = class { add(entry) { this.entry = entry; return this; } };
+  stubs.DialogueChainBuilder = class { add(entry) { this.entry ??= entry; return this; } };
   stubs.ItemStatementDialogue = class { constructor(_index, itemId, text) { this.itemId = itemId; this.text = text; } };
   stubs.Projectile = { createProjectile: () => ({ withAngle() { return this; }, withProgress() { return this; }, sendProjectile() {} }) };
+  stubs.Bank = { owns: (who, id) => who.getInventory().getAmount(id) > 0 };
   let ballSpawn = true;
   const worldItems = [{
     getItem: () => ({ getId: () => I.BALL }),
@@ -89,7 +85,10 @@ function setup({ combatLevel = 35 } = {}) {
   }];
   const questCore = { ...core, ...stubs, World: { getItems: () => ballSpawn ? worldItems : [] } };
 
-  const custom = new Map();
+  const custom = new Map([['npc-dialogue:start', [(request) => {
+    transcripts.push({ npcId: request.npcId, ...request.variant });
+    request.handled = true;
+  }]]]);
   const variants = [];
   const conditions = [];
   const objectHandlers = [];
@@ -147,10 +146,10 @@ function setup({ combatLevel = 35 } = {}) {
         getId() { return this.id; },
         getLocation() { return new core.Location(spec.x, spec.y, spec.z); },
         getSpawnLocation() { return new core.Location(spec.x, spec.y, spec.z); },
-        isRegistered() { return true; },
+        isRegistered() { return spawned.includes(this); },
         wanderRadius: spec.wanderRadius,
         attacked: [],
-        getCombat() { return { attack: (target) => this.attacked.push(target) }; },
+        getCombat() { return { attack: (target) => this.attacked.push(target), reset() {} }; },
         setMaxHitpoints() { return this; },
         setHitpoints() { return this; },
       };
@@ -162,13 +161,14 @@ function setup({ combatLevel = 35 } = {}) {
       if (index !== -1) spawned.splice(index, 1);
     },
     getItemOnGroundManager() {
-      return { registerLocation(player, item, location) { groundItems.push({ player, item, location }); } };
+      return { registerLocation(player, item, location) { groundItems.push({ player, item, location }); }, ownedBy: () => [] };
     },
   }, { get(target, key) { return key in target ? target[key] : () => {}; } });
 
   require('../plugins/quests/quests/WitchsHouse.Quest')(api);
   const quest = runtime.getRegisteredQuests().findLast((entry) => entry.key === 'witchs_house');
 
+  const stacks = new Map();
   const inventory = {
     getAmount: (id) => itemAmounts.get(id) ?? 0,
     adds(id, amount = 1) {
@@ -189,6 +189,12 @@ function setup({ combatLevel = 35 } = {}) {
     },
     isFull: () => freeSlots <= 0,
     getFreeSlots: () => freeSlots,
+    /** Each item lies in the slot of its own id. */
+    getItems: () => Object.fromEntries([...itemAmounts].filter(([, amount]) => amount > 0).map(([id]) => {
+      if (!stacks.has(id)) stacks.set(id, { getId: () => id, getAmount: () => itemAmounts.get(id) });
+      return [id, stacks.get(id)];
+    })),
+    deleteAtSlot: (slot, amount) => inventory.deleteNumber(slot, amount),
     get: () => null,
   };
 
@@ -199,13 +205,13 @@ function setup({ combatLevel = 35 } = {}) {
   }, { get(target, key) { return key in target ? target[key] : () => sender; } });
 
   const attributes = new Map();
-  const movement = { blocked: false, setBlockMovement(value) { this.blocked = value; return this; }, reset() { return this; } };
+  const movement = { blocked: false, setBlockMovement(value) { this.blocked = value; return this; }, getBlockMovementGeneration: () => 0, reset() { return this; } };
   const player = {
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
     getInventory: () => inventory,
     getPacketSender: () => sender,
-    getDialogueManager: () => ({ isActive: () => false, getCurrent: () => null, startDialogues: (chain) => boxes.push(chain.entry) }),
+    getDialogueManager: () => ({ isActive: () => false, getCurrent: () => null, getOwner: () => undefined, startDialogues: (chain) => boxes.push(chain.entry) }),
     performAnimation: (animation) => animations.push(animation.getId?.() ?? animation.id),
     performGraphic() {},
     getMovementQueue: () => movement,
@@ -227,6 +233,7 @@ function setup({ combatLevel = 35 } = {}) {
     getUsername: () => 'qh728-q127',
     sendMessage: (message) => messages.push(message),
     isRegistered: () => true,
+    getTeleportSerial: () => 0,
     isPlayerBot: () => false,
   };
 
@@ -294,12 +301,12 @@ function setup({ combatLevel = 35 } = {}) {
     return event;
   };
   const onObject = (itemId, objectId, extra = {}) => {
-    const event = { player, itemId, objectId, handled: false, ...extra };
+    const event = { player, itemId, itemSlot: itemId, objectId, handled: false, ...extra };
     for (const handler of itemOnObject) handler(event);
     return event;
   };
   const onNpc = (itemId, npcId, target = spawned.find(npc => npc.id === npcId)) => {
-    const event = { player, itemId, npcId, target, handled: false };
+    const event = { player, itemId, slot: itemId, npcId, target, handled: false };
     for (const handler of itemOnNpc) handler(event);
     return event;
   };
@@ -324,6 +331,13 @@ function setup({ combatLevel = 35 } = {}) {
     for (const handler of npcBeforeDeath) handler(event);
     return event;
   };
+  /** A form's last hit: the next one comes out a tick later, and the wolf's body goes. */
+  const defeat = (npc) => {
+    const event = beforeDeath(npc);
+    if (!event.preventDeath) api.removeNpc(npc);
+    tick();
+    return event;
+  };
   const processAreas = () => {
     const mobile = { isPlayer: () => true, getAsPlayer: () => player };
     for (const area of areas) area.process(mobile);
@@ -332,7 +346,7 @@ function setup({ combatLevel = 35 } = {}) {
   return {
     quest, player, attributes, itemAmounts, configs, varbits, messages, spawned, groundItems, xp, areas,
     boxes, animations, sounds, hits, levels, emitted, movement, custom, locs,
-    variant, condition, hook, action, object, onObject, onNpc, itemAction, pickup, beforeDeath, processAreas,
+    variant, condition, hook, action, object, onObject, onNpc, itemAction, pickup, beforeDeath, defeat, processAreas,
     toggle, tick,
     setLocation(x, y, z = 0) { location = new core.Location(x, y, z); },
     getLocation: () => location,
@@ -383,7 +397,7 @@ test('fresh stage 0 follows the mandatory route and completes on varp 226 = 7', 
   assert.deepEqual([lastBox().itemId, lastBox().text], [I.DOOR_KEY, 'You find a key hidden under the flower pot.']);
   h.object(O.POTTED_PLANT_3);
   assert.equal(h.itemAmounts.get(I.DOOR_KEY), 1);
-  assertTranscript('the-witch-s-house-searching-the-plant-pot-for-the-key-searching-the-plant-pot-with-a-key-already');
+  assert.equal(h.messages.at(-1), "You already have the key, and there's nothing else interesting here.");
 
   // With the key the door is left to Doors' pass-through gate (no teleport here).
   assert.equal(h.toggle(O.DOOR_102, DOOR_TILE).handled, false);
@@ -436,16 +450,17 @@ test('fresh stage 0 follows the mandatory route and completes on varp 226 = 7', 
   assert.deepEqual([lastBox().itemId, lastBox().text], [I.MAGNET, 'You find a magnet in the cupboard.']);
   h.object(O.CUPBOARD_25, { location: { x: 2898, y: 9873, z: 0 }, type: 10, option: 'Search' });
   assert.equal(h.itemAmounts.get(I.MAGNET), 1);
-  assertTranscript('the-witch-s-house-searching-the-cupboard-for-the-magnet-searching-the-cupboard-again-with-a-magnet-already');
+  assert.equal(h.messages.at(-1), "You don't find anything else that you need.");
 
   // Cheese on the mouse hole: the reach, then the mouse a tick later; the magnet unlocks the back door.
   h.give(I.CHEESE, 1);
   h.setLocation(2903, 3467);
   h.onObject(I.CHEESE, 2870);
-  assert.equal(h.itemAmounts.get(I.CHEESE) ?? 0, 0);
+  assert.equal(h.itemAmounts.get(I.CHEESE), 1);
   assert.equal(h.animations.at(-1), 827);
   assert.ok(!h.spawned.some((npc) => npc.id === MOUSE), 'the mouse is not out yet');
   h.tick();
+  assert.equal(h.itemAmounts.get(I.CHEESE), 0);
   const mouse = h.spawned.find((npc) => npc.id === MOUSE);
   assert.ok(mouse, 'the mouse hole spawns the quest mouse');
   assertTranscript('the-witch-s-house-after-dropping-cheese-in-front-of-the-mouse-hole');
@@ -495,7 +510,7 @@ test('fresh stage 0 follows the mandatory route and completes on varp 226 = 7', 
   for (let index = 0; index < EXPERIMENT_FORMS.length; index++) {
     const npc = h.spawned.find((entry) => entry.id === EXPERIMENT_FORMS[index]);
     assert.ok(npc, `form ${index + 1} is present`);
-    const event = h.beforeDeath(npc);
+    const event = h.defeat(npc);
     assert.equal(h.messages.at(-1), forms[index]);
     if (index < EXPERIMENT_FORMS.length - 1) {
       assert.equal(event.preventDeath, true);
@@ -556,13 +571,14 @@ test('the helper grabBall fallback spawns the experiment after a relog inside th
   assert.equal(spawned.length, 1, "the helper's grabBall fallback spawns one experiment");
   assert.equal(spawned[0].id, EXPERIMENT_FORMS[0]);
   assert.ok(h.messages.some((line) => String(line).includes('shapeshifter')));
+  assert.equal(h.levels.size, 0, 'nothing to glare yet');
+
+  const second = h.pickup(I.BALL, BALL_SPAWN_TILE);
+  assert.equal(second.handled, true);
   // 1 + 6% of 99 off Attack, Strength and Defence.
   for (const skill of [core.Skill.ATTACK, core.Skill.STRENGTH, core.Skill.DEFENCE]) {
     assert.equal(h.levels.get(skill.getIndex()), 93);
   }
-
-  const second = h.pickup(I.BALL, BALL_SPAWN_TILE);
-  assert.equal(second.handled, true);
   assert.equal(h.spawned.filter((npc) => EXPERIMENT_FORMS.includes(npc.id)).length, 1, 'no duplicate experiment');
 });
 
@@ -844,7 +860,7 @@ test('a catch takes the ball and shed key, keeps the stage, and lands by the boy
   const area = garden(h);
   area.process(witch);
   assert.deepEqual(witch.said, ['Stop! Thief!']);
-  assert.equal(h.movement.blocked, true);
+  assert.equal(h.movement.blocked, false, 'their walk goes on for now');
   h.tick(2);
   assert.deepEqual(witch.said, ['Stop! Thief!', 'Klarata... Sepptento... Valkan!']);
   assert.ok(h.sounds.some((sound) => sound.soundId === 127));
@@ -854,6 +870,7 @@ test('a catch takes the ball and shed key, keeps the stage, and lands by the boy
   assert.equal(witch.x, 2924);
   h.tick(3);
   assert.deepEqual([h.getLocation().getX(), h.getLocation().getY()], [2921, 3460], 'not yet moved');
+  assert.equal(h.movement.blocked, true);
   h.tick();
   assert.deepEqual([h.getLocation().getX(), h.getLocation().getY()], [2929, 3456]);
   assert.equal(h.movement.blocked, false);
@@ -950,8 +967,9 @@ test('with the shed ball gone, the last form leaves one on the crate, not under 
   h.setBallSpawnPresent(false);
   h.setLocation(2933, 3463);
   h.toggle(O.DOOR_104, SHED_DOOR_TILE);
+  h.setLocation(SHED_DOOR_TILE.x, SHED_DOOR_TILE.y);
   for (let index = 0; index < EXPERIMENT_FORMS.length; index++) {
-    h.beforeDeath(h.spawned.find((entry) => entry.id === EXPERIMENT_FORMS[index]));
+    h.defeat(h.spawned.find((entry) => entry.id === EXPERIMENT_FORMS[index]));
   }
   assert.equal(h.groundItems.length, 1);
   const { location } = h.groundItems[0];
@@ -975,7 +993,7 @@ test('Nora takes over her own movement and recovers from a stuck step or a tile 
   assert.deepEqual([witch.x, witch.y], [2906, 3463], 'patrolling east again');
 });
 
-test('the shapeshifter wanders the shed until the glare, and each new form attacks at once', () => {
+test('the shapeshifter wanders the shed until the glare, and each new form attacks as it comes out', () => {
   const h = setup();
   h.setStage(5);
   h.give(I.KEY_9);
@@ -984,9 +1002,10 @@ test('the shapeshifter wanders the shed until the glare, and each new form attac
   const glob = h.spawned.find((npc) => npc.id === EXPERIMENT_FORMS[0]);
   assert.equal(glob.wanderRadius, 2);
   assert.deepEqual(glob.attacked, [], 'not aggressive on entry');
+  h.setLocation(SHED_DOOR_TILE.x, SHED_DOOR_TILE.y);
   h.pickup(I.BALL, BALL_SPAWN_TILE);
   assert.deepEqual(glob.attacked, [h.player], 'the glare turns it on the player');
-  h.beforeDeath(glob);
+  h.defeat(glob);
   const spider = h.spawned.find((npc) => npc.id === EXPERIMENT_FORMS[1]);
   assert.equal(spider.wanderRadius, 2);
   assert.deepEqual(spider.attacked, [h.player]);

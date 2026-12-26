@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Horror from the Deep",
+  "note": "2026-12-24, branch fix/horror-from-the-deep-rsprox-parity: from the Wiki's transcript, as no public recording shows them: the lighthouse bookcase asks which of its three books to take, Larrissa inside says less while only some of the offerings are in the strange wall, anything but a plank on the broken bridge gets a message box, and a dropped rusty casket is \"too old and fragile to pick up\". Verified by server/tests/horror-from-the-deep-lighthouse.test.cjs and server/tests/horror-from-the-deep-jossik.test.cjs. Task statuses unchanged."
+}

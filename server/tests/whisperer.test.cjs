@@ -914,7 +914,8 @@ test('existing marked Undead Grasp bind releases the player during Whisperer pur
         assert.equal(core.ArceuusSpells.hasMark(f.player), marked);
         const spell = core.CombatSpells.UNDEAD_GRASP;
         const context = { spell, tick: 0, data: new Map() };
-        const hit = { isAccurate: () => true, getAttacker: () => f.player, getTarget: () => f.boss, getTotalDamage: () => 0, getSpellContext: () => context };
+        let effectApplied = true;
+        const hit = { isAccurate: () => true, getAttacker: () => f.player, getTarget: () => f.boss, getTotalDamage: () => 0, getSpellContext: () => context, spellEffectApplied: () => effectApplied, setSpellEffectApplied: value => { effectApplied = value; } };
         spell.onHitCalc(hit);
         spell.finishCast(f.player, f.boss, true, 0, context);
         assert.equal(f.boss.getTimers().has(core.TimerKey.FREEZE), marked);

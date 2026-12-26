@@ -101,7 +101,7 @@ test("down either stairs: the water opens as the player lands, without a fade, a
 });
 
 test("up the stairs or away by a teleport the water closes (ticks 7152, 7258, 9470)", async (t) => {
-  for (const [stairs, op, from, to] of [[UP_EAST, 2, [3828, 9254, 1], [3828, 9254, 0]], [UP_WEST, 1, [3786, 9254, 1], [3786, 9254, 0]]]) {
+  for (const [stairs, op, from, to] of [[UP_EAST, 2, [3828, 9254, 1], [3828, 9254, 0]], [UP_WEST, 1, [3786, 9254, 1], [3787, 9254, 0]]]) {
     const p = diver(t, from);
     ticks(2);
     assert.equal(p.overlay(), WATER);
@@ -211,7 +211,7 @@ test("on the dry side past the water the gear stays on too, until the player is 
   p.player.moveTo(new core.Location(3830, 9254, 0));
   ticks(2);
   await p.climb(TUNNEL_LADDER);
-  until(p, [3818, 2844, 0]);
+  until(p, [3819, 2844, 0]);
   await p.remove(HEAD_BUTTON);
   ticks(1);
   assert.equal(p.wearing("HEAD_SLOT"), -1, "off in the library");

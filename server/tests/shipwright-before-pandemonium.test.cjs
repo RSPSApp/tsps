@@ -26,22 +26,23 @@ before(async () => {
 });
 after(() => PM.emitServerShutdown({}));
 
-const SAM = { x: 3024, y: 3204 };
+const SAM = { id: 15363, x: 3024, y: 3204 };
 
-function actor(t, name, pandemoniumDone) {
+function actor(t, name, pandemoniumDone, at = SAM) {
+  core.RegionManager.loadMapFiles(at.x, at.y);
   const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
   const p = new Player(new PlayerSession(channel));
   p.setUsername(name); p.setLongUsername(core.Misc.stringToLongBigInt(name)); p.setAttribute("bot-skip-persistence", true);
   assert.equal(core.World.getPlayers().add(p), true);
-  const beside = [[0, -1], [1, 0], [-1, 0], [0, 1]].map(([dx, dy]) => new core.Location(SAM.x + dx, SAM.y + dy, 0))
+  const beside = [[0, -1], [1, 0], [-1, 0], [0, 1]].map(([dx, dy]) => new core.Location(at.x + dx, at.y + dy, 0))
     .find((tile) => !core.RegionManager.blocked(tile, null));
-  assert.ok(beside, "a free tile beside Sam");
+  assert.ok(beside, "a free tile beside the shipwright");
   p.moveTo(beside); p.setNeedsPlacement(false);
   const c = new ClientConnection(channel); c.player = p;
   p.getSession().setPlayer(p); p.getSession().setTurnPacketProcessor(() => c.processTurnPackets());
   const quest = QuestRuntime.getRegisteredQuests().find((entry) => entry.key === "pandemonium");
   if (pandemoniumDone) quest.setStage(p, quest.completionValue);
-  const npc = core.NPC.create(core.NpcIdentifiers.SHIPWRIGHT_SAM, new core.Location(SAM.x, SAM.y, 0));
+  const npc = core.NPC.create(at.id, new core.Location(at.x, at.y, 0));
   assert.equal(core.World.getNpcs().add(npc), true);
   t.after(() => {
     p.closeInterruptibleInterfaces(); core.TaskManager.cancelTasks(p); core.TaskManager.cancelTasks(p.getIndex());
@@ -95,4 +96,50 @@ test("after Pandemonium, Talk-to offers his services as before", async (t) => {
   await next(f);
   const menu = core.MultiChatboxPrompt.getPending(f.p);
   assert.ok(menu && menu.options.includes("I'd like to buy a new boat."), JSON.stringify(menu?.options));
+});
+
+// Scott, Sylvia and Sornik have no talk from before the quest on the Wiki: their Talk-to used to open the services menu.
+const { NOT_YET } = require("../plugins/skills/sailing/shipwright/Pandemonium.Shipwright");
+const NO_EARLY_TALK = ["Shipwright Scott", "Shipwright Sylvia", "Shipwright Sornik"];
+const DOCK_SHIPWRIGHTS = require("../data/definitions/npc-spawns.json")
+  .filter((spawn) => spawn.name?.startsWith("Shipwright ") && spawn.name !== "Shipwright Seb");
+
+function messagesTo(p) {
+  const sent = [];
+  const send = p.sendMessage;
+  p.sendMessage = (message, ...rest) => { sent.push(message); return send.call(p, message, ...rest); };
+  return sent;
+}
+
+test("before Pandemonium no dock's shipwright offers the services through Talk-to; after it every one does", async (t) => {
+  assert.equal(DOCK_SHIPWRIGHTS.length, 14, "every dock's but Junior Jim (the quest's) and Sarah (no spawn yet)");
+  for (const [i, spawn] of DOCK_SHIPWRIGHTS.entries()) {
+    const early = actor(t, `early${i}`, false, spawn);
+    const sent = messagesTo(early.p);
+    await option(early, "Talk-to");
+    if (NO_EARLY_TALK.includes(spawn.name)) {
+      assert.equal(text(early), undefined, `${spawn.name} says nothing`);
+      assert.deepEqual(sent.filter((message) => message === NOT_YET), [NOT_YET], spawn.name);
+    } else {
+      await next(early);
+      assert.equal(core.MultiChatboxPrompt.getPending(early.p) ?? null, null, `${spawn.name} opens no services menu`);
+      assert.ok(text(early), `${spawn.name} plays the early talk`);
+    }
+
+    const done = actor(t, `done${i}`, true, spawn);
+    await option(done, "Talk-to");
+    await next(done);
+    assert.ok(core.MultiChatboxPrompt.getPending(done.p)?.options.includes("I'd like to buy a new boat."), `${spawn.name} after the quest`);
+  }
+});
+
+test("before Pandemonium, Scott, Sylvia and Sornik answer their services as they answer Talk-to", async (t) => {
+  for (const spawn of DOCK_SHIPWRIGHTS.filter(({ name }) => NO_EARLY_TALK.includes(name))) {
+    for (const service of ["Buy-boat", "Customise-boat", "Recover-boat"]) {
+      const f = actor(t, `s${spawn.id}${service[0]}`, false, spawn);
+      const sent = messagesTo(f.p);
+      await option(f, service);
+      assert.deepEqual(sent.filter((message) => message === NOT_YET), [NOT_YET], `${spawn.name} ${service}`);
+    }
+  }
 });

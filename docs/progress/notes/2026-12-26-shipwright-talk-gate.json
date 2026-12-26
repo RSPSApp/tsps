@@ -1,0 +1,8 @@
+{
+  "item": "Skills/Sailing",
+  "note": "2026-12-26, branch fix/shipwright-talk-gate: before Pandemonium, Talk-to on Shipwright Scott (Port Roberts), Sylvia (Red Rock) and Sornik (Deepfin Point) answers with the same message as their Buy-boat, Customise-boat and Recover-boat options; it used to open the boat services. The other shipwrights keep their own talk from before the quest. Verified by server/tests/shipwright-before-pandemonium.test.cjs.",
+  "implementedIn": [
+    "server/plugins/skills/sailing/shipwright/Pandemonium.Shipwright.js",
+    "server/tests/shipwright-before-pandemonium.test.cjs"
+  ]
+}

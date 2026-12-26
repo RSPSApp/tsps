@@ -1463,7 +1463,7 @@ test("every port with a shipwright offers Buy-boat, Customise-boat and Recover-b
   const spawns = require("../data/definitions/npc-spawns.json");
   for (const [dockId, [name, id, x, y, direction]] of Object.entries(SHIPWRIGHTS)) {
     assert.equal(Sailing.getDock(dockId)?.shipwright, name, `${dockId}'s shipwright`);
-    assert.deepEqual(Object.keys(shipwright.npcs[name]), ["Buy-boat", "Recover-boat"], name);
+    assert.deepEqual(Object.keys(shipwright.npcs[name]), ["Talk-to", "Buy-boat", "Recover-boat"], name);
     assert.deepEqual(Object.keys(shipyard.npcs[name]), ["Customise-boat"], name);
     const placed = spawns.filter((spawn) => spawn.id === id);
     if (x === undefined) {
@@ -5904,10 +5904,15 @@ test("before Pandemonium a shipwright refuses Buy-boat, Customise-boat and Recov
     assert.deepEqual(starts[0][1].variant, { page: "Shipwright Sam", variant: "before-completing-pandemonium-buy-boat-customise-boat-or-recover-boat" });
     assert.notEqual(player.getInterfaceId?.(), 934, `${option} opens no boat selection`);
   }
-  assert.equal(shipwright.variant({ player, npc, definition }), "before-completing-pandemonium");
-  assert.equal(shipwright.variant({ player, npc, definition: { getName: () => "Junior Jim" } }), null, "Junior Jim stays Pandemonium's");
+  const talk = (name) => {
+    shipwright.emitted.length = 0;
+    const handled = shipwright.npcs[name]["Talk-to"]({ player, npc, definition: { getName: () => name } });
+    return [handled, shipwright.emitted.filter(([event]) => event === "npc-dialogue:start").map(([, start]) => start.variant.variant)];
+  };
+  assert.deepEqual(talk("Shipwright Sam"), [true, ["before-completing-pandemonium"]]);
+  assert.deepEqual(talk("Junior Jim"), [false, []], "Junior Jim stays Pandemonium's");
   pandemonium.complete = true;
-  assert.equal(shipwright.variant({ player, npc, definition }), null, "after the quest, the standard dialogue");
+  assert.deepEqual(talk("Shipwright Sam"), [false, []], "after the quest, the standard dialogue");
 });
 
 // Reclaim uses unlocks, not a prior deposit: these go through the real hold click handler.

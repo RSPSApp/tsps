@@ -5,7 +5,7 @@
  * portion of the mine cart tracks ... If a cart bumps into the player, the player will be pushed
  * down the cart's route, periodically taking minor damage.").
  *
- * Routes and pauses are the recorded ones (rsprox 3062, 3063, 1846 and the rev 243 run): each
+ * Routes and pauses are the recorded ones (rsprox 3062, 3063, 1846 (Leagues V) and the rev 243 run): each
  * cart rolls one tile a tick between its two ends and stands still at an end before turning
  * back. `home` is the cart's spawn tile in npc-spawns.json.
  */
@@ -92,10 +92,12 @@ function createMineCarts(api) {
         cart.wait--;
         continue;
       }
+      const next = tileOf(cart, cart.at + cart.heading);
+      if (area.getPlayers().some((player) => player.isTeleportingReturn() && next.equals(player.getLocation()))) continue;
       cart.at += cart.heading;
       cart.movedAt = now();
       // Recorded as walk steps; a teleport without the jump flag walks the same tile on clients.
-      cart.npc.teleportInView(tileOf(cart));
+      cart.npc.teleportInView(next);
       const end = cart.at === cart.length ? "far" : cart.at === 0 ? "home" : null;
       if (end) {
         cart.wait = cart.route.pause[end];
@@ -114,7 +116,7 @@ function createMineCarts(api) {
 
   function tick(player) {
     stepCarts();
-    const cart = alive(player) ? cartOnto(player) : null;
+    const cart = alive(player) && !player.isTeleportingReturn() ? cartOnto(player) : null;
     if (!cart) {
       // The cart stopped, or the player was taken off the track some other way.
       shover.release(player);
@@ -123,8 +125,8 @@ function createMineCarts(api) {
     // A cart that just reached an end has already turned: it pushed the way it came.
     const turned = cart.wait > 0;
     const travel = turned ? -cart.heading : cart.heading;
-    const moved = shover.shove(player, cart.dx * travel, cart.dy * travel, { ...SHOVE_CYCLES, again: !turned });
-    if (!moved || Math.random() >= HIT_CHANCE) return;
+    shover.shove(player, cart.dx * travel, cart.dy * travel, { ...SHOVE_CYCLES, again: !turned });
+    if (Math.random() >= HIT_CHANCE) return;
     const damage = Math.floor(Math.random() * (MAX_HIT + 1));
     player.getCombat().getHitQueue().addPendingDamage([
       new c.HitDamage(damage, damage ? c.HitMask.RED : c.HitMask.BLUE),

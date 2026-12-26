@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Haunted Mine",
+  "note": "2026-12-25, branch fix/haunted-mine-rsprox-parity: Treus Dayth's fight follows sixteen recorded fights in 73c0ea1a, ade3a5a1 and 8904ca58: an attack every five ticks at the tile the player stood on, his six places and the ways between them, a glide only when an attack lands on him, carts that he sets off, and his fall on the killing hit's own tick. A teleport ends the fight. Five fights are played back tick by tick. Ours: the chance of a glide (0.56, from 77 of 137 attacks) and of a melee attack (1 in 100). Verified by server/tests/haunted-mine-treus.test.cjs and server/tests/haunted-mine-capture.test.cjs. Task statuses unchanged."
+}

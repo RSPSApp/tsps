@@ -21,6 +21,10 @@ before(async () => {
   await h.setup([[3445, 3258], [3428, 3225], [3409, 9623], [2783, 4569], [2734, 4504], [2789, 4487], [2778, 4506], [2807, 4496], [2725, 4456], [2788, 4454],
     [2787, 4429], [2772, 4577], [3222, 3218]], { definitions: true });
   I = h.core.ItemIdentifiers;
+  // The capture harness loads definitions but does not populate the mine's static spawns.
+  for (const row of require("../data/definitions/npc-spawns.json").filter(({ id }) => id === 3621 || id === 3620)) {
+    h.PM.spawnNpc({ id: row.id, x: row.x, y: row.y, z: row.level, wanderRadius: 0 });
+  }
   // The harness's tick with everything World.process does in one, NPCs included.
   h.tick = (f) => {
     f.tick++;
@@ -1057,6 +1061,134 @@ test("a player who goes elsewhere before speaking has the camera back at once, n
     await npcOption(f, crateKey(f), "Take");
     until(f, () => h.shown(f), "the line", 12);
   }
+});
+
+test("a teleport out of the summon gives the camera back and takes Treus away", async (t) => {
+  for (const after of [0, 1, 4, 6]) {
+    const f = await STEPS["the voice"](t);
+    await h.continueLine(f);
+    ticks(f, after);
+    moveTo(f, FAR);
+    ticks(f, 1);
+    assert.equal(f.camera.at(-1).name, "sendCameraReset", `after ${after}`);
+    clear(f);
+    ticks(f, 9);
+    assert.deepEqual([treusOf(f) === null, f.camera], [true, []], `after ${after}`);
+  }
+});
+
+/** Treus before the player at stage 8, visible, with one hitpoint left. */
+async function cornered(t) {
+  const f = await STEPS["the voice"](t);
+  await h.continueLine(f);
+  f.player.getSkillManager().setCurrentLevel(h.core.Skill.HITPOINTS, 90, false);
+  moveTo(f, [2779, 4457]);
+  const treus = treusOf(f);
+  for (let i = 0; i < 20 && treus.isUntargetable() !== false || i < 14; i++) h.tick(f);
+  f.player.getSkillManager().setCurrentLevel(h.core.Skill.HITPOINTS, 90, false);
+  treus.setHitpoints(1);
+  const played = [], animate = treus.performAnimation.bind(treus);
+  treus.performAnimation = (animation) => { played.push([f.tick, animation.getId()]); return animate(animation); };
+  clear(f);
+  return { f, treus, played };
+}
+const strikeDead = (f, npc) => npc.getCombat().getHitQueue().addPendingHit(new h.core.PendingHit(f.player, npc, h.core.CombatFactory.MELEE_COMBAT,
+  { delay: 0, damage: 5, rollAccuracy: false, experience: false, handleAfterHitEffects: false }), 0);
+
+test("73c0ea1a t1882-1897: the killing hit's own tick has his fall, stage 9 and the box; he goes four ticks later, and the key comes along", async (t) => {
+  const { f, treus, played } = await cornered(t);
+  strikeDead(f, treus);
+  h.tick(f);
+  assert.deepEqual([played.at(-1), h.stage(f), chatbox(f), h.shown(f).text],
+    [[f.tick, 5542], 9, 229, "As you make the killing strike, the machinery within the room falls silent."]);
+  assert.ok(sounds(f).includes(1597) && sounds(f).includes(1599));
+  await h.continueLine(f);
+  assert.equal(chatbox(f), -1);
+  ticks(f, 2);
+  assert.equal(treus.isRegistered(), true, "+3");
+  h.tick(f);
+  assert.equal(treusOf(f), null, "+4");
+  ticks(f, 8);
+  moveTo(f, KEY_TILE);
+  h.tick(f);
+  clear(f);
+  const key = crateKey(f), seen = [];
+  await npcOption(f, key, "Take");
+  until(f, () => count(f, I.CRYSTAL_MINE_KEY), "the key");
+  assert.deepEqual([f.animations.map((a) => a.id), chatbox(f)], [[832], -1], "t1895");
+  for (let k = 0; k < 3; k++) { seen.push(key.isVisible()); h.tick(f); if (k === 0) assert.equal(chatbox(f), 193, "t1896"); }
+  assert.deepEqual(seen, [true, false, true]);
+  assert.deepEqual(f.calls.filter((c) => c.name === "sendItemOnInterfaces" && c.args[0] >>> 16 === 193).map((c) => c.args.slice(1)), [[I.CRYSTAL_MINE_KEY, 400]]);
+  assert.deepEqual([h.shown(f).text, h.stage(f)], ["You take the key. It doesn't resist anymore.", 9]);
+  await h.continueLine(f);
+  await npcOption(f, key, "Take");
+  ticks(f, 4);
+  assert.deepEqual([texts(f), count(f, I.CRYSTAL_MINE_KEY)], [["You already have a key like that."], 1]);
+});
+
+test("73c0ea1a t1882-1885: a pickaxe thrown as he falls still lands, and nothing comes after it", async (t) => {
+  const { f, treus } = await cornered(t);
+  // Up to the tick before his next attack.
+  const state = treus.__hauntedMineEncounter;
+  until(f, () => state.attackIn === 1 && state.phase === "visible", "his turn", 20);
+  clear(f);
+  t.mock.method(Math, "random", () => 0.999);
+  t.mock.method(h.core.CombatFactory, "applyStyleDamage", (hit, max) => hit.setTotalDamage(max));
+  strikeDead(f, treus);
+  h.tick(f);
+  assert.equal(h.stage(f), 9);
+  assert.equal(sounds(f).filter((id) => id === 1611).length, 1, "thrown on that tick");
+  const before = f.player.getHitpoints();
+  ticks(f, 3);
+  assert.equal(f.player.getHitpoints(), before - 15, "it lands");
+  ticks(f, 12);
+  assert.equal(f.player.getHitpoints(), before - 15);
+  assert.equal(sounds(f).filter((id) => [1611, 1608, 1602].includes(id)).length, 1);
+});
+
+test("8904ca58 t18386: another player's Treus is there to see, and not to fight", async (t) => {
+  const { f, treus } = await cornered(t), g = actor(t, { tile: [2782, 4461], stage: 8, bits: DEEP });
+  ticks(g, 3);
+  assert.ok([...g.player.getLocalNpcs()].includes(treus));
+  await g.connection.dispatch([{ type: "npc_option", index: treus.getIndex(), clickType: 2 }]);
+  ticks(g, 6);
+  assert.deepEqual([treus.getHitpoints(), treus.getCombat().getTarget() === g.player, h.stage(f)], [1, false, 8]);
+});
+
+for (const chamber of [false, true]) test(`a teleport stops the ${chamber ? "chamber" : "patrol"} cart before contact`, async (t) => {
+  const f = chamber ? (await cornered(t)).f : actor(t, { tile: [2728, 4500], stage: 3 });
+  const tile = chamber ? [2788, 4462] : [2727, 4500];
+  const cart = [...h.core.World.getNpcs()].find((npc) => npc?.getId() === (chamber ? 3620 : 3621)
+    && (chamber ? npc.getLocation().getY() === 4462 : npc.getLocation().getX() === 2727));
+  assert.ok(cart);
+  const pos = () => chamber ? cart.getLocation().getX() : cart.getLocation().getY();
+  if (!chamber) {
+    until(f, () => pos() === 4503, "patrol nearby", 50);
+    until(f, () => pos() === 4502, "patrol southbound", 30);
+  }
+  moveTo(f, tile);
+  until(f, () => Math.abs(pos() - tile[chamber ? 0 : 1]) === 1, "cart approaches", 60);
+  const before = pos();
+  clear(f);
+  await WAYS_OUT["casting a teleport"](f);
+  h.tick(f);
+  assert.deepEqual([pos(), at(f), sounds(f).includes(1603)], [before, tile, false]);
+  until(f, () => at(f)[1] < 4000, "teleport landing", 8);
+});
+
+test("only the owner can finish the fight and get stage and kill credit", async (t) => {
+  const { f, treus } = await cornered(t), g = actor(t, { tile: [2780, 4457], stage: 8, bits: DEEP });
+  const kills = [];
+  h.PM.createApi("MineKillProbe").onNpcDeath(({ npc, killer }) => {
+    if (npc === treus) kills.push(killer === f.player);
+  });
+  strikeDead(g, treus);
+  h.tick(f);
+  assert.deepEqual([treus.getHitpoints(), h.stage(f), h.stage(g), kills], [1, 8, 8, []]);
+  treus.getCombat().addDamage(g.player, 80);
+  strikeDead(f, treus);
+  ticks(f, 8);
+  assert.deepEqual([h.stage(f), h.stage(g), kills], [9, 8, [true]]);
 });
 
 for (const [scene, tick] of [["key reach", 2], ["key line", 4], ["voice", 5]]) {

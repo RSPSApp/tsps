@@ -145,10 +145,10 @@ test('a player taken off the track, dead or gone from the level is let go', t =>
   assert.equal(dying.getForceMovement(), null);
 });
 
-test('a shove into a blocked tile moves no one', t => {
+// The chamber's carts are recorded doing it (rsprox.com 8904ca58 t5984); this level's would.
+test('a blocked tile ahead stops no shove', t => {
   const f = fixture(t), p = f.player(2727, 4500);
   t.mock.method(f.core.RegionManager, 'blocked', at => at.getY() === 4498);
   for (let n = 0; n < 12; n++) f.tick(p);
-  assert.equal(y(p), 4499, 'stopped against the blocked tile; the cart passes');
-  assert.equal(p.getForceMovement(), null);
+  assert.ok(y(p) < 4498, `${y(p)}`);
 });

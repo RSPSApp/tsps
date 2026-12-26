@@ -424,6 +424,7 @@ module.exports = function registerHauntedMineQuest(api) {
   const A_KEY_FLOATS = "gGSELk";
   const M_DISEMBODIED_VOICE = "y31713";
   const A_TREUS_APPEARS = "jQG-HE";
+  const M_TREUS_KILLED = "GQhnoa";
   const M_KEY_TAKEN = "Csacl-";
   const M_VALVE_LOCKED = "PDqlbO";
   const M_VALVE_UNLOCKED = "Ri-oE-";
@@ -771,6 +772,7 @@ module.exports = function registerHauntedMineQuest(api) {
   function spawnTreus(player) {
     const existing = liveTreus.get(player);
     if (existing?.isRegistered?.()) return;
+    // Others in the room see him too (recorded: 8904ca58 t18386, another player's); only his own fighter can hit him.
     const treus = api.spawnNpc({
       id: TREUS_DAYTH_NPC_ID,
       x: TREUS_TILE.x,
@@ -778,7 +780,7 @@ module.exports = function registerHauntedMineQuest(api) {
       z: LEVEL_6_LIGHT_LEVEL,
       wanderRadius: 0,
       owner: player,
-      ownerOnly: true,
+      ownerOnly: false,
     });
     if (!treus) return;
     liveTreus.set(player, treus);
@@ -906,16 +908,24 @@ module.exports = function registerHauntedMineQuest(api) {
     }
   }
 
-  function handleNpcDeath(event) {
-    if (event.npcId !== TREUS_DAYTH_NPC_ID) return;
-    const killer = event.killer?.isPlayer?.() ? event.killer : null;
-    if (!killer || liveTreus.get(killer) !== event.npc) return;
-    treusEncounter.stop(killer, { removeNpc: false, retire: false });
-    liveTreus.delete(killer);
-    if (quest.getStage(killer) < STAGE_TREUS_DEAD) {
-      quest.setStage(killer, STAGE_TREUS_DEAD);
-    }
-    talks.play(killer, TREUS_DAYTH_NPC_ID, { page: PAGE, variant: V_TREUS_KILLED });
+  /** His death plays on the killing hit's own tick, and the machinery falls silent with it. */
+  function treusFalls(event) {
+    const { npc } = event, owner = npc?.getOwner?.();
+    if (npc?.getId?.() !== TREUS_DAYTH_NPC_ID || liveTreus.get(owner) !== npc) return;
+    // Settle this owner-only fight before NPCDeathTask snapshots the damage map.
+    const combat = npc.getCombat();
+    for (const damager of combat.getRecentDamagers()) if (damager !== owner) combat.removeDamager(damager);
+    event.animateNow = true;
+  }
+
+  /** The kill is his own fighter's, however he fell: nobody else can hit him. */
+  function treusFell({ npc }) {
+    const player = npc.getOwner?.();
+    if (!player || liveTreus.get(player) !== npc) return;
+    liveTreus.delete(player);
+    treusEncounter.fall(player);
+    if (quest.getStage(player) < STAGE_TREUS_DEAD) quest.setStage(player, STAGE_TREUS_DEAD);
+    if (talks.here(player)()) talks.play(player, TREUS_DAYTH_NPC_ID, { page: PAGE, variant: V_TREUS_KILLED });
   }
 
   // ==========================================================================
@@ -1013,7 +1023,7 @@ module.exports = function registerHauntedMineQuest(api) {
     if (event.kind === "message") {
       // Recorded: click-through boxes (229), and one with the key (193). Treus appears when the voice's is continued.
       if (stepId === M_DISEMBODIED_VOICE) event.text = VOICE_TEXT;
-      if (stepId === M_DISEMBODIED_VOICE) event.box = { statement: true };
+      if (stepId === M_DISEMBODIED_VOICE || stepId === M_TREUS_KILLED) event.box = { statement: true };
       if (stepId === M_KEY_TAKEN) event.box = { items: [CRYSTAL_MINE_KEY_ITEM_ID] };
       return;
     }
@@ -1926,7 +1936,8 @@ module.exports = function registerHauntedMineQuest(api) {
   api.onItemAction("Glowing fungus", { Drop: dropFungus });
   api.onNpcInteraction("Zealot", { "Talk-to": talkTo, Pickpocket: pickpocketZealot });
   api.onNpcInteraction("Innocent-looking key", { Take: takeInnocentKey });
-  api.onNpcDeath(handleNpcDeath);
+  api.onNpcBeforeDeath(treusFalls);
+  api.onNpcDeathAnimation(treusFell);
   api.onCustomEvent("inventory:acquired", regainFungus);
   api.onCustomEvent("bank:withdrawn-items", regainFungus);
   api.onCustomEvent("persistence:save", regainFungus);

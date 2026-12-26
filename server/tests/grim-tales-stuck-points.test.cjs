@@ -320,8 +320,12 @@ test("Sylas awards the wearable helmet on Continue, with Rupert's helmet on the 
 
 test("leaving Sylas's final line before Continue keeps the quest unfinished", async t => {
   const f = await finalLine(t);
-  await h.dispatch(f, { type: "move", x: 2890, y: 3453, running: false });
+  await h.dispatch(f, { type: "move", worldX: 2890, worldY: 3453, modifierFlags: 0, run: false });
   h.ticks(f, 3);
+  assert.deepEqual(where(f), [2890, 3453, 0]);
+  assert.equal(h.shown(f), null);
+  await h.dispatch(f, { type: "dialogue_continue", widgetId: (231 << 16) | 5, childIndex: -1 });
+  h.ticks(f, 2);
   assert.equal(h.stage(f), 13);
   assert.equal(f.player.getInventory().getAmount(11200), 0);
 });

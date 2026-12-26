@@ -15,7 +15,7 @@ function createArea() {
   return new (class RatPitsArea extends core.Area {
     postEnter(character) {
       if (!character?.isPlayer?.()) return;
-      character.getPacketSender?.().sendPlayerOption(Common.CHALLENGE_OPTION_SLOT, "Challenge", false);
+      if (!Common.closedLine(character)) character.getPacketSender?.().sendPlayerOption(Common.CHALLENGE_OPTION_SLOT, "Challenge", false);
       onEnter?.(character);
     }
 

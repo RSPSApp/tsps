@@ -438,10 +438,11 @@ function rankedWorld() {
   return Common.core.WorldDefinition.isMembersWorld();
 }
 
-/** Says so and returns true where the arena is shut to the player (a league). */
+/** Says so and returns true where the arena is shut to the player (a league, Deadman). */
 function refusedClosed(player) {
-  if (!Common.arenaClosed(player)) return false;
-  player.sendMessage("The PvP Arena is not available on a League world.");
+  const line = Common.arenaClosed(player);
+  if (!line) return false;
+  player.sendMessage(line);
   return true;
 }
 

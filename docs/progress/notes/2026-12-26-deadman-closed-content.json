@@ -1,0 +1,8 @@
+{
+  "item": "Account types & game modes/Deadman Mode",
+  "note": "2026-12-26, branch fix/deadman-closed-content: a Deadman character can no longer start Emir's Arena fights or Rat Pits matches, or use the reward shops of the closed minigames (Castle Wars, Last Man Standing, Nightmare Zone, Soul Wars, Trouble Brewing, Volcanic Mine, Emir's Arena); the PvM Arena's Clan Cup portal is refused (Wiki, Deadman Mode, Disabled content and restrictions). Both places can still be walked into and out of, the Ratcatchers quest keeps its pits, and points are kept. Ordinary worlds and other characters are unchanged. Verified by server/tests/deadman-closed-shops.test.cjs. Task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/modes/deadman/Closed.DeadmanMode.js",
+    "server/tests/deadman-closed-shops.test.cjs"
+  ]
+}

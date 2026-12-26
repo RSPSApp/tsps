@@ -234,6 +234,11 @@ function challenge(player, target) {
   if (!player || !target) return false;
   pruneInvites();
   if (!Common.playerPit(player)) return false;
+  const closed = Common.closedLine(player);
+  if (closed) {
+    player.sendMessage(closed);
+    return false;
+  }
 
   // Challenge back on an incoming request accepts it (a player who dismissed the prompt
   // can still use the right-click option).

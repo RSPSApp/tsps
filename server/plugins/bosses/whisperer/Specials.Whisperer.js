@@ -261,19 +261,28 @@ function soulsEnd(fight, special, result) {
   const words = whisper.order.filter(group => !special.rewarded.has(group)).map(group => whisper.words[group]);
   fight.at(whisper.delayTicks, () => {
     fight.player.sendMessage(Common.data.messages[result]);
-    const impact = Common.data.graphics.soulImpact[realm(fight)];
-    if (impact)
-      fight.player.performGraphicInSlot(Common.data.graphics.soulImpact.slot, new Common.core.Graphic(impact));
-    // A failed chant also puts the impact on the Whisperer (no slot): rsprox 229/911000 tick 184 (normal world),
-    // the player's slot-2 2469 then the boss's 2469 after "You fail to disrupt the Whisperer's chant."
-    const failedBoss = Common.data.graphics.soulImpact.failedBoss;
-    if (result === 'soulsFailed' && failedBoss)
-      fight.boss.performGraphic(new Common.core.Graphic(failedBoss));
-    const [sound, range] = Common.data.sounds.soulImpactArea;
-    fight.player.getPacketSender().sendAreaSound(sound, target.getX(), target.getY(), target.getZ(), 1, 0, range);
+    chantImpact(fight, result);
     if (words.length)
       fight.player.getPacketSender().sendTypedMessage(Common.core.ChatType.NPC_SAY, `${whisper.from}| ${words.join(' ')}.`);
   }, true);
+}
+/**
+ * The chant's result lands with its message: the impact on the player (slot 2) and an area sound at the Whisperer.
+ * A failed or fully disturbed chant also puts the impact on her: rsprox 229/911000 tick 184 (normal world, failed,
+ * Shadow Realm 2469), 3285 ticks 21479, 21924 and 22144 (failed, 2468) and 3299 ticks 15712 and 15856 (full, 2468).
+ * The normal realm's 2468 is in Grid Master recordings only (3281, 3285, 3299), which can't change a graphic.
+ */
+function chantImpact(fight, result) {
+  const impact = Common.data.graphics.soulImpact, graphic = impact[realm(fight)];
+  fight.player.performGraphicInSlot(impact.slot, new Common.core.Graphic(graphic));
+  // Ours after a full result: her bind can start on this tick (8 ticks later on live), and its cast graphic
+  // holds the default slot.
+  if (result === 'soulsFull')
+    fight.boss.performGraphicInSlot(impact.slot, new Common.core.Graphic(graphic));
+  else if (result === 'soulsFailed')
+    fight.boss.performGraphic(new Common.core.Graphic(graphic));
+  const at = Common.core.Projectile.centreOf(fight.boss), [sound, range] = Common.data.sounds.soulImpactArea;
+  fight.player.getPacketSender().sendAreaSound(sound, at.getX(), at.getY(), at.getZ(), 1, 0, range);
 }
 function screechWave(fight, special) {
   const { Graphic, Location, Projectile } = Common.core;
@@ -475,6 +484,8 @@ function soulDied(fight, npc) {
   if (special.souls.every(s => s.dead)) {
     hurtBoss(fight, 25);
     finish(fight, 'soulsFull');
+    // The player is back in the normal realm by now, as recorded.
+    chantImpact(fight, 'soulsFull');
   }
 }
 function hurtBoss(fight, amount) {

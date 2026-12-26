@@ -444,7 +444,9 @@ function echoDamage(fight, event) {
     }
     if (!echo.isAwake(target)) return;
     const left = Math.max(0, target.getHitpoints() - target.getCombat().getHitQueue().getQueuedDamage());
-    hit.setTotalDamage(echo.prays(target, hit.getCombatType()) ? Math.min(left, flowers.prayedDamage) : left);
+    // The damage is for the whole attack: the first splat takes it, the others none (setTotalDamage would give every splat all of it).
+    let share = echo.prays(target, hit.getCombatType()) ? Math.min(left, flowers.prayedDamage) : left;
+    hit.changeRolls(() => { const taken = share; share = 0; return taken; });
     // The flower's prayer is settled here, so the engine's protection pass leaves it.
     hit.markImpactProtectionApplied?.();
 }

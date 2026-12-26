@@ -27,9 +27,15 @@ and no recording contains the quest's own NPCs. A full native route was not repl
 - **checked** The five chore sub-varbits (`twocats_chores_*` 1029-1033) and the Bob/Neite
   visibility bits (6144, 6145) are re-sent from `player:bootstrap-complete`, so the cache
   object/NPC transforms survive the login bootstrap.
-- **accepted difference** Bob is a static spawn at Unferth's house and cannot wander; the
-  catspeak amulet(e) locate interface is not modelled, so the amulet only gates the
-  cat-speech branches. The plugin header records this.
+- **accepted difference** Bob roams from his spawn at Unferth's house (spawned alone at server start)
+  in legs to random reachable tiles, kept inside a box over Misthalin, Asgarnia and the northern
+  desert (Wiki) that also takes in the Catherby tiles recordings show him on; how often he sets
+  off, how far a leg goes, when a stalled leg is given up and the box's edges are ours
+  (`tailoftwocats/Roaming.TailOfTwoCats.js`). The plain 8034 Bob npc-spawns.json stands in
+  Varrock (3186,3423) has no Wiki spawn or recording; the amulet ignores it.
+  The catspeak amulet(e)'s Open/Locate opens its compass
+  (interface 48) and lights the eyes and mouth when the nose points at the nearest Bob; the
+  choices no source shows are listed in `tailoftwocats/Locator.TailOfTwoCats.js`.
 - **accepted difference** The potato patch grows in 20 minutes here (Wiki: 15-35) and the
   "skip cutscene and view summary" option plays the post-hypnosis tail because the transcript
   has no text for it. Both documented in the plugin header.

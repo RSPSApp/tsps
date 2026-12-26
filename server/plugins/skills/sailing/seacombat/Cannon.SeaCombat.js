@@ -290,7 +290,7 @@ function fire(gunner, { npc, ship, onShipHit } = {}) {
   if (npc) {
     npc.performGraphic(new Graphic(Effects.impactGraphic(ammo.ball), cycles, impactHeight));
     CombatFactory.addPendingHit(new PendingHit(gunner.captain, npc, cannonMethod(), {
-      delay: Math.max(0, hitTicks - 1), rollAccuracy: false, experience: false, handleAfterHitEffects: false, damage,
+      delay: Math.max(0, hitTicks - 1), rollAccuracy: false, experience: false, noWeapon: true, handleAfterHitEffects: false, damage,
     }));
     later(gunner.captain, hitTicks, () => {
       playSound(gunner.captain, SOUND_IMPACT);

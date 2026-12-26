@@ -60,9 +60,9 @@ function ordinaryHit(attacker, build) {
   }
 }
 
-function queueEcho(attacker, target, depth) {
+function queueEcho(attacker, target, depth, hit) {
   const second = Common.mastery("melee", 2).effect;
-  const echo = ordinaryHit(attacker, () => new core.PendingHit(attacker, target, core.CombatFactory.MELEE_COMBAT, { delay: second.echoDelay }));
+  const echo = ordinaryHit(attacker, () => new core.PendingHit(attacker, target, core.CombatFactory.MELEE_COMBAT, { delay: second.echoDelay, derivedFrom: hit }));
   echoes.set(echo, depth + 1);
   core.CombatFactory.addPendingHit(echo);
   const turn = side.get(attacker) ?? 0;
@@ -81,7 +81,7 @@ function resolved({ attacker, target, hit }) {
   if (!target?.isNpc?.() || target.getHitpoints() <= 0) return;
   const depth = echoes.get(hit) ?? 0;
   const chance = echoChance(attacker, depth);
-  if (chance > 0 && Math.random() < chance) queueEcho(attacker, target, depth);
+  if (chance > 0 && Math.random() < chance) queueEcho(attacker, target, depth, hit);
 }
 
 module.exports = function attach(api) {

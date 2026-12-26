@@ -319,6 +319,20 @@ export class HitQueue {
         return this.pendingDamage.reduce((total, hit) => total + hit.getDamage(), 0);
     }
 
+    /**
+     * The queued damage that lands before `hit`'s own, all of it for a hit not queued yet: at the hitpoints left or
+     * more, `hit` lands on a dead owner.
+     */
+    getDamageAheadOf(hit: PendingHit): number {
+        const own = hit.getHits();
+        let damage = 0;
+        for (const queued of this.pendingDamage) {
+            if (own.includes(queued)) break;
+            damage += queued.getDamage();
+        }
+        return damage;
+    }
+
     getAccumulatedDamage(): number {
         let damage = 0;
         const imminentCycle = World.getProcessCycle() + 2;

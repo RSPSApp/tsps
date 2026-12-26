@@ -19,8 +19,8 @@
  */
 
 const Shared = require("./Shared.TormentedDemons");
-const { isDemonbaneAttack } = require("../../combat/effects/Demonbane.EquipmentEffects");
-const { weaponName } = require("../../combat/effects/GearChecks.EquipmentEffects");
+const { isDemonbaneHit } = require("../../combat/effects/Demonbane.EquipmentEffects");
+const { attackWeaponName, isLingering } = require("../../combat/effects/AttackWeapon");
 
 const { SEQ, SPOT, SOUND, PRAYER_SWAP_DAMAGE, PRAYER_SWAP_STALL, DEFENCELESS_TICKS, SHIELD_DAMAGE_PERCENT, UNSHIELDED_ATTACK_SPEED } = Shared;
 
@@ -64,8 +64,9 @@ function unshieldedBonus(player, combatType, speed = usualSpeed(player)) {
   return speed > 4 ? speed * speed - 16 : 0;
 }
 
-function pierces(player) {
-  return isDemonbaneAttack(player) || weaponName(player).startsWith("abyssal");
+/** The shield takes nothing off demonbane and abyssal weapons' hits, nor off a burn (rsprox 227/1756: burns of 1). */
+function pierces(hit, player) {
+  return isLingering(hit) || isDemonbaneHit(hit, player) || attackWeaponName(hit, player).startsWith("abyssal");
 }
 
 /** The shield drops: on the tick after the first attack, and after every fire bomb. */
@@ -178,14 +179,15 @@ function onHitModify({ npc, hit }) {
   const fight = Shared.fightOf(npc);
   const attacker = hit.getAttacker?.();
   const player = attacker?.isPlayer?.() ? attacker.getAsPlayer() : null;
-  const entry = (player && fight.launches.get(player)?.shift()) ?? { shielded: fight.shield !== "down", bonus: 0 };
+  // Status damage (a burn) is no attack: it leaves the entry of the attack still to land.
+  const entry = (player && !hit.isStatusDamage?.() && !hit.isUnrolled?.() ? fight.launches.get(player)?.shift() : null) ?? { shielded: fight.shield !== "down", bonus: 0 };
   const style = Shared.styleOf(hit.getCombatType());
   const prayed = Shared.prayerOf(npc) === style;
   let amounts;
   if (prayed) {
     amounts = hit.getHits().map((_, i) => (i === 0 ? Math.floor(entry.bonus / 3) : 0));
   } else {
-    const cut = entry.shielded && !(player && pierces(player));
+    const cut = entry.shielded && !(player && pierces(hit, player));
     if (cut) hit.changeRolls((rolled) => (rolled * SHIELD_DAMAGE_PERCENT) / 100);
     amounts = hit.getHits().map((part, i) => part.getDamage() + (i === 0 ? entry.bonus : 0));
   }

@@ -24,6 +24,7 @@
 const Data = require("./Data.CombatAchievements");
 const Progress = require("./Progress.CombatAchievements");
 const Derived = require("./DerivedRules.CombatAchievements");
+const { attackWeaponId } = require("../../combat/effects/AttackWeapon");
 
 const MELEE_ATTACK_TYPES = ["stab", "slash", "crush"];
 /** The protection prayer that blocks each combat type (PrayerHandler names). */
@@ -236,7 +237,7 @@ function onHitResolved({ attacker, target, hit }) {
       tick: tick(),
       type: combatTypeName(hit),
       special: fight.dealt.at(-1)?.special ?? false,
-      weapon: weaponId(attacker),
+      weapon: attackWeaponId(hit, attacker),
       prayers: prayersOf(attacker),
     };
     for (const damage of damages) queued.set(damage, { player: attacker, blow });

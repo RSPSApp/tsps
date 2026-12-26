@@ -1345,7 +1345,10 @@ export class CombatFactory {
                 const fired = resolvedHit.getFiredRangedShot?.() ?? null;
 
                 if (combatType == CombatType.MELEE) {
-                    const meleeWeapon = playerAttacker.getEquipment().get(Equipment.WEAPON_SLOT);
+                    const swung = resolvedHit.getAttackWeapon?.();
+                    const meleeWeapon = swung === undefined
+                        ? playerAttacker.getEquipment().get(Equipment.WEAPON_SLOT)
+                        : swung ?? undefined;
                     applyPoison = Misc.getRandom(CombatPoisonData.getMeleeRollRange(meleeWeapon)) === 0;
                     poisonType = CombatPoisonData.getPoisonType(meleeWeapon);
                 } else if (combatType == CombatType.RANGED) {

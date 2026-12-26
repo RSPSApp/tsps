@@ -38,7 +38,6 @@ before(async () => {
   Echo.init({
     core,
     onAttackSpeed: (handler) => { handlers.attackSpeed = handler; },
-    onCustomEvent() {}, // The boss plugin above registered the real final-damage listener.
     registerNpcCombatMethodProvider: (ids, method) => handlers.providers.push({ ids, method }),
     spawnNpc: ({ id, x, y }) => { const npc = core.NPC.create(id, new core.Location(x, y, 0)); npc.setRegistered(true); return npc; },
   }, {
@@ -191,6 +190,8 @@ test("at half health four Echo black dragons rise and the dragon takes no damage
   npc.setHitpoints(430);
   ticks(1);
   assert.equal(session.risen, false, "just over half: not yet");
+  const roll = () => new core.PendingHit(session.player, npc, core.CombatFactory.RANGED_COMBAT, { delay: 0, rollAccuracy: false, damage: 30 });
+  const inFlight = roll();
   npc.setHitpoints(420);
   ticks(1);
   assert.equal(session.risen, true);
@@ -205,8 +206,10 @@ test("at half health four Echo black dragons rise and the dragon takes no damage
   blocked.setTotalDamage(40);
   assert.equal(blocked.getTotalDamage(), 0, "a later damage modifier cannot revive a shielded roll");
   npc.decrementHealth(new core.HitDamage(30, core.HitMask.RED));
-  npc.decrementHealth(new core.HitDamage(30, core.HitMask.RED).markCounted());
-  assert.equal(npc.getHitpoints(), 420, "direct damage and hits rolled before the shield are both blocked");
+  npc.decrementHealth(roll().getHits()[0]);
+  assert.equal(npc.getHitpoints(), 420, "direct damage (burns, recoil, thralls) and new attacks are blocked");
+  npc.decrementHealth(inFlight.getHits()[0]);
+  assert.equal(npc.getHitpoints(), 390, "an attack already in the air when the brood rose still lands");
   for (const each of session.dragons.slice(1)) each.setHitpoints(0);
   ticks(1);
   assert.equal(npc.isTakingNoDamage(), true, "the last living dragon still shields the King");
@@ -214,7 +217,7 @@ test("at half health four Echo black dragons rise and the dragon takes no damage
   ticks(1);
   assert.equal(npc.isTakingNoDamage(), false);
   npc.decrementHealth(new core.HitDamage(30, core.HitMask.RED));
-  assert.equal(npc.getHitpoints(), 390);
+  assert.equal(npc.getHitpoints(), 360);
   assert.equal(session.shielded, false);
   assert.equal(session.enraged, true);
   const speed = { attacker: npc, speed: 4 };

@@ -113,7 +113,8 @@ The King never melees. It breathes every four ticks, then every three once enrag
 At half health four level-227 black dragons with 190 HP appear. Their south-west tiles are
 (2283,4705), (2262,4704), (2262,4688) and (2284,4688) on plane zero. The private lair keeps
 the map coordinates even if the player lures the King away. While any brood member lives, the King
-blocks new hits, previously rolled damage and direct damage. Explosions and shocks can still hit
+takes 0 from new attacks and from direct damage such as burns, recoil and thralls. An attack
+already in the air when they rise still lands. Explosions and shocks can still hit
 the brood for 15-20 within a 3x3 around each affected tile. The last death triggers enrage.
 The brood's estimated 13-tile breath range lets all four dragons reach the middle from their
 corners. Beyond that range or without a clear shot they move. An adjacent dragon can pick a

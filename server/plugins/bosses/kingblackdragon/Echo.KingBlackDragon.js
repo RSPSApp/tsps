@@ -254,6 +254,7 @@ function riseDragons(session) {
   }
   if (!session.dragons.length) return;
   session.shielded = true;
+  // New rolls, burns, recoil and thralls all deal 0. An attack already in the air still lands (NPC.setTakesNoDamage).
   session.npc.setTakesNoDamage(true);
   session.player.sendMessage("The King Black Dragon summons its brood and shrugs off your blows!");
 }
@@ -316,13 +317,6 @@ function attackSpeed(event) {
   if (session?.enraged && event.attacker === session.npc) event.speed = Math.min(event.speed, ENRAGED_SPEED);
 }
 
-// setTakesNoDamage zeroes rolls and direct damage. A hit counted before the shield went up
-// normally bypasses it, so block that hit too at the point HP would actually be lost.
-function shield({ target, hit }) {
-  const session = target.__kbdEchoSession;
-  if (session?.shielded && target === session.npc) hit.block();
-}
-
 /** The Echo black dragons' combat: melee up close, dragonfire at range, neither avoidable by moving. */
 function dragonMethod() {
   const { CombatMethod, CombatType, Animation, PendingHit, Projectile } = core;
@@ -354,7 +348,6 @@ function init(pluginApi, lent) {
   core = pluginApi.core;
   helpers = lent;
   api.onAttackSpeed(attackSpeed);
-  api.onCustomEvent("combat:damage-apply", shield);
   api.registerNpcCombatMethodProvider(BLACK_DRAGON_IDS, dragonMethod());
 }
 

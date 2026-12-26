@@ -135,6 +135,12 @@ module.exports = function registerANightAtTheTheatre(api) {
     }
     if (claimed < 4) player.sendMessage("Make room and speak to the Mysterious Stranger to collect your remaining lamps.");
   }
+  /** Nothing reads where the final memory's talk got to once the quest is done, and a reset starts the memory over. */
+  function clearFinalMemory(player) { player.setAttribute(FINAL_MEMORY_ATTRIBUTE, 0); }
+  function reward(player) {
+    clearFinalMemory(player);
+    claimLamps(player);
+  }
   const quest = registerQuest(api, {
     key: "a_night_at_the_theatre", name: PAGE, varpId: 3055, varbitId: 12276,
     startedValue: 1, completionValue: 80, questPoints: 2,
@@ -155,7 +161,8 @@ module.exports = function registerANightAtTheTheatre(api) {
       return stage % 2 ? stage + 1 : stage;
     },
     rewardLines: ["Four antique lamps (20,000 combat XP each, level 50+)", "A friend of Sugadinti"],
-    onReward: claimLamps,
+    onReward: reward,
+    onReset: clearFinalMemory,
     buildJournal(player) {
       const s = stage(player);
       if (!s) return ["Speak to the Mysterious Stranger at Ver Sinhaza.", "I must complete A Taste of Hope."];

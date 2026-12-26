@@ -153,3 +153,35 @@ test("a save from before this was kept plays the memory and completes; an untouc
   assert.ok(said.includes(FIRST_MEMORY_LINE));
   assert.equal(quest("a_night_at_the_theatre").isComplete(b.p), true);
 });
+
+test("the saved memory is cleared when the quest completes, and a reset starts the replay from the memory", async (t) => {
+  const q = quest("a_night_at_the_theatre");
+  const a = ready(t, 78);
+  await a.talk();
+  await a.play([ASK], LAST_MEMORY_LINE);
+  await a.resume();
+  assert.equal(a.p.getAttribute(MEMORY_SEEN), 82);
+  await a.play([SHORT]);
+  assert.equal(q.isComplete(a.p), true);
+  assert.equal(a.p.getAttribute(MEMORY_SEEN) ?? 0, 0, "completion clears it");
+  assert.equal(saved(a.p).text.includes(MEMORY_SEEN), false, "and nothing is saved of it");
+
+  // The quest command's reset: onReset, then stage 0. Played again, stage 78 starts with the memory.
+  q.onReset(a.p);
+  q.setStage(a.p, 0);
+  q.setStage(a.p, 78);
+  assert.equal(a.wire(), 78, "the replay is not sent as 84");
+  await a.talk();
+  const { said } = await a.play([ASK]);
+  assert.ok(said.includes(FIRST_MEMORY_LINE), "the memory plays again");
+});
+
+test("an older save with the value and a finished quest logs in at 86, and a reset clears the value", async (t) => {
+  const q = quest("a_night_at_the_theatre");
+  const a = ready(t, 80);
+  a.p.setAttribute(MEMORY_SEEN, 84);
+  const b = actor(t, saved(a.p).save());
+  assert.equal(b.wire(), 86);
+  q.onReset(b.p);
+  assert.equal(b.p.getAttribute(MEMORY_SEEN) ?? 0, 0);
+});

@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Fallen From Grace",
+  "note": "2026-12-26, branch fix/fallen-from-grace-books: the scrawled notebook and golem primer now open as books (392) and Observations as the indexed book (680) with its contents jumps, instead of one-line summaries. The notebook's first spread is the captured P1 tick 161 spread; the rest is the Wiki transcripts broken as the Wiki's interface pictures break them (the primer's title follows its picture's \"facsimiles\"). The warning note keeps its summary: its text is on the Wiki transcript page but no recording shows which interface reads it in. Test: server/tests/fallen-from-grace-reading-books.test.cjs."
+}

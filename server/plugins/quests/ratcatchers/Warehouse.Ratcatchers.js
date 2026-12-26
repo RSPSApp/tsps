@@ -282,7 +282,7 @@ module.exports = function attachWarehouse(api, { state, talk, cats, Scenes }) {
         fight.scene.king = null;
         state.advance(player, STAGE.JACK_TOLD, STAGE.KING_RAT_KILLED);
         player.sendMessage(DEAD);
-        player.getPacketSender().sendJingle(JINGLE_KING_DEAD);
+        player.getPacketSender().sendJingle(JINGLE_KING_DEAD, 9333);
         sound(player, SOUND.purr);
         talk.speak(player, fight.cat.getId(), "hooknosed-jack-fighting-the-king-rat-after-defeating-the-king-rat", "Come here");
       });

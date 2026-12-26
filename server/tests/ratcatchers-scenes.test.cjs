@@ -131,9 +131,11 @@ async function play(f, notes) {
 
 test("the right tune on the docks drowns the rats and moves the quest on; the player gets everything back", async (t) => {
   const f = await open(t, 20);
+  const jingle = t.mock.method(f.player.getPacketSender(), "sendJingle");
   await play(f, TUNE);
   assert.deepEqual([1395, 1396, 1397, 1398, 1399, 1400, 1401].map((id) => varbit(f, id)), TUNE.slice(0, 7));
   h.ticks(f, 70);
+  assert.deepEqual(jingle.mock.calls.map((call) => call.arguments), [[147, 35249]]);
   assert.equal(h.stage(f), 21);
   assert.equal(varbit(f, 1404), 125);
   assert.deepEqual(texts(f).filter((text) => /rat/i.test(text)), ["Rats appear as if from nowhere, drawn to your music.", "Each rat in turn throws itself into the water and drowns."]);

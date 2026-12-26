@@ -39851,6 +39851,7 @@
             "server/plugins/quests/ratcatchers/Dialogue.Ratcatchers.js"
           ],
           "devNotes": [
+            "King Rat victory and the dock scene now send jingle lengths of 9333 ms and 35249 ms. Normal-world rev 243 https://rsprox.com/recordings/75de82ea56fc48e0b32bb926a1108aaa/?from=4248&to=4265#t4255 and https://rsprox.com/recordings/75de82ea56fc48e0b32bb926a1108aaa/?from=6512&to=6553#t6524. ratcatchers-tasks and ratcatchers-scenes check each send. Live playback unchecked.",
             "Synced with tsps main e811aff0c (15 October 2026): Registered quest stages, transcript dialogue handlers, world objectives, journal and once-only completion rewards are implemented in the current quest module.",
             "The implemented objective chain and completion/reward flow are reconciled with the current quest module.",
             "Main 3b61a15a8 (6 November 2026): #2624 Pets: Bloodhound casket award, Felkrash's wily cats and grown hellcats. Existing completion credit and documented limitations are retained unless explicitly updated below.",

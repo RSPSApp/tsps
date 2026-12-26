@@ -204,8 +204,10 @@ test("the order sets whether the cat may withdraw (varbit 1403)", async (t) => {
 
 test("the cat kills the King Rat: the message, the stage and the cat back once", async (t) => {
   const f = await fight(t, NASTY, (who) => who === "cat");
+  const jingle = t.mock.method(f.player.getPacketSender(), "sendJingle");
   h.ticks(f, 60);
   assert.ok(texts(f).includes("The rat is dead!"));
+  assert.deepEqual(jingle.mock.calls.map((call) => call.arguments), [[123, 9333]]);
   assert.equal(h.stage(f), 13);
   assert.equal(varbit(f, 1404), 85);
   assert.equal(catsLeft(f), 1);

@@ -125,6 +125,7 @@ module.exports = function registerLevers(pluginApi) {
 };
 
 Object.assign(module.exports, {
+  CHAMBER_LANDING: POOL_DESTINATIONS[BANK_POOL],
   _test: {
     LEVERS,
     POOL_DESTINATIONS,

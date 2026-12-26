@@ -22,6 +22,7 @@ const BOSS_FIGHTS = [
   "skills/farming/Facts.Tithe.Farming",
   "minigames/pyramidplunder/Facts.PyramidPlunder",
   "minigames/sorceressgarden/Facts.SorceresssGarden",
+  "minigames/magearena/Facts.MageArena",
   "minigames/wintertodt/Facts.Wintertodt",
   "minigames/tempoross/Facts.Tempoross",
   "bosses/zalcano/Facts.Zalcano",

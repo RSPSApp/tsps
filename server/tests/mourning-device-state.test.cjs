@@ -1,12 +1,18 @@
 // Run after `yarn build`: node --test tests/mourning-device-state.test.cjs
 //
-// Mourning's End Part I, the fixed device (maintainer notes on #2642). The Wiki's Fixed device page says
-// "Only one toad may be placed in the device at a time" and "the device can only be wielded when filled
-// with ammo". The refusal lines are our wording, not live's. Aim and Fire itself is not covered.
+// Mourning's End Part I, the fixed device (maintainer notes on #2642) and the Arandar mourner's vial.
+// The Wiki's Fixed device page says "Only one toad may be placed in the device at a time", "the device can
+// only be wielded when filled with ammo" and "To hit a specific object, aim at the square it's on"; the quest
+// page fires it from Aim and Fire in the Combat Options, at a sheep of the flock, and a miss uses the toad up.
+// The cache's mourning_gun (143) is the scope: Aim left/right/up/down, FIRE!, Close. The refusal lines, the
+// aim's one tile per arrow and Empty giving the toad back are ours. The Mourner page: the level 11 mourners
+// drain all combat stats to 20 when attacked, "The Mourner throws a vial at you. You feel weakened.", and the
+// quest page: not when the first hit kills it.
 //
-// Native fixture: real inventory_use_on packets through ClientConnection.dispatch, Wield as the
-// decoded inventory_action frame the client sends, and a save/load through PlayerSave. The quest stage
-// is set directly. No client ran.
+// Native fixture: real inventory_use_on packets through ClientConnection.dispatch, item options as the
+// decoded frame the client sends, combat tab, scope and worn-tab clicks as widget_action packets, and a
+// save/load through PlayerSave. The mourner's hits go through CombatFactory.addPendingHit and its hit queue.
+// The quest stage is set directly. No client ran.
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
@@ -24,16 +30,26 @@ const QuestRuntime = require("../plugins/quests/QuestRuntime");
 
 const HOME = [2609, 3344];
 const WORLD_RED_SHEEP = 6179;
+const ARANDAR_MOURNER = 9013;
 const RED_VARBIT = 801;
+const GREEN_VARBIT = 803;
 const AMMO_VARBIT = 804;
 const STAGE_FIXED_DEVICE = 7;
 const STAGE_SHEEP = 8;
 const WEAPON = 3;
 // ClientPacketId.INVENTORY_USE: a const enum, so it has no object at runtime. The decoder checks it.
 const INVENTORY_USE_OPCODE = 240;
+// The worn tab's weapon slot (wornitems 387, slots from child 15: EquipPacketListener.resolveEquipmentSlot).
+const WORN_WEAPON = (387 << 16) | (15 + WEAPON);
+const REMOVE = 1;
+const WORN_EMPTY = 2;
 const SECOND = /already holds a toad/;
 const NEEDS_TOAD = /only be wielded when it holds a toad/;
 const DYED = /sheep is already dyed/;
+const RED_DYED = "You re-dye the red sheep.";
+const AIMING = "Use the arrows to aim at your target. Once you have it lined up, press the red 'Fire' button.";
+const VIAL = "The Mourner throws a vial at you. You feel weakened.";
+const COMBAT_SKILLS = ["ATTACK", "STRENGTH", "DEFENCE", "RANGED", "MAGIC", "PRAYER", "HITPOINTS"];
 
 let core;
 let I;
@@ -66,35 +82,63 @@ function actor(t, stage) {
   p.setRegistered(true);
   p.setLocation(new core.Location(HOME[0], HOME[1], 0));
   p.needsPlacement = false;
-  for (const name of ["RANGED", "ATTACK", "DEFENCE", "STRENGTH"]) {
+  for (const name of COMBAT_SKILLS) {
     p.getSkillManager().setMaxLevels(core.Skill[name], 99, false).setCurrentLevels(core.Skill[name], 99, false);
   }
   const messages = [];
-  t.mock.method(p.getPacketSender(), "sendMessage", (message) => {
+  const camera = { looks: [], resets: 0 };
+  const sender = p.getPacketSender();
+  t.mock.method(sender, "sendMessage", (message) => {
     messages.push(message);
-    return p.getPacketSender();
+    return sender;
+  });
+  t.mock.method(sender, "sendCameraLookAt", (x, y) => {
+    camera.looks.push([x, y]);
+    return sender;
+  });
+  t.mock.method(sender, "sendCameraReset", () => {
+    camera.resets++;
+    return sender;
   });
   const c = new ClientConnection(channel);
   c.player = p;
+  // No world sync runs here: the player's view (getLocalNpcs) is the NPCs this file spawns, as sync would list them.
+  const view = [];
+  t.mock.method(p, "getLocalNpcs", () => view);
+  viewers.add(view);
   t.after(() => {
+    viewers.delete(view);
     PM.emitPlayerLogout({ player: p, username: p.getUsername() });
     p.setRegistered(false);
     core.TaskManager.cancelTasks(p.getIndex());
   });
   QuestRuntime.getRegisteredQuests().find((quest) => quest.key === "mournings_end_part_i").setStage(p, stage);
   p.getInventory().adds(I.FIXED_DEVICE, 1);
-  return { p, c, inv: p.getInventory(), eq: p.getEquipment(), messages };
+  return { p, c, inv: p.getInventory(), eq: p.getEquipment(), messages, camera, view };
 }
 
-async function send(f, packet, npc) {
+/** The live players' views: a spawned NPC goes into each. */
+const viewers = new Set();
+
+function spawn(t, id, dx, dy) {
+  const npc = core.NPC.create(id, new core.Location(HOME[0] + dx, HOME[1] + dy, 0));
+  core.World.getNpcs().add(npc);
+  for (const view of viewers) view.push(npc);
+  t.after(() => core.World.getNpcs().remove(npc));
+  return npc;
+}
+
+async function send(f, packet) {
   await f.c.dispatch([packet]);
   f.c.processTurnPackets();
-  for (let i = 0; i < 6; i++) {
+  await ticks(f);
+}
+
+/** Game ticks with nobody moving: a sheep left to wander could step off the aimed tile. */
+async function ticks(f, count = 6) {
+  for (let i = 0; i < count; i++) {
     core.TaskManager.process();
-    if (npc?.isRegistered()) npc.process();
     f.p.needsPlacement = false;
-    f.p.getMovementQueue().process();
-    core.TaskManager.processWalkTo(f.p.getIndex());
   }
 }
 
@@ -105,12 +149,12 @@ function loadToad(f, toadId) {
   });
 }
 
-/** The frame ClientBinaryEncoder.encodeInventoryUse builds for a Wield click, through the real decoder. */
-async function wield(f) {
+/** The frame ClientBinaryEncoder.encodeInventoryUse builds for an item option click, through the real decoder. */
+async function itemOption(f, pick) {
   const slot = f.inv.getSlotForItemId(I.FIXED_DEVICE);
   const held = f.inv.getItems()[slot];
-  const option = core.CacheDefinitions.getItem(held.getId()).inventoryActions.find((name) => /^(Wield|Wear)$/.test(name ?? ""));
-  assert.ok(option, "the device has a Wield option");
+  const option = core.CacheDefinitions.getItem(held.getId()).inventoryActions.find((name) => pick.test(name ?? ""));
+  assert.ok(option, `the device has a ${pick} option`);
   const body = Buffer.alloc(8 + option.length + 1);
   body.writeUInt16BE(slot, 0);
   body.writeUInt16BE(held.getId(), 2);
@@ -122,7 +166,30 @@ async function wield(f) {
   f.c.processTurnPackets();
 }
 
+const wield = (f) => itemOption(f, /^(Wield|Wear)$/);
+
+async function click(f, widgetId, buttonNum = 1) {
+  await f.c.dispatch([{
+    type: "widget_action", widgetId, groupId: widgetId >>> 16, childId: widgetId & 0xffff,
+    buttonNum, opId: buttonNum, slot: -1, itemId: -1,
+  }]);
+  f.c.processTurnPackets();
+}
+
+const press = (f, name) => click(f, core.CacheDefinitions.getComponentId(name));
+const scopeOpen = (f) => f.p.getInterfaceId() === core.CacheDefinitions.getInterfaceId("mourning_gun");
 const worn = (f) => f.eq.getItems()[WEAPON]?.getId();
+const ammo = (f) => f.p.getPacketSender().getVarbit(AMMO_VARBIT);
+
+/** Aim and Fire from the combat tab, the scope's arrows, then FIRE! and the toad's flight. */
+async function shoot(f, arrows) {
+  if (worn(f) !== I.FIXED_DEVICE) await wield(f);
+  await press(f, "combat_interface:0");
+  assert.ok(scopeOpen(f), "Aim and Fire opens the scope");
+  for (const arrow of arrows) await press(f, `mourning_gun:${arrow}`);
+  await press(f, "mourning_gun:fire");
+  await ticks(f);
+}
 
 test("a second toad is refused and kept, not used up", async (t) => {
   const f = actor(t, STAGE_FIXED_DEVICE);
@@ -134,7 +201,115 @@ test("a second toad is refused and kept, not used up", async (t) => {
   t.diagnostic(`messages ${f.messages}`);
   assert.equal(f.inv.getAmount(I.BLUE_TOAD), 1, "the second toad stays in the pack");
   assert.ok(f.messages.some((message) => SECOND.test(message)), "the player is told");
-  assert.equal(f.p.getPacketSender().getVarbit(AMMO_VARBIT), 1, "control: still loaded");
+  assert.equal(ammo(f), 1, "control: still loaded");
+});
+
+test("Aim and Fire opens the scope; the arrows move the aim a tile, and a hit on the flock's tile re-dyes it", async (t) => {
+  const f = actor(t, STAGE_FIXED_DEVICE);
+  spawn(t, WORLD_RED_SHEEP, 1, 0);
+  f.inv.adds(I.RED_TOAD, 1);
+  await loadToad(f, I.RED_TOAD);
+  await wield(f);
+  await press(f, "combat_interface:0");
+  assert.ok(scopeOpen(f), "the scope is open");
+  assert.ok(f.p.getPacketSender().isSubInterfaceOpen(core.CacheDefinitions.getInterfaceId("mourning_gun_side")), "with its side text");
+  assert.deepEqual(f.camera.looks.at(-1), HOME, "aimed at the player's own tile first");
+  await press(f, "mourning_gun:right");
+  assert.deepEqual(f.camera.looks.at(-1), [HOME[0] + 1, HOME[1]], "one tile east");
+  assert.equal(f.p.getPacketSender().getVarbit(RED_VARBIT), 0, "control: nothing dyed while aiming");
+
+  await press(f, "mourning_gun:fire");
+  assert.ok(!scopeOpen(f), "firing closes the scope");
+  assert.equal(f.camera.resets, 1, "and gives the camera back");
+  assert.equal(ammo(f), 0, "the toad is fired");
+  await ticks(f);
+  t.diagnostic(`messages ${f.messages}`);
+  assert.equal(f.p.getPacketSender().getVarbit(RED_VARBIT), 1, "the red flock is re-dyed");
+  assert.ok(f.messages.includes(RED_DYED), "the transcript's line");
+});
+
+test("a miss, or a toad of the wrong colour, uses the toad up and dyes nothing", async (t) => {
+  const f = actor(t, STAGE_FIXED_DEVICE);
+  spawn(t, WORLD_RED_SHEEP, 1, 0);
+  f.inv.adds(I.RED_TOAD, 1);
+  f.inv.adds(I.GREEN_TOAD, 1);
+  await loadToad(f, I.RED_TOAD);
+  await shoot(f, ["up"]);
+  assert.equal(ammo(f), 0, "the red toad is gone");
+  assert.equal(f.p.getPacketSender().getVarbit(RED_VARBIT), 0, "an empty tile dyes nothing");
+
+  await click(f, WORN_WEAPON, REMOVE);
+  await loadToad(f, I.GREEN_TOAD);
+  await shoot(f, ["right"]);
+  assert.equal(ammo(f), 0, "the green toad is gone");
+  assert.equal(f.p.getPacketSender().getVarbit(RED_VARBIT), 0, "a green toad doesn't dye the red flock");
+  assert.equal(f.p.getPacketSender().getVarbit(GREEN_VARBIT), 0, "nor the green one, which isn't there");
+});
+
+test("a sheep outside the player's view is not hit", async (t) => {
+  const f = actor(t, STAGE_FIXED_DEVICE);
+  spawn(t, WORLD_RED_SHEEP, 1, 0);
+  f.view.length = 0;
+  f.inv.adds(I.RED_TOAD, 1);
+  await loadToad(f, I.RED_TOAD);
+  await shoot(f, ["right"]);
+  assert.equal(ammo(f), 0, "control: the toad is fired");
+  assert.equal(f.p.getPacketSender().getVarbit(RED_VARBIT), 0, "the shot only meets NPCs the player sees");
+});
+
+test("closing the scope, by its Close or the client's close, uses nothing up", async (t) => {
+  const f = actor(t, STAGE_FIXED_DEVICE);
+  spawn(t, WORLD_RED_SHEEP, 1, 0);
+  f.inv.adds(I.RED_TOAD, 1);
+  await loadToad(f, I.RED_TOAD);
+  await wield(f);
+  await press(f, "combat_interface:0");
+  await press(f, "mourning_gun:right");
+  await press(f, "mourning_gun:close");
+  assert.ok(!scopeOpen(f), "Close closes it");
+  assert.equal(f.camera.resets, 1, "the camera comes back");
+  assert.equal(ammo(f), 1, "still loaded");
+
+  await press(f, "combat_interface:0");
+  assert.ok(scopeOpen(f), "control: it opens again");
+  await send(f, { type: "interface_close" });
+  assert.ok(!scopeOpen(f));
+  assert.equal(f.camera.resets, 2);
+  assert.equal(ammo(f), 1, "still loaded");
+  assert.equal(f.p.getPacketSender().getVarbit(RED_VARBIT), 0, "nothing dyed");
+
+  await press(f, "mourning_gun:fire");
+  assert.equal(ammo(f), 1, "a FIRE! click after the scope closed fires nothing");
+});
+
+test("an empty device opens no scope", async (t) => {
+  const f = actor(t, STAGE_SHEEP);
+  await wield(f);
+  assert.equal(worn(f), I.FIXED_DEVICE, "control: wielded empty outside the loading stages");
+  await press(f, "combat_interface:0");
+  assert.ok(!scopeOpen(f));
+});
+
+test("Empty, in the pack or worn, gives the loaded toad back", async (t) => {
+  const f = actor(t, STAGE_FIXED_DEVICE);
+  f.inv.adds(I.RED_TOAD, 1);
+  await loadToad(f, I.RED_TOAD);
+  await itemOption(f, /^Empty$/);
+  assert.equal(f.inv.getAmount(I.RED_TOAD), 1, "the toad is back in the pack");
+  assert.equal(ammo(f), 0, "and the device is empty");
+
+  await loadToad(f, I.RED_TOAD);
+  await wield(f);
+  await click(f, WORN_WEAPON, WORN_EMPTY);
+  assert.equal(f.inv.getAmount(I.RED_TOAD), 1, "worn Empty gives it back too");
+  assert.equal(ammo(f), 0);
+  assert.equal(worn(f), I.FIXED_DEVICE, "the device stays wielded");
+
+  await click(f, WORN_WEAPON, REMOVE);
+  await loadToad(f, I.RED_TOAD);
+  while (f.inv.getFreeSlots() > 0) f.inv.adds(I.BRONZE_DAGGER, 1);
+  await itemOption(f, /^Empty$/);
+  assert.equal(ammo(f), 1, "with a full pack the toad stays in the device");
 });
 
 test("the loaded colour survives a save and load, and still dyes its sheep", async (t) => {
@@ -147,17 +322,12 @@ test("the loaded colour survives a save and load, and still dyes its sheep", asy
   const raw = JSON.parse(JSON.stringify(PlayerSave.fromPlayer(f.p), codec.replacer.bind(codec)), codec.reviver.bind(codec));
   codec.hydratePlayerSave(raw).applyToPlayer(g.p);
   PM.emitPlayerLogin({ player: g.p, username: g.p.getUsername(), isNewAccount: false });
-  assert.equal(g.p.getPacketSender().getVarbit(AMMO_VARBIT), 1, "the ammo varbit shows loaded after login");
+  assert.equal(ammo(g), 1, "the ammo varbit shows loaded after login");
 
-  const npc = core.NPC.create(WORLD_RED_SHEEP, new core.Location(HOME[0] + 1, HOME[1], 0));
-  core.World.getNpcs().add(npc);
-  t.after(() => core.World.getNpcs().remove(npc));
-  await send(g, {
-    type: "inventory_use_on", slot: g.inv.getSlotForItemId(I.FIXED_DEVICE), itemId: I.FIXED_DEVICE,
-    target: { kind: "npc", id: npc.getIndex() },
-  }, npc);
+  spawn(t, WORLD_RED_SHEEP, 1, 0);
+  await shoot(g, ["right"]);
   assert.equal(g.p.getPacketSender().getVarbit(RED_VARBIT), 1, "the saved red toad re-dyes the red sheep");
-  assert.equal(g.p.getPacketSender().getVarbit(AMMO_VARBIT), 0, "and is used");
+  assert.equal(ammo(g), 0, "and is used");
 });
 
 test("the empty device can't be wielded; loaded, it can", async (t) => {
@@ -182,21 +352,14 @@ test("a toad for an already dyed sheep is refused and kept, so the other three s
     [I.YELLOW_TOAD, 6182, 802],
     [I.GREEN_TOAD, 6180, 803],
   ];
-  const npcs = sheep.map(([, id], n) => {
-    const npc = core.NPC.create(id, new core.Location(HOME[0] + 1, HOME[1] + n, 0));
-    core.World.getNpcs().add(npc);
-    t.after(() => core.World.getNpcs().remove(npc));
-    return npc;
-  });
-  const fire = (n) => send(f, {
-    type: "inventory_use_on", slot: f.inv.getSlotForItemId(I.FIXED_DEVICE), itemId: I.FIXED_DEVICE,
-    target: { kind: "npc", id: npcs[n].getIndex() },
-  }, npcs[n]);
+  sheep.forEach(([, id], n) => spawn(t, id, 1, n));
+  const arrows = (n) => ["right", ...Array(n).fill("up")];
   f.inv.adds(I.RED_TOAD, 2);
   await loadToad(f, I.RED_TOAD);
-  await fire(0);
+  await shoot(f, arrows(0));
   assert.equal(f.p.getPacketSender().getVarbit(801), 1, "control: red is dyed");
 
+  await click(f, WORN_WEAPON, REMOVE);
   await loadToad(f, I.RED_TOAD);
   t.diagnostic(`messages ${f.messages}`);
   assert.equal(f.inv.getAmount(I.RED_TOAD), 1, "the spare red toad stays in the pack");
@@ -205,8 +368,9 @@ test("a toad for an already dyed sheep is refused and kept, so the other three s
   for (const n of [1, 2, 3]) {
     f.inv.adds(sheep[n][0], 1);
     await loadToad(f, sheep[n][0]);
-    await fire(n);
+    await shoot(f, arrows(n));
     assert.equal(f.p.getPacketSender().getVarbit(sheep[n][2]), 1, `sheep ${n} is dyed`);
+    await click(f, WORN_WEAPON, REMOVE);
   }
   assert.equal(QuestRuntime.getRegisteredQuests().find((q) => q.key === "mournings_end_part_i").getStage(f.p), STAGE_SHEEP, "the quest moves on");
 });
@@ -215,4 +379,78 @@ test("outside the loading stages the wield rule stays out of the way", async (t)
   const f = actor(t, STAGE_SHEEP);
   await wield(f);
   assert.equal(worn(f), I.FIXED_DEVICE, "no loading is possible here, so the rule doesn't apply");
+});
+
+/** The player's hits on the mourner: each queued and landed through the mourner's hit queue, on a clock of its own. */
+function hitsOn(t, f, npc) {
+  let cycle = core.World.getProcessCycle();
+  t.mock.method(core.World, "getProcessCycle", () => cycle);
+  const { CombatFactory, PendingHit } = core;
+  return (damage) => {
+    CombatFactory.addPendingHit(new PendingHit(f.p, npc, CombatFactory.MELEE_COMBAT, { delay: 0, damage, rollAccuracy: false }));
+    for (let i = 0; i < 2; i++) npc.getCombat().getHitQueue().process(++cycle);
+  };
+}
+
+const level = (f, name) => f.p.getSkillManager().getCurrentLevel(core.Skill[name]);
+
+test("the Arandar mourner's vial drains the attacker's combat stats to 20 once its first hit lands", async (t) => {
+  const f = actor(t, STAGE_FIXED_DEVICE);
+  f.p.getSkillManager().setCurrentLevels(core.Skill.MAGIC, 15, false);
+  const npc = spawn(t, ARANDAR_MOURNER, 1, 0);
+  npc.setHitpoints(19);
+  const hit = hitsOn(t, f, npc);
+  hit(1);
+  assert.equal(npc.getHitpoints(), 18, "control: the hit landed");
+  await ticks(f, 2);
+  t.diagnostic(`messages ${f.messages}`);
+  for (const name of COMBAT_SKILLS.filter((name) => name !== "MAGIC")) assert.equal(level(f, name), 20, name);
+  assert.equal(level(f, "MAGIC"), 15, "a level already under 20 stays");
+  assert.equal(f.messages.filter((message) => message === VIAL).length, 1, "the Wiki's message");
+
+  f.p.getSkillManager().setCurrentLevels(core.Skill.ATTACK, 99, false);
+  hit(1);
+  await ticks(f, 2);
+  assert.equal(level(f, "ATTACK"), 99, "one vial a fight: the next hit throws none");
+  assert.equal(f.messages.filter((message) => message === VIAL).length, 1);
+});
+
+test("a first hit that kills the mourner gets no vial", async (t) => {
+  const f = actor(t, STAGE_FIXED_DEVICE);
+  const npc = spawn(t, ARANDAR_MOURNER, 1, 0);
+  npc.setHitpoints(19);
+  hitsOn(t, f, npc)(19);
+  await ticks(f, 2);
+  assert.equal(level(f, "ATTACK"), 99);
+  assert.equal(level(f, "HITPOINTS"), 99);
+  assert.ok(!f.messages.includes(VIAL));
+});
+
+test("a first hit of 0 still sets off the vial", async (t) => {
+  const f = actor(t, STAGE_FIXED_DEVICE);
+  const npc = spawn(t, ARANDAR_MOURNER, 1, 0);
+  npc.setHitpoints(19);
+  hitsOn(t, f, npc)(0);
+  assert.equal(npc.getHitpoints(), 19, "control: nothing dealt");
+  await ticks(f, 2);
+  assert.equal(level(f, "ATTACK"), 20, "the Mourner page drains when attacked");
+  assert.equal(f.messages.filter((message) => message === VIAL).length, 1);
+});
+
+test("the scope's side text is the transcript's aiming line", async (t) => {
+  const f = actor(t, STAGE_FIXED_DEVICE);
+  const texts = [];
+  const sender = f.p.getPacketSender();
+  const sendString = sender.sendString.bind(sender);
+  t.mock.method(sender, "sendString", (text, id, ...rest) => {
+    texts.push([text, id]);
+    return sendString(text, id, ...rest);
+  });
+  f.inv.adds(I.RED_TOAD, 1);
+  await loadToad(f, I.RED_TOAD);
+  await wield(f);
+  await press(f, "combat_interface:0");
+  assert.deepEqual(texts.find(([, id]) => id === core.CacheDefinitions.getComponentId("mourning_gun_side:text")), [
+    AIMING, core.CacheDefinitions.getComponentId("mourning_gun_side:text"),
+  ]);
 });

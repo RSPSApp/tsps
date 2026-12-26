@@ -24,6 +24,8 @@ function visitor(t, [x, y], { running = true } = {}) {
   core.RegionManager.loadMapFiles(x, y);
   player.setUsername(`tar${nextName++}`);
   player.setAttribute("bot-skip-persistence", true);
+  // Two runs start on the gas jet at 1506,4263: a burst there (19) must not kill a level 10 visitor mid-run.
+  player.getSkillManager().setMaxLevel(core.Skill.HITPOINTS, 99).setCurrentLevel(core.Skill.HITPOINTS, 99, true);
   assert.ok(core.World.getPlayers().add(player));
   session.setPlayer(player);
   const connection = new ClientConnection(channel);

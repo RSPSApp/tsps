@@ -45,7 +45,8 @@
  * - the Poison Waste sewer uses the real entrance, five pipe ladders and metal gates. Live moves
  *   the fight to a copy of the last chamber; here it is in the chamber itself, behind the gate
  *   everyone uses (Doors.plugin). The player's own three terrorbirds spawn there, with ids of
- *   their own; the creatures living in the sewer are ordinary spawns (npc-spawns.json).
+ *   their own; the creatures living in the sewer are ordinary spawns (npc-spawns.json), and its tar and gas jets are
+ *   the dungeon's own (plugins/areas/PoisonWasteDungeon.plugin.js), for everyone.
  * - the crystal chime is required in the inventory to damage the terrorbirds: a rule of every
  *   warped creature (plugins/skills/data/slayer-gear.json, needsCarried).
  *   Recorded camera/fade tracks play for the diary vision, Dumpling reveal, spirit tree

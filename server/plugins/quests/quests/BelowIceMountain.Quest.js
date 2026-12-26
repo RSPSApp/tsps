@@ -175,6 +175,7 @@ module.exports = function registerBelowIceMountainQuest(api) {
   // Member sub-states.
   const MEMBER_NONE = 0;
   const MEMBER_IN_PROGRESS = 5;
+  const MARLEY_FED = 35;
   const MEMBER_RECRUITED = 40;
 
   // Persisted attributes.
@@ -491,7 +492,7 @@ module.exports = function registerBelowIceMountainQuest(api) {
     if (state < MEMBER_RECRUITED && held(player, STEAK_SANDWICH_ITEM_ID)) {
       return "marley-the-thief-returning-to-marley";
     }
-    if (state === 35) return "marley-the-thief-returning-to-marley";
+    if (state === MARLEY_FED) return "marley-the-thief-returning-to-marley";
     if (state < MEMBER_RECRUITED) return "marley-the-thief-talking-to-marley-talking-to-marley-again";
     return "marley-the-thief-returning-to-marley-talking-to-marley-at-ice-mountain";
   }
@@ -1330,7 +1331,7 @@ module.exports = function registerBelowIceMountainQuest(api) {
         setMemberState(player, MARLEY_ATTRIBUTE, 40); checkAllRecruited(player);
         recruitExit(player, MARLEY_NPC_ID, "marley-the-thief-returning-to-marley", text, 3, 5);
       });
-      if (memberState(player, MARLEY_ATTRIBUTE) === 35 && ["Hey Marley. I've managed to get your Steak sandwich.", "Ah, just in time for my afternoon snack. Pass it over."].includes(text)) event.skip = true;
+      if (memberState(player, MARLEY_ATTRIBUTE) === MARLEY_FED && ["Hey Marley. I've managed to get your Steak sandwich.", "Ah, just in time for my afternoon snack. Pass it over."].includes(text)) event.skip = true;
     }
     // 742: recipe learned as the first recipe line is continued; the second keeps its old hook.
     if (npcId === COOK_NPC_ID && (text.startsWith("To start, you need") || text.startsWith("Then, you take some bread."))) after(() => {
@@ -1535,9 +1536,11 @@ module.exports = function registerBelowIceMountainQuest(api) {
     if (stepId === ACTION_MARLEY_HANDOVER) {
       if (npcId !== MARLEY_NPC_ID) return;
       event.handled = true;
+      // Restarting the conversation runs this action again even when the offer lines were skipped.
+      if (memberState(player, MARLEY_ATTRIBUTE) >= MARLEY_FED) return;
       if (held(player, STEAK_SANDWICH_ITEM_ID)) {
         player.getInventory().deleteNumber(STEAK_SANDWICH_ITEM_ID, 1);
-        setMemberState(player, MARLEY_ATTRIBUTE, 35);
+        setMemberState(player, MARLEY_ATTRIBUTE, MARLEY_FED);
         event.steps = [{ type: "message", text: "You give the steak sandwich to Marley.", id: "below-ice-mountain:sandwich" }, { type: "action", id: MARLEY_EATS_STEP }];
       }
       return;

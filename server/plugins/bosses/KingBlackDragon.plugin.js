@@ -331,14 +331,15 @@ function combatClass(pluginApi) {
           case Breath.DRAGON:
             projectileId = 393;
             break;
+          // The cache names 395 dragon_ranged_ice_attack and 396 dragon_ranged_lightning_attack (Vorkath's icy breath is 395: rsprox 227/127).
           case Breath.ICE:
-            projectileId = 396;
+            projectileId = 395;
             break;
           case Breath.POISON:
             projectileId = 394;
             break;
           case Breath.SHOCK:
-            projectileId = 395;
+            projectileId = 396;
             break;
           default:
             break;

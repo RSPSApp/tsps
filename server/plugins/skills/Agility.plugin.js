@@ -834,9 +834,14 @@ function attemptObstacle(player, context, entry) {
       return;
     }
   }
-  if (obstacle.confirm && !context.confirmed) {
-    confirmObstacle(player, context, entry, obstacle.confirm);
-    return;
+  if (!context.confirmed) {
+    // Content may ask first ("agility:confirm": the Karuulm rocks' heat warning).
+    const request = { player, objectId, location: context.obj, confirm: obstacle.confirm ?? null };
+    pluginApi.emitCustomEvent("agility:confirm", request);
+    if (request.confirm) {
+      confirmObstacle(player, context, entry, request.confirm);
+      return;
+    }
   }
   // `forceFail` gives the failure the player gets whatever they roll (Ape Atoll without a greegree).
   const forced = obstacle.forceFail?.(context) ?? null;
@@ -909,17 +914,24 @@ function attemptObstacle(player, context, entry) {
 /**
  * A shortcut whose message box comes first (`confirm`): the crossing starts when the player continues
  * it, from where they then stand, and is checked again then. Closing the box (walking off) drops it.
+ * With a `question` the box leads to its `yes` and `no` options, and only `yes` crosses.
  */
-function confirmObstacle(player, context, entry, { mesbox }) {
-  const chain = new core.DialogueChainBuilder();
-  chain.add(new core.StatementDialogue(0, mesbox));
-  chain.add(new core.ActionDialogue(1, { execute: () => {
+function confirmObstacle(player, context, entry, { mesbox, question, yes, no }) {
+  const close = () => {
     player.getDialogueManager().reset();
     player.getPacketSender().sendInterfaceRemoval();
+  };
+  const cross = () => {
+    close();
     if (ObstacleRunner.isBusy(player)) return;
     const fresh = context.object ? objectContext(player, context.object) : tileContext(player, entry);
     attemptObstacle(player, { ...fresh, confirmed: true }, entry);
-  } }));
+  };
+  const chain = new core.DialogueChainBuilder();
+  chain.add(new core.StatementDialogue(0, mesbox));
+  chain.add(question
+    ? new core.OptionDialogue(1, { executeOption: (option) => (Number(option) === 1 ? cross() : close()) }, yes, no).setTitle(question)
+    : new core.ActionDialogue(1, { execute: cross }));
   player.getDialogueManager().startDialogues(chain);
 }
 

@@ -11,12 +11,27 @@
  * The entrance chamber is the cache map's walkable room around the elevator landing
  * (1311,10188): 1303-1320, 10185-10214 on level 0. Its exits are the three "Rocks" stepovers at
  * 1321,10205, 1302,10205 and 1311,10215 and the Mysterious pipe at 1316,10214 (to 1346,10232).
- * The Alchemical Hydra's chamber is its own private area.
+ * The Alchemical Hydra's chamber is its own private area: it asks for the heat with
+ * `karuulm-dungeon:heat` { player } every tick (Lair.AlchemicalHydra.js; Wiki, Alchemical Hydra: "as it is found within
+ * the volcano" the boots are needed there too).
  *
- * Ours: the warning the Wiki says players get on leaving the chamber without boots is not
- * written down anywhere we have (no Wiki text, no recording), so no warning is sent.
+ * rsprox 227/910513 (Leagues V, a player without the boots or the diary):
+ * - t12979, t13271, t13273: the rocks out of the entrance chamber warn first, then ask "Proceed regardless?";
+ * - t13007 the burn line, a tick before the first 4 damage, and again 16 ticks on (t13023).
  */
 const DAMAGE_PER_TICK = 4;
+const BURN_MESSAGE = "The heat of the dungeon floor rapidly burns you.";
+const BURN_MESSAGE_TICKS = 16;
+const WARNING = {
+  mesbox: "Warning: The heat of the ground beyond this point can burn you as<br>you walk upon it. It is recommended you wear appropriate boots for<br>this.",
+  question: "Proceed regardless?",
+  yes: "Yes.",
+  no: "No",
+};
+/** karuulm_safe_stepover: the three "Rocks" out of the entrance chamber. */
+const STEPOVER_ROCKS = 34544;
+/** player -> { ticks, cycle }: how long they have been burning, for the line's repeat. */
+const burning = new WeakMap();
 /**
  * Every level of the dungeon, west of the Alchemical Hydra's chamber (level 0, x 1356+). By
  * collision map flood fill, level 1's cave floor runs on to x 1361 (the drakes at 1356,10239) and
@@ -69,7 +84,25 @@ function isProtected(player) {
 }
 
 function burn(player) {
+  const cycle = core.World.getProcessCycle();
+  const last = burning.get(player);
+  const ticks = last && cycle - last.cycle <= 1 ? last.ticks + 1 : 0;
+  burning.set(player, { ticks, cycle });
+  if (ticks % BURN_MESSAGE_TICKS === 0) player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, BURN_MESSAGE);
   player.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(DAMAGE_PER_TICK, core.HitMask.RED)]);
+}
+
+/** One tick on the hot floor: damage unless the player is protected. */
+function heat({ player }) {
+  if (!player.isRegistered() || player.getHitpoints() <= 0) return;
+  if (isProtected(player)) burning.delete(player);
+  else burn(player);
+}
+
+/** `agility:confirm`: the rocks out of the entrance chamber warn a player without protection; the way back in does not. */
+function warnAtRocks(request) {
+  if (request.objectId !== STEPOVER_ROCKS || inHeat(request.player.getLocation()) || isProtected(request.player)) return;
+  request.confirm = WARNING;
 }
 
 function karuulmSlayerDungeon() {
@@ -81,9 +114,7 @@ function karuulmSlayerDungeon() {
     process(mobile) {
       if (!mobile.isPlayer?.()) return;
       const player = mobile.getAsPlayer();
-      if (!player.isRegistered() || player.getHitpoints() <= 0) return;
-      if (!inHeat(player.getLocation()) || isProtected(player)) return;
-      burn(player);
+      if (inHeat(player.getLocation())) heat({ player });
     }
   }
   return new KaruulmSlayerDungeon(DUNGEON.map(
@@ -95,10 +126,12 @@ module.exports = {
   name: "KaruulmSlayerDungeon",
   description: "The Karuulm Slayer Dungeon's extreme heat: 4 damage a tick beyond the entrance chamber without boots of stone, brimstone or granite boots, or the elite Kourend & Kebos Diary reward.",
   members: true,
-  _test: { DAMAGE_PER_TICK, DUNGEON, ENTRANCE_CHAMBER, inHeat, isProtected, karuulmSlayerDungeon },
+  _test: { BURN_MESSAGE, WARNING, DAMAGE_PER_TICK, DUNGEON, ENTRANCE_CHAMBER, inHeat, isProtected, karuulmSlayerDungeon },
   register(api) {
     core = api.core;
     pluginApi = api;
     api.registerArea(karuulmSlayerDungeon());
+    api.onCustomEvent("karuulm-dungeon:heat", heat);
+    api.onCustomEvent("agility:confirm", warnAtRocks);
   },
 };

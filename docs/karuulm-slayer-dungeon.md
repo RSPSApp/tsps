@@ -1,7 +1,7 @@
 # Karuulm Slayer Dungeon: extreme heat
 
 `server/plugins/areas/KaruulmSlayerDungeon.plugin.js`, tested by
-`server/tests/karuulm-extreme-heat.test.cjs`.
+`server/tests/karuulm-extreme-heat.test.cjs` and, in play, `server/tests/karuulm-heat-in-play.test.cjs`.
 
 ## Behaviour
 
@@ -18,6 +18,12 @@ OSRS Wiki, [Extreme heat](https://oldschool.runescape.wiki/w/Extreme_heat),
   rewards take no heat damage with any footwear, or none. The plugin asks
   `diary:is-reward-claimed` for `kourend` / `elite`, so completing the tasks without claiming the
   reward from Elise does not protect.
+- The burn line, "The heat of the dungeon floor rapidly burns you." (spam), comes a tick before the first damage and
+  again 16 ticks on [rsprox 227/910513 t13007, t13023: a player without boots or diary, Leagues V].
+- A player without protection who clicks one of the three "Rocks" out of the entrance chamber first gets the warning
+  box "Warning: The heat of the ground beyond this point can burn you as you walk upon it. It is recommended you wear
+  appropriate boots for this.", then "Proceed regardless?" with "Yes." and "No"; Yes. crosses [227/910513 t12979-13004,
+  t13271-13275, all at the north rocks]. The plugin answers Agility's `agility:confirm` for it.
 
 ## Where it burns
 
@@ -35,10 +41,15 @@ rsprox captures 3013 and 3014 show the east rock crossed to 1322,10205; the west
 were not recorded.
 
 The Alchemical Hydra's chamber (east of x 1355) is a private area of its own
-(`plugins/bosses/alchemicalhydra/Lair.AlchemicalHydra.js`), so it does not burn.
+(`plugins/bosses/alchemicalhydra/Lair.AlchemicalHydra.js`). It burns as the rest does: "as it is found within the
+volcano", the boots or the diary are needed there too (Wiki,
+[Alchemical Hydra](https://oldschool.runescape.wiki/w/Alchemical_Hydra)). The lair asks for the heat with
+`karuulm-dungeon:heat` { player } each tick. No recording shows an unprotected player in the chamber: the 30,951 ticks
+in it (rsprox 227/910176, 910504, 910506, 910513, 910530) are with boots of stone or the elite reward claimed.
 
 ## Not covered
 
-- The Wiki says players are warned when they try to leave the chamber without protective boots.
-  Neither the Wiki nor any recording we have gives the wording (no recording shows an
-  unprotected player: the recorded players wore boots of stone or had the elite reward claimed), so no warning is sent.
+- Whether the Mysterious pipe out of the entrance chamber warns too: no recording shows an unprotected player there, so
+  it does not.
+- In the one recording of an unprotected crossing the burn starts as the climb over the rocks ends, 3 ticks after the
+  player is across; ours starts with the crossing.

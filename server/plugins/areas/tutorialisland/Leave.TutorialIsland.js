@@ -105,29 +105,24 @@ function starterKit() {
   return kit;
 }
 
-/** An Ultimate Ironman can't open the bank (Wiki: Tutorial Island), so overflow is dropped for them. */
-function canUseBank(player) {
-  const query = { player };
-  pluginApi.emitCustomEvent("ironman:mode", query);
-  return query.mode !== "ultimate";
-}
-
 /**
  * Gives the starter kit. What the inventory can't hold goes to the bank, un-noted as the bank
  * holds it. For a player who can't bank it is returned instead, to drop once they have arrived.
  */
 function giveStarterKit(player) {
   const inv = player.getInventory();
-  const banks = canUseBank(player);
+  const banks = T.canUseBank(player);
+  const kit = starterKit();
+  if (!banks) kit.push({ id: core.ItemIdentifiers.COINS, amount: T.takeBankCoins(player) });
   const toDrop = [];
-  for (const { id, amount } of starterKit()) {
+  for (const { id, amount } of kit) {
     const carried = inv.getAddableAmount(new core.Item(id, amount));
     if (carried > 0) inv.adds(id, carried);
     if (carried >= amount) continue;
     if (banks) player.getBank(0).adds(core.ItemDefinition.forId(id).unNote(), amount - carried);
     else toDrop.push({ id, amount: amount - carried });
   }
-  T.giveBankCoins(player);
+  if (banks) T.giveBankCoins(player);
   return toDrop;
 }
 

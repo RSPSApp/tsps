@@ -46,6 +46,8 @@ const DOOR_NAMES = new Set([
   "Tower door",
   // Observatory Quest's kitchen gate (keepgate_closed/_left): a pass-through gate below.
   "Kitchen gate",
+  // The vault in Zemouregal's Base (50517/50518, the only locs of the name with Open): a pass-through gate below.
+  "Metal doors",
 ]);
 
 // Always name locs by their core.ObjectIdentifiers property (O.DOOR_358), never a raw id: the
@@ -557,8 +559,20 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
   // gate, with its sound, only once the opener's one-tile crossing step is accepted: a frozen opener
   // leaves it shut.
   PASS_THROUGH_GATES = Object.freeze([
-    // Bernard Holland's back door (The Writing's on the Wall): walked through, shut behind.
-    // holdOpenOnRequest: see requestDoorOpen.
+    // Bernard Holland's front door (The Writing's on the Wall), as recorded live (rev 243), and his back door, which is
+    // taken to work the same: walked through, shut behind. holdOpenOnRequest: see requestDoorOpen.
+    Object.freeze({
+      closed: [[O.DOOR_864, 1785, 3520, 0, 1]],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 1785, 3520, 0, 1],
+        [O.DOOR_866, 1785, 3521, 0, 2],
+      ],
+      crossY: 3521,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 62,
+      holdOpenOnRequest: true,
+    }),
     Object.freeze({
       closed: [[50801, 1788, 3527, 0, 3]],
       opened: [
@@ -590,6 +604,22 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       faceTowardDoorOnCross: true,
       closeTicks: 2,
       openSoundId: 62,
+    }),
+    // The metal doors of the vault in Zemouregal's Base (mah3_base_door 50517 and its mirror 50518): a revision 243
+    // The Curse of Arrav recording, ticks 11095-11097. CurseOfArrav.Quest decides who may pass (door:toggle).
+    Object.freeze({
+      closed: [[O.METAL_DOORS, 3612, 4582, 0, 2], [O.METAL_DOORS_2, 3612, 4583, 0, 2]],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 3612, 4582, 0, 2],
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 3612, 4583, 0, 2],
+        [O.METAL_DOORS_3, 3613, 4582, 0, 3],
+        [O.METAL_DOORS_4, 3613, 4583, 0, 1],
+      ],
+      crossX: 3613,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 9847, // coa_vault_door_open_02
+      delayedSound: [9850, 50], // coa_vault_door_close_02
     }),
     // The Mourner HQ basement's door to the Mourner Tunnels (rsprox 243/960001, t200-210, t387-400 and t986-996).
     // Mourning's End Part II keeps it locked until Essyllt's key is in hand (door:toggle).
@@ -1631,6 +1661,7 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       opened: [[core.CacheDefinitions.getLocId("horror_lighthouse_inactive"), x, y, 0, 3]],
       crossY: y,
       carry: true,
+      guardCarry: true,
       closeTicks: 2,
       openSoundId: 62,
     })),
@@ -1650,6 +1681,7 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       ],
       crossY: y,
       carry: true,
+      guardCarry: true,
       closeTicks: 2,
       openSoundId: 1626,
       closeSoundId: 1625,
@@ -2158,6 +2190,19 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
         [core.CacheDefinitions.getLocId("port_roberts_cell_door_inactive"), 1886, 3273, 0, 3],
       ],
       crossX: 1886,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 71,
+    }),
+    // The door to the tapestry in Zemouregal's Fort (The Curse of Arrav, rev 243 recording ticks 10465-10467): iron_door_open,
+    // the open leaf west of the doorway. Fort.CurseOfArrav.js has Arrav stop the player first (door:toggle).
+    Object.freeze({
+      closed: [[core.CacheDefinitions.getLocId("mah3_door_to_tapestry"), 2859, 3870, 0, 0]],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2859, 3870, 0, 0],
+        [core.CacheDefinitions.getLocId("mah3_door_to_tapestry_open"), 2858, 3870, 0, 1],
+      ],
+      crossX: 2859,
       walkOver: true,
       closeTicks: 2,
       openSoundId: 71,
@@ -3723,7 +3768,8 @@ function requestDoorOpen(event) {
   const ownArea = event.object.getPrivateArea?.() ?? null;
   if (gate?.holdOpenOnRequest && ownArea) {
     // A scene staging the door in its own area: it walks its actors through, and the area takes the leaves with it.
-    swapLocs(gate.closed, gate.opened, ownArea);
+    // Without the leaf that fills the doorway while a player is carried through: it would block the actors' way.
+    swapLocs(gate.closed, gate.opened.filter(([id]) => id !== NAMELESS_DOOR_LEAF_IDS.INVISWALL), ownArea);
     core.Sounds.sendSound(event.player, new core.Sound(gate.openSoundId, 1, 0, 0));
     event.handled = true;
     return;

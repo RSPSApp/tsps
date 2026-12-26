@@ -163,7 +163,7 @@ test("the completion: the scroll's words, its sallet and jingle 154 (e20a t5092,
   for (const line of ["You have passed the Recruitment Drive!", "1 Quest Point", "1,000 Prayer XP", "1,000 Herblore XP", "1,000 Agility XP", "3,000 coins", "Falador Respawn Point", "An Initiate Sallet"]) {
     assert.ok(text.includes(line), `${line} in ${JSON.stringify(text)}`);
   }
-  assert.ok(sent.some(([name, id]) => name === "sendJingle" && id === 154), JSON.stringify(sent));
+  assert.deepEqual(sent.filter(([name]) => name === "sendJingle"), [["sendJingle", 154, 5869]]);
   assert.ok(sent.some(([name, , id, zoom]) => name === "sendItemOnInterfaces" && id === 5574 && zoom === 400));
   assert.ok(sent.some(([name, , x, y]) => name === "sendInterfacePosition" && x === 78 && y === 128));
   assert.equal(f.player.getInventory().getAmount(5574), 1, "the sallet");

@@ -26,9 +26,10 @@
  *   up to 33 on everyone (half through prayer, worked out as they land). After four attacks a special,
  *   in turn: nylocas, webs, safe spots, a green ball. Below 20%: every 5 ticks, 34 max, a tornado
  *   after each player (half their hitpoints, at least 5, healing her for three times that; a new one
- *   16 ticks after it hits). Hard: a new target at every special; safe spots hit three times with
- *   three tiles each; the green ball kills outright with two or more players alive, unless passed
- *   on (then 89, 74 and 49 for 1, 2 and 3 passes); at 5% she heals 30% of her hitpoints, once.
+ *   16 ticks after it hits), which also heals her if another attack kills its player. Hard: a new
+ *   target at every special; safe spots hit three times with three tiles each; the green ball kills
+ *   outright with two or more players alive, unless passed on (then 89, 74 and 49 for 1, 2 and 3
+ *   passes); at 5% she heals 30% of her hitpoints, once.
  * Cache: her forms per mode, the Talk-to forms (8369 by varp 1748 -> 14795, 10847 by varp 3057 ->
  * 14797, 10830 has it itself), the arena's floor (x 3154-3182, y 4303-4322; y 4323 and her throne are
  * solid and x 3154-3182, y 4302 is a wall with the three door tiles 3167-3169).
@@ -761,6 +762,7 @@ class VerzikRoom extends Raid.Room {
     const centre = this.centre();
     player.getMovementQueue().reset();
     this.later(1, () => {
+      if (!this.reaches(player)) return;
       this.stun(player, P2.stun);
       this.hurt(player, Shared.random(0, max), "body slam");
       const from = Shared.tileOf(player);
@@ -768,7 +770,10 @@ class VerzikRoom extends Raid.Room {
       const dy = Math.sign(from.y - centre.y) || (dx === 0 ? -1 : 0);
       const to = { x: from.x + dx * P2.knockback, y: from.y + dy * P2.knockback, z: 0 };
       player.performAnimation(new Animation(ANIMATION.KNOCKBACK));
-      if (inArena(to) && Shared.floorFree(this.area, to)) this.later(1, () => player.moveTo(Shared.loc(to)));
+      if (!inArena(to) || !Shared.floorFree(this.area, to)) return;
+      this.later(1, () => {
+        if (this.raid.players.includes(player)) player.moveTo(Shared.loc(to));
+      });
     });
   }
 
@@ -1498,6 +1503,9 @@ class VerzikRoom extends Raid.Room {
     if (!this.fighters().includes(target)) {
       this.minions.delete(tornado);
       this.despawn(tornado);
+      // Wiki: it also heals her if its player dies to another attack. Ours, as nothing gives the amount: what the least
+      // touch would. Somebody who has left the raid or logged out heals her for nothing.
+      if (this.raid.players.includes(target)) Shared.heal(this.verzik, TORNADO.min * TORNADO.heal);
       return;
     }
     if (key(Shared.tileOf(tornado)) === key(Shared.tileOf(target))) {
@@ -1511,7 +1519,8 @@ class VerzikRoom extends Raid.Room {
       Shared.heal(this.verzik, damage * TORNADO.heal);
       target.sendMessage("Verzik Vitur saps your health and powers up!");
       this.later(TORNADO.respawn, () => {
-        if (this.phase === 3 && this.isStarted() && !this.transition) this.sendTornado(target);
+        // Captured (rsprox.net 1758): touched at t122, dead at t123, and no next one at t138.
+        if (this.phase === 3 && this.isStarted() && !this.transition && this.fighters().includes(target)) this.sendTornado(target);
       });
       return;
     }

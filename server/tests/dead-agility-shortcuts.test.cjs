@@ -15,7 +15,7 @@ const { PlayerSession } = require("../dist/net/PlayerSession");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
 const { MapObjects } = require("../dist/game/entity/impl/object/MapObjects");
 
-/** [what, id, its tile, Agility level, the tile clicked from, the landing] */
+/** [what, id, its tile, Agility level, the tile clicked from, the landing, the experience when it gives any] */
 const SHORTCUTS = [
   ["Falador's west rough wall", 62419, [3032, 3388], 52, [3032, 3387, 0], [3032, 3389, 1]],
   ["Falador's east rough wall", 62418, [3033, 3390], 52, [3033, 3391, 0], [3033, 3389, 1]],
@@ -28,6 +28,14 @@ const SHORTCUTS = [
   ["Pollnivneach's ditch, west", 62416, [3335, 2983], 83, [3337, 2983, 0], [3329, 2983, 0]],
   ["the Tlati Rainforest's rocks, east", 57604, [1271, 3002], 43, [1269, 3002, 0], [1274, 3002, 0]],
   ["the Tlati Rainforest's rocks, west", 57605, [1273, 3002], 43, [1275, 3002, 0], [1270, 3002, 0]],
+  ["Forthos Dungeon's strange floor from the north", 34834, [1820, 9946], 63, [1820, 9947, 0], [1820, 9945, 0], 10],
+  ["Forthos Dungeon's strange floor from the south", 34834, [1820, 9946], 63, [1820, 9945, 0], [1820, 9947, 0], 10],
+  ["Anglers' Retreat's rocky outcrop, north", 60126, [2475, 2728], 52, [2475, 2726, 0], [2475, 2732, 0]],
+  ["Anglers' Retreat's rocky outcrop, south", 60126, [2475, 2730], 52, [2475, 2732, 0], [2475, 2726, 0]],
+  ["Laguna Aurorae's channel, east", 60127, [1151, 2804], 61, [1148, 2804, 0], [1157, 2804, 0]],
+  ["Laguna Aurorae's channel, west", 60127, [1154, 2804], 61, [1157, 2804, 0], [1148, 2804, 0]],
+  ["Laguna Aurorae's chest island, there", 60128, [1142, 2803], 61, [1142, 2805, 0], [1142, 2801, 0]],
+  ["Laguna Aurorae's chest island, back", 60128, [1142, 2803], 61, [1142, 2801, 0], [1142, 2805, 0]],
 ];
 /** The log also asks for Regicide's start. */
 const LOG = 3933;
@@ -149,7 +157,7 @@ async function interrupt(t, id, at, from, to, ready = () => {}) {
   }
 }
 
-for (const [what, id, at, level, from, to] of SHORTCUTS) {
+for (const [what, id, at, level, from, to, gained = 0] of SHORTCUTS) {
   test(`${what} (${id} at ${at}) needs ${level} Agility`, async (t) => {
     const f = actor(t, from);
     agility(f, level - 1);
@@ -161,7 +169,7 @@ for (const [what, id, at, level, from, to] of SHORTCUTS) {
     await click(f, id, at);
     assert.deepEqual(xyz(f.player), to);
     assert.equal(canStand(to), true, "the landing can be stood on");
-    assert.equal(xp(f), before, "no experience");
+    assert.equal(xp(f) - before, gained, "its experience");
   });
 
   test(`${what}: a second click, a walk, another loc or a logout part way`, (t) =>
@@ -222,6 +230,47 @@ for (const [way, at, from, to] of LOG_ENDS) {
   test(`Tirannwn's east log, ${way}: a second click, a walk, another loc or a logout part way`, (t) =>
     interrupt(t, LOG, at, from, to, (f) => { agility(f, 45); setStage(f, "regicide", 1); }));
 }
+
+// The two courses' mark tiles (agility.test.cjs rolls them): each is open ground a player there can walk to and take from.
+for (const [course, from, at] of [["Gnome Stronghold", [2485, 3419, 2], [2486, 3421, 2]], ["Barbarian Outpost", [2532, 3546, 1], [2532, 3547, 1]]]) {
+  test(`the ${course} course's mark of grace can be picked up where it lies`, async (t) => {
+    const MARK = 11849;
+    const { ItemOnGroundManager } = require("../dist/game/entity/impl/grounditem/ItemOnGroundManager");
+    const { Item } = require("../dist/game/model/Item");
+    const f = actor(t, from);
+    ticks(2);
+    assert.equal(canStand(at), true);
+    ItemOnGroundManager.registerLocation(f.player, new Item(MARK, 1), new core.Location(...at), null, { goesGlobal: false, despawnDelay: 1000 });
+    await f.connection.dispatch([{ type: "ground_item_action", itemId: MARK, x: at[0], y: at[1], option: "Take" }]);
+    ticks(8);
+    assert.deepEqual(xyz(f.player), at);
+    assert.equal(f.player.getInventory().getAmount(MARK), 1);
+  });
+}
+
+test("Anglers' Retreat's outcrop is hopped as rsprox.net 936 records (ticks 17154-17158)", async (t) => {
+  const from = [2475, 2726, 0];
+  const f = actor(t, from);
+  agility(f, 52);
+  ticks(3);
+  const shown = [];
+  let tick = 0;
+  const animate = f.player.performAnimation.bind(f.player);
+  t.mock.method(f.player, "performAnimation", (animation) => { shown.push([tick, "anim", animation.getId(), animation.getDelay()]); return animate(animation); });
+  const force = f.player.setForceMovement.bind(f.player);
+  t.mock.method(f.player, "setForceMovement", (move) => { if (move) shown.push([tick, "move", move.getSpeed(), move.getReverseSpeed()]); return force(move); });
+  const sender = f.player.getPacketSender();
+  t.mock.method(sender, "sendSoundEffect", (id, _loops, delay) => { shown.push([tick, "sound", id, delay]); return sender; });
+  await f.connection.dispatch([press(60126, [2475, 2728])]);
+  const path = [];
+  while (++tick <= 8) { ticks(1); path.push(xyz(f.player)[1]); }
+  const start = shown[0]?.[0];
+  assert.deepEqual(shown.map(([at, ...rest]) => [at - start, ...rest]).filter(([, kind]) => kind !== "move"),
+    [0, 2, 4].flatMap((at) => [[at, "anim", 741, 15], [at, "sound", 2461, 15]]), "nothing else plays, and nothing resets");
+  assert.deepEqual(shown.filter(([, kind]) => kind === "move").map(([at, , ...cycles]) => [at - start, ...cycles]), [[0, 30, 45], [2, 30, 45], [4, 30, 45]]);
+  assert.deepEqual(path.slice(start - 1, start + 4), [2728, 2728, 2730, 2730, 2732], "on each stone as its hop starts");
+  assert.deepEqual(f.messages.filter((line) => !/new music track/.test(line)), []);
+});
 
 test("the Water Obelisk Island's swim is one way", async (t) => {
   const shore = [2841, 3433, 0];

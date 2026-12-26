@@ -200,7 +200,7 @@ Iteration: permanent Deadman (world 345). For 24 seconds (40 ticks) after hittin
 
 ## Closed features (`deadman/Features.DeadmanMode.js`)
 
-Iteration: permanent Deadman (world 345). Loot keys are off for a Deadman character, and the Scrying pool and the Ferox Enclave's Pool of Refreshment refuse (Wiki: Deadman Mode#Other disabled content and restrictions). The refusal line is ours.
+Iteration: permanent Deadman (world 345). Loot keys are off for a Deadman character, and the Scrying pool and the Ferox Enclave's Pool of Refreshment refuse (Wiki: Deadman Mode#Other disabled content and restrictions). Their refusal line is ours. Skully, spoken to or asked for his Settings, says "Sorry mate, can't run the Loot Chest on a Deadman World." (his Wiki transcript).
 
 ## Charms, drops and the Deadman's chest (`deadman/Charms`, `Gathering`, `CharmLoot`, `Chest.DeadmanMode.js`)
 

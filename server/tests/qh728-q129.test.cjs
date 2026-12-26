@@ -15,7 +15,7 @@ require('node:test').before(async () => {
 const T = require('../plugins/areas/tutorialisland/Common.TutorialIsland');
 const runtime = require('../plugins/quests/QuestRuntime');
 
-function createHarness() {
+function createHarness({ island = true } = {}) {
   const loginHandlers = [];
   const events = new Map();
   const api = {
@@ -34,9 +34,9 @@ function createHarness() {
       for (const handler of events.get(name) ?? []) handler(event);
     },
   };
-  T.init(api);
+  if (island) T.init(api);
   require('../plugins/quests/quests/LearningTheRopes.Quest')(api);
-  return { loginHandlers, quest: runtime.getRegisteredQuests().at(-1) };
+  return { api, loginHandlers, quest: runtime.getRegisteredQuests().at(-1) };
 }
 
 const harness = createHarness();
@@ -157,6 +157,26 @@ test('a one-step jump to completed (the island skip) saves and sends the final t
   assert.equal(questPoints(p), 1);
   assert.equal(wire(p), 1000, 'the last wire value is the tutorial progress, not a stale 671');
   assert.equal(p.jingles.length, 1);
+});
+
+// "plugins": { "TutorialIsland": false }: the island's units never get their api, but staff can still complete the quest.
+test('a world without Tutorial Island completes the quest and tells the other plugins', () => {
+  const units = ['../plugins/areas/tutorialisland/Common.TutorialIsland', '../plugins/quests/quests/LearningTheRopes.Quest']
+    .map((unit) => require.resolve(unit));
+  const loaded = units.map((unit) => require.cache[unit]);
+  for (const unit of units) delete require.cache[unit];
+  try {
+    const h = createHarness({ island: false });
+    const completed = [];
+    h.api.onCustomEvent('quest:completed', (event) => completed.push(event.player));
+    const p = makePlayer();
+    h.quest.complete(p.player);
+    assert.equal(h.quest.isComplete(p.player), true);
+    assert.equal(questPoints(p), 1);
+    assert.deepEqual(completed, [p.player]);
+  } finally {
+    units.forEach((unit, i) => { require.cache[unit] = loaded[i]; });
+  }
 });
 
 test('the completed journal is the captured Tutorial Island narrative', () => {

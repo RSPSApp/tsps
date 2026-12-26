@@ -32,7 +32,7 @@ test("the jingle, the chicken on the scroll and its two lines, once", async (t) 
   await h.talk(f, tobyn);
   for (let i = 0; i < 20 && h.shown(f); i++) await h.continueLine(f);
   assert.equal(h.quest().isComplete(f.player), true);
-  assert.deepEqual(sent.filter(([name]) => name === "sendJingle"), [["sendJingle", 152, 0]]);
+  assert.deepEqual(sent.filter(([name]) => name === "sendJingle"), [["sendJingle", 152, 6325]]);
   assert.deepEqual(sent.filter(([name, uid]) => name === "sendInterfacePosition" && uid === MODEL).map(([, , ...at]) => at), [[78, 128]]);
   assert.deepEqual(f.calls.filter(({ name, args }) => name === "sendItemOnInterfaces" && args[0] === MODEL)
     .map(({ args }) => args.slice(1)), [[COOKED_CHICKEN, 400]]);

@@ -18,7 +18,7 @@ const LEAVES = [
 ];
 
 module.exports = function createMansion(api, state, script, Scenes) {
-  const { CacheDefinitions, GameObject, Graphic, Item, ItemIdentifiers: I, Location, NpcIdentifiers: N, ObjectIdentifiers: O } = api.core;
+  const { CacheDefinitions, GameObject, Graphic, ItemIdentifiers: I, Location, NpcIdentifiers: N, ObjectIdentifiers: O } = api.core;
   const carries = (player, id) => player.getInventory().getAmount(id) > 0;
   const say = (player, ...steps) => script.alone(player, N.GUARD_61, steps);
   const searching = (player) => state.stage(player) >= STAGE.INVESTIGATE && state.stage(player) < STAGE.EVIDENCE_SHOWN;
@@ -41,7 +41,6 @@ module.exports = function createMansion(api, state, script, Scenes) {
     }
     if (Scenes.held(player)) return true;
     const climb = () => {
-      placePaper(player);
       // The window stands on its tile's west edge, so it is always crossed west or east.
       const outside = player.getLocation().getX() >= WINDOW.x;
       Scenes.travel(player, [outside ? WINDOW.x - 1 : WINDOW.x, WINDOW.y, 0], { ticks: 2, moved: () => {
@@ -87,7 +86,7 @@ module.exports = function createMansion(api, state, script, Scenes) {
     const { player, groundItem } = event;
     if (event.handled) return;
     if (groundItem?.getItem?.()?.getId?.() === I.SCRAP_PAPER && onTile(groundItem, ...PAPER_TILE)) {
-      if (!searching(player) || wants(player, EVIDENCE.NOTE, I.SCRAP_PAPER)) return;
+      if (!carries(player, I.SCRAP_PAPER) && (!searching(player) || wants(player, EVIDENCE.NOTE, I.SCRAP_PAPER))) return;
       event.handled = true;
       say(player, statement("You already have that note."));
       return;
@@ -100,15 +99,6 @@ module.exports = function createMansion(api, state, script, Scenes) {
   /** Wiki, Address form: it can't be telegrabbed. */
   function refuseFormTelegrab(request) {
     if (isShelfForm(request.groundItem)) request.allow = false;
-  }
-
-  /** The dining room's paper has no world spawn: it lies there for the player who is after it. */
-  function placePaper(player) {
-    if (!wants(player, EVIDENCE.NOTE, I.SCRAP_PAPER)) return;
-    const tile = new Location(...PAPER_TILE);
-    const manager = api.getItemOnGroundManager();
-    if (manager.getGroundItem(player.getUsername(), I.SCRAP_PAPER, tile, player.getPrivateArea())) return;
-    manager.registerLocation(player, new Item(I.SCRAP_PAPER, 1), tile);
   }
 
   const PAPERS = new Map([
@@ -170,5 +160,5 @@ module.exports = function createMansion(api, state, script, Scenes) {
     return false;
   }
 
-  return { object, read, takeForm, refuseFormTelegrab, placePaper, frontDoor, syncDoors, clearDoors };
+  return { object, read, takeForm, refuseFormTelegrab, frontDoor, syncDoors, clearDoors };
 };

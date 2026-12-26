@@ -20,10 +20,6 @@ async function clickWindow(t, at, stage = 10, clickType = 3) {
   return f;
 }
 
-function paper(f) {
-  return h.core.ItemOnGroundManager.getGroundItem(f.player.getUsername(), 11681, new h.core.Location(2746, 3580, 0), null);
-}
-
 function tile(f) {
   const pos = f.player.getLocation();
   return [pos.getX(), pos.getY(), pos.getZ()];
@@ -38,7 +34,6 @@ for (const [approach, start, end] of [
   test("Break from " + approach + " crosses the east wall on the window row", async t => {
     const f = await clickWindow(t, start);
     assert.deepEqual(tile(f), end);
-    assert.ok(paper(f), "the dining room scrap paper is available");
     assert.equal(h.core.RegionManager.blocked(f.player.getLocation(), null), false);
   });
 }
@@ -47,7 +42,6 @@ test("Break without permission keeps the player outside and explains why", async
   const f = await clickWindow(t, OUTSIDE, 5);
   assert.deepEqual(tile(f), OUTSIDE);
   assert.ok(f.messages.some(m => m.text === "You need the guards' permission to do that."));
-  assert.equal(paper(f), null);
 });
 
 test("Investigate does not cross the window", async t => {

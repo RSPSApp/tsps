@@ -19,6 +19,12 @@ const VARBIT = { CHECKED_LIST: 16876, SPOKEN: 2044, WINE: 2047, HELM: 2048, BONE
 const STAGE_STARTED = 1;
 const STAGE_COMPLETE = 2;
 
+/**
+ * How a dropped bone of quest I lies: its killer's alone to the end, for 200 ticks (rsprox.com 2f5a2889 ticks 608-966, all
+ * eight kinds, and three more recordings).
+ */
+const OWN_DROP = Object.freeze({ goesGlobal: false, despawnDelay: 200 });
+
 const ATTRIBUTE = {
   // Named for what an earlier version kept in it; saves hold it under this name.
   SPOKEN: "quest.rag_and_bone_man_i.declined",
@@ -136,4 +142,4 @@ function common(api) {
   return shared;
 }
 
-module.exports = { common, ATTRIBUTE, STAGE_COMPLETE, STAGE_STARTED, VARBIT, VARBIT_II, VARP_I, VARP_II };
+module.exports = { common, ATTRIBUTE, OWN_DROP, STAGE_COMPLETE, STAGE_STARTED, VARBIT, VARBIT_II, VARP_I, VARP_II };

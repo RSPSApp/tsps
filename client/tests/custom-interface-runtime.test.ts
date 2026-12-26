@@ -145,8 +145,15 @@ assert.equal(widgets.get(uid(4)).text, "<col=e8ded0>whiptool</col>|", "maxLength
 // Backspace, then blur.
 runtime.handleSearchKeyEvents([{ keyTyped: 85, keyPressed: 0 }]);
 assert.equal(widgets.get(uid(4)).text, "<col=e8ded0>whiptoo</col>|");
+runtime.handleSearchKeyEvents((function* () {
+    yield { keyTyped: 0, keyPressed: "l".charCodeAt(0) };
+    assert.equal(runtime.getSearchText(), "whiptool", "a phone's keyboard sees what became of each key");
+    yield { keyTyped: 85, keyPressed: 0 };
+})());
+assert.equal(runtime.getSearchText(), "whiptoo");
 assert.equal(runtime.handleWidgetClick(GROUP_ID, 999), false, "clicks elsewhere blur the box");
 assert.equal(runtime.isSearchFocused(), false);
+assert.equal(runtime.getSearchText(), undefined, "a box that doesn't take the keys");
 assert.equal(widgets.get(uid(4)).text, "<col=e8ded0>whiptoo</col>", "an unfocused box drops the caret");
 assert.equal(runtime.handleWidgetClick(GROUP_ID, 10), true, "clicking the box refocuses it");
 assert.equal(runtime.isSearchFocused(), true);

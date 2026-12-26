@@ -31,6 +31,14 @@ module.exports = {
     diary: "kandarin",
     task: "complete-a-lap-of-the-barbarian-agility-course",
   },
+  // Marks since 8 May 2024, "after the Balancing Ledge" (Wiki, Template:Mark of grace spawns, revision 15350592). It has
+  // no tile, so the one the ledge ends on is ours. The Wiki gives no roll chance: 1/4 is ours, which with the
+  // cooldown gives about 13.6-14.2 marks an hour on 29-32 second laps (the Wiki says 13.5-15; docs/agility-courses.md).
+  marks: {
+    level: 35,
+    chance: 1 / 4,
+    tiles: [[2532, 3547, 1]],
+  },
   obstacles: [
     {
       object: ObjectIds.ROPESWING_5,

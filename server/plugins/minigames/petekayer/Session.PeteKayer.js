@@ -171,10 +171,11 @@ function start(player, row, begin) {
   const arena = arenaOf(row);
   const area = new (arenaClass())(player, arena);
   const session = { player, row, area, npcs: new Set(), tick: 0, over: false };
-  sessions.set(player, session);
   player.getCombat().reset();
   PrayerHandler.deactivatePrayers(player);
+  // Before the session, which refuses the bank: a clockwork toy still walking may have to go there.
   stash.save(player);
+  sessions.set(player, session);
   giveStats(player, row);
   area.enter(player);
   player.moveTo(area.at(arena.player));

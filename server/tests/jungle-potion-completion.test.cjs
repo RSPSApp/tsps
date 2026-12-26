@@ -66,7 +66,7 @@ test("the jingle is 153, once, and the scroll's marrentill has zoom 400 at 78,12
   assert.deepEqual(f.sent, []);
   await h.continueLine(f);
   h.ticks(f, 3);
-  assert.deepEqual(f.sent.map(([, ...call]) => call), [["sendJingle", 153, 0], ["sendInterfacePosition", SCROLL_MODEL, 78, 128]]);
+  assert.deepEqual(f.sent.map(([, ...call]) => call), [["sendJingle", 153, 9955], ["sendInterfacePosition", SCROLL_MODEL, 78, 128]]);
   assert.equal(f.sent[0][0], f.sent[1][0], "one tick");
   const model = f.calls.filter((call) => call.name === "sendItemOnInterfaces" && call.args[0] === SCROLL_MODEL);
   assert.deepEqual(model.map((call) => call.args.slice(1)), [[I.MARRENTILL, 400]]);

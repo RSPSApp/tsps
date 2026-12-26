@@ -626,12 +626,18 @@ test('scoped initial recovery rejects foreign, mixed and unknown source ownershi
   }
 });
 
-test('canonical Kragen keeps the direct menu ahead of an earlier conditional menu', () => {
+test('canonical Kragen recovers the one menu of his earlier talk, its two quest questions still guarded', () => {
   const record = data['Garden of Tranquillity'], variant = 'talking-to-kragen-subsequent-dialogue-with-kragen';
-  const expected = ['Would you look after my crops for me?', 'Can you give me any farming advice?',
+  const again = record.variants['talking-to-kragen-talking-to-kragen-again'].find(step => step.type === 'choice');
+  const expected = ['What did you ask me to do?', "Okay, I've grown those cabbages like you asked.",
+    'Would you look after my crops for me?', 'Can you give me any farming advice?',
     'Can you sell me something?', "That's all, thanks."];
   for (const options of [undefined, { initial: true, callerName: 'Kragen' }]) {
-    assert.deepEqual(collectMenuBefore(record, variant, options).step.options.map(option => option.text), expected);
+    const menu = collectMenuBefore(record, variant, options).step;
+    assert.ok(menu === again, 'the nearest earlier Kragen menu, not the first talk\'s');
+    assert.deepEqual(menu.options.map(option => option.text), expected);
+    // The runtime answers these guards (GardenOfTranquillity.Quest), so a player only ever sees one of them.
+    assert.deepEqual(menu.options.map(option => Boolean(option.condition)), [true, true, false, false, false, false]);
   }
 });
 

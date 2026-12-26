@@ -42,7 +42,7 @@ function actor(t, at = AT) {
     ["sendCameraMoveTo", (x, y, height, rates) => ["move", height, rates.rate, rates.rate2]],
     ["sendCameraLookAt", (x, y, height, rates) => ["look", height, rates.rate, rates.rate2]],
     ["sendCameraReset", () => ["reset"]],
-    ["sendJingle", (id) => ["jingle", id]],
+    ["sendJingle", (id, length = 0) => ["jingle", id, length]],
     ["sendSound", (id) => ["sound", id]],
   ]) {
     const real = sender[name].bind(sender);
@@ -130,7 +130,7 @@ test("the camera, the sounds and the client's side of it", async (t) => {
   const f = actor(t);
   const start = await begin(f);
   await playTo(f, LINES[0][1]);
-  assert.deepEqual(f.cut.map(([at, ...what]) => [at - start, ...what]), [[7, "jingle", 221], [14, "move", 350, 5, 10], [14, "look", 100, 50, 44]]);
+  assert.deepEqual(f.cut.map(([at, ...what]) => [at - start, ...what]), [[7, "jingle", 221, 150000], [14, "move", 350, 5, 10], [14, "look", 100, 50, 44]]);
   assert.deepEqual([varbit(f, CUTSCENE), varbit(f, MINIMAP)], [1, 2]);
   await h.continueLine(f);
   for (const [, text] of LINES.slice(1, 7)) { until(f, text); await h.continueLine(f); }
@@ -175,6 +175,7 @@ test("the player comes back to where they stood, free, with the actors gone", as
   await begin(f);
   await playTo(f);
   for (let i = 0; i < 14; i++) tick(f);
+  assert.deepEqual(f.cut.filter(([, kind]) => kind === "jingle").map(([, , id, length]) => [id, length]), [[221, 150000], [222, 15000]]);
   assert.deepEqual([where(f.player), f.player.getPrivateArea()], [at.slice(0, 2), null]);
   assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
   assert.deepEqual([cast(f, HOST), cast(f, SABOTEUR)], [undefined, undefined]);

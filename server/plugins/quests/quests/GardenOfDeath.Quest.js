@@ -866,7 +866,9 @@ module.exports = function registerGardenOfDeathQuest(api) {
   api.persistAttribute(WORDS_ATTRIBUTE, "");
   api.persistAttribute(SEEN_WORDS_ATTRIBUTE, "");
   api.persistAttribute(FULLY_TRANSLATED_ATTRIBUTE, 0);
-  quest = registerQuest(api, { key: QUEST_KEY, name: PAGE, varpId: VARP_ID, varbitId: VARBIT_ID, startedValue: 2, completionValue: 56, questPoints: 1, scrollItemId: TABLETS[0], scrollItemZoom: SCROLL_ITEM_ZOOM, scrollItemPosition: SCROLL_ITEM_POSITION, xpRewards: [{ skillId: Skill.FARMING.getIndex(), amount: 10000, label: "Farming" }], buildJournal, journalAsSent: true, onReward: player => player.getSkillManager().addExperiences(Skill.FARMING, 10000) });
+  quest = registerQuest(api, { key: QUEST_KEY, name: PAGE, varpId: VARP_ID, varbitId: VARBIT_ID, startedValue: 2, completionValue: 56, questPoints: 1,
+    completionJingleId: 153, completionJingleLengthMs: 9955,
+    scrollItemId: TABLETS[0], scrollItemZoom: SCROLL_ITEM_ZOOM, scrollItemPosition: SCROLL_ITEM_POSITION, xpRewards: [{ skillId: Skill.FARMING.getIndex(), amount: 10000, label: "Farming" }], buildJournal, journalAsSent: true, onReward: player => player.getSkillManager().addExperiences(Skill.FARMING, 10000) });
   api.onNpcDialogueCondition(condition);
   api.onCustomEvent("npc-dialogue:hook", start);
   api.onCustomEvent("npc-dialogue:action", action);

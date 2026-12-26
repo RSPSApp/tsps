@@ -506,6 +506,7 @@ module.exports = function registerScorpionCatcherQuest(api) {
     if (scorpionBit === undefined) return;
     const currentMask = CAGE_MASK_BY_ITEM.get(event.itemId);
     if (currentMask === undefined) return;
+    event.handled = true;
     const { player } = event;
     if (quest.getStage(player) < requiredStageForScorpion()) {
       player.sendMessage("You do not know where this scorpion belongs.");
@@ -599,6 +600,7 @@ module.exports = function registerScorpionCatcherQuest(api) {
     questPoints: 1,
     xpRewards: [{ skillId: Skill.STRENGTH.getIndex(), amount: 6625, label: "Strength" }],
     completionJingleId: COMPLETION_JINGLE,
+    completionJingleLengthMs: 5869,
     scrollItemId: ItemIdentifiers.SCORPION_CAGE_2,
     scrollItemZoom: 400,
     scrollItemPosition: [78, 128],

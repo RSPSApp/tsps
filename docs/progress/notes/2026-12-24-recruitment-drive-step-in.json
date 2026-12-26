@@ -1,4 +1,0 @@
-{
-  "item": "Quests/Recruitment Drive",
-  "note": "2026-12-24, branch review/recruitment-drive-r2: on arriving in a room the player steps one tile in as its observer speaks and turns to them a tick later, and beside Sir Tiffy as his welcome starts (rsprox.com e20a6aa58be74c75b22794ea12089252 t5080, 6b87f4f9a07440109b34a2a519bc0eb6 t1831, 832af650e6ca474db5aba69fa37c5778 t4996, t5041, t5242, t5328 and t5631, cd5654f32362481cac615a4c7fd8620f t11853). Ours: Sir Ren's step, whose room no public recording enters."
-}

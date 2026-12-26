@@ -43,7 +43,7 @@ module.exports = function tower(shared) {
     SECOND_ITZLA: PREFIX + 'second-trial-talking-to-itzla-before-beginning-the-fight',
     SECOND_DONE: PREFIX + 'second-trial-after-the-fight',
     SECOND_ITZLA_DONE: PREFIX + 'second-trial-after-the-fight-talking-to-itzla',
-    THIRD: PREFIX + 'third-trial', THIRD_ITZLA: PREFIX + 'third-trial-talking-to-prince-itzla-again',
+    THIRD: PREFIX + 'third-trial', THIRD_PLAN: PREFIX + 'third-trial-strategizing-with-prince-itzla', THIRD_ITZLA: PREFIX + 'third-trial-talking-to-prince-itzla-again',
     CHOOSE: PREFIX + 'third-trial-choosing-the-traitor',
     THIRD_DONE: PREFIX + 'third-trial-talking-to-prince-itzla-arkan-after-the-execution',
     FOURTH: PREFIX + 'fourth-trial', YIELDED: PREFIX + 'speaking-to-forebearer-janus-after-defeating-prince-itzla',
@@ -103,7 +103,7 @@ module.exports = function tower(shared) {
       if (current === S.TRIAL_1) return held(player, NOTE) ? V.NOTE : state(player).readPoem ? V.TRANSLATE : V.HINT;
       if (current === S.TRIAL_2) return V.SECOND_ITZLA;
       if (current === S.SURVIVED) return V.SECOND_ITZLA_DONE;
-      if (current === S.TRIAL_3) return V.THIRD_ITZLA;
+      if (current === S.TRIAL_3) return state(player).consulted ? V.THIRD_ITZLA : V.THIRD_PLAN;
       if (current === S.TRAITOR) return V.THIRD_DONE;
     }
     if (ASCENDED.includes(npcId)) return current < S.PASSPHRASE ? V.ASCENDED : V.ASCENDED_DONE;
@@ -370,6 +370,8 @@ module.exports = function tower(shared) {
     if (text.startsWith('Welcome to your third trial.')) {
       trigger(text, S.SURVIVED, () => transition(player, S.TRIAL_3, JANUS, V.THIRD, steps => steps.find(step => step.type === 'choice').options.find(option => option.text === 'Yes.').steps.slice(2)));
     }
+    // Varbit 11134 stays at 1 from this talk on (RSProx 1053 and 1161, at login); that its last line sets it is inferred.
+    trigger("Fair enough. I guess I'd better get questioning.", S.TRIAL_3, () => change(player, { consulted: 1 }));
     trigger('Ready yourselves! May the best warrior win!', S.TRAITOR, () => startDuel(player));
     if (text.startsWith('You and your companion will fit in nicely here.')) trigger(text, S.YIELDED, () => leave(player));
   }
@@ -507,6 +509,7 @@ module.exports = function tower(shared) {
     const npc = event.target ?? event.npc;
     const scene = active(player);
     if (!scene || scene.itzla !== npc || itemId !== BANDAGE || !held(player, BANDAGE)) return false;
+    event.handled = true;
     player.getInventory().deleteNumber(BANDAGE, 1); npc.heal(18); return true;
   }
 

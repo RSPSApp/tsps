@@ -5,15 +5,14 @@
  *
  * - Fairy Nuff's ransacked grotto: the camera sweep on first entry (283-306).
  * - The Fairy Godfather's pickpocket: the success box and jingle (1603), and the failure, where Fat
- *   Rocco knocks the player out and they wake somewhere outside Zanaris (1216-1234, 1363-1384,
- *   1486-1504).
+ *   Rocco knocks the player out and they wake somewhere outside Zanaris (e4097f31 t4680-4699, t4839-4858).
  * - Fairy Nuff's spell of awakening with the secateurs (1882).
  * - The magic essence poured on the sleeping Queen, who wakes four ticks later (2415-2419).
  * - The star flowers of the cosmic entity's plane, which sprout, bloom and wither (1966-2098).
  */
-module.exports = function createFairytaleIIScenes(api) {
+module.exports = function createFairytaleIIScenes(api, talks) {
   const {
-    Animation, CacheDefinitions, Graphic, Location, PlayerDialogue, DialogueChainBuilder, Sound, Sounds,
+    Animation, CacheDefinitions, Graphic, Location, PathFinder, PlayerDialogue, Sound, Sounds,
     StatementDialogue, Task, TaskManager,
   } = api.core;
 
@@ -23,22 +22,78 @@ module.exports = function createFairytaleIIScenes(api) {
   const area = (player, id, tile, delay = 0, radius = 10) =>
     player.getPacketSender().sendAreaSound(id, tile.x, tile.y, tile.z ?? 0, 1, delay, radius);
 
-  /** Runs `steps` ([tick, fn] after the start) on one task keyed to `state`. */
-  function timeline(state, steps, onDone) {
+  const BUSY_VARBIT = 12393, BANK_INTERFACE = 12;
+  /** Player -> the scene that holds them: { serial, generation, onCut, walking }. */
+  const held = new Map();
+
+  function setBusy(player, scene, on) {
+    const sender = player.getPacketSender();
+    if (on) {
+      scene.busyShown = true;
+      sender.sendVarbit(BUSY_VARBIT, 1);
+      return;
+    }
+    if (!scene.busyShown) return;
+    scene.busyShown = false;
+    function release() {
+      if (sender.isBusyModal() || player.getInterfaceId() === BANK_INTERFACE || sender.isSubInterfaceOpen(BANK_INTERFACE) || held.has(player)) return;
+      // Ordinary spells do not clear busy on landing. Wait until the teleport gives the player back.
+      if (player.isTeleportingReturn() && player.isRegistered()) {
+        TaskManager.submit(new api.core.CountdownTask(scene, 1, release));
+      } else if (!player.isTeleportingReturn() && sender.getVarbit(BUSY_VARBIT)) sender.sendVarbit(BUSY_VARBIT, 0);
+    }
+    release();
+  }
+
+  /** Holds the player still for a scene; `onCut(logout)` puts right what the scene has changed when something ends it early. */
+  function hold(player, onCut) {
+    const queue = player.getMovementQueue();
+    queue.reset().setBlockMovement(true);
+    const scene = { serial: player.getTeleportSerial(), generation: queue.getBlockMovementGeneration(), onCut };
+    held.set(player, scene);
+    return scene;
+  }
+
+  /** Gives the player back, unless a death, a teleport or another hold has them now: each lets go of them itself. */
+  function letGo(player, scene, { busy = false } = {}) {
+    if (held.get(player) === scene) held.delete(player);
+    TaskManager.cancelTasks(scene);
+    const queue = player.getMovementQueue();
+    queue.clearHeldStep();
+    queue.setScriptedRun(false);
+    if (queue.getBlockMovementGeneration() === scene.generation && !player.isFinishingDeath?.() && !player.isTeleportingReturn?.()) {
+      queue.setBlockMovement(false);
+    }
+    if (!busy) setBusy(player, scene, false);
+  }
+
+  /** Ends the player's scene where it is: they died, logged out, teleported or were moved. */
+  function cut(player, logout = false) {
+    const scene = held.get(player);
+    if (!scene) return;
+    letGo(player, scene);
+    scene.onCut?.(logout);
+  }
+
+  /** Runs `steps` ([tick, fn] after the start) while the scene has its player; `busy` (12393) goes on with the first tick. */
+  function timeline(player, scene, steps, onDone) {
     let tick = 0;
     const last = Math.max(...steps.map(([at]) => at));
-    const task = new (class extends Task {
+    TaskManager.submit(new (class extends Task {
       execute() {
-        tick++;
+        if (held.get(player) !== scene) return this.stop();
+        if (talks.gone(player) || player.getTeleportSerial() !== scene.serial) {
+          this.stop();
+          return cut(player);
+        }
+        if (++tick === 1) setBusy(player, scene, true);
         for (const [at, fn] of steps) if (at === tick) fn();
         if (tick >= last) {
           this.stop();
           onDone?.();
         }
       }
-    })(1, state);
-    TaskManager.submit(task);
-    return task;
+    })(1, scene));
   }
 
   // ==========================================================================
@@ -53,41 +108,63 @@ module.exports = function createFairytaleIIScenes(api) {
     [2387, 4474, 25], [2384, 4474, 75], [2384, 4472, 150], [2384, 4471, 200],
     [2384, 4470, 200], [2385, 4470, 200], [2388, 4470, 200], [2389, 4471, 75],
   ];
-  /** The camera moves four ticks after the step in (283 -> 287), and resets at 306. */
+  /** The camera moves four ticks after the step in (283 -> 287; 31ae2e18 t9721 -> t9725), and resets 23 after it (306; t9744). */
   const PAN_START = 4;
   const PAN_END = 23;
   const SCARED = 597; // chatscared2, the player's line at 306
-  const pans = new Map();
+  /**
+   * From the way up to the grotto the player is walked in, a tile a tick, and run over the last two (t9714 at 2391,4465 to
+   * t9721 at 2387,4471): the tiles they are walked to, from either side of the way.
+   */
+  const WAY_IN = [[2391, 4466], [2391, 4467], [2390, 4467], [2389, 4467], [2389, 4468], [2388, 4469]];
+  const RUN_IN = [[2388, 4470], [2387, 4471]];
 
-  /** Locks the player on their step into the grotto and sweeps the camera round the wreckage. */
-  function startRoomPan(player, onDone) {
-    if (pans.has(player)) return;
+  /** Walks the player in; the room's own zone starts the sweep as they step in. */
+  function walkIn(player) {
+    if (held.has(player)) return;
+    const scene = hold(player);
+    scene.walking = true;
     const queue = player.getMovementQueue();
-    const state = { wasBlocked: queue.isMovementBlocked() };
-    pans.set(player, state);
+    const steps = WAY_IN.map(([x, y], index) => [index + 1, () => {
+      const at = player.getLocation();
+      queue.stepWhileHeld(Math.sign(x - at.getX()), Math.sign(y - at.getY()));
+    }]);
+    steps.push([WAY_IN.length + 1, () => {
+      // A run is not a held step: the hold is off for it, and the scene still has their clicks.
+      queue.setBlockMovement(false).setScriptedRun(true);
+      scene.generation = queue.getBlockMovementGeneration();
+      for (const [x, y] of RUN_IN) queue.addSteps(new Location(x, y, 0));
+    }]);
+    // Two ticks on with no step in: something is in the way. Ours: they are let go, and the way in starts it again.
+    steps.push([WAY_IN.length + 3, () => cut(player)]);
+    timeline(player, scene, steps);
+  }
+
+  /** Holds the player on their step into the grotto and sweeps the camera round the wreckage. */
+  function startRoomPan(player, onDone) {
+    const walking = held.get(player);
+    if (walking && !walking.walking) return;
+    if (walking) letGo(player, walking, { busy: true });
     // Clicks during the sweep do not move the player (288).
-    queue.reset().setBlockMovement(true);
     const sender = player.getPacketSender();
+    const scene = hold(player, (logout) => {
+      if (!logout) sender.sendCameraReset();
+    });
+    scene.busyShown = walking?.busyShown;
     const steps = [[PAN_START, () => sender.sendCameraMoveTo(...PAN_CAMERA, PAN_HEIGHT, PAN_RATES)]];
     PAN_LOOKS.forEach(([x, y, height], index) =>
       steps.push([PAN_START + 2 * (index + 1), () => sender.sendCameraLookAt(x, y, height, PAN_RATES)]));
     steps.push([PAN_END, () => {
-      endRoomPan(player);
+      letGo(player, scene, { busy: true });
+      sender.sendCameraReset();
       onDone(player);
-      player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new PlayerDialogue(0,
-        "Wow! Somebody has trashed this cave! And what's happened to Fairy Nuff and the Fairy Queen?", SCARED)));
+      // Busy until the line closes (t9750). A chat or a window something else has opened meanwhile is left alone.
+      if (!talks.idle(player, scene.serial)) return setBusy(player, scene, false);
+      talks.showBox(player, new PlayerDialogue(0,
+        "Wow! Somebody has trashed this cave! And what's happened to Fairy Nuff and the Fairy Queen?", SCARED),
+      () => setBusy(player, scene, false));
     }]);
-    timeline(state, steps);
-  }
-
-  function endRoomPan(player, logout = false) {
-    const state = pans.get(player);
-    if (!state) return false;
-    pans.delete(player);
-    TaskManager.cancelTasks(state);
-    player.getMovementQueue().setBlockMovement(state.wasBlocked);
-    if (!logout) player.getPacketSender().sendCameraReset();
-    return true;
+    timeline(player, scene, steps);
   }
 
   // ==========================================================================
@@ -95,7 +172,7 @@ module.exports = function createFairytaleIIScenes(api) {
   // ==========================================================================
 
   const PICKPOCKET_SEQ = () => seq("human_pickpocket", 881);
-  const BEATEN_SEQ = () => seq("human_staff_block", 415);
+  const BEATEN_SEQ = 415; // human_staff_block, for a player whose weapon has no block of its own
   const SYNTH_PICK = 2581;
   const SYNTH_CUDGEL = 1842;
   const STEALING_JINGLE = 204; // "pickpocket fairy godfather" (1603)
@@ -105,7 +182,6 @@ module.exports = function createFairytaleIIScenes(api) {
   /** Where each recorded failure woke the player (1227, 1379, 1499); the Wiki only says outside Zanaris. */
   const WAKE_TILES = [[3186, 3211, 0], [3139, 3260, 0], [3139, 3228, 0]];
   const ROCCO_NPC_IDS = new Set([5839, 5852]); // fairy_henchman2 and its multinpc
-  const knockouts = new Map();
 
   function fade(player, out) {
     player.getPacketSender().sendSubInterface(OVERLAY_ATMOSPHERE_UID, FADE_OVERLAY, 1, {
@@ -126,6 +202,13 @@ module.exports = function createFairytaleIIScenes(api) {
     player.getPacketSender().sendJingle(STEALING_JINGLE);
   }
 
+  /** Ticks after the attempt (e4097f31 t4680 and t4839). */
+  const LESSON = { turn: 2, shout: 3, firstLook: 5, lookEvery: 2, lastLook: 15 };
+  /** Ticks after the blow, which waits for Rocco to come over: t4687 -> t4694 and t4696; t4846 -> t4853 and t4855. */
+  const BLOW = { move: 7, wake: 9 };
+  /** Rocco stops two tiles away: he was on the Godfather's far side both times. */
+  const ROCCO_REACH = 2;
+
   function nearbyRocco(godfather) {
     const at = godfather?.getLocation?.();
     if (!at) return null;
@@ -136,57 +219,75 @@ module.exports = function createFairytaleIIScenes(api) {
     return null;
   }
 
+  const near = (npc, player) => npc.getLocation().getDistance(player.getLocation()) <= ROCCO_REACH;
+
   /**
-   * Failure, after the reach (1216): "Rocco, teach-a thees thief a lesson!" over the Godfather (+3),
-   * Rocco comes over (+4), the player is beaten unconscious as the screen fades (+5), moved outside
-   * Zanaris (+11) and wakes as it fades back (+16); the fade closes with the wake-up box (1234). Only
-   * the second recorded failure also says "You fail to pick the Fairy Godfather's pocket." (1364);
-   * as the Wiki's failure branch and the other two (1216, 1486), it is not sent.
+   * Failure, on the tick of the reach: "You fail to pick the Fairy Godfather's pocket.", then "Rocco, teach-a thees thief a
+   * lesson!" over the Godfather, and Rocco walks over. We infer a check every other tick: the blow came seven
+   * ticks after both attempts of e4097f31, with Rocco there after two steps and after three, and five after the first of
+   * FairyTale2's. The screen fades, the player is moved outside Zanaris and wakes as it fades back; the fade closes with the
+   * wake-up box.
    */
   function knockOut(player, godfather) {
-    if (knockouts.has(player)) return;
-    const state = {};
-    knockouts.set(player, state);
-    player.getMovementQueue().reset().setBlockMovement(true);
+    if (held.has(player)) return;
+    const sender = player.getPacketSender();
+    let faded = false;
+    const scene = hold(player, () => {
+      if (faded) sender.closeSubInterface(OVERLAY_ATMOSPHERE_UID);
+    });
+    player.sendMessage("You fail to pick the Fairy Godfather's pocket.");
     const rocco = nearbyRocco(godfather);
     const [x, y, z] = WAKE_TILES[Math.floor(Math.random() * WAKE_TILES.length)];
-    timeline(state, [
-      [3, () => godfather?.forceChat?.("Rocco, teach-a thees thief a lesson!")],
-      [4, () => rocco?.setPositionToFace?.(player.getLocation())],
-      [5, () => {
-        player.sendMessage("You're beaten unconscious.");
-        player.performAnimation(new Animation(BEATEN_SEQ()));
-        synth(player, SYNTH_CUDGEL);
-        fade(player, true);
-      }],
-      [11, () => player.moveTo(new Location(x, y, z))],
-      [16, () => {
-        fade(player, false);
-        player.getMovementQueue().setBlockMovement(false);
-        state.wake = new StatementDialogue(0, "You slowly wake up in an unknown place.");
-        player.getDialogueManager().startDialogues(new DialogueChainBuilder()
-          .add(state.wake)
-          .add(new api.core.ActionDialogue(1, { execute: () => {
-            player.getPacketSender().closeSubInterface?.(OVERLAY_ATMOSPHERE_UID);
-            player.getDialogueManager().reset?.();
-            player.getPacketSender().sendInterfaceRemoval();
-          } })));
-      }],
-      // Walking off the box skips its close; the overlay goes once the box is gone (Ours).
-      [18, () => {
-        if (player.getDialogueManager().getCurrent?.() !== state.wake) {
-          player.getPacketSender().closeSubInterface?.(OVERLAY_ATMOSPHERE_UID);
+    const blow = () => {
+      rocco?.setPositionToFace(player.getLocation());
+      player.sendMessage("You're beaten unconscious.");
+      const block = player.getBlockAnim();
+      player.performAnimation(new Animation(block >= 0 ? block : BEATEN_SEQ));
+      synth(player, SYNTH_CUDGEL);
+      fade(player, true);
+      faded = true;
+      timeline(player, scene, [
+        [BLOW.move, () => {
+          player.moveTo(new Location(x, y, z));
+          scene.serial = player.getTeleportSerial();
+        }],
+        [BLOW.wake, () => {
+          letGo(player, scene, { busy: true });
+          fade(player, false);
+          // Busy and the fade both go with the box (t4699), however that goes.
+          const awake = () => {
+            setBusy(player, scene, false);
+            sender.closeSubInterface(OVERLAY_ATMOSPHERE_UID);
+          };
+          if (talks.idle(player, scene.serial)) talks.showBox(player, new StatementDialogue(0, "You slowly wake up in an unknown place."), awake);
+          else awake();
+        }],
+      ]);
+    };
+    let tick = 0;
+    TaskManager.submit(new (class extends Task {
+      execute() {
+        if (held.get(player) !== scene) return this.stop();
+        if (talks.gone(player) || player.getTeleportSerial() !== scene.serial) {
+          this.stop();
+          return cut(player);
         }
-      }],
-    ], () => knockouts.delete(player));
-  }
-
-  function endKnockOut(player) {
-    const state = knockouts.get(player);
-    if (!state) return;
-    knockouts.delete(player);
-    TaskManager.cancelTasks(state);
-    player.getMovementQueue().setBlockMovement(false);
+        tick++;
+        if (tick === 1) setBusy(player, scene, true);
+        if (tick === LESSON.turn) godfather?.setPositionToFace(player.getLocation());
+        if (tick === LESSON.shout) godfather?.forceChat("Rocco, teach-a thees thief a lesson!");
+        if (tick > LESSON.shout && rocco) {
+          const queue = rocco.getMovementQueue();
+          if (near(rocco, player)) queue.reset();
+          else if (queue.size() === 0) PathFinder.calculateWalkRoute(rocco, player.getLocation().getX(), player.getLocation().getY());
+        }
+        if (tick < LESSON.firstLook || (tick - LESSON.firstLook) % LESSON.lookEvery !== 0) return;
+        // Ours: with no Rocco about, or none who can get there, the blow comes anyway.
+        if (rocco && !near(rocco, player) && tick < LESSON.lastLook) return;
+        this.stop();
+        blow();
+      }
+    })(1, scene));
   }
 
   // ==========================================================================
@@ -203,34 +304,30 @@ module.exports = function createFairytaleIIScenes(api) {
   const POUR_SEQ = () => seq("human_fairy2_kneel_and_pour", 4316);
   const QUEEN_WAKE_SEQ = () => seq("fairy2_queenwake", 4317);
   const AWAKENS_JINGLE = 205; // "fairyqueen awakens" (2415)
-  /** The Queen stands up four ticks after the potion (2415 -> 2419). */
+  /** The Queen stands up four ticks after the potion (2415 -> 2419; bd5a527f t9070 -> t9074); the player is free two later (t9076). */
   const WAKE_TICKS = 4;
-  const pours = new Map();
+  const POUR_TICKS = 6;
 
-  /** The player kneels and pours; the sleeping Queen's loc plays her waking (2415), then `onAwake`. */
+  /**
+   * The player kneels and pours; the sleeping Queen's loc plays her waking (2415), then `onAwake`. One cut short (logout,
+   * death, a teleport) still wakes the Queen: the dose is already spent. Ours: no public recording leaves it.
+   */
   function pourPotion(player, bed, onAwake) {
-    if (pours.has(player)) return;
-    const state = { onAwake };
-    pours.set(player, state);
+    if (held.has(player)) return;
+    const scene = hold(player, () => onAwake(player));
     player.performAnimation(new Animation(POUR_SEQ()));
     if (bed) {
       player.setPositionToFace(bed.getLocation());
       player.getPacketSender().sendObjectAnimation(bed, new Animation(QUEEN_WAKE_SEQ()));
     }
     player.getPacketSender().sendJingle(AWAKENS_JINGLE);
-    timeline(state, [[WAKE_TICKS, () => {
-      pours.delete(player);
-      onAwake(player);
-    }]]);
-  }
-
-  /** A pour cut short (logout, death) still wakes the Queen: the dose is already spent. */
-  function endPour(player) {
-    const state = pours.get(player);
-    if (!state) return;
-    pours.delete(player);
-    TaskManager.cancelTasks(state);
-    state.onAwake(player);
+    timeline(player, scene, [
+      [WAKE_TICKS, () => {
+        scene.onCut = null;
+        onAwake(player);
+      }],
+      [POUR_TICKS, () => letGo(player, scene)],
+    ]);
   }
 
   // ==========================================================================
@@ -246,21 +343,26 @@ module.exports = function createFairytaleIIScenes(api) {
   const SYNTH_DIE = 2873; // area, range 10
   /** A shoot blooms 58 ticks after it sprouts (2012 -> 2070, 2020 -> 2078, 2038 -> 2096). */
   const GROW_TICKS = 58;
+  /** The first shoot sprouts this long after landing: bd5a527f t8597 -> t8643 and FairyTale2's; e4097f31's took 80. */
+  const FIRST_SPROUT_TICKS = 46;
   /**
-   * The first shoot sprouts this long after arriving. The capture's sprouted 46 ticks in (1966 ->
-   * 2012) and bloomed at 104 (62 s); the Wiki says they "start to bloom within a minute of arriving",
-   * so the first bloom is at 100 ticks (42 + 58).
+   * Then one comes up on any tick, about one tick in six: e4097f31 has 16 in 105 ticks (t5557-5661) and bd5a527f 16 in 93
+   * (t8643-8735), with up to 26 ticks between two and as little as none. Ours: at most sixteen up at once; e4097f31 left
+   * with fourteen in view.
    */
-  const FIRST_SPROUT_TICKS = 42;
-  /** Ours: a new shoot every four ticks (the capture's average: 18 in view over 77 ticks), at most eight. */
-  const SPROUT_EVERY = 4;
-  const MAX_FLOWERS = 8;
+  const SPROUT_CHANCE = 1 / 6;
+  const MAX_FLOWERS = 16;
+  /** Every tile one came up on in those two recordings: the middle of the plane and its south, wherever the player stands. */
+  const SPROUT_TILES = [
+    [2071, 4839], [2066, 4844], [2072, 4825], [2067, 4839], [2070, 4841], [2066, 4838], [2065, 4842], [2065, 4839],
+    [2070, 4839], [2065, 4844], [2068, 4837], [2072, 4838], [2069, 4838], [2067, 4843], [2062, 4843], [2072, 4836],
+    [2070, 4838], [2070, 4840], [2073, 4843], [2069, 4839], [2071, 4823], [2069, 4819], [2068, 4815], [2072, 4823],
+    [2073, 4837], [2072, 4820],
+  ];
   /** Ours: a bloom nobody picks withers this long after blooming (the capture's lasted 20+ ticks unpicked). */
   const BLOOM_TICKS = 100;
   /** A withering or picked bloom leaves six ticks later (2076 -> 2082). */
   const WITHER_TICKS = 6;
-  /** Ours: shoots sprout on a free tile within this many tiles of the player. */
-  const SPROUT_RADIUS = 6;
   const fields = new Map();
 
   /** Starts (or keeps) the player's field; `inField(tile)` bounds where shoots may sprout. */
@@ -282,7 +384,7 @@ module.exports = function createFairytaleIIScenes(api) {
     }
     state.tick++;
     for (const flower of [...state.flowers]) ageFlower(player, state, flower);
-    if (state.tick < FIRST_SPROUT_TICKS || (state.tick - FIRST_SPROUT_TICKS) % SPROUT_EVERY !== 0) return;
+    if (state.tick < FIRST_SPROUT_TICKS || (state.tick > FIRST_SPROUT_TICKS && Math.random() >= SPROUT_CHANCE)) return;
     if (state.flowers.size >= MAX_FLOWERS) return;
     const tile = freeTile(player, state);
     if (tile) sprout(player, state, tile);
@@ -290,16 +392,10 @@ module.exports = function createFairytaleIIScenes(api) {
 
   function freeTile(player, state) {
     const at = player.getLocation();
-    const taken = new Set([...state.flowers].map((flower) => `${flower.tile.x},${flower.tile.y}`));
-    for (let tries = 0; tries < 12; tries++) {
-      const x = at.getX() + Math.floor(Math.random() * (2 * SPROUT_RADIUS + 1)) - SPROUT_RADIUS;
-      const y = at.getY() + Math.floor(Math.random() * (2 * SPROUT_RADIUS + 1)) - SPROUT_RADIUS;
-      const tile = new Location(x, y, at.getZ());
-      if (taken.has(`${x},${y}`) || (x === at.getX() && y === at.getY()) || !state.inField(tile)) continue;
-      if (api.core.RegionManager?.blocked?.(tile, player.getPrivateArea?.() ?? null)) continue;
-      return { x, y, z: at.getZ() };
-    }
-    return null;
+    const taken = new Set([`${at.getX()},${at.getY()}`, ...[...state.flowers].map((flower) => `${flower.tile.x},${flower.tile.y}`)]);
+    const free = SPROUT_TILES.filter(([x, y]) => !taken.has(`${x},${y}`));
+    const [x, y] = free[Math.floor(Math.random() * free.length)] ?? [];
+    return x === undefined ? null : { x, y, z: at.getZ() };
   }
 
   /** A shoot: the grow animation and its area sound (2012). */
@@ -369,16 +465,14 @@ module.exports = function createFairytaleIIScenes(api) {
 
   /** Logout or death: every scene ends and the player's flowers go. */
   function endAll(player, logout = false) {
-    endRoomPan(player, logout);
-    endKnockOut(player);
-    endPour(player);
+    cut(player, logout);
     leaveField(player);
   }
 
   return {
-    startRoomPan, endRoomPan, isPanning: (player) => pans.has(player),
-    reach, stealJingle, knockOut, isKnockedOut: (player) => knockouts.has(player),
-    nuffEnchant, pourPotion, isPouring: (player) => pours.has(player),
+    walkIn, startRoomPan, isHeld: (player) => held.has(player),
+    reach, stealJingle, knockOut,
+    nuffEnchant, pourPotion,
     enterField, leaveField, pickFlower, bloomOf, hasField: (player) => fields.has(player),
     endAll,
     constants: { GROW_TICKS, FIRST_SPROUT_TICKS, WITHER_TICKS, WAKE_TICKS, PAN_END, WAKE_TILES },

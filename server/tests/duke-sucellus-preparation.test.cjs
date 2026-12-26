@@ -218,6 +218,9 @@ test("forty left-click powder feeds wake the normal Duke and further clicks cons
   h.add(items.poison, 3);
   h.Prep.feed({ player: h.p, npc: session.boss });
   assert.equal(h.p.getInventory().getAmount(items.poison), 3, "awake feeding cannot spend poison either");
+  const use = { player: h.p, target: session.boss, itemId: items.poison, handled: false };
+  h.Prep.feed(use);
+  assert.deepEqual([use.handled, h.p.getInventory().getAmount(items.poison)], [false, 3], "used on him awake: the game says that nothing happens");
 });
 
 test("the HUD shows the poison meter from spawn and mushroom picking refuses a full inventory with its own line", (t) => {

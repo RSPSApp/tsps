@@ -472,6 +472,17 @@ test("the engorged tree stops when a teleport is cast, not when it lands", async
   h.ticks(g, 6);
   assert.equal(count(g, "BUCKET_OF_BLOODWOOD_SAP"), 0, "no bucket of sap once the teleport is on its way");
   assert.ok(varbit(g, "afk_bloodwood_tree_progress") > 0, "what is left stays in the tree");
+
+  const home = player(t, { at: ENGORGED.from });
+  await click(home, ENGORGED);
+  const had = xp(home);
+  for (let i = 0; i < 20 && xp(home) === had; i++) h.tick(home);
+  assert.ok(xp(home) > had, "a first cut");
+  const got = xp(home);
+  const casting = require("../plugins/combat/HomeTeleportSequence").startHomeTeleport(h.core, home.player, new Location(3222, 3218, 0));
+  assert.equal(casting, null, "a home teleport is refused");
+  h.ticks(home, 20);
+  assert.ok(xp(home) > got, "and the chopping goes on");
 });
 
 test("the engorged tree keeps its bar over a logout, and a full pack still gets the sap", async (t) => {

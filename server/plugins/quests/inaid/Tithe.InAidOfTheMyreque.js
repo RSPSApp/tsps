@@ -17,8 +17,9 @@
  * - The wounded talk ends in "Gadderanks passes away." (280, 1981=2, out of the copy); Aurel hands
  *   over the warhammer (2004). Store Veliaf (4479 -> 9633) then heads back to the Hollows (1981=3).
  */
-const { createQuestScenes } = require("../QuestScenes");
+const { createQuestScenes, standsIn } = require("../QuestScenes");
 const { loadTranscripts } = require("../QuestRuntime");
+const { taken } = require("../../world/Landing");
 
 const SCENE_EXIT_ATTRIBUTE = "in-aid-of-the-myreque:tithe-scene-exit";
 
@@ -45,7 +46,7 @@ const STEP = Object.freeze({
   GADDERANKS_FIRST: "c4DZLI", GADDERANKS_AGAIN: "4mjtys", JUVINATE_FIRST: "a-RBs3", JUVINATE_AGAIN: "dV-Otl",
   ATTACK: "p2YbVD", ONE_DOWN: "3SyWCq", AFTERMATH: "s-bYSS", PASSES_AWAY: "GHoygq", HAMMER_GIVEN: "G9lEti",
   VELIAF_LEAVES: "OCv2XT",
-  NOT_ENOUGH_COINS: "HxmbYb", ENOUGH_COINS: "Z1JkRV", HAMMER_BOUGHT: "6qLnJV",
+  NOT_ENOUGH_COINS: "HxmbYb", ENOUGH_COINS: "Z1JkRV", HAMMER_BOUGHT: "6qLnJV", HAMMER_SOLD: "in-aid-aurel-hammer-sold",
 });
 
 // Animations, sounds, music (capture ticks).
@@ -57,10 +58,12 @@ const SOUND_HUMAN_DEATH = 512; // t2415
 const SOUND_DOOR_OPEN = 62; // t2421
 const SOUND_DOOR_CLOSE = 60; // t2424
 const MUSIC_STAGNANT = 241; // Castle Drakan scene, t2209
+const MUSIC_BURGH = 501; // Distant Land
 const MUSIC_VAMPYRE_ASSAULT = 678; // "vanstrom" = Vampyre Assault, the store fight, t2351
 const CAMERA_RATES = Object.freeze({ rate: 100, rate2: 100 }); // t2211
 
 const HAMMER_PRICE = 3000; // the Aurel page's recovery price
+const NO_SPACE = "You don't have enough inventory space.";
 
 // The Castle Drakan scene (t2210): an instance of the castle, source chunk from the rebuild's zone.
 const CASTLE = Object.freeze({
@@ -79,7 +82,6 @@ const FIGHT = Object.freeze({
   bounds: [[3509, 3519, 3239, 3246, 0]],
   at: [3514, 3239, 0],
   exit: [3514, 3237, 0], // Ours: outside the store door, where an escape or a logout comes back
-  leave: [3512, 3241, 0], // t2599, after Gadderanks passes away
   gadderanks: [3513, 3241], gadderanksFace: [3514, 3240], // south-east
   juvinate1: [3513, 3240], juvinate1Face: [3514, 3239], // south-east
   juvinate2: [3515, 3242], juvinate2Face: [3515, 3241], // south
@@ -106,9 +108,8 @@ const CITIZENS = Object.freeze([
 ]);
 
 module.exports = function attachTithe(context) {
-  const { api, state, common, STAGE, VARBIT, PAGE } = context;
-  const { NpcIdentifiers, ItemIdentifiers, ObjectIdentifiers, Location, ItemStatementDialogue, StatementDialogue,
-    DialogueChainBuilder, ActionDialogue } = api.core;
+  const { api, state, common, held: Held, guarded, STAGE, VARBIT, PAGE } = context;
+  const { NpcIdentifiers, ItemIdentifiers, ObjectIdentifiers, Location, ItemStatementDialogue, StatementDialogue } = api.core;
 
   const NPC = Object.freeze({
     VANSTROM: NpcIdentifiers.VANSTROM_KLAUSE_18, // 9632, route_vanstrom_vampire
@@ -146,6 +147,10 @@ module.exports = function attachTithe(context) {
   const fights = new WeakMap();
   /** fight actor -> its fight. */
   const actorFight = new WeakMap();
+  /** His head as he says it again in the copy (f46dc501 t5553, 2bfb1300 t6787). */
+  const REPRISE_HEAD = 589;
+  /** He strikes every five ticks (2bfb1300 t6891-6916); 8 is his hardest recorded hit (t6897). */
+  const VELIAF_FIGHTS = Object.freeze({ attackSpeed: 5, maxHit: 8 });
   /** player -> "challenge" | "reprise" while Gadderanks' challenge line plays. */
   const challengePhase = new WeakMap();
 
@@ -166,12 +171,7 @@ module.exports = function attachTithe(context) {
     return step?.steps?.[0]?.text ?? "";
   }
 
-  function hasHammer(player) {
-    const id = ITEM.GADDERHAMMER;
-    if (player.getInventory().getAmount(id) > 0) return true;
-    if (player.getEquipment?.()?.getAmount?.(id) > 0) return true;
-    return (player.getBanks?.() ?? []).some((bank) => bank?.getAmount?.(id) > 0);
-  }
+  const hasHammer = (player) => common.owns(player, ITEM.GADDERHAMMER);
 
   function questComplete(player, key) {
     const request = { player, key, complete: null };
@@ -197,41 +197,33 @@ module.exports = function attachTithe(context) {
   // Lighting the furnace (t2202-t2207)
   // ---------------------------------------------------------------------------
 
-  /** Players whose furnace is catching (the 5 ticks before 1980 = 3), so a second light is refused. */
-  const lighting = new WeakSet();
-
   function canLight(player) {
     return stage(player) === STAGE.FURNACE_FIXED && varbit(player, VARBIT.FURNACE) === 2 && !Scenes.get(player)
-      && !lighting.has(player);
-  }
-
-  /** The objectbox live holds while the fire catches: the tinderbox, no continue button (t2202). */
-  function holdItemBox(player, itemId, text) {
-    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ActionDialogue(0, { execute: () => {
-      ItemStatementDialogue.send(player, itemId, text);
-      player.getPacketSender().sendClientScript(2868, "").sendInterfaceFlagsRange((193 << 16), 0, 1, 0);
-    } }, true)));
+      && !Held.get(player);
   }
 
   function lightFurnace(player, text = "You light the furnace...") {
-    if (!canLight(player)) return false;
-    player.getMovementQueue().reset();
+    if (!canLight(player) || !common.held(player, ITEM.TINDERBOX)) return false;
+    const hold = Held.begin(player, (logout) => castleCutShort(player, logout));
+    if (!hold) return false;
     player.setPositionToFace?.(FURNACE_TILE);
-    holdItemBox(player, ITEM.TINDERBOX, text);
+    // The objectbox live holds while the fire catches: the tinderbox, no continue button (t2202).
+    Held.show(hold, () => {
+      ItemStatementDialogue.send(player, ITEM.TINDERBOX, text);
+      player.getPacketSender().sendClientScript(2868, "").sendInterfaceFlagsRange((193 << 16), 0, 1, 0);
+    });
     common.anim(player, ANIM_CREATE_FIRE);
-    lighting.add(player);
-    Scenes.later(player, 5, () => {
-      lighting.delete(player);
+    Held.step(hold, 5, () => {
       // t2207: lit, 220, the fire sound and the fade out (the box is cleared as the screen goes).
       state.set(player, VARBIT.FURNACE, 3);
       state.advance(player, STAGE.FURNACE_LIT);
       common.sound(player, SOUND_FIRE_LIT);
-      Scenes.hold(player);
-      Scenes.fade(player, true);
-      Scenes.later(player, 2, () => {
+      Held.show(hold, () => StatementDialogue.send(player, "", false));
+      Held.fade(hold, true);
+      Held.step(hold, 2, () => {
         Scenes.controls(player, true, true); // t2209: cutscene_status, minimap off
-        Scenes.hideTabs(player);
-        Scenes.later(player, 1, () => openCastleScene(player));
+        player.getPacketSender().sendSong?.(MUSIC_STAGNANT); // a tick before the castle (f46dc501 t5129, 00f9e47a t3894)
+        Held.step(hold, 1, () => openCastleScene(player, hold));
       });
     });
     return true;
@@ -257,32 +249,61 @@ module.exports = function attachTithe(context) {
   // The Castle Drakan scene (t2210-t2282)
   // ---------------------------------------------------------------------------
 
-  function openCastleScene(player) {
+  function openCastleScene(player, hold) {
     const scene = Scenes.open(player, "castle-drakan", CASTLE.bounds, { musicTrack: MUSIC_STAGNANT }, {
       instance: { sourceChunk: CASTLE.sourceChunk }, at: CASTLE.at, exit: CASTLE.exit,
     });
+    Held.moved(hold);
     Scenes.actor(scene, NPC.VANSTROM, CASTLE.vanstrom, CASTLE.vanstromFace);
     Scenes.actor(scene, NPC.GADDERANKS_SCENE, CASTLE.gadderanks, CASTLE.gadderanksFace);
-    Scenes.later(scene, 1, () => Scenes.camera(player, ...CASTLE.camera, CAMERA_RATES)); // t2211
-    Scenes.later(scene, 2, () => Scenes.fade(player, false)); // t2212
-    Scenes.later(scene, 6, () => common.play(player, NPC.VANSTROM, V.CASTLE)); // t2216
+    Held.step(hold, 1, () => Scenes.camera(player, ...CASTLE.camera, CAMERA_RATES)); // t2211
+    Held.step(hold, 2, () => Held.fade(hold, false)); // t2212
+    Held.step(hold, 6, () => Held.follow(hold, () => common.play(player, NPC.VANSTROM, V.CASTLE, undefined, PAGE))); // t2216
   }
 
   /** The scene's fade to black (KfBHp3): out of the copy, back by the furnace, then Gabriela's line. */
   function leaveCastle(event) {
     const { player } = event;
+    const hold = Held.get(player);
     event.handled = true;
+    if (!hold) return;
     event.wait = (resume) => {
-      Scenes.fade(player, true); // t2274
-      Scenes.later(player, 2, () => { // t2276
+      Held.fade(hold, true); // t2274
+      Held.step(hold, 2, () => { // t2276
         endScene(player, "castle-drakan");
         player.moveTo(tile(...CASTLE.exit));
-        Scenes.later(player, 3, () => { // t2279
-          Scenes.fade(player, false);
+        Held.moved(hold);
+        Held.step(hold, 3, () => { // t2279
+          Held.fade(hold, false);
           resume();
+          Held.free(hold); // Gabriela's line: 15488 is set as it goes, however it does (f46dc501 t5201, walked off)
         });
       });
     };
+  }
+
+  /**
+   * The lighting or the castle scene broken off (Ours): before the fire has caught nothing has changed; after it the tithe
+   * is set up as the scene's last line would have, and a player still in the castle copy comes back to the furnace.
+   */
+  function castleCutShort(player, logout) {
+    const lit = varbit(player, VARBIT.FURNACE) === 3;
+    if (!logout) {
+      common.anim(player, -1);
+      const scene = Scenes.get(player);
+      if (scene?.name === "castle-drakan") {
+        const inside = standsIn(scene.area, player);
+        endScene(player, "castle-drakan");
+        if (inside && !taken(player)) player.moveTo(tile(...CASTLE.exit));
+      } else if (lit && stage(player) === STAGE.FURNACE_LIT) {
+        Scenes.controls(player, false);
+        const here = player.getLocation();
+        if (!taken(player) && here.getX() >> 6 === CASTLE.exit[0] >> 6 && here.getY() >> 6 === CASTLE.exit[1] >> 6) player.getPacketSender().sendSong?.(MUSIC_BURGH);
+      }
+    }
+    if (!lit) return;
+    if (stage(player) === STAGE.FURNACE_LIT) startTithe(player);
+    state.set(player, VARBIT.VAMPYRE_AGGRESSION, 1);
   }
 
   function endScene(player, name) {
@@ -313,18 +334,35 @@ module.exports = function attachTithe(context) {
     common.play(player, NPC.GADDERANKS, V.ALL_THREE, (steps) => steps.slice(0, 2), PAGE, npc);
   }
 
+  /** Ours: a challenge broken off before the fight has begun leaves the tithe as it was; talking to Gadderanks starts it again. */
+  function challengeCutShort(player, logout) {
+    challengePhase.delete(player);
+    if (logout) return;
+    if (fights.has(player)) endScene(player, "store-fight");
+    else Scenes.controls(player, false);
+  }
+
   /** The challenge line opens with the fade (t2347); the copy loads four ticks on and the line comes again (t2352). */
   function challengeShown(player) {
-    Scenes.fade(player, true);
-    Scenes.later(player, 1, () => Scenes.controls(player, true)); // t2348 minimap off
-    Scenes.later(player, 4, () => openFight(player, false)); // t2351
-    Scenes.later(player, 5, () => { // t2352
-      if (!fights.has(player)) return;
+    const hold = Held.begin(player, (logout) => challengeCutShort(player, logout));
+    if (!hold) return;
+    Held.follow(hold, () => {}); // the line about to show
+    Held.fade(hold, true);
+    Held.step(hold, 1, () => Scenes.controls(player, true)); // t2348 minimap off
+    Held.step(hold, 4, () => { // t2351
+      openFight(player, false);
+      Held.moved(hold);
+    });
+    Held.step(hold, 5, () => { // t2352
       state.advance(player, STAGE.FIGHT);
-      Scenes.fade(player, false);
+      Held.fade(hold, false);
       Scenes.controls(player, false);
+      Held.finish(hold);
       challengePhase.set(player, "reprise");
-      common.play(player, NPC.GADDERANKS, V.ALL_THREE, (steps) => steps.slice(0, 2));
+      // The fight starts as this line goes, however it does.
+      const line = Held.begin(player, (logout) => !logout && juvinatesAttack(player));
+      Held.follow(line, () => common.play(player, NPC.GADDERANKS, V.ALL_THREE, (steps) => steps.slice(0, 2), PAGE));
+      Held.free(line);
     });
   }
 
@@ -332,14 +370,23 @@ module.exports = function attachTithe(context) {
   function challengeAction(event) {
     const { player } = event;
     event.handled = true;
-    event.end = true;
     const phase = challengePhase.get(player);
+    const hold = Held.get(player);
+    if (phase === "challenge" && hold) {
+      event.wait = () => {}; // continued before the copy is there: the scene goes on
+      return;
+    }
     challengePhase.delete(player);
-    if (phase !== "reprise") return;
-    // t2357: the juvinates attack a tick after the line closes.
-    Scenes.later(player, 1, () => {
-      const fight = fights.get(player);
-      if (!fight) return;
+    event.end = true;
+    if (phase === "reprise" && hold) Held.breakOff(hold);
+  }
+
+  /** t2357: the juvinates attack a tick after the challenge closes. */
+  function juvinatesAttack(player) {
+    challengePhase.delete(player);
+    const fight = fights.get(player);
+    if (!fight) return;
+    Scenes.later(fight.scene, 1, () => {
       for (const juvinate of fight.juvinates) if (juvinate.isRegistered?.()) juvinate.getCombat().attack(player);
     });
   }
@@ -377,7 +424,7 @@ module.exports = function attachTithe(context) {
     } else {
       for (const [at, face] of [[FIGHT.juvinate1, FIGHT.juvinate1Face], [FIGHT.juvinate2, FIGHT.juvinate2Face]]) {
         const juvinate = addActor(fight, at === FIGHT.juvinate1 ? NPC.JUVINATE_FIGHT_1 : NPC.JUVINATE_FIGHT_2, at, face);
-        if (juvinate) fight.juvinates.push(juvinate);
+        if (juvinate) fight.juvinates.push(common.fighter(juvinate));
       }
     }
     addActor(fight, NPC.WISKIT_FIGHT, FIGHT.wiskit, FIGHT.wiskitFace);
@@ -463,7 +510,7 @@ module.exports = function attachTithe(context) {
     state.advance(player, STAGE.VELIAF_ARRIVED);
     const veliaf = addActor(fight, NPC.VELIAF_RESCUE, FIGHT.veliafSpawn, FIGHT.veliafFace);
     if (!veliaf) return;
-    fight.veliaf = veliaf;
+    fight.veliaf = common.fighter(veliaf, VELIAF_FIGHTS);
     veliaf.setScriptedMovement?.(true);
     veliaf.setHitpointsLocked?.(true); // Ours: he takes hits but never falls
     Scenes.later(scene, 1, () => { // t2421
@@ -551,19 +598,24 @@ module.exports = function attachTithe(context) {
     event.handled = true;
     event.end = true;
     const text = String(event.text ?? "");
-    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
-      new ActionDialogue(0, { execute: () => StatementDialogue.send(player, text, false) }, true)));
-    Scenes.fade(player, true);
-    Scenes.later(player, 1, () => Scenes.controls(player, true)); // t2596 minimap off
-    Scenes.later(player, 4, () => { // t2599
+    // Ours: broken off before 280, Gadderanks still lies there to be talked to; after it, his hammer waits with Aurel.
+    const hold = Held.begin(player, (logout) => !logout && Scenes.controls(player, false));
+    if (!hold) return;
+    Held.show(hold, () => StatementDialogue.send(player, text, false));
+    Held.fade(hold, true);
+    Held.step(hold, 1, () => Scenes.controls(player, true)); // t2596 minimap off
+    Held.step(hold, 4, () => { // t2599
       const fight = fights.get(player);
       if (fight) fight.finished = true;
       state.advance(player, STAGE.GADDERANKS_DEAD);
       state.set(player, VARBIT.BLOOD_TITHE, 2);
+      const at = Scenes.toSource(player); // out where they stood (f46dc501 t5688)
       endScene(player, "store-fight");
-      player.moveTo(tile(...FIGHT.leave));
-      Scenes.later(player, 1, () => { // t2600
-        Scenes.fade(player, false);
+      player.moveTo(at);
+      Held.moved(hold);
+      Held.step(hold, 1, () => { // t2600
+        Held.fade(hold, false);
+        Held.finish(hold);
         common.mesbox(player, text, handOverHammer);
       });
     });
@@ -589,24 +641,20 @@ module.exports = function attachTithe(context) {
     const { player } = event;
     if (!varbit(player, VARBIT.WARHAMMER_GIVEN)) {
       event.handled = true; // Ours: no box for a hammer still waiting with Aurel
+      player.sendMessage(NO_SPACE);
       return;
     }
     event.box = { items: [ITEM.GADDERHAMMER] }; // t2610
   }
 
-  /** The lost-hammer page's purchase (6qLnJV). */
+  /** The lost-hammer page's purchase (6qLnJV; rsprox.net 3060 t3665-3669): his box and thanks, and with a full pack the hammer on the floor. */
   function buyHammer(event) {
     const { player } = event;
     event.handled = true;
-    const inventory = player.getInventory();
-    if (inventory.getAmount(ITEM.COINS) < HAMMER_PRICE) return;
-    // Ours: a full bag with more coins than the price keeps them (the old plugin's check).
-    if (common.freeSlots(player) < 1 && inventory.getAmount(ITEM.COINS) > HAMMER_PRICE) {
-      player.sendMessage("You don't have enough inventory space.");
-      return;
-    }
-    inventory.deleteNumber(ITEM.COINS, HAMMER_PRICE);
-    inventory.adds(ITEM.GADDERHAMMER, 1);
+    if (!common.held(player, ITEM.COINS, HAMMER_PRICE)) return;
+    player.getInventory().deleteNumber(ITEM.COINS, HAMMER_PRICE);
+    common.give(player, ITEM.GADDERHAMMER);
+    event.steps = [{ type: "message", id: STEP.HAMMER_SOLD, text: "Aurel sells you Gadderanks' Warhammer." }, { npc: "Thanks for your business!" }];
   }
 
   // ---------------------------------------------------------------------------
@@ -619,12 +667,14 @@ module.exports = function attachTithe(context) {
     event.handled = true;
     event.end = true;
     const text = String(event.text ?? "");
-    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
-      new ActionDialogue(0, { execute: () => StatementDialogue.send(player, text, false) }, true)));
-    Scenes.fade(player, true);
-    Scenes.later(player, 2, () => state.set(player, VARBIT.BLOOD_TITHE, 3));
-    Scenes.later(player, 3, () => {
-      Scenes.fade(player, false);
+    const hold = Held.begin(player);
+    if (!hold) return;
+    Held.show(hold, () => StatementDialogue.send(player, text, false));
+    Held.fade(hold, true);
+    Held.step(hold, 2, () => state.set(player, VARBIT.BLOOD_TITHE, 3));
+    Held.step(hold, 3, () => {
+      Held.fade(hold, false);
+      Held.finish(hold);
       common.mesbox(player, text);
     });
   }
@@ -644,7 +694,9 @@ module.exports = function attachTithe(context) {
     }
     if (npcId !== NPC.GADDERANKS || now < STAGE.GADDERANKS || now >= STAGE.GADDERANKS_DEAD) return false;
     if (now === STAGE.GADDERANKS) {
-      common.play(player, npcId, V.GADDERANKS, undefined, PAGE, npc);
+      // All three spoken to: his challenge again, when the first one was broken off (Ours).
+      if (TITHE_CHATS.every((id) => varbit(player, id) === 1)) challenge(player, npc);
+      else common.play(player, npcId, V.GADDERANKS, undefined, PAGE, npc);
       return true;
     }
     if (Scenes.get(player)) return true;
@@ -689,8 +741,10 @@ module.exports = function attachTithe(context) {
       common.play(player, npcId, V.CITIZENS, undefined, PAGE, npc);
       return true;
     }
-    if (!varbit(player, VARBIT.WARHAMMER_GIVEN) && giveHammer(player)) {
-      // Ours: the hammer that waited for a free slot, handed over with the capture's lines (t2605-t2610).
+    if (!varbit(player, VARBIT.WARHAMMER_GIVEN)) {
+      // Ours: the hammer that waited for a free slot, handed over with the capture's lines (t2605-t2610). Without one it
+      // waits on; it is never the one Aurel sells.
+      giveHammer(player);
       const steps = aftermathSteps();
       common.play(player, npcId, V.ALL_THREE, () => steps.slice(passesAwayIndex(steps) + 1), PAGE, npc);
       return true;
@@ -704,7 +758,7 @@ module.exports = function attachTithe(context) {
   function talkCitizen(event) {
     const { player, npcId, npc } = event;
     const now = stage(player);
-    if (now < STAGE.FURNACE_LIT || now >= STAGE.GADDERANKS_DEAD) return false;
+    if (!common.townsperson(event) || now < STAGE.FURNACE_LIT || now >= STAGE.GADDERANKS_DEAD) return false;
     common.play(player, npcId, V.CITIZENS, undefined, PAGE, npc);
     return true;
   }
@@ -728,7 +782,11 @@ module.exports = function attachTithe(context) {
         else if (speaker === "Gabriela") {
           event.speakerId = NPC.GABRIELA;
           // t2282: vampyre_aggression on the line's continue.
-          event.after = () => state.set(player, VARBIT.VAMPYRE_AGGRESSION, 1);
+          event.after = () => {
+            const hold = Held.get(player);
+            if (hold) Held.breakOff(hold); // sets it
+            else state.set(player, VARBIT.VAMPYRE_AGGRESSION, 1);
+          };
         }
         if (startsWith(event, "It seems you have a fresh appointment")) event.before = () => startTithe(player);
         return;
@@ -745,6 +803,7 @@ module.exports = function attachTithe(context) {
         if (startsWith(event, "I've had enough of you poking")) {
           event.speakerId = NPC.GADDERANKS;
           if (challengePhase.get(player) === "challenge") event.before = () => challengeShown(player);
+          else event.expression = REPRISE_HEAD;
           return;
         }
         if (speaker === "Gadderanks") event.speakerId = NPC.GADDERANKS_WOUNDED;
@@ -786,6 +845,9 @@ module.exports = function attachTithe(context) {
       case STEP.HAMMER_BOUGHT:
         buyHammer(event);
         return;
+      case STEP.HAMMER_SOLD:
+        event.box = { items: [ITEM.GADDERHAMMER] };
+        return;
       case STEP.VELIAF_LEAVES:
         if (varbit(player, VARBIT.BLOOD_TITHE) === 2) veliafLeaves(event);
         return;
@@ -813,7 +875,6 @@ module.exports = function attachTithe(context) {
 
   function sceneEnded(player, scene, logout) {
     if (scene.name === "castle-drakan") {
-      if (!logout) Scenes.restoreTabs(player);
       // Ours: a scene cut short (logout) still leaves the tithe set up, as its last line would have.
       if (stage(player) < STAGE.GADDERANKS) {
         startTithe(player);
@@ -838,7 +899,6 @@ module.exports = function attachTithe(context) {
   function handleLogout({ player }) {
     if (!player) return;
     Scenes.cancel(player);
-    lighting.delete(player);
     resolveUnplayedCastle(player);
   }
 
@@ -871,5 +931,5 @@ module.exports = function attachTithe(context) {
   api.onNpcBeforeDeath(handleBeforeDeath);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:line", handleLine);
-  api.onCustomEvent("npc-dialogue:action", handleAction);
+  api.onCustomEvent("npc-dialogue:action", guarded(handleAction));
 };

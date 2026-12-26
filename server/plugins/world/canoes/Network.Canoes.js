@@ -397,8 +397,10 @@ function shape({ player, object }) {
 /** The carving animation with this axe in hand: the cache names it after the one the axe chops with. */
 function carvingSequence(axe) {
   const name = core.CacheDefinitions.getSeqName(axe.animationId)?.replace("woodcutting", "canoeing_carve");
-  // Ours: the cache has none with the Trailblazer Reloaded Dragon axe (or), so it carves with the first Trailblazer axe's.
-  return core.CacheDefinitions.getSeqId(name) ?? core.CacheDefinitions.getSeqId(name?.replace("_reloaded", ""));
+  // Ours: of the four Trailblazer axes (or) the cache has the ordinary carving only with the first Dragon one, so the others
+  // use it. Its brut_human_canoeing_carve_* (11818-11820) hold the others, in the pose of the barbarian pyre ship.
+  return core.CacheDefinitions.getSeqId(name)
+    ?? core.CacheDefinitions.getSeqId(name?.replace(/trailblazer(_reloaded)?_axe(_no_infernal)?$/, "trailblazer_axe_no_infernal"));
 }
 
 function carve(player, station, type) {
@@ -524,11 +526,19 @@ function arrive(player, job, to, type) {
   player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, `You arrive at ${to.name}.<br>Your canoe sinks into the water after the hard journey.`);
   const sinkId = core.CacheDefinitions.getLocId(`canoeing_${["log", "dugout", "catamaran", "waka"][type.id - 1]}_sinking`);
   const [x, y, face] = to.sink;
-  const sinking = new core.GameObject(sinkId, new core.Location(x, y, 0), 10, face);
-  player.getPacketSender().sendObject(sinking);
+  // A shared world loc for its three ticks: live shows another player's log sinking (rsprox 1723, Lumbridge 3239,3240, ticks 9317-9320).
+  const at = new core.Location(x, y, 0);
+  const sinking = new core.GameObject(sinkId, at, 10, face, null);
+  // A later arrival replaces the slot in place, so a nearby player who was away for the swap still gets the earlier canoe's removal on return.
+  const previous = core.ObjectManager.objectsAt(at).find((object) =>
+    object.getType() === sinking.getType() && object.getOwner() === sinking.getOwner() && object.getPrivateArea() === sinking.getPrivateArea());
+  if (previous) core.ObjectManager.replaceInPlace(previous, sinking);
+  else core.ObjectManager.register(sinking, true);
   player.getPacketSender().sendSound(ARRIVAL_SOUND, 1, 0);
   core.TaskManager.submit(new core.CountdownTask({}, 3, () => {
-    if (player.isRegistered()) player.getPacketSender().sendObjectRemoval(sinking);
+    // A later arrival at the same station replaced this loc and owns its own countdown; removing it here
+    // would take down the other player's canoe early.
+    if (core.World.getObjects().includes(sinking)) core.ObjectManager.deregister(sinking, true);
   }));
 }
 

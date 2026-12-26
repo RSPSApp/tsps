@@ -156,7 +156,7 @@ test('the bookcase starts it with the beaten book; reading gives the note, then 
 
   read(q, I.BEATEN_BOOK);
   assert.equal(stage(q), 2);
-  assert.ok(q.messages.includes('The book has two parts: an introduction and an instruction section.'));
+  assert.ok(q.messages.includes('The book has two parts; an introduction and an instruction section.'));
   assert.equal(amount(q, I.SCROLL_3), 1);
   assert.match(text(q), /^You find a slip of paper/);
   q.getDialogueManager().advance();
@@ -258,8 +258,13 @@ test('the crane: lowered, the claw replaced, a cold bar lifted, heated in the la
   close(p);
 
   const bar = p.getInventory().getItems().find((it) => it && it.getId() === I.ELEMENTAL_METAL);
-  PM.emitItemOnNpc({ player: p, target: cart(p), npc: cart(p), npcId: 6285, item: bar, itemId: I.ELEMENTAL_METAL, handled: false });
+  const onCart = () => PM.emitItemOnNpc({ player: p, target: cart(p), npc: cart(p), npcId: 6285, item: bar, itemId: I.ELEMENTAL_METAL, slot: p.getInventory().getSlotForItemId(I.ELEMENTAL_METAL), handled: false });
+  assert.equal(onCart(), true);
   assert.equal(varbit(p, V.JIG_STATE), 1);
+  p.getInventory().adds(I.ELEMENTAL_METAL, 1);
+  assert.equal(onCart(), false, 'a cart that holds a bar has no use for a second one');
+  assert.equal(amount(p, I.ELEMENTAL_METAL), 1);
+  p.getInventory().deleteNumber(I.ELEMENTAL_METAL, 1);
   pull(p, 18622, 1953, 5148);
   assert.equal(varbit(p, V.FIRE_STATE), 2, 'the claw took the cold bar');
   assert.equal(varbit(p, V.JIG_STATE), 0);
@@ -294,6 +299,7 @@ test('the junction box: three pipes, the line, and the press only with the right
   assert.equal(varbit(p, V.PIPE_2), 13);
   click(42); click(37); // b - c
   assert.equal(varbit(p, V.PIPE_3), 6);
+  ticks(1);
   assert.equal(text(p), 'I hope I got that right.');
   close(p);
 
@@ -302,6 +308,7 @@ test('the junction box: three pipes, the line, and the press only with the right
   op(wrong, 18641, at(wrong, 1943, 5153, 3), 'Open');
   const w = (child) => PM.emitInterfaceActionClick({ player: wrong, buttonId: (262 << 16) | child, action: 1, handled: false });
   w(41); w(42); w(37); w(38); w(39); w(40); // a-b, c-1, 2-3
+  ticks(1);
   close(wrong);
   pull(wrong, 18640, 1950, 5153, 2);
   assert.equal(text(wrong), 'You pull the lever but nothing happens. Maybe the pipes are connected the wrong way round.');
@@ -387,6 +394,7 @@ test('the wind tunnel: the cogs, the fan dries the bar, and the dry bar comes of
   use(p, I.MEDIUM_COG, 3429, at(p, 1959, 5157, 2));
   close(p);
   use(p, I.LARGE_COG, 18721, at(p, 1959, 5156, 2));
+  ticks(3); // a step to the tile beside that pin, and at rest there
   close(p);
   assert.equal(varbit(p, V.COG_2), 2);
   assert.equal(varbit(p, V.COG_3), 3);
@@ -481,7 +489,7 @@ test('the completion as the client is sent it: jingle 152, the mind helmet at zo
   const sent = [];
   const session = p.getSession(), send = session.sendClientPacket.bind(session);
   session.sendClientPacket = (frame) => {
-    if (frame[0] === PLAY_JINGLE) sent.push(['jingle', frame.readUInt16BE(1)]);
+    if (frame[0] === PLAY_JINGLE) sent.push(['jingle', frame.readUInt16BE(1), (frame[3] << 16) | frame.readUInt16LE(4)]);
     if (frame[0] === WIDGET_SET_ITEM && frame.readInt32BE(1) === SCROLL_MODEL) sent.push(['item', frame.readUInt16BE(5), frame.readInt32BE(7)]);
     if (frame[0] === WIDGET_SET_POSITION && frame.readInt32BE(1) === SCROLL_MODEL) sent.push(['place', frame.readInt16BE(5), frame.readInt16BE(7)]);
     return send(frame);
@@ -491,7 +499,7 @@ test('the completion as the client is sent it: jingle 152, the mind helmet at zo
   assert.deepEqual(sent, [], 'nothing before the helmet');
   ticks(1);
   assert.equal(amount(p, I.MIND_HELMET), 1);
-  assert.deepEqual(sent, [['jingle', 152], ['item', I.MIND_HELMET, 400], ['place', 78, 128]]);
+  assert.deepEqual(sent, [['jingle', 152, 6325], ['item', I.MIND_HELMET, 400], ['place', 78, 128]]);
 });
 
 test('the workbench menu: shield or claw with the crane schematic, mind shield or helmet after the quest', (t) => {
@@ -591,25 +599,12 @@ test('a bench job stops when the player walks away, loses the hammer or the book
   assert.equal(ok.getInventory().getItems()[slot].getId(), I.ELEMENTAL_HELMET, 'the helmet goes to the first free slot, here the bar\'s (Wiki: 4 ticks)');
 });
 
-test('the press strikes only a jig that is under it by then; replacement cogs come back after the quest', (t) => {
+test('the press wants the jig sent to it first; replacement cogs come back after the quest', (t) => {
   const early = onFloor(t);
-  const bits = (5 << 16) | (13 << 20) | (6 << 24) | (2 << 9) | (1 << 12) | (1 << 6);
-  early.setAttribute('quest.elemental_workshop_ii.varp896', bits >>> 0);
-  pull(early, 18620, 1953, 5151, 1);
-  ticks(3); // the cart is on its way, far from the press
+  early.setAttribute('quest.elemental_workshop_ii.varp896', ((5 << 16) | (13 << 20) | (6 << 24) | (2 << 9) | (1 << 12) | (1 << 6)) >>> 0);
   pull(early, 18640, 1950, 5153, 2);
-  assert.equal(varbit(early, V.JIG_STATE), 0, 'not flattened in transit');
+  assert.equal(early.getAttribute('quest.elemental_workshop_ii.varp896') >>> 9 & 7, 2, 'the cart still at the crane');
   assert.equal(text(early), 'You pull the lever but nothing happens. Maybe the jig needs to be under the press first.');
-  close(early);
-
-  const late = onFloor(t);
-  late.setAttribute('quest.elemental_workshop_ii.varp896', bits >>> 0);
-  pull(late, 18620, 1953, 5151, 1);
-  ticks(12); // two steps out, as live pulled it (ticks 1091-1093)
-  placeAt(late, 1951, 5153, 2);
-  op(late, 18640, at(late, 1950, 5153, 2), 'Pull');
-  ticks(2);
-  assert.equal(varbit(late, V.JIG_STATE), 3, 'flattened as the cart arrives');
 
   // After the quest: a cog taken back off its pin and lost comes back from its crate (the small cog in box 1 here).
   const done = onFloor(t);

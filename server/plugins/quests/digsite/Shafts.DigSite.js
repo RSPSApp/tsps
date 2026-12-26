@@ -341,11 +341,12 @@ function handleItemOnNpc(event) {
   const targetId = event.npcId ?? npc?.getId?.();
   const I = items();
   if (itemId === I.INVITATION_LETTER && WORKMAN_NPC_IDS.has(targetId)) {
+    const given = S.stageOf(player) >= STAGE.SHAFTS;
+    if (!given && (S.stageOf(player) !== STAGE.TALISMAN || !expertLetterGiven(player))) return;
     event.handled = true;
-    if (S.stageOf(player) >= STAGE.SHAFTS) {
+    if (given) {
       return play(player, targetId, "making-a-discovery-talking-to-terry-again-using-a-second-invitation-on-a-workman", { npc });
     }
-    if (S.stageOf(player) !== STAGE.TALISMAN || !expertLetterGiven(player)) return;
     if (!S.takeOne(player, I.INVITATION_LETTER)) return;
     S.setStage(player, STAGE.SHAFTS);
     return play(player, targetId, "making-a-discovery-talking-to-terry-again-giving-a-workman-the-invitation", { npc });

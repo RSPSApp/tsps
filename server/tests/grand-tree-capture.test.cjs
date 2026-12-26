@@ -573,9 +573,8 @@ test("the scroll shows the Daconia rock at live's zoom and position, and plays l
   h.ticks(f, 3);
   const MODEL = (153 << 16) | 5;
   const sent = (packet) => packets.filter((p) => p.equals(Buffer.from(packet))).length;
-  // Any jingle: the same packet but for its two id bytes.
-  const [jingle, other] = [encodePlayJingle(153, 0), encodePlayJingle(0xff00, 0)].map((p) => Buffer.from(p));
-  const jingles = packets.filter((p) => p.length === jingle.length && p.every((byte, i) => byte === jingle[i] || jingle[i] !== other[i]));
+  const jingle = Buffer.from(encodePlayJingle(153, 9955));
+  const jingles = packets.filter((p) => p[0] === jingle[0]);
   assert.deepEqual([sent(jingle), jingles.length], [1, 1], "jingle 153 and no other");
   assert.equal(sent(encodeWidgetSetItem(MODEL, I.DACONIA_ROCK, 400)), 1, "the rock at zoom 400");
   assert.equal(sent(encodeWidgetSetPosition(MODEL, 78, 128)), 1, "placed at 78,128");

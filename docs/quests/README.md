@@ -5,7 +5,7 @@ Every quest the server registers, with the latest result recorded in its page he
 test a quest is in [server/docs/agents/quest-testing.md](https://github.com/RSPSApp/tsps/blob/main/server/docs/agents/quest-testing.md);
 how to record the result is in [_template/README.md](_template/README.md).
 
-202 quests · ✅ passed: 17 · ⚠️ passed with issues: 21 · 🔄 in progress: 15 · ❌ failed: 0 · 🔁 needs recheck: 101 · untested: 48
+202 quests · ✅ passed: 17 · ⚠️ passed with issues: 21 · 🔄 in progress: 16 · ❌ failed: 0 · 🔁 needs recheck: 101 · untested: 47
 
 "Needs recheck" means the quest's plugin has changed since the commit its result was proven on.
 
@@ -162,7 +162,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [The Birds and the Wasps](the-birds-and-the-wasps/README.md) | 🔁 needs recheck | 2026-12-15 | agent | claude-opus-5-5 |  |
 | [The Blood Moon Rises](the-blood-moon-rises/README.md) | untested |  |  |  |  |
 | [The Corsair Curse](the-corsair-curse/README.md) | 🔁 needs recheck | 2026-12-08 | agent | claude-opus-5-5 | 3 |
-| The Curse of Arrav | untested |  |  |  |  |
+| [The Curse of Arrav](curse-of-arrav/README.md) | 🔄 in progress |  | agent | claude-opus-5-6 | 25 |
 | [The Depths of Despair](the-depths-of-despair/README.md) | ✅ passed | 2026-10-23 | agent |  |  |
 | [The Dig Site](the-dig-site/README.md) | 🔁 needs recheck | 2026-11-28 | agent | claude-sonnet-5-5 | 3 |
 | [The Enchanted Key](the-enchanted-key/README.md) | 🔁 needs recheck | 2026-11-28 | agent | claude-opus-5-5 |  |
@@ -179,7 +179,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [The Giant Dwarf](giant-dwarf/README.md) | untested |  |  |  | 1 |
 | [The Golem](the-golem/README.md) | 🔄 in progress | 2026-11-24 | agent | claude-opus-5-5 |  |
 | [The Grand Tree](grand-tree/README.md) | 🔁 needs recheck | 2026-10-29 | agent | claude-haiku-5-5 | 4 |
-| [The Great Brain Robbery](great-brain-robbery/README.md) | untested |  |  |  |  |
+| [The Great Brain Robbery](great-brain-robbery/README.md) | 🔄 in progress |  | agent | claude-opus-5-6 |  |
 | [The Hand in the Sand](hand-in-the-sand/README.md) | untested |  |  |  |  |
 | [The Heart of Darkness](the-heart-of-darkness/README.md) | untested |  |  |  |  |
 | [The Ides of Milk](the-ides-of-milk/README.md) | 🔁 needs recheck | 2026-12-05 | agent | claude-opus-5-5 |  |
@@ -192,7 +192,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [The Ribbiting Tale of a Lily Pad Labour Dispute](the-ribbiting-tale-of-a-lily-pad-labour-dispute/README.md) | 🔁 needs recheck | 2026-12-02 | agent | claude-sonnet-5-5 | 2 |
 | [The Slug Menace](the-slug-menace/README.md) | untested |  |  |  |  |
 | [The Tourist Trap](the-tourist-trap/README.md) | untested |  |  |  |  |
-| [The Writing's on the Wall](writings-on-the-wall/README.md) | 🔄 in progress |  | agent | claude-sonnet-5-5 | 9 |
+| [The Writing's on the Wall](writings-on-the-wall/README.md) | 🔄 in progress |  | agent | claude-opus-5-6 | 12 |
 | Throne of Miscellania | untested |  |  |  |  |
 | [Tower of Life](tower-of-life/README.md) | untested |  |  |  |  |
 | [Tree Gnome Village](tree-gnome-village/README.md) | 🔁 needs recheck | 2026-10-29 | agent | grok-4.7 |  |

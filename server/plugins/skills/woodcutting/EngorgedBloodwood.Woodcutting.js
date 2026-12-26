@@ -294,6 +294,11 @@ function restore({ player }) {
   if (isDraining(player)) sendVarbit(player, DRAINING_VARBIT, 1);
 }
 
+/** The long home teleport can't be cast at work here, as at any tree. */
+function refuseHomeTeleport(cast) {
+  if (sessions.has(cast.player)) cast.refused = true;
+}
+
 /** The player did something else, or left. */
 function interrupted({ player }) {
   stop(player, false);
@@ -327,6 +332,7 @@ function attach(pluginApi, woodcutting) {
   pluginApi.onItemOnItem(SAP_NAME, LETVEK_NAME, offerSap);
   pluginApi.onCanBankItem(refuseBanking);
   pluginApi.onCustomEvent("player:interaction-cleared", interrupted);
+  pluginApi.onCustomEvent("home-teleport:cast", refuseHomeTeleport);
   pluginApi.onCustomEvent("player:emote", interrupted);
   pluginApi.onCustomEvent("level-up:popup-opened", pauseAtLevelUp);
   pluginApi.onPlayerDisconnect(interrupted);

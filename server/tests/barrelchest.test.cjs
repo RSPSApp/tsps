@@ -15,28 +15,22 @@ const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { NpcDefinitionLoader } = require("../dist/game/definition/loader/impl/NpcDefinitionLoader");
 const { PluginManager } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
-const runtime = require("../plugins/quests/QuestRuntime");
 const { _test } = require("../plugins/quests/quests/Barrelchest.GreatBrainRobbery");
 const core = PluginManager.getCoreApi();
 
 const { drainedSkill, stuck, STUCK_TICKS, EARTHQUAKE_MAX_HIT, ANIMATION, DRAIN } = _test;
 const BARRELCHEST = 600;
-const MI_GOR = 547;
-const STAGE_BOSS = 18;
+/** Where he stands after his first step out of the wall (RSProx 20261225T122747-4522a0d tick 3522). */
+const NAVE = { x: 3815, y: 2843 };
 /** The tile just inside the monastery's west door, the Wiki's entrance safespot. */
 const ENTRANCE = { x: 3806, y: 2844 };
-
-let api = null;
-let quest = null;
 
 before(async () => {
   await CachePipeline.initialize(require("node:path").resolve(__dirname, ".."));
   new NpcDefinitionLoader().load();
   core.RegionManager.init();
   core.RegionManager.loadMapFiles(3815, 2844);
-  api = PluginManager.createApi("GreatBrainRobberyTest");
-  require("../plugins/quests/quests/GreatBrainRobbery.Quest")(api);
-  quest = runtime.getRegisteredQuests().findLast((entry) => entry.key === "great_brain_robbery");
+  require("../plugins/quests/quests/GreatBrainRobbery.Quest")(PluginManager.createApi("GreatBrainRobberyTest"));
 });
 
 function makePlayer(t, at) {
@@ -58,11 +52,8 @@ function makePlayer(t, at) {
   return player;
 }
 
-/**
- * The player at `playerAt` and NPC 600 with its south-west tile at `npcAt`, or, with `viaQuest`,
- * the Barrelchest the quest spawns when the player confronts Mi-Gor at stage 18.
- */
-function scene(t, { playerAt, npcAt = null, viaQuest = false, random = 0 }) {
+/** The player at `playerAt` and NPC 600 with its south-west tile at `npcAt`. */
+function scene(t, { playerAt, npcAt, random = 0 }) {
   let cycle = 1000;
   t.mock.method(core.World, "getProcessCycle", () => cycle);
   t.mock.method(Math, "random", () => random);
@@ -70,15 +61,8 @@ function scene(t, { playerAt, npcAt = null, viaQuest = false, random = 0 }) {
   t.mock.method(core.TaskManager, "submit", (task) => { task.setRunning(true); tasks.push(task); });
 
   const player = makePlayer(t, playerAt);
-  let npc;
-  if (viaQuest) {
-    quest.setStage(player, STAGE_BOSS);
-    api.emitCustomEvent("npc-dialogue:action", { player, npcId: MI_GOR, stepId: "ib-nyK" });
-    npc = [...core.World.getNpcs()].find((each) => each?.getId() === BARRELCHEST && each.getOwner?.() === player);
-    assert.ok(npc, "confronting Mi-Gor spawns the Barrelchest");
-  } else {
-    npc = core.NPC.create(BARRELCHEST, new core.Location(npcAt.x, npcAt.y, 0));
-  }
+  const npc = core.NPC.create(BARRELCHEST, new core.Location(npcAt.x, npcAt.y, 0));
+  npc.setSpawnPosition(new core.Location(3812, 2843, 0)); // as in the quest
   npc.isRegistered = () => true;
   npc.setNeedsPlacement(false);
   npc.setHitpoints(5000);
@@ -102,7 +86,6 @@ function scene(t, { playerAt, npcAt = null, viaQuest = false, random = 0 }) {
     if (combat.hasPendingWork()) combat.postMovementProcess();
   }
   t.after(() => {
-    if (viaQuest) PluginManager.removeNpc(npc);
     core.World.unregisterNpcPosition(npc);
     core.World.unregisterPlayerPosition(player);
   });
@@ -143,28 +126,43 @@ test("the stall count starts again when either side steps or melee reaches", () 
 });
 
 test("the quest's Barrelchest swings its anchor, turning prayers off and draining prayer and Defence", (t) => {
-  // Beside his west side in the nave. Math.random 0: every roll is its lowest, so no damage.
-  const s = scene(t, { playerAt: { x: 3813, y: 2844 }, npcAt: { x: 3814, y: 2843 } });
+  // Beside his west side in the nave. Math.random near 1: every roll is its highest.
+  const s = scene(t, { playerAt: { x: 3813, y: 2844 }, npcAt: { x: 3814, y: 2843 }, random: 0.999 });
   core.PrayerHandler.activatePrayerPrayerId(s.player, core.PrayerHandler.PROTECT_FROM_MELEE);
   assert.equal(core.PrayerHandler.isActivated(s.player, core.PrayerHandler.PROTECT_FROM_MELEE), true);
   s.npc.getCombat().attack(s.player);
   for (let i = 0; i < 10 && s.player.getSkillManager().getCurrentLevel(core.Skill.DEFENCE) === 99; i++) s.tick();
   assert.ok(s.swings() >= 1, "the anchor animation (5894), not the definition's");
-  assert.equal(s.slams(), 0, "no slam in melee reach");
+  assert.equal(s.slams(), 0, "a swing first");
   assert.equal(s.player.getPrayerActive().some(Boolean), false, "every prayer off");
   const skills = s.player.getSkillManager();
-  assert.equal(skills.getCurrentLevel(core.Skill.PRAYER), 99 - DRAIN.prayer);
-  assert.equal(skills.getCurrentLevel(core.Skill.DEFENCE), 99 - DRAIN.stat);
+  assert.equal(skills.getCurrentLevel(core.Skill.PRAYER), 99 - DRAIN.swing.prayer);
+  assert.equal(skills.getCurrentLevel(core.Skill.DEFENCE), 99 - DRAIN.swing.stat[1]);
   assert.equal(skills.getCurrentLevel(core.Skill.ATTACK), 99);
 });
 
-test("at Defence 1 the anchor drains Attack instead", (t) => {
+test("beside the player every fourth attack is the slam, which drains more and leaves the prayers on", (t) => {
   const s = scene(t, { playerAt: { x: 3813, y: 2844 }, npcAt: { x: 3814, y: 2843 } });
+  const prayer = () => s.player.getSkillManager().getCurrentLevel(core.Skill.PRAYER);
+  s.npc.getCombat().attack(s.player);
+  for (let i = 0; i < 30 && s.swings() < 3; i++) s.tick();
+  s.ticks(2);
+  core.PrayerHandler.activatePrayerPrayerId(s.player, core.PrayerHandler.PROTECT_FROM_MELEE);
+  const before = prayer();
+  for (let i = 0; i < 10 && s.slams() === 0; i++) s.tick();
+  s.tick();
+  assert.deepEqual([s.swings(), s.slams()], [3, 1]);
+  assert.equal(before - prayer(), DRAIN.slam.prayer);
+  assert.equal(core.PrayerHandler.isActivated(s.player, core.PrayerHandler.PROTECT_FROM_MELEE), true);
+});
+
+test("at Defence 1 the anchor drains Attack instead", (t) => {
+  const s = scene(t, { playerAt: { x: 3813, y: 2844 }, npcAt: { x: 3814, y: 2843 }, random: 0.999 });
   const skills = s.player.getSkillManager();
   skills.setCurrentLevel(core.Skill.DEFENCE, 1);
   s.npc.getCombat().attack(s.player);
   for (let i = 0; i < 10 && skills.getCurrentLevel(core.Skill.ATTACK) === 99; i++) s.tick();
-  assert.equal(skills.getCurrentLevel(core.Skill.ATTACK), 99 - DRAIN.stat);
+  assert.equal(skills.getCurrentLevel(core.Skill.ATTACK), 99 - DRAIN.swing.stat[1]);
   assert.equal(skills.getCurrentLevel(core.Skill.DEFENCE), 1);
 });
 
@@ -204,36 +202,21 @@ test("a player in the aisle between the pews is not slammed", (t) => {
   assert.equal(s.player.getHitpoints(), 99);
 });
 
-test("confronting Mi-Gor puts the Barrelchest on the nave floor, where he walks in and swings", (t) => {
-  // The Wiki fights him in the monastery itself ("When you enter the monastery, only Mi-Gor will
-  // be there"); the study's bookcases at (3820, 2843-2845) held him in place.
-  const s = scene(t, { playerAt: { x: 3809, y: 2844 }, viaQuest: true });
-  const at = s.npc.getLocation().clone();
-  for (let x = at.getX(); x < at.getX() + 3; x++) {
-    for (let y = at.getY(); y < at.getY() + 3; y++) {
-      assert.equal(core.RegionManager.blocked(new core.Location(x, y, 0), null), false, `(${x}, ${y}) is open floor`);
-    }
-  }
-  s.npc.getCombat().attack(s.player);
-  s.ticks(15);
-  assert.equal(s.npc.getLocation().equals(at), false, "he moved");
-  assert.ok(s.swings() >= 1, "he reached the player and swung");
-});
-
-test("from the quest spawn, a player who walks back to the entrance catches him on the first pew's corner", (t) => {
+test("from the nave, a player who walks back to the entrance catches him on the first pew's corner", (t) => {
   // The quest page: "catch him on the corner of the first pew by taking a few steps back".
-  const s = scene(t, { playerAt: ENTRANCE, viaQuest: true });
+  const s = scene(t, { playerAt: ENTRANCE, npcAt: NAVE });
   s.npc.getCombat().attack(s.player);
   s.ticks(45);
-  assert.equal(s.npc.getLocation().getX(), 3810, "held by the first pew (x 3809)");
+  // His recorded first step out of the wall is diagonal (tick 3523), so the pew nearest to him holds him.
+  assert.deepEqual([s.npc.getLocation().getX(), s.npc.getLocation().getY()], [3814, 2844], "held by the pew at (3813, 2846)");
   assert.equal(s.slams(), 0);
   assert.equal(s.swings(), 0);
   assert.equal(s.player.getHitpoints(), 99);
 });
 
-test("from the quest spawn, a player tucked behind the first pew is slammed", (t) => {
+test("from the nave, a player tucked behind the first pew is slammed", (t) => {
   // West of the pew at (3809, 2846), with him caught east of it: hiding, not safespotting.
-  const s = scene(t, { playerAt: { x: 3808, y: 2846 }, viaQuest: true });
+  const s = scene(t, { playerAt: { x: 3808, y: 2846 }, npcAt: NAVE });
   s.npc.getCombat().attack(s.player);
   s.ticks(45);
   assert.ok(s.slams() >= 1);

@@ -3,13 +3,14 @@
 Scenery that hands out an item:
 
 - The small fishing net (loc `net`, Take), in `server/plugins/objects/SceneryTake.plugin.js`.
+- Molch Island's king worm (loc `aerial_fishing_king_worm` 34648, Take), in the same plugin.
 - The spade in Rimmington mine (loc `rimmington_mining_spade`, Take), in the same plugin. The loc also stands at Battlefront and in Civitas illa Fortis.
 - The chicken coops (locs `chicken_coop_empty`, `chicken_coop_bare` and `chicken_coop_bare2`, all named "Coop", Search) at the Lumbridge and Falador farms, in `server/plugins/objects/ScenerySearch.plugin.js`.
 - Barrels, nets and a sack, one row each in `server/plugins/objects/data/take-from.json`, also in the SceneryTake plugin.
 
 ## The arrive delay
 
-The net, the spade and the coops act after live's arrive delay (osrs-docs, Mechanics: Delays): a player who stepped on the previous tick is delayed one more tick. The server runs an op on the tick after the arrival, so the op acts two ticks after the arrival. A player who clicks from beside the object is not delayed. Any world click on the tick a delayed op is due does nothing, a walk click included, as osrs-docs has input during a delay ignored. The full-inventory line comes before the delay, a tick after the arrival (233/00468 tick 496, the spade); ours for the other refusals. Ours: a player who is moved or dies during the delay gets nothing. `server/plugins/objects/ArriveDelay.js` holds the delay for all three.
+The net, the king worm, the spade and the coops act after live's arrive delay (osrs-docs, Mechanics: Delays): a player who stepped on the previous tick is delayed one more tick. The server runs an op on the tick after the arrival, so the op acts two ticks after the arrival. A player who clicks from beside the object is not delayed. Any world click on the tick a delayed op is due does nothing, a walk click included, as osrs-docs has input during a delay ignored. The full-inventory line comes before the delay, a tick after the arrival (233/00468 tick 496, the spade); ours for the other refusals. Ours: a player who is moved or dies during the delay gets nothing. `server/plugins/objects/ArriveDelay.js` holds the delay for all of them.
 
 The captures show this on every walk-up: the player faces the loc a tick after arriving, and the op acts a tick later (rsprox 227/01858 ticks 13824-13827, 234/03275 ticks 9351-9354, 232/03179 ticks 15055-15057, 233/00468 ticks 247-249).
 
@@ -26,6 +27,13 @@ From rsprox 227/01858 (ticks 13824-13835) and 234/03275 (ticks 9351-9354):
 - **Clicked every tick:** a click on the tick the net arrives does nothing, so the player gets a net every other tick (01858 ticks 13826-13830).
 - **Full inventory:** no source has it. Ours: "You haven't got room to hold that.", the spade's captured line.
 - **No ground nets beside them:** the Wiki (Small fishing net, revision 15397475) lists every net as scenery except the one at Shipwreck Cove: "Most spawns are actually locations of a scenery version". `server/data/definitions/ground-items.json` had eight ground nets on or beside net locs, which are removed: Lumbridge Swamp (3244,3157), the Fishing Guild, the Corsair Cove dungeon, Camdozaal, the Wilderness, Burgh de Rott, the Isle of Souls and the Ruins of Unkah. Where a capture shows the area, no ground net spawns there (227/01858, 232/03174, 234/03275, 236/03929 and 227/00070). The Shipwreck Cove ground net stays; it is an item spawn on the Wiki and in rsprox 237/01106.
+
+## Molch Island's king worm
+
+The Wiki (King worm (scenery), revision 15330140): a take always gives one king worm (2162), and the scenery "unlike normal item spawns does not disappear after being picked up".
+
+- **Ours:** no recording of it was found on rsprox.net or rsprox.com (searched by object name and number), and the Wiki has no timing, animation, sound or message. The take is the small fishing net's, the same kind of scenery: a worm every other tick when clicked every tick, and the no-room line with a full inventory.
+- **No ground worm on its tile:** the Wiki counts four true item spawns on the island "in addition to this spawn". `server/data/definitions/ground-items.json` also had a ground worm on the scenery's own tile (1365,3632), which is removed. The other four stay.
 
 ## Rimmington mine spade
 
@@ -71,7 +79,6 @@ From rsprox 232/03179 (ticks 15055-15186):
 
 ## Not covered
 
-- Molch Island's king worm (loc `aerial_fishing_king_worm` 34648, Take): the Wiki (King worm (scenery), revision 15330140) says it is never used up, but no source has how fast it can be taken, and king worms sell. The ground spawn on its tile stays.
 - The candles on Entrana (loc 19127, Steal): the Wiki (Candles, revision 15366271) has the level, the experience and the punishment, but not the chance.
 
 - The ground spawns of eggs by the coops (`server/data/definitions/ground-items.json`) are left as they are; the Wiki lists them as item spawns (Egg, revision 15408299).

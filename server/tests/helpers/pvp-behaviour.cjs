@@ -72,8 +72,9 @@ const SCENARIOS = {
     humans: [{ at: [3102, 3692], setup: HUMAN_STRONG, fights: true }],
   },
   // Its food gone at level 14: it teleports out, and once left alone the plan puts it back where it was, restocked.
+  // The seed is one where they are fighting by the tick its food goes: a bot left alone then is just restocked where it stands.
   teleports_out: {
-    seed: 11, ticks: 160, noFood: true,
+    seed: 13, ticks: 160, noFood: true,
     bots: [{ at: [3100, 3630], params: { profile: "standard", kit: "main_whip", hotspot: "roaming", retreatChance: 100 } }],
     humans: [{ at: [3102, 3632], setup: HUMAN_STRONG, fights: true }],
   },

@@ -288,6 +288,8 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     { id: ItemIdentifiers.THE_LIFE_OF_FRIAR, name: "The Life of Friar", varbitValue: 5, shelf: [3414, 3491] },
     { id: ItemIdentifiers.PIOUS_PROCEEDINGS, name: "Pious proceedings", varbitValue: 4, shelf: [3411, 3491] },
   ];
+  // rsprox 4288 ticks 2362 and 2404: human_pickuptable, and a sound each for taking a book off and putting one on.
+  const PLINTH_ANIMATION = 832, PLINTH_TAKE_SOUND = 2582, PLINTH_PUT_SOUND = 2739;
   const SLEPE_PLINTHS = [
     { x: 3409, y: 3483, window: "Essiandar", itemId: ItemIdentifiers.ESSIANDARS_NOTES },
     { x: 3408, y: 3485, window: "Sarl", itemId: ItemIdentifiers.SARLS_JOURNAL },
@@ -3838,25 +3840,47 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       return;
     }
     if (!plinth || objectName !== "Plinth") return;
-    if (option === "inspect") {
-      event.handled = true;
-      startTranscript(api, player, 0, PAGE, "the-truth-hurtz-inspecting-the-plinths");
+    if (option !== "inspect") return;
+    event.handled = true;
+    const book = bookOnPlinth(player, plinth);
+    if (!book) startTranscript(api, player, 0, PAGE, "the-truth-hurtz-inspecting-the-plinths");
+    else inspectPlinthBook(player, plinth, book);
+  }
+
+  function bookOnPlinth(player, plinth) {
+    const placed = slepeStory(player).bookPlacements?.[`${plinth.x},${plinth.y}`];
+    return SLEPE_BOOKS.find(({ id }) => id === placed) ?? null;
+  }
+
+  function bookBox(player, book, text) {
+    const { DialogueChainBuilder, ItemStatementDialogue } = api.core;
+    return new DialogueChainBuilder().add(new ItemStatementDialogue(0, book.id, text));
+  }
+
+  /** A plinth with a book on it says which, then offers it: rsprox 4288 ticks 2359-2362 (Sarl's journal). */
+  function inspectPlinthBook(player, plinth, book) {
+    const { ActionDialogue } = api.core;
+    player.getDialogueManager().startDialogues(bookBox(player, book, `On the plinth is a book: ${book.name}.`)
+      .add(new ActionDialogue(1, { execute: () => api.sendMultiChatboxPrompt(player, "What would you like to do?",
+        `Take ${book.name}.`, () => takePlinthBook(player, plinth, book),
+        `Read ${book.name}.`, () => describePaterdomusBook(player, book),
+        "Do nothing.", () => {}) })));
+  }
+
+  function takePlinthBook(player, plinth, book) {
+    const story = slepeStory(player);
+    if (story.booksPlaced || bookOnPlinth(player, plinth) !== book) return;
+    if (player.getInventory().getFreeSlots() <= 0 || !player.getInventory().adds(book.id, 1)) {
+      player.sendMessage("Make room in your inventory before taking the book.");
       return;
     }
-    if (option === "take") {
-      const placements = { ...(story.bookPlacements ?? {}) };
-      const key = `${plinth.x},${plinth.y}`;
-      const bookId = placements[key];
-      if (!bookId) return;
-      event.handled = true;
-      if (player.getInventory().getFreeSlots() <= 0 || !player.getInventory().adds(bookId, 1)) {
-        player.sendMessage("Make room in your inventory before taking the book.");
-        return;
-      }
-      delete placements[key];
-      player.setAttribute(SLEPE_STORY_ATTRIBUTE, { ...story, bookPlacements: placements });
-      player.getPacketSender().sendVarbit(SLEPE_PLINTH_VARBITS[SLEPE_PLINTHS.indexOf(plinth)], 0);
-    }
+    const placements = { ...story.bookPlacements };
+    delete placements[`${plinth.x},${plinth.y}`];
+    player.setAttribute(SLEPE_STORY_ATTRIBUTE, { ...story, bookPlacements: placements });
+    player.getPacketSender().sendVarbit(SLEPE_PLINTH_VARBITS[SLEPE_PLINTHS.indexOf(plinth)], 0);
+    player.performAnimation(new api.core.Animation(PLINTH_ANIMATION));
+    player.getPacketSender().sendSound(PLINTH_TAKE_SOUND, 1, 0);
+    player.getDialogueManager().startDialogues(bookBox(player, book, `You take ${book.name} from the plinth.`));
   }
 
   function handlePaterdomusItemOnObject(event) {
@@ -3888,8 +3912,12 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       placements[`${spot.x},${spot.y}`] === spot.itemId);
     player.setAttribute(SLEPE_STORY_ATTRIBUTE, { ...story, bookPlacements: placements, ...(complete ? { booksPlaced: true } : {}) });
     player.getPacketSender().sendVarbit(SLEPE_PLINTH_VARBITS[SLEPE_PLINTHS.indexOf(plinth)], book.varbitValue);
-    player.sendMessage(`You place ${book.name} on the plinth.`);
-    if (!complete) return;
+    player.performAnimation(new api.core.Animation(PLINTH_ANIMATION));
+    player.getPacketSender().sendSound(PLINTH_PUT_SOUND, 1, 0);
+    if (!complete) {
+      player.getDialogueManager().startDialogues(bookBox(player, book, `You put ${book.name} on the plinth.`));
+      return;
+    }
     for (const varbit of SLEPE_PLINTH_VARBITS) player.getPacketSender().sendVarbit(varbit, 0);
     player.setAttribute(SLEPE_STORY_ATTRIBUTE, { ...story, booksPlaced: true, bookPlacements: {} });
     startTranscript(api, player, NpcIdentifiers.IVAN_STROM_4, PAGE, "the-truth-hurtz-upon-completing-the-book-puzzle");
@@ -3924,6 +3952,10 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     if (!player || !book || stage(player) !== STAGE.SLEPE || !slepeStory(player).upstairsTalked ||
       !player.getInventory().contains(book.id)) return;
     event.handled = true;
+    describePaterdomusBook(player, book);
+  }
+
+  function describePaterdomusBook(player, book) {
     const identities = {
       [ItemIdentifiers.ESSIANDARS_NOTES]: "Essiandar Gar",
       [ItemIdentifiers.SARLS_JOURNAL]: "Sarl Dunegun",

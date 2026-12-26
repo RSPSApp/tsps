@@ -14,8 +14,10 @@
  * - The ambush is a private copy of the swamp (source chunks 2848-2871 x 4552-4575, plane 0), with
  *   scene actors (QuestScenes): Ivan 4441 and the juvinates. Its count is varbit 2000.
  */
-const { createQuestScenes } = require("../QuestScenes");
-const { giveReward } = require("../QuestRuntime");
+const { createQuestScenes, standsIn } = require("../QuestScenes");
+const { loadTranscripts, questStartMessage } = require("../QuestRuntime");
+const { taken } = require("../../world/Landing");
+const { staying, closeWindow } = require("./Talk.InAidOfTheMyreque");
 
 const AMBUSH_EXIT_ATTRIBUTE = "in-aid-of-the-myreque:ambush-exit";
 const IN_SEARCH_STAGE_ATTRIBUTE = "quest.in_search_of_the_myreque.stage";
@@ -45,6 +47,8 @@ const V = Object.freeze({
   DREZEL_POST_PIP: "standard-dialogue-after-priest-in-peril",
 });
 const DREZEL_PAGE = "Drezel";
+const PET_REFUSAL = "_MNE1A"; // HIDEOUT_IVAN's "Let's leave when your follower is safe."
+const PET_ATTRIBUTE = "pets:current"; // the Pets plugin's follower
 
 /** Transcript step ids this unit answers or acts on. */
 const STEP = Object.freeze({
@@ -80,7 +84,7 @@ const STEP = Object.freeze({
 });
 
 module.exports = function attachEscort(context) {
-  const { api, state, common, STAGE, VARBIT, PAGE } = context;
+  const { api, state, common, held: Held, guarded, STAGE, VARBIT, PAGE } = context;
   const quest = context.quest;
   const { NpcIdentifiers: N, ItemIdentifiers: I, ObjectIdentifiers: O, Location, Animation, CacheDefinitions, ObjectDefinition } = api.core;
 
@@ -110,9 +114,9 @@ module.exports = function attachEscort(context) {
   /** The armour varbits and the control mask (1989 burgh_ivan_armour_give_control: helm 1, legs 2, body 4; t3384-3399). */
   const ARMOUR_CONTROL_VARBIT = 1989;
   const ARMOUR = new Map([
-    [ITEM.HELM, { varbit: VARBIT.IVAN_HELM, mask: 1, thanks: "helmet", offer: "a helmet", count: "one" }],
-    [ITEM.LEGS, { varbit: VARBIT.IVAN_LEGS, mask: 2, thanks: "steel legs", offer: "some platelegs", count: "some" }],
-    [ITEM.BODY, { varbit: VARBIT.IVAN_BODY, mask: 4, thanks: "chainbody", offer: "a chainbody", count: "one" }],
+    [ITEM.HELM, { varbit: VARBIT.IVAN_HELM, mask: 1, head: 568, thanks: "helmet", offer: "a helmet", count: "one" }],
+    [ITEM.LEGS, { varbit: VARBIT.IVAN_LEGS, mask: 2, head: 569, thanks: "steel legs", offer: "some platelegs", count: "some" }],
+    [ITEM.BODY, { varbit: VARBIT.IVAN_BODY, mask: 4, head: 569, thanks: "chainbody", offer: "a chainbody", count: "one" }],
   ]);
   const ARMOUR_SLOTS = new Set([0, 4, 5, 7]); // head, body, shield, legs (equipment slots)
 
@@ -132,20 +136,28 @@ module.exports = function attachEscort(context) {
     HIGHLIGHT_2_SCRIPT: 1470, // burgh_highlight_2
   });
   const uid = (child) => (MAP.GROUP << 16) | child;
+  /** From the second leg's animation to the arrival (2bfb1300 t8420-8426, f46dc501 t7339-7345). */
+  const LEG_TICKS = 6;
   /** Per route: the 2001 value, the two legs' icon animations (seq 3559-3562) and the juvinates. */
   const ROUTES = Object.freeze({
-    1: { routeTaken: 2, legs: [3559, 3560], juvinate: NPC.JUVINATE_ROUTE_1, count: 2, escapeAt: 2 }, // Ours: 2001 value and kills (Wiki: two level 75)
-    2: { routeTaken: 1, legs: [3561, 3562], juvinate: NPC.JUVINATE_ROUTE_2, count: 4, escapeAt: 3 }, // capture t3483, 4023
+    1: { // f46dc501 t7208-7350: 2001 stays 0, both juvinates to kill
+      routeTaken: 0, legs: [3559, 3560], juvinate: NPC.JUVINATE_ROUTE_1, count: 2, escapeAt: 2, legWait: 3, // f46dc501 t7336-7339
+      message: "You decide to take the route through Canifis.",
+      won: "You manage to slay the last of the vampyre juvinates and continue on your journey.",
+      sourceChunk: [353, 572], bounds: [[2824, 2847, 4576, 4599, 0]], at: [2836, 4578, 0], ivan: [2836, 4577, 0],
+      juvinates: [[2836, 4582, 0], [2836, 4581, 0]],
+    },
+    2: { // capture t3483, 4023
+      routeTaken: 1, legs: [3561, 3562], juvinate: NPC.JUVINATE_ROUTE_2, count: 4, escapeAt: 3, legWait: 0, // 2bfb1300 t8420
+      message: "You decide to take route 2.", won: null,
+      sourceChunk: [356, 569], bounds: [[2848, 2871, 4552, 4575, 0]], at: [2859, 4554, 0], ivan: [2860, 4553, 0],
+      juvinates: [[2860, 4557, 0]],
+    },
   });
 
-  // The ambush copy (capture t3483: rebuild_region of source chunks 356-358 x 569-571, plane 0).
+  // The ambush copies are three chunks square, plane 0; each route has its own part of the swamp (ROUTES).
   const AMBUSH = Object.freeze({
-    sourceChunk: [356, 569],
     size: 3,
-    bounds: [[2848, 2871, 4552, 4575, 0]],
-    at: [2859, 4554, 0],
-    ivan: [2860, 4553, 0],
-    juvinates: [2860, 4557, 0],
     exitPath: [3429, 3401, 0], // burgh_swamp_exit_path 12820 -> Mort Myre (t3633)
     arrival: [3432, 3484, 0], // t4033
     arrivalIvan: [3432, 3485, 0], // t4034, facing south
@@ -154,6 +166,10 @@ module.exports = function attachEscort(context) {
   const FOLLOWER_VARP = 447; // follower_npc = (4441 << 16) | index (t3483), -1 when it ends
   const MIST_FADE_TICKS = 9; // mist_disappear 1262 nine ticks after it appears (t3577 -> 3586), gone a tick later
   const MIST_FADE = 1262;
+  /** By his health bar he eats at 28 of his 40 hitpoints or less, not at 30, and gets 8 back (2bfb1300 t8325-8362); seq 829. */
+  const IVAN_EATS_AT = 28, IVAN_BITE = 8, IVAN_EATS = 829;
+  /** His hardest recorded hit (f46dc501 t7309, 2bfb1300 t8304), what his 30 Strength gives. */
+  const IVAN_MAX_HIT = 4;
   // A wandering juvinate went for Ivan once 3 tiles from him (second attempt: turned to him at
   // t3890 from (2857,4556), Ivan at (2860,4555), struck as it reached him, t3892-3893).
   const IVAN_ENGAGE_RANGE = 3;
@@ -163,14 +179,14 @@ module.exports = function attachEscort(context) {
   const RETALIATION_WINDOW = 2; // ticks: a retaliation queued by a landed hit runs on the next one
   const SOUTH = 6; // Direction id
 
-  const LIBRARY = Object.freeze({ tile: [3360, 9904, 0], climbAnimation: 827 }); // t4286-4287
+  const LIBRARY = Object.freeze({ tile: [3360, 9904, 0], climbAnimation: 827, unlockSound: 2419 }); // t4286-4287; f46dc501 t7965
   const FLEE_EXPRESSION = 615; // chatang2 (t3625)
   const JUVINATE_EXPRESSION = 567; // chathap1 (t3484)
 
   const Scenes = createQuestScenes(api, { onEnd: ambushEnded, recoveryAttribute: AMBUSH_EXIT_ATTRIBUTE });
   /** player -> what is being offered to Ivan ({ kind, itemId, had, amount }). */
   const offers = new WeakMap();
-  /** player -> the route chosen on the map, while its travel animation plays. */
+  /** player -> the trip chosen on the map ({ number }), while its travel animation plays. */
   const travelling = new WeakMap();
   /** player -> the ambush in progress. */
   const ambushes = new WeakMap();
@@ -234,6 +250,8 @@ module.exports = function attachEscort(context) {
     return common.play(player, npcId, now >= STAGE.HIDEOUT_TALK ? hideoutVariant : jobVariant, undefined, PAGE, npc);
   }
 
+  const petFollows = (player) => player.getAttribute(PET_ATTRIBUTE)?.isRegistered?.() === true;
+
   function talkIvan(event) {
     const { player, npcId, npc } = event;
     if (npcId === NPC.IVAN_AMBUSH) return talkAmbushIvan(event);
@@ -242,6 +260,8 @@ module.exports = function attachEscort(context) {
     if (now < STAGE.STARTED || now >= STAGE.IVAN_DELIVERED) return false;
     if (now < STAGE.HIDEOUT_TALK) return common.play(player, npcId, V.JOB_IVAN, undefined, PAGE, npc);
     if (now < STAGE.MEMBERS_TOLD) return common.play(player, npcId, V.HIDEOUT_IVAN, undefined, PAGE, npc);
+    // Wiki: no pet comes along (no public recording). One in the pack is not looked at.
+    if (petFollows(player)) return common.play(player, npcId, V.HIDEOUT_IVAN, (steps) => steps.find((step) => step.id === PET_REFUSAL).steps, PAGE, npc);
     // 300-310: his three lines, then the route map (t3356-3364; again at 310, t3426-3432 and t3800-3811).
     return common.play(player, npcId, V.TALK_IVAN, (steps) => steps.slice(0, 3), PAGE, npc);
   }
@@ -328,6 +348,7 @@ module.exports = function attachEscort(context) {
     if (stage(player) !== STAGE.ESCORT || ambushes.get(player)) return;
     // A failed ambush's count goes back to 0 as the map opens again (t3811).
     if (get(player, VARBIT.AMBUSH_DEATHS) !== 0) state.set(player, VARBIT.AMBUSH_DEATHS, 0);
+    travelling.delete(player);
     const sender = player.getPacketSender();
     sender.sendInterface(MAP.GROUP);
     sender.sendClientScript(MAP.SET_HOVER_SCRIPT);
@@ -351,16 +372,22 @@ module.exports = function attachEscort(context) {
     if (!mapOpen(player) || travelling.get(player)) return false;
     const number = buttonId === uid(MAP.TRAVEL_1) ? 1 : 2;
     const route = ROUTES[number];
-    travelling.set(player, number);
-    // Route 1's message follows route 2's (t3477); the capture only took route 2.
-    player.sendMessage(`You decide to take route ${number}.`);
+    const trip = { number };
+    travelling.set(player, trip);
+    player.sendMessage(route.message);
     animateIcons(player, route.legs[0]);
-    common.later(player, 6, () => {
+    common.atSpot(player, 6, () => {
+      if (travelling.get(player) !== trip) return; // the map was closed meanwhile
       travelling.delete(player);
       if (player.getInterfaceId?.() !== MAP.GROUP || stage(player) !== STAGE.ESCORT) return;
       startAmbush(player, number);
-    });
+    }, () => { if (travelling.get(player) === trip) travelling.delete(player); });
     return true;
+  }
+
+  /** The map closed on the way: the trip is off. */
+  function mapClosed({ player, interfaceId }) {
+    if (interfaceId === MAP.GROUP) travelling.delete(player);
   }
 
   function animateIcons(player, sequence) {
@@ -376,14 +403,16 @@ module.exports = function attachEscort(context) {
   function startAmbush(player, number) {
     const route = ROUTES[number];
     state.set(player, VARBIT.ROUTE_TAKEN, route.routeTaken);
-    const scene = Scenes.open(player, "in-aid-of-the-myreque-ambush", AMBUSH.bounds, {
+    const scene = Scenes.open(player, "in-aid-of-the-myreque-ambush", route.bounds, {
       multi: false, // multiway_indicator 0 (t3490): "I'm already under attack."
       canTeleport: () => null,
       musicTrack: AMBUSH_MUSIC,
-    }, { instance: { sourceChunk: AMBUSH.sourceChunk, size: AMBUSH.size }, at: AMBUSH.at, exit: AMBUSH.exitPath });
+      allowSummonPet: false,
+      barsFollowers: true,
+    }, { instance: { sourceChunk: route.sourceChunk, size: AMBUSH.size }, at: route.at, exit: AMBUSH.exitPath });
     const ambush = { player, scene, route, number, juvinates: [], ivan: null, done: false, fled: false, arrived: api.core.World.getProcessCycle() };
     ambushes.set(player, ambush);
-    ambush.ivan = Scenes.actor(scene, NPC.IVAN_AMBUSH, AMBUSH.ivan, null, { direction: SOUTH });
+    ambush.ivan = common.fighter(Scenes.actor(scene, NPC.IVAN_AMBUSH, route.ivan, null, { direction: SOUTH }), { maxHit: IVAN_MAX_HIT });
     if (ambush.ivan) {
       actorAmbush.set(ambush.ivan, ambush);
       ambush.ivan.setMultiCombat?.(true);
@@ -391,14 +420,14 @@ module.exports = function attachEscort(context) {
     }
     for (let i = 0; i < route.count; i++) {
       // All of them wander (both live attempts: the first spawn moved, t3842).
-      const juvinate = Scenes.actor(scene, route.juvinate, AMBUSH.juvinates, null, { direction: SOUTH, wanderRadius: 6 });
+      const juvinate = Scenes.actor(scene, route.juvinate, route.juvinates[i % route.juvinates.length], null, { direction: SOUTH, wanderRadius: 6 });
       if (!juvinate) continue;
       juvinate.setMultiCombat?.(true);
       actorAmbush.set(juvinate, ambush);
       ambush.juvinates.push(juvinate);
     }
     player.getPacketSender().sendSong?.(AMBUSH_MUSIC);
-    player.getPacketSender().sendInterfaceRemoval();
+    closeWindow(player, MAP.GROUP);
     Scenes.later(scene, 1, () => {
       common.play(player, route.juvinate, V.TALK_IVAN, (steps) => steps.slice(-1), PAGE);
     });
@@ -434,16 +463,14 @@ module.exports = function attachEscort(context) {
     if (ambush.done || ambushes.get(ambush.player) !== ambush) return;
     const { player, ivan } = ambush;
     if (!ivan?.isRegistered?.()) return;
-    const max = ivan.getMaxHitpoints?.() ?? 0;
-    // Ours: the capture shows no hitpoints; he eats below half (Wiki: "if his health gets too low").
-    if (max > 0 && ivan.getHitpoints() < max / 2) {
-      const food = get(player, VARBIT.IVAN_FOOD);
-      if (food <= 0) return ivanFlees(ambush);
+    const food = get(player, VARBIT.IVAN_FOOD);
+    // Ours: without food he holds out to half his hitpoints (Wiki: "becomes too low"; no public recording).
+    if (food <= 0 && ivan.getHitpoints() < ivan.getMaxHitpoints() / 2) return ivanFlees(ambush);
+    if (food > 0 && ivan.getHitpoints() <= IVAN_EATS_AT) {
       state.set(player, VARBIT.IVAN_FOOD, food - 1);
-      // Ours: a bite heals a quarter of his hitpoints (no source for the amount).
-      ivan.heal(Math.ceil(max / 4));
-      // Wiki wording ("too"); live sent "to" (t3950).
-      player.sendMessage(`Ivan : Urgh, just had too eat some food, I only have ${food - 1} left.`);
+      ivan.heal(IVAN_BITE);
+      common.anim(ivan, IVAN_EATS);
+      player.sendMessage(`Ivan : Urgh, just had to eat some food, I only have ${food - 1} left.`);
     }
     engageIvan(ambush);
     Scenes.later(ambush.scene, 1, () => watchIvan(ambush));
@@ -520,14 +547,24 @@ module.exports = function attachEscort(context) {
     ambush.ivan = null;
     for (const juvinate of ambush.juvinates.splice(0)) Scenes.removeActor(scene, juvinate);
     player.getCombat?.().reset?.();
-    common.play(player, NPC.IVAN_AMBUSH, V.ESCAPED, undefined, PAGE);
-    // The box closes by itself two ticks on (t4025); the map shows the second leg (t4027).
-    Scenes.later(scene, 2, () => player.getPacketSender().sendInterfaceRemoval());
-    Scenes.later(scene, 4, () => {
-      player.getPacketSender().sendInterface(MAP.GROUP);
-      animateIcons(player, ambush.route.legs[1]);
+    // Ours: Ivan is delivered however the way there is broken off, as at a logout.
+    const hold = Held.begin(player, (logout) => {
+      if (stage(player) === STAGE.ESCORT) delivered(player);
+      if (!logout) closeWindow(player, MAP.GROUP);
+      if (logout || Scenes.get(player) !== scene) return;
+      const inside = standsIn(scene.area, player);
+      Scenes.end(player, false);
+      if (inside && !taken(player)) player.moveTo(new Location(...AMBUSH.arrival));
     });
-    Scenes.later(scene, 10, () => arrive(ambush));
+    if (!hold) return delivered(player);
+    // The box waits for its continue (f46dc501 t7332-7336, 2bfb1300 t8415-8420); the map then shows the second leg.
+    Held.follow(hold, () => common.mesbox(player, ambush.route.won ?? escapedText(), () => {
+      if (Held.get(player) !== hold) return;
+      Held.clear(hold);
+      Held.step(hold, 1, () => Held.window(hold, MAP.GROUP));
+      Held.step(hold, 1 + ambush.route.legWait, () => animateIcons(player, ambush.route.legs[1]));
+      Held.step(hold, 1 + ambush.route.legWait + LEG_TICKS, () => arrive(ambush, hold));
+    }));
   }
 
   /** The owner-only Ivan outside Paterdomus until his thanks (t4034-4044), per player. */
@@ -542,20 +579,23 @@ module.exports = function attachEscort(context) {
   const playArrival = (player, ivan) =>
     common.play(player, NPC.IVAN_AMBUSH, V.ARRIVED, (steps) => steps.filter((step) => step?.id !== STEP.SLAIN_BOX), PAGE, ivan);
 
-  function arrive(ambush) {
+  function arrive(ambush, hold) {
     const { player } = ambush;
     removeArrivalIvan(player);
     Scenes.end(player, false);
     player.moveTo(new Location(...AMBUSH.arrival));
+    Held.moved(hold);
     // Ivan appears outside Paterdomus the tick after (t4034) and thanks the player.
-    common.later(player, 1, () => {
-      player.getPacketSender().sendInterfaceRemoval();
+    Held.step(hold, 1, () => {
+      closeWindow(player, MAP.GROUP);
       const [x, y, z] = AMBUSH.arrivalIvan;
       const ivan = api.spawnNpc({ id: NPC.IVAN_AMBUSH, x, y, z, owner: player, ownerOnly: true, face: SOUTH });
-      if (!ivan) return;
+      if (!ivan) return Held.breakOff(hold);
       ivan.__skipDefaultRespawn = true;
       arrivalIvans.set(player, ivan);
-      playArrival(player, ivan);
+      // 315 as the thanks goes, however it does (f46dc501 t7350, closed by a click).
+      Held.follow(hold, () => playArrival(player, ivan));
+      Held.free(hold);
     });
   }
 
@@ -573,6 +613,8 @@ module.exports = function attachEscort(context) {
     if (logout && ambush.done && stage(player) === STAGE.ESCORT) delivered(player);
   }
 
+  const escapedText = () => String(loadTranscripts(api)?.[PAGE]?.variants?.[V.ESCAPED]?.find((step) => step?.id === STEP.ESCAPED_BOX)?.text ?? "");
+
   /** burgh_swamp_exit_path 12820 "Escape": out of the copy into Mort Myre (t3632-3633). */
   function escapeSwamp(event) {
     const { player } = event;
@@ -586,6 +628,7 @@ module.exports = function attachEscort(context) {
   /** A logout drops the scene's pending steps and the arrival Ivan (owner-only NPCs outlive their owner). */
   function handleLogout({ player }) {
     if (!player) return;
+    travelling.delete(player);
     Scenes.cancel(player);
     removeArrivalIvan(player);
   }
@@ -599,9 +642,8 @@ module.exports = function attachEscort(context) {
     if (npcId !== NPC.DREZEL || npc?.getId?.() !== NPC.DREZEL_MAUSOLEUM) return false;
     const now = stage(player);
     if (now < STAGE.IVAN_DELIVERED) return false;
-    // After the quest Drezel is the other quests' again, except to replace a lost library key.
-    if (now >= STAGE.COMPLETE && held(player, ITEM.KEY)) return false;
-    if (now >= STAGE.LIBRARY_KEY && !held(player, ITEM.KEY)) {
+    if (now >= STAGE.COMPLETE) return false; // the other quests' again
+    if (now >= STAGE.LIBRARY_KEY && !common.owns(player, ITEM.KEY)) {
       // The Drezel page's lost-key lines, alone (the rest of that page is Priest in Peril's).
       return common.play(player, npcId, V.DREZEL_POST_PIP, conditionSteps(STEP.LOST_KEY), DREZEL_PAGE, npc);
     }
@@ -610,11 +652,22 @@ module.exports = function attachEscort(context) {
     return common.play(player, npcId, V.DREZEL, (steps) => steps.slice(1), PAGE, npc);
   }
 
+  const canOpenKeyhole = (player) => stage(player) >= STAGE.LIBRARY_KEY && held(player, ITEM.KEY)
+    && get(player, VARBIT.TEMPLE_TRAPDOOR) !== 1;
+
+  /** Its box, then "Insert the library key?" for a player with the key and the trapdoor still shut (f46dc501 t7955-7965). */
   function inspectKeyhole(event) {
     const { player } = event;
     if ((event.objectId ?? event.object?.getId?.()) !== O.KEYHOLE) return false;
-    common.mesbox(player, "You inspect the panel. It looks like there's some sort of keyhole in it.");
+    common.mesbox(player, "You inspect the panel. It looks like there's some sort of keyhole in it.", !canOpenKeyhole(player) ? null
+      : (p) => common.confirm(p, "Insert the library key?", (q) => { if (canOpenKeyhole(q)) turnLibraryKey(q); }));
     return true;
+  }
+
+  function turnLibraryKey(player) {
+    if (get(player, VARBIT.TEMPLE_TRAPDOOR) !== 1) state.set(player, VARBIT.TEMPLE_TRAPDOOR, 1);
+    common.sound(player, LIBRARY.unlockSound);
+    common.mesbox(player, "You use the library key in the keyhole and you hear a click to the left of you.");
   }
 
   /** Key on the keyhole (t4269): 1982 = 1 opens the multiloc 12762; the stage and the key stay. */
@@ -623,8 +676,7 @@ module.exports = function attachEscort(context) {
     if (event.objectId !== O.KEYHOLE || event.itemId !== ITEM.KEY) return false;
     if (stage(player) < STAGE.LIBRARY_KEY) return false;
     event.handled = true;
-    if (get(player, VARBIT.TEMPLE_TRAPDOOR) !== 1) state.set(player, VARBIT.TEMPLE_TRAPDOOR, 1);
-    common.mesbox(player, "You use the library key in the keyhole and you hear a click to the left of you.");
+    turnLibraryKey(player);
     return true;
   }
 
@@ -636,20 +688,11 @@ module.exports = function attachEscort(context) {
     const id = event.definition?.id ?? ObjectDefinition.forPlayer(event.objectId, player)?.id ?? event.objectId;
     if (id !== O.TRAPDOOR_52) return false;
     if (get(player, VARBIT.TEMPLE_TRAPDOOR) !== 1) return false;
-    // Live: at the trapdoor t4284, seq 827 two ticks on (t4286), the library the tick after (t4287).
-    const from = player.getLocation().clone();
-    const teleports = player.getTeleportSerial?.();
-    // Moved meanwhile (any teleport, even onto the same tile) or died: no climb.
-    const still = () => player.getLocation().equals(from) && player.getTeleportSerial?.() === teleports
-      && player.getHitpoints() > 0 && !player.isDyingReturn?.();
-    common.later(player, 1, () => {
-      if (!still()) return;
-      common.anim(player, LIBRARY.climbAnimation);
-      common.later(player, 1, () => {
-        if (!still()) return;
-        if (stage(player) >= STAGE.LIBRARY_KEY) state.advance(player, STAGE.LIBRARY_OPEN);
-        player.moveTo(new Location(...LIBRARY.tile));
-      });
+    // f46dc501 t7974-7976: the click, seq 827 on the next tick, the library on the one after.
+    common.anim(player, LIBRARY.climbAnimation);
+    common.atSpot(player, 1, () => {
+      if (stage(player) >= STAGE.LIBRARY_KEY) state.advance(player, STAGE.LIBRARY_OPEN);
+      player.moveTo(new Location(...LIBRARY.tile));
     });
     return true;
   }
@@ -668,7 +711,9 @@ module.exports = function attachEscort(context) {
     if (raw.startsWith("Exactly. Head down to Burgh de Rott")) {
       // 0 -> 20 as this line shows, with the start message (t46).
       if (now === 0) request.before = () => {
-        if (stage(player) === 0 && context.meetsRequirements(player)) state.advance(player, STAGE.STARTED);
+        if (stage(player) !== 0 || !context.meetsRequirements(player)) return;
+        state.advance(player, STAGE.STARTED);
+        player.sendMessage(questStartMessage(player, PAGE));
       };
       return;
     }
@@ -691,8 +736,12 @@ module.exports = function attachEscort(context) {
       return;
     }
     if (raw === "Very well. I'm ready, lead the way." && now >= STAGE.MEMBERS_TOLD && now <= STAGE.ESCORT) {
-      // The chat closes and the map opens (t3364); the chain's own close comes first.
-      request.after = () => common.later(player, 1, openMap);
+      // The map opens as the chat closes (f46dc501 t7202), so the talk ends here first.
+      request.after = () => {
+        common.Talk.close(player);
+        const still = staying(player);
+        player.getPacketSender().afterInterfaceRemoval(() => still() && openMap(player));
+      };
       return;
     }
     if (raw.startsWith("There's that tasty morsel Ivan!")) {
@@ -734,6 +783,8 @@ module.exports = function attachEscort(context) {
     let text = request.text;
     const piece = ARMOUR.get(offer.itemId);
     if (piece) {
+      // f46dc501 t6683-6711, 2bfb1300 t8090-8156.
+      if (text.includes("[helmet/chainbody/steel legs]")) request.expression = piece.head;
       text = text.replace("[helmet/chainbody/steel legs]", piece.thanks)
         .replace("[a helmet/a chainbody/some platelegs]", piece.offer)
         .replace("[one/some]", piece.count);
@@ -756,7 +807,8 @@ module.exports = function attachEscort(context) {
   function delivered(player) {
     state.advance(player, STAGE.IVAN_DELIVERED);
     state.set(player, VARBIT.HIDEOUT_NPCS, 1);
-    common.later(player, 4, () => removeArrivalIvan(player));
+    const gone = () => removeArrivalIvan(player);
+    common.later(player, 4, gone, gone);
   }
 
   function handleAction(event) {
@@ -782,14 +834,11 @@ module.exports = function attachEscort(context) {
           state.set(player, VARBIT.IVAN_FOOD, get(player, VARBIT.IVAN_FOOD) + amount);
         };
         return;
-      case STEP.ESCAPED_BOX:
-        event.box = { statement: true };
-        return;
       case STEP.DREZEL_KEY_BOX: // 350 and the key with the objectbox (t4264)
         if (!ownsPage(event.pages)) return;
         if (stage(player) >= STAGE.DREZEL_NO_INFO) {
           state.advance(player, STAGE.LIBRARY_KEY);
-          if (!held(player, ITEM.KEY)) giveReward(player, ITEM.KEY, 1);
+          if (!common.owns(player, ITEM.KEY)) common.give(player, ITEM.KEY);
         }
         event.box = { items: [ITEM.KEY] };
         return;
@@ -798,7 +847,7 @@ module.exports = function attachEscort(context) {
         return;
       case STEP.LOST_KEY_RECEIVE:
         if (!ownsPage(event.pages, DREZEL_PAGE)) return;
-        if (stage(player) >= STAGE.LIBRARY_KEY && !held(player, ITEM.KEY)) giveReward(player, ITEM.KEY, 1);
+        if (stage(player) >= STAGE.LIBRARY_KEY && !common.owns(player, ITEM.KEY)) common.give(player, ITEM.KEY);
         event.handled = true;
         return;
       default:
@@ -811,7 +860,7 @@ module.exports = function attachEscort(context) {
     if (stepId === STEP.LOST_KEY) {
       if (!ownsPage(pages, DREZEL_PAGE)) return null;
       const now = stage(player);
-      return now >= STAGE.LIBRARY_KEY && !held(player, ITEM.KEY) ? true : null;
+      return now >= STAGE.LIBRARY_KEY && !common.owns(player, ITEM.KEY) ? true : null;
     }
     if (!ownsPage(pages)) return null;
     const now = stage(player);
@@ -849,6 +898,7 @@ module.exports = function attachEscort(context) {
   api.onPlayerLogout(handleLogout);
   api.onInterfaceActionButton([uid(MAP.ROUTE_1), uid(MAP.ROUTE_2), uid(MAP.CLICKOUT)], selectRoute);
   api.onInterfaceActionButton([uid(MAP.TRAVEL_1), uid(MAP.TRAVEL_2)], travel);
+  api.onCustomEvent("interface:closed", mapClosed);
   api.onNpcBeforeDeath(ambushDeath);
   api.onObjectInteraction("Exit path", { Escape: escapeSwamp });
   api.onObjectInteraction("Keyhole", { Inspect: inspectKeyhole });
@@ -856,6 +906,6 @@ module.exports = function attachEscort(context) {
   api.onItemOnObject("Temple library key", "Keyhole", useKeyOnKeyhole);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:line", handleLine);
-  api.onCustomEvent("npc-dialogue:action", handleAction);
-  api.onCustomEvent("npc-dialogue:choice", chooseFoodAmount);
+  api.onCustomEvent("npc-dialogue:action", guarded(handleAction));
+  api.onCustomEvent("npc-dialogue:choice", guarded(chooseFoodAmount));
 };

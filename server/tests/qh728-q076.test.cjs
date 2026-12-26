@@ -280,6 +280,12 @@ function object(harness, p, objectId, option, coords = [0, 0, 0]) {
   return event;
 }
 
+/** Awowogei is the throne object (4771): Talk-to on it, as a click starts a fresh conversation. */
+function throne(harness, p) {
+  reset(p);
+  return object(harness, p, O.AWOWOGEI, 'Talk-to', [2802, 2765, 0]);
+}
+
 function npcAction(harness, p, npcId, option) {
   const event = { player: p, npcId, handled: false, clickType: 1, definition: { getActions: () => [option] } };
   for (const fn of harness.hooks.onNpcInteraction ?? []) fn(event);
@@ -387,26 +393,26 @@ test('a full bag leaves Kruk\'s paw on the ground instead of losing it', () => {
   assert.equal(drop.item.getAmount(), 1);
 });
 
-test('owner-only Awowogei is released at stage 195 and stays released after relog', () => {
+test('the throne answers for Awowogei from Garkor\'s briefing to after completion, and no stand-in is spawned', () => {
   const harness = register();
   const p = makePlayer();
-  harness.quest.setStage(p, 60); // Fixture: Garkor briefed, MM2 Awowogei window open.
+  const standIns = () => harness.spawned.filter(npc => npc.id === 6812 && npc.isRegistered());
+  harness.quest.setStage(p, 55);
   login(harness, p);
-  const awowogei = () => harness.spawned.find(npc => npc.id === 6812 && npc.isRegistered());
-  assert.ok(awowogei(), 'MM2 owns Awowogei during the quest');
-  const firstAwowogei = awowogei();
+  assert.equal(throne(harness, p).handled, false, 'before Garkor\'s briefing the throne is not MM2\'s');
+
+  harness.quest.setStage(p, 60); // Fixture: Garkor briefed.
   login(harness, p);
-  assert.equal(awowogei(), firstAwowogei, 'relogin keeps the existing live owner reference');
-  assert.equal(harness.removed.includes(firstAwowogei), false);
+  assert.deepEqual(standIns(), [], 'no owner-only Awowogei is spawned during the quest');
+  assert.equal(throne(harness, p).handled, true, 'MM2 answers the throne during the quest');
 
   harness.api.emitCustomEvent('npc-dialogue:action', {
     player: p, npcId: 6812, stepId: 'FRajWl',
   });
   assert.equal(stage(harness, p), 195);
-  assert.equal(awowogei(), undefined, 'completion releases Awowogei immediately');
-
   login(harness, p);
-  assert.equal(awowogei(), undefined, 'relog at 195 does not leave a stale owner spawn');
+  assert.deepEqual(standIns(), [], 'relog at 195 spawns no Awowogei either');
+  assert.equal(throne(harness, p).handled, true, 'MM2 answers the throne after completion');
 });
 
 test('Kruk remains recover a destroyed paw and keep a full bag retryable', () => {
@@ -606,7 +612,7 @@ test('stage 0 to completion through the registered handlers and transcripts', ()
     drive(p, ['King Narnode has sent me.', "It's worth a shot."]);
     expected(60);
 
-    talk(harness, p, 6812);
+    throne(harness, p);
     drive(p, ["I'm here to discuss military strategies.", 'Of course, my king.']);
     expected(61);
 
@@ -640,7 +646,7 @@ test('stage 0 to completion through the registered handlers and transcripts', ()
     expected(70);
     p.setEquipment({ getId: () => I.KRUK_MONKEY_GREEGREE });
 
-    talk(harness, p, 6812);
+    throne(harness, p);
     drive(p);
     expected(71);
 
@@ -747,7 +753,7 @@ test('stage 0 to completion through the registered handlers and transcripts', ()
     expected(105);
 
     p.setEquipment({ getId: () => I.KRUK_MONKEY_GREEGREE }); // Awowogei takes the report from Kruk only.
-    talk(harness, p, 6812);
+    throne(harness, p);
     drive(p);
     expected(110);
     p.setEquipment(null);
@@ -809,7 +815,7 @@ test('stage 0 to completion through the registered handlers and transcripts', ()
     ]);
     assert.equal(p.items.get(I.ROYAL_SEED_POD) ?? 0, 1);
     assert.equal(harness.spawned.some(npc => npc.id === 6812 && npc.isRegistered()), false,
-      'completion releases the owner-only Awowogei');
+      'no owner-only Awowogei stands beside the throne after completion');
 
     const xpAfter = p.xp.length;
     const seedAfter = p.items.get(I.ROYAL_SEED_POD) ?? 0;

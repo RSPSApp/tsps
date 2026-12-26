@@ -103,6 +103,12 @@ function questComplete(player) {
   return request.complete === true;
 }
 
+function questStarted(player, key) {
+  const request = { player, key, started: null };
+  api.emitCustomEvent("quest:is-started", request);
+  return request.started === true;
+}
+
 function routes(player) {
   return Number(player.getAttribute?.(ROUTES_ATTRIBUTE)) || 0;
 }
@@ -112,7 +118,10 @@ function opened(player, station) {
   return station.byQuest ? questComplete(player) : (routes(player) & station.bit) !== 0;
 }
 
-/** Each opened station's basket and assistant (their multilocs and multinpcs read these). */
+/**
+ * Each opened station's basket and assistant (their multilocs and multinpcs read these). The assistant leaves for good
+ * once the quest that replaces them (`pilotReplacedBy`) has started; whoever takes over has a placeholder of their own.
+ */
 function sendRoutes(player) {
   const sender = player.getPacketSender();
   const value = routes(player);
@@ -120,8 +129,15 @@ function sendRoutes(player) {
     if (!station.varbit) continue;
     const open = (value & station.bit) !== 0 ? 1 : 0;
     sender.sendVarbit(station.varbitId, open);
-    if (station.pilotVarbitId) sender.sendVarbit(station.pilotVarbitId, open);
+    if (station.pilotVarbitId) {
+      sender.sendVarbit(station.pilotVarbitId, open && !questStarted(player, station.pilotReplacedBy) ? 1 : 0);
+    }
   }
+}
+
+/** The quest that replaces an assistant started, or was reset, by whatever path set its stage. */
+function questStageChanged({ player, key }) {
+  if (player && data.stations.some((station) => station.pilotReplacedBy === key)) sendRoutes(player);
 }
 
 function openRoute(player, station) {
@@ -143,7 +159,7 @@ function stationAt(location) {
 }
 
 module.exports = {
-  init, later, fade, closeFade, questComplete, routes, opened, sendRoutes, openRoute, tile, stationAt, ROUTES_ATTRIBUTE, OVERLAY_ATMOSPHERE_UID,
+  init, later, fade, closeFade, questComplete, routes, opened, sendRoutes, questStageChanged, openRoute, tile, stationAt, ROUTES_ATTRIBUTE, OVERLAY_ATMOSPHERE_UID,
   get api() { return api; },
   get core() { return core; },
   get data() { return data; },

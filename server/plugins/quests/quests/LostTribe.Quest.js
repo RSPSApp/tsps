@@ -1467,6 +1467,8 @@ module.exports = function registerLostTribeQuest(api) {
     completionValue: STAGE_COMPLETE,
     varbitValue: nativeProgress,
     questPoints: 1,
+    completionJingleId: 154,
+    completionJingleLengthMs: 5869,
     xpRewards: [{ skillId: Skill.MINING.getIndex(), amount: 3000, label: "Mining" }],
     rewardItemId: ItemIdentifiers.RING_OF_LIFE,
     // The scroll as live words it, with the brooch on it (rsprox.com 30e858e7 tick 4197, d00b6958 tick 1690).

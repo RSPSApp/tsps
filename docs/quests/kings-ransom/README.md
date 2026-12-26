@@ -43,7 +43,8 @@ are saved too, and live clears them on completion (the window goes to 2). The tr
 
 - **Mansion.** Both front doors are locked for the whole quest. The window breaks with `kr_human_smashing_glass` and is
   climbed under a fade. The helmet is in the upstairs bookcase, the address form upstairs and the scrap of paper
-  downstairs. After Murder Mystery the study's dagger and pot stay for the guards (t381, t386).
+  downstairs, an ordinary spawn that is back at once (rsprox.com, rev 243, normal world,
+  98d1c65b50e24623ad49bce42a1a5eff@1552-1609). After Murder Mystery the study's dagger and pot stay for the guards (t381, t386).
 - **Trial.** The courtroom is the player's own copy, argued from 1821,4271. Three witnesses are on each page of
   the menu. A good answer has the jury nod, a bad one has it shake its heads (`kr_court_good`,
   `kr_court_bad`); three good ones and the thread acquit her. The camera cuts, the gavel and the jingle are the recording's.

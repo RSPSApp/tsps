@@ -41,6 +41,9 @@ suit back and 3 Agility XP (the Wiki's figure, and the capture's stat).
 - When the doll or the suit turns or pauses, the mouse's directions, and turning at walls.
 - A toy whose owner logs out or leaves the area goes back to their inventory. Every save has a walking toy there, so a
   server stop (which runs no logout) doesn't lose it.
+- The same just before a minigame stores their things (`belongings:put-aside`: the Gauntlet, Last Man Standing, the PvP
+  Arena and Pete Kayer's Challenges), so the toy is stored and given back with them.
+- With a full inventory it goes to the bank instead, or lies at its owner's feet (an Ultimate Ironman, a full bank).
 - The full-inventory Pick-up message.
 - Release outside a house works (nothing captured refuses it).
 - The toy cat is not handled here. Live, it stays out a long time and keeps near its owner

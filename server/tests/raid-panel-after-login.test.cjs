@@ -17,7 +17,7 @@ const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
 const { PlayerSession } = require("../dist/net/PlayerSession");
-const { encodeWidgetCloseSub, encodeWidgetOpenSub, encodeWidgetSetRoot } = require("../dist/net/protocol/ClientProtocol");
+const { encodeVarp, encodeWidgetCloseSub, encodeWidgetOpenSub, encodeWidgetSetRoot } = require("../dist/net/protocol/ClientProtocol");
 const { PacketSender } = require("../dist/net/packet/PacketSender");
 const { World } = require("../dist/game/World");
 const { GameConstants } = require("../dist/game/GameConstants");
@@ -56,8 +56,11 @@ const [SET_ROOT, OPEN_SUB, CLOSE_SUB] = [encodeWidgetSetRoot(0), encodeWidgetOpe
 const windows = new WeakMap();
 /** session -> its client's root window: the game's, or the welcome screen. */
 const roots = new WeakMap();
+const noParty = encodeVarp(1740, -1);
+const sentNoParty = new WeakSet();
 const sendClientPacket = PlayerSession.prototype.sendClientPacket;
 PlayerSession.prototype.sendClientPacket = function (frame) {
+  if (frame.equals(noParty)) sentNoParty.add(this);
   if (!windows.has(this)) windows.set(this, new Map());
   const open = windows.get(this);
   if (frame[0] === SET_ROOT) {
@@ -354,6 +357,37 @@ for (const { name, panel, names, outside, tabs, enter, inside, fight, dead, stay
     assert.equal(inside(raid, back), false);
     assert.deepEqual(namesOf(back, names), []); // Ver Sinhaza has the Theatre's panel too, with nobody's name
     assert.equal(tabsOf(back), 2);
+  });
+}
+
+test("Theatre of Blood: login without a party sends varp 1740 = -1 (409 t0), a raid rejoin does not", async (t) => {
+  const solo = login(`panelb${next++}`);
+  assert.ok(sentNoParty.has(solo.player.getSession()));
+  await logout(solo);
+
+  const { party: [, member] } = await theatre(t, 2);
+  const back = await relog(member);
+  assert.ok(Theatre.raidOf(back.player));
+  assert.equal(sentNoParty.has(back.player.getSession()), false);
+});
+
+for (const crystal of [false, true]) {
+  const reason = crystal ? "an Escape Crystal" : "an ended raid";
+  test(`Theatre of Blood: login outside after ${reason} sends varp 1740 = -1`, async (t) => {
+    // A solo logout ends the raid. Keep a second member inside for the crystal case.
+    const { raid, party } = await theatre(t, crystal ? 2 : 1);
+    const member = party.at(-1);
+    if (crystal) member.player.getInventory().add(new core.Item(TheatreShared.ITEM.ESCAPE_CRYSTAL, 1));
+    await logout(member);
+    assert.equal(raid.over, !crystal);
+    assert.equal(member.player.getAttribute(Theatre.ATTR_LOGOUT).raid, raid.id);
+    const { player } = await welcomed(member);
+    assert.equal(player.getAttribute(Theatre.ATTR_LOGOUT), null);
+    assert.equal(Theatre.raidOf(player), null);
+    assert.equal(TheatreParties.partyOf(player), null);
+    assert.ok(player.getLocation().equals(TheatreShared.loc(TheatreShared.OUTSIDE)));
+    if (crystal) assert.ok(!player.getInventory().contains(TheatreShared.ITEM.ESCAPE_CRYSTAL));
+    assert.ok(sentNoParty.has(player.getSession()));
   });
 }
 

@@ -1,9 +1,0 @@
-{
-  "item": "Minigames/Last Man Standing",
-  "note": "2026-12-23, issue https://github.com/RSPSApp/tsps/issues/7855: Pete Kayer's load-out menu is built: the Expert, Intermediate and Combo Eating load-outs can be changed and are saved, and Combo Eating hands out the player's own. The two fights that use the other two are not built (docs/pete-kayers-challenges.md). Verified by server/tests/pete-kayers-loadouts.test.cjs and server/tests/pete-kayers-combo.test.cjs. Task statuses are unchanged.",
-  "implementedIn": [
-    "server/plugins/minigames/petekayer/Loadouts.PeteKayer.js",
-    "server/plugins/minigames/petekayer/Combo.PeteKayer.js",
-    "server/tests/pete-kayers-loadouts.test.cjs"
-  ]
-}

@@ -64,7 +64,7 @@ function actor(t, { tile, stage: value = 0, items = [], attributes = {}, done = 
   const f = h.actor(t, { at: tile, stage: value, done, attributes });
   for (const [id, amount] of items) f.player.getInventory().add(new h.core.Item(id, amount ?? 1), false);
   const sender = f.player.getPacketSender();
-  for (const name of ["mountSubInterface", "sendCameraReset", "sendCameraMoveTo", "sendCameraLookAt", "sendJingle", "sendAreaSound", "sendClientScript", "closeSubInterface", "sendTabInterface"]) {
+  for (const name of ["mountSubInterface", "sendCameraReset", "sendCameraMoveTo", "sendCameraLookAt", "sendJingle", "sendInterfacePosition", "sendAreaSound", "sendClientScript", "closeSubInterface", "sendTabInterface"]) {
     const original = sender[name].bind(sender);
     sender[name] = (...args) => { f.calls.push({ tick: f.tick, name, args }); return original(...args); };
   }
@@ -849,7 +849,7 @@ test("t2709 and the Wiki: the last hitpoint off with the player out of melee: 'S
   assert.equal(stage(f), S.SUMMONED);
 });
 
-test("t2760-2786: the kill: Darklight in its place, the boxes with it, the skill menus, stage 125 on the wire, 10,000 XP in the skill once", async (t) => {
+async function finishFight(t, skill, picks) {
   const f = secondActor(t, S.READY);
   await play(f, () => itemOption(f, I.DEMONIC_SIGIL, "Chant"), BOOK_ORDER, { idleTicks: 10 });
   const demon = [...h.core.World.getNpcs()].find((n) => n?.getOwner?.() === f.player && n.getRealId() === N.AGRITH_NAAR);
@@ -857,7 +857,7 @@ test("t2760-2786: the kill: Darklight in its place, the boxes with it, the skill
   f.player.getInventory().deleteNumber(I.SILVERLIGHT_2, 1);
   clear(f);
   const raw = (skill) => Number(f.player.getSkillManager().skills.experience[skill.getIndex()]);
-  const before = raw(h.core.Skill.STRENGTH);
+  const before = raw(skill);
   // Beside him (his tile and size from the server, he may have stepped).
   const d = demon.getLocation(), size = demon.size?.() ?? demon.getSize?.() ?? 1;
   f.player.moveTo(new h.core.Location(d.getX(), d.getY() + size, d.getZ()));
@@ -865,7 +865,31 @@ test("t2760-2786: the kill: Darklight in its place, the boxes with it, the skill
   assert.ok(h.core.CombatRange.canReach(demon, h.core.CombatFactory.MELEE_COMBAT, f.player),
     `control: in melee (him ${d.getX()},${d.getY()} size ${size}, player ${f.player.getLocation().getX()},${f.player.getLocation().getY()})`);
   demon.setHitpoints(4);
-  const said = await play(f, () => landHit(f.player, demon, 4), ["--- More ---", "--- Previous ---", "* Strength *"], { idleTicks: 12 });
+  const said = await play(f, () => landHit(f.player, demon, 4), picks, { idleTicks: 12 });
+  return { f, raw, before, said };
+}
+
+// Normal worlds e188f12e1a404689a9a9a723708f8d32 t314 and db1de8c79abf40dcbc4a6e81251646b3 t14484.
+test("More > Ranged shows the sigil and the chosen XP, independently of other players", async (t) => {
+  const { f, raw, before } = await finishFight(t, h.core.Skill.RANGED, ["--- More ---", "* Ranged *"]);
+  assert.equal(raw(h.core.Skill.RANGED) - before, 10000);
+  assert.equal(quest().complete(f.player), false);
+  const scroll = (fixture) => fixture.calls.filter(c => c.name === "sendString" && c.args[0] &&
+    c.args[1] >= ((153 << 16) | 9) && c.args[1] <= ((153 << 16) | 15)).map(c => c.args[0]);
+  assert.deepEqual(scroll(f), ["1 Quest Point", "10,000 Ranged XP", "Darklight"]);
+  const other = actor(t, { tile: [2721, 4911, 0], stage: S.COMPLETE,
+    attributes: { "quest.shadow_of_the_storm.reward": h.core.Skill.STRENGTH.getIndex() } });
+  quest().announceCompletion(other.player);
+  assert.deepEqual(scroll(other), ["1 Quest Point", "10,000 Strength XP", "Darklight"]);
+  const model = (153 << 16) | 5;
+  const packets = name => f.calls.filter(c => c.name === name && c.args[0] === model).map(c => c.args.slice(1));
+  assert.deepEqual(packets("sendItemOnInterfaces"), [[6748, 400]]);
+  assert.deepEqual(packets("sendInterfacePosition"), [[78, 128]]);
+  assert.deepEqual(f.calls.filter(c => c.name === "sendJingle" && c.args[0] === 152).map(c => c.args), [[152, 6325]]);
+});
+
+test("t2760-2786: the kill: Darklight in its place, the boxes with it, the skill menus, stage 125 on the wire, 10,000 XP in the skill once", async (t) => {
+  const { f, raw, before, said } = await finishFight(t, h.core.Skill.STRENGTH, ["--- More ---", "--- Previous ---", "* Strength *"]);
   assert.equal(f.player.getEquipment().getItems()[h.core.Equipment.WEAPON_SLOT]?.getId(), I.DARKLIGHT);
   assert.deepEqual(said.slice(0, 3), [
     "ItemStatementDialogue: As you strike the final blow, Silverlight is drenched with Agrith-Naar's foul-smelling ichor!",

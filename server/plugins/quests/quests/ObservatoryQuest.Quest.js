@@ -1190,6 +1190,7 @@ module.exports = function registerObservatoryQuest(api) {
     scrollItemZoom: SCROLL_ITEM_ZOOM,
     scrollItemPosition: SCROLL_ITEM_POSITION,
     completionJingleId: QUEST_COMPLETE_JINGLE_1,
+    completionJingleLengthMs: 6325,
     buildJournal,
     onReward: grantReward,
   });

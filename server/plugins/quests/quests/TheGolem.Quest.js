@@ -890,7 +890,7 @@ module.exports = function registerTheGolemQuest(api) {
     if (event.itemId === SOFT_CLAY_ITEM_ID && repairGolem(player, GOLEM_NPC_ID)) return;
     if (event.itemId === STRANGE_IMPLEMENT_ITEM_ID && useImplement(player)) return;
     if (event.itemId === PROGRAM_ITEM_ID && useProgram(player, GOLEM_NPC_ID)) return;
-    // Anything else, as the statuette at tick 1081 (the engine has no item-on-NPC default).
+    // Anything else, as the statuette at tick 1081.
     player.sendMessage("Nothing interesting happens.");
   }
 
@@ -1281,6 +1281,7 @@ module.exports = function registerTheGolemQuest(api) {
     ],
     // Jingle 152 and the statuette at zoom 400 on 78,126, in all four runs (rsprox.com db46b082 tick 1564).
     completionJingleId: COMPLETION_JINGLE_ID,
+    completionJingleLengthMs: 6325,
     scrollItemId: STATUETTE_ITEM_ID,
     scrollItemZoom: SCROLL_ITEM_ZOOM,
     scrollItemPosition: [78, 126],

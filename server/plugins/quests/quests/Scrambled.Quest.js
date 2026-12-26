@@ -1503,6 +1503,10 @@ module.exports = function registerScrambledQuest(api) {
     completionValue: STAGE_COMPLETE,
     questPoints: 1,
     completionJingleId: 154,
+    completionJingleLengthMs: 5869,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
+    scrollTitle: "You have completed Scrambled!",
     xpRewards: [
       { skillId: Skill.CONSTRUCTION.getIndex(), amount: 5000, label: "Construction" },
       { skillId: Skill.COOKING.getIndex(), amount: 5000, label: "Cooking" },

@@ -102,3 +102,30 @@ test("the exchanger offers discs of the same worth and takes the old one only wh
   assert.ok(f.messages.some(({ text }) => text === "You collect some discs from the exchanger."));
   assert.equal(f.player.getInterfaceId(), 849, "it stays open for another");
 });
+
+test("a place clicked with no disc picked asks for one, on the machine and the exchanger (226/01694 ticks 3261-3297)", async (t) => {
+  const NO_DISC = "You need to select a disc first.";
+  const f = actor(t, [GREEN_SQUARE, INDIGO_SQUARE], { [TARGETS]: [GREEN_SQUARE, BLUE_CIRCLE, GREEN_SQUARE] });
+  const sounds = [], sender = f.player.getPacketSender(), sendSound = sender.sendSound.bind(sender);
+  sender.sendSound = (id, ...rest) => { sounds.push(id); return sendSound(id, ...rest); };
+  const said = () => f.messages.filter(({ text }) => text === NO_DISC).length;
+
+  use(f, MACHINE, "Operate");
+  await click(f, 848, 19);
+  assert.equal(said(), 1);
+  assert.deepEqual(sounds, [2277], "pillory_wrong");
+  assert.equal(varp(f, 3994), -1, "nothing is put in");
+  await put(f, GREEN_SQUARE, 848, 19);
+  assert.equal(varp(f, 3994), GREEN_SQUARE);
+  assert.equal(said(), 1, "a picked disc goes in without the message");
+  await click(f, 848, 20);
+  assert.equal(said(), 2, "the next place needs a disc picked again");
+  await click(f, 848, 27);
+
+  use(f, EXCHANGER, "Use");
+  await click(f, 849, 9);
+  assert.equal(said(), 3);
+  await put(f, INDIGO_SQUARE, 849, 9);
+  assert.equal(said(), 3);
+  assert.equal(amount(f, INDIGO_SQUARE), 1, "only put in, not taken");
+});

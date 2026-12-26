@@ -10117,6 +10117,7 @@
             "server/plugins/quests/QuestRuntime.js"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/6b362d4666b3425d8978126d75a5a5d9/?from=571&to=575#t573 shows completion model 2402 at zoom 400, position [78, 128], cue 152 for 6325 ms. Reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Fully implemented in DemonSlayer.plugin.js: registerQuest key demon_slayer, varp 222, start hook, key/bone hand-ins and the drain/water sub-objective (drainState attribute).",
             "Delrith is an owner-only spawned encounter with a weakened phase and an incantation choice (banishWeakenedDelrith); zone events are in DELRITH_ZONE.",
             "Known gap: Delrith 5079 / Weakened Delrith 5080 are absent from npc-dialogue-index.json, so the final-battle transcript variants are unreachable; the plugin drives the win through the incantation menu instead.",
@@ -14117,6 +14118,7 @@
             "docs/f2p-coastal-parity.md"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/f2d78b6760e1404bb83717557c94b738/?from=6559&to=6563#t6561 shows completion model 1478 at zoom 400, position [78, 123], cue 153 for 9955 ms. Reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Fully implemented in ImpCatcher.plugin.js: registerQuest key imp_catcher, varp 160, condition answers for 0/some/all beads and the post-quest spare-set trade.",
             "Bead drops live in npc-drops.json (\"imp\") and are delivered by NpcDrops.plugin.js - no loot code in the quest plugin.",
             "Mizgog has three cache forms (5005 transformed, 7746/7747); all are handled via MIZGOG_NPC_IDS.",
@@ -16349,6 +16351,7 @@
             "server/tests/pirates-treasure-journal.test.cjs"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/7443788f6bfd49d587a31f7638016966/?from=1220&to=1224#t1222 shows completion model 7956 at zoom 400, position [77, 126], cue 153 for 9955 ms. Reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "2026-11-20: Follow-up to #6313 applies the Wiki's carried Karamjan rum431 teleport spill rule to mainland and intra-Karamja journeys as well as leaving Karamja. Actual TeleportHandler/World-tick regressions include a bottle retrieved from Wydin's placed crate, all carried bottles lost only on landing, refused/cancelled casts, banked and shipped cargo retention, other rum item3164 unaffected, and existing customs/boat controls. Twelve selected tests pass. This does not duplicate the shared door lifetime fix merged in #6386 or claim a new native/retail capture; task statuses and broader quest scope stay unchanged. Sources: https://oldschool.runescape.wiki/w/Karamjan_rum and https://oldschool.runescape.wiki/w/Pirate%27s_Treasure.",
             "Fully implemented in PiratesTreasure.plugin.js: registerQuest key pirates_treasure, varp 71, employment/banana/rum attributes and the crate/chest/dig handlers.",
             "Gaps noted in the plugin: Frank carrying the key/message/note variants, the attacking gardener during the dig (needs a spawn), and banana/apron sources.",
@@ -18051,6 +18054,7 @@
             "server/plugins/npcs/DialogueHandouts.plugin.js"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/f5089c306358431e8e95309f6a9e9f20/?from=3649&to=3653#t3651 shows completion model 2424 at zoom 400, position [75, 128], cue 153 for 9955 ms. Reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Fully implemented in PrinceAliRescue.plugin.js: registerQuest key prince_ali_rescue, varp 273 with the 10..110 stage ladder, per-speaker variant selector and item-on-item dye/key/staff interactions.",
             "Gaps noted in the plugin: the prison gate open + jail actor spawns, a Leela line for stage 50, and two dangling die/rope options that stay on the generic pages.",
             "The wig (WIG/WIG_2), key print, paste and dye ids are all resolved through ItemIdentifiers.",
@@ -23466,6 +23470,7 @@
             "server/tests/own-scene-side-tabs.test.cjs"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/3b14d17c959d451686c0a768c7e28eab/?from=9778&to=9782#t9780 shows completion model 9591 at zoom 400, position [78, 128], cue 152 for 6325 ms. Reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Implemented in server/plugins/quests/quests/BlackKnightsFortress.Quest.js with QuestRuntime.registerQuest; stage attribute quest.black_knights_fortress.stage mirrors varp 130.",
             "Dialogue comes from the 'Black Knights' Fortress' page in npc-dialogues.json (17 variants); the selector/hook/action slugs are enumerated in the plugin header.",
             "Known gaps: the 12 Quest Point gate lives only in the journal; guard ids 4774-4776 have no npc-dialogue-index entry; there is no post-quest Sir Amik variant.",

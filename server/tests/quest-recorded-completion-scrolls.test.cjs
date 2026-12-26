@@ -7,6 +7,16 @@ before(() => h.setup([[3222, 3218]]));
 after(() => h.teardown());
 
 for (const [key, model, amount, cue, duration, rewards, at = [78, 128]] of [
+  // 3b14d17c959d451686c0a768c7e28eab t9780
+  ["black_knights_fortress", 9591, 0, 152, 6325, ["3 Quest Points", "2 Antique Lamps", "2,500 Coins"], [78, 128]],
+  // 6b362d4666b3425d8978126d75a5a5d9 t573
+  ["demon_slayer", 2402, 0, 152, 6325, ["3 Quest Points", "Silverlight"], [78, 128]],
+  // f2d78b6760e1404bb83717557c94b738 t6561
+  ["imp_catcher", 1478, 1, 153, 9955, ["1 Quest Point", "875 Magic XP", "An Amulet of Accuracy"], [78, 123]],
+  // f5089c306358431e8e95309f6a9e9f20 t3651
+  ["prince_ali_rescue", 2424, 0, 153, 9955, ["3 Quest Points", "500 Smithing XP", "500 Crafting XP", "700 Coins", "Free use of the", "Al Kharid Toll Gate"], [75, 128]],
+  // 7443788f6bfd49d587a31f7638016966 t1222
+  ["pirates_treasure", 7956, 1, 153, 9955, ["2 Quest Points", "800 Cooking XP", "One-Eyed Hector's Treasure"], [77, 126]],
   // 59a6ff70e49b49f29d121f34b536292e t5978
   ["shilo_village", 616, 0, 154, 5869, ["2 Quest Points", "Access to Shilo Village", "3,875 Crafting XP"]],
   // 7077741c4fef4651b3aa9f4692a20b6e t4752
@@ -78,6 +88,7 @@ for (const [key, model, amount, cue, duration, rewards, at = [78, 128]] of [
     assert.equal(h.quest().complete(f.player), false);
     assert.equal(f.player.getInventory().getAmount(model), amount);
     if (key === "lunar_diplomacy") assert.equal(f.player.getInventory().getAmount(9075), 50);
+    if (key === "prince_ali_rescue") assert.equal(f.player.getInventory().getAmount(995), 700);
     const models = f.calls.filter(c => c.name === "sendItemOnInterfaces" && c.args[0] === ((153 << 16) | 5));
     const lines = f.calls.filter(c => c.name === "sendString" && (c.args[1] >>> 16) === 153 &&
       (c.args[1] & 65535) >= 9 && (c.args[1] & 65535) <= 15 && c.args[0]);

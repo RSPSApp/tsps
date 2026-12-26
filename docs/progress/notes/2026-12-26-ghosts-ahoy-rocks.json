@@ -1,6 +1,6 @@
 {
   "item": "Quests/Ghosts Ahoy",
-  "note": "2026-12-26, branch fix/ghosts-ahoy-rocks: Jump-To on the rock the player stands on leaps the gap beside it at all five gaps between the wreck and the island. The first and last gaps are recorded that way (capture ticks 937, 975 and 1001); the three between answered \"I can't reach that!\" and are inferred from them. No recording clicks those rocks from the rock itself.",
+  "note": "2026-12-26, branch fix/ghosts-ahoy-rocks: Jump-To on the rock the player stands on leaps the gap beside it at all five gaps between the wreck and the island. The three between the first and last answered \"I can't reach that!\". Clicking the occupied rock is inferred at every gap: the capture clicks the near rock from further off at the first and last (ticks 937, 975 and 1001), and no recording clicks a rock from the rock itself.",
   "implementedIn": [
     "server/plugins/quests/ghostsahoy/Shipwreck.GhostsAhoy.js"
   ]

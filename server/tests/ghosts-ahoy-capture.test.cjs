@@ -539,7 +539,7 @@ test('Jump-To: the route steps until the rock is in sight, then the jump walks o
 test('Jump-To on the rock the player stands on leaps the gap beside it, at every gap and either way', (t) => {
   Shipwreck._test.setFallRoll(() => false);
   t.after(() => Shipwreck._test.setFallRoll(() => Math.random() < 0.1));
-  // Recorded at the first and the last gap (937, 975, 1001); the three between are inferred from them.
+  // Inferred: the capture clicks the near rock only from further off, at the first and last gaps (937, 975, 1001).
   const gaps = [[[3604, 3550], [3602, 3550]], [[3599, 3552], [3597, 3552]], [[3595, 3554], [3595, 3556]], [[3597, 3559], [3597, 3561]], [[3599, 3564], [3601, 3564]]];
   for (const [near, far] of gaps.flatMap(([a, b]) => [[a, b], [b, a]])) {
     const p = actor(t, { x: near[0], y: near[1], stage: 4 });

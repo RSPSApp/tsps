@@ -61,8 +61,9 @@ const JUMPS = Object.freeze([
   { rock: [3599, 3564], from: [3599, 3564], to: [3601, 3564] },
 ]);
 /**
- * A rock stands at each end of a gap, and the one the player stands on leaps it too: recorded at 3604,3550, 3602,3550 and
- * 3601,3564 (937, 975, 1001). Ours: the same at the three gaps between, where only the rock across was clicked.
+ * Ours: the rock the player stands on leaps the gap beside it. The capture never clicks a rock from the rock itself: at the
+ * first and last gaps it clicks the near rock from further off, walks onto it and leaps (937, 975, 1001; JUMPS has those),
+ * and at the three gaps between, here, only the rock across.
  */
 const GAPS = Object.freeze([
   [[3599, 3552], [3597, 3552]],

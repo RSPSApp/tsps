@@ -328,12 +328,11 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
       return { variant: "fertiliser-talking-to-my-arm-after-being-told-to-fetch-camel-dung" };
     }
     if (stage >= STAGE_MANUAL_READ) {
-      advanceTo(player, STAGE_PATCH);
-      return { variant: "fertiliser-talking-to-my-arm-again-after-reading-the-manual" };
+      return { variant: SOIL_TALK };
     }
     if (stage >= STAGE_MANUAL) {
       if (!manualRead(player) && !held(player, FARMING_MANUAL_ITEM_ID)) {
-        return { variant: "fertiliser-talking-to-my-arm-on-the-roof" };
+        return { variant: MANUAL_TALK };
       }
       return { variant: "fertiliser-talking-to-my-arm-again-before-reading-the-manual" };
     }
@@ -531,8 +530,16 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
         return;
       case "jAIKOr": // receive the farming manual
         event.handled = true;
-        if (!manualRead(player)) give(player, FARMING_MANUAL_ITEM_ID);
-        advanceTo(player, STAGE_MANUAL);
+        if (quest.getStage(player) !== STAGE_MANUAL || manualRead(player)) {
+          event.end = true;
+          return;
+        }
+        if (!held(player, FARMING_MANUAL_ITEM_ID) && !player.getInventory().getFreeSlots()) {
+          player.sendMessage("Not enough space in your inventory.");
+          event.end = true;
+          return;
+        }
+        give(player, FARMING_MANUAL_ITEM_ID);
         return;
       case "acPab2": // Murcaily gives one hardy gout tuber (leave the message showing)
         give(player, HARDY_GOUT_TUBER_ITEM_ID);
@@ -1077,6 +1084,40 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
     })(1, player.getIndex()));
   }
 
+  // Normal worlds 464 (11773–11867) and 621 (5279–5357), revision 243.
+  const MANUAL_TALK = "fertiliser-talking-to-my-arm-on-the-roof";
+  const SOIL_TALK = "fertiliser-talking-to-my-arm-again-after-reading-the-manual";
+  const MANUAL_LINES = [
+    ["Dis is my quiet", 568], ["It's a bit windy", 554], ["Dat is good", 569],
+    ["I wash more", 614], ["Okieday, maybe", 592], ["So you think", 562],
+    ["I t'ink so", 568], ["Where in the world", 554], ["Dat farmer I ate", 568],
+    ["Farmer Gricoller", 554], ["My Arm not know", 555], ["Alright, I'll", 562],
+  ];
+  const SOIL_LINES = [
+    ["You know how to read", 562], ["Of course;", 588], ["Dat's good.", 567],
+    ["There's a useful section", 557], ["Urgh.", 575], ["Fortunately,", 575],
+    ["My Arm not like", 568], ["Thanks a lot!", 610],
+  ];
+
+  function manualLine(event) {
+    if (event.playing?.page !== PAGE) return;
+    const { variant } = event.playing;
+    if (variant !== MANUAL_TALK && variant !== SOIL_TALK) return;
+    const lines = variant === MANUAL_TALK ? MANUAL_LINES : SOIL_LINES;
+    const match = lines.find(([prefix]) => event.text.startsWith(prefix));
+    if (!match) return;
+    event.expression = match[1];
+    event.text = event.text.replace("here. It where", "here.<br>It where")
+      .replace("It like you", "It like<br>you").replace("Or maybe", "Or<br>maybe")
+      .replace("for you to read.", "for you to<br>read.").replace("him. My Arm", "him.<br>My Arm")
+      .replace("yuh? Perhaps", "yuh?<br>Perhaps").replace("up on mountain.", "up mountain.")
+      .replace("for growing", "for<br>growing").replace("to mix", "to<br>mix")
+      .replace("of supercompost", "of<br>supercompost").replace("smellin' like", "smellin'<br>like");
+    // The offer sets 90 one Continue before the book arrives. The soil unlocks on the recipe itself.
+    if (event.text.startsWith("Dat farmer I ate")) event.before = () => advanceTo(event.player, STAGE_MANUAL);
+    if (event.text.startsWith("There's a useful section")) event.before = () => advanceTo(event.player, STAGE_PATCH);
+  }
+
   /** Reading the manual unlocks the fertiliser step. */
   function readManual(event) {
     const { player } = event;
@@ -1509,6 +1550,7 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
       ];
     }
     if (stage >= STAGE_MANUAL) {
+      if (!held(player, FARMING_MANUAL_ITEM_ID)) return ["I should get the farming manual from <col=800000>My Arm</col>."];
       return [
         "My Arm gave me a <col=800000>farming manual</col>. I should read it.",
       ];
@@ -1608,6 +1650,7 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
   api.onCustomEvent("npc-dialogue:line", harvestLine);
   api.onCustomEvent("npc-dialogue:line", rewardLine);
   api.onCustomEvent("npc-dialogue:line", secretLine);
+  api.onCustomEvent("npc-dialogue:line", manualLine);
   api.onCustomEvent("npc-dialogue:line", fillTranscriptBlanks);
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.onItemOnItem(handleItemOnItem);

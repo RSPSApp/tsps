@@ -84,7 +84,8 @@ test("the shrinking potion leaves the player where they can walk to the nails", 
   const f = actor(t, STAGE.PENDANT_ASKED, [2903, 3466, 0], { items: ["SHRINK_ME_QUICK"] });
   const itemId = id("SHRINK_ME_QUICK");
   const slot = f.player.getInventory().getSlotForItemId(itemId);
-  await h.converse(f, () => h.dispatch(f, { type: "inventory_action", slot, itemId, widgetId: 149 << 16, option: "Drink", optionIndex: 1 }));
+  await h.dispatch(f, { type: "inventory_action", slot, itemId, widgetId: 149 << 16, option: "Drink", optionIndex: 1 });
+  h.ticks(f, 35); // the scene, which shrink-me-quick.test.cjs plays
   const landed = f.player.getLocation();
   assert.ok(landed.getY() > 5500 && landed.getY() < 5560, `in the mouse hole: ${where(f)}`);
   assert.equal(h.core.RegionManager.blocked(landed, null), false, `standing in the open at ${where(f)}`);

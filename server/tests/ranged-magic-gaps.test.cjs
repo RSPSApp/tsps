@@ -200,7 +200,8 @@ function sceptreEffects(t, veto = () => {}) {
 }
 
 function ancientHit(cast, target, damage = 40, accurate = true) {
-  return { isAccurate: () => accurate, getAttacker: () => cast, getTarget: () => target, getTotalDamage: () => damage };
+  return { isAccurate: () => accurate, getAttacker: () => cast, getTarget: () => target, getTotalDamage: () => damage,
+    setSpellEffectApplied(applied) { this.applied = applied; } };
 }
 
 test("ancient sceptre modifies all sixteen base effects once; ordinary staves retain their base effects", (t) => {
@@ -256,8 +257,11 @@ test("sceptre effects preserve later quest vetoes, misses, non-ancient effects a
   const npc = { isPlayer: () => false, getAsNpc: () => npc, getCurrentLevel: () => 100, getMaxLevel: () => 100,
     setCurrentLevels: () => { throw new Error("vetoed Shadow must not drain"); } };
   veto = true;
-  core.CombatSpells.BLOOD_BARRAGE.onHitCalc(ancientHit(cast, npc));
-  core.CombatSpells.SHADOW_BARRAGE.onHitCalc(ancientHit(cast, npc));
+  for (const spell of [core.CombatSpells.BLOOD_BARRAGE, core.CombatSpells.SHADOW_BARRAGE]) {
+    const hit = ancientHit(cast, npc);
+    spell.onHitCalc(hit);
+    assert.equal(hit.applied, false, "a vetoed hit is marked as having no effect");
+  }
   veto = false;
   core.CombatSpells.BLOOD_BARRAGE.onHitCalc(ancientHit(cast, npc, 40, false));
   assert.equal(healed, 0);

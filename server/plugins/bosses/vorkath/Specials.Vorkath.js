@@ -21,6 +21,8 @@ const ACID_PROJECTILE = 1483;
 const RAPID_PROJECTILE = 1482;
 const ICE_PROJECTILE = 395;
 const SPAWN_PROJECTILE = 1484;
+/** Ticks the spawn flies, thrown as the ice lands. */
+const SPAWN_LANDS_AFTER = 4;
 
 const RAPID_IMPACT_GFX = 131;
 const RAPID_IMPACT_HEIGHT = 30;
@@ -290,7 +292,7 @@ function startSpawn(npc, target) {
       return;
     }
     sendTileProjectile(npc, { x: tile[0], y: tile[1] }, SPAWN_PROJECTILE, SPAWN_FLIGHT, target.getLocation());
-    later(4, target, () => {
+    later(SPAWN_LANDS_AFTER, target, () => {
       if (!alive(npc) || (npc.getAttribute(Shared.ATTR_PHASE) ?? null) !== Shared.PHASE_SPAWN) return;
       if (!alive(target)) {
         endSpawn(npc, fight);
@@ -512,6 +514,10 @@ function attach(pluginApi) {
 }
 
 module.exports = {
+  ACID_ANIMATION,
+  ACID_PROJECTILE,
+  ICE_PROJECTILE,
+  SPAWN_LANDS_AFTER,
   attach,
   startAcid,
   startSpawn,

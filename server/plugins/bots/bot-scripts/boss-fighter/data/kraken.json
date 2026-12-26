@@ -1,0 +1,12 @@
+{
+  "id": "kraken",
+  "name": "the Kraken",
+  "npc": "Kraken",
+  "safeHitpoints": 45,
+  "alwaysLoot": [
+    "Kraken tentacle",
+    "Trident of the seas (full)",
+    "Jar of dirt",
+    "Pet kraken"
+  ]
+}

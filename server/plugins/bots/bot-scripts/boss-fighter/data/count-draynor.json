@@ -1,0 +1,7 @@
+{
+  "id": "count-draynor",
+  "name": "Count Draynor",
+  "npc": "Count Draynor",
+  "safeHitpoints": 20,
+  "alwaysLoot": []
+}

@@ -53,6 +53,9 @@ function combatMethods(core) {
 /** The quest an item is worn after ("Dragon Slayer I" for a rune platebody), null when none: what canWearWithStats' `questDone` is asked. */
 const wearQuest = (itemId) => server().wearQuests?.[itemId] ?? null;
 
+/** What a potion dose does that a player plans by (Data.PlayerSdk.js item: `potion`), or null. */
+const potionEffect = (itemId) => copy(server().potionEffects[itemId] ?? null);
+
 const DataServer = {
   presetsLoadButton: () => server().presetsLoadButton,
   wildernessHotspots: () => copy(server().wildernessHotspots),
@@ -61,7 +64,7 @@ const DataServer = {
   sailingDock: () => ({ ...server().sailingDock }),
   fishingTool: (tool) => server().fishingTools.includes(tool),
   fireNames: () => new Set(server().fireNames),
-  logIds: () => [...server().logIds],
+  bossFight: (npc) => copy(server().bossFights[npc] ?? null),
   smeltingRecipe({ bar, barId } = {}) {
     const recipes = server().smeltingRecipes;
     if (barId) return copy(recipes.find((recipe) => recipe.barId === barId) ?? null);
@@ -88,4 +91,4 @@ const DataServer = {
   },
 };
 
-module.exports = { DataServer, wearQuest };
+module.exports = { DataServer, wearQuest, potionEffect };

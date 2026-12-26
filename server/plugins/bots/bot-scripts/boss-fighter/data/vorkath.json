@@ -1,0 +1,10 @@
+{
+  "id": "vorkath",
+  "name": "Vorkath",
+  "npc": "Vorkath",
+  "safeHitpoints": 50,
+  "alwaysLoot": [
+    "Superior dragon bones",
+    "Blue dragonhide"
+  ]
+}

@@ -10,6 +10,7 @@ const KBD_ENTRANCE_LEVER_OBJECT_ID = 1816; // dragonkinginlever
 const KBD_LAIR_LEVER_OBJECT_ID = 1817; // dragonkingoutlever
 
 const KING_BLACK_DRAGON_LAIR = [2271, 4680, 0];
+const LAIR_BOUNDS = Object.freeze({ minX: 2240, maxX: 2303, minY: 4672, maxY: 4735, z: 0 });
 const SPIDER_ROOM_LADDER_LANDING = [3069, 10255, 0];
 const SPIDER_ROOM_LEVER_LANDING = [3067, 10254, 0];
 const ENTRANCE_LEVER_TILE = [3067, 10253, 0];
@@ -21,6 +22,7 @@ const PULL_MESSAGE = { spam: "You pull the lever..." };
 const INTO_LAIR_MESSAGE = { spam: "... and teleport into the Dragon's lair." };
 const OUT_OF_LAIR_MESSAGE = { spam: "... and teleport out of the Dragon's lair." };
 
+const Banks = require("./Banks.Bosses");
 const { DragonfireProtectionTier, emitDragonfireBreath, getDragonfireProtectionTier, sendDragonfireMessages } = require("../combat/DragonfireProtection");
 
 const Echo = require("./kingblackdragon/Echo.KingBlackDragon");
@@ -170,7 +172,7 @@ function beginEcho(player) {
   try {
     const { PrivateArea, Boundary } = core;
     session.area = new (class extends PrivateArea {
-      constructor() { super([new Boundary(2240, 2303, 4672, 4735, 0)]); }
+      constructor() { super([new Boundary(LAIR_BOUNDS.minX, LAIR_BOUNDS.maxX, LAIR_BOUNDS.minY, LAIR_BOUNDS.maxY, LAIR_BOUNDS.z)]); }
       isMulti() { return true; }
       postLeave(mobile, logout) {
         if (mobile === player) {
@@ -449,7 +451,20 @@ function combatClass(pluginApi) {
   return KingBlackDragonCombatMethod;
 }
 
+/** The fight's facts as a player can learn them, exported to sdk.data.server.bossFight (scripts/player-sdk-data.cjs). */
+const bossFight = {
+  npc: "King Black Dragon",
+  restingStyle: "melee",
+  bank: Banks.EDGEVILLE,
+  lair: LAIR_BOUNDS,
+  // Ours: where to wait for it, out of sight of the lever.
+  centre: [2271, 4689, 0],
+  entrance: { object: KBD_ENTRANCE_LEVER_OBJECT_ID, tile: SPIDER_ROOM_LEVER_LANDING, options: { public: "Pull" } },
+  exit: { object: KBD_LAIR_LEVER_OBJECT_ID, option: "Pull" },
+};
+
 module.exports = {
+  bossFight,
   name: "KingBlackDragon",
   description: "The King Black Dragon: the Lava Maze ladder, the spider room's lever into the lair and the lair's lever out, and the fight with dragonfire checked against antifire protection.",
   members: true,

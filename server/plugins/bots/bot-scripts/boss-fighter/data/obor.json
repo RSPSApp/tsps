@@ -1,0 +1,10 @@
+{
+  "id": "obor",
+  "name": "Obor",
+  "npc": "Obor",
+  "safeHitpoints": 40,
+  "alwaysLoot": [
+    "Giant key",
+    "Hill giant club"
+  ]
+}

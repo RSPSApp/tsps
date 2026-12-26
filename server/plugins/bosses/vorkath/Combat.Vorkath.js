@@ -421,6 +421,8 @@ function attach(pluginApi) {
 }
 
 module.exports = {
+  FIREBALL_PROJECTILE,
+  FIREBALL_FLIGHT,
   attach,
   modifyHit,
   combatClass,

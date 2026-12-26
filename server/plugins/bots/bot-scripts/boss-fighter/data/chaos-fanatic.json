@@ -1,0 +1,10 @@
+{
+  "id": "chaos-fanatic",
+  "name": "the Chaos Fanatic",
+  "npc": "Chaos Fanatic",
+  "safeHitpoints": 40,
+  "alwaysLoot": [
+    "Odium shard 1",
+    "Malediction shard 1"
+  ]
+}

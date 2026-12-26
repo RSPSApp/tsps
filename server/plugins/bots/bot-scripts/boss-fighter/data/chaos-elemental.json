@@ -1,0 +1,10 @@
+{
+  "id": "chaos-elemental",
+  "name": "the Chaos Elemental",
+  "npc": "Chaos Elemental",
+  "safeHitpoints": 45,
+  "alwaysLoot": [
+    "Dragon 2h sword",
+    "Dragon pickaxe"
+  ]
+}

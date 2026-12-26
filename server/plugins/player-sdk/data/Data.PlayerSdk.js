@@ -212,7 +212,8 @@ function build(core) {
      * that is not worn; weaponInterface names a weapon's attack-style tab ("SHORTBOW"), else null; tradeable is whether players can trade it, onGrandExchange whether the Exchange takes it (burnt fish: only the first); attackSpeed is a weapon's ticks
      * between attacks (a scimitar 4, a two-handed sword 7), else null; ranged is a ranged weapon's
      * ammunition and range, as the wiki lists them (`{ ammo, selfAmmo, distance, longRange }`: a shortbow fires bronze and iron
-     * arrows), else null.
+     * arrows), else null; potion is what a dose of an antifire or a poison cure does, as the wiki lists it (`{ antifireTicks, superAntifire }`:
+     * how long it lasts and whether it stops dragonfire outright; `{ curesPoison: true }`), else null.
      */
     item(itemId) {
       // Read fresh: plugins fill definitions in (weapon interfaces) after the cache loads.
@@ -233,6 +234,7 @@ function build(core) {
         actions: [...(core.CacheDefinitions.getItem(itemId)?.inventoryActions ?? [])],
         members: core.CacheDefinitions.getItem(itemId)?.isMembers === true,
         ranged: rangedRecord(core, itemId),
+        potion: require("./DataServer.PlayerSdk").potionEffect(itemId),
       } : null;
     },
     /**

@@ -1,0 +1,7 @@
+{
+  "id": "shellbane-gryphon",
+  "name": "the Shellbane gryphon",
+  "npc": "Shellbane gryphon",
+  "safeHitpoints": 45,
+  "alwaysLoot": []
+}

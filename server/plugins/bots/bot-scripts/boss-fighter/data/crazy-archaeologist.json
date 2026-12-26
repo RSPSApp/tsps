@@ -1,0 +1,11 @@
+{
+  "id": "crazy-archaeologist",
+  "name": "the Crazy archaeologist",
+  "npc": "Crazy archaeologist",
+  "safeHitpoints": 50,
+  "alwaysLoot": [
+    "Odium shard 2",
+    "Malediction shard 2",
+    "Fedora"
+  ]
+}

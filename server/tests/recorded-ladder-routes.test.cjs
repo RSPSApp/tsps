@@ -13,13 +13,15 @@ const added = require("../scripts/shortest-path-corrections.json").corrections
   .filter((row) => row.added && (row.menu === "Cross Gangplank"
     || recorded.some((loc) => loc.id === row.id && [loc, ...(loc.sides ?? [])].some((way) => String(way.to) === String(row.to)))));
 
+/** The caves that turn away whoever wears nothing over their face. */
+const MASKED = [30176];
 const ROPE = "Shadows of Custodia";
 
 test("the ladders added to the routes take the player where they lead", async (t) => {
   assert.ok(added.length > 150, `${added.length} rows`); // those the source lacks: a row it takes over leaves the corrections
   const stuck = [];
-  for (const { from, to, menu, id } of added) {
-    const bot = await scenario(t, { at: from, ...(id === 57275 ? { quests: { [ROPE]: "complete" } } : {}) });
+  for (const { from, to, menu, id, added: needs } of added) {
+    const bot = await scenario(t, { at: from, equipment: MASKED.includes(id) ? ["Facemask"] : [], ...(needs.quests ? { quests: { [needs.quests]: "complete" } } : {}) });
     const { result, why } = await bot.run(async (sdk) => {
       const walked = await sdk.client.actions.walkTo(to[0], to[1], 0, { z: to[2], timeoutTicks: 40 });
       const me = sdk.client.read.getPlayer();

@@ -212,6 +212,7 @@ function attach(pluginApi) {
 }
 
 module.exports = {
+  CRATER,
   attach,
   OUTSIDE_TILE,
   insideCrater,

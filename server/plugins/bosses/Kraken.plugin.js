@@ -27,6 +27,7 @@
  * fight decides are CombatAchievements.Kraken.js's.
  */
 
+const Banks = require("./Banks.Bosses");
 const Shared = require("./kraken/Shared.Kraken");
 const Disturb = require("./kraken/Disturb.Kraken");
 const MagicOnly = require("./kraken/MagicOnly.Kraken");
@@ -44,7 +45,20 @@ function describeEncounters({ npcIds }) {
   for (const id of [BOSS, CAVE_KRAKEN, TENTACLE]) npcIds.add(id);
 }
 
+/** The fight's facts as a player can learn them, exported to sdk.data.server.bossFight (scripts/player-sdk-data.cjs). */
+const bossFight = {
+  npc: "Kraken",
+  bank: Banks.PISCATORIS,
+  // The boss's side of the crevice, with the shore round its pool.
+  lair: { minX: 2268, maxX: 2293, minY: 10022, maxY: 10045, z: 0 },
+  // The four tentacles' pools, then its own: only once those are up does it come (Disturb.Kraken.js).
+  wokenBy: { npcs: [5534, 496], option: "Disturb" },
+  entrance: { object: "Crevice", tile: Crevice.COVE_SIDE_TILE, options: { public: "Enter" } },
+  exit: { object: "Crevice", option: "Use" },
+};
+
 module.exports = {
+  bossFight,
   name: "Kraken",
   description: "The Kraken and cave krakens in Kraken Cove: disturb the whirlpool to surface them, four tentacles beside the boss, and Magic-only damage.",
   members: true,

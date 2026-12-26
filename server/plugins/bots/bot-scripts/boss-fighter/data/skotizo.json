@@ -1,0 +1,17 @@
+{
+  "id": "skotizo",
+  "name": "Skotizo",
+  "npc": "Skotizo",
+  "safeHitpoints": 45,
+  "alwaysLoot": [
+    "Dark totem base",
+    "Dark totem middle",
+    "Dark totem top",
+    "Dark totem",
+    "Ancient shard"
+  ],
+  "leaves": [
+    "Reanimated demon spawn",
+    "Dark Ankou"
+  ]
+}

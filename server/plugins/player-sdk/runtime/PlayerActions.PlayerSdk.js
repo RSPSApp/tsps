@@ -125,7 +125,8 @@ const HOP_TILES = 4;
 const HOP_IDLE_TICKS = 5;
 const HOP_TRIES = 3;
 // A web is cut by chance, one try a click: the walk up to it and the try, before the next click.
-const SLASH_WEB = "Slash Web";
+/** What a player takes away and then walks across: webs, and the plants of the Tar Swamp. */
+const CLEARED_WAY = /^(slash web|chop (thick vines?|tendrils)|clear vines)$/i;
 const WEB_CUT_TICKS = 6;
 // A plant cut through is a stump for 7 ticks in the Kharazi Jungle and 11 before the Kendal's cave. A tree takes a chance every 4 ticks.
 const REGROW_TICKS = 15;
@@ -144,6 +145,13 @@ const TRIPS_ASKED_FOR = new Map([
   // The last two are his talk after X Marks the Spot, to a player he has not taken yet.
   ["Talk-to Veos", ["That's great, can you take me there please?", "Where's that?", "I'd like to travel to Port Piscarilius, please.", "Can you take me somewhere?"]],
   ["Talk-to Regulus Cento", ["Let's do it!"]],
+]);
+// Fossil Island's rowboats ask where to; by where the row lands.
+const ROWED_TO = new Map([
+  ["3724,3807", ["Row to the camp."]],
+  ["3734,3893", ["Row to the north of the island."]],
+  ["3764,3899", ["Row out to sea."]],
+  ["3362,3445", ["Row to the barge and travel to the Digsite."]],
 ]);
 // A gate that opens as its guard's lines are read, with nothing asked (50% Luke's on Braindeath Island).
 const GATES_TALKED_THROUGH = new Set([10172]);
@@ -750,25 +758,31 @@ class PlayerActions {
   }
 
   /**
-   * Through a web: slashed until it falls apart, as a blade may fail to cut it, then walked across before it is whole again. One that
-   * somebody else has cut just now is walked through.
+   * Through a web or a plant: slashed until it falls apart, as a blade may fail to cut it, then walked across before it is whole again. One that
+   * somebody else has cut just now is walked through, and one that stays whole and lets the player through as it is slashed (the
+   * Forthos Dungeon's) is behind it then.
    */
-  async _cutWeb(transport, arrive, deadline) {
+  async _clearWay(transport, arrive, deadline) {
     const { read, write, actions } = this.sdk.client;
     const from = { x: transport.from[0], y: transport.from[1] };
     const between = (loc) => chebyshev(loc, from) + chebyshev(loc, arrive) <= chebyshev(from, arrive) + 1;
-    const web = () => read.getNearbyLocs({ radius: 4 }).find((loc) => loc.id === transport.id && loc.z === arrive.z && between(loc));
+    const inTheWay = () => read.getNearbyLocs({ radius: 4 }).find((loc) => loc.id === transport.id && loc.z === arrive.z && between(loc));
     const left = (ticks) => Math.min(ticks, Math.max(1, deadline - read.tick()));
+    const there = () => chebyshev(read.getPlayer(), arrive) === 0;
     let clicked = null;
-    while (web()) {
-      if (read.tick() >= deadline) return fail("timeout", "Ran out of time cutting the web", { clicked });
-      clicked = actions.clickTransport(transport);
-      if (clicked.error) return fail("blocked", clicked.error);
-      await this._waitUntil(() => !web(), left(WEB_CUT_TICKS));
+    // One found cut can be whole again before the player is across: then it is cut once more.
+    for (let crossing = 0; crossing < 2 && !there(); crossing++) {
+      while (inTheWay() && !there()) {
+        if (read.tick() >= deadline) return fail("timeout", `Ran out of time: ${transport.menu}`, { clicked });
+        clicked = actions.clickTransport(transport);
+        if (clicked.error) return fail("blocked", clicked.error);
+        await this._waitUntil(() => !inTheWay() || there(), left(WEB_CUT_TICKS));
+      }
+      if (there()) break;
+      write.walk(arrive.x, arrive.y);
+      await actions.waitForSettle(left(10), arrive);
     }
-    write.walk(arrive.x, arrive.y);
-    await actions.waitForSettle(left(10), arrive);
-    return chebyshev(read.getPlayer(), arrive) === 0 ? ok("Slashed the web", { clicked }) : fail("blocked", "Did not get through the web", { clicked });
+    return there() ? ok(`${clicked?.option ?? "Through"} ${clicked?.name ?? transport.menu}`, { clicked }) : fail("blocked", `Did not get through: ${transport.menu}`, { clicked });
   }
 
   /** Through a plant: waited for while it is a stump, then cut until the player is past it, however many tries that takes. */
@@ -823,7 +837,7 @@ class PlayerActions {
   /** Click a planned transport and wait to land near where it goes. */
   async _takeTransport({ transport, arrive }, deadline, { stopOnQuestion = false } = {}) {
     if (transport.type === CHARTER_SHIPS) return this._charterTo(transport, arrive, deadline);
-    if (transport.menu === SLASH_WEB) return this._cutWeb(transport, arrive, deadline);
+    if (CLEARED_WAY.test(transport.menu)) return this._clearWay(transport, arrive, deadline);
     const { CUT_THROUGH, WALK_INTO } = require("../client/navigation/Travel.PlayerSdk");
     if (CUT_THROUGH.test(transport.menu)) return this._cutThrough(transport, arrive, deadline);
     // A short hop (a door, a wall, a way walked into) lands on its one tile; longer rides (boats, stairs) land loosely.
@@ -875,7 +889,7 @@ class PlayerActions {
       }
       if (landed()) return ok(`${clicked.option} ${clicked.name}`, { clicked });
       if (onDeck()) return ok(`${clicked.option} ${clicked.name}`, { clicked, short: true });
-      const answers = TRIPS_ASKED_FOR.get(transport.menu);
+      const answers = TRIPS_ASKED_FOR.get(transport.menu) ?? (transport.menu === "Travel Rowboat" ? ROWED_TO.get(`${arrive.x},${arrive.y}`) : undefined);
       if (answers) {
         const there = () => chebyshev(this.sdk.client.read.getPlayer(), arrive) <= TRIP_DECK_REACH;
         await this._askForTrip(answers, there, Math.min(TRIP_TALK_TICKS, budget()));

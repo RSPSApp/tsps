@@ -546,6 +546,40 @@ log in for a game is not the script's business: each game has a default plan and
 Also: members content sets `members: true` (AGENTS.md rule 6), variants are `params` with defaults
 rather than copies, and a script that needs more than an account has says so (its default plan hands it out) instead of looping silently without it.
 
+### Boss scripts
+
+`boss_fighter` (`BossFighter.script.js`, helpers in `boss-fighter/`) is one script for bosses. A trip is: walk to the lair, go in,
+fight, loot, leave when supplies run low, restock at a bank, go back. It packs again what the player carried when it started, so it
+runs on your own player with your own gear; a new bot's kit and bank come from `plans/default/default-boss_fighter.json`.
+
+- **What the boss does comes from `sdk.data`, never from the script's files**, so a change to the content reaches the bot.
+  `sdk.data.db.monsters` gives its size and whether it breathes fire (an antifire is then kept up; `sdk.data.db.item(id).potion` says how long
+  a dose lasts and what cures poison). `sdk.data.server.bossFight(npc)`
+  gives what each projectile means (`style` for one thrown at the player; `area` for one thrown at a tile, how far it bursts;
+  `landsAfter` ticks where that is not its flight time), the tile graphics about to land (`fallingGraphics`), its `minions` and
+  `healers` (fought first), the style it attacks with between its other attacks (`restingStyle`, null when no prayer stops it), the `lair`
+  or the ground it is fought on, the objects in and out (`entrance.inside`: where to walk for one in the open), and the `bank` players set out from. `minionWeapon` is the kind of weapon
+  only which kills the minions (it is taken from the bag for them), `arena` the part of the lair the fight is in and the object into
+  it, `fromAfar` the style it uses on a player out of its melee reach, `oneKill` for one that comes up once each time the player goes in, `pools` the objects that hurt whoever stands on them, `animations` the boss's wind-ups (a style, the shape of the tiles they hit, or how long to keep moving), `minionSpell` the spell that kills its minions, `centre` where to wait for a boss that is out of sight, `wokenBy` the NPCs to use an option on until it comes up (the Kraken's pools), `calledBy` the object that brings the boss back after a kill, `haunts` the tiles
+  a boss that moves about its lair turns up at. An `entrance` with an `item` is gone in by using that item on its tile.
+  The boss's plugin declares it as `bossFight`, built from the constants the fight runs on; add the plugin to `BOSS_FIGHTS` in
+  `scripts/player-sdk-data.cjs` and run that script. A test fails when the export is stale.
+- **How the script takes it on is a table**, `boss-fighter/data/<boss>.json`, listed in `BOSSES`: only the player's own choices: when to
+  eat (`safeHitpoints`), what it always picks up (`alwaysLoot`) and which minions it does not go for (`leaves`). A test fails on any other field.
+  A new boss is these two first. Add code, as a general rule they switch on, only for a mechanic they cannot say.
+- **Skill** (`learner`, `average`, `expert`) is how late it notices a cue, how often it misses one and when it eats
+  (`Skill.BotScripts.js`). `reactionTicks` and `mistakePercent` replace the level's own.
+- **Files**: `Cues` (what it saw coming, prayer and dodging, pure functions), `Fight` (one tick), `Supplies` (food, potions, the bank).
+- **After a death** it waits for its worn gear to come back (a new bot's plan restores it) and stops if it does not: it does not
+  fetch a grave.
+- **Held in single-way combat** by something else, it kills that first, when the game says it is already under attack.
+- **Everywhere**, also walking, it eats and cures poison, and it puts back on gear knocked off it.
+- **`kills`** ends the script after that many. A plan starts a finished script again on its bots, so there it ends a visit, not the run.
+- **What is covered**, for bosses, minigames and raids: [docs/bot-coverage.json](../../../docs/bot-coverage.json), checked by
+  `node scripts/check-bot-coverage.mjs`. A boss counts once its expert kit wins at least 8 of 10 seeded headless fights
+  (`tests/helpers/seeded-fights.cjs`, which loads the NPC definitions and everything the spawn table places around the boss; a
+  plain scenario does neither, and its bosses are far too easy) and it was seen to work on a running server.
+
 ## When to extend the SDK (and which part)
 
 The SDK is the only thing scripts and plans share, so every gap is closed *in the SDK*, once, in the

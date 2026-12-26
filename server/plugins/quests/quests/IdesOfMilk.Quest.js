@@ -3,6 +3,15 @@
  */
 const { sendBossKillCount } = require("../../interface/BossKillCount.plugin");
 const { died } = require("../../world/Landing");
+/** The cow field the fight is a private copy of, and the tile its pen gate is released from. */
+const FIELD = { minX: 3240, maxX: 3268, minY: 3255, maxY: 3301, z: 0 };
+const GATE_TILE = [3262, 3294, 0];
+const ANIMATION = { eat: 829, cough: 11267, attack: 13783, charge: 13778, stomp: 13785, spawn: 13790 };
+/** Ticks from a special's animation to its blow; after the quest his charge is a tick faster. */
+const WIND_UP = { stomp: 4, charge: 4, chargeAfterQuest: 3 };
+/** Tiles he charges. */
+const CHARGE_TILES = 4;
+
 module.exports = function registerIdesOfMilkQuest(api) {
   const {
     Animation,
@@ -123,7 +132,6 @@ module.exports = function registerIdesOfMilkQuest(api) {
   const DONT_ASK_ATTRIBUTE = "ides-of-milk:dont-ask-again";
   const DONT_ASK_VARBIT = 20160;
   const EXIT_GATE_IDS = new Set([ObjectIdentifiers.GATE_323, ObjectIdentifiers.GATE_324]);
-  const ANIMATION = { eat: 829, cough: 11267, attack: 13783, charge: 13778, stomp: 13785, spawn: 13790 };
   const STOMP_GRAPHIC = { ground: 3588, bull: 3589 };
   const KEEP_FACING_FLAG = "combat:keep-facing";
 
@@ -161,7 +169,7 @@ module.exports = function registerIdesOfMilkQuest(api) {
   class BullArena extends PrivateArea {
     constructor(player) {
       // The southern fence is below the two troughs, with a walkable tile between them at 3259, 3255.
-      super([new Boundary(3240, 3268, 3255, 3301, 0)]);
+      super([new Boundary(FIELD.minX, FIELD.maxX, FIELD.minY, FIELD.maxY, FIELD.z)]);
       this.player = player;
       this.bull = null;
       this.demonic = false;
@@ -215,13 +223,13 @@ module.exports = function registerIdesOfMilkQuest(api) {
     // The recording's charge is cardinal; choose the facing axis before the four-tile dash.
     const dx = Math.abs(deltaX) > Math.abs(deltaY) ? Math.sign(deltaX) : 0;
     const dy = dx ? 0 : Math.sign(deltaY) || 1;
-    const end = new Location(at.getX() + 4 * dx, at.getY() + 4 * dy, at.getZ());
+    const end = new Location(at.getX() + CHARGE_TILES * dx, at.getY() + CHARGE_TILES * dy, at.getZ());
     // Keep the whole bull in its private field, including at the instance's southern edge.
     if (!npc.getArea().getBoundaries().some(boundary => boundary.inside(end) &&
         boundary.inside(end.transform(size - 1, size - 1)))) return null;
     // Walls on the entering edge, including their diagonal corners; furniture may be crossed.
     const wallMask = dx > 0 ? 0xc1 : dx < 0 ? 0x1c : dy > 0 ? 0x70 : 0x7;
-    for (let step = 1; step <= 4; step++) {
+    for (let step = 1; step <= CHARGE_TILES; step++) {
       for (let offset = 0; offset < size; offset++) {
         const x = at.getX() + step * dx + (dx > 0 ? size - 1 : 0) + (dy ? offset : 0);
         const y = at.getY() + step * dy + (dy > 0 ? size - 1 : 0) + (dx ? offset : 0);
@@ -289,7 +297,7 @@ module.exports = function registerIdesOfMilkQuest(api) {
       npc.setPositionToFace(aimed);
       npc.forceChat(charge ? "*growls*" : "*snorts*");
       npc.performAnimation(new Animation(charge ? ANIMATION.charge : ANIMATION.stomp, charge ? 60 : 30));
-      const windup = charge && quest.isComplete(player) ? 3 : 4;
+      const windup = !charge ? WIND_UP.stomp : quest.isComplete(player) ? WIND_UP.chargeAfterQuest : WIND_UP.charge;
       arena.faceRecoveryTask?.stop();
       // 4153 resumes entity tracking six ticks after a stomp, or after the two-tick charge glide.
       arena.faceRecoveryTask = later(arena, charge ? windup + 2 : 6, () => {
@@ -720,7 +728,7 @@ module.exports = function registerIdesOfMilkQuest(api) {
     later(arena, 2, () => {
       if (arena.isDestroyed() || fightsByPlayer.get(player) !== arena) return;
       if (died(player)) return leaveFight(player);
-      player.moveTo(new Location(3262, 3294, 0));
+      player.moveTo(new Location(...GATE_TILE));
       arena.enter(player);
       arena.standingGates = ARENA_GATES.map(gate => {
         const location = new Location(gate.x, gate.y, 0);
@@ -1180,3 +1188,4 @@ module.exports = function registerIdesOfMilkQuest(api) {
   api.onPlayerLogin(handleLogin);
   require("./ides-of-milk/CowbellAmulet.Quest")(api);
 };
+Object.assign(module.exports, { FIELD, GATE_TILE, ANIMATION, WIND_UP, CHARGE_TILES });

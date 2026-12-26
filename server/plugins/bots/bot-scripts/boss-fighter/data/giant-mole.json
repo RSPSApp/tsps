@@ -1,0 +1,10 @@
+{
+  "id": "giant-mole",
+  "name": "the Giant Mole",
+  "npc": "Giant Mole",
+  "safeHitpoints": 35,
+  "alwaysLoot": [
+    "Mole claw",
+    "Mole skin"
+  ]
+}

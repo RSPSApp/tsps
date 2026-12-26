@@ -1,0 +1,10 @@
+{
+  "id": "bryophyta",
+  "name": "Bryophyta",
+  "npc": "Bryophyta",
+  "safeHitpoints": 35,
+  "alwaysLoot": [
+    "Mossy key",
+    "Bryophyta's essence"
+  ]
+}

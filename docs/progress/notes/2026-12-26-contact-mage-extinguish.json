@@ -1,0 +1,9 @@
+{
+  "item": "Quests/Contact!",
+  "note": "2026-12-26, branch wip/quest-gaps: the Sophanem Dungeon's Scarab Mages (794) now and then put a player's lights out in place of their ordinary cast, as rsprox recs 3016 (ticks 2626, 2716, 3832, 4063, 5077) and 3015 (tick 5861), revision 231, and Leagues V 101 (tick 7992, revision 227) record it: contact_extinguish_light (5442) with spot anim 982 on the mage and synth 1463 to the player, no hit; a tick later \"Your lights have been magically extinguished.\" (game message) once, every extinguishable lit light unlit in its slot (LightSources' list, plus the bullseye lantern: 4550 -> 4548 in rec 101 and the Wiki's Scarab Mage page) and synth 2412. Before, the line and the spell were missing (the mage only had the default NPC cast). Ours: chosen at 6 in 40 (its share of the 40 recorded casts at a lit recording player) and only at a player with a light; no line when nothing went out. The Sophanem Dungeon is now a dark area (Darkness.plugin.js; Wiki, Light sources: \"Light source required\"): its maze (map square 33,68, plane 2), the giant scarab's cavern (35,67) and the level the scarab traps drop to (37,66), as recs 3015 and 3016 keep darkness_level set there and send 0 back at the bank (2799,5160), which stays light. So the recorded darkness follows a put-out light, and without one the usual insects bite and the player cannot attack. A scarab trap no longer turns the minimap back on inside it (Darkness owns it there). Remains: the mage's ordinary cast is still the default NPC spell, not the recorded contact_offensive_spell. Not run: the test was written, not executed.",
+  "implementedIn": [
+    "server/plugins/quests/contact/Mages.Contact.js",
+    "server/tests/contact-mage-extinguish.test.cjs",
+    "server/plugins/world/Darkness.plugin.js"
+  ]
+}

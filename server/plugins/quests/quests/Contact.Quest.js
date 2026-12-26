@@ -43,7 +43,8 @@
  * - The three cut scenes and the Giant Scarab fight are ../contact/Scenes.Contact.js (copies of
  *   the map, as live plays them); the scarab's and its Scarab Mage's attacks are
  *   ../contact/Boss.Contact.js. Stages 20, 90, 100, 110 and 120 are set where the capture sets
- *   them inside those scenes.
+ *   them inside those scenes. The dungeon's own Scarab Mages, now and then putting a player's
+ *   lights out, are ../contact/Mages.Contact.js.
  * - Stages 30 and 40 and the progress varbits (discussed_menaphos, met_maisa, osman_told,
  *   osman_met, told_priest) change on the lines the capture changes them on (LINE_PROGRESS);
  *   searching Kaleef's body sets found_kaleef and shows the parchment in an item box, and
@@ -1399,6 +1400,8 @@ module.exports = function registerContactQuest(api) {
   require("../contact/Traps.Contact")(api);
   // Its wall crushers, sand pits and scarab traps.
   require("../contact/Hazards.Contact")(api);
+  // Its Scarab Mages' spell that puts a player's lights out.
+  require("../contact/Mages.Contact")(api);
   // The Giant Scarab's and its Scarab Mage's attacks.
   require("../contact/Boss.Contact")(api);
 };

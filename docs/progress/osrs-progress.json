@@ -19737,6 +19737,7 @@
             "server/tests/quest-scene-clicks.test.cjs"
           ],
           "devNotes": [
+            "Rev 241 normal world https://rsprox.com/recordings/428dcf6b287543c3b26398200d78ac47/?from=12013&to=12017#t12015 shows completion model 756 at zoom 400, position (78, 128), jingle 154 for 5869 ms. The capture predates the current antique lamp line, which remains unchanged. Live rendering and playback unchecked.",
             "Fully implemented in RomeoAndJuliet.plugin.js: registerQuest key romeo_and_juliet, varp 144, per-speaker stage variants and berry-picking/hand-in actions.",
             "Gaps noted: no dump variant for Romeo/Juliet at some stages, Juliet id 6268 has no transcript index so the generic \"Juliet\" page always plays, and the potion look-at/drink actions are not in the quest transcript.",
             "Cadava berries are picked from CADAVA_BUSH objects; the potion is an Apothecary hand-in.",
@@ -19902,6 +19903,7 @@
             "server/plugins/quests/QuestRuntime.js"
           ],
           "devNotes": [
+            "Rev 241 normal world https://rsprox.com/recordings/4f9cbc297b974e78a6dd90a39710a4fb/?from=812&to=816#t814 shows completion model 1438 at zoom 400, position (78, 128), jingle 154 for 5869 ms. The capture predates the current Runecraft XP line, which remains unchanged. Live rendering and playback unchecked.",
             "Fully implemented in RuneMysteries.plugin.js: registerQuest key rune_mysteries, varp 63, the talisman/package/notes hand-in chains and the Rune Essence teleport (TeleportHandler).",
             "Archmage Sedridor (5034) and Aubury (2886) legacy cache ids are handled alongside the generated enum ids.",
             "Unlocking Runecrafting is the post-quest reward; the Rune Essence mine teleport is wired through the quest plugin.",

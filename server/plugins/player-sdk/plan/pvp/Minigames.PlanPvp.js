@@ -93,6 +93,11 @@ const GAMES = {
     const chosen = tierKit({ tier: TIERS.includes(given.tier) ? given.tier : pick(TIERS) });
     return chosen && { draw: { kit: chosen.kit, profile: chosen.profile, band: chosen.band, emptySlots: ["cape", "head"] }, adjust: noFood };
   },
+  // The Fight Pit is fought in one's own gear, food and all.
+  fight_pit(given) {
+    const chosen = tierKit({ tier: TIERS.includes(given.tier) ? given.tier : pick(TIERS), index: Number.isFinite(given.index) ? given.index : 0 });
+    return chosen && { draw: { kit: chosen.kit, profile: chosen.profile, band: chosen.band }, adjust: null };
+  },
   soul_wars(given) {
     const chosen = tierKit({ tier: TIERS.includes(given.tier) ? given.tier : pick(TIERS) });
     return chosen && { draw: { kit: chosen.kit, profile: chosen.profile, band: chosen.band, emptySlots: ["cape"] }, adjust: noConsumables };

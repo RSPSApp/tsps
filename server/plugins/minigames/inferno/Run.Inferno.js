@@ -66,6 +66,12 @@ const ARENA_NPC_VIEW_DISTANCE = 64;
 // tzhaar_fightcave_logout: 1 once a logout is requested, 2 once the run is paused for it.
 const LOGOUT_VARBIT = 1548;
 const LOGOUT_PAUSED = "<col=ef1020>Your logout request has been received. The minigame will be paused at the end of this wave. If you try to log out before that, you will have to repeat this wave.";
+// "You can no longer log out at the start of a wave during the Inferno" (Wiki, Inferno, 15 March 2018). The hold runs from
+// the completed wave, not from the next one's start: with a click on every tick it let go 20 ticks after "Wave completed!",
+// 14 after the next "Wave: N" (rsprox 206; 2110 too), and players who had taken their TokKul and left were still refused 13
+// and 16 ticks after their last wave (2101, 2102). A run's or a login's first wave has none (3959, 205), nor has a pause (2107, 2118).
+const LOGOUT_HOLD_TICKS = 20;
+const LOGOUT_HELD = "You cannot logout at the start of a wave!";
 const PAUSED_MESSAGE = "<col=ef1020>The Inferno has been paused. You may now log out.";
 const COMPLETION_TOKKUL = 16440;
 // Wiki (Jal-nib-rek): 1/100 for a completion, 1/75 when TzKal-Zuk is the Slayer task.
@@ -345,6 +351,9 @@ function startRun(player, wave, supportHitpoints, firstWaveTicks, savedElapsed =
     exitAt: -1,
     waveStartAt: -1,
     logoutRequested: false,
+    // The tick the wave start's hold on the logout button lets go (LOGOUT_HOLD_TICKS), and whether its line was sent.
+    logoutHeldUntil: -1,
+    logoutHeldTold: false,
     paused: false,
     pausedAt: -1,
     previousPlayerTile: player.getLocation().clone(),
@@ -1034,6 +1043,8 @@ function processRun({ player }) {
       session.songAt = -1;
       return;
     }
+    session.logoutHeldUntil = now + LOGOUT_HOLD_TICKS;
+    session.logoutHeldTold = false;
     session.nextWaveAt = now + (session.wave === ZUK_WAVE ? ZUK_WAVE_DELAY_TICKS : WAVE_DELAY_TICKS);
     // The inferno track restarts eight ticks after the completion: two after the next wave's
     // message. The Zuk transition silences it again two ticks later and brings it back as he
@@ -1304,13 +1315,23 @@ function supportsCollapse(event) {
  * red message, the run pauses at the wave's completion (varbit 2 and "The Inferno has been paused"),
  * and the next login resumes at the next wave. A second click in the same wave - or a dropped
  * connection - goes straight through, and the wave it happened in is repeated on the next login,
- * exactly as live's message warns. Between waves the button needs no holding: runLogout saves anyway.
+ * exactly as live's message warns. Around the start of a wave that second click is refused instead
+ * (LOGOUT_HOLD_TICKS), its line sent once and further clicks ignored in silence (rsprox 206, 3960); a
+ * closed connection isn't held. Before a run's or a login's first wave the button needs no holding:
+ * runLogout saves anyway.
  */
 function holdLogout(event) {
   const session = sessionOf(event.player);
   if (!session) return;
-  if (runWon(session) || session.paused || session.nextWaveAt !== -1) return;
-  if (session.logoutRequested) return;
+  const held = cycle() < session.logoutHeldUntil;
+  if (runWon(session) || session.paused || (session.nextWaveAt !== -1 && !held)) return;
+  if (session.logoutRequested) {
+    if (!held) return;
+    event.allow = false;
+    event.reason = session.logoutHeldTold ? "" : LOGOUT_HELD;
+    session.logoutHeldTold = true;
+    return;
+  }
   session.logoutRequested = true;
   event.player.getPacketSender().sendVarbit(LOGOUT_VARBIT, 1);
   event.allow = false;

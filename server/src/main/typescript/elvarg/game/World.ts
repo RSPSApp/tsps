@@ -1308,8 +1308,9 @@ export class World {
     private static answerLogoutRequest(player: Player): void {
         if (World.removePlayerQueue.includes(player) || !World.isPlayerSessionConnected(player)) return;
         const refusal = PluginManager.emitCanLogout(player) ?? player.logoutRefusal();
-        if (refusal) {
-            player.getSession().refuseLogout(refusal);
+        if (refusal !== null) {
+            // An empty one refuses in silence (PluginCanLogoutEvent.reason).
+            if (refusal) player.getSession().refuseLogout(refusal);
             return;
         }
         // Content may hold the logout back ("logout:delay", Deadman's 7-second timer); it queues the request again when due.

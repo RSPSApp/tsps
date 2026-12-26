@@ -16,46 +16,113 @@ const CONTRACTS = [
     [[85, 3, "WHITE_LILY SNAPE_GRASS POTATO_CACTUS"], [85, 4, "WATERMELON WHITEBERRIES SNAPDRAGON CADANTINE POISON_IVY LANTADYME DWARF_WEED TORSTOL"],
         [85, 5, "MAPLE YEW PALM MAGIC DRAGONFRUIT CELASTRUS"], [90, 5, "REDWOOD"]],
 ];
-function assign(player, difficulty) {
+const DIFFICULTIES = ["easy", "medium", "hard"], LEVELS = [45, 65, 85];
+/**
+ * Each contract crop as Jane names it. Dwarf weed, cadantine, rosemary and "a curry tree" are recorded
+ * (rsprox 238/4222, 243/975961, 243/976033). The rest are the names RuneLite 1.7.0 matched against her live
+ * lines (Produce.java, contractName), "white lillies" included.
+ */
+const PLANTS = {
+    POTATO: "potatoes", ONION: "onions", CABBAGE: "cabbages", TOMATO: "tomatoes", SWEETCORN: "sweetcorn", STRAWBERRY: "strawberries",
+    WATERMELON: "watermelons", SNAPE_GRASS: "snape grass", MARIGOLD: "marigolds", ROSEMARY: "rosemary", NASTURTIUM: "nasturtiums",
+    WOAD: "woad", LIMPWURT: "limpwurt roots", WHITE_LILY: "white lillies", REDBERRIES: "redberries", CADAVABERRIES: "cadava berries",
+    DWELLBERRIES: "dwellberries", JANGERBERRIES: "jangerberries", WHITEBERRIES: "white berries", POISON_IVY: "poison ivy berries",
+    GUAM: "guam", MARRENTILL: "marrentill", TARROMIN: "tarromin", HARRALANDER: "harralander", RANARR: "ranarr", TOADFLAX: "toadflax",
+    IRIT: "irit", AVANTOE: "avantoe", KWUARM: "kwuarm", SNAPDRAGON: "snapdragon", CADANTINE: "cadantine", LANTADYME: "lantadyme",
+    DWARF_WEED: "dwarf weed", TORSTOL: "torstol", OAK: "oak tree", WILLOW: "willow tree", MAPLE: "maple tree", YEW: "yew tree",
+    MAGIC: "magic tree", APPLE: "apple tree", BANANA: "banana tree", ORANGE: "orange tree", CURRY: "curry tree",
+    PINEAPPLE: "pineapple plant", PAPAYA: "papaya tree", PALM: "palm tree", DRAGONFRUIT: "dragonfruit tree", CACTUS: "cactus",
+    POTATO_CACTUS: "potato cacti", CELASTRUS: "celastrus tree", REDWOOD: "redwood tree",
+};
+/**
+ * The crop with "a", "an" or "some", and when it is done: its health checked if it has a health check, else fully
+ * harvested. Recorded per crop: rosemary "it has" (243/975961, 243/976033), dwarf weed and cadantine "they have"
+ * (238/4222), as the Wiki's template. A crop of the other revision has no recording, so one crop is not a rule for the rest.
+ */
+function contractWords(key) {
+    const name = PLANTS[key], one = /( tree| plant|^cactus)$/.test(name), many = !one && /([^s]s|cacti)$/.test(name);
+    return {
+        plant: one ? Patches.article(name) : `some ${name}`,
+        done: Data.CROPS.get(key).check ? `you have checked ${many ? "their" : "its"} health` : `${key === "ROSEMARY" ? "it has" : "they have"} been fully harvested`,
+    };
+}
+/** Plays `lines` ("P: " the player's, the others Jane's), then runs `after`. */
+function converse(player, lines, after) {
+    const chain = new core.DialogueChainBuilder();
+    lines.forEach((line, i) => chain.add(line.startsWith("P: ") ? new core.PlayerDialogue(i, line.slice(3))
+        : new core.NpcDialogue(i, core.NpcIdentifiers.GUILDMASTER_JANE, line)));
+    if (after) chain.add(new core.ActionDialogue(lines.length, { execute: after }));
+    player.getDialogueManager().startDialogues(chain);
+}
+const beside = (player, npc) => player.getLocation().isWithinDistance(npc.getLocation(), 5);
+function assign(player, npc, difficulty, before = []) {
     const farm = Patches.farmFor(player), level = player.getSkillManager().getCurrentLevel(core.Skill.FARMING);
-    if (level < [45, 65, 85][difficulty]) { player.sendMessage(`You need level ${[45, 65, 85][difficulty]} Farming.`); return; }
+    if (level < LEVELS[difficulty]) { player.sendMessage(`You need level ${LEVELS[difficulty]} Farming.`); return; }
     const previous = farm.contract?.crop ?? farm.lastContract;
     const options = CONTRACTS[difficulty].filter(([required]) => level >= required)
         .flatMap(([, tier, keys]) => keys.split(" ").filter(crop => crop !== previous).map(crop => ({ crop, tier })));
     const selected = options[Math.floor(Math.random() * options.length)];
     farm.contract = { ...selected, difficulty, complete: false };
-    player.sendMessage(`Jane asks you to grow ${Data.CROPS.get(selected.crop).name.toLowerCase()} in the Farming Guild.`);
+    const { plant, done } = contractWords(selected.crop);
+    converse(player, [...before, `Please could you grow ${plant} for us? I'll reward you once ${done}.`], offerEasier(player, npc, farm.contract));
+}
+/** What follows her request or reminder: a medium or hard contract can be swapped for an easier one (238/4222). */
+function offerEasier(player, npc, contract) {
+    if (!contract.difficulty) return undefined;
+    const farm = Patches.farmFor(player);
+    return () => Patches.choose(player, [["Do you have anything easier?", () => converse(player,
+        ["P: Do you have anything easier?", "I suppose I could give you a different contract, if you're sure."],
+        () => Patches.choose(player, [["Yes please.", () => {
+            if (farm.contract === contract && !contract.complete && beside(player, npc)) assign(player, npc, contract.difficulty - 1, ["Very well then."]);
+        }], ["No thanks.", () => {}]]))], ["Thank you.", () => {}]]);
+}
+function chooseContract(player, npc) {
+    const farm = Patches.farmFor(player), level = player.getSkillManager().getCurrentLevel(core.Skill.FARMING);
+    Patches.choose(player, DIFFICULTIES.map((name, difficulty) => [
+        `${level < LEVELS[difficulty] ? "<str>" : ""}${name[0].toUpperCase()}${name.slice(1)} Contract (Requires ${LEVELS[difficulty]} Farming)`, () => {
+            if (!farm.contract && beside(player, npc)) assign(player, npc, difficulty, [`P: Could I have ${Patches.article(name)} contract please?`]);
+        }]));
 }
 function guildNpc(event) {
     if (event.definition?.getName() !== "Guildmaster Jane") return;
     event.handled = true;
-    const { player } = event, farm = Patches.farmFor(player), contract = farm.contract;
+    const { player, npc } = event, farm = Patches.farmFor(player), contract = farm.contract;
     if (contract) {
         if (contract.complete) {
-            if (!giveSeedPack(player, contract.tier)) return;
+            const asked = "P: I've completed my farming contract.";
+            if (player.getInventory().isFull()) {
+                // Wiki, Transcript:Guildmaster Jane.
+                converse(player, [asked, "You'll be wanting a reward then. Come back when you have some room to take it."]);
+                return;
+            }
+            giveSeedPack(player, contract.tier);
             farm.contractsCompleted = (farm.contractsCompleted ?? 0) + 1;
             farm.lastContract = contract.crop;
             delete farm.contract;
             player.sendMessage(`Contract complete! You have completed ${farm.contractsCompleted} contracts.`);
             core.PluginManager.emitCustomEvent("farming:contract-completed", { player, completed: farm.contractsCompleted });
+            converse(player, [asked, "You'll be wanting a reward then. Here's a seed pack."], () => Patches.choose(player, [
+                ["Yes.", () => chooseContract(player, npc)],
+                ["No.", () => converse(player, ["Come back when you want another one."])],
+                [`Take another ${DIFFICULTIES[contract.difficulty]} contract.`, () => {
+                    if (!farm.contract && beside(player, npc)) assign(player, npc, contract.difficulty);
+                }],
+            ], 0, "Take another contract?"));
         } else {
-            player.sendMessage(`Your contract is to grow ${Data.CROPS.get(contract.crop).name.toLowerCase()} in this guild.`);
-            if (contract.difficulty > 0) Patches.choose(player, [["Do you have anything easier?", () => {
-                if (farm.contract === contract && player.getLocation().isWithinDistance(event.npc.getLocation(), 5)) assign(player, contract.difficulty - 1);
-            }], ["Keep this contract", () => {}]]);
-            return;
+            const { plant, done } = contractWords(contract.crop);
+            converse(player, ["P: What's my current farming contract?", `We need you to grow ${plant}. I'll reward you once ${done}.`],
+                offerEasier(player, npc, contract));
         }
+        return;
     }
-    Patches.choose(player, ["Easy", "Medium", "Hard"].map((name, difficulty) => [`${name} contract (level ${[45, 65, 85][difficulty]})`, () => {
-        if (!farm.contract && player.getLocation().isWithinDistance(event.npc.getLocation(), 5)) assign(player, difficulty);
-    }]));
+    chooseContract(player, npc);
 }
 function completeContract(event) {
     const contract = Patches.farmFor(event.player).contract;
     if (!contract || contract.complete || contract.crop !== event.crop) return;
     if (event.patch.x < 1216 || event.patch.x > 1279 || event.patch.y < 3712 || event.patch.y > 3775 || event.patch.z !== 0) return;
     contract.complete = true;
-    event.player.sendMessage("You have completed your Farming contract. Speak to Guildmaster Jane for your reward.");
+    event.player.sendMessage("You've completed a Farming Guild Contract. You should return to Guildmaster Jane.");
 }
 function harvestContract(event) { if (!Data.CROPS.get(event.crop)?.check) completeContract(event); }
 // Seed pack drop tables: https://oldschool.runescape.wiki/w/Seed_pack
@@ -615,4 +682,4 @@ function openSeedVault(event) {
     Vault.open({ player: event.player, object: null, anywhere: true });
 }
 
-Object.assign(module.exports, { seedPackContents: contents, deathContainers, seedBoxGather, herbSackGather, seedBoxPickup, openHerbSack, CONTRACTS, guildNpc, completeContract, harvestContract, giveSeedPack, guildItemOnNpc, rewardItem, storeCrop, splitForOpenSack, pickup, storagePair, storageAction, bankStorageOp, bankEmptyContainers, guildObject, guardGuildDoor, guardGuildTier, openSeedVault });
+Object.assign(module.exports, { seedPackContents: contents, deathContainers, seedBoxGather, herbSackGather, seedBoxPickup, openHerbSack, CONTRACTS, contractWords, guildNpc, completeContract, harvestContract, giveSeedPack, guildItemOnNpc, rewardItem, storeCrop, splitForOpenSack, pickup, storagePair, storageAction, bankStorageOp, bankEmptyContainers, guildObject, guardGuildDoor, guardGuildTier, openSeedVault });

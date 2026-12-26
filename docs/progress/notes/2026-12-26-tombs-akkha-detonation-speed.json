@@ -1,0 +1,4 @@
+{
+  "item": "Raids/Tombs of Amascut",
+  "note": "2026-12-26, branch fix/tombs-akkha-detonation-speed: Akkha's detonation goes off 8 ticks after its line at path levels 0 and 1, 6 at 2 and 3 and 4 from level 4 (it was always 8), and the white tint ends with it. His trailing orbs materialise \"behind you\", and \"around you\" only with Feeling Special. Timings from rsprox.net recordings of Leagues V (revision 227); level 2 is ours, from the Wiki's \"every two path levels\". Verified by server/tests/tombs-of-amascut.test.cjs. Task statuses unchanged."
+}

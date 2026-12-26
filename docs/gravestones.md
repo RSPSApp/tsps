@@ -193,6 +193,7 @@ With auto-equip on, the next tick puts the worn items back on, and in revision 2
   | Fight | Until | Set in |
   |---|---|---|
   | Duke Sucellus | 5 kills | `bosses/dukesucellus/Site.DukeSucellus.js` |
+  | Vardorvis | 5 kills | `bosses/vardorvis/Site.Vardorvis.js` |
   | The Leviathan | 5 kills | `bosses/leviathan/Site.Leviathan.js` |
   | The Whisperer | 5 kills | `bosses/whisperer/Site.Whisperer.js` |
   | Maggot King | 5 kills | `bosses/maggotking/Recovery.MaggotKing.js` |
@@ -318,7 +319,6 @@ The treads and the Nightmare staffs take their parts' worth too: 100,000 at a gr
 - **Not built:**
   - the "Always empty … on death" settings;
   - grave items discarded into the Coffer;
-  - Vardorvis' fee discount (Wiki: 75% off until 5 kills); the [other discounts](#fees) are;
   - the `busy` varbit;
   - the login warning's place after "Did you know?".
 - **Guessed, tagged UNVERIFIED in the code:**

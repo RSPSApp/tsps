@@ -122,7 +122,7 @@ function roofScene(t, item, patch) {
   const moves = [];
   const animate = arm.performAnimation.bind(arm);
   t.mock.method(arm, "performAnimation", animation => {
-    moves.push([f.tick, animation.getId()]);
+    moves.push([f.tick, animation.getId(), arm.getContentId(f.player)]);
     animate(animation);
   });
   return { f, arm, moves };
@@ -135,10 +135,22 @@ for (const [item, patch, work, sound, offsets, end] of [
 ]) {
   test(`My Arm performs the recorded work and returns item ${item}`, async t => {
     const { f, arm, moves } = roofScene(t, item, patch);
+    const forms = [];
+    const transform = arm.setNpcTransformationId.bind(arm);
+    t.mock.method(arm, "setNpcTransformationId", id => {
+      transform(id);
+      forms.push([f.tick, arm.getId(), arm.getContentId(f.player)]);
+      return arm;
+    });
     await handOver(f, 0, arm);
     h.ticks(f, end);
     const start = moves[0]?.[0];
     assert.ok(start, "hand-off animation");
+    const [equip, unequip, type, model] = item === RAKE ? [3, 14, 752, 752]
+      : item === SUPERCOMPOST ? [2, 10, 751, 751] : [3, 13, 8418, 750];
+    assert.deepEqual(forms.map(([tick, id, resolved]) => [tick - start, id, resolved]),
+      [[equip, type, model], [unequip, 8411, 8411]]);
+    assert.deepEqual(moves.map(([, , resolved]) => resolved), [8411, ...offsets.map(() => model), 8411]);
     assert.deepEqual(moves.map(([tick, id]) => [tick - start, id]),
       [[0, 4999], ...offsets.map(offset => [offset, work]), [end, 4999]]);
     assert.deepEqual(f.animations.filter(a => a.id === 5006).map(a => a.tick - start), [0, end]);
@@ -152,11 +164,13 @@ for (const interruption of ["walk", "replacement", "logout", "stage"]) {
     const { f, arm, moves } = roofScene(t, RAKE, 2);
     await handOver(f, 0, arm);
     assert.deepEqual(moves.map(([, id]) => id), [4999]);
+    assert.equal(arm.getId(), 752);
     if (interruption === "walk") f.player.getMovementQueue().walkToReset();
     if (interruption === "replacement") f.player.performAnimation(new h.core.Animation(830));
     if (interruption === "logout") h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
     if (interruption === "stage") h.quest().setStage(f.player, 250);
     h.ticks(f, 16);
+    assert.equal(arm.getId(), 8411);
     assert.deepEqual(moves.map(([, id]) => id), [4999]);
     assert.equal(f.calls.some(c => c.name === "sendSoundEffect" && c.args[0] === 2442), false);
     assert.equal(count(f, RAKE), 1);
@@ -175,4 +189,26 @@ test("the first hardy gout tuber hand-off plays once with no return exchange", a
   assert.equal(count(f, 9902), 1);
   assert.deepEqual(moves.map(([, id]) => id), [4999]);
   assert.deepEqual(f.animations.filter(a => a.id === 5006).map(a => a.tick), [moves[0][0]]);
+});
+
+for (const [item, patch, form] of [[SUPERCOMPOST, 6, 751], [DIBBER, 8, 8418]]) {
+  test(`a route reset removes My Arm's equipped form ${form} immediately`, async t => {
+    const { f, arm, moves } = roofScene(t, item, patch);
+    await handOver(f, 0, arm);
+    assert.equal(arm.getId(), form);
+    f.player.getMovementQueue().walkToReset();
+    assert.equal(arm.getId(), 8411);
+    h.ticks(f, 14);
+    assert.equal(moves.filter(([, id]) => id === 4999).length, 1, "no late return pose");
+    assert.equal(count(f, item === SUPERCOMPOST ? BUCKET : DIBBER), 1);
+  });
+}
+
+test("cancelling the rake action leaves another transformation alone", async t => {
+  const { f, arm } = roofScene(t, RAKE, 2);
+  await handOver(f, 0, arm);
+  assert.equal(arm.getId(), 752);
+  arm.setNpcTransformationId(742);
+  h.ticks(f, 16);
+  assert.equal(arm.getId(), 742);
 });

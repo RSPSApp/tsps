@@ -58,6 +58,7 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
     NpcIdentifiers,
     ObjectIdentifiers,
     Skill,
+    Task,
     TaskManager,
     TeleportHandler,
     TeleportType,
@@ -695,30 +696,47 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
     player.performAnimation(handOver);
     arm.performAnimation(armMove);
     if (!job) return; // The tubers are handed over once and stay with My Arm.
-    const { work, sound, offsets, returnTick } = job;
+    const { form, equip, unequip, work, sound, offsets, returnTick } = job;
+    let tick = 0;
+    let wearing = false;
+    function restore() {
+      if (wearing && arm.getNpcTransformationId() === form) arm.setNpcTransformationId(-1);
+      wearing = false;
+    }
 
-    // A new route cancels the index-keyed wait. Never restart an interrupted
-    // sequence or overwrite another action on either actor.
-    function schedule(index, previousTick) {
-      const tick = offsets[index] ?? returnTick;
-      TaskManager.submit(new CountdownTask(player.getIndex(), tick - previousTick, () => {
+    // Route resets call stop() directly. Restore the owned spawn even if the
+    // next tick never runs, without clearing another action's transformation.
+    TaskManager.submit(new (class extends Task {
+      stop() {
+        restore();
+        super.stop();
+      }
+
+      execute() {
         if (!player.isRegistered() || player.getHitpoints() <= 0 || player.isTeleportingReturn() ||
             player.getPrivateArea() !== area || !player.getLocation().equals(origin) ||
             quest.getStage(player) !== stage || !player.isLastAppliedAnimation(handOver) ||
             !arm.isRegistered() || trackedNpcs.get(player)?.get("my-arm-roof") !== arm ||
-            !arm.isLastAppliedAnimation(armMove)) return;
-        if (index === offsets.length) {
+            !arm.isLastAppliedAnimation(armMove) ||
+            arm.getNpcTransformationId() !== (wearing ? form : -1)) return this.stop();
+        tick++;
+        if (tick === equip) {
+          arm.setNpcTransformationId(form);
+          wearing = true;
+        }
+        if (tick === unequip) restore();
+        if (offsets.includes(tick)) {
+          armMove = new Animation(work);
+          arm.performAnimation(armMove);
+          player.getPacketSender().sendSoundEffect(sound, 1, 0, 1);
+        }
+        if (tick === returnTick) {
           player.performAnimation(new Animation(5006));
           arm.performAnimation(new Animation(4999));
-          return;
+          this.stop();
         }
-        armMove = new Animation(work);
-        arm.performAnimation(armMove);
-        player.getPacketSender().sendSoundEffect(sound, 1, 0, 1);
-        schedule(index + 1, tick);
-      }));
-    }
-    schedule(0, 0);
+      }
+    })(1, player.getIndex()));
   }
 
   function giveRake(player, arm) {
@@ -737,7 +755,7 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
     // My Arm hands the rake and dibber back within their respective actions.
     // These hand-ins resolve instantly here, so leave each tool in its slot.
     setFakePatch(player, PATCH_RAKED);
-    showWork(player, arm, { work: 5001, sound: 2442, offsets: [4, 6, 8], returnTick: 15 });
+    showWork(player, arm, { form: 752, equip: 3, unequip: 14, work: 5001, sound: 2442, offsets: [4, 6, 8], returnTick: 15 });
   }
 
   function giveCompost(player, itemId, slot, arm) {
@@ -753,7 +771,7 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
     if (inventory.getItems()[slot]?.getId() !== itemId) return;
     inventory.setItem(slot, new Item(BUCKET_ITEM_ID, 1)).refreshItems();
     setFakePatch(player, PATCH_COMPOST);
-    showWork(player, arm, { work: 4994, sound: 2427, offsets: [3], returnTick: 10 });
+    showWork(player, arm, { form: 751, equip: 2, unequip: 10, work: 4994, sound: 2427, offsets: [3], returnTick: 10 });
   }
 
   function giveTubers(player, itemId, arm) {
@@ -780,7 +798,7 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
       return;
     }
     setFakePatch(player, PATCH_PLANTED);
-    showWork(player, arm, { work: 4993, sound: 2432, offsets: [5], returnTick: 13 });
+    showWork(player, arm, { form: 8418, equip: 3, unequip: 13, work: 4993, sound: 2432, offsets: [5], returnTick: 13 });
     play(player, "the-rocs-after-my-arm-plants-the-gout-tubers");
   }
 

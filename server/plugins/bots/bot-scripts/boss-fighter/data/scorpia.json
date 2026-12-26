@@ -1,0 +1,11 @@
+{
+  "id": "scorpia",
+  "name": "Scorpia",
+  "npc": "Scorpia",
+  "restingStyle": "ranged",
+  "safeHitpoints": 40,
+  "lair": { "minX": 3216, "maxX": 3248, "minY": 10328, "maxY": 10356, "z": 0 },
+  "centre": { "x": 3233, "y": 10338 },
+  "bank": { "x": 3094, "y": 3492, "z": 0 },
+  "alwaysLoot": ["Odium shard 3", "Malediction shard 3"]
+}

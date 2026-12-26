@@ -61,7 +61,7 @@ const DataServer = {
   sailingDock: () => ({ ...server().sailingDock }),
   fishingTool: (tool) => server().fishingTools.includes(tool),
   fireNames: () => new Set(server().fireNames),
-  logIds: () => [...server().logIds],
+  bossFight: (npc) => copy(server().bossFights[npc] ?? null),
   smeltingRecipe({ bar, barId } = {}) {
     const recipes = server().smeltingRecipes;
     if (barId) return copy(recipes.find((recipe) => recipe.barId === barId) ?? null);

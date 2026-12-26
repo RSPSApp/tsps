@@ -449,7 +449,15 @@ function combatClass(pluginApi) {
   return KingBlackDragonCombatMethod;
 }
 
+/** The fight's facts as a player can learn them, exported to sdk.data.server.bossFight (scripts/player-sdk-data.cjs). */
+const bossFight = {
+  npc: "King Black Dragon",
+  entrance: { object: KBD_ENTRANCE_LEVER_OBJECT_ID, tile: SPIDER_ROOM_LEVER_LANDING, options: { public: "Pull" } },
+  exit: { object: KBD_LAIR_LEVER_OBJECT_ID, option: "Pull" },
+};
+
 module.exports = {
+  bossFight,
   name: "KingBlackDragon",
   description: "The King Black Dragon: the Lava Maze ladder, the spider room's lever into the lair and the lair's lever out, and the fight with dragonfire checked against antifire protection.",
   members: true,

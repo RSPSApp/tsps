@@ -1,0 +1,11 @@
+{
+  "id": "king-black-dragon",
+  "name": "the King Black Dragon",
+  "npc": "King Black Dragon",
+  "restingStyle": "melee",
+  "safeHitpoints": 45,
+  "lair": { "minX": 2240, "maxX": 2303, "minY": 4672, "maxY": 4735, "z": 0 },
+  "centre": { "x": 2271, "y": 4689 },
+  "bank": { "x": 3094, "y": 3492, "z": 0 },
+  "alwaysLoot": ["Dragon bones", "Black dragonhide", "Kbd heads"]
+}

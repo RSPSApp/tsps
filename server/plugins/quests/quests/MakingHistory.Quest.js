@@ -1169,7 +1169,7 @@ module.exports = function registerMakingHistoryQuest(api) {
         };
       } else if (text === FINALE_PAUSE_LINE && held(player, KING_LETTER) && !quest.isComplete(player)) {
         event.pauseTicks = Scenes.PAUSE_TICKS;
-        event.after = () => Scenes.pause(player, () => player.getPacketSender().sendVarbit(VARBIT_MUSEUM, 1));
+        event.after = () => Scenes.pause(player, VARBIT_MUSEUM);
       }
       return;
     }

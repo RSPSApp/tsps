@@ -551,6 +551,18 @@ test("the chest comes up from every tile the recordings dug on, and the key stea
 
 // --- The end ------------------------------------------------------------------------------------------------
 
+for (const [way, leave] of Object.entries(WAYS_OUT)) {
+  test(`museum preview ends without completion: ${way}`, async (t) => {
+    const f = await reach(t, "the finale"), sender = f.player.getPacketSender();
+    assert.equal(sender.getVarbit(VARBIT_MUSEUM), 1);
+    await leave(f);
+    h.ticks(f, 10);
+    assert.equal(h.stage(f), STARTED);
+    assert.equal(sender.getVarbit(VARBIT_MUSEUM), 0);
+    assert.deepEqual(varbits(f, VARBIT_MUSEUM).filter(Boolean), []);
+  });
+}
+
 test("577cff7c tick 1645, 98a0c03b 1661, d189294a 28657: the scroll's model, place, lines and jingle", async (t) => {
   const f = await reach(t, "the finale"), sender = f.player.getPacketSender(), sent = [];
   for (const name of ["sendJingle", "sendItemOnInterfaces", "sendInterfacePosition"]) {
@@ -559,6 +571,7 @@ test("577cff7c tick 1645, 98a0c03b 1661, d189294a 28657: the scroll's model, pla
   }
   await h.continueLine(f);
   assert.equal(h.stage(f), COMPLETE);
+  assert.equal(sender.getVarbit(VARBIT_MUSEUM), 1);
   assert.deepEqual(sent.filter(([name]) => name === "sendJingle").map(([, id]) => id), [152]);
   assert.deepEqual(sent.find(([name, uid]) => name === "sendItemOnInterfaces" && uid === ((153 << 16) | 5))?.slice(2, 4), [I.ENCHANTED_KEY, 400]);
   assert.deepEqual(sent.find(([name]) => name === "sendInterfacePosition")?.slice(1), [(153 << 16) | 5, 78, 128]);

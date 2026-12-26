@@ -64,6 +64,8 @@ module.exports = function createMakingHistoryScenes(api) {
   const faded = new Set();
   /** Those whose completion scroll it goes with (577cff7c tick 1647). */
   const underScroll = new Set();
+  // The preview lasts through the last line, beyond the pause's movement hold.
+  const museumPreview = new WeakMap();
 
   /** Live re-opens the overlay with its caption each time, then runs the fade (script 948). */
   function sendFade(player, args, text = "") {
@@ -140,25 +142,38 @@ module.exports = function createMakingHistoryScenes(api) {
     });
   }
 
-  /** The black screen; the talk itself waits PAUSE_TICKS. `atFadeIn` runs as the screen comes back. */
-  function pause(player, atFadeIn) {
+  /** The black screen; the talk itself waits PAUSE_TICKS. The finale previews the museum at fade-in. */
+  function pause(player, museumVarbit) {
     const at = begin(player);
     sendFade(player, FADE_OUT);
     at(PAUSE_FADE_IN_TICK, () => {
-      atFadeIn?.();
+      if (museumVarbit !== undefined) {
+        const sender = player.getPacketSender();
+        museumPreview.set(player, { id: museumVarbit, previous: sender.getVarbit(museumVarbit) });
+        sender.sendVarbit(museumVarbit, 1);
+      }
       sendFade(player, FADE_IN);
     });
     at(PAUSE_TICKS, () => release(player));
   }
 
+  function restoreMuseum(player) {
+    const preview = museumPreview.get(player);
+    if (!preview) return;
+    museumPreview.delete(player);
+    player.getPacketSender().sendVarbit(preview.id, preview.previous);
+  }
+
   /** The talk is over, or its player gone: whatever still plays of its scenes stops, and its overlay goes. */
   function end(player) {
+    restoreMuseum(player);
     release(player);
     if (!underScroll.has(player)) closeFade(player);
   }
 
   /** The quest is about to complete: the overlay stays under the scroll. */
   function completing(player) {
+    museumPreview.delete(player);
     if (faded.has(player)) underScroll.add(player);
   }
 
@@ -167,6 +182,7 @@ module.exports = function createMakingHistoryScenes(api) {
   }
 
   function drop(player) {
+    restoreMuseum(player);
     playing.delete(player);
     faded.delete(player);
     underScroll.delete(player);

@@ -76,7 +76,7 @@ const SHRINE_LOCS = [49553, 49548];
 const CHECKPOINT_ATTRIBUTE = "desert-treasure-ii:infection-checkpoint";
 const SERUM_PROGRESS = 16;
 
-const { onTheWay } = require("../../world/Landing");
+const { died, onTheWay } = require("../../world/Landing");
 const { sceneLayers } = require("../../world/AtmosphereOverlay");
 
 module.exports = function createInfection(api, ctx) {
@@ -234,7 +234,7 @@ module.exports = function createInfection(api, ctx) {
     nextTicks(p, RETREAT.move, () => {
       // A teleport out during the fade ends the retreat there: it must not pull the player back.
       // `inside` changes as areas process, so a move earlier this tick is caught by its distance.
-      if (!inside.has(p) || movedAway(from, p.getLocation?.())) return;
+      if (died(p) || !inside.has(p) || movedAway(from, p.getLocation?.())) return;
       ctx.leaveTemple?.(p);
       const [x, y, dx, dy] = CHECKPOINTS[checkpoint(p)];
       p.getCombat?.()?.reset?.();

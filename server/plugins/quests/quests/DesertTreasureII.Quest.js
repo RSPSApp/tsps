@@ -953,6 +953,7 @@ module.exports = function registerDesertTreasureII(api) {
     }
     postLeave(actor, logout) {
       const player = actor?.isPlayer?.() ? (actor.getAsPlayer?.() ?? actor) : null;
+      if (player === this.owner && !logout) finale.leaveHornRoom(player);
       if (player === this.owner && player.getAttribute(FINAL_ROOM) === this
         && stage(player) === S.FINALE && player.getAttribute(FINAL_WIGHTS_STARTED) === true
         && !player.getAttribute(FINAL_WIGHTS_COMPLETE)) {
@@ -2434,7 +2435,7 @@ module.exports = function registerDesertTreasureII(api) {
     p.getMovementQueue?.().reset?.();
     p.moveTo(start);
     TaskManager.submit(landing(new ForceMovementTask(p, BARRICADE_CROSS_TICKS, new ForceMovement(start.clone(), new Location(0, north ? 2 : -2, 0),
-      0, BARRICADE_CROSS_TICKS * 30, north ? 0 : 2, BARRICADE_CROSS_ANIM)), p));
+      0, BARRICADE_CROSS_TICKS * 30, north ? 0 : 2, BARRICADE_CROSS_ANIM)), p, onTheWay(p)));
     return true;
   }
 
@@ -6266,7 +6267,8 @@ module.exports = function registerDesertTreasureII(api) {
     if (objectId === O.ROPE_52 && location.x === 3404 && location.y === 9803 && location.z === 0 && option === "climb-up") {
       // Live: reach-for-ladder, then up beside the winch on the third tick (rsprox 3229).
       p.performAnimation(new api.core.Animation(CLIMB_ROPE_ANIM));
-      nextTicks(p, 2, () => !died(p) && p.moveTo(new api.core.Location(3383, 3418, 0)));
+      const stillComing = onTheWay(p);
+      nextTicks(p, 2, () => stillComing() && p.moveTo(new api.core.Location(3383, 3418, 0)));
       return true;
     }
     if (objectId === O.WINCH_14 && location.x === 3384 && location.y === 3418 && location.z === 0 && option === "operate") {
@@ -6891,7 +6893,9 @@ module.exports = function registerDesertTreasureII(api) {
           owned.scarTreeEnemies = [];
           owner.setAttribute(SCAR_TREE_STARTED, false);
           owner.setAttribute("desert-treasure-ii:scar-tree-wave", 0);
-          if (area instanceof ScarMazeThreeArea && !area.isDestroyed()) owner.moveTo(area.tile(46, 13, 0));
+          // Whoever has just left the passage, or died in it, is neither taken back nor struck.
+          if (died(owner) || !scarMazeThreeSourceTile(owner, owner.getLocation?.())) return;
+          owner.moveTo(area.tile(46, 13, 0));
           owner.getCombat().getHitQueue().addPendingDamage([
             new api.core.HitDamage(20, api.core.HitMask.RED),
           ]);
@@ -7690,8 +7694,9 @@ module.exports = function registerDesertTreasureII(api) {
           p.moveTo(area.tile(51, 42, 0));
           spawnScarPersten(p, area);
         }
+        const stillThere = onTheWay(p);
         if (!p.getAttribute(SCAR_PERSTEN_TALKED)) {
-          nextTick(p, () => handleBossTalk({ player: p, npcId: N.WIZARD_PERSTEN_5, chapter: "leviathan" }));
+          nextTick(p, () => stillThere() && handleBossTalk({ player: p, npcId: N.WIZARD_PERSTEN_5, chapter: "leviathan" }));
         }
       });
     }

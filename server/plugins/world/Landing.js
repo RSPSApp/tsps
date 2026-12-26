@@ -24,11 +24,25 @@ function onTheWay(player) {
   return () => !died(player) && player.getTeleportSerial?.() === serial;
 }
 
-/** A forced movement's task, made to end without its landing when the player has died on the way. */
-function landing(task, player) {
+/** A forced movement's task, made to end without its landing when the player has died on the way, or whenever `there` no longer holds. */
+function landing(task, player, there = () => !died(player)) {
   const execute = task.execute.bind(task);
-  task.execute = () => (died(player) ? task.stop() : execute());
+  task.execute = () => (there() ? execute() : task.stop());
   return task;
 }
 
-module.exports = { died, taken, aboard, onTheWay, landing };
+/**
+ * A scene's net. Every tick until `over` it asks whether the player is still `there` and, while `talking`, whether the talk that
+ * ends the scene is still up: whatever closes a window closes that too. The first time either is gone `letGo` runs, once, and is
+ * told whether they are still there. `later(player, ticks, action)` is the caller's own clock.
+ */
+function watchScene(player, later, scene) {
+  later(player, 1, () => {
+    if (scene.over()) return;
+    const here = scene.there();
+    if (here && !(scene.talking?.() && player.getDialogueManager().isActive() === false)) watchScene(player, later, scene);
+    else scene.letGo(here);
+  });
+}
+
+module.exports = { died, taken, aboard, onTheWay, landing, watchScene };

@@ -13,7 +13,10 @@ const { pairs, names, moves, turnTicks, readyAt, weaponSlot } = Common.data.spec
 /** The two moves that send something through the air: the weapons' own files show those. */
 const shots = {
   darkBow: { shoot: (npc, target) => DarkBow.showDescent(npc, target, Common.core.Ammunition.DRAGON_ARROW) },
-  thrownaxe: { shoot: DragonThrownaxe.showThrow, impact: DragonThrownaxe.showImpact },
+  thrownaxe: {
+    shoot: (npc, target) => DragonThrownaxe.showThrow(Common.core, npc, target),
+    impact: (target) => DragonThrownaxe.showImpact(Common.core, target),
+  },
 };
 
 function begin(session) {

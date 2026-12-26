@@ -29,6 +29,10 @@ module.exports = function registerRefinery(api, getQuestStage) {
   });
   const TOMBSTILE = Object.freeze({ x: 3505, y: 9857, z: 0 });
   const TUNNEL_TILE = Object.freeze({ x: 3117, y: 7472, z: 2 });
+  // rsprox 4288: the way through Ivandis' tomb lands at the south end of the castle's mines; 4273: the
+  // processing room's tunnel lands on the floor in front of the mines' own. The tunnel's tile is inside its walls.
+  const MINES_LANDING = Object.freeze({ x: 3093, y: 7453, z: 2 });
+  const TUNNEL_FRONT = Object.freeze({ x: 3116, y: 7473, z: 2 });
   // shortcut: Wiki says to leave north and climb the stairs but gives no landing tile;
   // this cache-walkable tile is in the same component as those canonical stairs.
   const CASTLE_LANDING = Object.freeze({ x: 3166, y: 7577, z: 0 });
@@ -272,7 +276,7 @@ module.exports = function registerRefinery(api, getQuestStage) {
       if (member === this.player) {
         // A template allocation is transient. Save at the real cave tunnel so
         // logout/relogin never points into a destroyed scene allocation.
-        if (logout) member.setLocation(new Location(TUNNEL_TILE.x, TUNNEL_TILE.y, TUNNEL_TILE.z));
+        if (logout) member.setLocation(new Location(TUNNEL_FRONT.x, TUNNEL_FRONT.y, TUNNEL_FRONT.z));
         clearArea(this);
         sessions.delete(member);
       }
@@ -322,7 +326,7 @@ module.exports = function registerRefinery(api, getQuestStage) {
       event.handled = true;
       if (phase === "mined") setProgress(player, { phase: "tunnel" });
       player.getCombat().reset();
-      player.moveTo(new Location(TUNNEL_TILE.x, TUNNEL_TILE.y, TUNNEL_TILE.z));
+      player.moveTo(new Location(MINES_LANDING.x, MINES_LANDING.y, MINES_LANDING.z));
       return true;
     }
     // Older saved component accounts could be left on the source-map room
@@ -447,7 +451,7 @@ module.exports = function registerRefinery(api, getQuestStage) {
       && y >= ROOM_SOURCE.y && y < ROOM_SOURCE.y + ROOM_SOURCE.chunks * 8) {
       // Migrate saves made by the old non-templated room, whose water-overlay
       // coordinates are visible but unreachable in the public map.
-      player.moveTo(new Location(TUNNEL_TILE.x, TUNNEL_TILE.y, TUNNEL_TILE.z));
+      player.moveTo(new Location(TUNNEL_FRONT.x, TUNNEL_FRONT.y, TUNNEL_FRONT.z));
       return;
     }
     if (progress(player).phase === "escaped" && x === 3170 && y === 7572 && z === 0) {

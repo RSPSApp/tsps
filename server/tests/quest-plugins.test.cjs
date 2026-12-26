@@ -599,7 +599,7 @@ test('Blood Moon refinery returns obsolete source-room saves to the real tunnel 
   const refinery = require('../plugins/quests/bmr/Refinery.TheBloodMoonRises')(api);
   refinery.syncLogin({ player });
   assert.equal(moves.length, 1);
-  assert.deepEqual([moves[0].getX(), moves[0].getY(), moves[0].getZ()], [3117, 7472, 2]);
+  assert.deepEqual([moves[0].getX(), moves[0].getY(), moves[0].getZ()], [3116, 7473, 2]);
   assert.deepEqual(refinery.progress(player), { started: true, phase: 'fight', killed: [] });
 });
 

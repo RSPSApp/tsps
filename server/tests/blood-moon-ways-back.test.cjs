@@ -240,8 +240,24 @@ test("the cave beside the hideout leads back to the refinery at every step", asy
     await h.dispatch(f, { type: "object_option", id: cave.getId(), x: 3505, y: 9857, clickType: 1 });
     h.ticks(f, 6);
     assert.equal(f.player.getAttribute(progress).phase, phase === "mined" ? "tunnel" : phase);
-    assert.equal(at(f), "3117,7472,2", phase);
+    // rsprox 4288: the way through the tomb lands at the south end of the castle's mines.
+    assert.equal(at(f), "3093,7453,2", phase);
   }
+});
+
+test("the mines' tunnel is entered from the floor the way in lands on, and a logout in the room comes back beside it", async (t) => {
+  const progress = "the-blood-moon-rises:refinery-progress";
+  const f = h.actor(t, { at: [3093, 7453, 2], stage: 30, attributes: { [progress]: { started: true, phase: "tunnel", killed: [] } } });
+  h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+  h.ticks(f, 1);
+  await h.dispatch(f, { type: "object_option", id: 61197, x: 3117, y: 7472, clickType: 1 });
+  h.ticks(f, 40);
+  assert.equal(f.player.getAttribute(progress).phase, "fight", "walked up and went in");
+  const area = f.player.getPrivateArea();
+  assert.ok(area, "in the processing room");
+  // rsprox 4273: the room's tunnel leads to (3116, 7473), the floor in front of the mines' tunnel, not into the tunnel itself.
+  area.postLeave(f.player, true);
+  assert.equal(at(f), "3116,7473,2");
 });
 
 async function chooseTombRoute(t, answer) {

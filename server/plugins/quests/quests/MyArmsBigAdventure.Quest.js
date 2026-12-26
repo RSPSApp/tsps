@@ -47,6 +47,7 @@
  */
 module.exports = function registerMyArmsBigAdventureQuest(api) {
   const {
+    Animation,
     CacheDefinitions,
     ChatType,
     CountdownTask,
@@ -648,19 +649,19 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
     if (stage < STAGE_TOOLS) return;
     event.handled = true;
     if (itemId === RAKE_ITEM_ID) {
-      giveRake(player);
+      giveRake(player, event.target);
       return;
     }
     if (itemId === SUPERCOMPOST_ITEM_ID || itemId === ULTRACOMPOST_ITEM_ID) {
-      giveCompost(player, itemId, event.slot);
+      giveCompost(player, itemId, event.slot, event.target);
       return;
     }
     if (itemId === HARDY_GOUT_TUBERS_ITEM_ID || itemId === HARDY_GOUT_TUBER_ITEM_ID) {
-      giveTubers(player, itemId);
+      giveTubers(player, itemId, event.target);
       return;
     }
     if (itemId === SEED_DIBBER_ITEM_ID) {
-      giveDibber(player);
+      giveDibber(player, event.target);
       return;
     }
     if (itemId === PLANT_CURE_ITEM_ID) {
@@ -682,7 +683,45 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
     play(player, "the-rocs-giving-my-arm-farming-items-giving-an-irrelevant-item");
   }
 
-  function giveRake(player) {
+  // Rev 243 eb4e408053f84799a9a0ba42c756d1dd, ticks 14204–14269.
+  // Inventory and patch changes are immediate. Only the presentation is delayed.
+  function showWork(player, arm, job) {
+    if (arm !== trackedNpcs.get(player)?.get("my-arm-roof") || !arm?.isRegistered()) return;
+    const origin = player.getLocation().clone();
+    const area = player.getPrivateArea();
+    const stage = quest.getStage(player);
+    const handOver = new Animation(5006);
+    let armMove = new Animation(4999);
+    player.performAnimation(handOver);
+    arm.performAnimation(armMove);
+    if (!job) return; // The tubers are handed over once and stay with My Arm.
+    const { work, sound, offsets, returnTick } = job;
+
+    // A new route cancels the index-keyed wait. Never restart an interrupted
+    // sequence or overwrite another action on either actor.
+    function schedule(index, previousTick) {
+      const tick = offsets[index] ?? returnTick;
+      TaskManager.submit(new CountdownTask(player.getIndex(), tick - previousTick, () => {
+        if (!player.isRegistered() || player.getHitpoints() <= 0 || player.isTeleportingReturn() ||
+            player.getPrivateArea() !== area || !player.getLocation().equals(origin) ||
+            quest.getStage(player) !== stage || !player.isLastAppliedAnimation(handOver) ||
+            !arm.isRegistered() || trackedNpcs.get(player)?.get("my-arm-roof") !== arm ||
+            !arm.isLastAppliedAnimation(armMove)) return;
+        if (index === offsets.length) {
+          player.performAnimation(new Animation(5006));
+          arm.performAnimation(new Animation(4999));
+          return;
+        }
+        armMove = new Animation(work);
+        arm.performAnimation(armMove);
+        player.getPacketSender().sendSoundEffect(sound, 1, 0, 1);
+        schedule(index + 1, tick);
+      }));
+    }
+    schedule(0, 0);
+  }
+
+  function giveRake(player, arm) {
     if (fakePatch(player) >= PATCH_RAKED) {
       play(player, "the-rocs-giving-my-arm-farming-items-giving-rake-or-spade-after-weeding");
       return;
@@ -698,9 +737,10 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
     // My Arm hands the rake and dibber back within their respective actions.
     // These hand-ins resolve instantly here, so leave each tool in its slot.
     setFakePatch(player, PATCH_RAKED);
+    showWork(player, arm, { work: 5001, sound: 2442, offsets: [4, 6, 8], returnTick: 15 });
   }
 
-  function giveCompost(player, itemId, slot) {
+  function giveCompost(player, itemId, slot, arm) {
     if (fakePatch(player) >= PATCH_COMPOST) {
       play(player, "the-rocs-giving-my-arm-farming-items-giving-compost-after-the-patch-is-already-treated");
       return;
@@ -713,9 +753,10 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
     if (inventory.getItems()[slot]?.getId() !== itemId) return;
     inventory.setItem(slot, new Item(BUCKET_ITEM_ID, 1)).refreshItems();
     setFakePatch(player, PATCH_COMPOST);
+    showWork(player, arm, { work: 4994, sound: 2427, offsets: [3], returnTick: 10 });
   }
 
-  function giveTubers(player, itemId) {
+  function giveTubers(player, itemId, arm) {
     if (!tubersGiven(player)) {
       if (fakePatch(player) < PATCH_RAKED) {
         play(player, "the-rocs-giving-my-arm-farming-items-giving-an-irrelevant-item");
@@ -723,12 +764,13 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
       }
       player.getInventory().deleteNumber(itemId, 1);
       setTubersGiven(player, true);
+      if (itemId === HARDY_GOUT_TUBERS_ITEM_ID) showWork(player, arm);
       setFakePatch(player, Math.max(fakePatch(player), PATCH_TUBERS));
     }
     play(player, "the-rocs-giving-my-arm-farming-items-giving-hardy-gout-tubers");
   }
 
-  function giveDibber(player) {
+  function giveDibber(player, arm) {
     if (!tubersGiven(player)) {
       play(player, "the-rocs-giving-my-arm-farming-items-giving-seed-dibber-before-tubers");
       return;
@@ -738,6 +780,7 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
       return;
     }
     setFakePatch(player, PATCH_PLANTED);
+    showWork(player, arm, { work: 4993, sound: 2432, offsets: [5], returnTick: 13 });
     play(player, "the-rocs-after-my-arm-plants-the-gout-tubers");
   }
 

@@ -4,7 +4,7 @@ import { CacheSystem } from "../cache/CacheSystem";
 import { detectCacheType } from "../cache/CacheType";
 import { IndexType } from "../cache/IndexType";
 import { isGroupMissingError } from "../cache/js5/GroupMissingError";
-import { retryOnMissingGroup } from "../cache/js5/retryOnMissingGroup";
+import { retryOnMissingGroup, type WaitForGroup } from "../cache/js5/retryOnMissingGroup";
 import { ByteBuffer } from "../io/ByteBuffer";
 import { RawSoundData, SoundEffect } from "./legacy/SoundEffect";
 import { decodeWithOwnSetup } from "./vorbis/VorbisSample";
@@ -61,6 +61,7 @@ export class SoundEffectLoader {
         cacheInfo: CacheInfo,
         cacheSystem: CacheSystem,
         private readonly offThread?: SoundEffectDecoder,
+        private readonly waitForGroup?: WaitForGroup,
     ) {
         const type = detectCacheType(cacheInfo);
 
@@ -131,7 +132,12 @@ export class SoundEffectLoader {
     async loadWithRetry(soundId: number, trimOnset = true): Promise<RawSoundData | undefined> {
         if (!this.index) return undefined;
         try {
-            const source = await retryOnMissingGroup(() => this.read(soundId));
+            const source = await retryOnMissingGroup(
+                () => this.read(soundId),
+                undefined,
+                undefined,
+                this.waitForGroup,
+            );
             if (!source) return undefined;
             return playable(this.decodesOffThread
                 ? await this.offThread!.decodeEffect(source, trimOnset)

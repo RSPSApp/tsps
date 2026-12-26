@@ -24,9 +24,9 @@ before(async () => {
 });
 after(() => h.teardown());
 
-function actor(t, { from }) {
-  const f = h.actor(t, { stage: 320, at: [...from, 0], done: [],
-    attributes: { "darkness-of-hallowvale:varbits": { 2578: 1 }, "darkness-of-hallowvale:save-version": 1 } });
+function actor(t, { from }, { stage = 320, varbits = { 2578: 1 }, items = [] } = {}) {
+  const f = h.actor(t, { stage, items, at: [...from, 0], done: [],
+    attributes: { "darkness-of-hallowvale:varbits": varbits, "darkness-of-hallowvale:save-version": 1 } });
   f.player.getSession().setTurnPacketProcessor(() => f.connection.processTurnPackets());
   for (let i = 0; i < 2; i++) core.World.process();
   f.log = [];
@@ -84,4 +84,28 @@ test("a player moved off before the door opens leaves it shut, and can open it a
   for (let i = 0; i < 8; i++) tick(f);
   assert.equal(when(f, door.far).length, 1);
   assert.equal(when(f, INVISWALL).length, 1);
+});
+
+test("the first unlock with the key opens on the tick of the continue, and shuts two ticks later (rev 242, t2437-2439)", async (t) => {
+  const door = DOORS[0];
+  const f = actor(t, door, { stage: 65, varbits: {}, items: [9654] });
+  await click(f, door);
+  for (let i = 0; i < 8 && !when(f, door.near).length; i++) tick(f);
+  const [arrived] = when(f, door.near);
+  assert.ok(arrived, JSON.stringify(f.log));
+  for (let i = 0; i < 3; i++) tick(f); // the key box waits for the player's click
+  assert.deepEqual(when(f, "The door seems to be locked.").length, 1, JSON.stringify(f.log));
+  assert.deepEqual(when(f, door.far), [], "nothing opens before the continue");
+  assert.deepEqual(when(f, INVISWALL), []);
+  const at = f.now + 1;
+  const group = f.player.getPacketSender().getChatboxGroupId();
+  await f.connection.dispatch([{ type: "dialogue_continue", widgetId: (group << 16) | 2, childIndex: -1 }]); // the continue click
+  tick(f); // handled with the player's packets: everything on that very tick
+  assert.deepEqual(when(f, door.text), [at], "the line");
+  assert.deepEqual(when(f, INVISWALL), [at], "the doorway");
+  assert.deepEqual(when(f, door.open), [at], "the open leaf");
+  assert.deepEqual(when(f, `sound ${DOOR_OPEN}`), [at], "door_open");
+  assert.deepEqual(when(f, door.far), [at], "the step");
+  for (let i = 0; i < 4; i++) tick(f);
+  assert.deepEqual(when(f, door.id), [at + 2], "shut");
 });

@@ -301,7 +301,6 @@ test("the pots give the key; the locked door takes it in one click and swings op
   assert.equal(p.getInventory().getAmount(9654), 0);
   assert.ok(seen.sounds.some(([id]) => id === 2402) && seen.sounds.some(([id]) => id === 2419));
   p.getDialogueManager().advance();
-  tick();
   assert.ok(seen.messages.includes("You swing the door open."));
   assert.ok(seen.sounds.some(([id]) => id === 62));
 });

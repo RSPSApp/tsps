@@ -4472,11 +4472,12 @@ test("one-off uses: ring in the forge, herring on the Grand Tree, sweets to a gh
   assert.ok(done(f, "destroy-the-one-ring-to-rule-them-all"), `${f.messages}`);
   useOn(347, 1967);
   assert.ok(done(f, "use-a-herring-on-a-mighty-tree"));
-  // Using the sweets on a ghast does nothing (rsprox 237/01149 tick 2130): the item stays and nothing is awarded.
+  // Sweets used on a ghast only get the game's answer (rsprox 1858 tick 11069, 1149 tick 2130): they stay and nothing is awarded.
   inventory.adds(10476, 1);
   const feed = { player: f.player, target: {}, item: new core.Item(10476), itemId: 10476, definition: { getName: () => "Ghast" }, npcId: 945, slot: 0, handled: false };
   PM.emitItemOnNpc(feed);
-  assert.equal(feed.handled, false, "no plugin takes sweets used on a ghast");
+  assert.equal(feed.handled, true);
+  assert.equal(f.messages.at(-1), "Nothing interesting happens.");
   assert.equal(inventory.getAmount(10476), 1);
   assert.ok(!done(f, "feed-a-ghast-some-sweets"), "use alone is no feeding");
   // Tick 2203: a ghast's backpack attack rots another food; the task waits for the sweets.

@@ -1286,7 +1286,7 @@ test('HOD ruins require all levers and icons in the random mural order, then awa
   assert.equal(h.quest.getStage(p), 62); action('Lever', 'Pull', 55368); assert.equal(h.quest.getStage(p), 64);
   const data = p.attrs.get('the-heart-of-darkness:ruins');
   action('Markings', 'Inspect', 55361);
-  assert.equal(p.text, `The mural depicts fire. The word '${['Zema', 'Oma', 'Yeya', 'Naui'][data.order.indexOf(0)]}' is carved into it.`);
+  assert.equal(p.text, `Some words are carved into the wall:<br>'<col=0000b2>${['Zema', 'Oma', 'Yeya', 'Naui'][data.order.indexOf(0)]} - You may well perish from the warmth you so desire.'</col>`);
   p.manager.reset();
   action('Broken statue', 'Inspect', 54459);
   assert.ok(p.text.startsWith('The statue has a fire symbol at the base.'));
@@ -1298,9 +1298,11 @@ test('HOD ruins require all levers and icons in the random mural order, then awa
     h.hooks.onItemOnObject.forEach(fn => fn({ player: p, itemId: icon, objectId: [54459, 54465, 54471, 54477][i] }));
     assert.equal(p.items.get(icon), 0);
   }
-  for (const i of [...data.order].reverse()) action('Statue', 'Touch', [54459, 54465, 54471, 54477][i]);
+  // Each touch is answered a tick on; the door opens nine ticks after the fourth.
+  for (const i of [...data.order].reverse()) { action('Statue', 'Touch', [54459, 54465, 54471, 54477][i]); h.tick(1); }
   assert.equal(h.quest.getStage(p), 64); assert.ok(p.damage);
-  for (const i of data.order) action('Statue', 'Touch', [54459, 54465, 54471, 54477][i]);
+  for (const i of data.order) { action('Statue', 'Touch', [54459, 54465, 54471, 54477][i]); h.tick(1); }
+  h.tick(8);
   assert.equal(h.quest.getStage(p), 68);
   h.quest.setStage(p, 74); p.manager.reset();
   h.namedNpcs.get('Servius, Teokan of Ralos')['Talk-to']({ player: p, npcId: 13694 });

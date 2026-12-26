@@ -94,6 +94,15 @@ function covered(player, { owner }) {
 /** Whether a make menu has taken the talk's place in the chatbox: nothing tells the box, and closing it would close the menu. */
 const underMenu = (sender, owner) => sender.getChatboxOwner() === owner && sender.getSubInterfaceAt(CHATBOX_SLOT)?.groupId !== sender.getChatboxGroupId();
 
+/** Scene lines have no pending options. Keep guarding their old owner against late continues until the replacement goes. */
+function retireUnderMenu(api, player, owner) {
+  if (!underMenu(player.getPacketSender(), owner)) return false;
+  const manager = player.getDialogueManager();
+  if (manager.getOwner() === owner) manager.reset();
+  watch(player, { api, owner });
+  return true;
+}
+
 /** Ends what a talk has under a make menu, and closes nothing. A menu of the talk's is dropped by asking for it while a dialogue is up. */
 function drop(player, { api, owner }) {
   const { ActionDialogue, DialogueChainBuilder, MultiChatboxPrompt } = api.core, dialogues = player.getDialogueManager();
@@ -176,4 +185,4 @@ function holdMenu(event) {
   if (event.prompt === START_PROMPT) event.options = event.options.map((option) => ({ ...option, text: `${option.text}.` }));
 }
 
-module.exports = { AFTER_PAGE, play, ask, onContinue, onWindow, holdLine, holdChoice, holdMenu, starts };
+module.exports = { AFTER_PAGE, underMenu, retireUnderMenu, play, ask, onContinue, onWindow, holdLine, holdChoice, holdMenu, starts };

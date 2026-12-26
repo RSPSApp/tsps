@@ -6,7 +6,7 @@
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 const {
-  h, setup, LUMBRIDGE, RIFT, OWED, LOC, RACK, OTHER_TEXT, AWAY, CLICKS, OTHER_BOXES, OTHER_CONTINUES, forcedMove, at, near, inside, source, varbit, mounted, visitor, standing,
+  h, setup, LUMBRIDGE, RIFT, OWED, LOC, RACK, OTHER_TEXT, AWAY, CLICKS, OTHER_BOXES, OTHER_CONTINUES, WINDOWS, forcedMove, at, near, inside, source, varbit, mounted, visitor, standing,
   send, climbDown, click, tick, watchTick, watch, assertFree, equipped, box, logout, queuedLogout, each,
 } = require("./helpers/souls-bane-scenes.cjs");
 
@@ -518,4 +518,54 @@ for (const name of ["the rage let go, and Tolna leaving", "the bridge of hope"])
     assert.equal(h.stage(f), stage);
     assertFree(f, name);
   }));
+}
+
+/** A make menu replaces the mount but leaves the old dialogue's group and owner behind. */
+async function replaceWithMenu(f) {
+  const [open, stays] = WINDOWS["a make menu"], sender = f.player.getPacketSender();
+  const [group] = box(f), stage = h.stage(f), from = f.trace.length;
+  open(f);
+  const slot = (162 << 16) | 568, menu = sender.getSubInterfaceAt(slot);
+  assert.equal(menu?.groupId, 270);
+  tick(f, 10);
+  assert.equal(sender.getSubInterfaceAt(slot)?.groupId, 270);
+  assert.ok(stays(f));
+  assert.equal(f.player.getDialogueManager().isActive(), false);
+  assert.equal(h.stage(f), stage);
+  assertFree(f, "under the make menu");
+  assert.deepEqual(f.trace.slice(from).filter(([, words]) => /^"|^head|^jingle|^camera|^dark/.test(words)), []);
+  await send(f, { type: "dialogue_continue", widgetId: (group << 16) | (group === 229 ? 4 : 5), childIndex: -1 });
+  assert.equal(sender.getSubInterfaceAt(slot), menu);
+  sender.closeSubInterfaceMount(menu);
+  tick(f, 2);
+  assert.equal(box(f)[0], -1);
+}
+
+test("a make menu over the first timed anger line survives without input", () => each(async (t) => {
+  await replaceWithMenu(await atBox(t, SCENE_BOXES["the voice's first line, timed"]));
+}));
+
+test("a make menu over the last reaper's line ends the hold", () => each(async (t) => {
+  await replaceWithMenu(await atBox(t, SCENE_BOXES["the relief after the last reaper"]));
+}));
+
+// Each distinct owner is one box, including the empty ones under fades and the timed and clickable copies of a line.
+for (const [name, count] of [
+  ["the first climb and the voice of anger", 6], ["the rage let go, and Tolna leaving", 8],
+  ["the way into the room of fear", 7], ["the way into the room of confusion", 6],
+  ["the last beast, and Tolna's mind", 3], ["the way into the room of hopelessness", 6],
+  ["the bridge of hope", 1], ["Brana and the heads", 16],
+]) {
+  test(`${name}: a make menu stays over every scene box`, async () => {
+    for (let index = 1; index <= count; index++) await each(async (t) => {
+      const step = STEPS[name], f = visitor(t, step.stage, step.options), seen = new Set();
+      await step.start(f);
+      await watch(f, () => {
+        const [group, owner] = box(f);
+        if (group >= 0 && owner) seen.add(owner);
+        return seen.size === index;
+      });
+      await replaceWithMenu(f);
+    });
+  });
 }

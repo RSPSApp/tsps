@@ -9,6 +9,7 @@
  * and a death, a teleport or a forced move ends it on that tick.
  */
 const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
+const Talk = require("./Talk.SoulsBane");
 const CameraShake = require("../../interface/CameraShake.plugin");
 const { taken } = require("../../world/Landing");
 const { gone } = require("../../world/ScopedTalks");
@@ -152,6 +153,11 @@ function createSoulsBaneScenes(api, ctx) {
         drop(run);
         return;
       }
+      // A timer may fire before this tick's watch, even on the last tick of a held box.
+      if (run.box !== null && !boxUp(run)) {
+        lose(run, script);
+        return;
+      }
       script.answer = null;
       const { value, done } = steps.next();
       if (done) {
@@ -186,7 +192,10 @@ function createSoulsBaneScenes(api, ctx) {
   }
 
   const chatUp = (player) => (player.getPacketSender().getChatboxGroupId?.() ?? -1) >= 0;
-  const boxUp = (run) => run.box !== null && chatUp(run.player) && run.player.getPacketSender().getChatboxOwner() === run.box;
+  function boxUp({ player, box }) {
+    const sender = player.getPacketSender();
+    return box !== null && sender.getChatboxOwner() === box && !Talk.underMenu(sender, box);
+  }
 
   /** Whether the script's box is gone, or something else has the chat between two of its boxes. */
   function disturbed(run, script) {
@@ -202,7 +211,7 @@ function createSoulsBaneScenes(api, ctx) {
   function lose(run, script) {
     const manager = run.player.getDialogueManager();
     if (run.box !== null && manager.getOwner() === run.box) manager.reset(); // a box sent on its own leaves the old line's chain
-    run.box = null;
+    closeBox(run);
     if (run.cinematic) leave(run.player);
     else if (!chatUp(run.player) && script.answer) script.answer();
     else {
@@ -252,7 +261,7 @@ function createSoulsBaneScenes(api, ctx) {
   function closeBox(run) {
     const box = run.box;
     run.box = null;
-    if (box !== null) run.player.getPacketSender().closeChatboxFor(box);
+    if (box !== null && !Talk.retireUnderMenu(api, run.player, box)) run.player.getPacketSender().closeChatboxFor(box);
   }
 
   /** A box of the script's own, with nothing left of whatever chat was open. */
@@ -418,9 +427,11 @@ function createSoulsBaneScenes(api, ctx) {
   }
 
   /** A continue on another's box over the script's, before the dialogue hears of it: the script is over, and the continue is that box's own. */
-  function continued({ player, groupId }) {
+  function continued(event) {
+    const { player, groupId } = event;
     const run = runs.get(player), script = run?.script;
     if (!script || run.box === null || boxUp(run) || groupId !== player.getPacketSender().getChatboxGroupId()) return;
+    if (Talk.underMenu(player.getPacketSender(), run.box)) event.handled = true;
     if (!carried(run)) lose(run, script);
   }
 

@@ -89,20 +89,18 @@ const graveOf = (player) => player.getAttribute("gravestones:grave");
 
 test("a charged Webweaver lost in PvM keeps its ether metadata through the normal grave and Office", (t) => {
   const Bow = require("../plugins/items/WebweaverBow.plugin");
-  Bow.register({
-    core, emitCustomEvent() {}, onItemOnItem() {}, onItemAction() {},
-    registerRangedAmmoHandler() {}, registerRangedCombatModifier() {}, onPlayerDeathItemDrop() {}, onCustomEvent() {},
-  });
+  Bow.register(PluginManager.createApi("WebweaverBow"));
   const { PlayerDeathTask } = require("../dist/game/task/impl/PlayerDeath");
-  t.mock.method(PluginManager, "emitPlayerDeathItemDrop", (event) => { Bow._test.deathItemDrop(event); return false; });
   t.mock.method(PluginManager, "emitPlayerDeathDrops", (event) => hooks.onPlayerDeathDrops(event));
-  t.mock.method(core.ItemOnGroundManager, "registerLocation", () => assert.fail("ether must not also drop on the floor"));
+  const floor = t.mock.method(core.ItemOnGroundManager, "registerLocation", () => {});
   const player = account("webweaver-grave");
   player.setLocation(new core.Location(3090, 3600, 0));
   player.setSkullTimer(100);
   const bow = new core.Item(core.ItemIdentifiers.WEBWEAVER_BOW, 1, { [Bow._test.CHARGES_META]: 50 });
   player.getInventory().addItem(bow);
   assert.deepEqual(PlayerDeathTask.dropItems(player, null, player.getLocation()), []);
+  // Asked here: what fails inside a plugin's own hook is only logged.
+  assert.equal(floor.mock.callCount(), 0, "ether must not also drop on the floor");
   const held = graveOf(player);
   assert.equal(held.items.length, 1);
   assert.equal(held.items[0].id, bow.getId());

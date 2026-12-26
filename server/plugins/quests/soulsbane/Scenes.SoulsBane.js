@@ -18,6 +18,17 @@ const { BOUNDS, NPC, SILENCE, SURFACE, VARBIT } = require("./Common.SoulsBane");
 const EXIT_ATTRIBUTE = "souls-bane:scene-exit";
 const AREA_SOUND_VOLUME_VARP = 872; // option_areasounds
 const SOUND_RANGE = 10;
+// MIDI_JINGLE lengths in ms, common to both rev 243 runs (00053d5d and ef167fcf).
+// Several scenes reuse a cue. The duration does not control the script's next step.
+const JINGLE_LENGTH_MS = {
+  178: 45250,
+  180: 13030,
+  181: 24000,
+  182: 15808,
+  183: 17454,
+  184: 76110,
+  266: 1000,
+};
 const VIEW_UID = (161 << 16) | 1;
 const WALK_ONLY_SOURCE = "souls-bane:scene-walk";
 /** The recordings' cut scenes go on two ticks after their region is built (three on the slower client's). */
@@ -479,7 +490,7 @@ function createSoulsBaneScenes(api, ctx) {
   /** The room's music stops for a cut scene's jingle. */
   function jingle(run, id) {
     music(run, SILENCE);
-    run.player.getPacketSender().sendJingle(id);
+    run.player.getPacketSender().sendJingle(id, JINGLE_LENGTH_MS[id]);
   }
 
   function anim(mobile, id) {

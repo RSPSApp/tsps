@@ -13,8 +13,8 @@
  *  - Which switch is which junction: the Ok's junction locs (tick 618: switch_a turns 1872,4957, switch_c 1881,4948)
  *    and every recorded ride, laid on the track locs; the interface's lit-track models (forget_set_switches) for the
  *    branches no recording rode.
- *  - Platforms: the return cart appears where the ride ends and the player steps off it (ticks 644, 10659, 15068,
- *    16049, 20609, 21695); the chasm's platform boxes are runtime locs, not on the map. Room 1's two platforms are
+ *  - Platforms: the return cart appears where the ride ends and the player steps off it (ticks 644, 719, 1013, 1097,
+ *    1342, 1430); the chasm's platform boxes are runtime locs, not on the map. Room 1's two platforms are
  *    one place shown two ways, each with its own box: on the first the player steps from 1897,4986 through the second
  *    platform's box tile (ticks 644-658), on the second only the box at 1897,4986 is there (ticks 715-728).
  * Ours:

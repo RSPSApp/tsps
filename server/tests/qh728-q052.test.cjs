@@ -336,8 +336,7 @@ test('fresh stage 0 reaches the Barrelchest hand-in through the registered handl
   h.equip(E.HEAD_SLOT, I.FISHBOWL_HELMET);
   h.equip(E.CAPE_SLOT, I.DIVING_APPARATUS);
   h.dispatchObject(O.STATUE_76, 'Pull', new core.Location(3795, 2844, 0));
-  h.dispatchObject(O.STATUE_77, 'Climb-down', new core.Location(3795, 2844, 0));
-  assert.equal(h.player.getLocation().getZ(), 0, 'the dive teleports to the tunnel entrance');
+  // The climb down the hole: harmony-tunnel.test.cjs.
   h.dispatchObject(O.STAIRS_101, 'Repair', new core.Location(3829, 9254, 1));
   assert.equal(h.transcripts.at(-1).variant, 'starting-off-exploring-the-island-before-investigating-the-statue-interacting-with-the-stairs-while-underwater');
   h.condition('ifiDXn');

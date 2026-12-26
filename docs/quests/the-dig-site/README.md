@@ -49,6 +49,11 @@ Newest first. The lines without a link to an issue are from the 2026-12-24 compa
   after the hand-in, and the scroll's model and jingle.
 - **fixed** The three mixes give 2, 2.5 and 3 Herblore XP, not 2.5 each: all twelve recorded mixes, and the Wiki's
   [Mixed chemicals](https://oldschool.runescape.wiki/w/Mixed_chemicals?oldid=15221212).
+- **fixed** Doug, Terry, the Researcher and the Examiners have words of their own after the quest, and the Researcher and
+  Terry before it; they kept to the quest's. The Panning guide explains panning to who may pan, and Terry replaces his
+  letter until the quest ends. From the Wiki's transcripts; Doug's words are also in
+  [rsprox 3229](https://rsprox.net/download/3229) (revision 232, normal world 367, tick 932). When the guide's words
+  change is ours (2026-12-25).
 - **fixed** 179 lines carry the chat animation of the recordings, which agree on every one.
 - **fixed** Every timed step lets go, at once, of a player who dies, teleports, logs out or steps away, or whose chat
   another one replaces (nor does it start behind a chat that opened on the walk up); the way down a winch, a dig and the

@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Horror from the Deep",
+  "note": "2026-12-24, branch fix/horror-from-the-deep-rsprox-parity: a good jump over the half-planked bridge east of the lighthouse is the stepping-stone jump (769) and ends a tile past the far spot (rsprox.com 5d4fad13f5f447e281cab63cdba12507 ticks 14048-14052, 062f9a696a544b7aaf2d622c1e1929ff ticks 3388-3392); the dive (1115) is the bad one, with its hit (bddf481588aa420ea6249abd7f2f843b ticks 1221-1224). Before, both were the dive. The chance to fail stays ours. Verified by server/tests/horror-from-the-deep-bridge.test.cjs and server/tests/agility.test.cjs. Task statuses unchanged."
+}

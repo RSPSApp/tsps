@@ -1,7 +1,15 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { test } from "node:test";
 
 import { JSDOM } from "jsdom";
+
+// OsrsClient pulls in the renderer: PicoGL reads `self` as it loads, the shaders are text and the images are not needed.
+(globalThis as any).self = globalThis;
+const extensions = createRequire(__filename).extensions as any;
+extensions[".glsl"] = (module: any, file: string) => { module.exports = readFileSync(file, "utf8"); };
+for (const image of [".jpg", ".png", ".webp", ".gif"]) extensions[image] = () => {};
 
 // Blurring the hidden login input (for example, dismissing the iOS keyboard or moving focus
 // away) must not synchronously focus it again from inside the blur event. That re-entered
@@ -164,6 +172,69 @@ test("switching to the password field while the hidden input is focused keeps th
         assert.equal(loginState.password, "secret", "the username must not overwrite the password");
         assert.equal(input.value, "secret");
         assert.equal(input.type, "password");
+    } finally {
+        for (const [index, name] of ["window", "document"].entries()) {
+            const descriptor = originals[index];
+            if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+            else delete (globalThis as any)[name];
+        }
+        dom.window.close();
+    }
+});
+
+test("Go in the password field logs in once and closes the keyboard, as Enter on a desktop", async () => {
+    const { OsrsClient } = await import("../game/OsrsClient");
+    const { LoginRenderer } = await import("../game/login/LoginRenderer");
+    const dom = new JSDOM("<!doctype html><body></body>", {
+        url: "http://localhost/?mobile=1",
+        pretendToBeVisual: true,
+    });
+    const originals = ["window", "document"].map((name) =>
+        Object.getOwnPropertyDescriptor(globalThis, name),
+    );
+    Object.assign(globalThis, { window: dom.window, document: dom.window.document });
+    try {
+        const { LoginState } = await import("../game/login/LoginState");
+        const { GameState, LoginIndex } = await import("../game/login/GameState");
+        const { onMobileLoginKeyDown } = await import("../render/render/handlers");
+        const loginState = new LoginState();
+        loginState.loginIndex = LoginIndex.LOGIN_FORM;
+        const { host, mobileLogin } = await createMobileLoginHost(loginState as any);
+        const sent: string[] = [];
+        Object.assign(host.osrsClient, {
+            gameState: GameState.LOGIN_SCREEN,
+            loginRenderer: Object.create(LoginRenderer.prototype),
+            updateGameState(state: number) { this.gameState = state; },
+            sendLoginRequest: () => sent.push(`${loginState.username}/${loginState.password}`),
+            handleLoginKeyInput: OsrsClient.prototype.handleLoginKeyInput,
+            submitLoginFromKeyboard: OsrsClient.prototype.submitLoginFromKeyboard,
+        });
+        host.shouldUseMobileLoginInput = () => mobileLogin.shouldUseMobileLoginInput(host as any);
+        host.onMobileLoginKeyDown = (event: KeyboardEvent) => onMobileLoginKeyDown(host as any, event);
+        const type = (value: string) => {
+            host.mobileLoginInput.value = value;
+            host.mobileLoginInput.dispatchEvent(new dom.window.Event("input"));
+        };
+        const go = () => host.mobileLoginInput.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Enter" }));
+
+        mobileLogin.requestMobileLoginKeyboard(host as any, 0);
+        const input = host.mobileLoginInput as HTMLInputElement;
+        type("playerone");
+        go();
+        assert.equal(loginState.currentLoginField, 1, "Next goes to the password");
+        assert.deepEqual(sent, []);
+
+        go();
+        assert.deepEqual(sent, [], "no password yet");
+        assert.equal(loginState.response1, "Please enter your password.");
+        assert.equal(document.activeElement, input, "the keyboard stays for it");
+
+        type("longsecret");
+        go();
+        go();
+        assert.deepEqual(sent, ["playerone/longsecret"], "one login for two quick presses");
+        assert.notEqual(document.activeElement, input, "the keyboard closes");
+        assert.equal(loginState.password, "longsecret", "closing it doesn't clear the password");
     } finally {
         for (const [index, name] of ["window", "document"].entries()) {
             const descriptor = originals[index];

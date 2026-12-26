@@ -170,19 +170,17 @@ module.exports = function registerOneSmallFavourQuest(api) {
   function handleLogin({ player }) {
     state.migrate(player);
     state.sync(player);
-    osf.syncGroundItems(player);
   }
 
   function handleLogout({ player }) {
     osf.onLogout?.(player);
   }
 
-  /** A stage reached without playing it (::quest, a quest pack) carries varp 417's bits with it; ground items follow. */
+  /** A stage reached without playing it (::quest, a quest pack) carries varp 417's bits with it. */
   function handleStageChanged({ player, key, stage }) {
     if (key !== quest.key) return;
     const implied = state.impliedMulti(stage, state.multi(player));
     if (implied !== state.multi(player)) state.setMulti(player, implied);
-    osf.syncGroundItems(player);
   }
 
   api.persistAttribute(State.MULTI_ATTRIBUTE, 0);

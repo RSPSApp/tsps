@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Enakhra's Lament",
+  "note": "2026-12-24, branch fix/enakhras-lament-rsprox-parity: The furnace, the ice and the first boneguard answer a spell as it is cast, with the impact timed to the projectile, and Crumble Undead needs no talk first. The boneguard dies a tick later and gives its thanks after five more, its bones are climbed over, the second one strikes three blocked blows while it talks, and it changes into Akthanakos three ticks after its last words, who is then talked to (rsprox.com 545344dee44043a1aa9cb3153306871d ticks 3971-4278, 7471478c65284343bc2a59e9b52ddf2f ticks 4949-5372). Two of the second boneguard's answers that ended the talk carry on to the wall. One who dies, moves or closes the spirit's line is let go at once. Verified by server/tests/enakhras-lament-boneguards.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/enakhraslament/Boneguards.EnakhrasLament.js",
+    "server/tests/enakhras-lament-boneguards.test.cjs"
+  ]
+}

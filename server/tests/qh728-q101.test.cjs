@@ -73,6 +73,13 @@ function harness({ prayer = 31, prayerCurrent = prayer, barcrawl = true } = {}) 
       if (left) items.set(id, left); else items.delete(id);
       return true;
     },
+    // Counts only: a cage replaces the cage it was used from.
+    setItem: (cageId, item) => {
+      inventory.deleteNumber(cageId, 1);
+      inventory.adds(item.getId(), item.getAmount());
+      return inventory;
+    },
+    refreshItems: () => inventory,
     forceAdd: (_player, item) => inventory.adds(item.getId(), item.getAmount()),
     isFull: () => false,
     getFreeSlots: () => 28 - items.size,
@@ -93,14 +100,16 @@ function harness({ prayer = 31, prayerCurrent = prayer, barcrawl = true } = {}) 
     getLocation: () => location,
     setLocation: (x, y, z = 0) => { location = new core.Location(x, y, z); },
     moveTo: (next) => { moves.push([next.getX(), next.getY(), next.getZ()]); location = next; },
-    getDialogueManager: () => ({ isActive: () => false, reset() {}, startDialogues() {} }),
+    getDialogueManager: () => ({ isActive: () => false, getOwner: () => undefined, reset() {}, startDialogues() {} }),
     isRegistered: () => true,
     sendMessage: (text) => messages.push(text),
     getUsername: () => 'qh728-q101',
   };
 
+  const playing = Object.freeze({ page: 'Scorpion Catcher' }), startedOn = location;
   const emit = (name, payload = {}) => {
-    const event = { player, handled: false, ...payload };
+    // As NpcDialogues.plugin.js sends them: the talk's transcript and the tile it started on.
+    const event = { player, handled: false, ...(name.startsWith('npc-dialogue:') && { playing, startedOn }), ...payload };
     for (const handler of custom.get(name) ?? []) handler(event);
     return event;
   };
@@ -108,7 +117,7 @@ function harness({ prayer = 31, prayerCurrent = prayer, barcrawl = true } = {}) 
   const stage = () => quest.getStage(player);
   const wire = () => configs.get(VARP);
   const cage = (npcId, itemId) => {
-    const event = { player, npcId, itemId, handled: false };
+    const event = { player, npcId, itemId, slot: itemId, handled: false };
     for (const handler of hooks.itemOnNpc) handler(event);
     return event;
   };
@@ -133,7 +142,7 @@ function harness({ prayer = 31, prayerCurrent = prayer, barcrawl = true } = {}) 
     // The Seer names the crack in the wall: the line varp 76 goes to 2 on.
     hint: () => {
       const text = "The scorpion seems to be going through some crack in the wall. It's gone into some sort of secret room.";
-      emit('npc-dialogue:line', { npcId: N.SEER, text, playing: { page: 'Scorpion Catcher' } }).before?.();
+      emit('npc-dialogue:line', { npcId: N.SEER, text, step: { npc: text } }).before?.();
     },
     choose: (npcId, option) => emit('npc-dialogue:choice', { npcId, option }),
     action: (npcId, stepId) => emit('npc-dialogue:action', { npcId, stepId }),
@@ -240,6 +249,7 @@ test('catches before the first hint are refused and an already caught scorpion i
   const pick = h.npcTalk(N.KHARID_SCORPION, ['Pick-up']);
   assert.equal(pick.handled, true);
   assert.ok(h.messages.includes('The scorpion stings you!'), 'pick-up uses the transcript sting line');
+  h.tick();
   assert.equal(h.hits.length, 1, 'the sting deals damage');
   assert.equal(h.hits[0].getDamage(), 3, 'OSRS: picking a scorpion up stings for 3 hitpoints');
 
@@ -562,6 +572,7 @@ test("native Thormac charges the earned Kandarin enchantment fee", async t => {
     const send = async packet => { await connection.dispatch([packet]); turn(); };
     const talk = npc.getCurrentDefinition(player).getActions().indexOf("Talk-to") + 1;
     assert.ok(talk > 0);
+    const lines = [];
     await send({ type: "npc_option", index: npc.getIndex(), clickType: talk });
     for (let attempt = 0; attempt < 10 && player.getInterfaceId() !== 332; attempt++) {
       const prompt = core.MultiChatboxPrompt.getPending(player), manager = player.getDialogueManager();
@@ -572,14 +583,16 @@ test("native Thormac charges the earned Kandarin enchantment fee", async t => {
         await send({ type: "dialogue_continue", widgetId: core.MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex: choice });
       } else if (manager.getCurrent()) {
         const sender = player.getPacketSender(), group = sender.getChatboxGroupId();
-        assert.equal(manager.getOwner(), undefined, "ordinary Talk-to has no explicit playback owner");
-        assert.equal(sender.getChatboxOwner(), undefined); assert.ok(group >= 0);
+        assert.ok(manager.getOwner(), "Thormac's talk has an owner of its own");
+        assert.equal(sender.getChatboxOwner(), manager.getOwner()); assert.ok(group >= 0);
         const mount = sender.subInterfaceTargets.get(group);
         assert.ok(mount); assert.equal(sender.getSubInterfaceAt(mount.targetUid), mount);
         assert.match(manager.getCurrent().getText?.() ?? "", /scorpions|battlestaff|materials needed/);
+        lines.push(manager.getCurrent().getText());
         await send({ type: "dialogue_continue", widgetId: (player.getPacketSender().getChatboxGroupId() << 16) | 5, childIndex: -1 });
       } else turn();
     }
+    assert.equal(lines.at(-1), `Yes, it'll cost you ${row.fee.toLocaleString("en-US")} coins for the materials needed though. Which sort of staff did you want enchanting?`);
     assert.equal(player.getInterfaceId(), 332, "native post-quest dialogue must admit the real enchant screen");
     assert.equal(player.getPacketSender().isSubInterfaceOpen(332), true);
     assert.equal(owned(I.COINS), row.held); assert.equal(owned(I.AIR_BATTLESTAFF), 1);

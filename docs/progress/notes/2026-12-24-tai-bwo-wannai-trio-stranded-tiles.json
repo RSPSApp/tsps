@@ -1,4 +1,0 @@
-{
-  "item": "Quests/Tai Bwo Wannai Trio",
-  "note": "2026-12-24, branch fix/tai-bwo-wannai-trio-rsprox-parity: at login only a player saved on one of the two tiles a Shaikahan hunt puts them on is brought back beside Tamayu, not one from anywhere in the arena; and a player something else moves off a hunt's tile in the middle of it is let go where they are, the hunt uncounted. Ours. Verified by server/tests/tai-bwo-wannai-trio-rsprox-parity.test.cjs. Task statuses unchanged."
-}

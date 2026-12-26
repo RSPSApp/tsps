@@ -19,7 +19,8 @@
  *
  * Ours (no source): Open from the west without both pads held does nothing (no capture tries
  * it); only the player who dropped a rock can Take it, and it goes back to their inventory
- * (the bank when full) when they log out; a teleport or walk-away cancels the east exit.
+ * (the bank when full) when they log out, and every save has it in the inventory; a teleport
+ * or walk-away cancels the east exit.
  */
 
 const { died, landing } = require("../world/Landing");
@@ -241,6 +242,11 @@ function openPressureDoor({ player, objectId, location }) {
   return true;
 }
 
+/** "persistence:window-items": a rock on a pad is its owner's in every save, a server stop's too (no logout runs then). */
+function savedRocks({ player, items }) {
+  for (const { owner } of rocks.values()) if (owner === player) items.push(new core.Item(PET_ROCK_ITEM, 1));
+}
+
 module.exports = {
   name: "WaterbirthPressureDoors",
   description: "Waterbirth Island Dungeon's pressure-pad doors: two held pads (a second player or a dropped pet rock) open them, and they let players back out.",
@@ -252,5 +258,6 @@ module.exports = {
     api.onItemDropPolicy(dropPetRock);
     api.onNpcInteraction("<col=ff9040>Pet rock</col>", { Take: takePetRock });
     api.onPlayerLogout(returnRocks);
+    api.onCustomEvent("persistence:window-items", savedRocks);
   },
 };

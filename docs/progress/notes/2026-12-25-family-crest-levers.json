@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Family Crest",
+  "note": "2026-12-25, branch fix/family-crest-rsprox-parity: the Witchaven Dungeon's levers turn on the second tick after the click for a player on their tile, and two ticks after the last step for one who walks up (each a tick later than before). A player who dies, is moved, or begins a teleport or a forced move first leaves them as they were (ours), and a second click on a lever as it stood before the pull does nothing (it turned the lever back). Recordings 8a4df274 ticks 1400-1403, 1480-1483 and 1508-1511 and 4e067f43 ticks 3140-3142, 3220-3222 and 3248-3250 (revision 243, normal worlds). Verified by server/tests/family-crest-parity.test.cjs. Task statuses unchanged."
+}

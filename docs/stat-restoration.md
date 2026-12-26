@@ -49,11 +49,11 @@ Everything here comes from these OSRS Wiki pages; no rsprox recording was used:
   saved, so a relog restarts it too.
 - Preserve stretches a boost cycle by 30 seconds when it has been on for 15 seconds as the minute
   ends. Before, Preserve had no effect: the only code that read it never ran.
+- A logout, a server stop or a crash keeps the boost cycle's 15-second segment, which starts again at
+  the login (Wiki). See [settings](settings.md) for the recordings.
 - Player bots keep their boosts, as before; their lowered stats and Hitpoints restore.
 
 ## Not covered
 
 - The Wiki says combat and non-combat skills are on separate boost timers, but not how far apart;
   both run on one cycle here.
-- The boost cycle keeps the exact time left over a logout; the Wiki says the 12-second segment is
-  kept and restarted.

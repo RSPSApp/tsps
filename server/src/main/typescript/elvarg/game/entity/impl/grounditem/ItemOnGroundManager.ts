@@ -230,16 +230,27 @@ export class ItemOnGroundManager {
             const item = this.getGroundItemById(stackId, player);
             return item && matches(item) ? item : null;
         }
-        // Different owners' stacks of one item stay apart: prefer the clicker's own, then an unowned one (a
-        // static spawn), so an Ironman's Take picks up what it may take before a main's public pile.
-        return World.getItems().find((item) => matches(item) && this.isOwner(player.getUsername(), item))
-            ?? World.getItems().find((item) => matches(item) && !item.getOwner())
-            ?? World.getItems().find(matches) ?? null;
+        return this.ownFirst(player, World.getItems().filter(matches));
+    }
+
+    /**
+     * Different owners' stacks of one item stay apart: prefer the clicker's own, then an unowned one (a
+     * static spawn), so an Ironman's Take picks up what it may take before a main's public pile.
+     */
+    public static ownFirst(player: Player, stacks: ItemOnGround[]): ItemOnGround | null {
+        return stacks.find((item) => this.isOwner(player.getUsername(), item))
+            ?? stacks.find((item) => !item.getOwner()) ?? stacks[0] ?? null;
     }
 
     public static canOperate(player: Player, groundItem: ItemOnGround, operation: number): boolean {
         return World.getItems().includes(groundItem) && groundItem.getPosition().getZ() === player.getLocation().getZ() && this.canSee(player, groundItem)
             && groundItem.isOperationEnabled(player, operation);
+    }
+
+    /** The stack an inventory item is used on: any the player sees, whatever options it has. */
+    public static getVisibleGroundItem(player: Player, itemId: number, position: Location): ItemOnGround | null {
+        return this.ownFirst(player, World.getItems().filter((item) => item.getItem().getId() === itemId
+            && Location.isSameTile(item.getPosition(), position) && this.canSee(player, item)));
     }
 
     public static pickup(player: Player, groundItem: ItemOnGround): void {
@@ -448,16 +459,16 @@ export class ItemOnGroundManager {
         this.register(this.cameFrom(player, new ItemOnGround(State.SEEN_BY_EVERYONE, player.getUsername(), player.getLocation().clone(), item, false, -1, player.getPrivateArea())));
     }
 
+    /**
+     * The stack of `id` on this tile that `owner` can count as theirs: their own, or one nobody owns. Another player's
+     * is never returned, public or not: an untradeable one stays hidden from `owner` (Wiki: Drops) and an Ironman can't
+     * take any (Wiki: Ironman Mode), so a quest would leave them with nothing. Without an `owner`: any public stack.
+     */
     public static getGroundItem(owner: string | null, id: number, position: Location, privateArea: PrivateArea | null): ItemOnGround | null {
         let iterator = World.getItems().values();
         for (let item of iterator) {
             if (item == null || item.isPendingRemoval()) {
                 continue;
-            }
-            if (item.getState() === State.SEEN_BY_PLAYER) {
-                if (!owner || !this.isOwner(owner, item)) {
-                    continue;
-                }
             }
             if (id !== item.getItem().getId()) {
                 continue;
@@ -466,6 +477,9 @@ export class ItemOnGroundManager {
                 continue;
             }
             if (item.getPrivateArea() !== privateArea) {
+                continue;
+            }
+            if (owner ? item.getOwner() && !this.isOwner(owner, item) : item.getState() === State.SEEN_BY_PLAYER) {
                 continue;
             }
             return item;

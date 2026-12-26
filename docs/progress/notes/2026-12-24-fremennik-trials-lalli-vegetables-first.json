@@ -1,0 +1,8 @@
+{
+  "item": "Quests/The Fremennik Trials",
+  "note": "2026-12-24, branch fix/the-fremennik-trials-rsprox-parity: Any soup ingredient counted as having heard the plan, so a player who put the vegetables in first never got Lalli's first talk nor the plan. On live, with three vegetables in, Lalli still gives the first talk (rsprox.com b1a6e22d t730-1066, t1280). Only the rock in the soup, or the plan itself, counts now.",
+  "implementedIn": [
+    "server/plugins/quests/fremenniktrials/Bard.FremennikTrials.js",
+    "server/tests/fremennik-trials-bard.test.cjs"
+  ]
+}

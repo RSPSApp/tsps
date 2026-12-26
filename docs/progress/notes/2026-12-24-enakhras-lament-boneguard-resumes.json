@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Enakhra's Lament",
+  "note": "2026-12-24, branch fix/enakhras-lament-rsprox-parity: A player who leaves the second boneguard before it tells what Enakhra does hears it out from \"I am impressed...\", without a blow, even with the wall built; varbit 1572 is set as that line shows, and kept (rsprox.com 83b96692, 11812-12006). Task statuses unchanged."
+}

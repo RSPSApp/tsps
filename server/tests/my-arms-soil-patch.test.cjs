@@ -38,3 +38,237 @@ test("the herb patch next to it takes nothing for the quest", async (t) => {
   assert.equal(count(f, DUNG), 1);
   assert.equal(h.stage(f), 110);
 });
+
+const HEAD = 5348, HANDLE = 5347, RAKE = 5341;
+for (const [source, target, spare] of [[HANDLE, HEAD, false], [HEAD, HANDLE, false], [HANDLE, HEAD, true]]) {
+  test(`repairing My Arm's rake once (source ${source}, spare rake ${spare})`, async (t) => {
+    const items = spare ? [HEAD, HANDLE, RAKE] : [HEAD, HANDLE];
+    const f = h.actor(t, { stage: 240, at: [2829, 3696, 0], items, done: DONE });
+    const useParts = {
+      type: "inventory_use_on", itemId: source, slot: items.indexOf(source),
+      target: { kind: "inventory", itemId: target, slot: items.indexOf(target) },
+    };
+    await h.dispatch(f, useParts);
+    assert.deepEqual([count(f, HEAD), count(f, HANDLE), count(f, RAKE)], [0, 0, spare ? 2 : 1]);
+    const repaired = f.tick;
+    await h.dispatch(f, useParts); // stale slots after the repair
+    assert.equal(count(f, RAKE), spare ? 2 : 1);
+    assert.equal(h.stage(f), 240);
+    const lines = f.messages.filter(m => m.text === "You reattach the rake head to the handle.");
+    const sounds = f.calls.filter(c => c.name === "sendSoundEffect" && c.args[0] === 2287);
+    assert.deepEqual({
+      lines: lines.map(m => [m.tick, m.type]),
+      sounds: sounds.map(c => [c.tick, ...c.args.slice(0, 3)]),
+    }, { lines: [[repaired, 105]], sounds: [[repaired, 2287, 1, 0]] });
+  });
+}
+
+// Rev 243, eb4e408053f84799a9a0ba42c756d1dd, ticks 14203–14269.
+// Check the result of each hand-in, not the duration of My Arm's cutscenes.
+const PATCH = "my-arms-big-adventure:fake-patch", TOOLS = "my-arms-big-adventure:tools-given";
+const DIBBER = 5343, BUCKET = 1925, ULTRACOMPOST = 21483;
+async function handOver(f, slot, arm = h.spawn(f, 8411, [2829, 3695, 0])) {
+  await h.dispatch(f, {
+    type: "inventory_use_on", slot, itemId: f.player.getInventory().getItems()[slot].getId(),
+    target: { kind: "npc", id: arm.getIndex() },
+  });
+  h.ticks(f, 3);
+  return arm;
+}
+
+test("My Arm returns the repaired rake when the patch is raked", async t => {
+  const f = h.actor(t, { stage: 240, at: [2829, 3696, 0], items: [RAKE], done: DONE,
+    attributes: { "my-arms-big-adventure:rake-joke": true, [PATCH]: 2 } });
+  await handOver(f, 0);
+  assert.equal(f.player.getAttribute(PATCH), 6);
+  assert.equal(count(f, RAKE), 1);
+  assert.ok(!f.player.getAttribute(TOOLS));
+  assert.ok(!f.messages.some(m => m.text.includes("My Arm rakes")));
+  h.ticks(f, 16);
+  assert.ok(!f.animations.some(a => a.id === 5006), "no sequence for an unowned stand-in");
+  assert.ok(!f.calls.some(c => c.name === "sendSoundEffect" && c.args[0] === 2442));
+});
+
+for (const compost of [SUPERCOMPOST, ULTRACOMPOST]) {
+  test(`My Arm returns an empty bucket in the offered slot even with a full backpack (${compost})`, async t => {
+    const items = [compost, compost, ...Array(26).fill(SPADE)];
+    const f = h.actor(t, { stage: 240, at: [2829, 3696, 0], items, done: DONE, attributes: { [PATCH]: 6 } });
+    const arm = await handOver(f, 1);
+    assert.equal(f.player.getAttribute(PATCH), 7);
+    assert.deepEqual(f.player.getInventory().getItems().slice(0, 2).map(item => item.getId()), [compost, BUCKET]);
+    assert.ok(!f.messages.some(m => m.text.includes("My Arm mixes")));
+    await handOver(f, 0, arm);
+    assert.equal(count(f, compost), 1, "no second dose on the treated patch");
+    assert.equal(count(f, BUCKET), 1);
+  });
+}
+
+test("My Arm returns the dibber after planting without recording another tool debt", async t => {
+  const f = h.actor(t, { stage: 240, at: [2829, 3696, 0], items: [DIBBER], done: DONE,
+    attributes: { "my-arms-big-adventure:tubers-given": true, [PATCH]: 8, [TOOLS]: 1 } });
+  await handOver(f, 0);
+  assert.equal(f.player.getAttribute(PATCH), 9);
+  assert.equal(count(f, DIBBER), 1);
+  assert.equal(f.player.getAttribute(TOOLS), 1, "keep a rake owed by an older save");
+});
+
+// Rev 243 eb4e408053f84799a9a0ba42c756d1dd, offsets from the first hand-off.
+function roofScene(t, item, patch) {
+  const f = h.actor(t, { stage: 240, at: [2829, 3694, 0], items: [item], done: DONE,
+    attributes: { "my-arms-big-adventure:rake-joke": true, "my-arms-big-adventure:tubers-given": patch === 8, [PATCH]: patch } });
+  h.tick(f);
+  const arm = h.core.NPC.ownedBy(f.player).find(n => n.getId() === 8411);
+  assert.ok(arm, "My Arm spawned for this player on the roof");
+  const moves = [];
+  const animate = arm.performAnimation.bind(arm);
+  t.mock.method(arm, "performAnimation", animation => {
+    moves.push([f.tick, animation.getId(), arm.getContentId(f.player)]);
+    animate(animation);
+  });
+  return { f, arm, moves };
+}
+
+for (const [item, patch, work, sound, offsets, end] of [
+  [RAKE, 2, 5001, 2442, [4, 6, 8], 15],
+  [SUPERCOMPOST, 6, 4994, 2427, [3], 10],
+  [DIBBER, 8, 4993, 2432, [5], 13],
+]) {
+  test(`My Arm performs the recorded work and returns item ${item}`, async t => {
+    const { f, arm, moves } = roofScene(t, item, patch);
+    const forms = [];
+    const transform = arm.setNpcTransformationId.bind(arm);
+    t.mock.method(arm, "setNpcTransformationId", id => {
+      transform(id);
+      forms.push([f.tick, arm.getId(), arm.getContentId(f.player)]);
+      return arm;
+    });
+    await handOver(f, 0, arm);
+    h.ticks(f, end);
+    const start = moves[0]?.[0];
+    assert.ok(start, "hand-off animation");
+    const [equip, unequip, type, model] = item === RAKE ? [3, 14, 752, 752]
+      : item === SUPERCOMPOST ? [2, 10, 751, 751] : [3, 13, 8418, 750];
+    assert.deepEqual(forms.map(([tick, id, resolved]) => [tick - start, id, resolved]),
+      [[equip, type, model], [unequip, 8411, 8411]]);
+    assert.deepEqual(moves.map(([, , resolved]) => resolved), [8411, ...offsets.map(() => model), 8411]);
+    assert.deepEqual(moves.map(([tick, id]) => [tick - start, id]),
+      [[0, 4999], ...offsets.map(offset => [offset, work]), [end, 4999]]);
+    assert.deepEqual(f.animations.filter(a => a.id === 5006).map(a => a.tick - start), [0, end]);
+    assert.deepEqual(f.calls.filter(c => c.name === "sendSoundEffect").map(c => [c.tick - start, ...c.args.slice(0, 3)]),
+      offsets.map(offset => [offset, sound, 1, 0]));
+  });
+}
+
+for (const interruption of ["walk", "replacement", "logout", "stage"]) {
+  test(`My Arm's remaining rake cues stop on ${interruption}`, async t => {
+    const { f, arm, moves } = roofScene(t, RAKE, 2);
+    await handOver(f, 0, arm);
+    assert.deepEqual(moves.map(([, id]) => id), [4999]);
+    assert.equal(arm.getId(), 752);
+    if (interruption === "walk") f.player.getMovementQueue().walkToReset();
+    if (interruption === "replacement") f.player.performAnimation(new h.core.Animation(830));
+    if (interruption === "logout") h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
+    if (interruption === "stage") h.quest().setStage(f.player, 250);
+    h.ticks(f, 16);
+    assert.equal(arm.getId(), 8411);
+    assert.deepEqual(moves.map(([, id]) => id), [4999]);
+    assert.equal(f.calls.some(c => c.name === "sendSoundEffect" && c.args[0] === 2442), false);
+    assert.equal(count(f, RAKE), 1);
+  });
+}
+
+test("the first hardy gout tuber hand-off plays once with no return exchange", async t => {
+  const { f, arm, moves } = roofScene(t, 9902, 7);
+  const inventory = f.player.getInventory();
+  inventory.add(new h.core.Item(9902, 1), true);
+  await handOver(f, 0, arm);
+  assert.equal(count(f, 9902), 1);
+  assert.equal(f.player.getAttribute("my-arms-big-adventure:tubers-given"), true);
+  await handOver(f, inventory.getSlotForItemId(9902), arm);
+  h.ticks(f, 16);
+  assert.equal(count(f, 9902), 1);
+  assert.deepEqual(moves.map(([, id]) => id), [4999]);
+  assert.deepEqual(f.animations.filter(a => a.id === 5006).map(a => a.tick), [moves[0][0]]);
+});
+
+for (const [item, patch, form] of [[SUPERCOMPOST, 6, 751], [DIBBER, 8, 8418]]) {
+  test(`a route reset removes My Arm's equipped form ${form} immediately`, async t => {
+    const { f, arm, moves } = roofScene(t, item, patch);
+    await handOver(f, 0, arm);
+    assert.equal(arm.getId(), form);
+    f.player.getMovementQueue().walkToReset();
+    assert.equal(arm.getId(), 8411);
+    h.ticks(f, 14);
+    assert.equal(moves.filter(([, id]) => id === 4999).length, 1, "no late return pose");
+    assert.equal(count(f, item === SUPERCOMPOST ? BUCKET : DIBBER), 1);
+  });
+}
+
+test("cancelling the rake action leaves another transformation alone", async t => {
+  const { f, arm } = roofScene(t, RAKE, 2);
+  await handOver(f, 0, arm);
+  assert.equal(arm.getId(), 752);
+  arm.setNpcTransformationId(742);
+  h.ticks(f, 16);
+  assert.equal(arm.getId(), 742);
+});
+
+// Rev 243 eb4e408053f84799a9a0ba42c756d1dd, 14176–14186.
+for (const interrupt of [false, true]) {
+  test(`first rake breaks once and lands privately beside the patch (interrupt=${interrupt})`, async t => {
+    const { ItemOnGroundManager: ground } = require("../dist/game/entity/impl/grounditem/ItemOnGroundManager");
+    const f = h.actor(t, { stage: 240, at: [2829, 3694, 0], items: [SPADE, RAKE, ...Array(26).fill(SPADE)], done: DONE,
+      attributes: { [PATCH]: 2 } });
+    h.tick(f);
+    const arm = h.core.NPC.ownedBy(f.player).find(n => n.getId() === 8411);
+    const tile = new h.core.Location(2829, 3696, 0);
+    const head = () => ground.getVisibleGroundItem(f.player, HEAD, tile);
+    const { encodeProjectiles } = require("../dist/net/protocol/ClientProtocol");
+    const flight = encodeProjectiles([{
+      projectileId: 840,
+      source: { x: 2829, y: 3695, level: 0 }, target: { x: 2829, y: 3696, level: 0 },
+      sourceHeight: 60, endHeight: 0, slope: 3, startPos: 0, startCycleOffset: 0, endCycleOffset: 60,
+    }]);
+    const shots = [];
+    const session = f.player.getSession();
+    const send = session.sendClientPacket.bind(session);
+    t.mock.method(session, "sendClientPacket", frame => {
+      if (frame.equals(flight)) shots.push(f.tick);
+      return send(frame);
+    });
+    const effects = [];
+    for (const method of ["performAnimation", "performGraphic", "setNpcTransformationId"]) {
+      const original = arm[method].bind(arm);
+      t.mock.method(arm, method, (value, ...args) => {
+        effects.push([f.tick, value.getId?.() ?? value]);
+        return original(value, ...args);
+      });
+    }
+    await handOver(f, 1, arm);
+    assert.equal(arm.getId(), 752);
+    const start = effects[0][0];
+    assert.equal(count(f, RAKE), 0);
+    assert.equal(f.player.getInventory().getItems()[1].getId(), HANDLE);
+    assert.equal(head(), null);
+    if (interrupt) f.player.getMovementQueue().walkToReset();
+    h.ticks(f, 3);
+    if (!interrupt) assert.equal(head(), null);
+    h.tick(f);
+    const pile = head();
+    assert.ok(pile);
+    t.after(() => ground.deregister(pile));
+    assert.equal(pile.getOwner(), f.player.getUsername());
+    assert.equal(pile.getgoesGlobal(), false);
+    assert.equal(pile.despawnDelay, 200);
+    h.ticks(f, 6);
+    assert.equal(arm.getId(), 8411);
+    assert.equal(count(f, HANDLE), 1);
+    assert.equal(count(f, SPADE), 27);
+    assert.ok(!f.messages.some(m => m.text.includes("breaks the rake")));
+    assert.deepEqual(effects.map(([tick,id]) => [tick-start,id]), interrupt
+      ? [[0,4999],[3,752],[3,-1]] : [[0,4999],[3,752],[4,-1],[4,846],[4,4998],[10,847],[10,4999]]);
+    assert.deepEqual(f.calls.filter(c => c.name === "sendSoundEffect" && c.args[0] === 2311)
+      .map(c => [c.tick-start,...c.args.slice(0,3)]), interrupt ? [] : [[5,2311,1,0]]);
+    assert.deepEqual(shots.map(tick => tick - start), interrupt ? [] : [5]);
+  });
+}

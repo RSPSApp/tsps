@@ -60,6 +60,7 @@ function attach(api) {
   api.onPlayerDisconnect(Instance.closeOnLeave);
   api.onNpcDeath(Instance.onBossDeath);
   api.onCustomEvent("npc-drops:claim", Instance.claimBossDrops);
+  api.onCustomEvent("npc-drops:location", Instance.keyInArena);
 }
 
 module.exports = { attach, enterLair, exitLair, approachExit, EXIT_APPROACH_TILES, recoverOnLogin, NO_ACCESS, EXIT_ID };

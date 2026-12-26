@@ -1308,6 +1308,17 @@ test("the Poison Waste Dungeon belongs to Kandarin, the Poison Waste above it to
   }
 });
 
+test("the Old School Museum under Falador belongs to Asgarnia, not to the Wilderness above its map squares (Wiki, leagueRegion)", () => {
+  for (const league of [4, 5, 6]) {
+    // Both ways in, the staircase in the middle, and the lower level.
+    for (const [x, y] of [[3014, 9951], [3065, 9951], [3039, 9950], [2975, 9950], [2950, 9940]]) {
+      assert.equal(areaAt(x, y, { league }), ASGARNIA, `league ${league}: museum tile ${x},${y}`);
+    }
+    assert.equal(areaAt(3014, 3551, { league }), WILDERNESS, `league ${league}: the ground above`);
+    assert.equal(areaAt(3080, 9951, { league }), WILDERNESS, `league ${league}: Edgeville Dungeon's Wilderness, east of it`);
+  }
+});
+
 test("the Stronghold Slayer Cave belongs to Kandarin in the squares it shares with the Underground Pass (#8258)", () => {
   for (const league of [4, 5, 6]) {
     for (const [x, y] of [[2429, 9824], [2388, 9768], [2405, 9792], [2429, 9807], [2495, 9838], [2380, 9832], [2486, 9838]]) {

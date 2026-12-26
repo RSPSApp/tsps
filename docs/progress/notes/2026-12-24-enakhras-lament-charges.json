@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Enakhra's Lament",
+  "note": "2026-12-24, branch fix/enakhras-lament-rsprox-parity: The client is told the Camulet's charges: varbit 1574 is the charges left, 4 as Akthanakos gives it and 7 for unlimited (rsprox.com 545344de, 4304; 7471478c, 5403; rsprox.net 3021, 5709). Task statuses unchanged."
+}

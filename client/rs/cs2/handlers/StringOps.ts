@@ -6,6 +6,19 @@ import { compareStringsOsrs } from "../StringCollation";
 import { Opcodes } from "../Opcodes";
 import type { HandlerMap } from "./HandlerTypes";
 
+/** The characters a typed line takes: no curly quotes and no emoji. */
+export function isPrintableChar(chr: number): boolean {
+    return (
+        (chr >= 32 && chr <= 126) ||
+        (chr >= 160 && chr <= 255) ||
+        chr === 0x20ac ||
+        chr === 0x152 ||
+        chr === 0x2014 ||
+        chr === 0x153 ||
+        chr === 0x178
+    );
+}
+
 /**
  * Text without its markup, as OSRS's removetags leaves it: templates and macros placed first,
  * then everything from a `<` to the next `>` dropped (to the end if it never closes), stray `>`
@@ -162,15 +175,7 @@ export function registerStringOps(handlers: HandlerMap): void {
     // === Character tests ===
     handlers.set(Opcodes.CHAR_ISPRINTABLE, (ctx) => {
         const chr = ctx.intStack[--ctx.intStackSize] ?? 0;
-        const printable =
-            (chr >= 32 && chr <= 126) ||
-            (chr >= 160 && chr <= 255) ||
-            chr === 0x20ac ||
-            chr === 0x152 ||
-            chr === 0x2014 ||
-            chr === 0x153 ||
-            chr === 0x178;
-        ctx.pushInt(printable ? 1 : 0);
+        ctx.pushInt(isPrintableChar(chr) ? 1 : 0);
     });
 
     handlers.set(Opcodes.CHAR_ISALPHANUMERIC, (ctx) => {

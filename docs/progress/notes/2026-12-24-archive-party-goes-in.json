@@ -1,7 +1,0 @@
-{
-  "item": "Raids/The Fractured Archive",
-  "note": "2026-12-24, branch fix/archive-party-once-open: the party is settled as its leader goes in. The Grouping Board takes no applications for it from then on, the ones still waiting end, and those players can apply to another party or make their own. Its members can still walk in until the first fight starts, and one who logs out inside is put back in while somebody else is still inside. Ours: I found no source for what happens to an application when the raid opens. Verified by server/tests/tfa-party-goes-in.test.cjs (real logins, clicks on the board and the door, World ticks). Task statuses unchanged.",
-  "implementedIn": [
-    "server/tests/tfa-party-goes-in.test.cjs"
-  ]
-}

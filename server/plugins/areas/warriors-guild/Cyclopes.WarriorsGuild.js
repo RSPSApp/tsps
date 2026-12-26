@@ -459,11 +459,10 @@ function defenderBoost(player, itemId) {
   return rules.reduce((value, rule) => (rule.pattern.test(name) ? value * rule.multiplier : value), 1);
 }
 
-/** Ranged and magic do nothing to the guild's cyclopes and animated armour. */
-function meleeOnly({ npc, hit }) {
-  if (!MELEE_ONLY.has(npc.getId())) return;
+/** Ranged and magic do nothing to the guild's cyclopes and animated armour (Wiki), so they pay no damage experience. */
+function meleeOnly(event) {
   const { CombatType } = Guild.core;
-  if (hit.getCombatType() === CombatType.RANGED || hit.getCombatType() === CombatType.MAGIC) hit.setTotalDamage(0);
+  if (event.combatType === CombatType.RANGED || event.combatType === CombatType.MAGIC) event.immune = true;
 }
 
 module.exports = function attachCyclopes(pluginApi) {
@@ -485,5 +484,5 @@ module.exports = function attachCyclopes(pluginApi) {
   api.onPlayerLogout(leaveRooms);
   api.onPlayerLogin(resumeRoom);
   api.onCustomEvent("npc-drops:roll", dropDefenders);
-  api.onNpcHitModify(meleeOnly);
+  api.onNpcImmune([...MELEE_ONLY], meleeOnly);
 };

@@ -251,8 +251,8 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
     O.ARDOUGNE_WALL_DOOR, O.ARDOUGNE_WALL_DOOR_2,
     // Ghorrock Prison's western gate has no separate open loc in the cache.
     O.GATE_282,
-    // Taverley jail/deeper-dungeon gates are Open-only model609 locs with no
-    // uniquely named open partner; keep their IDs while swinging the panels.
+    // Taverley Dungeon's cells and dusty gate are pass-through gates (PASS_THROUGH_GATES takes their clicks first);
+    // the ids stay listed so the catalog never pairs them by heuristics.
     O.DOOR_99, O.GATE_57,
     // The Champions' Guild door (1805) is a pass-through gate (PASS_THROUGH_GATES takes its clicks
     // first); its id+1 is an unrelated nameless loc.
@@ -1292,6 +1292,27 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       closeTicks: 2,
       openSoundId: 62,
     }),
+    // Taverley Dungeon's two cells (2631) and dusty gate (2623), rsprox.com 5fbe0e5802594c26bc370ccee2875537 (rev 243)
+    // t655-657 (into Velrak's cell), t694-696 (out) and t776-778 (the gate, going west): inviswall on the doorway and
+    // the open leaf a tile further, sound 71, the player steps through on that tick and the door is back two ticks
+    // later. The northern cell was not recorded. areas/TaverleyDungeon.plugin.js asks for the keys (door:toggle).
+    ...[
+      [O.DOOR_99, 2931, 9690, 3, 2931, 9689, 0, { crossY: 9690 }],
+      [O.DOOR_99, 2931, 9694, 1, 2931, 9695, 2, { crossY: 9695 }],
+      [O.GATE_57, 2924, 9803, 0, 2923, 9803, 1, { crossX: 2924 }],
+    ].map(([closed, x, y, face, leafX, leafY, leafFace, cross]) => Object.freeze({
+      closed: [[closed, x, y, 0, face]],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, x, y, 0, face],
+        [O.GATE, leafX, leafY, 0, leafFace], // ctratgatea, which keeps its own Open
+      ],
+      ...cross,
+      walkOver: true,
+      strictCrossing: true, // a click on the open leaf comes from tiles beside the doorway too
+      operateBeforeMovement: true,
+      closeTicks: 2,
+      openSoundId: 71,
+    })),
     // Sophanem's north gate (sophanem_gate_left/right 44036/44038), crossed inward in the user's rsprox capture
     // (local 1002026 ticks 2150-2154; rev 242) and rsprox.net 331 (rev 230, ticks 1367-1372, 1680, 1744): Open puts
     // inviswall 38848 on both gate tiles and the nameless sophanem_gate_left/right_inactive leaves on the tiles
@@ -1610,6 +1631,7 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       opened: [[core.CacheDefinitions.getLocId("horror_lighthouse_inactive"), x, y, 0, 3]],
       crossY: y,
       carry: true,
+      guardCarry: true,
       closeTicks: 2,
       openSoundId: 62,
     })),
@@ -1629,6 +1651,7 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       ],
       crossY: y,
       carry: true,
+      guardCarry: true,
       closeTicks: 2,
       openSoundId: 1626,
       closeSoundId: 1625,

@@ -248,7 +248,9 @@ bit and 1 in 200, which a listener may unlock or shorten; the toggle-off always 
   brimstone key, one for a Krystilia task a Larran's key, at a chance set by the monster's combat
   level (1 in 2,060 at level 1 up to 1 in 50 from level 350 for brimstone; 1 in 1,972 to 1 in 50
   for Larran's). Monsters with a Slayer level are 20% likelier, and Larran's keys a further 15%
-  inside the Wilderness Slayer Cave. A superior on such a task always drops its key. The keys are
+  inside the Wilderness Slayer Cave. Ents never drop a Larran's key ([Wiki](https://oldschool.runescape.wiki/w/Ent),
+  from Mod Ash: "they do not drop looting bags or Larran's keys"), though they do drop the enchantment below.
+  A superior on such a task always drops its key. The keys are
   on no monster's drop table: `NpcDrops` strips the Wiki's "Konar task bonus" rows, which dropped
   a brimstone key from every superior kill, on task or not. A key is part of the kill's own loot, first in it, so
   whatever hears of that loot hears of the key: the loot tracker and the chat's loot messages (rsprox 2960 tick 1149,
@@ -260,7 +262,8 @@ bit and 1 in 200, which a listener may unlock or shorten; the toggle-off always 
   it on `slayer:kill-drops` `{ player, npc, npcId, drops }` (the Wilderness bosses, the revenants). A Wilderness boss's
   lair is told of its other drops, not of a key: rsprox 829 tick 2901 (Artio) and 3376 tick 2796 (Venenatis) tell its
   owner alone. Where the loot comes later than the death (the Maggot King's, Araxxor's and the Royal Titans' corpses, a
-  sea creature's harvest), the key still lies where the monster died, and the loot tracker isn't told.
+  sea creature's harvest), the key still lies where the monster died, and the loot tracker isn't told. Only the Maggot
+  King's lies elsewhere, in the player's arena ([maggot-king.md](maggot-king.md)).
 - **Slayer's enchantment ([Wiki](https://oldschool.runescape.wiki/w/Slayer%27s_enchantment), from Mod Ash):** a kill that
   counts for a Krystilia task may also drop one, on a roll of its own beside Larran's key: 1 in 320 - floor(0.8 x
   hitpoints), hitpoints counted to 300 (so 1 in 80 at best), and 1 in 30 from a boss (NPC param 1361, which marks the ten

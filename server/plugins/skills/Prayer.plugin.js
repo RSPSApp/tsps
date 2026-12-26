@@ -180,7 +180,7 @@ function buryGroundOnlyBone(event) {
     player.performAnimation(new api.core.Animation(BURY_ANIMATION));
     api.core.Sounds.sendSound(player, api.core.Sound.BURY_BONES);
     const xp = actionExperience(api, player, "PRAYER", groundBone.itemId, groundBone.bone.xp);
-    player.getSkillManager().addExperiences(api.core.Skill.PRAYER, xp);
+    award(player, groundBone.itemId, groundBone.bone, xp);
   };
   if (event.player.getAttribute(BURY_WITHOUT_ASKING_ATTRIBUTE) === true) {
     bury();
@@ -188,14 +188,22 @@ function buryGroundOnlyBone(event) {
   }
   const [yes, no, always] = BURY_OPTIONS;
   api.sendMultiChatboxPrompt(event.player, BURY_CONFIRMATION,
-    yes, () => { event.player.getPacketSender().sendInterfaceRemoval(); bury(); },
+    yes, answered(event.player, bury),
     no, () => event.player.getPacketSender().sendInterfaceRemoval(),
-    always, () => {
+    always, answered(event.player, () => {
       event.player.setAttribute(BURY_WITHOUT_ASKING_ATTRIBUTE, true);
-      event.player.getPacketSender().sendInterfaceRemoval();
       bury();
-    });
+    }));
   return true;
+}
+
+/** A yes to a question asked now: it buries only while the player still stands, alive, where they were asked. */
+function answered(player, bury) {
+  const asked = player.getLocation().clone();
+  return () => {
+    player.getPacketSender().sendInterfaceRemoval();
+    if (stillBurying(player, asked)) bury();
+  };
 }
 
 function stopBurial({ player }) {
@@ -225,10 +233,10 @@ function buryBone({ player, itemId, slot }) {
   if (inChaosTempleChurch(player.getLocation())) {
     player.getClickDelay().reset();
     api.sendMultiChatboxPrompt(player, CHURCH_BURY_QUESTION,
-      CHURCH_BURY_YES, () => {
+      CHURCH_BURY_YES, answered(player, () => {
         if (sequentialBurying()) burySequence(player, itemId, slot, bone);
         else buryOnce(player, itemId, slot, bone);
-      },
+      }),
       CHURCH_BURY_NO, () => player.getPacketSender().sendInterfaceRemoval());
     return true;
   }

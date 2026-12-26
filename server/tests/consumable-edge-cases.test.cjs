@@ -294,14 +294,21 @@ test("divine potions: the warning at 30 ticks left, the worn-off line at the end
   assert.deepEqual(dead.lines, [], "no line on death, and none later");
 });
 
+/** What a save adds to the player's own attributes, on the player the next login makes of it. */
+function saveAndLoad(player) {
+  const save = { attributes: {} };
+  pauseTimedEffects({ player, save });
+  for (const [key, value] of Object.entries(save.attributes)) player.setAttribute(key, value);
+}
+
 test("a divine potion's timer pauses while logged out and the state survives a save", () => {
   const player = createPlayer({ current: 99 });
   applyDivine(player, (p) => p.levels.set(Skill.ATTACK, 118), [Skill.ATTACK]);
   const state = player.getAttribute("potions:divine:state");
   assert.deepEqual(JSON.parse(JSON.stringify(state)), state, "the state is JSON so it can be persisted");
   const remaining = state.endsAt - Date.now();
-  pauseTimedEffects({ player });
-  player.setAttribute("potions:paused-at", Date.now() - 60 * 60 * 1000);
+  saveAndLoad(player);
+  player.setAttribute("potions:paused-at", player.getAttribute("potions:paused-at") - 60 * 60 * 1000);
   resumeTimedEffects({ player });
   const resumed = player.getAttribute("potions:divine:state");
   assert.ok(resumed.endsAt - Date.now() >= remaining + 60 * 60 * 1000 - 50);
@@ -680,15 +687,15 @@ test("the boost cycle drains on the restore timer's grid, 25 ticks before its re
   ]);
 });
 
-// Wiki (Temporary skill boost): five 12-second segments; logging out 13 seconds into the cycle
-// leaves 48 seconds after logging in, the interrupted segment starting again.
-test("a logout keeps the boost cycle in 12-second segments and a login resumes it on the new clock", (t) => {
+// Wiki (Temporary skill boost): four 15-second segments; logging out 13 seconds into the cycle
+// leaves 60 seconds after logging in, the interrupted segment starting again.
+test("a logout keeps the boost cycle in 15-second segments and a login resumes it on the new clock", (t) => {
   let cycle = 5_000;
   t.mock.method(require("../dist/game/World").World, "getProcessCycle", () => cycle);
   const player = createPlayer({ base: 99, current: 99 });
   player.setAttribute("potions:boost-cycle", cycle * 600 + 47_000);
-  pauseTimedEffects({ player });
-  assert.equal(player.getAttribute("potions:boost-cycle-left"), 48_000, "13 seconds in: 48 seconds left, as the Wiki's example");
+  saveAndLoad(player);
+  assert.equal(player.getAttribute("potions:boost-cycle-left"), 60_000, "13 seconds in: 60 seconds left (12-second segments would leave 48)");
   cycle = 200; // a server restart: the tick clock starts again
   player.setAttribute("potions:boost-cycle", 1_700_000_000_000); // an older save's wall-clock value
   resumeTimedEffects({ player });
@@ -698,7 +705,7 @@ test("a logout keeps the boost cycle in 12-second segments and a login resumes i
   player.getPacketSender = () => ({ sendClientScript: (...args) => { scripts.push(args); } });
   player.levels.set(Skill.ATTACK, 110);
   sendBoostDrainTimer({ player, remaining: 75 });
-  assert.equal(player.getAttribute("potions:boost-cycle"), 201 * 600 + 48_000, "48 seconds from that send (off the 25-tick grid)");
+  assert.equal(player.getAttribute("potions:boost-cycle"), 201 * 600 + 60_000, "60 seconds from that send");
   assert.equal(player.getAttribute("potions:boost-cycle-left"), 0);
   assert.deepEqual(scripts.pop(), [4518, 100, 75]);
 });
@@ -743,7 +750,7 @@ test("a relog mid-countdown keeps the drain timer's phase, and the phase is save
   assert.deepEqual(sent, [75, 50]);
   assert.ok(persisted.has("potions:drain-timer"), "the phase is a saved attribute");
   assert.equal(persisted.get("potions:drain-timer"), null, "with null as its starting value");
-  pauseTimedEffects({ player });
+  saveAndLoad(player);
   resumeTimedEffects({ player });
   cycle = 200;
   sendBoostDrainTimer({ player, remaining: 50 });

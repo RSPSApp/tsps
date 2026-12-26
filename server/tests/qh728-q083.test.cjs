@@ -202,8 +202,9 @@ test('completion uses the cache threshold on varbit 12276 and keeps stage-80 sav
   h.quest.setStage(p, 0);
   assert.equal(h.wire(p), 0);
   // The client stores this quest's progress on the native even grid; the durable
-  // mid-conversation stages 31, 33, 35 and 41 are values OSRS never sends.
-  const NATIVE = { 10: 10, 14: 16, 20: 20, 22: 22, 30: 30, 31: 32, 32: 32, 33: 34, 35: 36,
+  // mid-conversation stages 31, 33, 35 and 41 are values OSRS never sends. From 32 to 35
+  // the durable stages lag the native ones (rsprox 1695, ticks 10326 to 10384).
+  const NATIVE = { 10: 10, 14: 16, 20: 20, 22: 22, 30: 30, 31: 32, 32: 34, 33: 36, 35: 38,
     40: 40, 41: 42, 44: 44, 48: 48, 50: 50, 52: 52, 56: 56, 78: 78, 79: 80 };
   for (const [durable, native] of Object.entries(NATIVE)) {
     h.quest.setStage(p, Number(durable));

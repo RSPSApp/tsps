@@ -47,15 +47,19 @@
  */
 module.exports = function registerMyArmsBigAdventureQuest(api) {
   const {
+    Animation,
     CacheDefinitions,
+    ChatType,
     CountdownTask,
     Equipment,
+    Graphic,
     Item,
     ItemIdentifiers,
     Location,
     NpcIdentifiers,
     ObjectIdentifiers,
     Skill,
+    Task,
     TaskManager,
     TeleportHandler,
     TeleportType,
@@ -173,12 +177,10 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
   const TRIP_END_LINE = "Oh, he's gone. I hope he knows the way to Tai Bwo Wannai Village.";
   const BABY_ALIVE_LINE = "You're worried about that?";
   const GIANT_ALIVE_LINE = "Dat birdie behind you.";
+  const ATTACH_HANDLE_SOUND = 2287;
   const RAKE_REATTACH_MESSAGE = "You reattach the rake head to the handle.";
   const MANUAL_READ_MESSAGE =
     "The farming manual says to mix three buckets of camel dung and seven buckets of supercompost into the soil.";
-  const RAKE_BREAK_MESSAGE = "My Arm breaks the rake! The head lands on the ground.";
-  const RAKE_DONE_MESSAGE = "My Arm rakes the weeds from the patch.";
-  const COMPOST_ADDED_MESSAGE = "My Arm mixes the supercompost into the soil.";
 
   // Attribute keys (persisted; mirror the sibling varbits on login).
   const DUNG_ATTRIBUTE = "my-arms-big-adventure:dung";
@@ -215,7 +217,8 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
   const MURCAILY_TILE = { x: 2815, y: 3083, z: 0 };
   const BABY_ROC_TILE = { x: 2834, y: 3692, z: 0 };
   const GIANT_ROC_TILE = { x: 2828, y: 3690, z: 0 };
-  const RAKE_HEAD_TILE = new Location(2837, 3694, 0);
+  const PLANTING_TILE = { x: 2829, y: 3695, z: 0 };
+  const RAKE_HEAD_TILE = new Location(2829, 3696, 0);
   const BRIMHAVEN_DOCK = new Location(2768, 3227, 0);
   // Re-entering either area re-syncs the owner-only NPCs (My Arm, Murcaily, the Rocs).
   const ROOF_ZONE = { minX: 2822, maxX: 2838, minY: 3665, maxY: 3701, levels: [0] };
@@ -627,8 +630,11 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
     event.handled = true;
     player.getInventory().deleteNumber(RAKE_HEAD_ITEM_ID, 1);
     player.getInventory().deleteNumber(RAKE_HANDLE_ITEM_ID, 1);
-    give(player, RAKE_ITEM_ID);
-    player.sendMessage(RAKE_REATTACH_MESSAGE);
+    // Both parts freed slots. A spare rake must not suppress the repaired one.
+    player.getInventory().adds(RAKE_ITEM_ID, 1);
+    const sender = player.getPacketSender();
+    sender.sendTypedMessage(ChatType.SPAM, RAKE_REATTACH_MESSAGE);
+    sender.sendSoundEffect(ATTACH_HANDLE_SOUND, 1, 0, 1);
   }
 
   /** Items used on My Arm: the planting sequence, the spade hand-in and the jokes. */
@@ -636,27 +642,28 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
     const { player, npcId, itemId } = event;
     if (!player || !MY_ARM_NPC_IDS.has(npcId)) return;
     const stage = quest.getStage(player);
-    if (stage < STAGE_STARTED || stage >= STAGE_COMPLETE) return;
-    event.handled = true;
+    if (stage >= STAGE_COMPLETE) return;
     if (itemId === GOUTWEEDY_LUMP_ITEM_ID && stage === STAGE_LUMP_OBTAINED) {
+      event.handled = true;
       play(player, "starting-off-giving-the-goutweedy-lump-to-my-arm");
       return;
     }
     if (stage < STAGE_TOOLS) return;
+    event.handled = true;
     if (itemId === RAKE_ITEM_ID) {
-      giveRake(player);
+      giveRake(player, event.target, event.slot);
       return;
     }
     if (itemId === SUPERCOMPOST_ITEM_ID || itemId === ULTRACOMPOST_ITEM_ID) {
-      giveCompost(player, itemId);
+      giveCompost(player, itemId, event.slot, event.target);
       return;
     }
     if (itemId === HARDY_GOUT_TUBERS_ITEM_ID || itemId === HARDY_GOUT_TUBER_ITEM_ID) {
-      giveTubers(player, itemId);
+      giveTubers(player, itemId, event.target);
       return;
     }
     if (itemId === SEED_DIBBER_ITEM_ID) {
-      giveDibber(player);
+      giveDibber(player, event.target);
       return;
     }
     if (itemId === PLANT_CURE_ITEM_ID) {
@@ -678,26 +685,110 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
     play(player, "the-rocs-giving-my-arm-farming-items-giving-an-irrelevant-item");
   }
 
-  function giveRake(player) {
+  // Rev 243 eb4e408053f84799a9a0ba42c756d1dd, ticks 14176–14269.
+  // Inventory and patch changes are immediate. The broken head lands after its flight.
+  function showWork(player, arm, job) {
+    if (arm !== trackedNpcs.get(player)?.get("my-arm-planting") || !arm?.isRegistered()) {
+      if (job?.breaks) dropRakeHead(player);
+      return;
+    }
+    const origin = player.getLocation().clone();
+    const area = player.getPrivateArea();
+    const stage = quest.getStage(player);
+    const handOver = new Animation(5006);
+    let armMove = new Animation(4999);
+    if (job?.breaks) arm.setPositionToFace(origin);
+    player.performAnimation(handOver);
+    arm.performAnimation(armMove);
+    if (!job) return; // The tubers are handed over once and stay with My Arm.
+    const { form, equip, unequip, work, sound, offsets, returnTick } = job;
+    let tick = 0;
+    let wearing = false;
+    let headPending = job.breaks;
+    function landHead() {
+      if (!headPending) return;
+      headPending = false;
+      dropRakeHead(player);
+    }
+    function restore() {
+      if (wearing && arm.getNpcTransformationId() === form) arm.setNpcTransformationId(-1);
+      wearing = false;
+    }
+
+    // Route resets call stop() directly. Restore the owned spawn even if the
+    // next tick never runs, without clearing another action's transformation.
+    TaskManager.submit(new (class extends Task {
+      stop() {
+        restore();
+        landHead();
+        super.stop();
+      }
+
+      execute() {
+        if (!player.isRegistered() || player.getHitpoints() <= 0 || player.isTeleportingReturn() ||
+            player.getPrivateArea() !== area || !player.getLocation().equals(origin) ||
+            quest.getStage(player) !== stage || !player.isLastAppliedAnimation(handOver) ||
+            !arm.isRegistered() || trackedNpcs.get(player)?.get("my-arm-planting") !== arm ||
+            !arm.isLastAppliedAnimation(armMove) ||
+            arm.getNpcTransformationId() !== (wearing ? form : -1)) return this.stop();
+        tick++;
+        if (tick === equip) {
+          if (job.breaks) arm.setPositionToFace(new Location(2830, 3695, 0));
+          arm.setNpcTransformationId(form);
+          wearing = true;
+        }
+        if (tick === unequip) restore();
+        if (offsets.includes(tick)) {
+          if (job.breaks) arm.performGraphic(Graphic.atHeight(846, 0));
+          armMove = new Animation(work);
+          arm.performAnimation(armMove);
+          if (sound) player.getPacketSender().sendSoundEffect(sound, 1, 0, 1);
+        }
+        if (job.breaks && tick === 5) {
+          const sender = player.getPacketSender();
+          sender.sendProjectile(arm.getLocation(), RAKE_HEAD_TILE, 0, 60, 840, 60 / 4, 0, null, 0, 3, 0);
+          sender.sendSoundEffect(2311, 1, 0, 1);
+        }
+        if (job.breaks && tick === 7) landHead();
+        if (job.breaks && tick === 9) arm.setPositionToFace(origin);
+        if (tick === returnTick) {
+          if (job.breaks) arm.performGraphic(Graphic.atHeight(847, 0));
+          player.performAnimation(new Animation(5006));
+          arm.performAnimation(new Animation(4999));
+          this.stop();
+        }
+      }
+    })(1, player.getIndex()));
+  }
+
+  function dropRakeHead(player) {
+    const ground = api.getItemOnGroundManager();
+    if (ground.getGroundItem(player.getUsername(), RAKE_HEAD_ITEM_ID, RAKE_HEAD_TILE, null)) return;
+    ground.registerLocation(player, new Item(RAKE_HEAD_ITEM_ID, 1), RAKE_HEAD_TILE,
+      null, { goesGlobal: false, despawnDelay: 200 });
+  }
+
+  function giveRake(player, arm, slot) {
     if (fakePatch(player) >= PATCH_RAKED) {
       play(player, "the-rocs-giving-my-arm-farming-items-giving-rake-or-spade-after-weeding");
       return;
     }
     if (!rakeJoke(player)) {
+      const inventory = player.getInventory();
+      if (inventory.getItems()[slot]?.getId() !== RAKE_ITEM_ID) return;
       setRakeJoke(player, true);
-      player.getInventory().deleteNumber(RAKE_ITEM_ID, 1);
-      give(player, RAKE_HANDLE_ITEM_ID);
-      api.getItemOnGroundManager().registerLocation(player, new Item(RAKE_HEAD_ITEM_ID, 1), RAKE_HEAD_TILE);
-      player.sendMessage(RAKE_BREAK_MESSAGE);
+      // Reserve the handle in the offered slot even if the player interrupts the scene.
+      inventory.setItem(slot, new Item(RAKE_HANDLE_ITEM_ID, 1)).refreshItems();
+      showWork(player, arm, { form: 752, equip: 3, unequip: 4, work: 4998, offsets: [4], returnTick: 10, breaks: true });
       return;
     }
-    player.getInventory().deleteNumber(RAKE_ITEM_ID, 1);
-    addTool(player, TOOL_RAKE);
+    // My Arm hands the rake and dibber back within their respective actions.
+    // These hand-ins resolve instantly here, so leave each tool in its slot.
     setFakePatch(player, PATCH_RAKED);
-    player.sendMessage(RAKE_DONE_MESSAGE);
+    showWork(player, arm, { form: 752, equip: 3, unequip: 14, work: 5001, sound: 2442, offsets: [4, 6, 8], returnTick: 15 });
   }
 
-  function giveCompost(player, itemId) {
+  function giveCompost(player, itemId, slot, arm) {
     if (fakePatch(player) >= PATCH_COMPOST) {
       play(player, "the-rocs-giving-my-arm-farming-items-giving-compost-after-the-patch-is-already-treated");
       return;
@@ -706,12 +797,14 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
       play(player, "the-rocs-giving-my-arm-farming-items-giving-an-irrelevant-item");
       return;
     }
-    player.getInventory().deleteNumber(itemId, 1);
+    const inventory = player.getInventory();
+    if (inventory.getItems()[slot]?.getId() !== itemId) return;
+    inventory.setItem(slot, new Item(BUCKET_ITEM_ID, 1)).refreshItems();
     setFakePatch(player, PATCH_COMPOST);
-    player.sendMessage(COMPOST_ADDED_MESSAGE);
+    showWork(player, arm, { form: 751, equip: 2, unequip: 10, work: 4994, sound: 2427, offsets: [3], returnTick: 10 });
   }
 
-  function giveTubers(player, itemId) {
+  function giveTubers(player, itemId, arm) {
     if (!tubersGiven(player)) {
       if (fakePatch(player) < PATCH_RAKED) {
         play(player, "the-rocs-giving-my-arm-farming-items-giving-an-irrelevant-item");
@@ -719,12 +812,13 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
       }
       player.getInventory().deleteNumber(itemId, 1);
       setTubersGiven(player, true);
+      if (itemId === HARDY_GOUT_TUBERS_ITEM_ID) showWork(player, arm);
       setFakePatch(player, Math.max(fakePatch(player), PATCH_TUBERS));
     }
     play(player, "the-rocs-giving-my-arm-farming-items-giving-hardy-gout-tubers");
   }
 
-  function giveDibber(player) {
+  function giveDibber(player, arm) {
     if (!tubersGiven(player)) {
       play(player, "the-rocs-giving-my-arm-farming-items-giving-seed-dibber-before-tubers");
       return;
@@ -733,9 +827,8 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
       play(player, "the-rocs-giving-my-arm-farming-items-giving-rake-or-spade-after-weeding");
       return;
     }
-    player.getInventory().deleteNumber(SEED_DIBBER_ITEM_ID, 1);
-    addTool(player, TOOL_DIBBER);
     setFakePatch(player, PATCH_PLANTED);
+    showWork(player, arm, { form: 8418, equip: 3, unequip: 13, work: 4993, sound: 2432, offsets: [5], returnTick: 13 });
     play(player, "the-rocs-after-my-arm-plants-the-gout-tubers");
   }
 
@@ -825,7 +918,10 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
     const stage = quest.getStage(player);
     const onRoof = (stage >= STAGE_LUMP_GIVEN && stage < STAGE_KARAMJA) || stage >= STAGE_TUBERS;
     const atVillage = stage >= STAGE_KARAMJA && stage < STAGE_TUBERS;
-    if (onRoof) ensureTracked(player, "my-arm-roof", { id: MY_ARM_SPAWN_ID, ...MY_ARM_ROOF_TILE, wanderRadius: 0 });
+    const planting = stage >= STAGE_TUBERS && stage <= STAGE_TOOLS;
+    if (planting) ensureTracked(player, "my-arm-planting", { id: MY_ARM_SPAWN_ID, ...PLANTING_TILE, wanderRadius: 0 });
+    else removeTracked(player, "my-arm-planting");
+    if (onRoof && !planting) ensureTracked(player, "my-arm-roof", { id: MY_ARM_SPAWN_ID, ...MY_ARM_ROOF_TILE, wanderRadius: 0 });
     else removeTracked(player, "my-arm-roof");
     if (atVillage) ensureTracked(player, "my-arm-tai", { id: MY_ARM_SPAWN_ID, ...MY_ARM_TAI_TILE, wanderRadius: 0 });
     else removeTracked(player, "my-arm-tai");
@@ -856,7 +952,7 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
       !held(player, RAKE_ITEM_ID) &&
       !held(player, RAKE_HEAD_ITEM_ID)
     ) {
-      api.getItemOnGroundManager().registerLocation(player, new Item(RAKE_HEAD_ITEM_ID, 1), RAKE_HEAD_TILE);
+      dropRakeHead(player);
     }
   }
 
@@ -1221,7 +1317,7 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
     const skills = player.getSkillManager();
     skills.addExperiences(Skill.HERBLORE, HERBLORE_REWARD_XP);
     skills.addExperiences(Skill.FARMING, FARMING_REWARD_XP);
-    // My Arm returns the tools he borrowed near the end of the quest.
+    // Older saves can still be owed a rake or dibber as well as the spade.
     const tools = Number(player.getAttribute(TOOLS_ATTRIBUTE)) || 0;
     if (tools & TOOL_RAKE) give(player, RAKE_ITEM_ID);
     if (tools & TOOL_DIBBER) give(player, SEED_DIBBER_ITEM_ID);

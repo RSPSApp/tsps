@@ -1,0 +1,8 @@
+{
+  "item": "World, NPCs & transport/Agility shortcuts",
+  "note": "2026-12-25, branch fix/recorded-ladder-routes: the strange floor of the Forthos Dungeon is jumped north and south, along its corridor, not into its walls. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/data/agility-shortcuts.json",
+    "server/tests/dead-agility-shortcuts.test.cjs"
+  ]
+}

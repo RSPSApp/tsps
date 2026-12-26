@@ -74,6 +74,12 @@ const TERRY_TALISMAN = "making-a-discovery-talking-to-terry-balando";
 const TERRY_AFTER_INVITATION = "making-a-discovery-talking-to-terry-again-talking-to-terry-after-giving-the-workman-the-invitation";
 const TURN_IN = "making-a-discovery-turning-in-the-stone-table";
 const BUCKLE_VARIANT = "using-items-using-a-belt-buckle-on-him";
+/** Their own pages, for before and after the quest (Wiki transcripts; Doug's also in rsprox 3229, rev 232, tick 932). */
+const DOUG_AFTER = { page: "Doug Deeping", variant: "standard-dialogue-after-the-dig-site" };
+const TERRY_PAGE = "Terry Balando";
+const TERRY_BEFORE = { page: TERRY_PAGE, variant: "standard-dialogue-before-the-dig-site" };
+const TERRY_AFTER = { page: TERRY_PAGE, variant: "after-the-dig-site" };
+const TERRY_STAFF = { page: TERRY_PAGE, variant: "talking-to-him-while-the-player-is-wielding-an-ancient-staff" };
 
 /** Transcript ids. */
 const LETTER_HELD = "EuXkaR";
@@ -83,6 +89,9 @@ const DOUG_NO_KEY = "d7Muu3";
 const DOUG_HAS_KEY = "C9F0Ny";
 const DOUG_KEY_MESSAGE = "myn9J4";
 const GOLD_BARS_MESSAGE = "jxyD7b";
+const TERRY_ASKS_DESERT_TREASURE = "Q5fkgj";
+const TERRY_ASKS_DIG_SITE = "Ask about the Digsite quest.";
+const TERRY_STAFF_THEN_DIG_SITE = "p9MFcs";
 const RUN_TO_ENTRANCE = "nPRQNy";
 const QUEST_COMPLETE_ACTION = "NwSdYK";
 
@@ -142,14 +151,24 @@ function rewrittenLetterLine(request) {
   };
 }
 
+/** He writes another from his first until the quest ends; a workman who has one had it from him, mark or no mark. */
+function letterReplaced(player) {
+  const stage = S.stageOf(player);
+  return stage >= STAGE.SHAFTS ? stage < STAGE.COMPLETE : stage === STAGE.TALISMAN && expertLetterGiven(player);
+}
+
 function terryVariant(player) {
+  const stage = S.stageOf(player);
+  if (stage >= STAGE.COMPLETE) return player.getEquipment().contains(items().ANCIENT_STAFF) ? TERRY_STAFF : TERRY_AFTER;
   if (talismanDue(player)) return TERRY_TALISMAN;
-  return S.stageOf(player) >= STAGE.SHAFTS ? TERRY_AFTER_INVITATION : TERRY_INTRO;
+  if (stage >= STAGE.SHAFTS) return TERRY_AFTER_INVITATION;
+  // The two are the same talk, but for the question about the letter he gave.
+  return expertLetterGiven(player) ? TERRY_INTRO : TERRY_BEFORE;
 }
 
 function selectVariant({ npcId, player }) {
   if (npcId === TERRY_NPC_ID) return terryVariant(player);
-  if (npcId === DOUG_NPC_ID) return "making-a-discovery-talking-to-doug-deeping";
+  if (npcId === DOUG_NPC_ID) return S.stageOf(player) >= STAGE.COMPLETE ? DOUG_AFTER : "making-a-discovery-talking-to-doug-deeping";
   if (WORKMAN_NPC_IDS.has(npcId)) {
     const variant = S.stageOf(player) >= STAGE.COMPLETE ? "after-the-dig-site" : "standard-dialogue";
     return { page: WORKMAN_PAGE, variant };
@@ -160,11 +179,11 @@ function selectVariant({ npcId, player }) {
 function answerCondition({ player, npcId, stepId }) {
   const I = items();
   if (npcId === TERRY_NPC_ID) {
+    if (stepId === TERRY_ASKS_DESERT_TREASURE) return S.questComplete(player, "desert_treasure_i");
     if (stepId === LETTER_HELD) return S.held(player, I.INVITATION_LETTER);
     if (stepId === LETTER_BANKED) return S.banked(player, I.INVITATION_LETTER);
     if (stepId === LETTER_LOST) {
-      return S.stageOf(player) === STAGE.TALISMAN && expertLetterGiven(player) && !S.held(player, I.INVITATION_LETTER)
-        && !S.banked(player, I.INVITATION_LETTER);
+      return letterReplaced(player) && !S.held(player, I.INVITATION_LETTER) && !S.banked(player, I.INVITATION_LETTER);
     }
   }
   if (npcId === DOUG_NPC_ID) {
@@ -277,10 +296,20 @@ function blowTheBricks(player, event) {
   };
 }
 
+/** Terry's answer about the Dig Site, which his words for a wielded staff go on with. */
+const digSiteAnswer = () => require("../QuestRuntime").loadTranscripts(S.shared.api)[TERRY_PAGE].variants[TERRY_AFTER.variant]
+  .flatMap((step) => step.options ?? []).find(({ text }) => text === TERRY_ASKS_DIG_SITE).steps;
+
+/** Without Desert Treasure I his menu has one option left, which is no question. */
+function terryMenu(notice) {
+  if (notice.npcId === TERRY_NPC_ID && notice.playing?.variant === TERRY_AFTER.variant) notice.direct = true;
+}
+
 function handleAction(event) {
   const { player, npcId, stepId } = event;
   if (event.end) return;
   if (npcId === TERRY_NPC_ID && stepId === QUEST_COMPLETE_ACTION) return finishQuest(player);
+  if (npcId === TERRY_NPC_ID && stepId === TERRY_STAFF_THEN_DIG_SITE) event.steps = digSiteAnswer();
   // Each comes in a box with its item (rsprox.com f363cd11 ticks 3683 and 4306).
   if (npcId === DOUG_NPC_ID && stepId === DOUG_KEY_MESSAGE) {
     const key = items().CHEST_KEY_2;
@@ -312,11 +341,12 @@ function handleItemOnNpc(event) {
   const targetId = event.npcId ?? npc?.getId?.();
   const I = items();
   if (itemId === I.INVITATION_LETTER && WORKMAN_NPC_IDS.has(targetId)) {
+    const given = S.stageOf(player) >= STAGE.SHAFTS;
+    if (!given && (S.stageOf(player) !== STAGE.TALISMAN || !expertLetterGiven(player))) return;
     event.handled = true;
-    if (S.stageOf(player) >= STAGE.SHAFTS) {
+    if (given) {
       return play(player, targetId, "making-a-discovery-talking-to-terry-again-using-a-second-invitation-on-a-workman", { npc });
     }
-    if (S.stageOf(player) !== STAGE.TALISMAN || !expertLetterGiven(player)) return;
     if (!S.takeOne(player, I.INVITATION_LETTER)) return;
     S.setStage(player, STAGE.SHAFTS);
     return play(player, targetId, "making-a-discovery-talking-to-terry-again-giving-a-workman-the-invitation", { npc });
@@ -335,7 +365,7 @@ function handleItemOnNpc(event) {
     // Recorded (rsprox 227/00090 t7651): the buckle stays, the medium task lands as Terry's line shows,
     // after the player's own line is continued (see buckleLine).
     event.handled = true;
-    play(player, targetId, BUCKLE_VARIANT, { page: "Terry Balando", npc });
+    play(player, targetId, BUCKLE_VARIANT, { page: TERRY_PAGE, npc });
   }
 }
 
@@ -503,6 +533,7 @@ function attach(api) {
   api.onItemAction("Stone tablet", { Read: readTablet });
   api.onCustomEvent("loc-teleports:arrived", animateClimbUp);
   api.onCustomEvent("npc-dialogue:action", handleAction);
+  api.onCustomEvent("npc-dialogue:menu", terryMenu);
   api.onCustomEvent("npc-dialogue:line", buckleLine);
   api.onCustomEvent("npc-dialogue:line", letterLine);
   api.onCustomEvent("npc-dialogue:line", rewrittenLetterLine);

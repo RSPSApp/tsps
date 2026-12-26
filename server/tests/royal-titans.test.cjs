@@ -36,6 +36,7 @@ const fakeApi = {
   onCombatHitResolved(handler) { fakeApi.hitResolved = handler; },
   onNpcDeath() {},
   onNpcHitModify() {},
+  onNpcImmune() {},
   onNpcInteraction() {},
   onNpcsInteraction() {},
   onObjectInteraction() {},
@@ -204,7 +205,7 @@ function fakeSpellHit(attacker, damage = 24) {
   return {
     getAttacker: () => attacker,
     getHits: () => parts,
-    updateTotalDamage() {},
+    withoutHitsplat() { parts.length = 0; },
   };
 }
 
@@ -214,8 +215,8 @@ test("row clearing: water surge clears a fire tile", () => {
   attacker.sendMessage = function (text) { this.messages.push(text); };
   const hit = fakeSpellHit(attacker);
   Minions._test.rowClearingHit({ npc, hit });
-  assert.equal(hit.getHits()[0].getDamage(), 1);
   assert.deepEqual(attacker.messages, []);
+  assert.equal(hit.getHits().length, 0, "no hitsplat on the tile it puts out");
 });
 
 test("row clearing: blast-tier water and any ice spell clear fire, weaker hints", () => {
@@ -225,8 +226,7 @@ test("row clearing: blast-tier water and any ice spell clear fire, weaker hints"
     attacker.sendMessage = function (text) { this.messages.push(text); };
     const hit = fakeSpellHit(attacker);
     Minions._test.rowClearingHit({ npc, hit });
-    assert.equal(hit.getHits()[0].getDamage(), 1, spell);
-    assert.deepEqual(attacker.messages, []);
+    assert.deepEqual(attacker.messages, [], spell);
   }
   for (const spell of ["WATER_STRIKE", "WATER_BOLT", "FIRE_SURGE", "WIND_STRIKE", null]) {
     const npc = fakeRowNpc(14152, 2911, 9566);
@@ -234,7 +234,6 @@ test("row clearing: blast-tier water and any ice spell clear fire, weaker hints"
     attacker.sendMessage = function (text) { this.messages.push(text); };
     const hit = fakeSpellHit(attacker);
     Minions._test.rowClearingHit({ npc, hit });
-    assert.equal(hit.getHits()[0].getDamage(), 0);
     assert.ok(attacker.messages.some((text) => /strong enough/.test(text)));
   }
 });
@@ -245,8 +244,8 @@ test("row clearing: fire surge clears an ice tile", () => {
   attacker.sendMessage = function (text) { this.messages.push(text); };
   const hit = fakeSpellHit(attacker);
   Minions._test.rowClearingHit({ npc, hit });
-  assert.equal(hit.getHits()[0].getDamage(), 1);
   assert.deepEqual(attacker.messages, []);
+  assert.equal(hit.getHits().length, 0, "no hitsplat on the tile it puts out");
 });
 
 test("row clearing: weak fire hints on ice, blast-tier clears", () => {
@@ -256,8 +255,7 @@ test("row clearing: weak fire hints on ice, blast-tier clears", () => {
     attacker.sendMessage = function (text) { this.messages.push(text); };
     const hit = fakeSpellHit(attacker);
     Minions._test.rowClearingHit({ npc, hit });
-    assert.equal(hit.getHits()[0].getDamage(), 1, spell);
-    assert.deepEqual(attacker.messages, []);
+    assert.deepEqual(attacker.messages, [], spell);
   }
   for (const spell of ["FIRE_STRIKE", "FIRE_BOLT", "WATER_SURGE"]) {
     const npc = fakeRowNpc(14153, 2911, 9566);
@@ -265,7 +263,6 @@ test("row clearing: weak fire hints on ice, blast-tier clears", () => {
     attacker.sendMessage = function (text) { this.messages.push(text); };
     const hit = fakeSpellHit(attacker);
     Minions._test.rowClearingHit({ npc, hit });
-    assert.equal(hit.getHits()[0].getDamage(), 0);
     assert.ok(attacker.messages.some((text) => /strong enough/.test(text)));
   }
 });
@@ -669,21 +666,20 @@ test("a row tile is judged by the spell its hit carries, not the one selected as
   autocastFire.sendMessage = function (text) { this.messages.push(text); };
   const doused = withSpell(autocastFire, "WATER_WAVE");
   Minions._test.rowClearingHit({ npc: fakeRowNpc(Shared.FIRE_ROW_ID, 2911, 9566), hit: doused });
-  assert.equal(doused.getHits()[0].getDamage(), 1, "Water Wave douses the fire wall");
-  assert.deepEqual(autocastFire.messages, [], "no 'not powerful enough' hint");
+  assert.deepEqual(autocastFire.messages, [], "Water Wave douses the fire wall: no 'not powerful enough' hint");
 
   // The other way round: Fire Wave cast at a fire wall never clears it, whatever is selected.
   const autocastWater = fakeCaster("WATER_WAVE");
   autocastWater.sendMessage = function (text) { this.messages.push(text); };
   const wrong = withSpell(autocastWater, "FIRE_WAVE");
   Minions._test.rowClearingHit({ npc: fakeRowNpc(Shared.FIRE_ROW_ID, 2912, 9566), hit: wrong });
-  assert.equal(wrong.getHits()[0].getDamage(), 0, "fire doesn't douse fire");
+  assert.deepEqual(autocastWater.messages, [Shared.FIRE_HINT], "fire doesn't douse fire");
   const melted = withSpell(autocastWater, "FIRE_WAVE");
   Minions._test.rowClearingHit({ npc: fakeRowNpc(Shared.ICE_ROW_ID, 2913, 9566), hit: melted });
-  assert.equal(melted.getHits()[0].getDamage(), 1, "Fire Wave melts the ice wall");
+  assert.equal(autocastWater.messages.length, 1, "Fire Wave melts the ice wall");
   const frozen = withSpell(autocastWater, "WATER_WAVE");
   Minions._test.rowClearingHit({ npc: fakeRowNpc(Shared.ICE_ROW_ID, 2914, 9566), hit: frozen });
-  assert.equal(frozen.getHits()[0].getDamage(), 0, "water doesn't melt ice");
+  assert.deepEqual(autocastWater.messages, [Shared.FIRE_HINT, Shared.ICE_HINT], "water doesn't melt ice");
 });
 
 test("splash hits roll as the primary target's do: no forced accuracy or maximum", (t) => {

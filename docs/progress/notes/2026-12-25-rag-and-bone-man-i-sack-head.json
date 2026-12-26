@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Rag and Bone Man I",
+  "note": "2026-12-25, branch review/rag-and-bone-man-i-r3: the Sack's lines are sent with head animation -1, no movement, as recorded (rsprox.com 2b821256 ticks 435-536 and 1787, 2f5a2889 1624, ffc01236 5465-5504, 9b261fad 11072-11115); they had the calm face's 589."
+}

@@ -3,7 +3,7 @@
  * Dungeon unit; Kamil's attacks in npcs/Kamil.plugin.js).
  *
  * Kamil (3458, the quest copy): "immune to all non-fire magic" (Wiki, Kamil), so a magic hit from
- * any spell but Fire Strike to Fire Surge does no damage.
+ * any spell but Fire Strike to Fire Surge does no damage and pays no experience for any.
  *
  * Damis' second form (683): while he stands beside the player he raised for, each tick drains 5% of
  * their current Prayer, plus 1 (Wiki, Desert Treasure I: "draining 5% + 1 of your current Prayer
@@ -14,6 +14,7 @@
  */
 module.exports = function createDesertTreasureIBosses(api) {
   const { CombatType, CombatSpells, NpcIdentifiers, Skill, Task, TaskManager } = api.core;
+  const common = require("./Common.DesertTreasureI")(api);
 
   const KAMIL_ID = NpcIdentifiers.KAMIL;
   const DAMIS_SECOND_ID = NpcIdentifiers.DAMIS_2;
@@ -23,12 +24,11 @@ module.exports = function createDesertTreasureIBosses(api) {
 
   function isFireSpell(hit) {
     fireSpellIds ??= new Set(FIRE_SPELL_KEYS.map((key) => Number(CombatSpells[key]?.spellId?.())));
-    return fireSpellIds.has(Number(hit?.getSpell?.()?.spellId?.()));
+    return fireSpellIds.has(Number(common.spellOf(hit)?.spellId?.()));
   }
 
-  function kamilMagic({ npc, hit }) {
-    if (npc?.getId?.() !== KAMIL_ID || hit?.getCombatType?.() !== CombatType.MAGIC) return;
-    if (!isFireSpell(hit)) hit.setTotalDamage(0);
+  function kamilMagic(event) {
+    if (event.combatType === CombatType.MAGIC && !isFireSpell(event.hit)) event.immune = true;
   }
 
   /** The prayer Damis' second form takes in one tick: 5% of what is left, plus 1. */
@@ -63,5 +63,5 @@ module.exports = function createDesertTreasureIBosses(api) {
     return task;
   }
 
-  return { kamilMagic, damisTick, startDamisDrain, damisDrain, isFireSpell };
+  return { KAMIL_ID, kamilMagic, damisTick, startDamisDrain, damisDrain, isFireSpell };
 };

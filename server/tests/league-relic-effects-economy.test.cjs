@@ -1745,3 +1745,31 @@ for (const [type, cropKey, held] of [["TREE", "OAK", "seed"], ["HARDWOOD_TREE", 
     if (type !== "FRUIT_TREE") assert.equal(bankAmount(player, crop.produce), 0, "no logs or roots");
   });
 }
+
+test("Golden God: an omnishop's Noted items button has its op and flips the same setting (rsprox 821, 3276)", () => {
+  require("../plugins/interface/Omnishop.plugin").register(PluginManager.createApi("Omnishop"));
+  const button = core.CacheDefinitions.getComponentId("omnishop_main:note_button_layer");
+  assert.equal(button >>> 16, 819);
+  const click = (player) => {
+    const event = { player, packet: { widgetId: button, groupId: 819, childId: button & 0xffff, buttonNum: 1, slot: 9 }, handled: false };
+    PluginManager.emitCustomEvent("player:widget-action", event);
+    return event.handled;
+  };
+  const flagged = (player) => player.sent.some(([name, ...args]) => name === "sendInterfaceFlagsRange" && JSON.stringify(args) === JSON.stringify([button, 1, 10, 2]));
+  const relic = character("noteomni", "league", GOLDEN_GOD, 5);
+  assert.equal(click(relic), false, "nothing while no omnishop is open");
+  PluginManager.emitCustomEvent("omnishop:open", { player: relic, shop: "mixology_rewards", handled: false });
+  assert.equal(relic.getInterfaceId(), 819);
+  assert.ok(flagged(relic), "op1 on 1..10, as live's setevents");
+  relic.sent.length = 0;
+  assert.equal(click(relic), true);
+  assert.equal(relic.messages.at(-1), "You will <col=ff3045>no longer receive items in noted form</col> when buying from select shops.");
+  assert.deepEqual(relic.sent.filter(([name]) => name === "sendVarbit" || name === "sendInterfaceScript"), [["sendVarbit", 17300, 1], ["sendInterfaceScript", 2460, [button, 0]]]);
+  assert.equal(relic.getAttribute("league:shop-noted-disabled"), 1);
+  click(relic);
+  assert.equal(relic.getAttribute("league:shop-noted-disabled"), 0);
+  const plain = character("noteomniplain", "league");
+  PluginManager.emitCustomEvent("omnishop:open", { player: plain, shop: "mixology_rewards", handled: false });
+  assert.equal(flagged(plain), false, "no button without the relic");
+  assert.equal(click(plain), false);
+});

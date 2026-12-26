@@ -82,18 +82,25 @@ export class EquipPacketListener {
       : EquipPacketListener.EQUIPMENT_SLOTS[childId - firstChild] ?? -1;
   }
 
+  /**
+   * Update of 25 March 2026: "In PvP areas, if you have not attacked another player in the last 20 ticks (12 seconds),
+   * swapping between weapons will retain any autocast settings that have been set."
+   */
+  private static readonly PVP_AUTOCAST_TICKS = 20;
+
   public static resetWeapon(player: any, deactivateSpecialAttack: boolean) {
     if (deactivateSpecialAttack) {
       player.setSpecialActivated(false);
     }
     player.getPacketSender().sendSpecialAttackState(false);
     const autocastSpell = player.getCombat().getAutocastSpell();
-    const inWilderness = Wilderness.isIn(player);
-    if (autocastSpell != null && inWilderness) {
+    const forgotten = autocastSpell != null && Wilderness.isIn(player)
+      && player.getCombat().ticksSinceSwingAtPlayer() < EquipPacketListener.PVP_AUTOCAST_TICKS;
+    if (forgotten) {
       getAutocasting().setAutocast(player, null);
     }
     WeaponInterfaceManager.assign(player);
-    if (autocastSpell != null && !inWilderness && player.getEquipment().hasStaffEquipped()) {
+    if (autocastSpell != null && !forgotten && player.getEquipment().hasStaffEquipped()) {
       getAutocasting().setAutocast(player, autocastSpell);
     }
   }

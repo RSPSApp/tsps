@@ -107,6 +107,8 @@ test('native reference search includes noted drops without changing the Build li
     const hydra=cache.dropTable(8622).tables.flatMap(table=>table.rows),legs=hydra.find(row=>row.itemId===1079),body=hydra.find(row=>row.itemId===1127&&row.conditions.includes('Comes with Rune platelegs'));
     assert.ok(legs&&body,'an item that comes with another has its own row');assert.equal(body.chance,legs.chance);
     assert.ok(cache.dropTable(7792).tables.some(table=>table.rows.some(row=>row.itemId===21555)),'a long-tailed wyvern lists its numulite');
+    const snake=cache.dropTable(1098).tables.flatMap(table=>table.rows).filter(row=>row.conditions.includes('Only for a player on its south-west tile as it dies'));
+    assert.deepEqual(snake.map(row=>[row.name,row.chance]),[['herb','5 in 128 source rolls'],['uncommonSeed','14 in 128 source rolls']],'a sea snake lists its herbs and seeds');
 });
 
 // Browser modules are loaded with only their existing absolute module imports

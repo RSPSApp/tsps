@@ -349,9 +349,12 @@ function allowArenaKill(request) {
  * a 'broken' state on death if not protected", and the killer gets the repair fee (Bounty Hunter is Back!, 24 May 2023;
  * Wiki, Items Kept on Death: a PvP death outside the Wilderness "is considered a PvP death under 20 Wilderness").
  * It also stands in for the level the crater's west side would read from the Wilderness strip it overlaps (57 to 80).
+ * A place of its own, also in a mode that claims the rest of the world (`everywhere`, Death.DeadmanMode.js).
  */
 function claimPvpGround(query) {
-  if (bh.isArenaTile(query.location)) query.level = ARENA_DEATH_LEVEL;
+  if (!bh.isArenaTile(query.location)) return;
+  query.level = ARENA_DEATH_LEVEL;
+  query.everywhere = false;
 }
 
 /** `gravestones:rules`: a death in the crater makes no grave. Untradeables stay with the player (ours: no source for it). */

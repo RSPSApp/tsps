@@ -351,6 +351,7 @@ function attach(api) {
   api.onInterfaceActionClick(chooseDestination);
   api.onCustomEvent("interface:closed", mapClosed);
   api.onPlayerLogin(login);
+  api.onCustomEvent("quest:stage-changed", Common.questStageChanged);
   api.onPlayerLogout(logout);
   api.onServerShutdown(landEveryone);
 }

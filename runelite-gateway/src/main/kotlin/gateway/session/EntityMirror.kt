@@ -288,6 +288,8 @@ class EntityMirror(
             }
         }
         appearance.colours.forEachIndexed(info::setColour)
+        for (slot in 0 until WORN_SLOTS) info.resetObjTypeCustomisation(slot)
+        appearance.retextures.forEach { (wearpos, textures) -> info.setObjRetextures(wearpos, textures) }
         val anims = appearance.animations
         info.setBaseAnimationSet(anims[0], anims[1], anims[2], anims[3], anims[4], anims[5], anims[6])
     }

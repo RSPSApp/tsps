@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Mountain Daughter",
-  "note": "2026-12-23, branch fix/mountain-daughter-rsprox-parity: Asleif is laid to rest and her cairn built with the recorded ticks, animations and item box; the corpse and the necklace go together as the box is continued, and only on the island. The quest completes two ticks after the rocks go, however the player leaves in between. The scroll has its recorded zoom, position, lines and jingle. Verified by server/tests/mountain-daughter-burial.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/mountaindaughter/Scenes.MountainDaughter.js",
-    "server/plugins/quests/quests/MountainDaughter.Quest.js"
-  ]
-}

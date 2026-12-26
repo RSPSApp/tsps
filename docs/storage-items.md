@@ -90,12 +90,13 @@ for levels, XP, sizes, what each holds and the fur pouches, which weren't captur
 - **Check:** "Your meat pouch is currently holding # meat." (0 included).
 - **Open / Close:** "You open your small meat pouch." / "You close your large meat pouch.", the item
   swapped in place.
-- **Catches** (trap collection, falconry and noose-wand tracking, through `catchExchange` in
+- **Catches** (trap collection and noose-wand tracking, through `catchExchange` in
   `Context.Hunter.js`): the catch needs inventory room for all of its loot, meat and fur included,
   even with an open pouch that has room (captured: "You don't have enough inventory space. You need 3
   more free slots." on a deadfall; rsprox.net rev 237 recordings 01102, 01108 and 01115 show it on
   bird snares and net traps, "1 more free slot." for one). Once it fits, an open pouch takes the meat or fur
-  (`storage:gather`, skill Hunter), silently, also when that fills it.
+  (`storage:gather`, skill Hunter), silently, also when that fills it. Falconry gives its loot item by item: what
+  doesn't fit is discarded, but an open fur pouch with room still takes the fur ([falconry.md](falconry.md)).
 - **Empty:** an empty pouch says "Your meat pouch is empty." anywhere. Away from a bank, "You can't
   empty your meat pouch here."; next to one with the bank closed (`league:near-bank`, as the chugging
   barrel asks it) or on the Hunters' Guild's top floor (Wiki; plane 2 inside the guild's walls, x
@@ -146,16 +147,20 @@ inventory while it holds planks and otherwise empties into the bank (Wiki). Sinc
 its label follows: script 2576 shows "Fill" for every slot whose bit is set in varp 264 (`if4`),
 which the plugin sets on each `bank:refreshed` (emitted by `Bank.refreshItems`).
 
-**Coal bag** (bank and deposit box alike, open or closed): with coal in the inventory op9 is Fill, and it says what
-the bag then contains (395 times in the recordings, e.g. 243/923607 t6412). Without coal it is Empty: the coal goes
-into the bank and "The coal bag is now empty." (bank: 227/910554 t20422 and seven more; deposit box: 227/910554 t296,
+**Coal bag** (open or closed): in the bank with coal in the inventory op9 is Fill, and it says what the bag then contains
+(395 times in the recordings, e.g. 243/923607 t6412). Without coal, and always in the deposit box ("Coal bags can no longer be
+filled from the Bank Deposit Box interface.", Wiki, changes of 30 September 2020), it is Empty: the coal goes into the bank and "The coal bag is now empty." (bank: 227/910554 t20422 and seven more; deposit box: 227/910554 t296,
 t326, t1304, t1324). Ours, as no recording shows them: "The coal bag is empty." for an empty bag (recorded from the
 inventory only), "still contains" when the bank has no room for all of it, and one of those two lines from the Empty containers
 button when a bag gave up coal.
 
-The deposit box emits `bank:deposit-box-refreshed` `{ player }` before its items redraw and `bank:deposit-box-op`
-`{ player, item, slot, handled, deposited }` for op9. A family with `depositBox: true` answers both; the coal bag is
-the only one so far.
+**The deposit box** has the same op on every container: "All items which have right-click uses within the bank, such as
+"Empty" for various bags, now also have these uses within deposit boxes" (Wiki, changes of 27 September 2018; the client
+labels it with the same script 2576). So its op9 emits the bank's own `Bank.INVENTORY_OP_EVENT` `{ player, item, slot, op,
+handled, depositBox: true, deposited }`, once the can-bank check has let it through. A handler that needs an open bank asks for
+`depositBox` as well, and one that banks something sets `deposited`. The rune pouch, essence pouches, herb sack, seed box,
+giant egg sac, fish crates and nest boxes answer it too. `bank:deposit-box-refreshed` `{ player }` comes before its items
+redraw, for the Fill labels.
 
 The client used to send any item op named "Empty", "Fill", "Check" and so on as a plain
 inventory option, even from the bank panel; it now leaves the bank panel's ops to the bank.
@@ -323,9 +328,9 @@ the fish barrel and tackle box, and of the containers other plugins add through
 ## Superheat Item
 
 `server/plugins/skills/smithing/Superheat.Smithing.js`, a unit of the Smithing plugin (the spell is
-free-to-play). It reuses the furnace recipes: the same Smithing level, coal and XP, with the coal
-bag's coal used after the inventory's. Iron ore with two coal (and 30 Smithing) makes steel,
-otherwise iron, never failing (Wiki). 43 Magic, 4 fire and 1 nature rune, 53 Magic XP, one
+free-to-play). It reuses the furnace recipes: the same Smithing level (but 10 for blurite, a furnace's
+13), coal and XP, with the coal bag's coal used after the inventory's. Iron ore with two coal (and 30
+Smithing) makes steel, otherwise iron, never failing (Wiki). 43 Magic, 4 fire and 1 nature rune, 53 Magic XP, one
 cast every 3 ticks.
 
 Captured (rev 227, recordings 100, 1749, 1834, 1835): sequence 725 (`human_castsuperheatitem`)
@@ -367,15 +372,13 @@ rev 238; the pouch has no league rule of its own).
 - **Open / Close:** "You open your Reagent pouch, ready to fill it." / "You close your Reagent
   pouch." Open, a picked-up secondary goes in: "You put the <name> into your Reagent pouch."
   (spam) with the pickup sound.
-- **Bank panel:** Fill (as above) while the inventory holds a secondary, otherwise "You empty
+- **Bank panel and deposit box:** Fill (as above) while the inventory holds a secondary, otherwise "You empty
   your Reagent pouch into the bank."
 - Mixing next to a bank takes the rest of a secondary from the open pouch.
-- **Not done:** the deposit box's Fill from inventory.
 
 ## Not done
 
-- The deposit box's container options, except the coal bag's; the Ultimate Ironman bank-booth emptying of the fish
-  barrel.
+- The Ultimate Ironman bank-booth emptying of the fish barrel.
 - The meat pouch's refusal at Emerald Benedict, Eniola and Odovacar and inside Mor Ul Rek (Wiki).
 
 ## Huntsman's kit

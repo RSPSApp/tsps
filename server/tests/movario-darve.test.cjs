@@ -3,11 +3,9 @@
 // WhileGuthixSleeps.Quest.js sends from Temple of Ikov and While Guthix Sleeps progress. Real engine: every plugin
 // loaded, a real Player, the NPCs' cache multinpcs resolved per player, Talk-to through PluginManager's dispatch.
 const assert = require('node:assert/strict');
-const path = require('node:path');
-const { before, after, test } = require('node:test');
-process.env.DISABLE_PLAYER_BOTS = '1';
-require('../dist/Server').Server.installProductionPathResolver();
-const { CachePipeline } = require('../dist/game/cache/CachePipeline');
+const { before, after, afterEach, test } = require('node:test');
+const h = require('./quest-capture-harness.cjs');
+require('./helpers/clean-hook-log.cjs');
 const { PluginManager: PM } = require('../dist/plugins/PluginManager');
 const { Player } = require('../dist/game/entity/impl/player/Player');
 const { PlayerSession } = require('../dist/net/PlayerSession');
@@ -24,16 +22,16 @@ let wgs;
 let id;
 
 before(async () => {
-  await CachePipeline.initialize(path.resolve(__dirname, '..'));
-  PM.loadFromDirectory(path.resolve(__dirname, '../plugins'));
-  core = PM.getCoreApi();
-  PM.emitServerStartup({});
+  await h.setup([[2707, 5239]]);
+  core = h.core;
   const quest = (key) => QuestRuntime.getRegisteredQuests().find((q) => q.key === key);
   ikov = quest('temple_of_ikov');
   wgs = quest('while_guthix_sleeps');
   id = (gameval) => core.CacheDefinitions.getNpcId(gameval);
 });
-after(() => PM.emitServerShutdown({}));
+const realRandom = Math.random;
+afterEach(() => { Math.random = realRandom; });
+after(h.teardown);
 
 /** A player in Dorgesh-Kaan with Temple of Ikov at `ikovStage` and While Guthix Sleeps at `wgsStage`, logged in. */
 function actor(t, ikovStage, wgsStage) {
@@ -154,4 +152,150 @@ test("their pendant and Ring of Charos(a) options show only while those are worn
     await choose(charmed, PENDANT_OPTION);
     assert.ok(nextMenu(charmed, PENDANT_OPTION).includes(CHARM_OPTION), `${gameval}: ring worn`);
   }
+});
+
+// A failed pickpocket brings Darve over. A player who is taken away before he strikes is let go, as in
+// pickpocket-leaving.test.cjs: native clicks and packets, tick by tick.
+const FAILED = "You fail to pick the dark wizard's pocket.";
+const PICKED = "You pick the dark wizard's pocket.";
+const STUNNED = "You've been stunned!";
+const said = (f, line) => f.messages.some(({ text }) => text === line);
+const stun = (f) => f.player.getTimers().getTicks(core.TimerKey.STUN);
+const tile = (mobile) => [mobile.getLocation().getX(), mobile.getLocation().getY()];
+
+/** A tick, with Darve's own movement as the world processes it after the tasks. */
+function tick(f, count = 1) {
+  for (let i = 0; i < count; i++) {
+    h.tick(f);
+    f.darve.process();
+  }
+}
+
+async function click(f) {
+  await f.connection.dispatch([{ type: 'npc_option', index: f.movario.getIndex(), clickType: f.option }]);
+}
+
+/** A player just north of Movario who has just failed to pickpocket him, with Darve at `from`, still to come. */
+async function failed(t, from, items = []) {
+  const f = h.actor(t, { at: [2706, 5241, 3], done: ['temple_of_ikov'], items });
+  const { player } = f;
+  for (const skill of [core.Skill.THIEVING, core.Skill.MAGIC, core.Skill.HITPOINTS]) {
+    player.getSkillManager().setMaxLevels(skill, 99);
+    player.getSkillManager().setCurrentLevel(skill, 99, false);
+  }
+  f.movario = h.spawn(f, id('dorgesh_dark_wizard'), [2706, 5240, 3]);
+  f.darve = h.spawn(f, id('dorgesh_khazard_bodyguard'), [...from, 3]);
+  f.option = f.movario.getCurrentDefinition(player).getActions().indexOf('Pickpocket') + 1;
+  assert.ok(f.option > 0);
+  f.hits = [];
+  const queue = player.getCombat().getHitQueue();
+  const add = queue.addPendingDamage.bind(queue);
+  t.mock.method(queue, 'addPendingDamage', (hits) => { f.hits.push(...hits); return add(hits); });
+  f.blows = 0;
+  const animate = f.darve.performAnimation.bind(f.darve);
+  t.mock.method(f.darve, 'performAnimation', (animation) => { f.blows++; return animate(animation); });
+  player.getClickDelay().reset(0);
+  tick(f);
+  Math.random = () => 0.999;
+  await click(f);
+  for (let i = 0; i < 5 && !said(f, FAILED); i++) tick(f);
+  assert.ok(said(f, FAILED), JSON.stringify(f.messages));
+  assert.equal(f.darve.isScriptedMovement(), true, 'Darve is on his way');
+  assert.deepEqual(tile(f.darve), from);
+  return f;
+}
+
+function assertLetGo(f, label) {
+  assert.deepEqual([f.blows, stun(f), f.hits.length], [0, 0, 0], `${label}: no blow, stun or damage`);
+  assert.equal(said(f, STUNNED), false, `${label}: no message`);
+  assert.equal(f.darve.isScriptedMovement(), false, `${label}: Darve is his own again`);
+}
+
+test('Darve two tiles off, the player moved one tile towards him: no blow, and only the click cooldown to wait for', async (t) => {
+  const f = await failed(t, [2708, 5239]);
+  f.player.moveTo(new core.Location(2707, 5240, 3));
+  tick(f);
+  assertLetGo(f, 'the next tick');
+  assert.deepEqual(tile(f.darve), [2708, 5239], 'he took no step');
+  // A click handled on that tick came within two ticks of the attempt; one on the next tick is admitted, and pays.
+  Math.random = () => 0.5;
+  await click(f);
+  for (let i = 0; i < 2; i++) tick(f);
+  assert.ok(said(f, PICKED), JSON.stringify(f.messages));
+  tick(f, 12);
+  assertLetGo(f, 'later');
+});
+
+const packet = async (f, message) => {
+  await f.connection.dispatch([message]);
+  f.connection.processTurnPackets();
+  assert.equal(f.player.isTeleportingReturn(), true, 'the teleport began');
+};
+const LEAVE = {
+  'moved a tile towards him': { go: (f) => f.player.moveTo(new core.Location(2707, 5241, 3)) },
+  'a teleport spell': {
+    items: ['LAW_RUNE', 'AIR_RUNE', 'AIR_RUNE', 'AIR_RUNE', 'FIRE_RUNE'],
+    go: (f) => {
+      const { widgetId } = core.CacheDefinitions.getSpellByName('Varrock Teleport');
+      return packet(f, { type: 'widget_action', widgetId, groupId: widgetId >>> 16, childId: widgetId & 65535, slot: -1, buttonNum: 1 });
+    },
+  },
+  'a teleport tablet': {
+    items: ['VARROCK_TELEPORT'],
+    go: (f) => {
+      const itemId = core.ItemIdentifiers.VARROCK_TELEPORT;
+      return packet(f, { type: 'inventory_action', widgetId: 149 << 16, slot: f.player.getInventory().getSlotForItemId(itemId), itemId, option: 'Break' });
+    },
+  },
+};
+// Darve's tile, and the ticks he has been walking when the player is taken away.
+const WHEN = { 'as he sets off': [[2709, 5241], 0], 'as he walks': [[2710, 5241], 1], 'with him beside the player': [[2707, 5241], 0] };
+
+for (const [way, { items = [], go }] of Object.entries(LEAVE)) {
+  for (const [when, [from, walked]] of Object.entries(WHEN)) {
+    if (way.startsWith('moved') && when.startsWith('with him')) continue; // his own tile
+    test(`${way} ${when}: Darve lets the player go`, async (t) => {
+      const f = await failed(t, from, items.map((name) => core.ItemIdentifiers[name]));
+      tick(f, walked);
+      assert.deepEqual(tile(f.darve), [from[0] - walked, from[1]]);
+      await go(f);
+      for (let i = 1; i <= 12; i++) {
+        tick(f);
+        assertLetGo(f, `tick ${i}`);
+      }
+    });
+  }
+}
+
+test('Darve beside the player, the player moved a tile the other way: no blow', async (t) => {
+  const f = await failed(t, [2707, 5241]);
+  f.player.moveTo(new core.Location(2705, 5241, 3));
+  tick(f);
+  assertLetGo(f, 'the next tick');
+  tick(f, 11);
+  assertLetGo(f, 'later');
+});
+
+// These two pass without the check too, and guard what it must leave alone.
+test('a player who stays: Darve walks up, strikes as he arrives, and the message and damage follow', async (t) => {
+  const f = await failed(t, [2709, 5241]);
+  tick(f);
+  assert.deepEqual([tile(f.darve), f.blows, stun(f)], [[2708, 5241], 0, 0]);
+  tick(f);
+  assert.deepEqual([tile(f.darve), f.blows], [[2707, 5241], 1]);
+  assert.ok(stun(f) > 0, 'stunned as he arrives');
+  tick(f);
+  assert.ok(said(f, STUNNED));
+  assert.deepEqual(f.hits.map((hit) => hit.getDamage()), [1]);
+  assert.equal(f.darve.isScriptedMovement(), false);
+});
+
+test('a player who walks a tile off: Darve still comes and strikes', async (t) => {
+  const f = await failed(t, [2709, 5241]);
+  await f.connection.dispatch([{ type: 'move', worldX: 2705, worldY: 5241, modifierFlags: 0, run: false }]);
+  tick(f, 5);
+  assert.deepEqual(tile(f.player), [2705, 5241]);
+  assert.equal(f.blows, 1);
+  assert.ok(said(f, STUNNED));
+  assert.equal(f.hits.length, 1);
 });

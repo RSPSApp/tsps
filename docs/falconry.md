@@ -36,7 +36,7 @@ unretrieved expiry. The rest follows the OSRS Wiki, fetched for this change:
 
 | Case | Behaviour |
 | --- | --- |
-| Retrieve with a full inventory | The falcon is retrieved and the Hunter XP is given; items that don't fit are discarded, nothing lands on the floor |
+| Retrieve with a full inventory | The falcon is retrieved and the Hunter XP is given; items that don't fit are discarded, nothing lands on the floor. With one free slot the fur takes it and the bones are discarded (rsprox.com 00650d2d t5191). An open fur pouch with room still takes the fur, with the usual line: "Furs are only discarded if both the player's fur pouch and inventory are full" (Wiki, 19 August 2026) |
 | Hunter level too low for the kebbit | "You need a Hunter level of at least 57 to catch this creature." for a dark kebbit ([73aacf94 tick 4111](https://rsprox.com/recordings/73aacf949fc4414b89f65d72ec2c1e3d/?from=4106&to=4121#t4111)) |
 | Dashing kebbit | Bones, dashing kebbit fur and a raw dashing kebbit |
 | Spotted and dark kebbit | Bones and fur |
@@ -55,7 +55,8 @@ unretrieved expiry. The rest follows the OSRS Wiki, fetched for this change:
 
 ## Not done
 
-- **Full-inventory bypass into open fur and meat pouches:** open pouches (`HunterPouches.StorageItems.js`) already collect falconry fur and raw dashing kebbit via `catchExchange` when inventory has room (`docs/storage-items.md`), but a 0-free-slot inventory still discards them instead of storing directly into an open pouch (Wiki 19 August 2026).
+- **A raw dashing kebbit with a full inventory** is discarded even with room in an open meat pouch: the Wiki's line on the change names only furs.
+- **Taking off gear at Matthias:** since 19 August 2026 a weapon, shield or gloves come off by themselves if there is room for them (Wiki). Here he refuses until you remove them.
 - **Kebbity tuft** during a Hunter Rumour: the Rumours module owns it.
 - **Recorded difference:** Transcript:Matthias has a warning for "If the falcon is holding a kebbit" ("I suggest you keep track of it"). Ten rev 243 normal-world talks in that state play the "ran away" conversation instead (local 1003091, 1003097, 2000762, 2000867, 2001032), so the warning is not used.
 - **Quick-falcon with a glove on** takes the glove (and any falcon) back; no recording shows that click, so it is ours.

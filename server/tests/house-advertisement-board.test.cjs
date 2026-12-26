@@ -328,9 +328,12 @@ test("a house whose owner's privacy shuts the viewer out stays listed but cannot
   House.enterHouse(owner.player, false);
   owner.player.getRelations().setChatModes(0, 2, 0); // private chat off
   const viewer = actor(t, 'advprivview');
+  const typed = [];
+  t.mock.method(viewer.player.getPacketSender(), 'sendTypedMessage', (type, text) => { typed.push([type, text]); });
   await enterRow(viewer, 'advprivate');
   assert.equal(House.houseFor(viewer.player), null);
-  assert.deepEqual(viewer.messages, ['That player is offline, or has privacy mode enabled.']);
+  assert.deepEqual(typed, [[4, 'That player is offline, or has privacy mode enabled.']]);
+  assert.deepEqual(viewer.messages, []);
 });
 
 // rsprox_transcripts/229/00247.txt: the open board reloads every 50 ticks from opening (hourglass -1, then

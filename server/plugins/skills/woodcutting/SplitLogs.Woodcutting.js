@@ -45,6 +45,8 @@ const AXE_SEQUENCES = {
   RUNE_AXE: "human_woodcrafting_axe_rune",
   GILDED_AXE: "human_woodcrafting_axe_gilded",
   DRAGON_AXE: "human_woodcrafting_axe_dragon",
+  DRAGON_AXE_OR_: "human_woodcrafting_axe_trailblazer_no_infernal",
+  DRAGON_AXE_OR__3: "human_woodcrafting_axe_trailblazer_reloaded_no_infernal",
   _3RD_AGE_AXE: "human_woodcrafting_axe_3a",
   INFERNAL_AXE: "human_woodcrafting_axe_infernal",
   INFERNAL_AXE_UNCHARGED_: "human_woodcrafting_axe_infernal",

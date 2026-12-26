@@ -1,5 +1,0 @@
-{
-  "item": "Quests/Fairytale I - Growing Pains",
-  "note": "2026-12-24, branch fix/fairytale-i-rsprox-parity: the player says Anything I can help with? to Martin and Where's the Fairy Queen? to the Godfather aloud before the answer, and the warning before Martin's offer is a box in the words for this player: a low skill alone (Farming under 30), a low combat level alone, or both. From rsprox.com recordings on normal worlds: b85fec742e26406f99241ade6214c86a ticks 605 and 1470, e0026b105b1d48278e5baae56c8e26da ticks 371, 433 and 1191, 6b502198734e43458c1b37e78a9d117d tick 2520. The combat sentence alone and Oh dear. I hope you can sort them out by yourself. said aloud are inferred. Verified by server/tests/fairytale-i-talks.test.cjs. Task statuses are unchanged.",
-  "implementedIn": ["server/tests/fairytale-i-talks.test.cjs"]
-}

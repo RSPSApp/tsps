@@ -111,7 +111,7 @@ function fakeTarget({ size = 1, timers = [] } = {}) {
       has: (key) => active.has(key),
       registers: (key, ticks) => { active.set(key, ticks); if (key === TimerKey.STUN) log.stunned = true; },
     }),
-    getCombat: () => ({ reset() {} }),
+    getCombat: () => ({ reset() {}, sameFight: () => () => true }),
     getMovementQueue: () => ({ reset() {} }),
     performAnimation() { log.animations++; },
     performGraphic() {},

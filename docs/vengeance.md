@@ -19,6 +19,7 @@ cast in `EffectSpells.ts`, Vengeance Other in `LunarSpells.ts`; the rebound itse
 | Vengeance XP | 112 Magic XP | Wiki |
 | Vengeance Other XP | 108 Magic XP | Wiki |
 | Cooldown | 50 ticks (30 seconds), on the **caster**, shared by both spells | Wiki (Vengeance Other) |
+| Cooldown in Pete Kayer's Taste Vengeance | 5 seconds: a plugin sets it on `magic:vengeance-cooldown` | Wiki (Pete Kayer's Challenges); the client's own page for it |
 | Cooldown refusal | `You can only cast vengeance spells every 30 seconds.` | recordings 1247, 4120, 4143 (rev 238, the number masked); Wiki gives 30 seconds |
 | Successful Vengeance | no chat message; `vengeance_rebound` (varbit 2450) 0 -> 1 and `vengeance_timelimit` (varbit 2451) 0 -> 1 on the cast tick | every recording above except 1074 |
 | Logging out | ends the effect; a server stop, which saves without a logout, ends it too (`PlayerSave.applyToPlayer` doesn't restore it) | Wiki |

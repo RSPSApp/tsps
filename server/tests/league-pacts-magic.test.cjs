@@ -255,6 +255,13 @@ test("magic damage nodes: +1% magic damage each (tripled by Tumeken's shadow) an
   assert.equal(modifiers.magicDamage(pacts, 40), 60, "against a player");
   pacts.getCombat().setTarget(npc());
   assert.equal(modifiers.magicDamage(pacts, 40), 100, "against a monster");
+  // The effect is "exclusive to its built-in spell", the one that spends the last charge included (docs/tumekens-shadow.md).
+  const own = { poweredStaffSpell: true };
+  assert.equal(modifiers.magicDamage(pacts, 40, own), 100, "its own spell");
+  assert.equal(modifiers.magicDamage(pacts, 40, core.CombatSpells.FIRE_BLAST), 60, "a spellbook spell with it in hand");
+  wield(pacts, I().TUMEKENS_SHADOW_UNCHARGED_);
+  assert.equal(modifiers.magicDamage(pacts, 40, own), 100, "its last charge");
+  assert.equal(modifiers.magicDamage(pacts, 40), 60, "uncharged");
   for (const modifier of [modifiers.magicAccuracy, modifiers.meleeAccuracy, modifiers.rangedAccuracy]) {
     assert.equal(Math.round(modifier(pacts, 1000)), 1200);
   }

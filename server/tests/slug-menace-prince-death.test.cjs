@@ -113,3 +113,39 @@ test("the camera on the Mother Mallum looks at rate 1/10 while it moves at 1/1",
   assert.deepEqual(move.args[3], { rate: 1, rate2: 1 });
   assert.deepEqual(look.args[3], { rate: 1, rate2: 10 });
 });
+
+test("the player lands in Falador on their feet, not folded away by the Queen's teleport", async (t) => {
+  const f = await killThePrince(t);
+  const away = () => f.player.getPrivateArea?.()?.getName?.() !== "prince-death scene";
+  let played = false;
+  for (let i = 0; i < 200 && !(played && away()); i++) {
+    if (H.shown(f)) await H.continueLine(f);
+    else H.tick(f);
+    played ||= f.player.heldPose?.forcedPriority === 6;
+  }
+  assert.ok(played && away(), "teleported out");
+  assert.equal(f.player.heldPose, null);
+});
+
+// Eating closes an open talk (server/docs/dialogue-click-close.md), and each part of the scene goes on from its last line.
+for (const where of ["in the copy", "in Falador Park"]) {
+  test(`eating while the scene's lines show ${where} does not leave the player held`, async (t) => {
+    const f = await killThePrince(t);
+    const { SHARK } = H.core.ItemIdentifiers;
+    f.player.getInventory().add(new H.core.Item(SHARK, 1), false);
+    const inPark = () => { const at = f.player.getLocation(); return at.getX() === 2997 && at.getY() === 3377; };
+    const held = () => f.player.getMovementQueue().isMovementBlocked();
+    let ate = false;
+    for (let i = 0; i < 200 && !(ate && inPark() && !held()); i++) {
+      if (!H.shown(f)) { H.tick(f); continue; }
+      if (!ate && inPark() === (where === "in Falador Park")) {
+        ate = true;
+        await H.itemOption(f, SHARK, "Eat");
+      }
+      if (H.shown(f)) await H.continueLine(f);
+    }
+    assert.ok(ate, "a line shows there");
+    assert.equal(inPark(), true, "the scene ends in the park");
+    assert.equal(held(), false, "the player can move again");
+  });
+}

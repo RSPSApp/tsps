@@ -459,12 +459,14 @@ function createMill(api, ctx) {
     stagehand.speak(player, state, N.ZANIK_7, steps, () => {
       const lit = hasLightSource(player);
       const room = ctx.freeSlots(player) > 0;
+      stagehand.closeChat(player);
       ctx.complete(player);
       // With the completion, so a logout in the fade cannot lose it; she says so once the cave is in sight.
       if (!lit && room) player.getInventory().adds(ItemIdentifiers.LIT_TORCH, 1);
       Scenes.fade(player, true);
       stagehand.at(player, state, 3, () => {
-        stagehand.leave(player, state, lit || room ? HOME : REAL_CELLAR);
+        // The scroll and its box stay up through the move (rsprox.com a3ea7b13567246248821e3962dc67445 ticks 2722-2739).
+        stagehand.leave(player, state, lit || room ? HOME : REAL_CELLAR, { keepChat: true });
         Scenes.later(player, 1, () => {
           stagehand.cinematic(player, false);
           Scenes.fade(player, false);

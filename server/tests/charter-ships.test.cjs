@@ -63,11 +63,15 @@ const api = {
   },
   persistAttribute: (key, value) => hooks.persisted.set(key, value),
   onPlayerLogin: () => {},
+  onPlayerLogout: () => {},
+  onServerShutdown: () => {},
   onNpcsInteraction: (names, actions) => hooks.npcs.push({ names, actions }),
   onNpcInteraction: (handler) => hooks.generic.push(handler),
   onInterfaceActionClick: (handler) => hooks.clicks.push(handler),
   onCustomEvent: (name, handler) => hooks.events.set(name, handler),
   onNpcDialogueCondition: (handler) => hooks.conditions.push(handler),
+  registerDefinitionSource: () => {},
+  onCanShop: () => {},
   sendMultiChatboxPrompt: (player, title, ...options) => {
     prompt = { title, labels: options.filter((o) => typeof o === "string"), options };
     return true;

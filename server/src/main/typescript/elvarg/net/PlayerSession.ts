@@ -34,6 +34,7 @@ import {
   GraphicView,
   NpcSyncState,
   NpcView,
+  PlayerAppearance,
   PlayerSyncState,
   PlayerView,
   SONG_NO_FADES,
@@ -54,6 +55,8 @@ import type { PrivateArea } from "../game/model/areas/impl/PrivateArea";
 /** A finished area track fades out into silence. */
 const MUSIC_END_FADES: SongFades = { fadeOutDelay: 0, fadeOutSpeed: 20, fadeInDelay: 0, fadeInSpeed: 0 };
 const NO_TRACKS: readonly number[] = [];
+
+const mapSquare = (tile: Location): number => ((tile.getX() >> 6) << 8) | (tile.getY() >> 6);
 
 function sameTracks(a: readonly number[], b: readonly number[] | undefined): boolean {
   return b !== undefined && a.length === b.length && a.every((track, i) => track === b[i]);
@@ -190,6 +193,10 @@ export class PlayerSession {
   private musicEndedTrack = -1;
   private musicTick = 0;
   private startingAreaTrack = false;
+  /** The map square `silenceMusic` stopped the music in, until something plays again; -1 otherwise. */
+  private silencedSquare = -1;
+  /** The area tracks last unlocked while `silenceMusic` kept them from playing. */
+  private tracksUnlockedInSilence: readonly number[] = NO_TRACKS;
 
   /** The selected track last started, or -1: what a jingle resumes. */
   public getCurrentMusicTrack(): number {
@@ -200,8 +207,24 @@ export class PlayerSession {
     this.lastMusicTrack = trackId;
   }
 
+  /**
+   * Stops the music until the player enters another music area or map square, as the end of a quest does: in rsprox.com
+   * 32902c15687f460da50b2f0ee1fc422e the same area's song comes back at tick 33488, a tick into the next map square. It
+   * waits for an open window or talk to close: a3ea7b13567246248821e3962dc67445 moves at tick 2725 with the quest's scroll
+   * up and has the song at 2739, as it closes.
+   */
+  public silenceMusic(): void {
+    const player = this.player;
+    if (!player) return;
+    this.lastMusicTrack = -1;
+    player.getPacketSender().sendSong(Music.SILENCE_TRACK, SONG_NO_FADES);
+    this.silencedSquare = mapSquare(BoatManager.rootLocation(player));
+  }
+
   /** Starts an area track; it plays for its cache length plus a tick, then the area moves on. */
   private startAreaTrack(player: Player, track: number, fades?: SongFades): void {
+    if (this.silencedSquare >= 0) fades = SONG_NO_FADES;
+    this.silencedSquare = -1;
     this.lastMusicTrack = track;
     this.musicNextTrackAt = -1;
     this.musicEndedTrack = -1;
@@ -242,6 +265,7 @@ export class PlayerSession {
    */
   public noteSongSent(track: number): void {
     if (this.startingAreaTrack) return;
+    this.silencedSquare = -1;
     this.musicNextTrackAt = -1;
     this.musicEndedTrack = -1;
     this.musicTrackEndsAt = track === this.lastMusicTrack ? this.areaTrackEnd(track) : -1;
@@ -448,7 +472,7 @@ export class PlayerSession {
     if (!player) return;
     const sceneLocation = BoatManager.rootLocation(player);
     const level = player.getLocation().getZ();
-    const region = ((sceneLocation.getX() >> 6) << 8) | (sceneLocation.getY() >> 6);
+    const region = mapSquare(sceneLocation);
     if (!force && region === this.lastGroundItemRegion && level === this.lastGroundItemLevel) return;
     this.lastGroundItemRegion = region;
     this.lastGroundItemLevel = level;
@@ -552,7 +576,6 @@ export class PlayerSession {
     const sceneLocation = BoatManager.rootLocation(player);
     const sceneTile = { x: sceneLocation.getX(), y: sceneLocation.getY(), level: sceneLocation.getZ() };
     ServerPerf.measurePhase("network.flush.region_updates", () => {
-      const groundItemRegion = ((sceneTile.x >> 6) << 8) | (sceneTile.y >> 6);
       const privateArea = player.getArea?.();
       // An instance plays the music of the cache-map tiles it copies; a boat deck, the sea under it.
       const musicTile = privateArea instanceof TemplatedInstanceArea
@@ -568,17 +591,28 @@ export class PlayerSession {
       const areaTrack = typeof privateArea?.getMusicTrack === "function"
         ? PluginManager.callArea(privateArea, "getMusicTrack", player)
         : null;
+      const areaTracks = typeof privateArea?.getMusicTracks === "function"
+        ? PluginManager.callArea(privateArea, "getMusicTracks", player)
+        : null;
       this.musicTick = tick;
-      const tracks: readonly number[] = Number.isInteger(areaTrack) && areaTrack >= 0 && areaTrack < 0xffff
-        ? [areaTrack as number]
-        : musicArea;
+      const singleTrack = Number.isInteger(areaTrack) && areaTrack >= 0 && areaTrack < 0xffff;
+      const ownPlaylist = !singleTrack && Array.isArray(areaTracks) && areaTracks.length > 0;
+      const tracks: readonly number[] = singleTrack ? [areaTrack as number] : ownPlaylist ? areaTracks : musicArea;
       const selectionChanged = !sameTracks(tracks, this.lastResolvedMusicTracks);
       // Area and Shuffle play one track after another; Single keeps the one chosen.
       const timed = musicMode === Music.AREA_MODE || musicMode === Music.SHUFFLE_MODE;
       // A plugin holds the area music back (attribute "music:hold") while it stages a scene, as the Maggot King's
       // entry and exit do: live sends the new area's song a tick after the rebuild. Released, the change is seen as usual.
       const musicHeld = player.getAttribute?.(PlayerSession.MUSIC_HOLD_ATTRIBUTE) === true;
-      if (!musicHeld && (musicArea !== this.lastMusicArea || musicMode !== this.lastMusicMode || selectionChanged)) {
+      const silenced = this.silencedSquare >= 0;
+      const silenceOver = silenced && mapSquare(sceneLocation) !== this.silencedSquare;
+      const waiting = silenced && (player.getInterfaceId() >= 0 || player.getPacketSender().getChatboxGroupId() >= 0);
+      // Only the music waits for the window: an area entered meanwhile unlocks its tracks.
+      if (!musicHeld && waiting && selectionChanged && !sameTracks(tracks, this.tracksUnlockedInSilence)) {
+        this.tracksUnlockedInSilence = tracks;
+        for (const trackId of tracks) PluginManager.emitCustomEvent("music:unlock-track", { player, trackId });
+      }
+      if (!musicHeld && !waiting && (musicArea !== this.lastMusicArea || musicMode !== this.lastMusicMode || selectionChanged || silenceOver)) {
         const areaChanged = musicArea !== this.lastMusicArea;
         const previousMusicMode = this.lastMusicMode;
         this.lastMusicArea = musicArea;
@@ -586,7 +620,8 @@ export class PlayerSession {
         this.lastResolvedMusicTracks = tracks;
         // A track that also belongs to the new area plays on; otherwise one of the area's starts.
         const keep = musicMode === 0 && previousMusicMode === 0 && tracks.includes(this.lastMusicTrack);
-        const track = keep ? this.lastMusicTrack
+        const opening = ownPlaylist && selectionChanged && musicMode === Music.AREA_MODE;
+        const track = opening ? tracks[0] : keep ? this.lastMusicTrack
           : Music.pickAreaTrack(tracks, musicMode === 0 ? this.musicEndedTrack : -1, Math.random, replay);
         // Entering an area unlocks all its tracks, in every music mode: the picked one first, then the rest.
         if (areaChanged || selectionChanged) {
@@ -601,14 +636,14 @@ export class PlayerSession {
           const idle = this.musicTrackEndsAt < 0 && this.musicNextTrackAt < 0;
           if (musicMode !== previousMusicMode && this.lastMusicTrack >= 0 && idle) {
             this.musicTrackEndsAt = this.areaTrackEnd(this.lastMusicTrack);
-          } else if (idle && (musicMode !== previousMusicMode || areaChanged)) {
+          } else if (idle && (musicMode !== previousMusicMode || areaChanged || silenceOver)) {
             this.startShuffleTrack(player, -1, replay);
           }
         } else if (musicMode !== 0 || track === undefined) {
           this.musicTrackEndsAt = -1;
           this.musicNextTrackAt = -1;
           this.musicEndedTrack = -1;
-        } else if (!keep) {
+        } else if (opening || !keep) {
           this.startAreaTrack(player, track);
         }
       } else if (timed && this.musicNextTrackAt >= 0 && tick >= this.musicNextTrackAt) {
@@ -950,15 +985,22 @@ export class PlayerSession {
               transformedNpc.walkRightSeqId,
               transformedNpc.runSeqId,
             ]
-        : [
-            weapon?.getStandAnim?.() ?? 808,
-            823,
-            weapon?.getWalkAnim?.() ?? 819,
-            820,
-            821,
-            822,
-            weapon?.getRunAnim?.() ?? 824,
-          ];
+        : (() => {
+            const standAnim = weapon?.getStandAnim?.() ?? 808;
+            // Castle Wars banners and the clan vexillum store their own turns; other rows keep the human set the packet has always sent.
+            const storedTurns = standAnim === 1421 || standAnim === 9018;
+            return [
+              standAnim,
+              storedTurns ? (weapon?.getStandTurnAnim?.() ?? 823) : 823,
+              weapon?.getWalkAnim?.() ?? 819,
+              storedTurns ? (weapon?.getTurn180Anim?.() ?? 820) : 820,
+              storedTurns ? (weapon?.getTurn90CWAnim?.() ?? 821) : 821,
+              storedTurns ? (weapon?.getTurn90CCWAnim?.() ?? 822) : 822,
+              weapon?.getRunAnim?.() ?? 824,
+            ];
+          })();
+      const motif = { player, customisations: undefined as PlayerAppearance["customisations"] };
+      PluginManager.emitCustomEvent("player:appearance-customisations", motif);
       payload = encodePlayerAppearance(
         {
           gender: look[Appearance.GENDER] ?? 0,
@@ -984,6 +1026,7 @@ export class PlayerSession {
           jawItem: player.getAppearanceJawItem(),
           npcTransformationId,
           equipQty: equipment.map((item) => item?.getAmount?.() ?? 0),
+          customisations: motif.customisations,
           headIcons: {
             skull: player.getHeadSkullIcon(),
             prayer: player.getAppearance().getHeadHint(),

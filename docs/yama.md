@@ -245,7 +245,6 @@ Not in, as there are no duo fights: one player's food or potion losing No toppin
 
 - Duo fights, with Yama's changing-aggro lines ("Your strike lacks bite." / "A change of pace.", in the data) and the one for picking up another player's stashed item under a solo contract.
 - Contract rules the Wiki lists that are not in: under the acquisition contracts, Shadow Crash through the whole fight (here in phase 3 only) and more frequent waves and streaks; Oathplate's and Harmony's shadow pool left by the centre fireball; Shard's stronger incantations; Glyphic's disabled ruby and diamond bolt effects; Divine's continuous flares counting as specials for the next glyph attack; the sigil contracts' faster glyphs; Familiar's doubled energy for Death Charge and surge potions, and its phase 2 hazards a phase ahead; Forfeit's doubled phase 2 hazards; more frequent phase 3 flares under the acquisition contracts; the custom contract started with 100 noted pineapple pizzas. Each needs a recording of its timing first.
-- What the Purifying sigil is then used for.
 - Chat heads' expressions (the dialogue plays with the calm head).
 - The hiscores interface from "Do you keep any record of our fights?".
 

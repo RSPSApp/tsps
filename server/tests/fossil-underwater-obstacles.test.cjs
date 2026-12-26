@@ -39,6 +39,7 @@ before(() => {
     onPlayerLogin() {},
     onGroundItemPickup() {},
     onNpcInteraction() {},
+    onNpcDialogueCondition() {},
     onCustomEvent() {},
     emitCustomEvent() {},
     log() {},

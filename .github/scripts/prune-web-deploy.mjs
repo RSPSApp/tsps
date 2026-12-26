@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { createGunzip } from 'node:zlib';
 
 const day = 86_400_000;
+const snapshotGrace = 6 * 60 * 60 * 1000;
 const releaseId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const deployId = /^\d+-\d+$/;
 const bundlePath = /^(host|play)\/static\/js\/[\w.-]+\.[a-f0-9]{8,64}(?:\.chunk)?\.js(?:\.map|\.LICENSE\.txt)?$/;
@@ -17,7 +18,7 @@ function manifest(file) {
     return { id: data.id, release: data.releaseId, bundles: data.files.map(file => file.path).filter(name => bundlePath.test(name)) };
 }
 
-async function recentRequests(logs) {
+async function recentRequests(logs, now) {
     const releases = new Set();
     const bundles = new Set();
     for (let rotation = 0; rotation <= 7; rotation++) {
@@ -30,7 +31,12 @@ async function recentRequests(logs) {
                 if (!request) continue;
                 const name = request[1];
                 const release = /^host\/browser-host\/releases\/([^/]+)\//.exec(name);
-                if (rotation <= 2 && release) releases.add(release[1]);
+                if (rotation <= 2 && release) {
+                    // Every deployment gets traffic. Whole log rotations would pin days of snapshots.
+                    const stamp = /\[(\d{2})\/(\w{3})\/(\d{4}):(\d\d:\d\d:\d\d [+-]\d{4})\]/.exec(line);
+                    const time = stamp && Date.parse(`${stamp[1]} ${stamp[2]} ${stamp[3]} ${stamp[4]}`);
+                    if (!Number.isFinite(time) || time >= now - snapshotGrace) releases.add(release[1]);
+                }
                 if (bundlePath.test(name)) bundles.add(name);
             }
         });
@@ -60,7 +66,7 @@ export async function pruneWebDeploy(root, staging, stage, logs, now = Date.now(
         }
     }
 
-    const { releases, bundles } = await recentRequests(logs);
+    const { releases, bundles } = await recentRequests(logs, now);
     const liveBundles = new Set(current.bundles);
     const retainedBundles = new Set([...liveBundles, ...bundles]);
     const requestedReleases = new Set(releases);
@@ -71,7 +77,7 @@ export async function pruneWebDeploy(root, staging, stage, logs, now = Date.now(
         const file = path.join(retired, entry.name);
         const build = manifest(file);
         const retiredAt = fs.statSync(file).mtimeMs;
-        if (retiredAt >= now - 2 * day) releases.add(build.release);
+        if (retiredAt >= now - snapshotGrace) releases.add(build.release);
         if (retiredAt >= now - 7 * day || (build.release !== live && requestedReleases.has(build.release))
             || build.bundles.some(name => bundles.has(name) && !liveBundles.has(name))) {
             for (const name of build.bundles) retainedBundles.add(name);
@@ -84,21 +90,21 @@ export async function pruneWebDeploy(root, staging, stage, logs, now = Date.now(
         let removed = 0;
         for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
             const file = path.join(dir, entry.name);
-            if ((directory ? entry.isDirectory() : entry.isFile()) && matches(entry.name) && fs.statSync(file).mtimeMs < now - age * day) {
+            if ((directory ? entry.isDirectory() : entry.isFile()) && matches(entry.name) && fs.statSync(file).mtimeMs < now - age) {
                 fs.rmSync(file, { recursive: directory });
                 removed++;
             }
         }
         return removed;
     };
-    const snapshots = removeOlder(path.join(browserHost, 'releases'), 2, name => releaseId.test(name) && !releases.has(name), true);
+    const snapshots = removeOlder(path.join(browserHost, 'releases'), snapshotGrace, name => releaseId.test(name) && !releases.has(name), true);
     let oldBundles = 0;
     for (const app of ['host', 'play']) {
         const prefix = `${app}/static/js/`;
         // shortcut: pre-retention builds have no saved manifest, so only their individually requested bundles can be identified.
-        oldBundles += removeOlder(path.join(root, prefix), 7, name => bundlePath.test(prefix + name) && !retainedBundles.has(prefix + name), false);
+        oldBundles += removeOlder(path.join(root, prefix), 7 * day, name => bundlePath.test(prefix + name) && !retainedBundles.has(prefix + name), false);
     }
-    const uploads = removeOlder(staging, 3, name => deployId.test(name) && name !== current.id, true);
+    const uploads = removeOlder(staging, 3 * day, name => deployId.test(name) && name !== current.id, true);
     for (const file of expired) fs.unlinkSync(file);
     console.log(`Pruned ${snapshots} old Host snapshots, ${oldBundles} old JS assets and ${uploads} abandoned deploy uploads`);
 }

@@ -1,4 +1,0 @@
-{
-  "item": "Quests/Elemental Workshop II",
-  "note": "2026-12-24, branch fix/elemental-workshop-ii-completion-rsprox-parity: completing the quest plays jingle 152 instead of the default 238, as rsprox.com a1475de85bcb4b23befb314fd5aed33f (tick 1401) and f0b763e5aca74c989d1341cc686670be (tick 1672) have it (revision 243, normal worlds). The scroll's mind helmet, its zoom 400 and its place 78,128 already matched the same ticks. Verified by server/tests/elemental-workshop-ii.test.cjs. Task statuses unchanged."
-}

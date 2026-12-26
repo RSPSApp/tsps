@@ -110,8 +110,11 @@ Newest first. One line each, linked to its issue or PR when there is one.
   since been removed. Not part of this quest.
 - **fixed** Private floor items (the large hat, the journal and the warning note) despawned after
   the default 300 ticks and were re-created only on login or zone entry, so the hat vanished
-  mid-quest. They now use a 6000-tick despawn (`QUEST_FLOOR_DESPAWN_TICKS`). No regression test
-  yet: it needs a `dist/` build and a larger harness.
+  mid-quest. They now use a 6000-tick despawn (`QUEST_FLOOR_DESPAWN_TICKS`).
+- **fixed** One player's hat, journal and note, once public but invisible to others, kept the next
+  player's away; they now stay private (`goesGlobal: false`). The journal lay at 2568,8660, which can't
+  be reached; it is at 2569,8660, the table's other half (from the map: P2's tile isn't noted here).
+  Test: `fallen-from-grace-floor-items.test.cjs`.
 
 ## Capture search (2026-11-03, skipped)
 

@@ -33,20 +33,53 @@ cargo hold (#4406), the shipyard and finale now follow that capture. Open items 
 - **fixed** The client lifted a fade on the old place while the new map was still building ("Loading -
   please wait"). Every faded teleport had this. The fade now waits for the new
   map, as live's does, and so does the server's close of it (for up to 10 seconds).
-- **fixed** Walking away during one of Jim's two camera shots left the camera there.
+- **fixed** Walking away during one of Jim's camera shots left the camera there, and so did a move by the server, with the
+  narrow view, the hidden menus and the arrow (ours; no public recording).
 - **open** The ship can appear a moment after the screen fades in on boarding: the client builds it apart
   from the map. Seen in a slow software-rendered client.
 - **open** The client has no packet to hide object menus (live's `hidelocops`) during Jim's shots; NPC
   and item menus are hidden.
 - **open** The client draws the deck without its players and NPCs for one frame shortly after the sails
   are set and after the helm is let go. The ship itself stays. Seen in a 10 fps clip; cause not traced.
+- **fixed** Most of the recorded lines had the default chat head. All of them have live's now, from
+  `server/plugins/quests/data/pandemonium-chatheads.json`. A line no public recording shows keeps the head it had: the
+  default, or the one the shared `chathead-animations.json` gives its words.
+- **fixed** The old cup came with the box that shows it, not with the landing at the pub.
+- **fixed** Steve offered a lost cup to anyone and gave another each time. He now offers one only before Jim has it, to
+  a player with none in the pack, the bank or on the ground (ours; no public recording asks him).
+- **fixed** Jim's way back from the shipyard played the rest of his talk there, then teleported the player.
+- **fixed** The way out of any shipyard visit pulled back a player who had teleported out in the dark or was on a teleport
+  out, and Jim spoke to one who was gone from the docks or dying (ours; no public recording leaves in the dark).
+- **fixed** A line left on screen by a teleport or a move could be continued elsewhere: it advanced the quest, gave the
+  cup, the raft or the log, opened Steve's shop or pulled the player to the shipyard (ours; no public recording).
+- **fixed** Jim gave another log to a player who had banked or dropped the first (ours; no public recording).
+- **fixed** The docking-point box had no camera.
+- **fixed** Jim sent a player who already had a hammer and saw to the crates.
+- **fixed** With a full pack the shipyard crates showed the box of a tool they had not given (ours; no public recording).
+- **fixed** The helm step waited for the player to continue, and the crew's first heading and two HUD steps came a tick
+  early. None of them comes any more to a player who has left the helm or the ship, or is dying (ours; no public
+  recording).
+- **fixed** Old Grog's stage came with his box, three ticks early.
+- **fixed** Stage 44 came a tick after the delivery (ef724086 tick 1702: the same tick), and a logout in between left 42 with
+  no port task, for good. Such a save has the task again at its next login (ours).
+- **fixed** Escape, the run orb, an emote, a side tab or a walk click broke off the salvage scene; they do nothing while a
+  scene holds the player now (ours; no public recording).
+- **fixed** A death or a teleport in the dark still carried the player into the pub, aboard, to the shipyard or into the
+  shop, and let a dying player walk. Each lets go of the player now (ours; no public recording). The same for a player
+  something moves out of the salvage set, who heard its next line; and a ship that stops at the wreck as its player dies
+  or teleports away has not arrived, also by the side panel's Stop. Whoever was moved off the ship or out of the set stays
+  where they are after a login (ours).
+- **fixed** A dialogue, a message or item box or a menu that something else opened was overwritten by the quest's next line,
+  went on with the quest from its own Continue, or was closed by it. Any of them ends the talk or scene now and stays up;
+  whatever the player was on the way to do doesn't start over it (ours; no public recording).
+- **fixed** The completion scroll showed a sawmill coupon and our own wording and order, with another quest jingle.
 - **open** Live sends "You trim the sails, ..." on the spam channel; Sailing sends it as a game
   message. General Sailing.
 - **open** The dump has "notice boards found *in* various ports" (VOIS_P) where live says "*at*",
   and lacks the stage 12 re-talk's first line "Now that we're here, I think it's time to do some
   salvaging!". Both are osrsreboxed-db corrections.
-- **open** Boarding the tutorial ship unlocks Set Sail/All Aboard; live unlocks Crest of a Wave,
-  High Seas, Jolly R and Sea Shanty (its ship sits in a different map square). General Sailing.
+- **fixed** Boarding the tutorial ship unlocked and played Set Sail and All Aboard, the sea's songs. It has
+  its own playlist now (below).
 - **fixed** Chartin' Charles hands out the spyglass, as live does, and the completion no longer
   grants it.
 - **fixed** Junior Jim didn't provide the cargo hold's materials at stage 28. #4406
@@ -68,6 +101,21 @@ cargo hold (#4406), the shipyard and finale now follow that capture. Open items 
 
 ## Capture facts (rsprox 242, 20261104T121356-9573646)
 
+Full runs on rsprox.com, all on normal worlds, with the ticks the quest starts and completes on. The first four are read
+whole; in the others only what a line below names.
+
+| Recording | Revision | Ticks |
+| --- | --- | --- |
+| `ef724086e59c45818cc3bb4adb258ec6` | 243 | 460-1860 |
+| `a145a237f5f14560ae864201f0964f71` | 243 | 476-1834 |
+| `a175222901e649a08d121105f208a899` | 243 | 3885-5608 |
+| `969d56336a174496917a0bb9b8be8295` | 242 | 485-2673 |
+| `ece7460bb26a43fa997f550bff4bd456` | 242 | 13331-15139 |
+| `8019e2417b6b4e9db865a36d8f699471` | 242 | 1270-3408 |
+| `794d75e127824e3688e6fb8e62f55fe8` | 242 | 1602-3308 |
+| `7923a6abbf9d4a8999700bcbebfd562a` | 242 | 3161-5023 |
+| `ebbf322b7f144439b1a7068ad81c0c4a` | 242 | 3190-4591 |
+
 Stages, varbit 18314, and the line each arrives with (Quest Helper's steps agree):
 
 | Stage | When |
@@ -79,7 +127,7 @@ Stages, varbit 18314, and the line each arrives with (Quest Helper's steps agree
 | 10 | Navigate at the helm |
 | 12 | the player stops the boat at the wreck (sidepanel, tick 3300), ~6 tiles short of its root |
 | 14 | the explanation's last line, "*sigh*" |
-| 16 | washed ashore; Steve greets the player unprompted 4 ticks after the landing |
+| 16 | washed ashore, with the old cup now in the inventory; Steve greets the player unprompted 4 ticks after the landing |
 | 18 | Steve: "Aye! To be sure! This here is the finest establishment ..." |
 | 20 | Steve: "... go speak to Ribs instead ..." |
 | 22 | Ribs: "You should talk to Steve. He already put out a bounty ..." |
@@ -91,7 +139,7 @@ Stages, varbit 18314, and the line each arrives with (Quest Helper's steps agree
 | 36/38/40/42 | raft boarded, docked at Port Sarim, boarded with the crate, docked at the Pandemonium |
 | 44 | crate delivered at the ledger table; Old Grog (14976) appears at 3049,2968 |
 | 46 | Jim: "Don't mention it, mate." (starter log 31985 becomes 31986 in its slot) |
-| 48 | "Old Grog departs." (a message box held 4 ticks without its continue) |
+| 48 | 3 ticks after "Old Grog departs." (a message box held 4 ticks without its continue) |
 | 50 | complete |
 
 - **Tutorial ship deck** (rev 242): helm (4,6), mast 29505 (4,4), sails (4,5), hook (3,2) rotation 1;
@@ -118,9 +166,22 @@ Stages, varbit 18314, and the line each arrives with (Quest Helper's steps agree
   some salvaging".
 - **Older decks**: rev 231 had the hook at (3,4) and the sails at (4,4); rev 235 the hook at (3,2).
 - **Intro HUD**: interface 345 on overlay_hud, opened on boarding (and at the shipyard), closed at
-  Deploy (and at the shipyard portal). Clientscript 627 picks its text: 1 helm, 2 heading, 3 stop
-  (sails set, and after each lull), 5 trim (gust), 6 boost (trimmed), 12 stop here, 0 at arrival,
+  Deploy (and at the shipyard portal). Clientscript 627 picks its text: 1 helm (a tick after the
+  briefing's last line shows), 2 heading (with the crew's first line, a tick after the helm is taken), 3 stop
+  (sails set, and after each lull), 5 trim (gust), 6 boost (trimmed), 12 stop here, 0 a tick after the arrival,
   7 hook, then at the shipyard 8 saws, 9 hammers, 10 gangplank, 11 hotspot, -1 once built.
+- **Leaving a scene** (ours; no public recording does it): on the way into the pub and in Old Grog's dark a death, a
+  teleport or a logout ends the scene at once with the screen and controls back, and never moves the player or opens a
+  talk. What was already set stays: 16 with the cup, 48 once Old Grog has gone; before that he is still there at 46.
+- **Leaving a talk** (ours; no public recording does it): every line, menu and box of the quest ends when a teleport, a
+  death or another move takes its player away. What was already set stays; whoever comes back asks again. The shipyard
+  trip is part of Jim's talk and carries it on.
+- **Another chat** (ours; no public recording has one): the quest's talks are `scoped` transcripts, so their chatbox has an
+  owner. A talk or held scene whose chatbox is another's (a dialogue, a lone message or item box, a menu) ends on that
+  tick with the screen, the camera and the controls back, and leaves the other up. In Old Grog's dark he is then still
+  there at 46. Boarding, going ashore, the shipyard trip and Steve's shop don't happen behind one. Will's explanation at
+  the wreck waits for it to close. A click closes any chat, so one that is up on arrival was opened on the way: the hook, the
+  helm, the sails, the crates, the schematics and the quest's people then do nothing.
 - **Hint arrows** (varbit 14192 toggles round each): helm deck (4,5) west 70, sail cloth (4,3)
   south 250, hook (3,2) west 90; shipyard saws 2082,2720 centre 60, hammers 2082,2721 centre 60,
   gangplank 2087,2724 south 30, raft hotspot deck (3,2) centre 30.
@@ -150,8 +211,11 @@ Stages, varbit 18314, and the line each arrives with (Quest Helper's steps agree
   buildable before the quest is done (script 8807) and shows Jim providing its materials
   (scripts 8828, 8839). The build takes nothing from the inventory; "Junior Jim helpfully provides
   the materials required to build the cargo hold." is a game message, then Jim's line.
-- **Shipyard visit**: fade, Junior Jim (14973) at 2083,2724; the portal's Exit at stage 30 fades back
-  to the docks and Jim carries on from "Okay, looks like that's you all sorted, mate".
+- **Shipyard visit**: fade, Junior Jim (14973) at 2083,2724. His first line there is "Just use the gangplank over
+  there ..." for a player with a hammer and saw, else "You'll want to grab yourself some tools ...". At stage 30 the
+  portal's Exit and Jim's "Let's get back to the Pandemonium, shall we?" both fade back to the docks, to a random tile
+  within one of where the visit started, and Jim carries on there from "Okay, looks like that's you all sorted, mate"
+  (ef724086 ticks 1217-1223).
 - **Cutscene ticks** (1001910, 1001955, 1002185, 1002482; fades are `fade_overlay` cycles):
   - boarding: 0 fade out (15), 1 aboard, 2 fade in, 3 Will speaks.
   - Deploy: 0 fade out (50), 2 the set, 3 camera, 4 fade in, 6 "Right then, let's give this a go".
@@ -164,10 +228,21 @@ Stages, varbit 18314, and the line each arrives with (Quest Helper's steps agree
   - Old Grog: 0 fade out, 1 minimap off, 3 gone, 4 fade in and the box's continue.
   - During the salvage scene and Jim's shots `fov_clamp` (varbit 4606) is 3 and 4, and NPC and item menus
     are hidden.
+- **Chat heads**: a line's animation is its mood's first plus one for each row after the first, so the player's name
+  can change it ("Don't go getting grumpy on us now, ...": 569 on three rows in ef724086, 568 on two in a145a237).
 - **Item boxes**: the cup (shown, given), saw, hammer, log book (31985: given, updated), crate
-  (picked up, delivered), and Jim's tutorials: shipwright icon 32916, port task board 32913 with
+  (picked up, delivered), and Jim's tutorials: docking point 32914 with camera 3065,2985,360 to 3070,2987,60 and an
+  arrow at 3070,2987 west 30, shipwright icon 32916, port task board 32913 with
   camera 3063,2985,640 to 3058,2986,280 and an arrow at 3058,2986 centre 140, log 31986 with camera
   3042,2991,720 to 3046,2998,120 and an arrow at 3046,2997 north 110.
+- **Songs** (rsprox.com recordings above): boarding always starts Crest of a Wave, over whatever played on the dock (all
+  nine recordings), and unlocks it, High Seas and Jolly R for a player without them. The next song aboard was High Seas
+  (ef724086 tick 714, a1752229 tick 4151, 969d5633 tick 774, 794d75e1 tick 1863, 7923a6ab tick 3436, ece7460b tick
+  13607), Sea Shanty 2 (a145a237 tick 722, 8019e241 tick 1554) or Jolly R (ebbf322b tick 3426). It goes on in the
+  salvage set and stops at the push. The Wiki's list has Sea Shanty, which no recorded boarding unlocks.
+- **Completion scroll** (ef724086 tick 1860, the same in the other three read whole): item 31337 at zoom 400 and position
+  77,127, then "1 Quest Point", "Access to the Sailing skill", "Access to the Pandemonium", "A raft", "300 Sailing XP",
+  "25 Sawmill coupons". Jingle 152 ("quest complete 1") in all nine recordings.
 - **Rewards**: Jim puts the two repair kits (31964) in the raft's cargo hold with varbit 18316 when
   he says so (the hold later holds just the kits); the completion adds the 25 sawmill coupons. On live
   the spyglass the Wiki lists comes from Chartin' Charles McAtless ("Charles thrusts a spyglass into

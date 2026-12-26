@@ -25,7 +25,6 @@ normal worlds, revision 243. How an exchange is drawn is in [oaknock-exchanger.m
   7b489d53's at ticks 13306 and 13348, one after the other. In 5 (0854cee5 2217, 2299; 7f956b11 10054, 10454, 11659) the talk ends
   without them. Those players held 99 to 119 points of discs, but so did players he gave more to (7b489d53 13348 with 100,
   13727 with 117), so what makes him stop is not known, and here he never does.
-- What live sends on those ticks and is not sent here: the `busy` varbit (12393), the recent-quest varps 6230 to 6234 (dcbee996 1901 and
-  2286, 458c9b60 2263 and 2617, 0854cee5 2368 and 2708), the working varps of the exchange's draw, and the coin
+- What live sends on those ticks and is not sent here: the `busy` varbit (12393), the working varps of the exchange's draw, and the coin
   model in the hand being cleared by the server (the client's own script follows varp 856 here).
 - No public recording shows a wrong disc, an empty slot or a button pressed without a disc; those stay as they were.

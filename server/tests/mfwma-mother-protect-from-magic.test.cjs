@@ -72,6 +72,14 @@ test("with the fire out Mother is his Protect from Magic form: magic does nothin
   assert.equal(dealt(t, p, mother, CombatType.RANGED), 10);
 });
 
+// Wiki (Mother; the quest's page): with the Fire of Domination lit he is immune to any damage. Don't Know What's death leads up to him, and
+// Quest Helper shows the buckets, the water and the fire only while he is there. Putting it out: weiss-shore-cave.test.cjs.
+test("Mother waits in his hall while the fire burns, unhurt by anything", (t) => {
+  const p = loggedInAt(t, 160, 2868, 3933, 0);
+  const lit = spawned(8428, p);
+  for (const type of [CombatType.MELEE, CombatType.RANGED, CombatType.MAGIC]) assert.equal(dealt(t, p, lit, type), 0);
+});
+
 test("killing that Mother finishes the fight", (t) => {
   const p = loggedInAt(t, 170, 2873, 3934, 0);
   const mother = spawned(8430, p);

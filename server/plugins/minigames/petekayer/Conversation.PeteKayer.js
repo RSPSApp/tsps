@@ -1,12 +1,13 @@
 /**
  * Pete in the Ferox Enclave (pvptut_tutor), in the words of Transcript:Pete Kayer: who he is, once; after that straight
- * to the options, which open his menu. Information hands out what finished challenges left (Completion). Bowman67, whom
- * he kills to prove his skills, is the cache's own NPC (pvptut_npc_to_kill_1).
+ * to the options, which open his menu. Information opens the load-outs and hands out what finished challenges left.
+ * Bowman67, whom he kills to prove his skills, is the cache's own NPC (pvptut_npc_to_kill_1).
  */
 const TRANSCRIPTS = require("../../../data/definitions/npc-dialogues.json");
 const Common = require("./Common.PeteKayer");
 const Completion = require("./Completion.PeteKayer");
 const Menu = require("./Menu.PeteKayer");
+const Loadouts = require("./Loadouts.PeteKayer");
 
 const { data } = Common;
 const { outside } = data;
@@ -21,7 +22,8 @@ const VARIANT = {
   overhead: "overhead-dialogue",
 };
 const FIRST_QUESTION = "Can you teach me?";
-const MENU_TARGET = "PvP Challenges";
+/** What the transcript says opens, and what opens it. */
+const WINDOWS = { "PvP Challenges": Menu.open, "Loadout customisation": Loadouts.open };
 const SHOW = /^Pete kills Bowman67/;
 const HANDED_OVER = /^You receive /;
 
@@ -56,10 +58,10 @@ function onAction(event) {
     // The transcript lists every challenge's supplies: what is due comes at the first of its lines, and ends the talk.
     Completion.claim(player);
     event.end = true;
-  } else if (event.action === "open_interface" && event.target === MENU_TARGET) {
+  } else if (event.action === "open_interface" && WINDOWS[event.target]) {
     event.handled = true;
     event.end = true;
-    openMenuNext(player);
+    openNext(player, WINDOWS[event.target]);
   } else if (SHOW.test(event.text ?? "")) {
     event.wait = (resume) => showOff(player, event.npc, resume);
   }
@@ -70,12 +72,12 @@ function stillListening(player, at) {
   return player.isRegistered() && player.getLocation().equals(at) && !player.busy() && !player.getPacketSender().hasModalInterface();
 }
 
-/** A conversation closes every window as it ends, so the menu follows a tick later. */
-function openMenuNext(player) {
+/** A conversation closes every window as it ends, so the one he opens follows a tick later. */
+function openNext(player, open) {
   const { CountdownTask, TaskManager } = Common.core;
   const at = player.getLocation().clone();
   TaskManager.submit(new CountdownTask(player, 1, () => {
-    if (stillListening(player, at)) Menu.open(player);
+    if (stillListening(player, at)) open(player);
   }));
 }
 

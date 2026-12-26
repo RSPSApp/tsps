@@ -1423,6 +1423,7 @@ function registerPlugin(file, api = {}) {
     onPlayerLogin: (handler) => { hooks.login = handler; },
     onPlayerLogout: (handler) => { hooks.logout = handler; },
     onServerStartup: (handler) => { hooks.startup = handler; },
+    onServerShutdown: () => {},
     spawnNpc: (definition) => { hooks.spawned = definition; return null; },
     removeNpc: () => {},
     sendMultiChatboxPrompt: (_player, title, ...pairs) => { hooks.prompt = { title, pairs }; },

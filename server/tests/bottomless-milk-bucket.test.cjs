@@ -342,6 +342,9 @@ test('quests take one use: holds/spend events, Gertrude\'s Cat on Fluffs', () =>
   const holds = { player: p, type: I.BUCKET_OF_MILK, holds: false };
   hooks.events['bottomless-milk:holds'][0](holds);
   assert.equal(holds.holds, true);
+  assert.equal(holds.uses, 2, 'and how many uses');
+  const named = (item) => { const event = { player: p, type: I.BUCKET_OF_MILK, item, holds: false }; hooks.events['bottomless-milk:holds'][0](event); return [event.holds, event.uses]; };
+  assert.deepEqual([named(bucketIn(p)), named({})], [[true, 2], [false, undefined]], 'a named bucket is counted alone');
   const cure = { player: p, type: I.HANGOVER_CURE, holds: false };
   hooks.events['bottomless-milk:holds'][0](cure);
   assert.equal(cure.holds, false, 'regular milk is not a hangover cure');

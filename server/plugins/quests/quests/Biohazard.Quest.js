@@ -1701,6 +1701,7 @@ module.exports = function registerBiohazardQuest(api) {
     scrollItemZoom: SCROLL_DISTILLATOR_ZOOM,
     scrollItemPosition: SCROLL_DISTILLATOR_POSITION,
     completionJingleId: COMPLETION_JINGLE,
+    completionJingleLengthMs: 6325,
     buildJournal,
     onReward: grantReward,
   });

@@ -18,6 +18,19 @@ A fresh account played the whole quest, 0 to 50, against a full revision 242 RSP
 were checked: the capture's (below The Heart of Darkness's requirements) natively, the Wiki's
 (meeting them) from a stage 48 checkpoint.
 
+## Recordings
+
+Public recordings of the quest, all normal worlds. The first is on rsprox.net, the others on rsprox.com; the ticks below
+name a recording by its first eight characters.
+
+| Recording | Date | Revision | Started | Completed |
+| --- | --- | --- | --- | --- |
+| 1695 | 2024-10-30 | 226 | t485 | t2411 |
+| 5cf2495e74c0457eb4f75c17825d697f | 2026-10-26 | 241 | before it begins | t14569 |
+| 7c529e18b1744143a8164121b6fd38dc | 2026-12-10 | 243 | t247 | t2746 |
+| c01f812a6820446b8548e7fba08ddf07 | 2026-12-13 | 243 | t547 | t3175 |
+| f767aa458f0b47af80738e5efb4eedd6 | 2026-12-21 | 243 | t7589 | t10288 |
+
 ## What live does (RSProx capture, revision 242, 2026-11-09)
 
 - **Stages** are `vmq2` 9649, 0 to 50 in steps of 2, on the ticks the plugin keys them to; the
@@ -66,6 +79,82 @@ were checked: the capture's (below The Heart of Darkness's requirements) nativel
 - **fixed** The scenes played as private areas on the real map; they are instances.
 - **fixed** The crypt gate played and unlocked "A Matter of Intrigue"; the judgement does, and
   each scene plays its captured track (QuestScenes `rules.musicTrack` through `getMusicTrack`).
+- **fixed** The first talk moves the stage from 2 to 4 with the player's "Okay. Guess I should get going then.", not with
+  Furia's directions before it (7c529e18 t275-277, c01f812a t577-581).
+- **fixed** The completion plays jingle 154 (it was 238) and the scroll shows the crest at live's zoom (400) and place
+  (78,128) (7c529e18 t2746). Open, shared code: on that tick live also runs the script 4871.
+  What every quest's end has besides is in [quest-completion.md](../../quest-completion.md).
+- **fixed** The errands' sounds and animations: the citizen's pocket (881 with 2581, 7c529e18 t787, c01f812a t1124), the
+  crypt gate (71, 7c529e18 t423, c01f812a t730) and Velam's chest, which the player opens (536, sound 52) a tick before
+  the letter is found (sound 51), shut again two ticks later (7c529e18 t1617-1620). Ours: a player no longer beside the
+  chest on that tick gets nothing.
+- **fixed** Velam's execution is heard: the swing (2500) with Ennius's strike, and a tick later the blow and the fall
+  (1979, 512) (7c529e18 t1749-1750).
+- **fixed** Mezan comes for the player a tick after the arena loads; he used to wait for the first blow. The boss health
+  bar shows him from the fourth tick until the fade as he falls (7c529e18 t1329-1333, t1409). He calls on a protection
+  prayer, now heard (2675 against magic, 2676 against melee, 2677 against ranged), one tick after the fourth blow in a
+  style lands (7c529e18 t1355, t1382, f767aa45 t8715); before, a tick after the swing, so the prayer blocked that blow.
+  A miss counts (f767aa45 t8714), a splash does not (c01f812a t1764). Beaten by the fourth blow, he still calls and
+  raises no prayer (7c529e18 t1408, c01f812a t1801, f767aa45 t8736); by an earlier one, he does not (5cf2495e
+  t12525-12527). His last word before the match goes with the fade (7c529e18 t1327). The win comes on the second tick
+  after his fall (t1409). Ours (no public recording): a player who dies before that tick has none, and one who dies,
+  teleports or is moved after it keeps it and hears his words when they next speak to him. Open: as he falls live also runs
+  the script 5931, turns his options off and sets his level to 81.
+- **fixed** Back in the lobby the player goes up to Mezan as he speaks, wherever he has walked: with him on 1805,9521, a tile
+  from 1803,9521 to 1804,9521 on the tick of his first line (f767aa45 t8743, c01f812a t1809); with him on 1803,9520 or
+  1803,9522 they are beside him and stay (7c529e18 t1415, 5cf2495e t12533). They stood still, on his own tile at times
+  (#5738). Inferred: the way to his other tiles.
+- **fixed** The battle at the Teomat is ordinary combat. Before, scripted pairs traded blows that always hurt, from the
+  fourth tick on, and the guards never fell. Now the cultists strike as the screen comes back, two ticks after the copy
+  loads, and the allies answer two ticks later (7c529e18 t2558-2562); hits can miss; guards have 28 hitpoints, Itzla 80
+  and cultists 25 (cache, and the recordings' bars); a guard can fall (7c529e18 t2634, t2663, c01f812a t3016, f767aa45
+  t10179, 5cf2495e t14427); a cultist the player hits turns on them (7c529e18 t2599). A fighter whose opponent fell takes
+  another two ticks later, as in 34 of the 51 waits in the four rsprox.com recordings (the others take three to twelve).
+  The guards keep the cache's melee defence bonuses, which are 0, so a cultist hurts one on about 40% of blows here, against
+  97 of 329 (29%) in the four rsprox.com recordings; no source gives them armour. Inferred: an even choice of the next
+  opponent, and that Itzla never falls (no public recording brings him near it).
+- **fixed** Four Neltas of Ralos and one of Ranul (13265, 13266, 13270, 13271, 13276) walk about the Teomat during the
+  attack, up to five tiles from where they start, without options (7c529e18 t2559, c01f812a t2968, f767aa45 t10107, 5cf2495e
+  t14355, rsprox.net 1695 t2317); they were missing.
+- **fixed** In the aftermath the player and Itzla walk up to Servius as the screen comes back: the player from 1447,3173 to
+  1451,3173, then turns to him, and Itzla from 1453,3177 to 1453,3174, a tile a tick (7c529e18 t2703-2707, c01f812a
+  t3123-3127, f767aa45 t10212-10216, 5cf2495e t14497-14501, 1695 t2389-2392). Both stood still. Ours:
+  a player who dies, teleports or is moved during the battle or its aftermath stays where that takes them, and goes on by speaking to Itzla.
+- **fixed** A player who dies, teleports, logs out or is moved during any of the scenes, or while the pocket, the chest or
+  Renu's feed takes its ticks, stays where that takes them, free, with the screen back and no box left up, and speaks to the
+  same person to go on. What the scene or errand had already given stays given; nothing more comes. Before, the scene could
+  carry them off, speak to them there or leave its box up, and the aftermath's last lines, continued from anywhere,
+  completed the quest. A step away from Renu while she eats, or the feed dropped, leaves her to feed again. No line, box or
+  menu of the quest's talks goes on for a player moved away from it: Itzla's offer of The Heart of Darkness could be
+  taken from anywhere. Ours (no public recording).
+- **fixed** While a scene holds the player, Escape, the run orb, the side tabs and the world do nothing. Each closed the open
+  line, and in the judgement and the aftermath the player stayed there until a relog. A line closed with nothing in its
+  place comes again. Ours (no public recording), as in the other quests' scenes (`holdSceneClicks`).
+- **fixed** A scene knows its own box and lines. Another dialogue in their place ends it where the player stands, gives
+  nothing more and leaves that dialogue alone; they go on by speaking to the same person. It ends the wait before the match
+  and the battle too, and the pocket, the chest and Renu's feed. The way out of either fight waits for such a dialogue to be
+  closed (a level gained by the last blow); Mezan's win does not. A chat that opens as the player walks up to the Prince or Metzli
+  for the battle or the aftermath, to Renu, the citizen or a chest is left alone too: nothing starts until they click again.
+  Before, the scene went on behind it and wrote over it.
+  Ours (no public recording).
+- **open** In the battle live also plays the fight's area sounds for the pairs around the player.
+- **fixed** In the talks two knights share, each speaks with their own face (Arrun and Claudia at the bazaar, 7c529e18
+  t742-802; Velam and Azali at the pub, t1069-1116), and Velam with his at the judgement (t1729-1743). Before, the pair
+  shared the face of the one spoken to and Velam had a stranger's.
+- **fixed** Servius stands beside Itzla at the Teomat, facing north, until the attack (multi-NPC 13382 at 1453,3172, shown
+  at stages 24 to 44; 7c529e18 t2269); he was missing. Metzli at the temple and at the Teomat, Nel and Mezan walk about;
+  they stood still. Tiles, and which way those who stand still face: `server/tests/twilights-promise-walks.test.cjs`.
+- **fixed** 282 lines of the quest's page (the player, the twins, Metzli, Itzla, Servius, the knights, Regulus and the
+  aftermath's guard) carry the chat animation the recordings send with them; the five recordings agree on every line but
+  one (Furia's "Arrun and Claudia should be at the bazaar...", 590 in 1695 and 591 since). The player's "So you'll return
+  to the palace now?" is 554 to Arrun and Claudia and 567 to Mezan. The page's other lines (repeat talks, lost items, the
+  talk after the quest) keep the default head. "Yes please." and "Then we will depart at once." are recorded on Regulus's
+  first trip (rsprox.com 8904ca5819b044e3a71bbc038469772a t163-166).
+- **open** Wording: the newest recording has a new ending for a player who meets The Heart of Darkness's requirements ("No
+  doubt mother will quickly learn about what happened here. While we wait to hear from her, I've already been thinking
+  about a potential plan...", f767aa45 t10263-10288), which completes on the continue after its last line and sets
+  `vmq3_itzla_start_dialogue` 16751 to 1, and "any Old Ones around" in Metzli's talk (t10066). The three older ones have
+  the Wiki's words. The words are generated data (osrsreboxed-db).
 
 ## Runs
 

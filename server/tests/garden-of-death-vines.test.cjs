@@ -1,5 +1,5 @@
 // Run after `yarn build`: node --test tests/garden-of-death-vines.test.cjs
-// The Garden of Death: squeezing through the cut vines, against public rsprox.com recordings.
+// The Garden of Death: cutting the vines and squeezing through them, against public rsprox.com recordings.
 // Real packets, plugins, cache and map (tests/quest-capture-harness.cjs).
 const assert = require("node:assert/strict");
 const { test, before, after } = require("node:test");
@@ -33,8 +33,8 @@ before(async () => {
 });
 after(() => h.teardown());
 
-function actor(t, at) {
-  const f = h.actor(t, { stage: 24, at: [...at, 0], done: [] });
+function actor(t, at, stage = 24) {
+  const f = h.actor(t, { stage, at: [...at, 0], done: [] });
   for (let i = 0; i < 10 && f.player.busy(); i++) h.tick(f);
   h.ticks(f, 3);
   f.calls.length = f.animations.length = 0;
@@ -155,4 +155,20 @@ test("gone before or during the squeeze: nothing follows the player", async (t) 
     // The logout itself clears the varbit; nothing is sent after it.
     assert.deepEqual(busy(f, began).filter(([tick]) => tick > 1), how === "logout" ? [] : [[3, 0]], how);
   }
+});
+
+// 68af9cfd t7318-7321, 55232d01 t726-729, 25ba13c3 t3932-3935: the cutting ends with the line, where it would go on for 14 ticks.
+test("cutting the vines ends with the line, three ticks in", async (t) => {
+  const f = actor(t, NORTH, 22);
+  f.player.getInventory().adds(core.ItemIdentifiers.SECATEURS, 1);
+  await click(f, VINES);
+  let line = null;
+  for (let i = 0; i < 8; i++) {
+    h.tick(f);
+    if (line === null && h.shown(f)?.text === "You cut through the vines.") line = f.tick;
+  }
+  assert.deepEqual(f.animations.map(({ id }) => id), [2275, core.Animation.DEFAULT_RESET_ANIMATION.getId()]);
+  assert.equal(f.animations[1].tick - f.animations[0].tick, 3);
+  assert.equal(line, f.animations[1].tick, "with the line");
+  assert.equal(h.stage(f), 24);
 });

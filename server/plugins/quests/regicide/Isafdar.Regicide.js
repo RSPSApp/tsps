@@ -524,13 +524,16 @@ function register(api, common, talk) {
     const sizeY = definition?.getSizeY?.() ?? 1;
     const width = face % 2 === 0 ? sizeX : sizeY;
     const height = face % 2 === 0 ? sizeY : sizeX;
-    // Along the sticks' long side (t4272: three tiles x 2235-2237, crossed from 2238).
-    let first, beyond, dir;
-    if (width >= height) {
-      if (px >= location.x + width) { first = [location.x + width - 1, py]; beyond = [location.x - 1, py]; dir = "west"; }
-      else { first = [location.x, py]; beyond = [location.x + width, py]; dir = "east"; }
-    } else if (py >= location.y + height) { first = [px, location.y + height - 1]; beyond = [px, location.y - 1]; dir = "south"; }
-    else { first = [px, location.y]; beyond = [px, location.y + height]; dir = "north"; }
+    // Along the sticks' long side (t4272: three tiles x 2235-2237, crossed from 2238), towards the end further off.
+    const alongX = width >= height;
+    const [near, length, at] = alongX ? [location.x, width, px] : [location.y, height, py];
+    const forward = at < near + length - 1;
+    const tile = (v) => (alongX ? [v, py] : [px, v]);
+    const first = tile(forward ? near : near + length - 1);
+    // Trees stand against two of them (2203,3169 and 2278,3163): the crossing ends on the sticks' own last tile there.
+    const past = forward ? near + length : near - 1;
+    const beyond = api.core.RegionManager.blocked(new Location(...tile(past), z), null) ? tile(past + (forward ? -1 : 1)) : tile(past);
+    const dir = alongX ? (forward ? "east" : "west") : (forward ? "north" : "south");
     if (Math.random() < chance(agility(player), 30, 155)) {
       const path = [];
       for (let step = 1, [x, y] = [px, py]; step <= 8 && (x !== beyond[0] || y !== beyond[1]); step++) {

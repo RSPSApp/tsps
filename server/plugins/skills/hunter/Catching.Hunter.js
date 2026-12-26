@@ -259,14 +259,18 @@ function missFlight(from, to, player, arrival) {
   return returnCycles;
 }
 
-/** Wiki (Falconry): bones and fur always, plus a raw dashing kebbit from the dashing kebbit. */
+/**
+ * Wiki (Falconry): fur and bones always, plus a raw dashing kebbit from the dashing kebbit. In that order, so the last
+ * free slot takes the fur (rsprox.com 00650d2d t5164, t5191).
+ */
 function prey(def) {
-  return [H.core.ItemIdentifiers.BONES, def.fur, ...(def.meat === null ? [] : [def.meat])].map(itemId => ({ itemId, amount: 1, noted: false }));
+  return [def.fur, H.core.ItemIdentifiers.BONES, ...(def.meat === null ? [] : [def.meat])].map(itemId => ({ itemId, amount: 1, noted: false }));
 }
 
 /**
  * Wiki (Falconry, "Full inventory"): what doesn't fit is discarded, not dropped, and the falcon is
  * retrieved all the same. A bonecrusher takes the bones through `npc-drops:generated`, as for a kill.
+ * "Furs are only discarded if both the player's fur pouch and inventory are full" (19 August 2026).
  */
 function collect(player, npc, def) {
   const generated = { player, npc, npcId: def.npc, drops: prey(def), handled: false };
@@ -274,9 +278,17 @@ function collect(player, npc, def) {
   if (generated.handled) return true;
   let fur = false;
   for (const drop of generated.drops) {
-    if (catchExchange(player, [], [[drop.itemId, drop.amount]]) && drop.itemId === def.fur) fur = true;
+    const given = catchExchange(player, [], [[drop.itemId, drop.amount]]);
+    if (drop.itemId === def.fur && (given || pouchTakes(player, drop))) fur = true;
   }
   return fur;
+}
+
+/** An open fur pouch takes a fur the inventory has no room for. */
+function pouchTakes(player, { itemId, amount }) {
+  const request = { player, itemId, amount, stored: 0, skill: H.core.Skill.HUNTER };
+  H.api.emitCustomEvent("storage:gather", request);
+  return request.stored > 0;
 }
 
 function retrieve({ player, npc }) {

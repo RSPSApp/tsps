@@ -2492,8 +2492,12 @@ test('Prison Pete: balloon shapes by varbit, lever model, keys, barriers, exit, 
   assert.equal(flags.size, 0, 'clipping is restored with the session');
   assert.ok(p.location.equals(new Location(3222, 3222, 0)), 'the pair escape to the return tile');
   const rewardsBefore = p.rewards.length;
+  t.mock.method(Math, 'random', () => 0.9999); // the table's last reward
   h.ticks(3);
+  t.mock.restoreAll();
   assert.equal(p.rewards.length, rewardsBefore + 1);
+  assert.deepEqual([p.rewards.at(-1), p.rewardItems.at(-1).getAmount()], [1885, 2],
+    'two ugthanki kebabs, not the smelling ones (1883)');
   assert.equal(pageTexts(p)[0], 'Thanks a lot for your help! Here, have a present:');
 });
 

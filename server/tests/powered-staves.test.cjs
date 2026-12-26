@@ -27,6 +27,7 @@ function register(plugin, pluginCore = core) {
   }]);
   plugin.register({
     core: pluginCore,
+    persistAttribute() {},
     registerCombatMethodResolver: (resolver) => hooks.resolvers.push(resolver),
     registerCombatSpecial: (special) => hooks.specials.push(special),
     onCustomEvent: (name, handler) => hooks.events.set(name, [...(hooks.events.get(name) ?? []), handler]),

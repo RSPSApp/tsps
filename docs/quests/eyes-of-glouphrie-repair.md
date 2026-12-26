@@ -18,7 +18,6 @@ From four public rsprox.com recordings on normal worlds, revision 243, which agr
   machine's new state. The player is held: walk clicks in dcbee996 and 458c9b60 change nothing.
 - **Inferred:** the exchanger, which shows Repair while it is broken, answers like the machine; a teleport is refused while the
   player is held; one rune of a larger stack is ground into the next free slot.
-- What live sends on those ticks and is not sent here: the `busy` varbit (12393), set while the player is held, and the recent-quest varp
-  6230, twice at each of dcbee996 1612 and 1648 (458c9b60 2084 and 2123, 0854cee5 2055 and 2071). The machine's numbers, in varps 844
+- What live sends on those ticks and is not sent here: the `busy` varbit (12393), set while the player is held. The machine's numbers, in varps 844
   and 845 on 1648, are sent: see [the panels](eyes-of-glouphrie-panel.md).
 - What is said when a part or a tool is missing is in no public recording; those lines stay as the Wiki has them.

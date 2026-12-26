@@ -7,6 +7,7 @@
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
+require("./helpers/clean-hook-log.cjs");
 require("../dist/Server").Server.installProductionPathResolver();
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { PluginManager: PM } = require("../dist/plugins/PluginManager");
@@ -42,7 +43,7 @@ async function menu(f) {
   return [];
 }
 
-/** Talks to Sanfew after Eadgar's Ruse and opens "Ask general questions." */
+/** Talks to Sanfew after Eadgar's Ruse and reads his menu */
 async function generalQuestions(t, name, goutweed) {
   const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
   const p = new Player(new PlayerSession(channel));
@@ -58,10 +59,7 @@ async function generalQuestions(t, name, goutweed) {
   const npc = core.NPC.create(core.NpcIdentifiers.SANFEW, new core.Location(2899, 3430, 1));
   PM.emitCustomEvent("npc-dialogue:start", { player: p, npc, npcId: core.NpcIdentifiers.SANFEW, handled: false });
   const f = { p, c };
-  const first = await menu(f);
-  const general = first.indexOf("Ask general questions.");
-  assert.ok(general >= 0, `Sanfew's first menu: ${JSON.stringify(first)}`);
-  await resume(f, general + 1);
+  // Nothing to choose first: his serum is only asked about once Zogre Flesh Eaters is started.
   return { f, options: await menu(f) };
 }
 

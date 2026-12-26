@@ -3,7 +3,8 @@
  * comments are its own. The words are the Wiki's transcript pages (Script.TheFeud.js), and what the recording never
  * chose follows the Wiki alone. "Ours" marks the few answers neither gives.
  */
-const { startTranscript, questStartMessage, giveReward } = require("../QuestRuntime");
+const { questStartMessage, giveReward } = require("../QuestRuntime");
+const { ownsAnywhere, amountAnywhere } = require("../OwnedItems.Quests");
 const { STAGE, GANG, URCHIN } = require("./State.TheFeud");
 const S = require("./Script.TheFeud");
 
@@ -22,15 +23,13 @@ const JUNK_SALE = Object.freeze({ type: "action", action: "receive", text: "a ra
 
 module.exports = function createTalk(api, ids, state, script, hooks) {
   const { NPC, ITEM } = ids;
-  const { Skill, Equipment, ItemIdentifiers } = api.core;
+  const { Skill, ItemIdentifiers } = api.core;
   const { variant, branches, play } = script;
 
   const stageOf = (player) => state.getStage(player);
   const carried = (player, id) => player.getInventory().getAmount(id);
   const has = (player, id, amount = 1) => carried(player, id) >= amount;
-  const worn = (player, slot) => player.getEquipment().getItems()[slot]?.getId?.() ?? -1;
-  /** Carried, worn or in any bank tab. */
-  const owns = (player, id) => api.core.Bank.owns(player, id);
+  const owns = (player, id) => ownsAnywhere(api, player, id);
   const free = (player) => player.getInventory().getFreeSlots();
   const take = (player, id, amount = 1) => player.getInventory().deleteNumber(id, amount);
   const give = (player, id, amount = 1) => giveReward(player, id, amount);
@@ -98,7 +97,9 @@ module.exports = function createTalk(api, ids, state, script, hooks) {
     return [
       ...talk,
       npcSays("I have my reasons for not trading in Pollnivneach."),
-      playerSays("No, now hang on, this seems to me like one of the strangest quests I have ever been involved with. I can't believe that a businessman of your standing wouldn't know of a competitor, especially if that competitor was your own nephew!"),
+      // One line over two chatboxes, played as two: NpcDialogues turns a page without asking whether the talk is still on.
+      playerSays("No, now hang on, this seems to me like one of the strangest quests I have ever been involved with. I can't believe that a businessman of your standing wouldn't know of a competitor, especially if that competitor was"),
+      playerSays("your own nephew!"),
       playerSays("So why did you really send me to Pollnivneach? Was it out of concern for the townspeople? I doubt it, you'd sell your grandmother if you could get a good price for her. What was the real reason?"),
       npcSays("You wound me! Is it so hard to believe that this old man has a heart?"),
       playerSays("Surely you didn't do all this to sell me a fake beard and headpiece."),
@@ -150,7 +151,7 @@ module.exports = function createTalk(api, ids, state, script, hooks) {
     if (stageOf(player) !== STAGE.STARTED) return play(event, variant("when-using-a-beer-on-drunken-ali", "Drunken Ali"));
     const drunk = Math.min(state.get(player, "drink"), BEERS.length - 1);
     const steps = variant(BEERS[drunk]);
-    const last = drunk === 2 ? "Anyway, is there any chance" : "I'd tell you more";
+    const last = drunk === 2 ? "What do you think?" : "I'd tell you more"; // t30182 of rsprox.com 32902c15 for the third
     return play(event, ahead(steps, last, run((who) => {
       if (state.get(who, "drink") === drunk) state.set(who, "drink", drunk + 1);
       if (drunk === 2) state.advance(who, STAGE.STARTED, STAGE.GANGS_KNOWN);
@@ -285,7 +286,7 @@ module.exports = function createTalk(api, ids, state, script, hooks) {
     const said = steps.filter((step) => typeof step.player === "string");
     return { text, steps: [...said, pick((player) => {
       const given = state.get(player, "compGangs") === 0 ? 0 : 1;
-      const missing = 2 - given - carried(player, ITEM.RECEIPT);
+      const missing = 2 - given - amountAnywhere(api, player, ITEM.RECEIPT);
       if (missing <= 0) return branchOf(steps, "46-_RR");
       if (free(player) < missing) return branchOf(steps, "TLlnSM");
       for (let n = 0; n < missing; n++) player.getInventory().adds(ITEM.RECEIPT, 1);
@@ -399,7 +400,8 @@ module.exports = function createTalk(api, ids, state, script, hooks) {
         if ((heard | gang) !== GANG.BOTH) return [];
         state.setStage(player, STAGE.CAMELS_WANTED);
       } // heard again he has the same idea (t1202)
-      return [playerSays("Maybe if I got both gangs a camel, I could use the mutual goodwill to find out what happened to Ali's nephew.")];
+      // After the bandit it is "goodwill" (rsprox.com 92150fad, t944; 9f684417, t937), after the thug "good will" (rsprox.com 32902c15, t30380).
+      return [playerSays(`Maybe if I got both gangs a camel, I could use the mutual ${gang === GANG.BANDITS ? "goodwill" : "good will"} to find out what happened to Ali's nephew.`)];
     })]);
   }
 
@@ -510,7 +512,7 @@ module.exports = function createTalk(api, ids, state, script, hooks) {
   function operatorBlackjack() {
     const steps = variant("pickpocketing-part-three-talking-to-ali-the-operator");
     const judge = pick((player) => {
-      if (has(player, ITEM.OAK_BLACKJACK) || worn(player, Equipment.WEAPON_SLOT) === ITEM.OAK_BLACKJACK) return branchOf(steps, "Xi_BRp");
+      if (owns(player, ITEM.OAK_BLACKJACK)) return branchOf(steps, "Xi_BRp");
       if (free(player) < 1) {
         return branchOf(steps, "KY4SjA").map((step) => (step.type === "message" ? statement(step.text) : step));
       }
@@ -564,8 +566,9 @@ module.exports = function createTalk(api, ids, state, script, hooks) {
       return [statement("You hand Ali the Operator the jewels."), ...jobSteps(job)];
     })];
   }
+  /** The line is in two boxes (rsprox.com 32902c15, t31620 and t31623; 286705da, t388 and t391; fbaa54ea, t2320 and t2323). */
   const jobSteps = (job) => ahead(job.filter((step) => step.type !== "message"), "Aw! You can count on me",
-    advance(STAGE.JEWELS, STAGE.TRAITOR), playerSays("You can count on me to find out."));
+    advance(STAGE.JEWELS, STAGE.TRAITOR), playerSays("You can count on me to find out."), playerSays("You can count on me to find out."));
 
   function operator(event) {
     const { player } = event;
@@ -600,6 +603,13 @@ module.exports = function createTalk(api, ids, state, script, hooks) {
   // ---------------------------------------------------------------------------------------- Ali the Hag
 
   const HAG_PLAN = "planning-a-murder-talking-to-ali-the-hag";
+  const handSnake = () => replace(variant("planning-a-murder-talking-to-ali-the-hag-with-a-snake-basket-full"), { nEt0jL: (step) => [pick((who) => {
+    if (stageOf(who) !== STAGE.POISON || !has(who, ITEM.BASKET_FULL)) return [END];
+    take(who, ITEM.BASKET_FULL);
+    state.setStage(who, STAGE.SNAKE_GIVEN);
+    state.set(who, "hagList", 2);
+    return [statement(step.text)];
+  })] });
   function hag(event) {
     const { player } = event;
     const stage = stageOf(player);
@@ -607,19 +617,17 @@ module.exports = function createTalk(api, ids, state, script, hooks) {
     if (stage < STAGE.POISON) return play(event, intro);
     if (stage === STAGE.POISON) {
       if (state.get(player, "hagList") === 0) {
-        const plan = ahead(variant(HAG_PLAN), "Sheesh! You'd make", setField("hagList", 1));
+        const plan = [...ahead(variant(HAG_PLAN), "Sheesh! You'd make", setField("hagList", 1)), pick((who) => (!has(who, ITEM.BASKET_FULL) ? [] : [
+          playerSays("Well then, I'm one step ahead of you, I have a venomous snake right here."),
+          npcSays("You're not as useless as I thought. Hand it over!"),
+          ...from(handSnake(), "I have the snake."),
+        ]))]; // rsprox.com 32902c15, t32476
         // Not met before: the first half of her usual greeting comes first (t3608-3631).
         return play(event, state.get(player, "metWitch") ? plan
           : [...before(intro, "Now what do you want"), setField("metWitch", 1), ...from(plan, "Now what do you want")]);
       }
       if (!has(player, ITEM.BASKET_FULL)) return play(event, variant("planning-a-murder-talking-to-ali-the-hag-again"));
-      return play(event, replace(variant("planning-a-murder-talking-to-ali-the-hag-with-a-snake-basket-full"), { nEt0jL: (step) => [pick((who) => {
-        if (stageOf(who) !== STAGE.POISON || !has(who, ITEM.BASKET_FULL)) return [END];
-        take(who, ITEM.BASKET_FULL);
-        state.setStage(who, STAGE.SNAKE_GIVEN);
-        state.set(who, "hagList", 2);
-        return [statement(step.text)];
-      })] }));
+      return play(event, handSnake());
     }
     if (stage === STAGE.SNAKE_GIVEN) {
       if (!has(player, ITEM.DUNG)) return play(event, variant("planning-a-murder-talking-to-ali-the-hag-again-2"));
@@ -634,9 +642,9 @@ module.exports = function createTalk(api, ids, state, script, hooks) {
     if (stage === STAGE.POISON_MADE) {
       const steps = variant("the-end-of-traitorous-ali-talking-to-ali-the-hag");
       return play(event, [...steps.slice(0, steps.findIndex((step) => step.type === "condition")), pick((who) => {
-        if (has(who, ITEM.POISON)) return branchOf(steps, "PJBV8l");
+        if (owns(who, ITEM.POISON)) return branchOf(steps, "PJBV8l");
         const lost = branchOf(steps, "AM3jTo").filter((step) => step.type !== "action");
-        return [...lost.slice(0, -1), run((w) => { if (!has(w, ITEM.POISON)) give(w, ITEM.POISON); }), lost.at(-1)];
+        return [...lost.slice(0, -1), run((w) => { if (!owns(w, ITEM.POISON)) give(w, ITEM.POISON); }), lost.at(-1)];
       })]);
     }
     if (stage >= STAGE.COMPLETE && !state.get(player, "witchBothered")) {
@@ -732,7 +740,7 @@ module.exports = function createTalk(api, ids, state, script, hooks) {
     const stage = stageOf(player);
     if (event.npcId !== NPC.URCHIN) return false;
     // Rogue Trader's errand with him has been answered already (RogueTrader registers first).
-    if (stage === STAGE.POCKET_ONE) return play(event, hooks.distraction(event));
+    if (stage === STAGE.POCKET_ONE || stage === STAGE.DISTRACTED) return play(event, hooks.distraction(event)); // his money comes after the pocket
     if (stage < STAGE.POCKET_ONE) {
       const early = stage === STAGE.NOT_STARTED ? variant("before-the-feud", "Street urchin") : variant("asking-the-locals-talking-to-a-street-urchin");
       const opening = early.slice(0, early.findIndex((step) => step.type === "choice"));
@@ -742,7 +750,7 @@ module.exports = function createTalk(api, ids, state, script, hooks) {
     if (urchinState === URCHIN.UNPAID) return play(event, urchinWantsPay());
     if (urchinState === URCHIN.REFUSED) return play(event, urchinWantsDouble());
     if (stage >= STAGE.TOUGH_GUY_DEAD && stage < STAGE.COMPLETE) return play(event, variant("celebrating-your-victory-talking-to-a-street-urchin"));
-    if (state.get(player, "closestVillager") === 2) {
+    if (!state.get(player, "urchinAgain") && state.get(player, "closestVillager")) { // his second try has failed
       if (stage >= STAGE.COMPLETE) return play(event, variant("after-the-feud-after-failing-to-distract-again", "Street urchin"));
       return play(event, rejoin(variant("pickpocketing-part-three-talking-to-a-street-urchin-after-failing-the-distraction-again"), () => [urchinAgain()]));
     }
@@ -753,7 +761,7 @@ module.exports = function createTalk(api, ids, state, script, hooks) {
   function rugMerchant(event) {
     const stage = stageOf(event.player);
     if (stage < STAGE.STARTED || stage > STAGE.CAMELS_WANTED) return false;
-    return startTranscript(api, event.player, event.npcId, S.PAGE, "asking-the-locals-talking-to-the-rug-merchant", undefined, event.npc ?? null);
+    return script.asWritten(event, "asking-the-locals-talking-to-the-rug-merchant");
   }
 
   return {

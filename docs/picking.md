@@ -41,6 +41,10 @@ The four crop seed drops are the Wiki drop tables' estimated 3/103 (Drop Rate Pr
 
 **Nettles need gloves.** Any gloves work except beekeeper's gloves; the Wiki lists the gloves that work, and any worn gloves is an approximation of that list. Without gloves, the player gets no nettles and takes up to 2 damage.
 
+## Redberry and cadava bushes
+
+`server/plugins/objects/BerryBushes.plugin.js`: two berries a bush, and the bush is full again 200 ticks after its last pick starts, in one step. The berry comes a tick after the start, so that is 199 ticks after the last berry: on rsprox.com `e5a183a5aba34df6ae6c1ceb6ee0b4d3` (revision 242, normal world 309) three cadava bushes were emptied at ticks 2838, 2848 and 2864 and went straight from empty to two berries at 3037, 3047 and 3063. Ours: a redberry bush does the same, as no recording I found shows one coming back; and a click whose pick would land on the tick the bush fills up takes nothing, as the one-berry bush is gone by then.
+
 ## Caerula bushes
 
 The six caerula bushes north of the Twilight Temple (loc `caerula_bush` 56449, Pick-from) are in `server/plugins/objects/BerryBushes.plugin.js` with the redberry and cadava bushes. The Wiki (Caerula bush, revision 15173185): "picking from it yields unlimited caerula berries per bush". So the bush never changes, and players don't wait for each other. Ours, as I found no recording of one on rsprox.net or rsprox.com (searched by object number, item and words; 56449 in 673 is a dock in the Sailing alpha): the pick is a redberry bush's, animation 2282, the berry and sound 2581 a tick later, no line, and its line for a full inventory.

@@ -148,13 +148,12 @@ module.exports = function createDesertTreasureISmokeDungeon(api, { quest, stageH
 
   function isWaterSpell(hit) {
     waterSpellIds ??= new Set(WATER_SPELL_KEYS.map((key) => Number(CombatSpells[key]?.spellId?.())));
-    return waterSpellIds.has(Number(hit?.getSpell?.()?.spellId?.()));
+    return waterSpellIds.has(Number(common.spellOf(hit)?.spellId?.()));
   }
 
-  /** Wiki (Fareed): only water spells damage him. */
-  function fareedMagic({ npc, hit }) {
-    if (npc?.getId?.() !== FAREED_ID || hit?.getCombatType?.() !== CombatType.MAGIC) return;
-    if (!isWaterSpell(hit)) hit.setTotalDamage(0);
+  /** Wiki (Fareed): of the spells only the water ones damage him, so the others pay no damage experience. */
+  function fareedMagic(event) {
+    if (event.combatType === CombatType.MAGIC && !isWaterSpell(event.hit)) event.immune = true;
   }
 
   const HEAT_GLOVES = new Set([ItemIdentifiers.ICE_GLOVES, ItemIdentifiers.SMITHS_GLOVES_I_]);
@@ -179,7 +178,7 @@ module.exports = function createDesertTreasureISmokeDungeon(api, { quest, stageH
   }
 
   return {
-    BURN_TICKS, TORCH_NAMES, SMOKE_ZONE,
+    BURN_TICKS, TORCH_NAMES, SMOKE_ZONE, FAREED_ID,
     torchLit, burnOut, forgetTorches, torchesAtLogin,
     followSmoke, enterSmoke, smokeTick, choke, wearsBreathingFilter, smokeLands, startSmoke, leaveSmoke,
     fareedMagic, fareedHeat, disarm,

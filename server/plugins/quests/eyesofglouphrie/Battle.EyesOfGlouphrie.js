@@ -56,7 +56,7 @@ function createBattle(api) {
     yield 3;
     stage.curtain(run); // 12360
     Scenes.fade(player, true);
-    sender.sendJingle(JINGLE.BATTLE);
+    sender.sendJingle(JINGLE.BATTLE, 108000);
     yield 4;
     const scene = stage.open(run, "atarisundri", BATTLE.zone, BATTLE.bounds, BATTLE.at); // 12364
     yield 3;
@@ -86,7 +86,7 @@ function createBattle(api) {
     yield thinks("... but Glouphrie and King Healthorg had devised a plan...", 13983); // 12416
     yield thinks("... If you don't lead an invincible army - pretend you do...", 13983);
     stage.holdBox(run); // 12424
-    sender.sendJingle(JINGLE.TORTOISES);
+    sender.sendJingle(JINGLE.TORTOISES, 102000);
     yield 1;
     glouphrie.forceChat("Em Gal lauf rei!"); // 12425
     glouphrie.performAnimation(new Animation(SUMMON_ANIMATION));
@@ -110,7 +110,7 @@ function createBattle(api) {
     yield say(GOBLINS[0], "Goblin", "Big Boss didn' say nuffin 'bout de nomiez havin' monsta tortisses!", 597);
     yield say(GOBLINS[1], "Goblin", "Dey be huges! Tortisses too scary and pointy. We runz away!", 597);
     stage.holdBox(run); // 12454
-    sender.sendJingle(JINGLE.FLIGHT);
+    sender.sendJingle(JINGLE.FLIGHT, 30000);
     sounds(player, SOUND.SCARED);
     stage.walk(run, first, [[2147, 4952], [2148, 4952], [2149, 4952], [2150, 4951], [2151, 4950]]);
     yield 5;

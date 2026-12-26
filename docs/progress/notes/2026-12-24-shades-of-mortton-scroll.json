@@ -1,4 +1,0 @@
-{
-  "item": "Quests/Shades of Mort'ton",
-  "note": "2026-12-24, branch fix/shades-of-mortton-scroll-rsprox-parity: the completion scroll places the purple silver key at 78,128, as rsprox.com ea2716803db74e4eaff10031ee015b01 (tick 407) and 9e40ac5d69c94d94b0438fc9987bea4f (tick 149) have it (revision 243, normal worlds); no place was sent. The key, its zoom 400 and jingle 154 already matched the same ticks. Verified by server/tests/shades-of-mortton-capture.test.cjs. Task statuses unchanged."
-}

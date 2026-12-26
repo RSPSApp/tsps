@@ -6,6 +6,22 @@ const { test } = require("node:test");
 const { Server } = require("../dist/Server");
 Server.installProductionPathResolver();
 
+/** A packet sender that keeps varbits and the atmosphere slot (161:1) as the real one tracks them. */
+function screen(varbits = new Map()) {
+  const mounts = new Map();
+  const sender = {
+    varbits,
+    sent: [],
+    getVarbit: (id) => varbits.get(id) ?? 0,
+    sendVarbit(id, value) { varbits.set(id, value); sender.sent.push(["varbit", id, value]); return sender; },
+    getSubInterfaceAt: (uid) => mounts.get(uid),
+    sendSubInterface(uid, groupId) { mounts.set(uid, { targetUid: uid, groupId }); sender.sent.push(["open", groupId]); return sender; },
+    closeSubInterface(uid) { mounts.delete(uid); sender.sent.push(["close"]); return sender; },
+    overlay: () => mounts.get((161 << 16) | 1)?.groupId ?? null,
+  };
+  return sender;
+}
+
 test("light sources and the darkness timer follow the OSRS Wiki", () => {
   const { ItemIdentifiers: I } = require("../dist/util/ItemIdentifiers");
   const Darkness = require("../plugins/world/Darkness.plugin");
@@ -105,6 +121,7 @@ test("the caves warn, swarm and damage an unlit player until a light is lit", as
   const messages = [];
   const damage = [];
   const inventory = [];
+  const display = screen();
   const player = {
     isPlayer: () => true,
     getAsPlayer: () => player,
@@ -112,6 +129,7 @@ test("the caves warn, swarm and damage an unlit player until a light is lit", as
     setAttribute: (key, value) => attributes.set(key, value),
     getInventory: () => ({ getItems: () => inventory.map((id) => ({ getId: () => id })) }),
     getEquipment: () => ({ getItems: () => [] }),
+    getPacketSender: () => display,
     sendMessage: (message) => messages.push(message),
     getCombat: () => ({
       getHitQueue: () => ({ addPendingDamage: (hits) => damage.push(...hits) }),
@@ -255,10 +273,11 @@ test("Mos Le'Harmless Cave requires light unless its own eternal fire is built",
   assert.ok(Number.isInteger(fire));
   const attributes = new Map(), messages = [], damage = [], inventory = [], equipment = [], bits = new Map([[moleFire,1]]);
   const location = new core.Location(3740,9400,0);
+  const display = screen(bits);
   const player = { isPlayer:()=>true,getAsPlayer:()=>player,getLocation:()=>location,
     getAttribute:k=>attributes.get(k),setAttribute:(k,v)=>attributes.set(k,v),
     getInventory:()=>({getItems:()=>inventory}),getEquipment:()=>({getItems:()=>equipment}),
-    getPacketSender:()=>({getVarbit:id=>bits.get(id)??0}),sendMessage:m=>messages.push(m),
+    getPacketSender:()=>display,sendMessage:m=>messages.push(m),
     getCombat:()=>({getHitQueue:()=>({addPendingDamage:hits=>damage.push(...hits)})}) };
   assert.equal(attack(player),false,"another cave's fire does not light this cave");
   for(let i=0;i<29;i++) cave.process(player);
@@ -296,6 +315,68 @@ test("Mos Le'Harmless Cave requires light unless its own eternal fire is built",
   assert.equal(attributes.get("darkness:no-light-ticks"),undefined,"leaving clears the timer");
 });
 
+// rsprox 3015 and 3199 (rev 231-232), Leagues VI 1156, 4053, 4066: darkness_level (278) is 3 less the
+// brightness, with darkness_dark (96), _medium (98) or _light (97) in overlay_atmosphere, and the
+// minimap hidden (minimap_state 6719 at 2) at level 3 alone. Wiki, Light sources: brightness 1-3 a
+// source, stacking, at most 3 ("three candles is equivalent to... one bullseye lantern").
+test("the dark shows on the screen by the light's brightness, and goes as the player leaves", async () => {
+  const { CachePipeline } = require("../dist/game/cache/CachePipeline");
+  await CachePipeline.initialize(path.resolve(__dirname, ".."));
+  const { PluginManager } = require("../dist/plugins/PluginManager");
+  const Darkness = require("../plugins/world/Darkness.plugin");
+  const core = PluginManager.getCoreApi(), areas = [];
+  Darkness.register({ core, registerArea: (area) => areas.push(area), onItemDropPolicy() {}, onCanAttack() {}, log() {}, emitCustomEvent() {} });
+  const caves = areas.find((area) => area.getName() === "Lumbridge Swamp Caves");
+  const I = core.ItemIdentifiers;
+  const display = screen(), attributes = new Map(), inventory = [], equipment = [];
+  const player = {
+    isPlayer: () => true, getAsPlayer: () => player,
+    getAttribute: (key) => attributes.get(key), setAttribute: (key, value) => attributes.set(key, value),
+    getInventory: () => ({ getItems: () => inventory }), getEquipment: () => ({ getItems: () => equipment }),
+    getPacketSender: () => display, sendMessage() {},
+    getCombat: () => ({ getHitQueue: () => ({ addPendingDamage() {} }) }),
+  };
+  const shows = (level, overlay, minimap, why) => {
+    caves.process(player);
+    assert.equal(display.getVarbit(278), level, `${why}: darkness_level`);
+    assert.equal(display.overlay(), overlay, `${why}: overlay`);
+    assert.equal(display.getVarbit(6719), minimap, `${why}: minimap_state`);
+  };
+  shows(3, 96, 2, "no light");
+  inventory.push(new core.Item(I.LIT_CANDLE));
+  shows(2, 98, 0, "a candle (1)");
+  inventory.push(new core.Item(I.LIT_CANDLE));
+  shows(1, 97, 0, "two candles (2)");
+  inventory.push(new core.Item(I.LIT_CANDLE));
+  shows(0, null, 0, "three candles (3)");
+  inventory.length = 0;
+  inventory.push(new core.Item(I.SAPPHIRE_LANTERN_3));
+  shows(1, 97, 0, "a sapphire lantern (2), as 3015 records it");
+  equipment.push(new core.Item(I.MINING_HELMET));
+  shows(0, null, 0, "a lantern and a mining helmet (4, at most 3)");
+  equipment.length = 0;
+  inventory.length = 0;
+  inventory.push(new core.Item(I.BULLSEYE_LANTERN_3));
+  shows(0, null, 0, "a bullseye lantern (3)");
+  inventory.length = 0;
+
+  // A transition's fade holds the slot: the darkness waits for it, then comes back.
+  display.sendSubInterface((161 << 16) | 1, 174);
+  caves.process(player);
+  assert.equal(display.overlay(), 174, "a fade is never replaced");
+  assert.equal(display.getVarbit(278), 3);
+  display.closeSubInterface((161 << 16) | 1);
+  shows(3, 96, 2, "after the fade");
+
+  caves.postLeave(player);
+  assert.equal(display.getVarbit(278), 0, "leaving: no darkness");
+  assert.equal(display.overlay(), null, "leaving closes the overlay");
+  assert.equal(display.getVarbit(6719), 0, "leaving: the minimap back");
+  const sent = display.sent.length;
+  caves.postLeave(player);
+  assert.equal(display.sent.length, sent, "nothing more to send once out");
+});
+
 test("the Dorgesh-Kaan South Dungeon bites a real player without a light, not one with a lit candle", async () => {
   const { CachePipeline } = require("../dist/game/cache/CachePipeline");
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
@@ -321,6 +402,8 @@ test("the Dorgesh-Kaan South Dungeon bites a real player without a light, not on
   const messages = new Map([[unlit, []], [lit, []]]), damage = new Map([[unlit, []], [lit, []]]);
   for (const player of [unlit, lit]) {
     player.sendMessage = text => messages.get(player).push(text);
+    // No client here to draw the darkness: neither its level nor its overlay is sent.
+    Object.assign(player.getPacketSender(), { sendVarbit() {}, getSubInterfaceAt: undefined });
     const queue = player.getCombat().getHitQueue();
     const add = queue.addPendingDamage.bind(queue);
     queue.addPendingDamage = hits => { damage.get(player).push(...hits); return add(hits); };
@@ -336,4 +419,39 @@ test("the Dorgesh-Kaan South Dungeon bites a real player without a light, not on
   assert.deepEqual(messages.get(lit), []);
   assert.equal(damage.get(lit).length, 0, "a lit candle keeps the insects away");
   assert.equal(lit.getAttribute("darkness:no-light-ticks"), undefined);
+});
+
+test("the Sophanem Dungeon is dark (rsprox 3015/3016), and the bank above it is not", async () => {
+  const { CachePipeline } = require("../dist/game/cache/CachePipeline");
+  await CachePipeline.initialize(path.resolve(__dirname, ".."));
+  const { PluginManager } = require("../dist/plugins/PluginManager");
+  const Darkness = require("../plugins/world/Darkness.plugin");
+  const core = PluginManager.getCoreApi(), areas = [];
+  Darkness.register({ core, registerArea: (area) => areas.push(area), onItemDropPolicy() {}, onCanAttack() {}, log() {}, emitCustomEvent() {} });
+  const dungeon = areas.find((area) => area.getName() === "Sophanem Dungeon");
+  assert.ok(dungeon, "the dungeon is registered as dark");
+  // The maze the bank's ladder lands in (2166,4409), the giant scarab's cavern it links to, and the level below.
+  for (const [x, y, z] of [[2112, 4352, 2], [2175, 4415, 2], [2166, 4409, 2], [2297, 4298, 0], [2240, 4351, 0], [2403, 4233, 0], [2431, 4224, 0]]) {
+    assert.equal(Darkness.darkAreaAt(new core.Location(x, y, z))?.name, "Sophanem Dungeon", `${x},${y},${z} is in the dungeon`);
+  }
+  // The bank (2799,5160) and the cellar landing send darkness_level back to 0 in 3015: neither is dark.
+  for (const [x, y, z] of [[2799, 5160, 0], [2765, 5131, 0], [3315, 2796, 0], [2148, 4385, 0], [2176, 4409, 2]]) {
+    assert.equal(Darkness.darkAreaAt(new core.Location(x, y, z)), null, `${x},${y},${z} is outside it`);
+  }
+  const display = screen(), attributes = new Map(), inventory = [], equipment = [];
+  const player = {
+    isPlayer: () => true, getAsPlayer: () => player,
+    getAttribute: (key) => attributes.get(key), setAttribute: (key, value) => attributes.set(key, value),
+    getInventory: () => ({ getItems: () => inventory }), getEquipment: () => ({ getItems: () => equipment }),
+    getPacketSender: () => display, sendMessage() {},
+    getCombat: () => ({ getHitQueue: () => ({ addPendingDamage() {} }) }),
+  };
+  dungeon.process(player);
+  assert.equal(display.getVarbit(278), 3, "no light: darkness_level 3");
+  assert.equal(display.getVarbit(6719), 2, "and the minimap hidden");
+  assert.equal(display.overlay(), 96, "darkness_dark");
+  inventory.push(new core.Item(core.ItemIdentifiers.SAPPHIRE_LANTERN_3));
+  dungeon.process(player);
+  assert.equal(display.getVarbit(278), 1, "a lit sapphire lantern (2), as 3015 keeps it");
+  assert.equal(display.getVarbit(6719), 0, "the minimap back");
 });

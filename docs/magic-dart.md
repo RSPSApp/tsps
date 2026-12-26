@@ -8,8 +8,9 @@ Slayer's staff (e) share. The spell itself (animation, projectile, 30 XP, 4 mind
 
 Source: the OSRS Wiki pages for [Magic Dart](https://oldschool.runescape.wiki/w/Magic_Dart),
 [Slayer's staff (e)](https://oldschool.runescape.wiki/w/Slayer%27s_staff_(e)) and
-[Slayer's enchantment](https://oldschool.runescape.wiki/w/Slayer%27s_enchantment). No rsprox recording of the
-spell was found (the recordings indexed under its spellbook component are other spells), so none is cited.
+[Slayer's enchantment](https://oldschool.runescape.wiki/w/Slayer%27s_enchantment). One recording of the spell was read:
+rsprox.com `ed114ffa542049d097243f741f1093ce`, ticks 5571-5713, another player's green darts (animation 1576,
+projectile 328 from height 172 to 124, starting at 51 and landing at 76 from 3 tiles). No recording of a white one was found.
 
 - **Requirements:** 50 Magic and 55 Slayer to cast, with a Slayer's staff, Slayer's staff (e), Staff of the
   dead, Toxic staff of the dead, Staff of light or Staff of balance wielded. Before this change only the plain
@@ -19,6 +20,12 @@ spell was found (the recordings indexed under its spellbook component are other 
 - **Slayer's staff (e):** against the player's assigned monster the maximum hit is `floor(Magic / 6) + 13`
   (the Wiki's staff page table: 25 at 75 Magic, 31 at 108). The Magic Dart page's text writes the same
   formula with a typo; its table agrees with this one.
+- **Colour:** from the Slayer's staff (e) the dart is white, on a task or not, and "splashed spells still retain
+  their green colour" (Magic Dart page). The graphics are the cache's `slayer_magicdart_enchanted_travel` (1373)
+  and `slayer_magicdart_enchanted_impact` (1374). The flight is sent once the cast is rolled, in the same tick
+  (`CombatSpell.launchProjectile`, event `magic:projectile-look`), because only then is a splash known. The white
+  impact's height, 124, is the one 1374 is recorded at on players at the Grand Exchange (rsprox.com
+  `44ae5f02f52449c3a5e1a7cd99c2910b`, tick 1938), not from a cast.
 - **Charges:** the staff holds 2,500; each Magic Dart hit on the assigned monster spends one, misses and other
   targets spend none, and an empty staff reverts to a Slayer's staff.
 - **Enchanting:** a Slayer's enchantment used on a Slayer's staff makes a Slayer's staff (e) with 2,500
@@ -35,8 +42,3 @@ spell was found (the recordings indexed under its spellbook component are other 
 - No source records the staff's Check line, the Revert prompt or the Revert reply. "Your Slayer's staff (e) has N
   charges remaining." follows the other charged staves; the prompt and "You revert your staff to a Slayer's
   staff." are ours.
-- Autocasting Magic Dart from the Staff of the dead, Toxic staff of the dead, Staff of light and Staff of balance
-  needs the client's autocast list for those staves (cache script 2098 and 243 pick it from varp 664), which
-  was not examined here.
-- The Wiki says splashed casts keep the green projectile with the (e) staff; the white projectile with the
-  staff (e) is not modelled.

@@ -180,15 +180,19 @@ function finishSmelt(player, chosen, furnaceId) {
   return true;
 }
 
+/** Why this player can't make a recipe's bar on this world or before its quest, or null; also asked by Superheat Item. */
+function recipeRefusal(player, recipe) {
+  if (recipe.members && !Core.WorldDefinition.isMembersWorld()) return "You need to be on a members world to smelt that bar.";
+  if (recipe.quest && !Core.questComplete(player, recipe.quest)) return `You need to complete ${Data.questName(recipe.quest)} to smelt ${recipe.barPhrase}.`;
+  return null;
+}
+
 function startSmelting(player, chosen, amount, furnaceId = -1) {
   if (!chosen || !Number.isInteger(amount) || amount <= 0) return false;
-  if (chosen.members && !Core.WorldDefinition.isMembersWorld()) {
-    player.sendMessage("You need to be on a members world to smelt that bar.");
-    return false;
-  }
   const recipe = resolveRecipe(player, chosen);
-  if (recipe.quest && !Core.questComplete(player, recipe.quest)) {
-    player.sendMessage(`You need to complete ${Data.questName(recipe.quest)} to smelt ${recipe.barPhrase}.`);
+  const refusal = recipeRefusal(player, recipe);
+  if (refusal) {
+    player.sendMessage(refusal);
     return false;
   }
   if (levelOf(player, recipe) < recipe.level) {
@@ -373,6 +377,7 @@ Object.assign(module.exports, {
   withCatalyst,
   resolveCatalyst,
   smeltingXp,
+  recipeRefusal,
   startSmelting,
   isSmeltingActive,
   useOnFurnace,

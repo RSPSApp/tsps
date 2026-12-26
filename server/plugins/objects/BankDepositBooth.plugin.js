@@ -117,12 +117,14 @@ function handleDepositContainerAction(player, interfaceId, itemId, slot, clickTy
   if (clickType === Bank.SIDE_ITEM_OP) {
     const item = player.getInventory().forSlot(slot);
     if (!item || item.getId() !== itemId) return true;
-    // "bank:deposit-box-op" { player, item, slot, handled, deposited }: an item's own bank op (a coal bag's Empty). What
-    // banks something asks the can-bank check itself; eating needs no leave.
-    const request = { player, item, slot, handled: false, deposited: false };
-    pluginApi.emitCustomEvent("bank:deposit-box-op", request);
-    if (!request.handled) Bank.consumeFromSide(player, itemId, slot);
-    else refresh(player);
+    // Eating needs no leave to bank.
+    if (Bank.consumeFromSide(player, itemId, slot)) return true;
+    if (pluginApi.emitCanBank(player, DEPOSIT_BOX_SOURCE) === false) return true;
+    // An item's own bank op (a coal bag's Empty) works here too (Wiki, 27 September 2018), so the bank's handlers answer:
+    // `depositBox` tells them that no bank is open, and what banks something sets `deposited`.
+    const request = { player, item, slot, op: clickType, handled: false, depositBox: true, deposited: false };
+    pluginApi.emitCustomEvent(Bank.INVENTORY_OP_EVENT, request);
+    if (request.handled) refresh(player);
     if (request.deposited) emitDeposited(player, sources.get(player));
     return true;
   }

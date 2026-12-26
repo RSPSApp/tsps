@@ -55,7 +55,8 @@ function tick(n = 1) {
 
 function fakePlayer(name = 'pintest') {
   const player = {
-    attributes: {}, messages: [], strings: {}, hidden: {}, sounds: [], interface: -1, amount: null, banksOpened: 0,
+    attributes: {}, messages: [], strings: {}, hidden: {}, sounds: [], interface: -1, amount: null, banksOpened: 0, settled: 0,
+    settleFacingOnInteractingNpc: () => { player.settled++; },
     getUsername: () => name,
     getInterfaceId: () => player.interface,
     getAttribute: (k) => player.attributes[k],
@@ -230,6 +231,33 @@ test('a new PIN is not four of the same digit or four in sequence; a PIN set bef
   enter(player, '4321');
   assert.equal(Common.pendingPin(player), false);
   assert.equal(Common.get(player, 'hash'), Common.hash(player, '1234'));
+});
+
+// Live (rsprox.net 4269 t38-42, 4287 t31-34): a banker click that brings up the keypad stops following the
+// banker a tick after the keypad opens, not after the PIN is answered. A lockout refuses the keypad.
+test('the keypad turns the player to the banker\'s tile when it opens, once, and not when refused', () => {
+  const player = withPin('1234');
+  Settings.canBank({ player, allow: null, source: 'open' });
+  assert.equal(player.interface, 213);
+  assert.equal(player.settled, 1, 'settled as the keypad opened');
+  enter(player, '1234');
+  tick();
+  assert.equal(player.settled, 1, 'the bank opening after the PIN is not a second turn');
+
+  const wrong = withPin('1234');
+  Settings.canBank({ player: wrong, allow: null, source: 'open' });
+  enter(wrong, '9999');
+  assert.equal(wrong.settled, 1);
+
+  const locked = withPin('1234');
+  Common.set(locked, 'lockedUntil', time + 60_000);
+  Settings.canBank({ player: locked, allow: null, source: 'open' });
+  assert.equal(locked.interface, -1, 'no keypad during a lockout');
+  assert.equal(locked.settled, 0);
+
+  const servant = withPin('1234');
+  Settings.canBank({ player: servant, allow: null, source: 'servant' });
+  assert.equal(servant.settled, 0, 'a refused request leaves the turn alone');
 });
 
 test('0000 is a PIN: the keypad takes 0', () => {

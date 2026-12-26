@@ -59,15 +59,17 @@ const prompts = [];
 const realRandom = Math.random;
 
 /** Use the production registration wrapper: named pairs and noted filters are part of the API. */
-function itemUseHandlers(...args) {
-  const start = PluginManager.itemOnItemHooks.length;
+function productionHandlers(method, registered, args) {
+  const start = registered.length;
   try {
-    PluginManager.createApi("LeagueRelicFixture").onItemOnItem(...args);
-    return PluginManager.itemOnItemHooks.slice(start).map(hook => hook.handler);
+    PluginManager.createApi("LeagueRelicFixture")[method](...args);
+    return registered.slice(start).map(hook => hook.handler);
   } finally {
-    PluginManager.itemOnItemHooks.length = start;
+    registered.length = start;
   }
 }
+const itemUseHandlers = (...args) => productionHandlers("onItemOnItem", PluginManager.itemOnItemHooks, args);
+const itemOnObjectHandlers = (...args) => productionHandlers("onItemOnObject", PluginManager.itemOnObjectHooks, args);
 function materializeUsedItems(event) {
   event.usedItem ??= new core.Item(event.usedItemId, 1);
   event.usedWithItem ??= new core.Item(event.usedWithItemId, 1);
@@ -1004,7 +1006,7 @@ function runecrafting() {
   const api = new Proxy({
     core,
     onObjectInteraction: (name, actions) => (altars[name] = { ...altars[name], ...actions }),
-    onItemOnObject: (hook) => itemOnObject.push(hook),
+    onItemOnObject: (...args) => itemOnObject.push(...itemOnObjectHandlers(...args)),
     emitCustomEvent: emit,
   }, { get: (target, key) => (key in target ? target[key] : () => {}) });
   require("../plugins/skills/Runecrafting.plugin").register(api);
@@ -1061,7 +1063,9 @@ test("Soul Harvest: soul shards make combination runes as pure essence does", ()
   const combine = (player) => {
     const inventory = ready(player, [I.SOUL_SHARD, 5], [I.PURE_ESSENCE, 1], [I.WATER_RUNE, 10], [I.WATER_TALISMAN, 1]);
     // Water runes on the air altar make mist runes.
-    const event = { player, objectId: core.ObjectIdentifiers.ALTAR_33, itemId: I.WATER_RUNE, handled: false };
+    const objectId = core.ObjectIdentifiers.ALTAR_33;
+    const object = new core.GameObject(objectId, player.getLocation(), 10, 0, null);
+    const event = { player, object, objectId, itemId: I.WATER_RUNE, handled: false };
     for (const hook of itemOnObject) hook(event);
     assert.equal(event.handled, true);
     return inventory;
@@ -3139,7 +3143,7 @@ test("Minion: fights its owner's NPC every 3 ticks for 3 to its max, in the targ
   const target = {
     isNpc: () => true, isRegistered: () => true, isUntargetable: () => false, getHitpoints: () => 50,
     getDefinition: () => ({ getName: () => name }),
-    getCombat: () => ({ getHitQueue: () => ({ addPendingDamage: ([hit]) => hits.push(hit) }), addDamage() {}, getLastAttack: () => ({ reset: () => resets++ }) }),
+    getCombat: () => ({ getHitQueue: () => ({ addPendingDamage: ([hit]) => hits.push(hit) }), addDamage() {}, getLastAttack: () => ({ reset: () => resets++ }), sameFight: () => () => true }),
   };
   let resets = 0;
   t.mock.method(player, "getCombat", () => ({ getTarget: () => target }));

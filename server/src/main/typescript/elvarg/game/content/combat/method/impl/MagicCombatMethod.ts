@@ -90,7 +90,7 @@ export class MagicCombatMethod extends CombatMethod {
     /**
      * Wiki (Hit delay): a player's magic lands 1 + (1 + distance) / 3 ticks after the cast, the
      * distance measured edge to edge (to the target's nearest tile); barrage spells measure to
-     * its south-west tile. A spell with a fixed delay of its own keeps it.
+     * its south-west tile, and bursts too (recorded: isAreaSpell). A spell with a fixed delay of its own keeps it.
      *
      * An NPC's cast lands when its projectile does (the legacy magic shape, 46 + 10 cycles a
      * tile). A fixed 3 ticks hit a player a tick before a spell from 10 tiles arrived, and a
@@ -117,22 +117,26 @@ export class MagicCombatMethod extends CombatMethod {
      * "opponents'" for two or more (rsprox_transcripts/226/01702.txt and 234/00821.txt: every
      * singular line follows exactly one blood impact; 238/01224.txt tick 3066 for Blood Blitz). An accurate impact
      * counts even for 0 damage: 234/00821.txt tick 4446, a Barrage on a just-killed nechryael spawn (base Magic XP
-     * only, no Hitpoints XP), still sent the singular line.
+     * only, no Hitpoints XP), still sent the singular line. A target immune to the leech gives none (Wiki, Blood spells:
+     * the message is for "activation of the life leech effect").
      */
     private static sendBloodDrainLine(character: Mobile, spell: CombatSpell, hits: PendingHit[]): void {
         if (!character.isPlayer()) return;
         const CombatSpells = getCombatSpells();
         if (![CombatSpells.BLOOD_RUSH, CombatSpells.BLOOD_BURST, CombatSpells.BLOOD_BLITZ, CombatSpells.BLOOD_BARRAGE].includes(spell)) return;
-        const drained = hits.filter((hit) => hit.isAccurate()).length;
+        const drained = hits.filter((hit) => hit.isAccurate() && hit.spellEffectApplied()).length;
         if (drained === 0) return;
         character.getAsPlayer().getPacketSender().sendTypedMessage(ChatType.SPAM,
             drained === 1 ? "You drain some of your opponent's health." : "You drain some of your opponents' health.");
     }
 
-    /** Barrages are the only area spells from level 86 (bursts go up to 70). */
-    private static isBarrage(spell: any): boolean {
-        return typeof spell?.spellRadius === "function" && spell.spellRadius() > 0 &&
-            (spell.levelRequired?.() ?? 0) >= 86;
+    /**
+     * The bursts and barrages, both timed to a large target's south-west tile. The Wiki's Hit delay page names only
+     * barrages, but every recorded Ice Burst on a large monster does the same: rsprox.net 3273 (17 casts), rsprox.com
+     * 4356f05d60654a6da6a829269c3b77e4 (ticks 2317-2327) and 6b833ac5b1b2445d84ece8d8e5d3e9f5 (6511-6531).
+     */
+    private static isAreaSpell(spell: any): boolean {
+        return typeof spell?.spellRadius === "function" && spell.spellRadius() > 0;
     }
 
     public hits(character: Mobile, target: Mobile): PendingHit[] {
@@ -152,6 +156,8 @@ export class MagicCombatMethod extends CombatMethod {
         let multiCombatHits: PendingHit[] = [];
 
         for (let hit of hits) {
+            // Before the hit's effects: a staff's last charge still colours its own cast.
+            spell.launchProjectile?.(hit);
             spell.onHitCalc(hit);
             MagicCombatMethod.queueProjectileGraphic(hit);
 
@@ -233,7 +239,7 @@ export class MagicCombatMethod extends CombatMethod {
                 visual.soundQueued = true;
             }
         }
-        const graphic = hit.isAccurate() ? spell.endGraphic() : MagicCombatMethod.SPLASH_GRAPHIC;
+        const graphic = hit.isAccurate() ? visual.impact ?? spell.endGraphic() : MagicCombatMethod.SPLASH_GRAPHIC;
         if (!graphic || typeof graphic.withDelay !== "function") return;
         const delayed = graphic.withDelay(visual.endCycleOffset + graphic.getDelay());
         target.performGraphic(delayed);
@@ -242,7 +248,7 @@ export class MagicCombatMethod extends CombatMethod {
 
     /**
      * The client cycle a player's Ancient combat spell lands on, counted from the cast: the legacy magic
-     * shape's 46 + 10 a tile over the distance hitDelay uses (to a barrage target's south-west tile,
+     * shape's 46 + 10 a tile over the distance hitDelay uses (to a burst or barrage target's south-west tile,
      * to the nearest tile for the others). RSProx: 1,295 of 1,297 live barrage casts delay every
      * victim's graphic by exactly that, from 56 at 1 tile to 146 at 10, and every rush, burst and blitz
      * cast on an ankou a tile away by 56. Null for anything else: NPC casters, other spellbooks and
@@ -263,7 +269,7 @@ export class MagicCombatMethod extends CombatMethod {
         const from = CombatPosition.location(attacker, target);
         const to = CombatPosition.location(target, attacker);
         const crossFloor = CrossFloor.canCross(from, to) && from.getZ() !== to.getZ();
-        const distance = MagicCombatMethod.isBarrage(spell)
+        const distance = MagicCombatMethod.isAreaSpell(spell)
             ? crossFloor ? CombatPosition.projectileDistance(attacker, target) : CombatPosition.distance(attacker, target)
             : MagicCombatMethod.edgeDistance(attacker, target);
         return { distance, crossFloor };
@@ -494,7 +500,7 @@ export class MagicCombatMethod extends CombatMethod {
             const queuedGraphic = visual?.queued === true || hit.getQueuedImpact?.().graphic === true;
             const queuedSound = visual?.soundQueued === true || hit.getQueuedImpact?.().sound === true;
             if (accurate) {
-                const endGraphic = previousSpell.endGraphic();
+                const endGraphic = visual?.impact ?? previousSpell.endGraphic();
                 // A spell with no impact graphic (a grasp shows its own at the cast) sends none.
                 if (endGraphic && !queuedGraphic) target.performGraphic(endGraphic);
                 // Live (RSProx 102 tick 232, 3275): an area sound at the target's tile with range 10,

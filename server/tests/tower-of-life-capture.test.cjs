@@ -7,6 +7,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { test, before } = require('node:test');
+require('./helpers/clean-hook-log.cjs');
 const { Server } = require('../dist/Server');
 Server.installProductionPathResolver();
 const { PluginManager } = require('../dist/plugins/PluginManager');
@@ -178,6 +179,7 @@ function setup(options = {}) {
       return true;
     },
     getFreeSlots: () => (full ? 0 : 28),
+    getAddableAmount: () => (full ? 0 : 1),
     isFull: () => full,
     refreshItems() {},
   };
@@ -207,12 +209,13 @@ function setup(options = {}) {
     sendInterfaceRawModel(uid, model) { rawModels.push([uid, model, interfaceId]); return sender; },
     sendInterfacePosition(uid, x, y) { positions.push([uid, x, y]); return sender; },
     sendString() { return sender; },
+    getChatboxGroupId: () => -1, getChatboxOwner: () => undefined,
   }, { get(target, key) { return key in target ? target[key] : () => sender; } });
 
   const statements = [];
   const animations = [];
   const dialogueManager = {
-    isActive: () => false, getCurrent: () => null, reset() {},
+    isActive: () => false, getOwner: () => undefined, getCurrent: () => null, reset() {},
     startDialogues(chain) {
       for (const entry of [...chain.getDialogues().values()].sort((a, b) => a.getIndex() - b.getIndex())) {
         if (typeof entry.getText === 'function') statements.push(String(entry.getText()));
@@ -244,6 +247,7 @@ function setup(options = {}) {
     getDialogueManager: () => dialogueManager,
     getSkillManager: () => ({
       getCurrentLevel: () => options.constructionLevel ?? 99,
+      getMaxLevel: () => options.constructionLevel ?? 99,
       addExperiences: (skill, amount) => xp.push([skill, amount]),
     }),
     getLocation: () => location,
@@ -280,9 +284,14 @@ function setup(options = {}) {
   };
   const login = () => PluginManager.emitPlayerLogin({ player });
   /** The delays of the tasks queued now, in queue order. */
-  const queuedTicks = () => tasks.map((task) => task.ticks);
+  // A scene's look at its own chat, asked anew each tick, stays queued.
+  const steps = () => tasks.filter((task) => !task.key?.watch);
+  const queuedTicks = () => steps().map((task) => task.ticks);
   const flushTasks = () => {
-    while (tasks.length > 0) tasks.shift().callback();
+    for (let next = steps()[0]; next; next = steps()[0]) {
+      tasks.splice(tasks.indexOf(next), 1);
+      next.callback();
+    }
   };
   const closeInterface = () => {
     const closed = interfaceId;
@@ -337,25 +346,32 @@ function line(h, npcId, text) {
   PluginManager.emitCustomEvent('npc-dialogue:line', request);
   return request;
 }
+/** The line shown and continued: what it does then comes with neither its event nor its chain's build. */
+function played(h, npcId, text) {
+  const request = line(h, npcId, text);
+  request.before?.();
+  request.after?.();
+}
 const tally = (list, text) => list.filter((entry) => entry === text).length;
 
 test('stages are tol_prog values, moved on the lines the capture moves them on (ticks 378, 460, 1130, 2955, 3291)', () => {
   const h = setup();
   at(h, 0);
   PluginManager.emitCustomEvent('npc-dialogue:hook', { player: h.player, npcId: N.EFFIGY, hook: 'quest:tower-of-life:start' });
+  played(h, N.EFFIGY, 'Sure, why not.');
   assert.equal(h.quest.getStage(h.player), 2);
   assert.equal(h.varbits.get(STAGE_VARBIT), 2);
-  line(h, N.BONAFIDO, 'Only builders are allowed in there, like.');
+  played(h, N.BONAFIDO, 'Only builders are allowed in there, like.');
   assert.equal(h.quest.getStage(h.player), 2);
-  line(h, N.BONAFIDO, "Okay. Come to me kitted out like a builder - hard hat, some boots, scruffy trousers and shirt - and I'll let ya try out ta be one ov us.");
+  played(h, N.BONAFIDO, "Okay. Come to me kitted out like a builder - hard hat, some boots, scruffy trousers and shirt - and I'll let ya try out ta be one ov us.");
   assert.equal(h.quest.getStage(h.player), 4);
-  line(h, N.BONAFIDO, "Cosmic! I canna see no reason why ya can't go in t'tower now.");
+  played(h, N.BONAFIDO, "Cosmic! I canna see no reason why ya can't go in t'tower now.");
   assert.equal(h.quest.getStage(h.player), 6);
   at(h, 11);
-  line(h, N.EFFIGY, 'Good on you! I knew you would help us!');
+  played(h, N.EFFIGY, 'Good on you! I knew you would help us!');
   assert.equal(h.quest.getStage(h.player), 12);
   at(h, 14);
-  line(h, N.HOMUNCULUS_2, 'Easy. You run down and I watching from here. I surprise right moment.');
+  played(h, N.HOMUNCULUS_2, 'Easy. You run down and I watching from here. I surprise right moment.');
   assert.equal(h.quest.getStage(h.player), 16);
   assert.equal(h.varbits.get(STAGE_VARBIT), 16);
 });
@@ -731,7 +747,7 @@ test('a pipe piece turned into its solved rotation on its target locks (review: 
   assert.equal(h.varbits.get(3343), 0, 'no longer in hand');
 });
 
-test('a slow reader of "Wait! What about-" gets the fade out before the fade in, and tol_prog 10 between (#6485; ticks 2656-2659)', () => {
+test('a slow reader of "Wait! What about-" gets the fade out before the fade in, and tol_prog 10 between (#6485; rsprox.com f82409b7009a44c5a18eb9b3e21e8fa2 ticks 2102-2104)', () => {
   const h = setup();
   at(h, 8);
   // The line event comes as the chain is built; the player then reads for as long as they like.
@@ -740,9 +756,10 @@ test('a slow reader of "Wait! What about-" gets the fade out before the fade in,
   assert.equal(h.quest.getStage(h.player), 8);
   assert.deepEqual(h.fades, []);
   request.after();
-  assert.equal(request.pauseTicks, 3);
-  // The fade a tick after the continue, tol_prog 10 and the fade in three after it.
-  assert.deepEqual(h.queuedTicks(), [1, 3]);
+  // The fade on the continue's tick, tol_prog 10 and the fade in two after it.
+  assert.deepEqual(h.fades, ['out']);
+  assert.equal(request.pauseTicks, 2);
+  assert.deepEqual(h.queuedTicks(), [2]);
   h.flushTasks();
   assert.equal(h.quest.getStage(h.player), 10);
   assert.deepEqual(h.fades, ['out', 'in']);
@@ -809,7 +826,7 @@ test('a death mid-scare lets the scene go: input, controls and camera come back,
   assert.equal(h.selectVariant(N.EFFIGY), 'finished-work-freeing-the-homunculus-effigy');
 });
 
-test('"Flee for your lives!" fades a tick after its continue, leaves the copy at +4 and moves tol_prog to 11 at +6 (rsprox.net 1002189 ticks 9290-9296)', () => {
+test('"Flee for your lives!" fades as it is continued, leaves the copy at +3 and moves tol_prog to 11 at +5 (rsprox.net 1002189 ticks 9291-9296; rsprox.com f82409b7009a44c5a18eb9b3e21e8fa2 tick 2352)', () => {
   const h = setup();
   at(h, 10);
   const climb = { player: h.player, objectId: 17974, object: { getLocation: () => new core.Location(2647, 3221, 2) }, handled: false };
@@ -823,8 +840,9 @@ test('"Flee for your lives!" fades a tick after its continue, leaves the copy at
   assert.equal(h.quest.getStage(h.player), 10);
   assert.deepEqual(h.fades, []);
   flee.after();
-  assert.equal(flee.pauseTicks, 6);
-  assert.deepEqual(h.queuedTicks(), [1, 4, 6]);
+  assert.deepEqual(h.fades, ['out']);
+  assert.equal(flee.pauseTicks, 5);
+  assert.deepEqual(h.queuedTicks(), [3, 5]);
   h.flushTasks();
   assert.equal(h.quest.getStage(h.player), 11);
   assert.deepEqual(h.fades, ['out', 'in']);
@@ -915,7 +933,7 @@ test("after the quest, the plants give the trousers again while none are owned",
   owned.banked.set(I.BUILDERS_TROUSERS, 1);
   search(owned);
   assert.equal(owned.items.get(I.BUILDERS_TROUSERS) ?? 0, 0);
-  assert.deepEqual(owned.messages, ['You search the plant...', 'Nope, nothing here.'], 'banked trousers count as owned');
+  assert.deepEqual(owned.messages, ["You already have the trousers; you don't need to get any more."], 'banked trousers count as owned');
   const early = setup();
   at(early, 2);
   search(early);

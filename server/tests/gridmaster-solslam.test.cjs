@@ -80,6 +80,29 @@ test("Sol Slam leaves an NPC another player is fighting alone in single-way land
   assert.equal(free.getHitpoints(), 0);
 });
 
+test("Sol Slam and the khopesh's bolt count towards a kill only as far as they take hitpoints", (t) => {
+  t.mock.method(CombatFactory, "canAttackSecondaryTarget", () => true);
+  t.mock.method(DamageFormulas, "calculateMaxMeleeHit", () => 200);
+  t.mock.method(World, "sendLocalGraphics", () => {});
+  t.mock.method(Math, "random", () => 0.5);
+  let safe = null; // the NPC whose hits do 0, as an immunity does it
+  PluginManager.createApi("SolSlamCreditTest").onCustomEvent("combat:damage-apply", ({ target, hit }) => { if (target === safe) hit.setDamage(0); });
+  const attacks = { slam: (player) => Weapons.solSlam(player, () => 0.5), bolt: (player, victim) => Weapons.callLightning(player, victim, "passive") };
+  for (const [name, start] of Object.entries(attacks)) {
+    for (const [hitpoints, prevent, expected] of [[80, false, 50], [20, false, 20], [80, true, 0]]) {
+      const victim = npc(t, 3201, 3200, hitpoints);
+      const player = slammer(t, [victim]);
+      safe = prevent ? victim : null;
+      const credit = [];
+      t.mock.method(victim.getCombat(), "addDamage", (from, damage) => { if (damage > 0) credit.push([from === player, damage]); }); // a 0 is ignored
+      start(player, victim);
+      for (let i = 0; i < 5; i++) tick(victim);
+      assert.equal(hitpoints - victim.getHitpoints(), expected);
+      assert.deepEqual(credit, expected > 0 ? [[true, expected]] : [], `${name}, ${hitpoints} hitpoints${prevent ? ", nothing taken" : ""}`);
+    }
+  }
+});
+
 test("Sol Slam's prayer bonus is integer maths: max 50 with +38 prayer is 107, max 60 with +35 is 123", (t) => {
   for (const [max, prayer, expected] of [[50, 38, 107], [60, 35, 123], [100, 0, 100]]) {
     const victim = npc(t, 3201, 3200, 1000);

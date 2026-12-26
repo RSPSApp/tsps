@@ -16,6 +16,7 @@ let core;
 let MEMBERS_SKILLS;
 let FREE_ENCHANT_ITEMS;
 
+/** The members' skills and the free enchantments; the player SDK's skill catalogue marks its rows by them too. */
 function defineData({ Skill, ItemIds }) {
   MEMBERS_SKILLS = new Set([
     Skill.AGILITY, Skill.HERBLORE, Skill.THIEVING, Skill.FLETCHING, Skill.SLAYER,
@@ -28,6 +29,7 @@ function defineData({ Skill, ItemIds }) {
     ["Lvl-3 Enchant", ItemIds.RUBY_AMULET],
     ["Lvl-4 Enchant", ItemIds.DIAMOND_AMULET],
   ]);
+  return { membersSkills: MEMBERS_SKILLS, freeEnchantItems: FREE_ENCHANT_ITEMS };
 }
 
 function inF2pLand(x, y) {
@@ -149,6 +151,7 @@ module.exports = {
   description: "Switches this world to free-to-play. The spawn must be inside a free-to-play area.",
   ITEM_MESSAGE,
   refuseItem,
+  defineData,
   _test: { evictFromMembersArea },
   register(api) {
     // Members worlds need none of these hooks.

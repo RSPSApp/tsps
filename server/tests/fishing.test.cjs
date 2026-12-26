@@ -634,7 +634,9 @@ test("minnow fishing: Wiki catch rates, rotating spots, flying fish and Kylie's 
  * The real fishing loop against stub players, spots and a hand-driven task. Barehanded fishing is
  * taught (Barbarian Training's "fishing:barehand-unlocked") unless `emitCustomEvent` answers.
  */
-const TAUGHT_BAREHAND = (name, request) => { if (name === "fishing:barehand-unlocked") request.allowed = true; };
+const TAUGHT = (name, request) => {
+  if (name === "fishing:barehand-unlocked" || (name === "fishing:unlocked" && request.unlock === "karambwan_vessel")) request.allowed = true;
+};
 
 test("ordinary big-net batches credit both natural mackerel and exclude extra-fish procs", async (t) => {
   const events = [];
@@ -660,7 +662,7 @@ test("ordinary big-net batches credit both natural mackerel and exclude extra-fi
     });
   }
 });
-async function fishingLoop({ emitCustomEvent = TAUGHT_BAREHAND, getPluginConfig } = {}) {
+async function fishingLoop({ emitCustomEvent = TAUGHT, getPluginConfig } = {}) {
   const { CachePipeline } = require("../dist/game/cache/CachePipeline");
   const { PluginManager } = require("../dist/plugins/PluginManager");
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
@@ -1220,11 +1222,40 @@ test("karambwan vessels fish every 4 ticks and every attempt uses the karambwanj
   assert.equal(Fishing.catchChance(65, FISH.KARAMBWAN), 107 / 256);
 });
 
+// Wiki (Karambwan vessel): "To fish using a karambwan vessel, players must first learn from Lubufu".
+test("a karambwan vessel is no use before Lubufu's lesson: a message, no bait loaded, no fishing", async () => {
+  let taught = false;
+  const { core, Fishing, fisher, amount, spot, start, ticks } = await fishingLoop({ emitCustomEvent(name, request) {
+    if (name === "fishing:unlocked" && request.unlock === "karambwan_vessel" && taught) request.allowed = true;
+  } });
+  const { ItemIdentifiers: I, NpcIdentifiers: N } = core;
+  await withRandom(0, async () => {
+    const p = fisher({ level: 70, items: [[I.KARAMBWAN_VESSEL], [I.RAW_KARAMBWANJI, 3]] });
+    const vessel = spot(N.FISHING_SPOT_60, 73);
+    start(p, vessel, "Fish");
+    ticks(12);
+    assert.deepEqual(p.messages, [Fishing.TOOLS.KARAMBWAN_VESSEL.unlockMessage]);
+    assert.deepEqual(p.animations, []);
+    assert.equal(amount(p, I.RAW_KARAMBWAN), 0);
+    assert.equal(amount(p, I.RAW_KARAMBWANJI), 3, "the bait stays");
+    assert.equal(amount(p, I.KARAMBWAN_VESSEL), 1, "and the vessel stays empty");
+    taught = true;
+    start(p, vessel, "Fish");
+    ticks(4);
+    assert.equal(amount(p, I.RAW_KARAMBWAN), 1, "taught: it fishes");
+    // The level comes first, as with every other spot.
+    taught = false;
+    const low = fisher({ level: 64, items: [[I.KARAMBWAN_VESSEL_3]] });
+    start(low, vessel, "Fish");
+    assert.deepEqual(low.messages, ["You need a Fishing level of at least 65 to do this."]);
+  });
+});
+
 test("a miss a relic rescues lands any fish the player can land, not always the top one", async () => {
   // Barbarian Gathering's second chance ("fishing:attempt"): every miss rescued. With every roll at 0.99 each
   // attempt misses both charts, and the even pick lands the second fish, tuna; the old best-fish rescue gave swordfish.
   const { core, fisher, amount, spot, start, ticks } = await fishingLoop({ emitCustomEvent(name, request) {
-    TAUGHT_BAREHAND(name, request);
+    TAUGHT(name, request);
     if (name === "fishing:attempt") request.success = true;
   } });
   const { ItemIdentifiers: I, NpcIdentifiers: N } = core;
@@ -2662,7 +2693,7 @@ test("stripy feathers lure rainbow fish: 38 Fishing, 80 XP, members, before plai
   const events = [];
   let boxStripy = 0, boxPlain = 0, bareHands = false;
   const emit = (name, request) => {
-    TAUGHT_BAREHAND(name, request);
+    TAUGHT(name, request);
     events.push([name, request]);
     // A tackle box holding stripy feathers ("storage:amount", "storage:take").
     if (name === "storage:amount" && request.itemId === 10087) request.amount = boxStripy;

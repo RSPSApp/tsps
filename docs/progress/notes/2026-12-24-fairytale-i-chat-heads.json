@@ -1,5 +1,0 @@
-{
-  "item": "Quests/Fairytale I - Growing Pains",
-  "note": "2026-12-24, branch fix/fairytale-i-rsprox-parity: every line of the quest that a public recording shows has the chat head live gives it (277 lines), as five rsprox.com recordings on normal worlds have it: b85fec742e26406f99241ade6214c86a, cb8f268e2ce7447ab66be3701d09505d, e0026b105b1d48278e5baae56c8e26da, 6b502198734e43458c1b37e78a9d117d and 39e3bdf7192f4aca8656d74c4aab3351; and, for the quest's NPCs outside it, rsprox.net 424, 466, 469 and 3131 (normal worlds). Lines no public recording shows keep the default head. Verified by server/tests/fairytale-i-chat-heads.test.cjs. Task statuses are unchanged.",
-  "implementedIn": ["server/plugins/quests/data/fairytale-i-chatheads.json", "server/tests/fairytale-i-chat-heads.test.cjs"]
-}

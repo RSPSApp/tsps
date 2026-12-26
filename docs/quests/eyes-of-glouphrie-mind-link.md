@@ -21,7 +21,7 @@ From four public rsprox.com recordings on normal worlds, revision 243, which agr
 - **Inferred:** without 46 Magic the link plays without its last box and `eyeglo_quest` stays at 5; asked again after his disc, Hazelmere
   links minds in the same way (the transcript says he does; no public recording shows either).
 - What live sends on those ticks and is not sent here: the `busy` varbit (12393), on through the link (dcbee996 843-1327, 458c9b60 1188-1268,
-  0854cee5 1055-1746), and the recent-quest varp 6230, twice on its first tick (900, 1251, 1135).
+  0854cee5 1055-1746).
 - **Ours:** a tablet or a teleport spell is refused while the link plays
   (no public recording shows one tried); being moved by the server, a death or a logout stops it,
   a move or a logout on that tick and a death on the next: the player can move (once alive) and the camera is given back.

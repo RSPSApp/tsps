@@ -41,7 +41,7 @@ before(() => {
       CombatSpells: { SHADOW_RUSH: {}, SHADOW_BURST: {}, SHADOW_BLITZ: {}, SHADOW_BARRAGE, ICE_BARRAGE },
       ItemIdentifiers: { ABYSSAL_ORPHAN: ORPHAN },
       ItemDefinition: { forId: (id) => ({ getName: () => ({ [SPINE]: "Bludgeon spine", [CLAW]: "Bludgeon claw", [AXON]: "Bludgeon axon" })[id] }) },
-      Animation: class { constructor(id) { this.id = id; } },
+      Animation: class { constructor(id) { this.id = id; } static DEFAULT_RESET_ANIMATION = new this(65535); },
       Graphic: class {
         constructor(id, delay) { this.id = id; this.delay = delay; }
         static delayed(id, delay) { return new this(id, delay); }
@@ -220,6 +220,27 @@ test("phase 2: below half it heads for phase 3 on its next tick; a ranged hit fr
   const far = fightWith({ phase: PHASE.PHASE_2, playerAt: [2969, 4774] });
   far.fight.hitSire(hitOf(10, { attacker: far.player }));
   assert.equal(far.fight.pullNext, true, "7 tiles away");
+});
+
+for (const [name, phase, play, land] of [
+  ["the pull", PHASE.PHASE_2, "pull", () => Common.data.phase2.teleport.busyTicks],
+  ["the explosion", PHASE.PANIC, "explode", () => Common.data.phase3.teleportTicks],
+]) test(`${name}: the player's teleport ends as they land, or they would stay folded away and lose every step for 67 ticks`, () => {
+  const { fight, player } = fightWith({ phase, real: true });
+  const log = [];
+  const at = player.getLocation();
+  Object.assign(player, {
+    getMovementQueue: () => ({ reset() {} }), performGraphic() {}, moveTo: () => log.push([fight.tick, "moved"]),
+    performAnimation: (animation) => log.push([fight.tick, animation.id]),
+    getPacketSender: () => ({ sendVarbit() {}, sendSoundEffect() {}, sendAreaSound() {}, sendGraphic() {} }),
+  });
+  fight.besideSire = () => at;
+  fight.blast = () => {};
+  const start = fight.tick;
+  fight[play]();
+  advance(fight, land());
+  assert.deepEqual(log.map(([tick, what]) => [tick - start, what]).sort((a, b) => a[0] - b[0] || String(a[1]).localeCompare(String(b[1]))),
+    [[0, Common.data.anims.playerTeleported], [land(), 65535], [land(), "moved"]]);
 });
 
 test("phase 3: below 35% it explodes on its next tick, and can't die before it has", () => {

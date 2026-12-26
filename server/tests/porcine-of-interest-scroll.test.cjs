@@ -69,7 +69,7 @@ test("the scroll opens as her last line is continued, with the recorded lines, i
   const [, item, zoom] = f.calls.find(({ name, args }) => /^sendItemOnInterface/.test(name) && args[0] === ITEM).args;
   assert.deepEqual([item, zoom], [FOOT, 400]);
   assert.deepEqual(f.positions, [[ITEM, 78, 128]]);
-  assert.deepEqual(f.jingles.map(([id]) => id), [JINGLE]);
+  assert.deepEqual(f.jingles, [[JINGLE, 6325]]);
   assert.equal(f.player.getRunEnergy(), 100, "the run energy is refilled");
   assert.ok(f.energies.includes(100), "and the client is told");
 });

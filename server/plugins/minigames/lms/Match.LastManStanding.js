@@ -545,8 +545,9 @@ function died(event) {
   game.died(player, killer);
 }
 
+/** A preview (the Items Kept on Death screen) goes by the game alone. */
 function keepItems(event) {
-  if (gameOf(event.player) || dying.has(event.player)) event.shouldDrop = false;
+  if (gameOf(event.player) || !event.preview && dying.has(event.player)) event.shouldDrop = false;
 }
 
 function noExperience(event) {

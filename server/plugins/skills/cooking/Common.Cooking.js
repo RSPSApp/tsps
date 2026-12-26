@@ -58,6 +58,7 @@ function index() {
         : new Map(Object.entries(row.linesByUsed).map(([name, lines]) => [obj(name), lines])),
       tools: (row.tools ?? []).map(tool),
       wornTools: (row.wornTools ?? []).map(obj),
+      failed: row.failed === undefined ? undefined : { ...row.failed, productId: obj(row.failed.product) },
       xp: row.xp ?? 0,
       timing: row.timing ?? [1, 2],
       // The loop a production relic batches ("skills:actions-per-cycle"): pies and pizzas are their own.

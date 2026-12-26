@@ -1,8 +1,0 @@
-{
-  "item": "Quests/The Blood Moon Rises",
-  "note": "2026-12-24, branch fix/quests-helper-combat-level: a script's Quest Helper snapshot has the player's combat level, which this quest's stage 30 step asks for. Only affects scripts, not players. Verified by server/tests/player-sdk-quest-helper-snapshot.test.cjs. Existing task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/player-sdk/client/read/QuestHelper.PlayerSdk.js",
-    "server/tests/player-sdk-quest-helper-snapshot.test.cjs"
-  ]
-}

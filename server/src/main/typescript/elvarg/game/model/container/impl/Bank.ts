@@ -1588,6 +1588,7 @@ export class Bank extends ItemContainer {
         if (opening) {
             Sounds.sendSound(this.getPlayer(), Sound.CONTAINER_OPEN);
             getPluginManager().emitCustomEvent(Bank.OPENED_EVENT, { player });
+            player.settleFacingOnInteractingNpc();
         }
 
         return this;

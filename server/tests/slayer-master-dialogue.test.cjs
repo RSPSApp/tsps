@@ -426,7 +426,12 @@ test("with the Master rewards a swap asks how many, up to 2; with the Grandmaste
       await taken.toMenu();
       await taken.choose(SWITCH_JAD);
       await nextTurn();
-      taken.player.getEnteredAmountAction().execute(max);
+      const count = taken.player.getEnteredAmountAction();
+      taken.player.getHitpoints = () => 0;
+      count.execute(max);
+      assert.equal(Tasks.current(taken.player).taskId, TZHAAR, "a count typed as the player dies swaps nothing");
+      delete taken.player.getHitpoints;
+      count.execute(max);
       assert.equal(shown(taken), "Good luck!", "the talk goes on after the count");
       assert.deepEqual(await taken.toMenu(), MENU);
       assert.equal(taken.lines.at(-1), `Your new task is to kill ${max} TzTok-Jad.`);

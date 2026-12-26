@@ -14,7 +14,8 @@
  *   ticks later the Evil Spirit (2143,5097,1) with a hint arrow and sound 1762 (2314-2316). Its death
  *   sets stage 14 and 1355 back to 0 (2382).
  * - The squid spot (635): one catch a click, the message, seq 2813 and sound 2600 at once and the catch
- *   4 ticks later, with no Fishing XP (1800-1854).
+ *   4 ticks later, with no Fishing XP (1800-1854). The spots move (Relocation.Fishing.js); one that moves
+ *   before the catch brings nothing, as at any other fishing spot (ours: no capture has it during a catch).
  */
 const { STAGES, VARBITS, ATTRIBUTES, NPCS, TILES } = require("./State.RumDeal");
 
@@ -264,7 +265,7 @@ module.exports = function rumDealBrewery(api, ctx) {
   // ------------------------------------------------------------------ the squid fishing spot
 
   function fish(event) {
-    const { player } = event;
+    const { player, npc } = event;
     event.handled = true;
     const at = stage(player);
     if (at > STAGES.CATCH_CREATURES || quest().isComplete(player)) {
@@ -303,9 +304,21 @@ module.exports = function rumDealBrewery(api, ctx) {
         player.sendMessage("...and you catch some Sluglings!");
       }
     });
+    task.spot = npc;
     fishing.set(player, task);
     ctx.hold(player, FISH_TICKS);
     TaskManager.submit(task);
+  }
+
+  /** "fishing:spot-moved" { npc, from }: whoever was fishing it gets nothing, and faces the tile it left. */
+  function spotMoved({ npc, from }) {
+    for (const [player, task] of fishing) {
+      if (task.spot !== npc) continue;
+      task.stop();
+      fishing.delete(player);
+      if (player.getInteractingMobile() === npc) player.setMobileInteraction(null);
+      player.forcePositionToFace(from);
+    }
   }
 
   function stop(player) {
@@ -317,7 +330,7 @@ module.exports = function rumDealBrewery(api, ctx) {
 
   return {
     HOPPER, BARREL, LEVER_IDS, CONTROL_IDS, STAGNANT_LAKE, OUTPUT_TAP,
-    hopper, stuffBarrel, countBarrel, pullLever, smiteControls, spiritDied, turnTap, scoopLake, fish,
+    hopper, stuffBarrel, countBarrel, pullLever, smiteControls, spiritDied, turnTap, scoopLake, fish, spotMoved,
     showBarrel, finishPressurising, stop,
   };
 };

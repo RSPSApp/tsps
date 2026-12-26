@@ -345,6 +345,7 @@ function enterEscapeCaves(event) {
     Common.later(1, () => {
       if (!Common.canTravel(player)) return;
       player.moveTo(Common.randomTile(entrance.arrive));
+      player.performAnimation(core.Animation.DEFAULT_RESET_ANIMATION);
       claim(player, EscapeCaves.area());
       EscapeCaves.enteredFromSurface(player);
     }, player);
@@ -352,7 +353,7 @@ function enterEscapeCaves(event) {
   return true;
 }
 
-/** The Escape Caves' ways out: a crawl (or a climb), out a tick later. */
+/** The Escape Caves' ways out: a crawl (or a climb), out a tick later, where it ends (rsprox 3338, all 13 crossings). */
 function exitEscapeCaves(event) {
   const exit = ESCAPE_EXITS.get(eventKey(event));
   if (!exit || event.objectId !== exit.id) return false;
@@ -360,7 +361,9 @@ function exitEscapeCaves(event) {
   player.getMovementQueue().reset();
   player.performAnimation(new core.Animation(exit.animation));
   Common.later(1, () => {
-    if (Common.canTravel(player)) player.moveTo(Common.randomTile(exit.to));
+    if (!Common.canTravel(player)) return;
+    player.moveTo(Common.randomTile(exit.to));
+    player.performAnimation(core.Animation.DEFAULT_RESET_ANIMATION);
   }, player);
   return true;
 }

@@ -210,9 +210,8 @@ the scroll: "1 Quest Point", "2,000 Coins", "1,500 Hunter XP", "500 Runecraft XP
 him. All six close it with its button or the rating prompt's; no public recording closes it another way. Our choice there:
 it closes, and he asks nothing until he is talked to.
 
-On the scroll's tick live also refills run energy to 100%, silences the music (`silence`, 147) before the jingle, re-sends
-its recent-quests and recently-completed varps (6230 to 6234, 6237, 6238) and, in five of the six (not f9557f42), opens the
-quest rating prompt (interface 983). That is shared quest code and none of it is sent. Nor is `busy`, on around his talk.
+On the scroll's tick live also re-sends its recent-quests and recently-completed varps (6230 to 6234, 6237, 6238). That is
+shared quest code and not sent. Nor is `busy`, on around his talk.
 
 **Mount Karuulm rocks (34396/34397).** Every recorded climb is upward, and every exactmove faces north
 (angle 1024) with `human_climbing_loop` and the BUSY varbit (12393) on for the climb:

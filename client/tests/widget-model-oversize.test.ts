@@ -60,6 +60,18 @@ const safe = renderer.renderModelExtents(openSafe, { xan2d: 41, yan2d: 2036, zan
     6039, canvas(), { width: 32, height: 32 });
 assert.ok(safe.canvas.width > 500 && safe.canvas.height > 300, `the open safe (${safe.canvas.width}x${safe.canvas.height})`);
 
+// The snow (interface 167) rises from a widget one pixel high at the bottom of the screen: cut to the
+// cap around it, snow fell on the lower half only. With the screen's reach given it covers it all.
+(globalThis as any).document = { createElement: canvas };
+const snow = { zoom2d: 82, offsetY2d: 20, sequenceId: 1489, sequenceFrame: 20 };
+const half: any = renderer.renderToCanvasExtents(4961, snow, 512, 1);
+assert.ok(half.offsetY <= 518, `the cap's reach above the widget (${half.offsetY})`);
+const full: any = renderer.renderToCanvasExtents(4961, { ...snow, screenAbove: 1300, screenBelow: 512 }, 512, 1);
+assert.ok(full.offsetY >= 1000 && full.offsetY <= 1306, `up to the top of the screen (${full.offsetY})`);
+let flakes = 0;
+for (let i = 3; i < full.canvas.width * 600 * 4; i += 4) if (full.canvas.pixels[i] > 0) flakes++;
+assert.ok(flakes > 1000, `snow in the upper part (${flakes} pixels)`);
+
 // A model within the cap is untouched by its widget.
 const small = { ...params, zoom2d: 2000 };
 const plain = renderer.renderModelExtents(model, small, 16240, canvas());

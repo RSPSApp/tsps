@@ -32,8 +32,11 @@ const SPAWNS_FILE = path.join(__dirname, "..", "..", "..", "data", "definitions"
 const RELICS_FILE = path.join(__dirname, "..", "data", "league-relics.json");
 /** The creatures of the open sea (docs/sailing.md, Combat): only a boat gets near them. */
 const SEA_CREATURES = new Set(require("../../skills/sailing/data/sea-combat.json").creatures.map((creature) => creature.npc));
-/** Monsters a player calls up, which no spawn row places: the Mogre of a fishing explosive (docs/mogre.md). */
-const LURED = [{ key: "MOGRE", x: 2983, y: 3113 }];
+/**
+ * Monsters a player calls up, which no spawn row places: the Mogre of a fishing explosive (docs/mogre.md) and the Molanisks a
+ * Slayer bell calls off the walls of the Dorgesh-Kaan South Dungeon (docs/slayer.md; molanisks.json, all in one map square).
+ */
+const LURED = [{ key: "MOGRE", x: 2983, y: 3113 }, { key: "MOLANISK", x: 2712, y: 5193 }];
 
 let spawnTiles = null;
 let bossAreas = null;

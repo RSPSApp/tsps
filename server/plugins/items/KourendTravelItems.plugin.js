@@ -30,6 +30,7 @@
  *   Carefully, which the memoirs leave out (no capture reads fully attached memoirs).
  */
 const { openBook, registerQuestWidgets } = require("../quests/QuestRuntime");
+const BankCharges = require("./BankCharges");
 const BOOK = require("./data/kharedsts-memoirs-pages.json");
 const MEMOIRS_ID = 21760;
 const BOOK_OF_THE_DEAD_ID = 25818;
@@ -647,6 +648,12 @@ function describeTeleports({ list }) {
     key: destination.key, name: destination.label, tile: [...destination.tile] });
 }
 
+/** The bank's Configure-Charges (docs/bank-configure-charges.md). */
+const BANK_CHARGES = {
+  group: 4350, attribute: "bank-charges:xerics-talisman", max: XERIC_MAX_CHARGES, materials: [["LIZARDMAN_FANG", 1]],
+  read: xericCharges, write: (item, charges, player) => setXericCharges(player, item, charges),
+};
+
 module.exports = {
   name: "KourendTravelItems",
   description: "Adds Kharedst's memoirs, the Book of the Dead and Xeric's talisman teleports to Kourend, with charges and Wilderness limits.",
@@ -668,6 +675,7 @@ module.exports = {
     api.onCustomEvent("xerics-talisman:honour-unlocked", answerHonourUnlocked);
     api.onCustomEvent("xerics-talisman:unlock-honour", answerUnlockHonour);
     api.onCustomEvent("kharedst:memorial-inspected", inspectMemorialForRecharge);
+    BankCharges.register(api, BANK_CHARGES);
   },
   _test: {
     MEMOIRS_PAGES, XERIC_DESTINATIONS, MEMOIRS_ID, BOOK_OF_THE_DEAD_ID, XERIC_TALISMAN_ID, XERIC_TALISMAN_INERT_ID,

@@ -108,7 +108,9 @@ test('God Wars generals preserve exact source fractions in one exclusive pool', 
             .map(bonus => [entry.item_id, bonus.item_id])).sort((a,b) => a[0]-b[0]), expectedPairs, id);
     }
     assert.deepEqual(Object.entries(dump.tables).filter(([id]) => !GWD_REMAINDERS[id])
-        .flatMap(([id, table]) => table.entries.filter(entry => entry.weight_basis && !['conditional_group', 'conditional_pool'].includes(entry.weight_basis)).map(() => id)), []);
+        .flatMap(([id, table]) => table.entries.filter(entry => entry.weight_basis && !['conditional_group', 'conditional_pool'].includes(entry.weight_basis))
+            .map(entry => [id, entry.weight_basis, entry.item_id, entry.weight, entry.published_rarity])),
+        [['giant_sea_snake', 'remainder', 995, 59, '41/128']], "besides the generals' coins, only the giant's 44 coins, in the slots its page leaves empty");
     const conditionalTables = Object.entries(dump.tables)
         .filter(([, table]) => table.entries.some(entry => entry.weight_basis === 'conditional_group'))
         .map(([id]) => id).sort();

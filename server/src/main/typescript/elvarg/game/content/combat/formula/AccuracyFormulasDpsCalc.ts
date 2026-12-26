@@ -13,6 +13,7 @@ import { PluginManager } from "../../../../plugins/PluginManager";
 import { CombatSpecial } from "../CombatSpecial";
 import { resolveSpecialAttackType, WeaponSpecialTraits } from "../WeaponSpecialTraits";
 import { Spell } from "../magic/Spell";
+import type { CombatSpell } from "../magic/CombatSpell";
 
 type RollCacheEntry = {
     cycle: number;
@@ -27,6 +28,8 @@ type RollCacheEntry = {
     attackMeleeRoll?: number;
     attackRangedRoll?: number;
     attackMagicRoll?: number;
+    /** The spell attackMagicRoll was worked out for: some worn bonuses count for one spell only. */
+    attackMagicSpell?: CombatSpell | null;
     defenseRangedRolls?: Map<string, number>;
     defenseMagicRoll?: number;
     defenseMeleeRolls?: Map<number, number>;
@@ -153,7 +156,7 @@ export class AccuracyFormulasDpsCalc {
      * Controlled +1. Autocasting gives no invisible bonuses (Wiki: Combat Options).
      */
     private static defenceStanceBonus(player: Player): number {
-        if (player.getCombat().getAutocastSpell() != null) {
+        if (player.getCombat().getAutocastSpell() != null && player.getEquipment().hasStaffEquipped()) {
             return 0;
         }
         const fightStyle = player.getFightType().getStyle();
@@ -731,18 +734,34 @@ export class AccuracyFormulasDpsCalc {
         return cache.defenseMagicRoll;
     }
 
+    /**
+     * The spell a magic roll counts: the one being cast, or the autocast spell while the weapon in hand autocasts it. One
+     * chosen on an earlier staff stays remembered with a powered staff in hand, which casts its own (Autocasting.isActive).
+     */
+    private static spellInUse(entity: Mobile): CombatSpell | null {
+        const combat = entity.getCombat();
+        const selected = combat.getSelectedSpell() ?? null;
+        if (!entity.isPlayer() || selected == null || selected === combat.getCastSpell?.()) return selected;
+        return entity.getAsPlayer().getEquipment().hasStaffEquipped() ? selected : null;
+    }
+
     public static attackMagicRoll(entity: Mobile, targetOverride?: Mobile, preview = false): number {
         const cache = this.getRollCache(entity);
+        const spell = AccuracyFormulasDpsCalc.spellInUse(entity);
         let accuracyBonus = (entity.isNpc()
             ? AccuracyFormulasDpsCalc.npcAttackBonus(entity, 7)
-            : BonusManager.against(entity.getAsPlayer(), targetOverride ?? hitTargetOf(entity)).getAttackBonus()[BonusManager.ATTACK_MAGIC]);
+            : BonusManager.against(entity.getAsPlayer(), targetOverride ?? hitTargetOf(entity), spell).getAttackBonus()[BonusManager.ATTACK_MAGIC]);
 
-        // Cache only the actor's raw roll (the cache is per victim), never a spell-dependent bonus.
-        const baseAttackRoll = cache.attackMagicRoll ??= Math.floor(AccuracyFormulasDpsCalc.effectiveMagicLevel(entity) * (accuracyBonus + 64));
+        // Cache only the actor's raw roll (per victim and spell), never the spell's own bonuses below.
+        if (cache.attackMagicRoll == null || cache.attackMagicSpell !== spell) {
+            cache.attackMagicRoll = Math.floor(AccuracyFormulasDpsCalc.effectiveMagicLevel(entity) * (accuracyBonus + 64));
+            cache.attackMagicSpell = spell;
+        }
+        const baseAttackRoll = cache.attackMagicRoll;
         let attRoll = baseAttackRoll;
         if (entity.isPlayer()) {
             // The Wiki DPS calculator adds these percentages up, then scales the roll once.
-            const percent = applyMagicAccuracyPercentModifiers(entity, entity.getCombat().getSelectedSpell());
+            const percent = applyMagicAccuracyPercentModifiers(entity, spell);
             if (percent !== 0) {
                 attRoll = Math.floor((attRoll * (100 + percent)) / 100);
             }
@@ -756,14 +775,14 @@ export class AccuracyFormulasDpsCalc {
             CombatSpecial.activeTraitsFor(entity)
         );
 
-        const demonbaneMultiplier = (entity.getCombat().getSelectedSpell() as any)?.demonbaneAccuracyMultiplier?.(entity);
+        const demonbaneMultiplier = (spell as any)?.demonbaneAccuracyMultiplier?.(entity);
         if (typeof demonbaneMultiplier === "number") {
             attRoll = AccuracyFormulasDpsCalc.scaleSpecial(attRoll, demonbaneMultiplier);
         }
 
         if (preview) return Math.floor(attRoll);
         const request = { attacker: entity, target: targetOverride ?? entity.getCombat().getTarget(),
-            spell: entity.getCombat().getSelectedSpell(), context: Spell.getCalculationContext(entity, entity.getCombat().getSelectedSpell()),
+            spell, context: Spell.getCalculationContext(entity, spell),
             baseAttackRoll, attackRoll: Math.floor(attRoll) };
         PluginManager.emitCustomEvent("combat:magic-attack-roll-modify", request);
         request.attackRoll = Number.isFinite(request.attackRoll) && request.attackRoll >= 0 ? Math.floor(request.attackRoll) : Math.floor(attRoll);

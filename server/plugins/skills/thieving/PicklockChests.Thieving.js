@@ -65,7 +65,7 @@ const SEEDS = Object.freeze([
 
 /** A table row's key for a sub-table roll. */
 const SUB = Object.freeze({ GEM: GEMS, FRAGS, BOLT_TIPS, SEED: SEEDS });
-const CLUE = Object.freeze({ medium: "CLUE_SCROLL_MEDIUM_", hard: "CLUE_SCROLL_HARD_" });
+const CLUE = Object.freeze({ easy: "CLUE_SCROLL_EASY_", medium: "CLUE_SCROLL_MEDIUM_", hard: "CLUE_SCROLL_HARD_" });
 
 /** Rows are [ItemIdentifiers key or a SUB / CLUE key, min, max, weight]. */
 const ALDARIN_LOOT = Object.freeze([
@@ -261,20 +261,20 @@ function giveLoot(player, entry, object) {
   api.emitCustomEvent("chest:opened", { player, objectId: object.getId() });
 }
 
-/** The chest shows open for everyone until 2 ticks after the latest loot. */
-function openChest(object, entry) {
+/** The chest shows open for everyone until `ticks` after the latest loot. */
+function openChest(object, openId, ticks = OPEN_TICKS) {
   const key = tileKey(object.getLocation());
   let state = opened.get(key);
   if (!state) {
     const closed = object;
-    const open = new core.GameObject(entry.open, closed.getLocation().clone(), closed.getType(), closed.getFace(), closed.getPrivateArea());
+    const open = new core.GameObject(openId, closed.getLocation().clone(), closed.getType(), closed.getFace(), closed.getPrivateArea());
     state = { closed, open, token: 0 };
     opened.set(key, state);
     core.ObjectManager.deregister(closed, true);
     core.ObjectManager.register(open, true);
   }
   const token = ++state.token;
-  core.TaskManager.submit(new core.CountdownTask(state.open, OPEN_TICKS, () => {
+  core.TaskManager.submit(new core.CountdownTask(state.open, ticks, () => {
     if (state.token !== token || opened.get(key) !== state) return;
     opened.delete(key);
     core.ObjectManager.deregister(state.open, true);
@@ -319,7 +319,7 @@ function steps(player, object, entry, outcome) {
       { msg: MESSAGE.UNLOCK },
       { wait: 1 },
       { msg: MESSAGE.LOOT },
-      { run: () => { giveLoot(player, entry, object); openChest(object, entry); } },
+      { run: () => { giveLoot(player, entry, object); openChest(object, entry.open); } },
       { wait: 1 },
       { sound: SOUND.LOOT, delay: 15 },
       { wait: 1 },
@@ -393,6 +393,9 @@ module.exports = function attach(pluginApi) {
   runnerReady = false;
   for (const name of CHEST_NAMES) pluginApi.onObjectInteraction(name, { Picklock: picklock });
 };
+/** Shared with the Ogre coffins (OgreCoffins.Thieving.js). */
+module.exports.clue = clue;
+module.exports.openChest = openChest;
 module.exports._test = {
   KINDS, GEMS, FRAGS, BOLT_TIPS, SEEDS, WELLS, OPEN_TICKS, LOCKPICK_BONUS, opened,
   successChance, teleportChance, rollLoot, picklock, wellTile, resolveIds,

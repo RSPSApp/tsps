@@ -55,6 +55,12 @@ export const enum ServerPacket {
   RUN_CLIENT_SCRIPT = 170,
 }
 
+/** Rev 241 worn-obj retextures, indexed by wearpos (cape 1, weapon 3). */
+export type AppearanceCustomisation = {
+  wearpos: number;
+  textures: Array<[number, number]>;
+};
+
 export type PlayerAppearance = {
   gender: number;
   hidden?: boolean;
@@ -66,6 +72,7 @@ export type PlayerAppearance = {
   jawItem?: number;
   npcTransformationId?: number;
   equipQty?: number[];
+  customisations?: AppearanceCustomisation[];
   headIcons?: { skull: number; prayer: number };
 };
 
@@ -1135,6 +1142,8 @@ function string(value: string): Buffer {
 /** Chatbox channels a game message can go to (the cache's chat types, as rsprox names them). */
 export const ChatType = {
   GAME: 0,
+  /** The engine's own answers, such as "Nothing interesting happens." (rsprox `type=engine`; RuneLite ENGINE). */
+  ENGINE: 4,
   /** Autochat: a phrase the sender's client repeats; the chatbox colours it as "Auto chat". */
   AUTOTYPER: 90,
   /** Autochat from a player with a mod crown. */
@@ -3121,6 +3130,32 @@ export function createNpcSyncState(): NpcSyncState {
   };
 }
 
+/** rsprot PlayerAppearanceEncoder: flags short, then each marked wearpos's customisation. */
+function writeAppearanceCustomisations(
+  appearance: PlayerAppearance,
+  short: (value: number) => void,
+  byte: (value: number) => void
+): void {
+  const slots = (appearance.npcTransformationId ?? -1) >= 0 ? [] : appearance.customisations ?? [];
+  let flags = 0;
+  const pending: AppearanceCustomisation[] = [];
+  for (const slot of slots) {
+    if (!slot || slot.wearpos < 0 || slot.wearpos > 11 || !slot.textures?.length) continue;
+    flags |= 1 << (12 - slot.wearpos);
+    pending.push(slot);
+  }
+  short(flags);
+  pending.sort((a, b) => a.wearpos - b.wearpos);
+  for (const slot of pending) {
+    byte(0x2); // retextures only; colour stays on the item variant
+    byte(slot.textures.length);
+    for (const [index, value] of slot.textures) {
+      byte(index);
+      short(value);
+    }
+  }
+}
+
 export function encodePlayerAppearance(
   appearance: PlayerAppearance,
   name: string,
@@ -3176,7 +3211,7 @@ export function encodePlayerAppearance(
   byte(combatLevel);
   short(skillLevel);
   byte(appearance.hidden ? 1 : 0);
-  short(0); // no colour/texture overrides
+  writeAppearanceCustomisations(appearance, short, byte);
   text("");
   text("");
   text("");

@@ -93,7 +93,8 @@ function makePlayer() {
     getAttribute: key => attrs.get(key),
     setAttribute: (key, value) => attrs.set(key, value),
     getInventory: () => inventory,
-    getEquipment: () => ({ get: slot => {
+    getBanks: () => [],
+    getEquipment: () => ({ getAmount: id => ([...equipment.values()].includes(id) ? 1 : 0), get: slot => {
       const id = equipment.get(slot);
       return id === undefined ? null : { getId: () => id };
     } }),

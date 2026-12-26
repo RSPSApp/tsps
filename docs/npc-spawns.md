@@ -142,11 +142,12 @@ Added with the command above: 84 spawns on the island and in the Wyrmscraig Cave
 
 The existing Mad Angel matched and wasn't doubled. All of them that fight have drop tables and stats.
 
-- **Standing still:** the fishing spots (as existing ones) and the broken golem (no walk animation).
+- **Not wandering:** the broken golem (no walk animation) and the fishing spots, which jump between tiles instead ([fishing.md](fishing.md), "Spot movement"); the cavern's lava eel spot stays where it is.
 - **Sandy looking out of the window (6537):** a revision 242 run of The Hand in the Sand (rsprox local 1002235, tick 8266) adds him on the desk Sandy's own tile, 2788,3176, when `handsand_sandy_multi` turns them; the row stood a tile west.
 - **Mortimer:** live spawns the parent `slayer_master_mortimer` (4462), which transforms on `ffg` into the post-quest version with Assignment and Trade (16175), and wanders one tile around 2590, 8614 (rsprox captures). The client animates an NPC from its parent: 4462 has `mortimer_idle` and a walk animation, while 16175 has none, so spawned as 16175 he stood in the default pose and couldn't walk.
 - **Mountain trolls:** the Wiki lists 936–942 and 16330–16332 under one version, identical in the cache; the script used 936, which existing spawns use.
-- **Not covered by spawns:** dialogue, the two shops, Mortimer's Slayer assignments, goat hunting and golem crafting.
+- **The goats** (16298): the script had placed 16302, the retired goat of the mainland, which has no options. The Wiki's version for the island is 16298, and in the cache that one has Prod. A rev 243 recording described in #10149 saw the 21 return to or keep within 3 tiles of home (`wanderRadius` 3): 12 homes are where goats came back, and match the Wiki's; 5 are the middle of a full 7 by 7 range, which moved 2564,2187 and 2580,2196 (the Wiki has 2564,2186 and 2576,2194); of 4 it saw part of the range, which moved 2582,2192 (2581,2191). Those three rows have `#10149` as their `source`. Geoff never moved from 2577,2202, facing south.
+- **Not covered by spawns:** dialogue, the two shops, Mortimer's Slayer assignments and golem crafting.
 
 ## Varlamore (surface)
 
@@ -210,10 +211,11 @@ The Wiki pins every tile a spot was ever seen on, not one pin a spot, and its Lo
 | Tlati Rainforest | 3418 x2 | 14521 |
 | Vatrachos Island | 1510 x4 | 15075 |
 | Wintumber Island | 15078 x5 | 15078 x2 |
+| Wyrmscraig | 1510 x2, 4476 x2 | 16336 x2, 16335 x2 |
 
 - **Tiles only:** spots at Land's End, Hosidius, Corsair Cove, Piscatoris, the Fishing Guild, the Fishing Platform, Burgh de Rott and Camdozaal (one each), Rellekka (two), Shilo Village (three) and Port Piscarilius (five) stood where no recording has one, and took recorded tiles.
-- **Not settled:** Shipwreck Cove's Big Net spot, Vatrachos Island and Wintumber Island were in view whole for under a minute, the river at (1447, 3331) for 6 ticks, Mistrock never (its pin at (1370, 2843) stayed out of view; the two spots seen stood side by side) and the Summer Shore only in parts (three logins each saw three spots). One of the Great Conch's river tiles, (3213, 2422), was never in view.
-- **Left as they are:** places on no recording (named in [fishing.md](fishing.md)), among them Tal Teklan, the Stalker Den and Wyrmscraig, whose cache names give them types of their own (14523, 14522, 16335 and 16336); Laguna Aurorae's six lantern spots; and Aldarin's special spot 13912 (option Net), whose catch nothing we have shows.
+- **Not settled:** Shipwreck Cove's Big Net spot, Vatrachos Island and Wintumber Island were in view whole for under a minute, the river at (1447, 3331) for 6 ticks, Mistrock never (its pin at (1370, 2843) stayed out of view; the two spots seen stood side by side) and the Summer Shore only in parts (three logins each saw three spots). One of the Great Conch's river tiles, (3213, 2422), was never in view. Wyrmscraig's come from one contributor's recording, described in [#10202](https://github.com/RSPSApp/tsps/issues/10202).
+- **Left as they are:** places on no recording (named in [fishing.md](fishing.md)), among them Tal Teklan and the Stalker Den, whose cache names give them types of their own (14523 and 14522); Laguna Aurorae's six lantern spots; and Aldarin's special spot 13912 (option Net), whose catch nothing we have shows.
 
 ## Varlamore's underground
 
@@ -591,6 +593,12 @@ tick of its first `add` there. Recordings are normal worlds unless marked.
   spawn is the centre of the dog's whole roaming area and its `wanderRadius` (25-45) half the longer side, so neither
   matches a Wiki pin or the default. The bare visible dogs (the even ids) must not be added: they can't hide once rescued.
   Tiles, ranges and recordings: [wandering-dogs.md](wandering-dogs.md).
+- **Twilight's Promise:** five multinpc parents, set from rsprox.com 7c529e18b1744143a8164121b6fd38dc and
+  c01f812a6820446b8548e7fba08ddf07 (revision 243). Added: Servius at the Teomat (13382) at 1453,3172, facing north
+  (`direction` 6; ticks 2269 and 2660). Walking about, each radius reaching every tile seen: Metzli at the temple (13376)
+  1698,3086 and at the Teomat (13377) 1450,3194, Nel (13388) 1747,3120 (on x 1745 in f767aa458f0b47af80738e5efb4eedd6, tick
+  8343), all `wanderRadius` 2, and Mezan (13396) 1804,9521, `wanderRadius` 1. See
+  [Twilight's Promise](quests/twilights-promise/README.md).
 
 ## Queen Zyanyi and Servius in the Sunrise Palace
 

@@ -7,6 +7,7 @@
 //   inferno/Zuk.Inferno.js       wave 69
 //   inferno/Entry.Inferno.js     TzHaar-Ket-Keh's fire cape, the chasm and the exit
 //   inferno/CapeExchange.Inferno.js  TzHaar-Ket-Keh's infernal cape gamble for Jal-Nib-Rek
+//   inferno/SlayerHelmet.Inferno.js  the TzKal slayer helmet's boosts here and in the Fight Cave, once shown to him
 const registerInfernoMonsters = require("./inferno/Monsters.Inferno");
 const run = require("./inferno/Run.Inferno");
 const combatAchievements = require("./inferno/CombatAchievements.Inferno");
@@ -52,6 +53,7 @@ module.exports = {
     combatAchievements(api);
     require("./inferno/EscapeCrystal.Inferno")(api);
     require("./inferno/CapeExchange.Inferno")(api);
+    require("./inferno/SlayerHelmet.Inferno")(api);
     api.onPlayerBeforeDeath(run.defeatedLine);
     // Before runDeath, which marks the death handled.
     api.onPlayerDeath(entry.fallDeath);

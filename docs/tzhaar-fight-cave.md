@@ -202,7 +202,8 @@ rule for a healer letting go, which they do not contradict often enough to chang
 - On a TzTok-Jad task every monster of the run, Jad's healers too, counts as on task: the cave answers
   `slayer:on-task-match` for the NPCs it spawned (`__fightCaveRun`). That gives the Slayer helmet's bonus for the whole
   run, and each kill its hitpoints in Slayer XP without taking a kill off the task (Wiki, Slayer task/TzHaar: 11,760
-  from the waves and healers; rsprox 83, a Leagues V run, gives every one of them its hitpoints x12).
+  from the waves and healers; rsprox 83, a Leagues V run, gives every one of them its hitpoints x12). A Tzkal slayer
+  helmet boosts without the task once shown to TzHaar-Ket-Keh ([inferno.md](inferno.md)).
 - A Jad kill on task gives 25,250 Slayer experience (Wiki: TzTok-Jad), not his 250 hitpoints, with the recorded
   "You are granted an extra reward of 25k Slayer XP for slaying TzTok-Jad.": the cave answers `slayer:task-kill`.
   The task's end ("You have completed your task!" and the streak line) is told a tick after the credit, as recorded

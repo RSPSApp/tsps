@@ -17,15 +17,16 @@ module.exports = function registerVampyriumDeaths({ api, inVampyrium, wake, fini
   const dying = new WeakSet();
 
   function keepItems(event) {
-    const { player, killer } = event;
-    dying.delete(player);
+    const { player, killer, preview } = event;
+    if (!preview) dying.delete(player);
     if (killer && killer !== player || !inVampyrium(player)) return;
-    dying.add(player);
+    if (!preview) dying.add(player);
     event.shouldDrop = false;
   }
 
+  /** `preview`: only the Items Kept on Death screen asks, and no death has marked the player. */
   function dangerous(death) {
-    if (dying.has(death.player)) death.dangerous = true;
+    if (death.preview ? inVampyrium(death.player) : dying.has(death.player)) death.dangerous = true;
   }
 
   function respawn(event) {

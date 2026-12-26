@@ -1,6 +1,6 @@
 # Runite Golem
 
-Runite Golems in the Wilderness Resource Area (spawns at 3191,3934 and 3178,3938), and the Wilderness Diary elite task "Smith a rune scimitar from scratch in the Resource Area" built on them. Built from the OSRS Wiki and the cache. No rsprox capture shows a golem's death or its rock, and no client has run this, so the sections below say which parts are the Wiki's and which are ours.
+Runite Golems in the Wilderness Resource Area (spawns at 3191,3934 and 3178,3938), and the Wilderness Diary elite task "Smith a rune scimitar from scratch in the Resource Area" built on them. Built from the OSRS Wiki and the cache. No rsprox capture shows a golem's death or its rock, so the sections below say which parts are the Wiki's and which are ours.
 
 | File | What it owns |
 | --- | --- |
@@ -23,18 +23,19 @@ From the Wiki:
 
 Ours, with no source:
 
-- **One ore per rock**, then form 7722 for what's left of the minute. Supported, not stated, by the Wiki's 14 October 2026 change, which speaks of "successfully mining" and of "at least one Runite Ore from a Runite Golem before it respawns".
+- **One ore per rock** (two with expert mining gloves, below), then form 7722 for what's left of the minute. Supported, not stated, by the Wiki's 14 October 2026 change, which speaks of "successfully mining" and of "at least one Runite Ore from a Runite Golem before it respawns".
 - **The chance per swing** is the Runite rocks chart, as the golem's Mining info gives only the level and XP. The same change says the chance "has been increased" with no number, so this may understate it.
 - **One ore each time.** The Wiki gives diary tiers a chance of 2, 3 and 4 total ores, with no rate.
 - **The rock stays where the golem died.** The death task's movement block is never lifted on this NPC.
 - **A second miner's session stops silently** when the rock is spent, and the spent rock has nothing to click.
 
-Not built:
+Also from the Wiki:
 
-- Mining's effect on melee against the golem.
-- Varrock armour 4's doubling.
-- Expert Mining Gloves' chance to prevent depletion.
-- The dark bow bug.
+- **Melee against the golem is worth approximately Mining level / 90**, in accuracy and maximum hit, before flat armour: 10% more at 99, half at 45. Ranged and magic keep their own. Ours: the current (boosted or drained) level.
+- **Varrock armour 4** gives a second ore one time in ten, through Mining's own extra-ore roll.
+- **Expert mining gloves** let the rock be mined once more before it is spent, as on other Runite rocks. The other gloves do nothing here.
+
+Not built: the dark bow bug, and the diary tiers' extra ores.
 
 ## The diary task
 

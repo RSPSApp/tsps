@@ -156,10 +156,14 @@ test("the existing combat-ring defeat stays inside the house and does not run th
   p.getSkillManager().setCurrentLevels(core.Skill.HITPOINTS, 0);
   p.appendDeath();
   assert.equal(p.getPrivateArea(), house);
-  assert.equal(p.getHitpoints(), p.getSkillManager().getMaxLevel(core.Skill.HITPOINTS));
-  assert.equal(p.getSkillManager().getCurrentLevel(core.Skill.ATTACK), 0, "ring behavior unchanged");
+  assert.equal(p.getHitpoints(), 0, "rsprox.net 2773 tick 8616 stays at 0 until the respawn");
   assert.equal(p.getInventory().getAmount(I.COINS), 77);
   assert.notEqual(p.isDying, true);
+  for (let tick = 0; tick < 7; tick++) core.TaskManager.process();
+  assert.equal(p.getPrivateArea(), house);
+  assert.equal(p.getHitpoints(), p.getSkillManager().getMaxLevel(core.Skill.HITPOINTS));
+  assert.equal(p.getSkillManager().getCurrentLevel(core.Skill.ATTACK), p.getSkillManager().getRestingLevel(core.Skill.ATTACK));
+  assert.equal(p.getInventory().getAmount(I.COINS), 77);
 });
 
 test("safe-house defeat does not downgrade Hardcore or notify ordinary death observers", (t) => {

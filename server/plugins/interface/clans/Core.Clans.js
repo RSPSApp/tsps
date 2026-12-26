@@ -353,6 +353,8 @@ function sendClan(player, clan) {
     .sendVarbit(CLAN_STATUS_VARBIT, clan ? CLAN_LOADED : NO_CLAN)
     .sendVarbit(HOME_WORLD_VARBIT, clan ? WORLD : 0)
     .sendVarbit(RECRUITER_VARBIT, clan?.inviting ? 1 : 0);
+  // Join, leave, kick and disband all come through here; the worn motif follows the clan.
+  player.getUpdateFlag?.()?.flag?.(core.Flag.APPEARANCE);
 }
 
 /** The changes as live sends them, saved, to everyone online in the clan. */

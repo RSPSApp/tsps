@@ -314,12 +314,15 @@ function canBank(event) {
     player.sendMessage(Common.data.messages.enterFirst);
     return;
   }
-  Keypad.show(player, Common.data.keypad.bankTitle, (pin) => {
+  const shown = Keypad.show(player, Common.data.keypad.bankTitle, (pin) => {
     if (!Keypad.check(player, pin)) return;
     Common.unlock(player);
     player.sendMessage(Common.data.messages.correct);
     Common.later(player, 1, openBank);
   }, { onForgotten: () => deleteAfterDelay(player) });
+  // Live (rsprox.net 4269 t38-42, 4287 t31-34): the player stops following the banker a tick after the
+  // keypad opens, before the PIN is answered. A keypad refused by a lockout leaves the turn alone.
+  if (shown) player.settleFacingOnInteractingNpc?.();
 }
 
 /**

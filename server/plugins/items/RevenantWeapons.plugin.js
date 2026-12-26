@@ -18,6 +18,7 @@
  * powering it.") with the weapon's own word. The Ursine chainmace's special, Bear Down, is recorded (4095
  * and 4096): combat/specials/UrsineChainmace.SpecialAttack.js.
  */
+const BankCharges = require("./BankCharges");
 const { restricted, plainAmount, takePlain, PRESET_TEXT, ETHER_PROMPT, UNCHARGE_SOUND, askFirst, dismantleForEther } = require("./PoweredStaff");
 const { ID: BEAR_DOWN } = require("../combat/specials/UrsineChainmace.SpecialAttack");
 
@@ -345,6 +346,11 @@ function answerLostToPvpKiller(query) {
   if (new core.Item(weaponFor(item).uncharged, 1).isPlayerTradeable()) query.lost = true;
 }
 
+const BANK_CHARGES = {
+  ...BankCharges.SHARED.WILDERNESS_WEAPONS, max: MAX_CHARGES, materials: [["REVENANT_ETHER", 1]],
+  items: ["VIGGORAS_CHAINMACE", "URSINE_CHAINMACE", "CRAWS_BOW"], read: chargesOf, write: setCharges,
+};
+
 module.exports = {
   name: "RevenantWeapons",
   description: "Adds Viggora's chainmace, the Ursine chainmace and Craw's bow: revenant ether charging, Wilderness damage bonus, uncharging, dismantling and combining.",
@@ -356,6 +362,7 @@ module.exports = {
     defineWeapons();
     pluginApi.onItemOnItem(chargeWithEther, { noted: false });
     pluginApi.onItemOnItem(combineParts, { noted: false });
+    BankCharges.register(pluginApi, BANK_CHARGES);
     pluginApi.onCustomEvent("combat:attack-started", attackStarted);
     pluginApi.onSpecialAttackDisabled(specialDisabled);
     pluginApi.onCustomEvent("slayer:imbued-ranged-bonus", addToSlayerBonus);

@@ -75,6 +75,13 @@ const BETWEEN_CRATES = (() => {
 const betweenCrates = (location) => BETWEEN_CRATES.has(`${location.getX()},${location.getY()}`);
 
 /**
+ * The ticks a knocked-down player takes no step: down, still down, and up on the third. None of the 94 players
+ * seen knocked down in six rsprox.com recordings moves sooner (0e9d7f0cbea341f4b39a64ff2903516f t321-323). Ours: a
+ * walk clicked meanwhile is kept, and begins after them.
+ */
+const KNOCKDOWN_TICKS = 3;
+
+/**
  * Knocks an untethered player down: the rev 241/242 captures show a same-tick relocation (not a
  * walk) up to `wavePush.tiles` along the eight-way octant away from the boss base, with
  * `human_knockdown_loop` and the player facing the boss. A player already at an edge stays put and
@@ -88,6 +95,7 @@ function wavePush(player, cove = coveOf(player)) {
   if (!destination || !cove) return false;
   const [bossX, bossY] = DATA.cove.boss;
   player.getMovementQueue().reset();
+  player.getMovementQueue().holdStepsFor(KNOCKDOWN_TICKS);
   if (!destination.location.equals(player.getLocation())) player.moveTo(destination.location);
   player.setPositionToFace(cove.tile([bossX, bossY, player.getLocation().getZ()]));
   Shared.animate(player, ANIM.KNOCKDOWN);

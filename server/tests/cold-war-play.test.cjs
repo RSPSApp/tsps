@@ -411,3 +411,14 @@ test("Larry offers another clockwork book only to a player with none in any bank
   };
   assert.deepEqual([await offered(null), await offered(0), await offered(3)], [true, false, false]);
 });
+
+test("the KGP's breach: the player who lay dead on the iceberg gets up as they are let go", (t) => {
+  const f = character(t, { stage: 130, at: [2638, 4011, 1] });
+  assert.equal(f.object(21158, 2638, 4012, 1), true);
+  assert.ok(f.messages.includes("The KGP thinks you are a threat."), JSON.stringify(f.messages));
+  f.turn(14);
+  assert.ok(f.player.heldPose, "knocked out");
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), true);
+  f.turn(1);
+  assert.equal(f.player.heldPose, null);
+});

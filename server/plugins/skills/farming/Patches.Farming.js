@@ -11,6 +11,7 @@ const Vault = require("./Vault.Farming");
 const SeedBox = require("./SeedBox.Farming");
 const Hespori = require("./Hespori.Farming");
 const { UNSAFE_DEATH_EVENT } = require("../../world/gravestones/Extras.Gravestones");
+const { heldNotice } = require("../../bosses/itemretrieval/Service.ItemRetrieval");
 const Commands = require("./Commands.Farming");
 const Redwood = require("./Redwood.Farming");
 const Charcoal = require("./Charcoal.Farming");
@@ -37,7 +38,7 @@ const FALADOR_FARM_PATCHES = new Set(Data.CACHE.patches.filter(p => p.z === 0
 const GRICOLLER_WATER_META = "farming:water";
 const ANIM = { RAKE: 2273, PLANT: 2291, PLANT_BARE_HANDED: 10721, SAPLING: 830, FILL_POT: 11121, WATER: 2293, DIG: 830,
     PICK_LOW: 2282, PICK_HIGH: 2280, PICK_MUSHROOM: 2292, COMPOST: 2283, CURE: 2288, PRUNE: 2275, PRUNE_BRANCH: 2277 };
-const SOUND = { PRUNE_BRANCH: 2440, RAKE: 2442, PLANT: 2432, DIG: 1470, PICK: 2437, COMPOST: 2427, CRYSTAL_SHATTER: 2541 };
+const SOUND = { PRUNE_BRANCH: 2440, RAKE: 2442, PLANT: 2432, DIG: 1470, PICK: 2437, PICK_HERB: 2581, COMPOST: 2427, CRYSTAL_SHATTER: 2541 };
 // Rev 241 gameval human_pickuptable; rsprox recording 1858 pairs it with sound 2441.
 const FILL_BIN_ANIMATION = 832;
 const FILL_BIN_SOUND = 2441;
@@ -59,7 +60,7 @@ const TREE_TYPES = new Set(["TREE", "FRUIT_TREE", "HARDWOOD_TREE", "CALQUAT", "S
 const PICKS = {
     ALLOTMENT: { anim: ANIM.DIG, sound: SOUND.DIG, delay: 1, begin: true },
     HOPS: { anim: ANIM.DIG, sound: SOUND.DIG, delay: 1, begin: true },
-    HERB: { anim: ANIM.PICK_LOW, delay: 1, begin: true },
+    HERB: { anim: ANIM.PICK_LOW, resultSound: SOUND.PICK_HERB, delay: 1, begin: true },
     FRUIT_TREE: { anim: ANIM.PICK_HIGH, pickSound: SOUND.PICK, delay: 2, each: true },
     MUSHROOM: { anim: ANIM.PICK_MUSHROOM, sound: SOUND.PICK, delay: 2, each: "a Bittercap mushroom" },
     BELLADONNA: { anim: ANIM.PICK_LOW, sound: SOUND.PICK, delay: 3, each: "some Deadly Nightshade" },
@@ -122,6 +123,10 @@ function queryPatches(event) {
 function retrievalItems(request) {
     for (const {id: itemId, amount} of request.player.getAttribute(FARM_ATTRIBUTE)?.deathbank ?? [])
         request.items.push({itemId, amount});
+}
+/** The Items Kept on Death screen while Arno holds something from the Hespori's cave. */
+function deathNotice({ player, held }) {
+    if (player.getAttribute(FARM_ATTRIBUTE)?.deathbank?.length > 0) held.push(heldNotice());
 }
 function stateFor(player, patch) {
     const farm = farmFor(player);
@@ -456,7 +461,7 @@ function harvestStep(player, work) {
     if (work.swung) {
         work.swung = false;
         sound(player, pick.pickSound);
-        let again = harvest(player, work.patch);
+        let again = harvest(player, work.patch, pick.resultSound);
         // Content may pick several times an action ("farming:harvests-per-action", a league relic's faster harvests).
         if (again) {
             const request = { player, patch: work.patch, crop: stateFor(player, work.patch).crop, harvests: 1 };
@@ -810,7 +815,10 @@ function cure(player, patch, useItem = true, usedId) {
                 return false;
             }
         }
-        animate(player, pruning ? ANIM.PRUNE : ANIM.CURE);
+        const working = new core.Animation(pruning ? ANIM.PRUNE : ANIM.CURE);
+        player.performAnimation(working);
+        // Ours: three ticks, as live ends the same animation at the Garden of Death's vines (rsprox 1692 t349-352).
+        if (pruning) after(player, 3, () => player.cancelOwnedAnimation(working));
         if (pruning && Math.random() < Data.FORMULAS.pruneFailureChance) { player.sendMessage("There are still some diseased leaves left."); return false; }
     }
     state.status = "growing";
@@ -881,7 +889,7 @@ function flowerYield(player, crop, level, attas) {
     return 3 + Math.floor(Math.floor(Math.random() * level) * (hasTool(player, "Magic secateurs") ? 1.1 : 1) * (attas ? 1.05 : 1) / 10);
 }
 
-function harvest(player, patch) {
+function harvest(player, patch, resultSound) {
     const state = stateFor(player, patch);
     const crop = Data.CROPS.get(state.crop);
     if (!crop || state.status !== "grown" || crop.produce < 0 || state.lives <= 0) return false;
@@ -915,6 +923,7 @@ function harvest(player, patch) {
         rest = fit;
     }
     if (rest > 0 && !give(player, picked, rest)) return false;
+    sound(player, resultSound);
     // `region`: the patch's map square id (a league's "Harvest a Snapdragon in Weiss"); `experience`: the pick's Farming XP;
     // `baseExperience`: its XP before the `farming:pick` modifiers (Soul Harvest's shards, Wiki: "prior to XP multipliers").
     const harvestXp = Number.isFinite(pick.experience) && pick.experience >= 0 ? pick.experience : experience;
@@ -1759,7 +1768,6 @@ function attach(api) {
     ignoreInputWhenDue(api);
     api.onCustomEvent("player:world-input", Hespori.hesporiInput);
     api.onCustomEvent("npc-dialogue:action", Hespori.reentryAction);
-    api.onCustomEvent("npc-dialogue:action", Services.gardenerProtection);
     api.onCustomEvent("npc-dialogue:action", Services.gardenerTalkAction);
     api.onCustomEvent("interface:changed", Hespori.warningInterfaceChanged);
     api.onCustomEvent("player:world-input", cancelWork);
@@ -1772,6 +1780,7 @@ function attach(api) {
     api.onCustomEvent("bestiary:encounters", Hespori.describeEncounters);
     api.onCustomEvent("hespori:quest-challenge", Hespori.challengeHespori);
     api.onCustomEvent("item-retrieval:items", retrievalItems);
+    api.onCustomEvent("items-kept-on-death:notice", deathNotice);
     api.onCustomEvent("group-ironman:wipe-tradeables", Hespori.wipeForGroupIronman);
     api.onCustomEvent("hespori:quest-process", Hespori.hesporiProcess);
     api.onCustomEvent("hespori:quest-can-attack", Hespori.hesporiCanAttack);

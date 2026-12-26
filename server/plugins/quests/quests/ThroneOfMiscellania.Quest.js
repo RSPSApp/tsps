@@ -1286,8 +1286,8 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
     if (!player || !Number.isInteger(itemId)) return;
     if (npcId === FISHERMAN_FRODI_NPC_ID) {
       if (itemId !== RAW_LOBSTER_ITEM_ID || quest.getStage(player) !== STAGE_SUPPORT) return;
-      event.handled = true;
       if (!held(player, RAW_LOBSTER_ITEM_ID) || approval(player) >= APPROVAL_MAX) return;
+      event.handled = true;
       player.getInventory().deleteNumber(RAW_LOBSTER_ITEM_ID, 1);
       setApproval(player, approval(player) + APPROVAL_PER_ACTION);
       notifyApprovalWork(player);

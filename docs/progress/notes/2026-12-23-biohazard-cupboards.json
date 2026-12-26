@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Biohazard",
-  "note": "2026-12-23, branch fix/biohazard-rsprox-parity: a player already standing at Jerico's or Nurse Sarah's cupboard reaches for it at once, and one who has just walked up a tick later (the arrive delay); everybody waited the tick. Public rsprox.com recordings 3dbbd0ed (t412-413, t689-691) and a8eb6d76 (t559-560), revision 243, normal worlds. Verified by server/tests/biohazard-cupboards.test.cjs. Existing task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/Biohazard.Quest.js"
-  ]
-}

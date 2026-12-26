@@ -32,7 +32,7 @@
  * Re-entering the fight after leaving it is Ours (no capture): the open-door copy with Hobb and
  * the Prince and the transcript's "Reentering the fight" lines.
  */
-const { createQuestScenes } = require("../QuestScenes");
+const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
 const CameraShake = require("../../interface/CameraShake.plugin");
 const { loadTranscripts, startTranscript } = require("../QuestRuntime");
 
@@ -152,6 +152,8 @@ module.exports = function createSlugMenaceScenes(api, { onChurchOpened, onChurch
   /** Per player: the scene's actors and the step a marker runs next. */
   const plays = new Map();
   const online = (player) => player.isRegistered?.() !== false;
+  // Ours: each part goes on from its last line, so an item used meanwhile, which closed the talk, left the player held for good.
+  holdSceneClicks(api, (player) => plays.has(player) && player.getMovementQueue().isMovementBlocked());
 
   function steps(variant) {
     return loadTranscripts(api)?.[PAGE]?.variants?.[variant] ?? [];
@@ -562,6 +564,7 @@ module.exports = function createSlugMenaceScenes(api, { onChurchOpened, onChurch
     plays.set(player, state);
     Scenes.end(player, false);
     player.moveTo(new Location(...DEATH.falador));
+    player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
     Scenes.controls(player, true);
     Scenes.later(player, 7, () => {
       Scenes.restoreTabs(player);

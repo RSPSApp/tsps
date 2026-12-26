@@ -25,15 +25,23 @@
 //     with the fade in (ticks 3584-3600).
 //   - Inside, minimap_state (6719) is 2; it goes back to 0 as the closing conversation by Sir Tiffy
 //     ends (ticks 339, 468, 3593).
+const createTalks = require("./Talk.RecruitmentDrive");
 const { loadTranscripts, startTranscript } = require("../QuestRuntime");
+const { holdSceneClicks } = require("../QuestScenes");
 const { shutRemoteSupplies } = require("../../interface/RemoteSupplies");
 
-const PAGE = "Recruitment Drive";
 const ROOMS_PER_RUN = 5;
 const KUAM_ROOM = 3;
 const FALADOR_RETURN = { x: 2996, y: 3375, z: 0 };
 const TIFFY_TILE = [2997, 3373];
+const BESIDE_TIFFY = [2997, 3374];
 const GROUNDS = { minX: 2430, maxX: 2500, minY: 4925, maxY: 4990 };
+
+/**
+ * From the landing by Sir Tiffy to his words after a lost test. Recorded: 1 (rsprox.com 832af650e6ca474db5aba69fa37c5778), 2
+ * (413f63545a9a43f68cd884ee46c17681) and 3 (cd5654f32362481cac615a4c7fd8620f, ad0018857ebc4cc8ad7bc0c3120f697b); the capture had 5.
+ */
+const FAIL_SPEECH_TICKS = 2;
 
 const FADE_UID = (161 << 16) | 1;
 const FADE_INTERFACE = 174;
@@ -55,18 +63,19 @@ const SIDE_VARBITS = [658, 659, 660, 661, 662, 663, 664, 665, 666, 667, 670, 671
   676, 677, 678, 679, 680, 681, 682, 683, 684, 685, 686, 687, 688, 689, 690, 691];
 
 /**
- * The seven rooms, by the cache's room numbers (rd_roomN_complete 659-665): landing tile, the exit
+ * The seven rooms, by the cache's room numbers (rd_roomN_complete 659-665): landing tile, the tile the player steps in to as the
+ * observer speaks and the observer they turn to (Lady Table's: neither recorded turning; ours: Sir Ren's step), the exit
  * door and its open state (loc_add_change in the capture), the entrance portal and the jingle the
  * door plays.
  */
 const ROOMS = [
-  { number: 1, key: "spishyus", npc: 4679, landing: [2490, 4972], door: { id: 7274, x: 2472, y: 4972, face: 0, open: [2471, 4972, 1] }, portal: 7272, jingle: 160 },
-  { number: 2, key: "table", npc: 4680, landing: [2460, 4979], door: { id: 7302, x: 2447, y: 4979, face: 0, open: [2446, 4979, 1] }, portal: 7288, jingle: 155 },
-  { number: 3, key: "kuam", npc: 4681, landing: [2455, 4964], door: { id: 7317, x: 2463, y: 4963, face: 2, open: [2464, 4963, 3] }, portal: 7315, jingle: 162 },
-  { number: 4, key: "tinley", npc: 4683, landing: [2471, 4956], door: { id: 7320, x: 2480, y: 4956, face: 2, open: [2481, 4956, 3] }, portal: 7318, jingle: 161 },
-  { number: 5, key: "ren", npc: 4684, landing: [2439, 4956], door: { id: 7323, x: 2446, y: 4956, face: 2, open: [2447, 4956, 3] }, portal: 7321, jingle: 159 },
-  { number: 6, key: "cheevers", npc: 4685, landing: [2467, 4940], door: { id: 7326, x: 2478, y: 4940, face: 2, open: [2479, 4940, 3] }, portal: 7324, jingle: 131 },
-  { number: 7, key: "hynn", npc: 4686, landing: [2451, 4935], door: { id: 7354, x: 2452, y: 4943, face: 1, open: [2452, 4944, 2] }, portal: 7352, jingle: 156 },
+  { number: 1, key: "spishyus", npc: 4679, landing: [2490, 4972], stepIn: [2489, 4972], observer: [2488, 4973], door: { id: 7274, x: 2472, y: 4972, face: 0, open: [2471, 4972, 1] }, portal: 7272, jingle: 160 },
+  { number: 2, key: "table", npc: 4680, landing: [2460, 4979], stepIn: [2459, 4979], door: { id: 7302, x: 2447, y: 4979, face: 0, open: [2446, 4979, 1] }, portal: 7288, jingle: 155 },
+  { number: 3, key: "kuam", npc: 4681, landing: [2455, 4964], stepIn: [2456, 4964], observer: [2457, 4966], door: { id: 7317, x: 2463, y: 4963, face: 2, open: [2464, 4963, 3] }, portal: 7315, jingle: 162 },
+  { number: 4, key: "tinley", npc: 4683, landing: [2471, 4956], stepIn: [2472, 4956], observer: [2476, 4958], door: { id: 7320, x: 2480, y: 4956, face: 2, open: [2481, 4956, 3] }, portal: 7318, jingle: 161 },
+  { number: 5, key: "ren", npc: 4684, landing: [2439, 4956], stepIn: [2440, 4956], door: { id: 7323, x: 2446, y: 4956, face: 2, open: [2447, 4956, 3] }, portal: 7321, jingle: 159 },
+  { number: 6, key: "cheevers", npc: 4685, landing: [2467, 4940], stepIn: [2468, 4940], observer: [2469, 4941], door: { id: 7326, x: 2478, y: 4940, face: 2, open: [2479, 4940, 3] }, portal: 7324, jingle: 131 },
+  { number: 7, key: "hynn", npc: 4686, landing: [2451, 4935], stepIn: [2451, 4936], observer: [2451, 4939], door: { id: 7354, x: 2452, y: 4943, face: 1, open: [2452, 4944, 2] }, portal: 7352, jingle: 156 },
 ].map((room) => ({ ...room, completeVarbit: 658 + room.number }));
 
 /** Five rooms in a random order, Sir Kuam's among them. `random` returns [0, 1). */
@@ -90,8 +99,9 @@ function inGrounds(location) {
 }
 
 module.exports = function createCourse(api, hooks) {
-  const { ActionDialogue, CountdownTask, DialogueChainBuilder, GameObject, Location, NpcDialogue, PlayerDialogue,
-    StatementDialogue, TaskManager } = api.core;
+  const { CountdownTask, GameObject, Location, TaskManager } = api.core;
+  const talks = createTalks(api);
+  const { PAGE, named } = talks;
   const roomByNumber = new Map(ROOMS.map((room) => [room.number, room]));
   const roomByDoor = new Map(ROOMS.map((room) => [room.door.id, room]));
   const roomByPortal = new Map(ROOMS.map((room) => [room.portal, room]));
@@ -99,6 +109,8 @@ module.exports = function createCourse(api, hooks) {
   const units = new Map();
   /** Player -> { order, index, done, phase } while they are in the grounds. */
   const runs = new WeakMap();
+  /** Players put back by Sir Tiffy whose screen, minimap or side varbits are still the run's. */
+  const returned = new WeakSet();
   /** Players the course itself is moving, so leaving the grounds area does not abandon the run. */
   const moving = new WeakSet();
   /** The tick token of each player's latest course sequence; a newer one stops the older. */
@@ -123,77 +135,59 @@ module.exports = function createCourse(api, hooks) {
       .map((step) => (typeof step.player === "string" ? { player: step.player } : { speaker: step.speaker, text: step.text }));
   }
 
-  function named(player, text) {
-    return String(text).replace(/\[player name\]/gi, player.getDisplayName?.() ?? player.getUsername());
-  }
-
-  function later(player, ticks, fn) {
-    const token = sequences.get(player);
-    TaskManager.submit(new CountdownTask(player, ticks, () => {
-      if (player.isRegistered?.() === false || sequences.get(player) !== token) return;
-      fn();
-    }));
-  }
-
   /** Starts a new course sequence for the player, ending any older one still counting. */
   function sequence(player) {
     sequences.set(player, {});
   }
 
-  /** Runs fn once the player's chatbox (a conversation or a menu) is clear. */
-  /** Runs fn once the chatbox is clear, unless a newer course sequence started meanwhile. */
-  function whenChatClear(player, fn) {
-    const { MultiChatboxPrompt } = api.core;
-    const token = sequences.get(player);
-    const check = () => {
-      if (player.isRegistered?.() === false || sequences.get(player) !== token) return;
-      const prompt = MultiChatboxPrompt?.getPending?.(player) ?? null;
-      if (player.getDialogueManager?.()?.isActive?.() === true || prompt !== null) {
-        TaskManager.submit(new CountdownTask(player, 1, check));
-        return;
-      }
-      fn();
-    };
-    TaskManager.submit(new CountdownTask(player, 1, check));
-  }
-
   /**
-   * Lines with a continue: [{ npc, text } | { player: text } | { statement: text }], then `then`
-   * once the last is continued.
+   * Runs `fn` in `ticks` ticks unless a newer sequence has started. A teleport or a forced move on its way lands first. A player
+   * who has died or whom `away` finds gone gets `onLost` instead. The task is not the player's own, which a teleport would sweep
+   * away with the clean-up that is still to come.
    */
-  function say(player, entries, then) {
-    const chain = new DialogueChainBuilder();
-    let index = 0;
-    for (const entry of entries) {
-      // `onShow` runs as its line opens (a varbit live sets with the line).
-      if (typeof entry.onShow === "function") {
-        const onShow = entry.onShow;
-        chain.add(new ActionDialogue(index++, { execute: () => {
-          onShow();
-          player.getDialogueManager().advance();
-        } }));
-      }
-      if (entry.statement !== undefined) chain.add(new StatementDialogue(index++, named(player, entry.statement)));
-      else if (entry.player !== undefined) chain.add(new PlayerDialogue(index++, named(player, entry.player)));
-      else chain.add(new NpcDialogue(index++, entry.npc, named(player, entry.text)));
-    }
-    chain.add(new ActionDialogue(index++, { execute: () => {
-      player.getDialogueManager().reset();
-      player.getPacketSender().sendInterfaceRemoval();
-      then?.();
-    } }));
-    player.getDialogueManager().startDialogues(chain);
+  function timed(player, ticks, fn, away, onLost) {
+    const token = sequences.get(player);
+    const run = () => {
+      if (player.isRegistered?.() === false || sequences.get(player) !== token) return;
+      if (talks.gone(player) || away()) onLost?.();
+      else if (player.isTeleportingReturn?.() === true || talks.forced(player)) TaskManager.submit(new CountdownTask({}, 1, run));
+      else fn();
+    };
+    TaskManager.submit(new CountdownTask({}, ticks, run));
   }
 
-  /** One NPC line with its continue held back (live's timed lines), left showing until replaced. */
-  function heldLine(player, npcId, text) {
-    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
-      new ActionDialogue(0, { execute: () => new NpcDialogue(0, npcId, named(player, text)).sendHeld(player) }, true)));
+  /** For what the player is doing where they stand: anything that moves them ends it. */
+  function later(player, ticks, fn, onLost) {
+    const serial = talks.mark(player);
+    // A forced move may be over again by then.
+    let forced = false, left = ticks;
+    if (ticks > 1) talks.everyTick(() => {
+      forced ||= talks.forced(player);
+      return !forced && --left > 1;
+    });
+    timed(player, ticks, fn, () => forced || talks.mark(player) !== serial || talks.forced(player), onLost);
   }
 
-  function closeChat(player) {
-    player.getDialogueManager().reset();
-    player.getPacketSender().sendInterfaceRemoval();
+  /** For what goes on in the grounds whatever the player does there (a door, a lost test, a room's own clock). */
+  function laterInside(player, ticks, fn) {
+    timed(player, ticks, fn, () => !inGrounds(player.getLocation()), () => leave(player));
+  }
+
+  /** Runs `fn` once no chatbox but the rooms' own is up: a line that comes by itself takes no other's place. */
+  function whenFree(player, fn, onLost) {
+    if (talks.free(player)) fn();
+    else later(player, 1, () => whenFree(player, fn, onLost), onLost);
+  }
+
+  /** The lines of an observer that come by themselves, once the chat is free. */
+  function speak(player, entries, then, onGone) {
+    const say = () => talks.say(player, entries, then, onGone);
+    if (talks.free(player)) say();
+    else laterInside(player, 1, () => speak(player, entries, then, onGone));
+  }
+
+  function hold(player, on) {
+    player.getMovementQueue().setBlockMovement(on);
   }
 
   function fade(player, out) {
@@ -209,7 +203,7 @@ module.exports = function createCourse(api, hooks) {
   function teleport(player, tile) {
     moving.add(player);
     try {
-      player.moveTo(new Location(tile[0] ?? tile.x, tile[1] ?? tile.y, tile[2] ?? tile.z ?? 0));
+      talks.carry(player, () => player.moveTo(new Location(tile[0] ?? tile.x, tile[1] ?? tile.y, tile[2] ?? tile.z ?? 0)));
     } finally {
       moving.delete(player);
     }
@@ -265,14 +259,24 @@ module.exports = function createCourse(api, hooks) {
 
   /** Leaves the grounds' state behind without moving the player (logout, death, teleported away). */
   function abandon(player) {
-    if (!runs.has(player)) return;
+    if (!runs.has(player) && !returned.has(player)) return;
     runs.delete(player);
+    returned.delete(player);
     sequence(player);
+    talks.release(player);
     clearUnits(player);
     clearVarbits(player);
     closeFade(player);
     player.getPacketSender().sendVarbit(MINIMAP_STATE_VARBIT, 0);
-    player.getMovementQueue().setBlockMovement(false);
+    hold(player, false);
+  }
+
+  /** The run ends where the player is: the grounds' items stay there. By Sir Tiffy nothing is theirs to take yet. */
+  function leave(player) {
+    const state = run(player);
+    if (!state) return;
+    if (state.phase !== "travel") clearItems(player);
+    abandon(player);
   }
 
   function enterRoom(player) {
@@ -280,7 +284,16 @@ module.exports = function createCourse(api, hooks) {
     const state = run(player);
     if (!room || !state) return;
     state.phase = "room";
+    hold(player, false);
+    stepTo(player, room.landing, room.stepIn, room.observer);
     units.get(room.number)?.enter(player, room);
+  }
+
+  /** The step live has the player take as a line comes by itself, turning to its speaker a tick later. */
+  function stepTo(player, from, to, speaker) {
+    const at = player.getLocation();
+    if (at.getX() !== from[0] || at.getY() !== from[1]) return;
+    hooks.ObstacleRunner.run({ player }, [{ walk: [to] }, ...(speaker ? [{ face: speaker }] : [])]);
   }
 
   /**
@@ -294,17 +307,28 @@ module.exports = function createCourse(api, hooks) {
     sequence(player);
     clearUnits(player);
     clearVarbits(player);
-    player.getMovementQueue().reset().setBlockMovement(true);
-    closeChat(player);
+    player.getMovementQueue().reset();
+    hold(player, true);
+    talks.release(player);
     fade(player, true);
-    later(player, 2, () => {
+    // The trip is off once another chatbox takes the place of its own, or anything moves the player.
+    const off = () => {
+      if (run(player) === state && state.phase === "travel") abandon(player);
+    };
+    let shown = null;
+    const goesOn = () => talks.free(player) && (shown === null || player.getPacketSender().getChatboxOwner() === shown);
+    const onTrip = (ticks, step) => later(player, ticks, () => (goesOn() ? step?.() : off()), off);
+    const line = (index) => () => { shown = talks.hold(player, hooks.tiffyNpcId, lines[index], off); };
+    // Looked at on the ticks between its steps too: a box that has come and gone by the next one has ended it.
+    for (const ticks of [1, 3, 4, 6, 7, 9, 10]) onTrip(ticks);
+    onTrip(2, () => {
       player.getPacketSender().sendVarbit(MINIMAP_STATE_VARBIT, MINIMAP_OFF);
-      heldLine(player, hooks.tiffyNpcId, lines[0]);
+      line(0)();
     });
-    later(player, 5, () => heldLine(player, hooks.tiffyNpcId, lines[1]));
-    later(player, 8, () => heldLine(player, hooks.tiffyNpcId, lines[2]));
-    later(player, 11, () => {
-      closeChat(player);
+    onTrip(5, line(1));
+    onTrip(8, line(2));
+    onTrip(11, () => {
+      talks.release(player);
       // Ours: the trip is checked again as it lands; a player who was moved or given items in
       // the dark is left where they are.
       const at = player.getLocation();
@@ -313,14 +337,25 @@ module.exports = function createCourse(api, hooks) {
         abandon(player);
         return;
       }
+      state.phase = "arriving";
       teleport(player, currentRoom(player).landing);
     });
-    later(player, 13, () => {
-      player.getMovementQueue().setBlockMovement(false);
+    laterInside(player, 13, () => {
       fade(player, false);
-      whenChatClear(player, () => closeFade(player));
+      const before = talks.latestOwner(player);
       enterRoom(player);
+      const here = () => run(player) === state && state.phase !== "failing";
+      afterSpoken(player, before, here, () => {
+        if (here()) closeFade(player);
+      });
     });
+  }
+
+  /** Runs `then` once the observer's own lines are over. They may first wait for another's box, which is left alone. */
+  function afterSpoken(player, before, here, then) {
+    const owner = talks.latestOwner(player);
+    if (owner !== before) talks.afterChat(player, owner, then);
+    else TaskManager.submit(new CountdownTask({}, 1, () => { if (here()) afterSpoken(player, before, here, then); }));
   }
 
   /** "Here we go! ...", "Oops, ...", "And... Here we are! ..." from the JI9IMB branch. */
@@ -354,7 +389,7 @@ module.exports = function createCourse(api, hooks) {
   /** The observer says the passed-room lines; the fifth room's lead straight to Falador. */
   function sayPassed(player, npcId, count) {
     const texts = passLines(count);
-    say(player, texts.map((text) => ({ npc: npcId, text })), () => {
+    speak(player, texts.map((text) => ({ npc: npcId, text })), () => {
       if (count >= ROOMS_PER_RUN) finish(player);
     });
   }
@@ -374,51 +409,82 @@ module.exports = function createCourse(api, hooks) {
     if (!state || state.phase === "failing") return;
     state.phase = "failing";
     sequence(player);
+    // However the line goes (continued, walked away from, another box in its place), the test is lost.
     const out = () => {
+      if (run(player) !== state) return;
+      hold(player, true);
       fade(player, true);
-      later(player, 3, () => returnToTiffy(player, true));
+      laterInside(player, 3, () => returnToTiffy(player, true));
     };
     if (entries.length === 0) {
       out();
     } else if (heldTicks > 0) {
-      heldLine(player, entries[0].npc, entries[0].text);
-      later(player, heldTicks, () => {
-        closeChat(player);
+      if (talks.free(player)) talks.hold(player, entries[0].npc, entries[0].text);
+      laterInside(player, heldTicks, () => {
+        talks.release(player);
         out();
       });
     } else {
-      say(player, entries);
-      whenChatClear(player, out);
+      speak(player, entries, out, out);
     }
+  }
+
+  /** Puts the player by Sir Tiffy, their run over and the grounds' items gone. They wait there for his words. */
+  function putByTiffy(player) {
+    runs.delete(player);
+    returned.add(player);
+    // A held line left up would hold their clicks here too.
+    talks.release(player);
+    clearUnits(player);
+    clearItems(player);
+    hold(player, true);
+    teleport(player, [FALADOR_RETURN.x, FALADOR_RETURN.y, FALADOR_RETURN.z]);
+  }
+
+  /** Sir Tiffy's words `ticks` ticks after the player is put by him. One who is taken from there first doesn't hear them. */
+  function tiffySpeaks(player, ticks, speech) {
+    const lost = () => abandon(player);
+    later(player, ticks, () => whenFree(player, () => {
+      hold(player, false);
+      speech();
+    }, lost), lost);
+  }
+
+  /** Runs `start`, which opens Sir Tiffy's talk; the screen and the minimap come back once that talk is over. */
+  function settleAfter(player, start) {
+    const dialogues = player.getDialogueManager(), before = dialogues.getOwner();
+    start();
+    const owner = dialogues.getOwner();
+    talks.afterChat(player, owner === before ? undefined : owner, () => {
+      if (!returned.has(player)) return;
+      returned.delete(player);
+      closeFade(player);
+      player.getPacketSender().sendVarbit(MINIMAP_STATE_VARBIT, 0);
+    });
   }
 
   /** The tick the player is put back by Sir Tiffy after failing or quitting. */
   function returnToTiffy(player, faded) {
-    runs.delete(player);
-    clearUnits(player);
     clearVarbits(player);
-    clearItems(player);
-    teleport(player, [FALADOR_RETURN.x, FALADOR_RETURN.y, FALADOR_RETURN.z]);
-    later(player, 5, () => {
+    putByTiffy(player);
+    tiffySpeaks(player, FAIL_SPEECH_TICKS, () => {
       if (faded) fade(player, false);
-      startTranscript(api, player, hooks.tiffyNpcId, PAGE, hooks.tiffyFailVariant);
-      whenChatClear(player, () => {
-        closeFade(player);
-        player.getPacketSender().sendVarbit(MINIMAP_STATE_VARBIT, 0);
+      settleAfter(player, () => {
+        startTranscript(api, player, hooks.tiffyNpcId, PAGE, hooks.tiffyFailVariant, undefined, null, { scoped: true });
       });
     });
   }
 
-  /** A room's entrance portal: quitting the training grounds. */
   /** Whether the player is in a room, not already on the way out (failing, finishing, a door). */
   function canLeave(player) {
     const phase = run(player)?.phase;
     return phase === "room" || phase === "arriving";
   }
 
+  /** A room's entrance portal: quitting the training grounds. */
   function quitPrompt(player) {
     if (!canLeave(player)) return;
-    api.sendMultiChatboxPrompt(player, "Quit the Training Grounds?",
+    talks.ask(player, "Quit the Training Grounds?",
       "YES", () => quit(player),
       "NO", () => {});
   }
@@ -428,7 +494,8 @@ module.exports = function createCourse(api, hooks) {
     if (!state || !canLeave(player)) return;
     state.phase = "failing";
     sequence(player);
-    later(player, 1, () => returnToTiffy(player, false));
+    talks.release(player);
+    laterInside(player, 1, () => returnToTiffy(player, false));
   }
 
   /** The fifth room's last line is closed: the fade, the trip back and Sir Tiffy's welcome. */
@@ -439,20 +506,17 @@ module.exports = function createCourse(api, hooks) {
     sequence(player);
     // Saved now: closing or leaving Sir Tiffy's welcome must not cost the five passes.
     hooks.onAllPassed?.(player);
+    hold(player, true);
     fade(player, true);
-    later(player, 3, () => {
-      // The run ends before the move, so leaving the grounds is not taken for abandoning it.
-      runs.delete(player);
-      clearUnits(player);
-      clearItems(player);
-      teleport(player, [FALADOR_RETURN.x, FALADOR_RETURN.y, FALADOR_RETURN.z]);
-    });
-    later(player, 7, () => {
-      clearVarbits(player, SIDE_VARBITS.filter((id) => !PASSED_VARBITS.includes(id)));
-      player.getPacketSender().sendVarbit(MINIMAP_STATE_VARBIT, 0);
-      fade(player, false);
-      hooks.onFinish(player);
-      whenChatClear(player, () => closeFade(player));
+    laterInside(player, 3, () => {
+      putByTiffy(player);
+      tiffySpeaks(player, 4, () => {
+        clearVarbits(player, SIDE_VARBITS.filter((id) => !PASSED_VARBITS.includes(id)));
+        player.getPacketSender().sendVarbit(MINIMAP_STATE_VARBIT, 0);
+        fade(player, false);
+        stepTo(player, [FALADOR_RETURN.x, FALADOR_RETURN.y], BESIDE_TIFFY, TIFFY_TILE);
+        settleAfter(player, () => hooks.onFinish(player));
+      });
     });
   }
 
@@ -474,27 +538,28 @@ module.exports = function createCourse(api, hooks) {
     sender.sendSound(DOOR_OPEN_SOUND, 255, 0);
     sender.sendSong(SILENCE_TRACK).sendJingle(room.jingle, 0);
     hooks.ObstacleRunner.run({ player }, [{ walk: [[openX, openY]] }]);
-    later(player, 1, () => {
+    // Held until the next observer speaks.
+    hold(player, true);
+    const last = state.index >= state.order.length - 1;
+    laterInside(player, 1, () => {
+      // The last room's varbits stay until Sir Tiffy speaks.
+      if (last) return;
       units.get(room.number)?.clear(player);
       clearItems(player);
       clearVarbits(player, SIDE_VARBITS.filter((id) => !RUN_VARBITS.includes(id)));
     });
-    later(player, 2, () => {
+    laterInside(player, 2, () => {
       sender.sendObjectRemoval(doorObject(DOOR_INACTIVE, openX, openY, openFace));
       sender.sendObject(doorObject(door.id, door.x, door.y, door.face));
+      // The run ends here as it does on an observer's last line: the fade with the door, Falador 3 ticks later.
+      if (last) finish(player);
     });
-    later(player, 3, () => {
-      if (state.index >= state.order.length - 1) {
-        // Ours: no capture ends a run in a room whose exit door closes it (Sir Ren's, Miss
-        // Cheevers' or Sir Spishyus'); it ends as the observers' fifth-room line does.
-        state.phase = "room";
-        finish(player);
-        return;
-      }
+    if (last) return;
+    laterInside(player, 3, () => {
       state.index++;
       teleport(player, currentRoom(player).landing);
       state.phase = "arriving";
-      later(player, 2, () => enterRoom(player));
+      laterInside(player, 2, () => enterRoom(player));
     });
   }
 
@@ -528,16 +593,40 @@ module.exports = function createCourse(api, hooks) {
       const player = mobile.getAsPlayer();
       if (moving.has(player) || !runs.has(player)) return;
       // Ours: a run left any other way (a home teleport) ends there, its items with it.
-      clearItems(player);
-      abandon(player);
+      leave(player);
     }
   }
 
+  /** Ours: dying anywhere in the grounds ends the run. The room's items stay there; the kept ones are handed back first (PlayerDeath). */
+  function playerDied({ player }) {
+    leave(player);
+  }
+
+  /**
+   * Live has the player busy (12393) from Sir Tiffy's trip until the first room's line and while a line is held (rsprox.com
+   * 7e4359b12abe4d389fde4551c579c757 t9235-9249, t9498-9516, t9536): no click closes the line or moves them
+   * (e20a6aa58be74c75b22794ea12089252 t4640-4642).
+   */
+  function heldInScene(player) {
+    return talks.holding(player) || (run(player)?.phase === "travel" && talks.free(player));
+  }
+
+  /**
+   * A Talk-to that a room has no talk for. In a run the click does nothing: the room is lost or just begun, and its own line or
+   * the way back is under way. Without a run he turns the player down. Ours: no public recording has either.
+   */
+  function refuse({ player, npc }) {
+    if (!run(player)) talks.say(player, [{ statement: `${npc.getDefinition().getName()} doesn't seem interested in talking right now.` }]);
+    return true;
+  }
+
   function register() {
+    holdSceneClicks(api, heldInScene);
     api.registerArea(new Grounds([new api.core.Boundary(GROUNDS.minX, GROUNDS.maxX, GROUNDS.minY, GROUNDS.maxY, 0)]));
     api.onObjectInteraction("Door", { Open: handleDoor });
     api.onObjectInteraction("Portal", { Use: handlePortal });
     api.onItemOnObject(handleKeyOnDoor);
+    api.onPlayerDeath(playerDied);
     // The grounds are entered empty-handed and left so: nothing is collected there.
     shutRemoteSupplies(api, (player) => Boolean(run(player)));
   }
@@ -550,9 +639,9 @@ module.exports = function createCourse(api, hooks) {
 
   return {
     PAGE, ROOMS, ROOMS_PER_RUN, FALADOR_RETURN, roomByNumber,
-    variant, findCondition, lines, named, later, whenChatClear, say, heldLine, closeChat, fade, closeFade,
+    variant, findCondition, lines, named, later, laterInside, talks, speak, say: talks.say, ask: talks.ask, fade, closeFade,
     run, currentRoom, inRoom, isPassed, passedCount, isLastRoom, passRoom, passLines, sayPassed, failLine, fail,
-    travel, quit, abandon, finish, clearItems, inGrounds, teleport,
+    travel, quit, refuse, abandon, finish, clearItems, inGrounds, teleport,
     defineRoom(number, unit) { units.set(number, unit); },
     register,
     SPOKE_TO_TIFFY_VARBIT, MINIMAP_STATE_VARBIT,

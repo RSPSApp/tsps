@@ -8,7 +8,7 @@
  * Wiki (Jewelled Crab; Chambers of Xeric/Strategies, Crab puzzle; Gaining points):
  * - The crabs can't be hurt (NPC.setTakesNoDamage: recoil, Vengeance and thralls included); striking one turns it red (melee), blue (magic) or green (ranged),
  *   and a player's attack doesn't repeat after changing its colour. "Smash" with a hammer or a
- *   blunt weapon turns it red and stuns it: 50-60 ticks solo, 30-40 for 2-3 raiders, 20-30
+ *   wielded blunt weapon turns it red and stuns it: 50-60 ticks solo, 30-40 for 2-3 raiders, 20-30
  *   for 4-5, 10-20 for 6+.
  * - Points come with each crystal lit, to whoever's crab sent the orb there.
  * - Black crystals take white orbs, yellow blue, magenta green, cyan red (the cache's loc names
@@ -29,9 +29,10 @@
  *   later, 3821, range 10).
  * - Every hitsplat on a crab is a 0, and none pays damage XP (also 236/911325, 239/930011 and 239/930012:
  *   148 hitsplats from melee, bows and powered staves). None of them shows a rebound on a crab.
- * - Struck, a crab blocks (1313) and keeps its colour 11-13 ticks. Smashing: the player 1755; on
- *   the crab gfx 245 (30 cycles' delay, height 100), sounds 556 and 2727 (range 5); it stays put
- *   for the Wiki's stun but is red only 7-9 ticks. Crabs bite with 2368 every 4 ticks (9 at most).
+ * - Struck, a crab blocks (1313) and keeps its colour 11-13 ticks. Smashing: the player 1755
+ *   (human_hammer_hit, tick 3258: a hammer in the pack, a powered staff in hand); on the crab gfx
+ *   245 (30 cycles' delay, height 100), sounds 556 and 2727 (range 5); it stays put for the Wiki's
+ *   stun but is red only 7-9 ticks. Crabs bite with 2368 every 4 ticks (9 at most).
  * - The carving, crystals and dark crystal's tiles of the east version fit the recording; its
  *   crabs start in a line, 2 tiles apart.
  * Not on the Wiki (to check against a capture): the crabs' tiles in the west and north versions;
@@ -44,6 +45,7 @@
 const Shared = require("./Shared.ChambersOfXeric");
 const Raid = require("./RaidState.ChambersOfXeric");
 const Achievements = require("./CombatAchievements.ChambersOfXeric");
+const { holdsHammer, holdsImcandoHammer } = require("../../items/Hammers");
 
 const CRAB = { WHITE: 7576, RED: 7577, GREEN: 7578, BLUE: 7579 };
 /** Lesser, superior and greater thralls: ghostly, skeletal, zombified. */
@@ -54,7 +56,6 @@ const THRALL_COLOUR = new Map([
 ]);
 const FOCUS = { WHITE: 7580, RED: 7581, GREEN: 7582, BLUE: 7583 };
 const OBJECT = { DARK: 29753, LIT: 29762 };
-const HAMMER = 2347;
 const COLOUR_TICKS = 12;
 /** rsprox captures: how long a smashed crab stays red. */
 const SMASH_COLOUR_TICKS = [7, 9];
@@ -62,7 +63,8 @@ const SMASH_COLOUR_TICKS = [7, 9];
 const WAVE_SHARE = 0.23;
 const POINTS_PER_CRYSTAL = 400;
 const SOUND = { FIZZLE: 219, COLOUR: 3274, LIT: 1476, SMASH: 556, STUN: 2727, BRIGHTEN: 2425, SHATTER: 1021, SHATTER_AFTER: 3821 };
-const ANIM = { SMASH: 1755, BITE: 2368 };
+/** SMASH_IMCANDO: the cache's human_hammer_hit_imcando_hammer; no recording smashes a crab with one. */
+const ANIM = { SMASH: 1755, SMASH_IMCANDO: 8915, BITE: 2368 };
 const FOCUS_DELAY = 5;
 /** The orb each small crystal (by index) needs. */
 const NEEDS = [FOCUS.WHITE, FOCUS.BLUE, FOCUS.GREEN, FOCUS.RED];
@@ -98,10 +100,25 @@ function stunTicks(raiders) {
   return Shared.random(10, 20);
 }
 
-function isHammer(id) {
+/**
+ * Wiki (Jewelled Crab): "any blunt weapon with crush bonuses", with examples. The examples go by name, since not all are of the
+ * blunt category in our data (the mauls and the bludgeon) or have a crush bonus (the cursed goblin hammer).
+ */
+function isBlunt(id) {
   if (id == null || id < 0) return false;
-  const name = Shared.core().ItemDefinition.forId(id)?.getName?.()?.toLowerCase() ?? "";
-  return /hammer|maul|bludgeon|frying pan|meat tenderiser/.test(name);
+  const { ItemDefinition, WeaponInterfaces, BonusManager } = Shared.core();
+  const definition = ItemDefinition.forId(id);
+  if (/hammer|maul|bludgeon|frying pan|meat tenderiser/.test(definition?.getName?.()?.toLowerCase() ?? "")) return true;
+  return definition?.getWeaponInterface?.() === WeaponInterfaces.WARHAMMER && definition.getBonuses()?.[BonusManager.ATTACK_CRUSH] > 0;
+}
+
+/** The swing with what the player has; null without a hammer. Ours: a wielded blunt weapon shows before an Imcando hammer elsewhere. */
+function smashAnimation(player) {
+  const core = Shared.core();
+  const weapon = player.getEquipment().getItems()[core.Equipment.WEAPON_SLOT]?.getId?.();
+  if (weapon !== core.ItemIdentifiers.IMCANDO_HAMMER && isBlunt(weapon)) return ANIM.SMASH;
+  if (holdsImcandoHammer(core, player)) return ANIM.SMASH_IMCANDO;
+  return holdsHammer(core, player) ? ANIM.SMASH : null;
 }
 
 class CrabsRoom extends Raid.Room {
@@ -316,13 +333,12 @@ class CrabsRoom extends Raid.Room {
   }
 
   smash(player, crab) {
-    const { Equipment } = Shared.core();
-    const weapon = player.getEquipment().getItems()[Equipment.WEAPON_SLOT]?.getId?.();
-    if (!isHammer(weapon) && !Shared.has(player, HAMMER)) {
+    const animation = smashAnimation(player);
+    if (animation === null) {
       player.sendMessage("You don't have a suitable weapon equipped for hammering the crab.");
       return;
     }
-    Shared.animate(player, ANIM.SMASH);
+    Shared.animate(player, animation);
     Shared.areaSound(this.raiders(), SOUND.SMASH, crab.getLocation(), { delay: 20, range: 5 });
     Shared.areaSound(this.raiders(), SOUND.STUN, crab.getLocation(), { delay: 30, range: 5 });
     const ticks = stunTicks(this.raid.scale);

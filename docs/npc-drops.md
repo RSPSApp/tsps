@@ -12,7 +12,7 @@ Corrections that need logic (Zulrah's two rolls, the Phantom Muspah's one unique
 
 The Slayer keys and the Slayer's enchantment ([slayer.md](slayer.md)) are added on `npc-drops:add` and carry `slayer: true`. A listener that puts its own loot in place of a Slayer monster's roll keeps them through `SlayerDrops.NpcDrops.js`: `replaceRoll` (Scurrius, the Shades of Mort'ton, Temple Trekking's undead lumberjacks), or `leaveOnFloor` where a corpse holds the loot (Araxxor, the Royal Titans). The monsters whose roll is emptied with nothing kept (the Gauntlet's, Barbarian Assault's, Soul Wars', the Underground Pass's paladins, Yama's void flares) are on no Slayer task.
 
-Loot that depends on where or what the NPC was rather than its table is added by other plugins on `npc-drops:add` { player, npc, npcId, drops }, emitted straight after the roll and before `npc-drops:roll` (so the Collection Log and Ironman rules see it): the Catacombs of Kourend's totem pieces and shards, and Skotizo's totem table ([skotizo.md](skotizo.md)).
+Loot that depends on where or what the NPC was rather than its table is added by other plugins on `npc-drops:add` { player, killer, npc, npcId, drops } (`killer`: whose kill it is, when the loot is another player's), emitted straight after the roll and before `npc-drops:roll` (so the Collection Log and Ironman rules see it): the Catacombs of Kourend's totem pieces and shards, and Skotizo's totem table ([skotizo.md](skotizo.md)).
 
 A monster can take a shared table's items in amounts of its own: its `shared_table` row then carries `quantity_multiplier` [min, max], which multiplies every item's own amount, and `quantity_overrides` { item name: [min, max] }, which state an item's whole amount. The Abyssal Sire and the demonic gorilla take the tree-herb seeds twice over, the Alchemical Hydra two to three times (watermelon seeds 30 to 45), the Phantom Muspah three times (watermelon seeds 49). The drop viewer shows the scaled amounts. An exclusive tertiary group (fossils and numulite) leaves out a row limited to a place the NPC is not in, as other rows do; its other rows keep their own chances. The same rule gives the red dragons' and baby red dragons' tattered pages only in the Forthos Dungeon, as the Wiki says: a dragon elsewhere (Brimhaven, the Charred Dungeon, the Dragon Nest) gives none, and the dungeon's keep the table's chances.
 
@@ -28,6 +28,8 @@ Other rows depend on the player, and the Wiki lists both sides of the choice on 
 - **Barbarian Training:** the brutal dragons' spear, or the hasta once Otto has heard of the smithing part. The Wiki says "completed Barbarian training"; the smithing part, which hastae need to be wielded, is our reading.
 
 A row without another side leaves an empty slot. If nobody answers, every row stays and the roll grows by what is over, so the last rows are never cut off. The drop viewer shows what that player can get.
+
+The three sea snakes give herbs (5/128) and seeds (14/128) only to a killer who stands on the snake's south-west tile as the loot is rolled, when it falls: "the only possible way to get any seeds or herbs from any Sea Snake variant" ([Wiki Fun Facts 2022, day 21](https://oldschool.runescape.wiki/w/File:Wiki_Fun_Facts_2022_day_21.png)). The table keeps these rows in `south_west_tile`, and `withSouthWestTile` puts them in 19 of the slots of its 44-coin row for that roll; any other kill has the coins. The tile is the one the loot falls on, and a player can walk onto it while the snake dies. The Wiki's picture says "at the moment the death script starts", the giant's page "at the moment the drop is rolled" and the smaller snakes' pages "at the moment the drop appears"; we follow the pages, so a click onto the tile just after the last hit counts. The drop viewer lists the rows under Conditional rewards. A content builder's creature that borrows one of these tables gives them on its own south-west tile: it hands `npc-drops:roll-table` the `location` it died on.
 
 A `shared_table` row can carry `bonus_drops`: items that come with that roll whatever it gives. A lizard's 42 fire runes are 4/128 alone and 10/128 with its herb, a tortoise's cabbages and arrows the same with herbs and seeds.
 
@@ -82,8 +84,9 @@ A private room closes with whatever lies on its floor. A kill's own loot is kept
 | Skotizo | 1662,10049, by the altar |
 | The Grotesque Guardians, and their Echo with its equipment | 3426,3541 on the second floor, by the way up |
 | Obor and Bryophyta (their own drop; the chest is as it was) | 3095,9833 and 3174,9900, outside the lair |
+| The Maggot King (a Slayer key: his other loot is taken from his corpse) | 2679,7850, by the way in |
 
-The Desert Treasure II bosses have their own table above, and Zulrah's and the Alchemical Hydra's loot lies under the player. No recording shows a player leaving before the loot falls, so the tiles are ours. Loot that had already fallen does stay in the room on live, for a player who leaves three ticks later (Vorkath, rsprox 227/00572 t23826; Bryophyta, 227/00569 t1468) or six (the Muspah, 227/01762 t15802, 227/01767 t1259), all on Leagues worlds. `server/tests/boss-loot-after-leaving.test.cjs` plays each.
+The Desert Treasure II bosses have their own table above, and Zulrah's and the Alchemical Hydra's loot lies under the player. No recording shows a player leaving before the loot falls, so the tiles are ours. Loot that had already fallen does stay in the room on live, for a player who leaves three ticks later (Vorkath, rsprox 227/00572 t23826; Bryophyta, 227/00569 t1468) or six (the Muspah, 227/01762 t15802, 227/01767 t1259), all on Leagues worlds. `server/tests/boss-loot-after-leaving.test.cjs` plays each but the Maggot King, whose key `server/tests/maggot-king-corpse.test.cjs` plays.
 
 Loot that lay there longer goes with the room, as everything else on its floor does. No recording shows a player leaving the world in those ticks, so this is ours. Loot everyone sees at once (the Chambers of Xeric) is nobody's to keep. A plugin that lays a kill's loot itself takes its floor options from `npc-drops:ground-options`, which mark it as loot. `server/tests/private-room-loot-logout.test.cjs` plays three rooms.
 
@@ -135,6 +138,7 @@ Verification for this import: TypeScript build and 26 focused integration tests 
 | `addNpcs` | NPC ids mapped to a table the dumper doesn't map them to, or given the extra tables it misses | 110 variants and versions (Phosani's Nightmare, the Nightmare, Ghast, Kalphite Guardian, Slagilith…), added by hand in September; the five Chaos Temple zombie pirates, whose page's `dropversion=Diary` table the dumper exports but does not map |
 | `tables.<id>.addEntries` / `addTertiary` | entries added to a table | the Abyssal Sire's pet, the Abyssal orphan |
 | `tables.<id>.removeSections` | sections of a table left out of every roll | Yama's Contract section (what his contracts reward, not a normal kill) |
+| `tables.<id>.removeItems` | items of a table left out of every roll, which another plugin drops on its own conditions | the buffalo's token ([varlamore-tokens.md](varlamore-tokens.md)) |
 | `subtables` | shared tables the dumper doesn't export | none: the uncommon seed table is in the dump since #1952 |
 
 ## A world's own edits

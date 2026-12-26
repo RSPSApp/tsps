@@ -375,6 +375,7 @@ function createTears(api, ctx) {
     Scenes.fade(player, true);
     stagehand.at(player, state, 3, () => {
       stagehand.leave(player, state, exit);
+      stagehand.anim(player, -1); // no longer listening (rsprox.com a3ea7b13567246248821e3962dc67445, tick 1795)
       Scenes.later(player, 3, () => {
         stagehand.cinematic(player, false);
         Scenes.fade(player, false);

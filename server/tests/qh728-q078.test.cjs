@@ -326,6 +326,17 @@ test('mandatory handler route reaches completion and transmits varp 517 as the n
   h.give(2243, 1); // premade toad crunchies are a Quest Helper alternate
   h.choice(N.GNOME_5, 'You said about toad crunchies and being tickled.');
   assert.equal(h.attributes.get('quest.mournings_end_part_i.gnome'), 1);
+  assert.equal(h.itemOnNpc(I.BROKEN_DEVICE, N.GNOME_5).handled, false, 'not before he is tickled and told that it is all here');
+  h.give(I.FEATHER, 1);
+  assert.equal(h.itemOnNpc(I.FEATHER, N.GNOME_5).handled, true);
+  for (const text of [
+    "Alright... alright! I'm beaten! Bring me some soft leather and some magic logs and I'll see what I can do.",
+    "Well let me up off of this rack and I'll get started, I can't do anything while I'm all tied up.",
+  ]) {
+    const line = { player: h.player, npcId: N.GNOME_5, step: {}, text };
+    h.api.emitCustomEvent('npc-dialogue:line', line);
+    line.after(); // read on from
+  }
   assert.equal(h.itemOnNpc(I.BROKEN_DEVICE, N.GNOME_5).handled, true);
   const release = transcripts.findLast((entry) => entry.variant === 'earning-their-trust-it-s-a-deal-releasing-the-gnome');
   assert.ok(release, 'release transcript');

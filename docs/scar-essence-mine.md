@@ -45,16 +45,17 @@ change the amount.
 | Extract | Price | Refund | Extra runes | For |
 | --- | --- | --- | --- | --- |
 | Warped | 1,250 | 1,125 | 250 | air, mind, water, earth, fire, body |
-| Twisted | 6,000 | 5,400 | 60 | cosmic, chaos, combination runes |
+| Twisted | 6,000 | 5,400 | 60 | cosmic, chaos, combination and sunfire runes |
 | Mangled | 12,000 | 10,800 | 60 | nature, law, astral, death |
-| Scarred | 24,000 | 21,600 | 60 | blood, soul, wrath |
+| Scarred | 24,000 | 21,600 | 60 | blood, soul, wrath, aether |
 
 Hagus buys extracts used on him back at 90%, and takes up to 1,000 wrath runes, one at a time, with the transcript's
 line for how many he has had.
 
 One extract is spent for each essence bound at a matching altar. Its runes are added to the base craft: they give no XP
 and no level, Raiments of the Eye or blood essence bonus applies to them. Combination runes spend one only for a rune
-that binds. The Ourania Altar and the Guardians of the Rift take none.
+that binds. Sunfire runes spend one for each rune their level makes, so up to three an essence, and an aether rune's 60
+need a catalyst each ([runecrafting.md](runecrafting.md)). The Ourania Altar and the Guardians of the Rift take none.
 
 ## Ours, with no source
 
@@ -68,5 +69,4 @@ that binds. The Ourania Altar and the Guardians of the Rift take none.
 
 ## Not done
 
-- Sunfire and aether runes are not craftable here yet, so twisted and scarred extracts do nothing for them.
 - The Scar is closed between placing the Leviathan's medallion and finishing the quest, and the mine with it.

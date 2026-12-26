@@ -2203,6 +2203,9 @@ module.exports = function registerBelowIceMountainQuest(api) {
     scrollItemId: STEAK_SANDWICH_ITEM_ID,
     journalAsSent: true,
     completionJingleId: 152,
+    completionJingleLengthMs: 6325,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
     // The capture's scroll wraps this reward over two rows and lists nothing else (2253).
     otherRewards: ["Access to the Ruins of", "Camdozaal"],
     buildJournal,

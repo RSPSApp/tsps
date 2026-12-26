@@ -88,6 +88,8 @@ function createPlayer({ combat = 126, slayer = 99, levels = {}, points = 0 } = {
     inventory,
     isPlayer: () => true,
     isPlayerBot: () => false,
+    isRegistered: () => true,
+    getHitpoints: () => 99,
     getSession: () => ({ sendClientPacket() {}, write() {} }),
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
@@ -1164,6 +1166,7 @@ function gearVictim(slots, hitpoints = 99) {
   const current = new Map([["ATTACK", 99], ["DEFENCE", 99], ["STRENGTH", 99]]);
   const player = equip(createPlayer(), slots);
   player.isNpc = () => false;
+  player.getHitpoints = () => hitpoints;
   const said = [];
   player.forceChat = (text) => said.push(text);
   player.said = said;
@@ -2233,7 +2236,7 @@ test("the last expeditious charge crumbles the bracelet, or regenerates it on a 
 });
 
 // Wiki (Cave horror, Witchwood icon, Magical melee) and recordings 4053/4066/1846 (the howl, the steam-head animation).
-function caveHorrorFight({ baseHitpoints = 99, icon = false } = {}) {
+function caveHorrorFight({ baseHitpoints = 99, icon = false, id = core.NpcIdentifiers.CAVE_HORROR } = {}) {
   const ctor = combatMethodProviders.find((entry) => entry.ids.includes(core.NpcIdentifiers.CAVE_HORROR))?.ctor;
   const played = [];
   const sent = [];
@@ -2242,18 +2245,21 @@ function caveHorrorFight({ baseHitpoints = 99, icon = false } = {}) {
   player.performAnimation = (animation) => played.push(["player", animation.getId()]);
   player.getEquipment = () => ({ get: () => (icon ? { getId: () => core.ItemIdentifiers.WITCHWOOD_ICON } : null) });
   const npc = {
+    getId: () => id,
     isPlayer: () => false,
     performAnimation: (animation) => played.push(["npc", animation.getId()]),
     getAttackAnim: () => 4235,
     getAttackSound: () => new core.Sound(1, 1, 0, 0),
     getCombat: () => ({ getTarget: () => player }),
+    getSize: () => 2,
+    getPlayersWithinDistance: () => [player],
   };
   return { ctor, played, sent, player, npc };
 }
 
 test("cave horrors fight with their own per-attack combat method", () => {
   const entry = combatMethodProviders.find((candidate) => candidate.ids.includes(core.NpcIdentifiers.CAVE_HORROR));
-  assert.deepEqual(entry.ids, [1047, 1048, 1049, 1050, 1051]);
+  assert.deepEqual(entry.ids, [1047, 1048, 1049, 1050, 1051, 7401]);
   assert.equal(entry.options.singleton, false);
   const { ctor } = caveHorrorFight();
   assert.equal(new ctor().accuracyDefenceType(core.CombatType.MELEE), core.CombatType.MAGIC, "magical melee rolls against Magic defence");
@@ -2280,7 +2286,7 @@ test("a witchwood icon turns the scream into a regular attack and a coin toss ag
     assert.equal(screaming.attackSpeed(scream.npc), 5, "a scream is followed by a 5-tick wait");
     screaming.start(scream.npc, scream.player);
     assert.deepEqual(scream.played, [["npc", 4237], ["player", 2835]]);
-    assert.equal(screaming.guaranteed, false, "the scream rolls as a regular attack");
+    assert.equal(screaming.icon, true, "the scream rolls as a regular attack");
     assert.equal(screaming.playsBlockAnimation(), false, "the scream keeps its own player animation");
 
     Math.random = () => 0.75;
@@ -2289,6 +2295,17 @@ test("a witchwood icon turns the scream into a regular attack and a coin toss ag
     assert.equal(kicking.attackSpeed(kick.npc), 4, "a kick is followed by a 4-tick wait");
     kicking.start(kick.npc, kick.player);
     assert.deepEqual(kick.played, [["npc", 4235]], "the kick is the horror's attack animation, with no steam head");
+  } finally {
+    Math.random = random;
+  }
+});
+
+test("a cave abomination waits 4 ticks after a scream too", () => {
+  const random = Math.random;
+  try {
+    Math.random = () => 0.25; // scream
+    const { ctor, npc } = caveHorrorFight({ icon: true, id: core.NpcIdentifiers.CAVE_ABOMINATION });
+    assert.equal(new ctor().attackSpeed(npc), 4);
   } finally {
     Math.random = random;
   }

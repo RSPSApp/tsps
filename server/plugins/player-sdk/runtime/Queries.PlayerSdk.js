@@ -383,6 +383,8 @@ const NPC_CLUSTER_KINDS = {
   // Any NPC by its lower-case name (people to pickpocket, a contractor, a creature to hunt).
   // A type with no name of its own (the cache's "null": a multi-NPC parent, its forms indexed instead) is no name.
   names: (definition) => { const name = String(definition?.getName?.() ?? "").toLowerCase(); return name && name !== "null" ? name : null; },
+  // Any NPC by its id: a skill method that counts only some NPCs of a name (`at.npcIds`: the H.A.M. storeroom's Guard, not Varrock's).
+  ids: (definition) => { const id = definition?.getId?.(); return Number.isInteger(id) && id >= 0 ? String(id) : null; },
   // Any NPC by what it offers, lower case ("bank" finds every banker, whatever its name; "trade", "pickpocket").
   options: (definition) => {
     const options = (definition?.getActions?.() ?? []).filter(Boolean).map((option) => String(option).toLowerCase());
@@ -791,6 +793,7 @@ class ClientQueries {
    * Where objects with this name are placed, anywhere in the world, as the wiki's map lists them: `{ name, id, x, y, z }` each (and
    * `distance` with `near`; `quests` on a site the game refuses until those quests are done, such as Doric's anvils, or Cam Torum's Forge before Perilous Moons). `query`: `name` (the object's name, or a RegExp), `near` ({ x, y, z? }) with `radius`, `limit` (default
    * 50). Static placement (a bank booth, an anvil, a range, an altar); it does not say what is there now. Read live from the world's map.
+   * `id` (one, or an array), with a name or alone, keeps the sites of those object ids: a name can have more places than `limit` returns.
    * An exact `name` that no clickable loc has also finds locs with no option that a player uses items on (the Cauldron of Thunder);
    * a RegExp finds clickable ones. A multiloc with no name of its own (the Restless Ghost's altar) is listed under its variants' names,
    * and a site listed by a look other than its default carries `variant: true`: a player may see another there (the Bush-or-Bank-chest

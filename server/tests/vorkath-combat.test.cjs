@@ -206,7 +206,7 @@ test("only the canonical Crumble Undead spell one-shots Vorkath's spawn", () => 
   attach({
     core: {
       CombatSpells: { CRUMBLE_UNDEAD: { spellId: () => 1171 } },
-      BonusManager: { ATTACK_MAGIC: 3 },
+      BonusManager: { ATTACK_MAGIC: 3, against: (player) => player.getBonusManager() },
       NpcIdentifiers: { VORKATH_5: 8061 },
       CombatMethod: class {},
       CombatType: { MELEE: 0, RANGED: 1, MAGIC: 2 },

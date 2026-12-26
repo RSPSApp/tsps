@@ -874,8 +874,7 @@ function reach(event) {
 function ammoLanding(event) {
   const fight = fightOf(event.attacker, event.target);
   if (!fight) return;
-  const [x, y] = fight.source(fight.player.getLocation());
-  event.location = fight.session.tile([clamp(x, FLOOR.minX, FLOOR.maxX), clamp(y, FLOOR.minY, FLOOR.maxY), 0]);
+  event.location = fight.session.floorTile(fight.source(fight.player.getLocation()));
 }
 function land({ hit }) {
   const spec = blows.get(hit);

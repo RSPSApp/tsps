@@ -4,6 +4,7 @@
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { before, after, test } = require('node:test');
+require('./helpers/clean-hook-log.cjs');
 process.env.DISABLE_PLAYER_BOTS = '1';
 require('../dist/Server').Server.installProductionPathResolver();
 const { CachePipeline } = require('../dist/game/cache/CachePipeline');
@@ -15,6 +16,7 @@ let core, next = 8300;
 const DOORS = [[2782, 3057], [2792, 3054], [2802, 3058]];
 const WALL = 0, EAST = 2;
 before(async () => {
+  require('../plugins/skills/shootingstars/Noticeboard.ShootingStars').resetForTests(); // its save is shared with the files run beside this
   await CachePipeline.initialize(path.resolve(__dirname, '..'));
   PM.loadFromDirectory(path.resolve(__dirname, '../plugins'));
   core = PM.getCoreApi();

@@ -1,7 +1,0 @@
-{
-  "item": "Raids/Chambers of Xeric",
-  "note": "2026-12-24, branch fix/raid-panel-after-login: a raider who logs back in still has the points overlay once they press Play on the welcome screen, which sends the game window again and closed it. Verified by server/tests/raid-panel-after-login.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/tests/raid-panel-after-login.test.cjs"
-  ]
-}

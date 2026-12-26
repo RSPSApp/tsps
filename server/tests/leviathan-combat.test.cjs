@@ -104,6 +104,7 @@ test('the normal bite limit is lifted after the third actual volley roar and sta
     return animate(animation);
   });
   t.mock.method(h.fight, 'roar', () => { roars++; return roar(); });
+  t.mock.method(h.fight.hazards, 'roar', () => {}); // a rock would shove the player away from the pool
   t.mock.method(h.fight, 'orb', () => {});
   h.move([2076,6372]); h.prayer('melee');
   while (roars < 3 && h.cycle < 100) h.step();

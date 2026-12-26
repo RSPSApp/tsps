@@ -121,8 +121,8 @@ cannon, the landing and the first thoughts), `Schematics.BetweenARock.js` (the p
   pickaxe box, Khorvak (agent MCP); track 4 to White Wolf Mountain (vision clip).
 - **Result:** stage 110 after Dondakan's last line, the rune pickaxe with its box; the Avatar's death
   sets 100 and lands the player at 2824,10171 with the helmet in the inventory.
-- **Not checked:** a fresh start-to-finish run, the furnace and anvil in game (unit-tested), the gold
-  boatman.
+- **Not checked:** a fresh start-to-finish run, the furnace and anvil in game (unit-tested). The boatman who
+  ships the ore came later: [docs/keldagrim.md](../../keldagrim.md#the-ore-boatman).
 
 ## Not covered
 
@@ -138,4 +138,4 @@ cannon, the landing and the first thoughts), `Schematics.BetweenARock.js` (the p
 - The puzzle's tolerance (6 pixels) is the smallest that fits the capture's solve.
 - The furnace's first two messages differ from the capture in `npc-dialogues.json` ("You heat the
   gold bar" vs "...", "to a liquid state" vs "into a liquid state").
-- The boots haggling's amount input, and the gold boatman's banking.
+- The boots haggling's amount input.

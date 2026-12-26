@@ -1567,6 +1567,10 @@ module.exports = function registerWantedQuest(api) {
     varbitValue: wireStage,
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
+    completionJingleId: 152,
+    completionJingleLengthMs: 6325,
+    scrollItemZoom: 400,
+    scrollItemPosition: [76, 128],
     questPoints: 1,
     xpRewards: [{ skillId: Skill.SLAYER.getIndex(), amount: 5000, label: "Slayer" }],
     // The scroll as captured (tick 4479): Solus's hat as the model, the armoury over two lines.

@@ -49,13 +49,14 @@ function tutorialPlayer(progress, x = 3102, y = 3095) {
   const player = new Player(null);
   player.setUsername("tutorial");
   player.setLocation(new core.Location(x, y, 0));
-  const sent = { messages: [], varps: new Map(), varbits: new Map(), scripts: [], interfaces: [] };
+  const sent = { messages: [], varps: new Map(), varbits: new Map(), scripts: [], interfaces: [], texts: [] };
   const sender = new Proxy({}, {
     get: (_, key) => (...args) => {
       // Unset vars read 0: Adam (311) resolves his name through a varbit transform from rev 242.
       if (key === "getVarbit" || key === "getVarp") return 0;
       if (key === "getChatboxGroupId") return -1; // no chatbox tracking here
       if (key === "sendMessage") sent.messages.push(args[0]);
+      else sent.texts.push(...args.filter((arg) => typeof arg === "string"));
       if (key === "sendConfig") sent.varps.set(args[0], args[1]);
       if (key === "sendVarbit") sent.varbits.set(args[0], args[1]);
       if (key === "sendClientScript") sent.scripts.push(args);
@@ -509,6 +510,16 @@ test("a tutorial door walks the player through and closes again; the step moves 
   assert.equal(progress(player), 20);
 });
 
+test("nothing on the island kills, and the Items Kept on Death screen calls it a safe area; off it the screen doesn't", () => {
+  const openDeathScreen = require("./helpers/death-screen.cjs");
+  const { player } = tutorialPlayer(420);
+  assert.match(openDeathScreen(PluginManager, player).message, /^You're in a <col=ff0000>safe area<\/col>\./);
+  player.setHitpoints(0);
+  assert.ok(!player.isDyingReturn(), "no death began");
+  assert.equal(player.getHitpoints(), 1);
+  assert.equal(openDeathScreen(PluginManager, tutorialPlayer(1000, 3222, 3218).player).message, "");
+});
+
 test("the player can't walk away while fishing", () => {
   const { player } = tutorialPlayer(40, 3101, 3093);
   player.getInventory().adds(ITEM.NET, 1);
@@ -686,7 +697,7 @@ test("arriving in Lumbridge gives the OSRS starter kit unless the world sets its
   assert.equal(ultimate.getBank(0).getAmount(ABYSSAL_WHIP), 0, "an Ultimate Ironman's overflow isn't banked");
   assert.equal(amount(ultimate, ABYSSAL_WHIP), 28);
   assert.deepEqual(dropped.map((g) => [g.getItem().getId(), g.getItem().getAmount()]).sort((a, b) => a[0] - b[0] || a[1] - b[1]),
-    [[COINS, 100], [ABYSSAL_WHIP + 1, 2]], "dropped at their feet as stacks: the whips noted");
+    [[COINS, 100 + 25], [ABYSSAL_WHIP + 1, 2]], "dropped at their feet as stacks: the whips noted, the coins with the tutorial's 25");
   for (const g of dropped) assert.ok(core.Location.isSameTile(g.getPosition(), ultimate.getLocation()), "where they arrived");
   for (const g of dropped) core.ItemOnGroundManager.deregister(g);
 
@@ -697,8 +708,8 @@ test("arriving in Lumbridge gives the OSRS starter kit unless the world sets its
   console.warn = () => {};
   try { PluginManager.emitPlayerProcess({ player: huge }); } finally { console.warn = warn; }
   const hugeDrops = [...core.World.getItems().values()].filter((g) => g && !g.isPendingRemoval() && g.getOwner() === "tutorial-uim-huge");
-  assert.deepEqual(hugeDrops.map((g) => [g.getItem().getId(), g.getItem().getAmount()]), [[COINS, 2147483647]],
-    "an amount above the stack limit is skipped; the limit itself is allowed");
+  assert.deepEqual(hugeDrops.map((g) => [g.getItem().getId(), g.getItem().getAmount()]), [[COINS, 2147483647], [COINS, 25]],
+    "an amount above the stack limit is skipped; the limit itself is allowed, and the tutorial's coins lie beside it");
   for (const g of hugeDrops) core.ItemOnGroundManager.deregister(g);
 
   kit = [];
@@ -967,6 +978,42 @@ test("the tutorial bank booth gives its 25 coins once, however often it is click
   booth();
   booth();
   assert.equal(coinsEverywhere(), 25, "no more coins from clicking again");
+});
+
+// The Wiki has the coins banked for everyone; an Ultimate Ironman could never take them out.
+test("an Ultimate Ironman gets the tutorial's 25 coins in hand on arrival, whenever they chose the mode", () => {
+  const at = new core.Location(3122, 3124, 0);
+  const booth = (player) => {
+    const object = new core.GameObject(core.ObjectIdentifiers.BANK_BOOTH_7, at, 10, 0, null);
+    PluginManager.emitObjectInteraction({ player, object, objectId: core.ObjectIdentifiers.BANK_BOOTH_7, clickType: 1, location: at, handled: false });
+  };
+  const { COINS } = core.ItemIdentifiers;
+  const banked = (player) => player.getBanks().reduce((sum, bank) => sum + (bank?.getAmount(COINS) ?? 0), 0);
+  const ultimate = (player) => player.setAttribute("ironman:mode", "ultimate");
+  const ways = {
+    "without the booth": ultimate,
+    "after the booth": (player) => { booth(player); assert.equal(banked(player), 25); ultimate(player); },
+    "after dragging the booth's coins to a tab of their own": (player) => {
+      booth(player);
+      core.Bank.moveToTab(player, 0, COINS, 1);
+      assert.deepEqual([player.getBank(0).getAmount(COINS), player.getBank(1).getAmount(COINS)], [0, 25]);
+      ultimate(player);
+    },
+    "before the booth": (player) => { ultimate(player); booth(player); booth(player); assert.equal(banked(player), 0); },
+  };
+  const arrive = (play) => {
+    const { player, sent } = tutorialPlayer(510, 3122, 3123);
+    play(player);
+    player.setAttribute(PROGRESS, 680);
+    player.setLocation(new core.Location(3222, 3218, 0));
+    PluginManager.emitPlayerProcess({ player });
+    assert.equal(progress(player), 1000);
+    return { inHand: amount(player, COINS), banked: banked(player) };
+  };
+  for (const [when, play] of Object.entries(ways)) {
+    assert.deepEqual(arrive(play), { inHand: 25, banked: 0 }, when);
+  }
+  assert.deepEqual(arrive(booth), { inHand: 0, banked: 25 }, "anyone else");
 });
 
 test("a new league or Grid Master character never starts the tutorial", () => {

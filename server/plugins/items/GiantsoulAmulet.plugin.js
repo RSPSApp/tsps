@@ -11,6 +11,8 @@
  * amulet's, which it doesn't give.
  */
 
+const BankCharges = require("./BankCharges");
+
 const MAX_CHARGES = 16000;
 const CHARGES_META_KEY = "giantsoul-amulet:charges";
 const WILDERNESS_LEVEL = 20;
@@ -177,11 +179,12 @@ function itemAction(event) {
   }
   const option = String(optionName ?? "").toLowerCase();
   const { player, item } = event;
-  const lair = LAIRS.find((entry) => entry.wornOption === option);
-  if (option === "charge") charge(player, item);
+  // Rub's own rows ("Rub > Obor") carry the worn options' names and go straight there, as those do.
+  const lair = LAIRS.find((entry) => entry.wornOption === String(event.subOption ?? option).toLowerCase());
+  if (lair) teleport(player, item, lair);
+  else if (option === "charge") charge(player, item);
   else if (option === "check") check(player, item);
   else if (option === "rub") rub(player, item);
-  else if (lair) teleport(player, item, lair);
   else return;
   event.handled = true;
 }
@@ -190,6 +193,11 @@ function describeTeleports({ list }) {
   for (const destination of LAIRS) list.push({ path: ["Jewellery", "Giantsoul amulet"],
     key: destination.label, name: destination.label, tile: [...destination.tile] });
 }
+
+const BANK_CHARGES = {
+  group: 4363, attribute: "bank-charges:giantsoul-amulet", max: MAX_CHARGES, materials: [["BIG_BONES", 1], ["LAW_RUNE", 1]],
+  read: charges, write: (item, count) => item.setMetaValue(CHARGES_META_KEY, count),
+};
 
 module.exports = {
   name: "GiantsoulAmulet",
@@ -201,6 +209,7 @@ module.exports = {
     api.onItemAction(itemAction);
     api.onCustomEvent("adminpanel:teleport-destinations", describeTeleports);
     api.onItemOnItem(chargeWithItems);
+    BankCharges.register(api, BANK_CHARGES);
   },
   CHARGES_META_KEY,
   MAX_CHARGES,

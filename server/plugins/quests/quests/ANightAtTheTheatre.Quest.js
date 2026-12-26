@@ -139,13 +139,15 @@ module.exports = function registerANightAtTheTheatre(api) {
     // durable completion stage is 80; send every completed save as the native
     // threshold so existing stage-80 saves stay complete after this mapping.
     // The client stores this quest's progress on the native even grid
-    // (0, 2, ..., 86); the durable mid-conversation stages 31, 33, 35 and 41 are
-    // values OSRS never sends, so they round up to the next native value.
+    // (0, 2, ..., 86); an odd durable stage is a value OSRS never sends, so it rounds up to the next native one.
+    // Between the eggs and the bark the durable stages lag the native ones (1695): the eggs handed over are 32, the second
+    // memory's end 34 (durable 32), the third's 36 (33), and 38 is being told to get the bark (35).
     // Native 14 is the head taken off and 16 the head handed over (1695). The latter is the durable 14; the former goes by the attribute.
     varbitValue(stage, player) {
       if (stage >= 80) return 86;
       if (stage >= 10 && stage < 14 && value(player, HEAD_ATTRIBUTE)) return 14;
       if (stage === 14) return 16;
+      if (stage >= 32 && stage < 40) return stage === 32 ? 34 : stage < 35 ? 36 : 38;
       return stage % 2 ? stage + 1 : stage;
     },
     rewardLines: ["Four antique lamps (20,000 combat XP each, level 50+)", "A friend of Sugadinti"],

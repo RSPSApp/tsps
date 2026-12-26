@@ -233,7 +233,7 @@ Either titan casts either special. Told apart by anim + slot-2 spotanim (fire su
 ## Player spells: splash, wall clears, kill credit
 
 - **Splash** [WIKI: Royal Titans/Strategies]: water and fire spells "uniquely attack in a 3x3 area around its primary target during this fight". Each other live elemental on the 3x3 takes the spell with its own roll, under the same accuracy and weakness rules as the primary target (`Minions.spellOnElemental`). Wind, earth and Ancient ice spells hit only their target; bursts and barrages keep their own spread.
-- **Walls judged by the cast spell**: a wall tile is cleared by the spell its hit carries, not whatever is selected when it lands. Icicle walls take fire spells; fire walls take water or ice spells.
+- **Walls judged by the cast spell**: a wall tile is cleared by the spell its hit carries, not whatever is selected when it lands. Icicle walls take fire spells; fire walls take water or ice spells. No spell takes hitpoints off a wall or pays experience for one, the spell's own included: in 02283 seven spells put out three tiles each (cast at T1345-T1566) and Magic doesn't change, while the same two spells at the elementals pay it (T1428, T1503, T1506); in 03402 the cast at T717 changes no skill either. No tile shows a hitsplat.
 - **Wall-clear pacing** [custom]: a spell that clears a wall tile delays the caster's next attack by 1 tick instead of 5, and ends the attack on that tile. The tile and the two the spell takes with it refuse more casts until it lands (10 ticks at most).
 - **Kill credit** [custom]: each elemental a cast will kill (counted at the cast, when damage is rolled) takes 1 tick off the caster's attack delay, so a whole trio leaves 2.
 

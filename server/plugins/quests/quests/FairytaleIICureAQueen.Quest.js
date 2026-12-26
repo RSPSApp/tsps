@@ -9,8 +9,8 @@
  *
  * Stage (varbit 2326 "fairy2_queencure_quest" bits 0-6, varp 810), as the capture sets it:
  *    0 not started,
- *    5 Martin asked me to wait for his crops (2333 martinchat set),
- *   10 crops grown, Martin's offer stands,
+ *    5 Martin asked me to wait for his crops (31ae2e18 t8823, with 2333 martinchat),
+ *   10 his crops have had their time, 510 ticks later and by itself (t9333); his offer stands,
  *   20 I agreed (77; 1807 -> 2, 2332 Nuff hidden, 2327 certificate on her wall),
  *   30 the grotto's camera sweep ended (306, with 2339),
  *   40 the Godfather let me use the fairy rings (511, with 2328/2329),
@@ -23,7 +23,8 @@
  *   73 gorak claw powder added (2398),
  *   75 the potion was poured on the Fairy Queen (2415),
  *   80 the Queen is awake (2419; the 2971 multinpc stands her up),
- *   90 complete (2532; cache DB row 47 column 19 requires >= 90).
+ *   90 complete (2532; cache DB row 47 column 19 requires >= 90),
+ *  100 the first fairy ring trip after that (df2bbb33 t1283).
  *
  * Sibling varbits written alongside the stage (all in varp 810 unless noted):
  * 2327 fairynuff_cert_taken, 2328 fairyring_use, 2329 fairyring_permission,
@@ -37,7 +38,6 @@
  * XP, any skill over 30) and the fairy ring network.
  *
  * Gaps (also in the docs' Not covered list):
- * - Ours: the 5.5 minute Martin wait (the Wiki's quick guide "5 minutes"; not captured).
  * - Ours: what sets 2330 (the cosmic plane). The capture arrives on the plane and picks a star
  *   flower without it changing; this plugin sets it on the Cosmic Being's star flower answer.
  * - Ours: the pickpocket success chance (min 40 Thieving, not boostable).
@@ -49,7 +49,6 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
   const {
     Animation,
     ChatType,
-    DialogueChainBuilder,
     Item,
     ItemIdentifiers,
     ItemStatementDialogue,
@@ -58,9 +57,12 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
     NpcIdentifiers,
     Skill,
   } = api.core;
-  const { registerQuest, refreshQuestList, startTranscript, questStartMessage } = require("../QuestRuntime");
+  const { registerQuest, refreshQuestList, questStartMessage } = require("../QuestRuntime");
+  const { holdSceneClicks } = require("../QuestScenes");
+  const { ownsAnywhere } = require("../OwnedItems.Quests");
   const { buildLines } = require("../fairytaleii/Journal.FairytaleIICureAQueen");
-  const Scenes = require("../fairytaleii/Scenes.FairytaleIICureAQueen")(api);
+  const talks = require("../fairytaleii/Talk.FairytaleIICureAQueen")(api);
+  const Scenes = require("../fairytaleii/Scenes.FairytaleIICureAQueen")(api, talks);
 
   const PAGE = "Fairytale II - Cure a Queen";
 
@@ -91,6 +93,25 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
   const GWD_GORAK_NPC_ID = 3141;
   const STARFLOWER_NPC_ID = NpcIdentifiers.STARFLOWER_2; // 1857, the bloom
   const ZANARIS_COW_NPC_ID = NpcIdentifiers.COW_5; // 5842
+
+  /**
+   * The head each line plays, by speaker and words: 104 lines of the public recordings in the quest's README, which agree on
+   * every one. A line with a name in it has the head of its first row's count: a longer name can take another row.
+   */
+  const CHATHEADS = require("../data/fairytale-ii-chatheads.json");
+  const NAMED_WORDS = /\[player name\]/i;
+  /** The co-ordinator's last two pages as she says them now (31ae2e18, e4097f31, 4db25cfc): nothing on a ring's protection. */
+  const COORDINATOR_WORDS = new Map([
+    ["dangerous places, so be careful. Fortunately the fairy rings are imbued with a powerful protective magic and as long as you stand in the middle of them nothing will be able to attack you. Remember, because you are a",
+      "dangerous places, so be careful. Remember, because you are a human, you will need to be holding your dramen staff to activate the rings. Now I must get back to work, there is so much to do and so few fairies"],
+    ["human, you will need to be holding your dramen staff to activate the rings. Now I must get back to work, there is so much to do and so few fairies left to do it.",
+      "left to do it."],
+  ]);
+  /** The Queen's thanks are one speech, which live breaks where the player's name leaves the fourth row. */
+  const QUEEN_THANKS = [
+    "There is wisdom in what you say. I shall ponder your words before I act rashly. As for you, [player name], how can I reward you? You have done the fairy people a great favour that shall not be forgotten. I'm afraid you find",
+    "us in trying times, but please accept this magic lamp as a sign of our thanks.",
+  ];
 
   const VARP_FAIRYTALE = 810;
   const VARBIT_QUEST = 2326; // "fairy2_queencure_quest", bits 0-6
@@ -126,6 +147,11 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
   const STAGE_POTION_USED = 75;
   const STAGE_QUEEN_AWAKE = 80;
   const STAGE_COMPLETE = 90;
+  /** The first ring trip after the quest (df2bbb33 t1283). Of 200 finished accounts at login, 197 have it and three are at 90. */
+  const STAGE_RINGS_USED = 100;
+  /** The stages live writes after the varbits that go with them (31ae2e18 t8823, t9543, t9744, t10095); the others come first. */
+  const VARBITS_FIRST = new Set([STAGE_WAITING, STAGE_INVESTIGATING, STAGE_GROTTO_SEEN, STAGE_PERMISSION]);
+  const CHEF_SEEN = 2; // 2337 as her answer shows (31ae2e18 t9800)
 
   const NUFFS_CERTIFICATE_ITEM_ID = ItemIdentifiers.NUFFS_CERTIFICATE; // 9025
   const BROKEN_GLASS_ITEM_ID = ItemIdentifiers.BROKEN_GLASS_2; // 1469, the shelves' box (323)
@@ -139,6 +165,7 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
   const GORAK_CLAW_POWDER_ITEM_ID = ItemIdentifiers.GORAK_CLAW_POWDER; // 9018
   const STAR_FLOWER_ITEM_ID = ItemIdentifiers.STAR_FLOWER; // 9017
   const MAGIC_ESSENCE_UNF_ITEM_ID = ItemIdentifiers.MAGIC_ESSENCE_UNF_; // 9019
+  const GORAK_CLAWS_TICKS = 200;
   const MAGIC_ESSENCE_XP = 130; // 2398
   const PICKPOCKET_XP = 47; // 1603; the Wiki's Fairy Godfather Thieving info
   const ESSENCE_DOSE_ITEM_IDS = [
@@ -161,11 +188,15 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
   const QUEEN_BED_OBJECT_ID = 16316; // fairy_queen_sleeping_multi2 (2415)
   const RIGHT_SHELF = { x: 2389, y: 4470 }; // the potion shelf a lost certificate's copy hides in
   const NUFFS_ROOM = { minX: 2384, maxX: 2389, minY: 4470, maxY: 4474, levels: [0] };
+  const GROTTO_WAY = { minX: 2391, maxX: 2392, minY: 4465, maxY: 4466, levels: [0] }; // two deep, for a runner
   const ROOM_PAN_ATTRIBUTE = "quest.fairytale-ii-cure-a-queen:nuff-room-pan";
 
   const START_HOOK = "quest:fairytale-ii-cure-a-queen:start";
-  const MARTIN_QUEST_OPTION = "Ask about the quest.";
-  const MARTIN_WAIT_MS = 5.5 * 60 * 1000;
+  /** Martin's last line of the first talk: his crops start growing as the player continues past it (31ae2e18 t8823). */
+  const MARTIN_WAIT_LINE = "Great! I'll see you soon then.";
+  /** 5 to 10, on its own, this many ticks later (t9333). The Wiki counts the time logged in. */
+  const MARTIN_WAIT_TICKS = 510;
+  const TICK_MS = 600;
 
   // Transcript step ids.
   const CERT_BEFORE_STUDY_CONDITION_IDS = new Set(["HOEOez", "IznESa", "eOKuqb", "eQw7c6"]);
@@ -190,6 +221,11 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
   const NUFF_INTRO_CONTINUE_ACTION_ID = "YO3q33"; // "You see a fairy approaching ..." message
   const HAND_OVER_SECATEURS_MESSAGE_ID = "j-qUAH";
   const REWARD_LAMP_MESSAGE_ID = "SuXalx";
+  /** A step of our own: the chat is closed while Fairy Very Wise comes in (e4097f31 t4406 to t4414). */
+  const VERY_WISE_ARRIVES_ID = "fairy-very-wise-arrives";
+  const VERY_WISE_ARRIVES_TICKS = 8;
+  /** Fairy Nuff's spell plays out with the chat closed (t5367 to t5373; bd5a527f t8485 to t8491). */
+  const SPELL_TICKS = 6;
   const COMPLETE_ACTION_ID = "Vca-Ck";
   /** Conditions the capture-aligned transcript adds; answered by their text. */
   const CERT_OPTION_CONDITION = "With Fairy Nuff's certificate:";
@@ -251,6 +287,8 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
   const SIGN_ATTRIBUTE = "quest.fairytale-ii-cure-a-queen:sign-read";
   const MYSTERY_ATTRIBUTE = "quest.fairytale-ii-cure-a-queen:universal-mystery";
   const GORAK_ATTRIBUTE = "quest.fairytale-ii-cure-a-queen:gorak-killed";
+  /** Ticks left of Martin's wait, saved, so only the time logged in counts. Before, a save had the time of the talk instead. */
+  const MARTIN_WAIT_ATTRIBUTE = "quest.fairytale-ii-cure-a-queen:martin-wait-ticks";
   const MARTIN_TALK_ATTRIBUTE = "quest.fairytale-ii-cure-a-queen:martin-talk-at";
   /** Nuff's both-planes recap ended with "Yes, I'm on my way."; she then asks after the potion. */
   const RECAP_DONE_ATTRIBUTE = "quest.fairytale-ii-cure-a-queen:recap-done";
@@ -267,12 +305,14 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
 
   const STAR_PLANE_ZONE = { minX: 2060, maxX: 2098, minY: 4806, maxY: 4862, levels: [0] };
   const GORAK_PLANE_ZONE = { minX: 3009, maxX: 3072, minY: 5312, maxY: 5380, levels: [0] };
+  const GORAK_PLANE_CODE = "DIR";
   const HIDEOUT_SEQUENCE = ["AIR", "DLR", "DJQ", "AJS"];
   // Cache loc 29495 is 1x1 here; ordinary DB89 destinations likewise match its anchor (846).
   const HIDEOUT_RING = new Location(2328, 4426, 0);
 
   let quest;
   let groundItems;
+  const page = (variant) => ({ page: PAGE, variant });
   const shelfSearch = new WeakMap();
   const pickpocket = new WeakMap();
   const hideoutSequence = new WeakMap();
@@ -310,6 +350,18 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
     hideoutSequence.set(player, next < HIDEOUT_SEQUENCE.length ? next : 0);
   }
 
+  /**
+   * A ring trip setting off, four ticks before it lands: the way to the Goraks sets 2331 (e4097f31 t5661, landing at t5665),
+   * and the first trip after the quest its last stage (df2bbb33 t1283).
+   */
+  function ringTripStarts({ player, code }) {
+    const stage = quest.getStage(player);
+    if (stage === STAGE_COMPLETE) quest.setStage(player, STAGE_RINGS_USED);
+    if (code !== GORAK_PLANE_CODE || stage < STAGE_HANDED_OVER || stage >= STAGE_COMPLETE) return;
+    setPlane(player, PLANE_GORAK);
+    syncProgress(player);
+  }
+
   /** The travel log reads the same per-player prefix as destination resolution, without changing it. */
   function answerHideoutCode(request) {
     request.code = HIDEOUT_SEQUENCE[hideoutSequence.get(request.player) ?? 0];
@@ -343,13 +395,41 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
     return quest.getStage(player) >= STAGE_RECIPE;
   }
 
-  function martinWaited(player) {
+  /** Player -> the key of their running wait. */
+  const cropWaits = new WeakMap();
+
+  /** Martin's crops grow while the player is logged in; the quest goes to 10 by itself when they have. */
+  function growCrops(player) {
+    if (quest.getStage(player) !== STAGE_WAITING || cropWaits.has(player)) return;
+    const state = {};
+    cropWaits.set(player, state);
+    api.core.TaskManager.submit(new (class extends api.core.Task {
+      constructor() { super(1, state, false); }
+      execute() {
+        const left = Number(player.getAttribute(MARTIN_WAIT_ATTRIBUTE)) - 1;
+        player.setAttribute(MARTIN_WAIT_ATTRIBUTE, Math.max(0, left));
+        if (left > 0 && quest.getStage(player) === STAGE_WAITING) return;
+        this.stop();
+        cropWaits.delete(player);
+        if (quest.getStage(player) === STAGE_WAITING) advance(player, STAGE_READY);
+      }
+    })());
+  }
+
+  /** A save from before the wait was counted in ticks: what is left of it by the clock. */
+  function migrateMartinWait(player) {
     const at = Number(player.getAttribute(MARTIN_TALK_ATTRIBUTE));
-    return Number.isFinite(at) && at > 0 && Date.now() - at >= MARTIN_WAIT_MS;
+    if (!(at > 0)) return;
+    player.setAttribute(MARTIN_TALK_ATTRIBUTE, 0);
+    if (quest.getStage(player) !== STAGE_WAITING) return;
+    const passed = Math.max(0, Math.floor((Date.now() - at) / TICK_MS));
+    player.setAttribute(MARTIN_WAIT_ATTRIBUTE, Math.max(1, MARTIN_WAIT_TICKS - passed));
   }
 
   function advance(player, value) {
     if (quest.getStage(player) < value && !quest.isComplete(player)) {
+      // The certificate comes up on the wall (2327) only after the start (t9543).
+      if (VARBITS_FIRST.has(value)) syncProgress(player, value, { wall: value !== STAGE_INVESTIGATING });
       quest.setStage(player, value);
       syncProgress(player);
     }
@@ -362,25 +442,24 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
   }
 
   /** Re-sends every sibling varbit in varp 810 (the quest stage lives in 2326) and FT1's two. */
-  function syncProgress(player) {
+  function syncProgress(player, stage = quest.getStage(player), { wall = true } = {}) {
     const sender = player.getPacketSender();
-    const stage = quest.getStage(player);
-    const complete = stage >= STAGE_COMPLETE;
-    sender.sendVarbit(VARBIT_CERT_TAKEN, stage < STAGE_INVESTIGATING ? 0 : flag(player, CERT_TAKEN_ATTRIBUTE) ? 2 : 1);
+    if (stage >= STAGE_INVESTIGATING) sender.sendVarbit(VARBIT_FAIRY_QUEEN_FT1, 2);
+    // Fairy Nuff has left her grotto for good: 1 after the quest too (what every finished account's login has).
+    sender.sendVarbit(VARBIT_NUFF_VISIBLE, stage >= STAGE_INVESTIGATING ? 1 : 0);
+    if (wall) sender.sendVarbit(VARBIT_CERT_TAKEN, stage < STAGE_INVESTIGATING ? 0 : flag(player, CERT_TAKEN_ATTRIBUTE) ? 2 : 1);
     sender.sendVarbit(VARBIT_RING_USE, stage >= STAGE_PERMISSION ? 1 : 0);
     sender.sendVarbit(VARBIT_RING_PERMISSION, stage >= STAGE_PERMISSION ? 2 : flag(player, DENIED_ATTRIBUTE) ? 1 : 0);
     sender.sendVarbit(VARBIT_COSMIC_PLANE, visited(player, PLANE_COSMIC) ? 1 : 0);
     sender.sendVarbit(VARBIT_GORAK_PLANE, visited(player, PLANE_GORAK) ? 1 : 0);
-    sender.sendVarbit(VARBIT_NUFF_VISIBLE, stage >= STAGE_INVESTIGATING && !complete ? 1 : 0);
     sender.sendVarbit(VARBIT_MARTIN_CHAT, stage >= STAGE_WAITING ? 1 : 0);
     sender.sendVarbit(VARBIT_UNIVERSAL_MYSTERY, flag(player, MYSTERY_ATTRIBUTE) ? 1 : 0);
-    sender.sendVarbit(VARBIT_REWARD_GIVEN, complete ? 1 : 0);
+    sender.sendVarbit(VARBIT_REWARD_GIVEN, stage >= STAGE_COMPLETE ? 1 : 0);
     sender.sendVarbit(VARBIT_CERT_EXAMINED, studied(player) ? 1 : 0);
-    sender.sendVarbit(VARBIT_CHEF_CHAT, flag(player, CHEF_ATTRIBUTE) ? 1 : 0);
+    sender.sendVarbit(VARBIT_CHEF_CHAT, flag(player, CHEF_ATTRIBUTE) ? CHEF_SEEN : 0);
     sender.sendVarbit(VARBIT_SIGN_READ, flag(player, SIGN_ATTRIBUTE) ? 4 : 0);
     sender.sendVarbit(VARBIT_TRASHED_PAN, roomPanSeen(player) ? 1 : 0);
     sender.sendVarbit(VARBIT_GORAK_KILLED, flag(player, GORAK_ATTRIBUTE) ? 1 : 0);
-    if (stage >= STAGE_INVESTIGATING) sender.sendVarbit(VARBIT_FAIRY_QUEEN_FT1, 2);
     // The Godfather's spawn (5850) offers Pick-pocket only while 1808 is 2 (1002 -> 1882).
     if (stage >= STAGE_PICKPOCKET && stage < STAGE_HANDED_OVER) sender.sendVarbit(VARBIT_FAIRY_GODFATHER_FT1, 2);
     else if (stage >= STAGE_HANDED_OVER) sender.sendVarbit(VARBIT_FAIRY_GODFATHER_FT1, 1);
@@ -427,7 +506,7 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
       // 10 is the ready-to-accept copy: a refused start stays here so the
       // offer (and its quest:start hook) can be shown again (58-77).
       if (stage >= STAGE_READY) return MARTIN_READY_VARIANT;
-      if (stage >= STAGE_WAITING) return martinWaited(player) ? MARTIN_READY_VARIANT : MARTIN_WAIT_VARIANT;
+      if (stage >= STAGE_WAITING) return MARTIN_WAIT_VARIANT;
       return MARTIN_FIRST_VARIANT;
     }
     if (FAIRY_GODFATHER_NPC_IDS.has(npcId)) return godfatherVariant(player, stage);
@@ -514,7 +593,7 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
     syncProgress(player);
   }
 
-  const onPage = (event, variant) => event.pages?.some(({ page, variants }) => page === PAGE && variants?.includes(variant));
+  const onPage = (event, variant) => event.playing?.page === PAGE && event.playing.variant === variant;
 
   /**
    * Line events come as the runtime lays out a run of lines, so a line's state change goes in
@@ -523,6 +602,24 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
   function handleLine(event) {
     const { player, npcId } = event;
     const text = String(event.step?.text ?? event.step?.player ?? event.text ?? "");
+    if (npcId === MARTIN_NPC_ID) {
+      if (text !== MARTIN_WAIT_LINE || !onPage(event, MARTIN_FIRST_VARIANT)) return;
+      event.after = () => {
+        if (quest.getStage(player) !== 0) return;
+        player.setAttribute(MARTIN_WAIT_ATTRIBUTE, MARTIN_WAIT_TICKS);
+        advance(player, STAGE_WAITING);
+        growCrops(player);
+      };
+      return;
+    }
+    if (npcId === FAIRY_CHEF_NPC_ID) {
+      if (!text.startsWith("Sorry dearie, no, but I have seen a sign")) return;
+      event.before = () => {
+        player.setAttribute(CHEF_ATTRIBUTE, 1);
+        syncProgress(player);
+      };
+      return;
+    }
     if (FAIRY_GODFATHER_NPC_IDS.has(npcId)) {
       const stage = quest.getStage(player);
       if (stage < STAGE_INVESTIGATING || stage >= STAGE_PERMISSION) return;
@@ -530,7 +627,7 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
       if (text.startsWith("Eet does? Oh, sorry, must-a geeven yous da wrong-a scroll.")) {
         event.before = () => grantFairyRingPermission(player);
       } else if (text.startsWith("Good. Now-a yous talk-a to da co-ordinator.")) {
-        // The Wiki's "Yes, okay." route (not captured): permission once he says so. Ours: on the line.
+        // "Yes, okay.": as this line shows (31ae2e18 t10095).
         event.before = () => grantFairyRingPermission(player);
       }
       return;
@@ -562,19 +659,31 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
     }
   }
 
-  function handleChoice(choice) {
-    const { player, npcId, option } = choice;
-    if (npcId === MARTIN_NPC_ID && option === MARTIN_QUEST_OPTION) {
-      if (!ft1Complete(player)) return;
-      const stage = quest.getStage(player);
-      if (stage === 0) {
-        player.setAttribute(MARTIN_TALK_ATTRIBUTE, Date.now());
-        advance(player, STAGE_WAITING);
-      } else if (stage === STAGE_WAITING && martinWaited(player)) {
-        advance(player, STAGE_READY);
-      }
+  const wordsOf = ({ step, text }) => String(step?.text ?? step?.player ?? step?.npc ?? text ?? "").replace(/\s+/g, " ").trim();
+
+  /** The words live says where the transcript has others, and the head each line is recorded with. */
+  function setWordsAndHead(event) {
+    if (event.playing?.page !== PAGE) return;
+    const { ChatTextLayout } = api.core;
+    const { player, step } = event;
+    const speaker = step.player !== undefined ? "player" : step.speaker ?? event.definition?.getName?.();
+    let words = wordsOf(event);
+    if (speaker === "Co-ordinator" && COORDINATOR_WORDS.has(words)) words = event.text = COORDINATOR_WORDS.get(words);
+    const head = CHATHEADS[speaker]?.[words];
+    if (head === undefined) return;
+    if (QUEEN_THANKS.includes(words)) {
+      const [first, ...rest] = ChatTextLayout.pages(QUEEN_THANKS.join(" ").replaceAll(/\[player name\]/gi, player.getDisplayName()));
+      event.text = words === QUEEN_THANKS[0] ? first : rest.join(" ");
+      event.expression = head + ChatTextLayout.wrap(event.text).length - 1;
       return;
     }
+    const shown = words.replaceAll(/\[player name\]/gi, player.getDisplayName());
+    event.expression = NAMED_WORDS.test(words) ? head + ChatTextLayout.wrap(shown).length - 1 : head;
+  }
+
+  function handleChoice(choice) {
+    if (choice.end) return;
+    const { player, npcId, option } = choice;
     if (npcId === COSMIC_BEING_NPC_ID && option === "I'm looking for a Star Flower.") {
       // Ours: the cosmic plane's varbit (see the header).
       if (quest.getStage(player) >= STAGE_HANDED_OVER && !quest.isComplete(player)) setPlane(player, PLANE_COSMIC);
@@ -585,13 +694,13 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
     if (FAIRY_GODFATHER_NPC_IDS.has(npcId) && option === SHOW_GODFATHER_OPTION) {
       // The menu's third option shows the certificate (431-437); its "below" is that section.
       choice.end = true;
-      showCertificate(player, npcId);
+      showCertificate(player, npcId, choice.npc);
       return;
     }
     if (npcId === COORDINATOR_NPC_ID && option === SHOW_COORDINATOR_OPTION) {
       // Her "below" would run on into the fairy rings answer (636-639).
       choice.end = true;
-      showCertificate(player, npcId);
+      showCertificate(player, npcId, choice.npc);
       return;
     }
     if (!FAIRY_GODFATHER_NPC_IDS.has(npcId)) return;
@@ -611,49 +720,42 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
   function handleMenu(notice) {
     if (!FAIRY_GODFATHER_NPC_IDS.has(notice.npcId) || notice.via !== "other") return;
     const remaining = (notice.options ?? []).filter((option) => option.text !== notice.chosen);
-    if (remaining.length !== 1 || !Array.isArray(remaining[0].steps)) return;
-    notice.handled = true;
-    startTranscript(api, notice.player, notice.npcId, PAGE, GODFATHER_START_VARIANT, () => remaining[0].steps);
+    if (remaining.length === 1) notice.select = remaining[0];
   }
 
-  function showCertificate(player, npcId) {
+  function showCertificate(player, npcId, npc) {
     const variant = CERTIFICATE_VARIANTS.get(npcId);
     if (!variant) return;
     // The certificate's section plays the tick after the pick (431 -> 433, 636 -> 637).
-    api.core.TaskManager.submit(new api.core.CountdownTask({}, 1, () =>
-      startTranscript(api, player, npcId, PAGE, variant)));
+    talks.next(player, () => {
+      if (held(player, NUFFS_CERTIFICATE_ITEM_ID)) talks.play(player, npcId, page(variant), { npc });
+    });
   }
 
-  function handleStartHook({ player, npcId, hook }) {
+  function handleStartHook({ player, npcId, hook, end }) {
+    if (end) return;
     if (npcId !== MARTIN_NPC_ID || hook !== START_HOOK) return;
     if (!ft1Complete(player) || quest.getStage(player) >= STAGE_INVESTIGATING) return;
     advance(player, STAGE_INVESTIGATING);
     player.sendMessage(questStartMessage(player, "Fairytale II - Cure a Queen")); // 77
   }
 
-  function handleConditionEvent(event) {
-    const { player, stepId } = event;
-    if (stepId === "ucI2OP") {
-      player.setAttribute(CHEF_ATTRIBUTE, 1);
-      syncProgress(player);
-    }
-  }
-
   function handleActionEvent(event) {
     const { player, npcId, stepId } = event;
     if (event.kind === "message") {
       handleMessage(event);
+      if (event.box) talks.noteBox(event);
+      return;
+    }
+    if (stepId === VERY_WISE_ARRIVES_ID) {
+      event.wait = (resume) => talks.pause(player, VERY_WISE_ARRIVES_TICKS, resume);
       return;
     }
     if (stepId === SCROLL_ACTION_ID && FAIRY_GODFATHER_NPC_IDS.has(npcId)) {
       // The contract scroll opens a tick after his line (493 -> 494) and holds the talk until it is
       // closed; the player's refusal shows the tick after (506 -> 507).
-      event.wait = (resume) => {
-        api.core.TaskManager.submit(new api.core.CountdownTask({}, 1, () => {
-          player.getPacketSender().sendClientScript(DOCUMENT_OPEN_SCRIPT, -1, -1).sendInterface(GODFATHER_SCROLL_INTERFACE);
-          waitForScroll.set(player, { resume, at: player.getLocation().clone() });
-        }));
-      };
+      event.wait = (resume) => talks.read(player, GODFATHER_SCROLL_INTERFACE,
+        () => openDocument(player, GODFATHER_SCROLL_INTERFACE), resume);
       return;
     }
     if (stepId !== COMPLETE_ACTION_ID) return;
@@ -667,8 +769,6 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
       syncProgress(player);
     }
   }
-
-  const waitForScroll = new WeakMap();
 
   /** The lamp box's held-back jingle, chat line and scroll, once; true when they were shown now. */
   function announcePending(player) {
@@ -687,21 +787,13 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
     if (!flag(player, ANNOUNCE_PENDING_ATTRIBUTE)) return;
     api.core.TaskManager.submit(new api.core.CountdownTask({}, 1, () => {
       // Offline (a logout closed it), the saved flag shows it at the next login instead.
-      if (player.isRegistered?.() === false || player.getDialogueManager?.()?.getCurrent?.()) return;
+      if (!talks.idle(player, player.getTeleportSerial()) || player.getDialogueManager().getCurrent()) return;
       announcePending(player);
     }));
   }
 
-  function handleInterfaceClosed({ player, interfaceId }) {
+  function handleInterfaceClosed({ player }) {
     announceAfterLampBox(player);
-    if (interfaceId !== GODFATHER_SCROLL_INTERFACE) return;
-    const waiting = waitForScroll.get(player);
-    if (!waiting) return;
-    waitForScroll.delete(player);
-    // Closed in place, the talk carries on (506-507); walking off (which closes it too) ends it.
-    api.core.TaskManager.submit(new api.core.CountdownTask({}, 1, () => {
-      if (player.getLocation().equals(waiting.at)) waiting.resume();
-    }));
   }
 
   /** Message steps: the boxes' pictures, and the state each one carries. */
@@ -729,7 +821,7 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
       event.box = { items: [NUFFS_CERTIFICATE_ITEM_ID] };
       const context = shelfSearch.get(player);
       shelfSearch.delete(player);
-      if (context !== "right" || freeSlots(player) < 1 || held(player, NUFFS_CERTIFICATE_ITEM_ID)) return;
+      if (context !== "right" || freeSlots(player) < 1 || ownsAnywhere(api, player, NUFFS_CERTIFICATE_ITEM_ID)) return;
       player.getInventory().adds(NUFFS_CERTIFICATE_ITEM_ID, 1);
       player.setAttribute(CERT_TAKEN_ATTRIBUTE, 1);
       syncProgress(player);
@@ -737,14 +829,18 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
     }
     if (stepId === NUFF_INTRO_CONTINUE_ACTION_ID && FAIRY_NUFF_NPC_IDS.has(npcId)) {
       // "You see a fairy approaching ..." brings Fairy Very Wise (the 2970 multinpc) in (976).
-      if (quest.getStage(player) >= STAGE_PERMISSION) advance(player, STAGE_VERY_WISE);
+      if (quest.getStage(player) < STAGE_PERMISSION) return;
+      advance(player, STAGE_VERY_WISE);
+      player.sendMessage(text);
+      event.steps = [{ type: "action", id: VERY_WISE_ARRIVES_ID }];
       return;
     }
     if (stepId === HAND_OVER_SECATEURS_MESSAGE_ID && FAIRY_NUFF_NPC_IDS.has(npcId)) {
       // The box shows the secateurs (1880); as it closes Nuff casts and takes them (1882).
-      event.box = { items: [QUEENS_SECATEURS_ITEM_ID] };
+      event.box = { items: [QUEENS_SECATEURS_ITEM_ID], pauseTicks: SPELL_TICKS };
       event.after = () => {
-        if (held(player, QUEENS_SECATEURS_ITEM_ID)) player.getInventory().deleteNumber(QUEENS_SECATEURS_ITEM_ID, 1);
+        if (!held(player, QUEENS_SECATEURS_ITEM_ID)) return talks.stop(player);
+        player.getInventory().deleteNumber(QUEENS_SECATEURS_ITEM_ID, 1);
         advance(player, STAGE_HANDED_OVER);
         Scenes.nuffEnchant(player, event.npc);
       };
@@ -773,11 +869,16 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
   // ==========================================================================
 
   function startRoomPan({ player }) {
-    if (quest.getStage(player) !== STAGE_INVESTIGATING || roomPanSeen(player) || Scenes.isPanning(player)) return;
+    if (quest.getStage(player) !== STAGE_INVESTIGATING || roomPanSeen(player)) return;
     Scenes.startRoomPan(player, () => {
       player.setAttribute(ROOM_PAN_ATTRIBUTE, true);
       advance(player, STAGE_GROTTO_SEEN);
     });
+  }
+
+  /** The way up to the grotto: before the wreckage has been seen, the player is walked in from here (31ae2e18 t9714). */
+  function walkIntoGrotto({ player }) {
+    if (quest.getStage(player) === STAGE_INVESTIGATING && !roomPanSeen(player)) Scenes.walkIn(player);
   }
 
   /** Take on the broken frame (317-318): the certificate and its box, 2327 to 2. */
@@ -794,9 +895,9 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
     player.getInventory().adds(NUFFS_CERTIFICATE_ITEM_ID, 1);
     player.setAttribute(CERT_TAKEN_ATTRIBUTE, 1);
     syncProgress(player);
-    player.sendMessage("You pick up Fairy Nuff's certificate, being careful not to cut yourself on its broken frame.");
-    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0, NUFFS_CERTIFICATE_ITEM_ID,
-      "You pick up Fairy Nuff's certificate, being careful not to cut yourself on its broken frame.")));
+    // The box alone, which logs its words itself (31ae2e18 t9766).
+    talks.showBox(player, new ItemStatementDialogue(0, NUFFS_CERTIFICATE_ITEM_ID,
+      "You pick up Fairy Nuff's certificate, being careful not to cut yourself on its broken frame."));
     return true;
   }
 
@@ -807,11 +908,11 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
     // A lost certificate's copy hides in the right shelf (the Wiki); with it held every shelf is glass (321-346).
     const right = !quest.isComplete(player)
       && flag(player, CERT_TAKEN_ATTRIBUTE)
-      && !held(player, NUFFS_CERTIFICATE_ITEM_ID)
+      && !ownsAnywhere(api, player, NUFFS_CERTIFICATE_ITEM_ID)
       && location?.x === RIGHT_SHELF.x
       && location?.y === RIGHT_SHELF.y;
     shelfSearch.set(player, right ? "right" : "wrong");
-    startTranscript(api, player, NpcIdentifiers.FAIRY_NUFF, PAGE, SHELF_SEARCH_VARIANT);
+    talks.play(player, NpcIdentifiers.FAIRY_NUFF, page(SHELF_SEARCH_VARIANT));
     return true;
   }
 
@@ -855,7 +956,7 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
     const variant = CERTIFICATE_VARIANTS.get(event.npcId);
     if (!variant) return;
     event.handled = true;
-    startTranscript(api, event.player, event.npcId, PAGE, variant);
+    talks.play(event.player, event.npcId, page(variant), { npc: event.npc ?? event.target ?? null });
   }
 
   // ==========================================================================
@@ -868,10 +969,11 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
     const stage = quest.getStage(player);
     if (stage < STAGE_PICKPOCKET || stage >= STAGE_HANDED_OVER) return false;
     event.handled = true;
-    if (Scenes.isKnockedOut(player)) return true;
-    if (held(player, QUEENS_SECATEURS_ITEM_ID)) {
+    if (Scenes.isHeld(player)) return true;
+    // The Wiki (Queen's secateurs): not a second pair with one in the pack or the bank, though a dropped pair doesn't count.
+    if (ownsAnywhere(api, player, QUEENS_SECATEURS_ITEM_ID, { ground: false })) {
       pickpocket.set(player, "already");
-      startTranscript(api, player, npcId, PAGE, PICKPOCKET_VARIANT, (steps) => onlyBranch(steps, PICKPOCKET_ALREADY_CONDITION_ID));
+      talks.play(player, npcId, page(PICKPOCKET_VARIANT), { npc, select: (steps) => onlyBranch(steps, PICKPOCKET_ALREADY_CONDITION_ID) });
       return true;
     }
     if (player.getSkillManager().getMaxLevel(Skill.THIEVING) < 40) {
@@ -881,7 +983,7 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
     }
     if (freeSlots(player) < 1) {
       pickpocket.set(player, "full");
-      startTranscript(api, player, npcId, PAGE, PICKPOCKET_VARIANT, (steps) => onlyBranch(steps, PICKPOCKET_FULL_CONDITION_ID, true));
+      talks.play(player, npcId, page(PICKPOCKET_VARIANT), { npc, select: (steps) => onlyBranch(steps, PICKPOCKET_FULL_CONDITION_ID, true) });
       return true;
     }
     const level = player.getSkillManager().getMaxLevel(Skill.THIEVING);
@@ -898,7 +1000,7 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
     advance(player, STAGE_HAS_SECATEURS);
     Scenes.stealJingle(player);
     pickpocket.set(player, "success");
-    startTranscript(api, player, npcId, PAGE, PICKPOCKET_VARIANT, (steps) => onlyBranch(steps, PICKPOCKET_SUCCESS_CONDITION_ID));
+    talks.play(player, npcId, page(PICKPOCKET_VARIANT), { npc, select: (steps) => onlyBranch(steps, PICKPOCKET_SUCCESS_CONDITION_ID) });
     return true;
   }
 
@@ -918,70 +1020,88 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
     return ids.includes(a) && ids.includes(b);
   }
 
-  function brew(player, seqId, message) {
+  const RECIPE_FIRST = "I should learn how Fairy Nuff wants the potion prepared first."; // Ours
+  const HERBLORE_LEVEL = 57;
+
+  function work(player, seqId) {
     player.performAnimation(new Animation(seqId));
     api.core.Sounds.sendSound(player, new api.core.Sound(SYNTH_GRIND, 1, 0, 1));
-    player.getPacketSender().sendTypedMessage(ChatType.SPAM, message);
+  }
+
+  const done = (player, message) => player.getPacketSender().sendTypedMessage(ChatType.SPAM, message);
+
+  /** The slot the click had `itemId` in. */
+  const slotOf = (event, itemId) => (event.usedItemId === itemId ? event.usedItemSlot : event.usedWithItemSlot);
+  const inSlot = (player, slot, itemId) => player.getInventory().getItems()[slot]?.getId() === itemId;
+
+  /** Whether the player may mix it, as asked when they start and again when it is mixed: a boost can run out between. */
+  function canMix(player) {
+    if (!potionRecipeTaught(player)) {
+      player.sendMessage(RECIPE_FIRST);
+      return false;
+    }
+    if (player.getSkillManager().getCurrentLevel(Skill.HERBLORE) >= HERBLORE_LEVEL) return true;
+    // Ours: the Wiki gives the level, not the line.
+    player.sendMessage("You need a Herblore level of 57 to mix this potion.");
+    return false;
+  }
+
+  /** Players at a mix that has yet to come out. */
+  const mixing = new WeakSet();
+
+  /**
+   * One ingredient into the vial (babfd30f t28054, t28071): the player starts, and a tick later the vial has become `result`
+   * where it was. The two things clicked are the ones that go; with either gone from its slot, or the player taken away,
+   * nothing is mixed.
+   */
+  function mix(event, { vial, add, result, message, xp = 0, stage }) {
+    const { player } = event;
+    event.handled = true;
+    if (mixing.has(player) || !canMix(player)) return;
+    const vialSlot = slotOf(event, vial), addSlot = slotOf(event, add), serial = player.getTeleportSerial();
+    mixing.add(player);
+    work(player, HERBING_VIAL_SEQ);
+    api.core.TaskManager.submit(new api.core.CountdownTask({}, 1, () => {
+      mixing.delete(player);
+      if (talks.gone(player) || player.getTeleportSerial() !== serial) return;
+      if (!inSlot(player, vialSlot, vial) || !inSlot(player, addSlot, add) || !canMix(player)) return;
+      done(player, message);
+      advance(player, stage);
+      player.getInventory().deleteAtSlot(addSlot, 1, false).setItem(vialSlot, new Item(result, 1)).refreshItems();
+      if (xp > 0) player.getSkillManager().addExperiences(Skill.HERBLORE, xp);
+    }));
   }
 
   function handleItemOnItem(event) {
     const { player } = event;
     if (pair(event, PESTLE_AND_MORTAR_ITEM_ID, GORAK_CLAWS_ITEM_ID)) {
-      if (!held(player, GORAK_CLAWS_ITEM_ID)) return;
       event.handled = true;
-      player.getInventory().deleteNumber(GORAK_CLAWS_ITEM_ID, 1);
-      player.getInventory().adds(GORAK_CLAW_POWDER_ITEM_ID, 1);
-      brew(player, HERBING_GRIND_SEQ, "You grind the Gorak's claw into dust."); // 2394
-      return;
-    }
-    if (pair(event, STAR_FLOWER_ITEM_ID, VIAL_OF_WATER_ITEM_ID)) {
-      event.handled = true;
-      if (!potionRecipeTaught(player)) {
-        // Ours.
-        player.sendMessage("I should learn how Fairy Nuff wants the potion prepared first.");
-        return;
-      }
-      if (player.getSkillManager().getCurrentLevel(Skill.HERBLORE) < 57) {
-        // Ours: the Wiki gives the level, not the line.
-        player.sendMessage("You need a Herblore level of 57 to mix this potion.");
-        return;
-      }
-      player.getInventory().deleteNumber(STAR_FLOWER_ITEM_ID, 1);
-      player.getInventory().deleteNumber(VIAL_OF_WATER_ITEM_ID, 1);
-      player.getInventory().adds(MAGIC_ESSENCE_UNF_ITEM_ID, 1);
-      brew(player, HERBING_VIAL_SEQ, "You put the star flower into the vial of water."); // 2390-2391
-      if (quest.getStage(player) >= STAGE_RECIPE) advance(player, STAGE_UNFINISHED_POTION);
-      return;
-    }
-    if (pair(event, GORAK_CLAW_POWDER_ITEM_ID, MAGIC_ESSENCE_UNF_ITEM_ID)) {
-      event.handled = true;
-      if (!potionRecipeTaught(player)) {
-        player.sendMessage("I should learn how Fairy Nuff wants the potion prepared first.");
-        return;
-      }
-      if (player.getSkillManager().getCurrentLevel(Skill.HERBLORE) < 57) {
-        player.sendMessage("You need a Herblore level of 57 to mix this potion.");
-        return;
-      }
-      player.getInventory().deleteNumber(GORAK_CLAW_POWDER_ITEM_ID, 1);
-      player.getInventory().deleteNumber(MAGIC_ESSENCE_UNF_ITEM_ID, 1);
+      const slot = slotOf(event, GORAK_CLAWS_ITEM_ID);
+      if (!inSlot(player, slot, GORAK_CLAWS_ITEM_ID)) return;
+      // On the click's own tick, unlike a mix (2394; babfd30f t28063).
+      done(player, "You grind the Gorak's claw into dust.");
+      work(player, HERBING_GRIND_SEQ);
+      player.getInventory().setItem(slot, new Item(GORAK_CLAW_POWDER_ITEM_ID, 1)).refreshItems();
+    } else if (pair(event, STAR_FLOWER_ITEM_ID, VIAL_OF_WATER_ITEM_ID)) {
+      mix(event, { vial: VIAL_OF_WATER_ITEM_ID, add: STAR_FLOWER_ITEM_ID, result: MAGIC_ESSENCE_UNF_ITEM_ID,
+        message: "You put the star flower into the vial of water.", stage: STAGE_UNFINISHED_POTION }); // 2390-2391
+    } else if (pair(event, GORAK_CLAW_POWDER_ITEM_ID, MAGIC_ESSENCE_UNF_ITEM_ID)) {
       // Magic essence(3), for 130 Herblore XP (2398; the Wiki's Magic essence page).
-      player.getInventory().adds(ItemIdentifiers.MAGIC_ESSENCE_3_, 1);
-      player.getSkillManager().addExperiences(Skill.HERBLORE, MAGIC_ESSENCE_XP);
-      brew(player, HERBING_VIAL_SEQ, "You mix the gorak claws into your potion."); // 2397-2398
-      if (quest.getStage(player) >= STAGE_RECIPE) advance(player, STAGE_FINISHED_POTION);
+      mix(event, { vial: MAGIC_ESSENCE_UNF_ITEM_ID, add: GORAK_CLAW_POWDER_ITEM_ID, result: ItemIdentifiers.MAGIC_ESSENCE_3_,
+        message: "You mix the gorak claws into your potion.", xp: MAGIC_ESSENCE_XP, stage: STAGE_FINISHED_POTION }); // 2397-2398
     }
   }
 
-  function consumeEssenceDose(player, itemId) {
+  /** The dose goes from the potion that was used, which stays in its slot. */
+  function consumeEssenceDose(player, slot, itemId) {
     const index = ESSENCE_DOSE_ITEM_IDS.indexOf(itemId);
-    player.getInventory().deleteNumber(itemId, 1);
-    player.getInventory().adds(index < ESSENCE_DOSE_ITEM_IDS.length - 1 ? ESSENCE_DOSE_ITEM_IDS[index + 1] : VIAL_ITEM_ID, 1);
+    const left = index < ESSENCE_DOSE_ITEM_IDS.length - 1 ? ESSENCE_DOSE_ITEM_IDS[index + 1] : VIAL_ITEM_ID;
+    player.getInventory().setItem(slot, new Item(left, 1)).refreshItems();
   }
 
   /** A dose on the sleeping Queen (2415): 75, the pour, her waking; four ticks later 80 (2419). */
   function handlePotionOnQueen(event) {
-    const { player, itemId, objectId, object } = event;
+    const { player, itemId, itemSlot, objectId, object } = event;
     if (objectId !== QUEEN_BED_OBJECT_ID) return;
     if (ESSENCE_DOSE_ITEM_IDS.indexOf(itemId) === -1) return;
     event.handled = true;
@@ -992,11 +1112,11 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
       return;
     }
     if (!potionRecipeTaught(player)) {
-      player.sendMessage("I should learn how Fairy Nuff wants the potion prepared first.");
+      player.sendMessage(RECIPE_FIRST);
       return;
     }
-    if (stage >= STAGE_POTION_USED || Scenes.isPouring(player)) return;
-    consumeEssenceDose(player, itemId);
+    if (stage >= STAGE_POTION_USED || Scenes.isHeld(player)) return;
+    consumeEssenceDose(player, itemSlot, itemId);
     advance(player, STAGE_POTION_USED);
     Scenes.pourPotion(player, object, () => wakeQueen(player));
   }
@@ -1010,25 +1130,23 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
   }
 
   /**
-   * Fairy Nuff is shared with FT1, whose variant selector answers for her even
-   * after FT1 is complete ("after-fairytale-part-1") and would beat ours (FT1
-   * registers first). While FT2 is ours to serve, Talk-to is claimed here and her
-   * variant is replayed directly, which also keeps the shared page's post-FT2
-   * tail reachable.
+   * Talk-to where the quest's page has something for the player's stage, played with an owner (Talk.FairytaleIICureAQueen.js);
+   * anyone else, and everyone else's talks, are left to NpcDialogues. Which transcript plays is still NpcDialogues' choice, so
+   * a clue scroll keeps its say with the Queen. Fairy Nuff's is named: Fairytale I registers first and would answer for her
+   * even once it is done.
    */
-  function handleNuffTalk(event) {
+  function handleTalk(event) {
     const { player, npcId, npc } = event;
-    if (!FAIRY_NUFF_NPC_IDS.has(npcId)) return;
     if (actionOf(event) !== "talk-to") return;
     const stage = quest.getStage(player);
-    if (stage < STAGE_PERMISSION) return;
-    event.handled = true;
-    if (stage >= STAGE_COMPLETE) {
-      startTranscript(api, player, npcId, "Fairy Nuff", "after-fairytale-part-2", undefined, npc);
+    if (FAIRY_NUFF_NPC_IDS.has(npcId)) {
+      if (stage < STAGE_PERMISSION) return;
+      // The awakening plays from her Talk-to at 80, the Queen speaking first (2431-2432).
+      const variant = stage >= STAGE_COMPLETE ? { page: "Fairy Nuff", variant: "after-fairytale-part-2" } : page(nuffVariant(player, stage));
+      event.handled = talks.play(player, npcId, variant, { npc });
       return;
     }
-    // The awakening plays from her Talk-to at 80, the Queen speaking first (2431-2432).
-    startTranscript(api, player, npcId, PAGE, nuffVariant(player, stage), undefined, npc);
+    if (stage < STAGE_COMPLETE && selectVariant({ npcId, player })) event.handled = talks.play(player, npcId, undefined, { npc });
   }
 
   /** Pick on a bloom (2073-2076): no message; the star flower goes in the pack as the bloom withers. */
@@ -1072,10 +1190,11 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
     if (npcId !== GORAK_NPC_ID) return;
     if (!killer || killer.isNpc?.()) return;
     if (quest.getStage(killer) < STAGE_HANDED_OVER) return;
-    // The killer's own claws, never public (2206, "Untradeable drop: Gorak claws").
+    // The killer's own claws, never public and gone after 200 ticks (e4097f31 t5746; bd5a527f t8831).
     // Ordinary loot comes from the exported Gorak tables; Goraks suppresses their conditional claw row.
     const spot = npc?.getLocation?.() ?? (location ? new Location(location.x, location.y, location.z) : null);
-    if (spot && groundItems) groundItems.registerLocation(killer, new Item(GORAK_CLAWS_ITEM_ID, 1), spot);
+    if (spot && groundItems) groundItems.registerLocation(killer, new Item(GORAK_CLAWS_ITEM_ID, 1), spot, killer.getPrivateArea(),
+      { goesGlobal: false, despawnDelay: GORAK_CLAWS_TICKS });
     killer.setAttribute(GORAK_ATTRIBUTE, 1);
     syncProgress(killer);
   }
@@ -1107,7 +1226,7 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
 
   function handleGorakPlaneZoneEnter({ player }) {
     if (!questActive(player)) return;
-    // 2331 goes to 1 on arrival (2094).
+    // The ring sets it as the trip starts; this is for a player who gets there another way.
     if (quest.getStage(player) < STAGE_HANDED_OVER) return;
     setPlane(player, PLANE_GORAK);
     syncProgress(player);
@@ -1116,9 +1235,9 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
   function handleAdvanceTime(event) {
     const { player, ms } = event;
     if (!player || !Number.isFinite(ms) || ms <= 0) return;
-    const at = Number(player.getAttribute(MARTIN_TALK_ATTRIBUTE));
-    if (!Number.isFinite(at) || at <= 0) return;
-    player.setAttribute(MARTIN_TALK_ATTRIBUTE, Math.max(1, at - ms));
+    if (quest.getStage(player) !== STAGE_WAITING) return;
+    const left = Number(player.getAttribute(MARTIN_WAIT_ATTRIBUTE)) || 0;
+    player.setAttribute(MARTIN_WAIT_ATTRIBUTE, Math.max(1, left - Math.floor(ms / TICK_MS)));
     event.handledBy.push("FairytaleIICureAQueen");
   }
 
@@ -1137,11 +1256,13 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
     }
     // 75 lasts only the pour's four ticks; a save left there (cut short, or from before the
     // capture alignment, where 75 played the awakening) has used its dose, so the Queen is awake.
-    if (quest.getStage(player) === STAGE_POTION_USED && !Scenes.isPouring(player)) wakeQueen(player);
+    if (quest.getStage(player) === STAGE_POTION_USED && !Scenes.isHeld(player)) wakeQueen(player);
   }
 
   function handleLogin({ player }) {
     migrateLegacyCompletion(player);
+    migrateMartinWait(player);
+    growCrops(player);
     refreshQuestList(player);
     syncProgress(player);
     announcePending(player); // a logout on the lamp box
@@ -1150,13 +1271,16 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
 
   function handleBootstrap({ player }) {
     migrateLegacyCompletion(player);
+    migrateMartinWait(player);
+    growCrops(player);
     syncProgress(player);
   }
 
   function handleLogout({ player }) {
     Scenes.endAll(player, true);
     hideoutSequence.delete(player);
-    waitForScroll.delete(player);
+    api.core.TaskManager.cancelTasks(cropWaits.get(player) ?? {});
+    cropWaits.delete(player);
   }
 
   function handlePlayerDeath({ player }) {
@@ -1182,16 +1306,17 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
     player.getSkillManager().addExperiences(Skill.THIEVING, 2500);
   }
 
-  api.persistAttribute(CERT_TAKEN_ATTRIBUTE);
+  api.persistAttribute(CERT_TAKEN_ATTRIBUTE, 0);
   api.persistAttribute(ROOM_PAN_ATTRIBUTE, false);
-  api.persistAttribute(STUDIED_ATTRIBUTE);
-  api.persistAttribute(DENIED_ATTRIBUTE);
-  api.persistAttribute(PLANES_ATTRIBUTE);
-  api.persistAttribute(CHEF_ATTRIBUTE);
-  api.persistAttribute(SIGN_ATTRIBUTE);
-  api.persistAttribute(MYSTERY_ATTRIBUTE);
-  api.persistAttribute(GORAK_ATTRIBUTE);
-  api.persistAttribute(MARTIN_TALK_ATTRIBUTE);
+  api.persistAttribute(STUDIED_ATTRIBUTE, 0);
+  api.persistAttribute(DENIED_ATTRIBUTE, 0);
+  api.persistAttribute(PLANES_ATTRIBUTE, 0);
+  api.persistAttribute(CHEF_ATTRIBUTE, 0);
+  api.persistAttribute(SIGN_ATTRIBUTE, 0);
+  api.persistAttribute(MYSTERY_ATTRIBUTE, 0);
+  api.persistAttribute(GORAK_ATTRIBUTE, 0);
+  api.persistAttribute(MARTIN_WAIT_ATTRIBUTE, 0);
+  api.persistAttribute(MARTIN_TALK_ATTRIBUTE, 0);
   api.persistAttribute(RECAP_DONE_ATTRIBUTE, 0);
   api.persistAttribute(REWARD_GIVEN_ATTRIBUTE, 0);
   api.persistAttribute(QUEEN_WOKE_ATTRIBUTE, 0);
@@ -1207,6 +1332,10 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
     // Cache DB unstartedstate is inclusive: 0..10 precedes acceptance; the start hook sets 20.
     startedValue: STAGE_INVESTIGATING,
     completionValue: STAGE_COMPLETE,
+    completionJingleId: 154,
+    completionJingleLengthMs: 5869,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
     questPoints: 2,
     xpRewards: [
       { skillId: Skill.HERBLORE.getIndex(), amount: 3500, label: "Herblore" },
@@ -1222,18 +1351,21 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
     onReward: grantReward,
   });
 
+  talks.register();
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:menu", handleMenu);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
-  api.onCustomEvent("npc-dialogue:condition", handleConditionEvent);
   api.onCustomEvent("npc-dialogue:action", handleActionEvent);
   api.onCustomEvent("npc-dialogue:line", handleLine);
+  api.onCustomEvent("npc-dialogue:line", talks.noteLine);
+  api.onCustomEvent("npc-dialogue:line", setWordsAndHead);
   api.onCustomEvent("interface:closed", handleInterfaceClosed);
   api.onCustomEvent("fairy-rings:access", answerFairyRingAccess);
   api.onCustomEvent("fairy-rings:destination", resolveFairyRingDestination);
   api.onCustomEvent("fairy-rings:hideout-code", answerHideoutCode);
+  api.onCustomEvent("fairy-rings:departing", ringTripStarts);
   api.onCustomEvent("fairy-rings:travelled", recordFairyRingTravel);
   api.onCustomEvent("fairy-rings:invalid", recordFairyRingTravel);
   api.onObjectInteraction("Healing certificate", { Take: handleTakeCertificate });
@@ -1245,7 +1377,7 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
   api.onItemOnObject(handlePotionOnQueen, { noted: false });
   api.onItemAction("Nuff's certificate", { Read: handleReadCertificate, Study: handleStudyCertificate });
   api.onNpcInteraction("Fairy Godfather", { "Pick-pocket": handlePickpocket });
-  api.onNpcInteraction(handleNuffTalk);
+  api.onNpcInteraction(handleTalk);
   api.onNpcInteraction(handleStarflowerPick);
   api.onNpcDeath(handleGorakDeath);
   api.onCustomEvent("npc-drops:quest-item", handleGorakClawDrop);
@@ -1264,7 +1396,9 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
       STAR_PLANE_ZONE.levels[0],
     ),
   ]));
+  api.onZoneEnter(GROTTO_WAY, walkIntoGrotto);
   api.onZoneEnter(NUFFS_ROOM, startRoomPan);
+  holdSceneClicks(api, Scenes.isHeld);
   api.onZoneEnter(GORAK_PLANE_ZONE, handleGorakPlaneZoneEnter);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);

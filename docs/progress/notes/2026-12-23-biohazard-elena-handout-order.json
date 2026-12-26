@@ -1,9 +1,0 @@
-{
-  "item": "Quests/Biohazard",
-  "note": "2026-12-23, branch fix/biohazard-rsprox-parity: Elena's vials and sample land in the backpack in live's order: liquid honey in the distillator's slot, then ethenea, sulphuric broline and the plague sample. Existing task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/Biohazard.Quest.js",
-    "server/tests/biohazard-items.test.cjs",
-    "docs/quests/biohazard/README.md"
-  ]
-}

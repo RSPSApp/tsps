@@ -14,6 +14,7 @@ const Trident = require("../plugins/items/Trident.plugin");
 const actions = new Map();
 Trident.register({
   core: PluginManager.getCoreApi(),
+  persistAttribute() {},
   onItemAction: (name, itemActions) => actions.set(name, itemActions),
   onItemOnItem() {},
   onItemOnNpc() {},

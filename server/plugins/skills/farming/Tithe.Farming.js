@@ -377,10 +377,10 @@ function titheItemOnNpc(event) {
     if ((event.definition ?? event.target.getDefinition())?.getName() !== "Farmer Gricoller") return;
     const reward = Rewards.outfitRefund(event.itemId);
     if (!reward) return;
-    event.handled = true;
     const { player } = event, refund = Math.floor(reward.cost * 0.8);
     const item = player.getInventory().forSlot(event.slot), farm = Patches.farmFor(player), score = scoreFor(player);
     if (!item || item.getId() !== event.itemId || item.getMeta()) return;
+    event.handled = true;
     Patches.choose(player, [[`Return ${reward.name} for ${refund} points`, () => {
         if (player.busy() || Patches.farmFor(player) !== farm || scoreFor(player) !== score
             || !player.getLocation().isWithinDistance(event.target.getLocation(), 5)

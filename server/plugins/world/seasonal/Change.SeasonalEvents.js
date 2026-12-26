@@ -7,7 +7,7 @@
 // which map objects there it stands in for. `placed` and `normal` (the map objects it hides) are kept here.
 const RETRY_TICKS = 10; // ours, as Christmas 2026 waits for its boxes' tiles
 const REACH = 5; // the largest event object is 5 tiles wide
-const POCKET = 4; // the events leave pockets of up to 3 tiles; the smallest room they close is 11
+const POCKET = 6; // the events leave pockets of up to 5 tiles, and something may land on the player beside one; the smallest room they close is 11
 const STEPS = [[0, 1], [1, 0], [0, -1], [-1, 0]];
 /** What waits (an event key, or a part of its scene) -> the task that tries it again. */
 const waiting = new Map();
@@ -15,10 +15,11 @@ const PUT_BACK = "put-back";
 /** Map objects a closed scene hid whose tile something else has: { object, repair }. */
 const hiddenStill = [];
 /**
- * Ground tiles that an event's opening or closing closes in, for a player who logs in on one: [x, y, toX, toY], the last two
- * the nearest tile they could have walked to before (tests/event-window-restores-world.test.cjs works them out).
+ * Ground tiles that an event's opening or closing closes in, for a player who was away meanwhile: [x, y, toX, toY], the last
+ * two the nearest tile they could have walked to before (tests/event-window-restores-world.test.cjs works them out).
  */
 const closedInTiles = require("./data/closed-in-tiles.json");
+const closedInKeys = new Set(closedInTiles.map(([x, y]) => `${x},${y}`));
 let keeping = false;
 
 /** The tiles a player can walk to within REACH, nearest first, stopping past `most`. */
@@ -67,16 +68,30 @@ function keepPlayersFree(api, change) {
     if (free) player.moveTo(free);
   }
 }
+/** The tile beside `at` for someone who left it before an event closed it in; null when they can walk on from it. */
+function freeTile({ core }, at) {
+  if (at.getZ() !== 0) return null;
+  const rows = closedInTiles.filter(([x, y]) => x === at.getX() && y === at.getY());
+  if (!rows.length) return null;
+  for (const dx of [-2 * REACH, 0, 2 * REACH]) for (const dy of [-2 * REACH, 0, 2 * REACH]) core.RegionManager.loadMapFiles(at.getX() + dx, at.getY() + dy, false);
+  if (!closedIn(core, at)) return null;
+  return rows.map(([, , x, y]) => new core.Location(x, y, 0)).find((tile) => clear(core, tile)) ?? null;
+}
+/**
+ * "events:free-tile" { location, tile }, for whoever puts a player back where they were and leaves something there for them:
+ * a tile to use instead goes into `tile`.
+ */
+function answerFreeTile(api, request) { request.tile = freeTile(api, request.location); }
 /** A player who logged out on a tile that an event has closed in since then is put beside it. */
 function freeAtLogin(api, { player }) {
-  const { core } = api, at = player.getLocation();
-  if (player.getPrivateArea() || at.getZ() !== 0) return;
-  const rows = closedInTiles.filter(([x, y]) => x === at.getX() && y === at.getY());
-  if (!rows.length) return;
-  for (const dx of [-2 * REACH, 0, 2 * REACH]) for (const dy of [-2 * REACH, 0, 2 * REACH]) core.RegionManager.loadMapFiles(at.getX() + dx, at.getY() + dy, false);
-  if (!closedIn(core, at)) return;
-  const free = rows.map(([, , x, y]) => new core.Location(x, y, 0)).find((tile) => clear(core, tile));
+  const free = player.getPrivateArea() ? null : freeTile(api, player.getLocation());
   if (free) player.moveTo(free);
+}
+/** The same for a player put back on such a tile without asking. A tick later, when a private area they came from has let them go. */
+function freeOnReturn(api, { player, location }) {
+  if (location.getZ() !== 0 || !closedInKeys.has(`${location.getX()},${location.getY()}`)) return;
+  const { CountdownTask, TaskManager } = api.core;
+  TaskManager.submit(new CountdownTask(player, 1, () => { if (player.isRegistered()) freeAtLogin(api, { player }); }));
 }
 /** Whether the latest load of its square still had a hidden map object; if not (the square has another map now), it is let go. */
 function stillHidden(core, object) {
@@ -237,4 +252,4 @@ function replay(api, rows, regionId, repair) {
   fillIn(api, here, repair);
 }
 
-module.exports = { change, covered, freeAtLogin, keepPlayersFree, layOut, occupied, regionLoaded, replay, stopWaiting, takeAway, taken, tryAgain };
+module.exports = { answerFreeTile, change, covered, freeAtLogin, freeOnReturn, keepPlayersFree, layOut, occupied, regionLoaded, replay, stopWaiting, takeAway, taken, tryAgain };

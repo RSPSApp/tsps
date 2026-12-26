@@ -915,9 +915,6 @@ module.exports = function registerPorcineOfInterestQuest(api) {
         if (quest.getStage(player) >= STAGE_BOUNTY_COLLECTED && !quest.isComplete(player)) {
           event.end = true; // Her chatbox closes and the scroll opens on this tick; the offer follows the scroll.
           afterScroll.add(player);
-          // Refilled on the scroll's tick in all five recordings (f63dde9689ae49f994b8686b3d13c38a t7423).
-          player.setRunEnergy(100);
-          player.getPacketSender().sendRunEnergy();
           quest.complete(player);
         }
         return;
@@ -1284,6 +1281,7 @@ module.exports = function registerPorcineOfInterestQuest(api) {
     scrollItemPosition: [78, 128],
     rewardText: ["1 Quest Point", "1,000 Slayer XP", `${SLAYER_POINTS_REWARD} Slayer Reward Points`, "Some Reinforced Goggles"],
     completionJingleId: 152, // quest complete 1
+    completionJingleLengthMs: 6325,
     buildJournal,
     onReward: grantRewards,
   });

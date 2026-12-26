@@ -17,10 +17,12 @@ const Knockback = require("../plugins/npcs/gryphons/Knockback.Gryphons");
 /** The cave the recorded throws happened in: the gryphon's own (south-west) tile and the player's. */
 const GRYPHON = { x: 3117, y: 8878 };
 const PLAYER = { x: 3118, y: 8877 };
+/** Open ground with room to throw and shove, for the bigger dire gryphon. */
+const FIELD = { gryphon: { x: 3205, y: 3290 }, player: { x: 3204, y: 3290 } };
 const SEQ = { attack: 12551, thrown: 8441, brace: 424 };
 const SPOTANIM = { thrown: 1575, stunned: 80 };
 const BUSY = 12393;
-/** Rune platebody and kiteshield, granite legs and the 10 kg tortugan shield: over 30 kg. */
+/** Rune platebody and kiteshield, granite legs and the 10 kg tortugan shield: just over 40 kg. */
 const HEAVY = { 1: 31398, 4: 1127, 5: 1201, 7: 6809 };
 let core;
 
@@ -37,7 +39,7 @@ before(async () => {
   core = PM.getCoreApi();
   new (require("../dist/game/definition/loader/impl/NpcDefinitionLoader").NpcDefinitionLoader)().load();
   core.RegionManager.init();
-  for (const [x, y] of [[3118, 8877], [3178, 8871]]) core.RegionManager.loadMapFiles(x, y);
+  for (const [x, y] of [[3118, 8877], [3178, 8871], [FIELD.player.x, FIELD.player.y]]) core.RegionManager.loadMapFiles(x, y);
   PM.emitServerStartup({});
 });
 after(() => PM.emitServerShutdown({}));
@@ -45,12 +47,12 @@ after(() => PM.emitServerShutdown({}));
 const tick = (n = 1) => { for (let i = 0; i < n; i++) core.World.process(); };
 const tiles = (location) => [location.getX(), location.getY()];
 
-function fight(t, { worn = {}, id = core.NpcIdentifiers.GRYPHON_2 } = {}) {
+function fight(t, { worn = {}, id = core.NpcIdentifiers.GRYPHON_2, gryphon = GRYPHON, player: stands = PLAYER } = {}) {
   const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
   const player = new Player(new PlayerSession(channel));
   player.setUsername("gryphons");
   player.setAttribute("bot-skip-persistence", true);
-  player.setLocation(new core.Location(PLAYER.x, PLAYER.y, 0));
+  player.setLocation(new core.Location(stands.x, stands.y, 0));
   for (const skill of core.Skill.values()) {
     player.getSkillManager().setMaxLevels(skill, 99, false).setCurrentLevels(skill, 99, false);
   }
@@ -83,7 +85,7 @@ function fight(t, { worn = {}, id = core.NpcIdentifiers.GRYPHON_2 } = {}) {
   record(player, "performAnimation", log.playerAnims, (animation) => animation.getId());
   record(player, "performGraphic", log.graphics, (graphic) => graphic.getId());
 
-  const npc = PM.spawnNpc({ id, x: GRYPHON.x, y: GRYPHON.y, z: 0, wanderRadius: 0, owner: player, ownerOnly: true }, "GryphonsTest");
+  const npc = PM.spawnNpc({ id, x: gryphon.x, y: gryphon.y, z: 0, wanderRadius: 0, owner: player, ownerOnly: true }, "GryphonsTest");
   npc.setNeedsPlacement?.(false);
   record(npc, "performAnimation", log.attacks, (animation) => (animation.getId() === SEQ.attack ? SEQ.attack : undefined));
   record(npc, "performGraphic", log.npcGraphics, (graphic) => graphic.getId());
@@ -210,6 +212,64 @@ test("a click more than 2 ticks after the stun counters nothing", (t) => {
   tick(3);
   f.click();
   assert.deepEqual(tiles(f.npc.getLocation()), [GRYPHON.x, GRYPHON.y]);
+});
+
+const DIRE = Knockback.DATA.dire;
+const fightDire = (t, worn = {}) => fight(t, { worn, id: core.NpcIdentifiers.DIRE_GRYPHON, ...FIELD });
+
+test("40 kg is what stuns the dire gryphon; less is thrown", (t) => {
+  const { 5: kiteshield, ...lighter } = HEAVY;
+  const f = fightDire(t, lighter);
+  const weight = Knockback.wornWeight(core, f.player);
+  assert.ok(weight >= 30 && weight < 40, `${weight}`);
+  const at = f.untilAttack(5);
+  assert.deepEqual(f.log.messages.at(-1), [at, Knockback.DATA.throw.message]);
+  assert.notDeepEqual(tiles(f.player.getLocation()), [FIELD.player.x, FIELD.player.y]);
+  tick();
+  assert.deepEqual(f.log.hits.at(-1), [at + 1, DIRE.damage[0]]);
+});
+
+test("whoever doesn't click the stunned dire gryphon in time is thrown after all, as its next attack", (t) => {
+  const f = fightDire(t, HEAVY);
+  assert.ok(Knockback.wornWeight(core, f.player) >= 40);
+  const at = f.untilAttack(5);
+  assert.deepEqual(f.log.messages.at(-1), [at, `spam:${Knockback.DATA.stun.message}`]);
+  tick(2);
+  assert.deepEqual(tiles(f.player.getLocation()), [FIELD.player.x, FIELD.player.y]);
+  tick();
+  assert.deepEqual(f.log.messages.at(-1), [at + 3, DIRE.missedMessage]);
+  assert.deepEqual(f.log.attacks.at(-1), [at + 3, SEQ.attack]);
+  assert.notDeepEqual(tiles(f.player.getLocation()), [FIELD.player.x, FIELD.player.y]);
+  tick();
+  assert.deepEqual(f.log.hits.at(-1), [at + 4, DIRE.damage[0]]);
+  assert.equal(f.untilAttack(7), at + 8, "five ticks after the throw, as the Shellbane gryphon");
+});
+
+test("a click in time counters the dire gryphon", (t) => {
+  const f = fightDire(t, HEAVY);
+  const at = f.untilAttack(5);
+  tick();
+  f.click();
+  assert.notDeepEqual(tiles(f.npc.getLocation()), [FIELD.gryphon.x, FIELD.gryphon.y]);
+  assert.ok(f.untilAttack(6) >= at + 5, "its next attack is no sooner than after any other");
+  assert.ok(!f.log.messages.some(([, text]) => text === DIRE.missedMessage));
+});
+
+test("the dire gryphon's melee goes through Protect from Melee, up to 25, only without a tortugan shield", (t) => {
+  const bare = fightDire(t);
+  bare.player.getPrayerActive()[core.PrayerHandler.PROTECT_FROM_MELEE] = true;
+  bare.untilAttack(1);
+  Math.random.mock.mockImplementation(() => 0.999);
+  bare.untilAttack(3);
+  tick();
+  assert.equal(Math.max(...bare.log.hits.map(([, damage]) => damage)), 25);
+  assert.equal(bare.log.messages.filter(([, text]) => text === DIRE.devastatingMessage).length, 1, "said once");
+
+  const shielded = fightDire(t, { 1: 31398 });
+  shielded.player.getPrayerActive()[core.PrayerHandler.PROTECT_FROM_MELEE] = true;
+  shielded.untilAttack(3);
+  assert.ok(shielded.log.hits.length > 0 && shielded.log.hits.every(([, damage]) => damage === 0));
+  assert.ok(!shielded.log.messages.some(([, text]) => text === DIRE.devastatingMessage));
 });
 
 test("the Shellbane gryphon in its cave: thrown on its attack's tick, hurt on the next, stunned for 2 and thrown on the third", (t) => {

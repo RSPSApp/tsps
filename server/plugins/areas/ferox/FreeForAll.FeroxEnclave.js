@@ -14,6 +14,7 @@
 const { Location } = require("../../../src/main/typescript/elvarg/game/model/Location");
 const Entering = require("../../combat/EnteringInCombat");
 const Ferox = require("./Common.FeroxEnclave");
+const { DEATH_NOTICE } = require("../../minigames/clanwars/Common.ClanWars");
 
 const LANDING = new Location(3327, 4751, 0);
 const RETURN = new Location(3128, 3629, 0);
@@ -188,7 +189,13 @@ function describeSafePvp(event) {
 function keepItems(event) {
   if (!inArena(event.player?.getLocation?.())) return;
   event.shouldDrop = false;
+  if (event.preview) return;
   savedSkulls.set(event.player, { timer: event.player.getSkullTimer(), type: event.player.getSkullType?.() });
+}
+
+/** The Items Kept on Death screen's message. */
+function deathNotice(notice) {
+  if (inArena(notice.player.getLocation())) notice.place = DEATH_NOTICE;
 }
 
 function respawn(event) {
@@ -250,6 +257,7 @@ module.exports = function attachFreeForAll(api) {
   api.onCustomEvent("bounty-hunter:weapon-area", allowBountyHunterWeapons);
   api.onCustomEvent("combat:safe-pvp", describeSafePvp);
   api.onShouldDropItemsOnDeath(keepItems);
+  api.onCustomEvent("items-kept-on-death:notice", deathNotice);
   api.onPlayerDeath(respawn);
   api.onPlayerLogin(sendXpSetting);
   api.onCustomEvent("clan-wars:xp-setting", xpSetting);

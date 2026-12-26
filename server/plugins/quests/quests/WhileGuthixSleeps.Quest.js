@@ -1,6 +1,10 @@
-/** OSRS Wiki While Guthix Sleeps and bundled transcript; cache quest DB endstate 900. */
+/**
+ * OSRS Wiki While Guthix Sleeps and bundled transcript; cache quest DB endstate 900. The journal is the Wiki's
+ * Transcript:While Guthix Sleeps/Journal (data/while-guthix-sleeps-journal.json); no recording opens it.
+ */
 module.exports = function registerWhileGuthixSleeps(api) {
   const { registerQuest, startTranscript } = require('../QuestRuntime');
+  const JOURNAL = require('../data/while-guthix-sleeps-journal.json');
   const { Location, Skill, PrivateArea, Boundary, HitDamage, HitMask, PrayerHandler, World } = api.core;
   const PAGE = 'While Guthix Sleeps';
   const ASSASSINS_ATTRIBUTE = 'while-guthix-sleeps:assassins-defeated';
@@ -24,7 +28,7 @@ module.exports = function registerWhileGuthixSleeps(api) {
   // without it (Wiki, Raging Echoes League: "the only requirement is a Sapphire Lantern").
   const open = p => stage(p)>=900 || leagueOf(p)===5;
   const leagueOf = p => { const request={player:p,league:null}; api.emitCustomEvent('league:profile',request); return request.league; };
-  const play = (p,id,variant) => startTranscript(api,p,id,PAGE,variant);
+  const play = (p,id,variant,select) => startTranscript(api,p,id,PAGE,variant,select);
   const equipped = (p,id) => p.getEquipment().getItems().some(i=>i?.getId()===id);
   function give(p,id,amount=1) {
     if (held(p,id)) return true;
@@ -40,26 +44,57 @@ module.exports = function registerWhileGuthixSleeps(api) {
       const request={player:p,key,complete:false};api.emitCustomEvent('quest:is-complete',request);return request.complete;
     });
   }
+  // The journal shows the Wiki's section (numbered as on its page) for the state live's quest value (varbit 9653,
+  // progress.native) stands for; Quest Helper's questStates name the step each value waits on. Live 10-21 are Movario's
+  // base, told apart by the notes. Ours, where TSPS keeps nothing to tell the Wiki's sections apart: section 8 (the broav's
+  // seven-tick sniff) is never shown; 29 (Idria told of the four heroes) shows as 28, 36 (Hazelmere's arrival, inside the
+  // talk that sets 400) as 35, 41 (Silif found) as 40, 43 (Silif spoken to in his cell) as 42, 62 and 63 (the scene at
+  // the Stone) as 61; live 780 (the temple's door open) shows as 59; the McGrubor's Wood fight (15) is the private area or
+  // a mercenary down; 31 and 32 follow the serum held; 54 is 53 once out of the catacombs.
+  const SECTION_OF={2:2,3:3,4:4,5:6,6:7,8:9,9:9,23:14,25:16,26:17,30:18,31:19,35:20,36:22,37:23,38:24,39:26,40:27,41:28,42:30,44:33,420:33,440:34,450:35,465:37,470:38,480:39,490:40,
+    520:42,530:44,540:46,550:47,570:47,580:48,590:49,597:50,610:51,620:52,630:53,670:55,690:56,710:57,740:58,760:59,780:59,800:60,840:61,880:64,890:65,900:66};
+  const STATES=new Map(JOURNAL.states.map(s=>[s.section,s.paragraphs]));
+  const NOTES=[29525,29526], SERUM=29532, SUPER_SERUM=29531, CATACOMBS_WEST_X=4096;
+  function journalSection(p){
+    const s=stage(p),flag=k=>val(p,'while-guthix-sleeps:'+k),owns=id=>api.core.Bank.owns(p,id);
+    if(s>=100&&s<200){const notes=NOTES.filter(owns).length;return notes<2?10+notes:flag('in-base')?12:13;}
+    const section=SECTION_OF[progress.native(s,p)];
+    if(section===4)return val(p,SHIRT_ATTRIBUTE)>=2?5:4;
+    if(section===14)return p.getPrivateArea()||flag('mercenaries-defeated')?15:14;
+    if(section===20)return flag('free-seed')?21:20;
+    if(section===24)return flag('farm-chat')?25:24;
+    if(section===30)return owns(SUPER_SERUM)?32:owns(SERUM)?31:30;
+    if(section===44)return flag('silif-fed')?44:45;
+    if(section===53)return p.getLocation().getX()<CATACOMBS_WEST_X?54:53;
+    return section;
+  }
+  // Ours: the Wiki's paragraphs are broken to the journal's font (p12_full) and width, as Priest in Peril's recording sets them;
+  // all but the latest paragraph (with the list under it) are struck out, as are the heroes already recruited, and on
+  // completion every paragraph, with "QUEST COMPLETE!" in red after a blank line (Priest in Peril, Curse of Arrav).
+  const JOURNAL_FONT=495, JOURNAL_WIDTH=350, QUEST_COMPLETE='QUEST COMPLETE!', RECRUIT_LIST='I still need to recruit the following people:';
+  /** The bits of while-guthix-sleeps:recruits (Fellowship.WhileGuthixSleeps.js, FIRST then SECOND). */
+  const RECRUIT_ORDER=['Turael','Mazchna','Duradel','Cyrisus','Ghommal','Harrallak Menarous','Sloane'];
+  const wrapped=new Map();
+  const lines=text=>{let l=wrapped.get(text);if(!l)wrapped.set(text,l=api.core.ChatTextLayout.colouredLines(text,JOURNAL_WIDTH,JOURNAL_FONT));return l;};
+  const struck=text=>lines(text).map(l=>'<str>'+l);
+  function journal(p){
+    // Ours: before the quest, the Wiki's start sentence and requirements, uncoloured; live opens the overview instead.
+    if(!stage(p)){const {start,requirements}=JOURNAL.beforeStarting;return [...lines(start),...requirements.flatMap(({label,items})=>['',label,...items])];}
+    const texts=STATES.get(journalSection(p)).map(i=>JOURNAL.paragraphs[i]),list=texts.indexOf(RECRUIT_LIST),now=list>=0?list-1:texts.length-1;
+    const recruits=val(p,'while-guthix-sleeps:recruits');
+    return texts.flatMap((text,i)=>{
+      if(text===QUEST_COMPLETE)return ['','<col=ff0000>'+text];
+      if(RECRUIT_ORDER.includes(text))return recruits&(1<<RECRUIT_ORDER.indexOf(text))?struck(text):lines(text);
+      return i<now?struck(text):lines(text);
+    });
+  }
   let progress;
   const quest = registerQuest(api, {
     combatNpcIds: () => ASSASSINS,
     key:'while_guthix_sleeps',name:PAGE,varpId:4092,varbitId:9653,varbitValue:(s,p)=>progress.native(s,p),startedValue:1,completionValue:900,questPoints:5,
     rewardLines:['80,000 Thieving XP','75,000 Farming and Herblore XP','50,000 Hunter XP','Access to the Ancient Guthixian Temple'],
     onReward: reward,
-    buildJournal(p) {
-      const s=stage(p);
-      if(!s)return ['Speak to Ivy Sophista in Taverley, in the crystal chest house.','I need 180 Quest Points, 72 Thieving, 67 Magic, 66 Agility, 65 Farming and Herblore, and 62 Hunter.'];
-      if(s<30)return ['Speak to Thaerisk upstairs and defend him from Lucien\'s assassins.'];
-      if(s<40)return ['Speak to Thaerisk about Movario and investigate the Fight Arena.'];
-      if(s<100)return ['Obtain Movario\'s dirty shirt from the Khazard Launderer.','Ask the Feldip Hills hunting expert about catching and training a broav.','Use the shirt on your trained broav in the ruined battlefield building.'];
-      if(s<200)return ['Explore Movario\'s base and recover both volumes of his research notes.','Follow the lit floor wires, disable the staircase and chest traps, and balance the pressure gauge.'];
-      if(s<300)return ['Show both volumes to Thaerisk and find Idria at McGrubor\'s Wood.'];
-      if(s<500)return ['Work with the alliance at the White Knights\' Castle to find Lucien.'];
-      if(s<700)return ['Infiltrate the Black Knight Catacombs and investigate the Dark Squall.'];
-      if(s<880)return ['Find Movario in the Chasm of Tears and explore the Ancient Guthixian Temple.'];
-      if(s<900)return ['Return to the alliance after defeating Lucien\'s tormented demons.'];
-      return ['I helped the alliance discover Lucien\'s plan.','The Ancient Guthixian Temple is now accessible.'];
-    },
+    buildJournal: journal,
   });
   progress = require('../wgs/Progress.WhileGuthixSleeps')({api,quest,stage,held,val,ATTRIBUTES});
   const { mark } = progress;
@@ -113,7 +148,10 @@ module.exports = function registerWhileGuthixSleeps(api) {
     if(stage(player)>=800&&stage(player)<850&&text==='Is the Stone.'){const after=e.after;e.after=()=>{after?.();showMovario(player,0);};}
     if(npcId===THAERISK&&stage(player)>=100&&stage(player)<200&&text.startsWith('Head for the hidden entrance to the temple at McGrubor'))e.after=()=>advance(player,200);
   }
-  function action({player,stepId,npcId}) {
+  function action(e) {
+    const {player,stepId,npcId}=e;
+    // rsprox 226/01698 tick 1869: the notes are shown in a two-item box of both volumes (interface 11).
+    if(stepId==='GcUzSs'&&npcId===THAERISK)e.box={items:NOTES};
     if(stepId==='c_eyt5'&&npcId===THAERISK&&stage(player)<30)ambush(player);
     if(stepId==='Ydfl3K'&&npcId===LAUNDERER&&!val(player,SHIRT_ATTRIBUTE)&&player.getInventory().getAmount(COINS)>=500){player.getInventory().deleteNumber(COINS,500);mark(player,SHIRT_ATTRIBUTE,1);}
     if(stepId==='B-CCWE'&&npcId===LAUNDERER){mark(player,SHIRT_ATTRIBUTE,2);give(player,DIRTY_SHIRT);}
@@ -177,10 +215,11 @@ module.exports = function registerWhileGuthixSleeps(api) {
   function track(event){
     const {player,itemId,target:npc}=event;
     if(itemId!==DIRTY_SHIRT||npc?.getId()!==BROAV||npc.getOwner?.()!==player)return false;
-    event.handled=true;
     const p=player.getLocation();
-    if(Math.abs(p.getX()-2519)>15||Math.abs(p.getY()-3249)>15){player.sendMessage('The broav cannot pick up a scent here. Try the ruined building near the battlefield.');return true;}
-    if(val(player,TRAIL_ATTRIBUTE)||sniffing.has(player))return true;
+    if(Math.abs(p.getX()-2519)>15||Math.abs(p.getY()-3249)>15){event.handled=true;player.sendMessage('The broav cannot pick up a scent here. Try the ruined building near the battlefield.');return true;}
+    if(val(player,TRAIL_ATTRIBUTE))return false;
+    event.handled=true;
+    if(sniffing.has(player))return true;
     // rsprox 226/01698.txt:32945-33145: the sniff line with wgs_player_gives_clothes and wgs_broav_clothes_scent, then 7 ticks
     // later "The broav seems to have found something interesting..." with the table varbit. The shirt is kept until the descent.
     // The broav doesn't move: it stays on (2518,3248) from the sniff to the descent, with no walk (226/01698.txt:32944-33924).

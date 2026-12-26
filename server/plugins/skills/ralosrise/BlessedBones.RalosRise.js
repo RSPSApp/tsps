@@ -41,6 +41,8 @@ function breakOne(player, itemId) {
   player.performAnimation(new core.Animation(ids.seq.breakdown));
   player.getPacketSender().sendSound(DATA.breakdown.sound, 1, 0);
   player.getSkillManager().addExperiences(core.Skill.CRAFTING, DATA.breakdown.xp);
+  // `blessed-bones:broken` { player, itemId }: one broken into shards (a Varlamore token from bat bones).
+  Common.api().emitCustomEvent("blessed-bones:broken", { player, itemId });
   return true;
 }
 

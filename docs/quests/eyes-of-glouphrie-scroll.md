@@ -14,6 +14,6 @@ From four public rsprox.com recordings on normal worlds, revision 243, which agr
 - The scroll shows the indigo pentagon (9620), not the seed, at zoom 400 and position 78,128.
 - Its lines: 2 Quest Points, 12,000 Magic XP, 6,000 Runecraft XP, 2,500 Woodcutting XP, 250 Construction XP, A Crystal Seed.
 - The jingle is 152.
-- The scroll's tick (dcbee996 2729, 458c9b60 3091, 7f956b11 13126) also shows what is not sent here: the quest rating prompt (interface 983);
+- The scroll's tick (dcbee996 2729, 458c9b60 3091, 7f956b11 13126) also shows what is not sent here:
   `eyeglo_crystal_saw_charges` (varbit 2514) set to 28, as the saw's charges are kept by the crystal saw's own plugin; the `busy` varbit
-  (12393); the recent-quest varps 6230, 6231, 6237, 6238 and 6239; varps 3992, 904 and 456; and the run energy filled to 10,000 (not in 7f956b11).
+  (12393); the recent-quest varps 6230, 6231, 6237 and 6238; and varps 3992 and 904. What every ending does is on [its own page](../quest-completion.md).

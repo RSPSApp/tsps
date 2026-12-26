@@ -487,7 +487,7 @@ test("pickup keeps the follower when the backpack is full", () => {
   for (let i = 0; i < 28; i++) player.inventory.push(995);
   assert.equal(Pets.__internals.pickup(player, npc), true);
   assert.equal(player.getAttribute("pets:current"), npc);
-  assert.equal(player.messages.at(-1), "You don't have enough inventory space.");
+  assert.equal(player.messages.at(-1), "You don't have enough inventory space to pick up your follower.");
 });
 
 test("an item-gated metamorphosis is denied until its item is used", () => {

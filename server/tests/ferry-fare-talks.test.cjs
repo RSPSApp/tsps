@@ -4,6 +4,7 @@
 // quest-ferry-talks.test.cjs's. Real plugins, players and clicks.
 const assert = require("node:assert/strict");
 const { test, before, after } = require("node:test");
+require("./helpers/clean-hook-log.cjs");
 const h = require("./quest-capture-harness.cjs");
 const Common = require("../plugins/world/ferries/Common.Ferries");
 const Controls = require("../plugins/world/balloontransport/Controls.BalloonTransport");
@@ -147,6 +148,7 @@ test("Auguste's first flight takes off from beside him, and keeps the logs other
   const talk = { key: FLIGHT, stage: 90, npc: [4715, 2808, 3355, 0], at: [2808, 3354, 0], items: [TINDERBOX, ...Array(10).fill(LOGS)], picks: ["Okay."] };
   for (const state of [null, "he walked off", "not beside", "busy", "refused"]) {
     const f = await lastLine(t, talk);
+    f.player.getSkillManager().setCurrentLevel(h.core.Skill.FIREMAKING, 20, false); // the first flight's level
     for (let i = 0; i < 12 && h.shown(f)?.who !== "menu"; i++) await h.continueLine(f);
     const flies = state === null || state === "he walked off";
     if (state === "he walked off") f.npc.moveTo(new h.core.Location(2808, 3362, 0));

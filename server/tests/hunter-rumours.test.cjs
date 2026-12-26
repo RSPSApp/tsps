@@ -314,3 +314,65 @@ test("a league character is only offered rumours in their unlocked areas", () =>
     assert.ok(["Grey chinchompa", "Herbiboar"].includes(offered), offered);
   }
 });
+
+// Wiki (Hunters' Rumours): the goats ask for 60 Hunter, Sheep Herder and 62 Sailing, and only Gilman, Cervus and Teco
+// (not Wolf since 5 August 2026) send players after them. They are in no league area.
+test("Wyrmscraig goats are a rumour of Gilman, Cervus and Teco, for those who can hunt them", () => {
+  C.H.core.Skill.SAILING = "sailing";
+  const [SHEEP_HERDER, goat] = ["sheep_herder", Rumours.tasks.findIndex((task) => task.npc === "WYRMSCRAIG_GOAT")];
+  const offered = ({ hunter = 99, sailing = 62, quest = true, league = false } = {}) => {
+    C.H.api.emitCustomEvent = (name, payload) => {
+      if (name === "quest:is-complete") payload.complete = payload.key !== SHEEP_HERDER || quest;
+      if (name === "league:profile") payload.league = league ? 1 : null;
+      if (name === "league:areas") payload.unlocked = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 21];
+    };
+    const p = player({ hunter });
+    p.getSkillManager = () => ({ getMaxLevel: (skill) => skill === "sailing" ? sailing : hunter });
+    const random = Math.random;
+    try {
+      return [0, 1, 2, 3, 4, 5].filter((index) => Array.from({ length: 40 }, (_, i) => {
+        Math.random = () => (i + 0.5) / 40;
+        Rumours.state(p).assignments = {};
+        Rumours.assign(p, index);
+        return Rumours.state(p).assignments[index]?.task;
+      }).includes(goat));
+    } finally { Math.random = random; }
+  };
+  assert.deepEqual(offered(), [0, 1, 4]);
+  assert.deepEqual(offered({ hunter: 59 }), []);
+  assert.deepEqual(offered({ sailing: 61 }), []);
+  assert.deepEqual(offered({ quest: false }), []);
+  assert.deepEqual(offered({ league: true }), []);
+  assert.equal(Rumours.tasks[goat].part, "WYRMSCRAIG_GOAT_HOOF");
+});
+
+// Transcript:Guild Hunter Teco (Expert), "If the rumour is Wyrmscraig Goats:".
+test("Teco words the goat rumour as live", () => {
+  const goat = Rumours.tasks.findIndex((task) => task.npc === "WYRMSCRAIG_GOAT");
+  C.H.core.Skill.SAILING = "sailing";
+  C.H.core.ItemDefinition.forId = () => ({ getName: () => "Wyrmscraig goat hoof", isStackable: () => false, getNoteId: () => 0 });
+  const p = player(), random = Math.random, rolls = [0.999, 4.5 / 6]; // the last rumour of the list, the fifth offer
+  Math.random = () => rolls.shift();
+  try { Rumours.assign(p, 4); } finally { Math.random = random; }
+  assert.equal(Rumours.state(p).assignments[4].task, goat);
+  assert.equal(said(), "We've got reports of a slightly different Wyrmscraig goat in the local population. Once you find it, bring back one of its hooves.");
+  Rumours.assign(p, 4);
+  assert.equal(said(), "You're hunting for me at the moment. This rumour was about a Wyrmscraig goat. You'll need to bring back one of its hooves.");
+});
+
+test("a cleared goat finds its hoof at 1 in 48, for sure on the 96th", () => {
+  const goat = Rumours.tasks.findIndex((task) => task.npc === "WYRMSCRAIG_GOAT");
+  C.H.core.NpcIdentifiers = { WYRMSCRAIG_GOAT: 16298 };
+  C.H.core.ItemIdentifiers = { WYRMSCRAIG_GOAT_HOOF: ITEM.PART };
+  const found = (count, random) => {
+    const p = huntingPlayer();
+    const state = Rumours.state(p);
+    const assignment = state.assignments[4] = { task: goat, count, found: false };
+    state.active = 4;
+    const real = Math.random;
+    Math.random = () => random;
+    try { Rumours.rollPart({ player: p, method: "goat", npcId: 16298 }); } finally { Math.random = real; }
+    return assignment.found;
+  };
+  assert.deepEqual([found(0, 0.999 / 48), found(0, 1.001 / 48), found(94, 0.99), found(95, 0.99)], [true, false, false, true]);
+});

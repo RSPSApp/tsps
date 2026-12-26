@@ -28,6 +28,8 @@ const pause = (group, child, slot) => ({ type: "dialogue_continue", widgetId: (g
 const varbit = (f, name, value) => f.player.getPacketSender().sendVarbit(h.core.CacheDefinitions.getVarbitId(name), value);
 const zanik = (f) => h.PM.emitCustomEvent("npc-dialogue:action", { player: f.player, pages: [{ page: "Another Slice of H.A.M." }], text: "Zanik starts following the player." });
 /** The levels a quest asks for at its start. */
+/** Harmony is in the gas by then: beside the granary the player would faint. */
+const diving = (f) => [["HEAD_SLOT", 7534], ["CAPE_SLOT", 7535]].forEach(([slot, id]) => f.player.getEquipment().setItem(h.core.Equipment[slot], new h.core.Item(id, 1)));
 const skilled = (f) => [h.core.Skill.CRAFTING, h.core.Skill.CONSTRUCTION, h.core.Skill.PRAYER, h.core.Skill.RANGED, h.core.Skill.THIEVING].forEach((skill) => f.player.getSkillManager().setMaxLevel(skill, 60));
 const wear = (f, slot, id) => f.player.getEquipment().setItem(h.core.Equipment[slot], new h.core.Item(id, 1));
 const robed = (f) => ROBES.forEach((id, i) => f.player.getEquipment().setItem(i, new h.core.Item(id, 1)));
@@ -112,13 +114,13 @@ const TRIPS = {
   "Killerwatt plane": { obj: ["draynor_killerwatt_portal_hidden", 3110, 3362], at: [3110, 3363, 2], picks: [/not scared/], to: [2677, 5214, 2] },
   "essence mine, Sedridor during Temple of the Eye": { npc: [11432, 3104, 9571, 0], at: [3104, 9570, 0], op: "Talk-to", stages: { temple_of_the_eye: 65 }, picks: [/teleport me/] },
   "Brimstail, during The Eyes of Glouphrie": { npc: [4913, 2409, 9817, 0], at: [2409, 9816, 0], op: "Talk-to", stages: { the_eyes_of_glouphrie: 5 }, picks: [/teleport/i] },
-  "Harmony Island": { npc: [1953, 3681, 2963, 0], at: [3681, 2962, 0], op: "Talk-to", stages: { great_brain_robbery: 0 }, with: skilled, picks: ["Yes."], to: [3788, 2830, 0] },
-  "port from Harmony Island": { npc: [1954, 3787, 2824, 0], at: [3787, 2823, 0], op: "Talk-to", stages: { great_brain_robbery: 1 }, picks: [/back to port/], to: [3681, 2963, 0] },
-  "port, for the book": { npc: [1954, 3787, 2824, 0], at: [3787, 2823, 0], op: "Talk-to", stages: { great_brain_robbery: 2 }, picks: [], to: [3681, 2963, 0] },
+  "Harmony Island": { npc: [1953, 3681, 2963, 0], at: [3681, 2962, 0], op: "Talk-to", stages: { great_brain_robbery: 0 }, with: skilled, picks: ["Yes."], to: [3785, 2826, 0] },
+  "port from Harmony Island": { npc: [1954, 3787, 2824, 0], at: [3787, 2823, 0], op: "Talk-to", stages: { great_brain_robbery: 1 }, picks: [/back to port/], to: [3678, 2963, 0] },
+  "port, for the book": { npc: [1954, 3787, 2824, 0], at: [3787, 2823, 0], op: "Talk-to", stages: { great_brain_robbery: 2 }, picks: [], to: [3678, 2963, 0] },
   "Harmony Island with the book": { npc: [1953, 3681, 2963, 0], at: [3681, 2962, 0], op: "Talk-to", stages: { great_brain_robbery: 4 }, items: [PRAYER_BOOK], worn: [HOLY_SYMBOL],
-    attributes: { "quest.great_brain_robbery.book-read": true }, picks: [], to: [3788, 2830, 0] },
-  "port, for the doctor": { npc: [1954, 3787, 2824, 0], at: [3787, 2823, 0], op: "Talk-to", stages: { great_brain_robbery: 6 }, picks: ["Yes, please."], to: [3681, 2963, 0] },
-  "Harmony Island, to the doctor": { npc: [1953, 3681, 2963, 0], at: [3681, 2962, 0], op: "Talk-to", stages: { great_brain_robbery: 14 }, picks: ["Yes, please."], to: [3788, 2830, 0] },
+    attributes: { "quest.great_brain_robbery.book-read": true }, picks: [], to: [3785, 2826, 0] },
+  "port, for the doctor": { npc: [1954, 3787, 2824, 0], at: [3787, 2823, 0], op: "Talk-to", stages: { great_brain_robbery: 6 }, with: diving, picks: ["Yes, please."], again: ["Yes please."], to: [3678, 2963, 0] },
+  "Harmony Island, to the doctor": { npc: [1953, 3681, 2963, 0], at: [3681, 2962, 0], op: "Talk-to", stages: { great_brain_robbery: 14 }, picks: ["Yes, please."], to: [3785, 2826, 0] },
   "port, after The Great Brain Robbery": { npc: [1954, 3787, 2824, 0], at: [3787, 2823, 0], op: "Talk-to", picks: ["Yes, please."], to: [3678, 2963, 0] },
   "Winelda": { npc: [3447, 2656, 9875, 0], at: [2656, 9874, 0], op: "Talk-to", stages: { temple_of_ikov: 50 }, items: Array(20).fill(LIMPWURT_ROOT), picks: [], item: [LIMPWURT_ROOT, 20], to: [2664, 9876, 0] },
   "Winelda again": { npc: [3447, 2656, 9875, 0], at: [2656, 9874, 0], op: "Talk-to", stages: { temple_of_ikov: 60 }, picks: [], to: [2664, 9876, 0] },
@@ -140,7 +142,9 @@ const TRIPS = {
   "East Ardougne": { npc: [8805, 2556, 3266, 0], at: [2556, 3265, 0], op: "Talk-to", stages: { biohazard: 5 }, picks: ["Yes I do."] },
   "Councillor Hughes' house": { npc: [10922, 1614, 3668, 0], at: [1614, 3667, 0], op: "Talk-to", stages: { a_kingdom_divided: 1 }, picks: ["Let's get going."], to: [1677, 3686, 0] },
   "the drunken dwarf's house": { npc: [6045, 2826, 10215, 0], at: [2826, 10214, 0], op: "Talk-to", stages: { forgettable_tale: 0 }, with: able, picks: ["Very interested!", "No.", "Yes."] },
-  "Keldagrim, The Giant Dwarf": { npc: [2432, 2842, 10129, 0], at: [2842, 10128, 0], op: "Talk-to", stages: { giant_dwarf: 0 }, with: able, once: true, picks: [/deal/, "Yes.", /^Play/] },
+  "Keldagrim, The Giant Dwarf": { npc: [2432, 2842, 10129, 0], at: [2842, 10128, 0], op: "Talk-to", stages: { giant_dwarf: 0 }, with: able, once: true, picks: [/deal/, "Yes.", /^Play/], to: [2827, 10216, 0], ticks: 230,
+    // From tick 5 the scene is a copy of the map, which a death leaves for the headquarters: quest-scene-return-state.
+    deaths: [1, 2, 3, 4] },
   "Keldagrim, without the scene": { npc: [2432, 2842, 10129, 0], at: [2842, 10128, 0], op: "Talk-to", stages: { giant_dwarf: 0 }, with: able, once: true, picks: [/deal/, "Yes.", /^Skip/] },
   "Keldagrim from Thurgo": { npc: [4733, 3001, 3144, 0], at: [3001, 3143, 0], op: "Talk-to", stages: { giant_dwarf: 20 }, items: [AXE, IRON_BAR, REDBERRY_PIE, SAPPHIRE, SAPPHIRE, SAPPHIRE], picks: [/axe/, /redberry pie/, /axe/, /^Return/], once: true },
   "the Hollows": { obj: [6969, 3523, 3284], at: [3522, 3285, 0], option: "Board", picks: [() => pause(219, 1, 1)], cost: 10, to: [3498, 3380, 0], ticks: 60 },
@@ -378,7 +382,8 @@ for (const [name, trip] of Object.entries({ ...TRIPS, ...ONE_CLICK })) {
     });
     assert.ok(landed > 0, "control: the trip is made");
     const failed = [];
-    for (let death = 1; death < landed; death++) {
+    for (const death of trip.deaths ?? Array.from({ length: landed - 1 }, (_, i) => i + 1)) {
+      assert.ok(death < landed, "a death before the arrival");
       const f = traveller(t, trip);
       f.lastClick = clicks;
       h.PM.emitCustomEvent("gravestones:met-death", { player: f.player });

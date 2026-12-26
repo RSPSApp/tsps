@@ -311,6 +311,68 @@ test("retrieving with a full inventory says only that the falcon is retrieved an
   }
 });
 
+// Wiki (Falconry, 19 August 2026): "Furs are only discarded if both the player's fur pouch and inventory are full."
+test("with a full inventory an open fur pouch takes the fur until it is full; a closed one takes none", (t) => {
+  const Storage = require("../plugins/items/storage/Common.StorageItems");
+  const I = core.ItemIdentifiers;
+  const random = Math.random;
+  const recording = recordProjectiles();
+  Math.random = () => 0;
+  try {
+    for (const [pouch, held, after, line] of [
+      [I.SMALL_FUR_POUCH_OPEN_, 0, 1, "You retrieve the falcon as well as the fur of the dead kebbit."],
+      [I.SMALL_FUR_POUCH_OPEN_, 13, 14, "You retrieve the falcon as well as the fur of the dead kebbit."],
+      [I.SMALL_FUR_POUCH_OPEN_, 14, 14, "You retrieve the falcon."],
+      [I.SMALL_FUR_POUCH, 0, 0, "You retrieve the falcon."],
+    ]) {
+      const { player, tick } = harness(t);
+      const log = recordHints(player);
+      const inventory = player.getInventory();
+      inventory.set(0, new core.Item(pouch, 1));
+      const pouches = Storage.FAMILIES.get("fur-pouch");
+      if (held > 0) Storage.store(player, pouches, spotted.fur, held);
+      const falcon = catchOne(player, tick, log);
+      for (let slot = 1; slot < inventory.capacity(); slot++) inventory.set(slot, new core.Item(I.LOGS, 1));
+      retrieveOne(player, tick, falcon, log);
+      assert.deepEqual(filtered(log)[0], ["spam", line], `pouch ${pouch} with ${held}`);
+      assert.equal(Storage.amountOf(player, pouches, spotted.fur), after, `pouch ${pouch} with ${held}`);
+      assert.equal(inventory.contains(spotted.fur), false);
+      assert.equal(inventory.contains(I.BONES), false, "the bones are discarded");
+    }
+  } finally {
+    Math.random = random;
+    recording.restore();
+  }
+});
+
+// rsprox.com 00650d2d t5191: with one slot left the fur goes in and the bones are discarded.
+test("the last free slot takes the fur, not the bones, without a pouch or with a full one", (t) => {
+  const Storage = require("../plugins/items/storage/Common.StorageItems");
+  const I = core.ItemIdentifiers;
+  const random = Math.random;
+  const recording = recordProjectiles();
+  Math.random = () => 0;
+  try {
+    for (const first of [I.LOGS, I.SMALL_FUR_POUCH_OPEN_]) {
+      const { player, tick } = harness(t);
+      const log = recordHints(player);
+      const inventory = player.getInventory();
+      inventory.set(0, new core.Item(first, 1));
+      const pouches = Storage.FAMILIES.get("fur-pouch");
+      if (first !== I.LOGS) Storage.store(player, pouches, spotted.fur, 14);
+      const falcon = catchOne(player, tick, log);
+      for (let slot = 1; slot < inventory.capacity(); slot++) inventory.set(slot, slot === 20 ? new core.Item(-1, 0) : new core.Item(I.LOGS, 1));
+      retrieveOne(player, tick, falcon, log);
+      assert.deepEqual(filtered(log)[0], ["spam", "You retrieve the falcon as well as the fur of the dead kebbit."]);
+      assert.equal(inventory.getAmount(spotted.fur), 1);
+      assert.equal(inventory.contains(I.BONES), false);
+    }
+  } finally {
+    Math.random = random;
+    recording.restore();
+  }
+});
+
 test("leaving the falconry grounds mid-flight cancels the pending catch and releases the kebbit reservation", (t) => {
   const { player, tick } = harness(t);
   const random = Math.random;

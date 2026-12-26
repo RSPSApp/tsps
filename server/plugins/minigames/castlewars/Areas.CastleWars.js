@@ -336,7 +336,8 @@ function respawnInStartRoom(event) {
 }
 
 function keepItemsOnDeath(event) {
-  if (game.castleWarsAreas.has(event.player?.getArea?.()) || dyingInCastleWars.has(event.player)) {
+  // A relic may have called off the death that left the mark, so a preview goes by the place alone.
+  if (game.castleWarsAreas.has(event.player?.getArea?.()) || !event.preview && dyingInCastleWars.has(event.player)) {
     event.shouldDrop = false;
   }
 }

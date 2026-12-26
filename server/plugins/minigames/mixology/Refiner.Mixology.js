@@ -6,7 +6,8 @@
  * - Refiner (Operate): each herb or unfinished potion becomes paste (data/mastering-mixology.json,
  *   Wiki), with 6 Herblore XP. A click refines one at once and the refiner then works through
  *   the rest every second tick (rsprox captures 4186, 4187: human_alchemy01_mill01_interact01
- *   with -1 herb and +20 Mox paste on each), so clicking every tick doubles the rate (Wiki).
+ *   with -1 herb and +20 Mox paste on each), so clicking every tick doubles the rate (Wiki). Never
+ *   two on one tick, however many clicks (4179, ticks 1311-1317; 4187, ticks 58 and 59).
  *   A player who has just walked up waits one tick more (4186, ticks 116-118; 4187, ticks 55-57);
  *   one already standing there does not (4187, ticks 58 and 59).
  * - Hopper (Deposit, or paste used on it): every paste the player carries goes into the mixer
@@ -51,6 +52,8 @@ function refinable() {
 
 /** The refining in progress, so a move or another click ends the old loop. */
 const refining = new WeakMap();
+/** The tick each player's last herb was refined on. */
+const refinedOn = new WeakMap();
 
 function firstRefinable(player) {
   const items = player.getInventory().getItems();
@@ -71,6 +74,7 @@ function refineOne(player) {
   inventory.refreshItems();
   Shared.animate(player, "human_alchemy01_mill01_interact01");
   Shared.addXp(player, REFINE_XP);
+  refinedOn.set(player, Shared.tick());
   return true;
 }
 
@@ -80,9 +84,13 @@ function operateRefiner({ player, objectId }) {
   return true;
 }
 
-/** One herb now, the rest one every second tick until the player moves, dies, leaves or clicks again. */
+/**
+ * One herb now, the rest one every second tick until the player moves, dies, leaves or clicks again. A click on
+ * the tick the old loop has just refined one takes no second herb: that one counts as the click's.
+ */
 function refineAll(player) {
-  if (!refineOne(player)) {
+  const refinedNow = refinedOn.get(player) === Shared.tick();
+  if (refinedNow ? !firstRefinable(player) : !refineOne(player)) {
     player.sendMessage(MESSAGE.NOTHING_TO_REFINE);
     return;
   }

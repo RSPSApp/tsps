@@ -1,11 +1,13 @@
-// TODO: ported from xrsps-typescript; untested.
 module.exports = function registerEldritchNightmareStaffSpecialAttack(api) {
-  const { Animation, CacheDefinitions, CombatMethod, CombatSpecial, CombatType, Graphic, ItemIdentifiers, MagicCombatMethod, PendingHit, Skill } = api.core;
+  const { Animation, CacheDefinitions, CombatFactory, CombatMethod, CombatSpecial, CombatType, Graphic, ItemIdentifiers, MagicCombatMethod, PendingHit, Skill } = api.core;
 
   const DRAIN = 55;
   const BASE_MAX_HIT = 44;
   const PRAYER_RESTORE_FRACTION = 0.5;
   const MAXIMUM_PRAYER_LEVEL = 120;
+  // Wiki (revision 15373601): "10 magic experience when cast, and an additional 2 experience per damage dealt".
+  // The 2 per damage are any magic hit's (CombatFactory.rewardExp).
+  const CAST_EXPERIENCE = 10;
   // Invocate (cache): nightmare_staff_eldritch_cast_spotanim on the caster and
   // nightmare_staff_eldritch_hit_spotanim on the target. The Wiki gives it its own attack animation;
   // nightmare_staff_special is the staff's only special attack animation in the cache.
@@ -36,6 +38,31 @@ module.exports = function registerEldritchNightmareStaffSpecialAttack(api) {
       CombatSpecial.drain(character, DRAIN);
       character.performAnimation(CAST_ANIMATION);
       character.performGraphic(CAST_GRAPHIC);
+      if (character.isPlayer()) {
+        CombatFactory.awardCombatExperience(character.getAsPlayer(), target, Skill.MAGIC, CAST_EXPERIENCE);
+      }
+    }
+
+    /** Wiki: without an autocast spell it hits a flying monster no more than melee does (each flying monster's rule asks). */
+    reachesFlyers(character) {
+      return api.core.Autocasting.isActive(character.getAsPlayer());
+    }
+
+    /**
+     * Wiki, changes of 2 September 2020: it "will no longer drag players to their opponents if they do not have a spell
+     * selected to autocast". With one, the autocast goes on from the same tile (rsprox.com 8eeff57cb947407fa1c1659234444119,
+     * revision 243: Invocate at tick 28971, the next spell at 28976). Ours: a caster within the staff's own reach goes on
+     * hitting with it, as nothing drags them there; no source shows it.
+     */
+    finished(character, target) {
+      const { Autocasting, CombatFactory, CombatRange } = api.core;
+      if (!character.isPlayer() || Autocasting.isActive(character.getAsPlayer())) return;
+      if (CombatRange.canReach(character, CombatFactory.MELEE_COMBAT, target)) return;
+      // Without false, the reset animation would cancel the cast on the same tick.
+      character.getCombat().reset(false);
+      // reset() clears the interaction; the caster still faces the target.
+      character.setMobileInteraction(target);
+      character.getMovementQueue().reset();
     }
 
     handleAfterHitEffects(hit) {

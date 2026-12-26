@@ -10,7 +10,9 @@ trial again from just after the start to completion and the unlocks after it (lo
 ferries t7531-8351), the third trial on to completion (local 1001646, rev 241), single trials (local 1002250 and 1002249,
 rev 242; local 1001364, rev 241; local 1002247, rev 242), plus the OSRS Wiki and its transcript for branches no capture
 shows. Ticks below are those recordings' own. Every captured line's chathead animation is in
-`plugins/quests/data/chathead-animations.json` (1002313).
+`plugins/quests/data/chathead-animations.json` (1002313; the council's offers, the poison salesman's pitch and others
+from the rsprox.com recordings in `docs/quests/fremennik-trials/README.md`). The player's short lines that other pages
+share ("Great!", "Hello there!", ...) are in `PlayerHeads.FremennikTrials.js`, by who hears them.
 
 ## Quest state
 
@@ -22,25 +24,37 @@ shows. Ticks below are those recordings' own. Every captured line's chathead ani
   message: each trial's own line says it, where live says it.
 - Every council member on Sigmund's trading chain opens with "Ask about the Merchant's trial | Ask about becoming a
   Fremennik" while it runs. The second option replays that member's own trial offer (the dump lost its jump).
+- Ours: a talk, menu, message box or lock left behind (the player died, is teleporting, was or is being moved, or closed it) does
+  nothing when its line is continued or its option picked: nothing starts, passes, is handed out, traded, sold or banked
+  (`Talk.FremennikTrials.js`). Every timed step looks again at the player, the tile and the items on the tick it lands.
+- Ours (no public recording): a held scene has its own chat (`Chat.FremennikTrials.js`). Another talk, message box, menu or
+  item box that opens during it ends it and stays as it is, with nothing of the scene advanced; a talk that comes by itself
+  (the bouncer, Peer, Swensen, Brundt's naming) does not open over a chat that is already up. Level-ups wait for a scene's end.
+- Ours (no public recording): every talk and message box of the quest, by Talk-to or by itself, has a chatbox owner of its own
+  (`Talk.FremennikTrials.js`). Continued with another's box laid over it, it ends with nothing advanced, and the other's
+  box, a bank or any other window stays. An overhead line has no chatbox, so what follows it still comes. Talk-to is the
+  quest's only where the talk for the player's quests is one of its own: the Fish monger robbed a moment ago calls the guards.
+- Ours: a talk that takes something over several boxes looks for it again at the box that takes it, and ends there without
+  the thanks when it is gone (the Merchant's links, Sigmund, Sigli, Lalli's sale, Askeladden on Waterbirth).
 
 ## Completion and the Fremennik name
 
 - With seven votes Brundt says "Greetings again outerlander! ..." and the seven-vote lines; on the last one's continue
   the quest completes (1002236 t10284-10305). The scroll shows the Fremennik helm (3748) and live's own reward lines
   ("3 Quest Points", "2,800 XP each in Strength," ... "Woodcutting"); the jingle is 153 ("quest complete 2"). No item is
-  given: the old Fremennik blade reward is gone.
+  given: the old Fremennik blade reward is gone. Each of the ten skills gets 2,812.4 XP.
 - Once the scroll is closed, Brundt says "From this day onward, you are outerlander no more! ... You will now be called
   <name>." (t10313 -> t10314). The name is one of 16 prefixes and 16 suffixes (Wiki, "Fremennik name"); the captures
   show Thorvald and Raktin. It is saved in `quest.fremennik_trials.name`, rolled for players who finished before it
   existed, shown in the journal ("They also gave me a new name:", 1001646 t3517) and spoken wherever a dialogue says
   "[Fremennik name]". Other plugins ask for it with the custom event `fremennik-trials:name`.
 - Ours: in 1001646 Brundt said "Raktin" while the journal read "Raklak" on the same tick; we use the saved name for
-  both. Not shown: the quest rating interface (983), which live opens with the scroll and closes with it (1002313 t7531,
-  t7538), and the last_completed_quest varbits; both are QuestRuntime's, for every quest.
-- The scroll's helm sits at 74,128 (1002313 t7531, if_setposition).
+  both.
+- The scroll's helm sits at 74,128 (1002313 t7531, if_setposition), at zoom 400.
 - The reward's level-ups wait until the naming line is continued (1002313: scroll closed t7538, Brundt's line, the Fishing
-  level-up at t7546). SkillLevelUp holds an announcement while a plugin answers `skill-level-up:hold`; the Name unit does
-  from the completion until the naming line closes.
+  level-up at t7546): the line opens on the tick the scroll closes, and SkillLevelUp waits for any talk.
+- Ours (no public recording): a player who leaves the scroll another way (a walk, a teleport, a death), or has another
+  chat open as it closes, is named without the line.
 - Brundt with no votes: "I don't have any votes yet." and the "Go and speak to the twelve members..." line, without the
   "Remember:" line (1002313 t692, t782; data condition 61Mzn_).
 
@@ -96,7 +110,7 @@ the win), 1001364 (rev 241).
 - **The keg** is a ground item: viking_beerkeg (3711) on the table at 2660,3676,0. The unit adds it as
   a `ground_items` definition source (`fremennik-trials-keg`, members only, respawn 1). Take is the
   core table take: seq 9401 and synth 2582 (t3262). If the player already has a keg: "You already have
-  a keg of beer." (t5802). Ours: live puts the keg back on the same tick. Ours comes back two ticks
+  a keg of beer." (t5802), also with the keg in the bank (Wiki). Ours: live puts the keg back on the same tick. Ours comes back two ticks
   later, because the core respawn task runs on the next tick's task pass.
 - **Manni's conditions** test the keg, not the tankard. With the keg he plays the contest talk.
   Without one he plays the "after the player's loss" talk ("Grab a keg of beer from that table...").
@@ -107,7 +121,11 @@ the win), 1001364 (rev 241).
   - +9: the keg is removed. On a loss cam_shake 3/0/20/2 is sent through CameraShake "atmospheric".
   - The rest of the talk follows: +15 after a loss (t3285-3300), +12 after the win (t5836-5848).
   - A loss sends cam_reset as "Come back if'n..." opens (t3309).
-  - Talk-to on Manni does nothing while the scene plays (t5839).
+  - Talk-to on Manni does nothing while the scene plays (t5839): live has the player busy from his first
+    line to the end of the talk (varbit 12393, t3267-3314 and t5818-5868). No click does
+    anything through the drinking. Ours (no public recording): a player who dies, teleports, is moved, no longer has the
+    keg or gets another chat on screen is let go at once and the contest is off, with no vote; the shaking camera is
+    reset however the player leaves.
 - **The win.** "Congratulations! You have completed the Revellers' trial." is sent once, as
   "I jusht can't..." opens. The trial passes on that line's continue (KrSm12, varp 347 +1, t5868). The
   hidden LOW_ALCOHOL flag is cleared then. The win menu's "No" has a dangling jump in the data, so it
@@ -119,7 +137,10 @@ the win), 1001364 (rev 241).
 - **Pipe** (viking_pipe_end_longhall 4162, t5697): the lit object gives "You put the lit strange
   object into the pipe." and the player's line (chathap3), with no bang. Wiki: anything else gets
   "I don't have anything I really want to put inside a smelly old drain pipe.". An unlit object gets
-  "Nothing interesting happens.".
+  "Nothing interesting happens.". The pipe's own Put-inside, with the lit object held: seq 827 a tick after
+  the player turns to it, and a tick later "You put the lit strange object in the pipe." and the same line
+  (rsprox.com b1a6e22d t2383-2386, 1ceb8397 t2235-2238). Ours: walking off before that keeps the object;
+  without a lit object it does nothing (no capture).
 - **The switch** (t5811-5813), 3711 on 3712 in either order, with the object in the pipe:
   - Same tick: "You hear a loud bang from outside. It echoes through the drain." and area sound 1487
     (range 10, at 2659,3685,0).
@@ -152,21 +173,21 @@ Captures: 1002236, 1002247, 1002250 (rev 242), 1001364 (rev 241). Test: `server/
 
 | Step | What plays (source) |
 | --- | --- |
-| Olaf | Offer / reminder / vote variants; "Yes" starts the trial; `ctx.offer` replays the same. Merchant-chain variants come first (Merchant unit). |
-| Swaying tree (Cut-branch) | No usable axe: "You need an axe to chop down this tree.<br>You do not have an axe that you have the Woodcutting level to use." With one: spam "You swing your axe at the tree." + the axe's seq on arrival; 3 ticks later seq -1, the branch, "You cut a branch from the strangely musical tree.", 1 Woodcutting XP. Several branches allowed (1002236 t3749-3756, 1001364 t2102, t2295-2319). Full inventory: the data's line (Wiki). |
-| Knife on branch | "You craft an unstrung lyre out of the branch." + seq 1248 on the click; the unstrung lyre in the branch's slot +1 tick, 1 Crafting XP (1002236 t3761-3762). |
-| Lalli | First talk; with the pet rock the plan, ending in a message box (t4129). After the plan (bit `quest.fremennik_trials.bard` 0, or any soup item for old saves) Lalli's "talking-to-lalli-again" (Wiki). After the soup: the fleece arrives with "Here you go. Hah! ..." (t4213). |
+| Olaf | Offer / reminder / vote variants; "Yes" starts the trial; `ctx.offer` replays the same. The walkthrough has "the blessing of Fossegrimen" (rev 243, rsprox.com c79d4cad t11700); the data has rev 242's "of the Fossegrimen" (b4d3a501 t4949). Merchant-chain variants come first (Merchant unit). |
+| Swaying tree (Cut-branch) | No usable axe: "You need an axe to chop down this tree.<br>You do not have an axe that you have the Woodcutting level to use." With one: spam "You swing your axe at the tree." + the axe's seq on arrival; 3 ticks later seq -1, the branch, "You cut a branch from the strangely musical tree.", 1 Woodcutting XP. Several branches allowed (1002236 t3749-3756, 1001364 t2102, t2295-2319). Full inventory: the data's line (Wiki). Under 40 Woodcutting, boosts counted (Wiki): "You need a Woodcutting level of 40 to chop down this tree.", as at every tree. |
+| Knife on branch | "You craft an unstrung lyre out of the branch." + seq 1248 on the click; the unstrung lyre in the branch's slot +1 tick, 1 Crafting XP (1002236 t3761-3762). It takes 40 Crafting, boosts counted (Wiki); the refusal's words are ours. |
+| Lalli | First talk; with the pet rock the plan, ending in a message box (t4129). After the plan (bit `quest.fremennik_trials.bard` 0, or the rock in the soup) Lalli's "talking-to-lalli-again" (Wiki). Vegetables put in the soup before the plan do not count: with three in, Lalli still gives the first talk (rsprox.com b1a6e22d t730-1066, t1280). After the soup: the fleece arrives with "Here you go. Hah! ..." (t4213). |
 | Askeladden | Rock + varbit askelladen_hasop 6486=1 as his last line ("Sure thing buddy, although...") shows (t4008); varbit resent at login (bit 1). Afterwards / lost rock: the "again" variant, whose lost-rock branch gives another (Wiki). |
 | Rock soup | Each item on Lalli's Stew: its own "You put a potato/an onion/a cabbage/your pet rock into the cauldron."; vegetables then Lalli "It am ready now?" / "Not just yet..."; the 4th item (any order) plays the done branch (2e7LZD) (1002236 t4140-4186, 1001364 t1975-2064). Trial not started: Lalli's own "attempting-to-put-anything" line (Wiki). |
 | Spinning | Fleece on a spinning wheel (2 ticks after arrival: 1002313 t317-319, 1002236 t4410-4412) or the wheel's Spin with a fleece held: seq 13138, loc anim 466, sound 2590; the wool in the fleece's slot 3 ticks later, 2.5 Crafting XP (Wiki), no message, no menu (1002236 t4412-4415, 1001364 t2419). Rellekka's wheel before the quest: "Only Fremenniks may use this spinning wheel." (Wiki). |
-| Stringing | Golden wool on the unstrung lyre: "You attach the golden strings to the lyre.", the lyre in the lower of the two slots, 1 Fletching XP, same tick (t4419; 1002313 t331, 1002247 t5862, 1001364 t2429). Under 25 Fletching: the data's message. |
+| Stringing | Golden wool on the unstrung lyre: "You attach the golden strings to the lyre.", the lyre in the lower of the two slots, 1 Fletching XP, same tick (t4419; 1002313 t331, 1002247 t5862, 1001364 t2429). Under 25 Fletching, boosts counted (Wiki): the data's message. |
 | Strung lyre Play | Player line "I really wouldn't know where to begin playing anything on this..." (1001364 t2435). |
 | Altar | Raw shark / manta ray / sea turtle on the Strange altar with the strung lyre held: "Fossegrimen has enchanted your lyre so that you may play it.", seq 8315, spotanim 758, sound 136, Fossegrimen (owner-only) rises at 2626,3596 facing the player, the enchanted lyre goes into the fish's slot, her blessing line (chatneu2) (1002236 t4800). She stays until the player is more than 16 tiles away (t4825) or logs out. |
 | Summon / Talk-to | Fossegrimen rises (once) and plays "talking-to-the-fossegrimen" (first line chatquiz1); a fish not held is a message box (1001364 t2661-2700). A held worthy fish picked there enchants as the altar does, all on the pick's tick (1002313 t524). |
 | Altar after the quest | One raw shark, manta ray or sea turtle, or a raw bass with a ring of Charos(a) worn, charges a lyre (2 / 3 / 4 / 2, one more with the easy Fremennik Diary) by the same exchange, on the altar or through Summon / Talk-to (Wiki: Enchanted lyre, Transcript:Fossegrimen). Noted fish are not taken. The permanent enchantment is missing. |
 | Backstage door | With the enchanted lyre: inviswall 38848 at 2667,3683 + viking_door_inactive 4249 rot 1 at 2666,3683, sound 62, the player walks through; +1 the bouncer's "entering-the-backstage" line (+0 in 1002313 t804), he and the player face each other; +2 the door is back. Leaving: the same swap, no line (1002250 t805-808). Without the lyre: the bouncer page's refusal (Wiki; after the trial its "after-completing" variant). |
 | Tuning | Play on the enchanted lyre off stage (or with no trial to pass): W "You withdraw your lyre." + seq 1318 (W the click tick standing, 1002313 t536; a step later after a walk, 1001364); W+1/4/7/10 "Doh Ray Me So." / "Fah La Ti Doh." / "La La La La." / "De-Doo-De-Doo." with seq 1321, silence, jingle 165/164; W+13 seq 1320 + jingle 163; W+15 "Your lyre is perfectly tuned.". Walking stops it (1001364 t2712-2730, 1002313 t539). |
-| Performance | On stage (2655-2662, 3683-3685) in the trial: M "You withdraw your lyre." (movement held, faces the hall); M+1 seq 1318; M+2/6/10/14 the ballad overheads + seq 1321 + silence + jingle 165/164; M+18 "Your lyre is perfectly tuned." / "Congratulations! You have completed the Bard's Trial!" / "As you finished playing you felt Fossegrimen's power leave you...", seq 1319, jingle 163, Olaf's two chat_left lines (chatneu3, chatneu2). Last continue: "You feel the musical ability from Fossegrimen leave you..." (rev 243, 1002313 t863; rev 241/242 "from the Fossegrimen"), the vote, enchanted lyre(s) back to strung lyre(s), movement freed (1002250 t814-846, 1002236 t5724-5752, 1001364 t2844-2868). Fridgeir (if near) heckles "Is that supposed to impress us outerlander?" then "I do such feats before breakfast!" 3 ticks later. |
+| Performance | On stage (2655-2662, 3683-3685) in the trial: M "You withdraw your lyre." (movement held, faces the hall); M+1 seq 1318; M+2/6/10/14 the ballad overheads + seq 1321 + silence + jingle 165/164; M+18 "Your lyre is perfectly tuned." / "Congratulations! You have completed the Bard's Trial!" / "As you finished playing you felt Fossegrimen's power leave you...", seq 1319, jingle 163, Olaf's two chat_left lines (chatneu3, chatneu2). Last continue: "You feel the musical ability from Fossegrimen leave you..." (rev 243, 1002313 t863; rev 241/242 "from the Fossegrimen"), the vote, enchanted lyre(s) back to strung lyre(s), movement freed (1002250 t814-846, 1002236 t5724-5752, 1001364 t2844-2868). Each of the four hecklers below the stage (Ospak 809, Styrmir 810, Torbrund 811, Fridgeir 812) may call out a line of his own: Fridgeir "Is that supposed to impress us outerlander?" and 3 ticks later "I do such feats before breakfast!" (t5745-5748), Torbrund "When do you get to the pillaging, " and "looting and drinking part?" (rsprox.com 1ceb8397 t1693-1696), Ospak and Fridgeir a line each on one tick (b1a6e22d t1859). The other lines are the transcript's. |
 
 Ballad: the data's conditions in its order, first true: Champions' Guild (32 Quest Points), Heroes' Quest complete, Legends' Quest complete, 99 in a non-melee skill (Wiki trivia), none. The Champions' lines are live's (every capture); the others are the data's (Wiki).
 
@@ -175,15 +196,27 @@ Ours:
 - Walking off the tree before the 3 ticks cancels the cut.
 - A second of the same soup item: "Nothing interesting happens.".
 - Summon-menu pick with a raw bass, or with no strung lyre: the talk just ends. During the trial, raw bass / the lyre itself on the altar: not handled ("Nothing interesting happens.").
-- The heckles come in half the performances (1002236 and 1002250 had them; 1001364 and 1002313 did not, Fridgeir in view)
-  and start at a random tick M+14..M+21 (captures: M+14, M+21).
+- The heckles' chance, one in five for each man (six over eight recorded performances), their start at a random tick
+  M+13..M+21 (captures: M+13, M+14 four times, M+21), and every line alike. Two transcript lines are half of a pair whose
+  other half no source has ("would torture us so, outerlander?", "If you stopped singing"), so they are not said.
+- A full pack: the pet rock, the golden fleece, Sigli's new talisman and Askeladden's promissory note lie at the player's
+  feet. Where the page's own talk asks for room (Sigli's first talisman, Askeladden's note and his rock after the quest),
+  nothing is given or taken. The finds and disks of Peer's house stay where they are, and the herring stays raw.
+- What counts as still having one (`OwnedItems.Quests.js`): the pet rock, the promissory note and the chain's items in the
+  pack, the bank, a grave, Death's Office, an item retrieval service or on the ground; the golden fleece and Sigli's
+  talisman the same but for the ground, as the Wiki (Golden fleece, Hunters' talisman) has players drop theirs to be
+  given more. Askeladden's rocks after the quest are "as many as you like".
+- Lalli gives no fleece between Olaf's vote and the end of the quest (Wiki); after it, one costs 1,000 coins.
 - Olaf mid-trial: the long walkthrough the first time (1002236 t3545), the short reminder ("What do I have to do to earn
   your vote ... again?", data `...-talking-to-him-again-afterwards`) once it has been heard (1002313 t642). What switches
   it is ours (bit 2 of `quest.fremennik_trials.bard`). Each reminder's menu drops the option just picked (data).
 - Askeladden: the lost-rock branch hands the rock over as "Sure thing buddy!..." shows (1002313 t119); after the Bard's
   trial he plays his own talk (t2883).
-- During the performance only movement is held; a chat closed some other way than its continue still ends the performance (vote given), so nobody stays held.
-- Not sent: tracking_logs_chopped +1 and the loot-tracker scripts on the branch, varbit last_quest_id on the vote.
+- The performance holds the player: no walk, Escape, orb, prayer, worn item, emote, spell or tablet does anything until
+  Olaf's last line is continued. A player who dies, teleports, is moved or gets another chat on screen is let go at once: the
+  lyre's animation stops, nothing more of it plays, no vote, and the lyre stays enchanted.
+- The cut and the carving look at the level, the axe or knife and the player again on the tick they are done.
+- Not sent: tracking_logs_chopped +1 and the loot-tracker scripts on the branch.
 
 ## Sigmund the Merchant's trading chain
 
@@ -237,7 +270,7 @@ Old saves: `quest.fremennik_trials.merchant` (old M_* steps) converts once, on l
 heard). A converted started save also gets trial state 1. The old key is left untouched.
 
 Wiki: a lost chain item means starting again at Askeladden. With every request heard and no chain
-item held, Askeladden sells the note again for another 5,000 gp.
+item left anywhere (see "What counts as still having one"), Askeladden sells the note again for another 5,000 gp.
 
 Ours:
 - An NPC asked before its turn, once Sigli's bowstring phase is past, plays its own talk (no
@@ -275,6 +308,10 @@ rev 241, 1002250):
 - Wrong portals 4157: a random portal tile of a random dark dead-end room (B1 D1 A2 C2 B3 C3 A4
   B4), which can be the room the player is in (1001646 t2792-2804). Only the escape rope gets
   out of a dead end.
+- A tick after each landing on a portal the player walks one tile into the room by themselves: south after 4150 and
+  4153, east after 4151, west after 4152 and 4155, north after 4154, and inwards from a dead end's four portals. 4156
+  lands in mid-room, with no step (rsprox.com 6cbc3414 t2163-2197, b1a6e22d t5787-5819, d6aa7129 t6720-6762, 8178bcaa
+  t2792-2805).
 - Escape rope 4161: seq 828, next tick to 2647,3658, then Swensen's "Decided you could not solve
   my labyrinth..." lines (branch N8Oic4) start on their own (1001646 t2807-2811).
 - Exit ladder 4160: seq 828, next tick to 2649,3661, then "Outerlander! You have finished my
@@ -291,6 +328,9 @@ outerlander?..." / "Erm.... sorry I guess."; after passing, the player's "No way
 maze again!" (branch kPL39A); the house's maze-exit trapdoors (loc 100 at 2647,3657 and
 2650,3661) send "You try to open the trapdoor but it won't budge!" / "It looks like the trapdoor
 can only be opened from the other side.".
+
+Ours: a player who dies or is moved on the tick between a climb or portal and its landing stays where they
+are, and Swensen says nothing; the maze counts as finished with the exit ladder's landing.
 
 Ours: the start room's up-ladder 4159 has no capture; it works like an escape rope (seq 828,
 2647,3658, Swensen's rope lines while the trial runs). Swensen's house door (4247 -> 4248) is the
@@ -451,7 +491,8 @@ Live (rsprox 1002236 rev 242 t8254-9696; 1001646 rev 241 t2279-2722):
   any item the cache gives a worn slot other than amulet/ring, except bracelets (1002313 t4724 went in
   wearing a combat bracelet), god books, boots of lightness and H.A.M. pieces; carried runes; carried
   fletching materials (logs, arrowtips, arrow shafts, headless arrows, bolt tips, `(unf)`, `(u)`).
-  Ours: the name patterns stand in for the Wiki's item classes; a rune pouch is not inspected.
+  Also a looting bag whatever is in it, shop packs, clue scrolls and a rune pouch with runes in it (Wiki).
+  Ours: the name patterns stand in for the Wiki's item classes.
 - **Arena** (an `Area`, 2641-2673 x 10064-10100 plane 2, the cache's walkable room plus a tile):
   dropping says "You cannot drop items in this area." (1001646 t2291) and keeps the item.
 - **Koschei comes** 24-65 ticks after the player enters, walking or not (1002236 24, rsprox 243/923876 48,
@@ -461,6 +502,15 @@ Live (rsprox 1002236 rev 242 t8254-9696; 1001646 rev 241 t2279-2722):
   from those six), facing south, owner-only,
   with a random overhead from the data's random list, smokepuff 86 + area sound 1930 (range 10)
   on his tile, varbit 14192 = 7 and the NPC hint arrow. He attacks first (t8415).
+- Ours: no click of the client does anything in a form's change or in the pass; only the arena, and the balcony while the
+  pass lasts, are safe from death.
+- Ours (no public recording): another chat that opens in a change, or is open as it starts, stays up, and so do the last
+  blow's level-up pop-ups. The player is free, he changes behind it, says no line and fights on: no chat keeps him waiting.
+  A forced move also frees the player, and he goes on once it lands. Another chat that opens in the pass ends it.
+- Ours (no public recording): a pass cut short (another chat, a move, a logout) keeps the vote and lets the player go with
+  at least 1 HP; Hitpoints and prayer come back only at its end on the balcony.
+- Ours (no public recording): the pass counts at once, but the player kneels once the last level-up pop-up of the last blow
+  (every skill's and the combat level's) is continued. Nothing can hit either of them while it waits.
 - **Forms**: one NPC. At 0 HP (onNpcBeforeDeath, preventDeath) the player is locked (varbit
   12393, movement, combat); +1 seq 1057, transformation 3898/3899/3900, healed to 50/70/255;
   +2 the new form's chat line from data h5yzdR / mY4kck / Liuu-2. Form 4 with prayer > 0: the
@@ -475,7 +525,8 @@ Live (rsprox 1002236 rev 242 t8254-9696; 1001646 rev 241 t2279-2722):
   warrior's trial!" (KVGiuL), HP and prayer restored, seq 1332, Thorvald's talk (WzpjVF's lines,
   head anim chatlaugh2 606 on the first). Any other 0-HP in form 4 also passes.
 - **Balcony ladder** 4189 Climb-down: closes the talk, seq 828, the move to 2666,3694,0 a tick
-  later (t9695-9696); ignored while the pass runs.
+  later (t9695-9696); ignored while the pass runs. Ours: a player moved meanwhile, off either ladder or off
+  the arena floor while kneeling, stays where they were moved to; the vote stands.
 - **Thorvald after passing**: the "after defeating Koschei" variant with b1Fki8 answered true
   (Wiki); the hut ladder plays the player's "I'd really rather not go back down there..." line.
 
@@ -493,9 +544,11 @@ Wiki only / Ours:
   "Oh dear, you are dead!", moved to 2666,3694,0, trial still started.
 - Ours: the arena ladder 4188 (no capture): the fight resets, seq 828, 2666,3694,0 a tick later.
 - Ours: leaving the arena any other way (teleport) or logging out removes Koschei; the trial stays
-  retryable and he comes back in form 1. A logout during the pass keeps the vote and restores HP.
+  retryable and he comes back in form 1. A logout during the pass keeps the vote.
 - Ours: the hut ladder before accepting the trial does nothing (no capture, no data line).
-- Not covered: raw sardine on Thorvald (data 57ztwd), the blade's wield restriction (Tv25ZW),
+- A raw sardine used on Thorvald while his trial runs: "I was only joking about the raw sardines
+  outerlander." (data 57ztwd).
+- Not covered: the blade's wield restriction (Tv25ZW),
   attacking another player's Koschei (owner-only NPCs are invisible to others), music.
 
 Data gaps for osrsreboxed-db (The Fremennik Trials):
@@ -569,9 +622,8 @@ Captures: 1002236 (rev 242, t3327-t3461 offer, t4833-t5674 hunt and return), 100
 - Not done (Wiki): "Locate with a dropped/old talisman destroys it".
 
 ### Known data gaps (shared data, not changed)
-- npc-combat-sounds.json has 3922's hit (ghost_hit 439) and no attack. Live sends unarmed_punch 2566 on its swings, and
-  Koschei's forms staff_stab 2562 / human_hit 513 (1002313); the miner (scripts/mine-npc-combat-sounds.mjs), rerun over
-  every transcript, keeps none of them, as the unarmed player's own swing sends the same sounds.
-- In our loaded definition, 3922 swings seq 422 (seen in the test) and blocks with 424, although npc-animations.json
-  has [390, 388]. Live: 390 (human_sword_slash) and 388 (human_sword_def). `NpcDefinition.getMaxHit()` is 1 while
-  monsters-complete.json says 7, and live hits went up to 7. Whether combat uses that 1 was not checked.
+- npc-combat-sounds.json: the attack sounds of 3922 (unarmed_punch 2566) and Koschei's forms (staff_stab 2562) come from
+  `server/scripts/npc-recorded-sounds.json`. The miner (scripts/mine-npc-combat-sounds.mjs) alone, rerun over every
+  transcript, keeps neither, as an unarmed player's own swing sends the same sounds. They are the NPCs' own: 2566 comes
+  with all 19 of the Draugen's swings while the player casts spells (rsprox.com b1a6e22d t2915-2987), and 2562 with every
+  one of Koschei's 231 swings, 166 of them on ticks without a punch (6cbc3414 t1599-2023).

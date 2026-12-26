@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Mourning's End Part I",
-  "note": "2026-12-24, branch fix/quests-mourner-door: the torture chamber's door (8788) lets the player out again; it stepped them sideways inside the room. Verified by server/tests/mourner-torture-chamber-door.test.cjs. Existing task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/MourningsEndPartI.Quest.js",
-    "server/tests/mourner-torture-chamber-door.test.cjs"
-  ]
-}

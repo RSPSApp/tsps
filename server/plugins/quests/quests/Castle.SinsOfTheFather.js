@@ -642,6 +642,7 @@ module.exports = function createSinsCastle(api, { cutscenes, stageOf, advance, p
       sender.sendCameraReset();
       player.setNpcTransformationId(-1);
     });
+    cut.later(27, () => animate(player, -1)); // the teleport's: rsprox 1637, 23 ticks after it (t7260-7283)
     cut.later(28, () => hideout.start(player, cut));
   }
 

@@ -14,7 +14,7 @@
  * Wiki's {{mes}} lines (State.MESSAGE_STEPS, MESSAGE_VARIANT), which are chat messages.
  *
  * Rewards (the capture's scroll, t2248; the Wiki): 3 Quest points, 1,406 Crafting XP and 2,000 coins;
- * the guard takes the evidence with them (live: a line earlier, t2247).
+ * the guard takes the evidence carried a line earlier, as "Please accept this reward from the family!" opens (t2247).
  */
 module.exports = function registerMurderMysteryQuest(api) {
   const { Skill, ItemIdentifiers: I, Bank } = api.core;
@@ -284,6 +284,8 @@ module.exports = function registerMurderMysteryQuest(api) {
     varpId: VARPS.QUEST,
     startedValue: STAGES.STARTED,
     completionValue: STAGES.COMPLETE,
+    completionJingleLengthMs: 9955,
+    scrollItemZoom: 400,
     questPoints: 3,
     xpRewards: [{ skillId: Skill.CRAFTING.getIndex(), amount: 1406, label: "Crafting" }],
     rewardItemLabel: "2,000 Coins",

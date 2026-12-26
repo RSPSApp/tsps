@@ -78,6 +78,12 @@ export type SequenceDefinition = {
     forcedPriority: number;
     /** Client cycles one pass of the animation takes; 0 when the sequence has no frames. */
     clientCycles: number;
+    /** Of those, and of its repeats, the cycles after the last frame has come up: a still or a loop. */
+    holdCycles: number;
+    /** The last frame's own length, part of both. */
+    lastFrameCycles: number;
+    /** The client withholds the actor's steps while it plays (SeqType.priority 0, its default without masks). */
+    withholdsSteps: boolean;
 };
 
 const sequenceDefinitions = new Map<number, SequenceDefinition>();
@@ -111,7 +117,7 @@ const CLIENT_CYCLES_PER_TICK = 30;
  * then left at their defaults, which is what the previous priority-only decoder did.
  */
 function decodeSequence(id: number): SequenceDefinition {
-    const sampled=customAnimation(id);if(sampled)return {priority:0,forcedPriority:5,clientCycles:sampled.frameLengths.reduce((n,v)=>n+v,0)};
+    const sampled=customAnimation(id);if(sampled)return {priority:0,forcedPriority:5,clientCycles:sampled.frameLengths.reduce((n,v)=>n+v,0),holdCycles:0,lastFrameCycles:0,withholdsSteps:true};
     // A custom animation (a cache editor asset) has no file in the cache's archive: read its
     // own bytes, cached by those bytes so a re-registered definition is decoded afresh.
     const custom = CacheDefinitions.getCustomSeqData(id);
@@ -121,7 +127,12 @@ function decodeSequence(id: number): SequenceDefinition {
         priority: -1,
         forcedPriority: -1,
         clientCycles: 0,
+        holdCycles: 0,
+        lastFrameCycles: 0,
+        withholdsSteps: false,
     };
+    const lengths: number[] = [];
+    let frameStep = -1, maxLoops = 99, masked = false;
     try {
         const data = custom ?? sequences().getFile(id)?.data;
         const revision = CachePipeline.getActive().revision;
@@ -135,20 +146,27 @@ function decodeSequence(id: number): SequenceDefinition {
                 const count = buffer.readUnsignedShort();
                 if (buffer.remaining < count * 6) break;
                 for (let frame = 0; frame < count; frame++) {
-                    definition.clientCycles += buffer.readUnsignedShort();
+                    lengths.push(buffer.readUnsignedShort());
+                    definition.clientCycles += lengths[frame];
                 }
                 buffer.offset += count * 4;
+                continue;
+            }
+            if (opcode === 2) {
+                frameStep = buffer.readUnsignedShort();
                 continue;
             }
             if (opcode === 3 || opcode === 17) {
                 const count = buffer.readUnsignedByte();
                 if (buffer.remaining < count) break;
                 buffer.offset += count;
+                masked = true;
                 continue;
             }
-            if (opcode === 5 || opcode === 9 || opcode === 10) {
+            if (opcode === 5 || opcode === 8 || opcode === 9 || opcode === 10) {
                 const value = buffer.readUnsignedByte();
                 if (opcode === 5) definition.forcedPriority = value;
+                else if (opcode === 8) maxLoops = value;
                 else if (opcode === 10) definition.priority = value;
                 continue;
             }
@@ -180,6 +198,11 @@ function decodeSequence(id: number): SequenceDefinition {
             if (!skipSequenceOpcode(buffer, opcode, revision)) break;
         }
         if (definition.clientCycles < 0) definition.clientCycles = 0;
+        definition.withholdsSteps = definition.priority === 0 || (definition.priority === -1 && !masked);
+        // The last `frameStep` frames start over until the sequence has come round `maxLoops` times.
+        const loop = frameStep > 0 ? lengths.slice(-frameStep).reduce((sum, length) => sum + length, 0) : 0;
+        definition.lastFrameCycles = lengths[lengths.length - 1] ?? 0;
+        definition.holdCycles = definition.lastFrameCycles + loop * Math.max(0, maxLoops - 1);
     } catch {
         // No cache (tests, tools): treat as unset.
     }
@@ -217,6 +240,24 @@ export function getSequenceForcedPriority(id: number): number {
  */
 export function getSequenceStall(id: number): { ticks: number } {
     return { ticks: Math.ceil(decodeSequence(id).clientCycles / CLIENT_CYCLES_PER_TICK) };
+}
+
+/** A last frame or loop kept this long (8 ticks) is a pose held until content ends it, not a movement's own end. */
+const HELD_POSE_CYCLES = 8 * CLIENT_CYCLES_PER_TICK;
+
+/**
+ * The ticks an animation moves for, and those it then holds its last frame or loops, when the client
+ * withholds the actor's steps all that time; null for every other one. The tele-other (1816) holds the
+ * player folded away for 67 ticks and the death (836) on the ground for over six minutes, until another animation at
+ * least as strong, or the reset, takes over.
+ */
+export function getSequenceHold(id: number): { ticks: number; heldTicks: number } | null {
+    const { clientCycles, holdCycles, withholdsSteps, lastFrameCycles } = decodeSequence(id);
+    if (!withholdsSteps || holdCycles < HELD_POSE_CYCLES) return null;
+    return {
+        ticks: Math.ceil((clientCycles - lastFrameCycles) / CLIENT_CYCLES_PER_TICK),
+        heldTicks: Math.ceil(holdCycles / CLIENT_CYCLES_PER_TICK),
+    };
 }
 
 export function getLastSequenceId(): number {

@@ -37,7 +37,6 @@ rsprox.com recordings on normal worlds, revision 243. All five agree wherever th
   [the machine starts](eyes-of-glouphrie-activation.md). Of these only 9 is kept over a login.
 - Brimstail's talk between the sabotage and the first look at the damage is in no public recording; it keeps 20.
 - **Also on those ticks in dcbee996 and not sent here:** the `busy` varbit (12393; 488-495, 507-515, 533-647, 1613-1626, 1637-1648, 1665-1709,
-  1890-1901 and 2666-2731); the recent-quest varps (6230 twice at 515, 1648 and 1901, with 6231 to 6234 at 1901; 6230, 6231, 6237, 6238 and
-  6239 at 2729); and at 2729 varps 3992, 904 and 456, the saw's charges (varbit 2514, 28), the run energy filled to 10,000 and the quest
-  rating prompt (interface 983). The machine's numbers and panels on 1648 and 1901 (varps 844, 845, 848 and 849, sound 2419) are in
+  1890-1901 and 2666-2731); the recent-quest varps (6230 twice at 515, 1648 and 1901, with 6231 to 6234 at 1901; 6230, 6231, 6237 and
+  6238 at 2729); and at 2729 varps 3992 and 904 and the saw's charges (varbit 2514, 28). The machine's numbers and panels on 1648 and 1901 (varps 844, 845, 848 and 849, sound 2419) are in
   [their own page](eyes-of-glouphrie-panel.md).

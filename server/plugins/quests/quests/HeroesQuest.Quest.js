@@ -1120,6 +1120,9 @@ module.exports = function registerHeroesQuest(api) {
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
     questPoints: 1,
+    scrollTitle: "You have completed the Heroes' Quest!",
+    completionJingleId: 153,
+    completionJingleLengthMs: 9955,
     xpRewards: [
       { skillId: Skill.ATTACK.getIndex(), amount: 3075, label: "Attack" },
       { skillId: Skill.DEFENCE.getIndex(), amount: 3075, label: "Defence" },

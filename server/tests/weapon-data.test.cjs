@@ -120,6 +120,65 @@ test("held-weapon stances are the game's own families", () => {
   assert.deepEqual(rows.filter((row) => row.standAnim === 8980).map((row) => row.name), []);
 });
 
+test("a clan vexillum uses the two-handed vexillum gait, and the noted copy does not", () => {
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  const gait = (row) => [row.standAnim, row.walkAnim, row.runAnim, row.standTurnAnim, row.turn180Anim, row.turn90CWAnim, row.turn90CCWAnim, row.blockAnim];
+  // Cache seqs dh_vex_ready/walk/run and the Kourend protester NPCs that hold the same two-handed vexillum:
+  // idle 9018, walk 9017, walk back 9017, walk left 9021, walk right 9020. No dedicated turn seq, so stand turn is ready.
+  const vexillum = [9018, 9017, 9019, 9018, 9017, 9021, 9020, 1429];
+  for (const id of [25721, 25723, 25724, 25725, 25726, 25727, 25728, 25729]) {
+    assert.deepEqual(gait(byId.get(id)), vexillum, `${id} vexillum gait`);
+  }
+  assert.deepEqual(gait(byId.get(4037)), [1421, 1422, 1427, 1426, 1423, 1424, 1425, 1429], "Castle Wars banners keep the banner gait");
+  assert.deepEqual(gait(byId.get(25722)), [808, 819, 824, 823, 820, 821, 821, 424], "noted vexillum keeps the human gait");
+});
+
+function appearanceAnims(payload) {
+  let i = 0;
+  const u16 = () => {
+    const value = (payload[i] << 8) | payload[i + 1];
+    i += 2;
+    return value;
+  };
+  i += 3; // gender, skull, prayer
+  for (let copy = 0; copy < 2; copy++) {
+    for (let slot = 0; slot < 12; slot++) {
+      if (payload[i] === 0) i += 1;
+      else i += 2;
+    }
+  }
+  i += 5; // colours
+  return Array.from({ length: 7 }, u16);
+}
+
+test("a watcher is sent the worn vexillum gait, including the stored turns", () => {
+  const { Player } = require("../dist/game/entity/impl/player/Player");
+  const { Item } = require("../dist/game/model/Item");
+  const { Location } = require("../dist/game/model/Location");
+  const { PlayerSession, createPlayerSyncState } = (() => {
+    const session = require("../dist/net/PlayerSession");
+    const protocol = require("../dist/net/protocol/ClientProtocol");
+    return { PlayerSession: session.PlayerSession, createPlayerSyncState: protocol.createPlayerSyncState };
+  })();
+  const observerSession = new PlayerSession(null);
+  const watcher = new Player(observerSession, new Location(3200, 3200, 0));
+  watcher.setIndex(1);
+  observerSession.setPlayer(watcher);
+  observerSession.playerSyncState = createPlayerSyncState(1, { x: 3200, y: 3200, level: 0 });
+  const wear = (id) => {
+    const actor = new Player(null, new Location(3201, 3200, 0));
+    actor.setIndex(2);
+    actor.setUsername("vexholder");
+    if (id) actor.getEquipment().setItem(Equipment.WEAPON_SLOT, new Item(id, 1));
+    actor.resetUpdating();
+    return appearanceAnims(observerSession.createPlayerView(actor, true).appearance);
+  };
+  // Packet order: stand, stand turn, walk, walk back, walk left, walk right, run.
+  assert.deepEqual(wear(25721), [9018, 9018, 9017, 9017, 9021, 9020, 9019], "clan vexillum");
+  assert.deepEqual(wear(4037), [1421, 1426, 1422, 1423, 1424, 1425, 1427], "Castle Wars banner");
+  assert.deepEqual(wear(0), [808, 823, 819, 820, 821, 822, 824], "unarmed");
+});
+
 test("issue #795: worn Barrows weapons block as recorded, degraded or not", () => {
   // RSProx: the sequences players played while the appearance packet showed each weapon worn.
   const expected = [

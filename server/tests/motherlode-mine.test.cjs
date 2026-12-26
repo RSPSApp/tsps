@@ -8,6 +8,7 @@ Server.installProductionPathResolver();
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { RegionManager } = require("../dist/game/collision/RegionManager");
 const { MapObjects } = require("../dist/game/entity/impl/object/MapObjects");
+const { Animation } = require("../dist/game/model/Animation");
 const { Location } = require("../dist/game/model/Location");
 const { Skill } = require("../dist/game/model/Skill");
 const { ItemIds } = require("../dist/util/IdEnums");
@@ -195,6 +196,60 @@ test("pay-dirt is a nugget 1 in 32 at any level, and coal falls from 96.9% at 30
   assert.equal(chances(99).coal.toFixed(3), "0.246");
   assert.equal(chances(84).runite, 0, "runite needs 85");
   assert.equal(withRandom(0.99, () => Mine.rollOre(99)).key, "coal");
+});
+
+test("the elite Falador Diary adds about 1% runite, 2% adamantite and 1% mithril to each roll (Wiki, Mod Ash 27 January 2022)", () => {
+  // The first draw that is asked for `key`: every earlier ore fails its roll.
+  const rolled = (level, key, value, elite) => {
+    const order = Mine.ORES.filter((ore) => ore.low !== undefined && level >= ore.level).map((ore) => ore.key);
+    let at = 0;
+    return Mine.rollOre(level, () => (order[at++] === key ? value : 0.9999), 1, elite).key;
+  };
+  for (const [key, added] of [["runite", 0.01], ["adamantite", 0.02], ["mithril", 0.01], ["gold", 0], ["nugget", 0]]) {
+    const ore = Mine.ORES.find((entry) => entry.key === key);
+    const usual = Mine.successChance(ore.low, ore.high, 90);
+    assert.equal(rolled(90, key, usual - 0.0001, false), key, `${key}: inside its usual chance`);
+    assert.notEqual(rolled(90, key, usual + 0.0001, false), key, `${key}: and not past it`);
+    assert.equal(rolled(90, key, usual + added - 0.0001, true), key, `${key}: ${added} more with the diary`);
+    assert.notEqual(rolled(90, key, usual + added + 0.0001, true), key, `${key}: and no more than that`);
+  }
+  assert.notEqual(rolled(84, "runite", 0, true), "runite", "still 85 Mining for runite");
+});
+
+test("a vein and the hopper ask for the elite Falador Diary: the same roll is adamantite with it and coal without", () => {
+  const adamantite = Mine.ORES.find((ore) => ore.key === "adamantite");
+  const draw = Mine.successChance(adamantite.low, adamantite.high, 99) + 0.01;
+  const rolledWith = (complete, roll) => {
+    const p = player(3730, 5669);
+    const asked = [];
+    const answer = (event) => {
+      asked.push([event.diary, event.tier]);
+      event.complete = complete;
+    };
+    (hooks.events["diary:is-complete"] ??= []).push(answer);
+    // Nugget and runite fail, adamantite is drawn between its two chances, the rest fail.
+    const draws = [0.9999, 0.9999, draw];
+    const real = Math.random;
+    Math.random = () => draws.shift() ?? 0.9999;
+    try {
+      roll(p);
+    } finally {
+      Math.random = real;
+      hooks.events["diary:is-complete"].splice(hooks.events["diary:is-complete"].indexOf(answer), 1);
+    }
+    assert.deepEqual(asked, [["falador", "elite"]], "only the elite tier");
+    return Mine.stateOf(p);
+  };
+  const mine = (p) => Veins._test.awardPayDirt(p, {}, 0);
+  assert.deepEqual(rolledWith(true, mine).held, ["adamantite"]);
+  assert.deepEqual(rolledWith(false, mine).held, ["coal"]);
+  // Pay-dirt that was never mined (a command's) is rolled as it goes in.
+  const deposit = (p) => {
+    p.inventory.add({ getId: () => Mine.PAY_DIRT, getAmount: () => 1 });
+    interact("Hopper", "Deposit", { player: p, objectId: Machine.HOPPER, location: { x: 3748, y: 5672, z: 0 } });
+  };
+  assert.deepEqual(rolledWith(true, deposit).machine, ["adamantite"]);
+  assert.deepEqual(rolledWith(false, deposit).machine, ["coal"]);
 });
 
 test("the live veins are spawned over the map's depleted ones", () => {
@@ -537,7 +592,7 @@ test("the pay-dirt stops in the channel while both wheels are broken", () => {
   smith.inventory.add({ getId: () => ItemIdentifiers.HAMMER, getAmount: () => 1 });
   interact("Broken strut", "Hammer", { player: smith, objectId: Machine.BROKEN_STRUT, location: { x: 3742, y: 5669, z: 0 } });
   withRandom(0, () => ticks(1));
-  assert.equal(smith.animations.at(-1), 3971);
+  assert.deepEqual(smith.animations, [3971, Animation.DEFAULT_RESET_ANIMATION.getId()], "the swing ends on the tick of the repair (rsprox)");
   assert.equal(Machine.struts[0].broken, false, "repaired");
   assert.deepEqual(smith.xp.at(-1), ["Smithing", 148.5], "1.5 XP per Smithing level");
   ticks(12);

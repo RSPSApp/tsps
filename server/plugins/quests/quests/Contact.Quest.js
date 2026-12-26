@@ -43,7 +43,8 @@
  * - The three cut scenes and the Giant Scarab fight are ../contact/Scenes.Contact.js (copies of
  *   the map, as live plays them); the scarab's and its Scarab Mage's attacks are
  *   ../contact/Boss.Contact.js. Stages 20, 90, 100, 110 and 120 are set where the capture sets
- *   them inside those scenes.
+ *   them inside those scenes. The dungeon's own Scarab Mages, now and then putting a player's
+ *   lights out, are ../contact/Mages.Contact.js.
  * - Stages 30 and 40 and the progress varbits (discussed_menaphos, met_maisa, osman_told,
  *   osman_met, told_priest) change on the lines the capture changes them on (LINE_PROGRESS);
  *   searching Kaleef's body sets found_kaleef and shows the parchment in an item box, and
@@ -1355,6 +1356,13 @@ module.exports = function registerContactQuest(api) {
     varbitId: VARBIT_CONTACT,
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
+    completionJingleId: 154,
+    completionJingleLengthMs: 5869,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
+    scrollTitle: "You have completed Contact!",
+    scrollItemId: KERIS_ITEM_ID,
+    rewardText: ["1 Quest Point", "7,000 Thieving XP", "A Keris", "A Combat Lamp", "Sophanem Bank Access"],
     questPoints: 1,
     xpRewards: [{ skillId: Skill.THIEVING.getIndex(), amount: 7000, label: "Thieving" }],
     rewardItemId: COMBAT_LAMP_ITEM_ID,
@@ -1392,6 +1400,8 @@ module.exports = function registerContactQuest(api) {
   require("../contact/Traps.Contact")(api);
   // Its wall crushers, sand pits and scarab traps.
   require("../contact/Hazards.Contact")(api);
+  // Its Scarab Mages' spell that puts a player's lights out.
+  require("../contact/Mages.Contact")(api);
   // The Giant Scarab's and its Scarab Mage's attacks.
   require("../contact/Boss.Contact")(api);
 };

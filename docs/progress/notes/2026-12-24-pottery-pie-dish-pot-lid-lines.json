@@ -1,8 +1,0 @@
-{
-  "item": "Skills/Crafting",
-  "note": "2026-12-24, branch fix/pottery-pyre-trident-lines: pie dishes and pot lids send their own lines when shaped, put in the oven and removed (rsprox.com 3fb34705c86849ce9aa3354f17c92055 t2675-t2778, 7f3bb30ef5774ffe830869429df59511 t5343-t5361); they were silent before. Pots and plant pots are still silent: no recording of theirs. Verified by server/tests/crafting.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/skills/data/crafting.json",
-    "server/tests/crafting.test.cjs"
-  ]
-}

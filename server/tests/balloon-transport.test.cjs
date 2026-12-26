@@ -16,6 +16,7 @@ const { CachePipeline } = require('../dist/game/cache/CachePipeline');
 const core = PluginManager.getCoreApi();
 
 let Common, Travel, Controls, tasks, questDone, pets;
+const startedQuests = new Set();
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, '..'));
@@ -32,6 +33,7 @@ before(async () => {
     onCustomEvent(name, handler) { if (name === 'entrana:check-items') entranaCheck = handler; },
     emitCustomEvent(name, event) {
       if (name === 'quest:is-complete') event.complete = questDone;
+      if (name === 'quest:is-started') event.started = startedQuests.has(event.key);
       if (name === 'entrana:check-items') entranaCheck(event);
     },
   }, { get: (target, key) => target[key] ?? (() => {}) });
@@ -43,6 +45,7 @@ before(async () => {
 beforeEach(() => {
   tasks = [];
   questDone = true;
+  startedQuests.clear();
   pets = [];
 });
 
@@ -97,6 +100,8 @@ function fakePlayer({ at = [2808, 3354], firemaking = 99, boosted = firemaking, 
       sendVarbit: (id, v) => { player.varbits[id] = v; },
       sendSubInterface: (uid, id, type, { postScripts } = {}) => player.fades.push(`fade:${postScripts?.[0]?.args?.[3]}`),
       closeSubInterface: () => player.fades.push('closed'),
+      getSubInterfaceAt: () => player.fades.length,
+      closeSubInterfaceMount: () => player.fades.push('closed'),
       sendJingle: (id) => { (player.jingles ??= []).push(id); },
       sendSong: (id) => { (player.songs ??= []).push(id); },
       sendTypedMessage: (type, line) => player.messages.push(line),
@@ -376,6 +381,21 @@ test('no more than 40kg, the log aside, and no pet out', () => {
   assert.equal(lastLine(owner), 'You need to put your pet into your inventory before the flight.');
 });
 
+test('the Grand Tree route shows Le Smith, unless the quest that replaces him has started; its stage sends it again', () => {
+  const player = fakePlayer();
+  Common.openRoute(player, station('gnome'));
+  const shown = () => [player.varbits[2870], player.varbits[5032]];
+  assert.deepEqual(shown(), [1, 1]);
+  startedQuests.add('monkey_madness_ii');
+  Common.questStageChanged({ player, key: 'cooks_assistant' });
+  assert.deepEqual(shown(), [1, 1], "another quest's stage is nothing to him");
+  Common.questStageChanged({ player, key: 'monkey_madness_ii' });
+  assert.deepEqual(shown(), [1, 0]);
+  const later = fakePlayer();
+  Common.openRoute(later, station('gnome'));
+  assert.deepEqual([later.varbits[2870], later.varbits[5032]], [1, 0], 'the route opened after the quest');
+});
+
 test('login sends the opened routes; logging out mid-flight lands the player; dying ends it', () => {
   const player = fakePlayer();
   player.attributes[Common.ROUTES_ATTRIBUTE] = station('varrock').bit | station('castle').bit;
@@ -511,14 +531,17 @@ test("a finished flight keeps the player until it lands: no new flight in the ga
   takeOff(player, 'craft');
   flySolution(player, CRAFTING);
   tick(1);
-  assert.equal(Common.opened(player, station('craft')), true, 'the route opens at +1');
-  assert.equal(player.blocked, false, 'and the player may move');
+  assert.equal(Common.opened(player, station('craft')), true, 'the route is open');
+  assert.equal(player.blocked, true, 'the player is held until the overlay closes (rsprox bcc1c3e9 ticks 2687-2695: busy)');
   Travel.travel(player, station('entrana'), station('varrock'));
   continueChain(player);
   assert.equal(Controls.inFlight(player), true, 'still the Crafting Guild flight');
   tick(3);
   assert.deepEqual(xy(player.getLocation()), station('craft').land, 'set down at the Crafting Guild');
-  tick(4);
+  tick(1);
+  assert.equal(player.blocked, true);
+  tick(1);
+  assert.equal(player.blocked, false);
   assert.equal(Controls.inFlight(player), false, 'free to fly again');
   assert.equal(player.inventory.get(1519), 10, 'no Varrock flight was paid for');
 });
@@ -703,18 +726,21 @@ test("every route draws the balloon controls' own models, and each animated one 
 test('Escape and world clicks do nothing at the controls; Escape on the bail box clears its fade (review)', () => {
   const player = fakePlayer({ items: { oak: 10 } });
   takeOff(player, 'craft');
+  const handlers = [];
+  Controls.attach(new Proxy({ core, onCustomEvent: (name, handler) => handlers.push([name, handler]) }, { get: (target, key) => target[key] ?? (() => {}) }));
+  const send = (name, event) => handlers.filter(([on]) => on === name).forEach(([, handler]) => handler(event));
   const close = { player, handled: false };
-  Controls.holdControls(close);
+  send('interface:close', close);
   assert.equal(close.handled, true, 'the controls stay');
   const click = { player, handled: false };
-  Controls.holdControls(click);
+  send('player:world-input', click);
   assert.equal(click.handled, true);
   press(player, 'zep_btn_close');
   tick(1);
   assert.equal(lastLine(player), BAILED);
   const escape = { player, handled: false };
   const before = player.fades.length;
-  Controls.holdControls(escape);
+  send('interface:close', escape);
   assert.equal(escape.handled, false, 'the box closes as normal');
   assert.equal(player.fades[before], 'closed', 'and the fade with it');
 });

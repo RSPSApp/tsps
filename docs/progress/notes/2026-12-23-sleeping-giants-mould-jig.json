@@ -1,9 +1,0 @@
-{
-  "item": "Quests/Sleeping Giants",
-  "note": "2026-12-23, branch fix/sleeping-giants-rsprox-parity: With the quest's sword out of the mould jig, using the jig again makes the player say \"I've already finished setting up the mould. No need to change it again.\", as recorded, instead of opening the mould screen. Setting the mould up the first time is unchanged. Verified by server/tests/sleeping-giants-chats.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/SleepingGiants.Quest.js",
-    "server/plugins/minigames/giantsfoundry/Mould.GiantsFoundry.js",
-    "server/tests/sleeping-giants-chats.test.cjs"
-  ]
-}

@@ -81,6 +81,14 @@ function player(name) {
       },
       refreshItems: () => {},
     }),
+    getAppearanceEquipmentIds: () => {
+      const shown = new Array(14).fill(-1);
+      for (let slot = 0; slot < 14; slot++) {
+        const displayed = self.displayedEquipment?.[slot];
+        shown[slot] = displayed !== undefined ? displayed : (self.equipment[slot] ?? -1);
+      }
+      return shown;
+    },
     performAnimation: (animation) => (self.animation = animation.id),
     getDialogueManager: () => ({
       isActive: () => false,
@@ -98,6 +106,11 @@ function player(name) {
     getUsername: () => name, getDisplayName: () => name,
     getLongUsername: () => BigInt(name.length),
     getIndex: () => (self.index ??= nextIndex++),
+    getUpdateFlag: () => ({
+      flag: (flag) => {
+        (self.flagged ??= []).push(flag);
+      },
+    }),
     getHostAddress: () => '127.0.0.1',
     getRelations: () => ({ hasIgnore: (long) => self.ignores?.has(long) === true }),
     sendMessage: (text) => self.messages.push(text),
@@ -253,9 +266,10 @@ beforeEach(() => {
       Skill: { values: () => [{ id: 0 }, { id: 1 }] },
       CacheDefinitions: {
         getNpcId: (name) => name,
-        getEnumValues: (id) => new Map(id === 3799 ? [[0, 500]] : id === 3792 ? [[-1, 'x'], [0, 'F2P'], [5, 'PvP']] : [[-1, 'x'], [0, `A${id}`], [1, `B${id}`]]),
+        getEnumValues: (id) => new Map(id === 3799 ? [[0, 500]] : id === 3792 ? [[-1, 'x'], [0, 'F2P'], [5, 'PvP']] : id === 3821 ? [[0, 88], [15, 66], [1, 65]] : [[-1, 'x'], [0, `A${id}`], [1, `B${id}`]]),
         getStructParams: () => new Map([[1236, (698 << 16) | 9], [1239, 2000]]),
       },
+      Flag: { APPEARANCE: 5 },
       Boundary: class {
         constructor(...bounds) {
           this.bounds = bounds;
@@ -2370,6 +2384,85 @@ test('the Clerk hands out the clan\'s colour, and a new motif or a login changes
   login(owner);
   assert.deepEqual(owner.bag.map((item) => item.getId()), [25720, 25729]);
   assert.deepEqual(owner.equipment, [25720]);
+});
+
+test('a worn vexillum appearance carries the clan icon textures, and an icon-only motif change resends appearance', () => {
+  const { owner, clan } = clanOfThree();
+  owner.equipment = new Array(14).fill(-1);
+  owner.equipment[1] = 25712;
+  owner.equipment[3] = 25721;
+  // Top icon swords (15), bottom icon 0, colour 1: stored as index + 1.
+  CoreClans().setSettingValue(clan, 11, 16 | (1 << 10) | (1 << 20));
+  const custom = { player: owner };
+  hooks.custom.get('player:appearance-customisations')(custom);
+  assert.deepEqual(custom.customisations, [
+    { wearpos: 1, textures: [[0, 66], [1, 88]] },
+    { wearpos: 3, textures: [[0, 66], [1, 88]] },
+  ]);
+  const encoded = protocol.encodePlayerAppearance(
+    { gender: 0, colors: [0, 0, 0, 0, 0], kits: [-1, -1, -1, -1, -1, -1, -1], equip: [-1, 25712, -1, 25721, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1], customisations: custom.customisations },
+    'Owner', 3, 32, [9018, 9018, 9017, 9017, 9021, 9020, 9019],
+  );
+  assert.ok(encoded.includes(Buffer.from([0, 66])), 'the worn block carries the swords texture');
+
+  owner.flagged = [];
+  clickGroup(owner, 690, 5);
+  owner.amountAction.execute(1 | (2 << 10) | (1 << 20)); // icons only, same colour
+  assert.equal(CoreClans().settingValue(clan, 11), 1 | (2 << 10) | (1 << 20));
+  assert.ok(owner.flagged.includes(5), 'an icon-only outfit edit flags appearance');
+});
+
+test('joining, leaving, being kicked or disbanding resends the worn motif appearance', () => {
+  const { owner, member, clan } = clanOfThree();
+  member.equipment = new Array(14).fill(-1);
+  member.equipment[1] = 25712;
+  member.equipment[3] = 25721;
+  CoreClans().setSettingValue(clan, 11, 16 | (1 << 10) | (1 << 20));
+  const customisations = (self) => {
+    const custom = { player: self };
+    hooks.custom.get('player:appearance-customisations')(custom);
+    return custom.customisations;
+  };
+  const motif = [
+    { wearpos: 1, textures: [[0, 66], [1, 88]] },
+    { wearpos: 3, textures: [[0, 66], [1, 88]] },
+  ];
+  assert.deepEqual(customisations(member), motif);
+
+  member.flagged = [];
+  CoreClans().removeMember(clan, 'member');
+  assert.ok(member.flagged.includes(5), 'leaving or being kicked flags appearance');
+  assert.deepEqual(customisations(member), []);
+
+  member.flagged = [];
+  addMember(owner, member);
+  assert.ok(member.flagged.includes(5), 'joining flags appearance');
+  assert.deepEqual(customisations(member), motif);
+
+  owner.flagged = [];
+  member.flagged = [];
+  CoreClans().deleteClan(clan);
+  assert.ok(owner.flagged.includes(5), 'disbanding flags the owner appearance');
+  assert.ok(member.flagged.includes(5), 'disbanding flags a member appearance');
+  assert.deepEqual(customisations(owner), []);
+  assert.deepEqual(customisations(member), []);
+});
+
+test('motif retextures follow the items the appearance shows', () => {
+  const { owner, clan } = clanOfThree();
+  owner.equipment = new Array(14).fill(-1);
+  owner.equipment[1] = 25712;
+  owner.equipment[3] = 25721;
+  CoreClans().setSettingValue(clan, 11, 16 | (1 << 10) | (1 << 20));
+  const customisations = () => {
+    const custom = { player: owner };
+    hooks.custom.get('player:appearance-customisations')(custom);
+    return custom.customisations;
+  };
+  owner.displayedEquipment = { 3: -1 };
+  assert.deepEqual(customisations(), [{ wearpos: 1, textures: [[0, 66], [1, 88]] }], 'a hidden weapon slot has no vexillum retextures');
+  owner.displayedEquipment = { 3: 1234 };
+  assert.deepEqual(customisations(), [{ wearpos: 1, textures: [[0, 66], [1, 88]] }], 'a replaced weapon keeps no vexillum retextures');
 });
 
 test('any colour of vexillum recruits away from the hub', () => {

@@ -33,8 +33,8 @@ In dcbee996:
 - "He told me quite a story. You may want to take notes..." and "Excellent! I like a good story." come before this in every recording
   and are not in the transcript.
 - What live sends on those ticks and is not sent here: the draw distance and area-sound overrides of a cutscene, and the hidden location
-  menus (`hidelocops`), which the shared scenes leave out; the `busy` varbit (12393), on through the whole scene (dcbee996 1460-1578, 458c9b60
-  to 2053, 0854cee5 to 2005); and the recent-quest varp 6230, twice as the stage moves (dcbee996 1572, 458c9b60 2047, 0854cee5 1999).
+  menus (`hidelocops`), which the shared scenes leave out; and the `busy` varbit (12393), on through the whole scene (dcbee996 1460-1578, 458c9b60
+  to 2053, 0854cee5 to 2005).
 - **Ours:** a chatbox the player closes comes back; a tablet or a teleport spell is refused while the scene plays
   (no public recording shows one tried); being moved by the server, a death or a logout stops it,
   and the player can tell the story again.

@@ -144,8 +144,6 @@ in a ritual (898, 904).
   shift a tile or two after the player (2229-2758).
 - Badden's "Well I came here and opened a portal..." (capture "Well, I came here...", 390) and Reen's
   post-quest "un-summoned" (capture "un- summoned").
-- The black mushroom crushed into a vial: Land of the Goblins keeps the Wiki's "...pour the juice into a
-  vial." (capture "...create some black dye.", 522, 532, 541).
 - Matthew's "*gulp*" line breaks after "*gulp*" as live does (2134); live's blank line between is
   dropped by the engine's chat layout.
 - Patrick's "Those gems on the demon's throne look valuable..." shows while The Golem's gems are still

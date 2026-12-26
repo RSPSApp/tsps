@@ -244,3 +244,41 @@ test("after Throne of Miscellania the Flower Girl's royal variant sells mixed fl
     if (coins < 15) assert.ok(lines.some((line) => /don't have enough money/.test(line ?? "")), JSON.stringify(lines));
   }
 });
+
+test("Aggie's fine for an insult is gone as she first answers, in her own talk and in three quests' copies", async (t) => {
+  // rsprox 232/03198 (world 367): "Oh, you like to call a witch names do you?" and the 20 coins at tick 1754, the box at 1759.
+  const I = core.ItemIdentifiers;
+  const { questNamed } = require("../plugins/quests/QuestRuntime");
+  const INSULT = "You mad old witch, you can't help me.", NAMES = "Oh, you like to call a witch names do you?";
+  const CAREFUL = "You should be careful about insulting a witch. You never know what shape you could wake up in.";
+  const box = (lost) => `Aggie waves her hands about, and you seem to ${lost}.`;
+  // [coins, pots of flour, coins after, pots after, the box, or null where she only warns]
+  const rows = [
+    [101, 1, 81, 1, box("be 20 coins poorer")], [100, 0, 95, 0, box("be five coins poorer")], [21, 0, 16, 0, box("be five coins poorer")],
+    [20, 1, 20, 0, box("have a pot of flour less")], [0, 2, 0, 1, box("have a pot of flour less")], [20, 0, 20, 0, null],
+  ];
+  for (const [quest, stage] of [[null, 0], ["Prince Ali Rescue", 20], ["Land of the Goblins", 34], ["One Small Favour", 20]]) {
+    for (const [coins, flour, coinsAfter, flourAfter, fine] of rows) {
+      const f = fixture(t), inventory = f.player.getInventory(), name = `${quest ?? "no quest"}, ${coins} coins, ${flour} flour`;
+      if (quest) questNamed(quest).setStage(f.player, stage);
+      if (coins) inventory.setItem(0, new core.Item(I.COINS, coins));
+      for (let i = 0; i < flour; i++) inventory.setItem(1 + i, new core.Item(I.POT_OF_FLOUR, 1));
+      const shown = [], sendMessage = f.player.sendMessage.bind(f.player);
+      const held = () => [inventory.getAmount(I.COINS), inventory.getAmount(I.POT_OF_FLOUR)];
+      f.player.sendMessage = (text, ...rest) => { shown.push([String(text), ...held()]); return sendMessage(text, ...rest); };
+      f.player.setLocation(new core.Location(3086, 3258));
+      await talk(f, core.NpcIdentifiers.AGGIE, new core.Location(3086, 3259));
+      await choose(f, INSULT);
+      for (let i = 0; i < 8 && f.player.getDialogueManager().getCurrent() && !options(f).length; i++) {
+        shown.push([f.player.getDialogueManager().getCurrent().getText?.(), ...held()]);
+        await resume(f);
+      }
+      const seen = (text) => shown.filter(([line]) => line === text).map(([, ...rest]) => rest);
+      assert.deepEqual(seen(INSULT), [[coins, flour]], `${name}: nothing gone yet at the insult: ${JSON.stringify(shown)}`);
+      assert.deepEqual(seen(NAMES), fine ? [[coinsAfter, flourAfter]] : [], `${name}: gone at her first reply: ${JSON.stringify(shown)}`);
+      if (fine) assert.ok(seen(fine).length > 0, `${name}: "${fine}": ${JSON.stringify(shown)}`);
+      else assert.deepEqual(seen(CAREFUL), [[coins, flour]], `${name}: only a warning: ${JSON.stringify(shown)}`);
+      assert.deepEqual(held(), [coinsAfter, flourAfter], `${name}: charged once`);
+    }
+  }
+});

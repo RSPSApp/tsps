@@ -16,6 +16,9 @@ const AchievementDiaries = require("../plugins/achievements/AchievementDiaries.p
 const DiaryData = require("../plugins/achievements/diaries/Data.AchievementDiaries");
 const DiaryProgress = require("../plugins/achievements/diaries/Progress.AchievementDiaries");
 const YanilleGrappleDiary = require("../plugins/achievements/diaries/ArdougneYanilleGrappleDiary.AchievementDiaries");
+const MithGrapple = require("../plugins/skills/agility/MithGrapple.Agility");
+
+MithGrapple.breakChance = 0; // no grapple breaks but where a test says so (catherby-grapple.test.cjs)
 
 /** Runs submitted tasks on demand instead of on the game loop. */
 const tasks = [];
@@ -64,6 +67,7 @@ const agilityApi = {
   onPlayerLogin: (handler) => hooks.login.push(handler),
   onPlayerProcess() {},
   onNpcInteraction: (name, actions) => { hooks.npcs[name] = actions; },
+  onNpcDialogueCondition() {},
   onCustomEvent: (name, handler) => { hooks.listeners[name] = handler; },
   emitCustomEvent: (name, payload) => {
     hooks.events.push({ name, payload });
@@ -338,10 +342,12 @@ for (const course of COURSES.filter((entry) => entry.countsLaps !== false)) {
     answerForm(LAP_FORMS[course.key]);
     const random = Math.random;
     if (LAP_ALWAYS_SUCCEEDS.has(course.key)) Math.random = () => 0;
+    MithGrapple.breakChance = 1; // never on Shayzien's course (Wiki)
     try {
       runLap(course, player);
     } finally {
       Math.random = random;
+      MithGrapple.breakChance = 0;
       answerForm(null);
     }
 
@@ -2627,6 +2633,16 @@ test("a mark of grace is rolled when a lap is completed, and lasts 10 minutes fo
   assert.deepEqual(marks[0].options, { goesGlobal: false, despawnDelay: 1000 });
   const { x, y, z } = { x: marks[0].position.getX(), y: marks[0].position.getY(), z: marks[0].position.getZ() };
   assert.ok(draynor.marks.tiles.some((tile) => tile[0] === x && tile[1] === y && tile[2] === z), "on one of the course's mark tiles");
+});
+
+test("a lap of the Gnome Stronghold or Barbarian Outpost course can leave a mark on its one tile (Wiki: since 8 May 2024)", () => {
+  for (const [key, level, at] of [["gnome", 1, [2486, 3421, 2]], ["barbarian", 35, [2532, 3547, 1]]]) {
+    const { marks, beforeLast } = lapWithMarkRolls(key, createPlayer(3200, 3200, 0, level), [0]);
+    assert.equal(beforeLast, 0, key);
+    assert.deepEqual(marks.map(({ position }) => [position.getX(), position.getY(), position.getZ()]), [at], key);
+    assert.deepEqual([0.24, 0.26].map((roll) => markCount(key, level + 19, [roll])), [1, 0], `${key}: one in four`);
+    assert.deepEqual([0.04, 0.06].map((roll) => markCount(key, level + 20, [roll])), [1, 0], `${key}: a fifth of it 20 levels over`);
+  }
 });
 
 test("every course's loot tracker source is the cache's entry for it (enum 4976)", () => {

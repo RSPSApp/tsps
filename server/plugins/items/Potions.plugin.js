@@ -69,10 +69,10 @@ const PRAYER_ENHANCE_INTERVAL_MS = 6 * 600;
 const AREA_MESSAGES = { "chambers-of-xeric": "You can only sip this potion while inside the Chambers of Xeric." };
 /**
  * Shared 60-second cycle that decays every temporary skill boost by one (Wiki), as a time on the
- * game-tick clock (boostClock). Not saved: ATTR_BOOST_CYCLE_LEFT carries it over a logout.
+ * game-tick clock (boostClock). Not saved: ATTR_BOOST_CYCLE_LEFT carries it to the next login.
  */
 const ATTR_BOOST_CYCLE = "potions:boost-cycle";
-/** The boost cycle's time left at logout, in whole 12-second segments (Wiki), 0: not running. */
+/** The boost cycle's time left as the save was made, in whole 15-second segments, 0: not running. */
 const ATTR_BOOST_CYCLE_LEFT = "potions:boost-cycle-left";
 /** The drain timer (4518) last sent while something was boosted; null once nothing is. */
 const ATTR_DRAIN_TIMER = "potions:drain-timer";
@@ -82,7 +82,7 @@ const ATTR_BOOST_CYCLE_PRESERVED = "potions:boost-cycle-preserved";
 const ATTR_PRESERVE_SINCE = "potions:preserve-since";
 /** The last time Preserve was on and past its 15-second warm-up: it still counts for 13 seconds after that. */
 const ATTR_PRESERVE_WARM_AT = "potions:preserve-warm-at";
-/** When the player logged out; timed effects are paused while offline. */
+/** When the save was made; timed effects are paused while offline. */
 const ATTR_PAUSED_AT = "potions:paused-at";
 const PERSISTED_ATTRIBUTES = [ATTR_STAMINA_END, ATTR_STAMINA_ACC, ATTR_STAMINA_WARNED, ATTR_DIVINE_STATE, ATTR_OVERLOAD_STATE, ATTR_MENAPHITE_STATE, ATTR_PRAYER_REGEN_STATE, ATTR_PRAYER_ENHANCE, ATTR_PAUSED_AT];
 
@@ -233,6 +233,25 @@ function restorePrayer(player, flat, percent) {
   const restored = Math.floor(flat + max * percent);
   const cap = Math.max(max, getCurrentLevel(player, Skill.PRAYER));
   getSkillManager(player).increaseCurrentLevel(Skill.PRAYER, restored, cap);
+}
+
+/**
+ * A dose that cures says so, diseased or not. One that leaves some of a stronger disease (Slash Bash's 75) gives "You feel
+ * slightly better." instead (rsprox.com e56637e7af85445dae01523129a7e314, revision 243: 75 -> 25 at tick 1829, and the
+ * cured lines with the next dose, tick 1836).
+ */
+function sanfewLines(player) {
+  const disease = { player, value: 0 };
+  pluginApi?.emitCustomEvent("disease:state", disease);
+  const cured = disease.value > SANFEW_DISEASE_CURE
+    ? [{ text: "You feel slightly better.", game: true }]
+    : [{ text: "You're cured from disease.", game: true }, "You've become immunised against disease."];
+  return ["You're temporarily immunised against poison.", ...cured];
+}
+
+/** The lines a potion sends before its drink line, read before its effect. */
+function leadLinesOf(potion, player) {
+  return typeof potion.leadLines === "function" ? potion.leadLines(player) : potion.leadLines ?? [];
 }
 
 /** Sanfew serum (Wiki): 4 + 30% to every stat, prayer 4 + 30% (32% with the bonus). */
@@ -591,10 +610,12 @@ const PRESERVE_DECAY_TICKS = (BOOST_DECAY_MS + PRESERVE_EXTENSION_MS) / TICK_MS;
 /** The overlay's timers go out every 25 ticks. */
 const SEND_TICKS = 25;
 /**
- * Wiki (Temporary skill boost): the boost cycle is five 12-second segments, and the one a logout
- * interrupts starts again at login (13 seconds in, then 48 seconds after logging in).
+ * Wiki (Temporary skill boost, since revision 15428644 of 2026-12-08; "five 12-second segments" before): the boost
+ * cycle is four 15-second segments, and the one a logout interrupts starts again at login (10 seconds in, then 60 seconds
+ * after logging in). So does live's: over a relog 65 ticks left became 75 (rsprox 234/03267 to 03276), 77 became 100
+ * (234/03270 to 03267) and 31 became 50 (227/01856 to 01863).
  */
-const BOOST_SEGMENT_TICKS = 20;
+const BOOST_SEGMENT_TICKS = 25;
 /**
  * Live drains boosts 25 ticks before the restore timer restores: in rsprox_transcripts/239/04288.txt
  * boosts drain at 925, 1025, 1125... and the restore timer reads 25 on each.
@@ -623,8 +644,8 @@ function sendBoostDrainTimer({ player, remaining: restoreLeft }) {
   // as the restore timer's first send so both stay on one grid; with none saved (a new player, an
   // older save) it starts where live drains, 25 ticks before the restore.
   if (!(Number(player.getAttribute(ATTR_BOOST_CYCLE)) > 0) && Number.isInteger(restoreLeft) && restoreLeft > 0) {
-    const saved = Number(player.getAttribute(ATTR_BOOST_CYCLE_LEFT));
-    const ticks = saved > 0 ? saved / TICK_MS
+    const saved = player.getAttribute(ATTR_BOOST_CYCLE_LEFT);
+    const ticks = Number.isFinite(saved) && saved > 0 ? Math.min(saved / TICK_MS, PRESERVE_DECAY_TICKS)
       : ((restoreLeft - DRAIN_BEFORE_RESTORE_TICKS + BOOST_DECAY_TICKS - 1) % BOOST_DECAY_TICKS) + 1;
     player.setAttribute(ATTR_BOOST_CYCLE, now + ticks * TICK_MS);
     player.setAttribute(ATTR_BOOST_CYCLE_LEFT, 0);
@@ -895,8 +916,9 @@ function registerPotion(definition) {
     sipped: definition.sipped ?? !definition.area,
     // A beverage (registerDrink): Bottomless Brew does not keep its doses. Potions with an area keep the perk.
     beverage: definition.beverage === true,
-    // Spam lines sent before the potion's own drink line (rsprox: the Sanfew serum's immunity lines).
-    leadLines: Array.isArray(definition.leadLines) ? definition.leadLines : [],
+    // Spam lines sent before the potion's own drink line (rsprox: the Sanfew serum's immunity lines), or a
+    // function (player) that picks them by what the dose is about to do.
+    leadLines: Array.isArray(definition.leadLines) || typeof definition.leadLines === "function" ? definition.leadLines : [],
     // Whether automatic vial smashing breaks what the last dose leaves.
     smashable: definition.smashable === true,
     // null: nothing is left once the last dose is drunk.
@@ -1703,7 +1725,7 @@ registerPotion({
   // 237 the game line "You're cured from disease." comes between them, diseased or not
   // (237/01149.txt, 241/900122.txt tick 1926); the newest is followed. The varp takes 50 off and
   // leaves -50 (231/03034.txt: 39 -> -11 -> -50), fifteen minutes of immunity (the Disease plugin).
-  leadLines: ["You're temporarily immunised against poison.", { text: "You're cured from disease.", game: true }, "You've become immunised against disease."],
+  leadLines: sanfewLines,
   chains: [
     doseChain("SANFEW_SERUM_4_", "SANFEW_SERUM_3_", "SANFEW_SERUM_2_", "SANFEW_SERUM_1_"),
     doseChain("SANFEW_SERUM_4__2", "SANFEW_SERUM_3__2", "SANFEW_SERUM_2__2", "SANFEW_SERUM_1__2"),
@@ -2358,7 +2380,7 @@ function handlePotionDrink(player, itemId, slot, preserveInterface = false) {
   const spam = (text) => player.getPacketSender().sendTypedMessage(ChatType.SPAM, text);
   // Any lead lines, then the potion's own line, then its effect's lines, then the doses left (rsprox: e.g.
   // "You drink some of your antivenom potion." / "It grants you immunity from poison.").
-  for (const lead of entry.potion.leadLines) {
+  for (const lead of leadLinesOf(entry.potion, player)) {
     if (lead?.game === true) player.sendMessage(lead.text);
     else spam(lead);
   }
@@ -2621,15 +2643,21 @@ function emptyVessel(event) {
   player.getPacketSender().sendTypedMessage(pluginApi.core.ChatType.SPAM, "You empty the vial.");
 }
 
-function pauseTimedEffects({ player }) {
-  player.setAttribute(ATTR_PAUSED_AT, Date.now());
-  // The boost cycle is kept in whole 12-second segments (Wiki); the one in progress starts again at
+/**
+ * "persistence:snapshot": every save, not only a logout's, holds the timed effects as paused when it was made, so the next
+ * login has the time left then, a server stop's (which logs nobody out) and a crash's last save included. The player's
+ * own effects run on: a stop that is called off has changed nothing.
+ */
+function pauseTimedEffects({ player, save }) {
+  // Still paused: a save made before the login has resumed them.
+  save.attributes[ATTR_PAUSED_AT] = player.getAttribute(ATTR_PAUSED_AT) ?? Date.now();
+  // The boost cycle is kept in whole 15-second segments (BOOST_SEGMENT_TICKS); the one in progress starts again at
   // login. One not armed again since the last login keeps the segment it was saved with.
   const cycle = Number(player.getAttribute(ATTR_BOOST_CYCLE));
   if (!(cycle > 0)) return;
   const left = cycle - boostClock();
   const segment = BOOST_SEGMENT_TICKS * TICK_MS;
-  player.setAttribute(ATTR_BOOST_CYCLE_LEFT, left > 0 ? Math.min(PRESERVE_DECAY_TICKS * TICK_MS, Math.ceil(left / segment) * segment) : 0);
+  save.attributes[ATTR_BOOST_CYCLE_LEFT] = left > 0 ? Math.min(PRESERVE_DECAY_TICKS * TICK_MS, Math.ceil(left / segment) * segment) : 0;
 }
 
 /** Shifts every running effect by the time spent offline, so a relog resumes it. */
@@ -2640,7 +2668,7 @@ function resumeTimedEffects({ player }) {
   // at login, not always 75 (rsprox_transcripts/233/00461.txt, 232/03154.txt, 230/00340.txt).
   player.setAttribute(ATTR_BOOST_CYCLE, null);
   player.setAttribute(ATTR_BOOST_CYCLE_PRESERVED, false);
-  const pausedAt = Number(player.getAttribute(ATTR_PAUSED_AT));
+  const pausedAt = player.getAttribute(ATTR_PAUSED_AT);
   player.setAttribute(ATTR_PAUSED_AT, null);
   if (!Number.isFinite(pausedAt) || pausedAt <= 0) return;
   const offline = Math.max(0, Date.now() - pausedAt);
@@ -2800,6 +2828,7 @@ module.exports = {
     };
   },
   countSip,
+  leadLinesOf,
   drinkRefusal,
   drinkPermissionRefusal,
   drinkCanUseRefusal,
@@ -2822,7 +2851,7 @@ module.exports = {
     api.persistAttribute(ATTR_BOOST_CYCLE_LEFT, 0);
     api.persistAttribute(ATTR_PRAYER_REGEN_STATE, null);
     api.persistAttribute(ATTR_DRAIN_TIMER, null);
-    api.onPlayerLogout(pauseTimedEffects);
+    api.onCustomEvent("persistence:snapshot", pauseTimedEffects);
     api.onPlayerLogout(cancelKegSway);
     api.onPlayerLogin(resumeTimedEffects);
     api.onPlayerLogin(resumePrayerRegenerationTimer);

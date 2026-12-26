@@ -1,7 +1,0 @@
-{
-  "item": "World, NPCs & transport/Doors, ladders & stairs",
-  "note": "2026-12-24, branch fix/coral-nursery-steps: the steps between the Great Conch (57904) and the Coral Nurseries (57903) go down and up on one click; they asked which way to climb and went nowhere (#10094). Landings and ticks are the shortest-path plugin's; no recording has the steps. Verified by server/tests/coral-nurseries.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/tests/coral-nurseries.test.cjs"
-  ]
-}

@@ -256,6 +256,19 @@ test("the Master Crafter's transcript has no hand-out step, so his sale and hood
   assert.equal(another.getInventory().contains(obj("skillcape_crafting_hood")), true);
 });
 
+test("only the eldest Master Crafter sells the Crafting cape; the two without one keep their own talk", () => {
+  // Wiki, Master Crafter: 5810 (eldest) wears and sells the cape, 5811 and 5812 do not. 5812 is the one Swan Song needs.
+  const { sellerVariant, sellerLine } = Sellers._test;
+  const definition = { getName: () => "Master Crafter" };
+  const buyer = player({ ninetyNines: ["CRAFTING"], coins: 99000 });
+  assert.equal(sellerVariant({ player: buyer, definition, npcId: 5810 }), "if-the-player-has-99-crafting");
+  for (const npcId of [5811, 5812]) {
+    assert.equal(sellerVariant({ player: buyer, definition, npcId }), null, String(npcId));
+    sellerLine({ player: buyer, definition, npcId, text: "Excellent! Wear that cape with pride my friend." });
+    assert.equal(buyer.getInventory().getAmount(core.ItemIdentifiers.COINS), 99000, String(npcId));
+  }
+});
+
 test("every skillcape master is named after an NPC in the active cache", () => {
   // Masters are found by cache name: rev 242 renamed the Melee combat and Woodsman tutors
   // (Captain Harlan, Wilfred), which left the Defence and Woodcutting capes unsold.

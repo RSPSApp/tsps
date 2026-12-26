@@ -8,6 +8,7 @@
  * your inventory and use it on the anvil."; without a hammer, "You need a hammer in order to
  * smith here."
  */
+const { holdsImcandoHammer } = require("../../items/Hammers");
 const Core = require("./Core.Smithing");
 const Data = require("./Data.Smithing");
 const Sessions = require("./Sessions.Smithing");
@@ -45,11 +46,7 @@ function inputSlot(inventory, id) {
 }
 
 function barbarianHammering(player) {
-  const ids = [Core.ItemIdentifiers.IMCANDO_HAMMER, Core.ItemIdentifiers.IMCANDO_HAMMER_OFF_HAND_];
-  const inventory = player.getInventory();
-  const wielded = [Core.Equipment.WEAPON_SLOT, Core.Equipment.SHIELD_SLOT].map(slot => player.getEquipment()?.get?.(slot)?.getId?.());
-  const imcando = ids.some(id => inventory.getAmount(id) > 0 || wielded.includes(id));
-  return animation(imcando ? "brut_human_smithing_imcando_hammer" : "brut_human_smithing");
+  return animation(holdsImcandoHammer(Core, player) ? "brut_human_smithing_imcando_hammer" : "brut_human_smithing");
 }
 
 function prepareOne(player, recipe, itemId, station) {

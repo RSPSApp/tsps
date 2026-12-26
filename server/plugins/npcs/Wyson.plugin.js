@@ -38,6 +38,7 @@ const NO_ROOM_MESSAGE = "You don't have enough inventory space.";
 const MEMBERS_WORLD_MESSAGE = "To use this item please login to a members' world.";
 const NEST_BOX_COUNT = "nest-box-count";
 const BANK_INTERFACE = 12;
+const DEPOSIT_BOX_INTERFACE = 192;
 const GRAND_EXCHANGE_INTERFACE = 465;
 const EXTRACT_REFUSAL = "You can only empty this in a bank or the Grand Exchange.";
 
@@ -206,7 +207,7 @@ function boxCount(item) {
 
 function canEmptyBoxes(player) {
   const open = player.getInterfaceId?.();
-  return open === BANK_INTERFACE || open === GRAND_EXCHANGE_INTERFACE;
+  return open === BANK_INTERFACE || open === DEPOSIT_BOX_INTERFACE || open === GRAND_EXCHANGE_INTERFACE;
 }
 
 function checkBox({ player, item }) {
@@ -253,7 +254,7 @@ module.exports = {
     for (const name of ["Nest box (seeds)", "Nest box (ring)", "Nest box (empty)"]) {
       api.onItemAction(name, { Check: checkBox, Extract: (event) => extractBox(api, event) });
     }
-    // The bank side panel's Extract is op 9 (param 595). Those clicks are not item actions.
+    // The bank side panel's and deposit box's Extract is op 9 (param 595). Those clicks are not item actions.
     // The Grand Exchange panel only offers Offer and Examine, so it has no op 9. Extract
     // while that interface is open is the inventory item action, which canEmptyBoxes allows.
     api.onCustomEvent(api.core.Bank.INVENTORY_OP_EVENT, extractFromBankPanel.bind(null, api));

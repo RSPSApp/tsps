@@ -1590,6 +1590,7 @@ module.exports = function registerPriestInPerilQuest(api) {
     scrollItemZoom: SCROLL_ITEM_ZOOM,
     scrollItemPosition: SCROLL_ITEM_POSITION,
     completionJingleId: COMPLETION_JINGLE,
+    completionJingleLengthMs: 9955,
     buildJournal,
     journalAsSent: true, // JOURNAL has live's own colour tags
     onReward: grantReward,

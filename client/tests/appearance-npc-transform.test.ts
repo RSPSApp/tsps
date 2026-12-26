@@ -117,3 +117,19 @@ const itemEncoded = encodePlayerAppearance({ gender: 1, pronouns: 1, colors: [0,
 assert.equal(decodeAppearanceBinary(itemEncoded)!.equipment[0], RUNE_FULL_HELM_ID,
     "a head item id still decodes next to high-numbered kits");
 console.log("body type B jaw and item appearance ranges passed");
+
+const motifEncoded = encodePlayerAppearance({
+    gender: 0, colors: [0, 0, 0, 0, 0], kits: [0, 1, 2, 3, 4, 5, 6],
+    equip: [-1, 25712, -1, 25721, ...new Array(10).fill(-1)],
+    customisations: [
+        { wearpos: 1, textures: [[0, 66], [1, 88]] },
+        { wearpos: 3, textures: [[0, 66], [1, 65]] },
+    ],
+}, "Motif", 3, 32, [9018, 9018, 9017, 9017, 9021, 9020, 9019]);
+const motifDecoded = decodeAppearanceBinary(motifEncoded)!;
+assert.equal(motifDecoded.name, "Motif");
+assert.deepEqual(motifDecoded.colorTextureOverrides[1]?.textures, [66, 88]);
+assert.deepEqual(motifDecoded.colorTextureOverrides[3]?.textures, [66, 65]);
+assert.equal(motifDecoded.equipment[1], 25712);
+assert.equal(motifDecoded.equipment[3], 25721);
+console.log("clan motif appearance customisation encode/decode passed");

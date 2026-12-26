@@ -239,6 +239,9 @@ function buildDrops(source, itemName) {
       { group: 'main', reasons, neutral: fixedChain && reasons.length ? 1 : 0,
         pool: inMain && (!chain || fixedChain) ? 'main' : null });
   });
+  // The sea snakes' herbs and seeds: another kill has coins in their place, which the main rows above count.
+  each(table.south_west_tile?.entries, entry => visit(entry, rateOf(entry), { group: 'conditional',
+    reasons: [`Only for a player standing on its south-west tile as it dies, in place of some of the ${plain(table.south_west_tile.in_place_of.name).toLowerCase()}.`] }));
   each(table.tertiary, entry => visit(entry, rateOf(entry), { group: 'tertiary' }));
   each(table.tertiary_groups, group => each(group.entries, entry => visit(entry, rateOf(entry),
     { group: 'tertiary', reasons: ['One reward is chosen from this extra reward roll.'] })));

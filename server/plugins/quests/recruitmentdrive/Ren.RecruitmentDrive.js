@@ -19,6 +19,7 @@ module.exports = function createRenRoom(api, course, ids) {
   const ANSWER_VARBIT = 666; // rd_templock_1
   const CLUES_VARBIT = 667; // rd_templock_2
   const LOCK = 285; // rd_combolock
+  const MAIN_MODAL = (161 << 16) | 16; // where the lock is mounted
   const LETTERS = [43, 44, 45, 46]; // rda, rdb, rdc, rdd
   const LEFT = [47, 49, 51, 53]; // rda_left ...
   const RIGHT = [48, 50, 52, 54]; // rda_right ...
@@ -41,7 +42,7 @@ module.exports = function createRenRoom(api, course, ids) {
   const VARBIT_BY_WORD = [1, 2, 3, 4, 6, 5];
   const CLUE_SETS = [FIRST_CLUES, SECOND_CLUES, FINAL_CLUES];
 
-  /** Player -> { word, letters } for the room. */
+  /** Player -> { word, letters, lock } for the room; `lock` while its window waits for the word (awaitAnswer). */
   const states = new WeakMap();
 
   function state(player) {
@@ -56,12 +57,24 @@ module.exports = function createRenRoom(api, course, ids) {
     const word = Math.floor((ids.random ?? Math.random)() * WORDS.length);
     states.set(player, { word, letters: [0, 0, 0, 0] });
     player.getPacketSender().sendVarbit(ANSWER_VARBIT, VARBIT_BY_WORD[word]);
-    course.say(player, [{ npc: NPC, text: course.lines(course.variant(V_ENTER))[0].text }], () => clueMenu(player));
+    course.speak(player, [{ npc: NPC, text: course.lines(course.variant(V_ENTER))[0].text }], () => clueMenu(player));
   }
 
   function clear(player) {
+    const lock = state(player)?.lock;
     states.delete(player);
-    if (player.getInterfaceId?.() === LOCK) player.getPacketSender().sendInterfaceRemoval();
+    lock?.end();
+  }
+
+  /** Takes the lock's window down, and only that when another box is up. */
+  function closeLock(player, replaced) {
+    const sender = player.getPacketSender();
+    if (!replaced) {
+      sender.closeInterface(LOCK);
+      return;
+    }
+    player.setInterfaceId(-1);
+    sender.closeSubInterface(MAIN_MODAL);
   }
 
   function clueText(player, set) {
@@ -81,7 +94,7 @@ module.exports = function createRenRoom(api, course, ids) {
       return;
     }
     const second = asked >= 1;
-    api.sendMultiChatboxPrompt(player, "Select an option",
+    course.ask(player, "Select an option",
       "Can I have the clue for the door?", () => sayClue(player, asked),
       second ? "Can I have the final clue?" : "Can I have a different clue?", () => {
         player.getPacketSender().sendVarbit(CLUES_VARBIT, asked + 1);
@@ -92,7 +105,7 @@ module.exports = function createRenRoom(api, course, ids) {
 
   function talk(event) {
     const { player } = event;
-    if (!course.inRoom(player, ROOM) || !state(player)) return false;
+    if (!course.inRoom(player, ROOM) || !state(player)) return course.refuse(event);
     if (course.isPassed(player, ROOM)) {
       course.say(player, [{ npc: NPC, text: doorLine(RIGHT_ID) }]);
       return true;
@@ -114,13 +127,20 @@ module.exports = function createRenRoom(api, course, ids) {
     LETTERS.forEach((child) => sender.sendString("A", uid(child)));
     sender.sendInterfaceScript(2524, [-1, -1]);
     sender.sendInterface(LOCK);
+    current.lock = course.talks.awaitAnswer(player, () => player.getInterfaceId() === LOCK, (replaced) => closeLock(player, replaced));
     return true;
+  }
+
+  /** The lock's state while it waits for the word. It is over once closed, once another box or window opens, or once anything takes the player away. */
+  function openLock(player) {
+    const current = course.inRoom(player, ROOM) ? state(player) : null;
+    return current?.lock?.goesOn() ? current : null;
   }
 
   function turn(event) {
     const { player, buttonId } = event;
-    const current = state(player);
-    if (!current || !course.inRoom(player, ROOM)) return false;
+    const current = openLock(player);
+    if (!current) return false;
     const child = buttonId & 0xffff;
     const dial = LEFT.includes(child) ? LEFT.indexOf(child) : RIGHT.indexOf(child);
     const step = LEFT.includes(child) ? 25 : 1;
@@ -132,10 +152,10 @@ module.exports = function createRenRoom(api, course, ids) {
 
   function enterCode(event) {
     const { player } = event;
-    const current = state(player);
-    if (!current || !course.inRoom(player, ROOM)) return false;
+    const current = openLock(player);
+    if (!current) return false;
     const entered = current.letters.map((letter) => String.fromCharCode(65 + letter)).join("");
-    player.getPacketSender().sendInterfaceRemoval();
+    current.lock.end();
     if (entered === WORDS[current.word]) {
       const count = course.passRoom(player, ROOM);
       course.say(player, [{ npc: NPC, text: doorLine(RIGHT_ID) }], () => {

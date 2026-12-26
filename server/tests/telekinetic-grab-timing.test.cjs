@@ -120,6 +120,7 @@ test('Telekinetic Grab takes the stack from its captured floor when another floo
         getPickupItem() { return this.getItem(); },
         getPosition: () => position,
         getPrivateArea: () => null,
+        getOwner: () => null,
         getState: () => undefined,
         isPendingRemoval: () => false,
     });

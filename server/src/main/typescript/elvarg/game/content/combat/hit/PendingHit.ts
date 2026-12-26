@@ -122,6 +122,8 @@ export class PendingHit {
      * MagicCombatMethod sets it: every other hit, a chinchompa's blast victims included, keeps true.
      */
     private primaryTarget = true;
+    /** False when content ruled out the spell's effect on this target ("magic:hit-effects"): no Blood spell line. */
+    private spellEffect = true;
     /**
      * What of this hit's landing was already sent at the cast, delayed to the impact: an Ancient spell sends
      * every victim's impact (or splash) graphic, block animation and sound on the cast tick.
@@ -272,6 +274,14 @@ export class PendingHit {
         return this.spell;
     }
     public getSpellContext(): SpellCastContext | null { return this.spellContext; }
+
+    public setSpellEffectApplied(applied: boolean): void {
+        this.spellEffect = applied;
+    }
+
+    public spellEffectApplied(): boolean {
+        return this.spellEffect;
+    }
 
     public setSpell(spell: CombatSpell | null): PendingHit {
         this.spell = spell;

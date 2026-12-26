@@ -26,9 +26,8 @@ done. Rewards, a repeat talk and a relog held, as did a logout in the fade after
   save is still at 0, and leave 2 or above alone.
 - **fixed** After completion, Alina (12644) and Noah (12646) still played the quest-start
   dialogue. They now leave the square at stage 8, once the tail is done.
-- **open** The tail fails only by distance: spotted at 1 tile or closer, too far past 14.
-  There is no line of sight or look-back. Recording 1637 has no failed tail, so the
-  rules are unchanged.
+- **fixed** The tail failed only by distance. The guard now looks back at his five stops and sees
+  a player who has not hidden, as [the tail](#the-tail) says.
 - **fixed** The delegation, the bag guard and the eavesdrop were camera moves plus chat,
   with scene directions as game messages. They are now fades with the captured actors and
   shots, the eavesdrop starts without a door click, and speakers the Wiki names by
@@ -43,6 +42,121 @@ done. Rewards, a repeat talk and a relog held, as did a logout in the fade after
 - **fixed** "Children of the Sun", "Plots and Plans" and "The Burning Sun" unlocked together
   at completion. They now unlock and play at the delegation, the tail and the cell.
 - **open** Itzla's word is spelled "Kuaini" as the Wiki has it; recording 1637 shows "Kuani".
+
+## Recordings
+
+Public recordings of the whole quest, all revision 243, normal worlds. The tick is the quest's start message.
+
+| Recording | Date | Quest starts | Completed |
+| --- | --- | --- | --- |
+| [fd0123f7](https://rsprox.com/recordings/fd0123f727c44940abd7bf4c72d526f0/?from=60&to=259#t110) | 2026-12-07 | 110 | 845 |
+| [236d4c27](https://rsprox.com/recordings/236d4c27653e4032adaf7adf2f71e6a5/?from=2010&to=2209#t2060) | 2026-12-08 | 2060 | 2734 |
+| [077a870d](https://rsprox.com/recordings/077a870d54774c10ab03f6426de8bc2b/?from=130&to=329#t179) | 2026-12-08 | 179 | 1055 |
+| [f5e4a7bb](https://rsprox.com/recordings/f5e4a7bbba4246a29e3d2f4bf6ca040d/?from=8290&to=8489#t8342) | 2026-12-01 | 8342 | 9238 |
+| [7c77a94f](https://rsprox.com/recordings/7c77a94f713d4a9aad27d4bf83d9b55a/?from=7950&to=8149#t8004) | 2026-12-14 | 8004 | 8984 |
+
+### Who stands where
+
+| NPC | Tile | Quest stages |
+| --- | --- | --- |
+| Alina, Noah | (3225, 3426), (3224, 3427) | 0-6 |
+| Sergeant Tobyn | (3211, 3437) | 6-14 |
+| Sergeant Tobyn | (3202, 3473, 2) | from 16, also after the quest |
+| Prince Itzla | (3204, 3473, 2) | 16-20 |
+| A bandit in the roof cell | (3201, 3470, 2), walking about | from 16, also after the quest |
+
+The stages are the cache's: NPCs 6770, 6772, 6780, 6781, 6782 and 6791 change with varbit 9632. King Roald, Aeonisig
+Raispher and two guards stand at x 3217 for the delegation's scene, and Tobyn stands at his post for the bag guard's.
+After the quest he is on the roof in rsprox.net 3220 (t11691-11695), where one who has been to Varlamore gets three lines, ending
+at "Glad to hear it."; that varbit 9650 decides this is inferred.
+
+The ten guards of the marking, stages 10 to 14. Two stand still; each of the others walks the five by five tiles round its post, as in
+all five recordings.
+
+| Guard | Post | |
+| --- | --- | --- |
+| Bandits 1 to 4 | (3208, 3422), (3222, 3430), (3244, 3429), (3237, 3427) | 1 stands facing east, 4 facing north |
+| Guards 5 to 10 | (3227, 3426), (3218, 3425), (3232, 3430), (3207, 3432), (3239, 3433), (3217, 3433) | all walk |
+
+### The tail
+
+Ticks count from the guard's first step (t206 in `fd0123f7`); the five complete tails have the same.
+
+| Stop | Tile | Arrives | Turns back | Walks on |
+| --- | --- | --- | --- | --- |
+| 1 | (3239, 3429) | 10 | 17, west | 25 |
+| 2 | (3243, 3412) | 43 | 50, north | 58 |
+| 3 | (3239, 3401) | 70 | 77, east | 85 |
+| 4 | (3243, 3389) | 105 | 112, west | 120 |
+| 5 | (3253, 3397) | 136 | 143, west | 151 |
+| Door | (3259, 3400) | 156 | stage 8 at 159 | |
+
+The player starts at (3226, 3428). `7c77a94f` fails twice: a tile from the walking guard (t8133), and in his view
+two tiles off as he looks back (t8225-8231). He turns to the player, says "Hey! What are you doing?" a tick later with "You
+failed to stay hidden from the guard." and a fade, and two ticks after that the player is at (3225, 3427) without him. The stage
+stays 6, and Alina's or Noah's talk starts the tail again.
+
+Ours, not recorded: how far he sees (10 tiles, as Carl in Sins of the Father) and that his view is the quarter he looks to (every
+recorded hiding place, 17 here and two more in rsprox.net 1637, is outside it or behind a wall); falling more than 14 tiles behind,
+which plays the same scene with the Wiki's message; and that a login, a death or a teleport during the tail, from its first tick, leaves
+it to Alina and Noah.
+
+Also ours: he walks through every NPC. Live's tail is a private copy of the map with some forty townspeople walking about in it, and
+in five recorded tails only a stray dog (2922) is ever in his way: he steps onto it both times without losing a tick (`f5e4a7bb`
+t8535, `077a870d` t378). What he does at a person is in no public recording found. Held up here, by a townsperson or December's
+Christmas crowd, he could end the tail for a player who did nothing wrong.
+
+### The marking
+
+A guard is marked from up to three tiles off, and the player does not walk up to him: from (3211, 3421) for the one at (3208, 3422) in
+`f5e4a7bb` (t8794), and at two tiles in `077a870d` (t649, t691), `7c77a94f` (t8598, t8638) and `f5e4a7bb` (t8823). The marked guard stays where he
+is and walks on from there (`fd0123f7` t532-537, `7c77a94f` t8611). Ours: that Unmark works from as far; no recording unmarks one.
+
+### The house and the cell
+
+- **The eavesdrop** (`fd0123f7` t367-419): the player walks to the window a tile a tick, whatever their run setting, from the scene's
+  first tick (t367-372). The shot from outside the window starts a tick into the scene, the one inside the room
+  comes with "You're late.", the first again with the player's last line, and the camera goes back as the player does. The house's
+  south wall is cut away with the shot inside (t377) until the scene ends, on this player's screen only. In all five recordings the song stops 23 ticks into the scene and starts again two ticks later.
+- **The delegation** (t135-204): two ticks into its fade the player is put at (3225, 3427), beside Alina and Noah, wherever they talked
+  (t137; from another tile in `f5e4a7bb` t8367 and `7c77a94f` t8028).
+- **The cell** (t657-778): three ticks in, the gate opens with sound 71 and Itzla is put at (3205, 3471), a tick later at
+  (3204, 3470). The player follows him in, a tile a tick: (3205, 3472), (3205, 3471), (3204, 3471) (t661-663, the same ticks of the scene in
+  all five recordings). The gate closes behind them at seven with sound 70. The one shot holds until the player is back on the roof, and the area's
+  song comes with the fade in (t781).
+- **The screen:** the delegation, the eavesdrop and the cell are cutscenes. The side tabs and the NPC and floor item menus go on the
+  scene's first dark tick (t137, t367, t657) and come back two ticks into the fade that ends it (t204, t419, t778). The arrest, the escort
+  and Itzla's leave only take the minimap.
+- **Clicks in a scene:** a walk click does nothing. Two players click the minimap as the eavesdrop begins (`fd0123f7` t366, `236d4c27`
+  t2307) and are walked to the window on the same ticks as the others. Ours, from no public recording: Escape, the run orb and the other
+  clicks that close a box do nothing either while a scene holds the player, from its fade to the tick it lets go, as in the server's
+  other quest scenes (`holdSceneClicks`). Also ours: a death, a teleport, a logout, or anything else on the server that closes the box ends the scene there: the player
+  has everything back and stays where that took them, no later step runs, and the talk does not come back.
+  A scene goes on only with its own talk or box up: another talk, a menu or a box that takes the chatbox ends it too, and stays up. One who
+  is in the cell when its scene ends early, or logs in on one of its four tiles at stage 18 or 20, is put at the landing (3203, 3474, 2); one
+  whom something else has moved, however near, is not.
+- **Taken away in a talk** (no public recording): a player whom a death or a teleport has, or whom anything else has put on another
+  tile, has left the talk and its scene. The next line, option or box of it closes the chat and does nothing else: no stage, no move, no
+  completion. The death or teleport keeps its own hold on them until it is done, and a tail that was only beginning is started again by
+  Alina or Noah.
+
+### Varbits by line
+
+| Varbit | Changes with | `fd0123f7` |
+| --- | --- | --- |
+| 9646 to 1 | "Bah! Boring! What about you, stranger?" | t104 |
+| 9632 to 12 | "Alright, I'll get to it." | t507 |
+| 9632 to 18 | "Excellent! Let's get started then." | t652 |
+| 9632 to 22 | three ticks into the fade of "Itzla departs.", as he goes | t829 |
+
+### Chat heads
+
+114 lines carry the animation the recordings send with them, all five alike (Noah's line after a failed tail is in `7c77a94f` only, twice).
+The number goes up with the rows a line fills, so Prince Itzla's "[player name]? Kuaini!" has 568 on two rows and 569 on three.
+Twelve of the lines differ from live's by commas or by "Kuaini", which live spells "Kuani"; they are the same lines of the same talks.
+The 23 other lines a player can be shown are in no public recording and keep the default head, but for "Alright, I'll be back soon.", which
+has the one another quest's recordings gave it. They are the answers about Varlamore, the refusals, the talk after the start, and Tobyn's
+reminder and his answer to a wrong guard.
 
 ## Runs
 

@@ -9,6 +9,7 @@ process.env.DISABLE_PLAYER_BOTS = '1';
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { before, after, test } = require('node:test');
+require('./helpers/clean-hook-log.cjs');
 require('../dist/Server').Server.installProductionPathResolver();
 const { CachePipeline } = require('../dist/game/cache/CachePipeline');
 const { PluginManager: PM } = require('../dist/plugins/PluginManager');
@@ -26,6 +27,7 @@ before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, '..'));
   PM.loadFromDirectory(path.resolve(__dirname, '../plugins'));
   core = PM.getCoreApi();
+  PM.createApi('ClockTowerCaptureTest').onCustomEvent('npc-dialogue:hook', (event) => watchHook?.(event));
   PM.emitServerStartup({});
   quest = QuestRuntime.getRegisteredQuests().find((q) => q.key === 'clock_tower');
   new (require('../dist/game/definition/loader/impl/GroundItemSpawnDefinitionLoader').GroundItemSpawnDefinitionLoader)().load();
@@ -43,6 +45,8 @@ const seq = (name) => core.CacheDefinitions.getSeqId(name);
 const I = () => core.ItemIdentifiers;
 const KOJO = () => npcId('brother_kojo');
 
+/** Set by a test that watches the quest's dialogue hook, after every plugin has answered it. */
+let watchHook = null;
 let nextIndex = 3400;
 function fixture(t, [x, y, z]) {
   const channel = { kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
@@ -65,7 +69,7 @@ function fixture(t, [x, y, z]) {
   const spawned = [];
   t.after(() => {
     for (const npc of spawned) core.World.getNpcs().remove(npc);
-    PM.emitPlayerLogout?.({ player: p });
+    PM.emitPlayerLogout({ player: p, username: p.getUsername() });
     p.setRegistered(false);
     core.World.getPlayers?.().remove?.(p);
     core.TaskManager.cancelTasks(p.getIndex());
@@ -184,9 +188,20 @@ const settle = (f, max = 16) => {
 
 // ----- Brother Kojo --------------------------------------------------------------------------------------------
 
+/** The head animations below are read from the recordings, not from the plugin's data. */
+const RECORDED_HEADS = 'the heads, line by line, of rsprox.com 36efc1fd9cb24b5da3ae15375a5dbe61 (ticks 202-239 and 799-806) and d26d02cf88f94aa1a61b1f17e6565043 (ticks 642-676 and 1239-1246)';
+const trackHeads = (t, f) => {
+  const heads = [];
+  const sender = f.p.getPacketSender();
+  const original = sender.sendInterfaceAnimation.bind(sender);
+  t.mock.method(sender, 'sendInterfaceAnimation', (uid, id) => { heads.push(id); return original(uid, id); });
+  return heads;
+};
+
 test('Kojo starts the quest: the recorded lines, his own head, and varp 10 0 -> 1 as "Well, I\'ll do my best." is continued (ticks 10796-10854)', async (t) => {
   const f = fixture(t, [2569, 3248, 0]);
   const kojo = f.npc(KOJO(), [2568, 3248, 0]);
+  const heads = trackHeads(t, f);
   await f.clickNpc(kojo, 1);
   let started = null;
   const lines = await f.talk([1], { onLine: (line) => { if (started === null && f.varp(VARP_COGQUEST) === 1) started = line[2]; } });
@@ -207,6 +222,7 @@ test('Kojo starts the quest: the recorded lines, his own head, and varp 10 0 -> 
     'the quest starts after the player\'s last line (tick 10849), before Kojo\'s warning');
   assert.equal(quest.getStage(f.p), 1);
   assert.equal(f.varp(VARP_COGQUEST), 1);
+  assert.deepEqual(heads, [588, 555, 610, 590, 555, 567, 570, 577, 588, 568], RECORDED_HEADS);
 });
 
 test('Kojo: "No." declines without starting (Wiki transcript)', async (t) => {
@@ -225,6 +241,9 @@ for (const [label, id, [lx, ly, lz], from, to, animName] of [
   ['the cellar ladder up (tick 10983)', 'ladder_from_cellar', [2566, 9642, 0], [2566, 9641, 0], [2566, 3241, 0], 'human_reachforladder'],
   ['the ladder by Brother Cedric down (tick 11040)', 'ladder_cellar', [2621, 3261, 0], [2621, 3260, 0], [2621, 9660, 0], 'human_pickupfloor'],
   ['the blue cog cell\'s ladder up (tick 11146)', 'ladder_from_cellar', [2572, 9631, 0], [2572, 9632, 0], [2572, 3232, 0], 'human_reachforladder'],
+  ['the blue cog cell\'s ladder up from its west side (rsprox.com 36efc1fd tick 489)', 'ladder_from_cellar', [2572, 9631, 0], [2571, 9631, 0], [2571, 3231, 0], 'human_reachforladder'],
+  ['the blue cog cell\'s ladder up from its south side (rsprox.com d26d02cf tick 920)', 'ladder_from_cellar', [2572, 9631, 0], [2572, 9630, 0], [2572, 3230, 0], 'human_reachforladder'],
+  ['the blue cog cell\'s ladder up from its east side (inferred)', 'ladder_from_cellar', [2572, 9631, 0], [2573, 9631, 0], [2573, 3231, 0], 'human_reachforladder'],
   ['the white cog room\'s ladder up (tick 11475)', 'ladder_from_cellar', [2575, 9655, 0], [2576, 9655, 0], [2576, 3255, 0], 'human_reachforladder'],
 ]) {
   test(`ladders: ${label}`, async (t) => {
@@ -239,6 +258,9 @@ for (const [label, id, [lx, ly, lz], from, to, animName] of [
 
 for (const [label, id, [lx, ly, lz], clickType, from, to] of [
   ['ground floor up (tick 11165)', 'spiralstairs', [2572, 3240, 0], 1, [2572, 3242, 0], [2571, 3241, 1]],
+  ['ground floor up from the east (rsprox.com 36efc1fd tick 522)', 'spiralstairs', [2572, 3240, 0], 1, [2573, 3242, 0], [2571, 3241, 1]],
+  ['ground floor up from the west (rsprox.com d26d02cf tick 1184)', 'spiralstairs', [2572, 3240, 0], 1, [2571, 3240, 0], [2571, 3241, 1]],
+  ['first floor down from the south (rsprox.com 36efc1fd tick 793)', 'spiralstairsmiddle', [2572, 3240, 1], 3, [2572, 3242, 1], [2572, 3242, 0]],
   ['first floor down (tick 11211)', 'spiralstairsmiddle', [2572, 3240, 1], 3, [2571, 3241, 1], [2572, 3242, 0]],
   ['first floor up (tick 11511)', 'spiralstairsmiddle', [2572, 3240, 1], 2, [2571, 3241, 1], [2571, 3241, 2]],
   ['top floor down (tick 11526)', 'spiralstairstop', [2572, 3241, 2], 1, [2571, 3241, 2], [2572, 3242, 1]],
@@ -247,13 +269,21 @@ for (const [label, id, [lx, ly, lz], clickType, from, to] of [
     const f = fixture(t, from);
     await f.clickLoc(locId(id), lx, ly, clickType);
     settle(f);
-    // tsps' staircases land beside where live does (the loc-teleport sync takes one tile as the same
-    // landing, docs/loc-teleports.md); the plane and the tower are what matter.
-    const [x2, y2, z2] = f.at();
-    assert.equal(z2, to[2]);
-    assert.ok(Math.max(Math.abs(x2 - to[0]), Math.abs(y2 - to[1])) <= 1, `${[x2, y2, z2]} next to ${to}`);
+    assert.deepEqual(f.at(), to);
   });
 }
+
+test('stairs: the first floor\'s Climb still asks which way, and both answers land as recorded', async (t) => {
+  for (const [answer, to] of [[1, [2571, 3241, 2]], [2, [2572, 3242, 0]]]) {
+    const f = fixture(t, [2571, 3241, 1]);
+    await f.clickLoc(locId('spiralstairsmiddle'), 2572, 3240, 1);
+    f.step(2);
+    assert.equal(core.MultiChatboxPrompt.getPending(f.p)?.options.length, 2);
+    await f.choose(answer);
+    settle(f);
+    assert.deepEqual(f.at(), to);
+  }
+});
 
 // ----- Cogs, spindles and the cellar -----------------------------------------------------------------------------
 
@@ -304,19 +334,21 @@ test('the black cog without water: the Wiki\'s red-hot box, and the cog stays', 
 test('the black cog with a bucket of water: the box, then the cog taken and the bucket emptied in its slot as it is continued (ticks 11288-11293)', async (t) => {
   const f = fixture(t, [2613, 9640, 0]);
   started(f, 3, (1 << 4) | (1 << 1));
-  f.give(I().LOBSTER); f.give(I().LOBSTER);
-  f.give(I().BUCKET_OF_WATER);
-  const bucketSlot = f.slot(I().BUCKET_OF_WATER);
+  const bucketSlot = 5; // the slots before it stay empty: the bucket must not move into them
+  f.p.getInventory().setItem(bucketSlot, new core.Item(I().BUCKET_OF_WATER, 1));
   spawn(I().BLACK_COG, 2613, 9639);
   await f.take(I().BLACK_COG, 2613, 9639);
   f.step(2);
   assert.deepEqual(f.read(), ['box', null, 'You pour water over the cog. It quickly cools down enough to take.']);
   assert.equal(f.amount(I().BLACK_COG), 0, 'not yet');
   assert.ok(ground(I().BLACK_COG, 2613, 9639), 'still on the floor while the box is up');
+  const continued = f.tick();
   await f.cont();
   f.step(2);
   assert.equal(f.amount(I().BLACK_COG), 1);
   assert.equal(f.p.getInventory().getItems()[bucketSlot]?.getId(), I().BUCKET, 'the empty bucket in the water\'s slot');
+  assert.equal(f.slot(I().BLACK_COG), 0, 'the cog in the first free slot');
+  assert.deepEqual(f.sounds(continued), [2582], 'pick2, once (tick 11293)');
   assert.equal(ground(I().BLACK_COG, 2613, 9639), null);
 
   f.place(2571, 9642, 0); // tick 11332
@@ -357,6 +389,7 @@ test('the rat cage: lever A up opens the cage gate (ticks 11405-11408); lever B 
   f.step(2);
   assert.ok(loc(locId('ctlevera'), 2591, 9661));
   assert.ok(loc(locId('ctratgatea'), 2595, 9657));
+  const leverB = f.tick() + 1;
   await f.clickLoc(locId('ctleverb'), 2593, 9661, 1);
   f.step(4);
   assert.ok(loc(locId('ctleverb2'), 2593, 9661));
@@ -364,6 +397,8 @@ test('the rat cage: lever A up opens the cage gate (ticks 11405-11408); lever B 
   await f.clickLoc(locId('ctleverb2'), 2593, 9661, 1);
   f.step(4);
   assert.ok(loc(locId('ctleverb'), 2593, 9661));
+  assert.deepEqual(f.anims(leverB), [seq('lever_switch_up_down'), seq('lever_switch_up_down')]);
+  assert.deepEqual(f.sounds(leverB), [], 'lever B is silent (rsprox.com b51d6217 ticks 21672 and 21679)');
 });
 
 test('the gate before the poison: "This door does not seem to be openable." (Wiki)', async (t) => {
@@ -405,7 +440,7 @@ test('the poisoned trough: four game messages, the rats walk over, die and come 
   f.place(2580, 9656, 0);
   await f.clickLoc(locId('ctratgatec'), 2579, 9656, 1);
   f.step(3);
-  assert.deepEqual(f.read(), ['box', null, 'The death throes of the rats seem to have shaken the door loose its hinges. You pick it up and go through.']);
+  assert.deepEqual(f.read(), ['box', null, 'The death throes of the rats seem to have shaken the door loose of its hinges. You pick it up and go through.']);
   const through = f.tick();
   await f.cont();
   f.step();
@@ -455,6 +490,7 @@ test('Kojo with all four cogs placed: the recorded lines, varp 10 5 -> 8 as the 
   const coins = f.amount(I().COINS);
   const fm = f.p.getSkillManager().getExperience(core.Skill.FIREMAKING);
   const from = f.tick();
+  const heads = trackHeads(t, f);
   await f.clickNpc(kojo, 1);
   let completedOn = null;
   const lines = await f.talk([], { onLine: (line) => { if (completedOn === null && f.varp(VARP_COGQUEST) === 8) completedOn = line[2]; } });
@@ -462,6 +498,7 @@ test('Kojo with all four cogs placed: the recorded lines, varp 10 5 -> 8 as the 
     "Really..? Wait, listen! Well done, well done! Yes yes yes, you've done it! You ARE clever!",
     'The townsfolk will all be able to know the correct time now! Thank you so much for all of your help! And as promised, here is your reward!']);
   assert.equal(completedOn, null, 'not while a line is up');
+  assert.deepEqual(heads, [567, 568, 569], RECORDED_HEADS);
   assert.equal(f.varp(VARP_COGQUEST), 8);
   assert.ok(quest.isComplete(f.p));
   assert.equal(f.amount(I().COINS) - coins, 500);
@@ -469,7 +506,8 @@ test('Kojo with all four cogs placed: the recorded lines, varp 10 5 -> 8 as the 
   const strings = f.since(from).filter((e) => e[1] === 'sendString').map((e) => e[2]);
   assert.ok(strings.includes('You have completed Clock Tower!'));
   for (const line of ['1 Quest Point', '1,000 Firemaking XP', '500 Coins']) assert.ok(strings.includes(line), line);
-  assert.ok(f.since(from).some((e) => e[1] === 'sendItemOnInterfaces' && e[3] === I().BLACK_COG), 'the black cog on the scroll');
+  assert.ok(f.since(from).some((e) => e[1] === 'sendItemOnInterfaces' && e[3] === I().BLACK_COG && e[4] === 400), 'the black cog on the scroll, at the recorded zoom');
+  assert.deepEqual(f.since(from).filter((e) => e[1] === 'sendJingle').map((e) => e.slice(2)), [[152, 6325]], 'the recorded jingle');
   assert.ok(f.since(from).some((e) => e[1] === 'sendInterfacePosition' && e[3] === 78 && e[4] === 125));
 
   // After the quest: Kojo's own line (Wiki), and no more cogs.
@@ -613,6 +651,304 @@ test('walking off: Kojo\'s start, the black cog\'s box and the gate\'s box close
   assert.ok(loc(locId('ctratgatec'), 2579, 9656));
 });
 
+/** What can happen to a player whose box is up; `left` is whether they are gone from its tile. */
+const INTERRUPTIONS = [
+  ['a teleport spell', (f) => core.TeleportHandler.teleport(f.p, new core.Location(3222, 3222, 0), core.TeleportType.NORMAL, false), 12],
+  ['being moved across the map', (f) => f.p.moveTo(new core.Location(3222, 3222, 0)), 2],
+  ['being moved one tile', (f) => f.p.moveTo(new core.Location(f.at()[0] + 1, f.at()[1], 0)), 2],
+  ['death', (f) => { f.p.setHitpoints(0); f.p.appendDeath(); }, 12],
+  ['logging out', (f) => { PM.emitPlayerLogout({ player: f.p, username: f.p.getUsername() }); f.p.setRegistered(false); }, 1],
+  ['a teleport tablet', async (f) => {
+    f.give(I().VARROCK_TELEPORT);
+    await f.send({ type: 'inventory_action', widgetId: 149 << 16, slot: f.slot(I().VARROCK_TELEPORT), itemId: I().VARROCK_TELEPORT, option: 'Break' });
+  }, 12],
+];
+
+/** What only shuts the box: the player is still there, and may click again. */
+const step1 = (f) => f.send({ type: 'move', worldX: f.at()[0] + 1, worldY: f.at()[1], modifierFlags: 0, run: false });
+const CLOSES = [
+  ['a one-tile walk', step1],
+  ['a walk across the room', (f) => f.send({ type: 'move', worldX: f.at()[0] + 3, worldY: f.at()[1], modifierFlags: 0, run: true })],
+  ['Escape', (f) => f.send({ type: 'interface_close' })],
+  ['the run orb', (f) => f.send({ type: 'varp_transmit', varpId: 173, value: f.p.isRunningReturn() ? 0 : 1 })],
+  ['an emote', (f) => f.send({ type: 'widget_action', widgetId: (216 << 16) | 2, groupId: 216, childId: 2, buttonNum: 1, slot: 2 })],
+];
+const sideTab = (f) => f.send({ type: 'widget_action', widgetId: (161 << 16) | 62, groupId: 161, childId: 62, buttonNum: 1 });
+
+for (const [label, interrupt, ticks = 2] of [...INTERRUPTIONS, ...CLOSES]) {
+  test(`${label} while the black cog's box is up: no cog, the water kept, the cog still on the floor`, async (t) => {
+    const f = fixture(t, [2613, 9640, 0]);
+    started(f, 3, (1 << 4) | (1 << 1));
+    f.give(I().BUCKET_OF_WATER);
+    spawn(I().BLACK_COG, 2613, 9639);
+    await f.take(I().BLACK_COG, 2613, 9639);
+    f.step(2);
+    assert.equal(f.read()?.[0], 'box');
+    await interrupt(f);
+    f.step(ticks);
+    await f.cont();
+    f.step(2);
+    assert.equal(f.read(), null, 'no box is left up');
+    assert.equal(f.amount(I().BLACK_COG), 0);
+    assert.equal(f.amount(I().BUCKET_OF_WATER), 1);
+    assert.equal(f.p.getAttribute(BITS) & 1, 0, 'not cooled');
+    assert.ok(ground(I().BLACK_COG, 2613, 9639));
+  });
+
+  for (const waiting of CLOSES.some(([name]) => name === label) ? [false] : [false, true]) test(`${label} ${waiting ? 'while the gate waits for another player\'s crossing' : 'while the gate\'s box is up'}: the gate stays shut and nobody is held`, async (t) => {
+    const f = fixture(t, [2580, 9656, 0]);
+    started(f, 4, 1 << 5);
+    await f.clickLoc(locId('ctratgatec'), 2579, 9656, 1);
+    f.step(3);
+    assert.equal(f.read()?.[0], 'box');
+    let other;
+    if (waiting) {
+      other = fixture(t, [2580, 9656, 0]);
+      started(other, 4, 1 << 5);
+      await other.clickLoc(locId('ctratgatec'), 2579, 9656, 1);
+      other.step(3);
+      await other.cont();
+      other.step();
+      assert.ok(loc(38848, 2579, 9656), 'the other player has it open');
+      await f.cont();
+      await interrupt(f);
+    } else {
+      await interrupt(f);
+      f.step(ticks);
+      await f.cont();
+    }
+    const left = f.at();
+    let opened = 0;
+    for (let i = 0; i < 8; i++) { other?.step(); f.step(); if (loc(38848, 2579, 9656)) opened++; }
+    assert.ok(waiting ? opened <= 2 : opened === 0, 'not opened for a player who is gone');
+    assert.ok(f.at()[0] >= 2579, `not through the gate: ${left} -> ${f.at()}`);
+    assert.equal(f.read(), null);
+    if (label !== 'death') assert.equal(f.p.getMovementQueue().isMovementBlocked(), false);
+    assert.ok(loc(locId('ctratgatec'), 2579, 9656), 'the gate is on its tile');
+  });
+}
+
+for (const [label, interrupt] of [...INTERRUPTIONS, ...CLOSES, ['a side tab', sideTab]]) {
+  test(`${label} as the wall or the gate swings, or on the ladder: shut again, and nobody is held`, async (t) => {
+    for (const [from, id, x, y, box] of [[[2576, 9631, 0], 'secretdoor2', 2575, 9631, false], [[2579, 9656, 0], 'ctratgatec', 2579, 9656, true],
+      [[2572, 9632, 0], 'ladder_from_cellar', 2572, 9631, false]]) {
+      const f = fixture(t, from);
+      started(f, 4, 1 << 5);
+      await f.clickLoc(locId(id), x, y, 1);
+      if (box) { f.step(2); assert.equal(f.read()?.[0], 'box'); await f.cont(); }
+      f.step();
+      await interrupt(f);
+      f.step(16);
+      assert.ok(loc(locId(id), x, y), `${id} is in place`);
+      assert.equal(f.p.getMovementQueue().isMovementBlocked(), false, id);
+      assert.equal(f.read(), null);
+    }
+  });
+}
+
+test('walking off while the gate waits for another player\'s crossing: not pulled through', async (t) => {
+  const a = fixture(t, [2580, 9656, 0]);
+  const b = fixture(t, [2580, 9656, 0]);
+  for (const f of [a, b]) {
+    started(f, 4, 1 << 5);
+    await f.clickLoc(locId('ctratgatec'), 2579, 9656, 1);
+    f.step(3);
+  }
+  await a.cont();
+  a.step();
+  await b.cont();
+  b.p.getMovementQueue().addFirstStep(new core.Location(2583, 9656, 0));
+  for (let i = 0; i < 8; i++) { b.step(); a.step(); }
+  assert.deepEqual(b.at(), [2583, 9656, 0]);
+  assert.ok(loc(locId('ctratgatec'), 2579, 9656));
+});
+
+test('the black cog\'s box continued without the water, or with a full pack: nothing is poured, the cog stays', async (t) => {
+  for (const [label, change, water] of [
+    ['the bucket gone', (f) => f.p.getInventory().deleteNumber(I().BUCKET_OF_WATER, 1), 0],
+    ['a full pack', (f) => f.give(I().LOBSTER, f.p.getInventory().getFreeSlots()), 1],
+  ]) {
+    const f = fixture(t, [2613, 9640, 0]);
+    started(f, 3, (1 << 4) | (1 << 1));
+    f.give(I().BUCKET_OF_WATER);
+    spawn(I().BLACK_COG, 2613, 9639);
+    await f.take(I().BLACK_COG, 2613, 9639);
+    f.step(2);
+    change(f);
+    await f.cont();
+    f.step(2);
+    assert.equal(f.amount(I().BLACK_COG), 0, label);
+    assert.equal(f.amount(I().BUCKET_OF_WATER), water, label);
+    assert.equal(f.p.getAttribute(BITS) & 1, 0, label);
+    assert.ok(ground(I().BLACK_COG, 2613, 9639), label);
+  }
+});
+
+test('every pick-up with a full pack: the item stays, nothing is spent and no stage moves', async (t) => {
+  for (const [id, x, y] of [[I().RED_COG, 2583, 9613], [I().BLUE_COG, 2574, 9633], [I().WHITE_COG, 2577, 9655],
+    [I().RAT_POISON, 2564, 9662], [I().BLACK_COG, 2613, 9639]]) {
+    const f = fixture(t, [x, y, 0]);
+    started(f, 3, 1 << 5);
+    f.give(I().BUCKET_OF_WATER);
+    f.give(I().LOBSTER, f.p.getInventory().getFreeSlots());
+    spawn(id, x, y);
+    const from = f.tick();
+    await f.take(id, x, y);
+    f.step(3);
+    assert.equal(f.amount(id), 0);
+    assert.ok(ground(id, x, y));
+    assert.equal(f.read(), null);
+    assert.equal(f.amount(I().BUCKET_OF_WATER), 1);
+    assert.equal(quest.getStage(f.p), 3);
+    assert.equal(f.p.getAttribute(BITS), 1 << 5);
+    assert.ok(f.messages(from).some((m) => /space/i.test(m)));
+  }
+});
+
+test('the reward with a full pack: the coins fall under the player, once', async (t) => {
+  const f = fixture(t, [2569, 3248, 0]);
+  started(f, 5, 0b11110 | 1);
+  f.give(I().LOBSTER, f.p.getInventory().getFreeSlots());
+  const kojo = f.npc(KOJO(), [2569, 3249, 0]);
+  await f.clickNpc(kojo, 1);
+  await f.talk();
+  assert.equal(quest.getStage(f.p), 6);
+  const coins = core.World.getItems().filter((item) => item.getItem().getId() === I().COINS
+    && item.getPosition().getX() === f.at()[0] && item.getPosition().getY() === f.at()[1]);
+  assert.deepEqual(coins.map((item) => item.getItem().getAmount()), [500]);
+  for (const item of coins) core.ItemOnGroundManager.deregister(item);
+});
+
+/** Kojo's three talks that change something, stopped at the line whose continue does it. */
+const KOJO_TALKS = [
+  ['the start', 0, [1], "Well, I'll do my best.", () => {}, (f) => quest.getStage(f.p) === 1 && f.varp(VARP_COGQUEST) === 1],
+  ['the finish', 5, [], 'The townsfolk', () => {}, (f) => quest.getStage(f.p) === 6 && f.amount(I().COINS) === 500],
+  ['the watch', 6, [], 'You can have this one!', (f) => { f.give(I().CHART); f.give(I().SEXTANT); }, (f) => f.amount(I().WATCH) === 1],
+];
+const toLastLine = async (t, [, stage, choices, last, setup], from = [2569, 3248, 0]) => {
+  const f = fixture(t, from);
+  if (stage) started(f, stage, 0b11110 | 1);
+  setup(f);
+  const kojo = f.npc(KOJO(), [2568, 3248, 0]);
+  await f.clickNpc(kojo, 1);
+  await f.talk([...choices], { stop: (line) => String(line[2]).startsWith(last) });
+  assert.ok(String(f.read()?.[2]).startsWith(last));
+  return { f, kojo };
+};
+const nothingHappened = (f, stage) => {
+  assert.equal(quest.getStage(f.p), stage);
+  assert.equal(f.amount(I().COINS), 0);
+  assert.equal(f.p.getSkillManager().getExperience(core.Skill.FIREMAKING), 0);
+  assert.equal(f.amount(I().WATCH), 0);
+  assert.equal(f.read(), null, 'no line is left up');
+  assert.equal(f.p.getPacketSender().getChatboxGroupId(), -1, 'nor its chatbox');
+  assert.equal(f.p.getInterfaceId() > 0, false, 'no scroll');
+};
+for (const talk of KOJO_TALKS) {
+  const [name, stage, choices, , , done] = talk;
+  for (const [label, interrupt, ticks = 2] of [...INTERRUPTIONS, ...CLOSES]) {
+    test(`Kojo, ${name}: ${label} before the last continue, and nothing happens`, async (t) => {
+      const { f, kojo } = await toLastLine(t, talk);
+      await interrupt(f);
+      f.step(ticks);
+      await f.cont();
+      await f.cont();
+      f.step(2);
+      nothingHappened(f, stage);
+      if (!CLOSES.some(([other]) => other === label)) return;
+      await f.clickNpc(kojo, 1);
+      await f.talk([...choices]);
+      assert.ok(done(f), 'and the talk can be had again');
+    });
+  }
+  test(`Kojo, ${name}: from any side or from his own tile, after a run-up, and with a side tab clicked, it goes through once`, async (t) => {
+    for (const from of [[2569, 3248, 0], [2568, 3248, 0], [2568, 3247, 0], [2571, 3250, 0], [2573, 3250, 0]]) {
+      const { f } = await toLastLine(t, talk, from);
+      await sideTab(f);
+      f.step();
+      const packet = { type: 'dialogue_continue', widgetId: f.p.getPacketSender().getChatboxGroupId() << 16, childIndex: -1 };
+      await f.send(packet);
+      await f.send(packet);
+      f.step(2);
+      assert.ok(done(f), `from ${from}`);
+      if (stage === 5) assert.equal(f.p.getSkillManager().getExperience(core.Skill.FIREMAKING), 1000, 'paid once');
+    }
+  });
+}
+
+/** Every talk of Kojo's: the stage, the options picked, what is carried. */
+const STALE_TALKS = [
+  ['the start, answered "Yes."', 0, [1]], ['the start, answered "No."', 0, [2]],
+  ['before any cog is placed', 1, []], ['after the first cog', 2, []], ['after the second cog', 3, []], ['after the third cog', 4, []],
+  ['the finish', 5, []], ['after the quest', 6, []], ['the watch', 6, [], ['CHART', 'SEXTANT']],
+];
+/** Steps until a line or a menu is up: ['menu'], the line, or null when the talk is over. */
+const onScreen = (f) => {
+  for (let i = 0; i < 8; i++) {
+    if (core.MultiChatboxPrompt.getPending(f.p)) return ['menu'];
+    if (f.read()) return f.read();
+    f.step();
+  }
+  return null;
+};
+for (const [name, stage, choices, items = []] of STALE_TALKS) for (const [label, interrupt, ticks = 2] of [...INTERRUPTIONS, ...CLOSES]) {
+  test(`Kojo, ${name}: ${label} at any line or menu, and nothing follows its continue`, async (t) => {
+    const hooks = [];
+    watchHook = (event) => { if (event.hook === 'quest:clock-tower:start') hooks.push(event.end === true); };
+    t.after(() => { watchHook = null; });
+    let depth = 0;
+    for (; ; depth++) {
+      const f = fixture(t, [2569, 3248, 0]);
+      if (stage) started(f, stage, 0b11110 | 1);
+      for (const item of items) f.give(I()[item]);
+      await f.clickNpc(f.npc(KOJO(), [2568, 3248, 0]), 1);
+      const picks = [...choices];
+      const answer = (line, group = f.p.getPacketSender().getChatboxGroupId()) => f.send(line[0] === 'menu'
+        ? { type: 'dialogue_continue', widgetId: core.MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex: picks.shift() }
+        : { type: 'dialogue_continue', widgetId: group << 16, childIndex: -1 });
+      let line = onScreen(f);
+      for (let i = 0; i < depth && line; i++) { await answer(line); line = onScreen(f); }
+      if (!line || line[0] === 'item' || quest.getStage(f.p) !== stage) break; // over, or its effect is already had
+      hooks.length = 0;
+      const what = `${label} at ${line[2] ?? 'the menu'}`;
+      const group = f.p.getPacketSender().getChatboxGroupId();
+      await interrupt(f);
+      f.step(ticks);
+      const opened = [];
+      const sender = f.p.getPacketSender();
+      for (const send of ['sendChatboxInterface', 'sendInterface']) {
+        const original = sender[send].bind(sender);
+        t.mock.method(sender, send, (id, ...rest) => { opened.push(id); return original(id, ...rest); });
+      }
+      await answer(line, group);
+      f.step(3);
+      assert.deepEqual(opened, [], `${what}: nothing opens`);
+      assert.equal(core.MultiChatboxPrompt.getPending(f.p) ?? null, null, `${what}: no menu`);
+      assert.ok(hooks.every((ended) => ended), `${what}: "Yes." starts nothing`);
+      nothingHappened(f, stage);
+    }
+    assert.ok(depth >= (stage === 4 ? 1 : 2), `${depth} lines`);
+  });
+}
+
+test('Kojo\'s watch with the chart or the sextant gone in mid-talk, taken away or dropped: no box and no watch', async (t) => {
+  const talk = KOJO_TALKS[2];
+  for (const name of ['CHART', 'SEXTANT']) {
+    const { f } = await toLastLine(t, talk);
+    f.p.getInventory().deleteNumber(I()[name], 1);
+    await f.cont();
+    f.step(2);
+    nothingHappened(f, 6);
+    const { f: g } = await toLastLine(t, talk);
+    await g.send({ type: 'inventory_action', widgetId: 149 << 16, itemId: I()[name], slot: g.slot(I()[name]), option: 'Drop', optionIndex: 5 });
+    g.step(2);
+    await g.cont();
+    g.step(2);
+    assert.equal(g.amount(I()[name]), 0, `${name} dropped`);
+    nothingHappened(g, 6);
+  }
+});
+
 test('the trough again after the poison, and before the quest, does nothing', async (t) => {
   const f = fixture(t, [2587, 9655, 0]);
   started(f, 4, 1 << 5);
@@ -647,6 +983,85 @@ test('the cage gate is the lever\'s: Open from outside stays shut, from inside i
   g.step(4);
   assert.ok(loc(locId('ctratgatea'), 2595, 9657));
   assert.ok(loc(locId('ctlevera'), 2591, 9661));
+});
+
+test('a bucket of water used on the black cog takes the cog its player sees, not another player\'s left on the same tile', async (t) => {
+  const manager = core.ItemOnGroundManager;
+  const onTile = () => core.World.getItems().filter((item) => item.getItem().getId() === I().BLACK_COG && !item.isPendingRemoval()
+    && item.getPosition().equals(new core.Location(2613, 9639, 0)));
+  for (const mode of [null, 'ironman']) {
+    for (const item of onTile()) manager.deregister(item);
+    const other = fixture(t, [2614, 9640, 0]);
+    const theirs = manager.registerLocation(other.p, new core.Item(I().BLACK_COG, 1), new core.Location(2613, 9639, 0), null, { public: true });
+    t.after(() => { if (onTile().includes(theirs)) manager.deregister(theirs); });
+    const f = fixture(t, [2613, 9640, 0]);
+    if (mode) PM.emitCustomEvent('ironman:set-mode', { player: f.p, mode });
+    started(f, 3, (1 << 4) | (1 << 1));
+    f.give(I().BUCKET_OF_WATER);
+    await pour(f);
+    f.step(2);
+    assert.deepEqual([f.read(), onTile()], [null, [theirs]], 'a cog the player can\'t see gets no box');
+
+    const free = spawnOver(theirs);
+    await pour(f);
+    f.step(2);
+    assert.deepEqual(f.read(), ['box', null, 'You pour water over the cog. It quickly cools down enough to take.']);
+    await f.cont();
+    f.step(2);
+    assert.deepEqual([f.amount(I().BLACK_COG), f.amount(I().BUCKET)], [1, 1]);
+    assert.deepEqual([onTile().includes(free), onTile().includes(theirs)], [false, true]);
+  }
+});
+/** The bucket of water used on the black cog on the floor. */
+const pour = (f) => f.send({ type: 'item_on_ground', itemId: I().BUCKET_OF_WATER, slot: f.slot(I().BUCKET_OF_WATER), widgetId: 149 << 16,
+  groundItemId: I().BLACK_COG, x: 2613, y: 9639 });
+/** The quest's own black cog, lying on the tile after `other`. */
+function spawnOver(other) {
+  const { ItemOnGround, State } = require('../dist/game/entity/impl/grounditem/ItemOnGround');
+  return core.ItemOnGroundManager.register(new ItemOnGround(State.SEEN_BY_EVERYONE, null, other.getPosition().clone(), new core.Item(I().BLACK_COG, 1), false, -1, null));
+}
+
+test('water used on the black cog from afar: walked to first, and answered as Take is', async (t) => {
+  const beyondWalls = [2583, 9614, 0], west = [2604, 9639, 0];
+  for (const [label, from, prepare, text] of [
+    ['no way to it', beyondWalls, (f) => started(f, 3, (1 << 4) | (1 << 1)), 'I can\'t reach that!'],
+    ['the quest not begun', west, () => {}, 'You must speak to Brother Kojo to begin this quest.'],
+    ['the quest finished', west, (f) => started(f, 6), 'You have already completed this quest.'],
+    ['another cog carried', west, (f) => { started(f, 3); f.give(I().RED_COG); }, 'The cogs are too heavy to carry more than one at a time.'],
+  ]) {
+    spawn(I().BLACK_COG, 2613, 9639);
+    const f = fixture(t, from);
+    prepare(f);
+    f.give(I().BUCKET_OF_WATER);
+    await pour(f);
+    f.step(15);
+    assert.deepEqual([f.read(), f.messages().at(-1), f.amount(I().BUCKET_OF_WATER)], [null, text, 1], label);
+  }
+  const f = fixture(t, west);
+  started(f, 3, (1 << 4) | (1 << 1));
+  f.give(I().BUCKET_OF_WATER);
+  await pour(f);
+  assert.deepEqual([f.read(), f.at()], [null, west], 'nothing yet where the click was made');
+  f.step(15);
+  assert.deepEqual([f.read()?.[2], f.at()], ['You pour water over the cog. It quickly cools down enough to take.', [2613, 9639, 0]]);
+});
+
+test('the clicked cog gone on the way to it: neither water nor Take turns to another on the tile', async (t) => {
+  const manager = core.ItemOnGroundManager;
+  for (const [label, use] of [['water', pour], ['Take', (f) => f.take(I().BLACK_COG, 2613, 9639)]]) {
+    const free = spawn(I().BLACK_COG, 2613, 9639);
+    const f = fixture(t, [2604, 9639, 0]);
+    started(f, 3, (1 << 4) | (1 << 1));
+    f.give(I().BUCKET_OF_WATER);
+    const own = manager.registerLocation(f.p, new core.Item(I().BLACK_COG, 1), new core.Location(2613, 9639, 0));
+    await use(f);
+    f.step(2);
+    assert.notDeepEqual(f.at(), [2613, 9639, 0], 'still on the way');
+    manager.deregister(own);
+    f.step(15);
+    assert.deepEqual([f.read(), f.amount(I().BUCKET_OF_WATER), f.amount(I().BLACK_COG)], [null, 1, 0], label);
+    assert.ok(core.World.getItems().includes(free), 'the spawn stays');
+  }
 });
 
 test('the black cog: smiths gloves (i) and a jug of water take the water branch (Black cog, Wiki); a cog another player took first is not handed out twice', async (t) => {
@@ -686,6 +1101,7 @@ test('Kojo\'s watch with a chart and a sextant: the recorded lines, then an item
   started(f, 6, 0b11111);
   f.give(I().CHART); f.give(I().SEXTANT);
   const kojo = f.npc(KOJO(), [2569, 3249, 0]);
+  const heads = trackHeads(t, f);
   await f.clickNpc(kojo, 1);
   let heldWhenShown = null;
   const lines = await f.talk([], { onLine: (line) => { if (line[0] === 'item') heldWhenShown = f.amount(I().WATCH); } });
@@ -700,6 +1116,7 @@ test('Kojo\'s watch with a chart and a sextant: the recorded lines, then an item
     ['npc', KOJO(), "You can have this one! It's the display model."],
     ['item', I().WATCH, 'Brother Kojo has given you a watch.'],
   ]);
+  assert.deepEqual(heads, [567, 567, 588, 610, 589, 591, 588, 567], 'the heads, line by line, of rsprox.net 2597 (revision 229.1, ticks 2736-2743)');
   assert.equal(heldWhenShown, 1, 'the watch is in the pack as the box opens');
   assert.equal(f.amount(I().WATCH), 1, 'one watch');
 
@@ -707,6 +1124,38 @@ test('Kojo\'s watch with a chart and a sextant: the recorded lines, then an item
   await f.clickNpc(kojo, 1);
   assert.deepEqual(texts(await f.talk()), ['Hello again Brother Kojo.', "Oh hello there traveller. You've done a grand job with the clock. It's just like new."]);
   assert.equal(f.amount(I().WATCH), 1);
+});
+
+/** Where a first watch can be, other than the pack: how it gets there. */
+const OWNED_WATCHES = {
+  'in the bank': (f) => f.p.getBank(0).setItem(0, new core.Item(I().WATCH, 1)),
+  'dropped on the ground': async (f) => {
+    f.give(I().WATCH);
+    await f.send({ type: 'inventory_action', widgetId: 149 << 16, itemId: I().WATCH, slot: f.slot(I().WATCH), option: 'Drop', optionIndex: 5 });
+    f.step(2);
+    assert.equal(core.ItemOnGroundManager.ownedBy(f.p.getUsername()).filter((item) => item.getItem().getId() === I().WATCH).length, 1);
+  },
+};
+for (const [where, put] of Object.entries(OWNED_WATCHES)) {
+  test(`Kojo gives no second watch with the first ${where}: his line from after the quest (Wiki: only if unowned)`, async (t) => {
+    const f = fixture(t, [2569, 3248, 0]);
+    started(f, 6, 0b11111);
+    f.give(I().CHART); f.give(I().SEXTANT);
+    await put(f);
+    await f.clickNpc(f.npc(KOJO(), [2569, 3249, 0]), 1);
+    assert.deepEqual(texts(await f.talk()), ['Hello again Brother Kojo.', "Oh hello there traveller. You've done a grand job with the clock. It's just like new."]);
+    assert.equal(f.amount(I().WATCH), 0);
+  });
+}
+
+test('Kojo gives no watch when one is banked or left on the ground in mid-talk', async (t) => {
+  for (const put of [OWNED_WATCHES['in the bank'], (f) => core.ItemOnGroundManager.registerLocation(f.p, new core.Item(I().WATCH, 1), f.p.getLocation().clone())]) {
+    const { f } = await toLastLine(t, KOJO_TALKS[2]);
+    put(f);
+    await f.cont();
+    f.step(2);
+    nothingHappened(f, 6);
+  }
 });
 
 test('Kojo\'s watch with a full pack: no box and no watch (ours, unrecorded)', async (t) => {

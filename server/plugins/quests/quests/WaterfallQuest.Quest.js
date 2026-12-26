@@ -1730,6 +1730,7 @@ module.exports = function registerWaterfallQuest(api) {
     completionValue: STAGE_COMPLETE,
     questPoints: 1,
     completionJingleId: 154,
+    completionJingleLengthMs: 5869,
     scrollTitle: "You have completed the Waterfall Quest!",
     xpRewards: [
       { skillId: Skill.STRENGTH.getIndex(), amount: STRENGTH_XP, label: "Strength" },

@@ -116,7 +116,7 @@ Ours:
 
 Brown and black feathers now work wherever another coloured feather does (Wiki, [Black feather](https://oldschool.runescape.wiki/w/Black_feather)).
 
-The buckets come from the two Aranei bucket dealers on Vampyrium (`server/plugins/npcs/AraneiBuckets.plugin.js`): Take gives one, Take-many fills the inventory, both offered once the player has talked to either dealer. The bloodwood trees and the engorged tree, the only source of the sap, are not implemented: they wait for a recording.
+The buckets come from the two Aranei bucket dealers on Vampyrium (`server/plugins/npcs/AraneiBuckets.plugin.js`): Take gives one, Take-many fills the inventory, both offered once the player has talked to either dealer. The sap comes from the [bloodwood trees](bloodwood-trees.md).
 
 `node --test tests/bloodwood-sap.test.cjs`.
 

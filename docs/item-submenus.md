@@ -1,9 +1,9 @@
 # Item submenus
 
 Some inventory options open a submenu: Xeric's talisman's Rub lists its five destinations,
-Kharedst's memoirs and the Book of the Dead list their five pages under Reminisce, and Drakan's
-medallion lists its four under Teleport. Picking an entry goes straight there; the bare option
-still asks where.
+Kharedst's memoirs and the Book of the Dead list their five pages under Reminisce, Drakan's
+medallion lists its four under Teleport, and the Giantsoul amulet's Rub lists its three lairs.
+Picking an entry goes straight there; the bare option still asks where.
 
 ## How a click arrives
 
@@ -34,5 +34,5 @@ still asks where.
   and (1257, 3564), Lookout (1582, 3530)); the plugin lands on one tile each.
 - A locked Xeric's Honour entry, or a memoirs page not yet added, does nothing here, as the worn
   option does; no capture shows live's reply.
-- The Giantsoul amulet (Rub > lair) has the same kind of submenu and still opens its menu from an
-  entry.
+- No capture has a click on one of the Giantsoul amulet's entries; it teleports as the worn option
+  of the same lair does.

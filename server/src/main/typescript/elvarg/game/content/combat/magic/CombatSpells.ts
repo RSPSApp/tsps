@@ -20,7 +20,7 @@ import { TeleBlock } from "./TeleBlock";
 import { CombatEffectSpell } from "./CombatEffectSpell";
 import { CombatNormalSpell, CombatNormalSpellOptions } from "./CombatNormalSpell";
 import { CombatSpell } from "./CombatSpell";
-import { Spell } from "./Spell";
+import { Spell, SpellCastContext } from "./Spell";
 import { World } from "../../../World";
 import { PluginManager } from "../../../../plugins/PluginManager";
 import { lazyRequire } from "../../../../util/LazyRequire";
@@ -77,8 +77,8 @@ class ChargeSpell extends Spell {
 /** A grasp's bind (Wiki): its chance (doubled by Mark of Darkness), length, and target graphics. */
 type GraspBind = { chance: number; ticks: number; bound: number; unbound: number };
 
-/** Grasp binds rolled at the cast, applied when each hit lands (first in, first out). */
-const pendingBinds = new WeakMap<Mobile, boolean[]>();
+/** Whom a grasp's roll binds, in its cast's own data until the hit lands: a hit that is dropped on its way takes it along. */
+const GRASP_BINDS = "arceuus:grasp-binds";
 
 /** Wiki (the Grasp and Demonbane spell pages): Arceuus combat spells cast in 5 ticks, as the other books' do. */
 class CombatArceuusSpell extends CombatNormalSpell {
@@ -108,17 +108,13 @@ class CombatArceuusSpell extends CombatNormalSpell {
         const marked = caster.isPlayer() && hasArceuusMark(caster);
         const binds = Math.random() * 100 < (marked ? grasp.chance * 2 : grasp.chance);
         target.performGraphic(Graphic.delayed(binds ? grasp.bound : grasp.unbound, GRASP_IMPACT_DELAY));
-        const queue = pendingBinds.get(target) ?? [];
-        queue.push(binds);
-        pendingBinds.set(target, queue);
+        if (binds) hit.getSpellContext()?.data.set(GRASP_BINDS, target);
     }
 
     /** The bind takes hold when the hit lands: its ticks, 1 against Ward of Arceuus. */
-    public finishCast(cast: Mobile, castOn: Mobile, accurate: boolean, damage: number): void {
+    public finishCast(cast: Mobile, castOn: Mobile, accurate: boolean, damage: number, context?: SpellCastContext | null): void {
         super.finishCast(cast, castOn, accurate, damage);
-        if (!this.grasp || !accurate) return;
-        const binds = pendingBinds.get(castOn)?.shift() ?? false;
-        if (!binds) return;
+        if (!this.grasp || !accurate || context?.data.get(GRASP_BINDS) !== castOn) return;
         const ticks = castOn.isPlayer() && hasArceuusWard(castOn) ? 1 : this.grasp.ticks;
         getCombatFactory().freeze(castOn, ticks * 0.6);
     }
@@ -1047,6 +1043,7 @@ export class CombatSpells {
 
     public static MAGIC_DART = new CombatNormalSpell({
         members: true,
+        projectileFollowsRoll: true, // White from a Slayer's staff (e), but green on a splash (SlayersStaff.plugin.js).
         castAnimation() {
             return new Animation(1576);
         },

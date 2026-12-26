@@ -7,6 +7,8 @@ const BEST_ATTRIBUTE = "leviathan:best-ticks";
 const DEATHS_ATTRIBUTE = 'leviathan:deaths';
 const AWAKENED_BEST_ATTRIBUTE = "leviathan:awakened-best-ticks";
 const MONSTER = "Leviathan, The";
+/** ForceMovement's directions. */
+const NORTH = 0, EAST = 1, SOUTH = 2, WEST = 3;
 let api, core, data, ids;
 
 function init(pluginApi) {
@@ -50,6 +52,22 @@ function tile(area, [x, y, z = 0]) {
 function sourceTile(area, at) {
   const [west, south] = corner(area);
   return [at.getX() - area.getBaseX() + west, at.getY() - area.getBaseY() + south, at.getZ()];
+}
+/**
+ * One tile over 30 client cycles, with seq 1114 and the player turned away from the boss: rsprox 227, 20 of 20. Five
+ * stood within 22.5 degrees of due north of its centre and face north, 15 further west face west; the other sides mirror those.
+ */
+function shove(player, [dx, dy], [x, y]) {
+  const [west, south] = [data.arena.centre[0] - x, data.arena.centre[1] - y];
+  const facing = Math.abs(west) > Math.abs(south) * Math.tan(Math.PI / 8) ? (west > 0 ? WEST : EAST) : south > 0 ? SOUTH : NORTH;
+  const { Animation, ForceMovement, Location } = core, from = player.getLocation().clone();
+  player.getCombat().reset();
+  player.moveTo(new Location(from.getX() + dx, from.getY() + dy, from.getZ()));
+  const slide = new ForceMovement(from, new Location(dx, dy), 0, 30, facing, ids.seqs.shoved);
+  player.setForceMovement(slide);
+  player.performAnimation(new Animation(ids.seqs.shoved));
+  // Not on the fight's clock: a kill on this tick stops that, and the player has to be let go.
+  later(1, () => { if (player.getForceMovement() === slide) player.setForceMovement(null); });
 }
 function later(ticks, action) {
   const { Task, TaskManager } = core;
@@ -171,7 +189,7 @@ function shadowSpell(spell) {
   return ["SHADOW_RUSH", "SHADOW_BURST", "SHADOW_BLITZ", "SHADOW_BARRAGE"].some(name =>
     core.CombatSpells[name].getSpell().spellId() === spell?.spellId?.());
 }
-module.exports = { init, random, pick, count, normalKills, MONSTER, location, tile, sourceTile, later, animate, graphic, tileGraphic, sound, areaSound, message, replaceLoc, damage, biteDamage, protectedFrom, projectile, tileProjectile,
+module.exports = { init, random, pick, count, normalKills, MONSTER, location, tile, sourceTile, later, animate, graphic, tileGraphic, sound, areaSound, message, replaceLoc, shove, damage, biteDamage, protectedFrom, projectile, tileProjectile,
   shadowSpell,
   INSIDE_ATTRIBUTE, KILLS_ATTRIBUTE, AWAKENED_KILLS_ATTRIBUTE, BEST_ATTRIBUTE, AWAKENED_BEST_ATTRIBUTE, DEATHS_ATTRIBUTE,
   get api() { return api; }, get core() { return core; }, get data() { return data; }, get ids() { return ids; } };

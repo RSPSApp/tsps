@@ -81,6 +81,9 @@ test("a recorded completion unlocks that holiday's previous tracks for its playe
   listeners["events:completion-recorded"]({ player, completion: "easter-2026" });
   assert.equal(unlocked.length, Holiday.tracksFor(1).length);
   assert.ok(unlocked.every((event) => event.player === player && event.silent === false));
+  unlocked = [];
+  listeners["events:completion-recorded"]({ player, completion: "halloween-2024" });
+  assert.equal(unlocked.length, Holiday.tracksFor(2).length);
 });
 
 test("an unknown completion or an event window opening unlocks nothing", () => {

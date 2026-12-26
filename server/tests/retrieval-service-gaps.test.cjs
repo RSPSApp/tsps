@@ -14,6 +14,7 @@ const { Player } = require("../dist/game/entity/impl/player/Player");
 const { AreaManager } = require("../dist/game/model/areas/AreaManager");
 const { PlayerDeathTask } = require("../dist/game/task/impl/PlayerDeath");
 const Runtime = require("../plugins/quests/QuestRuntime");
+const openDeathScreen = require("./helpers/death-screen.cjs");
 const UNSAFE_DEATH = "item-retrieval:unsafe-death";
 
 const WHIP = 4151, SHARK = 385, COINS = 995, BONES = 526, RUNE_SCIMITAR = 1333, DEATH_RUNE = 560;
@@ -316,6 +317,31 @@ const holding = (player) => Object.entries(lots()).filter(([, [key]]) => {
   return lotOf(items ?? [])[RUNE_SCIMITAR] > 0;
 }).map(([name]) => name);
 const ALL = () => Object.keys(lots());
+
+/** The line each told of its items with; the others have none on record. */
+const TOLD = {
+  Nex: "A magical chest has retrieved some of your items. You can collect them from it in the Ancient Prison.",
+  Zulrah: "Priestess Zul-Gwenwynig has retrieved some of your items. You can collect them from her at the pier in Zul-Andra.",
+  "The Nightmare": "Shura has retrieved some of your items. You can collect them from her in the Sisterhood Sanctuary.",
+  Vorkath: "Torfinn has retrieved some of your items. You can collect them from him in Rellekka.",
+  "Sins of the Father": "Veliaf has retrieved some of your items. You can collect them from him in the Icyene Graveyard.",
+  "Volcanic Mine": "Petrified Pete has retrieved some of your items. You can collect them from him on Fossil Island.",
+  "Tombs of Amascut": "A magical chest has retrieved some of your items. You can collect them from it in the Tombs of Amascut lobby.",
+  "Theatre of Blood": "A magical chest has retrieved some of your items. You can collect them from it outside the Theatre of Blood.",
+};
+
+test("the Items Kept on Death screen says what each service holds, and that another death loses it (rsprox 2222)", (t) => {
+  for (const [name, [key, value]] of Object.entries(lots())) {
+    const player = makePlayer(t, "none", LUMBRIDGE);
+    assert.equal(openDeathScreen(PM, player).message, "", "nothing held");
+    if (key === farmAttribute) Object.assign(farm(player), value);
+    else player.setAttribute(key, value);
+    assert.equal(openDeathScreen(PM, player).message, `${TOLD[name] ?? "You have items stored in an item retrieval service."}<br>If you <col=ffffff>die again</col> `
+      + "before collecting those items, they will be <col=ff0000>deleted</col>, and cannot be retrieved.", name);
+    die(player);
+    assert.equal(openDeathScreen(PM, player).message, "", `${name}: lost, as it said`);
+  }
+});
 
 for (const mode of ["none", "standard", "ultimate"]) {
   test(`an unsafe death anywhere loses what every service holds, mode "${mode}"`, (t) => {

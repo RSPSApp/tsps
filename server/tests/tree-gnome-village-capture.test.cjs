@@ -189,6 +189,21 @@ test("Bolren takes the first orb as 'You are brave...' is continued; bolren_got_
 test("the ceremony: Bolren takes the orbs at the chant box, the gnomes chant, the tree takes them, the scroll's lines (t2257-2320)", async (t) => {
   const f = actor(t, { stage: 8, items: [[I.ORBS_OF_PROTECTION, 1]] });
   const bolren = h.spawn(f, N.KING_BOLREN, BOLREN);
+  // Normal world, rev 243, b9e15fc81e874479a697afdb35598566 t1606–1676.
+  const sender = f.player.getPacketSender();
+  const heads = [], jingles = [], positions = [];
+  const animate = sender.sendInterfaceAnimation.bind(sender);
+  sender.sendInterfaceAnimation = (uid, seq) => {
+    if (uid === ((231 << 16) | 2) || uid === ((217 << 16) | 2)) heads.push(seq);
+    return animate(uid, seq);
+  };
+  const jingle = sender.sendJingle.bind(sender);
+  sender.sendJingle = (id, delay) => { jingles.push([id, delay]); return jingle(id, delay); };
+  const position = sender.sendInterfacePosition.bind(sender);
+  sender.sendInterfacePosition = (uid, x, y) => {
+    if (uid === ((153 << 16) | 5)) positions.push([x, y]);
+    return position(uid, x, y);
+  };
   const chanters = CHANTERS.map(([x, y]) => h.spawn(f, N.LOCAL_GNOME_2, [x, y, 0]));
   // They wander within a tile of their rows (242/912220); the ceremony binds them by spawn tile, so one tile off still chants.
   for (const npc of chanters) npc.setLocation(new h.core.Location(npc.getLocation().getX() - 1, npc.getLocation().getY(), 0));
@@ -218,6 +233,16 @@ test("the ceremony: Bolren takes the orbs at the chant box, the gnomes chant, th
   await h.continueLine(f);
   assert.equal(stage(f), 9);
   assert.equal(f.player.getInventory().getAmount(I.GNOME_AMULET), 1);
+  h.ticks(f, 2);
+  const models = f.calls.filter(c => c.name === "sendItemOnInterfaces" && c.args[0] === ((153 << 16) | 5));
+  const speech = f.calls.filter(c => c.name === "sendString" && [217, 231].includes(c.args[1] >>> 16) &&
+    (c.args[1] & 65535) === 6).map(c => c.args[0]);
+  assert.deepEqual({ heads, jingles, positions, models: models.map(c => c.args.slice(1)) }, {
+    heads: [588, 571, 567, 568, 568, 554, 589, 568, 567, 588, 569, 567, 570],
+    jingles: [[154, 5869]], positions: [[78, 128]], models: [[589, 400]],
+  });
+  assert.equal(speech[3], "Hooray, you're amazing. I didn't think it was possible<br>but you've saved us.");
+  assert.equal(speech.at(-1), "The tree has many other powers, some of which I<br>cannot reveal. As a friend of the gnome people, I can<br>now allow you to use the tree's magic to teleport to<br>other trees grown from related seeds.");
   assert.deepEqual(h.QuestRuntime.rewardLines(quest()).slice(1), ["2 Quest Points", "11,450 Attack XP", "Spirit Tree Access", "A Gnome Amulet"]);
 });
 

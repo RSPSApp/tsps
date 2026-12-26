@@ -483,6 +483,69 @@ for (const [how, go] of [["logs out", cox.logout], ["leaves the channel", async 
   });
 }
 
+// "No-one may join the party after the raid begins.": it begins with everyone in, and nobody comes in later.
+const ON_THE_WAY = "is still on their way in.";
+const STARTED = "The raid has already been started.";
+const told = (client, text) => client.lines.some((line) => line.includes(text));
+
+test("the raid begins with everyone in: Begin waits for whoever it is being built for", async (t) => {
+  const { party, clients: [leader, second, third] } = await partyOutside(t, 3);
+  t.after(() => { World.nextPlayerOrderShuffleCycle = 0; });
+  await enter(second, leader, third);
+  const { raid } = party;
+  await cox.press(leader, cox.Shared.INTERFACE.PARTY_TAB, 14);
+  await firstOption(leader);
+  assert.deepEqual([raid.stage, told(leader, ON_THE_WAY)], [cox.RaidState.STAGE.WAITING, true]);
+  cox.until(() => [leader, second, third].every((client) => inside(raid, client)));
+  await beginRaid(leader);
+  assert.deepEqual([raid.stage, raid.original.size, raid.scale], [cox.RaidState.STAGE.STARTED, 3, 3]);
+  cox.ticks(6);
+  assert.deepEqual(names(raid), nameOf(leader, second, third));
+});
+
+for (const [how, go] of [["logs out", cox.logout], ["leaves the channel", leaveChannel]]) {
+  test(`whoever the raid is being built for ${how}: the leader can begin without them`, async (t) => {
+    const { party, clients: [leader, second, third] } = await partyOutside(t, 3);
+    t.after(() => { World.nextPlayerOrderShuffleCycle = 0; });
+    await enter(second, leader, third);
+    await go(second);
+    await beginRaid(leader);
+    assert.deepEqual([party.raid.stage, told(leader, ON_THE_WAY)], [cox.RaidState.STAGE.STARTED, false]);
+    cox.ticks(6);
+    assert.deepEqual([names(party.raid), party.raid.original.size], [nameOf(leader, third), 2]);
+  });
+}
+
+test("a raid that has begun lets nobody in: not by the entrance, nor by a Reload from before", async (t) => {
+  const { party, clients: [reloader, second, third] } = await partyOutside(t, 3);
+  t.after(() => { World.nextPlayerOrderShuffleCycle = 0; });
+  const everyoneKicks = { ownerName: party.channelKey, channelName: "Raid", kickRank: KICKER, rankOf: () => GENERAL };
+  cox.Shared.api().emitCustomEvent("friends-chat:system-channel", { key: party.channelKey, channel: everyoneKicks });
+  await enter(reloader);
+  cox.ticks(6);
+  const { raid } = party;
+  const [steps] = cox.room(raid, "RAID_START").templateObjects(STEPS);
+  cox.place(reloader, cox.beside(raid, steps));
+  await cox.clickObject(reloader, steps, "Reload");
+  cox.until(() => reloader.player.getPacketSender().isChatboxInterface(OPTIONS));
+  // They are in the new raid 3 ticks later. By then the others have entered it, the lead has passed on and it has begun.
+  await reloader.connection.dispatch([{ type: "dialogue_continue", widgetId: (OPTIONS << 16) | 1, childIndex: 1 }]);
+  cox.ticks(1);
+  assert.equal(raid.destroyed, true, "reloaded");
+  await enter(third, second);
+  for (const client of [third, reloader]) await leaveChannel(client);
+  cox.ticks(1);
+  assert.equal(party.leader, second.name);
+  cox.Shared.api().emitCustomEvent("friends-chat:join", { player: reloader.player, owner: party.channelKey });
+  party.raid.start();
+  cox.ticks(6);
+  assert.deepEqual([names(party.raid), told(reloader, STARTED)], [nameOf(second), true]);
+  cox.Shared.api().emitCustomEvent("friends-chat:join", { player: third.player, owner: party.channelKey });
+  await clickEntrance(third);
+  cox.ticks(6);
+  assert.deepEqual([names(party.raid), told(third, STARTED)], [nameOf(second), true]);
+});
+
 test("a leader who logs out on the mountain with nobody inside takes the party with them", async (t) => {
   const { raid, party, clients: [leader, second] } = await cox.party(t, 2, { begin: false });
   raid.destroy("empty");

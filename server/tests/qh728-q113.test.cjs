@@ -125,7 +125,7 @@ function playerFixture(options = {}) {
     performAnimation(animation) { calls.push(['animation', animation?.getId?.()]); },
     sendMessage(text) { messages.push(text); },
     isRegistered: () => true,
-    getDialogueManager: () => ({ isActive: () => false, getCurrent: () => null, startDialogues() {}, reset() {} }),
+    getDialogueManager: () => ({ isActive: () => false, getOwner: () => undefined, getCurrent: () => null, startDialogues() {}, reset() {} }),
   };
 }
 
@@ -837,7 +837,9 @@ test('a start conversation that closes early still gives the camera back, once',
   const h = harness();
   const player = playerFixture({ attributes: { 'quest.points': 43 } });
   let active = true;
-  player.getDialogueManager = () => ({ isActive: () => active, getCurrent: () => null, startDialogues() {}, reset() {} });
+  const talk = {};
+  player.getDialogueManager = () => ({ isActive: () => active, getOwner: () => (active ? talk : undefined), getCurrent: () => null, startDialogues() {}, reset() {} });
+  player.getPacketSender().getChatboxOwner = () => (active ? talk : undefined);
   h.start(player);
   h.tick(3);
   assert.equal(player.calls.filter((call) => call[0] === 'camera-reset').length, 0, 'held while she talks');

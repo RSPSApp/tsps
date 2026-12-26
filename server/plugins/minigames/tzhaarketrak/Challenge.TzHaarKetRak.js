@@ -28,7 +28,7 @@ const CHALLENGE_ATTRIBUTE = "tzhaar-ket-rak:challenge";
 const DEFEATED_MESSAGE = "You have been defeated!";
 
 let ChallengeArea = null;
-let hooks = { lastJadDown() {}, completed() {}, failed() {}, refused() {} };
+let hooks = { lastJadDown() {}, completed() {}, failed() {}, owed: () => 0, refused() {} };
 
 /**
  * The tile beside the Jad's footprint nearest `from`: on its west or east side when `from` is
@@ -565,6 +565,13 @@ function leaveWorld({ player }) {
   if (challengeOf(player)) fail(player, { logout: true });
 }
 
+/** "persistence:window-items": a save has the TokKul that leaving now would pay, a server stop's too (no logout runs then). */
+function savedTokkul({ player, items }) {
+  const challenge = challengeOf(player);
+  const tokkul = challenge ? hooks.owed(player, challenge) : 0;
+  if (tokkul > 0) items.push(new Common.core.Item(Common.ids.objs.tokkul, tokkul));
+}
+
 function dealt({ player, target, hit }) {
   const challenge = challengeOf(player);
   // CombatType is a numeric enum: its reverse mapping gives the name.
@@ -582,6 +589,7 @@ function attach(api, handlers) {
   api.onObjectSecondClick(Common.ids.locs.exit, exitCave);
   api.onPlayerLogout(leaveWorld);
   api.onPlayerDisconnect(leaveWorld);
+  api.onCustomEvent("persistence:window-items", savedTokkul);
   api.onPlayerDealtDamage(dealt);
 }
 

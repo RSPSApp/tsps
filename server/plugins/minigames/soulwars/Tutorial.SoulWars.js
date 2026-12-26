@@ -258,6 +258,18 @@ function animate(mobile, id, delay = 0) {
   mobile.performAnimation(new Common.core.Animation(id, delay));
 }
 
+/**
+ * Ends what the player is playing. The tele-other (1816), the teleport cast (714) and the death
+ * (836) hold their last frame for 40 seconds, 23 seconds and over 6 minutes: until this, the client
+ * shows the player folded away (or dead) and withholds their every step, wherever they are moved.
+ * High priority, so a bone buried on the same tick doesn't replace it: the client would ignore the
+ * burying (827) under the held pose, and go on showing that.
+ */
+function endPose(player) {
+  const { Animation, Priority } = Common.core;
+  player.performAnimation(new Animation(-1, Priority.HIGH));
+}
+
 function graphic(mobile, id, delay = 0, height = 0) {
   mobile.performGraphic(new Common.core.Graphic(id, delay, height));
 }
@@ -387,6 +399,7 @@ function wear(player, slot, id) {
 function admissionChanged(player) {
   if (player.isRegistered?.() === false) return true;
   if (!restricted(player)) return false;
+  endPose(player);
   player.getMovementQueue?.().setBlockMovement?.(false);
   closeFade(player);
   player.sendMessage(Common.message("restricted"));
@@ -401,6 +414,7 @@ function enter(player) {
   for (const [name, value] of ARRIVAL_VARBITS) Common.varbit(player, name, value);
   area.enter(player);
   player.moveTo(area.at(tut().land));
+  endPose(player); // recorded [100], as they land
   wear(player, Common.core.Equipment?.CAPE_SLOT ?? 1, tut().items.cape);
   wear(player, tut().iconSlot, tut().items.icon);
   player.setRunEnergy?.(100);
@@ -656,8 +670,11 @@ function angryTalk(player, npc) {
         camera(player, "move", [2095, 5975], 475, RATE(1, 20));
         camera(player, "look", [2095, 5982], 225, RATE(1, 20));
       });
-      later(player, 19, () => player.moveTo(state.area.at(tut().redBaseWalk)));
-      later(player, 20, () => hintNomad(player, 13));
+      later(player, 19, () => player.moveTo(state.area.at(tut().redBaseWalk))); // recorded [317]
+      later(player, 20, () => {
+        endPose(player); // recorded [318]: out of sight until now, while the camera is on the avatar
+        hintNomad(player, 13);
+      });
       later(player, 25, () => {
         sender(player).sendCameraReset();
         openHud(player);
@@ -689,7 +706,7 @@ function redBaseTalk(player, npc) {
       });
       later(player, 9, () => {
         setStep(player, 14);
-        animate(player, -1);
+        endPose(player);
         player.setNpcTransformationId?.(tut().ghost);
         player.moveTo(state.area.at(tut().graveyard));
       });
@@ -741,6 +758,7 @@ function cleanUp(player) {
   states.delete(player);
   despawn(state.imp);
   if (!finished(player)) setStep(player, 0);
+  endPose(player); // left in the middle of a scene
   player.setNpcTransformationId?.(-1);
   player.getInventory().delete(tut().items.fragment, player.getInventory().getAmount(tut().items.fragment));
   const capeSlot = Common.core.Equipment?.CAPE_SLOT ?? 1;

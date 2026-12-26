@@ -16,6 +16,7 @@ const OFFERS = "grand-exchange-offers";
 const BONES = 536;
 const LOBBY = [3141, 3637, 1];
 const OUTSIDE = [3165, 3487, 0];
+const PRISON_WAY_IN = 20; // ticks: the first time under the title "Ghorrock Prison"
 
 before(async () => {
   await h.setup([[3141, 3635], [3366, 3270], [3165, 3487], [2997, 3373], [3036, 6123], [2475, 4940], [2926, 10353], [3510, 2971], [3105, 9250], [1426, 2919], [1446, 9338]]);
@@ -226,7 +227,7 @@ test("Ghorrock Prison: shut from the cell, through a relog, until its chest give
   setStage(f, "desert_treasure_ii", 7);
   f.player.setAttribute("desert-treasure-ii:sucellus-captain-accepted", true);
   await f.connection.dispatch([{ type: "object_option", id: 49513, x: 2926, y: 10354, clickType: 1 }]);
-  h.ticks(f, 6);
+  h.ticks(f, PRISON_WAY_IN);
   const area = f.player.getPrivateArea();
   assert.match(area.getName(), /Ghorrock Prison/);
   f.player.needsPlacement = false;
@@ -337,7 +338,7 @@ for (const delay of [1, 2]) {
     setStage(f, "desert_treasure_ii", 7);
     f.player.setAttribute("desert-treasure-ii:sucellus-captain-accepted", true);
     await f.connection.dispatch([{ type: "object_option", id: 49513, x: 2926, y: 10354, clickType: 1 }]);
-    h.ticks(f, 6);
+    h.ticks(f, PRISON_WAY_IN);
     f.player.needsPlacement = false;
     f.player.moveTo(f.player.getPrivateArea().tile(40, 12, 2));
     h.ticks(f, delay);
@@ -393,7 +394,7 @@ const CELLS = {
       setStage(f, "desert_treasure_ii", 7);
       f.player.setAttribute("desert-treasure-ii:sucellus-captain-accepted", true);
       await f.connection.dispatch([{ type: "object_option", id: 49513, x: 2926, y: 10354, clickType: 1 }]);
-      h.ticks(f, 6);
+      h.ticks(f, PRISON_WAY_IN);
       f.player.needsPlacement = false;
       f.player.moveTo(f.player.getPrivateArea().tile(40, 12, 2));
       h.tick(f);

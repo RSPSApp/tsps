@@ -43,6 +43,7 @@ const HEAL_HEIGHT = 92;
 const SPLASH_HEIGHT = 124;
 const PROJECTILE = { START: 51, BASE: 46, PER_TILE: 10, START_HEIGHT: 23, END_HEIGHT: 15, ANGLE: 16, PROGRESS: 64 };
 
+const BankCharges = require("./BankCharges");
 const { definePoweredStaff, restricted, plainAmount, takePlain, PRESET_TEXT, ticksFor, hitDelayFor } = require("./PoweredStaff");
 
 let core = null;
@@ -284,6 +285,12 @@ function uncharge({ player, item }) {
   return true;
 }
 
+const BANK_CHARGES = {
+  group: 4348, attribute: "bank-charges:sanguinesti-staff", max: MAX_CHARGES,
+  materials: [["BLOOD_RUNE", BLOOD_RUNES_PER_CHARGE]],
+  read: chargesOf, write: (item, charges, player) => setCharges(player, item, charges),
+};
+
 module.exports = {
   name: "SanguinestiStaff",
   description: "Adds the Sanguinesti staff: its built-in spell with its projectile and graphics, blood rune charging, uncharging and the chance to heal the caster.",
@@ -298,6 +305,7 @@ module.exports = {
     api.onItemAction("Holy sanguinesti staff", { Check: checkCharges, Charge: chargeOption, Uncharge: uncharge });
     api.onItemAction("Holy sanguinesti staff (uncharged)", { Charge: chargeOption });
     api.onItemOnItem(chargeStaff, { noted: false });
+    BankCharges.register(api, BANK_CHARGES);
     api.onCanEquip(refuseUnchargedWield);
     api.onCombatHitResolved(onHitResolved);
     api.registerCombatMethodResolver(staff.resolver);

@@ -9,11 +9,13 @@ const h = require("./quest-capture-harness.cjs");
 const Q = "quest.the_blood_moon_rises.";
 const SMALL = 33744, LARGE = 33745, SCROLL = 33746, EMBLEM = 33732;
 const WEST = [61656, [2344, 7372]], EAST = [61657, [2350, 7372]], FIREPLACE = [61662, [2346, 7372]];
+/** Where the hands lie, and an open tile beside each. */
+const SHELVES = { id: 61752, at: [2323, 7386], from: [2324, 7386, 0] }, CRATE = { id: 61751, at: [2466, 7370], from: [2467, 7370, 0] };
 const CLOCK = 963, MAP = 964, BIG = 10, BIG_BACK = 11, SMALL_ON = 14, SMALL_BACK = 15;
 
 before(async () => {
   h.key = "the_blood_moon_rises";
-  await h.setup([[2346, 7371]], { definitions: true });
+  await h.setup([[2346, 7371], [2323, 7386], [2466, 7370]], { definitions: true });
 });
 after(() => h.teardown());
 
@@ -69,6 +71,26 @@ test("both clocks are fitted, set and open the fireplace", async (t) => {
   await h.clickObject(f, ...FIREPLACE);
   await h.choose(f, "Search the fireplace.");
   assert.equal(has(f, EMBLEM), 1);
+});
+
+test("each hand is found in its own room and fits only its own clock", async (t) => {
+  const f = h.actor(t, { at: SHELVES.from, stage: 40, items: [], attributes: { [`${Q}castle-native-stage`]: 71 } });
+  await h.clickObject(f, SHELVES.id, SHELVES.at);
+  assert.equal(has(f, SMALL), 1);
+  f.player.moveTo(new h.core.Location(...CRATE.from));
+  h.tick(f);
+  await h.clickObject(f, CRATE.id, CRATE.at);
+  assert.equal(has(f, LARGE), 1);
+
+  f.player.moveTo(new h.core.Location(2346, 7371, 0));
+  h.tick(f);
+  for (const [[objectId, [x, y]], itemId] of [[WEST, LARGE], [EAST, SMALL]]) {
+    await h.dispatch(f, { type: "item_on_object", itemId, slot: itemId === SMALL ? 0 : 1, widgetId: h.core.Inventory.INTERFACE_ID, objectId, x, y });
+    h.ticks(f, 10);
+    assert.equal(has(f, itemId), 1, "the wrong hand stays in the pack");
+  }
+  assert.equal(f.player.getAttribute(`${Q}castle-clocks`)?.west?.installed ?? false, false);
+  assert.equal(f.player.getAttribute(`${Q}castle-clocks`)?.east?.installed ?? false, false);
 });
 
 test("clocks set before this change still open the fireplace, and the map can be read", async (t) => {

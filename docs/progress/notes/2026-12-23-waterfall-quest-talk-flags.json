@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Waterfall Quest",
-  "note": "2026-12-23, branch fix/waterfall-quest-rsprox-parity: Hudon's talk moves Waterfall Quest on as he says he's fine alone, and Gerald's and Golrie's varbits (9108, 9110) are set as Gerald names Hadley and as Golrie gives the pebble away, as in public rsprox.com recording 885e3d5b (rev 243). A talk with Gerald cut short is offered again. Verified by server/tests/waterfall-quest-rsprox-parity.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/WaterfallQuest.Quest.js",
-    "server/tests/waterfall-quest-rsprox-parity.test.cjs"
-  ]
-}

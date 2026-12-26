@@ -8,6 +8,7 @@
  *
  * Shops plug in through custom events (the shop owns its currencies and descriptions):
  * - "omnishop:open" { player, shop } opens a shop by its DB row name (`mixology_rewards`).
+ * - "omnishop:drawn" { player, shop }: the interface and its events have just been sent.
  * - "omnishop:currency" { player, shop, currency, itemId, balance, set }: a currency's owner
  *   answers with `balance` and a `set(value)` function. A currency with no obj has no other
  *   source; one with an obj is that item in the inventory unless its owner claims it. A mixed
@@ -265,6 +266,7 @@ function openShop(player, name) {
   sender.sendInterfaceFlagsRange(component(COMPONENT.SIDE_ITEMS), 0, INVENTORY_SIZE,
     EVENT.OP1_TO_OP6 | EVENT.OP10 | EVENT.DEPTH1 | EVENT.DRAG_TARGET);
   sender.sendInterfaceFlagsRange(component(COMPONENT.SIDE_INFO), 0, 0, 1 << 1);
+  pluginApi.emitCustomEvent("omnishop:drawn", { player, shop: shop.name });
   return true;
 }
 

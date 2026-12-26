@@ -420,7 +420,7 @@ The clean capture's own sounds, by id (all sent through `Shared.sound`/`Shared.a
 - The roll happens before the wave, so the intermission screen shows it (capture).
 - Sunfire fanatic pieces have duplicate protection: a piece the player has had fewest of comes first, counted once the wave is cleared (attribute `colosseum:fanatic-pieces`).
 - Wave 12 adds Dizana's quiver (uncharged) and rolls Smol Heredit at 1/200. The pet goes through the Pets plugin's `npc-drops:roll`, which now knows Smol Heredit (follower 12857).
-- Left out: the Varlamore token on wave 3 (the Wiki gives its rate as "varies").
+- Wave 3 adds a Varlamore token for a player wearing a partyhat when its loot is rolled ([varlamore-tokens.md](varlamore-tokens.md)).
 - Values are the items' GE prices (`item-prices.json`). The capture's 80 splinters at 30,560 is 382 each.
 
 **The chest** (Wiki and RSProx):

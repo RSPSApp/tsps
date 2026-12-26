@@ -36,6 +36,8 @@ function eligible(player, task) {
     && (!["CHINCHOMPA","CARNIVOROUS_CHINCHOMPA","EMBERTAILED_JERBOA"].includes(task.npc) || C.questComplete(player,"eagles_peak"))
     && (task.npc !== "SWAMP_LIZARD" || C.questComplete(player,"priest_in_peril"))
     && (task.npc !== "HERBIBOAR" || C.questComplete(player,"bone_voyage") && player.getSkillManager().getMaxLevel(H.core.Skill.HERBLORE) >= 31)
+    // Wiki (Hunters' Rumours): the goats ask for the quest and for the Sailing level that reaches Wyrmscraig.
+    && (task.npc !== "WYRMSCRAIG_GOAT" || C.questComplete(player,"sheep_herder") && player.getSkillManager().getMaxLevel(H.core.Skill.SAILING) >= 62)
     && (Number.isInteger(N[task.npc]) || task.npc === "RAZOR_BACKED_KEBBIT");
 }
 // The six hunters' first names, in masters() order. They sign the status message ("Aco was the source of the rumour.").
@@ -72,7 +74,9 @@ function say(player, npcId, text) {
 }
 function target(task) {
   const part = H.core.ItemDefinition.forId(H.core.ItemIdentifiers[task.part]).getName();
-  return { creature: task.name.toLowerCase(), part: partPhrase(part) };
+  // Only the goat has a proper name in it (Transcript:Guild Hunter Teco: "a slightly different Wyrmscraig goat").
+  const creature = task.npc === "WYRMSCRAIG_GOAT" ? task.name : task.name.toLowerCase();
+  return { creature, part: partPhrase(part) };
 }
 /** "Rumour" on a guild hunter: hand in a found part (the next click offers another), else offer or remind. */
 function assign(player, index, npcId = masters()[index][0]) {
@@ -199,7 +203,7 @@ function rollPart({player,npcId,method,creature}) {
   const part=H.core.ItemIdentifiers[task.part],I=H.core.ItemIdentifiers;
   if(tasks.some(t=>player.getInventory().contains(I[t.part])))return;
   const category=method==="herbiboar"?"herbiboar": ["orange","red","black","swamp","tecu"].includes(method)?"net":method;
-  const rates={bird:[20,40,38],box:[50,100,94],butterfly:[40,80,76],deadfall:[15,30,28],falconry:[10,20,18],net:[25,50,46],pit:[15,30,28],tracking:[15,30,28],herbiboar:[7,14,12]};
+  const rates={bird:[20,40,38],box:[50,100,94],butterfly:[40,80,76],deadfall:[15,30,28],falconry:[10,20,18],net:[25,50,46],pit:[15,30,28],tracking:[15,30,28],herbiboar:[7,14,12],goat:[48,96,90]};
   const rate=rates[category];if(!rate)return;
   const outfit=C.outfit(player),pity=a.count>=rate[outfit?2:1];
   if(!pity&&Math.random()>=(outfit?1.05:1)/rate[0])return;

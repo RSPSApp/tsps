@@ -354,7 +354,7 @@ function applyCorrections(transports, input, itemGroups = null) {
       updates.push(...moveCorrection(transports, correction, moved, targets, validTile));
       continue;
     }
-    if (Object.hasOwn(correction, "varps")) {
+    if (Object.hasOwn(correction, "varps") && !Object.hasOwn(correction, "from")) {
       updates.push(...varpCorrection(transports, correction, seen));
       continue;
     }
@@ -372,13 +372,15 @@ function applyCorrections(transports, input, itemGroups = null) {
     }
     // A duration (ticks), a quest, or the items a crossing takes: Shortest Path's "SHANTAY_PASS=1|COINS=5" lets 5 coins stand
     // for the pass (bought from Shantay on the way), but the gate itself takes only a pass.
-    // Varbits: a need the source leaves out, like having joined the order whose ladder it is.
+    // Varbits and varps: a need the source leaves out, like having joined the order whose ladder it is, or the stage of a
+    // quest from which the way is open.
     const duration = Object.hasOwn(correction, "ticks");
     const items = Object.hasOwn(correction, "items");
     const varbits = Object.hasOwn(correction, "varbits");
-    const field = duration ? "ticks" : items ? "items" : varbits ? "varbits" : "quests";
+    const varps = Object.hasOwn(correction, "varps");
+    const field = duration ? "ticks" : items ? "items" : varbits ? "varbits" : varps ? "varps" : "quests";
     const keys = duration ? ["expectedTicks", "ticks"] : items ? ["expectedItems", "items"]
-      : varbits ? ["expectedVarbits", "varbits"] : ["expectedQuest", "quest"];
+      : varbits ? ["expectedVarbits", "varbits"] : varps ? ["expectedVarps", "varps"] : ["expectedQuest", "quest"];
     const [expected, replacement] = keys.map((key) => correction[key]);
     if (!exactKeys(correction, ["table", "from", "to", "menu", "id", ...keys])
         || !FILES.includes(`${correction.table}.tsv`)
@@ -389,7 +391,7 @@ function applyCorrections(transports, input, itemGroups = null) {
           ? !Number.isInteger(expected) || expected < 1 || !Number.isInteger(replacement) || replacement < 1
           : !(expected === null || (typeof expected === "string" && expected.trim()))
             || typeof replacement !== "string" || !replacement.trim()
-            || (varbits && !VARBIT_NEEDS.test(replacement)))
+            || ((varbits || varps) && !VARBIT_NEEDS.test(replacement)))
         || replacement === expected) {
       throw new Error("Malformed transport correction");
     }

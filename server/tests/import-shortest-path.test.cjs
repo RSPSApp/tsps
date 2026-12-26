@@ -570,7 +570,7 @@ test('a gate that opens partway through its quest asks for that stage, not for t
 
 test("varp corrections: the plants round the Kharazi Jungle are hacked through from the start of Legends' Quest (varp 139)", () => {
   // Jungle.LegendsQuest.js canNavigate: begun, with Radimus' notes; Wiki (Kharazi Jungle): "you only have to talk to Radimus Erkle and receive Radimus notes".
-  const varpInput = { ...allInput, corrections: allInput.corrections.filter((c) => 'varps' in c) };
+  const varpInput = { ...allInput, corrections: allInput.corrections.filter((c) => 'varps' in c && 'rows' in c) };
   const [bush, tree] = varpInput.corrections;
   assert.deepEqual([bush.menu, tree.menu, bush.rows, tree.rows], ['Chop-down Jungle Bush', 'Chop-down Jungle tree', 46, 7]);
   const plants = () => ({ transports: [
@@ -640,28 +640,47 @@ test('ways of the newer source that the game refuses are not planned, and the Te
   assert.deepEqual(await walk(bottom, landing), { planned: 'planned', ok: true, at: landing }, 'and back up');
 });
 
-test('no way the corrections take out is planned, and a way that waits for its quest is planned once that is done', async (t) => {
+test('no way the corrections take out is planned, and a way that waits for its quest is planned from the stage that opens it', async (t) => {
   const { scenario } = require('./helpers/scenario.cjs');
   const { corrections } = require('../scripts/shortest-path-corrections.json');
-  const crosses = async ({ from, to, menu, id }, setup = {}) => {
-    const bot = await scenario(t, { at: from, ...setup });
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const planned = async (bot, { from, to, menu, id }) => {
     const { legs = [] } = await bot.sdk.client.queries.planTravel(...to);
     return legs.some((leg) => leg.kind === 'transport' && leg.transport.menu === menu && leg.transport.id === id
       && String(leg.transport.from) === String(from) && String(leg.transport.to) === String(to));
   };
+  const crosses = async (row) => planned(await scenario(t, { at: row.from }), row);
   // One of each object: its other rows are the same way from the next tile.
   const refused = [...new Map(corrections.filter((row) => /every quest finished/.test(row.removed)).map((row) => [row.id, row])).values()];
   assert.ok(refused.length > 40);
-  const planned = [];
-  for (const row of refused) if (await crosses(row)) planned.push(`${row.menu} ${row.id}`);
-  assert.deepEqual(planned, []);
-  for (const [quest, menu, id, from, to] of [
-    ['Cabin Fever', 'Cross Gangplank', 11209, [3709, 3496, 0], [3712, 3496, 1]],
-    ['Death on the Isle', 'Enter Cellar entrance', 55047, [1450, 2938, 0], [1446, 9338, 0]],
-    ["Olaf's Quest", 'Exit Cave', 23158, [2690, 10124, 0], [2729, 3734, 0]],
-    ['Desert Treasure II - The Fallen Empire', 'Climb-up Rope', 48198, [2587, 6435, 0], [2922, 5826, 0]],
-  ]) {
-    assert.equal(await crosses({ from, to, menu, id }), false, `${quest}: not before it`);
-    assert.equal(await crosses({ from, to, menu, id }, { quests: { [quest]: 'complete' } }), true, `${quest}: after it`);
+  const wrong = [];
+  for (const row of refused) if (await crosses(row)) wrong.push(`${row.menu} ${row.id}`);
+  assert.deepEqual(wrong, []);
+  // Each opens partway through its quest, at the first stage the game itself lets through, and stays open after it. Lassar's
+  // rope is counted in its chapter's own value (8 once the player has been down, 6 with the rope only tied), which is sent at login.
+  const login = (bot, state) => {
+    if (state) bot.player.setAttribute('desert-treasure-ii:lassar', state);
+    PluginManager.emitPlayerLogin({ player: bot.player, username: bot.player.getUsername() });
+  };
+  const ropeTied = { rope: true, ropeTied: true };
+  for (const { quest, menu, id, from, to, shut, open, before = null, during = null } of [
+    { quest: 'Cabin Fever', menu: 'Cross Gangplank', id: 11209, from: [[3709, 3496, 0]], to: [3712, 3496, 1], shut: 0, open: 1 },
+    { quest: 'Death on the Isle', menu: 'Enter Cellar entrance', id: 55047, from: [[1450, 2938, 0], [1450, 2939, 0]], to: [1446, 9338, 0], shut: 15, open: 16 },
+    { quest: "Olaf's Quest", menu: 'Exit Cave', id: 23158, from: [[2690, 10124, 0]], to: [2726, 3731, 0], shut: 60, open: 70 },
+    { quest: 'Desert Treasure II - The Fallen Empire', menu: 'Climb-up Rope', id: 48198, from: [[2587, 6435, 0]], to: [2922, 5826, 0], shut: 7, open: 7,
+      before: ropeTied, during: { ...ropeTied, entered: true } },
+  ]) for (const at of from) {
+    const way = { from: at, to, menu, id };
+    const bot = (stage, state) => scenario(t, { at, quests: { [quest]: stage } }).then((made) => { login(made, state); return made; });
+    assert.equal(await planned(await bot(shut, before), way), false, `${quest}: not before stage ${open}`);
+    const playing = await bot(open, during);
+    assert.equal(await planned(playing, way), true, `${quest}: from stage ${open}`);
+    const { result } = await playing.run(async (sdk) => {
+      const walked = await sdk.client.actions.walkTo(to[0], to[1], 0, { z: to[2], timeoutTicks: 40 });
+      const me = sdk.client.read.getPlayer();
+      return { ok: walked.success === true, at: [me.x, me.y, me.z ?? me.plane] };
+    }, { maxTicks: 60 });
+    assert.deepEqual(result, { ok: true, at: to }, `${quest}: and it is walked`);
+    assert.equal(await planned(await bot('complete', null), way), true, `${quest}: after it`);
   }
 });

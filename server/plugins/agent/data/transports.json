@@ -5,7 +5,7 @@
     "commit": "ede6ea3ada70bd5b19c54fa6c69afe6836ed0524",
     "corrections": {
       "file": "scripts/shortest-path-corrections.json",
-      "sha256": "d7dc30c81b43cecbf229369b39422c0683aa275d4d3d71abda4e2f3daf14c7cb"
+      "sha256": "f554bc41002598cd3dcfa80ca39a4e2d44eaec0aa790b87298b72d617d02d042"
     }
   },
   "license": "BSD 2-Clause License\n\nCopyright (c) <YEAR>, <COPYRIGHT HOLDER>\nAll rights reserved.\n\nRedistribution and use in source and binary forms, with or without\nmodification, are permitted provided that the following conditions are met:\n\n1. Redistributions of source code must retain the above copyright notice, this\n   list of conditions and the following disclaimer.\n\n2. Redistributions in binary form must reproduce the above copyright notice,\n   this list of conditions and the following disclaimer in the documentation\n   and/or other materials provided with the distribution.\n\nTHIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS \"AS IS\"\nAND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE\nIMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE\nDISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE\nFOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL\nDAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR\nSERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER\nCAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,\nOR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE\nOF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.",
@@ -3357,7 +3357,7 @@
       [[3670,3452,0],[3670,3454,0],"Pay-toll(2-Ecto) Energy Barrier",16105,null,"4278=2&WORN_552=1|WORN_4250=1|WORN_13113=1|WORN_13114=1|WORN_13115=1",null,null,null,2],
       [[3702,3503,0],[3705,3503,1],"Cross Gangplank",17392,null,null,null,null,null,2],
       [[3705,3503,1],[3702,3503,0],"Cross Gangplank",17393,null,null,null,null,null,2],
-      [[3709,3496,0],[3712,3496,1],"Cross Gangplank",11209,null,null,"Cabin Fever",null,null,2],
+      [[3709,3496,0],[3712,3496,1],"Cross Gangplank",11209,null,null,null,null,"655>0",2],
       [[3712,3496,1],[3709,3496,0],"Cross Gangplank",11210,null,null,null,null,null,2],
       [[3714,3503,0],[3714,3503,1],"Climb-up Ship's ladder",11308,null,null,null,null,null,2],
       [[3714,3503,1],[3714,3503,0],"Climb-down Ship's ladder",11309,null,null,null,null,null,2],
@@ -7488,7 +7488,7 @@
       [[3288,8869,1],[3271,2463,0],"Climb Steps",57903,null,null,null,null,null,2],
       [[3288,8868,1],[3271,2463,0],"Climb Steps",57903,null,null,null,null,null,2],
       [[2922,5826,0],[2588,6435,0],"Climb-rope Rock",49477,null,null,null,"15126>4",null,2],
-      [[2587,6435,0],[2922,5826,0],"Climb-up Rope",48198,null,null,"Desert Treasure II - The Fallen Empire",null,null,2],
+      [[2587,6435,0],[2922,5826,0],"Climb-up Rope",48198,null,null,null,"15126>7",null,2],
       [[2597,6365,0],[2341,6365,0],"Use Puddle",49478,null,null,null,"15126>14"],
       [[2341,6365,0],[2597,6365,0],"Use Puddle",49478,null,null,null,"15126>14"],
       [[2667,6419,0],[2411,6419,0],"Use Puddle",49478,null,null,null,"15126>14"],
@@ -7501,7 +7501,7 @@
       [[2805,6303,1],[2804,6303,0],"Climb-down Ladder",48304,null,null,null,null,null,2],
       [[2804,6303,0],[2805,6303,1],"Climb-up Ladder",48303,null,null,null,null,null,3],
       [[2748,3733,0],[2696,10120,0],"Dig Spade",null,null,"952=1",null,"3534>59",null,3,"Dig"],
-      [[2690,10124,0],[2729,3734,0],"Exit Cave",23158,null,null,"Olaf's Quest",null,null,3,"Roll Boulder → Exit Cave"],
+      [[2690,10124,0],[2726,3731,0],"Exit Cave",23158,null,null,null,"3534>69",null,3,"Roll Boulder → Exit Cave"],
       [[2707,10147,0],[2706,10147,0],"Search Picture wall",23156,null,null,null,"3545>0"],
       [[2706,10147,0],[2707,10147,0],"Search Picture wall",23156,null,null,null,"3545>0"],
       [[2726,10168,0],[2725,10168,0],"Open Gate",23216],
@@ -7597,8 +7597,8 @@
       [[1671,3171,2],[1671,3167,1],"Climb-down Staircase",52627,null,null,null,null,null,1],
       [[1689,3167,1],[1689,3171,2],"Climb-up Staircase",52626,null,null,null,null,null,1],
       [[1689,3171,2],[1689,3167,1],"Climb-down Staircase",52627,null,null,null,null,null,1],
-      [[1450,2938,0],[1446,9338,0],"Enter Cellar entrance",55047,null,null,"Death on the Isle"],
-      [[1450,2939,0],[1446,9338,0],"Enter Cellar entrance",55047,null,null,"Death on the Isle"],
+      [[1450,2938,0],[1446,9338,0],"Enter Cellar entrance",55047,null,null,null,"11210>15"],
+      [[1450,2939,0],[1446,9338,0],"Enter Cellar entrance",55047,null,null,null,"11210>15"],
       [[1446,9338,0],[1450,2938,0],"Climb-up Stairs",54716],
       [[1446,9339,0],[1450,2938,0],"Climb-up Stairs",54716],
       [[1622,3164,0],[1622,9563,0],"Climb-down Ladder",52623,null,null,null,null,null,2],

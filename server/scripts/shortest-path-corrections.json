@@ -2939,8 +2939,8 @@
       "to": [2922, 5826, 0],
       "menu": "Climb-up Rope",
       "id": 48198,
-      "expectedQuest": null,
-      "quest": "Desert Treasure II - The Fallen Empire"
+      "expectedVarbits": null,
+      "varbits": "15126>7"
     },
     {
       "table": "transports",
@@ -2964,8 +2964,8 @@
       "to": [3712, 3496, 0],
       "menu": "Cross Gangplank",
       "id": 11209,
-      "expectedQuest": null,
-      "quest": "Cabin Fever"
+      "expectedVarps": null,
+      "varps": "655>0"
     },
     {
       "table": "transports",
@@ -3005,8 +3005,8 @@
       "to": [1446, 9338, 0],
       "menu": "Enter Cellar entrance",
       "id": 55047,
-      "expectedQuest": null,
-      "quest": "Death on the Isle"
+      "expectedVarbits": null,
+      "varbits": "11210>15"
     },
     {
       "table": "transports",
@@ -3014,8 +3014,8 @@
       "to": [1446, 9338, 0],
       "menu": "Enter Cellar entrance",
       "id": 55047,
-      "expectedQuest": null,
-      "quest": "Death on the Isle"
+      "expectedVarbits": null,
+      "varbits": "11210>15"
     },
     {
       "table": "transports",
@@ -3431,8 +3431,17 @@
       "to": [2729, 3734, 0],
       "menu": "Exit Cave",
       "id": 23158,
-      "expectedQuest": null,
-      "quest": "Olaf's Quest"
+      "newFrom": [2690, 10124, 0],
+      "newTo": [2726, 3731, 0]
+    },
+    {
+      "table": "transports",
+      "from": [2690, 10124, 0],
+      "to": [2729, 3734, 0],
+      "menu": "Exit Cave",
+      "id": 23158,
+      "expectedVarbits": null,
+      "varbits": "3534>69"
     },
     {
       "table": "transports",

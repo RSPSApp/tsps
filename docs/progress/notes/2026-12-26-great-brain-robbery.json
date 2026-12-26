@@ -5,6 +5,7 @@
     "server/plugins/quests/quests/Building.GreatBrainRobbery.js",
     "server/plugins/quests/quests/Door.GreatBrainRobbery.js",
     "server/plugins/quests/quests/Gas.GreatBrainRobbery.js",
+    "server/plugins/quests/quests/Hold.GreatBrainRobbery.js",
     "server/plugins/quests/quests/MiGor.GreatBrainRobbery.js",
     "server/plugins/quests/quests/Scenes.GreatBrainRobbery.js",
     "server/plugins/quests/quests/StoryVarbits.GreatBrainRobbery.js",

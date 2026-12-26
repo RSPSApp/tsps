@@ -8,6 +8,7 @@
  * The words are the transcript's. The player cannot leave either scene; one that is cut short by a logout or a death still
  * gives what the player had been promised in it (`owed`).
  */
+const createHold = require("./Hold.GreatBrainRobbery");
 const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
 
 const STILL = { rate: 232, rate2: 0 };
@@ -47,9 +48,7 @@ const SHIPPING_ORDER_LINE = "Herrre is the shipping orderrr.";
  * steps; `catsPlanned(player)` and `inspected(player)` move the quest on; `handOver(player)` swaps the whistle for the order.
  */
 module.exports = function createScenes(api, { recoveryAttribute, play, catSteps, catsPlanned, handOver, inspected }) {
-  const { Animation, DialogueChainBuilder, Graphic, ItemStatementDialogue, Location } = api.core;
-  /** Players faded out on the way into or out of a scene: { serial, hold }. */
-  const held = new WeakMap();
+  const { Animation, DialogueChainBuilder, Graphic, ItemStatementDialogue } = api.core;
   /** What a scene still has to do for the quest, however it ends. */
   const owed = new WeakMap();
 
@@ -57,18 +56,15 @@ module.exports = function createScenes(api, { recoveryAttribute, play, catSteps,
     recoveryAttribute,
     onEnd: (player, scene, logout) => {
       if (scene.left || logout) {
-        release(player);
-        pay(player);
+        letGo(player);
       }
     },
   });
-  holdSceneClicks(api, inScene, (player) => {
-    release(player);
-    pay(player);
-  });
+  const Hold = createHold(api, Scenes);
+  holdSceneClicks(api, inScene, letGo);
 
   function inScene(player) {
-    return held.has(player) || Scenes.get(player) !== null;
+    return Hold.has(player) || Scenes.get(player) !== null;
   }
 
   function pay(player) {
@@ -77,53 +73,50 @@ module.exports = function createScenes(api, { recoveryAttribute, play, catSteps,
     debt?.();
   }
 
-  function hold(player) {
-    const queue = player.getMovementQueue().reset().setBlockMovement(true);
-    held.set(player, { serial: player.getTeleportSerial(), hold: queue.getBlockMovementGeneration() });
-  }
-
-  function release(player) {
-    const entry = held.get(player);
-    if (!entry) return;
-    held.delete(player);
-    const queue = player.getMovementQueue();
-    if (queue.getBlockMovementGeneration() === entry.hold) queue.setBlockMovement(false);
+  /** Something else has the player now: they are let go, and get what the scene owed them. */
+  function letGo(player) {
+    Hold.cancel(player);
+    pay(player);
   }
 
   /** Fades out and opens the scene `ticks` later; a player who died or was moved meanwhile stays where they are. */
   function enter(player, name, ticks, { copy, bounds, at, exit = at }, begin) {
-    hold(player);
-    Scenes.fade(player, true);
-    Scenes.later(player, ticks, () => {
-      const entry = held.get(player);
-      if (!entry) return;
-      if (player.getHitpoints() <= 0 || player.getTeleportSerial() !== entry.serial) {
-        release(player);
-        Scenes.closeFade(player);
-        pay(player);
-        return;
-      }
-      held.delete(player);
+    Hold.start(player, () => pay(player));
+    Hold.fadeOut(player);
+    Hold.later(player, ticks, () => {
+      Hold.drop(player);
       begin(Scenes.open(player, name, bounds, {}, { instance: copy, at, exit }));
     });
   }
 
   /** Fades out, puts the player at `back` after `ticks` and gives them the screen and their legs back `more` ticks later. */
   function leave(player, back, ticks, more, then) {
-    hold(player);
-    Scenes.fade(player, true);
-    Scenes.later(player, ticks, () => {
-      if (!held.has(player)) return;
+    const free = () => {
+      Scenes.controls(player, false);
+      player.getPacketSender().sendCameraReset();
+    };
+    Hold.start(player, () => {
+      // A death in the copy ends the scene with the respawn.
+      if (Scenes.get(player) === null) free();
+      else if (player.getHitpoints() > 0) Scenes.end(player, false);
+      pay(player);
+    });
+    Hold.fadeOut(player);
+    Hold.later(player, ticks, () => {
       Scenes.end(player, false, { release: false });
-      player.moveTo(new Location(...back));
-      Scenes.later(player, more, () => {
-        if (!held.delete(player)) return;
-        Scenes.controls(player, false);
-        player.getPacketSender().sendCameraReset();
-        Scenes.fade(player, false);
+      Hold.move(player, back);
+      Hold.later(player, more, () => {
+        Hold.finish(player);
+        free();
+        Hold.fadeIn(player);
         then();
       });
     });
+  }
+
+  /** The scene's talk goes on (`resume`), but not for a player who is dying: it would be open at their respawn. */
+  function talk(player, resume) {
+    return () => { if (player.getHitpoints() > 0) resume(); };
   }
 
   function sound(player, id, loops = 1) {
@@ -145,10 +138,10 @@ module.exports = function createScenes(api, { recoveryAttribute, play, catSteps,
       Scenes.later(scene, 2, () => {
         Scenes.controls(player, true, true);
         Scenes.camera(player, [3497, 3492, 300], [3508, 3492, 100], STILL);
-        Scenes.fade(player, false);
+        Hold.fadeIn(player);
       });
       Scenes.later(scene, 8, () => Scenes.face(player, [3502, 3492]));
-      Scenes.later(scene, 10, () => play(player, thoughts, () => passBy(player, scene, passing, idea, box)));
+      Scenes.later(scene, 10, talk(player, () => play(player, thoughts, () => passBy(player, scene, passing, idea, box))));
     });
   }
 
@@ -175,15 +168,19 @@ module.exports = function createScenes(api, { recoveryAttribute, play, catSteps,
       Scenes.removeActor(scene, stranger);
       Scenes.removeActor(scene, cat);
     });
-    Scenes.later(scene, 19, () => {
+    Scenes.later(scene, 19, talk(player, () => {
       player.performAnimation(new Animation(IDEA.animation));
       player.performGraphic(new Graphic(IDEA.graphic));
       sound(player, IDEA.sound);
-      play(player, idea, () => leave(player, CATS.at, 3, 2, () => Scenes.later(player, 3, () => {
-        pay(player);
-        player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0, CATS.box, box)));
-      })));
-    });
+      play(player, idea, () => leave(player, CATS.at, 3, 2, () => {
+        const serial = player.getTeleportSerial();
+        Scenes.later(player, 3, () => {
+          pay(player);
+          if (player.getHitpoints() <= 0 || player.getTeleportSerial() !== serial) return;
+          player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0, CATS.box, box)));
+        });
+      }));
+    }));
   }
 
   // --- The inspection ---
@@ -195,7 +192,7 @@ module.exports = function createScenes(api, { recoveryAttribute, play, catSteps,
       Scenes.later(scene, 1, () => {
         Scenes.camera(player, [3545, 3556, 300], [3553, 3553, 100]);
         Scenes.face(player, [3549, 3554]);
-        Scenes.fade(player, false);
+        Hold.fadeIn(player);
       });
       Scenes.later(scene, 3, () => {
         player.performAnimation(new Animation(WHISTLE.animation));
@@ -205,7 +202,7 @@ module.exports = function createScenes(api, { recoveryAttribute, play, catSteps,
         scene.rufus = Scenes.actor(scene, RUFUS, TOWER.rufus, TOWER.at);
         smoke(player, TOWER.rufus);
       });
-      Scenes.later(scene, 8, resume);
+      Scenes.later(scene, 8, talk(player, resume));
     });
   }
 
@@ -215,7 +212,7 @@ module.exports = function createScenes(api, { recoveryAttribute, play, catSteps,
     Scenes.face(scene.rufus, TOWER.crate);
     Scenes.later(scene, 2, () => scene.rufus.performAnimation(new Animation(THINK)));
     Scenes.later(scene, 4, () => Scenes.face(scene.rufus, TOWER.at));
-    Scenes.later(scene, 6, resume);
+    Scenes.later(scene, 6, talk(player, resume));
   }
 
   function rufusLeaves(player) {
@@ -276,8 +273,7 @@ module.exports = function createScenes(api, { recoveryAttribute, play, catSteps,
 
   api.onCustomEvent("npc-dialogue:line", onLine);
   api.onPlayerLogout(({ player }) => {
-    held.delete(player);
-    pay(player);
+    letGo(player);
   });
 
   return { Scenes, inScene, cats, onAction };

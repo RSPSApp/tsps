@@ -143,6 +143,12 @@ test("out in the gas without the diving gear the player falls and wakes in the g
   assert.equal(overlay(g), GAS);
   h.ticks(g, 12);
   assert.deepEqual(at(g), [3786, 2821, 0], "the gear keeps it out");
+  const m = diver(t, { at: GRANARY, gear: false });
+  m.player.getEquipment().setItem(h.core.Equipment.AMULET_SLOT, new h.core.Item(I.MEDALLION_OF_THE_DEEP, 1));
+  h.quest().setStage(m.player, 5);
+  put(m, 3786, 2821, 0);
+  h.ticks(m, 14);
+  assert.deepEqual([at(m), overlay(m)], [[3786, 2821, 0], GAS], "and so does the Medallion of the Deep (Wiki)");
   put(g, ...GRANARY);
   h.ticks(g, 2);
   assert.equal(overlay(g), null);
@@ -392,6 +398,102 @@ test("walking away from Mi-Gor once his bodyguard is out starts the fight all th
   assert.ok(own(f, 600).getCombat().getTarget() === f.player);
   assert.equal([...h.core.World.getNpcs()].some((npc) => npc?.getId() === 547 && npc.getOwner?.() === f.player && npc.isRegistered?.()), false);
 });
+
+const AWAY = [3222, 3218, 0];
+const FADE = 174;
+/** Moves the player away, and nothing of what was going on may follow them: no hold, no fade, no talk or box. */
+function leftAlone(f, what) {
+  const said = f.said.length;
+  put(f, ...AWAY);
+  h.ticks(f, 2);
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, `${what}: at once`);
+  h.ticks(f, 2); // a fade that was already clearing takes three
+  assert.equal(overlay(f), null, `${what}: soon`);
+  h.ticks(f, 12);
+  assert.deepEqual([at(f), f.player.getMovementQueue().isMovementBlocked(), overlay(f), f.said.length - said, h.shown(f) ?? null],
+    [AWAY, false, null, 0, null], `${what}: later`);
+}
+
+/** The same for a death: they come back at the respawn, free and with nothing of it left. */
+function deadAndGone(f, what) {
+  const said = f.said.length;
+  f.player.getEquipment().setItem(h.core.Equipment.RING_SLOT, new h.core.Item(-1, 0)); // nothing to lose: Death has no talk
+  f.player.setHitpoints(0);
+  f.player.appendDeath();
+  h.ticks(f, 20);
+  assert.ok(f.player.getHitpoints() > 0 && at(f)[0] < 3600, `${what}: respawned`);
+  assert.deepEqual([f.player.getMovementQueue().isMovementBlocked(), overlay(f), f.said.length - said, f.player.getPrivateArea() == null],
+    [false, null, 0, true], what);
+}
+const ENDS = { moved: leftAlone, killed: deadAndGone };
+
+for (const [how, end] of Object.entries(ENDS)) test(`somebody ${how} on any tick of the fall in the gas is left alone (ours)`, (t) => {
+  const fades = new Set();
+  for (let ticks = 1; ticks <= 13; ticks++) {
+    const f = actor(t, { stage: 5, at: GRANARY, gear: false });
+    put(f, 3786, 2821, 0);
+    h.ticks(f, ticks);
+    if (overlay(f) === FADE) fades.add(ticks);
+    if (spokenAt(f, "Are you alright?") !== undefined) break;
+    end(f, `tick ${ticks}`);
+  }
+  assert.ok(fades.size >= 2, "some of them under the green fade");
+});
+
+test("a hold of somebody else's outlives the fall in the gas (ours)", (t) => {
+  const f = actor(t, { stage: 5, at: GRANARY, gear: false });
+  put(f, 3786, 2821, 0);
+  h.ticks(f, 5);
+  put(f, ...AWAY);
+  f.player.getMovementQueue().setBlockMovement(true);
+  h.ticks(f, 14);
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), true);
+});
+
+/** Both cutscenes, as far as the fade into them (`in`) or out of them (`out`); what they owe the player is had either way. */
+const FADES = {
+  "into the cats' scene": { async play(t) { return cats(t, () => true); } },
+  "out of the cats' scene": { has: [9], async play(t) { return cats(t, (f) => f.player.getPrivateArea()); } },
+  "into the inspection": { has: [12], async play(t) { return inspection(t, () => true); } },
+  "out of the inspection": { has: [13], async play(t) { return inspection(t, (f) => f.player.getPrivateArea()); } },
+};
+/** Plays on until the fade to black is up and `when(f)` holds, in the scene once it has been there. */
+async function untilFade(f, when, menu) {
+  let inside = false;
+  const wantsInside = !when({ player: { getPrivateArea: () => null } });
+  for (let i = 0; i < 300; i++) {
+    const area = f.player.getPrivateArea();
+    if (area && overlay(f) === null) inside = true;
+    if (overlay(f) === FADE && when(f) && (inside || !wantsInside)) return f;
+    if (h.shown(f)?.who === "menu") await h.choose(f, menu);
+    else if (h.shown(f)) await h.continueLine(f);
+    else h.tick(f);
+  }
+  assert.fail("no fade");
+}
+async function cats(t, when) {
+  const f = actor(t, { stage: 8, at: [3507, 3494, 0], gear: false });
+  f.player.getEquipment().setItem(h.core.Equipment.RING_SLOT, new h.core.Item(I.RING_OF_CHAROS, 1));
+  await h.talk(f, h.spawn(f, 6478, [3507, 3495, 0]));
+  return untilFade(f, when, "Talk about the meat shipment");
+}
+async function inspection(t, when) {
+  const f = actor(t, { stage: 12, at: TOWER, items: [I.WOLF_WHISTLE], gear: false });
+  f.player.getEquipment().setItem(h.core.Equipment.RING_SLOT, new h.core.Item(I.RING_OF_CHAROS, 1));
+  await item(f, I.WOLF_WHISTLE, "Blow");
+  return untilFade(f, when);
+}
+for (const [name, { has, play }] of Object.entries(FADES)) for (const [how, end] of Object.entries(ENDS)) {
+  test(`somebody ${how} on any tick of the fade ${name} is left alone (ours)`, async (t) => {
+    for (let ticks = 0; ticks < 7; ticks++) {
+      const f = await play(t);
+      h.ticks(f, ticks);
+      end(f, `tick ${ticks}`);
+      assert.ok(f.player.getPrivateArea() == null, "out of the copy");
+      if (has) assert.deepEqual([h.stage(f)], has, `tick ${ticks}: what the scene owed`);
+    }
+  });
+}
 
 test("a teleport on the way down in the gas leaves nobody held (ours)", (t) => {
   const f = actor(t, { stage: 5, at: [3786, 2821, 0], gear: false });

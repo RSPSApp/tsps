@@ -4,8 +4,9 @@
  * The whole quest follows one live playthrough, RSProx 20261225T122747-4522a0d (revision 243, a normal members' world,
  * ticks 1057-3704); a bare tick below is its. The words come from the "The Great Brain Robbery" transcript page, and from
  * the recording where the two differ. This file picks the talk for each quest NPC and has the items, the objects and the
- * reward; beside it are Building (a nail a tick), Door (the gunpowder), Gas, Scenes (the two cutscenes), Monastery and MiGor
- * (the player's own copy and the bodyguard's entrance), Barrelchest (the fight) and StoryVarbits, all .GreatBrainRobbery.js.
+ * reward; beside it are Building (a nail a tick), Door (the gunpowder), Gas, Scenes (the two cutscenes), Hold (what may
+ * interrupt those), Monastery and MiGor (the player's own copy and the bodyguard's entrance), Barrelchest (the fight) and
+ * StoryVarbits, all .GreatBrainRobbery.js.
  *
  * Stages (varp 980 "brain_quest_var", confirmed with
  * `./node_modules/.bin/ts-node scripts/lookup-gameval.ts varp brain`):

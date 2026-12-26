@@ -52,7 +52,8 @@ Saves keep our own stages, and none is migrated.
   the map suggested (t1272, t1306-1308).
 - **Building** (`Building.GreatBrainRobbery.js`): the stairs, the crate and its false bottom take a nail a tick, after a first swing without one.
 - **The gas** (`Gas.GreatBrainRobbery.js`): from the trip into it to the end of the quest its overlay is up everywhere on the island but in the granary
-  and underground. Without the diving gear the player falls and wakes in the granary (t2995-3006).
+  and underground. Without the diving gear or the Medallion of the Deep (Wiki) the player falls and
+  wakes in the granary (t2995-3006).
 - **The cats and Rufus** (`Scenes.GreatBrainRobbery.js`): the idea outside Rufus' shop (t2006-2058) and his inspection in the tower (t2608-2667) are
   played as cutscenes, in copies of the map.
 - **Dr Fenkenstrain leaves his castle** once the shipping order is in the player's hands: varp 399 goes from 8 to 9 and varbit 13715 from 9 to 10 (t2667).
@@ -75,8 +76,8 @@ Saves keep our own stages, and none is migrated.
 - **The Sorebones' drops.** Ours: each kill drops the next thing the doctor still misses. The Wiki's chances are not known.
 - **The kitten in the operation.** The recording shows its box without its text, so the text is the Wiki's.
 - **The monks' blessing before the fight.** The recorded player did not ask for it, so it has the Wiki's words and prayer points, and nothing is seen of it.
-- **Interruptions.** Ours, all of them: a logout, a death or a teleport in a cutscene, the gas or the building work leaves the player free, with what the
-  scene had already promised.
+- **Interruptions.** Ours, all of them: a logout, a death or a teleport in a cutscene, the gas or the building work leaves the player free at once, with what
+  the scene had already promised. Its fade goes and no later line follows them (`Hold.GreatBrainRobbery.js`).
 
 ## Findings
 

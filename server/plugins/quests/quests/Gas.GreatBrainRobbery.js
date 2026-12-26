@@ -2,12 +2,15 @@
  * The Great Brain Robbery: the sleeping gas over Harmony Island (RSProx 20261225T122747-4522a0d, revision 243).
  *
  * Out of the granary's door the gas shows (brain_gas_overlay, ticks 2995, 3013 and 3463), over the ship and in the monastery
- * too, and it goes on the way in (3374, 3646). Somebody without the diving gear falls a tick later (2996), the screen goes
- * green at eight (3003), and the monks have them inside at ten (3005) with Brother Tranquility's line at eleven (3006).
+ * too, and it goes on the way in (3374, 3646). Somebody without the diving gear or the Medallion of the Deep (Wiki) falls a
+ * tick later (2996), the screen goes green at eight (3003), and the monks have them inside at ten (3005) with Brother
+ * Tranquility's line at eleven (3006).
  *
  * The Wiki has the gas "during part of" the quest and gone after it. Ours: from the trip that brings the player into it
  * (stage 5) until the end, and the cellars under the island have none.
  */
+const createHold = require("./Hold.GreatBrainRobbery");
+
 const OVERLAY_UID = (161 << 16) | 1;
 const GAS_OVERLAY = 515; // brain_gas_overlay
 const FAINT_ANIMATION = 5862; // brain_player_gas_death
@@ -37,9 +40,9 @@ function inGranary(location) {
  * where they are on the real map (the monastery's copy is far from it); `wake(player)`: Brother Tranquility's talk.
  */
 module.exports = function createGas(api, Scenes, { gassed, safe, mapTile, wake }) {
-  const { Animation, Location, Task, TaskManager } = api.core;
+  const { Animation, Task, TaskManager } = api.core;
   const watched = new Map();
-  const fainted = new WeakSet();
+  const Hold = createHold(api, Scenes);
 
   function show(player, on) {
     const sender = player.getPacketSender();
@@ -50,40 +53,22 @@ module.exports = function createGas(api, Scenes, { gassed, safe, mapTile, wake }
 
   /** The fall and the way back in. A death or another teleport on the way leaves the player where that put them. */
   function faint(player) {
-    fainted.add(player);
-    const hold = player.getMovementQueue().reset().setBlockMovement(true).getBlockMovementGeneration();
-    const serial = player.getTeleportSerial();
-    const release = () => {
-      fainted.delete(player);
-      const queue = player.getMovementQueue();
-      if (queue.getBlockMovementGeneration() === hold) queue.setBlockMovement(false);
-    };
-    const after = (ticks, action) => TaskManager.submit(new (class extends Task {
-      execute() {
-        this.stop();
-        if (!fainted.has(player)) return;
-        if (!player.isRegistered() || player.getHitpoints() <= 0 || (ticks <= 10 && player.getTeleportSerial() !== serial)) {
-          release();
-          return;
-        }
-        action();
-      }
-    })(ticks, {}));
-    after(1, () => {
+    Hold.start(player);
+    Hold.later(player, 1, () => {
       player.performAnimation(new Animation(FAINT_ANIMATION));
       player.getPacketSender().sendJingle(FAINT_JINGLE, 0);
     });
-    after(8, () => Scenes.fade(player, true, FADE.cycles, FADE.alpha, FADE.colour));
-    after(10, () => player.moveTo(new Location(...WAKE)));
-    after(11, () => {
-      release();
-      Scenes.fade(player, false);
+    Hold.later(player, 8, () => Hold.fadeOut(player, FADE.cycles, FADE.alpha, FADE.colour));
+    Hold.later(player, 10, () => Hold.move(player, WAKE));
+    Hold.later(player, 11, () => {
+      Hold.finish(player);
+      Hold.fadeIn(player);
       wake(player);
     });
   }
 
   function look(player) {
-    if (fainted.has(player)) return;
+    if (Hold.has(player)) return;
     const out = gassed(player) && inGas(mapTile(player));
     // A scene or a fade has the same overlay slot; the gas comes back once it is free.
     if (out && player.getPacketSender().getSubInterfaceAt(OVERLAY_UID)?.groupId === undefined) show(player, true);
@@ -105,7 +90,7 @@ module.exports = function createGas(api, Scenes, { gassed, safe, mapTile, wake }
       }
       look(player);
       // Off the island for good once neither the island nor the monastery's copy holds them.
-      if (!fainted.has(player) && !within(ISLAND, mapTile(player).getX(), mapTile(player).getY())) this.stop();
+      if (!Hold.has(player) && !within(ISLAND, mapTile(player).getX(), mapTile(player).getY())) this.stop();
     }
 
     stop() {
@@ -124,7 +109,7 @@ module.exports = function createGas(api, Scenes, { gassed, safe, mapTile, wake }
   api.onZoneEnter({ ...ISLAND, levels: [0, 1, 2, 3] }, watch);
   api.onPlayerLogout(({ player }) => {
     watched.get(player)?.stop();
-    fainted.delete(player);
+    Hold.cancel(player);
   });
 
   return {
@@ -133,7 +118,7 @@ module.exports = function createGas(api, Scenes, { gassed, safe, mapTile, wake }
       const at = player.getLocation();
       if (within(ISLAND, at.getX(), at.getY())) watch({ player });
     },
-    fainted: (player) => fainted.has(player),
+    fainted: (player) => Hold.has(player),
   };
 };
 

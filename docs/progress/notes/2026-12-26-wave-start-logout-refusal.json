@@ -1,0 +1,7 @@
+{
+  "item": "Minigames/Inferno",
+  "note": "2026-12-26, branch fix/wave-start-logout-refusal: The logout button can no longer leave at the start of a wave: after the first click, which still asks for the pause, the next ones are refused until 20 ticks after the last completed wave. The first wave of a run or a login and a paused run are not held, and closing the client still leaves.",
+  "implementedIn": [
+    "server/plugins/minigames/inferno/Run.Inferno.js"
+  ]
+}

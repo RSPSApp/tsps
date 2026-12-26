@@ -904,6 +904,7 @@ test("deed: the heart invigorated, darts loaded, the looting bag opened, a praye
 
   inventory.add(new core.Item(item("Arcane prayer scroll")), true);
   await inventoryOption(f, "Arcane prayer scroll", "Read");
+  await send(f, { type: "dialogue_continue", widgetId: 193 << 16, childIndex: 0 }, 2); // the box of the scroll comes before its menu
   await send(f, { type: "dialogue_continue", widgetId: core.OptionDialogue.OPTIONS_WIDGET_ID, childIndex: 1 }, 2);
   assert.equal(inventory.getAmount(item("Arcane prayer scroll")), 0, `the real scroll is read: ${f.messages}`);
   assert.ok(done(f, "activate-an-arcane-or-dexterous-prayer-scroll"));

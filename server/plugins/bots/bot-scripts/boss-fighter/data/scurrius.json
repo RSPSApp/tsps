@@ -1,0 +1,28 @@
+{
+  "id": "scurrius",
+  "name": "Scurrius",
+  "npc": "Scurrius",
+  "size": 3,
+  "minions": ["Giant rat"],
+  "restingStyle": "melee",
+  "safeHitpoints": 32,
+  "lair": { "minX": 3289, "maxX": 3308, "minY": 9858, "maxY": 9877, "z": 0 },
+  "floor": { "minX": 3290, "maxX": 3306, "minY": 9860, "maxY": 9875 },
+  "projectiles": {
+    "2640": { "style": "magic", "landsAfter": 4 },
+    "2642": { "style": "ranged", "landsAfter": 4 }
+  },
+  "fallingGraphics": {
+    "2644": { "landsAfter": 9 }
+  },
+  "entrance": {
+    "tile": { "x": 3279, "y": 9869, "z": 0 },
+    "object": "Broken bars",
+    "options": { "private": "Climb-through (private)", "public": "Climb-through (normal)" },
+    "confirm": "Yes."
+  },
+  "exit": { "object": "Sewage water", "option": "Quick-escape" },
+  "healing": { "object": "Food Pile", "option": "Eat", "cooldownVarbit": 9581 },
+  "bank": { "x": 3253, "y": 3420, "z": 0 },
+  "alwaysLoot": ["Scurrius' spine", "Long bone", "Curved bone"]
+}

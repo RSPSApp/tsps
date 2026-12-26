@@ -1,0 +1,23 @@
+{
+  "id": "boss_fighter_solo",
+  "name": "Boss fighter solo",
+  "description": "One bot on Boss fighter: it runs on a new bot, on you or on another player. On you it uses the gear you wear and packs again what you carry when it starts.",
+  "category": "combat",
+  "requires": {
+    "scripts": [
+      "boss_fighter"
+    ]
+  },
+  "rows": [
+    {
+      "script": "boss_fighter",
+      "count": 1,
+      "params": {},
+      "location": {
+        "x": 3277,
+        "y": 9870,
+        "z": 0
+      }
+    }
+  ]
+}

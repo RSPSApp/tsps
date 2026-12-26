@@ -30,4 +30,4 @@ A frame normally copies at most 2 MB of new map geometry, so that walking stays 
 
 A phone builds nothing early because the old and new scene would be in memory together.
 
-`RenderDataWorkerPool` gives a square to the worker that built it last if that one is free, else to the next free one. Loc updates always go to the worker that built the square, after that build.
+`RenderDataWorkerPool` gives a square to the worker that built it last if that one is free, else to the next free one. Builds of one square run in turn: a loc update, or a repeat because a loc changed meanwhile, waits for the one before it and finds its data on the same worker.

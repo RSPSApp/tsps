@@ -72,8 +72,10 @@ const DOORS = Object.freeze([
 ]);
 
 // Maxilla beasts (blind, 2x2; rsprox 4288, ticks 20604-20810): two patrol a line, one wanders; they cannot be
-// attacked. The player was never caught in the recording, so the chase and the knock-down are the Wiki's
-// (30-50 to a player who is too close); the hearing range, the reach and the cooldown are this module's choice.
+// attacked. A beast that hears the player charges with a red warning (Blood_moon_rises_p2.txt): running near one is
+// "quick movements" (lines 7985 and 8134, knocked back for 45 and 39 the tick after), walking up to one is "moving"
+// (line 8961, a player 2.5 tiles off, hit for 43). The hit is the Wiki's 30-50; the hearing ranges, the reach and the
+// cooldown are this module's choice (Ours).
 // Ticks (item 33793): after the diary, about half the cuts put one in the bag (rsprox 4288: none in the ~20 cuts
 // before the diary at 19982, then 14 in the 29 cuts after it, each on the cut's own tick) and so did 2 of 3
 // grabbed serpents, each with its message. A tick also turned up in the bag at 21061, on a lash, with no message
@@ -107,9 +109,11 @@ const SERPENT_MESSAGES = Object.freeze({
 // Spines (item 33790): 50 on the floor on arrival; nylocas come in from both sides in waves, grey (melee) and
 // green (ranged), and only a hit of their own style hurts them (the Wiki: as in the Theatre of Blood).
 const SPINE_ITEM = 33790, SPINE_COUNT = 50, SPINE_TILE = Object.freeze({ x: 2908, y: 7837 });
-// The nest's Dead venator gives fifty more (the Wiki). I found no harvest of it on rsprox.net or rsprox.com, so it has no
-// animation or message.
+// The nest's Dead venator gives fifty more on each harvest, with a message and the pick-up sound (Blood_moon_rises_p2.txt
+// lines 9858-10022: 50, 100, 150, 200 spines, synth 2582 each time).
 const DEAD_VENATOR = 61970;
+const SPINE_HARVEST_SOUND = 2582;
+const SPINE_HARVEST_MESSAGE = "You harvest some spines from the dead venator. They look like they could do some damage when thrown around.";
 const NYLOCAS = Object.freeze({ melee: { incoming: 16234, fighting: 16236 }, ranged: { incoming: 16235, fighting: 16237 } });
 const NYLOCAS_TURN_TICKS = 1;
 const NYLOCAS_WAVES = Object.freeze([ // [tick after arrival, style, x, y] (rsprox 4288: arrival 20845, adds 20857-20941)
@@ -126,7 +130,16 @@ const MAXILLA = Object.freeze([
   { x: 2917, y: 7905, wander: { minX: 2913, maxX: 2921, minY: 7904, maxY: 7909 } },
 ]);
 const MAXILLA_HEARS = 6;
+// Ours: a walking player is heard closer in (the one recorded case stood 2.5 tiles from the beast).
+const MAXILLA_HEARS_WALKING = 3;
+const MAXILLA_MESSAGES = Object.freeze({
+  running: "<col=ff3045>A nearby maxilla beast hears your quick movements...</col>",
+  walking: "<col=ff3045>A nearby maxilla beast hears you moving...</col>",
+});
 const MAXILLA_HIT = Object.freeze([30, 50]);
+// p2: the beast's attack (14180) knocks a running player back three tiles with knockback_50 (14396)
+// or a walking one in place with knockback_30 (14395), both with stunned_3cycle (3994) over the player.
+const MAXILLA_KNOCKBACK = Object.freeze({ attack: 14180, running: 14396, walking: 14395, stun: 3994 });
 const MAXILLA_COOLDOWN = 10;
 
 // Ancient feral vyres: two fight; when the first of them dies the other two come (rsprox 4288: vyre 2 goes at
@@ -482,6 +495,8 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
     const inventory = player.getInventory();
     if (!hasRoom(inventory, SPINE_ITEM)) { player.sendMessage(TICK_MESSAGES.full); return; }
     inventory.adds(SPINE_ITEM, SPINE_COUNT);
+    player.sendMessage(SPINE_HARVEST_MESSAGE);
+    player.getPacketSender().sendSound(SPINE_HARVEST_SOUND, 1, 0);
   }
 
   /** Spines stay in the nest: the pack and the hand are emptied of them (rsprox 4288: the door at 21002, gone at 21004). */
@@ -539,13 +554,26 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
       const at = Scenes.toSource(player, beast.npc.getLocation());
       const dx = here.getX() - at.getX(), dy = here.getY() - at.getY();
       const near = Math.max(Math.abs(dx - 0.5), Math.abs(dy - 0.5));
+      const heard = noisy ? near <= MAXILLA_HEARS : moved === 1 && near <= MAXILLA_HEARS_WALKING;
+      // The warning comes as a beast starts after the player, not on every step of the chase.
+      if (heard && !beast.hearing) player.sendMessage(noisy ? MAXILLA_MESSAGES.running : MAXILLA_MESSAGES.walking);
+      beast.hearing = heard;
       if (near <= 1.5 && now - run.hitAt >= MAXILLA_COOLDOWN) {
         run.hitAt = now;
         const damage = MAXILLA_HIT[0] + Math.floor(Math.random() * (MAXILLA_HIT[1] - MAXILLA_HIT[0] + 1));
         player.getCombat().getHitQueue().addPendingDamage([new api.core.HitDamage(damage, api.core.HitMask.RED).setSource(beast.npc)]);
+        beast.npc.performAnimation?.(new api.core.Animation(MAXILLA_KNOCKBACK.attack));
+        player.performAnimation?.(new api.core.Animation(noisy ? MAXILLA_KNOCKBACK.running : MAXILLA_KNOCKBACK.walking));
+        player.performGraphicInSlot?.(2, api.core.Graphic.atHeight(MAXILLA_KNOCKBACK.stun, 124));
+        if (noisy) {
+          const stepX = Math.abs(dx) >= Math.abs(dy) ? Math.sign(dx) : 0;
+          const stepY = stepX ? 0 : Math.sign(dy);
+          const ploc = player.getLocation();
+          player.moveTo(new api.core.Location(ploc.getX() + stepX * 3, ploc.getY() + stepY * 3, ploc.getZ()));
+        }
         continue;
       }
-      if (noisy && near <= MAXILLA_HEARS) {
+      if (heard) {
         Scenes.walk(beast.npc, [at.getX() + Math.sign(dx), at.getY() + Math.sign(dy), 0]);
         continue;
       }

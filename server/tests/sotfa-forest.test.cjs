@@ -306,6 +306,50 @@ test("a beast next to the player knocks them down for 30-50, once per cooldown (
   assert.ok(hits[0] >= 30 && hits[0] <= 50, `damage ${hits[0]}`);
 });
 
+test("a caught runner is knocked three tiles back, a walker stays put (p2 8013, 8961)", (t) => {
+  const f = cave(t);
+  tickScene(f, 1);
+  const at = copy(f).toSource(beasts(f)[0].getLocation());
+  f.p.moveTo(inCopy(f, at.getX() - 3, at.getY()));
+  f.p.moveTo(inCopy(f, at.getX() - 1, at.getY())); // two tiles in one tick, into reach: a run
+  const beforeRun = copy(f).toSource(f.p.getLocation()).getX();
+  tickScene(f, 1);
+  assert.equal(copy(f).toSource(f.p.getLocation()).getX(), beforeRun - 3, "running into reach knocks three tiles back (knockback_50)");
+
+  const g = cave(t);
+  tickScene(g, 1);
+  const gat = copy(g).toSource(beasts(g)[0].getLocation());
+  g.p.moveTo(inCopy(g, gat.getX() - 2, gat.getY()));
+  tickScene(g, 1); // observed two tiles off; the beast steps in, no hit yet
+  const beforeWalk = [copy(g).toSource(g.p.getLocation()).getX(), copy(g).toSource(g.p.getLocation()).getY()];
+  g.p.moveTo(inCopy(g, beforeWalk[0] + 1, beforeWalk[1])); // one tile in one tick: a walk
+  tickScene(g, 1);
+  assert.deepEqual([copy(g).toSource(g.p.getLocation()).getX(), copy(g).toSource(g.p.getLocation()).getY()],
+    [beforeWalk[0] + 1, beforeWalk[1]], "walking into reach (knockback_30) does not move the player");
+});
+
+test("a beast that hears the player warns in red: running is 'quick movements', walking up is 'moving' (p2 7985, 8961)", (t) => {
+  const f = cave(t);
+  const quick = "<col=ff3045>A nearby maxilla beast hears your quick movements...</col>";
+  const moving = "<col=ff3045>A nearby maxilla beast hears you moving...</col>";
+  const beast = beasts(f)[0];
+  const at = copy(f).toSource(beast.getLocation());
+  tickScene(f, 1);
+  f.p.moveTo(inCopy(f, at.getX() - 5, at.getY()));
+  tickScene(f, 1);
+  f.p.moveTo(inCopy(f, at.getX() - 3, at.getY())); // a run: two tiles in a tick
+  tickScene(f, 1);
+  assert.equal(f.messages.filter((m) => m === quick).length, 1, "once as the beast starts after the player");
+  f.p.moveTo(inCopy(f, at.getX() - 3, at.getY() + 5));
+  tickScene(f, 2);
+  const walkFrom = copy(f).toSource(beasts(f)[0].getLocation());
+  f.p.moveTo(inCopy(f, walkFrom.getX() - 3, walkFrom.getY()));
+  tickScene(f, 2); // the second tick stands still, so the beast stops listening
+  f.p.moveTo(inCopy(f, walkFrom.getX() - 2, walkFrom.getY())); // a walk: one tile
+  tickScene(f, 1);
+  assert.ok(f.messages.includes(moving));
+});
+
 test("the cave entrance and exit carry the player through sections 4 and 5", (t) => {
   const f = cave(t);
   f.p.setAttribute(FOREST, { ...f.p.getAttribute(FOREST), section: 3 });
@@ -478,14 +522,16 @@ const spines = (f) => f.p.getInventory().getAmount(SPINE);
 const wield = (f, id, amount) => f.p.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(id, amount));
 const wielded = (f) => f.p.getEquipment().getItems()[core.Equipment.WEAPON_SLOT]?.getId?.() ?? -1;
 
-test("the Dead venator gives fifty spines each time, and says so when the bag is full", (t) => {
+test("the Dead venator gives fifty spines each time with its message, and says so when the bag is full", (t) => {
   const f = nylocas(t);
   const venator = locAt(f, 2903, 7836, [61970]);
   assert.ok(venator, "the Dead venator is in the copy");
+  const harvested = "You harvest some spines from the dead venator. They look like they could do some damage when thrown around.";
   for (const total of [50, 100]) {
     assert.equal(click(f, venator, 1, "harvest-from").handled, true);
     assert.equal(spines(f), total);
   }
+  assert.equal(f.messages.filter((m) => m === harvested).length, 2, "p2 9858: one line a harvest");
   f.p.getInventory().deleteNumber(SPINE, 100);
   for (let i = 0; i < 28; i++) f.p.getInventory().adds(BRONZE_AXE, 1);
   click(f, venator, 1, "harvest-from");

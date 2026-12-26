@@ -495,7 +495,7 @@ The Wiki's two pages disagree with the recordings on the bees, in both direction
 - `forceMaxHit` on the hit-roll event (the warband's weakness, Sol's perfect parry).
 - `NPC.WALK_THROUGH_ENTITIES_FLAG` (the warband, the orbs, swarms).
 - `Mobile.performGraphicInSlot(slot, graphic)`: several spotanims on one actor at once, each in its own slot (the Manticore's orbs). The update block already carried a slot list; the server now sends every slot. The client already decoded and drew them.
-- Per-NPC **enabled ops**: `NPC.setEnabledOps(mask)` and an `enabledOps` field on the NPC update view (an update-mask block of the server's own, 0x2, one byte after the mask). The gateway re-encodes it into the real 242 protocol's OPS block (mask 0x8000, one `g1Alt1` byte = raw-128), which RuneLite's menu honours (the post-win Minimus's Leave-only menu, a downed bee swarm's missing Attack); the web client only decodes it to keep the stream in step.
+- Per-NPC **enabled ops**: `NPC.setEnabledOps(mask)` and an `enabledOps` field on the NPC update view (an update-mask block of the server's own, 0x2, one byte after the mask). The gateway re-encodes it into the real 242 protocol's OPS block (mask 0x8000, one `g1Alt1` byte = raw-128), which RuneLite's menu honours (the post-win Minimus's Leave-only menu, a downed bee swarm's missing Attack), as the web client's does.
 
 ## Combat Achievements
 

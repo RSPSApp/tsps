@@ -41,7 +41,7 @@ function leftClickWorld(leftClickOpensMenu: boolean, overNpc: boolean) {
         menuActiveSimpleEntries: [],
         npcEcs: { isActive: () => true, isLinked: () => true, getSize: () => 1, getMapId: () => mapId,
             getX: () => localX, getY: () => localY, getNpcTypeId: () => MAN, getServerId: () => 5,
-            getLevel: () => 0, queryByTile: () => [1] },
+            getLevel: () => 0, queryByTile: () => [1], getEnabledOps: () => undefined },
         playerEcs: { getAllActiveIndices: () => [], getServerIdForIndex: () => -1, getName: () => "",
             getLevel: () => 0, getCombatLevel: () => 3, getTeam: () => 0,
             getIndexForServerId: () => -1, getX: () => 0, getY: () => 0 },

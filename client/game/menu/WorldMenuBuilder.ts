@@ -150,7 +150,14 @@ const MORPHABLE_PET_NPC_IDS = new Set([
 
 const CASTLE_WARS_BARRICADE_IDS = new Set([5722, 5724, 15582, 15584]);
 
-export function getNpcMenuActions(npcType: NpcType, vars?: OpVarReader): string[] {
+/** The type's options; `enabledOps` (bit i: option i+1) blanks those the server switched off for this one NPC. */
+export function getNpcMenuActions(npcType: NpcType, vars?: OpVarReader, enabledOps?: number): string[] {
+    const actions = npcTypeMenuActions(npcType, vars);
+    if (enabledOps === undefined) return actions;
+    return actions.map((action, index) => (enabledOps & (1 << index)) !== 0 ? action : "");
+}
+
+function npcTypeMenuActions(npcType: NpcType, vars?: OpVarReader): string[] {
     const actions = [...(npcType.actions ?? [])];
     // A varp/varbit condition can rename an option, or blank it (the option is then not offered).
     const ops = npcType.entityOps;

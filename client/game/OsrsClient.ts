@@ -8882,6 +8882,10 @@ export class OsrsClient {
             this.applyNpcTypeCustomisation(serverId, block.typeCustomisation);
         }
 
+        if (block.enabledOps !== undefined && ecsId !== undefined) {
+            this.npcEcs.setEnabledOps(ecsId, block.enabledOps);
+        }
+
         if (Array.isArray(block.baseAnimations) && ecsId !== undefined) {
             this.npcEcs.setBaseAnimations(ecsId, block.baseAnimations);
         }

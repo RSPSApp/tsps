@@ -206,8 +206,9 @@ module.exports = function createTalks(api, PAGE) {
         asked.delete(player);
         if (player.getEnteredAmountAction() === action) player.setEnteredAmountAction(null);
         if (answering || player.getInterfaceId() !== groupId) return;
-        sender.closeSubInterfaceMount(mount); // unless a window has taken its place without a word
-        player.setInterfaceId(-1);
+        // A direct sub-interface replacement can retire the keypad without updating the player's ID.
+        const closed = sender.closeSubInterfaceMount(mount);
+        if (closed || sender.getSubInterfaceAt(MAIN_MODAL_TARGET)?.groupId !== groupId) player.setInterfaceId(-1);
       },
     };
     asked.set(player, prompt);

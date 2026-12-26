@@ -186,6 +186,21 @@ for (const kind of ["an amount prompt", "a text prompt"]) {
   });
 }
 
+test("reopening group 888 keeps the replacement keypad mounted and answers its handler", async (t) => {
+  const f = await atKeypad(t), sender = f.player.getPacketSender(), target = (161 << 16) | 16;
+  const was = progress(f);
+  sender.sendInterface(KEYPAD);
+  const replacement = sender.getSubInterfaceAt(target);
+  f.player.setEnteredAmountAction({ execute: value => f.answers.push(value) });
+  await packet(f, number(CODE));
+  h.ticks(f, 2);
+  assert.deepEqual(f.answers, [CODE]);
+  assert.equal(replacement.groupId, KEYPAD);
+  assert.equal(sender.getSubInterfaceAt(target), replacement);
+  assert.equal(f.player.getInterfaceId(), KEYPAD);
+  assert.deepEqual(progress(f), was);
+});
+
 test("the keypad opens on the tick of the line's continue, as recorded, and takes the code once", async (t) => {
   const f = await beforeKeypad(t), scripts = [], sender = f.player.getPacketSender(), send = sender.sendClientScript;
   t.mock.method(sender, "sendClientScript", function (...args) { scripts.push(args[0]); return send.apply(this, args); });

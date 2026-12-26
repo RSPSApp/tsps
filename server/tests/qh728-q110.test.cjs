@@ -328,6 +328,9 @@ test('registered handler graph reaches the cache completion wire 1028=70, reward
   assert.equal(p.varbits.get(WIRE), 45, 'chores done maps to helper stage 45');
 
   assert.equal(h.select(p, N.UNFERTH), 'medical-emergency');
+  assert.equal(stageOf(p), 20);
+  h.line({ player: p, playing: { page: 'A Tail of Two Cats', variant: 'medical-emergency' },
+    text: "I guess you're right, there is the Apothecary in Varrock." }).before();
   assert.equal(stageOf(p), 30);
   assert.equal(p.varbits.get(WIRE), 50, 'medical emergency maps to helper stage 50');
 

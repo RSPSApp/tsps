@@ -36,7 +36,7 @@ function actor(t, { at = NPCS[HERMINIUS][1], stage = 0, items = [], attributes =
   h.PM.emitCustomEvent("gravestones:met-death", { player: f.player });
   const sender = f.player.getPacketSender();
   for (const name of ["sendInterfaceAnimation", "sendClientScript", "sendInterface", "sendInterfacePosition", "sendJingle", "sendSound", "sendHideNpcOps", "sendHideObjOps", "sendCameraMoveTo",
-    "sendCameraLookAt", "sendCameraReset", "closeSubInterface", "sendTabInterface", "sendObject"]) {
+    "sendCameraLookAt", "sendCameraRotateBy", "sendCameraReset", "closeSubInterface", "sendTabInterface", "sendObject"]) {
     const original = sender[name].bind(sender);
     sender[name] = (...args) => { f.calls.push({ tick: f.tick, name, args }); return original(...args); };
   }
@@ -52,14 +52,19 @@ async function click(f, [id, [x, y]], clickType = 1) {
   await f.connection.dispatch([{ type: "object_option", id, x, y, clickType }]);
   h.tick(f);
 }
-const place = (f, tile) => f.player.setLocation(new h.core.Location(...tile));
+/** The server's own move. */
+function place(f, tile) {
+  f.player.moveTo(new h.core.Location(...tile));
+  f.player.setNeedsPlacement(false);
+}
 const count = (f, id) => f.player.getInventory().getAmount(id);
 const slotOf = (f, id) => f.player.getInventory().getItems().findIndex((item) => item?.getId() === id);
 const fill = (f, free = 0) => { while (f.player.getInventory().getFreeSlots() > free) f.player.getInventory().add(new h.core.Item(FILLER, 1), false); };
 const varbit = (f, id) => f.player.getPacketSender().getVarbit(id);
 const sets = (f, id) => f.calls.filter((c) => c.name === "sendVarbit" && c.args[0] === id).map((c) => c.args[1]);
 const sounds = (f) => f.calls.filter((c) => c.name === "sendSound").map((c) => [c.args[0], c.args[2] ?? 0]);
-const chat = (f) => f.player.getPacketSender().getChatboxGroupId();
+/** The group in the chatbox's place, a make menu included. */
+const chat = (f) => f.player.getPacketSender().getSubInterfaceAt((162 << 16) | 568)?.groupId ?? -1;
 
 /** Continues until `done(line)` (the line on show is then still open); menus take `picks` in turn. */
 async function until(f, done, picks = []) {
@@ -107,7 +112,6 @@ const TALKS = {
   reward: [{ stage: 36 }, talk(HERMINIUS), ["About that empty display..."]],
   // The Wiki's, which no recording has.
   "the crew, put off": [{ stage: 10, at: at(CREW), attributes: { [ATTR("declined-favour")]: true } }, talk(CREW), []],
-  "the crew, once there is room": [{ stage: 10, at: at(CREW), attributes: { [ATTR("pending-sails")]: true } }, talk(CREW), ["So, about that man with the case."]],
   "the tattered sails lost": [{ stage: 12, at: at(CREW), attributes: flags(F.GIVEN) }, talk(CREW), ["So, about that man with the case."]],
   "the repaired sails lost": [{ stage: 12, items: [TATTERED], at: at(ARTIMA), attributes: flags(F.GIVEN | F.CRAFT | F.FIXED) }, talk(ARTIMA), ["So about those sails..."]],
   "the notes lost": [{ stage: 20, at: at(BETTY), attributes: flags(F.NOTES) }, talk(BETTY), ["About those notes..."]],
@@ -179,6 +183,7 @@ const OTHERS = {
   "a lone line of an NPC's": [231, (player) => new h.core.NpcDialogue(0, HERMINIUS, ELSE).send(player)],
   "a menu": [219, (player) => h.PM.createApi("EthicallyAcquiredOtherMenu").sendMultiChatboxPrompt(player, ELSE, "One", () => {}, "Two", () => {})],
   "a creation menu": [270, (player) => player.getPacketSender().sendCreationMenu(new h.core.CreationMenu(ELSE, [FILLER], { execute() {} }))],
+  "an amount prompt": [-1, (player) => { player.setEnteredAmountAction({ execute() {} }); player.getPacketSender().sendEnterAmountPrompt(ELSE); }],
 };
 const continueOf = { 229: (229 << 16) | 4, 193: 193 << 16, 217: (217 << 16) | 5, 231: (231 << 16) | 5 };
 /** The box's continue, read before the tick's tasks have run: the same tick as whatever came before it. */
@@ -187,6 +192,36 @@ async function continueNow(f, group) {
   f.connection.processTurnPackets();
 }
 
+const MODALS = [(161 << 16) | 16, (548 << 16) | 16, (161 << 16) | 74, (162 << 16) | 568];
+async function answerPrompt(f, amount) {
+  let answered;
+  const action = { execute(value) { answered = value; } };
+  if (amount) {
+    f.player.setEnteredAmountAction(action);
+    f.player.getPacketSender().sendEnterAmountPrompt("How many?");
+  } else {
+    f.player.setEnteredSyntaxAction(action);
+    f.player.getPacketSender().sendEnterInputPrompt("What name?");
+  }
+  await f.connection.dispatch([amount ? { type: "dialogue_amount", amount: 5 } : { type: "dialogue_input", value: "abc" }]);
+  f.connection.processTurnPackets();
+  assert.ok(answered != null);
+  assert.equal(f.player.getPacketSender().hasInputPrompt(), false);
+}
+function force(f) {
+  const move = new h.core.ForceMovement(f.player.getLocation().clone(), new h.core.Location(0, 2), 0, 60, 0, 819);
+  h.core.TaskManager.submit(new h.core.ForceMovementTask(f.player, 2, move));
+}
+function make(f) {
+  let opened = 0;
+  h.PM.createApi("AntiquitiesMenu").onCustomEvent("interface:opened", ({ player, groupId }) => {
+    if (player === f.player && groupId === 270) opened++;
+  });
+  OTHERS["a creation menu"][1](f.player);
+  assert.deepEqual([opened, chat(f)], [1, 270]);
+}
+
 module.exports = {
+  MODALS, answerPrompt, force, make,
   by, at, F, TALKS, OTHERS, ELSE, continueOf, progress, begin, step, walkThrough, continueNow, h, setup, actor, clear, talkTo, click, place, count, slotOf, fill, varbit, sets, sounds, chat, until, says, key, npcs, NPCS, VB, ATTR, DONE, LUMBRIDGE, FILLER,
   HERMINIUS, HAIG, REGULUS, ARTIMA, BETTY, CREW, STAN, CITIZEN, TOURIST, ACADEMIC, DISPLAY, TOOLS, CRATE, CRATES, DOOR, TATTERED, SAILS, NOTES, KEY, DIADEM, COINS };

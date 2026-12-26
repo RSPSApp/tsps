@@ -147,6 +147,7 @@ function setup({ boneVoyage = false, handInTheSand = false } = {}) {
   const player = {
     getAttribute: (key) => attrs.get(key),
     setAttribute(key, value) { attrs.set(key, value); },
+    getTeleportSerial: () => 0,
     getInventory: () => inventoryApi,
     getEquipment: () => ({ get: () => null, getItems: () => [], getAmount: () => 0 }),
     getBanks: () => [],

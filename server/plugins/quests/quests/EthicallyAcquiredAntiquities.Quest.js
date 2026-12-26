@@ -62,9 +62,11 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
     StatementDialogue,
     TaskManager,
   } = api.core;
-  const { registerQuest, refreshQuestList, startTranscript, loadTranscripts, questStartMessage } = require("../QuestRuntime");
-  const { taken } = require("../../world/Landing");
+  const { registerQuest, refreshQuestList, loadTranscripts, questStartMessage } = require("../QuestRuntime");
+  const { ownsAnywhere } = require("../OwnedItems.Quests");
+  const { gone } = require("../../world/ScopedTalks");
   const { renuUnlocked } = require("../../world/quetzals/Common.Quetzals");
+  const talks = require("../ethicallyacquired/Talk.EthicallyAcquired")(api, "Ethically Acquired Antiquities");
   const { headOf, setHead } = require("../ethicallyacquired/ChatHeads.EthicallyAcquired");
   const { crossingFor } = require("../../objects/WallDoor.Doors");
   const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
@@ -392,10 +394,10 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
 
   /** Player -> the running interrogation/cutscene. */
   const scenes = new Map();
-  /** Players with the display's notice open, before the quest. */
-  const readingDisplay = new WeakSet();
-  /** Players with Betty's notes open for the first time. */
-  const readingNotes = new WeakSet();
+  /** Players with the display's notice open, before the quest -> the teleports so far as it opened. */
+  const readingDisplay = new WeakMap();
+  /** The same for Betty's notes, open for the first time. */
+  const readingNotes = new WeakMap();
   /** Per-player keys for one-off delays outside a scene. */
   const playerTasks = new WeakMap();
 
@@ -431,6 +433,8 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
   function held(player, itemId, amount = 1) {
     return player.getInventory().getAmount(itemId) >= amount;
   }
+
+  const owns = (player, itemId) => ownsAnywhere(api, player, itemId);
 
   function within(player, zone) {
     const location = player.getLocation();
@@ -593,6 +597,13 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
     const stage = quest.getStage(player);
     // Dig Site and Bone Voyage's Haig: stages 22-35, then his "after arranging the diadem's return" page (36-37).
     if (stage < STAGE_HAIG || quest.isComplete(player)) return null;
+    const golem = { player, active: false };
+    api.emitCustomEvent("the-golem:curator-step", golem);
+    if (golem.active) return null;
+    const digSite = { player, key: "the_dig_site" };
+    api.emitCustomEvent("quest:get-stage", digSite);
+    if (digSite.stage === 1 && (held(player, ItemIdentifiers.UNSTAMPED_LETTER)
+      || (player.getAttribute("quest.the_dig_site.letter_stamped") === true && !owns(player, ItemIdentifiers.SEALED_LETTER)))) return null;
     if (stage >= STAGE_RETURN) return V_HAIG_RETURN;
     if (stage >= STAGE_CONFRONT) return V_HAIG_FOUND;
     return stage >= STAGE_STOREROOM ? V_HAIG_AGAIN : V_HAIG_FIRST;
@@ -722,7 +733,10 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
     if (npcId === HAIG_NPC_ID) {
       if (stage === STAGE_HAIG) at(HAIG_DOUBTED_LINE, () => advanceStage(player, STAGE_STOREROOM));
       if (stage >= STAGE_CONFRONT && stage < STAGE_CUTSCENE && text === HAIG_CONFRONTED_LINE) {
-        event.after = () => beginInterrogation(player);
+        event.after = () => {
+          talks.endAt(event);
+          beginInterrogation(player);
+        };
       }
       if (stage === STAGE_CUTSCENE_END) at(HAIG_RETURN_LINE, () => advanceStage(player, STAGE_RETURN));
       return;
@@ -862,17 +876,30 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
     }
     if (stage === STAGE_INVESTIGATE) {
       setFlag(player, BIT_INVESTIGATED_DISPLAY, INVESTIGATED_DISPLAY_VARBIT);
-      startTranscript(api, player, HERMINIUS_NPC_ID, PAGE, V_DISPLAY_AGAIN);
+      talks.play(player, HERMINIUS_NPC_ID, V_DISPLAY_AGAIN);
       return true;
     }
-    if (stage < STAGE_CLUE) startTranscript(api, player, HERMINIUS_NPC_ID, PAGE, V_DISPLAY_START);
+    if (stage < STAGE_CLUE) talks.play(player, HERMINIUS_NPC_ID, V_DISPLAY_START);
+    return true;
+  }
+
+  /**
+   * Talk-to on Herminius, Regulus, Artima or Betty while the quest has a talk for the player; the visitors, the crews and
+   * Curator Haig have handlers of their own.
+   */
+  function talkToQuestNpc(event) {
+    const { player, npcId } = event;
+    const variant = selectVariant({ npcId, player });
+    if (!variant) return false;
+    event.handled = true;
+    talks.play(player, npcId, variant, undefined, event.npc ?? null);
     return true;
   }
 
   /** The display's notice; the player's thought follows as it closes (handleInterfaceClosed). */
   function showDisplayNotice(player) {
     player.getPacketSender().sendInterface(DISPLAY_INTERFACE).sendClientScript(DISPLAY_SCRIPT, ...DISPLAY_SCRIPT_ARGS);
-    readingDisplay.add(player);
+    readingDisplay.set(player, player.getTeleportSerial());
   }
 
   function inspectDiademDisplay(event) {
@@ -890,7 +917,7 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
     if (quest.getStage(player) !== STAGE_INVESTIGATE) return false;
     event.handled = true;
     setFlag(player, BIT_INVESTIGATED_TOOLS, INVESTIGATED_TOOLS_VARBIT);
-    startTranscript(api, player, HERMINIUS_NPC_ID, PAGE, V_TOOLS);
+    talks.play(player, HERMINIUS_NPC_ID, V_TOOLS);
     return true;
   }
 
@@ -903,7 +930,7 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
     const name = npcName(npcId);
     if (!VISITORS[name] || quest.getStage(player) !== STAGE_CLUE || !within(player, GRAND_MUSEUM)) return false;
     event.handled = true;
-    startTranscript(api, player, npcId, PAGE, V_VISITOR_NOTHING, () => visitorSteps(player, name));
+    talks.play(player, npcId, V_VISITOR_NOTHING, () => visitorSteps(player, name), event.npc ?? null);
     return true;
   }
 
@@ -937,7 +964,7 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
       : within(player, PORT_SARIM_DOCK) ? selectSarimCrewVariant(player) : null;
     if (!variant) return false;
     event.handled = true;
-    startTranscript(api, player, npcId, PAGE, variant, undefined, event.npc ?? null);
+    talks.play(player, npcId, variant, undefined, event.npc ?? null);
     return true;
   }
 
@@ -946,7 +973,7 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
     if (event.itemId !== SAILS_ITEM_ID || !isCrew(event.npcId) || !within(event.player, COTHON)) return;
     if (quest.getStage(event.player) >= STAGE_RETURN_SAILS) return;
     event.handled = true;
-    startTranscript(api, event.player, event.npcId, PAGE, V_FORTIS_WITH_SAILS);
+    talks.play(event.player, event.npcId, V_FORTIS_WITH_SAILS, undefined, event.npc ?? null);
   }
 
   /** Betty's notes open their paper; the first read moves the hunt to Varrock. */
@@ -957,38 +984,38 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
     for (let child = 5; child <= 16; child++) sender.sendString(NOTES_LINES[child] ?? "", (NOTES_INTERFACE << 16) | child);
     if (quest.getStage(player) === STAGE_READ_NOTES) {
       quest.setStage(player, STAGE_HAIG);
-      readingNotes.add(player);
+      readingNotes.set(player, player.getTeleportSerial());
     }
     sender.sendInterface(NOTES_INTERFACE);
     return true;
   }
 
-  /** The display's notice and Betty's notes each leave the player with a thought, unless a death or a teleport closed them. */
+  /** The display's notice and Betty's notes each leave the player with a thought, unless a death, a teleport or a forced move closed them. */
   function handleInterfaceClosed({ player, interfaceId }) {
-    if (interfaceId === DISPLAY_INTERFACE && readingDisplay.delete(player)) {
-      if (!taken(player) && quest.getStage(player) === 0) startTranscript(api, player, HERMINIUS_NPC_ID, PAGE, V_DISPLAY_START);
+    const stayed = (reading) => {
+      const serial = reading.get(player);
+      return reading.delete(player) && !gone(player) && serial === player.getTeleportSerial();
+    };
+    if (interfaceId === DISPLAY_INTERFACE && stayed(readingDisplay) && quest.getStage(player) === 0) {
+      talks.play(player, HERMINIUS_NPC_ID, V_DISPLAY_START);
     }
-    if (interfaceId === NOTES_INTERFACE && readingNotes.delete(player)) {
-      if (!taken(player)) startTranscript(api, player, NpcIdentifiers.BETTY, PAGE, V_NOTES_FIRST);
-    }
+    if (interfaceId === NOTES_INTERFACE && stayed(readingNotes)) talks.play(player, NpcIdentifiers.BETTY, V_NOTES_FIRST);
   }
 
-  /**
-   * Dig Site's variant hook owns Haig whenever its own quest has not started, so claim his
-   * Talk-to while EAA needs him. A cutscene cut short by a logout resumes with its ending.
-   */
+  /** Claim our own talks before Bone Voyage selects a default page, including the return at 36. */
   function talkToCuratorHaig(event) {
     if (event.npcId !== HAIG_NPC_ID) return false;
     const { player } = event;
     const stage = quest.getStage(player);
-    if (stage < STAGE_HAIG || stage >= STAGE_RETURN || scenes.has(player)) return false;
+    const variant = selectHaigVariant(player);
+    if (!variant || scenes.has(player)) return false;
     event.handled = true;
-    if (stage >= STAGE_CUTSCENE) {
+    if (stage >= STAGE_CUTSCENE && stage < STAGE_RETURN) {
       advanceStage(player, STAGE_CUTSCENE_END);
       playAfterCutscene(player);
       return true;
     }
-    startTranscript(api, player, HAIG_NPC_ID, PAGE, selectHaigVariant(player));
+    talks.play(player, HAIG_NPC_ID, variant, undefined, event.npc ?? null);
     return true;
   }
 
@@ -1001,7 +1028,7 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
     player.performAnimation(new Animation(PICKPOCKET_ANIMATION));
     player.getPacketSender().sendSound(...PICKPOCKET_SOUND);
     player.getInventory().adds(STOREROOM_KEY_ITEM_ID, 1);
-    startTranscript(api, player, HAIG_NPC_ID, PAGE, V_HAIG_PICKPOCKET);
+    talks.play(player, HAIG_NPC_ID, V_HAIG_PICKPOCKET);
     return true;
   }
 
@@ -1043,7 +1070,7 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
     if (quest.getStage(player) < STAGE_STOREROOM) return false;
     // Claim every later search too, so repeat clicks never replay the find.
     event.handled = true;
-    if (quest.getStage(player) < STAGE_CONFRONT) startTranscript(api, player, HAIG_NPC_ID, PAGE, V_HAIG_CRATE);
+    if (quest.getStage(player) < STAGE_CONFRONT) talks.play(player, HAIG_NPC_ID, V_HAIG_CRATE);
     return true;
   }
 
@@ -1052,7 +1079,7 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
     const { player } = event;
     if (quest.getStage(player) < STAGE_STOREROOM) return false;
     event.handled = true;
-    startTranscript(api, player, HAIG_NPC_ID, PAGE, V_HAIG_CRATES);
+    talks.play(player, HAIG_NPC_ID, V_HAIG_CRATES);
     return true;
   }
 
@@ -1335,7 +1362,7 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
   }
 
   function playAfterCutscene(player) {
-    startTranscript(api, player, HAIG_NPC_ID, PAGE, V_HAIG_FOUND, (steps) => stepsAfter(steps, CUTSCENE_END_STEP));
+    talks.play(player, HAIG_NPC_ID, V_HAIG_FOUND, (steps) => stepsAfter(steps, CUTSCENE_END_STEP));
   }
 
   /** Ends any scene: actors gone, controls and camera back, the player back with Haig. */
@@ -1606,13 +1633,14 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
 
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
-  api.onCustomEvent("npc-dialogue:hook", handleStartHook);
-  api.onCustomEvent("npc-dialogue:choice", handleChoice);
-  api.onCustomEvent("npc-dialogue:menu", handleMenu);
-  api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
+  talks.listen("npc-dialogue:hook", handleStartHook);
+  talks.listen("npc-dialogue:choice", handleChoice);
+  talks.listen("npc-dialogue:menu", handleMenu);
+  talks.listen("npc-dialogue:line", handleDialogueLine);
   api.onCustomEvent("npc-dialogue:line", setLineHead);
-  api.onCustomEvent("npc-dialogue:condition", handleChosenCondition);
-  api.onCustomEvent("npc-dialogue:action", handleAction);
+  talks.listen("npc-dialogue:condition", handleChosenCondition);
+  talks.listen("npc-dialogue:action", handleAction);
+  talks.holdAll();
   api.onCustomEvent("interface:closed", handleInterfaceClosed);
   api.onObjectInteraction("Empty display", { Inspect: inspectEmptyDisplay });
   api.onObjectInteraction("Xerna's Diadem", { Inspect: inspectDiademDisplay });
@@ -1625,6 +1653,7 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
     Pickpocket: pickCuratorPocket,
   });
   for (const name of Object.keys(VISITORS)) api.onNpcInteraction(name, { "Talk-to": talkToVisitor });
+  api.onNpcsInteraction(["Curator Herminius", "Regulus Cento", "Artima", "Betty"], { "Talk-to": talkToQuestNpc });
   api.onNpcsInteraction(CREW_NAMES, { "Talk-to": talkToTraderCrewmember });
   // ItemIdentifiers.BETTYS_NOTES (29905): inventory option "Read".
   api.onItemAction("Betty's notes", { Read: readBettyNotes });

@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Sins of the Father",
+  "note": "2026-12-26, branch wip/quest-gaps: Darkmeyer's newcomer rules are now wired in Access.SinsOfTheFather.js: while infiltrating (and after completion, until The Blood Moon Rises is done, without the vyre noble outfit worn) the Darkmeyer bankers refuse the bank and most shopkeepers refuse trade (the transcript's 'Newcomers aren't allowed' / 'I don't sell to new blood' variants), attacking the city's vampyres is refused ('Attacking the vampyres will blow your cover.'), and a corpse cart refuses a severed leg. The Darkmeyer bank booths (darkm_bankbooth) refuse Bank with the same talk, voiced by a Darkmeyer banker (ours: no booth line is recorded), and the attack and corpse-cart refusals hold only inside the city walls, bounded by the cache map's darkm_outer_wall locs. Varrian Sobak is exempt since she sells the outfit itself (ours). Verified against the current plugins: the Daeyalt mine stairs (DaeyaltMine.plugin.js) and the Hallowed Sepulchre lobby (Lobby.HallowedSepulchre.js) already gate on this quest being complete, so the header's 'not wired' was stale and is corrected; their during-infiltration refusal line ('I don't have time to poke around down there') is still theirs to play. Sources: the Sins of the Father and Banker (Darkmeyer) transcripts (npc-dialogues.json), the Wiki Darkmeyer bank and quest guide, and rsprox-102-rev227 (Leagues; no refusal was attempted in it).",
+  "implementedIn": [
+    "server/plugins/quests/quests/Access.SinsOfTheFather.js",
+    "server/tests/sins-darkmeyer-access.test.cjs"
+  ]
+}

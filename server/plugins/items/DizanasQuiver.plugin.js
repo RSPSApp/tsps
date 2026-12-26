@@ -165,13 +165,8 @@ function stored(player) {
   return value && Number(value.id) > 0 && Number(value.amount) > 0 ? { id: Number(value.id), amount: Number(value.amount) } : null;
 }
 
-function store(player, ammo, keepStack = false) {
-  const current = player.getAttribute(ATTRIBUTE);
-  if (keepStack && current && ammo && ammo.amount > 0 && Number(current.id) === ammo.id) {
-    current.amount = ammo.amount;
-  } else {
-    player.setAttribute(ATTRIBUTE, ammo && ammo.amount > 0 ? { id: ammo.id, amount: ammo.amount } : null);
-  }
+function store(player, ammo) {
+  player.setAttribute(ATTRIBUTE, ammo && ammo.amount > 0 ? { id: ammo.id, amount: ammo.amount } : null);
   sendSlot(player);
   pluginApi.getBonusManager().update(player);
 }
@@ -418,7 +413,7 @@ function fillFromInventory(event) {
   }
   inventory.deleteNumber(id, moved);
   inventory.refreshItems();
-  store(player, { id, amount: (ammo?.amount ?? 0) + moved }, true);
+  store(player, { id, amount: (ammo?.amount ?? 0) + moved });
   player.getPacketSender().sendSound?.(QUIVER_AMMO_SOUND, 1, 0);
   player.getPacketSender().sendTypedMessage(ChatType.SPAM, "You put the ammo into Dizana's Quiver.");
   event.handled = true;
@@ -484,7 +479,7 @@ function fill(player) {
   const total = Math.min(MAX_AMOUNT, (ammo?.amount ?? 0) + worn.getAmount());
   const left = (ammo?.amount ?? 0) + worn.getAmount() - total;
   setWornAmmo(player, left > 0 ? { id: worn.getId(), amount: left } : null);
-  store(player, { id: worn.getId(), amount: total }, true);
+  store(player, { id: worn.getId(), amount: total });
 }
 
 function swap(player) {
@@ -531,7 +526,7 @@ function remove(player) {
   }
   inventory.adds(ammo.id, moved);
   inventory.refreshItems();
-  store(player, { id: ammo.id, amount: ammo.amount - moved }, true);
+  store(player, { id: ammo.id, amount: ammo.amount - moved });
   return true;
 }
 
@@ -621,12 +616,14 @@ function checkAmmo(player, amountRequired, silent) {
   return false;
 }
 
-/** Fired quiver ammo breaks, drops where the target stood, or is recovered, as worn ammo does. */
+/**
+ * Fired quiver ammo breaks, drops where the target stood, or is recovered, as worn ammo does. It is taken when the shot
+ * is fired, like worn ammunition (CombatFactory.decrementAmmo); only the floor drop waits for the landing.
+ */
 function decrementAmmo(player, pos, amount, delayTicks = 0, target) {
   if (!firedAmmunition(player)) return false;
   const { Item, ItemOnGroundManager, Misc, Task, TaskManager } = core();
-  const stack = player.getAttribute(ATTRIBUTE);
-  const ammoId = stored(player).id;
+  const { id: ammoId, amount: held } = stored(player);
   const dropChance = 80 - PluginManager.rangedAmmoRecovery(player);
   // Content may keep some shots out of the roll altogether (a league relic), as the core asks for
   // worn ammunition. `extra`: shots given back on top (Demonic Pacts' Regenerate),
@@ -642,14 +639,15 @@ function decrementAmmo(player, pos, amount, delayTicks = 0, target) {
     if (roll < BREAK_CHANCE) used++;
     else if (roll < BREAK_CHANCE + dropChance) dropped++;
   }
-  const apply = () => {
-    const ammo = stored(player);
-    // Swapped or emptied mid-flight: leave the new contents alone.
-    if (!ammo || ammo.id !== ammoId || player.getAttribute(ATTRIBUTE) !== stack) return;
-    if (dropped > 0 && pos) ItemOnGroundManager.registerLocation(player, new Item(ammoId, dropped), pos);
-    const left = ammo.amount - used - dropped + extra;
-    // Emptied without a line, as worn ammo is (rsprox 227/00096:101682); the next attempt says so.
-    store(player, { id: ammoId, amount: left }, true);
+  const paid = Math.min(used + dropped, held);
+  const landed = Math.min(dropped, paid);
+  // Emptied without a line, as worn ammo is (rsprox 227/00096:101682); the next attempt says so.
+  store(player, { id: ammoId, amount: held - paid + extra });
+  if (landed <= 0 || !pos) return true;
+  // The arrow belongs to the scene it was fired in, even if its owner leaves before it lands.
+  const privateArea = player.getPrivateArea?.();
+  const land = () => {
+    if (!privateArea?.isDestroyed()) ItemOnGroundManager.registerLocation(player, new Item(ammoId, landed), pos, privateArea);
   };
   if (delayTicks > 0) {
     TaskManager.submit(new (class extends Task {
@@ -658,11 +656,11 @@ function decrementAmmo(player, pos, amount, delayTicks = 0, target) {
       }
       execute() {
         this.stop();
-        apply();
+        land();
       }
     })());
   } else {
-    apply();
+    land();
   }
   return true;
 }
@@ -687,10 +685,11 @@ function quiverBonuses({ player, bonuses }) {
   bonuses[RANGED_STRENGTH] += Number(ammoBonuses[RANGED_STRENGTH] ?? 0);
 }
 
-/** 1/3 of shots spend a charge; blessed quivers and self-charged bows (e.g. venator bow) never do (Wiki). */
-function spendCharge({ attacker, hit }) {
-  if (!attacker?.isPlayer?.()) return;
-  const player = attacker.getAsPlayer?.() ?? attacker;
+/**
+ * "combat:hit-queued" { player, hit }: 1/3 of shots spend a charge; blessed quivers and self-charged bows (e.g. venator
+ * bow) never do (Wiki). Spent when the shot is fired, before its ammunition is taken, so the last arrow counts too.
+ */
+function spendCharge({ player, hit }) {
   if (!hasSunfire(player)) return;
   const quiver = wornQuiverItem(player);
   if (!quiver || stageOf(quiver.getId()) !== "charged") return;
@@ -858,7 +857,7 @@ function pickupIntoQuiver(event) {
   takeInto(pluginApi, event, {
     room: () => (wornQuiver(player) && stored(player)?.id === groundItemId ? MAX_AMOUNT - stored(player).amount : 0),
     store: (amount) => {
-      store(player, { id: groundItemId, amount: stored(player).amount + amount }, true);
+      store(player, { id: groundItemId, amount: stored(player).amount + amount });
       return amount;
     },
   });
@@ -899,7 +898,7 @@ function wieldIntoQuiver(event) {
   }
   inventory.deleteAtSlot(from, moved, false);
   inventory.refreshItems();
-  store(player, { id, amount: ammo.amount + moved }, true);
+  store(player, { id, amount: ammo.amount + moved });
 }
 
 function login({ player }) {
@@ -930,7 +929,7 @@ module.exports = {
     api.onCanEquip(wieldIntoQuiver);
     api.onInterfaceActionClick(slotClicked);
     api.onItemOnItem(itemOnItem, { noted: false });
-    api.onCombatHitResolved(spendCharge);
+    api.onCustomEvent("combat:hit-queued", spendCharge);
     api.onPlayerDeathItemDrop(deathItemDrop);
     api.onCustomEvent("items:lost-to-pvp-killer", answerLostToPvpKiller);
     api.onCustomEvent("items:never-kept-on-death", answerNeverKept);

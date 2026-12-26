@@ -1119,7 +1119,7 @@ test('unrelated ordinary shots keep their target snapshot and original surviving
   assert.equal(room.isDestroyed(), true);
 });
 
-test('the existing Dizana quiver decrement handler retains one payment and its own delayed scheduling', t => {
+test('the Dizana quiver decrement handler pays once, on the firing tick, and drops the bolt on landing', t => {
   const p = player(t);
   const session = enter(p);
   invulnerable(p);
@@ -1144,7 +1144,7 @@ test('the existing Dizana quiver decrement handler retains one payment and its o
   assert.equal(calls[0].handled, true, 'the real installed quiver handler consumed the decrement route');
   assert.equal(calls[0].amount, 1);
   assert.ok(calls[0].delay > 0);
-  assert.equal(p.getAttribute('dizanas-quiver').amount, 100, 'current custom handler keeps its existing landing-time payment');
+  assert.equal(p.getAttribute('dizanas-quiver').amount, 99, 'taken when the shot is fired, like worn ammunition');
   assert.equal(p.getEquipment().get(core.Equipment.AMMUNITION_SLOT).getAmount(), 500, 'Factory fallback did not touch worn arrows');
   ticks(calls[0].delay);
   random.mock.restore();
@@ -1154,7 +1154,6 @@ test('the existing Dizana quiver decrement handler retains one payment and its o
     && item.getPrivateArea() === session.area && item.getItem().getId() === core.ItemIdentifiers.RUNITE_BOLTS);
   assert.equal(drops.reduce((sum, item) => sum + item.getItem().getAmount(), 0), 1);
   assert.ok(drops.every(item => session.fight.inFloor(item.getPosition())), 'custom handler receives the location snapshot too');
-  // Its historical late-scene semantics are outside the Factory fallback guard and are not claimed fixed here.
 });
 
 test('real twin crush attacks boost only the first splat and first defence roll; other actors remain ordinary', t => {

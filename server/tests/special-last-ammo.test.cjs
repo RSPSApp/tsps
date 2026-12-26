@@ -1,7 +1,7 @@
 // Run after `yarn build`: node --test tests/special-last-ammo.test.cjs
 // A shooting special is paid like an ordinary shot: on its firing tick, but after its hits are rolled. The last two
 // dragon knives, or the last bolt, arrow or javelin, roll as they do from a full stack, keep their poison, and fall
-// under the target when the hit lands.
+// under the target when the hit lands. A shot from Dizana's quiver is paid the same way.
 // Every plugin loaded, two players who logged in, their clicks as client messages, real World ticks.
 process.env.DISABLE_PLAYER_BOTS = "1";
 process.env.NODE_ENV = "test";
@@ -16,6 +16,7 @@ const { CacheDefinitions } = require("../dist/game/cache/CacheDefinitions");
 const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
 const { World } = require("../dist/game/World");
+const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
 
 const WILDERNESS = [3100, 3580];
 let core, I, specialOrb;
@@ -163,5 +164,130 @@ test("Ava's device still keeps the last bolts and knives of a special", (t) => {
 test("one dragon knife or one arrow is not enough for a special that fires two", (t) => {
   for (const [weapon, ammo] of [[I.DRAGON_KNIFE, null], [I.MAGIC_SHORTBOW, I.RUNE_ARROW], [I.DARK_BOW, I.DRAGON_ARROW]]) {
     assert.equal(special(t, { weapon, ammo, amount: 1 }).energy, 100);
+  }
+});
+
+// The quiver's ammunition is taken when the shot is fired, like worn ammunition; only the floor drop waits for the hit.
+const SLOT_WIDGET = (childId, buttonNum) => ({ type: "widget_action", widgetId: (387 << 16) | childId, groupId: 387, childId, buttonNum });
+const QUIVER_AMMO = "dizanas-quiver";
+const inQuiver = (player) => player.getAttribute(QUIVER_AMMO)?.amount ?? 0;
+const onFloor = (id) => World.getItems().filter((item) => item.getItem().getId() === id && !item.isPendingRemoval())
+  .reduce((sum, item) => sum + item.getItem().getAmount(), 0);
+const held = (player, id) => player.getInventory().getAmount(id)
+  + player.getEquipment().getItems().filter((item) => item.getId() === id).reduce((sum, item) => sum + item.getAmount(), 0)
+  + (player.getAttribute(QUIVER_AMMO)?.id === id ? inQuiver(player) : 0);
+
+/** A shot from the quiver, `change` while it flies, and the ticks until it has landed. */
+function quiverShot(t, { weapon, ammo, amount = 5, distance = 7, special: isSpecial = false, roll = 0.5, saving = 0, change = () => {} }) {
+  const [x, y] = WILDERNESS;
+  World.getItems().length = 0;
+  const thrower = enter(t, [x, y]);
+  const victim = enter(t, [x + distance, y]);
+  const { player, connection } = thrower;
+  const quiver = new core.Item(I.DIZANAS_QUIVER);
+  quiver.setMetaValue("dizanas-quiver:charges", 100);
+  player.setAttribute("dizanas-quiver:ava-recovery", saving);
+  player.getEquipment().setItem(core.Equipment.CAPE_SLOT, quiver);
+  player.getEquipment().setItem(core.Equipment.AMMUNITION_SLOT, new core.Item(ammo, amount));
+  player.getInventory().adds(weapon, 1);
+  World.process();
+  connection.dispatch([
+    { type: "inventory_action", slot: 0, itemId: weapon, widgetId: core.Inventory.INTERFACE_ID, option: "Wield" },
+    SLOT_WIDGET(28, 2), // Fill
+  ]);
+  World.process();
+  assert.deepEqual([inQuiver(player), worn(player, core.Equipment.AMMUNITION_SLOT)], [amount, 0], "the quiver holds it");
+  victim.player.setHitpoints(99);
+  player.setSpecialPercentage(100);
+  const floorBefore = onFloor(ammo);
+
+  queued.length = 0;
+  t.mock.method(Math, "random", () => roll);
+  connection.dispatch([
+    ...(isSpecial ? [{ type: "widget_action", widgetId: specialOrb, groupId: specialOrb >>> 16, childId: specialOrb & 0xffff, buttonNum: 1 }] : []),
+    { type: "player_option", index: victim.player.getIndex(), option: 1 },
+  ]);
+  for (let tick = 0; tick < 5 && queued.length === 0; tick++) World.process();
+  assert.ok(queued.some((hit) => hit.getAttacker() === player), "the shot was fired");
+  assert.equal(player.getSpecialPercentage() < 100, isSpecial);
+  player.getCombat().reset();
+  const fired = { held: held(player, ammo), floor: onFloor(ammo) - floorBefore, charges: quiver.getMetaValue("dizanas-quiver:charges"), quiver };
+  change({ player, connection, ammo, quiver });
+  for (let tick = 0; tick < 9; tick++) World.process();
+  t.mock.restoreAll();
+  return { player, quiver, fired, held: held(player, ammo), floor: onFloor(ammo) - floorBefore };
+}
+
+const IN_FLIGHT = {
+  "left alone": undefined,
+  "ammunition removed": ({ connection }) => connection.dispatch([SLOT_WIDGET(28, 1)]),
+  "ammunition swapped": ({ player, connection }) => {
+    player.getEquipment().setItem(core.Equipment.AMMUNITION_SLOT, new core.Item(I.BRONZE_ARROW, 7));
+    connection.dispatch([SLOT_WIDGET(28, 2)]);
+  },
+  "quiver taken off": ({ player, connection }) => {
+    connection.dispatch([{ ...SLOT_WIDGET(16, 1), slot: -1, itemId: I.DIZANAS_QUIVER }]);
+    World.process();
+    assert.equal(worn(player, core.Equipment.CAPE_SLOT), 0, "taken off");
+  },
+  "logged out": ({ player, connection }) => {
+    connection.channel.close();
+    const saved = PlayerSave.fromPlayer(player);
+    const back = enter({ after() {} }, [WILDERNESS[0], WILDERNESS[1] - 20]).player;
+    saved.applyToPlayer(back);
+    assert.equal(inQuiver(back), inQuiver(player), "saved as it is after the shot");
+    World.getPlayers().remove(back);
+  },
+};
+// These bows shoot from further out, for a longer flight.
+const LONG_RANGE = new Set(["MAGIC_LONGBOW", "DARK_BOW"]);
+const QUIVER_SHOTS = [
+  ["an ordinary bow shot", "MAGIC_LONGBOW", "RUNE_ARROW", 1, false],
+  ["an ordinary crossbow shot", "RUNE_CROSSBOW", "RUBY_BOLTS_E_", 1, false],
+  ["an ordinary dark bow shot", "DARK_BOW", "DRAGON_ARROW", 2, false],
+  ["a magic shortbow special", "MAGIC_SHORTBOW", "RUNE_ARROW", 2, true],
+  ["a magic longbow special", "MAGIC_LONGBOW", "RUNE_ARROW", 1, true],
+  ["a dark bow special", "DARK_BOW", "DRAGON_ARROW", 2, true],
+  ["an Armadyl crossbow special", "ARMADYL_CROSSBOW", "DRAGONSTONE_BOLTS_E_", 1, true],
+  ["a Zaryte crossbow special", "ZARYTE_CROSSBOW", "RUBY_BOLTS_E_", 1, true],
+];
+for (const [label, weapon, ammo, cost, isSpecial] of QUIVER_SHOTS) {
+  for (const [state, change] of Object.entries(IN_FLIGHT)) {
+    test(`${label} from the quiver is taken when fired: ${state}`, (t) => {
+      const shot = quiverShot(t, { weapon: I[weapon], ammo: I[ammo], distance: LONG_RANGE.has(weapon) ? 10 : 7, special: isSpecial, change });
+      assert.deepEqual([shot.fired.held, shot.fired.floor], [5 - cost, 0], "taken on the firing tick, nothing on the floor yet");
+      assert.deepEqual([shot.held, shot.floor], [5 - cost, cost], "once only, and on the floor with the hit");
+    });
+  }
+}
+
+test("the quiver's ammunition removed and dropped mid-flight is what the shot left", (t) => {
+  const shot = quiverShot(t, { weapon: I.DARK_BOW, ammo: I.DRAGON_ARROW, distance: 10, roll: 0.1, change: ({ player, connection, ammo }) => {
+    connection.dispatch([SLOT_WIDGET(28, 1)]);
+    World.process();
+    connection.dispatch([{ type: "inventory_action", slot: player.getInventory().getSlotForItemId(ammo), itemId: ammo, widgetId: core.Inventory.INTERFACE_ID, option: "Drop" }]);
+  } });
+  assert.equal(shot.fired.held, 3, "two broke");
+  assert.deepEqual([shot.held, shot.floor], [0, 3]);
+});
+
+test("a death mid-flight drops what the shot left in the quiver", (t) => {
+  const shot = quiverShot(t, { weapon: I.DARK_BOW, ammo: I.DRAGON_ARROW, distance: 10, roll: 0.1, change: ({ player }) => player.setHitpoints(0) });
+  assert.equal(shot.fired.held, 3);
+  assert.deepEqual([shot.held, shot.floor], [0, 3]);
+});
+
+test("an applied Ava's device keeps the quiver's shot, and a broken one leaves nothing on the floor", (t) => {
+  const shot = { weapon: I.MAGIC_SHORTBOW, ammo: I.RUNE_ARROW, special: true, saving: 80 };
+  for (const [roll, left] of [[0.95, 5], [0.1, 3]]) {
+    const { fired, held: after, floor } = quiverShot(t, { ...shot, roll });
+    assert.deepEqual([fired.held, after, floor], [left, left, 0]);
+  }
+});
+test("the last arrow from the quiver spends its charge roll too, on the firing tick", (t) => {
+  for (const [amount, change] of [[5, undefined], [1, undefined], [5, IN_FLIGHT["quiver taken off"]]]) {
+    const shot = quiverShot(t, { weapon: I.MAGIC_SHORTBOW, ammo: I.RUNE_ARROW, amount, roll: 0, change });
+    const left = [shot.quiver, ...shot.player.getInventory().getItems()].find((item) => item.getId() === I.DIZANAS_QUIVER).getMetaValue("dizanas-quiver:charges");
+    assert.deepEqual([shot.fired.charges, left], [99, 99]);
   }
 });

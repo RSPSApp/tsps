@@ -1045,6 +1045,7 @@ module.exports = function registerClientOfKourendQuest(api) {
     scrollItemZoom: SCROLL_QUILL_ZOOM,
     scrollItemPosition: SCROLL_QUILL_POSITION,
     completionJingleId: COMPLETION_JINGLE,
+    completionJingleLengthMs: 6325,
     buildJournal,
     onReward: grantReward,
     varbitValue: progressValue,

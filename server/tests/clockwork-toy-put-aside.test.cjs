@@ -1,15 +1,16 @@
 // Run after `yarn build`: node --test tests/clockwork-toy-put-aside.test.cjs
 // A clockwork toy still walking as its owner's things are put aside (the Gauntlet, Last Man Standing, the PvP Arena, Pete
-// Kayer's Challenges) comes back with them, once. Every plugin, real clicks for the toy, the Gauntlet's entrance and the
-// barrier, and real saves.
+// Kayer's Challenges) comes back with them, once, and so does a pet rock on a pressure pad. Every plugin, real clicks for
+// the toy, the rock, the Gauntlet's entrance and the barrier, and real saves.
 const assert = require("node:assert/strict");
 const { after, before, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
 
 const LOBSTER = 379;
 const SWORD = 1319;
+const PET_ROCK = 3695;
 const FULL = 28;
-const AT = { gauntlet: [3032, 6127, 1], lms: [3141, 3637, 1], arena: [3366, 3270, 0], pete: [3139, 3631, 0] };
+const AT = { gauntlet: [3032, 6127, 1], lms: [3141, 3637, 1], arena: [3366, 3270, 0], pete: [3139, 3631, 0], pad: [2490, 10162, 0] };
 let Toys, toy;
 
 before(async () => {
@@ -30,6 +31,10 @@ const walking = (f) => [...Toys.released.values()].filter((entry) => entry.owner
 const onFloor = (f) => h.core.ItemOnGroundManager.ownedBy(f.player.getUsername()).map((item) => item.getItem().getId());
 const banked = (f, id) => Array.from({ length: h.core.Bank.TOTAL_BANK_TABS }, (_, tab) => f.player.getBank(tab)?.getAmount(id) ?? 0).reduce((a, b) => a + b);
 const own = (...kinds) => [`${LOBSTER}x1`, `${SWORD}x1`, ...kinds.map((kind) => `${toy[kind].unwoundId}x1`)].sort();
+const saved = (f) => {
+  const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
+  return PlayerSave.fromPlayer(f.player).getInventory().filter((item) => item.getId() > 0).map((item) => `${item.getId()}x${item.getAmount()}`).sort();
+};
 
 function actor(t, at, kinds = ["soldier"]) {
   const f = h.actor(t, { at, done: ["song_of_the_elves"], items: [LOBSTER, SWORD, ...kinds.map((kind) => toy[kind].woundId)] });
@@ -40,14 +45,15 @@ function actor(t, at, kinds = ["soldier"]) {
   return f;
 }
 
+async function clickItem(f, itemId, option) {
+  const slot = f.player.getInventory().getSlotForItemId(itemId);
+  await f.connection.dispatch([{ type: "inventory_action", widgetId: 149 << 16, slot, itemId, option }]);
+  f.connection.processTurnPackets();
+}
+
 /** Releases each wound toy by a click; it then walks for as long as the test does. */
 async function release(f, kinds = ["soldier"]) {
-  for (const kind of kinds) {
-    const itemId = toy[kind].woundId;
-    const slot = f.player.getInventory().getSlotForItemId(itemId);
-    await f.connection.dispatch([{ type: "inventory_action", widgetId: 149 << 16, slot, itemId, option: "Release" }]);
-    f.connection.processTurnPackets();
-  }
+  for (const kind of kinds) await clickItem(f, toy[kind].woundId, "Release");
   assert.equal(walking(f).length, kinds.length, "released");
   for (const { task } of walking(f)) task.lasts = Infinity;
   h.tick(f);
@@ -152,23 +158,42 @@ test("three toys at once all come back", async (t) => {
   assert.deepEqual(carried(f), own(...kinds));
 });
 
-for (const [mode, where] of [["none", "goes to the bank"], ["ultimate", "lies at the entrance for an Ultimate Ironman"]]) {
-  test(`with a full inventory the toy ${where}`, async (t) => {
-    const f = actor(t, AT.gauntlet);
-    if (mode !== "none") require("../plugins/modes/ironman/Common.Ironman").setMode(f.player, mode);
-    await release(f);
-    while (f.player.getInventory().getFreeSlots() > 0) f.player.getInventory().adds(LOBSTER, 1);
-    const leave = await IN(f);
-    const id = toy.soldier.unwoundId;
-    assert.deepEqual([banked(f, id), onFloor(f)], mode === "none" ? [1, []] : [0, [id]]);
+for (const [name, { at, enter }] of Object.entries(PLACES)) {
+  for (const [mode, where] of [["none", "goes to the bank"], ["ultimate", "lies outside for an Ultimate Ironman"]]) {
+    test(`${name}, with a full inventory: the toy ${where}`, async (t) => {
+      const f = actor(t, at);
+      if (mode !== "none") require("../plugins/modes/ironman/Common.Ironman").setMode(f.player, mode);
+      await release(f);
+      while (f.player.getInventory().getFreeSlots() > 0) f.player.getInventory().adds(LOBSTER, 1);
+      const leave = await enter(f, t);
+      const id = toy.soldier.unwoundId;
+      assert.deepEqual([banked(f, id), onFloor(f)], mode === "none" ? [1, []] : [0, [id]]);
+      await leave();
+      h.ticks(f, 3);
+      assert.deepEqual([f.player.getInventory().getAmount(LOBSTER), f.player.getInventory().getAmount(SWORD)], [FULL - 1, 1]);
+    });
+  }
+}
+
+for (const [name, { at, enter }] of Object.entries(PLACES)) {
+  test(`${name}: a pet rock on a pressure pad is in a save made there, and comes back`, async (t) => {
+    const { rocks } = require("../plugins/areas/WaterbirthPressureDoors.plugin")._test;
+    const mine = [...own(), `${PET_ROCK}x1`].sort();
+    const f = actor(t, AT.pad, []);
+    f.player.getInventory().adds(PET_ROCK, 1);
+    await clickItem(f, PET_ROCK, "Drop");
+    assert.deepEqual([rocks.size, carried(f)], [1, own()], "on the pad");
+    f.player.setLocation(new h.core.Location(...at));
+    h.tick(f);
+    const leave = await enter(f, t);
+    assert.deepEqual([rocks.size, saved(f)], [0, mine]);
     await leave();
-    assert.deepEqual([f.player.getInventory().getAmount(LOBSTER), f.player.getInventory().getAmount(SWORD)], [FULL - 1, 1]);
+    h.ticks(f, 3);
+    assert.deepEqual(carried(f), mine);
   });
 }
 
 test("a save made in the Gauntlet, and a logout there, hold the toy once", async (t) => {
-  const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
-  const saved = (f) => PlayerSave.fromPlayer(f.player).getInventory().filter((item) => item.getId() > 0).map((item) => `${item.getId()}x${item.getAmount()}`).sort();
   const f = actor(t, AT.gauntlet);
   await release(f);
   assert.deepEqual(saved(f), own("soldier"), "as it walks");

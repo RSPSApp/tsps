@@ -6,7 +6,8 @@
  * - restore: everything is put back as it was;
  * - snapshot: a save made in the middle ("persistence:snapshot") gets the player's own character in place of the lent one.
  * Before anything puts a player's things aside, "belongings:put-aside" { player } has what is theirs but not on them (a
- * clockwork toy still walking) come back to them, to be put aside with the rest. The Gauntlet and the PvP Arena send it too.
+ * clockwork toy still walking, a pet rock on a pressure pad) come back to them, to be put aside with the rest. The Gauntlet
+ * and the PvP Arena send it too.
  * Each minigame has its own attribute. Last Man Standing writes its own snapshot (Snapshot.LastManStanding.js), and
  * still gives back at login what a save from before that holds.
  */

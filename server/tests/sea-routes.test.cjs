@@ -58,6 +58,28 @@ test("a narrow channel takes a smaller berth when the full one does not fit", ()
   assertClear(water, { x: 40, y: 149 }, route, route.clearance);
 });
 
+test("a sea's hazard is gone round, left when it starts in one, and crossed only when there is no other way", () => {
+  const reef = (x, y) => Math.hypot(x - 100, y - 50) <= 15;
+  const met = (route, from) => {
+    let hits = 0, a = from;
+    for (const b of route.waypoints) {
+      const steps = Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y)) || 1;
+      for (let i = 0; i <= steps; i++) if (reef(a.x + ((b.x - a.x) * i) / steps, a.y + ((b.y - a.y) * i) / steps)) hits++;
+      a = b;
+    }
+    return hits;
+  };
+  const from = { x: 40, y: 50 }, to = { x: 160, y: 50 }, open = sea(() => false);
+  const straight = planSail(open, from, to, { hull: raft }), round = planSail(open, from, to, { hull: raft, isHazardous: reef });
+  assert.ok(met(straight, from) > 0);
+  assert.equal(round.result, "planned");
+  assert.equal(met(round, from), 0);
+  const inside = planSail(open, { x: 95, y: 50 }, to, { hull: raft, isHazardous: reef });
+  assert.equal(inside.result, "planned", "out of it from inside");
+  const strait = planSail(sea((x, y) => y < 40 || y > 60), from, to, { hull: raft, isHazardous: reef });
+  assert.equal(strait.result, "planned", "the only way leads through");
+});
+
 test("a goal with no open water leading to it has no route", () => {
   const land = (x, y) => x >= 100 && x <= 110 && y >= 100 && y <= 110 && !(x > 102 && x < 108 && y > 102 && y < 108);
   const lake = sea(land); // the inner 5 x 5 water is walled in

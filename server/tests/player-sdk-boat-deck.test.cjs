@@ -38,3 +38,22 @@ test("a player aboard sees the helm and the sails, takes the helm and sails", as
   assert.ok(Math.max(Math.abs(seen.to.x - 3013), Math.abs(seen.to.y - 2998)) <= 5, JSON.stringify(seen.to));
   assert.notDeepEqual(seen.to, seen.from);
 });
+
+test("sailTo keeps the boat off Crandor's reefs, which lie on the shortest way to Catherby", async (t) => {
+  const to = { x: 2835, y: 3418 };
+  const s = await scenario(t, { at: [3069, 2987], skills: { sailing: 50, construction: 50 }, quests: { all: "complete" }, boat: "raft" });
+  const seen = {};
+  const run = await s.run(async (sdk) => {
+    const { read, actions } = sdk.client;
+    await actions.waitForTicks(4);
+    await actions.interactLoc(/^Gangplank$/, "Board");
+    await actions.waitForTicks(4);
+    await actions.interactLoc(/^Helm$/, "Navigate");
+    await actions.waitForTicks(2);
+    seen.sailed = await actions.sailTo(to.x, to.y, 6, { timeoutTicks: 1500 });
+    seen.reefs = read.getChat({ limit: 100 }).filter((m) => /withstand/.test(m.text)).map((m) => m.text);
+  }, { maxTicks: 1800 });
+  assert.equal(run.error ?? null, null);
+  assert.deepEqual(seen.reefs, []);
+  assert.equal(seen.sailed.success, true, seen.sailed.message);
+});

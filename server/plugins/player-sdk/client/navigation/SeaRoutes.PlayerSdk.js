@@ -12,6 +12,10 @@ const ANGLE_UNITS = 2048;
 const MAX_NODES = 400_000;
 /** How far past the start and goal's box a route may wander (tiles). */
 const SEARCH_MARGIN = 600;
+/** A tile in a hazard costs this many of open sea: gone round when that is shorter, crossed when there is no other way. */
+const HAZARD_COST = 25;
+/** How far off a hazard the boat's middle keeps, in tiles: it doesn't steer to the tile. */
+const HAZARD_BERTH = 3;
 const DIAGONAL = Math.SQRT2;
 const NEIGHBOURS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 
@@ -37,11 +41,11 @@ function clearances(hull) {
 
 /**
  * A route from `from` to within `tolerance` tiles of `to` (tiles { x, y }) for a boat whose hull may cover a tile
- * when `isSailable(x, y)`. Tries each clearance of the hull, widest first, and answers with the first that finds a way:
+ * when `isSailable(x, y)`, keeping out of the waters that `isHazardous(x, y)` where it can. Tries each clearance of the hull, widest first, and answers with the first that finds a way:
  *   { result: "planned", waypoints: [{ x, y }], length (tiles), clearance (tiles kept clear around the boat) }
  *   { result: "no-route", reason }
  */
-function planSail(isSailable, from, to, { hull, tolerance = 2, maxNodes = MAX_NODES } = {}) {
+function planSail(isSailable, from, to, { hull, tolerance = 2, maxNodes = MAX_NODES, isHazardous = () => false } = {}) {
   if (!hull || !(hull.width > 0) || !(hull.length > 0)) return { result: "no-route", reason: "no hull" };
   const sailable = new Map();
   const open = (x, y) => {
@@ -50,8 +54,18 @@ function planSail(isSailable, from, to, { hull, tolerance = 2, maxNodes = MAX_NO
     if (value === undefined) sailable.set(key, value = !!isSailable(x, y));
     return value;
   };
+  const hazards = new Map();
+  const risky = (x, y) => {
+    const key = keyOf(x, y);
+    let value = hazards.get(key);
+    if (value === undefined) {
+      value = isHazardous(x, y) || NEIGHBOURS.some(([dx, dy]) => isHazardous(x + dx * HAZARD_BERTH, y + dy * HAZARD_BERTH));
+      hazards.set(key, value);
+    }
+    return value;
+  };
   for (const clearance of clearances(hull)) {
-    const found = search(open, from, to, clearance, Math.max(0, tolerance), maxNodes);
+    const found = search(open, from, to, clearance, Math.max(0, tolerance), maxNodes, risky);
     if (found) return { result: "planned", ...found, clearance };
   }
   return { result: "no-route", reason: "no open water leads there for this hull" };
@@ -65,7 +79,7 @@ function fits(open, x, y, clearance) {
   return true;
 }
 
-function search(open, from, to, clearance, tolerance, maxNodes) {
+function search(open, from, to, clearance, tolerance, maxNodes, risky) {
   const free = new Map();
   const isFree = (x, y) => {
     const key = keyOf(x, y);
@@ -116,7 +130,7 @@ function search(open, from, to, clearance, tolerance, maxNodes) {
     const [, x, y] = pop();
     const key = keyOf(x, y);
     const g = best.get(key);
-    if (cheb({ x, y }, to) <= tolerance) return finish(isFree, parent, from, { x, y });
+    if (cheb({ x, y }, to) <= tolerance) return finish((tx, ty) => isFree(tx, ty) && !risky(tx, ty), parent, from, { x, y });
     if (++expanded > maxNodes) return null;
     for (const [dx, dy] of NEIGHBOURS) {
       const nx = x + dx;
@@ -125,7 +139,7 @@ function search(open, from, to, clearance, tolerance, maxNodes) {
       if (!isFree(nx, ny)) continue;
       // A diagonal squeezes between two tiles: both must be free, or a corner is clipped.
       if (dx !== 0 && dy !== 0 && !(isFree(x + dx, y) && isFree(x, y + dy))) continue;
-      const cost = g + (dx !== 0 && dy !== 0 ? DIAGONAL : 1);
+      const cost = g + (dx !== 0 && dy !== 0 ? DIAGONAL : 1) * (risky(nx, ny) ? HAZARD_COST : 1);
       const nKey = keyOf(nx, ny);
       if (cost >= (best.get(nKey) ?? Infinity)) continue;
       best.set(nKey, cost);

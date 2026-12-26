@@ -269,6 +269,7 @@ function register(api) {
   api.onCustomEvent("sailing:left", boatLeft);
   api.onCustomEvent("sailing:guest-left", guestLeft);
   api.core.BoatManager.onAfterTick(tickHazards);
+  api.core.BoatManager.marksHazards((x, y) => areas.areaAt(x, y) !== undefined);
 }
 
 module.exports = { register, tickHazards, unsafeToSalvage, hazardOf, HAZARD_SPEED };

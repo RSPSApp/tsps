@@ -656,8 +656,7 @@ module.exports = function attachGhetto(context) {
   }
 
   function swingDoor(player) {
-    common.message(player, LIVE_TEXT.doorSwing);
-    passThrough(player, PASS.door);
+    passThrough(player, PASS.door, LIVE_TEXT.doorSwing);
   }
 
   /** The wall above the broken ladder (t2614-2619): the message, 2598 = 1, human_pickuptable, the top and its box. */
@@ -755,8 +754,26 @@ module.exports = function attachGhetto(context) {
     core.TaskManager.submit(task);
   }
 
-  /** The two-tick opening: inviswall in the doorway and the open leaf beside it, door_open, the step through. */
-  function passThrough(player, pass) {
+  /** Players whose opening comes with the next tick. */
+  const opening = new WeakSet();
+
+  /**
+   * The two-tick opening. The line, inviswall in the doorway and the open leaf beside it, door_open and the step through
+   * all come on one tick, two after a player who walked up arrived (rsprox 395: there at 13250, all of it at 13252, shut
+   * at 13254; 15744-15748 and 19651-19655). This runs a tick after the arrival, so it waits one more.
+   */
+  function passThrough(player, pass, text = null) {
+    if (opening.has(player)) return;
+    opening.add(player);
+    common.later(player, 1, () => {
+      opening.delete(player);
+      if (!pass.sides.some((side) => at(player, side))) return; // moved off in between: the door stays shut
+      if (text) common.message(player, text);
+      openPass(player, pass);
+    });
+  }
+
+  function openPass(player, pass) {
     const name = PASS_NAME.get(pass);
     if (!passOpen.has(name)) {
       passOpen.add(name);
@@ -782,8 +799,7 @@ module.exports = function attachGhetto(context) {
       common.mesbox(player, TEXT.wallPush());
       return true;
     }
-    common.message(player, LIVE_TEXT.pushDoor);
-    passThrough(player, PASS.hideout);
+    passThrough(player, PASS.hideout, LIVE_TEXT.pushDoor);
     return true;
   }
 

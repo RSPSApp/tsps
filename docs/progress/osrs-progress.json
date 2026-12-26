@@ -63729,60 +63729,155 @@
             "searchHints": [
               "text:The Birds and the Wasps"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "3917634531b49707d850bfd7745401d7caaf5dce",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising The Birds and the Wasps core flows, refusal/failure states, and logout/recovery edge cases."
+                "Catch wasps for a few hundred throws at a Hunter level between 20 and 98, the level noted, and killer wasps at 12 or more, with the swarm moving and standing still.",
+                "Accept the cider and refuse it; ask the bee dealer again with the box, without it and with it in the bank.",
+                "Click away, press Escape, use a teleport and log out during one of Bea's scenes.",
+                "Try to catch without a net, without a hat and with a full pack; spray without repellent; take everything from the crate.",
+                "Open the quest journal at every stage and after completion.",
+                "After the quest: every answer of Bea's menus, Trade, Swap-darts with too few and enough darts, and Bea's supplies."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "docs/quests/the-birds-and-the-wasps/README.md",
+                  "date": "2026-12-25"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:40b873ba36644ef7809271e7f50db530",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-08",
+                    "worldActivity": "normal world 520",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varbit 10992 takes 5 with \"Yes.\" and the start's message (t2428), 10 (t2441), 15 with the dealer's box (t2523), 20 (t2690), 25 in the wasps' scene (t2736), 30 (t3028), 35 (t3091), 40 (t3515), 45 (t3588), 50 (t3659) and 55 with the reward (t3665), for a player at Hunter 1.",
+                      "The swarms' varbits are set in the wasps' (t2736) and killer wasps' (t3588) scenes."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/40b873ba36644ef7809271e7f50db530/?from=2428&to=3665"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "Client script 4871 at the start and the reward (t2428, t3665) is shared by all quests and not sent.",
+                  "Logging out and in at a stage: no public recording."
+                ],
+                "notes": "The stage and the swarms' varbits take every recorded value on the recorded act. The quest has no requirements."
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "docs/quests/the-birds-and-the-wasps/README.md",
+                  "date": "2026-12-25"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:40b873ba36644ef7809271e7f50db530",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-08",
+                    "worldActivity": "normal world 520",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Bea's and the bee dealer's quest talks with their heads and chat animations: the start (t2414-2445), the dealer (t2499-2526), the bees handed over (t2687-2700), the wasp stings (t3017-3037), the feathers (t3515-3523) and the last talk (t3638-3664).",
+                      "The cider's menu left by a teleport tablet closes and nothing of it comes (t2448).",
+                      "The bee, sting and swarm boxes write one line in the chat each (t2508, t2851, t2856)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/40b873ba36644ef7809271e7f50db530/?from=2414&to=3664"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "Busy (12393) does not span ordinary conversations. The cider accepted or refused, the dealer asked again or for a lost box, Bea asked again before the stings, feathers or darts are ready, and everything she says after the quest (menus, hunting tips, darts traded, Swap-darts): no public recording. They follow the Wiki and main's own capture, which is not public.",
+                  "What ends a talk or a box whose player is moved, teleports by anything but the recorded tablet, is in a forced move, dies or gets another chatbox or a window over it is our choice.",
+                  "The dealer has no second box for a player with one in the bank, a grave or at Death's Office: our choice."
+                ],
+                "notes": "Every chatbox of the quest belongs to its player and is over when they are gone (server/plugins/quests/birdsandthewasps/Guard.BirdsAndTheWasps.js)."
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "docs/quests/the-birds-and-the-wasps/README.md",
+                  "date": "2026-12-25"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:40b873ba36644ef7809271e7f50db530",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-08",
+                    "worldActivity": "normal world 520",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The bee box: a quiet move to another slot 105 ticks after the hand-over (t2628), agitated 35 ticks later (t2663, sound 12855) and calmed by Shake (t2665, 12858).",
+                      "The three scenes with camera, actors, sounds and timings: wasps (t2700-2742), birds (t3037-3097), killer wasps (t3523-3594); area sounds held at the player's own volume, 25 (t2702).",
+                      "The crate's hat, net and repellent, one at a time, and \"Take nothing.\" (t2769-2812).",
+                      "Catching at Hunter 1: 100 throws of the net and 50 stings, 1.5 Hunter XP each, the swarm's sound, three enraged swarms sprayed, and the fiftieth sting's line (t2845-2987).",
+                      "Five honey buzzards snared, 34 Hunter XP and 11 to 15 feathers each, and the fifth's line (t3143-3478).",
+                      "Five sets of ten wasp darts, 5 Fletching XP a set (t3616-3632)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/40b873ba36644ef7809271e7f50db530/?from=2523&to=3632"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "CATCH_LOW = 127 fits one Hunter 1 sample (50 catches in 100 throws). Rates at levels 2-99 (certain at 99) and all killer wasp rates are guesses.",
+                  "The chance that a caught sting enrages the swarm (1 in 16), that the bee box grows agitated (1 in 2) and that a quiet cycle moves it (1 in 3) are our choice.",
+                  "The doubled catch as a swarm stops moving follows the Wiki and main's own capture: the one stop in the public recording (t2888) shows none, and the throw it would come with missed (t2890).",
+                  "Killer wasps caught, \"Take everything.\", refusals without a net, hat, room or repellent, Bea's supplies and a scene ended by a click: no public recording.",
+                  "Clicks held before a scene, between its lines and on the way back, and what a death, a move or a logout there leaves, are our choice; the recording has only a sting used on a feather on the way back, which does nothing (t3592).",
+                  "Scenes omit hidelocops and script 5931 [989, 0] (t2702, t2738, t2740). Overlay 174 closes at +3 after fade-in instead of +2 (t2742, t3097, t3594). Song 207 uses default fade-out speed and fade-in delay of 60 each instead of zero at t3525."
+                ],
+                "notes": "Busy (varbit 12393) spans each scene from the first fade through the return. Fade-in starts two ticks after the return and Bea resumes two ticks later."
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "docs/quests/the-birds-and-the-wasps/README.md",
+                  "date": "2026-12-25"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:40b873ba36644ef7809271e7f50db530",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-08",
+                    "worldActivity": "normal world 520",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The reward on one tick (t3665): the message, jingle 154, 1 Quest Point, 1,000 Hunter and 250 Fletching XP, the scroll's six lines and the insect net at zoom 400 on 78,128."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/40b873ba36644ef7809271e7f50db530/?from=3659&to=3668"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "The journal at any stage and after completion: no public recording opens it.",
+                  "At t3665 live sends varp 456 to -50 then 0. Disease sends only 0 if diseased. Bleed sends nothing for 456. Script 5931 [4499, 0] is absent and 2524 replaces 917 [-1, -1]. Busy (12393) does not cover the scroll.",
+                  "Script 4871 at the reward is not sent, for any quest."
+                ],
+                "notes": "The scroll, its item and the rewards are as recorded."
               }
             ]
           }

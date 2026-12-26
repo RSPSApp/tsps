@@ -5,11 +5,11 @@
  * first cutscene, the killer wasps' by her third (Scenes).
  *
  * As the user's capture TheBirdsAndTheWasps (local 1002658, rev 243) has it (909-989, 1021, 2082-2084):
- * - Catch walks to the swarm and follows it; every tick the player is next to it they throw the net (seq 6606) and
- *   catch one sting, Hunter XP alternating 1 and 2 (killer wasps 2 and 3, Wiki); the second throw after the swarm
- *   stops is doubled (two stings, both XP drops), once a stop (11 of 57 still throws: 934, 939 ... 2065; Wiki "catch it
- *   twice when the swarm stops moving"); a swarm already still when Catch starts never doubles (2086-2088). The first catch plays swarm_appear (818), a doubled one after a
- *   moving one swarm_attack (819).
+ * - Catch walks to the swarm and follows it; every tick the player is next to it they throw the net (seq 6606), and a
+ *   throw that catches (CATCH_LOW) gets one sting and 1.5 Hunter XP (killer wasps 2.5, Wiki); the second throw after the
+ *   swarm stops is doubled (two stings, both XP drops), once a stop (11 of 57 still throws: 934, 939 ... 2065; Wiki
+ *   "catch it twice when the swarm stops moving"); a swarm already still when Catch starts never doubles
+ *   (2086-2088). The swarm's sound: flySound().
  * - After a while the swarm is enraged: its varbit goes to 2, swarm_buzz_2 (12856), the game's mesbox line and a
  *   message box "The wasps become enraged with you!", and catching stops (observed after 1 to 37 catches). The
  *   enraging throw still catches one sting, and can be the first throw of a Catch (1035, 1045).
@@ -23,35 +23,43 @@
  * or beekeeper's hat. Ours: the enrage chance (1 in 16 a catch, a mean near the capture's), what a sting costs a
  * player without a hat (nothing beyond the line), and the level refusal's wording.
  */
+
 const SWARM_APPEAR = 818;
 const SWARM_ATTACK = 819;
+/** Throws from one swarm sound to the next at the least (rsprox.com 40b873ba: 11 at t2866-2877, 10 at t2888 kept quiet). */
+const FLY_SOUND_THROWS = 11;
 const ENRAGE_SOUND = 12856;
 const SPRAY_SOUND = 1277;
 const NET_THROW = 6606;
 const ENRAGE_CHANCE = 16;
+/**
+ * CATCH_LOW = 127 fits one sample at Hunter 1 (50 catches in 100 throws, rsprox.com 40b873ba t2845-2987).
+ * Rates at levels 2-99 (CATCH_HIGH = 255) and all killer wasp rates are guesses. The other capture caught
+ * on all 114 throws at an unknown level.
+ */
+const CATCH_LOW = 127;
+const CATCH_HIGH = 255;
 
-function createWasps(api, common) {
-  const { Animation, ChatType, ItemStatementDialogue, DialogueChainBuilder, PlayerDialogue, StatementDialogue, Task, TaskManager } = api.core;
+function createWasps(api, common, guard) {
+  const { Animation, ChatType, ItemStatementDialogue, PlayerDialogue, StatementDialogue, Task, TaskManager } = api.core;
   const { STAGE, NPC, ITEM, VARBITS, Skill } = common;
+  const Hunter = require("../../skills/hunter/Context.Hunter");
   const sessions = new Map();
   /** The world tick of each player's last net throw. */
   const thrown = new WeakMap();
 
-  /** The swarms: spawn id -> [its state varbit, its catchable form, its furious form, sting, XP pair, level]. */
+  /** The swarms: spawn id -> [its state varbit, its catchable form, its furious form, sting, XP, level]. */
   const SWARMS = new Map([
-    ...NPC.WASP_SPAWNS.map((id, i) => [id, { varbit: VARBITS.WASP[i], calm: NPC.WASP, furious: NPC.WASP_FURIOUS, sting: ITEM.STING, xp: [1, 2], level: 1 }]),
-    ...NPC.KILLER_SPAWNS.map((id, i) => [id, { varbit: VARBITS.KILLER[i], calm: NPC.KILLER, furious: NPC.KILLER_FURIOUS, sting: ITEM.KILLER_STING, xp: [2, 3], level: 12 }]),
+    ...NPC.WASP_SPAWNS.map((id, i) => [id, { varbit: VARBITS.WASP[i], calm: NPC.WASP, furious: NPC.WASP_FURIOUS, sting: ITEM.STING, xp: 1.5, level: 1 }]),
+    ...NPC.KILLER_SPAWNS.map((id, i) => [id, { varbit: VARBITS.KILLER[i], calm: NPC.KILLER, furious: NPC.KILLER_FURIOUS, sting: ITEM.KILLER_STING, xp: 2.5, level: 12 }]),
   ]);
   const swarmOf = (npc) => SWARMS.get(npc?.getId?.());
   const formFor = (npc, player) => (typeof npc.getContentId === "function" ? npc.getContentId(player) : npc.getId());
 
   const spam = (player, text) => player.getPacketSender().sendTypedMessage(ChatType.GAME, text);
-  function box(player, text, itemId = null) {
-    player.getPacketSender().sendTypedMessage(ChatType.MESBOX, text);
-    const chain = new DialogueChainBuilder();
-    chain.add(itemId === null ? new StatementDialogue(0, text) : new ItemStatementDialogue(0, itemId, text));
-    player.getDialogueManager().startDialogues(chain);
-  }
+  /** The box writes its own line in the chat, once (rsprox.com 40b873ba t2851, t2856). */
+  const box = (player, text, itemId = null) => guard.showBox(player,
+    itemId === null ? new StatementDialogue(0, text) : new ItemStatementDialogue(0, itemId, text));
 
   const chebyshev = (a, b) => Math.max(Math.abs(a.getX() - b.getX()), Math.abs(a.getY() - b.getY()));
   const roomFor = (player, itemId) => player.getInventory().getFreeSlots() > 0 || player.getInventory().getAmount(itemId) > 0;
@@ -77,29 +85,48 @@ function createWasps(api, common) {
   function enrage(player, swarm) {
     common.setVar(player, swarm.varbit, 2);
     player.getPacketSender().sendSound(ENRAGE_SOUND, 1, 0);
-    box(player, "The wasps become enraged with you!");
+    const text = "The wasps become enraged with you!";
+    // A chat or a window the player has opened over the catching stays: the line alone, then.
+    if (guard.free(player)) box(player, text);
+    else player.getPacketSender().sendTypedMessage(ChatType.MESBOX, text);
   }
 
   /** The 50th sting, while Bea waits for them (989). */
   function noticeFifty(player) {
     if (common.stage(player) !== STAGE.WASPS || common.getVar(player, VARBITS.WASPS_CAUGHT) > 0) return false;
-    if (player.getInventory().getAmount(ITEM.STING) < 50) return false;
+    // A chat or a window already open stays: the next sting tells them.
+    if (player.getInventory().getAmount(ITEM.STING) < 50 || !guard.free(player)) return false;
     common.setVar(player, VARBITS.WASPS_CAUGHT, 1);
-    player.getDialogueManager().startDialogues(new DialogueChainBuilder()
-      .add(new PlayerDialogue(0, "Looks like I've caught enough. I'd best let Bea know.", 588)));
+    guard.showBox(player, new PlayerDialogue(0, "Looks like I've caught enough. I'd best let Bea know.", 588));
     return true;
+  }
+
+  /** Whether this throw catches. */
+  const caught = (player, swarm) => Hunter.chance(player, { npc: swarm.calm, level: swarm.level, low: CATCH_LOW, high: CATCH_HIGH });
+
+  /**
+   * The swarm's sound, either of the two: with a Catch's first sting (rsprox.com 40b873ba t2847, t2866, t2982), then with
+   * the first one FLY_SOUND_THROWS throws or more after the last sound (t2877, t2889 ... t2941), moving or still.
+   */
+  function flySound(player, session) {
+    if (session.count > 0 && session.sinceSound < FLY_SOUND_THROWS) return;
+    player.getPacketSender().sendSound(Math.random() < 0.5 ? SWARM_APPEAR : SWARM_ATTACK, 1, 0);
+    session.sinceSound = 0;
   }
 
   function catchOnce(player, session) {
     const { swarm } = session;
-    const xp = swarm.xp[session.count++ % 2];
+    session.count++;
     player.getInventory().adds(swarm.sting, 1);
-    player.getSkillManager().addExperiences(Skill.HUNTER, xp);
+    player.getSkillManager().addExperiences(Skill.HUNTER, swarm.xp);
   }
 
   function tick(player, session) {
     const { npc, swarm } = session;
     if (!npc.isRegistered?.() || !player.isRegistered?.() || formFor(npc, player) !== swarm.calm) return stop(player);
+    // Killed, teleporting or moved away: no net is thrown on the way, nor where they land.
+    if (!guard.free(player) || player.getTeleportSerial() !== session.serial
+      || player.getPacketSender().getInterruptibleInterfaceOpens() !== session.opens) return stop(player);
     // A walk click or another interaction drops the swarm, as for Catching.Hunter's retries.
     if (player.getInteractingMobile?.() !== npc) return stop(player);
     const here = npc.getLocation();
@@ -118,6 +145,8 @@ function createWasps(api, common) {
     if (thrown.get(player) === cycle) return;
     thrown.set(player, cycle);
     player.performAnimation(new Animation(NET_THROW));
+    session.sinceSound++;
+    if (!caught(player, swarm)) return;
     // An enraging throw still catches its one sting, and may be the first throw (1021, 1035, 1045, 1059, 2075:
     // a sting and its XP, swarm_buzz_2 only).
     if (Math.floor(Math.random() * ENRAGE_CHANCE) === 0) {
@@ -125,10 +154,7 @@ function createWasps(api, common) {
       stop(player);
       return enrage(player, swarm);
     }
-    const sender = player.getPacketSender();
-    if (session.count === 0) sender.sendSound(SWARM_APPEAR, 1, 0);
-    else if (!moved && session.moved) sender.sendSound(SWARM_ATTACK, 1, 0);
-    session.moved = moved;
+    flySound(player, session);
     catchOnce(player, session);
     // The second throw after a swarm this Catch saw moving stops is doubled, once a stop (934, 939, ... 2065); a swarm
     // still from the start never doubles (2086-2088).
@@ -140,7 +166,8 @@ function createWasps(api, common) {
   function start(player, npc, swarm) {
     stop(player);
     if (!ready(player, swarm)) return;
-    const session = { npc, swarm, count: 0, last: null, moved: true, sawMove: false, still: 0, task: null };
+    const session = { npc, swarm, opens: player.getPacketSender().getInterruptibleInterfaceOpens(),
+      serial: player.getTeleportSerial(), count: 0, sinceSound: 0, last: null, sawMove: false, still: 0, task: null };
     // Not keyed to the player: the interaction that started it resets the player's keyed tasks once its handler
     // returns. tick() ends it when the player's interaction leaves the swarm.
     player.setMobileInteraction?.(npc);

@@ -51,8 +51,9 @@ the pigeon scene (243/1002824 tick 18820, 243/1002939 tick 674) and the Smokey C
 
 Many quest scenes go on only from the continue of their own line, so a click that closed it would leave the player held.
 They register `holdSceneClicks(api, inScene)` (`plugins/quests/QuestScenes.js`): while `inScene(player)` is true, Escape,
-a world click, the run toggle and the clicks that close a chat above do nothing. Ours: no recording shows a player trying
-them there. Leave out the parts where the player is free, such as a fight or a menu that can be walked off.
+a world click, the run toggle and the clicks that close a chat above do nothing. A click on the ground is refused in a
+recorded cutscene (rsprox 1703 tick 17316); the rest is ours, as no recording shows a player trying it there. Leave out
+the parts where the player is free, such as a fight or a menu that can be walked off.
 
 A quest that keeps its own record of who is in a scene drops it on every way out, not only at the scene's last line, or the
 clicks stay held outside. `holdSceneClicks`' third argument, `died(player)`, runs when a player dies in the scene, and

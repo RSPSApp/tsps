@@ -923,6 +923,45 @@ for (const way of ["moved away", "in a forced move", "casting a teleport", "brea
   });
 }
 
+function resetHistory(f) {
+  const request = { player: f.player, key: "making_history", action: "reset" };
+  h.PM.emitCustomEvent("quests:admin", request);
+  assert.equal(request.handled, true);
+  assert.equal(request.error, undefined);
+  assert.equal(h.stage(f), 0);
+  assert.equal(f.player.getPacketSender().getVarbit(13717), 0);
+}
+
+for (const [exit, leave] of [
+  ["Continue", continueItem],
+  ["stale close", (f) => h.PM.emitCustomEvent("interface:closed", { player: f.player, interfaceId: 193 })],
+  ["logout", WAYS_OUT["logged out"]],
+]) {
+  test(`parent reset during dissolve: ${exit} cannot complete the key`, async (t) => {
+    const f = await dissolve(t), sender = f.player.getPacketSender();
+    const recent = () => [RECENT_VARBIT, LAST_STARTED_VARBIT, LAST_COMPLETED_VARBIT].map((id) => sender.getVarbit(id));
+    resetHistory(f);
+    const before = recent(), busy = sender.getVarbit(12393);
+    assert.ok(!before.includes(ENCHANTED_KEY_ID));
+    await leave(f);
+    h.ticks(f, 2);
+    assert.deepEqual(recent(), before);
+    assert.ok(!f.player.getAttribute("quests:last-completed").includes(ENCHANTED_KEY_ID));
+    assert.deepEqual([h.stage(f), sender.getVarbit(13717), busy, chatbox(f)], [0, 0, 0, -1]);
+  });
+}
+
+test("parent reset during dissolve: preserve another busy owner", async (t) => {
+  for (const open of [(f) => f.player.getPacketSender().setBusyModal(true), (f) => f.player.getBank(0).open(), WAYS_OUT["casting a teleport"]]) {
+    const f = await dissolve(t), sender = f.player.getPacketSender();
+    await open(f);
+    resetHistory(f);
+    assert.equal(sender.getVarbit(12393), 1);
+    assert.ok(!f.busy.includes(0));
+    assert.notEqual(chatbox(f), 193);
+  }
+});
+
 for (const exit of ["continue", "unrelated close", "logout", "reset"]) {
   test(`the eleventh dig and its dissolve box: ${exit}`, async (t) => {
     const f = await dissolve(t), sender = f.player.getPacketSender();

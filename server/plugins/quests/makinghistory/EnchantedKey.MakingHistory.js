@@ -41,8 +41,8 @@ const LAST_DISTANCE = new WeakMap();
 /** busy: set while the last treasure's box is up (local 1002311 ticks 2111-2115). */
 const BUSY_VARBIT = 12393;
 const BANK = 12;
-/** Players whose last treasure's box is open. */
-const DISSOLVE_BOX = new WeakSet();
+/** Player -> cancel their last treasure's scoped box. */
+const DISSOLVE_BOX = new WeakMap();
 let api;
 let core;
 let quest;
@@ -181,9 +181,9 @@ function dig({ player }) {
     // local 1002311 tick 2111: enchantedkey reaches 2 with the dig and busy is set with the box; the
     // miniquest count moves on and busy clears when the box is continued (tick 2115). A box closed
     // any other way finishes the same.
-    talks.showBox(player, new core.ItemStatementDialogue(0, core.ItemIdentifiers.ENCHANTED_KEY,
+    const cancel = talks.showBox(player, new core.ItemStatementDialogue(0, core.ItemIdentifiers.ENCHANTED_KEY,
       "You find some items, but the key dissolves in your<br>hand."), finishDissolveBox);
-    DISSOLVE_BOX.add(player);
+    DISSOLVE_BOX.set(player, cancel);
     player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
   }
 }
@@ -210,6 +210,15 @@ function resetComparison({ player }) {
 
 function parentStageChanged({ player, key, stage: parentStage }) {
   if (key !== quest.key || !player) return;
+  if (parentStage === 0) {
+    const cancel = DISSOLVE_BOX.get(player);
+    if (cancel) {
+      // Retire the pending completion before closing the box calls finishDissolveBox.
+      DISSOLVE_BOX.delete(player);
+      cancel();
+      releaseBusy(player);
+    }
+  }
   // Making History reset (::quest reset, reset-all): the route goes with it, so the miniquest is
   // played again once Making History is (mainly admin; reset-all skips the miniquest at stage 0).
   if (parentStage === 0 && (found(player) !== 0 || (player.getAttribute(ORDER_ATTRIBUTE)?.length ?? 0) > 0)) {

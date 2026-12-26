@@ -162,6 +162,7 @@ module.exports = function createTalks(api, { onEnd }) {
       talk.box = player.getPacketSender().getChatboxGroupId();
       latest.set(player, talk);
       watch(talk);
+      return () => end(talk);
     },
     /** Plays a transcript with an owner of its own, by NpcDialogues' named playback. `variant`: { page, variant }. */
     play(player, npcId, variant, { select, npc = null, clicked } = {}) {

@@ -22,7 +22,12 @@
           "agility": 60
         },
         "equipment": [],
-        "inventory": [],
+        "inventory": [
+          [
+            "Coins",
+            10000
+          ]
+        ],
         "bank": [
           [
             "Harralander",
@@ -36,7 +41,12 @@
             "Avantoe",
             1000
           ]
-        ]
+        ],
+        "varbits": {
+          "varlamore_visited": 1,
+          "vmq2_first_travel": 4,
+          "zeah_playerhasvisited": 1
+        }
       }
     }
   ]

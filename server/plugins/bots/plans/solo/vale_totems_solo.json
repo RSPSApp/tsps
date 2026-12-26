@@ -1,0 +1,18 @@
+{
+  "id": "vale_totems_solo",
+  "name": "Vale Totems solo",
+  "description": "One player builds totems for the ents around Auburnvale: it runs on a new bot, on you or on another player.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "vale_totems"
+    ]
+  },
+  "rows": [
+    {
+      "script": "vale_totems",
+      "count": 1,
+      "params": {}
+    }
+  ]
+}

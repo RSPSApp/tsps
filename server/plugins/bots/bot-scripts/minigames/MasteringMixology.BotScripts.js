@@ -138,7 +138,7 @@ const masteringMixology = {
           return "stop";
         }
         const { tile } = stairs;
-        const walked = await sdk.client.actions.walkTo(tile[0] ?? tile.x, tile[1] ?? tile.y, 3, { z: 0, teleports: true, timeoutTicks: TRAVEL_TICKS });
+        const walked = await sdk.client.actions.walkTo(tile[0] ?? tile.x, tile[1] ?? tile.y, 3, { z: 0, teleports: true, charters: true, timeoutTicks: TRAVEL_TICKS });
         if (!walked.success) throw new Error(`Could not reach the society: ${walked.message}`);
         click(sdk, stairs);
         if (!(await talk(sdk, [], () => inside(ctx), STAIRS_TICKS))) throw new Error("Nobody let it down the stairs");

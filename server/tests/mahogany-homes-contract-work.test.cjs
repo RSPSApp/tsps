@@ -163,6 +163,27 @@ test("every client answers Talk-to with or without a contract, Larry included", 
   assert.equal(p.getDialogueManager().getCurrent().getText(), "I've finished with the work you wanted.");
 });
 
+// Dragon Slayer II hooks "Bob" (the cat) and "Sarah" (Corvo) by name, and loads first.
+test("Bob and Sarah pay for their homes at every step of Dragon Slayer II", (t) => {
+  const { QUEST_KEY, S: STAGE } = require("../plugins/quests/Progress.DragonSlayerII");
+  const quest = require("../plugins/quests/QuestRuntime").getRegisteredQuests().find((q) => q.key === QUEST_KEY);
+  assert.ok(STAGE.COMPLETE > STAGE.START);
+  for (const client of ["Bob", "Sarah"]) {
+    for (const stage of Object.values(STAGE)) {
+      const { p } = actor(t), home = homeFor(client);
+      p.setAttribute("dragon-slayer-ii:morytania-step", 2);
+      p.setAttribute("dragon-slayer-ii:census-handed-over", true);
+      quest.setStage(p, stage);
+      drain(p);
+      const saved = contract(p, home, 0);
+      drain(p);
+      seedContract(p, { ...saved, states: Object.fromEntries(Object.keys(saved.states).map(i => [i, 2])) });
+      npcClick(p, home.client, "Talk-to");
+      assert.equal(p.getDialogueManager().getCurrent()?.getText?.(), "I've finished with the work you wanted.", `${client} at stage ${stage}`);
+    }
+  }
+});
+
 test("both contractor options preserve an unfinished saved contract, including legacy layouts", (t) => {
   const { p } = actor(t), home = homeFor("Jeff");
   // A legacy individually rolled layout and removed space remain actionable after the update.

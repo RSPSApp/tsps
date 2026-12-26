@@ -186,6 +186,35 @@ test("the arrow over the distracted villager stays 15 ticks, however soon the po
   assert.equal(gone(), undefined, "still there once the pocket is picked");
   h.ticks(f, 15);
   assert.equal(gone().tick - arrow.tick, 15);
+  assert.deepEqual(varbit(f, 14192).filter(({ tick }) => tick >= arrow.tick), [
+    { tick: arrow.tick, value: 7 }, { tick: arrow.tick + 15, value: 0 },
+  ]);
+});
+
+test("the distraction expires without clearing Adventure Paths' fishing hint", async (t) => {
+  const f = actor(t, { stage: 7, at: FIELD });
+  const { CacheDefinitions: cache } = h.core;
+  const { encodeHintArrow } = require("../dist/net/protocol/ClientProtocol");
+  const packets = t.mock.method(f.player.getSession(), "sendClientPacket");
+  const villager = h.spawn(f, VILLAGER, [FIELD[0] + 1, FIELD[1], 0]);
+  await distract(f, [FIELD[0], FIELD[1] - 1, 0]);
+  await click(f, villager, 3);
+  assert.ok(until(f, () => h.stage(f) === 9, 8));
+
+  f.player.setAttribute("tutorial-island:progress", 1000);
+  f.player.setAttribute("tutorial-island:experience", "new");
+  require("../plugins/achievements/adventurepaths/Interface.AdventurePaths").open(f.player);
+  f.player.getPacketSender().sendConfig(cache.getVarpId("adventurepath_selected_task"), 16);
+  const widgetId = cache.getComponentId("adventurepath:navigation");
+  await f.connection.dispatch([{ type: "widget_action", widgetId, groupId: widgetId >>> 16, childId: widgetId & 65535, buttonNum: 1 }]);
+  h.ticks(f, 2);
+  const fishing = encodeHintArrow(2, 3242, 3151, 0, 8);
+  const hints = () => packets.mock.calls.map((call) => call.arguments[0]).filter((packet) => packet[0] === fishing[0]);
+  assert.deepEqual(hints(), [encodeHintArrow(1, villager.getIndex(), 0, 0), fishing]);
+  const state = varbit(f, 14192);
+  h.ticks(f, 15);
+  assert.deepEqual(hints().at(-1), fishing);
+  assert.deepEqual(varbit(f, 14192), state);
 });
 
 test("the urchin's villager is kept by which of the three it is (R1 t30839: 1; R2 t36: 2)", async (t) => {

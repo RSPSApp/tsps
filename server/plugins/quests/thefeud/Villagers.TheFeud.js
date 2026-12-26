@@ -20,6 +20,8 @@ const FIRST_POCKET = 3, POCKET = 5;
  * Ours: that he can be picked for as long; the Wiki only says the urchin has to be asked again once the moment has passed.
  */
 const ARROW_TICKS = 15;
+const CURRENT_HINT_ARROW = 14192;
+const VILLAGER_HINT = 7; // rsprox.com 32902c15, t30842
 const PICK_TICKS = 3; // the click at t1894, the pocket at t1897
 const CAUGHT_SAYS = 2; // t1927
 const CAUGHT_THREATENS = 4; // t1929
@@ -182,11 +184,16 @@ module.exports = function createVillagers(api, ids, state, script, scenes, stay)
           urchin.forceChat(URCHIN_LINES[0]);
           villager.setPositionToFace(urchin.getLocation());
           villager.forceChat("Excuse me?");
-          who.getPacketSender().sendEntityHint(villager);
+          const sender = who.getPacketSender();
+          state.varbit(who, CURRENT_HINT_ARROW, VILLAGER_HINT);
+          sender.sendEntityHint(villager);
+          const generation = sender.getHintArrowGeneration();
           scenes.later(who, ARROW_TICKS, () => {
             if (distracted.get(who) !== moment) return; // asked again meanwhile: the arrow is the new one's
             distracted.delete(who);
-            who.getPacketSender().clearHintArrow();
+            if (sender.getHintArrowGeneration() !== generation) return;
+            sender.clearHintArrow();
+            state.varbit(who, CURRENT_HINT_ARROW, 0);
           });
         })];
       })];

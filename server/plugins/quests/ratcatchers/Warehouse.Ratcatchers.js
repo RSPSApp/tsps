@@ -11,7 +11,7 @@
  * - **The fight:** the rat strikes first and then every 4 ticks, the cat 2 ticks after it. The two fights had the rat
  *   miss a cat 44 times in 63 and the cat miss the rat 38 times in 61. Ours, from that: a blow lands as the Rat Pits'
  *   accuracy does (attack against defence) and then rolls 0 to its maximum. The levels are the Wiki's (King rat; Cat,
- *   Combat stats, after Mod Ash). A fish through the hole heals the cat fully a tick later. The rat got one hitpoint
+ *   Combat stats, after Mod Ash). Food heals the cat before the next blow. The rat got one hitpoint
  *   back in one fight; ours: one every 100 ticks, for both.
  * - **Its end:** killed, "The rat is dead!" 2 ticks later and the cat back 3 after that. A cat told to be careful flees
  *   on its last hitpoint and one told not to hold back dies (Transcript:Ratcatchers; Wiki, Ratcatchers); the player can
@@ -367,10 +367,12 @@ module.exports = function attachWarehouse(api, { state, talk, cats, Scenes }) {
     } else player.getInventory().deleteNumber(itemId, 1);
     if (milk) player.getInventory().adds(ItemIdentifiers.BUCKET, 1);
     player.sendMessage(FED);
+    // 75de82ea56fc48e0b32bb926a1108aaa t4225-4226: the cat answers now, already healed for the next hit.
+    // Waiting a tick lets the queued strike kill the cat or make it flee first.
+    fight.catHp = fight.stats.hitpoints;
+    fight.cat.forceChat("Meoow!");
     Scenes.later(fight.scene, 1, () => {
       if (fights.get(player) !== fight || fight.finished) return;
-      fight.catHp = fight.stats.hitpoints;
-      fight.cat.forceChat("Meoow!");
       sound(player, SOUND.purr);
     });
     return true;

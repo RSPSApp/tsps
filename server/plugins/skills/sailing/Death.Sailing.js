@@ -36,11 +36,12 @@ function graveByGangplank(event) {
   if (gangplank) event.tile = { x: gangplank.getX(), y: gangplank.getY(), z: gangplank.getZ() };
 }
 
-/** The items are in the grave: the boat goes. */
+/** The items are in the grave: the boat goes, or to its port when the death takes nothing (a server stop cut a PvP death short). */
 function loseBoat({ victim: player }) {
   if (!gangplanks.has(player)) return;
-  const { Sailing } = pluginApi.core;
+  const { PlayerDeathTask, Sailing } = pluginApi.core;
   if (Sailing.guestBoat(player)) Sailing.ejectGuest(player, Sailing.returnLocation(player));
+  else if (PlayerDeathTask.costsNothing(player)) Sailing.bringIn(player);
   else Sailing.escape(player);
 }
 

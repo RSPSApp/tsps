@@ -25,6 +25,9 @@ const Gryphon = require("../plugins/bosses/shellbane/Cave.ShellbaneGryphon");
 const Guardians = require("../plugins/bosses/grotesqueguardians/Roof.GrotesqueGuardians");
 const LootKeys = require("../plugins/items/LootKeys.plugin");
 const Gauntlet = require("../plugins/minigames/gauntlet/RunState.Gauntlet");
+const Duke = require("../plugins/bosses/dukesucellus/Site.DukeSucellus");
+const Skotizo = require("../plugins/bosses/skotizo/Lair.Skotizo");
+const Restaurant = require("../plugins/minigames/gnomerestaurant/Orders.GnomeRestaurant");
 let core, engine, exit;
 let next = 0;
 
@@ -289,6 +292,111 @@ test("on the Grotesque Guardians' roof: the magical chest has what was lost, not
   assert.deepEqual(now(back.player), mine);
 });
 
+for (const [place, done, goIn, inside] of [
+  ["Skotizo's lair", [], (player) => Skotizo.arrive(player), "skotizo:inside"],
+  ["Duke Sucellus' room", ["desert_treasure_ii"], (player) => assert.ok(Duke.enter(player)), "duke-sucellus:inside"],
+]) {
+  test(`in ${place}: the death leaves it, once, and the login is at the respawn`, async (t) => {
+    const victim = await enter({ done });
+    victim.player.getInventory().resetItems();
+    carry(victim.player, [WHIP]);
+    goIn(victim.player);
+    await ticks(3);
+    const area = victim.player.getPrivateArea();
+    const mine = now(victim.player);
+    assert.equal(victim.player.getAttribute(inside), true);
+    const left = t.mock.method(area, "leave");
+    await dying(victim);
+    // Something the death leaves on the room's own floor: the room closes, with what lies in it, as they leave.
+    const { emitCustomEvent } = PM;
+    const falls = t.mock.method(PM, "emitCustomEvent", (name, event) => {
+      if (name === "player:death-announce" && event.player === victim.player) {
+        core.ItemOnGroundManager.registerLocation(victim.player, new core.Item(SHARK, 1), victim.player.getLocation().clone(), area);
+      }
+      emitCustomEvent.call(PM, name, event);
+    });
+    await stop();
+    falls.mock.restore();
+    assert.equal(left.mock.callCount(), 1);
+    assert.equal(area.isDestroyed(), true);
+    const save = saves().load(victim.name);
+    assert.deepEqual(owned(save), { ...mine, [SHARK]: 1 });
+    assert.ok(!save.attributes[inside], "not marked as inside");
+    const back = await logIn(victim);
+    assert.equal(left.mock.callCount(), 1, "the logout doesn't leave it again");
+    assert.deepEqual(at(back), HOME);
+    assert.deepEqual(now(back.player), { ...mine, [SHARK]: 1 });
+  });
+}
+
+for (const [name, itemId] of [["kitten", 1555], ["cat", 1561]]) {
+  test(`a player's kill leaves the victim the ${name} that follows them`, async () => {
+    const victim = await enter({ tile: WILDERNESS });
+    const killer = await enter({ tile: [WILDERNESS[0] + 1, WILDERNESS[1], 0] });
+    PM.emitCustomEvent("pets:summon", { player: victim.player, itemId, summoned: false, following: false, pet: null });
+    const npcId = victim.player.getAttribute("pets:current")?.getId();
+    assert.ok(npcId > 0, "it follows");
+    await dying(victim, { killer });
+    await stop();
+    assert.equal(saves().load(victim.name).attributes["pets:active-item"], itemId);
+    const back = await logIn(victim);
+    assert.equal(back.player.getAttribute("pets:current")?.getId(), npcId, "it follows after the login");
+  });
+}
+
+for (const byPlayer of [true, false]) {
+  test(`${byPlayer ? "a player's kill" : "any other death"} aboard a boat: ${byPlayer ? "it is in port with its cargo" : "it is lost, as without a stop"}, and the victim is ashore`, async () => {
+    const { Sailing } = core;
+    const { categories } = require("../plugins/skills/sailing/SailingContent.Sailing").content().cargo;
+    const { categoryOf } = require("../plugins/skills/sailing/Cargo.Sailing");
+    const CANNONBALL = 2, PORT = "the_pandemonium";
+    let crate = 0;
+    while (!categories[categoryOf(crate)]?.lostOnRecovery) crate++;
+    const cargo = [{ id: crate, amount: 1 }, { id: CANNONBALL, amount: 40 }];
+    const victim = await enter();
+    const killer = byPlayer ? await enter() : null;
+    Sailing.giveBoat(victim.player, "skiff", PORT);
+    assert.equal(Sailing.board(victim.player, PORT), null);
+    await ticks(2);
+    assert.ok(Sailing.instanceAboard(victim.player), "aboard");
+    Sailing.activeBoat(victim.player).cargo = structuredClone(cargo);
+    victim.player.getInventory().resetItems();
+    carry(victim.player, [WHIP]);
+    const mine = now(victim.player);
+    await dying(victim, { killer });
+    await stop();
+    assert.deepEqual(owned(saves().load(victim.name)), mine);
+    const back = await logIn(victim);
+    const [boat] = back.player.getSailing().boats;
+    const held = boat.cargo.filter(Boolean).map(({ id, amount }) => ({ id, amount }));
+    assert.deepEqual([boat.location.kind, held], byPlayer ? ["docked", cargo] : ["sunk", [cargo[1]]]);
+    assert.equal(Sailing.instanceFor(back.player), undefined);
+    assert.deepEqual(at(back), HOME);
+    if (byPlayer) assert.equal(Sailing.board(back.player, PORT), null, "ready to board where it left");
+  });
+}
+
+const USED_LOCKPICK = () => new core.Item(core.ItemIdentifiers.STRANGE_OLD_LOCKPICK, 1, { "barrows:lockpick-warned": true, "barrows:lockpick-charges": 1 });
+for (const [what, tile, give] of [
+  ["the Barrows tunnels' used lockpick", [3551, 9695, 0], (player) => player.getInventory().add(USED_LOCKPICK(), false)],
+  ["a gnome restaurant's delivery box", HOME, (player) => {
+    Restaurant._test.sessions.set(player, { tier: "easy", deadline: Date.now() + 600000 });
+    carry(player, [Restaurant.boxId()]);
+  }],
+]) {
+  test(`a player's kill leaves the victim ${what}, which a death takes apart from the other items`, async () => {
+    const victim = await enter({ tile });
+    const killer = await enter({ tile: [tile[0] + 1, tile[1], tile[2]] });
+    victim.player.getInventory().resetItems();
+    give(victim.player);
+    const mine = now(victim.player);
+    assert.ok(Object.keys(mine).length > 0);
+    await dying(victim, { killer });
+    await stop();
+    assert.deepEqual(owned(saves().load(victim.name)), mine);
+  });
+}
+
 test("the Gauntlet: the player has their own things, nothing of the kit, and a Hardcore Ironman has fallen", async () => {
   const victim = await enter({ tile: [3036, 6123, 1], done: ["song_of_the_elves"] });
   PM.emitCustomEvent("ironman:set-mode", { player: victim.player, mode: "hardcore" });
@@ -385,7 +493,7 @@ test("a death with a long delay before its animation is finished too", async (t)
   assert.equal(stored(save, GRAVE).length, 2);
 });
 
-for (const step of ["the items are dropped", "the kept items come back", "the respawn"]) {
+for (const step of ["the items are dropped", "the kept items come back", "the respawn", "leaving where they died"]) {
   test(`a death that stops on an error at ${step}: saved as before it, each item once, and the others are saved`, async (t) => {
     const [victim, other] = [await enter(), await enter()];
     for (const { player } of [victim, other]) carry(player, ...CARRIED);
@@ -403,6 +511,7 @@ for (const step of ["the items are dropped", "the kept items come back", "the re
     const { PlayerDeathTask } = core;
     if (step === "the items are dropped") breaks(PlayerDeathTask, "dropItems");
     else if (step === "the kept items come back") breaks(PlayerDeathTask, "returnKeptItems");
+    else if (step === "leaving where they died") t.mock.method(victim.player, "leaveAreaBehind", () => { throw new Error("broken death"); });
     else {
       const { emitCustomEvent } = PM;
       t.mock.method(PM, "emitCustomEvent", (name, event) => {

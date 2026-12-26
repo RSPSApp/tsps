@@ -24,7 +24,14 @@ export class ShutdownDeaths {
                 const lying = ShutdownDeaths.ownStacks(player);
                 ShutdownDeaths.settled.add(player);
                 if (death.finishForShutdown()) {
-                    ShutdownDeaths.takeBack(player, lying);
+                    // Taken up before they leave: an instance closes behind its last player, with what lies in it.
+                    const left = ShutdownDeaths.takeUp(player, lying);
+                    try {
+                        // As their own next turn would: the place they died in lets go of them, or the login puts them back at its door.
+                        player.leaveAreaBehind();
+                    } finally {
+                        ShutdownDeaths.giveBack(player, [...left, ...ShutdownDeaths.takeUp(player, lying)]);
+                    }
                     return;
                 }
                 console.error(`[shutdown] The death of ${player.getUsername()} could not be finished. They are saved as they were before it.`);
@@ -56,13 +63,11 @@ export class ShutdownDeaths {
     }
 
     /**
-     * What the death left on the floor for the player themselves (an Ultimate Ironman's pile, a kept item with no room). The
-     * floor is not saved, so it is theirs again: in the inventory, and what has no room there waits for the next login.
-     * Of a stack that lay there already only what the death added is taken.
+     * Takes from the floor what the death left there for the player themselves (an Ultimate Ironman's pile, a kept item with
+     * no room): the floor is not saved. Of a stack that lay there already only what the death added is taken.
      */
-    private static takeBack(player: Player, lying: Map<Item, number>): void {
-        const inventory = player.getInventory();
-        const waiting: Item[] = [];
+    private static takeUp(player: Player, lying: Map<Item, number>): Item[] {
+        const items: Item[] = [];
         for (const stack of ShutdownDeaths.stacksOf(player)) {
             const item = stack.getItem();
             const amount = item.getAmount() - (lying.get(item) ?? 0);
@@ -74,9 +79,20 @@ export class ShutdownDeaths {
                 item.decrementAmountBy(amount);
                 ItemOnGroundManager.perform(stack, OperationType.ALTER);
             }
-            const fits = inventory.getAddableAmount(taken);
-            if (fits > 0) inventory.add(taken.clone().setAmount(fits), false);
-            if (fits < amount) waiting.push(taken.setAmount(amount - fits));
+            items.push(taken);
+        }
+        return items;
+    }
+
+    /** In the inventory, and what has no room there waits for the next login. */
+    private static giveBack(player: Player, items: Item[]): void {
+        const inventory = player.getInventory();
+        const waiting: Item[] = [];
+        for (const item of items) {
+            const amount = item.getAmount();
+            const fits = inventory.getAddableAmount(item);
+            if (fits > 0) inventory.add(item.clone().setAmount(fits), false);
+            if (fits < amount) waiting.push(item.setAmount(amount - fits));
         }
         inventory.refreshItems();
         player.keepForNextLogin(waiting);

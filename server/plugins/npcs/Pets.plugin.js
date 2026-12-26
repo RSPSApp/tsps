@@ -13,6 +13,7 @@ const { Sound } = require("../../src/main/typescript/elvarg/game/Sound");
 const { Sounds } = require("../../src/main/typescript/elvarg/game/Sounds");
 const { Skill } = require("../../src/main/typescript/elvarg/game/model/Skill");
 const { Bank } = require("../../src/main/typescript/elvarg/game/model/container/impl/Bank");
+const { PlayerDeathTask } = require("../../src/main/typescript/elvarg/game/task/impl/PlayerDeath");
 const { Misc } = require("../../src/main/typescript/elvarg/util/Misc");
 const { NpcIdentifiers } = require("../../src/main/typescript/elvarg/util/NpcIdentifiers");
 const { ItemIdentifiers } = require("../../src/main/typescript/elvarg/util/ItemIdentifiers");
@@ -1821,7 +1822,7 @@ function onCatOwnerDeath({ player }) {
   const npc = player?.getAttribute?.(CURRENT_PET_ATTRIBUTE);
   if (!npc) return;
   const pet = getPetByNpcId(npc.getId?.());
-  if (!pet || pet.reclaimable !== false) return;
+  if (!pet || pet.reclaimable !== false || PlayerDeathTask.costsNothing(player)) return;
   despawnPetNpc(npc);
   player.setAttribute?.(CURRENT_PET_ATTRIBUTE, null);
   player.setAttribute?.(LAST_PET_ATTRIBUTE, null);

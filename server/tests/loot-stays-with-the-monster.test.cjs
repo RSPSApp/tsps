@@ -141,7 +141,7 @@ test("the loot of a monster in a private room lies in that room for a killer who
   for (const pile of list) assert.ok(pile.getPrivateArea() === room && pile.getPosition().equals(v.tile));
 });
 
-// Monsters whose loot, or part of it, a plugin puts down itself. `item`: what must be among it.
+// Monsters whose loot, or part of it, a plugin puts down itself. `item`: what must be among it; `cabbages`: what fills their pack.
 const KILLS = {
   "a rat of Witch's Potion": { id: N.RAT_2, quests: { "Witch's Potion": 1 }, item: I.RATS_TAIL },
   "Grip of Heroes' Quest": { id: N.GRIP, quests: { "Heroes' Quest": 11 }, attributes: { "shield-of-arrav.gang": 2 }, item: I.GRIPS_KEYRING },
@@ -154,19 +154,46 @@ const KILLS = {
   "a big snake of Recipe for Disaster": { id: N.BIG_SNAKE, quests: { "Recipe for Disaster": 4 }, attributes: { "recipe-for-disaster:awowogei-stage": 20 }, item: I.SNAKE_CORPSE },
   "a skeleton of Olaf's Quest": { id: N.SKELETON_FREMENNIK, quests: { "Olaf's Quest": 70 } },
   "an elite Black Knight of While Guthix Sleeps": { id: 13463, quests: { "While Guthix Sleeps": 490 } },
+  "Biohazard's sickest mourner, for a full pack": { id: 9230, at: [2550, 3327, 1], quests: { Biohazard: 6 }, cabbages: 28, item: I.KEY_2 },
   "a revenant": { id: N.REVENANT_IMP, at: [3213, 10191] },
   "Artio": { id: 11992, at: [1758, 11544] },
 };
 
-for (const [name, { id, at = FIELD, quests, attributes, item }] of Object.entries(KILLS)) {
+for (const [name, { id, at = FIELD, quests, attributes, cabbages = 0, item }] of Object.entries(KILLS)) {
   test(`${name}: what it leaves lies in the open world for a killer who has gone home`, async (t) => {
     const v = await meet(t, id, { at, quests, attributes });
+    if (cabbages) v.player.getInventory().adds(I.CABBAGE, cabbages);
     killAndGoHome(v);
     const list = piles(v);
     if (item) assert.ok(ids(list).includes(item), `${name}: ${ids(list)}`);
     assertByTheMonster(v, list, name);
   });
 }
+
+test("Damis' shadow diamond lies where he fell for a player who has gone home, and still does when they come back", async (t) => {
+  const v = await bossVisit(t, { at: [2700, 5090], quests: { "Desert Treasure I": 11 }, equipment: ["Ring of visibility"],
+    attributes: { "desert-treasure-i:damis-first-killed": 1 } });
+  ownHouse(v.player);
+  t.after(() => House.releaseHouse(v.player, true));
+  v.stand(new v.core.Location(2740, 5090, 0)); // his room: his second form comes
+  v.ticks(3);
+  v.npc = [...v.core.World.getNpcs()].find((npc) => npc?.getId?.() === N.DAMIS_2 && npc.getOwner?.() === v.player);
+  assert.ok(v.npc, "Damis is there");
+  lastHit(v);
+  v.until(() => v.npc.isDyingFunction(), 5, "he is dying");
+  v.tile = v.npc.getLocation().clone();
+  goHome(v);
+  v.until(() => !v.npc.isRegistered(), SETTLED, "he is gone");
+  v.tick();
+  const diamonds = () => piles(v).filter((pile) => pile.getItem().getId() === I.SHADOW_DIAMOND);
+  assertByTheMonster(v, diamonds(), "Damis");
+  const [his] = diamonds();
+  v.stand(new v.core.Location(2700, 5090, 0));
+  v.ticks(2);
+  v.stand(new v.core.Location(2740, 5090, 0));
+  v.ticks(3);
+  assert.ok(diamonds().includes(his), "it still lies there");
+});
 
 test("a Zalcano golem's tephra lies in the open world for a player who has gone home", async (t) => {
   const v = await meet(t, 9051, { at: [3033, 6050] });

@@ -1718,13 +1718,13 @@ module.exports = function registerDesertTreasureIQuest(api) {
     dismissBoss(player, BOSS_DESSOUS);
   }
 
-  function ensureGroundItem(player, itemId, position) {
+  /** `area`: the instance it lies in, theirs unless told; null is the open world. */
+  function ensureGroundItem(player, itemId, position, area = player.getPrivateArea?.() ?? null) {
     const manager = api.getItemOnGroundManager?.();
     if (!manager?.registerLocation || !manager?.getGroundItem) return null;
-    const area = player.getPrivateArea?.() ?? null;
     const existing = manager.getGroundItem(player.getUsername(), itemId, position, area);
     if (existing) return existing;
-    return manager.registerLocation(player, new Item(itemId, 1), position);
+    return manager.registerLocation(player, new Item(itemId, 1), position, area);
   }
 
   function reclaimSmokeDiamond(player) {
@@ -2570,7 +2570,7 @@ module.exports = function registerDesertTreasureIQuest(api) {
       if (!has(player, SHADOW_DIAMOND)) {
         const deathTile = event.npc?.getLocation?.() ?? SHADOW_DIAMOND_RECOVERY_TILE;
         ensureGroundItem(player, SHADOW_DIAMOND,
-          new Location(deathTile.getX(), deathTile.getY(), deathTile.getZ()));
+          new Location(deathTile.getX(), deathTile.getY(), deathTile.getZ()), event.npc?.getPrivateArea?.() ?? null);
       }
       return;
     }

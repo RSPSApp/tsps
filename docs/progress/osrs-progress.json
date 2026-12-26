@@ -5126,6 +5126,7 @@
             "server/tests/coral-nurseries.test.cjs"
           ],
           "devNotes": [
+            "Herb harvest plays private sound 2581 on each pick result, one tick after animation 2282. Normal rev 243 torstol https://rsprox.com/recordings/eb4e408053f84799a9a0ba42c756d1dd/?from=16950&to=16972 and snapdragon https://rsprox.com/recordings/22750d0cac5e48d99637f0b9e2ec72ef/?from=14250&to=14259 . farming-capture-lines.test.cjs covers empty patch and full inventory. Live playback unverified. Task statuses unchanged.",
             "Main 62d662706: #1477 planting, compost, raking and patch timing from captures; #1521 the Tool Leprechaun (NPC type 0) can be clicked.",
             "Main ece91aca2: #1436 Cure Plant's Farming XP and refusals.",
             "Main 8166111fa: #1397 automatic compost bin filling.",

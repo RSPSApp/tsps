@@ -1212,7 +1212,8 @@ function registerQuest(api, def) {
       const points = Number(player.getAttribute(QUEST_POINTS_ATTRIBUTE)) || 0;
       if (options.scroll !== false) {
         restoreAtCompletion(api, player);
-        player.getPacketSender().sendJingle(def.completionJingleId ?? QUEST_COMPLETE_JINGLE, 0);
+        // The second wire field is the recorded length in milliseconds (MidiJingle).
+        player.getPacketSender().sendJingle(def.completionJingleId ?? QUEST_COMPLETE_JINGLE, def.completionJingleLengthMs ?? 0);
       }
       if (options.announce !== false) {
         player.sendMessage(`Congratulations, you've completed a quest: ${questLink(player, def.name)}`);

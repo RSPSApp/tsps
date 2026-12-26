@@ -48,6 +48,46 @@ test("a click on the tick the first herb is due refines one herb, not two (4187 
   assert.equal(M.count(f, MOX), 20);
 });
 
+test("a click on the tick the next herb is due: one herb on that tick, then every second tick from it", async (t) => {
+  const f = M.actor(t, AT_REFINER, { items: herbs() });
+  await M.click(f, REFINER);
+  run(f, 2);
+  await M.click(f, REFINER);
+  run(f, 8);
+  assert.deepEqual(mills(f), [1, 3, 5, 7]);
+  assert.deepEqual([M.count(f, HARRALANDER), M.count(f, MOX)], [0, 80]);
+});
+
+test("a click between two herbs takes one at once and starts the rhythm over", async (t) => {
+  const f = M.actor(t, AT_REFINER, { items: herbs() });
+  await M.click(f, REFINER);
+  run(f, 3);
+  await M.click(f, REFINER);
+  run(f, 6);
+  assert.deepEqual(mills(f), [1, 3, 4, 6]);
+});
+
+test("two clicks a tick: still one herb a tick (4179 t1311-1317)", async (t) => {
+  const f = M.actor(t, AT_REFINER, { items: herbs() });
+  for (let i = 0; i < HERBS; i++) {
+    await M.click(f, REFINER);
+    await M.click(f, REFINER);
+    M.tick(f);
+    assert.equal(M.count(f, MOX), 20 * (i + 1));
+  }
+  assert.deepEqual(mills(f), [1, 2, 3, 4]);
+});
+
+test("a click on the tick the last herb is refined: the empty-refiner line", async (t) => {
+  const f = M.actor(t, AT_REFINER, { items: herbs().slice(0, 2) });
+  await M.click(f, REFINER);
+  run(f, 2);
+  await M.click(f, REFINER);
+  run(f, 4);
+  assert.deepEqual(mills(f), [1, 3]);
+  assert.deepEqual(f.seen.filter((line) => line.endsWith("You have nothing that can be refined.")).map((line) => line.split(" ")[0]), ["3"]);
+});
+
 const interruptions = {
   "a teleport": (f) => f.p.moveTo(new (PM.getCoreApi().Location)(3222, 3218, 0)),
   "a logout": (f) => M.logout(f),

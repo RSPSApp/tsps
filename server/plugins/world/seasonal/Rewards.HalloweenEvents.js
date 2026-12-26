@@ -52,6 +52,7 @@ function unlockExtras(api, player, announce = true) {
 function unlockPrevious(api, player) {
   const request = { player, items: [...previousRewards] };
   api.emitCustomEvent("holiday-rewards:unlock", request);
+  EventEnding.unlocked(api, player, request.added);
   unlockExtras(api, player);
   return request.accepted === true;
 }

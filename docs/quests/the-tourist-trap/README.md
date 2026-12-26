@@ -81,7 +81,7 @@ No native playthrough recorded; natural completion pending.
   the teleport route and the normal-guard control. Full natural playthrough remains pending.
 
 - **fixed, automated checks only** Al Shabim's seven missing-material branches now distinguish
-  all combinations of bronze bar, ten feathers and hammer. Finishing the plans conversation
+  all combinations of bronze bar, ten feathers and hammer. Any one kind of feather counts, coloured ones included (Wiki, Prototype dart); the ten come from the stack used on the tip. Finishing the plans conversation
   records tent permission (stage 13), with a fresh inventory check on continue. Showing the plans to the guard leaves them in the inventory and plays his usual response.
   The tent curtain opens briefly for a crossing and then closes. A player standing diagonally inside
   can leave in a single step. Exit remains available without permission; anvil use requires permission during

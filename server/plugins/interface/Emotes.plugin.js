@@ -252,8 +252,8 @@ function performEmote({ player, slot, action }) {
     const lock = LOCKS[slot];
     if (lock && !isUnlocked(player, lock)) {
         if (lock.followUp) {
-            // Live opens a second box, naming where to get it, after the first is dismissed
-            // (the Stronghold of Security emotes, recorded in emotes.txt).
+            // A second box, naming where to get it, opens after the first is dismissed (the Stronghold of
+            // Security emotes). No indexed recording shows either box; both came from a contributor's own recording.
             const { DialogueChainBuilder, StatementDialogue, EndDialogue } = api.core;
             player.getDialogueManager().startDialogues(new DialogueChainBuilder()
                 .add(new StatementDialogue(0, lock.message))

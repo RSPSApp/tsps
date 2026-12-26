@@ -1,0 +1,7 @@
+{
+  "item": "Quests/The Tourist Trap",
+  "note": "2026-12-26, branch fix/tourist-trap-coloured-feathers: ten of any one coloured feather (yellow, orange, red, blue, brown, black, stripy, gryphon, stymphike) now make the prototype dart and count for Al Shabim, as the Wiki's recipes list. The ten spent, on success or failure, are the kind used on the tip.",
+  "implementedIn": [
+    "server/tests/tourist-trap-route.test.cjs"
+  ]
+}

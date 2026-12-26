@@ -1024,6 +1024,7 @@ export class PlayerSession {
           ].map((value) => value ?? -1),
           equip: player.getAppearanceEquipmentIds(),
           jawItem: player.getAppearanceJawItem(),
+          wornEquip: player.getDisplayedEquipment() ? player.getAppearanceEquipmentIds(false) : undefined,
           npcTransformationId,
           equipQty: equipment.map((item) => item?.getAmount?.() ?? 0),
           customisations: motif.customisations,

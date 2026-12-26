@@ -91,6 +91,28 @@ test("prayer clicks made while dying act on the tick after the respawn, in their
   assert.deepEqual(state(), [false, true, false], "once");
 });
 
+test("an immediate move cannot overtake a prayer click held for respawn", async (t) => {
+  const s = await start(t);
+  killingHit(s);
+  await s.ticks(1);
+  send(s, prayerClick(s, s.core.PrayerHandler.THICK_SKIN));
+  await untilRespawn(s);
+
+  const order = [];
+  const emit = PM.emitCustomEvent.bind(PM);
+  t.mock.method(PM, "emitCustomEvent", (name, event) => {
+    if (event?.player === s.player) {
+      if (name === "player:immediate-move") event.immediate = true;
+      if (name === "player:input") order.push(event.packet.type);
+    }
+    return emit(name, event);
+  });
+  send(s, { type: "move", worldX: 3224, worldY: 3218, modifierFlags: 0 });
+  assert.deepEqual(order, []);
+  await s.ticks(1);
+  assert.deepEqual(order, ["widget_action", "move"]);
+});
+
 test("chat, closing a window and the settings tab's own choices still work while dying, not its buttons that open a window", async (t) => {
   const s = await start(t);
   const { player } = s;

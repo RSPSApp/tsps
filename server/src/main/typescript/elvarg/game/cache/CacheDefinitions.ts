@@ -35,6 +35,7 @@ import { archivedDefinitionBytes } from "./codec/rs/config/ArchivedDefinitionByt
 import { MAX_GAME_MESSAGE_BYTES } from "../../net/BinaryChannel";
 import { encodeContentData } from "../../net/protocol/ClientProtocol";
 import { customAnimation, customAnimationRows, registerSampledAnimations, sampledAnimationPackets, type SampledAnimationRow } from "./CustomAnimations";
+import { registerRigAnimations, rigAnimation, rigAnimationPackets, type RigAnimationRow } from "./RigAnimations";
 
 const STRUCT_PARAMS_OPCODE = 249;
 /** Definitions live added after the cache this repository runs on: see {@link CacheDefinitions.getCacheAdditions}. */
@@ -401,7 +402,7 @@ export class CacheDefinitions {
         const state = this.getState(), registry = state.archives;
         const candidate = new ArchivedDefinitionRegistry(state.archiveContext);
         candidate.replace([...state.additions, ...bundles]);
-        this.checkArchivedSampledAnimationIds(candidate);
+        this.checkArchivedClientAnimationIds(candidate);
         for (const kind of ["npc", "loc", "obj"] as const) {
             for (const id of candidate.ids(kind)) {
                 if (this.hasCustomDefinition(kind === "obj" ? "item" : kind, id) || kind === "obj" && this.customItems.has(id)) {
@@ -479,7 +480,7 @@ export class CacheDefinitions {
         const state = this.getState();
         const candidate = new ArchivedDefinitionRegistry(state.archiveContext);
         candidate.replace([...state.additions, ...bundles]);
-        this.checkArchivedSampledAnimationIds(candidate);
+        this.checkArchivedClientAnimationIds(candidate);
         const changed = (kind: ArchivedDefinitionKind) =>
             [...new Set([...state.archives.ids(kind), ...candidate.ids(kind)])].filter(id =>
                 JSON.stringify(state.archives.getSource(kind, id)) !== JSON.stringify(candidate.getSource(kind, id)));
@@ -488,9 +489,10 @@ export class CacheDefinitions {
         return result;
     }
 
-    private static checkArchivedSampledAnimationIds(candidate: ArchivedDefinitionRegistry): void {
+    private static checkArchivedClientAnimationIds(candidate: ArchivedDefinitionRegistry): void {
         for (const id of candidate.ids("seq")) {
             if (customAnimation(id)) throw new Error(`Archived sequence ${id} is already a sampled animation`);
+            if (rigAnimation(id)) throw new Error(`Archived sequence ${id} is already a rig animation`);
         }
     }
 
@@ -926,15 +928,16 @@ export class CacheDefinitions {
     }
 
     static getSeq(id: number): SeqType {
-        const row = customAnimation(id);
+        const rig = rigAnimation(id);
+        const row = rig ?? customAnimation(id);
         if (row) {
             const type = new SeqType(id, this.getState().info);
             type.frameLengths = [...row.frameLengths];
             type.frameIds = row.frameLengths.map(() => 0);
-            type.frameStep = row.loop ? row.frameLengths.length : -1;
+            type.frameStep = row.loop ? row.frameLengths.length - (rig?.loopStart ?? 0) : -1;
             type.maxLoops = row.loop ? 99 : 1;
             type.looping = row.loop;
-            type.priority = 0;
+            type.priority = rig?.priority ?? 0;
             type.precedenceAnimating = 0;
             return type;
         }
@@ -943,7 +946,7 @@ export class CacheDefinitions {
 
     static registerSampledAnimations(rows: SampledAnimationRow[], source: string): void {
         const nativeCount = this.getState().archiveContext.counts.seq ?? 0;
-        registerSampledAnimations(rows, source, nativeCount, id => this.customSequences.has(id) || this.isCacheSeq(id));
+        registerSampledAnimations(rows, source, nativeCount, id => rigAnimation(id) !== undefined || this.customSequences.has(id) || this.isCacheSeq(id));
     }
 
     static hasSampledAnimation(id: number): boolean {
@@ -956,6 +959,15 @@ export class CacheDefinitions {
 
     static getSampledAnimationPackets(): ReturnType<typeof sampledAnimationPackets> {
         return sampledAnimationPackets();
+    }
+
+    static registerRigAnimations(rows: readonly RigAnimationRow[], source: string): void {
+        const nativeCount = this.getState().archiveContext.counts.seq ?? 0;
+        registerRigAnimations(rows, source, nativeCount, id => customAnimation(id) !== undefined || this.customSequences.has(id) || this.isCacheSeq(id));
+    }
+
+    static getRigAnimationPackets(): ReturnType<typeof rigAnimationPackets> {
+        return rigAnimationPackets();
     }
 
     static getSeqCount(): number {
@@ -988,7 +1000,7 @@ export class CacheDefinitions {
                 // A registered sampled animation is a real sequence too (getSeq answers it), but it only
                 // plays on its own model: callers that link a sequence to another model check
                 // hasSampledAnimation as well.
-                return this.customSequences.has(id) || this.hasSampledAnimation(id) || this.isCacheSeq(id);
+                return rigAnimation(id) !== undefined || this.customSequences.has(id) || this.hasSampledAnimation(id) || this.isCacheSeq(id);
             case "spotanim":
                 return this.customSpotanims.has(id) || this.isCacheSpotanim(id);
             case "dbro":
@@ -1039,6 +1051,7 @@ export class CacheDefinitions {
         };
         const sequenceMap = decode("animation", sequences, SeqType, (id) => {
             if (customAnimation(id)) throw new Error(`Custom animation ${id} is already a sampled animation`);
+            if (rigAnimation(id)) throw new Error(`Custom animation ${id} is already a rig animation`);
             return this.isCacheSeq(id);
         }, GamevalKind.SEQ);
         const spotanimMap = decode("graphic", spotanims, SpotAnimType, (id) => this.isCacheSpotanim(id), GamevalKind.SPOTANIM);

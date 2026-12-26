@@ -107,6 +107,17 @@ module.exports = {
 - Existing core relative requires in plugins are legacy. Converting one to `api.core` is a
   welcome cleanup.
 
+Use `api.core.CacheDefinitions.registerRigAnimations(rows, source)` to register a plugin's
+rig sequence rows for login delivery. Each call replaces that source's rows. Pass an empty
+array to remove them. Rig animation ids share the namespace used by cache, archived, and
+other custom sequences. The host sends rig rows only to clients that set handshake
+capability `0x02` and only when rows are registered. Plugins can check support through
+`player.getAttribute(api.core.RIG_ANIMATIONS_CLIENT_ATTRIBUTE)`.
+
+The handshake supplies the local player's worn equipment to initialize their client.
+Player sync sends the displayed equipment in the first appearance copy and the underlying
+worn equipment in the second copy, so compatible clients can render both.
+
 ## Shape: `register` is attach-only
 
 It wires hook names to handlers and does nothing else. Handlers are named functions declared
@@ -275,6 +286,23 @@ api.onCustomEvent("slayer:assignment", (request) => {
 - Before a plugin asks another player something (an invitation, a challenge, a window to accept), it emits
   `player:can-answer` `{ player, canAnswer: true }` and refuses when `canAnswer` comes back false. The bots
   plugin answers for bots, so no other plugin checks for one there.
+
+### Movement controllers and followers
+
+- `player:immediate-move` sends `{ player, packet, immediate: false }` before a walk click joins
+  the turn queue. A movement controller can set `immediate` when it owns the click. Eligible
+  clicks still go through `player:world-input` and cannot overtake queued input or a stalled click.
+- `player.getMovementQueue().setExternalDestination(owner, { x, y })` shows the controller's
+  marker when no ordinary route is queued. Pass only the same owner to clear it. A queue reset
+  clears the marker.
+- `follower:call` sends `{ player, handled: false }` when the native Call follower
+  button has no standard pet to recall. Ignore requests already marked `handled`. Set
+  `handled` to true when your plugin answers for its active follower.
+
+### Agent MCP tools
+
+`agent-mcp:register` sends `{ server, ctx }` when AgentMcp builds a server for an HTTP request.
+Register tools synchronously on that server. Per-request setup should leave shared state alone.
 
 ## Turning plugins on and off
 

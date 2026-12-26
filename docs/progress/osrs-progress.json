@@ -40060,6 +40060,7 @@
             "server/tests/golem-storm-quest-parity.test.cjs"
           ],
           "devNotes": [
+            "Shadow of the Storm completion reads the saved combat skill per player. Rev 243 normal worlds https://rsprox.com/recordings/e188f12e1a404689a9a9a723708f8d32/?from=300&to=317#t314 and https://rsprox.com/recordings/db1de8c79abf40dcbc4a6e81251646b3/?from=14470&to=14487#t14484 show 10,000 Ranged XP, Darklight, sigil 6748 at zoom 400 and (78,128), cue 152 for 6325 ms. Cross-player replay is a server regression check in shadow-of-the-storm-capture.test.cjs. Live client playback and rendering unchecked.",
             "Main 21a2a1daa: #1192 binds the ritual chorus to seven actual player-owned actors in the correct private scene, fills the emphasized final word and temporarily includes the distant captured actor in NPC range. Real dialogue-manager regressions cover correct/wrong rituals, cancellation and range restoration.",
             "Existing quest implementation remains credited; this source/regression repair is not a new full native quest proof.",
             "Main 281766303 (2 November 2026): #1837 fixes early-game quest progression/interaction reports.",

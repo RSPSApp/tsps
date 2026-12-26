@@ -1,0 +1,5 @@
+{
+  "item": "Quests/Royal Trouble",
+  "note": "2026-12-25, branch fix/quest-capture-cutscenes: the quest-start throne-room conversation (stage 0->10 talk, then 10->20) is staged as captured (rsprox 227/00091 ticks 20604-20783): fade out, the room restaged in a copy with the player at (2501, 3861, 1) and Brand 3918/Astrid 3919 facing them, camera (2506, 3862, 475)->(2501, 3860, 300) at rate 50, the lines auto-playing under cutscene controls, ending back on that tile at stage 20. An interruption (logout, death, closed talk) releases camera, controls, tabs and minimap and leaves the stage at 10 so the talk replays. The capture's client-side speech chunking is approximated with one held line.",
+  "implementedIn": ["server/tests/royal-trouble-cutscenes.test.cjs"]
+}

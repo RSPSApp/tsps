@@ -2278,6 +2278,18 @@ module.exports = function registerDesertTreasureII(api) {
 
   const ruinsStarted = new WeakMap(); // player -> ticks the scene has gone without its chat
   const RUINS_QUIET_TICKS = 2;
+  // The ruins cutscene's captured camera (rsprox 1703 [2044], [2052], [2058]): rates 232/100,
+  // the arc and turn as the player backs away, and the shot that finds Kasonde.
+  const RUINS_CAMERA_RATES = { rate: 232, rate2: 100 };
+  function ruinsCamShot(p, [mx, my, mh], [lx, ly, lh]) {
+    const sender = p.getPacketSender();
+    sender.sendCameraMoveTo?.(mx, my, mh, RUINS_CAMERA_RATES);
+    sender.sendCameraLookAt?.(lx, ly, lh, RUINS_CAMERA_RATES);
+  }
+  function endRuinsCamera(p) {
+    setCutsceneInterface(p, false);
+    p.getPacketSender().sendCameraReset?.();
+  }
   /** The ruins, and the shut-in building beside them that the scene ends in. */
   const inBox = (at, [x0, y0, x1, y1]) => at?.getZ() === 0 && at.getX() >= x0 && at.getX() <= x1 && at.getY() >= y0 && at.getY() <= y1;
   const atRuins = (p) => inBox(p.getLocation?.(), [1189, 3392, 1201, 3398]);
@@ -2294,6 +2306,12 @@ module.exports = function registerDesertTreasureII(api) {
     p.setFollowing?.(null);
     p.setMobileInteraction?.(null);
     p.getMovementQueue?.().reset?.();
+    // rsprox 1703 [2041-2045]: a fade out, the cutscene copy at +2 (cutscene_status, tabs and
+    // minimap off), the camera over the Strangled at +3, and the fade back in at +4.
+    ghorrock.fadeOut(p);
+    nextTicks(p, 2, () => { if (inRuinsScene(p)) setCutsceneInterface(p, true); });
+    nextTicks(p, 3, () => { if (inRuinsScene(p)) ruinsCamShot(p, [1204, 3395, 700], [1184, 3395, 100]); });
+    nextTicks(p, 4, () => { if (inRuinsScene(p)) ghorrock.fadeIn(p); });
     // His variable hides him until the scene has ended (spawnSurfaceKasonde).
     spawnSurfaceKasonde(p)?.setNpcTransformationId?.(N.KASONDE);
     talk(p, N.KASONDE, "carnifex-maximus-vardorvis-entering-the-stranglewood-ruins");
@@ -2318,12 +2336,15 @@ module.exports = function registerDesertTreasureII(api) {
         api.removeNpc(owned.kasonde);
         owned.kasonde = null;
       }
+      endRuinsCamera(p);
+      ghorrock.reopen(p); // left before the scene's own fade-in tick: the screen opens all the same
       return;
     }
     // Something other than the player's own clicks closed the chat (a random event's, say): the scene starts over.
     const quiet = p.getDialogueManager().isActive() ? 0 : ruinsStarted.get(p) + 1;
     ruinsStarted.set(p, quiet);
     if (quiet <= RUINS_QUIET_TICKS) return;
+    endRuinsCamera(p);
     ruinsStarted.delete(p);
     enterStranglewoodRuins(p);
   }
@@ -2966,28 +2987,101 @@ module.exports = function registerDesertTreasureII(api) {
   }
 
   /**
-   * 49138 (1703, 208572-209073): the asylum cutscene under the "Duke Sucellus" title with Eye See
-   * You, 62 (dt2 +2) as it ends, and the asylum with the Duke asleep and his supplies out.
+   * 49138 (1703 [10422-10465]): the asylum cutscene. A fade, the copy with the player at
+   * 3039,6448 and the Duke (12193) at 3036,6452, the pan north over him (moveto 3036,6437 at
+   * 850, glide to 3035,6447 over 500 cycles), a fade, the second shot (3039,6434 at 400) and
+   * the sleeping Duke (12198, spotanims 2431/2432 with sound 3052) under the "Duke Sucellus"
+   * title, then a fade back to the gate tile (3039,6433) with the camera reset and Eye See You
+   * (dt2 +2) as the arena starts. Ticks are from the gate click ([10422] is the fade out).
    */
+  const ASYLUM_VIEW = [3039, 6448], ASYLUM_DUKE = [3036, 6452], ASYLUM_SLEEPING = [3035, 6441];
   function enterSucellusAsylum(p) {
     const area = p.getAttribute(SUCELLUS_AREA);
     if (!(area instanceof SucellusArea) || area.isDestroyed() || area.enteringAsylum) return;
     area.enteringAsylum = true;
-    const stillComing = onTheWay(p);
+    let stillComing = onTheWay(p);
     p.getMovementQueue?.().reset?.();
+    const sender = () => p.getPacketSender();
+    const tile4 = ([x, y]) => area.tile(x - 2872, y - 6336, 0);
+    const xy = ([x, y]) => { const t = tile4([x, y]); return [t.getX?.() ?? t.x, t.getY?.() ?? t.y]; };
+    const rates = { rate: 232, rate2: 100 };
+    const spawnSceneNpc = (id, at) => {
+      const npc = api.core.NPC.create(id, tile4(at));
+      npc.setOwner?.(p);
+      npc.setOwnerOnly?.(true);
+      npc.__skipDefaultRespawn = true;
+      area.add(npc);
+      api.core.World.getAddNPCQueue().push(npc);
+      return npc;
+    };
+    const sceneNpcs = [];
+    let over = false;
+    const cleanup = () => {
+      for (const npc of sceneNpcs.splice(0)) if (npc?.isRegistered?.()) api.removeNpc?.(npc);
+      area.enteringAsylum = false;
+      setCutsceneInterface(p, false);
+      sender().sendCameraReset?.();
+    };
+    const step = (ticks, action) => nextTicks(p, ticks, () => {
+      if (over) return;
+      // Teleported out or dead meanwhile: nothing more moves them, the gate plays the scene
+      // again, and the screen opens with their camera and tabs back.
+      if (!stillComing()) { over = true; cleanup(); return ghorrock.reopen(p); }
+      action();
+    });
     ghorrock.fadeOut(p);
-    nextTicks(p, 2, () => {
-      p.getPacketSender().sendSong?.(DUKE.music.asylum);
-      showChapterTitle(p, "Duke Sucellus");
-      nextTicks(p, 20, () => {
-        area.enteringAsylum = false;
-        // Teleported out or dead meanwhile: nothing more moves them, the gate plays the scene again, and the screen opens.
-        if (!stillComing()) return ghorrock.reopen(p);
-        p.moveTo(area.tile(...SUCELLUS_ARENA_ARRIVAL));
-        startSucellusArena(p, area);
-        syncNativeProgress(p);
-        ghorrock.fadeIn(p);
+    step(2, () => {
+      setCutsceneInterface(p, true);
+      sender().sendSong?.(DUKE.music.asylum);
+      p.moveTo(tile4(ASYLUM_VIEW));
+      stillComing = onTheWay(p); // asked anew: the scene's own move (serial) is not the player leaving
+      const duke = spawnSceneNpc(12193, ASYLUM_DUKE);
+      duke.setPositionToFace?.(tile4(ASYLUM_VIEW));
+      sceneNpcs.push(duke);
+    });
+    step(3, () => {
+      ghorrock.fadeIn(p);
+      const [mx, my] = xy([3036, 6437]);
+      sender().sendCameraMoveTo?.(mx, my, 850, rates);
+      const [lx, ly] = xy([3034, 6438]);
+      sender().sendCameraRotateToCoordinate?.(lx, ly, 849, 1, "linear"); // captured as 0 cycles; the encoder needs at least one
+      const [gx, gy] = xy([3035, 6447]);
+      sender().sendCameraMoveTo?.(gx, gy, 850, { cycles: 500, easing: "linear", ignoreTerrain: true });
+    });
+    step(15, () => ghorrock.fadeOut(p));
+    step(17, () => {
+      const [mx, my] = xy([3039, 6434]);
+      sender().sendCameraMoveTo?.(mx, my, 400, rates);
+      const [lx, ly] = xy([3039, 6447]);
+      sender().sendCameraRotateToCoordinate?.(lx, ly, 0, 1, "linear");
+    });
+    let sleeping = null;
+    step(18, () => {
+      for (const npc of sceneNpcs.splice(0)) if (npc?.isRegistered?.()) api.removeNpc?.(npc);
+      sleeping = spawnSceneNpc(12198, ASYLUM_SLEEPING);
+      sleeping.performGraphic?.(new api.core.Graphic(2431));
+      sceneNpcs.push(sleeping);
+      ghorrock.fadeIn(p);
+      const [gx, gy] = xy([3039, 6442]);
+      sender().sendCameraMoveTo?.(gx, gy, 800, { cycles: 500, easing: "linear", ignoreTerrain: true });
+    });
+    for (const at of [19, 21, 23, 25]) {
+      step(at, () => {
+        sleeping?.performGraphic?.(new api.core.Graphic(2432));
+        const [sx, sy] = xy([3036, 6442]);
+        sender().sendAreaSound?.(3052, sx, sy, 0, 1, 0, 3);
       });
+    }
+    step(21, () => showChapterTitle(p, "Duke Sucellus"));
+    step(39, () => ghorrock.fadeOut(p));
+    step(41, () => {
+      over = true;
+      cleanup();
+      p.moveTo(area.tile(...SUCELLUS_ARENA_ARRIVAL));
+      stillComing = onTheWay(p); // asked anew after the scene's own move, as above
+      startSucellusArena(p, area);
+      syncNativeProgress(p);
+      nextTicks(p, 2, () => { if (stillComing()) ghorrock.fadeIn(p); else ghorrock.reopen(p); });
     });
   }
 
@@ -3992,6 +4086,22 @@ module.exports = function registerDesertTreasureII(api) {
   function handleDialogueLine(event) {
     opening.dialogueLine(event);
     stranglewood.keyLine(event);
+    // The ruins cutscene's later shots, on the player's own lines (rsprox 1703 [2052], [2058]):
+    // the arc west as he backs away, then the shot that finds Kasonde over the barricade.
+    if (inRuinsScene(event.player)) {
+      if (event.text === "I'm just going to quietly go over here now.") {
+        event.after = () => {
+          const sender = event.player.getPacketSender();
+          sender.sendCameraMoveArc?.(1200, 3393, 1193, 3392, 600, 280, "ease_in_out_sine", true);
+          sender.sendCameraRotateBy?.(0, -512, 280, "ease_in_out_sine");
+        };
+      } else if (event.text === "That was a close one.") {
+        event.after = () => {
+          ruinsCamShot(event.player, [1196, 3407, 380], [1192, 3401, 50]);
+          event.player.getPacketSender().sendCameraRotateBy?.(0, -72, 70, "linear");
+        };
+      }
+    }
     if (inChapter(event.player, "sucellus") && event.npcId === N.ASSASSIN_7) {
       // The voice's last line before the escape fade (1703, 174224).
       if (String(event.text ?? "").startsWith("Oh, I'm pretty good with those! Pass it through")
@@ -4601,6 +4711,15 @@ module.exports = function registerDesertTreasureII(api) {
     if (inDt2Scene(p)) {
       p.setAttribute("desert-treasure-ii:vault-scene", false);
       p.setAttribute("desert-treasure-ii:final-altar-scene", false);
+      // An abandoned first-medallion meeting: its pending flag would hold every later chat, and
+      // its figure would wait by the door for a player who died. A death inside its fade opens it.
+      if (p.getAttribute("desert-treasure-ii:first-medallion-meeting-pending") === true) {
+        p.setAttribute("desert-treasure-ii:first-medallion-meeting-pending", false);
+        const meeting = spawned.get(p);
+        if (meeting?.meetingFigure) { api.removeNpc(meeting.meetingFigure); meeting.meetingFigure = null; }
+        ghorrock.reopen(p);
+      }
+      if (ruinsStarted.has(p)) ghorrock.reopen(p); // died before the ruins scene's fade-in tick
       p.__dt2BoardingScene = null;
       stranglewood?.leaveCutscene?.(p); // with its chat: the argument can open while the player is dying
       setCutsceneInterface(p, false);
@@ -4751,6 +4870,7 @@ module.exports = function registerDesertTreasureII(api) {
     if (owned?.lassarKetla) api.removeNpc(owned.lassarKetla);
     if (owned?.lassarOddFigure) api.removeNpc(owned.lassarOddFigure);
     if (owned?.meetingFigure) api.removeNpc(owned.meetingFigure);
+    p.setAttribute("desert-treasure-ii:first-medallion-meeting-pending", false); // a logout abandons the meeting too
     if (owned?.arenaSceneVardorvis) api.removeNpc(owned.arenaSceneVardorvis);
     for (const key of [ATTR_VAULT_AREA, FINAL_ROOM, ATTR_WAR_ROOM, ATTR_STRANGLEWOOD_HIDEOUT, ATTR_STRANGLEWOOD_TEMPLE, ATTR_VARDORVIS_AREA, ATTR_SCAR_AREA, ATTR_SCAR_MAZE_ONE, ATTR_SCAR_MAZE_TWO, ATTR_SCAR_MAZE_THREE, ATTR_LEVIATHAN_AREA, SUCELLUS_AREA, WHISPERER_AREA]) {
       const area = p.getAttribute(key);
@@ -4770,6 +4890,7 @@ module.exports = function registerDesertTreasureII(api) {
     p.setAttribute(PUZZLE_OPEN, false);
     const kasonde = spawned.get(p)?.kasonde;
     if (kasonde) api.removeNpc(kasonde);
+    if (ruinsStarted.has(p)) endRuinsCamera(p);
     ruinsStarted.delete(p);
     spawned.delete(p);
   }
@@ -6158,6 +6279,12 @@ module.exports = function registerDesertTreasureII(api) {
         if (meetings === 0) {
           // The meeting counts as it ends (Stranglewood.DesertTreasureII.js); one left unfinished plays again.
           stranglewood.startPursuerMeeting(p, { talk, setCutscene: setCutsceneInterface });
+          // rsprox 1703 [4269]: her shot over the vault door (3490,2968 at 1120, looking at
+          // 3513,2974 at 20), a tick after the cutscene starts; held until she leaves.
+          nextTicks(p, 3, () => {
+            if (!p.getAttribute("desert-treasure-ii:first-medallion-meeting-pending")) return;
+            ruinsCamShot(p, [3490, 2968, 1120], [3513, 2974, 20]);
+          });
           return true;
         }
         p.setAttribute(PURSUER_EVENTS, meetings + 1);
@@ -7606,12 +7733,20 @@ module.exports = function registerDesertTreasureII(api) {
       p.setAttribute(VARDORVIS_PROGRESS, 14);
     }
     stranglewood.ruinsAction(p, stepId);
+    // rsprox 1703 [2070]: 14 -> 16 with a fade out, the cutscene off and the camera reset as
+    // the scene ends beside Kasonde; the talk carries on outside it.
+    if (stepId === "o497df" && inChapter(p, "vardorvis") && ruinsStarted.has(p)) {
+      ghorrock.fadeOut(p);
+      nextTicks(p, 2, () => { endRuinsCamera(p); ghorrock.fadeIn(p); });
+    }
     stranglewood.endPursuerMeeting(p, stepId, {
       setCutscene: setCutsceneInterface,
       countMeeting: (player) => {
         player.setAttribute(PURSUER_EVENTS, Math.max(1, pursuerMeetings(player)));
         player.setAttribute(ATTR_FIRST_MEDALLION_MEETING, true);
         syncNativeProgress(player); // rsprox 1703 [4295]: 50 -> 52
+        // The camera resets as the cutscene interface comes off two ticks later ([4296]).
+        nextTicks(player, 2, () => player.getPacketSender().sendCameraReset?.());
       },
     });
     // Smith's smoke bomb, the horn room and the aftermath: dt2/Finale.DesertTreasureII.js.
@@ -7873,7 +8008,10 @@ module.exports = function registerDesertTreasureII(api) {
       || !!p.__dt2BoardingScene // Scar.DesertTreasureII.js boardingScene
       || stranglewood?.inCutscene?.(p) === true
       || inRuinsScene(p)
-      || p.getAttribute("desert-treasure-ii:final-altar-scene") === true;
+      || p.getAttribute("desert-treasure-ii:final-altar-scene") === true
+      || p.getAttribute("desert-treasure-ii:first-medallion-meeting-pending") === true // Stranglewood's meeting
+      || finale.holdsCutscene(p) === true // the finale's betrayal, horn-room and aftermath chats (Finale)
+      || p.getAttribute(SUCELLUS_AREA)?.enteringAsylum === true;
   }
   function inVaultCopy(p) {
     const vault = p.getAttribute(ATTR_VAULT_AREA);

@@ -5,6 +5,7 @@
  * the Whisperer boss plugin's, started for a quest player through "whisperer:quest-eligible".
  */
 const { died, aboard, onTheWay } = require("../../world/Landing");
+const { setCutsceneInterface, cinematicState, restoreSideTabs } = require("../QuestScenes");
 const { ownsAnywhere } = require("../OwnedItems.Quests");
 
 module.exports = function registerLassar(api, ctx) {
@@ -933,6 +934,8 @@ module.exports = function registerLassar(api, ctx) {
   const CUTSCENE_NPC = 12213, CUTSCENE_SEQ = 10228, CUTSCENE_TILE = [2655, 6368], CUTSCENE_PLAYER = [2656, 6376];
   // 15829: the player 1 east and 14 north of the Odd Figure (2655,6368), as the boss plugin's site.arrival.
   const FIGHT_LANDING = [2656, 6382];
+/** rsprox 1703 [15805]: the cathedral camera, a tick after the cutscene opens at +2. */
+const CUTSCENE_CAMERA = { ticks: 3, move: [2656, 6384, 500], look: [2656, 6379, 498], settledMove: [2656, 6380, 500], rates: { rate: 232, rate2: 100 } };
   const cutsceneNpcs = new WeakMap();
   function clearCutscene(p) {
     const npc = cutsceneNpcs.get(p);
@@ -947,19 +950,37 @@ module.exports = function registerLassar(api, ctx) {
     // (the fade, the freeze) are still lifted. Their own moves below are taken into account.
     let here = onTheWay(p);
     let left = false;
+    let interfaceOn = false;
+    const releaseInterface = () => {
+      if (!interfaceOn) return;
+      interfaceOn = false;
+      cinematicState(p, false);
+      restoreSideTabs(p);
+      sender(p).sendCameraReset?.();
+    };
     const present = () => {
       if (left || !here()) {
         left = true;
         clearCutscene(p);
+        releaseInterface();
         return false;
       }
       return true;
     };
     nextTicks(p, 2, () => {
       if (!present()) return;
-      minimap(p, true);
+      setCutsceneInterface(p, true);
+      interfaceOn = true;
       p.moveTo(new core.Location(CUTSCENE_PLAYER[0], CUTSCENE_PLAYER[1], 0));
       here = onTheWay(p);
+    });
+    nextTicks(p, CUTSCENE_CAMERA.ticks, () => {
+      if (!present()) return;
+      const s = sender(p);
+      s.sendCameraMoveTo?.(CUTSCENE_CAMERA.move[0], CUTSCENE_CAMERA.move[1], CUTSCENE_CAMERA.move[2], CUTSCENE_CAMERA.rates);
+      s.sendCameraLookAt?.(CUTSCENE_CAMERA.look[0], CUTSCENE_CAMERA.look[1], CUTSCENE_CAMERA.look[2], CUTSCENE_CAMERA.rates);
+      s.sendCameraMoveTo?.(CUTSCENE_CAMERA.settledMove[0], CUTSCENE_CAMERA.settledMove[1], CUTSCENE_CAMERA.settledMove[2], { cycles: 1, easing: "linear", ignoreTerrain: false }); // captured as 0 cycles; the encoder needs at least one
+      s.sendCameraRotateToCoordinate?.(CUTSCENE_CAMERA.look[0], CUTSCENE_CAMERA.look[1], CUTSCENE_CAMERA.look[2], 1, "linear");
     });
     nextTicks(p, 4, () => fade(p, false));
     nextTicks(p, 9, () => {
@@ -984,6 +1005,7 @@ module.exports = function registerLassar(api, ctx) {
       ctx.markBossStarted(p);
       p.moveTo(new core.Location(FIGHT_LANDING[0], FIGHT_LANDING[1], 0));
       here = onTheWay(p);
+      releaseInterface();
     });
     // 15830-15833: the fade in and the minimap at +28, the overlay closed at +30 and the sanity HUD
     // (834) opened in its place at +31, before the Odd Figure is disturbed.

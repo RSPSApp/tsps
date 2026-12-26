@@ -285,9 +285,19 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     [[[2459, 3474, 670], [2462, 3477, 170]]],
     [[[2340, 5412, 600], [2337, 5416, 20]]],
   ];
+  // RSProx 1694 t3308-3328: live teleports the player out of the storeroom copy to
+  // (2533,3169) for the reveal and back; TSPS has no such teleport (the player stays at
+  // the machine), so the establishing shot plays at activation instead: camera
+  // (2534,3172,200) -> (2534,3168,100) at the default 232/100, held with no
+  // intervening move or look until the reset 20 ticks on (t3309-3328).
+  // The older schedule's other two shots do not belong here: (2390,9819,370)
+  // is t3189 in diary chapter 3 (Yewnock's workshop, after Argenthorg orders
+  // the guards to fetch him) and (2340,5418,260) is t3208 (back in the throne
+  // room for the Glouphrie reveal). TSPS stages neither teleport sub-scene --
+  // chapter 3 is the variant dialogue at the lectern -- so neither plays at
+  // the machine.
   const DUMPLING_CAMERA_TRACKS = [
-    [[2390, 9819, 370], [2390, 9828, 70]],
-    [[2340, 5418, 260], [2335, 5413, 160]],
+    [[2534, 3172, 200], [2534, 3168, 100]],
   ];
   const TREE_CAMERA_TRACK = [[2339, 3101, 620], [2339, 3114, 260]];
   const FINAL_CAMERA_TRACKS = [
@@ -1233,7 +1243,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
 
   function activateMachine(player) {
     if (quest.getStage(player) < STAGE_CHIME_MADE || hasBit(player, BIT_MACHINE)) return;
-    playCamera(player, DUMPLING_CAMERA_TRACKS, 12);
+    playCamera(player, DUMPLING_CAMERA_TRACKS, 20);
     quest.setStage(player, STAGE_MACHINE_ACTIVATED);
     setBit(player, BIT_MACHINE);
     sendWatcher(player);

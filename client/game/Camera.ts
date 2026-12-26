@@ -262,22 +262,64 @@ export class Camera {
     }
 
     /**
-     * cam_rotateby: turns the view by a yaw delta (2048 units a turn) over client cycles. A
-     * scripted look keeps its distance and turns its target about the camera.
+     * cam_rotateby: turns the view by pitch/yaw deltas (2048 units a turn) over client
+     * cycles. A scripted look keeps its 3D distance and turns its target about the
+     * camera: yaw moves the azimuth atan2(dx, dz), pitch moves the elevation
+     * atan2(dy, horizontal) -- the angle advanceScriptedLook derives the scene pitch
+     * from, in the same units -- so the scene pitch moves by the pitch delta (then
+     * the 128..383 clamp, or the signed range when pitch is unlocked, applies there).
      */
-    // ponytail: yaw only; every captured cam_rotateby has pitch 0. Add pitch when one doesn't.
-    rotateScriptedBy(_pitch: number, yaw: number, cycles: number, easing: CameraEasing): void {
+    rotateScriptedBy(pitch: number, yaw: number, cycles: number, easing: CameraEasing): void {
         const look = this.scriptedLook;
         if (!look) {
+            if (pitch) {
+                // No scripted look: turn the control pitch. Its scene angle is
+                // 128 + raw * 255 / 512 (see rawPitchToScenePitchAngle), clamped to
+                // 128..383 (0..512 relaxed); invert that map for the new target.
+                const [minScene, maxScene] = this.pitchRelaxed ? [0, 512] : [128, 383];
+                const targetScene = clamp(this.getScenePitchAngle() + pitch, minScene, maxScene);
+                this.targetPitch = clamp(((targetScene - 128) * 512) / 255, this.minRawPitch, this.maxRawPitch);
+                this.updated = true;
+            }
             this.setTargetYaw(this.wrapYawInternal(this.yaw + yaw));
             return;
         }
-        const dx = look.target[0] - this.pos[0], dz = look.target[2] - this.pos[2];
-        const radius = Math.hypot(dx, dz), angle = Math.atan2(dx, dz) + (yaw * Math.PI) / 1024;
-        look.target[0] = Math.round((this.pos[0] + radius * Math.sin(angle)) * 128) / 128;
-        look.target[2] = Math.round((this.pos[2] + radius * Math.cos(angle)) * 128) / 128;
+        if (!pitch) {
+            const dx = look.target[0] - this.pos[0], dz = look.target[2] - this.pos[2];
+            const radius = Math.hypot(dx, dz), angle = Math.atan2(dx, dz) + (yaw * Math.PI) / 1024;
+            look.target[0] = Math.round((this.pos[0] + radius * Math.sin(angle)) * 128) / 128;
+            look.target[2] = Math.round((this.pos[2] + radius * Math.cos(angle)) * 128) / 128;
+            look.snapPending = false;
+            look.tween = { cycles: Math.max(1, cycles), elapsed: 0, easing, start: vec3.clone(this.pos) };
+            if (this.refreshScriptedHeight(look)) this.advanceScriptedLook();
+            return;
+        }
+        const dx = look.target[0] - this.pos[0], dy = look.target[1] - this.pos[1], dz = look.target[2] - this.pos[2];
+        const horizontal = Math.hypot(dx, dz), distance = Math.hypot(horizontal, dy);
+        const azimuth = Math.atan2(dx, dz) + (yaw * Math.PI) / 1024;
+        const elevation = Math.atan2(dy, horizontal) + (pitch * Math.PI) / 1024;
+        const radius = distance * Math.cos(elevation);
+        look.target[0] = Math.round((this.pos[0] + radius * Math.sin(azimuth)) * 128) / 128;
+        look.target[1] = Math.round((this.pos[1] + distance * Math.sin(elevation)) * 128) / 128;
+        look.target[2] = Math.round((this.pos[2] + radius * Math.cos(azimuth)) * 128) / 128;
         look.snapPending = false;
         look.tween = { cycles: Math.max(1, cycles), elapsed: 0, easing, start: vec3.clone(this.pos) };
+        // Seed the tween's angles so the height refresh cannot overwrite the tilted
+        // target before the angles freeze. The pitch target is the current scene
+        // pitch plus the delta, clamped exactly as advanceScriptedLook clamps its
+        // derived pitch (128..383, or the signed range when unlocked); deriving it
+        // from the rotated elevation would wrap a large delta through 2047 to the
+        // wrong clamp. The yaw target keeps the rotated target's derived yaw.
+        const fineX = Math.trunc((look.target[0] - this.pos[0]) * 128);
+        const fineZ = Math.trunc((look.target[2] - this.pos[2]) * 128);
+        const startPitch = this.getScenePitchAngle();
+        let targetPitch: number;
+        if (this.scriptedPitchUnlocked) {
+            targetPitch = (((startPitch + pitch) % 2048) + 2048) % 2048;
+            if (targetPitch > 1024) targetPitch -= 2048;
+        } else targetPitch = clamp(startPitch + pitch, 128, 383);
+        const targetYaw = Math.trunc(Math.atan2(fineX, fineZ) * 325.9490051269531) & 2047;
+        look.tween.angles = { pitch: startPitch, yaw: this.yaw, targetPitch, targetYaw };
         if (this.refreshScriptedHeight(look)) this.advanceScriptedLook();
     }
 

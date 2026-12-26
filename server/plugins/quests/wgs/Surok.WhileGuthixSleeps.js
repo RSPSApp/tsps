@@ -1,6 +1,20 @@
 /** Wiki Surok encounter; warriors and elemental spell targets use the live cache models. */
+const {createQuestScenes,holdSceneClicks}=require('../QuestScenes');
 module.exports=function registerSurok({api,stage,advance,held,give,play}){
- const {PrivateArea,Boundary,Location,HitDamage,HitMask,Animation,CombatFactory,CombatType,CombatSpells,Item,ItemOnGroundManager,Projectile}=api.core;
+ const {PrivateArea,Boundary,Location,HitDamage,HitMask,Animation,Graphic,CombatFactory,CombatType,CombatSpells,Item,ItemOnGroundManager,Projectile,World}=api.core;
+ const Scenes=createQuestScenes(api);
+ const sender=p=>p.getPacketSender();
+ const introCam=new WeakSet();
+function releaseIntroCam(p){if(!introCam.delete(p))return;Scenes.cancel(p);try{Scenes.closeFade(p)}catch{}Scenes.controls(p,false);sender(p).sendCameraReset();}
+/** The room taken over (rsprox 1698 ticks 4771-4795): fade out as the ladder is climbed, the camera in the rebuilt room, fade in, then the slow look to the Dark Squall; the fight's start fades out and gives the camera back. */
+ function startIntroCam(p){
+  introCam.add(p);Scenes.fade(p,true);Scenes.controls(p,true,true);
+  Scenes.later(p,2,()=>Scenes.camera(p,[4139,4849,380],[4142,4855,80]));
+  Scenes.later(p,3,()=>Scenes.fade(p,false));
+  Scenes.later(p,6,()=>sender(p).sendCameraLookAt(4145,4853,80,{rate:3,rate2:0}));
+ }
+ function endIntroCam(p){if(!introCam.has(p))return;Scenes.fade(p,true);Scenes.later(p,2,()=>{releaseIntroCam(p);Scenes.fade(p,false);});}
+ function ownedGuard(p,id){return [...World.getNpcs()].find(n=>n&&n.isRegistered()&&n.getOwner?.()===p&&n.getId()===id)||null;}
  const GUARD=13566,LADDER=53370,LADDER_TOP=53371,SUROK=13482,SQUALL=13565,REVEALED=13549,FALLEN=13551;
  const STRONG=13484,AGILE=13483,SURGES=[13505,13506,13507,13508],OPPOSITES=['wind','fire','water','earth'];
  const LIT_EXPLOSIVE=29573,TELEORB=29536,ROBES=[29566,29568,29570];
@@ -49,7 +63,7 @@ module.exports=function registerSurok({api,stage,advance,held,give,play}){
    land(this,Projectile.ticksToLand(Projectile.arrivalCycles(b,p,Projectile.LEGACY_MAGIC_END_BASE)),p.getPrayerActive()[api.core.PrayerHandler.PROTECT_FROM_MAGIC]?random(0,10):random(0,42));
    if(++this.attacks>=this.specialAt){this.attacks=0;this.specialAt=random(7,8);special(this);}
   }
-  postLeave(m,logout){if(m===this.player){for(const n of [...this.enemies])remove(this,n);clearExplosive(this);this.incoming=[];fights.delete(m);if(logout)m.moveTo(loc(4142,4854,1));}super.postLeave(m,logout);}
+  postLeave(m,logout){if(m===this.player){releaseIntroCam(m);for(const n of [...this.enemies])remove(this,n);clearExplosive(this);this.incoming=[];fights.delete(m);if(logout)m.moveTo(loc(4142,4854,1));}super.postLeave(m,logout);}
  }
  // Damage queued now shows next tick; `ticks` out, it waits in the area until the tick before.
  // Surok's defeat and leaving the area drop what is still in flight.
@@ -70,7 +84,7 @@ module.exports=function registerSurok({api,stage,advance,held,give,play}){
    b.forceChat('Witness true sorcery!');
   }
  }
- function start(f){if(f.started)return;remove(f,f.intro);f.intro=null;f.boss=spawn(f,SUROK,4145,4850,450);f.started=true;f.player.sendMessage('Surok protects from melee and missiles. Counter his spells using standard magic.');}
+function start(f){if(f.started)return;endIntroCam(f.player);remove(f,f.intro);f.intro=null;f.boss=spawn(f,SUROK,4145,4850,450);f.started=true;f.player.sendMessage('Surok protects from melee and missiles. Counter his spells using standard magic.');}
  function climb({player:p,objectId,definition}){
   const id=definition?.id??objectId;
   if(id===LADDER_TOP&&fights.has(p)){p.moveTo(loc(4142,4854,1));return true;}
@@ -81,7 +95,7 @@ module.exports=function registerSurok({api,stage,advance,held,give,play}){
  function enterRoom(p){
   const f=new SurokArea(p);fights.set(p,f);f.enter(p);p.moveTo(loc(4142,4854));
   if(stage(p)>=597)f.fallen=spawn(f,FALLEN,4145,4850,1);
-  else{advance(p,590);f.intro=spawn(f,SQUALL,4145,4850,1);play(p,SQUALL,'the-dark-squall-climbing-up-the-ladder-in-the-inner-base');}
+  else{advance(p,590);f.intro=spawn(f,SQUALL,4145,4850,1);play(p,SQUALL,'the-dark-squall-climbing-up-the-ladder-in-the-inner-base');startIntroCam(p);}
   return true;
  }
  function guardTalk({player:p,npcId}){
@@ -95,8 +109,9 @@ module.exports=function registerSurok({api,stage,advance,held,give,play}){
   if(stepId in known)return known[stepId];
  }
  function line(e){
-  if(e.npcId===GUARD&&e.text==='Yes master!'&&climbing.has(e.player)&&dressed(e.player))e.after=()=>{climbing.delete(e.player);if(stage(e.player)>=580&&stage(e.player)<597)enterRoom(e.player);};
-  const f=fights.get(e.player);if(f&&e.text==="You've been quite the problem for some time. I'll be glad to finally have rid of you...")e.after=()=>start(f);}
+  if(e.npcId===GUARD&&e.text==='Yes master!'){ownedGuard(e.player,GUARD)?.performAnimation(new Animation(2762));e.player.performAnimation(new Animation(828));if(climbing.has(e.player)&&dressed(e.player))e.after=()=>{climbing.delete(e.player);if(stage(e.player)>=580&&stage(e.player)<597)enterRoom(e.player);};}
+  const f=fights.get(e.player);if(f&&e.text==="Ha! You have no idea who you're meddling with, do you?")e.after=()=>{f.intro?.performAnimation(new Animation(11334));f.intro?.performGraphic(new Graphic(2899));sender(e.player).sendSoundEffect(6767,1,0,255);};
+  if(f&&e.text==="You've been quite the problem for some time. I'll be glad to finally have rid of you...")e.after=()=>start(f);}
  function action({player,stepId}){const f=fights.get(player);if(f&&stepId==='tJmXJA')f.intro?.setNpcTransformationId(REVEALED);}
  function hit({npc,hit}){
   const p=hit.getAttacker(),f=fights.get(p);if(!f||!f.enemies.has(npc))return;
@@ -154,6 +169,7 @@ module.exports=function registerSurok({api,stage,advance,held,give,play}){
  api.onCustomEvent('magic:telekinetic-grab',telegrab);
  api.onCustomEvent('magic:alchemy-policy',alchemy);
  api.onCustomEvent('magic:alchemy-completed',alchemised);
+holdSceneClicks(api,p=>introCam.has(p),player=>releaseIntroCam(player));
  api.onPlayerLogin(login);
  return {hit,hitRoll,spellEffects,pickup,telegrab,alchemy,alchemised,climb,guardCondition,line,climbing,fights,targets,SurokArea};
 };

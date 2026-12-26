@@ -68,11 +68,43 @@ const HARD_LOCKED = "Everyone in your party must have completed the Theatre of B
 const GROUPING_ACTIVITY = "Theatre of Blood";
 const pendingApplicantHud = new WeakMap();
 const pendingPartyHandover = new WeakMap();
+/** cutscene_status: on while a quest scene plays, whatever quest owns it. */
+const CUTSCENE_STATUS_VARBIT = 542;
+/** Players with a delayed party-panel restore booked (see enterVerSinhaza). */
+const hudRestores = new WeakSet();
+/** Players whose lobby exit a quest scene deferred (see leaveVerSinhaza): still owed one if
+ * the scene does not bring them back to Ver Sinhaza. Keyed by the player alone, so any quest's
+ * scene (cutscene_status is the only signal) defers the same way, without either side knowing
+ * the other. */
+const deferredExits = new WeakSet();
+
+/** Inside a quest scene: the lobby stands aside. Its teleport out of Ver Sinhaza defers the
+ * lobby leave until the scene ends (see leaveVerSinhaza), and its return is not an arrival
+ * (the party panel shares overlay slot 161:1 with the scene's fades, so mounting it on
+ * entry would wipe the fade-in the player is looking at). */
+function inQuestScene(player) {
+  return player?.getPacketSender?.()?.getVarbit?.(CUTSCENE_STATUS_VARBIT) === 1;
+}
+
+/** The panel goes back on once the scene's fade has closed: booked a few ticks after the
+ * skipped entry, and rebooked while the scene still plays. */
+function restoreHudSoon(player) {
+  if (hudRestores.has(player)) return;
+  hudRestores.add(player);
+  Shared.later(player, 5, () => {
+    hudRestores.delete(player);
+    if (player.isRegistered?.() === false) return;
+    if (!Shared.inVerSinhaza(player.getLocation())) return;
+    if (inQuestScene(player)) { restoreHudSoon(player); return; }
+    enterVerSinhaza({ player });
+  });
+}
 
 // ---------------------------------------------------------------- the HUD in Ver Sinhaza
 
 /** The HUD lists the party's names (component 12) and varbit 6440 (tob_client_partystatus) says 1. */
 function refreshHud(player) {
+  if (inQuestScene(player)) return;
   const party = Parties.partyOf(player);
   if (party && pendingApplicantHud.get(player) === party) return;
   const sender = player.getPacketSender();
@@ -97,6 +129,9 @@ function refreshParty(party, deferHudFor = null) {
 
 function enterVerSinhaza({ player }) {
   if (Raid.raidOf(player)) return;
+  // Back from a quest scene: the fade-in still owns slot 161:1, so the panel waits
+  // until it has closed instead of replacing it on this tick.
+  if (inQuestScene(player)) { restoreHudSoon(player); return; }
   refreshHud(player);
   Shared.fade(player, 200);
 }
@@ -111,9 +146,8 @@ function isRaiding(player) {
   return Raid.raidOf(player)?.isInside(player) ?? false;
 }
 
-/** Leaving Ver Sinhaza (other than into the theatre) leaves a party or withdraws an application. */
-function leaveVerSinhaza({ player }) {
-  if (isRaiding(player)) return;
+/** The lobby exit itself: out of the party (with its line), the HUD closed, any application withdrawn. */
+function applyLobbyExit(player) {
   leaveParty(player, { leftLobby: true });
   player.getPacketSender().closeSubInterface(Shared.OVERLAY_HUD_UID);
   player.getPacketSender().sendVarbit(VARBIT.PARTY_STATE, 0);
@@ -122,6 +156,46 @@ function leaveVerSinhaza({ player }) {
     applied.withdraw(player);
     refreshParty(applied);
   }
+}
+
+/**
+ * Leaving Ver Sinhaza (other than into the theatre) leaves a party or withdraws an application.
+ * Into a quest scene it does neither yet: the scene may bring the player straight back, and only
+ * where it leaves them decides. The exit is deferred and reconciled when the scene ends.
+ */
+function leaveVerSinhaza({ player }) {
+  if (isRaiding(player)) return;
+  if (inQuestScene(player)) { deferLobbyExit(player); return; }
+  applyLobbyExit(player);
+}
+
+/** The scene took the player out of Ver Sinhaza: owe the lobby exit, but only if the scene
+ * does not bring them back. Rechecked periodically until the scene is over, however it ends
+ * (a normal return, a death at respawn, a logout, a server move out of the scene). */
+function deferLobbyExit(player) {
+  if (deferredExits.has(player)) return;
+  deferredExits.add(player);
+  reconcileDeferredExit(player);
+}
+
+function reconcileDeferredExit(player) {
+  if (!deferredExits.has(player)) return;
+  // Gone (a logout already left the party in logoutFromLobby): nothing to tell them.
+  if (player.isRegistered?.() === false) { deferredExits.delete(player); return; }
+  // Back in Ver Sinhaza, by a normal return or a scene recovery on login: the party stands.
+  if (Shared.inVerSinhaza(player.getLocation())) { deferredExits.delete(player); return; }
+  if (inQuestScene(player)) {
+    Shared.later(player, 5, () => reconcileDeferredExit(player));
+    return;
+  }
+  deferredExits.delete(player);
+  if (isRaiding(player)) return;
+  applyLobbyExit(player);
+}
+
+/** A login under a deferred exit (the same player back in the world): settle it where they logged in. */
+function loginWithDeferredExit({ player }) {
+  reconcileDeferredExit(player);
 }
 
 function leaveParty(player, { leftLobby = false } = {}) {
@@ -799,6 +873,8 @@ function enterTheatre(player, party) {
  * have no place in it to come back to, and it would never be empty. Inside, the raid sees the logout itself.
  */
 function logoutFromLobby({ player }) {
+  // A logout settles a deferred exit itself (below): a later login owes no second one.
+  deferredExits.delete(player);
   const raid = Raid.raidOf(player);
   if (raid) {
     if (player.getArea?.() !== raid.area) raid.remove(player);
@@ -826,6 +902,7 @@ module.exports = function registerTheatreLobby(api) {
   api.onPlayerLogout(logoutFromLobby);
   api.onCustomEvent("tob:let-go", letGo);
   api.onPlayerLogin(syncNoticeBoardFlag);
+  api.onPlayerLogin(loginWithDeferredExit);
   api.onServerStartup(announceActivity);
   Shared.onObject(api, Shared.OBJECT.NOTICE_BOARD, readNoticeBoard);
   Shared.onObject(api, Shared.OBJECT.ENTRANCE, useEntrance);

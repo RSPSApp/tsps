@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Desert Treasure II - The Fallen Empire",
+  "note": "2026-12-25, branch fix/quest-capture-cutscenes: three room cutscenes now play as rsprox 1703 records them. The frozen Jhallan ending (ticks 10128-10143, 54->56): cutscene_status, tabs and minimap off, the camera at 2985,6362/2976,6365, Jhallan (12355) walking south to 2978,6364 under projectile 368 and spotanim 2378, then the release beside the Assassin at 2978,6370; a death before 56 leaves the defence at 52 as today. The Whisperer cathedral entry (15802-15833, 80->82): the camera at +3 (move 2656,6384 h500, look 2656,6379 h498, with the settled rotate), cutscene_status and tabs held to the fight landing at +27, then released. The vault walk-in (723-752, 0->6): retimed so the camera, the walk east to 3937,9631 and Smith following to 3932,9631 land on the captured ticks; the capture has no later camera packet. Limitations: none known beyond the untested live client; Jhallan's walk is one checkpoint rather than four scripted steps.",
+  "implementedIn": [
+    "server/tests/dt2-rooms-cutscenes.test.cjs",
+    "server/tests/dt2-sucellus-prison.test.cjs"
+  ]
+}

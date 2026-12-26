@@ -43,10 +43,11 @@
  * ids from the cache (lookup-gameval/dump:loc) and Object/ItemIdentifiers.
  *
  * Gaps / approximations:
- *  - No instance engine: the Giant Sea Snake is an owner-only spawn in the
- *    shared boss room rather than an instance (killing it despawns it). The
- *    meddling-kids scene plays the captured transcript with its camera move and
- *    returns the player to (2580, 10268); the snake room itself has no camera.
+ *  - The Giant Sea Snake is an owner-only spawn in the shared boss room rather than an instance
+ *    (killing it despawns it). The meddling-kids scene plays the captured transcript with its camera
+ *    move and returns the player to (2580, 10268); the snake room itself has no camera. The quest
+ *    start's throne-room conversation is staged in a copy with its captured camera (capture 91
+ *    ticks 20604-20783).
  *  - The ropeswing lands the player at once: capture 91's glide over the gap
  *    (exact move -4,0, cycles 45-70) is not played.
  *  - Doors 15204, steam-vent and rockfall damage are not in capture 91, so they
@@ -79,6 +80,8 @@ module.exports = function registerRoyalTroubleQuest(api) {
   } = api.core;
   const { openBook, registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
   const { ownsAnywhere } = require("../OwnedItems.Quests");
+  const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
+  const Scenes = createQuestScenes(api, { onEnd: handleThroneSceneEnd, recoveryAttribute: "royal-trouble:throne-recovery" });
 
   const PAGE = "Royal Trouble";
 
@@ -299,6 +302,26 @@ module.exports = function registerRoyalTroubleQuest(api) {
   const KIDS_REVEAL_LOOK = { x: 2582, y: 10270, height: 300, rate: 13 };
   const KIDS_REVEAL_RETARGET = { x: 2571, y: 10277, height: 300, rate: 2 };
   const CUTSCENE_END_ACTION = "P_Qf1k";
+  // Capture 91 ticks 20604-20783: the throne-room cutscene fades out, restages the room in a copy
+  // (player to (2501, 3861, 1), Brand 3918 and Astrid 3919 beside the throne facing them), holds
+  // the camera at (2506, 3862, 475) looking at (2501, 3860, 300), and ends back on the same tile.
+  const THRONE_SCENE_NAME = "Royal Trouble throne room";
+  const THRONE_SOURCE_CHUNK = [312, 482];
+  const THRONE_BOUNDS = [[2496, 2599, 3856, 3959, 1]];
+  const THRONE_PLAYER_TILE = [2501, 3861, 1];
+  const THRONE_EXIT = [2501, 3861, 1];
+  const THRONE_OPEN_TICKS = 2;
+  const THRONE_CAST_TICKS = 6;
+  const THRONE_CAMERA_TICKS = 7;
+  const THRONE_FADE_IN_TICKS = 8;
+  const THRONE_RESUME_TICKS = 11;
+  const THRONE_END_TICKS = 2;
+  const THRONE_BACKSTOP_TICKS = 900;
+  const THRONE_CAMERA = [[2506, 3862, 475], [2501, 3860, 300]];
+  const THRONE_CAMERA_RATES = { rate: 50, rate2: 0 };
+  const THRONE_MUSIC = 147;
+  const THRONE_JINGLE = 170;
+  const THRONE_PLAYERS = new WeakSet();
 
   const MANUAL_TITLE = "AMCE Lift-In-A-Box User Manual";
   // Capture 91 opens this book from the manual on the lift-room floor (item 7972).
@@ -697,6 +720,72 @@ module.exports = function registerRoyalTroubleQuest(api) {
     );
   }
 
+  /** A real client player (a stub player's packets cannot carry a scene). */
+  const realPlayer = (player) => typeof player?.getSession === "function";
+
+  function handleThroneSceneEnd(player, scene) {
+    if (scene?.name !== THRONE_SCENE_NAME) return;
+    THRONE_PLAYERS.delete(player);
+    Scenes.closeFade(player);
+  }
+
+  /**
+   * The quest-start cutscene (actions SQJNBj/kIbgqV): fade out under cutscene controls, restage the
+   * throne room in a copy, bring Brand and Astrid in facing the player, hold the captured camera
+   * while their conversation auto-plays, and land back at (2501, 3861, 1) at its end (ticks
+   * 20604-20783). An interruption before the end action leaves the stage at 10, as today.
+   */
+  function startThroneCutscene(player, event) {
+    if (!realPlayer(player) || THRONE_PLAYERS.has(player)) return false;
+    THRONE_PLAYERS.add(player);
+    Scenes.fade(player, true);
+    Scenes.controls(player, true, true);
+    event.wait = (resume) => {
+      Scenes.later(player, THRONE_OPEN_TICKS, () => openThroneScene(player));
+      Scenes.later(player, THRONE_CAST_TICKS, () => spawnThroneCast(player));
+      Scenes.later(player, THRONE_CAMERA_TICKS, () => {
+        if (Scenes.get(player)?.name === THRONE_SCENE_NAME) {
+          Scenes.camera(player, THRONE_CAMERA[0], THRONE_CAMERA[1], THRONE_CAMERA_RATES);
+        }
+      });
+      Scenes.later(player, THRONE_FADE_IN_TICKS, () => Scenes.fade(player, false));
+      Scenes.later(player, THRONE_RESUME_TICKS, () => {
+        const sender = player.getPacketSender();
+        sender.sendSong(THRONE_MUSIC);
+        if (typeof sender.sendJingle === "function") sender.sendJingle(THRONE_JINGLE);
+        resume();
+      });
+    };
+    return true;
+  }
+
+  function openThroneScene(player) {
+    Scenes.open(player, THRONE_SCENE_NAME, THRONE_BOUNDS, {}, {
+      instance: { sourceChunk: THRONE_SOURCE_CHUNK, size: 13 },
+      at: THRONE_PLAYER_TILE,
+      exit: THRONE_EXIT,
+    });
+    Scenes.later(player, THRONE_BACKSTOP_TICKS, () => endThroneCutscene(player, true));
+  }
+
+  function spawnThroneCast(player) {
+    const scene = Scenes.get(player);
+    if (scene?.name !== THRONE_SCENE_NAME) return;
+    Scenes.actor(scene, NpcIdentifiers.PRINCE_BRAND_2, [2502, 3859, 1], [2501, 3861]);
+    Scenes.actor(scene, NpcIdentifiers.PRINCESS_ASTRID_2, [2501, 3859, 1], [2501, 3861]);
+  }
+
+  /** Fade out, drop the copy at the player's throne tile; the end action's stage turn is the caller's. */
+  function endThroneCutscene(player, backstop = false) {
+    if (!THRONE_PLAYERS.delete(player)) return;
+    Scenes.fade(player, true);
+    Scenes.later(player, THRONE_END_TICKS, () => {
+      if (Scenes.get(player)?.name === THRONE_SCENE_NAME) Scenes.end(player, false);
+      if (!backstop && quest.getStage(player) < STAGE_PARTNER) quest.setStage(player, STAGE_PARTNER);
+      Scenes.fade(player, false);
+    });
+  }
+
   function giveItem(player, itemId, amount = 1) {
     player.getInventory().adds(itemId, amount);
   }
@@ -980,6 +1069,12 @@ module.exports = function registerRoyalTroubleQuest(api) {
     if (ADVISOR_GHRIM_NPC_IDS.has(event.npcId) && text === GHRIM_NAMES_SAILOR) {
       event.after = () => advanceMisc(player, MISC_GHRIM);
     }
+    // Inside the throne-room cutscene every line is spoken and moves on by itself (no continue):
+    // held roughly as long as the capture takes to say it.
+    if (Scenes.get(player)?.name === THRONE_SCENE_NAME) {
+      event.holdTicks = 3 + Math.ceil(text.length / 16);
+      event.advance = true;
+    }
     if (!event.text.includes("[Fremennik name]") && !event.text.includes("Dalkar") &&
       !event.text.includes("[dear/dear friend]") && !event.text.includes("[dear/[Fremennik name]]")) {
       return;
@@ -1020,14 +1115,17 @@ module.exports = function registerRoyalTroubleQuest(api) {
       return;
     }
     if (stepId === ACTION_CUTSCENE_BRAND || stepId === ACTION_CUTSCENE_ASTRID) {
-      // No cutscene engine: the conversation plays in place.
-      event.handled = true;
+      if (!startThroneCutscene(player, event)) event.handled = true; // a stub player keeps the plain talk
       return;
     }
     if (stepId === ACTION_CUTSCENE_END_BRAND || stepId === ACTION_CUTSCENE_END_ASTRID) {
       event.handled = true;
       event.end = true;
-      if (quest.getStage(player) < STAGE_PARTNER) quest.setStage(player, STAGE_PARTNER);
+      if (THRONE_PLAYERS.has(player)) {
+        endThroneCutscene(player); // fades out and turns the stage as the copy drops (tick 20781)
+      } else if (quest.getStage(player) < STAGE_PARTNER) {
+        quest.setStage(player, STAGE_PARTNER);
+      }
       return;
     }
     if (stepId === ACTION_RECEIVE_SCROLL) {
@@ -1801,11 +1899,19 @@ module.exports = function registerRoyalTroubleQuest(api) {
 
   function handleLogout({ player }) {
     clearBoss(player);
+    // A logout inside the throne-room copy ends it at the exit tile; the stage stays 10 and the
+    // talk can be replayed, as an interrupted cutscene leaves it.
+    if (Scenes.get(player)?.name === THRONE_SCENE_NAME) Scenes.end(player, true);
+    THRONE_PLAYERS.delete(player);
+    Scenes.cancel(player);
+    Scenes.closeFade(player);
+    Scenes.controls(player, false);
     player?.getPacketSender?.().sendCameraReset();
   }
 
   function handlePlayerDeath({ player }) {
     clearBoss(player);
+    if (Scenes.get(player)?.name === THRONE_SCENE_NAME) Scenes.end(player, false);
     player?.getPacketSender?.().sendCameraReset();
   }
 
@@ -1863,6 +1969,8 @@ module.exports = function registerRoyalTroubleQuest(api) {
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
   api.onCustomEvent("npc-dialogue:action", handleAction);
+  // The throne talk goes on only from its lines, so no click may close one mid-scene.
+  holdSceneClicks(api, (player) => THRONE_PLAYERS.has(player), (player) => THRONE_PLAYERS.delete(player));
   api.onNpcInteraction("Guard", { "Talk-to": handleHoleGuardTalk });
   api.onNpcInteraction(handleNpcInteraction);
   api.onObjectInteraction(handleObjectInteraction);

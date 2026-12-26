@@ -1,0 +1,7 @@
+{
+  "item": "Quests/The Heart of Darkness",
+  "note": "2026-12-25, branch fix/quest-capture-cutscenes: climbing to the fourth trial now plays the captured shot (RSProx 1140 ticks 6764-6767): cutscene controls, camera (1640,3215,500) looking at (1640,3224,20) on plane 2, Janus at (1640,3225) and the combat-ready prince (13772) at (1642,3222) with no options, for the fourth-trial lines; at 'Ready yourselves!' the screen fades, the fighting prince replaces him, and the camera, cutscene_status, minimap and side tabs are restored and the stage advances to 44 (ticks 6779-6781). Leaving mid-scene restores the camera and controls and keeps stage 42. Talking to Janus inside the tower at stage 42 keeps the plain dialogue, as the capture only shows the climb entry.",
+  "implementedIn": [
+    "server/tests/heart-of-darkness-cutscenes.test.cjs"
+  ]
+}

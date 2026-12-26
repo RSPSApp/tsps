@@ -134,6 +134,16 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
   const SINGING_BOWL_INSPECT_RANGE = 3;
   const SINGING_BOWL_INSPECT_RIM = { x: 2388, y: 9817, z: 0 }; // RSProx 310, tick 1460.
   const CAVE_BOX = { minX: 2370, maxX: 2410, minY: 9800, maxY: 9840 };
+  // RSProx 310 t1773-1779: the sing-crystal shot at the bowl (seq 4558, sound 8, camera
+  // (2384,9812,400) -> (2388,9813,50) at 232/232, drifting to (2386,9810,400) at 1/1),
+  // the saw box and cam_reset six ticks on.
+  const SING_ANIMATION = 4558; // eyeglo_singing_bowl_human
+  const SING_SOUND = 8;
+  const SING_MOVE = [2384, 9812, 400];
+  const SING_DRIFT = [2386, 9810, 400];
+  const SING_LOOK = [2388, 9813, 50];
+  const SING_TEXT = "With the help of the crystal bowl, you sing a beautiful<br>song and shape the crystals.";
+  const singingShots = new Set();
 
   // ==========================================================================
   // Crystal disc values: colour (red 1 .. violet 7) x shape (circle 1,
@@ -154,6 +164,7 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
   const NUMBER_MAX = (1 << NUMBER_BITS) - 1;
 
   const creatures = createCreatures(api.core);
+  const Scenes = require("../QuestScenes").createQuestScenes(api);
 
   const BITS_ATTRIBUTE = "quest.the_eyes_of_glouphrie.bits";
   const BIT_BOWL_SEEN = 1 << 0;
@@ -983,6 +994,7 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
   function singCrystal(event) {
     const { player, objectId } = event;
     if (objectId !== SINGING_BOWL_OBJECT_ID) return false;
+    event.handled = true;
     if (held(player, CRYSTAL_SAW_ITEM_ID)) {
       player.sendMessage("The bowl hums back at the crystal saw.");
       return;
@@ -991,9 +1003,24 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
       player.sendMessage("You have nothing to sing into the bowl.");
       return;
     }
+    player.performAnimation(new api.core.Animation(SING_ANIMATION));
     player.getInventory().deleteNumber(CRYSTAL_SAW_SEED_ITEM_ID, 1);
     player.getInventory().adds(CRYSTAL_SAW_ITEM_ID, 1);
-    player.sendMessage("You sing to the crystal seed and it forms into a crystal saw.");
+    const sender = player.getPacketSender();
+    singingShots.add(player);
+    Scenes.camera(player, SING_MOVE, SING_LOOK, { rate: 232, rate2: 232 });
+    Scenes.camera(player, SING_DRIFT, SING_LOOK, { rate: 1, rate2: 1 });
+    sender.sendSound(SING_SOUND, 1, 0);
+    // RSProx 310 t1779, six ticks on: cam_reset with the saw's object box. A player
+    // death or teleport takes them from the bowl first, and the box does not open.
+    Scenes.later(player, 6, () => {
+      if (!singingShots.delete(player)) return;
+      sender.sendCameraReset();
+      const at = player.getLocation();
+      if (at.getZ() !== 0 || Math.max(Math.abs(at.getX() - SING_LOOK[0]), Math.abs(at.getY() - SING_LOOK[1])) > 3) return;
+      const { DialogueChainBuilder, ItemStatementDialogue } = api.core;
+      player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0, CRYSTAL_SAW_ITEM_ID, SING_TEXT)));
+    });
     api.emitCustomEvent("crystal-saw:made", { player });
   }
 
@@ -1350,6 +1377,10 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
 
   function handleLogout({ player }) {
     puzzleProgress.delete(player);
+    if (singingShots.delete(player)) {
+      Scenes.cancel(player);
+      player.getPacketSender().sendCameraReset();
+    }
   }
 
   // eyeglo_quest as the recordings step it (docs/quests/eyes-of-glouphrie-stages.md); cache DB completes at 60.

@@ -1044,3 +1044,35 @@ test("the completion scroll has live's medallion and lines", async (t) => {
   assert.deepEqual([9, 10, 11, 12, 13, 14, 15].map(line),
     ["1 Quest Point", "Access to the Sailing skill", "Access to the Pandemonium", "A raft", "300 Sailing XP", "25 Sawmill coupons", ""]);
 });
+
+// rsprox 3448 ticks 1438-1440: the port master's ledger-table box.
+test("the ledger table box has its camera, arrow and clamped view, and releases them on continue", async (t) => {
+  const f = actor(t, { stage: 36, at: [3031, 3193, 0] });
+  await talk(f, h.spawn(f, N.PORT_MASTER, [3030, 3193, 0]), [3031, 3193, 0]);
+  await read(f);
+  assert.deepEqual(f.cameras, [["from", 3033, 3192, 380], ["at", 3028, 3194, 80]]);
+  const sender = f.player.getPacketSender();
+  assert.deepEqual([4606, 14192].map((id) => Number(sender.getVarbit(id)) || 0), [0, 0]);
+});
+
+// Ours: no capture leaves mid-box.
+test("a player moved away from the ledger table box has the camera, the view, the menus and the arrow back", async (t) => {
+  const f = actor(t, { stage: 36, at: [3031, 3193, 0] });
+  const hidden = [], sender = f.player.getPacketSender(), reset = sender.sendCameraReset;
+  let resets = 0;
+  sender.sendCameraReset = function (...args) { resets++; return reset.apply(this, args); };
+  for (const name of ["sendHideNpcOps", "sendHideObjOps", "sendHideLocOps"]) {
+    const real = sender[name];
+    sender[name] = function (on) { hidden.push(on); return real?.call(this, on); };
+  }
+  await talk(f, h.spawn(f, N.PORT_MASTER, [3030, 3193, 0]), [3031, 3193, 0]);
+  await read(f, { done: () => f.cameras.length > 0 });
+  assert.equal(Number(sender.getVarbit(4606)) || 0, 3);
+  assert.ok(hidden.includes(true));
+  f.player.moveTo(new core.Location(...LUMBRIDGE));
+  h.ticks(f, 2);
+  assert.deepEqual([4606, 14192].map((id) => Number(sender.getVarbit(id)) || 0), [0, 0]);
+  assert.ok(resets >= 1);
+  assert.equal(hidden.at(-1), false);
+  assert.equal(h.shown(f)?.text || undefined, undefined);
+});

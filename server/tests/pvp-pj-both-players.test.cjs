@@ -280,3 +280,29 @@ test("an arrow that lands after the aggressor turned to a monster doesn't start 
   s.until(() => attackedBy(s.target, s.aggressor), "it lands");
   assert.equal(permission(s.third, s.aggressor), "CAN_ATTACK");
 });
+
+// Ours: no source covers a cannon, whose shots are not the owner's own swings.
+test("a shot of the aggressor's cannon at a monster ends their hold, somebody else's doesn't", (t) => {
+  const Firing = require("../plugins/items/dwarfcannon/Firing.DwarfCannon");
+  const s = scene(t, SINGLE), npc = skeleton(t, SINGLE);
+  delete npc.isRegistered; // the cannon looks through the world's own list
+  core.World.getNpcs().add(npc, true);
+  t.after(() => core.World.getNpcs().remove(npc));
+  /** A standing cannon two tiles south of the monster, turned and fired until it shoots. */
+  const shoot = (player) => {
+    const centre = new core.Location(SINGLE[0], SINGLE[1] - 2, 0);
+    const cannon = { owner: player.getUsername(), player, kind: "plain", sw: centre.transform(-1, -1), centre, stage: 4,
+      steel: 5, granite: 0, direction: 0, firing: true, firedAt: s.cycle() - 2, age: 0 };
+    s.until(() => { Firing.tick(cannon); return cannon.steel < 5; }, "the cannon shoots");
+    assert.ok(npc.getCombat().getHitQueue().hasIncomingPlayerHit(), "setup: at the monster");
+    npc.getCombat().getHitQueue().clear();
+  };
+  oneHit(s);
+  shoot(s.third);
+  assert.equal(permission(s.third, s.aggressor), "TARGET_IN_COMBAT");
+  shoot(s.aggressor);
+  assert.equal(permission(s.third, s.aggressor), "CAN_ATTACK");
+  s.tick(5);
+  oneHit(s);
+  assert.equal(permission(s.third, s.aggressor), "TARGET_IN_COMBAT", "another swing at a player holds them again");
+});

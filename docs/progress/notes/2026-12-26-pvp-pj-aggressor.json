@@ -1,6 +1,6 @@
 {
   "item": "Combat, prayers & spellbooks/Wilderness rules",
-  "note": "2026-12-26, branch fix/pvp-pj-aggressor: the single-way PJ timer holds both players of a PvP fight (Wiki: PJ timer). Someone attacking a player who had not hit back could be attacked by a third; now nobody else can attack them for 20 ticks in the Wilderness, singles-plus included, or 16 on a PvP world. Not when their target stands in multi-combat and has not hit back, not once they attack a monster, not against whoever is already fighting them, and not in Bounty Hunter or Deadman (Deadman is our choice; the sources disagree). No recording shows it. Checked by server/tests/pvp-pj-both-players.test.cjs. Task statuses unchanged.",
+  "note": "2026-12-26, branch fix/pvp-pj-aggressor: the single-way PJ timer holds both players of a PvP fight (Wiki: PJ timer). Someone attacking a player who had not hit back could be attacked by a third; now nobody else can attack them for 20 ticks in the Wilderness, singles-plus included, or 16 on a PvP world. Not when their target stands in multi-combat and has not hit back, not once they attack a monster (also with a cannon, which is ours), not against whoever is already fighting them, and not in Bounty Hunter or Deadman (Deadman is our choice; the sources disagree). No recording shows it. Checked by server/tests/pvp-pj-both-players.test.cjs. Task statuses unchanged.",
   "implementedIn": [
     "server/src/main/typescript/elvarg/game/content/combat/Combat.ts",
     "server/src/main/typescript/elvarg/game/content/combat/CombatFactory.ts"

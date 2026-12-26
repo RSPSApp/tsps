@@ -1175,6 +1175,8 @@ export class CombatFactory {
         }
 
         if (attacker.isPlayer()) {
+            // Ours: a hit that no swing of theirs made (their cannon's, a utility special's) ends their PJ hold as a swing does.
+            if (target.isNpc()) attacker.getCombat().endHoldFor?.(target);
             PluginManager.emitPlayerDealtDamage({
                 player: attacker.getAsPlayer(),
                 target,

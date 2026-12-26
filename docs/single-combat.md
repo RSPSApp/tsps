@@ -40,6 +40,7 @@ Ours, where the Wiki says nothing:
 - The attacker is held from the swing, not from when the first arrow or spell lands.
 - Someone who has attacked two players may be hit back by both.
 - In singles-plus a monster may still attack the attacker (below).
+- Attacking a monster with a cannon, or with a special that is no swing, ends the attacker's hold too.
 
 No recording shows a third player trying it.
 

@@ -1,7 +1,7 @@
 // Vision capture harness: headless Chromium + CDP against a tsps dev client.
 // Screenshots (Page.captureScreenshot) and short clips (Page.startScreencast,
 // assembled with ffmpeg when available). Drives the client through its own
-// handles: ?username=&password= auto-login, window.__osrsClient for the camera.
+// handles: ?username=&password= auto-login (local pages only), window.__osrsClient for the camera.
 //
 // Run: node client/tests/vision-capture.browser.cjs [--url <client URL>]
 //   --user visionbot --pass vision1234 --out shot.png [--yaw 1024 --pitch 300]

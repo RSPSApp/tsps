@@ -492,6 +492,149 @@ test("every ladder of the mine leads from each open tile beside it to an open ti
   assert.ok(ladders >= 12, `${ladders} ladders`);
 });
 
+// Levers as the attribute has them, bit 0 for varbit 2385 (B) on: A 2, B 1, C 4, D 8, E 16, I 32, J 64, K 128.
+const SOLVED = 1 | 2 | 16 | 32;
+const PANEL = 144, layerId = (name) => h.core.CacheDefinitions.getComponentId(`hauntedmine_controls:${name}`);
+const LAYERS = ["success", "38_42", "38_44", "37_47", "39_50", "35_59_v1", "35_59_v2", "returned"];
+const PANEL_TILE = [2769, 4521];
+const mainModal = (f) => mounted(f, MAIN_MODAL);
+async function runCart(t, { levers = SOLVED, bits = BIT.startCart, ...options } = {}) {
+  const f = actor(t, { tile: PANEL_TILE, stage: 1, bits: BIT.puzzle | bits, attributes: { [LEVERS]: levers }, ...options });
+  await clickLoc(f, 4949, [2769, 4522]);
+  until(f, () => mainModal(f) === PANEL, "the panel");
+  assert.deepEqual(f.layers.filter((c) => c.args[0] >>> 16 === PANEL), [], "t1001: nothing drawn on it yet");
+  clear(f);
+  await f.connection.dispatch([{ type: "widget_action", widgetId: (PANEL << 16) | 155, groupId: PANEL, childId: 155, buttonNum: 1 }]);
+  h.tick(f);
+  return Object.assign(f, { from: f.tick });
+}
+/** By tick from the click on Start: the layers hidden or shown, the panel, and what the chat has. */
+const drawn = (f) => f.layers.filter((c) => c.args[0] >>> 16 === PANEL).map((c) => [c.tick - f.from, LAYERS.find((name) => layerId(name) === c.args[0]), c.args[1]]);
+
+test("73c0ea1a t1005-1021, ade3a5a1 t853-873: a run that gets across, tick by tick, with its way drawn on the panel until it closes", async (t) => {
+  const f = await runCart(t), panel = [], varbits = [];
+  for (let k = 0; k <= 11; k++) {
+    panel.push(mainModal(f) === PANEL);
+    varbits.push([2518, 2519].map((id) => varbit(f, id)).join(""));
+    if (k < 11) h.tick(f);
+  }
+  assert.equal(varbit(f, BUSY), 1);
+  assert.deepEqual(panel, [true, false, false, false, true, true, false, false, false, false, false, false], "open to +1, and +4 to +6");
+  assert.deepEqual(varbits, ["10", "00", "00", "00", "01", "01", "00", "00", "00", "00", "00", "00"]);
+  const all = (tick) => LAYERS.map((name) => [tick, name, true]);
+  assert.deepEqual(drawn(f), [...all(0), ...all(1), [4, "success", false], ...all(6)]);
+  const look = (tick, ...args) => f.camera.filter((c) => c.tick - f.from === tick).map((c) => [c.name.slice(10), ...c.args.slice(0, 3)]);
+  assert.deepEqual([look(0), look(1), look(4), look(6), look(11)], [[["MoveTo", 2777, 4511, 400], ["LookAt", 2778, 4506, 100]], [["MoveTo", 2777, 4514, 400], ["LookAt", 2778, 4509, 100]],
+    [["MoveTo", 2776, 4539, 400], ["LookAt", 2779, 4535, 100]], [["MoveTo", 2776, 4539, 400], ["LookAt", 2776, 4535, 100]], [["Reset"]]]);
+  assert.deepEqual([h.shown(f)?.text, box(f)[1]], ["I wonder if that cart is anywhere useful now?", 554]);
+  assert.deepEqual([varbit(f, 2395), varbit(f, 2396)], [0, 1]);
+  f.layers.length = 0;
+  const sent = t.mock.method(f.player.getPacketSender(), "sendVarbit");
+  await h.continueLine(f);
+  assert.equal(mainModal(f), PANEL);
+  assert.ok(!sent.mock.calls.some(({ arguments: [id, value] }) => id === BUSY && !value));
+  assert.deepEqual(drawn(f).map(([, ...rest]) => rest), [["success", false]]);
+  f.layers.length = 0;
+  assert.equal(varbit(f, BUSY), 1);
+  f.player.getPacketSender().closeInterface(PANEL);
+  assert.equal(varbit(f, BUSY), 0);
+  assert.deepEqual(drawn(f).map(([, ...rest]) => rest), LAYERS.map((name) => [name, true]));
+});
+
+function testWindowRelease(scene, reach) {
+  for (const [name, group] of [["a main modal", 259], ["a creation menu", 270], ["a message box", 229]]) {
+    test(`${name} over the ${scene} leaves no busy hold`, async (t) => {
+      const f = await reach(t), sender = f.player.getPacketSender();
+      assert.equal(varbit(f, BUSY), 1);
+      const [open, isUp] = OVER[name];
+      open(f);
+      ticks(f, 7);
+      assert.ok(isUp(f));
+      assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+      assert.deepEqual([sender.isBusyModal(), varbit(f, BUSY)], [false, 0]);
+      sender.closeInterface(group);
+      assert.ok(!isUp(f));
+      assert.deepEqual([sender.isBusyModal(), varbit(f, BUSY)], [false, 0]);
+    });
+  }
+}
+
+for (const [scene, tick] of [["cart run", 2], ["cart arrival line", 11]]) {
+  testWindowRelease(scene, async (t) => {
+    const f = await runCart(t);
+    ticks(f, tick);
+    if (tick === 11) assert.equal(chatbox(f), 217);
+    return f;
+  });
+}
+
+test("leaving the cart arrival line releases the panel's busy flag", async (t) => {
+  const f = await runCart(t);
+  ticks(f, 11);
+  assert.equal(chatbox(f), 217);
+  moveTo(f, FAR);
+  ticks(f, 2);
+  assert.deepEqual([chatbox(f), f.player.getPacketSender().isBusyModal(), varbit(f, BUSY)], [-1, false, 0]);
+});
+
+for (const window of ["bank", "modal", "busy modal"]) test(`opening a ${window} stops a cart run at any tick`, async (t) => {
+  for (let tick = 0; tick <= 10; tick++) {
+    const f = await runCart(t), sender = f.player.getPacketSender();
+    ticks(f, tick);
+    const sent = t.mock.method(sender, "sendVarbit");
+    if (window === "bank") f.player.getBank(0).open();
+    else {
+      if (window === "busy modal") {
+        sender.setBusyModal(true);
+        f.player.setInterfaceId(259);
+      }
+      sender.sendSubInterface(MAIN_MODAL, 259, 0);
+    }
+    ticks(f, 13);
+    assert.deepEqual([mainModal(f), f.player.getAttribute(BITS) & BIT.startCart, chatbox(f), f.player.getMovementQueue().isMovementBlocked()],
+      [window === "bank" ? 12 : 259, 1, -1, false], "tick " + tick);
+    if (window === "modal") assert.deepEqual([sender.isBusyModal(), varbit(f, BUSY)], [false, 0]);
+    else {
+      assert.equal(varbit(f, BUSY), 1);
+      assert.ok(!sent.mock.calls.some(({ arguments: [id, value] }) => id === BUSY && !value));
+    }
+    sender.closeInterface(window === "bank" ? 12 : 259);
+    assert.deepEqual([sender.isBusyModal(), varbit(f, BUSY)], [false, 0]);
+  }
+});
+
+test("each way the levers can send the cart has its layer of the panel, its sink and its line", async (t) => {
+  const A = 2, B = 1, C = 4, D = 8, E = 16, I_ = 32, J = 64;
+  const sunk = "Oh dear, the mine cart seems to have sunk.";
+  for (const [levers, layer, sink, said] of [
+    [B | E, "returned", 2525, "How useful, it's come right back to where it started."], [E, "38_42", 2520, sunk], [A | B | C | E, "38_44", 2521, sunk],
+    [A | I_, "37_47", 2522, sunk], [0, "39_50", 2523, sunk], [A | B | E | I_ | J, "35_59_v1", 2524, sunk], [B | D, "35_59_v2", 2524, sunk],
+  ]) {
+    const f = await runCart(t, { levers });
+    let at = null;
+    for (let i = 0; i < 12 && !texts(f).length; i++) { h.tick(f); if (varbit(f, sink) === 1) at ??= f.tick - f.from; }
+    assert.equal(at, 4, layer);
+    assert.deepEqual(drawn(f).filter(([, , hidden]) => !hidden).map(([, name]) => name), [layer, layer], `${layer}: as it ends, and as the panel comes back`);
+    assert.deepEqual([texts(f), f.player.getAttribute(BITS) & BIT.startCart, mainModal(f)], [[said], layer === "returned" ? 1 : 0, PANEL], layer);
+  }
+});
+
+test("a run left by a teleport, a death or a move ends at once: no camera, panel or fungus follows", async (t) => {
+  for (const [way, leave] of Object.entries({ "moved away": WAYS_OUT["moved away"], dead: WAYS_OUT.dead, "moved on the spot": WAYS_OUT["moved on the spot"] })) {
+    for (const after of [0, 2, 5, 8]) {
+      const f = await runCart(t);
+      ticks(f, after);
+      leave(f);
+      ticks(f, 1);
+      const label = `${way} after ${after}`;
+      assert.equal(f.camera.at(-1)?.name, "sendCameraReset", label);
+      clear(f);
+      ticks(f, 14);
+      assert.deepEqual([h.shown(f), f.camera.filter((c) => c.name !== "sendCameraReset"), f.player.getAttribute(BITS) & BIT.startCart, mainModal(f) === PANEL], [null, [], 1, false], label);
+    }
+  }
+});
+
 test("73c0ea1a t1252-1258: the fungus comes out of the cart it is in, once, and stays there for a full pack", async (t) => {
   const f = await STEPS["the fungus in the cart"](t);
   assert.deepEqual([h.shown(f).title, h.shown(f).text], ["There's a glowing fungus I placed in here earlier.", "Take it.|Leave it."]);
@@ -635,4 +778,28 @@ test("3063 t4513: a full pack cannot hold the fungus", async (t) => {
   await clickLoc(f, 4933, [2793, 4493]);
   ticks(f, 3);
   assert.deepEqual(texts(f), ["You don't have enough inventory space to hold the fungus."]);
+});
+
+const HELD_CLICKS = {
+  Escape: { type: "interface_close" },
+  "a walk": { type: "walk", worldX: 2700, worldY: 4500 },
+  "the run orb": { type: "varp_transmit", varpId: 173, value: 1 },
+  "an emote": { type: "widget_action", widgetId: (216 << 16) | 2, groupId: 216, childId: 2, slot: 0, buttonNum: 1 },
+  "a spell": { type: "widget_action", widgetId: (218 << 16) | 26, groupId: 218, childId: 26, buttonNum: 1 },
+  "an item": { type: "widget_action", widgetId: 149 << 16, groupId: 149, childId: 0, slot: 0, buttonNum: 2 },
+};
+const HELD_SCENES = {
+  "a cart's run": async (t) => Object.assign(await runCart(t), { runs: 9, done: (g) => h.shown(g)?.text.startsWith("I wonder if that cart") }),
+};
+for (const [scene, reach] of Object.entries(HELD_SCENES)) test(`held: ${scene} goes on through every click`, async (t) => {
+  for (const [what, packet] of Object.entries(HELD_CLICKS)) {
+    const f = await reach(t);
+    h.tick(f);
+    assert.deepEqual([varbit(f, BUSY), f.player.getMovementQueue().isMovementBlocked()], [1, true], what);
+    const where = at(f);
+    await f.connection.dispatch([packet]);
+    if (scene !== "the swim") { h.tick(f); assert.deepEqual(at(f), where, what); }
+    until(f, () => f.done(f), `${what}: the end of it`, f.runs + 8);
+    assert.equal(f.player.isTeleportingReturn(), false, what);
+  }
 });

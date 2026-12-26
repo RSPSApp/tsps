@@ -60,8 +60,8 @@ module.exports = function registerHauntedMineQuest(api) {
     TaskManager,
   } = api.core;
   const { registerQuest, refreshQuestList, loadTranscripts, questStartMessage } = require("../QuestRuntime");
-  const { createQuestScenes } = require("../QuestScenes");
-  const { cartOutcome, LEVER_JUNCTION_VARBITS } = require("../hauntedmine/Track.HauntedMine");
+  const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
+  const { cartOutcome, LEVER_JUNCTION_VARBITS, PANEL_ROUTES } = require("../hauntedmine/Track.HauntedMine");
   const Scenes = createQuestScenes(api);
   const talks = require("../hauntedmine/Talk.HauntedMine")({ api, pages: new Set(["Haunted Mine", "Zealot"]) });
 
@@ -155,7 +155,6 @@ module.exports = function registerHauntedMineQuest(api) {
 
   // The two searchable level-4 carts: the central start cart by the fungus pool and the
   // northern cart by Ladder 10 that the fungus is sent to.
-  const CART_START_TILE = { x: 2778, y: 4506 };
   const CART_END_TILE = { x: 2774, y: 4537 };
   const LIFT_ROOM_TILE = { x: 2807, y: 4492 };
   const LEVEL_6_LIGHT_LEVEL = 0;
@@ -231,7 +230,7 @@ module.exports = function registerHauntedMineQuest(api) {
   // Captured sounds and animations (rev 243 run unless noted).
   const POINTS_CHANGE_SOUND = 1612; // points_change, every lever pull
   const CART_AWAY_SOUND = 1602; // cart_away, each leg of the cart's run
-  const CART_SINK_SOUND = 1658; // capture 1846, cart sinking
+  const CART_SINK_SOUND = 1658; // capture 1846 (Leagues V), cart sinking
   const SQUEAKY_VALVE_SOUND = 1541; // squeaky_valve, opened and closed
   const FUNGUS_PICK_SOUND = 2581;
   const CRYSTAL_CUT_ANIMATION = 9401; // human_pickuptable_walkmerge
@@ -248,6 +247,8 @@ module.exports = function registerHauntedMineQuest(api) {
   const CENTREPIECE = 10;
 
   const VARP_HAUNTED_MINE = 382; // "hauntedmine"
+  const BANK_INTERFACE_ID = 12;
+  const VARBIT_BUSY = 12393; // busy
   const VARBIT_PUZZLE_STARTED = 2384; // hauntedmine_pointspuzzlestarted (varp 383 bit 0)
   const VARBIT_ANIMATE_START = 2518; // hauntedmine_animate_start (bit 13)
   const VARBIT_ANIMATE_SUCCESS = 2519; // hauntedmine_animate_success (bit 14)
@@ -295,6 +296,10 @@ module.exports = function registerHauntedMineQuest(api) {
   // The mounted modern main modal; 164:16 is the classic root and is ignored on the default layout.
   const POINTS_SETTINGS_TARGET_UID = CacheDefinitions.getComponentId("toplevel_osrs_stretch:mainmodal") ?? ((161 << 16) | 16);
   const POINTS_SETTINGS_START_BUTTON = (POINTS_SETTINGS_GROUP << 16) | 155;
+  /** toplevel_mainmodal_open with no backdrop, sent before the panel. */
+  const MAIN_MODAL_SCRIPT = 2524;
+  /** The panel's layers, one per outcome, each drawing the way the cart went; all hidden until a run ends. */
+  const PANEL_ROUTE_LAYERS = new Map(PANEL_ROUTES.map((route) => [route, CacheDefinitions.getComponentId(`hauntedmine_controls:${route}`)]));
 
   // Levers A-H each toggle the captured cache varbit for that junction. The physical A and B
   // levers are crossed in the cache: object A drives varbit HAUNTEDMINE_LEVER_B (2385) and
@@ -427,7 +432,7 @@ module.exports = function registerHauntedMineQuest(api) {
   const liveGhost = new WeakMap();
   const ghostTimer = new WeakMap();
   const liveCarts = new WeakMap();
-  /** The cart run in progress, by player: { here, sink, sunk } (see startPointsPuzzle). */
+  /** The cart run in progress, by player: { here, held, route, sink, sunk } (see startPointsPuzzle). */
   const liveRuns = new WeakMap();
   /** The cart whose fungus the player is asked about, by player: the bit that holds it. */
   const searchedCart = new WeakMap();
@@ -559,6 +564,56 @@ module.exports = function registerHauntedMineQuest(api) {
 
   /** Says one of the page's game messages, leaving whatever window is up alone. */
   const tell = (player, ...message) => player.sendMessage(messageText(...message));
+
+  /** Runs `then` in `ticks` ticks; `stay` is asked on each of them, and once it fails `left` runs instead, at once. */
+  function wait(player, ticks, stay, then, left = null) {
+    Scenes.later(player, 1, () => {
+      if (!stay()) return void left?.();
+      if (ticks <= 1) return void then();
+      wait(player, ticks - 1, stay, then, left);
+    });
+  }
+
+  /**
+   * The scenes that hold the player, recorded with varbit busy: the key and the summon, a cart's run and the lift's swim.
+   * A click on the world, a tab, the run orb or Escape does nothing meanwhile (recorded for the key, clicked again twice).
+   * Each lets go the moment its player is taken out of it.
+   */
+  const holds = new WeakMap();
+
+  const isHeld = (player) => holds.has(player);
+
+  /** Holds the player still. The varbit follows a tick later; the points panel, a busy modal, keeps its own (`busy: false`). */
+  function hold(player, { busy = true } = {}) {
+    const movement = player.getMovementQueue();
+    movement.setBlockMovement(true).reset();
+    const held = { generation: movement.getBlockMovementGeneration(), sentBusy: false };
+    holds.set(player, held);
+    if (busy) Scenes.later(player, 1, () => {
+      if (holds.get(player) !== held || otherWindow(player) || player.getPacketSender().isBusyModal() || player.isTeleportingReturn()) return;
+      player.getPacketSender().sendVarbit(VARBIT_BUSY, 1);
+      held.sentBusy = true;
+    });
+    return held;
+  }
+
+  function letGo(player, held = holds.get(player)) {
+    if (!held || holds.get(player) !== held) return;
+    holds.delete(player);
+    const movement = player.getMovementQueue();
+    if (movement.getBlockMovementGeneration() === held.generation) movement.setBlockMovement(false);
+    const sender = player.getPacketSender();
+    if (held.sentBusy && !sender.isBusyModal() && player.getInterfaceId() !== BANK_INTERFACE_ID && !player.isTeleportingReturn()) {
+      sender.sendVarbit(VARBIT_BUSY, 0);
+    }
+  }
+
+  /** `talks.here`, with the player still on the tile they are on now and no other window or chat up. */
+  function stands(player) {
+    const here = talks.here(player), from = player.getLocation(), sender = player.getPacketSender();
+    return () => here() && atTile(player.getLocation(), { x: from.getX(), y: from.getY() })
+      && !(player.getInterfaceId?.() > 0) && !(sender.getChatboxGroupId?.() >= 0);
+  }
 
   /** Mirrors the persisted sub-state to the cache's hauntedmine_bits varbits. */
   function sendStateVarps(player) {
@@ -1090,8 +1145,46 @@ module.exports = function registerHauntedMineQuest(api) {
     tell(player, V_LEVER);
   }
 
-  function openPointsPanel(player) {
-    player.getPacketSender().sendSubInterface(POINTS_SETTINGS_TARGET_UID, POINTS_SETTINGS_GROUP, 0);
+  /** The panel, a busy modal, with the way the last run went drawn on it (`route`, a layer of the panel) as it comes back. */
+  function openPointsPanel(player, route = null) {
+    const packet = player.getPacketSender();
+    packet.sendInterfaceScript(MAIN_MODAL_SCRIPT, [-1, -1]);
+    packet.sendSubInterface(POINTS_SETTINGS_TARGET_UID, POINTS_SETTINGS_GROUP, 0);
+    packet.setBusyModal(true);
+    if (route !== null) packet.sendInterfaceDisplayState(PANEL_ROUTE_LAYERS.get(route), false);
+  }
+
+  /** The panel closes and opens in a run, which stays busy. */
+  function closePointsPanel(player) {
+    const packet = player.getPacketSender();
+    packet.holdBusyModal(() => packet.closeInterface(POINTS_SETTINGS_GROUP));
+  }
+
+  function hideRoutes(player) {
+    for (const layer of PANEL_ROUTE_LAYERS.values()) player.getPacketSender().sendInterfaceDisplayState(layer, true);
+  }
+
+  function otherWindow(player) {
+    return player.getInterfaceId() > 0 || player.getPacketSender().hasModalInterface(POINTS_SETTINGS_GROUP);
+  }
+
+  function releasePanel(player) {
+    const sender = player.getPacketSender();
+    if (sender.getSubInterfaceAt(POINTS_SETTINGS_TARGET_UID)?.groupId === POINTS_SETTINGS_GROUP) return;
+    // Main screens and teleports can take over busy. A chatbox or a bare sub-interface cannot.
+    if (player.getInterfaceId() > 0 || player.isTeleportingReturn()) return;
+    sender.setBusyModal(false);
+  }
+
+  function interruptRun({ player, type, groupId }) {
+    const run = liveRuns.get(player);
+    if (run && groupId !== POINTS_SETTINGS_GROUP && (type === 0 || type === 3)) abortRun(player, run);
+  }
+
+  function panelClosed({ player, interfaceId }) {
+    if (interfaceId !== POINTS_SETTINGS_GROUP) return;
+    hideRoutes(player);
+    releasePanel(player);
   }
 
   /** Opens the cache's points-settings panel (interface 144). */
@@ -1138,7 +1231,7 @@ module.exports = function registerHauntedMineQuest(api) {
 
   /**
    * Start on the points panel sends the start cart down the track as the levers stand. Captured
-   * (rev 243 success, capture 1846 sinking): animate_start for a tick while the cart actor rolls
+   * (rev 243 success, capture 1846 (Leagues V) sinking): animate_start for a tick while the cart actor rolls
    * north out of the start, then the panel reopens on the outcome's varbit while the camera cuts
    * to where it ends: rolling into the end cart, sinking into the flooded track, or (Wiki) back at
    * the start.
@@ -1149,14 +1242,16 @@ module.exports = function registerHauntedMineQuest(api) {
     ensurePuzzleStarted(player);
     const outcome = cartOutcome(junctionSetting(player));
     const packet = player.getPacketSender();
-    const run = { here: talks.here(player), sink: null, sunk: null };
+    const run = { here: talks.here(player), held: hold(player, { busy: false }), route: outcome.route, sink: null, sunk: null };
     liveRuns.set(player, run);
     watchRun(player, run);
     packet.sendVarbit(VARBIT_ANIMATE_START, 1);
     const first = spawnCart(player, CART_ONE_START, { x: CART_ONE_START.x, y: CART_ONE_START.y + 1 });
+    hideRoutes(player);
     Scenes.camera(player, CART_CAMERA_START[0], CART_CAMERA_START[1], snap);
     runLater(player, run, 1, () => {
-      packet.sendVarbit(VARBIT_ANIMATE_START, 0).closeInterface(POINTS_SETTINGS_GROUP);
+      packet.sendVarbit(VARBIT_ANIMATE_START, 0);
+      closePointsPanel(player);
       packet.sendSound(CART_AWAY_SOUND, 1, 0);
       Scenes.camera(player, CART_CAMERA_SLOW[0], CART_CAMERA_SLOW[1], slow);
       walkCart(first, { x: CART_ONE_START.x, y: CART_ONE_START.y + 3 });
@@ -1173,7 +1268,7 @@ module.exports = function registerHauntedMineQuest(api) {
   function runLater(player, run, ticks, callback) {
     Scenes.later(player, ticks, () => {
       if (liveRuns.get(player) !== run) return;
-      if (!run.here()) {
+      if (!run.here() || otherWindow(player)) {
         abortRun(player, run);
         return;
       }
@@ -1197,11 +1292,15 @@ module.exports = function registerHauntedMineQuest(api) {
     }
     if (run.sink) packet.sendVarbit(run.sink.varbit, 0);
     if (run.sunk) packet.sendObjectRemoval(run.sunk);
-    packet.closeInterface(POINTS_SETTINGS_GROUP);
+    if (packet.getSubInterfaceAt(POINTS_SETTINGS_TARGET_UID)?.groupId === POINTS_SETTINGS_GROUP) {
+      packet.closeInterface(POINTS_SETTINGS_GROUP);
+    }
+    releasePanel(player);
     endRun(player);
   }
 
   function endRun(player) {
+    letGo(player, liveRuns.get(player)?.held);
     liveRuns.delete(player);
     removeCarts(player);
     player.getPacketSender().sendCameraReset();
@@ -1211,14 +1310,15 @@ module.exports = function registerHauntedMineQuest(api) {
   function cartArrives(player, run) {
     const packet = player.getPacketSender();
     packet.sendVarbit(VARBIT_ANIMATE_SUCCESS, 1);
-    openPointsPanel(player);
+    openPointsPanel(player, run.route);
     Scenes.camera(player, CART_CAMERA_END[0], CART_CAMERA_END[1], snap);
     let second = null;
     runLater(player, run, 1, () => {
       second = spawnCart(player, CART_TWO_START, { x: CART_TWO_START.x, y: CART_TWO_START.y - 1 });
     });
     runLater(player, run, 2, () => {
-      packet.sendVarbit(VARBIT_ANIMATE_SUCCESS, 0).closeInterface(POINTS_SETTINGS_GROUP);
+      packet.sendVarbit(VARBIT_ANIMATE_SUCCESS, 0);
+      closePointsPanel(player);
       packet.sendSound(CART_AWAY_SOUND, 1, 0);
       Scenes.camera(player, CART_CAMERA_END_SLOW[0], CART_CAMERA_END_SLOW[1], slow);
       walkCart(second, { x: CART_TWO_START.x - 3, y: CART_TWO_START.y });
@@ -1226,32 +1326,36 @@ module.exports = function registerHauntedMineQuest(api) {
     runLater(player, run, 7, () => {
       endRun(player);
       if (!hasBit(player, BIT_FUNGUS_IN_CART_START)) {
-        openPointsPanel(player);
+        openPointsPanel(player, run.route);
         return;
       }
       clearBit(player, BIT_FUNGUS_IN_CART_START);
       setBit(player, BIT_FUNGUS_IN_CART_END);
       sendStateVarps(player);
-      // The panel comes back once the player continues past the line, on the next tick: the chatbox closes the main modal
-      // as the line ends.
+      // 73c0ea1a t1019: the panel returns on Continue, while busy stays set.
+      let reopened = false;
       talks.play(player, ZEALOT_NPC_ID, { page: PAGE, variant: V_CART_MOVED }, (steps) => [...steps, { type: "play", play: () => {
-        Scenes.later(player, 1, () => { if (run.here()) openPointsPanel(player); });
+        if (run.here()) {
+          reopened = true;
+          openPointsPanel(player, run.route);
+        }
         return [];
-      } }]);
+      } }], null, () => { if (!reopened) releasePanel(player); });
     });
   }
 
-  /** Capture 1846: the cart drops into the flooded track at its sink, taking any fungus with it. */
+  /** Capture 1846 (Leagues V): the cart drops into the flooded track at its sink, taking any fungus with it. */
   function cartSinks(player, run, sink) {
     const packet = player.getPacketSender();
     packet.sendVarbit(sink.varbit, 1);
-    openPointsPanel(player);
+    openPointsPanel(player, run.route);
     Scenes.camera(player, [sink.x, sink.y + 4, 400], [sink.x - 1, sink.y, 100], snap);
     const sunk = new GameObject(FLOODED_CART_LOC_ID, new Location(sink.x, sink.y, 0), CENTREPIECE, 1, null);
     run.sink = sink;
     runLater(player, run, 2, () => {
       run.sunk = sunk;
-      packet.sendVarbit(sink.varbit, 0).closeInterface(POINTS_SETTINGS_GROUP);
+      packet.sendVarbit(sink.varbit, 0);
+      closePointsPanel(player);
       packet.sendObject(sunk);
       Scenes.camera(player, [sink.x + 1, sink.y + 4, 400], [sink.x, sink.y, 100], slow);
       packet.sendSound(CART_SINK_SOUND, 1, 0);
@@ -1264,7 +1368,7 @@ module.exports = function registerHauntedMineQuest(api) {
       player.sendMessage("Oh dear, the mine cart seems to have sunk.");
       packet.sendObjectRemoval(sunk);
       endRun(player);
-      openPointsPanel(player);
+      openPointsPanel(player, run.route);
     });
   }
 
@@ -1275,16 +1379,17 @@ module.exports = function registerHauntedMineQuest(api) {
   function cartReturns(player, run) {
     const packet = player.getPacketSender();
     packet.sendVarbit(VARBIT_ANIMATE_RETURNED, 1);
-    openPointsPanel(player);
+    openPointsPanel(player, run.route);
     Scenes.camera(player, CART_CAMERA_START[0], CART_CAMERA_START[1], snap);
     runLater(player, run, 2, () => {
-      packet.sendVarbit(VARBIT_ANIMATE_RETURNED, 0).closeInterface(POINTS_SETTINGS_GROUP);
+      packet.sendVarbit(VARBIT_ANIMATE_RETURNED, 0);
+      closePointsPanel(player);
       packet.sendSound(CART_AWAY_SOUND, 1, 0);
     });
     runLater(player, run, 5, () => {
       player.sendMessage("How useful, it's come right back to where it started.");
       endRun(player);
-      openPointsPanel(player);
+      openPointsPanel(player, run.route);
     });
   }
 
@@ -1654,6 +1759,7 @@ module.exports = function registerHauntedMineQuest(api) {
     dampTinderbox(player); // the descent soaked it, even if its line never got to play
     Scenes.cancel(player);
     liveRuns.delete(player);
+    holds.delete(player);
     removeCarts(player);
     stopGhost(player);
     removeTreus(player);
@@ -1788,6 +1894,9 @@ module.exports = function registerHauntedMineQuest(api) {
   talks.listen("npc-dialogue:action", handleDialogueAction);
   talks.listen("npc-dialogue:line", handleLine);
   talks.holdAll();
+  holdSceneClicks(api, isHeld);
+  api.onCustomEvent("interface:opened", interruptRun);
+  api.onCustomEvent("interface:closed", panelClosed);
   api.onCustomEvent("door:toggle", handleDoorToggle);
   api.onCustomEvent("ladders:climb", claimHauntedLadder);
   api.onObjectInteraction(handleObjectInteraction);

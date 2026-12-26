@@ -91,6 +91,7 @@ function setupQuest() {
   const attrs = new Map(), inventory = new Map(), varbits = new Map(), messages = [], sounds = [], animations = [], packets = [];
   let location = new core.Location(2807, 4496, 0), moves = 0, dying = false;
   const sender = new Proxy({
+    hasModalInterface: () => false, getSubInterfaceAt: () => null,
     sendVarbit(id, value) { varbits.set(id, value); return sender; },
     sendSoundEffect(id) { sounds.push(id); return sender; },
     sendSound(id) { sounds.push(id); return sender; },
@@ -102,6 +103,7 @@ function setupQuest() {
   }, { get(target, key) { return target[key] ?? (() => sender); } });
   const player = {
     getAttribute: (key) => attrs.get(key), setAttribute(key, value) { attrs.set(key, value); },
+    getInterfaceId: () => -1, isTeleportingReturn: () => false,
     getPacketSender: () => sender, sendMessage(text) { messages.push(text); },
     performAnimation(animation) { animations.push(animation.getId?.() ?? animation.id); },
     getInventory: () => ({ getAmount: (id) => inventory.get(id) ?? 0, contains: (id) => (inventory.get(id) ?? 0) > 0,

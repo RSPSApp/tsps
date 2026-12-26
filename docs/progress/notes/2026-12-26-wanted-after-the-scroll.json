@@ -1,0 +1,49 @@
+{
+  "item": "Quests/Wanted!",
+  "note": "2026-12-26, branch fix/wanted-rsprox-parity: Sir Amik explains the armoury on closing the completion scroll (rsprox.com 8f6aed1f6b034e76b626a22a85691089 t1714-1716 and ded1bb523885410ba52cb3244a26cbc3 t1989-1991). The scroll and jingle are unchanged. If the hat is missing at hand-in he stops without completing the quest, a local safeguard. Verified by server/tests/wanted-completion.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/Wanted.Quest.js"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-journal-rewards-and-completion",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:8f6aed1f6b034e76b626a22a85691089",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-13",
+            "worldActivity": "normal world 503",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The hat handed over, the scroll, and Sir Amik going on as it is closed (t1716)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/8f6aed1f6b034e76b626a22a85691089/?from=1714&to=1750"
+          },
+          {
+            "id": "rsprox.com:ded1bb523885410ba52cb3244a26cbc3",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-22",
+            "worldActivity": "normal world 567",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The same (closed at t1991)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/ded1bb523885410ba52cb3244a26cbc3/?from=1989&to=2026"
+          }
+        ],
+        "notes": "Sir Amik waits for the scroll to close before explaining the armoury (t1714-1716 and t1989-1991). The scroll and jingle 152 (6325 ms) were already configured.",
+        "uncovered": [
+          "A missing hat at hand-in and moving away with the scroll open are local safeguards without recording evidence.",
+          "At t1714 and t1989 song 147 with zero fades precedes jingle 152. QuestRuntime.js calls sendJingle without silenceFirst, so the current track may play instead. Scripts 5931, 917 and 4871 and the varp 456 dip to -50 are outside this change. Journal stages, repeat rewards and client rendering remain unchecked."
+        ],
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ]
+      }
+    ]
+  }
+}

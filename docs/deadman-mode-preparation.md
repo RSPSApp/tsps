@@ -59,7 +59,7 @@ Not built: the Yanille/POH portal and minecart variants, and the unskulled "You 
 
 ## PJ timer (`deadman/PjTimer.DeadmanMode.js`)
 
-Iteration: permanent Deadman (world 345) only. A Deadman character attacked in single-way combat holds the PJ window for 24 ticks instead of 20 or 16 (Wiki: Deadman Mode#Changes, 21 January 2026). Multi-combat and the monster PJ timer are unchanged.
+Iteration: permanent Deadman (world 345) only. A Deadman character attacked in single-way combat holds the PJ window for 24 ticks instead of 20 or 16 (Wiki: Deadman Mode#Changes, 21 January 2026). Multi-combat and the monster PJ timer are unchanged. Only the player attacked is held: that both players of a fight are held elsewhere is "NOT applied in the Bounty Hunter or Deadman Mode worlds" (Wiki: PJ timer).
 
 ## Safety nets and the skulled (`deadman/Survival.DeadmanMode.js`)
 

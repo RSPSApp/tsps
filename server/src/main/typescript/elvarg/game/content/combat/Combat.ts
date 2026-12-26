@@ -104,6 +104,9 @@ export class Combat {
     private autoRetaliating = false;
     private attacker: Mobile | null = null;
     private dyingOpponent: Mobile | null = null;
+    /** The player this one last attacked where the PJ timer holds both, and the cycle; -1 when not held (holdWith). */
+    private heldWith: Mobile | null = null;
+    private heldCycle = -1;
     /** Cycle a monster's PJ hold on this character last ran out by itself, -1 when never. */
     private monsterHoldExpiredCycle = -1;
     /** Cycle of the last hit an attacker landed on this character, -1 when combat was cleared. */
@@ -202,17 +205,47 @@ export class Combat {
      * 16, while every other PvP context keeps the old 10-tick hold.
      */
     public static pvpPjTimerMs(character: Mobile, pvpWorld: boolean = hasGlobalWorldTag("pvp")): number {
+        return this.pvpPjTimer(character, pvpWorld).ms;
+    }
+
+    /**
+     * The window, and whether it holds `both` players of a fight: the one who attacks as well, hit back or not
+     * (holdsOffPvp). Wiki (PJ timer): so in Wilderness single-way and singles-plus combat and on PvP worlds. Other
+     * places hold only the player who was attacked.
+     */
+    private static pvpPjTimer(character: Mobile, pvpWorld: boolean): { ms: number; both: boolean } {
         const location = character.getLocation();
-        if (!location) return this.PVP_TIMER_MS;
+        if (!location) return { ms: this.PVP_TIMER_MS, both: false };
         // Multi-combat has no PJ lock; leave its existing retarget hold alone.
-        if (Wilderness.isMulti(location.getX(), location.getY(), location.getZ())) return this.PVP_TIMER_MS;
-        const window = Wilderness.isGeographicPvp(location) ? this.WILDERNESS_PVP_TIMER_MS
+        if (Wilderness.isMulti(location.getX(), location.getY(), location.getZ())) return { ms: this.PVP_TIMER_MS, both: false };
+        const geographic = Wilderness.isGeographicPvp(location);
+        const window = geographic ? this.WILDERNESS_PVP_TIMER_MS
             : pvpWorld ? this.PVP_WORLD_TIMER_MS : this.PVP_TIMER_MS;
-        // `pvp:pj-timer` { character, ms }: a game mode's own single-way window (Deadman). Loaded
+        // `pvp:pj-timer` { character, ms, both }: a game mode's own single-way window (Deadman, Bounty Hunter). Loaded
         // lazily: PluginManager imports Player, which imports Combat.
-        const query = { character, ms: window };
+        const query = { character, ms: window, both: geographic || pvpWorld };
         require("../../../plugins/PluginManager").PluginManager.emitCustomEvent("pvp:pj-timer", query);
-        return query.ms;
+        return query;
+    }
+
+    /**
+     * This player attacks another where the PJ timer holds both (CombatFactory.holdAggressor). A hit that lands after
+     * they have turned on somebody else doesn't take the hold back to its target.
+     */
+    public holdWith(opponent: Mobile, landing = false): void {
+        if (landing && this.heldWith && this.heldWith !== opponent) return;
+        this.heldWith = opponent;
+        this.heldCycle = World.getProcessCycle();
+    }
+
+    /**
+     * Whether the PJ timer keeps `other` off this player for having attacked somebody else. Those they attacked may
+     * hit back. It counts from the swing and starts again as each hit lands, as the attacked player's does.
+     */
+    public holdsOffPvp(other: Mobile): boolean {
+        if (this.heldCycle < 0 || this.heldWith === other || other.getCombat().getAttacker() === this.character) return false;
+        const timer = Combat.pvpPjTimer(this.character, hasGlobalWorldTag("pvp"));
+        return timer.both && (World.getProcessCycle() - this.heldCycle) * GameConstants.GAME_ENGINE_PROCESSING_CYCLE_RATE < timer.ms;
     }
 
     public preserveMovementForTicks(ticks = 1): void {
@@ -955,6 +988,7 @@ export class Combat {
         other.attackedBy?.delete(character as Player);
         if (other.lastDamager === character) other.lastDamager = null;
         if (other.lastAttackTarget === character) other.lastAttackTarget = null;
+        if (other.heldWith === character) other.heldWith = null; // the hold itself runs on
         other.hitQueue.forgetSource(character);
         this.recordedIn?.delete(other);
         other.records?.delete(this);
@@ -1110,6 +1144,10 @@ export class Combat {
     public setUnderAttack(attacker: Mobile | null): void {
         this.lastAttackedCycle = attacker ? World.getProcessCycle() : -1;
         if (attacker?.isPlayer()) this.lastAttackedByPlayerCycle = World.getProcessCycle();
+        if (!attacker) {
+            this.heldWith = null;
+            this.heldCycle = -1;
+        }
         this.applyAttacker(attacker);
     }
     /**
@@ -1530,6 +1568,7 @@ export class Combat {
         // the attack delay has elapsed): the monster attacking this player stops. Idempotent; nothing for any other target.
         if (this.character.isPlayer()) CombatFactory.releaseStandardAttackers(this.character, target);
         CombatFactory.interruptMonsterFight(this.character, target);
+        CombatFactory.holdAggressor(this.character, target);
         if (!bypass && !timing.keepDelay) {
             const speed = PluginManager.emitAttackSpeed(this.character, target, method.type(),
                 specialTraits?.attackSpeedTicks ?? method.attackSpeed(this.character));

@@ -831,6 +831,25 @@ export class CombatFactory {
         }
     }
 
+    /**
+     * Wiki (PJ timer): in PvP "when one player is attacked by another player, both players start" the timer, but "if a
+     * player in a single-way area attacks another player in a multi-combat area, the attacker's PJ timer is not set
+     * until the attacked player attacks back".
+     */
+    public static holdAggressor(attacker: Mobile, target: Mobile, landing = false): void {
+        if (!attacker.isPlayer() || !target.isPlayer() || attacker === target || AreaManager.inMulti(target)) return;
+        attacker.getCombat().holdWith?.(target, landing);
+    }
+
+    /** The PJ timer keeps `attacker` off a player for having attacked somebody else, hit back or not. */
+    private static isHeldAggressor(attacker: Mobile, target: Mobile): boolean {
+        if (!target.isPlayer()) return false;
+        // A thrall fights for its owner. In singles-plus a monster on the aggressor goes on (docs/single-combat.md).
+        const owner = attacker.isNpc() ? attacker.getAsNpc().getOwner() : null;
+        if (owner === target || (attacker.isNpc() && owner == null && AreaManager.inSinglesPlus(target))) return false;
+        return target.getCombat().holdsOffPvp?.(owner ?? attacker) === true;
+    }
+
     /** Target/area ownership checks safe to run before pursuit; no ammo or runes are consumed. */
     public static canAttackPermission(
         attacker: Mobile,
@@ -933,6 +952,7 @@ export class CombatFactory {
                     (CombatFactory.isBeingAttacked(target) && target.getCombat().getAttacker() != attacker && lockedBy(target) &&
                         !(superiorOfTarget && releasedStandardTag(target)) &&
                         !(singlesPlusPvp && CombatFactory.isMonsterOn(target.getCombat().getAttacker(), target))) ||
+                    CombatFactory.isHeldAggressor(attacker, target) ||
                     !(singlesPlusPvp
                         ? target.getCombat().getHitQueue().isEmptyBut(attacker, (by) => CombatFactory.isMonsterOn(by, target))
                         : hitQueueFree(target, attacker))
@@ -1404,6 +1424,7 @@ export class CombatFactory {
             target.getCombat().markHeldHit(attacker);
         } else if (!bystander) {
             target.getCombat().setUnderAttack(attacker);
+            CombatFactory.holdAggressor(attacker, target, true);
             CombatFactory.handleRetaliation(attacker, target, magicSplash && attacker.isPlayer());
         }
         target.getCombat().addDamage(attacker, damage);

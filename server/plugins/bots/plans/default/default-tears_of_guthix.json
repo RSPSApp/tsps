@@ -1,7 +1,7 @@
 {
   "id": "default-tears_of_guthix",
   "name": "Tears of Guthix (default setup)",
-  "description": "A player who has helped Juna, and carries a light for the caves.",
+  "description": "A player who has helped Juna, and carries a light for the caves, with the rope into the swamp caves tied.",
   "category": "minigames",
   "requires": {
     "scripts": [
@@ -27,8 +27,12 @@
           "hitpoints": 50
         },
         "inventory": [
-          4550
-        ]
+          4550,
+          "Tinderbox"
+        ],
+        "attributes": {
+          "lumbridge-swamp-caves:roped": true
+        }
       }
     }
   ]

@@ -13,6 +13,9 @@ const SEA_MAP_SIDE = 512;
 /** The longest side of a walkMap box. */
 const WALK_MAP_SIDE = 64;
 
+/** The longest side of a walkMap box. */
+const WALK_MAP_SIDE = 64;
+
 // Installed on ClientQueries by Queries.PlayerSdk.js, which holds the class, its state and its shared helpers.
 class QueriesQueriesRoutes {
   /** Whether a tile is blocked for the player (walls, objects; its instance's own map). */

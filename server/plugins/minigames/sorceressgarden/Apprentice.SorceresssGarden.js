@@ -251,13 +251,17 @@ function teleportByApprentice(event) {
   teleportIn(player, npc);
 }
 
-/** Only entry is recorded; routing to the gate tile belongs to MovementQueue. */
-function gateEntry({ x, y, face }, at) {
-  if (at.getX() !== x || at.getY() !== y || at.getZ() !== PLANE) return null;
+/** The tile behind a gate. */
+function gateInside({ x, y, face }) {
   if (face === 0) return [x - 1, y];
   if (face === 2) return [x + 1, y];
   if (face === 1) return [x, y + 1];
   return [x, y - 1];
+}
+
+/** Only entry is recorded; routing to the gate tile belongs to MovementQueue. */
+function gateEntry(gate, at) {
+  return at.getX() === gate.x && at.getY() === gate.y && at.getZ() === PLANE ? gateInside(gate) : null;
 }
 
 function crossGate(player, gate) {
@@ -324,6 +328,8 @@ module.exports._test = {
   teleportByApprentice,
   openGate,
   gateEntry,
+  gateInside,
+  APPRENTICE_NAME,
   drinkFromFountain,
   _setApi(value) {
     api = value;

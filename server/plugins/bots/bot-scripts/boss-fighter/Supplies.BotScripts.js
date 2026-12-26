@@ -73,12 +73,12 @@ function restorePrayer(sdk, ratio = RESTORE_AT_RATIO) {
   return prayerPoints <= Math.floor(maxPrayerPoints * ratio) && drink(sdk, RESTORES);
 }
 
-/** Has its run on while there is energy for it, and drinks for more when that is nearly gone; true when it drank. */
-function keepRunning(sdk) {
+/** Has its run on while there is energy for it, and drinks for more once that is below `tired`; true when it drank. */
+function keepRunning(sdk, tired = TIRED_ENERGY) {
   const { read, write } = sdk.client;
   const energy = read.runEnergy(self(sdk));
   if (energy >= RUN_FROM_ENERGY && !read.runToggled(self(sdk))) write.setRun(true);
-  return energy < TIRED_ENERGY && drink(sdk, ENERGY);
+  return energy < tired && drink(sdk, ENERGY);
 }
 
 function boost(sdk, style) {

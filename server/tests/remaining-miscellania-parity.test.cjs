@@ -111,6 +111,7 @@ function harness(questModule, completedQuests = new Set()) {
       moveTo: (value) => { location = value; },
       sendMessage: (message) => messages.push(message),
       isRegistered: () => registered,
+      getTeleportSerial: () => 0,
       setRegistered: (value) => { registered = value; },
       getSkillManager: () => ({ getMaxLevel: () => 99, getCurrentLevel: () => 99, addExperiences: (skill, amount) => xp.push([skill?.getName?.() ?? skill, amount]) }),
     };

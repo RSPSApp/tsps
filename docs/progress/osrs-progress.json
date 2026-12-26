@@ -32321,6 +32321,7 @@
             "server/tests/transport-last-clicks.test.cjs"
           ],
           "devNotes": [
+            "Normal worlds rev 242 https://rsprox.com/recordings/9fc75a7e293e46fba628daa8d19911e8/?from=4936&to=4941#t4936 and rev 243 https://rsprox.com/recordings/3c2b27edff574d7d80fbd9f9d85d1f32/?from=8218&to=8223#t8218 show completion jingle 153 with length 9955 ms. The server now sends that length instead of zero. Live playback unchecked.",
             "Ported in server/plugins/quests/quests/GrandTree.Quest.js (transcript-driven variant selection, conditions and hand-ins); see the file header for documented gaps.",
             "The 'The Grand Tree' page in npc-dialogues.json carries 58 variants ('the-dying-tree'); source ids/slugs from npc-dialogues.json + npc-dialogue-index.json / osrsreboxed.",
             "The 'treachery-revealed-the-mystery-of-the-twigs' variant is the twig-pillar puzzle; wire it through onItemOnObject.",
@@ -35906,6 +35907,7 @@
             "server/tests/merlins-crystal-capture.test.cjs"
           ],
           "devNotes": [
+            "Normal worlds rev 243 https://rsprox.com/recordings/80cba5f127af4c4386b941ff3c5959b6/?from=1607&to=1612#t1607 and rev 243 https://rsprox.com/recordings/6d4a6c71eb1e46059b4e37fb1d7676bd/?from=11844&to=11845#t11844 show completion jingle 153 with length 9955 ms. The server now sends that length instead of zero. Live playback unchecked.",
             "Ported in server/plugins/quests/quests/MerlinsCrystal.Quest.js (transcript-driven variant selection, conditions and hand-ins); see the file header for documented gaps.",
             "The 'Merlin's Crystal' page in npc-dialogues.json carries 41 variants ('starting-off'); source ids/slugs from npc-dialogues.json + npc-dialogue-index.json / osrsreboxed.",
             "The ritual needs a lit black candle plus bat bones on the circle; the incantation must be read first.",
@@ -37525,6 +37527,7 @@
             "server/tests/observatory-quest-telescope.test.cjs"
           ],
           "devNotes": [
+            "Normal worlds rev 243 https://rsprox.com/recordings/6fda120df59944eb819955286a075c63/?from=1773&to=1778#t1773 and rev 242 https://rsprox.com/recordings/76224f498a3f477ba7cd59ff7be580f8/?from=13494&to=13495#t13494 show completion jingle 152 with length 6325 ms. The server now sends that length instead of zero. Live playback unchecked.",
             "Ported in server/plugins/quests/quests/ObservatoryQuest.Quest.js (transcript-driven variant selection, conditions and hand-ins); see the file header for documented gaps.",
             "The 'Observatory Quest' page in npc-dialogues.json carries 49 variants ('inspecting-the-goblin-stove'); source ids/slugs from npc-dialogues.json + npc-dialogue-index.json / osrsreboxed.",
             "The goblin-kitchen gate is an object puzzle ('unlocking-the-kitchen-gate' with/without waking the guard).",
@@ -43426,6 +43429,7 @@
             "server/tests/tale-of-the-righteous-teleports.test.cjs"
           ],
           "devNotes": [
+            "Normal worlds rev 243 https://rsprox.com/recordings/44d8e050b28d435994838b4c3f8d6dbf/?from=2198&to=2203#t2198 and rev 243 https://rsprox.com/recordings/4489e72b748545f59b1bfe4957adf49f/?from=3796&to=3801#t3796 show completion jingle 154 with length 5869 ms. The server now sends that length instead of zero. Live playback unchecked.",
             "PR #447 (bf3c8efb): ported in server/plugins/quests/quests/TaleOfTheRighteous.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "No plugin exists yet; model the multi-location investigation on server/plugins/quests/quests/RuneMysteries.Quest.js and registerQuest in QuestRuntime.js.",
             "The 'Tale of the Righteous' page in npc-dialogues.json carries 21 variants ('getting-started-talking-to-phileas'); source ids/slugs from npc-dialogue-index.json.",

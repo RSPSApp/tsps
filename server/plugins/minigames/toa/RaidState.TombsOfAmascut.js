@@ -1345,7 +1345,7 @@ class Raid {
         // A death begun during the fade is the raid's too, wherever the move puts it.
         if (player.isFinishingDeath?.() === true) tombsDeaths.add(player);
         if (player.getArea?.() === this.area) this.area.leave(player, false);
-        if (completed) restoreStats(player);
+        if (completed && player.isFinishingDeath?.() !== true) restoreStats(player); // a death restores them itself
         player.moveTo(Shared.loc({ x: Shared.LOBBY_RETURN.x + Shared.random(0, 2), y: Shared.LOBBY_RETURN.y + Shared.random(0, 1) }));
         arrived?.();
       });

@@ -551,8 +551,8 @@ class WardenRoomBase extends Raid.Room {
    * says "lower defence level", without a number and without the Prayer. The hits: 11 skull bombs, 3 of the windmill and 2
    * of the beams. Lightning doing the same is ours.
    * - Prayer: 16 of 16 hits, before Deadly Prayers takes its fifth of the damage (227/01753 7126: 69 to 43, 20 and 6 of 32).
-   * - Defence: 15 of 16. The sixteenth came at 82, five ticks after another, and took none (227/01852 19994), so ours leaves
-   *   a Defence below the raider's own level alone.
+   * - Defence: 16 of 16. Two came on a tick on which smelling salts give 25 levels back, which follows the hit: 82 to 58 to
+   *   83 (227/01852 19994, five ticks after another hit) and 117 to 82 to 107 (25020).
    */
   penetrate(player) {
     const { PrayerHandler, Skill } = Shared.core();
@@ -562,7 +562,7 @@ class WardenRoomBase extends Raid.Room {
     const skills = player.getSkillManager();
     const drain = (skill) => skills.decreaseCurrentLevel(skill, Math.floor(skills.getCurrentLevel(skill) * PENETRATION_DRAIN), 0);
     drain(Skill.PRAYER);
-    if (skills.getCurrentLevel(Skill.DEFENCE) >= skills.getMaxLevel(Skill.DEFENCE)) drain(Skill.DEFENCE);
+    drain(Skill.DEFENCE);
   }
 
   /** Throws a player one tile (two if need be) off something landing on them. */

@@ -15,6 +15,7 @@ Server.installProductionPathResolver();
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
+const { ItemActionPacketListener } = require("../dist/net/packet/impl/ItemActionPacketListener");
 const { World } = require("../dist/game/World");
 const Tombs = require("../plugins/minigames/toa/RaidState.TombsOfAmascut");
 const TombsParties = require("../plugins/minigames/toa/Parties.TombsOfAmascut");
@@ -61,7 +62,7 @@ async function raider() {
   player.sendMessage = (line) => { lines.push(line); return sendMessage(line); };
   const skills = player.getSkillManager();
   for (const skill of ["ATTACK", "STRENGTH", "DEFENCE", "RANGED", "MAGIC", "PRAYER", "HITPOINTS"]) skills.setMaxLevels(core.Skill[skill], 99, false).setCurrentLevel(core.Skill[skill], 99, false);
-  return { player, lines };
+  return { player, lines, connection };
 }
 
 /** The Wardens' room as the first Warden rises, `size` raiders in it. Neither the Warden nor the obelisk acts by itself. */
@@ -148,21 +149,44 @@ for (const [name, aim] of Object.entries(ATTACKS)) {
 const bomb = (room, client) => { room.explodeSkullBomb(client.player.getLocation()); return level(client, "DEFENCE"); };
 const said = ({ lines }) => lines.filter((line) => /protection prayers/.test(line)).length;
 
-test("Penetration: a Defence already taken down falls no further until it is restored, the Prayer does", async (t) => {
+test("Penetration: every hit takes its share of what is left, of the Defence and the Prayer", async (t) => {
   const { room, party: [client] } = await secondPhase(t, 1, ["PENETRATION"]);
   const { player } = client;
   place(client, OBELISK.x, OBELISK.y - 6);
   ready(client, 117, 59);
   assert.deepEqual([bomb(room, client), level(client, "PRAYER"), said(client)], [82, 42, 1]);
   ticks(1);
-  assert.deepEqual([bomb(room, client), level(client, "PRAYER"), said(client)], [82, 30, 2], "one tick after the first (ours: not recorded)");
+  assert.deepEqual([bomb(room, client), level(client, "PRAYER"), said(client)], [58, 30, 2], "one tick after the first (ours: not recorded)");
   player.setHitpoints(99);
   ticks(4);
-  assert.deepEqual([bomb(room, client), level(client, "PRAYER"), said(client)], [82, 21, 3], "five ticks after the first it has the line and takes Prayer, but no Defence (227/01852 19994)");
-  // Something that raises it (82 to 107 in the recordings) puts it in reach again.
+  assert.deepEqual([bomb(room, client), level(client, "PRAYER"), said(client)], [41, 21, 3], "five ticks after the first");
+  // Smelling salts raise it by 25 in the recordings, and the next hit takes 30% of that.
   player.getSkillManager().setCurrentLevel(core.Skill.DEFENCE, 107, false);
   ticks(3);
   assert.deepEqual([bomb(room, client), said(client)], [75, 4], "227/01852 24587");
+});
+
+test("Penetration: a hit on the tick smelling salts give their levels back comes before them", async (t) => {
+  const { room, party: [client] } = await secondPhase(t, 1, ["PENETRATION"]);
+  const { player, connection } = client;
+  const { SMELLING_SALTS_2_: itemId } = core.ItemIdentifiers;
+  place(client, OBELISK.x, OBELISK.y - 6);
+  // The raider of 227/01852: Defence 92, 117 with the salts.
+  player.getSkillManager().setMaxLevels(core.Skill.DEFENCE, 92, false).setCurrentLevel(core.Skill.DEFENCE, 92, false);
+  player.getInventory().setItem(0, new core.Item(itemId, 1));
+  const buttonNum = [2, 3, 4, 5, 6, 7].find((button) => ItemActionPacketListener.resolveInventoryWidgetAction(itemId, button)?.option === "Crush");
+  await connection.dispatch([{ type: "widget_action", widgetId: 149 << 16, groupId: 149, childId: 0, buttonNum, slot: 0, itemId }]);
+  connection.processTurnPackets();
+  assert.equal(level(client, "DEFENCE"), 117, "crushed");
+  ticks(24);
+  // Hits come from the room's own tasks. Both of these fall on a tick of the salts, 25 ticks apart.
+  for (const [from, to] of [[82, 83], [117, 107]]) {
+    ready(client, from);
+    room.later(1, () => assert.ok(bomb(room, client) < from, "the hit takes its share"));
+    ticks(1);
+    assert.deepEqual([level(client, "DEFENCE"), said(client)], [to, 1], "227/01852 19994 and 25020");
+    ticks(24);
+  }
 });
 
 test("Penetration with Deadly Prayers: 30% of the points before the hit, and a fifth of the damage, at every hit", async (t) => {

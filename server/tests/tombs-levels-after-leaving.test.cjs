@@ -107,3 +107,22 @@ for (const [what, completed, expected] of [["a completed raid: every level is ba
     assert.deepEqual(levels(other), INSIDE, "who is still inside keeps theirs");
   });
 }
+
+test("killed on the way out of a completed raid: no levels back before the respawn", async (t) => {
+  const { raid, party: [player] } = await raiding(t);
+  unsettle(player);
+  raid.leave(player, { teleport: true, completed: true });
+  ticks(3);
+  assert.ok(inTombs(player), "the screen is still fading");
+  player.setHitpoints(0);
+  let dying = 0;
+  for (let tick = 0; tick < 20 && (dying === 0 || player.isFinishingDeath()); tick++) {
+    ticks(1);
+    if (inTombs(player) || !player.isFinishingDeath()) continue;
+    dying++;
+    assert.equal(player.getHitpoints(), 0, "still dead in the lobby");
+  }
+  assert.ok(dying > 0, "the lobby comes before the respawn");
+  ticks(1);
+  assert.deepEqual(levels(player), BASE);
+});

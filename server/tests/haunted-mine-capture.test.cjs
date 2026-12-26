@@ -456,3 +456,148 @@ for (const delay of [0, 1]) {
 }
 
 // --- The mine ------------------------------------------------------------------------------------------
+
+test("73c0ea1a t1252-1258: the fungus comes out of the cart it is in, once, and stays there for a full pack", async (t) => {
+  const f = await STEPS["the fungus in the cart"](t);
+  assert.deepEqual([h.shown(f).title, h.shown(f).text], ["There's a glowing fungus I placed in here earlier.", "Take it.|Leave it."]);
+  await h.choose(f, "Take it.");
+  assert.deepEqual([count(f, I.GLOWING_FUNGUS), varbit(f, 2396), texts(f), h.shown(f)], [1, 0, [], null]);
+  const full = await STEPS["the fungus in the cart"](t);
+  while (full.player.getInventory().getFreeSlots()) full.player.getInventory().add(new h.core.Item(I.BRONZE_DAGGER, 1), false);
+  await h.choose(full, "Take it.");
+  assert.deepEqual([count(full, I.GLOWING_FUNGUS), full.player.getAttribute(BITS) & BIT.endCart], [0, BIT.endCart]);
+});
+
+// --- The fungus in the daylight -----------------------------------------------------------------------
+
+test("73c0ea1a t2019, 8904ca58 t3217, ade3a5a1 t1585: a teleport out turns the fungus to ashes as it lands", async (t) => {
+  const f = actor(t, { tile: [2794, 4493], stage: 1 });
+  await clickLoc(f, 4933, [2793, 4493]);
+  until(f, () => count(f, I.GLOWING_FUNGUS) === 1, "the fungus");
+  assert.deepEqual([texts(f), sounds(f)], [["You pull the fungus from the water. It is very cold to the touch."], [2581]]);
+  clear(f);
+  await WAYS_OUT["casting a teleport"](f);
+  let landed = null;
+  for (let i = 0; i < 12 && landed === null; i++) {
+    h.tick(f);
+    if (at(f)[1] < 4000) landed = f.tick;
+    else assert.equal(count(f, I.GLOWING_FUNGUS), 1, "not before");
+  }
+  assert.deepEqual([count(f, I.GLOWING_FUNGUS), count(f, I.ASHES), texts(f)], [0, 1, ["The strange fungus you are carrying crumbles to dust."]]);
+});
+
+test("whatever else takes it out does too: a move, a login outside; a move within the mine doesn't, a tunnel and a drop have their own line", async (t) => {
+  const gone = "The strange fungus you are carrying crumbles to dust.";
+  const f = actor(t, { tile: [2794, 4493], stage: 1 });
+  await clickLoc(f, 4933, [2793, 4493]);
+  until(f, () => count(f, I.GLOWING_FUNGUS) === 1, "the fungus");
+  clear(f);
+  moveTo(f, [3422, 9626]);
+  ticks(f, 3);
+  assert.equal(count(f, I.GLOWING_FUNGUS), 1);
+  moveTo(f, FAR);
+  ticks(f, 2);
+  assert.deepEqual([count(f, I.GLOWING_FUNGUS), count(f, I.ASHES), texts(f)], [0, 1, [gone]]);
+
+  const back = actor(t, { tile: [3445, 3240], stage: 1, items: [I.GLOWING_FUNGUS] });
+  h.PM.emitPlayerLogin({ player: back.player, username: back.player.getUsername() });
+  ticks(back, 2);
+  assert.deepEqual([count(back, I.GLOWING_FUNGUS), count(back, I.ASHES)], [0, 1]);
+
+  const out = actor(t, { tile: [3409, 9623], stage: 1, items: [I.GLOWING_FUNGUS] });
+  await clickLoc(out, 15830, [3408, 9623]);
+  until(out, () => at(out)[1] < 4000, "the way out");
+  assert.deepEqual([at(out), count(out, I.GLOWING_FUNGUS), count(out, I.ASHES), texts(out)],
+    [[3428, 3225], 0, 1, ["As you crawl out into the sunlight, the strange fungus you are carrying crumbles to dust."]]);
+
+  const dropped = actor(t, { tile: [2794, 4493], stage: 1, items: [I.GLOWING_FUNGUS, I.GLOWING_FUNGUS] });
+  await dropped.connection.dispatch([{ type: "inventory_action", widgetId: 149 << 16, slot: 1, itemId: I.GLOWING_FUNGUS, option: "Drop" }]);
+  ticks(dropped, 3);
+  assert.deepEqual([count(dropped, I.GLOWING_FUNGUS), count(dropped, I.ASHES), slotOf(dropped, I.GLOWING_FUNGUS), texts(dropped)], [1, 1, 0, ["When you drop the fungus it crumbles mysteriously to dust."]]);
+});
+
+test("4923 crumbles the fungus as the player lands, with the exit line", async (t) => {
+  const f = actor(t, { tile: [2792, 4592], stage: 1, items: [I.GLOWING_FUNGUS] });
+  await clickLoc(f, 4923, [2790, 4589]);
+  until(f, () => at(f)[1] < 4000, "stairs");
+  assert.deepEqual([at(f), count(f, I.ASHES), texts(f)], [[3454, 3242], 1,
+    ["As you crawl out into the sunlight, the strange fungus you are carrying crumbles to dust."]]);
+});
+
+test("the fungus survives only in the mine, on plane zero", (t) => {
+  for (const tile of [[2794, 4493, 1], [3422, 9626, 1], [3490, 9632], [3317, 9601], [3347, 9533], [3515, 9520, 2], [2933, 4711, 2]]) {
+    const f = actor(t, { tile: [2794, 4493], stage: 1, items: [I.GLOWING_FUNGUS] });
+    h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+    moveTo(f, tile);
+    ticks(f, 2);
+    assert.equal(count(f, I.ASHES), 1, tile.join());
+  }
+});
+
+test("a fungus withdrawn outside the mine turns to ashes", (t) => {
+  const f = actor(t, { tile: FAR }), bank = f.player.getBank(0);
+  bank.add(new h.core.Item(I.GLOWING_FUNGUS, 1), false);
+  bank.open();
+  h.core.Bank.withdraw(f.player, I.GLOWING_FUNGUS, bank.getSlotForItemId(I.GLOWING_FUNGUS), 1, 0);
+  ticks(f, 2);
+  assert.deepEqual([bank.getAmount(I.GLOWING_FUNGUS), count(f, I.GLOWING_FUNGUS), count(f, I.ASHES)], [0, 0, 1]);
+});
+
+test("sorted Loot from a grave outside the mine restores ashes", async (t) => {
+  const f = actor(t, { tile: FAR });
+  const { player } = f;
+  h.PM.emitCustomEvent("gravestones:met-death", { player });
+  for (const name of ["settings_gravestone_autoequip", "gravestone_disable_warning"]) {
+    player.getPacketSender().sendVarbit(h.core.CacheDefinitions.getVarbitId(name), 1);
+  }
+  // Seed the pre-death slot without an acquisition event, as a saved inventory does.
+  player.getInventory().setItem(4, new h.core.Item(I.GLOWING_FUNGUS, 1));
+  player.setSkullTimer(100);
+  WAYS_OUT.dead(f);
+  h.tick(f);
+  until(f, () => !player.isDyingReturn() && !player.busy(), "respawn", 45);
+  moveTo(f, FAR);
+  ticks(f, 3);
+  const grave = require("../plugins/world/gravestones/Grave.Gravestones").npcOf(player);
+  assert.ok(grave);
+  assert.equal(count(f, I.ASHES), 0);
+  await f.connection.dispatch([{ type: "npc_option", index: grave.getIndex(), clickType: 3 }]);
+  ticks(f, 4);
+  assert.deepEqual([count(f, I.GLOWING_FUNGUS), count(f, I.ASHES)], [0, 1]);
+});
+
+test("Death's Office cannot return an intact fungus outside the mine", (t) => {
+  const f = actor(t, { tile: [2794, 4493], items: [...Array(4).fill(I.ABYSSAL_WHIP), I.GLOWING_FUNGUS] });
+  const player = f.player, state = () => {
+    const request = { player };
+    h.PM.emitCustomEvent("gravestones:state", request);
+    return request;
+  };
+  WAYS_OUT.dead(f);
+  h.tick(f);
+  until(f, () => !player.isDyingReturn() && !player.busy(), "respawn", 45);
+  assert.ok(state().grave?.items.some(({ id }) => id === I.GLOWING_FUNGUS));
+  h.PM.emitCustomEvent("gravestones:expire", { player });
+  moveTo(f, [8208, 1606]);
+  const slot = state().office.findIndex((item) => item?.id === I.GLOWING_FUNGUS);
+  assert.ok(slot >= 0);
+  const take = { player, slot, count: 1 };
+  h.PM.emitCustomEvent("gravestones:office-take", take);
+  ticks(f, 2);
+  assert.deepEqual([take.taken, count(f, I.GLOWING_FUNGUS), count(f, I.ASHES)], [1, 0, 1]);
+});
+
+test("the cart takes the fungus in the clicked slot", async (t) => {
+  const f = actor(t, { tile: [2778, 4505], stage: 1, items: [I.GLOWING_FUNGUS, I.GLOWING_FUNGUS] });
+  await f.connection.dispatch([{ type: "inventory_use_on", slot: 1, itemId: I.GLOWING_FUNGUS,
+    target: { kind: "loc", id: 4974, x: 2778, y: 4506 } }]);
+  ticks(f, 3);
+  assert.deepEqual([slotOf(f, I.GLOWING_FUNGUS), count(f, I.GLOWING_FUNGUS), varbit(f, 2395)], [0, 1, 1]);
+});
+
+test("3063 t4513: a full pack cannot hold the fungus", async (t) => {
+  const f = actor(t, { tile: [2794, 4493], stage: 11, items: Array(28).fill(I.BRONZE_DAGGER) });
+  await clickLoc(f, 4933, [2793, 4493]);
+  ticks(f, 3);
+  assert.deepEqual(texts(f), ["You don't have enough inventory space to hold the fungus."]);
+});

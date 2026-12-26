@@ -82,8 +82,10 @@ module.exports = function registerHauntedMineQuest(api) {
   const CHISEL_ITEM_ID = ItemIdentifiers.CHISEL; // 1755
   const TINDERBOX_ITEM_ID = ItemIdentifiers.TINDERBOX; // 590
   const DAMP_TINDERBOX_ITEM_ID = ItemIdentifiers.DAMP_TINDERBOX; // 4073
+  const ASHES_ITEM_ID = ItemIdentifiers.ASHES; // 592
 
   const CART_TUNNEL_OBJECT_IDS = new Set([
+    CacheDefinitions.getLocId("lotr_back_entrance1_inside"), // 15830, the southern tunnel's way out
     ObjectIdentifiers.CART_TUNNEL, // 4913
     ObjectIdentifiers.CART_TUNNEL_2, // 4914
     ObjectIdentifiers.CART_TUNNEL_3, // 4915
@@ -432,6 +434,8 @@ module.exports = function registerHauntedMineQuest(api) {
   const liveCarts = new WeakMap();
   /** The cart run in progress, by player: { here, sink, sunk } (see startPointsPuzzle). */
   const liveRuns = new WeakMap();
+  /** The cart whose fungus the player is asked about, by player: the bit that holds it. */
+  const searchedCart = new WeakMap();
 
   function bits(player) {
     return Number(player.getAttribute(BITS_ATTRIBUTE)) || 0;
@@ -946,10 +950,7 @@ module.exports = function registerHauntedMineQuest(api) {
     }
     if (stepId === A_RECEIVE_FUNGUS) {
       event.handled = true;
-      clearBit(player, BIT_FUNGUS_IN_CART_START);
-      clearBit(player, BIT_FUNGUS_IN_CART_END);
-      sendStateVarps(player);
-      giveItem(player, GLOWING_FUNGUS_ITEM_ID);
+      takeCartFungus(player);
       return;
     }
     // Stage directions: the capture shows neither as a message.
@@ -1018,10 +1019,11 @@ module.exports = function registerHauntedMineQuest(api) {
     const { player, object } = event;
     event.handled = true;
     if (player.getInventory().getFreeSlots() < 1) {
-      player.sendMessage("You don't have enough inventory space to pick the fungus.");
+      player.sendMessage("You don't have enough inventory space to hold the fungus.");
       return;
     }
     player.getInventory().adds(GLOWING_FUNGUS_ITEM_ID, 1);
+    keepFromSunlight(player);
     player.getPacketSender().sendSound(FUNGUS_PICK_SOUND, 1, 0);
     if (object) {
       player.getPacketSender().sendObjectRemoval(object);
@@ -1305,7 +1307,23 @@ module.exports = function registerHauntedMineQuest(api) {
       player.sendMessage("The cart is empty.");
       return;
     }
+    searchedCart.set(player, atEnd ? BIT_FUNGUS_IN_CART_END : BIT_FUNGUS_IN_CART_START);
     talks.play(player, ZEALOT_NPC_ID, { page: PAGE, variant: V_RETRIEVE }, (steps) => steps.filter((step) => step.type === "choice"));
+  }
+
+  /** "Take it.": the fungus of the cart that was searched, if it is still there. */
+  function takeCartFungus(player) {
+    const cart = searchedCart.get(player);
+    searchedCart.delete(player);
+    if (cart === undefined || !hasBit(player, cart)) return;
+    if (player.getInventory().getFreeSlots() < 1) {
+      player.sendMessage("You don't have enough inventory space to take the fungus.");
+      return;
+    }
+    clearBit(player, cart);
+    sendStateVarps(player);
+    player.getInventory().adds(GLOWING_FUNGUS_ITEM_ID, 1);
+    keepFromSunlight(player);
   }
 
   /** The valve's own line for a step id, for a turn that skips the key's line. */
@@ -1410,8 +1428,8 @@ module.exports = function registerHauntedMineQuest(api) {
 
   /**
    * Cart tunnels and the main entrance: crawling in past the cart (4913) is the stage-3 entrance
-   * (the other tunnels leave the stage at 1, as captured); carried fungus crumbles in the daylight
-   * (or the player is refused leaving before cutting a shard); then LocTeleports moves the player.
+   * (the other tunnels leave the stage at 1, as captured), and the player is refused leaving before cutting a
+   * shard; then LocTeleports moves the player, and the daylight does for a carried fungus as they come out.
    */
   function handleCartTunnel(event) {
     const { player, objectId } = event;
@@ -1435,9 +1453,6 @@ module.exports = function registerHauntedMineQuest(api) {
       event.handled = true;
       tell(player, V_LEAVE_BEFORE_SHARD);
     }
-    if (!hasFungus(player)) return;
-    player.getInventory().deleteNumber(GLOWING_FUNGUS_ITEM_ID, 1);
-    talks.play(player, ZEALOT_NPC_ID, { page: PAGE, variant: V_FUNGUS_EXIT });
   }
 
   /** Captured: walking down the stairs (4971) to Treus Dayth's level sets stage 7. */
@@ -1529,7 +1544,9 @@ module.exports = function registerHauntedMineQuest(api) {
     }
     if (hasBit(player, BIT_FUNGUS_IN_CART_START)) return;
     // Captured: the message, begincart_fungus on, and the player turns to the cart.
-    player.getInventory().deleteNumber(GLOWING_FUNGUS_ITEM_ID, 1);
+    const inventory = player.getInventory();
+    if (inventory.getItems()[event.itemSlot]?.getId() !== GLOWING_FUNGUS_ITEM_ID) return;
+    inventory.deleteAtSlot(event.itemSlot, 1);
     setBit(player, BIT_FUNGUS_IN_CART_START);
     sendStateVarps(player);
     if (object) player.setPositionToFace(object.getLocation());
@@ -1563,40 +1580,72 @@ module.exports = function registerHauntedMineQuest(api) {
   // Items
   // ==========================================================================
 
-  /** A dropped glowing fungus crumbles instead of hitting the floor. */
-  function dropFungus(event) {
-    const { player } = event;
-    player.getInventory().deleteNumber(GLOWING_FUNGUS_ITEM_ID, 1);
-    talks.play(player, ZEALOT_NPC_ID, { page: PAGE, variant: V_FUNGUS_DROP });
+  /** Drop, on the fungus clicked. Ours: its ashes stay in the pack, as recorded in the daylight (the Wiki doesn't say where they go). */
+  function dropFungus({ player, slot }) {
+    const inventory = player.getInventory();
+    if (inventory.getItems()[slot]?.getId() !== GLOWING_FUNGUS_ITEM_ID) return;
+    inventory.deleteAtSlot(slot, 1);
+    inventory.adds(ASHES_ITEM_ID, 1);
+    tell(player, V_FUNGUS_DROP);
   }
 
-  /** Teleporting out of the mine with the fungus crumbles it in the sunlight. */
-  function crumbleOnTeleport(event) {
-    const { player, destination } = event;
-    if (!destination || !hasFungus(player)) return;
-    const x = destination.getX?.() ?? destination.x;
-    const y = destination.getY?.() ?? destination.y;
-    if (!Number.isInteger(x) || !Number.isInteger(y) || isInsideMine(x, y)) return;
-    player.getInventory().deleteNumber(GLOWING_FUNGUS_ITEM_ID, 1);
-    talks.play(player, ZEALOT_NPC_ID, { page: PAGE, variant: V_FUNGUS_TELEPORT });
+  /** Every fungus carried crumbles to ashes in the pack, with the page's line for where (recorded on landing outside). */
+  function crumble(player, variant) {
+    const inventory = player.getInventory(), amount = inventory.getAmount(GLOWING_FUNGUS_ITEM_ID);
+    if (amount < 1) return;
+    inventory.deleteNumber(GLOWING_FUNGUS_ITEM_ID, amount);
+    inventory.adds(ASHES_ITEM_ID, amount);
+    tell(player, variant);
   }
 
-  function isInsideMine(x, y) {
-    return (
-      (x >= 2600 && x <= 3020 && y >= 4300 && y <= 4720) ||
-      (x >= 3300 && x <= 3520 && y >= 9500 && y <= 9750) ||
-      (x >= 3340 && x <= 3560 && y >= 3140 && y <= 3310)
-    );
+  function isInsideMine(location) {
+    const x = location.getX(), y = location.getY();
+    // The upper tunnels are in 53_150. The five lower floors occupy 42/43_69..71.
+    return location.getZ() === 0 && ((x >> 6) === 53 && (y >> 6) === 150
+      || x >= 2688 && x < 2816 && y >= 4416 && y < 4608);
+  }
+
+  /** Out of the mine by a teleport, on the tick it lands. */
+  function crumbleOutside({ player }) {
+    if (player && hasFungus(player) && !isInsideMine(player.getLocation())) crumble(player, V_FUNGUS_TELEPORT);
+  }
+
+  /** Out by a cart tunnel, which has a line of its own. */
+  function crumbleAtTunnel({ player, objectId }) {
+    if ((MINE_EXIT_OBJECT_IDS.has(objectId) || CART_TUNNEL_OBJECT_IDS.has(objectId)) && hasFungus(player) && !isInsideMine(player.getLocation())) crumble(player, V_FUNGUS_EXIT);
+  }
+
+  /** Players whose fungus is looked at each tick, for whatever else takes it out of the mine. */
+  const carrying = new WeakSet();
+
+  function keepFromSunlight(player) {
+    if (carrying.has(player)) return;
+    carrying.add(player);
+    const look = () => {
+      crumbleOutside({ player });
+      if (hasFungus(player)) Scenes.later(player, 1, look);
+      else carrying.delete(player);
+    };
+    Scenes.later(player, 1, look);
   }
 
   // ==========================================================================
   // Lifecycle
   // ==========================================================================
 
+  // Bank withdrawals and death reclaims can give the player fungus without a mine click.
+  // Sorted graves restore the original slot directly, bypassing inventory:acquired.
+  function regainFungus({ player, itemId, reason }) {
+    if (itemId !== undefined && itemId !== GLOWING_FUNGUS_ITEM_ID) return;
+    if (reason !== undefined && reason !== "grave-storage") return;
+    if (hasFungus(player)) keepFromSunlight(player);
+  }
+
   function handleLogin({ player }) {
     migrateSave(player);
     refreshQuestList(player);
     sendStateVarps(player);
+    if (hasFungus(player)) keepFromSunlight(player);
   }
 
   /** Death closes the panel; nothing of a cart run may follow it. */
@@ -1753,7 +1802,11 @@ module.exports = function registerHauntedMineQuest(api) {
   api.onNpcInteraction("Zealot", { "Talk-to": talkTo, Pickpocket: pickpocketZealot });
   api.onNpcInteraction("Innocent-looking key", { Take: takeInnocentKey });
   api.onNpcDeath(handleNpcDeath);
-  api.onCanTeleport(crumbleOnTeleport);
+  api.onCustomEvent("inventory:acquired", regainFungus);
+  api.onCustomEvent("bank:withdrawn-items", regainFungus);
+  api.onCustomEvent("persistence:save", regainFungus);
+  api.onCustomEvent("teleport:landed", crumbleOutside);
+  api.onCustomEvent("loc-teleports:arrived", crumbleAtTunnel);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
   settleAtShutdown(api, dampTinderbox);

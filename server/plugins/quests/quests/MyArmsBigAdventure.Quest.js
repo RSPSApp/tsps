@@ -149,6 +149,8 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
   const STAGE_GIANT_ROC = 260;
   const STAGE_SPADE = 270;
   const STAGE_HARVESTED = 280;
+  const STAGE_REPORT = 290;
+  const STAGE_REPORTED = 300;
   const STAGE_REWARDED = 310;
   const STAGE_COMPLETE = 320;
 
@@ -243,14 +245,14 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
   function talkToBurntmeat(event) {
     const { player, npcId } = event;
     if (quest.getStage(player) < STAGE_STARTED && !isQuestComplete(player, "eadgars_ruse")) return false;
-    if (!startTranscript(api, player, npcId, PAGE, selectBurntmeatVariant(player))) return false;
+    if (!startTranscript(api, player, npcId, PAGE, selectBurntmeatVariant(player), undefined, event.npc)) return false;
     return undefined;
   }
 
   function selectBurntmeatVariant(player) {
     const stage = quest.getStage(player);
     if (stage >= STAGE_REWARDED) return "the-rocs-talking-to-burntmeat-again";
-    if (stage >= STAGE_HARVESTED) return "the-rocs-talking-to-burntmeat";
+    if (stage >= STAGE_HARVESTED) return REWARD_VARIANT;
     if (stage >= STAGE_LUMP_GIVEN) return "starting-off-talking-to-burntmeat-after-my-arm-eats-the-goutweedy-lump";
     if (stage >= STAGE_LUMP_OBTAINED) return "starting-off-talking-to-burntmeat-after-obtaining-the-goutweedy-lump";
     if (stage >= STAGE_FETCH_LUMP) return "starting-off-talking-to-burntmeat-after-talking-to-my-arm";
@@ -481,8 +483,9 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
         setDwarfJoke(player, true);
         return;
       case "9QjWHh": // "receive a full inventory of burnt meat"
-        give(player, BURNT_MEAT_ITEM_ID, BURNT_MEAT_REWARD);
-        advanceTo(player, STAGE_REWARDED);
+        event.handled = true;
+        if (quest.getStage(player) !== STAGE_REPORTED) event.end = true;
+        else event.wait = resume => handOverMeat(player, event.npc, resume);
         return;
       case "Q3LdZt":
         event.handled = true;
@@ -528,6 +531,54 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
     ["Thanks, I'll remember", 588],
   ];
 
+  // Normal world 464, rev 243 eb4e408053f84799a9a0ba42c756d1dd, t14979–15014.
+  const REWARD_VARIANT = "the-rocs-talking-to-burntmeat";
+  const REWARD_EXPRESSIONS = [
+    ["We've done it!", 568], ["So now we can", 588], ["Yes, he's got", 568],
+    ["T'ank you so much!", 568], ["So... you mentioned", 554], ["Oh yup", 567],
+    ["LOTS of burnt meat!", 567], ["...", 571], ["See, Burntmeat", 569],
+  ];
+
+  function rewardLine(event) {
+    if (event.playing?.page !== PAGE || event.playing.variant !== REWARD_VARIANT) return;
+    const { player, text } = event;
+    const match = REWARD_EXPRESSIONS.find(([prefix]) => text.startsWith(prefix));
+    if (!match) return;
+    event.expression = match[1];
+    event.text = text === "..." ? " ... " : text.replace("some goutweed", "some<br>goutweed")
+      .replace("his little", "his<br>little").replace("if you not", "if<br>you not")
+      .replace("it been nice", "it<br>been nice").replace("your meal.", "your<br>meal.");
+    if (text.startsWith("Yes, he's got")) event.before = () => advanceTo(player, STAGE_REPORTED);
+  }
+
+  function handOverMeat(player, cook, resume) {
+    const manager = player.getDialogueManager();
+    const waiting = manager.getCurrent();
+    const tile = player.getLocation().clone();
+    player.performAnimation(new Animation(4540));
+    cook?.performAnimation(new Animation(4997));
+    api.core.StatementDialogue.send(player, "", false);
+    TaskManager.submit(new CountdownTask(player, 3, () => {
+      if (!player.isRegistered() || manager.getCurrent() !== waiting) return;
+      if (player.getHitpoints() <= 0 || !player.getLocation().equals(tile) ||
+          quest.getStage(player) !== STAGE_REPORTED) {
+        manager.reset();
+        player.getPacketSender().closeInterface(229);
+        return;
+      }
+      advanceTo(player, STAGE_REWARDED);
+      // t15009: eleven free slots, eighteen separate owner drops.
+      const inventory = player.getInventory();
+      const carried = Math.min(inventory.getFreeSlots(), BURNT_MEAT_REWARD);
+      if (carried) inventory.adds(BURNT_MEAT_ITEM_ID, carried);
+      for (let i = carried; i < BURNT_MEAT_REWARD; i++) {
+        api.core.ItemOnGroundManager.registerLocation(player, new Item(BURNT_MEAT_ITEM_ID, 1),
+          tile.clone(), player.getPrivateArea(), { despawnDelay: 40 });
+      }
+      resume();
+    }));
+  }
+
   function harvestLine(event) {
     if (event.playing?.page !== PAGE || event.playing.variant !== SPADE_VARIANT) return;
     const { player, text } = event;
@@ -537,6 +588,7 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
     event.text = text.replace("help! Burntmeat", "help!<br>Burntmeat")
       .replace("da good news", "da<br>good news").replace("da hard work", "da<br>hard work")
       .replace("you anyfing", "you<br>anyfing");
+    if (text.startsWith("You gotta go back")) event.before = () => advanceTo(player, STAGE_REPORT);
     if (text !== TASTING_LINE) return;
     event.before = () => {
       const arm = trackedNpcs.get(player)?.get("my-arm-planting");
@@ -1475,6 +1527,7 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
   api.onCustomEvent("npc-dialogue:choice", fillMurcailyWork);
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("npc-dialogue:line", harvestLine);
+  api.onCustomEvent("npc-dialogue:line", rewardLine);
   api.onCustomEvent("npc-dialogue:line", fillTranscriptBlanks);
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.onItemOnItem(handleItemOnItem);

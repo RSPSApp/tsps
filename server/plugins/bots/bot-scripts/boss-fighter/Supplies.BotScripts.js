@@ -13,6 +13,11 @@ const BOOSTS = Object.freeze({
   magic: { skill: "magic", potions: ["Battlemage potion", "Super magic potion", "Magic potion"] },
 });
 const RESTORES = Object.freeze(["Prayer potion", "Super restore", "Sanfew serum"]);
+/** What a brew takes off its own attacks, these give back. */
+const REVIVES = Object.freeze(["Super restore", "Sanfew serum"]);
+const BREWS = Object.freeze(["Saradomin brew"]);
+/** Levels under its own from which it drinks for them. */
+const DRAINED_LEVELS = 8;
 const ENERGY = Object.freeze(["Stamina potion", "Super energy potion", "Energy potion"]);
 /** Run energy (percent) below which it drinks for more, and from which running is worth switching on again. */
 const TIRED_ENERGY = 20;
@@ -162,9 +167,15 @@ function dressFor(sdk, style) {
 const STANCES = Object.freeze(["aggressive", "accurate", "controlled", "defensive"]);
 const ATTACK_TYPES = Object.freeze(["stab", "slash", "crush"]);
 
-/** Sets a melee weapon to the style the boss (by name or id) defends worst against, by its wiki page and the player's own bonuses; true when it clicked. */
+/** Sets a melee weapon to the style the boss (by name or id) defends worst against, by its wiki page and the player's own bonuses, and what shoots to rapid; true when it clicked. */
 function pickStyle(sdk, npc) {
   const { slot, styles } = sdk.client.queries.getCombatStyle();
+  // What shoots, shoots fastest with its rapid (aggressive) style.
+  const rapid = styles.every(({ attack }) => attack === "ranged") && styles.find(({ stance }) => stance === "aggressive");
+  if (rapid) {
+    if (rapid.slot !== slot) sdk.client.write.setCombatStyle(rapid.slot);
+    return rapid.slot !== slot;
+  }
   const melee = styles.filter((style) => ATTACK_TYPES.includes(style.attack));
   const defence = sdk.data.db.monsters({ npc })[0]?.bonuses?.defence;
   if (!defence || melee.length < styles.length || melee.length < 2) return false;

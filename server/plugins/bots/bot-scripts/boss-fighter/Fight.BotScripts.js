@@ -611,7 +611,7 @@ function turn(ctx, onMap, skill, random = Math.random) {
   const drank = Supplies.curePoison(sdk) || (boss.dragonfire && !visit.leaving && Supplies.antifire(sdk, state, tick)) || (fighting && Supplies.restorePrayer(sdk)) || (!visit.leaving && Supplies.keepRunning(sdk));
   if (!drank && !resting && skill.boosts) Supplies.boost(sdk, own);
   const dressing = !!form && !visit.leaving && Supplies.dressFor(sdk, form.style);
-  if (main && !dressing && own === "melee" && skill.picksStyle && clickDue(visit, "style", tick, STYLE_TICKS)) Supplies.pickStyle(sdk, main.id);
+  if (main && !dressing && own !== "magic" && skill.picksStyle && clickDue(visit, "style", tick, STYLE_TICKS)) Supplies.pickStyle(sdk, main.id);
   if (main && isBound(sdk, visit, boss, tick)) {
     write.walk(me.x + (me.x > main.x ? 1 : -1), me.y, true);
     return;
@@ -786,4 +786,4 @@ function turn(ctx, onMap, skill, random = Math.random) {
 /** Outside: every prayer the fight used goes off. */
 const rest = (ctx) => Prayers.allOff(ctx.sdk, ctx.state);
 
-module.exports = { leavesBelow, DONE, pray, clickDue, clickExit, TAKEN, CANNOT_HURT, NO_HARM, NOT_ITS_TASK, KILLED, turn, lairOf, rest, inLair, beaten, newVisit, attackDue, reasonToLeave, wantsLoot, look, nextOfSquad, LOOT_LANDS_TICKS, loot, placed };
+module.exports = { leavesBelow, DONE, pray, clickDue, clickExit, TAKEN, CANNOT_HURT, NO_HARM, NOT_ITS_TASK, KILLED, turn, lairOf, rest, inLair, beaten, newVisit, attackDue, reasonToLeave, wantsLoot, look, nextOfSquad, LOOT_LANDS_TICKS, loot, placed, STYLE_TICKS };

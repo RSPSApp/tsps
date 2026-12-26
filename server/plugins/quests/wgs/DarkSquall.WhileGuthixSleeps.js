@@ -172,7 +172,7 @@ module.exports=function registerDarkSquall({api,stage,advance,held,give,val,play
   if(KINSHRA.includes(npc.getId()))guards.delete(npc);
   const p=killer?.isPlayer?.()?killer.getAsPlayer():null;if(!p||!KNIGHTS.includes(npc.getId())||!active(p)||stage(p)<490||stage(p)>=900)return;
   let bit=ELITE.findIndex((_,i)=>!(val(p,ARMOUR_ATTRIBUTE)&(1<<i)));if(bit<0)bit=Math.floor(Math.random()*3);
-  p.setAttribute(ARMOUR_ATTRIBUTE,val(p,ARMOUR_ATTRIBUTE)|(1<<bit));ItemOnGroundManager.registerLocation(p,new Item(ELITE[bit],1),npc.getLocation().clone());
+  p.setAttribute(ARMOUR_ATTRIBUTE,val(p,ARMOUR_ATTRIBUTE)|(1<<bit));ItemOnGroundManager.registerLocation(p,new Item(ELITE[bit],1),npc.getLocation().clone(),npc.getPrivateArea());
  }
  function modifyHit({npc,hit}){
   if(!KINSHRA.includes(npc.getId())||!(npc.getArea() instanceof CatacombsArea)||!hit.getAttacker().isPlayer())return;

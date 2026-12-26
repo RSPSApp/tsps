@@ -5323,7 +5323,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     setAwowogeiBits(player, AWOWOGEI_SNAKE_FOUND);
     const { ItemOnGroundManager, Item } = api.core;
     const at = event.npc?.getLocation?.() ?? player.getLocation();
-    ItemOnGroundManager.registerLocation(player, new Item(ItemIdentifiers.SNAKE_CORPSE, 1), at);
+    ItemOnGroundManager.registerLocation(player, new Item(ItemIdentifiers.SNAKE_CORPSE, 1), at, event.npc?.getPrivateArea?.());
   }
 
   /** The drop table's "Always" corpse is the one handleBigSnakeDeath gives; left in, a kill drops two (#8321). */

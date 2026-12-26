@@ -476,11 +476,11 @@ module.exports = function registerANightAtTheTheatre(api) {
     return true;
   }
   function hesporiDefeated({ player }) { if (stage(player) === 41) advance(player, 44); }
-  function npcDeath({ killer: player, npcId, location }) {
+  function npcDeath({ killer: player, npc, npcId, location }) {
     if (!player || stage(player) < 10 || stage(player) >= 14 || location.x < 3660 || location.x > 3700 || location.y < 9600 || location.y > 9660) return;
     // 1695 tick 9718: the key is an untradeable drop on the vyrewatch's tile, picked up at 9720.
     if (!CRYPT_VYRES.includes(npcId) || held(player, I.CRYPT_KEY) || value(player, GATE_ATTRIBUTE)) return;
-    api.core.ItemOnGroundManager.registerLocation(player, new api.core.Item(I.CRYPT_KEY, 1), new Location(location.x, location.y, location.z ?? 0));
+    api.core.ItemOnGroundManager.registerLocation(player, new api.core.Item(I.CRYPT_KEY, 1), new Location(location.x, location.y, location.z ?? 0), npc?.getPrivateArea?.());
     // Its "<col=ef1020>Untradeable drop: Crypt key</col>" follows on the same tick: the loot
     // notification (ValueWarnings), which the drop table never hears for this scripted drop.
     api.emitCustomEvent("drops:received", { player, source: PAGE, drops: [{ itemId: I.CRYPT_KEY, amount: 1 }] });

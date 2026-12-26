@@ -695,6 +695,29 @@ test("one ball a player (4df t1037, cc7 t18558), and none after the quest", asyn
   assert.deepEqual([count(done, BALL), texts(done).at(-1)], [0, "Another ball! The witch must have found another one. You decide to leave this one here."]);
 });
 
+test("with the shed's own ball gone, the wolf's lies on its crate in the open world, also for a player who has gone into an instance", async (t) => {
+  for (const gone of [false, true]) {
+    const f = await shed(t);
+    for (let i = 0; i < 3; i++) { kill(experiment(f)); go(f); }
+    const wolf = experiment(f);
+    wolf.getMovementQueue().setBlockMovement(true);
+    for (const pile of [...core.World.getItems()].filter((ground) => ground.getItem().getId() === BALL)) core.ItemOnGroundManager.deregister(pile);
+    go(f, 4);
+    wolf.getCombat().addDamage(f.player, 51);
+    kill(wolf);
+    go(f, 2);
+    const room = gone ? new core.PrivateArea([new core.Boundary(BALL_TILE[0] - 20, BALL_TILE[0] + 20, BALL_TILE[1] - 20, BALL_TILE[1] + 20, 0)]) : null;
+    room?.enter(f.player);
+    until(f, () => stage(f) === 6, "the end", 9);
+    const balls = [...core.World.getItems()].filter((ground) => ground.getItem().getId() === BALL && ground.getOwner() === f.player.getUsername());
+    assert.equal(balls.length, 1, "one ball");
+    assert.ok(balls[0].getPrivateArea() === null, gone ? "gone" : "there");
+    assert.ok(balls[0].getPosition().equals(new core.Location(...BALL_TILE, 0)));
+    assert.ok(f.player.getPrivateArea() === room, "still in there");
+    room?.leave(f.player, false);
+  }
+});
+
 const graves = (f) => { const held = { player: f.player, grave: null, office: [] }; h.PM.emitCustomEvent("gravestones:state", held); return held; };
 /** A death that puts it in a gravestone: the three whips are worth more, and those are what a death keeps. */
 function dieWith(f, id) {

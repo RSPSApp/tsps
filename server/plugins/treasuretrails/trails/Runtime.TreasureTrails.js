@@ -781,7 +781,7 @@ function killDrop({ killer, npc, npcId }) {
   if (!trail) return;
   const next = nextItem(trail, Math.random, killer);
   killer.getInventory().deleteAtSlot(trail.slot, 1);
-  core.ItemOnGroundManager.registerLocation(killer, next.item, npc.getLocation().clone());
+  core.ItemOnGroundManager.registerLocation(killer, next.item, npc.getLocation().clone(), npc.getPrivateArea() && killer.getPrivateArea());
   // As live captures show it.
   killer.sendMessage("<col=ff0000>You spot a new clue falling to the floor.</col>");
 }

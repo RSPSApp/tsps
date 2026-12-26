@@ -1486,22 +1486,31 @@ function dropFor(player, npc, npcId, location, damagers = [], killer = player) {
   pluginApi.emitCustomEvent("npc-drops:generated", event);
   if (event.handled) return drops.length;
   // Where the loot lands; a boss whose body is out of reach (Zulrah) moves it under the killer,
-  // and `public` gives it to everyone at once (the Chambers of Xeric). `area` is the instance it lies in, the
-  // killer's own unless answered; null is the open world (a kill that finishes after its player has left). `exit` is
+  // and `public` gives it to everyone at once (the Chambers of Xeric). `area` is the instance it lies in, unless
+  // answered see groundArea; null is the open world (a kill that finishes after its player has left). `exit` is
   // where loot in an instance goes if that instance closes within EXIT_TICKS. `lostWithDeath`: loot that belongs in the
   // room a player died in with the NPC, and nowhere else.
   const where = { player, npc, npcId, location, public: false, area: undefined, exit: undefined, lostWithDeath: false };
   pluginApi.emitCustomEvent("npc-drops:location", where);
-  landing(player, npc, npcId, drops, where);
+  const area = groundArea(npc, where.area);
+  landing(player, npc, npcId, drops, { location: where.location, area });
   const landed = [];
   const items = lostInDeath(where) ? []
-    : placeDrops(player, drops, where.location, where.public === true ? { public: true } : {}, where.area, landed);
+    : placeDrops(player, drops, where.location, where.public === true ? { public: true } : {}, area, landed);
   markLanded(landed, where);
   reportLoot(player, npcId, drops);
   // After every `npc-drops:generated` listener ran and the loot lies on the ground: `items` are the placed piles,
   // for a plugin that takes them through the ground pickup path (the League minion's auto-loot).
   pluginApi.emitCustomEvent("npc-drops:placed", { player, npc, npcId, drops, items });
   return drops.length;
+}
+
+/**
+ * The instance a kill's loot lies in when nobody answered an `area`: a monster of the open world leaves it there, also
+ * for a killer who has gone into an instance since (their house); else the killer's own (undefined).
+ */
+function groundArea(npc, area) {
+  return area === undefined && npc?.getPrivateArea?.() === null ? null : area;
 }
 
 /**
@@ -1715,8 +1724,9 @@ function groundOptions(event) {
 function placeRolled({ player, drops, location, area, exit, lostWithDeath, npc, npcId }) {
   const landed = [];
   const killed = npcId ?? npc?.getId?.();
-  if (Number.isInteger(killed)) landing(player, npc ?? null, killed, drops, { location, area });
-  if (!lostInDeath({ player, npc, area, exit, lostWithDeath })) placeDrops(player, drops, location, {}, area, landed);
+  const ground = groundArea(npc, area);
+  if (Number.isInteger(killed)) landing(player, npc ?? null, killed, drops, { location, area: ground });
+  if (!lostInDeath({ player, npc, area, exit, lostWithDeath })) placeDrops(player, drops, location, {}, ground, landed);
   markLanded(landed, { exit, lostWithDeath });
   if (Number.isInteger(npcId)) reportLoot(player, npcId, drops);
 }

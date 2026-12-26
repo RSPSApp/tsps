@@ -419,8 +419,10 @@ copy of the chamber, with its own gate out (49891, Escape); there is no copy her
   (1694 has "accidently", in `e00a19`). The same runs pass a pool's thin edge
   (5826) and a loose puddle (1694, tick 4044; 5916) with nothing said. **Ours:** which of the edges they don't
   pass count: those that cover more than half their tile; a Ctrl-click's run ends as well.
-- **Left out:** the dungeon's gas jets, which hurt whoever stands in one (1694, tick 3989: 19). That is the only
-  recorded hit, and the Wiki gives no damage.
+- **The gas jets** (`areas/poisonwastedungeon/GasJets.PoisonWasteDungeon.js`): every 15 ticks they all blow for three
+  ticks, and whoever stood on one as it blew gets "A jet of hot and sulphurous gas blasts into your face!", says
+  "Ouch!" and takes 19 (1694, ticks 3929-4067; the Wiki has them hurting players). **Ours:** 19 every time, the
+  only recorded hit (the Wiki gives no damage); the cycle's phase; somebody teleported onto a jet still blowing (it blocks its tile) is hit too, once a burst.
 - **Leagues:** the dungeon and its creatures are Kandarin's (Wiki), so masters give the task with that area.
   The Poison Waste above, where the entrance is, is Tirannwn's (Wiki): getting there on foot needs both.
 

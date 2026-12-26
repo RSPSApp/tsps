@@ -10,7 +10,11 @@
  * The tar is the map's: ground decoration laid as pools with edges, all on plane 1. The edge that covers a quarter of its
  * tile doesn't count (2325d95e, tick 5826), nor do the loose puddles (102: ticks 4044 and 5916). Ours: the other edges that
  * cover less than half of theirs don't count either, and those that cover more do.
+ *
+ * The gas jets blow in a cycle and hurt whoever stands on one: poisonwastedungeon/GasJets.PoisonWasteDungeon.js.
  */
+const GasJets = require("./poisonwastedungeon/GasJets.PoisonWasteDungeon");
+
 const GROUND_DECORATION = 22;
 /** The pools' middle and the edges over more than half a tile; not 49792, 49795, 49796, 49799 or the puddles 49801-49804. */
 const TAR = new Set([49789, 49790, 49791, 49793, 49794, 49797, 49798, 49800]);
@@ -64,6 +68,10 @@ function tarArea() {
       return "Poison Waste Dungeon";
     }
 
+    postEnter(mobile) {
+      if (mobile.isPlayer()) GasJets.start(this, SQUARES);
+    }
+
     process(mobile) {
       if (mobile.isPlayer() && ranOverTar(mobile.getAsPlayer())) stickSoon(mobile.getAsPlayer());
     }
@@ -77,10 +85,11 @@ function bindCore(api) {
 
 module.exports = {
   name: "PoisonWasteDungeon",
-  description: "The Poison Waste Dungeon's sticky tar: running over it switches run off.",
+  description: "The Poison Waste Dungeon's sticky tar, which switches run off, and its gas jets, which hurt whoever stands on one as they blow.",
   members: true,
   register(api) {
     bindCore(api);
+    GasJets.attach(api);
     api.registerArea(tarArea());
   },
 };

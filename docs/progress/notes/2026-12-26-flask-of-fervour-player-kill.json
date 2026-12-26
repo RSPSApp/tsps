@@ -1,0 +1,9 @@
+{
+  "item": "Leagues/Relics",
+  "note": "2026-12-26, branch fix/flask-explosion-kill-credit: a player killed by a Flask of Fervour explosion is the flask owner's kill (Wilderness kills and deaths, killstreak, the league's players killed), where the death had no killer before unless its owner had already hurt them. An explosion counts for as many hitpoints as it takes, so one that a flask's own shield or a phoenix necklace stops counts nothing. The dead player's items go to a grave as before, as every Wilderness death does in this league. Whose kill it is on live isn't sourced: the Wiki gives the damage only. Checked by server/tests/league-relic-combat-credit.test.cjs.",
+  "implementedIn": [
+    "server/src/main/typescript/elvarg/game/entity/impl/Mobile.ts",
+    "server/src/main/typescript/elvarg/game/content/combat/hit/HitDamage.ts",
+    "server/tests/league-relic-combat-credit.test.cjs"
+  ]
+}

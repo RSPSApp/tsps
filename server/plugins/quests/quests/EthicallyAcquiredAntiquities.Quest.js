@@ -345,7 +345,8 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
   };
 
   const VISITOR_QUESTION_LINE = "I was wondering if you'd seen anything unusual around the museum lately?";
-  const VISITOR_NO_LEAD_LINES = new Set(["No, I don't think so...", "Oh... Sorry, but I don't think I can be much help."]);
+  // The varbit comes with the player's thanks after "No, I don't think so...", and with the visitor's own "Oh... Sorry" line.
+  const VISITOR_NO_LEAD_LINES = new Set(["That's a shame. Well, thanks for your help.", "Oh... Sorry, but I don't think I can be much help."]);
   const HERMINIUS_STARTED_LINE = "Perhaps you'll have better luck though. Maybe you could have a look around for any sort of clues and see if you can find anything wrong.";
   const DISPLAY_AGAIN_LINE = "I don't think I'm going to find much more just lying around... Maybe I should try asking if anyone nearby saw anything.";
   const REGULUS_LEAD_LINE = "Yes, I thought it was quite strange. I told him no, and he made his way east, towards the Cothon.";
@@ -355,7 +356,7 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
   const ARTIMA_REPAIRED_LINE = "There we have it! They might not look the prettiest, but they'll be sturdy enough for the job at least.";
   const CREW_PORT_SARIM_LINE = "Well, we explained how it does work and he then asked us to take him to Port Sarim...";
   const SARIM_RUNES_LINE = "Wandered up north, I think. Said something about trying to get hold of some runes.";
-  const HAIG_DENIAL_LINE = "What awful news! I'm not sure I can help you with that, though...";
+  const HAIG_DOUBTED_LINE = "Okay, if you say so..."; // the player's, to his "What awful news!..."
   const HAIG_CONFRONTED_LINE = "Ah...";
   const HAIG_RETURN_LINE = "Okay... I'll have it sent back at once.";
 
@@ -659,7 +660,7 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
       return;
     }
     if (npcId === HAIG_NPC_ID) {
-      if (stage === STAGE_HAIG) at(HAIG_DENIAL_LINE, () => advanceStage(player, STAGE_STOREROOM));
+      if (stage === STAGE_HAIG) at(HAIG_DOUBTED_LINE, () => advanceStage(player, STAGE_STOREROOM));
       if (stage >= STAGE_CONFRONT && stage < STAGE_CUTSCENE && text === HAIG_CONFRONTED_LINE) {
         event.after = () => beginInterrogation(player);
       }

@@ -320,7 +320,7 @@ test('fresh stage 0 follows the mandatory route to the final hand-in and the cac
   h.attrs.set('quest.ethically_acquired_antiquities.informant', 'citizen');
   assert.equal(h.namedNpc('Academic', 'Talk-to', { npcId: 13298 }), true);
   assert.equal(h.lastTranscript().variant, 'clues-in-civitas-illa-fortis-talking-to-an-academic-citizen-or-tourist-that-didn-t-see-anything');
-  h.line(13298, "No, I don't think so...");
+  h.line(13298, "That's a shame. Well, thanks for your help.");
   assert.equal(h.attrs.get('quest.ethically_acquired_antiquities.flags') & (1 << 4), 1 << 4);
   assert.equal(h.quest.getStage(p), STAGE.clue);
   assert.equal(h.namedNpc('Citizen', 'Talk-to', { npcId: 11533 }), true);
@@ -402,7 +402,7 @@ test('fresh stage 0 follows the mandatory route to the final hand-in and the cac
   h.setLocation(3257, 3449);
   assert.equal(h.namedNpc('Curator Haig Halen', 'Talk-to', { npcId: npcs.CURATOR_HAIG_HALEN }), true);
   assert.equal(h.lastTranscript().variant, 'in-varrock-museum-talking-to-curtor-haig-halen');
-  h.line(npcs.CURATOR_HAIG_HALEN, "What awful news! I'm not sure I can help you with that, though...");
+  h.line(npcs.CURATOR_HAIG_HALEN, "Okay, if you say so...");
   assert.equal(h.quest.getStage(p), STAGE.storeroom);
   assert.equal(h.namedNpc('Curator Haig Halen', 'Pickpocket', { npcId: npcs.CURATOR_HAIG_HALEN }), true);
   assert.equal(h.inventory.get(ids.STOREROOM_KEY_3), 1);

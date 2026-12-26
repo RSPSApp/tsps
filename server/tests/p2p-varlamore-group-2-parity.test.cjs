@@ -289,7 +289,7 @@ test('EAA crate shield and repeat hand-outs show object boxes, not chat (rsprox 
 test('EAA visitors: any museum Citizen/Tourist/Academic answers by kind; the informant alone moves the quest to 8', () => {
   const { h, p } = eaa(); at(p, 1712, 3162); h.quest.setStage(p, 6); p.attrs.set('quest.ethically_acquired_antiquities.informant', 'citizen');
   talkName(h, p, 'Tourist', N.TOURIST); assert.equal(p.text, 'Hello there.'); p.manager.advance(); assert.equal(p.text, 'Hi! Can I help you?');
-  h.continueUntil(p, () => /^(No, I don't think so|Oh\.\.\. Sorry)/.test(p.text));
+  h.continueUntil(p, () => /^(That's a shame|Oh\.\.\. Sorry)/.test(p.text));
   assert.equal(p.varbits.get(11197), 1); assert.equal(h.quest.getStage(p), 6);
   h.continueUntil(p, () => !p.manager.getCurrent());
   talkName(h, p, 'Citizen', 13200); p.manager.advance(); assert.equal(p.text, 'Nilsal! Can I help you?');
@@ -354,7 +354,8 @@ test("EAA Betty's notes open interface 291 and the Varrock storeroom runs pickpo
   p.manager.reset(); at(p, 3258, 3449);
   const haig = h.namedNpcs.get('Curator Haig Halen');
   haig['Talk-to']({ player: p, npcId: N.CURATOR_HAIG_HALEN }); continueToMenu(h, p); h.choose(p, "I'm looking for Xerna's Diadem.");
-  h.continueUntil(p, () => p.text.startsWith('What awful news')); assert.equal(h.quest.getStage(p), 24);
+  h.continueUntil(p, () => p.text.startsWith('What awful news')); assert.equal(h.quest.getStage(p), 22);
+  p.manager.advance(); assert.equal(p.text, 'Okay, if you say so...'); assert.equal(h.quest.getStage(p), 24);
   h.continueUntil(p, () => !p.manager.getCurrent());
   haig.Pickpocket({ player: p, npcId: N.CURATOR_HAIG_HALEN }); assert.equal(p.items.get(I.STOREROOM_KEY_3), 1);
   assert.deepEqual(p.animations, [881]); assert.match(p.text, /steal a key/); assert.equal(h.quest.getStage(p), 24, 'pickpocketing does not advance the stage');

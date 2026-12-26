@@ -38,3 +38,28 @@ test("A t1436, B t26766, N t7870: the scroll shows the diadem at zoom 400 and [7
   assert.deepEqual(texts.slice(first, first + 4), ["1 Quest Point", "6,000 Thieving XP", "5,000 Coins", ""]);
   assert.equal(count(f, E.COINS), 5000);
 });
+
+test("A t323, B t25710, N t7165: 'No, I don't think so...' counts as asked with the player's thanks; A t348, B t25730, N t7185: 'Oh... Sorry' on the visitor's line", async (t) => {
+  const random = Math.random;
+  t.after(() => { Math.random = random; });
+  for (const [draw, line, before] of [[0, "That's a shame. Well, thanks for your help.", "No, I don't think so..."], [0.99, "Oh... Sorry, but I don't think I can be much help.", "I'm looking into the missing diadem display."]]) {
+    const f = actor(t, { stage: 6, at: at(E.ACADEMIC), attributes: { [ATTR("informant")]: "tourist" } });
+    Math.random = () => draw;
+    await talkTo(f, E.ACADEMIC);
+    await until(f, says(before));
+    Math.random = random;
+    assert.deepEqual(sets(f, VB.ACADEMIC), []);
+    assert.equal(await next(f), line);
+    assert.deepEqual(sets(f, VB.ACADEMIC), [1]);
+    assert.equal(h.stage(f), 6);
+  }
+});
+
+test("A t945, B t26387, N t7600: Haig's stage 24 comes with the player's 'Okay, if you say so...', not with his denial", async (t) => {
+  const f = actor(t, { stage: 22, at: at(E.HAIG) });
+  await talkTo(f, E.HAIG);
+  await until(f, says("What awful news!"), ["I'm looking for Xerna's Diadem."]);
+  assert.equal(h.stage(f), 22);
+  assert.equal(await next(f), "Okay, if you say so...");
+  assert.deepEqual([h.stage(f), sets(f, VB.STAGE)], [24, [24]]);
+});

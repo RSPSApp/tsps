@@ -108,7 +108,8 @@ async function scenario(t, setup = {}) {
   player.setRegistered(true);
   applySetup(player, plan, core);
   WeaponInterfaceManager.assign(player);
-  player.setArea(AreaManager.get(player.getLocation()));
+  // Into the area it starts in, as a login enters it.
+  AreaManager.process(player);
   core.attachBotInput(player);
 
   const createSdk = ({ execution }) => {

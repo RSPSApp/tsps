@@ -9296,6 +9296,7 @@
             "server/plugins/objects/Pickable.plugin.js"
           ],
           "devNotes": [
+            "Rev 241 normal world https://rsprox.com/recordings/c221acf6f68b47eb96e6a98193df3e39/?from=1522&to=1526#t1524 shows completion model 1891 at zoom 400, position (78, 128), jingle 152 for 6325 ms. Title and reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Fully implemented in CooksAssistant.plugin.js: registerQuest key cooks_assistant, varp 29, start hook, variant selector/condition answers and the hand-in loop (HAND_IN_CONDITION_IDS).",
             "Collection is delegated - milk to DairyCow.plugin.js, flour to Windmill.plugin.js, egg to Pickable.plugin.js/ground spawns; the plugin only owns branching and hand-in.",
             "Verified path: talk to Cook, gather, hand in; refreshQuestList on login. No known gaps for the base quest.",
@@ -13212,6 +13213,7 @@
             "server/plugins/quests/QuestRuntime.js"
           ],
           "devNotes": [
+            "Rev 241 normal world https://rsprox.com/recordings/d197c6b7bed8405f839e1481e466a95e/?from=1797&to=1801#t1799 shows completion model 288 at zoom 400, position (78, 128), jingle 153 for 9955 ms. Title and reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Fully implemented in GoblinDiplomacy.plugin.js: registerQuest key goblin_diplomacy, varp 2378, variant selector for orange/blue/brown and Grubfoot, hand-in condition ids.",
             "Dyes come from Aggie/the dye system and the gold bar is the reward item; mail crates are object interactions.",
             "No known gaps for the base quest.",
@@ -19153,6 +19155,7 @@
             "server/plugins/quests/QuestRuntime.js"
           ],
           "devNotes": [
+            "Rev 241 normal world https://rsprox.com/recordings/b63de824bdba4e69aa92d65753388aa8/?from=2655&to=2659#t2657 shows completion model 553 at zoom 400, position (78, 128), jingle 152 for 6325 ms. Title and reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Fully implemented in RestlessGhost.plugin.js: registerQuest key the_restless_ghost, varp 107, amulet hand-over/give-back and the coffin/skull-altar object swaps.",
             "The ghost and skeleton NPCs and the graveyard coffin placement are server content spawned separately; the plugin owns branching and item state.",
             "Gaps noted: no lost-skull line for Aereck, no post-quest ghost refusal variant, and the bank/Death's Office storage check always reads \"not stored\".",
@@ -20599,6 +20602,7 @@
             "server/plugins/quests/QuestRuntime.js"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/f3fc927e934042eeafca730c6555ffa7/?from=566&to=570#t568 shows completion model 11165 at zoom 400, position (78, 124), jingle 154 for 5869 ms. Title and reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Fully implemented in ShieldOfArrav.plugin.js: registerQuest key shield_of_arrav, varp 145, gang choice/attribute (GANG_ATTRIBUTE), the two task paths and certificate combine/exchange.",
             "Gaps: Curator Haig Halen (5214) is indexed but not against the page, so the curator branch is not selectable without a shared-data fix; reference ids 6203/5211 are absent from the index (4242/4243/14137 handled).",
             "Book reading, item-on-player certificate exchange and the hideout door crossing are all handled; stage 5 is intentionally unused.",
@@ -21097,6 +21101,7 @@
             "server/plugins/quests/QuestRuntime.js"
           ],
           "devNotes": [
+            "Rev 241 normal world https://rsprox.com/recordings/d0d49b036f294dd896da637d77e4861c/?from=1257&to=1261#t1259 shows completion model 221 at zoom 400, position (78, 128), jingle 154 for 5869 ms. Title and reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Fully implemented in WitchsPotion.plugin.js: registerQuest key witchs_potion, varp 67, the four-ingredient condition answers and the cauldron drink completion.",
             "Rat tails drop from the RAT_NPC_IDS set; eye of newt/onion/burnt meat sourcing is world content not owned by the plugin.",
             "No known gaps in the quest logic; the missing-world-content note (onion spawn / eye-of-newt shop) is a separate shops/spawns task.",
@@ -21261,6 +21266,7 @@
             "server/plugins/quests/QuestRuntime.js"
           ],
           "devNotes": [
+            "Rev 241 normal world https://rsprox.com/recordings/68af9cfd89fc42c7ba5ec91a8eedd215/?from=3715&to=3719#t3717 shows completion model 23071 at zoom 400, position (78, 128), jingle 154 for 5869 ms. Title and reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "PR #447 (bf3c8efb): ported in server/plugins/quests/quests/XMarksTheSpot.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "No plugin exists; greenfield. Model the short travel/delivery flow on RuneMysteries.plugin.js.",
             "Transcript page is \"X Marks the Spot\"; Veos also starts Client of Kourend and Pandemonium, so keep his per-quest variants disjoint by stage.",
@@ -53085,6 +53091,7 @@
             "server/tests/fremennik-isles-window-tax.test.cjs"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/41540016e140460593ad99f3313e1091/?from=8142&to=8146#t8144 shows completion model 10828 at zoom 400, position (78, 125), jingle 152 for 6325 ms. Title and reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Synced with tsps main e811aff0c (15 October 2026): Registered quest stages, transcript dialogue handlers, world objectives, journal and once-only completion rewards are implemented in the current quest module.",
             "Quest objectives remain partial where the module documents substituted puzzles, travel, followers or encounters; completion alone is not treated as full OSRS equivalence.",
             "Documented implementation limits: - King Sorvott, Mawnis, Kjedelig and Trogen are played through this plugin's own Talk-to interception because their quest variants are not indexed to their NPC ids; their post-quest own-page dialogues still play when this plugin returns no variant (indexed NPCs only). - The window/beard tax's number-entry step is absent, so the \"right amount\" condition is answered true and the too low/high ones false. - The tax bag is tracked in the persisted \"quest.the_fremennik_isles.tax\" attribute and mirrored onto the 5 cache tax bag items (0/10k/20k/29k thresholds); its Check option prints the exact wiki line. - Thorkel's alternative ore hand-in (starting-off-ore-delivery-talking-to- thorkel) is not wired to consume ore; the King's hand-in is the path. - The Ice Troll King (5822) has no spawn in npc-spawns.json: he, his lair's copy, his corpse and his head are server/plugins/quests/fremennikisles/King.FremennikIsles.js (2026-12-22 note). - The stump shield recipe enforces current Woodcutting level 56 (the shop path does not need it); rope spinning enforces Crafting 30 with a system message. The chest, splitting, curing and shield-making steps use short system messages where the wiki transcript has no line. - The weapon/shield \"hands free\" check follows Cold War: WEAPON_SLOT and SHIELD_SLOT empty. ponytail: the tax input step is approximated as above; the upgrade path is the real interface if that is ever added.",
@@ -56224,6 +56231,7 @@
             "server/tests/poison-waste-tar.test.cjs"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/2325d95e5ef64b31aebeca3c6ba4ca78/?from=6601&to=6605#t6603 shows completion model 28577 at zoom 400, position (78, 128), jingle 152 for 6325 ms. Title and reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "PR #447 (bf3c8efb): ported in server/plugins/quests/quests/PathOfGlouphrie.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "Missing entirely: status is todo and no ThePathOfGlouphrie.plugin.js exists. Model the file on DragonSlayer.plugin.js and GoblinDiplomacy.plugin.js.",
             "Transcript page \"The Path of Glouphrie\" is present in server/data/definitions/npc-dialogues.json (34 variants, first \"the-king-s-little-dumpling-talking-to-king-bolren\"); npc-dialogue-index.json keys each cache npc id to that page/variant, so selectVariant must branch on npcId + quest stage.",

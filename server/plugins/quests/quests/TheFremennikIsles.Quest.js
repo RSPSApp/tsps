@@ -2124,6 +2124,18 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     varbitValue: stageWire,
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
+    completionJingleId: 152,
+    completionJingleLengthMs: 6325,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 125],
+    rewardText: [
+      "1 Quest Point",
+      "10,000 Woodcutting XP",
+      "5,000 Crafting XP",
+      "5,000 Construction XP",
+      "The Helm of Neitiznot",
+      "2 lots of 10,000 Combat XP",
+    ],
     questPoints: 1,
     xpRewards: [
       { skillId: Skill.CONSTRUCTION.getIndex(), amount: 5000, label: "Construction" },

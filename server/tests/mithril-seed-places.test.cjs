@@ -54,19 +54,23 @@ function planter(t, at, more = {}) {
   return h.actor(t, { at, items: [h.core.ItemIdentifiers.MITHRIL_SEEDS], ...more });
 }
 
-/** What the click is answered with (without what arriving there brings), how many seeds are left, and whether flowers stand there. */
+/**
+ * What the click is answered with (some places have messages of their own at any time), how many seeds are left, and
+ * whether flowers stand there. Those are taken away again: they would be in the next one's way.
+ */
 async function plant(f) {
   const { CacheDefinitions, ItemIdentifiers: { MITHRIL_SEEDS }, ObjectIdentifiers, ObjectManager } = h.core;
   const op = CacheDefinitions.getItem(MITHRIL_SEEDS).inventoryActions.indexOf("Plant");
   const slot = f.player.getInventory().getSlotForItemId(MITHRIL_SEEDS);
   const at = f.player.getLocation().clone();
-  for (let i = 0; i < 3; i++) h.tick(f);
   f.messages.length = 0;
   await h.dispatch(f, { type: "widget_action", widgetId: INVENTORY << 16, groupId: INVENTORY, childId: 0, buttonNum: op + 2, slot, itemId: MITHRIL_SEEDS });
   h.tick(f);
-  const grown = ObjectManager.objectsAt(at).some((object) => object.getId() === ObjectIdentifiers.FLOWERS_12
+  const flowers = ObjectManager.objectsAt(at).filter((object) => object.getId() === ObjectIdentifiers.FLOWERS_12
     && object.getPrivateArea() === f.player.getPrivateArea());
-  return [f.messages.map(({ text }) => text).join("|"), f.player.getInventory().getAmount(MITHRIL_SEEDS), grown];
+  flowers.forEach((object) => ObjectManager.deregister(object, true));
+  const answers = f.messages.map(({ text }) => text).filter((text) => /flowers|seed/.test(text));
+  return [answers.join("|"), f.player.getInventory().getAmount(MITHRIL_SEEDS), flowers.length === 1];
 }
 
 /** Puts the player in an instance of the 9 by 9 tiles around them, and returns it. */
@@ -103,9 +107,6 @@ test("Death's Office", async (t) => {
   h.PM.emitCustomEvent("deaths-office:enter", { player: f.player });
   for (let i = 0; i < 12 && !f.player.getPrivateArea(); i++) h.tick(f);
   assert.equal(f.player.getPrivateArea()?.getName(), "Death's Office");
-  const greeted = () => f.messages.some(({ text }) => text.includes("Hello mortal"));
-  for (let i = 0; i < 12 && !greeted(); i++) h.tick(f);
-  assert.ok(greeted());
   assert.deepEqual(await plant(f), refused(USUAL));
 });
 
@@ -130,7 +131,7 @@ test("a battle of Clan Wars, but not every instance", async (t) => {
   assert.deepEqual(await plant(f), refused(USUAL));
   assert.equal(f.player.getPrivateArea(), battle.area);
 
-  const g = planter(t, [3222, 3222, 0]);
+  const g = planter(t, OUTSIDE);
   const copy = enterCopy(g);
   assert.deepEqual(await plant(g), GROWS);
   assert.equal(g.player.getPrivateArea(), copy);

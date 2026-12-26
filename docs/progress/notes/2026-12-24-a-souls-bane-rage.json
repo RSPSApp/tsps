@@ -1,0 +1,4 @@
+{
+  "item": "Quests/A Soul's Bane",
+  "note": "2026-12-24, branch fix/a-souls-bane-rsprox-parity: in the room of anger a slain bear is replaced by a unicorn and a slain unicorn by a bear, each at its recorded place, instead of by any of the four; the beasts roam as far as recorded; the burst's last three shots go where the recordings send them. Sources: docs/quests/a-souls-bane/README.md. Existing task statuses are unchanged."
+}

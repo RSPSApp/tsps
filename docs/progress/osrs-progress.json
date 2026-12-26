@@ -40874,61 +40874,221 @@
             "searchHints": [
               "text:A Soul's Bane"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "0134f7b8f59ca2967b1bf10884147b359bb40864",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
-            "wikiConflicts": [],
+            "wikiConflicts": [
+              "Tolna's east head: the Wiki gives attack speed 5; its shots are 6 ticks apart in both recordings (34 of 34).",
+              "Tolna's south head: the Wiki gives ranged attack speed 7; its shots are 8 ticks apart in both recordings (4 of 4, 00053d5d t3215-t3231 and ef167fcf t4072-t4088)."
+            ],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising A Soul's Bane core flows, refusal/failure states, and logout/recovery edge cases."
+                "In the room of anger, kill rats and goblins and note which creature appears in their place, and where.",
+                "Use a wrong weapon on an angry beast, ask the rack for a weapon with a full pack, drop a rack weapon and climb out.",
+                "Leave each room through its way back up (\"Do you wish to leave?\"), log out in it, and climb down again.",
+                "Die in a room, and teleport out of one; click away from a line of a cut scene.",
+                "Stand beside each of Tolna's three heads and let them bite.",
+                "Talk to Launa between the rooms and to Brana by the heads; refuse the quest; open the quest journal at each stage.",
+                "Open a wrong confusing door; eat in the room of hopelessness; look into the dark hole beside the east wall until a reaper comes."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:00053d5da5cb4fbdbfb6a77609269945",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 503",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The answer \"Yes.\" (t386) and the start with \"Don't worry. I'll investigate.\" (varp 709 0 to 1, t395), with the message \"You've started a new quest: A Soul's Bane\"; the rope on the edge (varbit 2032, t414); stages 2 to 13 at t456, t863, t970, t1944, t2054, t2625, t2722, t3052, t3158, t3265, t3319 and t3379."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/00053d5da5cb4fbdbfb6a77609269945/?from=336&to=535"
+                  },
+                  {
+                    "id": "rsprox.com:ef167fcf0e574c6e8a2779b2f3f738b0",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-20",
+                    "worldActivity": "normal world 524",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same by varbit 2011: t1714, t1774, t2231, t2342, t2605, t2707, t3465, t3557, t3892, t4013, t4121, t4179 and t4241; the rooms' own varbits, among them 2560 (the memory still to see) at t2276, t2637 and t3496."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/ef167fcf0e574c6e8a2779b2f3f738b0/?from=1700&to=1899"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "The quest refused, and the rift used before the quest or without a rope: no public recording; words from the Wiki.",
+                  "A room left unfinished starting again, and a relog in the rift: the Wiki says so; covered by tests, not by a public recording.",
+                  "Live also sends busy (varbit 12393) in every talk, menu and scene; ours does not."
+                ],
+                "notes": "Ours moves the stage on the same step of the same scene as both recordings."
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:00053d5da5cb4fbdbfb6a77609269945",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 503",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Launa's first talk (t336-t407), Tolna's and Brana's below (t3275-t3319) and Tolna's at the rift (t3330-t3378): words, page breaks and chat heads.",
+                      "Every line of the eight cut scenes and of the four rooms, with its head."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/00053d5da5cb4fbdbfb6a77609269945/?from=336&to=535"
+                  },
+                  {
+                    "id": "rsprox.com:ef167fcf0e574c6e8a2779b2f3f738b0",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-20",
+                    "worldActivity": "normal world 524",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same lines and heads: t1652-t1725, t4130-t4179 and t4188-t4240."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/ef167fcf0e574c6e8a2779b2f3f738b0/?from=1652&to=1851"
+                  },
+                  {
+                    "id": "3226",
+                    "visibility": "public",
+                    "revision": 232,
+                    "captureDate": "2025-09-04",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Tolna's talk after the quest: five lines and their heads (t9404-t9411)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/3226"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "Launa's talks from stage 1 on, her answer to a refusal and Brana's talks by the heads have no public recording: words from the Wiki transcript, default chat heads.",
+                  "Death, teleportation or movement ends a talk or question immediately, including at the start of a forced move. Another box, a main interface or an input prompt also ends it. The replacement stays unless the engine closes a prompt on a same-tick menu choice (no public recording)."
+                ],
+                "notes": "All 70 lines the recordings show are spoken with their heads in one test that plays the whole quest; it fails when any one is changed. Another does the same for the five after the quest."
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:00053d5da5cb4fbdbfb6a77609269945",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 503",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The climb (t419-t424) and the eight cut scenes: t424-t458, t869-t912, t929-t976, t1947-t1982, t2005-t2059, t2633-t2666, t2677-t2722, t3072-t3164.",
+                      "Clicking away from a room's last line, after which the memory plays all the same (t869, t1947).",
+                      "Room of anger: the rack a tick after the player reaches it (t463-t464), a unicorn for each slain bear and a bear for each slain unicorn (t517, t572, t616, t676, t716, t790, t823), the burst (t849-t868).",
+                      "Room of confusion: six rounds of places (t2008-t2477). Room of hopelessness: forms, first shots and roaming (t2722-t3052).",
+                      "Tolna's heads: 6, 8 and 20 ticks between shots, the south one only from its first hit on (t3162-t3264); the player's walks (t3136-t3143, t3265-t3266)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/00053d5da5cb4fbdbfb6a77609269945/?from=419&to=618"
+                  },
+                  {
+                    "id": "rsprox.com:ef167fcf0e574c6e8a2779b2f3f738b0",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-20",
+                    "worldActivity": "normal world 524",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same: the climb t1739-t1744, the scenes t1744-t1776, t2240-t2283, t2303-t2350, t2608-t2640, t2660-t2710, t3472-t3501, t3514-t3557 and t3926-t4018; a line clicked away t2608.",
+                      "Kills replaced at t1879, t1950, t1995, t2062, t2112 and t2178; five rounds of beasts t2707-t3381; the dark holes t2359-t2368 and t2402-t2411; a hopeless creature shooting first t3664.",
+                      "The shots' flight and hits with those of 00053d5d: 148 of the beasts', 93 of the hopeless creatures' and 44 of the heads'."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/ef167fcf0e574c6e8a2779b2f3f738b0/?from=1739&to=1938"
+                  },
+                  {
+                    "id": "3226",
+                    "visibility": "public",
+                    "revision": 232,
+                    "captureDate": "2025-09-04",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The rift after the quest: the refusal at the edges without the rope (13978 t8891, 13974 t9663), three climbs down 13968 (t9999-t10006, t10370-t10383, t10659-t10673), three up 13999 with \"You've returned to the entrance.\" (t10128, t10654, t13634), and the warning sign 14001 (t13639).",
+                      "Tolna's wander at the rift (3306-3310, 3451-3454, t5493-t13640), and seven training beasts fought (4688, 4690-4695, t10751-t12956): animations, sounds, four ticks between attacks, no shots, one form."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/3226"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "As the climb down after the quest ends ours sends a camera reset; rsprox.net 3226 has none. The eighth training beast (rat 4689) is seen there but not fought.",
+                  "That a slain rat leaves a goblin and a slain goblin a rat is ours: no public recording kills one.",
+                  "The box the beasts' places are drawn from is that of the outermost recorded ones, and none stands on another, as in all eleven rounds; how live draws them is not known.",
+                  "The heads' bites have no public recording; their speeds are the Wiki's. In 00053d5d the north head first shoots 10 ticks after it turns to the player, in ef167fcf at once; ours shoots at once.",
+                  "The burst of rage: where its loose shots end follows the recordings, how long each flies does not (125 to 220 cycles by a rule we could not find).",
+                  "Where the reaper of the hole at 3068,5227 stands is inferred.",
+                  "A death, teleport, move or logout ends the scene. A forced move stops the script at its start. If the player lands inside during a cut scene or unfinished room transition, they return to the rift even if controls were already back. A replacement chatbox or creation menu ends the script and stays open, including over timed lines and empty boxes (our interruption rules, no public recording). A click that closes a cut scene's box puts the player out at the rift, as the Wiki says.",
+                  "The way back up and its question, the wrong weapon, a full pack at the rack, the doors that lead nowhere and eating in the room of hopelessness have no public recording.",
+                  "A shot's block animation comes with the hit; live sends it with the shot, delayed to the same moment."
+                ],
+                "notes": "Each cut scene is compared packet by packet, tick by tick, with both recordings, which differ from each other only by the client's loading time (two or three ticks after each region; ours takes two)."
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:00053d5da5cb4fbdbfb6a77609269945",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 503",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The scroll at t3379: the anger sword at zoom 400 and 78,128, \"1 Quest Point\", \"Access to Tolna's Rift\", \"500 Defence XP\", \"500 Hitpoints XP\", \"500 Coins\", jingle 152; 40 Attack XP at t863."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/00053d5da5cb4fbdbfb6a77609269945/?from=3300&to=3499"
+                  },
+                  {
+                    "id": "rsprox.com:ef167fcf0e574c6e8a2779b2f3f738b0",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-20",
+                    "worldActivity": "normal world 524",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same at t4241, with the rooms' varbits 2012, 2014-2019 and 2021-2024 going back to 0 and 2034 to 1; 40 Attack XP at t2231."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/ef167fcf0e574c6e8a2779b2f3f738b0/?from=4100&to=4299"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "The quest journal was not opened in any public recording.",
+                  "With the scroll live also sends varp 456 (0, -50, 0) and scripts 5931, 917 and 4871; ours does not."
+                ],
+                "notes": "The recent-quests varps, the rating prompt and the run energy come from QuestRuntime for every quest."
               }
+            ],
+            "docs": [
+              "docs/quests/a-souls-bane/README.md"
             ]
           }
         },

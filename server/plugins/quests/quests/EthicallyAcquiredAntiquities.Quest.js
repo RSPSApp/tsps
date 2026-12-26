@@ -192,10 +192,6 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
     10: "Three that are needed to grab, but not weaken.",
     12: "One that doesn't make fruit, but instead makes gold.",
   };
-  // The completion scroll and jingle, the same in all three recordings (8904ca58 t1436, caac6192 t26766, 1695 t7870).
-  const SCROLL_ITEM_ZOOM = 400;
-  const SCROLL_ITEM_POSITION = [79, 127];
-  const COMPLETION_JINGLE = 154;
   // The map square of the museum. The diadem is back on display once the player has left it: the tick after a step over its
   // edge (1695 t7933-7934), with the landing of a teleport (caac6192 t26803), and not while they stay (8904ca58 t1436-1441).
   const MUSEUM_SQUARE = { minX: 1664, maxX: 1727, minY: 3136, maxY: 3199 };
@@ -1359,13 +1355,14 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
     varbitId: STAGE_VARBIT,
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
+    completionJingleId: 154,
+    completionJingleLengthMs: 5869,
+    scrollItemZoom: 400,
+    scrollItemPosition: [79, 127],
     questPoints: 1,
     xpRewards: [{ skillId: Skill.THIEVING.getIndex(), amount: 6000, label: "Thieving" }],
     rewardItemId: COINS_ITEM_ID,
     scrollItemId: DIADEM_ITEM_ID,
-    scrollItemZoom: SCROLL_ITEM_ZOOM,
-    scrollItemPosition: SCROLL_ITEM_POSITION,
-    completionJingleId: COMPLETION_JINGLE,
     rewardItemLabel: "5,000 Coins",
     buildJournal,
     onReward: grantReward,

@@ -1,4 +1,4 @@
-// Rev 243 normal worlds. Exercise each quest's real completion, with every plugin loaded.
+// Normal worlds, rev 243 unless noted. Exercise each quest's real completion, with every plugin loaded.
 const assert = require("node:assert/strict");
 const { test, before, after } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
@@ -6,7 +6,69 @@ const h = require("./quest-capture-harness.cjs");
 before(() => h.setup([[3222, 3218]]));
 after(() => h.teardown());
 
-for (const [key, model, amount, cue, duration, rewards, at = [78, 128]] of [
+for (const [key, model, amount, cue, duration, rewards, at = [78, 128], title] of [
+  // Rev 243 caac6192b53a40d294328f77b8ba6343 t26766
+  ["ethically_acquired_antiquities", 29907, 0, 154, 5869, ["1 Quest Point", "6,000 Thieving XP", "5,000 Coins"], [79, 127], "You have completed Ethically Acquired Antiquities!"],
+  // Rev 242 d53c688b24434f6e8f477502f0e8de91 t2645
+  ["meat_and_greet", 29898, 0, 152, 6325, ["1 Quest Point", "8,000 Cooking XP", "Access to Emelio's Kebab", "Shop"], [78, 127], "You have completed Meat and Greet!"],
+  // Rev 243 669f0e7b69064cc08e0d278cd38744bd t3479
+  ["a_ruff_situation", 34602, 0, 154, 5869, ["1 Quest Point", "1,000 Crafting XP", "Access to puppies"], [78, 128], "You have completed A Ruff Situation!"],
+  // Rev 241 1d928f8fcd02478bb3efd7a8b37f3b51 t1392
+  ["the_ides_of_milk", 33130, 0, 154, 5869, ["1 Quest Point", "Access to Brutus' Field", "Gillie's Cowbell Supply"], [78, 128], "You have completed The Ides of Milk!"],
+  // Rev 242 55eb951085de40f1bdfe8a34ded7649e t8078
+  ["shadows_of_custodia", 31081, 0, 153, 9955, ["2 Quest Points", "Stalker Den Access", "10,000 Slayer XP", "4,000 Hunter XP", "3,000 Fishing XP", "3,000 Construction XP"], [78, 128], "You have completed Shadows of Custodia!"],
+  // Rev 243 f56c6e47712843e9a9e87cd26aec2db0 t2667
+  ["death_on_the_isle", 29929, 0, 154, 5869, ["2 Quest Points", "10,000 Thieving XP", "7,500 Agility XP", "5,000 Crafting XP", "Ability to use a Costume", "Needle"], [78, 128], "You have completed Death on the Isle!"],
+  // Rev 242 7539c31931d0430dbba4779a72d1d18c t2946
+  ["contact", 10581, 0, 154, 5869, ["1 Quest Point", "7,000 Thieving XP", "A Keris", "A Combat Lamp", "Sophanem Bank Access"], [78, 128], "You have completed Contact!"],
+  // Rev 243 462c4b27737d454a9931ec754ad71435 t2221
+  ["prying_times", 31807, 0, 152, 6325, ["1 Quest Point", "800 Sailing XP", "1,000 Smithing XP", "Access to charting forgotten", "drinks", "25 Sawmill coupons (oak)"], [78, 128], "You have completed Prying Times!"],
+  // Rev 243 a1f3b1aef1b04ca39ea2dc302b13ceec t2106
+  ["current_affairs", 31331, 0, 154, 5869, ["1 Quest Point", "1,400 Sailing XP", "1,000 Fishing XP", "Access to charting currents", "The current duck", "The Mayor of Catherby", "25 Sawmill coupons (oak)"], [78, 128], "You have completed Current Affairs!"],
+  // f3fc927e934042eeafca730c6555ffa7 t568
+  ["shield_of_arrav", 11165, 0, 154, 5869, ["1 Quest Point", "An Antique Lamp", "600 Coins"], [78, 124], "You have completed Shield of Arrav!"],
+  // 41540016e140460593ad99f3313e1091 t8144
+  ["the_fremennik_isles", 10828, 1, 152, 6325, ["1 Quest Point", "10,000 Woodcutting XP", "5,000 Crafting XP", "5,000 Construction XP", "The Helm of Neitiznot", "2 lots of 10,000 Combat XP"], [78, 125], "You have completed The Fremennik Isles!"],
+  // 2325d95e5ef64b31aebeca3c6ba4ca78 t6603
+  ["the_path_of_glouphrie", 28577, 0, 152, 6325, ["2 Quest Points", "Poison Waste Dungeon", "Access", "30,000 Strength XP Lamp", "20,000 Slayer XP Lamp", "5,000 Thieving XP Lamp", "5,000 Magic XP Lamp"], [78, 128], "You have completed The Path of Glouphrie!"],
+  // Rev 241 c221acf6f68b47eb96e6a98193df3e39 t1524
+  ["cooks_assistant", 1891, 0, 152, 6325, ["1 Quest Point", "300 Cooking XP"], [78, 128], "You have completed Cook's Assistant!"],
+  // Rev 241 d197c6b7bed8405f839e1481e466a95e t1799
+  ["goblin_diplomacy", 288, 0, 153, 9955, ["5 Quest Points", "200 Crafting XP", "A Gold Bar"], [78, 128], "You have completed Goblin Diplomacy!"],
+  // Rev 241 b63de824bdba4e69aa92d65753388aa8 t2657
+  ["the_restless_ghost", 553, 0, 152, 6325, ["1 Quest Point", "1,125 Prayer XP", "A Ghostspeak Amulet"], [78, 128], "You have completed The Restless Ghost!"],
+  // Rev 241 d0d49b036f294dd896da637d77e4861c t1259
+  ["witchs_potion", 221, 0, 154, 5869, ["1 Quest Point", "325 Magic XP"], [78, 128], "You have completed Witch's Potion!"],
+  // Rev 241 68af9cfd89fc42c7ba5ec91a8eedd215 t3717
+  ["x_marks_the_spot", 23071, 0, 154, 5869, ["1 Quest Point", "An Antique Lamp", "200 Coins", "Ability to receive Clue Scroll", "Boxes", "A Beginner Clue Scroll Box"], [78, 128], "You have completed X Marks the Spot!"],
+  // 76ed4c1bc7d24db79b4ea413ff6be017 t5116
+  ["desert_treasure_i", 4675, 0, 153, 9955, ["3 Quest Points", "20,000 Magic XP", "Ability to use", "Ancient Magicks"], [78, 125], "You have completed Desert Treasure I!"],
+  // c0a13f5c367f463f9e9a3d554be12b4a t18821
+  ["eagles_peak", 10092, 0, 152, 6325, ["2 Quest Points", "2,500 Hunter XP", "Eagle Transport Access", "Ability to use Box Traps"], [76, 128], "You have completed Eagles' Peak!"],
+  // 5ec3ef854ec5496cb5149b778364657c t4469
+  ["dream_mentor", 11154, 0, 152, 6325, ["2 Quest Points", "New Lunar Spells", "15,000 Hitpoints XP", "10,000 Magic XP", "A Dreamy Lamp"], [77, 128], "You have completed Dream Mentor!"],
+  // bd5a527fbe1c408c8bb1e6e1f34b54b9 t9183
+  ["fairytale_ii_cure_a_queen", 9021, 0, 154, 5869, ["2 Quest Points", "3,500 Herblore XP", "2,500 Thieving XP", "Fairy Ring Access", "An Antique Lamp"], [78, 128], "You have completed Fairytale II - Cure a Queen!"],
+  // 8034ff95a06a4edab1d5749a82a9639f t3852
+  ["underground_pass", 1492, 0, 152, 6325, ["5 Quest Points", "3,000 Agility XP", "3,000 Attack XP", "Use of the Iban Blast spell", "Iban's Staff"], [78, 128], "You have completed Underground Pass!"],
+  // 179baf6748454011ad1770edf5cf495f t11830
+  ["forgettable_tale", 6113, 0, 152, 6325, ["2 Quest Points", "5,000 Farming XP", "5,000 Cooking XP", "2 Mature Dwarven Stouts"], [74, 128], "You have completed Forgettable Tale..."],
+  // e56637e7af85445dae01523129a7e314 t2110
+  ["zogre_flesh_eaters", 4818, 0, 154, 5869, ["1 Quest Point", "2,000 Ranged XP", "2,000 Fletching XP", "2,000 Herblore XP", "Ability to make Relicym's Balm", "Ability to make Brutal Arrows"], [73, 127], "You have completed Zogre Flesh Eaters!"],
+  // 0aa6caa37b274465b89edc1f63b2a2e1 t4152
+  ["between_a_rock", 4567, 0, 152, 6325, ["2 Quest Points", "5,000 Defence XP", "5,000 Mining XP", "5,000 Smithing XP", "A Rune Pickaxe"], [78, 128], "You have been Between a Rock!"],
+  // e8f98858bda646abb57ad2bc9351e800 t3164
+  ["garden_of_tranquillity", 6470, 1, 152, 6325, ["2 Quest Points", "5,000 Farming XP", "An Activated Ring of Charos", "A Supercompost Potion", "Some Seeds"], [77, 128], "You have completed Garden of Tranquillity!"],
+  // 70d75f90624e4db28046ffbd5c264556 t2104
+  ["another_slice_of_ham", 11061, 0, 153, 9955, ["1 Quest Point", "3,000 Mining XP", "3,000 Prayer XP", "An Ancient Mace", "Dorgeshuun Train Access"], [78, 128], "You have completed Another Slice of H.A.M."],
+  // 91ccd60ef3f64047adcb3029131b470a t763
+  ["a_tail_of_two_cats", 6542, 1, 152, 6325, ["2 Quest Points", "A Mysterious Present"], [78, 128], "You have completed A Tail of Two Cats!"],
+  // 8f6aed1f6b034e76b626a22a85691089 t1714
+  ["wanted", 6636, 0, 152, 6325, ["1 Quest Point", "5,000 Slayer XP", "Access to the", "White Knight Armoury"], [76, 128], "You have completed Wanted!!"],
+  // 9405d6837b8244138374f753124a1f84 t16080
+  ["a_kingdom_divided", 25821, 0, 153, 9955, ["2 Quest Points", "The Book of the Dead", "2 Antique Lamps", "Kourend Castle Respawn Point", "Additional Arceuus Spells"], [78, 128], "You have completed A Kingdom Divided!"],
+  // 98a0c03b270e49ae9ebe7c38440a82ff t6852
+  ["darkness_of_hallowvale", 9661, 0, 154, 5869, ["2 Quest Points", "7,000 Agility XP", "6,000 Thieving XP", "2,000 Construction XP", "A Tome of Experience"], [78, 117], "You have completed Darkness of Hallowvale!"],
   // 3b14d17c959d451686c0a768c7e28eab t9780
   ["black_knights_fortress", 9591, 0, 152, 6325, ["3 Quest Points", "2 Antique Lamps", "2,500 Coins"], [78, 128]],
   // 6b362d4666b3425d8978126d75a5a5d9 t573
@@ -87,8 +149,13 @@ for (const [key, model, amount, cue, duration, rewards, at = [78, 128]] of [
     assert.equal(h.quest().complete(f.player), true);
     assert.equal(h.quest().complete(f.player), false);
     assert.equal(f.player.getInventory().getAmount(model), amount);
+    if (key === "forgettable_tale") assert.equal(f.player.getInventory().getAmount(5747), 2);
+    if (key === "contact") assert.equal(f.player.getInventory().getAmount(10586), 1);
+    if (key === "current_affairs" || key === "prying_times") assert.equal(f.player.getInventory().getAmount(32085), 25);
+    if (key === "ethically_acquired_antiquities") assert.equal(f.player.getInventory().getAmount(995), 5000);
     if (key === "lunar_diplomacy") assert.equal(f.player.getInventory().getAmount(9075), 50);
     if (key === "prince_ali_rescue") assert.equal(f.player.getInventory().getAmount(995), 700);
+    if (title) assert.deepEqual(f.calls.filter(c => c.name === "sendString" && c.args[1] === ((153 << 16) | 4)).map(c => c.args[0]), [title]);
     const models = f.calls.filter(c => c.name === "sendItemOnInterfaces" && c.args[0] === ((153 << 16) | 5));
     const lines = f.calls.filter(c => c.name === "sendString" && (c.args[1] >>> 16) === 153 &&
       (c.args[1] & 65535) >= 9 && (c.args[1] & 65535) <= 15 && c.args[0]);

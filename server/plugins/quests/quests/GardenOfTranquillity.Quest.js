@@ -2247,12 +2247,16 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     varbitId: VARBIT_GARDEN_QUEST,
     startedValue: STAGE_SENT_TO_WOM,
     completionValue: STAGE_COMPLETE,
+    completionJingleId: 152,
+    completionJingleLengthMs: 6325,
+    scrollItemZoom: 400,
+    scrollItemPosition: [77, 128],
     questPoints: 2,
     xpRewards: [{ skillId: Skill.FARMING.getIndex(), amount: 5000, label: "Farming" }],
     // The scroll's own lines and model (recording tick 8032); the items are an acorn, an apple tree seed, 5 guam
     // seeds and supercompost_potion_4 (6470).
     otherRewards: ["An Activated Ring of Charos", "A Supercompost Potion", "Some Seeds"],
-    scrollItemId: 6470,
+    scrollItemId: COMPOST_POTION_4,
     buildJournal,
     onReward: grantReward,
   });

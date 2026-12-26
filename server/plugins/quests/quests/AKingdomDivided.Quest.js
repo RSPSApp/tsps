@@ -2869,6 +2869,12 @@ module.exports = function registerAKingdomDividedQuest(api) {
     varbitValue: (stage) => NATIVE_STAGES.get(stage) ?? stage,
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
+    completionJingleId: 153,
+    completionJingleLengthMs: 9955,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
+    scrollItemId: 25821, // akd_roses_dummy, displayed only
+    rewardText: ["2 Quest Points", "The Book of the Dead", "2 Antique Lamps", "Kourend Castle Respawn Point", "Additional Arceuus Spells"],
     questPoints: 2,
     xpRewards: [],
     rewardItemId: BOOK_OF_THE_DEAD_ITEM_ID,

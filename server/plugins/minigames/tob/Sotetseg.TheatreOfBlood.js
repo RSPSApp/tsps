@@ -29,7 +29,8 @@
  * - Teleports: a white fade, moved 3 ticks later, faded in the tick after; the return tile and those of the
  *   ones pulled away; Sotetseg back in its waiting form through the maze; the light floor from the start.
  * - Nobody is hurt where the maze finds them: no tile is wrong until everyone has been moved (3299 ticks 5466, 7424, 7469
- *   and 9043). No ball lands once the room is won (3299, five wins; one thrown at 3469 was still on its way at the win of 3473).
+ *   and 9043). The win comes 3 ticks after his death, and what is on its way still hurts until then; nothing lands after it
+ *   (38 wins, WIN_TICKS).
  * - The animations, projectiles and sounds, the big ball's message (only to its target, unlike the Wiki's
  *   wording); the hitpoints each mode's kills show.
  * - Hitpoints: Normal is the Wiki's; Hard took 4500/5250/6000 for 3/4/5 players (1.5x the Wiki's infobox;
@@ -55,6 +56,12 @@ const MAZE = { minX: 3273, maxX: 3286, minY: 4310, maxY: 4324, z: 0 };
 const REALM = { minX: 3354, maxX: 3367, minY: 4311, maxY: 4325, z: 3, start: { x: 3360, y: 4309, z: 3 } };
 const PULLED_TO = { x: 3274, y: 4307, z: 0 };
 const RETURN = { x: 3275, y: 4327, z: 0 };
+/**
+ * From his hitpoints running out to the win. He falls on the tick after, and the win comes 3 ticks later in each of the 38 of rsprox
+ * 101, 553, 554, 582, 788, 1162, 1163, 1758, 1764, 1779, 1833, 1837, 1852, 3285 and 3299. Balls still hurt until then, up to 71
+ * (554 t1139). The room's time runs to the win.
+ */
+const WIN_TICKS = 4;
 /** Row of the maze a tornado starts past: the fourth (index 3). */
 const TORNADO_ROW = 3;
 /** Client varbit tob_sotetseg_hard_tiles_visible: which section a Hard runner's client shows red. */
@@ -128,6 +135,8 @@ class SotetsegRoom extends Raid.Room {
     npc.setNpcTransformationId?.(this.ids.FIGHTING);
     this.ticks = 0;
     this.balls = 0;
+    /** The tick the room is won, once he is beaten. */
+    this.winCycle = Infinity;
   }
 
   healthBar() {
@@ -140,7 +149,12 @@ class SotetsegRoom extends Raid.Room {
     const npc = this.sotetseg;
     if (!this.isStarted() || !npc) return;
     if (npc.getHitpoints() <= 0) {
-      this.complete();
+      if (this.winCycle < Infinity) return;
+      // Ours: at once in a maze, where nothing is on its way and the raiders are waiting to get out.
+      const wait = this.maze ? 0 : WIN_TICKS;
+      this.winCycle = Shared.cycle() + wait;
+      if (wait === 0) this.complete();
+      else this.later(wait, () => this.complete());
       return;
     }
     if (this.anyDeath && !this.deathNoted) {
@@ -196,9 +210,10 @@ class SotetsegRoom extends Raid.Room {
       return;
     }
     this.balls++;
+    const { mazesDone } = this;
     const ticks = Shared.projectile(this.area, npc, target, GRAPHIC.MAGIC, PROJECTILE.BALL);
     this.later(ticks, () => {
-      if (this.maze || !this.reaches(target)) return;
+      if (!this.lands(target, mazesDone)) return;
       this.ballLands(target, "magic");
       this.ricochet(target);
     });
@@ -208,15 +223,24 @@ class SotetsegRoom extends Raid.Room {
   ricochet(from) {
     const others = Shared.shuffle(this.fighters().filter((player) => player !== from)).slice(0, 2);
     const first = Math.random() < 0.5 ? "magic" : "ranged";
+    const { mazesDone } = this;
     others.forEach((player, index) => {
       const style = index === 0 ? first : (first === "magic" ? "ranged" : "magic");
       const ticks = style === "magic"
         ? Shared.projectile(this.area, from, player, GRAPHIC.MAGIC, PROJECTILE.SPLIT_MAGIC)
         : Shared.projectile(this.area, from, player, GRAPHIC.RANGED, PROJECTILE.SPLIT_RANGED);
       this.later(ticks, () => {
-        if (!this.maze && this.reaches(player)) this.ballLands(player, style);
+        if (this.lands(player, mazesDone)) this.ballLands(player, style);
       });
     });
+  }
+
+  /**
+   * Whether a ball thrown when `mazes` were over still lands on `player`: none thrown before a maze does, nor after it (75 mazes),
+   * and none on the tick of the win, where it can't kill any more (rsprox 1837 t8224).
+   */
+  lands(player, mazes) {
+    return !this.maze && this.mazesDone === mazes && Shared.cycle() < this.winCycle && this.reaches(player);
   }
 
   /** Blocked by the right prayer; otherwise it hits and turns protection prayers off. */
@@ -241,9 +265,10 @@ class SotetsegRoom extends Raid.Room {
 
   bigBall(target, fighters) {
     target.sendMessage(MESSAGE.BIG_BALL);
+    const { mazesDone } = this;
     const ticks = Shared.projectile(this.area, this.sotetseg, target, GRAPHIC.BIG_BALL, PROJECTILE.BIG_BALL);
     this.later(ticks, () => {
-      if (this.maze || !this.reaches(target)) return;
+      if (!this.lands(target, mazesDone)) return;
       const present = this.fighters();
       const sharing = present.filter((player) => Shared.distanceTo(target, player.getLocation()) <= 1);
       const damage = Shared.byMode(this.raid, BIG_BALL);

@@ -5,6 +5,7 @@ const h = require("./helpers/theatre-raid.cjs")("theatre-late-hits");
 require("./helpers/clean-hook-log.cjs");
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
+const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { Raid, Shared, FULL, OUTSIDE, again, at, crystal, fight, heal, hitpoints, reconnect, stand, ticks } = h;
 
 const REPEATS = 20;
@@ -15,6 +16,8 @@ const REALM = [3360, 4309, 3];
 /** The first of the room's jail tiles. */
 const JAIL = [3270, 4313, 0];
 const WRONG_TILE = 33036;
+/** Ticks until the win once Sotetseg's hitpoints are set to 0: seen on the first, he falls on the second, and it is 3 later. */
+const WON = 5;
 // Assertions compare names, ids and numbers: printing a player or a raid that differs takes gigabytes.
 
 /** Brings Sotetseg to the share of hitpoints his next maze begins at, and stops on the tick it does. */
@@ -103,41 +106,204 @@ for (const [how, goes] of Object.entries(GOES)) {
   });
 }
 
-const BALLS = {
-  // Thrown on the 5th tick of his attacks, on its way 7 ticks (its flight, 23 + 180 client cycles).
-  "a ball": { ready: (room) => room.balls === 1, lands: 7 },
-  "the balls it splits into": { ready: (room, party) => party.some((client) => hitpoints(client) < FULL), lands: 8 },
-  "the big ball": { start: (room) => { room.balls = 10; }, ready: (room) => room.balls === 0, lands: 15 },
-};
-for (const [name, { start, ready, lands }] of Object.entries(BALLS)) {
-  test(`${name} from Sotetseg lands in the fight, and not once he is beaten`, async (t) => {
+/** Every hit `client` is shown from now on, by the tick it is. */
+function watchHits(t, client, shown = []) {
+  const show = client.player.addTickHit.bind(client.player);
+  t.mock.method(client.player, "addTickHit", (hit) => { shown.push(Shared.cycle()); return show(hit); });
+  return shown;
+}
+
+/** The ball after `balls` others, and nothing else, thrown in a new room: gives the tick it lands, and later those of the ones it splits into. */
+function throwBall(room, balls) {
+  room.balls = balls;
+  const due = [];
+  const later = room.later.bind(room);
+  room.later = (wait, action) => { due.push(Shared.cycle() + wait); return later(wait, action); };
+  for (let tick = 0; tick < 30 && due.length === 0; tick++) ticks(1);
+  assert.equal(due.length, 1, "on its way");
+  room.attack = () => {};
+  return due;
+}
+
+const BALLS = { "a ball and the two it splits into": { balls: 0, each: 3 }, "the big ball": { balls: 10, each: 1 } };
+for (const [name, { balls, each }] of Object.entries(BALLS)) {
+  test(`${name} from Sotetseg hurt until the room is won, also once he has fallen, and not after`, async (t) => {
     const { raid, party } = await fight(t, 3, "SOTETSEG");
-    const thrown = () => {
-      const room = again(raid, party, "SOTETSEG");
-      heal(party);
-      start?.(room);
-      for (let tick = 0; tick < 30 && !ready(room, party); tick++) ticks(1);
-      assert.equal(ready(room, party), true, "on its way");
-      return room;
-    };
-    let hurt = 0;
-    for (let round = 0; round < REPEATS; round++) {
-      thrown();
-      const before = party.map(hitpoints);
-      ticks(lands);
-      if (party.some((client, index) => hitpoints(client) < before[index])) hurt++;
-    }
-    assert.equal(hurt > REPEATS / 2, true, `${hurt} of ${REPEATS} hurt while he lives: a ball can roll 0`);
-    for (let round = 0; round < REPEATS; round++) {
-      const room = thrown();
-      // Beaten at each tick it is on its way, the one it lands on too.
-      ticks(round % (lands + 1));
-      room.sotetseg.setHitpoints(0);
-      for (let tick = 0; tick < 20; tick++) {
-        ticks(1);
-        assert.deepEqual([room.isCompleted(), party.map(hitpoints)], [true, party.map(() => FULL)], `round ${round}, ${tick} ticks after the win`);
+    const shown = [];
+    for (const client of party) watchHits(t, client, shown);
+    let late = 0;
+    // Never beaten, and on every tick until all have landed: the first after 7, those it splits into up to 8 later; the big one after 16.
+    for (let beaten = -1; beaten < 18; beaten++) {
+      for (let round = 0; round < 3; round++) {
+        const when = `beaten ${beaten} ticks after the throw, round ${round}`;
+        const room = again(raid, party, "SOTETSEG");
+        heal(party);
+        const due = throwBall(room, balls);
+        shown.length = 0;
+        let won = Infinity;
+        for (let tick = 0; tick < 40; tick++) {
+          if (tick === beaten) {
+            room.sotetseg.setHitpoints(0);
+            won = Shared.cycle() + WON;
+          }
+          ticks(1);
+          assert.equal(room.isCompleted(), Shared.cycle() >= won, `${when}, tick ${tick}`);
+          if (room.isCompleted()) assert.deepEqual(party.map(hitpoints), [FULL, FULL, FULL], `${when}, tick ${tick}`);
+        }
+        const landed = due.filter((tick) => tick < won);
+        assert.deepEqual([...new Set(shown)], [...new Set(landed)].sort((a, b) => a - b), when);
+        // The win waits in the same place as the balls.
+        assert.equal(due.length - (beaten >= 0), landed.length ? each : 1, `${when}: a ball that lands splits`);
+        if (landed.some((tick) => tick > won - WON)) late++;
       }
     }
+    assert.equal(late > 0, true, "some land between his death and the win");
+  });
+
+  test(`${name} thrown before a maze don't land after it either, however soon it ends`, async (t) => {
+    for (let waited = 0; waited < 3; waited++) {
+      for (let round = 0; round < 5; round++) {
+        const { room, party } = await fight(t, 3, "SOTETSEG");
+        const shown = party.map((client) => watchHits(t, client));
+        throwBall(room, balls);
+        beginMaze(room);
+        ticks(waited);
+        const runner = party.findIndex(({ player }) => player === room.maze.runners[0]);
+        Shared.damage(party[runner].player, FULL);
+        for (const hits of shown) hits.length = 0;
+        ticks(3);
+        assert.equal(room.maze, null, "no runner, no maze");
+        ticks(20);
+        assert.deepEqual(shown.map((hits) => hits.length), [0, 1, 2].map((index) => +(index === runner)), `the runner killed ${waited} ticks in, round ${round}`);
+      }
+    }
+  });
+}
+
+test("the room is won 3 ticks after Sotetseg falls, with no attack and no maze in between, and its time runs until then", async (t) => {
+  for (let waited = 1; waited <= 6; waited++) {
+    const { raid, room, party } = await fight(t, 2, "SOTETSEG");
+    const npc = room.sotetseg;
+    let fell = null;
+    const falls = npc.getCurrentDefinition().getDeathAnim();
+    const animate = npc.performAnimation.bind(npc);
+    t.mock.method(npc, "performAnimation", (animation) => { if (animation.getId() === falls) fell = Shared.cycle(); return animate(animation); });
+    ticks(waited);
+    Shared.damage(npc, npc.getHitpoints());
+    ticks(1);
+    const { ticks: attacks } = room;
+    const attack = t.mock.method(room, "attack");
+    for (let tick = 0; tick < 12 && !room.isCompleted(); tick++) {
+      Shared.damage(npc, 10);
+      ticks(1);
+    }
+    assert.deepEqual([room.isCompleted(), Shared.cycle() - fell, raid.roomTicks.SOTETSEG], [true, 3, Shared.cycle() - room.startCycle], `hit at ${waited}`);
+    assert.deepEqual([attack.mock.callCount(), room.ticks, room.maze, room.mazesDone], [0, attacks, null, 0], `hit at ${waited}`);
+    for (const { player } of party) raid.leave(player, "");
+    ticks(4);
+  }
+});
+
+/** The lines `client` is sent from now on. */
+function watchLines(t, client) {
+  const lines = [];
+  const send = client.player.sendMessage.bind(client.player);
+  t.mock.method(client.player, "sendMessage", (line) => { lines.push(line); return send(line); });
+  return lines;
+}
+
+test("a raider who falls just before the win has died in the fight, and gets up with the others", async (t) => {
+  for (let index = 0; index < 3; index++) {
+    for (let fell = -7; fell < WON; fell++) {
+      const when = `raider ${index}, ${fell} ticks after he fell`;
+      const { raid, room, party } = await fight(t, 3, "SOTETSEG");
+      t.mock.method(room, "attack", () => {});
+      const dead = party[index];
+      PM.emitCustomEvent("ironman:set-mode", { player: dead.player, mode: "hardcore" });
+      const lines = party.map((client) => watchLines(t, client));
+      for (let tick = -7; tick < WON; tick++) {
+        if (tick === fell) Shared.damage(dead.player, FULL);
+        if (tick === 0) room.sotetseg.setHitpoints(0);
+        ticks(1);
+      }
+      const member = raid.member(dead.player);
+      // A hit due on the tick of the win itself comes too late.
+      const died = fell < WON - 1;
+      assert.deepEqual([room.isCompleted(), member.jailed, member.deaths, member.roomStats("SOTETSEG").deaths, raid.hadDeath, room.anyDeath],
+        [true, false, +died, +died, died, died], when);
+      ticks(12);
+      assert.deepEqual([party.map(hitpoints), member.jailed, member.deaths, !!dead.player.isDyingReturn(), dead.player.getMovementQueue().blockMovement],
+        [[FULL, FULL, FULL], false, +died, false, false], when);
+      assert.deepEqual(lines.map((all) => all.filter((line) => /died\. Death count/.test(line)).length), [+died, +died, +died], `${when}: told once`);
+      const query = { player: dead.player };
+      PM.emitCustomEvent("ironman:mode", query);
+      assert.deepEqual([raid.taskLive("Perfect Theatre"), query.mode], died ? [false, "ironman"] : [true, "hardcore"], when);
+      for (const { player } of party) raid.leave(player, "");
+      ticks(4);
+    }
+  }
+});
+
+test("Sotetseg beaten in a maze, or as one would begin", async (t) => {
+  for (let waited = -1; waited < 8; waited++) {
+    const when = waited < 0 ? "as it would begin" : `${waited} ticks in`;
+    const { raid, room, party } = await fight(t, 3, "SOTETSEG");
+    t.mock.method(room, "attack", () => {});
+    const white = watchScreens(party);
+    if (waited >= 0) {
+      beginMaze(room);
+      ticks(waited);
+    }
+    room.sotetseg.setHitpoints(0);
+    ticks(1);
+    assert.deepEqual([room.maze, room.isCompleted()], [null, waited >= 0], when);
+    ticks(WON + 8);
+    assert.deepEqual([room.isCompleted(), party.map((client) => at(client)[2]), party.map(hitpoints), party.map(white)],
+      [true, [0, 0, 0], [FULL, FULL, FULL], [false, false, false]], when);
+    for (const { player } of party) raid.leave(player, "");
+    ticks(4);
+  }
+});
+
+const ENDS = {
+  dies: { goes: async ({ player }) => Shared.damage(player, FULL), wonFrom: { alone: -6, "with one in the jail": -6 } },
+  "uses an escape crystal": { goes: crystal, wonFrom: { alone: 3, "with one in the jail": 0 } },
+  "logs out": {
+    goes: async ({ player }) => { player.getForcedLogoutTimer().start(0); player.requestLogout(); },
+    wonFrom: { alone: 4, "with one in the jail": 1 },
+  },
+};
+for (const [how, { goes, wonFrom }] of Object.entries(ENDS)) {
+  test(`the last one standing ${how} as Sotetseg falls: the raid is lost for everybody or the room won, by the tick`, async (t) => {
+    const seen = {};
+    for (const [size, who] of ["alone", "with one in the jail"].entries()) {
+      seen[who] = [];
+      for (let waited = -12; waited <= WON; waited++) {
+        const when = `${who}, ${waited} ticks after his hitpoints ran out`;
+        const { raid, room, party: [last, jailed] } = await fight(t, size + 1, "SOTETSEG");
+        t.mock.method(room, "attack", () => {});
+        if (jailed) {
+          Shared.damage(jailed.player, FULL);
+          ticks(12);
+          assert.equal(raid.member(jailed.player).jailed, true);
+        }
+        for (let tick = -12; tick < 24; tick++) {
+          if (tick === waited) await goes(last);
+          if (tick === 0) room.sotetseg.setHitpoints(0);
+          ticks(1);
+        }
+        const won = room.isCompleted();
+        if (won) seen[who].push(waited);
+        assert.deepEqual(won ? !!raid.failed : raid.over, !won, `${when}: one or the other`);
+        if (won && how === "dies") assert.deepEqual([hitpoints(last), raid.players.includes(last.player)], [FULL, true], when);
+        if (won && jailed) assert.deepEqual([raid.member(jailed.player).jailed, hitpoints(jailed)], [false, FULL], when);
+        if (!won) assert.deepEqual([raid.players, jailed && at(jailed)], [[], jailed && OUTSIDE], when);
+        for (const player of [...raid.players]) raid.leave(player, "");
+        ticks(4);
+      }
+    }
+    const from = (first) => Array.from({ length: WON - first + 1 }, (_, index) => first + index);
+    assert.deepEqual(seen, Object.fromEntries(Object.entries(wonFrom).map(([who, first]) => [who, from(first)])), "won when they go from then on");
   });
 }
 

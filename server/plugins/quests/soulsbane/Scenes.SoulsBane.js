@@ -142,7 +142,7 @@ function createSoulsBaneScenes(api, ctx) {
 
   function play(run, steps) {
     closeBox(run); // the last script's
-    const script = { boxed: false, answer: null, each: null };
+    const script = { transitioning: false, boxed: false, answer: null, each: null };
     run.script = script;
     const running = () => run.script === script && runs.get(run.player) === run;
     const advance = () => {
@@ -175,6 +175,7 @@ function createSoulsBaneScenes(api, ctx) {
 
   /** Puts a line up and waits for its continue. */
   function ask(run, script, show, advance) {
+    script.transitioning = false;
     let answered = false;
     script.answer = () => {
       if (answered) return;
@@ -221,15 +222,15 @@ function createSoulsBaneScenes(api, ctx) {
   function carried(run) {
     const { player } = run;
     if (!gone(player)) return false;
+    const unfinished = run.cinematic || run.script?.transitioning;
     drop(run);
     if (taken(player)) return true;
-    // A forced move ends neither the run nor the hold on the player. They are let go of as they are, and leave a cut scene's set once down.
-    const filmed = run.cinematic;
+    // Release controls now. A player still in an unfinished room after landing can retry from the rift.
     run.walking = run.strolling = false;
     player.setWalkOnly(WALK_ONLY_SOURCE, false);
-    if (filmed) cinematic(run, false);
+    if (run.cinematic) cinematic(run, false);
     release(run);
-    if (filmed) leaveOnceDown(run);
+    if (unfinished) leaveOnceDown(run);
     return true;
   }
 
@@ -368,7 +369,9 @@ function createSoulsBaneScenes(api, ctx) {
     built?.();
     if (!slow) yield 1;
     closeBox(run);
-    if (run.script) run.script.boxed = false; // the room is theirs again, whatever else opens
+    // Controls can return before setup finishes. The script ends after setup or yields a line in the ready room.
+    run.script.transitioning = true;
+    run.script.boxed = false;
     cinematic(run, false);
     if (slow) {
       hold(run);

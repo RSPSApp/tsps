@@ -235,6 +235,7 @@ function createRageRoom(api, ctx) {
 
   /** The bar is full: "Arrrgghhh!", a burst at everything in the room, and what it showed the player. */
   function* unleash(run) {
+    run.script.transitioning = true; // the full bar can no longer trigger another burst
     const { player } = run;
     yield 1;
     S.hold(run);
@@ -255,6 +256,7 @@ function createRageRoom(api, ctx) {
     }
     yield 5;
     ctx.setStage(player, STAGE.RAGE_DONE);
+    run.script.transitioning = false;
     ctx.oweCutscene(player, true);
     S.setVarbit(player, VARBIT.RAGE_FLAMES_OUT, 1);
     run.rewarding = true;

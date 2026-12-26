@@ -6,7 +6,7 @@
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 const {
-  h, setup, LUMBRIDGE, RIFT, OWED, LOC, RACK, OTHER_TEXT, AWAY, CLICKS, OTHER_BOXES, OTHER_CONTINUES, forcedMove, at, near, inside, source, varbit, visitor, standing,
+  h, setup, LUMBRIDGE, RIFT, OWED, LOC, RACK, OTHER_TEXT, AWAY, CLICKS, OTHER_BOXES, OTHER_CONTINUES, forcedMove, at, near, inside, source, varbit, mounted, visitor, standing,
   send, climbDown, click, tick, watchTick, watch, assertFree, equipped, box, logout, queuedLogout, each,
 } = require("./helpers/souls-bane-scenes.cjs");
 
@@ -472,3 +472,50 @@ test("a forced move on the way down the rope ends the climb where it began, at e
     assert.deepEqual(at(f), [RIFT[0], RIFT[1] + 2]);
   });
 });
+
+for (const [name, ready] of [
+  ["Brana and the heads", (f) => assert.equal(standing(f, 1075, 1076, 1077).length, 3)],
+  ["the way into the room of hopelessness", (f) => assert.equal(standing(f, 1072).length, 5)],
+  ["the way into the room of fear", (f) => assert.equal(h.stage(f), 4)],
+  ["the first climb and the voice of anger", (f) => assert.ok(mounted(f, 315))],
+  ["the last beast, and Tolna's mind", (f) => assert.equal(varbit(f, 2031), 1)],
+]) {
+  test(`${name}: a forced move during room setup returns the player after landing`, async () => {
+    for (const interrupt of [false, true]) await each(async (t) => {
+      const step = STEPS[name], f = visitor(t, step.stage, step.options);
+      await step.start(f);
+      await watch(f, () => varbit(f, 542) === 1);
+      await watch(f, () => varbit(f, 542) === 0);
+      const [x, y] = at(f), stage = h.stage(f);
+      if (interrupt) forcedMove(f, [x + 1, y], 5);
+      tick(f, 4);
+      if (interrupt) assert.deepEqual([at(f), inside(f)], [[x, y], true]);
+      tick(f, 8);
+      if (!interrupt) {
+        assert.ok(inside(f));
+        assert.equal(h.stage(f), step.done);
+        ready(f);
+        return;
+      }
+      assert.ok(atRift(f), `stage ${h.stage(f)}, heads ${standing(f, 1075, 1076, 1077).length}, creatures ${standing(f, 1072).length}`);
+      assert.equal(h.stage(f), stage);
+      assertFree(f, name);
+    });
+  });
+}
+
+for (const name of ["the rage let go, and Tolna leaving", "the bridge of hope"]) {
+  test(`${name}: a forced move before the room changes returns the player after landing`, () => each(async (t) => {
+    const step = STEPS[name], f = visitor(t, step.stage);
+    await step.start(f);
+    tick(f);
+    const [x, y] = at(f), stage = h.stage(f);
+    forcedMove(f, [x + 1, y], 5);
+    tick(f, 4);
+    assert.deepEqual([at(f), inside(f)], [[x, y], true]);
+    tick(f, 8);
+    assert.ok(atRift(f));
+    assert.equal(h.stage(f), stage);
+    assertFree(f, name);
+  }));
+}

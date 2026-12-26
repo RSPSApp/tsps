@@ -117,12 +117,14 @@ function createHopeRoom(api, ctx) {
   }
 
   function* bridgeAppears(run) {
+    run.script.transitioning = true; // the exit is in the next copy
     const { player } = run;
     S.hold(run);
     S.fade(player, true, 50, 255, WHITE);
     S.sound(player, SOUND.FLASH);
     yield 3;
     S.enter(player, ROOM.bridge);
+    run.script.transitioning = false;
     yield S.REGION_READY;
     S.fade(player, false, 50, 255, WHITE);
     S.sound(player, SOUND.FLASH);

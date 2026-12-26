@@ -4,7 +4,7 @@
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 const {
-  h, setup, begin, play, TALKS,
+  h, setup, begin, play, varbit, TALKS, AUDIENCE,
 } = require("./helpers/throne-of-miscellania.cjs");
 
 before(setup);
@@ -27,4 +27,12 @@ test("the prince chosen starts it too, and a player short of a quest starts noth
     await play(short);
     assert.equal(h.stage(short), 0, `with only ${done}`);
   }
+});
+
+test("the guard's audience comes as the player names the Heroes' Guild", async (t) => {
+  const f = await begin(t, TALKS["the guard"]), shown = await play(f, (f) => varbit(f, AUDIENCE));
+  assert.deepEqual(shown.map(({ saw }) => saw), [0, 0, 0, 1, 1]);
+  const stranger = await begin(t, { ...TALKS["the guard"], done: ["fremennik_trials"] });
+  await play(stranger);
+  assert.equal(varbit(stranger, AUDIENCE), 0);
 });

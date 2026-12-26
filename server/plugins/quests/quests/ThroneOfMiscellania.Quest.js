@@ -118,6 +118,7 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
   const VARBIT_PARTNER = 14607; // misc_partner_multivar, varp 363 bit 29
   // Courtship varbits (cache names); Quest Helper reads these, so mirror them
   // instead of only keeping the private bitfield.
+  const VARBIT_GRANTED_AUDIENCE = 77; // misc_grantedaudience
   const VARBIT_S1_D1 = 85;
   const VARBIT_S1_D2 = 86;
   const VARBIT_S1_D3 = 87;
@@ -620,6 +621,7 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
     sender.sendVarbit(VARBIT_AFFECTION, affection(player));
     sender.sendVarbit(VARBIT_ACCEPTED_TO_RULE, trusted(player) ? 1 : 0);
     sender.sendVarbit(VARBIT_PARTNER, partner(player));
+    sender.sendVarbit(VARBIT_GRANTED_AUDIENCE, flag(BIT_GUARD_GREETED));
     sender.sendVarbit(VARBIT_S1_D1, flag(BIT_S1_D1));
     sender.sendVarbit(VARBIT_S1_D2, flag(BIT_S1_D2));
     sender.sendVarbit(VARBIT_S1_D3, flag(BIT_S1_D3));
@@ -840,9 +842,14 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
     }
     const hero = questComplete(player, "heroes_quest");
     if (hero && hasBit(player, BIT_GUARD_GREETED)) return { page: PAGE, variant: V_GUARD_AGAIN };
-    // The guard grants the audience ("Then you may pass.") only to a member of the Heroes' Guild.
-    if (hero) setBits(player, bits(player) | BIT_GUARD_GREETED);
     return { page: PAGE, variant: V_GUARD_FIRST };
+  }
+
+  /** The guard grants the audience as a member of the Heroes' Guild names themselves one (f239706f, tick 567). */
+  function grantAudience(player) {
+    if (!questComplete(player, "heroes_quest")) return;
+    setBits(player, bits(player) | BIT_GUARD_GREETED);
+    sendSideVarbits(player);
   }
 
   /** The guard has let them through, or they are already at court. */
@@ -1179,6 +1186,7 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
     if (event.text.includes("{{")) {
       event.text = event.text.replace(/\{\{[^}]*\}\}/g, "").trimEnd();
     }
+    if (npcId === GUARD_NPC_ID && text.startsWith("I am a member of the Heroes' Guild")) event.before = () => grantAudience(player);
     const line = event.text;
     if (npcId === DERRIK_NPC_ID && quest.getStage(player) === STAGE_PEN) {
       const hasBar = held(player, IRON_BAR_ITEM_ID);

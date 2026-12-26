@@ -1,5 +1,5 @@
 // From server/: node --test tests/haunted-mine-carts.test.cjs (after yarn build).
-// The Abandoned Mine's level carts: rsprox 3062, 3063, 1846 and the rev 243 Haunted Mine run.
+// The Abandoned Mine's level carts: rsprox 3062, 3063, 1846 (Leagues V) and the rev 243 Haunted Mine run.
 const assert = require('node:assert/strict');
 const { before, test } = require('node:test');
 const path = require('node:path');
@@ -127,6 +127,16 @@ test('shoves hit for 0 to 2 only some of the time, with cart_hit on the hits', t
   assert.equal(q.getLocation().getY(), 4496, 'still shoved');
   assert.equal(miss.damage.length, 0);
   assert.equal(miss.sounds.length, 0);
+});
+
+test('five in six: a roll just below the threshold hits and one at it misses', t => {
+  for (const [random, hits] of [[5 / 6 - Number.EPSILON, 1], [5 / 6, 0]]) {
+    const f = fixture(t, { random }), p = f.player(2727, 4500);
+    for (let n = 0; n < 9; n++) f.tick(p);
+    assert.equal(y(p), 4499);
+    assert.equal(f.damage.length, hits);
+    t.mock.restoreAll();
+  }
 });
 
 test('a player taken off the track, dead or gone from the level is let go', t => {

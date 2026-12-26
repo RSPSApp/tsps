@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Haunted Mine",
+  "note": "2026-12-25, branch fix/haunted-mine-rsprox-parity: the cart level's carts hit on five shoves in six in place of two in three: 116 of the 139 shoves counted in the public recordings had a hitsplat. Normal world 3062 adds 23/32 (ticks 2745-2749, 3409-3422 and 4018-4030), making 139/171 (81.3%) on normal worlds. Five in six is our estimate. Verified by server/tests/haunted-mine-carts.test.cjs. Task statuses unchanged."
+}

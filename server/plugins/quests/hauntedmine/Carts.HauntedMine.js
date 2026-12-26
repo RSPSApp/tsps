@@ -22,10 +22,10 @@ const BOUNDS = Object.freeze({ minX: 2681, maxX: 2755, minY: 4475, maxY: 4547, p
 const SHOVE_CYCLES = Object.freeze({ startCycle: 25, endCycle: 45 });
 const CART_HIT_SOUND = 1603; // cart_hit
 /**
- * Ours: the Wiki says only "periodically taking minor damage". Of 22 recorded shoves (ticks
- * 714-731 and 988-991) 14 came with a hitsplat, of 0, 1 or 2.
+ * Recorded: 139 shoves, 116 with a hitsplat, of 0, 1 or 2, and no pattern to the others (the Wiki says only "periodically
+ * taking minor damage"). Normal world 3062 adds 23/32 (139/171 pooled, 81.3%). Five in six is our estimate.
  */
-const HIT_CHANCE = 2 / 3;
+const HIT_CHANCE = 5 / 6;
 const MAX_HIT = 2;
 /** How often a missing cart (a spawn reload, a world without the spawn) is looked for again. */
 const RESCAN_TICKS = 50;

@@ -7,6 +7,12 @@ before(() => h.setup([[3222, 3218]]));
 after(() => h.teardown());
 
 for (const [key, model, amount, cue, duration, rewards, at = [78, 128], title] of [
+  // Rev 243 caac6192b53a40d294328f77b8ba6343 t26766
+  ["ethically_acquired_antiquities", 29907, 0, 154, 5869, ["1 Quest Point", "6,000 Thieving XP", "5,000 Coins"], [79, 127], "You have completed Ethically Acquired Antiquities!"],
+  // Rev 242 d53c688b24434f6e8f477502f0e8de91 t2645
+  ["meat_and_greet", 29898, 0, 152, 6325, ["1 Quest Point", "8,000 Cooking XP", "Access to Emelio's Kebab", "Shop"], [78, 127], "You have completed Meat and Greet!"],
+  // Rev 243 669f0e7b69064cc08e0d278cd38744bd t3479
+  ["a_ruff_situation", 34602, 0, 154, 5869, ["1 Quest Point", "1,000 Crafting XP", "Access to puppies"], [78, 128], "You have completed A Ruff Situation!"],
   // Rev 241 1d928f8fcd02478bb3efd7a8b37f3b51 t1392
   ["the_ides_of_milk", 33130, 0, 154, 5869, ["1 Quest Point", "Access to Brutus' Field", "Gillie's Cowbell Supply"], [78, 128], "You have completed The Ides of Milk!"],
   // Rev 242 55eb951085de40f1bdfe8a34ded7649e t8078
@@ -146,6 +152,7 @@ for (const [key, model, amount, cue, duration, rewards, at = [78, 128], title] o
     if (key === "forgettable_tale") assert.equal(f.player.getInventory().getAmount(5747), 2);
     if (key === "contact") assert.equal(f.player.getInventory().getAmount(10586), 1);
     if (key === "current_affairs" || key === "prying_times") assert.equal(f.player.getInventory().getAmount(32085), 25);
+    if (key === "ethically_acquired_antiquities") assert.equal(f.player.getInventory().getAmount(995), 5000);
     if (key === "lunar_diplomacy") assert.equal(f.player.getInventory().getAmount(9075), 50);
     if (key === "prince_ali_rescue") assert.equal(f.player.getInventory().getAmount(995), 700);
     if (title) assert.deepEqual(f.calls.filter(c => c.name === "sendString" && c.args[1] === ((153 << 16) | 4)).map(c => c.args[0]), [title]);

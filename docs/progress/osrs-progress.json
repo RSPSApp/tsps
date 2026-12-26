@@ -11893,6 +11893,7 @@
             "server/plugins/quests/QuestRuntime.js"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/caac6192b53a40d294328f77b8ba6343/?from=26764&to=26768#t26766 shows completion model 29907 at zoom 400, position (79, 127), jingle 154 for 5869 ms. Title and reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "PR #447 (bf3c8efb): ported in server/plugins/quests/quests/EthicallyAcquiredAntiquities.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "No plugin exists; greenfield. Model the multi-NPC investigation and staged item hand-ins on PrinceAliRescue.plugin.js.",
             "Requires Children of the Sun and Shield of Arrav - both must expose completion via their varps before this can start-check.",
@@ -55446,6 +55447,7 @@
             "server/plugins/quests/QuestRuntime.js"
           ],
           "devNotes": [
+            "Rev 242 normal world https://rsprox.com/recordings/d53c688b24434f6e8f477502f0e8de91/?from=2643&to=2647#t2645 shows completion model 29898 at zoom 400, position (78, 127), jingle 152 for 6325 ms. Title and reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "PR #462 (b0ba9f98): ported in server/plugins/quests/quests/MeatAndGreet.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "Missing entirely: status is todo and no MeatAndGreet.plugin.js exists. Model the file on CooksAssistant.plugin.js (item hand-ins) and RomeoAndJuliet.plugin.js.",
             "Transcript page \"Meat and Greet\" is present in server/data/definitions/npc-dialogues.json (44 variants, first \"starting-out-talking-to-emelio\"); npc-dialogue-index.json keys each cache npc id to that page/variant, so selectVariant must branch on npcId + quest stage.",
@@ -64613,6 +64615,7 @@
             "docs/wandering-dogs.md"
           ],
           "devNotes": [
+            "Rev 243 normal world https://rsprox.com/recordings/669f0e7b69064cc08e0d278cd38744bd/?from=3477&to=3481#t3479 shows completion model 34602 at zoom 400, position (78, 128), jingle 154 for 5869 ms. Title and reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Main 4b1eac7f6: #1238 completes Baraek's paid fur sale used by the quest's shop route; #1240 records its verified route (25/106 scoped main routes).",
             "Main sync 9949ef068: PR #606 reworks A Ruff Situation against captures: varp 5742 stages 5-120, recorded dog routes, den inspections, four private camera scenes, both outlaw kills, real puppy items, goblin craft/trade, shelter and completion; post-quest shelter puppies follow through Pets.plugin.js.",
             "Remaining evidence gaps: the dog's exact follow-distance pause, alternate refusal branches, death recovery and puppy feeding/adulthood.",

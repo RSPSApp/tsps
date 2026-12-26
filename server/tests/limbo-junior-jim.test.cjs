@@ -113,19 +113,8 @@ test("getting back on the boat names the boat's world and opens the world switch
   assert.equal(other.calls.some((call) => call.name === "sendSubInterface" && call.args[1] === 69), false);
 });
 
-test("a guest hop survives PlayerSave, and old or malformed saves drop it cleanly", (t) => {
-  const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
+test("old or malformed saves drop a guest hop cleanly", () => {
   const { normalizeSailingState } = require("../dist/game/content/sailing/SailingState");
-  const source = h.actor(t, { stage: h.quest().completionValue, at: [2018, 2666, 0], done: [] });
-  const target = h.actor(t, { stage: h.quest().completionValue, at: [2018, 2666, 0], done: [] });
-  source.player.getSailing().guestHop = { world: 7, owner: "friend", boat: 3000, landed: true };
-  const saved = PlayerSave.fromPlayer(source.player);
-  assert.deepEqual(saved.sailing.guestHop, { world: 7, owner: "friend", boat: 3000, landed: true });
-  // Through JSON as the database stores it, then into another player on login.
-  const raw = JSON.parse(JSON.stringify(saved));
-  assert.deepEqual(raw.sailing.guestHop, { world: 7, owner: "friend", boat: 3000, landed: true });
-  saved.applyToPlayer(target.player);
-  assert.deepEqual(target.player.getSailing().guestHop, { world: 7, owner: "friend", boat: 3000, landed: true });
   // An old save without the field loads with no hop.
   assert.equal(normalizeSailingState({ boats: [] }).guestHop, undefined);
   // Malformed hops are dropped; landed is optional and only true when saved true.
@@ -137,6 +126,90 @@ test("a guest hop survives PlayerSave, and old or malformed saves drop it cleanl
   }
   assert.deepEqual(normalizeSailingState({ guestHop: { world: 1, owner: "friend", boat: 3000, landed: "yes" } }).guestHop,
     { world: 1, owner: "friend", boat: 3000 });
+});
+
+test("a guest hop survives a real logout save and login, and the hop back returns to its deck", async (t) => {
+  const { Sailing } = h.core;
+  const { GameConstants } = require("../dist/game/GameConstants");
+  const { ClientConnection } = require("../dist/net/NetworkBuilder");
+  const persistence = GameConstants.PLAYER_PERSISTENCE;
+  const channel = () => {
+    const listeners = [];
+    return {
+      kind: "test", remoteAddress: "127.0.0.1", readyState: 1, connected: true,
+      isOpen() { return this.readyState === 1; },
+      send() { return true; },
+      onData() {}, onError() {}, onClose(listener) { listeners.push(listener); },
+      close() {
+        if (this.readyState !== 1) return;
+        this.readyState = 3;
+        this.connected = false;
+        for (const listener of listeners) listener(1006, "");
+      },
+      disconnect() { this.close(); },
+    };
+  };
+  const login = (username) => {
+    const save = persistence.load(username) ?? null;
+    assert.ok(save, "the logout wrote a real save");
+    const connection = new ClientConnection(channel());
+    connection.pending = {
+      username, credentialName: username, isNewLoginAccount: false, profile: "main",
+      passwordHash: "x", save, loginTokens: null, reconnect: false,
+    };
+    connection.enterWorld(0, 0);
+    const { player } = connection;
+    assert.ok(player, "the login entered the world");
+    player.needsPlacement = false;
+    return player;
+  };
+  const leave = (player) => {
+    player.onLogout();
+    h.core.World.getPlayers().remove(player);
+    player.setRegistered(false);
+  };
+  const owner = h.actor(t, { stage: h.quest().completionValue, at: [3069, 2987, 0], done: [] });
+  const guest = h.actor(t, { stage: h.quest().completionValue, at: [3069, 2987, 0], done: [] });
+  owner.player.setUsername("limbo-e2e-owner");
+  guest.player.setUsername("limbo-e2e-guest");
+  let secondLogin = null;
+  try {
+    Sailing.giveBoat(owner.player, "raft", "the_pandemonium");
+    assert.equal(Sailing.board(owner.player, "the_pandemonium"), null);
+    assert.equal(Sailing.boardAsGuest(guest.player, owner.player, "the_pandemonium", 2), null);
+    const boat = Sailing.instanceAboard(owner.player);
+    assert.ok(boat);
+    // Hopping away reaches the server as a real logout: the saver and Sailing.onLogout run.
+    guest.player.setAttribute("bot-skip-persistence", false);
+    leave(guest.player);
+    await persistence.flush();
+    const firstSave = persistence.load("limbo-e2e-guest");
+    assert.deepEqual(firstSave.sailing.guestHop, { world: 1, owner: "limbo-e2e-owner", boat: boat.entityIndex },
+      "landed is only stored when true");
+
+    // Real login loads that save and applies Sailing.onLogin: the guest lands on Limbo.
+    const firstLogin = login("limbo-e2e-guest");
+    assert.deepEqual(place({ player: firstLogin }), [2018, 2666, 0]);
+    assert.equal(Sailing.guestHop(firstLogin)?.landed, true);
+    assert.deepEqual(Sailing.guestBoat(firstLogin), undefined);
+
+    // Hopping back on the boat's world: a real logout saves the landed hop, a real login rejoins the deck.
+    leave(firstLogin);
+    await persistence.flush();
+    const secondSave = persistence.load("limbo-e2e-guest");
+    assert.equal(secondSave.sailing.guestHop?.landed, true);
+    secondLogin = login("limbo-e2e-guest");
+    assert.equal(Sailing.guestHop(secondLogin), undefined);
+    assert.equal(Sailing.guestBoat(secondLogin), boat);
+    const at = place({ player: secondLogin });
+    assert.equal(at[0], boat.deckBaseX + 3);
+    assert.equal(at[1], boat.deckBaseY + 4);
+    assert.ok(Sailing.guestsOf(boat).includes(secondLogin));
+  } finally {
+    if (secondLogin && !secondLogin.hasLeftWorld?.()) leave(secondLogin);
+    await persistence.flush().catch(() => undefined);
+    Sailing.onLogout(owner.player);
+  }
 });
 
 test("a guest hopping worlds off another player's boat lands on Limbo, and hopping back returns to its deck", (t) => {

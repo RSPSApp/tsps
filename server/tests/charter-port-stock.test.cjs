@@ -3,8 +3,9 @@
 // Trader Stan's Trading Post has a separate stock at each port (Wiki: Charter ship, changes of
 // 8 September 2016). Real Player, PlayerSession and ClientConnection, every plugin, the cache map
 // and shop definitions: Trade is clicked with an npc_option packet and Talk-to is played through
-// the real NpcDialogues transcript on real Trader NPCs at two ports; the stock bought at one
-// leaves the other's whole, and both routes at a port share the same shop.
+// the real NpcDialogues transcript on real Trader NPCs at two ports, including the Ethically
+// Acquired Antiquities crew branch and the historical sailing-alpha Trader Stan branches; the
+// stock bought at one leaves the other's whole, and every route at a port shares the same shop.
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
@@ -28,7 +29,7 @@ before(async () => {
   core = PM.getCoreApi();
   core.ObjectDefinition.init();
   core.RegionManager.init();
-  for (const [x, y] of [[3039, 3192], [2797, 3415]]) core.RegionManager.loadMapFiles(x, y);
+  for (const [x, y] of [[3039, 3192], [2797, 3415], [1737, 3135]]) core.RegionManager.loadMapFiles(x, y);
   new (require("../dist/game/definition/loader/impl/NpcDefinitionLoader").NpcDefinitionLoader)().load();
   assert.equal(new (require("../dist/game/definition/loader/impl/ShopDefinitionLoader").ShopDefinitionLoader)().load(), true);
   core.ShopManager.initialize();
@@ -37,7 +38,7 @@ before(async () => {
 after(() => PM.emitServerShutdown({}));
 
 /** A player standing at `playerAt` beside a Trader NPC spawned at `npcAt`. */
-function traderActor(t, { playerAt, npcAt, npcId }) {
+function traderActor(t, { playerAt, npcAt, npcId, attributes = {} }) {
   const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
   const session = new PlayerSession(channel);
   const player = new Player(session);
@@ -45,6 +46,7 @@ function traderActor(t, { playerAt, npcAt, npcId }) {
   player.setUsername("charterstock" + (next++));
   player.setLongUsername(core.Misc.stringToLongBigInt(player.getUsername()));
   player.setAttribute("bot-skip-persistence", true);
+  for (const [key, value] of Object.entries(attributes)) player.setAttribute(key, value);
   player.setLocation(new Location(...playerAt));
   player.needsPlacement = false;
   assert.equal(core.World.getPlayers().add(player), true);
@@ -82,12 +84,22 @@ function traderActor(t, { playerAt, npcAt, npcId }) {
     for (let i = 0; i < 6 && !core.ShopManager.getOpenShop(player); i++) turn();
     assert.ok(core.ShopManager.getOpenShop(player), "Trade opens Trader Stan's Trading Post");
   };
-  const talkToShop = async () => {
-    const definition = npc.getCurrentDefinition(player);
-    const slot = definition.getActions().indexOf("Talk-to");
-    assert.ok(slot >= 0, "the trader has a Talk-to option");
-    await connection.dispatch([{ type: "npc_option", index: npc.getIndex(), clickType: slot + 1 }]);
-    const picks = ["Yes, who are you?", "Yes, let's see what you're trading."];
+  const startVariant = (variant) => {
+    const request = { player, npc, npcId, variant, exact: true, handled: false };
+    PM.emitCustomEvent("npc-dialogue:start", request);
+    assert.equal(request.handled, true, `npc-dialogue:start plays ${variant}`);
+    turn();
+  };
+  const talkToShop = async ({ variant = null, picks: expectedPicks = ["Yes, who are you?", "Yes, let's see what you're trading."] } = {}) => {
+    if (variant) {
+      startVariant(variant);
+    } else {
+      const definition = npc.getCurrentDefinition(player);
+      const slot = definition.getActions().indexOf("Talk-to");
+      assert.ok(slot >= 0, "the trader has a Talk-to option");
+      await connection.dispatch([{ type: "npc_option", index: npc.getIndex(), clickType: slot + 1 }]);
+    }
+    const picks = [...expectedPicks];
     for (let i = 0; i < 80 && !core.ShopManager.getOpenShop(player); i++) {
       const pending = core.MultiChatboxPrompt.getPending(player);
       if (pending) {
@@ -110,7 +122,7 @@ function traderActor(t, { playerAt, npcAt, npcId }) {
         turn();
       }
     }
-    assert.deepEqual(picks, [], "both dialogue menu choices were reached");
+    assert.deepEqual(picks, [], "every expected dialogue menu choice was reached");
     assert.ok(core.ShopManager.getOpenShop(player), "Talk-to's Trading Post choice opens the shop");
   };
   const close = () => { core.ShopManager.close(player); turn(); };
@@ -205,4 +217,86 @@ test("Talk-to's Trading Post choice opens the port's own shop and shares its sto
   assert.ok(opened.every((id) => id !== TRADING_POST), "every route avoids the shared core shop 1354");
   assert.equal(opened[0], opened[1], "Talk-to and Trade share one per-port shop");
   assert.notEqual(opened[0], opened[2], "Catherby has its own per-port shop");
+});
+
+test("Ethically Acquired Antiquities crew dialogue opens the port's own Trading Post shop", async (t) => {
+  const opened = [];
+  const emit = PM.emitCustomEvent.bind(PM);
+  t.mock.method(PM, "emitCustomEvent", (name, event) => {
+    if (name === "shop:opened") opened.push(event.shopId);
+    return emit(name, event);
+  });
+  // Port Sarim's crew branch (EAA stage 16) and the Cothon's (stage 10).
+  const sarim = traderActor(t, {
+    playerAt: [3038, 3192, 0], npcAt: [3039, 3192, 0], npcId: 1331,
+    attributes: { "quest.ethically_acquired_antiquities.stage": 16 },
+  });
+  const cothon = traderActor(t, {
+    playerAt: [1737, 3135, 0], npcAt: [1738, 3135, 0], npcId: 1331,
+    attributes: { "quest.ethically_acquired_antiquities.stage": 10 },
+  });
+  const buyOne = (actor) => {
+    const slot = core.ShopManager.getOpenShop(actor.player).stock.findIndex((entry) => entry.itemId === ITEM);
+    assert.equal(core.ShopManager.handleWidgetAction(actor.player, {
+      groupId: core.ShopManager.MAIN_INTERFACE_ID, childId: 16, buttonNum: 0, option: "Buy 1", slot: slot + 1, itemId: ITEM,
+    }), true);
+  };
+
+  await sarim.talkToShop();
+  assert.equal(core.ShopManager.getOpenShop(sarim.player).name, "Trader Stan's Trading Post");
+  assert.equal(amount(sarim.player), 5, "Port Sarim starts with the base stock");
+  buyOne(sarim);
+  assert.equal(amount(sarim.player), 4);
+  sarim.close();
+  await sarim.openShop();
+  assert.equal(amount(sarim.player), 4, "Trade shares the Port Sarim shop the EAA dialogue opened");
+  sarim.close();
+
+  await cothon.talkToShop();
+  assert.equal(core.ShopManager.getOpenShop(cothon.player).name, "Trader Stan's Trading Post");
+  assert.equal(amount(cothon.player), 5, "the Cothon starts with the base stock");
+  buyOne(cothon);
+  assert.equal(amount(cothon.player), 4);
+  cothon.close();
+  await cothon.openShop();
+  assert.equal(amount(cothon.player), 4, "Trade shares the Cothon shop the EAA dialogue opened");
+  cothon.close();
+
+  assert.equal(opened.length, 4);
+  assert.ok(opened.every((id) => id !== TRADING_POST), "the EAA dialogue never falls back to core shop 1354");
+  assert.equal(opened[0], opened[1]);
+  assert.equal(opened[2], opened[3]);
+  assert.notEqual(opened[0], opened[2], "the two ports keep separate stock");
+});
+
+test("historical sailing-alpha Trader Stan dialogue branches open the port's own shop", async (t) => {
+  const opened = [];
+  const emit = PM.emitCustomEvent.bind(PM);
+  t.mock.method(PM, "emitCustomEvent", (name, event) => {
+    if (name === "shop:opened") opened.push(event.shopId);
+    return emit(name, event);
+  });
+  // 9299 is the indexed Trader Stan transcript page (the Port Sarim spawn 1328 lacks an index entry).
+  const sarim = traderActor(t, { playerAt: [3038, 3192, 0], npcAt: [3039, 3192, 0], npcId: 9299 });
+  const buyOne = () => {
+    const slot = core.ShopManager.getOpenShop(sarim.player).stock.findIndex((entry) => entry.itemId === ITEM);
+    assert.equal(core.ShopManager.handleWidgetAction(sarim.player, {
+      groupId: core.ShopManager.MAIN_INTERFACE_ID, childId: 16, buttonNum: 0, option: "Buy 1", slot: slot + 1, itemId: ITEM,
+    }), true);
+  };
+
+  await sarim.talkToShop({ variant: "historical-dialogue-sailing-alpha-standard-dialogue" });
+  assert.equal(core.ShopManager.getOpenShop(sarim.player).name, "Trader Stan's Trading Post");
+  assert.equal(amount(sarim.player), 5);
+  buyOne();
+  assert.equal(amount(sarim.player), 4);
+  sarim.close();
+
+  await sarim.talkToShop({ variant: "historical-dialogue-sailing-alpha-trade", picks: [] });
+  assert.equal(amount(sarim.player), 4, "the historical trade branch shares Port Sarim's stock");
+  sarim.close();
+
+  assert.equal(opened.length, 2);
+  assert.ok(opened.every((id) => id !== TRADING_POST), "historical branches never fall back to core shop 1354");
+  assert.equal(opened[0], opened[1]);
 });

@@ -21,6 +21,82 @@ async function use(f, itemId, objectId = SOIL, [x, y] = SOIL_AT) {
   for (let i = 0; i < 12 && h.shown(f); i++) await h.continueLine(f);
 }
 
+const MEAT = 2146;
+async function rewardTalk(t, items, stage = 290) {
+  const f = h.actor(t, { stage, at: [2843, 10057, 1], items, done: DONE });
+  const cook = h.spawn(f, 4157, [2844, 10057, 1]);
+  const { ItemOnGroundManager: ground } = require("../dist/game/entity/impl/grounditem/ItemOnGroundManager");
+  const drops = () => ground.ownedBy(f.player.getUsername()).filter(g => g.getItem().getId() === MEAT);
+  t.after(() => drops().forEach(g => ground.deregister(g)));
+  const heads = [], moves = [], stages = [], lines = [];
+  const sender = f.player.getPacketSender();
+  const send = sender.sendInterfaceAnimation.bind(sender);
+  t.mock.method(sender, "sendInterfaceAnimation", (uid, id) => {
+    if ([217, 231].includes(uid >>> 16)) heads.push(id);
+    return send(uid, id);
+  });
+  for (const actor of [f.player, cook]) {
+    const animate = actor.performAnimation.bind(actor);
+    t.mock.method(actor, "performAnimation", a => {
+      moves.push([f.tick, a.getId()]);
+      return animate(a);
+    });
+  }
+  await h.talk(f, cook);
+  for (let i = 0; i < 6; i++) {
+    lines.push(f.player.getDialogueManager().getCurrent()?.getText?.());
+    stages.push(h.stage(f));
+    await h.continueLine(f);
+  }
+  return { f, drops, cook, heads, moves, stages, lines };
+}
+
+test("Burntmeat hands over 29 pieces after three ticks, with individual overflow drops", async t => {
+  const { f, drops, cook, heads, moves, stages, lines } = await rewardTalk(t, Array(17).fill(SPADE));
+  assert.equal(count(f, MEAT), 0);
+  assert.deepEqual(stages, [290, 290, 300, 300, 300, 300]);
+  assert.deepEqual(moves, [[f.tick, 4540], [f.tick, 4997]]);
+  assert.equal(f.player.getPacketSender().getChatboxGroupId(), 229);
+  assert.match(lines[0], /some<br>goutweed/);
+  assert.match(lines[2], /his<br>little/);
+  assert.match(lines[3], /if<br>you/);
+  await h.continueLine(f);
+  h.tick(f);
+  assert.equal(h.stage(f), 300);
+  assert.equal(count(f, MEAT) + drops().length, 0);
+  h.tick(f);
+  assert.equal(h.stage(f), 310);
+  assert.equal(h.shown(f)?.text, "LOTS of burnt meat!");
+  assert.equal(count(f, MEAT), 11);
+  assert.equal(drops().length, 18);
+  assert.ok(drops().every(g => g.getDespawnDelay() === 40));
+  assert.ok(drops().every(g => g.getItem().getAmount() === 1 && g.getPosition().equals(f.player.getLocation())));
+  await h.continueLine(f);
+  await h.continueLine(f);
+  assert.deepEqual(heads, [568, 588, 568, 568, 554, 567, 567, 571, 569]);
+  await h.continueLine(f);
+  await h.talk(f, cook);
+  h.ticks(f, 4);
+  assert.equal(count(f, MEAT) + drops().length, 29);
+});
+
+test("Burntmeat still rewards a full pack already holding meat", async t => {
+  const { f, drops } = await rewardTalk(t, [MEAT, ...Array(27).fill(SPADE)], 280);
+  h.ticks(f, 3);
+  assert.equal(count(f, MEAT), 1);
+  assert.equal(drops().length, 29);
+  assert.equal(h.stage(f), 310);
+});
+
+test("walking away from Burntmeat during the handover cancels the reward", async t => {
+  const { f, drops } = await rewardTalk(t, []);
+  await f.connection.dispatch([{ type: "move", worldX: 2842, worldY: 10057, modifierFlags: 0, run: false }]);
+  h.ticks(f, 5);
+  assert.equal(count(f, MEAT) + drops().length, 0);
+  assert.equal(h.stage(f), 300);
+  assert.equal(h.shown(f), null);
+});
+
 test("three dungs and seven supercomposts on My Arm's patch treat it", async (t) => {
   const items = [SPADE, ...Array(3).fill(DUNG), ...Array(7).fill(SUPERCOMPOST)];
   const f = h.actor(t, { stage: 110, at: [2829, 3697, 0], items, done: DONE });
@@ -332,6 +408,7 @@ test("My Arm returns the spade by the thanks line and eats during the tasting li
   const lines = [];
   for (let i = 0; i < 9; i++) {
     lines.push(f.player.getDialogueManager().getCurrent().getText());
+    if (i === 7) assert.equal(h.stage(f), 290);
     if (i === 3) assert.deepEqual(moves, [[f.tick, 4985]]);
     await h.continueLine(f);
   }

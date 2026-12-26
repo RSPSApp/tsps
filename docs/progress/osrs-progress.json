@@ -54584,6 +54584,7 @@
             "server/tests/my-arms-soil-patch.test.cjs"
           ],
           "devNotes": [
+            "Burntmeat reward, normal world 464 rev 243 https://rsprox.com/recordings/eb4e408053f84799a9a0ba42c756d1dd/?from=14905&to=15015 (t14912, 14979–15014). Report stages 290/300, recorded expressions and breaks, handover 4540/4997 with empty 229, then stage 310 and 29 burnt meat three ticks later (11 carried, 18 individual drops with despawn 40). my-arms-soil-patch.test.cjs also guards existing meat, full bags and interruption. Other bag sizes and interruptions inferred, actual expiry and live client rendering unchecked. Task statuses unchanged.",
             "PR #447 (bf3c8efb): ported in server/plugins/quests/quests/MyArmsBigAdventure.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "Missing entirely: status is todo and no MyArmsBigAdventure.plugin.js exists. Model the file on DragonSlayer.plugin.js and RomeoAndJuliet.plugin.js.",
             "Transcript page \"My Arm's Big Adventure\" is present in server/data/definitions/npc-dialogues.json (61 variants, first \"starting-off-talking-to-burntmeat-without-meeting-the-requirements\"); npc-dialogue-index.json keys each cache npc id to that page/variant, so selectVariant must branch on npcId + quest stage.",

@@ -48,11 +48,11 @@ const ratPits = {
         const { bet, betting, confirm, match } = state.facts;
         state.bettingSince ??= read.tick();
         const [own, theirs] = [betting.own, betting.theirs].map((one) => number(read.getWidgetText(one)));
-        const most = Math.min(params.highestBet, purse(sdk));
+        const affords = (coins) => Math.min(coins, purse(sdk)) - (Math.min(coins, purse(sdk)) % bet.step);
         const spent = read.tick() - state.bettingSince;
-        const offer = spent > FOLLOW_TICKS ? 0 : Math.min(params.bet, purse(sdk) - (purse(sdk) % bet.step));
+        const offer = spent > FOLLOW_TICKS ? 0 : affords(params.bet);
         if (spent > BETTING_TICKS) write.clickComponent(betting.decline);
-        else if (own < offer || (own < theirs && theirs <= most)) write.clickComponent(betting.raise);
+        else if (own < offer || own < Math.min(theirs, affords(params.highestBet))) write.clickComponent(betting.raise);
         else if (own > theirs && own > offer) write.clickComponent(betting.lower);
         else if (own === theirs && !state.agreed) {
           write.clickComponent(betting.accept);

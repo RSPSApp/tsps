@@ -262,14 +262,16 @@ function getDeferredIndexIds(info: CacheInfo): number[] {
 /**
  * Deferred indices worth bulk-downloading in the background once the login
  * screen is up. Their groups are tiny and scattered (idx7 averages ~1KB across
- * 60k groups spread over 77MB), so fetching them on demand costs one full
- * round trip each — hundreds per map square, which is what makes a cold login
- * spend ~30s in a black world. Streaming them at bulk throughput instead
- * removes those round trips entirely, and Js5Persistence keeps them.
+ * 60k groups spread over 77MB; sound effects are about 20MB across 13k groups),
+ * so fetching them on demand costs one full round trip each — hundreds per map
+ * square, which is what makes a cold login spend ~30s in a black world, and a
+ * cold sound's first play waits on that fetch. Streaming them at bulk
+ * throughput instead removes those round trips entirely, and Js5Persistence
+ * keeps them.
  */
-function getPrefetchIndexIds(info: CacheInfo): number[] {
+export function getPrefetchIndexIds(info: CacheInfo): number[] {
     return info.game === "oldschool"
-        ? [IndexType.DAT2.models, IndexType.DAT2.animations]
+        ? [IndexType.DAT2.models, IndexType.DAT2.animations, IndexType.DAT2.soundEffects]
         : [];
 }
 

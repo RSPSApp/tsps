@@ -11,6 +11,7 @@ const Model = require("../../bosses/dukesucellus/Model.DukeSucellus");
 const Preparation = require("../../bosses/dukesucellus/Preparation.DukeSucellus");
 const Hazards = require("../../bosses/dukesucellus/Hazards.DukeSucellus");
 const AtmosphereOverlay = require("../../world/AtmosphereOverlay");
+const { onTheWay } = require("../../world/Landing");
 
 const SOURCE_ORIGIN = [2872, 6336];
 const OVERLAY_ATMOSPHERE = (161 << 16) | 1;
@@ -103,12 +104,21 @@ module.exports = function createGhorrock(api) {
   function dusk(player, inPrison) {
     AtmosphereOverlay.hold(player, inPrison ? PRISON_DUSK : null, [PRISON_DUSK]);
   }
-  /** Fade out, run `move` after `ticks`, then fade back in. */
+  /**
+   * A scene's black, the first of its `sceneLayers`. `lift` opens the screen again: for a player still in the scene (`here`)
+   * unless somebody else's layer is there, for one who has left it only from the scene's own black.
+   */
+  function blackout(player, colour = 0, cycles = 50, opacity = 255) {
+    const screen = AtmosphereOverlay.sceneLayers(player, fadeOut(player, colour, cycles, opacity));
+    return { ...screen, lift: (here = true, from = opacity) => screen.lift(() => fadeIn(player, colour, cycles, from), here) };
+  }
+  /** Fade out, run `move` after `ticks` for a player who is still there, then fade back in. */
   function fadeMove(player, ticks, move, colour = 0, cycles = 50, opacity = 255) {
-    fadeOut(player, colour, cycles, opacity);
+    const stillComing = onTheWay(player), screen = blackout(player, colour, cycles, opacity);
     later(player, ticks, () => {
-      move();
-      fadeIn(player, colour, cycles, opacity);
+      const here = stillComing();
+      if (here) move();
+      screen.lift(here);
     });
   }
   function chain(player, entry, then) {
@@ -508,7 +518,7 @@ module.exports = function createGhorrock(api) {
 
   return {
     LOCKS, WRONG_CODE, WHITE_FLASH, SOURCE_ORIGIN, tumblerHint,
-    later, sound, fadeOut, fadeIn, reopen, dusk, fadeMove, objectbox, doubleObjectbox, mesbox, confirm,
+    later, sound, fadeOut, fadeIn, reopen, dusk, blackout, fadeMove, objectbox, doubleObjectbox, mesbox, confirm,
     openLock, answerLock, passGate, showOpenChest,
     ArenaPrep, startArena, processArena, arenaObject, arenaGrind, feedDuke, wakeArena, arenaHit, arenaDeathAnimation, processGaze,
   };

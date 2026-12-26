@@ -4,8 +4,8 @@
  * hands this module its Lassar objects, items, doors, dialogue steps and ticks. The fight itself is
  * the Whisperer boss plugin's, started for a quest player through "whisperer:quest-eligible".
  */
-const { died, onTheWay, taken } = require("../../world/Landing");
-const { holds, sceneLayers } = require("../../world/AtmosphereOverlay");
+const { onTheWay, taken } = require("../../world/Landing");
+const { holds, sceneLayers, lastingLayer } = require("../../world/AtmosphereOverlay");
 const { ownsAnywhere } = require("../OwnedItems.Quests");
 
 module.exports = function registerLassar(api, ctx) {
@@ -153,7 +153,7 @@ module.exports = function registerLassar(api, ctx) {
     questHud.delete(p); // the transition takes the overlay
     restoring.delete(p);
     const s = sender(p);
-    s.sendSubInterface?.(OVERLAY, TRANSITION, 1);
+    const screen = sceneLayers(p, s.mountSubInterface?.(OVERLAY, TRANSITION, 1));
     s.sendClientScript?.(2893, (TRANSITION << 16) | 1, (TRANSITION << 16) | 2, 38743, 0, -1, -1);
     sound(p, 3952);
     minimap(p, true);
@@ -176,11 +176,9 @@ module.exports = function registerLassar(api, ctx) {
     nextTicks(p, 4, () => {
       switching.delete(p);
       if (toShadow) drainsFrom.set(p, now() + 1);
-      if (here()) {
-        showQuestHud(p);
-        if (!toShadow) restoring.set(p, null);
-      }
-      else if ([undefined, TRANSITION].includes(sender(p).getSubInterfaceAt?.(OVERLAY)?.groupId)) sender(p).closeSubInterface?.(OVERLAY);
+      if (!here()) return screen.close();
+      showQuestHud(p, screen.black());
+      if (!toShadow) restoring.set(p, null);
     });
   }
   const FRAGMENTS = () => [I.BLACKSTONE_FRAGMENT, I.BLACKSTONE_FRAGMENT_2, I.BLACKSTONE_FRAGMENT_3];
@@ -809,16 +807,16 @@ module.exports = function registerLassar(api, ctx) {
   function enterDrain(p) {
     if (!stateOf(p).pubRemnant) return false; // 49488 is the inactive drain before 15126 reaches 31
     freeze(p, true);
-    fade(p, true);
+    const stillComing = onTheWay(p), screen = sceneLayers(p, fade(p, true));
     nextTicks(p, 2, () => {
-      if (!died(p)) {
-        p.moveTo(new core.Location(2784, 6282, 1)); // rsprox 1703, 284079-284102
-        update(p, { drainEntered: true });
-      }
-      fade(p, false);
-      freeze(p, false);
+      freeze(p, taken(p));
+      // Teleported out or dead meanwhile: the drain does not take them, and the screen opens.
+      if (!stillComing()) return liftFade(p, screen.black());
+      p.moveTo(new core.Location(2784, 6282, 1)); // rsprox 1703, 284079-284102
+      update(p, { drainEntered: true });
+      screen.show(() => fade(p, false));
     });
-    nextTicks(p, 4, () => sender(p).closeSubInterface?.(OVERLAY));
+    nextTicks(p, 4, () => screen.close());
     return true;
   }
   function cisternGate(event, p, state) {
@@ -924,6 +922,7 @@ module.exports = function registerLassar(api, ctx) {
   }
   function enterCathedral(p) {
     scenes.add(p);
+    questHud.delete(p); // the scene takes the overlay
     freeze(p, true);
     const screen = sceneLayers(p, fade(p, true));
     let here = onTheWay(p); // the scene's own moves below are taken into account
@@ -977,7 +976,7 @@ module.exports = function registerLassar(api, ctx) {
     step(28, letGo);
     nextTicks(p, 31, () => {
       // A fight started in between already holds the HUD there.
-      if (here() && !stateOf(p).whispererDefeated && !sender(p).getSubInterfaceAt?.(OVERLAY)) showQuestHud(p);
+      if (here() && !stateOf(p).whispererDefeated) showQuestHud(p);
     });
   }
   function processCathedral(p, state, position) {
@@ -1014,17 +1013,19 @@ module.exports = function registerLassar(api, ctx) {
     });
   }
   const POST_KILL_HUD_DELAY = 6;
-  /** Players whose sanity HUD the chapter opened. It goes as they leave Lassar; in the fight the HUD is the boss plugin's. */
-  const questHud = new WeakSet();
+  /** The sanity HUD the chapter has open for a player. It goes as they leave Lassar; in the fight the HUD is the boss plugin's. */
+  const questHud = new WeakMap();
   /**
    * Back from the Shadow Realm the HUD stays until sanity is full, and closes three ticks after that (rsprox 1703, thirteen
    * times, first 262930-263059); a puddle used in those three keeps it (266717-267321). Player -> the tick it closes, null until full.
    */
   const restoring = new WeakMap();
   const RESTORED_HUD_TICKS = 3;
-  function showQuestHud(p) {
-    sender(p).sendSubInterface?.(OVERLAY, SANITY_HUD, 1);
-    questHud.add(p);
+  /** In the place of `over`, the chapter's own layer before it, or over an open screen; `process` opens it once that is given back. */
+  function showQuestHud(p, over) {
+    const hud = questHud.get(p) ?? lastingLayer(p, () => sender(p).mountSubInterface?.(OVERLAY, SANITY_HUD, 1));
+    questHud.set(p, hud);
+    hud.keep(over);
     restoring.delete(p);
   }
   function processRestoredHud(p, state) {
@@ -1039,8 +1040,8 @@ module.exports = function registerLassar(api, ctx) {
   }
   function closeQuestHud(p) {
     restoring.delete(p);
-    if (!questHud.delete(p) || inside(p)) return;
-    if ((sender(p).getSubInterfaceAt?.(OVERLAY)?.groupId ?? SANITY_HUD) === SANITY_HUD) sender(p).closeSubInterface?.(OVERLAY);
+    if (!inside(p)) questHud.get(p)?.close();
+    questHud.delete(p);
   }
 
   // ---- Scene ------------------------------------------------------------------------------------
@@ -1070,6 +1071,7 @@ module.exports = function registerLassar(api, ctx) {
   function process({ player: p }) {
     if (!p) return;
     if (questHud.has(p) && (inside(p) || !inLassar(here(p)))) closeQuestHud(p);
+    questHud.get(p)?.keep();
     if (!inChapter(p)) return;
     const state = stateOf(p);
     if (!state.entered) return;

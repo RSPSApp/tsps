@@ -359,19 +359,19 @@ module.exports = function createStranglewood(api, ctx) {
    */
   function kasondeCutscene(event) {
     const p = event.player;
-    const talkedIn = p.getPrivateArea?.();
+    const stillComing = onTheWay(p);
     if (event.stepId !== KASONDE_CUTSCENE_STEP || !inChapter(p, "vardorvis") || progress(p) !== 18 || !ctx.copyTemple) return false;
     event.wait = (resume) => {
       p.getMovementQueue?.().reset?.();
-      ghorrock.fadeOut(p);
+      const screen = ghorrock.blackout(p);
       nextTicks(p, KASONDE_CUTSCENE.fadeTicks, () => {
-        if (p.getPrivateArea?.() !== talkedIn) { // a teleport cast before the fade
+        if (!stillComing()) { // a teleport cast before the fade
           p.getDialogueManager().reset();
-          ghorrock.fadeIn(p);
+          screen.lift(false);
           return;
         }
         const area = ctx.copyTemple(p);
-        const playing = () => p.__dt2KasondeScene === true && !area.isDestroyed();
+        const there = onTheWay(p), playing = () => p.__dt2KasondeScene === true && !area.isDestroyed() && there();
         setCutsceneInterface(p, true);
         const at = (dx, dy) => area.tile(TEMPLE_MEETING[0] + dx, TEMPLE_MEETING[1] + dy, 0);
         p.setPositionToFace?.(at(0, 1));
@@ -390,7 +390,7 @@ module.exports = function createStranglewood(api, ctx) {
         const move = at(KASONDE_CUTSCENE.move[0], KASONDE_CUTSCENE.move[1]), look = at(KASONDE_CUTSCENE.look[0], KASONDE_CUTSCENE.look[1]);
         sender.sendCameraMoveTo?.(x(move), y(move), KASONDE_CUTSCENE.move[2], KASONDE_CUTSCENE.rates);
         sender.sendCameraLookAt?.(x(look), y(look), KASONDE_CUTSCENE.look[2], KASONDE_CUTSCENE.rates);
-        nextTicks(p, KASONDE_CUTSCENE.fadeInTicks, () => ghorrock.fadeIn(p));
+        nextTicks(p, KASONDE_CUTSCENE.fadeInTicks, () => screen.lift(playing()));
         nextTicks(p, KASONDE_CUTSCENE.walkTicks, () => kasonde.getMovementQueue?.()?.walkStep?.(0, KASONDE_CUTSCENE.to - KASONDE_CUTSCENE.from));
         nextTicks(p, KASONDE_CUTSCENE.openTicks, () => {
           if (!playing()) return;
@@ -419,11 +419,10 @@ module.exports = function createStranglewood(api, ctx) {
 
   /** "Then you leave me no choice..." ends the cutscene; the fight's Kasonde (12262) stands five north (rsprox 1703 [3997]-[3999]). */
   function kasondeFight(p, spawnBoss) {
-    const talkedIn = p.getPrivateArea?.();
     p.getMovementQueue?.().reset?.();
-    ghorrock.fadeOut(p);
+    const stillComing = onTheWay(p), screen = ghorrock.blackout(p);
     nextTicks(p, KASONDE_CUTSCENE.fadeTicks, () => {
-      if (p.getPrivateArea?.() !== talkedIn) return ghorrock.fadeIn(p); // left: the fight waits for the next visit
+      if (!stillComing()) return screen.lift(false); // left: the fight waits for the next visit
       const previous = owned(p).cutsceneKasonde;
       if (previous?.isRegistered?.()) api.removeNpc?.(previous);
       owned(p).cutsceneKasonde = null;
@@ -433,7 +432,7 @@ module.exports = function createStranglewood(api, ctx) {
       p.getPacketSender().sendCameraReset?.();
       p.setPositionToFace?.(area.tile(...TEMPLE_KASONDE_FIGHT_TILE, 0));
       spawnBoss(area);
-      ghorrock.fadeIn(p);
+      screen.lift();
     });
   }
 
@@ -488,13 +487,15 @@ module.exports = function createStranglewood(api, ctx) {
     if (previous?.isRegistered?.()) api.removeNpc(previous);
     p.setAttribute(MEETING_PENDING, true);
     p.getMovementQueue?.().reset?.();
-    ghorrock.fadeOut(p);
+    const stillComing = onTheWay(p), screen = ghorrock.blackout(p);
     nextTicks(p, 2, () => {
+      // Teleported out or dead meanwhile: she waits for the next visit, and the screen opens.
+      if (!stillComing()) return screen.lift(false);
       setCutscene(p, true);
       const figure = api.spawnNpc?.({ id: FIGURE, x: FIGURE_TILE[0], y: FIGURE_TILE[1], z: FIGURE_TILE[2], wanderRadius: 0, owner: p, ownerOnly: true });
       owned(p).meetingFigure = figure;
       figure?.setPositionToFace?.(p.getLocation?.());
-      ghorrock.fadeIn(p);
+      screen.lift();
       talk(p, N.MYSTERIOUS_FIGURE_2, "carnifex-maximus-vardorvis-returning-the-first-medallion");
     });
   }
@@ -506,15 +507,17 @@ module.exports = function createStranglewood(api, ctx) {
     figure?.performAnimation?.(new api.core.Animation(FIGURE_EXIT.anim, FIGURE_EXIT.animDelay));
     figure?.performGraphic?.(api.core.Graphic.delayed(FIGURE_EXIT.spot, FIGURE_EXIT.spotDelay, FIGURE_EXIT.spotHeight));
     ghorrock.sound(p, FIGURE_EXIT.sound, FIGURE_EXIT.soundDelay);
+    const stillThere = onTheWay(p), screen = sceneLayers(p);
     nextTicks(p, 2, () => {
       if (figure?.isRegistered?.()) api.removeNpc(figure);
       owned(p).meetingFigure = null;
       countMeeting(p);
-      ghorrock.fadeOut(p);
+      if (stillThere()) screen.darken(() => ghorrock.fadeOut(p));
       nextTicks(p, 2, () => {
         setCutscene(p, false);
+        if (!stillThere()) return ghorrock.reopen(p, screen.black());
         p.moveTo(new api.core.Location(...MEETING_EXIT));
-        ghorrock.fadeIn(p);
+        screen.show(() => ghorrock.fadeIn(p));
       });
     });
     return true;

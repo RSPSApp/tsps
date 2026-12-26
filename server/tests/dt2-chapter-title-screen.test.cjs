@@ -57,8 +57,8 @@ const lastWord = (text) => ({ player }) => {
  * The scenes with a title: `opens` is its tick, counted from the scene's fade to black (0); `screen` is what is over the screen
  * and `view` what the player sees of it, each by the tick it changes. `held`: the player's own clicks lead to nothing meanwhile.
  * `hidden`: the ticks without a minimap, from the first until it is back with the light. `after`: the layer the place itself has
- * over the screen, if any. `replays`: it plays on when their tasks are cancelled. `asks`: the first tick on which it asks whether the
- * player is still there (1 if not given). `figures`: the NPCs it shows them.
+ * over the screen, if any; `stays`: the one the scene leaves there. `replays`: it plays on when their tasks are cancelled. `asks`:
+ * the first tick on which it asks whether the player is still there (1 if not given). `figures`: the NPCs it shows them.
  */
 const SCENES = {
   "the first boat to the Stranglewood": {
@@ -100,7 +100,7 @@ const SCENES = {
   },
   "the Whisperer's cathedral": {
     ticks: BOSS, title: "The Whisperer", opens: 10, screen: [[0, BLACK], [10, TITLE], [25, BLACK], [30, undefined], [31, SANITY_HUD]],
-    view: [[0, DARK], [4, OPEN], [11, NAME], [23, OPEN], [25, DARK], [28, OPEN]], held: true, hidden: [2, 28], figures: [12213],
+    view: [[0, DARK], [4, OPEN], [11, NAME], [23, OPEN], [25, DARK], [28, OPEN]], held: true, hidden: [2, 28], figures: [12213], stays: SANITY_HUD,
     at: [2655, 6385], progress: { lassar: { rope: true, ropeTied: true, entered: true, inShadow: false, cameTo: true, cathedralTentacles: true } },
     start: (s) => s.sdk.client.write.walk(2655, 6384),
   },
@@ -318,7 +318,7 @@ const FATES = {
   "is teleported": { leave: teleport, length: 6, out: (r) => inVarrock(r) + 1, down: (r) => inVarrock(r) },
 };
 for (const name of Object.keys(WAYS)) {
-  const { opens, asks = 1, screen, after } = WAYS[name], every = everyTick(name), end = every.at(-1);
+  const { opens, asks = 1, screen, after, stays = after } = WAYS[name], every = everyTick(name), end = every.at(-1);
   for (const [fate, { leave, length, out, down }] of Object.entries(FATES)) {
     test(`${name}: a player who ${fate} on any tick of it has their screen, minimap, camera and feet back by the next`, async () => {
       for (const tick of every) {
@@ -332,6 +332,10 @@ for (const name of Object.keys(WAYS)) {
         assert.ok(r.held.slice(fate === "is teleported" ? tick : gone, up).every(Boolean), `${what}: held until then, ${JSON.stringify(runs(r.held))}`);
         if (fate === "is taken elsewhere") assert.deepEqual(at(r), VARROCK, `${what}: it doesn't move them any more`);
         await walks(r, what);
+        if (fate !== "is taken elsewhere") continue;
+        // The fade of their next scene has come and gone at once: this one brings nothing back.
+        const later = await play(name, { [tick]: (run) => { leave(run); run.player.getPacketSender().closeSubInterfaceMount(layOver(run)); } }, end + 2);
+        assert.ok(later.screen.slice(tick).every((group) => group === undefined), `${what}, with an open screen: ${JSON.stringify(runs(later.screen))}`);
       }
     });
   }
@@ -340,8 +344,9 @@ for (const name of Object.keys(WAYS)) {
     const fates = { stays: { leave: () => {}, length: 3 }, ...FATES }, kinds = Object.keys(fates);
     const ever = await play(name, {}, end + 5);
     for (const tick of every) {
-      // Another fade over each of them, and the HUD over one after the other.
-      for (const [fate, group] of [...kinds.map((kind) => [kind, BLACK]), [kinds[tick % kinds.length], SANITY_HUD]]) {
+      // Another fade over each of them, and the HUD and another title over one after the other.
+      const others = [SANITY_HUD, TITLE].map((group, i) => [kinds[(tick + i) % kinds.length], group]);
+      for (const [fate, group] of [...kinds.map((kind) => [kind, BLACK]), ...others]) {
         const what = `${name}, ${group} before tick ${tick} over a player who ${fate}`, { leave, length, out, down } = fates[fate];
         let layer;
         const r = await play(name, { [tick]: (run) => { leave(run); layer = layOver(run, group); } }, Math.max(end, tick + length) + 2);
@@ -352,7 +357,7 @@ for (const name of Object.keys(WAYS)) {
         else for (const noted of ["where", "minimap", "held", "pack", "camera"]) assert.deepEqual(r[noted], ever[noted].slice(0, r[noted].length), `${what}: ${noted}, as ever`);
         r.player.getPacketSender().closeSubInterfaceMount(layer);
         await r.ticks(1);
-        assert.equal(over(r)?.groupId, out ? undefined : after, `${what}: once they have closed it`);
+        assert.equal(over(r)?.groupId, out ? undefined : stays, `${what}: once they have closed it`);
       }
     }
   });

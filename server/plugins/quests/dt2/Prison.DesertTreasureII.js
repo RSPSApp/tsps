@@ -3,13 +3,13 @@
  * (lines 174400-205800; the prison instance de-instances at -8768/+4160). The progress attribute
  * is dt2_ghorrock (15127) from 22, when the Assassin leaves the player at the cell door, to 60.
  */
-const { died } = require("../../world/Landing");
+const { onTheWay } = require("../../world/Landing");
 const createGhorrock = require("./Ghorrock.DesertTreasureII");
 
 module.exports = function registerSucellusPrison(api) {
   const { ItemIdentifiers: I, NpcIdentifiers: N } = api.core;
   const ghorrock = createGhorrock(api);
-  const { later, sound, fadeOut, fadeIn, fadeMove, objectbox, doubleObjectbox, mesbox, confirm, openLock, passGate, showOpenChest } = ghorrock;
+  const { later, sound, blackout, fadeMove, objectbox, doubleObjectbox, mesbox, confirm, openLock, passGate, showOpenChest } = ghorrock;
   const { startTranscript, openLongScroll } = require("../QuestRuntime");
   const PAGE = "Desert Treasure II - The Fallen Empire";
   const AREA = "desert-treasure-ii:sucellus-area";
@@ -168,7 +168,6 @@ module.exports = function registerSucellusPrison(api) {
     player.sendMessage(crevice.text);
     sound(player, SQUEEZE.start, 17);
     fadeMove(player, crevice.ticks, () => {
-      if (died(player)) return;
       player.moveTo(areaLocation(area, ...crevice.to));
       player.performAnimation?.(new api.core.Animation(SQUEEZE.anim));
       sound(player, SQUEEZE.land);
@@ -409,13 +408,13 @@ module.exports = function registerSucellusPrison(api) {
     // ticks in; the fade lifts a tick later and the box is sent again with its continue.
     if (stepId === "FyTltG" && state(player) === 50) {
       event.box = { statement: true, holdTicks: ASSASSIN_EXIT.fadeIn };
-      fadeOut(player, 0, FADE_CYCLES, PRISON_FADE_OPACITY);
+      const there = onTheWay(player), screen = blackout(player, 0, FADE_CYCLES, PRISON_FADE_OPACITY);
       later(player, ASSASSIN_EXIT.leave, () => {
         removeOwnedNpc(area, player.getAttribute(ASSASSIN));
         player.setAttribute(ASSASSIN, null);
         advance(player, 50, 52);
       });
-      later(player, ASSASSIN_EXIT.fadeIn, () => fadeIn(player, 0, FADE_CYCLES, PRISON_FADE_OPACITY));
+      later(player, ASSASSIN_EXIT.fadeIn, () => screen.lift(there()));
       return true;
     }
     if (stepId === "IME-83" && state(player) === 56) {
@@ -643,13 +642,15 @@ module.exports = function registerSucellusPrison(api) {
    * and the fade lifting to the asylum's 255 two ticks after that (1703, 205747-205857, 10228-10233).
    */
   function climbToAsylum(player, area) {
-    fadeOut(player, 0, FADE_CYCLES, PRISON_FADE_OPACITY);
+    const screen = blackout(player, 0, FADE_CYCLES, PRISON_FADE_OPACITY);
+    let there = onTheWay(player);
     later(player, 3, () => {
-      if (died(player)) return;
+      if (!there()) return;
       player.moveTo(areaLocation(area, 3039, 6417, 0));
+      there = onTheWay(player); // asked anew: the stairs' own move is not the player leaving
       advance(player, 58, 60);
     });
-    later(player, 5, () => fadeIn(player));
+    later(player, 5, () => screen.lift(there(), 255));
   }
 
   function handlePrisonStairs(request) {
@@ -675,10 +676,12 @@ module.exports = function registerSucellusPrison(api) {
     sound(player, 2598, 15);
     sound(player, 2396, 110);
     sound(player, 2384, 135);
-    fadeMove(player, 2, () => {
+    const there = onTheWay(player), screen = blackout(player, 0, FADE_CYCLES, PRISON_FADE_OPACITY);
+    later(player, 2, () => {
       setState(player, 54);
       startDefence(player, area);
-    }, 0, FADE_CYCLES, PRISON_FADE_OPACITY);
+      screen.lift(there());
+    });
   }
 
   function startDefence(player, area) {
@@ -752,8 +755,10 @@ module.exports = function registerSucellusPrison(api) {
     // The Assassin freezes Jhallan (12355, projectile 368), and the player is left beside him (1703, 203731-204086).
     defence.ending = true;
     const at = jhallan?.getLocation?.();
-    fadeOut(player, 0, FADE_CYCLES, PRISON_FADE_OPACITY);
+    const there = onTheWay(player), screen = blackout(player, 0, FADE_CYCLES, PRISON_FADE_OPACITY);
     later(player, 2, () => {
+      // Teleported out or struck down meanwhile: the defence is still to be held (`handleResume`), and the screen opens.
+      if (!there()) return screen.lift(false);
       endDefence(player, area);
       const frozen = spawnJhallan(area, player, N.JHALLAN_5, ...DEFENCE_TILE);
       frozen.setScriptedMovement?.(true);
@@ -762,7 +767,7 @@ module.exports = function registerSucellusPrison(api) {
       player.getCombat?.()?.reset?.();
       player.moveTo(areaLocation(area, 2978, 6370, 2));
       spawnAssassin(player, area);
-      fadeIn(player, 0, FADE_CYCLES, PRISON_FADE_OPACITY);
+      screen.lift();
     });
     return true;
   }

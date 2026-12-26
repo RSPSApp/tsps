@@ -6,6 +6,7 @@
  * ancient lamps. The main quest file keeps the shared state and calls in through the returned
  * functions.
  */
+const { holds, sceneLayers } = require("../../world/AtmosphereOverlay");
 const { died, onTheWay } = require("../../world/Landing");
 
 module.exports = function registerDesertTreasureIIFinale(api, dt2) {
@@ -172,23 +173,40 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
       execute() { this.stop(); if (p.isRegistered?.() !== false) action(); }
     })());
   }
-  /** Runs [tick, action] pairs; the scene's name holds `inScene` until its last step. */
+  /**
+   * Runs [tick, action] pairs; the scene's name holds `inScene` until its last step. An action gets `there`: whether the player is
+   * alive and nothing but the scene has moved them since it began.
+   */
   function scene(p, name, steps) {
+    let still = onTheWay(p);
+    const there = () => still();
     scenes.set(p, name);
     const last = Math.max(...steps.map(([ticks]) => ticks));
     for (const [ticks, action] of steps) {
       later(p, ticks, () => {
         if (scenes.get(p) !== name) return;
-        action();
+        const here = there();
+        action(there);
+        if (here) still = onTheWay(p);
         if (ticks === last) scenes.delete(p);
       });
     }
   }
   const inScene = (p, name) => (name ? scenes.get(p) === name : scenes.has(p));
-  function fade(p, args) {
-    sender(p).sendSubInterface?.(FADE_MOUNT, FADE_GROUP, 1, { postScripts: [{ scriptId: FADE_SCRIPT, args }] });
+  /**
+   * What the finale has over a player's screen, one scene after the other: each layer opens only in the place of its own last one
+   * or over an open screen.
+   */
+  const screens = new WeakMap();
+  function screenOf(p) {
+    if (!screens.has(p)) screens.set(p, sceneLayers(p));
+    return screens.get(p);
   }
-  const closeFade = (p) => sender(p).closeSubInterface?.(FADE_MOUNT);
+  const mount = (p, group, options) => sender(p).mountSubInterface?.(FADE_MOUNT, group, 1, options);
+  const fade = (p, args) => mount(p, FADE_GROUP, { postScripts: [{ scriptId: FADE_SCRIPT, args }] });
+  const darken = (p, args = FADE_OUT) => screenOf(p).darken(() => fade(p, args));
+  const lift = (p, there, args = FADE_IN) => screenOf(p).lift(() => fade(p, args), there());
+  const closeFade = (p) => screenOf(p).close();
   const sound = (p, id, delay = 0, loops = 1) => sender(p).sendSoundEffect?.(id, loops, delay, 1);
   const unlockMusic = (p, trackId) => api.emitCustomEvent("music:unlock-track", { player: p, trackId });
   /** OSRS angles: 0 south, 512 west, 1024 north, 1536 east. */
@@ -260,7 +278,6 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
     if (inScene(p)) return true;
     blockMovement(p, true);
     sound(p, VAULT_DOOR_SOUND);
-    const stillComing = onTheWay(p);
     scene(p, "knockout", [
       [2, () => face(p, 1536)],
       [3, () => {
@@ -268,16 +285,16 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
         KNOCKOUT_SOUNDS.forEach(id => sound(p, id));
         animate(p, KNOCKOUT_ANIM);
       }],
-      [5, () => {
+      [5, (there) => {
         new core.NpcDialogue(-1, KNOCKOUT_HEAD, "Pathetic.", "Mysterious Figure", KNOCKOUT_HEAD_ANIM).sendHeld(p);
-        fade(p, FADE_OUT);
+        if (there()) darken(p);
       }],
-      [8, () => stillComing() && imprison(p)],
+      [8, (there) => there() && imprison(p)],
       [9, () => dt2.syncNativeProgress(p)],
-      [16, () => {
+      [16, (there) => {
         animate(p, WAKE_ANIM);
         sender(p).sendInterfaceRemoval();
-        fade(p, [0, 0, 0, 255, 80]);
+        lift(p, there, [0, 0, 0, 255, 80]);
         blockMovement(p, false);
       }],
       [19, () => closeFade(p)],
@@ -397,8 +414,8 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
     face(p, 512);
     blockMovement(p, true);
     scene(p, "altar", [
-      [1, () => {
-        fade(p, FADE_OUT);
+      [1, (there) => {
+        if (there()) darken(p);
         dt2.statement(p, "");
       }],
       [3, () => {
@@ -414,7 +431,7 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
           owned(p).altarFigure = figure;
         }
       }],
-      [5, () => fade(p, FADE_IN)],
+      [5, (there) => lift(p, there)],
       [10, () => {
         closeFade(p);
         p.setAttribute("desert-treasure-ii:final-altar-scene", true);
@@ -427,7 +444,7 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
     p.setAttribute("desert-treasure-ii:final-altar-scene", false);
     p.setAttribute(A.FINAL_FIGURE_STARTED, true);
     dt2.syncNativeProgress(p);
-    fade(p, FADE_OUT);
+    darken(p);
     scene(p, "fight", [
       [2, () => {
         const actors = owned(p);
@@ -438,7 +455,7 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
         blockMovement(p, false);
         dt2.spawnFinalFigure(p);
       }],
-      [4, () => fade(p, FADE_IN)],
+      [4, (there) => lift(p, there)],
       [6, () => closeFade(p)],
     ]);
   }
@@ -468,7 +485,7 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
   /** Leaves the temple to the south of the Desert Quarry. */
   function leaveTemple(p, delay = 0) {
     scene(p, "leave", [
-      [delay, () => fade(p, FADE_OUT)],
+      [delay, (there) => there() && darken(p)],
       [delay + 2, () => {
         dt2.dismissFinalFigure(p);
         clearFightLocs(p);
@@ -476,7 +493,7 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
         p.moveTo(tile(...QUARRY_LANDING));
         face(p, 1024);
       }],
-      [delay + 4, () => fade(p, FADE_IN)],
+      [delay + 4, (there) => lift(p, there)],
       [delay + 6, () => closeFade(p)],
     ]);
   }
@@ -508,12 +525,12 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
     const inCell = !dt2.lastMedallionUnclaimed(p) && !p.getAttribute(A.FINAL_CELL_CHEST);
     face(p, 0);
     scene(p, "return", [
-      [1, () => fade(p, FADE_OUT)],
+      [1, (there) => there() && darken(p)],
       [3, () => {
         if (p.getAttribute(A.FINAL_FIGURE_STARTED)) placeFightLocs(p);
         if (!died(p)) p.moveTo(tile(...(inCell ? CELL_LANDING : FIGHT_LANDING)));
       }],
-      [5, () => fade(p, FADE_IN)],
+      [5, (there) => lift(p, there)],
       [7, () => closeFade(p)],
     ]);
     return true;
@@ -618,8 +635,8 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
     if (inScene(p)) return true;
     face(p, 1536);
     scene(p, "betrayal", [
-      [1, () => {
-        fade(p, FADE_OUT);
+      [1, (there) => {
+        if (there()) darken(p);
         dt2.statement(p, "");
       }],
       [3, () => {
@@ -630,8 +647,8 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
         smith?.setNpcTransformationId?.(N.ASGARNIA_SMITH_3);
         face(p, 1536);
       }],
-      [5, () => {
-        fade(p, FADE_IN);
+      [5, (there) => {
+        lift(p, there);
         sound(p, SMITH_SCENE_SOUND, 0, 3);
       }],
       [9, () => {
@@ -657,7 +674,7 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
   function smokeBomb(p) {
     const smith = dt2.vaultSmith(p);
     const area = p.getPrivateArea?.() ?? null;
-    let cloud = null;
+    let cloud = null, smoke = null;
     scene(p, "smoke", [
       [0, () => {
         animate(smith, SMITH_CAST_ANIM);
@@ -665,7 +682,7 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
         if (from && to && core.Projectile) new core.Projectile(from, to, null, SMOKE_BOMB_PROJECTILE, 40, 50, 29, 2, area).sendProjectile?.();
         sound(p, SMOKE_BOMB_SOUND);
       }],
-      [3, () => {
+      [3, (there) => {
         const here = p.getLocation?.();
         if (here) {
           cloud = new core.GameObject(SMOKE_CLOUD, here.clone?.() ?? here, 10, 0, area);
@@ -673,15 +690,15 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
         }
         sound(p, SMOKE_SOUND);
         const uid = (ATMOSPHERE_GROUP << 16) | 2;
-        sender(p).sendSubInterface?.(FADE_MOUNT, ATMOSPHERE_GROUP, 1);
-        sender(p).sendClientScript?.(ATMOSPHERE_SCRIPT, 5592405, 255, 5592405, 5, 20, uid);
+        if (there()) screenOf(p).show(() => (smoke = mount(p, ATMOSPHERE_GROUP)));
+        if (smoke) sender(p).sendClientScript?.(ATMOSPHERE_SCRIPT, 5592405, 255, 5592405, 5, 20, uid);
       }],
-      [4, () => sender(p).sendClientScript?.(ATMOSPHERE_SCRIPT, 5592405, 5, 0, 0, 30, (ATMOSPHERE_GROUP << 16) | 2)],
+      [4, () => holds(p, smoke) && sender(p).sendClientScript?.(ATMOSPHERE_SCRIPT, 5592405, 5, 0, 0, 30, (ATMOSPHERE_GROUP << 16) | 2)],
       [7, () => DAZED_SOUNDS.forEach(id => sound(p, id))],
-      [13, () => {
+      [13, (there) => {
         if (dt2.inLastMedallionTrial(p) && p.getAttribute(A.FINAL_FIGURE_DEFEATED)) dt2.giveSmithLastMedallion(p);
         syncVarbits(p);
-        fade(p, FADE_BLACK);
+        if (there()) darken(p, FADE_BLACK);
         dt2.statement(p, "");
       }],
       [15, () => {
@@ -690,7 +707,7 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
         p.moveTo(tile(...VAULT_LANDING));
         face(p, 1536);
       }],
-      [17, () => fade(p, FADE_IN)],
+      [17, (there) => lift(p, there)],
       [18, () => sound(p, LANDING_SOUND)],
       [20, () => closeFade(p)],
     ]);
@@ -725,7 +742,7 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
     }
     face(p, 1536);
     scene(p, "horn", [
-      [0, () => fade(p, FADE_OUT)],
+      [0, () => darken(p)],
       [3, () => {
         sender(p).sendVarbit(HORN_SCENE_VARBIT, 1);
         unlockMusic(p, MUSIC.tickTock);
@@ -743,8 +760,8 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
         face(p, 1024);
         sound(p, HORN_ROOM_SOUND);
       }],
-      [5, () => {
-        fade(p, FADE_IN);
+      [5, (there) => {
+        lift(p, there);
         p.getMovementQueue?.()?.walkStep?.(0, HORN_SCENE_STEPS);
       }],
       [7, () => closeFade(p)],
@@ -871,13 +888,13 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
     p.setAttribute(A.FINAL_WIGHTS_COMPLETE, true);
     sender(p).sendEntityHintRemoval?.(false);
     dt2.syncNativeProgress(p);
-    fade(p, FADE_OUT);
+    darken(p);
     blankBox(p);
     scene(p, "aftermath", [
-      [2, () => {
+      [2, (there) => {
         const sliske = owned(p).finalSliske;
         sliske?.setNpcTransformationId?.(N.SLISKE);
-        fade(p, FADE_IN);
+        lift(p, there);
       }],
       [4, () => {
         closeFade(p);
@@ -918,9 +935,9 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
       actors.finalAkthanakos = null;
       event.wait = (resume) => scene(p, "static-room", [
         [0, () => blankBox(p)],
-        [4, () => {
+        [4, (there) => {
           dt2.setFinalAftermath(p, 112);
-          fade(p, FADE_OUT);
+          if (there()) darken(p);
         }],
         [6, () => {
           const area = p.getAttribute(A.FINAL_ROOM);
@@ -937,7 +954,7 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
           actors.aftermathAzzanadra = spawnOwned(p, AFTERMATH_AZZANADRA, [3298, 6440, 0]);
           face(actors.aftermathAzzanadra, 512);
         }],
-        [8, () => fade(p, FADE_IN)],
+        [8, (there) => lift(p, there)],
         [10, () => {
           closeFade(p);
           resume();

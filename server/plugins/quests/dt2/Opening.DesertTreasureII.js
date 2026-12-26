@@ -20,7 +20,7 @@
  */
 const CameraShake = require("../../interface/CameraShake.plugin");
 const { setCutsceneInterface } = require("../QuestScenes");
-const { died } = require("../../world/Landing");
+const { died, onTheWay } = require("../../world/Landing");
 
 const OPENING_STEP = "desert-treasure-ii:opening-step";
 const VAULT_SCENE = "desert-treasure-ii:vault-scene";
@@ -96,16 +96,16 @@ module.exports = function createOpening(api, ctx) {
    */
   /**
    * A teleport or death after the fade leaves the vault copy: stop the scene where the player is,
-   * restore the interface and camera, and let the door play it again.
+   * restore the interface and camera, and let the door play it again. `screen`: the scene's `ghorrock.blackout`.
    */
-  function vaultSceneLeft(p, area, smith) {
-    if (p.getPrivateArea?.() === area && !area.isDestroyed?.()) return false;
+  function vaultSceneLeft(p, area, screen, smith, here = true) {
+    if (here && p.getPrivateArea?.() === area && !area.isDestroyed?.()) return false;
     if (smith?.isRegistered?.()) api.removeNpc(smith);
     p.__dt2VaultScenePlaying = false;
     p.getPacketSender().sendHideNpcOps?.(false);
     setCutsceneInterface(p, false);
     p.getPacketSender().sendCameraReset?.();
-    ghorrock.fadeIn(p);
+    screen.lift(false);
     return true;
   }
 
@@ -116,26 +116,26 @@ module.exports = function createOpening(api, ctx) {
     syncNativeProgress(p); // 2 while it plays
     p.getMovementQueue?.().reset?.();
     const door = p.getLocation?.();
-    ghorrock.fadeOut(p);
+    const screen = ghorrock.blackout(p);
     later(p, 2, () => {
       // A teleport during the fade ends it where it landed; the flag stays, so the door plays it again.
       const here = p.getLocation?.();
       if (door && here && (here.getZ?.() !== door.getZ?.()
         || Math.max(Math.abs(here.getX() - door.getX()), Math.abs(here.getY() - door.getY())) > 8)) {
         p.__dt2VaultScenePlaying = false;
-        ghorrock.fadeIn(p);
+        screen.lift(false);
         return;
       }
       const area = ctx.enterVault(p, { scene: true });
       setCutsceneInterface(p, true);
       p.getPacketSender().sendHideNpcOps?.(true);
       camera(p, area);
-      ghorrock.fadeIn(p);
+      screen.lift();
       later(p, 2, () => {
-        if (!vaultSceneLeft(p, area)) p.getMovementQueue?.().addCheckpoint?.(area.tile(...VAULT_LANDING));
+        if (!vaultSceneLeft(p, area, screen)) p.getMovementQueue?.().addCheckpoint?.(area.tile(...VAULT_LANDING));
       });
       later(p, 15, () => {
-        if (vaultSceneLeft(p, area)) return;
+        if (vaultSceneLeft(p, area, screen)) return;
         const smith = api.core.NPC.create(SMITH_CUTSCENE, area.tile(...VAULT_DOOR_TILE));
         smith.setOwner?.(p);
         smith.setOwnerOnly?.(true);
@@ -143,24 +143,24 @@ module.exports = function createOpening(api, ctx) {
         area.add(smith);
         api.core.World.getAddNPCQueue().push(smith);
         later(p, 1, () => {
-          if (!vaultSceneLeft(p, area, smith)) smith.getMovementQueue?.().addCheckpoint?.(area.tile(SMITH_TILE[0] - 1, SMITH_TILE[1], 1));
+          if (!vaultSceneLeft(p, area, screen, smith)) smith.getMovementQueue?.().addCheckpoint?.(area.tile(SMITH_TILE[0] - 1, SMITH_TILE[1], 1));
         });
         later(p, 4, () => {
-          if (vaultSceneLeft(p, area, smith)) return;
+          if (vaultSceneLeft(p, area, screen, smith)) return;
           const { DialogueChainBuilder, NpcDialogue, ActionDialogue } = api.core;
           p.getDialogueManager().startDialogues(new DialogueChainBuilder()
             .add(new NpcDialogue(0, SMITH_CUTSCENE, SMITH_LINE, undefined, SMITH_CHATHEAD_ANIM))
-            .add(new ActionDialogue(1, { execute() { p.getDialogueManager().reset(); endVaultScene(p, area, smith); } })));
+            .add(new ActionDialogue(1, { execute() { p.getDialogueManager().reset(); endVaultScene(p, area, screen, smith); } })));
         });
       });
     });
   }
 
-  function endVaultScene(p, area, smith) {
-    if (vaultSceneLeft(p, area, smith)) return;
-    ghorrock.fadeOut(p);
+  function endVaultScene(p, area, opened, smith) {
+    if (vaultSceneLeft(p, area, opened, smith)) return;
+    const stillThere = onTheWay(p), screen = ghorrock.blackout(p);
     later(p, 2, () => {
-      if (vaultSceneLeft(p, area, smith)) return;
+      if (vaultSceneLeft(p, area, screen, smith, stillThere())) return;
       if (smith?.isRegistered?.()) api.removeNpc(smith);
       p.setAttribute(VAULT_SCENE, false);
       p.__dt2VaultScenePlaying = false;
@@ -168,21 +168,24 @@ module.exports = function createOpening(api, ctx) {
       setCutsceneInterface(p, false);
       p.getPacketSender().sendCameraReset?.();
       p.moveTo(area.tile(...VAULT_LANDING));
+      const there = onTheWay(p);
       ctx.spawnVaultSmith(p, area);
       syncNativeProgress(p); // 4
-      later(p, 2, () => ghorrock.fadeIn(p));
+      later(p, 2, () => screen.lift(there()));
     });
   }
 
   /** Steps 48795 (or the door) out of the vault: fade, then 3510,2971 facing east (rsprox 1703 [847-849]). */
   function leaveVault(p, leave) {
     p.getMovementQueue?.().reset?.();
-    ghorrock.fadeOut(p);
+    const stillComing = onTheWay(p), screen = ghorrock.blackout(p);
     later(p, 2, () => {
+      // Teleported out or dead meanwhile: the way out does not take them, and the screen opens.
+      if (!stillComing()) return screen.lift(false);
       leave();
       p.moveTo(new api.core.Location(...VAULT_EXIT));
       p.setPositionToFace?.(new api.core.Location(VAULT_EXIT[0] + 1, VAULT_EXIT[1], 0));
-      ghorrock.fadeIn(p);
+      screen.lift();
     });
   }
 
@@ -419,12 +422,12 @@ module.exports = function createOpening(api, ctx) {
     if (event.stepId !== "_3MLgG" || stage(p) !== S.MACHINE || p.getAttribute(keys.BANIKAN_BRIEFED) || stepValue(p) >= 26) return false;
     event.wait = (resume) => {
       hud(p, "hide", { fade: false, afterTicks: 0 });
-      ghorrock.fadeOut(p);
+      const there = onTheWay(p), screen = ghorrock.blackout(p);
       later(p, 3, () => {
         setStep(p, 26);
         p.getPacketSender().sendVarbit(BANIKAN_WAR_ROOM_VARBIT, 1);
         ctx.spawnWarRoomBanikan(p);
-        ghorrock.fadeIn(p);
+        screen.lift(there());
         later(p, 1, resume);
       });
     };
@@ -459,12 +462,12 @@ module.exports = function createOpening(api, ctx) {
     if (event.stepId !== BANIKAN_DEPARTS_STEP || stage(p) !== S.MACHINE || p.getAttribute(keys.BANIKAN_LEFT)
       || !ctx.allNamesSearched?.(p)) return false;
     event.wait = (resume) => {
-      ghorrock.fadeOut(p);
+      const there = onTheWay(p), screen = ghorrock.blackout(p);
       later(p, BANIKAN_DEPARTS_TICKS, () => {
         const npc = ctx.warRoomBanikan?.(p);
         banikanUnfollow(p, npc);
         ctx.banikanLeft?.(p);
-        ghorrock.fadeIn(p);
+        screen.lift(there());
         resume();
       });
     };

@@ -1,13 +1,16 @@
 // Run after `yarn build`: node --test tests/dt2-scene-moves.test.cjs
 // Desert Treasure II: the scenes that end by moving the player (the boat to the Stranglewood and the ways in there, the way into Ghorrock Prison, the
 // guard's ambush, the escape from the cell, the Scar's rift and its memory room) belong to where the player was when they began.
-// A player who teleports out or dies meanwhile isn't moved by them any more; one who stays gets all of it.
+// A player who teleports out or dies meanwhile isn't moved by them any more; one who stays gets all of it. And what every scene
+// without a title has over the screen (dt2-chapter-title-screen.test.cjs has the titles), with somebody else's layer there on any tick.
 // Every plugin is loaded and the world ticks; the clicks are the player's own. Supplied, not played: the account, its quest
 // progress and where it stands.
 const assert = require("node:assert/strict");
 const { before, test } = require("node:test");
 const { boot } = require("./helpers/scenario.cjs");
 const { bossVisit } = require("./helpers/boss-visit.cjs");
+const { MultiChatboxPrompt } = require("../dist/game/model/menu/MultiChatboxPrompt");
+const { PacketSender } = require("../dist/net/packet/PacketSender");
 const { ObjectActionPacketListener } = require("../dist/net/packet/impl/ObjectActionPacketListener");
 
 const QUEST = "Desert Treasure II - The Fallen Empire", CHAPTERS_STAGE = 7, PREFIX = "desert-treasure-ii:";
@@ -18,8 +21,8 @@ before(async () => {
   new (require("../dist/game/definition/loader/impl/NpcDefinitionLoader").NpcDefinitionLoader)().load();
 });
 
-async function visit(t, at, progress = {}, inventory = [{ item: VARROCK_TELEPORT, amount: 2 }]) {
-  const v = await bossVisit(t, { at, quests: { all: "complete", [QUEST]: CHAPTERS_STAGE }, inventory });
+async function visit(t, at, progress = {}, inventory = [{ item: VARROCK_TELEPORT, amount: 2 }], stage = CHAPTERS_STAGE) {
+  const v = await bossVisit(t, { at, quests: { all: "complete", [QUEST]: stage }, inventory });
   for (const [key, value] of Object.entries(progress)) v.player.setAttribute(PREFIX + key, value);
   v.PM.emitPlayerLogin({ player: v.player, username: v.player.getUsername() });
   v.at = () => { const at = v.player.getLocation(); return [at.getX(), at.getY(), at.getZ()]; };
@@ -479,40 +482,273 @@ for (const [place, way] of Object.entries(WAYS_IN)) {
   }
 }
 
-/** Each scene with the tick by which its own black is up. */
-const BLACKS = {
-  "the guard's ambush": [atAmbush, 1],
-  "the escape from the cell": [atEscape, 1],
-  "the Scar's memory room": [async (t) => { const v = await visit(t, [1913, 6426], {}); memoryRoom(v); return v; }, 1],
-  "the Scar's burning ship": [async (t) => { const v = await visit(t, [1913, 6426], {}); burnShip(v); return v; }, 3],
-  "the neuron room's knockout": [async (t) => { const v = await atNeuron(t); neuronRoom(v); return v; }, 3],
-  "the hideout": [(t) => goIn(t, WAYS_IN["the hideout"]), 1],
-  "the temple": [(t) => goIn(t, WAYS_IN["the temple"]), 1],
-  "the Whisperer's wake-up": [(t) => atCathedral(t, ...WAKE), 2],
-};
-for (const [scene, [begin, black]] of Object.entries(BLACKS)) {
-  test(`${scene}: its own black lifts for a player who has left it`, async (t) => {
-    const v = await begin(t);
-    v.ticks(black);
-    const sender = v.player.getPacketSender(), mount = sender.mountSubInterface.bind(sender), fades = [];
-    sender.mountSubInterface = (...args) => { if (args[0] === OVERLAY) fades.push(args[3].postScripts[0].args[1] === 0 ? "opens" : "closes"); return mount(...args); };
-    v.player.moveTo(new v.core.Location(3213, 3424, 0));
-    v.ticks(14);
-    assert.deepEqual([fades, sender.getSubInterfaceAt(OVERLAY)], [["opens"], undefined]);
+// ---- What the scenes without a title have over the screen, and what somebody else lays there meanwhile ----------------------------
+const click = (v, id, [x, y], option) => v.input(() => (option ? v.clickObject(id, [x, y], option)
+  : new ObjectActionPacketListener().executeAction(v.player, id, x, y, 1)));
+/** The step of a conversation that starts a scene; the talks before it are other tests'. */
+const says = (v, stepId, more = {}) => {
+  v.input(() => {
+    const event = { player: v.player, stepId, ...more };
+    v.PM.emitCustomEvent("npc-dialogue:action", event);
+    event.wait?.(() => {});
   });
-  test(`${scene}: another fade over a player who has left it stays until its owner closes it`, async (t) => {
-    const v = await begin(t);
-    v.ticks(black);
-    const sender = v.player.getPacketSender(), over = () => sender.getSubInterfaceAt(OVERLAY);
-    assert.equal(over()?.groupId, 174, "the scene's own black");
-    v.player.moveTo(new v.core.Location(3213, 3424, 0));
-    const theirs = sender.mountSubInterface(OVERLAY, 174, 1, { postScripts: [{ scriptId: 948, args: [0, 255, 0, 0, 50] }] });
-    for (let tick = 1; tick <= 14; tick++) {
-      v.ticks(1);
-      assert.equal(over(), theirs, `${tick} ticks on`);
+  return v;
+};
+const goOn = (v) => v.input(() => v.player.getDialogueManager().advance());
+/** In Ghorrock Prison past the cell: `tile` and `use` take the tiles of rsprox 1703. */
+async function inPrison(t, [x, y, z], progress) {
+  const v = await visit(t, [2927, 10353], {
+    ...PRISON, "sucellus-prison-entered": true, "sucellus-cell-entered": true, "sucellus-cell-escaped": true, ...progress,
+  });
+  const area = intoPrison(v);
+  v.tile = (x, y, z) => area.tile(x - 2872, y - 6336, z);
+  v.use = (id, tile, option) => { const at = v.tile(...tile); click(v, id, [at.getX(), at.getY()], option); return v; };
+  v.player.moveTo(v.tile(x, y, z));
+  v.ticks(8);
+  return v;
+}
+async function lightFirecrackers(t) {
+  const v = await inPrison(t, [2972, 6368, 2], { "sucellus-prison-progress": 52 });
+  v.use(49515, [2972, 6367, 2]);
+  v.until(() => v.player.getDialogueManager().isActive(), 4, "the pack asks");
+  goOn(v);
+  v.input(() => MultiChatboxPrompt.handleInterfaceActionClick({ player: v.player, buttonId: MultiChatboxPrompt.OPTIONS_WIDGET_ID, slot: 1 })); // "Yes."
+  return v;
+}
+/** A module of the quest, with what it needs of the main file; the Scar's camp is a stretch of open ground here. */
+const moduleOf = (v, name, ctx) => require(`../plugins/quests/dt2/${name}.DesertTreasureII`)(v.PM.createApi("dt2-scene-moves"), ctx);
+async function board(t) {
+  const v = await visit(t, [1913, 6426], {});
+  const camp = { tile: (x, y, z) => new v.core.Location(1880 + x, 6400 + y, z), add() {}, remove() {}, isDestroyed: () => false };
+  v.scar = moduleOf(v, "Scar", { has: () => false, setScarVarbit() {}, enterScar() {}, SCAR_VARBIT_SENT: "x", SCAR_SHIP_BURNING: "y" });
+  v.input(() => v.scar.boardingScene(v.player, camp, () => {}));
+  return v;
+}
+/** The Leviathan dead, a login by the camp puts the player back into its lair; from there over the stepping stones. */
+async function hopToPersten(t) {
+  const v = await visit(t, [3610, 9473], {
+    "scar-guardian-accepted": true, "scar-demons-defeated": true, "scar-boat-tried": true, "scar-leviathan-ready": true, "scar-leviathan-killed": true,
+  });
+  v.ticks(1);
+  const lair = v.player.getPrivateArea(), stone = lair.tile(40, 46, 0);
+  v.player.moveTo(lair.tile(38, 46, 0));
+  v.ticks(1);
+  click(v, 49529, [stone.getX(), stone.getY()]);
+  v.ticks(2); // the hops have them until then
+  return v;
+}
+async function retreat(t) {
+  const v = await visit(t, [1159, 3430], { "vardorvis-progress": 7 });
+  const infection = moduleOf(v, "Infection", {
+    keys: { VARDORVIS_PROGRESS: PREFIX + "vardorvis-progress" }, inChapter: () => true, ghorrock: moduleOf(v, "Ghorrock"),
+    nextTicks: (player, ticks, action) => v.core.TaskManager.submit(new (class extends v.core.Task {
+      constructor() { super(ticks, player); }
+      execute() { this.stop(); action(); }
+    })()),
+  });
+  infection.areaEnter(v.player, { zone: "forest" });
+  v.input(() => infection.rise(v.player, 100, false));
+  return v;
+}
+async function inTemple(t) {
+  const v = await goIn(t, { ...WAYS_IN["the temple"], progress: 18 });
+  v.ticks(8);
+  v.player.setAttribute(PREFIX + "temple-key-given", true);
+  return v;
+}
+async function atVault(t, progress, { stage, inventory, wait = 0 } = {}) {
+  const v = await visit(t, [3510, 2971], progress, inventory, stage);
+  click(v, VAULT_DOOR, [3511, 2970]);
+  v.ticks(wait);
+  return v;
+}
+const KNOWS_SMITH = { "smith-intro": true, "pursuer-events": 3 }, SMITH_SCENE = [{ "vault-scene": true }, { stage: 1 }];
+async function outOfTheVault(t) {
+  const v = await atVault(t, KNOWS_SMITH, { wait: 4 });
+  const area = v.player.getPrivateArea(), steps = area.tile(21, 30, 1);
+  v.player.moveTo(area.tile(25, 31, 1));
+  v.ticks(1);
+  click(v, 48795, [steps.getX(), steps.getY()]);
+  return v;
+}
+const PUDDLE = 48199;
+async function intoTheShadow(t) {
+  const v = await atCathedral(t, [2617, 6405, 0], { cameTo: true });
+  v.player.getInventory().adds(v.core.ItemIdentifiers.BLACKSTONE_FRAGMENT, 1);
+  click(v, PUDDLE, [2618, 6404], "Use");
+  return v;
+}
+async function outOfTheShadow(t) {
+  const v = await intoTheShadow(t);
+  v.ticks(8);
+  v.input(() => v.clickItem(v.core.ItemIdentifiers.BLACKSTONE_FRAGMENT, "Activate"));
+  return v;
+}
+const FOUND_ALL = { "medallions-placed": 7, "medallions-found": 15 }, LOCKED_UP = { ...FOUND_ALL, "final-cell-active": true, "final-cell-chest": true };
+async function backToTheFigure(t) {
+  const v = await visit(t, [3175, 2888], { ...LOCKED_UP, "final-figure-started": true });
+  click(v, 49497, [3175, 2887], "Use");
+  return v;
+}
+
+const OPEN = "open", DARK = "black", LIFTS = "lifts", HUD = "the sanity HUD", TIMER = "the timer", DUSK = "the dusk", REALMS = "the realms' change", SMOKE = "smoke";
+const GROUPS = { 97: DUSK, 634: REALMS, 834: HUD, 835: TIMER, 845: SMOKE };
+/**
+ * How each scene begins, and what is over the screen by the tick it changes, counted from its first black or, where that comes
+ * later, from the click; then how long the tests go on, if not to the last change.
+ */
+const SCENES = {
+  "the guard's ambush": [atAmbush, [[0, DARK], [11, LIFTS], [14, DUSK]]],
+  "the escape from the cell": [atEscape, [[0, DARK], [5, LIFTS], [7, DUSK]]],
+  "a crevice of Ghorrock Prison": [async (t) => (await inPrison(t, [2941, 6353, 2], { "sucellus-prison-progress": 22 })).use(49105, [2940, 6353, 2], "Enter"), [[0, DARK], [2, LIFTS], [4, DUSK]]],
+  "the Assassin's farewell": [async (t) => says(await inPrison(t, [2912, 6418, 2], { "sucellus-prison-progress": 50 }), "FyTltG", { npcId: 12348 }), [[0, DARK], [4, LIFTS], [6, DUSK]]],
+  "the firecrackers": [lightFirecrackers, [[0, DARK], [2, LIFTS], [4, DUSK]]],
+  "the end of Jhallan's siege": [async (t) => {
+    const v = await lightFirecrackers(t);
+    v.ticks(6);
+    v.player.setAttribute(PREFIX + "sucellus-prison-defence-start", v.core.World.getProcessCycle() - 200);
+    return v;
+  }, [[0, DARK], [2, LIFTS], [4, DUSK]]],
+  "the stairs up to the asylum": [async (t) => (await inPrison(t, [2973, 6439, 2], { "sucellus-prison-progress": 58, "sucellus-prison-complete": true })).use(49100, [2973, 6440, 2], "Climb"), [[0, DARK], [5, LIFTS], [7, OPEN]]],
+  "the boat back from the Stranglewood": [async (t) => { const v = await visit(t, [1194, 3452], { "vardorvis-progress": 6 }); click(v, 48720, [1193, 3453]); return v; }, [[0, DARK], [2, LIFTS], [4, OPEN]]],
+  "the hideout": [(t) => goIn(t, WAYS_IN["the hideout"]), [[0, DARK], [3, LIFTS], [5, TIMER]], 7],
+  "the end of its siege": [async (t) => {
+    const v = await goIn(t, WAYS_IN["the hideout"]);
+    v.ticks(8);
+    v.player.getPrivateArea().defence.timer = 1;
+    return v;
+  }, [[0, TIMER], [2, OPEN]]],
+  "the temple": [(t) => goIn(t, WAYS_IN["the temple"]), [[0, DARK], [3, LIFTS], [5, OPEN]]],
+  "Kasonde behind the temple's doors": [async (t) => says(await inTemple(t), "O69Wrh"), [[0, DARK], [4, LIFTS], [6, OPEN]]],
+  "the fight with Kasonde": [async (t) => says(await inTemple(t), "4muMDK"), [[0, DARK], [2, LIFTS], [4, OPEN]]],
+  "the retreat out of the Stranglewood": [retreat, [[0, OPEN], [2, DARK], [7, LIFTS], [9, OPEN]]],
+  "the Mysterious Figure at the vault": [(t) => atVault(t, { "smith-intro": true, "medallions-found": 1 }, { inventory: [{ item: "Vardorvis' medallion", amount: 1 }] }), [[0, DARK], [2, LIFTS], [4, OPEN]]],
+  "her farewell": [async (t) => says(await visit(t, [3510, 2971], { "smith-intro": true, "first-medallion-meeting-pending": true }), "NoRYcT"), [[0, OPEN], [2, DARK], [4, LIFTS], [6, OPEN]]],
+  "Asgarnia Smith in the vault": [(t) => atVault(t, ...SMITH_SCENE), [[0, DARK], [2, LIFTS], [4, OPEN]]],
+  "the end of his talk": [async (t) => { const v = await atVault(t, SMITH_SCENE[0], { stage: 1, wait: 23 }); goOn(v); return v; }, [[0, DARK], [4, LIFTS], [6, OPEN]]],
+  "the way out of the vault": [outOfTheVault, [[0, DARK], [2, LIFTS], [4, OPEN]]],
+  "Dr Banikan's arrival": [async (t) => says(await visit(t, [3510, 2971], {}, undefined, 6), "_3MLgG"), [[0, DARK], [3, LIFTS], [5, OPEN]]],
+  "Dr Banikan's departure": [async (t) => says(await visit(t, [3510, 2971], { "searched-names": 15, "banikan-briefed": true }, undefined, 6), "T24jg_"), [[0, DARK], [3, LIFTS], [5, OPEN]]],
+  "the Scar's memory room": [async (t) => { const v = await visit(t, [1913, 6426], {}); memoryRoom(v); return v; }, [[0, DARK], [4, LIFTS], [7, OPEN]]],
+  "the Scar's burning ship": [async (t) => { const v = await visit(t, [1913, 6426], {}); burnShip(v); return v; }, [[0, OPEN], [3, DARK], [10, LIFTS], [13, OPEN]]],
+  "the neuron room's knockout": [async (t) => { const v = await atNeuron(t); neuronRoom(v); return v; }, [[0, OPEN], [3, DARK], [5, LIFTS], [8, OPEN]]],
+  "Persten's boat, first tried": [board, [[0, DARK], [4, LIFTS], [7, OPEN]]],
+  "the walk back from it": [async (t) => { const v = await board(t); v.ticks(10); v.input(() => v.scar.endBoardingScene(v.player, () => {})); return v; }, [[0, OPEN], [2, DARK], [4, LIFTS], [7, OPEN]]],
+  "Persten rowing out": [hopToPersten, [[0, DARK], [4, LIFTS], [7, OPEN]]],
+  "the drain in Lassar": [async (t) => { const v = await atCathedral(t, [2653, 6422, 0], { cameTo: true, pubRemnant: true }); click(v, 49488, [2654, 6422], "Enter"); return v; }, [[0, DARK], [2, LIFTS], [4, OPEN]]],
+  "a puddle into the Shadow Realm": [intoTheShadow, [[0, REALMS], [4, HUD]], 6],
+  "a puddle back": [outOfTheShadow, [[0, REALMS], [4, HUD], [12, OPEN]]],
+  "the Whisperer's wake-up": [(t) => atCathedral(t, ...WAKE), [[0, DARK], [7, LIFTS], [10, OPEN]]],
+  "the Figure's knockout": [atVaultDoor, [[0, OPEN], [5, DARK], [16, LIFTS], [19, OPEN]]],
+  "the altar in her cell": [async (t) => { const v = await visit(t, [3087, 9260], LOCKED_UP); click(v, 49498, [3086, 9259], "Inspect"); return v; }, [[0, OPEN], [1, DARK], [5, LIFTS], [10, OPEN]]],
+  "the way back to her": [backToTheFigure, [[0, OPEN], [1, DARK], [5, LIFTS], [7, OPEN]]],
+  "the way out past her barrier": [async (t) => { const v = await backToTheFigure(t); v.ticks(8); v.player.moveTo(new v.core.Location(3098, 9260, 0)); v.ticks(1); click(v, 48781, [3099, 9260], "Quick-escape"); return v; }, [[0, DARK], [4, LIFTS], [6, OPEN]]],
+  "Asgarnia Smith's betrayal": [(t) => atVault(t, { ...FOUND_ALL, "final-figure-defeated": true }, { inventory: ["Perseriya's medallion"] }), [[0, OPEN], [1, DARK], [5, LIFTS], [9, OPEN]]],
+  "his smoke bomb": [async (t) => says(await visit(t, [3510, 2971], { "medallions-placed": 15 }, undefined, 11), "lnBBaf"), [[0, OPEN], [3, SMOKE], [13, DARK], [17, LIFTS], [20, OPEN]]],
+  "the Mahjarrat's leave": [async (t) => says(await visit(t, [3296, 6442], { "medallions-placed": 15, "final-wights-complete": true }, undefined, 11), "THImb4"), [[0, OPEN], [4, DARK], [8, LIFTS], [10, OPEN]]],
+};
+const over = (v) => v.player.getPacketSender().getSubInterfaceAt(OVERLAY);
+/** What each opened layer shows: 948's fourth argument is how clear it ends. */
+const shows = new WeakMap(), { mountSubInterface } = PacketSender.prototype;
+PacketSender.prototype.mountSubInterface = function (uid, group, type, options) {
+  const mount = mountSubInterface.call(this, uid, group, type, options);
+  if (mount) shows.set(mount, group === 174 ? (options.postScripts[0].args[3] > 0 ? LIFTS : DARK) : GROUPS[group]);
+  return mount;
+};
+const screen = (v) => (over(v) ? shows.get(over(v)) : OPEN);
+const changes = (values) => values.reduce((list, value, tick) => { if (tick === 0 || value !== values[tick - 1]) list.push([tick, value]); return list; }, []);
+/** Where the player stands: in a copy of the map by its own tiles, as each copy has a place of its own. */
+const stands = (v) => { const area = v.player.getPrivateArea(), [x, y, z] = v.at(); return area ? [x - area.getBaseX(), y - area.getBaseY(), z, "in the copy"] : [x, y, z]; };
+const VARROCK = [3213, 3424, 0], elsewhere = (v) => v.player.moveTo(new v.core.Location(...VARROCK));
+/** Plays a scene from its first tick, `before` coming ahead of `tick`, and notes the screen and the player's place after each. */
+async function play(t, [begin, expected], ticks, tick = 0, before = () => {}) {
+  const v = await begin(t);
+  for (let i = 0; i < 3 && expected[0][1] !== OPEN && screen(v) !== expected[0][1]; i++) v.ticks(1);
+  v.screens = [screen(v)];
+  v.layers = [over(v)];
+  v.places = [stands(v)];
+  for (let i = 1; i <= ticks; i++) {
+    if (i === tick) before(v);
+    v.ticks(1);
+    v.screens.push(screen(v));
+    v.layers.push(over(v));
+    v.places.push(stands(v));
+  }
+  return v;
+}
+const everyTick = ([, expected, ends = expected.at(-1)[0]]) => Array.from({ length: ends }, (_, i) => i + 1);
+/** Another fade, a title or the HUD of somebody else: as long as it is there, it is what the player has over the screen. */
+const layOver = (v, group) => v.player.getPacketSender().mountSubInterface(OVERLAY, group, 1, { postScripts: [{ scriptId: 948, args: [0, 255, 0, 0, 50] }] });
+const LIFT_TICKS = 3;
+/** These still take the player where they always did, wherever they are by then. */
+const CARRY_ON = ["Persten rowing out", "Persten's boat, first tried", "the altar in her cell", "the way back to her", "the way out past her barrier", "Asgarnia Smith's betrayal", "his smoke bomb", "the Mahjarrat's leave"];
+
+for (const [name, scene] of Object.entries(SCENES)) {
+  const every = everyTick(scene), end = every.at(-1), rests = scene[1].at(-1)[1], lifts = scene[1].findLast(([, layer]) => layer === LIFTS)?.[0];
+  test(`${name}: what is over the screen, tick by tick`, async (t) => {
+    assert.deepEqual(changes((await play(t, scene, end + 2)).screens), scene[1]);
+  });
+  test(`${name}: the screen opens for a player who leaves it on any tick`, async (t) => {
+    for (const tick of every) {
+      const v = await play(t, scene, Math.max(end, tick) + LIFT_TICKS, tick, elsewhere);
+      assert.equal(v.screens.at(-1), OPEN, `left before tick ${tick}: ${JSON.stringify(changes(v.screens))}`);
+      const first = scene[1].find(([, layer]) => layer !== OPEN)[0];
+      if (!CARRY_ON.includes(name)) assert.ok(v.places.slice(tick).every((place) => place.join() === VARROCK.join()), `left before tick ${tick}: it doesn't move them`);
+      if (tick <= first) assert.ok(![DARK, SMOKE].some((layer) => v.screens.includes(layer)), `left before tick ${tick}: it never closes`);
+      assert.ok(!v.screens.includes(DARK, lifts), `left before tick ${tick}: no longer black than for one who stays, ${JSON.stringify(changes(v.screens))}`);
+      if (name === "Persten rowing out" && tick <= 2) continue; // the second hop's landing brings them back into the scene
+      // The fade of their next scene has come and gone at once: this one brings nothing back.
+      const later = await play(t, scene, Math.max(end, tick) + LIFT_TICKS, tick, (v) => { elsewhere(v); v.player.getPacketSender().closeSubInterfaceMount(layOver(v, 174)); });
+      assert.deepEqual(changes(later.screens.slice(tick)), [[0, OPEN]], `left before tick ${tick}, with an open screen: it stays open`);
+    }
+  });
+  test(`${name}: what somebody else lays over the screen on any tick stays until they close it`, async (t) => {
+    const ever = await play(t, scene, end + 2);
+    for (const tick of every) {
+      for (const [who, group, leave] of [
+        ["stays", 174], ["stays", [837, 834][tick % 2]], ["has left", 174, elsewhere], ["has left", [834, 837][tick % 2], elsewhere],
+      ]) {
+        const what = `${group} before tick ${tick} over a player who ${who}`;
+        let theirs;
+        const v = await play(t, scene, end + 2, tick, (v) => { leave?.(v); theirs = layOver(v, group); });
+        assert.ok(v.layers.slice(tick).every((layer) => layer === theirs), `${what}: ${JSON.stringify(changes(v.screens))}`);
+        if (!leave) assert.deepEqual(v.places, ever.places, `${what}: the scene goes on`);
+        v.player.getPacketSender().closeSubInterfaceMount(theirs);
+        v.ticks(1);
+        assert.equal(screen(v), leave ? OPEN : rests, `${what}: once they have closed it`);
+      }
     }
   });
 }
+test("the chapter's sanity HUD gives way to the fight's, and is back six ticks after the kill", async (t) => {
+  const { data, sessionOf } = require("../plugins/bosses/whisperer/Common.Whisperer");
+  for (const meanwhile of [null, 174]) {
+    const v = await atCathedral(t, ...WALK_IN);
+    v.player.getInventory().adds(data.items.fragment, 1);
+    v.until(() => hudUp(v), 40, "the sanity HUD");
+    const chapters = over(v), figure = [...v.core.World.getNpcs()].find((npc) => npc?.getId() === data.npcs.figure && !npc.getPrivateArea());
+    v.input(() => v.clickNpc(figure, "Disturb"));
+    let fight;
+    v.until(() => (fight = sessionOf(v.player)?.fight) && !fight.waking && !fight.boss.isNeedsPlacement(), 40, "she fights");
+    assert.ok(hudUp(v) && over(v) !== chapters, "the fight's own HUD");
+    v.lethalHit(fight.boss);
+    v.until(() => fight.enraged && fight.shadow, 15, "her last stand");
+    v.lethalHit(fight.boss);
+    v.until(() => v.player.getAttribute(LASSAR).whispererDefeated, 12, "the kill");
+    const theirs = meanwhile && layOver(v, meanwhile), seen = [];
+    for (let i = 0; i < 9; i++) { seen.push(hudUp(v)); v.ticks(1); }
+    if (!theirs) assert.deepEqual(seen, [true, false, false, false, false, false, true, true, true], "the fight's on the kill's tick, the chapter's from the sixth on (rsprox 1703, 16257)");
+    else {
+      assert.equal(over(v), theirs, "somebody else's layer stays");
+      v.player.getPacketSender().closeSubInterfaceMount(theirs);
+      v.ticks(1);
+    }
+    assert.ok(hudUp(v), "it stays until they leave Lassar");
+    elsewhere(v);
+    v.ticks(1);
+    assert.equal(over(v), undefined, "it goes with them");
+  }
+});
 test("the ritual site's Vardorvis goes with a player who logs out in his scene", async (t) => {
   const v = await goIn(t, WAYS_IN["the ritual site"]);
   v.ticks(8);
@@ -534,7 +770,6 @@ test("the Whisperer's sanity HUD stays in Lassar and goes with a player who leav
   }
 });
 
-const PUDDLE = 48199;
 test("the sanity HUD of the Shadow Realm goes with a player who leaves Lassar from it", async (t) => {
   const v = await atCathedral(t, [2617, 6405, 0], { cameTo: true });
   v.player.getInventory().adds(v.core.ItemIdentifiers.BLACKSTONE_FRAGMENT, 1);

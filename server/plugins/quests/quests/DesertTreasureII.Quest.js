@@ -2492,7 +2492,8 @@ module.exports = function registerDesertTreasureII(api) {
     return true;
   }
 
-  function enterStranglewoodTemple(p) {
+  /** `screen`: the first entry's black (`ghorrock.blackout`). */
+  function enterStranglewoodTemple(p, screen) {
     const current = p.getAttribute(ATTR_STRANGLEWOOD_TEMPLE);
     if (current instanceof StranglewoodTempleArea && !current.isDestroyed()) {
       current.enter(p);
@@ -2512,7 +2513,7 @@ module.exports = function registerDesertTreasureII(api) {
     }
     // rsprox 1703 [3024-3027]: the first entry fades in on Kasonde trapped behind two Strangled.
     stranglewood.guardTemple(p, area);
-    ghorrock.fadeIn(p);
+    screen?.lift();
     return area;
   }
 
@@ -2608,7 +2609,7 @@ module.exports = function registerDesertTreasureII(api) {
   }
 
   /** `boss: false` while the reveal plays over the lair; it lays the boss down as it ends. */
-  function enterLeviathanArea(p, { title = true, boss = true } = {}) {
+  function enterLeviathanArea(p, { boss = true } = {}) {
     let area = p.getAttribute(ATTR_LEVIATHAN_AREA);
     if (!(area instanceof LeviathanArea) || area.isDestroyed()) {
       area = new LeviathanArea(p.getUsername?.(), p);
@@ -2621,11 +2622,8 @@ module.exports = function registerDesertTreasureII(api) {
     if (boss) spawnRestingLeviathan(p, area);
     // rsprox 1703: the boat lands at 2067,6370.
     p.moveTo(area.tile(11, 34, 0));
-    // rsprox 1703: 40 as the boss intro starts, under the "The Leviathan" title.
-    if (!p.getAttribute(SCAR_LEVIATHAN_KILLED) && !chapterBossStarted(p, "leviathan")) {
-      if (title) showChapterTitle(p, "The Leviathan");
-      markBossStarted(p, "leviathan");
-    }
+    // rsprox 1703: 40 as the boss intro starts.
+    if (!p.getAttribute(SCAR_LEVIATHAN_KILLED) && !chapterBossStarted(p, "leviathan")) markBossStarted(p, "leviathan");
     setScarVarbit(p, Math.max(scarProgress(p), CHAPTERS.leviathan.boss));
     if (p.getAttribute(SCAR_LEVIATHAN_KILLED)) {
       if (p.getAttribute(SCAR_SHIP_REACHED) || p.getAttribute(SCAR_PERSTEN_LEFT_SHIP)) p.moveTo(area.tile(42, 46, 0));
@@ -2769,19 +2767,25 @@ module.exports = function registerDesertTreasureII(api) {
     nextTicks(p, 1, () => {
       // Teleported out or dead meanwhile: nothing is taken from them and nothing moves them; the ambush comes again.
       if (!stillComing()) return void (area.knockout = false);
-      const flash = ghorrock.fadeOut(p, ghorrock.WHITE_FLASH, KNOCKOUT_FADE.flashCycles, GHORROCK_FADE_OPACITY);
+      // Whatever is there: the prison's dusk has the overlay until the flash.
+      const screen = sceneLayers(p, ghorrock.fadeOut(p, ghorrock.WHITE_FLASH, KNOCKOUT_FADE.flashCycles, GHORROCK_FADE_OPACITY));
+      const reopen = () => ghorrock.reopen(p, screen.black(), 0, KNOCKOUT_FADE.liftCycles, GHORROCK_FADE_OPACITY);
       nextTicks(p, 2, () => {
         area.knockout = false;
-        if (!stillComing()) return ghorrock.reopen(p, flash, 0, KNOCKOUT_FADE.liftCycles, GHORROCK_FADE_OPACITY);
+        if (!stillComing()) return reopen();
         storeSucellusPrisonGear(p);
         p.setAttribute(SUCELLUS_CELL_ENTERED, true);
         p.setAttribute(SUCELLUS_CELL_PROGRESS, 0);
         p.moveTo(area.tile(...SUCELLUS_CELL_LANDING));
         syncNativeProgress(p);
+        const inCell = onTheWay(p); // asked anew: the ambush's own move is not the player leaving
         // White to black, held: the overlay stays up until the lift.
-        p.getPacketSender().sendSubInterface(OVERLAY_ATMOSPHERE, KNOCKOUT_FADE.overlay, 1, { postScripts: [{
-          scriptId: KNOCKOUT_FADE.script, args: [ghorrock.WHITE_FLASH, 0, 0, 0, KNOCKOUT_FADE.flashCycles] }] });
-        nextTicks(p, KNOCKOUT_FADE.liftAfter, () => ghorrock.fadeIn(p, 0, KNOCKOUT_FADE.liftCycles, GHORROCK_FADE_OPACITY));
+        screen.darken(() => p.getPacketSender().mountSubInterface(OVERLAY_ATMOSPHERE, KNOCKOUT_FADE.overlay, 1, { postScripts: [{
+          scriptId: KNOCKOUT_FADE.script, args: [ghorrock.WHITE_FLASH, 0, 0, 0, KNOCKOUT_FADE.flashCycles] }] }));
+        nextTicks(p, KNOCKOUT_FADE.liftAfter, () => {
+          if (!inCell()) return reopen();
+          screen.show(() => ghorrock.fadeIn(p, 0, KNOCKOUT_FADE.liftCycles, GHORROCK_FADE_OPACITY));
+        });
       });
     });
   }
@@ -2923,19 +2927,21 @@ module.exports = function registerDesertTreasureII(api) {
     const area = p.getAttribute(SUCELLUS_AREA);
     if (!(area instanceof SucellusArea) || area.isDestroyed() || p.getAttribute(SUCELLUS_CELL_ESCAPED)) return;
     const stillComing = onTheWay(p);
-    const black = ghorrock.fadeOut(p, 0, 50, GHORROCK_FADE_OPACITY); // 1703 174187, 174553: 200 both ways
+    const screen = ghorrock.blackout(p, 0, 50, GHORROCK_FADE_OPACITY); // 1703 174187, 174553: 200 both ways
     nextTicks(p, 3, () => {
       // Teleported out or dead meanwhile: the escape isn't made, the cell's way out answers again, and the screen opens.
-      if (!stillComing()) return ghorrock.reopen(p, black, 0, 50, GHORROCK_FADE_OPACITY);
+      if (!stillComing()) return screen.lift(false);
       p.getInventory().deleteNumber(I.LOCKPICK_4, p.getInventory().getAmount(I.LOCKPICK_4));
       p.setAttribute(SUCELLUS_CELL_PROGRESS, 7);
       p.setAttribute(SUCELLUS_CELL_ESCAPED, true);
       p.moveTo(area.tile(CELL_DOOR[0] + 2 - 2872, CELL_DOOR[1] - 6336, 2));
+      const atDoor = onTheWay(p); // asked anew: the escape's own move is not the player leaving
       spawnSucellusCellAssassin(p, area);
       syncNativeProgress(p);
       ghorrock.sound(p, 2419);
       nextTicks(p, 2, () => {
-        ghorrock.fadeIn(p, 0, 50, GHORROCK_FADE_OPACITY);
+        screen.lift(atDoor());
+        if (!atDoor()) return; // the Assassin tells them the rest when they are back
         const at = area.tile(CELL_DOOR[0] - 2872, CELL_DOOR[1] - 6336, 2);
         // The door is the instance's copied map loc, which ObjectManager.objectsAt (runtime locs only)
         // never returns; MapObjects.getObjectsAt reads the area's template locs.
@@ -5690,7 +5696,7 @@ module.exports = function registerDesertTreasureII(api) {
             // From inside the arena (on or north of the gate) after the kill, the gate leaves as 49139 does.
             const area = p.getAttribute(SUCELLUS_AREA);
             if (area instanceof SucellusArea && !area.isDestroyed() && p.getLocation().getY() >= event.object?.getLocation?.()?.getY?.()) {
-              ghorrock.fadeMove(p, 2, () => !died(p) && p.moveTo(area.tile(3039 - 2872, 6432 - 6336, 0)));
+              ghorrock.fadeMove(p, 2, () => p.moveTo(area.tile(3039 - 2872, 6432 - 6336, 0)));
             }
           } else enterSucellusAsylum(p);
           return true;
@@ -5711,7 +5717,6 @@ module.exports = function registerDesertTreasureII(api) {
           const area = p.getAttribute(SUCELLUS_AREA);
           if (area instanceof SucellusArea && !area.isDestroyed()) {
             ghorrock.fadeMove(p, 2, () => {
-              if (died(p)) return;
               p.moveTo(area.tile(3039 - 2872, 6432 - 6336, 0));
               area.arena?.restoreView();
             });
@@ -6152,7 +6157,7 @@ module.exports = function registerDesertTreasureII(api) {
           return true;
         }
         // rsprox 1703:152877-153400: the reveal scene, then the lair at 2067,6370 with the boss lying there.
-        scarLive.leviathanReveal(p, () => enterLeviathanArea(p, { title: false, boss: false }),
+        scarLive.leviathanReveal(p, () => enterLeviathanArea(p, { boss: false }),
           (screen) => showChapterTitle(p, "The Leviathan", { screen }), (area) => spawnRestingLeviathan(p, area));
         return true;
       }
@@ -6361,9 +6366,9 @@ module.exports = function registerDesertTreasureII(api) {
       if (progress < 12 || !has(p, I.KORBAL_HERB) || !has(p, I.ARGIAN_BERRIES)) return false;
       p.getMovementQueue?.().reset?.();
       const stillComing = onTheWay(p);
-      const black = ghorrock.fadeOut(p);
+      const screen = ghorrock.blackout(p);
       // Teleported out or dead meanwhile: the Entry takes them again, and the screen opens.
-      nextTicks(p, 3, () => (stillComing() ? enterStranglewoodTemple(p) : ghorrock.reopen(p, black)));
+      nextTicks(p, 3, () => (stillComing() ? enterStranglewoodTemple(p, screen) : screen.lift(false)));
       return true;
     }
     const templeTile = templeSourceTile(p, location);
@@ -6419,7 +6424,7 @@ module.exports = function registerDesertTreasureII(api) {
     if ((inChapter(p, "vardorvis") || stranglewoodDone(p)) && objectId === STRANGLEWOOD_BOAT_OUT_LOC
       && Math.abs(location.x - 1193) <= 2 && Math.abs(location.y - 3453) <= 2) {
       // The way in's silent fade (rsprox 1703 [3886-3891]), to the shore tile it was boarded from: 1227,3470 is the boat.
-      ghorrock.fadeMove(p, 2, () => !died(p) && p.moveTo(new api.core.Location(1229, 3470, 0)));
+      ghorrock.fadeMove(p, 2, () => p.moveTo(new api.core.Location(1229, 3470, 0)));
       return true;
     }
     // rsprox 3229 [1796-1801]: a finished quest still goes down; the Wiki has the golem searched after it.

@@ -11,6 +11,14 @@ before(async () => {
 const { PluginManager } = require('../dist/plugins/PluginManager');
 const freeToAct = require('./free-to-act.cjs');
 const noTrade = () => ({ getState() {}, closeTrade() {} });
+/** The part of a stand-in PacketSender that keeps what is open over the screen, as the real one does; `note` hears of each opening and closing. */
+function openLayers(note) {
+  const layers = new Map();
+  const open = (uid, group) => { layers.set(uid, { targetUid: uid, groupId: group }); note('open', uid, group); return layers.get(uid); };
+  const close = (uid) => { layers.delete(uid); note('close', uid); };
+  return { sendSubInterface: open, mountSubInterface: open, closeSubInterface: close, getSubInterfaceAt: (uid) => layers.get(uid),
+    closeSubInterfaceMount: (mount) => { if (layers.get(mount.targetUid) === mount) close(mount.targetUid); } };
+}
 const { withRolls } = require('./helpers/roll-hit.cjs');
 const apiMethods = new Set(Object.keys(PluginManager.createApi('QuestTest')));
 const questTestButtons = new Map();
@@ -7189,10 +7197,9 @@ function dt2InfectionRig() {
   const attrs = new Map([['desert-treasure-ii:vardorvis-progress', 11]]);
   const varbits = new Map(), interfaces = [], messages = [], sounds = [], anims = [], graphics = [], moves = [];
   let energy = 20;
-  const sender = new Proxy({}, { get: (_t, name) => name === 'sendVarbit' ? (id, v) => varbits.set(id, v)
-    : name === 'sendSubInterface' ? (uid, group) => interfaces.push(['open', uid, group])
-      : name === 'closeSubInterface' ? uid => interfaces.push(['close', uid])
-        : name === 'sendSound' ? id => sounds.push(id) : () => sender });
+  const layers = openLayers((...args) => interfaces.push(args));
+  const sender = new Proxy({}, { get: (_t, name) => layers[name] ?? (name === 'sendVarbit' ? (id, v) => varbits.set(id, v)
+    : name === 'sendSound' ? id => sounds.push(id) : () => sender) });
   const player = {
     getAttribute: k => attrs.get(k), setAttribute: (k, v) => attrs.set(k, v), getPacketSender: () => sender,
     sendMessage: m => messages.push(m), performAnimation: a => anims.push(a.getId?.() ?? a.id),
@@ -7426,7 +7433,7 @@ test('DT2 Dr Banikan follows from 28 with varp 447 and leaves behind a fade', ()
   const opening = require('../plugins/quests/dt2/Opening.DesertTreasureII')(api, {
     S: { MACHINE: 5, STARTED: 1, DIG: 2, GUARDIAN: 4 }, N: api.core.NpcIdentifiers, I: api.core.ItemIdentifiers,
     stage: () => 5, setStage() {}, syncNativeProgress() {}, talk() {}, enterVault() {}, spawnVaultSmith() {},
-    ghorrock: { fadeOut() {}, fadeIn() {} }, nextTicks: (_p, n, fn) => later.push([n, fn]),
+    ghorrock: { blackout: () => ({ lift() {} }) }, nextTicks: (_p, n, fn) => later.push([n, fn]),
     keys: { BANIKAN_BRIEFED: 'b', BANIKAN_LEFT: 'l' },
     warRoomBanikan: () => banikan, allNamesSearched: () => true, banikanLeft: p => p.setAttribute('l', true),
   });
@@ -7622,9 +7629,8 @@ test('Desert Treasure II requires Kasonde dialogue and the full three-minute hid
     const attrs = new Map([['desert-treasure-ii:vardorvis-progress', 5]]);
     const messages = [], varbits = new Map(), interfaces = [], anims = [], items = new Map();
     let amountAction = null;
-    const sender = new Proxy({}, { get: (t, key) => key === 'sendVarbit' ? (id, value) => varbits.set(id, value)
-      : key === 'sendSubInterface' ? (target, group) => interfaces.push(['open', target, group])
-        : key === 'closeSubInterface' ? (target) => interfaces.push(['close', target]) : () => {} });
+    const layers = openLayers((...args) => interfaces.push(args));
+    const sender = new Proxy({}, { get: (t, key) => layers[key] ?? (key === 'sendVarbit' ? (id, value) => varbits.set(id, value) : () => {}) });
     const p = {
       getAttribute: (key) => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value),
       getUsername: () => 'dt2-defence-test', getDisplayName: () => 'dt2-defence-test', getAsPlayer() { return this; }, isPlayer: () => true,
@@ -8958,18 +8964,18 @@ test('Desert Treasure II last medallion route traps the player, requires solving
       getInventory: () => inventory, getEquipment: () => equipment, getSpellbook: () => ({ getInterfaceId: () => 218 }), getWeapon: () => ({ getCategory: () => 0 }),
       getPacketSender() {
         // Chained like PacketSender, so a held chat line can be drawn.
-        const sender = new Proxy({}, { get: (_target, method) => (...args) => {
+        const sender = new Proxy({}, { get: (_target, method) => layers[method] ?? ((...args) => {
           if (method === 'sendVarbit') sentVarbits.push(args);
           else packets.push([method, ...args]);
           return sender;
-        } });
+        }) });
         return sender;
       },
       getDialogueManager: () => ({ startDialogues(chain) { dialogues.push(chain); }, reset() {}, getCurrent: () => null }),
       setEnteredAmountAction(action) { this.amountAction = action; }, getEnteredAmountAction() { return this.amountAction ?? null; },
       moveTo(location) { this.location = location; }, sendMessage(message) { messages.push(message); }, keepForNextLogin() {},
     };
-    const packets = [], dialogues = [], messages = [];
+    const packets = [], dialogues = [], messages = [], layers = openLayers((...args) => packets.push(args));
     const tick = (count = 1) => { for (let i = 0; i < count; i++) core.TaskManager.process(); };
     clearSharedTasks(core);
     const sounds = () => packets.filter(([method]) => method === 'sendSoundEffect').map(([, id]) => id);
@@ -8987,7 +8993,7 @@ test('Desert Treasure II last medallion route traps the player, requires solving
     tick(3);
     assert.deepEqual(sounds(), [228, 163, 512, 2727]);
     tick(2);
-    assert.equal(packets.some(([method, uid, group]) => method === 'sendSubInterface' && group === 174), true, 'the fade starts with "Pathetic."');
+    assert.equal(packets.some(([method, uid, group]) => method === 'open' && group === 174), true, 'the fade starts with "Pathetic."');
     assert.equal(inventory.getAmount(995), 200, 'the gear is still worn while the screen fades');
     tick(3);
     assert.deepEqual([p.location.x, p.location.y], [3105, 9247], 'rsprox 1703 wakes the player at 3105,9247');
@@ -9067,7 +9073,7 @@ test('Desert Treasure II last medallion route traps the player, requires solving
     assert.equal(quest.varbitValue(7, p), 90, 'inspecting the altar is not yet the fight');
     tick(10);
     assert.equal(varbit(542), 1, 'rsprox 1703 [16418]: cutscene_status 1 at the altar');
-    assert.ok(packets.some(([method]) => method === 'closeSubInterface'), 'the side tabs close, so nothing can end the chat halfway');
+    assert.ok(packets.some(([method, uid]) => method === 'close' && uid !== ((161 << 16) | 1)), 'the side tabs close, so nothing can end the chat halfway');
     assert.equal(transcripts.at(-1).variant, 'the-desert-treasure-inspecting-the-altar-in-the-temple');
     assert.equal(transcripts.at(-1).npcId, core.NpcIdentifiers.MYSTERIOUS_FIGURE_3, 'the cutscene Figure is 12298');
     assert.equal(sceneActors.at(-1).id, core.NpcIdentifiers.MYSTERIOUS_FIGURE_3, 'she waits east of the altar during the talk');
@@ -11316,6 +11322,7 @@ function lassarHarness() {
   const counts = new Map();
   const varbits = new Map();
   const dialogues = [], talks = [], messages = [], titles = [], animations = [], interfaces = [];
+  const layers = openLayers((kind, _uid, group) => { if (kind === 'open') interfaces.push(group); });
   const equipment = [];
   const splats = [];
   const player = {
@@ -11330,12 +11337,11 @@ function lassarHarness() {
       getFreeSlots: () => 20,
     }),
     getEquipment: () => ({ getItems: () => equipment }),
-    getPacketSender: () => new Proxy({}, { get: (_target, key) => (...args) => {
+    getPacketSender: () => new Proxy({}, { get: (_target, key) => layers[key] ?? ((...args) => {
       if (key === 'sendVarbit') varbits.set(args[0], args[1]);
       if (key === 'sendSoundEffect') sounds.push(args[0]);
       if (key === 'sendTypedMessage') typed.push(args);
-      if (key === 'sendSubInterface') interfaces.push(args[1]);
-    } }),
+    }) }),
     getDialogueManager: () => ({ startDialogues: (chain) => dialogues.push(chain.entries), reset() {} }),
     getMovementQueue: () => ({ setBlockMovement() { return this; }, reset() {} }),
     getCombat: () => ({ getHitQueue: () => ({ addPendingDamage() {} }) }),
@@ -11352,7 +11358,7 @@ function lassarHarness() {
     has: (p, id) => p.getInventory().getAmount(id) > 0,
     talk: (_p, npcId, variant) => talks.push({ npcId, variant }),
     nextTicks: (_p, ticks, action) => timers.push({ at: now + ticks, action }),
-    showChapterTitle: (_p, text) => titles.push(text), liftFade() {},
+    showChapterTitle: (_p, text) => titles.push(text), liftFade: (_p, mount) => { if (mount) layers.closeSubInterfaceMount(mount); },
     // The landing and the light; the black, the minimap and the hold are in dt2-chapter-title-screen.test.cjs, tick by tick.
     startRide: (_p, { title, land, lit }) => {
       const landing = title ? 16 : 3;
@@ -11728,6 +11734,7 @@ test('DT2 Lassar: the cathedral approach, its blocked doorway and the fight hand
   assert.ok(h.titles.includes('The Whisperer'));
   assert.equal(h.emit('whisperer:quest-eligible', { player, allow: false }).allow, true);
   h.emit('whisperer:quest-kill', { player, x: 2652, y: 6364, z: 0 });
+  player.getPacketSender().closeSubInterface((161 << 16) | 1); // the fight's HUD goes with it
   assert.equal(h.state().whispererDefeated, true);
   assert.deepEqual(h.flags.remains, [2652, 6364], 'the entrails go to the death tile');
   const afterKill = h.interfaces.filter((id) => id === 834).length;

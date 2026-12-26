@@ -403,10 +403,13 @@ module.exports = function createScar(api, ctx) {
     const queue = p.getMovementQueue?.();
     queue?.reset?.();
     queue?.setBlockMovement?.(true);
-    let black = null;
+    const screen = sceneLayers(p);
+    let hidden = false; // the minimap, by this scene
     later(p, 3, () => {
       p.sendMessage(SHIP_BURNED);
-      black = Scenes.fade(p, true);
+      if (!stillComing()) return;
+      screen.darken(() => Scenes.fade(p, true));
+      hidden = true;
       p.getPacketSender().sendVarbit(6719, 2);
     });
     later(p, 6, () => { for (let i = 0; i < 5; i++) sound(p, SHIP_BURN_SOUND, i * 30); });
@@ -422,10 +425,11 @@ module.exports = function createScar(api, ctx) {
       p.getMovementQueue?.().setBlockMovement?.(false);
       // Teleported out or dead meanwhile: the Scar does not spit them out, and they keep the key.
       if (!stillComing()) {
-        reopen(p, black);
-        return void p.getPacketSender().sendVarbit(6719, 0);
+        reopen(p, screen.black());
+        if (hidden) p.getPacketSender().sendVarbit(6719, 0);
+        return;
       }
-      Scenes.fade(p, false);
+      screen.show(() => Scenes.fade(p, false));
       const camp = ctx.enterScar(p);
       p.moveTo(camp.tile(43, 36, 0));
       if (ctx.has(p, SLIMY_KEY)) p.getInventory().deleteNumber(SLIMY_KEY, 1);
@@ -530,16 +534,21 @@ module.exports = function createScar(api, ctx) {
    */
   function perstenRowsOut(p, arrive) {
     const { at, text } = PERSTEN_ROWS_OUT;
+    const screen = sceneLayers(p), from = p.getLocation(), [x, y] = [from.getX(), from.getY()];
+    // By the distance, not `onTheWay`: the hops themselves move the player.
+    const here = () => !died(p) && Math.max(Math.abs(p.getLocation().getX() - x), Math.abs(p.getLocation().getY() - y)) <= 16;
     later(p, at.box, () => {
+      if (!here()) return;
       p.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
         new ActionDialogue(0, { execute: () => StatementDialogue.send(p, text, false) }, true)));
-      Scenes.fade(p, true);
+      screen.darken(() => Scenes.fade(p, true));
     });
-    later(p, at.minimap, () => Scenes.controls(p, true));
+    later(p, at.minimap, () => { if (here()) Scenes.controls(p, true); });
     later(p, at.arrive, () => arrive());
     later(p, at.fadeIn, () => {
-      Scenes.fade(p, false);
       Scenes.controls(p, false);
+      if (!here()) return reopen(p, screen.black());
+      screen.show(() => Scenes.fade(p, false));
       mesbox(p, text);
     });
   }
@@ -551,16 +560,16 @@ module.exports = function createScar(api, ctx) {
   function finishMemoryRoom(p, { area, exit, passages, done }) {
     const stillComing = onTheWay(p);
     sound(p, 2195);
-    const black = Scenes.fade(p, true);
+    const screen = sceneLayers(p, Scenes.fade(p, true));
     later(p, 4, () => {
       // Teleported out or dead meanwhile: the room isn't left, the growths can be touched again, and the screen opens.
-      if (!stillComing()) return reopen(p, black);
+      if (!stillComing()) return reopen(p, screen.black());
       p.moveTo(exit);
       for (const passage of passages) {
         area?.add?.(passage);
         p.getPacketSender().sendObject(passage);
       }
-      Scenes.fade(p, false);
+      screen.show(() => Scenes.fade(p, false));
       const inRoom = onTheWay(p);
       later(p, 2, () => {
         done();
@@ -708,14 +717,14 @@ module.exports = function createScar(api, ctx) {
     animate(p, 3170);
     sound(p, 577);
     later(p, 1, () => animate(p, 836));
-    let black = null;
-    later(p, 3, () => { black = Scenes.fade(p, true, 25); });
+    const screen = sceneLayers(p);
+    later(p, 3, () => { if (stillComing()) screen.darken(() => Scenes.fade(p, true, 25)); });
     later(p, 5, () => {
       p.getMovementQueue?.()?.setBlockMovement?.(false);
       state.knockout = false;
       // Teleported out or dead meanwhile: the room does not take them back, nor strike them, and the screen opens.
-      if (!stillComing()) return reopen(p, black);
-      Scenes.fade(p, false);
+      if (!stillComing()) return reopen(p, screen.black());
+      screen.show(() => Scenes.fade(p, false));
       animate(p, -1); // rsprox 1703 t5965, 5986 and 6090; 836 lies there for over six minutes
       if (!area.isDestroyed?.()) {
         p.moveTo(mazeOneTile(area, ...KNOCKOUT_LANDING));
@@ -880,19 +889,22 @@ module.exports = function createScar(api, ctx) {
     const toTile = (x, y) => area.tile(x - 2000, y - 6400, 0);
     p.getMovementQueue?.()?.reset?.();
     p.setPositionToFace?.(toTile(BOARDING.player[0] + 1, BOARDING.player[1]));
-    Scenes.fade(p, true);
+    const screen = sceneLayers(p, Scenes.fade(p, true));
     Scenes.hold(p);
-    const scene = { area };
+    const scene = { area, screen };
+    let there = onTheWay(p);
     p.__dt2BoardingScene = scene;
     later(p, BOARDING.at.actors, () => {
       cinematic(p, true);
+      const here = there();
       p.moveTo(toTile(...BOARDING.player));
+      if (here) there = onTheWay(p); // the scene's own move is not the player leaving
       scene.persten = spawnOwned(p, area, BOARDING.persten, toTile(...BOARDING.perstenFrom));
       scene.persten.setPositionToFace?.(toTile(...BOARDING.player));
     });
     later(p, BOARDING.at.camera, () => camera(p, BOARDING.camera[0], BOARDING.camera[1], toTile));
     later(p, BOARDING.at.fadeIn, () => {
-      Scenes.fade(p, false);
+      screen.lift(() => Scenes.fade(p, false), there());
       scene.persten?.getMovementQueue?.()?.addCheckpoint?.(toTile(...BOARDING.perstenTo));
     });
     later(p, BOARDING.at.talk, () => {
@@ -909,13 +921,15 @@ module.exports = function createScar(api, ctx) {
     const toTile = (x, y) => area.tile(x - 2000, y - 6400, 0);
     scene.persten?.getMovementQueue?.()?.addCheckpoint?.(toTile(...BOARDING.exit.perstenTo));
     p.getMovementQueue?.()?.addCheckpoint?.(toTile(...BOARDING.exit.playerTo));
-    later(p, BOARDING.exit.fade, () => Scenes.fade(p, true));
+    const there = onTheWay(p);
+    later(p, BOARDING.exit.fade, () => { if (there()) scene.screen.darken(() => Scenes.fade(p, true)); });
     later(p, BOARDING.exit.camp, () => {
+      const here = there();
       despawn(area, scene.persten);
       cinematic(p, false);
       p.getPacketSender().sendCameraReset?.();
       atCamp();
-      Scenes.fade(p, false);
+      scene.screen.lift(() => Scenes.fade(p, false), here);
     });
   }
   /**

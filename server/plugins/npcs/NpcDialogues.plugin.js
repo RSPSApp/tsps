@@ -1529,7 +1529,7 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
         for (const [page, text] of pages.entries()) {
           const head = Array.isArray(animation) ? valid(animation[page]) ?? expression : expression;
           const dialogue = isPlayer
-            ? new PlayerDialogue(index++, text, head)
+            ? new PlayerDialogue(index++, text, head, request.playerName) // `playerName` (a line handler's): the player's title
             : new NpcDialogue(index++, speakerId, text, speakerName, head, (request.side ?? step.side) === "right" ? 217 : 231);
           held ??= dialogue;
           chain.add(dialogue);

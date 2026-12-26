@@ -259,6 +259,25 @@ test("a death to a monster puts them in the gravestone, and in the Revenant Cave
   assert.deepEqual(lost.floor.slice(-1), [[EMBLEM, 1]]);
 });
 
+// "Revenant ether is always dropped on death in the Wilderness" (Wiki).
+test("loose revenant ether is never kept in the Wilderness, and elsewhere it is kept as any item is", (t) => {
+  const carrying = () => {
+    const player = actor(t);
+    player.setPrayerActive(core.PrayerHandler.PROTECT_ITEM, true);
+    player.getInventory().setItem(0, new core.Item(I.REVENANT_ETHER, 500));
+    player.getInventory().setItem(1, new core.Item(I.BRONZE_DAGGER, 1));
+    return player;
+  };
+  for (const [name, killer] of [["a player's kill", actor(t)], ["a monster's", null]]) {
+    const victim = carrying();
+    const { floor, lost, kept } = die(t, victim, killer, WILDERNESS(), { kept: true });
+    assert.deepEqual(kept, [I.BRONZE_DAGGER], name);
+    assert.ok(killer ? floor.some(([id, amount]) => id === I.REVENANT_ETHER && amount === 500) : lost.includes(I.REVENANT_ETHER), `${name}: not destroyed`);
+  }
+  assert.ok(die(t, carrying(), null, new core.Location(3210, 10100, 0), { kept: true }).kept.every((id) => id !== I.REVENANT_ETHER), "the Revenant Caves");
+  assert.deepEqual(die(t, carrying(), null, LUMBRIDGE(), { kept: true }).kept.sort(), [I.REVENANT_ETHER, I.BRONZE_DAGGER].sort(), "Lumbridge");
+});
+
 test("the Items Kept on Death screen lists them as lost, never among the kept items", (t) => {
   const buttons = new Map();
   require("../plugins/interface/ItemsKeptOnDeath.plugin").register({

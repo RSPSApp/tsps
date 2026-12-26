@@ -12,7 +12,8 @@
  *
  * Others are never kept but not destroyed (`lostNotDestroyed`): the ancient artefacts ("always dropped on death", Wiki,
  * Ancient artefacts), Larran's keys and zombie pirate keys (both pages: a killer gets them, any other death puts them in
- * the gravestone). They too take no kept slot, and then go where any lost tradeable item goes.
+ * the gravestone). They too take no kept slot, and then go where any lost tradeable item goes. Revenant ether has the same
+ * rule in the Wilderness only (`lostInWilderness`: "always dropped on death in the Wilderness", Wiki, Revenant ether).
  */
 const DATA = require("./data/never-kept-on-death.json");
 
@@ -22,6 +23,7 @@ const NAMES = new Set([
 ].map((name) => name.toLowerCase()));
 
 const LOST_NOT_DESTROYED = new Set(DATA.lostNotDestroyed.map((name) => name.toLowerCase()));
+const LOST_IN_WILDERNESS = new Set(DATA.lostInWilderness.map((name) => name.toLowerCase()));
 
 let core;
 
@@ -33,14 +35,20 @@ function isNeverKept(item) {
     || DATA.objs.some((name) => core.CacheDefinitions.getObjId(name) === item.getId());
 }
 
-/** Ours: notes too. The Wiki doesn't single them out, and the Emblem Trader takes a noted artefact as he does the item. */
+/** Notes too: "Items which are 'Never protected' on death [...] will now also be lost on death when noted" (Wiki, Items Kept on Death, 28 February 2019). */
 function isLostNotDestroyed(item) {
   return LOST_NOT_DESTROYED.has(String(item?.getDefinition?.()?.getName() ?? "").toLowerCase());
 }
 
+/** On the Wilderness map only, not a PvP world's other ground. */
+function isLostHere(item, player) {
+  return LOST_IN_WILDERNESS.has(String(item?.getDefinition?.()?.getName() ?? "").toLowerCase())
+    && core.Wilderness.isGeographicPvp(player?.getLocation?.());
+}
+
 /** Never one of the kept items, however valuable. */
 function neverKept(event) {
-  if (isNeverKept(event.item) || isLostNotDestroyed(event.item)) event.keep = false;
+  if (isNeverKept(event.item) || isLostNotDestroyed(event.item) || isLostHere(event.item, event.player)) event.keep = false;
 }
 
 /** For the Items Kept on Death screen: `items:never-kept-on-death` { item, neverKept }. */
@@ -56,7 +64,7 @@ function lostOnDeath(event) {
 
 module.exports = {
   name: "NeverKeptOnDeath",
-  description: "Destroys the items that are never kept on death (the clue box, League trophies, the Chronicle, items with no ground state) on an unsafe death, instead of keeping, dropping or graving them. Ancient artefacts, Larran's keys and zombie pirate keys are never kept either, but are lost as other items are.",
+  description: "Destroys the items that are never kept on death (the clue box, League trophies, the Chronicle, items with no ground state) on an unsafe death, instead of keeping, dropping or graving them. Ancient artefacts, Larran's keys and zombie pirate keys, and in the Wilderness revenant ether, are never kept either, but are lost as other items are.",
   members: true,
   _test: { isNeverKept, isLostNotDestroyed, NAMES },
   register(api) {

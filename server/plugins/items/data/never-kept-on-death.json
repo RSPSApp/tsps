@@ -32,6 +32,7 @@
     "Larran's key",
     "Zombie pirate key"
   ],
+  "lostInWilderness": ["Revenant ether"],
   "leagueTrophies": {
     "leagues": ["Twisted", "Trailblazer", "Shattered relics", "Trailblazer reloaded", "Raging echoes"],
     "tiers": ["bronze", "iron", "steel", "mithril", "adamant", "rune", "dragon"]

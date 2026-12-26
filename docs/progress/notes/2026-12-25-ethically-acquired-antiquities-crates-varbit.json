@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Ethically Acquired Antiquities",
+  "note": "2026-12-25, branch fix/ethically-acquired-antiquities-rsprox-parity: the wooden shield in the storeroom's two crates sets varbit 11208 to 2 (rsprox.com caac6192 t26413), saved and sent again at login. The label's and the book's values are in no public recording and stay unset."
+}

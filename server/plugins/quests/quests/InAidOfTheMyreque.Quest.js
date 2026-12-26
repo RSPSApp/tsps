@@ -244,6 +244,9 @@ module.exports = function registerInAidOfTheMyrequeQuest(api) {
     startedValue: STAGE.STARTED,
     completionValue: STAGE.COMPLETE,
     completionJingleId: COMPLETION_JINGLE,
+    completionJingleLengthMs: 5869,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
     questPoints: 2,
     xpRewards: REWARD_SKILLS.map((reward) => ({ skillId: reward.skill.getIndex(), amount: REWARD_XP, label: reward.label })),
     // Live's scroll (capture, interface 153 lines 9-13) and its rod model.

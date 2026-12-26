@@ -181,7 +181,7 @@ function player() {
   const packet = new Proxy({
     sendInterfaceScript(id, args) { require('../dist/net/protocol/ClientProtocol').encodeWidgetRunScript(id, args); log.push(['sendInterfaceScript', id, args]); return packet; },
     sendConfig(id, value) { configs.set(id, value); return packet; }, sendVarbit(id, value) { varbits.set(id, value); return packet; },
-    getVarbit: id => varbits.get(id) ?? 0, getVarp: id => configs.get(id) ?? 0, getChatboxGroupId: () => -1, getOpenSubInterfaces: () => [],
+    getVarbit: id => varbits.get(id) ?? 0, getVarp: id => configs.get(id) ?? 0, getChatboxGroupId: () => -1, getOpenSubInterfaces: () => [], hasInputPrompt: () => false, getInterruptibleInterfaceOpens: () => 0,
     sendString(text, uid) { if ([6,3,2].some(child => [217,231,229,193].some(group => uid === (group << 16 | child)))) p.text = text; log.push(['text',uid,text]); return packet; },
     // The chatbox a chain opens is its own, as PacketSender keeps it.
     getChatboxOwner: () => p.manager.getOwner(), withChatboxOwner: (_owner, present) => present(), closeChatboxFor(owner) { if (p.manager.getOwner() === owner) p.manager.reset(); },
@@ -190,7 +190,7 @@ function player() {
   }, { get: (t, key) => t[key] ?? ((...args) => { log.push([key, ...args]); return packet; }) });
   const p = { getEnteredAmountAction: () => p.amountAction ?? null, setEnteredAmountAction: action => { if (action !== null) assert.equal(typeof action.execute, 'function'); p.amountAction = action; }, attrs, items, configs, varbits, log, xp, messages: [], animations: [], prompt: null, text: '', index: nextIndex++,
     getAttribute: key => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value), getInventory: () => inv,
-    getBanks: () => [{ getAmount: id => p.bank?.get(id) ?? 0 }], getEquipment: () => ({ get: () => p.amulet ? { getId: () => p.amulet } : null, getItems: () => p.equipment ??= [],
+    getBanks: () => [{ getAmount: id => p.bank?.get(id) ?? 0 }], getEquipment: () => ({ get: () => p.amulet ? { getId: () => p.amulet } : null, getItems: () => p.equipment ??= [], getAmount: id => p.amulet === id ? 1 : 0,
       setItem(slot, item) { (p.equipment ??= [])[slot] = item; return this; }, refreshItems: noop }),
     getSpellbook: () => ({ getInterfaceId: () => 218 }), getWeapon: () => ({ getCategory: () => 0 }),
     setInterfaceId: id => { p.interfaceId = id; }, getInterfaceId: () => p.interfaceId ?? -1,
@@ -217,6 +217,7 @@ const EAA_STAGE = 'quest.ethically_acquired_antiquities.stage';
 const at = (p, x, y) => p.moveTo(new core.Location(x, y, 0));
 function eaa() {
   const h = harness('EthicallyAcquiredAntiquities'), p = player();
+  require('../plugins/world/quetzals/Common.Quetzals').init(h.api); // whether Renu is the player's
   (h.events['quest:is-complete'] ??= []).push(event => { if (['children_of_the_sun', 'shield_of_arrav', 'one_small_favour'].includes(event.key)) event.complete = true; });
   return { h, p };
 }
@@ -228,8 +229,8 @@ test('EAA starts from the display notice, then Herminius, the tools and the disp
   assert.ok(p.log.some(row => row[0] === 'sendInterface' && row[1] === 873));
   const notice = p.log.find(row => row[0] === 'sendClientScript' && row[1] === 5006);
   assert.equal(notice[2], "Xerna's Diadem"); assert.equal(notice[3], 53130);
-  h.tick(3); assert.equal(p.text, '');
-  h.tick(1); assert.match(p.text, /somewhat of an expert/);
+  h.tick(30); assert.equal(p.text, '');
+  h.emit('interface:closed', { player: p, interfaceId: 873 }); assert.match(p.text, /somewhat of an expert/);
   continueToMenu(h, p); h.choose(p, 'Yes.'); assert.equal(h.quest.getStage(p), 2);
   assert.ok(p.messages.includes("You've started a new quest: <col=081190>Ethically Acquired Antiquities</col>"));
   p.manager.reset();
@@ -249,7 +250,7 @@ test('EAA starts from the display notice, then Herminius, the tools and the disp
 test('EAA start needs 25 base Thieving: a boost from 24 does not count (Wiki: not boostable)', () => {
   const { h, p } = eaa(); at(p, 1720, 3165); p.level = 24; p.magic = 30;
   h.namedObjects.get('Empty display').Inspect({ player: p, definition: { id: core.ObjectIdentifiers.EMPTY_DISPLAY_5 } });
-  h.tick(4);
+  h.emit('interface:closed', { player: p, interfaceId: 873 });
   const refusal = 'You do not meet all of the requirements to start the Ethically Acquired Antiquities quest.';
   h.continueUntil(p, () => p.text === refusal || Boolean(p.prompt) || !p.manager.getCurrent());
   // Wiki transcript: the refusal (step jJSphm) is a text box, not a chat message.
@@ -291,7 +292,7 @@ test('EAA crate shield and repeat hand-outs show object boxes, not chat (rsprox 
 test('EAA visitors: any museum Citizen/Tourist/Academic answers by kind; the informant alone moves the quest to 8', () => {
   const { h, p } = eaa(); at(p, 1712, 3162); h.quest.setStage(p, 6); p.attrs.set('quest.ethically_acquired_antiquities.informant', 'citizen');
   talkName(h, p, 'Tourist', N.TOURIST); assert.equal(p.text, 'Hello there.'); p.manager.advance(); assert.equal(p.text, 'Hi! Can I help you?');
-  h.continueUntil(p, () => /^(No, I don't think so|Oh\.\.\. Sorry)/.test(p.text));
+  h.continueUntil(p, () => /^(That's a shame|Oh\.\.\. Sorry)/.test(p.text));
   assert.equal(p.varbits.get(11197), 1); assert.equal(h.quest.getStage(p), 6);
   h.continueUntil(p, () => !p.manager.getCurrent());
   talkName(h, p, 'Citizen', 13200); p.manager.advance(); assert.equal(p.text, 'Nilsal! Can I help you?');
@@ -342,10 +343,10 @@ test('EAA charter crews and Artima follow the capture: favour flag, sails boxes,
 test("EAA Betty's notes open interface 291 and the Varrock storeroom runs pickpocket, pass-through door and crate as captured", () => {
   const { h, p } = eaa(); h.quest.setStage(p, 18);
   h.talk(p, N.BETTY); continueToMenu(h, p); h.choose(p, 'Have you seen a grey-haired man with a case?');
-  h.continueUntil(p, () => p.text.startsWith('I did take some notes')); assert.equal(h.quest.getStage(p), 18);
+  h.continueUntil(p, () => p.text.startsWith('I did take some notes')); assert.equal(h.quest.getStage(p), 20);
   assert.equal(p.items.get(I.BETTYS_NOTES) ?? 0, 0, 'mentioning the notes does not hand them over');
   h.continueUntil(p, () => /Betty hands you the notes/.test(p.text)); assert.equal(p.items.get(I.BETTYS_NOTES), 1);
-  assert.equal(h.quest.getStage(p), 20, 'the inventory-checked handoff earns the read-notes stage');
+  assert.equal(h.quest.getStage(p), 20, 'the handoff leaves the read-notes stage unchanged');
   assert.equal(p.varbits.get(11206), 1); assert.notEqual(p.varbits.get(11202), 1, 'the capture never sets betty_told_about_note');
   p.manager.reset();
   h.itemActions.get("Betty's notes").Read({ player: p, itemId: I.BETTYS_NOTES });
@@ -356,118 +357,24 @@ test("EAA Betty's notes open interface 291 and the Varrock storeroom runs pickpo
   p.manager.reset(); at(p, 3258, 3449);
   const haig = h.namedNpcs.get('Curator Haig Halen');
   haig['Talk-to']({ player: p, npcId: N.CURATOR_HAIG_HALEN }); continueToMenu(h, p); h.choose(p, "I'm looking for Xerna's Diadem.");
-  h.continueUntil(p, () => p.text.startsWith('What awful news')); assert.equal(h.quest.getStage(p), 24);
+  h.continueUntil(p, () => p.text.startsWith('What awful news')); assert.equal(h.quest.getStage(p), 22);
+  p.manager.advance(); assert.equal(p.text, 'Okay, if you say so...'); assert.equal(h.quest.getStage(p), 24);
   h.continueUntil(p, () => !p.manager.getCurrent());
   haig.Pickpocket({ player: p, npcId: N.CURATOR_HAIG_HALEN }); assert.equal(p.items.get(I.STOREROOM_KEY_3), 1);
   assert.deepEqual(p.animations, [881]); assert.match(p.text, /steal a key/); assert.equal(h.quest.getStage(p), 24, 'pickpocketing does not advance the stage');
   p.manager.reset();
   const door = { getLocation: () => new core.Location(3266, 3456, 0), getType: () => 0, getFace: () => 3 };
   at(p, 3266, 3455); h.emit('door:toggle', { player: p, object: door, objectId: core.ObjectIdentifiers.DOOR_746 });
-  assert.ok(p.messages.includes('You use the key to unlock the door.'));
+  assert.ok(p.log.some(row => row[0] === 'sendTypedMessage' && row[2] === 'You use the key to unlock the door.'));
   h.namedObjects.get('Crate').Search({ player: p, definition: { id: core.ObjectIdentifiers.CRATE_340 } });
   assert.equal(h.quest.getStage(p), 28); assert.match(p.text, /find Xerna's Diadem/); assert.ok(p.log.some(row => row.includes(29907)));
   assert.notEqual(p.varbits.get(11207), 1, 'the display stays empty until after completion');
 });
 
-// The Wiki's "increase shame" options.
-const SHAMING = new Set([
-  "A real historian would never steal!",
-  "Are you even a real historian, or just a petty criminal?",
-  "Aren't you embarrassed to have stolen items in your collection?",
-  "Did you know Varlamore sends thieves to the Colosseum?",
-  "Do you really think you did the right thing?",
-  "Do your colleagues know what you've done? What do they think?",
-  "Hand that artefact back this instant!",
-  "How will Varlamorians learn their history now?",
-  "How would you feel if someone came in here and stole all your stuff?",
-  "I guess you were just in it for the glory, were you?",
-  "I thought archaeology was cool. I didn't realise it was just thieving!",
-  "If you're looking for stolen goods, I can get my hands on plenty.",
-  "Is everything here stolen from other museums?",
-  "Just give it back already!",
-  "Look me in the eye and tell me you did the right thing.",
-  "Nobody wants to see stolen goods on display!",
-  "So can anyone just go around stealing and call it archaeology?",
-  "Stealing is against the law!",
-  "Stealing is stealing, no matter how you try to justify it.",
-  "Think of the Varlamorian children who won't get to see this artefact.",
-  "This is stealing! Thieving! Taking what's not yours!",
-  "Varlamore might close their lands again after this.",
-  "Varlamore might never let you and your colleagues visit again!",
-  "You can't justify theft by saying it's for preservation.",
-  "You could have damaged the artefact!",
-  "You ought to be ashamed.",
-  "You should give Varlamore a chance before stealing their stuff.",
-  "You're a disgrace to your entire profession!",
-  "You're a loose cannon.",
-  "You're hoarding artefacts, but you should be sharing them!",
-  "You're not above the law! You stole this stuff!",
-  "You're setting a terrible example.",
-  "You're supposed to protect history, not steal it!",
-  "You've betrayed the trust of Varlamore.",
-  "You've committed a crime.",
-]);
-function confront(h, p) {
-  at(p, 3256, 3447); h.quest.setStage(p, 28);
+test('EAA the hand-off: the curator agrees (36) and Herminius completes it at 38 (the scenes: ethically-acquired-antiquities-scene.test.cjs)', () => {
+  const { h, p } = eaa(); p.items.set(I.BETTYS_NOTES, 1); at(p, 3258, 3447); h.quest.setStage(p, 34);
   h.namedNpcs.get('Curator Haig Halen')['Talk-to']({ player: p, npcId: N.CURATOR_HAIG_HALEN });
-  continueToMenu(h, p); h.choose(p, "I found Xerna's Diadem...");
-  h.continueUntil(p, () => p.text === 'Ah...'); p.manager.advance();
-}
-const shameOf = p => p.varbits.get(11199);
-const lastTurn = p => p.log.findLast(row => row[0] === 'sendCameraRotateBy')?.slice(1);
-
-test('EAA interrogation: private museum, Haig actor, meter at 50, captured -4/+4 opening, three-option rounds and speaker turns', () => {
-  const { h, p } = eaa(); confront(h, p);
-  assert.equal(p.blocked, true); assert.equal(p.varbits.get(542), 1); assert.equal(p.varbits.get(6719), 2);
-  h.tick(2); assert.equal(p.getLocation().getX(), 3258); assert.equal(p.getLocation().getY(), 3449); assert.ok(p.getArea());
-  const actor = h.npcs.find(npc => npc.id === N.CURATOR_HAIG_HALEN_2); assert.ok(actor); assert.deepEqual([actor.x, actor.y], [3256, 3449]);
-  h.tick(1); assert.deepEqual(p.log.findLast(row => row[0] === 'sendCameraLookAt').slice(1), [3256, 3449, 220, { rate: 232, rate2: 100 }]);
-  h.tick(3); assert.equal(shameOf(p), 50); assert.match(p.text, /^So you found the diadem/);
-  h.continueUntil(p, () => p.text === "I don't know what you're talking about!"); assert.equal(h.quest.getStage(p), 30);
-  p.manager.advance(); assert.ok(p.log.some(row => row[0] === 'sendSubInterface' && row[2] === 881));
-  p.manager.advance(); assert.match(p.text, /^Steal\?!/); assert.equal(shameOf(p), 46); assert.deepEqual(lastTurn(p), [0, 1024, 5, 'linear']);
-  p.manager.advance(); assert.deepEqual(lastTurn(p), [0, -1024, 5, 'linear']);
-  p.manager.advance(); assert.match(p.text, /^They'd understand/); assert.equal(shameOf(p), 50); assert.deepEqual(lastTurn(p), [0, 1024, 5, 'linear']);
-  p.manager.advance(); assert.ok(p.prompt); assert.deepEqual(lastTurn(p), [0, -1024, 5, 'linear'], 'the menu turns back to the player');
-  const seen = new Set();
-  for (let round = 0; round < 30 && h.quest.getStage(p) === 30; round++) {
-    if (!p.prompt) { p.manager.advance(); continue; }
-    assert.equal(p.prompt.options.length, 3);
-    const menu = p.prompt.options.join('|'); assert.ok(!seen.has(menu), 'each group of three appears once'); seen.add(menu);
-    const before = shameOf(p), pick = p.prompt.options.find(option => SHAMING.has(option));
-    assert.ok(pick, `every captured menu offers a shaming option: ${menu}`);
-    h.choose(p, pick); p.manager.advance();
-    const rise = shameOf(p) - before; assert.ok(rise >= 4 && rise <= 9 || shameOf(p) === 100, `rise ${rise}`);
-    p.manager.advance();
-  }
-  assert.equal(shameOf(p), 100); assert.equal(h.quest.getStage(p), 32);
-  assert.match(p.text, /^You can't just keep claiming/); assert.ok(p.log.some(row => row[0] === 'closeSubInterface' && row[1] === ((161 << 16) | 1)));
-  p.manager.advance(); assert.match(p.text, /^I didn't steal anything!/);
-  assert.deepEqual(p.log.findLast(row => row[0] === 'sendCameraLookAt').slice(1), [3256, 3449, 220, { rate: 232, rate2: 100 }]);
-});
-
-test('EAA flashback replays the Grand Museum scene and returns to Haig; the hand-off sets 36 and Herminius completes at 38', () => {
-  const { h, p } = eaa(); p.items.set(I.BETTYS_NOTES, 1); confront(h, p); h.tick(6);
-  for (let step = 0; step < 200 && h.quest.getStage(p) < 32; step++) {
-    if (p.prompt) h.choose(p, p.prompt.options.find(option => SHAMING.has(option))); else p.manager.advance();
-  }
-  h.continueUntil(p, () => p.text === 'Well...'); p.manager.advance(); h.tick(2);
-  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [1712, 3167]);
-  const haig = h.npcs.findLast(npc => npc.id === N.CURATOR_HAIG_HALEN_2 && !npc.removed), thief = h.npcs.find(npc => npc.id === N.THIEF_18);
-  assert.deepEqual([haig.x, haig.y, thief.x, thief.y], [1704, 3165, 1720, 3164]);
-  assert.ok(h.npcs.filter(npc => npc.id === N.CURATOR_HAIG_HALEN_2).every(npc => npc === haig || npc.removed), 'the confrontation actor is gone');
-  h.tick(4); assert.match(p.text, /^Naturally/); assert.deepEqual(haig.animations, [857]);
-  p.manager.advance(); p.manager.advance(); assert.match(p.text, /^All of a sudden/); p.manager.advance();
-  assert.deepEqual([haig.walkingTo.getX(), thief.walkingTo.getX()], [1710, 1714]);
-  h.tick(1); assert.deepEqual(p.log.findLast(row => row[0] === 'sendCameraMoveTo').slice(1), [1712, 3160, 300, { cycles: 210, easing: 'ease_out_sine', ignoreTerrain: true }]);
-  h.tick(6); assert.match(p.text, /^It was a thief!/); p.manager.advance(); p.manager.advance();
-  h.tick(4); assert.deepEqual(haig.animations, [857, 11736, 11737, 11736]); assert.deepEqual(thief.animations, [11738, 9101]);
-  h.tick(1); assert.match(p.text, /^He went down easily/); p.manager.advance(); p.manager.advance();
-  assert.deepEqual(haig.animations.at(-1), 827);
-  h.tick(4); assert.equal(h.quest.getStage(p), 34); h.tick(2);
-  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [3258, 3447]); assert.equal(p.getArea(), null);
-  assert.equal(p.blocked, false); assert.equal(p.varbits.get(542), 0); assert.ok(h.npcs.filter(npc => npc.id >= 13816).every(npc => npc.removed));
-  h.tick(4); assert.equal(p.text, "Now I don't know what to do...");
+  assert.equal(p.text, "Now I don't know what to do...");
   h.continueUntil(p, () => p.text.startsWith('Okay...')); assert.equal(h.quest.getStage(p), 36);
   h.continueUntil(p, () => !p.manager.getCurrent());
   at(p, 1712, 3162); h.talk(p, N.CURATOR_HERMINIUS); continueToMenu(h, p); h.choose(p, 'About that empty display...');
@@ -475,30 +382,9 @@ test('EAA flashback replays the Grand Museum scene and returns to Haig; the hand
   assert.equal(h.quest.getStage(p), 38); assert.deepEqual(p.xp, [[core.Skill.THIEVING.getIndex(), 6000]]);
   assert.equal(p.items.get(I.COINS), 5000); assert.equal(p.items.get(I.BETTYS_NOTES), 0);
   assert.ok(p.messages.includes("Congratulations, you've completed a quest: <col=081190>Ethically Acquired Antiquities</col>"));
-  h.tick(63); assert.notEqual(p.varbits.get(11207), 1); h.tick(1); assert.equal(p.varbits.get(11207), 1);
-});
-
-test('EAA failed interrogation and logout both return the player to Haig with controls back; talking again starts over', () => {
-  const { h, p } = eaa(); confront(h, p); h.tick(6);
-  for (let step = 0; step < 200 && shameOf(p) > 0; step++) {
-    if (p.prompt) h.choose(p, p.prompt.options.find(option => !SHAMING.has(option)) ?? p.prompt.options[0]); else p.manager.advance();
-  }
-  h.continueUntil(p, () => p.text.startsWith('Oh, pish posh!')); p.manager.advance(); h.tick(2);
-  assert.equal(h.quest.getStage(p), 30); assert.equal(p.getArea(), null); assert.equal(p.blocked, false);
-  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [3258, 3447]);
-  p.manager.reset(); h.namedNpcs.get('Curator Haig Halen')['Talk-to']({ player: p, npcId: N.CURATOR_HAIG_HALEN });
-  continueToMenu(h, p); assert.ok(p.prompt.options.includes("I found Xerna's Diadem..."));
-  const q = eaa(); confront(q.h, q.p); q.h.tick(6); q.p.manager.advance();
-  q.h.hooks.onPlayerLogout[0]({ player: q.p });
-  assert.equal(q.p.blocked, false); assert.equal(q.p.getArea(), null); assert.deepEqual([q.p.getLocation().getX(), q.p.getLocation().getY()], [3258, 3447]);
-  const cameras = q.p.log.length; q.h.tick(20); assert.equal(q.p.log.filter(row => String(row[0]).startsWith('sendCamera')).length, q.p.log.slice(0, cameras).filter(row => String(row[0]).startsWith('sendCamera')).length);
-});
-
-test('EAA closing the scene dialogue (Escape) brings the line or menu back instead of stranding the player', () => {
-  const { h, p } = eaa(); confront(h, p); h.tick(6);
-  assert.match(p.text, /^So you found/); p.manager.reset(); p.text = ''; h.tick(1); assert.match(p.text, /^So you found/);
-  for (let step = 0; step < 20 && !p.prompt; step++) p.manager.advance();
-  const menu = p.prompt.options; p.prompt = null; h.tick(1); assert.deepEqual(p.prompt.options, menu);
+  h.tick(64); assert.notEqual(p.varbits.get(11207), 1);
+  at(p, 1712, 3134); for (const left of h.hooks.onZoneExit) left({ player: p }); h.tick(1);
+  h.hooks.onPlayerProcess.forEach(fn => fn({ player: p })); assert.equal(p.varbits.get(11207), 1);
 });
 
 // ---------------------------------------------------------------------------

@@ -7,6 +7,14 @@ before(() => h.setup([[3222, 3218]]));
 after(() => h.teardown());
 
 for (const [key, model, amount, cue, duration, rewards, at = [78, 128], title] of [
+  // Rev 241 f31903ebe79747f59829d457af41bf24 t1028: 65535 clears the model.
+  ["learning_the_ropes", -1, 0, 153, 9955, ["1 Quest Point", "Access to the Mainland!"], [78, 128], "You have completed Learning the Ropes!"],
+  // c06a1a71b8794d08818bb20dab9f65d9 t15256
+  ["scrambled", 30972, 0, 154, 5869, ["1 Quest Point", "5,000 Construction XP", "5,000 Cooking XP", "5,000 Smithing XP", "Your very own egg"], [78, 128], "You have completed Scrambled!"],
+  // e20a6aa58be74c75b22794ea12089252 t6629
+  ["in_aid_of_the_myreque", 7639, 0, 154, 5869, ["2 Quest Points", "Access to Burgh de Rott", "Access to Temple Trekking", "2,000 XP each in Attack,", "Defence, Strength & Crafting"], [78, 128], "You have completed In Aid of the Myreque!"],
+  // dbfdf3f7b6c545cfbf2f8e1bf9eb547a t1474
+  ["daddys_home", 8794, 0, 154, 5869, ["1 Quest Point", "A house in Rimmington", "400 Construction XP", "A crate of supplies"], [78, 128], "You have completed Daddy's Home!"],
   // Rev 243 caac6192b53a40d294328f77b8ba6343 t26766
   ["ethically_acquired_antiquities", 29907, 0, 154, 5869, ["1 Quest Point", "6,000 Thieving XP", "5,000 Coins"], [79, 127], "You have completed Ethically Acquired Antiquities!"],
   // Rev 242 d53c688b24434f6e8f477502f0e8de91 t2645
@@ -133,7 +141,8 @@ for (const [key, model, amount, cue, duration, rewards, at = [78, 128], title] o
 ]) {
   test(`${key} shows the recorded model and reward lines once`, t => {
     h.key = key;
-    const f = h.actor(t, { at: [3222, 3218, 0], done: [] });
+    const tutorial = key === "learning_the_ropes";
+    const f = h.actor(t, { at: tutorial ? [3141, 3088, 0] : [3222, 3218, 0], done: [] });
     const sender = f.player.getPacketSender();
     const jingles = [], positions = [];
     const jingle = sender.sendJingle.bind(sender);
@@ -146,13 +155,24 @@ for (const [key, model, amount, cue, duration, rewards, at = [78, 128], title] o
       if (uid === ((153 << 16) | 5)) positions.push([x, y]);
       return position(uid, x, y);
     };
-    assert.equal(h.quest().complete(f.player), true);
-    assert.equal(h.quest().complete(f.player), false);
-    assert.equal(f.player.getInventory().getAmount(model), amount);
+    if (tutorial) {
+      const { setProgress } = require("../plugins/areas/tutorialisland/Common.TutorialIsland");
+      setProgress(f.player, 670);
+      assert.equal(h.quest().isComplete(f.player), false);
+      setProgress(f.player, 671);
+      assert.equal(h.quest().isComplete(f.player), true);
+      setProgress(f.player, 671);
+      assert.equal(f.player.getAttribute("quest.points"), 1);
+    } else {
+      assert.equal(h.quest().complete(f.player), true);
+      assert.equal(h.quest().complete(f.player), false);
+    }
+    if (model !== -1) assert.equal(f.player.getInventory().getAmount(model), amount);
     if (key === "forgettable_tale") assert.equal(f.player.getInventory().getAmount(5747), 2);
     if (key === "contact") assert.equal(f.player.getInventory().getAmount(10586), 1);
     if (key === "current_affairs" || key === "prying_times") assert.equal(f.player.getInventory().getAmount(32085), 25);
     if (key === "ethically_acquired_antiquities") assert.equal(f.player.getInventory().getAmount(995), 5000);
+    if (key === "daddys_home") assert.equal(f.player.getInventory().getAmount(995), 0);
     if (key === "lunar_diplomacy") assert.equal(f.player.getInventory().getAmount(9075), 50);
     if (key === "prince_ali_rescue") assert.equal(f.player.getInventory().getAmount(995), 700);
     if (title) assert.deepEqual(f.calls.filter(c => c.name === "sendString" && c.args[1] === ((153 << 16) | 4)).map(c => c.args[0]), [title]);

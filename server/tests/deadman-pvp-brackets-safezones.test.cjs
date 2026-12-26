@@ -80,6 +80,72 @@ test("the attacker must risk 100,000 in alchemy value", (t) => {
   assert.equal(verdict(rich, poor), core.CanAttackResponse.CAN_ATTACK);
 });
 
+/** Both players in the activity's own instance, made as the game makes it: a real raid or match, opened by no plugin. */
+const SAFE_ACTIVITIES = {
+  "Chambers of Xeric"(t, players) {
+    const { Raid } = require("../plugins/minigames/cox/RaidState.ChambersOfXeric");
+    const { Party } = require("../plugins/minigames/cox/Parties.ChambersOfXeric");
+    const party = Object.assign(new Party(players[0], { key: "x", name: "x", ranks: null, members: players }), {
+      isLeader: () => true, members: () => players, channel: () => null,
+    });
+    const raid = party.raid = new Raid(party);
+    raid.build();
+    t.after(() => raid.destroy("empty"));
+    return raid.map;
+  },
+  "Theatre of Blood"(t, players) {
+    const { Raid } = require("../plugins/minigames/tob/RaidState.TheatreOfBlood");
+    return new Raid({ leader: players[0], members: players, mode: "normal" }).area;
+  },
+  "Tombs of Amascut"(t, players) {
+    const party = require("../plugins/minigames/toa/Parties.TombsOfAmascut").createParty(players[0]);
+    party.players.push(players[1]);
+    const raid = require("../plugins/minigames/toa/RaidState.TombsOfAmascut").begin(players[0]);
+    t.after(() => raid.dispose());
+    return raid.area;
+  },
+  "The Fractured Archive"(t, players) {
+    const party = require("../plugins/minigames/tfa/Parties.FracturedArchive").create(players[0]);
+    party.members.push(players[1]);
+    const raid = require("../plugins/minigames/tfa/RaidState.FracturedArchive").begin(players[0]);
+    raid.add(players[1]);
+    t.after(() => raid.dispose());
+    return raid.area;
+  },
+  "Barbarian Assault"() {
+    const { MatchArea } = require("../plugins/minigames/barbarianassault/Match.BarbarianAssault");
+    return new MatchArea({ onPlayerEnter() {}, onPlayerLeave() {}, processOnce() {}, updateHud() {} });
+  },
+};
+
+for (const [name, open] of Object.entries(SAFE_ACTIVITIES)) {
+  test(`nobody can attack another player inside ${name}; outside it they can again`, (t) => {
+    const a = fighter(t, OPEN_GROUND), b = fighter(t, OPEN_GROUND);
+    assert.equal(verdict(a, b), core.CanAttackResponse.CAN_ATTACK, "before going in");
+    const area = open(t, [a, b]);
+    for (const p of [a, b]) area.enter(p);
+    assert.ok(a.getPrivateArea() === area && b.getPrivateArea() === area, "setup: both are inside");
+    assert.equal(verdict(a, b), core.CanAttackResponse.CANT_ATTACK_IN_AREA);
+    assert.equal(verdict(b, a), core.CanAttackResponse.CANT_ATTACK_IN_AREA);
+    for (const p of [a, b]) { area.leave(p, false); p.setLocation(new core.Location(...OPEN_GROUND, 0)); }
+    assert.equal(verdict(a, b), core.CanAttackResponse.CAN_ATTACK, "back outside");
+  });
+}
+
+test("the raids' and Barbarian Assault's lobbies and entrances, and another instance, stay open to attack", (t) => {
+  const outside = {
+    "Mount Quidamortem": [1246, 3558], "Ver Sinhaza": [3665, 3219], "the Tombs' lobby": [3359, 9113],
+    "the Barbarian Outpost": [2534, 3572], "Barbarian Assault's waiting rooms": [2592, 5270],
+  };
+  for (const [name, at] of Object.entries(outside)) {
+    assert.equal(verdict(fighter(t, at), fighter(t, at)), core.CanAttackResponse.CAN_ATTACK, name);
+  }
+  const a = fighter(t, OPEN_GROUND), b = fighter(t, OPEN_GROUND);
+  const area = new core.PrivateArea([new core.Boundary(3090, 3110, 3240, 3260, 0)]);
+  for (const p of [a, b]) area.enter(p);
+  assert.equal(verdict(a, b), core.CanAttackResponse.CAN_ATTACK, "an instance of something else");
+});
+
 test("protection stops attacks from and at the protected player", (t) => {
   const safe = fighter(t, OPEN_GROUND, { protection: true }), other = fighter(t, OPEN_GROUND);
   assert.equal(verdict(safe, other), core.CanAttackResponse.CANT_ATTACK_IN_AREA);

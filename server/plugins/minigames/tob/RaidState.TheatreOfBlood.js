@@ -72,6 +72,9 @@ function areaClass() {
   const { PrivateArea, Boundary } = Shared.core();
   const { THEATRE, THEATRE_PLANES } = Shared;
   AreaClass = class TheatreOfBloodArea extends PrivateArea {
+    /** Whatever opened it (a chat option runs as no plugin): Deadman knows a raid by it. */
+    pluginName = "TheatreOfBlood";
+
     constructor(raid) {
       super(THEATRE_PLANES.map((z) => new Boundary(THEATRE.minX, THEATRE.maxX, THEATRE.minY, THEATRE.maxY, z)));
       this.raid = raid;

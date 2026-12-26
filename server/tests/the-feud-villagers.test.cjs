@@ -3,6 +3,7 @@
 // (plugins/quests/thefeud/Villagers.TheFeud.js; https://oldschool.runescape.wiki/w/Villager).
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
+require("./helpers/clean-hook-log.cjs");
 const { scenario } = require("./helpers/scenario.cjs");
 const { PluginManager } = require("../dist/plugins/PluginManager");
 

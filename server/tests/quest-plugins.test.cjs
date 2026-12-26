@@ -22412,7 +22412,8 @@ test('My Arm earlier quests yield to the Secrets of the North Weiss scene and st
     ['quest.making_friends_with_my_arm.stage', 200], // SOTN's requirement is complete
     ["quest.my_arms_big_adventure.stage", 60],
   ]);
-  const player = { getAttribute: key => attributes.get(key), setAttribute: (key, value) => attributes.set(key, value) };
+  const player = { getPacketSender: () => ({ sendVarbit() {}, sendInterfaceFlagsRange() {}, sendConfig() {} }), getInventory: () => ({ getAmount: () => 0 }),
+    getAttribute: key => attributes.get(key), setAttribute: (key, value) => attributes.set(key, value) };
   const talk = (npcId, name) => {
     const event = { player, npcId, clickType: 1, handled: false,
       definition: { getName: () => name, getActions: () => ['Talk-to'] } };

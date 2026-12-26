@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Meat and Greet",
+  "note": "2026-12-25, branch fix/meat-and-greet-rsprox-parity: the crawl into and out of the wolf den has its sound (2454), puts the minimap off a tick on and gives the picture and the controls back after four ticks, not three; the alpha growls (652) as it comes back. d53c688b24434f6e8f477502f0e8de91 t1580-1584 and t1634-1638, 8b105f45c5924287a09411ccef9d1f0d t6811-6815, ba7ba008e2e84947a5ee401cb30b2ea4 t836-840 and t923-927. Checked by server/tests/meat-and-greet-den.test.cjs.",
+  "implementedIn": [
+    "server/plugins/quests/quests/MeatAndGreet.Quest.js",
+    "server/tests/meat-and-greet-den.test.cjs"
+  ]
+}

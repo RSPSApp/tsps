@@ -50,7 +50,7 @@ function harness(name) {
   }
   const api = new Proxy({ core: { ...core, PathFinder: Object.assign(Object.create(core.PathFinder), { calculateWalkRoute: (npc, x, y) => {
     npc.getMovementQueue().addSteps(new core.Location(x, y, npc.getLocation().getZ()));
-  } }), World: { ...core.World, getNpcsNear: () => npcs }, TaskManager: taskManager,
+  } }), World: { ...core.World, getNpcsNear: () => npcs, getNpcs: () => npcs, getProcessCycle: () => core.World.getProcessCycle() }, TaskManager: taskManager,
     MultiChatboxPrompt: { getPending: p => p.prompt }, ObjectManager: objectManager },
     getTaskManager: () => taskManager,
     onNpcsInteraction: (names, actions) => names.forEach(name => attach(namedNpcs, name, actions)),
@@ -141,7 +141,11 @@ function harness(name) {
     return null;
   };
   const h = { api, hooks, events, tasks, areas, combatResolvers, npcs, removed, objects, ground, clicks, buttons, namedNpcs, namedObjects, itemActions, quest: runtime.getRegisteredQuests().at(-1),
-    emit: (name, event) => (events[name] ?? []).forEach(fn => fn(event)),
+    emit(name, event) {
+      // PacketSender clears the closed interface before notifying listeners.
+      if (name === 'interface:closed' && event.player.getInterfaceId() === event.interfaceId) event.player.setInterfaceId(-1);
+      (events[name] ?? []).forEach(fn => fn(event));
+    },
     line(p, npcId, text, step = stepOf(h.quest.name, (entry) => (entry.player ?? entry.text ?? entry.npc) === text) ?? { npc: text }) { const event = { player: p, startedOn: p.getLocation().clone(), npc: null, npcId, step, text, pages: [{ page: h.quest.name }], playing: { page: h.quest.name }, skip: false }; h.emit('npc-dialogue:line', event); return event; },
     action(p, npcId, stepId) {
       // A Children of the Sun scene runs on only while the talk that opened it is up, as it is in the game.
@@ -185,9 +189,10 @@ function player() {
     sendString(text, uid) { if ([6,3,2].some(child => [217,231,229,193].some(group => uid === (group << 16 | child)))) p.text = text; log.push(['text',uid,text]); return packet; },
     // The chatbox a chain opens is its own, as PacketSender keeps it.
     getChatboxOwner: () => p.manager.getOwner(), withChatboxOwner: (_owner, present) => present(), closeChatboxFor(owner) { if (p.manager.getOwner() === owner) p.manager.reset(); },
-    sendInterfaceRemoval() { p.manager.reset(); p.prompt = null; return packet; },
+    sendInterface(id) { p.interfaceId = id; log.push(['sendInterface', id]); return packet; },
+    sendInterfaceRemoval() { p.manager.reset(); p.prompt = null; p.interfaceId = -1; return packet; },
   }, { get: (t, key) => t[key] ?? ((...args) => { log.push([key, ...args]); return packet; }) });
-  const p = { setEnteredAmountAction: action => { if (action !== null) assert.equal(typeof action.execute, 'function'); p.amountAction = action; }, attrs, items, configs, varbits, log, xp, messages: [], animations: [], prompt: null, text: '', index: nextIndex++,
+  const p = { getEnteredAmountAction: () => p.amountAction ?? null, setEnteredAmountAction: action => { if (action !== null) assert.equal(typeof action.execute, 'function'); p.amountAction = action; }, attrs, items, configs, varbits, log, xp, messages: [], animations: [], prompt: null, text: '', index: nextIndex++,
     getAttribute: key => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value), getInventory: () => inv,
     getBanks: () => [{ getAmount: id => p.bank?.get(id) ?? 0 }], getEquipment: () => ({ get: () => p.amulet ? { getId: () => p.amulet } : null, getItems: () => p.equipment ??= [], getAmount: id => p.amulet === id ? 1 : 0,
       setItem(slot, item) { (p.equipment ??= [])[slot] = item; return this; }, refreshItems: noop }),
@@ -201,6 +206,7 @@ function player() {
     isPlayer: () => true, isNpc: () => false, getAsPlayer: () => p, isRegistered: () => true,
     getCombat: () => ({reset: noop, getHitQueue:()=>({addPendingDamage: damage=>{p.damage=damage;}})}),
     getUsername: () => 'Parity', getDisplayName: () => 'Parity', getAppearance: () => ({ isMale: () => true }), setPositionToFace: noop, forceChat: noop,
+    getPrayerActive: () => [], getQuickPrayers: () => ({ setEnabled: noop }),
     getHitpoints: () => 99, setLocation: to => { location = to; }, setWalkingDirection: noop,
     getSkillAnimation: () => null, getTeleportSerial: () => 0, getWalkClipArea: () => area, setSkillAnimation: noop, getForceMovement: () => p.forceMovement,
     performAnimation: a => p.animations.push(a.getId()), sendMessage: text => p.messages.push(text),
@@ -407,17 +413,17 @@ test('MAG starts at 2, sets the deliveries at 4 and the spice box keypad takes t
   h.continueUntil(p, () => !p.manager.getCurrent());
   talkMag(h, p, 'Spice Merchant', N.SPICE_MERCHANT); continueToMenu(h, p); h.choose(p, "I'm here about a missing delivery.");
   h.continueUntil(p, () => p.text === 'Sure thing!'); assert.equal(p.varbits.get(11183), 2);
-  p.manager.advance(); h.tick(1);
+  p.manager.advance();
   assert.ok(p.log.some(row => row[0] === 'sendInterface' && row[1] === 888));
   assert.deepEqual(p.log.find(row => row[0] === 'sendClientScript' && row[1] === 7374).slice(2), [(888 << 16) | 6, (888 << 16) | 5, 2, 5, 4, 6, 2]);
   p.amountAction.execute(1234); assert.equal(p.varbits.get(11183), 2);
   talkMag(h, p, 'Spice Merchant', N.SPICE_MERCHANT); continueToMenu(h, p); h.choose(p, 'Could I have a look at that locked box?');
-  h.continueUntil(p, () => p.text === 'Sure thing!'); p.manager.advance(); h.tick(1);
+  h.continueUntil(p, () => p.text === 'Sure thing!'); p.manager.advance();
   p.amountAction.execute(2546); assert.equal(p.varbits.get(11183), 3); assert.match(p.text, /You unlock the box/);
   p.manager.advance(); assert.match(p.text, /^Kuani! You did it/); assert.equal(p.varbits.get(11183), 4); assert.equal(h.quest.getStage(p), 4);
 });
 
-test('MAG wolf den: private den with the alpha, one pack call, Exit asking during the fight and leaving at once after it, and Alba sorting the meat (stage 6)', () => {
+test('MAG wolf den: private den with the alpha, Exit asking during the fight and leaving at once after it, and Alba sorting the meat (stage 6)', () => {
   const { h, p } = mag(); h.quest.setStage(p, 4); p.attrs.set('meat-and-greet:vars', 4 << 7 | 1 << 11);
   talkMag(h, p, 'Alba', N.ALBA); h.continueUntil(p, () => p.text.startsWith("Okay, I'll head over there")); assert.equal(p.varbits.get(11184), 2);
   h.continueUntil(p, () => !p.manager.getCurrent());
@@ -428,29 +434,21 @@ test('MAG wolf den: private den with the alpha, one pack call, Exit asking durin
   const exitFrame = () => p.log.filter(row => row[0] === 'sendObject' && row[1].getId() === 54691).at(-1)?.[1];
   assert.ok(exitFrame(), 'the instance Cave is placed over the map one, as live');
   assert.equal(exitFrame().getOpFlags?.(), undefined, 'Exit and Quick-exit during the fight, as live');
-  h.tick(1); assert.equal(p.blocked, false); h.tick(1); assert.equal(alpha.said, 'Grrr!');
+  h.tick(1); assert.equal(p.blocked, true, 'held until the picture is back'); h.tick(1); assert.equal(p.blocked, false); assert.equal(alpha.said, 'Grrr!');
   h.tick(1); assert.equal(alpha.target, p, 'it attacks unprompted, a tick after the growl (#8252)');
   // Exit during the fight asks first (Wiki); No stays inside.
   h.namedObjects.get('Cave').Exit({ player: p });
   assert.equal(p.prompt.title, 'Are you sure you want to leave?'); h.choose(p, 'No.');
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [1486, 9502, 1]);
-  const resolved = target => h.hooks.onCombatHitResolved[0]({ target, attacker: p, hit: {} });
-  hp(alpha, 70, 100); resolved(alpha); assert.equal(h.npcs.some(npc => npc.id === 13813), false);
-  hp(alpha, 66, 100); resolved(alpha);
-  const pack = h.npcs.find(npc => npc.id === 13813); assert.ok(pack); assert.equal(pack.target, p); assert.equal(alpha.said, 'Aarrooooo!');
-  assert.ok(p.messages.includes('<col=e00a19>The dire wolf calls to its pack!'));
-  assert.equal(alpha.animations.includes(6559), false, '6559 is its attack, not part of the call');
-  assert.ok(p.log.some(row => row[0] === 'sendSound' && row[1] === 1736));
-  hp(alpha, 30, 100); resolved(alpha); assert.equal(h.npcs.filter(npc => npc.id === 13813).length, 1, 'one call');
-  hp(alpha, 0, 100); resolved(alpha); assert.equal(p.varbits.get(11184), 3); assert.equal(exitFrame().getOpFlags(), 1);
-  assert.equal(pack.said, 'Aarrooooo!'); h.tick(3); assert.equal(pack.removed, true);
+  // The pack and its calls run in the real engine: meat-and-greet-den.test.cjs.
+  hp(alpha, 0, 100); h.tick(1); assert.equal(p.varbits.get(11184), 3); assert.equal(exitFrame().getOpFlags(), 1);
   // After the kill Exit leaves at once, and a click during the crawl does nothing.
   h.namedObjects.get('Cave').Exit({ player: p });
   assert.equal(p.prompt, null, 'after the kill Exit does not ask');
   h.tick(1); h.namedObjects.get('Cave').Exit({ player: p, option: 'exit' }); h.tick(1);
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [1499, 3130, 0]); assert.equal(p.getArea(), null);
   assert.equal(p.animations.filter(animation => animation === 11580).length, 2, 'one crawl in and one out');
-  h.tick(1); assert.equal(p.blocked, false);
+  h.tick(2); assert.equal(p.blocked, false);
   talkMag(h, p, 'Alba', N.ALBA); h.continueUntil(p, () => p.text.startsWith('Kuani! Thank you so much'));
   assert.equal(p.varbits.get(11184), 4); assert.equal(h.quest.getStage(p), 6);
 });
@@ -567,8 +565,8 @@ test('MAG marketing and the Colosseum: kebabs (12/14), Lelia eats one (16/18), t
   assert.deepEqual(p.log.filter(row => /^sendHide(Npc|Obj)Ops$/.test(row[0])).slice(-2).map(row => row[1]), [false, false], 'the fight shows ops again');
   h.tick(2); assert.equal(p.blocked, false); assert.equal(minotaur.target, p, 'it attacks unprompted (#8252)');
   assert.equal(guarded('player:world-input'), false, 'the fight is played with clicks'); assert.ok(openedTabs() >= 9, 'and with the side tabs back');
-  h.hooks.onNpcDeath[0]({ npc: minotaur, npcId: N.MINOTAUR_7, killer: p });
-  h.tick(1); assert.equal(h.quest.getStage(p), 22); h.tick(2);
+  h.hooks.onNpcDeathAnimation.forEach(fn => fn({ npc: minotaur, npcId: N.MINOTAUR_7 }));
+  h.tick(5); assert.equal(h.quest.getStage(p), 22); h.tick(2);
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [1820, 9484]); assert.equal(p.getArea(), null);
   h.tick(4); assert.match(p.text, /^You put on a good performance in there/);
   h.continueUntil(p, () => p.text.startsWith('Now, I need to get things ready')); assert.equal(h.quest.getStage(p), 24);
@@ -580,14 +578,15 @@ test('MAG marketing and the Colosseum: kebabs (12/14), Lelia eats one (16/18), t
 test("MAG minotaur: three melee swings then the Moo! magic, and each threshold's Moooooo! shout makes it a tick faster", () => {
   const { h } = mag();
   const Method = h.hooks.registerNpcCombatMethodProvider[0];
-  const minotaur = { animations: [], graphics: [], performAnimation: a => minotaur.animations.push(a.getId()), performGraphic: g => minotaur.graphics.push(g.id), forceChat: text => { minotaur.said = text; }, isPlayer: () => false };
+  const minotaur = { animations: [], graphics: [], getLocation: () => new core.Location(1824, 3112, 0), getHitpoints: () => minotaur.hitpoints ?? 100, getMaxHitpoints: () => 100, performAnimation: a => minotaur.animations.push(a.getId()), performGraphic: g => minotaur.graphics.push(g.id), forceChat: text => { minotaur.said = text; }, isPlayer: () => false };
   const target = player();
   // A fresh method per swing, as the provider builds them: the fight state stays on the NPC.
   const swing = () => { const method = new Method(minotaur); const speed = method.attackSpeed(minotaur); method.start(minotaur, target); return speed; };
   assert.deepEqual([swing(), swing(), swing()], [5, 5, 5]); assert.deepEqual(minotaur.animations, [11584, 11584, 11584]);
   h.tick(2); assert.equal(minotaur.said, undefined); h.tick(1); assert.equal(minotaur.said, 'Moo!', 'the warning half a cycle before the magic swing');
   assert.equal(swing(), 5); assert.equal(minotaur.animations.at(-1), 11585); assert.deepEqual(minotaur.graphics, [2950]);
-  minotaur.__minotaurFight.shouts++; assert.equal(swing(), 3); assert.equal(minotaur.animations.at(-1), 11586); assert.equal(minotaur.said, 'Moooooo!');
+  minotaur.hitpoints = 50; assert.equal(swing(), 5); assert.equal(minotaur.animations.at(-1), 11584, 'no shout at exactly half');
+  minotaur.hitpoints = 49; assert.equal(swing(), 3); assert.equal(minotaur.animations.at(-1), 11586); assert.equal(minotaur.said, 'Moooooo!');
   assert.equal(target.log.filter(row => row[0] === 'sendCameraShake').length, 3);
   assert.equal(swing(), 4, 'a tick faster after the shout');
   assert.deepEqual(target.log.filter(row => row[0] === 'sendSound').map(row => row[1]), [9707], 'the shout sound only: the magic swing has none of its own');

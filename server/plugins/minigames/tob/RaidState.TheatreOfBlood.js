@@ -141,6 +141,8 @@ class Member {
     this.staminaBought = false;
     /** Per room key: damage dealt and deaths, for the supply chest's grading. */
     this.rooms = {};
+    /** Fell as a room was won: that death has been counted, and is told as they get up. */
+    this.fellAtWin = false;
   }
 
   roomStats(key) {
@@ -260,6 +262,11 @@ class Room {
     });
   }
 
+  /** Whether what the room has on its way may still hurt or move them as it arrives: not once the room is won, nor outside its fight. */
+  reaches(player) {
+    return this.isStarted() && this.fighters().includes(player);
+  }
+
   roomPlayers() {
     return this.raid.players.filter((player) => this.raid.member(player).roomKey === this.key);
   }
@@ -283,9 +290,11 @@ class Room {
    * run energy - frees the jailed and reports the times.
    */
   complete() {
-    if (this.stage === STAGE.COMPLETED) return;
-    this.stage = STAGE.COMPLETED;
     const raid = this.raid;
+    // A raid that has failed is over for everybody, though they are still on their way out.
+    if (this.stage === STAGE.COMPLETED || raid.failed) return;
+    raid.countFalling(this);
+    this.stage = STAGE.COMPLETED;
     const ticks = Shared.cycle() - (this.startCycle || Shared.cycle());
     raid.totalTicks += ticks;
     raid.roomTicks[this.key] = ticks;
@@ -303,6 +312,8 @@ class Room {
       if (this.def.next === "REWARDS") Shared.api().emitCustomEvent("tob:raid-won", { raid, player, wave });
       else player.sendMessage(`${wave} ${total}`);
       Shared.api().emitCustomEvent("tob:room-won", { raid, room: this, player });
+      // What reached them earlier this tick hasn't been taken off yet: it comes before the restore, not after.
+      player.getCombat().getHitQueue().clear();
       raid.restore(player);
       if (raid.member(player).jailed) raid.release(player, this);
     }
@@ -795,6 +806,26 @@ class Raid {
   // ---------------------------------------------------------------- deaths
 
   /**
+   * As `room` is won: whoever is falling in its fight has died in it. Captured in all four such deaths: none left at rsprox 1852
+   * t1099, the Bloat won at t1102, "You have died." with the count one up at t1108; the others' at 1852 t2342 and 1833 t6642 and
+   * t6643, 2 or 3 ticks after the win. Ours: it counts for this room's supply points and tasks and for the reward, so it is
+   * noted before those; the chat tells it as they get up.
+   */
+  countFalling(room) {
+    for (const player of this.fightMembers()) {
+      const member = this.member(player);
+      if (member.jailed || !player.isDyingReturn?.()) continue;
+      member.fellAtWin = true;
+      member.deaths++;
+      this.hadDeath = true;
+      room.anyDeath = true;
+      member.roomStats(room.key).deaths++;
+      this.loseRetrievals(player);
+      Shared.api().emitCustomEvent("tob:player-died", { raid: this, player });
+    }
+  }
+
+  /**
    * A death in the theatre. In a fight that isn't won, the player waits in the room's jail
    * until it is (or everyone is down); otherwise they get up at the entrance of the party's room,
    * and are in that room from then on, also if the party had left them behind in an earlier one.
@@ -803,6 +834,10 @@ class Raid {
   onPlayerDied(player) {
     const member = this.member(player);
     const room = this.room;
+    if (member.fellAtWin) {
+      member.fellAtWin = false;
+      this.tellDeath(player);
+    }
     if (!this.isFighting(player)) {
       if (room && member.roomKey !== room.key) this.arrive(player, room);
       else player.moveTo(Shared.loc((room?.isCompleted() && room.def.getUp) || (room?.def.entrance ?? Shared.OUTSIDE)));
@@ -817,6 +852,7 @@ class Raid {
     room.onMemberGone?.(player);
     this.loseRetrievals(player);
     this.tellDeath(player);
+    Shared.api().emitCustomEvent("tob:player-died", { raid: this, player });
     Shared.fade(player, 255, JAILED_LINE);
     this.jail(player, room);
     this.checkWipe();
@@ -836,7 +872,6 @@ class Raid {
     const count = `Death count: <col=ff0000>${this.members.get(player)?.deaths ?? 0}</col>.`;
     player.sendMessage(`You have died. ${count}`);
     for (const other of this.players) if (other !== player) other.sendMessage(`<col=ff0000>${Shared.displayName(player)}</col> has died. ${count}`);
-    Shared.api().emitCustomEvent("tob:player-died", { raid: this, player });
   }
 
   jail(player, room) {
@@ -1102,7 +1137,7 @@ class Raid {
     if (away.member) this.members.set(player, away.member);
     this.add(player);
     // The jail is entered anew below, if their fight is still on.
-    Object.assign(this.member(player), { jailed: false, inFight: false });
+    Object.assign(this.member(player), { jailed: false, inFight: false, fellAtWin: false });
     if (this.party.members.every((member) => member.getUsername() !== player.getUsername())) this.party.members.push(player);
     else this.party.members = this.party.members.map((member) => (member.getUsername() === player.getUsername() ? player : member));
     this.area.enter(player);

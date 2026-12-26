@@ -755,7 +755,7 @@ class AkkhaRoom extends Raid.Room {
 
   /** Memory, shadow, orb and detonation damage, with the quadrant's element. */
   elementHit(player, quadrant, cause) {
-    Shared.damage(player, Math.floor(Shared.random(ELEMENT_HIT.min, ELEMENT_HIT.max) * this.damageFactor()));
+    Shared.damage(player, Math.floor(Shared.random(ELEMENT_HIT.min, ELEMENT_HIT.max) * this.damageFactorPastCap()));
     this.failPerfect(`${Shared.displayName(player)} was hit by ${cause}.`);
     this.applyEffect(player, quadrant);
   }
@@ -1171,10 +1171,8 @@ class AkkhaRoom extends Raid.Room {
     return this.isStarted() && this.challengePlayers((other) => other === player).length > 0;
   }
 
-  /** 2 or 3, scaled; the Wiki caps what the raid level adds (+150%), and what the path level adds comes on top of that. */
   burnHit() {
-    const factor = this.raid.damageFactor(0) + Raid.pathFactor(this.pathLevel()) - 1;
-    return Math.floor(Shared.random(BURN_HIT.min, BURN_HIT.max) * factor);
+    return Math.floor(Shared.random(BURN_HIT.min, BURN_HIT.max) * this.damageFactorPastCap());
   }
 
   affected(player) {

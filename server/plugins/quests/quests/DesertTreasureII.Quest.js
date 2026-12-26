@@ -703,7 +703,6 @@ module.exports = function registerDesertTreasureII(api) {
   const SCAR_SUMMON_ROOM_COMPLETE = "desert-treasure-ii:scar-summoning-room-complete";
   const SCAR_PERSTEN_TALKED = "desert-treasure-ii:scar-persten-talked";
   const SCAR_PERSTEN_ROOM1_TALKED = "desert-treasure-ii:scar-persten-room1-talked";
-  const SCAR_PERSTEN_TALKED_BEFORE = "desert-treasure-ii:scar-persten-talked-before";
   const SCAR_PATH_COMPLETE = "desert-treasure-ii:scar-pathfinder-complete";
   const SCAR_TETHER_DESTROYED = "desert-treasure-ii:scar-tether-destroyed";
   const SCAR_VARBIT = 15128;
@@ -6704,10 +6703,10 @@ module.exports = function registerDesertTreasureII(api) {
         talk(p, npcId, "praefectus-classis-perseriya-talking-to-wizard-persten-after-completing-the-first-passage");
       } else {
         if (scarArea instanceof ScarArea && !scarArea.isDestroyed()) revealScarMazeEntry(p, scarArea);
-        talk(p, npcId, p.getAttribute(SCAR_PERSTEN_TALKED_BEFORE)
+        // The short talk asks after the ships, so it is for a player who has heard of them (dt2_scar 14); any other hears the plan from the start.
+        talk(p, npcId, p.getAttribute(SCAR_PERSTEN_TALKED)
           ? "praefectus-classis-perseriya-talking-to-wizard-persten-talking-to-wizard-persten-again"
           : "praefectus-classis-perseriya-talking-to-wizard-persten");
-        p.setAttribute(SCAR_PERSTEN_TALKED_BEFORE, true);
       }
       return;
     }
@@ -7715,7 +7714,7 @@ module.exports = function registerDesertTreasureII(api) {
     SUCELLUS_CELL_PROGRESS, SUCELLUS_CELL_ENTERED, SUCELLUS_CELL_ESCAPED, SUCELLUS_ASSASSIN_GONE, SUCELLUS_CAPTAIN_ACCEPTED,
     SUCELLUS_PRISON_GEAR, SUCELLUS_PRISON_PROGRESS, SUCELLUS_PRISON_CHECKPOINT, SUCELLUS_PRISON_COMPLETE,
     SUCELLUS_PRISON_ENTERED, SUCELLUS_KNIFE_PASSED, SUCELLUS_PURSUER_CHECKER].forEach((key) => api.persistAttribute(key));
-  [SCAR_DEMONS_DEFEATED, SCAR_BOAT_TRIED, SCAR_PERSTEN_TALKED, SCAR_PERSTEN_TALKED_BEFORE,
+  [SCAR_DEMONS_DEFEATED, SCAR_BOAT_TRIED, SCAR_PERSTEN_TALKED,
     SCAR_PERSTEN_ROOM1_TALKED, SCAR_BOAT_ROOM, SCAR_TINDERBOX_FOUND, SCAR_SLIMY_KEY_FOUND,
     SCAR_GUNPOWDER_FOUND, SCAR_OLD_TABLET_READ, SCAR_BOAT_CHEST_OPEN, SCAR_BOAT_BURNED,
     SCAR_PERSTEN_ROOM2_TALKED, SCAR_BOAT2_BURNED, SCAR_MAZE_TWO_ENTERED, SCAR_AXON_ROOM_COMPLETE, SCAR_AXON_TERMINALS,

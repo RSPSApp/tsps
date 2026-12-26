@@ -54214,66 +54214,286 @@
             "schemaVersion": 2,
             "targetMode": "normal",
             "searchHints": [
-              "text:Haunted Mine"
+              "npc:3611",
+              "npc:3616"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "ae8f01d82dd43bc743135a000af87675f999f582",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
-            "wikiConflicts": [],
+            "wikiConflicts": [
+              "OSRS Wiki Treus Dayth gives the chamber's carts up to 9 damage a tick; rsprox.com 8904ca58 has 10.",
+              "OSRS Wiki Haunted Mine and Treus Dayth have him move more often as he nears death; in 137 recorded attacks on him (rsprox.com 73c0ea1a, ade3a5a1, 8904ca58) he left as often early in a fight as late.",
+              "OSRS Wiki Transcript:Haunted Mine opens the first talk with two greetings; the recordings have the second one only (rsprox.com 73c0ea1a t632, ade3a5a1 t495)."
+            ],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Haunted Mine core flows, refusal/failure states, and logout/recovery edge cases."
+                "Send the cart with the levers set wrong, once for each of the seven other ways the points panel draws.",
+                "Try the mid-quest Zealot questions before and after finding the valve locked.",
+                "Try his pocket before he has told of the key and after giving it back.",
+                "Leave Treus's fight by the door and come back; die in it; log out in it.",
+                "Stand beside Treus for a long time, for his melee attack, and fight him to his last hitpoints several times.",
+                "Try the first lift descent without water and with a tinderbox. Reach stairs 4971 without fungus.",
+                "Drop a glowing fungus, and carry one out by a cart tunnel.",
+                "Lose the crystal-mine key after the quest and take it again.",
+                "Open the quest journal at every stage.",
+                "Enter via 4913 during the quest for stage 3."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:73c0ea1a269647479dd50a5ad3b60340",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 507",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 382 through the whole quest: 1 (t711) directly to 5 (t1369), 7, 8, 9 (t1882), 10 and 11 (t2008); varbit 2397 at t726."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/73c0ea1a269647479dd50a5ad3b60340/?from=632&to=2012"
+                  },
+                  {
+                    "id": "rsprox.com:ade3a5a12aca403ab74dbdf39e8e4061",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 509",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 382 at 1 (t587) and on to 8; varbit 2397 at t604."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/ade3a5a12aca403ab74dbdf39e8e4061/?from=495&to=1310"
+                  },
+                  {
+                    "id": "rsprox.com:8904ca5819b044e3a71bbc038469772a",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 661",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 382 at 9 (t21717), 10 (t21823) and 11 (t21840)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/8904ca5819b044e3a71bbc038469772a/?from=21717&to=21840"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "A player without Priest in Peril: no public recording; the refusal follows the Wiki, its words are ours.",
+                  "No normal-world recording of varp 382 = 3. Only Leagues V 1768 t5049 shows that stage at entrance 4913."
+                ],
+                "notes": "As recorded: the quest starts as the line that ends the mines' history is continued, and the key is heard of as the Zealot's line about it is. The Wiki asks for 35 Crafting at the outcrop, and it is asked for there only."
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:73c0ea1a269647479dd50a5ad3b60340",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 507",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The first talk: every box, head and menu."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/73c0ea1a269647479dd50a5ad3b60340/?from=632&to=726"
+                  },
+                  {
+                    "id": "rsprox.com:ade3a5a12aca403ab74dbdf39e8e4061",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 509",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same talk."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/ade3a5a12aca403ab74dbdf39e8e4061/?from=495&to=604"
+                  },
+                  {
+                    "id": "3063",
+                    "visibility": "public",
+                    "revision": 231,
+                    "captureDate": "2025-07-20",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Post-quest Zealot dialogue and heads (t5798-6480), stealing and repeat refusal (t6202-6206), and key return (t6478)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/3063"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "Other mid-quest questions and the early pocket refusal use the Wiki and default heads. The transcript lacks the two lost-key lines seen in 3063.",
+                  "Not sent: varbit 12393 (busy) while a talk is open."
+                ],
+                "notes": "As recorded: the first talk opens with \"Hello there.\", without the greeting the Wiki has before it."
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:73c0ea1a269647479dd50a5ad3b60340",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 507",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The Zealot's pocket (t728), the ladders (t793-1301), the points panel and a cart run that gets across (t1002-1021), the cart searched (t1252-1258), the key on the valve (t1327), the ghost and the lift (t1349-1374), the key and the summon (t1430-1451), a fight (t1444-1886), the crystal-mine key (t1895-1897), and the fungus turned to ashes outside (t2019)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/73c0ea1a269647479dd50a5ad3b60340/?from=728&to=2019"
+                  },
+                  {
+                    "id": "rsprox.com:ade3a5a12aca403ab74dbdf39e8e4061",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 509",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same up to the fight: the pocket (t606), ladders (t679-906), a cart run (t853-873), the ghost and the lift (t1208-1233), the key (t1289-1310), and a fight left by a teleport (t1303-1585)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/ade3a5a12aca403ab74dbdf39e8e4061/?from=606&to=1585"
+                  },
+                  {
+                    "id": "rsprox.com:8904ca5819b044e3a71bbc038469772a",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 661",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The valve (t2804), later descents of the lift (t2843-2848, t4291-4296), the key (t2909-2930), fourteen fights, the first left by a teleport (t3217), the kill (t21717), the key (t21734), the crystal door (t21823) and the outcrop (t21840); another player's Treus in view (t18386).",
+                      "Cart 3620 stops short of the teleport at (2787,4462) at t17157 and stays there through removal at t17161."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/8904ca5819b044e3a71bbc038469772a/?from=2804&to=21840"
+                  },
+                  {
+                    "id": "3062",
+                    "visibility": "public",
+                    "revision": 231,
+                    "captureDate": "2025-07-19",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "23 hitsplats on 32 patrol cart shoves including five zero blocks. With 116/139 on revision 243, normal worlds total 139/171 (81.3%)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/3062"
+                  },
+                  {
+                    "id": "3063",
+                    "visibility": "public",
+                    "revision": 231,
+                    "captureDate": "2025-07-20",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "After completion, missing chisel and full pack refusals (t110, t197, t4513) and descents without fungus (t2488, t2780, t3261)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/3063"
+                  },
+                  {
+                    "id": "3064",
+                    "visibility": "public",
+                    "revision": 231,
+                    "captureDate": "2025-07-20",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Climb over 4918 and entry at 4913 after completion (t26, t35)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/3064"
+                  },
+                  {
+                    "id": "1846",
+                    "visibility": "public",
+                    "revision": 227,
+                    "captureDate": "2024-12-08",
+                    "worldActivity": "Leagues V world 451",
+                    "qualifiesForTargetMode": false,
+                    "covered": [
+                      "Sink at 37_47 (t5033-5048) and dark stairs 4971 warning (t5393, t5465, t5543)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/1846"
+                  },
+                  {
+                    "id": "1768",
+                    "visibility": "public",
+                    "revision": 227,
+                    "captureDate": "2024-12-03",
+                    "worldActivity": "Leagues V world 367",
+                    "qualifiesForTargetMode": false,
+                    "covered": [
+                      "Patrol cart 3621 halted at (2727,4501) through teleport removal (t5417-5419)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/1768"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "Six other unsuccessful routes lack recordings. Only Leagues V 1846 shows the sink at 37_47.",
+                  "No normal-world early entry at 4913 or dark stairs warning without fungus. The warning text follows the Wiki.",
+                  "Ours: the chance that an attack sends Treus off (0.56), of his melee attack (1 in 100) and of a hit from the level's carts (5 in 6), which recorded tile he takes at a place, and which tile a pickaxe comes from.",
+                  "Leaving the fight by the door, a death or a logout in it, and a death or a move in the middle of a scene: no public recording. Leaving by the door follows the Wiki; ten minutes until Treus goes is ours.",
+                  "Unverified on normal worlds: first use without water, soaked tinderbox, fungus dropped, carried through an exit, withdrawn or reclaimed, and replacement of a lost crystal-mine key. Daylight on withdrawal and reclaim is our rule.",
+                  "Missing tunnel animation delay (844), older post-quest light-source line and post-quest valve differences in 3063.",
+                  "Missing busy (12393) on ladders, in tunnels and taking the crystal-mine key (73c0ea1a t1895, 8904ca58 t21735)."
+                ],
+                "notes": "As recorded: ladders lead to the same tile of the next level; the panel draws the way the cart went; the ghost shuts the valve at +24, or +25 unheard for a player on the lift; every descent swims ashore; the player is held in the key scene, a cart run and the swim. Treus attacks every five ticks, glides between six places only when an attack lands on him, and falls on the killing hit's tick. Two points differ from the Wiki: chamber carts hit up to 10, not 9, and he does not glide more often near death."
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:73c0ea1a269647479dd50a5ad3b60340",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 507",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The shard, the quest, jingle 152, the scroll with the salve amulet at zoom 400 at 78,128 and its three lines, on one tick."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/73c0ea1a269647479dd50a5ad3b60340/?from=2008&to=2012"
+                  },
+                  {
+                    "id": "rsprox.com:8904ca5819b044e3a71bbc038469772a",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 661",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/8904ca5819b044e3a71bbc038469772a/?from=21840&to=21840"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "The quest journal: not opened in the public recordings followed here.",
+                  "Missing script 4871 at start and completion. At completion (73c0ea1a t2008, 8904ca58 t21840) live also sends 917 [-1,-1] (here 2524), 5931 [4499,0] and varp 456 from 0 to -50 to 0 (here only cleared if diseased)."
+                ],
+                "notes": "The first cut now completes the quest on the shard tick. Main (#10516) supplies jingle 152 (6,325 ms) and the salve amulet scroll (4081, zoom 400 at 78,128) with 2 Quest Points, 22,000 Strength XP and \"Access to Tarn's Lair\"."
               }
             ]
           }
@@ -56034,60 +56254,289 @@
             "searchHints": [
               "text:Meat and Greet"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "2d590b4a77df00a0a6297c3e469414591f2d55f7",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Meat and Greet core flows, refusal/failure states, and logout/recovery edge cases."
+                "Interrupt a talk with a teleport, a step, the bank and a logout.",
+                "Fill the pack before each of Emelio's kebabs, and lose or bank one and ask him again.",
+                "Fail the taste test, and enter a wrong code at the spice box.",
+                "Die, teleport and log out in the wolf den and in the arena, leave the arena with the minotaur alive, and talk to Lelia twice after it.",
+                "Kill the alpha and the minotaur with recoil damage.",
+                "Open the journal at every stage."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "docs/quests/meat-and-greet/README.md",
+                  "date": "2026-12-25"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:d53c688b24434f6e8f477502f0e8de91",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-05",
+                    "worldActivity": "normal world 547",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varbit 11182: 2 (t1133), 4 (t1221), 6 (t1738), 8 (t1987), 10 (t2098), 12 (t2138), 14 (t2146), 16 (t2267), 18 (t2343), 20 (t2398), 22 (t2489), 24 (t2517), 26 (t2645); 11183 to 4 (t1358), 11184 to 4 (t1738), 11189 (t2081)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/d53c688b24434f6e8f477502f0e8de91/?from=1133&to=2645"
+                  },
+                  {
+                    "id": "rsprox.com:ba7ba008e2e84947a5ee401cb30b2ea4",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-20",
+                    "worldActivity": "normal world 343",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same up to the meat: 11182 to 2 (t437), 4 (t511) and 6 (t987), 11183 to 4 (t650), 11184 to 4 (t987)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/ba7ba008e2e84947a5ee401cb30b2ea4/?from=437&to=987"
+                  },
+                  {
+                    "id": "rsprox.com:464c82fd0640467b905888cfb0ad4607",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-23",
+                    "worldActivity": "normal world 313",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same from the recipe on: 11182 to 8 (t397), 10 (t494), 12 (t535), 14 (t540), 16 (t643), 18 (t712), 20 (t767), 22 (t1261), 24 (t1291), 26 (t1412)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/464c82fd0640467b905888cfb0ad4607/?from=397&to=1412"
+                  },
+                  {
+                    "id": "1695",
+                    "visibility": "public",
+                    "revision": 226,
+                    "captureDate": "2024-10-30",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same thirteen steps of 11182, t7987-8789."
+                    ],
+                    "excerptRef": "docs/quests/meat-and-greet/README.md"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "The requirement (Children of the Sun) follows the Wiki: no public recording of a refusal.",
+                  "Busy (varbit 12393) and client script 4871, which live sends with the talks and the start, are shared by all quests and not sent; varbit 10670 is sent with menus only, not with live's other chatboxes."
+                ],
+                "notes": "Each step comes with its recorded line or act (server/tests/p2p-varlamore-group-2-parity.test.cjs)."
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "docs/quests/meat-and-greet/README.md",
+                  "date": "2026-12-25"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:d53c688b24434f6e8f477502f0e8de91",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-05",
+                    "worldActivity": "normal world 547",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Every line of the quest's main way, with its words, chat head and item box."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/d53c688b24434f6e8f477502f0e8de91/?from=1116&to=2645"
+                  },
+                  {
+                    "id": "rsprox.com:ba7ba008e2e84947a5ee401cb30b2ea4",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-20",
+                    "worldActivity": "normal world 343",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same lines up to the meat."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/ba7ba008e2e84947a5ee401cb30b2ea4/?from=430&to=987"
+                  },
+                  {
+                    "id": "rsprox.com:464c82fd0640467b905888cfb0ad4607",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-23",
+                    "worldActivity": "normal world 313",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same lines from the recipe on."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/464c82fd0640467b905888cfb0ad4607/?from=357&to=1412"
+                  },
+                  {
+                    "id": "1695",
+                    "visibility": "public",
+                    "revision": 226,
+                    "captureDate": "2024-10-30",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same lines, a few of them with older words."
+                    ],
+                    "excerptRef": "docs/quests/meat-and-greet/README.md"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "No public recording has a lost kebab, a full pack, a failed taste test, a wrong keypad code or Lelia's talks with the minotaur alive; these follow the Wiki.",
+                  "Ours, no public recording: a talk ends when its player is taken out of it or when another chatbox, a creation menu, an amount or text prompt or a bank opens over it; a kebab in the bank, a grave, at Death's Office or on the ground is not replaced.",
+                  "Lines no public recording shows keep the default chat head."
+                ],
+                "notes": "Heads and words: server/tests/meat-and-greet-chat-heads.test.cjs. Interrupted talks: meat-and-greet-talks.test.cjs. Items: meat-and-greet-items.test.cjs."
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "docs/quests/meat-and-greet/README.md",
+                  "date": "2026-12-25"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:d53c688b24434f6e8f477502f0e8de91",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-05",
+                    "worldActivity": "normal world 547",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The crawl in and out (t1580-1584, t1634-1638), one call and one wolf (t1596-1624), the alpha's death (t1621), the advert and the whole minotaur fight (t2402-2488); the spice box on the tick of the continue before it (t1342); prayers off into the advert and back in the lobby (t2359, t2491)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/d53c688b24434f6e8f477502f0e8de91/?from=1580&to=2495"
+                  },
+                  {
+                    "id": "rsprox.com:8b105f45c5924287a09411ccef9d1f0d",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 346",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Two calls 36 ticks apart (t6825, t6861), both wolves' ways, shots and flight (t6835-6894), the whole minotaur fight (t7783-7967)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/8b105f45c5924287a09411ccef9d1f0d/?from=6809&to=7974"
+                  },
+                  {
+                    "id": "rsprox.com:c610ddfe5d614d4bb1d40b25b10f4007",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 336",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "An alpha kept off the player never calls (t4891-4969); the minotaur's last phase and death (t5914-6014), no shout at exactly 60 of its 240 hitpoints, one at 59 (t5876-5887)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/c610ddfe5d614d4bb1d40b25b10f4007/?from=4889&to=6014"
+                  },
+                  {
+                    "id": "rsprox.com:464c82fd0640467b905888cfb0ad4607",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-23",
+                    "worldActivity": "normal world 313",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "A whole minotaur fight, its last phase t1120-1254; prayers off into the advert and back in the lobby (t728, t1263)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/464c82fd0640467b905888cfb0ad4607/?from=767&to=1261"
+                  },
+                  {
+                    "id": "rsprox.com:ba7ba008e2e84947a5ee401cb30b2ea4",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-20",
+                    "worldActivity": "normal world 343",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Both crawls, and an alpha kept off the player (t838-919)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/ba7ba008e2e84947a5ee401cb30b2ea4/?from=836&to=927"
+                  },
+                  {
+                    "id": "1695",
+                    "visibility": "public",
+                    "revision": 226,
+                    "captureDate": "2024-10-30",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The den (t8190-8263), the advert (t8589-8604) and the minotaur (t8608-8705), no shout at exactly half its hitpoints (t8661-8671)."
+                    ],
+                    "excerptRef": "docs/quests/meat-and-greet/README.md"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "The minotaur's swing after its magic is now and then shorter on live: 13 times in d53c688b, 464c82fd, c610ddfe and 1695, in all three phases, each with a hit of the player's on the cast tick or the next.",
+                  "Live's alpha stays on its row in the fight; ours may step off it.",
+                  "The multicombat indicator (varbit 4605) comes on two ticks after the arrival on live.",
+                  "No public recording leaves a scene but by its own way out: deaths, teleports and logouts are ours.",
+                  "The name of the music in play (component 3932) after the crawls (d53c688b t1584, t1638) is not sent, and HideLocOps in the advert has no packet here."
+                ],
+                "notes": "Den: server/tests/meat-and-greet-den.test.cjs. Minotaur: meat-and-greet-minotaur.test.cjs. Advert: meat-and-greet-advert.test.cjs. Ways out: meat-and-greet-scenes.test.cjs."
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "docs/quests/meat-and-greet/README.md",
+                  "date": "2026-12-25"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:d53c688b24434f6e8f477502f0e8de91",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-05",
+                    "worldActivity": "normal world 547",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Jingle 152 for 6,325 ms, the test kebab (29898) at zoom 400 on 78,127, 1 Quest Point, 8,000 Cooking experience and the shop's name on two lines (t2645)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/d53c688b24434f6e8f477502f0e8de91/?from=2640&to=2650"
+                  },
+                  {
+                    "id": "rsprox.com:464c82fd0640467b905888cfb0ad4607",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-23",
+                    "worldActivity": "normal world 313",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same (t1412)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/464c82fd0640467b905888cfb0ad4607/?from=1407&to=1417"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "No public recording opens the journal.",
+                  "On the reward tick (d53c688b t2645), the server omits the change of varp 456 to -50 and back and the client scripts quest_highlight_setup (4871) and buff_bar_start (5931)."
+                ],
+                "notes": "Main supplies the scroll and jingle settings (#10536). server/tests/meat-and-greet-scroll.test.cjs checks them through Emelio's final conversation."
               }
             ]
           }
@@ -56116,6 +56565,7 @@
             "Farming manual talks, normal rev 243 https://rsprox.com/recordings/eb4e408053f84799a9a0ba42c756d1dd/?from=11773&to=11867 and https://rsprox.com/recordings/7518ba2c9d134dc38dd784322449a64d/?from=5279&to=5357 . Stage 90 on the offer, 9903 on Continue and 110 on the soil recipe. Recorded expressions and wrapping for the dung-carrying path. my-arms-soil-patch.test.cjs covers the handover, Read, interruption and a full bag. Indexed book 680 still missing. Live rendering and alternate replies unchecked. No task status changes.",
             "My Arm’s final lesson, normal world 464 rev 243 https://rsprox.com/recordings/eb4e408053f84799a9a0ba42c756d1dd/?from=15074&to=15120 . Chat expressions and breaks, timed secret and fade at 15102, lightbulb and sound 98 at 15109, stage 320 and both XP rewards at 15112, then Continue for the goutweed scroll at 15119. my-arms-soil-patch.test.cjs covers the lesson and interruption. Repeat dialogue, interruption behaviour and live rendering/audio unverified. Four task statuses unchanged.",
             "Burntmeat reward, normal world 464 rev 243 https://rsprox.com/recordings/eb4e408053f84799a9a0ba42c756d1dd/?from=14905&to=15015 (t14912, 14979–15014). Report stages 290/300, recorded expressions and breaks, handover 4540/4997 with empty 229, then stage 310 and 29 burnt meat three ticks later (11 carried, 18 individual drops with despawn 40). my-arms-soil-patch.test.cjs also guards existing meat, full bags and interruption. Other bag sizes and interruptions inferred, actual expiry and live client rendering unchecked. Task statuses unchanged.",
+            "Death Plateau and kitchen, normal world 464 rev 243 https://rsprox.com/recordings/eb4e408053f84799a9a0ba42c756d1dd/?from=11261&to=11275 . Stage 60 at the request (11132), dip 5015/849/2600 at 11267, lump six ticks later. Kitchen 11609–11686 uses recorded expressions, eating 4985/2393 with box 229 and stage 70, departure 80. my-arms-soil-patch.test.cjs covers interruptions and old stage 70 saves. Guided walk, live playback and rendering unchecked. Task statuses unchanged.",
             "PR #447 (bf3c8efb): ported in server/plugins/quests/quests/MyArmsBigAdventure.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "Missing entirely: status is todo and no MyArmsBigAdventure.plugin.js exists. Model the file on DragonSlayer.plugin.js and RomeoAndJuliet.plugin.js.",
             "Transcript page \"My Arm's Big Adventure\" is present in server/data/definitions/npc-dialogues.json (61 variants, first \"starting-off-talking-to-burntmeat-without-meeting-the-requirements\"); npc-dialogue-index.json keys each cache npc id to that page/variant, so selectVariant must branch on npcId + quest stage.",

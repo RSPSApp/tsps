@@ -26834,6 +26834,7 @@
   {"level":0,"name":"Shipwright Sally","x":2946,"y":3148,"id":15364,"direction":6,"wanderRadius":0,"source":"rsprox"},
   {"level":0,"name":"Shipwright Sophie","x":2805,"y":3428,"id":15365,"direction":3,"wanderRadius":0,"source":"rsprox"},
   {"level":0,"name":"Shipwright Steve","x":2769,"y":3228,"id":15366,"direction":6,"wanderRadius":0,"source":"rsprox"},
+  {"level":0,"name":"Shipwright Sarah","x":2662,"y":3155,"id":15367,"direction":1,"wanderRadius":0,"source":"rsprox"},
   {"level":0,"name":"Shipwright Spencer","x":1822,"y":3681,"id":15369,"direction":3,"wanderRadius":0,"source":"rsprox"},
   {"level":0,"name":"Shipwright Sigrun","x":2638,"y":3686,"id":15371,"direction":6,"wanderRadius":0,"source":"rsprox"},
   {"level":0,"name":"Shipwright Soraya","x":2562,"y":2851,"id":15373,"direction":1,"wanderRadius":0,"source":"rsprox"},

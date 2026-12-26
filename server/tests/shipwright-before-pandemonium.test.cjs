@@ -112,7 +112,7 @@ function messagesTo(p) {
 }
 
 test("before Pandemonium no dock's shipwright offers the services through Talk-to; after it every one does", async (t) => {
-  assert.equal(DOCK_SHIPWRIGHTS.length, 14, "every dock's but Junior Jim (the quest's) and Sarah (no spawn yet)");
+  assert.equal(DOCK_SHIPWRIGHTS.length, 15, "every dock's but Junior Jim (the quest's)");
   for (const [i, spawn] of DOCK_SHIPWRIGHTS.entries()) {
     const early = actor(t, `early${i}`, false, spawn);
     const sent = messagesTo(early.p);
@@ -131,6 +131,29 @@ test("before Pandemonium no dock's shipwright offers the services through Talk-t
     await next(done);
     assert.ok(core.MultiChatboxPrompt.getPending(done.p)?.options.includes("I'd like to buy a new boat."), `${spawn.name} after the quest`);
   }
+});
+
+test("Shipwright Sarah sells and recovers boats at Port Khazard, reached from its dock, once Pandemonium is done", async (t) => {
+  const sarah = DOCK_SHIPWRIGHTS.find(({ name }) => name === "Shipwright Sarah");
+  const { landing } = core.Sailing.getDock("port_khazard");
+  const visit = (name, done) => {
+    const f = actor(t, name, done, sarah);
+    f.p.moveTo(new core.Location(landing.x, landing.y, landing.z ?? 0));
+    f.p.setNeedsPlacement(false);
+    if (done) core.Sailing.giveBoat(f.p, "raft", "port_sarim").location = { kind: "sunk" };
+    return f;
+  };
+  for (const service of ["Buy-boat", "Recover-boat"]) {
+    const early = visit(`sarahpre${service[0]}`, false);
+    await option(early, service);
+    assert.equal(text(early), "I'm afraid I can't help you with that at the moment. You'll have to come back later.", service);
+  }
+  const buyer = visit("sarahbuy", true);
+  await option(buyer, "Buy-boat");
+  assert.deepEqual(shopsOpened.filter((player) => player === buyer.p), [buyer.p]);
+  const recovering = visit("sarahrecover", true);
+  await option(recovering, "Recover-boat");
+  assert.equal(recovering.p.getInterfaceId(), 934, "the boat selection (243/923112 tick 3738)");
 });
 
 test("before Pandemonium, Scott, Sylvia and Sornik answer their services as they answer Talk-to", async (t) => {

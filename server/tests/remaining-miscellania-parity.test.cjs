@@ -85,6 +85,7 @@ function harness(questModule, completedQuests = new Set()) {
       sendString: (text, id) => { strings.set(id, text); return sender; },
       sendCameraMoveTo: (...args) => { cameras.push(['move', ...args]); return sender; },
       sendCameraLookAt: (...args) => { cameras.push(['look', ...args]); return sender; },
+      sendTypedMessage: (type, text) => { messages.push(text); return sender; },
       sendCameraReset: () => { cameras.push(['reset']); return sender; },
     }, { get: (target, key) => target[key] ?? (() => sender) });
     const inventory = {
@@ -115,6 +116,7 @@ function harness(questModule, completedQuests = new Set()) {
       isRegistered: () => registered,
       getTeleportSerial: () => 0,
       setRegistered: (value) => { registered = value; },
+      getLocalNpcs: () => [],
       getSkillManager: () => ({ getMaxLevel: () => 99, getCurrentLevel: () => 99, addExperiences: (skill, amount) => xp.push([skill?.getName?.() ?? skill, amount]) }),
     };
     return p;
@@ -753,7 +755,8 @@ test('Royal Trouble death and lost-item paths recover the boss and the prop', ()
   assert.equal(p.items.get(I.MINING_PROP), 1, 'Donal returns a lost prop');
 });
 
-test('Throne of Miscellania: a lobster catch beside Frodi is handed in automatically', () => {
+test('Throne of Miscellania: a lobster catch beside Frodi is handed in automatically', (t) => {
+  t.mock.method(Math, 'random', () => 0);
   const done = new Set(); completeThronePrerequisites(done);
   const h = harness(throne(), done), p = h.player();
   h.quest.setStage(p, 90);

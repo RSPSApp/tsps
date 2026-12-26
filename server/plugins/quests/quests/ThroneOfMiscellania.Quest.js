@@ -53,7 +53,8 @@
  *    teleport is not quest-gated (separate plugin).
  *  - Public support starts at native 32 (25%) when the pen is signed, matching
  *    capture 91's varbit; each mining/woodcutting/fishing success or raw lobster
- *    handed to Fisherman Frodi adds one native point. Quest Helper requires
+ *    handed to Fisherman Frodi adds one native point, a lobster fished beside
+ *    him half the time. Quest Helper requires
  *    native 96 for 75% (floor(96*100/127) = 75). Raking the flax or
  *    the herbs adds one a weed too ("miscellania:tended"); capture 91 support came
  *    from lobster fishing, which this server reaches through the Frodi hand-in.
@@ -494,6 +495,8 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
   const APPROVAL_THRESHOLD = 96;
   const APPROVAL_PER_ACTION = 1;
   const APPROVAL_START = 32;
+  /** A lobster fished for Frodi: 65 of the 121 catches in f239706f and d98bfe20 raised approval, each with his "Thanks!". */
+  const LOBSTER_APPROVAL_CHANCE = 0.5;
 
   const FISHERMAN_FRODI_NPC_ID = NpcIdentifiers.FISHERMAN_FRODI; // 3655
   const RAW_LOBSTER_ITEM_ID = ItemIdentifiers.RAW_LOBSTER; // 377
@@ -1457,13 +1460,17 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
     const before = approval(player);
     if (before >= APPROVAL_MAX) return;
     // Capture 91: a lobster catch beside Frodi is handed straight to him.
-    if (itemId === RAW_LOBSTER_ITEM_ID && held(player, RAW_LOBSTER_ITEM_ID) && nearFrodi(player)) {
+    const forFrodi = itemId === RAW_LOBSTER_ITEM_ID && held(player, RAW_LOBSTER_ITEM_ID) && nearFrodi(player);
+    if (forFrodi) {
       player.getInventory().deleteNumber(RAW_LOBSTER_ITEM_ID, 1);
-      player.sendMessage("You catch a lobster and give it to Fisherman Frodi.");
+      player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, "You catch a lobster and give it to Fisherman Frodi.");
+      if (Math.random() >= LOBSTER_APPROVAL_CHANCE) return;
+      player.getLocalNpcs().find((npc) => npc.getId() === FISHERMAN_FRODI_NPC_ID)?.forceChat("Thanks!");
     }
     setApproval(player, before + APPROVAL_PER_ACTION);
     notifyApprovalWork(player);
-    if (before < APPROVAL_THRESHOLD && approval(player) >= APPROVAL_THRESHOLD) {
+    // Nothing is said of it for a lobster (d98bfe20, tick 827: 96 of 127).
+    if (!forFrodi && before < APPROVAL_THRESHOLD && approval(player) >= APPROVAL_THRESHOLD) {
       player.sendMessage("You have gained enough support to become regent. Speak to King Vargas.");
     }
   }

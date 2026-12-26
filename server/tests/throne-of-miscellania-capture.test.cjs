@@ -4,7 +4,7 @@
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 const {
-  h, AWAY, CLICKS, queuedLogout, each, send, widget, actor, start, begin, answer, step, play, shownStage, varbit, slots, items, progress, TALKS, BIT, UP_TO, AFFECTION,
+  h, AWAY, CLICKS, queuedLogout, each, send, widget, actor, start, begin, answer, step, play, shownStage, varbit, slots, items, progress, TALKS, BIT, UP_TO, AFFECTION, NATIVE_APPROVAL,
   APPROVAL, AFFECTION_VARBIT, AUDIENCE, TRUSTED, ASTRID, COURT, FLOWERS, SHORTBOW, GOLD_RING, EMERALD_RING, IRON_BAR,
   LOBSTER, AWFUL_ANTHEM, GOOD_ANTHEM, TREATY, NIB, PEN,
 } = require("./helpers/throne-of-miscellania.cjs");
@@ -313,4 +313,50 @@ test("the king's pen writes", async (t) => {
   sender.sendSound = function (id) { sounds.push([id, h.stage(f)]); return sendSound.apply(this, arguments); };
   await play(f);
   assert.deepEqual(sounds, [[1856, 90]]);
+});
+
+/** f239706f and d98bfe20: 65 of 121 lobsters raised approval, each with Frodi's "Thanks!", and nothing was said at 75% (96 of 127). */
+test("a lobster fished for Frodi raises approval half the time, with his thanks", async (t) => {
+  const FRODI = 3655, CAGE_SPOT = 3657, LOBSTER_POT = 301, { World, NpcDefinition, Skill, ChatType } = h.core;
+  const random = Math.random;
+  let roll;
+  t.after(() => { Math.random = random; });
+  // Every cast lands, so the roll under test is Frodi's alone.
+  h.PM.createApi("ThroneOfMiscellaniaCatches").onCustomEvent("fishing:catch-chance", (event) => { if (roll !== undefined) event.chance = 1; });
+  t.after(() => { roll = undefined; });
+  for (const [value, gain] of [[0.49, 1], [0.5, 0]]) {
+    const f = actor(t, { at: [2577, 3853, 0], stage: 90, items: [LOBSTER_POT], attributes: { [NATIVE_APPROVAL]: 95 } });
+    f.player.getSkillManager().setMaxLevels(Skill.FISHING, 99, false).setCurrentLevel(Skill.FISHING, 99, false);
+    const frodi = h.spawn(f, FRODI, [2576, 3852, 0]), spot = h.spawn(f, CAGE_SPOT, [2577, 3854, 0]);
+    const tick = () => { h.tick(f); World.updateLocalNpcs(f.player, f.npcs); };
+    tick();
+    assert.ok(f.player.getLocalNpcs().includes(frodi), "the player sees him");
+    f.messages.length = 0;
+    roll = value;
+    Math.random = () => value;
+    await f.connection.dispatch([{ type: "npc_option", index: spot.getIndex(), clickType: NpcDefinition.forId(CAGE_SPOT).getActions().indexOf("Cage") + 1 }]);
+    const caught = () => f.messages.filter(({ text }) => text.startsWith("You catch a lobster"));
+    for (let i = 0; i < 20 && !caught().length; i++) tick();
+    Math.random = random;
+    roll = undefined;
+    assert.deepEqual(caught().map(({ type, text }) => [type, text]).sort(), [
+      [ChatType.SPAM, "You catch a lobster and give it to Fisherman Frodi."], [ChatType.SPAM, "You catch a lobster."],
+    ]);
+    assert.deepEqual([f.player.getAttribute(NATIVE_APPROVAL) - 95, has(f, LOBSTER), frodi.getForcedChat() || null], [gain, 0, gain ? "Thanks!" : null]);
+    assert.ok(!f.messages.some(({ text }) => text === ENOUGH), "nothing is said at 96");
+  }
+});
+
+/** No public recording of the other work: it is as it was, with our notice at 96. */
+const ENOUGH = "You have gained enough support to become regent. Speak to King Vargas.";
+test("other work raises approval every time, and says so at 75%", async (t) => {
+  for (const [event, itemId] of [["mining:success", 453], ["woodcutting:success", 1517], ["miscellania:tended", undefined], ["fishing:success", 359]]) {
+    const f = actor(t, { at: [2577, 3853, 0], stage: 90, attributes: { [NATIVE_APPROVAL]: 94 } }), told = () => f.messages.filter(({ text }) => text === ENOUGH).length;
+    const seen = [];
+    for (let i = 0; i < 3; i++) {
+      h.PM.emitCustomEvent(event, { player: f.player, itemId, amount: 1 });
+      seen.push([varbit(f, APPROVAL), told()]);
+    }
+    assert.deepEqual(seen, [[95, 0], [96, 1], [97, 1]], event);
+  }
 });

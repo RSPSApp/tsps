@@ -1,0 +1,4 @@
+{
+  "item": "Skills/Farming",
+  "note": "2026-12-26, branch fix/guildmaster-jane: Guildmaster Jane asks for, repeats, swaps and rewards farming contracts in her recorded lines (rsprox 238/4222, 243/975961, 243/975965, 243/976033), with each crop named as one plant or as some. Her welcome line, the menu about the guild and the separate contract option are not built. Checked by server/tests/farming-contract-talk.test.cjs. Task statuses unchanged."
+}

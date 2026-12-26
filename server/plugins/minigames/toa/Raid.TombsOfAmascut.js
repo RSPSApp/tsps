@@ -22,6 +22,12 @@ const abandonBoxes = new WeakSet();
 
 // Restoration that Dehydration forbids (wiki: "Players can no longer drink potions that restore health").
 const DEHYDRATION_BLOCKED = ["Nectar", "Ambrosia", "Saradomin brew", "Guthix rest"];
+/**
+ * What On a Diet still allows of the things that ask as food. Its own text in the cache: "with the exception of potions
+ * that restore health"; the Wiki names Saradomin brews (Changes, 26 August 2022: they "can now be consumed when the "On A
+ * Diet" invocation is active"), and Guthix rest is not among them (Strategies: "it counts as food in TOA").
+ */
+const DIET_POTION = "Saradomin brew";
 
 function raidRoom(player) {
   const raid = Raid.raidOf(player);
@@ -351,6 +357,8 @@ function damageTaken({ target, hit }) {
 
 // ------------------------------------------------------------------ restrictions
 
+const itemName = (itemId) => Shared.core().ItemDefinition.forId(itemId)?.getName?.() ?? "";
+
 function onADiet(event) {
   const raid = Raid.raidOf(event.player);
   if (!raid || !Shared.inTombs(event.player.getLocation())) return;
@@ -359,8 +367,9 @@ function onADiet(event) {
     return;
   }
   // Wiki: no food at all, honey locusts included (the spirit and the paths stop giving them). The
-  // one exception is Grid Master's corrupted shark (Wiki "Corrupted shark").
-  if (raid.settings.isActive("ON_A_DIET") && event.itemId !== Shared.core().CacheDefinitions.getObjId("event_corrupted_shark")) {
+  // exceptions are Saradomin brews and Grid Master's corrupted shark (Wiki "Corrupted shark").
+  if (raid.settings.isActive("ON_A_DIET") && event.itemId !== Shared.core().CacheDefinitions.getObjId("event_corrupted_shark")
+    && !itemName(event.itemId).startsWith(DIET_POTION)) {
     event.player.sendMessage("You've been prevented from consuming food within the Tombs of Amascut.");
     event.allow = false;
     return;
@@ -390,7 +399,7 @@ function dehydration(event) {
     return;
   }
   if (raid.settings.isActive("DEHYDRATION")) {
-    const name = Shared.core().ItemDefinition.forId(event.itemId)?.getName?.() ?? "";
+    const name = itemName(event.itemId);
     if (DEHYDRATION_BLOCKED.some((prefix) => name.startsWith(prefix))) {
       event.player.sendMessage("You've been prevented from consuming potions within the Tombs of Amascut.");
       event.allow = false;

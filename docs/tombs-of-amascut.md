@@ -967,7 +967,8 @@ The first version was written without access to the Wiki or the cache, so it fol
     party figures below stay a fit.
   - From OpenRune: crocodiles enter from one of three sides, a wave comes every 46–50 ticks, and they wake 4 ticks after spawning.
 - **Invocations:**
-  - On a Diet blocks all food, honey locusts included.
+  - On a Diet blocks all food, honey locusts and Guthix rest included, but not Saradomin brews (Wiki, Changes: hotfix of
+    26 August 2022).
   - Dehydration blocks every potion that restores health, Guthix rests included.
   - The help invocations cut supplies to 66%, 33% and 10%.
 - **Supplies:** the helpful spirit's chaos pack is rolled (1–8 nectar, 0–6 tears, 0–2 salts, with rare ambrosia and adrenaline), and the power pack has 1 liquid adrenaline. A supply used on the bag goes back in (from OpenRune).

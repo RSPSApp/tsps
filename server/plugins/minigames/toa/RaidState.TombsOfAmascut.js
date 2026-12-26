@@ -417,6 +417,15 @@ class Room {
     return this.raid.damageFactor(this.pathLevel());
   }
 
+  /**
+   * The same with the path level's part on top of the cap instead of under it: the fire and the other elements in Akkha's
+   * room, Ba-Ba's boulders and her rock in a party. On live Kephri's fireball and Zebak's volley stay under the one cap
+   * (docs/tombs-of-amascut.md, "The cap on damage").
+   */
+  damageFactorPastCap() {
+    return this.raid.damageFactor(0) + (pathFactor(this.pathLevel()) - 1);
+  }
+
   maxHit(base) {
     return Math.floor(base * this.damageFactor());
   }
@@ -1974,7 +1983,6 @@ module.exports = {
   ATTR_RAID,
   Room,
   Raid,
-  pathFactor,
   registerRoom,
   onRaidArea,
   suppressBossTableDrops,

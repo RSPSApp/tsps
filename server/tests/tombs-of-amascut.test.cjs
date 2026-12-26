@@ -3059,6 +3059,23 @@ test('the raid pins the Scabaras room’s scene and leaves every other room play
   assert.deepEqual(flushAt(3535, 5408), [[441, 676]], 'the arena goes back to the player-centred base');
   assert.deepEqual(flushAt(3540, 5408), [], 'which then behaves as it always did');
 });
+
+/** Every value a hit can take, from its lowest roll to its highest: calls the hit once for each. */
+function rollEvery(t, Shared) {
+  let roll = 0;
+  let last = 0;
+  t.mock.method(Shared, 'random', (min, max) => { last = max - min; return Math.min(max, min + roll); });
+  return (hit) => {
+    const values = [];
+    for (roll = 0; roll === 0 || roll <= last; roll++) values.push(hit());
+    roll = 0;
+    return values;
+  };
+}
+
+/** The damage factor of Kephri, Zebak and everything else: raid level and path level together, up to 2.5. */
+const underOneCap = (raidLevel, pathLevel) => Math.min(2.5, 1 + 0.004 * raidLevel + (pathLevel && 0.03 + 0.05 * pathLevel));
+
 (() => {
 
 // ---------------------------------------------------------------- Path of Apmeken and Ba-Ba
@@ -3938,6 +3955,48 @@ test('the boulder knockback is live’s delayed knockdown, and a boulder spawns 
   room.rollBoulder({ x: 3813, y: 5407 }, false);
   assert.deepEqual(spawned.map(([, face]) => face), [PluginManager.getCoreApi().Direction.WEST.getId()],
     'west, as every live boulder add is');
+});
+
+test("the path level comes on top of the +150% cap for Ba-Ba's boulders and her rock in a party, and not for her other hits", (t) => {
+  const Shared = require('../plugins/minigames/toa/Shared.TombsOfAmascut');
+  const { Raid } = require('../plugins/minigames/toa/RaidState.TombsOfAmascut');
+  const everyRoll = rollEvery(t, Shared);
+  const hits = [];
+  t.mock.method(Shared, 'damage', (player, amount) => { hits.push(amount); });
+  t.mock.method(Shared, 'knockback', () => {});
+  const player = roomPlayer('hit', 3807, 5407);
+  // At the cap live has every one of the boulder's values at path levels 3 to 6 (rev 227). The rock's 67 to 70 are its 57 to
+  // 60 there before the 15% that the leagues take off.
+  for (const [raidLevel, pathLevel, boulder, rock] of [
+    [0, 0, [13, 14, 15, 16, 17], 25],
+    [40, 0, [15, 16, 17, 18, 19], 29],
+    [300, 3, [30, 33, 35, 38, 40], 59],
+    [500, 0, [32, 35, 37, 40, 42], 62],
+    [500, 3, [34, 37, 40, 42, 45], 67],
+    [520, 4, [35, 38, 40, 43, 46], 68],
+    [530, 5, [36, 38, 41, 44, 47], 69],
+    [500, 6, [36, 39, 42, 45, 48], 70],
+  ]) {
+    const at = `raid level ${raidLevel}, path level ${pathLevel}`;
+    const room = babaFixture({ pathLevel: () => pathLevel, teamSize: 3 });
+    delete room.maxHit;
+    delete room.damageFactor;
+    room.raid.settings.raidLevel = raidLevel;
+    room.raid.damageFactor = Raid.prototype.damageFactor;
+    const knock = () => {
+      room.contacts.clear();
+      room.collide({ getLocation: player.getLocation }, [player], player.getLocation(), 100);
+      room.timers.pop()[1]();
+      return hits.pop();
+    };
+    assert.deepEqual(everyRoll(knock), boulder, `a boulder, ${at}`);
+    room.landRock([player]);
+    assert.equal(hits.pop(), rock, `the rock in a party, ${at}`);
+    room.teamSize = 1;
+    room.landRock([player]);
+    assert.equal(hits.pop(), Math.floor(39 * underOneCap(raidLevel, pathLevel)), `the rock at one raider alone, ${at}`);
+    assert.equal(room.maxHit(24), Math.floor(24 * underOneCap(raidLevel, pathLevel)), `her other hits, ${at}`);
+  }
 });
 
 test('her track plays from the challenge start over the raid’s ambience, and the path has its own', (t) => {
@@ -6794,6 +6853,24 @@ test('a burn is 2 or 3 at the raid level and path level', (t) => {
     const burns = raider.burns.map(([, damage]) => damage);
     assert.equal(burns.length, 100);
     assert.deepEqual([...new Set(burns)].sort(), [low, high], `raid level ${raidLevel}, path level ${pathLevel}`);
+  }
+});
+
+test("the path level comes on top of the +150% cap for the elements in Akkha's room, and not for his other hits", (t) => {
+  const everyRoll = rollEvery(t, require('../plugins/minigames/toa/Shared.TombsOfAmascut'));
+  for (const [raidLevel, pathLevel, hits] of [
+    [0, 0, [12, 13, 14, 15, 16]],
+    [300, 3, [28, 30, 33, 35, 38]],
+    [500, 0, [30, 32, 35, 37, 40]],
+    [500, 3, [32, 34, 37, 40, 42]],
+    [520, 4, [32, 35, 38, 40, 43]],
+    [530, 5, [33, 36, 38, 41, 44]],
+    [500, 6, [33, 36, 39, 42, 45]],
+  ]) {
+    const { room, raiders: [raider] } = akkhaFire(t, [[3673, 5410]], { raidLevel, pathLevel });
+    const element = () => { room.elementHit(raider, 3, 'an orb'); return raider.burns.pop()[1]; };
+    assert.deepEqual(everyRoll(element), hits, `raid level ${raidLevel}, path level ${pathLevel}`);
+    assert.equal(room.maxHit(22), Math.floor(22 * underOneCap(raidLevel, pathLevel)), 'his other hits stay under one cap');
   }
 });
 

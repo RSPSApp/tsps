@@ -22841,6 +22841,7 @@ test('Uzer Evil Dave 902/1987 resolves Shadow, while Recipe for Disaster keeps E
       getInventory: () => ({ getAmount: () => 0, adds: () => true, getFreeSlots: () => 28, deleteNumber: () => true }),
       getEquipment: () => ({ getItems: () => [], get: () => null }),
       getSkillManager: () => ({ getCurrentLevel: () => 99, getMaxLevel: () => 99, addExperiences() {} }),
+      getTeleportSerial: () => 0,
       getPacketSender: () => new Proxy({}, { get: () => () => {} }),
       sendMessage() {},
     };
@@ -22870,9 +22871,9 @@ test('Uzer Evil Dave 902/1987 resolves Shadow, while Recipe for Disaster keeps E
 
     started.length = 0;
     const cached = dispatch(902);
-    assert.equal(cached.handled, false, 'Recipe for Disaster no longer claims Uzer Dave');
-    assert.equal(cached.page, 'Shadow of the Storm');
-    assert.equal(cached.variant, 'infiltrating-the-wizards');
+    assert.equal(cached.handled, true, 'Shadow of the Storm claims its own Uzer Dave');
+    assert.equal(cached.transcript.page, 'Shadow of the Storm');
+    assert.equal(cached.transcript.variant, 'infiltrating-the-wizards');
     assert.deepEqual(index['1987'].map(entry => entry.page), ['Transcript:Shadow of the Storm'],
       'the raw portal id resolves to the Shadow page without the shared 902 pages');
     assert.deepEqual(index['913'].map(entry => entry.page), ['Transcript:Shadow of the Storm'],
@@ -22888,8 +22889,8 @@ test('Uzer Evil Dave 902/1987 resolves Shadow, while Recipe for Disaster keeps E
     at = location(2720, 4900, 2);
     started.length = 0;
     const throne = dispatch(902);
-    assert.equal(throne.page, 'Shadow of the Storm', 'the throne-room Evil Dave is also Shadow-owned');
-    assert.equal(throne.variant, 'infiltrating-the-wizards-talking-to-the-dark-wizards-evil-dave');
+    assert.equal(throne.transcript.page, 'Shadow of the Storm', 'the throne-room Evil Dave is also Shadow-owned');
+    assert.equal(throne.transcript.variant, 'infiltrating-the-wizards-talking-to-the-dark-wizards-evil-dave');
     attributes.set('quest.shadow_of_the_storm.stage', 20);
 
     at = location(3236, 3220); // Evil Dave's Edgeville basement
@@ -22898,6 +22899,8 @@ test('Uzer Evil Dave 902/1987 resolves Shadow, while Recipe for Disaster keeps E
     assert.equal(rfd.handled, true, 'Recipe for Disaster still owns its own Evil Dave');
     assert.equal(rfd.transcript.page, 'Recipe for Disaster/Freeing Evil Dave');
     assert.equal(rfd.transcript.variant, 'talking-to-evil-dave');
+    attributes.set('quest.recipe_for_disaster.stage', 0);
+    assert.equal(dispatch(4806).handled, false, 'Shadow leaves the Edgeville one (4806) alone');
   } finally {
     runtime.startTranscript = originalStartTranscript;
   }

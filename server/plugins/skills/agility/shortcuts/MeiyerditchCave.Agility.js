@@ -14,9 +14,12 @@
  *   without "Click here to continue"; the next three replace it at +5, +8 and +11; +14 the screen fades in with the
  *   player's own line. The fade overlay closes with that line. The player never leaves 3500,9804.
  *
- * Ours: the way back from the wall mirrors the recorded way (it was not recorded); the tunnel side refuses below 93
- * Agility with the box recorded at the wall; the line for Darkness of Hallowvale, which the Wiki asks for; and a dead
- * end cut short (a death, a teleport) takes the overlay and the box down.
+ * - Below 93 Agility, the rubble still there (local 1000219, rev 227, a Leagues world, Agility 43, ticks 1717-1721): +1
+ *   faces the cave, +2 the box "You need an Agility level of 93 to do that.", so the level comes before the dead end.
+ *   Recorded difference: here the box opens on +1, when every shortcut's refusal is answered.
+ *
+ * Ours: the way back from the wall mirrors the recorded way (it was not recorded); the line for Darkness of Hallowvale,
+ * which the Wiki asks for; and a dead end cut short (a death, a teleport) takes the overlay and the box down.
  */
 const ObstacleRunner = require("../ObstacleRunner.Agility");
 const { between, ShortcutAnim } = require("./Builders.Agility");

@@ -37,6 +37,12 @@ function actor(t, at, { agility = 99, cleared = false, quest = true } = {}) {
     f.calls.push({ tick: f.tick, name: "closeSubInterface", args });
     return close.apply(this, args);
   };
+  const face = f.player.setPositionToFace;
+  f.player.setPositionToFace = function (at) {
+    if (at) f.faced.push({ tick: f.tick, at: [at.getX(), at.getY()] });
+    return face.call(this, at);
+  };
+  f.faced = [];
   f.calls.length = f.animations.length = f.messages.length = f.said.length = 0;
   return f;
 }
@@ -57,7 +63,8 @@ async function fromArrival(f, cave, count) {
   const arrived = f.tick, tiles = { 0: tile(f) };
   for (let i = 1; i <= count; i++) { h.tick(f); tiles[i] = tile(f); }
   const at = (list, n) => list.filter((entry) => entry.tick === arrived + n);
-  return { tiles, calls: (n) => at(f.calls, n), animations: (n) => at(f.animations, n).map((a) => a.id) };
+  return { tiles, calls: (n) => at(f.calls, n), animations: (n) => at(f.animations, n).map((a) => a.id),
+    faced: (n) => at(f.faced, n).at(-1)?.at };
 }
 
 test("the cleared cave: a tick facing it, the crawl and its sound, then the laboratory side (1632)", async (t) => {
@@ -67,6 +74,7 @@ test("the cleared cave: a tick facing it, the crawl and its sound, then the labo
   assert.deepEqual([run.animations(1), sounds(1), run.tiles[1]], [[], [], [3500, 9804, 0]]);
   assert.deepEqual([run.animations(2), sounds(2), run.tiles[2]], [[2796], [[2454, 2, 4]], [3500, 9804, 0]]);
   assert.deepEqual(run.tiles[3], [3536, 9768, 0]);
+  assert.deepEqual([run.faced(1), run.faced(3)], [[3500, 9803], [3536, 9767]], "the cave, then still south");
   assert.equal(busy(f), false);
   assert.deepEqual(fades(f.calls), []);
 
@@ -79,6 +87,7 @@ test("the second cave takes the same tick facing it before the crawl (1632 ticks
   const f = actor(t, [3537, 9770, 0]);
   const run = await fromArrival(f, EAST, 3);
   assert.deepEqual([run.animations(1), run.animations(2)], [[], [2796]]);
+  assert.deepEqual(run.faced(1), [3540, 9772]);
   assert.deepEqual([run.tiles[2], run.tiles[3]], [[3539, 9772, 0], [3543, 9772, 0]]);
 });
 
@@ -99,6 +108,7 @@ test("behind the rubble it is a dead end: four boxes three ticks apart in the da
   };
   t.after(() => { h.PM.emitCustomEvent = emit; });
   const run = await fromArrival(f, TUNNEL, 14);
+  assert.deepEqual(run.faced(1), [3500, 9803]);
   assert.deepEqual(fades(run.calls(2)), [[0, 255, 0, 0, 50]]);
   DEAD_END.forEach((text, i) => {
     const calls = run.calls(2 + i * 3);

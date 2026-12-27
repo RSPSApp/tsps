@@ -142,7 +142,7 @@ test("a logout looks only at the player's own NPCs, not at every one in the worl
   assert.equal(everyCultist(f).length, 0);
 });
 
-// rsprox 1162 (Leagues VI world) ticks 9591-9681: the Queen, Captain Vibia and the hall's defenders stand with the player,
+// rsprox 1162 (Leagues VI world) ticks 9590-9682: the Queen, Captain Vibia and the hall's defenders stand with the player,
 // every wave opens with a red "Wave: N/6", the first with the Queen's shout; the Queen's party leaves after the sixth.
 const ALLIES = ["14395@1313,9355", "14396@1314,9353", "14397@1309,9356", "14398@1315,9355", "14399@1312,9357",
   "14400@1316,9353", "14457@1309,9361", "14458@1312,9366", "14459@1306,9358"];

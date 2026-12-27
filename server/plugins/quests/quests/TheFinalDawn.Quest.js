@@ -3389,7 +3389,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
   const FIRST_WAVE_TILES = [[1310, 9356], [1312, 9356], [1314, 9355], [1315, 9353]];
   const LATER_WAVE_TILES = [[1311, 9346], [1312, 9346]];
 
-  // rsprox 1162 tick 9591 (rev 237, Leagues VI world): the hall's defenders as the first wave comes, each facing its
+  // rsprox 1162 tick 9590 (rev 237, Leagues VI world): the hall's defenders as the first wave comes, each facing its
   // spawn angle. The kualti (14457-14459) hold the hall from before the waves to Ennius; the Queen, Captain Vibia and
   // the four assault defenders (14397-14400) leave when the last wave falls. Ours: they stand, their fight with the
   // cultists (fake-combat NPCs live) is not played.
@@ -3409,7 +3409,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
     scene.cryptAllies = CRYPT_WAVE_ALLIES.map(place);
   }
 
-  /** The last wave is down: the Queen, Vibia and the assault defenders go (rsprox 1162 tick 9681). */
+  /** The last wave is down: the Queen, Vibia and the assault defenders go (rsprox 1162 ticks 9681-9682: all leave, the kualti are back at 9682). */
   function dismissCryptAllies(player) {
     const scene = Scenes.get(player);
     for (const npc of scene?.cryptAllies ?? []) if (npc) Scenes.removeActor(scene, npc);

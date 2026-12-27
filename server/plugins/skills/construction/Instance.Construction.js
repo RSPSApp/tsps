@@ -71,14 +71,17 @@ const HOME_SWEET_HOME_TRACK = 454;
  * middle, corner, end (`poh_posh_garden_5mid` 15371, `5cor` 15372, `5end` 15370), so the shared
  * hotspot index would draw an end on a middle tile and a middle on an end tile. Live tall box
  * hedges use the corner loc on the corner tiles, the middle loc on the straight tiles, and the
- * end loc beside each gap (rsprox 412 and 2857).
+ * end loc beside each gap (rsprox 231/412 and 230/2857). The other six hedge types match that
+ * layout in rsprox 230/2855.
  */
 const HEDGE_PIECE_BY_HOTSPOT = new Map([[15370, 0], [15372, 1], [15371, 2]]);
 
-/** A placed piece's loc face: the hotspot's face, a spirit tree's spade `turn`, then the room. */
+/** A placed piece's loc face: the hotspot's face, a spirit tree's spade `turn`, then the room.
+ * A formal-garden hedge keeps the hotspot face when the room turns (rsprox 229/2568). */
 function furnitureFacing(furniture, roomRotation) {
   const league = require("./LeagueHall.Construction").facing(furniture, roomRotation);
   if (league != null) return league;
+  if (furniture.hotspotKey === "HEDGING") return (furniture.face + (furniture.turn || 0)) & 3;
   return (furniture.face + (furniture.turn || 0) + roomRotation) & 3;
 }
 

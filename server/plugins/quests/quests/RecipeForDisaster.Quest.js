@@ -2139,14 +2139,6 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   function handleAction(event) {
     const { player, stepId, action } = event;
     if (event.handled || stage(player) === 0) return;
-    if (stepId === "kMq9sJ" && action === "receive") {
-      if (!has(player, ItemIdentifiers.FRUIT_BLAST) || !has(player, ItemIdentifiers.ASHES) || !hasSpace(player)) return;
-      player.getInventory().deleteNumber(ItemIdentifiers.FRUIT_BLAST, 1);
-      player.getInventory().deleteNumber(ItemIdentifiers.ASHES, 1);
-      player.getInventory().adds(ItemIdentifiers.DIRTY_BLAST, 1);
-      event.handled = true;
-      return;
-    }
     // "You both gather around the cauldron": live ends the conversation here and plays the explosion as a scene.
     if (GOBLIN_COOK_IDS.has(event.npcId) && stepId === "fASNA-") {
       if (charcoalHeld(player) === null) return;
@@ -2986,7 +2978,16 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       && [usedItemId, usedWithItemId].includes(ItemIdentifiers.ASHES)) {
       event.handled = true;
       const { startTranscript } = require("../QuestRuntime");
-      startTranscript(api, player, NpcIdentifiers.COOK, PAGE, "d-j-vu-using-ashes-on-a-fruit-blast");
+      // Normal worlds 2a1242bd t224 and eccb0e89 t3365: the lower input slot holds
+      // the drink while the player is speaking, whichever ingredient was there.
+      const { usedItemSlot, usedWithItemSlot } = event;
+      const inventory = player.getInventory();
+      if (inventory.get(usedItemSlot)?.getId() !== usedItemId
+        || inventory.get(usedWithItemSlot)?.getId() !== usedWithItemId) return;
+      inventory.setItem(Math.min(usedItemSlot, usedWithItemSlot), new api.core.Item(ItemIdentifiers.DIRTY_BLAST, 1))
+        .setItem(Math.max(usedItemSlot, usedWithItemSlot), new api.core.Item(-1, 0)).refreshItems();
+      startTranscript(api, player, NpcIdentifiers.COOK, PAGE, "d-j-vu-using-ashes-on-a-fruit-blast",
+        steps => steps.filter(step => step.id !== "kMq9sJ"));
       return;
     }
     const fruitCuts = new Map([

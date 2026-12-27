@@ -14,10 +14,22 @@ travel: manual
 # Heroes' Quest
 
 The Phoenix Gang route was played from the start to the guild door (2026-12-18), with the stages,
-dialogue boxes, journal and reward scroll matched to two RSProx recordings of a Phoenix run. The
-Black Arm route has no recording; it follows the Wiki and was played up to Trobert, with the rest
-covered by tests. The feather and lava eel were given by setup for the final hand-in; their own
+dialogue boxes, journal and reward scroll matched to two RSProx recordings of a Phoenix run (Pt1 and
+Pt2 below, not public). The Black Arm route has no public recording of its own; it follows the Wiki
+and was played up to Trobert, with the rest covered by tests and with what a Phoenix member's
+recording shows of the partner. The feather and lava eel were given by setup for the final hand-in; their own
 steps have tests and the 2026-12-07 run below.
+
+Compared again on 2026-12-26 with the public recordings on rsprox.com, all from normal
+worlds, of revision 243 but for 49e and e97 (242), cited by their first three characters. The rsprox.net searches from earlier rounds have not been independently verified.
+No rsprox.net recording was decoded here.
+
+| Recording | Date, world | What it shows |
+| --- | --- | --- |
+| [2f8](https://rsprox.com/recordings/2f8369d7d3394c2cbb5e382fb2dc115c/?from=150&to=186) | 2026-12-16, 358 | the start, ticks 152-185; the rest of it is not the quest |
+| [138](https://rsprox.com/recordings/138051431dec44398b88a3d836df84a0/?from=195&to=789) | 2026-12-16, 531 | the Phoenix route with a Black Arm partner, 221-768: Straven, Alfonse, Charlie, the hand-overs, Grip, the armband. Read: 195-789 |
+| [41b](https://rsprox.com/recordings/41b45f22d0cc4629a80c3d544dcaea0c/?from=566&to=1930) | 2026-12-17, 531 | Gerrant, the oil and the rod, 566-614; the lava eel, 959-1002; the Ice Queen, 1333-1407; the firebird, 1816-1849; the hand-in, 1899-1930 |
+| [49e](https://rsprox.com/recordings/49e3bb5272224a03b87b7dd563a9b04e/?from=15900&to=15942), [e97](https://rsprox.com/recordings/e973754166094a3199028c2fd5a8958e/?from=19790&to=19822) | 2026-11-08, 347; 2026-11-08, 320 | the Ice Queen's gloves |
 
 ## Deviations
 
@@ -25,20 +37,62 @@ steps have tests and the 2026-12-07 run below.
   other gang (OSRS Wiki, Heroes' Quest: "This quest requires another player to complete"). The
   Black Arm member gets the miscellaneous key from Grip as Hartigen and trades it to the Phoenix
   member, who kills Grip through the arrowslit; the Black Arm member opens the treasure room with
-  Grip's keyring and hands one of the two candlesticks to the Phoenix member. Here one player
-  finishes their own Shield of Arrav gang's route alone: Grip's kill gives that player his keyring,
-  the chest gives them a candlestick, and there is no misc. key or candlestick hand-over. Reason: a
-  partner from the other gang is often not online on a low-population server, so requiring one
-  would block the quest. See the header of `server/plugins/quests/quests/HeroesQuest.Quest.js`.
-  Since 2026-12-18 the keyring falls on the tile where Grip dies, as in the recording (where the
-  Black Arm partner picks it up), instead of going into the killer's bag. A Phoenix killer who
-  owns no candlestick is handed one with "A rival gang member collects a candlestick from the
-  Treasure Room for you." (our line; live has the partner's hand-over), and Pete's side door
+  Grip's keyring and hands one of the two candlesticks to the Phoenix member. The approved solo route lets a Black Arm
+  member kill Grip, reach his keyring and take two candlesticks from the chest. A Phoenix killer
+  cannot reach the keyring from the side room. At stages 4 and 5 only, the kill supplies a
+  stand-in candlestick if the killer owns none. A copy carried, worn or banked already counted.
+  The check now also includes personal ground items, a grave, Death's Office and item retrieval.
+  The keyring is still private to the killer. The two-player hand-overs and a completed
+  Phoenix member's helper kill are missing (138 ticks 407-409, 589 and 663-666).
+  The solo route exists because a partner may be unavailable on a low-population server,
+  and Pete's side door
   opens for a Phoenix member at stages 4 and 5 without the misc. key (live: the key from the
   Black Arm partner).
 
 ## Findings
 
+- **fixed** (2026-12-26) A talk, box or menu of the quest went on for a player who had been moved
+  away, up to a new stage or the reward, and wiped a box or closed a window opened over it. Now it
+  ends with its player: moved, teleporting, in a forced move, dead or logged out, and when another
+  box or a window takes its place, which stays, whichever packet answers it. What a talk takes (a
+  candlestick, the papers, the three proofs) is what was in the pack as it began: gone from its slot,
+  even if replaced by another copy, nothing is taken or given. This interruption rule is local.
+  At completion the three proofs leave together in one full inventory snapshot. Recording 41b
+  has one partial update at tick 1928. `Talk.HeroesQuest.js`.
+- **fixed** (2026-12-27) Grip finishes the lost-papers conversation and tells the deputy to
+  come back with the papers. Papers acquired during the refusal need a fresh talk. The first
+  key box appears only once the key is in the pack. Both duty menus allow a retry after
+  making room. Refusing a full pack is our choice (no public recording).
+- **fixed** (2026-12-26) Garv's door and the treasure room's door: `inactiveposhdoor` a tile on for
+  two ticks for everyone, with the wall left in the doorway (138 ticks 368-370, 521-523, 651-653;
+  617-619, 639-641), as the kitchen's and the side door already had it.
+- **fixed** (2026-12-26) The fire feather lies 100 ticks and the ice gloves 200, never public (41b
+  ticks 1842 and 1399; the gloves also 49e and e97). The firebird takes five ticks to die (41b
+  1837-1842). The firebird's hits (834) and attacks (832), the Ice Queen's punches (2566) and Grip's
+  hits (22) are heard.
+- **fixed** (2026-12-26) The blamish oil, sample bottle, oily rod and vial come in the slots of what
+  they are made of (41b ticks 603 and 607), with the mixing sound. Lava eels have their own lines,
+  sound and cast (41b ticks 961-962 and 965), and clicks before a catch add no cast line or sound
+  (962, 963); one after it casts again (965-968).
+- **fixed** (2026-12-26) 43 lines have the recorded chat heads, by whom the player is talking to and
+  who speaks. No other line has one, nor any talk after the quest.
+- **fixed** (2026-12-26) An armband on the floor, in a grave or at Death's Office does not count as
+  lost. With a full pack Gerrant's slime was lost in silence and Trobert's papers fell to the floor
+  while he said there was no room; now nothing is handed over. Ours, no public recording.
+- **open** (2026-12-26) In the recordings and not built. `busy` (varbit 12393) while a talk or an
+  item box is open (138 ticks 224 and 248, 41b tick 607). Scripts 5931, 917 and 4871 at the end, and
+  varp 456 going to -50 and back (41b tick 1928). The death cries of Grip (512, 138 tick 587) and the
+  firebird (833, 41b tick 1837), heard once each where `npc-recorded-sounds.json` asks for two. The
+  song at the kitchen's panel, silence and then Landlubber (138 ticks 500 and 502; one crossing, and
+  none on the way back). Grip's own place and paces (138: first seen at 2773,3192, back at 2774,3192,
+  walks 2773-2775,3191-3193 until he is lured), kept on his row for the solo route.
+- **open** (2026-12-26) The Wiki, not built, and in no public recording. Achietties starts the quest
+  only for a player with 53 Cooking, 53 Fishing, 50 Mining and 25 Herblore of their own; the Wiki has
+  them boostable and not needed to start. Grip's keyring opens the treasure room only for a player who
+  has once had a miscellaneous key. A Black Arm member who has finished can get another key from Grip
+  to help a partner.
+- **open** (2026-12-26) Charlie, before and after he has a talk of his own, answers with Achietties's
+  greeting: he has no page of his own, and falls back on the first of the quest's.
 - **fixed** (2026-12-18) Closing the chat on "You hand Straven the candlestick." lost the candlestick
   without the armband. The armband now replaces the candlestick, in its slot and with stage 6, on the
   armband box (HeroesQuest-PhoenixGangPt2 tick 469); Katrine's hand-in works the same way. #8297
@@ -57,7 +111,7 @@ steps have tests and the 2026-12-07 run below.
   gives two candlesticks with two free slots) now work. Grip spawned at 2774,3192 and wandered out
   of sight of the side room, so the Phoenix player could not attack him; he now spawns on
   2775,3197 and paces 2774-2775, as recorded.
-- **fixed** (2026-12-18) Black Arm route (no recording; Wiki order): Grubor's hideout door
+- **fixed** (2026-12-18) Black Arm route (no public recording; Wiki order): Grubor's hideout door
   (2626) opens after his password, the papers go to Grip, his keyring is taken off the floor
   where he dies, the chest gives the candlesticks, and Katrine hands over the armband.
 - **fixed, Refs #7029** (2026-12-20) Grip's drinks cabinet (2635/2636 at 2775,3196) opens and
@@ -105,9 +159,8 @@ steps have tests and the 2026-12-07 run below.
 - **partial** (2026-12-08) An unauthorised outside click on Scarface Pete's front door (2627 at
   2774,3187) now stops on the approach tile, and Garv interrupts with "Oi! Where do you think
   you're going pal?" before the door swings or sounds. A Black Arm member who passes Garv's
-  stage-9 disguise and papers checks, or has already completed the quest, is walked through on
-  their own client: the open leaf and inviswall are sent only to them, and the shared door stays
-  closed, so nobody can follow. Anyone inside may leave the same way. Cancelling Garv's door
+  stage-9 disguise and papers checks, or has already completed the quest, walks over it, and nobody
+  can follow (since 2026-12-26 as recorded, above). Anyone inside may leave the same way. Cancelling Garv's door
   conversation no longer leaves a pending door for a later Talk-to. The combat permission check
   allows a Phoenix member from Charlie's side-entrance step (stage 4) onward, answers only a
   chosen attack rather than a passive target scan, and keeps the Black Arm stage-11 exception for

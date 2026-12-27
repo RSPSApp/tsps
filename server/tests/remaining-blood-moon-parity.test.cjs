@@ -1537,6 +1537,7 @@ test('Wyrd normal 80/50/10 story thresholds play in order without duplicates', (
   h.emit('npc-dialogue:action', { player: p, stepId: '4G5OZg', kind: 'action' });
   const boss = h.npcs.find(npc => npc.id === core.NpcIdentifiers.WYRD_8);
   boss.getMaxHitpoints = () => 1100;
+  boss.getMovementQueue = () => null; // the stand-in cannot walk; its walking is tested on the real map (blood-moon-wyrd-fight)
   const activate = { player: p, text: 'Then stay... Stay and die!', step: { speaker: 'Wyrd' },
     pages: [{ page: 'The Blood Moon Rises', variants: ['fighting-wyrds'] }] };
   h.emit('npc-dialogue:line', activate);
@@ -1557,8 +1558,14 @@ test('Wyrd normal 80/50/10 story thresholds play in order without duplicates', (
     boss.setHitpoints(550);
     untilShout('Hunger!');
     assert.equal(boss.chat, 'Your blood... I... Hunger!', 'the captured 55% overhead line plays');
-    for (let i = 0; i < 4; i++) area.process(boss);
-    assert.ok(boss.chat?.includes('Hunger!'), 'each shout plays once');
+    const said = [], forceChat = boss.forceChat;
+    boss.forceChat = (text) => { said.push(text); return forceChat?.call(boss, text); };
+    // The stand-in's attacks themselves are not rolled here; only its shouts are counted.
+    const { MELEE_COMBAT, MAGIC_COMBAT } = h.api.core.CombatFactory, hits = [MELEE_COMBAT.hits, MAGIC_COMBAT.hits];
+    MELEE_COMBAT.hits = MAGIC_COMBAT.hits = () => [];
+    try { for (let i = 0; i < 20; i++) area.process(boss); } finally { [MELEE_COMBAT.hits, MAGIC_COMBAT.hits] = hits; }
+    boss.forceChat = forceChat;
+    assert.equal(said.filter((text) => /Leave!|Hunger!/.test(text)).length, 0, 'each shout plays once, over 20 ticks of the fight after it');
 
     boss.setHitpoints(110);
     area.process(boss);

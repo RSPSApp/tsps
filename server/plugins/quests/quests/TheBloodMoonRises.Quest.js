@@ -736,6 +736,10 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       // chatbox: actual QA shows a walk/attack click cancelling the mandatory
       // 10% scene when it was started underneath the intro.
       if (player.getDialogueManager?.()?.isActive?.()) return;
+      // Ours: ticks the fight sat out (a talk on screen) move every waiting event along with them,
+      // so the slams and the next attack keep their gaps instead of landing on one tick.
+      if (encounter.lastActive && now - encounter.lastActive > 1) shiftWyrdEvents(encounter, now - encounter.lastActive - 1);
+      encounter.lastActive = now;
       if (encounter.pendingEnding || encounter.ending) {
         // The 10% scene is mandatory. If a movement/attack cancelled its chatbox
         // before dJZbqF advanced the chapter, reopen it on the next free tick.
@@ -804,121 +808,185 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
         encounter.impactAt = 0;
         encounter.warning = null;
         // Every screech lands three ticks after its animation, and only hurts a
-        // player still praying an overhead: 20-23 damage and 10 Prayer points
-        // (Blood_moon_rises_p4 ticks 1623-1626, 1670-1673, 1688-1691).
-        if (overheadActive) {
-          let damage = 20 + Math.floor(Math.random() * 4);
-          if (hasWyrdEarProtection(player)) damage = Math.ceil(damage / 2);
-          wyrdDamage(player, mobile, damage);
-          player.getSkillManager?.()?.decreaseCurrentLevel?.(Skill.PRAYER, 10, 0);
-          player.sendMessage("<col=ff0000>The Wyrd's screech disrupts your concentration!");
-          player.getCombat()?.setAttackDelay?.(3);
-        }
+        // player still praying an overhead (Blood_moon_rises_p4 ticks 1623-1626, 1670-1673, 1688-1691).
+        if (overheadActive) wyrdScreechHit(encounter, true);
+        // 14024 roars twice and hits again a tick later if the overhead is still on
+        // (rsprox_transcripts/239/4288.txt ticks 27801-27805).
+        if (warning === "double-screech") encounter.secondImpactAt = now + 1;
         if (warning === "bloody-screech") {
           encounter.bloodyBlast = true;
           encounter.blastRadius = 0;
           encounter.blastEndsAt = now + 10;
         }
       }
+      if (encounter.secondImpactAt && now >= encounter.secondImpactAt) {
+        encounter.secondImpactAt = 0;
+        if (overheadActive) wyrdScreechHit(encounter, false);
+      }
       for (const slam of encounter.slams) {
         if (!slam.shown && now >= slam.at) {
+          // The slam's wave is drawn on its tick and hurts whoever stands on it a tick later
+          // (114 slams in rsprox_transcripts/239/4288.txt, Blood_moon_rises_p4 and p5).
           slam.shown = true;
-          mobile.performAnimation(new Animation(slam.side === "left" ? 14021 : 14022));
+          mobile.performAnimation(new Animation(slam.arm === "right" ? 14022 : 14021));
+          slam.caught = wyrdSlamWave(encounter, slam.arm);
         }
-        if (now >= slam.at + 1) wyrdSlam(encounter, slam.side);
+        if (now >= slam.at + 1 && slam.caught) {
+          // The 17-35 damage is the range of the 52 slam hits the captures show.
+          wyrdDamage(player, mobile, 17 + Math.floor(Math.random() * 19));
+        }
       }
       encounter.slams = encounter.slams.filter(slam => now < slam.at + 1);
 
-      if (now < encounter.nextAttackAt) {
-        if (meleeDistance > 1) stepWyrdTowards(mobile, px, py);
-        return;
-      }
-      const step = encounter.sequenceStep;
-
-      // Thresholds are only checked where a half of the cycle begins: the shout
-      // replaces that half, and the cycle starts again with silent punches.
-      if (step === 0) {
-        const shout = hpPercent <= 0.55 && !encounter.thresholdsSeen.has(55)
-          ? { seen: 55, wyrd: "Your blood... I... Hunger!", player: "You can beat this Safalaan!" }
-          : hpPercent <= 0.8 && !encounter.thresholdsSeen.has(80)
-            ? { seen: 80, wyrd: `${player.getDisplayName?.() ?? player.getUsername()}... Leave!`, player: "No! Safalaan, stay with me!" }
-            : null;
-        if (shout) {
-          if (shout.seen === 55) encounter.thresholdsSeen.add(80);
-          encounter.thresholdsSeen.add(shout.seen);
-          mobile.performAnimation(new Animation(14023));
-          mobile.forceChat?.(shout.wyrd);
-          encounter.playerLine = shout.player;
-          encounter.playerLineAt = now + 2;
-          encounter.half = "A";
-          encounter.nextAttackAt = now + 6;
-          return;
-        }
-      }
-
-      if (step < 2) {
-        if (meleeDistance > 1) {
-          // Out of reach the Wyrd strikes with lightning instead of a punch and
-          // keeps its place in the cycle (rsprox_transcripts/239/4288.txt ticks 28623-28662).
-          mobile.performAnimation(new Animation(14021));
-          mobile.performGraphicInSlot?.(2, new Graphic(3852));
-          player.performGraphicInSlot?.(2, Graphic.delayed(3866, 10));
-          // Ours: 29 is the highest lightning hit the captures show.
-          queueWyrdCombatHit(encounter, api.core.CombatType.MAGIC, 29);
-          encounter.nextAttackAt = now + (encounter.thresholdsSeen.has(55) ? 7 : encounter.thresholdsSeen.has(80) ? 8 : 9);
-          return;
-        }
-        const rightArm = Math.random() < 0.5;
-        mobile.performAnimation(new Animation(rightArm ? 14018 : 14019));
-        // Only the second half's punches come with a shout: "Grah!" with the
-        // right arm, "Ragh!" with the left (Blood_moon_rises_p4 ticks 1526-1575).
-        if (encounter.half === "B") mobile.forceChat?.(rightArm ? "Grah!" : "Ragh!");
-        const meleeProtected = protection[PrayerHandler.PROTECT_FROM_MELEE] === true;
-        queueWyrdCombatHit(encounter, api.core.CombatType.MELEE, 30, meleeProtected ? 1 / 3 : 1);
-        const dx = Math.sign(px - (bx + 1));
-        const dy = Math.sign(py - (by + 1));
-        if (!stepPlayerBack(player, dx, dy)) {
-          encounter.wallMessageAt = now + 1;
-          encounter.wallHitAt = now + 2;
-        }
-        encounter.sequenceStep++;
-        // Punches come 5 ticks apart, 4 after the first shout and 3 after the second.
-        encounter.nextAttackAt = now + (encounter.sequenceStep === 2 ? 5
-          : encounter.thresholdsSeen.has(55) ? 3 : encounter.thresholdsSeen.has(80) ? 4 : 5);
-        return;
-      }
-
-      encounter.sequenceStep = 0;
-      if (encounter.half === "A") {
-        encounter.half = "B";
-        if (hpPercent <= 0.5) {
-          // At half health the first half ends in a bloody screech instead.
-          mobile.performAnimation(new Animation(14021));
-          encounter.bloodyScreechAt = now + 1;
-          encounter.nextAttackAt = now + 21;
-        } else {
-          mobile.performAnimation(new Animation(14024));
-          encounter.warning = "screech";
-          encounter.impactAt = now + 3;
-          encounter.nextAttackAt = now + 9;
-        }
-        return;
-      }
-      // The second half ends in a screech and a double slam.
-      encounter.half = "A";
-      mobile.performAnimation(new Animation(14023));
-      encounter.warning = "screech";
-      encounter.impactAt = now + 3;
-      for (const delay of [7, 9]) {
-        encounter.slams.push({ at: now + delay, side: Math.random() < 0.5 ? "left" : "right", shown: false });
-      }
-      encounter.nextAttackAt = now + 13;
+      wyrdAttack(encounter, mobile, player, now, hpPercent, meleeDistance);
+      // The Wyrd walks after the player whenever it is not standing for a screech, a slam or lightning.
+      if (now >= encounter.standUntil) chaseWyrdTarget(mobile, player, meleeDistance);
+      else mobile.getMovementQueue?.()?.reset?.();
     }
   }
 
-  function stepWyrdTowards(boss, px, py) {
-    const loc = boss.getLocation();
-    boss.getMovementQueue?.()?.walkStep?.(Math.sign(px - (loc.getX() + 1)), Math.sign(py - (loc.getY() + 1)));
+  /** The punch gap: 5 ticks, 4 after the 80% shout and 3 after the 55% one. */
+  function wyrdPunchGap(encounter) {
+    return encounter.thresholdsSeen.has(55) ? 3 : encounter.thresholdsSeen.has(80) ? 4 : 5;
+  }
+
+  function wyrdAttack(encounter, mobile, player, now, hpPercent, meleeDistance) {
+    if (now < encounter.nextAttackAt) return;
+    const step = encounter.sequenceStep;
+
+    // Thresholds are only checked where a half of the cycle begins, on every tick the attack is due:
+    // the shout replaces that half, and the cycle starts again with silent punches.
+    if (step === 0) {
+      const shout = hpPercent <= 0.55 && !encounter.thresholdsSeen.has(55)
+        ? { seen: 55, wyrd: "Your blood... I... Hunger!", player: "You can beat this Safalaan!" }
+        : hpPercent <= 0.8 && !encounter.thresholdsSeen.has(80)
+          ? { seen: 80, wyrd: `${player.getDisplayName?.() ?? player.getUsername()}... Leave!`, player: "No! Safalaan, stay with me!" }
+          : null;
+      if (shout) {
+        if (shout.seen === 55) encounter.thresholdsSeen.add(80);
+        encounter.thresholdsSeen.add(shout.seen);
+        mobile.performAnimation(new Animation(14023));
+        mobile.forceChat?.(shout.wyrd);
+        encounter.playerLine = shout.player;
+        encounter.playerLineAt = now + 2;
+        encounter.half = "A";
+        encounter.arms = [];
+        // The next attack is due 6 ticks later (Blood_moon_rises_p4 ticks 1655-1661, 1821-1827).
+        encounter.nextAttackAt = now + 6;
+        return;
+      }
+    }
+
+    const bloody = step === 2 && encounter.half === "A" && hpPercent <= 0.5;
+    if ((step < 2 || bloody) && meleeDistance > 1) {
+      // Out of reach the Wyrd keeps walking for up to 4 ticks after its attack is due, and punches if it
+      // gets there. Otherwise it strikes with lightning, which does not count as a punch: the next attack is
+      // due after the normal gap (rsprox_transcripts/239/4288.txt ticks 28623-28657: punch, lightning at
+      // 28632, 28641 and 28650, punch at 28657). The bloody screech waits for reach the same way (ticks 27981-28006).
+      if (now < encounter.nextAttackAt + 4) return;
+      mobile.performAnimation(new Animation(14021));
+      mobile.performGraphicInSlot?.(2, new Graphic(3852));
+      player.performGraphicInSlot?.(2, Graphic.delayed(3866, 10));
+      // Ours: 29 is the highest of the 66 lightning hits the captures show.
+      queueWyrdCombatHit(encounter, api.core.CombatType.MAGIC, 29);
+      // It stands on the lightning's tick and the next (ticks 27860-27862, 28632-28634). Each standUntil is a tick
+      // before the first step: the route set on that tick is walked at the start of the next NPC tick.
+      encounter.standUntil = now + 1;
+      encounter.nextAttackAt = now + (step < 2 ? wyrdPunchGap(encounter) : 5);
+      return;
+    }
+
+    if (step < 2) {
+      const rightArm = Math.random() < 0.5;
+      mobile.performAnimation(new Animation(rightArm ? 14018 : 14019));
+      // Only the second half's punches come with a shout: "Grah!" with the
+      // right arm, "Ragh!" with the left (Blood_moon_rises_p4 ticks 1526-1575).
+      if (encounter.half === "B") {
+        mobile.forceChat?.(rightArm ? "Grah!" : "Ragh!");
+        encounter.arms.push(rightArm ? "right" : "left");
+      }
+      const meleeProtected = (player.getPrayerActive?.() ?? [])[PrayerHandler.PROTECT_FROM_MELEE] === true;
+      queueWyrdCombatHit(encounter, api.core.CombatType.MELEE, 30, meleeProtected ? 1 / 3 : 1);
+      if (!stepPlayerBack(player, mobile)) {
+        encounter.wallMessageAt = now + 1;
+        encounter.wallHitAt = now + 2;
+      }
+      encounter.sequenceStep++;
+      // A screech comes 5 ticks after the second punch.
+      encounter.nextAttackAt = now + (encounter.sequenceStep === 2 ? 5 : wyrdPunchGap(encounter));
+      return;
+    }
+
+    encounter.sequenceStep = 0;
+    if (encounter.half === "A") {
+      encounter.half = "B";
+      encounter.arms = [];
+      if (bloody) {
+        // At half health the first half ends in a bloody screech instead. The Wyrd stands until
+        // 14 ticks after its tantrum (Blood_moon_rises_p5 ticks 412-426).
+        mobile.performAnimation(new Animation(14021));
+        encounter.bloodyScreechAt = now + 1;
+        encounter.nextAttackAt = now + 21;
+        encounter.standUntil = now + 13;
+      } else {
+        // It stands for 7 ticks after 14024 (rsprox_transcripts/239/4288.txt ticks 27801-27808).
+        mobile.performAnimation(new Animation(14024));
+        encounter.warning = "double-screech";
+        encounter.impactAt = now + 3;
+        encounter.nextAttackAt = now + 9;
+        encounter.standUntil = now + 6;
+      }
+      return;
+    }
+    // The second half ends in a screech and a double slam. The slams use the arms of the two shouted
+    // punches in order, 14018 giving 14022 and 14019 giving 14021 (57 of 57 double slams in
+    // rsprox_transcripts/239/4288.txt, Blood_moon_rises_p4 and p5). The Wyrd stands until 11 ticks
+    // after the screech (ticks 27821-27832).
+    encounter.half = "A";
+    mobile.performAnimation(new Animation(14023));
+    encounter.warning = "screech";
+    encounter.impactAt = now + 3;
+    const arms = encounter.arms;
+    encounter.arms = [];
+    [7, 9].forEach((delay, index) => {
+      // Ours: an arm the cycle lost (none shouted) is picked at random.
+      const arm = arms[index] ?? (Math.random() < 0.5 ? "left" : "right");
+      encounter.slams.push({ at: now + delay, arm, shown: false, caught: false });
+    });
+    encounter.nextAttackAt = now + 13;
+    encounter.standUntil = now + 10;
+  }
+
+  /** A fresh route to the player every tick, round the block in the middle of the room; none once in reach. */
+  function chaseWyrdTarget(boss, player, meleeDistance) {
+    const queue = boss.getMovementQueue?.();
+    if (!queue) return;
+    queue.reset();
+    if (meleeDistance > 1) api.core.PathFinder.calculateSmartPursuit(boss, player);
+  }
+
+  /** Ours: ticks the fight sat out move every waiting event along with them. */
+  function shiftWyrdEvents(encounter, ticks) {
+    for (const key of ["nextAttackAt", "impactAt", "secondImpactAt", "playerLineAt", "wallMessageAt", "wallHitAt",
+      "bloodyScreechAt", "standUntil", "blastEndsAt"]) {
+      if (encounter[key] && encounter[key] !== Number.MAX_SAFE_INTEGER) encounter[key] += ticks;
+    }
+    for (const slam of encounter.slams) slam.at += ticks;
+  }
+
+  /** A screech hit on a player praying an overhead: 18-23 damage, 10 Prayer points and 13948 on each hit. */
+  function wyrdScreechHit(encounter, first) {
+    const { player, boss } = encounter;
+    // The 18-23 damage is the range of the screech hits the captures show
+    // (rsprox_transcripts/239/4288.txt ticks 27804-27805, Blood_moon_rises_p4 ticks 1626, 1673, 1691).
+    let damage = 18 + Math.floor(Math.random() * 6);
+    if (hasWyrdEarProtection(player)) damage = Math.ceil(damage / 2);
+    wyrdDamage(player, boss, damage);
+    player.getSkillManager?.()?.decreaseCurrentLevel?.(Skill.PRAYER, 10, 0);
+    player.performAnimation?.(new Animation(13948));
+    if (!first) return;
+    player.sendMessage("<col=ff0000>The Wyrd's screech disrupts your concentration!");
+    player.getCombat()?.setAttackDelay?.(3);
   }
 
   function wyrdDamage(player, source, damage) {
@@ -959,8 +1027,16 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     return helmet.worn !== null;
   }
 
-  function stepPlayerBack(player, dx, dy) {
-    if (!dx && !dy) dy = -1;
+  /**
+   * A punch pushes the player one tile straight away from the side of the 3x3 they stand on, never diagonally
+   * (every knockback in rsprox_transcripts/239/4288.txt, Blood_moon_rises_p4 and p5). Ours: from a corner, along x.
+   */
+  function stepPlayerBack(player, boss) {
+    const { x: px, y: py } = { x: player.getLocation().getX(), y: player.getLocation().getY() };
+    const bx = boss.getLocation().getX();
+    const by = boss.getLocation().getY();
+    const dx = px < bx ? -1 : px > bx + 2 ? 1 : 0;
+    const dy = dx !== 0 ? 0 : py < by ? -1 : 1;
     const queue = player.getMovementQueue?.();
     if (!queue?.canWalk?.(dx, dy)) return false;
     queue.walkStep(dx, dy);
@@ -1027,19 +1103,42 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     encounter.poolTiles.clear();
   }
 
-  function wyrdSlam(encounter, side) {
+  /**
+   * One slam's wave: the 3x3 and every open tile on the arm's side of the Wyrd, seen the way it faces the player,
+   * up to 6 tiles from its middle, the centre line included. 14022 is the right arm, 14021 the left. The wave is
+   * drawn with spotanim 3588, 5 client cycles later per tile of distance (rsprox_transcripts/239/4288.txt tick 27828).
+   * The hit reaches the whole half of the room on that side: in 109 of the 114 slams in 4288, Blood_moon_rises_p4 and p5
+   * that rule says who was hit a tick later, at up to 10 tiles (4288 tick 27960); the other 5 had the player level with the
+   * Wyrd's middle, where it is not clear which way it faced. Returns whether the player is caught.
+   * Ours: the wave is drawn up to 6 tiles, as in 102 of the 114; the other 12 drew 7-19 tiles by a rule not known.
+   */
+  function wyrdSlamWave(encounter, arm) {
     const { boss, player } = encounter;
     const bx = boss.getLocation().getX();
     const by = boss.getLocation().getY();
-    const loc = player.getLocation();
-    const px = loc.getX();
-    const py = loc.getY();
-    // Each arm sends a short wave down its side of the Wyrd's 3x3 footprint.
-    const caught = side === "left"
-      ? px >= bx - 3 && px <= bx - 1 && py >= by - 2 && py <= by + 4
-      : px >= bx + 3 && px <= bx + 5 && py >= by - 2 && py <= by + 4;
-    // Ours: which tiles each arm reaches; the 17-35 damage is the range the captures show.
-    if (caught) wyrdDamage(player, boss, 17 + Math.floor(Math.random() * 19));
+    const z = boss.getLocation().getZ();
+    const cx = bx + 1;
+    const cy = by + 1;
+    const px = player.getLocation().getX();
+    const py = player.getLocation().getY();
+    // Ours: when the player is as far along x as along y, the Wyrd faces along x.
+    const facing = Math.abs(px - cx) >= Math.abs(py - cy) ? [Math.sign(px - cx) || 1, 0] : [0, Math.sign(py - cy)];
+    const right = [facing[1], -facing[0]];
+    const side = arm === "right" ? right : [-right[0], -right[1]];
+    const area = boss.getArea?.() ?? null;
+    for (let x = cx - 6; x <= cx + 6; x++) {
+      for (let y = cy - 6; y <= cy + 6; y++) {
+        const distance = Math.abs(x - cx) + Math.abs(y - cy);
+        const inside = Math.abs(x - cx) <= 1 && Math.abs(y - cy) <= 1;
+        if (!inside && (distance > 6 || (x - cx) * side[0] + (y - cy) * side[1] < 0)) continue;
+        const tile = new Location(x, y, z);
+        if (!inside && api.core.RegionManager?.blocked?.(tile, area)) continue;
+        const delay = inside ? (distance === 0 ? 0 : 2) : distance * 5;
+        player.getPacketSender?.()?.sendGraphic?.(delay ? Graphic.delayed(3588, delay) : new Graphic(3588), tile);
+      }
+    }
+    const underWyrd = Math.abs(px - cx) <= 1 && Math.abs(py - cy) <= 1;
+    return underWyrd || (px - cx) * side[0] + (py - cy) * side[1] >= 0;
   }
 
   class DrakanEncounterArea extends PrivateArea {
@@ -2573,7 +2672,8 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       quest.setStage(player, STAGE.WYRDS);
     }
     const area = new WyrdEncounterArea(player.getUsername?.());
-    const boss = api.spawnNpc({ id: NpcIdentifiers.WYRD_8, x: 2976, y: 7456, z: 0,
+    // Live starts the Wyrd at (2972, 7455) and the player at (2968, 7455) (rsprox_transcripts/239/4288.txt tick 27784).
+    const boss = api.spawnNpc({ id: NpcIdentifiers.WYRD_8, x: 2972, y: 7455, z: 0,
       wanderRadius: 0, owner: player, ownerOnly: true });
     if (!boss) {
       player.sendMessage("The Wyrd could not be reached. Return to Veliaf and try again.");
@@ -2585,10 +2685,11 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     area.enter(player);
     area.enter(boss);
     player.setAttribute(WYRD_AREA_ATTRIBUTE, area);
-    player.moveTo(new Location(2976, 7452, 0));
+    player.moveTo(new Location(2968, 7455, 0));
     wyrdEncounters.set(area, { area, boss, player, phase: 1, lastCycle: -1, introComplete: false,
       nextAttackAt: Number.MAX_SAFE_INTEGER,
-      impactAt: 0, warning: null, sequenceStep: 0, half: "A", slams: [], playerLineAt: 0, playerLine: null,
+      impactAt: 0, secondImpactAt: 0, warning: null, sequenceStep: 0, half: "A", arms: [], slams: [], playerLineAt: 0, playerLine: null,
+      standUntil: 0, lastActive: 0,
       wallMessageAt: 0, wallHitAt: 0, bloodyScreechAt: 0, poolTiles: new Set(), bloodyBlast: false, blastRadius: 0, blastEndsAt: 0, finished: false,
       ending: false, thresholdsSeen: new Set() });
     return true;

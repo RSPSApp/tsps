@@ -113,6 +113,7 @@ const SCRIPT = {
   FADE_OUT: 1512,
   FADE_IN: 1513,
   FADE: 948,
+  HIDE_TARGET_HUD: 2249,
 };
 
 /** The board lists 40 parties; the party page 100 raiders. */
@@ -149,6 +150,9 @@ const ATTR = {
 /** rsprox captures: the points overlay (513) opens on toplevel_osrs_stretch:overlay_atmosphere. */
 const OVERLAY_UID = (161 << 16) | 1;
 const MAIN_MODAL_UID = (161 << 16) | 16;
+/** rsprox 2528: the plain fade's overlay, in the points overlay's place, and the combat target's HUD hidden with it. */
+const FADE_OVERLAY = 174;
+const TARGET_HUD = 303;
 
 const EVENT = { OP1: 1 << 1, OP2: 1 << 2, OP3: 1 << 3, OP4: 1 << 4, OP5: 1 << 5, CONTINUE: 1 << 0 };
 
@@ -265,6 +269,15 @@ function fadeMove(player, action) {
     sender.sendClientScript(SCRIPT.FADE, 0, 255, 0, 0, 15);
     sender.sendClientScript(SCRIPT.FADE_IN);
   });
+}
+
+/** rsprox 2528, on the way into a raid: to black over `cycles` client cycles. The points overlay takes its place inside. */
+function fadeToBlack(player, cycles) {
+  const sender = player.getPacketSender();
+  sender.sendSubInterface(OVERLAY_UID, FADE_OVERLAY, 1);
+  sender.sendClientScript(SCRIPT.FADE, 0, 255, 0, 0, cycles);
+  sender.sendInterfaceDisplayState((TARGET_HUD << 16) | 5, true);
+  sender.sendClientScript(SCRIPT.HIDE_TARGET_HUD, (TARGET_HUD << 16) | 1);
 }
 
 function sound(player, id, delay = 0) {
@@ -637,7 +650,7 @@ module.exports = {
   bind, core, api,
   OUTSIDE, MOUNT_QUIDAMORTEM, OBJECT, NPC, INTERFACE, VARBIT, VARP, SCRIPT, BOARD_ROWS, MAX_RAIDERS,
   MAX_POINTS, PARTY_SKILLS, ATTR, OVERLAY_UID, MAIN_MODAL_UID, EVENT,
-  LAYOUT_POOL, LAYOUT_NAMES, isRaidItem, restoreStats, loc, inBox, onMount, cycle, later, repeat, statement, options, raidNotice, spam, raidMessage, fadeMove, sound,
+  LAYOUT_POOL, LAYOUT_NAMES, isRaidItem, restoreStats, loc, inBox, onMount, cycle, later, repeat, statement, options, raidNotice, spam, raidMessage, fadeMove, fadeToBlack, sound,
   channelOf, channelByKey, joinChannel, leaveChannel, formatTicks, displayName,
   balanceWalk, crossFire, ownWalk, random, randomOf, shuffle, gfx, graphicAt, areaSound, healSplat, damage, bossHit, isProtected, projectile, besideFootprint, walkStraight, styleMethod, strike,
   onObjectIds, replaceObject, action, stopAction, level, baseLevel, addXp, has, wielding, give, animate, axeOf, pickaxeOf,

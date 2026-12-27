@@ -82,9 +82,17 @@ screen, read-only, as Hall settings does. Script 4307 builds 28 hierarchy rows o
 (enum 3795's count minus 2). Script 4313 applies a drop only when the drag target is one of
 those row backgrounds, child index equal to the slot. The native client records a drag target
 only when the hovered widget has bit 20 (`DRAG_ON`). `695:6` has no cache flags and the scripts
-do not set them, so opening Rank Titles sends that bit on rows 0-27. No recording shows the
-live packet; the mask is what the cache script and the client check require. The client also
-used to skip every dynamic child while a title was held, because those children share uid -1.
+do not set them, so opening Rank Titles sends that bit on rows 0-27. Script 4314 places the
+dragged title on `695:3` and scrolls `695:6` only while the title is over the left column and
+within 15px of that list's top or bottom. The client reports the drag position relative to the
+parent named by bits 17-19. A title-list child is four parents below `695:3`, and a hierarchy
+child is three, so opening the screen sets depth 4 on the title-list rows script 4311 drags
+(children 265 onward) and depth 3 on the hierarchy rows it drags (children 28 onward). With
+depth 0 the position is relative to the list the title came from, the ghost is drawn on the
+left of the screen, and the hierarchy scrolls while the title is aimed at an upper rank. No
+recording shows the live packet; the masks are what the cache scripts and the client check
+require. The client also used to skip every dynamic child while a title was held, because
+those children share uid -1.
 The Wiki and the
 [2021 clans guide](https://oldschool.runescape.wiki/w/Update:A_Guide_to_the_Clans_System) say titles
 are dragged onto a rank, swapped between ranks, and kept with Save; Guest, Administrator, Deputy

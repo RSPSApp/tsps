@@ -4,7 +4,8 @@
  * No capture opens Rank Titles; dragging needs varbit 12200, which script 4311 reads, and the Wiki
  * describes the drag, the swap and Save (docs/clans.md). That varbit is bit 31 of varp 3026, so it
  * is written after the title varps. A drop needs bit 20 on the hierarchy rows, which script 4313
- * reads as the slot.
+ * reads as the slot. A drag needs the drag-parent depth on the row the player picks up, so the
+ * client passes script 4314 coordinates in 695:3 and the ghost stays with the title.
  */
 
 const Core = require("./Core.Clans");
@@ -52,6 +53,7 @@ const MAX_BANS = 100; // Wiki: Clan Settings
 const TITLES_GROUP = 695;
 const titles = (child) => (TITLES_GROUP << 16) | child;
 const TITLES_HIERARCHY = 6; // clans_ranktitles:hierarchy, the rows script 4307 creates
+const TITLES_LIST = 11; // clans_ranktitles:titles, the list a title is dragged from
 const TITLES_CANCEL = 13;
 const TITLES_SAVE = 14;
 /**
@@ -63,6 +65,27 @@ const TITLES_SAVE = 14;
  */
 const TITLE_ROW_DRAG_ON = 1 << 20;
 const LAST_TITLE_ROW = 27;
+/**
+ * Script 4314 places the dragged title's ghost on 695:3 and, once the title is over the left
+ * column, scrolls 695:6 when that position is within 15px of the list's top or bottom. The
+ * client reports the position relative to the drag parent named by bits 17-19. With depth 0
+ * that parent is the list the title came from, so a title still on the right reports a small
+ * X and a Y measured from the title list, which starts below the help text. Script 4314 then
+ * draws the ghost on the left and treats the hierarchy's upper rows as the scroll edge.
+ *
+ * 695:11 sits four parents below 695:3 (11, 9, 8, 3). 695:6 sits three below (6, 4, 3).
+ * Script 4307 creates 265 title backgrounds, then a rectangle, text and icon for each title;
+ * script 4311 puts the drag on the rectangle, child 265 + index * 3. The hierarchy creates
+ * 28 backgrounds, then four children per row; the drag is on child 28 + slot * 4. Depth is
+ * set on every child of those rows so the pressed widget carries it. No recording shows the
+ * live mask; the depths are the parent chain the cache scripts and the client require.
+ */
+const TITLE_LIST_DRAG_DEPTH = 4 << 17;
+const HIERARCHY_DRAG_DEPTH = 3 << 17;
+const FIRST_TITLE_DRAG_CHILD = 265;
+const LAST_TITLE_DRAG_CHILD = 265 + 265 * 3 - 1;
+const FIRST_HIERARCHY_DRAG_CHILD = 28;
+const LAST_HIERARCHY_DRAG_CHILD = 28 + 28 * 4 - 1;
 /**
  * clan_editing_permitted. Script 4311 offers a drag and Save only while this is 1.
  * It is bit 31 of varp 3026 (`clan_editing_3`), which also holds three title indices in bits 0-29.
@@ -382,6 +405,10 @@ function openTitles(player, clan) {
   titleEdits.set(player, edits);
   sender.sendSubInterface(MODAL_UID, TITLES_GROUP, 0);
   sender.sendInterfaceFlagsRange(titles(TITLES_HIERARCHY), 0, LAST_TITLE_ROW, TITLE_ROW_DRAG_ON);
+  sender.sendInterfaceFlagsRange(
+    titles(TITLES_HIERARCHY), FIRST_HIERARCHY_DRAG_CHILD, LAST_HIERARCHY_DRAG_CHILD, HIERARCHY_DRAG_DEPTH);
+  sender.sendInterfaceFlagsRange(
+    titles(TITLES_LIST), FIRST_TITLE_DRAG_CHILD, LAST_TITLE_DRAG_CHILD, TITLE_LIST_DRAG_DEPTH);
 }
 
 /** The screen's scripts change these varps as titles are dragged, and the client passes them on. */

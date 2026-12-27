@@ -1112,6 +1112,11 @@ test("group chat: a line on clan type 1 reaches the group's members online, as c
   say(1, "@red@ @ 5");
   assert.deepEqual(heard.get("bob")[2], core.encodeChatMessage("clan", "|<at>red<at> <at> 5", "alice", "Iron Pals", alice.getIndex(), 41),
     "an @ is shown as typed");
+  alice.getDisplayName = () => "New Name";
+  alice.getChatIcons = () => [41];
+  say(1, "hi");
+  assert.deepEqual(heard.get("bob")[3], core.encodeChatMessage("clan", "|hi", "<img=41>New Name", "Iron Pals", alice.getIndex(), 41),
+    "the display name, with the chat icons in front");
   assert.equal(Chat.channelName({ name: "" }), "Group");
   assert.equal(say(0, "clan").handled, false, "clan type 0 is the clan's own");
 });

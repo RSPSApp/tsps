@@ -981,6 +981,10 @@ class FriendsChatManager {
     static cleanMessage(value, maxLength) {
         return Misc.typedText(value, maxLength);
     }
+    /** The name a clan or group line shows: chat icons, then the display name, as in a private message. */
+    static chatName(player) {
+        return privateMessageFrom(player);
+    }
     static allowChat(player, text) {
         if (PlayerPunishment.muted(player.getUsername()) || PlayerPunishment.IPMuted(player.getHostAddress())) {
             this.gameMessage(player, "You are muted and cannot chat.");

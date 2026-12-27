@@ -489,6 +489,15 @@ test('a clan line never starts with "|", which marks a Group Ironman group\'s li
   assert.equal(chatText(member).length, before + 1, 'nothing left to say');
 });
 
+test('a clan line shows the display name with the chat icons in front', () => {
+  const { owner, member } = clanOfThree();
+  member.getDisplayName = () => 'New Name';
+  member.getChatIcons = () => [2];
+  say(member, 'hello');
+  assert.deepEqual(sent(owner, CHAT_MESSAGE).at(-1),
+    protocol.encodeChatMessage('clan', 'hello', '<img=2>New Name', CoreClans().channelOf(member).clan.name, member.getIndex(), 41));
+});
+
 test('brackets in a clan line are escaped, not stripped, for members and guests', () => {
   const owner = player('Owner');
   const member = player('Member');

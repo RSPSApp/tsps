@@ -95,6 +95,7 @@ function harness(questModule, completedQuests = new Set()) {
       getItems: () => [...items].filter(([, amount]) => amount > 0).map(([id]) => ({ getId: () => id })),
       deleteAtSlot: (slot, amount) => inventory.deleteNumber(inventory.getItems()[slot].getId(), amount),
       adds: (id, amount = 1) => items.set(id, (items.get(id) ?? 0) + amount),
+    forceAdd: (_, item) => items.set(item.getId(), (items.get(item.getId()) ?? 0) + item.getAmount()),
       deleteNumber: (id, amount = 1) => {
         assert.ok((items.get(id) ?? 0) >= amount, `deleting ${amount} of ${id} with ${items.get(id) ?? 0}`);
         items.set(id, (items.get(id) ?? 0) - amount);
@@ -347,12 +348,12 @@ test('Throne of Miscellania: Astrid uses the dance and bow, and switching heirs 
   assert.match(h.variant(N.PRINCE_BRAND, p).variant, /talking-to-prince-brand$/);
   assert.equal(p.varbits.get(85), 0);
 
-  // Completed quests never lose progress through a stray heir choice.
+  // King Vargas still offers the change after the quest: another heir, and nothing of the quest is lost.
   h.quest.setStage(p, 100);
   h.choice(p, N.KING_VARGAS, 'I think Princess Astrid would make the best heir.');
   h.choice(p, N.KING_VARGAS, 'Yes, Your Majesty.');
   assert.equal(h.quest.getStage(p), 100);
-  assert.equal(p.varbits.get(14607), 1);
+  assert.equal(p.varbits.get(14607), 0);
 });
 
 test('Throne of Miscellania: anthem, treaty, giant pen, support and one completion', () => {

@@ -6,7 +6,7 @@ const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 const {
   h, setup, actor, start, begin, step, play, varbit, slots, items, progress, BIT, UP_TO, AFFECTION, AFFECTION_VARBIT, TRUSTED,
-  VARGAS, ASTRID, SIGRID, BRAND, GOLD_RING, TREATY, FLOWERS, BITS: BITS_KEY,
+  VARGAS, ASTRID, SIGRID, BRAND, GOLD_RING, TREATY, AWFUL_ANTHEM, FLOWERS, BITS: BITS_KEY,
 } = require("./helpers/throne-of-miscellania.cjs");
 
 before(setup);
@@ -158,7 +158,7 @@ for (const heir of HEIRS) for (const stage of [null, 80, 100]) {
     assert.ok(!(await play(f)).some(({ text }) => text.includes("will you marry me")), "the question is gone");
   });
 }
-const onFloor = (f) => h.core.World.getItems().filter((item) => item.getItem().getId() === TREATY && !item.isPendingRemoval()
+const onFloor = (f, id = TREATY) => h.core.World.getItems().filter((item) => item.getItem().getId() === id && !item.isPendingRemoval()
   && item.getPosition().equals(f.player.getLocation())).length;
 
 /** The lost treaty's talk as the transcript has it; another comes as her last line is continued. */
@@ -186,3 +186,35 @@ test("Queen Sigrid keeps the other treaty when the player leaves before her last
   await play(f);
   assert.equal(f.player.getInventory().getAmount(TREATY), 1);
 });
+
+/** King Vargas offers the change all through the quest and after it; before, he said "As you wish" and kept the first heir. */
+for (const heir of HEIRS) for (const [from, stage] of [[20, 30], [30, 30], [70, 80], [80, 80], [90, 90], [100, 100]]) {
+  const { name, partner, other, place } = heir;
+  test(`from ${name} to the other heir at stage ${from}: the heir changes, the engagement ends and the quest goes on`, async (t) => {
+    const f = await won(t, heir, "Yes");
+    h.quest().setStage(f.player, from);
+    if (from === 70) f.player.getInventory().adds(TREATY, 1); // He takes it, and tells the terms of stage 20, in the same talk.
+    const option = `I think ${other} would make the best heir.`;
+    await goTo(f, { ...VARGAS, picks: [option, NO] });
+    await play(f);
+    assert.deepEqual([h.stage(f), of(f, PARTNER), of(f, MARRIED)], [stage, partner, 1], "No keeps everything");
+    await goTo(f, { ...VARGAS, picks: [option, YES] });
+    assert.match((await play(f)).at(-1).text, /^As you wish\./);
+    assert.deepEqual([h.stage(f), of(f, PARTNER), of(f, MARRIED), varbit(f, TRUSTED)], [stage, 1 - partner, 0, 1]);
+    if (stage < 100) return;
+    await goTo(f, { ...HEIRS[1 - partner].place, picks: [`${other}, will you marry me?`] });
+    await play(f);
+    assert.equal(of(f, MARRIED), 1, "the new heir can be asked");
+    await goTo(f, { ...place, picks: [] });
+    assert.ok(!(await play(f)).some(({ text }) => text.includes("marry")), "the first one no longer");
+  });
+}
+
+for (const [pack, filled] of [["room for it", 0], ["a full pack", 28]]) {
+  test(`Prince Brand gives his anthem to a player with ${pack}`, async (t) => {
+    const f = await begin(t, { ...BRAND, stage: 40, items: Array(filled).fill(KNIFE), attributes: { [TRUST]: 1 }, picks: [] });
+    t.after(() => { for (const item of h.core.World.getItems()) if (item.getItem().getId() === AWFUL_ANTHEM) item.setPendingRemoval?.(true); });
+    await play(f);
+    assert.deepEqual([f.player.getInventory().getAmount(AWFUL_ANTHEM), onFloor(f, AWFUL_ANTHEM), h.stage(f)], filled ? [0, 1, 50] : [1, 0, 50]);
+  });
+}

@@ -1314,10 +1314,8 @@ with a radius equal to the house width, so the spawn tile does not cap how far t
 Wander destinations and wander steps stay on built rooms of the current floor, so a garden
 does not open onto the unbuilt filler. After a house rebuild, a servant left outside a built
 room, or on a blocked tile after a room is removed, is placed on a load tile again. Guiding
-a guest, carrying goods and a call keep the servant where that work puts them. A walk guide
-stops the wander until the guest arrives or leaves the servant. Guests stay when the host
-walks out, and the servant stays with them. No recording shows a servant using the stairs
-while watched, so wandering stays on one floor.
+a guest, carrying goods and a call keep the servant where that work puts them. No recording
+shows a servant using the stairs while watched, so wandering stays on one floor.
 
 `Servants` speaks each servant's own lines, kept in `data/servants.json` by the cache name of
 the NPC (`poh_servant_dogsbody` Rick, `_waiter_woman` Maid, `_cook_woman` Cook,
@@ -1377,29 +1375,9 @@ Wiki:
   don't want any"; drinks with "Yes please / No thanks / Something else". Ours: drinks after
   27 ticks.
 
-A guest who talks to the Demon butler hears the owner's room, then "Lead on.", "I'll find my
-own way." or "Can you show me out?". Lead on is answered with "May the great powers smile
-upon you, honoured guest!", then the guest is moved to the owner and offered "Thank you" or
-"Can you show me out?". Finding their own way is answered with "May the dark gods speed you
-on your noble quest!". Show me out is answered with "I shall use my demonic powers to
-transport thee to the edge of this realm.", then the guest leaves. If the host has left,
-Lead on is answered with "It seems that your host has left the house" and that the host is
-away from home. These lines are the dialogue samples on
-[chisel.weirdgloop.org](https://chisel.weirdgloop.org/dialogue/content/21876) (greeting and
-options), [39541](https://chisel.weirdgloop.org/dialogue/content/39541) (Lead on),
-[44843](https://chisel.weirdgloop.org/dialogue/content/44843) (the Thank you menu),
-[32355](https://chisel.weirdgloop.org/dialogue/content/32355) (find my own way) and
-[24653](https://chisel.weirdgloop.org/dialogue/content/24653) (show me out). The Wiki Servant
-page says a servant leads a visiting player to the owner. The Butler transcript says the
-Butler transports the guest to the host. No public rsprox recording of the Demon butler
-(NPC 229 or 7331) contains this guest conversation, so the move itself is not a packet
-capture. Chatheads on these guest lines are ours. A greeting that names "stairs" is in the
-samples and is not sent: the room lookup names the built room. Other servants still walk a
-guest with "Take me to the owner" and "Show me the way out".
-
 Not covered by either source: the Maid's and Cook's in-house greeting and "You rang", the
 wage demand of Rick, the Maid and the Cook, a full-inventory line other than the Demon
-butler's, and the Butler's guest greeting.
+butler's, guests' conversations with the servant, and the Butler's guest greeting.
 
 ### Boss lair display
 

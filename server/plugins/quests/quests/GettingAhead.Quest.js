@@ -584,13 +584,16 @@ module.exports = function registerGettingAheadQuest(api) {
     startTranscript(api, player, GORDON_NPC_ID, PAGE, "a-strange-event-pouring-the-flour-on-the-gate");
   }
 
-  function deleteOneOf(inventory, itemIds) {
-    for (const itemId of itemIds) {
-      if (inventory.getAmount(itemId) > 0) {
-        inventory.deleteNumber(itemId, 1);
-        return;
-      }
-    }
+  /** Keep both clicked slots through the prompt. The clay or previous head becomes the new head in place. */
+  function confirmHead(event, title, baseId, make) {
+    const { player, usedItemId, usedItemSlot, usedWithItemId, usedWithItemSlot } = event;
+    confirm(player, title, () => {
+      const inventory = player.getInventory();
+      if (inventory.get(usedItemSlot)?.getId() !== usedItemId ||
+          inventory.get(usedWithItemSlot)?.getId() !== usedWithItemId) return;
+      if (usedItemId === baseId) make(player, usedItemSlot, usedWithItemSlot);
+      else make(player, usedWithItemSlot, usedItemSlot);
+    });
   }
 
   const HEAD_NAMES = new Map([[CLAY_HEAD_ITEM_ID, "clay"], [FUR_HEAD_ITEM_ID, "fur"], [BLOODY_HEAD_ITEM_ID, "bloody"]]);
@@ -604,12 +607,15 @@ module.exports = function registerGettingAheadQuest(api) {
   }
 
   /** The new head; one left in the bank is destroyed (Wiki, the same pages). */
-  function takeUpHead(player, itemId) {
+  function takeUpHead(player, itemId, baseSlot, materialSlot) {
     for (const bank of player.getBanks()) {
       const banked = bank?.getAmount(itemId) ?? 0;
       if (banked > 0) bank.deleteNumber(itemId, banked);
     }
-    player.getInventory().adds(itemId, 1);
+    const inventory = player.getInventory();
+    if (materialSlot !== undefined) inventory.deleteAtSlot(materialSlot, 1, false);
+    inventory.setItem(baseSlot, new Item(itemId, 1));
+    inventory.refreshItems();
   }
 
   /** The needle and thread stay: no recording's thread changes on the tick the fur goes on (docs/quests/getting-ahead/README.md). */
@@ -620,39 +626,34 @@ module.exports = function registerGettingAheadQuest(api) {
     return false;
   }
 
-  function makeClayHead(player, inventory) {
-    if (quest.getStage(player) < STAGE_MARY_FAKE || quest.getStage(player) >= STAGE_MOUNTED || !held(player, SOFT_CLAY_ITEM_ID) || !held(player, KNIFE_ITEM_ID)) {
+  function makeClayHead(player, baseSlot) {
+    if (quest.getStage(player) < STAGE_MARY_FAKE || quest.getStage(player) >= STAGE_MOUNTED) {
       return;
     }
     if (hasHead(player, CLAY_HEAD_ITEM_ID)) return;
     player.performAnimation(new Animation(8838));
-    inventory.deleteNumber(SOFT_CLAY_ITEM_ID, 1);
-    takeUpHead(player, CLAY_HEAD_ITEM_ID);
+    takeUpHead(player, CLAY_HEAD_ITEM_ID, baseSlot);
     startTranscript(api, player, GORDON_NPC_ID, PAGE, "a-strange-fake-making-the-clay-head");
   }
 
-  function makeFurHead(player, inventory) {
-    if (quest.getStage(player) < STAGE_CLAY_SHOWN || quest.getStage(player) >= STAGE_MOUNTED || !held(player, CLAY_HEAD_ITEM_ID) || !hasTool(player, FUR_ITEM_IDS)) {
+  function makeFurHead(player, baseSlot, materialSlot) {
+    if (quest.getStage(player) < STAGE_CLAY_SHOWN || quest.getStage(player) >= STAGE_MOUNTED) {
       return;
     }
     if (hasHead(player, FUR_HEAD_ITEM_ID) || !canSew(player)) return;
     player.performAnimation(new Animation(8839));
     player.getPacketSender().sendSoundEffect(2592, 1, 0);
-    inventory.deleteNumber(CLAY_HEAD_ITEM_ID, 1);
-    deleteOneOf(inventory, FUR_ITEM_IDS);
-    takeUpHead(player, FUR_HEAD_ITEM_ID);
+    takeUpHead(player, FUR_HEAD_ITEM_ID, baseSlot, materialSlot);
     startTranscript(api, player, GORDON_NPC_ID, PAGE, "a-strange-fake-making-the-fur-head");
   }
 
-  function makeBloodyHead(player, inventory) {
-    if (quest.getStage(player) < STAGE_FUR_SHOWN || quest.getStage(player) >= STAGE_MOUNTED || !held(player, FUR_HEAD_ITEM_ID) || !held(player, RED_DYE_ITEM_ID)) {
+  function makeBloodyHead(player, baseSlot, materialSlot) {
+    if (quest.getStage(player) < STAGE_FUR_SHOWN || quest.getStage(player) >= STAGE_MOUNTED) {
       return;
     }
     if (hasHead(player, BLOODY_HEAD_ITEM_ID)) return;
     player.getPacketSender().sendSoundEffect(2392, 1, 0);
-    inventory.deleteNumber(FUR_HEAD_ITEM_ID, 1);
-    inventory.deleteNumber(RED_DYE_ITEM_ID, 1);
-    takeUpHead(player, BLOODY_HEAD_ITEM_ID);
+    takeUpHead(player, BLOODY_HEAD_ITEM_ID, baseSlot, materialSlot);
     startTranscript(api, player, GORDON_NPC_ID, PAGE, "a-strange-fake-making-the-bloody-head");
   }
 
@@ -663,14 +664,13 @@ module.exports = function registerGettingAheadQuest(api) {
       return;
     }
     const ids = new Set([usedItemId, usedWithItemId]);
-    const inventory = player.getInventory();
     if (ids.has(KNIFE_ITEM_ID) && ids.has(SOFT_CLAY_ITEM_ID)) {
       if (stage < STAGE_MARY_FAKE || stage >= STAGE_MOUNTED) {
         return;
       }
       event.handled = true;
       if (hasHead(player, CLAY_HEAD_ITEM_ID)) return;
-      confirm(player, "Sculpt a clay head?", () => makeClayHead(player, inventory));
+      confirmHead(event, "Sculpt a clay head?", SOFT_CLAY_ITEM_ID, makeClayHead);
       return;
     }
     if (ids.has(CLAY_HEAD_ITEM_ID) && FUR_ITEM_IDS.some((itemId) => ids.has(itemId))) {
@@ -679,7 +679,7 @@ module.exports = function registerGettingAheadQuest(api) {
       }
       event.handled = true;
       if (hasHead(player, FUR_HEAD_ITEM_ID) || !canSew(player)) return;
-      confirm(player, "Attach the fur to the clay head?", () => makeFurHead(player, inventory));
+      confirmHead(event, "Attach the fur to the clay head?", CLAY_HEAD_ITEM_ID, makeFurHead);
       return;
     }
     if (ids.has(FUR_HEAD_ITEM_ID) && ids.has(RED_DYE_ITEM_ID)) {
@@ -688,7 +688,7 @@ module.exports = function registerGettingAheadQuest(api) {
       }
       event.handled = true;
       if (hasHead(player, BLOODY_HEAD_ITEM_ID)) return;
-      confirm(player, "Dye the fur head?", () => makeBloodyHead(player, inventory));
+      confirmHead(event, "Dye the fur head?", FUR_HEAD_ITEM_ID, makeBloodyHead);
       return;
     }
     if (ids.has(FUR_HEAD_ITEM_ID) && RAW_MEAT_ITEM_IDS.some((itemId) => ids.has(itemId))) {

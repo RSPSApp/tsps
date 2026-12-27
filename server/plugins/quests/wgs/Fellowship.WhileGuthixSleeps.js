@@ -234,15 +234,18 @@ module.exports=function registerFellowship({api,stage,advance,held,give,val,play
    sender.sendSound(BEAM.sound,1,start);
   }
   sender.sendObjectAnimation(object,new Animation(CacheDefinitions.getSeqId(BEAM.counter)));
-  ItemStatementDialogue.send(player,ROSE_LENS,BEAM_TEXT,false);
+  const box={};// the box's owner: only this beam's own box is closed when it ends early
+  sender.withChatboxOwner(box,()=>ItemStatementDialogue.send(player,ROSE_LENS,BEAM_TEXT,false));
   // Keyed to nothing, so a click cannot cancel it and leave the player held.
-  TaskManager.submit(new CountdownTask({},BEAM.ticks,()=>beamDone(player,counter,hold)));
+  TaskManager.submit(new CountdownTask({},BEAM.ticks,()=>beamDone(player,counter,hold,box)));
   return true;
  }
- function beamDone(player,counter,hold){
+ function beamDone(player,counter,hold,box){
   const queue=player.getMovementQueue();
   beaming.delete(player);if(queue.getBlockMovementGeneration()===hold)queue.setBlockMovement(false);
-  if(!player.isRegistered()||!inDoorway(tileOf(player))||!lensDue(player,ROSE_LENS,counter))return;
+  if(!player.isRegistered())return;
+  // The box has no continue, so an early end takes it down; a bank, a shop or a talk opened since stays.
+  if(!inDoorway(tileOf(player))||!held(player,ROSE_LENS)||!lensDue(player,ROSE_LENS,counter)){player.getPacketSender().closeChatboxFor(box);return;}
   mark(player,SEED_ATTRIBUTE,2);sync(player);
   const {DialogueChainBuilder,ItemStatementDialogue,EndDialogue}=api.core;
   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0,ROSE_LENS,BEAM_TEXT)).add(new EndDialogue(1)));

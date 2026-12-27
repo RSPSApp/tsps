@@ -61,10 +61,48 @@ test("the beam plays as recorded and the seed is enriched 8 ticks later", async 
   assert.deepEqual([f.player.getLocation().getX(), f.player.getMovementQueue().isMovementBlocked()], [3016, false]);
 });
 
-test("a player moved away before the beam is done has not enriched the seed, and can walk", async (t) => {
+const BOX = 193;
+const chatbox = (f) => f.player.getPacketSender().getChatboxGroupId();
+
+test("a player moved away before the beam is done has not enriched the seed, can walk, and the beam's box is closed", async (t) => {
   const { f, seed } = await shine(t);
+  assert.equal(chatbox(f), BOX);
   f.player.moveTo(new h.core.Location(3222, 3218, 0));
   h.ticks(f, 10);
   assert.equal(seed(), 1);
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+  assert.equal(chatbox(f), -1, "the box without a continue is taken down");
+});
+
+test("a player moved away whose chatbox is another talk's by then keeps that talk", async (t) => {
+  const { f, seed } = await shine(t);
+  f.player.moveTo(new h.core.Location(3222, 3218, 0));
+  const { DialogueChainBuilder, StatementDialogue, EndDialogue } = h.core;
+  f.player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, "Another talk.")).add(new EndDialogue(1)));
+  const group = chatbox(f);
+  assert.notEqual(group, BOX);
+  h.ticks(f, 10);
+  assert.equal(seed(), 1);
+  assert.equal(chatbox(f), group, "the other talk stays open");
+  assert.equal(f.player.getDialogueManager().isActive(), true);
+});
+
+test("a player moved away with a main interface open keeps it when the beam's box is taken down", async (t) => {
+  const { f } = await shine(t);
+  f.player.moveTo(new h.core.Location(3222, 3218, 0));
+  f.player.getPacketSender().sendInterface(5063);
+  const open = f.player.getInterfaceId();
+  assert.equal(open, 5063);
+  h.ticks(f, 10);
+  assert.equal(chatbox(f), -1);
+  assert.equal(f.player.getInterfaceId(), open, "the interface opened since stays");
+});
+
+test("a lens gone when the beam ends enriches nothing and the box is closed", async (t) => {
+  const { f, seed } = await shine(t);
+  f.player.getInventory().deleteNumber(LENS, 1);
+  h.ticks(f, 10);
+  assert.equal(seed(), 1);
+  assert.equal(chatbox(f), -1);
   assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
 });

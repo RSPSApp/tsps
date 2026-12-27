@@ -13,14 +13,14 @@ const STEP_TICKS = 2;
 
 const inShotOf = (map, foes, me, distance) => foes.filter(({ body }) => {
   const tiles = Stand.gap(body, me.x, me.y);
-  return tiles > 0 && tiles <= distance && Stand.strikes(map, { ...body, uses: "ranged", range: distance, told: false }, me.x, me.y);
+  return !body.leave && tiles > 0 && tiles <= distance && Stand.strikes(map, { ...body, uses: "ranged", range: distance, told: false }, me.x, me.y);
 }).sort((a, b) => a.body.order - b.body.order || a.body.hitpoints - b.body.hitpoints);
 
 /**
  * Prays, then shoots or walks. `foes`: `{ npc, body }`, the body as Stand.choose takes it; `coming`: bodies without an NPC yet;
- * `style`: what to pray against; `own` and `distance`: the player's weapon's; `worth`, `every`, `shot`, `share`, `bad` and `covers` as Stand.choose has them.
+ * `style`: what to pray against; `own` and `distance`: the player's weapon's; `worth`, `every`, `shot`, `share`, `bad`, `covers` and `within` as Stand.choose has them.
  */
-function siege({ sdk, state }, skill, fight, me, tick, { map, foes, coming = [], style, own, distance, worth, ...how }) {
+function siege({ sdk, state }, skill, fight, me, tick, { map, foes, coming = [], style, own, distance, worth, within = Stand.WITHIN_TILES, ...how }) {
   const { read, write, queries } = sdk.client;
   const { visit } = state;
   const loads = queries.attackDelay(read.self());
@@ -29,13 +29,13 @@ function siege({ sdk, state }, skill, fight, me, tick, { map, foes, coming = [],
   const idle = Math.max(0, tick - visit.shotAt - PATIENCE_TICKS);
   const held = visit.stand && (visit.stand.x !== me.x || visit.stand.y !== me.y) ? visit.stand : null;
   visit.stand = Stand.choose(map, me, [...foes.map(({ body }) => body), ...coming], {
-    ...how, reach: distance, waits: loads, held, worth: worth + idle * IMPATIENCE, within: Stand.WITHIN_TILES + (idle ? FURTHER_TILES : 0),
+    ...how, reach: distance, waits: loads, held, worth: worth + idle * IMPATIENCE, within: within + (idle ? FURTHER_TILES : 0),
   });
   const [target] = inShotOf(map, foes, me, distance);
   // One who flicks has the prayer for its own shots on only as one goes out.
   fight.pray(sdk, state, { style, fighting: !skill.flicks || (loads <= 1 && !!target) }, own, skill);
   // A shot that is ready goes out first; it walks while the next one loads.
-  if (visit.stand && !(target && loads <= 0)) {
+  if (visit.stand && (visit.stand.now || !(target && loads <= 0))) {
     if (visit.walkedTo?.x !== visit.stand.x || visit.walkedTo?.y !== visit.stand.y || fight.clickDue(visit, "stand", tick, STEP_TICKS)) write.walk(visit.stand.x, visit.stand.y, true);
     visit.walkedTo = visit.stand;
     visit.attackedAt = -Infinity;

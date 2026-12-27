@@ -579,6 +579,8 @@ const bossFighter = {
         await walkTo(ctx, bankOf(ctx), 1, "the bank");
         if (state.diedAt !== null) return undefined;
         await mend(ctx);
+        // What it changed into for the last of the fight goes back into the bag, to be packed again.
+        for (let piece = 0; piece < state.worn.length && Supplies.wearAgain(sdk, state.worn); piece += 1) await sdk.client.actions.waitForTicks(1);
         const short = await Supplies.restock(sdk, state.packed, state.ammo);
         if (short.length) log(`The bank ran short of ${short.join(", ")}`);
         if (Supplies.foodCount(sdk) < ctx.params.minFood) {

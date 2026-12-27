@@ -175,21 +175,21 @@ function shotFrom(map, bodies, at, reach) {
   let best = null;
   for (const body of bodies) {
     const tiles = gap(body, at.x, at.y);
-    if (body.appears > 0 || tiles === 0 || tiles > reach || (best && best.order <= body.order)) continue;
+    if (body.appears > 0 || body.leave || tiles === 0 || tiles > reach || (best && best.order <= body.order)) continue;
     if (map.clear(at.x, at.y, near(at.x, body.x, body.size), near(at.y, body.y, body.size))) best = body;
   }
   return best;
 }
 
 /** What going to a tile and standing there costs over the next ticks: what gets past one prayer, less what the player shoots meanwhile. */
-function costOf(map, foes, tile, { reach, waits = 0, every = 4, bad = null, shot = SHOT_DAMAGE, worth = SHOT_WORTH, share = HIT_SHARE }) {
+function costOf(map, foes, tile, { reach, waits = 0, every = 4, bad = null, shot = SHOT_DAMAGE, worth = SHOT_WORTH, share = HIT_SHARE }, now = false) {
   const path = [];
   for (let at = tile; at; at = at.from) path.unshift(at);
   let bodies = foes.map((foe) => ({ ...foe }));
   let cost = tile.steps * STEP_COST;
   let mine = waits;
-  // A shot that is ready goes out before it leaves.
-  const leaves = mine <= 0 && path.length > 1 && shotFrom(map, bodies, path[0], reach) ? 1 : 0;
+  // A shot that is ready goes out before it leaves, unless it goes `now`.
+  const leaves = !now && mine <= 0 && path.length > 1 && shotFrom(map, bodies, path[0], reach) ? 1 : 0;
   const where = (tick) => path[Math.min(path.length - 1, Math.max(0, tick - leaves) * STRIDE)];
   for (let tick = 1; tick <= LOOK_AHEAD_TICKS; tick++) {
     const at = where(tick);
@@ -250,7 +250,7 @@ function nextBlow(map, foes, me) {
 }
 
 /**
- * The tile to stand on, or null to stay. `foes`: `{ x, y, size, order, hitpoints, uses, close?, range?, waits, every, hits, still?, healed?, prize? }`, `prize` how many times
+ * The tile to stand on (`now`: at once, a ready shot or not), or null to stay. `foes`: `{ x, y, size, order, hitpoints, uses, close?, range?, waits, every, hits, still?, healed?, leave?, prize? }`, `prize` how many times
  * as much a shot at it is worth; `reach`: how far the
  * player's weapon does, `waits` and `every`: when its next shot is and the ticks between two; `held`: the tile it is on its way to; `covers`: what there
  * is to stand behind, `{ x, y, size }`; `bad`: what being on a tile so many ticks from now costs; `shot` and `worth`: what a
@@ -265,9 +265,13 @@ function choose(map, me, foes, { reach, waits = 0, every = 4, held = null, cover
   for (const tile of ways(map, me, covers.length ? COVER_WITHIN_TILES : within)) {
     if (tile.steps > within && !byCover(tile)) continue;
     const cost = costOf(map, bodies, tile, { reach, waits, every, bad, shot, worth, share }) - (tile.x === here.x && tile.y === here.y ? STAY_BONUS : 0);
-    if (!best || cost < best.cost) best = { x: tile.x, y: tile.y, cost };
+    if (!best || cost < best.cost) best = { x: tile.x, y: tile.y, cost, tile };
   }
-  return best && (best.x !== me.x || best.y !== me.y) ? best : null;
+  if (!best || (best.x === me.x && best.y === me.y)) return null;
+  // Whether it is worth leaving a shot that is ready for later.
+  const how = { reach, waits, every, bad, shot, worth, share };
+  best.now = bad !== null && waits <= 0 && costOf(map, bodies, best.tile, how, true) + STAY_BONUS < costOf(map, bodies, best.tile, how);
+  return best;
 }
 
 module.exports = { WITHIN_TILES, choose, nextBlow, gap, parts, costOf, beside, shotFrom, mapOf, ways, strikes, step };

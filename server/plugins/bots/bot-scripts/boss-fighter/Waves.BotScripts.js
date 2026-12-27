@@ -6,6 +6,7 @@
 
 const Cues = require("./Cues.BotScripts");
 const { rest, siege } = require("./Siege.BotScripts");
+const { shelter } = require("./Shelter.BotScripts");
 const Stand = require("./Stand.BotScripts");
 const Supplies = require("./Supplies.BotScripts");
 
@@ -26,6 +27,8 @@ const SPARE_HITPOINTS = 5;
 const DRAWN_ORDER = 100;
 const BESIDE_COST = 40;
 const HEALS_WITHIN = 8;
+/** How far it looks for a place behind a shield that moves. */
+const SHELTER_TILES = 12;
 const DIRE_RATIO = 0.45;
 const SHOT = 25;
 const SHOT_EVERY = 4;
@@ -126,10 +129,10 @@ function foesOf(sdk, state, { horde }, me, tick) {
 }
 
 /** A monster as the look-ahead takes it. */
-const bodyOf = ({ npc, monster, hits, waits, every, shoots, splits, aimed, onMe, healed }) => ({
+const bodyOf = ({ npc, monster, hits, waits, every, shoots, splits, aimed, onMe, healed, still, order, leave }) => ({
   // One that healed another and was drawn off it is left for last: it goes with the one it healed.
-  x: npc.x, y: npc.y, size: npc.size ?? 1, order: monster.draw && onMe ? DRAWN_ORDER : monster.order, hitpoints: npc.hitpoints, uses: shoots ?? monster.uses, close: monster.close, range: monster.range ?? SHOOTS_FROM,
-  hits, waits, every, aims: monster.aims, aimed, reads: monster.reads, splits, still: monster.ignores || (monster.draw && !onMe), prize: monster.ignores ? GNAWER_PRIZE : 1, healed, told: monster.last,
+  x: npc.x, y: npc.y, size: npc.size ?? 1, order: monster.draw && onMe ? DRAWN_ORDER : order ?? monster.order, hitpoints: npc.hitpoints, uses: shoots ?? monster.uses, close: monster.close, range: monster.range ?? SHOOTS_FROM,
+  hits, waits, every, aims: monster.aims, aimed, reads: monster.reads, splits, still: still ?? (monster.ignores || (monster.draw && !onMe)), prize: monster.gnaws ? GNAWER_PRIZE : 1, healed, leave, told: monster.last,
 });
 
 /** What stands there to hide behind. */
@@ -212,10 +215,14 @@ function fromCover(ctx, boss, skill, fight, me, tick, { foes, dying, cue }) {
   // Shooting one gets it nowhere while another still heals it.
   const healers = foes.filter(({ monster, onMe }) => monster.draw && !onMe);
   for (const foe of foes) foe.healed = !!foe.monster.last && healers.some(({ npc }) => Stand.gap({ size: 1, ...foe.npc }, npc.x, npc.y) <= HEALS_WITHIN);
+  const { finale } = boss.horde;
+  const beside = keepOff(foes);
+  const open = finale && foes.some(({ npc }) => npc.id === finale.npc)
+    ? shelter(visit, finale, { foes, tick, npcs: read.getNearbyNpcs({ radius: SIGHT }), projectiles: read.getProjectiles() }) : null;
   followAims(visit, visit.map, foes, me, tick);
   siege(ctx, skill, fight, me, tick, {
     map: visit.map, foes: foes.map((foe) => ({ npc: foe.npc, body: bodyOf(foe) })), coming: dying, style: guardOf(visit, visit.map, foes, me, cue), own, distance,
-    covers: visit.map.covers, every: SHOT_EVERY, shot: SHOT, worth: SHOT_WORTH, share: HIT_SHARE, bad: keepOff(foes),
+    covers: visit.map.covers, every: SHOT_EVERY, shot: SHOT, worth: SHOT_WORTH, share: HIT_SHARE, bad: open && beside ? (x, y, ahead) => open(x, y, ahead) + beside(x, y) : open ?? beside, ...(open ? { within: SHELTER_TILES } : {}),
   });
 }
 

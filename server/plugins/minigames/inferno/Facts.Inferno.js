@@ -24,7 +24,7 @@ const CAME_UP = { animation: 7601, ticks: 9 };
 /** How far what shoots does (Monsters.Inferno: LONG_RANGE). */
 const SHOOTS = 14;
 
-function factsOf(core, { bounds, centre, jumpTile }) {
+function factsOf(core, { bounds, centre, jumpTile, zuk }) {
   const { NpcIdentifiers: N } = core;
   const kind = (ids, monster) => Object.fromEntries(ids.map((id) => [id, monster]));
   return {
@@ -44,7 +44,7 @@ function factsOf(core, { bounds, centre, jumpTile }) {
       over: "Your TzKal-Zuk kill count is",
       monsters: {
         // They gnaw at the supports, never at the player while one stands.
-        ...kind([N.JAL_NIB], { order: 1, uses: "melee", blows: [7574], ignores: true }),
+        ...kind([N.JAL_NIB], { order: 1, uses: "melee", blows: [7574], ignores: true, gnaws: true }),
         ...kind([N.JAL_MEJRAH], { order: 2, uses: "ranged", range: 4, blows: [7578] }),
         ...kind([N.JAL_AKREK_MEJ], { order: 3, first: SPLIT_FIRST_ATTACK_TICKS, uses: "magic", range: SHOOTS, blows: [7581] }),
         ...kind([N.JAL_AKREK_XIL], { order: 4, first: SPLIT_FIRST_ATTACK_TICKS, uses: "ranged", range: SHOOTS, blows: [7583] }),
@@ -57,7 +57,10 @@ function factsOf(core, { bounds, centre, jumpTile }) {
         ...kind([N.JAL_IMKOT], { order: 9, uses: "melee", blows: [7597], pauses: [CAME_UP] }),
         ...kind([N.YT_HURKOT_2, N.YT_HURKOT_3], { order: 0, uses: "melee", draw: true, blows: [2637] }),
         ...kind([N.JALTOK_JAD, N.JALTOK_JAD_2], { order: 10, uses: "magic", close: "melee", last: true }),
+        ...kind([N.TZKAL_ZUK], { order: 20, uses: "magic", ignores: true }),
+        ...kind([N.JAL_MEJJAK], { order: 0, uses: "magic", ignores: true, mends: true }),
       },
+      finale: { npc: N.TZKAL_ZUK, ...zuk, shield: { npc: N.COL_00FFFF_ANCESTRAL_GLYPH_COL, ...zuk.shield } },
     },
   };
 }

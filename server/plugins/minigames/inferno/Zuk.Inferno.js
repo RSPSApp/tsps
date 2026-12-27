@@ -632,4 +632,17 @@ function describeEncounters({ npcIds }) {
   for (const id of [N.TZKAL_ZUK, N.JAL_XIL_2, N.JAL_ZEK_2, N.JALTOK_JAD_2, N.JAL_MEJJAK]) npcIds.add(id);
 }
 
-module.exports = { init, begin, tend, provoke, closeHud, claimZukDrops, describeEncounters };
+/**
+ * The fight as a player who has seen it knows it, for the bots' facts: when his blows fall and what they do, where the glyph goes and what it covers, and
+ * the fire his healers drop. Ticks: `first` and `setsOff` from his appearing, `rests` from the glyph's reaching a wall.
+ */
+const FACTS = Object.freeze({
+  animation: ZUK_ATTACK_ANIM, hits: ZUK_PROJECTILE_MAX, first: FIRST_ATTACK_AFTER_SPAWN_TICKS, every: ATTACK_TICKS, enraged: { every: ENRAGED_ATTACK_TICKS },
+  shield: {
+    size: GLYPH_SIZE, reach: SHIELD_REACH, rows: [SHIELD_ROWS.minY, SHIELD_ROWS.maxY], walls: [GLYPH_WEST.x, GLYPH_EAST.x],
+    setsOff: 9, rests: GLYPH_END_PAUSE_TICKS + 2,
+  },
+  fire: { projectile: HEALER_PROJECTILE, landsAfter: HEALER_FLIGHT_TICKS, area: 1, hits: HEALER_BLAST.max },
+});
+
+module.exports = { FACTS, init, begin, tend, provoke, closeHud, claimZukDrops, describeEncounters };

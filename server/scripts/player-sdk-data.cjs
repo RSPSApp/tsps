@@ -24,6 +24,7 @@ const BOSS_FIGHTS = [
   "minigames/sorceressgarden/Facts.SorceresssGarden",
   "minigames/forestry/Facts.Forestry",
   "minigames/gauntlet/Facts.Gauntlet",
+  "minigames/hallowedsepulchre/Facts.HallowedSepulchre",
   "minigames/magearena/Facts.MageArena",
   "minigames/roguesden/Facts.RoguesDen",
   "minigames/archerycompetition/Facts.ArcheryCompetition",

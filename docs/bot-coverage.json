@@ -1372,7 +1372,19 @@
       "covers": [
         "Minigames/Hallowed Sepulchre"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/hallowed_sepulchre_solo.json",
+        "server/plugins/bots/plans/default/default-hallowed_sepulchre.json"
+      ],
+      "tests": [
+        "server/tests/hallowed-sepulchre-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-27",
+        "result": "On the worktree server a hallowed_sepulchre_solo bot cleared all five floors (70, 88, 105, 168 and 274 ticks), looted the Grand Hallowed Coffin, left by the obelisk and started its next run."
+      },
+      "notes": "Needed a content fix: floor 4's north corridor of fire statues had no safe spots; its 40-tick cycle is now the recorded one (local 1000598). The bot does not loot the coffins on the way."
     },
     {
       "id": "impetuous-impulses",

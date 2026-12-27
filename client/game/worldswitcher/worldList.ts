@@ -149,6 +149,8 @@ export function switcherWorlds(servers: ServerListEntry[], current: CurrentServe
     const numbers = worldNumbers(servers);
     const worlds: SwitcherWorld[] = [];
     const currentNumber = currentWorldNumber(servers, current);
+    // The server's own flags are its type bits alone; the world is a members one like the rest of the list.
+    const currentProperties = (current.serverWorldFlags ?? 0) | WORLD_MEMBERS;
     servers.forEach((server, index) => {
         const id = numbers[index];
         if (!id) return;
@@ -156,7 +158,7 @@ export function switcherWorlds(servers: ServerListEntry[], current: CurrentServe
         const offline = server.playerCount === null && !here;
         worlds.push({
             id,
-            properties: here && current.serverWorldFlags ? current.serverWorldFlags | 0 : WORLD_MEMBERS,
+            properties: here ? currentProperties : WORLD_MEMBERS,
             // Said first, where the narrow column still shows it: a name is cut short there.
             activity: offline ? `Offline - ${server.name}` : server.name,
             location: worldLocation(server.location, server.name),
@@ -168,7 +170,7 @@ export function switcherWorlds(servers: ServerListEntry[], current: CurrentServe
     if (currentNumber > 0 && !worlds.some((world) => world.id === currentNumber)) {
         worlds.push({
             id: currentNumber,
-            properties: current.serverWorldFlags ? current.serverWorldFlags | 0 : WORLD_MEMBERS,
+            properties: currentProperties,
             activity: current.serverName || current.serverAddress,
             location: worldLocation(undefined, current.serverName),
             population: 0,

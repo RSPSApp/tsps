@@ -47,8 +47,12 @@ function character(t, charms = [], profile = "deadman") {
 
 const ask = (name, request) => { PM.emitCustomEvent(name, request); return request; };
 
-test("an iteration's world announces itself by its name (ours: no recording shows one)", () => {
-  assert.deepEqual(core.GameConstants.WORLD_TYPE, { label: "DEADMAN", flags: 1 << 29, activity: "Deadman: Annihilation" });
+test("the Annihilation world announces itself with live's label and type bits (rsprox 236/03915); its activity is ours", () => {
+  assert.deepEqual(core.GameConstants.WORLD_TYPE, { label: "DEADMAN FINALE", flags: 0x24000000, activity: "Deadman: Annihilation" });
+});
+
+test("Annihilation keeps the ordinary PvP overlay: it has no combat brackets here", (t) => {
+  assert.equal(ask("world:map-flags", { player: character(t), flags: 0 }).flags, 0);
 });
 
 test("Annihilation has the rules its Wiki page shares with the permanent world, and none of the others", (t) => {

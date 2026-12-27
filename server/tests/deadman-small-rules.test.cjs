@@ -52,6 +52,31 @@ test("the permanent Deadman world announces itself as live's does (rsprox 241/91
   assert.deepEqual(core.GameConstants.WORLD_TYPE, { label: "DEADMAN PERMANENT", flags: 1 << 29, activity: "Deadman - Permanent" });
 });
 
+test("the client's cached world flags carry the Deadman bit, a main character's stay (rsprox 241/911399)", (t) => {
+  assert.equal(ask("world:map-flags", { player: character(t), flags: 4 }).flags, 4 | (1 << 29));
+  assert.equal(ask("world:map-flags", { player: character(t, [], "main"), flags: 4 }).flags, 4);
+});
+
+test("the PvP overlay is told the minutes of protection left and whether the player is in the Wilderness", (t) => {
+  const id = (name) => core.CacheDefinitions.getVarbitId(name);
+  const p = character(t);
+  const shown = () => {
+    core.AreaManager.process(p);
+    PM.emitPlayerProcess({ player: p });
+    return ["deadman_protection_left", "inside_wilderness", "deadman_inwilderness"].map((name) => p.getPacketSender().getVarbit(id(name)));
+  };
+  const online = ask("account:play-time", { player: p, milliseconds: null }).milliseconds;
+  p.setAttribute("deadman:protection-end-online", online + 12 * 60 * 60 * 1000);
+  assert.deepEqual(shown(), [720, 0, 0], "241/911399 tick 39");
+  p.setAttribute("deadman:protection-end-online", online + (12 * 60 - 1) * 60 * 1000);
+  assert.deepEqual(shown(), [719, 0, 0], "a minute later: tick 139");
+  where(p, 3100, 3600);
+  assert.deepEqual(shown(), [719, 1, 1], "both together: 241/911427");
+  where(p, 3200, 3300);
+  p.setAttribute("deadman:protection-end-online", 0);
+  assert.deepEqual(shown(), [0, 0, 0]);
+});
+
 test("the looting bag takes items anywhere outside the guarded zones and nowhere inside them", (t) => {
   const p = character(t);
   where(p, 3200, 3300); // Lumbridge Swamp, no Wilderness

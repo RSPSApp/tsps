@@ -2,7 +2,7 @@
 
 // Stat-setting preparation locks; experience lives in Experience.DeadmanMode, PvP in Attack.DeadmanMode.
 const PROFILE = "deadman";
-/** The world list's type bit of a Deadman world (rsprox 241/911399: flags 536870913 with the members bit). */
+/** The world list's type bit of a Deadman world (rsprox 241/911399: flags 536870913 with the members bit); an iteration's `worldType` can say more. */
 const DEADMAN_WORLD_FLAG = 1 << 29;
 const PROTECTION_END_ATTRIBUTE = "deadman:protection-end-online";
 const HOUR_MS = 60 * 60 * 1000;

@@ -893,15 +893,6 @@ module.exports = function registerShadowOfTheStormQuest(api) {
         npc?.performAnimation?.(new Animation(emote.seq));
       });
     }
-    // T783: the escort's Dave goes as Denath laughs.
-    const scene = Scenes.get(player);
-    if (scene?.__escortDave && spokenBy(event, DENATH_NPC_IDS) && /^You shall have every wish granted/.test(text)) {
-      lineBefore(event, () => {
-        if (!scene.__escortDave) return;
-        Scenes.removeActor(scene, scene.__escortDave);
-        scene.__escortDave = null;
-      });
-    }
   }
 
   /** Lines of the escort's own: t754 the camera on Denath, t766 the walls go, t773 the scene ends. */
@@ -921,8 +912,25 @@ module.exports = function registerShadowOfTheStormQuest(api) {
         if (Scenes.get(player) !== scene || scene.phase !== "escort") return;
         scene.phase = null;
         endCutscene(player);
+        daveLeaves(scene);
       });
     }
+  }
+
+  /**
+   * Rev 243, 6fda120d t2776-t2786: he walks off south as Denath asks, and is gone 10 ticks later, whichever line is up
+   * (the user's capture t773-t783 too).
+   */
+  function daveLeaves(scene) {
+    const dave = scene.__escortDave;
+    if (!dave) return;
+    Scenes.walk(dave, [2720, 4909, 2]);
+    Scenes.walk(dave, [2720, 4901, 2]);
+    Scenes.later(scene, 10, () => {
+      if (scene.__escortDave !== dave) return;
+      scene.__escortDave = null;
+      Scenes.removeActor(scene, dave);
+    });
   }
 
   function removeEscortWalls(scene) {

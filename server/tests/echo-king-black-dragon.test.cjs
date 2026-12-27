@@ -380,6 +380,39 @@ test("the brood can breathe from all four corners into the middle without extend
   session.ended = true;
 });
 
+test("an Echo black dragon melees a player under it or within halberd range, walks up to one it can't reach, and breathes at any other", () => {
+  const { session, npc, player } = fight(2271, 4696);
+  npc.setHitpoints(420);
+  ticks(1);
+  const [dragon] = session.dragons;
+  const { CombatType } = core;
+  const at = dragon.getLocation(), size = dragon.getSize();
+  const method = new handlers.providers[0].method();
+  dragon.getCombat().setTarget?.(player);
+  dragon.getCombat().getTarget = () => player;
+  for (const [tiles, type, reach, reaches] of [
+    [0, CombatType.MELEE, 1, false], [1, CombatType.MELEE, 1, true], [2, CombatType.MELEE, 1, false],
+    [3, CombatType.MAGIC, 13, true], [1, CombatType.MELEE, 1, true], [6, CombatType.MAGIC, 13, true],
+  ]) {
+    player.setLocation(new core.Location(tiles ? at.getX() - tiles : at.getX() + 1, at.getY() + 1, 0));
+    assert.equal(dragon.calculateDistance(player), tiles, `size ${size}`);
+    for (let i = 0; i < 20; i++) {
+      assert.equal(method.attackDistance(dragon), reach, `${tiles} tiles away`);
+      assert.equal(method.type(), type, `${tiles} tiles away`);
+    }
+    assert.equal(dragon.getCombat().resolveCanReachForCurrentCycle(method, player), reaches, `${tiles} tiles away`);
+  }
+  session.ended = true;
+});
+
+test("the risen dragons melee as hard as an ordinary black dragon", () => {
+  const { session, npc } = fight();
+  npc.setHitpoints(420);
+  ticks(1);
+  assert.deepEqual(session.dragons.map((dragon) => dragon.getCurrentMaxHit(core.CombatType.MELEE)), [21, 21, 21, 21]);
+  session.ended = true;
+});
+
 test("a King killed by an attack in the air takes its living brood with it, so the next fight starts clean", () => {
   const { session, npc } = fight();
   npc.setHitpoints(420);

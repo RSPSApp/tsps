@@ -118,8 +118,11 @@ already in the air when they rise still lands: the [fight video](https://www.you
 shows a 45 on the King with the brood already up. Explosions and shocks can still hit
 the brood for 15-20 within a 3x3 around each affected tile. The last death triggers enrage.
 The brood's estimated 13-tile breath range lets all four dragons reach the middle from their
-corners. Beyond that range or without a clear shot they move. An adjacent dragon can pick a
-melee attack and pursue to melee range. The King's range remains eight tiles.
+corners. Beyond that range or without a clear shot they move. With the player under it or within
+halberd range, 2 tiles, a dragon stops using dragonfire and walks up to melee (Wiki), which is
+how players stack them. Its melee hits up to 21, as an ordinary black dragon's with the same
+Attack, Strength and Defence does; the Wiki gives no number for the Echo ones. The King's range
+remains eight tiles.
 Shots keep their launch deadline and use the phase at impact for their area, duration and spread.
 
 **Timing and placement.** Counting launch as tick one, the breath lands on tick four (90 client cycles)

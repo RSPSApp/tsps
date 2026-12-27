@@ -32,11 +32,12 @@ const IMPACT = { blast: 131, shock: 2429, ice: 369, corrupt: 1473, splash: 2923 
 const ACID_POOL = 54148;
 const ATTACKS = ["standard", "explosive", "shock", "ice", "toxic", "corrupt"];
 const BLACK_DRAGON_IDS = [14146, 15610];
-const BLACK_DRAGON = { hitpoints: 190, attack: 200, strength: 200, defence: 200, magic: 100, ranged: 1, combatLevel: 227, name: "Black dragon (Echo)" };
+const BLACK_DRAGON = { hitpoints: 190, attack: 200, strength: 200, defence: 200, magic: 100, ranged: 1, maxHit: 21, combatLevel: 227, name: "Black dragon (Echo)" };
 // The private lair uses the map's coordinates. The boss can be dragged away from its spawn.
 const DRAGON_TILES = [[2283, 4705], [2262, 4704], [2262, 4688], [2284, 4688]];
 // From the easternmost brood tile (2284) to the centre of the King's spawn (2271).
 const BROOD_BREATH_RANGE = 13;
+const HALBERD_RANGE = 2;
 const ENRAGED_SPEED = 3;
 
 let api = null;
@@ -277,11 +278,12 @@ function riseDragons(session) {
   session.player.sendMessage("The King Black Dragon summons its brood and shrugs off your blows!");
 }
 
-/** The Wiki's Echo black dragon: 190 hitpoints, 200 Attack / Strength / Defence, 100 Magic, level 227. */
+/** The Wiki's Echo black dragon: 190 hitpoints, 200 Attack / Strength / Defence, 100 Magic, level 227. It gives no melee
+ * max hit; 21 is the ordinary black dragon's, which has the same Attack, Strength and Defence. */
 function dress(dragon) {
   const stats = [...core.NpcDefinition.forId(dragon.getId()).getStats()];
   [stats[0], stats[1], stats[2], stats[3], stats[4]] = [BLACK_DRAGON.attack, BLACK_DRAGON.strength, BLACK_DRAGON.defence, BLACK_DRAGON.ranged, BLACK_DRAGON.magic];
-  dragon.setCombatOverride({ stats });
+  dragon.setCombatOverride({ stats, maxHit: BLACK_DRAGON.maxHit });
   dragon.setMaxHitpoints(BLACK_DRAGON.hitpoints);
   dragon.setHitpoints(BLACK_DRAGON.hitpoints);
   dragon.setTypeCustomisation({ name: BLACK_DRAGON.name, combatLevel: BLACK_DRAGON.combatLevel });
@@ -335,13 +337,21 @@ function attackSpeed(event) {
   if (session?.enraged && event.attacker === session.npc) event.speed = Math.min(event.speed, ENRAGED_SPEED);
 }
 
-/** The Echo black dragons' combat: melee up close, dragonfire at range, neither avoidable by moving. */
+/**
+ * The Echo black dragons' combat, neither attack avoidable by moving. Wiki, King Black Dragon (Echo): with the player
+ * under it or within halberd range a dragon gives up dragonfire for melee, and walks up to them, which is how they are
+ * stacked. Asked anew each time its reach is, as either side may have moved.
+ */
 function dragonMethod() {
   const { CombatMethod, CombatType, Animation, PendingHit, Projectile } = core;
   return class EchoBlackDragonMethod extends CombatMethod {
     constructor() { super(); this.kind = CombatType.MAGIC; }
     type() { return this.kind; }
-    attackDistance() { return this.kind === CombatType.MELEE ? 1 : BROOD_BREATH_RANGE; }
+    attackDistance(character) {
+      const target = character?.getCombat?.().getTarget();
+      if (target) this.kind = character.calculateDistance(target) <= HALBERD_RANGE ? CombatType.MELEE : CombatType.MAGIC;
+      return this.kind === CombatType.MELEE ? 1 : BROOD_BREATH_RANGE;
+    }
     start(character, target) {
       if (this.kind === CombatType.MELEE) { character.performAnimation(new Animation(91)); return; }
       character.performAnimation(new Animation(84));
@@ -353,9 +363,6 @@ function dragonMethod() {
       hit.markProtectionBypassed();
       hit.setTotalDamage(target.isPlayer() ? helpers.dragonfire(target.getAsPlayer(), character) : random(0, 50));
       return [hit];
-    }
-    finished(character, target) {
-      this.kind = character.calculateDistance(target) <= 1 && random(0, 1) === 0 ? CombatType.MELEE : CombatType.MAGIC;
     }
   };
 }

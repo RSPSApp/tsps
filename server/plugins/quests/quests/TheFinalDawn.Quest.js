@@ -3690,9 +3690,14 @@ module.exports = function registerTheFinalDawnQuest(api) {
     }
     if (!player || !ITZLA_IDS.has(npcId)) return;
     const line = String(text ?? "");
+    // The line event fires as the chain is built, every line of the opening at once; `before` runs as this one shows.
     if (line === SUN_INTRO_LAST_LINE.text && quest.getStage(player) === STAGE_CAVERN) {
-      setBit(player, BIT_SUN_INTRO);
-      player.getPacketSender().sendVarbit(SUN_INTRO_VARBIT, 1);
+      const prior = event.before;
+      event.before = () => {
+        prior?.();
+        setBit(player, BIT_SUN_INTRO);
+        player.getPacketSender().sendVarbit(SUN_INTRO_VARBIT, 1);
+      };
     }
     if (/Let's get after her/i.test(line) && quest.getStage(player) === STAGE_METZLI_DEAD) {
       setStage(player, STAGE_ARCHIVE);

@@ -1744,4 +1744,4 @@ module.exports = function registerVerzik(api) {
   Shared.onObject(api, OBJECT.SKELETON, searchSkeleton);
 };
 
-Object.assign(module.exports, { VerzikRoom, OBJECT, PILLARS, PILLAR_SIZE, PILLAR_NPC, THRONE, PHASE2_TILE, ARENA, ANIMATION, GRAPHIC, P1, P2, P3, WEBS, DOTS, GREEN, NPC_BY_MODE, DAWNBRINGER, poisonedWeapon, dropDawnbringerItem, pickupDawnbringer, announcePulsate, dawnbringerNeverSplashes });
+Object.assign(module.exports, { VerzikRoom, OBJECT, PILLARS, PILLAR_SIZE, PILLAR_NPC, THRONE, PHASE2_TILE, ARENA, ANIMATION, GRAPHIC, P1, P2, P3, WEBS, DOTS, GREEN, NPC_BY_MODE, DAMAGE, DAWNBRINGER, poisonedWeapon, dropDawnbringerItem, pickupDawnbringer, announcePulsate, dawnbringerNeverSplashes });

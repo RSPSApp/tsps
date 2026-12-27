@@ -20,6 +20,8 @@ const BLAST_SPOT_COST = 90;
 const PURPLE_COST = 40;
 /** How strongly a spot, or the one with the green ball, draws the player. */
 const DRAW = 6;
+/** How long she is taken to be where she was last seen: the longest she stands still for one attack. */
+const UNSEEN_TICKS = 20;
 /** From a thing's launch to its landing at the most. */
 const FLIGHT_TICKS = 4;
 const PURPLE_TICKS = 6;
@@ -156,7 +158,7 @@ function spider(stage, body) {
   const { room, known, npcs, tick, me, players, graphics, projectiles, write } = stage;
   const drawn = room.casts[body.animation];
   if (drawn) known.cast = drawn;
-  keepUp(stage, { protect: known.cast ?? "magic", style: "melee", target: body.id });
+  keepUp(stage, { protect: known.cast ?? "magic", style: "melee", target: body.id, above: room.clock.spider.hits });
   const web = npcs.find((npc) => npc.id === room.web.npc && npc.x === me.x && npc.y === me.y);
   if (web) {
     if (me.targetIndex !== web.index) write.interactNpc(web.index, "Attack");
@@ -166,15 +168,15 @@ function spider(stage, body) {
   const spots = graphics.filter(({ id, tick: at }) => id === room.safe.graphic && tick - at <= SHOWN_TICKS);
   const strikesAt = body.animation === room.safe.animation ? body.animationTick + room.safe.lands : -1;
   if (strikesAt > tick) {
-    if (spots.length && known.spotFor !== strikesAt) {
-      const tiles = [...new Map(spots.map(({ x, y }) => [key(x, y), { x, y }])).values()].sort((a, b) => a.x - b.x || a.y - b.y);
-      known.spot = shareOut(me, players.filter((player) => inside(room.floor, player)), tiles);
-      known.spotFor = strikesAt;
-    }
-    const spot = known.spotFor === strikesAt ? known.spot : null;
+    if (known.spotFor !== strikesAt) Object.assign(known, { spotFor: strikesAt, spots: new Map() });
+    for (const { x, y } of spots) known.spots.set(key(x, y), { x, y });
+    // Not all of them are in view, nor is all of the team: whoever is nearest one has it, and that is settled again as they walk.
+    const tiles = [...known.spots.values()].sort((a, b) => a.x - b.x || a.y - b.y);
+    const spot = shareOut(me, players.filter((player) => inside(room.floor, player)), tiles);
+    const middle = { x: Math.round((room.floor.minX + room.floor.maxX) / 2), y: Math.round((room.floor.minY + room.floor.maxY) / 2) };
     // Nothing hurts her meanwhile. It counts only who stands there as she strikes: until then a tornado can be led about.
     act(stage, {
-      style: "melee", floor: room.floor, far: spot ? (x, y) => gap(spot, { x, y }) * DRAW : undefined,
+      style: "melee", floor: room.floor, far: (x, y) => gap(spot ?? middle, { x, y }) * DRAW,
       cost: (ahead, x, y) => cost(ahead, x, y) + (spot && tick + ahead + 1 === strikesAt && (x !== spot.x || y !== spot.y) ? BLAST_SPOT_COST : 0),
     });
     return;
@@ -193,9 +195,12 @@ function spider(stage, body) {
 }
 
 function turn(stage) {
-  const { room, npcs, known } = stage;
+  const { room, npcs, known, tick } = stage;
   const { forms } = room;
-  const body = npcs.find(({ id }) => Object.values(forms).includes(id));
+  const seen = npcs.find(({ id }) => Object.values(forms).includes(id));
+  if (seen) known.body = { ...seen, seenAt: tick };
+  // From the far end of the floor she is out of sight: she is where she was, and what she had begun still comes.
+  const body = seen ?? (known.body && tick - known.body.seenAt <= UNSEEN_TICKS ? known.body : null);
   if (!body) return;
   if (body.id === forms.throne && body.hitpoints > 0) onThrone(stage, body);
   else if (body.id === forms.first && body.hitpoints > 0) flying(stage, body);

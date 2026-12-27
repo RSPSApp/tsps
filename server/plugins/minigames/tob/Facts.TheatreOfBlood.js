@@ -103,6 +103,8 @@ function bossFight({ CacheDefinitions: cache }) {
               gaps: { ...Object.fromEntries([Verzik.ANIMATION.P3_MELEE, Verzik.ANIMATION.P3_MAGIC, Verzik.ANIMATION.P3_RANGED].map((id) => [id, Verzik.P3.every])),
                 [Verzik.ANIMATION.P3_WEBS]: Verzik.WEBS.next, [Verzik.ANIMATION.P3_DOTS]: Verzik.DOTS.next.normal },
               every: Verzik.P3.every, faster: { under: Verzik.P3.enrageBelow, every: Verzik.P3.enraged },
+              // The most one blow takes: hers up close, or a Nylocas bursting beside a player.
+              hits: Math.max(Verzik.DAMAGE.normal.melee, ...Verzik.DAMAGE.normal.nylo),
             },
           },
           urn: Verzik.GRAPHIC.URN, purple: Verzik.GRAPHIC.PURPLE, blood: Verzik.GRAPHIC.BLOOD,

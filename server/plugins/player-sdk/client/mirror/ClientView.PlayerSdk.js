@@ -116,7 +116,9 @@ function lockedOn(lockon) {
 /** A plain, size-bounded copy of one argument for the event log; never keeps game objects alive. */
 /** Who a projectile flies at, as its packet has it: a player's index below nought, an NPC's above, each one off; null for a tile. */
 function lockedOn(lockon) {
-  if (!Number.isInteger(lockon)) return lockon == null ? null : describe(lockon);
+  // As the packet is built: whom the server hands over goes out as no more than an index and its sign.
+  if (typeof lockon?.getIndex === "function") return { index: lockon.getIndex(), player: Boolean(lockon.isPlayer?.()) };
+  if (!Number.isInteger(lockon)) return null;
   return lockon === 0 ? null : { index: Math.abs(lockon) - 1, player: lockon < 0 };
 }
 

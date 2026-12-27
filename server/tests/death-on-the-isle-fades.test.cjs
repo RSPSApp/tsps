@@ -60,6 +60,17 @@ for (const [who, open, flag] of [
 const TALK = (name) => [X.TALKS[name][0], X.TALKS[name][1], X.TALKS[name][2]];
 /** A click on a loc; its fade is read tick by tick. */
 const press = (id, [x, y]) => (f) => X.send(f, { type: "object_option", id, x, y, clickType: 1 });
+test("the staff exit still needs the held gear when it moves", async t => {
+  const f = actor(t, X.TALKS["the head butler"][0]);
+  await toFade(f, inVilla, ["Yes."]);
+  const tile = at(f);
+  tick(f, 2);
+  f.player.setAttribute("death-on-the-isle:held-gear", null);
+  tick(f, 6);
+  assert.deepEqual(at(f), tile);
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+});
+
 // Start with a real Butler swap. Skip the intervening investigation for the exit matrix.
 const withGear = (name) => async f => {
   const [who, open] = X.TALKS[name];
@@ -101,12 +112,41 @@ test("the Head Butler in the kitchen lets out a player whose own things are back
   assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
 });
 
+// Exercise the exit with both the staff and the kitchen forms at the stages of the investigation.
+for (const stage of [...Array.from({ length: 37 }, (_, i) => i + 14)]) {
+  test(`the kitchen Butler follows the available options at stage ${stage} without a hold`, async t => {
+    const f = actor(t, { stage, at: [1444, 2940, 0] });
+    await X.readThrough(f, X.talkTo(KITCHEN_BUTLER), ["Yes."]);
+    tick(f, 6);
+    assert.deepEqual(at(f), stage === 49 ? [1426, 2919, 0] : [1444, 2940, 0]);
+    assert.equal(h.stage(f), stage);
+    assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+  });
+}
+
+test("losing the uniform before the first entry choice never takes movement or the overlay", async t => {
+  const [who, open] = X.TALKS["the head butler"], f = actor(t, who);
+  await open(f);
+  for (let i = 0; i < 30 && h.shown(f)?.who !== "menu"; i++) if (!await X.goOn(f, [])) tick(f);
+  assert.equal(h.stage(f), 12);
+  assert.ok(h.shown(f)?.text.includes("I am."));
+  f.player.getEquipment().setItem(core.Equipment.BODY_SLOT, new core.Item(-1, 0));
+  await h.choose(f, "I am.");
+  await X.readThrough(f, async () => {}, []);
+  tick(f, 12);
+  assert.deepEqual(at(f), [1425, 2919, 0]);
+  assert.equal(h.stage(f), 12);
+  assert.equal(f.player.getPacketSender().getSubInterfaceAt((161 << 16) | 1), undefined);
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+});
+
 /** Fade -> [the player, how it starts, the menus' picks, the stage after it, the tile after it, the ticks to the change, which fade of the talk]. */
 const FADES = {
   "Adala heads inside": [{ stage: 6, items: X.UNIFORM }, X.talkTo("ADALA"), [], 8, X.PATZI, 3],
   "into the villa": [...TALK("the head butler"), 14, [1434, 2934, 0], 3],
   "out by the staff entrance": [TALK("the head butler")[0], inVilla, ["Yes."], 14, [1426, 2919, 0], 3],
   "the arrest": [TALK("the head butler")[0], withGear("the man on the floor"), [], 20, [1438, 2938, 0], 3],
+  "out of the room": [...TALK("the man on the floor"), 22, [1438, 2940, 0], 3, 2],
   "everyone upstairs": [...TALK("the evidence"), 28, null, 3],
   "onto the stage": [...TALK("the killer named"), 42, X.ON_STAGE, 3],
   "off the stage": [TALK("the head butler")[0], withGear("Naiatli, the last stand"), [], 49, [1444, 2934, 0], 3],
@@ -117,6 +157,18 @@ const FADES = {
 };
 
 for (const [name, [who, open, picks, stage, tile, change, n]] of Object.entries(FADES)) {
+  test(`${name}: opening a bank at fade-out keeps the bank and releases movement`, async t => {
+    const f = actor(t, who);
+    await toFade(f, open, [...picks], n);
+    const was = [at(f), h.stage(f), X.items(f)];
+    f.player.getBank(0).open();
+    tick(f, 8);
+    assert.deepEqual([at(f), h.stage(f), X.items(f)], was);
+    assert.ok(X.WINDOWS["a bank"][1](f));
+    assert.equal(f.player.getPacketSender().getSubInterfaceAt((161 << 16) | 1), undefined);
+    assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+  });
+
   // 1695 and f56c6e47712843e9a9e87cd26aec2db0: out, the minimap off a tick later, the change, and in a tick after it.
   test(`${name}: out, the minimap off, the change, and in`, async (t) => {
     const f = actor(t, who);

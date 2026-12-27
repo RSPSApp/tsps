@@ -67,7 +67,7 @@ function harness(name) {
 
 function container(size) {
   let items = Array.from({ length: size }, () => new core.Item(-1, 0));
-  return { getItems: () => items, setItems: next => { items = next; }, setItem(slot, item) { items[slot] = item; return this; }, refreshItems: noop,
+  return { get: slot => items[slot], getItems: () => items, setItems: next => { items = next; }, setItem(slot, item) { items[slot] = item; return this; }, refreshItems: noop,
     getAmount: id => items.filter(item => item.getId() === id).reduce((n, item) => n + item.getAmount(), 0),
     getFreeSlots: () => items.filter(item => item.getId() < 0).length,
     adds(id, amount) { const i = items.findIndex(item => item.getId() < 0); assert.ok(i >= 0, 'inventory full'); items[i] = new core.Item(id, amount); },
@@ -149,6 +149,10 @@ test('DOTI stage 0 to 50: every captured leg dispatches through the plugin handl
   h.line(p, N.HEAD_BUTLER, 'Right, I think that covers everything. Are you ready to enter?');
   assert.equal(h.quest.getStage(p), 12, 'uniform ready');
   assert.equal(p.varbits.get(11231) >= 1 && p.varbits.get(11231) <= 5, true, 'mask assignment');
+  for (const [slot, id] of [[core.Equipment.BODY_SLOT, I.BUTLERS_UNIFORM_3], [core.Equipment.LEG_SLOT, I.BUTLERS_UNIFORM_5]]) {
+    p.inventory.deleteNumber(id, 1);
+    p.equipment.setItem(slot, new core.Item(id, 1));
+  }
   h.action(p, N.HEAD_BUTLER, '9kVMFj'); h.tick(4);
   assert.equal(h.quest.getStage(p), 14, 'inside villa');
   assert.equal(p.equipment.getItems()[core.Equipment.BODY_SLOT].getId(), I.BUTLERS_UNIFORM, 'villa top 29914');
@@ -181,6 +185,7 @@ test('DOTI stage 0 to 50: every captured leg dispatches through the plugin handl
   assert.equal(h.quest.getStage(p), 21, 'interrogated');
   h.fade(p, N.STRADIUS, 'YgkOvV', 4);
   assert.equal(h.quest.getStage(p), 22, 'released with case file');
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [1438, 2940], 'the case-file fade leaves the player outside the room');
   assert.equal(p.inventory.getAmount(I.CASE_FILE), 1);
   for (const objectId of [O.JUG, O.BROKEN_POTTERY, O.WINE_STORAGE, O.SMALL_BOX, O.BROKEN_STOOL_3]) h.object(p, objectId);
   h.npc(p, N.COL_00FFFF_LIVIUS_COL, 'Inspect');
@@ -267,7 +272,7 @@ test('DOTI stage 0 to 50: every captured leg dispatches through the plugin handl
   assert.equal(h.quest.getStage(p), 49, 'case closed');
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [1444, 2934]);
   assert.equal(p.attrs.get('death-on-the-isle:held-gear'), null, 'the Head Butler hands the gear straight back (1695 tick 7019)');
-  assert.equal(p.equipment.getItems()[core.Equipment.BODY_SLOT].getId(), -1, 'the villa uniform stays behind');
+  assert.equal(p.equipment.getItems()[core.Equipment.BODY_SLOT].getId(), I.BUTLERS_UNIFORM_3, 'the original top replaces the villa uniform');
   assert.equal(p.inventory.getAmount(I.CASE_FILE), 0, 'the case file stays behind');
   assert.equal(h.npcs.some(npc => npc.id === N.NAIATLI && !npc.removed), false, 'stage actors are released at the handoff');
   assert.equal(h.npcs.some(npc => npc.id === N.CLODIUS && !npc.removed), false, 'Clodius is released at the handoff');

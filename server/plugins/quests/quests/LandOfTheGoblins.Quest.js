@@ -539,6 +539,11 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     ["But some day he send new commander!", "But someday he send new commander!"],
     ["New commander leads goblins to victory!", "New commander lead goblins to victory!"],
   ]);
+  /** Bighead's line the Wiki transcript (and so the generated talk) cuts short, whole as rsprox 1694 tick 1115 has it. */
+  const RECORDED_WHOLE_LINES = new Map([
+    ["'Always to slay enemies of Big High War God!",
+      "'Always to slay enemies of Big High War God! Enemies must die!' This mean we slay other races who not believe."],
+  ]);
   // Temple spawn tiles are the capture 1694 actor adds (not the Quest Helper
   // interaction points, which are where the player stands). Order matches the tribes.
   const TRIBE_GUARD_TILES = [
@@ -2041,6 +2046,8 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
       const title = goblinTitle(player, npcId);
       if (title) event.playerName = title;
     }
+    const whole = npcId === HIGH_PRIEST_BIGHEAD_NPC_ID ? RECORDED_WHOLE_LINES.get(value) : undefined;
+    if (whole) event.text = whole;
     if (value.includes("[")) {
       const filled = fillBlanks(event, value);
       if (filled !== value) event.text = filled;

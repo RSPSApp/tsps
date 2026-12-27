@@ -150,6 +150,15 @@ test("High Priest Bighead stands at 3744,4328", async (t) => {
   assert.deepEqual([bighead.getLocation().getX(), bighead.getLocation().getY()], [3744, 4328]);
 });
 
+test("High Priest Bighead's second commandment is said whole (1694 tick 1115)", async (t) => {
+  const f = actor(t, { stage: 28, at: [3744, 4326, 0], mail: I.BLACK_GOBLIN_MAIL });
+  const [bighead] = [...core.World.getNpcs()].filter((npc) => npc?.getOwner?.() === f.player && npc.getId() === BIGHEAD);
+  const said = await h.converse(f, () => h.talk(f, bighead), ["I understand Big High War God.", "True.", "Big High War God commands it."]);
+  const doubters = said.findIndex((line) => line.includes("'Not to doubt Big High War God! Doubters must die!'"));
+  assert.ok(doubters !== -1, JSON.stringify(said));
+  assert.match(said[doubters + 1], /'Always to slay enemies of Big High War God! Enemies must die!' This mean we slay other races who not believe\.$/);
+});
+
 test("Aggie is asked about black or white dye once the priests' keys are wanted, and tells of the whitefish", async (t) => {
   const picks = ["Can you make dyes for me please?", "Can you make black or white dye?"];
   const ask = async (stage) => {

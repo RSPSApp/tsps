@@ -1070,7 +1070,7 @@ test("Nickolaus in the nest: the disguise's box, 25 on its continue, the spare g
   assert.equal(QUEST().getStage(f.player), 30);
 });
 
-test("the feathered journal lies on the eyrie's own floor and can be taken there (rsprox 230/02820, 242/912100)", async (t) => {
+test("the feathered journal and the cave's two coin piles lie on the eyrie's own floor and can be taken there (rsprox 230/02820, 242/912100)", async (t) => {
   const { ItemOnGroundManager: ground } = require("../dist/game/entity/impl/grounditem/ItemOnGroundManager");
   const { GroundItemSpawnDefinitionLoader } = require("../dist/game/definition/loader/impl/GroundItemSpawnDefinitionLoader");
   new GroundItemSpawnDefinitionLoader().load();
@@ -1081,6 +1081,15 @@ test("the feathered journal lies on the eyrie's own floor and can be taken there
   await f.connection.dispatch([{ type: "ground_item_action", itemId: ITEM.JOURNAL, x: 2004, y: 4983, option: "Take" }]);
   for (let i = 0; i < 6; i++) { H.ticks(f, 1); ground.process(); }
   assert.equal(amount(f, ITEM.JOURNAL), 1);
+  for (const [x, y] of [[2017, 4949], [2020, 4948]]) {
+    const coins = (z) => ground.getGroundItem(null, 995, new H.core.Location(x, y, z), null);
+    assert.ok(coins(3), `coins on plane 3 at ${x},${y}`);
+    assert.equal(coins(0), null, `no coins below ${x},${y}`);
+    const taker = eagles(t, { at: [x, y, 3] });
+    await taker.connection.dispatch([{ type: "ground_item_action", itemId: 995, x, y, option: "Take" }]);
+    for (let i = 0; i < 6; i++) { H.ticks(taker, 1); ground.process(); }
+    assert.equal(amount(taker, 995), 1, `took the coin at ${x},${y}`);
+  }
 });
 
 test("the climbs to the eyries face up the mountain both ways (6943, capture 2821 t131-140)", async (t) => {

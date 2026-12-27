@@ -11,11 +11,25 @@ let I, core;
 
 before(async () => { ({ I, core } = await X.setup()); });
 after(h.teardown);
+const api = () => h.PM.createApi("RuffLogin");
+const play = (f) => X.send(f, { type: "widget_action", widgetId: (378 << 16) | 72, groupId: 378, childId: 72, buttonNum: 1, slot: -1, itemId: -1 });
+const settle = async (f) => { await Promise.resolve(); tick(f); };
+
 test("an old completed save is complete, and not rewarded again", (t) => {
   const f = actor(t), crafting = () => f.player.getSkillManager().getExperience(core.Skill.CRAFTING), before_ = crafting();
   for (const [key, value] of Object.entries({ "quest.a_ruff_situation.stage": 10, [VERSION]: 0, "quest.points": 9 })) f.player.setAttribute(key, value);
   h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername(), isNewAccount: false });
   assert.deepEqual([h.stage(f), f.player.getAttribute("quest.points"), crafting()], [120, 9, before_]);
+});
+
+test("a walk goes on from its start after a login", async (t) => {
+  for (const [stage, tile, at] of [[20, [3180, 3419], X.BANK], [35, [3198, 3421], X.DEN], [80, [3129, 3441], X.GOBLINS]]) {
+    const f = actor(t, { stage, at });
+    await play(f);
+    await settle(f);
+    tick(f, 14);
+    assert.deepEqual(spot(own(f, 16504)), tile, `stage ${stage}`);
+  }
 });
 
 test("a save made between the trade and the goblins leaving finds them gone and the puppy there", async (t) => {

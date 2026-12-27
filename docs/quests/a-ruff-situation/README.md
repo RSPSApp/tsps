@@ -18,7 +18,7 @@ Fresh route with real dog routes, three puppies and a stuffed dog crafted from d
 ## Findings
 
 - **fixed** Baraek's paid-fur dialogue gave neither fur nor payment; the fix is merged and verified live (100 → 80 coins, +1 fur). [#1238](https://github.com/RSPSApp/tsps/pull/1238)
-- **open (unconfirmed)** After the den route ended, the stray dog walked off her den tile while the player waited. She was reachable again, and her Interact then started the cook route. Not confirmed as a bug; check the den end state if a rerun shows her missing from the den.
+- **open (unconfirmed)** After the den route ended, the stray dog walked off her den tile while the player waited. She was reachable again, and her Interact then started the cook route. Not confirmed as a bug; check the den end state if a rerun shows her missing from the den. Since 2026-12-26 she is put back on it as each stage comes on.
 
 ## As recorded
 
@@ -55,12 +55,21 @@ nor 15898 set. While a pet is out they stay the pet's, for the client gives a pe
 recording has a pet out). She barks at the bank every six ticks and mutters in her den every ten. The goblins go four ticks into their dark, and the
 talk goes on two ticks after (A t2940 to t2946, B t1260 to t1266). Their puppy is picked up as its line is continued, and is in the pack a tick later.
 
-**Limits of this part.** The guided walks, other private scenes, combat, hand-in and public shelter are still main's.
+**Limits of this part.** Other private scenes, combat, hand-in and public shelter are still main's.
 A player who leaves the talk after the third rescue is at stage 105. Clicking the dog then only gives her two reminder lines, and Talia
 starts the walk to the shelter again, so the route does not stall. The uninterrupted route test credits both kills directly.
 The goblin waiting spot (15898), waiting puppies at 45 and 100, the Varrock limit, ordinary bank dog 16494 and cat equipment dialogue remain open.
 The second outlaw has 13 HP in osrsreboxed-db instead of the recorded 20 (A3193, B1505).
 The generated dialogue also inherits the spelling “apprencticeship”. Both data corrections belong in osrsreboxed-db.
+
+**The dog's walks** (den: A t2267, B t615; Cooks' Guild: A t2393, B t732; outlaws: A t2974, B t1293). From the tick her stage
+comes on she looks round every third tick. She makes her near sound twice ("Whine" to the den, "Sniff sniff" after), then
+runs a leg. At each stop, a player within 3 tiles gets the near sound and she sets off three ticks later; one further off gets
+"Arf arf!" once, and nothing on the next look. The last stop needs the player within 3 tiles too: the stage follows one tick
+later (two at the Cooks' Guild). `server/tests/helpers/a-ruff-situation-walks.cjs` has all six walks tick by tick. On the way to
+the Cooks' Guild a banker (16525) and a guard (16526) of the player's own mind her: 1, 3 and 7 ticks after her sniff at
+3182,3440, and 1 and 3 after the one at 3165,3463. The guard is by the bank at stages 15 to 30 and about it from 35 to 100, as the
+cache's NPCs 16491 and 16492 turn on the quest's varbit.
 
 **Ours, with no public recording:**
 
@@ -72,6 +81,7 @@ The generated dialogue also inherits the spelling “apprencticeship”. Both da
 - A dismissed dog waits in her den with varbit 15897 set: the name (`dogq_stray_follower`) and the cache's NPC 16503 suggest it.
 - At stage 66 the goblins resume after the gift. Before the fourth tick of the fade, interruption leaves the gift resumable. Once the goblins have left, the puppy is available.
   A replacement fade retains its own mount. The delayed pickup checks the talk again before granting the puppy.
+- How often she barks for a player who stays away: every 12 ticks.
 
 ## Runs
 

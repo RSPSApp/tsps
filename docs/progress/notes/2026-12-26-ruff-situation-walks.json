@@ -1,0 +1,7 @@
+{
+  "item": "Quests/A Ruff Situation",
+  "note": "2026-12-26, branch fix/ruff-situation-rsprox-parity: The stray dog's three walks are the recorded ones, tick by tick: she looks round every third tick, whines or sniffs for a player within 3 tiles and goes on, and barks for one further off. The banker and the Grand Exchange guard mind her. What comes at a walk's end waits while something else is open. How often she barks for a player who stays away is ours. No status change.",
+  "implementedIn": [
+    "server/plugins/quests/ruff/Walk.ARuffSituation.js"
+  ]
+}

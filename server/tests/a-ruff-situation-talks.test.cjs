@@ -29,6 +29,7 @@ const TALKS = {
   "Gertrude again": [{ stage: 15, at: X.GERTRUDE }, near(3500), ["Ask about lost dogs."]],
   "Talia, after Gertrude": [{ stage: 15 }, npc(16486), []],
   "the guard and the dog": [{ stage: 15, at: X.BANK }, npc(16504), []],
+  "the dog on her way": [{ stage: 20, at: X.BANK }, npc(16504), []],
   "the dog in her den": [{ stage: 25, at: X.DEN }, npc(16504), []],
   "the den, seen": [{ stage: 30, at: X.DEN }, npc(16504), []],
   "after the first puppy": [{ stage: 50, at: X.COOKS, items: () => [DOGS()[0]] }, npc(16504), []],
@@ -37,12 +38,13 @@ const TALKS = {
   "the goblins, empty-handed": [{ stage: 60, at: X.GOBLINS }, npc(16524), []],
   "the goblins' trade": [{ stage: 65, at: X.GOBLINS, items: () => [I.STUFFED_DOG] }, npc(16523), []],
   "the second puppy": [{ stage: 70, at: X.GOBLINS }, npc(16516), []],
+  "the dog, after two": [{ stage: 75, at: X.GOBLINS, items: () => DOGS().slice(0, 2) }, npc(16504), []],
   "Talia, after two": [{ stage: 75 }, npc(16486), []],
   "Talia, long after": [{ stage: 60 }, npc(16486), []],
   "Talia, after the quest": [{ stage: 120 }, npc(16486), []],
 };
 const start = async (t, [who, open]) => {
-  const f = actor(t, { ...who, items: who.items?.() ?? [] });
+  const f = actor(t, { ...who, items: [995, ...(who.items?.() ?? [])] });
   await open(f);
   assert.ok(h.shown(f), "it opens");
   return f;
@@ -107,7 +109,7 @@ test("a click elsewhere at a talk's first two lines either leaves it up, to go o
     }
     X.free(f, what);
   });
-  assert.deepEqual(closes, { "a one-tile walk": true, Escape: true, "the run orb": true, "an emote": true, "a side tab": false, "a logout": true });
+  assert.deepEqual(closes, { "a one-tile walk": true, Escape: true, "the run orb": true, "an emote": true, "Inventory tab": false, "coin action": true, "a logout": true });
 });
 
 test("each thing in the den is a box, and marked as the second box shows", async (t) => {
@@ -234,6 +236,17 @@ test("the stuffed dog is made with its recorded sound, and the needle and thread
   await choose(f, "Yes.");
   assert.deepEqual([h.stage(f), ...[I.STUFFED_DOG, I.NEEDLE, I.THREAD, I.GRAIN, I.BEAR_FUR].map((id) => pack(f, id))], [65, 1, 1, 1, 0, 0]);
   assert.ok(f.log.some(([, kind, id]) => kind === "synth" && id === 2592));
+});
+
+test("the guard: at the bank until she leads off from her den, then about the bank until the third puppy is safe", (t) => {
+  for (const [stage, x, y, about] of [[10], [15, 3179, 3425, 0], [30, 3179, 3425, 0], [35, 3180, 3426, 3], [100, 3180, 3426, 3], [105]]) {
+    const f = actor(t, { stage, at: X.LUMBRIDGE });
+    const guard = own(f, 16493);
+    assert.equal(Boolean(guard), x !== undefined, `stage ${stage}`);
+    if (!guard) continue;
+    const [gx, gy] = spot(guard);
+    assert.ok(Math.max(Math.abs(gx - x), Math.abs(gy - y)) <= about, `stage ${stage}: at ${gx},${gy}`);
+  }
 });
 
 /** At the menu of a craft: grain on this fur, with whatever else is carried. */

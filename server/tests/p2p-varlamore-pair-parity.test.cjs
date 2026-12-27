@@ -40,11 +40,13 @@ function harness(name) {
       const npc = { ...definition, animations: [], graphics: [], getId: () => definition.id, getIndex: () => npc.index,
         index: nextIndex++, getHitpoints: () => 1, getMaxHitpoints: () => 1, setForceMovement: movement => {p.forceMovement=movement;}, getLocation: () => location, moveTo: to => { location = to; },
         getArea: () => area, setArea: value => { area = value; }, isNpc: () => true, isPlayer: () => false, getAsNpc: () => npc,
-        isRegistered: () => !npc.removed, setPositionToFace: noop, forceChat: text => { npc.said = text; },
+        isRegistered: () => !npc.removed, setPositionToFace: () => npc, forcePositionToFace: () => npc, forceChat: text => { npc.said = text; },
         performAnimation: animation => npc.animations.push(animation.getId()), performGraphic: graphic => npc.graphics.push(graphic.id),
         getMovementQueue: () => ({ reset() { return this; }, addSteps: to => { npc.walkingTo = to; } }),
         exactMove: (to, options) => { npc.exact = options; location = to; },
-        setFollowing: target => { npc.following = target; }, setMobileInteraction: noop, setNpcTransformationId: noop,
+        setFollowing: target => { npc.following = target; }, setMovementSteps: noop,
+        setFlag: () => npc, getInteractingMobile: () => npc.interacting ?? null,
+        setMobileInteraction: target => { npc.interacting = target; return npc; }, setNpcTransformationId: noop,
         setPet: noop, setOwner: noop, getOwner: () => definition.owner,
         setCombatXpMultiplier: value => { npc.multiplier = value; },
         getCombat: () => ({ attack: player => { npc.target = player; } }),
@@ -207,7 +209,7 @@ test('Ribbiting locks only its hardwood patch and grants postquest permission on
 
 async function ruff(p, h, stage) { p.attrs.set('a-ruff-situation:stage-version', 1); h.quest.setStage(p, stage); h.hooks.onPlayerLogin[0]({ player: p }); h.emit('player:bootstrap-complete',{player:p}); for(const callback of h.buttons.get((378<<16)|72) ?? []) callback({player:p}); await Promise.resolve(); }
 function driveRuff(h, p) {
-  for (let count = 0; count < 100 && !p.blocked; count++) {
+  for (let count = 0; count < 400 && !p.blocked; count++) {
     const dog = h.npcs.findLast(npc => !npc.removed && [16504,16505].includes(npc.id));
     assert.ok(dog); if (dog.walkingTo) { dog.moveTo(dog.walkingTo); p.moveTo(dog.walkingTo); }
     h.tick(1);
@@ -223,8 +225,8 @@ test('Ruff uses native5/10/15/20/25 stages, parent den scenery, and all three in
   h.namedNpcs.get('Gertrude')['Talk-to']({ player:p, npcId:core.NpcIdentifiers.GERTRUDE }); assert.equal(h.quest.getStage(p),10); h.choose(p,'Ask about lost dogs.');
   h.continueUntil(p,()=>p.text.startsWith('Well, it would be nice')); assert.equal(h.quest.getStage(p),15);
   p.moveTo(new core.Location(3180,3425,0)); h.namedNpcs.get('Guard')['Talk-to']({player:p,npcId:16493});
-  h.continueUntil(p,()=>p.text === 'Of course I can! Where did you want to go, girl?'); assert.equal(h.quest.getStage(p),20);
-  h.continueUntil(p,()=>p.text.startsWith("You'd better be quick")); p.manager.advance(); driveRuff(h,p); assert.equal(h.quest.getStage(p),25);
+  h.continueUntil(p,()=>p.text === 'Of course I can! Where did you want to go, girl?'); assert.equal(h.quest.getStage(p),15);
+  h.continueUntil(p,()=>p.text.startsWith("You'd better be quick")); assert.equal(h.quest.getStage(p),20); p.manager.advance(); driveRuff(h,p); assert.equal(h.quest.getStage(p),25);
   assert.deepEqual(h.objects,[]); h.hooks.onPlayerLogin[0]({player:p}); assert.deepEqual(h.objects,[]);
   const { getTemplateRegion } = require('../dist/game/collision/TemplateRegionData');
   assert.deepEqual(getTemplateRegion((49<<8)|53).chunks.flat().filter(o=>[62483,62486,62489].includes(o.id)).map(o=>o.id).sort(),[62483,62486,62489]);

@@ -2332,6 +2332,8 @@ module.exports = function registerShadowOfTheStormQuest(api) {
   }
 
   /** Fills the wiki placeholders and echoes the incantation words chosen. */
+  const DEMON_LINE = "Don't worry. I'm here to kill the demon!";
+  const SWORD_LINE = "This is the demon-slaying sword Silverlight, the only weapon that can kill Agrith-Naar!";
   function fillTranscriptText(event) {
     if (!event?.player || typeof event.text !== "string") return;
     if (!OWN_NPC_IDS.has(event.npcId)) return;
@@ -2379,9 +2381,15 @@ module.exports = function registerShadowOfTheStormQuest(api) {
         });
       }
     }
-    // Ours t2134: the chatbox shows "*gulp*<br><br>Okay, here we go..." where the Wiki writes two spaces (the
-    // engine's chat layout keeps one of the breaks: no empty line).
-    if (spokenBy(event, MATTHEW_NPC_IDS) && /^\*gulp\* +/.test(text)) text = text.replace(/^\*gulp\* +/, "*gulp*<br><br>");
+    // Rev 243, db1de8c7 t14256 (ours t2134): an empty row where the Wiki writes two spaces.
+    if (spokenBy(event, MATTHEW_NPC_IDS) && /^\*gulp\* +/.test(text)) event.boxes = [text.replace(/^\*gulp\* +/, "*gulp*<br><br>")];
+    // Rev 243, 6fda120d t3277 and db1de8c7 t13737: with the dyed sword the two are one line.
+    if (isPlayerLine && MATTHEW_NPC_IDS.has(event.npcId) && hasDyedSilverlight(event.player)) {
+      if (text === DEMON_LINE) text = `${DEMON_LINE} ${SWORD_LINE}`;
+      else if (text === SWORD_LINE) { event.skip = true; return; }
+    }
+    // Rev 243, 6fda120d t4331 and db1de8c7 t14059.
+    if (spokenBy(event, BADDEN_NPC_IDS) && text === "All right!") text = "Alright!";
     if (spokenBy(event, DENATH_NPC_IDS) && /^Player, /.test(text)) text = text.replace(/^Player, /, `${event.player.getDisplayName()}, `);
     applyLineTriggers(event, text);
     lineEmotes(event, text);

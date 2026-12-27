@@ -790,8 +790,7 @@ test("t2049-2053 and t2124-2135: with all four arrived the room holds the eight;
   // T2133-2134: the player's "Yes.", then the line with its break as the chatbox shows it.
   const gulp = yes.indexOf("Matthew: *gulp* Okay, here we go...");
   assert.ok(gulp > 0 && yes[gulp - 1] === "PLAYER: Yes.", yes.join("\n"));
-  // Live's "*gulp*<br><br>Okay..." (t2134); the engine's chat layout drops the empty line between.
-  assert.ok(f.calls.some((c) => c.name === "sendString" && c.args[0] === "*gulp*<br>Okay, here we go..."),
+  assert.ok(f.calls.some((c) => c.name === "sendString" && c.args[0] === "*gulp*<br><br>Okay, here we go..."),
     JSON.stringify(f.calls.filter((c) => c.name === "sendString" && String(c.args[0]).includes("gulp")).map((c) => c.args[0])));
   assert.equal(stage(f), S.READY);
 });

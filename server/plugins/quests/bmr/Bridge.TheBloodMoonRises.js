@@ -4,9 +4,10 @@
  *
  * Eight aranei hold the barrier spell. Their hitpoints, 80 each, are the bar: 640 at the start, and every blood blast
  * that lands on one takes its damage off. Lowerniel's portals open on the recorded clock, each firing three blasts two
- * ticks after it opens and then every six ticks (five from t = 155). The player is handed the silvthrill ballista with
+ * ticks after it opens (three for the second of a pair; the first portal, open before the bar, at t 4) and then every
+ * six ticks (five from t = 155). The player is handed the silvthrill ballista with
  * 2,000 javelins in place of their weapon, and one javelin (50) closes a portal. The bar's timer counts 150 ticks down;
- * an aranei at 0 hitpoints ends its spell and dies, and when the last one falls the defence is over (stage 118).
+ * an aranei at 0 hitpoints ends its spell and dies the next tick, and when the last one does the defence is over (stage 118).
  *
  * The Wiki's guide (Drakan's Siege) adds the one rule no recording shows: a player who does not take part fails the
  * defence before the bar reaches about 60%. Every value below is recorded unless its comment starts with `Ours:`.
@@ -41,7 +42,8 @@ const PORTALS = [
 const PORTAL_TILES = [[2963, 7692], [2967, 7691], [2970, 7692], [2979, 7692], [2983, 7691], [2987, 7691]];
 const LAST_PORTAL = PORTALS[PORTALS.length - 1][0];
 const PORTAL_EVERY_AFTER = 5; // Ours: the recording ends at t 178; past its last portal one more opens every 5 ticks
-const FIRST_SHOT = 2; // a portal fires two ticks after it opens (the second of a pair, three)
+const FIRST_SHOT = 2; // a portal fires two ticks after it opens (the second of a pair, three): 23551 -> 23553
+const FIRST_PORTAL_SHOT = 4; // the first portal, open since 23536, fires at 23544 (t 4) and 23550 (t 10)
 const FIRE_EVERY = 6, FIRE_EVERY_LATE = 5, LATE_FROM = 155;
 const BLAST = {
   projectile: 1784, impact: 1785, flight: 3, // blood_blast_travel 0-90 cycles; blood_blast_impact three ticks on
@@ -51,8 +53,12 @@ const BLAST = {
   spread: 3, // the other two blasts of a volley land within three tiles of the aranei it aims at
 };
 const ANIM = { portalOpen: 14174, portalClose: 14175, araneiDie: 14105 };
-const SUMMON = { spot: 3953, every: 4 }; // Lowerniel's vfx_lowerniel_drakan_cutscene_portal_summon, every 4 ticks
-const BARRIER_LOOP = 3952;
+// synth_sound, delay 2: a portal opens (23551, 23561, 23571) and closes one tick after the killing hit (hit 23552, sound 23553);
+// sound_area range 10 on an aranei's tile as it starts to die (23693, 23694, 23700, 23703, 23709, 23713, 23718).
+const SOUND = { portalOpen: 11654, portalClose: 11653, delay: 2, araneiDie: 11631, araneiDieRange: 10 };
+// Lowerniel's two spotanim slots (23536 on): the barrier loop in slot 8 every tick, the summon in slot 7 every 4 ticks.
+const SUMMON = { spot: 3953, slot: 7, delay: 20, every: 4 };
+const BARRIER = { spot: 3952, slot: 8 };
 const DIE_REMOVE = 2; // an aranei is removed two ticks after it starts to die (23693 -> 23695)
 const BAR = { overlay: (161 << 16) | 8, id: 968, title: 6, timer: 13, script: 9674 };
 // Wiki: taking part "up until the defender integrity reaches ~60%" is enough. Ours: three portals closed is taking part.
@@ -229,7 +235,6 @@ module.exports = function registerBridge({ api, stage, attribute, ready, play, s
     clear(area);
     area.start = World.getProcessCycle(); area.next = 0; area.lastTick = undefined;
     area.lowerniel = actor(area, player, LOWERNIEL);
-    area.lowerniel?.performGraphic?.(new Graphic(BARRIER_LOOP));
     area.sarei = actor(area, player, SAREI);
     area.sarei?.setPositionToFace?.(area.tile(...FACE));
     area.aranei = ARANEI.map((def, index) => {
@@ -247,7 +252,7 @@ module.exports = function registerBridge({ api, stage, attribute, ready, play, s
     publish(player, current, true);
   }
 
-  function openPortal(area, player, x, y, t, second) {
+  function openPortal(area, player, x, y, t, firstShot) {
     for (const npc of area.cast) {
       const at = npc.getLocation?.();
       if (at && at.getX() === x && at.getY() === y) return; // Ours: one portal to a tile
@@ -258,7 +263,9 @@ module.exports = function registerBridge({ api, stage, attribute, ready, play, s
     npc.getMovementQueue().setBlockMovement(true); area.enter(npc); area.cast.add(npc);
     npc.performAnimation?.(new Animation(ANIM.portalOpen));
     npc.setPositionToFace?.(area.tile(2975, 7679));
-    portals.set(npc, { fireAt: t + FIRST_SHOT + (second ? 1 : 0) });
+    // The first portal is already open when the bar comes up, so it makes no opening sound.
+    if (t > 0) sender(player)?.sendSound?.(SOUND.portalOpen, 1, SOUND.delay);
+    portals.set(npc, { fireAt: t + firstShot, closeSoundAt: null });
   }
 
   function fire(area, player, npc, t) {
@@ -302,34 +309,42 @@ module.exports = function registerBridge({ api, stage, attribute, ready, play, s
   function tick(area, player, current, t) {
     if (!area.aranei.length) stageBridge(area, player, current);
     current.timer = Math.max(0, current.timer - (t === 0 ? 0 : 1));
-    if (t % SUMMON.every === 0) area.lowerniel?.performGraphic?.(new Graphic(SUMMON.spot, 20));
+    area.lowerniel?.performGraphicInSlot?.(BARRIER.slot, new Graphic(BARRIER.spot));
+    if (t % SUMMON.every === 0) area.lowerniel?.performGraphicInSlot?.(SUMMON.slot, new Graphic(SUMMON.spot, SUMMON.delay));
     while (area.next < PORTALS.length && PORTALS[area.next][0] <= t) {
       const [at, x, y] = PORTALS[area.next++];
-      openPortal(area, player, x, y, t, area.next >= 2 && PORTALS[area.next - 2][0] === at);
+      const second = area.next >= 2 && PORTALS[area.next - 2][0] === at;
+      openPortal(area, player, x, y, t, area.next === 1 ? FIRST_PORTAL_SHOT : FIRST_SHOT + (second ? 1 : 0));
     }
     if (t > LAST_PORTAL && (t - LAST_PORTAL) % PORTAL_EVERY_AFTER === 0) {
       const [x, y] = PORTAL_TILES[Math.floor(random() * PORTAL_TILES.length)];
-      openPortal(area, player, x, y, t, false);
+      openPortal(area, player, x, y, t, FIRST_SHOT);
     }
+    const cycle = area.start + t;
     for (const npc of area.cast) {
       const portal = portals.get(npc);
+      if (portal?.closeSoundAt === cycle) sender(player)?.sendSound?.(SOUND.portalClose, 1, SOUND.delay);
       if (!portal || npc.getHitpoints() <= 0 || t < portal.fireAt) continue;
       fire(area, player, npc, t);
       portal.fireAt = t + (t >= LATE_FROM ? FIRE_EVERY_LATE : FIRE_EVERY);
     }
-    const landing = area.blasts.filter(blast => blast.at <= t);
-    area.blasts = area.blasts.filter(blast => blast.at > t);
-    for (const blast of landing) land(area, player, current, blast.targets);
-    current.integrity = current.hp.reduce((sum, hp) => sum + Math.max(0, hp), 0);
+    // An aranei hit to 0 starts to die the tick after the hit (16244: last hit 23692, 14105 at 23693, gone at 23695),
+    // so the dying are read before this tick's blasts land.
     for (const entry of area.aranei) {
       if (!entry.npc) continue;
       if (entry.dying === null && current.hp[entry.index] <= 0) {
         entry.dying = t;
         entry.npc.performAnimation?.(new Animation(ANIM.araneiDie));
+        const [, x, y] = ARANEI[entry.index];
+        sender(player)?.sendAreaSound?.(SOUND.araneiDie, x, y, 0, 1, 0, SOUND.araneiDieRange);
       } else if (entry.dying !== null && t - entry.dying >= DIE_REMOVE) {
         api.removeNpc(entry.npc); entry.npc = null;
       }
     }
+    const landing = area.blasts.filter(blast => blast.at <= t);
+    area.blasts = area.blasts.filter(blast => blast.at > t);
+    for (const blast of landing) land(area, player, current, blast.targets);
+    current.integrity = current.hp.reduce((sum, hp) => sum + Math.max(0, hp), 0);
     if (current.integrity <= QUALIFY_AT && !current.qualified) {
       if ((current.shots ?? 0) < MIN_SHOTS) {
         // Ours: no recording fails, and the Wiki gives no line, so the defence quietly starts again.
@@ -342,8 +357,8 @@ module.exports = function registerBridge({ api, stage, attribute, ready, play, s
       current.qualified = true;
     }
     publish(player, current);
-    if (current.hp.every(hp => hp <= 0)) {
-      // 23718: the last aranei starts to die, the bar closes and the stage moves on to Sarei's fall-back.
+    if (area.aranei.every(entry => !entry.npc || entry.dying !== null)) {
+      // 23718: the last aranei starts to die (its final hit was 23717), the bar closes and the stage moves on to Sarei's fall-back.
       sender(player)?.closeSubInterface?.(BAR.overlay);
       disarm(player, current);
       clear(area); current.phase = 'fall-back'; player.setAttribute(attribute, current);
@@ -379,7 +394,10 @@ module.exports = function registerBridge({ api, stage, attribute, ready, play, s
   function hit({ npc, hit }) {
     if (!portals.has(npc)) return;
     const player = hit.getAttacker();
-    hit.setTotalDamage(sessions.get(player)?.cast.has(npc) && attackWeaponId(hit, player) === I.SILVTHRILL_BALLISTA && hit.getCombatType() === CombatType.RANGED ? PORTAL_HP : 0);
+    const damage = sessions.get(player)?.cast.has(npc) && attackWeaponId(hit, player) === I.SILVTHRILL_BALLISTA && hit.getCombatType() === CombatType.RANGED ? PORTAL_HP : 0;
+    hit.setTotalDamage(damage);
+    // The closing sound comes one tick after the killing hit, with the NPC's own 14175 (23552 -> 23553).
+    if (damage > 0) portals.get(npc).closeSoundAt = World.getProcessCycle() + 1;
   }
   function rollHit(event) {
     if (portals.has(event.target) && sessions.get(event.attacker)?.cast.has(event.target) && equipped(event.attacker)) event.forceAccurate = true;

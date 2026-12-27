@@ -14996,7 +14996,7 @@ function bloodBridgeFixture() {
  const player={getAttribute:k=>attrs.get(k),setAttribute:(k,v)=>attrs.set(k,v),getEquipment:()=>({getItems:()=>eq,set:(slot,item)=>{eq[slot]=item;}}),
   getCombat:()=>({reset(){},getHitQueue:()=>({addPendingDamage(){}})}),moveTo:l=>player.position=l,getLocation:()=>player.position,sendMessage:m=>messages.push(m),getPacketSender:()=>sender,getDialogueManager:()=>({isActive:()=>false})};
  api.spawnNpc=spec=>{let hp=1;const npc={...spec,anims:[],getOwner:()=>spec.owner,getLocation:()=>new api.core.Location(spec.x,spec.y,0),getHitpoints:()=>hp,setMaxHitpoints(){return this;},setHitpoints(n){hp=n;return this;},
-  setScriptedMovement(){},getMovementQueue:()=>({setBlockMovement(){}}),performAnimation(a){npc.anims.push(a.getId());},performGraphic(){},setPositionToFace(){},showHitsplat(){}};spawned.push(npc);return npc;};
+  setScriptedMovement(){},getMovementQueue:()=>({setBlockMovement(){}}),performAnimation(a){npc.anims.push(a.getId());},performGraphic(){},performGraphicInSlot(s,g){(npc.slots??=[]).push([tick,s,g.getId(),g.getDelay?.()??0]);},setPositionToFace(){},showHitsplat(){}};spawned.push(npc);return npc;};
  api.removeNpc=npc=>removed.push(npc);
  const f=require('../plugins/quests/bmr/Bridge.TheBloodMoonRises')({api,stage:()=>progress,attribute:'bridge',ready:()=>allowed,play:(...args)=>scenes.push(args),random:()=>0.5});
  const run=n=>{for(let i=0;i<n;i++){f.sessions.get(player)?.process(player);tick++;}};
@@ -15023,10 +15023,44 @@ test('bridge portals open on the recorded clock and their blasts take the aranei
  const t=bloodBridgeFixture();t.f.start(t.player);t.run(1);
  const portals=()=>t.spawned.filter(n=>n.id===16251).map(n=>[n.x,n.y]);
  assert.deepEqual(portals(),[[2970,7692]],'the first portal is open as the bar comes up');
- t.run(4);assert.equal(t.projectiles.length,3,'three blood blasts two ticks after the portal opened');
- assert.equal(t.attrs.get('bridge').integrity,640,'nothing lands before the blasts fly three ticks');
- t.run(3);assert.equal(t.attrs.get('bridge').integrity,640-33,'all three land on the aranei aimed at: 11 each');
- t.run(5);assert.deepEqual(portals(),[[2970,7692],[2967,7691]],'the second opens at t 11');
+ t.run(3);assert.equal(t.projectiles.length,0,'the first portal fires nothing at t 1-3: its first volley is at 23544 (t 4)');
+ t.run(1);assert.equal(t.projectiles.length,3,'three blood blasts at t 4');
+ t.run(2);assert.equal(t.attrs.get('bridge').integrity,640,'nothing lands before the blasts fly three ticks');
+ t.run(1);assert.equal(t.attrs.get('bridge').integrity,640-33,'all three land on the aranei aimed at at t 7 (23547): 11 each');
+ assert.equal(t.sent.filter(([k,id])=>k==='sendSound'&&id===11654).length,0,'the first portal opens before the bar, with no sound');
+ t.run(4);assert.deepEqual(portals(),[[2970,7692],[2967,7691]],'the second opens at t 11');
+ assert.deepEqual(t.sent.filter(([k,id])=>k==='sendSound'&&id===11654).map(s=>s.slice(1)),[[11654,1,2]],'and plays 11654, delay 2, as it opens (23551)');
+});
+
+test('bridge Lowerniel shows the barrier loop in slot 8 every tick and the summon in slot 7 every fourth tick',()=>{
+ const t=bloodBridgeFixture();t.f.start(t.player);t.run(5);
+ const lowerniel=t.spawned.find(n=>n.id===16241);
+ assert.deepEqual(lowerniel.slots.filter(([,s])=>s===8).map(([at,,id])=>[at,id]),[[0,3952],[1,3952],[2,3952],[3,3952],[4,3952]],'3952 in slot 8 on every tick from the bar on (23540-23544)');
+ assert.deepEqual(lowerniel.slots.filter(([,s])=>s===7).map(([at,,id,delay])=>[at,id,delay]),[[0,3953,20],[4,3953,20]],'3953, delay 20, in slot 7 at 23540 and 23544');
+});
+
+test('bridge aranei die the tick after their last hit, with sound 11631, and the defence ends one tick after the final hit',()=>{
+ const t=bloodBridgeFixture();t.f.start(t.player);t.run(1);
+ const current=t.attrs.get('bridge');Object.assign(current,{shots:3,qualified:true,hp:[0,0,0,0,0,0,0,11]});
+ t.f.sessions.get(t.player).blasts=[{at:1,targets:[[2982,7683]]}];
+ t.run(1);
+ const last=t.spawned.filter(n=>n.id===16248).at(-1);
+ assert.equal(t.attrs.get('bridge').hp[7],0,'the final blast lands (23717)');
+ assert.deepEqual(last.anims,[],'no death on the tick of the hit');assert.equal(t.attrs.get('bridge').phase,'bridge','and the defence goes on');
+ t.run(1);
+ assert.deepEqual(last.anims,[14105],'14105 the next tick (23718)');
+ assert.ok(t.sent.some(([k,id,x,y,,,,range])=>k==='sendAreaSound'&&id===11631&&x===2982&&y===7683&&range===10),'11631 on its tile, range 10');
+ assert.equal(t.attrs.get('bridge').phase,'fall-back','the defence ends on that tick');
+ assert.ok(t.sent.some(([k,uid])=>k==='closeSubInterface'&&uid===((161<<16)|8)),'the bar closes (23718)');
+});
+
+test('bridge portal plays its closing sound one tick after the killing hit',()=>{
+ const t=bloodBridgeFixture(),{CombatType}=t.api.core;t.f.start(t.player);t.run(1);
+ const npc=[...t.f.sessions.get(t.player).cast][0];
+ t.f.hit({npc,hit:{getAttacker:()=>t.player,getCombatType:()=>CombatType.RANGED,setTotalDamage(){}}});
+ const closing=()=>t.sent.filter(([k,id])=>k==='sendSound'&&id===11653).map(s=>s.slice(1));
+ t.run(1);assert.deepEqual(closing(),[],'not on the tick of the hit (23552)');
+ t.run(1);assert.deepEqual(closing(),[[11653,1,2]],'11653, delay 2, the tick after (23553)');
 });
 
 test('bridge portals die to one ballista javelin only; kills count once',()=>{

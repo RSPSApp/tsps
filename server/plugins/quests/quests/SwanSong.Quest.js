@@ -7,10 +7,11 @@
  * condition answers, the item hand-ins, the colony wall repair, the fresh-monkfish
  * fishing, the battle spawns and the completion reward.
  *
- * Stages (varbit 2098 "swansong", varp 723 bits 0-8; scripts/lookup-gameval.ts).
- * The cache transforms NPCs by this varbit (2109 -> 2108 in Draynor for 0-29,
- * 4300 -> Wise Old Man for 30/40/50/55, 3365 -> Wise Old Man for 65+), so the
- * values follow those indices where the flow allows:
+ * Stages, as saved. The client is sent live's own values for varbit 2098
+ * ("swansong", varp 723 bits 0-8; scripts/lookup-gameval.ts), which nativeStage
+ * and RECORDED_LINES have, and the cache transforms NPCs by those (2109 -> 2108 in
+ * Draynor for 0-29 and 190+, 4300 -> Wise Old Man for 30/40/50/55, 3365 -> Wise
+ * Old Man for 65-90, 110-150 and 180):
  *   0 not started; 5 Herman asked (fetch the Wise Old Man); 10 runes requested
  *   (5 blood, 10 lava, 10 mist); 30 back at the colony with the Wise Old Man
  *   waiting outside; 40 sea-troll battle; 55 entered the colony (find Herman);
@@ -31,37 +32,29 @@
  * - Herman's tales of the Wise Old Man and the final battle play as recorded
  *   (Scenes.SwanSong.js). The emote stage directions (Yawn, Wave, Cry,
  *   Headbang) are performed, and the Wise Old Man's teleport stage directions
- *   set the stage varbit to the values live sends (60 as his line asking for
- *   Herman opens, 65 as he arrives in Herman's office, 190 after his farewell:
- *   rsprox_transcripts/243/976020.txt, revision 243, members world 519, tick
- *   1917 for the 60; values as quoted in the review of PR #10636, transcript
- *   not available to us).
+ *   set the stage varbit to the values live sends (60 as the colony is entered,
+ *   65 as he arrives in Herman's office, 190 after his farewell).
  * - The colony map has no metal press (13592-13596) or broken wall (13583-13585)
  *   placements - OSRS instances that area - so they are registered at runtime on
  *   free tiles near the small furnace (press 2334,3674; firebox 2335,3674) and the
  *   west wall (x 2312-2314, y 3665-3673). The Colony gate (12723/12725) is not in
  *   the shared door plugin, so the quest opens it by stepping the player across
  *   it (the tunnel hole next to it is the shared Agility shortcut).
- * - The battles are real owner-only spawns (8x sea troll 4308, fishing trolls
- *   4309/4310/4311); recording 976020 has seven trolls rising from
- *   the sea in turn, which is not done here. In the eight-troll battle the Wise
- *   Old Man fights beside the player as an owner-only actor (swan_wom_ambush
- *   4306, on the battle side of the fence, the shared multinpc 4300 by the
- *   tunnel hidden from that player while it fights). As recorded (976020, see
- *   the constants): Saradomin Strike every 5 ticks, splashes that cost no cast,
- *   the "has run out of runes!" message, stones thrown with human_throw, and
- *   hitsplats 16/12. Wiki: ten casts, stones hit at most 2, and he takes one
- *   blood, air or fire rune each time one is used on him while trolls remain.
- *   Ours: that each rune buys one more cast, the strike's 1-45 roll and splash
- *   chance, his reach and wander, and the battle box he fights in. Trolls he
- *   kills count toward the eight.
+ * - The seven sea trolls outside the gate rise from the sea in turn, as recorded (Trolls.SwanSong.js). The Wise Old Man
+ *   fights beside the player as an owner-only actor (swan_wom_ambush 4306, on the battle side of the fence, the shared
+ *   multinpc 4300 by the tunnel hidden from that player while it is there). As recorded (RSProx 20261226T164607-dc3eca5
+ *   and 976020, see the constants): Saradomin Strike every 5 ticks, splashes that cost no cast, the "has run out of
+ *   runes!" message, stones thrown with human_throw, hitsplats 16/12, and that he stays until the player goes in. Wiki:
+ *   ten casts (14 landed in our recording), stones hit at most 2, and he takes one blood, air or fire rune each time one
+ *   is used on him while trolls remain. Ours: that each rune buys one more cast, the strike's 1-45 roll and splash
+ *   chance, his reach, and the battle box he fights in. Trolls he kills count toward the seven.
  * - The Wise Old Man spawns are static, so his teleports are the varbit
  *   values above rather than moves: he is out of Draynor once the runes are
  *   handed over, out of the colony while the queen is fought, and back in
  *   Draynor once the quest is done, as the cache transforms have it.
- * - Fishing the quest spot takes level 62 Fishing, boosted levels counting,
- *   and pays 1 Fishing XP a fish (Wiki); the catch still lands on the click,
- *   where recording 976020 has a timed cast ("You cast out your net...").
+ * - Fishing the quest spot takes level 62 Fishing, boosted levels counting, and pays 1 Fishing XP a fish (Wiki); the
+ *   casts and the trolls they bring are as recorded (Netting.SwanSong.js). Ours: a troll due from a catch that was not
+ *   beaten, after a logout, comes again before the next fish, and nothing bites while one is alive.
  *   Cooking the fish is the shared Cooking skill's (level 62, 10 XP, its burn
  *   roll), gated on this quest being under way.
  * - The nested "no hammer" jumps in Franklin's repair dialogue lost their target in
@@ -80,19 +73,28 @@
 module.exports = function registerSwanSongQuest(api) {
   const createScenes = require("./Scenes.SwanSong");
   const registerQueenCombat = require("./Combat.SwanSong");
+  const createTrolls = require("./Trolls.SwanSong");
+  const createNetting = require("./Netting.SwanSong");
   const { giveReward } = require("../QuestRuntime");
-  const { talkMaySetOff } = require("../../world/LastClick");
+  const { maySetOff, talkMaySetOff, tileOf } = require("../../world/LastClick");
+  const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
+  const { hole } = require("../../skills/agility/shortcuts/Builders.Agility");
   const {
     Animation,
     CacheDefinitions,
     CountdownTask,
+    DialogueChainBuilder,
     Graphic,
     ItemDefinition,
     ItemIdentifiers,
     Location,
+    NpcCombatSounds,
+    NpcDialogue,
     NpcIdentifiers,
     ObjectIdentifiers,
+    PathFinder,
     Skill,
+    Task,
     TaskManager,
   } = api.core;
   const {
@@ -140,7 +142,7 @@ module.exports = function registerSwanSongQuest(api) {
     NpcIdentifiers.MASTER_CRAFTER_3, // 5812
   ]);
   const WISE_OLD_MAN_CHATHEAD = NpcIdentifiers.WISE_OLD_MAN_4; // 2112, the colony transform
-  const WISE_AMBUSH_NPC_ID = NpcIdentifiers.WISE_OLD_MAN_7; // 4306, swan_wom_ambush: the actor that fights the eight trolls
+  const WISE_AMBUSH_NPC_ID = NpcIdentifiers.WISE_OLD_MAN_7; // 4306, swan_wom_ambush: the actor that fights the trolls
   const TUNNEL_WISE_OLD_MAN_NPC_ID = 4300; // swan_multioutside, the static spawn by the tunnel hole (no identifier constant)
   const WISE_OLD_MAN_IDS = new Set([
     NpcIdentifiers.WISE_OLD_MAN, // 2108
@@ -151,10 +153,12 @@ module.exports = function registerSwanSongQuest(api) {
     WISE_AMBUSH_NPC_ID, // talked to mid-battle
   ]);
   const FISHING_SPOT_NPC_ID = NpcIdentifiers.FISHING_SPOT_55; // 4316
-  const SEA_TROLL_BATTLE_NPC_ID = NpcIdentifiers.SEA_TROLL; // 4308, level 79
-  const SEA_TROLL_65_NPC_ID = NpcIdentifiers.SEA_TROLL_2; // 4309
-  const SEA_TROLL_87_NPC_ID = NpcIdentifiers.SEA_TROLL_3; // 4310
-  const SEA_TROLL_101_NPC_ID = NpcIdentifiers.SEA_TROLL_4; // 4311
+  /** A troll comes on the first cast to bring something after this many fish (recorded). */
+  const FISHING_TROLLS = [
+    { after: 1, id: NpcIdentifiers.SEA_TROLL_2, message: "Your activity attracts a sea troll!" }, // 4309, level 65
+    { after: 3, id: NpcIdentifiers.SEA_TROLL_3, message: "Your activity attracts a bigger sea troll!" }, // 4310, level 87
+    { after: 4, id: NpcIdentifiers.SEA_TROLL_4, message: "Your activity attracts an even bigger sea troll!" }, // 4311, level 101
+  ];
 
   const MIST_RUNE_ITEM_ID = ItemIdentifiers.MIST_RUNE; // 4695
   const LAVA_RUNE_ITEM_ID = ItemIdentifiers.LAVA_RUNE; // 4699
@@ -196,6 +200,13 @@ module.exports = function registerSwanSongQuest(api) {
   const VARBIT_FRANKLIN = 2099; // swansong_franklin: 1 met, 2 logs in the firebox, 3 lit, 4 walls mended
   const VARBITS_WALLS = [2100, 2101, 2102, 2103, 2104]; // swansong_wall_1-5: 1 mended
   const VARBIT_ARNOLD = 2105; // swansong_arnold: 1 met, then one more for each fish handed in
+  /** Recorded; nothing in the cache changes with these four. */
+  const VARBIT_FISH = 2106; // swansong_fish: the first five fresh monkfish caught
+  const MOST_FISH = 5; // rsprox 243/976020: not sent again for a sixth and seventh fish (ticks 3041 and 3181)
+  const VARBIT_FISHING_TROLLS = 2107; // swansong_trolls: the trolls that came for them, beaten
+  const VARBIT_BONES = 2108; // swansong_bones: those Malignius has
+  const VARBIT_AMBUSH = 2111; // swansong_ambush: the trolls outside the gate, beaten
+  const VARBIT_COLONY = 2112; // swansong_colony: 1 past the tunnel, 2 with the queen
 
   const ONE_SMALL_FAVOUR_KEY = "one_small_favour";
   const GARDEN_OF_TRANQUILLITY_KEY = "garden_of_tranquillity";
@@ -209,67 +220,73 @@ module.exports = function registerSwanSongQuest(api) {
   const ARNOLD_MET_ATTRIBUTE = "quest.swan_song.arnold-met";
   const MONKFISH_GIVEN_ATTRIBUTE = "quest.swan_song.monkfish-given";
   const CATCH_COUNT_ATTRIBUTE = "quest.swan_song.catch-count";
+  /** How many of FISHING_TROLLS are beaten; a save from before it was kept has beaten every one that was due. */
+  const FISHING_TROLLS_BEATEN_ATTRIBUTE = "quest.swan_song.fishing-trolls-beaten";
   const MALIGNIUS_MET_ATTRIBUTE = "quest.swan_song.malignius-met";
   const BONES_GIVEN_ATTRIBUTE = "quest.swan_song.bones-given";
   const CRAFTER_TOLD_ATTRIBUTE = "quest.swan_song.crafter-told";
-  const FRUMSCONE_DECLINED_ATTRIBUTE = "quest.swan_song.frumscone-declined";
+  const FRUMSCONE_TOLD_ATTRIBUTE = "quest.swan_song.frumscone-declined"; // he has told of the necromancer, whatever the player says to it
+  const TALES_OWED_ATTRIBUTE = "quest.swan_song.tales-owed"; // started, with Herman's tales still to be heard
   const JOB_ATTRIBUTES = new Set([FRANKLIN_MET_ATTRIBUTE, FIREBOX_LOADED_ATTRIBUTE, FIREBOX_LIT_ATTRIBUTE,
     WALL_BITS_ATTRIBUTE, ARNOLD_MET_ATTRIBUTE, MONKFISH_GIVEN_ATTRIBUTE]);
   const ENTERED_COLONY_ATTRIBUTE = "quest.swan_song.entered-colony";
   const TROLLS_LEFT_ATTRIBUTE = "quest.swan_song.trolls-left";
   const WOM_CASTS_LEFT_ATTRIBUTE = "quest.swan_song.wom-casts-left";
 
-  // Player tiles are free of map scenery (checked against the cache collision map).
-  // Outside the colony gate, north of the tunnel hole where the Wise Old Man waits.
-  const BATTLE_TILES = [
-    { x: 2335, y: 3648, z: 0 },
-    { x: 2329, y: 3650, z: 0 },
-    { x: 2324, y: 3653, z: 0 },
-    { x: 2331, y: 3655, z: 0 },
-    { x: 2338, y: 3655, z: 0 },
-    { x: 2343, y: 3657, z: 0 },
-    // These two replace 2349,3653 and 2352,3648, which had no walkable path
-    // from the landing outside the gate and soft-locked the battle.
-    { x: 2346, y: 3658, z: 0 },
-    { x: 2340, y: 3660, z: 0 },
-  ];
+  /** The tunnel's near end, the far one, and where the player walks on to from there (recorded). */
+  const TUNNEL = [[2344, 3650], [2344, 3655]];
+  const PAST_TUNNEL = [[2344, 3656], [2344, 3657]];
+  /** Between the tunnel and the gate, where the sea trolls come ashore. */
+  const YARD = { minX: 2339, maxX: 2348, minY: 3655, maxY: 3662, levels: [0] };
   const QUEEN_SHORE_TILE = [2347, 3699, 0]; // Ours: where Herman's choice puts the player in front of her
   const COLONY_LANDING_TILE = { x: 2345, y: 3664, z: 0 };
   const GATE_TILE_SOUTH = { x: 2345, y: 3663, z: 0 }; // inside the colony
   const GATE_TILE_NORTH = { x: 2343, y: 3661, z: 0 }; // outside, by the tunnel hole
-  const FISHING_ANIMATION_ID = 621; // human_fishing_net
   /** The emote stage directions, by cache sequence (emote_wave, emote_yawn, emote_cry, emote_dance_headbang). */
   const EMOTE_ANIMATION_IDS = { wave: 863, yawn: 2111, cry: 860, headbang: 2108 };
   /**
    * The Wise Old Man's fight. Recorded: rsprox_transcripts/243/976020.txt (revision 243, members world 519; values as
    * quoted in the review of PR #10636, transcript not available to us). Wiki: ten casts, then stones hitting at most 2.
    */
-  const WOM_TILE = { x: 2344, y: 3660, z: 0 }; // recorded: with the player on the battle side of the fence
-  const WOM_WANDER_RADIUS = 2; // Ours: the recording has him moving about there
+  const WOM_TILE = { x: 2343, y: 3657, z: 0 }; // recorded: with the player on the battle side of the fence
+  const WOM_WANDER_RADIUS = 5; // recorded: all over the yard
+  const WOM_FIRST_CAST = 8; // recorded: ticks from his line
   const WOM_CASTS_AT_START = 10; // Wiki: after 10 casts he runs out of runes
   const WOM_STRIKE_MAX_HIT = 45; // Ours: recorded 37 (tick 1656), Wiki "sometimes over 40"
   const WOM_SPLASH_CHANCE = 3 / 13; // Ours: 3 splashes in the recording's 13 casts (ticks 1624, 1644, 1659)
   const WOM_STONE_MAX_HIT = 2; // Wiki: thrown stones hit at most 2
   const WOM_STRIKE_TICKS = 5; // recorded: casts at ticks 1609, 1614, 1619, ...
+  const WOM_HIT_AFTER = 2; // recorded, casts and stones alike
   const WOM_STRIKE_RANGE = 10; // Ours
-  /** Ours: outside the gate, round the battle tiles; he fights only while his player stands in it. */
+  /** Ours: outside the gate, on both sides of the tunnel; he fights only while his player stands in it. */
   const BATTLE_AREA = { minX: 2318, maxX: 2352, minY: 3643, maxY: 3662, z: 0 };
+  const AMBUSH_VARIANT = "outside-the-colony-right-after-entering-the-tunnel";
+  const TUNNEL_WALK_TICKS = 10; // Ours: more than the few steps to the hole take
+  const TROLLS_BEATEN_VARIANT = "outside-the-colony-after-defeating-the-sea-trolls";
   const OUT_OF_RUNES_VARIANT = "outside-the-colony-when-the-wise-old-man-runs-out-of-runes";
   const OUT_OF_RUNES_MESSAGE = "The Wise Old Man has run out of runes!"; // recorded, tick 1669
   const WOM_CAST_ANIMATION_ID = 811; // HUMAN_CASTING, Saradomin Strike's cast animation
-  const WOM_STRIKE_GRAPHIC_ID = 76; // saradomin_lightning
-  const WOM_SPLASH_GRAPHIC_ID = 85; // recorded splash
-  const WOM_STONE_ANIMATION_ID = 385; // human_throw, recorded from tick 1674
-  const WOM_STONE_GRAPHIC_ID = 663; // swan_stone_throw_launch, recorded with it
+  const WOM_STRIKE = { gfx: 76, delay: 64, height: 128, sound: 1659 }; // saradomin_lightning, saradomin_strike
+  const WOM_SPLASH = { gfx: 85, delay: 64, height: 124, sound: 1656 }; // failedspell_impact
+  /** human_throw, swan_stone_throw_launch, dwarf_stone_throw_travel, arrowlaunch2; the heights are 163 and 146 in fours. */
+  const WOM_STONE = {
+    anim: 385, gfx: 663, delay: 14, sound: 2693,
+    projectile: { id: 32, start: 31, endBase: 60, endPerTile: 1, angle: 5, progress: 11, startHeight: 40.75, endHeight: 36.5 },
+  };
+  const WOM_SOUND_RADIUS = 10;
   /** Recorded on the trolls: hitsplat 16 for his damage, 12 for a zero. */
   const DAMAGE_SPLAT = { mine: 16, others: 16 };
   const BLOCK_SPLAT = { mine: 12, others: 12 };
+  const OVER_WATER = "movement:ignore-clipping";
   /** Fresh monkfish: level 62, boosted levels counting, 1 Fishing XP (Wiki). */
   const FRESH_MONKFISH_LEVEL = 62;
   const FRESH_MONKFISH_XP = 1;
   const POLL_BOOTH_OBJECT_ID = 26813; // pollbooth_brown at 2329,3693, by Arnold
 
   const COLONY_ZONE = { minX: 2311, maxX: 2360, minY: 3663, maxY: 3700, levels: [0] };
+
+  /** Past the tunnel hole: the fenced ground outside the gate, and the colony, which its walls and the sea close. */
+  const PAST_THE_TUNNEL = [[2339, 2348, 3654, 3662], [2304, 2360, 3663, 3710]];
 
   const MALIGNIUS_BONES_VARIANT = "talking-to-malignius-mortifer-giving-bones-to-malignius";
   const STARTING_OUT_VARIANT = "starting-out";
@@ -279,12 +296,11 @@ module.exports = function registerSwanSongQuest(api) {
   /** Varbit 2098 while that cutscene plays; the queen's step follows it. */
   const NATIVE_FINAL_CUTSCENE = 160;
 
-  /** Sea-troll spawns per player, cleared on logout. */
-  const BATTLE_TROLLS = new Map();
-  const FISHING_TROLLS = new Map();
+  /** The troll that came for each player's fish, and the Wise Old Man beside them in the battle; both go at logout. */
+  const FISHING_TROLL = new Map();
   const BATTLE_WOM = new Map();
-  /** Battle trolls already counted, so a death seen twice counts once. */
-  const COUNTED_TROLLS = new WeakSet();
+  /** Players in the yard whose battle is about to begin. */
+  const AWAITED = new Set();
 
   registerQueenCombat(api);
   const Cinema = createScenes(api, {
@@ -292,6 +308,9 @@ module.exports = function registerSwanSongQuest(api) {
     queenDies: (player) => { if (quest.getStage(player) === STAGE_QUEEN) quest.setStage(player, STAGE_QUEEN_DEAD); },
     queenBeaten: (player) => play(player, WISE_OLD_MAN_CHATHEAD, "finishing-up-after-killing-the-sea-troll-queen"),
   });
+
+  const Trolls = createTrolls(api);
+  const Netting = createNetting(api, { mayNet, landed });
 
   let quest;
 
@@ -308,6 +327,20 @@ module.exports = function registerSwanSongQuest(api) {
   function setFlag(player, attribute, value = 1) {
     player.setAttribute(attribute, value);
     if (JOB_ATTRIBUTES.has(attribute)) sendJobs(player);
+  }
+
+  const fishingTrollsDue = (player) => FISHING_TROLLS.filter(({ after }) => flag(player, CATCH_COUNT_ATTRIBUTE) >= after).length;
+  const fishingTrollsBeaten = (player) => Number(player.getAttribute(FISHING_TROLLS_BEATEN_ATTRIBUTE) ?? fishingTrollsDue(player));
+
+  /** The fish, the bones and both lots of trolls, those that have changed. */
+  function sendCounts(player) {
+    const packets = player.getPacketSender(), stage = quest.getStage(player);
+    const send = (varbit, value) => { if (packets.getVarbit(varbit) !== value) packets.sendVarbit(varbit, value); };
+    send(VARBIT_FISH, Math.min(flag(player, CATCH_COUNT_ATTRIBUTE), MOST_FISH));
+    send(VARBIT_FISHING_TROLLS, fishingTrollsBeaten(player));
+    send(VARBIT_BONES, flag(player, BONES_GIVEN_ATTRIBUTE));
+    const left = stage === STAGE_BATTLE ? Math.min(flag(player, TROLLS_LEFT_ATTRIBUTE), Trolls.TROLLS) : 0;
+    send(VARBIT_AMBUSH, stage < STAGE_BATTLE ? 0 : Trolls.TROLLS - left);
   }
 
   /**
@@ -475,6 +508,8 @@ module.exports = function registerSwanSongQuest(api) {
         case 0:
           return STARTING_OUT_VARIANT;
         case STAGE_STARTED:
+          // Ours: whoever left before his tales were over hears him out from the start.
+          return flag(player, TALES_OWED_ATTRIBUTE) ? STARTING_OUT_VARIANT : "starting-out-talking-to-herman-again";
         case STAGE_RUNES_WANTED:
         case STAGE_COLONY:
         case STAGE_BATTLE:
@@ -565,7 +600,7 @@ module.exports = function registerSwanSongQuest(api) {
 
     if (npcId === FRUMSCONE_NPC_ID) {
       if (stage === STAGE_ARMY) {
-        return flag(player, FRUMSCONE_DECLINED_ATTRIBUTE)
+        return flag(player, FRUMSCONE_TOLD_ATTRIBUTE)
           ? "talking-to-wizard-frumscone-talking-to-frumscone-after-declining-originally"
           : "talking-to-wizard-frumscone";
       }
@@ -665,12 +700,6 @@ module.exports = function registerSwanSongQuest(api) {
         return freshMonkfishCount(player) === 0 && cookedMonkfishCount(player) === 0;
       case "1ZCW1F": // With the wrong type of fish:
         return hasWrongFish(player);
-      case "BzJxEc": // On the first Fresh monkfish:
-        return flag(player, CATCH_COUNT_ATTRIBUTE) === 1;
-      case "5blqR_": // On the third Fresh monkfish:
-        return flag(player, CATCH_COUNT_ATTRIBUTE) === 3;
-      case "ELjkDo": // On the fourth Fresh monkfish:
-        return flag(player, CATCH_COUNT_ATTRIBUTE) === 4;
       case "bahNbb": // Before cooking monkfish:
         return cookedMonkfishCount(player) === 0 && freshMonkfishCount(player) > 0;
       case "H3mchg": // With some cooked monkfish:
@@ -720,16 +749,6 @@ module.exports = function registerSwanSongQuest(api) {
     const { player, npcId, option } = event;
     if (npcId === HERMAN_NPC_ID && option === "Yes, I missed it. Show me the battle again.") {
       event.steps = [{ type: "action", id: FINAL_CUTSCENE_STEP }]; // the Wiki's "same as above" has no steps of its own
-      return;
-    }
-    if (npcId === FRUMSCONE_NPC_ID) {
-      if (option === "Enough of this - I'm off.") {
-        setFlag(player, FRUMSCONE_DECLINED_ATTRIBUTE);
-        return;
-      }
-      if (option === "I'll see what the necromancer needs me to do.") {
-        if (quest.getStage(player) === STAGE_ARMY) quest.setStage(player, STAGE_MALIGNIUS);
-      }
     }
   }
 
@@ -773,6 +792,69 @@ module.exports = function registerSwanSongQuest(api) {
     event.text = text;
   }
 
+  /**
+   * The lines the quest moves on with, by who is talked to, as recorded (RSProx 20261226T164607-dc3eca5, by tick): `shown`
+   * runs as the line opens and `read` as the player continues past it. A value sent without a stage of its own (15, 40 and
+   * 150, and 65 and 190 in handleAction) is not kept, ours: that talk starts over after a login, at the value before it.
+   */
+  const RECORDED_LINES = [
+    { // t2695: 5
+      npc: HERMAN_NPC_ID, line: "Ok, the Piscatoris Fishing Colony gratefully accepts your offer of help.", at: 0,
+      shown(player) {
+        if (!meetsRequirements(player)) return notifySkillRequirements(player);
+        setFlag(player, TALES_OWED_ATTRIBUTE);
+        quest.setStage(player, STAGE_STARTED);
+      },
+    },
+    { // t2828: 10
+      npc: HERMAN_NPC_ID, line: "Right... so you want me to fetch this old man", at: STAGE_STARTED,
+      shown(player) {
+        setFlag(player, TALES_OWED_ATTRIBUTE, 0);
+        sendStage(player);
+      },
+    },
+    { npc: WISE_OLD_MAN_IDS, line: "Yes, I'll do it!", at: STAGE_STARTED, shown: (player) => sendStage(player, 15) }, // t2886
+    { npc: WISE_OLD_MAN_IDS, line: "I'm rather short of runes.", at: STAGE_STARTED, shown: (player) => quest.setStage(player, STAGE_RUNES_WANTED) }, // t2894: 20
+    { npc: WISE_OLD_MAN_IDS, line: "Are you sure you're ready?", at: STAGE_COLONY, read: (player) => sendStage(player, 40) }, // t2920
+    { npc: WISE_OLD_MAN_IDS, line: "Excellent. I think this little tunnel will lead us there...", at: STAGE_COLONY, read: startColonyBattle }, // t2925
+    { npc: HERMAN_NPC_ID, line: "Reward? Well...", at: STAGE_INSIDE, shown: (player) => quest.setStage(player, STAGE_JOBS) }, // t3297: 70
+    { npc: HERMAN_NPC_ID, line: "In the Wizards' Guild in Yanille,", at: STAGE_JOBS_DONE, shown: (player) => quest.setStage(player, STAGE_ARMY) }, // t4149: 90
+    { // t4315: 95
+      npc: FRUMSCONE_NPC_ID, line: "Now, you mustn't breathe a word of this", at: STAGE_ARMY,
+      shown(player) {
+        setFlag(player, FRUMSCONE_TOLD_ATTRIBUTE);
+        sendStage(player);
+      },
+    },
+    { npc: FRUMSCONE_NPC_ID, line: "Excellent. His name's Malignius Mortifer.", at: STAGE_ARMY, shown: (player) => quest.setStage(player, STAGE_MALIGNIUS) }, // t4327: 100
+    { // t4421: 110
+      npc: MALIGNIUS_NPC_ID, line: "Firstly, I need 7 bones", at: STAGE_MALIGNIUS,
+      shown(player) {
+        setFlag(player, MALIGNIUS_MET_ATTRIBUTE);
+        sendStage(player);
+      },
+    },
+    { npc: MALIGNIUS_NPC_ID, line: "You must go to the Crafting Guild", at: STAGE_MALIGNIUS, shown: (player) => sendStage(player) }, // t4427: 120
+    { // t4462: 130
+      npc: HELPFUL_MASTER_CRAFTER_ID, line: "Yeah, you just need a pot with a lid.", at: STAGE_MALIGNIUS,
+      shown(player) {
+        setFlag(player, CRAFTER_TOLD_ATTRIBUTE);
+        quest.setStage(player, STAGE_CRAFTER);
+      },
+    },
+    { npc: HERMAN_NPC_ID, line: "You can talk about that later!", at: STAGE_SEEDS, shown: (player) => sendStage(player, 150) }, // t4595
+  ];
+
+  /** A line's event comes as the talk is built, often several lines ahead of the chatbox, so the step waits for the line. */
+  function awaitRecordedLine(event) {
+    const { player, npcId, text } = event;
+    const step = RECORDED_LINES.find(({ npc, line }) => text.startsWith(line) && (npc === npcId || npc.has?.(npcId)));
+    if (!step) return;
+    const once = (run) => run && (() => { if (quest.getStage(player) === step.at) run(player); });
+    event.before = once(step.shown);
+    event.after = once(step.read);
+  }
+
   function handleLine(event) {
     const { player, npcId, text } = event;
     if (typeof text !== "string") return;
@@ -781,27 +863,7 @@ module.exports = function registerSwanSongQuest(api) {
       return;
     }
     fillPlaceholders(event, player, npcId);
-    const stage = quest.getStage(player);
-
-    if (npcId === HERMAN_NPC_ID) {
-      if (stage === 0 && text === "Yes, that's right. And do watch out for the sea trolls!") {
-        if (!meetsRequirements(player)) {
-          notifySkillRequirements(player);
-          return;
-        }
-        quest.setStage(player, STAGE_STARTED);
-        return;
-      }
-      if (stage === STAGE_INSIDE && text === "Yes, yes... now please excuse us.") {
-        quest.setStage(player, STAGE_JOBS);
-        return;
-      }
-      if (stage === STAGE_JOBS_DONE && text === "Yes, please hurry!") {
-        quest.setStage(player, STAGE_ARMY);
-        return;
-      }
-      return;
-    }
+    awaitRecordedLine(event);
 
     if (npcId === FRANKLIN_NPC_ID) {
       // Without a tinderbox he is met as he gives one (0s9YAn), so a chat closed before that keeps the offer.
@@ -812,32 +874,6 @@ module.exports = function registerSwanSongQuest(api) {
     if (npcId === ARNOLD_NPC_ID) {
       // Without a net he is met as he gives one (49LcQc), so a chat closed before that keeps the offer.
       if (text.includes("You go catch 5 fresh monkfish") && held(player, SMALL_FISHING_NET_ITEM_ID)) setFlag(player, ARNOLD_MET_ATTRIBUTE);
-      return;
-    }
-
-    if (npcId === MALIGNIUS_NPC_ID) {
-      if (text.startsWith("Firstly, I need 7 bones")) setFlag(player, MALIGNIUS_MET_ATTRIBUTE);
-      return;
-    }
-
-    if (MASTER_CRAFTER_IDS.has(npcId)) {
-      if (
-        npcId === HELPFUL_MASTER_CRAFTER_ID &&
-        text === "Yeah, yeah. You need to chill out more, dude."
-      ) {
-        setFlag(player, CRAFTER_TOLD_ATTRIBUTE);
-        if (stage === STAGE_MALIGNIUS) quest.setStage(player, STAGE_CRAFTER);
-      }
-      return;
-    }
-
-    if (!WISE_OLD_MAN_IDS.has(npcId)) return;
-    if (stage === STAGE_STARTED && text === "Right, 5 Blood runes, 10 Lava runes and 10 Mist runes.") {
-      quest.setStage(player, STAGE_RUNES_WANTED);
-      return;
-    }
-    if (stage === STAGE_COLONY && text === "Excellent. I think this little tunnel will lead us there...") {
-      startColonyBattle(player);
     }
   }
 
@@ -850,19 +886,6 @@ module.exports = function registerSwanSongQuest(api) {
     }
     if (stepId === "H3mchg" || stepId === "QvhCb6") {
       handInMonkfish(player);
-      return;
-    }
-    if (stepId === "BzJxEc") {
-      spawnFishingTroll(player, SEA_TROLL_65_NPC_ID);
-      return;
-    }
-    if (stepId === "5blqR_") {
-      spawnFishingTroll(player, SEA_TROLL_87_NPC_ID);
-      return;
-    }
-    if (stepId === "ELjkDo") {
-      spawnFishingTroll(player, SEA_TROLL_101_NPC_ID);
-      return;
     }
   }
 
@@ -882,7 +905,6 @@ module.exports = function registerSwanSongQuest(api) {
       case "HgNl4Z":
       case "W04stv":
 
-      case "evQhgd":
       case "nhBFeR":
         event.handled = true;
         return;
@@ -907,17 +929,16 @@ module.exports = function registerSwanSongQuest(api) {
 
       // The Wise Old Man's teleports, sent as the varbit values live sends
       // them (the cache hides him at 60 and 190, shows him at 65).
-      case "NOSOn4": // He teleports in, in Herman's office.
+      case "NOSOn4": // He teleports in, in Herman's office (t3294).
         event.handled = true;
-        player.getPacketSender().sendVarbit(VARBIT_SWAN_SONG, 65);
+        sendStage(player, 65);
         return;
-      case "U_qTlY": // He teleports away after the colony entry.
+      case "U_qTlY": // He teleports away after the colony entry: gone since the entry's 60.
         event.handled = true;
-        player.getPacketSender().sendVarbit(VARBIT_SWAN_SONG, 60);
         return;
-      case "L-Xlyw": // He teleports away after his farewell.
+      case "L-Xlyw": // He teleports away after his farewell (t4986).
         event.handled = true;
-        player.getPacketSender().sendVarbit(VARBIT_SWAN_SONG, 190);
+        sendStage(player, 190);
         return;
 
       case "wRvY4K": // The Wise Old Man teleports away (runes handed over, first meeting).
@@ -967,7 +988,7 @@ module.exports = function registerSwanSongQuest(api) {
           if (taken > 0) {
             player.getInventory().deleteNumber(BONES_ITEM_ID, taken);
             setFlag(player, BONES_GIVEN_ATTRIBUTE, flag(player, BONES_GIVEN_ATTRIBUTE) + taken);
-            player.getPacketSender().sendVarbit(VARBIT_SWAN_SONG, nativeStage(quest.getStage(player), player));
+            sendCounts(player);
           }
         }
         return;
@@ -1010,11 +1031,16 @@ module.exports = function registerSwanSongQuest(api) {
         Cinema.queen(player, QUEEN_SHORE_TILE);
         return;
 
+      case "evQhgd": // 25000 Coins: the varbit, the quest points and the coins (t5001), the scroll two lines later (t5003).
+        event.handled = true;
+        if (npcId === HERMAN_NPC_ID) quest.complete(player, { scroll: false, announce: false });
+        return;
+
       case "RV_XI6": // Congratulations! Quest complete!
         if (npcId !== HERMAN_NPC_ID) return;
         event.handled = true;
         event.end = true;
-        if (!quest.isComplete(player)) quest.complete(player);
+        quest.announceCompletion(player);
         return;
 
       case "u8lbvG": // "Continues below": the bone hand-in dialogue.
@@ -1167,61 +1193,63 @@ module.exports = function registerSwanSongQuest(api) {
     }
   }
 
-  /** Net on the quest's fishing spot: fresh monkfish one per click, trolls at 1/3/4. */
+  /** Net on the quest's fishing spot. */
   function handleFishingSpot(event) {
-    const { player, npcId, clickType, definition } = event;
+    const { npc, npcId, clickType, definition } = event;
     if (npcId !== FISHING_SPOT_NPC_ID) return false;
     if (definition?.getActions?.()[clickType - 1] !== "Net") return false;
-    return netFreshMonkfish(event);
+    return netFreshMonkfish(event, npc.getLocation());
   }
 
-  function netFreshMonkfish(event) {
+  const catchingForArnold = (player) => quest.getStage(player) === STAGE_JOBS && flag(player, ARNOLD_MET_ATTRIBUTE) > 0;
+
+  function netFreshMonkfish(event, spot) {
     const { player } = event;
-    if (quest.getStage(player) !== STAGE_JOBS || !flag(player, ARNOLD_MET_ATTRIBUTE)) return false;
-    if (!held(player, SMALL_FISHING_NET_ITEM_ID)) {
-      event.handled = true;
-      player.sendMessage("You don't have the right tool to fish there.");
-      return true;
-    }
-    // Wiki: level 62 Fishing to catch fresh monkfish, boosts counting.
-    if (player.getSkillManager().getCurrentLevel(Skill.FISHING) < FRESH_MONKFISH_LEVEL) {
-      event.handled = true;
-      player.sendMessage(`You need a Fishing level of at least ${FRESH_MONKFISH_LEVEL} to do this.`);
-      return true;
-    }
+    if (!catchingForArnold(player)) return false;
     event.handled = true;
-    catchFreshMonkfish(player);
+    Netting.start(player, spot);
     return true;
   }
 
-  function catchFreshMonkfish(player) {
-    if (player.getInventory().getFreeSlots() === 0) {
-      player.sendMessage("You don't have enough inventory space.");
+  /** Whether the player can cast out their net; they are told why not. */
+  function mayNet(player) {
+    if (!catchingForArnold(player)) return false;
+    let refusal = null;
+    if (!held(player, SMALL_FISHING_NET_ITEM_ID)) refusal = "You don't have the right tool to fish there.";
+    // Wiki: level 62 Fishing to catch fresh monkfish, boosts counting.
+    else if (player.getSkillManager().getCurrentLevel(Skill.FISHING) < FRESH_MONKFISH_LEVEL) {
+      refusal = `You need a Fishing level of at least ${FRESH_MONKFISH_LEVEL} to do this.`;
+    } else if (player.getInventory().getFreeSlots() === 0) refusal = "You don't have enough inventory space.";
+    if (refusal) player.sendMessage(refusal);
+    return !refusal;
+  }
+
+  /** What a cast brought up: the troll that is due, or a fish. */
+  function landed(player, spot) {
+    if (FISHING_TROLL.has(player)) return;
+    const beaten = fishingTrollsBeaten(player);
+    if (beaten < fishingTrollsDue(player)) {
+      attractTroll(player, FISHING_TROLLS[beaten], spot);
       return;
     }
     player.getInventory().adds(FRESH_MONKFISH_ITEM_ID, 1);
-    player.performAnimation(new Animation(FISHING_ANIMATION_ID));
-    player.sendMessage("You catch a fresh monkfish.");
+    Netting.spam(player, "You catch a fresh monkfish.");
     player.getSkillManager().addExperiences(Skill.FISHING, FRESH_MONKFISH_XP);
+    setFlag(player, FISHING_TROLLS_BEATEN_ATTRIBUTE, beaten); // before the count that makes the next one due
     setFlag(player, CATCH_COUNT_ATTRIBUTE, flag(player, CATCH_COUNT_ATTRIBUTE) + 1);
-    play(player, WISE_OLD_MAN_CHATHEAD, "helping-arnold-while-fishing");
+    sendCounts(player);
   }
 
-  function spawnFishingTroll(player, npcId) {
-    const location = player.getLocation();
-    const npc = api.spawnNpc({
-      id: npcId,
-      x: location.getX() + 1,
-      y: location.getY(),
-      z: location.getZ(),
-      wanderRadius: 2,
-      owner: player,
-      ownerOnly: true,
-    });
+  /** It comes up where the net went in, over water the map blocks, and is on the player a tick later. */
+  function attractTroll(player, { id, message }, spot) {
+    const npc = api.spawnNpc({ id, x: spot.getX(), y: spot.getY(), z: spot.getZ(), wanderRadius: 2, owner: player, ownerOnly: true });
     if (!npc) return;
-    const tracked = FISHING_TROLLS.get(player) ?? [];
-    tracked.push(npc);
-    FISHING_TROLLS.set(player, tracked);
+    FISHING_TROLL.set(player, npc);
+    player.sendMessage(message);
+    Netting.knockBack(player, spot);
+    npc.setFlag(OVER_WATER);
+    npc.getCombat().attack(player);
+    TaskManager.submit(new CountdownTask({}, 2, () => npc.removeFlag(OVER_WATER)));
   }
 
   // ==========================================================================
@@ -1241,7 +1269,7 @@ module.exports = function registerSwanSongQuest(api) {
     }
 
     if (objectId === FISHING_SPOT_OBJECT_ID) {
-      if (clickType === 1) netFreshMonkfish(event);
+      if (clickType === 1) netFreshMonkfish(event, new Location(location.x, location.y, location.z));
       return;
     }
 
@@ -1315,17 +1343,24 @@ module.exports = function registerSwanSongQuest(api) {
   // ==========================================================================
 
   /**
-   * What the client is sent for a saved stage: what the player does next, as Quest Helper's steps have it (SwanSong.java).
-   * The cache agrees where it can: the colony's Wise Old Man (3365) is there at 65-150 and 180 and gone at 160-170, for the
-   * queen. Recording 976020 (rev 243, members world 519) confirms 60, 65 and 190 (as quoted in the review of PR #10636;
-   * transcript not available to us); the other values are not checked against it.
+   * What the client is sent for a saved stage, also at login: every value as recorded (RSProx 20261226T164607-dc3eca5), with
+   * those in between in RECORDED_LINES. The cache has the colony's Wise Old Man (3365) gone at 95 and 100, when Herman says
+   * "He said he'd be back in a minute" (Wiki), and at 160-170, for the queen.
    */
   function nativeStage(stage, player) {
     if (stage >= STAGE_COMPLETE) return 200;
     switch (stage) {
-      case STAGE_BATTLE: return flag(player, TROLLS_LEFT_ATTRIBUTE) > 0 ? 50 : 55; // beat the trolls, then go in to Herman
+      case STAGE_STARTED: return flag(player, TALES_OWED_ATTRIBUTE) ? 5 : 10; // the Wise Old Man once the tales are told
+      case STAGE_RUNES_WANTED: return 20;
+      case STAGE_BATTLE:
+        if (flag(player, TROLLS_LEFT_ATTRIBUTE) <= 0) return 55; // in to Herman
+        return Trolls.has(player) ? 50 : 40; // the trolls, once the Wise Old Man hears them
+      case STAGE_INSIDE: return 60; // Herman, in his office
       case STAGE_JOBS: return 70; // Franklin's and Arnold's jobs
-      case STAGE_MALIGNIUS: return flag(player, BONES_GIVEN_ATTRIBUTE) >= 7 ? 120 : 110; // the crafter once he has his bones
+      case STAGE_ARMY: return flag(player, FRUMSCONE_TOLD_ATTRIBUTE) ? 95 : 90; // he has told of the necromancer
+      case STAGE_MALIGNIUS:
+        if (flag(player, BONES_GIVEN_ATTRIBUTE) >= 7) return 120; // the crafter once he has his bones
+        return flag(player, MALIGNIUS_MET_ATTRIBUTE) ? 110 : 100;
       case STAGE_CRAFTER: return 130; // bring the airtight pot
       case STAGE_SEEDS: return 140; // back to Herman
       case STAGE_QUEEN: return 170; // kill the queen
@@ -1334,41 +1369,101 @@ module.exports = function registerSwanSongQuest(api) {
     }
   }
 
-  function startColonyBattle(player) {
-    if (quest.getStage(player) !== STAGE_COLONY) return;
-    setFlag(player, TROLLS_LEFT_ATTRIBUTE, BATTLE_TILES.length); // the stage's varbit is read from it
-    setFlag(player, WOM_CASTS_LEFT_ATTRIBUTE, WOM_CASTS_AT_START);
-    quest.setStage(player, STAGE_BATTLE);
-    spawnBattleTrolls(player, BATTLE_TILES.length);
-    ensureBattleWom(player);
-  }
-
-  function spawnBattleTrolls(player, count) {
-    const spawns = [];
-    for (let index = 0; index < Math.min(count, BATTLE_TILES.length); index++) {
-      const tile = BATTLE_TILES[index];
-      const npc = api.spawnNpc({
-        id: SEA_TROLL_BATTLE_NPC_ID,
-        x: tile.x,
-        y: tile.y,
-        z: tile.z,
-        wanderRadius: 0,
-        owner: player,
-        ownerOnly: true,
-      });
-      if (npc) spawns.push(npc);
-    }
-    BATTLE_TROLLS.set(player, spawns);
-  }
-
-  function ensureBattleTrolls(player) {
-    const left = flag(player, TROLLS_LEFT_ATTRIBUTE);
-    if (left <= 0 || BATTLE_TROLLS.has(player)) return;
-    spawnBattleTrolls(player, left);
+  function sendStage(player, value = nativeStage(quest.getStage(player), player)) {
+    player.getPacketSender().sendVarbit(VARBIT_SWAN_SONG, value);
   }
 
   /**
-   * The Wise Old Man in the eight-troll battle: he casts Saradomin Strike at the trolls (Wiki; recording 976020 ticks
+   * swansong_colony, recorded (RSProx 20261226T164607-dc3eca5): 1 from the way in through the tunnel (t2928, t4562) to a
+   * teleport out (t4179), 2 from the Wise Old Man's last line in the battle (t4789) until the player is back from the dead
+   * queen (t4948), and 0 in the colony after that. On live 1 and 2 are its own copies of the colony; ours goes by the tile.
+   * Ours, not recorded: 0 in the colony before the battle, and 1 for a login inside and for one who has left the queen alive.
+   */
+  function colonyValue(player) {
+    const stage = quest.getStage(player);
+    if (stage < STAGE_BATTLE || stage > STAGE_QUEEN_DEAD) return 0;
+    if (Cinema.Scenes.get(player)) return player.getPacketSender().getVarbit(VARBIT_SWAN_SONG) === NATIVE_FINAL_CUTSCENE ? 1 : 2;
+    if (stage === STAGE_QUEEN_DEAD) return 0;
+    const at = player.getLocation(), x = at.getX(), y = at.getY();
+    return PAST_THE_TUNNEL.some(([minX, maxX, minY, maxY]) => x >= minX && x <= maxX && y >= minY && y <= maxY) ? 1 : 0;
+  }
+
+  function sendColony({ player }) {
+    const value = colonyValue(player), packets = player.getPacketSender();
+    if (packets.getVarbit(VARBIT_COLONY) !== value) packets.sendVarbit(VARBIT_COLONY, value);
+  }
+
+  /** He leads the way: the talk over, the player crawls after him, and the trolls come when they are through. */
+  function startColonyBattle(player) {
+    setFlag(player, TROLLS_LEFT_ATTRIBUTE, Trolls.TROLLS); // the stage's varbit is read from it
+    setFlag(player, WOM_CASTS_LEFT_ATTRIBUTE, WOM_CASTS_AT_START);
+    quest.setStage(player, STAGE_BATTLE);
+    const from = tileOf(player), [[x, y]] = TUNNEL;
+    let walks = 0;
+    TaskManager.submit(new (class extends Task {
+      execute() {
+        if (!player.isRegistered()) return void this.stop();
+        if (walks === 0) {
+          if (player.getDialogueManager().getCurrent()) return;
+          // One who has gone elsewhere takes the tunnel in their own time.
+          if (!maySetOff(player, { from })) return void this.stop();
+          PathFinder.calculateWalkRoute(player, x, y);
+        }
+        const at = player.getLocation();
+        if (at.getX() === x && at.getY() === y) {
+          this.stop();
+          if (!player.busy()) crawlThrough(player);
+        } else if (++walks > TUNNEL_WALK_TICKS) this.stop();
+      }
+    })(1, player.getIndex()));
+  }
+
+  const crawlThrough = (player) => ObstacleRunner.run({ player }, [...hole(...TUNNEL), { walk: PAST_TUNNEL }], { busyVarbit: true, agility: true });
+
+  /** The battle begins for a player in the yard who has trolls to beat, once they are on their feet there. */
+  function awaitBattle(player) {
+    if (!battleActive(player) || Trolls.has(player) || AWAITED.has(player)) return;
+    AWAITED.add(player);
+    TaskManager.submit(new (class extends Task {
+      execute() {
+        const waits = player.isRegistered() && battleActive(player) && !Trolls.has(player) && inYard(player);
+        if (waits && (ObstacleRunner.isBusy(player) || player.busy())) return;
+        this.stop();
+        AWAITED.delete(player);
+        if (waits) openBattle(player);
+      }
+    })(1, {}));
+  }
+
+  function openBattle(player) {
+    // A save from when there were eight of them, and all at once.
+    setFlag(player, TROLLS_LEFT_ATTRIBUTE, Math.min(flag(player, TROLLS_LEFT_ATTRIBUTE), Trolls.TROLLS));
+    const man = ensureBattleWom(player);
+    if (!man) return;
+    Trolls.open(player, {
+      count: flag(player, TROLLS_LEFT_ATTRIBUTE),
+      warn: () => {
+        const [{ text }] = variantSteps(AMBUSH_VARIANT);
+        man.forceChat(text);
+        player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new NpcDialogue(0, WISE_AMBUSH_NPC_ID, text)));
+        sendStage(player); // t2948: 50
+      },
+      broken: () => removeBattle(player),
+    });
+  }
+
+  function removeBattle(player) {
+    Trolls.remove(player);
+    removeBattleWom(player);
+  }
+
+  function inYard(player) {
+    const at = player.getLocation();
+    return at.getZ() === 0 && at.getX() >= YARD.minX && at.getX() <= YARD.maxX && at.getY() >= YARD.minY && at.getY() <= YARD.maxY;
+  }
+
+  /**
+   * The Wise Old Man in the sea trolls' battle: he casts Saradomin Strike at the trolls (Wiki; recording 976020 ticks
    * 1609-1669, every 5 ticks), a splash (graphic 85) costs no cast, and once ten have landed he is out of runes and
    * throws stones (Wiki, max hit 2; recording from tick 1674). He is an owner-only actor (swan_wom_ambush) beside the
    * player on the battle side of the fence, as recorded, and the shared multinpc by the tunnel (4300, the Wise Old Man
@@ -1397,7 +1492,7 @@ module.exports = function registerSwanSongQuest(api) {
   }
 
   function ensureBattleWom(player) {
-    if (BATTLE_WOM.has(player) || flag(player, TROLLS_LEFT_ATTRIBUTE) <= 0) return;
+    if (BATTLE_WOM.has(player)) return BATTLE_WOM.get(player);
     // A save from before he fought has no count: he starts with his ten (Wiki).
     if (player.getAttribute(WOM_CASTS_LEFT_ATTRIBUTE) == null) setFlag(player, WOM_CASTS_LEFT_ATTRIBUTE, WOM_CASTS_AT_START);
     const npc = api.spawnNpc({
@@ -1409,14 +1504,16 @@ module.exports = function registerSwanSongQuest(api) {
       owner: player,
       ownerOnly: true,
     });
-    if (!npc) return;
+    if (!npc) return null;
+    npc.setPositionToFace(new Location(WOM_TILE.x + 1, WOM_TILE.y, WOM_TILE.z));
     BATTLE_WOM.set(player, npc);
-    scheduleWomStrike(player, npc);
+    scheduleWomStrike(player, npc, Trolls.WARNS_AFTER + WOM_FIRST_CAST);
+    return npc;
   }
 
   /** One chain per Wise Old Man: a chain whose man has gone (a relog spawns a new one) ends instead of doubling up. */
-  function scheduleWomStrike(player, wom) {
-    TaskManager.submit(new CountdownTask(player, WOM_STRIKE_TICKS, () => womStrike(player, wom)));
+  function scheduleWomStrike(player, wom, ticks = WOM_STRIKE_TICKS) {
+    TaskManager.submit(new CountdownTask(player, ticks, () => womStrike(player, wom)));
   }
 
   function battleActive(player) {
@@ -1434,7 +1531,7 @@ module.exports = function registerSwanSongQuest(api) {
     const at = wom.getLocation();
     let target = null;
     let nearest = Infinity;
-    for (const troll of BATTLE_TROLLS.get(player) ?? []) {
+    for (const troll of Trolls.of(player)) {
       if (!troll.isRegistered?.() || troll.getHitpoints() <= 0) continue;
       const tile = troll.getLocation();
       const distance = Math.max(Math.abs(tile.getX() - at.getX()), Math.abs(tile.getY() - at.getY()));
@@ -1443,56 +1540,68 @@ module.exports = function registerSwanSongQuest(api) {
         target = troll;
       }
     }
-    if (target) {
-      wom.setPositionToFace?.(target.getLocation());
-      const casts = flag(player, WOM_CASTS_LEFT_ATTRIBUTE);
-      if (casts > 0) {
-        wom.performAnimation(new Animation(WOM_CAST_ANIMATION_ID));
-        if (Math.random() < WOM_SPLASH_CHANCE) {
-          target.performGraphic?.(new Graphic(WOM_SPLASH_GRAPHIC_ID));
-        } else {
-          target.performGraphic?.(new Graphic(WOM_STRIKE_GRAPHIC_ID));
-          strikeTroll(target, 1 + Math.floor(Math.random() * WOM_STRIKE_MAX_HIT));
-          setFlag(player, WOM_CASTS_LEFT_ATTRIBUTE, casts - 1);
-          if (casts === 1) {
-            const line = variantSteps(OUT_OF_RUNES_VARIANT)[0]?.text;
-            if (line) wom.forceChat?.(line);
-            player.sendMessage(OUT_OF_RUNES_MESSAGE);
-          }
-        }
-      } else {
-        wom.performAnimation(new Animation(WOM_STONE_ANIMATION_ID));
-        wom.performGraphic?.(new Graphic(WOM_STONE_GRAPHIC_ID));
-        strikeTroll(target, Math.floor(Math.random() * (WOM_STONE_MAX_HIT + 1)));
-      }
-    }
+    if (target) womAttack(player, wom, target);
     scheduleWomStrike(player, wom);
   }
 
-  function strikeTroll(troll, amount) {
-    const max = troll.getMaxHitpoints?.() ?? 100;
-    const hitpoints = Math.max(0, troll.getHitpoints() - amount);
-    troll.showHitsplat?.(amount, amount > 0 ? DAMAGE_SPLAT : BLOCK_SPLAT, { current: hitpoints, max });
-    troll.setHitpoints(hitpoints);
+  function womAttack(player, wom, target) {
+    const sender = player.getPacketSender(), at = wom.getLocation(), casts = flag(player, WOM_CASTS_LEFT_ATTRIBUTE);
+    const sound = (id) => sender.sendAreaSound(id, at.getX(), at.getY(), at.getZ(), 1, 0, WOM_SOUND_RADIUS);
+    wom.setPositionToFace(target.getLocation());
+    if (casts <= 0) {
+      const { anim, gfx, delay, projectile: flight } = WOM_STONE;
+      wom.performAnimation(new Animation(anim, delay));
+      wom.performGraphic(Graphic.delayed(gfx, delay));
+      const to = target.getLocation(), ends = flight.endBase + flight.endPerTile * at.getDistance(to);
+      target.performAnimation(new Animation(target.getBlockAnim(), ends));
+      sender.sendProjectile(at, to, 0, ends, flight.id, flight.startHeight, flight.endHeight, target, flight.start, flight.angle, flight.progress, null);
+      sound(WOM_STONE.sound);
+      strikeTroll(player, target, Math.floor(Math.random() * (WOM_STONE_MAX_HIT + 1)));
+      return;
+    }
+    const splashes = Math.random() < WOM_SPLASH_CHANCE, { gfx, delay, height, sound: heard } = splashes ? WOM_SPLASH : WOM_STRIKE;
+    wom.performAnimation(new Animation(WOM_CAST_ANIMATION_ID));
+    target.performGraphic(Graphic.delayed(gfx, delay, height));
+    sound(heard);
+    if (splashes) return;
+    strikeTroll(player, target, 1 + Math.floor(Math.random() * WOM_STRIKE_MAX_HIT));
+    setFlag(player, WOM_CASTS_LEFT_ATTRIBUTE, casts - 1);
+    if (casts > 1) return;
+    wom.forceChat(variantSteps(OUT_OF_RUNES_VARIANT)[0].text);
+    player.sendMessage(OUT_OF_RUNES_MESSAGE);
   }
 
-  /** A battle troll's death, whoever killed it (the Wise Old Man's kills have no player killer), counted once. */
-  function handleTrollDeath({ npc, npcId }) {
-    if (npcId !== SEA_TROLL_BATTLE_NPC_ID || COUNTED_TROLLS.has(npc)) return;
+  /** The player hears the troll take it, as when they strike it themselves (recorded). */
+  function strikeTroll(player, troll, amount) {
+    TaskManager.submit(new CountdownTask({}, WOM_HIT_AFTER, () => {
+      if (!troll.isRegistered() || troll.getHitpoints() <= 0) return;
+      const hitpoints = Math.max(0, troll.getHitpoints() - amount);
+      troll.showHitsplat(amount, amount > 0 ? DAMAGE_SPLAT : BLOCK_SPLAT, { current: hitpoints, max: troll.getMaxHitpoints() });
+      NpcCombatSounds.hit(troll, player);
+      troll.setHitpoints(hitpoints);
+    }));
+  }
+
+  /** The death of one of a player's trolls, whoever killed it (the Wise Old Man's kills have no player killer). */
+  function handleTrollDeath({ npc }) {
     const player = npc?.getOwner?.();
-    if (!player || quest.getStage(player) !== STAGE_BATTLE) return;
-    const spawns = BATTLE_TROLLS.get(player) ?? [];
-    const index = spawns.indexOf(npc);
-    if (index === -1) return;
-    COUNTED_TROLLS.add(npc);
-    spawns.splice(index, 1);
-    const left = Math.max(0, flag(player, TROLLS_LEFT_ATTRIBUTE) - 1);
+    if (!player) return;
+    if (FISHING_TROLL.get(player) === npc) {
+      FISHING_TROLL.delete(player);
+      setFlag(player, FISHING_TROLLS_BEATEN_ATTRIBUTE, fishingTrollsBeaten(player) + 1);
+      sendCounts(player);
+      return;
+    }
+    if (!Trolls.fell(player, npc) || !battleActive(player)) return;
+    const left = flag(player, TROLLS_LEFT_ATTRIBUTE) - 1;
     setFlag(player, TROLLS_LEFT_ATTRIBUTE, left);
-    if (left > 0) return;
-    for (const other of spawns) api.removeNpc(other);
-    BATTLE_TROLLS.delete(player);
-    removeBattleWom(player);
-    player.getPacketSender().sendVarbit(VARBIT_SWAN_SONG, nativeStage(STAGE_BATTLE, player));
+    sendCounts(player);
+    if (left > 0) {
+      Trolls.next(player, left);
+      return;
+    }
+    sendStage(player);
+    player.forceChat(variantSteps(TROLLS_BEATEN_VARIANT)[0].player);
   }
 
   /** The final battle's cutscene. The queen is next from its start, so one who leaves it early finds her step at Herman's. */
@@ -1508,19 +1617,6 @@ module.exports = function registerSwanSongQuest(api) {
     });
   }
 
-  function handleNpcDeath(event) {
-    // The battle trolls are counted by handleTrollDeath, which also sees the Wise Old Man's kills.
-    const killer = event?.killer?.isPlayer?.() ? event.killer : null;
-    const player = killer ?? event?.npc?.getOwner?.() ?? null;
-    if (!player) return;
-
-    const fishing = FISHING_TROLLS.get(player);
-    if (fishing) {
-      const index = fishing.indexOf(event.npc);
-      if (index !== -1) fishing.splice(index, 1);
-    }
-  }
-
   // ==========================================================================
   // Zones, login and logout
   // ==========================================================================
@@ -1530,29 +1626,24 @@ module.exports = function registerSwanSongQuest(api) {
     if (flag(player, TROLLS_LEFT_ATTRIBUTE) > 0) return;
     if (flag(player, ENTERED_COLONY_ATTRIBUTE)) return;
     setFlag(player, ENTERED_COLONY_ATTRIBUTE);
-    quest.setStage(player, STAGE_INSIDE);
-    // Recorded (976020 tick 1917, as quoted in the review): 60, the Wise Old Man gone, as his line about Herman opens.
-    player.getPacketSender().sendVarbit(VARBIT_SWAN_SONG, 60);
+    removeBattle(player); // the Wise Old Man goes in with them
+    quest.setStage(player, STAGE_INSIDE); // t3271: 60, the tick before his line about Herman
     play(player, WISE_OLD_MAN_CHATHEAD, "inside-the-colony-after-entering-the-colony");
   }
 
   function removeTracked(player) {
-    for (const npc of BATTLE_TROLLS.get(player) ?? []) api.removeNpc(npc);
-    BATTLE_TROLLS.delete(player);
-    removeBattleWom(player);
-    for (const npc of FISHING_TROLLS.get(player) ?? []) api.removeNpc(npc);
-    FISHING_TROLLS.delete(player);
+    removeBattle(player);
+    const troll = FISHING_TROLL.get(player);
+    if (troll) api.removeNpc(troll);
+    FISHING_TROLL.delete(player);
   }
 
   function handleLogin({ player }) {
     refreshQuestList(player);
     sendJobs(player);
-    const stage = quest.getStage(player);
-    if (stage === STAGE_BATTLE) {
-      ensureBattleTrolls(player);
-      ensureBattleWom(player);
-    }
-    if (stage === STAGE_INSIDE) player.getPacketSender().sendVarbit(VARBIT_SWAN_SONG, 60);
+    sendCounts(player);
+    if (inYard(player)) awaitBattle(player);
+    sendColony({ player });
   }
 
   function handleLogout({ player }) {
@@ -1715,10 +1806,12 @@ module.exports = function registerSwanSongQuest(api) {
   api.persistAttribute(ARNOLD_MET_ATTRIBUTE);
   api.persistAttribute(MONKFISH_GIVEN_ATTRIBUTE);
   api.persistAttribute(CATCH_COUNT_ATTRIBUTE);
+  api.persistAttribute(FISHING_TROLLS_BEATEN_ATTRIBUTE);
   api.persistAttribute(MALIGNIUS_MET_ATTRIBUTE);
   api.persistAttribute(BONES_GIVEN_ATTRIBUTE);
   api.persistAttribute(CRAFTER_TOLD_ATTRIBUTE);
-  api.persistAttribute(FRUMSCONE_DECLINED_ATTRIBUTE);
+  api.persistAttribute(FRUMSCONE_TOLD_ATTRIBUTE);
+  api.persistAttribute(TALES_OWED_ATTRIBUTE);
   api.persistAttribute(ENTERED_COLONY_ATTRIBUTE);
   api.persistAttribute(TROLLS_LEFT_ATTRIBUTE);
   api.persistAttribute(WOM_CASTS_LEFT_ATTRIBUTE);
@@ -1766,13 +1859,14 @@ module.exports = function registerSwanSongQuest(api) {
   api.onItemOnObject(handleDepositBoxItem, { before: true });
   api.onItemOnNpc(handleItemOnNpc);
   api.onNpcInteraction("Fishing spot", { Net: handleFishingSpot });
-  api.onNpcDeath(handleNpcDeath);
   api.onNpcDeathAnimation(handleTrollDeath);
   api.onObjectInteraction(handleObjectInteraction);
   api.onBeforeNpcInteraction(handleArnoldServices);
   api.onBeforeObjectInteraction(handleColonyServicesObject);
   api.onCustomEvent("npc:added", configureTunnelWom);
   api.onZoneEnter(COLONY_ZONE, handleZoneEnter);
+  api.onZoneEnter(YARD, ({ player }) => awaitBattle(player));
+  api.onPlayerProcess(sendColony);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
 };

@@ -1,0 +1,8 @@
+{
+  "item": "Account types & game modes/Ironman",
+  "note": "2026-12-27, branch fix/skully-ironman-talk: Skully gives an Ironman the Ironman conversation, and its payment unlocks loot keys. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/items/LootKeys.plugin.js",
+    "server/tests/skully-ironman-talk.test.cjs"
+  ]
+}

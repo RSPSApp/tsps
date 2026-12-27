@@ -8,7 +8,7 @@
 // row's fight, and digging again once it is beaten gives the next clue. The device is kept.
 const Runtime = require("./Runtime.TreasureTrails");
 const Dialogue = require("./Dialogue.TreasureTrails");
-const { playDig } = require("./Dig.TreasureTrails");
+const { attachDig, isDig, playDig } = require("./Dig.TreasureTrails");
 const League = require("./LeagueAreas.TreasureTrails");
 // The beginner device's bands and Feel lines are the master device's too (Wiki "Treasure Trails/Guide/Hot
 // Cold", rsprox 236/3931).
@@ -171,8 +171,7 @@ function feel(event, random = Math.random) {
 }
 
 function dig(event) {
-  const I = core.ItemIdentifiers;
-  if (event.allow === false || !/\bdig\b/i.test(String(event.option)) || ![I.SPADE, I.EASTFLOOR_SPADE].includes(event.itemId)) return;
+  if (!isDig(core, event)) return;
   const { player } = event;
   const trail = masterTrails(player).find(entry => {
     const target = entry.state.hotcold != null && Runtime.data(entry.tier).byRow.get(entry.state.hotcold);
@@ -180,7 +179,7 @@ function dig(event) {
   });
   if (!trail) return;
   event.allow = false;
-  playDig(core, player);
+  playDig(core, event);
   const target = Runtime.data(trail.tier).byRow.get(trail.state.hotcold);
   // Wiki: the dig summons the target's fight; dig again once it is beaten.
   if (target.encounter && trail.state.defeated !== true) {
@@ -197,7 +196,7 @@ module.exports = function attachHotCold(pluginApi) {
   core = api.core;
   api.onBeforeNpcInteraction(talk);
   api.onItemAction("Strange device", { Feel: feel });
-  api.onCanUseItem(dig);
+  attachDig(api, dig);
 };
 
 Object.assign(module.exports, { talk, feel, dig, DIG_SQUARE, INACTIVE, HURTS, COOLS });

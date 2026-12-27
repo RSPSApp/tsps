@@ -282,6 +282,14 @@ test("Goblin Village soldiers shout only while fighting another NPC", (t) => {
   assert.ok(goblin.said.every((text) => lines.has(text)));
 });
 
+test("every green soldier has the five green lines, the thinly recorded 664 too", () => {
+  const green = entry("goblin_green_soldier_5");
+  assert.ok(green.lines.some((line) => line.text === "Stupid reddie!"));
+  assert.deepEqual(chatterById.get(664).lines, green.lines);
+  assert.deepEqual(chatterById.get(664).gap, green.gap);
+  assert.equal(chatterById.get(664).fighting, true, "still only in a fight");
+});
+
 test("an NPC with a fixed cycle says its lines in that order", (t) => {
   const expert = entry("ge_expert_herbs");
   assert.ok(expert.order, "the GE herb expert keeps a cycle in the captures");

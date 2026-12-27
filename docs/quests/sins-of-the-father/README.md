@@ -192,6 +192,29 @@ rsprox captures: the user's local 1000270 (rev 227, ticks 6281-6344), rsprox.net
   (`myq5_damien_fire_noop` 37994 before the fight, `myq5_damien_fire` 37995 during it; its
   Escape/Quick-escape options were never recorded and do nothing).
 
+## The laboratories' double door
+
+The door from the laboratories to the tunnels south of them (`myq3_lab_door_locked_l`/`_r`, 17911/17912 at
+3629-3630,9680), covered by `server/tests/sins-lab-door.test.cjs`. The opening is an entry of
+`server/plugins/objects/Doors.plugin.js`; who may open it is `server/plugins/quests/quests/Access.SinsOfTheFather.js`.
+
+- **Open:** the tick after the player reaches it, `inviswall` (38848) stands in both doorway tiles and the open leaves
+  (38098/38099) on the tiles north of them, with `door_open` (62), and the player steps across that same tick. Two
+  ticks later the door is back, without a sound. The clicked side always gets the `_l_open` leaf and the other one
+  `_r_open`. Across to the north the player turns back to face the door on the next tick; to the south they don't turn
+  (one northward crossing is recorded, 395 tick 23403). Recordings, all normal worlds with quest varbit 138: rsprox 241/900105 (revision 241) ticks 4008-4016 and
+  14947-14950; rsprox.net 395 (231) ticks 23338-23346, 23400-23404 (from the south) and 23423-23426; 1636 (226) ticks
+  4990-4996.
+- **Damaged:** "The door is damaged and can't be opened." in a messagebox, the tick after the player reaches it:
+  rsprox.net 101 (revision 227, Leagues V) ticks 23394-23402, at quest varbit 0. The Wiki (Meiyerditch Laboratories)
+  gives the turning point: "Access to the complete laboratory is granted after the player kills the mutated bloodveld",
+  which is varbit 64.
+- **Ours:** from the south it opens at every stage, so nobody is shut in. No recording is south of it before the quest.
+- **Ours:** the damaged text between the quest's start and the bloodveld's death. At stages 60-62 it follows Safalaan
+  saying he has fixed the doors; that it stays shut there is the Wiki's, the words are not recorded. The one recorded
+  click in that stretch, rsprox.net 102 (revision 227, Leagues V) tick 3093 at stage 60, settles nothing: his
+  "Indeed. Let's head in." had already started the scene's fade, and the click got no answer of its own.
+
 ## The laboratory's bookshelves
 
 `server/plugins/quests/quests/Lab.SinsOfTheFather.js`, covered by

@@ -608,8 +608,6 @@
   {"id":1351,"location":{"x":2795,"y":3161,"z":0},"amt":1,"respawn":100,"members":true,"description":"Brimhaven"},
   {"id":1351,"location":{"x":3368,"y":3238,"z":0},"amt":1,"respawn":100,"description":"UNDIFINED"},
   {"id":1351,"location":{"x":2970,"y":3376,"z":1},"amt":1,"respawn":100,"description":"Falador"},
-  {"id":1351,"location":{"x":3185,"y":3277,"z":0},"amt":1,"respawn":100,"description":"Lumbridge"},
-  {"id":1351,"location":{"x":3232,"y":3296,"z":0},"amt":1,"respawn":100,"description":"Lumbridge"},
   {"id":1351,"location":{"x":2678,"y":3731,"z":0},"amt":1,"respawn":100,"members":true,"description":"Rellekka"},
   {"id":1351,"location":{"x":2825,"y":3088,"z":0},"amt":1,"respawn":100,"members":true,"description":"Tai Bwo Wannai"},
   {"id":1351,"location":{"x":2826,"y":3083,"z":0},"amt":1,"respawn":100,"members":true,"description":"Tai Bwo Wannai"},

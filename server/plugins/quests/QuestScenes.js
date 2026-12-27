@@ -414,6 +414,20 @@ function createQuestScenes(api, { onEnd, recoveryAttribute, ownHold = false } = 
     mobile?.getMovementQueue().addCheckpoint(tileFor(mobile, target));
   }
 
+  /**
+   * The song of the player's scene from now on (`rules.musicTrack`): the session sends it with this tick's packets. It is
+   * not marked with setCurrentMusicTrack, or the session takes it for the song already playing and sends nothing. Silence
+   * is marked: the jingle that follows takes it to the client (PacketSender.sendJingle), and it goes out only once. Only
+   * in Area mode: in Shuffle and Single the jingle goes with the player's own song, which plays on after it.
+   */
+  function song(player, track) {
+    const { Music } = api.core;
+    const scene = scenes.get(player);
+    if (scene) scene.rules.musicTrack = track;
+    const mode = player.getAudioSettings?.()?.[Music.MODE_VARP] ?? Music.AREA_MODE;
+    if (track === Music.SILENCE_TRACK && mode === Music.AREA_MODE) player.getSession?.()?.setCurrentMusicTrack?.(track);
+  }
+
   /** Runs `callback` after `ticks`; keyed tasks die with their scene (or their player). */
   function later(key, ticks, callback) {
     let run = callback;
@@ -710,7 +724,7 @@ function createQuestScenes(api, { onEnd, recoveryAttribute, ownHold = false } = 
   api.onCustomEvent?.("gravestones:grave-location", graveAtExit);
 
   return {
-    CAMERA_RATES, later, cancel, fade, closeFade, controls, adopt, hold, face, camera, open, swap, get, actor, removeActor, loc, end,
+    CAMERA_RATES, song, later, cancel, fade, closeFade, controls, adopt, hold, face, camera, open, swap, get, actor, removeActor, loc, end,
     chatOpen, place, walk, toSource, tileFor, hideTabs, restoreTabs, prop,
   };
 }

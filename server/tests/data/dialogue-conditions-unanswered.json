@@ -360,11 +360,6 @@
     "If the player has items in Arno's Item Retrieval Service": 1
    }
   },
-  "Artur Hosidius": {
-   "scene": {
-    "If the player has lost Lunch by the Lancalliums:": 1
-   }
-  },
   "Assistant Marrow": {
    "items": {
     "If the player does not have the required logs": 1
@@ -4701,10 +4696,8 @@
     "If the player has not bought loot keys access yet:": 1,
     "If valuables were set to be dropped on the floor:": 1,
     "If valuables were set to be sent to loot keys:": 1,
-    "With 1 million coins in the inventory:": 1,
     "With at least one player kill in the wilderness:": 1,
-    "With no player kills in the wilderness:": 1,
-    "Without 1 million coins in the inventory:": 1
+    "With no player kills in the wilderness:": 1
    }
   },
   "Sleve McDichael": {

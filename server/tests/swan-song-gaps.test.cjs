@@ -4,8 +4,8 @@
 // (rev 243): fresh monkfish take level 62 Fishing and pay 1 XP (Wiki "Fresh
 // monkfish"), Arnold refuses bank/trade/collect and the colony poll booth and
 // deposit box refuse during the quest (transcript variants), the Wise Old Man
-// casts Saradomin Strike in the eight-troll battle (Wiki, recording) as the one
-// Wise Old Man his player sees, his kills count toward the eight, and he leaves
+// casts Saradomin Strike in the sea trolls' battle (Wiki, recording) as the one
+// Wise Old Man his player sees, his kills count toward the seven, and he leaves
 // (varbit 60, recorded) as his line asking for Herman opens; the Wave emote
 // stage direction is performed.
 const assert = require("node:assert/strict");
@@ -40,7 +40,7 @@ after(h.teardown);
 
 test("fresh monkfish need level 62 Fishing and pay 1 XP a catch", (t) => {
   const f = h.actor(t, {
-    at: [2311, 3693, 0], stage: 65, done: [],
+    at: [2312, 3696, 0], stage: 65, done: [],
     attributes: { "quest.swan_song.arnold-met": 1 },
     items: [NET],
   });
@@ -55,8 +55,12 @@ test("fresh monkfish need level 62 Fishing and pay 1 XP a catch", (t) => {
   assert.ok(f.messages.some((m) => m.text.includes("Fishing level of at least 62")), JSON.stringify(f.messages));
   skills.setMaxLevels(h.core.Skill.FISHING, 62);
   skills.setCurrentLevel(h.core.Skill.FISHING, 62, false);
-  const before = skills.getExperience(h.core.Skill.FISHING);
+  const before = skills.getExperience(h.core.Skill.FISHING), random = Math.random;
+  t.after(() => { Math.random = random; });
+  Math.random = () => 0; // the first cast brings something
+  h.tick(f);
   click();
+  h.ticks(f, 6);
   assert.equal(f.player.getInventory().getAmount(FRESH_MONKFISH), 1);
   assert.equal(skills.getExperience(h.core.Skill.FISHING) - before, 1);
 });
@@ -87,44 +91,48 @@ test("the colony deposit box and poll booth refuse during the quest, item uses i
   assert.ok(poll.some((line) => line.includes("That thing broken")), poll.join("\n"));
 });
 
-/** The battle at login, with the world's queued spawns in it; the player's own Wise Old Man and trolls. */
-function battle(t, at, attributes = { "quest.swan_song.trolls-left": 8, "quest.swan_song.wom-casts-left": 10 }) {
+/** The battle from login on, the Wise Old Man there; `own` gives the player's own NPCs of an id, those the world has queued too. */
+function battle(t, at, attributes = { "quest.swan_song.trolls-left": 7, "quest.swan_song.wom-casts-left": 10 }) {
   const f = h.actor(t, { at, stage: 40, done: [], attributes });
   PluginManager.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
   const { World } = h.core;
-  const queue = World.getAddNPCQueue();
-  while (queue.length) World.getNpcs().add(queue.shift());
-  const own = (id) => [...World.getNpcs()].filter((npc) => npc?.getId() === id && npc.getOwner() === f.player);
-  for (const npc of [...own(SEA_TROLL), ...own(WISE_AMBUSH)]) if (!f.npcs.includes(npc)) f.npcs.push(npc);
+  const own = (id) => {
+    const queue = World.getAddNPCQueue();
+    while (queue.length) World.getNpcs().add(queue.shift());
+    const found = [...World.getNpcs()].filter((npc) => npc?.getId() === id && npc.getOwner() === f.player);
+    for (const npc of found) if (!f.npcs.includes(npc)) f.npcs.push(npc);
+    return found;
+  };
+  if (attributes["quest.swan_song.trolls-left"] > 0) for (let i = 0; i < 5 && !own(WISE_AMBUSH).length; i++) h.tick(f);
   return { f, own };
 }
+const OPENING = 14; // ticks until the first troll is ashore and the player is free
 
-test("the Wise Old Man casts Saradomin Strike in the eight-troll battle", (t) => {
+test("the Wise Old Man casts Saradomin Strike in the sea trolls' battle", (t) => {
   const random = Math.random;
   t.after(() => { Math.random = random; });
   Math.random = () => 0.5; // his strikes land 10 each; stones would land 1
   const { f, own } = battle(t, [2344, 3656, 0]);
-  h.ticks(f, 12);
+  h.ticks(f, OPENING + 6);
   const trolls = own(SEA_TROLL);
   assert.ok(trolls.length > 0, "the battle trolls are back");
   assert.ok(trolls.some((npc) => npc.getHitpoints() < npc.getMaxHitpoints()), "a troll is hurt");
   assert.ok(f.player.getAttribute("quest.swan_song.wom-casts-left") < 10, "casts were spent");
 });
 
-test("trolls the Wise Old Man kills alone count toward the eight", (t) => {
+test("trolls the Wise Old Man kills alone count toward the seven", (t) => {
   const random = Math.random;
   t.after(() => { Math.random = random; });
   Math.random = () => 0.99; // no splash; each strike lands 45
   const { f, own } = battle(t, [2344, 3656, 0]);
   const left = () => f.player.getAttribute("quest.swan_song.trolls-left");
-  for (let i = 0; i < 100 && left() === 8; i++) h.tick(f);
-  assert.equal(left(), 7, "his kill counts, with no player killer");
-  // Those out of his reach (Ours, ten tiles from where he stands) die by other means; he finishes the rest.
-  for (const troll of own(SEA_TROLL)) {
-    const at = troll.getLocation();
-    if (Math.max(Math.abs(at.getX() - 2344), Math.abs(at.getY() - 3660)) > 8 && troll.getHitpoints() > 0) troll.setHitpoints(0);
+  for (let i = 0; i < 100 && left() === 7; i++) h.tick(f);
+  assert.equal(left(), 6, "his kill counts, with no player killer");
+  for (let i = 0; i < 300 && left() > 0; i++) {
+    f.player.setAttribute("quest.swan_song.wom-casts-left", 10); // more than his ten would take
+    h.tick(f);
+    own(SEA_TROLL);
   }
-  for (let i = 0; i < 300 && left() > 0; i++) h.tick(f);
   assert.equal(left(), 0, "his last kill ends the battle");
   const sent = f.calls.filter((c) => c.name === "sendVarbit" && c.args[0] === VARBIT_SWAN_SONG);
   assert.equal(sent.at(-1)?.args[1], 55, JSON.stringify(sent.map((c) => c.args[1])));
@@ -135,7 +143,7 @@ test("his fight is as recorded: a cast every 5 ticks, splashes cost none, then t
   const random = Math.random;
   t.after(() => { Math.random = random; });
   Math.random = () => 0; // a splash
-  const { f, own } = battle(t, [2344, 3656, 0], { "quest.swan_song.trolls-left": 8, "quest.swan_song.wom-casts-left": 1 });
+  const { f, own } = battle(t, [2344, 3656, 0], { "quest.swan_song.trolls-left": 7, "quest.swan_song.wom-casts-left": 1 });
   const [wom] = own(WISE_AMBUSH);
   let tick = 0;
   const seen = [];
@@ -168,18 +176,15 @@ test("a quick relog in the battle leaves one strike chain: still a cast every 5 
   PluginManager.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
   h.ticks(f, 1);
   PluginManager.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
-  const { World } = h.core;
-  const queue = World.getAddNPCQueue();
-  while (queue.length) World.getNpcs().add(queue.shift());
+  h.ticks(f, 3);
   const [wom] = own(WISE_AMBUSH).filter((npc) => npc.isRegistered());
   assert.ok(wom, "a new Wise Old Man after the login");
-  if (!f.npcs.includes(wom)) f.npcs.push(wom);
   const casts = [];
   const animate = wom.performAnimation.bind(wom);
   let tick = 0;
   wom.performAnimation = (a) => { if (a.getId() === 811) casts.push(tick); return animate(a); };
-  for (; tick < 30; tick++) h.tick(f);
-  assert.ok(casts.length >= 5 && casts.length <= 6, `about six casts in 30 ticks: ${casts}`);
+  for (; tick < 37; tick++) h.tick(f);
+  assert.ok(casts.length >= 5 && casts.length <= 6, `about six casts once the battle has opened: ${casts}`);
   for (let i = 1; i < casts.length; i++) assert.equal(casts[i] - casts[i - 1], 5, `5 ticks apart: ${casts}`);
 });
 
@@ -187,7 +192,8 @@ test("he takes a rune only while trolls remain", async (t) => {
   const use = (f, npc) => h.dispatch(f, {
     type: "item_on_npc", targetIndex: npc.getIndex(), itemId: BLOOD_RUNE, slot: 0, widgetId: 149 << 16,
   });
-  const fighting = battle(t, [2344, 3658, 0], { "quest.swan_song.trolls-left": 8, "quest.swan_song.wom-casts-left": 0 });
+  const fighting = battle(t, [2344, 3658, 0], { "quest.swan_song.trolls-left": 7, "quest.swan_song.wom-casts-left": 0 });
+  h.ticks(fighting.f, OPENING);
   fighting.f.player.getInventory().add(new h.core.Item(BLOOD_RUNE, 2), false);
   await use(fighting.f, fighting.own(WISE_AMBUSH)[0]);
   h.ticks(fighting.f, 2);
@@ -203,14 +209,19 @@ test("he takes a rune only while trolls remain", async (t) => {
 });
 
 test("he does not fight while his player is away from the battle", (t) => {
-  const { f, own } = battle(t, [2355, 3670, 0]);
+  const { f, own } = battle(t, [2344, 3656, 0]);
+  h.ticks(f, OPENING);
+  f.player.moveTo(new h.core.Location(2355, 3670, 0));
+  h.ticks(f, 3); // what he had cast lands
+  const state = () => [f.player.getAttribute("quest.swan_song.wom-casts-left"), own(SEA_TROLL).map((npc) => npc.getHitpoints())];
+  const before = state();
+  assert.equal(before[1].length, 3);
   h.ticks(f, 12);
-  assert.equal(f.player.getAttribute("quest.swan_song.wom-casts-left"), 10);
-  assert.ok(own(SEA_TROLL).every((npc) => npc.getHitpoints() === npc.getMaxHitpoints()));
+  assert.deepEqual(state(), before);
 });
 
 test("a save from before he fought starts him with ten casts; none once the trolls are dead", (t) => {
-  const { f, own } = battle(t, [2344, 3656, 0], { "quest.swan_song.trolls-left": 8 });
+  const { f, own } = battle(t, [2344, 3656, 0], { "quest.swan_song.trolls-left": 7 });
   assert.equal(f.player.getAttribute("quest.swan_song.wom-casts-left"), 10);
   assert.equal(own(WISE_AMBUSH).length, 1);
   const done = battle(t, [2344, 3656, 0], { "quest.swan_song.trolls-left": 0 });
@@ -220,6 +231,7 @@ test("a save from before he fought starts him with ten casts; none once the trol
 test("the player sees one Wise Old Man in the battle, and he answers it", async (t) => {
   // On the battle side of the fence, where he stands (recorded); the map's multinpc waits by the tunnel.
   const { f, own } = battle(t, [2344, 3658, 0]);
+  h.ticks(f, OPENING);
   const shared = h.spawn(f, TUNNEL_WOM, [2345, 3651, 0]);
   const [actor] = own(WISE_AMBUSH);
   assert.ok(actor, "his fighting actor is there");

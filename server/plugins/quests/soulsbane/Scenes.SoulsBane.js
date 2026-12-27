@@ -480,10 +480,7 @@ function createSoulsBaneScenes(api, ctx) {
   }
 
   function music(run, track) {
-    run.scene.rules.musicTrack = track;
-    const session = run.player.getSession?.();
-    if (typeof session?.setCurrentMusicTrack === "function") session.setCurrentMusicTrack(track);
-    else run.player.getPacketSender().sendSong(track);
+    Scenes.song(run.player, track);
     if (track !== SILENCE) api.emitCustomEvent("music:unlock-track", { player: run.player, trackId: track });
   }
 

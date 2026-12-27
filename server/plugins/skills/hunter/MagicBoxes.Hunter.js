@@ -2,10 +2,12 @@
 
 // The imp-in-a-box. Use it on an inventory item, or pick "Bank" to open its "Imp Release
 // Negotiation Form" (bank_deposit_imp, widget 478, inventory in child 3), and the imp banks up to
-// two items or stacks. https://oldschool.runescape.wiki/w/Imp-in-a-box lists where it refuses
-// (Wilderness above level 30, Tele Block) and what it will not carry. The form opening on the
+// two items or stacks. https://oldschool.runescape.wiki/w/Imp-in-a-box (revision 15428581) lists where it refuses
+// (Wilderness above level 30, Tele Block, in combat in a PvP area, Vampyrium) and what it will not carry. The form opening on the
 // "Bank" click is rsprox recording 2256.
 const { H, exchange } = require("./Context.Hunter");
+const Darkness = require("../../world/Darkness.plugin");
+const DorgeshKaanAgility = require("../../areas/DorgeshKaanAgility.plugin");
 
 const FORM_INTERFACE = 478; // bank_deposit_imp
 const FORM_INVENTORY_UID = (FORM_INTERFACE << 16) | 3; // bank_deposit_imp:inventory
@@ -15,7 +17,7 @@ const CAN_BANK_SOURCE = "imp-in-a-box";
 /** Items the Wiki lists the imp refusing; it says "including", so this is the listed part only. */
 const REFUSED = new Set(["looting bag", "karamjan rum", "bloated toad", "glowing fungus", "gnomeball",
   "skeletal gorilla bones", "book of knowledge", "book of arcane knowledge", "ana in a barrel",
-  "plague sample", "jim's wet cloth"]);
+  "plague sample", "jim's wet cloth", "guthixian root"]);
 /**
  * Listed items whose name other items share: the Wiki links one item each, and only those pages
  * say "cannot be banked with an imp-in-a-box". The Stick is 4179 (not 9702 or 25285), the
@@ -34,10 +36,32 @@ function heldBox(player) {
   return player.getInventory().getItems().find(item => item && isBox(item.getId()))?.getId() ?? -1;
 }
 
-/** The imp's refusals that do not depend on the item. */
+/**
+ * The listed kinds: lit light sources, what stays in a player-owned house (its cups, drinks and tea things) and the
+ * Dorgesh-Kaan Agility Course's items, broken parts included.
+ */
+function refusedKind(itemId) {
+  if (Darkness.isLightSource(itemId) || DorgeshKaanAgility.COURSE_ITEM_IDS.includes(itemId)) return true;
+  const request = { itemId, stays: false };
+  H.api.emitCustomEvent("construction:stays-in-house", request);
+  return request.stays === true;
+}
+
+/** "food:area" is where Vampyrium's food works; "vampyrium:inside" adds the places the quest itself counts as Vampyrium. */
+function inVampyrium(player) {
+  const request = { player, area: "vampyrium", inside: false };
+  H.api.emitCustomEvent("food:area", request);
+  if (request.inside !== true) H.api.emitCustomEvent("vampyrium:inside", request);
+  return request.inside === true;
+}
+
+/** The imp's refusals that do not depend on the item. The lines for combat and Vampyrium are ours. */
 function blocked(player) {
+  const { CombatFactory, Wilderness } = H.core;
   if (H.core.TeleBlock.isBlocked(player)) player.sendMessage("The imp refuses to bank while you are teleblocked.");
   else if (player.getWildernessLevel() > 30) player.sendMessage("The imp refuses to bank from this deep in the Wilderness.");
+  else if (Wilderness.isPvpArea(player.getLocation()) && CombatFactory.inCombat(player)) player.sendMessage("The imp refuses to bank while you are in combat.");
+  else if (inVampyrium(player)) player.sendMessage("The imp refuses to bank from Vampyrium.");
   else return H.api.emitCanBank(player, CAN_BANK_SOURCE) === false;
   return true;
 }
@@ -46,7 +70,7 @@ function refuses(player, itemId) {
   const I = H.core.ItemIdentifiers;
   const name = H.core.ItemDefinition.forId(itemId)?.getName?.()?.toLowerCase();
   if ([I.MAGIC_BOX, I.IMP_IN_A_BOX_2_, I.IMP_IN_A_BOX_1_, ...REFUSED_IDS.map(key => I[key])].includes(itemId)
-    || REFUSED.has(name)) {
+    || REFUSED.has(name) || refusedKind(itemId)) {
     player.sendMessage("The imp refuses to bank that.");
     return true;
   }

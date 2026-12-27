@@ -15,7 +15,8 @@
  * plugins/npcs/data/npc-chatter.json leaves out NPCs other code drives (bosses, minigames,
  * cutscenes) and lines that answer another player's theft or announce news that was not yet live.
  *
- * Its `shownAs` gives a multi-NPC of the world (Sheep Herder's 6179-6182) the lines of the form players see.
+ * Its `shownAs` gives a multi-NPC of the world (Sheep Herder's 6179-6182) the lines of the form players see,
+ * and an NPC recorded too little to share its family's lines (green goblin soldier 664) those of one that has them.
  *
  * Its `companions` are NPCs with lines only for others beside them: a female duck says "Quack?" with ducklings
  * `within` 5 tiles, and one of them says "Eep!" 2 ticks later; without any she speaks as the `alone` NPC does.

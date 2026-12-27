@@ -4087,7 +4087,7 @@
       "object": 43755,
       "at": [3560,9813,0],
       "level": 74,
-      "unverified": "the movement and both ends (no capture; ends from the map)",
+      "unverified": "the way back north (every capture goes south; it mirrors that way)",
       "requires": [
         {
           "skills": {"agility":74},
@@ -4098,14 +4098,16 @@
           }
         }
       ],
-      "between": {"ends":[[3560,9809,0],[3560,9815,0]],"cross":[{"use":"tunnel","args":["to"]}]}
+      "script": "meiyerditchMediumCave",
+      "params": {"ends":[[3560,9809,0],[3560,9814,0]]},
+      "note": "rsprox 227/910303, 227/910312, 227/910335, 227/910575 (rev 227, Leagues V)"
     },
     {
       "name": "Cave (Meiyerditch Laboratories medium) (2)",
       "object": 43756,
       "at": [3560,9810,0],
       "level": 74,
-      "unverified": "the movement and both ends (no capture; ends from the map)",
+      "unverified": "the way back north (every capture goes south; it mirrors that way)",
       "requires": [
         {
           "skills": {"agility":74},
@@ -4116,14 +4118,16 @@
           }
         }
       ],
-      "between": {"ends":[[3560,9809,0],[3560,9815,0]],"cross":[{"use":"tunnel","args":["to"]}]}
+      "script": "meiyerditchMediumCave",
+      "params": {"ends":[[3560,9809,0],[3560,9814,0]]},
+      "note": "rsprox 227/910303, 227/910312, 227/910335, 227/910575 (rev 227, Leagues V)"
     },
     {
       "name": "Cave (Meiyerditch Laboratories medium) (3)",
       "object": 43757,
       "at": [3555,9784,0],
       "level": 74,
-      "unverified": "the movement and both ends (no capture; ends from the map)",
+      "unverified": "the way back north (every capture goes south; it mirrors that way)",
       "requires": [
         {
           "skills": {"agility":74},
@@ -4134,14 +4138,16 @@
           }
         }
       ],
-      "between": {"ends":[[3555,9783,0],[3555,9789,0]],"cross":[{"use":"tunnel","args":["to"]}]}
+      "script": "meiyerditchMediumCave",
+      "params": {"ends":[[3555,9783,0],[3555,9788,0]]},
+      "note": "rsprox 227/910303, 227/910312, 227/910335, 227/910575 (rev 227, Leagues V)"
     },
     {
       "name": "Cave (Meiyerditch Laboratories medium) (4)",
       "object": 43758,
       "at": [3555,9787,0],
       "level": 74,
-      "unverified": "the movement and both ends (no capture; ends from the map)",
+      "unverified": "the way back north (every capture goes south; it mirrors that way)",
       "requires": [
         {
           "skills": {"agility":74},
@@ -4152,7 +4158,9 @@
           }
         }
       ],
-      "between": {"ends":[[3555,9783,0],[3555,9789,0]],"cross":[{"use":"tunnel","args":["to"]}]}
+      "script": "meiyerditchMediumCave",
+      "params": {"ends":[[3555,9783,0],[3555,9788,0]]},
+      "note": "rsprox 227/910303, 227/910312, 227/910335, 227/910575 (rev 227, Leagues V)"
     },
     {
       "name": "Rocks (The Darkfrost)",

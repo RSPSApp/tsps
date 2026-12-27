@@ -44,6 +44,7 @@ ceiling: reached in several recordings and not exceeded.
 | Scarab Mage | 794 | 6 | 41 | 6 | 14 in 4 | none | 3015, 3016, 3023 |
 | Frost Nagua | 13787, 13788 | 5 | 14 | 5 | 9 in 4 | none | 1147, local 1001302, 1148 |
 | Warped terrorbird | 12491-12501 | 8 | 62 | 2 | 16 in 2 | none | 1694, rsprox.com 2325d95e5ef64b31aebeca3c6ba4ca78 |
+| Bandit (Desert Bandit Camp), standing | 690, 695 | 5 | 22 | 2 | 4 in 2 | none (see below) | 1757, 1845 |
 
 The four engagements at 15-18 tiles are single ticks further than the NPC can attack; they are
 not hunts at the edge of a range and are not counted. The aberrant spectre's one engagement at 3
@@ -63,6 +64,15 @@ Notes:
 - Aberrant spectres 6 and 7 (Stronghold Slayer Cave) have no recorded engagement; they get the
   value of 2-5 as the same monster ([Aberrant spectre](https://oldschool.runescape.wiki/w/Aberrant_spectre)).
 - The course's skeletons are measured in 448-461 (rev 233, main game).
+- The camp's bandits are measured differently, by the tick each one first shouts (recordings 227/1757
+  and 1845, Leagues V), since they only hunt a player who attacks one of them or wears a god item. 6023
+  (tick 20258) and 6029 (tick 20361) join a fight from 5 tiles, and 6029 (tick 4547) and 6007 (tick
+  4573) first shout at a god item from 5. None of the 22 first shouts at the recording player is from
+  further. One at another, moving player is from 6 (6033, 1757 tick 21756), but the recording does not
+  show where that player stood when the tick began. A wall still counts:
+  6007 stands 5 tiles from the fight of 1757 out of sight and joins only after stepping to where it can
+  see. One bandit (6009) stands 4 tiles away in that fight and never joins; the recording does not show
+  why.
 - Frost Naguas were recorded as 13788 on the tiles where this server spawns 13787, so both ids
   carry the value.
 

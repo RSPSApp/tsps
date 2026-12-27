@@ -1,6 +1,6 @@
 /**
  * Phase 3 (Wiki: Yama/Strategies; captured: rsprox 3285, 3340, 799 and five more, docs/yama.md):
- * Yama stays in the centre and takes a turn every 7 ticks, 10 turns a cycle, alternating ranged
+ * Yama stays in the centre (unless freed: Fight.Yama's release) and takes a turn every 7 ticks, 10 turns a cycle, alternating ranged
  * and magic from the element of the glyphs that were more abundant in phase 2, or swinging at an
  * adjacent player (and summoning a flare with each swing).
  * - Turns 0, 3 and 7 are a Shadow Crash, unless he swings: on 0 and 7 it takes the cast's place

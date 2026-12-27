@@ -1,0 +1,11 @@
+{
+  "item": "Armour & jewellery/Cosmetic overrides",
+  "note": "2026-12-27, branch cursor/demonic-red-skin-ace1: the Makeover Mage offers red skin (palette index 13, client HSL 918, cache swatch #550602) once league_6_red_skin_unlocked is set. Reading the unnoted demonic skin contract plays the Wiki transcript and ends on the contract's item box. Talk-to while carrying it offers Ask about Demonic Skin, whose hand-in question is the same item box, and Talk about makeovers opens the ordinary makeover talk. Confirming consumes the contract and unlocks red. A Halloween unlock does not open red. The browser designer reads VarManager when the skin arrows are clicked, because the controller is built before cache load. Verified by server/tests/demonic-skin-contract.test.cjs, makeover-design.test.cjs, makeover-persistence.test.cjs and client/tests/player-design-skin-unlocks.test.ts; not watched in a client, and no RSProx recording of the hand-in. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/npcs/MakeOverMage.plugin.js",
+    "server/src/main/typescript/elvarg/game/model/Appearance.ts",
+    "client/rs/config/player/PlayerDesignColors.ts",
+    "client/game/widgets/PlayerDesignController.ts",
+    "server/tests/demonic-skin-contract.test.cjs"
+  ]
+}

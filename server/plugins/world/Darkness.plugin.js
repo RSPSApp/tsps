@@ -33,7 +33,12 @@ const CARRIED_LIGHT_SOURCE_IDS = new Set([
   ItemIds.BULLSEYE_LANTERN_3, // lit bullseye lantern
   ItemIds.SAPPHIRE_LANTERN_3, // lit sapphire lantern
   ItemIds.EMERALD_LANTERN_2, // lit emerald lantern
+  ItemIds.JAR_OF_LIGHT, // "The jar also acts as a light source"
+  ItemIds.CLUE_COMPASS, // Raging Echoes; "This item also acts as a light source"
 ]);
+
+/** The capes the table lists. They light through the Skillcapes plugin's perk, so only isLightSource needs them. */
+const CAPE_LIGHT_SOURCE_IDS = new Set([ItemIds.FIREMAKING_CAPE, ItemIds.FIREMAKING_CAPE_T_, ItemIds.MAX_CAPE]);
 
 const EQUIPPED_LIGHT_SOURCE_IDS = new Set([
   ItemIds.MINING_HELMET, // lit mining helmet
@@ -118,6 +123,7 @@ const BRIGHTNESS = new Map([
   [ItemIds.BRUMA_TORCH, 2], [ItemIds.BRUMA_TORCH_2, 2], [ItemIds.BRUMA_TORCH_OFF_HAND_, 2],
   [ItemIds.MINING_HELMET, 2],
   [ItemIds.KANDARIN_HEADGEAR_1, 2], [ItemIds.KANDARIN_HEADGEAR_2, 2], [ItemIds.KANDARIN_HEADGEAR_3, 2], [ItemIds.KANDARIN_HEADGEAR_4, 2],
+  [ItemIds.JAR_OF_LIGHT, 3], [ItemIds.CLUE_COMPASS, 2],
 ]);
 const FULL_BRIGHTNESS = 3;
 
@@ -387,10 +393,17 @@ function createDarkArea(api, dark) {
   return new DarkArea();
 }
 
+/**
+ * An item on the Wiki's Light sources table, carried or worn. The combined max capes are not on it: of the Firemaking
+ * cape they keep only the warmth (Wiki: Max cape, Variants).
+ */
+const isLightSource = (itemId) => [CARRIED_LIGHT_SOURCE_IDS, EQUIPPED_LIGHT_SOURCE_IDS, CAPE_LIGHT_SOURCE_IDS].some((ids) => ids.has(itemId));
+
 module.exports = {
   name: "Darkness",
   description: "Makes Lumbridge Swamp Caves, the Mole Hole, Mos Le'Harmless Cave, the Dorgesh-Kaan South Dungeon, the genie's cavern near Nardah, the Sophanem Dungeon and the Lost Tribe tunnel and mine dark: the screen darkens by how bright your light sources are, and without a lit one the minimap goes, you are warned, then bitten by insects every tick, and cannot attack; your last light cannot be dropped there.",
   hasLightSource,
+  isLightSource,
   darkAreaAt,
   canSee,
   canSeeAt,

@@ -45,6 +45,7 @@ const FADE_SCRIPT = 948;
 const FADE_CYCLES = 50;
 const MINIMAP_STATE_VARBIT = 6719;
 const MINIMAP_OFF = 2;
+const MESSAGEBOX = 229;
 
 function fade(player, out) {
   const args = out ? [0, 255, 0, 0, FADE_CYCLES] : [0, 0, 0, 255, FADE_CYCLES];
@@ -107,13 +108,15 @@ function start(request) {
  * Live's way in (rsprox.net 1161): the screen fades with "You enter the Smokey Cave.", the player
  * is moved in 2 ticks later and the screen fades back in, and the Echo appears 2 ticks after the move.
  * The line is sent again as the screen fades back in, the tick after the move (Leagues VI, rsprox.net 1161: 32 of 32 entries).
+ * It stands in a message box without a continue through the fade and with one after it. A click that closes the first
+ * box closes the second as it opens on live, which here leaves its chat line alone.
  */
 function enter(session) {
   const { player } = session;
   const entry = ECHO.entry;
   player.getMovementQueue?.()?.setBlockMovement?.(true)?.reset?.();
   fade(player, true);
-  player.getPacketSender().sendTypedMessage?.(Common.core.ChatType.MESBOX, entry.message);
+  Common.core.StatementDialogue.send(player, entry.message, false);
   after(session, entry.minimapOffTicks, () => player.getPacketSender().sendVarbit?.(MINIMAP_STATE_VARBIT, MINIMAP_OFF));
   after(session, entry.moveTicks, () => {
     if (died(player)) return end(session);
@@ -125,10 +128,16 @@ function enter(session) {
   after(session, entry.fadeInTicks, () => {
     player.getPacketSender().sendVarbit?.(MINIMAP_STATE_VARBIT, 0);
     fade(player, false);
-    if (present(session)) player.getPacketSender().sendTypedMessage?.(Common.core.ChatType.MESBOX, entry.message);
+    if (present(session)) sayAgain(player, entry.message);
   });
   after(session, entry.spawnTicks, () => spawnEcho(session));
   after(session, entry.overlayCloseTicks, () => player.getPacketSender().closeSubInterface?.(OVERLAY_ATMOSPHERE_UID));
+}
+
+function sayAgain(player, message) {
+  const sender = player.getPacketSender();
+  if (sender.getChatboxGroupId() === MESSAGEBOX) Common.core.StatementDialogue.send(player, message);
+  else sender.sendTypedMessage(Common.core.ChatType.MESBOX, message);
 }
 
 /** The Echo appears on its own tile in the middle of the pools (not the normal boss's spawn), and fights. */

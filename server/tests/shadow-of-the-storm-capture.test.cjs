@@ -514,23 +514,31 @@ const PACKED = [1, 4, 0, 3, 2].reduce((acc, w, i) => acc | (w << (i * 3)), 0); /
 const DENATH_ORDER = ["Agrith-Naar", "Camerinthum", "Caldar", "Tarren", "Nahudu"]; // t1714-t1736
 const BOOK_ORDER = [...DENATH_ORDER].reverse(); // t2175-t2198
 
-test("t1607-1636: the book: Matthew's object box, stage 70 with 'Don't worry'; his 'Are you prepared' then nine ticks to Denath's call and stage 80", async (t) => {
+test("t1607-1636: the book: Matthew's object box, stage 70 with 'Don't worry'; then Denath's call and stage 80", async (t) => {
   const f = actor(t, { tile: IN_ROOM, stage: S.GOLEM, items: [[I.DEMONIC_TOME, 1], [I.SILVERLIGHT_2, 1], [I.DEMONIC_SIGIL, 1]], attributes: { [A.WORDS]: PACKED } });
   const matthew = cast(f, N.MATTHEW);
-  const said = await play(f, () => h.talk(f, matthew));
+  const said = await play(f, () => h.talk(f, matthew), [], { idleTicks: 3 });
   assert.ok(said.includes("ItemStatementDialogue: Matthew quickly reads the book then hands it back to you.") || said.includes("StatementDialogue: Matthew quickly reads the book then hands it back to you."), said.join("\n"));
   assert.equal(stage(f), S.BOOK);
   assert.equal(count(f, I.DEMONIC_TOME), 1, "he hands it back");
-  clear(f);
-  await play(f, () => h.talk(f, matthew), [], { idleTicks: 3 });
-  assert.equal(stage(f), S.BOOK);
   const from = f.said.length;
-  h.ticks(f, 8);
+  h.ticks(f, 9);
   await play(f, null, [], { idleTicks: 3 });
   const call = f.said.slice(from).map((line) => `${line.who}: ${line.text}`);
   assert.equal(stage(f), S.RITUAL, call.join("\n"));
   assert.ok(call.includes("Denath: It is time for the ritual to commence!"), call.join("\n"));
   assert.ok(f.messages.some((m) => /unlocked a new music track: .*Incantation/.test(m.text)), "the Incantation track");
+});
+
+test("t1625-1636: for one who left before the call, Matthew's 'Are you prepared' brings it, 11 ticks after that line", async (t) => {
+  const f = actor(t, { tile: IN_ROOM, stage: S.BOOK, items: [[I.DEMONIC_TOME, 1], [I.SILVERLIGHT_2, 1], [I.DEMONIC_SIGIL, 1]], attributes: { [A.WORDS]: PACKED } });
+  h.ticks(f, 20);
+  assert.equal(stage(f), S.BOOK, "control: not by itself");
+  const said = await play(f, () => h.talk(f, cast(f, N.MATTHEW)), [], { idleTicks: 3 });
+  assert.match(said[0], /Are you prepared for the ritual\?/);
+  assert.equal(stage(f), S.BOOK);
+  h.ticks(f, 9);
+  assert.equal(stage(f), S.RITUAL);
 });
 
 // Ours: no recording or Wiki page shows a lost tome.

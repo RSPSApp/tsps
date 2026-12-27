@@ -87,3 +87,175 @@ test("6fda t4209-4222, db1d t13868-13881: Dave leaves on his line, Eric and Tany
     assert.ok(!there(eric) && !there(tanya), "and are gone");
   });
 });
+
+test("db1d t13743-13758, 6fda t3282-3298: Denath calls the ritual by himself 11 ticks after 'Thank goodness!'; asked again meanwhile he calls once", async () => {
+  for (const again of [false, true]) await each(async (t) => {
+    const f = actor(t, { stage: S.GOLEM, at: ROOM, items: () => [I.DEMONIC_TOME, I.SILVERLIGHT_2, I.DEMONIC_SIGIL] });
+    h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername(), isNewAccount: false });
+    tick(f, 2);
+    await talkTo("MATTHEW")(f);
+    await readTo(f, "Thank goodness! I think Denath is nearly ready");
+    assert.equal(h.stage(f), S.BOOK);
+    await h.continueLine(f);
+    let ticks = 0;
+    if (again) {
+      await talkTo("MATTHEW")(f);
+      assert.match(speaks(f)?.text ?? "", /^Are you prepared for the ritual\?/);
+      await h.continueLine(f);
+      // 6fda t3295-3298: he waits for "I'll get ready." and calls as it closes.
+      assert.equal(speaks(f)?.text, "I'll get ready.");
+      tick(f, 14);
+      assert.equal(h.stage(f), S.BOOK, "not over an open line");
+      await h.continueLine(f);
+      tick(f);
+      assert.equal(h.stage(f), S.RITUAL, "as it closes");
+    }
+    for (; ticks < 14 && h.stage(f) !== S.RITUAL; ticks++) tick(f);
+    assert.equal(h.stage(f), S.RITUAL, `again ${again}`);
+    if (!again) assert.ok(ticks >= 10 && ticks <= 12, `after ${ticks}`);
+    tick(f, 2);
+    assert.equal(speaks(f)?.text, "It is time for the ritual to commence!");
+    await h.continueLine(f);
+    tick(f, 14);
+    assert.equal(f.said.filter((l) => l.text === "It is time for the ritual to commence!").length, 1, "once");
+  });
+});
+
+/** Every other chat and window, how it opens, and whether it is still up. */
+const others = () => Object.entries({ ...X.WINDOWS, ...Object.fromEntries(X.KINDS.map((kind) => [kind, [(f) => { f.other = X.replaceTalk(f, kind); },
+  (f) => f.player.getPacketSender().getChatboxGroupId() === f.other.group]])) });
+async function answer(f) {
+  if (f.other) await X.send(f, { type: "dialogue_continue", ...f.other.answer });
+  else { f.player.getPacketSender().sendInterfaceRemoval(); f.player.setEnteredAmountAction(null); }
+}
+
+test("Denath waits for any chat or window that is up to close, and then calls once", async () => {
+  for (const [kind, [open, up]] of others()) for (const ticks of [0, 4, 7]) await each(async (t) => {
+    const f = actor(t, { stage: S.BOOK, at: ROOM, items: () => [I.DEMONIC_TOME, I.SILVERLIGHT_2, I.DEMONIC_SIGIL] }), what = `${kind}, ${ticks} ticks in`;
+    h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername(), isNewAccount: false });
+    tick(f, 2);
+    await talkTo("MATTHEW")(f);
+    while (speaks(f)) await h.continueLine(f);
+    tick(f, ticks);
+    assert.equal(h.stage(f), S.BOOK, `control: ${what}, before the call`);
+    open(f);
+    const boxes = f.boxes.length, songs = f.calls.filter((c) => c.name === "sendSong").length;
+    tick(f, 26);
+    assert.ok(up(f), `${what}: still up`);
+    assert.deepEqual([h.stage(f), f.boxes.slice(boxes)], [S.BOOK, []], what);
+    assert.equal(f.calls.filter((c) => c.name === "sendSong").length, songs, `${what}: no track yet`);
+    await answer(f);
+    tick(f, 4);
+    assert.equal(h.stage(f), S.RITUAL, `${what}: then he calls`);
+    assert.equal(speaks(f)?.text, "It is time for the ritual to commence!", what);
+    await h.continueLine(f);
+    tick(f, 14);
+    assert.equal(f.said.filter((l) => l.text === "It is time for the ritual to commence!").length, 1, `${what}: once`);
+  });
+});
+
+test("Denath calls nobody who has left before the call, and an arrival opens nothing wherever the player is", async () => {
+  const exits = { ...X.AWAY, "a logout": X.logout, "a shove": (f) => { X.force(f); f.shoved = true; } };
+  for (const [exit, leave] of Object.entries(exits)) for (const ticks of [0, 5, 9]) await each(async (t) => {
+    const f = actor(t, { stage: S.BOOK, at: ROOM, items: () => [I.DEMONIC_TOME, I.SILVERLIGHT_2, I.DEMONIC_SIGIL] }), what = `${exit} ${ticks} ticks in`;
+    h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername(), isNewAccount: false });
+    tick(f, 2);
+    await talkTo("MATTHEW")(f);
+    while (speaks(f)) await h.continueLine(f);
+    tick(f, ticks);
+    assert.equal(h.stage(f), S.BOOK, what);
+    const said = f.said.length;
+    await leave(f);
+    tick(f, 20);
+    if (f.shoved) { assert.equal(h.stage(f), S.RITUAL, "a shove in the room keeps them in it"); return; }
+    assert.equal(h.stage(f), S.BOOK, what);
+    assert.equal(f.said.length, said, what);
+    if (X.AWAY[exit]) X.free(f, what);
+  });
+  for (const [exit, leave] of Object.entries(X.AWAY)) await each(async (t) => {
+    const f = actor(t, { stage: S.PREPARE, at: UZER, items: () => [I.DEMONIC_SIGIL], helpers: BIT.DENATH | BIT.TANYA });
+    await talkTo(NPC.BADDEN)(f);
+    await readTo(f, "You'll need to hold this sigil");
+    await h.continueLine(f);
+    tick(f, 4);
+    await leave(f);
+    tick(f, 45);
+    assert.equal(varbit(f, 1381), 3, exit);
+    X.free(f, exit);
+  });
+});
+
+test("with no chat open a helper arrives when the only recording that shows their own time has them: Dave 15, Badden 32, Reen 22 and the golem 20 ticks on", async () => {
+  const LEFT = BIT.DENATH | BIT.TANYA;
+  for (const [who, line, bit, ticks, at = UZER, items = () => [I.DEMONIC_SIGIL]] of [
+    [NPC.DAVE_PASSAGE, "You'd better take this then.", 1380, 15, X.DOWN, () => []], [NPC.BADDEN, "You'll need to hold this sigil", 1381, 32],
+    [NPC.REEN_UZER, "Now take this demonic sigil", 1382, 22], [NPC.GOLEM, "Take this demonic sigil and go", 348, 20]]) await each(async (t) => {
+    const f = actor(t, { stage: S.PREPARE, at, items, helpers: LEFT | (who === NPC.GOLEM ? BIT.REFUSED | BIT.REPROGRAMMED : 0) });
+    const [walking, arrived] = bit === 348 ? [5, 6] : [2, 3], asked = {};
+    await talkTo(who)(f);
+    for (let i = 0; i < 90 && varbit(f, bit) !== walking; i++) {
+      const talk = speaks(f);
+      if (!talk) tick(f);
+      else if (talk.who !== "menu") await h.continueLine(f);
+      else {
+        const pick = talk.text.split("|").reduce((least, o) => ((asked[o] ?? 0) < (asked[least] ?? 0) ? o : least));
+        asked[pick] = (asked[pick] ?? 0) + 1;
+        await h.choose(f, pick);
+      }
+    }
+    assert.equal(varbit(f, bit), walking, `control: ${line}`);
+    if (speaks(f)) await X.CLICKS.Escape(f);
+    let took = 0;
+    while (varbit(f, bit) !== arrived && took < 60) { tick(f); took++; }
+    assert.ok(Math.abs(took - ticks) <= 1, `${line} ${took} ticks, not ${ticks}`);
+  });
+});
+
+test("an arrival waits for any chat, window or shove, and comes once it is over", async () => {
+  for (const [kind, [open, up]] of others()) await each(async (t) => {
+    const f = actor(t, { stage: S.PREPARE, at: UZER, items: () => [I.DEMONIC_SIGIL], helpers: BIT.DENATH | BIT.TANYA });
+    await talkTo(NPC.BADDEN)(f);
+    await readTo(f, "You'll need to hold this sigil");
+    await h.continueLine(f);
+    if (speaks(f)) await X.CLICKS.Escape(f);
+    open(f);
+    tick(f, 45);
+    assert.ok(up(f), `${kind}: still up`);
+    assert.equal(varbit(f, 1381), 2, `${kind}: not under it`);
+    await answer(f);
+    tick(f, 3);
+    assert.equal(varbit(f, 1381), 3, kind);
+  });
+});
+
+test("6fda t4338-4418, db1d t14064-14151: a helper's arrival waits for the talk that is open to close", async () => {
+  await each(async (t) => {
+    const f = actor(t, { stage: S.PREPARE, at: UZER, items: () => [I.DEMONIC_SIGIL, I.DEMONIC_SIGIL, I.DEMONIC_SIGIL], helpers: BIT.DENATH | BIT.TANYA | BIT.DAVE | (1 << 8) });
+    await talkTo(NPC.BADDEN)(f);
+    await readTo(f, "You'll need to hold this sigil");
+    await h.continueLine(f);
+    assert.equal(varbit(f, 1381), 2);
+    await talkTo(NPC.GOLEM)(f);
+    assert.ok(speaks(f), "control: another talk");
+    tick(f, 40);
+    assert.equal(varbit(f, 1381), 2, "not while it is open");
+    await X.CLICKS.Escape(f);
+    tick(f, 2);
+    assert.equal(varbit(f, 1381), 3, "as it closes");
+  });
+});
+
+test("6fda t4338-4468, db1d t14064-14203: a helper's walking copy is gone 3 ticks after the stairs, from wherever it set off", async () => {
+  for (const x of [3482, 3488]) await each(async (t) => {
+    const f = actor(t, { stage: S.PREPARE, at: [x, 3089, 0], items: () => [I.DEMONIC_SIGIL], helpers: BIT.DENATH | BIT.TANYA });
+    await talkTo(NPC.BADDEN)(f); // spawned a tile north of the player
+    await readTo(f, "You'll need to hold this sigil");
+    await h.continueLine(f);
+    const copy = own(f, 915), steps = 3491 - x;
+    assert.ok(there(copy), "control: the copy");
+    for (let i = 1; i < steps + 2; i++) tick(f);
+    assert.ok(there(copy), `${steps} steps: still there`);
+    for (let i = 0; i < 3; i++) tick(f);
+    assert.ok(!there(copy), `${steps} steps: gone`);
+  });
+});

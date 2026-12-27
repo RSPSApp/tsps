@@ -97,6 +97,8 @@ class PlayerHouseInstance extends PrivateArea {
   hiddenFurniture = new Set();
   /** Objects drawn over the furniture for now (open dungeon doors, a throne room cage); sent to everyone who enters. */
   extraObjects = [];
+  /** Objects drawn in place of a piece of furniture while a player uses it (a workbench's stool sat on). */
+  standIns = new Set();
   allocation;
 
   /** A house plays Home Sweet Home, in every room and on every floor. */
@@ -853,6 +855,13 @@ class PlayerHouseInstance extends PrivateArea {
   }
 
   refreshFurniture(player) {
+    this.sendFurniture(player);
+    for (const object of this.standIns) {
+      if (this.furnitureObjects.some(drawn => drawn.getLocation().equals(object.getLocation()))) player.getPacketSender().sendObject(object);
+    }
+  }
+
+  sendFurniture(player) {
     for (const object of this.extraObjects) player.getPacketSender().sendObject(object);
     if (this.furnitureObjects.length) {
       for (const object of this.furnitureObjects) player.getPacketSender().sendObject(object);

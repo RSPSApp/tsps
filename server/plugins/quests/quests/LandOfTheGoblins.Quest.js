@@ -74,7 +74,11 @@
  *    and throws the player out three ticks later ("You are caught and thrown out of the Goblin Temple.", 1702 ticks
  *    4552-4558); a teleport is called off and does the same, the form ending with the throw-out (1694 ticks 1279-1285,
  *    a house-portal teleport). Ours: only a player in goblin form is caught (both recordings are); goblin mail is let
- *    on (the enclave guards ask for it); the called-off teleport plays nothing.
+ *    on (the enclave guards ask for it); the called-off teleport plays nothing; both boxes stay open for a click (1702
+ *    keeps them open; in 1694 each is closed again on the tick it opens, 1282 and 1285, likely by the house teleport's
+ *    own interface close). In the crypt, putting something on only ends the form, with no throw-out (Wiki quest page:
+ *    "prepare for battle by equipping weapons and armour; you will change from goblin to human"; no recording puts
+ *    anything on there); a teleport from the crypt is still caught and thrown out.
  *  - Goblin names (Wiki: Goblin name, a prefix and a body part, 31 x 32): each "Is it [goblin name]?" of the guards
  *    is a new guess, "No. You guess again." guesses again over the same options, and "Yes, me <name>." keeps the
  *    name for every later "[goblin name]" (1694 ticks 977-982: Wormnose). Ours: a player never named (a save from
@@ -538,11 +542,6 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     ["This is what Big High War God say:", "This is what Big High War God say!"],
     ["But some day he send new commander!", "But someday he send new commander!"],
     ["New commander leads goblins to victory!", "New commander lead goblins to victory!"],
-  ]);
-  /** Bighead's line the Wiki transcript (and so the generated talk) cuts short, whole as rsprox 1694 tick 1115 has it. */
-  const RECORDED_WHOLE_LINES = new Map([
-    ["'Always to slay enemies of Big High War God!",
-      "'Always to slay enemies of Big High War God! Enemies must die!' This mean we slay other races who not believe."],
   ]);
   // Temple spawn tiles are the capture 1694 actor adds (not the Quest Helper
   // interaction points, which are where the player stands). Order matches the tribes.
@@ -2046,8 +2045,6 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
       const title = goblinTitle(player, npcId);
       if (title) event.playerName = title;
     }
-    const whole = npcId === HIGH_PRIEST_BIGHEAD_NPC_ID ? RECORDED_WHOLE_LINES.get(value) : undefined;
-    if (whole) event.text = whole;
     if (value.includes("[")) {
       const filled = fillBlanks(event, value);
       if (filled !== value) event.text = filled;
@@ -2211,10 +2208,14 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
 
   const goblinInTemple = (player) => hasBit(player, BIT_GOBLIN_FORM) && tileInZone(player.getLocation(), TEMPLE_ZONE);
 
-  /** rsprox 1702 tick 4552: an amulet put on ends the form there and then; the throw-out follows at 4555. */
+  /**
+   * rsprox 1702 tick 4552: an amulet put on ends the form there and then; the throw-out follows at 4555.
+   * Ours: in the crypt the form only ends (Wiki: "equipping weapons and armour; you will change from goblin to human").
+   */
   function catchWearingInTemple({ player, equipped, itemId }) {
     if (!equipped || GOBLIN_MAIL_IDS.has(itemId) || !goblinInTemple(player)) return;
     revertGoblinForm(player);
+    if (tileInZone(player.getLocation(), CRYPT_ZONE)) return;
     catchInTemple(player);
   }
 

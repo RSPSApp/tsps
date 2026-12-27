@@ -82,6 +82,17 @@ test("goblin mail put on, and an amulet put on by a human in the temple, are lef
   assert.deepEqual([where(human), boxes(human)], [HALL.slice(0, 2), 0]);
 });
 
+test("in the crypt an amulet put on only ends the form: no throw-out (Wiki quest page)", async (t) => {
+  const f = goblin(t, ["GHOSTSPEAK_AMULET"], [3742, 4385, 0]);
+  assert.equal(form(f), 1);
+  await use(f, "GHOSTSPEAK_AMULET", "Wear");
+  h.tick(f);
+  assert.equal(form(f), 0);
+  h.ticks(f, 8);
+  assert.equal(f.player.getEquipment().getItems()[core.Equipment.AMULET_SLOT].getId(), core.ItemIdentifiers.GHOSTSPEAK_AMULET);
+  assert.deepEqual([where(f), boxes(f)], [[3742, 4385], 0]);
+});
+
 test("a death or a logout before the stairs: the dead are left, the logged out saved at the stairs", async (t) => {
   const dead = goblin(t, ["GHOSTSPEAK_AMULET"]);
   await use(dead, "GHOSTSPEAK_AMULET", "Wear");

@@ -1,0 +1,10 @@
+{
+  "item": "Skills/Construction",
+  "note": "2026-12-26, branch cursor/poh-servant-load-wander-ace1: a guest talking to the Demon butler hears the owner's room and can be led to the owner, find their own way, or be shown out. Lead on moves the guest to the owner; show me out moves the guest to the house portal. A host who has walked out is answered with the away lines, and the servant stays while a guest remains. A walk guide by another servant pauses wandering until the guest arrives. Dialogue samples: chisel 21876, 39541, 44843, 32355 and 24653. No public rsprox recording of NPC 229 or 7331 contains the guest conversation. Tests: poh-servant-load. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/construction/Servants.Construction.js",
+    "server/plugins/skills/construction/data/servants.json",
+    "server/tests/poh-servant-load.test.cjs",
+    "docs/construction.md"
+  ]
+}

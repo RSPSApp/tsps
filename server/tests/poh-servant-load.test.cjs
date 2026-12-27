@@ -314,3 +314,157 @@ test("house entry does not leave the servant on an enclosed garden tile", (t) =>
   assert.equal(inBuiltRoom(house, at), true);
   assert.equal(canStepFrom(house, at), true, `loaded on ${at.getX()},${at.getY()},${at.getZ()} with no step out`);
 });
+
+function chat(t, p) {
+  const log = [];
+  let chainEnd = null, choices = null;
+  t.mock.method(p.getDialogueManager(), "startDialogues", (builder) => {
+    for (const d of builder.getDialogues().values()) {
+      const kind = d.constructor.name;
+      if (kind === "NpcDialogue") log.push({ npc: d.npcId, text: d.text });
+      else if (kind === "PlayerDialogue") log.push({ player: d.text });
+      else if (kind === "ActionDialogue") chainEnd = d;
+    }
+  });
+  const Core = require("../plugins/skills/construction/Core.Construction");
+  t.mock.method(Core.api, "sendMultiChatboxPrompt", (player, title, ...pairs) => {
+    if (player !== p) return true;
+    log.push({ menu: title, options: pairs.filter(x => typeof x === "string") });
+    choices = pairs.filter(x => typeof x === "function");
+    return true;
+  });
+  return {
+    log,
+    next() { const end = chainEnd; chainEnd = null; assert.ok(end, "a chain waits for a continue"); end.send(p); },
+    choose(n) { const list = choices; choices = null; assert.ok(list, "a menu is open"); list[n - 1](p, n - 1, ""); },
+    clear() { log.length = 0; },
+  };
+}
+
+function demonGuestHouse(t) {
+  const owner = player(t);
+  const save = servantSave();
+  save.servant = { id: Servants.SERVANTS.find(servant => servant.id === core.NpcIdentifiers.DEMON_BUTLER).id, pay: 16 };
+  save.doorMode = 1;
+  owner.setAttribute("construction:house", save);
+  t.after(() => House.releaseHouse(owner, true));
+  t.mock.method(House, "saveHouse", () => {});
+  const house = enter(t, owner);
+  const parlour = builtRooms(house).find(room => house.getRoom(room)?.roomKey === "PARLOUR");
+  const offset = openOffset(house, parlour);
+  const corner = house.roomCorner(parlour);
+  owner.moveTo(new core.Location(corner.getX() + offset.dx, corner.getY() + offset.dy, corner.getZ()));
+  owner.setNeedsPlacement(false);
+  const guest = player(t);
+  guest.moveTo(new core.Location(2954, 3224, 0));
+  guest.setNeedsPlacement(false);
+  House.visitHouse(guest, owner.getUsername(), 1);
+  assert.equal(House.houseFor(guest), house, "the guest entered the house");
+  const npc = house.getNpcs().find(n => n.isRegistered() && n.getId() === save.servant.id);
+  assert.ok(npc, "the demon butler is in the house");
+  guest.moveTo(npc.getLocation().clone());
+  guest.setNeedsPlacement(false);
+  return { owner, guest, house, npc, talk: chat(t, guest) };
+}
+
+test("a guest asks the demon butler to lead them to the owner", (t) => {
+  const { owner, guest, house, npc, talk } = demonGuestHouse(t);
+  Servants.talk({ player: guest, npc, npcId: npc.getId() });
+  assert.equal(talk.log[0].text, `<col=000080>Greetings. My Lord ${owner.getDisplayName()} is in his parlour. Shall I take thee to him?`);
+  talk.next();
+  assert.deepEqual(talk.log.at(-1).options, ["Lead on.", "I'll find my own way.", "Can you show me out?"]);
+  talk.clear();
+  talk.choose(1);
+  assert.deepEqual(talk.log.map(line => line.player ?? line.text), ["Lead on!", "<col=000080>May the great powers smile upon you, honoured guest!"]);
+  talk.next();
+  assert.equal(guest.getLocation().getX(), owner.getLocation().getX());
+  assert.equal(guest.getLocation().getY(), owner.getLocation().getY());
+  assert.equal(guest.getLocation().getZ(), owner.getLocation().getZ());
+  assert.deepEqual(talk.log.at(-1).options, ["Thank you", "Can you show me out?"]);
+  talk.clear();
+  talk.choose(1);
+  assert.deepEqual(talk.log.map(line => line.player ?? line.text), ["Thank you.", "<col=000080>May the great powers smile upon you, honoured guest!"]);
+  talk.next();
+  assert.deepEqual(talk.log.at(-1).options, ["Thank you", "Can you show me out?"]);
+  assert.equal(House.houseFor(guest), house);
+});
+
+test("a guest can have the demon butler show them out", (t) => {
+  const { guest, npc, talk } = demonGuestHouse(t);
+  Servants.talk({ player: guest, npc, npcId: npc.getId() });
+  talk.next();
+  talk.clear();
+  talk.choose(3);
+  assert.deepEqual(talk.log.map(line => line.player ?? line.text), ["Can you show me out?", "<col=000080>I shall use my demonic powers to transport thee to the edge of this realm."]);
+  talk.next();
+  assert.equal(House.houseFor(guest), null);
+  assert.equal(guest.getLocation().getX(), 2954);
+  assert.equal(guest.getLocation().getY(), 3224);
+});
+
+test("a guest who finds their own way stays in the house", (t) => {
+  const { guest, house, npc, talk } = demonGuestHouse(t);
+  const before = guest.getLocation().clone();
+  Servants.talk({ player: guest, npc, npcId: npc.getId() });
+  talk.next();
+  talk.clear();
+  talk.choose(2);
+  assert.deepEqual(talk.log.map(line => line.player ?? line.text), ["I'll find my own way.", "<col=000080>May the dark gods speed you on your noble quest!"]);
+  assert.equal(House.houseFor(guest), house);
+  assert.equal(guest.getLocation().getX(), before.getX());
+  assert.equal(guest.getLocation().getY(), before.getY());
+});
+
+test("the demon butler tells a guest when the host has left", (t) => {
+  const { owner, guest, house, npc, talk } = demonGuestHouse(t);
+  house.exitHouse(owner, new core.Location(2954, 3224, 0));
+  assert.equal(House.houseFor(guest), house);
+  assert.equal(npc.isRegistered(), true, "the servant stays with the guest");
+  guest.moveTo(npc.getLocation().clone());
+  Servants.talk({ player: guest, npc, npcId: npc.getId() });
+  assert.deepEqual(talk.log.map(line => line.text), [
+    "<col=000080>It seems that your host has left the house, sir.",
+    `<col=000080>I regret that my Lord ${owner.getDisplayName()} is currently away from home.`,
+  ]);
+});
+
+test("a walk guide still reaches the owner when the servant wanders every tick", (t) => {
+  const previous = NPCMovementCoordinator.WANDER_CHANCE;
+  NPCMovementCoordinator.WANDER_CHANCE = 1;
+  t.after(() => { NPCMovementCoordinator.WANDER_CHANCE = previous; });
+  const owner = player(t);
+  const save = servantSave();
+  save.doorMode = 1;
+  owner.setAttribute("construction:house", save);
+  t.after(() => House.releaseHouse(owner, true));
+  t.mock.method(House, "saveHouse", () => {});
+  const house = enter(t, owner);
+  const parlour = builtRooms(house).find(room => house.getRoom(room)?.roomKey === "PARLOUR");
+  const offset = openOffset(house, parlour);
+  const corner = house.roomCorner(parlour);
+  owner.moveTo(new core.Location(corner.getX() + offset.dx, corner.getY() + offset.dy, corner.getZ()));
+  owner.setNeedsPlacement(false);
+  Servants.callServant(owner);
+  const guest = player(t);
+  guest.moveTo(new core.Location(2954, 3224, 0));
+  guest.setNeedsPlacement(false);
+  House.visitHouse(guest, owner.getUsername(), 1);
+  assert.equal(House.houseFor(guest), house);
+  const npc = servantOf(house);
+  guest.moveTo(house.getEntryLocation().clone());
+  guest.setNeedsPlacement(false);
+  npc.moveTo(guest.getLocation().clone());
+  const talk = chat(t, guest);
+  Servants.talk({ player: guest, npc, npcId: npc.getId() });
+  assert.deepEqual(talk.log.at(-1).options, ["Take me to the owner", "Show me the way out", "Nothing, thanks"]);
+  talk.choose(1);
+  assert.equal(npc.isScriptedMovement(), true);
+  let arrived = 0;
+  for (let tick = 1; tick <= 40 && !arrived; tick++) {
+    core.World.process();
+    if (guest.getFollowing() == null && npc.getLocation().getDistance(owner.getLocation()) <= 1
+      && guest.getLocation().getDistance(npc.getLocation()) <= 2) arrived = tick;
+  }
+  assert.ok(arrived > 0 && arrived <= 40, `the guest reached the owner in ${arrived} ticks`);
+  assert.equal(npc.isScriptedMovement(), false);
+});

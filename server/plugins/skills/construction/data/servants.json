@@ -22,7 +22,11 @@
     "cannotAfford": ["Oh dear, I can't afford that.", "chatsad1"],
     "takeBack": ["Take them back to the bank please.", "chatneu1"],
     "thanks": ["Thanks.", "chatneu1"],
-    "payLater": ["I'll pay you later.", "chatcon1"]
+    "payLater": ["I'll pay you later.", "chatcon1"],
+    "guestLead": ["Lead on!", "chatneu1"],
+    "guestOwnWay": ["I'll find my own way.", "chatneu1"],
+    "guestShowOut": ["Can you show me out?", "chatneu1"],
+    "guestThanks": ["Thank you.", "chatneu1"]
   },
   "poh_servant_dogsbody": {
     "_wiki": ["levelTooLow", "cannotPay"],
@@ -200,7 +204,13 @@
     "takeBack": ["<col=000080>Very well, Master.", "chathap1"],
     "payDemand": ["<col=000080>Master, if thou desirest my continued service, thou <col=000080>must render unto me the 10,000 coins that are due <col=000080>me!", "chatneu3"],
     "payDemandMoneyBag": ["<col=000080>Master, if thou desirest my continued service, thou <col=000080>must render unto me the 10,000 coins that are due <col=000080>me! The money bag does not contain enough.", "chatneu3"],
-    "paid": ["<col=000080>Thank you, Master. Thou hast my unfailing service.", "chatneu1"]
+    "paid": ["<col=000080>Thank you, Master. Thou hast my unfailing service.", "chatneu1"],
+    "guestHere": ["<col=000080>Greetings. My {Lord} {owner} is in {his} {room}. Shall I take thee to {him}?", "chatneu1"],
+    "guestLead": ["<col=000080>May the great powers smile upon you, honoured guest!", "chatneu1"],
+    "guestOwnWay": ["<col=000080>May the dark gods speed you on your noble quest!", "chatneu1"],
+    "guestShowOut": ["<col=000080>I shall use my demonic powers to transport thee to the edge of this realm.", "chatneu1"],
+    "guestHostLeft": ["<col=000080>It seems that your host has left the house, {sir}.", "chatneu1"],
+    "guestAway": ["<col=000080>I regret that my {Lord} {owner} is currently away from home.", "chatneu1"]
   },
   "chief": {
     "welcome": ["Welcome to the Ardougne Domestic Service Agency!", "chathap1"],

@@ -172,7 +172,7 @@ function removeNpc(runtime) {
   const npc = runtime.npc;
   runtime.npc = undefined;
   if (runtime.guide?.guest.getFollowing() === npc) runtime.guide.guest.setFollowing(null);
-  runtime.guide = undefined;
+  endGuide(runtime);
   runtime.house.leave(npc, false);
   PluginManager.removeNpc(npc);
 }
@@ -309,7 +309,12 @@ function leaveServantHouse(player, house) {
     const amount = player.getInventory().getAmount(id);
     if (amount) player.getInventory().delete(id, amount);
   }
-  if (house.owner !== player) return;
+  // Guests stay when the host walks out (Wiki: Player-owned house). The servant stays with them.
+  if (house.owner !== player) {
+    if (house.getPlayers().length || house.owner?.getPrivateArea?.() === house) return;
+    player = house.owner;
+    if (!player) return;
+  } else if (house.getPlayers().length) return;
   const runtime = runtimes.get(player);
   if (runtime) { runtimes.delete(player); removeNpc(runtime); }
   if (house.save.servant?.cargo) bankCargo(player);
@@ -943,15 +948,95 @@ function returnCargo(player) {
 }
 function guestMenu(guest, runtime) {
   if (runtime.due !== undefined || (payLeft(runtime.house.save.servant) === 0 && !payFromMoneyBag(runtime.house.owner))) { guest.sendMessage("The servant is busy."); return; }
+  if (definition(runtime.house.save)?.id === Npcs.DEMON_BUTLER) { demonGuestTalk(guest, runtime); return; }
   api.sendMultiChatboxPrompt(guest, "How may I help you?", "Take me to the owner", () => guide(guest, runtime, false),
     "Show me the way out", () => guide(guest, runtime, true), "Nothing, thanks", () => {});
+}
+function ownerTitle(owner) {
+  return owner?.getAppearance?.()?.isMale?.() === false ? { Lord: "Lady", his: "her", him: "her" } : { Lord: "Lord", his: "his", him: "him" };
+}
+function ownerRoomName(house, owner) {
+  const position = house.getRoomPositionAt?.(owner.getLocation());
+  const room = position && house.getRoom?.(position);
+  return room ? Data.ROOM_BY_KEY.get(room.roomKey)?.name : null;
+}
+function guestLanding(house, target) {
+  if (!RegionManager.blocked(target, house)) return target;
+  for (const [dx, dy] of [[0, -1], [-1, 0], [0, 1], [1, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+    const tile = new Location(target.getX() + dx, target.getY() + dy, target.getZ());
+    if (inBuiltRoom(house, tile) && !RegionManager.blocked(tile, house)) return tile;
+  }
+  return target;
+}
+function demonVars(runtime) {
+  const owner = runtime.house.owner;
+  return { ...ownerTitle(owner), owner: owner?.getDisplayName?.() ?? "", room: ownerRoomName(runtime.house, owner) };
+}
+function demonNpc(runtime) { return runtime.npc?.getId?.() ?? Npcs.DEMON_BUTLER; }
+function demonHostHere(runtime) {
+  const owner = runtime.house.owner;
+  return !!(owner && owner.getPrivateArea?.() === runtime.house);
+}
+function demonAway(guest, runtime) {
+  converse(guest, [
+    { npc: demonNpc(runtime), lines: linesOf(LINES.poh_servant_demon, "guestHostLeft") },
+    { npc: demonNpc(runtime), lines: linesOf(LINES.poh_servant_demon, "guestAway") },
+  ], null, demonVars(runtime));
+}
+function demonThanks(guest, runtime) {
+  menu(guest, "Select an option",
+    "Thank you", () => converse(guest, [playerSays("guestThanks"), { npc: demonNpc(runtime), lines: linesOf(LINES.poh_servant_demon, "guestLead") }], () => demonThanks(guest, runtime)),
+    "Can you show me out?", () => demonShowOut(guest, runtime));
+}
+function demonGuestTalk(guest, runtime) {
+  if (!demonHostHere(runtime)) { demonAway(guest, runtime); return; }
+  const vars = demonVars(runtime);
+  if (!vars.room) {
+    menu(guest, "Select an option",
+      "Lead on.", () => demonLead(guest, runtime),
+      "I'll find my own way.", () => converse(guest, [playerSays("guestOwnWay"), { npc: demonNpc(runtime), lines: linesOf(LINES.poh_servant_demon, "guestOwnWay") }]),
+      "Can you show me out?", () => demonShowOut(guest, runtime));
+    return;
+  }
+  converse(guest, [{ npc: demonNpc(runtime), lines: linesOf(LINES.poh_servant_demon, "guestHere") }], () => menu(guest, "Select an option",
+    "Lead on.", () => demonLead(guest, runtime),
+    "I'll find my own way.", () => converse(guest, [playerSays("guestOwnWay"), { npc: demonNpc(runtime), lines: linesOf(LINES.poh_servant_demon, "guestOwnWay") }]),
+    "Can you show me out?", () => demonShowOut(guest, runtime)), vars);
+}
+function demonLead(guest, runtime) {
+  if (guest.getPrivateArea() !== runtime.house) return;
+  if (!demonHostHere(runtime)) {
+    converse(guest, [playerSays("guestLead")], () => demonAway(guest, runtime));
+    return;
+  }
+  converse(guest, [playerSays("guestLead"), { npc: demonNpc(runtime), lines: linesOf(LINES.poh_servant_demon, "guestLead") }], () => {
+    if (guest.getPrivateArea() !== runtime.house) return;
+    if (!demonHostHere(runtime)) { demonAway(guest, runtime); return; }
+    const landing = guestLanding(runtime.house, runtime.house.owner.getLocation());
+    guest.moveTo(typeof landing.clone === "function" ? landing.clone() : landing);
+    demonThanks(guest, runtime);
+  });
+}
+function demonShowOut(guest, runtime) {
+  if (guest.getPrivateArea() !== runtime.house) return;
+  converse(guest, [playerSays("guestShowOut"), { npc: demonNpc(runtime), lines: linesOf(LINES.poh_servant_demon, "guestShowOut") }], () => {
+    if (guest.getPrivateArea() === runtime.house) runtime.house.exitHouse(guest, Estate.houseExit(runtime.house.save));
+  });
 }
 function guide(guest, runtime, outside) {
   if (guest.getPrivateArea() !== runtime.house || runtime.due !== undefined || runtime.guide || !runtime.npc || !runtime.house.owner
     || (payLeft(runtime.house.save.servant) === 0 && !payFromMoneyBag(runtime.house.owner)) || runtime.house.save.servant?.cargo) return;
   runtime.guide = { guest, outside };
+  runtime.npc.setScriptedMovement?.(true);
   guest.setFollowing(runtime.npc);
   guest.sendMessage("Follow me, please.");
+}
+function endGuide(runtime) {
+  const npc = runtime.npc;
+  runtime.guide = undefined;
+  if (!npc) return;
+  npc.setScriptedMovement?.(false);
+  wanderFrom(npc, runtime.house, npc.getLocation());
 }
 /** Back from an errand: the money bag pays a wage that is due, then the servant hands over what it brought. */
 function returnFromErrand(player, runtime) {
@@ -1005,12 +1090,12 @@ function processServant(player) {
   if (servant?.cargo && !servant.cargo.bank) runtime.npc?.setFollowing(player);
   if (runtime.guide && runtime.npc) {
     const { guest, outside } = runtime.guide;
-    if (guest.getPrivateArea() !== runtime.house || guest.getFollowing() !== runtime.npc) { runtime.guide = undefined; return; }
+    if (guest.getPrivateArea() !== runtime.house || guest.getFollowing() !== runtime.npc) { endGuide(runtime); return; }
     const target = outside ? runtime.house.getEntryLocation() : player.getLocation();
-    if (runtime.npc.getLocation().getZ() !== target.getZ()) { guest.sendMessage("The owner is on another floor."); guest.setFollowing(null); runtime.guide = undefined; return; }
+    if (runtime.npc.getLocation().getZ() !== target.getZ()) { guest.sendMessage("The owner is on another floor."); guest.setFollowing(null); endGuide(runtime); return; }
     if (runtime.npc.getLocation().getDistance(target) <= 1 && guest.getLocation().getDistance(runtime.npc.getLocation()) <= 2) {
       guest.setFollowing(null);
-      runtime.guide = undefined;
+      endGuide(runtime);
       if (outside) runtime.house.exitHouse(guest, Estate.houseExit(runtime.house.save));
     } else if (cycle % 2 === 0 && runtime.npc.getLocation().getDistance(guest.getLocation()) < 6) PathFinder.calculateWalkRoute(runtime.npc, target.x, target.y);
   }

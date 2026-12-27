@@ -1,5 +1,5 @@
 /**
- * Sins of the Father, Darkmeyer's rules for a human.
+ * Sins of the Father, Darkmeyer's rules for a human, and the Meiyerditch Laboratories' double door.
  *
  * While infiltrating (stage below completion) the bankers and bank booths refuse the bank with the
  * transcript's "Darkmeyer interactions" newcomer talk ("What do you want?" / "I want to access my bank
@@ -20,6 +20,14 @@
  * The attack and corpse-cart refusals hold only inside the city walls, whose extent is the cache's
  * darkm_outer_wall locs. The newcomer talk at a booth is voiced by banker 9719, who answers there in the
  * recording (ours for the newcomer talk, which no recording shows at a booth).
+ *
+ * The double door to the laboratories' south (myq3_lab_door_locked_l/_r) is damaged until the quest's mutated bloodveld
+ * is dead: "Access to the complete laboratory is granted after the player kills the mutated bloodveld" (Wiki:
+ * Meiyerditch Laboratories). rsprox.net 101 (rev 227, Leagues V) ticks 23394-23402 has the refusal, a messagebox the
+ * tick after the player reaches it, before the quest; every recording that opens it has the quest done. How it opens
+ * is the Doors plugin's. Ours: from the south it always opens, so nobody is shut in; no recording is there earlier.
+ * Ours too: the same text from the quest's start until the bloodveld is dead, also after Safalaan says he has fixed the
+ * doors (stages 60-62). The only click there, 102 (Leagues V) tick 3093, fell in a cutscene's fade and got no answer.
  */
 const STAGE = require("./Stages.SinsOfTheFather");
 const { loadTranscripts, startDialogue, startTranscript } = require("../QuestRuntime");
@@ -39,6 +47,8 @@ const DARKMEYER_BOUNDS = [
 const BANK_VARIANT = "the-branches-of-darkmeyer-infiltrating-darkmeyer-darkmeyer-interactions-attempting-to-use-the-bank";
 const TRADE_VARIANT = "the-branches-of-darkmeyer-infiltrating-darkmeyer-darkmeyer-interactions-attempting-trade-with-most-shops";
 const CART_VARIANT = "the-branches-of-darkmeyer-infiltrating-darkmeyer-darkmeyer-interactions-attempting-to-take-a-severed-leg-from-a-corpse-cart";
+const DAMAGED_DOOR = "The door is damaged and can't be opened.";
+const LAB_DOORS = ["myq3_lab_door_locked_l", "myq3_lab_door_locked_r"];
 const ATTACK_MESSAGE = "Attacking the vampyres will blow your cover.";
 /** The banker's Talk-to option (Transcript:Banker (Darkmeyer)) that opens the bank. */
 const BANK_REQUEST = "I want to access my bank account";
@@ -59,6 +69,8 @@ const SHOPKEEPERS = new Map([
 ]);
 
 module.exports = function createSinsDarkmeyerAccess(api, { stageOf, play }) {
+  const labDoorIds = new Set(LAB_DOORS.map((name) => api.core.CacheDefinitions.getLocId(name)));
+
   function questDone(player, key) {
     const request = { player, key, complete: false };
     api.emitCustomEvent("quest:is-complete", request);
@@ -205,6 +217,16 @@ module.exports = function createSinsDarkmeyerAccess(api, { stageOf, play }) {
     return true;
   }
 
+  /** Open on the laboratories' double door from the north, before the bloodveld is dead. */
+  function refuseDamagedDoor(request) {
+    const { player, objectId, location } = request;
+    if (request.handled || !player || !labDoorIds.has(objectId) || stageOf(player) >= STAGE.BLOODVELD_DEAD) return;
+    if (player.getLocation().getY() <= (location.getY?.() ?? location.y)) return;
+    request.handled = true;
+    const { DialogueChainBuilder, StatementDialogue } = api.core;
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, DAMAGED_DOOR)));
+  }
+
   api.onBeforeNpcInteraction(bankAtBanker);
   api.onBeforeNpcInteraction(shopkeeperSendsBack);
   api.onBeforeObjectInteraction(bankAtBooth);
@@ -213,6 +235,7 @@ module.exports = function createSinsDarkmeyerAccess(api, { stageOf, play }) {
   for (const name of SHOPKEEPERS.keys()) {
     api.onNpcInteraction(name, { Trade: tradeRefused });
   }
+  api.onCustomEvent("door:toggle", refuseDamagedDoor);
   api.onCanAttack(guardCover);
   api.onObjectInteraction("Corpse cart", { Search: refuseCart });
 };

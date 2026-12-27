@@ -55975,7 +55975,7 @@
             "searchHints": [
               "text:Heroes' Quest"
             ],
-            "verifiedCommit": "0d79b0b2b0ecc36340f8e4496a464b825c9a5f75",
+            "verifiedCommit": "1795c76abbccd4435a4d14dff38402e9f5fe287b",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -56121,7 +56121,8 @@
                       "[?from=432&to=436] The same for herokitchendoor (2628), with synth_sound 62 (t434).",
                       "[?from=516&to=519] The miscellaneous key on pete_sidedoor (2622): the same swap and sound (t517).",
                       "[?from=541&to=545] Grip's \"Stay out of my drinks cabinet!\" and his walk to the searcher.",
-                      "[?from=575&to=581] synth_sound blade3_mail (22) with each hit on Grip (t575, t581; t586)."
+                      "[?from=575&to=581] synth_sound blade3_mail (22) with each hit on Grip (t575, t581; t586).",
+                      "[?from=587&to=593] Grip's death begins at 587. At 589 heroquest changes from 4 to 5 and one ownerless keyring (1588) appears at 2774,3197,0 with despawn 199. Removed at 593. Only the drop and stage change are matched here."
                     ],
                     "excerptRef": "https://rsprox.com/recordings/138051431dec44398b88a3d836df84a0/?from=368&to=370"
                   },
@@ -56175,10 +56176,11 @@
                   "The Wiki, not built, and in no public recording: Grip's keyring opens the treasure room only for a player who has once had a miscellaneous key, and a Black Arm member who has finished can get another key from Grip to help a partner.",
                   "The Black Arm member's own side of the mansion, who takes the keyring, the keyring used on the treasure room's door, the chest, the hideout, and the feather without ice gloves: no public recording.",
                   "Whether the lava eel's waiting animation is the cast throughout: 41b shows it at t961, t963 and t967, among the player's own clicks.",
-                  "Not built: the partner key and candlestick transfers (138 t407-409 and t663-666), the public 199-tick keyring (t589) and a completed Phoenix helper's kill. The keyring is private. The packets do not identify the t593 taker.",
+                  "The item-on-player hand-over itself remains open (138 t407-409 and t663-666). Ordinary trade remains available where allowed. No shared candlestick limit, so a pair can have the solo substitute plus both chest rewards.",
+                  "The t593 picker is unknown. Applying the same drop to a completed Phoenix helper follows Wiki Trivia with no public recording. The existing keyring inventory, equipment and bank check remains. Black Arm kills stay private. Loot tracker script 7191 at t589 is missing.",
                   "Solo exception: at stages 4 and 5 a Phoenix killer with no candlestick gets one. A personal ground copy, grave, Death's Office or retrieval storage also prevents replacement. Black Arm can take two from the chest."
                 ],
-                "notes": "Matched the listed door swaps, cabinet response, combat sounds, drops, oil slots and eel packets. The solo route remains available."
+                "notes": "Matched the listed door swaps, cabinet response, combat sounds, drops including the public Phoenix keyring at 138 t589, oil slots and eel packets. The solo route remains available."
               },
               {
                 "id": "implement-journal-rewards-and-completion",

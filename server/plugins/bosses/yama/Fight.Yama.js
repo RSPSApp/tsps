@@ -507,6 +507,11 @@ function onYamaHit({ npc, hit }) {
   if (stance !== fight.stance) fight.setStance(stance);
 }
 
+/** Wiki (Blue Moon spear): Yama counts as "indefinitely bound in his final phase" for the spear's special attack. */
+function boundForGood(request) {
+  if (request.target?.__yamaFight?.phase === 3) request.bound = true;
+}
+
 /** Holds the kill's loot for the moment it lands in front of the throne. */
 function holdLoot(event) {
   const fight = event.npc?.__yamaFight;
@@ -553,6 +558,7 @@ function attachFight(api) {
   api.onNpcBeforeDeath(onYamaDeathStart);
   api.onNpcHitModify(onYamaHit);
   api.onCustomEvent("npc-drops:generated", holdLoot);
+  api.onCustomEvent("combat:bound-for-good", boundForGood);
   api.onPlayerLogin(sendSuccessCount);
   api.onObjectInteraction("Flames", { Pass: pass, "Quick Pass": quickPass });
 }

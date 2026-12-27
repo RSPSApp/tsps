@@ -1,0 +1,9 @@
+{
+  "item": "Bosses/Yama",
+  "note": "2026-12-27, branch fix/blue-moon-spear-yama: the Blue Moon spear's special attack counts Yama as bound for good in his final phase, a certain hit with the whole 112.5% damage bonus (Wiki), and it says so and switches off without the armour set (our line). Verified by server/tests/blue-moon-spear-yama.test.cjs. Not recorded. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/combat/specials/BlueMoonSpear.SpecialAttack.js",
+    "server/plugins/bosses/yama/Fight.Yama.js",
+    "server/tests/blue-moon-spear-yama.test.cjs"
+  ]
+}

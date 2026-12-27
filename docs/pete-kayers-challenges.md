@@ -242,8 +242,10 @@ Pete explains the scenario, lets the player leave (he asks first, if the challen
 starts the extended training: Kasper fights with a whip, a crossbow and ice barrage, prays against the weapon he sees
 and follows a hard hit with the Voidwaker's special. For each he changes as Pete does in the Penultimate Challenge: two
 ticks before the blow he has half of the new outfit on, a tick before all of it. The cache has the six half-changed ones
-(16998 to 17003, `pvptut_vengeance_extended_npc_more_*_than_*`) beside his four whole ones. There his hitpoints are real,
-and he comes back when beaten. The scoreboard calls it "Free for all". The first completion gives 100 blighted vengeance sacks.
+(16998 to 17003, `pvptut_vengeance_extended_npc_more_*_than_*`) beside his four whole ones; from the whip's outfit to the
+special's, and from the special's to any other, it has none, so there he has all of it on at once, two ticks before. In
+this training his hitpoints are real, and he comes back when beaten. The scoreboard calls it "Free for all". The first
+completion gives 100 blighted vengeance sacks.
 
 `magic:vengeance-cooldown` { player, seconds } is the core's hook for the shorter cooldown ([vengeance.md](vengeance.md)).
 

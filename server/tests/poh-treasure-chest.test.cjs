@@ -78,8 +78,15 @@ test("room for it all empties the chest", (t) => {
 });
 
 
-// Real Player.appendDeath and PlayerDeathTask boundary: an active house is safe
-// before ordinary item-loss/defeat observers, on every floor and for both occupants.
+// Real Player.appendDeath and PlayerDeathTask: a death in an active house keeps everything, on every floor and for both
+// occupants, and takes as long as any other death.
+const DEATH_TICKS = 7;
+const HOUSE_KICK_OPTION = 7;
+const tick = (times) => { for (let i = 0; i < times; i++) core.TaskManager.process(); };
+function die(p) {
+  p.getSkillManager().setCurrentLevels(core.Skill.HITPOINTS, 0);
+  p.appendDeath();
+}
 function activeHouse(t, owner, visitor) {
   const Instance = require("../plugins/skills/construction/Instance.Construction");
   const save = Instance.createDefaultHouseSave();
@@ -94,11 +101,7 @@ function activeHouse(t, owner, visitor) {
   return house;
 }
 
-test("active house deaths retain items, restore all stats and exit before the ordinary death task", (t) => {
-  const { PlayerDeathTask } = require("../dist/game/task/impl/PlayerDeath");
-  const queued = [];
-  const submit = core.TaskManager.submit;
-  t.mock.method(core.TaskManager, "submit", function(task) { queued.push(task); return submit.call(this, task); });
+test("a house death plays human_death on the third tick, and on the seventh says so and leaves by the portal with everything", (t) => {
   for (const ownerDies of [false, true]) for (const plane of [0, 1, 2, 3]) {
     const owner = guest(t), p = ownerDies ? owner : guest(t);
     const house = activeHouse(t, owner, p);
@@ -106,11 +109,23 @@ test("active house deaths retain items, restore all stats and exit before the or
     p.getInventory().setItem(0, new core.Item(I.COINS, 123));
     p.getEquipment().setItem(core.Equipment.HEAD_SLOT, new core.Item(I.IRON_FULL_HELM, 1));
     p.getSkillManager().setCurrentLevels(core.Skill.ATTACK, 0);
-    p.getSkillManager().setCurrentLevels(core.Skill.HITPOINTS, 0);
+    const animations = [], messages = [], jingles = [];
+    t.mock.method(p, "performAnimation", (animation) => { animations.push(animation.getId()); });
+    t.mock.method(p, "sendMessage", (text) => { messages.push(text); });
+    t.mock.method(p.getPacketSender(), "sendJingle", (id) => { jingles.push(id); });
+    die(p);
     p.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(50, core.HitMask.RED)]);
-    const before = queued.filter(task => task instanceof PlayerDeathTask).length;
-    p.appendDeath();
-    assert.equal(queued.filter(task => task instanceof PlayerDeathTask).length, before, "no unsafe task/observers");
+    tick(2);
+    assert.ok(!animations.includes(836), "rsprox 237/01087: 0 hitpoints at 1375, human_death at 1378");
+    tick(1);
+    assert.ok(animations.includes(836));
+    assert.equal(p.getMovementQueue().isMovementBlocked(), true);
+    tick(DEATH_TICKS - 4);
+    assert.ok(p.getPrivateArea() === house, "still in the house the tick before");
+    assert.deepEqual(messages, []);
+    tick(1);
+    assert.deepEqual(messages, ["Oh dear, you are dead!"], "rsprox 237/01087 tick 1382");
+    assert.deepEqual(jingles, [90]);
     assert.equal(p.getPrivateArea(), null);
     assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [2954, 3224, 0]);
     assert.equal(p.getInventory().getAmount(I.COINS), 123);
@@ -120,6 +135,63 @@ test("active house deaths retain items, restore all stats and exit before the or
     assert.equal(p.isDying, false);
     assert.equal(p.getMovementQueue().isMovementBlocked(), false);
   }
+});
+
+test("a guest put out of the house mid-death stays outside it, and still keeps everything", (t) => {
+  const owner = guest(t), p = guest(t);
+  activeHouse(t, owner, p);
+  p.getInventory().setItem(0, new core.Item(I.COINS, 31));
+  die(p);
+  tick(4);
+  PM.emitCustomEvent("player:option-route", { player: owner, target: p, option: HOUSE_KICK_OPTION, handled: false });
+  assert.equal(p.getPrivateArea(), null);
+  const outside = p.getLocation().clone();
+  tick(DEATH_TICKS);
+  assert.ok(p.getLocation().equals(outside), "not sent on to the world's respawn point");
+  assert.equal(p.getInventory().getAmount(I.COINS), 31);
+  assert.equal(p.getHitpoints(), p.getSkillManager().getRestingLevel(core.Skill.HITPOINTS));
+  assert.equal(p.isDying, false);
+});
+
+test("a kill in a house counts for no PvP statistics, and the next death elsewhere does again", (t) => {
+  const owner = guest(t), p = guest(t);
+  activeHouse(t, owner, p);
+  p.getCombat().addDamage(owner, 10);
+  const counts = () => { const event = { killer: owner, victim: p, allow: true }; PM.emitCustomEvent("pvp:count-stats", event); return event.allow; };
+  die(p);
+  assert.equal(counts(), false);
+  tick(DEATH_TICKS);
+  assert.equal(counts(), true);
+});
+
+test("a house death keeps a gnome delivery and a stolen artefact, which the same death outside the house takes", (t) => {
+  const Gnome = require("../plugins/minigames/GnomeRestaurant.plugin")._test;
+  const Stealing = require("../plugins/minigames/stealingartefacts/Common.StealingArtefacts");
+  const owner = guest(t), p = guest(t);
+  activeHouse(t, owner, p);
+  // Trained by both Giannes' tutors and level enough to deliver.
+  p.setAttribute("gnome-restaurant:tutorial-aluft", 6);
+  p.setAttribute("gnome-restaurant:tutorial-blurberry", 6);
+  p.getSkillManager().setMaxLevel(core.Skill.COOKING, 99).setCurrentLevels(core.Skill.COOKING, 99);
+  Gnome.acceptOrder(p, Gnome.rollOrder("easy"));
+  assert.ok(Gnome.sessionOf(p), "an order to lose");
+  p.setAttribute("stealing-artefacts:task", { house: "north" });
+  const artefact = I.STOLEN_PENDANT;
+  Stealing.giveArtefact(p, artefact);
+  const held = () => [p.getInventory().getAmount(I.ALUFT_ALOFT_BOX), p.getInventory().getAmount(artefact)];
+
+  die(p);
+  tick(DEATH_TICKS);
+  assert.equal(p.getPrivateArea(), null);
+  assert.deepEqual(held(), [1, 1]);
+  assert.ok(Gnome.sessionOf(p), "the order goes on");
+  assert.ok(Stealing.taskOf(p), "and so does Khaled's task");
+
+  die(p);
+  tick(DEATH_TICKS);
+  assert.deepEqual(held(), [0, 0]);
+  assert.ok(!Gnome.sessionOf(p));
+  assert.ok(!Stealing.taskOf(p));
 });
 
 test("outside a house still runs the actual unsafe death task and drops items", (t) => {
@@ -166,21 +238,20 @@ test("the existing combat-ring defeat stays inside the house and does not run th
   assert.equal(p.getInventory().getAmount(I.COINS), 77);
 });
 
-test("safe-house defeat does not downgrade Hardcore or notify ordinary death observers", (t) => {
+test("a house death leaves no bones and does not cost a solo Hardcore Ironman the status", (t) => {
   const owner = guest(t), p = guest(t);
   activeHouse(t, owner, p);
   p.setAttribute("ironman:mode", "hardcore");
-  let ordinary = 0, defeated = 0, bones = 0;
-  t.mock.method(PM, "emitPlayerDeath", () => { ordinary++; return false; });
-  t.mock.method(PM, "emitPlayerDefeated", () => { defeated++; });
+  const bones = [];
   const emit = PM.emitCustomEvent;
-  t.mock.method(PM, "emitCustomEvent", function(name, ...args) { if (name === "player:death-bones") bones++; return emit.call(this, name, ...args); });
-  p.getSkillManager().setCurrentLevels(core.Skill.HITPOINTS, 0);
-  p.appendDeath();
-  for (let tick = 0; tick < 8; tick++) core.TaskManager.process();
-  assert.equal(ordinary, 0);
-  assert.equal(defeated, 0);
-  assert.equal(bones, 0);
+  t.mock.method(PM, "emitCustomEvent", function(name, event, ...args) {
+    const result = emit.call(this, name, event, ...args);
+    if (name === "player:death-bones") bones.push(event.allow);
+    return result;
+  });
+  die(p);
+  tick(DEATH_TICKS);
+  assert.deepEqual(bones, [false]);
   assert.equal(p.getAttribute("ironman:mode"), "hardcore");
   assert.equal(p.getPrivateArea(), null);
 });
@@ -194,7 +265,7 @@ test("a house death still reaches player:died as a safe death in the house, whic
   const died = [];
   const emit = PM.emitCustomEvent;
   t.mock.method(PM, "emitCustomEvent", function(name, event, ...args) {
-    if (name === "player:died") died.push({ ...event, privateArea: event.player.getPrivateArea() });
+    if (name === "player:died") died.push(event);
     return emit.call(this, name, event, ...args);
   });
   p.getSkillManager().setCurrentLevels(core.Skill.HITPOINTS, 0);
@@ -203,8 +274,7 @@ test("a house death still reaches player:died as a safe death in the house, whic
   assert.equal(died.length, 1, "one death, heard once");
   assert.equal(died[0].player, p);
   assert.equal(died[0].itemsLost, false, "items are kept");
-  assert.equal(died[0].area, house);
-  assert.equal(died[0].privateArea, house, "heard before the player is moved out");
+  assert.ok(died[0].area === house);
   assert.equal(GroupDeaths.counts(died[0]), true, "a Hardcore group and a Hardcore World count it");
   assert.equal(p.getAttribute("ironman:mode"), "hardcore", "a solo Hardcore Ironman keeps the status");
   assert.equal(p.getInventory().getAmount(I.COINS), 55);
@@ -241,6 +311,7 @@ test("a queued second lethal hit cannot follow the restored guest outside", (t) 
   p.getSkillManager().setCurrentLevels(core.Skill.HITPOINTS, 1);
   queue.addPendingDamage([new core.HitDamage(50, core.HitMask.RED), new core.HitDamage(50, core.HitMask.RED)]);
   queue.process(90001); // setHitpoints invokes appendDeath on the first lethal hit.
+  tick(DEATH_TICKS);
   assert.equal(p.getPrivateArea(), null);
   queue.process(90002);
   assert.equal(p.getHitpoints(), p.getSkillManager().getRestingLevel(core.Skill.HITPOINTS));

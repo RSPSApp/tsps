@@ -14,7 +14,9 @@ const LURE_TILES = 8;
 const LURE_STEPS = 24;
 const AWAY_TILES = 4;
 const STUCK_TICKS = 12;
-const ABOUT_TICKS = 5;
+/** Longer than it takes to lure one across the room. */
+const LURE_TICKS = 40;
+const ABOUT_TICKS = 6;
 const ABOUT_TILES = 4;
 /** A scythe's sweep would have the crabs beside it follow, too. */
 const single = ({ name }) => !/scythe/i.test(name);
@@ -124,7 +126,7 @@ function turn(stage) {
   const others = new Set(all.filter((one) => one !== crab).map(({ x, y }) => key(x, y)));
   const open = (at) => plan.open(at) && !others.has(key(at.x, at.y));
   const away = (at) => free(at) && plan.turns.every((turn) => gap(turn, at) >= AWAY_TILES);
-  const to = there ? me : stuck(known, crab, spot || !away(crab), tick) ? about(me, open) : spot ? lureTo(crab, spot, me, { open, free }) : away(me) && away(crab) ? me : lureOff(crab, me, { open, free: away });
+  const to = there ? me : stuck(known, crab, spot || !away(crab), tick) ? about(known, me, open) : spot ? lureTo(crab, spot, me, { open, free }) : away(me) && away(crab) ? me : lureOff(crab, me, { open, free: away });
   if (to && (to.x !== me.x || to.y !== me.y)) {
     write.walk(to.x, to.y, true);
     return;
@@ -135,19 +137,23 @@ function turn(stage) {
   else if (me.targetIndex >= 0) write.walk(me.x, me.y, true);
 }
 
-/** Whether the crab, wanted elsewhere, has not moved for a while: then it is led about for some ticks before it is lured again. */
+/** Whether the crab, wanted elsewhere, has not moved for a while or, stepping to and fro, not got there for longer: then it is led about for some ticks before it is lured again. */
 function stuck(known, crab, wanted, tick) {
-  if (!wanted || known.crab?.x !== crab.x || known.crab?.y !== crab.y) known.crab = { x: crab.x, y: crab.y, since: tick };
-  if (tick - known.crab.since >= STUCK_TICKS) Object.assign(known, { crab: null, aboutUntil: tick + ABOUT_TICKS });
-  return wanted && tick < (known.aboutUntil ?? 0);
+  if (!wanted) Object.assign(known, { crab: null, wantedSince: null, aboutUntil: 0 });
+  if (!wanted) return false;
+  known.wantedSince ??= tick;
+  if (known.crab?.x !== crab.x || known.crab?.y !== crab.y) known.crab = { x: crab.x, y: crab.y, since: tick };
+  if (tick >= (known.aboutUntil ?? 0) && (tick - known.crab.since >= STUCK_TICKS || tick - known.wantedSince >= LURE_TICKS)) Object.assign(known, { crab: null, wantedSince: tick, about: null, aboutUntil: tick + ABOUT_TICKS });
+  return tick < (known.aboutUntil ?? 0);
 }
 
-/** Some open tile a few steps from here. */
-function about(me, open) {
+/** Some open tile a few steps from here, the same one until it is reached. */
+function about(known, me, open) {
   const side = () => Math.floor(Math.random() * (2 * ABOUT_TILES + 1)) - ABOUT_TILES;
+  if (known.about && gap(known.about, me) > 0) return known.about;
   for (let tries = 0; tries < 20; tries++) {
     const at = { x: me.x + side(), y: me.y + side() };
-    if (gap(at, me) > 1 && open(at)) return at;
+    if (gap(at, me) > 1 && open(at)) return (known.about = at);
   }
   return me;
 }
@@ -168,4 +174,4 @@ function leave({ read, write }) {
   if (!read.autoRetaliate(read.self())) write.setAutoRetaliate(true);
 }
 
-module.exports = { followed, leave, lureTo, orbWays, turn };
+module.exports = { followed, leave, lureTo, orbWays, stuck, turn };

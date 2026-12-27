@@ -110,6 +110,19 @@ test("a crab is lured from where it follows the player onto the tile", () => {
   }
 });
 
+test("a crab that steps to and fro where it should not be is led away as well as one that stands still", () => {
+  const led = (tiles, ticks) => {
+    const known = {};
+    let first = Infinity;
+    for (let tick = 0; tick < ticks; tick++) if (Crabs.stuck(known, tiles[tick % tiles.length], true, tick)) first = Math.min(first, tick);
+    return first;
+  };
+  assert.ok(led([{ x: 5, y: 5 }], 30) <= 15, "still");
+  assert.ok(led([{ x: 5, y: 5 }, { x: 5, y: 6 }], 60) <= 45, "to and fro");
+  const known = {};
+  for (let tick = 0; tick < 200; tick++) assert.equal(Crabs.stuck(known, { x: 5, y: 5 }, false, tick), false, "one that is where it should be is left there");
+});
+
 test("no more grubs are waited for than the chests give", () => {
   const { grubs } = facts.rooms.thieving;
   assert.equal(grubs.alone, Thieving.GRUB_CAP);
@@ -172,4 +185,24 @@ test("a prayer that was shut out is tried again after a while, not on every tick
   world.shut = false;
   for (let n = 0; n < 6; n++) pray();
   assert.ok(world.on.has(P.PROTECT_FROM_MELEE), "on again soon after what shut it is over");
+});
+
+test("started again inside the raid with little food, it plays on; outside it restocks first", () => {
+  const script = require("../plugins/bots/bot-scripts/BossFighter.script").script;
+  const { DataServer } = require("../plugins/player-sdk/data/DataServer.PlayerSdk");
+  const start = (at) => {
+    const me = { ...at, z: 0, hitpoints: 99, maxHitpoints: 99 };
+    const read = { getPlayer: () => me, getTemplateTile: () => me, getInventory: () => [], inventory: () => [], getEquipment: () => [], equipment: () => [], self: () => "me", tick: () => 1, getVarbit: () => 0 };
+    const sdk = { client: { read, queries: {}, write: {}, actions: {} }, data: { server: { bossFight: (name) => DataServer.bossFight(name), isFood: () => false }, db: { item: () => null, monsters: () => [{ size: 5, attackTypes: [] }] }, cache: {} } };
+    // What it packed is what it set out with, before it was started again.
+    const state = { packed: new Map(), packedFood: 3, worn: [], lastDeath: null };
+    script.onStart({ sdk, state, params: { boss: "chambers-of-xeric", minFood: 4, skill: "expert", party: 5 }, log() {} });
+    return state;
+  };
+  const inside = start({ x: facts.olm.floor.minX + 3, y: facts.olm.floor.minY + 3 });
+  assert.ok(inside.visit);
+  assert.equal(inside.needsRestock, false);
+  const outside = start({ x: 1246, y: 3560 });
+  assert.equal(outside.visit, null);
+  assert.equal(outside.needsRestock, true);
 });

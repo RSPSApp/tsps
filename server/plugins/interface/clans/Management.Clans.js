@@ -9,7 +9,6 @@
  * client then passes script 4314 coordinates in 695:3 and the ghost stays with the title.
  */
 
-const { DisplayNames } = require("../../../src/main/typescript/elvarg/game/entity/impl/player/DisplayNames");
 const Core = require("./Core.Clans");
 const Hall = require("./Hall.Clans");
 const PERMISSIONS = require("./data/permissions.json");
@@ -116,9 +115,11 @@ const ASSIGNABLE_RANKS = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 95, 96, 97, 98,
 /** What a permission can ask for: those, anyone, and the owner. Not 127 or 128, the enum's others. */
 const PERMISSION_RANKS = new Set([-1, ...ASSIGNABLE_RANKS, Core.RANK_OWNER]);
 
+let core = null;
 let openSettings = null;
 
-function init(reopenSettings) {
+function init(apiCore, reopenSettings) {
+  core = apiCore;
   openSettings = reopenSettings;
 }
 
@@ -332,13 +333,13 @@ function openBans(player, clan) {
 function unban(player, clan, name) {
   listenForUnban(player, clan);
   if (!canBan(player, clan)) return;
-  const listed = DisplayNames.key(name);
-  Core.setBanned(clan, (clan.banned ?? []).filter((banned) => DisplayNames.key(Core.shownName(banned, banned)) !== listed));
+  const listed = core.DisplayNames.key(name);
+  Core.setBanned(clan, (clan.banned ?? []).filter((banned) => core.DisplayNames.key(Core.shownName(banned, banned)) !== listed));
 }
 
 /** A banned guest goes at once: from the channel, and from the hall if they're in it. */
 function removeBannedGuest(clan, username) {
-  const guest = Core.onlinePlayer(DisplayNames.key(username));
+  const guest = Core.onlinePlayer(core.DisplayNames.key(username));
   if (!guest) return;
   if (Core.guestChannelOf(guest)?.clan === clan) Core.removeFromGuestChannel(guest);
   Hall.sendOut(guest, clan);
@@ -355,7 +356,7 @@ function addBan(player, clan, username) {
     player.sendMessage(`The ban list can't hold more than ${MAX_BANS} names.`);
     return;
   }
-  if (Core.memberOf(clan, DisplayNames.key(username))) {
+  if (Core.memberOf(clan, core.DisplayNames.key(username))) {
     player.sendMessage("That player must be expelled from the clan before they can be banned.");
     return;
   }
@@ -368,9 +369,9 @@ function ban(player, clan, rawName) {
   const name = rawName.trim();
   if (!name || !canBan(player, clan)) return;
   // A typed name is looked up as a display name, as friends lists do.
-  const account = DisplayNames.resolve(name);
+  const account = core.DisplayNames.resolve(name);
   if (!account) player.sendMessage("Unable to find a player with that name.");
-  else addBan(player, clan, DisplayNames.key(name) === account ? name : Core.loginNameOf(account));
+  else addBan(player, clan, core.DisplayNames.key(name) === account ? name : Core.loginNameOf(account));
 }
 
 function askBan(player, clan) {

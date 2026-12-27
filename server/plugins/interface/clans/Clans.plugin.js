@@ -14,7 +14,6 @@ const Management = require("./Management.Clans");
 const Settings = require("./Settings.Clans");
 const Store = require("./Store.Clans");
 const { FriendsChatManager } = require("../FriendsChatManager");
-const { DisplayNames } = require("../../../src/main/typescript/elvarg/game/entity/impl/player/DisplayNames");
 
 const CLAN_CHAT_MESSAGE_TYPE = 41;
 const GUEST_CHAT_MESSAGE_TYPE = 44;
@@ -186,10 +185,10 @@ function clickYourClan(event) {
 
 /** The channel user a name means: the one shown with it, else the account it belongs to (just renamed). */
 function channelUserNamed(channel, name) {
-  const shown = DisplayNames.key(name);
-  const account = DisplayNames.resolve(name);
-  return channel.users.find((user) => DisplayNames.key(user.player.getDisplayName()) === shown)
-    ?? channel.users.find((user) => DisplayNames.key(user.player.getUsername()) === account);
+  const shown = core.DisplayNames.key(name);
+  const account = core.DisplayNames.resolve(name);
+  return channel.users.find((user) => core.DisplayNames.key(user.player.getDisplayName()) === shown)
+    ?? channel.users.find((user) => core.DisplayNames.key(user.player.getUsername()) === account);
 }
 
 /** A channel user's right-click ops (clan_sidepanel_op), by name: slots shift as people leave. */
@@ -472,7 +471,7 @@ function attachUnits(api) {
   Contents.init(api, Hall.hallOf);
   Contents.setScheduler(later);
   Settings.init(api.core, later);
-  Management.init(Settings.open);
+  Management.init(api.core, Settings.open);
   Guests.init(api.core, later, Settings.openAsGuest, Screens.interestNames, Settings.runeDateText);
   Broadcasts.init(api.core, api.emitCustomEvent);
   Hall.init(api);

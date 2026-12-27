@@ -3,7 +3,6 @@
  * The clan is persistent (Store.Clans.js); the channel is who is listening right now.
  */
 
-const { DisplayNames } = require("../../../src/main/typescript/elvarg/game/entity/impl/player/DisplayNames");
 const Store = require("./Store.Clans");
 const PERMISSIONS = require("./data/permissions.json");
 
@@ -108,12 +107,12 @@ function accountOf(player) {
  * name, so a rename needs nothing rewritten; `spelling` is shown for an account with no display name.
  */
 function shownName(account, spelling) {
-  return DisplayNames.entryOf(account)?.name ?? spelling;
+  return core.DisplayNames.entryOf(account)?.name ?? spelling;
 }
 
 /** The name saved with an account: its login name, or what a bot shows, which DisplayNames does not hold. */
 function savedNameOf(player) {
-  return DisplayNames.entryOf(player.getUsername()) ? player.getUsername() : player.getDisplayName();
+  return core.DisplayNames.entryOf(player.getUsername()) ? player.getUsername() : player.getDisplayName();
 }
 
 /** An account key as a login name is spelt. */
@@ -542,19 +541,20 @@ function removeMember(clan, account) {
 
 /** Bans are saved as login names, so they follow the account through a rename. */
 function isBanned(clan, username) {
-  const account = DisplayNames.key(username);
-  return (clan.banned ?? []).some((banned) => DisplayNames.key(banned) === account);
+  const account = core.DisplayNames.key(username);
+  return (clan.banned ?? []).some((banned) => core.DisplayNames.key(banned) === account);
 }
 
-/** Bans saved before that hold the name as typed: once, at startup, a display name becomes its account's. */
+/** Bans saved before that hold the name as typed: once, at startup, a display name becomes its account's, listed once. */
 function settleStoredBans() {
   let changed = false;
   for (const clan of Store.all()) {
     if (clan.bansByAccount) continue;
-    clan.banned = (clan.banned ?? []).map((name) => {
-      const account = DisplayNames.ownerOf(name);
-      return account && account !== DisplayNames.key(name) ? loginNameOf(account) : name;
+    const banned = (clan.banned ?? []).map((name) => {
+      const account = core.DisplayNames.ownerOf(name);
+      return account && account !== core.DisplayNames.key(name) ? loginNameOf(account) : name;
     });
+    clan.banned = [...new Map(banned.map((name) => [core.DisplayNames.key(name), name])).values()];
     clan.bansByAccount = true;
     changed = true;
   }

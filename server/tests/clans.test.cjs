@@ -267,6 +267,7 @@ beforeEach(() => {
   Clans.register({
     core: {
       ...protocol,
+      DisplayNames,
       Task,
       TaskManager,
       GameConstants: { PLAYER_PERSISTENCE: { flush: async () => {} } },
@@ -2909,7 +2910,7 @@ test('a clan saved with login names loads whole and shows a member\'s current na
   const { clan } = clanOfThree();
   const before = JSON.parse(fs.readFileSync(process.env.TSPS_CLANS_FILE, 'utf8'));
   delete before.clans[0].bansByAccount;
-  before.clans[0].banned = ['Stranger', 'Shown Name'];
+  before.clans[0].banned = ['Stranger', 'Troll', 'Shown Name'];
   before.clans[0].members[2].rank = 10;
   fs.writeFileSync(process.env.TSPS_CLANS_FILE, JSON.stringify(before));
   Clans._reset();
@@ -2924,7 +2925,7 @@ test('a clan saved with login names loads whole and shows a member\'s current na
   assert.equal(loaded.key, clan.key);
   const settings = sent(owner, CLAN_SETTINGS_FULL)[0];
   assert.deepEqual(['Member', 'Away Name', 'Other'].map((name) => has(settings, name)), [true, true, false]);
-  assert.deepEqual(loaded.banned, ['Stranger', 'Troll'], 'a ban typed as a display name is the account\'s');
+  assert.deepEqual(loaded.banned, ['Stranger', 'Troll'], 'a ban typed as a display name is the account\'s, and listed once');
   assert.equal(has(settings, 'Shown Name'), true);
   assert.equal(CoreClans().isBanned(loaded, 'Troll'), true);
   // Set once: a name typed later that nobody has stays that name.

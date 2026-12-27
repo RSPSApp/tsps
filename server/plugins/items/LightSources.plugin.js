@@ -23,9 +23,9 @@
  *
  * The lit mining helmet can be put out again (Wiki: "You can extinguish it if you want it unlit"): the
  * old click that turned it unlit was the only way back, so a helmet lit outside the Lumbridge basement
- * could never be lit there for the diary. A lit torch, candle or candle lantern can also be extinguished except when
- * it is the player's only light in the currently modelled dark area (Wiki: Light sources); the candle and candle
- * lantern say why, as captured (Darkness.refuseLastLight).
+ * could never be lit there for the diary. A lit mining helmet, torch, candle or candle lantern can also be extinguished
+ * except when it is the player's only light in the currently modelled dark area (Wiki: Light sources); the candle and
+ * candle lantern say why, as captured (Darkness.refuseLastLight), the helmet and torch say nothing (Ours).
  *
  * The torch used on a fire or range lights it (Wiki: "may be used with a tinderbox or dry sticks, or
  * used on a fire or range"). It needs a handler of its own because Cooking registers a `fallback`

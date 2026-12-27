@@ -153,7 +153,14 @@ const TRIP_DECK_REACH = 8;
 const SHIPS = "ships";
 const BOATS = "boats";
 const BOAT_WAIT_TICKS = 10; // past its own ticks: a boat that only says no is given up on soon after
-const LIT_BUG_LANTERN = 7053;
+// The light sources the dark areas count (Darkness.plugin.js; Wiki: Light sources), by what a client knows of an item. These
+// light carried or worn: the lit torch, candles, lanterns, oil lamp and mining helmet, Kandarin headgear 1-4, the Bruma
+// torches, the Jar of Light and the clue compass. A lit bug lantern is none.
+const CARRIED_LIGHTS = new Set([594, 33, 32, 4531, 4534, 4524, 4539, 4550, 4702, 9065, 5013, 13137, 13138, 13139, 13140, 20720, 20721, 29777, 34030, 30363]);
+// So do the Firemaking capes and the max capes, each of which can be worn (their noted forms cannot).
+const LIGHT_CAPE = /^firemaking cape(\(t\))?$|max cape( \(l\))?$/i;
+// The charged abyssal lanterns, of every log, light only when worn.
+const WORN_ONLY_LIGHTS = { first: 26824, last: 26849 };
 // A travel leg is walked this many path tiles a click (inside the route finder's window).
 const WALK_STEP = 30;
 const WALK_STEP_TICKS = 40;
@@ -737,16 +744,19 @@ class PlayerActions {
 
   /**
    * Whether walkTo answers Yes to this warning screen by itself: not on a way from outside the Wilderness into it, nor into the dark
-   * swamp caves without a lit light: an item that can be extinguished, worn if it can be worn (a mining helmet or an abyssal lantern in
-   * the pack lights nothing). A lit bug lantern is no light (Wiki: Light sources).
+   * swamp caves without a light source, carried or worn (an abyssal lantern only worn).
    */
   _agreesTo({ warning }, from, arrive) {
     const { read, queries } = this.sdk.client;
     if (queries.wildernessLevelAt(arrive.x, arrive.y) > 0 && queries.wildernessLevelAt(from.x, from.y) === 0) return false;
     if (warning !== DARK_CAVE_WARNING) return true;
-    const options = (item) => (item.id === LIT_BUG_LANTERN ? [] : this.sdk.data.item(item.id)?.actions ?? []);
-    const lit = (item) => options(item).includes("Extinguish");
-    return read.getEquipment().some(lit) || read.getInventory().some((item) => lit(item) && !options(item).some((o) => o === "Wear" || o === "Wield"));
+    const cape = (item) => {
+      const known = this.sdk.data.item(item.id);
+      return LIGHT_CAPE.test(known?.name ?? "") && known.actions.includes("Wear");
+    };
+    const lights = (item) => CARRIED_LIGHTS.has(item.id) || cape(item);
+    const lightsWorn = (item) => lights(item) || (item.id >= WORN_ONLY_LIGHTS.first && item.id <= WORN_ONLY_LIGHTS.last);
+    return read.getInventory().some(lights) || read.getEquipment().some(lightsWorn);
   }
 
   /**

@@ -67,5 +67,3 @@ does not fuel it (Wiki: Lamp oil; #7871).
   captured.
 - Drop refusal covers every carried light source (the Darkness plugin's carried list); only the
   candle was captured, and its line names no item.
-- Not sent: the `darkness_level` varbit (278) and the darkness overlay strength each light gives
-  in the caves (captured as 0 -> 1 -> 2 as lights go out).

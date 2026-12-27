@@ -504,7 +504,9 @@ function attackOption(event) {
   if (boat && validTarget(npc)) captainTargets(player, boat, npc);
   const gunner = mannedBy(player);
   if (!gunner && boat && common.creatureOf(npc) === undefined && aboardAnotherShip(npc, boat) && crewFollows(boat)) {
+    // The recorded answer at the helm too (The_Red_Reef.txt tick 640): no facility line after it.
     player.sendMessage(NOT_FIRED_ON);
+    event.handled = true;
   }
   if (!gunner) return;
   event.handled = true;

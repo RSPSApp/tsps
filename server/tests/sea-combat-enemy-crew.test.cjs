@@ -44,6 +44,15 @@ test("Attack on an enemy ship's crew while a crewmate follows the captain's targ
     assert.equal(gunner.target, undefined, "the cannon doesn't take the crewman");
     assert.equal(cargo.countIn(owned, ADAMANT_CANNONBALL), 10, "no cannonball used");
 
+    // At the helm the same click gets that line only: the helm's "operating a boat facility" refusal doesn't follow it.
+    const helm = boat.helmPlayerId;
+    boat.helmPlayerId = captain.getIndex();
+    captain.chat.length = 0;
+    click();
+    assert.deepEqual(captain.chat, [LINE], "at the helm, the line alone");
+    assert.equal(gunner.target, undefined);
+    boat.helmPlayerId = helm;
+
     // Out of reach of another ship (16 tiles), the click comes to nothing, as before.
     BoatManager.teleport(boat, { fineX: boat.fineX - 40 * 128, fineY: boat.fineY });
     captain.chat.length = 0;

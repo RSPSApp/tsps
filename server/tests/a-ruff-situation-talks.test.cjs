@@ -159,6 +159,45 @@ test("the dog who follows: the client's follower and its item until the goblins 
   assert.deepEqual(spot(own(f, 16504)), [3197, 3414]);
 });
 
+for (const [when, stage] of [["before the craft", 60], ["while the dog follows with the stuffed dog made", 65]]) {
+  test(`a pet put down ${when} keeps its menu through the trade and after`, async (t) => {
+    const f = actor(t, { stage, at: X.GOBLINS, items: [I.OLMLET, ...(stage === 65 ? [I.STUFFED_DOG] : [I.GRAIN, I.BEAR_FUR, I.NEEDLE, I.THREAD])] });
+    const varp = (id) => f.player.getPacketSender().getVarp(id), pet = () => f.player.getAttribute("pets:current");
+    assert.deepEqual([varp(447), varp(448)], [(16505 << 16) | own(f, 16505).getIndex(), 34601], "without a pet they name the dog");
+    await X.send(f, { type: "inventory_action", itemId: I.OLMLET, slot: f.player.getInventory().getSlotForItemId(I.OLMLET), widgetId: 149 << 16, option: "Drop", optionIndex: 5 });
+    tick(f);
+    const npc = pet();
+    assert.ok(npc?.isRegistered(), "the pet is out");
+    const from = f.log.length, named = [(npc.getId() << 16) | npc.getIndex(), I.OLMLET];
+    const kept = (what) => assert.deepEqual([varp(447), varp(448)], named, `${what}, stage ${h.stage(f)}`);
+    const petOption = (name) => npc.getCurrentDefinition(f.player).getActions().indexOf(name) + 1;
+    const talkToPet = async () => {
+      await click(f, npc, petOption("Talk-to"));
+      assert.equal(text(f), "Hee hee! What shall we talk about, human?");
+      await X.CLICKS.Escape(f);
+      tick(f);
+    };
+    kept("put down");
+    if (stage === 60) {
+      await combine(f, I.GRAIN, I.BEAR_FUR);
+      await until(f, (it) => h.stage(it) === 65 && !h.shown(it), ["Yes."]);
+      kept("the craft");
+    }
+    await talkToPet();
+    await click(f, 16505);
+    assert.equal(text(f), "Do you remember which way the goblins went?", "the dog still answers her own click");
+    await until(f, (it) => !h.shown(it));
+    await click(f, 16523);
+    await until(f, (it) => { kept("the trade"); return h.stage(it) === 75; });
+    await talkToPet();
+    await click(f, 16504);
+    await until(f, (it) => { kept("the dog's talk"); return h.stage(it) === 80 && !h.shown(it); });
+    assert.deepEqual(f.log.slice(from).filter(([, kind, id, value]) => kind === "varp" && [447, 448].includes(id) && value !== named[id - 447]), [], "nothing else was sent");
+    await click(f, npc, petOption("Pick-up"), 5);
+    assert.deepEqual([pack(f, I.OLMLET), pet(), varp(447), varp(448)], [1, null, -1, -1]);
+  });
+}
+
 test("the goblins' puppy: a click opens the recorded line, down with its Continue and in the pack a tick later", async (t) => {
   const f = actor(t, { stage: 70, at: X.GOBLINS });
   await click(f, 16516);

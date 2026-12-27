@@ -739,8 +739,10 @@ module.exports = function registerARuffSituationQuest(api) {
   }
 
   // follower_npc (varp 447) = id << 16 | index, -1 for none: what the client (and Quest Helper's "with the stray dog
-  // following you") reads. Cleared only while it still names this dog, never another follower.
+  // following you") reads. Cleared only while it still names this dog, never another follower. A pet that is out keeps both: the client gives a pet
+  // its menu only while they name it.
   function setFollowerVarp(player, dog) {
+    if (dog && hasFollower(player)) return;
     const sender = player.getPacketSender(), raw = sender.getVarp?.(FOLLOWER_VARP);
     const current = typeof raw === "number" ? raw : undefined;
     if (dog) { sender.sendConfig(FOLLOWER_VARP, (STRAY_DOG_FOLLOWING_NPC_ID << 16) | (dog.getIndex() & 0xffff)).sendConfig(FOLLOWER_ITEM_VARP, FOLLOWER_ITEM); return; }

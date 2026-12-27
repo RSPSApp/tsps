@@ -67460,6 +67460,7 @@
                 ],
                 "uncovered": [
                   "Crafting 60, grain in slot 0, fox furs in 1-5, needle and thread. Use grain on slot 5 and select Small meat pouch. Remove slot 5 a tick later and shared Leather Crafting can spend the other four by id. The menu checks identity at selection only. A same-object swap out and back between observations is invisible.",
+                  "Neither recording has a pet out while the dog follows. Varps 447 and 448 then stay the pet's, because the client gives a pet its menu only while they name it.",
                   "No public recording for the dismissed dog waiting in the den (15897), full pack recovery or displaced goblin fade. Missing goblin waiting place (15898), waiting puppies at stages 45 and 100, Varrock boundary refusal and ordinary bank dog 16494.",
                   "Recorded walks, private scene timing, player facings, replacement fade protection outside the goblins and location-aware scene login are not built.",
                   "Dog combat, killerless credit, fight departure cleanup, shared shelter residents and Chase adoption protection are not built. Outlaw 16528 still has 13 HP in osrsreboxed-db data instead of 20 (A3193/B1505)."

@@ -51,7 +51,8 @@ that one of them also has, by the same side.
 t2971 and continues it at t2974, B shows it at t1290, continues it at t1292 and has the stage at t1293.
 
 **The dog who follows.** Varps 447 and 448 name her from stage 55 until the goblins are gone at 70 (A t2601 to t2944), with neither 15897
-nor 15898 set. She barks at the bank every six ticks and mutters in her den every ten. The goblins go four ticks into their dark, and the
+nor 15898 set. While a pet is out they stay the pet's, for the client gives a pet its menu only while they name it (ours: neither
+recording has a pet out). She barks at the bank every six ticks and mutters in her den every ten. The goblins go four ticks into their dark, and the
 talk goes on two ticks after (A t2940 to t2946, B t1260 to t1266). Their puppy is picked up as its line is continued, and is in the pack a tick later.
 
 **Limits of this part.** The guided walks, other private scenes, combat, hand-in and public shelter are still main's.

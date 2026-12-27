@@ -1410,23 +1410,24 @@ module.exports = function registerSwanSongQuest(api) {
     });
     if (!npc) return;
     BATTLE_WOM.set(player, npc);
-    scheduleWomStrike(player);
+    scheduleWomStrike(player, npc);
   }
 
-  function scheduleWomStrike(player) {
-    TaskManager.submit(new CountdownTask(player, WOM_STRIKE_TICKS, () => womStrike(player)));
+  /** One chain per Wise Old Man: a chain whose man has gone (a relog spawns a new one) ends instead of doubling up. */
+  function scheduleWomStrike(player, wom) {
+    TaskManager.submit(new CountdownTask(player, WOM_STRIKE_TICKS, () => womStrike(player, wom)));
   }
 
   function battleActive(player) {
     return quest.getStage(player) === STAGE_BATTLE && flag(player, TROLLS_LEFT_ATTRIBUTE) > 0;
   }
 
-  function womStrike(player) {
-    const wom = BATTLE_WOM.get(player);
-    if (!wom || !wom.isRegistered?.() || wom.getHitpoints() <= 0) return;
+  function womStrike(player, wom) {
+    if (BATTLE_WOM.get(player) !== wom) return;
+    if (!wom.isRegistered?.() || wom.getHitpoints() <= 0) return;
     if (!player.isRegistered?.() || !battleActive(player)) return;
     if (!inBattleArea(player)) {
-      scheduleWomStrike(player);
+      scheduleWomStrike(player, wom);
       return;
     }
     const at = wom.getLocation();
@@ -1464,7 +1465,7 @@ module.exports = function registerSwanSongQuest(api) {
         strikeTroll(target, Math.floor(Math.random() * (WOM_STONE_MAX_HIT + 1)));
       }
     }
-    scheduleWomStrike(player);
+    scheduleWomStrike(player, wom);
   }
 
   function strikeTroll(troll, amount) {

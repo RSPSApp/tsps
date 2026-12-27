@@ -159,6 +159,30 @@ test("his fight is as recorded: a cast every 5 ticks, splashes cost none, then t
   assert.ok(seen.some((s) => s.gfx === 663 && s.tick === first + 10), JSON.stringify(seen));
 });
 
+test("a quick relog in the battle leaves one strike chain: still a cast every 5 ticks (review)", (t) => {
+  const random = Math.random;
+  t.after(() => { Math.random = random; });
+  Math.random = () => 0; // splashes: no cast is spent, so he casts for as long as the test runs
+  const { f, own } = battle(t, [2344, 3656, 0]);
+  h.ticks(f, 2);
+  PluginManager.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
+  h.ticks(f, 1);
+  PluginManager.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+  const { World } = h.core;
+  const queue = World.getAddNPCQueue();
+  while (queue.length) World.getNpcs().add(queue.shift());
+  const [wom] = own(WISE_AMBUSH).filter((npc) => npc.isRegistered());
+  assert.ok(wom, "a new Wise Old Man after the login");
+  if (!f.npcs.includes(wom)) f.npcs.push(wom);
+  const casts = [];
+  const animate = wom.performAnimation.bind(wom);
+  let tick = 0;
+  wom.performAnimation = (a) => { if (a.getId() === 811) casts.push(tick); return animate(a); };
+  for (; tick < 30; tick++) h.tick(f);
+  assert.ok(casts.length >= 5 && casts.length <= 6, `about six casts in 30 ticks: ${casts}`);
+  for (let i = 1; i < casts.length; i++) assert.equal(casts[i] - casts[i - 1], 5, `5 ticks apart: ${casts}`);
+});
+
 test("he takes a rune only while trolls remain", async (t) => {
   const use = (f, npc) => h.dispatch(f, {
     type: "item_on_npc", targetIndex: npc.getIndex(), itemId: BLOOD_RUNE, slot: 0, widgetId: 149 << 16,

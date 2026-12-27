@@ -372,3 +372,29 @@ for (const areaFirst of [false, true]) {
       [areaFirst ? [3213, 3424, 0] : [1246, 3558, 0], false, 0, 1]);
   });
 }
+
+test("rsprox 2528 t519-529, t557-567, t611-619: a quick reload still has the counts that fall due before the next raid", async (t) => {
+  // Ticks from one landing to the next, and those of them (from the first landing) on which the counts are full.
+  for (const [gap, full] of [[7, []], [8, []], [9, [8]], [10, [8, 9]]]) {
+    const { party, leader } = await asked(t);
+    await answer(leader);
+    cox.ticks(3);
+    const first = party.raid;
+    assert.equal(inside(first, leader), true);
+    const seen = [];
+    const note = (at) => { if (counts(leader).join() === `1,1,${leader.player.getSkillManager().getCombatLevel()}`) seen.push(at); };
+    const [steps] = cox.room(first, "RAID_START").templateObjects(STEPS);
+    leader.player.moveTo(cox.beside(first, steps));
+    for (let at = 1; at <= gap + 1; at++) {
+      if (at === 2) await cox.clickObject(leader, steps, "Reload");
+      if (at === gap - 2) await answer(leader);
+      cox.ticks(1);
+      // The landing tick keeps what the last raid showed, and the HUD's mount a tick later clears it (t528, t529).
+      if (at < gap) note(at);
+      if (at === gap) assert.deepEqual(counts(leader), gap > 8 ? [1, 1, leader.player.getSkillManager().getCombatLevel()] : [0, 0, 0], "old counts through landing");
+      if (at === gap) assert.deepEqual([party.raid !== first, inside(party.raid, leader)], [true, true], `${gap} ticks on`);
+      if (at === gap + 1) assert.deepEqual(counts(leader), [0, 0, 0], `${gap} ticks on`);
+    }
+    assert.deepEqual(seen, full, `${gap} ticks from landing to landing`);
+  }
+});

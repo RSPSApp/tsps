@@ -759,16 +759,25 @@ class Raid {
     for (const player of this.players) this.refreshTab(player);
   }
 
+  /** The tab's raiders, scale (rsprox CM runs: 3 for a party of 3 with scaling cleared to 0) and highest combat level. */
+  tabCounts() {
+    const combat = [...this.players].map((raider) => raider.getSkillManager().getCombatLevel());
+    return { players: this.players.size, scale: this.scale, combat: Math.max(1, ...combat) };
+  }
+
+  sendCounts(player, { players, scale, combat }) {
+    player.getPacketSender().sendVarbit(Shared.VARBIT.TAB_PLAYERS, players)
+      .sendVarbit(Shared.VARBIT.SCALED_SIZE, scale)
+      .sendVarbit(Shared.VARBIT.HIGHEST_COMBAT, combat);
+  }
+
   refreshTab(player) {
     const sender = player.getPacketSender();
     const started = this.stage !== STAGE.WAITING;
     const counted = started || this.ticks >= this.countsFrom;
     const listed = started ? [...this.players] : this.party.members().filter((member) => raidOf(member) === this || Shared.onMount(member));
+    this.sendCounts(player, counted ? this.tabCounts() : { players: 0, scale: 0, combat: 0 });
     sender.sendVarbit(Shared.VARBIT.TAB_LEADER, this.party.isLeader(player) ? 1 : 0)
-      .sendVarbit(Shared.VARBIT.TAB_PLAYERS, counted ? this.players.size : 0)
-      // rsprox CM runs: 3 for a party of 3 with scaling cleared to 0.
-      .sendVarbit(Shared.VARBIT.SCALED_SIZE, counted ? this.scale : 0)
-      .sendVarbit(Shared.VARBIT.HIGHEST_COMBAT, counted ? Math.max(1, ...[...this.players].map((raider) => raider.getSkillManager().getCombatLevel())) : 0)
       .sendVarbit(Shared.VARBIT.LAYOUT_POOL, this.party.layout)
       .sendVarbit(Shared.VARBIT.STAGE, this.completed ? STAGE_COMPLETE : this.stage)
       .sendVarbit(Shared.VARBIT.TIMER, this.ticksSinceStart());
@@ -794,6 +803,8 @@ class Raid {
     if ([...this.players].some((raider) => raider.isFinishingDeath?.() === true)) return;
     const { party } = this;
     const onWay = onTheWay(player);
+    const countsDue = this.countsFrom - this.ticks;
+    const counts = this.tabCounts();
     this.destroy("reload", 0, player);
     // The end of a raid whose leader isn't in the channel disbands the party.
     if (Parties.partyOf(player) !== party) {
@@ -801,6 +812,10 @@ class Raid {
       return;
     }
     reloading.add(player);
+    // rsprox 2528 t527 and t565: this raid's counts still come if they fall due before the leader lands in the next.
+    if (countsDue > 0 && countsDue < RELOAD.landAfter) {
+      Shared.later(this, countsDue, () => reloading.has(player) && this.sendCounts(player, counts));
+    }
     party.raid = new Raid(party);
     party.raid.buildFor(player, RELOAD, () => onWay() && !taken(player) && player.getForceMovement?.() == null && this.map.contains(player.getLocation()), this);
   }

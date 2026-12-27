@@ -1,6 +1,7 @@
 // Run after `yarn build`: node --test tests/arceuus-dark-lure.test.cjs
-// Dark Lure's two refusals: a second cast within its cooldown, with the line live sends (rsprox 227/00137, 227/01791), and
-// one on a monster it is still active on (Wiki, Dark Lure). Every plugin loaded, a real Player, real spell packets.
+// Dark Lure's refusals: a second cast within its cooldown, with the line live sends (rsprox 227/00137, 227/00519, 227/01791),
+// and one on a monster it is still active on (Wiki, Dark Lure), with live's line while someone else is fighting it (227/00137
+// tick 46). Every plugin loaded, a real Player, real spell packets.
 process.env.DISABLE_PLAYER_BOTS = "1";
 const assert = require("node:assert/strict");
 const { after, before, test } = require("node:test");
@@ -10,6 +11,7 @@ const COOLDOWN = 17;
 const LURED_UNTIL = "arceuus:dark-lure-until";
 const TOO_SOON = "You can only cast Dark Lure every 10 seconds.";
 const STILL_ACTIVE = "Dark Lure is already active on this target.";
+const FOUGHT = "Someone else is fighting that.";
 const AT = [3222, 3218, 0];
 
 before(async () => {
@@ -34,7 +36,7 @@ function caster(t) {
 }
 const ticks = (count) => { for (let i = 0; i < count; i++) h.core.World.process(); };
 const runes = (f) => f.player.getInventory().getAmount(h.core.ItemIdentifiers.DEATH_RUNE);
-const refusals = (f) => f.messages.map(({ text }) => text).filter((text) => [TOO_SOON, STILL_ACTIVE].includes(text));
+const refusals = (f) => f.messages.map(({ text }) => text).filter((text) => [TOO_SOON, STILL_ACTIVE, FOUGHT].includes(text));
 
 /** A goblin that stands still and does not die. */
 function target(f, x) {
@@ -80,4 +82,23 @@ test("a monster it is active on is refused to every caster until the 102 ticks a
   }
   ticks(ends - h.core.World.getProcessCycle());
   assert.equal(await cast(f, npc), true, "over: it can be lured again");
+});
+
+test("while another player is fighting the lured monster, live's line for that comes first", async (t) => {
+  const f = caster(t), second = caster(t), npc = target(f, AT[0] - 1);
+  assert.equal(await cast(f, npc), true);
+  for (let i = 0; i < 10 && !npc.getAttribute(LURED_UNTIL); i++) ticks(1);
+  assert.ok(npc.getAttribute(LURED_UNTIL) > 0, "the lure landed");
+  const left = runes(second);
+  const refusedOnce = async (lines) => {
+    assert.equal(await cast(second, npc), false);
+    const combat = second.player.getCombat();
+    assert.equal(combat.getCastSpell() === null && combat.getTarget() === null, true, "the spell doesn't wait");
+    ticks(3);
+    assert.deepEqual(refusals(second), lines);
+    assert.equal(runes(second), left);
+  };
+  await refusedOnce([FOUGHT]);
+  ticks(COOLDOWN); // the first player does nothing more, so the monster is free again
+  await refusedOnce([FOUGHT, STILL_ACTIVE]);
 });

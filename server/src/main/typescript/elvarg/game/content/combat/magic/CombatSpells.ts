@@ -180,12 +180,15 @@ class DarkLureSpell extends CombatArceuusEffectSpell {
         const player = cast.getAsPlayer();
         const now = World.getProcessCycle();
         if (Number(player.getAttribute(this.getCastCooldown().attribute) ?? 0) > now) {
-            // rsprox 227/00137 and 227/01791: a second cast too soon.
+            // rsprox 227/00137, 227/00519 and 227/01791: a second cast too soon.
             player.sendMessage("You can only cast Dark Lure every 10 seconds.");
             return false;
         }
         if (Number(target.getAttribute(DARK_LURE_UNTIL) ?? 0) > now) {
-            player.sendMessage("Dark Lure is already active on this target."); // TSPS wording: no recording shows this refusal.
+            // Someone else is fighting it: the combat check refuses the cast with its own line (rsprox 227/00137 tick 46).
+            if (getCombatFactory().canAttackPermission(cast, target, true) === getCanAttackResponse().TARGET_IN_COMBAT) return true;
+            // TSPS wording: no recording shows this refusal for a monster nobody else is fighting.
+            player.sendMessage("Dark Lure is already active on this target.");
             return false;
         }
         return true;
@@ -278,6 +281,8 @@ function ancientTravel(spell: () => CombatSpell, projectileId: number, fromTarge
 
 const getCombatFactory = lazyRequire(() =>
     require("../CombatFactory").CombatFactory as typeof import("../CombatFactory").CombatFactory);
+const getCanAttackResponse = lazyRequire(() =>
+    require("../CombatFactory").CanAttackResponse as typeof import("../CombatFactory").CanAttackResponse);
 
 export class CombatAncientSpellExtend extends CombatSpell {
     constructor(private readonly castAnimationFunction: Function, private readonly startGraphicFunction: Function, private readonly spellEffectOnHitCalcFunction: Function, private readonly spellRadiusFunction: Function, private readonly castProjectileFunction: Function, private readonly endGraphicFunction: Function, private readonly maximumHitFunction: Function, private readonly baseExperienceFunction: Function, private readonly itemsRequiredFunction: Function, private readonly levelRequiredFunction: Function, private readonly spellIdFunction: Function, private readonly impactSoundFunction?: Function) {

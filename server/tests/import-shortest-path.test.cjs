@@ -4,7 +4,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { applyCorrections, generate } = require('../scripts/import-shortest-path.cjs');
 const allInput = require('../scripts/shortest-path-corrections.json');
-const input = { ...allInput, corrections: allInput.corrections.filter((c) => 'quest' in c) };
+// The Dorgeshuun doors' quest corrections (the Arandar gate's, which clear one, have their own test).
+const input = { ...allInput, corrections: allInput.corrections.filter((c) => 'quest' in c && c.id !== 3944) };
 const clone = (value) => JSON.parse(JSON.stringify(value));
 function rows() {
   return { transports: input.corrections.map((c) => [c.from, c.to, c.menu, c.id, null, null, null, null, null, 1]) };
@@ -77,7 +78,8 @@ test('immutable source references reject moving branches before reading source',
   }
 });
 
-const durationInput = { ...allInput, corrections: allInput.corrections.filter((c) => 'ticks' in c) };
+// The Grand Exchange tunnel's (the Waterfall door's duration is checked with its varp).
+const durationInput = { ...allInput, corrections: allInput.corrections.filter((c) => 'ticks' in c && c.id !== 2002) };
 function durationRows() {
   return { agility_shortcuts: durationInput.corrections.map((c) =>
     [c.from, c.to, c.menu, c.id, '21 Agility', null, null, null, null, 7]) };
@@ -224,7 +226,7 @@ test('the production planner crosses the East Ardougne gangplanks from their map
   const { planTravel, indexTransports, key, BLOCKED } = require('../plugins/agent/mcp/TravelRoutes.AgentMcp');
   const generated = require('../plugins/agent/data/transports.json');
   const byOrigin = indexTransports(generated);
-  for (const correction of gangplanks) {
+  for (const correction of gangplanks.filter((c) => c.menu === 'Cross Gangplank')) {
     const stays = key(...correction.from) === key(...correction.newFrom); // only where it leads was wrong
     assert.equal((byOrigin.get(key(...correction.from)) ?? []).filter((t) => t.id === correction.id).length, stays ? 1 : 0);
     const [x, y, z] = correction.newFrom;
@@ -708,5 +710,182 @@ test('no way the corrections take out is planned, and a way that waits for its q
     }, { maxTicks: 60 });
     assert.deepEqual(result, { ok: true, at: to }, `${quest}: and it is walked`);
     assert.equal(await planned(await bot('complete', null), way), true, `${quest}: after it`);
+  }
+});
+
+const varpInput = { ...allInput, corrections: allInput.corrections.filter((c) => 'varps' in c && c.id === 2002) };
+function varpRows() {
+  return { transports: varpInput.corrections.map((c) => [c.from, c.to, c.menu, c.id, null, null, null, null, null, 1]) };
+}
+
+test('varp corrections set only the matched row\'s varps (the Waterfall door into the raised room)', () => {
+  assert.equal(varpInput.corrections.length, 1);
+  const data = varpRows();
+  const expected = clone(data);
+  expected.transports[0][8] = '65>7';
+  applyCorrections(data, varpInput);
+  assert.deepEqual(data, expected);
+  // The crossing fades out, walks through the door and teleports: 5 ticks in the generated table, not the source's 1.
+  const { indexTransports, key } = require('../plugins/agent/mcp/TravelRoutes.AgentMcp');
+  const row = (indexTransports(require('../plugins/agent/data/transports.json')).get(key(2566, 9901, 0)) ?? [])
+    .find((t) => t.id === 2002);
+  assert.deepEqual([row.to, row.varps, row.ticks], [[2604, 9901, 0], '65>7', 5]);
+});
+
+test('varp corrections reject stale, malformed and mixed inputs', () => {
+  const stale = varpRows();
+  stale.transports[0][8] = '65=8';
+  assert.throws(() => applyCorrections(stale, varpInput), /Stale/);
+  for (const value of [null, '', '65', '65>', 'x>7', '65>7;', 65]) {
+    const invalid = clone(varpInput);
+    invalid.corrections[0].varps = value;
+    assert.throws(() => applyCorrections(varpRows(), invalid), /Malformed/);
+  }
+  for (const mutation of [
+    (c) => { c.varps = c.expectedVarps = '65>7'; },
+    (c) => { c.quest = 'Waterfall Quest'; },
+    (c) => { delete c.expectedVarps; },
+  ]) {
+    const invalid = clone(varpInput);
+    mutation(invalid.corrections[0]);
+    assert.throws(() => applyCorrections(varpRows(), invalid), /Malformed/);
+  }
+});
+
+test('the production planner climbs Keep Le Faye to its top floor and back down with the added stairs', () => {
+  const { planTravel, indexTransports, key } = require('../plugins/agent/mcp/TravelRoutes.AgentMcp');
+  const generated = require('../plugins/agent/data/transports.json');
+  const byOrigin = indexTransports(generated);
+  const plan = (from, to) => planTravel({
+    from, to, goalReach: 0,
+    getFlag: () => 0,
+    transportsAt: (x, y, z) => (byOrigin.get(key(x, y, z)) ?? []).filter((t) => t.id === 15645 || t.id === 15648),
+    usable: () => true,
+  });
+  const up = plan({ x: 2778, y: 3401, z: 0 }, { x: 2769, y: 3401, z: 2 });
+  assert.ok(up, 'no route up');
+  assert.deepEqual(up.steps.filter((s) => s.via).map((s) => [s.via.id, s.via.menu]),
+    [[15645, 'Climb-up Staircase'], [15645, 'Climb-up Staircase']]);
+  const down = plan({ x: 2769, y: 3401, z: 2 }, { x: 2778, y: 3401, z: 0 });
+  assert.ok(down, 'no route down');
+  assert.deepEqual(down.steps.filter((s) => s.via).map((s) => s.via.id), [15648, 15648]);
+  // Live climbs down from the tile the stairs up land on.
+  assert.deepEqual((byOrigin.get(key(2769, 3401, 2)) ?? []).filter((t) => t.id === 15648).map((t) => t.to), [[2769, 3397, 1]]);
+});
+
+test('the Underground Pass cells: each gate opens into its own cell, and the ledge is one crossing', () => {
+  const { indexTransports, key } = require('../plugins/agent/mcp/TravelRoutes.AgentMcp');
+  const byOrigin = indexTransports(require('../plugins/agent/data/transports.json'));
+  const from = (x, y, id) => (byOrigin.get(key(x, y, 0)) ?? []).filter((t) => t.id === id).map((t) => [t.to[0], t.to[1]]);
+  for (const x of [2381, 2384, 2387, 2390, 2393]) {
+    assert.deepEqual(from(x, 9655, 3266), [[x, 9654]], `south cell ${x}: the corridor side of its gate`);
+    assert.deepEqual(from(x, 9654, 3266), [[x, 9655]]);
+    assert.deepEqual(from(x, 9656, 3266), [[x, 9657]], `north cell ${x}: the corridor side of its gate`);
+    assert.deepEqual(from(x, 9657, 3266), [[x, 9656]]);
+  }
+  assert.deepEqual(from(2375, 9644, 3238), [[2374, 9638]]);
+  assert.deepEqual(from(2374, 9638, 3238), [[2375, 9644]]);
+  assert.deepEqual(from(2373, 9644, 3238), [], 'not from the rat pit');
+  assert.deepEqual(from(2373, 9640, 3238), []);
+});
+
+// Maze.UndergroundPass.js blocks pipes 35941 and 35942 from any side ("The pipe is blocked and can't be used."), so
+// both of the Shortest Path source's maze pipe rows are removed. A failed rope swing drops the player at
+// 2485,9649 in the subcavern; its way out (five rockslides 3309, then the Pile of rocks 3265 row from 2444,9651,
+// landing at 2482,9715 by the swamp in Upper.UndergroundPass.js and underground-pass-upper.test.cjs) is missing from
+// the Shortest Path source, so the corrections add it.
+test('the Underground Pass maze pipe has no row, and the rope-swing subcavern has its way out', () => {
+  const { indexTransports, key } = require('../plugins/agent/mcp/TravelRoutes.AgentMcp');
+  const byOrigin = indexTransports(require('../plugins/agent/data/transports.json'));
+  const from = (x, y, id) => (byOrigin.get(key(x, y, 0)) ?? []).filter((t) => t.id === id).map((t) => [t.to[0], t.to[1]]);
+  assert.deepEqual(from(2419, 9644, 35941), [], 'not from the south end');
+  assert.deepEqual(from(2420, 9650, 35941), [], 'not from the north end');
+  // East to west, the order the way out takes them; each crossing works both ways.
+  for (const [[ex, ey], [wx, wy]] of [
+    [[2480, 9629], [2478, 9629]], [[2468, 9646], [2466, 9646]], [[2457, 9633], [2455, 9633]],
+    [[2456, 9647], [2454, 9647]], [[2449, 9650], [2447, 9650]],
+  ]) {
+    assert.deepEqual(from(ex, ey, 3309), [[wx, wy]]);
+    assert.deepEqual(from(wx, wy, 3309), [[ex, ey]]);
+  }
+  const pile = (byOrigin.get(key(2444, 9651, 0)) ?? []).filter((t) => t.id === 3265);
+  assert.deepEqual(pile.map((t) => [t.menu, t.to]), [['Climb Pile of rocks', [2482, 9715, 0]]]);
+});
+
+// The Arandar pass's Huge Gate (3944) lets the player through from Regicide stage 13 ("The guards recognise Lord
+// Iorwerth's seal and let you pass.", Isafdar.Regicide.js passArandarGate), when Lord Iorwerth hands over his sealed
+// message (Wiki: Regicide); the Shortest Path source's rows require the whole quest, so travel_to answered
+// needs-requirements until stage 15. Two corrections a row: the quest cleared, varp 328 (the quest's) above 12.
+const gateInput = { ...allInput, corrections: allInput.corrections.filter((c) => c.id === 3944) };
+
+test('a row takes one correction of each kind: the Arandar gate trades its quest for a stage', () => {
+  assert.equal(gateInput.corrections.length, 4);
+  const data = { transports: [
+    [[2386, 3333, 0], [2386, 3335, 0], 'Enter Huge Gate', 3944, null, null, 'Regicide', null, null, 2],
+    [[2386, 3335, 0], [2386, 3333, 0], 'Enter Huge Gate', 3944, null, null, 'Regicide', null, null, 2],
+  ] };
+  applyCorrections(data, gateInput);
+  for (const row of data.transports) {
+    assert.equal(row[6], null);
+    assert.equal(row[8], '328>12');
+  }
+  // Still one of each kind per row, and clearing needs a value to clear.
+  const twice = clone(gateInput);
+  twice.corrections.push(clone(twice.corrections[0]));
+  assert.throws(() => applyCorrections({ transports: [
+    [[2386, 3333, 0], [2386, 3335, 0], 'Enter Huge Gate', 3944, null, null, 'Regicide', null, null, 2],
+    [[2386, 3335, 0], [2386, 3333, 0], 'Enter Huge Gate', 3944, null, null, 'Regicide', null, null, 2],
+  ] }, twice), /Duplicate/);
+  const nothing = clone(gateInput);
+  nothing.corrections = [{ ...nothing.corrections[0], expectedQuest: null }];
+  assert.throws(() => applyCorrections({ transports: [
+    [[2386, 3333, 0], [2386, 3335, 0], 'Enter Huge Gate', 3944, null, null, null, null, null, 2],
+  ] }, nothing), /Malformed/);
+  // Only the quest may be cleared (a null varp stays malformed: the varp test above).
+});
+
+test('the generated table lets travel_to through the Arandar gate from Regicide stage 13, not before', () => {
+  const { indexTransports, key, unmetRequirements } = require('../plugins/agent/mcp/TravelRoutes.AgentMcp');
+  const data = require('../plugins/agent/data/transports.json');
+  const byOrigin = indexTransports(data);
+  const gate = [[2386, 3333], [2386, 3335]].map(([x, y]) => (byOrigin.get(key(x, y, 0)) ?? []).find((t) => t.id === 3944));
+  for (const t of gate) {
+    assert.ok(t, 'both directions are in the table');
+    assert.equal(t.quests ?? null, null);
+    assert.equal(t.varps, '328>12');
+  }
+  const at = (stage) => ({ level: () => 99, count: () => 0, unlocked: () => false, questComplete: () => false,
+    varbit: () => 0, varp: (id) => (id === 328 ? stage : 0) });
+  for (const t of gate) {
+    assert.deepEqual(unmetRequirements(t, data.itemGroups, at(12)), ['varp 328>12 (is 12)']);
+    assert.deepEqual(unmetRequirements(t, data.itemGroups, at(13)), []);
+    assert.deepEqual(unmetRequirements(t, data.itemGroups, at(15)), []);
+  }
+});
+
+test('a stage or removal cannot share a row with a correction of a field it writes', () => {
+  const selector = { table: 'transports', from: [1, 1, 0], to: [2, 2, 0], menu: 'Open Gate', id: 7 };
+  const row = () => ({ transports: [[[1, 1, 0], [2, 2, 0], 'Open Gate', 7, null, null, 'A Quest', null, null, 2]] });
+  const stage = { ...selector, expectedQuest: 'A Quest', stage: '123>4' };
+  const quests = { ...selector, expectedQuest: 'A Quest', quest: 'Another Quest' };
+  const varbits = { ...selector, expectedVarbits: null, varbits: '123=2' };
+  const removed = { ...selector, removed: 'refused' };
+  const move = { ...selector, newFrom: [1, 1, 1], newTo: [2, 2, 1] };
+  for (const corrections of [
+    [stage, quests], [quests, stage], [stage, varbits], [varbits, stage],
+    [removed, quests], [quests, removed], [removed, stage], [move, removed], [removed, move],
+  ]) {
+    const data = row();
+    assert.throws(() => applyCorrections(data, { version: 1, corrections }), /Duplicate/);
+    assert.deepEqual(data, row());
+  }
+  // A menu-wide varp correction claims the varps of each row it matches too.
+  const varpRow = () => ({ transports: [[[1, 1, 0], [2, 2, 0], 'Open Gate', 7, null, null, 'A Quest', null, '123=1', 2]] });
+  const menuVarp = { table: 'transports', menu: 'Open Gate', rows: 1, expectedVarps: '123=1', varps: '123>4' };
+  const rowVarp = { ...selector, expectedVarps: '123=1', varps: '123>4' };
+  for (const corrections of [[menuVarp, rowVarp], [rowVarp, menuVarp]]) {
+    const data = varpRow();
+    assert.throws(() => applyCorrections(data, { version: 1, corrections }), /Duplicate/);
+    assert.deepEqual(data, varpRow());
   }
 });

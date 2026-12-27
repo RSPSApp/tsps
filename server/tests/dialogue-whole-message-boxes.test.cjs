@@ -30,3 +30,19 @@ for (const [page, speaker, text] of [
     assert.ok(!lines.includes(text.slice(0, text.indexOf('! ') + 1)), 'cut half no longer said');
   });
 }
+
+function* boxes(value) {
+  if (Array.isArray(value)) {
+    for (const child of value) yield* boxes(child);
+  } else if (value && typeof value === 'object') {
+    if (value.type === 'message') yield value.text;
+    for (const child of Object.values(value)) yield* boxes(child);
+  }
+}
+
+// rsprox 239/4288 tick 21955 and Blood_moon_rises_p2 (241) tick 1295: the item box shows the hallowed marks.
+test('Efaritay shows you some old coins in The Blood Moon Rises', () => {
+  const texts = [...boxes(data['The Blood Moon Rises'])];
+  assert.ok(texts.includes('Efaritay shows you some old coins.'));
+  assert.ok(!texts.includes('Efaritay shows you some hallowed marks.'), 'Wiki wording no longer shown');
+});

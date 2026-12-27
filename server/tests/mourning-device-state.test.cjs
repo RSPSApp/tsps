@@ -260,7 +260,7 @@ test("the shot is judged as it leaves: a sheep that steps off the aimed tile aft
   assert.equal(f.p.getPacketSender().getVarbit(RED_VARBIT), 1, "the red flock is re-dyed all the same");
   assert.equal(seen.sent.length, 1, "one projectile");
   const [shot] = seen.sent;
-  assert.equal(shot.lockon, sheep, "locked on to the sheep");
+  assert.ok(shot.lockon === sheep, "locked on to the sheep");
   // Recorded: start 11, end 11 + 5 a tile (21 at 2 tiles), angle 2, progress 60, heights 40 to 30.
   assert.deepEqual([shot.delay, shot.speed, shot.angle, shot.progress, shot.startHeight, shot.endHeight], [11, 21, 2, 60, 40, 30]);
   assert.deepEqual(seen.graphics.map(({ delay, height }) => [delay, height]), [[21, 50]], "the impact on the sheep at launch, at height 50, delayed to the landing");

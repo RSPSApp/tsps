@@ -74,7 +74,7 @@ const widgetManager: any = {
 const varManager: any = { setVarbit: (id: number, value: number) => varbits.set(id, value) };
 const designer = new PlayerDesignController({
     getIdkTypeLoader: () => ({ getCount: () => 14, load: (id: number) => ({ bodyPartId: id }) }),
-    getControlledPlayerServerId: () => 1, playerEcs: ecs, widgetManager, varManager,
+    getControlledPlayerServerId: () => 1, playerEcs: ecs, widgetManager, getVarManager: () => varManager,
 } as any);
 assert.equal(designer.handleWidgetAction(69), true);
 assert.equal(designer.handleWidgetAction(47), true);

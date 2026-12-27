@@ -43,6 +43,8 @@ const MANAGEMENT = {
   MOVE_UP_FIRST: 20, MOVE_UP_LAST: 27, MOVE_DOWN_FIRST: 28, MOVE_DOWN_LAST: 35,
   ACCEPT_FIRST: 36, DECLINE_FIRST: 44, APPLICANT_LAST: 51, INVOCATION_FIRST: 52,
 };
+/** The Grouping Obelisk and the way into the raid (toa_lobby_*). */
+const OBELISK = { LOC: 46068, ENTRY: 46089 };
 const VIEW = { NON_MEMBER: 0, MEMBER: 1, LEADER: 2, APPLICANT: 3, DECLINED: 4 };
 const pendingPartyHandover = new WeakMap();
 
@@ -1003,7 +1005,11 @@ function sendPresetsOnLogin({ player }) {
   if (Parties.presetsOf(player).some((preset) => preset.some((word) => word !== 0))) sendPresetVarps(player);
 }
 
-module.exports = function registerTombsLobby(api) {
+module.exports = Object.assign(registerTombsLobby, {
+  OBELISK, OVERVIEW, MANAGEMENT, OVERVIEW_BUTTONS_UID, OVERVIEW_PARTY_LIST_UID, MANAGEMENT_BUTTONS_UID,
+});
+
+function registerTombsLobby(api) {
   Shared.bind(api);
   api.onServerStartup(Groups.announce);
   Shared.onObject(api, "Entry", enterPyramid);
@@ -1033,4 +1039,4 @@ module.exports = function registerTombsLobby(api) {
   api.persistAttribute("toa:invocation-presets", Array.from({ length: 5 }, () => [0, 0, 0]));
   api.persistAttribute("toa:completions");
   api.persistAttribute(ATTR_WARNED, 0);
-};
+}

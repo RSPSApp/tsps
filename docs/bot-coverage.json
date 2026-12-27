@@ -1974,7 +1974,8 @@
       "covers": [
         "Raids/Tombs of Amascut"
       ],
-      "status": "todo"
+      "status": "doing",
+      "notes": "Entry level (a party without invocations, raid level 0) with a team of five is the default. The lobby, Nexus, the Path of Crondis and the four path bosses play; the other three puzzles and the Wardens are to do."
     },
     {
       "id": "the-fractured-archive",

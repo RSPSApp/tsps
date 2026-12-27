@@ -16,6 +16,7 @@ const Brew = require("./boss-fighter/Brew.BotScripts");
 const Tephra = require("./boss-fighter/Tephra.BotScripts");
 const Archive = require("./boss-fighter/Archive.BotScripts");
 const Theatre = require("./boss-fighter/Theatre.BotScripts");
+const Tombs = require("./boss-fighter/Tombs.BotScripts");
 const Waves = require("./boss-fighter/Waves.BotScripts");
 const Supplies = require("./boss-fighter/Supplies.BotScripts");
 const Belongings = require("./boss-fighter/Belongings.BotScripts");
@@ -83,6 +84,7 @@ const BOSSES = Object.freeze(Object.fromEntries([
   require("./boss-fighter/data/yama.json"),
   require("./boss-fighter/data/theatre-of-blood.json"),
   require("./boss-fighter/data/the-fractured-archive.json"),
+  require("./boss-fighter/data/tombs-of-amascut.json"),
 ].map((boss) => [boss.id, boss])));
 
 /** Tiles that count as at the outer door, or as within it; ticks for getting through. */
@@ -272,6 +274,7 @@ async function enter(ctx, boss) {
   if (entrance.host) await meet(ctx, entrance.host);
   if (boss.theatre) return Theatre.goIn(ctx, boss, Fight, lookAfter);
   if (boss.archive) return Archive.goIn(ctx, boss, Fight, lookAfter);
+  if (boss.tombs) return Tombs.goIn(ctx, boss, Fight, lookAfter);
   if (entrance.item) await walkTo(ctx, entrance.tile, 0, `the way in to ${boss.name}`);
   for (let attempt = 0; attempt < ENTER_TRIES; attempt++) {
     // An entrance used with an item is used where the player stands: a spade on a mole hill.
@@ -530,6 +533,7 @@ const bossFighter = {
         else if (boss.pact) Pact.turn(ctx, boss, skillOf(ctx.params), Fight);
         else if (boss.theatre) Theatre.turn(ctx, boss, skillOf(ctx.params), Fight);
         else if (boss.archive) Archive.turn(ctx, boss, skillOf(ctx.params), Fight);
+        else if (boss.tombs) Tombs.turn(ctx, boss, skillOf(ctx.params), Fight);
         else if (boss.tephra) Tephra.turn(ctx, boss, skillOf(ctx.params), Fight);
         else if (Brew.sleeperOf(ctx.sdk, boss)) Brew.turn(ctx, boss, skillOf(ctx.params), Fight);
         else {
@@ -562,8 +566,8 @@ const bossFighter = {
         const ready = Supplies.foodCount(sdk) >= params.minFood && (!key || sdk.client.read.getInventory().some((held) => held.name === key));
         // Wave after wave or level after level is a whole trip: what is left of it, food or not, does not last another.
         // A bank right by the way in (`coven`) is passed anyway, and what lets the player in is not had again without it.
-        const { colosseum, delve, horde, coven, theatre, archive } = bossOf(ctx);
-        ctx.state.needsRestock = ![Fight.KILLED, Fight.TAKEN].includes(leaving) || !ready || !!(colosseum || delve || horde || coven || theatre || archive);
+        const { colosseum, delve, horde, coven, theatre, archive, tombs } = bossOf(ctx);
+        ctx.state.needsRestock = ![Fight.KILLED, Fight.TAKEN].includes(leaving) || !ready || !!(colosseum || delve || horde || coven || theatre || archive || tombs);
         await ctx.sdk.client.actions.waitForTicks(1);
         return undefined;
       },

@@ -17,15 +17,17 @@ collected, about 1,200 NPCs in all, then narrowed to the lines an NPC says unpro
   almost fixed.
 - **Some NPCs keep a cycle.** The five GE experts say their five lines in a fixed order.
 - **Some lines need company.** A female duck says "Quack?" with a duckling within 5 tiles. The nearest duckling
-  within 2 tiles answers "Eep!" two ticks later, with area sound 412 (range 5). Counted once with a script in 496 recordings of
-  revisions 242 (94) and 243 (402), from the NPCs in view at each tick: of 6,419 "Quack?" lines of a female duck,
-  6,179 had a duckling within 5 tiles, and 5,992 of those were answered exactly 2 ticks later (from 1 tile in
-  88%, from the same tile in 4%, from 2 tiles in 8%; a second duckling also answered in about 2%).
-  Beside ducklings her lines were "Quack?" 6,179 times and "Quack!" 3,535, and the plugin uses those weights with her
-  own spacing. With no duckling in view she said "Quack!" 1,767 times and "Quack?" 240 (12%; a recording shows
-  only the NPCs in view, so some of these had a duckling out of view). The plugin gives her the male duck's
-  line and spacing then. `companions` in `plugins/npcs/data/npc-chatter.json` holds this. Ducklings do not
-  follow their mother here, as they do in live.
+  within 2 tiles answers "Eep!" two ticks later, with area sound 412 (range 5). Counted once with a script over every
+  recording of revisions 242 and 243 that shows a female duck (1,663), from the NPCs in view at the end of each tick:
+  - Beside a duckling (within 5 tiles) her lines were "Quack?" 6,161 times and "Quack!" 4,399 (58%). The plugin uses
+    these as weights, with her own spacing.
+  - With no duckling in view she said "Quack!" 3,462 times and "Quack?" 245 (7%; a recording shows only the NPCs in
+    view, so some of these had a duckling out of view). The plugin gives her the male duck's line and spacing then.
+  - 6,044 of the 6,161 "Quack?" lines beside a duckling (98%) were answered by a duckling exactly 2 ticks later, from
+    1 tile away in 87% and within 2 tiles in 99%.
+
+  `companions` in `plugins/npcs/data/npc-chatter.json` holds this. Ducklings do not follow their mother here, as they
+  do in live.
 - **Lines come with an animation or a sound.** A duck's quack plays area sound 413 (range 5),
   a sheep's 2053, a cow's or calf's 3044 (range 10) with animation 5854. The animation and sound
   together are the line's gesture, copied when it comes with 80% of the line's sightings.

@@ -528,8 +528,14 @@ function canVisitHouse(player, house) {
   return house.owner !== player || (!house.buildingMode && !house.save.locked);
 }
 
+/** The player online a typed or listed name means: a display name, a held earlier one, or a login name nobody renamed. */
+function playerNamed(name) {
+  const account = api.core.DisplayNames.resolve(String(name ?? ""));
+  return account ? World.getPlayerByName(account) : undefined;
+}
+
 /**
- * Visits `name`'s house. With `loading` (the portal's name prompt, the advertisement board) the
+ * Visits the house of the account `name`. With `loading` (the portal's name prompt, the advertisement board) the
  * loading screen plays and the guest arrives a tick later; otherwise at once (Scrying's return).
  */
 function visitHouse(player, name, location = nearbyHouseLocation(player), diaryEntryContext = null, { loading = false } = {}) {
@@ -574,7 +580,7 @@ function promptVisit({ player, objectId, location: portalLocation, sourceLocatio
   }
   const location = nearbyHouseLocation(player, objectId);
   const diaryEntryContext = yanilleHouseEntryContext(objectId, portalLocation, sourceLocation, object);
-  player.setEnteredSyntaxAction({ execute: (name) => visitHouse(player, name, location, diaryEntryContext, { loading: true }) });
+  player.setEnteredSyntaxAction({ execute: (name) => visitHouse(player, playerNamed(name)?.getUsername(), location, diaryEntryContext, { loading: true }) });
   player.getPacketSender().sendClientScript(NAME_INPUT_SCRIPT, VISIT_PROMPT);
   return true;
 }
@@ -710,7 +716,7 @@ function advertisementRow(owner) {
   };
   const spellbookAltar = [...furniture].some(key => key.startsWith("OCCULT_ALTAR")) ? "4"
     : tier(["ANCIENT_ALTAR", "LUNAR_ALTAR", "DARK_ALTAR"]);
-  return [owner.getUsername(), Estate.houseLocation(save).id,
+  return [owner.getDisplayName(), Estate.houseLocation(save).id,
     owner.getSkillManager().getMaxLevel(Skill.CONSTRUCTION),
     has("GILDED_ALTAR"),
     tier(["MARBLE_PORTAL_NEXUS", "GILDED_PORTAL_NEXUS", "CRYSTALLINE_PORTAL_NEXUS"]),
@@ -784,7 +790,8 @@ function viewAdvertisements(player, location = boardLocations.get(player) ?? nea
 
 function enterAdvertisedHouse(player, name, location) {
   if (player.getInterfaceId() !== HOUSE_BOARD_INTERFACE) return;
-  const owner = listedOwners(player).find(candidate => candidate.getUsername().toLowerCase() === String(name).toLowerCase());
+  const named = playerNamed(name);
+  const owner = listedOwners(player).find(candidate => candidate === named);
   player.getPacketSender().sendInterfaceRemoval();
   if (!owner) {
     player.sendMessage("That house is no longer advertised or is not accepting guests.");

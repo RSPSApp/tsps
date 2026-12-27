@@ -7,6 +7,7 @@ const { test, before } = require('node:test');
 const path = require('node:path');
 const { Server } = require('../dist/Server');
 Server.installProductionPathResolver();
+const { DialogueManager } = require('../dist/game/model/dialogues/DialogueManager');
 const { PluginManager } = require('../dist/plugins/PluginManager');
 const { CachePipeline } = require('../dist/game/cache/CachePipeline');
 const { NpcDefinitionLoader } = require('../dist/game/definition/loader/impl/NpcDefinitionLoader');
@@ -129,7 +130,7 @@ function makePlayer(options = {}) {
     getFreeSlots: () => (full ? 0 : 28 - [...items.values()].filter(amount => amount > 0).length),
     isFull: () => full || inventory.getFreeSlots() <= 0,
     full: () => messages.push("You don't have enough inventory space."),
-    get: () => null,
+    get: slot => inventory.getItems()[slot],
     getItems: () => {
       const slots = Array.from({ length: 28 }, () => new core.Item(-1, 0));
       let slot = 0;
@@ -582,7 +583,8 @@ test('fresh stage 0 reaches completion through every mandatory quest-local handl
   search(OBJ.PESTLE);
 
   const itemOnObject = (itemId, objectId, definition) => {
-    const event = { player: p, itemId, objectId, definition, handled: false };
+    const itemSlot = p.getInventory().getItems().findIndex(item => item.getId() === itemId);
+    const event = { player: p, itemId, itemSlot, objectId, definition, handled: false };
     h.itemOnObject.forEach(handler => handler(event));
     assert.equal(event.handled, true);
   };
@@ -597,11 +599,17 @@ test('fresh stage 0 reaches completion through every mandatory quest-local handl
   combine(ITEM.HERB, ITEM.VIAL_OF_WATER);
   combine(ITEM.PESTLE, ITEM.MEAT);
   combine(ITEM.CRUSHED_MEAT, ITEM.UNFINISHED_POTION);
+  const doorDialogue = new DialogueManager(p);
+  const previousManager = p.getDialogueManager;
+  p.getDialogueManager = () => doorDialogue;
   itemOnObject(ITEM.POTION, OBJ.DOOR);
+  assert.equal(lastWire(), 81);
+  doorDialogue.advance(); // Continue past the inscription. The harness accepts Yes.
+  p.getDialogueManager = previousManager;
   assert.equal(p.items.get(ITEM.POTION) ?? 0, 0, 'first potion is consumed on the door');
   assert.equal(lastWire(), 82, 'the first potion check immediately moves the wire to blood ingredients');
 
-  search(OBJ.VIAL);
+  assert.equal(p.items.get(ITEM.VIAL), 1, 'the failed pour supplies the empty vial for Safalaan');
   assert.equal(h.variant(NPC.SAFALAAN, near(3594, 9674)), 'the-myth-of-serafina-talking-to-safalaan-again-after-using-the-potion-on-the-door');
   h.emit('npc-dialogue:action', action(p, BLOOD_VIAL_ACTION, 'receive', NPC.SAFALAAN));
   assert.equal(p.items.get(ITEM.VIAL_OF_BLOOD), 1, 'Safalaan fills the vial with blood');
@@ -613,6 +621,7 @@ test('fresh stage 0 reaches completion through every mandatory quest-local handl
   combine(ITEM.CRUSHED_MEAT, ITEM.UNFINISHED_BLOOD);
   itemOnObject(ITEM.BLOOD_POTION, OBJ.DOOR);
   assert.equal(p.items.get(ITEM.BLOOD_POTION) ?? 0, 0, 'blood potion is consumed on the door');
+  assert.equal(p.items.get(ITEM.VIAL), 1, 'the successful pour also returns an empty vial');
   assert.equal(lastWire(), 85, 'opening the door immediately moves the wire to the notes step');
 
   h.emit('npc-dialogue:action', action(p, NOTES_ACTION, 'message', NPC.SAFALAAN));

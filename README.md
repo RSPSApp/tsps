@@ -18,7 +18,13 @@ Content inventory, delivery evidence and agent update instructions:
 
 ## Quick start
 
-Install [Node.js 22.16 or later](https://nodejs.org/en/download) first. No separate Yarn or Corepack installation is needed.
+Install [Node.js 22.16 or later](https://nodejs.org/en/download) first, then Yarn 4.12.0, which the `yarn` commands need:
+
+```bash
+npm install --global @yarnpkg/cli-dist@4.12.0
+```
+
+If npm stops with `EEXIST`, an older Yarn is already installed: run `npm uninstall --global yarn`, then the command above again.
 
 From the repository root:
 

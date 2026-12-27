@@ -125,7 +125,7 @@ function gather({ sdk, state }, { chambers }, fight, known, me, tick) {
 function olm(ctx, boss, skill, fight, me, tick) {
   const { read } = ctx.sdk.client;
   const known = (ctx.state.visit.olm ??= { since: tick, fought: true });
-  const chat = read.getChat({ limit: Olm.CHAT_LINES }).map((line) => ({ ...line, text: plain(line.text) }));
+  const chat = read.getChat({ types: ["game", "typed"], limit: Olm.CHAT_LINES }).map((line) => ({ ...line, text: plain(line.text) }));
   const stage = { ...Stage.stage(ctx, boss.chambers.olm, known, { skill, fight, safeHitpoints: boss.safeHitpoints }), chat };
   Olm.turn(ctx, boss, stage, { fight, rested: () => rested(ctx, boss, known, skill, me, tick) });
 }

@@ -106,7 +106,7 @@ function olm() {
     burning: GFX.BURNING, wall: { projectile: SHOT.WALL, fire: OBJECT.FIRE, flame: NPC.FIRE, stands: Olm.WALL_TICKS.STAND, ends: Olm.WALL_TICKS.END },
     falling: SHOT.FALLING, crystal: SHOT.CRYSTAL, shadow: { graphic: GFX.SHADOW, lands: Olm.SHADOW_TICKS }, bomb: { radius: 4, lands: Olm.BOMB_FUSE },
     clusters: [OBJECT.CLUSTER, OBJECT.CLUSTER_GROWN], bolt: GFX.BOLT, siphon: { graphic: GFX.SIPHON, lands: Olm.SIPHON_TICKS }, swap: { graphics: GFX.PAIRS, lands: Olm.SWAP_TICKS },
-    rewards: { landing: { x: T.EXIT_CRYSTAL[0], y: maxY }, chest: OBJECT.CHEST, options: ["Search"], interface: Shared.INTERFACE.REWARDS, bankAll: uid(Shared.INTERFACE.REWARDS, Rewards.INTERFACE.BANK_ALL), on: { locs: [Shared.OBJECT.STEPS], options: ["Climb"] } },
+    rewards: { landing: { x: T.EXIT_CRYSTAL[0], y: maxY }, chest: OBJECT.CHEST, options: ["Search"], loot: { interface: Rewards.INTERFACE.REWARDS, inventory: Rewards.INVENTORY, bankAll: Rewards.INTERFACE.BANK_ALL, takeAll: Rewards.INTERFACE.TAKE_ALL, empty: Rewards.EMPTY_LINE }, on: { locs: [Shared.OBJECT.STEPS], options: ["Climb"] } },
   };
 }
 
@@ -132,7 +132,7 @@ function bossFight() {
         leads: VARBIT.PARTY_LEADER, says: "Chambers of Xeric: join my chat-channel", door: { id: OBJECT.ENTRANCE, tile: [1233, 3572, 0] }, outside: { ...OUTSIDE },
       },
       weakens: { weapon: "Elder maul", graphic: ELDER_MAUL_IMPACT, hits: 2, energy: 50 },
-      yes: ["Accept warning and proceed.", "Begin the raid.", "Yes"],
+      yes: ["Accept warning and proceed.", "Begin the raid.", "Yes", "Leave."],
       begin: { leads: VARBIT.TAB_LEADER, players: VARBIT.TAB_PLAYERS, stage: VARBIT.STAGE, button: uid(INTERFACE.PARTY_TAB, TAB.START) },
       // Behind the barrier the Great Olm wakes; its rope is where they climb down.
       olm: olm(),

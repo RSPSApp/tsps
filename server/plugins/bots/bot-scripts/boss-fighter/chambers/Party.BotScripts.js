@@ -7,6 +7,10 @@ const { SIGHT, answer, plain } = require("../raid/Party.BotScripts");
 
 const PARTY_TICKS = 600;
 const CALL_TICKS = 15;
+const HEARD_TICKS = 2;
+/** Who is this near hears it, and whoever gets here soon after it was called goes by it, too. */
+const HEARS_TILES = 10;
+const RECENT_TICKS = 40;
 const CLICK_TICKS = 5;
 const PATIENCE_TICKS = 30;
 const CHAT_LINES = 40;
@@ -27,7 +31,7 @@ function every(memory, name, tick, ticks, click) {
 function ownChannel(sdk, me, memory, tick) {
   const { read, write } = sdk.client;
   const button = (name) => sdk.data.cache.component(name);
-  const says = (words) => read.getChat({ limit: CHAT_LINES }).some((line) => line.tick >= memory.since && line.text.includes(words));
+  const says = (words) => read.getChat({ limit: CHAT_LINES }).some((line) => !line.from && line.tick >= memory.since && line.text.includes(words));
   const channel = read.getChatChannel();
   if (channel) {
     if (plain(channel.owner) === plain(me.name)) return true;
@@ -57,7 +61,7 @@ function gather({ sdk, params }, party, memory, tick) {
   const { read, write } = sdk.client;
   const me = read.getPlayer();
   for (const { name } of read.getNearbyPlayers({ radius: SIGHT })) memory.team.add(plain(name));
-  const call = read.getChat({ limit: CHAT_LINES }).findLast((line) => line.tick >= memory.since && line.type === "public" && plain(line.text) === party.says && plain(line.from ?? "") !== plain(me.name));
+  const call = read.getChat({ limit: CHAT_LINES }).findLast((line) => line.tick >= memory.since - RECENT_TICKS && line.type === "public" && plain(line.text) === party.says && plain(line.from ?? "") !== plain(me.name));
   if (call && !memory.leads) {
     if (read.getChatChannel()) return plain(read.getChatChannel().owner) === plain(call.from) && !!read.getChatChannel().members.length;
     every(memory, "join", tick, CLICK_TICKS, () => write.friendsChatAction({ action: "join", name: plain(call.from) }));
@@ -76,7 +80,14 @@ function gather({ sdk, params }, party, memory, tick) {
     memory.leads = true;
   }
   if (!ownChannel(sdk, me, memory, tick) || !make(sdk, party, memory, tick)) return false;
-  if (read.getChatChannel().members.length >= params.party) return true;
+  // They stay in the channel after a raid: all of them are ready only once they are back here, and none comes in before a call.
+  const members = new Set(read.getChatChannel().members.map(({ name }) => plain(name)));
+  const here = read.getNearbyPlayers({ radius: HEARS_TILES }).filter(({ name }) => members.has(plain(name))).length + 1;
+  if (here >= params.party && memory.clicks.call !== undefined && tick - memory.clicks.call >= HEARD_TICKS && memory.all) return true;
+  if (here >= params.party && !memory.all) {
+    memory.all = true;
+    delete memory.clicks.call;
+  }
   every(memory, "call", tick, CALL_TICKS, () => write.say(party.says));
   return false;
 }

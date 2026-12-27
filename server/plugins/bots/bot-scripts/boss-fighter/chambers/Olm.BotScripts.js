@@ -17,6 +17,8 @@ const RIGHT_LOW = 0.12;
 const CHAT_LINES = 60;
 const SPHERE_TICKS = 3;
 const RANGED_TILES = 8;
+/** So long whoever leads waits for the others to go first. */
+const LAST_TICKS = 200;
 
 const plain = (text) => String(text).replace(/<[^>]*>/g, "");
 const within = (on, at, slack = 0) => Math.abs(on - at) <= slack;
@@ -155,6 +157,12 @@ function fightOn(stage) {
   });
 }
 
+/** Whether the player leads the raid and has others still in it: without a leader the game puts them out, with what is theirs still in the chest. */
+function last({ read, known, players, tick }, { begin }) {
+  known.goes ??= tick;
+  return read.getVarbit(begin.leads) === 1 && players.length > 0 && tick - known.goes < LAST_TICKS;
+}
+
 /** One tick at the bottom of the chambers, on either side of the barrier. */
 function turn(ctx, boss, stage, { rested, fight }) {
   const { chambers } = boss;
@@ -164,7 +172,7 @@ function turn(ctx, boss, stage, { rested, fight }) {
   const chest = locs.some(({ id }) => id === room.rewards.chest);
   if (inChamber && chest) {
     fight.pray(stage.sdk, stage.state, { style: null, fighting: false }, "melee", stage.skill);
-    collect(ctx, boss, fight, room.rewards, tick, () => ({ locs: [room.rewards.chest], options: room.rewards.options }), chambers.yes);
+    collect(ctx, boss, fight, room.rewards, tick, () => ({ locs: [room.rewards.chest], options: room.rewards.options }), chambers.yes, "the Chambers'", () => last(stage, chambers));
     return;
   }
   if (inChamber) {

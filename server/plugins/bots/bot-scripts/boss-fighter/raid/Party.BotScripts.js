@@ -204,11 +204,13 @@ function follow({ read, write }, visit, fight, { npc, locs, loc, at = null, opti
   return !!way;
 }
 
-/** In the last room: what the player won (`chest()`: the way into it, null once it holds nothing), all of it to the bank, then the way out. The raid counts once nothing is left; `whose` names it. */
-function collect({ sdk, state, params, log }, boss, fight, { landing, loot, on }, tick, chest, says, whose) {
+/** In the last room: what the player won (`chest()`: the way into it, null once it holds nothing), all of it to the bank, then the way out, once nothing `waits`. The raid counts once nothing is left; `whose` names it. */
+function collect({ sdk, state, params, log }, boss, fight, { landing, loot, on }, tick, chest, says, whose, waits = null) {
   const { read, write } = sdk.client;
   const { visit } = state;
   if (visit.killedAt === -Infinity) visit.killedAt = tick;
+  // One that was emptied before the script was started again says so instead of opening.
+  visit.emptied ||= !!loot.empty && plain(read.getDialog()?.text ?? "") === loot.empty;
   if (answer(sdk.client, says)) return;
   // The chests are out of sight from where a party arrives.
   visit.within ||= gap(read.getPlayer(), landing) <= GATHER_TILES;
@@ -226,12 +228,13 @@ function collect({ sdk, state, params, log }, boss, fight, { landing, loot, on }
     follow(sdk.client, visit, fight, way, tick);
     return;
   }
-  if (!visit.leaving) {
+  if (!visit.won) {
     state.kills += 1;
     log(`Kill ${state.kills}: ${boss.name}`);
   }
-  visit.leaving ??= params.kills > 0 && state.kills >= params.kills ? fight.DONE : fight.KILLED;
-  follow(sdk.client, visit, fight, on, tick);
+  // It has won, but only leaves once it is out: the way there may be a walk.
+  visit.won ??= params.kills > 0 && state.kills >= params.kills ? fight.DONE : fight.KILLED;
+  if (!waits?.()) follow(sdk.client, visit, fight, on, tick);
 }
 
 module.exports = { PASS_TICKS, SIGHT, answer, collect, follow, goIn, namesOf, plain };

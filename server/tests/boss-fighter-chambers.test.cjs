@@ -130,18 +130,20 @@ test("no more grubs are waited for than the chests give", () => {
 });
 
 /** A stand-in for the bottom of the chambers with the raid done, the player on one side of the barrier. */
-function below(y, { chest = true } = {}) {
+function below(y, { chest = true, leads = false, others = 0 } = {}) {
   const { olm } = facts;
   const did = [];
   const x = olm.rewards.landing.x;
   const me = { x, y, z: 0, index: 1, hitpoints: 99, maxHitpoints: 99 };
   const locs = [{ id: olm.gate.loc, x, y: olm.gate.y, options: ["Pass", "Quick-pass"] }, ...(chest ? [{ id: olm.rewards.chest, x, y: olm.floor.maxY + 2, options: ["Search"] }] : [])];
   const write = { walk: (...at) => did.push(["walk", ...at]), interactLoc: (atX, atY, id, option) => did.push([option, id]) };
-  const client = { read: { getPlayer: () => me, isInterfaceOpen: () => false, getNearbyLocs: () => locs, getDialog: () => null, getInventory: () => [] }, write, queries: {}, actions: {} };
-  const visit = { killedAt: -Infinity };
+  const client = { read: { getPlayer: () => me, isInterfaceOpen: () => false, getNearbyLocs: () => locs, getDialog: () => null, getInventory: () => [], getVarbit: (id) => (leads && id === facts.begin.leads ? 1 : 0) }, write, queries: {}, actions: {} };
+  locs.push({ id: olm.rewards.on.locs[0], x, y: olm.floor.maxY + 4, options: ["Climb"] });
+  const visit = { killedAt: -Infinity, opened: 1 };
   const fight = { pray() {}, clickDue: () => true, DONE: "done", KILLED: "killed" };
-  const stage = { sdk: { client }, state: { visit, kills: 0 }, skill: {}, room: olm, known: {}, me, locs, npcs: [], players: [], visit, tick: 100, write };
-  return { did, visit, run: () => Olm.turn({ sdk: { client }, state: { visit, kills: 0 }, params: { kills: 1 }, log() {} }, { name: "Great Olm", chambers: facts }, stage, { rested: () => false, fight }) };
+  const stage = { sdk: { client }, state: { visit, kills: 0 }, skill: {}, room: olm, known: {}, me, locs, npcs: [], players: Array.from({ length: others }, (_, n) => ({ index: n + 2, x, y })), visit, tick: 100, write, read: client.read };
+
+  return { did, visit, stage, run: () => Olm.turn({ sdk: { client }, state: { visit, kills: 0 }, params: { kills: 1 }, log() {} }, { name: "Great Olm", chambers: facts }, stage, { rested: () => false, fight }) };
 }
 
 test("whoever fell as the Olm did passes the barrier first, though the chest already shows", () => {
@@ -205,4 +207,40 @@ test("started again inside the raid with little food, it plays on; outside it re
   const outside = start({ x: 1246, y: 3560 });
   assert.equal(outside.visit, null);
   assert.equal(outside.needsRestock, true);
+});
+
+test("whoever leads the raid leaves it last, but not never", () => {
+  const climbs = (raider) => raider.did.some(([option]) => option === "Climb");
+  const at = facts.olm.floor.maxY;
+  const other = below(at, { others: 2 });
+  other.run();
+  assert.ok(climbs(other), "the others go");
+  const leader = below(at, { leads: true, others: 2 });
+  leader.run();
+  assert.ok(!climbs(leader), "the leader waits for them");
+  leader.stage.tick += 300;
+  leader.run();
+  assert.ok(climbs(leader), "though not for one who stays");
+  const alone = below(at, { leads: true });
+  alone.run();
+  assert.ok(climbs(alone));
+});
+
+test("put out of a raid with another weapon in hand, its gear is not taken for lost", async () => {
+  const { script } = require("../plugins/bots/bot-scripts/BossFighter.script");
+  const task = script.tasks.find(({ name }) => name === "after a death");
+  const after = async (bag) => {
+    const read = { getEquipment: () => [{ name: "Twisted bow" }, { name: "Torva full helm" }], getInventory: () => bag, inventory: () => [], self: () => "me", tick: () => 500 };
+    const sdk = { client: { read, actions: { waitForTicks: async () => {} } }, data: { server: { isFood: () => false } } };
+    const { bossTable } = require("../plugins/bots/bot-scripts/BossFighter.script");
+    const { DataServer } = require("../plugins/player-sdk/data/DataServer.PlayerSdk");
+    const boss = bossTable({ server: DataServer, db: { monsters: () => [{ size: 5, attackTypes: [] }] } }, "chambers-of-xeric");
+    const state = { boss, room: 0, worn: ["Scythe of vitur", "Torva full helm"], packedFood: 3, diedAt: 100, belongings: null };
+    return { said: await task.run({ sdk, state, params: {}, log() {} }), state };
+  };
+  const swapped = await after([{ name: "Scythe of vitur" }]);
+  assert.equal(swapped.said, undefined);
+  assert.equal(swapped.state.diedAt, null);
+  assert.equal(swapped.state.needsRestock, true);
+  assert.equal((await after([])).said, "stop", "one that is nowhere is gone");
 });

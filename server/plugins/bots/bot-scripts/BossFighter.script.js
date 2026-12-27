@@ -553,7 +553,8 @@ const bossFighter = {
       name: "come out",
       when: ({ state }) => state.visit !== null,
       async run(ctx) {
-        const { leaving, killedAt } = ctx.state.visit;
+        const { killedAt, won } = ctx.state.visit;
+        const leaving = ctx.state.visit.leaving ?? won;
         ctx.state.visit = null;
         Fight.rest(ctx);
         // A lair with a way out is only left by it or by dying; in the open the player can also stray.
@@ -591,9 +592,10 @@ const bossFighter = {
       when: ({ state }) => state.diedAt !== null,
       async run(ctx) {
         const { sdk, state, log } = ctx;
-        const worn = wornNames(sdk);
-        // Until the respawn it still wears what it is about to lose.
-        if (sdk.client.read.getPlayer().hitpoints > 0 && state.worn.every((name) => worn.includes(name))) {
+        // What it changed out of for the last of the fight is in the bag.
+        const kept = [...wornNames(sdk), ...sdk.client.read.getInventory().map(({ name }) => name)];
+        // Until the respawn it still has what it is about to lose.
+        if (sdk.client.read.getPlayer().hitpoints > 0 && state.worn.every((name) => kept.includes(name))) {
           state.diedAt = null;
           state.deathSeen = lastDeath(sdk);
           state.needsRestock = Supplies.foodCount(sdk) < state.packedFood;

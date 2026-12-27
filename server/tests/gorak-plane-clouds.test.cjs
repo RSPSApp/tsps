@@ -1,6 +1,6 @@
 // Run after `yarn build`: node --test tests/gorak-plane-clouds.test.cjs
 //
-// Enter-cloud on the Gorak Plane's cloud banks, with real clicks on the real map. Ticks: rsprox capture 1000323 (docs/gorak-plane.md).
+// Enter-cloud on the Gorak Plane's cloud banks, with real clicks on the real map. Ticks: rsprox 227/910356 (docs/gorak-plane.md).
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
@@ -38,7 +38,7 @@ function untilMessage(f, expected = [TRY], limit = 15) {
   return path;
 }
 
-test("the inner rim: the message and two tiles in one step, the tick after the walk up (1000323 t7858-7859)", async (t) => {
+test("the inner rim: the message and two tiles in one step, the tick after the walk up (rsprox 227/910356 t7858-7859)", async (t) => {
   const f = enter(t, [3040, 5331]);
   const speeds = [], set = f.player.setTemporaryMovementType.bind(f.player);
   f.player.setTemporaryMovementType = (type) => { speeds.push(type); return set(type); };
@@ -101,7 +101,7 @@ test("every straight and diagonal inner cloud with open ground behind it opens b
   assert.equal(ring.has("3038,5348"), false, "the middle is not part of the ring");
 });
 
-test("the outer rim: busy a tick after the message, and elsewhere in the ring two ticks later (1000323 t7881-7884)", async (t) => {
+test("the outer rim: busy a tick after the message, and elsewhere in the ring two ticks later (rsprox 227/910356 t7881-7884)", async (t) => {
   const f = enter(t, [3053, 5322]);
   t.mock.method(Math, "random", () => 0.5);
   await click(f, OUTER, [3057, 5322]);

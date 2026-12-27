@@ -704,6 +704,19 @@ class PlayerHouseInstance extends PrivateArea {
               ));
               continue;
             }
+            // Chapel window spaces are the wall piece. Outside building mode an empty one is the
+            // style window, or the style wall when the room across it is indoors. Deleting it
+            // leaves a hole. Built glass is drawn later and replaces this loc.
+            if (Data.hotspotIn(room.roomKey, hotspot.id)?.key === "WINDOW") {
+              if (!buildingMode) {
+                const style = Estate.HOUSE_STYLES[Estate.houseStyleIndex(this.save)];
+                player.getSession().sendClientPacket(encodeLocAddChange(
+                  this.windowWalled(x, y, plane, local.x, local.y) ? style.wall : style.window,
+                  worldX, worldY, plane, hotspot.type, (hotspot.face + room.rotation) & 3,
+                ));
+              }
+              continue;
+            }
             // The curtain ghost would sit on the wall. The built curtain is drawn as its wall decoration.
             if (CURTAIN_HOTSPOTS.has(Data.hotspotIn(room.roomKey, hotspot.id)?.key)
               && this.windowWalled(x, y, plane, local.x, local.y)) {
@@ -889,6 +902,8 @@ class PlayerHouseInstance extends PrivateArea {
             if (CURTAIN_HOTSPOTS.has(furniture.hotspotKey) && this.windowWalled(x, y, plane, local.x, local.y)) {
               objectId = CURTAIN_WALL_DECO[furniture.buildableKey] ?? -1;
             }
+            // A chapel window that has become a wall does not keep its glass.
+            if (furniture.hotspotKey === "WINDOW" && this.windowWalled(x, y, plane, local.x, local.y)) continue;
             if (objectId < 0) continue;
             const object = new GameObject(
               objectId,
@@ -1055,9 +1070,12 @@ class PlayerHouseInstance extends PrivateArea {
    * This doorway is drawn as a wall. A matching doorway stays open. An indoor neighbour with a
    * wall on the shared edge closes it. Upstairs the empty plot is the blank chunk, so a doorway
    * with nothing across it closes too. A garden, or an empty ground-floor or basement plot, stays
-   * a doorway.
+   * a doorway. A garden's own door space is not a wall: the room across it already has the wall,
+   * and closing the garden edge draws a second wall in front of that one.
    */
   doorwayWalled(x, y, plane, localX, localY) {
+    const room = this.getRoom({ x, y, plane });
+    if (Data.ROOM_BY_KEY.get(room?.roomKey)?.outdoors) return false;
     const edge = localX === 0 ? 3 : localY === 7 ? 0 : localX === 7 ? 1 : 2;
     if ((this.getAdjacentDoorMask({ x, y, plane }) & (1 << edge)) !== 0) return false;
     if (plane >= 2) return true;

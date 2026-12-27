@@ -1242,6 +1242,19 @@ const LEGACY_CHAT_COLOURS: Record<string, string> = {
   or1: "ffb000", or2: "ff7000", or3: "ff3000", gr1: "c0ff00", gr2: "80ff00", gr3: "40ff00",
 };
 
+/**
+ * The name a private message shows for `player`, with the same `<img=N>` chat icons
+ * public chat puts in front of the name. Live MESSAGE_PRIVATE carries that crown as
+ * `chatCrownType`; MESSAGE_PRIVATE_ECHO has no crown, so the outgoing line stays the
+ * recipient's name alone.
+ */
+export function privateMessageFrom(player: { getDisplayName?: () => string; getChatIcons?: () => readonly number[] } | null | undefined): string {
+  const icons = (player?.getChatIcons?.() ?? [])
+    .map((icon) => `<img=${icon}>`)
+    .join("");
+  return `${icons}${player?.getDisplayName?.() ?? ""}`;
+}
+
 export function encodeChatMessage(
   messageType: "game" | "public" | "private_in" | "private_out" | "channel" | "clan" | "trade" | "server",
   text: string,

@@ -1,6 +1,6 @@
 const { GameConstants } = require("../../src/main/typescript/elvarg/game/GameConstants");
 const { World } = require("../../src/main/typescript/elvarg/game/World");
-const { encodeChatMessage, encodeFriendsChatSnapshot } = require("../../src/main/typescript/elvarg/net/protocol/ClientProtocol");
+const { encodeChatMessage, encodeFriendsChatSnapshot, privateMessageFrom } = require("../../src/main/typescript/elvarg/net/protocol/ClientProtocol");
 const { Misc } = require("../../src/main/typescript/elvarg/util/Misc");
 const { DisplayNames } = require("../../src/main/typescript/elvarg/game/entity/impl/player/DisplayNames");
 const { PlayerPunishment } = require("../../src/main/typescript/elvarg/util/PlayerPunishment");
@@ -297,7 +297,9 @@ class FriendsChatManager {
         const text = Misc.escapeTags(Misc.sentenceCase(this.cleanMessage(rawText, 160)));
         if (!text || !recipient?.getRelations?.().canReceivePrivateMessageFrom(sender))
             return false;
-        recipient.getSession().sendClientPacket(encodeChatMessage("private_in", text, sender.getDisplayName(), "", sender.getIndex(), 3));
+        // Incoming lines carry the sender's chat icons, as live MESSAGE_PRIVATE's chatCrownType.
+        // The echo has no crown: the recipient's icons stay off the sender's "To" line.
+        recipient.getSession().sendClientPacket(encodeChatMessage("private_in", text, privateMessageFrom(sender), "", sender.getIndex(), 3));
         sender.getSession().sendClientPacket(encodeChatMessage("private_out", text, recipient.getDisplayName(), "", recipient.getIndex(), 6));
         return true;
     }

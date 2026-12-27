@@ -299,7 +299,9 @@ function track(player, World) {
     sendPrivateMessage: (target, message, size) => {
       const text = player.getPacketSender && core.Misc
         ? core.Misc.ucFirst(core.Misc.textUnpack(Array.from(message), size).toLowerCase()) : "";
-      chat({ type: "private", from: target?.getDisplayName?.() ?? target?.getUsername?.() ?? null, text });
+      const icons = (target?.getChatIcons?.() ?? []).map((icon) => `<img=${icon}>`).join("");
+      const name = target?.getDisplayName?.() ?? target?.getUsername?.() ?? null;
+      chat({ type: "private", from: name == null ? null : `${icons}${name}`, text });
     },
     sendRequestMessage: (chatType, message, from, fromIndex) => chat({ type: "request", chatType, from, fromIndex, text: String(message) }),
     sendSpecialMessage: (...args) => chat({ type: "special", from: null, text: String(args.find((arg) => typeof arg === "string") ?? "") }),

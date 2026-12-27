@@ -2636,3 +2636,25 @@ test("The Burrow's Exit Cave leads back out beside its entrance (#7785)", () => 
   assert.deepEqual([at.getX(), at.getY(), at.getZ()], [1533, 3051, 0]);
   assert.equal(core.RegionManager.getClipping(1533, 3051, 0, null) & 0x1200100, 0, "walkable");
 });
+
+test("the stairs of the Shayzien Prison lead down to its cells and back up (rsprox.com 9405d683, ticks 12561-12565 and 12727-12730)", () => {
+  const ways = [
+    { name: "akd_prison_entry", option: "Climb-down", at: [1464, 3568, 0], from: [1466, 3569, 0], to: [1444, 9960, 0] },
+    { name: "akd_prison_exit", option: "Climb-up", at: [1445, 9960, 0], from: [1444, 9960, 0], to: [1466, 3568, 0] },
+  ];
+  for (const way of ways) {
+    const id = CacheDefinitions.getLocId(way.name);
+    const object = locAt(id, ...way.at);
+    assert.ok(object, `${way.name} is placed at ${way.at}`);
+    assert.equal(CacheDefinitions.getObject(id).actions[0], way.option);
+    assert.equal(core.RegionManager.getClipping(...way.to, null) & 0x1200100, 0, `${way.to} is walkable`);
+    const visit = explorer(way.from);
+    const request = { player: visit.player, object, objectId: id, clickType: 1, handled: false };
+    hooks.object(request);
+    if (!request.handled) hooks["ladders:climb"](request);
+    assert.equal(request.handled, true, `${way.name} is handled`);
+    runTicks(visit, 6);
+    const at = visit.player.getLocation();
+    assert.deepEqual([at.getX(), at.getY(), at.getZ()], way.to, way.name);
+  }
+});

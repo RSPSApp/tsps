@@ -71,10 +71,10 @@
  *  - Brand's flowers and cake are consumed as their hand-over dialogue starts
  *    ("No" still loses them); Astrid takes hers as she thanks the player.
  *  - Items granted with a full inventory are not dropped to the ground as the
- *    wiki annotations say.
+ *    wiki annotations say, except Queen Sigrid's second treaty.
  */
 module.exports = function registerThroneOfMiscellaniaQuest(api) {
-  const { ItemIdentifiers, NpcIdentifiers, Skill, World } = api.core;
+  const { Item, ItemIdentifiers, NpcIdentifiers, Skill, World } = api.core;
   const { registerQuest, refreshQuestList } = require("../QuestRuntime");
   const { crossingFor } = require("../../objects/WallDoor.Doors");
   const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
@@ -508,6 +508,8 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
   // The ring transcript's real menus are gift "Yes"/"Goodbye." then proposal
   // "Yes"/"No"; the proposal line itself is a player step, not an option.
   const proposalStage = new WeakMap();
+  /** Player -> the other heir they have just named to King Vargas, until they answer whether they mean it. */
+  const namedHeir = new WeakMap();
 
   let quest;
 
@@ -684,6 +686,7 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
   /** Talk-to while the quest is unfinished; the regent's talks are the page's own, as are those with nothing to say of it. */
   function talkTo(event) {
     const { player, npc, npcId } = event;
+    proposalStage.delete(player);
     if (quest.getStage(player) >= STAGE_COMPLETE || !OWN_NPC_IDS.has(npcId)) return false;
     const chosen = selectVariant(event);
     if (!chosen) return false;
@@ -789,13 +792,7 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
   function selectSigrid(player) {
     const stage = quest.getStage(player);
     if (stage >= STAGE_COMPLETE) return { page: PAGE, variant: V_SIGRID_POST };
-    if (stage >= STAGE_TREATY) {
-      if (stage === STAGE_TREATY && !held(player, TREATY_ITEM_ID)) {
-        player.getInventory().adds(TREATY_ITEM_ID, 1);
-        player.sendMessage("Queen Sigrid signs another copy of the treaty and hands it to you.");
-      }
-      return { page: PAGE, variant: V_SIGRID_TREATY };
-    }
+    if (stage >= STAGE_TREATY) return { page: PAGE, variant: V_SIGRID_TREATY };
     if (stage >= STAGE_GOOD_ANTHEM) {
       return { page: PAGE, variant: held(player, GOOD_ANTHEM_ITEM_ID) ? V_SIGRID_GOOD : V_SIGRID_WAIT_ANTHEM };
     }
@@ -1067,6 +1064,7 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
 
   function resetCourtship(player) {
     astrid.forget(player);
+    proposalStage.delete(player);
     setBits(player, bits(player) & BIT_GUARD_GREETED);
     player.setAttribute(AFFECTION_ATTRIBUTE, 0);
     sendSideVarbits(player);
@@ -1102,20 +1100,19 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
         startWithHeir(player, option.includes("Prince Brand") ? PARTNER_BRAND : PARTNER_ASTRID);
         return;
       }
-      if (option.startsWith("I want to earn Prince Brand")) {
-        switchHeir(player, PARTNER_BRAND);
+      // The heir changes with "Yes, Your Majesty.", not as the other one is named: "No, I changed my mind." keeps the courtship.
+      const heir = namedHeir.get(player);
+      namedHeir.delete(player);
+      if (option === "Yes, Your Majesty.") {
+        if (heir !== undefined) switchHeir(player, heir);
         return;
       }
-      if (option.startsWith("I want to earn Princess Astrid")) {
-        switchHeir(player, PARTNER_ASTRID);
+      if (option.startsWith("I want to earn Prince Brand") || option === "I think Prince Brand would make the best heir.") {
+        namedHeir.set(player, PARTNER_BRAND);
         return;
       }
-      if (option === "I think Princess Astrid would make the best heir.") {
-        switchHeir(player, PARTNER_ASTRID);
-        return;
-      }
-      if (option === "I think Prince Brand would make the best heir.") {
-        switchHeir(player, PARTNER_BRAND);
+      if (option.startsWith("I want to earn Princess Astrid") || option === "I think Princess Astrid would make the best heir.") {
+        namedHeir.set(player, PARTNER_ASTRID);
         return;
       }
     }
@@ -1139,7 +1136,7 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
       (isBrand(npcId) || isAstrid(npcId)) &&
       (option === "Prince Brand, will you marry me?" || option === "Princess Astrid, will you marry me?")
     ) {
-      if (quest.getStage(player) === STAGE_STARTED) {
+      if (quest.getStage(player) >= STAGE_STARTED) {
         if (!trusted(player) && !consumeOneOf(player, RING_ITEM_IDS)) return;
         if (!trusted(player)) {
           setTrusted(player, true);
@@ -1199,6 +1196,12 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
     if (shown !== undefined) showStage(shown);
     const undone = () => { if (shown !== undefined) showStage(quest.getStage(player)); };
     talks.atClose(player, () => { if (!exchange(player, givenId, receivedId, stage)) undone(); }, undone);
+  }
+
+  /** Another treaty for a lost one, on the ground for a full pack (Wiki transcript, revision 15263296). */
+  function replaceTreaty(player) {
+    if (quest.getStage(player) !== STAGE_TREATY || held(player, TREATY_ITEM_ID)) return;
+    player.getInventory().forceAdd(player, new Item(TREATY_ITEM_ID, 1));
   }
 
   /** What the player is about to hand over or show: without it the talk ends there. Whether they have it. */
@@ -1286,6 +1289,10 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
       event.before = () => {
         if (stillHolds(player, GOOD_ANTHEM_ITEM_ID)) exchangeAtClose(player, GOOD_ANTHEM_ITEM_ID, TREATY_ITEM_ID, STAGE_TREATY);
       };
+      return;
+    }
+    if (npcId === QUEEN_SIGRID_NPC_ID && line === "How silly of you. I'll make you another.") {
+      event.before = () => talks.atClose(player, () => replaceTreaty(player), () => {});
     }
   }
 
@@ -1372,6 +1379,8 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
     const { player, itemId } = event;
     const npcId = event.npcId ?? event.target?.getId?.();
     if (!player || !Number.isInteger(itemId)) return;
+    // A ring talk left open ends as another talk begins; the ring below starts its own.
+    proposalStage.delete(player);
     if (npcId === FISHERMAN_FRODI_NPC_ID) {
       if (itemId !== RAW_LOBSTER_ITEM_ID || quest.getStage(player) !== STAGE_SUPPORT) return;
       if (!held(player, RAW_LOBSTER_ITEM_ID) || approval(player) >= APPROVAL_MAX) return;

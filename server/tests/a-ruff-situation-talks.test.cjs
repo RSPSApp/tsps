@@ -40,6 +40,8 @@ const TALKS = {
   "the second puppy": [{ stage: 70, at: X.GOBLINS }, npc(16516), []],
   "the dog, after two": [{ stage: 75, at: X.GOBLINS, items: () => DOGS().slice(0, 2) }, npc(16504), []],
   "Talia, after two": [{ stage: 75 }, npc(16486), []],
+  "after the third": [{ stage: 105, at: X.RESCUE, items: () => DOGS() }, npc(16504), []],
+  "after the third, one short": [{ stage: 105, at: X.RESCUE, items: () => DOGS().slice(1) }, npc(16504), []],
   "Talia, long after": [{ stage: 60 }, npc(16486), []],
   "Talia, after the quest": [{ stage: 120 }, npc(16486), []],
 };
@@ -236,6 +238,27 @@ test("the stuffed dog is made with its recorded sound, and the needle and thread
   await choose(f, "Yes.");
   assert.deepEqual([h.stage(f), ...[I.STUFFED_DOG, I.NEEDLE, I.THREAD, I.GRAIN, I.BEAR_FUR].map((id) => pack(f, id))], [65, 1, 1, 1, 0, 0]);
   assert.ok(f.log.some(([, kind, id]) => kind === "synth" && id === 2592));
+});
+
+test("the dog after the third puppy tells it again, and asks to be off only once the others were fetched", async (t) => {
+  const f = actor(t, { stage: 105, at: X.RESCUE, items: DOGS().slice(1) });
+  await click(f, 16504);
+  assert.equal(text(f), "Is that all of them?");
+  await until(f, says("Oh right, we should bring all the puppies"));
+  await until(f, (it) => !h.shown(it));
+  assert.equal(h.stage(f), 105);
+  go(f, X.SHELTER);
+  await click(f, 16486);
+  await until(f, says("Of course! Please, bring them over."));
+  await until(f, (it) => !h.shown(it));
+  assert.equal(h.stage(f), 105, "Talia waits for all three");
+  go(f, X.DEN);
+  await click(f, 16515, 1, 6);
+  assert.equal(pack(f, I.STRAY_PUPPY), 1);
+  go(f, X.RESCUE);
+  await click(f, 16504);
+  assert.equal(text(f), "Right, should we head over to the shelter?");
+  await until(f, (it) => h.stage(it) === 110);
 });
 
 test("the guard: at the bank until she leads off from her den, then about the bank until the third puppy is safe", (t) => {

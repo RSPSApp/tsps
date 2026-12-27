@@ -69,16 +69,20 @@ cache's NPCs 16491 and 16492 turn on the quest's varbit.
 | Scene | Player moved | Actors | Camera | Light | First line | Recorded |
 | --- | --- | --- | --- | --- | --- | --- |
 | The first puppy | 2 | 2 | 3 | 5 | 6 | A t2521, B t860 |
+| The outlaws | 2 | 3 | 3 | 5 | 6 | A t3104, B t1423 |
+| The third puppy | 2 | 2 | 2 | 2 | 3 | A t3238, B t1525 |
 
 Busy begins at dark. On normal completion it clears at the scroll. An interruption after the last line awards early and defers the scroll for this session only. Logout loses that presentation.
 
 A puppy is in the pack two ticks after its line closes; it is dark two ticks later and the real map comes two after that.
+From the third puppy the player is put at 3136,3475 (A t3257, B t1544) and takes a step north to 3136,3476 with "Is that all of them?" (A t3259, B t1547).
 
 **Where the recordings differ: the light.** After the real map the light, and the line with it, comes two ticks on in A and three in B:
 
 | After | Real map | Client has built it | Light |
 | --- | --- | --- | --- |
 | the first puppy | A t2585, B t922 | A t2587, B t924 | A t2587, B t925 |
+| the third puppy | A t3257, B t1544 | A t3259, B t1546 | A t3259, B t1547 |
 
 So a puppy's next line is six ticks after it is in the pack in A and seven in B. Both clients report their map at +2. The reason for the extra tick in B is unknown. The server keeps a fixed +2 fallback and reads no map completion event.
 
@@ -88,6 +92,9 @@ starts the walk to the shelter again, so the route does not stall. The uninterru
 The goblin waiting spot (15898), waiting puppies at 45 and 100, the Varrock limit, ordinary bank dog 16494 and cat equipment dialogue remain open.
 The second outlaw has 13 HP in osrsreboxed-db instead of the recorded 20 (A3193, B1505).
 The generated dialogue also inherits the spelling “apprencticeship”. Both data corrections belong in osrsreboxed-db.
+
+The player faces west on entry (A3106/B1425), north at combat (A3164/B1483) and west on rescue return (A3257/B1544).
+Login only resumes on scene staging or route tiles. Elsewhere the player returns to the dog or shelter independently.
 
 **Ours, with no public recording:**
 

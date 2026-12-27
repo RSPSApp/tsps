@@ -1,0 +1,5 @@
+{
+  "item": "Quests/A Ruff Situation",
+  "note": "2026-12-26, branch fix/ruff-situation-rsprox-parity: The outlaws' scene and the third puppy's have the recorded ticks, tiles, camera, animations and sounds, down to the step north after the rescue. The dog tells her talk again when clicked after it. No status change.",
+  "implementedIn": []
+}

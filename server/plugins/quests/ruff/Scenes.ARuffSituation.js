@@ -1,7 +1,7 @@
 "use strict";
 
 /**
- * A Ruff Situation's scenes: the first puppy, and the dark the goblins leave in.
+ * A Ruff Situation's scenes: the first puppy, the outlaws and the third puppy, and the dark the goblins leave in.
  * The ticks, tiles, camera, sounds and animations are the two recordings' (docs/quests/a-ruff-situation/README.md).
  *
  * A scene holds its player until it lets them go. A death, a teleport, any other move, a logout, or another chatbox or window
@@ -17,6 +17,7 @@ const FOV_CLAMP_VARBIT = 4606, DRAW_DISTANCE_VARBIT = 18141, ROOFTOPS_VARBIT = 1
 const AREA_SOUNDS_OVERRIDE_VARP = 5588, AREA_SOUNDS_VOLUME_VARP = 5589, SCENE_AREA_SOUNDS = 25;
 const RECORDED_RATES = { rate: 232, rate2: 100 };
 const SLOW_RATES = { rate: 3, rate2: 30 };
+const EASE_OUT = "ease_out_cubic", EASE_BOTH = "ease_in_out_sine";
 
 const ACTOR = {
   DOG: 16530, PUPPIES: [16531, 16532, 16533], PICKLENOSE: 16534, OUTLAW: 16535, SECOND_OUTLAW: 16536, TALIA: 16537, CHASE: 16538, GUARD: 16539,
@@ -38,10 +39,18 @@ const SCENES = {
   first: { bounds: [[3120, 3165, 3435, 3470, 0]], at: [3148, 3455, 0], out: [3149, 3456, 0], moved: 2, placed: 2, camera: 3, light: 5, talk: 6, variant: "cutscene",
     view: [[3152, 3451, 400], [3148, 3456, 250]],
     cast: { dog: [ACTOR.DOG, [3148, 3456], [3147, 3456]], goblin: [ACTOR.PICKLENOSE, [3136, 3449], [3136, 3448]], puppy: [ACTOR.PUPPIES[0], [3136, 3450], [3136, 3451]] } },
+  outlaws: { roofs: 1, bounds: [[3115, 3155, 3455, 3490, 0]], at: [3136, 3465, 0], moved: 2, placed: 3, camera: 3, light: 5, talk: 6, variant: "looking-for-the-third-puppy-cutscene",
+    view: [[3132, 3470, 600], [3137, 3476, 600]], unlock: true,
+    cast: { dog: [ACTOR.DOG, [3136, 3464], [3136, 3465]], puppy: [ACTOR.PUPPIES[2], [3137, 3476], [3136, 3476]],
+      outlaw: [ACTOR.OUTLAW, [3134, 3475], [3137, 3476]], second: [ACTOR.SECOND_OUTLAW, [3134, 3477], [3137, 3476]] } },
+  rescue: { bounds: [[3115, 3155, 3455, 3490, 0]], at: [3136, 3475, 0], out: [3136, 3475, 0], onTo: [3136, 3476], moved: 2, placed: 2, camera: 2, light: 2, talk: 3,
+    variant: "looking-for-the-third-puppy-after-killing-the-outlaws", view: [[3131, 3476, 500], [3137, 3476, 600]],
+    cast: { dog: [ACTOR.DOG, [3136, 3477], [3137, 3476]], puppy: [ACTOR.PUPPIES[2], [3137, 3476], [3136, 3476]] } },
 };
 /** Fixed fallback. Both map reports are at +2. Light is +2 in A and +3 in B, for an unknown reason. */
 const RETURN_TO_LIGHT = 2;
 const GOBLINS_GONE = 4, GOBLINS_TALK = 6;
+const FIGHT_FADE_CYCLES = 15;
 /** The goblins' leaving: a dark with no place of its own. */
 const GOBLINS = "goblins";
 
@@ -49,7 +58,7 @@ const GOBLINS = "goblins";
  * `talk`: the quest's talks. `on`: what the quest does at the scenes' own moments: `placed(player, name)` once the actors are there,
  * `broken(player, name, logout)` when it has lost its player, `takePuppy(player, index)` (false without room), `rescued(player, name)` with
  * the puppy in the pack, `outOf(player)` back on the real map, `next(player, name, there)` for the talk after (`there`: whether the player is
- * still in its place), `goblinsGone(player)`; and `steps(variant, steps)`, a variant's steps as recorded.
+ * still in its place), `fight(player)`, `goblinsGone(player)`; and `steps(variant, steps)`, a variant's steps as recorded.
  */
 module.exports = function createScenes(api, talk, on) {
   const { ActionDialogue, Animation, Bank, DialogueChainBuilder, Location, NpcDialogue, StatementDialogue, Task, TaskManager } = api.core;
@@ -131,6 +140,7 @@ module.exports = function createScenes(api, talk, on) {
     if (!scene) return;
     held.delete(player);
     TaskManager.cancelTasks(scene);
+    if (scene.running !== undefined) player.setRunning(scene.running);
     talk.stop(player);
     closeBlank(player, scene);
     if (scene.fade) player.getPacketSender().closeSubInterfaceMount(scene.fade);
@@ -195,6 +205,8 @@ module.exports = function createScenes(api, talk, on) {
     later(scene, plan.moved, () => {
       moveTo(player, scene, plan.at);
       if (name === "first") player.forcePositionToFace(new Location(3147, 3455, 0));
+      if (name === "rescue") face(player, 3137, 3476);
+      if (name === "outlaws") player.forcePositionToFace(new Location(3135, 3465, 0));
     });
     later(scene, plan.placed, () => {
       Quest.open(player, `a-ruff-situation-${name}`, plan.bounds);
@@ -205,11 +217,28 @@ module.exports = function createScenes(api, talk, on) {
       on.placed(player, name);
     });
     later(scene, plan.camera, () => {
+      if (plan.unlock) player.getPacketSender().sendCameraUnlock(false);
       camera(player, ...plan.view, RECORDED_RATES);
     });
     later(scene, plan.light, () => fade(player, scene, false));
     later(scene, plan.talk, () => say(player, scene, plan.variant));
     return true;
+  }
+
+  /** The scene walks (or runs) its player to a tile. */
+  function stroll(player, scene, tile, run = false) {
+    const movement = player.getMovementQueue();
+    const ticks = Math.ceil(Math.max(Math.abs(tile[0] - player.getLocation().getX()), Math.abs(tile[1] - player.getLocation().getY())) / (run ? 2 : 1));
+    scene.running = player.isRunningReturn();
+    player.setRunning(run);
+    movement.setBlockMovement(false);
+    scene.hold = movement.getBlockMovementGeneration();
+    steps(player, tile);
+    later(scene, ticks + 1, () => {
+      claim(player, scene);
+      player.setRunning(scene.running);
+      delete scene.running;
+    });
   }
 
   /** Out of the scene's area to a tile of the real map, still in the dark and still held. */
@@ -224,7 +253,7 @@ module.exports = function createScenes(api, talk, on) {
 
   /** Dark two ticks after the last thing in the scene, the real map two ticks on, then light with the next line. */
   function leave(player, scene) {
-    const { out } = SCENES[scene.name], home = 4;
+    const { out, onTo } = SCENES[scene.name], home = 4;
     later(scene, 2, () => {
       fade(player, scene, true);
       blank(player, scene);
@@ -232,14 +261,16 @@ module.exports = function createScenes(api, talk, on) {
     later(scene, home, () => {
       returnTo(player, scene, out);
       if (scene.name === "first") player.forcePositionToFace(new Location(3148, 3456, 0));
+      if (scene.name === "rescue") player.forcePositionToFace(new Location(3135, 3475, 0));
       on.outOf(player);
     });
     later(scene, home + RETURN_TO_LIGHT, () => {
       fade(player, scene, false);
       closeBlank(player, scene);
       letGo(player, scene);
-      const same = onTheWay(player), tile = new Location(...out);
-      on.next(player, scene.name, () => talk.settled(player) && same() && tile.equals(player.getLocation()));
+      const same = onTheWay(player), tiles = [out, onTo ?? out].map(([x, y]) => new Location(x, y, 0));
+      if (onTo) steps(player, onTo);
+      on.next(player, scene.name, () => talk.settled(player) && same() && tiles.some((tile) => tile.equals(player.getLocation())));
     });
   }
 
@@ -249,7 +280,8 @@ module.exports = function createScenes(api, talk, on) {
   function pickUp(event, scene, index) {
     const { player } = event;
     event.wait = () => {
-      face(player, 3148, 3456);
+      if (scene.name === "first") face(player, 3148, 3456);
+      else face(player, 3137, 3476);
       later(scene, 1, () => animate(player, ANIMATION.PICK_UP));
       later(scene, 2, () => {
         if (!on.takePuppy(player, index)) return breakOff(player);
@@ -298,8 +330,28 @@ module.exports = function createScenes(api, talk, on) {
     }],
     // "The goblin runs away."
     "9rWUTo": (_, scene) => [2, () => steps(actor(scene, "goblin"), [3140, 3456], [3137, 3453], [3137, 3449], [3136, 3448])],
+    // "The outlaws approach the stray puppy.", and again.
+    "WaE4-O": ({ player }, scene) => [1, () => approach(player, scene, 3135, [3129, 3476, 450], 60)],
+    VHbybd: ({ player }, scene) => [1, () => approach(player, scene, 3136, [3131, 3476, 500], 90)],
+    // "The player and stray dog run in."
+    SwYquA: ({ player }, scene) => [7, () => {
+      camera(player, [3130, 3481, 700], null, { cycles: 90, easing: EASE_OUT, ignoreTerrain: true });
+      camera(player, null, [3136, 3469, 300], { cycles: 150, easing: EASE_OUT, trackTarget: false });
+      steps(actor(scene, "dog"), [3136, 3470], [3135, 3471]);
+      for (const key of ["outlaw", "second", "puppy"]) face(actor(scene, key), 3136, 3465);
+      stroll(player, scene, [3136, 3471], true);
+    }],
   };
-  const PICK_UPS = { sZmmAX: 0 };
+  const PICK_UPS = { sZmmAX: 0, "61xr7U": 2 };
+
+  function approach(player, scene, x, eye, cycles) {
+    camera(player, eye, null, { cycles, easing: EASE_OUT, ignoreTerrain: true });
+    steps(actor(scene, "outlaw"), [x, 3475]);
+    steps(actor(scene, "second"), [x, 3477]);
+    later(scene, 1, () => {
+      for (const key of ["outlaw", "second"]) face(actor(scene, key), 3137, 3476);
+    });
+  }
 
   /** What comes with a line as it shows (`with`), or once it is continued (`then`), with the ticks the chat stays closed after. */
   const CUES = {
@@ -311,12 +363,49 @@ module.exports = function createScenes(api, talk, on) {
       "Yes of course, let's get you out of danger first, little guy.": { with: ({ player }) => face(player, 3148, 3456) },
       "Hang on, get back here!": { pause: 2, then: ({ player }, scene) => yip(player, actor(scene, "puppy"), true) },
     },
+    outlaws: {
+      "Look what we got 'ere.": { with: ({ player }) => {
+        face(player, 3134, 3475);
+        camera(player, [3128, 3476, 400], null, { cycles: 210, easing: EASE_BOTH, ignoreTerrain: true });
+      } },
+      "A little mangy mutt. Can we keep 'em?": { with: ({ player }) => face(player, 3134, 3477) },
+      "For now, but don't get too attached. Heard tale some folk down in Morytania buy 'em when they're fully grown.": { with: ({ player }) => face(player, 3135, 3475) },
+      "What do they use 'em for?": { with: ({ player }) => face(player, 3135, 3477) },
+      "Not for us to know. All I care about is the runes they'll give us.": { with: ({ player }) => face(player, 3136, 3475) },
+      "Runes? We can sell them for a good bit of coin.": { with: ({ player }) => face(player, 3136, 3477) },
+      "Grrr!": { with: ({ player }, scene) => { face(actor(scene, "dog"), 3136, 3475); animate(actor(scene, "dog"), ANIMATION.BARK, 25); synth(player, SYNTH.GROWL); } },
+      "Who are you?": { with: ({ player }) => face(player, 3136, 3475) },
+      "We're here to save that puppy.": { with: (_, scene) => {
+        steps(actor(scene, "second"), [3135, 3476], [3135, 3475]);
+        later(scene, 2, () => face(actor(scene, "second"), 3136, 3471));
+      } },
+      "We found 'em first. They're ours.": { with: ({ player }) => face(player, 3135, 3475) },
+      "You'll 'av to take 'em from us.": { with: ({ player }) => face(player, 3136, 3475), then: ({ player }, scene) => toTheFight(player, scene) },
+    },
+    rescue: {
+      "Are you okay, little guy? Did they hurt you?": { pause: 2, then: ({ player }, scene) => yip(player, actor(scene, "puppy"), false) },
+    },
   };
 
   function yip(player, puppy, hop) {
     puppy.forceChat("Yip yip!");
     if (hop) animate(puppy, ANIMATION.PUPPY_HOP);
     synth(player, SYNTH.YELP);
+  }
+
+  /** The outlaws' last word: dark, and two ticks later the fight, in the light of a shorter fade. */
+  function toTheFight(player, scene) {
+    fade(player, scene, true);
+    blank(player, scene);
+    later(scene, 2, () => {
+      close(player);
+      player.getPacketSender().sendCameraUnlock(false);
+      fade(player, scene, false, FIGHT_FADE_CYCLES);
+      closeBlank(player, scene);
+      letGo(player, scene);
+      player.forcePositionToFace(new Location(3136, 3472, 0));
+      on.fight(player);
+    });
   }
 
   /** The goblins go in the dark: their tiles are empty four ticks in, and the talk goes on two ticks after that. */
@@ -390,6 +479,8 @@ module.exports = function createScenes(api, talk, on) {
   // Anywhere else the player chooses when to return to the dog or Talia.
   const recoveryTiles = {
     first: [[3148, 3455], [3149, 3455], [3148, 3456]],
+    outlaws: [[3136, 3465], [3136, 3466], [3136, 3467], [3136, 3469], [3136, 3471]],
+    rescue: [[3136, 3475]],
   };
   function stranded(player, name) {
     return recoveryTiles[name].some(([x, y]) => player.getLocation().equals(new Location(x, y, 0)));

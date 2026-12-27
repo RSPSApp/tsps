@@ -179,3 +179,25 @@ test("the level and a free slot are still needed", async (t) => {
   assert.equal(branches(full), 0);
   assert.deepEqual(busy(full), []);
 });
+
+// 577cff7c t2623-2624 (knife first), f4478f73 t967-973 (branch first).
+for (const [from, to] of [[7, 19], [19, 7]]) {
+  test(`carving slots ${from} on ${to} keeps earlier and later Dramen branches`, async t => {
+    const I = core.ItemIdentifiers;
+    const items = Array(28).fill(I.LOGS);
+    items[7] = I.KNIFE;
+    items[18] = items[19] = items[20] = I.DRAMEN_BRANCH;
+    const f = h.actor(t, { stage: 4, at: BESIDE, done: [], items });
+    f.player.getSession().setTurnPacketProcessor(() => f.connection.processTurnPackets());
+    const skills = f.player.getSkillManager();
+    skills.setMaxLevels(core.Skill.CRAFTING, 31);
+    skills.setCurrentLevel(core.Skill.CRAFTING, 31, false);
+    h.ticks(f, 4);
+    await h.dispatch(f, { type: "inventory_use_on", slot: from, itemId: items[from],
+      target: { kind: "inventory", slot: to, itemId: items[to] } });
+    assert.equal(h.stage(f), 5);
+    const expected = items.slice();
+    expected[19] = I.DRAMEN_STAFF;
+    assert.deepEqual(f.player.getInventory().getItems().map(item => item.getId()), expected);
+  });
+}

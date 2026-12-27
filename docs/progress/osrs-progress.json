@@ -35513,6 +35513,7 @@
             "server/tests/lumbridge-swamp-shack-door.test.cjs"
           ],
           "devNotes": [
+            "2026-12-26 (server/tests/lost-city-branch.test.cjs) Carving a Dramen staff consumes the selected branch in either click order. Normal world https://rsprox.com/recordings/577cff7c3c554709a8a85bb1017992dc/?from=2594&to=2625#t2623 shows four branches, knife on slot 19 at t2623 and staff in 19 at t2624. Selecting the middle of three tested locally. Earlier gaps and live clients unchecked.",
             "Normal world rev 243 https://rsprox.com/recordings/577cff7c3c554709a8a85bb1017992dc/?from=2688&to=2689#t2688 shows completion jingle 153 with length 9955 ms. The server now sends that length instead of zero. Live playback unchecked.",
             "Ported in server/plugins/quests/quests/LostCity.Quest.js (transcript-driven variant selection, conditions and hand-ins); see the file header for documented gaps.",
             "The 'Lost City' page in npc-dialogues.json carries 21 variants ('starting-out-adventurer-camp-warrior'); source ids/slugs from npc-dialogues.json + npc-dialogue-index.json / osrsreboxed.",

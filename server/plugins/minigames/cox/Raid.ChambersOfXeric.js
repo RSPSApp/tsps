@@ -380,7 +380,14 @@ function showPointsAfterPlay({ player }) {
   if (raid?.map.contains(player.getLocation())) raid.showPoints(player);
 }
 
+// A shutdown can save the new location before the ejection fade or area processing runs.
+function onRaidRelocation({ player, location }) {
+  const raid = Raid.leaving.get(player);
+  if (raid?.destroyed && !raid.map.contains(location)) raid.keepRaidItems(player);
+}
+
 module.exports = function registerCoxRaid(api) {
+  api.onPlayerLocationChange(onRaidRelocation);
   Shared.bind(api);
   api.persistAttribute(Shared.ATTR.INSIDE, undefined, { boundToPlace: true });
   api.onInterfaceActionButton(uid(TAB.REFRESH), refreshTab);

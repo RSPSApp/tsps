@@ -19,10 +19,46 @@ const ANSWERS = new Set(["dialogue_continue", "widget_action"]);
 
 module.exports = function createTalks(api, { page }) {
   const { Task, TaskManager, DialogueChainBuilder, ActionDialogue, MultiChatboxPrompt } = api.core;
-  /** Player -> { owner, serial, cancel }: whose chatboxes are the talk's own, and the teleports so far as it began. */
+  /** Player -> { owner, cancel, valid, and its `origin` }: whose chatboxes are the talk's own, and where it began. */
   const talks = new WeakMap();
   /** Every owner a talk has had. */
   const owners = new WeakSet();
+
+  /** A click that sets the player walking afresh, or to something. */
+  const WALKS = /^(move|movement_input|pathfind|teleport|world_map_click|(npc|object|player|world_entity)_option|ground_item_action|(item|spell)_on_\w+)$/;
+  const walks = (packet) => WALKS.test(packet?.type) || (packet?.type === "inventory_use_on" && packet.target?.kind !== "inventory");
+  /** Player -> how many of those clicks they have made. */
+  const clicks = new WeakMap();
+
+  /**
+   * Where a talk began. An item is used without stopping the walk under way (UseItemPacketListener.itemOnItem), so `walk` lets
+   * the steps of that walk go on: the tile that counts is the one it ends on. A new click ends that.
+   */
+  const origin = (player) => {
+    const queue = player.getMovementQueue();
+    return {
+      serial: player.getTeleportSerial(), tile: player.getLocation().clone(),
+      walk: queue.hasPendingWork() ? clicks.get(player) ?? 0 : null, stepped: queue.getLastMoveCycle(),
+    };
+  };
+  /** Follows the walk that was under way at the start, for `left`. */
+  function follow(player, start) {
+    if (start.walk === null) return;
+    const queue = player.getMovementQueue(), stepped = queue.getLastMoveCycle();
+    if (start.walk !== (clicks.get(player) ?? 0)) {
+      start.walk = null;
+      return;
+    }
+    if (stepped !== start.stepped) Object.assign(start, { tile: player.getLocation().clone(), stepped });
+    if (!queue.hasPendingWork()) start.walk = null;
+  }
+  /** Whether the player has died, gone or been moved since, or walked off but for the walk they were on. */
+  function left(player, start) {
+    if (player.isRegistered() === false || taken(player) || player.getForceMovement() != null
+      || player.getTeleportSerial() !== start.serial) return true;
+    follow(player, start);
+    return !start.tile.equals(player.getLocation());
+  }
 
   /** Whether a window is up over the chatbox: a main interface, a make menu in the chatbox's place, or a prompt. */
   function covered(player) {
@@ -36,12 +72,10 @@ module.exports = function createTalks(api, { page }) {
     return sender.getSubInterfaceAt(CHATBOX_TARGET)?.groupId === sender.getChatboxGroupId();
   }
 
-  /** Whether the player has died, left or been moved since, or a chatbox that is not the talk's or a window is up. */
+  /** Whether the player has left the talk, or a chatbox that is not the talk's or a window is up. */
   function over(player, talk) {
     const sender = player.getPacketSender();
-    return player.isRegistered() === false || taken(player) || player.getForceMovement() != null
-      || player.getTeleportSerial() !== talk.serial || !talk.from.equals(player.getLocation())
-      || !talk.valid()
+    return left(player, talk) || !talk.valid()
       || (sender.getChatboxGroupId() >= 0 && sender.getChatboxOwner() !== talk.owner)
       || covered(player);
   }
@@ -64,7 +98,7 @@ module.exports = function createTalks(api, { page }) {
   }
 
   function begin(player, valid = () => true) {
-    const talk = { serial: player.getTeleportSerial(), from: player.getLocation().clone(), valid };
+    const talk = { ...origin(player), valid };
     talks.set(player, talk);
     return talk;
   }
@@ -122,6 +156,7 @@ module.exports = function createTalks(api, { page }) {
    */
   function answered(input) {
     const { player, packet } = input;
+    if (walks(packet)) clicks.set(player, (clicks.get(player) ?? 0) + 1);
     // Check before a second drag can put the original back, even within one tick.
     if (packet?.type === "inventory_move" || packet?.type === "widget_drag") {
       const active = talks.get(player);

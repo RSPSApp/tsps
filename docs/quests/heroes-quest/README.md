@@ -56,7 +56,9 @@ No rsprox.net recording was decoded here.
   ends with its player: moved, teleporting, in a forced move, dead or logged out, and when another
   box or a window takes its place, which stays, whichever packet answers it. What a talk takes (a
   candlestick, the papers, the three proofs) is what was in the pack as it began: gone from its slot,
-  even if replaced by another copy, nothing is taken or given. This interruption rule is local.
+  even if replaced by another copy, nothing is taken or given. A box opened on a walk (the oily rod's)
+  stays up while the steps already queued are walked; a new walk click ends it (2026-12-27). These
+  interruption rules are local, with no public recording.
   At completion the three proofs leave together in one full inventory snapshot. Recording 41b
   has one partial update at tick 1928. `Talk.HeroesQuest.js`.
 - **fixed** (2026-12-27) Grip finishes the lost-papers conversation and tells the deputy to

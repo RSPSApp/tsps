@@ -641,6 +641,57 @@ test("the oil and the rod come in the slots of what they are made of (41b t601-6
   }
 });
 
+/** A clear row of Lumbridge's path, walked from the one tile to the other. */
+const PATH = [3222, 3218, 0], PATH_END = [3236, 3218, 0], RUBBED = "You rub the oil into the fishing rod.";
+const walkTo = (f, [worldX, worldY], run) => f.connection.dispatch([{ type: "move", worldX, worldY, modifierFlags: 0, run }]);
+const walking = (f) => f.player.getMovementQueue().hasPendingWork();
+/** The oil used on the rod on the way from PATH to PATH_END: `into` ticks after the click, 0 in its own turn. */
+async function rubWalking(t, run, into = 2) {
+  const f = actor(t, { at: PATH, stage: 1, items: [I.BLAMISH_OIL, I.FISHING_ROD] });
+  f.player.setRunning(run);
+  settle(f);
+  await walkTo(f, PATH_END, run);
+  for (let i = 0; i < into; i++) together(f);
+  await onItem("BLAMISH_OIL", "FISHING_ROD")(f);
+  together(f);
+  assert.deepEqual([count(f, I.OILY_FISHING_ROD), count(f, I.VIAL), h.shown(f)?.text], [1, 1, RUBBED]);
+  assert.ok(walking(f), "still on the way");
+  return f;
+}
+
+test("the oily rod's box, opened on a walk or a run, stays up all the way and after it, until it is answered", async (t) => {
+  for (const run of [false, true]) for (const into of [0, 1, 2]) {
+    const f = await rubWalking(t, run, into), what = `${run ? "running" : "walking"}, ${into} ticks in`;
+    let steps = 0;
+    for (let i = 0; i < 20 && walking(f); i++) {
+      const from = tileOf(f);
+      together(f);
+      if (String(from) !== String(tileOf(f))) steps++;
+      assert.deepEqual([h.shown(f)?.text, chatbox(f)], [RUBBED, 193], `${what}, at ${tileOf(f)}`);
+    }
+    assert.ok(steps >= 3, what);
+    assert.deepEqual(tileOf(f), PATH_END.slice(0, 2), `${what}: the walk isn't cut short`);
+    for (let i = 0; i < 5; i++) together(f);
+    assert.deepEqual([h.shown(f)?.text, chatbox(f)], [RUBBED, 193], `${what}: after it`);
+    await answerNow(f)(true);
+    together(f);
+    assert.deepEqual([h.shown(f), chatbox(f)], [null, -1], `${what}: answered`);
+  }
+});
+
+test("the oily rod's box, opened on a walk, ends with a new walk click, a teleport or a forced move, on the way and after it", async (t) => {
+  const { "logged out": _, ...out } = WAYS_OUT;
+  const ends = { "a walk on": (f) => walkTo(f, [3240, 3218], false), "a walk back": (f) => walkTo(f, PATH, false), ...out };
+  for (const run of [false, true]) for (const arrived of [false, true]) for (const [how, end] of Object.entries(ends)) {
+    const f = await rubWalking(t, run), what = `${how}, ${run ? "running" : "walking"}, ${arrived ? "after the walk" : "on the way"}`;
+    if (arrived) for (let i = 0; i < 20; i++) together(f);
+    assert.deepEqual([h.shown(f)?.text, walking(f)], [RUBBED, !arrived], what);
+    await end(f);
+    together(f); together(f);
+    assert.deepEqual([h.shown(f), chatbox(f)], [null, -1], what);
+  }
+});
+
 test("a lava eel fished: the lines a tick apart, the sound and the cast (41b t961-965)", async (t) => {
   core.RegionManager.loadMapFiles(2890, 9766);
   const f = actor(t, { at: [2890, 9767, 0], stage: 1, items: [I.OILY_FISHING_ROD, I.FISHING_BAIT], level: 99 });

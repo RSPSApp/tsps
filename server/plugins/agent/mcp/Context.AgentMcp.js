@@ -56,13 +56,14 @@ function createContext(core, server) {
     setTimeout(poll, pollMs);
   });
   const movementBlocked = (p) => p.getMovementQueue?.()?.isMovementBlocked?.() === true;
-  // What the player is in the middle of; empty means idle.
+  // What the player is in the middle of; empty means idle. "combat" is their own fight: being attacked is not
+  // something they do, and the game remembers an attacker for a while after each hit.
   const activity = (p) => {
     const busy = [];
     if (p.getMovementQueue?.()?.hasPendingWork()) busy.push("moving");
     if (TaskManager?.hasActiveTask(p.getIndex(), "MovementTask")) busy.push("walking to interact");
     if (p.getForceMovement?.() != null || TaskManager?.hasActiveTask(p, "ForceMovementTask")) busy.push("force moving");
-    if (p.getCombat?.()?.hasPendingWork()) busy.push("combat");
+    if (p.getCombat?.()?.getTarget?.()) busy.push("combat");
     const now = World.getProcessCycle?.();
     if (now !== undefined && now - track(p, World).animatedAt <= ANIMATION_TICKS) busy.push("animating");
     // Held in place by a scene, a climb or a teleport under way: not over because nothing moves. A spell's freeze is separate.

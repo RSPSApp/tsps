@@ -56,7 +56,8 @@ recording has a pet out). She barks at the bank every six ticks and mutters in h
 talk goes on two ticks after (A t2940 to t2946, B t1260 to t1266). Their puppy is picked up as its line is continued, and is in the pack a tick later.
 
 **Limits of this part.** The guided walks, other private scenes, combat, hand-in and public shelter are still main's.
-A walk and another click after the third rescue can stall at stage 105. The uninterrupted route test credits both kills directly.
+A player who leaves the talk after the third rescue is at stage 105. Clicking the dog then only gives her two reminder lines, and Talia
+starts the walk to the shelter again, so the route does not stall. The uninterrupted route test credits both kills directly.
 The goblin waiting spot (15898), waiting puppies at 45 and 100, the Varrock limit, ordinary bank dog 16494 and cat equipment dialogue remain open.
 The second outlaw has 13 HP in osrsreboxed-db instead of the recorded 20 (A3193, B1505).
 The generated dialogue also inherits the spelling “apprencticeship”. Both data corrections belong in osrsreboxed-db.

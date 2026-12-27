@@ -67476,7 +67476,7 @@
                 "rsprox": [],
                 "uncovered": [
                   "No public recording for the journal or interrupted handover.",
-                  "Recorded shelter choreography and delayed scroll not built. The stage 105 interruption can stall after clicking the dog again."
+                  "Recorded shelter choreography and delayed scroll not built. If the talk after the rescue is left at stage 105, clicking the dog only gives her two reminder lines and Talia starts the walk to the shelter again; the route does not stall."
                 ],
                 "notes": "Existing hand-in and reward logic retained."
               }

@@ -5,7 +5,8 @@
  * plugin supplies the variant selector for Unferth, Bob, Hild, Gertrude, Reldo, the
  * Sphinx, the Apothecary and the player's cat, the start hook, the prose-condition
  * answers, the catspeak-amulet enchant, the five Unferth chores (bed, fireplace,
- * table, shears/patch), the doctor/nurse disguise and cure, and the two cutscenes.
+ * table, shears/patch), the doctor/nurse disguise and cure, and the two cutscenes as
+ * their transcripts. tailoftwocats/ has the talks' guard and their recorded lines.
  *
  * Stage lives in varbit 1028 "twocats_quest" (varp 568, bits 0-6). Evidence:
  * `yarn dump:cs2 4024` maps quest DB row 142 ("quest_tailoftwocats" gameval; table-0
@@ -29,7 +30,8 @@
  * (back in Burthorpe), 70 complete. The durable values are this plugin's and are
  * preserved for existing saves; `WIRE_STAGE` maps them to the Quest Helper keys
  * (0, 5, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70) actually written to
- * varbit 1028. The cache pins the completion threshold (70, DB row 142 col 19).
+ * varbit 1028, with 10 once Hild has asked for the runes and 28 once Reldo reads. The
+ * cache pins the completion threshold (70, DB row 142 col 19).
  *
  * Rewards per the OSRS Wiki: 2 Quest points, a Doctor's hat or Nurse hat, and a
  * present containing two antique lamps (2,500 XP each in skills over 30) and a mouse
@@ -47,8 +49,11 @@
  *    hidden (varbit 6144) while he is away with Neite, when the amulet finds
  *    nobody, and shown again once Unferth is cured; Neite's world spawn
  *    (6201 -> 4236, varbit 6145) is revealed from then on.
- *  - The player's cat only adds the chore-hint variants; outside stages 10/20 a cat
- *    keeps the pre-existing page fallback.
+ *  - The Sphinx's long cutscene has no public recording: its lines play as a talk and its
+ *    stage directions come as chat lines. The summary is as recorded.
+ *  - Bob and Neite's holiday plays the same way and then moves the player to Unferth's
+ *    house. The recorded scene (rsprox.com 91ccd60ef3f64047adcb3029131b470a t508-717) is
+ *    not built.
  *  - The patch grows after 20 minutes (wiki: 15-35); MCP advance_time advances it.
  *    potatoes' "milk placed first" table state (feedhuman 2) has no wiki message.
  *  - Object prompts the transcript lacks (needing 4 seeds/a dibber, no logs in the

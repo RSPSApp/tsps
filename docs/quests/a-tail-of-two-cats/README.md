@@ -2,27 +2,31 @@
 quest: A Tail of Two Cats
 key: a_tail_of_two_cats
 status: in-progress
-tested: 2026-11-03
+tested: 2026-12-29
 tester: agent
-model: DeepSeek V4.1 Flash
-commit: e21c6b5f1
-cache: osrs-241_2026-10-20
+model: Claude Opus 5.6 and Codex
+commit: dd60340e35d2f4918edbc5384d10ab454e733b82
+cache: osrs-243_2026-12-09
 start: fresh
 travel: not run
 ---
 
 # A Tail of Two Cats
 
-Source/cache and Quest Helper audit. **No usable capture exists in the RSProx archive**: the
-three recordings that mention the quest's varbit contain no quest start/completion message,
-and no recording contains the quest's own NPCs. A full native route was not replayed.
+Three public recordings on rsprox.com (revision 243, normal worlds, 2026-12-01) play the quest from
+start to finish: `dee90af81a064f0c9aef3eb9bf6127e5` (Unferth to Reldo), `f9b30c6f79494ebc8a358e863230864c`
+(Bob's memory to the cure) and `91ccd60ef3f64047adcb3029131b470a` (Bob's holiday, the end and the present).
+The plugin follows them but for Bob's holiday, which is not built; the tests
+`server/tests/tail-of-two-cats-*.test.cjs` name the ticks. Only the second recording reaches the Sphinx choice
+(t928). The player picks option 2 at t930 and sees the summary at t931. A full native route was not replayed in a client.
 
 ## Findings
 
 - **checked** The durable-to-wire map is explicit and matches the helper: 1→5 (Hild), 2→15
   (catspeak amulet), 3→20 (Gertrude), 4→25 (Reldo), 5→30 (Bob), 6→35 (Sphinx), 10→40
   (chores), 20→45 (Unferth ill), 30→50 (Apothecary), 40→55 (cure), 50→60 (Bob back), 60→65
-  (finish), 70→70. Every value resolved a helper step and the returned step matched the plugin's
+  (finish), 70→70. Two steps between them: 10 once Hild has asked for the runes, 28 once Reldo
+  reads until his talk ends (25 again if interrupted). Every value resolved a helper step and the returned step matched the plugin's
   stage meaning; cache DB row 142 completes at **70** and the completion stage is 70.
 - **checked** The five chore sub-varbits (`twocats_chores_*` 1029-1033) and the Bob/Neite
   visibility bits (6144, 6145) are re-sent from `player:bootstrap-complete`, so the cache
@@ -37,13 +41,26 @@ and no recording contains the quest's own NPCs. A full native route was not repl
   The catspeak amulet(e)'s Open/Locate opens its compass
   (interface 48) and lights the eyes and mouth when the nose points at the nearest Bob; the
   choices no source shows are listed in `tailoftwocats/Locator.TailOfTwoCats.js`.
-- **accepted difference** The potato patch grows in 20 minutes here (Wiki: 15-35) and the
-  "skip cutscene and view summary" option plays the post-hypnosis tail because the transcript
-  has no text for it. Both documented in the plugin header.
-- **unchecked** No capture means the exact start/completion text, the Sphinx cutscene, the
-  hat switch/destroy recovery, the present contents and jingle are not verified live.
+- **accepted difference** The potato patch grows in 20 minutes here (Wiki: 15-35), as the plugin
+  header says.
+- **accepted difference** The Sphinx's long cutscene plays as a talk with its stage directions in
+  the chat. The long version is unverified. The summary is as recorded.
+- **gap** Bob and Neite's holiday (`91ccd60ef3f64047adcb3029131b470a` ticks 508-717: the carpet, the King
+  Black Dragon's lair, the ship) also plays as a talk, which then moves the player to Unferth's house.
+- **checked against the recordings** The start line and message, Hild's enchantment, Reldo's reading,
+  Unferth's hair, the chatheads and line breaks, the scroll, the present and its lamps.
+- **ours** What cuts a talk short (a death, a move, a teleport, a logout, a window): the talk is over
+  and can be had again. A displaced conversation never resumes.
+- **ours** Hild commits stage 2 at the cast (t16788). Two ticks later she replaces the worn
+  amulet in slot 2 (t16790) and takes five death runes. The same exchange in a carried slot
+  or with a full pack is inferred. We also resolve a cast after movement or another window
+  ends the talk if the player is still registered, the plain amulet remains in its original
+  place, five runes remain and no enchanted amulet is owned. Otherwise there is no charge
+  or exchange. Stage 2 stays set and the player can bring the items back to Hild for a replacement.
+- **layout** At t16760 Hild’s line breaks after “he”. The test checks the sent text with a
+  substituted name. Other name widths can change the visible wrapping.
 
-## Capture-search note
+## Capture-search note (rsprox.net archive, 2026-11-03)
 
 Varbit 1028 returns three submissions (3274 revision 234, 1710 revision 227, 1149 revision
 237) but those are login writes of varp 568; none of the three decoded files contains any
@@ -54,6 +71,14 @@ Varbit 1028 returns three submissions (3274 revision 234, 1710 revision 227, 114
 **0**, and the `twocats_chores_*` hits all resolve to the same login varp write.
 
 ## Runs
+
+### 2026-12-27 — source and recordings
+
+- The three recordings above were read tick by tick against the plugin, and what differed was
+  changed; the tests play each part, and the quest from start to end, with the client's own packets.
+  No client was run.
+- **Not checked:** the doctor's outfit (the recorded player wears the nurse's) and anything that
+  interrupts a talk, which no recording shows.
 
 ### 2026-11-03 — source/cache/helper audit
 

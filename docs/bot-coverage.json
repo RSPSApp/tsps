@@ -1725,7 +1725,19 @@
       "covers": [
         "Minigames/Barracuda Trials"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/barracuda_trials_solo.json",
+        "server/plugins/bots/plans/default/default-barracuda_trials.json"
+      ],
+      "tests": [
+        "server/tests/barracuda-trials-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-27",
+        "result": "On the worktree server a barracuda_trials_solo bot sailed its skiff to Rum-dashed Ralph and beat the Tempor Tantrum's Swordfish (1:14.40), Shark (2:16.20) and Marlin (3:40.80) ranks in a row."
+      },
+      "notes": "Sails the Tempor Tantrum at every rank. The Jubbly Jive and the Gwenith Glide are not covered: their errands (toads, portals) and boat facilities are still to be added to the facts and the script."
     },
     {
       "id": "burthorpe-games-room",

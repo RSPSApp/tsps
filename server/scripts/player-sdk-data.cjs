@@ -20,6 +20,7 @@ const BOSS_FIGHTS = [
   "minigames/TearsOfGuthix.plugin",
   "areas/motherlode/Facts.MotherlodeMine",
   "skills/farming/Facts.Tithe.Farming",
+  "skills/sailing/barracudatrials/Facts.BarracudaTrials",
   "minigames/pyramidplunder/Facts.PyramidPlunder",
   "minigames/sorceressgarden/Facts.SorceresssGarden",
   "minigames/forestry/Facts.Forestry",

@@ -81,7 +81,9 @@ refused, t1969 opened). tsps uses the same in-combat rule as View equipment stat
 
 During a delayed action the click is dropped without a word, as for the equipment stats: nothing
 opened when all three buttons were pressed in the passageway's delay (228/02229 t238, Leagues V,
-corroboration only). That check comes before the combat one, as it does for the stats. Guide prices
+corroboration only). A scripted scene that holds the player counts, such as the knockout at Desert
+Treasure II's vault door. The countdown of Last Man Standing does not: it only keeps the player on the
+spot, and live answers other clicks (241/900122 t157 the autocast window, t765 gear). That check comes before the combat one, as it does for the stats. Guide prices
 tells Items kept on death that it opened (`worn-items:screen-opened`), as the equipment stats do.
 
 ## Items kept on death (worn-items 387:5), refused

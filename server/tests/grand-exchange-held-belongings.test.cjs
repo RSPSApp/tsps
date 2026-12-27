@@ -391,13 +391,18 @@ test("Death on the Isle's villa: shut while the Head Butler holds everything", a
 const SWORD = 1319; // Rune 2h sword
 const PRICE_CHECKER = 464;
 
-/** Guide prices, opened by its button, holding everything it takes. */
-async function guidePrices(f) {
+/** The clicks that open Guide prices and put everything in it. */
+async function clickGuidePrices(f) {
   f.player.needsPlacement = false;
   for (const button of [widget(387, 3), widget(PRICE_CHECKER, 10)]) {
     await f.connection.dispatch([button]);
     f.connection.processTurnPackets();
   }
+}
+
+/** Guide prices, opened by its button, holding everything it takes. */
+async function guidePrices(f) {
+  await clickGuidePrices(f);
   assert.equal(f.player.getInterfaceId(), PRICE_CHECKER);
   assert.equal(f.player.__priceCheckerContainer.getAmount(SWORD), 1, "the sword is in the window");
 }
@@ -467,6 +472,26 @@ function atVaultDoor(t) {
   for (const id of [h.core.ItemIdentifiers.SUCELLUS_MEDALLION, SWORD]) f.player.getInventory().adds(id, 1);
   return f;
 }
+const heldFast = (f) => f.player.getMovementQueue().isMovementBlocked();
+/**
+ * Guide prices open although the Figure already holds the player. No click does that (the test below), and the click on the
+ * door closes a window from before, so the hold is lifted for these clicks: whatever window is open then must lose nothing.
+ */
+async function guidePricesInTheHold(f) {
+  assert.equal(heldFast(f), true, "the knockout holds the player");
+  f.player.getMovementQueue().setBlockMovement(false);
+  await guidePrices(f);
+  f.player.getMovementQueue().setBlockMovement(true);
+}
+/** Out of the last cell, its chest gives everything back. */
+async function lastCellChest(f) {
+  f.player.moveTo(new h.core.Location(3115, 9262, 0));
+  h.ticks(f, 2);
+  f.player.needsPlacement = false;
+  f.player.setAttribute("desert-treasure-ii:final-cell-gate-opened", true);
+  await f.connection.dispatch([{ type: "object_option", id: 48771, x: 3115, y: 9263, clickType: 1 }]);
+  h.ticks(f, 8);
+}
 const lastCell = (f) => Boolean(f.player.getAttribute("desert-treasure-ii:final-cell-active"));
 
 test("Desert Treasure II's last cell: Guide prices opened on the way to the door calls the click off, and the next one works", async (t) => {
@@ -500,6 +525,7 @@ const CELLS = {
       h.tick(f);
       return f;
     },
+    openWindow: guidePrices,
     async chest(f) {
       const request = { player: f.player, restored: false };
       emit("dt2:sucellus-prison-return-stash", request);
@@ -514,23 +540,17 @@ const CELLS = {
       h.ticks(f, 4);
       return f;
     },
-    async chest(f) {
-      f.player.moveTo(new h.core.Location(3115, 9262, 0));
-      h.ticks(f, 2);
-      f.player.needsPlacement = false;
-      f.player.setAttribute("desert-treasure-ii:final-cell-gate-opened", true);
-      await f.connection.dispatch([{ type: "object_option", id: 48771, x: 3115, y: 9263, clickType: 1 }]);
-      h.ticks(f, 8);
-    },
+    openWindow: guidePricesInTheHold,
+    chest: lastCellChest,
   },
 };
 const swordsLying = (f) => h.core.ItemOnGroundManager.ownedBy(f.player.getUsername()).filter((g) => g.getItem().getId() === SWORD);
 
-for (const [cell, { gear, taken, chest }] of Object.entries(CELLS)) {
+for (const [cell, { gear, taken, openWindow, chest }] of Object.entries(CELLS)) {
   /** In the cell, with the sword that the full pack had no room for kept by the jailer. */
   const lockedUp = async (t) => {
     const f = await taken(t);
-    await guidePrices(f);
+    await openWindow(f);
     fillPack(f);
     h.ticks(f, 24);
     stillKept(f, "in the cell");
@@ -582,20 +602,32 @@ for (const [cell, { gear, taken, chest }] of Object.entries(CELLS)) {
   });
 }
 
+test("Desert Treasure II's last cell: items in Guide prices as the door is clicked come back from its chest", async (t) => {
+  const f = atVaultDoor(t);
+  await guidePrices(f);
+  await f.connection.dispatch([vaultDoor]);
+  h.ticks(f, 3);
+  assert.equal(heldFast(f), true, "the knockout has begun");
+  h.ticks(f, 24);
+  assert.equal(lastCell(f), true);
+  swordHeld(f, "desert-treasure-ii:final-cell-gear");
+  await lastCellChest(f);
+  swordBack(f);
+});
+
 for (const delay of [3, 7]) {
-  test(`Desert Treasure II's last cell: items in Guide prices ${delay} ticks after the click on the door come back from its chest`, async (t) => {
+  test(`Desert Treasure II's last cell: a click on Guide prices ${delay} ticks after the one on the door, in the knockout, opens and takes nothing`, async (t) => {
+    // Live runs the knockout as one scene, with no box to continue, until the player wakes (rsprox 226/1703 ticks 16335-16351).
     const f = atVaultDoor(t);
     await f.connection.dispatch([vaultDoor]);
     h.ticks(f, delay);
-    await guidePrices(f);
+    assert.equal(heldFast(f), true);
+    await clickGuidePrices(f);
+    assert.notEqual(f.player.getInterfaceId(), PRICE_CHECKER);
+    assert.equal(f.player.getInventory().getAmount(SWORD), 1, "still carried");
     h.ticks(f, 24);
     swordHeld(f, "desert-treasure-ii:final-cell-gear");
-    f.player.moveTo(new h.core.Location(3115, 9262, 0));
-    h.ticks(f, 2);
-    f.player.needsPlacement = false;
-    f.player.setAttribute("desert-treasure-ii:final-cell-gate-opened", true);
-    await f.connection.dispatch([{ type: "object_option", id: 48771, x: 3115, y: 9263, clickType: 1 }]);
-    h.ticks(f, 8);
+    await lastCellChest(f);
     swordBack(f);
   });
 }

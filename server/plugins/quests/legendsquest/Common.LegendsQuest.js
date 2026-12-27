@@ -359,9 +359,10 @@ function createCommon(api) {
     }
     return null;
   }
+  const stillOffered = (offer) => Boolean(offer) && offer.container.getItems()[offer.slot] === offer.item;
   /** Takes what was `offered`, or puts `toId` in its place: that very item, still where it was. False when it is not. */
   function takeOffered(player, offer, toId = -1) {
-    if (!offer || offer.container.getItems()[offer.slot] !== offer.item) return false;
+    if (!stillOffered(offer)) return false;
     const worn = offer.container === player.getEquipment();
     offer.container.set(offer.slot, (worn && toId !== ITEM.GLOWING_DAGGER) || toId < 0 ? new Item(-1, 0) : new Item(toId, 1));
     offer.container.refreshItems();
@@ -551,7 +552,7 @@ function createCommon(api) {
     setQuest: (handle) => { quest = handle; },
     quest: () => quest,
     stage, advance, complete, attr, setAttr, hasFlag, setFlag,
-    has, hasAny, wearing, carries, take, give, freeSlots, replaceInSlot, offered, takeOffered,
+    has, hasAny, wearing, carries, take, give, freeSlots, replaceInSlot, offered, stillOffered, takeOffered,
     talks, play, chain, mesbox, itemBox, doubleBox, menu, closeChat,
     later, after, worldLater, run, isBusy, busy,
     anim, gfx, tileGfx, sound, message, spam, moveTo, at, hit, shout, fade,

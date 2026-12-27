@@ -1,0 +1,9 @@
+{
+  "item": "Quests/Legends' Quest",
+  "note": "2026-12-27, branch fix/legends-quest-rsprox-parity: Radimus Erkle takes the gilded totem and the finished notes he was shown as the talk began, or neither (ours). His postquest dagger quantity menu also requires an uninterrupted choice. Verified by server/tests/legends-quest-talk-guild.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/legendsquest/TalkGuild.LegendsQuest.js",
+    "server/plugins/quests/legendsquest/Common.LegendsQuest.js",
+    "server/tests/legends-quest-talk-guild.test.cjs"
+  ]
+}

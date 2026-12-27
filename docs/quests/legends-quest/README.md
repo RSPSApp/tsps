@@ -93,6 +93,8 @@ items, NPCs and obstacles); anything with neither source is marked **Ours** belo
 - **fixed** (2026-12-27) Gujuo's parting lines had the default head, whatever was recorded for them, and eleven lines that the
   private table lacks now have public evidence: [rsprox.com 827919fb](https://rsprox.com/recordings/827919fbaf5a48eebdce9056b9ef46e5/) t961 and t5210-5250,
   [rsprox.com 189a3dd8](https://rsprox.com/recordings/189a3dd87a9e497aace800f48c3bfed1/) t4931-4935 and e3c9417b t1342, t1352 and t2796.
+- **fixed** (2026-12-27) Radimus took any gilded totem and any finished notes in the pack at the hand-in. **Ours:** he takes the
+  two he was shown, or neither.
 - **open** The barrels by the winch do nothing when smashed (see Not built).
 - **open** Echned's hit for "I don't have the dagger" is a tenth of the player's hitpoints; the Wiki notes one hit of 13 at 75.
 - **fixed** (2026-12-25) An item with no use on an NPC said nothing; it says "Nothing interesting happens.", as live does and

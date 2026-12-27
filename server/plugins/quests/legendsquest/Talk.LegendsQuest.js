@@ -33,6 +33,29 @@ module.exports = function createTalks(api) {
   const left = (player, start) => gone(player) || player.getTeleportSerial() !== start.serial
     || player.getPrivateArea() !== start.area || !start.tile.equals(player.getLocation());
 
+  // The skillmulti selection closes its own menu before executing the action. Validate while still mounted.
+  const choices = new WeakMap();
+  const SKILLMULTI = 270;
+  function creation(player, menu) {
+    const sender = player.getPacketSender(), start = origin(player);
+    sender.sendCreationMenu(menu);
+    const opens = sender.getInterruptibleInterfaceOpens();
+    const check = () => {
+      if (player.getCreationMenu() !== menu) return false;
+      const up = sender.getSubInterfaceAt(CHATBOX_TARGET)?.groupId === SKILLMULTI;
+      if (up && !left(player, start) && sender.getInterruptibleInterfaceOpens() === opens
+          && !sender.hasInputPrompt() && player.getInterfaceId() <= 0 && sender.getChatboxGroupId() < 0) return true;
+      if (up) sender.closeCreationMenu();
+      else player.setCreationMenu(null);
+      return false;
+    };
+    choices.set(menu, check);
+    TaskManager.submit(new (class extends Task {
+      constructor() { super(1, menu, false); }
+      execute() { if (!check()) this.stop(); }
+    })());
+  }
+
   /** Whether a window is up over the chatbox: a main interface, a make menu in the chatbox's place, or a prompt. */
   function covered(player) {
     const sender = player.getPacketSender(), chatbox = sender.getChatboxGroupId();
@@ -178,6 +201,11 @@ module.exports = function createTalks(api) {
       return;
     }
     const sender = player.getPacketSender(), talk = talks.get(player);
+    if ((packet.widgetId >>> 16) === SKILLMULTI) {
+      const check = choices.get(player.getCreationMenu());
+      if (check && !check()) input.handled = true;
+      return;
+    }
     const own = (packet.widgetId >>> 16) === sender.getChatboxGroupId() && owners.has(sender.getChatboxOwner());
     // A Continue on its way as a make menu took the box's place: left to go on, it would close the menu.
     if (own && !mounted(sender)) input.handled = true;
@@ -245,5 +273,5 @@ module.exports = function createTalks(api) {
       && sender.getChatboxOwner() === talk.owner && player.getDialogueManager().getOwner() === talk.owner;
   }
 
-  return { play, show, menu, stop, after, during, gone, covered, ownsBox, register };
+  return { play, show, menu, creation, stop, after, during, gone, covered, ownsBox, register };
 };

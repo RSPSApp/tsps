@@ -423,10 +423,10 @@ function register(api, common) {
     && common.has(player, ITEM.RADIMUS_NOTES_COMPLETE);
 
   /** t8299-8304. */
-  function handIn(player) {
-    if (!canHandIn(player)) return;
-    common.take(player, ITEM.GILDED_TOTEM);
-    common.take(player, ITEM.RADIMUS_NOTES_COMPLETE);
+  function handIn(player, offers) {
+    // Ours: the two he was shown as the talk began, or neither and the talk ends.
+    if (!canHandIn(player) || !offers?.every((offer) => common.stillOffered(offer))) return common.closeChat(player);
+    for (const offer of offers) common.takeOffered(player, offer);
     common.advance(player, STAGE.RETURNED);
     common.fade(player, FADE.TO_BLACK);
 
@@ -622,7 +622,7 @@ function register(api, common) {
     // Ours: with no room the talk ends at the box (no recording asks with a full backpack).
     if (free <= 0) return;
     common.closeChat(player);
-    player.getPacketSender().sendCreationMenu(new CreationMenu(TEXT.HOW_MANY, [ITEM.DARK_DAGGER], {
+    common.talks.creation(player, new CreationMenu(TEXT.HOW_MANY, [ITEM.DARK_DAGGER], {
       execute: (_chosen, amount) => {
         if (!common.complete(player)) return;
         const count = Math.min(common.freeSlots(player), Math.max(0, Math.trunc(Number(amount)) || 0));
@@ -653,7 +653,11 @@ function register(api, common) {
       // The first lines and the offer; its menu is answered in trainingMenu.
       return converse(player, "radimus", npc, V.RADIMUS_GUILD, { ...options, select: (list) => list.slice(0, list.findIndex((step) => step.type === "choice") + 1) });
     }
-    if (canHandIn(player)) return converse(player, "radimus", npc, V.RADIMUS_HAND_IN, options);
+    if (canHandIn(player)) {
+      const played = converse(player, "radimus", npc, V.RADIMUS_HAND_IN, options);
+      talking.get(player).offers = [ITEM.GILDED_TOTEM, ITEM.RADIMUS_NOTES_COMPLETE].map((id) => common.offered(player, id));
+      return played;
+    }
     if (s >= STAGE.STARTED) return converse(player, "radimus", npc, V.RADIMUS_AGAIN, options);
     // Ours: a player the guards would not send to him (the grounds can be reached past them) finds him busy,
     // in his own page's words.
@@ -805,7 +809,7 @@ function register(api, common) {
     request.speakerId = convo.spawn;
     request.speakerName = RADIMUS_NAME;
     if (text.startsWith("Right then. Please don't lose this one.")) request.before = () => payForNotes(player);
-    if (text.startsWith("Well, you've completed the tasks I set you.")) request.after = () => handIn(player);
+    if (text.startsWith("Well, you've completed the tasks I set you.")) request.after = () => handIn(player, convo.offers);
   }
 
   function handleMenu(notice) {

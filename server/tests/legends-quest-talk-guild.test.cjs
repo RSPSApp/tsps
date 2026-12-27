@@ -389,6 +389,24 @@ test("Radimus: the totem and the map are handed in on one continue, behind a fad
   assert.equal(f.calls.filter((c) => c.name === "closeSubInterface").length > closesBefore, true, "the overlay comes down");
 });
 
+test("ours: the totem or the notes put elsewhere in the pack before the hand-in: neither is taken and the talk ends", async (t) => {
+  for (const moved of [0, 1]) {
+    const f = actor(t, { stage: STAGE.GILDED, items: [ITEM.GILDED_TOTEM, ITEM.RADIMUS_NOTES_COMPLETE] });
+    const npc = h.spawn(f, NPC.RADIMUS_HUT, HUT), inventory = f.player.getInventory();
+    await h.talk(f, npc);
+    await until(f, "Well, you've completed the tasks I set you");
+    inventory.set(7, inventory.getItems()[moved]);
+    inventory.set(moved, new core.Item(-1, 0));
+    await h.continueLine(f);
+    h.tick(f);
+    assert.deepEqual([h.stage(f), count(f, ITEM.GILDED_TOTEM), count(f, ITEM.RADIMUS_NOTES_COMPLETE), h.shown(f), overlay(f).length], [STAGE.GILDED, 1, 1, null, 0]);
+    // The next talk goes through.
+    await h.talk(f, npc);
+    await until(f, "Congratulations, welcome to the Legends' Guild.");
+    assert.deepEqual([h.stage(f), count(f, ITEM.GILDED_TOTEM), count(f, ITEM.RADIMUS_NOTES_COMPLETE)], [STAGE.RETURNED, 0, 0]);
+  }
+});
+
 test("Radimus at stage 45 without both items keeps to the 'again' conversation; nothing is taken", async (t) => {
   const f = actor(t, { stage: STAGE.GILDED, items: [ITEM.RADIMUS_NOTES_COMPLETE] });
   const npc = h.spawn(f, NPC.RADIMUS_HUT, HUT);
@@ -589,6 +607,33 @@ test("Radimus after the quest: the question and its three answers (t8417-8430)",
       `${RADIMUS}: That's nice. If you'll excuse me, I have other matters to attend to. Please feel free to explore the rest of the building.`,
     ]);
     assert.equal(h.shown(f), null);
+  }
+});
+
+test("Radimus after the quest: a displaced or covered quantity menu gives no daggers", async (t) => {
+  for (const how of ["shift", "bank", "prompt", "chat"]) {
+    const f = actor(t, { stage: STAGE.COMPLETE, at: HALL });
+    const npc = h.spawn(f, NPC.RADIMUS_GUILD, HALL);
+    await h.talk(f, npc);
+    await h.continueLine(f);
+    await h.choose(f, "Have you got anything for me?");
+    await until(f, "Radimus shows you a familiar-looking dark dagger.");
+    await h.continueLine(f);
+    assert.ok(f.player.getCreationMenu());
+    const sender = f.player.getPacketSender();
+    if (how === "shift") f.player.setLocation(new h.core.Location(HALL[0] + 1, HALL[1], 0));
+    if (how === "bank") f.player.getBank(0).open();
+    if (how === "prompt") {
+      f.player.setEnteredAmountAction({ execute() {} });
+      sender.sendEnterAmountPrompt("How many?");
+    }
+    if (how === "chat") h.core.StatementDialogue.send(f.player, "Another feature.");
+    await f.connection.dispatch([{ type: "dialogue_continue", widgetId: (CREATION_MENU_GROUP_ID << 16) | CREATION_MENU_FIRST_ITEM_COMPONENT, childIndex: 1 }]);
+    h.tick(f);
+    assert.equal(count(f, ITEM.DARK_DAGGER), 0, how);
+    if (how === "bank") assert.equal(f.player.getInterfaceId(), 12);
+    if (how === "prompt") assert.ok(sender.hasInputPrompt());
+    if (how === "chat") assert.equal(sender.getChatboxGroupId(), 229);
   }
 });
 

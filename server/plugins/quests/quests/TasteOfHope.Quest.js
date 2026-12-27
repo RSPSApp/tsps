@@ -976,7 +976,10 @@ module.exports = function registerTasteOfHopeQuest(api) {
     flailBought.add(player);
   }
 
-  /** Vertida's item box: hands the flail over for 20,000 coins, or closes the talk if the pack changed since Yes. */
+  /**
+   * Vertida's item box: hands the flail over for 20,000 coins. Ours: if the coins or the room are gone since Yes,
+   * the talk closes with no box and no trade (no recording shows that case; it only stops a free flail).
+   */
   function handOverFlail(event) {
     const { player } = event;
     if (!held(player, COINS_ITEM_ID, 20000) || freeSlots(player) < 1) {

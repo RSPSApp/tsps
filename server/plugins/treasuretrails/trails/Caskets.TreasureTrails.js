@@ -224,6 +224,8 @@ function open(event) {
       Runtime.restore({ player });
       player.sendMessage("The chest turned out to be the Mimic!");
       player.sendMessage(completedCount(count, tier));
+      // "treasure-trails:casket-mimic" { player, tier }: this casket became the Mimic, so "treasure-trails:casket-opened" is not sent for it.
+      api.emitCustomEvent("treasure-trails:casket-mimic", { player, tier: tier.name });
       return true;
     }
     inventory.deleteAtSlot(slot, 1);

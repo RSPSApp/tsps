@@ -87,6 +87,40 @@ test("a clue casket pays by tier and five times that for the first of a tier", (
   assert.equal(balance(), 395 + 25 + 5);
 });
 
+test("a casket that becomes the Mimic pays as it is opened, once; its chest pays nothing after", async (t) => {
+  const { player, balance } = actor(t);
+  const I = core.ItemIdentifiers;
+  player.setAttribute("mimic:opted-in", true);
+  player.setAttribute(require("../plugins/treasuretrails/trails/Tiers.TreasureTrails").completedAttribute({ name: "elite" }), 24); // the 25th elite casket is a sure first Mimic
+  player.getInventory().setItem(0, new core.Item(I.REWARD_CASKET_ELITE_, 1));
+  // Skull Points of the caskets alone: the reward items may fill Collection Log slots.
+  const paid = [];
+  const opened = [];
+  const emit = PluginManager.emitCustomEvent.bind(PluginManager);
+  t.mock.method(PluginManager, "emitCustomEvent", (name, event) => {
+    if (name === "deadman:skull-points" && event.source === "clue") paid.push(event.amount);
+    if (name === "treasure-trails:casket-opened") opened.push(event.tier);
+    return emit(name, event);
+  });
+  const connection = new ClientConnection({ kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} });
+  connection.player = player;
+  const click = async (itemId) => {
+    await connection.dispatch([{ type: "inventory_action", widgetId: 149 << 16, itemId, slot: 0, option: "Open", optionIndex: 1 }]);
+    connection.processTurnPackets();
+  };
+  await click(I.REWARD_CASKET_ELITE_);
+  const mimic = player.getInventory().getItems()[0];
+  assert.equal(mimic?.getId(), I.MIMIC, "setup: the casket became the Mimic");
+  assert.deepEqual(paid, [150], "the first elite casket");
+  assert.ok(balance() >= 150);
+  assert.deepEqual(opened, [], "the League rolls for an opened casket stay out of it");
+
+  require("../plugins/bosses/mimic/Shared.Mimic").markDefeated(player, require("../plugins/bosses/mimic/Shared.Mimic").rewardState(player, mimic).id);
+  await click(I.MIMIC);
+  assert.notEqual(player.getInventory().getItems()[0]?.getId?.(), I.MIMIC, "setup: the Mimic's chest is opened");
+  assert.deepEqual(paid, [150], "the same casket pays once");
+});
+
 test("a diary task pays by its tier, once, and a quest pays nothing", (t) => {
   const { player, balance } = actor(t);
   PluginManager.emitCustomEvent("diary:task", { player, diary: "varrock", task: "steal-from-the-tea-stall-in-varrock" });

@@ -25,10 +25,14 @@ function noteOf(itemId) {
   return Number.isInteger(note) && note > 0 ? note : itemId;
 }
 
-/** What open containers (a coal bag, a fish barrel, a log basket) take of `amount` more: a `storage:gather` with no skill, so no charm hears it. */
-function intoContainers(player, itemId, amount) {
+/**
+ * What open containers (a coal bag, a fish barrel, a log basket, a gem bag or pouch) take of `amount` more: a `storage:gather`
+ * with the gathering skill, as the yield's was (a gem pouch answers Mining only), and `consumed` with no `xp`, so neither this
+ * unit nor the plank unit hears it again and nothing pays experience for it.
+ */
+function intoContainers(player, itemId, amount, skill) {
   if (amount <= 0) return 0;
-  const request = { player, itemId, amount, stored: 0 };
+  const request = { player, itemId, amount, stored: 0, skill, consumed: true };
   api.emitCustomEvent("storage:gather", request);
   return Math.min(amount, Math.max(0, Number(request.stored) || 0));
 }
@@ -47,7 +51,7 @@ function gather(request) {
   const left = Math.max(0, amount - (request.stored ?? 0));
   const bonus = multiply ? amount * (MULTIPLIER - 1) : 0;
   const noted = note ? noteOf(itemId) : itemId;
-  let contained = noted === itemId ? intoContainers(player, itemId, bonus) : 0;
+  let contained = noted === itemId ? intoContainers(player, itemId, bonus, skill) : 0;
   const extra = bonus - contained;
   const inventory = player.getInventory();
   // A plain item keeps `left` for the skill's own delivery, so only room beyond it can take the extra.
@@ -55,7 +59,7 @@ function gather(request) {
   const reserved = noted === itemId ? left : 0;
   const placed = Math.max(0, Math.min(own + extra, inventory.getAddableAmount(new core.Item(noted, own + extra + reserved)) - reserved));
   if (placed > 0) inventory.adds(noted, placed);
-  if (noted !== itemId) contained = intoContainers(player, itemId, extra - Math.max(0, placed - own));
+  if (noted !== itemId) contained = intoContainers(player, itemId, extra - Math.max(0, placed - own), skill);
   const placedExtra = Math.max(0, placed - own) + contained;
   request.stored = (request.stored ?? 0) + Math.min(own, placed);
   if (placedExtra > 0 && xp > 0) player.getSkillManager().addExperiences(skill, (xp * placedExtra) / amount);

@@ -315,7 +315,7 @@ async function crossing(f, [id, x, y, action], count) {
   return { last: moved.at(-1), paid };
 }
 
-// rsprox 1002451: 5 XP as the player is let go. [name, start, click, ticks from the last move to the XP]
+// rsprox 1002451: 5 XP as the player is let go, or a tick before that on the pad. [name, start, click, ticks from the last move to the XP]
 for (const [name, at, option, after] of [
   ["wall support", [2596, 9176, 1], [28756, 2599, 9176, "Climb"], 2], // ticks 16-18
   ["rocky ledge", [2515, 9135, 1], [28757, 2516, 9135, "Walk-across"], 2], // tick 34, with the last scrape
@@ -365,6 +365,14 @@ test("the jump's pose is not cut off as the player is let go", async (t) => {
   t.mock.method(Math, "random", () => 0.5);
   await click(f, 28759, 2530, 9140, "Jump-on", 6);
   assert.deepEqual(f.animations.map(a => a.id), [741]);
+});
+
+test("the wall support's last pose is not cut off as the player is let go", async (t) => {
+  const f = actor(t, [2596, 9176, 1]);
+  t.mock.method(Math, "random", () => 0.5);
+  await click(f, 28756, 2599, 9176, "Climb", 20);
+  assert.deepEqual(position(f), [2603, 9176, 1]);
+  assert.deepEqual(f.animations.map(a => a.id), [1121, 1122, 1122, 1122, 1122, 1124]);
 });
 
 test("a logout on the ledge lands on the far bank and pays once", async (t) => {

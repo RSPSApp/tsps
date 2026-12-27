@@ -56,7 +56,7 @@ safespots, apart from the vine's two bank tiles on y 5409, free); and the landin
 
 rsprox captures (recording 1002451, rev 241, main world, ticks 9-147): the wall support, the rocky ledge, each
 jump onto a pillar, the pressure pad and the log each give 5 Agility experience. It comes as the player is let
-go, two ticks after the last move (the pads: one tick after the dive). The squeeze (ticks 116-118) gives none,
+go, two ticks after the last move; a pad pays one tick after the dive, a tick before the player is let go. The squeeze (ticks 116-118) gives none,
 and neither does walking off the last pillar (ticks 99-105). The Wiki has no figure for any of them.
 
 Not recorded, so they give nothing here: the vines (swing and walk-on), the gaps, the slopes of the tank route,

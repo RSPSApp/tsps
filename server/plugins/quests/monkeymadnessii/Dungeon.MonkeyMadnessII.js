@@ -128,9 +128,9 @@ const HANDHOLD_SOUNDS = [2450, 2459, 2460];
 const LEDGE_INTO = 753; // human_into_sidestepl
 const LEDGE_SOUND = 2451;
 const LOG_SOUND = 2470;
-// Recorded in rsprox 1002451: each of these crossings pays it as the player is let go, two ticks after the last move
-// (the pads a tick after the dive). The squeeze and a walk off a pillar pay nothing. Not recorded, so none is given:
-// the vines, the gaps and a failed crossing.
+// Recorded in rsprox 1002451: the wall, ledge, pillars and log pay it as the player is let go, two ticks after the last
+// move; a pad pays it a tick after the dive, one tick before the player is let go. The squeeze and a walk off a
+// pillar pay nothing. Not recorded, so none is given: the vines, the gaps and a failed crossing.
 const CROSSING_XP = 5;
 const SQUEEZE_IN = 746; // human_pipesqueeze
 const SQUEEZE_OUT = 748; // human_pipeunsqueeze

@@ -905,7 +905,7 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
     const { player, location } = event;
     const stage = quest.getStage(player);
     if (stage < STAGE_INVESTIGATING) return false;
-    // A lost certificate's copy hides in the right shelf (the Wiki); with it held every shelf is glass (321-346).
+    // A lost certificate's copy hides in the right shelf (the Wiki); with it held every shelf and workbench is glass (321-346).
     const right = !quest.isComplete(player)
       && flag(player, CERT_TAKEN_ATTRIBUTE)
       && !ownsAnywhere(api, player, NUFFS_CERTIFICATE_ITEM_ID)
@@ -1371,6 +1371,7 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
   api.onObjectInteraction("Healing certificate", { Take: handleTakeCertificate });
   api.onObjectInteraction("Potion shelves", { Search: handleShelfSearch });
   api.onObjectInteraction("Potion shelf", { Search: handleShelfSearch });
+  api.onObjectInteraction("Fairy workbench", { Search: handleShelfSearch });
   api.onObjectInteraction("Rune temple sign", { Read: handleReadSign });
   api.onItemOnNpc(handleItemOnNpc);
   api.onItemOnItem(handleItemOnItem);

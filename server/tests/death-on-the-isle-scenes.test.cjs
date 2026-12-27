@@ -196,7 +196,7 @@ for (const [name, leave] of Object.entries({ Escape: X.CLICKS.Escape, "a one-til
     await leave(f);
     tick(f, 14);
     assert.equal(h.stage(f), 42);
-    assert.deepEqual(cast(f), [], "backstage, no scene");
+    assert.deepEqual(cast(f), X.near(f, X.THEATRE) ? CAST : [], "the cast is in the theatre, not elsewhere");
     await askStradius(f);
     await performs(f, name);
   });
@@ -212,7 +212,7 @@ for (const [name, leave] of Object.entries({ "a bank": windows["a bank"], "anoth
       await leave(f);
       tick(f, 14);
       assert.equal(h.stage(f), 42, what);
-      assert.deepEqual(cast(f), [], `${what}: no scene`);
+      assert.deepEqual(cast(f), X.near(f, X.THEATRE) ? CAST : [], `${what}: the cast`);
       await askStradius(f);
       await performs(f, what);
     });
@@ -243,8 +243,64 @@ for (const [name, faded] of [["at the line before the stage", false], ["during t
   });
 }
 
+const everyone = (f, names) => { for (const name of names) assert.ok(X.ownActor(f, name), `${name} is there`); };
+const UPSTAIRS = ["Patzi", "Constantinius", "Cozyac", "Xocotla", "Pavo", "Stradius", "Hutza"];
 const step = (f, tile) => { f.player.moveTo(new core.Location(...tile)); tick(f, 3); };
 
+// Ours: no public recording leaves these floors. Their company is the player's own, and the stage's was gone until the next login.
+test("upstairs: down the stairs and back up, everyone is there again", async (t) => {
+  const f = actor(t, { stage: 28, at: X.TOP });
+  everyone(f, [...UPSTAIRS, "Adala"]);
+  step(f, X.VILLA);
+  assert.ok(!X.ownActor(f, "Hutza"), "they stay upstairs");
+  step(f, X.TOP);
+  everyone(f, [...UPSTAIRS, "Adala"]);
+  assert.equal(h.stage(f), 28);
+});
+
+test("the stage: Hutza lets the player off it, and back on it Naiatli is there", async (t) => {
+  const f = actor(t, { stage: 42, at: X.ON_STAGE, flags: ["on.stage"] });
+  everyone(f, CAST);
+  await X.readThrough(f, X.toActor("Hutza"), ["Yes."]);
+  assert.deepEqual(at(f), [1468, 9328, 0]);
+  step(f, X.THEATRE);
+  await X.readThrough(f, X.toActor("Hutza"), []);
+  assert.equal(has(f, "on.stage"), true);
+  everyone(f, CAST);
+  await X.toActor("Naiatli")(f);
+  await readUntil(f, "At last, the vile villain shows themselves!");
+});
+
+// Ours: cut off after "You win!", the talk goes on from the guards' words with whoever is asked.
+for (const who of ["Hutza", "Patzi", "Cozyac", "Adala"]) test(`Adala beaten and the talk cut off: ${who} takes it up again`, async (t) => {
+  const f = actor(t, { stage: 32, at: X.TOP, flags: X.ASKED }), said = [];
+  await X.readThrough(f, X.toActor(who), [], ({ text }) => said.push(text));
+  assert.match(said[0], /^She may be telling the truth, /);
+  assert.ok(said.includes("Adala is escorted away."));
+  assert.equal(said.at(-1), "The others depart for the theatre.");
+  assert.equal(h.stage(f), 34);
+});
+
+test("Adala gone and the talk cut off: she is not there again, and the play is talked over", async (t) => {
+  const f = actor(t, { stage: 33, at: X.TOP, flags: X.ASKED }), said = [];
+  assert.ok(!X.ownActor(f, "Adala"), "she is gone");
+  await X.readThrough(f, X.toActor("Constantinius"), [], ({ text }) => said.push(text));
+  assert.equal(said[0], "Does this mean we can get on with tonight's play?");
+  assert.equal(h.stage(f), 34);
+});
+
+for (const stage of [32, 33]) test("only the upstairs actors resume the aftermath at stage " + stage, async t => {
+  const f = actor(t, { stage, at: [1425, 2919, 0] });
+  await X.talkTo("HEAD_BUTLER")(f);
+  assert.equal(h.shown(f)?.text, "Ah, welcome back. Are you ready to enter?");
+  await X.proceed(f);
+  await h.choose(f, "Not quite.");
+  tick(f, 8);
+  assert.equal(h.stage(f), stage);
+  step(f, X.TOP);
+  await X.readThrough(f, X.toActor("Hutza"), []);
+  assert.equal(h.stage(f), 34);
+});
 test("loss of the wine stage cancels the pending sound and item box", async t => {
   const [who, open] = X.TALKS["the wine"], f = actor(t, who);
   await open(f);
@@ -408,6 +464,17 @@ for (const reason of ["lost pursuit", "removed fighter"]) test(`Adala: ${reason}
   assert.equal(bar(f)[0], 13824);
 });
 
+test("Adala's fight broken off: the bar goes, and she can be accused again", async (t) => {
+  const f = actor(t, { stage: 28, at: X.TOP, flags: X.ASKED });
+  await X.fightAdala(f);
+  step(f, X.VILLA);
+  assert.deepEqual(bar(f), [-1, 0, 0, 0]);
+  assert.deepEqual([h.stage(f), has(f, "fight.active")], [30, false]);
+  step(f, X.TOP);
+  await X.fightAdala(f);
+  assert.deepEqual(bar(f), [13824, 60, 60, 1]);
+});
+
 /** Upstairs, a tick after her last hitpoint. */
 async function beaten(t) {
   const f = actor(t, { stage: 28, at: X.TOP, flags: X.ASKED });
@@ -464,3 +531,20 @@ test("logout after surrender and teleport during the yield do not strand the bar
   });
 });
 
+for (const loss of ["stage", "force", "move", "spell", "tablet"]) test(`Adala's surrender rechecks ${loss} on the last tick`, async t => {
+  const f = await beaten(t);
+  tick(f);
+  if (loss === "stage") f.player.setAttribute(X.STAGE, 28);
+  if (loss === "force") X.force(f, 4);
+  if (loss === "move") f.player.moveTo(f.player.getLocation().clone());
+  if (loss === "spell") X.AWAY["a spell"](f);
+  if (loss === "tablet") X.AWAY["a teleport tab"](f);
+  tick(f, 12);
+  assert.equal(h.stage(f), loss === "stage" ? 28 : 30);
+  assert.equal(has(f, "fight.active"), false);
+  assert.deepEqual(bar(f), [-1, 0, 0, 0]);
+  if (loss === "move") {
+    await X.fightAdala(f);
+    assert.equal(has(f, "fight.active"), true);
+  }
+});

@@ -75,6 +75,17 @@ test("a monkey leaves its bones until Tai Bwo Wannai Trio is started, its corpse
   assert.deepEqual(remains(), [MONKEY_BONES]);
   started = { tai_bwo_wannai_trio: true };
   assert.deepEqual(remains(), [MONKEY_CORPSE]);
+  // A free world never leaves the members-only corpse: bones, whatever the quest says.
+  const world = require("../dist/game/definition/WorldDefinition");
+  const original = world.isMembersWorld;
+  world.isMembersWorld = () => false;
+  try {
+    assert.deepEqual(remains(), [MONKEY_BONES]);
+    started = { tai_bwo_wannai_trio: false };
+    assert.deepEqual(remains(), [MONKEY_BONES]);
+  } finally {
+    world.isMembersWorld = original;
+  }
 });
 
 test("a brutal black dragon drops the spear until Otto has heard of the hasta", () => {

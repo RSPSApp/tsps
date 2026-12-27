@@ -428,7 +428,7 @@ function withSouthWestTile(table, player, location) {
  * a dragon's coins before Monkey Madness II and dragon javelin tips after it, a spear before the smithing part of
  * Barbarian Training and a hasta after it. Rolled side by side they would take twice their slots, so the other
  * side goes before the roll. Without its other side a row leaves an empty slot. An unanswered question keeps the row.
- * A guaranteed row can wait for a quest too (the ancient feral vyre's vampyre dust, a Karamjan monkey's bones or corpse).
+ * A guaranteed row can wait for a quest too (the ancient feral vyre's vampyre dust, a Karamjan monkey's bones or corpse; on a free world only the bones).
  */
 function withoutOtherPlayers(table, player) {
   if (!player || !pluginApi) return table;
@@ -456,7 +456,8 @@ function withoutOtherPlayers(table, player) {
     } else {
       const remains = (entry.notes || []).map((note) => MONKEY_REMAINS_NOTE.exec(note)).find(Boolean);
       if (remains) {
-        complete = ask("quest:is-started", { key: "tai_bwo_wannai_trio" });
+        // A free world never has the members-only corpse (Wiki: Monkey corpse): its monkeys leave bones, whatever the quest says.
+        complete = pluginApi.core.WorldDefinition.isMembersWorld() === false ? false : ask("quest:is-started", { key: "tai_bwo_wannai_trio" });
         wanted = remains[2] !== "before";
       }
     }

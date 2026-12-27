@@ -1533,7 +1533,7 @@ test("the head guard lies until the aftermath's copy takes him, five ticks after
   const sender = f.player.getPacketSender();
   const areaSound = sender.sendAreaSound.bind(sender);
   sender.sendAreaSound = (...args) => { heard.push({ tick: f.tick, args }); return areaSound(...args); };
-  const at = [other.getLocation().getX(), other.getLocation().getY() + 1, other.getLocation().getZ()];
+  const at = [other.getLocation().getX(), other.getLocation().getY(), other.getLocation().getZ()];
   const lying = () => {
     assert.ok(guard.isRegistered() && !queued(guard), `lying ${f.tick - fell} ticks after the fall`);
     assert.ok(guard.hasFlag("movement:walk-through-entities"), "he blocks no tile");

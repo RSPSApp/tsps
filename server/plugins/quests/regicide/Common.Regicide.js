@@ -152,13 +152,13 @@ const LEGACY_BRIBED_ATTRIBUTE = "quest.regicide.guard_bribed";
 const IGNORE_CLIPPING_FLAG = "movement:ignore-clipping";
 
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
+const createGuard = require("./Guard.Regicide");
 
 function createCommon(api) {
   const {
-    DialogueChainBuilder, StatementDialogue, ItemStatementDialogue, DoubleItemStatementDialogue, ActionDialogue,
-    EndDialogue, TaskManager, CountdownTask, Animation, Graphic, Location, Item, HitDamage, HitMask,
+    StatementDialogue, ItemStatementDialogue, TaskManager, CountdownTask, Animation, Graphic, Location, Item, HitDamage, HitMask,
   } = api.core;
-  const { startTranscript, giveReward } = require("../QuestRuntime");
+  const { giveReward } = require("../QuestRuntime");
 
   let quest = null;
   const stage = (player) => quest?.getStage(player) ?? 0;
@@ -248,41 +248,10 @@ function createCommon(api) {
   }
 
   // ---- chatbox -----------------------------------------------------------------------------
-  function play(player, npcId, variant, select, npc = null) {
-    return startTranscript(api, player, npcId, PAGE, variant, select, npc);
-  }
-  /**
-   * Plays chatbox entries in order: `{ text }` messagebox, `{ item, text }` objectbox,
-   * `{ items: [a, b], text }` objectbox_double, `{ run: (player) => {} }` a step run when the chain reaches it.
-   */
-  function chain(player, entries, then) {
-    const builder = new DialogueChainBuilder();
-    let index = 0;
-    for (const entry of entries) {
-      if (entry.run) builder.add(new ActionDialogue(index++, { execute: () => entry.run(player) }));
-      else if (entry.items) builder.add(new DoubleItemStatementDialogue(index++, entry.items[0], entry.items[1], entry.text));
-      else if (entry.item !== undefined) builder.add(new ItemStatementDialogue(index++, entry.item, entry.text));
-      else builder.add(new StatementDialogue(index++, entry.text));
-    }
-    const manager = player.getDialogueManager();
-    const close = (entry) => {
-      if (manager.getCurrent?.() !== entry) return;
-      manager.reset();
-      player.getPacketSender().sendInterfaceRemoval();
-    };
-    if (then) {
-      const action = new ActionDialogue(index++, { execute: () => { then(player); close(action); } });
-      builder.add(action);
-    }
-    if (EndDialogue) builder.add(new EndDialogue(index));
-    manager.startDialogues(builder);
-  }
-  const mesbox = (player, text, then) => chain(player, [{ text }], then);
-  const itemBox = (player, item, text, then) => chain(player, [{ item, text }], then);
-  const closeChat = (player) => {
-    player.getDialogueManager().reset?.();
-    player.getPacketSender().sendInterfaceRemoval();
-  };
+  /** The quest's chatboxes: `showBox`, `play`, `talking` and `clear` are Guard.Regicide.js's. */
+  const guard = createGuard(api);
+  const mesbox = (player, text, closed) => guard.showBox(player, new StatementDialogue(0, text), closed);
+  const itemBox = (player, item, text, closed) => guard.showBox(player, new ItemStatementDialogue(0, item, text), closed);
 
   // ---- timing and effects -------------------------------------------------------------------
   /** Runs `fn` `ticks` ticks from now, unless the player has logged out by then. Returns the timer, for a caller that may stop it. */
@@ -320,7 +289,7 @@ function createCommon(api) {
   function fade(player, values, { close } = {}) {
     const sender = player.getPacketSender();
     const mount = sender.mountSubInterface(ATMOSPHERE_UID, FADE_OVERLAY, 1, { postScripts: [{ scriptId: FADE_SCRIPT, args: values }] });
-    if (close) later(player, close, () => sender.closeSubInterface(ATMOSPHERE_UID));
+    if (close) later(player, close, () => closeFade(player));
     return mount;
   }
   const closeFade = (player) => player.getPacketSender().closeSubInterface(ATMOSPHERE_UID);
@@ -352,7 +321,7 @@ function createCommon(api) {
     quest: () => quest,
     stage, advance, bits, sendBits, field, setField, flag, setFlag, count, login,
     has, wearing, owns, freeSlots, give, take, takeEverywhere, replaceInSlot, heldRabbit,
-    play, chain, mesbox, itemBox, closeChat,
+    guard, mesbox, itemBox,
     later, present, anim, gfx, sound, message, busy, at, moveTo, hurt, fade, closeFade, minimap, run, questComplete, walkNpc,
   };
 }

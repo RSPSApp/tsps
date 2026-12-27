@@ -80,7 +80,7 @@ function register(api, common, talk) {
     common.walkNpc(npc, [at.getX() + 1, at.getY()]);
     common.later(player, MESSENGER_SPEAKS, () => {
       if (messengers.get(player) !== npc || stage(player) !== STAGE.NOT_STARTED) return;
-      if (player.getDialogueManager().getCurrent?.() || player.getInterfaceId?.() > 0) {
+      if (!common.guard.clear(player)) {
         // Busy with something else: he waits and tries again.
         common.later(player, MESSENGER_SPEAKS, () => { removeMessenger({ player }); sendMessenger(player); });
         return;
@@ -94,7 +94,7 @@ function register(api, common, talk) {
   function watchMessenger(player, npc) {
     common.later(player, 2, () => {
       if (messengers.get(player) !== npc || stage(player) !== STAGE.NOT_STARTED) return;
-      if (player.getDialogueManager().getCurrent?.()) return watchMessenger(player, npc);
+      if (common.guard.talking(player)) return watchMessenger(player, npc);
       removeMessenger({ player });
       common.later(player, MESSENGER_RETRY, () => sendMessenger(player));
     });

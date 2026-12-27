@@ -236,7 +236,6 @@ function register(api, common, talk) {
     const essyllt = spawn(player, NPC.ESSYLLT, [px - 4, py - 3, 0]);
     const morvran = spawn(player, NPC.MORVRAN, [px + 1, py + 5, 0]);
     Object.assign(out, { essyllt, morvran });
-    common.closeChat(player);
     if (essyllt) shoot(essyllt, idris, 66);
     if (morvran) shoot(morvran, idris, 71);
     common.later(player, 1, () => {

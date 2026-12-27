@@ -21,6 +21,12 @@ world runs a league when its plugin config says so:
 "pluginConfig": { "league:type": 6 }
 ```
 
+A league world tells the client what it is, as live does (rsprox 227/63, 237/01098): script 876 says `LEAGUE WORLD`, and
+the gateway's world list and `/api/world-info` carry the seasonal type bit `0x40000000`, with the activity "Leagues VI".
+RuneLite keeps a separate XP session for it. The web client's XP Tracker has one session and restarts it when the world type or
+the name changes, so on a league world its counts start over once, at the first login after the update that added this.
+The gateway's jav_config says the same as the world list: param 3 (members) and param 5 (the world's flags).
+
 The league options are also on the [world config page](../../docs/world-configuration.md#world-config-page).
 
 (every league the cache names in enum 2670: 1 Twisted, 2 Trailblazer, 3 Shattered Relics, 4

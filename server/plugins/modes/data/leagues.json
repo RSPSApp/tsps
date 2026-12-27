@@ -24,6 +24,11 @@
     "_comment": "The world flags the client caches in varp map_flags_cached (3717; the Wilderness plugin sends it and asks `world:map-flags` for extra bits). Script 206, the client's 'is a league account' check behind the journal's Leagues tab, the summary and the trophies, wants bit 30 set and bit 29 clear: every Leagues V login (227/00070 ...) carried flags 1073741825 (bits 30 and 0).",
     "leagueWorld": 1073741824
   },
+  "worldType": {
+    "$comment": "What a league world tells the client it is (script 876's label, the world list's type bit), as live sends in every Leagues V and VI recording looked at (rsprox 227/63, 237/01098: flags 1073741825 with the members bit). The activity is the league's number, 'Leagues VI'.",
+    "label": "LEAGUE WORLD",
+    "flags": 1073741824
+  },
   "tutorialCompletedValue": 12,
   "ironmanMode": "ironman",
   "journal": {

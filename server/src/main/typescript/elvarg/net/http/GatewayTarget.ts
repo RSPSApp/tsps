@@ -69,6 +69,9 @@ export class GatewayTarget {
      * and it's true, which is also its default; false replaces that with "You now need to play via the
      * Jagex Launcher", which has no way to log in. The notice itself is the client's own, so no param
      * hides it. Param 31, the display name service's address, is not sent.
+     *
+     * Param 3 says whether this is a members world and param 5 gives the world's flags, a signed int in
+     * the client; both match the world list's.
      */
     private static javConfig(websocketPort: number): string {
         const host = GatewayTarget.host();
@@ -92,9 +95,9 @@ export class GatewayTarget {
             "applet_maxwidth=5760",
             "applet_maxheight=2160",
             "param=2=",
-            "param=3=true",
+            `param=3=${isMembersWorld()}`,
             "param=4=1",
-            "param=5=1",
+            `param=5=${GatewayTarget.worldFlags()}`,
             "param=7=0",
             "param=8=true",
             "param=9=",
@@ -119,15 +122,19 @@ export class GatewayTarget {
         ].join("\n");
     }
 
+    /** This world's flags, as the client's signed int: members (when it is one) plus the world type's own bits. */
+    private static worldFlags(): number {
+        return (isMembersWorld() ? GatewayTarget.WORLD_FLAG_MEMBERS : 0) | GameConstants.WORLD_TYPE.flags;
+    }
+
     /**
      * One world: `u32 length, u16 count`, then `u16 id, u32 flags, host, activity, u8 location, u16 population`.
-     * The flags are members (when this is a members world) plus the world type's own bits, and the
-     * activity is the world type's, else "tsps" (GameConstants.WORLD_TYPE).
+     * The flags are `worldFlags`, and the activity is the world type's, else "tsps" (GameConstants.WORLD_TYPE).
      */
     private static worldList(): Buffer {
         const type = GameConstants.WORLD_TYPE;
         const flags = Buffer.alloc(4);
-        flags.writeUInt32BE(((isMembersWorld() ? GatewayTarget.WORLD_FLAG_MEMBERS : 0) | type.flags) >>> 0, 0);
+        flags.writeInt32BE(GatewayTarget.worldFlags(), 0);
         const world = Buffer.concat([
             Buffer.from([GatewayTarget.WORLD_ID >> 8, GatewayTarget.WORLD_ID & 0xff]),
             flags,

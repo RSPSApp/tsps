@@ -56,7 +56,8 @@ are saved too, and live clears them on completion (the window goes to 2). The tr
 - **Keep.** Stairs, ladder, Mordred, and nine boxes (interface 390): 1, 4 and 7 are empty, 3 and 6 hold junk, 8 is the
   Grail, and 2, 5 and 9 throw the player to 2589,3231 for five damage and a quarter of one skill's current level (73 to 55,
   58 to 44, 59 to 45, 46 to 35).
-- **King.** The fortress wall opens inwards only for full black armour. The scene costs the scroll, the Grail and one piece of granite.
+- **King.** The fortress wall opens inwards only for full black armour (on
+  permanent Deadman a black wizard hat and priest gown too, as on the Wiki's Deadman Mode page). The scene costs the scroll, the Grail and one piece of granite.
 
 ## Not in the recording
 

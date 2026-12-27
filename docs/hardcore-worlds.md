@@ -39,7 +39,8 @@ On a Hardcore world:
   password is its main character's, or another character's while it has no main one.
 - **What the client is told:**
   - script 876 says `HARDCORE WORLD` (`REGULAR` elsewhere), as live;
-  - the gateway's world list gives flags `0x800` plus members, and the activity "Hardcore World";
+  - the gateway's world list gives flags `0x800` plus members, and the activity "Hardcore World"; its
+    jav_config gives the same flags (param 5);
   - `/api/world-info` gives the web client the same type bits (`flags`), and its login screen draws
     the cache's Hardcore Worlds logo, `logo_hcmain` (sprite 8921, named in osrs-dumps), in place of
     `logo`;

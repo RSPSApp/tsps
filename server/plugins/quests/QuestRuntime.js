@@ -1385,9 +1385,17 @@ function questStartMessage(player, name, kind = "quest") {
   return `You've started a new ${kind}: ${questLink(player, name)}`;
 }
 
+/** `quest:defence-waived` { player, waived }: a game mode may drop quests' Defence requirements (permanent Deadman). */
+function questDefenceWaived(api, player) {
+  const request = { player, waived: false };
+  api.emitCustomEvent("quest:defence-waived", request);
+  return request.waived === true;
+}
+
 module.exports = {
   questLink,
   questStartMessage,
+  questDefenceWaived,
   rewardLines,
   questClosed,
   openBook,

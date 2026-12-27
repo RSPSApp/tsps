@@ -399,6 +399,7 @@ Each of these rows is a plain toggle (`data/settings.json`). The plugin that own
 | Setting | Id | Unlocked by | Asked through |
 | --- | --- | --- | --- |
 | Deep Wilderness lever default option | 296 | Any tier of the Wilderness Diary | `diary:is-complete`. The diaries also send varbit 4470 `wilderness_diary_any_complete` (a bit per tier done, easy first; live logins send 1, 3, 7 and 15), which script 2520 reads for this row |
+| PK Skull Prevention | 206 | Any world but permanent Deadman | `skull-prevention:waived` (script 2520: a Deadman world). The side panel's button asks too |
 | Disable Phantom Muspah messages | 302 | Secrets of the North | `quest:is-complete`. Ours: script 2520 has no case for this row, so the client never greys it out; the row's locked text names the quest |
 | Make-X barbarian potions | 373 | Barbarian Training's Herblore section | `herblore:unlocked` "barbarian_herblore" (script 2520: varbit 3761 `brut_herb_potion` at 3) |
 

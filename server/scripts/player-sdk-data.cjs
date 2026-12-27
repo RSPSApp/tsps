@@ -52,6 +52,7 @@ const BOSS_FIGHTS = [
   "minigames/duelarena/Facts.DuelArena",
   "minigames/barbarianassault/Facts.BarbarianAssault",
   "minigames/clanwars/Facts.ClanWars",
+  "minigames/nightmarezone/Facts.NightmareZone",
   "skills/construction/Facts.MahoganyHomes",
   "minigames/magetrainingarena/Facts.MageTrainingArena",
   "minigames/Facts.TzhaarFightPits",

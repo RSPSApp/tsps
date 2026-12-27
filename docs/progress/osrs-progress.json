@@ -25374,7 +25374,7 @@
             "searchHints": [
               "text:Death on the Isle"
             ],
-            "verifiedCommit": "cd08730d75c572be39758a9ffc121264eb5ae627",
+            "verifiedCommit": "e1306c711002545b927a1e2b56abbad735b57d28",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -25446,7 +25446,8 @@
                     "worldActivity": "normal world 310",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "F584, 1084, 1104, 1453, 1469, 1499, 1508, 1520, 1531, 2188, 2237, 2425, 2431, 2471, 2487 and 2610 supply 16 fixture rows. F416 shows the two-row player window reply with animation 589."
+                      "F584, 1084, 1104, 1453, 1469, 1499, 1508, 1520, 1531, 2188, 2237, 2425, 2431, 2471, 2487 and 2610 supply 16 fixture rows. F416 shows the two-row player window reply with animation 589.",
+                      "F2590-2591 shows the last blow and farewell. The player clicks to move at F2592 and F2597, reaching 1469,2937 at F2595 and 1472,2932 at F2600. F2601 shows the farewell again, and its Continue at F2605 the fall (9101, sound 512), with Bravo at F2607."
                     ],
                     "excerptRef": "https://rsprox.com/recordings/f56c6e47712843e9a9e87cd26aec2db0/?from=232&to=2667"
                   },
@@ -25458,7 +25459,8 @@
                     "worldActivity": "normal world 358",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "B3110 confirms the window reply. B and F show the newer punctuation, but neither shows the Fremennik Isles reply."
+                      "B3110 confirms the window reply. B and F show the newer punctuation, but neither shows the Fremennik Isles reply.",
+                      "B5491-5497 shows the last blow, the farewell, its Continue at B5494, the fall at B5495 and Bravo."
                     ],
                     "excerptRef": "https://rsprox.com/recordings/38f9b57f0467402589c594a3266f8584/?from=2900&to=5568"
                   }
@@ -25466,9 +25468,10 @@
                 "uncovered": [
                   "Unrecorded branches, including some repeat talks and wrong accusations, retain transcript wording and default heads.",
                   "No public recording here shows leaving the theatre mid-play, death, teleport or logout during the talk.",
+                  "The cupboard warning and the short repeat accusation menus for guests, Patzi and Adala are missing.",
                   "The Fremennik Isles variant and the reported older wording at the five punctuation differences depend on rsprox.net 1695, a normal-world recording whose 469 rows the maintainers' reviewer found matching the table. It was not decoded again here."
                 ],
-                "notes": "The first commit covers 475 distinct speaker and text keys. The final fixture has 485. The packet comparison matched 484 against F or B. Five commas follow revision 243 at F2188, 2237, 2471, 2487 and 2610. F416 and B3110 show the window reply. Scoped playback rejects stale replies and preserves a replacement interface.",
+                "notes": "The first commit covers 475 distinct speaker and text keys. The final fixture has 485. The packet comparison matched 484 against F or B. Five commas follow revision 243 at F2188, 2237, 2471, 2487 and 2610. F416 and B3110 show the window reply. Scoped playback rejects stale replies and preserves a replacement interface. After the last blow a new talk goes on from the farewell, and only its Continue makes Naiatli fall.",
                 "audit": {
                   "ref": "docs/quests/death-on-the-isle/README.md",
                   "date": "2026-12-26"
@@ -25489,7 +25492,8 @@
                     "worldActivity": "normal world 310",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "F369/395 give 1 Agility XP each way, F384 plays 9529, F431-435 holds the box, F565-569 changes gear on the villa move. F1115 gives 29922 on the room exit. F2640-2644 shows fade-out, the return with gear, then fade-in. One failure in five picks at 66 (F1478). F1648-1652 shows the upstairs fade and starts 810 with 774, F1941-2016 shows the fight and bar, F2009 ends 810. F2207-2210 and F2406-2409 show the backstage crossings. F2494-2607 plays 242."
+                      "F369/395 give 1 Agility XP each way, F384 plays 9529, F431-435 holds the box, F565-569 changes gear on the villa move. F1115 gives 29922 on the room exit. F2640-2644 shows fade-out, the return with gear, then fade-in. One failure in five picks at 66 (F1478). F1648-1652 shows the upstairs fade and starts 810 with 774, F1941-2016 shows the fight and bar, F2009 ends 810. F2207-2210 and F2406-2409 show the backstage crossings. F2494-2607 plays 242.",
+                      "F2494 puts 29911 in hand on the stage. F2494-2607 gives the cast's options, runs and blows, each hit a tick after its swing. Naiatli's state and line come with impact. Clodius changes state on the swing (F2557/B5452), with impact alone at F2558/B5453."
                     ],
                     "excerptRef": "https://rsprox.com/recordings/f56c6e47712843e9a9e87cd26aec2db0/?from=365&to=2644"
                   },
@@ -25501,7 +25505,8 @@
                     "worldActivity": "normal world 358",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "B3067/3088 give Agility XP and B3077 plays 9529. Four failures in eight attempts at 45 Thieving (B4262-4364), three against Adala and one against Cozyac (B4323, him). B4497 starts 810 with 774, B4800-4868 shows the fight and bar, B4861 ends 810. B5380-5497 plays 242. B5533-5537 shows the gear return and fade-in."
+                      "B3067/3088 give Agility XP and B3077 plays 9529. Four failures in eight attempts at 45 Thieving (B4262-4364), three against Adala and one against Cozyac (B4323, him). B4497 starts 810 with 774, B4800-4868 shows the fight and bar, B4861 ends 810. B5380-5497 plays 242. B5533-5537 shows the gear return and fade-in.",
+                      "B5380 puts 29911 in hand on the stage. B5380-5497 gives the same turns, runs and blows as F."
                     ],
                     "excerptRef": "https://rsprox.com/recordings/38f9b57f0467402589c594a3266f8584/?from=3000&to=5537"
                   }
@@ -25515,12 +25520,13 @@
                   "Not sent: the second song (774) under 810, Adala's form 13824 already at \"Murder!\" (ours at the fight's first tick), and the combat-mode varps with the prop sword.",
                   "The scenes use the world's own tiles in a private area; live uses an instance.",
                   "Interruption policy (no public recording) cancels a displaced squeeze or fade and preserves a newer mount. Rock landings require stage 34 and stop for pending travel, relocation or another force.",
-                  "Returning to the villa or theatre restores the private cast. Upstairs at 32-33 any guest can resume the aftermath. These recovery rules are our choice (no public recording).",
-                  "Prop ownership across stores, sword checks, the final Continue before the fall (F2590-2607/B5491-5497) and songs 810 and 242 remain open.",
+                  "Beyond the recorded walk on the boards, recovery is inferred. The private cast is there again for a player who comes back, any guest upstairs goes on with the aftermath at 32-33, Hutza admits a player again, the play resumes from the saved turn, and there is no teleport off the boards while performing.",
+                  "Ours: Hutza takes the one prop sword from the pack, the hand or the Head Butler's stores. One in the bank, on the ground, in a grave or at Death's Office has to be fetched first, and a packed prop sword frees its own slot. A non-tray weapon needs a spare slot only when the prop does not free one. At closing, personal villa slots use the Butler's normal claim and retry. Legacy duplicates are not globally purged. The worn sword goes. Copies in the bank, on the ground, in a grave, in the Office or in held gear can remain. A pack copy is cleared only with a hold.",
+                  "The [prop sword Wiki page](https://oldschool.runescape.wiki/w/Prop_sword_(Death_on_the_Isle)) says the prop cannot be unequipped; here it can, and the play then waits. The exact edge of the performance is an inference. Naiatli falls on the tick of the answer (F2605) or one tick later (B5494-5495): the server acts on the tick it has the answer.",
                   "A lost fighter or 150 ticks without a resolved hit cancels the fight without credit (our choice). After surrender the progress stays. A replacement window cancels villa entry. Close it and ask again. Only first entry requires both uniform pieces through the move. Returning from stage 14 needs neither.",
                   "rsprox.net 1695 (revision 226) is a normal-world recording, confirmed by the maintainers' reviewer: its 469 dialogue rows match the table and its window squeezes at 5944 and 5961 give 1 Agility XP each. It was not decoded again here. No independent decode of 1106 or 2246, whose reported ticks are unverified. Leagues VI recording 1106 is excluded from normal-world evidence."
                 ],
-                "notes": "F369/395 and B3067/3088 give 1 Agility XP per squeeze with chat only. The wardrobe plays 9529 (F384/B3077). The statement remains through the fade (F431-435/B3125-3129). The handler serves fourteen transitions. Tests cover click holds and control release on all fourteen routes. On uninterrupted runs the arrest and final return continue through equipment refreshes. F1648-1652, F2640-2644 and B5533-5537 show fade-in one tick after the move. The Butler takes gear on the move (F568/B3275). The case file comes with the room exit (F1115). Adala shows a health bar and the watchers retreat (F1941-2016/B4800-4868). The hit that leaves her on 1 or 0 ends the fight and \"Stop!\" comes three ticks later (2 to 1 at F2006, F2009; 9 to 1 at B4858, B4861). The watchers go back a tick after that (F2010/B4862).",
+                "notes": "F369/395 and B3067/3088 give 1 Agility XP per squeeze with chat only. The wardrobe plays 9529 (F384/B3077). The statement remains through the fade (F431-435/B3125-3129). The handler serves fourteen transitions. Tests cover click holds and control release on all fourteen routes. On uninterrupted runs the arrest and final return continue through equipment refreshes. F1648-1652, F2640-2644 and B5533-5537 show fade-in one tick after the move. The Butler takes gear on the move (F568/B3275). The case file comes with the room exit (F1115). Adala shows a health bar and the watchers retreat (F1941-2016/B4800-4868). The hit that leaves her on 1 or 0 ends the fight and \"Stop!\" comes three ticks later (2 to 1 at F2006, F2009; 9 to 1 at B4858, B4861). The watchers go back a tick after that (F2010/B4862). Song 810 accompanies the upstairs accusation and 242 the admitted performance. The play requires admission and a worn prop, with a saved answer before applause. Keeping applause on a masked Clodius click and requiring a fresh Leave after a locked beat are local choices.",
                 "audit": {
                   "ref": "docs/quests/death-on-the-isle/README.md",
                   "date": "2026-12-26"

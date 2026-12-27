@@ -35,7 +35,7 @@ The historical run log below describes its original build.
   Cancellation after another feature opens a window is also a local choice.
 - The existing completion fields include jingle 154 for 5869 ms (F2667/B5568).
 
-## Villa, accusation and returning cast
+## Villa, accusation and play
 
 - Meeting, asking and questioning a guest and examining the body count at one line of the talk
   (F605-746, F1227-1406, F1675-1907).
@@ -43,12 +43,30 @@ The historical run log below describes its original build.
 - Adala's fight has her bar and the four watchers who step back (F1941-2016/B4800-4868). The hit that
   leaves her on 1 or 0 ends it, and "Stop!" comes three ticks later (2 to 1 at F2006, F2009; 9 to 1 at
   B4858, B4861). The watchers go back a tick after that (F2010/B4862).
+  Song 810 plays from the first lit tick upstairs until she gives in (F1652-2009/B4497-4861).
 - One of her hits that leaves the player on 10 or less loses the fight at once (ours, no public recording).
-- Returning to the villa or theatre restores the private cast. Upstairs at 32-33 any guest can resume the aftermath. These recovery rules are our choice (no public recording).
+- The play needs Hutza's admission, the worn prop sword and a place on the stage. The sword and
+  song 242 come together (F2494/B5380), and the song ends at "Bravo!" (F2607/B5497).
+- Only the actor whose turn it is can be clicked. Naiatli's hits, state changes and lines come
+  one tick after her opponent swings. Clodius changes state on the swing (F2557/B5452).
+  The impact follows alone (F2558/B5453). The cast run to their recorded tiles. Naiatli falls when her farewell is
+  answered (F2605/B5494-5495). F2592 and F2597 are player move clicks. The player reaches
+  1469,2937 at F2595 and returns to 1472,2932 at F2600. F2601 reopens the unanswered line.
+  After Continue, a retry opens at applause without another fall or blow. During a locked strike or fall, click Hutza again after the cue to leave. A masked Clodius click preserves the play’s own applause (our choices, no public recording).
+- Hutza avoids issuing a duplicate prop sword. Hutza looks in the pack, the hand and the Head Butler's stores, and
+  gives a new one only when the player owns none anywhere.
 
 ## Open differences
 
-- Prop ownership across stores, sword checks, the final Continue before the fall (F2590-2607/B5491-5497) and songs 810 and 242 remain open.
+- Beyond the recorded walk on the boards, recovery is inferred. The private cast is there again for a player who
+  comes back, any guest upstairs goes on with the aftermath at 32-33, Hutza admits a player again,
+  the play resumes from the saved turn, and there is no teleport
+  off the boards while performing.
+- Ours: Hutza takes the one prop sword from the pack, the hand or the Head Butler's stores. One in
+  the bank, on the ground, in a grave or at Death's Office has to be fetched first, and a packed prop sword frees its own slot. A non-tray weapon needs a spare slot only when the prop does not free one. At closing, personal villa slots use the Butler's normal claim and retry. Legacy duplicates are not globally purged. The worn sword goes. Copies in the bank, on the ground, in a grave, in the Office or in held gear can remain. A pack copy is cleared only with a hold.
+- The [prop sword Wiki page](https://oldschool.runescape.wiki/w/Prop_sword_(Death_on_the_Isle)) says the prop cannot be unequipped; here it can, and the play then waits. The exact
+  edge of the performance is an inference. Naiatli falls on the tick of the answer (F2605) or one
+  tick later (B5494-5495): the server acts on the tick it has the answer.
 - A lost fighter or 150 ticks without a resolved hit cancels the fight without credit (our choice). After surrender the
   progress stays. A replacement window cancels villa entry. Close it and ask again. Only first entry requires both uniform pieces through the move. Returning from stage 14 needs neither.
 - Pickpockets always succeed here. The observed failures do not establish a rate. 1695 is reported as a level 99 run without failures; that report was not rechecked.

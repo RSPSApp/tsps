@@ -10,6 +10,7 @@
  */
 const CameraShake = require("../../interface/CameraShake.plugin");
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
+const { onTheWay } = require("../../world/Landing");
 const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
 
 const SCENE_EXIT_ATTRIBUTE = "another-slice-of-ham:scene-exit";
@@ -52,7 +53,7 @@ module.exports = function createSliceStage(api, talks) {
     return states.get(player) ?? null;
   }
 
-  /** Puts the player in a copy; `spec` is { kind, source, size, bounds, at, exit, music, canAttack, canTeleport, onTick, onEnd }. */
+  /** Puts the player in a copy; `spec` is { kind, source, size, bounds, at, exit, music, dark, canAttack, canTeleport, onTick, onEnd }; `dark`: the view is out already. */
   function open(player, spec) {
     const state = { player, ...spec, scene: null, actors: {}, cutscene: false, hidden: false, talk: null, tick: 0 };
     const rules = {
@@ -111,22 +112,38 @@ module.exports = function createSliceStage(api, talks) {
     if (to) player.moveTo(new api.core.Location(...to));
   }
 
+  /** The view fades out or back; a scene that ends in the dark gives it back (`sceneEnded`). */
+  function fade(state, out) {
+    state.dark = out;
+    Scenes.fade(state.player, out);
+  }
+
+  /** Out of a copy with the view left dark, for the next one to bring back. */
+  function leaveDark(state, to) {
+    state.dark = false;
+    leave(state, to);
+  }
+
   /**
-   * Out of a cutscene behind a faded view: the view, the controls and the tabs come back once the client has the real map.
-   * Whatever has the player before then (a death, a teleport) still gives them back.
+   * Out of a copy behind a faded view: the view comes back once the client has the real map, and the controls (and what a
+   * cutscene took) with it; then `done()`. Whatever has the player before then (a death, a teleport) still gives them back.
    */
-  function leaveFaded(state, to) {
-    const { player } = state;
+  function leaveFaded(state, to, done) {
+    const { player, cutscene: staged } = state;
     if (states.get(player) !== state) return;
     state.keepsHold = true;
     Scenes.end(player, false, { release: false });
     leaving.add(player);
+    player.getMovementQueue().reset().setBlockMovement(true);
     player.moveTo(new api.core.Location(...to));
+    const there = onTheWay(player);
     Scenes.later(player, MAP_TICKS, () => {
       leaving.delete(player);
       if (states.has(player)) return;
-      release(player);
+      if (staged) release(player);
+      else player.getMovementQueue().setBlockMovement(false);
       Scenes.fade(player, false);
+      if (there()) done?.();
     });
   }
 
@@ -143,6 +160,7 @@ module.exports = function createSliceStage(api, talks) {
     state.walk?.stop();
     if (state.hidden) stand(state, false);
     if (state.cutscene && !logout && !state.keepsHold) cutscene(state, false);
+    if (state.dark && !logout && !state.keepsHold) Scenes.closeFade(player);
     state.onEnd?.(state, logout);
   }
 
@@ -407,7 +425,7 @@ module.exports = function createSliceStage(api, talks) {
   api.onCustomEvent("npc-dialogue:action", handleAction);
 
   return {
-    Scenes, MAP_TICKS, JUMP, DRIFT, stateOf, open, swap, leave, leaveFaded, later, cutscene, shake, move, look, sound, soundAt, anim, spotanim, overlay,
+    Scenes, MAP_TICKS, JUMP, DRIFT, stateOf, open, swap, leave, leaveDark, leaveFaded, fade, later, cutscene, shake, move, look, sound, soundAt, anim, spotanim, overlay,
     actor, remove, at, walk, walkPlayer, face, place, loc, removeLoc, hit, hide, stand, setHiding, play, endTalk, holds,
     distance: chebyshev,
   };

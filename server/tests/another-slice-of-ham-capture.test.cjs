@@ -55,6 +55,11 @@ function goOn(f, option = /./) {
   const group = chatbox(f);
   return send(f, { type: "dialogue_continue", widgetId: (group << 16) | ({ 217: 5, 231: 5, 229: 4 }[group] ?? 0), childIndex: -1 });
 }
+/** Continues whatever is up until nothing is. */
+async function hearOut(f, limit = 60) {
+  for (let i = 0; i < limit && box(f); i++) { await goOn(f); go(f); }
+  assert.equal(box(f), null, "heard out");
+}
 async function talkTo(f, id, tile) {
   const npc = f[id] ??= h.spawn(f, id, tile);
   go(f);
@@ -86,7 +91,7 @@ async function begin(t, talk) {
 async function read(f, talk, boxes = Infinity) {
   const picks = [...(talk.picks ?? [])];
   let read = 0;
-  for (; read < boxes && (box(f) || pending(f)); read++) {
+  for (; read < Math.min(boxes, 100) && (box(f) || pending(f)); read++) {
     await goOn(f, pending(f) ? picks.shift() : undefined);
     go(f);
     f.nextPick = picks[0];
@@ -139,7 +144,7 @@ test("the quest and its message start on Alvijar's answer, not on the Yes (70d t
   for (const name of ["Ur-tag's start", "Alvijar's start"]) {
     const talk = TALKS[name], f = await begin(t, talk);
     const boxes = [];
-    for (const picks = [...talk.picks]; box(f) || pending(f);) {
+    for (const picks = [...talk.picks]; boxes.length < 30 && (box(f) || pending(f));) {
       boxes.push([box(f), stage(f), f.messages.filter(({ text }) => /new quest/.test(text)).length]);
       await goOn(f, pending(f) ? picks.shift() : undefined);
       go(f);
@@ -237,7 +242,7 @@ async function toTheVillage(t) {
   watchActs(f);
   watchActs(f, follower(f));
   watchActs(f, f[OLDAK]);
-  while (!box(f).startsWith("Thanks Oldak!")) { await goOn(f); go(f); }
+  for (let i = 0; i < 20 && !box(f).startsWith("Thanks Oldak!"); i++) { await goOn(f); go(f); }
   await goOn(f);
   go(f);
   return f;
@@ -259,7 +264,7 @@ test("Oldak's sphere: one to come back with, twelve ticks to the village and Zan
   assert.equal(follower(f).getLocation().getX(), 2959, "she stands beside the player");
   // The rest of it, heard out: no cry over the player's head, the words are in the chat.
   const heard = [];
-  while (box(f)) { heard.push(box(f)); await goOn(f); go(f); }
+  for (let i = 0; i < 20 && box(f); i++) { heard.push(box(f)); await goOn(f); go(f); }
   assert.deepEqual(heard.slice(4, 6).map((line) => line.slice(0, 6)), ["Aaaah!", "Sorry "]);
   assert.deepEqual(f.acts.filter(([, who]) => who === OLDAK), [], "what Oldak says to himself is his own");
   assert.equal(f.acts.filter(([, who, what]) => who === "player" && what === "Aaaah!").length, 0);
@@ -352,6 +357,7 @@ function watchScene(f) {
     sender[name] = (...args) => { const row = note(...args); if (row) f.sent.push([f.tick, ...row]); return original(...args); };
   };
   wrap("mountSubInterface", (_target, group, _type, options) => ["mount", group, options?.postScripts?.[0].args[1] ?? null]);
+  wrap("closeSubInterface", (target) => target === ((161 << 16) | 1) && ["view cleared", 174]);
   wrap("sendCameraMoveTo", (_x, _y, height, rates) => ["camera", height, rates.rate, rates.rate2]);
   wrap("sendCameraReset", () => ["camera back"]);
   wrap("sendProjectile", (_from, _to, _s, _e, id) => ["projectile", id]);
@@ -602,7 +608,7 @@ async function order(f, option) {
   until(f, () => pending(f), "his menu");
   await goOn(f, option);
   go(f);
-  while (box(f)) { await goOn(f); go(f); }
+  await hearOut(f);
 }
 const toTick = (f, tick) => go(f, tick - f.tick);
 const door = (f) => { go(f); return clickLoc(f, 23378, 2399, 5542); };
@@ -748,7 +754,7 @@ async function toTheTracks(t, { seen = false } = {}) {
     f.arrived = f.tick;
     until(f, () => box(f), "Sigmund's speech");
     f.shown = f.tick;
-    while (box(f)) { await goOn(f); go(f); }
+    await hearOut(f);
   } else {
     climb(f, 23282);
     until(f, () => copy(f), "the tracks");
@@ -857,4 +863,115 @@ test("Sigmund: at the mace's special neither strikes until his line is continued
   assert.deepEqual([f.tick - done, place(f), f.player.getMovementQueue().isMovementBlocked()], [3, [2483, 5538, 0], true]);
   go(f, 5);
   assert.deepEqual([f.player.getMovementQueue().isMovementBlocked(), sentAt(f, "ops hidden", false).at(-1)], [false, f.tick]);
+});
+
+// ---- ways out of every scene (ours: no public recording leaves one) --------------------------------------------------
+
+const EXITS = {
+  "a real death": (f) => { f.player.setHitpoints(0); f.player.appendDeath(); },
+  "being moved": (f) => teleTo(f, FAR),
+  // As the world does it: their area first, then every plugin, then out of the world.
+  "a logout": (f) => {
+    f.player.getArea()?.leave(f.player, true);
+    f.player.setArea(null);
+    h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
+    core.World.getPlayers().remove(f.player);
+  },
+};
+const SCENES = {
+  "the brush": async (t) => { const f = actor(t, { at: [2513, 5560, 0], stage: 2, items: [TROWEL, BRUSH, ARTEFACT], attributes: { spots: 1 } }); await useOnLoc(f, ARTEFACT, 23305, TABLE); go(f, 4); return f; },
+  "Oldak's trip, on the way": async (t) => { const f = await toTheVillage(t); go(f, 6); return f; },
+  "Oldak's trip, before the view returns": async (t) => { const f = await toTheVillage(t); go(f, 14); return f; },
+  "the generals, before their first line": async (t) => { const f = await meetGenerals(t); go(f, 2); return f; },
+  "the speech, before its map": async (t) => { const f = await meetGenerals(t); await onTo(f, "Grubfoot! Tell people"); await goOn(f); go(f, 5); return f; },
+  "the building, before its map": async (t) => { const f = await meetGenerals(t); await onTo(f, "The goblins scatter"); await goOn(f); go(f, 3); return f; },
+  "a sniper's shot in the air": async (t) => { const f = await onTheTower(t); go(f, 2); return f; },
+  "the flashbang": async (t) => { const f = await kidnapping(t); await onTo(f, "Quick,"); await goOn(f); go(f, 2); return f; },
+  "the way back to the real village": async (t) => { const f = await kidnapping(t); await onTo(f, "You rescue Chosen"); await goOn(f); go(f, 5); return f; },
+  "the hole": async (t) => { const f = actor(t, { at: HOLE, stage: 9 }); watchScene(f); climb(f, 23282); go(f, 1); return f; },
+  "the hole, before the tunnel's map": async (t) => { const f = actor(t, { at: HOLE, stage: 9 }); watchScene(f); climb(f, 23282); go(f, 5); return f; },
+  "the tunnel": async (t) => { const f = await intoTunnel(t); go(f, 3); return f; },
+  "thrown out of the tunnel": async (t) => { const f = await intoTunnel(t); put(f, 2412, 5529); until(f, () => f.messages.some(({ text }) => /thrown out/.test(text)), "caught"); go(f, 1); return f; },
+  "the way up the tunnel's ladder": async (t) => { const f = await intoTunnel(t); climb(f, 23377); go(f, 5); return f; },
+  "the tracks, before the speech": async (t) => { const f = actor(t, { at: HOLE, stage: 9 }); f.player.setAttribute(KEY + "mace-special-used", true); h.quest().setStage(f.player, 10); climb(f, 23282); go(f, 5); return f; },
+  "Sigmund's line after the special": async (t) => {
+    const f = await toTheTracks(t, { seen: true });
+    go(f, 4);
+    await send(f, { type: "npc_option", index: sigmund(f).getIndex(), clickType: 2 });
+    for (let i = 0; i < 200 && !box(f)?.startsWith("What's happening?"); i++) {
+      f.player.setHitpoints(90);
+      f.player.setSpecialPercentage(100);
+      if (!f.player.isSpecialActivated()) core.CombatSpecial.activate(f.player);
+      go(f);
+    }
+    assert.ok(box(f)?.startsWith("What's happening?"), "a special that landed");
+    return f;
+  },
+};
+test("a forced step cannot undo a tunnel exit, relocation or death but can land inside a live tunnel", async (t) => {
+  for (const how of ["ladder", "move", "death", "stay"]) {
+    const f = await intoTunnel(t), old = copy(f), [x, y, z] = place(f);
+    forceNorth(f);
+    if (how === "ladder") climb(f, 23377);
+    if (how === "move") teleTo(f, FAR);
+    if (how === "death") EXITS["a real death"](f);
+    go(f, 22);
+    assert.equal(old.contains(f.player.getLocation()), how === "stay", how);
+    if (how === "stay") assert.deepEqual(place(f), [x, y + 1, z]);
+    if (how === "move") assert.deepEqual(place(f), FAR);
+    if (how === "ladder") assert.deepEqual(place(f), HOLE);
+    if (how === "death") assert.ok(f.player.getHitpoints() > 0);
+  }
+});
+
+for (const [scene, enter] of Object.entries(SCENES)) {
+  test(`${scene}: a death, a move elsewhere or a logout lets go of the player`, async (t) => {
+    for (const [how, leave] of Object.entries(EXITS)) {
+      const f = await enter(t);
+      const was = [stage(f), held(f)];
+      leave(f);
+      go(f, 30);
+      const { player } = f, sender = player.getPacketSender();
+      if (how === "being moved") assert.deepEqual(place(f), FAR, how);
+      assert.equal(copy(f), null, how);
+      assert.equal(player.getMovementQueue().isMovementBlocked(), false, `${how}: free to walk`);
+      assert.deepEqual([sender.getVarbit(542), sender.getVarbit(6719), sender.getVarbit(3558)], [0, 0, 0], `${how}: the cutscene, the minimap and hiding are over`);
+      assert.equal(box(f), null, how);
+      assert.deepEqual(actorsOf(f, ...SIGMUND, 5140, 5141, 5148, 5149, 5150, 5157, 5158, 5160, 5161, 5162), [], `${how}: nobody of the scene is left`);
+      assert.equal(stage(f), was[0], how);
+      if (how !== "a logout") {
+        const views = f.sent?.filter(([, what, group]) => (what === "mount" && group === 174) || what === "view cleared") ?? [];
+        assert.ok(!views.length || views.at(-1)[1] === "view cleared" || views.at(-1)[3] === 0, `${how}: the view is not left dark`);
+      }
+    }
+  });
+}
+
+test("the generals sell no second mace to a player whose own lies in the bank (ours; Wiki: \"If the player lost the ancient mace\")", async (t) => {
+  const talk = TALKS["the generals' price for a lost mace"];
+  const f = actor(t, talk);
+  f.player.getInventory().adds(COINS, 1000);
+  f.player.getBank(0).add(new core.Item(MACE, 1), false);
+  await talkTo(f, talk.npc, talk.by);
+  await read(f, { picks: [/rescue Zanik/] });
+  assert.deepEqual([box(f), count(f, MACE), count(f, COINS)], [null, 0, 1000]);
+});
+
+test("the tunnel: caught, the player is thrown out behind a dark view and gets up in the swamp; the ladder brings it back too", async (t) => {
+  const f = await intoTunnel(t);
+  put(f, 2412, 5529);
+  until(f, () => f.messages.some(({ text }) => text === "You are caught and thrown out of the tunnel."), "caught");
+  const from = f.tick;
+  until(f, () => !copy(f), "out");
+  assert.deepEqual([f.tick - from, place(f)], [3, [3170, 3173, 0]]);
+  go(f, 5);
+  assert.deepEqual([sentAt(f, "mount", 174).at(-1), has(f, "player", 4191)], [f.tick, [f.tick]]);
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+
+  const up = await intoTunnel(t);
+  climb(up, 23377);
+  until(up, () => !copy(up), "up the ladder");
+  assert.deepEqual(place(up), HOLE);
+  go(up, 5);
+  assert.equal(up.sent.findLast(([, what, group]) => what === "mount" && group === 174)[3], 0, "the view is back");
 });

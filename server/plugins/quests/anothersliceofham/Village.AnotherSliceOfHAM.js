@@ -211,11 +211,11 @@ module.exports = function createSliceVillage(api, stage, hooks) {
     /** "Fade out to the generals addressing the goblins": the copy three ticks later, the speech once the client has it (t1382-1390). */
     hKRK2A: (state, event) => {
       event.wait = (resume) => {
-        stage.Scenes.fade(state.player, true);
+        stage.fade(state, true);
         stage.later(state, 3, () => stage.swap(state, { kind: "speech", ...VILLAGE, at: [2445, 5428, 0] }));
         stage.later(state, 3 + stage.MAP_TICKS, () => {
           openSpeech(state);
-          stage.Scenes.fade(state.player, false);
+          stage.fade(state, false);
           resume();
         });
       };
@@ -507,7 +507,7 @@ module.exports = function createSliceVillage(api, stage, hooks) {
       event.end = true;
       const { player } = state;
       stage.endTalk(state);
-      stage.Scenes.fade(player, true);
+      stage.fade(state, true);
       stage.later(state, 3, () => {
         stage.leaveFaded(state, VILLAGE_EXIT);
         hooks.receiveMace(player, true);

@@ -108,11 +108,11 @@ module.exports = function createSliceRailway(api, stage, hooks) {
     const beaten = hooks.stage(player) >= STAGE.RAILWAY;
     const fresh = !beaten && !hooks.metSigmund(player);
     const state = stage.open(player, {
-      kind: "railway", ...TRACKS, bounds: BOUNDS, at: fresh ? LADDER_TOP : LADDER_FOOT, exit: CAVE_TILE, music: MUSIC_TRACKS, canAttack, onTick, onEnd,
+      kind: "railway", ...TRACKS, bounds: BOUNDS, at: fresh ? LADDER_TOP : LADDER_FOOT, exit: CAVE_TILE, music: MUSIC_TRACKS, dark: true, canAttack, onTick, onEnd,
     });
     if (!beaten) stage.actor(state, "sigmund", SIGMUND_ID, SIGMUND_TILE, [2542, 5513]);
     if (!fresh) {
-      stage.Scenes.fade(player, false);
+      stage.fade(state, false);
       if (!beaten) startFight(state);
       return state;
     }
@@ -120,7 +120,7 @@ module.exports = function createSliceRailway(api, stage, hooks) {
     stage.face(player, [2542, 5511]);
     const ready = hooks.talks.waitingForMap(player);
     stage.later(state, stage.MAP_TICKS, () => {
-      stage.Scenes.fade(player, false);
+      stage.fade(state, false);
       if (!ready()) return introDone(state);
       stage.shake(state, SHAKE_AXIS, SHAKE.idle);
       stage.play(state, {
@@ -351,7 +351,7 @@ module.exports = function createSliceRailway(api, stage, hooks) {
       stage.sound(state, TRAIN_SOUND);
       stage.overlay(state, TRAIN_OVERLAY);
     });
-    stage.later(state, 17, () => stage.Scenes.fade(player, true));
+    stage.later(state, 17, () => stage.fade(state, true));
     stage.later(state, 20, () => opening(state));
   }
 
@@ -370,7 +370,7 @@ module.exports = function createSliceRailway(api, stage, hooks) {
       stage.face(player, [2484, 5527]);
     });
     stage.later(state, stage.MAP_TICKS + 1, () => {
-      stage.Scenes.fade(player, false);
+      stage.fade(state, false);
       if (!ready()) return stage.leave(state, STATION_TILE);
       stage.move(state, [2483, 5516, 500]);
       stage.look(state, [2473, 5537, 300]);
@@ -408,7 +408,7 @@ module.exports = function createSliceRailway(api, stage, hooks) {
     const { player } = state;
     stage.endTalk(state);
     state.phase = "complete";
-    stage.Scenes.fade(player, true);
+    stage.fade(state, true);
     hooks.complete(player);
     // The quest system opens the scroll a tick or more after the completion.
     let seen = false;

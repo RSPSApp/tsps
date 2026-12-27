@@ -37,7 +37,6 @@ const sliceJournal = require("../anothersliceofham/Journal.AnotherSliceOfHAM");
 module.exports = function registerAnotherSliceOfHAMQuest(api) {
   const {
     Animation,
-    Equipment,
     Graphic,
     Item,
     ItemIdentifiers,
@@ -47,6 +46,7 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
     Skill,
   } = api.core;
   const { giveReward, questStartMessage, registerQuest, refreshQuestList } = require("../QuestRuntime");
+  const { ownsAnywhere } = require("../OwnedItems.Quests");
   const { talkMaySetOff } = require("../../world/LastClick");
   const { staying } = require("../../world/Landing");
 
@@ -320,14 +320,9 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
     return legacy;
   }
 
+  /** Lost only when the player has none anywhere: one in the bank, a grave or on the ground is still theirs. */
   function hasAncientMace(player) {
-    if (hasItem(player, ANCIENT_MACE_ITEM_ID)) return true;
-    return equippedAncientMace(player);
-  }
-
-  function equippedAncientMace(player) {
-    const weapon = player.getEquipment()?.get?.(Equipment.WEAPON_SLOT);
-    return weapon?.getId?.() === ANCIENT_MACE_ITEM_ID;
+    return ownsAnywhere(api, player, ANCIENT_MACE_ITEM_ID);
   }
 
   /** Favour of the War God: the ancient mace must have launched its special at Sigmund. */
@@ -967,8 +962,11 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
     player.getMovementQueue().reset().setBlockMovement(true);
     player.performAnimation(new Animation(CLIMB_ANIM));
     scenes.Scenes.fade(player, true);
+    const there = staying(player);
     scenes.Scenes.later(player, HOLE_TICKS, () => {
       player.getMovementQueue().setBlockMovement(false);
+      // Dead or taken elsewhere on the way: left there.
+      if (!there()) return scenes.Scenes.closeFade(player);
       if (sigmundExposed(player) || stageOf(player) === STAGE.RAILWAY) railway.descend(player);
       else tunnel.enter(player);
     });

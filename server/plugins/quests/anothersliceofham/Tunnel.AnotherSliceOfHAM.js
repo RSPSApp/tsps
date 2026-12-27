@@ -49,7 +49,6 @@ const CLIMB_ANIM = 828;
 const LADDER_TICKS = 3;
 const THROWN_ANIM = 4191; // the fall the player gets up from in the swamp
 const THROW_MOVE_TICKS = 3;
-const THROW_FADE_TICKS = 4;
 const CAUGHT_MESSAGE = "You are caught and thrown out of the tunnel.";
 
 /** A's run from the passage to his place, twenty ticks (t1778-1797); he calls there, and leaves six ticks later, B eight. */
@@ -127,7 +126,7 @@ module.exports = function createSliceTunnel(api, stage, hooks) {
 
   function enter(player) {
     const state = stage.open(player, {
-      kind: "tunnel", ...COPY, bounds: BOUNDS, at: START_TILE, exit: CAVE_TILE, music: MUSIC, onTick, onEnd,
+      kind: "tunnel", ...COPY, bounds: BOUNDS, at: START_TILE, exit: CAVE_TILE, music: MUSIC, dark: true, onTick, onEnd,
     });
     player.getPacketSender().sendVarbit(VARBIT_MIDDLE_GUARD, 0);
     state.guards = [];
@@ -142,7 +141,7 @@ module.exports = function createSliceTunnel(api, stage, hooks) {
     stage.actor(state, "lookout", GUARD_ID, [2397, 5546, 0], [2397, 5556]);
     const ready = hooks.talks.waitingForMap(player);
     stage.later(state, stage.MAP_TICKS, () => {
-      stage.Scenes.fade(player, false);
+      stage.fade(state, false);
       if (!ready()) return introDone(state);
       stage.play(state, {
         npcId: GUARD_ID, variant: INTRO_VARIANT,
@@ -423,19 +422,11 @@ module.exports = function createSliceTunnel(api, stage, hooks) {
     state.phase = "caught";
     if (state.hidden) stage.stand(state, false);
     stage.endTalk(state);
-    player.getPacketSender().sendInterfaceRemoval();
+    hooks.talks.end(player);
     player.getMovementQueue().reset().setBlockMovement(true);
     player.sendMessage(CAUGHT_MESSAGE);
-    stage.Scenes.fade(player, true);
-    stage.later(state, THROW_MOVE_TICKS, () => {
-      stage.leave(state, THROWN_OUT_TILE);
-      player.getMovementQueue().setBlockMovement(true);
-      stage.Scenes.later(player, THROW_FADE_TICKS, () => {
-        player.getMovementQueue().setBlockMovement(false);
-        stage.anim(player, THROWN_ANIM);
-        stage.Scenes.fade(player, false);
-      });
-    });
+    stage.fade(state, true);
+    stage.later(state, THROW_MOVE_TICKS, () => stage.leaveFaded(state, THROWN_OUT_TILE, () => stage.anim(player, THROWN_ANIM)));
   }
 
   // ---- sergeants -------------------------------------------------------------------------------------------
@@ -556,7 +547,7 @@ module.exports = function createSliceTunnel(api, stage, hooks) {
   function climbOut(player) {
     const state = stage.stateOf(player);
     if (state?.kind !== "tunnel") return false;
-    if (state.phase === "sneak") climb(state, () => stage.leave(state, CAVE_TILE));
+    if (state.phase === "sneak") climb(state, () => stage.leaveFaded(state, CAVE_TILE));
     return true;
   }
 
@@ -564,7 +555,7 @@ module.exports = function createSliceTunnel(api, stage, hooks) {
     const state = stage.stateOf(player);
     if (state?.kind !== "tunnel") return false;
     if (state.phase === "sneak") climb(state, () => {
-      stage.leave(state, CAVE_TILE);
+      stage.leaveDark(state, CAVE_TILE);
       hooks.descend(player);
     });
     return true;
@@ -574,11 +565,8 @@ module.exports = function createSliceTunnel(api, stage, hooks) {
     state.phase = "ladder";
     state.player.getMovementQueue().reset().setBlockMovement(true);
     stage.anim(state.player, CLIMB_ANIM);
-    stage.Scenes.fade(state.player, true);
-    stage.later(state, LADDER_TICKS, () => {
-      state.player.getMovementQueue().setBlockMovement(false);
-      arrive();
-    });
+    stage.fade(state, true);
+    stage.later(state, LADDER_TICKS, arrive);
   }
 
   function onEnd(state, logout) {

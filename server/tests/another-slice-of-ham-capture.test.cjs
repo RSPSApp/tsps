@@ -205,3 +205,79 @@ test("a find is brushed for ten ticks before the clean one takes its place (70d 
   go(walked, 20);
   assert.equal(count(walked, SHARD), 1, "and can be brushed again");
 });
+
+const FOLLOWER = 5147, SPHERE = 10972;
+const follower = (f) => [...core.World.getNpcs()].find((npc) => npc?.getId() === FOLLOWER && npc.isRegistered() && npc.getOwner?.() === f.player);
+/** What the player and the quest's NPCs do, noted as it happens: [tick, who, what, id, delay]. */
+function watchActs(f, npc) {
+  f.acts ??= [];
+  const who = npc ? npc.getId() : "player", mobile = npc ?? f.player;
+  for (const [method, of] of [["performAnimation", (a) => a.getId()], ["performGraphic", (g) => g.getId()], ["forceChat", (text) => text]]) {
+    const original = mobile[method].bind(mobile);
+    mobile[method] = (what, ...rest) => { f.acts.push([f.tick, who, of(what), what.getDelay?.() ?? 0]); return original(what, ...rest); };
+  }
+}
+
+test("Zanik is the player's follower as she says she comes along (70d t998, f46 t942)", async (t) => {
+  const talk = TALKS["Tegdak and the last two finds"], f = await begin(t, talk);
+  for (let i = 0; i < 40 && !box(f).startsWith("It's covered in symbols"); i++) { await goOn(f); go(f); }
+  assert.equal(follower(f), undefined);
+  await goOn(f);
+  go(f);
+  assert.equal(box(f).startsWith("Sure thing!"), true);
+  assert.ok(follower(f), "with the line, not after it");
+  await goOn(f);
+  go(f, 3);
+  assert.equal([...core.World.getNpcs()].filter((npc) => npc?.getId() === FOLLOWER && npc.getOwner?.() === f.player).length, 1);
+});
+
+async function toTheVillage(t) {
+  const f = await begin(t, TALKS.Oldak);
+  watchActs(f);
+  watchActs(f, follower(f));
+  watchActs(f, f[OLDAK]);
+  while (!box(f).startsWith("Thanks Oldak!")) { await goOn(f); go(f); }
+  await goOn(f);
+  go(f);
+  return f;
+}
+
+test("Oldak's sphere: one to come back with, twelve ticks to the village and Zanik's line as the view returns (70d t1240-1257, f46 t1212-1230)", async (t) => {
+  const f = await toTheVillage(t), from = f.tick;
+  assert.deepEqual([stage(f), count(f, SPHERE), box(f)], [5, 1, null]);
+  assert.deepEqual(f.acts, [[from, "player", 1034, 22], [from, "player", 6064, 22], [from, FOLLOWER, 1034, 0], [from, FOLLOWER, 6084, 0]]);
+  await send(f, { type: "interface_close" });
+  go(f, 11);
+  assert.deepEqual(place(f), [2705, 5368, 0]);
+  go(f);
+  assert.deepEqual(place(f), [2960, 3502, 0]);
+  go(f, 4);
+  assert.equal(box(f), null);
+  go(f);
+  assert.equal(box(f), "Ow, my eyes...");
+  assert.equal(follower(f).getLocation().getX(), 2959, "she stands beside the player");
+  // The rest of it, heard out: no cry over the player's head, the words are in the chat.
+  const heard = [];
+  while (box(f)) { heard.push(box(f)); await goOn(f); go(f); }
+  assert.deepEqual(heard.slice(4, 6).map((line) => line.slice(0, 6)), ["Aaaah!", "Sorry "]);
+  assert.deepEqual(f.acts.filter(([, who]) => who === OLDAK), [], "what Oldak says to himself is his own");
+  assert.equal(f.acts.filter(([, who, what]) => who === "player" && what === "Aaaah!").length, 0);
+});
+
+test("a player who walks off during Zanik's lines falls there and then with a cry (70d t1258, f46 t1232)", async (t) => {
+  const f = await toTheVillage(t);
+  go(f, 17);
+  assert.equal(box(f), "Ow, my eyes...");
+  f.acts.length = 0;
+  await send(f, { type: "move", worldX: 2958, worldY: 3504, modifierFlags: 0, run: false });
+  go(f, 3);
+  assert.equal(box(f), null);
+  assert.deepEqual(f.acts.filter(([, who]) => who === "player").map(([, , what]) => what), ["Aaaah!", 3640]);
+
+  const gone = await toTheVillage(t);
+  go(gone, 17);
+  gone.acts.length = 0;
+  teleTo(gone, FAR);
+  go(gone, 3);
+  assert.deepEqual(gone.acts.filter(([, who]) => who === "player"), [], "not somewhere else");
+});

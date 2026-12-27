@@ -48,6 +48,8 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
   const { talkMaySetOff } = require("../../world/LastClick");
   const { staying } = require("../../world/Landing");
 
+  /** Zanik is the player's follower as she says it (rsprox.com 70d75f90 t998, f46dc501 t942). */
+  const JOIN_LINE = "Sure thing! Come on";
   /** Alvijar's answer to "I'd love to help!": the quest starts as he gives it. */
   const START_LINE = "Perhaps now we can get this finished";
 
@@ -117,6 +119,7 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
   const TROWEL_ITEM_ID = ItemIdentifiers.TROWEL; // 676
   const SPECIMEN_BRUSH_ITEM_ID = ItemIdentifiers.SPECIMEN_BRUSH; // 670
   const COINS_ITEM_ID = ItemIdentifiers.COINS; // 995
+  const DORGESH_KAAN_SPHERE_ITEM_ID = ItemIdentifiers.DORGESH_KAAN_SPHERE; // 10972
   const GOBLIN_VILLAGE_SPHERE_ITEM_ID = ItemIdentifiers.GOBLIN_VILLAGE_SPHERE; // 11060
   const ANCIENT_MACE_ITEM_ID = ItemIdentifiers.ANCIENT_MACE; // 11061
 
@@ -584,7 +587,7 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
       [STAGE.VILLAGE]: "talking-to-oldak-returning-to-oldak-again",
     }[stageOf(player)];
     if (!variant) return false;
-    talks.play(player, npcId, variant, { npc });
+    talks.play(player, npcId, variant, { npc, onEnd: () => zanik.cutShort(player) });
   }
 
   function talkBuilder(event) {
@@ -717,14 +720,16 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
         }
         if (!talkMaySetOff(event)) return;
         setStage(player, STAGE.VILLAGE);
-        event.wait = (resume) => zanik.travel(player, event.npc, resume);
+        // "...and one to bring you back here."
+        giveReward(player, DORGESH_KAAN_SPHERE_ITEM_ID);
+        event.wait = (resume) => zanik.travel(player, resume);
         return;
       case OLDAK_ARRIVE_ACTION_ID:
         if (OLDAK_NPC_IDS.has(npcId)) zanik.fall(player);
         return;
       case OLDAK_RETURN_ACTION_ID:
         if (!OLDAK_NPC_IDS.has(npcId) || stageOf(player) !== STAGE.VILLAGE || !zanik.isFollowing(player) || !talkMaySetOff(event)) return;
-        event.wait = (resume) => zanik.travel(player, event.npc, resume);
+        event.wait = (resume) => zanik.travel(player, resume);
         return;
       case PAY_COINS_ACTION_ID:
         // The payment and the mace in one; the transcript's "receive" after it is only its wording.
@@ -749,6 +754,10 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
         if (!hasBrush(player)) giveReward(player, SPECIMEN_BRUSH_ITEM_ID);
         setStage(player, STAGE.DIGGING);
       };
+      return;
+    }
+    if (npcId === TEGDAK_NPC_ID && line.startsWith(JOIN_LINE)) {
+      event.before = () => { if (stageOf(player) === STAGE.ARTEFACTS) zanik.follow(player); };
       return;
     }
     if (npcId === GOBLIN_SCRIBE_NPC_ID) {

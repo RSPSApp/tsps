@@ -28,6 +28,11 @@ const VARBIT_HIDING = 3558; // slice_hiding
 /** Ticks without a chatbox before a scene whose conversation was closed under it is given up. */
 const LOST_CHAT_TICKS = 2;
 const SOUND_VOLUME = 255;
+/**
+ * From a new map to what plays on it: live waits for the client to have built it (map_build_complete), which this server is
+ * not told. Three to six ticks and one more in the public recordings, most often this many.
+ */
+const MAP_TICKS = 5;
 
 function chebyshev(a, b) {
   return Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]));
@@ -339,10 +344,13 @@ module.exports = function createSliceStage(api, talks) {
     state?.talk.actions[event.stepId]?.(state, event);
   }
 
+  /** The quest's other holds on a player (Oldak's trip): checks of their own. */
+  const holds = [];
+
   /** Whether a cutscene has the player: Escape, a side tab or an emote would close the line its next step follows. The scroll may be closed. */
   function held(player) {
     const state = states.get(player);
-    return state?.cutscene === true && state.phase !== "complete";
+    return (state?.cutscene === true && state.phase !== "complete") || holds.some((hold) => hold(player));
   }
 
   ObstacleRunner.init(api);
@@ -351,8 +359,8 @@ module.exports = function createSliceStage(api, talks) {
   api.onCustomEvent("npc-dialogue:action", handleAction);
 
   return {
-    Scenes, JUMP, DRIFT, stateOf, open, swap, leave, later, cutscene, shake, move, look, sound, anim, spotanim, overlay,
-    actor, remove, at, walk, walkPlayer, face, place, loc, removeLoc, hit, hide, stand, setHiding, play, endTalk,
+    Scenes, MAP_TICKS, JUMP, DRIFT, stateOf, open, swap, leave, later, cutscene, shake, move, look, sound, anim, spotanim, overlay,
+    actor, remove, at, walk, walkPlayer, face, place, loc, removeLoc, hit, hide, stand, setHiding, play, endTalk, holds,
     distance: chebyshev,
   };
 };

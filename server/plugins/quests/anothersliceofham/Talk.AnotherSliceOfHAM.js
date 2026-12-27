@@ -49,6 +49,7 @@ module.exports = function createSliceTalks(api) {
   /** Ends the talk and closes its own chatbox, never another's. */
   function end(player, talk = talks.get(player)) {
     if (!talk) return;
+    if (!talk.ended) talk.onEnd?.();
     talk.ended = true;
     if (talks.get(player) === talk) talks.delete(player);
     const sender = player.getPacketSender(), dialogues = player.getDialogueManager();
@@ -78,12 +79,12 @@ module.exports = function createSliceTalks(api) {
   }
 
   /**
-   * Plays a variant of the quest's page; false when there is none. `select(steps)` narrows it, `npc` is who is talked to, and
-   * `here()` is a scene's own answer to whether the player is still in it.
+   * Plays a variant of the quest's page; false when there is none. `select(steps)` narrows it, `npc` is who is talked to,
+   * `here()` a scene's own answer to whether the player is still in it, and `onEnd()` runs as the talk is over, however it ends.
    */
-  function play(player, npcId, variant, { select, npc = null, here = null } = {}) {
+  function play(player, npcId, variant, { select, npc = null, here = null, onEnd = null } = {}) {
     end(player);
-    const talk = { serial: player.getTeleportSerial(), here };
+    const talk = { serial: player.getTeleportSerial(), here, onEnd };
     talks.set(player, talk);
     // The last step ends the talk itself: the transcript's own end would close every interface the player has open.
     const finish = { type: "play", play: () => { end(player, talk); return []; } };

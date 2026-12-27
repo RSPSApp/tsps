@@ -511,6 +511,9 @@ module.exports = function registerTheFinalDawnQuest(api) {
   const PURSE_FILL_SOUND = 2584;
   const BRANCH_CUT_SOUND = 10468;
   const BLACKJACK_BIND_SOUND = 3769;
+  const WINDOW_FORCE_ANIM = 3685; // human_throw_away
+  const WINDOW_FORCE_SOUND = 2097; // 10 client cycles late
+  const JANUS_SEARCH_ANIM = 827; // human_pickupfloor
   const SAFEHOUSE_INSPECTIONS = new Map([
     [SAFEHOUSE_PLANT_OBJECT, "This plant doesn't seem to be quite as healthy as the others. It has a few dead branches sprouting from it."],
     [SAFEHOUSE_SAND_POT_OBJECT, "This plant pot has been filled with sand."],
@@ -897,6 +900,15 @@ module.exports = function registerTheFinalDawnQuest(api) {
 
   function showStatement(player, text) {
     player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, text)));
+  }
+
+  /** A gesture, and what comes of it a tick later, unless the player is gone or has moved on by then. */
+  function gesture(player, animation, ready, action) {
+    const from = player.getLocation().clone();
+    player.performAnimation(new Animation(animation));
+    Scenes.later(player, 1, () => {
+      if (player.isRegistered() && player.getLocation().equals(from) && ready()) action();
+    });
   }
 
   function questActive(player) {
@@ -1955,10 +1967,14 @@ module.exports = function registerTheFinalDawnQuest(api) {
   function searchJanus(event) {
     if (npcIdOf(event) !== JANUS_UNCONSCIOUS_ID) return false;
     const { player } = event;
-    if (quest.getStage(player) !== STAGE_JANUS || !hasBit(player, BIT_JANUS_CAPTURED)) return false;
-    play(player, JANUS_UNCONSCIOUS_ID, "home-invasion-interrogating-janus");
-    setStage(player, STAGE_BASEMENT_KEY);
-    whenIdle(player, () => restoreInterrogationControls(player));
+    const ready = () => quest.getStage(player) === STAGE_JANUS && hasBit(player, BIT_JANUS_CAPTURED);
+    if (!ready()) return false;
+    // 3128 ticks 1151-1152, 1162 ticks 8751-8752.
+    gesture(player, JANUS_SEARCH_ANIM, ready, () => {
+      play(player, JANUS_UNCONSCIOUS_ID, "home-invasion-interrogating-janus");
+      setStage(player, STAGE_BASEMENT_KEY);
+      whenIdle(player, () => restoreInterrogationControls(player));
+    });
     return true;
   }
 
@@ -2186,9 +2202,10 @@ module.exports = function registerTheFinalDawnQuest(api) {
     player.getInventory().deleteNumber(itemId, 1);
     player.getInventory().adds(EMPTY_COIN_PURSE_ITEM, 1);
     if (itemId === COIN_PURSE_ITEM) {
-      giveReward(player, COINS_ITEM, PURSE_COINS); // Ours: with no room they fall at the player's feet
+      // Ours: with no room they fall at the player's feet, and a purse taken again for a lost one holds them too.
+      giveReward(player, COINS_ITEM, PURSE_COINS);
       showItem(player, COINS_PICTURE, "You open the coin purse and find a few coins inside.", PURSE_OPEN_SOUND);
-    } else player.sendMessage("You empty the sand from the coin purse.");
+    } else showItem(player, EMPTY_COIN_PURSE_ITEM, "You empty the sand from the coin purse."); // the Wiki's box
     if (quest.getStage(player) === STAGE_UPSTAIRS) {
       setStage(player, STAGE_PURSE_OPEN);
       ensureSafehouseTopObjects(player);
@@ -2689,8 +2706,12 @@ module.exports = function registerTheFinalDawnQuest(api) {
       if (stage < STAGE_VIBIA || stage > STAGE_TRAVEL) return;
       event.handled = true;
       if (stage === STAGE_VIBIA) {
-        setStage(player, STAGE_WINDOW);
-        showStatement(player, "You manage to force open the window cover. Inside the room you see a dog roaming around.");
+        // 3128 ticks 973-974, 1162 ticks 8551-8552.
+        player.getPacketSender().sendSoundEffect(WINDOW_FORCE_SOUND, 1, 10);
+        gesture(player, WINDOW_FORCE_ANIM, () => quest.getStage(player) === STAGE_VIBIA, () => {
+          setStage(player, STAGE_WINDOW);
+          showStatement(player, "You manage to force open the window cover. Inside the room you see a dog roaming around.");
+        });
       } else {
         // The window is the only way in from the street, so it stays one for a player who left the house.
         if (stage === STAGE_WINDOW) setStage(player, STAGE_HOME);

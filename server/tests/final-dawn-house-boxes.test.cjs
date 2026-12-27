@@ -45,6 +45,8 @@ function box(f) {
   return { kind: line.who, item: item?.args[1] ?? null, text: line.text,
     sounds: sent.filter((call) => call.name === "sendSoundEffect").map((call) => call.args[0]) };
 }
+const soundsOf = (f) => f.calls.filter((call) => call.name === "sendSoundEffect").map((call) => [call.tick, call.args[0], call.args[2]]);
+const FORCE = { type: "object_option", id: WINDOW, x: 1652, y: 3093, clickType: 1 };
 const item = (id, text, ...sounds) => ({ kind: "ItemStatementDialogue", item: id, text, sounds });
 const statement = (text) => ({ kind: "StatementDialogue", item: null, text, sounds: [] });
 /** One box: Continue closes it, and its words were not also sent as a game message. */
@@ -59,13 +61,28 @@ async function shows(f, packet, expected) {
   for (let i = 0; i < 15 && !h.shown(f); i++) h.tick(f);
   await only(f, expected);
 }
+const emptyPurse = (f) => ({ type: "inventory_action", itemId: SANDY_PURSE, slot: slotOf(f, SANDY_PURSE), widgetId: 149 << 16, option: "Empty" });
 const openPurse = (f) => ({ type: "inventory_action", itemId: PURSE, slot: slotOf(f, PURSE), widgetId: 149 << 16, option: "Open" });
 const useOnObject = (f, id, objectId, [x, y]) => ({ type: "item_on_object", itemId: id, slot: slotOf(f, id), widgetId: 149 << 16, objectId, x, y });
 
 test("the window's cover is forced open in a message box", async (t) => {
   const f = actor(t, 14, STREET);
-  await shows(f, { type: "object_option", id: WINDOW, x: 1652, y: 3093, clickType: 1 }, statement(FORCED));
+  await shows(f, FORCE, statement(FORCED));
   assert.equal(h.stage(f), 15);
+  // The arm and its sound (10 client cycles late) come a tick before the box (3128 ticks 973-974).
+  const shown = f.said.at(-1).tick;
+  assert.deepEqual(f.animations, [{ tick: shown - 1, id: 3685 }]);
+  assert.deepEqual(soundsOf(f), [[shown - 1, 2097, 10]]);
+});
+
+test("the window stays shut for a player who is gone before the box", async (t) => {
+  const f = actor(t, 14, STREET);
+  await h.dispatch(f, FORCE);
+  for (let i = 0; i < 15 && !f.animations.length; i++) h.tick(f);
+  assert.equal(h.shown(f), null);
+  f.player.moveTo(new h.core.Location(3222, 3218, 0));
+  h.ticks(f, 3);
+  assert.deepEqual([h.shown(f), h.stage(f)], [null, 14]);
 });
 
 for (const [treat, id] of [["bones", BONES], ["big bones", BIG_BONES], ["cooked meat", COOKED_MEAT]]) {
@@ -103,6 +120,12 @@ test("with no room the purse's coins fall at the player's feet; with a stack of 
   const stacked = actor(t, 19, TOP, [PURSE, COINS, ...Array(26).fill(LOGS)]);
   await shows(stacked, openPurse(stacked), item(COINS_5, OPEN, 10473));
   assert.equal(has(stacked, COINS), 6);
+});
+
+test("emptying the sandy purse shows the empty one", async (t) => {
+  const f = actor(t, 21, TOP, [SANDY_PURSE]);
+  await shows(f, emptyPurse(f), item(EMPTY_PURSE, "You empty the sand from the coin purse."));
+  assert.deepEqual([has(f, SANDY_PURSE), has(f, EMPTY_PURSE), has(f, COINS)], [0, 1, 0]);
 });
 
 test("the pot and the plant are inspected in message boxes; the sand, the branch and the blackjack in item boxes with their sounds", async (t) => {
@@ -148,6 +171,7 @@ test("searching Janus shows the basement key", async (t) => {
   assert.ok(janus, "Janus lies in the hall");
   await h.talk(f, janus);
   assert.deepEqual(box(f), item(BASEMENT_KEY, "You search Janus and find a key to the basement."));
+  assert.deepEqual(f.animations.slice(-1), [{ tick: f.said.at(-1).tick - 1, id: 827 }], "the player bends down a tick before (3128 ticks 1151-1152)");
   await h.continueLine(f);
   assert.equal(h.shown(f)?.text, "I've found the basement key.");
 });

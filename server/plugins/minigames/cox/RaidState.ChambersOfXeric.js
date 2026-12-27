@@ -403,7 +403,7 @@ class Raid {
     // Another raid may still have to put them outside: that move doesn't take them anywhere else.
     const onWay = leaving.has(player) ? () => true : onTheWay(player);
     // Held still, something else has them: the Ectophial's pour, before its teleport.
-    const coming = () => onWay() && !taken(player) && player.getMovementQueue?.().isMovementBlocked?.() !== true;
+    const coming = () => onWay() && !taken(player) && player.getForceMovement?.() == null && player.getMovementQueue?.().isMovementBlocked?.() !== true;
     if (!this.map) {
       this.build();
       this.firstIn = player;
@@ -802,6 +802,12 @@ class Raid {
 
   // ---------------------------------------------------------------- leaving
 
+  /** Only cancel a task that started on this raid's map. */
+  stopMovement(player) {
+    const start = player.getForceMovement?.()?.getStart();
+    if (start && this.map?.contains?.(start)) player.setForceMovement(null);
+  }
+
   /** Recover items picked up after removal before releasing the place-bound login marker. */
   keepRaidItems(player) {
     if (raidOf(player)) return;
@@ -845,6 +851,7 @@ class Raid {
 
   /** The area noticed a raider leaving (a logout, or a move it didn't make itself). */
   playerLeftArea(player, logout) {
+    this.stopMovement(player);
     if (!this.players.has(player)) {
       // Let go by the raid but not yet moved out (the fade): a logout saves them outside, not on the map.
       if (leaving.delete(player) && logout && this.map?.contains?.(player.getLocation())) player.moveTo(Shared.loc(Shared.OUTSIDE));
@@ -940,9 +947,11 @@ class Raid {
       Shared.fadeMove(player, () => {
         this.keepRaidItems(player);
         movedOut(player);
-        if (this.map?.contains?.(player.getLocation())) this.map.leave(player, false);
-        player.moveTo(Shared.loc(Shared.OUTSIDE));
+        this.stopMovement(player);
         this.hideRaidHud(player);
+        if (!this.map?.contains?.(player.getLocation())) return;
+        this.map.leave(player, false);
+        player.moveTo(Shared.loc(Shared.OUTSIDE));
       });
     }
     for (const room of this.rooms) room.cleanup();

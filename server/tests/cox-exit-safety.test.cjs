@@ -201,3 +201,95 @@ for (const save of [false, true]) {
     }
   });
 }
+
+/** Beside the mountain's entrance, warned, in a party whose raid is not built yet. */
+async function atEntrance(t) {
+  const { party, clients: [leader] } = await cox.party(t, 1, { begin: false });
+  party.raid.destroy("empty");
+  cox.ticks(6);
+  leader.player.setAttribute(cox.Shared.ATTR.WARNED, true);
+  const { MapObjects } = require("../dist/game/entity/impl/object/MapObjects");
+  const door = MapObjects.getObjectsAt(new cox.core.Location(1232, 3573, 0), null).find((found) => found.getId() === cox.Shared.OBJECT.ENTRANCE);
+  cox.place(leader, cox.beside({ map: null }, door));
+  return { party, leader, door };
+}
+
+/** A shove one tile east that lands `ticks` from now. */
+function shove({ player }, ticks = 5) {
+  const { ForceMovement } = require("../dist/game/model/ForceMovement");
+  const { ForceMovementTask } = require("../dist/game/task/impl/ForceMovementTask");
+  const { TaskManager } = require("../dist/game/task/TaskManager");
+  const { Location } = cox.core;
+  TaskManager.submit(new ForceMovementTask(player, ticks, new ForceMovement(player.getLocation().clone(), new Location(1, 0, 0), 0, 150, 1, 819)));
+}
+
+
+test("a pending shove at the mountain entrance lands outside", async (t) => {
+  const { party, leader, door } = await atEntrance(t);
+  await cox.clickObject(leader, door, "Enter");
+  cox.ticks(1);
+  const [x, y, z] = cox.at(leader);
+  shove(leader);
+  cox.ticks(16);
+  assert.deepEqual(cox.at(leader), [x + 1, y, z]);
+  assert.equal(marked(leader), false);
+  assert.ok(!party.raid);
+});
+
+test("a Guardian shove lands in the room but cannot pull a relocated player back", async (t) => {
+  const { raid, clients: [client] } = await cox.party(t, 1, { challenge: true });
+  const room = cox.room(raid, "GUARDIANS");
+  const { player } = client;
+  for (const relocate of [false, true]) {
+    player.moveTo(room.behind[0]);
+    room.knockBack(player, 0);
+    const offset = player.getForceMovement().getEnd();
+    const [x, y, z] = cox.at(client);
+    if (relocate) player.moveTo(new cox.core.Location(3213, 3424, 0));
+    cox.ticks(1);
+    assert.deepEqual(cox.at(client), relocate ? [3213, 3424, 0] : [x + offset.getX(), y + offset.getY(), z]);
+    assert.equal(player.getForceMovement() == null, true);
+  }
+});
+
+test("a forced movement of someone a reload puts out doesn't land either", async (t) => {
+  const { raid: old, party, leader, clients: [, second] } = await asked(t, 2);
+  await answer(leader);
+  cox.ticks(1);
+  shove(second);
+  cox.ticks(16);
+  assertOut(second, party, old, "the other");
+  assert.deepEqual(cox.at(second), [cox.Shared.OUTSIDE.x, cox.Shared.OUTSIDE.y, cox.Shared.OUTSIDE.z]);
+});
+
+
+for (const ticks of [1, 2, 5]) {
+  test(`a ${ticks}-tick raid shove cannot undo relocation before or after ejection`, async (t) => {
+    for (const wait of [0, 1, 2, 3, 4, 8, 9]) {
+      const { leader } = await asked(t);
+      await answer(leader);
+      cox.ticks(wait);
+      // The mountain detour on main has no raid shove during waits 2-4.
+      if (!leader.player.getPrivateArea()?.raid) continue;
+      shove(leader, ticks);
+      leader.player.moveTo(new cox.core.Location(3213, 3424, 0));
+      for (let n = 0; n < 15; n++) {
+        cox.ticks(1);
+        assert.deepEqual(cox.at(leader), [3213, 3424, 0], `wait ${wait}, tick ${n + 1}`);
+      }
+      assert.equal(marked(leader), false);
+    }
+  });
+}
+
+test("a forced movement begun after being moved away lands there", async (t) => {
+  for (const wait of [1, 2]) {
+    const { leader } = await asked(t);
+    await answer(leader);
+    cox.ticks(wait);
+    leader.player.moveTo(new cox.core.Location(3213, 3424, 0));
+    shove(leader);
+    cox.ticks(18);
+    assert.deepEqual([cox.at(leader), marked(leader)], [[3214, 3424, 0], false], `${wait} ticks after the answer`);
+  }
+});

@@ -382,8 +382,13 @@ function showPointsAfterPlay({ player }) {
 
 // A shutdown can save the new location before the ejection fade or area processing runs.
 function onRaidRelocation({ player, location }) {
-  const raid = Raid.leaving.get(player);
-  if (raid?.destroyed && !raid.map.contains(location)) raid.keepRaidItems(player);
+  const leaving = Raid.leaving.get(player);
+  if (!leaving && !player.getForceMovement?.()) return;
+  const raid = leaving ?? Raid.raidOf(player);
+  if (!raid?.map || raid.map.contains(location)) return;
+  if (leaving?.destroyed) leaving.keepRaidItems(player);
+  // Tasks run before area processing. Stop a Guardian push even during an exit fade.
+  raid.stopMovement(player);
 }
 
 module.exports = function registerCoxRaid(api) {

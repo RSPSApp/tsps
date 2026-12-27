@@ -451,6 +451,42 @@ test("crossing the last fork both ways after hole 4 still returns to hole 4", as
   mock.restoreAll();
   assert.deepEqual(await failSqueeze(t, f), HOLE_4_LANDING);
 });
+// Hole 4 is the one hole a player can walk past, so once it was passed it is the last hole passed for every fall in hole
+// 3's section and in the corridor, not only the squeeze out of the corridor (Wiki: "the last hole they passed").
+const CROSSINGS_AFTER_THE_FORK = [
+  ["the squeeze going north", [2595, 9265], (O) => [28764, 2595, 9266, "Squeeze-through"]],
+  ["the gap", [2599, 9261], (O) => [O.GAP_43, 2600, 9261, "Jump-across"]],
+  ["a pillar", [2600, 9261], (O) => [O.PILLAR_64, 2602, 9261, "Jump-on"]],
+];
+for (const [start, at, landing] of [
+  ["hole 4 passed", [2607, 9270, 1], HOLE_4_LANDING],
+  ["hole 3 passed", [2607, 9189, 1], HOLE_3_LANDING],
+  ["no hole recorded", [2589, 9254, 1], HOLE_3_LANDING],
+]) {
+  test(`after the fork with ${start}, a failed crossing returns to hole ${landing === HOLE_4_LANDING ? 4 : 3}`, async (t) => {
+    for (const [name, from, click_] of CROSSINGS_AFTER_THE_FORK) {
+      const f = actor(t, at);
+      f.player.moveTo(new h.core.Location(from[0], from[1], 1));
+      ticks(2);
+      const [id, x, y, action] = click_(h.core.ObjectIdentifiers);
+      const roll = t.mock.method(Math, "random", () => 0.001);
+      await click(f, id, x, y, action, 12);
+      roll.mock.restore();
+      assert.deepEqual(position(f), landing, name);
+    }
+  });
+}
+
+test("back at the entrance the last visit's hole no longer applies", async (t) => {
+  const f = actor(t, [2607, 9270, 1]);
+  assert.equal(f.player.getAttribute(LAST_HOLE), 4);
+  f.player.moveTo(new h.core.Location(2515, 9173, 1)); // the way back to the entrance, also the shortcut's
+  ticks(2);
+  assert.equal(f.player.getAttribute(LAST_HOLE) ?? 0, 0);
+  f.player.moveTo(new h.core.Location(2579, 9194, 1)); // before hole 3's room
+  ticks(2);
+  assert.equal(f.player.getAttribute(LAST_HOLE) ?? 0, 0, "nothing before the room is passed");
+});
 test("both reachable first pillars share the route opposite the final ledge", async (t) => {
   const f = actor(t, [2554, 9257, 1]);
   t.mock.method(Math, "random", () => 0.25);

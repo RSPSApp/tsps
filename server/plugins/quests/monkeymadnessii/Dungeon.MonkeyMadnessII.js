@@ -33,17 +33,25 @@ const CHECKPOINTS = [
 // The upper and lower tunnels have different layouts. Resolve a fall by the
 // section the player is in, including the far side of each checkpoint room.
 // The next hole can be closer across a wall than the one behind the player.
-// Only the last squeeze can fail in the northern corridor. The agility route reaches it from hole 3 and never passes
-// hole 4, shut in behind a web and a rockfall; every way up to that squeeze crosses the northFloor fork. The tank
-// route comes past hole 4, and so does anyone who clears the web and the rockfall. lastHole is the hole passed last (3
-// or 4, 0 when none is recorded); a save from before it, with only northFloor, counts as the agility route.
-function checkpointFor([x, y], route, lastHole = 0) {
-  if (y >= 9268) return CHECKPOINTS[lastHole === 3 || (lastHole !== 4 && route?.northFloor != null) ? 2 : 3];
-  if (y >= 9225 && x < 2567) return CHECKPOINTS[4]; // both approaches to Kruk
-  if (y >= 9196 || (y >= 9188 && x <= 2610)) return CHECKPOINTS[2]; // through the bronze door
+// Section n is the stretch that returns to CHECKPOINTS[n]; they follow the route, so a player who has only walked
+// forward has passed the holes up to the section's own. The one hole a player can walk past is hole 4 (a web and a
+// rockfall close it off), so the saved lastHole (3 or 4, 0 when none is recorded) decides there: after hole 4, every
+// fall in hole 3's section and in the corridor returns to it (Wiki: "the last hole they passed"). A player who walks
+// back to an earlier section is not followed, as no source covers it. A save from before lastHole, with only
+// northFloor, counts as the Agility route in the corridor, where the squeeze out of it can fail.
+function sectionOf([x, y]) {
+  if (y >= 9268) return 3; // northern corridor above the last squeeze
+  if (y >= 9225 && x < 2567) return 4; // both approaches to Kruk
+  if (y >= 9196 || (y >= 9188 && x <= 2610)) return 2; // through the bronze door
   // The two ways into hole 2 are the pad from the south and the swing from the north.
-  if (x >= 2576 || (x >= 2567 && y >= 9166 && y <= 9178)) return CHECKPOINTS[1];
-  return CHECKPOINTS[0];
+  if (x >= 2576 || (x >= 2567 && y >= 9166 && y <= 9178)) return 1;
+  return 0;
+}
+
+function checkpointFor(tile, route, lastHole = 0) {
+  const section = sectionOf(tile);
+  if (section === 3) return CHECKPOINTS[lastHole === 3 || (lastHole !== 4 && route?.northFloor != null) ? 2 : 3];
+  return CHECKPOINTS[section === 2 && lastHole === 4 ? 3 : section];
 }
 
 // Wiki, Monkey Madness II, The Agility Route. The working branch belongs to
@@ -589,10 +597,16 @@ function attach(api, { hasAccess, entry }) {
     }
   }
 
-  /** Standing where a hole is passes it; the last one passed is where a failed squeeze in the northern corridor returns. */
+  /** Standing where hole 3 or hole 4 is passes it; the last one passed is where falls after hole 4 and in the corridor return. */
   function notePassedHole(player, tile) {
     const hole = holeAt(tile);
-    if (hole && player.getAttribute(LAST_HOLE_ATTRIBUTE) !== hole) player.setAttribute(LAST_HOLE_ATTRIBUTE, hole);
+    const last = player.getAttribute(LAST_HOLE_ATTRIBUTE) ?? 0;
+    if (hole) {
+      if (last !== hole) player.setAttribute(LAST_HOLE_ATTRIBUTE, hole);
+    } else if (last && sectionOf(tile) < 2) {
+      // Back at the entrance, or returned to it by the shortcut: the last visit's hole no longer applies.
+      player.setAttribute(LAST_HOLE_ATTRIBUTE, 0);
+    }
   }
 
   class KruksDungeon extends Area {

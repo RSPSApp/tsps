@@ -318,3 +318,44 @@ test("a line pattern in skipLines removes it, and an order naming a removed line
   assert.equal(chatter.order, null);
   assert.equal(entryFor({ lines: [{ text: "Guards! Guards!", weight: 1 }], gap: [1, 2, 3, 4, 5] }), null);
 });
+
+test('a female duck says "Quack?" only with ducklings by her, and one answers "Eep!" two ticks later', (t) => {
+  const id = (name) => core.CacheDefinitions.getNpcId(name), TICKS = 60_000;
+  const quacks = (duck) => duck.said.filter((text) => text === "Quack?").length;
+  for (const [name, at] of [["duckling", [3238, 3237, 0]], ["duck_update_ducklings", [3239, 3238, 0]]]) {
+    reset();
+    const duck = npc(id("duck_female")), young = npc(id(name), { at });
+    const sounds = run(t, [duck, young], 0, TICKS);
+    assert.ok(quacks(duck) > 100, name);
+    assert.ok(duck.said.includes("Quack!"));
+    assert.ok(quacks(duck) - young.said.length <= 1, "each is answered, but for one at the very end");
+    assert.ok(young.said.every((text) => text === "Eep!"));
+    const eep = sounds.find((sound) => sound.soundId === 412);
+    assert.deepEqual([eep.x, eep.y, eep.radius], [at[0], at[1], 5]);
+  }
+  for (const others of [[], [npc(id("duckling"), { at: [3243, 3237, 0] })], [npc(id("duckling"), { at: [3237, 3237, 1] })]]) {
+    reset();
+    const duck = npc(id("duck_female"));
+    run(t, [duck, ...others], 0, TICKS);
+    assert.ok(duck.said.length > 100);
+    assert.equal(quacks(duck), 0, "none by her");
+    assert.ok(others.every((other) => other.said.length === 0));
+  }
+});
+
+test("a duckling answers on the second tick after, and not once it is gone", (t) => {
+  const id = (name) => core.CacheDefinitions.getNpcId(name);
+  for (const gone of [false, true]) {
+    reset();
+    const duck = npc(id("duck_female")), young = npc(id("duckling"), { at: [3238, 3237, 0] });
+    let now = 0;
+    run(t, [duck, young], 0, -1);
+    while (duck.said.at(-1) !== "Quack?") tick(now++);
+    const before = young.said.length;
+    tick(now);
+    assert.equal(young.said.length, before);
+    if (gone) young.registered = false;
+    tick(now + 1);
+    assert.equal(young.said.length, before + (gone ? 0 : 1));
+  }
+});

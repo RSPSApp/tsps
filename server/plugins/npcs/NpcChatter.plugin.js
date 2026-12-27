@@ -17,6 +17,9 @@
  *
  * Its `shownAs` gives a multi-NPC of the world (Sheep Herder's 6179-6182) the lines of the form players see.
  *
+ * Its `companions` are NPCs with lines only for others beside them: a female duck says "Quack?" with ducklings
+ * `within` 5 tiles, and one of them says "Eep!" 2 ticks later; without any she speaks as the `alone` NPC does.
+ *
  * Only NPCs in an active region (one a real player is near) are scheduled: every DISCOVER_TICKS
  * the server's active NPCs are scanned for chatter NPCs, and each one found keeps its own next
  * tick. A new NPC's first line comes at a random point of one gap, so a field of sheep does not
@@ -50,6 +53,10 @@ const live = new Set();
  * and the phrase it is in the middle of with the next fragment's place.
  */
 const schedule = new WeakMap();
+/** Npc id -> { ids, within, alone, answers }: an NPC whose lines depend on others beside it (`companions`). */
+const companionsById = new Map();
+/** Answers on their way: { due, npc, line }. */
+let answers = [];
 let nextDiscover = 0;
 let random = Math.random;
 
@@ -131,6 +138,11 @@ function load(definitions) {
     const chatter = chatterById.get(core.CacheDefinitions.getNpcId(shown));
     if (chatter) chatterById.set(core.CacheDefinitions.getNpcId(world), chatter);
   }
+  companionsById.clear();
+  for (const [name, { names, alone, ...rule }] of Object.entries(SKIP.companions)) {
+    const ids = new Set(names.map((companion) => core.CacheDefinitions.getNpcId(companion)));
+    companionsById.set(core.CacheDefinitions.getNpcId(name), { ...rule, ids, alone: core.CacheDefinitions.getNpcId(alone) });
+  }
   if (missing > 0) console.warn(`[NpcChatter] ${missing} NPCs from ${DATA_FILE} are not in the cache`);
 }
 
@@ -209,6 +221,26 @@ function discover(now) {
   }
 }
 
+/** The nearest of the NPC's companions within `within` tiles, or null. */
+function companionOf(npc, rule, within) {
+  let nearest = null, best = within + 1;
+  for (const other of core.World.getActiveNpcsForUpdate()) {
+    if (!other || !rule.ids.has(other.getId()) || busy(other)) continue;
+    const at = other.getLocation(), from = npc.getLocation();
+    if (at.getZ() !== from.getZ()) continue;
+    const distance = Math.max(Math.abs(at.getX() - from.getX()), Math.abs(at.getY() - from.getY()));
+    if (distance < best) [nearest, best] = [other, distance];
+  }
+  return nearest;
+}
+
+function sayAnswers(now) {
+  if (answers.length === 0) return;
+  const due = answers.filter((answer) => now >= answer.due);
+  answers = answers.filter((answer) => now < answer.due);
+  for (const { npc, line } of due) if (npc.isRegistered() && !busy(npc)) say(npc, line);
+}
+
 function isPlayer(mobile) {
   return mobile?.isPlayer?.() === true;
 }
@@ -246,8 +278,9 @@ function tick(now) {
     nextDiscover = now + DISCOVER_TICKS;
     discover(now);
   }
+  sayAnswers(now);
   for (const npc of live) {
-    const chatter = chatterById.get(npc.getId());
+    let chatter = chatterById.get(npc.getId());
     if (!chatter || !npc.isRegistered() || !core.World.isLocationActive(npc.getLocation())) {
       live.delete(npc);
       schedule.delete(npc);
@@ -259,7 +292,12 @@ function tick(now) {
       state.next = now + BUSY_RETRY_TICKS;
       continue;
     }
-    say(npc, pickLine(chatter, state));
+    const rule = companionsById.get(npc.getId());
+    if (rule && !companionOf(npc, rule, rule.within)) chatter = chatterById.get(rule.alone) ?? chatter;
+    const line = pickLine(chatter, state), answer = rule?.answers[line.text];
+    say(npc, line);
+    const answering = answer && companionOf(npc, rule, answer.within);
+    if (answering) answers.push({ due: now + answer.ticks, npc: answering, line: answer });
     state.next = now + sampleGap(state.phrase ? chatter.phraseGap : chatter.gap);
   }
 }
@@ -270,6 +308,7 @@ function setRandom(fn) {
 
 function reset() {
   live.clear();
+  answers = [];
   nextDiscover = 0;
 }
 

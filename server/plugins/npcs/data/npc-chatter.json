@@ -6,6 +6,12 @@
     "plaguesheep_3": "herder_plaguesheep_3",
     "plaguesheep_4": "herder_plaguesheep_4"
   },
+  "companions": {
+    "duck_female": {
+      "names": ["duckling", "duck_update_ducklings"], "within": 5, "alone": "duck",
+      "answers": { "Quack?": { "text": "Eep!", "sound": { "id": 412, "range": 5 }, "within": 2, "ticks": 2 } }
+    }
+  },
   "skipNpcs": {
     "bosses and their summons": [
       "araxxor", "cerberus_spectre_magic", "cerberus_spectre_melee", "cerberus_spectre_ranged", "cowboss",

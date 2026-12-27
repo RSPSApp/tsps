@@ -16,6 +16,10 @@ collected, about 1,200 NPCs in all, then narrowed to the lines an NPC says unpro
   (71-233); GE experts about 295 (208-390); town criers about 39 (21-57); ToB orators 7-8,
   almost fixed.
 - **Some NPCs keep a cycle.** The five GE experts say their five lines in a fixed order.
+- **Some lines need company.** A female duck says "Quack?" with ducklings by her: 507 of 522 in 330 recordings
+  had one within 5 tiles. Two ticks later one duckling, mostly right beside her, says "Eep!" with area sound 412
+  (range 5), after 424 of the 522. Without ducklings she is only heard to say "Quack!", about as often as the male duck. `companions`
+  in `plugins/npcs/data/npc-chatter.json` holds this.
 - **Lines come with an animation or a sound.** A duck's quack plays area sound 413 (range 5),
   a sheep's 2053, a cow's or calf's 3044 (range 10) with animation 5854. The animation and sound
   together are the line's gesture, copied when it comes with 80% of the line's sightings.

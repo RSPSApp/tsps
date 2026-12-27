@@ -337,7 +337,8 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
     const stage = quest.getStage(player);
     if (PHILEAS_NPC_IDS.has(npcId)) {
       if (stage <= 0) return "getting-started-talking-to-phileas";
-      if (stage === STAGE_STARTED) return "getting-started-talking-to-phileas-talking-to-phileas-again";
+      // Until the writing is found he has sent nobody to Lord Shayzien, so Pagida's offer (STAGE_PRISON) changes nothing.
+      if (stage < STAGE_SKELETON_FOUND) return "getting-started-talking-to-phileas-talking-to-phileas-again";
       if (stage === STAGE_SKELETON_FOUND) return "another-expedition-talking-to-phileas";
       // No post-quest variant exists: he is gone after stage 15, but a lingering
       // copy replays the last quest repeat rather than inventing words.

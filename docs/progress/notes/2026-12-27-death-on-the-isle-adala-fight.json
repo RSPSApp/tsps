@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Death on the Isle",
+  "note": "2026-12-27, branch fix/death-on-the-isle-performance-rsprox-parity: Adala's fight: her bar at the top follows her hitpoints and clears after her words, Hutza, Pavo, Cozyac and Xocotla step back, two more watchers' lines, and three ticks from her last hitpoint to \"Stop!\" (rsprox.com f56c6e47712843e9a9e87cd26aec2db0 t1936-2016). Ours: no recording leaves or loses the fight; leaving before her words gives no credit. Task statuses unchanged. Not tried in a live client.",
+  "implementedIn": [
+    "server/plugins/quests/quests/DeathOnTheIsle.Quest.js"
+  ]
+}

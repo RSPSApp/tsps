@@ -39,7 +39,7 @@ function harness(name) {
         getArea: () => area, setArea: value => { area = value; }, isRegistered: () => !npc.removed, setPositionToFace: noop,
         performAnimation: noop, showHitsplat: noop, getMovementQueue: () => ({ addSteps: to => { npc.walkingTo = to; } }),
         setNpcTransformationId: id => { npc.transformed = id; }, forceChat: text => { npc.said = text; },
-        getOwner: () => definition.owner, getCombat: () => ({ attack: player => { npc.target = player; }, reset: noop }) };
+        getOwner: () => definition.owner, getCombat: () => ({ attack: player => { npc.target = player; }, reset: noop }), getHitpoints: () => npc.hitpoints ?? 60, getMaxHitpoints: () => 60 };
       npcs.push(npc); return npc;
     }, removeNpc: npc => { npc.removed = true; removed.push(npc); },
   }, { get: (target, key) => target[key] ?? ((...args) => (hooks[key] ??= []).push(args.find(x => typeof x === 'function'))) });
@@ -218,12 +218,14 @@ test('DOTI stage 0 to 50: every captured leg dispatches through the plugin handl
   const watcher = h.npcs.find(npc => npc.id === N.PATZI && !npc.removed && npc.getLocation().getZ() === 2);
   assert.equal(watcher?.getId(), 13844, 'Patzi watches as his spectator form');
   const boss = h.npcs.find(npc => npc.id === N.ADALA_5 && !npc.removed);
-  boss.getHitpoints ??= () => 50;
   const random = Math.random;
   Math.random = () => 0;
   try { h.hooks.onCombatHitResolved[0]({ attacker: p, target: boss }); } finally { Math.random = random; }
   assert.ok(h.npcs.some(npc => npc.said && !npc.removed), 'a spectator calls out on a hit');
-  h.hooks.onNpcDeath[0]({ npcId: N.ADALA_5, killer: p });
+  boss.hitpoints = 1;
+  h.hooks.onCombatHitResolved[0]({ attacker: p, target: boss });
+  assert.equal(h.quest.getStage(p), 30, 'three ticks to her words');
+  h.tick(3);
   assert.equal(h.quest.getStage(p), 32, 'Adala fight won');
   assert.equal(watcher.getId(), N.PATZI, 'the spectators return to their own forms');
   assert.equal(p.varbits.get(11229), 1, 'fight outcome');

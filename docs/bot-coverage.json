@@ -1948,7 +1948,20 @@
       "covers": [
         "Raids/Chambers of Xeric"
       ],
-      "status": "doing"
+      "status": "done",
+      "notes": "A normal raid, a team of five with the expert kit. Every room was cleared in every version (12 rooms, 3 versions, 3 seeds each), and ten seeds of the whole raid passed the bar of eight. Raiders die often, nearly all at the Great Olm: 11 to 51 deaths a raid over ten seeds, which the raid treats as safe. Challenge Mode was not tried. Whoever leads the raid leaves last, since the game puts the others out without a leader.",
+      "plans": [
+        "server/plugins/bots/plans/chambers-of-xeric-team.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs",
+        "server/tests/boss-fighter-chambers.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-27",
+        "result": "chambers-of-xeric-team on the worktree server: all five bots cleared the raid from the lobby to the reward chest, left it, restocked at the bank and went into a second raid together, where they had cleared further rooms when this was written. No script error. An earlier live run won too but stayed at the chest; that was fixed before this one."
+      }
     },
     {
       "id": "theatre-of-blood",

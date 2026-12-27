@@ -85,12 +85,15 @@ function harness(questModule, completedQuests = new Set()) {
       sendString: (text, id) => { strings.set(id, text); return sender; },
       sendCameraMoveTo: (...args) => { cameras.push(['move', ...args]); return sender; },
       sendCameraLookAt: (...args) => { cameras.push(['look', ...args]); return sender; },
+      sendTypedMessage: (type, text) => { messages.push(text); return sender; },
       sendCameraReset: () => { cameras.push(['reset']); return sender; },
     }, { get: (target, key) => target[key] ?? (() => sender) });
     const inventory = {
       getAmount: (id) => items.get(id) ?? 0,
       getFreeSlots: () => 28,
       isFull: () => false,
+      getItems: () => [...items].filter(([, amount]) => amount > 0).map(([id]) => ({ getId: () => id })),
+      deleteAtSlot: (slot, amount) => inventory.deleteNumber(inventory.getItems()[slot].getId(), amount),
       adds: (id, amount = 1) => items.set(id, (items.get(id) ?? 0) + amount),
       deleteNumber: (id, amount = 1) => {
         assert.ok((items.get(id) ?? 0) >= amount, `deleting ${amount} of ${id} with ${items.get(id) ?? 0}`);
@@ -111,7 +114,9 @@ function harness(questModule, completedQuests = new Set()) {
       moveTo: (value) => { location = value; },
       sendMessage: (message) => messages.push(message),
       isRegistered: () => registered,
+      getTeleportSerial: () => 0,
       setRegistered: (value) => { registered = value; },
+      getLocalNpcs: () => [],
       getSkillManager: () => ({ getMaxLevel: () => 99, getCurrentLevel: () => 99, addExperiences: (skill, amount) => xp.push([skill?.getName?.() ?? skill, amount]) }),
     };
     return p;
@@ -126,7 +131,9 @@ function harness(questModule, completedQuests = new Set()) {
     choice: (p, npcId, option) => api.emitCustomEvent('npc-dialogue:choice', { player: p, npcId, option }),
     line: (p, npcId, text) => { const event = { player: p, npcId, text }; api.emitCustomEvent('npc-dialogue:line', event); return event; },
     action: (p, npcId, stepId, kind) => { const event = { player: p, npcId, stepId, kind }; api.emitCustomEvent('npc-dialogue:action', event); return event; },
-    itemOnNpc(p, npcId, itemId) { const event = { player: p, npcId, itemId, target: { getId: () => npcId } }; for (const fn of hooks.onItemOnNpc ?? []) fn(event); return event; },
+    /** Lines as they are shown: what each brings happens then. */
+    show(p, npcId, ...texts) { for (const text of texts) this.line(p, npcId, text).before?.(); },
+    itemOnNpc(p, npcId, itemId) { const slot = p.getInventory().getItems().findIndex((item) => item.getId() === itemId); const event = { player: p, npcId, itemId, slot, target: { getId: () => npcId } }; for (const fn of hooks.onItemOnNpc ?? []) fn(event); return event; },
     itemOnItem(p, usedItemId, usedWithItemId) { const event = { player: p, usedItemId, usedWithItemId }; for (const fn of hooks.onItemOnItem ?? []) fn(event); return event; },
     itemOnObject(p, itemId, objectId) { const event = { player: p, itemId, objectId }; for (const fn of hooks.onItemOnObject ?? []) fn(event); return event; },
     object(p, objectId) { const event = { player: p, objectId, clickType: 1 }; for (const fn of hooks.onObjectInteraction ?? []) fn(event); return event; },
@@ -219,8 +226,9 @@ test('Throne of Miscellania: start gate, courtship varbits and emote gates', () 
 
   completeThronePrerequisites(done);
   h.emit('npc-dialogue:hook', { player: p, npcId: N.KING_VARGAS, hook: 'quest:throne-of-miscellania:start' });
-  assert.equal(h.quest.getStage(p), 10);
+  assert.equal(h.quest.getStage(p), 0, 'the heir starts it');
   h.choice(p, N.KING_VARGAS, "I want to earn Prince Brand's approval.");
+  assert.equal(h.quest.getStage(p), 10);
   assert.equal(p.varbits.get(14607), 1);
   assert.match(h.variant(5447, p).variant, /getting-started-talking-to-advisor-ghrim-after-starting-the-quest$/,
     'the resolved content id 5447 reaches the Throne selector');
@@ -281,7 +289,6 @@ test('Throne of Miscellania: start gate, courtship varbits and emote gates', () 
   assert.equal(p.items.get(I.GOLD_RING), 0);
   assert.equal(p.varbits.get(14606), 1);
   assert.equal(p.varbits.get(73), 40);
-  assert.equal(h.quest.getStage(p), 20);
 
   // Relog keeps courtship, affection and trust.
   h.hooks.onPlayerLogin[0]({ player: p });
@@ -299,29 +306,30 @@ test('Throne of Miscellania: Astrid uses the dance and bow, and switching heirs 
   h.emit('npc-dialogue:hook', { player: p, npcId: N.KING_VARGAS, hook: 'quest:throne-of-miscellania:start' });
   h.choice(p, N.KING_VARGAS, "I want to earn Princess Astrid's approval.");
   assert.equal(p.varbits.get(14607), 0);
-  h.variant(N.PRINCESS_ASTRID, p);
-  for (const answer of ['Archery is a noble art!', "He's been very helpful.", 'Hahahaha!']) h.choice(p, N.PRINCESS_ASTRID, answer);
+  h.show(p, N.PRINCESS_ASTRID, 'That is true. However, I am willing to give you a chance; if you impress me enough, I will consider trusting you as our regent.',
+    "I'm so glad you agree!", 'Yes, my father made a wise decision when he chose him to be his advisor.', "How do you know I wouldn't hit you as well?");
   p.items.set(I.ASSORTED_FLOWERS, 1);
   h.itemOnNpc(p, N.PRINCESS_ASTRID, I.ASSORTED_FLOWERS);
+  h.show(p, N.PRINCESS_ASTRID, "Thank you! They're lovely!");
   p.moveTo(new core.Location(2502, 3867, 1));
   h.emit('player:emote', { player: p, slot: 20 });
   assert.equal(p.varbits.get(96), 0, 'the clap is Brand only');
   h.emit('player:emote', { player: p, slot: 12 });
   assert.equal(p.varbits.get(96), 1);
-  h.variant(N.PRINCESS_ASTRID, p);
-  for (const answer of ['That sounds like a good idea.', 'What happened next?', "I'm quite fond of it myself."]) h.choice(p, N.PRINCESS_ASTRID, answer);
+  h.show(p, N.PRINCESS_ASTRID, 'Very well, Princess.', 'Thank you.', 'He realised that neither of us have an army.', "It's good to know someone who shares my interests.");
   p.items.set(I.SHORTBOW, 1);
   h.itemOnNpc(p, N.PRINCESS_ASTRID, I.SHORTBOW);
+  h.show(p, N.PRINCESS_ASTRID, "Thank you! It's lovely!");
   assert.equal(p.varbits.get(95), 1);
   assert.equal(p.items.get(I.SHORTBOW), 0);
-  h.variant(N.PRINCESS_ASTRID, p);
-  for (const answer of ["It's a lovely little country.", 'And what a great bard he makes!', "I suppose you don't have much opportunity to."]) h.choice(p, N.PRINCESS_ASTRID, answer);
+  h.show(p, N.PRINCESS_ASTRID, 'Not yet, my dear; let us just say you have made it onto the shortlist.',
+    "I'm glad you like it.", 'Haha! Oh yes, quite the bard, he is.', 'Exactly! Perhaps you could take me with you sometime, dear.');
   assert.deepEqual([p.varbits.get(91), p.varbits.get(92), p.varbits.get(93)].map(Boolean), [true, true, true]);
   h.emit('player:emote', { player: p, slot: 17 });
   p.items.set(I.GOLD_RING, 1);
   h.itemOnNpc(p, N.PRINCESS_ASTRID, I.GOLD_RING);
   h.action(p, N.PRINCESS_ASTRID, 'H2ri6u', 'message');
-  assert.equal(h.quest.getStage(p), 20);
+  assert.equal(p.varbits.get(14606), 1);
 
   // Changing heirs after trust keeps the quest stage but resets courtship.
   h.choice(p, N.KING_VARGAS, "I want to earn Prince Brand's approval instead.");
@@ -343,25 +351,21 @@ test('Throne of Miscellania: anthem, treaty, giant pen, support and one completi
   const h = harness(throne(), new Set(['fremennik_trials', 'heroes_quest'])), p = h.player();
   h.quest.setStage(p, 20);
   assert.match(h.variant(N.QUEEN_SIGRID, p).variant, /talking-to-queen-sigrid$/);
-  assert.equal(h.quest.getStage(p), 30);
   h.action(p, N.KING_VARGAS, 'hYN_8p');
-  assert.equal(h.quest.getStage(p), 40);
   assert.match(h.variant(N.QUEEN_SIGRID, p).variant, /after-king-vargas-asks-to-change-the-anthem$/);
-  assert.equal(h.quest.getStage(p), 50);
 
   assert.match(h.variant(N.PRINCE_BRAND, p).variant, /to-ask-for-a-new-anthem$/);
   h.line(p, N.PRINCE_BRAND, "Here's a copy, you can keep it.");
   assert.equal(p.items.get(I.AWFUL_ANTHEM), 1);
-  h.line(p, N.ADVISOR_GHRIM, 'There you go');
-  assert.equal(p.items.get(I.AWFUL_ANTHEM), 0);
-  assert.equal(p.items.get(I.GOOD_ANTHEM), 1);
-  assert.equal(h.quest.getStage(p), 60);
+  assert.match(h.variant(N.ADVISOR_GHRIM, p).variant, /with-the-awful-anthem$/);
+  // The corrected anthem and the treaty come as a real talk closes: throne-of-miscellania-capture.test.cjs.
+  p.items.set(I.AWFUL_ANTHEM, 0);
+  p.items.set(I.GOOD_ANTHEM, 1);
+  h.quest.setStage(p, 60);
 
   assert.match(h.variant(N.QUEEN_SIGRID, p).variant, /with-the-good-anthem$/);
-  h.line(p, N.QUEEN_SIGRID, 'Here is a treaty declaring');
-  assert.equal(p.items.get(I.GOOD_ANTHEM), 0);
-  assert.equal(p.items.get(I.TREATY), 1);
-  assert.equal(h.quest.getStage(p), 70);
+  p.items.set(I.GOOD_ANTHEM, 0);
+  h.quest.setStage(p, 70);
 
   // A lost treaty can be replaced; one copy at a time.
   p.items.set(I.TREATY, 0);
@@ -375,13 +379,14 @@ test('Throne of Miscellania: anthem, treaty, giant pen, support and one completi
   h.line(p, N.DERRIK, 'One giant pen nib');
   assert.equal(p.items.get(I.GIANT_NIB) ?? 0, 0, 'no iron bar, no nib');
   p.items.set(I.IRON_BAR, 1);
-  h.line(p, N.DERRIK, 'One giant pen nib');
+  h.show(p, N.DERRIK, 'One giant pen nib');
   assert.equal(p.items.get(I.IRON_BAR), 0);
   assert.equal(p.items.get(I.GIANT_NIB), 1);
   p.items.set(I.LOGS, 1);
   h.itemOnItem(p, I.GIANT_NIB, I.LOGS);
   assert.equal(p.items.get(I.GIANT_PEN), 1);
   assert.match(h.variant(N.KING_VARGAS, p).variant, /after-getting-the-giant-pen$/);
+  h.show(p, N.KING_VARGAS, 'Excellent! And now, with a flourish, I sign the end of the rivalry between our two proud kingdoms!');
   assert.equal(p.items.get(I.GIANT_PEN), 0);
   assert.equal(h.quest.getStage(p), 90);
 
@@ -750,7 +755,8 @@ test('Royal Trouble death and lost-item paths recover the boss and the prop', ()
   assert.equal(p.items.get(I.MINING_PROP), 1, 'Donal returns a lost prop');
 });
 
-test('Throne of Miscellania: a lobster catch beside Frodi is handed in automatically', () => {
+test('Throne of Miscellania: a lobster catch beside Frodi is handed in automatically', (t) => {
+  t.mock.method(Math, 'random', () => 0);
   const done = new Set(); completeThronePrerequisites(done);
   const h = harness(throne(), done), p = h.player();
   h.quest.setStage(p, 90);

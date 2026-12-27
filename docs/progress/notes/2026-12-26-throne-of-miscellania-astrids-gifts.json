@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Throne of Miscellania",
+  "note": "2026-12-26, branch fix/throne-of-miscellania-rsprox-parity: the flowers, the bow and the ring leave the slot they were offered from as Princess Astrid thanks the player, with \"You give Princess Astrid the flowers.\" and its like, and \"No\" keeps them (rsprox.com recording f239706f20b8484bb5f80e85bd0a026c (rev 243, normal world 459, 2026-12-20), ticks 824, 951 and 1068). Prince Brand's gifts are unrecorded and unchanged. Verified by server/tests/throne-of-miscellania-capture.test.cjs."
+}

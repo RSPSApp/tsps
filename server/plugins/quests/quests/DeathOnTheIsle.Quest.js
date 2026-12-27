@@ -1503,8 +1503,8 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
 
   /**
    * Puts every held item back in its own slot. Ours: live's exact space rule is not captured; the
-   * hold stays whole while anything occupies a slot a held item needs (1106 tick 6955: an item in
-   * slot 0 kept a 26-item hold with 27 slots free).
+   * hold stays whole while anything occupies a slot a held item needs (1106 tick 6955: coins in
+   * slot 2, where the held teleport crystal goes, kept a 26-item hold with 27 slots free).
    */
   function restoreHeldGear(player) {
     const held = player.getAttribute(GEAR_ATTRIBUTE);

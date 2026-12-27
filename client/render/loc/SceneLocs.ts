@@ -587,7 +587,7 @@ export function getSceneLocs(
             }
 
             const originalLevel = sourceTile.originalLevel ?? renderLevel;
-            const visibleFromBelow = originalLevel > 0 && isVisibleFromBelow(scene, sourceTile, tileX, tileY);
+            const visibleFromBelow = isVisibleFromBelow(scene, sourceTile, tileX, tileY);
 
             for (const loc of startLocList) {
                 const locModelType = loc.flags & 0x3f;

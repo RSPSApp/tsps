@@ -123,7 +123,7 @@ test("scenery and roofs that show from below are never hidden; the rest hide as 
             const scenery = [0, 1, 2, 3].map((plane) => visible(plane) ? 0 : bridge ? Math.max(0, plane - 1) : plane);
             assert.deepEqual(sceneryPlanes(flags, LocModelType.NORMAL), scenery, `flags ${flags}, scenery`);
             // Ours: a roof on the two lowest planes hides one plane higher, and a bridge does not lower it.
-            const roofs = [0, 1, 2, 3].map((plane) => visible(plane) && plane > 0 ? 0 : plane <= 1 ? plane + 1 : plane);
+            const roofs = [0, 1, 2, 3].map((plane) => visible(plane) ? 0 : plane <= 1 ? plane + 1 : plane);
             assert.deepEqual(sceneryPlanes(flags, LocModelType.ROOF_SLOPED), roofs, `flags ${flags}, roofs`);
         }
     }

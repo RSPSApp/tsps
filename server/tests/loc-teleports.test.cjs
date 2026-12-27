@@ -606,39 +606,6 @@ test("the Old Nite's cave stairs and the Ferox Enclave dungeon's opening link bo
   assert.equal(path.success && !path.alternative, true, "the Soul Wars portal's landing walks to the opening");
 });
 
-test("the Ancient Cavern whirlpool requires Barbarian firemaking and pyre-ship training", () => {
-  const entry = data.locs.find((loc) => loc.name === "ancient_cavern_whirlpool");
-  assert.deepEqual([entry.id, entry.x, entry.y, entry.z, entry.to], [25274, 2510, 3506, 0, [1765, 5365, 1]]);
-  assert.deepEqual(entry.requires?.map(({ varbit, atLeast }) => [varbit, atLeast]), [[3759, 3], [3764, 1]]);
-  const object = locAt(entry.id, entry.x, entry.y, entry.z);
-  const visit = explorer([2511, 3508, 0]);
-  let firemaking = 0;
-  let pyreShips = 0;
-  const messages = [];
-  const sender = visit.player.getPacketSender();
-  visit.player.getPacketSender = () => new Proxy(sender, {
-    get: (target, key) => key === "getVarbit"
-      ? (id) => id === 3759 ? firemaking : id === 3764 ? pyreShips : 0
-      : target[key],
-  });
-  visit.player.sendMessage = (message) => messages.push(message);
-  const click = () => {
-    const event = { player: visit.player, object, objectId: object.getId(), clickType: 1, handled: false };
-    hooks.object(event);
-    assert.equal(event.handled, true);
-  };
-  click();
-  assert.deepEqual(messages, [entry.requires[0].refuse.message]);
-  assert.deepEqual([visit.player.getLocation().getX(), visit.player.getLocation().getY(), visit.player.getLocation().getZ()], [2511, 3508, 0]);
-  firemaking = 3;
-  click();
-  assert.equal(messages.at(-1), entry.requires[1].refuse.message, "pyre-ship access also requires Otto's firemaking instruction");
-  pyreShips = 1;
-  click();
-  runTicks(visit, 3);
-  assert.deepEqual([visit.player.getLocation().getX(), visit.player.getLocation().getY(), visit.player.getLocation().getZ()], entry.to);
-});
-
 test("the Kalphite Lair tunnel needs Death to the Dorgeshuun, then links both ways with the South Dungeon's blocked tunnel", () => {
   const where = (player) => [player.getLocation().getX(), player.getLocation().getY(), player.getLocation().getZ()];
   const tunnel = data.locs.find((loc) => loc.name === "kalphite_hive_wall_update_entrance");

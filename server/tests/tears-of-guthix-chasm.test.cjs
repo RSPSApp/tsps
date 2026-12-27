@@ -506,6 +506,7 @@ test("a death during the approach keeps its own hold when the creature leaves", 
   const { p } = player(t, "togdeath1", 3231, 9527);
   p.getInventory().adds(LIT_LANTERN, 1);
   const npc = new NPC(LIGHT_CREATURE, new core.Location(3228, 9522, 2));
+  const { sent } = busySent(t, p);
   assert.equal(PM.emitNpcInteraction(npcEvent(p, npc)), true);
   tickTasks(2);
   p.getSkillManager().setCurrentLevels(core.Skill.HITPOINTS, 0);
@@ -513,8 +514,36 @@ test("a death during the approach keeps its own hold when the creature leaves", 
   tickTasks(3);
   assert.equal(npc.isScriptedMovement(), false, "the creature drifts off");
   assert.equal(p.getMovementQueue().isMovementBlocked(), true, "the dying stay put");
+  assert.deepEqual(sent.map(([, value]) => value), [1, 0], "and are no longer busy");
   tickTasks(6);
   assert.equal(p.getMovementQueue().isMovementBlocked(), false, "free at the respawn");
+});
+
+test("a death mid-float takes busy off with the float, before the respawn", (t) => {
+  const { p } = player(t, "togdeath2", 3231, 9527);
+  p.getInventory().adds(LIT_LANTERN, 1);
+  const npc = new NPC(LIGHT_CREATURE, new core.Location(3231, 9526, 2));
+  const { sent, run } = busySent(t, p);
+  assert.equal(PM.emitNpcInteraction(npcEvent(p, npc)), true);
+  run(3 + 8);
+  p.getSkillManager().setCurrentLevels(core.Skill.HITPOINTS, 0);
+  p.appendDeath();
+  run(1);
+  assert.notEqual(p.getLocation().getY(), 3218, "not yet respawned");
+  assert.deepEqual(sent.map(([, value]) => value), [1, 0]);
+});
+
+test("a logout on the way across, in the approach or the float, takes busy off", (t) => {
+  for (const [name, ticks] of [["togbusyout1", 1], ["togbusyout2", 11]]) {
+    const { p } = player(t, name, 3231, 9527);
+    p.getInventory().adds(LIT_LANTERN, 1);
+    const { sent, run } = busySent(t, p);
+    assert.equal(PM.emitNpcInteraction(npcEvent(p, new NPC(LIGHT_CREATURE, new core.Location(3231, 9526, 2)))), true);
+    run(ticks);
+    PM.emitPlayerLogout({ player: p, username: p.getUsername() });
+    // Other plugins' logout handlers send 0 as well.
+    assert.deepEqual([sent[0]?.[1], sent.at(-1)[1]], [1, 0], name);
+  }
 });
 
 test("a logout mid-float saves the player on the far side and frees the creature", (t) => {

@@ -45,8 +45,11 @@ Newest first. One line each, linked to its issue or PR when there is one.
 - **open** The Wiki's Stone bowl page says teleporting or leaving the area with the bowl deletes it. No public
   recording shows it, so it is not built: the player keeps the bowl.
 - **fixed** The player is held, and `busy` (varbit 12393) sent, from the creature's approach to the tick after the landing
-  (242/911949 t19493-19528, 242/912056 t5775-5811); only a death or a teleport breaks the approach off.
-- **open** Live also sends `busy` during Juna's talks and during the mining. Ours does not.
+  (242/911949 t19493-19528, 242/912056 t5775-5811); on the way down, until the screen comes back on the chasm floor
+  (227/552 t14251, 227/1754 t19448). Only a death or a forced move breaks the approach off. Ours, with no recording: a
+  spell or tablet tried while held is refused without a message, and nothing is used up.
+- **open** Live also sends `busy` during Juna's talks, during the mining and from the tick after the menu of ways opens,
+  before the pick (227/552 t14208, 227/1754 t19405). Ours does not.
 
 ## Live captures
 

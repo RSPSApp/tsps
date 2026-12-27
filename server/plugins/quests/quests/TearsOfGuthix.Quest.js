@@ -676,8 +676,9 @@ module.exports = function registerTearsOfGuthixQuest(api) {
       carrier.setScriptedMovement(true);
       carrier.getMovementQueue?.().reset();
     }
-    // A player who dies or teleports before the float is left alone, and the creature drifts off again. Only this hold
-    // is let go: a death's or a teleport's own stays.
+    // A player who dies or is moved before the float is left alone, and the creature drifts off again. Only this hold is
+    // let go: a death's or a teleport's own stays. A teleport they choose is refused while they are held, with nothing
+    // used up (ours: no recording shows one tried).
     const abandon = () => {
       TaskManager.cancelTasks(key);
       crossings.delete(player);
@@ -813,6 +814,7 @@ module.exports = function registerTearsOfGuthixQuest(api) {
         if (!into && taken(player)) {
           player.setForceMovement(null);
           if ((player.getHitpoints?.() ?? 1) <= 0) {
+            if (crossing.carrying) sendBusy(player, false);
             crossing.carrying = false;
             setFloating(player, false);
           }
@@ -833,11 +835,10 @@ module.exports = function registerTearsOfGuthixQuest(api) {
           if (carrier) carrier.telejump(new Location(step[0] - 1, step[1] - 1, z));
         } else if (tick > TOG_CARRY_FIRST_STEP_TICK) {
           player.setForceMovement(null);
-          // Over the drop, still held: the way down takes the player, and frees the creature once they are gone.
+          // Over the drop, still held and busy: the way down takes the player, and frees the creature once they are gone.
           if (into) {
             this.stop();
             crossings.delete(player);
-            sendBusy(player, false);
             api.emitCustomEvent("tears-of-guthix:chasm-drop", {
               player, exit: crossing.start, release: () => { if (carrier) releaseCreature(carrier, false); },
             });
@@ -1056,6 +1057,7 @@ module.exports = function registerTearsOfGuthixQuest(api) {
     TaskManager.cancelTasks(crossing.key);
     player.setForceMovement(null);
     player.getMovementQueue().setBlockMovement(false);
+    sendBusy(player, false);
     if (crossing.carrier) releaseCreature(crossing.carrier, false);
     // One the respawn or something else has moved off the float stays where they are.
     if (crossing.at && player.getLocation().equals(crossing.at)) player.setLocation(crossing.into ? crossing.start.clone() : new Location(...crossing.destination));

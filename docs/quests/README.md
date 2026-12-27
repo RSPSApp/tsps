@@ -152,7 +152,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Sleeping Giants](sleeping-giants/README.md) | 🔁 needs recheck | 2026-11-30 | agent | claude-sonnet-5-5 | 3 |
 | [Song of the Elves](song-of-the-elves/README.md) | untested |  |  |  |  |
 | [Spirits of the Elid](spirits-of-the-elid/README.md) | untested |  |  |  |  |
-| [Swan Song](swan-song/README.md) | 🔄 in progress |  | agent | claude-opus-5-6 | 5 |
+| [Swan Song](swan-song/README.md) | 🔄 in progress |  | agent | claude-opus-5-6 | 7 |
 | [Tai Bwo Wannai Trio](tai-bwo-wannai-trio/README.md) | 🔁 needs recheck | 2026-11-17 | agent | claude-opus-5-5 |  |
 | [Tale of the Righteous](tale-of-the-righteous/README.md) | untested |  |  |  |  |
 | [Tears of Guthix](tears-of-guthix/README.md) | untested |  |  |  | 1 |

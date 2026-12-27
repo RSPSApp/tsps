@@ -371,5 +371,32 @@
     ["Kovac","Why want that?",554],
     ["player","I don't think I'm really feeling it at the moment.",610],
     ["Kovac","That okay, Kovac will give reward even if sword bad.<br>Maybe you put in storage for working later, but Kovac<br>no scrap swords.",590]
+  ] },
+  "the crucible full, on to the mould": { "recording": "leagues-v 96", "ticks": [10417,10430], "lines": [
+    ["player","Right, that's the crucible full. Can I make the sword<br>yet?",555],
+    ["Kovac","No, not yet...<br> ",589],
+    ["Kovac","No, not yet...<br>Kovac think we need to set up a mould.",589],
+    ["player","What's a mould used for?",554],
+    ["Kovac","Hmm...<br> <br> ",590],
+    ["Kovac","Hmm...<br>Kovac think mould will determine the type of sword to<br>be made.",590],
+    ["Kovac","Remember, we need a <col=ef1020>Flat Broad</col> sword.",588],
+    ["player","Okay, so how do I go about setting up a mould?",554],
+    ["Kovac","Kovac remember being told a sword is made from three<br>parts...<br> ",590],
+    ["Kovac","Kovac remember being told a sword is made from three<br>parts...<br>a forte, a blade and a tip.",590],
+    ["Kovac","Use mould jig behind you...<br> ",589],
+    ["Kovac","Use mould jig behind you...<br>You can select part for each selecti... section.",589],
+    ["Kovac","Each mould part is differing...<br> <br> ",590],
+    ["Kovac","Each mould part is differing...<br>They will suit different commissions better...<br> ",590],
+    ["Kovac","Each mould part is differing...<br>They will suit different commissions better...<br>Look for parts that match commission.",590],
+    ["player","Right... I think I'm with you.",554],
+    ["Kovac","Look at mould jig...<br> <br> ",590],
+    ["Kovac","Look at mould jig...<br>If you are still confused...<br> ",590],
+    ["Kovac","Look at mould jig...<br>If you are still confused...<br>come back to me.",590]
+  ] },
+  "the hand-in, Obor already killed": { "recording": "leagues-v 96", "ticks": [10850,10852], "lines": [
+    ["player","Obor? He's just going to use it to kill me!",571],
+    ["Kovac","Obor good friend. Kovac know he only attack if you<br>trespass his cave...<br> ",590],
+    ["Kovac","Obor good friend. Kovac know he only attack if you<br>trespass his cave...<br>Maybe you should have some manners and knock first.",590],
+    ["player","Well, you're not wrong there... I normally just let<br>myself in.",576]
   ] }
 }

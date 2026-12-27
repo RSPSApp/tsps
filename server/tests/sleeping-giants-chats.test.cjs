@@ -98,7 +98,7 @@ const TALKS = {
     const lines = await talk(inside(t, CRUCIBLE_FULL, { bits: REPAIRED | BRIEFED, tutorial: 25 }));
     return Object.assign(lines.slice(0, 1), { name: lines.name });
   },
-  // Our transcript has neither "No, not yet..." before these lines nor "Look at mould jig..." after them.
+  "the crucible full, on to the mould": (t) => talk(inside(t, CRUCIBLE_FULL, { bits: REPAIRED | BRIEFED, tutorial: 25 })),
   "what a mould is": async (t) => {
     const lines = await talk(inside(t, CRUCIBLE_FULL, { bits: REPAIRED | BRIEFED, tutorial: 25 }));
     const texts = lines.map(({ text }) => text);
@@ -123,6 +123,13 @@ const TALKS = {
     wearPreform(f, 50);
     return talk(f);
   },
+  "the hand-in, Obor already killed": async (t) => {
+    const f = inside(t, POLISHED, { tutorial: 50 });
+    f.player.setAttribute("giant-lairs:obor-chests-opened", 1);
+    wearPreform(f, 50);
+    const lines = await talk(f), texts = lines.map(({ text }) => text);
+    return Object.assign(lines.slice(texts.indexOf("Obor? He's just going to use it to kill me!"), texts.indexOf("Well, you're not wrong there... I normally just let myself in.") + 1), { name: lines.name });
+  },
 };
 
 /** The chatbox as the client draws it: rows it wraps by itself become breaks, as in the recordings. */
@@ -144,6 +151,15 @@ for (const [scene, reach] of Object.entries(TALKS)) {
     }), lines.map(([speaker, text, head]) => [speaker, drawn(text, speaker, NAME), head]));
   });
 }
+
+// Live's first box of this talk has an extra blank row and head 590 (leagues-v 96 tick 10353); only the finished boxes are matched.
+test("after looting the crate: each of Kovac's two-bit lines is one chatbox, leagues-v 96 ticks 10351-10355", async (t) => {
+  const lines = await talk(inside(t, 4, { bits: REPAIRED | BRIEFED | 32, tutorial: 15 }));
+  assert.deepEqual(lines.filter(({ who }) => who === "Kovac").map(({ raw, head }) => [raw, head]).filter((_, i) => i % 2), [
+    ["You will need to fill the crucible...<br>Add metals, armour or weapon you find to fill it.", 589],
+    ["We stick to bronze and iron for this sword...<br>We keep the first sword simple.", 589],
+  ]);
+});
 
 test("after the quest: a new commission is named with its recorded head, abe1 ticks 4944-4950", async (t) => {
   const lines = await talk(inside(t, COMPLETE), ["Can I get a new commission?"]);

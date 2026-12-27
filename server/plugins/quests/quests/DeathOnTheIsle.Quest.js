@@ -1501,15 +1501,29 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
     player.sendMessage("You can claim them back by speaking to the Head Butler again.");
   }
 
+  /** Stackable or noted: a second copy would sit in its own stack instead of merging. */
+  function stacks(id) {
+    const definition = new Item(id).getDefinition();
+    return definition.isStackable() || definition.isNoted();
+  }
+
   /**
    * Puts every held item back in its own slot. Ours: live's exact space rule is not captured; the
    * hold stays whole while anything occupies a slot a held item needs (1106 tick 6955: coins in
-   * slot 2, where the held teleport crystal goes, kept a 26-item hold with 27 slots free).
+   * slot 2, where the held teleport crystal goes, kept a 26-item hold with 27 slots free). It also
+   * stays whole when a stackable the player carries would end up as a second stack of a held one
+   * (in 1106 both the hold and the pack had coins), or when a two-handed weapon would end up worn
+   * with a shield.
    */
   function restoreHeldGear(player) {
     const held = player.getAttribute(GEAR_ATTRIBUTE);
+    if (!held) return true;
     const pairs = [[player.getInventory(), held.inventory], [player.getEquipment(), held.equipment]];
     if (pairs.some(([container, saved]) => saved.some(([id], slot) => id > 0 && container.getItems()[slot]?.getId?.() > 0))) return false;
+    if (pairs.some(([container, saved]) => saved.some(([id]) => id > 0 && stacks(id) && container.getItems().some(item => item?.getId?.() === id)))) return false;
+    const worn = slot => held.equipment[slot]?.[0] > 0 ? held.equipment[slot][0] : player.getEquipment().getItems()[slot]?.getId?.() ?? -1;
+    const weapon = worn(Equipment.WEAPON_SLOT);
+    if (weapon > 0 && worn(Equipment.SHIELD_SLOT) > 0 && new Item(weapon).getDefinition().isDoubleHanded()) return false;
     for (const [container, saved] of pairs) {
       const items = container.getItems().slice();
       saved.forEach(([id, amount, meta], slot) => { if (id > 0) items[slot] = new Item(id, amount, meta); });

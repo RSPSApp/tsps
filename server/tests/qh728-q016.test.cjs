@@ -299,6 +299,61 @@ test('DOTI case close with a held slot taken: the Head Butler keeps everything u
   assert.equal(p.equipment.getItems()[core.Equipment.BODY_SLOT].getId(), I.BUTLERS_UNIFORM_3);
 });
 
+/** A case close with `held` kept by the Head Butler and the player carrying/wearing `carried`. */
+function closeCaseHolding(held, carried) {
+  const { h, p } = doti();
+  h.quest.setStage(p, 48);
+  const slots = (size, filled) => Array.from({ length: size }, (_, slot) => filled[slot] ?? [-1, 0, null]);
+  p.attrs.set('death-on-the-isle:held-gear', { inventory: slots(28, held.inventory ?? {}), equipment: slots(14, held.equipment ?? {}) });
+  p.varbits.set(14283, 5);
+  for (const [slot, [id, amount]] of Object.entries(carried.inventory ?? {})) p.inventory.setItem(Number(slot), new core.Item(id, amount));
+  for (const [slot, [id, amount]] of Object.entries(carried.equipment ?? {})) p.equipment.setItem(Number(slot), new core.Item(id, amount));
+  h.fade(p, N.NAIATLI, 'wdaiPu', 3);
+  assert.equal(h.quest.getStage(p), 49, 'case closed');
+  return { h, p };
+}
+
+function claim(h, p) {
+  h.npc(p, N.HEAD_BUTLER);
+  p.manager.advance();
+  p.manager.handleOption(1); // Collect your items? Yes.
+}
+
+const KEPT = [
+  'The Head Butler could not return your items to you as you did not have inventory space for them.',
+  'You can claim them back by speaking to the Head Butler again.',
+];
+
+test('DOTI hold: a two-handed weapon never comes back worn with a shield, in either direction', () => {
+  const { WEAPON_SLOT, SHIELD_SLOT } = core.Equipment;
+  for (const [held, carried, label] of [
+    [{ [WEAPON_SLOT]: [I.RUNE_2H_SWORD, 1, null] }, { [SHIELD_SLOT]: [I.RUNE_KITESHIELD, 1] }, 'held 2h, worn shield'],
+    [{ [SHIELD_SLOT]: [I.RUNE_KITESHIELD, 1, null] }, { [WEAPON_SLOT]: [I.RUNE_2H_SWORD, 1] }, 'held shield, worn 2h'],
+  ]) {
+    const { h, p } = closeCaseHolding({ equipment: held }, { equipment: carried });
+    assert.deepEqual(p.messages.slice(-2), KEPT, `${label}: kept at the case close`);
+    assert.ok(p.attrs.get('death-on-the-isle:held-gear'), `${label}: still held`);
+    claim(h, p);
+    assert.ok(p.attrs.get('death-on-the-isle:held-gear'), `${label}: a claim is refused too`);
+    assert.deepEqual(p.messages.slice(-2), KEPT, `${label}: refused claim repeats the messages`);
+    const equipment = p.equipment.getItems();
+    assert.equal(equipment[WEAPON_SLOT]?.getId() > 0 && equipment[SHIELD_SLOT]?.getId() > 0, false, `${label}: never both worn`);
+  }
+});
+
+test('DOTI hold: a stackable carried in a free slot that the hold also has keeps the hold, and never makes two stacks', () => {
+  const { h, p } = closeCaseHolding({ inventory: { 0: [995, 500, null] } }, { inventory: { 5: [995, 100] } });
+  assert.deepEqual(p.messages.slice(-2), KEPT, 'kept at the case close (1106: the hold and the pack both had coins)');
+  assert.ok(p.attrs.get('death-on-the-isle:held-gear'), 'still held');
+  claim(h, p);
+  assert.ok(p.attrs.get('death-on-the-isle:held-gear'), 'a claim with the coins still carried is refused');
+  assert.equal(p.inventory.getItems().filter(item => item?.getId() === 995).length, 1, 'one stack of coins');
+  p.inventory.setItem(5, new core.Item(-1, 0));
+  claim(h, p);
+  assert.equal(p.attrs.get('death-on-the-isle:held-gear'), null, 'claimed once the coins are put down');
+  assert.equal(p.inventory.getAmount(995), 500);
+});
+
 test('DOTI wardrobe gives the captured stolen uniform (29916/29918) and its box matches', () => {
   const { h, p } = doti();
   h.quest.setStage(p, 6);

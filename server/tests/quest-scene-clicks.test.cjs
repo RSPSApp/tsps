@@ -4,6 +4,9 @@
 // closed one left the player held in the scene. Real players, packets, dialogue and maps.
 // From server/: node --test tests/quest-scene-clicks.test.cjs
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
 const { after, before, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
 const { STATE_ATTRIBUTE, STAGE: BCS } = require("../plugins/quests/beneathcursedsands/Common.BeneathCursedSands");
@@ -426,6 +429,24 @@ const PAGES = [(JOURNAL << 16) | 43, (707 << 16) | 7, (727 << 16) | 8], MIDDLE =
 const OWN_CROSS = [860, 595, 372, 875];
 /** What such a button may bring up beside the line: friends and ignore, the house's options, the orbs, the XP tracker, the notices. */
 const SIDE = [429, 432, 370, 160, 729, 660];
+/** A Group Ironman whose group is formed: only their page has the button for the group's settings. */
+const GROUP_IRONMAN = {
+  attributes: { "ironman:mode": "group" }, tabs: [727], page: 726,
+  before(t) {
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), "scene-group-"));
+    const stores = [require("../plugins/interface/Grouping.plugin")._test.Store, require("../plugins/modes/GroupIronman.plugin")._test.Store];
+    stores.forEach((store, i) => { process.env[store.FILE_ENV] = path.join(folder, `${i}.json`); store.reset(); });
+    t.after(() => {
+      for (const store of stores) { delete process.env[store.FILE_ENV]; store.reset(); }
+      fs.rmSync(folder, { recursive: true, force: true });
+    });
+  },
+  ready(player) {
+    const { Common, Store } = require("../plugins/modes/GroupIronman.plugin")._test;
+    api.emitCustomEvent("grouping:create", { player });
+    Store.update(Object.assign(Store.ensure(Common.groupOf(player).group.id, "ranked"), { formed: 1 }));
+  },
+};
 const WORLDS = {
   "an ordinary world, a new player's Adventure Paths": { attributes: { "tutorial-island:experience": "new", "tutorial-island:progress": 1000 }, page: 644, tabs: TABS },
   "a world with the custom character summary": { plugin: ["interface/CustomCharacterSummary", { plugins: { CustomCharacterSummary: true } }], page: 30015 },
@@ -433,6 +454,7 @@ const WORLDS = {
   "Raging Echoes": { profile: "league", attributes: { "league:type": 5 }, page: 656 },
   "Demonic Pacts": { profile: "league", attributes: { "league:type": 6 }, page: 656 },
   "a Grid Master world": { plugin: ["modes/GridMaster", { pluginConfig: { "GridMaster:enabled": true } }], profile: "gridmaster" },
+  "an ordinary world, a Group Ironman's group": GROUP_IRONMAN,
 };
 for (const [name, world] of Object.entries(WORLDS)) test(`no side panel or orb takes a line away or opens a window over it: ${name}`, async (t) => {
   const { CacheDefinitions, WorldDefinition, World } = h.core, scene = SCENES.find((entry) => entry.name === "Romeo & Juliet, Juliet's room");
@@ -443,6 +465,7 @@ for (const [name, world] of Object.entries(WORLDS)) test(`no side panel or orb t
     t.mock.method(h.PM, "getPluginConfig", (key, fallback) => config.pluginConfig?.[key] ?? setting(key, fallback));
     plugin.register(h.PM.createApi(plugin.name));
   }
+  world.before?.(t);
   const parts = new Map([...CacheDefinitions.getGamevals().allInterfaces()].map(([group, { components }]) => [group, Math.max(...components.keys()) + 1]));
   const over = [], seen = new Map(), queue = [...(world.tabs ?? [JOURNAL]), ...ORBS];
   let f, page = null;
@@ -450,6 +473,7 @@ for (const [name, world] of Object.entries(WORLDS)) test(`no side panel or orb t
     if (f) World.removeNow(f.player);
     f = await begin(t, { ...scene, attributes: { ...world.attributes, "gridmaster:tutorial": { stage: 4, kitDelivered: true } }, start: () => {} });
     if (world.profile) f.player.setProfile(world.profile);
+    world.ready?.(f.player);
     await scene.start(f);
     for (let i = 0; i < 100 && !(inScene(f) && waiting(f)); i++) await step(f, scene);
     assert.ok(inScene(f) && waiting(f), "a line that the scene waits on");

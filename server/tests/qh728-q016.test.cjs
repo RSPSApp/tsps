@@ -223,7 +223,7 @@ test('DOTI stage 0 to 50: every captured leg dispatches through the plugin handl
   try { h.hooks.onCombatHitResolved[0]({ attacker: p, target: boss }); } finally { Math.random = random; }
   assert.ok(h.npcs.some(npc => npc.said && !npc.removed), 'a spectator calls out on a hit');
   boss.hitpoints = 1;
-  h.hooks.onCombatHitResolved[0]({ attacker: p, target: boss });
+  h.emit('combat:hit-landed', { target: boss });
   assert.equal(h.quest.getStage(p), 30, 'three ticks to her words');
   h.tick(3);
   assert.equal(h.quest.getStage(p), 32, 'Adala fight won');

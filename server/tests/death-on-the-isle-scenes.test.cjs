@@ -383,12 +383,18 @@ test("the questioning over: the case file, the stage and the way out come togeth
 
 const where = (f, name) => { const l = X.ownActor(f, name).getLocation(); return [l.getX(), l.getY()]; };
 const forms = (f) => Object.fromEntries([...core.World.getNpcs()].filter((npc) => npc?.getOwner?.() === f.player).map((npc) => [npc.getDefinition().getName(), npc.getId()]));
-/** The player's hit for all she has left, through the engine's own combat. */
+/** Hits of these sizes from one on the other, queued and landed in one tick by the engine's own combat. */
+function strike(from, to, ...sizes) {
+  const { PendingHit, CombatFactory } = core;
+  for (const damage of sizes) CombatFactory.addPendingHit(new PendingHit(from, to, CombatFactory.getMethod(from), { delay: 0, damage, rollAccuracy: false }));
+  to.getCombat().getHitQueue().process(core.World.getProcessCycle() + 1);
+}
+/** The recorded last hit: 2 to 1 (f56c6e47712843e9a9e87cd26aec2db0 t2006). */
 function lastBlow(f) {
-  const { PendingHit, CombatFactory } = core, adala = X.boss(f);
-  adala.setHitpoints(1);
-  CombatFactory.addPendingHit(new PendingHit(f.player, adala, CombatFactory.getMethod(f.player), { delay: 0, damage: 5, rollAccuracy: false }));
-  adala.getCombat().getHitQueue().process(core.World.getProcessCycle() + 1);
+  const adala = X.boss(f);
+  adala.setHitpoints(2);
+  strike(f.player, adala, 1);
+  assert.equal(adala.getHitpoints(), 1);
   assert.notEqual(X.boss(f)?.getId(), 13824, "she stops");
 }
 const bar = (f) => [f.player.getPacketSender().getVarp(1683), varbit(f, 6099), varbit(f, 6100), varbit(f, 12401)];
@@ -434,6 +440,95 @@ test("Adala's fight: her bar, the others a step back, and three ticks from her l
   assert.equal(varbit(f, 12401), 1);
   tick(f, 1);
   assert.deepEqual(bar(f), [-1, 0, 0, 0], "seven ticks after her words");
+});
+
+const STOP = "Stop! You're too good for me! You win!";
+const fighting = async (t) => {
+  const f = actor(t, { stage: 28, at: X.TOP, flags: X.ASKED });
+  await X.fightAdala(f);
+  return f;
+};
+/** How the fight ended, once for each time it did: 1 won, 0 lost. */
+const outcomes = (f, from) => f.calls.slice(from).filter(({ name, args }) => name === "sendVarbit" && args[0] === 11229).map(({ args }) => args[1]);
+/** Three ticks from now she says so, once, and the fight is won. */
+function yields(f, what) {
+  const from = f.calls.length;
+  for (const wait of [0, 1, 2]) {
+    assert.deepEqual([h.stage(f), h.shown(f), outcomes(f, from)], [30, null, []], `${what}, ${wait} ticks after`);
+    tick(f);
+  }
+  assert.deepEqual([h.stage(f), h.shown(f)?.text, has(f, "fight.won"), has(f, "fight.lost")], [32, STOP, true, false], what);
+  tick(f, 10);
+  assert.deepEqual([h.stage(f), h.shown(f)?.text, outcomes(f, from)], [32, STOP, [1]], `${what}, once`);
+}
+
+// 2 to 1: f56c6e47712843e9a9e87cd26aec2db0 t2006-2009. 9 to 1: 38f9b57f0467402589c594a3266f8584 t4858-4861.
+for (const [before, damage, left] of [[2, 1, 1], [9, 8, 1], [9, 9, 0]]) test(`Adala's last hit, ${before} to ${left}: her words on the third tick, with no other hit`, async (t) => {
+  const f = await fighting(t), adala = X.boss(f);
+  adala.setHitpoints(before);
+  strike(f.player, adala, damage);
+  assert.equal(adala.getHitpoints(), left);
+  yields(f, `${before} to ${left}`);
+});
+
+test("Adala fights on with 2 hitpoints left, and the player with 11", async (t) => {
+  const f = await fighting(t), adala = X.boss(f);
+  adala.setHitpoints(9);
+  strike(f.player, adala, 7);
+  f.player.setHitpoints(12);
+  strike(adala, f.player, 1);
+  tick(f, 6);
+  assert.deepEqual([adala.getHitpoints(), f.player.getHitpoints(), X.boss(f) === adala, has(f, "fight.active"), h.stage(f)], [2, 11, true, true, 30]);
+});
+
+test("a second hit in the tick Adala gives in neither kills her nor ends the fight again", async (t) => {
+  for (const hits of [[4, 1], [4, 5], [5, 5]]) await X.each(async (t) => {
+    const f = await fighting(t), adala = X.boss(f);
+    adala.setHitpoints(5);
+    strike(f.player, adala, ...hits);
+    assert.equal(adala.getHitpoints(), 0);
+    assert.ok(!adala.isDyingFunction(), `${hits}: she does not die`);
+    yields(f, String(hits));
+  });
+});
+
+// Ours: no public recording loses the fight.
+for (const [before, damage, left] of [[12, 5, 7], [11, 1, 10], [10, 0, 10], [9, 9, 10]]) test(`the player hit from ${before} for ${damage}: the fight is lost at once`, async (t) => {
+  const f = await fighting(t), from = f.calls.length;
+  f.player.setHitpoints(before);
+  strike(X.boss(f), f.player, damage);
+  const lost = [32, false, false, true, left];
+  const now = () => [h.stage(f), has(f, "fight.active"), has(f, "fight.won"), has(f, "fight.lost"), f.player.getHitpoints()];
+  assert.deepEqual(now(), lost);
+  assert.notEqual(X.boss(f)?.getId(), 13824, "she stops");
+  tick(f, 10);
+  assert.deepEqual(now(), lost);
+  assert.deepEqual(outcomes(f, from), [0], "once");
+  assert.ok(!f.player.isDyingReturn());
+});
+
+test("Adala and the player both hit low in one tick: the first to land decides", async () => {
+  for (const first of ["Adala", "the player"]) await X.each(async (t) => {
+    const f = await fighting(t), adala = X.boss(f), from = f.calls.length;
+    adala.setHitpoints(2);
+    f.player.setHitpoints(12);
+    const blows = [() => strike(f.player, adala, 1), () => strike(adala, f.player, 5)];
+    for (const blow of first === "Adala" ? blows : blows.reverse()) blow();
+    tick(f, 10);
+    assert.deepEqual([h.stage(f), has(f, "fight.won"), has(f, "fight.lost")], [32, first === "Adala", first !== "Adala"], first);
+    assert.deepEqual(outcomes(f, from), [first === "Adala" ? 1 : 0], first);
+  });
+});
+
+test("two players fight their own Adala: a last hit ends only its own fight", async (t) => {
+  const one = await fighting(t), two = await fighting(t), other = X.boss(two);
+  X.boss(one).setHitpoints(2);
+  other.setHitpoints(9);
+  strike(one.player, X.boss(one), 1);
+  yields(one, "the first");
+  assert.deepEqual([h.stage(two), has(two, "fight.active"), X.boss(two) === other, other.getHitpoints(), h.shown(two)], [30, true, true, 9, null]);
+  strike(two.player, other, 8);
+  yields(two, "the second");
 });
 
 test("Adala keeps damage through a break in contact and a meal", async t => {

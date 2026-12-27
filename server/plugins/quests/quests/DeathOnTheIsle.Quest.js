@@ -1880,9 +1880,10 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
 
   function preventAdalaDeath(event) {
     const player = event.npc?.__dotiOwner;
-    if (!player || trackedNpcs.get(player)?.get("adala-boss") !== event.npc) return;
+    if (!player) return;
+    // Also once she has given in: a second hit of the same tick lands on the fighter who is leaving.
     event.preventDeath = true;
-    finishFight(player, FIGHT_WON);
+    if (trackedNpcs.get(player)?.get("adala-boss") === event.npc) finishFight(player, FIGHT_WON);
   }
 
   function fightHit({ attacker, target }) {
@@ -1890,8 +1891,16 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
     if (!player || trackedNpcs.get(player)?.get("adala-boss") !== (target?.__dotiOwner ? target : attacker)) return;
     idleTicks.delete(player);
     spectatorCall(player);
-    if (target?.__dotiOwner && target.getHitpoints() <= ADALA_YIELD_HP) finishFight(player, FIGHT_WON);
-    else if (target === player && player.getHitpoints() <= 10) finishFight(player, FIGHT_LOST);
+  }
+
+  /** The fight ends on the hit that takes either of them low, read once its damage is off (f56c6e47712843e9a9e87cd26aec2db0 t2006: 2 to 1). */
+  function fightHitLanded({ target, hit }) {
+    const player = target?.__dotiOwner ?? target;
+    const fighter = trackedNpcs.get(player)?.get("adala-boss");
+    if (!fighter) return;
+    if (target === fighter) {
+      if (target.getHitpoints() <= ADALA_YIELD_HP) finishFight(player, FIGHT_WON);
+    } else if (hit?.getSource?.() === fighter && player.getHitpoints() <= 10) finishFight(player, FIGHT_LOST);
   }
 
   function handlePlayerBeforeDeath(event) {
@@ -2821,6 +2830,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
   api.onCustomEvent("quest:stage-changed", handleStageChanged);
   api.onNpcBeforeDeath(preventAdalaDeath);
   api.onCombatHitResolved(fightHit);
+  api.onCustomEvent("combat:hit-landed", fightHitLanded);
   // Outranks weapon resolvers (twin weapons, macuahuitl), which load earlier from plugins/combat and plugins/items.
   api.registerArea(new SceneRooms([TOP_FLOOR_BOUNDS, THEATRE_BOUNDS].map((bounds) => new Boundary(...bounds))));
   api.registerCombatMethodResolver({ resolve: resolveStageCombat, overridesWeapon: true });

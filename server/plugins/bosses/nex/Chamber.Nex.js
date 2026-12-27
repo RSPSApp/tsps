@@ -267,6 +267,11 @@ function areaClass() {
       return true;
     }
 
+    /** A bot the altar took out is out at once, as a player is: her shots go to whoever is in here. */
+    runsEveryTurnForBots() {
+      return true;
+    }
+
     allowSummonPet() {
       return false;
     }

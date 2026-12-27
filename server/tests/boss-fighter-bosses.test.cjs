@@ -36,6 +36,13 @@ function freshCaves() {
 /** Where the revenants of the caves stand. */
 const REVENANTS = require("../data/definitions/npc-spawns.json").filter(({ name, x, y }) => /^Revenant /.test(name) && x >= 3136 && x <= 3271 && y >= 10036 && y <= 10249).map(({ x, y }) => [x, y]);
 
+/** Nobody in Nex's chamber, and none of her fight left over. */
+function freshPrison() {
+  const chamber = require("../plugins/bosses/nex/Chamber.Nex").state;
+  chamber.fight?.end(false);
+  Object.assign(chamber, { fight: null, spawnAt: null });
+}
+
 const FIGHTS = {
   // The first of TzHaar-Ket-Rak's Challenges; all six are in boss-fighter-waves.test.cjs.
   "jaltok-jad": { at: [2544, 5111], passes: [[2545, 5110]] },
@@ -51,6 +58,8 @@ const FIGHTS = {
   "duke-sucellus": { at: [3039, 6430], maxTicks: 1500 },
   leviathan: { at: [2061, 6435], maxTicks: 1500 },
   "the-whisperer": { at: [2656, 6386], maxTicks: 1500 },
+  // From her safe room, through the barrier and all five phases.
+  nex: { at: [2906, 5203], maxTicks: 1500, team: 8, world: freshPrison },
   zalcano: { at: [3283, 6058], maxTicks: 3000, team: 4 },
   "revenant-maledictus": { at: [3130, 3631], maxTicks: 4000, world: freshCaves, passes: REVENANTS },
   hespori: { at: [1253, 3741] },
@@ -177,7 +186,7 @@ async function setOut(t, id, params, { at, maxTicks = 4000, passes = [], onTrip 
     until: (sdk) => {
       onTick(sdk);
       const now = inLair(sdk, table);
-      if (!now) packed = Math.max(packed, sdk.client.read.countInventoryItems(/^(shark|swordfish)$/i));
+      if (!now) packed = Math.max(packed, sdk.client.read.countInventoryItems(/^(shark|swordfish|anglerfish)$/i));
       if (sdk.client.read.isBankOpen()) banked = true;
       if (now && !inside && banked) {
         banked = false;
@@ -215,6 +224,11 @@ for (const [id, name] of [["general-graardor", "General Graardor"], ["kree-arra"
     assert.equal(food[1], food[0], "it packed the trip it set out with again");
   });
 }
+
+test("a whole trip: a team from Falador by Trollheim and through the Ancient Prison to Nex, back in by a key each to the bank at her door", async (t) => {
+  const food = await twoTrips(t, "nex", { at: [2946, 3368], minFood: 4, maxTicks: 4000, passes: [[2904, 5205]] });
+  assert.equal(food[1], food[0], "it packed the trip it set out with again");
+});
 
 test("a whole trip: a team from Ferox Enclave to the Corporeal Beast, out through the Wilderness and back", async (t) => {
   const food = await twoTrips(t, "corporeal-beast", { at: [3130, 3631], minFood: 22, maxTicks: 6000, passes: [[3130, 3631]] });

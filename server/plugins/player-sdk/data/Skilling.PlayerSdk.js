@@ -112,6 +112,11 @@ class QueriesDataSkilling {
    * `waves` are graphics that roll over the floor, each tile's delay the moment it gets there, to step over as they come; `fallen` the NPC ids a boss that is beaten without dying lies there as until it comes round.
    * An exit that is `shut` opens only once the boss is dead.
    * A projectile that is `foretold` follows a wind-up (`animation`) `within` so many ticks: whoever saw that is waiting for it.
+   * `coven`: a boss who tells aloud what comes and has mages at her back (Nex): the `forms` she can be hit in and how she dies (`dying`: the form and
+   * what she `says`), how far her spells reach (`range`) and how near nobody should `keep`, the `lanes` she charges down, each of her `phases` by the
+   * line that starts it with the style of its spell, the mages she `calls` (each by name, NPC id and tile), the scenery that `erupts` under a
+   * player, the `siphon` during which a hit heals her and the `helper` that comes with it, how far players `spread`, and her ice `prison`
+   * (its scenery and how to break it, how long it `lasts`, the most it hits for and its phase).
    * `delve`: a boss met level after level (`varp`: which, from 0), each `deeper` by the same step across the map: its `rock`s, the `larvae` by NPC id with the one
    * `style` that hurts each and how they `burst`, the `charge` a melee blow stops, its `shielded` and `burrowed` forms (how it `runs`, how fast on each level and what its `slam`
    * reaches), the `wave` of shocks (`times` and the shield's `walks` by level) with the earth that calls a shield, the `hole` down and the `screen` that pays out.

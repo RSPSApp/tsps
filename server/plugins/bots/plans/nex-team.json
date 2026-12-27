@@ -1,0 +1,37 @@
+{
+  "id": "nex-team",
+  "name": "Nex team",
+  "description": "A team that sets out from Falador over Trollheim into the Ancient Prison, goes through the barrier together, brings Nex down with all four of her mages, and packs again at Ashuelot Reis's bank by the door for the next one.",
+  "category": "combat",
+  "requires": {
+    "scripts": [
+      "boss_fighter"
+    ]
+  },
+  "variables": {
+    "bots": {
+      "type": "number",
+      "label": "Players in the team",
+      "default": 8,
+      "min": 6,
+      "max": 10
+    }
+  },
+  "rows": [
+    {
+      "script": "boss_fighter",
+      "count": "$bots",
+      "params": {
+        "boss": "nex",
+        "skill": "expert",
+        "party": "$bots"
+      },
+      "location": {
+        "x": 2946,
+        "y": 3368,
+        "z": 0
+      },
+      "prefix": "NexBot"
+    }
+  ]
+}

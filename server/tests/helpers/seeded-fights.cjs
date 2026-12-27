@@ -124,7 +124,7 @@ async function teamFights(t, { team, params, maxTicks = 1500, seeds = SEEDS, ...
     let died = 0;
     const down = new Set();
     const run = await first.runScript("boss_fighter", asked, {
-      maxTicks, team: runs,
+      maxTicks, team: runs, together: true,
       until: () => {
         for (const s of [first, ...others]) if (s.player.getHitpoints() <= 0 && !down.has(s)) { down.add(s); died += 1; }
         return false;

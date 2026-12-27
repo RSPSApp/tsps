@@ -5672,6 +5672,54 @@
       "menu": "Open Large door",
       "id": 1524,
       "added": { "ticks": 1 }
+    },
+    {
+      "table": "transports",
+      "from": [2883, 5280, 2],
+      "to": [2856, 5227, 0],
+      "menu": "Open Frozen Door",
+      "id": 42841,
+      "added": { "quests": "The Frozen Door", "ticks": 4 }
+    },
+    {
+      "table": "transports",
+      "from": [2856, 5227, 0],
+      "to": [2883, 5280, 2],
+      "menu": "Open Frozen Door",
+      "id": 42932,
+      "added": { "ticks": 4 }
+    },
+    {
+      "table": "transports",
+      "from": [2861, 5219, 0],
+      "to": [2863, 5219, 0],
+      "menu": "Open Door",
+      "id": 42933,
+      "added": { "quests": "The Frozen Door", "ticks": 3 }
+    },
+    {
+      "table": "transports",
+      "from": [2863, 5219, 0],
+      "to": [2861, 5219, 0],
+      "menu": "Open Door",
+      "id": 42933,
+      "added": { "ticks": 3 }
+    },
+    {
+      "table": "transports",
+      "from": [2898, 5203, 0],
+      "to": [2900, 5203, 0],
+      "menu": "Open Door",
+      "id": 42934,
+      "added": { "items": "11942=1", "ticks": 3 }
+    },
+    {
+      "table": "transports",
+      "from": [2900, 5203, 0],
+      "to": [2898, 5203, 0],
+      "menu": "Open Door",
+      "id": 42934,
+      "added": { "ticks": 3 }
     }
   ]
 }

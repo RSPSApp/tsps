@@ -81,6 +81,9 @@ function restorePrayer(sdk, ratio = RESTORE_AT_RATIO) {
 
 /** Drinks a dose of what heals like food does and beside it, for some of its other levels; true when it clicked. */
 const brew = (sdk) => drink(sdk, BREWS);
+const brewsLeft = (sdk) => bag(sdk).filter((entry) => entry && BREWS.includes(sdk.data.server.potionName(entry.id))).length;
+const brewDoses = (sdk) => bag(sdk).filter((entry) => entry && BREWS.includes(sdk.data.server.potionName(entry.id)))
+  .reduce((doses, { id }) => doses + Number(sdk.data.db.item(id)?.name.match(/\((\d)\)$/)?.[1] ?? 0), 0);
 
 /** Drinks for the levels it fights with once they are well under its own; true when it clicked. */
 function restoreLevels(sdk, style, drained = DRAINED_LEVELS) {
@@ -107,11 +110,17 @@ function keepRunning(sdk, tired = TIRED_ENERGY) {
   return energy < tired && drink(sdk, ENERGY);
 }
 
+/** Whether what it drank for its own style still lifts it. */
+function boosted(sdk, style) {
+  const skill = BOOSTS[style]?.skill;
+  const { read } = sdk.client;
+  return !!skill && read.level(self(sdk), skill) > read.maxLevel(self(sdk), skill) + BOOST_LEFT;
+}
+
 function boost(sdk, style) {
   const wanted = BOOSTS[style];
   if (!wanted) return false;
-  const read = sdk.client.read;
-  if (read.level(self(sdk), wanted.skill) > read.maxLevel(self(sdk), wanted.skill) + BOOST_LEFT) return false;
+  if (boosted(sdk, style)) return false;
   return drink(sdk, wanted.potions);
 }
 
@@ -306,4 +315,4 @@ async function restock(sdk, list, ammo = []) {
   return short;
 }
 
-module.exports = { sustain, brew, restoreLevels, readySpell, runesOut, keepRunning, foodCount, foodIsFrom, eat, curePoison, antifire, wearAgain, dressFor, pickStyle, dropVial, restorePrayer, boost, packed, wornAmmo, ammoLow, restock, bankName };
+module.exports = { sustain, brew, restoreLevels, readySpell, runesOut, keepRunning, foodCount, foodIsFrom, eat, curePoison, antifire, wearAgain, dressFor, pickStyle, dropVial, restorePrayer, boost, packed, wornAmmo, ammoLow, restock, bankName, brewsLeft, brewDoses, boosted };

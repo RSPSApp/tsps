@@ -11881,6 +11881,362 @@
                 "16694": 1
               }
             }
+          },
+          {
+            "params": {
+              "boss": "nex",
+              "skill": "expert"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "ranged": 99,
+                "agility": 80,
+                "defence": 99,
+                "magic": 80
+              },
+              "equipment": [
+                "Twisted bow",
+                [
+                  "Dragon arrow",
+                  1500
+                ],
+                "Masori mask (f)",
+                "Necklace of anguish",
+                "Ava's assembler",
+                "Masori body (f)",
+                "Masori chaps (f)",
+                "Pegasian boots",
+                "Zaryte vambraces",
+                "Lightbearer"
+              ],
+              "inventory": [
+                "Ranging potion(4)",
+                "Ranging potion(4)",
+                "Ranging potion(4)",
+                "Anti-venom+(4)",
+                "Ecumenical key",
+                "Ecumenical key",
+                [
+                  "Law rune",
+                  2
+                ],
+                [
+                  "Fire rune",
+                  2
+                ],
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish"
+              ],
+              "bank": [
+                [
+                  "Ranging potion(4)",
+                  50
+                ],
+                [
+                  "Anti-venom+(4)",
+                  50
+                ],
+                [
+                  "Ecumenical key",
+                  20
+                ],
+                [
+                  "Saradomin brew(4)",
+                  300
+                ],
+                [
+                  "Super restore(4)",
+                  300
+                ],
+                [
+                  "Anglerfish",
+                  500
+                ],
+                [
+                  "Dragon arrow",
+                  10000
+                ],
+                [
+                  "Law rune",
+                  500
+                ],
+                [
+                  "Fire rune",
+                  500
+                ]
+              ],
+              "varbits": {
+                "godwars_entrance": 1,
+                "godwars_entrance_rope": 1,
+                "godwars_saradomin_rope1": 1,
+                "godwars_saradomin_rope2": 1,
+                "13175": 10,
+                "5451": 1,
+                "13182": 2
+              },
+              "attributes": {
+                "nex:frozen-door-unlocked": true,
+                "nex:skip-door-warning": true,
+                "godwars:entrance-rope": true,
+                "godwars:rope-3967": true,
+                "godwars:rope-3968": true,
+                "prayer:rigour-unlocked": true,
+                "frozen-door:story": 2
+              }
+            }
+          },
+          {
+            "params": {
+              "boss": "nex",
+              "skill": "average"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "ranged": 95,
+                "agility": 80,
+                "defence": 90,
+                "magic": 80
+              },
+              "equipment": [
+                "Bow of faerdhinen (c)",
+                "Crystal helm",
+                "Necklace of anguish",
+                "Ava's assembler",
+                "Crystal body",
+                "Crystal legs",
+                "Armadyl d'hide boots",
+                "Barrows gloves",
+                "Archers ring (i)"
+              ],
+              "inventory": [
+                "Ranging potion(4)",
+                "Ranging potion(4)",
+                "Ranging potion(4)",
+                "Anti-venom+(4)",
+                "Ecumenical key",
+                "Ecumenical key",
+                [
+                  "Law rune",
+                  2
+                ],
+                [
+                  "Fire rune",
+                  2
+                ],
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Ranging potion(4)",
+                  50
+                ],
+                [
+                  "Anti-venom+(4)",
+                  50
+                ],
+                [
+                  "Ecumenical key",
+                  20
+                ],
+                [
+                  "Saradomin brew(4)",
+                  300
+                ],
+                [
+                  "Super restore(4)",
+                  300
+                ],
+                [
+                  "Law rune",
+                  500
+                ],
+                [
+                  "Fire rune",
+                  500
+                ]
+              ],
+              "varbits": {
+                "godwars_entrance": 1,
+                "godwars_entrance_rope": 1,
+                "godwars_saradomin_rope1": 1,
+                "godwars_saradomin_rope2": 1,
+                "13175": 10,
+                "13182": 2
+              },
+              "attributes": {
+                "nex:frozen-door-unlocked": true,
+                "nex:skip-door-warning": true,
+                "godwars:entrance-rope": true,
+                "godwars:rope-3967": true,
+                "godwars:rope-3968": true,
+                "frozen-door:story": 2
+              }
+            }
+          },
+          {
+            "params": {
+              "boss": "nex",
+              "skill": "learner"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "ranged": 90,
+                "agility": 80,
+                "defence": 85,
+                "magic": 80
+              },
+              "equipment": [
+                "Rune crossbow",
+                [
+                  "Diamond bolts (e)",
+                  1000
+                ],
+                "Archer helm",
+                "Amulet of fury",
+                "Ava's accumulator",
+                "Black d'hide body",
+                "Black d'hide chaps",
+                "Snakeskin boots",
+                "Barrows gloves",
+                "Archers ring",
+                "Book of law"
+              ],
+              "inventory": [
+                "Ranging potion(4)",
+                "Ranging potion(4)",
+                "Ranging potion(4)",
+                "Anti-venom+(4)",
+                "Ecumenical key",
+                "Ecumenical key",
+                [
+                  "Law rune",
+                  2
+                ],
+                [
+                  "Fire rune",
+                  2
+                ],
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Ranging potion(4)",
+                  50
+                ],
+                [
+                  "Anti-venom+(4)",
+                  50
+                ],
+                [
+                  "Ecumenical key",
+                  20
+                ],
+                [
+                  "Saradomin brew(4)",
+                  300
+                ],
+                [
+                  "Super restore(4)",
+                  300
+                ],
+                [
+                  "Diamond bolts (e)",
+                  5000
+                ],
+                [
+                  "Law rune",
+                  500
+                ],
+                [
+                  "Fire rune",
+                  500
+                ]
+              ],
+              "varbits": {
+                "godwars_entrance": 1,
+                "godwars_entrance_rope": 1,
+                "godwars_saradomin_rope1": 1,
+                "godwars_saradomin_rope2": 1,
+                "13175": 10,
+                "13182": 2
+              },
+              "attributes": {
+                "nex:frozen-door-unlocked": true,
+                "nex:skip-door-warning": true,
+                "godwars:entrance-rope": true,
+                "godwars:rope-3967": true,
+                "godwars:rope-3968": true,
+                "frozen-door:story": 2
+              }
+            }
           }
         ]
       }

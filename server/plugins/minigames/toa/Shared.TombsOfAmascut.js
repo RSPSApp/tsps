@@ -500,13 +500,15 @@ function damage(target, amount) {
 
 /**
  * `damage` that is a boss's or its fight's hit, which Block on Dinh's bulwark reduces (HitDamage.markMonsterHit). Returns
- * what Block leaves of it, for what a boss gets by it: more than the target has left, if it is.
+ * what Block leaves of it, for what a boss gets by it: more than the target has left, if it is. `carried`: a tick of the
+ * burn or bleed it left on them (HitDamage.markStatusDamage).
  */
-function bossHit(target, amount) {
+function bossHit(target, amount, { carried = false } = {}) {
   const { HitDamage, HitMask } = core();
   if (!target || amount <= 0 || target.getHitpoints() <= 0) return 0;
   const hit = blockNow(target, new HitDamage(Math.trunc(amount), HitMask.RED).markMonsterHit());
   hit.__toaRoom = true;
+  if (carried) hit.markStatusDamage();
   target.getCombat().getHitQueue().addPendingDamage([hit]);
   return hit.getDamage();
 }

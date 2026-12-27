@@ -3125,6 +3125,10 @@ module.exports = function registerDragonSlayerII(api) {
   function noRematchBones(event) {
     if (inRematch(event.player)) event.allow = false;
   }
+  /** Wiki, Ring of life (2 March 2022): its effect works in the replay for a Hardcore Group Ironman. */
+  function limitRingOfLife(request) {
+    if (inRematch(request.player)) request.hardcoreGroupOnly = true;
+  }
   function endRematch(p) {
     p.setAttribute(ATTR_REMATCH, false);
     leaveArea(p);
@@ -3462,6 +3466,7 @@ module.exports = function registerDragonSlayerII(api) {
   api.onPlayerDeath(onPlayerDeath);
   api.onShouldDropItemsOnDeath(keepRematchItems);
   api.onCustomEvent("player:death-bones", noRematchBones);
+  api.onCustomEvent("ring-of-life:can-escape", limitRingOfLife);
   api.onObjectInteraction(reminisce);
   module.exports._test.cryptPuzzle = {
     createArea: (owner) => new KourendCryptArea(owner),

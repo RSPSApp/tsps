@@ -148,7 +148,7 @@ function drain(player, amount) {
   const manager = player.getSkillManager();
   const level = manager.getCurrentLevel(skill);
   if (level <= 1) {
-    player.getCombat().getHitQueue().addPendingDamage([new HitDamage(amount, HitMask.RED).setSplatTypes(DISEASE_SPLAT, DISEASE_SPLAT)]);
+    player.getCombat().getHitQueue().addPendingDamage([new HitDamage(amount, HitMask.RED).markStatusDamage().setSplatTypes(DISEASE_SPLAT, DISEASE_SPLAT)]);
     return;
   }
   manager.setCurrentLevel(skill, Math.max(1, level - amount), true);

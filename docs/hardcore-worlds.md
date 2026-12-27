@@ -107,7 +107,8 @@ The crystal itself is the EscapeCrystal plugin's (`server/plugins/items/EscapeCr
   recorded by the user).
 - **Auto-afk:** the inactivity timer (2-300 seconds, 30 by default) fires the crystal on a hit
   (zero hits, poison and hazards too) once the player has been idle that long, or on the first hit
-  just after logging in. It never fires while moving, nor on a hit that kills.
+  just after logging in. It never fires while moving, nor on a hit that kills or one its fight has
+  called off (`HitDamage.cancel`), such as a boss's hit still on its way as it dies.
 
 **Not like live (known gaps, left for now):**
 - **Mouse and camera:** live counts moving the mouse and turning or zooming the camera as

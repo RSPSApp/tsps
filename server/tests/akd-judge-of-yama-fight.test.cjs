@@ -299,6 +299,22 @@ test("a fire that reaches the player hits the tick after, through Protect from M
   assert.deepEqual(sounds(f, 4827), [0, 1, 2, 3, 4].map((after) => hit + after));
 });
 
+test("his fire sets off a ring of life, its burn does not", async (t) => {
+  steady(t);
+  for (const [left, burnt, off] of [[24, 6, true], [30, 8, false]]) {
+    const f = actor(t);
+    f.player.getEquipment().setItem(h.core.Equipment.RING_SLOT, new h.core.Item(h.core.ItemIdentifiers.RING_OF_LIFE, 1));
+    await enter(t, f);
+    stand(f, 1670, 5919);
+    process_(f, 9);
+    f.player.setHitpoints(left);
+    process_(f); // the fire, for 18
+    stand(f, 1689, 5920); // clear of the next wave
+    if (!off) process_(f, 2); // two of its burns, for 2 each
+    assert.deepEqual([hp(f), f.player.isTeleportingReturn()], [burnt, off]);
+  }
+});
+
 test("a second fire while the first burns starts the burn again, with one burn sound a tick", async (t) => {
   steady(t);
   const f = actor(t);

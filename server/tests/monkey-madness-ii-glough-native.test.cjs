@@ -871,6 +871,38 @@ test('Glough a staggered special that crosses a threshold cannot hurt him furthe
   assert.equal(quest.getStage(f.p), STAGE);
 });
 
+test('Glough struck down before the last room: his hit still on its way is called off, and sets off no ring of life or escape crystal', async t => {
+  const crystal = require('../plugins/items/escapecrystal/Common.EscapeCrystal').crystalId();
+  let wearer = null;
+  const api = PM.createApi('GloughEscapeCrystal'); // set to act as a ring of life, on a Hardcore World
+  api.onCustomEvent('escape-crystal:settings', request => { if (request.player === wearer) request.ring = true; });
+  api.onCustomEvent('escape-crystal:anywhere', request => { if (request.player === wearer) request.allowed = true; });
+  for (const [worn, given] of [[core.ItemIdentifiers.RING_OF_LIFE, 'his attack'], [crystal, 'his attack'], [core.ItemIdentifiers.RING_OF_LIFE, 'by itself']]) {
+    const f = actor(t); await beginFight(f);
+    wearer = f.p;
+    f.p.getEquipment().setItem(core.Equipment.RING_SLOT, new core.Item(worn, 1));
+    const queue = f.p.getCombat().getHitQueue(), landed = [];
+    api.onCustomEvent('combat:hit-landed', ({ target, hit }) => { if (target === f.p && hit.getSource() === f.boss) landed.push(hit.getDamage()); });
+    f.bossDamage = 20;
+    if (given === 'his attack') {
+      adjacent(f); await attack(f); f.p.getCombat().reset();
+      f.boss.getCombat().attack(f.p);
+      until(() => {
+        f.p.setHitpoints(99); f.boss.setHitpoints(575);
+        return queue.pendingHits.some(({ hit, revealCycle }) => hit.getAttacker() === f.boss && revealCycle === core.World.getProcessCycle() + 1);
+      }, 60, 'his attack is due');
+    } else queue.addPendingDamage([new core.HitDamage(20, core.HitMask.RED).setSource(f.boss)]);
+    f.p.getCombat().reset(); f.p.setHitpoints(9);
+    const at = f.p.getLocation().clone(), before = landed.length;
+    f.boss.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(575, core.HitMask.RED).setSource(f.p)]);
+    tick();
+    assert.equal(f.bossDeathBoundaries.at(-1)?.prevented, true, 'he lives on to walk to the last room');
+    assert.deepEqual(landed.slice(before), [0], given);
+    assert.deepEqual([f.p.getHitpoints(), f.p.isTeleportingReturn(), f.p.getLocation().equals(at)], [9, false, true], `not taken out of the quest: item ${worn}, ${given}`);
+    assert.ok(f.p.getEquipment().contains(worn));
+  }
+});
+
 test('Glough cannot be attacked while he moves between rooms, and fights on from where he arrives', async t => {
   const f = actor(t); await beginFight(f);
   adjacent(f); await attack(f);
